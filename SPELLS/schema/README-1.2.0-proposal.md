@@ -128,3 +128,17 @@ python SPELLS/tests/validate_access_semantics_1_2_0.py
 ```
 
 These commands validate proposal artifacts only. They do not validate app runtime behavior and do not assert that the 43 canonical spell records have been authored.
+
+
+### Verified run result (proposal snapshot)
+
+GitHub Actions run: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50573825151  
+Validated commit: `d20a6606096210110806a74258d74e76ee39bf81`
+
+- Draft 2020-12 schema meta-checks: 2/2 passed.
+- Feature registry validation: 14 records passed.
+- Access examples: 14/14 passed.
+- Access-entry fixtures: 14 positive, 10 negative, all expected outcomes passed.
+- Custom semantic vectors: 13/13 selection and 3/3 feature reference/owner tests passed.
+
+This run validates the proposal snapshot only. It does not approve the schema, create the 43 full spell records, or test application runtime compatibility.
