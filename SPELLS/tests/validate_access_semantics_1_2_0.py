@@ -11,7 +11,6 @@ CASES = json.loads((SPELLS / "tests" / "access-model-cases.1.2.0.json").read_tex
 INVENTORY = json.loads((SPELLS / "level-00" / "inventory.json").read_text(encoding="utf-8"))
 inventory_ids = {spell["id"] for spell in INVENTORY["spells"]}
 spell_classes = {spell["id"]: set(spell["class_ids"]) for spell in INVENTORY["spells"]}
-spell_classes = {spell["id"]: set(spell["class_ids"]) for spell in INVENTORY["spells"]}
 
 features = {item["feature_id"]: item for item in REGISTRY["features"]}
 assert len(features) == len(REGISTRY["features"]), "duplicate feature_id in feature registry"
@@ -102,10 +101,6 @@ for case in CASES["selection_cases"]:
     elif list_rule["mode"] == "any_class_list":
         if any(item not in canonical_classes for item in selected_lists):
             actual = False
-    if selected_spells and len(selected_lists) == len(selected_spells):
-        for spell_id, class_id in zip(selected_spells, selected_lists):
-            if spell_id not in inventory_ids or class_id not in spell_classes.get(spell_id, set()):
-                actual = False
     if selected_spells and len(selected_lists) == len(selected_spells):
         for spell_id, class_id in zip(selected_spells, selected_lists):
             if spell_id not in inventory_ids or class_id not in spell_classes.get(spell_id, set()):
