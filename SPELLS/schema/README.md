@@ -15,7 +15,7 @@ The application contract's exact 20 top-level fields remain unchanged:
 14. `higher_levels`, 15. `access`, 16. `effects`, 17. `automation`,
 18. `sources`, 19. `status`, 20. `notes`.
 
-No additional top-level spell fields are permitted. New semantics are nested in `access[]) and `effects[]`.
+No additional top-level spell fields are permitted. New semantics are nested in `access[]` and `effects[]`.
 
 ## Access: owner route versus source spell list
 
@@ -99,7 +99,7 @@ The delayed damage listens for:
 - `actor_role: target`;
 - `conditions.movement.movement_type: voluntary`;
 - `conditions.movement.minimum_distance: 5`, unit `feet`;
-- `armed_by_effect_id: melee_weapon_attack`;
+- `armed_by_effect_id: on_hit_thunder_damage`;
 - `expires_on: turn_started` for actor role `caster`;
 - `consume_on_trigger: true`;
 - target role `original_target`, entity `creature`.

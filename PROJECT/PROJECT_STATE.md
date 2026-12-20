@@ -27,7 +27,7 @@ The review accepted the 20-field shape, field-status map, A/B/C/D semantics, thr
 - README distinguishes class-rule acquisition modes (`known`, `prepared`, `spellbook`, `ritual_book`) from actual character state.
 - The runtime mapping preserves owner route and eligible source list; a borrowed-list choice must never be flattened into direct subclass access or a legacy `subclasses[]` flag.
 - `effects[].trigger` and `effects[].target` are typed objects. Events cover cast/application, attack/save resolution, ability checks, turn boundaries, movement, area entry/exit, duration/resource/use expiration.
-- Booming Blade's delayed effect listens for voluntary target movement of at least 5 feet, is armed by the weapon attack, and expires at the caster's next turn start.
+- Booming Blade's delayed effect listens for voluntary target movement of at least 5 feet, is armed only after the on-hit thunder effect resolves, and expires at the caster's next turn start.
 - A/B/C/D documentation explicitly says missing application code is not GM adjudication and does not justify C/D.
 - Examples now separate `primary_rule`, Kanguen `translation_reference`, and official `errata` (Booming Blade).
 
@@ -42,6 +42,8 @@ The review accepted the 20-field shape, field-status map, A/B/C/D semantics, thr
 - `PROJECT/PROJECT_STATE.md` — current workflow state.
 
 ## 4. Validation status
+
+The Booming Blade arming dependency was tightened after a final semantic review: a miss must not arm the delayed movement listener. It now depends on the on-hit thunder effect. The README typo in the canonical field-boundary sentence was also corrected.
 
 The update is checked by a custom structural/semantic harness for:
 - JSON parsing;

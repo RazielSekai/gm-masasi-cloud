@@ -678,7 +678,7 @@
               "check_kind": null,
               "use_count": null
             },
-            "armed_by_effect_id": "melee_weapon_attack",
+            "armed_by_effect_id": "on_hit_thunder_damage",
             "expires_on": {
               "event_type": "turn_started",
               "actor_role": "caster",
