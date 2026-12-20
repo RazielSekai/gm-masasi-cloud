@@ -311,7 +311,7 @@
           "source_version": "5eTürkçe 1.44.0",
           "verified": true,
           "role": "translation_reference",
-          "blob_sha": "770575ed2a44c7d1330b597ca7eebca7b3fb348833b"
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
         }
       ],
       "status": "verified",
@@ -347,7 +347,8 @@
             "kanguen_light_translation"
           ]
         }
-      ]
+      ],
+      "school": "evocation"
     },
     {
       "id": "mage_hand",
@@ -638,7 +639,7 @@
           "source_version": "5eTürkçe 1.44.0",
           "verified": true,
           "role": "translation_reference",
-          "blob_sha": "770575ed2a44c7d1330b597ca7eebca7b3fb348833b"
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
         }
       ],
       "status": "verified",
@@ -674,7 +675,8 @@
             "kanguen_mage_hand_translation"
           ]
         }
-      ]
+      ],
+      "school": "conjuration"
     },
     {
       "id": "mending",
@@ -988,7 +990,7 @@
           "source_version": "5eTürkçe 1.44.0",
           "verified": true,
           "role": "translation_reference",
-          "blob_sha": "770575ed2a44c7d1330b597ca7eebca7b3fb348833b"
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
         }
       ],
       "status": "verified",
@@ -1024,7 +1026,8 @@
             "kanguen_mending_translation"
           ]
         }
-      ]
+      ],
+      "school": "transmutation"
     },
     {
       "id": "poison_spray",
@@ -1342,7 +1345,7 @@
           "source_version": "5eTürkçe 1.44.0",
           "verified": true,
           "role": "translation_reference",
-          "blob_sha": "770575ed2a44c7d1330b597ca7eebca7b3fb348833b"
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
         }
       ],
       "status": "verified",
@@ -1378,7 +1381,8 @@
             "kanguen_poison_spray_translation"
           ]
         }
-      ]
+      ],
+      "school": "conjuration"
     },
     {
       "id": "ray_of_frost",
@@ -1613,7 +1617,7 @@
                 "dice": "4d8"
               }
             ],
-            "on_hit": null
+            "on_hit": true
           },
           "details": {
             "damage_on_hit": true
@@ -1739,7 +1743,7 @@
           "source_version": "5eTürkçe 1.44.0",
           "verified": true,
           "role": "translation_reference",
-          "blob_sha": "770575ed2a44c7d1330b597ca7eebca7b3fb348833b"
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
         }
       ],
       "status": "verified",
@@ -1775,7 +1779,8 @@
             "kanguen_ray_of_frost_translation"
           ]
         }
-      ]
+      ],
+      "school": "evocation"
     },
     {
       "id": "sacred_flame",
@@ -1817,7 +1822,7 @@
       },
       "concentration": false,
       "ritual": false,
-      "description": "Menzil içinde görebildiğin bir yaratığın üzerine alev benzeri bir parlaklık iner. Hedef Çeviklik kurtarma atışında başarılı olmalı; başarısız olursa 1d8 ışık hasarı alır. Hedef bu kurtarma atışı için siperden yarar sağlayamaz. Hasar toplam karakter seviyen 5, 11 ve 17 olduğunda sırasıyla 2d8, 3d8 ve 4d8 olur.",
+      "description": "Menzil içinde görebildiğin bir yaratığın üzerine alev benzeri bir parlaklık iner. Hedef Çeviklik kurtarma atışında başarılı olmalı; başarısız olursa 1d8 radyant hasarı alır. Hedef bu kurtarma atışı için siperden yarar sağlayamaz. Hasar toplam karakter seviyen 5, 11 ve 17 olduğunda sırasıyla 2d8, 3d8 ve 4d8 olur.",
       "higher_levels": null,
       "access": [
         {
@@ -1923,7 +1928,7 @@
           "save": {
             "ability": "dexterity",
             "success": "Başarılı kurtarmada hasar almaz.",
-            "failure": "Başarısız kurtarmada seviyeye uygun ışık hasarı alır.",
+            "failure": "Başarısız kurtarmada seviyeye uygun radyant hasarı alır.",
             "special_text": "Hedef bu kurtarma atışında siperden yarar sağlayamaz."
           },
           "constraints": [
@@ -1972,7 +1977,7 @@
           "source_version": "5eTürkçe 1.44.0",
           "verified": true,
           "role": "translation_reference",
-          "blob_sha": "770575ed2a44c7d1330b597ca7eebca7b3fb348833b"
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
         }
       ],
       "status": "verified",
@@ -2008,7 +2013,8 @@
             "kanguen_sacred_flame_translation"
           ]
         }
-      ]
+      ],
+      "school": "evocation"
     }
   ]
 }
