@@ -104,7 +104,7 @@ mut=copy.deepcopy(records)
 next(r for r in mut if r["id"]=="acid_splash")["access"].append(copy.deepcopy(next(a for a in by_id["ray_of_frost"]["access"] if a.get("feature_id")=="feat.spell_sniper_2014")))
 reject("requires_attack_roll",mut,copy.deepcopy(registry))
 mut=copy.deepcopy(records)
-next(r for r in mut if r["id"]=="acid_splash")["access"].append(copy.deepcopy(next(a for a in by_id["spare_the_dying"]["access"] if a.get("feature_id")=="cleric.death_domain.reaper")))
+next(r for r in mut if r["id"]=="acid_splash")["access"].append(copy.deepcopy(next(a for a in by_id["chill_touch"]["access"] if a.get("feature_id")=="cleric.death_domain.reaper")))
 reject("allowed_schools",mut,copy.deepcopy(registry))
 mr=copy.deepcopy(registry)
 next(f for f in mr["features"] if f["feature_id"]=="fighter.eldritch_knight.spellcasting_cantrips")["selection"]["spell_level_filter"]={"minimum":1,"maximum":3}
