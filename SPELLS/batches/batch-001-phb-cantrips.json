@@ -158,21 +158,6 @@
             "Sorcerer",
             "Wizard"
           ]
-        },
-        {
-          "scope": "feature",
-          "class_id": null,
-          "subclass_id": null,
-          "feature_id": "feat.spell_sniper_2014",
-          "race_id": null,
-          "access_type": "feature_choice",
-          "level": null,
-          "source": "PHB",
-          "eligible_list_mode": "specific_class_lists",
-          "eligible_list_class_ids": [
-            "Sorcerer",
-            "Wizard"
-          ]
         }
       ],
       "effects": [
