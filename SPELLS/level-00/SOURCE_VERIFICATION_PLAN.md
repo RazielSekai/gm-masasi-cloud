@@ -156,3 +156,18 @@ Until explicit Main Developer approval:
 - Continue only with schema proposal QA, source checking, and documented corrections on research/spell-library.
 
 **Current status:** 43-entry inventory is verified; feature-access registry 1.0.0 is a proposal dataset; schema 1.2.0 is a proposal; canonical spell record authoring remains on hold.
+
+
+## 11. Completed validation run
+
+GitHub Actions run: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50573825151
+
+- Run ID: 50573825151
+- Checked-out commit: d20a6606096210110806a74258d74e76ee39bf81
+- Conclusion: success
+- Actual JSON Schema Draft 2020-12: 2/2 schema meta-checks; feature registry valid (14 records); access examples 14/14; access fixture outcomes 24/24 (14 positive, 10 negative).
+- Custom semantics: selection vectors 13/13 (6 positive, 7 negative); registry reference/owner vectors 3/3.
+- Custom assertions cover inventory boundary, selected spell membership in selected class list, feature owner route, resulting spell identity, casting ability, shared/independent list binding, any-list mode, filters, mandatory Mage Hand, fixed-grant references, and selection count/progression.
+- These are data/schema tests only. No app runtime/integration test was run.
+
+The run checks commit d20a660. Any commits after that SHA require another run before the newer HEAD can be called validated.
