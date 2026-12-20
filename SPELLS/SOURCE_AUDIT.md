@@ -1,9 +1,70 @@
-# Source Audit — Cantrips / Level 0
+# Source Audit — Kanguen Spell Catalogue Levels 0–9
 
 **Review date:** 2026-12-20  
 **Ruleset:** D&D 5e 2014  
 **Kanguen site version:** 5eTürkçe 1.44.0  
-**Scope:** PHB, XGE, and SCAG spell JSON files exposed by the Kanguen source index.
+**Scope:** All three spell JSON files exposed by Kanguen's current source index, PHB/XGE/SCAG.
+
+## 1. Exact indexed corpus
+
+| Source file | All spell records | Level 0 | Levels 1–9 | Blob SHA |
+|---|---:|---:|---:|---|
+| `spells-phb.json` | 361 | 27 | 334 | `770575ed2a44c7d1330b597459cb7b3fb348833b` |
+| `spells-xge.json` | 95 | 12 | 83 | `4e941ed1697a619e0cb3f84ca7eebca2c4296190` |
+| `spells-scag.json` | 4 | 4 | 0 | `798b33b014da8bf0f6f36eaf321e0264c50bfdbf` |
+| **Total** | **460** | **43** | **417** | — |
+
+The parsed corpus contains 460 distinct canonical English names and 460 derived IDs, with no duplicates.
+
+## 2. Level distribution
+
+| Level | PHB | XGE | SCAG | Total |
+|---:|---:|---:|---:|---:|
+| 0 | 27 | 12 | 4 | 43 |
+| 1 | 62 | 10 | 0 | 72 |
+| 2 | 59 | 12 | 0 | 71 |
+| 3 | 50 | 12 | 0 | 62 |
+| 4 | 35 | 10 | 0 | 45 |
+| 5 | 42 | 16 | 0 | 58 |
+| 6 | 32 | 12 | 0 | 44 |
+| 7 | 20 | 4 | 0 | 24 |
+| 8 | 18 | 4 | 0 | 22 |
+| 9 | 16 | 3 | 0 | 19 |
+| **Total** | **361** | **95** | **4** | **460** |
+
+## 3. Legacy metadata coverage
+
+All 460 source records contain legacy time, range, components, duration and description fields. 138 records include a Kanguen higher-level text block. 262 records have one or more of the legacy damage, save, resistance or condition tag fields.
+
+None of the 460 Kanguen rows contains canonical typed `effects[]` or effect-level `automation[]`. Presence of a legacy text/tag does not establish that the mechanic is complete or automatable.
+
+## 4. Class access and other routes
+
+The inventory stores the direct `fromClassList` entries and normalized canonical class IDs, plus raw `fromSubclass` occurrences when present. The current feature registry has 14 baseline 2014 feature routes, but it is not an exhaustive access registry for all 460 spells. Race and feat access must be researched from official 2014 rulebooks and errata; absence from a Kanguen spell row does not imply no such access.
+
+## 5. Data files and provenance
+
+- Machine-readable full spell list: `SPELLS/inventory/catalogue-inventory-2014-kanguen-1.44.0.json`.
+- Application fallback/remote match: `SPELLS/inventory/application-catalogue-reconciliation.json`.
+- Current batch records: `SPELLS/batches/batch-001-phb-cantrips.json`.
+- Production protocol and source scope: `SPELLS/PRODUCTION_PLAN_2014.md`.
+
+Kanguen raw file locators:
+- [Kanguen site](https://kanguen.github.io/)
+- [PHB JSON](https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json)
+- [XGE JSON](https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-xge.json)
+- [SCAG JSON](https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-scag.json)
+
+## 6. Scope limitation
+
+This is the full inventory of the current Kanguen index, not proof of all official 2014 player spell sources. Any further supported books must be established from the app's source configuration and a separately approved 2014 source register. No 2024 material or UA is included.
+
+---
+
+## Historical level-0 audit
+
+The original level-0-only audit and pilot rationale are retained below for historical reference. They are not the current catalogue scope.
+
 
 ## 1. Exact source inventory
 
