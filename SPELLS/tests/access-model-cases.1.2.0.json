@@ -1,0 +1,508 @@
+{
+  "schema_version": "1.2.0-proposal",
+  "access_cases": [
+    {
+      "id": "valid_high_elf_wizard_choice",
+      "expected_valid": true,
+      "entry": {
+        "scope": "race",
+        "class_id": null,
+        "subclass_id": null,
+        "feature_id": "race.high_elf.cantrip",
+        "race_id": "high_elf",
+        "access_type": "feature_choice",
+        "level": null,
+        "source": "PHB p.24",
+        "eligible_list_mode": "specific_class_lists",
+        "eligible_list_class_ids": [
+          "Wizard"
+        ]
+      }
+    },
+    {
+      "id": "valid_drow_fixed_racial_grant",
+      "expected_valid": true,
+      "entry": {
+        "scope": "race",
+        "class_id": null,
+        "subclass_id": null,
+        "feature_id": "race.drow.drow_magic",
+        "race_id": "drow",
+        "access_type": "racial",
+        "level": null,
+        "source": "PHB p.24",
+        "eligible_list_mode": "not_applicable",
+        "eligible_list_class_ids": []
+      }
+    },
+    {
+      "id": "valid_nature_domain_source_druid_result_cleric",
+      "expected_valid": true,
+      "entry": {
+        "scope": "subclass",
+        "class_id": "Cleric",
+        "subclass_id": "nature_domain",
+        "feature_id": "cleric.nature_domain.acolyte_of_nature",
+        "race_id": null,
+        "access_type": "feature_choice",
+        "level": 1,
+        "source": "PHB p.62 + Errata",
+        "eligible_list_mode": "specific_class_lists",
+        "eligible_list_class_ids": [
+          "Druid"
+        ]
+      }
+    },
+    {
+      "id": "valid_pact_tome_any_list_independent",
+      "expected_valid": true,
+      "entry": {
+        "scope": "class",
+        "class_id": "Warlock",
+        "subclass_id": null,
+        "feature_id": "warlock.pact_of_the_tome",
+        "race_id": null,
+        "access_type": "feature_choice",
+        "level": 3,
+        "source": "PHB p.108 + Errata",
+        "eligible_list_mode": "any_class_list",
+        "eligible_list_class_ids": []
+      }
+    },
+    {
+      "id": "valid_magic_initiate_shared_list",
+      "expected_valid": true,
+      "entry": {
+        "scope": "feature",
+        "class_id": null,
+        "subclass_id": null,
+        "feature_id": "feat.magic_initiate_2014",
+        "race_id": null,
+        "access_type": "feature_choice",
+        "level": null,
+        "source": "PHB p.168",
+        "eligible_list_mode": "specific_class_lists",
+        "eligible_list_class_ids": [
+          "Bard",
+          "Cleric",
+          "Druid",
+          "Sorcerer",
+          "Warlock",
+          "Wizard"
+        ]
+      }
+    },
+    {
+      "id": "valid_spell_sniper_attack_filter",
+      "expected_valid": true,
+      "entry": {
+        "scope": "feature",
+        "class_id": null,
+        "subclass_id": null,
+        "feature_id": "feat.spell_sniper_2014",
+        "race_id": null,
+        "access_type": "feature_choice",
+        "level": null,
+        "source": "PHB p.170",
+        "eligible_list_mode": "specific_class_lists",
+        "eligible_list_class_ids": [
+          "Bard",
+          "Cleric",
+          "Druid",
+          "Sorcerer",
+          "Warlock",
+          "Wizard"
+        ]
+      }
+    },
+    {
+      "id": "valid_arcane_trickster_mandatory",
+      "expected_valid": true,
+      "entry": {
+        "scope": "subclass",
+        "class_id": "Rogue",
+        "subclass_id": "arcane_trickster",
+        "feature_id": "rogue.arcane_trickster.spellcasting_cantrips",
+        "race_id": null,
+        "access_type": "feature_choice",
+        "level": 3,
+        "source": "PHB p.98",
+        "eligible_list_mode": "specific_class_lists",
+        "eligible_list_class_ids": [
+          "Wizard"
+        ]
+      }
+    },
+    {
+      "id": "valid_death_domain_any_list_necromancy",
+      "expected_valid": true,
+      "entry": {
+        "scope": "subclass",
+        "class_id": "Cleric",
+        "subclass_id": "death_domain",
+        "feature_id": "cleric.death_domain.reaper",
+        "race_id": null,
+        "access_type": "feature_choice",
+        "level": 1,
+        "source": "DMG p.96",
+        "eligible_list_mode": "any_class_list",
+        "eligible_list_class_ids": []
+      }
+    },
+    {
+      "id": "invalid_racial_choice_missing_feature",
+      "expected_valid": false,
+      "entry": {
+        "scope": "race",
+        "class_id": null,
+        "subclass_id": null,
+        "feature_id": null,
+        "race_id": "high_elf",
+        "access_type": "feature_choice",
+        "level": null,
+        "source": "PHB p.24",
+        "eligible_list_mode": "specific_class_lists",
+        "eligible_list_class_ids": [
+          "Wizard"
+        ]
+      }
+    },
+    {
+      "id": "invalid_race_with_class_owner",
+      "expected_valid": false,
+      "entry": {
+        "scope": "race",
+        "class_id": "Wizard",
+        "subclass_id": null,
+        "feature_id": "race.high_elf.cantrip",
+        "race_id": "high_elf",
+        "access_type": "feature_choice",
+        "level": null,
+        "source": "PHB p.24",
+        "eligible_list_mode": "specific_class_lists",
+        "eligible_list_class_ids": [
+          "Wizard"
+        ]
+      }
+    },
+    {
+      "id": "invalid_specific_list_empty",
+      "expected_valid": false,
+      "entry": {
+        "scope": "race",
+        "class_id": null,
+        "subclass_id": null,
+        "feature_id": "race.high_elf.cantrip",
+        "race_id": "high_elf",
+        "access_type": "feature_choice",
+        "level": null,
+        "source": "PHB p.24",
+        "eligible_list_mode": "specific_class_lists",
+        "eligible_list_class_ids": []
+      }
+    },
+    {
+      "id": "invalid_duplicate_list_ids",
+      "expected_valid": false,
+      "entry": {
+        "scope": "feature",
+        "class_id": null,
+        "subclass_id": null,
+        "feature_id": "feat.magic_initiate_2014",
+        "race_id": null,
+        "access_type": "feature_choice",
+        "level": null,
+        "source": "PHB p.168",
+        "eligible_list_mode": "specific_class_lists",
+        "eligible_list_class_ids": [
+          "Wizard",
+          "Wizard"
+        ]
+      }
+    },
+    {
+      "id": "invalid_any_list_with_ids",
+      "expected_valid": false,
+      "entry": {
+        "scope": "class",
+        "class_id": "Warlock",
+        "subclass_id": null,
+        "feature_id": "warlock.pact_of_the_tome",
+        "race_id": null,
+        "access_type": "feature_choice",
+        "level": 3,
+        "source": "PHB p.108 + Errata",
+        "eligible_list_mode": "any_class_list",
+        "eligible_list_class_ids": [
+          "Wizard"
+        ]
+      }
+    },
+    {
+      "id": "invalid_nonchoice_with_list",
+      "expected_valid": false,
+      "entry": {
+        "scope": "race",
+        "class_id": null,
+        "subclass_id": null,
+        "feature_id": "race.drow.drow_magic",
+        "race_id": "drow",
+        "access_type": "racial",
+        "level": null,
+        "source": "PHB p.24",
+        "eligible_list_mode": "specific_class_lists",
+        "eligible_list_class_ids": [
+          "Wizard"
+        ]
+      }
+    },
+    {
+      "id": "invalid_unknown_class_id",
+      "expected_valid": false,
+      "entry": {
+        "scope": "feature",
+        "class_id": null,
+        "subclass_id": null,
+        "feature_id": "feat.magic_initiate_2014",
+        "race_id": null,
+        "access_type": "feature_choice",
+        "level": null,
+        "source": "PHB p.168",
+        "eligible_list_mode": "specific_class_lists",
+        "eligible_list_class_ids": [
+          "Artificer"
+        ]
+      }
+    },
+    {
+      "id": "invalid_class_scope_with_race",
+      "expected_valid": false,
+      "entry": {
+        "scope": "class",
+        "class_id": "Wizard",
+        "subclass_id": null,
+        "feature_id": null,
+        "race_id": "high_elf",
+        "access_type": "class_list",
+        "level": null,
+        "source": "PHB",
+        "eligible_list_mode": "not_applicable",
+        "eligible_list_class_ids": []
+      }
+    },
+    {
+      "id": "invalid_subclass_missing_id",
+      "expected_valid": false,
+      "entry": {
+        "scope": "subclass",
+        "class_id": "Fighter",
+        "subclass_id": null,
+        "feature_id": "fighter.eldritch_knight.spellcasting_cantrips",
+        "race_id": null,
+        "access_type": "feature_choice",
+        "level": 3,
+        "source": "PHB",
+        "eligible_list_mode": "specific_class_lists",
+        "eligible_list_class_ids": [
+          "Wizard"
+        ]
+      }
+    }
+  ],
+  "selection_cases": [
+    {
+      "id": "valid_magic_initiate_same_list",
+      "feature_id": "feat.magic_initiate_2014",
+      "selected_list_class_ids": [
+        "Wizard",
+        "Wizard"
+      ],
+      "selected_spell_ids": [
+        "fire_bolt",
+        "mage_hand"
+      ],
+      "spell_schools": [
+        "evocation",
+        "conjuration"
+      ],
+      "requires_attack_roll": [
+        true,
+        false
+      ],
+      "expected_valid": true
+    },
+    {
+      "id": "invalid_magic_initiate_mixed_lists",
+      "feature_id": "feat.magic_initiate_2014",
+      "selected_list_class_ids": [
+        "Wizard",
+        "Druid"
+      ],
+      "selected_spell_ids": [
+        "fire_bolt",
+        "thorn_whip"
+      ],
+      "spell_schools": [
+        "evocation",
+        "transmutation"
+      ],
+      "requires_attack_roll": [
+        true,
+        false
+      ],
+      "expected_valid": false
+    },
+    {
+      "id": "valid_pact_tome_mixed_lists",
+      "feature_id": "warlock.pact_of_the_tome",
+      "selected_list_class_ids": [
+        "Wizard",
+        "Druid",
+        "Bard"
+      ],
+      "selected_spell_ids": [
+        "fire_bolt",
+        "thorn_whip",
+        "vicious_mockery"
+      ],
+      "spell_schools": [
+        "evocation",
+        "transmutation",
+        "enchantment"
+      ],
+      "requires_attack_roll": [
+        true,
+        true,
+        false
+      ],
+      "expected_valid": true
+    },
+    {
+      "id": "valid_death_reaper_necromancy",
+      "feature_id": "cleric.death_domain.reaper",
+      "selected_list_class_ids": [
+        "Wizard"
+      ],
+      "selected_spell_ids": [
+        "chill_touch"
+      ],
+      "spell_schools": [
+        "necromancy"
+      ],
+      "requires_attack_roll": [
+        true
+      ],
+      "expected_valid": true
+    },
+    {
+      "id": "invalid_death_reaper_other_school",
+      "feature_id": "cleric.death_domain.reaper",
+      "selected_list_class_ids": [
+        "Wizard"
+      ],
+      "selected_spell_ids": [
+        "fire_bolt"
+      ],
+      "spell_schools": [
+        "evocation"
+      ],
+      "requires_attack_roll": [
+        true
+      ],
+      "expected_valid": false
+    },
+    {
+      "id": "valid_spell_sniper_attack_roll",
+      "feature_id": "feat.spell_sniper_2014",
+      "selected_list_class_ids": [
+        "Wizard"
+      ],
+      "selected_spell_ids": [
+        "fire_bolt"
+      ],
+      "spell_schools": [
+        "evocation"
+      ],
+      "requires_attack_roll": [
+        true
+      ],
+      "expected_valid": true
+    },
+    {
+      "id": "invalid_spell_sniper_no_attack_roll",
+      "feature_id": "feat.spell_sniper_2014",
+      "selected_list_class_ids": [
+        "Wizard"
+      ],
+      "selected_spell_ids": [
+        "prestidigitation"
+      ],
+      "spell_schools": [
+        "transmutation"
+      ],
+      "requires_attack_roll": [
+        false
+      ],
+      "expected_valid": false
+    },
+    {
+      "id": "valid_arcane_trickster_mage_hand",
+      "feature_id": "rogue.arcane_trickster.spellcasting_cantrips",
+      "selected_list_class_ids": [
+        "Wizard",
+        "Wizard",
+        "Wizard"
+      ],
+      "selected_spell_ids": [
+        "mage_hand",
+        "fire_bolt",
+        "minor_illusion"
+      ],
+      "spell_schools": [
+        "conjuration",
+        "evocation",
+        "illusion"
+      ],
+      "requires_attack_roll": [
+        false,
+        true,
+        false
+      ],
+      "expected_valid": true
+    },
+    {
+      "id": "invalid_arcane_trickster_missing_mage_hand",
+      "feature_id": "rogue.arcane_trickster.spellcasting_cantrips",
+      "selected_list_class_ids": [
+        "Wizard",
+        "Wizard",
+        "Wizard"
+      ],
+      "selected_spell_ids": [
+        "fire_bolt",
+        "minor_illusion",
+        "prestidigitation"
+      ],
+      "spell_schools": [
+        "evocation",
+        "illusion",
+        "transmutation"
+      ],
+      "requires_attack_roll": [
+        true,
+        false,
+        false
+      ],
+      "expected_valid": false
+    },
+    {
+      "id": "valid_nature_domain_source_vs_result",
+      "feature_id": "cleric.nature_domain.acolyte_of_nature",
+      "selected_list_class_ids": [
+        "Druid"
+      ],
+      "resulting_spell_class_id": "Cleric",
+      "expected_valid": true
+    }
+  ]
+}
