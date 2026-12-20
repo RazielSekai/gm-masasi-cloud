@@ -51,17 +51,7 @@
           "allowed_schools": [],
           "requires_attack_roll": null
         },
-        "mandatory_spell_ids": [],
-        "spell_class_identity": {
-          "mode": "selected_source_list",
-          "class_id": null,
-          "unresolved_reason": null
-        },
-        "casting_ability": {
-          "mode": "owner_class_spellcasting",
-          "ability": null,
-          "allowed_abilities": []
-        }
+        "mandatory_spell_ids": []
       },
       "sources": [
         {
@@ -75,7 +65,17 @@
       ],
       "notes": [
         "Wizard listesinden iki cantrip; 10. Fighter seviyesinde bir cantrip daha. Alt sınıf büyü yapma yeteneği korunur."
-      ]
+      ],
+      "spell_class_identity": {
+        "mode": "selected_source_list",
+        "class_id": null,
+        "unresolved_reason": null
+      },
+      "casting_ability": {
+        "mode": "owner_subclass_spellcasting",
+        "ability": null,
+        "allowed_abilities": []
+      }
     },
     {
       "feature_id": "rogue.arcane_trickster.spellcasting_cantrips",
@@ -118,17 +118,7 @@
         },
         "mandatory_spell_ids": [
           "mage_hand"
-        ],
-        "spell_class_identity": {
-          "mode": "selected_source_list",
-          "class_id": null,
-          "unresolved_reason": null
-        },
-        "casting_ability": {
-          "mode": "owner_class_spellcasting",
-          "ability": null,
-          "allowed_abilities": []
-        }
+        ]
       },
       "sources": [
         {
@@ -142,7 +132,17 @@
       ],
       "notes": [
         "Üç cantrip'ten biri zorunlu Mage Hand; 10. Rogue seviyesinde bir Wizard cantrip daha."
-      ]
+      ],
+      "spell_class_identity": {
+        "mode": "selected_source_list",
+        "class_id": null,
+        "unresolved_reason": null
+      },
+      "casting_ability": {
+        "mode": "owner_subclass_spellcasting",
+        "ability": null,
+        "allowed_abilities": []
+      }
     },
     {
       "feature_id": "druid.circle_of_the_land.bonus_cantrip",
@@ -178,17 +178,7 @@
           "allowed_schools": [],
           "requires_attack_roll": null
         },
-        "mandatory_spell_ids": [],
-        "spell_class_identity": {
-          "mode": "owner_class",
-          "class_id": null,
-          "unresolved_reason": null
-        },
-        "casting_ability": {
-          "mode": "owner_class_spellcasting",
-          "ability": null,
-          "allowed_abilities": []
-        }
+        "mandatory_spell_ids": []
       },
       "sources": [
         {
@@ -198,11 +188,29 @@
           "url": null,
           "source_version": "2014 printing",
           "role": "primary_rule"
+        },
+        {
+          "source_id": "phb_errata_circle_land_bonus_cantrip",
+          "book": "Player's Handbook (2014) Errata",
+          "page": "p. 68",
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/players-handbook-2014",
+          "source_version": "Current corrected PHB text",
+          "role": "errata"
         }
       ],
       "notes": [
         "Bir ek Druid cantrip'i; bilinen cantrip sayısına eklenir."
-      ]
+      ],
+      "spell_class_identity": {
+        "mode": "owner_class",
+        "class_id": null,
+        "unresolved_reason": null
+      },
+      "casting_ability": {
+        "mode": "owner_class_spellcasting",
+        "ability": null,
+        "allowed_abilities": []
+      }
     },
     {
       "feature_id": "cleric.nature_domain.acolyte_of_nature",
@@ -238,17 +246,7 @@
           "allowed_schools": [],
           "requires_attack_roll": null
         },
-        "mandatory_spell_ids": [],
-        "spell_class_identity": {
-          "mode": "explicit_class",
-          "class_id": "Cleric",
-          "unresolved_reason": null
-        },
-        "casting_ability": {
-          "mode": "owner_class_spellcasting",
-          "ability": null,
-          "allowed_abilities": []
-        }
+        "mandatory_spell_ids": []
       },
       "sources": [
         {
@@ -270,7 +268,17 @@
       ],
       "notes": [
         "Druid listesinden seçilir; PHB errata bu cantrip'in karakter için Cleric cantrip'i sayıldığını açıkça belirtir."
-      ]
+      ],
+      "spell_class_identity": {
+        "mode": "explicit_class",
+        "class_id": "Cleric",
+        "unresolved_reason": null
+      },
+      "casting_ability": {
+        "mode": "owner_class_spellcasting",
+        "ability": null,
+        "allowed_abilities": []
+      }
     },
     {
       "feature_id": "cleric.light_domain.bonus_cantrip",
@@ -299,11 +307,29 @@
           "url": null,
           "source_version": "2014 printing",
           "role": "primary_rule"
+        },
+        {
+          "source_id": "phb_errata_light_bonus_cantrip",
+          "book": "Player's Handbook (2014) Errata",
+          "page": "p. 61",
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/players-handbook-2014",
+          "source_version": "Current corrected PHB text",
+          "role": "errata"
         }
       ],
       "notes": [
         "Sabit Light cantrip grant'i; liste seçimi değil."
-      ]
+      ],
+      "spell_class_identity": {
+        "mode": "explicit_class",
+        "class_id": "Cleric",
+        "unresolved_reason": null
+      },
+      "casting_ability": {
+        "mode": "owner_class_spellcasting",
+        "ability": null,
+        "allowed_abilities": []
+      }
     },
     {
       "feature_id": "cleric.arcana_domain.arcane_initiate",
@@ -339,17 +365,7 @@
           "allowed_schools": [],
           "requires_attack_roll": null
         },
-        "mandatory_spell_ids": [],
-        "spell_class_identity": {
-          "mode": "explicit_class",
-          "class_id": "Cleric",
-          "unresolved_reason": null
-        },
-        "casting_ability": {
-          "mode": "owner_class_spellcasting",
-          "ability": null,
-          "allowed_abilities": []
-        }
+        "mandatory_spell_ids": []
       },
       "sources": [
         {
@@ -363,7 +379,17 @@
       ],
       "notes": [
         "İki Wizard cantrip'i seçilir ve karakter için Cleric cantrip'i sayılır. SCAG basılı metni üretimden önce tekrar karşılaştırılmalıdır."
-      ]
+      ],
+      "spell_class_identity": {
+        "mode": "explicit_class",
+        "class_id": "Cleric",
+        "unresolved_reason": null
+      },
+      "casting_ability": {
+        "mode": "owner_class_spellcasting",
+        "ability": null,
+        "allowed_abilities": []
+      }
     },
     {
       "feature_id": "warlock.pact_of_the_tome",
@@ -397,17 +423,7 @@
           "allowed_schools": [],
           "requires_attack_roll": null
         },
-        "mandatory_spell_ids": [],
-        "spell_class_identity": {
-          "mode": "explicit_class",
-          "class_id": "Warlock",
-          "unresolved_reason": null
-        },
-        "casting_ability": {
-          "mode": "owner_class_spellcasting",
-          "ability": null,
-          "allowed_abilities": []
-        }
+        "mandatory_spell_ids": []
       },
       "sources": [
         {
@@ -429,7 +445,17 @@
       ],
       "notes": [
         "Üç cantrip aynı veya farklı sınıf listelerinden seçilebilir; seçilenler karakter için Warlock büyüsüdür."
-      ]
+      ],
+      "spell_class_identity": {
+        "mode": "explicit_class",
+        "class_id": "Warlock",
+        "unresolved_reason": null
+      },
+      "casting_ability": {
+        "mode": "owner_class_spellcasting",
+        "ability": null,
+        "allowed_abilities": []
+      }
     },
     {
       "feature_id": "cleric.death_domain.reaper",
@@ -465,17 +491,7 @@
           ],
           "requires_attack_roll": null
         },
-        "mandatory_spell_ids": [],
-        "spell_class_identity": {
-          "mode": "unresolved",
-          "class_id": null,
-          "unresolved_reason": "DMG metni bir Necromancy cantrip'inin herhangi bir listeden öğrenildiğini söyler, ancak açıkça Cleric büyüsü sayıldığını belirtmez."
-        },
-        "casting_ability": {
-          "mode": "owner_class_spellcasting",
-          "ability": null,
-          "allowed_abilities": []
-        }
+        "mandatory_spell_ids": []
       },
       "sources": [
         {
@@ -489,7 +505,17 @@
       ],
       "notes": [
         "Herhangi bir listeden yalnızca Necromancy cantrip'i. Karakter için spell-class identity unresolved olarak kalır; otomatik çıkarım yapma."
-      ]
+      ],
+      "spell_class_identity": {
+        "mode": "unresolved",
+        "class_id": null,
+        "unresolved_reason": "DMG metni bir Necromancy cantrip'inin herhangi bir listeden öğrenildiğini söyler, ancak açıkça Cleric büyüsü sayıldığını belirtmez."
+      },
+      "casting_ability": {
+        "mode": "owner_class_spellcasting",
+        "ability": null,
+        "allowed_abilities": []
+      }
     },
     {
       "feature_id": "race.high_elf.cantrip",
@@ -525,17 +551,7 @@
           "allowed_schools": [],
           "requires_attack_roll": null
         },
-        "mandatory_spell_ids": [],
-        "spell_class_identity": {
-          "mode": "selected_source_list",
-          "class_id": null,
-          "unresolved_reason": null
-        },
-        "casting_ability": {
-          "mode": "fixed",
-          "ability": "Intelligence",
-          "allowed_abilities": []
-        }
+        "mandatory_spell_ids": []
       },
       "sources": [
         {
@@ -549,7 +565,17 @@
       ],
       "notes": [
         "Wizard listesinden bir cantrip; büyü yapma yeteneği Intelligence."
-      ]
+      ],
+      "spell_class_identity": {
+        "mode": "selected_source_list",
+        "class_id": null,
+        "unresolved_reason": null
+      },
+      "casting_ability": {
+        "mode": "fixed",
+        "ability": "Intelligence",
+        "allowed_abilities": []
+      }
     },
     {
       "feature_id": "race.drow.drow_magic",
@@ -582,7 +608,17 @@
       ],
       "notes": [
         "Sabit Dancing Lights grant'i; Charisma büyü yapma yeteneğidir."
-      ]
+      ],
+      "spell_class_identity": {
+        "mode": "not_applicable",
+        "class_id": null,
+        "unresolved_reason": null
+      },
+      "casting_ability": {
+        "mode": "fixed",
+        "ability": "Charisma",
+        "allowed_abilities": []
+      }
     },
     {
       "feature_id": "race.tiefling.infernal_legacy",
@@ -615,7 +651,17 @@
       ],
       "notes": [
         "Sabit Thaumaturgy grant'i; Charisma büyü yapma yeteneğidir."
-      ]
+      ],
+      "spell_class_identity": {
+        "mode": "not_applicable",
+        "class_id": null,
+        "unresolved_reason": null
+      },
+      "casting_ability": {
+        "mode": "fixed",
+        "ability": "Charisma",
+        "allowed_abilities": []
+      }
     },
     {
       "feature_id": "race.forest_gnome.natural_illusionist",
@@ -648,7 +694,17 @@
       ],
       "notes": [
         "Sabit Minor Illusion grant'i; Intelligence büyü yapma yeteneğidir."
-      ]
+      ],
+      "spell_class_identity": {
+        "mode": "not_applicable",
+        "class_id": null,
+        "unresolved_reason": null
+      },
+      "casting_ability": {
+        "mode": "fixed",
+        "ability": "Intelligence",
+        "allowed_abilities": []
+      }
     },
     {
       "feature_id": "feat.magic_initiate_2014",
@@ -689,17 +745,7 @@
           "allowed_schools": [],
           "requires_attack_roll": null
         },
-        "mandatory_spell_ids": [],
-        "spell_class_identity": {
-          "mode": "selected_source_list",
-          "class_id": null,
-          "unresolved_reason": null
-        },
-        "casting_ability": {
-          "mode": "selected_source_list",
-          "ability": null,
-          "allowed_abilities": []
-        }
+        "mandatory_spell_ids": []
       },
       "sources": [
         {
@@ -713,7 +759,17 @@
       ],
       "notes": [
         "Yalnızca iki cantrip seçimi modellenir; aynı seçilmiş sınıf listesinden olmalıdır. Feat'in 1. seviye büyüsü bu cantrip envanterinin dışındadır."
-      ]
+      ],
+      "spell_class_identity": {
+        "mode": "selected_source_list",
+        "class_id": null,
+        "unresolved_reason": null
+      },
+      "casting_ability": {
+        "mode": "selected_source_list",
+        "ability": null,
+        "allowed_abilities": []
+      }
     },
     {
       "feature_id": "feat.spell_sniper_2014",
@@ -754,17 +810,7 @@
           "allowed_schools": [],
           "requires_attack_roll": true
         },
-        "mandatory_spell_ids": [],
-        "spell_class_identity": {
-          "mode": "selected_source_list",
-          "class_id": null,
-          "unresolved_reason": null
-        },
-        "casting_ability": {
-          "mode": "selected_source_list",
-          "ability": null,
-          "allowed_abilities": []
-        }
+        "mandatory_spell_ids": []
       },
       "sources": [
         {
@@ -778,7 +824,17 @@
       ],
       "notes": [
         "Seçilen cantrip saldırı atışı gerektirmelidir; büyü yapma yeteneği seçilen sınıf listesinden gelir."
-      ]
+      ],
+      "spell_class_identity": {
+        "mode": "selected_source_list",
+        "class_id": null,
+        "unresolved_reason": null
+      },
+      "casting_ability": {
+        "mode": "selected_source_list",
+        "ability": null,
+        "allowed_abilities": []
+      }
     }
   ]
 }
