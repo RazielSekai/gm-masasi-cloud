@@ -1,0 +1,170 @@
+{
+  "schema_version": "1.2.0-proposal",
+  "description": "Access fragments only. These are not complete canonical spell records and do not begin the 43-record production.",
+  "examples": [
+    {
+      "spell_id": "fire_bolt",
+      "case_id": "high_elf_wizard_choice",
+      "access": [
+        {
+          "scope": "race",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "race.high_elf.cantrip",
+          "race_id": "high_elf",
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB p.24",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        }
+      ]
+    },
+    {
+      "spell_id": "dancing_lights",
+      "case_id": "drow_fixed_racial_grant",
+      "access": [
+        {
+          "scope": "race",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "race.drow.drow_magic",
+          "race_id": "drow",
+          "access_type": "racial",
+          "level": null,
+          "source": "PHB p.24",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        }
+      ]
+    },
+    {
+      "spell_id": "thorn_whip",
+      "case_id": "nature_domain_source_druid_result_cleric",
+      "access": [
+        {
+          "scope": "subclass",
+          "class_id": "Cleric",
+          "subclass_id": "nature_domain",
+          "feature_id": "cleric.nature_domain.acolyte_of_nature",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 1,
+          "source": "PHB p.62 + Errata",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Druid"
+          ]
+        }
+      ]
+    },
+    {
+      "spell_id": "prestidigitation",
+      "case_id": "pact_tome_any_list_independent",
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": "warlock.pact_of_the_tome",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB p.108 + Errata",
+          "eligible_list_mode": "any_class_list",
+          "eligible_list_class_ids": []
+        }
+      ]
+    },
+    {
+      "spell_id": "acid_splash",
+      "case_id": "magic_initiate_shared_list",
+      "access": [
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.magic_initiate_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB p.168",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Bard",
+            "Cleric",
+            "Druid",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        }
+      ]
+    },
+    {
+      "spell_id": "fire_bolt",
+      "case_id": "spell_sniper_attack_filter",
+      "access": [
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.spell_sniper_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB p.170",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Bard",
+            "Cleric",
+            "Druid",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        }
+      ]
+    },
+    {
+      "spell_id": "mage_hand",
+      "case_id": "arcane_trickster_mandatory",
+      "access": [
+        {
+          "scope": "subclass",
+          "class_id": "Rogue",
+          "subclass_id": "arcane_trickster",
+          "feature_id": "rogue.arcane_trickster.spellcasting_cantrips",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB p.98",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        }
+      ]
+    },
+    {
+      "spell_id": "chill_touch",
+      "case_id": "death_domain_any_list_necromancy",
+      "access": [
+        {
+          "scope": "subclass",
+          "class_id": "Cleric",
+          "subclass_id": "death_domain",
+          "feature_id": "cleric.death_domain.reaper",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 1,
+          "source": "DMG p.96",
+          "eligible_list_mode": "any_class_list",
+          "eligible_list_class_ids": []
+        }
+      ]
+    }
+  ]
+}
