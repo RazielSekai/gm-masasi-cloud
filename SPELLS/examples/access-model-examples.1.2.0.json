@@ -14,7 +14,7 @@
           "race_id": "high_elf",
           "access_type": "feature_choice",
           "level": null,
-          "source": "PHB p.24",
+          "source": "PHB p.23",
           "eligible_list_mode": "specific_class_lists",
           "eligible_list_class_ids": [
             "Wizard"
@@ -216,7 +216,7 @@
           "race_id": null,
           "access_type": "feature_choice",
           "level": 1,
-          "source": "SCAG p.106",
+          "source": "SCAG p.125",
           "eligible_list_mode": "specific_class_lists",
           "eligible_list_class_ids": [
             "Wizard"
