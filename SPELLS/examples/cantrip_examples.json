@@ -1,9 +1,9 @@
 {
   "ruleset": "D&D 5e 2014",
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "batch_id": "cantrip_examples_001",
   "batch_size": 3,
-  "description": "Three representative mechanics: single-use check bonus, multi-beam ranged spell attack, and errata-adjusted weapon cantrip with a delayed movement trigger.",
+  "description": "Three representative mechanics with typed access routes, event triggers, targets, and separated source provenance.",
   "spells": [
     {
       "id": "guidance",
@@ -58,7 +58,9 @@
           "access_type": "class_list",
           "level": null,
           "source": "PHB",
-          "eligible_list_class_id": null
+          "eligible_list_class_id": null,
+          "feature_id": null,
+          "race_id": null
         },
         {
           "scope": "class",
@@ -67,15 +69,52 @@
           "access_type": "class_list",
           "level": null,
           "source": "PHB",
-          "eligible_list_class_id": null
+          "eligible_list_class_id": null,
+          "feature_id": null,
+          "race_id": null
         }
       ],
       "effects": [
         {
           "effect_id": "one_ability_check_bonus",
           "kind": "ability_check_bonus",
-          "trigger": "Hedef, büyü sona ermeden önce tek bir yetenek kontrolüne bonus eklemeyi seçer.",
-          "target": "Dokunulan istekli yaratık.",
+          "trigger": {
+            "event_type": "ability_check_resolved",
+            "actor_role": "target",
+            "activation": "optional",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": "ability_check",
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": true,
+            "display_text": "Hedef bir yetenek kontrolüne 1d4 eklemeyi seçtiğinde; zar kontrol öncesinde veya sonrasında kullanılabilir."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "touch",
+              "distance": null,
+              "unit": null,
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Dokunulan istekli yaratık."
+          },
           "bonus": {
             "dice": "1d4",
             "applies_to": "ability_check",
@@ -101,7 +140,8 @@
             "Zar, yetenek kontrolünden önce veya sonra atılabilir."
           ],
           "scaling": [],
-          "special_text": null
+          "special_text": null,
+          "trigger_text": null
         }
       ],
       "automation": [
@@ -123,6 +163,16 @@
         }
       ],
       "sources": [
+        {
+          "source_id": "phb_guidance_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": 248,
+          "url": null,
+          "source_version": "2014 printing",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
         {
           "source_id": "kanguen_phb_guidance",
           "book": "PHB",
@@ -217,15 +267,52 @@
           "access_type": "class_list",
           "level": null,
           "source": "PHB",
-          "eligible_list_class_id": null
+          "eligible_list_class_id": null,
+          "feature_id": null,
+          "race_id": null
         }
       ],
       "effects": [
         {
           "effect_id": "beam_attack_and_damage",
           "kind": "attack",
-          "trigger": "Büyü kullanıldığında her ışın için ayrı saldırı çözülür.",
-          "target": "Her ışın için seçilen bir yaratık; aynı hedef birden fazla ışınla hedeflenebilir.",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyü yapıldığında ışın saldırıları başlatılır."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 4,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 120,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Her ışın için seçilen bir yaratık; farklı ışınlar aynı veya farklı hedeflere yöneltilebilir."
+          },
           "attack": {
             "type": "ranged_spell_attack",
             "range": 120,
@@ -269,7 +356,8 @@
               "value": 4
             }
           ],
-          "special_text": "Cantrip ölçeklemesi toplam karakter seviyesini kullanır; sınıf seviyesi veya büyü yuvası seviyesi değildir."
+          "special_text": "Cantrip ölçeklemesi toplam karakter seviyesini kullanır; sınıf seviyesi veya büyü yuvası seviyesi değildir.",
+          "trigger_text": null
         }
       ],
       "automation": [
@@ -291,6 +379,16 @@
         }
       ],
       "sources": [
+        {
+          "source_id": "phb_eldritch_blast_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": 237,
+          "url": null,
+          "source_version": "2014 printing",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
         {
           "source_id": "kanguen_phb_eldritch_blast",
           "book": "PHB",
@@ -391,7 +489,9 @@
           "access_type": "class_list",
           "level": null,
           "source": "SCAG",
-          "eligible_list_class_id": null
+          "eligible_list_class_id": null,
+          "feature_id": null,
+          "race_id": null
         },
         {
           "scope": "class",
@@ -400,7 +500,9 @@
           "access_type": "class_list",
           "level": null,
           "source": "SCAG",
-          "eligible_list_class_id": null
+          "eligible_list_class_id": null,
+          "feature_id": null,
+          "race_id": null
         },
         {
           "scope": "class",
@@ -409,7 +511,9 @@
           "access_type": "class_list",
           "level": null,
           "source": "SCAG",
-          "eligible_list_class_id": null
+          "eligible_list_class_id": null,
+          "feature_id": null,
+          "race_id": null
         },
         {
           "scope": "subclass",
@@ -418,7 +522,9 @@
           "access_type": "feature_choice",
           "level": 3,
           "source": "PHB",
-          "eligible_list_class_id": "Wizard"
+          "eligible_list_class_id": "Wizard",
+          "feature_id": "eldritch_knight_spellcasting",
+          "race_id": null
         },
         {
           "scope": "subclass",
@@ -427,15 +533,52 @@
           "access_type": "feature_choice",
           "level": 3,
           "source": "PHB",
-          "eligible_list_class_id": "Wizard"
+          "eligible_list_class_id": "Wizard",
+          "feature_id": "arcane_trickster_spellcasting",
+          "race_id": null
         }
       ],
       "effects": [
         {
           "effect_id": "melee_weapon_attack",
           "kind": "attack",
-          "trigger": "Büyü yapma eyleminin parçası olarak.",
-          "target": "Caster'ın 5 feet içindeki bir yaratık.",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyü yapma eyleminin parçası olarak silah saldırısı başlatılır."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 5,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Caster'ın 5 feet içindeki bir yaratık."
+          },
           "attack": {
             "type": "melee_weapon_attack",
             "range": 5,
@@ -450,13 +593,42 @@
             "Bu bir büyü saldırısı değil, silah saldırısıdır."
           ],
           "scaling": [],
-          "special_text": "Silahın normal saldırı ve hasar sonuçları ayrıca çözülür."
+          "special_text": "Silahın normal saldırı ve hasar sonuçları ayrıca çözülür.",
+          "trigger_text": null
         },
         {
           "effect_id": "on_hit_thunder_damage",
           "kind": "damage",
-          "trigger": "İlk silah saldırısı isabet ettiğinde.",
-          "target": "İlk saldırının hedefi.",
+          "trigger": {
+            "event_type": "attack_resolved",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": "hit",
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": "melee_weapon_attack",
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "İlk silah saldırısı isabet ettiğinde ek ses hasarı uygulanır."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "original_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": null,
+            "area": null,
+            "display_text": "İlk saldırının hedefi."
+          },
           "damage": {
             "dice": null,
             "type": "thunder",
@@ -482,13 +654,51 @@
             "1-4. seviyelerde bu ek hasar yoktur."
           ],
           "scaling": [],
-          "special_text": "Hasar yalnızca 5. seviyeden itibaren eklenir."
+          "special_text": "Hasar yalnızca 5. seviyeden itibaren eklenir.",
+          "trigger_text": null
         },
         {
           "effect_id": "willing_movement_thunder_damage",
           "kind": "damage",
-          "trigger": "Hedef, caster'ın bir sonraki turunun başlangıcından önce isteyerek en az 5 feet hareket ettiğinde.",
-          "target": "İlk saldırının hedefi.",
+          "trigger": {
+            "event_type": "creature_moved",
+            "actor_role": "target",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": {
+                "movement_type": "voluntary",
+                "minimum_distance": 5,
+                "maximum_distance": null,
+                "unit": "feet"
+              },
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": "melee_weapon_attack",
+            "expires_on": {
+              "event_type": "turn_started",
+              "actor_role": "caster",
+              "display_text": "Büyüyü yapanın bir sonraki turu başladığında tetiklenmemiş etki sona erer."
+            },
+            "consume_on_trigger": true,
+            "display_text": "İlk saldırıyla işaretlenen hedef, isteyerek en az 5 feet hareket ettiğinde gecikmeli ses hasarı tetiklenir."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "original_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": null,
+            "area": null,
+            "display_text": "İlk saldırının hedefi."
+          },
           "damage": {
             "dice": "1d8",
             "type": "thunder",
@@ -527,12 +737,10 @@
             "special_text": null
           },
           "choices": [],
-          "constraints": [
-            "Hareket isteyerek yapılmış olmalıdır.",
-            "En az 5 feet hareket gerekir."
-          ],
+          "constraints": [],
           "scaling": [],
-          "special_text": null
+          "special_text": "Hareket türü ve 5 feet eşiği trigger.conditions.movement içinde; sona erme anı trigger.expires_on içinde makinece okunabilir biçimde tanımlıdır.",
+          "trigger_text": null
         }
       ],
       "automation": [
@@ -582,6 +790,16 @@
         }
       ],
       "sources": [
+        {
+          "source_id": "scag_booming_blade_primary_rule",
+          "book": "Sword Coast Adventurer's Guide (2015)",
+          "page": 142,
+          "url": null,
+          "source_version": "2015 printing",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
         {
           "source_id": "kanguen_scag_booming_blade",
           "book": "SCAG",

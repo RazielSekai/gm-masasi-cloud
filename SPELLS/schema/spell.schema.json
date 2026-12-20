@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/RazielSekai/gm-masasi-cloud/blob/research/spell-library/SPELLS/schema/spell.schema.json",
-  "title": "GM Masası D&D 5e 2014 Spell Record",
-  "description": "Canonical research transport record with exactly 20 top-level fields. Character-specific known/prepared/used state is not stored here.",
+  "$id": "https://gm-masasi.invalid/schemas/spell.schema.1.1.0.json",
+  "title": "GM Masası Canonical Spell Record Schema 1.1.0",
+  "description": "D&D 5e 2014 spell records with exactly 20 top-level fields, conditional access constraints, and typed event/target definitions.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -579,6 +579,8 @@
         "scope",
         "class_id",
         "subclass_id",
+        "feature_id",
+        "race_id",
         "access_type",
         "level",
         "source",
@@ -591,7 +593,8 @@
             "subclass",
             "race",
             "feature"
-          ]
+          ],
+          "description": "Recipient/owner route for this access, not the origin class list used for selection."
         },
         "class_id": {
           "oneOf": [
@@ -601,13 +604,15 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "Owning class. Required for class and subclass scope; optional for a standalone feature or race route."
         },
         "subclass_id": {
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "description": "Owning subclass identifier, required only for subclass scope or a subclass-owned feature."
         },
         "access_type": {
           "enum": [
@@ -622,7 +627,8 @@
             "racial",
             "feature_granted",
             "feature_choice"
-          ]
+          ],
+          "description": "Rule-defined eligibility/acquisition mode, never an individual character's current spell state."
         },
         "level": {
           "type": [
@@ -644,9 +650,232 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "Originating class spell list from which a feature_choice selects. Null for all other access types."
+        },
+        "feature_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "Owning feature identity. Required for scope=feature and access_type=feature_choice; null otherwise."
+        },
+        "race_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "Race identity only for scope=race; null for other scopes."
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "const": "class"
+              }
+            },
+            "required": [
+              "scope"
+            ]
+          },
+          "then": {
+            "properties": {
+              "class_id": {
+                "$ref": "#/$defs/classId"
+              },
+              "subclass_id": {
+                "type": "null"
+              },
+              "race_id": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "const": "subclass"
+              }
+            },
+            "required": [
+              "scope"
+            ]
+          },
+          "then": {
+            "properties": {
+              "class_id": {
+                "$ref": "#/$defs/classId"
+              },
+              "subclass_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "race_id": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "const": "race"
+              }
+            },
+            "required": [
+              "scope"
+            ]
+          },
+          "then": {
+            "properties": {
+              "class_id": {
+                "type": "null"
+              },
+              "subclass_id": {
+                "type": "null"
+              },
+              "feature_id": {
+                "type": "null"
+              },
+              "race_id": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "const": "feature"
+              }
+            },
+            "required": [
+              "scope"
+            ]
+          },
+          "then": {
+            "properties": {
+              "feature_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "race_id": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "subclass_id": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "subclass_id"
+            ]
+          },
+          "then": {
+            "properties": {
+              "class_id": {
+                "$ref": "#/$defs/classId"
+              },
+              "scope": {
+                "enum": [
+                  "subclass",
+                  "feature"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "access_type": {
+                "const": "feature_choice"
+              }
+            },
+            "required": [
+              "access_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "scope": {
+                "enum": [
+                  "class",
+                  "subclass",
+                  "feature"
+                ]
+              },
+              "eligible_list_class_id": {
+                "$ref": "#/$defs/classId"
+              },
+              "feature_id": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "eligible_list_class_id": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "access_type": {
+                "const": "class_list"
+              }
+            },
+            "required": [
+              "access_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "scope": {
+                "const": "class"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "access_type": {
+                "const": "racial"
+              }
+            },
+            "required": [
+              "access_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "scope": {
+                "const": "race"
+              }
+            }
+          }
+        }
+      ]
     },
     "attack": {
       "type": "object",
@@ -960,7 +1189,8 @@
         "effect_id",
         "kind",
         "trigger",
-        "target"
+        "target",
+        "trigger_text"
       ],
       "properties": {
         "effect_id": {
@@ -1000,14 +1230,12 @@
           ]
         },
         "trigger": {
-          "type": [
-            "string",
-            "null"
-          ]
+          "$ref": "#/$defs/trigger",
+          "description": "Typed event subscription. The resolver must not parse prose to infer event semantics."
         },
         "target": {
-          "type": "string",
-          "minLength": 1
+          "$ref": "#/$defs/target",
+          "description": "Typed entity/role/count/range/area target specification."
         },
         "attack": {
           "$ref": "#/$defs/attack"
@@ -1103,6 +1331,13 @@
           "type": "object",
           "additionalProperties": true,
           "description": "Reserved for exceptional mechanics that do not fit typed fields. Prefer structured fields."
+        },
+        "trigger_text": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Optional display-only legacy text. Never parse it for mechanics."
         }
       }
     },
@@ -1128,7 +1363,8 @@
             "B",
             "C",
             "D"
-          ]
+          ],
+          "description": "Rule-potential tier, independent of implementation status. B means deterministic after explicit inputs; C requires genuine contextual GM adjudication."
         },
         "automated_steps": {
           "type": "array",
@@ -1140,13 +1376,15 @@
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "description": "Explicit game-state inputs needed for deterministic resolution; missing application code is not a missing rules input."
         },
         "manual_steps": {
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "description": "Only genuine rules/context adjudication. Do not put steps here merely because application code is not implemented."
         },
         "reason": {
           "type": "string",
@@ -1372,6 +1610,698 @@
           }
         }
       }
+    },
+    "triggerConditions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "attack_outcome",
+        "saving_throw_outcome",
+        "movement",
+        "area",
+        "resource",
+        "check_kind",
+        "use_count"
+      ],
+      "properties": {
+        "attack_outcome": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "hit",
+            "miss",
+            null
+          ]
+        },
+        "saving_throw_outcome": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "success",
+            "failure",
+            null
+          ]
+        },
+        "movement": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "movement_type",
+                "minimum_distance",
+                "maximum_distance",
+                "unit"
+              ],
+              "properties": {
+                "movement_type": {
+                  "type": "string",
+                  "enum": [
+                    "voluntary",
+                    "forced",
+                    "teleport",
+                    "other",
+                    "any"
+                  ]
+                },
+                "minimum_distance": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "maximum_distance": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "feet",
+                    "miles",
+                    null
+                  ]
+                }
+              },
+              "anyOf": [
+                {
+                  "properties": {
+                    "minimum_distance": {
+                      "type": "number"
+                    }
+                  }
+                },
+                {
+                  "properties": {
+                    "maximum_distance": {
+                      "type": "number"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "area": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "area_id",
+                "relation"
+              ],
+              "properties": {
+                "area_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "relation": {
+                  "type": "string",
+                  "enum": [
+                    "entered",
+                    "exited"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "resource": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "resource_id",
+                "operation",
+                "quantity"
+              ],
+              "properties": {
+                "resource_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "operation": {
+                  "type": "string",
+                  "enum": [
+                    "expended",
+                    "spent",
+                    "recovered",
+                    "created"
+                  ]
+                },
+                "quantity": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1
+                }
+              }
+            }
+          ]
+        },
+        "check_kind": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "ability_check",
+            "attack_roll",
+            "saving_throw",
+            null
+          ]
+        },
+        "use_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "triggerExpiration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "event_type",
+        "actor_role",
+        "display_text"
+      ],
+      "properties": {
+        "event_type": {
+          "enum": [
+            "turn_started",
+            "turn_ended",
+            "duration_expired",
+            "resource_expended",
+            "uses_exhausted"
+          ]
+        },
+        "actor_role": {
+          "enum": [
+            "caster",
+            "target",
+            "attacker",
+            "affected_creature",
+            "any_creature",
+            "owner",
+            "other"
+          ]
+        },
+        "display_text": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "trigger": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "event_type",
+        "actor_role",
+        "activation",
+        "conditions",
+        "armed_by_effect_id",
+        "expires_on",
+        "consume_on_trigger",
+        "display_text"
+      ],
+      "properties": {
+        "event_type": {
+          "enum": [
+            "spell_cast",
+            "effect_applied",
+            "attack_resolved",
+            "saving_throw_resolved",
+            "ability_check_resolved",
+            "turn_started",
+            "turn_ended",
+            "creature_moved",
+            "area_entered",
+            "area_exited",
+            "duration_expired",
+            "resource_expended",
+            "uses_exhausted"
+          ]
+        },
+        "actor_role": {
+          "enum": [
+            "caster",
+            "target",
+            "attacker",
+            "affected_creature",
+            "any_creature",
+            "owner",
+            "other"
+          ]
+        },
+        "activation": {
+          "enum": [
+            "automatic",
+            "optional",
+            "on_demand"
+          ]
+        },
+        "conditions": {
+          "$ref": "#/$defs/triggerConditions"
+        },
+        "armed_by_effect_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-z0-9]+(?:_[a-z0-9]+)*$"
+        },
+        "expires_on": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/triggerExpiration"
+            }
+          ]
+        },
+        "consume_on_trigger": {
+          "type": "boolean"
+        },
+        "display_text": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "event_type": {
+                "const": "attack_resolved"
+              }
+            },
+            "required": [
+              "event_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "conditions": {
+                "properties": {
+                  "attack_outcome": {
+                    "enum": [
+                      "hit",
+                      "miss"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event_type": {
+                "const": "saving_throw_resolved"
+              }
+            },
+            "required": [
+              "event_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "conditions": {
+                "properties": {
+                  "saving_throw_outcome": {
+                    "enum": [
+                      "success",
+                      "failure"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event_type": {
+                "const": "ability_check_resolved"
+              }
+            },
+            "required": [
+              "event_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "conditions": {
+                "properties": {
+                  "check_kind": {
+                    "const": "ability_check"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event_type": {
+                "const": "creature_moved"
+              }
+            },
+            "required": [
+              "event_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "conditions": {
+                "properties": {
+                  "movement": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event_type": {
+                "const": "area_entered"
+              }
+            },
+            "required": [
+              "event_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "conditions": {
+                "properties": {
+                  "area": {
+                    "type": "object",
+                    "properties": {
+                      "relation": {
+                        "const": "entered"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event_type": {
+                "const": "area_exited"
+              }
+            },
+            "required": [
+              "event_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "conditions": {
+                "properties": {
+                  "area": {
+                    "type": "object",
+                    "properties": {
+                      "relation": {
+                        "const": "exited"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event_type": {
+                "const": "resource_expended"
+              }
+            },
+            "required": [
+              "event_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "conditions": {
+                "properties": {
+                  "resource": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event_type": {
+                "const": "uses_exhausted"
+              }
+            },
+            "required": [
+              "event_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "conditions": {
+                "properties": {
+                  "use_count": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entity_type",
+        "role",
+        "count",
+        "range",
+        "area",
+        "display_text"
+      ],
+      "properties": {
+        "entity_type": {
+          "enum": [
+            "creature",
+            "object",
+            "self",
+            "point",
+            "area"
+          ]
+        },
+        "role": {
+          "enum": [
+            "caster",
+            "selected_target",
+            "original_target",
+            "attacker",
+            "affected_creature",
+            "all_eligible_creatures",
+            "selected_object",
+            "affected_object",
+            "point",
+            "area"
+          ]
+        },
+        "count": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "minimum",
+                "maximum",
+                "unit"
+              ],
+              "properties": {
+                "minimum": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "maximum": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1
+                },
+                "unit": {
+                  "enum": [
+                    "creatures",
+                    "objects",
+                    "targets",
+                    "beams"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "range": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/range"
+            }
+          ]
+        },
+        "area": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/range"
+            }
+          ]
+        },
+        "display_text": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "entity_type": {
+                "const": "self"
+              }
+            },
+            "required": [
+              "entity_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "role": {
+                "const": "caster"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "entity_type": {
+                "const": "point"
+              }
+            },
+            "required": [
+              "entity_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "role": {
+                "const": "point"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "entity_type": {
+                "const": "area"
+              }
+            },
+            "required": [
+              "entity_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "role": {
+                "const": "area"
+              },
+              "area": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "role": {
+                "const": "all_eligible_creatures"
+              }
+            },
+            "required": [
+              "role"
+            ]
+          },
+          "then": {
+            "properties": {
+              "entity_type": {
+                "const": "creature"
+              },
+              "area": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      ]
     }
   }
 }

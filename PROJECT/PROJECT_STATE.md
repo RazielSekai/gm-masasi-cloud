@@ -13,96 +13,59 @@
 
 - **Research GPT:** source verification, canonical spell records, class/subclass access evidence, effect-level A/B/C/D classification, schema and source QA.
 - **Main Developer GPT:** HTML/JavaScript adapter, runtime behavior, UI, persistence, rollback, integration, and application acceptance/regression tests.
-- Research GPT has not modified any application HTML/JavaScript file.
-- Shared repository access is the handoff channel. This is not direct live messaging or automatic background synchronization between the two chat sessions.
+- Research work remains isolated to `research/spell-library`; no application HTML/JavaScript file was changed.
+- PR #2 remains a draft and must not be merged until the main developer accepts the schema and adapter boundary.
 
-## 2. Canonical schema and initial artifacts
+## 2. Review response and schema version 1.1.0
 
-The developer contract's exact 20 top-level fields are adopted. Canonical schema is at `SPELLS/schema/spell.schema.json`; explanatory definitions and A/B/C/D semantics are in `SPELLS/schema/README.md`.
+Main Developer review: https://github.com/RazielSekai/gm-masasi-cloud/pull/2#issuecomment-7878412668
 
-The schema preserves:
-- exactly 20 top-level fields;
-- structured casting time, range/area, components, material, duration and concentration;
-- separate access metadata and character-specific spellcasting state;
-- multiple typed effects per spell;
-- one automation row per effect ID;
-- field-level `verified / normalized / inferred / not_applicable / unknown` evidence inside `notes`.
+The review accepted the 20-field shape, field-status map, A/B/C/D semantics, three example mechanics, and source inventory. Its requested changes are implemented in schema version **1.1.0**:
 
-Three format examples are in `SPELLS/examples/cantrip_examples.json`:
-- `guidance`: single-use ability-check bonus;
-- `eldritch_blast`: multiple independent ranged spell attacks;
-- `booming_blade`: weapon attack, level-scaled hit damage and delayed voluntary-movement trigger, using official SCAG errata.
+- `accessEntry` has explicit `feature_id` and `race_id` owner identifiers plus conditional scope/access-type validation.
+- `feature_choice` requires a feature identity and an eligible source class list. All other access types require `eligible_list_class_id: null`.
+- README distinguishes class-rule acquisition modes (`known`, `prepared`, `spellbook`, `ritual_book`) from actual character state.
+- The runtime mapping preserves owner route and eligible source list; a borrowed-list choice must never be flattened into direct subclass access or a legacy `subclasses[]` flag.
+- `effects[].trigger` and `effects[].target` are typed objects. Events cover cast/application, attack/save resolution, ability checks, turn boundaries, movement, area entry/exit, duration/resource/use expiration.
+- Booming Blade's delayed effect listens for voluntary target movement of at least 5 feet, is armed by the weapon attack, and expires at the caster's next turn start.
+- A/B/C/D documentation explicitly says missing application code is not GM adjudication and does not justify C/D.
+- Examples now separate `primary_rule`, Kanguen `translation_reference`, and official `errata` (Booming Blade).
 
-The examples are demonstration records only; they do not mean the entire cantrip catalogue has been converted.
+## 3. Artifacts
 
-## 3. Level-0 source re-audit
+- `SPELLS/schema/spell.schema.json` — schema 1.1.0.
+- `SPELLS/schema/README.md` — access/event/source/automation semantics.
+- `SPELLS/examples/cantrip_examples.json` — three updated demonstration records.
+- `SPELLS/tests/access-entry-cases.json` — positive and negative access-entry vectors.
+- `SPELLS/level-00/inventory.json` — unchanged, verified 43-entry source inventory.
+- `SPELLS/SOURCE_AUDIT.md` — unchanged source hashes/counts and discrepancy register.
+- `PROJECT/PROJECT_STATE.md` — current workflow state.
 
-Kanguen source files were fetched and parsed on 2026-12-20. The site displays source version 1.44.0.
+## 4. Validation status
 
-| File | All levels | Level 0 |
-|---|---:|---:|
-| PHB | 361 | 27 |
-| XGE | 95 | 12 |
-| SCAG | 4 | 4 |
-| **Total** | **460** | **43** |
+The update is checked by a custom structural/semantic harness for:
+- JSON parsing;
+- exact 20-field top-level shape and complete field-status coverage;
+- unique effect IDs and one-to-one effect/automation IDs;
+- access conditional rules against every positive/negative fixture case;
+- typed trigger/target shape and event-specific condition requirements;
+- primary-rule and translation source separation in each example, plus errata for Booming Blade;
+- inventory counts PHB 27, XGE 12, SCAG 4, total 43, with unique English names and IDs.
 
-Exact level-0 inventory is stored at `SPELLS/level-00/inventory.json`.
-- 43 distinct English names;
-- 0 duplicate English names in this three-source level-0 scope;
-- 0 generated stable-ID collisions;
-- 0 unmapped source class names.
+This is a custom structural/semantic harness, not a claim that an external AJV/JSON Schema validator or the application runtime was run. Application/runtime tests remain the main developer's responsibility.
 
-Source blob identifiers:
-- PHB: `770575ed2a44c7d1330b597459cb7b3fb348833b`
-- XGE: `4e941ed1697a619e0cb3f84ca7eebca2c4296190`
-- SCAG: `798b33b014da8bf0f6f36eaf321e0264c50bfdbf`
+## 5. Work intentionally held
 
-Detailed discrepancies and corrections are in `SPELLS/SOURCE_AUDIT.md`. Main confirmed review points include Chill Touch's undead-only disadvantage against the caster, Dancing Lights' bonus-action movement constraints, Create Bonfire's missing flammable-object ignition sentence in the translation data, Magic Stone attack-modifier representation, Mold Earth concurrent-effect limit, and SCAG errata overrides.
+- 43 canonical level-0 spell records: **not authored**.
+- Bulk authoring: **on hold pending schema approval**.
+- Level 1 records: not started.
+- Application integration/runtime tests: not performed here.
 
-**Important correction to earlier chat status:** The earlier conversation described the 43 cantrips as fully detailed. That was too strong. It produced draft JSON, but those records did not satisfy the newly accepted 20-field application contract and some details need correction. They are not integration-ready. The source inventory is verified; the 43 complete canonical records remain to be authored and batch-validated.
+The three examples are demonstrations, not a 43-record batch. Inventory count does not imply canonical record completion.
 
-## 4. Current file set
+## 6. Next gate
 
-- `SPELLS/schema/spell.schema.json`
-- `SPELLS/schema/README.md`
-- `SPELLS/examples/cantrip_examples.json`
-- `SPELLS/level-00/inventory.json`
-- `SPELLS/SOURCE_AUDIT.md`
-- `PROJECT/PROJECT_STATE.md`
-
-## 5. Work status
-
-| Work item | Status |
-|---|---|
-| Review main developer application contract | Complete |
-| Confirm exactly 20 top-level fields | Complete |
-| Define structured nested fields | Complete |
-| Document A/B/C/D at effect level | Complete |
-| Add 3 representative schema examples | Complete |
-| Recount PHB/XGE/SCAG level-0 sources | Complete |
-| Level-0 duplicate and generated-ID checks | Complete |
-| Identify known corrections in earlier cantrip drafts | Complete |
-| Author all 43 complete canonical level-0 records | **Pending** |
-| Validate all 43 effect-to-automation mappings | **Pending** |
-| Complete full 0-level schema-validation batch | **Pending** |
-| Level 1 canonical records | **Not started in repository** |
-| Application integration/runtime tests | Main Developer responsibility; not performed |
-
-## 6. Batch and session protocol
-
-- Target 5–10 spells per batch; absolute maximum 15.
-- Commit each completed batch separately.
-- After every batch, run JSON parse, schema/shape checks, duplicate-ID checks, field-status coverage, and one-to-one effect/automation checks.
-- Keep source conflicts and unknown fields explicit.
-- New sessions should read this file and only the relevant level/batch files, not replay the entire conversation.
-- If a tool or response fails, resume from the last verified commit; do not assume uncommitted output was saved.
-
-## 7. Next actions
-
-1. Main Developer: review schema and examples against the adapter contract. Confirm any application-side field/enumeration changes before bulk data is produced.
-2. Research GPT: begin 5–10-record canonical PHB cantrip batches from the verified level-0 inventory.
-3. Research GPT: re-author the remaining cantrips and commit each QA-passed batch.
-4. After all 43 cantrips have complete 20-field records, rerun the full inventory and effect-level automation checks before declaring level 0 complete.
-5. Only then start level 1.
-
-**Last completed data/audit commit before this state update:** `2de2a2ec9d3fe5605e5bb4f52ffb0c6b6aa49870`.
+1. Main Developer reviews schema 1.1.0, access fixtures, and updated examples.
+2. Main Developer confirms the lossless adapter/selection-resolver boundary and typed event payload compatibility.
+3. Only after explicit schema approval may research authoring begin in 5–10 record batches (maximum 15).
+4. PR remains draft; no merge is performed by this research branch.
