@@ -82,13 +82,13 @@ Current Kanguen index files are PHB, XGE, and SCAG. Before claiming coverage of 
 
 The Kanguen index's absence of a source file is a coverage gap, not evidence that a spell does not exist. Track any additional spell sources in a separate source register before inventory counts are expanded.
 
-## 8. First production batch
+## 8. Production batches
 
-Batch 001 contains nine PHB 2014 cantrips: Acid Splash, Blade Ward, Chill Touch, Dancing Lights, Druidcraft, Eldritch Blast, Fire Bolt, Friends, and Guidance.
+Batch 001 contains nine PHB 2014 cantrips: Acid Splash, Blade Ward, Chill Touch, Dancing Lights, Druidcraft, Eldritch Blast, Fire Bolt, Friends, and Guidance. Batch 002 adds six: Light, Mage Hand, Mending, Poison Spray, Ray of Frost, and Sacred Flame. Completed: 15/43 cantrips; remaining: 28.
 
-File: `SPELLS/batches/batch-001-phb-cantrips.json`.  
+Files: `SPELLS/batches/batch-001-phb-cantrips.json` and `SPELLS/batches/batch-002-phb-cantrips.json`.  
 Schema: `SPELLS/schema/spell.schema.1.2.0.json`.  
-Validation scripts: `SPELLS/tests/validate_spell_batch_001_schema.py` and `SPELLS/tests/validate_spell_batch_001_semantics.py`.
+Validation scripts: `SPELLS/tests/validate_spell_batch_001_schema.py` and `SPELLS/tests/validate_spell_batch_001_semantics.py` validate all canonical batch files.
 
 ## 9. Responsibility boundary
 

@@ -8,7 +8,7 @@
 **Current indexed inventory:** 460 Kanguen records, levels 0–9  
 **Primary Turkish reference:** Kanguen 5eTürkçe 1.44.0  
 **PR:** #2, open/draft/unmerged  
-**Latest passing batch-test SHA:** 7a5effca91d60c8bdffd03980d0fdd40c1f85127
+**Latest passing batch-test SHA:** 615b7f5520f22381de712fa7bc595e5d348e96d3
 
 ## 1. Current target and boundaries
 
@@ -61,7 +61,7 @@ Files: `SPELLS/batches/batch-001-phb-cantrips.json` and `SPELLS/batches/batch-00
 
 ## 6. Test results
 
-GitHub Actions run `50580337789`, tested SHA `7a5effca91d60c8bdffd03980d0fdd40c1f85127`, conclusion success:
+GitHub Actions run `50580467582`, tested SHA `7a5effca91d60c8bdffd03980d0fdd40c1f85127`, conclusion success:
 - Draft 2020-12 schema meta-validation: PASS.
 - Batch 001: 9/9 JSON Schema PASS; Batch 002: 6/6 JSON Schema PASS.
 - Exact 20-field / field status maps: 15/15 PASS.
@@ -70,7 +70,7 @@ GitHub Actions run `50580337789`, tested SHA `7a5effca91d60c8bdffd03980d0fdd40c1
 - Effects/automation one-to-one identity parity: all 15 records PASS.
 - Spell-specific mechanics: Batch 001 9/9 and Batch 002 6/6 PASS.
 
-Batch validation run: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50580337789. Companion proposal/schema workflow: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50580337794.
+Batch validation run: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50580467582. Companion proposal/schema workflow: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50580467516.
 
 ## 7. Main files
 

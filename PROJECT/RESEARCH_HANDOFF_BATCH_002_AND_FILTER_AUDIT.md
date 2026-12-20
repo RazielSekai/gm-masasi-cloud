@@ -13,7 +13,7 @@ Batch 001's invalid Acid Splash / Spell Sniper access was removed. The semantic 
 
 ## 2. Current branch and PR state
 
-The tested data/test commit is 7a5effca91d60c8bdffd03980d0fdd40c1f85127. PR #2 remains open, marked draft, and unmerged. All commits are on research/spell-library.
+The tested data/test commit is 615b7f5520f22381de712fa7bc595e5d348e96d3. PR #2 remains open, marked draft, and unmerged. All commits are on research/spell-library.
 
 ## 3. Batch 001 correction
 
@@ -101,11 +101,11 @@ Result at tested SHA: cross-record filters PASS; five negative mutations rejecte
 
 ## 13. GitHub Actions evidence
 
-Tested commit: 7a5effca91d60c8bdffd03980d0fdd40c1f85127.
-- Validate canonical spell batches: run 50580337789, success.
-- Validate spell access schema proposal: run 50580337794, success.
+Tested commit: 615b7f5520f22381de712fa7bc595e5d348e96d3.
+- Validate canonical spell batches: run 50580467582, success.
+- Validate spell access schema proposal: run 50580467516, success.
 
-Batch run URL: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50580337789
+Batch run URL: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50580467582
 
 The previous runs that failed on the first schema attempt correspond to pre-fix commits 91e6422 and bab7d02. Their root causes were corrected before the passing 7a5effca run: missing normalized school field, malformed copied blob SHA, and one semantic test fixture pointing to a spell not yet present in batch 002.
 
