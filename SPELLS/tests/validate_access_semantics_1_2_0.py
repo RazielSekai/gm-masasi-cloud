@@ -38,15 +38,15 @@ assert features["race.tiefling.infernal_legacy"]["casting_ability"]["ability"] =
 assert features["race.forest_gnome.natural_illusionist"]["casting_ability"]["ability"] == "Intelligence"
 assert features["fighter.eldritch_knight.spellcasting_cantrips"]["casting_ability"]["mode"] == "owner_subclass_spellcasting"
 tome = features["warlock.pact_of_the_tome"]
-assert tome["eligible_lists"]["mode"] == "any_class_list"
-assert tome["eligible_lists"]["class_ids"] == []
-assert tome["eligible_lists"]["binding"] == "independent_list_per_choice"
+assert tome["selection"]["eligible_lists"]["mode"] == "any_class_list"
+assert tome["selection"]["eligible_lists"]["class_ids"] == []
+assert tome["selection"]["eligible_lists"]["binding"] == "independent_list_per_choice"
 assert tome["spell_class_identity"]["class_id"] == "Warlock"
 mi = features["feat.magic_initiate_2014"]["selection"]
 assert mi["eligible_lists"]["binding"] == "same_selected_list_for_all_choices"
 death = features["cleric.death_domain.reaper"]["selection"]
 assert death["filters"]["allowed_schools"] == ["necromancy"]
-assert death["spell_class_identity"]["mode"] == "unresolved"
+assert features["cleric.death_domain.reaper"]["spell_class_identity"]["mode"] == "unresolved"
 sniper = features["feat.spell_sniper_2014"]["selection"]
 assert sniper["filters"]["requires_attack_roll"] is True
 trickster = features["rogue.arcane_trickster.spellcasting_cantrips"]["selection"]
@@ -59,6 +59,9 @@ for case in CASES["selection_cases"]:
     rule = features[case["feature_id"]]["selection"]
     actual = True
     selected_lists = case.get("selected_list_class_ids", [])
+    selected_spells = case.get("selected_spell_ids", [])
+    if selected_spells and len(selected_spells) != rule["count"]:
+        actual = False
     list_rule = rule["eligible_lists"]
     if list_rule["mode"] == "specific_class_lists":
         if any(item not in list_rule["class_ids"] for item in selected_lists):
@@ -84,6 +87,14 @@ for case in CASES["selection_cases"]:
         passed += 1
     else:
         failed.append(case["id"] + ": expected " + str(case["expected_valid"]) + ", got " + str(actual))
+for case in CASES.get("reference_cases", []):
+    feature = features.get(case["feature_id"])
+    actual = feature is not None
+    if actual:
+        for key in ("scope", "class_id", "subclass_id", "race_id"):
+            actual = actual and feature["owner"][key] == case[key]
+    if actual != case["expected_valid"]:
+        failed.append(case["id"] + ": registry reference/owner mismatch")
 if failed:
     raise SystemExit("Semantic case failures: " + " | ".join(failed))
 
