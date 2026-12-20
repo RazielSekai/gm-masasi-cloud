@@ -1,0 +1,3412 @@
+{
+  "ruleset": "D&D 5e 2014",
+  "schema_version": "1.2.0",
+  "batch_id": "batch_001_phb_cantrips",
+  "batch_scope": "Kamil onayıyla başlatılan ilk dokuz PHB 2014 basit büyüsü. Mevcut yerel kayıtlar yeniden üretilmemiş; aynı kanonik kimliklerle eşleştirilmiştir.",
+  "record_count": 9,
+  "source_boundary": [
+    "Player's Handbook (2014)"
+  ],
+  "spells": [
+    {
+      "id": "acid_splash",
+      "name_tr": "Asit Sıçraması",
+      "name_original": "Acid Splash",
+      "level": 0,
+      "school": "conjuration",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "point",
+        "distance": 60,
+        "unit": "feet",
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": true,
+        "somatic": true,
+        "material": false
+      },
+      "material": {
+        "required": false,
+        "description_tr": null,
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "instant",
+        "amount": null,
+        "unit": null,
+        "ends_when": [],
+        "special_text": null
+      },
+      "concentration": false,
+      "ritual": false,
+      "description": "Menzil içindeki görebildiğin bir yaratığı veya birbirlerine 5 fit içinde bulunan görebildiğin iki yaratığı seç. Her hedef Çeviklik kurtarma atışı yapar; başarısızlıkta 1d6 asit hasarı alır, başarıda hasar almaz. Hasar toplam karakter seviyesi 5, 11 ve 17 olduğunda 2d6, 3d6 ve 4d6 olur.",
+      "higher_levels": null,
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Sorcerer",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Wizard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Fighter",
+          "subclass_id": "eldritch_knight",
+          "feature_id": "fighter.eldritch_knight.spellcasting_cantrips",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Rogue",
+          "subclass_id": "arcane_trickster",
+          "feature_id": "rogue.arcane_trickster.spellcasting_cantrips",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Cleric",
+          "subclass_id": "arcana_domain",
+          "feature_id": "cleric.arcana_domain.arcane_initiate",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 1,
+          "source": "SCAG",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": "warlock.pact_of_the_tome",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "any_class_list",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "race",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "race.high_elf.cantrip",
+          "race_id": "high_elf",
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.magic_initiate_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.spell_sniper_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "effect_id": "acid_splash_dexterity_save_damage",
+          "kind": "damage",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyü kullanıldığında hedefler için Çeviklik kurtarma atışları çözülür."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 2,
+              "unit": "targets"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 60,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "60 fit içinde seçilen bir veya iki yaratık."
+          },
+          "damage": {
+            "dice": "1d6",
+            "type": "acid",
+            "per_slot_level": null,
+            "per_character_level": [
+              {
+                "at_level": 5,
+                "dice": "2d6"
+              },
+              {
+                "at_level": 11,
+                "dice": "3d6"
+              },
+              {
+                "at_level": 17,
+                "dice": "4d6"
+              }
+            ],
+            "on_hit": null
+          },
+          "save": {
+            "ability": "dexterity",
+            "success": "Hasar yok.",
+            "failure": "1d6 asit hasarı (karakter seviyesine göre yükselir).",
+            "special_text": "İki hedef seçilecekse birbirlerine en fazla 5 fit uzakta olmalı; her hedef görülmelidir."
+          },
+          "choices": [],
+          "constraints": [
+            "En fazla iki hedef.",
+            "İki hedef birbirinden en fazla 5 fit uzakta olmalı.",
+            "Hedefler büyüyü yapan tarafından görülmelidir."
+          ],
+          "scaling": [],
+          "trigger_text": null
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "acid_splash_dexterity_save_damage",
+          "tier": "B",
+          "automated_steps": [
+            "Hedef sayısını, görünürlüğü ve iki hedef varsa aralarındaki mesafeyi doğrula.",
+            "Her hedef için ayrı Çeviklik kurtarma atışı yap.",
+            "Başarısız hedefe karakter seviyesine uygun asit hasarı uygula."
+          ],
+          "required_inputs": [
+            "target_ids",
+            "target_visibility",
+            "distance_between_targets_if_two",
+            "target_dexterity_save_results",
+            "caster_total_character_level"
+          ],
+          "manual_steps": [],
+          "reason": "Hedef, görünürlük, mesafe ve kurtarma sonuçları verildiğinde hasar ile seviye ölçeklemesi deterministiktir."
+        }
+      ],
+      "sources": [
+        {
+          "source_id": "phb_acid_splash_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": 211,
+          "url": null,
+          "source_version": "2014 printing",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_acid_splash_translation",
+          "book": "Kanguen 5eTürkçe — Player's Handbook",
+          "page": 211,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+          "source_version": "5eTürkçe 1.44.0",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+        },
+        {
+          "source_id": "phb_acid_splash_errata_2018",
+          "book": "Player's Handbook (2014) Errata",
+          "page": 211,
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/players-handbook-2014",
+          "source_version": "2018 errata (current compiled PHB errata)",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": null
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "verified",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "Alan kanıt durumları PHB 2014 basılı kaynak locatörü, Kanguen 5eTürkçe 1.44.0 satırı ve kayda alınan resmî düzeltmeler ayrıştırılarak işaretlenmiştir.",
+          "field": null,
+          "source_ids": [
+            "phb_acid_splash_primary_rule",
+            "kanguen_acid_splash_translation",
+            "phb_acid_splash_errata_2018"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "PHB Errata p. 211, hedeflerin büyüyü yapan tarafından görülebilmesini açıkça ekler. Kanguen 1.44.0 Türkçe metni bu görünürlük koşulunu içermediğinden canonical açıklama resmî errata ile düzeltilmiştir.",
+          "field": "description",
+          "source_ids": [
+            "phb_acid_splash_errata_2018"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blade_ward",
+      "name_tr": "Kılıç Koruması",
+      "name_original": "Blade Ward",
+      "level": 0,
+      "school": "abjuration",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "self",
+        "distance": null,
+        "unit": null,
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": true,
+        "somatic": true,
+        "material": false
+      },
+      "material": {
+        "required": false,
+        "description_tr": null,
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "timed",
+        "amount": 1,
+        "unit": "round",
+        "ends_when": [],
+        "special_text": null
+      },
+      "concentration": false,
+      "ritual": false,
+      "description": "Bir sonraki sıranın sonuna kadar silahlı saldırıların verdiği ezme, delme ve kesme hasarına karşı direnç kazanırsın. Etki yalnızca silah saldırılarından kaynaklanan bu üç hasar türünü kapsar.",
+      "higher_levels": null,
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Bard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Sorcerer",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Wizard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Fighter",
+          "subclass_id": "eldritch_knight",
+          "feature_id": "fighter.eldritch_knight.spellcasting_cantrips",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Rogue",
+          "subclass_id": "arcane_trickster",
+          "feature_id": "rogue.arcane_trickster.spellcasting_cantrips",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Cleric",
+          "subclass_id": "arcana_domain",
+          "feature_id": "cleric.arcana_domain.arcane_initiate",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 1,
+          "source": "SCAG",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": "warlock.pact_of_the_tome",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "any_class_list",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "race",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "race.high_elf.cantrip",
+          "race_id": "high_elf",
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.magic_initiate_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Bard",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "effect_id": "blade_ward_weapon_damage_resistance",
+          "kind": "resistance",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyünün ilgili mekanik olayı."
+          },
+          "target": {
+            "entity_type": "self",
+            "role": "caster",
+            "count": null,
+            "range": null,
+            "area": null,
+            "display_text": "Büyüyü yapan."
+          },
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "round",
+            "ends_when": [
+              "Büyüyü yapanın bir sonraki sırasının sonu."
+            ],
+            "special_text": null
+          },
+          "choices": [],
+          "constraints": [],
+          "scaling": [],
+          "details": {
+            "damage_types": [
+              "bludgeoning",
+              "piercing",
+              "slashing"
+            ],
+            "damage_source": "weapon_attack",
+            "scope": "caster"
+          },
+          "trigger_text": null
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "blade_ward_weapon_damage_resistance",
+          "tier": "B",
+          "automated_steps": [
+            "Gelen hasarın silah saldırısından kaynaklanıp kaynaklanmadığını denetle.",
+            "Hasar türü ezme, delme veya kesmeyse hasarı yarıya indir."
+          ],
+          "required_inputs": [
+            "caster_character_id",
+            "incoming_damage_event",
+            "damage_source_classification",
+            "damage_type",
+            "caster_turn_end_event"
+          ],
+          "manual_steps": [],
+          "reason": "Direnç kapsamı silah saldırılarından gelen üç hasar türüyle sınırlıdır; kaynak ve tür bilindiğinde uygulama deterministiktir."
+        }
+      ],
+      "sources": [
+        {
+          "source_id": "phb_blade_ward_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": 218,
+          "url": null,
+          "source_version": "2014 printing",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_blade_ward_translation",
+          "book": "Kanguen 5eTürkçe — Player's Handbook",
+          "page": 218,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+          "source_version": "5eTürkçe 1.44.0",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "verified",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "Alan kanıt durumları PHB 2014 basılı kaynak locatörü, Kanguen 5eTürkçe 1.44.0 satırı ve kayda alınan resmî düzeltmeler ayrıştırılarak işaretlenmiştir.",
+          "field": null,
+          "source_ids": [
+            "phb_blade_ward_primary_rule",
+            "kanguen_blade_ward_translation"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "chill_touch",
+      "name_tr": "Ürperten Dokunuş",
+      "name_original": "Chill Touch",
+      "level": 0,
+      "school": "necromancy",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "point",
+        "distance": 120,
+        "unit": "feet",
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": true,
+        "somatic": true,
+        "material": false
+      },
+      "material": {
+        "required": false,
+        "description_tr": null,
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "timed",
+        "amount": 1,
+        "unit": "round",
+        "ends_when": [],
+        "special_text": null
+      },
+      "concentration": false,
+      "ritual": false,
+      "description": "Menzildeki bir yaratığa karşı menzilli büyü saldırısı yap. İsabet halinde hedef 1d8 nekrotik hasar alır ve büyüyü yapanın bir sonraki sırasının başlangıcına kadar HP yenileyemez. Hedef yaşayan ölü ise ayrıca büyüyü yapana karşı saldırı zarlarını büyüyü yapanın bir sonraki sırasının sonuna kadar dezavantajla atar. Hasar toplam karakter seviyesi 5, 11 ve 17 olduğunda 2d8, 3d8 ve 4d8 olur.",
+      "higher_levels": null,
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Sorcerer",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Wizard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Fighter",
+          "subclass_id": "eldritch_knight",
+          "feature_id": "fighter.eldritch_knight.spellcasting_cantrips",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Rogue",
+          "subclass_id": "arcane_trickster",
+          "feature_id": "rogue.arcane_trickster.spellcasting_cantrips",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Cleric",
+          "subclass_id": "arcana_domain",
+          "feature_id": "cleric.arcana_domain.arcane_initiate",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 1,
+          "source": "SCAG",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": "warlock.pact_of_the_tome",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "any_class_list",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Cleric",
+          "subclass_id": "death_domain",
+          "feature_id": "cleric.death_domain.reaper",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 1,
+          "source": "DMG",
+          "eligible_list_mode": "any_class_list",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "race",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "race.high_elf.cantrip",
+          "race_id": "high_elf",
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.magic_initiate_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.spell_sniper_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "effect_id": "chill_touch_attack_damage",
+          "kind": "attack",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyünün ilgili mekanik olayı."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 120,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "120 fit içindeki bir yaratık."
+          },
+          "attack": {
+            "type": "ranged_spell_attack",
+            "range": 120,
+            "range_unit": "feet",
+            "uses_spell_attack_modifier": true,
+            "ability_override": null,
+            "attacks_per_cast": 1
+          },
+          "damage": {
+            "dice": "1d8",
+            "type": "necrotic",
+            "per_slot_level": null,
+            "per_character_level": [
+              {
+                "at_level": 5,
+                "dice": "2d8"
+              },
+              {
+                "at_level": 11,
+                "dice": "3d8"
+              },
+              {
+                "at_level": 17,
+                "dice": "4d8"
+              }
+            ],
+            "on_hit": true
+          },
+          "choices": [],
+          "constraints": [],
+          "scaling": [],
+          "trigger_text": null
+        },
+        {
+          "effect_id": "chill_touch_prevent_healing",
+          "kind": "healing_prevention",
+          "trigger": {
+            "event_type": "attack_resolved",
+            "actor_role": "attacker",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": "hit",
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": "chill_touch_attack_damage",
+            "expires_on": {
+              "event_type": "turn_started",
+              "actor_role": "caster",
+              "display_text": "Büyüyü yapanın bir sonraki sırası başladığında sona erer."
+            },
+            "consume_on_trigger": false,
+            "display_text": "Chill Touch isabet edince hedef HP yenileyemez."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "original_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": null,
+            "area": null,
+            "display_text": "İsabet edilen hedef."
+          },
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "round",
+            "ends_when": [
+              "Büyüyü yapanın bir sonraki sırasının başlangıcı."
+            ],
+            "special_text": null
+          },
+          "choices": [],
+          "constraints": [],
+          "scaling": [],
+          "details": {
+            "prevents": [
+              "hit_point_regain"
+            ],
+            "until_event": "caster_next_turn_started"
+          },
+          "trigger_text": null
+        },
+        {
+          "effect_id": "chill_touch_undead_attack_disadvantage",
+          "kind": "disadvantage",
+          "trigger": {
+            "event_type": "attack_resolved",
+            "actor_role": "attacker",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": "hit",
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": "chill_touch_attack_damage",
+            "expires_on": {
+              "event_type": "turn_ended",
+              "actor_role": "caster",
+              "display_text": "Büyüyü yapanın bir sonraki sırasının sonu."
+            },
+            "consume_on_trigger": false,
+            "display_text": "Yalnızca yaşayan ölü hedefe isabet edildiğinde uygulanır."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "original_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": null,
+            "area": null,
+            "display_text": "İsabet edilen yaşayan ölü hedef."
+          },
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "round",
+            "ends_when": [
+              "Büyüyü yapanın bir sonraki sırasının sonu."
+            ],
+            "special_text": null
+          },
+          "choices": [],
+          "constraints": [],
+          "scaling": [],
+          "details": {
+            "condition": "undead",
+            "applies_to": "attack_rolls_against_caster",
+            "disadvantage": true
+          },
+          "trigger_text": null
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "chill_touch_attack_damage",
+          "tier": "B",
+          "automated_steps": [
+            "Menzilli büyü saldırısı yap.",
+            "İsabette hedefe seviyeye uygun nekrotik hasarı uygula.",
+            "İsabet olayını sonraki etkilere aktar."
+          ],
+          "required_inputs": [
+            "target_id",
+            "spell_attack_roll",
+            "caster_total_character_level"
+          ],
+          "manual_steps": [],
+          "reason": "Saldırı ve hasar hesapları deterministiktir."
+        },
+        {
+          "effect_id": "chill_touch_prevent_healing",
+          "tier": "B",
+          "automated_steps": [
+            "İsabet eden hedefe HP yenileme engeli uygula.",
+            "Engeli büyüyü yapanın bir sonraki sırası başladığında kaldır."
+          ],
+          "required_inputs": [
+            "target_id",
+            "attack_hit_event",
+            "caster_next_turn_started_event"
+          ],
+          "manual_steps": [],
+          "reason": "HP yenileme engeli ve bitiş olayı açıkça tanımlıdır."
+        },
+        {
+          "effect_id": "chill_touch_undead_attack_disadvantage",
+          "tier": "B",
+          "automated_steps": [
+            "Hedefin yaşayan ölü olduğunu doğrula.",
+            "Yaşayan ölü hedefin büyüyü yapana karşı saldırı zarlarına dezavantaj uygula.",
+            "Dezavantajı büyüyü yapanın bir sonraki sırasının sonunda kaldır."
+          ],
+          "required_inputs": [
+            "target_id",
+            "target_creature_type",
+            "attack_hit_event",
+            "caster_next_turn_end_event"
+          ],
+          "manual_steps": [],
+          "reason": "Undead hedefe ve saldırıların caster'a yönelmesine bağlı dezavantaj deterministiktir."
+        }
+      ],
+      "sources": [
+        {
+          "source_id": "phb_chill_touch_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": 221,
+          "url": null,
+          "source_version": "2014 printing",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_chill_touch_translation",
+          "book": "Kanguen 5eTürkçe — Player's Handbook",
+          "page": 221,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+          "source_version": "5eTürkçe 1.44.0",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "verified",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "Alan kanıt durumları PHB 2014 basılı kaynak locatörü, Kanguen 5eTürkçe 1.44.0 satırı ve kayda alınan resmî düzeltmeler ayrıştırılarak işaretlenmiştir.",
+          "field": null,
+          "source_ids": [
+            "phb_chill_touch_primary_rule",
+            "kanguen_chill_touch_translation"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dancing_lights",
+      "name_tr": "Dans Eden Işıklar",
+      "name_original": "Dancing Lights",
+      "level": 0,
+      "school": "evocation",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "point",
+        "distance": 120,
+        "unit": "feet",
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": true,
+        "somatic": true,
+        "material": true
+      },
+      "material": {
+        "required": true,
+        "description_tr": "biraz fosfor, wych odunu ya da bir parlayan solucan",
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "timed",
+        "amount": 1,
+        "unit": "minute",
+        "ends_when": [],
+        "special_text": null
+      },
+      "concentration": true,
+      "ritual": false,
+      "description": "Menzil içinde en fazla dört meşale boyutunda ışık oluştur; bunlar meşale, fener veya havada süzülen küreler gibi görünebilir. Dört ışığı tek bir Orta boy, kabaca insansı biçime de birleştirebilirsin. Her ışık 10 fit yarıçapında loş ışık verir. Kendi sıranda bonus eylemle ışıkları menzil içinde 60 fite kadar taşıyabilirsin; her ışık başka bir ışığın 20 fit yakınında kalmalıdır. Bir ışık 120 fitlik menzilin dışına çıkarsa söner. Konsantrasyonla en fazla 1 dakika sürer.",
+      "higher_levels": null,
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Bard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Sorcerer",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Wizard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Fighter",
+          "subclass_id": "eldritch_knight",
+          "feature_id": "fighter.eldritch_knight.spellcasting_cantrips",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Rogue",
+          "subclass_id": "arcane_trickster",
+          "feature_id": "rogue.arcane_trickster.spellcasting_cantrips",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Cleric",
+          "subclass_id": "arcana_domain",
+          "feature_id": "cleric.arcana_domain.arcane_initiate",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 1,
+          "source": "SCAG",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": "warlock.pact_of_the_tome",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "any_class_list",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "race",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "race.high_elf.cantrip",
+          "race_id": "high_elf",
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "race",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "race.drow.drow_magic",
+          "race_id": "drow",
+          "access_type": "racial",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.magic_initiate_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Bard",
+            "Sorcerer",
+            "Wizard"
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "effect_id": "dancing_lights_create_lights",
+          "kind": "light",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyünün ilgili mekanik olayı."
+          },
+          "target": {
+            "entity_type": "point",
+            "role": "point",
+            "count": {
+              "minimum": 1,
+              "maximum": 4,
+              "unit": "objects"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 120,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Menzil içindeki seçilen konumlar."
+          },
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "minute",
+            "ends_when": [
+              "Konsantrasyon sona erdiğinde veya 1 dakika dolduğunda."
+            ],
+            "special_text": null
+          },
+          "choices": [
+            "En fazla dört meşale boyutunda ışık: meşale, fener veya havada süzülen küre görünümü.",
+            "Dört ışığı tek Orta boy, kabaca insansı biçimde birleştirme."
+          ],
+          "constraints": [],
+          "scaling": [],
+          "details": {
+            "max_lights": 4,
+            "each_light_dim_light_radius_feet": 10,
+            "combined_form": {
+              "size": "Medium",
+              "appearance": "vaguely_humanoid"
+            },
+            "light_type": "dim"
+          },
+          "trigger_text": null
+        },
+        {
+          "effect_id": "dancing_lights_move_formation",
+          "kind": "utility",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "on_demand",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": "dancing_lights_create_lights",
+            "expires_on": {
+              "event_type": "duration_expired",
+              "actor_role": "caster",
+              "display_text": "Konsantrasyon sona erdiğinde veya 1 dakika dolduğunda."
+            },
+            "consume_on_trigger": false,
+            "display_text": "Büyüyü yapan kendi sırasında bonus eylem kullanarak ışıkları hareket ettirir."
+          },
+          "target": {
+            "entity_type": "point",
+            "role": "point",
+            "count": {
+              "minimum": 1,
+              "maximum": 4,
+              "unit": "objects"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 120,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Büyünün oluşturduğu ışıkların yeni konumları."
+          },
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "minute",
+            "ends_when": [
+              "Konsantrasyon sona erdiğinde veya 1 dakika dolduğunda."
+            ],
+            "special_text": null
+          },
+          "choices": [],
+          "constraints": [],
+          "scaling": [],
+          "details": {
+            "action_cost": "bonus_action",
+            "max_movement_feet": 60,
+            "maximum_distance_between_lights_feet": 20,
+            "all_lights_must_remain_within_casting_range": true,
+            "light_despawns_if_outside_range": true
+          },
+          "trigger_text": null
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "dancing_lights_create_lights",
+          "tier": "B",
+          "automated_steps": [
+            "Bir ile dört arasında ışık oluştur veya dört ışığı tek insansı biçimde birleştir.",
+            "Her ışığa 10 fit yarıçaplı loş ışık niteliği ver.",
+            "Konsantrasyonu ve 1 dakikalık süreyi takip et."
+          ],
+          "required_inputs": [
+            "chosen_light_count",
+            "chosen_appearance",
+            "chosen_positions",
+            "caster_position",
+            "concentration_state"
+          ],
+          "manual_steps": [],
+          "reason": "Işık sayısı, biçimi, aydınlatma ve süre açıkça modellenebilir."
+        },
+        {
+          "effect_id": "dancing_lights_move_formation",
+          "tier": "B",
+          "automated_steps": [
+            "Bonus eylem kullanımını doğrula.",
+            "Her ışığın hareketinin 60 fiti aşmadığını ve menzil içinde kaldığını doğrula.",
+            "Işıklar arası 20 fit sınırını denetle; menzil dışına çıkan ışığı söndür."
+          ],
+          "required_inputs": [
+            "light_positions_before",
+            "proposed_light_positions",
+            "caster_position",
+            "bonus_action_available",
+            "concentration_state"
+          ],
+          "manual_steps": [],
+          "reason": "Hareket, formasyon ve menzil koşulları deterministik girdilerdir."
+        }
+      ],
+      "sources": [
+        {
+          "source_id": "phb_dancing_lights_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": 230,
+          "url": null,
+          "source_version": "2014 printing",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_dancing_lights_translation",
+          "book": "Kanguen 5eTürkçe — Player's Handbook",
+          "page": 230,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+          "source_version": "5eTürkçe 1.44.0",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "verified",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "Alan kanıt durumları PHB 2014 basılı kaynak locatörü, Kanguen 5eTürkçe 1.44.0 satırı ve kayda alınan resmî düzeltmeler ayrıştırılarak işaretlenmiştir.",
+          "field": null,
+          "source_ids": [
+            "phb_dancing_lights_primary_rule",
+            "kanguen_dancing_lights_translation"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "druidcraft",
+      "name_tr": "Druid Zanaatı",
+      "name_original": "Druidcraft",
+      "level": 0,
+      "school": "transmutation",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "point",
+        "distance": 30,
+        "unit": "feet",
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": true,
+        "somatic": true,
+        "material": false
+      },
+      "material": {
+        "required": false,
+        "description_tr": null,
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "instant",
+        "amount": null,
+        "unit": null,
+        "ends_when": [],
+        "special_text": null
+      },
+      "concentration": false,
+      "ritual": false,
+      "description": "Doğanın ruhlarına seslenerek menzilde dört etkiden birini oluşturursun: bulunduğun yerdeki sonraki 24 saatin havasını haber veren zararsız, küçük bir duyusal işaret (bir sıra sürer); bir çiçeği açtırma, tohum kapsülünü açma veya yaprak tomurcuğunu büyütme; 5 fitlik küpe sığan anlık ve zararsız duyusal etki; ya da bir mum, meşale veya küçük kamp ateşini anında yakma veya söndürme.",
+      "higher_levels": null,
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Druid",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Druid",
+          "subclass_id": "circle_of_the_land",
+          "feature_id": "druid.circle_of_the_land.bonus_cantrip",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 2,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Druid"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Cleric",
+          "subclass_id": "nature_domain",
+          "feature_id": "cleric.nature_domain.acolyte_of_nature",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 1,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Druid"
+          ]
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": "warlock.pact_of_the_tome",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "any_class_list",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.magic_initiate_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Druid"
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "effect_id": "druidcraft_weather_sign",
+          "kind": "utility",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyünün ilgili mekanik olayı."
+          },
+          "target": {
+            "entity_type": "point",
+            "role": "point",
+            "count": null,
+            "range": {
+              "kind": "point",
+              "distance": 30,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Büyüyü yapanın bulunduğu yerdeki hava durumunu simgeleyen küçük işaret."
+          },
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "round",
+            "ends_when": [
+              "Bir sıra sonunda."
+            ],
+            "special_text": null
+          },
+          "choices": [
+            "Açık hava için altın küre.",
+            "Yağmur için bulut.",
+            "Kar için düşen kar taneleri."
+          ],
+          "constraints": [],
+          "scaling": [],
+          "details": {
+            "forecast_horizon_hours": 24,
+            "forecast_location": "caster_location",
+            "harmless": true,
+            "sensory_effect": true
+          },
+          "trigger_text": null
+        },
+        {
+          "effect_id": "druidcraft_plant_bloom",
+          "kind": "utility",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyünün ilgili mekanik olayı."
+          },
+          "target": {
+            "entity_type": "object",
+            "role": "selected_object",
+            "count": null,
+            "range": {
+              "kind": "point",
+              "distance": 30,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Menzildeki bir bitki."
+          },
+          "choices": [
+            "Bir çiçeği açtır.",
+            "Bir tohum kapsülünü aç.",
+            "Bir yaprak tomurcuğunu büyüt."
+          ],
+          "constraints": [],
+          "scaling": [],
+          "details": {
+            "instantaneous": true,
+            "plant_growth_only": true,
+            "does_not_create_mature_plant": true
+          },
+          "trigger_text": null
+        },
+        {
+          "effect_id": "druidcraft_harmless_sensory_effect",
+          "kind": "utility",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyünün ilgili mekanik olayı."
+          },
+          "target": {
+            "entity_type": "area",
+            "role": "area",
+            "count": null,
+            "range": null,
+            "area": {
+              "kind": "special",
+              "distance": null,
+              "unit": null,
+              "shape": null,
+              "area_size": null,
+              "special_text": "5-foot cube"
+            },
+            "display_text": "Menzil içinde 5 fitlik küpe sığan alan."
+          },
+          "choices": [],
+          "constraints": [],
+          "scaling": [],
+          "details": {
+            "instantaneous": true,
+            "harmless": true,
+            "examples": [
+              "Düşen yapraklar",
+              "Hafif esinti",
+              "Küçük bir hayvan sesi",
+              "Hafif kokarca kokusu"
+            ],
+            "maximum_volume": "5-foot cube"
+          },
+          "trigger_text": null
+        },
+        {
+          "effect_id": "druidcraft_ignite_or_snuff",
+          "kind": "object_ignition",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyünün ilgili mekanik olayı."
+          },
+          "target": {
+            "entity_type": "object",
+            "role": "selected_object",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "objects"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 30,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Menzildeki mum, meşale veya küçük kamp ateşi."
+          },
+          "choices": [],
+          "constraints": [],
+          "scaling": [],
+          "details": {
+            "allowed_objects": [
+              "candle",
+              "torch",
+              "small_campfire"
+            ],
+            "operation_options": [
+              "ignite",
+              "snuff_out"
+            ],
+            "instantaneous": true
+          },
+          "trigger_text": null
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "druidcraft_weather_sign",
+          "tier": "B",
+          "automated_steps": [
+            "Sonraki 24 saate ait yerel hava durumunu girdi olarak al.",
+            "Hava durumunu temsil eden zararsız duyusal işareti göster.",
+            "İşareti bir sıra sonunda kaldır."
+          ],
+          "required_inputs": [
+            "caster_location",
+            "next_24_hour_local_weather",
+            "chosen_sensory_representation"
+          ],
+          "manual_steps": [],
+          "reason": "Tahmin içeriği oyun dünyasından alınır; temsil ve süre deterministiktir."
+        },
+        {
+          "effect_id": "druidcraft_plant_bloom",
+          "tier": "B",
+          "automated_steps": [
+            "Hedefin çiçek, tohum kapsülü veya yaprak tomurcuğu olduğunu doğrula.",
+            "Seçilen bitkisel değişimi anında uygula."
+          ],
+          "required_inputs": [
+            "target_plant_id",
+            "chosen_growth_option"
+          ],
+          "manual_steps": [],
+          "reason": "Büyü yalnızca belirtilen basit bitki gelişimini oluşturur."
+        },
+        {
+          "effect_id": "druidcraft_harmless_sensory_effect",
+          "tier": "B",
+          "automated_steps": [
+            "Duyusal etki türünü seç.",
+            "Etkinin zararsız olduğunu ve 5 fitlik küpte kaldığını doğrula.",
+            "Etkiyi anında göster ve sonlandır."
+          ],
+          "required_inputs": [
+            "chosen_sensory_effect",
+            "effect_origin_position"
+          ],
+          "manual_steps": [],
+          "reason": "Etkinin boyutu ve zararsızlığı açık girdilerle denetlenebilir."
+        },
+        {
+          "effect_id": "druidcraft_ignite_or_snuff",
+          "tier": "B",
+          "automated_steps": [
+            "Hedef nesnenin mum, meşale veya küçük kamp ateşi olduğunu doğrula.",
+            "Seçime göre hedefi yak veya söndür."
+          ],
+          "required_inputs": [
+            "target_object_id",
+            "target_object_type",
+            "ignite_or_snuff_choice"
+          ],
+          "manual_steps": [],
+          "reason": "Yalnızca açıkça sayılan üç nesne tipi üzerinde deterministik yakma/söndürme."
+        }
+      ],
+      "sources": [
+        {
+          "source_id": "phb_druidcraft_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": 236,
+          "url": null,
+          "source_version": "2014 printing",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_druidcraft_translation",
+          "book": "Kanguen 5eTürkçe — Player's Handbook",
+          "page": 236,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+          "source_version": "5eTürkçe 1.44.0",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "verified",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "Alan kanıt durumları PHB 2014 basılı kaynak locatörü, Kanguen 5eTürkçe 1.44.0 satırı ve kayda alınan resmî düzeltmeler ayrıştırılarak işaretlenmiştir.",
+          "field": null,
+          "source_ids": [
+            "phb_druidcraft_primary_rule",
+            "kanguen_druidcraft_translation"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "eldritch_blast",
+      "name_tr": "Eldritch Patlaması",
+      "name_original": "Eldritch Blast",
+      "level": 0,
+      "school": "evocation",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "point",
+        "distance": 120,
+        "unit": "feet",
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": true,
+        "somatic": true,
+        "material": false
+      },
+      "material": {
+        "required": false,
+        "description_tr": null,
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "instant",
+        "amount": null,
+        "unit": null,
+        "ends_when": [],
+        "special_text": null
+      },
+      "concentration": false,
+      "ritual": false,
+      "description": "Menzildeki bir yaratığa çatırdayan enerji ışını göndererek menzilli büyü saldırısı yaparsın; isabet eden her ışın 1d10 güç hasarı verir. Toplam karakter seviyesi 5, 11 ve 17 olduğunda iki, üç ve dört ışın oluşturursun. Her ışın için ayrı saldırı atışı yapılır; ışınlar aynı hedefe veya farklı hedeflere yöneltilebilir.",
+      "higher_levels": null,
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": "warlock.pact_of_the_tome",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "any_class_list",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.magic_initiate_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Warlock"
+          ]
+        },
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.spell_sniper_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Warlock"
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "effect_id": "eldritch_blast_beam_attacks",
+          "kind": "attack",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyünün ilgili mekanik olayı."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 4,
+              "unit": "beams"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 120,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Her ışın için menzilde seçilen bir yaratık."
+          },
+          "attack": {
+            "type": "ranged_spell_attack",
+            "range": 120,
+            "range_unit": "feet",
+            "uses_spell_attack_modifier": true,
+            "ability_override": null,
+            "attacks_per_cast": 1
+          },
+          "damage": {
+            "dice": "1d10",
+            "type": "force",
+            "per_slot_level": null,
+            "per_character_level": [],
+            "on_hit": true
+          },
+          "choices": [],
+          "constraints": [],
+          "scaling": [
+            {
+              "by": "character_level",
+              "at_level": 5,
+              "property": "attacks_per_cast",
+              "value": 2
+            },
+            {
+              "by": "character_level",
+              "at_level": 11,
+              "property": "attacks_per_cast",
+              "value": 3
+            },
+            {
+              "by": "character_level",
+              "at_level": 17,
+              "property": "attacks_per_cast",
+              "value": 4
+            }
+          ],
+          "details": {
+            "separate_attack_roll_per_beam": true,
+            "beams_can_share_target": true,
+            "beam_count_by_total_character_level": [
+              {
+                "at_level": 1,
+                "beams": 1
+              },
+              {
+                "at_level": 5,
+                "beams": 2
+              },
+              {
+                "at_level": 11,
+                "beams": 3
+              },
+              {
+                "at_level": 17,
+                "beams": 4
+              }
+            ]
+          },
+          "trigger_text": null
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "eldritch_blast_beam_attacks",
+          "tier": "B",
+          "automated_steps": [
+            "Toplam karakter seviyesine göre ışın sayısını belirle.",
+            "Her ışın için bağımsız menzilli büyü saldırısı at.",
+            "İsabet eden her ışına 1d10 güç hasarı uygula."
+          ],
+          "required_inputs": [
+            "caster_total_character_level",
+            "target_assignment_per_beam",
+            "spell_attack_roll_per_beam"
+          ],
+          "manual_steps": [],
+          "reason": "Işın sayısı toplam karakter seviyesine bağlıdır; her ışın ayrı saldırı ve hasar çözümüne sahiptir."
+        }
+      ],
+      "sources": [
+        {
+          "source_id": "phb_eldritch_blast_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": 237,
+          "url": null,
+          "source_version": "2014 printing",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_eldritch_blast_translation",
+          "book": "Kanguen 5eTürkçe — Player's Handbook",
+          "page": 237,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+          "source_version": "5eTürkçe 1.44.0",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "verified",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "Alan kanıt durumları PHB 2014 basılı kaynak locatörü, Kanguen 5eTürkçe 1.44.0 satırı ve kayda alınan resmî düzeltmeler ayrıştırılarak işaretlenmiştir.",
+          "field": null,
+          "source_ids": [
+            "phb_eldritch_blast_primary_rule",
+            "kanguen_eldritch_blast_translation"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fire_bolt",
+      "name_tr": "Alev Oku",
+      "name_original": "Fire Bolt",
+      "level": 0,
+      "school": "evocation",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "point",
+        "distance": 120,
+        "unit": "feet",
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": true,
+        "somatic": true,
+        "material": false
+      },
+      "material": {
+        "required": false,
+        "description_tr": null,
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "instant",
+        "amount": null,
+        "unit": null,
+        "ends_when": [],
+        "special_text": null
+      },
+      "concentration": false,
+      "ritual": false,
+      "description": "Menzil içindeki bir yaratığa veya nesneye alev taneciği fırlatır ve menzilli büyü saldırısı yaparsın. İsabet halinde hedef 1d10 ateş hasarı alır. Büyünün vurduğu yanıcı nesne taşınmıyor veya giyilmiyorsa alev alır. Hasar toplam karakter seviyesi 5, 11 ve 17 olduğunda 2d10, 3d10 ve 4d10 olur.",
+      "higher_levels": null,
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Sorcerer",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Wizard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Fighter",
+          "subclass_id": "eldritch_knight",
+          "feature_id": "fighter.eldritch_knight.spellcasting_cantrips",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Rogue",
+          "subclass_id": "arcane_trickster",
+          "feature_id": "rogue.arcane_trickster.spellcasting_cantrips",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Cleric",
+          "subclass_id": "arcana_domain",
+          "feature_id": "cleric.arcana_domain.arcane_initiate",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 1,
+          "source": "SCAG",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": "warlock.pact_of_the_tome",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "any_class_list",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "race",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "race.high_elf.cantrip",
+          "race_id": "high_elf",
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.magic_initiate_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.spell_sniper_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "effect_id": "fire_bolt_creature_attack_damage",
+          "kind": "attack",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyünün ilgili mekanik olayı."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 120,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Menzildeki yaratık."
+          },
+          "attack": {
+            "type": "ranged_spell_attack",
+            "range": 120,
+            "range_unit": "feet",
+            "uses_spell_attack_modifier": true,
+            "ability_override": null,
+            "attacks_per_cast": 1
+          },
+          "damage": {
+            "dice": "1d10",
+            "type": "fire",
+            "per_slot_level": null,
+            "per_character_level": [
+              {
+                "at_level": 5,
+                "dice": "2d10"
+              },
+              {
+                "at_level": 11,
+                "dice": "3d10"
+              },
+              {
+                "at_level": 17,
+                "dice": "4d10"
+              }
+            ],
+            "on_hit": true
+          },
+          "choices": [],
+          "constraints": [],
+          "scaling": [],
+          "trigger_text": null
+        },
+        {
+          "effect_id": "fire_bolt_object_attack_damage",
+          "kind": "attack",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyünün ilgili mekanik olayı."
+          },
+          "target": {
+            "entity_type": "object",
+            "role": "selected_object",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "objects"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 120,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Menzildeki nesne."
+          },
+          "attack": {
+            "type": "ranged_spell_attack",
+            "range": 120,
+            "range_unit": "feet",
+            "uses_spell_attack_modifier": true,
+            "ability_override": null,
+            "attacks_per_cast": 1
+          },
+          "damage": {
+            "dice": "1d10",
+            "type": "fire",
+            "per_slot_level": null,
+            "per_character_level": [
+              {
+                "at_level": 5,
+                "dice": "2d10"
+              },
+              {
+                "at_level": 11,
+                "dice": "3d10"
+              },
+              {
+                "at_level": 17,
+                "dice": "4d10"
+              }
+            ],
+            "on_hit": true
+          },
+          "choices": [],
+          "constraints": [],
+          "scaling": [],
+          "details": {
+            "object_attack_resolution": "use_standard_attack_vs_object_rules"
+          },
+          "trigger_text": null
+        },
+        {
+          "effect_id": "fire_bolt_ignite_flammable_object",
+          "kind": "object_ignition",
+          "trigger": {
+            "event_type": "attack_resolved",
+            "actor_role": "attacker",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": "hit",
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": "fire_bolt_object_attack_damage",
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Nesneye yapılan büyü saldırısı isabet edince yanıcılık ve taşınma/giyilme durumu kontrol edilir."
+          },
+          "target": {
+            "entity_type": "object",
+            "role": "selected_object",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "objects"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 120,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Büyünün isabet ettiği yanıcı nesne."
+          },
+          "choices": [],
+          "constraints": [],
+          "scaling": [],
+          "details": {
+            "required_properties": {
+              "flammable": true,
+              "worn": false,
+              "carried": false
+            },
+            "ignition": "automatic_on_hit"
+          },
+          "trigger_text": null
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "fire_bolt_creature_attack_damage",
+          "tier": "B",
+          "automated_steps": [
+            "Menzilli büyü saldırısı yap.",
+            "İsabette seviyeye uygun ateş hasarı uygula."
+          ],
+          "required_inputs": [
+            "target_creature_id",
+            "spell_attack_roll",
+            "caster_total_character_level"
+          ],
+          "manual_steps": [],
+          "reason": "Yaratığa saldırı ve seviye ölçekli hasar deterministiktir."
+        },
+        {
+          "effect_id": "fire_bolt_object_attack_damage",
+          "tier": "B",
+          "automated_steps": [
+            "Nesneye karşı büyü saldırısını standart nesne saldırı kurallarıyla çöz.",
+            "İsabette seviye ölçekli ateş hasarını nesneye uygula."
+          ],
+          "required_inputs": [
+            "target_object_id",
+            "spell_attack_roll",
+            "caster_total_character_level",
+            "object_ac_and_damage_rules"
+          ],
+          "manual_steps": [],
+          "reason": "Hedef nesne verileri sağlandığında saldırı ve hasar çözülebilir."
+        },
+        {
+          "effect_id": "fire_bolt_ignite_flammable_object",
+          "tier": "B",
+          "automated_steps": [
+            "İsabet edilen nesnenin yanıcı olup olmadığını kontrol et.",
+            "Nesnenin taşınmadığını ve giyilmediğini doğrula.",
+            "Koşullar sağlanıyorsa nesneyi tutuştur."
+          ],
+          "required_inputs": [
+            "target_object_id",
+            "object_flammability",
+            "object_worn_state",
+            "object_carried_state",
+            "attack_hit_event"
+          ],
+          "manual_steps": [],
+          "reason": "Yanıcılık ve taşınma/giyilme koşulları açık girdiler olduğunda tutuşma deterministiktir."
+        }
+      ],
+      "sources": [
+        {
+          "source_id": "phb_fire_bolt_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": 242,
+          "url": null,
+          "source_version": "2014 printing",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_fire_bolt_translation",
+          "book": "Kanguen 5eTürkçe — Player's Handbook",
+          "page": 242,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+          "source_version": "5eTürkçe 1.44.0",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "verified",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "Alan kanıt durumları PHB 2014 basılı kaynak locatörü, Kanguen 5eTürkçe 1.44.0 satırı ve kayda alınan resmî düzeltmeler ayrıştırılarak işaretlenmiştir.",
+          "field": null,
+          "source_ids": [
+            "phb_fire_bolt_primary_rule",
+            "kanguen_fire_bolt_translation"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "friends",
+      "name_tr": "Dostlar",
+      "name_original": "Friends",
+      "level": 0,
+      "school": "enchantment",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "self",
+        "distance": null,
+        "unit": null,
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": false,
+        "somatic": true,
+        "material": true
+      },
+      "material": {
+        "required": true,
+        "description_tr": "bu büyü yapılırken yüze uygulanan küçük bir miktar makyaj",
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "timed",
+        "amount": 1,
+        "unit": "minute",
+        "ends_when": [],
+        "special_text": null
+      },
+      "concentration": true,
+      "ritual": false,
+      "description": "Süre boyunca sana düşman olmayan, seçtiğin tek bir yaratığa yönelttiğin tüm Karizma kontrollerinde avantaj kazanırsın. Büyü sona erdiğinde hedef, ruh hâlini etkilemek için büyü kullandığını anlar ve sana karşı düşmanca olur. Şiddete eğilimli bir yaratık saldırabilir; başka bir yaratık etkileşimin niteliğine göre farklı biçimde karşılık verebilir ve bunun ayrıntısı GM kararına bağlıdır.",
+      "higher_levels": null,
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Bard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Sorcerer",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Wizard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Fighter",
+          "subclass_id": "eldritch_knight",
+          "feature_id": "fighter.eldritch_knight.spellcasting_cantrips",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Rogue",
+          "subclass_id": "arcane_trickster",
+          "feature_id": "rogue.arcane_trickster.spellcasting_cantrips",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Cleric",
+          "subclass_id": "arcana_domain",
+          "feature_id": "cleric.arcana_domain.arcane_initiate",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 1,
+          "source": "SCAG",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": "warlock.pact_of_the_tome",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "any_class_list",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "race",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "race.high_elf.cantrip",
+          "race_id": "high_elf",
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.magic_initiate_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Bard",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "effect_id": "friends_charisma_check_advantage",
+          "kind": "advantage",
+          "trigger": {
+            "event_type": "ability_check_resolved",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": "ability_check",
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": {
+              "event_type": "duration_expired",
+              "actor_role": "caster",
+              "display_text": "Konsantrasyon sona erdiğinde veya bir dakika dolduğunda."
+            },
+            "consume_on_trigger": false,
+            "display_text": "Büyüyü yapanın seçilen yaratığa yönelttiği Karizma kontrollerinde avantaj."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": null,
+            "area": null,
+            "display_text": "Büyü yapılırken düşman olmayan ve seçilen tek yaratık."
+          },
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "minute",
+            "ends_when": [
+              "Konsantrasyon sona erdiğinde veya 1 dakika dolduğunda."
+            ],
+            "special_text": null
+          },
+          "choices": [],
+          "constraints": [],
+          "scaling": [],
+          "details": {
+            "ability": "charisma",
+            "check_type": "all_charisma_checks",
+            "directed_at_selected_creature_only": true,
+            "target_must_be_nonhostile_at_cast": true
+          },
+          "trigger_text": null
+        },
+        {
+          "effect_id": "friends_target_becomes_hostile",
+          "kind": "condition",
+          "trigger": {
+            "event_type": "duration_expired",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": true,
+            "display_text": "Büyü sona erdiğinde hedef büyüyle ruh hâlinin etkilendiğini anlar."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": null,
+            "area": null,
+            "display_text": "Büyünün hedefi."
+          },
+          "choices": [],
+          "constraints": [],
+          "scaling": [],
+          "details": {
+            "condition": "hostile_toward_caster",
+            "retaliation_may_include_attack": true,
+            "retaliation_otherwise_contextual": true
+          },
+          "trigger_text": null
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "friends_charisma_check_advantage",
+          "tier": "B",
+          "automated_steps": [
+            "Hedefin büyü yapılırken düşman olmadığını doğrula.",
+            "Büyüyü yapanın hedefe yönelttiği Karizma kontrollerinde avantaj uygula.",
+            "Konsantrasyon veya 1 dakikalık süre sona erdiğinde avantajı kaldır."
+          ],
+          "required_inputs": [
+            "caster_character_id",
+            "selected_target_id",
+            "target_attitude_at_cast",
+            "charisma_check_event",
+            "concentration_state"
+          ],
+          "manual_steps": [],
+          "reason": "Hedef ve kontrolün yöneldiği yaratık belliyse avantaj uygulaması deterministiktir."
+        },
+        {
+          "effect_id": "friends_target_becomes_hostile",
+          "tier": "C",
+          "automated_steps": [
+            "Büyü sona erdiğinde hedefin tutumunu büyüyü yapana karşı hostile olarak değiştir.",
+            "Hedefin şiddete eğilimine ve etkileşimin niteliğine göre olası misillemenin biçimini GM'ye bırak."
+          ],
+          "required_inputs": [
+            "selected_target_id",
+            "spell_end_event",
+            "target_disposition_and_interaction_context"
+          ],
+          "manual_steps": [
+            "GM, hedefin saldırıp saldırmayacağını veya başka bir karşılık verip vermeyeceğini belirler."
+          ],
+          "reason": "Düşmanca tutum sabittir; somut misillemenin biçimi hedefin doğasına ve etkileşime göre GM takdirindedir."
+        }
+      ],
+      "sources": [
+        {
+          "source_id": "phb_friends_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": 244,
+          "url": null,
+          "source_version": "2014 printing",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_friends_translation",
+          "book": "Kanguen 5eTürkçe — Player's Handbook",
+          "page": 244,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+          "source_version": "5eTürkçe 1.44.0",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "verified",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "Alan kanıt durumları PHB 2014 basılı kaynak locatörü, Kanguen 5eTürkçe 1.44.0 satırı ve kayda alınan resmî düzeltmeler ayrıştırılarak işaretlenmiştir.",
+          "field": null,
+          "source_ids": [
+            "phb_friends_primary_rule",
+            "kanguen_friends_translation"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "guidance",
+      "name_tr": "Rehberlik",
+      "name_original": "Guidance",
+      "level": 0,
+      "school": "divination",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "touch",
+        "distance": null,
+        "unit": null,
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": true,
+        "somatic": true,
+        "material": false
+      },
+      "material": {
+        "required": false,
+        "description_tr": null,
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "timed",
+        "amount": 1,
+        "unit": "minute",
+        "ends_when": [],
+        "special_text": null
+      },
+      "concentration": true,
+      "ritual": false,
+      "description": "İstekli bir yaratığa dokunursun. Büyü sona ermeden önce hedef, seçtiği tek bir yetenek kontrolüne 1d4 ekleyebilir; zarı kontrolü atmadan önce veya sonra atabilir. Bonus kullanıldığında büyü sona erer. Büyü konsantrasyonla en fazla 1 dakika sürer.",
+      "higher_levels": null,
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Cleric",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Druid",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Druid",
+          "subclass_id": "circle_of_the_land",
+          "feature_id": "druid.circle_of_the_land.bonus_cantrip",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 2,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Druid"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Cleric",
+          "subclass_id": "nature_domain",
+          "feature_id": "cleric.nature_domain.acolyte_of_nature",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 1,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Druid"
+          ]
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": "warlock.pact_of_the_tome",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "any_class_list",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.magic_initiate_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Cleric",
+            "Druid"
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "effect_id": "guidance_one_ability_check_bonus",
+          "kind": "ability_check_bonus",
+          "trigger": {
+            "event_type": "ability_check_resolved",
+            "actor_role": "target",
+            "activation": "optional",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": "ability_check",
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": {
+              "event_type": "duration_expired",
+              "actor_role": "caster",
+              "display_text": "Konsantrasyon sona erdiğinde veya 1 dakika dolduğunda."
+            },
+            "consume_on_trigger": true,
+            "display_text": "Hedef bir yetenek kontrolüne 1d4 eklemeyi seçtiğinde tetiklenir; zarı kontrol öncesinde veya sonrasında atabilir."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "touch",
+              "distance": null,
+              "unit": null,
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Dokunulan istekli yaratık."
+          },
+          "bonus": {
+            "dice": "1d4",
+            "applies_to": "one_ability_check",
+            "uses": 1,
+            "modifier_source": null,
+            "exclusions": [
+              "attack_roll",
+              "saving_throw"
+            ]
+          },
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "minute",
+            "ends_when": [
+              "Hedef bonusu tek bir yetenek kontrolünde kullandığında veya konsantrasyon sona erdiğinde."
+            ],
+            "special_text": null
+          },
+          "choices": [],
+          "constraints": [
+            "Yalnızca bir yetenek kontrolü.",
+            "Saldırı atışı veya kurtarma atışı için kullanılamaz.",
+            "Zar yetenek kontrolünden önce veya sonra atılabilir."
+          ],
+          "scaling": [],
+          "trigger_text": null
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "guidance_one_ability_check_bonus",
+          "tier": "B",
+          "automated_steps": [
+            "Hedefin seçtiği yetenek kontrolünü doğrula; saldırı ve kurtarma atışını reddet.",
+            "1d4 at ve toplamı tek yetenek kontrolüne ekle.",
+            "Bonus kullanıldıktan sonra büyü etkisini sona erdir."
+          ],
+          "required_inputs": [
+            "target_character_id",
+            "ability_check_event_id",
+            "use_confirmation",
+            "concentration_state"
+          ],
+          "manual_steps": [],
+          "reason": "Hedefin kontrolü ve kullanım onayı verildiğinde d4 ve tek kullanımlık bonus deterministiktir."
+        }
+      ],
+      "sources": [
+        {
+          "source_id": "phb_guidance_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": 248,
+          "url": null,
+          "source_version": "2014 printing",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_guidance_translation",
+          "book": "Kanguen 5eTürkçe — Player's Handbook",
+          "page": 248,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+          "source_version": "5eTürkçe 1.44.0",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "verified",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "Alan kanıt durumları PHB 2014 basılı kaynak locatörü, Kanguen 5eTürkçe 1.44.0 satırı ve kayda alınan resmî düzeltmeler ayrıştırılarak işaretlenmiştir.",
+          "field": null,
+          "source_ids": [
+            "phb_guidance_primary_rule",
+            "kanguen_guidance_translation"
+          ]
+        }
+      ]
+    }
+  ],
+  "production_notes": [
+    "Every spell object has exactly 20 top-level canonical fields.",
+    "The local application spell labels remain unchanged; canonical name_tr follows Kanguen 5eTürkçe 1.44.0.",
+    "Cantrip scaling is keyed to total character level, not class level.",
+    "A/B/C/D rates intrinsic rule determinism, not current application implementation."
+  ]
+}
