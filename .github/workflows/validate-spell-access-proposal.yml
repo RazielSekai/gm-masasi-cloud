@@ -7,6 +7,7 @@ on:
     paths:
       - "SPELLS/**"
       - ".github/workflows/validate-spell-access-proposal.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
