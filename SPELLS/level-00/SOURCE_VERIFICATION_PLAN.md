@@ -1,195 +1,142 @@
-# Level-0 Spell Source Verification and Production Plan
+# Level-0 Spell Source Verification and Schema 1.2.0 Proposal Plan
 
 **Prepared:** 2026-12-20  
 **Ruleset:** D&D 5e (2014)  
-**Research branch:** `research/spell-library`  
-**PR:** #2 (draft; not merged)  
-**Schema under review:** 1.1.0  
-**Status:** Planning and source-boundary review only. No canonical spell records authored.
+**Research branch:** research/spell-library  
+**PR:** #2 (open, draft, not merged)  
+**Current schema proposal:** 1.2.0 (not approved)  
+**Main Developer decision:** PR #2 comment 7879315135  
+**Status:** Source and access planning; no full canonical spell records authored.
 
-## 1. Verified repository state
+## 1. Live project boundary
 
-Live GitHub PR metadata at review time:
+The Main Developer confirmed that the first spell-record inventory is exactly the 43 cantrips present in the Kanguen PHB (2014), XGE, and SCAG source files. Other official 2014 books may be cited for feature access rules, including DMG Death Domain Reaper. Do not add 2024 rules, UA, or other spell-source supplements to this 43-record task.
 
-- Repository: `RazielSekai/gm-masasi-cloud`
-- PR #2: `[DRAFT] Add spell research schema and level-0 source audit`
-- Base: `main`
-- Head: `research/spell-library`
-- Head commit: `73d2742124740c3b20b3ac203db2f4105a65b3c7`
-- State: open
-- Draft: true
-- Merged: false
-- Changed files: 7
-- Main application contract commit: `9cebd16f6e599e11bb998595f6c814282e4bf8e1`
+PR #2 must remain draft and unmerged until the Main Developer explicitly accepts the schema and adapter boundary.
 
-The latest PR conversation contains the main developer's requested changes and the research response reporting schema 1.1.0. No later main-developer approval comment was present in the retrieved PR conversation. Schema 1.1.0 therefore remains **under review**, not approved.
+## 2. Revalidated inventory
 
-### Files inspected
+| Source | Cantrips |
+|---|---:|
+| PHB (2014) | 27 |
+| XGE | 12 |
+| SCAG | 4 |
+| Total | 43 |
 
-1. `SPELLS/level-00/inventory.json`
-2. `SPELLS/SOURCE_AUDIT.md`
-3. `SPELLS/schema/spell.schema.json`
-4. `SPELLS/schema/README.md`
-5. `SPELLS/examples/cantrip_examples.json`
-6. `SPELLS/tests/access-entry-cases.json`
-7. `PROJECT/PROJECT_STATE.md`
-8. `COORDINATION/APPLICATION_SPELL_CONTRACT.md` on `main)
-9. Current PR metadata, changed filenames, and all PR conversation comments.
-10. Current Kanguen raw source JSON files and the Kanguen version index.
+Raw source blob SHAs:
+- PHB: 770575ed2a44c7d1330b597459cb7b3fb348833b
+- XGE: 4e941ed1697a619e0cb3f84ca7eebca2c4296190
+- SCAG: 798b33b014da8bf0f6f36eaf321e0264c50bfdbf
 
-No HTML or JavaScript application file was opened for editing or changed.
+The Kanguen index reports version 5eTürkçe 1.44.0. All 43 records are level 0, with 43 distinct English names, 43 generated unique IDs, and no unmapped direct class-list IDs. The raw source files have no stable spell ID; inventory IDs are derived from canonical English names.
 
-## 2. Inventory verification
+The source class-list occurrences (overlapping totals) are Bard 12, Cleric 9, Druid 18, Sorcerer 28, Warlock 19, Wizard 29. The inventory does not yet encode all subclass/race/feat acquisition routes.
 
-The current inventory contains exactly 43 level-0 spells:
+## 3. Source provenance
 
-| Source book | Count | Inventory page span |
-|---|---:|---|
-| Player's Handbook (2014) | 27 | pp. 211–285 |
-| Xanathar's Guide to Everything | 12 | pp. 152–171 |
-| Sword Coast Adventurer's Guide | 4 | pp. 142–143 |
-| **Total** | **43** | — |
+Every future canonical spell record separates:
+1. primary_rule: printed 2014 book/page/section;
+2. translation_reference: Kanguen file/version/blob SHA;
+3. errata: official correction, independently identified;
+4. rules_clarification: official clarification, where relevant.
 
-A fresh fetch of the three Kanguen raw files returned the same blob SHAs already recorded in the inventory:
+Kanguen's translation is not a primary rules authority. A 2024 revision must not overwrite 2014 wording.
 
-- PHB: `770575ed2a44c7d1330b597459cb7b3fb348833b`
-- XGE: `4e941ed1697a619e0cb3f84ca7eebca2c4296190`
-- SCAG: `798b33b014da8bf0f6f36eaf321e0264c50bfdbf`
+## 4. Known mechanical/source audit items
 
-The Kanguen index still reports version **5eTürkçe 1.44.0**.
+Carry forward the earlier discrepancies:
+- Chill Touch: undead disadvantage affects attacks against the caster only; hit also blocks HP recovery until the caster's next turn begins.
+- Dancing Lights: bonus-action movement up to 60 feet, 120-foot overall range, 20-foot light-to-light spacing, dim light in a 10-foot radius.
+- Create Bonfire: translated entry omits ignition of flammable unattended objects in the area; retain a separate object_ignition effect.
+- Magic Stone: attack modifier and damage modifier are separate; magic ends after the attack roll even on a miss.
+- Mold Earth: maximum two simultaneous non-instantaneous effects.
+- SCAG blade cantrips: official errata overrides old Kanguen range, components, material requirement and duration. Preserve base-book locator and errata separately.
+- Acid Splash: PHB errata says the selected target creature(s) must be visible to the caster.
 
-Machine-counted inventory checks:
-
-- 43 records; all have spell level 0.
-- 43 distinct English names.
-- 0 duplicate English names.
-- 43 unique generated IDs; 0 ID collisions.
-- 0 unmapped source class IDs.
-- No stable spell ID exists in the raw source files; inventory IDs are generated from canonical English names.
-- Base class-list occurrence counts (these overlap and are not unique-spell totals): Bard 12, Cleric 9, Druid 18, Sorcerer 28, Warlock 19, Wizard 29.
-- No direct base-list entries for Barbarian, Fighter, Monk, Paladin, Ranger, or Rogue occur in these source files.
-
-The last point does **not** mean those classes/subclasses cannot obtain some of these spells through features. The inventory currently records class-list metadata; it is not a complete class/subclass/race/feat access matrix.
-
-### Important scope boundary
-
-The 43 records are the level-0 entries in the three Kanguen files PHB, XGE, and SCAG. This is a verified inventory of that defined source set, **not proof that it is the complete cantrip corpus across every official 2014-era 5e supplement**. The main developer should confirm whether the first catalogue release is intentionally limited to these three books. Do not silently add 2024 rules, Unearthed Arcana, Eberron/Tasha's material, or later class lists to this 43-record task.
-
-## 3. Source hierarchy and provenance rules
-
-For each spell, keep these provenance roles separate:
-
-1. **`primary_rule`** — printed 2014 rulebook, book title, and printed page/section.
-2. **`translation_reference`** — Kanguen 5eTürkçe 1.44.0 record, source file, page metadata, raw blob SHA, and source URL.
-3. **`errata`** — official Wizards correction, with its version/date/locator.
-4. **`rules_clarification`** — official clarification where needed; do not present an interpretation as errata.
-
-A public D&D Beyond legacy spell page can help cross-check the 2014 spell record, but it is not a substitute for recording the printed book/page. A 2024 spell page or updated 2024 wording must not overwrite the 2014 record.
-
-### Official source checks already located
-
-- The D&D Beyond PHB (2014) Sage Advice & Errata page lists a PHB erratum for **Acid Splash** (p. 211): the one- or two-creature target options specify creatures the caster can see.
-- The same PHB errata page includes access-relevant text for **Cleric Bonus Cantrip** (p. 61), **Acolyte of Nature** (p. 62), **Druid Bonus Cantrip** (p. 68), and **Pact of the Tome** (p. 108).
-- The PHB errata page clarifies that cantrip scaling is based on total character level, not a particular class level.
-- The D&D Beyond SCAG errata text reproduces the adjusted text for Booming Blade and Green-Flame Blade, and updates the range/target text for Lightning Lure and Sword Burst.
-- The D&D Beyond XGE errata page currently lists corrections for other XGE material; no cantrip entry was found in the retrieved list. This is a preliminary search result, not a substitute for checking the applicable printing and spell entry during each batch.
-
-Useful source locators:
-
-- PHB errata: https://www.dndbeyond.com/sources/dnd/sae/players-handbook-2014
-- XGE errata: https://www.dndbeyond.com/sources/dnd/sae/xanathars-guide-to-everything
-- SCAG errata: https://www.dndbeyond.com/sources/dnd/sae/sword-coast-adventurers-guide
-- 2014 Basic Rules spell lists: https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spells
-- 2014 Basic Rules classes: https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes
-- 2014 Basic Rules races: https://www.dndbeyond.com/sources/dnd/basic-rules-2014/races
-
-## 4. Known mechanical/source review items
-
-These are audit items to carry into the per-spell review. They are not assertions that the 43 records have already been fully re-authored or mechanically verified.
-
-### Previously recorded in SOURCE_AUDIT.md
-
-- **Chill Touch:** undead disadvantage applies to the undead target's attack rolls against the caster, not all attack rolls; the target cannot regain hit points until the start of the caster's next turn.
-- **Dancing Lights:** retain the bonus-action move of up to 60 feet, the 120-foot spell-range limit, the 20-foot inter-light spacing rule, and dim light in a 10-foot radius.
-- **Create Bonfire:** the translated record omits ignition of flammable objects in the area that are not worn or carried; model this as a separate effect.
-- **Magic Stone:** separate the caster's spellcasting-ability modifier used for the attack from the damage modifier; the stone's magic ends after the attack roll whether it hits or misses.
-- **Mold Earth:** retain the limit of two simultaneous non-instantaneous effects.
-- **SCAG blade cantrips:** official errata overrides older Kanguen range, component, material, and duration values. Preserve base-book and errata locators separately. Green-Flame Blade's inventory page metadata (p. 143) and the errata page heading (p. 142) must not be silently collapsed into one locator.
-
-### Additional PHB errata item found during this review
-
-- **Acid Splash:** explicitly check the visible-creature requirement for both target-count options against the Kanguen entry and encode the correct target restrictions.
-
-### General rules that affect multiple records
-
+General checks:
 - Cantrip damage scaling uses total character level, not class level.
-- PHB errata clarifies that a hand used for somatic components can also be the hand accessing material components or holding a spellcasting focus (when the rule's conditions apply).
-- Multiple durations in a Kanguen array may represent alternative modes/effects; do not flatten them into one duration without checking the description.
-- Kanguen `damageInflict` values are damage types, not damage dice formulas. Keep `damage.dice` separate.
-- Raw class metadata inside `classes.fromClassList[].source` may identify the source of the class-list definition (often PHB), not the book that introduced the spell. Keep this distinct from the spell's own `source` field.
+- Distinguish damage type from damage dice.
+- Multiple duration entries in source JSON may be alternatives; inspect spell text before normalizing.
+- Spell source book is distinct from the source label attached to a class-list membership.
 
-## 5. Access audit: known routes that must be investigated
+## 5. Feature access routes for the 43-spell inventory
 
-The next source pass must distinguish a spell's direct class-list membership from a route that lets a character choose or receive it through a class feature, subclass, race, or feat.
+The versioned feature registry currently covers these 14 access mechanisms:
 
-Known routes to verify against their primary printed sources:
+| Feature | Selection/grant |
+|---|---|
+| Eldritch Knight (Fighter, PHB p. 75) | Wizard cantrips; 2 initially, +1 at Fighter level 10 |
+| Arcane Trickster (Rogue, PHB p. 98) | Wizard cantrips; Mage Hand mandatory; 3 initially, +1 at Rogue level 10 |
+| Circle of the Land (Druid, PHB p. 68) | One additional Druid cantrip |
+| Nature Domain (Cleric, PHB p. 62 + errata) | One Druid cantrip; counts as Cleric cantrip |
+| Light Domain (Cleric, PHB p. 61 + errata) | Fixed Light cantrip grant |
+| Arcana Domain (Cleric, SCAG p. 125) | Two Wizard cantrips; count as Cleric cantrips |
+| Pact of the Tome (Warlock, PHB p. 108 + errata) | Three cantrips from any class list; each may use a different list; off-list choices count as Warlock spells |
+| Death Domain Reaper (Cleric, DMG p. 96) | One Necromancy cantrip from any class list; resulting spell identity remains unresolved as instructed |
+| High Elf (PHB p. 23) | One Wizard-list cantrip; Intelligence |
+| Drow Magic (PHB p. 24) | Fixed Dancing Lights grant; Charisma |
+| Tiefling Infernal Legacy (PHB p. 43) | Fixed Thaumaturgy grant; Charisma |
+| Forest Gnome Natural Illusionist (PHB p. 37) | Fixed Minor Illusion grant; Intelligence |
+| Magic Initiate (2014, PHB p. 168) | Two cantrips from one selected class list; shared-list constraint |
+| Spell Sniper (2014, PHB p. 170) | One cantrip from an eligible class list; must require an attack roll |
 
-| Owner / feature | Choice or grant | Review implication |
-|---|---|---|
-| Eldritch Knight (Fighter, PHB p. 75) | Cantrips chosen from Wizard list | Feature choice, not a direct Fighter list |
-| Arcane Trickster (Rogue, PHB p. 98) | Cantrips chosen from Wizard list; Mage Hand has a mandatory selection rule | Feature choice plus a required-choice constraint |
-| Circle of the Land (Druid, PHB p. 68) | One additional Druid cantrip | Subclass feature choice |
-| Nature Domain / Acolyte of Nature (Cleric, PHB p. 62) | One Druid cantrip; PHB errata says it counts as a Cleric cantrip for the character | Selection list and resulting spell identity differ |
-| Light Domain / Bonus Cantrip (Cleric, PHB p. 61) | Light cantrip is granted | Direct subclass feature grant |
-| Pact of the Tome (Warlock, PHB p. 108) | Three cantrips from any class list; if not on Warlock list, they are Warlock spells for the character | Multi-list selection and resulting spell identity differ |
-| High Elf (PHB p. 23) | One chosen cantrip from Wizard list | Race-owned feature choice |
-| Drow (PHB p. 24) | Dancing Lights | Direct racial spell grant |
-| Tiefling / Infernal Legacy (PHB p. 43) | Thaumaturgy | Direct racial spell grant; verify rest wording against errata |
-| Forest Gnome (PHB gnome traits) | Minor Illusion | Direct racial spell grant; confirm exact printed locator in source pass |
-| Arcana Domain (Cleric, SCAG) | Wizard cantrip choices through Arcane Initiate | Verify exact feature wording/page and resulting spell identity in SCAG |
-| Death Domain / Reaper (Cleric, DMG) | One Necromancy cantrip from any spell list | Verify primary DMG text and whether the current access model can represent the any-list + school restriction losslessly |
+Feature-level constraints are stored in SPELLS/access-features.json rather than duplicated into each spell record. The list-source identity, resulting spell-class identity, and casting ability are distinct properties.
 
-General feats such as **Magic Initiate** and **Spell Sniper** may also create spell-selection routes. Confirm whether catalogue access is intended to include general feats, or whether the catalogue is restricted to class/subclass/race features and the feat system resolves its own list selection.
+## 6. Schema 1.2.0 proposal
 
-The listed routes are a research checklist, not a claim that all have already been added to individual spell records. Each route must be checked for feature level, list restriction, fixed versus chosen spell, replacement rules, casting ability, and whether the acquired spell counts as a spell of the owner class.
+The 1.2.0 proposal preserves exactly 20 spell-record top-level fields. It does not change the old 1.1.0 schema file.
 
-## 6. Schema 1.1.0 questions requiring the main developer's decision
+Access-entry changes:
+- eligible_list_mode: not_applicable, specific_class_lists, any_class_list.
+- eligible_list_class_ids: unique canonical class IDs; specific lists require at least one ID; any-list and not-applicable require an empty array.
+- Racial selection: scope=race, race_id, feature_id, access_type=feature_choice.
+- Fixed racial grant: scope=race, access_type=racial, not_applicable source list.
+- Feature-mediated grants/choices require a stable feature registry reference.
 
-No schema change is made in this plan. The following model limitations need a joint decision before bulk authoring:
+Registry selection structures:
+- count and class-level progression;
+- selected class list(s) or any-class-list;
+- list-binding mode (same chosen list for all selections or independent list per choice);
+- spell-level range;
+- school and attack-roll filters;
+- mandatory spell IDs;
+- resulting spell-class identity;
+- casting ability;
+- owner route, acquisition level, fixed grants, sources and errata.
 
-1. **Race-owned list choice:** current 1.1.0 `feature_choice` permits `scope=class|subclass|feature`, while `scope=race` requires `feature_id=null`. This cannot encode the High Elf's chosen Wizard cantrip as a race-owned feature choice. Decide whether race scope should permit an identified feature choice.
-2. **Source list versus resulting spell identity:** Nature Domain and Pact of the Tome illustrate that a spell can be selected from one class list but count as a spell of the owner class for the character. Decide whether this needs an explicit field (for example, a resulting/casting class identity) or a documented lossless runtime derivation.
-3. **Any-list features:** Pact of the Tome and Death Domain Reaper allow choices from any class spell list. Decide whether authors should emit one `feature_choice` row per eligible originating class list, or whether the schema needs a more general list-selector representation. Reaper also has a Necromancy-school filter.
-4. **Required selection constraints:** Arcane Trickster's Mage Hand requirement is more specific than generic Wizard-list choice. Decide where mandatory/limited choice constraints belong so the resolver can distinguish fixed choices from unrestricted selection.
-5. **Catalogue access scope:** decide whether general feats (Magic Initiate, Spell Sniper, etc.) are represented in each spell's `access[]`, or are resolved only by a separate feat/character-choice subsystem.
-6. **Supported source scope:** confirm whether this initial 43-spell release is limited to PHB/XGE/SCAG and the 12 canonical classes in the application contract. The current contract class enum does not include Artificer; the 43-record inventory has no Artificer list rows.
+Examples:
+- Nature Domain: Druid source list, Cleric resulting spell identity.
+- Pact of the Tome: any class list, independent list per chosen cantrip, Warlock resulting spell identity.
+- High Elf: Wizard source list, Intelligence casting ability.
+- Death Domain Reaper: any class list, Necromancy-only filter, unresolved resulting spell identity.
+- Magic Initiate: one source class list shared by both cantrips.
+- Spell Sniper: attack-roll filter.
+- Arcane Trickster: mandatory Mage Hand.
 
-These are contract decisions, not permission for the research branch to modify schema 1.1.0 unilaterally.
+The schema remains a proposal. It cannot be treated as approved until the Main Developer confirms the adapter boundary.
 
-## 7. Per-spell verification checklist
+## 7. Source locator correction log
 
-For each of the 43 spells, verify and record:
+During the implementation pass:
+- Arcana Domain / Arcane Initiate was corrected from SCAG p. 106 to SCAG p. 125.
+- High Elf Cantrip was corrected to PHB p. 23.
+- Death Domain Reaper remains DMG p. 96.
 
-1. Canonical English name, Turkish name, spell level, school, and stable ID.
-2. Primary book and printed page/section.
-3. Kanguen file, page metadata, source version, and blob SHA.
-4. Applicable official errata and official clarifications, separately sourced.
-5. Direct class lists using canonical app IDs.
-6. Feature routes: subclass, race, class feature, and (if approved) feat access.
-7. Casting time, including reaction trigger or bonus-action timing.
-8. Range, target count, shape, area size, visibility, and geometry.
-9. Verbal/somatic/material components; material description, cost, consumption, and hand/focus constraints.
-10. Duration alternatives, concentration, end conditions, and any one-shot/use-count expiration.
-11. All independent effects, attack/save outcomes, damage formula/type, healing, conditions, object/terrain changes, movement, and scaling.
-12. Event subscriptions and target roles as typed values; Turkish display text remains non-authoritative for resolver logic.
-13. A/B/C/D automation tier per effect, based on rules determinism rather than current application implementation.
-14. Field evidence/status map and unresolved uncertainties.
+Primary rulebook locators, Kanguen translation references, and errata must remain separate. Page locators should be checked against the printed book before canonical spell-record batches.
 
-## 8. Proposed post-approval production batches
+## 8. Test plan and current status
 
-After explicit schema/adapter approval only, use five auditable batches. This grouping keeps records between 8 and 9 per batch and preserves the PHB/XGE/SCAG inventory boundary:
+JSON Schema validation and semantic validation are separate:
+- Draft 2020-12 validator: checks both schema documents, feature registry data, access examples, and positive/negative access fixtures.
+- Custom semantic harness: checks feature IDs, owner-route equality, list-source semantics, resulting identity, casting ability, selection counts/progression, list binding, school/attack filters, mandatory spells, and spell-to-class-list membership.
 
-| Batch | Source | Count | Proposed contents |
+The first GitHub Actions attempt installed jsonschema 4.26.0 but failed before validation due incorrect path resolution (schema/ instead of SPELLS/schema/). Both validator paths have been corrected. A successful post-fix execution has not yet been confirmed; this plan does not mark tests as passed.
+
+No app runtime tests are performed by the research branch.
+
+## 9. Proposed production batches after schema approval
+
+| Batch | Source | Count | Contents |
 |---|---|---:|---|
 | 1 | PHB | 9 | Acid Splash, Blade Ward, Chill Touch, Dancing Lights, Druidcraft, Eldritch Blast, Fire Bolt, Friends, Guidance |
 | 2 | PHB | 9 | Light, Mage Hand, Mending, Message, Minor Illusion, Poison Spray, Prestidigitation, Produce Flame, Ray of Frost |
@@ -197,17 +144,15 @@ After explicit schema/adapter approval only, use five auditable batches. This gr
 | 4 | XGE + SCAG | 8 | Control Flames, Create Bonfire, Frostbite, Gust, Infestation, Magic Stone, Booming Blade, Green-Flame Blade |
 | 5 | XGE + SCAG | 8 | Mold Earth, Primal Savagery, Shape Water, Thunderclap, Toll the Dead, Word of Radiance, Lightning Lure, Sword Burst |
 
-Every batch must independently pass JSON parsing, formal JSON Schema validation using an agreed validator, exact field/evidence coverage, access semantics, source provenance, unique IDs, and one-to-one effect/automation ID checks. Runtime integration remains the main developer's responsibility.
+Every batch must pass JSON parsing, actual JSON Schema validation, field-evidence coverage, class/access semantics, source provenance, unique IDs, and effect/automation mapping. Maximum batch size is 15; normal batch size is 5–10.
 
-## 9. Explicit hold points
+## 10. Hold points
 
-Until the main developer resolves the schema questions and explicitly approves the adapter boundary:
-
-- Do not modify `spell.schema.json`.
-- Do not modify the three example records to anticipate an unapproved contract.
-- Do not author any of the 43 canonical spell records.
+Until explicit Main Developer approval:
+- Do not author the 43 full canonical records.
+- Do not treat schema 1.2.0 as accepted.
+- Do not modify the main application HTML/JS.
 - Do not merge PR #2.
-- Do not modify application HTML/JavaScript.
-- Continue source research and discrepancy logging only, on `research/spell-library`.
+- Continue only with schema proposal QA, source checking, and documented corrections on research/spell-library.
 
-**Current result:** inventory integrity is re-confirmed; the source-verification plan is documented; canonical 43-record authoring remains on hold.
+**Current status:** 43-entry inventory is verified; feature-access registry 1.0.0 is a proposal dataset; schema 1.2.0 is a proposal; canonical spell record authoring remains on hold.
