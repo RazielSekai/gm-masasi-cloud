@@ -28,10 +28,16 @@ for example in EXAMPLES["examples"]:
             assert entry["eligible_list_mode"] == "not_applicable", feature_id + " fixed grant has list selector"
 
 # Three separate concepts must remain separate and machine-readable.
-nature = features["cleric.nature_domain.acolyte_of_nature"]["selection"]
+nature = features["cleric.nature_domain.acolyte_of_nature"]
 assert nature["eligible_lists"]["class_ids"] == ["Druid"]
 assert nature["spell_class_identity"] == {"mode":"explicit_class","class_id":"Cleric","unresolved_reason":None}
-tome = features["warlock.pact_of_the_tome"]["selection"]
+assert nature["casting_ability"]["mode"] == "owner_class_spellcasting"
+assert features["race.high_elf.cantrip"]["casting_ability"] == {"mode":"fixed","ability":"Intelligence","allowed_abilities":[]}
+assert features["race.drow.drow_magic"]["casting_ability"]["ability"] == "Charisma"
+assert features["race.tiefling.infernal_legacy"]["casting_ability"]["ability"] == "Charisma"
+assert features["race.forest_gnome.natural_illusionist"]["casting_ability"]["ability"] == "Intelligence"
+assert features["fighter.eldritch_knight.spellcasting_cantrips"]["casting_ability"]["mode"] == "owner_subclass_spellcasting"
+tome = features["warlock.pact_of_the_tome"]
 assert tome["eligible_lists"]["mode"] == "any_class_list"
 assert tome["eligible_lists"]["class_ids"] == []
 assert tome["eligible_lists"]["binding"] == "independent_list_per_choice"
