@@ -1,0 +1,30 @@
+name: Validate canonical spell batch 001
+on:
+  push:
+    branches:
+      - research/spell-library
+    paths:
+      - "SPELLS/schema/spell.schema.1.2.0.json"
+      - "SPELLS/batches/**"
+      - "SPELLS/inventory/**"
+      - "SPELLS/tests/validate_spell_batch_001_*.py"
+      - ".github/workflows/validate-spell-batch-001.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate-batch-001:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout research branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install JSON Schema validator
+        run: python -m pip install -r SPELLS/tests/requirements-validation.txt
+      - name: Validate schema and all nine canonical records
+        run: python SPELLS/tests/validate_spell_batch_001_schema.py
+      - name: Run separate semantic and mechanics tests
+        run: python SPELLS/tests/validate_spell_batch_001_semantics.py
