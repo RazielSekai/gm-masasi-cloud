@@ -165,6 +165,120 @@
           "eligible_list_class_ids": []
         }
       ]
+    },
+    {
+      "spell_id": "produce_flame",
+      "case_id": "circle_land_druid_list_choice",
+      "access": [
+        {
+          "scope": "subclass",
+          "class_id": "Druid",
+          "subclass_id": "circle_of_the_land",
+          "feature_id": "druid.circle_of_the_land.bonus_cantrip",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 2,
+          "source": "PHB p.68 + Errata",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Druid"
+          ]
+        }
+      ]
+    },
+    {
+      "spell_id": "light",
+      "case_id": "light_domain_fixed_grant",
+      "access": [
+        {
+          "scope": "subclass",
+          "class_id": "Cleric",
+          "subclass_id": "light_domain",
+          "feature_id": "cleric.light_domain.bonus_cantrip",
+          "race_id": null,
+          "access_type": "feature_granted",
+          "level": 1,
+          "source": "PHB p.61 + Errata",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        }
+      ]
+    },
+    {
+      "spell_id": "shocking_grasp",
+      "case_id": "arcana_domain_wizard_choice_counts_cleric",
+      "access": [
+        {
+          "scope": "subclass",
+          "class_id": "Cleric",
+          "subclass_id": "arcana_domain",
+          "feature_id": "cleric.arcana_domain.arcane_initiate",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 1,
+          "source": "SCAG p.106",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        }
+      ]
+    },
+    {
+      "spell_id": "booming_blade",
+      "case_id": "eldritch_knight_wizard_choice",
+      "access": [
+        {
+          "scope": "subclass",
+          "class_id": "Fighter",
+          "subclass_id": "eldritch_knight",
+          "feature_id": "fighter.eldritch_knight.spellcasting_cantrips",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB p.75",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        }
+      ]
+    },
+    {
+      "spell_id": "thaumaturgy",
+      "case_id": "tiefling_fixed_racial_grant",
+      "access": [
+        {
+          "scope": "race",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "race.tiefling.infernal_legacy",
+          "race_id": "tiefling",
+          "access_type": "racial",
+          "level": null,
+          "source": "PHB p.43",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        }
+      ]
+    },
+    {
+      "spell_id": "minor_illusion",
+      "case_id": "forest_gnome_fixed_racial_grant",
+      "access": [
+        {
+          "scope": "race",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "race.forest_gnome.natural_illusionist",
+          "race_id": "forest_gnome",
+          "access_type": "racial",
+          "level": null,
+          "source": "PHB p.37",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        }
+      ]
     }
   ]
 }
