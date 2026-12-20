@@ -307,6 +307,108 @@
           "Wizard"
         ]
       }
+    },
+    {
+      "id": "valid_circle_land_druid_list_choice",
+      "expected_valid": true,
+      "entry": {
+        "scope": "subclass",
+        "class_id": "Druid",
+        "subclass_id": "circle_of_the_land",
+        "feature_id": "druid.circle_of_the_land.bonus_cantrip",
+        "race_id": null,
+        "access_type": "feature_choice",
+        "level": 2,
+        "source": "PHB p.68 + Errata",
+        "eligible_list_mode": "specific_class_lists",
+        "eligible_list_class_ids": [
+          "Druid"
+        ]
+      }
+    },
+    {
+      "id": "valid_light_domain_fixed_grant",
+      "expected_valid": true,
+      "entry": {
+        "scope": "subclass",
+        "class_id": "Cleric",
+        "subclass_id": "light_domain",
+        "feature_id": "cleric.light_domain.bonus_cantrip",
+        "race_id": null,
+        "access_type": "feature_granted",
+        "level": 1,
+        "source": "PHB p.61 + Errata",
+        "eligible_list_mode": "not_applicable",
+        "eligible_list_class_ids": []
+      }
+    },
+    {
+      "id": "valid_arcana_domain_wizard_choice_counts_cleric",
+      "expected_valid": true,
+      "entry": {
+        "scope": "subclass",
+        "class_id": "Cleric",
+        "subclass_id": "arcana_domain",
+        "feature_id": "cleric.arcana_domain.arcane_initiate",
+        "race_id": null,
+        "access_type": "feature_choice",
+        "level": 1,
+        "source": "SCAG p.106",
+        "eligible_list_mode": "specific_class_lists",
+        "eligible_list_class_ids": [
+          "Wizard"
+        ]
+      }
+    },
+    {
+      "id": "valid_eldritch_knight_wizard_choice",
+      "expected_valid": true,
+      "entry": {
+        "scope": "subclass",
+        "class_id": "Fighter",
+        "subclass_id": "eldritch_knight",
+        "feature_id": "fighter.eldritch_knight.spellcasting_cantrips",
+        "race_id": null,
+        "access_type": "feature_choice",
+        "level": 3,
+        "source": "PHB p.75",
+        "eligible_list_mode": "specific_class_lists",
+        "eligible_list_class_ids": [
+          "Wizard"
+        ]
+      }
+    },
+    {
+      "id": "valid_tiefling_fixed_racial_grant",
+      "expected_valid": true,
+      "entry": {
+        "scope": "race",
+        "class_id": null,
+        "subclass_id": null,
+        "feature_id": "race.tiefling.infernal_legacy",
+        "race_id": "tiefling",
+        "access_type": "racial",
+        "level": null,
+        "source": "PHB p.43",
+        "eligible_list_mode": "not_applicable",
+        "eligible_list_class_ids": []
+      }
+    },
+    {
+      "id": "valid_forest_gnome_fixed_racial_grant",
+      "expected_valid": true,
+      "entry": {
+        "scope": "race",
+        "class_id": null,
+        "subclass_id": null,
+        "feature_id": "race.forest_gnome.natural_illusionist",
+        "race_id": "forest_gnome",
+        "access_type": "racial",
+        "level": null,
+        "source": "PHB p.37",
+        "eligible_list_mode": "not_applicable",
+        "eligible_list_class_ids": []
+      }
     }
   ],
   "selection_cases": [
@@ -503,6 +605,44 @@
       ],
       "resulting_spell_class_id": "Cleric",
       "expected_valid": true
+    },
+    {
+      "id": "invalid_magic_initiate_wrong_count",
+      "feature_id": "feat.magic_initiate_2014",
+      "selected_list_class_ids": [
+        "Wizard"
+      ],
+      "selected_spell_ids": [
+        "fire_bolt"
+      ],
+      "spell_schools": [
+        "evocation"
+      ],
+      "requires_attack_roll": [
+        true
+      ],
+      "expected_valid": false
+    },
+    {
+      "id": "invalid_pact_tome_wrong_count",
+      "feature_id": "warlock.pact_of_the_tome",
+      "selected_list_class_ids": [
+        "Wizard",
+        "Druid"
+      ],
+      "selected_spell_ids": [
+        "fire_bolt",
+        "thorn_whip"
+      ],
+      "spell_schools": [
+        "evocation",
+        "transmutation"
+      ],
+      "requires_attack_roll": [
+        true,
+        true
+      ],
+      "expected_valid": false
     }
   ]
 }
