@@ -1,4 +1,4 @@
-name: Validate canonical spell batch 001
+name: Validate canonical spell batches
 on:
   push:
     branches:
@@ -24,7 +24,7 @@ jobs:
           python-version: "3.12"
       - name: Install JSON Schema validator
         run: python -m pip install -r SPELLS/tests/requirements-validation.txt
-      - name: Validate schema and all nine canonical records
+      - name: Validate schema and all canonical batch records
         run: python SPELLS/tests/validate_spell_batch_001_schema.py
       - name: Run separate semantic and mechanics tests
         run: python SPELLS/tests/validate_spell_batch_001_semantics.py

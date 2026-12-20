@@ -8,7 +8,7 @@
 **Current indexed inventory:** 460 Kanguen records, levels 0–9  
 **Primary Turkish reference:** Kanguen 5eTürkçe 1.44.0  
 **PR:** #2, open/draft/unmerged  
-**Latest passing batch-test SHA:** 902def497e99ecc0565d832e66ce936caac8acf2
+**Latest passing batch-test SHA:** 7a5effca91d60c8bdffd03980d0fdd40c1f85127
 
 ## 1. Current target and boundaries
 
@@ -53,27 +53,32 @@ Remote loader: `loadSpellCatalogue()`. Remote index files are PHB/XGE/SCAG. The 
 
 The inspected HTML artefact is from the user's Library and is not a tracked file in main. No HTML/JS was changed.
 
-## 5. First production batch
+## 5. Canonical production batches
 
-Batch 001 contains nine PHB cantrips: Acid Splash, Blade Ward, Chill Touch, Dancing Lights, Druidcraft, Eldritch Blast, Fire Bolt, Friends, and Guidance.
+Batch 001 contains nine PHB cantrips: Acid Splash, Blade Ward, Chill Touch, Dancing Lights, Druidcraft, Eldritch Blast, Fire Bolt, Friends, and Guidance. Batch 002 adds six PHB cantrips: Light, Mage Hand, Mending, Poison Spray, Ray of Frost, and Sacred Flame. Total canonical cantrips: 15/43; remaining: 28.
 
-File: `SPELLS/batches/batch-001-phb-cantrips.json`. Every record contains exactly 20 fields and typed effects with matching automation rows.
+Files: `SPELLS/batches/batch-001-phb-cantrips.json` and `SPELLS/batches/batch-002-phb-cantrips.json`. Each record has exactly 20 fields, typed effects and one matching automation row per effect. Acid Splash no longer has Spell Sniper access because it resolves a Dexterity saving throw rather than a spell attack.
 
 ## 6. Test results
 
-GitHub Actions run `50578480743`, tested SHA `902def497e99ecc0565d832e66ce936caac8acf2`, conclusion success:
-- Schema Draft 2020-12 meta-validation: PASS.
-- Full records: 9/9 JSON Schema PASS.
-- Exact 20-field / field status maps: 9/9 PASS.
-- Separate semantic and mechanics tests: PASS.
-- Source/feature route distinction, alias reconciliation, effect/automation ID parity and spell-specific mechanics vectors: PASS.
+GitHub Actions run `50580337789`, tested SHA `7a5effca91d60c8bdffd03980d0fdd40c1f85127`, conclusion success:
+- Draft 2020-12 schema meta-validation: PASS.
+- Batch 001: 9/9 JSON Schema PASS; Batch 002: 6/6 JSON Schema PASS.
+- Exact 20-field / field status maps: 15/15 PASS.
+- Cross-record feature filters: PASS (typed attack roll, school, level, eligible-list intersection and mandatory IDs).
+- Deliberately corrupted negative mutations rejected: 5/5 PASS.
+- Effects/automation one-to-one identity parity: all 15 records PASS.
+- Spell-specific mechanics: Batch 001 9/9 and Batch 002 6/6 PASS.
 
-Run URL: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50578480743.
+Batch validation run: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50580337789. Companion proposal/schema workflow: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50580337794.
 
 ## 7. Main files
 
 - `SPELLS/schema/spell.schema.1.2.0.json`
 - `SPELLS/batches/batch-001-phb-cantrips.json`
+- `SPELLS/batches/batch-002-phb-cantrips.json`
+- `SPELLS/inventory/level-01-09-access-audit-progress.md`
+- `PROJECT/RESEARCH_HANDOFF_BATCH_002_AND_FILTER_AUDIT.md`
 - `SPELLS/inventory/catalogue-inventory-2014-kanguen-1.44.0.json`
 - `SPELLS/inventory/application-catalogue-reconciliation.json`
 - `SPELLS/tests/validate_spell_batch_001_schema.py`
@@ -86,9 +91,9 @@ Run URL: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50578480743
 
 - Current Kanguen index has only PHB/XGE/SCAG; clarify the app's wider intended 2014 source book perimeter before claiming complete coverage beyond it.
 - The 14-entry feature registry is not exhaustive for levels 1–9; audit expanded/always-prepared subclass routes, racial access and feat routes.
-- 460 inventory rows have legacy metadata but no canonical effects/automation, except the nine batch-001 records.
+- 460 inventory rows have legacy metadata but no canonical effects/automation, except the 15 records in batches 001–002.
 - Kanguen higher-level text exists on 138 records; 262 records have one or more legacy mechanic tags. Those tags are not normalized mechanics.
-- Next work: continue remaining cantrip groups while level 1–2 source/access research proceeds in parallel; do not wait for all 43 cantrips to finish before starting level 1–9.
+- Next work: continue the remaining 28 cantrips while the level 1–9 source/access research proceeds in parallel; do not wait for all 43 cantrips to finish before starting level 1–9.
 - App adapter/runtime integration tests remain with Main Developer.
 - PR #2 remains open, draft and unmerged.
 

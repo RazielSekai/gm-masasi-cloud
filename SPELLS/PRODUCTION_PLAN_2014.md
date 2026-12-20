@@ -61,7 +61,7 @@ The remaining cantrip records will continue in small batches, but they are not a
 
 | Workstream | Inventory | Production approach |
 |---|---:|---|
-| Remaining level 0 | 34 | Continue mechanics-family batches; avoid duplicating the first nine. |
+| Remaining level 0 | 28 | Batches 001–002 have completed 15 cantrips; continue the remaining mechanics families. |
 | Level 1 | 72 | Start source/access completeness review immediately; group records by recurring mechanic families. |
 | Level 2 | 71 | Audit source and subclass access in parallel with level 1. |
 | Levels 3–4 | 107 | Build source/access matrix and identify concentration, area, summon, and condition patterns. |
