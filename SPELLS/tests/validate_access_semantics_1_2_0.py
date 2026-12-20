@@ -8,9 +8,12 @@ SPELLS = ROOT / "SPELLS"
 REGISTRY = json.loads((SPELLS / "access-features.json").read_text(encoding="utf-8"))
 EXAMPLES = json.loads((SPELLS / "examples" / "access-model-examples.1.2.0.json").read_text(encoding="utf-8"))
 CASES = json.loads((SPELLS / "tests" / "access-model-cases.1.2.0.json").read_text(encoding="utf-8"))
+INVENTORY = json.loads((SPELLS / "level-00" / "inventory.json").read_text(encoding="utf-8"))
+inventory_ids = {spell["id"] for spell in INVENTORY["spells"]}
 
 features = {item["feature_id"]: item for item in REGISTRY["features"]}
 assert len(features) == len(REGISTRY["features"]), "duplicate feature_id in feature registry"
+assert len(inventory_ids) == 43, "the scoped PHB/XGE/SCAG level-0 inventory must remain at 43 records"
 
 # Ensure every example's feature reference resolves and that owner/list data matches its registry entry.
 for example in EXAMPLES["examples"]:
@@ -21,6 +24,10 @@ for example in EXAMPLES["examples"]:
         owner = feature["owner"]
         for key in ("scope", "class_id", "subclass_id", "race_id"):
             assert entry[key] == owner[key], feature_id + " owner mismatch for " + key
+        if entry["access_type"] in ("feature_choice", "feature_granted", "racial"):
+            assert feature_id in features, "feature route has no registry reference: " + feature_id
+        if feature["grant_type"] == "fixed_grant":
+            assert set(feature["fixed_spell_ids"]).issubset(inventory_ids), feature_id + " has a fixed spell outside the 43-spell inventory"
         if feature["grant_type"] == "list_choice":
             selected = feature["selection"]["eligible_lists"]
             assert entry["eligible_list_mode"] == selected["mode"], feature_id + " list mode mismatch"
@@ -56,6 +63,27 @@ assert "mage_hand" in trickster["mandatory_spell_ids"]
 canonical_classes = {"Barbarian","Bard","Cleric","Druid","Fighter","Monk","Paladin","Ranger","Rogue","Sorcerer","Warlock","Wizard"}
 passed = 0
 failed = []
+for feature in REGISTRY["features"]:
+    owner = feature["owner"]
+    identity = feature["spell_class_identity"]
+    casting = feature["casting_ability"]
+    if identity["mode"] == "owner_class":
+        assert owner["class_id"] is not None, feature["feature_id"] + " owner_class identity without owner class"
+    if identity["mode"] == "explicit_class":
+        assert identity["class_id"] in canonical_classes, feature["feature_id"] + " invalid resulting spell class"
+    if casting["mode"] == "owner_class_spellcasting":
+        assert owner["class_id"] is not None, feature["feature_id"] + " owner class casting ability without owner class"
+    if casting["mode"] == "owner_subclass_spellcasting":
+        assert owner["scope"] == "subclass" and owner["class_id"] is not None and owner["subclass_id"], feature["feature_id"] + " subclass casting ability without subclass owner"
+    if feature["grant_type"] == "list_choice":
+        rule = feature["selection"]
+        spell_range = rule["spell_level_filter"]
+        assert spell_range["minimum"] <= spell_range["maximum"], feature["feature_id"] + " invalid spell-level range"
+        levels = [item["at_class_level"] for item in rule["progression"]]
+        assert len(levels) == len(set(levels)), feature["feature_id"] + " duplicate progression level"
+        assert levels == sorted(levels), feature["feature_id"] + " progression levels must be ordered"
+        assert all(level > (feature["acquisition"]["level"] or 0) for level in levels), feature["feature_id"] + " progression must follow acquisition"
+        assert set(rule["mandatory_spell_ids"]).issubset(inventory_ids), feature["feature_id"] + " mandatory spell not in level-0 inventory"
 for case in CASES["selection_cases"]:
     rule = features[case["feature_id"]]["selection"]
     actual = True
@@ -99,5 +127,7 @@ for case in CASES.get("reference_cases", []):
 if failed:
     raise SystemExit("Semantic case failures: " + " | ".join(failed))
 
-print("Custom semantic checks: PASS (" + str(passed) + "/" + str(len(CASES["selection_cases"])) + ")")
+print("Custom semantic selection checks: PASS (" + str(passed) + "/" + str(len(CASES["selection_cases"])) + ")")
+print("Custom semantic reference checks: PASS (" + str(len(CASES.get("reference_cases", []))) + "/" + str(len(CASES.get("reference_cases", []))) + ")")
+print("Inventory boundary, fixed spell references, feature IDs, identity/ability owner constraints, selection filters, counts and progression: PASS")
 print("Feature IDs, owner routes, selected source lists, resulting spell identities, list binding, filters, casting-ability metadata, and mandatory spell IDs: PASS")
