@@ -1,0 +1,126 @@
+# Source Audit — Cantrips / Level 0
+
+**Review date:** 2026-12-20  
+**Ruleset:** D&D 5e 2014  
+**Kanguen site version:** 5eTürkçe 1.44.0  
+**Scope:** PHB, XGE, and SCAG spell JSON files exposed by the Kanguen source index.
+
+## 1. Exact source inventory
+
+The three JSON files were fetched and parsed. Counts are machine-counted from each `spell[]` array; they are not inferred from a search result or estimated.
+
+| Source file | All spell records | Level 0 records | Blob SHA |
+|---|---:|---:|---|
+| `spells-phb.json` | 361 | 27 | `770575ed2a44c7d1330b597459cb7b3fb348833b` |
+| `spells-xge.json` | 95 | 12 | `4e941ed1697a619e0cb3f84ca7eebca2c4296190` |
+| `spells-scag.json` | 4 | 4 | `798b33b014da8bf0f6f36eaf321e0264c50bfdbf` |
+| **Total** | **460** | **43** | — |
+
+- 43/43 records have `level: 0`.
+- 43/43 contain a name in the source's English-plus-Turkish format, a recognized school code, casting time, range, components, duration, class list, and page value.
+- The three source files contain no stable spell `id` property. Stable IDs in the inventory are generated from the canonical English spell name.
+- Distinct English names: **43/43**.
+- Duplicate English names in this three-file level-0 scope: **0**.
+- Generated stable-ID collisions: **0**.
+- Unmapped source class names: **0**.
+- The 43 records are an inventory. This is **not** a claim that all 43 already have completed canonical 20-field records.
+
+Source site and data:
+- [Kanguen source/version page](https://kanguen.github.io/) — displays version 1.44.0.
+- [PHB source JSON](https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json)
+- [XGE source JSON](https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-xge.json)
+- [SCAG source JSON](https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-scag.json)
+
+The blob SHAs are content identifiers for the exact downloaded JSON files and make the count reproducible if upstream changes later.
+
+## 2. Cantrip inventory
+
+The complete list, Turkish display names, school, source class IDs, pages, and source assignment are in `SPELLS/level-00/inventory.json`.
+
+| Source | Cantrips | Inventory check |
+|---|---:|---|
+| PHB | 27 | Recounted from raw JSON |
+| XGE | 12 | Recounted from raw JSON |
+| SCAG | 4 | Recounted from raw JSON and errata checked |
+| **Total** | **43** | **43 unique names and generated IDs** |
+
+There are no duplicate level-0 names across the three source files. This statement is limited to PHB + XGE + SCAG, not the full wider 2014 spell corpus.
+
+## 3. Contract comparison
+
+The previous conversational level-0 JSON is **not canonical application data**. It used a different top-level layout (for example, `nameEn`, `nameTr`, `classes`, `subclasses`, and `fieldStatus`) and lower-case class identifiers. The application contract requires exactly 20 top-level fields and case-sensitive application class IDs such as `Wizard`, `Sorcerer`, `Warlock`, `Bard`, and `Cleric`.
+
+The new inventory contains source metadata only. The 43 complete 20-field records must be re-authored and validated in 5–10 spell batches before integration. Do not import the earlier chat JSON unchanged.
+
+## 4. Confirmed corrections and review findings from earlier cantrip drafts
+
+### 4.1. Chill Touch — undead disadvantage target
+The earlier draft described an undead target as having disadvantage on attack rolls generally. The 2014 effect is narrower: if the caster hits an undead target, **that target has disadvantage on attack rolls against the caster** until the end of the caster's next turn. Do not impose disadvantage on attacks against the caster's allies. The hit also prevents the target from regaining HP until the start of the caster's next turn.
+
+Reference: [D&D Beyond, Chill Touch (2014 legacy record)](https://www.dndbeyond.com/spells/2026-chill-touch), PHB p. 221.
+
+### 4.2. Dancing Lights — missing movement constraints
+The prior draft omitted the movement procedure. Preserve all four constraints:
+- The caster can move the lights up to 60 feet as a bonus action.
+- The new location must remain within the spell's 120-foot range.
+- Each light must remain within 20 feet of another light created by this spell.
+- A light winks out if it exceeds the spell's range.
+Each light sheds **dim light** in a 10-foot radius; this is not a bright-light radius.
+
+Reference: [D&D Beyond, Dancing Lights (2014 legacy record)](https://www.dndbeyond.com/spells/2057-dancing-lights), PHB p. 230.
+
+### 4.3. Create Bonfire — translated entry omits object ignition
+The Kanguen XGE record includes the initial, entry, and end-of-turn damage triggers and level scaling, but its `entries` omit the published effect that the bonfire ignites flammable objects in its area that are not worn or carried. This is a source/translation omission, not a house rule. Add a separate `object_ignition` effect. It is normally B when object flammability, location, and worn/carried state are explicit inputs; unresolved object classification may require GM input.
+
+Reference: [D&D Beyond, Create Bonfire (XGE p. 152)](https://www.dndbeyond.com/spells/2373-create-bonfire).
+
+### 4.4. Magic Stone — keep attack math separate from damage
+The previous draft stored a spellcasting-ability override but did not fully specify the attack-roll calculation as its own structured rule. The 2014 wording says the stone attack uses the spellcaster's spellcasting ability modifier instead of the user's own modifier, while hit damage is `1d6 + caster spellcasting ability modifier` bludgeoning. The attack modifier and damage modifier must remain separate, and the pebble's magic ends after its attack roll whether it hits or misses. Recheck the exact attack-bonus adapter rule before final acceptance; do not silently substitute the pebble user's own ability modifier.
+
+### 4.5. Mold Earth — concurrent effect limit
+An early draft version said three timed effects. The final correction in the earlier conversation changed this to **two** simultaneous non-instantaneous effects. Keep the limit at two.
+
+### 4.6. SCAG blade cantrips — official errata overrides raw translated fields
+The Kanguen SCAG JSON contains older values for Booming Blade and Green-Flame Blade. The official SCAG errata changes both to:
+- Range: `Self (5-foot radius)`
+- Components: `S, M`, with a melee weapon worth at least 1 sp
+- Booming Blade duration: 1 round
+- Green-Flame Blade duration: instantaneous
+
+The old Kanguen `V + M: a weapon` values must not be imported unchanged.
+
+The same errata updates:
+- Lightning Lure range to `Self (15-foot radius)` and specifies a visible creature within 15 feet.
+- Sword Burst range to `Self (5-foot radius)` and its target wording to all other creatures within 5 feet that fail a Dexterity save.
+
+Reference: [Official Wizards SCAG Errata PDF](https://media.wizards.com/2021/dnd/downloads/SCAG-Errata.pdf); [D&D Beyond SCAG Errata](https://www.dndbeyond.com/sources/dnd/sae/sword-coast-adventurers-guide).
+
+### 4.7. SCAG page locator discrepancy
+Kanguen's raw metadata lists Green-Flame Blade at p. 143, while the errata page headings identify its correction under p. 142. Keep the Kanguen source page and errata locator separately in `sources[]`; do not silently overwrite one with the other until the base-book locator is checked against the printed book.
+
+## 5. Further source consistency rules
+
+- The raw class label `Büyücü` maps to application ID `Wizard`; `Sorcerer` remains `Sorcerer` and is displayed as **Sihirbaz**.
+- Raw class labels `Ozan`, `Rahip`, and `Kolcu` map to `Bard`, `Cleric`, and `Ranger`.
+- The source uses one-letter school codes. Normalize to the eight-value English enum, localizing only in the UI.
+- `damageInflict` lists damage types, not dice formulas. Parse dice separately into structured `effects[].damage.dice`.
+- Absence of `damageInflict` does not mean absence of mechanics; many utility and buff cantrips do not inflict damage.
+- Source `time`, `range`, `components`, and `duration` are helpful structured inputs, but do not by themselves encode all targets, areas, triggers, repeat conditions, save outcomes, or end boundaries.
+
+## 6. Level-0 completion status
+
+| Work item | Status |
+|---|---|
+| Source files fetched and parsed | Complete |
+| PHB/XGE/SCAG level-0 counts | Complete |
+| English/Turkish name split | Complete |
+| Stable ID generation and collision check | Complete |
+| Source class names mapped to app IDs | Complete |
+| SCAG errata review | Complete |
+| Earlier-draft discrepancy register | Complete |
+| 43 complete canonical 20-field records | **Not complete** |
+| 43 effect-level A-D maps | **Not complete** |
+| Full 43-record schema validation | **Not complete** |
+| Runtime/application integration | Main Developer responsibility; not performed here |
+
+**Do not mark level 0 integration-ready.** The inventory is verified. The full 43 canonical spell records still need to be authored and QA-checked in small batches.
