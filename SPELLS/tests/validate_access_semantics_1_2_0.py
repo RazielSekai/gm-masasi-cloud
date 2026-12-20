@@ -10,6 +10,7 @@ EXAMPLES = json.loads((SPELLS / "examples" / "access-model-examples.1.2.0.json")
 CASES = json.loads((SPELLS / "tests" / "access-model-cases.1.2.0.json").read_text(encoding="utf-8"))
 INVENTORY = json.loads((SPELLS / "level-00" / "inventory.json").read_text(encoding="utf-8"))
 inventory_ids = {spell["id"] for spell in INVENTORY["spells"]}
+spell_classes = {spell["id"]: set(spell["class_ids"]) for spell in INVENTORY["spells"]}
 
 features = {item["feature_id"]: item for item in REGISTRY["features"]}
 assert len(features) == len(REGISTRY["features"]), "duplicate feature_id in feature registry"
@@ -100,6 +101,10 @@ for case in CASES["selection_cases"]:
     elif list_rule["mode"] == "any_class_list":
         if any(item not in canonical_classes for item in selected_lists):
             actual = False
+    if selected_spells and len(selected_lists) == len(selected_spells):
+        for spell_id, class_id in zip(selected_spells, selected_lists):
+            if spell_id not in inventory_ids or class_id not in spell_classes.get(spell_id, set()):
+                actual = False
     schools = case.get("spell_schools", [])
     if rule["filters"]["allowed_schools"] and any(item not in rule["filters"]["allowed_schools"] for item in schools):
         actual = False
@@ -129,5 +134,5 @@ if failed:
 
 print("Custom semantic selection checks: PASS (" + str(passed) + "/" + str(len(CASES["selection_cases"])) + ")")
 print("Custom semantic reference checks: PASS (" + str(len(CASES.get("reference_cases", []))) + "/" + str(len(CASES.get("reference_cases", []))) + ")")
-print("Inventory boundary, fixed spell references, feature IDs, identity/ability owner constraints, selection filters, counts and progression: PASS")
+print("Inventory boundary, selected-spell class-list membership, fixed spell references, feature IDs, identity/ability owner constraints, selection filters, counts and progression: PASS")
 print("Feature IDs, owner routes, selected source lists, resulting spell identities, list binding, filters, casting-ability metadata, and mandatory spell IDs: PASS")
