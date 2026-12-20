@@ -1,4 +1,5 @@
 name: Validate spell access schema proposal
+# Final handoff snapshot verification
 
 on:
   push:
