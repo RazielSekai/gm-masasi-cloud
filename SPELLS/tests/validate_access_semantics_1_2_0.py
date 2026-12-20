@@ -29,7 +29,7 @@ for example in EXAMPLES["examples"]:
 
 # Three separate concepts must remain separate and machine-readable.
 nature = features["cleric.nature_domain.acolyte_of_nature"]
-assert nature["eligible_lists"]["class_ids"] == ["Druid"]
+assert nature["selection"]["eligible_lists"]["class_ids"] == ["Druid"]
 assert nature["spell_class_identity"] == {"mode":"explicit_class","class_id":"Cleric","unresolved_reason":None}
 assert nature["casting_ability"]["mode"] == "owner_class_spellcasting"
 assert features["race.high_elf.cantrip"]["casting_ability"] == {"mode":"fixed","ability":"Intelligence","allowed_abilities":[]}
@@ -77,7 +77,7 @@ for case in CASES["selection_cases"]:
     if rule["mandatory_spell_ids"] and not set(rule["mandatory_spell_ids"]).issubset(set(case.get("selected_spell_ids", []))):
         actual = False
     resulting = case.get("resulting_spell_class_id")
-    identity = rule["spell_class_identity"]
+    identity = features[case["feature_id"]]["spell_class_identity"]
     if resulting is not None and identity["mode"] == "explicit_class" and resulting != identity["class_id"]:
         actual = False
     if actual == case["expected_valid"]:
