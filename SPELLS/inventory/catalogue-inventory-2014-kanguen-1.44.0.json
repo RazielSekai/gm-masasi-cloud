@@ -47,6 +47,58 @@
       "spells-phb.json": 361,
       "spells-xge.json": 95,
       "spells-scag.json": 4
+    },
+    "by_level_by_source": {
+      "0": {
+        "PHB": 27,
+        "XGE": 12,
+        "SCAG": 4
+      },
+      "1": {
+        "PHB": 62,
+        "XGE": 10,
+        "SCAG": 0
+      },
+      "2": {
+        "PHB": 59,
+        "XGE": 12,
+        "SCAG": 0
+      },
+      "3": {
+        "PHB": 50,
+        "XGE": 12,
+        "SCAG": 0
+      },
+      "4": {
+        "PHB": 35,
+        "XGE": 10,
+        "SCAG": 0
+      },
+      "5": {
+        "PHB": 42,
+        "XGE": 16,
+        "SCAG": 0
+      },
+      "6": {
+        "PHB": 32,
+        "XGE": 12,
+        "SCAG": 0
+      },
+      "7": {
+        "PHB": 20,
+        "XGE": 4,
+        "SCAG": 0
+      },
+      "8": {
+        "PHB": 18,
+        "XGE": 4,
+        "SCAG": 0
+      },
+      "9": {
+        "PHB": 16,
+        "XGE": 3,
+        "SCAG": 0
+      }
     }
   },
   "application_local_fallback": {
@@ -65,7 +117,12 @@
       "hideous_laughter",
       "hunters_mark"
     ],
-    "remote_only_count": 307
+    "remote_only_count": 307,
+    "exact_id_matches": 153,
+    "alias_matches": 6,
+    "matched_total": 159,
+    "unmatched_local_ids": [],
+    "remote_without_local_fallback_count": 301
   },
   "scope_limitations": [
     "Remote source index contains only PHB, XGE and SCAG files. This is the app's current Kanguen perimeter, not every official 2014 supplement.",
@@ -104,7 +161,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "blade_ward",
@@ -140,7 +198,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "booming_blade",
@@ -174,7 +233,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "chill_touch",
@@ -208,7 +268,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "control_flames",
@@ -242,7 +303,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "create_bonfire",
@@ -278,7 +340,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "dancing_lights",
@@ -312,7 +375,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "druidcraft",
@@ -342,7 +406,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "eldritch_blast",
@@ -372,7 +437,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "fire_bolt",
@@ -404,7 +470,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "friends",
@@ -440,7 +507,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "frostbite",
@@ -476,7 +544,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "green_flame_blade",
@@ -510,7 +579,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "guidance",
@@ -542,7 +612,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "gust",
@@ -576,7 +647,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "infestation",
@@ -612,7 +684,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "light",
@@ -648,7 +721,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "lightning_lure",
@@ -682,7 +756,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "mage_hand",
@@ -718,7 +793,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "magic_stone",
@@ -750,7 +826,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "mending",
@@ -788,7 +865,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "message",
@@ -822,7 +900,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "minor_illusion",
@@ -858,7 +937,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "mold_earth",
@@ -892,7 +972,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "poison_spray",
@@ -928,7 +1009,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "prestidigitation",
@@ -964,7 +1046,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "primal_savagery",
@@ -994,7 +1077,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "produce_flame",
@@ -1024,7 +1108,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "ray_of_frost",
@@ -1056,7 +1141,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "resistance",
@@ -1088,7 +1174,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "sacred_flame",
@@ -1118,7 +1205,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "shape_water",
@@ -1152,7 +1240,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "shillelagh",
@@ -1182,7 +1271,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "shocking_grasp",
@@ -1214,7 +1304,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "spare_the_dying",
@@ -1244,7 +1335,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "sword_burst",
@@ -1278,7 +1370,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "thaumaturgy",
@@ -1308,7 +1401,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "thorn_whip",
@@ -1338,7 +1432,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "thunderclap",
@@ -1376,7 +1471,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "toll_the_dead",
@@ -1410,7 +1506,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "true_strike",
@@ -1446,7 +1543,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "vicious_mockery",
@@ -1476,7 +1574,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "word_of_radiance",
@@ -1506,7 +1605,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "initial_cantrip_registry_only"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "absorb_elements",
@@ -1542,7 +1642,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "alarm",
@@ -1574,7 +1675,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "animal_friendship",
@@ -1615,7 +1717,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "armor_of_agathys",
@@ -1652,7 +1755,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "arms_of_hadar",
@@ -1682,7 +1786,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "bane",
@@ -1733,7 +1838,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "beast_bond",
@@ -1765,7 +1871,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "bless",
@@ -1810,7 +1917,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "burning_hands",
@@ -1855,7 +1963,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "catapult",
@@ -1887,7 +1996,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "cause_fear",
@@ -1919,7 +2029,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "ceremony",
@@ -1951,7 +2062,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "chaos_bolt",
@@ -1981,7 +2093,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "charm_person",
@@ -2026,7 +2139,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "chromatic_orb",
@@ -2058,7 +2172,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "color_spray",
@@ -2090,7 +2205,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "command",
@@ -2147,7 +2263,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "compelled_duel",
@@ -2184,7 +2301,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "comprehend_languages",
@@ -2220,7 +2338,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "create_or_destroy_water",
@@ -2252,7 +2371,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "cure_wounds",
@@ -2309,7 +2429,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "detect_good_and_evil",
@@ -2328,7 +2449,7 @@
         "Rahip"
       ],
       "subclass_access": [],
-      "application_local_fallback_present": false,
+      "application_local_fallback_present": true,
       "application_remote_catalogue_present": true,
       "legacy_mechanics": {
         "casting_time_present": true,
@@ -2341,7 +2462,10 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": [
+        "detect_evil_good"
+      ]
     },
     {
       "id": "detect_magic",
@@ -2390,7 +2514,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "detect_poison_and_disease",
@@ -2413,7 +2538,7 @@
         "Rahip"
       ],
       "subclass_access": [],
-      "application_local_fallback_present": false,
+      "application_local_fallback_present": true,
       "application_remote_catalogue_present": true,
       "legacy_mechanics": {
         "casting_time_present": true,
@@ -2426,7 +2551,10 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": [
+        "detect_poison_disease"
+      ]
     },
     {
       "id": "disguise_self",
@@ -2473,7 +2601,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "dissonant_whispers",
@@ -2510,7 +2639,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "divine_favor",
@@ -2547,7 +2677,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "earth_tremor",
@@ -2583,7 +2714,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "ensnaring_strike",
@@ -2620,7 +2752,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "entangle",
@@ -2650,7 +2783,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "expeditious_retreat",
@@ -2684,7 +2818,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "faerie_fire",
@@ -2729,7 +2864,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "false_life",
@@ -2780,7 +2916,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "feather_fall",
@@ -2814,7 +2951,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "find_familiar",
@@ -2844,7 +2982,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "fog_cloud",
@@ -2887,7 +3026,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "goodberry",
@@ -2919,7 +3059,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "grease",
@@ -2949,7 +3090,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "guiding_bolt",
@@ -2986,7 +3128,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "hail_of_thorns",
@@ -3016,7 +3159,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "healing_word",
@@ -3050,7 +3194,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "hellish_rebuke",
@@ -3087,7 +3232,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "heroism",
@@ -3119,7 +3265,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "hex",
@@ -3149,7 +3296,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "hunter_s_mark",
@@ -3173,7 +3321,7 @@
           "source": "PHB"
         }
       ],
-      "application_local_fallback_present": false,
+      "application_local_fallback_present": true,
       "application_remote_catalogue_present": true,
       "legacy_mechanics": {
         "casting_time_present": true,
@@ -3186,7 +3334,10 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": [
+        "hunters_mark"
+      ]
     },
     {
       "id": "ice_knife",
@@ -3220,7 +3371,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "identify",
@@ -3265,7 +3417,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "illusory_script",
@@ -3299,7 +3452,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "inflict_wounds",
@@ -3342,7 +3496,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "jump",
@@ -3378,7 +3533,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "longstrider",
@@ -3414,7 +3570,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "mage_armor",
@@ -3446,7 +3603,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "magic_missile",
@@ -3485,7 +3643,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "protection_from_evil_and_good",
@@ -3533,7 +3692,7 @@
           "source": "XGE"
         }
       ],
-      "application_local_fallback_present": false,
+      "application_local_fallback_present": true,
       "application_remote_catalogue_present": true,
       "legacy_mechanics": {
         "casting_time_present": true,
@@ -3546,7 +3705,10 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": [
+        "protection_from_evil_good"
+      ]
     },
     {
       "id": "purify_food_and_drink",
@@ -3567,7 +3729,7 @@
         "Rahip"
       ],
       "subclass_access": [],
-      "application_local_fallback_present": false,
+      "application_local_fallback_present": true,
       "application_remote_catalogue_present": true,
       "legacy_mechanics": {
         "casting_time_present": true,
@@ -3580,7 +3742,10 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": [
+        "purify_food_drink"
+      ]
     },
     {
       "id": "ray_of_sickness",
@@ -3625,7 +3790,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "sanctuary",
@@ -3668,7 +3834,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "searing_smite",
@@ -3705,7 +3872,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "shield",
@@ -3744,7 +3912,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "shield_of_faith",
@@ -3783,7 +3952,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "silent_image",
@@ -3817,7 +3987,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "sleep",
@@ -3864,7 +4035,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "snare",
@@ -3898,7 +4070,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "speak_with_animals",
@@ -3945,7 +4118,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "tasha_s_hideous_laughter",
@@ -3971,7 +4145,7 @@
           "source": "PHB"
         }
       ],
-      "application_local_fallback_present": false,
+      "application_local_fallback_present": true,
       "application_remote_catalogue_present": true,
       "legacy_mechanics": {
         "casting_time_present": true,
@@ -3984,7 +4158,10 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": [
+        "hideous_laughter"
+      ]
     },
     {
       "id": "tenser_s_floating_disc",
@@ -4014,7 +4191,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "thunderous_smite",
@@ -4044,7 +4222,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "thunderwave",
@@ -4087,7 +4266,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "unseen_servant",
@@ -4121,7 +4301,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "witch_bolt",
@@ -4155,7 +4336,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "wrathful_smite",
@@ -4192,7 +4374,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "zephyr_strike",
@@ -4222,7 +4405,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "aganazzar_s_scorcher",
@@ -4254,7 +4438,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "aid",
@@ -4286,7 +4471,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "alter_self",
@@ -4318,7 +4504,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "animal_messenger",
@@ -4352,7 +4539,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "arcane_lock",
@@ -4382,7 +4570,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "augury",
@@ -4419,7 +4608,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "barkskin",
@@ -4464,7 +4654,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "beast_sense",
@@ -4496,7 +4687,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "blindness_deafness",
@@ -4551,7 +4743,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "blur",
@@ -4596,7 +4789,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "branding_smite",
@@ -4633,7 +4827,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "calm_emotions",
@@ -4678,7 +4873,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "cloud_of_daggers",
@@ -4714,7 +4910,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "continual_flame",
@@ -4746,7 +4943,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "cordon_of_arrows",
@@ -4776,7 +4974,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "crown_of_madness",
@@ -4819,7 +5018,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "darkness",
@@ -4866,7 +5066,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "darkvision",
@@ -4902,7 +5103,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "detect_thoughts",
@@ -4943,7 +5145,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "dragon_s_breath",
@@ -4975,7 +5178,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "dust_devil",
@@ -5009,7 +5213,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "earthbind",
@@ -5045,7 +5250,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "enhance_ability",
@@ -5081,7 +5287,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "enlarge_reduce",
@@ -5113,7 +5320,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "enthrall",
@@ -5145,7 +5353,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "find_steed",
@@ -5175,7 +5384,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "find_traps",
@@ -5209,7 +5419,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "flame_blade",
@@ -5239,7 +5450,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "flaming_sphere",
@@ -5284,7 +5496,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "gentle_repose",
@@ -5323,7 +5536,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "gust_of_wind",
@@ -5364,7 +5578,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "healing_spirit",
@@ -5396,7 +5611,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "heat_metal",
@@ -5435,7 +5651,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "hold_person",
@@ -5500,7 +5717,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "invisibility",
@@ -5543,7 +5761,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "knock",
@@ -5577,7 +5796,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "lesser_restoration",
@@ -5634,7 +5854,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "levitate",
@@ -5666,7 +5887,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "locate_animals_or_plants",
@@ -5700,7 +5922,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "locate_object",
@@ -5740,7 +5963,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "magic_mouth",
@@ -5772,7 +5996,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "magic_weapon",
@@ -5823,7 +6048,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "maximilian_s_earthen_grasp",
@@ -5855,7 +6081,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "melf_s_acid_arrow",
@@ -5892,7 +6119,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "mind_spike",
@@ -5926,7 +6154,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "mirror_image",
@@ -5973,7 +6202,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "misty_step",
@@ -6038,7 +6268,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "moonbeam",
@@ -6075,7 +6306,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "nystul_s_magic_aura",
@@ -6112,7 +6344,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "pass_without_trace",
@@ -6157,7 +6390,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "phantasmal_force",
@@ -6204,7 +6438,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "prayer_of_healing",
@@ -6234,7 +6469,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "protection_from_poison",
@@ -6270,7 +6506,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "pyrotechnics",
@@ -6304,7 +6541,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "ray_of_enfeeblement",
@@ -6349,7 +6587,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "rope_trick",
@@ -6386,7 +6625,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "scorching_ray",
@@ -6431,7 +6671,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "see_invisibility",
@@ -6465,7 +6706,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "shadow_blade",
@@ -6499,7 +6741,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "shatter",
@@ -6542,7 +6785,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "silence",
@@ -6589,7 +6833,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "skywrite",
@@ -6623,7 +6868,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "snilloc_s_snowball_swarm",
@@ -6655,7 +6901,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "spider_climb",
@@ -6708,7 +6955,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "spike_growth",
@@ -6759,7 +7007,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "spiritual_weapon",
@@ -6808,7 +7057,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "suggestion",
@@ -6851,7 +7101,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "warding_bond",
@@ -6888,7 +7139,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "warding_wind",
@@ -6924,7 +7176,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "web",
@@ -6963,7 +7216,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "zone_of_truth",
@@ -7016,7 +7270,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "animate_dead",
@@ -7061,7 +7316,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "aura_of_vitality",
@@ -7098,7 +7354,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "beacon_of_hope",
@@ -7141,7 +7398,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "bestow_curse",
@@ -7188,7 +7446,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "blinding_smite",
@@ -7218,7 +7477,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "blink",
@@ -7269,7 +7529,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "call_lightning",
@@ -7312,7 +7573,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "catnap",
@@ -7346,7 +7608,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "clairvoyance",
@@ -7389,7 +7652,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "conjure_animals",
@@ -7421,7 +7685,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "conjure_barrage",
@@ -7451,7 +7716,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "counterspell",
@@ -7492,7 +7758,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "create_food_and_water",
@@ -7531,7 +7798,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "crusader_s_mantle",
@@ -7568,7 +7836,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "daylight",
@@ -7625,7 +7894,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "dispel_magic",
@@ -7686,7 +7956,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "elemental_weapon",
@@ -7729,7 +8000,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "enemies_abound",
@@ -7765,7 +8037,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "erupting_earth",
@@ -7799,7 +8072,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "fear",
@@ -7848,7 +8122,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "feign_death",
@@ -7891,7 +8166,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "fireball",
@@ -7936,7 +8212,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "flame_arrows",
@@ -7972,7 +8249,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "fly",
@@ -8006,7 +8284,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "gaseous_form",
@@ -8047,7 +8326,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "glyph_of_warding",
@@ -8081,7 +8361,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "haste",
@@ -8138,7 +8419,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "hunger_of_hadar",
@@ -8168,7 +8450,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "hypnotic_pattern",
@@ -8211,7 +8494,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "leomund_s_tiny_hut",
@@ -8243,7 +8527,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "life_transference",
@@ -8275,7 +8560,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "lightning_arrow",
@@ -8305,7 +8591,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "lightning_bolt",
@@ -8344,7 +8631,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "magic_circle",
@@ -8393,7 +8681,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "major_image",
@@ -8429,7 +8718,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "mass_healing_word",
@@ -8459,7 +8749,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "meld_into_stone",
@@ -8498,7 +8789,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "melf_s_minute_meteors",
@@ -8530,7 +8822,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "nondetection",
@@ -8571,7 +8864,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "phantom_steed",
@@ -8601,7 +8895,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "plant_growth",
@@ -8660,7 +8955,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "protection_from_energy",
@@ -8723,7 +9019,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "remove_curse",
@@ -8759,7 +9056,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "revivify",
@@ -8810,7 +9108,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "sending",
@@ -8851,7 +9150,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "sleet_storm",
@@ -8898,7 +9198,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "slow",
@@ -8937,7 +9238,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "speak_with_dead",
@@ -8982,7 +9284,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "speak_with_plants",
@@ -9016,7 +9319,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "spirit_guardians",
@@ -9059,7 +9363,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "stinking_cloud",
@@ -9112,7 +9417,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "summon_lesser_demons",
@@ -9144,7 +9450,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "thunder_step",
@@ -9178,7 +9485,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "tidal_wave",
@@ -9212,7 +9520,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "tiny_servant",
@@ -9242,7 +9551,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "tongues",
@@ -9280,7 +9590,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "vampiric_touch",
@@ -9325,7 +9636,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "wall_of_sand",
@@ -9355,7 +9667,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "wall_of_water",
@@ -9389,7 +9702,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "water_breathing",
@@ -9432,7 +9746,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "water_walk",
@@ -9481,7 +9796,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "wind_wall",
@@ -9520,7 +9836,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "arcane_eye",
@@ -9563,7 +9880,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "aura_of_life",
@@ -9600,7 +9918,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "aura_of_purity",
@@ -9630,7 +9949,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "banishment",
@@ -9705,7 +10025,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "blight",
@@ -9766,7 +10087,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "charm_monster",
@@ -9804,7 +10126,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "compulsion",
@@ -9834,7 +10157,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "confusion",
@@ -9883,7 +10207,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "conjure_minor_elementals",
@@ -9915,7 +10240,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "conjure_woodland_beings",
@@ -9947,7 +10273,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "control_water",
@@ -9994,7 +10321,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "death_ward",
@@ -10051,7 +10379,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "dimension_door",
@@ -10100,7 +10429,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "divination",
@@ -10143,7 +10473,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "dominate_beast",
@@ -10200,7 +10531,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "elemental_bane",
@@ -10234,7 +10566,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "evard_s_black_tentacles",
@@ -10271,7 +10604,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "fabricate",
@@ -10308,7 +10642,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "find_greater_steed",
@@ -10338,7 +10673,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "fire_shield",
@@ -10375,7 +10711,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "freedom_of_movement",
@@ -10454,7 +10791,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "giant_insect",
@@ -10484,7 +10822,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "grasping_vine",
@@ -10523,7 +10862,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "greater_invisibility",
@@ -10576,7 +10916,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "guardian_of_faith",
@@ -10637,7 +10978,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "guardian_of_nature",
@@ -10669,7 +11011,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "hallucinatory_terrain",
@@ -10712,7 +11055,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "ice_storm",
@@ -10765,7 +11109,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "leomund_s_secret_chest",
@@ -10802,7 +11147,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "locate_creature",
@@ -10849,7 +11195,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "mordenkainen_s_faithful_hound",
@@ -10879,7 +11226,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "mordenkainen_s_private_sanctum",
@@ -10909,7 +11257,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "otiluke_s_resilient_sphere",
@@ -10946,7 +11295,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "phantasmal_killer",
@@ -10983,7 +11333,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "polymorph",
@@ -11026,7 +11377,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "shadow_of_moil",
@@ -11056,7 +11408,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "sickening_radiance",
@@ -11090,7 +11443,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "staggering_smite",
@@ -11127,7 +11481,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "stone_shape",
@@ -11174,7 +11529,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "stoneskin",
@@ -11241,7 +11597,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "storm_sphere",
@@ -11273,7 +11630,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "summon_greater_demon",
@@ -11305,7 +11663,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "vitriolic_sphere",
@@ -11337,7 +11696,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "wall_of_fire",
@@ -11396,7 +11756,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "watery_sphere",
@@ -11430,7 +11791,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "animate_objects",
@@ -11471,7 +11833,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "antilife_shell",
@@ -11514,7 +11877,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "awaken",
@@ -11546,7 +11910,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "banishing_smite",
@@ -11583,7 +11948,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "bigby_s_hand",
@@ -11613,7 +11979,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "circle_of_power",
@@ -11650,7 +12017,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "cloudkill",
@@ -11701,7 +12069,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "commune",
@@ -11738,7 +12107,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "commune_with_nature",
@@ -11789,7 +12159,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "cone_of_cold",
@@ -11834,7 +12205,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "conjure_elemental",
@@ -11873,7 +12245,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "conjure_volley",
@@ -11903,7 +12276,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "contact_other_plane",
@@ -11935,7 +12309,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "contagion",
@@ -11980,7 +12355,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "control_winds",
@@ -12014,7 +12390,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "creation",
@@ -12053,7 +12430,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "danse_macabre",
@@ -12085,7 +12463,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "dawn",
@@ -12117,7 +12496,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "destructive_wave",
@@ -12154,7 +12534,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "dispel_evil_and_good",
@@ -12186,7 +12567,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "dominate_person",
@@ -12251,7 +12633,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "dream",
@@ -12292,7 +12675,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "enervation",
@@ -12326,7 +12710,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "far_step",
@@ -12360,7 +12745,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "flame_strike",
@@ -12421,7 +12807,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "geas",
@@ -12466,7 +12853,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "greater_restoration",
@@ -12507,7 +12895,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "hallow",
@@ -12544,7 +12933,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "hold_monster",
@@ -12599,7 +12989,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "holy_weapon",
@@ -12631,7 +13022,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "immolation",
@@ -12663,7 +13055,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "infernal_calling",
@@ -12695,7 +13088,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "insect_plague",
@@ -12766,7 +13160,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "legend_lore",
@@ -12813,7 +13208,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "maelstrom",
@@ -12843,7 +13239,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "mass_cure_wounds",
@@ -12884,7 +13281,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "mislead",
@@ -12916,7 +13314,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "modify_memory",
@@ -12955,7 +13354,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "negative_energy_flood",
@@ -12987,7 +13387,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "passwall",
@@ -13024,7 +13425,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "planar_binding",
@@ -13073,7 +13475,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "raise_dead",
@@ -13120,7 +13523,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "rary_s_telepathic_bond",
@@ -13150,7 +13554,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "reincarnate",
@@ -13180,7 +13585,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "scrying",
@@ -13249,7 +13655,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "seeming",
@@ -13296,7 +13703,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "skill_empowerment",
@@ -13330,7 +13738,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "steel_wind_strike",
@@ -13362,7 +13771,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "swift_quiver",
@@ -13392,7 +13802,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "synaptic_static",
@@ -13428,7 +13839,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "telekinesis",
@@ -13467,7 +13879,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "teleportation_circle",
@@ -13514,7 +13927,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "transmute_rock",
@@ -13546,7 +13960,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "tree_stride",
@@ -13597,7 +14012,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "wall_of_force",
@@ -13634,7 +14050,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "wall_of_light",
@@ -13668,7 +14085,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "wall_of_stone",
@@ -13715,7 +14133,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "wrath_of_nature",
@@ -13747,7 +14166,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "arcane_gate",
@@ -13781,7 +14201,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "blade_barrier",
@@ -13811,7 +14232,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "bones_of_the_earth",
@@ -13841,7 +14263,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "chain_lightning",
@@ -13873,7 +14296,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "circle_of_death",
@@ -13907,7 +14331,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "conjure_fey",
@@ -13939,7 +14364,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "contingency",
@@ -13969,7 +14395,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "create_homunculus",
@@ -13999,7 +14426,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "create_undead",
@@ -14033,7 +14461,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "disintegrate",
@@ -14065,7 +14494,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "drawmij_s_instant_summons",
@@ -14095,7 +14525,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "druid_grove",
@@ -14125,7 +14556,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "eyebite",
@@ -14161,7 +14593,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "find_the_path",
@@ -14195,7 +14628,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "flesh_to_stone",
@@ -14227,7 +14661,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "forbiddance",
@@ -14257,7 +14692,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "globe_of_invulnerability",
@@ -14289,7 +14725,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "guards_and_wards",
@@ -14321,7 +14758,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "harm",
@@ -14351,7 +14789,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "heal",
@@ -14383,7 +14822,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "heroes_feast",
@@ -14415,7 +14855,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "investiture_of_flame",
@@ -14451,7 +14892,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "investiture_of_ice",
@@ -14487,7 +14929,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "investiture_of_stone",
@@ -14523,7 +14966,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "investiture_of_wind",
@@ -14559,7 +15003,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "magic_jar",
@@ -14589,7 +15034,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "mass_suggestion",
@@ -14625,7 +15071,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "mental_prison",
@@ -14659,7 +15106,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "move_earth",
@@ -14693,7 +15141,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "otiluke_s_freezing_sphere",
@@ -14723,7 +15172,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "otto_s_irresistible_dance",
@@ -14755,7 +15205,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "planar_ally",
@@ -14785,7 +15236,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "primordial_ward",
@@ -14815,7 +15267,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "programmed_illusion",
@@ -14847,7 +15300,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "scatter",
@@ -14881,7 +15335,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "soul_cage",
@@ -14913,7 +15368,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "sunbeam",
@@ -14947,7 +15403,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "tenser_s_transformation",
@@ -14977,7 +15434,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "transport_via_plants",
@@ -15007,7 +15465,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "true_seeing",
@@ -15045,7 +15504,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "wall_of_ice",
@@ -15075,7 +15535,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "wall_of_thorns",
@@ -15105,7 +15566,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "wind_walk",
@@ -15135,7 +15597,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "word_of_recall",
@@ -15165,7 +15628,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "conjure_celestial",
@@ -15195,7 +15659,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "crown_of_stars",
@@ -15229,7 +15694,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "delayed_blast_fireball",
@@ -15261,7 +15727,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "divine_word",
@@ -15291,7 +15758,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "etherealness",
@@ -15329,7 +15797,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "finger_of_death",
@@ -15363,7 +15832,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "fire_storm",
@@ -15397,7 +15867,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "forcecage",
@@ -15431,7 +15902,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "mirage_arcane",
@@ -15465,7 +15937,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "mordenkainen_s_magnificent_mansion",
@@ -15497,7 +15970,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "mordenkainen_s_sword",
@@ -15529,7 +16003,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "plane_shift",
@@ -15567,7 +16042,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "power_word_pain",
@@ -15601,7 +16077,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "prismatic_spray",
@@ -15633,7 +16110,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "project_image",
@@ -15665,7 +16143,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "regenerate",
@@ -15699,7 +16178,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "resurrection",
@@ -15731,7 +16211,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "reverse_gravity",
@@ -15765,7 +16246,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "sequester",
@@ -15795,7 +16277,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "simulacrum",
@@ -15825,7 +16308,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "symbol",
@@ -15859,7 +16343,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "teleport",
@@ -15893,7 +16378,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "temple_of_the_gods",
@@ -15923,7 +16409,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "whirlwind",
@@ -15957,7 +16444,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "abi_dalzim_s_horrid_wilting",
@@ -15989,7 +16477,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "animal_shapes",
@@ -16019,7 +16508,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "antimagic_field",
@@ -16051,7 +16541,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "antipathy_sympathy",
@@ -16083,7 +16574,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "clone",
@@ -16113,7 +16605,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "control_weather",
@@ -16147,7 +16640,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "demiplane",
@@ -16179,7 +16673,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "dominate_monster",
@@ -16215,7 +16710,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "earthquake",
@@ -16249,7 +16745,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "feeblemind",
@@ -16285,7 +16782,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "glibness",
@@ -16317,7 +16815,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "holy_aura",
@@ -16347,7 +16846,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "illusory_dragon",
@@ -16377,7 +16877,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "incendiary_cloud",
@@ -16409,7 +16910,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "maddening_darkness",
@@ -16441,7 +16943,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "maze",
@@ -16471,7 +16974,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "mighty_fortress",
@@ -16501,7 +17005,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "mind_blank",
@@ -16533,7 +17038,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "power_word_stun",
@@ -16569,7 +17075,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "sunburst",
@@ -16603,7 +17110,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "telepathy",
@@ -16633,7 +17141,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "tsunami",
@@ -16663,7 +17172,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "astral_projection",
@@ -16697,7 +17207,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "foresight",
@@ -16733,7 +17244,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "gate",
@@ -16767,7 +17279,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "imprisonment",
@@ -16799,7 +17312,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "invulnerability",
@@ -16829,7 +17343,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "mass_heal",
@@ -16859,7 +17374,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "mass_polymorph",
@@ -16893,7 +17409,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "meteor_swarm",
@@ -16925,7 +17442,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "power_word_heal",
@@ -16955,7 +17473,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "power_word_kill",
@@ -16991,7 +17510,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "prismatic_wall",
@@ -17021,7 +17541,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "psychic_scream",
@@ -17057,7 +17578,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "shapechange",
@@ -17089,7 +17611,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "storm_of_vengeance",
@@ -17119,7 +17642,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "time_stop",
@@ -17151,7 +17675,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "true_polymorph",
@@ -17185,7 +17710,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "true_resurrection",
@@ -17217,7 +17743,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "weird",
@@ -17247,7 +17774,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     },
     {
       "id": "wish",
@@ -17279,7 +17807,8 @@
         "typed_effects_present": false,
         "automation_present": false,
         "feature_access_audit": "not_yet_audited"
-      }
+      },
+      "application_local_fallback_alias_ids": []
     }
   ]
 }
