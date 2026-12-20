@@ -38,8 +38,15 @@ for spell_id, record in by_id.items():
     assert set(effect_ids) == set(automation_ids), f"{spell_id}: effect/automation mismatch"
     assert all(e in features for a in record["access"] if a["feature_id"] for e in [a["feature_id"]]), f"{spell_id}: dangling feature reference"
     for a in record["access"]:
-        if a["scope"] == "class":
+        if a["scope"] == "class" and a["access_type"] == "class_list":
             assert a["class_id"] in source["source_class_list_ids"]
+        if a["feature_id"]:
+            feature = features[a["feature_id"]]
+            owner = feature["owner"]
+            assert a["scope"] == owner["scope"]
+            assert a["class_id"] == owner.get("class_id")
+            assert a["subclass_id"] == owner.get("subclass_id")
+            assert a["race_id"] == owner.get("race_id")
         if a["access_type"] == "feature_choice":
             assert a["feature_id"] in features
             if a["eligible_list_mode"] == "specific_class_lists":
