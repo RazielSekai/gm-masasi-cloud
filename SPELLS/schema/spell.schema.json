@@ -1,0 +1,1363 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/RazielSekai/gm-masasi-cloud/blob/research/spell-library/SPELLS/schema/spell.schema.json",
+  "title": "GM Masası D&D 5e 2014 Spell Record",
+  "description": "Canonical research transport record with exactly 20 top-level fields. Character-specific known/prepared/used state is not stored here.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name_tr",
+    "name_original",
+    "level",
+    "school",
+    "casting_time",
+    "range",
+    "components",
+    "material",
+    "duration",
+    "concentration",
+    "ritual",
+    "description",
+    "higher_levels",
+    "access",
+    "effects",
+    "automation",
+    "sources",
+    "status",
+    "notes"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:_[a-z0-9]+)*$",
+      "minLength": 2
+    },
+    "name_tr": {
+      "type": "string",
+      "minLength": 1
+    },
+    "name_original": {
+      "type": "string",
+      "minLength": 1
+    },
+    "level": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9
+    },
+    "school": {
+      "$ref": "#/$defs/school"
+    },
+    "casting_time": {
+      "$ref": "#/$defs/castingTime"
+    },
+    "range": {
+      "$ref": "#/$defs/range"
+    },
+    "components": {
+      "$ref": "#/$defs/components"
+    },
+    "material": {
+      "$ref": "#/$defs/material"
+    },
+    "duration": {
+      "$ref": "#/$defs/duration"
+    },
+    "concentration": {
+      "type": "boolean"
+    },
+    "ritual": {
+      "type": "boolean"
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "higher_levels": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "access": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/accessEntry"
+      }
+    },
+    "effects": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/effect"
+      }
+    },
+    "automation": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/automation"
+      }
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/source"
+      }
+    },
+    "status": {
+      "enum": [
+        "verified",
+        "needs_review",
+        "unresolved",
+        "errata_conflict"
+      ]
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/note"
+      },
+      "contains": {
+        "$ref": "#/$defs/fieldStatusNote"
+      },
+      "minContains": 1,
+      "maxContains": 1
+    }
+  },
+  "$defs": {
+    "school": {
+      "enum": [
+        "abjuration",
+        "conjuration",
+        "divination",
+        "enchantment",
+        "evocation",
+        "illusion",
+        "necromancy",
+        "transmutation"
+      ]
+    },
+    "fieldEvidenceStatus": {
+      "enum": [
+        "verified",
+        "normalized",
+        "inferred",
+        "not_applicable",
+        "unknown"
+      ]
+    },
+    "classId": {
+      "enum": [
+        "Barbarian",
+        "Bard",
+        "Cleric",
+        "Druid",
+        "Fighter",
+        "Monk",
+        "Paladin",
+        "Ranger",
+        "Rogue",
+        "Sorcerer",
+        "Warlock",
+        "Wizard"
+      ]
+    },
+    "castingTime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "amount",
+        "unit",
+        "trigger",
+        "special_text"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "action",
+            "bonus_action",
+            "reaction",
+            "timed",
+            "special"
+          ]
+        },
+        "amount": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "round",
+            "minute",
+            "hour",
+            null
+          ]
+        },
+        "trigger": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "special_text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "reaction"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "trigger": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "timed"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "amount": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "unit": {
+                "enum": [
+                  "round",
+                  "minute",
+                  "hour"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "action",
+                  "bonus_action"
+                ]
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "amount": {
+                "const": 1
+              },
+              "unit": {
+                "type": "null"
+              },
+              "trigger": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "areaSize": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "unit": {
+          "enum": [
+            "feet",
+            "miles"
+          ]
+        },
+        "radius": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "length": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "side": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "special_text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "radius",
+            "unit"
+          ]
+        },
+        {
+          "required": [
+            "length",
+            "unit"
+          ]
+        },
+        {
+          "required": [
+            "side",
+            "unit"
+          ]
+        },
+        {
+          "required": [
+            "special_text"
+          ]
+        }
+      ]
+    },
+    "range": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "distance",
+        "unit",
+        "shape",
+        "area_size",
+        "special_text"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "point",
+            "self",
+            "touch",
+            "sight",
+            "unlimited",
+            "special"
+          ]
+        },
+        "distance": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "feet",
+            "miles",
+            null
+          ]
+        },
+        "shape": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "sphere",
+            "cube",
+            "cylinder",
+            "cone",
+            "line",
+            "hemisphere",
+            "wall",
+            "emanation",
+            "other",
+            null
+          ]
+        },
+        "area_size": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/areaSize"
+            }
+          ]
+        },
+        "special_text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "components": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "verbal",
+        "somatic",
+        "material"
+      ],
+      "properties": {
+        "verbal": {
+          "type": "boolean"
+        },
+        "somatic": {
+          "type": "boolean"
+        },
+        "material": {
+          "type": "boolean"
+        }
+      }
+    },
+    "material": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "required",
+        "description_tr",
+        "cost_gp",
+        "consumed"
+      ],
+      "properties": {
+        "required": {
+          "type": "boolean"
+        },
+        "description_tr": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cost_gp": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "consumed": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      }
+    },
+    "duration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "amount",
+        "unit",
+        "ends_when",
+        "special_text"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "instant",
+            "timed",
+            "permanent",
+            "until_dispelled",
+            "special"
+          ]
+        },
+        "amount": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "round",
+            "minute",
+            "hour",
+            "day",
+            null
+          ]
+        },
+        "ends_when": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "special_text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "timed"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "amount": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "unit": {
+                "enum": [
+                  "round",
+                  "minute",
+                  "hour",
+                  "day"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "accessEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scope",
+        "class_id",
+        "subclass_id",
+        "access_type",
+        "level",
+        "source",
+        "eligible_list_class_id"
+      ],
+      "properties": {
+        "scope": {
+          "enum": [
+            "class",
+            "subclass",
+            "race",
+            "feature"
+          ]
+        },
+        "class_id": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/classId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "subclass_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "access_type": {
+          "enum": [
+            "class_list",
+            "expanded_list",
+            "always_prepared",
+            "known",
+            "prepared",
+            "spellbook",
+            "ritual_book",
+            "arcanum",
+            "racial",
+            "feature_granted",
+            "feature_choice"
+          ]
+        },
+        "level": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 20
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "eligible_list_class_id": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/classId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "attack": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "range",
+        "range_unit",
+        "uses_spell_attack_modifier",
+        "ability_override",
+        "attacks_per_cast"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "melee_spell_attack",
+            "ranged_spell_attack",
+            "melee_weapon_attack",
+            "ranged_weapon_attack",
+            "none",
+            "special"
+          ]
+        },
+        "range": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "range_unit": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "feet",
+            "miles",
+            "touch",
+            null
+          ]
+        },
+        "uses_spell_attack_modifier": {
+          "type": "boolean"
+        },
+        "ability_override": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "spellcasting_ability",
+            "strength",
+            "dexterity",
+            "constitution",
+            "intelligence",
+            "wisdom",
+            "charisma",
+            null
+          ]
+        },
+        "attacks_per_cast": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        }
+      }
+    },
+    "damage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dice",
+        "type",
+        "per_slot_level",
+        "per_character_level",
+        "on_hit"
+      ],
+      "properties": {
+        "dice": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "acid",
+            "bludgeoning",
+            "cold",
+            "fire",
+            "force",
+            "lightning",
+            "necrotic",
+            "piercing",
+            "poison",
+            "psychic",
+            "radiant",
+            "slashing",
+            "thunder",
+            null
+          ]
+        },
+        "per_slot_level": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "dice",
+                "type"
+              ],
+              "properties": {
+                "dice": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                }
+              }
+            }
+          ]
+        },
+        "per_character_level": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "at_level",
+              "dice"
+            ],
+            "properties": {
+              "at_level": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 20
+              },
+              "dice": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "on_hit": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      }
+    },
+    "save": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ability",
+        "success",
+        "failure",
+        "special_text"
+      ],
+      "properties": {
+        "ability": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "strength",
+            "dexterity",
+            "constitution",
+            "intelligence",
+            "wisdom",
+            "charisma",
+            null
+          ]
+        },
+        "success": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "failure": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "special_text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "bonus": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dice",
+        "applies_to",
+        "uses",
+        "modifier_source",
+        "exclusions"
+      ],
+      "properties": {
+        "dice": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "applies_to": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "uses": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "modifier_source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "exclusions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "movement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "distance",
+        "unit",
+        "direction",
+        "movement_type",
+        "opportunity_attacks"
+      ],
+      "properties": {
+        "distance": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "feet",
+            "miles",
+            null
+          ]
+        },
+        "direction": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "movement_type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "forced",
+            "voluntary",
+            "teleport",
+            "other",
+            null
+          ]
+        },
+        "opportunity_attacks": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      }
+    },
+    "effect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "effect_id",
+        "kind",
+        "trigger",
+        "target"
+      ],
+      "properties": {
+        "effect_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:_[a-z0-9]+)*$"
+        },
+        "kind": {
+          "enum": [
+            "attack",
+            "damage",
+            "healing",
+            "temporary_hp",
+            "condition",
+            "ability_score",
+            "armor_class",
+            "speed",
+            "resistance",
+            "immunity",
+            "advantage",
+            "disadvantage",
+            "forced_movement",
+            "summon",
+            "teleport",
+            "utility",
+            "ability_check_bonus",
+            "saving_throw_bonus",
+            "object_manipulation",
+            "light",
+            "illusion",
+            "communication",
+            "healing_prevention",
+            "object_ignition",
+            "terrain_manipulation",
+            "stabilize",
+            "resource_recovery",
+            "special"
+          ]
+        },
+        "trigger": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1
+        },
+        "attack": {
+          "$ref": "#/$defs/attack"
+        },
+        "damage": {
+          "$ref": "#/$defs/damage"
+        },
+        "save": {
+          "$ref": "#/$defs/save"
+        },
+        "bonus": {
+          "$ref": "#/$defs/bonus"
+        },
+        "movement": {
+          "$ref": "#/$defs/movement"
+        },
+        "area": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/range"
+            }
+          ]
+        },
+        "duration": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/duration"
+            }
+          ]
+        },
+        "choices": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "constraints": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "scaling": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "by",
+              "at_level",
+              "property",
+              "value"
+            ],
+            "properties": {
+              "by": {
+                "enum": [
+                  "character_level",
+                  "spell_slot_level",
+                  "class_level"
+                ]
+              },
+              "at_level": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 20
+              },
+              "property": {
+                "type": "string"
+              },
+              "value": {
+                "type": [
+                  "integer",
+                  "number",
+                  "string"
+                ]
+              }
+            }
+          }
+        },
+        "special_text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "details": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "Reserved for exceptional mechanics that do not fit typed fields. Prefer structured fields."
+        }
+      }
+    },
+    "automation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "effect_id",
+        "tier",
+        "automated_steps",
+        "required_inputs",
+        "manual_steps",
+        "reason"
+      ],
+      "properties": {
+        "effect_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:_[a-z0-9]+)*$"
+        },
+        "tier": {
+          "enum": [
+            "A",
+            "B",
+            "C",
+            "D"
+          ]
+        },
+        "automated_steps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "required_inputs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "manual_steps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id",
+        "book",
+        "page",
+        "url",
+        "source_version",
+        "verified",
+        "role",
+        "blob_sha"
+      ],
+      "properties": {
+        "source_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:_[a-z0-9]+)*$"
+        },
+        "book": {
+          "type": "string",
+          "minLength": 1
+        },
+        "page": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uri"
+        },
+        "source_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "verified": {
+          "type": "boolean"
+        },
+        "role": {
+          "enum": [
+            "primary_rule",
+            "translation_reference",
+            "errata",
+            "rules_clarification"
+          ]
+        },
+        "blob_sha": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-f0-9]{40}$"
+        }
+      }
+    },
+    "fieldStatusNote": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "values",
+        "text"
+      ],
+      "properties": {
+        "kind": {
+          "const": "field_status_map"
+        },
+        "values": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "name_tr",
+            "name_original",
+            "level",
+            "school",
+            "casting_time",
+            "range",
+            "components",
+            "material",
+            "duration",
+            "concentration",
+            "ritual",
+            "description",
+            "higher_levels",
+            "access",
+            "effects",
+            "automation",
+            "sources",
+            "status",
+            "notes"
+          ],
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/fieldEvidenceStatus"
+            },
+            "name_tr": {
+              "$ref": "#/$defs/fieldEvidenceStatus"
+            },
+            "name_original": {
+              "$ref": "#/$defs/fieldEvidenceStatus"
+            },
+            "level": {
+              "$ref": "#/$defs/fieldEvidenceStatus"
+            },
+            "school": {
+              "$ref": "#/$defs/fieldEvidenceStatus"
+            },
+            "casting_time": {
+              "$ref": "#/$defs/fieldEvidenceStatus"
+            },
+            "range": {
+              "$ref": "#/$defs/fieldEvidenceStatus"
+            },
+            "components": {
+              "$ref": "#/$defs/fieldEvidenceStatus"
+            },
+            "material": {
+              "$ref": "#/$defs/fieldEvidenceStatus"
+            },
+            "duration": {
+              "$ref": "#/$defs/fieldEvidenceStatus"
+            },
+            "concentration": {
+              "$ref": "#/$defs/fieldEvidenceStatus"
+            },
+            "ritual": {
+              "$ref": "#/$defs/fieldEvidenceStatus"
+            },
+            "description": {
+              "$ref": "#/$defs/fieldEvidenceStatus"
+            },
+            "higher_levels": {
+              "$ref": "#/$defs/fieldEvidenceStatus"
+            },
+            "access": {
+              "$ref": "#/$defs/fieldEvidenceStatus"
+            },
+            "effects": {
+              "$ref": "#/$defs/fieldEvidenceStatus"
+            },
+            "automation": {
+              "$ref": "#/$defs/fieldEvidenceStatus"
+            },
+            "sources": {
+              "$ref": "#/$defs/fieldEvidenceStatus"
+            },
+            "status": {
+              "$ref": "#/$defs/fieldEvidenceStatus"
+            },
+            "notes": {
+              "$ref": "#/$defs/fieldEvidenceStatus"
+            }
+          }
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    },
+    "note": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "text",
+        "field",
+        "source_ids"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "field_status_map",
+            "research_note",
+            "translation_note",
+            "source_conflict",
+            "scope_note"
+          ]
+        },
+        "values": {
+          "$ref": "#/$defs/fieldStatusNote/properties/values"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "field": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
