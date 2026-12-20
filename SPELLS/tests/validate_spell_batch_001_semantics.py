@@ -19,6 +19,10 @@ assert inventory["counts"]["records"] == 460
 assert inventory["counts"]["distinct_canonical_ids"] == 460
 assert inventory["counts"]["by_level"] == {"0": 43, "1": 72, "2": 71, "3": 62, "4": 45, "5": 58, "6": 44, "7": 24, "8": 22, "9": 19}
 assert reconciliation["local_fallback"]["record_count"] == 159
+assert reconciliation["matching"]["matched_local_count"] == 159
+assert reconciliation["matching"]["local_unmatched_count"] == 0
+assert reconciliation["matching"]["alias_matches"] == 6
+assert reconciliation["matching"]["remote_without_local_fallback_count"] == 301
 assert reconciliation["remote_catalogue"]["total_records"] == 460
 assert reconciliation["batch_001"]["all_already_in_local_fallback"] is True
 assert reconciliation["batch_001"]["all_present_in_remote_catalogue"] is True
