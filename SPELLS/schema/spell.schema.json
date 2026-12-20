@@ -1220,7 +1220,9 @@
       "required": [
         "kind",
         "values",
-        "text"
+        "text",
+        "field",
+        "source_ids"
       ],
       "properties": {
         "kind": {
@@ -1316,6 +1318,18 @@
         },
         "text": {
           "type": "string"
+        },
+        "field": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       }
     },
