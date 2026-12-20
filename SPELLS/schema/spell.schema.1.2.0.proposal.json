@@ -968,6 +968,48 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "const": "race"
+              }
+            },
+            "required": [
+              "scope"
+            ]
+          },
+          "then": {
+            "properties": {
+              "access_type": {
+                "enum": [
+                  "racial",
+                  "feature_choice"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "access_type": {
+                "const": "feature_granted"
+              }
+            },
+            "required": [
+              "access_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "feature_id": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(?:[._][a-z0-9]+)*$"
+              }
+            }
+          }
         }
       ]
     },
