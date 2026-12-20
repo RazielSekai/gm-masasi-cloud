@@ -643,6 +643,47 @@
         true
       ],
       "expected_valid": false
+    },
+    {
+      "id": "invalid_nature_wrong_resulting_class",
+      "feature_id": "cleric.nature_domain.acolyte_of_nature",
+      "selected_list_class_ids": [
+        "Druid"
+      ],
+      "selected_spell_ids": [
+        "thorn_whip"
+      ],
+      "resulting_spell_class_id": "Druid",
+      "expected_valid": false
+    }
+  ],
+  "reference_cases": [
+    {
+      "id": "valid_high_elf_registry_reference",
+      "feature_id": "race.high_elf.cantrip",
+      "scope": "race",
+      "class_id": null,
+      "subclass_id": null,
+      "race_id": "high_elf",
+      "expected_valid": true
+    },
+    {
+      "id": "invalid_unknown_feature_id",
+      "feature_id": "race.unknown.fake_cantrip",
+      "scope": "race",
+      "class_id": null,
+      "subclass_id": null,
+      "race_id": "unknown_race",
+      "expected_valid": false
+    },
+    {
+      "id": "invalid_feature_owner_route_mismatch",
+      "feature_id": "race.high_elf.cantrip",
+      "scope": "subclass",
+      "class_id": "Wizard",
+      "subclass_id": "abjuration",
+      "race_id": null,
+      "expected_valid": false
     }
   ]
 }
