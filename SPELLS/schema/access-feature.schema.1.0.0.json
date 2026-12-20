@@ -869,6 +869,184 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "access_type": {
+                "const": "feature_choice"
+              }
+            },
+            "required": [
+              "access_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "grant_type": {
+                "const": "list_choice"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "access_type": {
+                "enum": [
+                  "feature_granted",
+                  "racial"
+                ]
+              }
+            },
+            "required": [
+              "access_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "grant_type": {
+                "const": "fixed_grant"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "access_type": {
+                "const": "racial"
+              }
+            },
+            "required": [
+              "access_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "owner": {
+                "properties": {
+                  "scope": {
+                    "const": "race"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "owner": {
+                "properties": {
+                  "scope": {
+                    "const": "race"
+                  }
+                }
+              }
+            },
+            "required": [
+              "owner"
+            ]
+          },
+          "then": {
+            "properties": {
+              "access_type": {
+                "enum": [
+                  "racial",
+                  "feature_choice"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "spell_class_identity": {
+                "properties": {
+                  "mode": {
+                    "const": "owner_class"
+                  }
+                }
+              }
+            },
+            "required": [
+              "spell_class_identity"
+            ]
+          },
+          "then": {
+            "properties": {
+              "owner": {
+                "properties": {
+                  "class_id": {
+                    "$ref": "#/$defs/classId"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "casting_ability": {
+                "properties": {
+                  "mode": {
+                    "const": "owner_class_spellcasting"
+                  }
+                }
+              }
+            },
+            "required": [
+              "casting_ability"
+            ]
+          },
+          "then": {
+            "properties": {
+              "owner": {
+                "properties": {
+                  "class_id": {
+                    "$ref": "#/$defs/classId"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "casting_ability": {
+                "properties": {
+                  "mode": {
+                    "const": "owner_subclass_spellcasting"
+                  }
+                }
+              }
+            },
+            "required": [
+              "casting_ability"
+            ]
+          },
+          "then": {
+            "properties": {
+              "owner": {
+                "properties": {
+                  "scope": {
+                    "const": "subclass"
+                  },
+                  "class_id": {
+                    "$ref": "#/$defs/classId"
+                  },
+                  "subclass_id": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          }
         }
       ]
     }
