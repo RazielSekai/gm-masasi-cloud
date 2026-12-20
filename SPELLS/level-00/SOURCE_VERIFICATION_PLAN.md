@@ -1,3 +1,20 @@
+# Level-0 Spell Source Verification Plan (Historical)
+
+**Status:** Superseded by `SPELLS/PRODUCTION_PLAN_2014.md` on 2026-12-20.  
+**Accepted production schema:** 1.2.0.  
+**Current index:** 460 Kanguen 5eTürkçe 1.44.0 spell records, levels 0–9.  
+**Current first production batch:** `SPELLS/batches/batch-001-phb-cantrips.json`.
+
+The original plan below captured the first 43-cantrip pilot and remains for provenance. Its narrow 43-record boundary and “schema proposal / authoring on hold” status are no longer current. Do not use it as the production scope or current approval state.
+
+See:
+- `SPELLS/PRODUCTION_PLAN_2014.md`
+- `SPELLS/inventory/catalogue-inventory-2014-kanguen-1.44.0.json`
+- `SPELLS/inventory/application-catalogue-reconciliation.json`
+- `PROJECT/RESEARCH_HANDOFF_BATCH_001_AND_FULL_INVENTORY.md`
+
+---
+
 # Level-0 Spell Source Verification and Schema 1.2.0 Proposal Plan
 
 **Prepared:** 2026-12-20  
