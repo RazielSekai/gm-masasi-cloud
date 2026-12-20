@@ -1,15 +1,15 @@
-# Schema 1.2.0 proposal — Feature access and selection identity
+# Historical Schema 1.2.0 Proposal Notes (Superseded)
 
-**Status:** Proposal only; not approved for canonical spell authoring.
+**Status:** Superseded on 2026-12-20. Main Developer accepted schema 1.2.0 for production; see `SPELLS/schema/README-1.2.0.md` and `SPELLS/schema/spell.schema.1.2.0.json`.
 **Ruleset:** D&D 5e 2014.
-**Spell inventory scope:** Exactly the 43 cantrips inventoried from PHB (2014), XGE, and SCAG. Access evidence may cite other official 2014 rulebooks (e.g. DMG p. 96).
+**Original scope:** 43 cantrips. This limitation was superseded by the full-catalogue task; see `SPELLS/PRODUCTION_PLAN_2014.md`.
 **Previous draft:** Schema 1.1.0 remains unchanged.
 
 ## 1. What stays unchanged
 
 The canonical spell record keeps exactly 20 top-level fields. The field-status map remains mandatory and covers exactly those 20 fields. The existing typed effect trigger/target model, source-role separation, and per-effect A/B/C/D automation remain intact.
 
-This file describes a proposal. It does not declare 1.2.0 approved.
+This file preserves the original design rationale only. It is not the active production guide.
 
 ## 2. New access entry representation
 
