@@ -4,9 +4,10 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-REGISTRY = json.loads((ROOT / "access-features.json").read_text(encoding="utf-8"))
-EXAMPLES = json.loads((ROOT / "examples" / "access-model-examples.1.2.0.json").read_text(encoding="utf-8"))
-CASES = json.loads((ROOT / "tests" / "access-model-cases.1.2.0.json").read_text(encoding="utf-8"))
+SPELLS = ROOT / "SPELLS"
+REGISTRY = json.loads((SPELLS / "access-features.json").read_text(encoding="utf-8"))
+EXAMPLES = json.loads((SPELLS / "examples" / "access-model-examples.1.2.0.json").read_text(encoding="utf-8"))
+CASES = json.loads((SPELLS / "tests" / "access-model-cases.1.2.0.json").read_text(encoding="utf-8"))
 
 features = {item["feature_id"]: item for item in REGISTRY["features"]}
 assert len(features) == len(REGISTRY["features"]), "duplicate feature_id in feature registry"
