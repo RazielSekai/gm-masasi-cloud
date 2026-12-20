@@ -6,11 +6,12 @@ from jsonschema import Draft202012Validator, FormatChecker
 from referencing import Registry, Resource
 
 ROOT = Path(__file__).resolve().parents[2]
-SPELL_SCHEMA_PATH = ROOT / "schema" / "spell.schema.1.2.0.proposal.json"
-FEATURE_SCHEMA_PATH = ROOT / "schema" / "access-feature.schema.1.0.0.json"
-FEATURES_PATH = ROOT / "access-features.json"
-EXAMPLES_PATH = ROOT / "examples" / "access-model-examples.1.2.0.json"
-CASES_PATH = ROOT / "tests" / "access-model-cases.1.2.0.json"
+SPELLS = ROOT / "SPELLS"
+SPELL_SCHEMA_PATH = SPELLS / "schema" / "spell.schema.1.2.0.proposal.json"
+FEATURE_SCHEMA_PATH = SPELLS / "schema" / "access-feature.schema.1.0.0.json"
+FEATURES_PATH = SPELLS / "access-features.json"
+EXAMPLES_PATH = SPELLS / "examples" / "access-model-examples.1.2.0.json"
+CASES_PATH = SPELLS / "tests" / "access-model-cases.1.2.0.json"
 
 def load(path):
     with path.open(encoding="utf-8") as stream:
