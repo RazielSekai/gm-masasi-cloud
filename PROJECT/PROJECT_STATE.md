@@ -92,7 +92,22 @@ Access examples are fragments only, not full 20-field spell records.
 
 The individual feature sources must still be checked against printed sources during per-feature/batch QA.
 
-## 7. Validation design and current status
+## 7. Validation results (GitHub Actions, actual HEAD)
+
+Latest verified run: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50573825151
+
+Run ID: `50573825151`; workflow: `Validate spell access schema proposal`; branch: `research/spell-library`; checked-out HEAD: `d20a6606096210110806a74258d74e76ee39bf81`; conclusion: **success**.
+
+**Actual JSON Schema validator (`jsonschema` 4.26.0 / Draft 2020-12):**
+- Schema meta-validation: 2/2.
+- Feature registry: valid (14 feature records).
+- Access examples: 14/14 valid.
+- Access-entry fixtures: 14 positive + 10 negative = 24/24 expected outcomes.
+
+**Custom semantic harness (separate from JSON Schema):**
+- Selection vectors: 13/13 expected outcomes (6 valid, 7 invalid).
+- Feature-reference/owner vectors: 3/3 expected outcomes.
+- Inventory boundary, feature IDs, selected spell-to-class-list membership, owner routes, source/result class identity, casting ability metadata, list binding, filters, mandatory spell IDs, counts and progression: PASS.
 
 Two test layers are separate.
 
@@ -116,7 +131,7 @@ Two test layers are separate.
 - Fixed/mandatory spell references against the 43-entry inventory.
 - Selected spells must belong to the selected class list.
 
-The first GitHub Actions run installed jsonschema 4.26.0 successfully but failed before validation because the validator script pointed to schema/ instead of SPELLS/schema/. The script paths were then corrected. A successful post-fix run has not yet been observed; do not report either layer as passing until a later run confirms it.
+The first Actions attempts exposed and fixed a validator path error (`schema/` instead of `SPELLS/schema/`). The successful run above checked out the exact PR head SHA `d20a6606096210110806a74258d74e76ee39bf81`; the run logs independently show both validation steps completed successfully.
 
 Application runtime tests are not part of these tests and remain the Main Developer's responsibility.
 
