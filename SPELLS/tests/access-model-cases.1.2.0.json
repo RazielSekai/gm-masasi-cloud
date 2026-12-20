@@ -409,6 +409,22 @@
         "eligible_list_mode": "not_applicable",
         "eligible_list_class_ids": []
       }
+    },
+    {
+      "id": "invalid_feature_grant_missing_feature_reference",
+      "expected_valid": false,
+      "entry": {
+        "scope": "subclass",
+        "class_id": "Cleric",
+        "subclass_id": "light_domain",
+        "feature_id": null,
+        "race_id": null,
+        "access_type": "feature_granted",
+        "level": 1,
+        "source": "PHB p.61",
+        "eligible_list_mode": "not_applicable",
+        "eligible_list_class_ids": []
+      }
     }
   ],
   "selection_cases": [
