@@ -1,0 +1,96 @@
+# GM Masası — D&D 5e (2014) Spell Production Plan
+
+**Status:** Active production plan, accepted schema 1.2.0  
+**Updated:** 2026-12-20  
+**Repository:** RazielSekai/gm-masasi-cloud  
+**Branch:** `research/spell-library`  
+**Pull request:** #2 (must remain open, draft, and unmerged)  
+**Primary Turkish data reference:** Kanguen 5eTürkçe 1.44.0  
+**Rules boundary:** D&D 5e 2014 only; no 2024 revisions and no UA content.
+
+## 1. Production objective
+
+The target is every player-usable spell represented by the application's supported 2014 catalogue, not only 43 cantrips. The 43 level-0 spells are one part of the production inventory. Existing application records are retained and matched by canonical identity; research records supplement them with verified sources, typed effect mechanics, and effect-level A/B/C/D automation potential.
+
+The current measurable Kanguen input perimeter is PHB (2014), XGE, and SCAG. These files contain 460 spell rows, 460 unique English-title IDs, and no duplicates. This count is the current indexed corpus, not a claim that every official 2014 supplement is represented by the index.
+
+## 2. Inventory baseline
+
+| Spell level | PHB | XGE | SCAG | Total |
+|---:|---:|---:|---:|---:|
+| 0 | 27 | 12 | 4 | 43 |
+| 1 | 62 | 10 | 0 | 72 |
+| 2 | 59 | 12 | 0 | 71 |
+| 3 | 50 | 12 | 0 | 62 |
+| 4 | 35 | 10 | 0 | 45 |
+| 5 | 42 | 16 | 0 | 58 |
+| 6 | 32 | 12 | 0 | 44 |
+| 7 | 20 | 4 | 0 | 24 |
+| 8 | 18 | 4 | 0 | 22 |
+| 9 | 16 | 3 | 0 | 19 |
+| **Total** | **361** | **95** | **4** | **460** |
+
+Machine-readable inventory: `SPELLS/inventory/catalogue-inventory-2014-kanguen-1.44.0.json`.
+
+## 3. Application catalogue reconciliation
+
+The inspected A16.8 candidate contains 159 embedded fallback records: 28 cantrips, 60 first-level spells, and 71 second-level spells. They were reconciled to the 460 Kanguen records using 153 exact canonical IDs and six explicit legacy-ID aliases. No embedded fallback record remains unmatched.
+
+The downloaded catalogue uses the Kanguen `index.json` and the three PHB/XGE/SCAG files. The app stores a versioned downloaded snapshot under localStorage key `gm_masasi_spell_catalog_5eturkce_1440`; this is distinct from the embedded fallback arrays `SPELL_CATALOG` and `SECOND_LEVEL_SPELLS_RAW`. If download fails, the fallback catalogue remains in use. The remote catalogue has 301 records that are not present in the embedded fallback.
+
+Reconciliation detail: `SPELLS/inventory/application-catalogue-reconciliation.json`.
+
+## 4. Canonical schema and batch protocol
+
+Schema 1.2.0 is accepted for production. Each spell record contains exactly 20 top-level fields. Source class-list eligibility, the class identity under which the character counts the spell, and the casting ability remain distinct. Access can be class, subclass, race, or feature owned; class/race/feat choices do not belong in per-character learned/prepared state.
+
+Each batch contains 5–10 spells (maximum 15 only when a clear source or mechanics family justifies it). Batches must include:
+- complete canonical JSON records;
+- separate primary 2014 rulebook, official errata, and Kanguen translation provenance;
+- exact field-status map coverage;
+- typed effects with event triggers, targets, range/area, duration, saves, damage, conditions, and scaling where applicable;
+- one A/B/C/D automation row per effect;
+- JSON Schema validation and separate semantic tests;
+- unresolved/ambiguous rule report.
+
+A/B/C/D classifies intrinsic rule determinism, not current implementation coverage. Missing application code is not a reason to downgrade a deterministic effect.
+
+## 5. Sequencing without a cantrip gate
+
+The remaining cantrip records will continue in small batches, but they are not a gate for level 1–9 research. Workstreams may investigate source/access metadata for later levels while cantrip mechanics batches are authored and validated.
+
+| Workstream | Inventory | Production approach |
+|---|---:|---|
+| Remaining level 0 | 34 | Continue mechanics-family batches; avoid duplicating the first nine. |
+| Level 1 | 72 | Start source/access completeness review immediately; group records by recurring mechanic families. |
+| Level 2 | 71 | Audit source and subclass access in parallel with level 1. |
+| Levels 3–4 | 107 | Build source/access matrix and identify concentration, area, summon, and condition patterns. |
+| Levels 5–6 | 102 | Prioritize multi-target, repeat-save, movement, summon, and upcast mechanics. |
+| Levels 7–9 | 65 | Prioritize high-complexity spell effects, long duration, world-state, and persistent effects. |
+
+Within each level stream, group by mechanics family (attack/damage, saving throw/area, healing/HP, condition/control, movement/teleport, summon/object, utility/illusion, persistent/concentration). Do not force an entire level to finish before starting source research in the next level range.
+
+## 6. Access research
+
+The current 14-entry feature registry is an initial feature-access baseline, not a complete 460-spell access index. For each spell, retain direct source-class lists separately from subclass expanded lists / always-prepared grants, race choices or fixed grants, and feat choices. Add feature registry entries for every access rule actually encountered; do not infer feature absence from Kanguen's list data.
+
+Source access research is not limited to Kanguen's spell JSON. It must check official 2014 books and applicable errata for the app's agreed source perimeter. The printed rulebook is primary, official errata is a separate source role, and Kanguen is a translation/data reference.
+
+## 7. Source boundary and expansion gate
+
+Current Kanguen index files are PHB, XGE, and SCAG. Before claiming coverage of *all* official 2014 player spells beyond these sources, inspect the app's own source settings and establish an explicit approved book list. Additional official 2014 books may be added only after the source perimeter is documented; UA and 2024 material remain excluded.
+
+The Kanguen index's absence of a source file is a coverage gap, not evidence that a spell does not exist. Track any additional spell sources in a separate source register before inventory counts are expanded.
+
+## 8. First production batch
+
+Batch 001 contains nine PHB 2014 cantrips: Acid Splash, Blade Ward, Chill Touch, Dancing Lights, Druidcraft, Eldritch Blast, Fire Bolt, Friends, and Guidance.
+
+File: `SPELLS/batches/batch-001-phb-cantrips.json`.  
+Schema: `SPELLS/schema/spell.schema.1.2.0.json`.  
+Validation scripts: `SPELLS/tests/validate_spell_batch_001_schema.py` and `SPELLS/tests/validate_spell_batch_001_semantics.py`.
+
+## 9. Responsibility boundary
+
+Research branch work includes canonical data, source evidence, access evidence, tests, inventory and reports only. Do not edit application HTML/JS, adapter/runtime code, UI, persistence, or application integration. Main Developer owns runtime integration and app-level acceptance/regression tests. Do not merge PR #2.
+
