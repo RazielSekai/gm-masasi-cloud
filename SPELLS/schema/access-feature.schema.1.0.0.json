@@ -324,9 +324,7 @@
         "spell_level_filter",
         "eligible_lists",
         "filters",
-        "mandatory_spell_ids",
-        "spell_class_identity",
-        "casting_ability"
+        "mandatory_spell_ids"
       ],
       "properties": {
         "count": {
@@ -459,225 +457,6 @@
             "type": "string",
             "pattern": "^[a-z0-9]+(?:_[a-z0-9]+)*$"
           }
-        },
-        "spell_class_identity": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "mode",
-            "class_id",
-            "unresolved_reason"
-          ],
-          "properties": {
-            "mode": {
-              "enum": [
-                "selected_source_list",
-                "owner_class",
-                "explicit_class",
-                "owner_spellcasting",
-                "unresolved",
-                "not_applicable"
-              ]
-            },
-            "class_id": {
-              "oneOf": [
-                {
-                  "$ref": "#/$defs/classId"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "unresolved_reason": {
-              "type": [
-                "string",
-                "null"
-              ]
-            }
-          },
-          "allOf": [
-            {
-              "if": {
-                "properties": {
-                  "mode": {
-                    "const": "explicit_class"
-                  }
-                },
-                "required": [
-                  "mode"
-                ]
-              },
-              "then": {
-                "properties": {
-                  "class_id": {
-                    "$ref": "#/$defs/classId"
-                  }
-                }
-              }
-            },
-            {
-              "if": {
-                "properties": {
-                  "mode": {
-                    "const": "unresolved"
-                  }
-                },
-                "required": [
-                  "mode"
-                ]
-              },
-              "then": {
-                "properties": {
-                  "class_id": {
-                    "type": "null"
-                  },
-                  "unresolved_reason": {
-                    "type": "string",
-                    "minLength": 1
-                  }
-                }
-              }
-            },
-            {
-              "if": {
-                "properties": {
-                  "mode": {
-                    "enum": [
-                      "selected_source_list",
-                      "owner_class",
-                      "owner_spellcasting",
-                      "not_applicable"
-                    ]
-                  }
-                },
-                "required": [
-                  "mode"
-                ]
-              },
-              "then": {
-                "properties": {
-                  "class_id": {
-                    "type": "null"
-                  },
-                  "unresolved_reason": {
-                    "type": "null"
-                  }
-                }
-              }
-            }
-          ]
-        },
-        "casting_ability": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "mode",
-            "ability",
-            "allowed_abilities"
-          ],
-          "properties": {
-            "mode": {
-              "enum": [
-                "selected_source_list",
-                "owner_class_spellcasting",
-                "fixed",
-                "choose_from_abilities",
-                "unresolved",
-                "not_applicable"
-              ]
-            },
-            "ability": {
-              "oneOf": [
-                {
-                  "$ref": "#/$defs/ability"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "allowed_abilities": {
-              "type": "array",
-              "uniqueItems": true,
-              "items": {
-                "$ref": "#/$defs/ability"
-              }
-            }
-          },
-          "allOf": [
-            {
-              "if": {
-                "properties": {
-                  "mode": {
-                    "const": "fixed"
-                  }
-                },
-                "required": [
-                  "mode"
-                ]
-              },
-              "then": {
-                "properties": {
-                  "ability": {
-                    "$ref": "#/$defs/ability"
-                  },
-                  "allowed_abilities": {
-                    "maxItems": 0
-                  }
-                }
-              }
-            },
-            {
-              "if": {
-                "properties": {
-                  "mode": {
-                    "const": "choose_from_abilities"
-                  }
-                },
-                "required": [
-                  "mode"
-                ]
-              },
-              "then": {
-                "properties": {
-                  "ability": {
-                    "type": "null"
-                  },
-                  "allowed_abilities": {
-                    "minItems": 1
-                  }
-                }
-              }
-            },
-            {
-              "if": {
-                "properties": {
-                  "mode": {
-                    "enum": [
-                      "selected_source_list",
-                      "owner_class_spellcasting",
-                      "unresolved",
-                      "not_applicable"
-                    ]
-                  }
-                },
-                "required": [
-                  "mode"
-                ]
-              },
-              "then": {
-                "properties": {
-                  "ability": {
-                    "type": "null"
-                  },
-                  "allowed_abilities": {
-                    "maxItems": 0
-                  }
-                }
-              }
-            }
-          ]
         }
       }
     },
@@ -694,7 +473,9 @@
         "fixed_spell_ids",
         "selection",
         "sources",
-        "notes"
+        "notes",
+        "spell_class_identity",
+        "casting_ability"
       ],
       "properties": {
         "feature_id": {
@@ -821,6 +602,227 @@
           "items": {
             "type": "string"
           }
+        },
+        "spell_class_identity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "mode",
+            "class_id",
+            "unresolved_reason"
+          ],
+          "properties": {
+            "mode": {
+              "enum": [
+                "selected_source_list",
+                "owner_class",
+                "explicit_class",
+                "owner_spellcasting",
+                "unresolved",
+                "not_applicable"
+              ]
+            },
+            "class_id": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/classId"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "unresolved_reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "mode": {
+                    "const": "explicit_class"
+                  }
+                },
+                "required": [
+                  "mode"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "class_id": {
+                    "$ref": "#/$defs/classId"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "mode": {
+                    "const": "unresolved"
+                  }
+                },
+                "required": [
+                  "mode"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "class_id": {
+                    "type": "null"
+                  },
+                  "unresolved_reason": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "mode": {
+                    "enum": [
+                      "selected_source_list",
+                      "owner_class",
+                      "owner_spellcasting",
+                      "not_applicable"
+                    ]
+                  }
+                },
+                "required": [
+                  "mode"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "class_id": {
+                    "type": "null"
+                  },
+                  "unresolved_reason": {
+                    "type": "null"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "casting_ability": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "mode",
+            "ability",
+            "allowed_abilities"
+          ],
+          "properties": {
+            "mode": {
+              "enum": [
+                "selected_source_list",
+                "owner_class_spellcasting",
+                "owner_subclass_spellcasting",
+                "fixed",
+                "choose_from_abilities",
+                "unresolved",
+                "not_applicable"
+              ]
+            },
+            "ability": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/ability"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "allowed_abilities": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/$defs/ability"
+              }
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "mode": {
+                    "const": "fixed"
+                  }
+                },
+                "required": [
+                  "mode"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "ability": {
+                    "$ref": "#/$defs/ability"
+                  },
+                  "allowed_abilities": {
+                    "maxItems": 0
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "mode": {
+                    "const": "choose_from_abilities"
+                  }
+                },
+                "required": [
+                  "mode"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "ability": {
+                    "type": "null"
+                  },
+                  "allowed_abilities": {
+                    "minItems": 1
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "mode": {
+                    "enum": [
+                      "selected_source_list",
+                      "owner_class_spellcasting",
+                      "owner_subclass_spellcasting",
+                      "unresolved",
+                      "not_applicable"
+                    ]
+                  }
+                },
+                "required": [
+                  "mode"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "ability": {
+                    "type": "null"
+                  },
+                  "allowed_abilities": {
+                    "maxItems": 0
+                  }
+                }
+              }
+            }
+          ]
         }
       },
       "allOf": [
