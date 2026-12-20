@@ -1,73 +1,153 @@
 # GM Masası — Research Project State
 
 **Last updated:** 2026-12-20  
-**Repository:** `RazielSekai/gm-masasi-cloud`  
-**Research branch:** `research/spell-library`  
-**Application branch:** `main`  
+**Repository:** RazielSekai/gm-masasi-cloud  
+**Research branch:** research/spell-library  
 **Ruleset:** D&D 5e 2014 only  
+**Spell inventory scope:** 43 cantrips from PHB (2014), XGE, and SCAG  
+**Access evidence:** Any official 2014-era source, including DMG and official errata  
 **Primary Turkish reference:** Kanguen 5eTürkçe 1.44.0  
-**Application contract:** `COORDINATION/APPLICATION_SPELL_CONTRACT.md`  
-**Contract commit reviewed:** `9cebd16f6e599e11bb998595f6c814282e4bf8e1`
+**Main Developer decision:** PR #2 comment 7879315135  
+**Application contract:** COORDINATION/APPLICATION_SPELL_CONTRACT.md (main commit 9cebd16f6e599e11bb998595f6c814282e4bf8e1)
 
 ## 1. Responsibility boundary
 
-- **Research GPT:** source verification, canonical spell records, class/subclass access evidence, effect-level A/B/C/D classification, schema and source QA.
-- **Main Developer GPT:** HTML/JavaScript adapter, runtime behavior, UI, persistence, rollback, integration, and application acceptance/regression tests.
-- Research work remains isolated to `research/spell-library`; no application HTML/JavaScript file was changed.
-- PR #2 remains a draft and must not be merged until the main developer accepts the schema and adapter boundary.
+- Research GPT: official rules/source research, canonical spell records, class/subclass/race/feat access evidence, effect-level A/B/C/D classification, schema proposals and data QA.
+- Main Developer GPT: application HTML/JavaScript adapter, runtime behavior, UI, persistence, rollback, integration, and acceptance/regression tests.
+- Research work is restricted to research/spell-library.
+- No application HTML/JS file was changed in this task.
+- PR #2 remains open/draft/unmerged. No merge is authorized.
 
-## 2. Review response and schema version 1.1.0
+## 2. Main Developer's latest decision
 
-Main Developer review: https://github.com/RazielSekai/gm-masasi-cloud/pull/2#issuecomment-7878412668
+Decision: https://github.com/RazielSekai/gm-masasi-cloud/pull/2#issuecomment-7879315135
 
-The review accepted the 20-field shape, field-status map, A/B/C/D semantics, three example mechanics, and source inventory. Its requested changes are implemented in schema version **1.1.0**:
+The first spell inventory is exactly 43 cantrips from PHB (2014), XGE, and SCAG. Access evidence may cite other official 2014-era sources, including DMG Reaper and applicable errata. No 2024 rules, UA, or other supplement spell inventories are to be added.
 
-- `accessEntry` has explicit `feature_id` and `race_id` owner identifiers plus conditional scope/access-type validation.
-- `feature_choice` requires a feature identity and an eligible source class list. All other access types require `eligible_list_class_id: null`.
-- README distinguishes class-rule acquisition modes (`known`, `prepared`, `spellbook`, `ritual_book`) from actual character state.
-- The runtime mapping preserves owner route and eligible source list; a borrowed-list choice must never be flattened into direct subclass access or a legacy `subclasses[]` flag.
-- `effects[].trigger` and `effects[].target` are typed objects. Events cover cast/application, attack/save resolution, ability checks, turn boundaries, movement, area entry/exit, duration/resource/use expiration.
-- Booming Blade's delayed effect listens for voluntary target movement of at least 5 feet, is armed only after the on-hit thunder effect resolves, and expires at the caster's next turn start.
-- A/B/C/D documentation explicitly says missing application code is not GM adjudication and does not justify C/D.
-- Examples now separate `primary_rule`, Kanguen `translation_reference`, and official `errata` (Booming Blade).
+The data model distinguishes:
+1. originating/source class spell list;
+2. resulting spell-class identity for the character;
+3. casting ability.
 
-## 3. Artifacts
+It supports racial fixed grants and racial list choices, specific lists and any-list selection, shared or independent list bindings, filters, mandatory spells, counts/progression, and a separate versioned feature registry.
 
-- `SPELLS/schema/spell.schema.json` — schema 1.1.0.
-- `SPELLS/schema/README.md` — access/event/source/automation semantics.
-- `SPELLS/examples/cantrip_examples.json` — three updated demonstration records.
-- `SPELLS/tests/access-entry-cases.json` — positive and negative access-entry vectors.
-- `SPELLS/level-00/inventory.json` — unchanged, verified 43-entry source inventory.
-- `SPELLS/SOURCE_AUDIT.md` — unchanged source hashes/counts and discrepancy register.
-- `PROJECT/PROJECT_STATE.md` — current workflow state.
+## 3. Schema 1.2.0 proposal
 
-## 4. Validation status
+**Proposal only. Not approved for canonical authoring.**
 
-The Booming Blade arming dependency was tightened after a final semantic review: a miss must not arm the delayed movement listener. It now depends on the on-hit thunder effect. The README typo in the canonical field-boundary sentence was also corrected.
+The previous SPELLS/schema/spell.schema.json 1.1.0 file remains unchanged. The new proposal is SPELLS/schema/spell.schema.1.2.0.proposal.json.
 
-The update is checked by a custom structural/semantic harness for:
-- JSON parsing;
-- exact 20-field top-level shape and complete field-status coverage;
-- unique effect IDs and one-to-one effect/automation IDs;
-- access conditional rules against every positive/negative fixture case;
-- typed trigger/target shape and event-specific condition requirements;
-- primary-rule and translation source separation in each example, plus errata for Booming Blade;
-- inventory counts PHB 27, XGE 12, SCAG 4, total 43, with unique English names and IDs.
+The proposal preserves exactly 20 top-level canonical spell fields. Its access entry replaces the single eligible_list_class_id with:
+- eligible_list_mode: not_applicable, specific_class_lists, or any_class_list;
+- eligible_list_class_ids: unique canonical class IDs; non-empty for specific lists and empty for any-list/not-applicable.
 
-This is a custom structural/semantic harness, not a claim that an external AJV/JSON Schema validator or the application runtime was run. Application/runtime tests remain the main developer's responsibility.
+Racial list choices use scope=race, race_id, feature_id, and access_type=feature_choice. Fixed racial grants use scope=race, access_type=racial, and no eligible source list.
 
-## 5. Work intentionally held
+The feature registry stores spell_class_identity and casting_ability at feature level, including for fixed grants. Unresolved identity is explicit rather than guessed.
 
-- 43 canonical level-0 spell records: **not authored**.
-- Bulk authoring: **on hold pending schema approval**.
-- Level 1 records: not started.
-- Application integration/runtime tests: not performed here.
+## 4. Feature-access registry
 
-The three examples are demonstrations, not a 43-record batch. Inventory count does not imply canonical record completion.
+- Dataset: SPELLS/access-features.json, version 1.0.0.
+- Registry schema: SPELLS/schema/access-feature.schema.1.0.0.json, version 1.0.0.
+- 14 initial feature records:
+  1. Eldritch Knight spellcasting cantrips.
+  2. Arcane Trickster spellcasting cantrips, with Mage Hand required.
+  3. Circle of the Land Bonus Cantrip.
+  4. Nature Domain Acolyte of Nature.
+  5. Light Domain Bonus Cantrip.
+  6. Arcana Domain Arcane Initiate.
+  7. Pact of the Tome.
+  8. Death Domain Reaper.
+  9. High Elf Cantrip.
+  10. Drow Magic.
+  11. Tiefling Infernal Legacy.
+  12. Forest Gnome Natural Illusionist.
+  13. Magic Initiate (2014).
+  14. Spell Sniper (2014).
 
-## 6. Next gate
+The registry stores owner route, acquisition, grant/choice kind, selection count, progression, source lists, list binding, spell-level/school/attack filters, mandatory spell IDs, resulting identity, casting ability, and primary/errata provenance.
 
-1. Main Developer reviews schema 1.1.0, access fixtures, and updated examples.
-2. Main Developer confirms the lossless adapter/selection-resolver boundary and typed event payload compatibility.
-3. Only after explicit schema approval may research authoring begin in 5–10 record batches (maximum 15).
-4. PR remains draft; no merge is performed by this research branch.
+## 5. Proposal artifacts
+
+- SPELLS/schema/spell.schema.1.2.0.proposal.json
+- SPELLS/schema/access-feature.schema.1.0.0.json
+- SPELLS/access-features.json
+- SPELLS/schema/README-1.2.0-proposal.md
+- SPELLS/examples/access-model-examples.1.2.0.json
+- SPELLS/tests/access-model-cases.1.2.0.json
+- SPELLS/tests/validate_json_schema_1_2_0.py
+- SPELLS/tests/validate_access_semantics_1_2_0.py
+- SPELLS/tests/requirements-validation.txt
+- .github/workflows/validate-spell-access-proposal.yml
+
+Access examples are fragments only, not full 20-field spell records.
+
+## 6. Source locator corrections
+
+- Arcana Domain / Arcane Initiate: corrected from SCAG p. 106 to SCAG p. 125.
+- High Elf Cantrip: corrected to PHB p. 23.
+- Death Domain / Reaper: DMG p. 96.
+- Nature Domain / Acolyte of Nature: PHB p. 62 plus PHB errata.
+- Primary printed rules, Kanguen translation, and official errata remain separate source roles.
+
+The individual feature sources must still be checked against printed sources during per-feature/batch QA.
+
+## 7. Validation design and current status
+
+Two test layers are separate.
+
+**Actual JSON Schema layer**
+- Python jsonschema Draft 2020-12.
+- Checks both schema documents with Draft202012Validator.check_schema.
+- Validates all 14 feature registry records.
+- Validates all 14 access-only examples and the positive/negative access fixtures.
+
+**Custom semantic layer**
+- Registry feature IDs and owner-route equality.
+- Source-list mode and class-list equality.
+- Source list versus resulting spell-class identity.
+- Casting ability and owner-class/subclass constraints.
+- Shared versus independent selection lists.
+- Any-list selections and filters.
+- Selection counts and progression.
+- Necromancy filter for Reaper.
+- Attack-roll filter for Spell Sniper.
+- Mandatory Mage Hand for Arcane Trickster.
+- Fixed/mandatory spell references against the 43-entry inventory.
+- Selected spells must belong to the selected class list.
+
+The first GitHub Actions run installed jsonschema 4.26.0 successfully but failed before validation because the validator script pointed to schema/ instead of SPELLS/schema/. The script paths were then corrected. A successful post-fix run has not yet been observed; do not report either layer as passing until a later run confirms it.
+
+Application runtime tests are not part of these tests and remain the Main Developer's responsibility.
+
+## 8. Inventory boundary
+
+The inventory remains unchanged:
+- PHB: 27
+- XGE: 12
+- SCAG: 4
+- Total: 43
+
+Raw source blob SHAs:
+- PHB: 770575ed2a44c7d1330b597459cb7b3fb348833b
+- XGE: 4e941ed1697a619e0cb3f84ca7eebca2c4296190
+- SCAG: 798b33b014da8bf0f6f36eaf321e0264c50bfdbf
+
+All 43 are cantrips with unique English names and generated IDs. The inventory is not a claim that 43 complete canonical records exist.
+
+## 9. Work intentionally held
+
+- 43 complete canonical spell records: not authored.
+- Bulk authoring: on hold pending explicit schema/adapter approval.
+- Schema 1.2.0: proposal only.
+- App runtime/integration tests: not performed.
+- PR #2 merge: not performed.
+
+## 10. Next gate
+
+1. Obtain a successful post-fix Draft 2020-12 validator run.
+2. Run and inspect custom semantic tests separately.
+3. Correct all failures before calling the proposal validated.
+4. Main Developer reviews the 1.2.0 proposal, registry schema/data, examples, and tests.
+5. Main Developer confirms the lossless adapter and character-choice persistence boundary.
+6. Only after explicit approval may canonical spell authoring begin in 5–10 record batches (maximum 15).
