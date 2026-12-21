@@ -76,7 +76,8 @@ function resolveSceneContext(input) {
     const status = text(evidence && evidence.status);
     if (!sceneEvidenceValid || !npcById.has(npcId) || !PRESENCE.has(status)) continue;
     if (!evidenceIsUsable(evidence, sceneId, currentTurn)) continue;
-    addPresence(npcId, status, text(evidence.sourceRef), status === 'present' ? 1 : 3);
+    const priority = status !== 'present' ? 3 : (evidence.sourceType === 'direct_interaction' ? 1 : 2);
+    addPresence(npcId, status, text(evidence.sourceRef), priority);
   }
 
   const combat = source.combat && typeof source.combat === 'object' ? source.combat : {};
