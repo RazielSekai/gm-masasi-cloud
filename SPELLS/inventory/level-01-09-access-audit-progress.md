@@ -161,7 +161,7 @@ Cantrip progress is now 43/43; Batch 007 canonicalizes the four SCAG cantrips. T
 
 Batch 007 contains Booming Blade, Green-Flame Blade, Lightning Lure and Sword Burst. Direct class lists for each: Sorcerer, Warlock, Wizard. Registry-derived choice routes: Eldritch Knight Fighter 3, Arcane Trickster Rogue 3, Arcana Domain Cleric 1, Pact of the Tome Warlock 3, High Elf and Magic Initiate. Pact of the Tome remains a choice from any class list; no automatic prepared grant is inferred. Arcana Domain's SCAG p.125 consequence is Cleric spell identity and Wisdom spellcasting.
 
-Spell Sniper is not eligible for any of the four. Booming Blade and Green-Flame Blade are normal melee weapon attacks, not spell attacks; Lightning Lure and Sword Burst use saving throws.
+Spell Sniper (PHB p.170) can select Booming Blade and Green-Flame Blade because its cantrip-choice clause requires an attack roll rather than a spell attack; each blade cantrip requires a normal melee weapon attack roll. Its range-doubling benefit does not extend the errata-corrected Self (5-foot radius) range or explicit 5-foot target clause/weapon reach. Lightning Lure and Sword Burst use saving throws and are not eligible.
 
 Current payload/test SHA: `b5dd125b52b87f1c95e219cfbd5ac3ada3ef21a5`.
 - Canonical Actions #50715064297 PASS; Access schema Actions #50715064296 PASS.
@@ -170,3 +170,10 @@ Current payload/test SHA: `b5dd125b52b87f1c95e219cfbd5ac3ada3ef21a5`.
 - Access workflow fixtures 14 positive / 10 negative, semantic selection 13/13, references 3/3 PASS.
 
 The 417/417 direct class-list / single-class spell-slot matrix is not a completed level 1–9 subclass expanded-list, always-prepared, racial or feat access catalogue.
+
+
+### Spell Sniper interaction note (2014 rules)
+
+Spell Sniper's cantrip-choice condition on PHB p.170 is an attack roll, not specifically a spell attack. Sage Advice clarifies that Booming Blade and Green-Flame Blade use normal melee weapon attacks, not spell attacks; a normal melee weapon attack uses an attack roll. Therefore both cantrips qualify for the feat's cantrip selection from Sorcerer, Warlock or Wizard, which are their source-list intersections. This is a separate question from the feat's range-doubling benefit: the errata changes each spell's range to Self (5-foot radius), and the spell's own target clause remains within 5 feet, so Spell Sniper does not extend the weapon's reach or turn the target limit into 10 feet.
+
+Lightning Lure and Sword Burst rely on saving throws, not attack rolls, so they do not qualify for Spell Sniper's cantrip selection.

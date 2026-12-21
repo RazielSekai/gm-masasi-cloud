@@ -189,8 +189,15 @@ Kanguen's raw metadata lists Green-Flame Blade at p. 143, while the errata page 
 
 ### 4.8. Canonical cantrip closeout (2026-12-21)
 
-All 43 indexed PHB/XGE/SCAG cantrips are now canonical. Batch 007 contains the four SCAG records; the SCAG errata corrections are represented explicitly. Booming Blade / Green-Flame Blade are melee weapon attacks, not spell attacks; Lightning Lure / Sword Burst are save-based, and none qualifies for Spell Sniper. Green-Flame Blade's Kanguen p.143 and official errata p.142 locators are preserved as a source conflict.
+All 43 indexed PHB/XGE/SCAG cantrips are now canonical. Batch 007 contains the four SCAG records; the SCAG errata corrections are represented explicitly. Booming Blade / Green-Flame Blade are normal melee weapon attacks, not spell attacks; because Spell Sniper PHB p.170 asks for an attack roll, both qualify for its cantrip-choice clause. The separate range-doubling benefit does not increase their errata-corrected Self range or explicit 5-foot target clause. Lightning Lure / Sword Burst are save-based and do not qualify. Green-Flame Blade's Kanguen p.143 and official errata p.142 locators are preserved as a source conflict.
 
 Batch 005's Create Bonfire object-ignition effect is present in canonical data. The omission in Kanguen's translated entry does not override the 2014 XGE primary text.
 
 Current payload/test SHA: `b5dd125b52b87f1c95e219cfbd5ac3ada3ef21a5`; canonical Actions #50715064297 and access schema Actions #50715064296 both passed. Exact 20-field/status-map and schema validation: 43/43.
+
+
+### Spell Sniper interaction note (2014 rules)
+
+Spell Sniper's cantrip-choice condition on PHB p.170 is an attack roll, not specifically a spell attack. Sage Advice clarifies that Booming Blade and Green-Flame Blade use normal melee weapon attacks, not spell attacks; a normal melee weapon attack uses an attack roll. Therefore both cantrips qualify for the feat's cantrip selection from Sorcerer, Warlock or Wizard, which are their source-list intersections. This is a separate question from the feat's range-doubling benefit: the errata changes each spell's range to Self (5-foot radius), and the spell's own target clause remains within 5 feet, so Spell Sniper does not extend the weapon's reach or turn the target limit into 10 feet.
+
+Lightning Lure and Sword Burst rely on saving throws, not attack rolls, so they do not qualify for Spell Sniper's cantrip selection.

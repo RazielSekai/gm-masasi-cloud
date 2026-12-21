@@ -152,7 +152,7 @@ Mechanics/effect counts:
 - Infestation: Constitution save/poison damage plus conditional random 5-foot forced movement without opportunity attacks.
 - Magic Stone: bonus-action enchantment of 1–3 pebbles, then separate hit and miss attack-resolution routes. The downstream stone attack is not treated as an attack roll required to cast Magic Stone; it does not qualify the spell for Spell Sniper.
 
-Cantrip access entries link to the existing 2014 feature registry: Eldritch Knight, Arcane Trickster, Circle of the Land, Nature Domain, Arcana Domain, Pact of the Tome, High Elf, and Magic Initiate where the source class list permits. No unsupported fixed racial grants or Spell Sniper entries were added. Feature registry metadata remains the source of acquisition level, resulting spell-class identity and casting ability; the per-spell access record links to the feature and selected source-list intersection.
+Cantrip access entries link to the existing 2014 feature registry: Eldritch Knight, Arcane Trickster, Circle of the Land, Nature Domain, Arcana Domain, Pact of the Tome, High Elf, and Magic Initiate where the source class list permits. No unsupported fixed racial grants or Spell Sniper entries were added for Batches 001–006; Batch 007 adds the two Spell Sniper attack-roll selection routes described below. Feature registry metadata remains the source of acquisition level, resulting spell-class identity and casting ability; the per-spell access record links to the feature and selected source-list intersection.
 
 **Historical Actions baseline SHA `0e2d92df0ec9ee7d87e62e56fd53f03d59e11cb4` (superseded by Batch 007 current validation below):**
 - Canonical batch workflow #50708369069: PASS.
@@ -200,7 +200,7 @@ Toll the Dead also has the Death Domain Reaper cantrip-choice route (DMG 2014 p.
 **Historical Batch 006 payload/test SHA:** `9d1414cee1d8051a5ca9f20a8f3337fb75663665` (later PR-head verification: `85f067455e3fc082980dd42aee4344496e033d74`).
 - Canonical #50711281566: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50711281566 — SUCCESS.
 - Access schema #50711281577: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50711281577 — SUCCESS.
-- Final tested suite: Batches 001–006 schema 39/39; 20 fields/status maps 39/39; cross-record filters PASS; shared negatives 5/5; effects/automation parity PASS; mechanics 001–006: 9/9, 6/6, 7/7, 5/5, 6/6, 6/6; Batch 005 targeted negatives 8/8; Batch 006 targeted negatives 8/8; direct class-list/level matrix 417/417.
+- Historical Batch 006 baseline suite (before Batch 007 and the later Create Bonfire object-ignition restoration): Batches 001–006 schema 39/39; 20 fields/status maps 39/39; cross-record filters PASS; shared negatives 5/5; effects/automation parity PASS; mechanics 001–006: 9/9, 6/6, 7/7, 5/5, 6/6, 6/6; Batch 005 targeted negatives 8/8; Batch 006 targeted negatives 8/8; direct class-list/level matrix 417/417.
 
 Results on that SHA:
 - Batches 001–006 JSON Schema: 9/9, 6/6, 7/7, 5/5, 6/6, 6/6 PASS.
@@ -219,7 +219,7 @@ Overall indexed cantrip progress is **43/43**. The broader 2014 level 1–9 feat
 
 Four records were added: Booming Blade, Green-Flame Blade, Lightning Lure and Sword Burst. Each has schema 1.2.0, exactly 20 fields, a complete field-status map, separate SCAG primary / Kanguen 1.44.0 translation / errata provenance, typed effects and one automation row per effect. Green-Flame Blade's Kanguen p.143 and errata p.142 locators remain separately recorded.
 
-Direct lists: Sorcerer, Warlock, Wizard. Feature-choice routes: Eldritch Knight Fighter 3, Arcane Trickster Rogue 3, Arcana Domain Cleric 1, Pact of the Tome Warlock 3, High Elf, Magic Initiate. No Spell Sniper route: both blade spells are melee weapon attacks, while Lightning Lure and Sword Burst use saves. Arcana Domain uses Cleric identity/Wisdom casting.
+Direct lists: Sorcerer, Warlock, Wizard. Feature-choice routes: Eldritch Knight Fighter 3, Arcane Trickster Rogue 3, Arcana Domain Cleric 1, Pact of the Tome Warlock 3, High Elf, Magic Initiate. Spell Sniper can select Booming Blade and Green-Flame Blade: PHB p.170 requires an attack roll, and both melee weapon attacks require one even though neither is a spell attack. The range-doubling benefit does not extend their Self (5-foot radius) range / explicit 5-foot target clause. Lightning Lure and Sword Burst use saves and have no Spell Sniper route. Arcana Domain uses Cleric identity/Wisdom casting.
 
 Batch 005–006 documentation corrections:
 1. Create Bonfire's Kanguen 1.44.0 entry omits the published XGE p.152 sentence that ignites flammable objects not worn or carried. The primary rule prevails; Batch 005 now has a separate object_ignition effect and automation.
@@ -233,3 +233,10 @@ Verification on the current payload/test SHA:
 - Batch 005 mechanics 6/6 and negatives 11/11; Batch 006 6/6 and negatives 8/8; Batch 007 4/4 and negatives 16/16.
 - Shared semantic negatives 5/5; direct class-level access matrix 417/417. The latter is not the full level 1–9 feature access catalogue.
 - Access workflow: Draft 2020-12 checks 2/2; examples 14/14; 14 positive / 10 negative fixtures; selection 13/13; reference tests 3/3.
+
+
+### Spell Sniper interaction note (2014 rules)
+
+Spell Sniper's cantrip-choice condition on PHB p.170 is an attack roll, not specifically a spell attack. Sage Advice clarifies that Booming Blade and Green-Flame Blade use normal melee weapon attacks, not spell attacks; a normal melee weapon attack uses an attack roll. Therefore both cantrips qualify for the feat's cantrip selection from Sorcerer, Warlock or Wizard, which are their source-list intersections. This is a separate question from the feat's range-doubling benefit: the errata changes each spell's range to Self (5-foot radius), and the spell's own target clause remains within 5 feet, so Spell Sniper does not extend the weapon's reach or turn the target limit into 10 feet.
+
+Lightning Lure and Sword Burst rely on saving throws, not attack rolls, so they do not qualify for Spell Sniper's cantrip selection.

@@ -8,7 +8,7 @@
 **Current indexed inventory:** 460 Kanguen records, levels 0–9  
 **Primary Turkish reference:** Kanguen 5eTürkçe 1.44.0  
 **PR:** #2, open/draft/unmerged  
-**Latest passing payload/test SHA:** `b5dd125b52b87f1c95e219cfbd5ac3ada3ef21a5`
+**Latest passing payload/test SHA:** `8f2c40bf3ba8e0352a8222791f855c06cee59068`
 
 ## 1. Current target and boundaries
 
@@ -128,7 +128,7 @@ Mechanics/effect counts:
 - Infestation: Constitution save/poison damage plus conditional random 5-foot forced movement without opportunity attacks.
 - Magic Stone: bonus-action enchantment of 1–3 pebbles, then separate hit and miss attack-resolution routes. The downstream stone attack is not treated as an attack roll required to cast Magic Stone; it does not qualify the spell for Spell Sniper.
 
-Cantrip access entries link to the existing 2014 feature registry: Eldritch Knight, Arcane Trickster, Circle of the Land, Nature Domain, Arcana Domain, Pact of the Tome, High Elf, and Magic Initiate where the source class list permits. No unsupported fixed racial grants or Spell Sniper entries were added. Feature registry metadata remains the source of acquisition level, resulting spell-class identity and casting ability; the per-spell access record links to the feature and selected source-list intersection.
+Cantrip access entries link to the existing 2014 feature registry: Eldritch Knight, Arcane Trickster, Circle of the Land, Nature Domain, Arcana Domain, Pact of the Tome, High Elf, and Magic Initiate where the source class list permits. No unsupported fixed racial grants or Spell Sniper entries were added for Batches 001–006; Batch 007 access is recorded separately below. Feature registry metadata remains the source of acquisition level, resulting spell-class identity and casting ability; the per-spell access record links to the feature and selected source-list intersection.
 
 **Verified Actions on tested commit `0e2d92df0ec9ee7d87e62e56fd53f03d59e11cb4`:**
 - Canonical batch workflow #50708369069: PASS.
@@ -176,7 +176,7 @@ Toll the Dead also has the Death Domain Reaper cantrip-choice route (DMG 2014 p.
 **Historical Batch 006 payload/test SHA:** `9d1414cee1d8051a5ca9f20a8f3337fb75663665` (later PR-head verification: `85f067455e3fc082980dd42aee4344496e033d74`).
 - Canonical #50711281566: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50711281566 — SUCCESS.
 - Access schema #50711281577: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50711281577 — SUCCESS.
-- Final tested suite: Batches 001–006 schema 39/39; 20 fields/status maps 39/39; cross-record filters PASS; shared negatives 5/5; effects/automation parity PASS; mechanics 001–006: 9/9, 6/6, 7/7, 5/5, 6/6, 6/6; Batch 005 targeted negatives 8/8; Batch 006 targeted negatives 8/8; direct class-list/level matrix 417/417.
+- Historical Batch 006 baseline suite (before Batch 007 and the later Create Bonfire object-ignition restoration): Batches 001–006 schema 39/39; 20 fields/status maps 39/39; cross-record filters PASS; shared negatives 5/5; effects/automation parity PASS; mechanics 001–006: 9/9, 6/6, 7/7, 5/5, 6/6, 6/6; Batch 005 targeted negatives 8/8; Batch 006 targeted negatives 8/8; direct class-list/level matrix 417/417.
 
 Results on that SHA:
 - Batches 001–006 JSON Schema: 9/9, 6/6, 7/7, 5/5, 6/6, 6/6 PASS.
@@ -193,9 +193,9 @@ Overall indexed cantrip progress is **43/43**: PHB 27/27, XGE 16/16 and SCAG 4/4
 
 ## Batch 007 SCAG completion and current regression baseline (2026-12-21)
 
-Batch 007 adds Booming Blade (SCAG p.142), Green-Flame Blade (Kanguen p.143; official errata correction heading p.142), Lightning Lure (p.143), and Sword Burst (p.143). All four records use schema 1.2.0, exactly 20 top-level fields, complete field-status maps, primary-rule / Kanguen 5eTürkçe 1.44.0 / errata provenance, typed effects and one-to-one effect-specific automation. Booming Blade and Green-Flame Blade use melee weapon attacks, not spell attacks; Lightning Lure and Sword Burst use saving throws. None qualifies for Spell Sniper.
+Batch 007 adds Booming Blade (SCAG p.142), Green-Flame Blade (Kanguen p.143; official errata correction heading p.142), Lightning Lure (p.143), and Sword Burst (p.143). All four records use schema 1.2.0, exactly 20 top-level fields, complete field-status maps, primary-rule / Kanguen 5eTürkçe 1.44.0 / errata provenance, typed effects and one-to-one effect-specific automation. Booming Blade and Green-Flame Blade use melee weapon attacks, not spell attacks, but those attacks require an attack roll and qualify for Spell Sniper's cantrip-choice clause; Lightning Lure and Sword Burst use saving throws and do not qualify. The feat's range-doubling benefit does not extend the errata-corrected Self (5-foot radius) range or the explicit 5-foot target clause/weapon reach.
 
-Direct class lists: Sorcerer, Warlock and Wizard for all four. Feature-choice routes are Eldritch Knight (Fighter 3), Arcane Trickster (Rogue 3), Arcana Domain (Cleric 1), Pact of the Tome (Warlock 3), High Elf and Magic Initiate. Arcana Domain's SCAG p.125 rule selects Wizard cantrips but counts them as Cleric cantrips and uses Wisdom. Pact of the Tome remains a choice from any class list, not an automatic prepared grant.
+Direct class lists: Sorcerer, Warlock and Wizard for all four. Feature-choice routes are Eldritch Knight (Fighter 3), Arcane Trickster (Rogue 3), Arcana Domain (Cleric 1), Pact of the Tome (Warlock 3), High Elf and Magic Initiate. Spell Sniper (PHB p.170) is an additional feat-choice route for Booming Blade and Green-Flame Blade from their Sorcerer, Warlock or Wizard source-list intersection; not for the two save-based cantrips. Arcana Domain's SCAG p.125 rule selects Wizard cantrips but counts them as Cleric cantrips and uses Wisdom. Pact of the Tome remains a choice from any class list, not an automatic prepared grant.
 
 Batch 005–006 documentation corrections: (1) Create Bonfire object ignition is restored from primary XGE p.152 as a separate object_ignition effect; the Kanguen translation omission is recorded as a source conflict. (2) Batch 006 negative mutations are 8/8, not 7/7. (3) Historical Batch 006 SHAs are labelled as historical; this is the latest payload/test baseline.
 
@@ -208,3 +208,10 @@ Payload/test SHA: `b5dd125b52b87f1c95e219cfbd5ac3ada3ef21a5`.
 - Targeted negative mutations: Batch 005 11/11, Batch 006 8/8, Batch 007 16/16 PASS.
 - Access schema: Draft 2020-12 checks 2/2; examples 14/14; fixtures 14 positive / 10 negative; semantic selection 13/13; references 3/3 PASS.
 - Direct class-list / single-class level progression matrix 417/417 PASS. It does not complete level 1–9 subclass expanded-list, always-prepared, racial or feat access.
+
+
+### Spell Sniper interaction note (2014 rules)
+
+Spell Sniper's cantrip-choice condition on PHB p.170 is an attack roll, not specifically a spell attack. Sage Advice clarifies that Booming Blade and Green-Flame Blade use normal melee weapon attacks, not spell attacks; a normal melee weapon attack uses an attack roll. Therefore both cantrips qualify for the feat's cantrip selection from Sorcerer, Warlock or Wizard, which are their source-list intersections. This is a separate question from the feat's range-doubling benefit: the errata changes each spell's range to Self (5-foot radius), and the spell's own target clause remains within 5 feet, so Spell Sniper does not extend the weapon's reach or turn the target limit into 10 feet.
+
+Lightning Lure and Sword Burst rely on saving throws, not attack rolls, so they do not qualify for Spell Sniper's cantrip selection.
