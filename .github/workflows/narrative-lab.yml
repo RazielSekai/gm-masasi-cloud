@@ -39,5 +39,8 @@ jobs:
       - name: Sahne bağlamı sözleşme testleri
         run: node --test "Anlatım Çözümü/tests/narrative/scene-context.test.cjs"
 
+      - name: Çevrimdışı anlatı laboratuvarı denetimi
+        run: node --test "Anlatım Çözümü/tests/narrative/lab-ui.test.cjs"
+
       - name: Mevcut A16.33.6 anlatı akışı denetimi
         run: node --test "Anlatım Çözümü/tests/narrative/audit.cjs"
