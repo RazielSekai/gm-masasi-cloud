@@ -245,3 +245,7 @@ The canonical feature-filter predicate now treats attack roll as the 2014 PHB p.
 Canonical semantic regression coverage verifies the generic attack-roll predicate, exact selected spell-list intersection, source PHB p.170, typed normal melee weapon attack, and absence of Spell Sniper for save-based cantrips. Batch 007 targeted negatives are now 20/20.
 
 Current payload/test commit SHA: `f0db9a9acb2042fa0afcdbb697c307400efec585`.
+
+## 1st-level access audit preflight gate (2026-12-21)
+
+Preflight data: `SPELLS/inventory/level-01-access-audit-preflight.json` (72/72 records; 56 Kanguen subclass hints). Schema gate: `SPELLS/inventory/level-01-access-audit-schema-gap.md`. The current feature registry cannot represent grouped selection constraints (Eldritch Knight / Arcane Trickster), Artificer list identity (Artificer Initiate), character-level racial unlocks, or structured cast cadence/cast-at-level semantics. Do not write canonical 1st-level access rows until the schema contract is approved and expanded. Existing cantrip records remain unchanged. A preflight positive/negative test suite has been wired into both workflows; actual final run results must be recorded against the final audited SHA.
