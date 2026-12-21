@@ -1,0 +1,1624 @@
+{
+  "schema_version": "level-01-access-audit-preflight.1.0.0",
+  "ruleset": "D&D 5e 2014",
+  "baseline_head": "236d120da7557d95210d745b118a2c9cfbcde01d",
+  "status": "PRELIMINARY_AUDIT_SCHEMA_GATE_BLOCKED",
+  "scope": "Kanguen 5eTürkçe 1.44.0 PHB/XGE 1st-level index; no canonical spell or feature schema changes.",
+  "records": [
+    {
+      "spell_id": "absorb_elements",
+      "name_original": "Absorb Elements",
+      "name_tr": "Elementleri Em",
+      "level": 1,
+      "school": "abjuration",
+      "spell_source": {
+        "book": "XGE",
+        "page": 150,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Druid",
+        "Ranger",
+        "Sorcerer",
+        "Wizard"
+      ],
+      "kanguen_subclass_hints": []
+    },
+    {
+      "spell_id": "alarm",
+      "name_original": "Alarm",
+      "name_tr": null,
+      "level": 1,
+      "school": "abjuration",
+      "spell_source": {
+        "book": "PHB",
+        "page": 211,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Ranger",
+        "Wizard"
+      ],
+      "kanguen_subclass_hints": []
+    },
+    {
+      "spell_id": "animal_friendship",
+      "name_original": "Animal Friendship",
+      "name_tr": "Hayvan Dostluğu",
+      "level": 1,
+      "school": "enchantment",
+      "spell_source": {
+        "book": "PHB",
+        "page": 212,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Bard",
+        "Druid",
+        "Ranger"
+      ],
+      "kanguen_subclass_hints": [
+        {
+          "class_id": "Cleric",
+          "subclass_name": "Doğa",
+          "source_hint": "PHB",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        }
+      ]
+    },
+    {
+      "spell_id": "armor_of_agathys",
+      "name_original": "Armor of Agathys",
+      "name_tr": "Agathys'in Zırhı",
+      "level": 1,
+      "school": "abjuration",
+      "spell_source": {
+        "book": "PHB",
+        "page": 215,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Warlock"
+      ],
+      "kanguen_subclass_hints": [
+        {
+          "class_id": "Paladin",
+          "subclass_name": "Conquest",
+          "source_hint": "XGE",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        }
+      ]
+    },
+    {
+      "spell_id": "arms_of_hadar",
+      "name_original": "Arms of Hadar",
+      "name_tr": "Hadar'ın Kolları",
+      "level": 1,
+      "school": "conjuration",
+      "spell_source": {
+        "book": "PHB",
+        "page": 215,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Warlock"
+      ],
+      "kanguen_subclass_hints": []
+    },
+    {
+      "spell_id": "bane",
+      "name_original": "Bane",
+      "name_tr": "Felaket",
+      "level": 1,
+      "school": "enchantment",
+      "spell_source": {
+        "book": "PHB",
+        "page": 216,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Bard",
+        "Cleric"
+      ],
+      "kanguen_subclass_hints": [
+        {
+          "class_id": "Paladin",
+          "subclass_name": "İntikam",
+          "source_hint": "PHB",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        },
+        {
+          "class_id": "Cleric",
+          "subclass_name": "Mezar",
+          "source_hint": "XGE",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        },
+        {
+          "class_id": "Sorcerer",
+          "subclass_name": "Kutsal Ruh",
+          "source_hint": "XGE",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        }
+      ]
+    },
+    {
+      "spell_id": "beast_bond",
+      "name_original": "Beast Bond",
+      "name_tr": "Hayvan Bağı",
+      "level": 1,
+      "school": "divination",
+      "spell_source": {
+        "book": "XGE",
+        "page": 150,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Druid",
+        "Ranger"
+      ],
+      "kanguen_subclass_hints": []
+    },
+    {
+      "spell_id": "bless",
+      "name_original": "Bless",
+      "name_tr": "Kutsama",
+      "level": 1,
+      "school": "enchantment",
+      "spell_source": {
+        "book": "PHB",
+        "page": 219,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Cleric",
+        "Paladin"
+      ],
+      "kanguen_subclass_hints": [
+        {
+          "class_id": "Cleric",
+          "subclass_name": "Yaşam",
+          "source_hint": "PHB",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        },
+        {
+          "class_id": "Sorcerer",
+          "subclass_name": "Kutsal Ruh",
+          "source_hint": "XGE",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        }
+      ]
+    },
+    {
+      "spell_id": "burning_hands",
+      "name_original": "Burning Hands",
+      "name_tr": "Yanan Eller",
+      "level": 1,
+      "school": "evocation",
+      "spell_source": {
+        "book": "PHB",
+        "page": 220,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Sorcerer",
+        "Wizard"
+      ],
+      "kanguen_subclass_hints": [
+        {
+          "class_id": "Cleric",
+          "subclass_name": "Işık",
+          "source_hint": "PHB",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        },
+        {
+          "class_id": "Warlock",
+          "subclass_name": "Zebani",
+          "source_hint": "PHB",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        }
+      ]
+    },
+    {
+      "spell_id": "catapult",
+      "name_original": "Catapult",
+      "name_tr": "Mancınık",
+      "level": 1,
+      "school": "transmutation",
+      "spell_source": {
+        "book": "XGE",
+        "page": 150,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Sorcerer",
+        "Wizard"
+      ],
+      "kanguen_subclass_hints": []
+    },
+    {
+      "spell_id": "cause_fear",
+      "name_original": "Cause Fear",
+      "name_tr": "Korku Sal",
+      "level": 1,
+      "school": "necromancy",
+      "spell_source": {
+        "book": "XGE",
+        "page": 151,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Warlock",
+        "Wizard"
+      ],
+      "kanguen_subclass_hints": []
+    },
+    {
+      "spell_id": "ceremony",
+      "name_original": "Ceremony",
+      "name_tr": "Seremoni",
+      "level": 1,
+      "school": "abjuration",
+      "spell_source": {
+        "book": "XGE",
+        "page": 151,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Cleric",
+        "Paladin"
+      ],
+      "kanguen_subclass_hints": []
+    },
+    {
+      "spell_id": "chaos_bolt",
+      "name_original": "Chaos Bolt",
+      "name_tr": "Kaos Oku",
+      "level": 1,
+      "school": "evocation",
+      "spell_source": {
+        "book": "XGE",
+        "page": 151,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Sorcerer"
+      ],
+      "kanguen_subclass_hints": []
+    },
+    {
+      "spell_id": "charm_person",
+      "name_original": "Charm Person",
+      "name_tr": "Kişi Cezbet",
+      "level": 1,
+      "school": "enchantment",
+      "spell_source": {
+        "book": "PHB",
+        "page": 221,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Bard",
+        "Druid",
+        "Sorcerer",
+        "Warlock",
+        "Wizard"
+      ],
+      "kanguen_subclass_hints": [
+        {
+          "class_id": "Cleric",
+          "subclass_name": "Hile",
+          "source_hint": "PHB",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        }
+      ]
+    },
+    {
+      "spell_id": "chromatic_orb",
+      "name_original": "Chromatic Orb",
+      "name_tr": "Kromatik Küre",
+      "level": 1,
+      "school": "evocation",
+      "spell_source": {
+        "book": "PHB",
+        "page": 221,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Sorcerer",
+        "Wizard"
+      ],
+      "kanguen_subclass_hints": []
+    },
+    {
+      "spell_id": "color_spray",
+      "name_original": "Color Spray",
+      "name_tr": "Renk Spreyi",
+      "level": 1,
+      "school": "illusion",
+      "spell_source": {
+        "book": "PHB",
+        "page": 222,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Sorcerer",
+        "Wizard"
+      ],
+      "kanguen_subclass_hints": []
+    },
+    {
+      "spell_id": "command",
+      "name_original": "Command",
+      "name_tr": "Emret",
+      "level": 1,
+      "school": "enchantment",
+      "spell_source": {
+        "book": "PHB",
+        "page": 223,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Cleric",
+        "Paladin"
+      ],
+      "kanguen_subclass_hints": [
+        {
+          "class_id": "Cleric",
+          "subclass_name": "Bilgi",
+          "source_hint": "PHB",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        },
+        {
+          "class_id": "Paladin",
+          "subclass_name": "Crown",
+          "source_hint": "SCAG",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        },
+        {
+          "class_id": "Warlock",
+          "subclass_name": "Zebani",
+          "source_hint": "PHB",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        },
+        {
+          "class_id": "Paladin",
+          "subclass_name": "Conquest",
+          "source_hint": "XGE",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        }
+      ]
+    },
+    {
+      "spell_id": "compelled_duel",
+      "name_original": "Compelled Duel",
+      "name_tr": "Mecburi Düello",
+      "level": 1,
+      "school": "enchantment",
+      "spell_source": {
+        "book": "PHB",
+        "page": 224,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Paladin"
+      ],
+      "kanguen_subclass_hints": [
+        {
+          "class_id": "Paladin",
+          "subclass_name": "Crown",
+          "source_hint": "SCAG",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        }
+      ]
+    },
+    {
+      "spell_id": "comprehend_languages",
+      "name_original": "Comprehend Languages",
+      "name_tr": "Dilleri Anla",
+      "level": 1,
+      "school": "divination",
+      "spell_source": {
+        "book": "PHB",
+        "page": 224,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Bard",
+        "Sorcerer",
+        "Warlock",
+        "Wizard"
+      ],
+      "kanguen_subclass_hints": []
+    },
+    {
+      "spell_id": "create_or_destroy_water",
+      "name_original": "Create or Destroy Water",
+      "name_tr": "Su Yarat ya da Yoket",
+      "level": 1,
+      "school": "transmutation",
+      "spell_source": {
+        "book": "PHB",
+        "page": 229,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Cleric",
+        "Druid"
+      ],
+      "kanguen_subclass_hints": []
+    },
+    {
+      "spell_id": "cure_wounds",
+      "name_original": "Cure Wounds",
+      "name_tr": "Yaraları İyileştir",
+      "level": 1,
+      "school": "evocation",
+      "spell_source": {
+        "book": "PHB",
+        "page": 230,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Bard",
+        "Cleric",
+        "Druid",
+        "Paladin",
+        "Ranger"
+      ],
+      "kanguen_subclass_hints": [
+        {
+          "class_id": "Cleric",
+          "subclass_name": "Yaşam",
+          "source_hint": "PHB",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        },
+        {
+          "class_id": "Warlock",
+          "subclass_name": "Celestial",
+          "source_hint": "XGE",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        },
+        {
+          "class_id": "Sorcerer",
+          "subclass_name": "Kutsal Ruh",
+          "source_hint": "XGE",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        }
+      ]
+    },
+    {
+      "spell_id": "detect_good_and_evil",
+      "name_original": "Detect Good and Evil",
+      "name_tr": "İyi ve Kötüyü Hisset",
+      "level": 1,
+      "school": "divination",
+      "spell_source": {
+        "book": "PHB",
+        "page": 231,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Cleric",
+        "Paladin"
+      ],
+      "kanguen_subclass_hints": []
+    },
+    {
+      "spell_id": "detect_magic",
+      "name_original": "Detect Magic",
+      "name_tr": "Büyüyü Hisset",
+      "level": 1,
+      "school": "divination",
+      "spell_source": {
+        "book": "PHB",
+        "page": 231,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Bard",
+        "Cleric",
+        "Druid",
+        "Paladin",
+        "Ranger",
+        "Sorcerer",
+        "Wizard"
+      ],
+      "kanguen_subclass_hints": [
+        {
+          "class_id": "Cleric",
+          "subclass_name": "Arcana",
+          "source_hint": "SCAG",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        }
+      ]
+    },
+    {
+      "spell_id": "detect_poison_and_disease",
+      "name_original": "Detect Poison and Disease",
+      "name_tr": "Zehir ve Hastalığı Hisset",
+      "level": 1,
+      "school": "divination",
+      "spell_source": {
+        "book": "PHB",
+        "page": 231,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Cleric",
+        "Druid",
+        "Paladin",
+        "Ranger"
+      ],
+      "kanguen_subclass_hints": []
+    },
+    {
+      "spell_id": "disguise_self",
+      "name_original": "Disguise Self",
+      "name_tr": "Kılık Değiştir",
+      "level": 1,
+      "school": "illusion",
+      "spell_source": {
+        "book": "PHB",
+        "page": 233,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Bard",
+        "Sorcerer",
+        "Wizard"
+      ],
+      "kanguen_subclass_hints": [
+        {
+          "class_id": "Cleric",
+          "subclass_name": "Hile",
+          "source_hint": "PHB",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        },
+        {
+          "class_id": "Ranger",
+          "subclass_name": "Gloom Stalker",
+          "source_hint": "XGE",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        }
+      ]
+    },
+    {
+      "spell_id": "dissonant_whispers",
+      "name_original": "Dissonant Whispers",
+      "name_tr": "Ahenksiz Fısıltılar",
+      "level": 1,
+      "school": "enchantment",
+      "spell_source": {
+        "book": "PHB",
+        "page": 234,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Bard"
+      ],
+      "kanguen_subclass_hints": [
+        {
+          "class_id": "Warlock",
+          "subclass_name": "Kadim Olan",
+          "source_hint": "PHB",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        }
+      ]
+    },
+    {
+      "spell_id": "divine_favor",
+      "name_original": "Divine Favor",
+      "name_tr": "Kutsal Lütuf",
+      "level": 1,
+      "school": "evocation",
+      "spell_source": {
+        "book": "PHB",
+        "page": 234,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Paladin"
+      ],
+      "kanguen_subclass_hints": [
+        {
+          "class_id": "Cleric",
+          "subclass_name": "Savaş",
+          "source_hint": "PHB",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        }
+      ]
+    },
+    {
+      "spell_id": "earth_tremor",
+      "name_original": "Earth Tremor",
+      "name_tr": "Toprak Sarsıntısı",
+      "level": 1,
+      "school": "evocation",
+      "spell_source": {
+        "book": "XGE",
+        "page": 155,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Bard",
+        "Druid",
+        "Sorcerer",
+        "Wizard"
+      ],
+      "kanguen_subclass_hints": []
+    },
+    {
+      "spell_id": "ensnaring_strike",
+      "name_original": "Ensnaring Strike",
+      "name_tr": "Yakalayan Darbe",
+      "level": 1,
+      "school": "conjuration",
+      "spell_source": {
+        "book": "PHB",
+        "page": 237,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Ranger"
+      ],
+      "kanguen_subclass_hints": [
+        {
+          "class_id": "Paladin",
+          "subclass_name": "Kadimler",
+          "source_hint": "PHB",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        }
+      ]
+    },
+    {
+      "spell_id": "entangle",
+      "name_original": "Entangle",
+      "name_tr": "Dolaşıklık",
+      "level": 1,
+      "school": "conjuration",
+      "spell_source": {
+        "book": "PHB",
+        "page": 238,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Druid"
+      ],
+      "kanguen_subclass_hints": []
+    },
+    {
+      "spell_id": "expeditious_retreat",
+      "name_original": "Expeditious Retreat",
+      "name_tr": "Tez Kaçış",
+      "level": 1,
+      "school": "transmutation",
+      "spell_source": {
+        "book": "PHB",
+        "page": 238,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Sorcerer",
+        "Warlock",
+        "Wizard"
+      ],
+      "kanguen_subclass_hints": []
+    },
+    {
+      "spell_id": "faerie_fire",
+      "name_original": "Faerie Fire",
+      "name_tr": "Peri Ateşi",
+      "level": 1,
+      "school": "evocation",
+      "spell_source": {
+        "book": "PHB",
+        "page": 239,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Bard",
+        "Druid"
+      ],
+      "kanguen_subclass_hints": [
+        {
+          "class_id": "Cleric",
+          "subclass_name": "Işık",
+          "source_hint": "PHB",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        },
+        {
+          "class_id": "Warlock",
+          "subclass_name": "Baş Fey",
+          "source_hint": "PHB",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        }
+      ]
+    },
+    {
+      "spell_id": "false_life",
+      "name_original": "False Life",
+      "name_tr": "Sahte Yaşam",
+      "level": 1,
+      "school": "necromancy",
+      "spell_source": {
+        "book": "PHB",
+        "page": 239,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Sorcerer",
+        "Wizard"
+      ],
+      "kanguen_subclass_hints": [
+        {
+          "class_id": "Cleric",
+          "subclass_name": "Ölüm",
+          "source_hint": "DMG",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        },
+        {
+          "class_id": "Warlock",
+          "subclass_name": "Undying",
+          "source_hint": "SCAG",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        },
+        {
+          "class_id": "Cleric",
+          "subclass_name": "Mezar",
+          "source_hint": "XGE",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        }
+      ]
+    },
+    {
+      "spell_id": "feather_fall",
+      "name_original": "Feather Fall",
+      "name_tr": "Tüy Düşüşü",
+      "level": 1,
+      "school": "transmutation",
+      "spell_source": {
+        "book": "PHB",
+        "page": 239,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Bard",
+        "Sorcerer",
+        "Wizard"
+      ],
+      "kanguen_subclass_hints": []
+    },
+    {
+      "spell_id": "find_familiar",
+      "name_original": "Find Familiar",
+      "name_tr": "Hizmetkar Bul",
+      "level": 1,
+      "school": "conjuration",
+      "spell_source": {
+        "book": "PHB",
+        "page": 240,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Wizard"
+      ],
+      "kanguen_subclass_hints": []
+    },
+    {
+      "spell_id": "fog_cloud",
+      "name_original": "Fog Cloud",
+      "name_tr": "Sis Bulutu",
+      "level": 1,
+      "school": "conjuration",
+      "spell_source": {
+        "book": "PHB",
+        "page": 243,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Druid",
+        "Ranger",
+        "Sorcerer",
+        "Wizard"
+      ],
+      "kanguen_subclass_hints": [
+        {
+          "class_id": "Cleric",
+          "subclass_name": "Fırtına",
+          "source_hint": "PHB",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        }
+      ]
+    },
+    {
+      "spell_id": "goodberry",
+      "name_original": "Goodberry",
+      "name_tr": "İyi Böğürtlen",
+      "level": 1,
+      "school": "transmutation",
+      "spell_source": {
+        "book": "PHB",
+        "page": 246,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Druid",
+        "Ranger"
+      ],
+      "kanguen_subclass_hints": []
+    },
+    {
+      "spell_id": "grease",
+      "name_original": "Grease",
+      "name_tr": "Yağla",
+      "level": 1,
+      "school": "conjuration",
+      "spell_source": {
+        "book": "PHB",
+        "page": 246,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Wizard"
+      ],
+      "kanguen_subclass_hints": []
+    },
+    {
+      "spell_id": "guiding_bolt",
+      "name_original": "Guiding Bolt",
+      "name_tr": "Güdücü Ok",
+      "level": 1,
+      "school": "evocation",
+      "spell_source": {
+        "book": "PHB",
+        "page": 248,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Cleric"
+      ],
+      "kanguen_subclass_hints": [
+        {
+          "class_id": "Warlock",
+          "subclass_name": "Celestial",
+          "source_hint": "XGE",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        }
+      ]
+    },
+    {
+      "spell_id": "hail_of_thorns",
+      "name_original": "Hail of Thorns",
+      "name_tr": "Diken Yağmuru",
+      "level": 1,
+      "school": "conjuration",
+      "spell_source": {
+        "book": "PHB",
+        "page": 249,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Ranger"
+      ],
+      "kanguen_subclass_hints": []
+    },
+    {
+      "spell_id": "healing_word",
+      "name_original": "Healing Word",
+      "name_tr": "Şifalı Söz",
+      "level": 1,
+      "school": "evocation",
+      "spell_source": {
+        "book": "PHB",
+        "page": 250,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Bard",
+        "Cleric",
+        "Druid"
+      ],
+      "kanguen_subclass_hints": []
+    },
+    {
+      "spell_id": "hellish_rebuke",
+      "name_original": "Hellish Rebuke",
+      "name_tr": "Cehennem Azarı",
+      "level": 1,
+      "school": "evocation",
+      "spell_source": {
+        "book": "PHB",
+        "page": 250,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Warlock"
+      ],
+      "kanguen_subclass_hints": [
+        {
+          "class_id": "Paladin",
+          "subclass_name": "Oathbreaker",
+          "source_hint": "DMG",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        }
+      ]
+    },
+    {
+      "spell_id": "heroism",
+      "name_original": "Heroism",
+      "name_tr": "Kahramanlık",
+      "level": 1,
+      "school": "enchantment",
+      "spell_source": {
+        "book": "PHB",
+        "page": 250,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Bard",
+        "Paladin"
+      ],
+      "kanguen_subclass_hints": []
+    },
+    {
+      "spell_id": "hex",
+      "name_original": "Hex",
+      "name_tr": null,
+      "level": 1,
+      "school": "enchantment",
+      "spell_source": {
+        "book": "PHB",
+        "page": 251,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Warlock"
+      ],
+      "kanguen_subclass_hints": []
+    },
+    {
+      "spell_id": "hunter_s_mark",
+      "name_original": "Hunter's Mark",
+      "name_tr": "Avcının İşareti",
+      "level": 1,
+      "school": "divination",
+      "spell_source": {
+        "book": "PHB",
+        "page": 251,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Ranger"
+      ],
+      "kanguen_subclass_hints": [
+        {
+          "class_id": "Paladin",
+          "subclass_name": "İntikam",
+          "source_hint": "PHB",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        }
+      ]
+    },
+    {
+      "spell_id": "ice_knife",
+      "name_original": "Ice Knife",
+      "name_tr": "Buz Bıçağı",
+      "level": 1,
+      "school": "conjuration",
+      "spell_source": {
+        "book": "XGE",
+        "page": 157,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Druid",
+        "Sorcerer",
+        "Wizard"
+      ],
+      "kanguen_subclass_hints": []
+    },
+    {
+      "spell_id": "identify",
+      "name_original": "Identify",
+      "name_tr": "Tanımla",
+      "level": 1,
+      "school": "divination",
+      "spell_source": {
+        "book": "PHB",
+        "page": 252,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Bard",
+        "Wizard"
+      ],
+      "kanguen_subclass_hints": [
+        {
+          "class_id": "Cleric",
+          "subclass_name": "Bilgi",
+          "source_hint": "PHB",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        },
+        {
+          "class_id": "Cleric",
+          "subclass_name": "Ocak",
+          "source_hint": "XGE",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        }
+      ]
+    },
+    {
+      "spell_id": "illusory_script",
+      "name_original": "Illusory Script",
+      "name_tr": "Hayali Metin",
+      "level": 1,
+      "school": "illusion",
+      "spell_source": {
+        "book": "PHB",
+        "page": 252,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Bard",
+        "Warlock",
+        "Wizard"
+      ],
+      "kanguen_subclass_hints": []
+    },
+    {
+      "spell_id": "inflict_wounds",
+      "name_original": "Inflict Wounds",
+      "name_tr": "Yara Aç",
+      "level": 1,
+      "school": "necromancy",
+      "spell_source": {
+        "book": "PHB",
+        "page": 253,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Cleric"
+      ],
+      "kanguen_subclass_hints": [
+        {
+          "class_id": "Paladin",
+          "subclass_name": "Oathbreaker",
+          "source_hint": "DMG",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        },
+        {
+          "class_id": "Sorcerer",
+          "subclass_name": "Kutsal Ruh",
+          "source_hint": "XGE",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        }
+      ]
+    },
+    {
+      "spell_id": "jump",
+      "name_original": "Jump",
+      "name_tr": "Zıpla",
+      "level": 1,
+      "school": "transmutation",
+      "spell_source": {
+        "book": "PHB",
+        "page": 254,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Druid",
+        "Ranger",
+        "Sorcerer",
+        "Wizard"
+      ],
+      "kanguen_subclass_hints": []
+    },
+    {
+      "spell_id": "longstrider",
+      "name_original": "Longstrider",
+      "name_tr": "Uzun Adım",
+      "level": 1,
+      "school": "transmutation",
+      "spell_source": {
+        "book": "PHB",
+        "page": 256,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Bard",
+        "Druid",
+        "Ranger",
+        "Wizard"
+      ],
+      "kanguen_subclass_hints": []
+    },
+    {
+      "spell_id": "mage_armor",
+      "name_original": "Mage Armor",
+      "name_tr": "Büyücü Zırhı",
+      "level": 1,
+      "school": "abjuration",
+      "spell_source": {
+        "book": "PHB",
+        "page": 256,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Sorcerer",
+        "Wizard"
+      ],
+      "kanguen_subclass_hints": []
+    },
+    {
+      "spell_id": "magic_missile",
+      "name_original": "Magic Missile",
+      "name_tr": "Büyülü Misil",
+      "level": 1,
+      "school": "evocation",
+      "spell_source": {
+        "book": "PHB",
+        "page": 257,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Sorcerer",
+        "Wizard"
+      ],
+      "kanguen_subclass_hints": [
+        {
+          "class_id": "Cleric",
+          "subclass_name": "Arcana",
+          "source_hint": "SCAG",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        }
+      ]
+    },
+    {
+      "spell_id": "protection_from_evil_and_good",
+      "name_original": "Protection from Evil and Good",
+      "name_tr": "İyi ve Kötüden Korunma",
+      "level": 1,
+      "school": "abjuration",
+      "spell_source": {
+        "book": "PHB",
+        "page": 270,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Cleric",
+        "Paladin",
+        "Warlock",
+        "Wizard"
+      ],
+      "kanguen_subclass_hints": [
+        {
+          "class_id": "Paladin",
+          "subclass_name": "Bağlılık",
+          "source_hint": "PHB",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        },
+        {
+          "class_id": "Ranger",
+          "subclass_name": "Horizon Walker",
+          "source_hint": "XGE",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        },
+        {
+          "class_id": "Ranger",
+          "subclass_name": "Monster Slayer",
+          "source_hint": "XGE",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        },
+        {
+          "class_id": "Sorcerer",
+          "subclass_name": "Kutsal Ruh",
+          "source_hint": "XGE",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        }
+      ]
+    },
+    {
+      "spell_id": "purify_food_and_drink",
+      "name_original": "Purify Food and Drink",
+      "name_tr": "Yiyecek ve İçeceği Arıt",
+      "level": 1,
+      "school": "transmutation",
+      "spell_source": {
+        "book": "PHB",
+        "page": 270,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Cleric",
+        "Druid",
+        "Paladin"
+      ],
+      "kanguen_subclass_hints": []
+    },
+    {
+      "spell_id": "ray_of_sickness",
+      "name_original": "Ray of Sickness",
+      "name_tr": "Hastalık Işını",
+      "level": 1,
+      "school": "necromancy",
+      "spell_source": {
+        "book": "PHB",
+        "page": 271,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Sorcerer",
+        "Wizard"
+      ],
+      "kanguen_subclass_hints": [
+        {
+          "class_id": "Cleric",
+          "subclass_name": "Ölüm",
+          "source_hint": "DMG",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        },
+        {
+          "class_id": "Warlock",
+          "subclass_name": "Undying",
+          "source_hint": "SCAG",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        }
+      ]
+    },
+    {
+      "spell_id": "sanctuary",
+      "name_original": "Sanctuary",
+      "name_tr": "Mabet",
+      "level": 1,
+      "school": "abjuration",
+      "spell_source": {
+        "book": "PHB",
+        "page": 272,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Cleric"
+      ],
+      "kanguen_subclass_hints": [
+        {
+          "class_id": "Paladin",
+          "subclass_name": "Bağlılık",
+          "source_hint": "PHB",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        },
+        {
+          "class_id": "Paladin",
+          "subclass_name": "Redemption",
+          "source_hint": "XGE",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        }
+      ]
+    },
+    {
+      "spell_id": "searing_smite",
+      "name_original": "Searing Smite",
+      "name_tr": "Dağlayan Çarpma",
+      "level": 1,
+      "school": "evocation",
+      "spell_source": {
+        "book": "PHB",
+        "page": 274,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Paladin"
+      ],
+      "kanguen_subclass_hints": [
+        {
+          "class_id": "Cleric",
+          "subclass_name": "Ocak",
+          "source_hint": "XGE",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        }
+      ]
+    },
+    {
+      "spell_id": "shield",
+      "name_original": "Shield",
+      "name_tr": "Kalkan",
+      "level": 1,
+      "school": "abjuration",
+      "spell_source": {
+        "book": "PHB",
+        "page": 275,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Sorcerer",
+        "Wizard"
+      ],
+      "kanguen_subclass_hints": [
+        {
+          "class_id": "Warlock",
+          "subclass_name": "Hexblade",
+          "source_hint": "XGE",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        }
+      ]
+    },
+    {
+      "spell_id": "shield_of_faith",
+      "name_original": "Shield of Faith",
+      "name_tr": "İnanç Kalkanı",
+      "level": 1,
+      "school": "abjuration",
+      "spell_source": {
+        "book": "PHB",
+        "page": 275,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Cleric",
+        "Paladin"
+      ],
+      "kanguen_subclass_hints": [
+        {
+          "class_id": "Cleric",
+          "subclass_name": "Savaş",
+          "source_hint": "PHB",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        }
+      ]
+    },
+    {
+      "spell_id": "silent_image",
+      "name_original": "Silent Image",
+      "name_tr": "Sessiz Görüntü",
+      "level": 1,
+      "school": "illusion",
+      "spell_source": {
+        "book": "PHB",
+        "page": 276,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Bard",
+        "Sorcerer",
+        "Wizard"
+      ],
+      "kanguen_subclass_hints": []
+    },
+    {
+      "spell_id": "sleep",
+      "name_original": "Sleep",
+      "name_tr": "Uyku",
+      "level": 1,
+      "school": "enchantment",
+      "spell_source": {
+        "book": "PHB",
+        "page": 276,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Bard",
+        "Sorcerer",
+        "Wizard"
+      ],
+      "kanguen_subclass_hints": [
+        {
+          "class_id": "Warlock",
+          "subclass_name": "Baş Fey",
+          "source_hint": "PHB",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        },
+        {
+          "class_id": "Paladin",
+          "subclass_name": "Redemption",
+          "source_hint": "XGE",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        }
+      ]
+    },
+    {
+      "spell_id": "snare",
+      "name_original": "Snare",
+      "name_tr": "Kapan",
+      "level": 1,
+      "school": "abjuration",
+      "spell_source": {
+        "book": "XGE",
+        "page": 165,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Druid",
+        "Ranger",
+        "Wizard"
+      ],
+      "kanguen_subclass_hints": []
+    },
+    {
+      "spell_id": "speak_with_animals",
+      "name_original": "Speak with Animals",
+      "name_tr": "Hayvanlarla Konuş",
+      "level": 1,
+      "school": "divination",
+      "spell_source": {
+        "book": "PHB",
+        "page": 277,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Bard",
+        "Druid",
+        "Ranger"
+      ],
+      "kanguen_subclass_hints": [
+        {
+          "class_id": "Cleric",
+          "subclass_name": "Doğa",
+          "source_hint": "PHB",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        },
+        {
+          "class_id": "Paladin",
+          "subclass_name": "Kadimler",
+          "source_hint": "PHB",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        }
+      ]
+    },
+    {
+      "spell_id": "tasha_s_hideous_laughter",
+      "name_original": "Tasha's Hideous Laughter",
+      "name_tr": "Tasha'nın Korkunç Kahkahası",
+      "level": 1,
+      "school": "enchantment",
+      "spell_source": {
+        "book": "PHB",
+        "page": 280,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Bard",
+        "Wizard"
+      ],
+      "kanguen_subclass_hints": [
+        {
+          "class_id": "Warlock",
+          "subclass_name": "Kadim Olan",
+          "source_hint": "PHB",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        }
+      ]
+    },
+    {
+      "spell_id": "tenser_s_floating_disc",
+      "name_original": "Tenser's Floating Disc",
+      "name_tr": "Tenser'ın Süzülen Diski",
+      "level": 1,
+      "school": "conjuration",
+      "spell_source": {
+        "book": "PHB",
+        "page": 282,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Wizard"
+      ],
+      "kanguen_subclass_hints": []
+    },
+    {
+      "spell_id": "thunderous_smite",
+      "name_original": "Thunderous Smite",
+      "name_tr": "Gürleyen Çarpma",
+      "level": 1,
+      "school": "evocation",
+      "spell_source": {
+        "book": "PHB",
+        "page": 282,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Paladin"
+      ],
+      "kanguen_subclass_hints": []
+    },
+    {
+      "spell_id": "thunderwave",
+      "name_original": "Thunderwave",
+      "name_tr": "Gürleyen Dalga",
+      "level": 1,
+      "school": "evocation",
+      "spell_source": {
+        "book": "PHB",
+        "page": 282,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Bard",
+        "Druid",
+        "Sorcerer",
+        "Wizard"
+      ],
+      "kanguen_subclass_hints": [
+        {
+          "class_id": "Cleric",
+          "subclass_name": "Fırtına",
+          "source_hint": "PHB",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        }
+      ]
+    },
+    {
+      "spell_id": "unseen_servant",
+      "name_original": "Unseen Servant",
+      "name_tr": "Görünmez Hizmetçi",
+      "level": 1,
+      "school": "conjuration",
+      "spell_source": {
+        "book": "PHB",
+        "page": 284,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Bard",
+        "Warlock",
+        "Wizard"
+      ],
+      "kanguen_subclass_hints": []
+    },
+    {
+      "spell_id": "witch_bolt",
+      "name_original": "Witch Bolt",
+      "name_tr": "Cadı Oku",
+      "level": 1,
+      "school": "evocation",
+      "spell_source": {
+        "book": "PHB",
+        "page": 289,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Sorcerer",
+        "Warlock",
+        "Wizard"
+      ],
+      "kanguen_subclass_hints": []
+    },
+    {
+      "spell_id": "wrathful_smite",
+      "name_original": "Wrathful Smite",
+      "name_tr": "Hiddetli Çarpma",
+      "level": 1,
+      "school": "evocation",
+      "spell_source": {
+        "book": "PHB",
+        "page": 289,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Paladin"
+      ],
+      "kanguen_subclass_hints": [
+        {
+          "class_id": "Warlock",
+          "subclass_name": "Hexblade",
+          "source_hint": "XGE",
+          "verification": "PRIMARY_SOURCE_CHECK_REQUIRED"
+        }
+      ]
+    },
+    {
+      "spell_id": "zephyr_strike",
+      "name_original": "Zephyr Strike",
+      "name_tr": "Meltem Darbesi",
+      "level": 1,
+      "school": "transmutation",
+      "spell_source": {
+        "book": "XGE",
+        "page": 171,
+        "role": "spell_index_primary_source"
+      },
+      "direct_class_list_ids": [
+        "Ranger"
+      ],
+      "kanguen_subclass_hints": []
+    }
+  ]
+}
