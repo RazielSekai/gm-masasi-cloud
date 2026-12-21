@@ -186,3 +186,12 @@ The canonical feature-filter predicate now treats attack roll as the 2014 PHB p.
 Canonical semantic regression coverage verifies the generic attack-roll predicate, exact selected spell-list intersection, source PHB p.170, typed normal melee weapon attack, and absence of Spell Sniper for save-based cantrips. Batch 007 targeted negatives are now 20/20.
 
 Current payload/test commit SHA: `f0db9a9acb2042fa0afcdbb697c307400efec585`.
+
+## 1st-level feature access audit preflight (2026-12-21)
+
+- Kanguen 5eTürkçe 1.44.0 first-level inventory: **72/72** records captured.
+- Subclass-access hints preserved: **56**; all are leads pending primary-source verification, not confirmed access conclusions.
+- Preflight files: `level-01-access-audit-preflight.json` and `level-01-access-audit-schema-gap.md`.
+- Positive/negative preflight test: `SPELLS/tests/validate_spell_batch_001_level01_access_preflight.py`, wired into both existing Actions workflows.
+- Schema gate: `PRELIMINARY_AUDIT_SCHEMA_GATE_BLOCKED`. Concrete blockers include mixed grouped school filters, missing Artificer class ID, missing character-level acquisition trigger, missing structured use cadence/cast-at-level and list-accounting semantics.
+- No 1st-level canonical access records or schema changes have been made. Do not mark the requested 72-spell audit complete until Kamil approves the schema changes, every source route is cross-checked and both workflows pass on the exact final HEAD.
