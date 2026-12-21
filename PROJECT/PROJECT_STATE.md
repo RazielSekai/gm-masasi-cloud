@@ -8,7 +8,7 @@
 **Current indexed inventory:** 460 Kanguen records, levels 0–9  
 **Primary Turkish reference:** Kanguen 5eTürkçe 1.44.0  
 **PR:** #2, open/draft/unmerged  
-**Latest passing batch-test SHA:** pending Batch 004 Actions run on the commit containing Batch 004 and its semantic tests; baseline before Batch 004: `56a4b7e3ff597ca8ecd95eb48f4670e0dd95fe18`
+**Latest passing batch-test SHA:** `13c4238881e3400be4e52ca0431d42a4d3d0e31e`
 
 ## 1. Current target and boundaries
 
@@ -61,13 +61,31 @@ Batch files: `SPELLS/batches/batch-001-phb-cantrips.json`, `batch-002-phb-cantri
 
 ## 6. Test results
 
-Pre-Batch-004 baseline at `56a4b7e3ff597ca8ecd95eb48f4670e0dd95fe18`:
-- Canonical batches 001–003: 22/22 JSON Schema and exact 20-field/status-map PASS.
-- Cross-record feature filters: PASS; negative mutations 5/5 rejected.
-- Batch-specific mechanics: 001 9/9, 002 6/6, 003 7/7 PASS.
+**Batch 004 verified Actions results**  
+Tested commit: `13c4238881e3400be4e52ca0431d42a4d3d0e31e`
+
+- Canonical batch workflow: run `50706948742`, success: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50706948742
+- Access schema workflow: run `50706948760`, success: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50706948760
+- JSON Schema: Batch 001 9/9, Batch 002 6/6, Batch 003 7/7, Batch 004 5/5 PASS.
+- Draft 2020-12 schema meta-validation: PASS.
+- Exact 20-field + field-status maps: 27/27 PASS.
+- Cross-record feature filters: PASS.
+- Negative mutations rejected: 5/5 PASS.
+- Effects/automation one-to-one identity parity: all records PASS.
+- Spell mechanics/access vectors: Batch 001 9/9, Batch 002 6/6, Batch 003 7/7, Batch 004 5/5 PASS.
 - Level 1–9 direct class-level access matrix: 417/417 PASS.
 
-Batch 004 test results and exact tested SHA are to be recorded from the Actions runs triggered by the Batch 004 commit. Previous passing baseline runs: [canonical batches](https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50704111163) and [access schema](https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50704111080).
+Access schema workflow:
+- JSON Schema meta-checks: 2/2 PASS.
+- Access examples: 14/14 PASS.
+- Positive/negative fixtures: 14 positive and 10 negative PASS.
+- Semantic selection checks: 13/13 PASS.
+- Semantic reference checks: 3/3 PASS.
+
+CI correction history:
+- Commit `fb1d804b9d2856d4649183376d8f8682bc65ed62` failed the batch schema step because two source page locators were omitted by reading a nonexistent `page` field instead of inventory `primary_page`. This was corrected in `fc4c93615406d0e3fcd2cf7a67e2ba8ba676fed3`; all four batches then passed JSON Schema (27/27).
+- The next run found a Python syntax error in the new test block because its comment used `//` instead of `#`. It was corrected in `13c4238881e3400be4e52ca0431d42a4d3d0e31e`.
+- Both workflows passed on `13c4238881e3400be4e52ca0431d42a4d3d0e31e`; the failed attempts are retained here as history, not current failures.
 
 ## 7. Main files
 

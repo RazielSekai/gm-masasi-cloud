@@ -79,3 +79,13 @@ Relevant official reference:
 The current feature registry contains 14 level-0 feature routes. It is not yet the production registry for 417 higher-level spells. The next research pass must enumerate every relevant source table, identify acquisition levels and resulting spell-class identity, then validate each spell against the exact subclass list or fixed/always-prepared row. Kanguen subclass fields remain leads, not authority. Race and feat routes must be audited independently from their 2014 source text.
 
 No level 1–9 feature access was inferred from missing Kanguen rows, and no speculative access entries were added in this iteration.
+
+
+### Batch 004 CI revalidation
+
+At tested commit `13c4238881e3400be4e52ca0431d42a4d3d0e31e`, the canonical semantic workflow again passed the direct class-list / single-class progression matrix: **417/417 records PASS**. The same run also confirmed all 27 canonical cantrip records, all feature filters, the 5/5 negative mutation suite, effect/automation identity parity, and Batch 004's five additional mechanics/access vectors.
+
+Run: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50706948742  
+Access schema companion run: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50706948760
+
+This revalidation confirms direct-list matrix consistency and the cantrip access-filter registry. It does not convert the incomplete level 1–9 subclass/race/feat audit into a completed feature-access catalogue.
