@@ -576,7 +576,7 @@
                 "dice": "4d8"
               }
             ],
-            "on_hit": null
+            "on_hit": true
           },
           "details": {
             "can_be_used_during_cast_or_as_later_action": true,
@@ -1453,7 +1453,7 @@
                 "dice": "4d8"
               }
             ],
-            "on_hit": null
+            "on_hit": true
           },
           "details": {
             "advantage_if_target_wears_metal_armor": true,
