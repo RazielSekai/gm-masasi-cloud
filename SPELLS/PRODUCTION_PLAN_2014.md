@@ -84,7 +84,7 @@ The Kanguen index's absence of a source file is a coverage gap, not evidence tha
 
 ## 8. Production batches
 
-Batch 001 contains 9 PHB 2014 cantrips; Batch 002 adds 6; Batch 003 adds 7; Batch 004 adds the final 5 PHB cantrips: Minor Illusion, Prestidigitation, Thaumaturgy, Thorn Whip and True Strike. The PHB cantrip set is complete at 27/27. Across the PHB/XGE/SCAG index, 27/43 cantrips are canonicalized and 16 remain (12 XGE + 4 SCAG).
+Batch 001 contains 9 PHB 2014 cantrips; Batch 002 adds 6; Batch 003 adds 7; Batch 004 adds the final 5 PHB cantrips: Minor Illusion, Prestidigitation, Thaumaturgy, Thorn Whip and True Strike. The PHB cantrip set is complete at 27/27. Across the PHB/XGE/SCAG index, 33/43 cantrips are canonicalized and 10 remain (6 XGE + 4 SCAG).
 
 Files: `SPELLS/batches/batch-001-phb-cantrips.json`, `batch-002-phb-cantrips.json`, `batch-003-phb-cantrips.json`, and `batch-004-phb-cantrips.json`. 
 Schema: `SPELLS/schema/spell.schema.1.2.0.json`.  
@@ -136,3 +136,32 @@ CI correction history:
 ## 11. Level 1–9 access status
 
 The 417-record direct class-list and single-class progression matrix is validated by the existing semantic workflow. That validation does not prove subclass expanded lists, always-prepared grants, racial grants, feat choices, or every official source. Current source-backed access registry coverage remains cantrip-focused. The level 1–9 audit continues independently; no missing subclass metadata is interpreted as proof of no access.
+
+
+## Batch 005 completion record (2026-12-21)
+
+Batch 005 adds six XGE 2014 cantrips: Control Flames (p.152), Create Bonfire (p.152), Frostbite (p.156), Gust (p.157), Infestation (p.158), and Magic Stone (p.160). The XGE class spell list locator is p.150. Every record uses schema 1.2.0, exactly 20 canonical fields and a complete field-status map. Primary XGE spell text, primary class-list locator, Kanguen 5eTürkçe 1.44.0 translation, and official XGE errata review are kept as separate source roles. Kanguen XGE blob SHA: `4e941ed1697a619e0cb3f84ca7eebca2c4296190`.
+
+Mechanics/effect counts:
+- Control Flames: 4 mode-specific effects.
+- Create Bonfire: 3 damage event routes (initial occupancy, first area entry on a turn, end of turn in area), concentration up to 1 minute.
+- Frostbite: Constitution save/cold damage plus first weapon attack disadvantage.
+- Gust: creature push, light unattended object push, harmless sensory mode.
+- Infestation: Constitution save/poison damage plus conditional random 5-foot forced movement without opportunity attacks.
+- Magic Stone: bonus-action enchantment of 1–3 pebbles, then separate hit and miss attack-resolution routes. The downstream stone attack is not treated as an attack roll required to cast Magic Stone; it does not qualify the spell for Spell Sniper.
+
+Cantrip access entries link to the existing 2014 feature registry: Eldritch Knight, Arcane Trickster, Circle of the Land, Nature Domain, Arcana Domain, Pact of the Tome, High Elf, and Magic Initiate where the source class list permits. No unsupported fixed racial grants or Spell Sniper entries were added. Feature registry metadata remains the source of acquisition level, resulting spell-class identity and casting ability; the per-spell access record links to the feature and selected source-list intersection.
+
+**Verified Actions on tested commit `0e2d92df0ec9ee7d87e62e56fd53f03d59e11cb4`:**
+- Canonical batch workflow #50708369069: PASS.
+- Access schema workflow #50708369067: PASS.
+- Batches 001–005 JSON Schema: 9/9, 6/6, 7/7, 5/5, 6/6 PASS.
+- Draft 2020-12 meta-validation: PASS.
+- Exact 20-field + field-status maps: 33/33 PASS.
+- Cross-record feature filters: PASS.
+- Negative mutations rejected: 5/5 PASS.
+- Effects/automation one-to-one: all records PASS.
+- Mechanics vectors: Batch 001 9/9, Batch 002 6/6, Batch 003 7/7, Batch 004 5/5, Batch 005 6/6 PASS.
+- Level 1–9 direct class-level access matrix: 417/417 PASS.
+
+The 417/417 result remains limited to direct class-list/single-class progression consistency. It is not a completed subclass expanded-list, always-prepared, racial, or feat access audit.

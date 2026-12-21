@@ -89,3 +89,43 @@ Run: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50706948742
 Access schema companion run: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50706948760
 
 This revalidation confirms direct-list matrix consistency and the cantrip access-filter registry. It does not convert the incomplete level 1–9 subclass/race/feat audit into a completed feature-access catalogue.
+
+
+---
+
+## 2026-12-21 research iteration: XGE Batch 005 cantrip access and mechanics
+
+### Source perimeter and direct lists
+
+XGE p.150 supplies the spell-list table; individual spell entries are located at p.152, 156, 157, 158 and 160. Direct class-list membership was cross-checked against the indexed source rows:
+- Control Flames: Druid, Sorcerer, Wizard.
+- Create Bonfire: Druid, Sorcerer, Warlock, Wizard.
+- Frostbite: Druid, Sorcerer, Warlock, Wizard.
+- Gust: Druid, Sorcerer, Wizard.
+- Infestation: Druid, Sorcerer, Warlock, Wizard.
+- Magic Stone: Druid, Warlock.
+
+### Feature-based cantrip routes
+
+The following routes are supported by the existing PHB/SCAG 2014 feature registry and are added only where the spell belongs to the selected source class list:
+- Eldritch Knight (PHB p.75): Wizard cantrip choices at Fighter 3; resulting spell identity and casting ability follow the Fighter subclass spellcasting feature (Intelligence).
+- Arcane Trickster (PHB p.98): Wizard cantrip choices at Rogue 3; Mage Hand remains mandatory in its feature definition; Intelligence casting.
+- Circle of the Land (PHB p.68): one additional Druid cantrip at Druid 2; Wisdom casting.
+- Nature Domain (PHB p.62): one Druid cantrip at Cleric 1, treated as a Cleric cantrip; Wisdom casting.
+- Arcana Domain (SCAG p.125): two Wizard cantrips at Cleric 1, treated as Cleric cantrips; Wisdom casting.
+- Pact of the Tome (PHB p.108): three cantrips from any class lists at Warlock 3, treated as Warlock spells; Charisma casting.
+- High Elf (PHB p.23): one Wizard cantrip at character creation; Intelligence casting.
+- Magic Initiate (PHB p.168): two cantrips from the same chosen class list; casting ability follows the chosen class.
+
+No fixed racial grant of these six spells was found in the current PHB/XGE/SCAG feature registry. No Spell Sniper access was added: the cantrips themselves do not require an attack roll to cast. Magic Stone's later pebble attack is downstream of its bonus-action creation effect, not a cast-time attack requirement.
+
+### Level 1–9 parallel audit boundary
+
+The XGE class-list cross-check above improves cantrip-level access coverage only. It does not expand the 417-record direct class-level matrix into a feature-based access catalogue. Subclass expanded spell lists, Domain/Oath/Circle always-prepared grants, racial fixed/choice grants, and feat choices for levels 1–9 remain separate source-audit workstreams. In particular, Warlock patron expanded lists must remain distinct from automatically prepared Domain/Oath/Circle grants and from class spell-list membership.
+
+XGE official errata (2020) was checked; no spell-specific change was identified for these six cantrips. No 2024 or UA material was used.
+
+Batch 005 Actions:
+- Canonical: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50708369069
+- Access schema: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50708369067
+- Tested commit: `0e2d92df0ec9ee7d87e62e56fd53f03d59e11cb4`

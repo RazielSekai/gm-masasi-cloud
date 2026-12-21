@@ -8,7 +8,7 @@
 **Current indexed inventory:** 460 Kanguen records, levels 0–9  
 **Primary Turkish reference:** Kanguen 5eTürkçe 1.44.0  
 **PR:** #2, open/draft/unmerged  
-**Latest passing batch-test SHA:** `13c4238881e3400be4e52ca0431d42a4d3d0e31e`
+**Latest passing batch-test SHA:** `0e2d92df0ec9ee7d87e62e56fd53f03d59e11cb4`
 
 ## 1. Current target and boundaries
 
@@ -55,9 +55,9 @@ The inspected HTML artefact is from the user's Library and is not a tracked file
 
 ## 5. Canonical production batches
 
-Batch 001 contains 9 PHB cantrips, Batch 002 adds 6, Batch 003 adds 7 and Batch 004 completes the remaining 5 PHB cantrips. The PHB 2014 cantrip set is therefore complete at 27/27. Across the current PHB/XGE/SCAG index, canonical cantrip coverage is 27/43; 16 XGE/SCAG cantrips remain.
+Batch 001 contains 9 PHB cantrips, Batch 002 adds 6, Batch 003 adds 7 and Batch 004 completes the remaining 5 PHB cantrips. The PHB 2014 cantrip set is therefore complete at 27/27. Across the current PHB/XGE/SCAG index, canonical cantrip coverage is 33/43; 10 XGE/SCAG cantrips remain (6 XGE + 4 SCAG).
 
-Batch files: `SPELLS/batches/batch-001-phb-cantrips.json`, `batch-002-phb-cantrips.json`, `batch-003-phb-cantrips.json`, and `batch-004-phb-cantrips.json`. Every record has exactly 20 top-level fields, typed effects and a one-to-one automation row per effect. Batch 004 adds Minor Illusion, Prestidigitation, Thaumaturgy, Thorn Whip and True Strike. Acid Splash remains excluded from Spell Sniper because it uses a Dexterity saving throw rather than a spell attack. Thorn Whip is correctly eligible because it uses a typed melee spell attack.
+Batch files: `SPELLS/batches/batch-001-phb-cantrips.json`, `batch-002-phb-cantrips.json`, `batch-003-phb-cantrips.json`, `batch-004-phb-cantrips.json`, and `batch-005-xge-cantrips.json`. Every record has exactly 20 top-level fields, typed effects and a one-to-one automation row per effect. Batch 004 adds Minor Illusion, Prestidigitation, Thaumaturgy, Thorn Whip and True Strike. Acid Splash remains excluded from Spell Sniper because it uses a Dexterity saving throw rather than a spell attack. Thorn Whip is correctly eligible because it uses a typed melee spell attack.
 
 ## 6. Test results
 
@@ -110,7 +110,36 @@ CI correction history:
 - The 14-entry feature registry is not exhaustive for levels 1–9; audit expanded/always-prepared subclass routes, racial access and feat routes.
 - 460 inventory rows have legacy metadata but no canonical effects/automation, except the 27 cantrip records in batches 001–004.
 - Kanguen higher-level text exists on 138 records; 262 records have one or more legacy mechanic tags. Those tags are not normalized mechanics.
-- Next work: complete the remaining 16 XGE/SCAG cantrips while level 1–9 subclass expanded lists, always-prepared grants, racial routes and feat routes are audited against 2014 primary sources.
+- Next work: complete the remaining 10 XGE/SCAG cantrips while level 1–9 subclass expanded lists, always-prepared grants, racial routes and feat routes are audited against 2014 primary sources.
 - App adapter/runtime integration tests remain with Main Developer.
 - PR #2 remains open, draft and unmerged.
 
+
+
+## Batch 005 completion record (2026-12-21)
+
+Batch 005 adds six XGE 2014 cantrips: Control Flames (p.152), Create Bonfire (p.152), Frostbite (p.156), Gust (p.157), Infestation (p.158), and Magic Stone (p.160). The XGE class spell list locator is p.150. Every record uses schema 1.2.0, exactly 20 canonical fields and a complete field-status map. Primary XGE spell text, primary class-list locator, Kanguen 5eTürkçe 1.44.0 translation, and official XGE errata review are kept as separate source roles. Kanguen XGE blob SHA: `4e941ed1697a619e0cb3f84ca7eebca2c4296190`.
+
+Mechanics/effect counts:
+- Control Flames: 4 mode-specific effects.
+- Create Bonfire: 3 damage event routes (initial occupancy, first area entry on a turn, end of turn in area), concentration up to 1 minute.
+- Frostbite: Constitution save/cold damage plus first weapon attack disadvantage.
+- Gust: creature push, light unattended object push, harmless sensory mode.
+- Infestation: Constitution save/poison damage plus conditional random 5-foot forced movement without opportunity attacks.
+- Magic Stone: bonus-action enchantment of 1–3 pebbles, then separate hit and miss attack-resolution routes. The downstream stone attack is not treated as an attack roll required to cast Magic Stone; it does not qualify the spell for Spell Sniper.
+
+Cantrip access entries link to the existing 2014 feature registry: Eldritch Knight, Arcane Trickster, Circle of the Land, Nature Domain, Arcana Domain, Pact of the Tome, High Elf, and Magic Initiate where the source class list permits. No unsupported fixed racial grants or Spell Sniper entries were added. Feature registry metadata remains the source of acquisition level, resulting spell-class identity and casting ability; the per-spell access record links to the feature and selected source-list intersection.
+
+**Verified Actions on tested commit `0e2d92df0ec9ee7d87e62e56fd53f03d59e11cb4`:**
+- Canonical batch workflow #50708369069: PASS.
+- Access schema workflow #50708369067: PASS.
+- Batches 001–005 JSON Schema: 9/9, 6/6, 7/7, 5/5, 6/6 PASS.
+- Draft 2020-12 meta-validation: PASS.
+- Exact 20-field + field-status maps: 33/33 PASS.
+- Cross-record feature filters: PASS.
+- Negative mutations rejected: 5/5 PASS.
+- Effects/automation one-to-one: all records PASS.
+- Mechanics vectors: Batch 001 9/9, Batch 002 6/6, Batch 003 7/7, Batch 004 5/5, Batch 005 6/6 PASS.
+- Level 1–9 direct class-level access matrix: 417/417 PASS.
+
+The 417/417 result remains limited to direct class-list/single-class progression consistency. It is not a completed subclass expanded-list, always-prepared, racial, or feat access audit.
