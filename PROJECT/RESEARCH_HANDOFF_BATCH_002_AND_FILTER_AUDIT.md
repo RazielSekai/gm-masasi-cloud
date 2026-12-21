@@ -1,6 +1,6 @@
-# Research Handoff: Batch 002 and Feature-Filter Audit
+# Research Handoff: Batch 004, PHB Cantrip Completion, and Level 1–9 Access Audit
 
-**Date:** 2026-12-20  
+**Date:** 2026-12-21  
 **Audience:** Ana Geliştirici Kamil  
 **Repository:** RazielSekai/gm-masasi-cloud  
 **Branch:** research/spell-library  
@@ -9,114 +9,108 @@
 
 ## 1. Delivery summary
 
-Batch 001's invalid Acid Splash / Spell Sniper access was removed. The semantic test suite was upgraded from checking only that access references existed to recomputing feature eligibility from typed spell mechanics and the registry filters. Batch 002 adds six complete PHB cantrip records. A parallel level 1–9 metadata/access progress audit is recorded.
+Batch 004 completes the final five PHB 2014 cantrips. Combined with Batches 001–003, all 27 PHB cantrips in the current 43-cantrip PHB/XGE/SCAG index now have canonical 20-field records. Current total canonical cantrip progress is 27/43; 16 XGE/SCAG cantrips remain.
 
-## 2. Current branch and PR state
+Batch 004 files:
+- `SPELLS/batches/batch-004-phb-cantrips.json`
+- `SPELLS/tests/validate_spell_batch_001_semantics.py` (Batch 004 mechanics/access vectors appended)
 
-The tested data/test commit is 615b7f5520f22381de712fa7bc595e5d348e96d3. PR #2 remains open, marked draft, and unmerged. All commits are on research/spell-library.
+## 2. Batch 004 spell inventory
 
-## 3. Batch 001 correction
+| Spell | Turkish player name | PHB 2014 page | Key typed mechanics |
+|---|---|---:|---|
+| Minor Illusion | Ufak İllüzyon | 260 | Sound or object illusion, one choice per cast |
+| Prestidigitation | Hokkabazlık | 267 | Six separate utility effects; three non-instantaneous effects active cap |
+| Thaumaturgy | Mucize | 282 | Six separate utility effects; three one-minute effects active cap |
+| Thorn Whip | Diken Kırbacı | 282 | Melee spell attack, piercing damage, hit-gated forced pull |
+| True Strike | Doğru Darbe | 284 | Concentration; advantage on first attack roll against chosen target on next turn |
 
-Acid Splash has a Dexterity saving throw and no typed melee/ranged spell attack. Its access row for feat.spell_sniper_2014 was removed. A dedicated negative assertion now protects this rule so the same mistake cannot silently return.
+All five records:
+- contain exactly 20 canonical top-level fields;
+- use complete field-status maps;
+- have a primary PHB rule source and a separate Kanguen 5eTürkçe 1.44.0 translation reference;
+- include the current consolidated PHB errata review source;
+- contain typed effects and one automation row per effect;
+- use Turkish player-facing descriptions and automation steps.
 
-## 4. Typed attack detection rule
+## 3. Spell-specific source and errata notes
 
-The validator treats a spell as having a qualifying spell attack only when an effect has kind=attack and its typed attack.type is melee_spell_attack or ranged_spell_attack. Prose, damage fields, saving throws, and untyped details do not satisfy Spell Sniper's requires_attack_roll filter.
+PHB page locators are 260, 267, 282, 282 and 284 respectively. The 2014 D&D Beyond Basic Rules spell text was used for Minor Illusion, Prestidigitation, Thaumaturgy and True Strike, cross-referenced to the PHB page locators. Thorn Whip's PHB 2014 page and text were cross-checked against its D&D Beyond legacy spell record and the inventory page locator.
 
-## 5. Registry filter recomputation
+The current consolidated PHB errata page was reviewed on 2026-12-21. No spell-specific errata text for these five spells was found. The records therefore retain their 2014 PHB wording.
 
-For every spell in all canonical batch files, the validator recomputes:
-- fixed grants from fixed_spell_ids;
-- spell level eligibility from spell_level_filter;
-- school restrictions from allowed_schools;
-- attack-roll requirements from typed effects;
-- specific/any class-list eligibility from source_class_list_ids;
-- exact eligible_list_class_ids intersection;
-- mandatory spell identity references and mandatory access presence.
+Important version guardrails:
+- 2014 Minor Illusion uses an action to examine the effect and an Intelligence (Investigation) check; do not substitute the 2024 Study action.
+- 2014 Thaumaturgy does not grant advantage on Charisma (Intimidation) checks; that later rule is excluded.
+- Thorn Whip's 30-foot range does not change its attack type: it is a melee spell attack.
+- True Strike does not require an attack roll when cast. It grants advantage on the first attack roll against the selected target on the caster's next turn, if the spell has not ended.
 
-It also checks feature owner scope/class/subclass/race, access_type, acquisition level, and source code. Death Domain Reaper adds the single-creature-target condition in addition to necromancy school.
+## 4. Access route audit for Batch 004
 
-## 6. Negative mutation suite
+Feature access was recomputed from `SPELLS/access-features.json` rather than copied from a neighboring spell.
 
-Five deliberately corrupted cases are expected to fail and are now rejected:
-1. Forged Spell Sniper access on Acid Splash.
-2. Forged Death Domain Reaper access on Acid Splash, which is not necromancy.
-3. Changing Eldritch Knight's allowed level range to 1–3 while cantrip access remains.
-4. Forging Bard into Acid Splash's Wizard-only eligible list intersection.
-5. Replacing Arcane Trickster's mandatory Mage Hand ID with an unknown spell ID.
+- Minor Illusion: Bard, Sorcerer, Warlock and Wizard lists; Eldritch Knight, Arcane Trickster, Arcana Domain, Pact of the Tome, High Elf and Magic Initiate routes; fixed Forest Gnome Natural Illusionist grant.
+- Prestidigitation: Bard, Sorcerer, Warlock and Wizard lists; Eldritch Knight, Arcane Trickster, Arcana Domain, Pact of the Tome, High Elf and Magic Initiate routes.
+- Thaumaturgy: Cleric list; Pact of the Tome and Magic Initiate routes; fixed Tiefling Infernal Legacy grant.
+- Thorn Whip: Druid list; Circle of the Land bonus cantrip, Nature Domain Acolyte of Nature, Pact of the Tome, Magic Initiate and Spell Sniper routes. Spell Sniper is valid because the effect contains a typed melee spell attack.
+- True Strike: Bard, Sorcerer, Warlock and Wizard lists; Eldritch Knight, Arcane Trickster, Arcana Domain, Pact of the Tome, High Elf and Magic Initiate routes. No Spell Sniper access because the cantrip itself does not require an attack roll.
 
-All 5/5 are rejected.
+The existing feature registry remains the source of truth for these cantrip routes. No unsupported new feature IDs were introduced.
 
-## 7. Batch 002 inventory
+## 5. Test coverage
 
-The new batch contains six PHB 2014 cantrips:
-- Light (PHB p.255)
-- Mage Hand (PHB p.256)
-- Mending (PHB p.259)
-- Poison Spray (PHB p.266)
-- Ray of Frost (PHB p.271)
-- Sacred Flame (PHB p.272)
+The generalized schema workflow validates every `batch-*.json` file and checks exactly 20 fields plus the field-status map.
 
-Each record has exactly 20 top-level schema fields, a complete field_status_map, separate primary-rule and translation-reference provenance, typed effects, and matching automation rows. The batch is stored at SPELLS/batches/batch-002-phb-cantrips.json.
+The semantic workflow recomputes:
+- direct class-list membership against the 460-row inventory;
+- all 14 registry feature filters, including school, level, attack roll, eligible list intersection, fixed grants and mandatory references;
+- exact feature owner, subclass/race, access type, acquisition level and source code;
+- unique effect IDs and one-to-one effect/automation identity;
+- primary/translation provenance and page locators.
 
-## 8. Batch 002 access-path coverage
+Five deliberate negative mutations remain in the test suite and must continue to be rejected:
+1. Spell Sniper forged onto Acid Splash.
+2. Death Domain Reaper forged onto non-necromancy Acid Splash.
+3. Eldritch Knight spell-level filter corrupted while a cantrip access remains.
+4. Bard forged into Acid Splash's Wizard-only feature list intersection.
+5. Arcane Trickster mandatory Mage Hand reference replaced with an unknown ID.
 
-The records include direct source class lists and registry-derived feature routes:
-- Light: Light Domain fixed grant, Wizard-list routes, Pact of the Tome, High Elf, and Magic Initiate as applicable.
-- Mage Hand: explicitly retains Arcane Trickster's mandatory spell selection, plus the valid Wizard-list, Pact, High Elf, and Magic Initiate routes.
-- Mending: Bard/Cleric/Druid/Sorcerer/Wizard direct lists with relevant Wizard, Druid, Pact, High Elf, and Magic Initiate feature routes.
-- Poison Spray: Druid/Sorcerer/Warlock/Wizard direct lists with eligible Wizard/Druid/Pact/High Elf/Magic Initiate routes.
-- Ray of Frost: valid Spell Sniper route because it has a typed ranged spell attack.
-- Sacred Flame: no Spell Sniper route; Pact of the Tome and Magic Initiate routes remain.
+Batch 004 adds five spell-specific mechanical/access vectors covering its five records.
 
-## 9. Batch 002 mechanics and automation
+**Batch 004 Actions results and the exact tested commit SHA are intentionally pending the GitHub Actions run triggered by the Batch 004 commit.** Do not treat the previous commit `56a4b7e3ff597ca8ecd95eb48f4670e0dd95fe18` as having tested Batch 004.
 
-The six records contain seven effect/automation pairs because Ray of Frost is represented as two distinct effects:
-- Light: object illumination, size cap, bright/dim radii, opaque-cover and dismissal/recast rules, conditional Dexterity save for an object held/worn by a hostile creature.
-- Mage Hand: spectral hand, 30-foot movement/control boundaries, 10-pound capacity, permitted object interactions, forbidden attacks/magic-item activation; tier C only for unenumerated environmental adjudication.
-- Mending: one break/tear, maximum one-foot dimension, physical repair without restoring magic.
-- Poison Spray: Constitution save, poison damage and character-level scaling, no attack-roll mechanic.
-- Ray of Frost: ranged spell attack, cold damage scaling, speed reduction only on hit until caster's next turn starts.
-- Sacred Flame: Dexterity save, radiant damage scaling, target visibility, and no benefit from cover.
+## 6. Level 1–9 access research
 
-## 10. Provenance
+Current inventory:
+- PHB: 361 spells.
+- XGE: 95 spells.
+- SCAG: 4 spells.
+- Total: 460 unique indexed spell records.
+- Levels 1–9: 417 records.
 
-Primary rule references are the 2014 Basic Rules spell text cross-referenced to the PHB page locators. Kanguen 5eTürkçe 1.44.0 is kept separately as translation_reference, not primary authority. Kanguen raw file blob SHA: 770575ed2a44c7d1330b597ca7eebca7b3fb348833b. The source URL and version are embedded in each record.
+The direct class-list and single-class progression matrix covers 417/417 records and passed the semantic workflow on the preceding verified baseline. Its meaning is limited: direct source-class membership and earliest single-class spell-slot level are checked. It does not assert every character automatically knows or prepares the spell, and it does not complete feature-based access.
 
-## 11. Schema validation
+The access research must continue separately across:
+- subclass expanded spell lists;
+- always-prepared domain, oath and circle spells;
+- subclass spell choices and additional spells known;
+- racial fixed grants and racial spell choices;
+- feat spell choices;
+- official 2014 errata and approved source-book boundaries.
 
-The generalized schema test uses the accepted Draft 2020-12 JSON Schema and checks every batch-*.json file. It verifies each record has exactly the 20 required top-level fields and one evidence/status map covering those same fields.
+The 14-entry `SPELLS/access-features.json` registry is a cantrip-focused baseline, not a complete higher-level access registry. Kanguen subclass metadata for levels 1–5 is a research lead only; its zero subclass rows for levels 6–9 are a metadata gap, not evidence that no official access exists.
 
-Command: python SPELLS/tests/validate_spell_batch_001_schema.py
+This iteration began a source-role/route-type review. Official 2014 class rules distinguish always-prepared domain/oath/circle grants from Warlock expanded-list eligibility. Those mechanisms must not be collapsed into one generic "subclass access" label. Record-level spell-to-feature links should only be added after each relevant table is checked against its 2014 primary source and errata.
 
-Result at tested SHA: Batch 001 9/9; Batch 002 6/6; total 15/15 JSON Schema and 20-field/status-map records PASS.
+## 7. Application boundary
 
-## 12. Semantic validation
+Research branch only. No application HTML/JS, runtime adapter, UI, Supabase or persistence work is included. Main Developer owns integration, runtime behavior and app-level acceptance/regression testing.
 
-The semantic test checks the 460-record inventory baseline, local/remote reconciliation, source class lists, feature owner fields, filters, mandatory/fixed grants, provenance roles, typed effect/automation parity, and batch-specific mechanics.
+PR #2 must remain open, draft and unmerged.
 
-Command: python SPELLS/tests/validate_spell_batch_001_semantics.py
+## 8. Next actions
 
-Result at tested SHA: cross-record filters PASS; five negative mutations rejected; all effect/automation IDs match; Batch 001 9/9 and Batch 002 6/6 mechanics vectors PASS.
-
-## 13. GitHub Actions evidence
-
-Tested commit: 615b7f5520f22381de712fa7bc595e5d348e96d3.
-- Validate canonical spell batches: run 50580467582, success.
-- Validate spell access schema proposal: run 50580467516, success.
-
-Batch run URL: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50580467582
-
-The previous runs that failed on the first schema attempt correspond to pre-fix commits 91e6422 and bab7d02. Their root causes were corrected before the passing 7a5effca run: missing normalized school field, malformed copied blob SHA, and one semantic test fixture pointing to a spell not yet present in batch 002.
-
-## 14. Parallel level 1–9 audit
-
-Current index count is 460 (PHB 361, XGE 95, SCAG 4), of which 417 are levels 1–9. Subclass metadata occurrences from Kanguen are mapped for levels 1–5 (328 occurrences across 167 spell rows), but Kanguen reports zero subclass rows for levels 6–9. This is a metadata gap, not evidence of no official access. The current 14-entry feature registry is level-0 only and cannot be treated as a complete higher-level access catalogue.
-
-The direct-class-list matrix and source limitation are recorded in SPELLS/inventory/level-01-09-access-audit-progress.md. Primary-source verification of higher-level subclass, domain, race and feat access remains ongoing.
-
-## 15. Boundaries and next actions for Main Developer
-
-Research branch only. No application HTML/JS, runtime adapter, Supabase, or merge action was performed. PR #2 must remain open/draft/unmerged.
-
-Next research work: continue the remaining 28 cantrips in 5–10 spell groups while levels 1–9 source/access research proceeds in parallel. Extend feature registry only after source-backed rules are verified. Main Developer can review Batch 002 and the stronger generic filter tests, then continue runtime/adapter integration independently.
+1. Record the Batch 004 Actions outcomes and exact tested SHA.
+2. Continue with the 16 remaining XGE/SCAG cantrips in source-bounded batches.
+3. Continue PHB/XGE/SCAG level 1–9 source/access work in parallel, beginning with expanded lists and always-prepared grants.
+4. Add feature-registry records only after spell access, owner scope, source page, level gate and resulting spell identity are source-verified.

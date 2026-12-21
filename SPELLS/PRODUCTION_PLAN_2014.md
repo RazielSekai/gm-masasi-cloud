@@ -1,7 +1,7 @@
 # GM Masası — D&D 5e (2014) Spell Production Plan
 
 **Status:** Active production plan, accepted schema 1.2.0  
-**Updated:** 2026-12-20  
+**Updated:** 2026-12-21  
 **Repository:** RazielSekai/gm-masasi-cloud  
 **Branch:** `research/spell-library`  
 **Pull request:** #2 (must remain open, draft, and unmerged)  
@@ -61,7 +61,7 @@ The remaining cantrip records will continue in small batches, but they are not a
 
 | Workstream | Inventory | Production approach |
 |---|---:|---|
-| Remaining level 0 | 28 | Batches 001–002 have completed 15 cantrips; continue the remaining mechanics families. |
+| Remaining level 0 | 16 | PHB 2014 is complete at 27/27; 12 XGE and 4 SCAG cantrips remain. |
 | Level 1 | 72 | Start source/access completeness review immediately; group records by recurring mechanic families. |
 | Level 2 | 71 | Audit source and subclass access in parallel with level 1. |
 | Levels 3–4 | 107 | Build source/access matrix and identify concentration, area, summon, and condition patterns. |
@@ -84,9 +84,9 @@ The Kanguen index's absence of a source file is a coverage gap, not evidence tha
 
 ## 8. Production batches
 
-Batch 001 contains nine PHB 2014 cantrips: Acid Splash, Blade Ward, Chill Touch, Dancing Lights, Druidcraft, Eldritch Blast, Fire Bolt, Friends, and Guidance. Batch 002 adds six: Light, Mage Hand, Mending, Poison Spray, Ray of Frost, and Sacred Flame. Completed: 15/43 cantrips; remaining: 28.
+Batch 001 contains 9 PHB 2014 cantrips; Batch 002 adds 6; Batch 003 adds 7; Batch 004 adds the final 5 PHB cantrips: Minor Illusion, Prestidigitation, Thaumaturgy, Thorn Whip and True Strike. The PHB cantrip set is complete at 27/27. Across the PHB/XGE/SCAG index, 27/43 cantrips are canonicalized and 16 remain (12 XGE + 4 SCAG).
 
-Files: `SPELLS/batches/batch-001-phb-cantrips.json` and `SPELLS/batches/batch-002-phb-cantrips.json`.  
+Files: `SPELLS/batches/batch-001-phb-cantrips.json`, `batch-002-phb-cantrips.json`, `batch-003-phb-cantrips.json`, and `batch-004-phb-cantrips.json`. 
 Schema: `SPELLS/schema/spell.schema.1.2.0.json`.  
 Validation scripts: `SPELLS/tests/validate_spell_batch_001_schema.py` and `SPELLS/tests/validate_spell_batch_001_semantics.py` validate all canonical batch files.
 
@@ -94,3 +94,21 @@ Validation scripts: `SPELLS/tests/validate_spell_batch_001_schema.py` and `SPELL
 
 Research branch work includes canonical data, source evidence, access evidence, tests, inventory and reports only. Do not edit application HTML/JS, adapter/runtime code, UI, persistence, or application integration. Main Developer owns runtime integration and app-level acceptance/regression tests. Do not merge PR #2.
 
+
+
+## 10. Batch 004 completion record (2026-12-21)
+
+Batch 004 canonicalizes all five remaining PHB 2014 cantrips:
+- Minor Illusion (PHB p. 260)
+- Prestidigitation (PHB p. 267)
+- Thaumaturgy (PHB p. 282)
+- Thorn Whip (PHB p. 282)
+- True Strike (PHB p. 284)
+
+Each record uses the accepted 20-field schema, direct class-list access plus registry-derived feature routes, typed effects, one automation row per effect, separate primary-rule and Kanguen translation provenance, and a current PHB errata review note. Spell-specific errata was not found for these five entries. The 2014 version of Thaumaturgy was retained without the 2024 intimidation benefit. Thorn Whip is typed as a melee spell attack despite its 30-foot range and therefore meets Spell Sniper's attack-roll criterion. True Strike is not itself an attack-roll spell and does not qualify for Spell Sniper.
+
+Batch 004 Actions and its tested commit SHA must be recorded after CI completes. Do not treat the pre-Batch-004 test SHA as validation of Batch 004.
+
+## 11. Level 1–9 access status
+
+The 417-record direct class-list and single-class progression matrix is validated by the existing semantic workflow. That validation does not prove subclass expanded lists, always-prepared grants, racial grants, feat choices, or every official source. Current source-backed access registry coverage remains cantrip-focused. The level 1–9 audit continues independently; no missing subclass metadata is interpreted as proof of no access.

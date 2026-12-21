@@ -192,4 +192,42 @@ assert all(not any(a["class_id"] in {"Paladin","Ranger"} for a in s["direct_clas
 
 print("Batch 002 mechanics/access vectors: 6/6 PASS")
 print("Batch 003 mechanics/access vectors: 7/7 PASS")
+
+
+// Batch 004 PHB cantrip-specific vectors.
+minor=by_id["minor_illusion"]
+assert minor["duration"]["unit"]=="minute" and minor["range"]["distance"]==30
+assert minor["effects"][0]["kind"]=="illusion"
+assert minor["effects"][0]["details"]["one_mode_per_cast"]==["sound","object_image"]
+assert minor["effects"][0]["details"]["object_image"]["maximum_size"]["side"]==5
+assert "race.forest_gnome.natural_illusionist" in {a["feature_id"] for a in minor["access"] if a.get("feature_id")}
+assert "feat.spell_sniper_2014" not in {a["feature_id"] for a in minor["access"] if a.get("feature_id")}
+prestidigitation=by_id["prestidigitation"]
+assert len(prestidigitation["effects"])==6
+assert {e["effect_id"] for e in prestidigitation["effects"]}=={a["effect_id"] for a in prestidigitation["automation"]}
+assert all(e["details"]["one_option_per_cast"] is True for e in prestidigitation["effects"])
+assert all(e["details"]["noninstantaneous_active_effect_limit"]==3 for e in prestidigitation["effects"])
+thaumaturgy=by_id["thaumaturgy"]
+assert len(thaumaturgy["effects"])==6
+assert sum(1 for e in thaumaturgy["effects"] if e["duration"]["kind"]=="timed")==4
+assert all(e["details"]["ongoing_one_minute_effect_limit"]==3 for e in thaumaturgy["effects"] if e["duration"]["kind"]=="timed")
+assert "race.tiefling.infernal_legacy" in {a["feature_id"] for a in thaumaturgy["access"] if a.get("feature_id")}
+thorn=by_id["thorn_whip"]
+thorn_attack=next(e for e in thorn["effects"] if e["kind"]=="attack")
+thorn_pull=next(e for e in thorn["effects"] if e["kind"]=="forced_movement")
+assert thorn_attack["attack"]["type"]=="melee_spell_attack" and thorn_attack["attack"]["range"]==30
+assert thorn_attack["damage"]["type"]=="piercing" and thorn_attack["damage"]["on_hit"] is True
+assert [x["at_level"] for x in thorn_attack["damage"]["per_character_level"]]==[5,11,17]
+assert thorn_pull["trigger"]["conditions"]["attack_outcome"]=="hit"
+assert thorn_pull["movement"]["distance"]==10 and thorn_pull["movement"]["movement_type"]=="forced"
+assert "feat.spell_sniper_2014" in {a["feature_id"] for a in thorn["access"] if a.get("feature_id")}
+true_strike=by_id["true_strike"]
+assert true_strike["concentration"] is True and true_strike["duration"]["unit"]=="round"
+assert true_strike["effects"][0]["kind"]=="advantage"
+assert true_strike["effects"][0]["details"]["uses"]==1
+assert true_strike["effects"][0]["details"]["applies_to"]=="first_attack_roll_against_selected_target_on_caster_next_turn"
+assert "feat.spell_sniper_2014" not in {a["feature_id"] for a in true_strike["access"] if a.get("feature_id")}
+
+print("Batch 004 mechanics/access vectors: 5/5 PASS")
+
 print("Level 1-9 direct class-level access matrix: 417/417 records PASS")

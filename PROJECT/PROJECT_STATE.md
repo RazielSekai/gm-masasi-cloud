@@ -1,6 +1,6 @@
 # GM Masası — Research Project State
 
-**Last updated:** 2026-12-20  
+**Last updated:** 2026-12-21  
 **Repository:** RazielSekai/gm-masasi-cloud  
 **Research branch:** research/spell-library  
 **Ruleset:** D&D 5e 2014 only  
@@ -8,7 +8,7 @@
 **Current indexed inventory:** 460 Kanguen records, levels 0–9  
 **Primary Turkish reference:** Kanguen 5eTürkçe 1.44.0  
 **PR:** #2, open/draft/unmerged  
-**Latest passing batch-test SHA:** 615b7f5520f22381de712fa7bc595e5d348e96d3
+**Latest passing batch-test SHA:** pending Batch 004 Actions run on the commit containing Batch 004 and its semantic tests; baseline before Batch 004: `56a4b7e3ff597ca8ecd95eb48f4670e0dd95fe18`
 
 ## 1. Current target and boundaries
 
@@ -55,28 +55,27 @@ The inspected HTML artefact is from the user's Library and is not a tracked file
 
 ## 5. Canonical production batches
 
-Batch 001 contains nine PHB cantrips: Acid Splash, Blade Ward, Chill Touch, Dancing Lights, Druidcraft, Eldritch Blast, Fire Bolt, Friends, and Guidance. Batch 002 adds six PHB cantrips: Light, Mage Hand, Mending, Poison Spray, Ray of Frost, and Sacred Flame. Total canonical cantrips: 15/43; remaining: 28.
+Batch 001 contains 9 PHB cantrips, Batch 002 adds 6, Batch 003 adds 7 and Batch 004 completes the remaining 5 PHB cantrips. The PHB 2014 cantrip set is therefore complete at 27/27. Across the current PHB/XGE/SCAG index, canonical cantrip coverage is 27/43; 16 XGE/SCAG cantrips remain.
 
-Files: `SPELLS/batches/batch-001-phb-cantrips.json` and `SPELLS/batches/batch-002-phb-cantrips.json`. Each record has exactly 20 fields, typed effects and one matching automation row per effect. Acid Splash no longer has Spell Sniper access because it resolves a Dexterity saving throw rather than a spell attack.
+Batch files: `SPELLS/batches/batch-001-phb-cantrips.json`, `batch-002-phb-cantrips.json`, `batch-003-phb-cantrips.json`, and `batch-004-phb-cantrips.json`. Every record has exactly 20 top-level fields, typed effects and a one-to-one automation row per effect. Batch 004 adds Minor Illusion, Prestidigitation, Thaumaturgy, Thorn Whip and True Strike. Acid Splash remains excluded from Spell Sniper because it uses a Dexterity saving throw rather than a spell attack. Thorn Whip is correctly eligible because it uses a typed melee spell attack.
 
 ## 6. Test results
 
-GitHub Actions run `50580467582`, tested SHA `7a5effca91d60c8bdffd03980d0fdd40c1f85127`, conclusion success:
-- Draft 2020-12 schema meta-validation: PASS.
-- Batch 001: 9/9 JSON Schema PASS; Batch 002: 6/6 JSON Schema PASS.
-- Exact 20-field / field status maps: 15/15 PASS.
-- Cross-record feature filters: PASS (typed attack roll, school, level, eligible-list intersection and mandatory IDs).
-- Deliberately corrupted negative mutations rejected: 5/5 PASS.
-- Effects/automation one-to-one identity parity: all 15 records PASS.
-- Spell-specific mechanics: Batch 001 9/9 and Batch 002 6/6 PASS.
+Pre-Batch-004 baseline at `56a4b7e3ff597ca8ecd95eb48f4670e0dd95fe18`:
+- Canonical batches 001–003: 22/22 JSON Schema and exact 20-field/status-map PASS.
+- Cross-record feature filters: PASS; negative mutations 5/5 rejected.
+- Batch-specific mechanics: 001 9/9, 002 6/6, 003 7/7 PASS.
+- Level 1–9 direct class-level access matrix: 417/417 PASS.
 
-Batch validation run: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50580467582. Companion proposal/schema workflow: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50580467516.
+Batch 004 test results and exact tested SHA are to be recorded from the Actions runs triggered by the Batch 004 commit. Previous passing baseline runs: [canonical batches](https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50704111163) and [access schema](https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50704111080).
 
 ## 7. Main files
 
 - `SPELLS/schema/spell.schema.1.2.0.json`
 - `SPELLS/batches/batch-001-phb-cantrips.json`
 - `SPELLS/batches/batch-002-phb-cantrips.json`
+- `SPELLS/batches/batch-003-phb-cantrips.json`
+- `SPELLS/batches/batch-004-phb-cantrips.json`
 - `SPELLS/inventory/level-01-09-access-audit-progress.md`
 - `PROJECT/RESEARCH_HANDOFF_BATCH_002_AND_FILTER_AUDIT.md`
 - `SPELLS/inventory/catalogue-inventory-2014-kanguen-1.44.0.json`
@@ -91,9 +90,9 @@ Batch validation run: https://github.com/RazielSekai/gm-masasi-cloud/actions/run
 
 - Current Kanguen index has only PHB/XGE/SCAG; clarify the app's wider intended 2014 source book perimeter before claiming complete coverage beyond it.
 - The 14-entry feature registry is not exhaustive for levels 1–9; audit expanded/always-prepared subclass routes, racial access and feat routes.
-- 460 inventory rows have legacy metadata but no canonical effects/automation, except the 15 records in batches 001–002.
+- 460 inventory rows have legacy metadata but no canonical effects/automation, except the 27 cantrip records in batches 001–004.
 - Kanguen higher-level text exists on 138 records; 262 records have one or more legacy mechanic tags. Those tags are not normalized mechanics.
-- Next work: continue the remaining 28 cantrips while the level 1–9 source/access research proceeds in parallel; do not wait for all 43 cantrips to finish before starting level 1–9.
+- Next work: complete the remaining 16 XGE/SCAG cantrips while level 1–9 subclass expanded lists, always-prepared grants, racial routes and feat routes are audited against 2014 primary sources.
 - App adapter/runtime integration tests remain with Main Developer.
 - PR #2 remains open, draft and unmerged.
 

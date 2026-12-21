@@ -49,3 +49,33 @@ The present access-features registry declares level 0 only. Its 14 feature recor
 4. Keep official primary sources, errata, and Kanguen translation references in separate roles.
 
 No 2024 rules or Unearthed Arcana are included. Additional official books remain a source-perimeter gap until the app's approved source list is established.
+
+
+---
+
+## 2026-12-21 research iteration: source-role and access-route semantics
+
+### Revalidated baseline
+
+The 417-record direct class spell-list / single-class progression matrix remains distinct from feature-based acquisition. The canonical batch semantic workflow at baseline HEAD `56a4b7e3ff597ca8ecd95eb48f4670e0dd95fe18` reported **417/417 direct class-level access rows PASS**. This is a structural consistency result against the 460-row Kanguen index and the PHB 2014 single-class slot progression thresholds; it is not a full subclass/race/feat access audit.
+
+### Source-verified access route distinctions
+
+The 2014 class rules distinguish at least these patterns, which must remain separate in the eventual higher-level registry:
+
+| Route pattern | Rule behavior to preserve | Current source evidence |
+|---|---|---|
+| Cleric domain spells | Gained at specified Cleric levels; always prepared; do not count against daily prepared-spell limit; non-Cleric-list grant still counts as a Cleric spell | PHB 2014 Cleric rules, official D&D Beyond Basic Rules class text |
+| Paladin oath spells | Gained at specified Paladin levels; always prepared; do not count against daily prepared-spell limit; non-Paladin-list grant still counts as a Paladin spell | PHB 2014 Paladin rules, official D&D Beyond Basic Rules class text |
+| Warlock expanded patron list | The patron adds spells to the Warlock spell list for the character when learning Warlock spells; this is not the same as an automatically prepared grant | PHB 2014 Warlock rules, official D&D Beyond Basic Rules class text |
+| Druid Circle of the Land circle spells | Access occurs at the listed Druid levels; spells are always prepared and count as Druid spells even when absent from the base Druid list | PHB 2014 Druid rules, official D&D Beyond class/subclass text |
+
+Relevant official reference:
+- `https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes`
+- `https://www.dndbeyond.com/sources/dnd/sae/players-handbook-2014`
+
+### Registry and evidence boundary
+
+The current feature registry contains 14 level-0 feature routes. It is not yet the production registry for 417 higher-level spells. The next research pass must enumerate every relevant source table, identify acquisition levels and resulting spell-class identity, then validate each spell against the exact subclass list or fixed/always-prepared row. Kanguen subclass fields remain leads, not authority. Race and feat routes must be audited independently from their 2014 source text.
+
+No level 1–9 feature access was inferred from missing Kanguen rows, and no speculative access entries were added in this iteration.
