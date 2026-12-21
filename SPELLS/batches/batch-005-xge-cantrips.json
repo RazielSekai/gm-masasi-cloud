@@ -505,16 +505,6 @@
           "blob_sha": null
         },
         {
-          "source_id": "xge_spell_lists_primary_rule",
-          "book": "Xanathar's Guide to Everything (2017)",
-          "page": 150,
-          "url": "https://www.dndbeyond.com/sources/dnd/xgte",
-          "source_version": "2014 XGE printed spell lists, p. 150",
-          "verified": true,
-          "role": "primary_rule",
-          "blob_sha": null
-        },
-        {
           "source_id": "kanguen_control_flames_translation",
           "book": "Kanguen 5eTürkçe — Xanathar's Guide to Everything",
           "page": 152,
@@ -532,6 +522,16 @@
           "source_version": "Wizards of the Coast XGtE Errata v1.0 (2020); bu büyüler için özel değişiklik bulunmadı",
           "verified": true,
           "role": "errata",
+          "blob_sha": null
+        },
+        {
+          "source_id": "xge_spell_lists_primary_rule",
+          "book": "Xanathar's Guide to Everything (2017)",
+          "page": 150,
+          "url": "https://www.dndbeyond.com/sources/dnd/xgte",
+          "source_version": "2014 XGE printed spell lists, p. 150",
+          "verified": true,
+          "role": "primary_rule",
           "blob_sha": null
         }
       ],
@@ -565,9 +565,9 @@
           "field": null,
           "source_ids": [
             "xge_control_flames_primary_rule",
-            "xge_spell_lists_primary_rule",
             "kanguen_control_flames_translation",
-            "xge_control_flames_errata_review"
+            "xge_control_flames_errata_review",
+            "xge_spell_lists_primary_rule"
           ]
         },
         {
@@ -1117,16 +1117,6 @@
           "blob_sha": null
         },
         {
-          "source_id": "xge_spell_lists_primary_rule",
-          "book": "Xanathar's Guide to Everything (2017)",
-          "page": 150,
-          "url": "https://www.dndbeyond.com/sources/dnd/xgte",
-          "source_version": "2014 XGE printed spell lists, p. 150",
-          "verified": true,
-          "role": "primary_rule",
-          "blob_sha": null
-        },
-        {
           "source_id": "kanguen_create_bonfire_translation",
           "book": "Kanguen 5eTürkçe — Xanathar's Guide to Everything",
           "page": 152,
@@ -1144,6 +1134,16 @@
           "source_version": "Wizards of the Coast XGtE Errata v1.0 (2020); bu büyüler için özel değişiklik bulunmadı",
           "verified": true,
           "role": "errata",
+          "blob_sha": null
+        },
+        {
+          "source_id": "xge_spell_lists_primary_rule",
+          "book": "Xanathar's Guide to Everything (2017)",
+          "page": 150,
+          "url": "https://www.dndbeyond.com/sources/dnd/xgte",
+          "source_version": "2014 XGE printed spell lists, p. 150",
+          "verified": true,
+          "role": "primary_rule",
           "blob_sha": null
         }
       ],
@@ -1177,9 +1177,9 @@
           "field": null,
           "source_ids": [
             "xge_create_bonfire_primary_rule",
-            "xge_spell_lists_primary_rule",
             "kanguen_create_bonfire_translation",
-            "xge_create_bonfire_errata_review"
+            "xge_create_bonfire_errata_review",
+            "xge_spell_lists_primary_rule"
           ]
         },
         {
@@ -1580,16 +1580,6 @@
           "blob_sha": null
         },
         {
-          "source_id": "xge_spell_lists_primary_rule",
-          "book": "Xanathar's Guide to Everything (2017)",
-          "page": 150,
-          "url": "https://www.dndbeyond.com/sources/dnd/xgte",
-          "source_version": "2014 XGE printed spell lists, p. 150",
-          "verified": true,
-          "role": "primary_rule",
-          "blob_sha": null
-        },
-        {
           "source_id": "kanguen_frostbite_translation",
           "book": "Kanguen 5eTürkçe — Xanathar's Guide to Everything",
           "page": 156,
@@ -1607,6 +1597,16 @@
           "source_version": "Wizards of the Coast XGtE Errata v1.0 (2020); bu büyüler için özel değişiklik bulunmadı",
           "verified": true,
           "role": "errata",
+          "blob_sha": null
+        },
+        {
+          "source_id": "xge_spell_lists_primary_rule",
+          "book": "Xanathar's Guide to Everything (2017)",
+          "page": 150,
+          "url": "https://www.dndbeyond.com/sources/dnd/xgte",
+          "source_version": "2014 XGE printed spell lists, p. 150",
+          "verified": true,
+          "role": "primary_rule",
           "blob_sha": null
         }
       ],
@@ -1640,9 +1640,9 @@
           "field": null,
           "source_ids": [
             "xge_frostbite_primary_rule",
-            "xge_spell_lists_primary_rule",
             "kanguen_frostbite_translation",
-            "xge_frostbite_errata_review"
+            "xge_frostbite_errata_review",
+            "xge_spell_lists_primary_rule"
           ]
         },
         {
@@ -2073,16 +2073,6 @@
           "blob_sha": null
         },
         {
-          "source_id": "xge_spell_lists_primary_rule",
-          "book": "Xanathar's Guide to Everything (2017)",
-          "page": 150,
-          "url": "https://www.dndbeyond.com/sources/dnd/xgte",
-          "source_version": "2014 XGE printed spell lists, p. 150",
-          "verified": true,
-          "role": "primary_rule",
-          "blob_sha": null
-        },
-        {
           "source_id": "kanguen_gust_translation",
           "book": "Kanguen 5eTürkçe — Xanathar's Guide to Everything",
           "page": 157,
@@ -2100,6 +2090,16 @@
           "source_version": "Wizards of the Coast XGtE Errata v1.0 (2020); bu büyüler için özel değişiklik bulunmadı",
           "verified": true,
           "role": "errata",
+          "blob_sha": null
+        },
+        {
+          "source_id": "xge_spell_lists_primary_rule",
+          "book": "Xanathar's Guide to Everything (2017)",
+          "page": 150,
+          "url": "https://www.dndbeyond.com/sources/dnd/xgte",
+          "source_version": "2014 XGE printed spell lists, p. 150",
+          "verified": true,
+          "role": "primary_rule",
           "blob_sha": null
         }
       ],
@@ -2133,9 +2133,9 @@
           "field": null,
           "source_ids": [
             "xge_gust_primary_rule",
-            "xge_spell_lists_primary_rule",
             "kanguen_gust_translation",
-            "xge_gust_errata_review"
+            "xge_gust_errata_review",
+            "xge_spell_lists_primary_rule"
           ]
         },
         {
@@ -2545,16 +2545,6 @@
           "blob_sha": null
         },
         {
-          "source_id": "xge_spell_lists_primary_rule",
-          "book": "Xanathar's Guide to Everything (2017)",
-          "page": 150,
-          "url": "https://www.dndbeyond.com/sources/dnd/xgte",
-          "source_version": "2014 XGE printed spell lists, p. 150",
-          "verified": true,
-          "role": "primary_rule",
-          "blob_sha": null
-        },
-        {
           "source_id": "kanguen_infestation_translation",
           "book": "Kanguen 5eTürkçe — Xanathar's Guide to Everything",
           "page": 158,
@@ -2572,6 +2562,16 @@
           "source_version": "Wizards of the Coast XGtE Errata v1.0 (2020); bu büyüler için özel değişiklik bulunmadı",
           "verified": true,
           "role": "errata",
+          "blob_sha": null
+        },
+        {
+          "source_id": "xge_spell_lists_primary_rule",
+          "book": "Xanathar's Guide to Everything (2017)",
+          "page": 150,
+          "url": "https://www.dndbeyond.com/sources/dnd/xgte",
+          "source_version": "2014 XGE printed spell lists, p. 150",
+          "verified": true,
+          "role": "primary_rule",
           "blob_sha": null
         }
       ],
@@ -2605,9 +2605,9 @@
           "field": null,
           "source_ids": [
             "xge_infestation_primary_rule",
-            "xge_spell_lists_primary_rule",
             "kanguen_infestation_translation",
-            "xge_infestation_errata_review"
+            "xge_infestation_errata_review",
+            "xge_spell_lists_primary_rule"
           ]
         },
         {
@@ -2987,16 +2987,6 @@
           "blob_sha": null
         },
         {
-          "source_id": "xge_spell_lists_primary_rule",
-          "book": "Xanathar's Guide to Everything (2017)",
-          "page": 150,
-          "url": "https://www.dndbeyond.com/sources/dnd/xgte",
-          "source_version": "2014 XGE printed spell lists, p. 150",
-          "verified": true,
-          "role": "primary_rule",
-          "blob_sha": null
-        },
-        {
           "source_id": "kanguen_magic_stone_translation",
           "book": "Kanguen 5eTürkçe — Xanathar's Guide to Everything",
           "page": 160,
@@ -3014,6 +3004,16 @@
           "source_version": "Wizards of the Coast XGtE Errata v1.0 (2020); bu büyüler için özel değişiklik bulunmadı",
           "verified": true,
           "role": "errata",
+          "blob_sha": null
+        },
+        {
+          "source_id": "xge_spell_lists_primary_rule",
+          "book": "Xanathar's Guide to Everything (2017)",
+          "page": 150,
+          "url": "https://www.dndbeyond.com/sources/dnd/xgte",
+          "source_version": "2014 XGE printed spell lists, p. 150",
+          "verified": true,
+          "role": "primary_rule",
           "blob_sha": null
         }
       ],
@@ -3047,9 +3047,9 @@
           "field": null,
           "source_ids": [
             "xge_magic_stone_primary_rule",
-            "xge_spell_lists_primary_rule",
             "kanguen_magic_stone_translation",
-            "xge_magic_stone_errata_review"
+            "xge_magic_stone_errata_review",
+            "xge_spell_lists_primary_rule"
           ]
         },
         {
