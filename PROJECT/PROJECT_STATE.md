@@ -55,9 +55,9 @@ The inspected HTML artefact is from the user's Library and is not a tracked file
 
 ## 5. Canonical production batches
 
-Batch 001 contains 9 PHB cantrips, Batch 002 adds 6, Batch 003 adds 7 and Batch 004 completes the remaining 5 PHB cantrips. The PHB 2014 cantrip set is therefore complete at 27/27. Across the current PHB/XGE/SCAG index, canonical cantrip coverage is 33/43; 10 XGE/SCAG cantrips remain (6 XGE + 4 SCAG).
+Batch 001 contains 9 PHB cantrips, Batch 002 adds 6, Batch 003 adds 7 and Batch 004 completes the remaining 5 PHB cantrips. The PHB 2014 cantrip set is therefore complete at 27/27. Across the current PHB/XGE/SCAG index, canonical cantrip coverage is 39/43; four SCAG cantrips remain. All 16 XGE cantrips in the indexed source scope are canonicalized.
 
-Batch files: `SPELLS/batches/batch-001-phb-cantrips.json`, `batch-002-phb-cantrips.json`, `batch-003-phb-cantrips.json`, `batch-004-phb-cantrips.json`, and `batch-005-xge-cantrips.json`. Every record has exactly 20 top-level fields, typed effects and a one-to-one automation row per effect. Batch 004 adds Minor Illusion, Prestidigitation, Thaumaturgy, Thorn Whip and True Strike. Acid Splash remains excluded from Spell Sniper because it uses a Dexterity saving throw rather than a spell attack. Thorn Whip is correctly eligible because it uses a typed melee spell attack.
+Batch files: `SPELLS/batches/batch-001-phb-cantrips.json`, `batch-002-phb-cantrips.json`, `batch-003-phb-cantrips.json`, `batch-004-phb-cantrips.json`, `batch-005-xge-cantrips.json`, and `batch-006-xge-cantrips.json`. Every record has exactly 20 top-level fields, typed effects and a one-to-one automation row per effect. Batch 004 adds Minor Illusion, Prestidigitation, Thaumaturgy, Thorn Whip and True Strike. Acid Splash remains excluded from Spell Sniper because it uses a Dexterity saving throw rather than a spell attack. Thorn Whip is correctly eligible because it uses a typed melee spell attack.
 
 ## 6. Test results
 
@@ -110,7 +110,7 @@ CI correction history:
 - The 14-entry feature registry is not exhaustive for levels 1–9; audit expanded/always-prepared subclass routes, racial access and feat routes.
 - 460 inventory rows have legacy metadata but no canonical effects/automation, except the 27 cantrip records in batches 001–004.
 - Kanguen higher-level text exists on 138 records; 262 records have one or more legacy mechanic tags. Those tags are not normalized mechanics.
-- Next work: complete the remaining 10 XGE/SCAG cantrips while level 1–9 subclass expanded lists, always-prepared grants, racial routes and feat routes are audited against 2014 primary sources.
+- Next work: complete the remaining 4 SCAG cantrips while level 1–9 subclass expanded lists, always-prepared grants, racial routes and feat routes are audited against 2014 primary sources.
 - App adapter/runtime integration tests remain with Main Developer.
 - PR #2 remains open, draft and unmerged.
 
@@ -143,3 +143,48 @@ Cantrip access entries link to the existing 2014 feature registry: Eldritch Knig
 - Level 1–9 direct class-level access matrix: 417/417 PASS.
 
 The 417/417 result remains limited to direct class-list/single-class progression consistency. It is not a completed subclass expanded-list, always-prepared, racial, or feat access audit.
+
+
+## Batch 005 semantic correction and Batch 006 XGE cantrip completion (2026-12-21)
+
+### Batch 005 correction
+
+Correction commit: `75f27ed7a7d87b55b30d5f8c31f77442c62925b3`.
+
+Gust now expresses the 5-foot creature push and 10-foot object push as maximum distances, and permits an object weighing exactly 5 pounds. Per-effect automation was corrected for Control Flames, Create Bonfire, Frostbite, Gust, Infestation and Magic Stone. The Magic Stone cast-time enchantment remains a `spell_cast` effect; later pebble hit/miss consumption remains in separate `attack_resolved` effects.
+
+- Canonical #50710735324: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50710735324
+- Access schema #50710735351: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50710735351
+- Both SUCCESS on the correction SHA.
+- Batch 005 targeted semantic negative mutations: 8/8 rejected.
+
+### Batch 006
+
+File: `SPELLS/batches/batch-006-xge-cantrips.json`
+
+- Mold Earth — XGE p.162
+- Primal Savagery — XGE p.163
+- Shape Water — XGE p.164
+- Thunderclap — XGE p.168
+- Toll the Dead — XGE p.169
+- Word of Radiance — XGE p.171
+
+All six records use schema 1.2.0, exactly 20 canonical fields and a complete field-status map. XGE spell text, XGE spell-list locator p.150, Kanguen 5eTürkçe 1.44.0 translation and XGE errata review are separate sources. Each effect has one linked effect-specific automation entry.
+
+Toll the Dead also has the Death Domain Reaper cantrip-choice route (DMG 2014 p.96): its eligible school is Necromancy and the route can select from any class list. The feature registry deliberately leaves resulting spell-class identity unresolved. No Cleric spell identity or casting ability has been inferred.
+
+**Final Batch 006-tested SHA:** `1a0480a4c17f594fe91b3d61f3ffe4b3016ef92e`
+- Canonical #50711041941: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50711041941 — SUCCESS.
+- Access schema #50711041953: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50711041953 — SUCCESS.
+
+Results on that SHA:
+- Batches 001–006 JSON Schema: 9/9, 6/6, 7/7, 5/5, 6/6, 6/6 PASS.
+- Exact 20-field + field-status maps: 39/39 PASS.
+- Cross-record feature filters, shared negative mutations 5/5, and effects/automation parity: PASS.
+- Mechanics vectors: Batch 001 9/9, 002 6/6, 003 7/7, 004 5/5, 005 6/6, 006 6/6 PASS.
+- Batch 005 targeted negatives 8/8; Batch 006 targeted negatives 7/7 at this tested SHA.
+- Direct class-list/single-class level matrix 417/417 PASS.
+
+The broader upper-level feature access audit remains incomplete. The direct 417/417 matrix is not a claim that subclass expanded lists, always-prepared grants, racial grants and feat routes are fully enumerated.
+
+Overall cantrip progress is **39/43**. PHB 27/27 and XGE 16/16 are complete within the current indexed source scope; **four SCAG cantrips remain**.

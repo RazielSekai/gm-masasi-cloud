@@ -129,3 +129,27 @@ Batch 005 Actions:
 - Canonical: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50708369069
 - Access schema: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50708369067
 - Tested commit: `0e2d92df0ec9ee7d87e62e56fd53f03d59e11cb4`
+
+---
+
+## Batch 005 repair and Batch 006 XGE cantrip access iteration
+
+Batch 005 corrected commit `75f27ed7a7d87b55b30d5f8c31f77442c62925b3`:
+- Gust: max-distance, not exact forced movement; object weight includes exactly 5 pounds.
+- Effect-level automation rewrites remove fake save/attack/level inputs and separate Magic Stone creation from subsequent hit/miss events.
+- Targeted Batch 005 semantic negatives: 8/8 rejected.
+- Canonical: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50710735324
+- Access schema: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50710735351
+- Both passed.
+
+Batch 006 contains Mold Earth p.162, Primal Savagery p.163, Shape Water p.164, Thunderclap p.168, Toll the Dead p.169, and Word of Radiance p.171. All six records have 20 fields, field-status maps, sourced access entries, typed effects and per-effect automation.
+
+Toll the Dead qualifies for Death Domain Reaper (DMG 2014 p.96): any class list, Necromancy only. The registry's resulting spell-class identity remains unresolved; the per-spell route does not fabricate Cleric identity/casting ability. This DMG rule is explicitly sourced as a feature-access exception to the PHB/XGE/SCAG cantrip index perimeter.
+
+Batch006 final passing test SHA: `1a0480a4c17f594fe91b3d61f3ffe4b3016ef92e`.
+- Canonical workflow #50711041941: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50711041941
+- Access schema workflow #50711041953: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50711041953
+- Both succeeded; all six batch schema/mechanics/access checks passed.
+- Cross-record feature filters, effects/automation parity, negative tests, and 417/417 direct class-level matrix passed. The 417/417 result is not the full feature access catalogue.
+
+Cantrip progress now 39/43; four SCAG cantrips remain. The broader levels 1–9 expanded lists, always-prepared, racial and feat access workstreams are still in progress.

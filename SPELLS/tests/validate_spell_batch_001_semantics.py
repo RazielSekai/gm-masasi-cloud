@@ -361,6 +361,8 @@ def assert_mold_earth_semantics(spell):
     assert dig["details"]["damage_capable"] is False
     assert all(e.get("duration",{}).get("unit")=="hour" for e in spell["effects"][1:])
     assert all(e["details"]["maximum_simultaneous_noninstantaneous_effects"]==2 for e in spell["effects"][1:])
+    assert "target_is_loose_earth" in automation_by_id(spell,"mold_earth_excavate_loose_earth")["required_inputs"]
+    assert "current_terrain_difficulty" in automation_by_id(spell,"mold_earth_toggle_terrain_difficulty")["required_inputs"]
 def assert_primal_savagery_semantics(spell):
     e=spell["effects"][0]
     assert spell["range"]["kind"]=="self"
@@ -369,6 +371,9 @@ def assert_primal_savagery_semantics(spell):
     assert e["damage"]["type"]=="acid" and e["damage"]["on_hit"] is True
     assert e["damage"]["dice"]=="1d10" and [x["at_level"] for x in e["damage"]["per_character_level"]]==[5,11,17]
     assert "feat.spell_sniper_2014" in {a["feature_id"] for a in spell["access"] if a.get("feature_id")}
+    pa=automation_by_id(spell,e["effect_id"])
+    assert "spell_attack_roll" in pa["required_inputs"] and "caster_total_character_level" in pa["required_inputs"]
+    assert not ({"saving_throw_result","target_constitution_save_result"} & set(pa["required_inputs"]))
 def assert_shape_water_semantics(spell):
     assert spell["range"]["distance"]==30 and len(spell["effects"])==4
     move=effect_by_id(spell,"shape_water_move_water_flow")
@@ -378,6 +383,8 @@ def assert_shape_water_semantics(spell):
     assert freeze["details"]["requires_zero_creatures_in_water"] is True
     assert freeze["duration"]["amount"]==1 and freeze["duration"]["unit"]=="hour"
     assert all(e["details"]["maximum_simultaneous_noninstantaneous_effects"]==2 for e in spell["effects"])
+    assert "creature_count_in_water" in automation_by_id(spell,freeze["effect_id"])["required_inputs"]
+    assert "path_distance_up_to_5_feet" in automation_by_id(spell,move["effect_id"])["required_inputs"]
 def assert_thunderclap_semantics(spell):
     e=spell["effects"][0]
     assert spell["range"]["distance"]==5
@@ -385,6 +392,10 @@ def assert_thunderclap_semantics(spell):
     assert e["details"]["caster_excluded"] is True
     assert e["details"]["sound_audible_up_to_feet"]==100
     assert e["damage"]["per_character_level"]==[{"at_level":5,"dice":"2d6"},{"at_level":11,"dice":"3d6"},{"at_level":17,"dice":"4d6"}]
+    ta=automation_by_id(spell,e["effect_id"])
+    assert "caster_creature_id" in ta["required_inputs"]
+    assert "each_creature_constitution_save_result" in ta["required_inputs"]
+    assert "caster_total_character_level" in ta["required_inputs"]
 def assert_toll_the_dead_semantics(spell):
     full=effect_by_id(spell,"toll_the_dead_full_hp_wisdom_save_necrotic_damage")
     injured=effect_by_id(spell,"toll_the_dead_missing_hp_wisdom_save_necrotic_damage")
@@ -394,6 +405,11 @@ def assert_toll_the_dead_semantics(spell):
     assert injured["details"]["target_hp_condition"]=="current_hp_below_max_hp"
     assert full["damage"]["per_character_level"]==[{"at_level":5,"dice":"2d8"},{"at_level":11,"dice":"3d8"},{"at_level":17,"dice":"4d8"}]
     assert injured["damage"]["per_character_level"]==[{"at_level":5,"dice":"2d12"},{"at_level":11,"dice":"3d12"},{"at_level":17,"dice":"4d12"}]
+    access=next(a for a in spell["access"] if a.get("feature_id")=="cleric.death_domain.reaper")
+    assert access["source"]=="DMG" and access["level"]==1 and access["eligible_list_mode"]=="any_class_list"
+    assert access["eligible_list_class_ids"]==[]
+    assert any(s["source_id"]=="dmg_death_domain_reaper" and s["page"]==96 for s in spell["sources"])
+    assert all("target_current_hit_points" in automation_by_id(spell,e["effect_id"])["required_inputs"] for e in [full,injured])
 def assert_word_of_radiance_semantics(spell):
     e=spell["effects"][0]
     assert spell["components"]["verbal"] is True and spell["components"]["somatic"] is False and spell["components"]["material"] is True
@@ -401,6 +417,9 @@ def assert_word_of_radiance_semantics(spell):
     assert e["save"]["ability"]=="constitution" and e["damage"]["type"]=="radiant"
     assert e["details"]["targets_chosen_by_caster"] is True and e["details"]["targets_must_be_visible"] is True
     assert spell["range"]["distance"]==5
+    wa=automation_by_id(spell,e["effect_id"])
+    assert "selected_visible_creature_ids_within_5_feet" in wa["required_inputs"]
+    assert "each_selected_creature_constitution_save_result" in wa["required_inputs"]
 def validate_006(spell):
     {"mold_earth":assert_mold_earth_semantics,
      "primal_savagery":assert_primal_savagery_semantics,
@@ -420,6 +439,7 @@ must_reject("Primal Savagery becomes ineligible for Spell Sniper",assert_primal_
 must_reject("Shape Water freezes water containing a creature",assert_shape_water_semantics,(b006["shape_water"],lambda x:effect_by_id(x,"shape_water_freeze_water")["details"].update(requires_zero_creatures_in_water=False)))
 must_reject("Thunderclap treats sound range as spell range",assert_thunderclap_semantics,(b006["thunderclap"],lambda x:x["range"].update(distance=100)))
 must_reject("Toll the Dead uses same damage die for all HP states",assert_toll_the_dead_semantics,(b006["toll_the_dead"],lambda x:effect_by_id(x,"toll_the_dead_missing_hp_wisdom_save_necrotic_damage")["damage"].update(dice="1d8")))
+must_reject("Toll the Dead omits Death Domain Reaper route",assert_toll_the_dead_semantics,(b006["toll_the_dead"],lambda x:x["access"].__setitem__(slice(None),[a for a in x["access"] if a.get("feature_id")!="cleric.death_domain.reaper"])))
 must_reject("Word of Radiance omits visible selected targets",assert_word_of_radiance_semantics,(b006["word_of_radiance"],lambda x:effect_by_id(x,"word_of_radiance_selected_creatures_constitution_save_radiant_damage")["details"].update(targets_must_be_visible=False)))
 print("Batch 006 mechanics/access vectors: 6/6 PASS")
-print("Batch 006 semantic negative mutations rejected: 7/7 PASS")
+print("Batch 006 semantic negative mutations rejected: 8/8 PASS")
