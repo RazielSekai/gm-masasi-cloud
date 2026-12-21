@@ -634,7 +634,7 @@
       },
       "concentration": true,
       "ritual": false,
-      "description": "Menzil içinde görebildiğin zeminde 5 fitlik bir küpü dolduran sihirli bir kamp ateşi yaratırsın. Ateş oluştuğunda alanında bulunan yaratıklar Çeviklik kurtarma atışı yapar; başarısız olanlar 1d8 ateş hasarı alır. Bir yaratık bir turda alana ilk kez girdiğinde veya turunu alanda bitirdiğinde de kurtarma atışı yapar. Hasar karakter seviyen 5, 11 ve 17 olduğunda sırasıyla 2d8, 3d8 ve 4d8 olur.",
+      "description": "Menzil içinde görebildiğin zeminde 5 fitlik bir küpü dolduran sihirli bir kamp ateşi yaratırsın. Ateş oluştuğunda alanında bulunan yaratıklar Çeviklik kurtarma atışı yapar; başarısız olanlar 1d8 ateş hasarı alır. Bir yaratık bir turda alana ilk kez girdiğinde veya turunu alanda bitirdiğinde de kurtarma atışı yapar. Hasar karakter seviyen 5, 11 ve 17 olduğunda sırasıyla 2d8, 3d8 ve 4d8 olur. Kamp ateşi, alanındaki giyilmeyen veya taşınmayan yanıcı nesneleri tutuşturur.",
       "higher_levels": null,
       "access": [
         {
@@ -1057,6 +1057,77 @@
             ],
             "area_side_feet": 5
           }
+        },
+        {
+          "effect_id": "create_bonfire_ignite_flammable_objects_in_area",
+          "kind": "object_ignition",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": {
+              "event_type": "duration_expired",
+              "actor_role": "caster",
+              "display_text": "Konsantrasyon sona erdiğinde veya bir dakika geçtiğinde kamp ateşi etkisi sona erer."
+            },
+            "consume_on_trigger": false,
+            "display_text": "Kamp ateşi etkin olduğu sürece 5 fitlik küp içindeki yanıcı nesneleri denetler; giyilmeyen veya taşınmayan yanıcı nesneleri tutuşturur."
+          },
+          "target": {
+            "entity_type": "object",
+            "role": "affected_object",
+            "count": null,
+            "range": {
+              "kind": "point",
+              "distance": 60,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": {
+              "kind": "special",
+              "distance": null,
+              "unit": null,
+              "shape": null,
+              "area_size": null,
+              "special_text": "Kamp ateşinin kapladığı 5 fitlik küp"
+            },
+            "display_text": "60 fit içindeki kamp ateşinin 5 fitlik küpünde bulunan, giyilmeyen veya taşınmayan yanıcı nesneler."
+          },
+          "trigger_text": null,
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "minute",
+            "ends_when": [
+              "Konsantrasyon sona erdiğinde veya bir dakika geçtiğinde."
+            ],
+            "special_text": null
+          },
+          "constraints": [
+            "Yalnızca kamp ateşinin 5 fitlik küpü içindeki yanıcı nesneler tutuşturulur.",
+            "Giyilen veya taşınan nesneler tutuşturulmaz.",
+            "Nesne yanıcılığı bilinmiyorsa GM değerlendirmesi gerekir."
+          ],
+          "details": {
+            "ignites_flammable_objects": true,
+            "objects_must_be_inside_bonfire_area": true,
+            "excludes_worn_objects": true,
+            "excludes_carried_objects": true,
+            "duration_tracks_bonfire_concentration": true,
+            "check_current_objects_and_objects_entering_while_active": true
+          }
         }
       ],
       "automation": [
@@ -1117,6 +1188,30 @@
           ],
           "manual_steps": [],
           "reason": "Tur sonu dalı alan üyeliğini, kurtarma sonucunu ve hasar ölçeklemesini gerektirir."
+        },
+        {
+          "effect_id": "create_bonfire_ignite_flammable_objects_in_area",
+          "tier": "B",
+          "automated_steps": [
+            "Kamp ateşi etkin olduğu sırada 5 fitlik küp içindeki mevcut nesneleri ve alana sonradan giren nesneleri belirle.",
+            "Her nesnenin yanıcı olup olmadığını kontrol et; giyilen veya taşınan nesneleri kapsam dışı bırak.",
+            "Koşulları sağlayan her nesne için tutuşma durumunu uygula.",
+            "Konsantrasyon sona erdiğinde veya 1 dakika dolduğunda alan izlemeyi durdur."
+          ],
+          "required_inputs": [
+            "bonfire_area_id",
+            "object_ids_in_area_at_cast",
+            "objects_entering_area_while_bonfire_active",
+            "object_is_flammable",
+            "object_is_worn",
+            "object_is_carried",
+            "concentration_state",
+            "elapsed_duration"
+          ],
+          "manual_steps": [
+            "Nesnenin yanıcılığı veya giyilme/taşınma durumu nesne verisinde belirsizse GM karar verir."
+          ],
+          "reason": "Birincil XGE metni, alandaki giyilmeyen/taşınmayan yanıcı nesnelerin ateş alacağını belirtir; nesne nitelikleri açık girdilerle çözümlenir."
         }
       ],
       "sources": [
@@ -1203,6 +1298,15 @@
           "source_ids": [
             "xge_create_bonfire_primary_rule",
             "xge_create_bonfire_errata_review"
+          ]
+        },
+        {
+          "kind": "source_conflict",
+          "text": "Kanguen 5eTürkçe 1.44.0 çeviri kaydı bu cümleyi içermese de 2014 XGE p.152 birincil büyü metni kamp ateşinin alandaki giyilmeyen veya taşınmayan yanıcı nesneleri tutuşturduğunu açıkça belirtir. Birincil kural esas alınarak ayrı object_ignition effect'i canonical kayda eklendi.",
+          "field": "effects",
+          "source_ids": [
+            "xge_create_bonfire_primary_rule",
+            "kanguen_create_bonfire_translation"
           ]
         }
       ]
