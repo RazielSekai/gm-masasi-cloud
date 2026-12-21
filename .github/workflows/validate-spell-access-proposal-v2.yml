@@ -26,3 +26,5 @@ jobs:
         run: python SPELLS/tests/validate_json_schema_1_2_0.py
       - name: Run custom access semantics tests
         run: python SPELLS/tests/validate_access_semantics_1_2_0.py
+      - name: Validate 72-spell level 1 access preflight filters
+        run: python SPELLS/tests/validate_spell_batch_001_level01_access_preflight.py
