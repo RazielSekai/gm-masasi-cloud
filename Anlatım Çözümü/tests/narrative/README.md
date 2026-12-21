@@ -26,6 +26,18 @@ SQL migration yerel olarak mevcutsa, canlı veritabanına bağlanmadan statik ko
 GM_NARRATIVE_SQL="/mutlak/yol/A16_32_ANLATI_MOTORU_MIGRATION.sql" node --test "Anlatım Çözümü/tests/narrative/audit.cjs"
 ```
 
+## Yeni saf sahne bağlamı denetimi
+
+Sahne Yönetimi Sözleşmesi için yan etkisiz çözümleyici ve sözleşme testleri:
+
+```sh
+node --test "Anlatım Çözümü/tests/narrative/scene-context.test.cjs"
+```
+
+- `scene-context.cjs`: Yalnızca verilen yapılandırılmış girdiyi okur; veritabanına, ağa veya uygulama durumuna yazmaz.
+- `scene-context.test.cjs`: Sahne kimliği, NPC mevcudiyeti, bilgi edinme kanıtı, oyuncu eylemleri ve katılımcı önceliğini denetler.
+- Bu modül henüz A16.33.6 oyun akışına bağlanmamıştır. Testlerin geçmesi entegrasyonun veya canlı dağıtımın tamamlandığı anlamına gelmez.
+
 ## Test sınıfları
 
 - Normal testler: Mevcut kaynakta doğru çalışması beklenen davranışları doğrular.
