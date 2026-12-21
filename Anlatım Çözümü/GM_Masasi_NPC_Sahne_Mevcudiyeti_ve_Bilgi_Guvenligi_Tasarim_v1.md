@@ -47,9 +47,9 @@ Aşağıdaki dosyaları çalışma dalı ve ana dal üzerinden okuyabildim:
 
 ### 2.2 Kaynak sınırı
 
-Bağımsız denetim raporu A16.32 SQL migration'ını yerel bir kaynak kopyası olarak incelemiş ve ilgili davranışları raporlamış. Ancak A16_32_ANLATI_MOTORU_MIGRATION.sql dosyasını bu turda main dalında belirtilen kök yolda bulamadım. A16.33.5 kaynak HTML'si de Anlatım Çözümü klasöründe bulunamadı.
+A16_32_ANLATI_MOTORU_MIGRATION.sql dosyası main dalında bulunmuyor; ancak ChatGPT Kütüphanesindeki asıl dosyayı bu inceleme sırasında bulup doğrudan okudum. A16.33.5 kaynak HTML'si ise GitHub main dalındaki Anlatım Çözümü klasöründe bulunamadı.
 
-Bu nedenle SQL tarafındaki aşağıdaki değerlendirmeler, bağımsız denetim raporunda aktarılan kod bulgularına dayanıyor. SQL kaynak dosyası yeniden erişilebilir olduğunda her satır ve fonksiyon tekrar doğrulanmalı. Canlı veritabanındaki fonksiyon tanımları ve dağıtım durumu bu incelemede doğrulanmadı.
+Aşağıdaki SQL bulguları artık yalnızca bağımsız denetim raporuna dayanmıyor; Kütüphanedeki A16.32 migration metninden de doğrulandı. Bununla birlikte bu, migration'ın Supabase üzerinde çalıştırıldığını veya canlı fonksiyonların bu dosyayla aynı olduğunu kanıtlamaz. Canlı şema ve dağıtım durumu hâlâ doğrulanmadı.
 
 ### 2.3 Test düzeneği hakkında düzeltme
 
@@ -92,7 +92,20 @@ compactNarrativeContextV1:
 
 Atlanan bir referansın aktarım dışında kalması, o bilginin NPC tarafından bilinmediği anlamına gelmez. “Listede görünmüyor” ile “NPC bilmiyor” ayrımı korunmalı.
 
-Bağımsız denetim raporu ayrıca dnd_get_narrative_context_v1 fonksiyonunun aktif sahne NPC/ref durumunu güncellediğini ve NPC bilgi ediniminin serbest anlatı metninde isim, ipucu adı ve öğrenme fiili aradığını bildiriyor. Kaynak SQL yeniden incelenmeden bu bulgular üzerinde uygulama değişikliği yapılmamalı.
+A16.32 SQL'de dnd_get_narrative_context_v1 için doğrudan doğrulananlar:
+- RPC, p_npc_ids listesinin en fazla sekiz kayıt olmasını ve tekrar içermemesini kontrol ediyor.
+- Her NPC kimliğinin odanın Külliyatı veya gm_memory.npcs listesinde bulunmasını doğruluyor. Bu, NPC'nin fiziksel olarak sahnede bulunduğunu doğrulamıyor.
+- v_fact_refs değerini gm_memory.clues içindeki tüm ipucu kimliklerinden oluşturuyor; sahneye özel bir filtre görünmüyor.
+- RPC, narrative_session_state satırına active_scene_npc_ids ve active_scene_fact_refs yazarak kalıcı durumu değiştiriyor. Bu nedenle fonksiyon salt okunur değil; farklı sekmelerin bağlam çağrıları aynı oda satırını birbirinin üzerine yazabilir.
+
+A16.32 SQL'de dnd_apply_gm_update_v4 için doğrudan doğrulananlar:
+- ne.state_updates.npc_knowledge_updates öğeleri yalnızca knowledge_npc_id, known_fact_refs, learned_fact_refs ve unaware_fact_refs anahtarlarını kabul ediyor. Öğeye kaynak olay kimliği, mesaj alıcısı veya tanıklık kanıtı ekleyen bir alan mevcut değil.
+- Öğedeki NPC'nin narrative_session_state.active_scene_npc_ids listesinde bulunması isteniyor. Ancak bu liste yukarıdaki bağlam RPC'si tarafından son çağrıya göre yazılıyor.
+- learned_fact_refs öğelerinin active_scene_fact_refs içinde bulunması isteniyor; fakat bu liste o anki sahneye özgü değil, gm_memory içindeki bütün ipuçlarından oluşuyor.
+- Her learned_fact_ref için NPC adı ve ipucu başlığı v_reply_lower yanıtının herhangi bir yerinde aranıyor; öğrenme/duyma/görme fiili de yine yanıtın tamamında aranıyor. Bu eşleşmeler aynı olay, aynı cümle veya aynı alıcı bağlamı içinde olmak zorunda değil.
+- Sunucu known_fact_refs listesindeki kayıtların ya NPC'nin eski bildikleri ya da aynı öğedeki learned_fact_refs içinde olmasını; unaware_fact_refs kayıtlarının da aktif referans listesinde veya eski bilinmeyenlerinde bulunmasını denetliyor. Bu kimlik tutarlılığı kontrolleri yararlı ve korunmalı.
+
+Dolayısıyla risk yalnızca modelin kötü anlatı yazması değil: sahne katılımcısı listesi bağlam çağrıları arasında değişebilir ve öğrenme doğrulaması belirli bir olayın doğru NPC'ye ulaştığını kanıtlamıyor.
 
 ## 4. Temel kavramsal ayrım: NPC mevcudiyeti üç seviyeli olmalı
 
@@ -235,9 +248,11 @@ Bu tablo/alan önerisidir; mevcut şemada karşılığı araştırılmadan eklen
 
 ### 7.4 Bilgi edinme için V1 fail-closed kuralı
 
-Önemli düzeltme: GM_UPDATE_V4 şablonunda zaten yapılandırılmış bir alan bulunuyor: ne.v=2 içindeki state_updates.npc_knowledge_updates. Bu alan bilgi edinme iddiasını learned_fact_refs ile taşımaya elverişli. Ancak yapılandırılmış bir iddia, tek başına kanıt değildir. Mevcut aktarım yönergesi modelden NPC adını, ipucu başlığını ve duyma/öğrenme/görme eylemini anlatının içinde açıkça belirtmesini istiyor. Bağımsız denetim raporunun incelediği SQL tarafı da bu metin parçalarını genel yanıt içinde arıyor. Bu, belirli NPC'nin belirli bilgiyi hangi somut olayla aldığına dair kanıt üretmiyor.
+Önemli düzeltme: GM_UPDATE_V4 şablonunda zaten yapılandırılmış bir alan bulunuyor: ne.v=2 içindeki state_updates.npc_knowledge_updates. Bu alan bilgi edinme iddiasını learned_fact_refs ile taşıyor. Ancak A16.32 SQL'de kabul edilen öğe anahtarları yalnızca knowledge_npc_id, known_fact_refs, learned_fact_refs ve unaware_fact_refs. Belirli mesaj/olay kimliği, alıcı listesi veya tanıklık kanıtı yok.
 
-Dolayısıyla V1'de yeni bir üst seviye V4 alanı icat etmeye gerek yok. Önce mevcut ne.state_updates.npc_knowledge_updates girdisinin SQL doğrulamasında hangi kanıta bağlanabileceği belirlenmeli. Mevcut tur kayıtları, mesaj alıcısı veya tanıklık kaynağı belirli bir NPC/fact_ref eşleşmesini doğrulayamıyorsa bilgi ekleme işlemi reddedilmeli veya GM incelemesine bırakılmalı.
+Sunucu, NPC kimliğini son bağlam çağrısında yazılmış active_scene_npc_ids listesiyle, ipucu kimliğini ise active_scene_fact_refs listesiyle karşılaştırıyor. Fakat active_scene_fact_refs tüm gm_memory.clues kayıtlarından oluşturuluyor. Sonrasında NPC adı ve ipucu başlığı yanıtın herhangi bir yerinde, bir öğrenme fiili de yine yanıtın herhangi bir yerinde aranıyor. Bu nedenle yapılandırılmış bilgi güncelleme iddiası var, ancak iddia belirli bir olayın doğru NPC'ye ulaştığına dair kanıtla bağlanmıyor.
+
+V1'de yeni bir üst seviye V4 alanı icat etmeye gerek yok. Önce mevcut ne.v=2 sözleşmesinin kanıt ihtiyacını nasıl karşılayabileceği tasarlanmalı. Mevcut tur kayıtları belirli bir NPC/fact_ref eşleşmesini doğrulamıyorsa learned_fact_refs otomatik kabul edilmemeli; ilgili bilgi eklemesi reddedilmeli veya GM incelemesine bırakılmalı.
 
 Bu nedenle ilk güvenli sürümde:
 - Serbest anlatı metninden otomatik bilinen ipucu ekleme yapılmamalı.
@@ -264,7 +279,7 @@ Bu yapı mevcut V4'e yeni alan eklemeyi gerektiriyorsa, bu değişiklik ayrı pr
 
 ## 8. Bağlam RPC'si ve eşzamanlılık
 
-Bağımsız denetim raporunda dnd_get_narrative_context_v1 okuma fonksiyonunun aktif sahne NPC/ref durumunu güncellediği bildirilmiş. Bu davranış gerçek migration üzerinde yeniden doğrulanmalı.
+A16.32 migration üzerinde doğrulanan dnd_get_narrative_context_v1, okuma sırasında aynı oda için tek narrative_session_state satırına active_scene_npc_ids ve active_scene_fact_refs yazıyor. Sonraki dnd_apply_gm_update_v4 çağrısı bu oda-geneli son listeye dayanıyor. İki sekmeden farklı NPC listeleriyle bağlam alınırsa son çağrı öncekinin listesini değiştirebilir. Bu gerçek bir statik tasarım riskidir; fiili yarış davranışının izole PostgreSQL ortamında eşzamanlı entegrasyon testiyle gösterilmesi gerekir.
 
 Önerilen sınır:
 - Bağlam okuma işlemi salt okunur olmalı.
@@ -351,8 +366,8 @@ Kod değişikliği yapmadan:
 2. Bu alanları temizleyen veya sahne geçişinde geçersiz kılan fonksiyonları bul.
 3. NPC konum alanlarının semantiğini belirle: şehir, bina, oda veya sahne?
 4. Combat order'ın oda ve karşılaşma yaşam döngüsünü incele.
-5. dnd_get_narrative_context_v1 ve dnd_apply_gm_update_v4 için gerçekten kullanılan SQL tanımlarını bul.
-6. V4 parser ve izin verilen güncelleme alanlarını belgele.
+5. A16.32 kaynağında dnd_get_narrative_context_v1 ve dnd_apply_gm_update_v4 davranışları okundu; canlı Supabase tanımlarıyla aynı olup olmadığı doğrulanmalı.
+6. V4 parser ve izin verilen güncelleme alanlarını belgele; mevcut ne.v=2 sözleşmesini koru.
 7. Kaynakların commit/SHA kimliklerini ve canlı dağıtım durumunu birbirinden ayır.
 
 Bu adım bitmeden boolean mevcudiyet alanlarına güvenilir kaynak muamelesi yapılmamalı.
