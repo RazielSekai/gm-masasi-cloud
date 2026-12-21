@@ -1,0 +1,2152 @@
+{
+  "ruleset": "D&D 5e 2014",
+  "schema_version": "1.2.0",
+  "batch_id": "batch_003_phb_cantrips",
+  "batch_scope": "Üçüncü üretim grubu: Message, Produce Flame, Resistance, Shillelagh, Shocking Grasp, Spare the Dying ve Vicious Mockery. Yalnızca PHB 2014 büyüleri.",
+  "record_count": 7,
+  "source_boundary": [
+    "Player's Handbook (2014)"
+  ],
+  "spells": [
+    {
+      "id": "message",
+      "name_tr": "Mesaj",
+      "name_original": "Message",
+      "level": 0,
+      "school": "transmutation",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "point",
+        "distance": 120,
+        "unit": "feet",
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": true,
+        "somatic": true,
+        "material": true
+      },
+      "material": {
+        "required": true,
+        "description_tr": "Kısa bir bakır tel parçası.",
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "timed",
+        "amount": 1,
+        "unit": "round",
+        "ends_when": [
+          "Bir tur geçer."
+        ],
+        "special_text": null
+      },
+      "concentration": false,
+      "ritual": false,
+      "description": "Menzil içindeki bir yaratığa parmağını doğrultup fısıltıyla mesaj gönderirsin. Mesajı yalnızca hedef duyar; hedef de yalnızca senin duyabileceğin bir fısıltıyla yanıt verebilir. Hedefi tanıyorsan ve engelin arkasında olduğunu biliyorsan büyüyü katı nesnelerin içinden gönderebilirsin. Büyülü sessizlik, 1 fit taş, 1 inç sıradan metal, ince bir kurşun levha veya 3 fit ahşap büyüyü engeller. Mesaj düz bir çizgide ilerlemek zorunda değildir; köşelerden ve açıklıklardan serbestçe geçebilir.",
+      "higher_levels": null,
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Bard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Sorcerer",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Wizard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Fighter",
+          "subclass_id": "eldritch_knight",
+          "feature_id": "fighter.eldritch_knight.spellcasting_cantrips",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Rogue",
+          "subclass_id": "arcane_trickster",
+          "feature_id": "rogue.arcane_trickster.spellcasting_cantrips",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Cleric",
+          "subclass_id": "arcana_domain",
+          "feature_id": "cleric.arcana_domain.arcane_initiate",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 1,
+          "source": "SCAG",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": "warlock.pact_of_the_tome",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "any_class_list",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "race",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "race.high_elf.cantrip",
+          "race_id": "high_elf",
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.magic_initiate_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Bard",
+            "Sorcerer",
+            "Wizard"
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "effect_id": "message_private_whisper_communication",
+          "kind": "communication",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Belirtilen büyü olayı gerçekleştiğinde tetiklenir."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 120,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "120 fit içindeki seçilen yaratık."
+          },
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "round",
+            "ends_when": [],
+            "special_text": null
+          },
+          "constraints": [
+            "Hedef mesajı yalnızca kendisi duyar ve yalnızca büyüyü yapanın duyabileceği şekilde yanıt verebilir.",
+            "Katı nesnenin içinden iletişim için büyüyü yapan hedefi tanımalı ve hedefin engelin arkasında olduğunu bilmelidir."
+          ],
+          "details": {
+            "message_is_whisper": true,
+            "only_target_hears": true,
+            "target_can_reply": true,
+            "only_caster_hears_reply": true,
+            "can_pass_around_corners": true,
+            "can_pass_through_openings": true,
+            "blocked_by": [
+              "Büyülü sessizlik",
+              "1 fit taş",
+              "1 inç sıradan metal",
+              "İnce kurşun levha",
+              "3 fit ahşap"
+            ]
+          },
+          "trigger_text": null
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "message_private_whisper_communication",
+          "tier": "B",
+          "automated_steps": [
+            "120 fit içindeki hedef yaratığı doğrula.",
+            "Mesajı yalnızca hedefe ilet; yanıtı yalnızca büyüyü yapanın duyacağı şekilde aktar.",
+            "Katı engel varsa hedefi tanıma/bilme şartını ve engel malzemesi/kalınlığı eşiklerini kontrol et.",
+            "Köşeleri ve açıklıkları engel olarak değerlendirme."
+          ],
+          "required_inputs": [
+            "target_creature_id",
+            "target_distance_feet",
+            "caster_knows_target",
+            "caster_knows_target_is_beyond_barrier",
+            "barrier_materials_and_thickness",
+            "magical_silence_state",
+            "message_content",
+            "reply_content"
+          ],
+          "manual_steps": [],
+          "reason": "Gerekli oyun durumu verildiğinde etki 2014 kuralına göre deterministik biçimde çözülebilir."
+        }
+      ],
+      "sources": [
+        {
+          "source_id": "phb_message_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": 259,
+          "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spells",
+          "source_version": "2014 Basic Rules spell text, cross-referenced to PHB 2014 page",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_message_translation",
+          "book": "Kanguen 5eTürkçe — Player's Handbook",
+          "page": 259,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+          "source_version": "5eTürkçe 1.44.0",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "770575ed2a44c7d1330b597ca7eebca7b3fb348833b"
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "verified",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "20 alanın durumu PHB 2014 kural metni ve Kanguen 5eTürkçe 1.44.0 çeviri kaydı ayrı kaynak rolleriyle karşılaştırılarak işaretlenmiştir.",
+          "field": null,
+          "source_ids": [
+            "phb_message_primary_rule",
+            "kanguen_message_translation"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "produce_flame",
+      "name_tr": "Alev Üret",
+      "name_original": "Produce Flame",
+      "level": 0,
+      "school": "conjuration",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "self",
+        "distance": null,
+        "unit": null,
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": true,
+        "somatic": true,
+        "material": false
+      },
+      "material": {
+        "required": false,
+        "description_tr": null,
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "timed",
+        "amount": 10,
+        "unit": "minute",
+        "ends_when": [
+          "Alev büyüyü yapanın eylemiyle söndürülür.",
+          "Büyü yeniden yapılır.",
+          "Alev bir yaratığa fırlatılır ve saldırı çözülür."
+        ],
+        "special_text": null
+      },
+      "concentration": false,
+      "ritual": false,
+      "description": "Elinde titreyen bir alev belirir. Alev 10 fit yarıçapında parlak, bunun ötesinde 10 fit daha loş ışık saçar; süre boyunca elinde kalır ve sana veya ekipmanına zarar vermez. Eylemini kullanarak alevi sona erdirebilir ya da büyüyü yeniden yapabilirsin. Büyüyü yaptığın anda veya sonraki turlarından birinde eylemini kullanarak alevi 30 fit içindeki bir yaratığa fırlatabilirsin. Menzilli büyü saldırısı isabet ederse hedef 1d8 ateş hasarı alır; bu saldırı büyüyü sona erdirir. Hasar toplam karakter seviyen 5, 11 ve 17 olduğunda 2d8, 3d8 ve 4d8 olur.",
+      "higher_levels": null,
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Druid",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Druid",
+          "subclass_id": "circle_of_the_land",
+          "feature_id": "druid.circle_of_the_land.bonus_cantrip",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 2,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Druid"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Cleric",
+          "subclass_id": "nature_domain",
+          "feature_id": "cleric.nature_domain.acolyte_of_nature",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 1,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Druid"
+          ]
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": "warlock.pact_of_the_tome",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "any_class_list",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.magic_initiate_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Druid"
+          ]
+        },
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.spell_sniper_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Druid"
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "effect_id": "produce_flame_flame_in_hand",
+          "kind": "light",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Belirtilen büyü olayı gerçekleştiğinde tetiklenir."
+          },
+          "target": {
+            "entity_type": "self",
+            "role": "caster",
+            "count": null,
+            "range": {
+              "kind": "self",
+              "distance": null,
+              "unit": null,
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Büyüyü yapanın elindeki alev."
+          },
+          "duration": {
+            "kind": "timed",
+            "amount": 10,
+            "unit": "minute",
+            "ends_when": [],
+            "special_text": null
+          },
+          "details": {
+            "bright_light_radius_feet": 10,
+            "additional_dim_light_radius_feet": 10,
+            "harms_caster": false,
+            "harms_equipment": false,
+            "can_dismiss_as_action": true,
+            "ends_if_recast": true,
+            "ends_if_hurled": true
+          },
+          "trigger_text": null
+        },
+        {
+          "effect_id": "produce_flame_hurled_spell_attack",
+          "kind": "attack",
+          "trigger": {
+            "event_type": "effect_applied",
+            "actor_role": "caster",
+            "activation": "optional",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": "produce_flame_flame_in_hand",
+            "expires_on": null,
+            "consume_on_trigger": true,
+            "display_text": "Büyüyü yapan alevi fırlatmayı seçtiğinde; bu seçim büyüyü sona erdirir."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 30,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Alevin fırlatıldığı, 30 fit içindeki yaratık."
+          },
+          "attack": {
+            "type": "ranged_spell_attack",
+            "range": 30,
+            "range_unit": "feet",
+            "uses_spell_attack_modifier": true,
+            "ability_override": null,
+            "attacks_per_cast": 1
+          },
+          "damage": {
+            "dice": "1d8",
+            "type": "fire",
+            "per_slot_level": null,
+            "per_character_level": [
+              {
+                "at_level": 5,
+                "dice": "2d8"
+              },
+              {
+                "at_level": 11,
+                "dice": "3d8"
+              },
+              {
+                "at_level": 17,
+                "dice": "4d8"
+              }
+            ],
+            "on_hit": null
+          },
+          "details": {
+            "can_be_used_during_cast_or_as_later_action": true,
+            "ends_spell_on_use": true
+          },
+          "trigger_text": null
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "produce_flame_flame_in_hand",
+          "tier": "B",
+          "automated_steps": [
+            "Büyüyü yapanın elinde alev oluştur.",
+            "Alevin 10 fit parlak ışık ve ek 10 fit loş ışık yaymasını uygula.",
+            "Alevi 10 dakika, eylemle söndürme, yeniden büyü kullanma veya fırlatma olayına kadar sürdür."
+          ],
+          "required_inputs": [
+            "caster_character_id",
+            "caster_position",
+            "dismiss_action_event",
+            "spell_recast_event",
+            "flame_hurled_event"
+          ],
+          "manual_steps": [],
+          "reason": "Gerekli oyun durumu verildiğinde etki 2014 kuralına göre deterministik biçimde çözülebilir."
+        },
+        {
+          "effect_id": "produce_flame_hurled_spell_attack",
+          "tier": "B",
+          "automated_steps": [
+            "Alevin fırlatılması için eylem seçimini doğrula.",
+            "30 fit içindeki yaratığa menzilli büyü saldırısı yap.",
+            "İsabet ederse toplam karakter seviyesine uygun ateş hasarı uygula.",
+            "Saldırı çözülünce eldeki alev etkisini sona erdir."
+          ],
+          "required_inputs": [
+            "target_creature_id",
+            "target_distance_feet",
+            "caster_action_used",
+            "spell_attack_roll",
+            "caster_total_character_level",
+            "attack_resolution_event"
+          ],
+          "manual_steps": [],
+          "reason": "Gerekli oyun durumu verildiğinde etki 2014 kuralına göre deterministik biçimde çözülebilir."
+        }
+      ],
+      "sources": [
+        {
+          "source_id": "phb_produce_flame_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": 269,
+          "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spells",
+          "source_version": "2014 Basic Rules spell text, cross-referenced to PHB 2014 page",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_produce_flame_translation",
+          "book": "Kanguen 5eTürkçe — Player's Handbook",
+          "page": 269,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+          "source_version": "5eTürkçe 1.44.0",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "770575ed2a44c7d1330b597ca7eebca7b3fb348833b"
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "verified",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "20 alanın durumu PHB 2014 kural metni ve Kanguen 5eTürkçe 1.44.0 çeviri kaydı ayrı kaynak rolleriyle karşılaştırılarak işaretlenmiştir.",
+          "field": null,
+          "source_ids": [
+            "phb_produce_flame_primary_rule",
+            "kanguen_produce_flame_translation"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "resistance",
+      "name_tr": "Direnç",
+      "name_original": "Resistance",
+      "level": 0,
+      "school": "abjuration",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "touch",
+        "distance": null,
+        "unit": null,
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": true,
+        "somatic": true,
+        "material": true
+      },
+      "material": {
+        "required": true,
+        "description_tr": "Minyatür bir pelerin.",
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "timed",
+        "amount": 1,
+        "unit": "minute",
+        "ends_when": [
+          "Hedef bonusu bir kurtarma atışında kullanır.",
+          "Konsantrasyon sona erer.",
+          "1 dakika dolar."
+        ],
+        "special_text": null
+      },
+      "concentration": true,
+      "ritual": false,
+      "description": "İstekli bir yaratığa dokunursun. Büyü sona ermeden önce hedef, seçtiği bir kurtarma atışına bir kez 1d4 atıp sonucu ekleyebilir. Hedef d4'ü kurtarma atışından önce veya sonra atabilir. Bu bonus kullanıldığında büyü sona erer; büyü ayrıca konsantrasyon bozulursa veya 1 dakika dolarsa biter.",
+      "higher_levels": null,
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Cleric",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Druid",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Druid",
+          "subclass_id": "circle_of_the_land",
+          "feature_id": "druid.circle_of_the_land.bonus_cantrip",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 2,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Druid"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Cleric",
+          "subclass_id": "nature_domain",
+          "feature_id": "cleric.nature_domain.acolyte_of_nature",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 1,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Druid"
+          ]
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": "warlock.pact_of_the_tome",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "any_class_list",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.magic_initiate_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Cleric",
+            "Druid"
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "effect_id": "resistance_one_saving_throw_bonus",
+          "kind": "saving_throw_bonus",
+          "trigger": {
+            "event_type": "effect_applied",
+            "actor_role": "target",
+            "activation": "optional",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": "saving_throw",
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": true,
+            "display_text": "Hedef bir kurtarma atışına 1d4 eklemeyi seçtiğinde."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "touch",
+              "distance": null,
+              "unit": null,
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Dokunulan istekli yaratık."
+          },
+          "bonus": {
+            "dice": "1d4",
+            "applies_to": "one_saving_throw",
+            "uses": 1,
+            "modifier_source": null,
+            "exclusions": [
+              "ability_check",
+              "attack_roll"
+            ]
+          },
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "minute",
+            "ends_when": [],
+            "special_text": null
+          },
+          "constraints": [
+            "Hedef d4'ü kurtarma atışından önce veya sonra atabilir.",
+            "Bonus kullanıldığında büyü sona erer."
+          ],
+          "details": {
+            "target_must_be_willing": true,
+            "spell_ends_after_bonus_use": true
+          },
+          "trigger_text": null
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "resistance_one_saving_throw_bonus",
+          "tier": "B",
+          "automated_steps": [
+            "Dokunulan hedefin istekli olduğunu doğrula ve konsantrasyonu başlat.",
+            "Hedef bir kurtarma atışına bonus kullanmayı seçtiğinde 1d4 atmasına izin ver; zar önceden veya sonradan atılabilir.",
+            "1d4 sonucunu seçilen tek kurtarma atışına ekle ve etkiyi tüketerek büyüyü sona erdir.",
+            "Kullanılmadıysa konsantrasyon bozulduğunda veya 1 dakika dolduğunda etkiyi kaldır."
+          ],
+          "required_inputs": [
+            "willing_target_id",
+            "saving_throw_event",
+            "target_use_choice",
+            "d4_result",
+            "concentration_state",
+            "duration_expired_event"
+          ],
+          "manual_steps": [],
+          "reason": "Gerekli oyun durumu verildiğinde etki 2014 kuralına göre deterministik biçimde çözülebilir."
+        }
+      ],
+      "sources": [
+        {
+          "source_id": "phb_resistance_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": 272,
+          "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spells",
+          "source_version": "2014 Basic Rules spell text, cross-referenced to PHB 2014 page",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_resistance_translation",
+          "book": "Kanguen 5eTürkçe — Player's Handbook",
+          "page": 272,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+          "source_version": "5eTürkçe 1.44.0",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "770575ed2a44c7d1330b597ca7eebca7b3fb348833b"
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "verified",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "20 alanın durumu PHB 2014 kural metni ve Kanguen 5eTürkçe 1.44.0 çeviri kaydı ayrı kaynak rolleriyle karşılaştırılarak işaretlenmiştir.",
+          "field": null,
+          "source_ids": [
+            "phb_resistance_primary_rule",
+            "kanguen_resistance_translation"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shillelagh",
+      "name_tr": "Şileyla",
+      "name_original": "Shillelagh",
+      "level": 0,
+      "school": "transmutation",
+      "casting_time": {
+        "kind": "bonus_action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "touch",
+        "distance": null,
+        "unit": null,
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": true,
+        "somatic": true,
+        "material": true
+      },
+      "material": {
+        "required": true,
+        "description_tr": "Ökseotu, bir yonca yaprağı ve bir sopa veya asa.",
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "timed",
+        "amount": 1,
+        "unit": "minute",
+        "ends_when": [
+          "Büyüyü yapan büyüyü yeniden yapar.",
+          "Büyüyü yapan silahı bırakır."
+        ],
+        "special_text": null
+      },
+      "concentration": false,
+      "ritual": false,
+      "description": "Tuttuğun bir sopa veya asanın odunu doğanın gücüyle dolar. 1 dakika boyunca bu silahla yaptığın yakın dövüş saldırılarının saldırı ve hasar atışlarında Kuvvet yerine büyü yapma yeteneğini kullanabilirsin; silahın hasar zarı d8 olur ve zaten büyülü değilse büyülü sayılır. Büyüyü yeniden yaparsan veya silahı bırakırsan etki sona erer.",
+      "higher_levels": null,
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Druid",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Druid",
+          "subclass_id": "circle_of_the_land",
+          "feature_id": "druid.circle_of_the_land.bonus_cantrip",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 2,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Druid"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Cleric",
+          "subclass_id": "nature_domain",
+          "feature_id": "cleric.nature_domain.acolyte_of_nature",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 1,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Druid"
+          ]
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": "warlock.pact_of_the_tome",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "any_class_list",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.magic_initiate_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Druid"
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "effect_id": "shillelagh_enhance_held_club_or_quarterstaff",
+          "kind": "special",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Belirtilen büyü olayı gerçekleştiğinde tetiklenir."
+          },
+          "target": {
+            "entity_type": "object",
+            "role": "selected_object",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "objects"
+            },
+            "range": {
+              "kind": "touch",
+              "distance": null,
+              "unit": null,
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Büyüyü yapanın tuttuğu sopa veya asa."
+          },
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "minute",
+            "ends_when": [],
+            "special_text": null
+          },
+          "constraints": [
+            "Hedef silah sopa veya asa olmalıdır.",
+            "Silah büyü yapılırken büyüyü yapan tarafından tutuluyor olmalıdır."
+          ],
+          "details": {
+            "allowed_weapon_types": [
+              "club",
+              "quarterstaff"
+            ],
+            "must_be_held_by_caster": true,
+            "replace_strength_with_spellcasting_ability_for_melee_attack_and_damage": true,
+            "weapon_damage_die": "1d8",
+            "weapon_becomes_magical": true,
+            "ends_if_recast": true,
+            "ends_if_released": true
+          },
+          "trigger_text": null
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "shillelagh_enhance_held_club_or_quarterstaff",
+          "tier": "B",
+          "automated_steps": [
+            "Tutulan silahın sopa veya asa olduğunu doğrula.",
+            "Bir dakika boyunca yakın dövüş saldırı ve hasar atışlarında Kuvvet yerine büyü yapma yeteneğini kullan.",
+            "Silahın hasar zarını d8 yap ve büyülü silah olarak işaretle.",
+            "Büyü yeniden yapılırsa veya silah bırakılırsa geçici değişiklikleri kaldır."
+          ],
+          "required_inputs": [
+            "caster_character_id",
+            "held_weapon_id",
+            "weapon_type",
+            "spellcasting_ability",
+            "weapon_damage_profile",
+            "weapon_released_event",
+            "spell_recast_event"
+          ],
+          "manual_steps": [],
+          "reason": "Gerekli oyun durumu verildiğinde etki 2014 kuralına göre deterministik biçimde çözülebilir."
+        }
+      ],
+      "sources": [
+        {
+          "source_id": "phb_shillelagh_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": 275,
+          "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spells",
+          "source_version": "2014 Basic Rules spell text, cross-referenced to PHB 2014 page",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_shillelagh_translation",
+          "book": "Kanguen 5eTürkçe — Player's Handbook",
+          "page": 275,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+          "source_version": "5eTürkçe 1.44.0",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "770575ed2a44c7d1330b597ca7eebca7b3fb348833b"
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "verified",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "20 alanın durumu PHB 2014 kural metni ve Kanguen 5eTürkçe 1.44.0 çeviri kaydı ayrı kaynak rolleriyle karşılaştırılarak işaretlenmiştir.",
+          "field": null,
+          "source_ids": [
+            "phb_shillelagh_primary_rule",
+            "kanguen_shillelagh_translation"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shocking_grasp",
+      "name_tr": "Şok Edici Kavrama",
+      "name_original": "Shocking Grasp",
+      "level": 0,
+      "school": "evocation",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "touch",
+        "distance": null,
+        "unit": null,
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": true,
+        "somatic": true,
+        "material": false
+      },
+      "material": {
+        "required": false,
+        "description_tr": null,
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "instant",
+        "amount": null,
+        "unit": null,
+        "ends_when": [],
+        "special_text": null
+      },
+      "concentration": false,
+      "ritual": false,
+      "description": "Dokunmaya çalıştığın yaratığa elektrik vermek için elinden şimşek çıkarırsın. Hedefe karşı yakın dövüş büyü saldırısı yaparsın. Hedef metalden yapılmış zırh giyiyorsa saldırı atışında avantajın olur. İsabet edersen hedef 1d8 yıldırım hasarı alır ve bir sonraki sırasının başlangıcına kadar tepki kullanamaz. Hasar toplam karakter seviyen 5, 11 ve 17 olduğunda sırasıyla 2d8, 3d8 ve 4d8 olur.",
+      "higher_levels": null,
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Sorcerer",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Wizard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Fighter",
+          "subclass_id": "eldritch_knight",
+          "feature_id": "fighter.eldritch_knight.spellcasting_cantrips",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Rogue",
+          "subclass_id": "arcane_trickster",
+          "feature_id": "rogue.arcane_trickster.spellcasting_cantrips",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Cleric",
+          "subclass_id": "arcana_domain",
+          "feature_id": "cleric.arcana_domain.arcane_initiate",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 1,
+          "source": "SCAG",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": "warlock.pact_of_the_tome",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "any_class_list",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "race",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "race.high_elf.cantrip",
+          "race_id": "high_elf",
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.magic_initiate_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.spell_sniper_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "effect_id": "shocking_grasp_melee_spell_attack_damage",
+          "kind": "attack",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Belirtilen büyü olayı gerçekleştiğinde tetiklenir."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "touch",
+              "distance": null,
+              "unit": null,
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Dokunma menzilindeki saldırı hedefi."
+          },
+          "attack": {
+            "type": "melee_spell_attack",
+            "range": null,
+            "range_unit": "touch",
+            "uses_spell_attack_modifier": true,
+            "ability_override": null,
+            "attacks_per_cast": 1
+          },
+          "damage": {
+            "dice": "1d8",
+            "type": "lightning",
+            "per_slot_level": null,
+            "per_character_level": [
+              {
+                "at_level": 5,
+                "dice": "2d8"
+              },
+              {
+                "at_level": 11,
+                "dice": "3d8"
+              },
+              {
+                "at_level": 17,
+                "dice": "4d8"
+              }
+            ],
+            "on_hit": null
+          },
+          "details": {
+            "advantage_if_target_wears_metal_armor": true,
+            "damage_on_hit": true
+          },
+          "trigger_text": null
+        },
+        {
+          "effect_id": "shocking_grasp_prevent_reactions",
+          "kind": "condition",
+          "trigger": {
+            "event_type": "attack_resolved",
+            "actor_role": "attacker",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": "hit",
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": "shocking_grasp_melee_spell_attack_damage",
+            "expires_on": {
+              "event_type": "turn_started",
+              "actor_role": "target",
+              "display_text": "Hedefin bir sonraki sırası başladığında sona erer."
+            },
+            "consume_on_trigger": false,
+            "display_text": "Saldırı isabet ettiğinde tepki engeli uygulanır."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "self",
+              "distance": null,
+              "unit": null,
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Şok Edici Kavrama ile vurulan yaratık."
+          },
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "round",
+            "ends_when": [
+              "Hedefin bir sonraki sırası başladığında."
+            ],
+            "special_text": null
+          },
+          "details": {
+            "condition": "cannot_take_reactions",
+            "applies_only_on_hit": true
+          },
+          "trigger_text": null
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "shocking_grasp_melee_spell_attack_damage",
+          "tier": "B",
+          "automated_steps": [
+            "Hedef metal zırh giyiyorsa saldırı atışına avantaj uygula.",
+            "Hedefe karşı yakın dövüş büyü saldırısı yap.",
+            "İsabette toplam karakter seviyesine uygun yıldırım hasarı uygula ve isabet olayını aktar."
+          ],
+          "required_inputs": [
+            "target_creature_id",
+            "target_wears_metal_armor",
+            "spell_attack_roll",
+            "caster_total_character_level"
+          ],
+          "manual_steps": [],
+          "reason": "Gerekli oyun durumu verildiğinde etki 2014 kuralına göre deterministik biçimde çözülebilir."
+        },
+        {
+          "effect_id": "shocking_grasp_prevent_reactions",
+          "tier": "B",
+          "automated_steps": [
+            "Saldırı isabet ettiğinde hedefin tepki kullanmasını engelle.",
+            "Engeli hedefin bir sonraki sırası başladığında kaldır."
+          ],
+          "required_inputs": [
+            "target_creature_id",
+            "attack_hit_event",
+            "target_next_turn_started_event"
+          ],
+          "manual_steps": [],
+          "reason": "Gerekli oyun durumu verildiğinde etki 2014 kuralına göre deterministik biçimde çözülebilir."
+        }
+      ],
+      "sources": [
+        {
+          "source_id": "phb_shocking_grasp_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": 275,
+          "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spells",
+          "source_version": "2014 Basic Rules spell text, cross-referenced to PHB 2014 page",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_shocking_grasp_translation",
+          "book": "Kanguen 5eTürkçe — Player's Handbook",
+          "page": 275,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+          "source_version": "5eTürkçe 1.44.0",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "770575ed2a44c7d1330b597ca7eebca7b3fb348833b"
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "verified",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "20 alanın durumu PHB 2014 kural metni ve Kanguen 5eTürkçe 1.44.0 çeviri kaydı ayrı kaynak rolleriyle karşılaştırılarak işaretlenmiştir.",
+          "field": null,
+          "source_ids": [
+            "phb_shocking_grasp_primary_rule",
+            "kanguen_shocking_grasp_translation"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "spare_the_dying",
+      "name_tr": "Öleni Esirge",
+      "name_original": "Spare the Dying",
+      "level": 0,
+      "school": "necromancy",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "touch",
+        "distance": null,
+        "unit": null,
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": true,
+        "somatic": true,
+        "material": false
+      },
+      "material": {
+        "required": false,
+        "description_tr": null,
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "instant",
+        "amount": null,
+        "unit": null,
+        "ends_when": [],
+        "special_text": null
+      },
+      "concentration": false,
+      "ritual": false,
+      "description": "Hayatta olan ve 0 can puanına sahip bir yaratığa dokunursun; hedef dengelenir. Bu büyü yaşayan ölülere veya yapılara etki etmez.",
+      "higher_levels": null,
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Cleric",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": "warlock.pact_of_the_tome",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "any_class_list",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Cleric",
+          "subclass_id": "death_domain",
+          "feature_id": "cleric.death_domain.reaper",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 1,
+          "source": "DMG",
+          "eligible_list_mode": "any_class_list",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.magic_initiate_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Cleric"
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "effect_id": "spare_the_dying_stabilize_living_creature",
+          "kind": "stabilize",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Belirtilen büyü olayı gerçekleştiğinde tetiklenir."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "touch",
+              "distance": null,
+              "unit": null,
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Dokunulan, yaşayan ve 0 can puanına sahip yaratık."
+          },
+          "constraints": [
+            "Hedef yaşayan bir yaratık ve 0 can puanında olmalıdır.",
+            "Yaşayan ölüler ve yapılar etkilenmez."
+          ],
+          "details": {
+            "requires_current_hit_points": 0,
+            "requires_living_creature": true,
+            "excludes_undead": true,
+            "excludes_constructs": true,
+            "result": "stable"
+          },
+          "trigger_text": null
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "spare_the_dying_stabilize_living_creature",
+          "tier": "B",
+          "automated_steps": [
+            "Dokunulan hedefin yaşayan bir yaratık ve 0 can puanında olduğunu doğrula.",
+            "Hedef yaşayan ölü veya yapıysa büyüyü etkisiz bırak.",
+            "Uygun hedefi dengelenmiş duruma getir; can puanı kazandırma."
+          ],
+          "required_inputs": [
+            "target_creature_id",
+            "target_current_hit_points",
+            "target_creature_type"
+          ],
+          "manual_steps": [],
+          "reason": "Gerekli oyun durumu verildiğinde etki 2014 kuralına göre deterministik biçimde çözülebilir."
+        }
+      ],
+      "sources": [
+        {
+          "source_id": "phb_spare_the_dying_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": 277,
+          "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spells",
+          "source_version": "2014 Basic Rules spell text, cross-referenced to PHB 2014 page",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_spare_the_dying_translation",
+          "book": "Kanguen 5eTürkçe — Player's Handbook",
+          "page": 277,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+          "source_version": "5eTürkçe 1.44.0",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "770575ed2a44c7d1330b597ca7eebca7b3fb348833b"
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "verified",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "20 alanın durumu PHB 2014 kural metni ve Kanguen 5eTürkçe 1.44.0 çeviri kaydı ayrı kaynak rolleriyle karşılaştırılarak işaretlenmiştir.",
+          "field": null,
+          "source_ids": [
+            "phb_spare_the_dying_primary_rule",
+            "kanguen_spare_the_dying_translation"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vicious_mockery",
+      "name_tr": "Acımasız Alay",
+      "name_original": "Vicious Mockery",
+      "level": 0,
+      "school": "enchantment",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "point",
+        "distance": 60,
+        "unit": "feet",
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": true,
+        "somatic": false,
+        "material": false
+      },
+      "material": {
+        "required": false,
+        "description_tr": null,
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "instant",
+        "amount": null,
+        "unit": null,
+        "ends_when": [],
+        "special_text": null
+      },
+      "concentration": false,
+      "ritual": false,
+      "description": "Menzil içinde görebildiğin bir yaratığa büyüyle örülmüş bir dizi hakaret yöneltirsin. Hedef seni duyabiliyorsa, sözlerini anlaması gerekmeksizin, Bilgelik kurtarma atışında başarılı olmalıdır. Başarısız olursa 1d4 psişik hasar alır ve bir sonraki sırasının sonuna kadar yapacağı ilk saldırı atışında dezavantaj yaşar. Hasar toplam karakter seviyen 5, 11 ve 17 olduğunda sırasıyla 2d4, 3d4 ve 4d4 olur.",
+      "higher_levels": null,
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Bard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": "warlock.pact_of_the_tome",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "any_class_list",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.magic_initiate_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Bard"
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "effect_id": "vicious_mockery_wisdom_save_psychic_damage",
+          "kind": "damage",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Belirtilen büyü olayı gerçekleştiğinde tetiklenir."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 60,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Menzil içinde görülebilen ve büyüyü yapanı duyabilen yaratık."
+          },
+          "damage": {
+            "dice": "1d4",
+            "type": "psychic",
+            "per_slot_level": null,
+            "per_character_level": [
+              {
+                "at_level": 5,
+                "dice": "2d4"
+              },
+              {
+                "at_level": 11,
+                "dice": "3d4"
+              },
+              {
+                "at_level": 17,
+                "dice": "4d4"
+              }
+            ],
+            "on_hit": null
+          },
+          "save": {
+            "ability": "wisdom",
+            "success": "Başarılı kurtarmada hasar ve dezavantaj uygulanmaz.",
+            "failure": "Başarısız kurtarmada seviyeye uygun psişik hasar alır.",
+            "special_text": null
+          },
+          "constraints": [
+            "Hedef büyüyü yapanı duyabilmelidir; dili anlaması gerekmez.",
+            "Hedef büyüyü yapan tarafından görülmelidir."
+          ],
+          "trigger_text": null
+        },
+        {
+          "effect_id": "vicious_mockery_next_attack_disadvantage",
+          "kind": "disadvantage",
+          "trigger": {
+            "event_type": "saving_throw_resolved",
+            "actor_role": "target",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": "failure",
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": "vicious_mockery_wisdom_save_psychic_damage",
+            "expires_on": {
+              "event_type": "turn_ended",
+              "actor_role": "target",
+              "display_text": "Hedefin bir sonraki sırası sona erdiğinde."
+            },
+            "consume_on_trigger": false,
+            "display_text": "Hedef Bilgelik kurtarma atışında başarısız olduğunda dezavantaj uygulanır."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "self",
+              "distance": null,
+              "unit": null,
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Bilgelik kurtarma atışında başarısız olan hedef."
+          },
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "round",
+            "ends_when": [
+              "Hedefin bir sonraki sırası sona erdiğinde."
+            ],
+            "special_text": null
+          },
+          "details": {
+            "applies_to": "next_attack_roll",
+            "disadvantage": true,
+            "uses": 1
+          },
+          "trigger_text": null
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "vicious_mockery_wisdom_save_psychic_damage",
+          "tier": "B",
+          "automated_steps": [
+            "60 fit içindeki görülebilen hedefi doğrula.",
+            "Hedefin büyüyü yapanı duyabildiğini kontrol et; dili anlaması gerekmez.",
+            "Hedef için Bilgelik kurtarma atışı çöz.",
+            "Başarısızlıkta toplam karakter seviyesine uygun psişik hasar uygula ve başarısızlık olayını aktar."
+          ],
+          "required_inputs": [
+            "target_creature_id",
+            "target_visibility",
+            "target_can_hear_caster",
+            "target_wisdom_save_result",
+            "caster_total_character_level"
+          ],
+          "manual_steps": [],
+          "reason": "Gerekli oyun durumu verildiğinde etki 2014 kuralına göre deterministik biçimde çözülebilir."
+        },
+        {
+          "effect_id": "vicious_mockery_next_attack_disadvantage",
+          "tier": "B",
+          "automated_steps": [
+            "Bilgelik kurtarma atışı başarısızsa hedefin bir sonraki saldırı atışına dezavantaj uygula.",
+            "Dezavantajı hedefin bir sonraki sırası sonunda kaldır."
+          ],
+          "required_inputs": [
+            "target_creature_id",
+            "saving_throw_failure_event",
+            "target_next_turn_end_event",
+            "next_attack_roll_event"
+          ],
+          "manual_steps": [],
+          "reason": "Gerekli oyun durumu verildiğinde etki 2014 kuralına göre deterministik biçimde çözülebilir."
+        }
+      ],
+      "sources": [
+        {
+          "source_id": "phb_vicious_mockery_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": 285,
+          "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spells",
+          "source_version": "2014 Basic Rules spell text, cross-referenced to PHB 2014 page",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_vicious_mockery_translation",
+          "book": "Kanguen 5eTürkçe — Player's Handbook",
+          "page": 285,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+          "source_version": "5eTürkçe 1.44.0",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "770575ed2a44c7d1330b597ca7eebca7b3fb348833b"
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "verified",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "20 alanın durumu PHB 2014 kural metni ve Kanguen 5eTürkçe 1.44.0 çeviri kaydı ayrı kaynak rolleriyle karşılaştırılarak işaretlenmiştir.",
+          "field": null,
+          "source_ids": [
+            "phb_vicious_mockery_primary_rule",
+            "kanguen_vicious_mockery_translation"
+          ]
+        }
+      ]
+    }
+  ]
+}
