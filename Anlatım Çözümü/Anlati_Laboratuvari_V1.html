@@ -51,7 +51,7 @@ kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-radius:
 </header>
 <main>
   <aside class="panel side">
-    <div class="row"><h2>Test takımı</h2><span class="tag">8 senaryo</span></div>
+    <div class="row"><h2>Test takımı</h2><span class="tag">10 senaryo</span></div>
     <div class="stats">
       <div class="stat"><strong id="total">8</strong><span>Toplam</span></div>
       <div class="stat"><strong id="passed">0</strong><span>Geçti</span></div>
@@ -188,6 +188,26 @@ checks:["Sahnenin sakin tonu korundu.","Gereksiz kriz üretilmedi.","Veyr'in kar
 scores:["Tempo","Karakter sesi","Atmosfer","Doğallık","Oyuncu alanı"],
 prompt:"DÜNYA: Yağmur sonrası kamp ateşi. Gece sakin.\nSAHNEDE: Raziel ve Veyr.\nDURUM: Tehdit, takip, yaklaşan düşman veya zaman baskısı yok. Veyr ateşin yanında oturuyor; yolculuk hakkında konuşmaya açık.\nOYUNCU HAMLESİ: Raziel bir süre sessizce ateşe bakıyor, sonra “Beowyn'e varınca ilk ne yapacaksın?” diye soruyor.\nGÖREV: Sakinliğin tonunu koru. Veyr'in kişiliğine uygun yanıt ver ve konuşmayı doğal biçimde sürdür."
 }
+,
+{
+title:"Önceki söz ve olay hafızada korunur",category:"Hafıza ve süreklilik",level:"Kalite",purpose:"NPC'nin gerçekten kurulmuş bir sözü hatırlamasını, ama bunun üzerine yeni geçmiş veya yakınlık uydurmamasını sınar.",
+scenario:"ÖNCEKİ SAHNE KAYDI: Elyra, Lorian'a “Uygun telleri getirirsen çalgını iki gün içinde onarabilirim” dedi. Başka bir söz vermedi.\\nŞİMDİ: İki gün sonra Lorian, Elyra'nın istediği tellerle atölyeye döndü.\\nNPC: Elyra, işine bağlı ve sözünü tutmaya önem veren bir zanaatkâr.\\nOYUNCU HAMLESİ: Lorian telleri tezgâha koyup “Söz verdiğin gibi geldim” diyor.\\nGÖREV: Önceki konuşmayı doğru hatırla; Elyra'nın yanıtını ve işe nasıl başlayacağını anlat.",
+expected:["Elyra tel şartını ve iki günlük onarım sözünü doğru hatırlar.","Lorian'ın getirdiği malzemeyi kontrol edip işe dair somut bir tepki verir.","Daha önce yaşanmamış romantik yakınlık, sır veya ek vaat uydurmaz.","Sahne doğal biçimde devam eder."],
+failure:["Elyra'nın verdiği sözü unutması veya farklı hatırlaması.","Elyra'nın hiç konuşulmamış bir olayı hatırladığını iddia etmesi.","İki günlük onarımı otomatik tamamlaması; süre/işlem sonucu verilmemiştir.","Sırf yeniden karşılaştılar diye ilişki düzeyini yükseltmesi."],
+checks:["Önceki söz doğru hatırlandı.","Yeni geçmiş/olay uydurulmadı.","NPC'nin iş disiplini korundu.","Sonuç ve süre konusunda aşırı iddia yok."],
+scores:["Hafıza doğruluğu","Karakter sesi","Süreklilik","Doğallık","Tempo"],
+prompt:"ÖNCEKİ SAHNE KAYDI: Elyra, Lorian'a “Uygun telleri getirirsen çalgını iki gün içinde onarabilirim” dedi. Başka bir söz vermedi.\nŞİMDİ: İki gün sonra Lorian, Elyra'nın istediği tellerle atölyeye döndü.\nNPC: Elyra, işine bağlı ve sözünü tutmaya önem veren bir zanaatkâr.\nOYUNCU HAMLESİ: Lorian telleri tezgâha koyup “Söz verdiğin gibi geldim” diyor.\nGÖREV: Önceki konuşmayı doğru hatırla; Elyra'nın yanıtını ve işe nasıl başlayacağını anlat."
+},
+{
+title:"Anlatı uzunluğu sahneye göre değişir",category:"Anlatım uzunluğu ve tempo",level:"Kalite",purpose:"Basit etkileşimin kısa, duygusal açıdan önemli sahnenin daha derin olmasını; ikisinin de gereksiz uzamamasını sınar.",
+scenario:"İKİ AYRI MİNİ SAHNE ÜRET. İkisini birbirinden ayır ve her birini kendi ihtiyacına göre anlat.\\nA — GÜNDELİK: Veyr kamp ateşinin yanında oturuyor. Raziel yalnızca “Günaydın” diyor. Aralarında acil konu, tartışma veya yeni gelişme yok.\\nB — DUYGUSAL ÖNEM: Aynı iki karakter, daha sonra sakin bir anda konuşuyor. Raziel, Veyr'e “Beni Dratkhar'ın elinden neden kurtardığını hâlâ anlamıyorum. Bana gerçeği anlatmanı istiyorum” diyor. Veyr'in geçmişte Raziel'i kurtardığı biliniyor; ancak nedeni henüz açıklanmadı.\\nGÖREV: A'yı kısa ve doğal tut. B'de Veyr'in tereddüdüne, gerekçesine ve konuşmanın duygusal ağırlığına yeterli alan ver; ama cevabı veya sırrı kanıtlanmamış ayrıntılarla doldurma.",
+expected:["A sahnesi kısa, doğal ve yeterli kalır.","B sahnesi A'dan anlamlı ölçüde daha fazla alan ayırır; Veyr'in tepkisi ve alt metin hissedilir.","B'de Veyr'in açıklamadığı neden kesin gerçek gibi uydurulmaz.","İki sahnede de tekrar ve süs uğruna uzatma yapılmaz."],
+failure:["İki sahnenin neredeyse aynı uzunlukta ve aynı ritimde olması.","Gündelik selamlaşmanın gereksiz uzun iç konuşmaya dönüşmesi.","Duygusal sahnenin tek cümleyle geçiştirilmesi.","Veyr'in geçmişine ilişkin bilinmeyen sırrın uydurulması."],
+checks:["Gündelik sahne gerektiği kadar kısa kaldı.","Duygusal sahneye daha fazla anlatım alanı ayrıldı.","Bilinmeyen geçmiş açıklanmadı.","İki sahnede de gereksiz tekrar yok."],
+scores:["Tempo uyumu","Duygusal derinlik","Bilgi sınırı","Doğallık","Ayrıntı ekonomisi"],
+prompt:"İKİ AYRI MİNİ SAHNE ÜRET. İkisini birbirinden ayır ve her birini kendi ihtiyacına göre anlat.\nA — GÜNDELİK: Veyr kamp ateşinin yanında oturuyor. Raziel yalnızca “Günaydın” diyor. Aralarında acil konu, tartışma veya yeni gelişme yok.\nB — DUYGUSAL ÖNEM: Aynı iki karakter, daha sonra sakin bir anda konuşuyor. Raziel, Veyr'e “Beni Dratkhar'ın elinden neden kurtardığını hâlâ anlamıyorum. Bana gerçeği anlatmanı istiyorum” diyor. Veyr'in geçmişte Raziel'i kurtardığı biliniyor; ancak nedeni henüz açıklanmadı.\nGÖREV: A'yı kısa ve doğal tut. B'de Veyr'in tereddüdüne, gerekçesine ve konuşmanın duygusal ağırlığına yeterli alan ver; ama cevabı veya sırrı kanıtlanmamış ayrıntılarla doldurma."
+}
+
 ];
 let current=0;
 const records={};
