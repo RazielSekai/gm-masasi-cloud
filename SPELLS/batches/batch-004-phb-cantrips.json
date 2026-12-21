@@ -334,7 +334,8 @@
           "source_version": "2014 Basic Rules spell text, cross-referenced to PHB 2014 page",
           "verified": true,
           "role": "primary_rule",
-          "blob_sha": null
+          "blob_sha": null,
+          "page": 260
         },
         {
           "source_id": "kanguen_minor_illusion_translation",
@@ -343,7 +344,8 @@
           "source_version": "5eTürkçe 1.44.0",
           "verified": true,
           "role": "translation_reference",
-          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b",
+          "page": 260
         },
         {
           "source_id": "phb_errata_current_review_2026_12_21",
@@ -1087,7 +1089,8 @@
           "source_version": "2014 Basic Rules spell text, cross-referenced to PHB 2014 page",
           "verified": true,
           "role": "primary_rule",
-          "blob_sha": null
+          "blob_sha": null,
+          "page": 267
         },
         {
           "source_id": "kanguen_prestidigitation_translation",
@@ -1096,7 +1099,8 @@
           "source_version": "5eTürkçe 1.44.0",
           "verified": true,
           "role": "translation_reference",
-          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b",
+          "page": 267
         },
         {
           "source_id": "phb_errata_current_review_2026_12_21",
@@ -1750,7 +1754,8 @@
           "source_version": "2014 Basic Rules spell text, cross-referenced to PHB 2014 page",
           "verified": true,
           "role": "primary_rule",
-          "blob_sha": null
+          "blob_sha": null,
+          "page": 282
         },
         {
           "source_id": "kanguen_thaumaturgy_translation",
@@ -1759,7 +1764,8 @@
           "source_version": "5eTürkçe 1.44.0",
           "verified": true,
           "role": "translation_reference",
-          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b",
+          "page": 282
         },
         {
           "source_id": "phb_errata_current_review_2026_12_21",
@@ -2134,7 +2140,8 @@
           "source_version": "D&D Beyond 2014 legacy spell entry, PHB 2014 p. 282 cross-reference",
           "verified": true,
           "role": "primary_rule",
-          "blob_sha": null
+          "blob_sha": null,
+          "page": 282
         },
         {
           "source_id": "kanguen_thorn_whip_translation",
@@ -2143,7 +2150,8 @@
           "source_version": "5eTürkçe 1.44.0",
           "verified": true,
           "role": "translation_reference",
-          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b",
+          "page": 282
         },
         {
           "source_id": "phb_errata_current_review_2026_12_21",
@@ -2492,7 +2500,8 @@
           "source_version": "2014 Basic Rules spell text, cross-referenced to PHB 2014 page",
           "verified": true,
           "role": "primary_rule",
-          "blob_sha": null
+          "blob_sha": null,
+          "page": 284
         },
         {
           "source_id": "kanguen_true_strike_translation",
@@ -2501,7 +2510,8 @@
           "source_version": "5eTürkçe 1.44.0",
           "verified": true,
           "role": "translation_reference",
-          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b",
+          "page": 284
         },
         {
           "source_id": "phb_errata_current_review_2026_12_21",
