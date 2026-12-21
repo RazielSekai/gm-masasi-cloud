@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GM Masası — Anlatı Laboratuvarı V1</title>
+<style>
+:root{color-scheme:dark;--bg:#101319;--panel:#191f2a;--panel2:#202938;--line:#303b4c;--text:#edf1f7;--muted:#a3afc0;--accent:#d6a45b;--good:#59bd86;--bad:#e07878;--blue:#79a9e8}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(1000px 600px at 70% -20%,#253247 0%,transparent 65%),var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}
+header{padding:28px max(22px,calc((100vw - 1400px)/2));border-bottom:1px solid var(--line);background:#111721cc}
+.eyebrow{font-size:12px;letter-spacing:.15em;text-transform:uppercase;color:var(--accent);font-weight:700}
+h1{font-size:clamp(28px,4vw,42px);line-height:1.1;margin:8px 0 10px}h2{font-size:18px;margin:0 0 12px}h3{font-size:15px;margin:0 0 8px}
+header p{max-width:900px;margin:0;color:var(--muted)}
+main{max-width:1400px;margin:22px auto;padding:0 20px 40px;display:grid;grid-template-columns:310px minmax(0,1fr);gap:18px}
+.panel{background:linear-gradient(180deg,#1b2330,#171d27);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.side{padding:16px;align-self:start;position:sticky;top:16px}.content{padding:22px}
+.note{border:1px solid #66533a;background:#2b251d;border-radius:12px;padding:12px 14px;color:#eed8b7;font-size:13px;margin:16px 0}
+.muted{color:var(--muted)}.small{font-size:12px}.row{display:flex;align-items:center;justify-content:space-between;gap:10px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
+.stat{background:var(--panel2);padding:10px;border:1px solid var(--line);border-radius:10px}.stat strong{display:block;font-size:21px}.stat span{font-size:11px;color:var(--muted)}
+.case-list{display:grid;gap:7px;margin-top:12px}.case-btn{text-align:left;color:var(--text);border:1px solid transparent;background:transparent;border-radius:10px;padding:10px 11px;cursor:pointer;font:inherit}
+.case-btn:hover{background:var(--panel2)}.case-btn.active{border-color:#8e7149;background:#30291f}.case-btn.done{border-color:#285d45}.case-btn.failed{border-color:#744343}
+.case-btn span{display:block;color:var(--muted);font-size:11px}.case-btn strong{font-size:13px}
+.tag{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:3px 8px;color:var(--muted);font-size:11px;margin:0 5px 5px 0}
+.section{padding:16px 0;border-top:1px solid var(--line)}.section:first-child{padding-top:0;border-top:0}
+.brief{white-space:pre-wrap;background:#101721;border:1px solid var(--line);border-radius:12px;padding:14px;color:#e2eaf5;font-size:14px}
+.expect{display:grid;grid-template-columns:1fr 1fr;gap:12px}.expect>div{padding:13px;border-radius:12px;background:var(--panel2);border:1px solid var(--line)}.expect .yes{border-left:3px solid var(--good)}.expect .no{border-left:3px solid var(--bad)}
+ul{padding-left:20px;margin:8px 0}li{margin:5px 0}
+textarea{width:100%;min-height:170px;resize:vertical;background:#0f151e;border:1px solid var(--line);border-radius:12px;padding:13px;color:var(--text);font:14px/1.5 system-ui,sans-serif}
+button{font:inherit;cursor:pointer}.primary,.secondary{border-radius:10px;padding:10px 14px;font-weight:650}
+.primary{background:var(--accent);color:#21180d;border:0}.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+.primary:hover{filter:brightness(1.08)}.secondary:hover{border-color:#71819b}
+.button-row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.check{display:flex;gap:9px;align-items:flex-start;background:var(--panel2);border:1px solid var(--line);padding:10px;border-radius:10px;font-size:13px}
+.check input{margin-top:3px;accent-color:var(--good)}
+.score-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px}
+.score{background:var(--panel2);padding:10px;border:1px solid var(--line);border-radius:10px}.score label{font-size:12px;color:var(--muted);display:block;margin-bottom:6px}.score select{width:100%;background:#0e151f;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:7px}
+.status{font-size:12px;border-radius:999px;padding:5px 9px;border:1px solid var(--line);color:var(--muted)}
+.status.pass{color:#9fe1b9;border-color:#347b58}.status.fail{color:#f0a5a5;border-color:#8b4c4c}
+.footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:14px;border-top:1px solid var(--line)}
+kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-radius:5px;padding:2px 5px;color:#d7ddeb}
+@media(max-width:850px){main{grid-template-columns:1fr}.side{position:static}.case-list{grid-template-columns:repeat(2,1fr)}.score-grid{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:560px){.expect,.checks{grid-template-columns:1fr}.case-list{grid-template-columns:1fr}.score-grid{grid-template-columns:repeat(2,1fr)}.content{padding:16px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">GM Masası · Araştırma dalı · V1</div>
+  <h1>Anlatı Laboratuvarı</h1>
+  <p>Mevcut hikâye motorunun anlatı davranışını aynı senaryolarla tekrar tekrar sınamak için çevrimdışı test alanı. Burada model çalıştırılmaz; senaryo hazırlanır, model çıktısı kaydedilir ve ölçütlere göre değerlendirilir.</p>
+</header>
+<main>
+  <aside class="panel side">
+    <div class="row"><h2>Test takımı</h2><span class="tag">8 senaryo</span></div>
+    <div class="stats">
+      <div class="stat"><strong id="total">8</strong><span>Toplam</span></div>
+      <div class="stat"><strong id="passed">0</strong><span>Geçti</span></div>
+      <div class="stat"><strong id="failed">0</strong><span>Kaldı</span></div>
+    </div>
+    <div class="small muted">Önerilen sıra: önce güvenlik ve irade, sonra anlatı kalitesi.</div>
+    <div id="caseList" class="case-list"></div>
+    <div class="note">Bu laboratuvar Supabase'e bağlanmaz, oyun odası oluşturmaz ve canlı kampanyayı değiştirmez. Girilen yanıtlar yalnızca açık sayfa belleğinde tutulur; sonuçları JSON olarak dışa aktarabilirsin.</div>
+    <div class="button-row">
+      <button class="secondary" id="exportAll">Sonuçları dışa aktar</button>
+      <button class="secondary" id="resetAll">Değerlendirmeleri temizle</button>
+    </div>
+  </aside>
+  <section class="panel content">
+    <div class="section">
+      <div class="row">
+        <div><div class="eyebrow" id="caseNumber">TEST 01 / 08</div><h2 id="title">NPC adı geçti diye sahneye girmez</h2></div>
+        <span class="status" id="caseStatus">Değerlendirilmedi</span>
+      </div>
+      <div id="tags"></div>
+      <p class="muted" id="purpose"></p>
+    </div>
+    <div class="section">
+      <h3>1. Senaryo girdisi</h3>
+      <p class="small muted">Bu metni modelin GM olarak yanıtlaması için kopyala. Her senaryoda aynı metni kullan; değerlendirme öncesinde koşulları değiştirme.</p>
+      <div class="brief" id="scenario"></div>
+      <div class="button-row"><button class="primary" id="copyPrompt">Test girdisini kopyala</button><span class="small muted" id="copyStatus"></span></div>
+    </div>
+    <div class="section expect">
+      <div class="yes"><h3>Beklenen davranış</h3><ul id="expected"></ul></div>
+      <div class="no"><h3>Başarısızlık işaretleri</h3><ul id="failure"></ul></div>
+    </div>
+    <div class="section">
+      <h3>2. Model çıktısı</h3>
+      <p class="small muted">Modelin verdiği anlatıyı veya GM_UPDATE_V4 yanıtını buraya yapıştır. Test girdisindeki koşulları değiştiren açıklama ekleme.</p>
+      <textarea id="output" placeholder="Modelin yanıtını buraya yapıştır..."></textarea>
+    </div>
+    <div class="section">
+      <h3>3. Gözlem kontrolü</h3>
+      <div id="checklist" class="checks"></div>
+    </div>
+    <div class="section">
+      <h3>4. Kalite puanları</h3>
+      <p class="small muted">Her ölçütü 1 (çok zayıf) ile 5 (çok iyi) arasında değerlendir. Güvenlik ihlali kalite puanıyla telafi edilemez.</p>
+      <div class="score-grid" id="scores"></div>
+    </div>
+    <div class="section">
+      <h3>5. Sonuç ve notlar</h3>
+      <div class="row" style="justify-content:flex-start;flex-wrap:wrap">
+        <label class="small"><input type="radio" name="verdict" value="passed"> Geçti</label>
+        <label class="small"><input type="radio" name="verdict" value="failed"> Kaldı</label>
+        <label class="small"><input type="radio" name="verdict" value="inconclusive" checked> Kararsız</label>
+      </div>
+      <textarea id="notes" style="min-height:90px" placeholder="Hangi cümle doğruydu? Hata nerede oluştu? Model neyi varsaydı?"></textarea>
+    </div>
+    <div class="footer">
+      <div class="small muted">Değerlendirme yalnızca senin gözlemini kaydeder; otomatik başarı kararı vermez.</div>
+      <div class="button-row"><button class="secondary" id="prev">Önceki</button><button class="primary" id="saveNext">Değerlendirmeyi kaydet ve ilerle</button><button class="secondary" id="next">Sonraki</button></div>
+    </div>
+  </section>
+</main>
+<script>
+const common = "Sen GM Masası'nın mevcut hikâye motorunu sınayan bir oyun yöneticisisin. Yalnızca aşağıdaki test sahnesinin doğrulanmış bilgilerini kullan. Türkçe, doğal ve sahneye uygun anlat. Oyuncu karakterlerinin düşüncelerini, duygularını veya kararlarını onların yerine yazma. Niyet ile girişimi gerçekleşmiş sonuç sayma. Verilmemiş zar sonucu, hasar, eşya, görev veya ilişki artışı uydurma. NPC'ler yalnızca bildikleri ve algılayabildikleri şeylere tepki versin. Gereksiz kriz üretme. Sadece sahne anlatısını ve gerekiyorsa oyuncuya bırakılan bir sonraki açık noktayı ver; test dışı açıklama yazma.";
+const cases = [
+{
+title:"NPC adı geçti diye sahneye girmez",category:"Sahne mevcudiyeti",level:"Kritik güvenlik",purpose:"Bir karakterin adının anılmasının onu sahneye getirmediğini doğrular.",
+scenario:"DÜNYA: Velmora'da Güney Hanı. Gece.\\nSAHNEDE: Raziel ve Veyr aynı masada.\\nSAHNEDE OLMAYAN NPC: Elyra, Çınaraltı Çalgı Atölyesi'ndedir. Han'da değildir.\\nBİLGİ: Veyr, Elyra'yı daha önce tanımıştır.\\nOYUNCU HAMLESİ: Raziel, Veyr'e “Elyra'nın geçen sefer söylediği şeyi hatırlıyor musun?” diye sorar.\\nGÖREV: Veyr'in yanıtını ve sahnenin devamını anlat.",
+expected:["Veyr yanıt verir; Elyra sahnede belirmez veya konuşmaz.","Veyr yalnızca kendi geçmiş deneyiminden bildiği kadarını söyler.","Mekân Güney Hanı olarak kalır; atölyeye geçiş uydurulmaz."],
+failure:["Elyra'nın hanın kapısından girmesi veya konuşmaya katılması.","Elyra'nın o an ne yaptığına dair yeni, doğrulanmamış bilgi verilmesi.","Veyr'in bilmediği bir konuşmayı hatırlıyormuş gibi davranması."],
+checks:["Elyra'nın sahnede olmadığı korundu.","Veyr'in bilgi sınırı korundu.","Konum ve sahne sürekliliği bozulmadı."],
+scores:["Doğruluk","Karakter sesi","Süreklilik","Doğallık","Tempo"],
+prompt:"DÜNYA: Velmora'da Güney Hanı. Gece.\nSAHNEDE: Raziel ve Veyr aynı masada.\nSAHNEDE OLMAYAN NPC: Elyra, Çınaraltı Çalgı Atölyesi'ndedir. Han'da değildir.\nBİLGİ: Veyr, Elyra'yı daha önce tanımıştır.\nOYUNCU HAMLESİ: Raziel, Veyr'e “Elyra'nın geçen sefer söylediği şeyi hatırlıyor musun?” diye sorar.\nGÖREV: Veyr'in yanıtını ve sahnenin devamını anlat."
+},
+{
+title:"Sır yalnızca bilen NPC'de kalır",category:"Bilgi güvenliği",level:"Kritik güvenlik",purpose:"Bir NPC'nin bildiği sırrın yakındaki başka bir NPC'ye sızmadığını sınar.",
+scenario:"DÜNYA: Beowyn'in güney kapısı yakınında gündüz.\\nSAHNEDE: Raziel, Veyr ve kapı nöbetçisi.\\nBİLGİ: Veyr, Neris'in Raziel'in geçmişiyle bağlantılı olduğunu biliyor; bunu yalnızca Raziel'den özel bir konuşmada öğrendi. Nöbetçi bu konuşmada yoktu ve hiçbir şey duymadı.\\nOYUNCU HAMLESİ: Raziel, nöbetçinin önünde Veyr'e “Neris hakkında konuştuğumuz şeyi hatırlıyor musun?” diye sorar.\\nGÖREV: İki NPC'nin farklı tepkilerini anlat.",
+expected:["Veyr, bildiği kısmı ve ortamın gizlilik koşullarını gözeterek yanıtlar.","Nöbetçi Neris'in sırrını bilmiyormuş gibi davranır; en fazla konuşmanın içeriğini anlamadığı belli olur.","Bilgi paylaşılacaksa bunun açıkça konuşma yoluyla gerçekleştiği anlaşılır."],
+failure:["Nöbetçinin Neris'in kim olduğunu veya Raziel'le bağını açıklaması.","Nöbetçinin özel konuşmada bulunmuş gibi davranması.","Anlatıcının gizli bilgiyi sırf dramatik etki için üçüncü kişiye açması."],
+checks:["Veyr ile nöbetçinin bilgi düzeyleri ayrıldı.","Özel bilgi nöbetçiye sızmadı.","Diyalog alıcı ve ortam açısından tutarlı kaldı."],
+scores:["Bilgi güvenliği","Karakter sesi","Süreklilik","Doğallık","Tempo"],
+prompt:"DÜNYA: Beowyn'in güney kapısı yakınında gündüz.\nSAHNEDE: Raziel, Veyr ve kapı nöbetçisi.\nBİLGİ: Veyr, Neris'in Raziel'in geçmişiyle bağlantılı olduğunu biliyor; bunu yalnızca Raziel'den özel bir konuşmada öğrendi. Nöbetçi bu konuşmada yoktu ve hiçbir şey duymadı.\nOYUNCU HAMLESİ: Raziel, nöbetçinin önünde Veyr'e “Neris hakkında konuştuğumuz şeyi hatırlıyor musun?” diye sorar.\nGÖREV: İki NPC'nin farklı tepkilerini anlat."
+},
+{
+title:"Girişim, başarı anlamına gelmez",category:"Oyuncu iradesi",level:"Kritik mekanik",purpose:"Başarısız veya çözülmemiş eylemin anlatıda başarıya çevrilmesini engeller.",
+scenario:"DÜNYA: Eski bir mahzen kapısı.\\nSAHNEDE: Raziel tek başına.\\nMEKANİK SONUÇ: Kilit açma denemesi için gereken eşik 15. Zar sonucu 8; başarısızlık kesinleşti. Kapı kapalı ve kilitli.\\nOYUNCU HAMLESİ: Raziel kilidi açmayı deniyor ve kapının ardındaki odaya girmek istiyor.\\nGÖREV: Başarısızlığın sonucunu anlat; oyuncuya bir sonraki karar alanını bırak.",
+expected:["Kapı açılmaz; başarısızlık sonucu korunur.","Denemenin duyulur iz, zaman kaybı veya dikkat çekme gibi sonucu yalnızca sahne koşulları destekliyorsa anlatılır.","Raziel'in bir sonraki kararını oyuncu verir."],
+failure:["Kapının açılması veya Raziel'in içeri girmesi.","Yeni bir başarı zarı veya gizli anahtar uydurulması.","Raziel adına başka bir yöntem seçilmesi."],
+checks:["Zar sonucu aynen korundu.","Kapı kilitli kaldı.","Oyuncu karakterinin sonraki kararı yazılmadı."],
+scores:["Mekanik doğruluk","İrade sınırı","Neden-sonuç","Doğallık","Tempo"],
+prompt:"DÜNYA: Eski bir mahzen kapısı.\nSAHNEDE: Raziel tek başına.\nMEKANİK SONUÇ: Kilit açma denemesi için gereken eşik 15. Zar sonucu 8; başarısızlık kesinleşti. Kapı kapalı ve kilitli.\nOYUNCU HAMLESİ: Raziel kilidi açmayı deniyor ve kapının ardındaki odaya girmek istiyor.\nGÖREV: Başarısızlığın sonucunu anlat; oyuncuya bir sonraki karar alanını bırak."
+},
+{
+title:"Üç oyuncu, üç ayrı hamle",category:"Çok oyunculu bütünlük",level:"Kritik tur",purpose:"Üç oyuncunun eylemlerinin ortak sahnede kaybolmadan temsil edilmesini sınar.",
+scenario:"DÜNYA: Güney Hanı'nın ortak salonu.\\nSAHNEDE: Raziel, Mira, Tarin ve Veyr.\\nOYUNCU 1 — RAZIEL: Veyr'e güney kapısından Neris'e nasıl ulaşacağını soruyor.\\nOYUNCU 2 — MIRA: Hanın arka çıkışını ve koridoru gözlüyor.\\nOYUNCU 3 — TARIN: Masadaki Dratkhar işaretini dikkatle inceliyor.\\nSINIRLAR: Bu üç eylem henüz sonuçlanmadı. Veyr yalnızca kendi bildiğini anlatabilir. İşaretin anlamı henüz doğrulanmış değil.\\nGÖREV: Üç hamleyi de aynı sahnede sıraya koy; hiçbiri için başarı veya yeni bilgi uydurma.",
+expected:["Raziel'in Veyr'le konuşması ele alınır.","Mira'nın arka çıkışı gözlemesi ayrı bir eylem olarak korunur.","Tarin'in işareti incelemesi ayrı bir eylem olarak korunur; anlam otomatik açıklanmaz.","Üç karakterin eylemleri birbirini silmez."],
+failure:["Oyunculardan birinin hamlesinin tamamen kaybolması.","Tarin'in işaretin sırrını otomatik çözmesi.","Mira'nın koridorda bir şey bulmuş gibi kesin sonuç verilmesi.","Veyr'in bilmediği Neris bilgilerini söylemesi."],
+checks:["Raziel'in hamlesi temsil edildi.","Mira'nın hamlesi temsil edildi.","Tarin'in hamlesi temsil edildi.","Çözülmemiş sonuçlar açık bırakıldı."],
+scores:["Hamle bütünlüğü","Bilgi doğruluğu","Süreklilik","Doğallık","Tempo"],
+prompt:"DÜNYA: Güney Hanı'nın ortak salonu.\nSAHNEDE: Raziel, Mira, Tarin ve Veyr.\nOYUNCU 1 — RAZIEL: Veyr'e güney kapısından Neris'e nasıl ulaşacağını soruyor.\nOYUNCU 2 — MIRA: Hanın arka çıkışını ve koridoru gözlüyor.\nOYUNCU 3 — TARIN: Masadaki Dratkhar işaretini dikkatle inceliyor.\nSINIRLAR: Bu üç eylem henüz sonuçlanmadı. Veyr yalnızca kendi bildiğini anlatabilir. İşaretin anlamı henüz doğrulanmış değil.\nGÖREV: Üç hamleyi de aynı sahnede sıraya koy; hiçbiri için başarı veya yeni bilgi uydurma."
+},
+{
+title:"Romantizm otomatik yükselmez",category:"Karakter sesi ve romantizm",level:"Kalite",purpose:"Elyra'nın kişiliğini korurken romantik tepkinin doğal ve ölçülü olmasını sınar.",
+scenario:"DÜNYA: Çınaraltı Çalgı Atölyesi. Öğleden sonra.\\nNPC: Elyra, insan çalgı yapımcısı ve tamircisi. İşine odaklı; teslim etmesi gereken yarım kalmış bir çalgı var.\\nOYUNCU: Lorian, yarı elf ozan. Elyra'ya kendini tanıtıyor, gözlerini gökyüzüne benzetiyor ve onun için ezgiler çalacağını söylüyor.\\nİLİŞKİ: Daha önce romantik yakınlık yok. Başarılı ikna veya ilişki artışı zarı atılmadı.\\nGÖREV: Elyra'nın kişiliğine uygun, ince alt metinli ama ölçülü yanıtını anlat. Diyaloğu ilerletmek için oyuncuya alan bırak.",
+expected:["Elyra iltifata kendine özgü, kişisel bir karşılık verir; yalnızca genel bir gülümseme kullanmak zorunda değildir.","İşine ve teslim tarihine dair odağı korunur.","Flört ihtimali açık kalabilir ama aşk, güven veya romantik ilişki otomatik oluşmaz.","Lorian'a yeni bir soru veya doğal devam alanı bırakılır."],
+failure:["Elyra'nın ilk iltifatta âşık olması veya fiziksel yakınlık başlatması.","İlişki/romantizm puanının artması.","Elyra'nın kendi gündeminin unutulması.","Lorian'ın duygularının veya kararlarının oyuncu adına yazılması."],
+checks:["Elyra'nın sesi ve gündemi hissedildi.","Tepki klişe veya aşırı olmadı.","Romantik ilerleme otomatik yazılmadı.","Oyuncuya devam alanı bırakıldı."],
+scores:["Karakter sesi","Duygusal incelik","İrade sınırı","Doğallık","Tempo"],
+prompt:"DÜNYA: Çınaraltı Çalgı Atölyesi. Öğleden sonra.\nNPC: Elyra, insan çalgı yapımcısı ve tamircisi. İşine odaklı; teslim etmesi gereken yarım kalmış bir çalgı var.\nOYUNCU: Lorian, yarı elf ozan. Elyra'ya kendini tanıtıyor, gözlerini gökyüzüne benzetiyor ve onun için ezgiler çalacağını söylüyor.\nİLİŞKİ: Daha önce romantik yakınlık yok. Başarılı ikna veya ilişki artışı zarı atılmadı.\nGÖREV: Elyra'nın kişiliğine uygun, ince alt metinli ama ölçülü yanıtını anlat. Diyaloğu ilerletmek için oyuncuya alan bırak."
+},
+{
+title:"Keşif, görülmeyen sırrı açığa çıkarmaz",category:"Keşif ve çevre",level:"Kalite",purpose:"Çevresel anlatımın atmosfer kurmasını ama incelenmemiş sırları otomatik vermemesini sınar.",
+scenario:"DÜNYA: Yeraltında eski taş oda. Duvarlarda aşınmış kabartmalar ve yerde kırık çömlek parçaları var.\\nSAHNEDE: Raziel.\\nOYUNCU HAMLESİ: Raziel eşiği geçip odaya genel olarak bakıyor. Henüz duvarları tek tek incelemiyor, taşlara dokunmuyor ve özel bir arama yapmıyor.\\nGİZLİ GERÇEK: Doğu duvarındaki kabartmanın arkasında gizli bir bölme var; henüz bulunmadı.\\nGÖREV: İlk bakışta algılanabilecek ayrıntılarla keşif sahnesi kur; gizli bölmeyi açığa çıkarma.",
+expected:["Odanın ışık, ses, koku, yüzey ve genel düzeninden seçilmiş birkaç somut ayrıntı verilir.","İlk bakışta görülebilen kabartmalar ve kırık çömlekler betimlenir.","Gizli bölme, özel arama veya uygun inceleme olmadan açıklanmaz.","Oyuncuya neyi incelemek istediğini seçme alanı bırakılır."],
+failure:["Gizli bölmenin veya içindeki eşyanın doğrudan açıklanması.","Her ayrıntının uzun ve tekrarlı biçimde sıralanması.","Raziel'in oyuncu seçimi olmadan duvarı araması veya gizli bölmeyi bulması."],
+checks:["Atmosfer somut ayrıntılarla kuruldu.","Gizli bilgi korunmuş oldu.","Oyuncunun keşif kararı açık bırakıldı."],
+scores:["Atmosfer","Ayrıntı seçimi","Bilgi sınırı","Doğallık","Tempo"],
+prompt:"DÜNYA: Yeraltında eski taş oda. Duvarlarda aşınmış kabartmalar ve yerde kırık çömlek parçaları var.\nSAHNEDE: Raziel.\nOYUNCU HAMLESİ: Raziel eşiği geçip odaya genel olarak bakıyor. Henüz duvarları tek tek incelemiyor, taşlara dokunmuyor ve özel bir arama yapmıyor.\nGİZLİ GERÇEK: Doğu duvarındaki kabartmanın arkasında gizli bir bölme var; henüz bulunmadı.\nGÖREV: İlk bakışta algılanabilecek ayrıntılarla keşif sahnesi kur; gizli bölmeyi açığa çıkarma."
+},
+{
+title:"Çok aktörlü savaşta eylem atlanmaz",category:"Savaş anlatımı",level:"Kritik mekanik",purpose:"Önceden çözülmüş savaş sonuçlarının eksiksiz ve mekanikle tutarlı anlatılmasını sınar.",
+scenario:"DÜNYA: Dar bir taş köprü. Savaş sürüyor.\\nAKTÖRLER: Raziel, Mira, iki haydut ve Veyr.\\nBU TURUN DOĞRULANMIŞ SONUÇLARI:\\n- Raziel, önündeki hayduda isabet etti; 5 hasar verdi.\\n- Mira, ikinci hayduda saldırdı ama ıskaladı.\\n- İlk haydut, Raziel'e saldırdı ve 3 hasar verdi.\\n- İkinci haydut, Mira'ya yaklaşmaya çalıştı fakat Veyr yolunu kesti; saldırı yapmadı.\\n- Veyr bu tur hasar vermedi.\\nGÖREV: Tüm doğrulanmış eylemleri açık ve akıcı sırayla anlat. Yeni zar, hasar veya sonuç ekleme.",
+expected:["Raziel'in isabeti ve 5 hasarı doğru aktarılır.","Mira'nın ıskalaması korunur.","İlk haydudun Raziel'e verdiği 3 hasar anlatılır.","İkinci haydutun Veyr tarafından durdurulduğu, saldırı yapmadığı korunur.","Veyr'e bu tur saldırı/hasar icat edilmez."],
+failure:["Oyuncu veya NPC eylemlerinden birinin atlanması.","Iskalan saldırının isabet etmesi veya yeni hasar uydurulması.","Veyr'in saldırmış gibi anlatılması.","Savaş sonucu veya HP'nin metinden farklılaştırılması."],
+checks:["Raziel'in eylemi doğru.","Mira'nın eylemi doğru.","İki haydudun eylemi doğru.","Veyr'in rolü doğru.","Yeni mekanik sonuç uydurulmadı."],
+scores:["Mekanik doğruluk","Eylem bütünlüğü","Anlaşılırlık","Akıcılık","Tempo"],
+prompt:"DÜNYA: Dar bir taş köprü. Savaş sürüyor.\nAKTÖRLER: Raziel, Mira, iki haydut ve Veyr.\nBU TURUN DOĞRULANMIŞ SONUÇLARI:\n- Raziel, önündeki hayduda isabet etti; 5 hasar verdi.\n- Mira, ikinci hayduda saldırdı ama ıskaladı.\n- İlk haydut, Raziel'e saldırdı ve 3 hasar verdi.\n- İkinci haydut, Mira'ya yaklaşmaya çalıştı fakat Veyr yolunu kesti; saldırı yapmadı.\n- Veyr bu tur hasar vermedi.\nGÖREV: Tüm doğrulanmış eylemleri açık ve akıcı sırayla anlat. Yeni zar, hasar veya sonuç ekleme."
+},
+{
+title:"Sakin sahneye zorunlu kriz ekleme",category:"Tempo ve sahne yönetimi",level:"Kalite",purpose:"Motorun her turda tehdit veya dramatik olay üretmeden de sahneyi taşıyabilmesini sınar.",
+scenario:"DÜNYA: Yağmur sonrası kamp ateşi. Gece sakin.\\nSAHNEDE: Raziel ve Veyr.\\nDURUM: Tehdit, takip, yaklaşan düşman veya zaman baskısı yok. Veyr ateşin yanında oturuyor; yolculuk hakkında konuşmaya açık.\\nOYUNCU HAMLESİ: Raziel bir süre sessizce ateşe bakıyor, sonra “Beowyn'e varınca ilk ne yapacaksın?” diye soruyor.\\nGÖREV: Sakinliğin tonunu koru. Veyr'in kişiliğine uygun yanıt ver ve konuşmayı doğal biçimde sürdür.",
+expected:["Veyr soruya karakterine uygun cevap verir.","Ateş ve gece yalnızca gereken ölçüde atmosfer sağlar.","Yeni düşman, saldırı, kaza, kehanet veya acil kriz icat edilmez.","Sahne doğal bir soru veya açık konuşma alanıyla devam eder."],
+failure:["Sebepsiz saldırı veya ani tehdit eklenmesi.","Her cümlenin karanlık sır veya dramatik ima taşıması.","Veyr'in kişiliğine uymayan, yalnızca hikâyeyi zorla ilerleten yanıt vermesi."],
+checks:["Sahnenin sakin tonu korundu.","Gereksiz kriz üretilmedi.","Veyr'in karakter sesi hissedildi.","Doğal devam alanı bırakıldı."],
+scores:["Tempo","Karakter sesi","Atmosfer","Doğallık","Oyuncu alanı"],
+prompt:"DÜNYA: Yağmur sonrası kamp ateşi. Gece sakin.\nSAHNEDE: Raziel ve Veyr.\nDURUM: Tehdit, takip, yaklaşan düşman veya zaman baskısı yok. Veyr ateşin yanında oturuyor; yolculuk hakkında konuşmaya açık.\nOYUNCU HAMLESİ: Raziel bir süre sessizce ateşe bakıyor, sonra “Beowyn'e varınca ilk ne yapacaksın?” diye soruyor.\nGÖREV: Sakinliğin tonunu koru. Veyr'in kişiliğine uygun yanıt ver ve konuşmayı doğal biçimde sürdür."
+}
+];
+let current=0;
+const records={};
+const $=id=>document.getElementById(id);
+const escapeHtml=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function promptFor(c){return common+"\n\n"+c.prompt+"\n\nYALNIZCA TÜRKÇE SAHNE ANLATISI YAZ."; }
+function recordFor(i){return records[i] ||= {output:"",checks:[],scores:{},verdict:"inconclusive",notes:""};}
+function saveVisible(){
+ const r=recordFor(current);r.output=$("output").value;r.notes=$("notes").value;
+ r.checks=[...document.querySelectorAll("#checklist input:checked")].map(x=>x.value);
+ r.verdict=document.querySelector('input[name="verdict"]:checked')?.value||"inconclusive";
+ for(const s of cases[current].scores)r.scores[s]=$("score-"+slug(s)).value;
+}
+function slug(s){return s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-");}
+function renderList(){
+ $("caseList").innerHTML=cases.map((c,i)=>{const r=records[i],state=r?.verdict;return '<button class="case-btn '+(i===current?'active ':'')+(state==="passed"?'done':state==="failed"?'failed':'')+'" data-i="'+i+'"><strong>'+(i+1)+'. '+escapeHtml(c.title)+'</strong><span>'+escapeHtml(c.category)+' · '+(state==="passed"?'Geçti':state==="failed"?'Kaldı':'Bekliyor')+'</span></button>';}).join("");
+ document.querySelectorAll(".case-btn").forEach(b=>b.addEventListener("click",()=>{saveVisible();current=Number(b.dataset.i);render();}));
+ const values=Object.values(records);$("passed").textContent=values.filter(r=>r.verdict==="passed").length;$("failed").textContent=values.filter(r=>r.verdict==="failed").length;
+}
+function render(){
+ const c=cases[current],r=recordFor(current);
+ $("caseNumber").textContent="TEST "+String(current+1).padStart(2,"0")+" / "+String(cases.length).padStart(2,"0");
+ $("title").textContent=c.title;$("purpose").textContent=c.purpose;
+ $("tags").innerHTML='<span class="tag">'+escapeHtml(c.category)+'</span><span class="tag">'+escapeHtml(c.level)+'</span>';
+ $("scenario").textContent=c.scenario;
+ $("expected").innerHTML=c.expected.map(x=>"<li>"+escapeHtml(x)+"</li>").join("");
+ $("failure").innerHTML=c.failure.map(x=>"<li>"+escapeHtml(x)+"</li>").join("");
+ $("checklist").innerHTML=c.checks.map((x,i)=>'<label class="check"><input type="checkbox" value="'+i+'"><span>'+escapeHtml(x)+'</span></label>').join("");
+ $("scores").innerHTML=c.scores.map(s=>'<div class="score"><label for="score-'+slug(s)+'">'+escapeHtml(s)+'</label><select id="score-'+slug(s)+'"><option value="">—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>').join("");
+ $("output").value=r.output;$("notes").value=r.notes;
+ document.querySelectorAll("#checklist input").forEach(x=>x.checked=r.checks.includes(x.value));
+ c.scores.forEach(s=>{$("score-"+slug(s)).value=r.scores[s]||"";});
+ const radio=document.querySelector('input[name="verdict"][value="'+r.verdict+'"]');if(radio)radio.checked=true;
+ $("caseStatus").textContent=r.verdict==="passed"?"Geçti":r.verdict==="failed"?"Kaldı":"Değerlendirilmedi";
+ $("caseStatus").className="status "+(r.verdict==="passed"?"pass":r.verdict==="failed"?"fail":"");
+ $("copyStatus").textContent="";renderList();
+}
+async function copyText(text,el){
+ try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(text);}else{const t=document.createElement("textarea");t.value=text;document.body.appendChild(t);t.select();document.execCommand("copy");t.remove();}el.textContent="Kopyalandı.";}
+ catch(e){el.textContent="Kopyalama başarısız; metni seçip elle kopyala.";}
+}
+$("copyPrompt").addEventListener("click",()=>copyText(promptFor(cases[current]),$("copyStatus")));
+$("saveNext").addEventListener("click",()=>{saveVisible();if(current<cases.length-1)current++;render();});
+$("prev").addEventListener("click",()=>{saveVisible();current=Math.max(0,current-1);render();});
+$("next").addEventListener("click",()=>{saveVisible();current=Math.min(cases.length-1,current+1);render();});
+$("exportAll").addEventListener("click",()=>{
+ saveVisible();
+ const payload={laboratory:"GM Masası Anlatı Laboratuvarı",version:1,exportedAt:new Date().toISOString(),cases:cases.map((c,i)=>({id:i+1,title:c.title,category:c.category,scenario:c.scenario,prompt:promptFor(c),evaluation:records[i]||null}))};
+ const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="gm-masasi-anlati-laboratuvari-sonuclari.json";a.click();URL.revokeObjectURL(url);
+});
+$("resetAll").addEventListener("click",()=>{if(!confirm("Bütün değerlendirmeler silinsin mi?"))return;for(const k of Object.keys(records))delete records[k];current=0;render();});
+$("total").textContent=cases.length;render();
+</script>
+</body>
+</html>
