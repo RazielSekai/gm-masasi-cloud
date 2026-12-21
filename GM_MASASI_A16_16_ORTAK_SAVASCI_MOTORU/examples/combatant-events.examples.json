@@ -1,0 +1,41 @@
+{
+  "examples": [
+    {
+      "schemaVersion": 1,
+      "eventId": "item-use-7c5f:damage:npc-orc-raider-01",
+      "eventType": "damage",
+      "roomCode": "330776",
+      "targetActorId": "npc:orc-raider-01",
+      "source": {"actorId": "<player-uuid>", "name": "Yaralama Kılıcı", "itemInstanceId": "item-instance-123", "effectId": "wounding-hit"},
+      "occurredAtGameTimeSeconds": 420,
+      "turnId": "savas-a1b2c3",
+      "round": 2,
+      "payload": {"amount": 8, "damageType": "slashing", "magical": true, "nonmagicalWeapon": false, "sourceKind": "item"}
+    },
+    {
+      "schemaVersion": 1,
+      "eventId": "item-use-7c5f:condition:npc-orc-raider-01",
+      "eventType": "condition_add",
+      "roomCode": "330776",
+      "targetActorId": "npc:orc-raider-01",
+      "source": {"actorId": "<player-uuid>", "name": "Zehirli Hançer", "itemInstanceId": "item-instance-456", "effectId": "poisoned-on-failed-save"},
+      "occurredAtGameTimeSeconds": 420,
+      "turnId": "savas-a1b2c3",
+      "round": 2,
+      "payload": {"conditionId": "poisoned", "duration": {"kind": "rounds", "amount": 1, "unit": "rounds", "endEvent": "turn_ended", "endActorId": "npc:orc-raider-01", "endTiming": "after", "expiresAtGameTimeSeconds": null}}
+    },
+    {
+      "schemaVersion": 1,
+      "eventId": "monster-turn-end-02-npc-orc-raider-01",
+      "eventType": "turn_ended",
+      "roomCode": "330776",
+      "targetActorId": "npc:orc-raider-01",
+      "source": {"actorId": null, "name": "Savaş tur motoru", "itemInstanceId": null, "effectId": null},
+      "occurredAtGameTimeSeconds": 426,
+      "turnId": "savas-a1b2c3",
+      "round": 2,
+      "payload": {"actorId": "npc:orc-raider-01"}
+    }
+  ],
+  "note": "Yalnızca örnek sözleşme verisidir. <player-uuid> gerçek uygulama UUID'siyle değiştirilmelidir; bu dosya canlı veri değildir."
+}

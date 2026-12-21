@@ -1,0 +1,25 @@
+[SÖZDİZİMİ OK]  examples/integration/demo-node.js
+[SÖZDİZİMİ OK]  reference/a1615-excerpts.js
+[SÖZDİZİMİ OK]  src/combatant-a16-adapter.v1.js
+[SÖZDİZİMİ OK]  src/combatant-engine.v1.js
+[SÖZDİZİMİ OK]  tests/00_harness_and_schemas.test.js
+[SÖZDİZİMİ OK]  tests/10_acceptance_A_B_data_targets.test.js
+[SÖZDİZİMİ OK]  tests/11_acceptance_C_damage.test.js
+[SÖZDİZİMİ OK]  tests/12_acceptance_D_E_conditions_composite.test.js
+[SÖZDİZİMİ OK]  tests/13_acceptance_F_G_integrity_security.test.js
+[SÖZDİZİMİ OK]  tests/14_sql_static_review_and_authz.test.js
+[SÖZDİZİMİ OK]  tests/15_regression_replay.test.js
+[SÖZDİZİMİ OK]  tests/30_engine_extra.test.js
+[SÖZDİZİMİ OK]  tests/40_umd_examples_coverage.test.js
+[SÖZDİZİMİ OK]  tests/helpers/a1615-reference.js
+[SÖZDİZİMİ OK]  tests/helpers/fixtures.js
+[SÖZDİZİMİ OK]  tests/helpers/memory-room-backend.js
+[SÖZDİZİMİ OK]  tests/helpers/schema-validator.js
+[SÖZDİZİMİ OK]  tests/schema-official-ajv.optional.js
+[SÖZDİZİMİ OK]  tools/check-syntax.js
+[SÖZDİZİMİ OK]  tools/generate-damage-goldens.js
+[SÖZDİZİMİ OK]  tools/run-all-checks.js
+[SÖZDİZİMİ OK]  tools/sql_static_review.py
+
+22 dosya denetlendi, 0 hata.
+çıkış: 0

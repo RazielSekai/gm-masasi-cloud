@@ -1,0 +1,26 @@
+SQL STATİK İNCELEME  (bu bir Postgres ayrıştırması/planlaması DEĞİLDİR)
+Dosya: supabase/proposed/PROPOSED_NOT_DEPLOYABLE_20261221000000_room_combatants_v1.sql
+[GEÇTİ] C0 Dizgi/yorum/dolar-tırnak ayrıştırma sorunsuz
+[GEÇTİ] C1 GUARD durumu — GUARDED=True (PROPOSED / NOT DEPLOYABLE koruması ilk komutta VAR)
+[GEÇTİ] C2 Parantez dengesi (komutlar ve fonksiyon gövdeleri) — komut:[] gövde:[]
+[GEÇTİ] C3 begin; … commit; transaction sarmalı
+[GEÇTİ] C4 Beklenen fonksiyon sayısı bulundu — bulunan: 11
+[GEÇTİ] C5 Tüm fonksiyon adları yeni *_v1 (mevcut nesneyi ezmez)
+[GEÇTİ] C6 plpgsql gövde dengesi (if/loop/begin-end/parantez)
+[GEÇTİ] C7 SECURITY DEFINER fonksiyonlarda search_path = pg_catalog, public sabit
+[GEÇTİ] C9 Dinamik SQL (EXECUTE) yok
+[GEÇTİ] C8 REVOKE ALL FROM PUBLIC; yalnızca anon/authenticated'a EXECUTE; dahili fonksiyonlara GRANT yok
+[GEÇTİ] C10 Yetkilendirme önce (A16.15 p_room_code/p_invite_key/p_member_id/p_gm_key deseni), tabloya erişimden önce
+[GEÇTİ] C11 Üç tabloda RLS açık, politika YOK, doğrudan GRANT YOK, REVOKE ALL
+[GEÇTİ] C12 Anahtar kısıtlar: (room_id,actor_id) / (room_id,event_id) / (room_id,dedupe_key) PK, actorId deseni, revizyon≥0, FK'ler — eksik: []
+[GEÇTİ] C13 İleri migration yıkıcı komut içermez (DROP/TRUNCATE/DELETE/RENAME yok)
+[GEÇTİ] C14 Doğrulanmamış mevcut nesnelere (dnd_rooms/dnd_players/gm_memory…) yürütülebilir başvuru YOK — dış başvurular: []; yasak sözcükler: []
+[GEÇTİ] C15 Oda/üye/GM çözümleme yer tutucuları fail-closed (her çağrıda hata)
+[GEÇTİ] C16 Revizyon ve tür karşılaştırmaları NULL-güvenli (is distinct from)
+[GEÇTİ] C17 İş kuralı kodları mevcut (event_not_allowed, source_mismatch, static_fields_changed, delta_inconsistent, stale_revision, already_applied)
+[GEÇTİ] R1 Geri alma yalnızca DROP … IF EXISTS içerir
+[GEÇTİ] R2 Yalnızca bu migration'ın yeni nesnelerini kaldırır
+[GEÇTİ] R3 CASCADE kullanılmaz (başka nesneyi sessizce silmez)
+
+SONUÇ: 21 denetim, 0 başarısız. GUARDED=True
+çıkış: 0

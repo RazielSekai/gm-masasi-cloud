@@ -1,0 +1,213 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gm-masasi.invalid/schemas/combatant.v1.schema.json",
+  "title": "GM Masası Ortak Savaşçı Kaydı v1",
+  "description": "Oda kapsamlı NPC, canavar ve çağrılmış yaratık mekanik kaydı. Oyuncu karakterleri bu depoda tutulmaz.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion", "actorId", "name", "entityKind", "disposition", "awareOfParty",
+    "statBlock", "defenses", "conditions", "activeEffects", "resources", "lifecycle",
+    "metadata", "revision"
+  ],
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "actorId": {"type": "string", "pattern": "^npc:[a-z0-9][a-z0-9_-]{1,78}$", "maxLength": 83},
+    "name": {"type": "string", "minLength": 1, "maxLength": 100},
+    "entityKind": {"enum": ["npc", "monster", "summon"]},
+    "disposition": {"enum": ["friendly", "neutral", "hostile"]},
+    "awareOfParty": {"type": "boolean"},
+    "statBlock": {"$ref": "#/$defs/statBlock"},
+    "defenses": {"$ref": "#/$defs/defenses"},
+    "conditions": {"type": "array", "items": {"$ref": "#/$defs/condition"}, "maxItems": 40},
+    "activeEffects": {"type": "array", "items": {"$ref": "#/$defs/activeEffect"}, "maxItems": 60},
+    "resources": {"type": "array", "items": {"$ref": "#/$defs/resource"}, "maxItems": 40},
+    "lifecycle": {"$ref": "#/$defs/lifecycle"},
+    "metadata": {"$ref": "#/$defs/metadata"},
+    "revision": {"type": "integer", "minimum": 0}
+  },
+  "$defs": {
+    "abilityScores": {
+      "type": "object", "additionalProperties": false,
+      "required": ["str", "dex", "con", "int", "wis", "cha"],
+      "properties": {
+        "str": {"type": "integer", "minimum": 1, "maximum": 30},
+        "dex": {"type": "integer", "minimum": 1, "maximum": 30},
+        "con": {"type": "integer", "minimum": 1, "maximum": 30},
+        "int": {"type": "integer", "minimum": 1, "maximum": 30},
+        "wis": {"type": "integer", "minimum": 1, "maximum": 30},
+        "cha": {"type": "integer", "minimum": 1, "maximum": 30}
+      }
+    },
+    "abilityModifierMap": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "str": {"type": "integer", "minimum": -5, "maximum": 15},
+        "dex": {"type": "integer", "minimum": -5, "maximum": 15},
+        "con": {"type": "integer", "minimum": -5, "maximum": 15},
+        "int": {"type": "integer", "minimum": -5, "maximum": 15},
+        "wis": {"type": "integer", "minimum": -5, "maximum": 15},
+        "cha": {"type": "integer", "minimum": -5, "maximum": 15}
+      }
+    },
+    "hp": {
+      "type": "object", "additionalProperties": false,
+      "required": ["current", "maximum", "temporary"],
+      "properties": {
+        "current": {"type": "integer", "minimum": 0, "maximum": 99999},
+        "maximum": {"type": "integer", "minimum": 1, "maximum": 99999},
+        "temporary": {"type": "integer", "minimum": 0, "maximum": 99999}
+      }
+    },
+    "speed": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "walk": {"type": "integer", "minimum": 0, "maximum": 1000},
+        "burrow": {"type": "integer", "minimum": 0, "maximum": 1000},
+        "climb": {"type": "integer", "minimum": 0, "maximum": 1000},
+        "fly": {"type": "integer", "minimum": 0, "maximum": 1000},
+        "swim": {"type": "integer", "minimum": 0, "maximum": 1000}
+      }
+    },
+    "statBlock": {
+      "type": "object", "additionalProperties": false,
+      "required": ["armorClass", "hitPoints", "abilityScores", "savingThrowBonuses", "speed"],
+      "properties": {
+        "size": {"enum": ["tiny", "small", "medium", "large", "huge", "gargantuan", "unknown"]},
+        "creatureType": {"type": ["string", "null"], "maxLength": 50},
+        "alignment": {"type": ["string", "null"], "maxLength": 60},
+        "armorClass": {"type": "integer", "minimum": 0, "maximum": 40},
+        "armorClassNotes": {"type": ["string", "null"], "maxLength": 300},
+        "hitPoints": {"$ref": "#/$defs/hp"},
+        "hitDice": {"type": ["string", "null"], "maxLength": 40},
+        "abilityScores": {"$ref": "#/$defs/abilityScores"},
+        "savingThrowBonuses": {"$ref": "#/$defs/abilityModifierMap"},
+        "skillBonuses": {"type": "object", "additionalProperties": {"type": "integer", "minimum": -10, "maximum": 30}},
+        "proficiencyBonus": {"type": ["integer", "null"], "minimum": 2, "maximum": 9},
+        "speed": {"$ref": "#/$defs/speed"},
+        "senses": {"type": "object", "additionalProperties": {"type": ["integer", "boolean", "string"]}},
+        "challengeRating": {"type": ["string", "null"], "maxLength": 20},
+        "passivePerception": {"type": ["integer", "null"], "minimum": 1, "maximum": 40},
+        "traits": {"type": "array", "items": {"type": "object", "additionalProperties": true}, "maxItems": 40},
+        "actions": {"type": "array", "items": {"type": "object", "additionalProperties": true}, "maxItems": 60}
+      }
+    },
+    "defenses": {
+      "type": "object", "additionalProperties": false,
+      "required": ["damageResistances", "damageImmunities", "damageVulnerabilities", "conditionImmunities"],
+      "properties": {
+        "damageResistances": {"type": "array", "uniqueItems": true, "items": {"type": "string"}},
+        "damageImmunities": {"type": "array", "uniqueItems": true, "items": {"type": "string"}},
+        "damageVulnerabilities": {"type": "array", "uniqueItems": true, "items": {"type": "string"}},
+        "conditionImmunities": {"type": "array", "uniqueItems": true, "items": {"type": "string"}},
+        "allDamageResistance": {"type": "boolean", "default": false},
+        "nonmagicalDamageResistance": {"type": "boolean", "default": false}
+      }
+    },
+    "source": {
+      "type": "object", "additionalProperties": false,
+      "required": ["actorId", "name", "itemInstanceId", "effectId", "eventId"],
+      "properties": {
+        "actorId": {"type": ["string", "null"], "maxLength": 100},
+        "name": {"type": "string", "maxLength": 120},
+        "itemInstanceId": {"type": ["string", "null"], "maxLength": 120},
+        "effectId": {"type": ["string", "null"], "maxLength": 120},
+        "eventId": {"type": ["string", "null"], "maxLength": 140}
+      }
+    },
+    "duration": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "amount", "unit", "endEvent", "endActorId", "endTiming", "expiresAtGameTimeSeconds"],
+      "properties": {
+        "kind": {"enum": ["instant", "seconds", "rounds", "until_event", "permanent", "manual"]},
+        "amount": {"type": ["integer", "null"], "minimum": 0},
+        "unit": {"enum": ["seconds", "rounds", null]},
+        "endEvent": {"enum": ["turn_started", "turn_ended", "round_started", "round_ended", "combat_ended", "movement", "attacked", "spell_cast", "manual", null]},
+        "endActorId": {"type": ["string", "null"], "maxLength": 100},
+        "endTiming": {"enum": ["before", "after", null]},
+        "expiresAtGameTimeSeconds": {"type": ["integer", "null"], "minimum": 0}
+      }
+    },
+    "condition": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "conditionId", "source", "appliedAtGameTimeSeconds", "appliedAtRound", "duration", "saveToEnd"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1, "maxLength": 140},
+        "conditionId": {"enum": ["blinded", "charmed", "deafened", "exhaustion", "frightened", "grappled", "incapacitated", "invisible", "paralyzed", "petrified", "poisoned", "prone", "restrained", "stunned", "unconscious", "other"]},
+        "displayName": {"type": ["string", "null"], "maxLength": 60},
+        "source": {"$ref": "#/$defs/source"},
+        "appliedAtGameTimeSeconds": {"type": "integer", "minimum": 0},
+        "appliedAtRound": {"type": ["integer", "null"], "minimum": 0},
+        "duration": {"$ref": "#/$defs/duration"},
+        "saveToEnd": {
+          "oneOf": [
+            {"type": "null"},
+            {
+              "type": "object", "additionalProperties": false,
+              "required": ["ability", "dc", "timing", "repeat", "endsOnSuccess"],
+              "properties": {
+                "ability": {"enum": ["str", "dex", "con", "int", "wis", "cha"]},
+                "dc": {"type": "integer", "minimum": 1, "maximum": 40},
+                "timing": {"enum": ["turn_start", "turn_end", "round_end", "event"]},
+                "repeat": {"type": "boolean"},
+                "endsOnSuccess": {"type": "boolean"}
+              }
+            }
+          ]
+        }
+      }
+    },
+    "activeEffect": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "name", "source", "startedAtGameTimeSeconds", "duration", "effect", "eventState"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1, "maxLength": 140},
+        "name": {"type": "string", "minLength": 1, "maxLength": 120},
+        "source": {"$ref": "#/$defs/source"},
+        "startedAtGameTimeSeconds": {"type": "integer", "minimum": 0},
+        "duration": {"$ref": "#/$defs/duration"},
+        "effect": {"type": "object", "additionalProperties": true},
+        "eventState": {
+          "type": "object", "additionalProperties": false,
+          "required": ["processedEventIds", "triggeredTurnKeys"],
+          "properties": {
+            "processedEventIds": {"type": "array", "uniqueItems": true, "items": {"type": "string", "maxLength": 140}, "maxItems": 200},
+            "triggeredTurnKeys": {"type": "object", "additionalProperties": {"type": "string", "maxLength": 100}}
+          }
+        }
+      }
+    },
+    "resource": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "label", "current", "maximum", "reset"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1, "maxLength": 100},
+        "label": {"type": "string", "minLength": 1, "maxLength": 80},
+        "current": {"type": "integer", "minimum": 0, "maximum": 9999},
+        "maximum": {"type": "integer", "minimum": 0, "maximum": 9999},
+        "reset": {"enum": ["none", "turn_start", "round_start", "short_rest", "long_rest", "dawn", "manual"]}
+      }
+    },
+    "lifecycle": {
+      "type": "object", "additionalProperties": false,
+      "required": ["state", "zeroHpPolicy", "removedAtGameTimeSeconds"],
+      "properties": {
+        "state": {"enum": ["active", "unconscious", "dead", "defeated", "removed"]},
+        "zeroHpPolicy": {"enum": ["dead", "unconscious", "defeated", "death_saves", "manual"]},
+        "removedAtGameTimeSeconds": {"type": ["integer", "null"], "minimum": 0}
+      }
+    },
+    "metadata": {
+      "type": "object", "additionalProperties": false,
+      "required": ["loreNpcKey", "sourceBook", "sourcePage", "notes", "createdByMemberId", "updatedByMemberId"],
+      "properties": {
+        "loreNpcKey": {"type": ["string", "null"], "maxLength": 100},
+        "sourceBook": {"type": ["string", "null"], "maxLength": 100},
+        "sourcePage": {"type": ["string", "integer", "null"]},
+        "notes": {"type": "string", "maxLength": 2000},
+        "createdByMemberId": {"type": ["string", "null"], "maxLength": 100},
+        "updatedByMemberId": {"type": ["string", "null"], "maxLength": 100}
+      }
+    }
+  }
+}

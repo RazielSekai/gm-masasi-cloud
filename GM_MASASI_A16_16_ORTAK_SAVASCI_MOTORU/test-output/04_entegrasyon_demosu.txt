@@ -1,0 +1,8 @@
+1) GM savaşçı ekler: saved
+2) Eşya sonucu uygulandı: applied | Ork Akıncı 1 8 Can kaybetti. Ork Akıncı 1: Zehirlenmiş durumu uygulandı. | Can: 7/15 | revizyon: 1
+3) Aynı eylem yeniden gönderildi: already_applied | ALREADY_APPLIED | Can: 7
+4) Saat olayları: {"planlanan":4,"uygulanan":1,"degisiklikYok":3,"reddedilen":0,"bekleyenKurtarma":0}
+   Son durum → koşullar: (yok)
+   RPC çağrıları: dnd_upsert_room_combatant_v1, dnd_get_room_combatants_v1, dnd_apply_room_combatant_event_v1
+TAMAM (demo): gerçek Supabase'e hiçbir şey yazılmadı.
+çıkış: 0

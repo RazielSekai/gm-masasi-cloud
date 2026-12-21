@@ -1,0 +1,2 @@
+ATLANDI: "ajv/dist/2020" bulunamadı (ajv >= 8 gerekli). Bu, doğrulamanın geçtiği anlamına GELMEZ.
+çıkış: 3 (3 = ATLANDI; ajv/dist/2020 bu ortamda kurulu değil — başarılı SAYILMAZ)

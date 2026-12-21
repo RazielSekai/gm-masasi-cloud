@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "actorId": "npc:orc-raider-01",
+  "name": "Ork Akıncı 1",
+  "entityKind": "monster",
+  "disposition": "hostile",
+  "awareOfParty": true,
+  "statBlock": {
+    "size": "medium",
+    "creatureType": "humanoid",
+    "alignment": "chaotic evil",
+    "armorClass": 13,
+    "armorClassNotes": "Deri zırh",
+    "hitPoints": {"current": 15, "maximum": 15, "temporary": 0},
+    "hitDice": "2d8+6",
+    "abilityScores": {"str": 16, "dex": 12, "con": 16, "int": 7, "wis": 11, "cha": 10},
+    "savingThrowBonuses": {},
+    "skillBonuses": {"intimidation": 2},
+    "proficiencyBonus": 2,
+    "speed": {"walk": 30},
+    "senses": {"darkvision": 60},
+    "challengeRating": "1/2",
+    "passivePerception": 10,
+    "traits": [],
+    "actions": [{"id": "greataxe", "name": "Büyük Balta", "type": "melee_weapon", "attackBonus": 5, "reachFeet": 5, "damage": "1d12+3", "damageType": "slashing"}]
+  },
+  "defenses": {
+    "damageResistances": [],
+    "damageImmunities": [],
+    "damageVulnerabilities": [],
+    "conditionImmunities": [],
+    "allDamageResistance": false,
+    "nonmagicalDamageResistance": false
+  },
+  "conditions": [],
+  "activeEffects": [],
+  "resources": [],
+  "lifecycle": {"state": "active", "zeroHpPolicy": "dead", "removedAtGameTimeSeconds": null},
+  "metadata": {
+    "loreNpcKey": null,
+    "sourceBook": "Monster Manual (2014)",
+    "sourcePage": 246,
+    "notes": "Örnek veri; üretim kaydı değildir.",
+    "createdByMemberId": null,
+    "updatedByMemberId": null
+  },
+  "revision": 0
+}

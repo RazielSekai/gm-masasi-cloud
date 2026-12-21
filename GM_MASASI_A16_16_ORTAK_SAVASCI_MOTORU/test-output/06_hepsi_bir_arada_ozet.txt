@@ -1,0 +1,9 @@
+
+=== ÖZET ===
+[GEÇTİ] Node sözdizimi (node --check) + py_compile
+[GEÇTİ] Otomatik testler (node --test)
+[GEÇTİ] SQL statik inceleme (Postgres ayrıştırması DEĞİL)
+[GEÇTİ] Entegrasyon demosu
+
+NOT: resmi ajv 2020-12 doğrulaması (npm run test:schema:ajv) ve gerçek Postgres doğrulaması (supabase/proposed/verify_room_combatants_v1.sql) ayrı adımlardır; bu çalıştırmaya dahil DEĞİLDİR.
+çıkış: 0

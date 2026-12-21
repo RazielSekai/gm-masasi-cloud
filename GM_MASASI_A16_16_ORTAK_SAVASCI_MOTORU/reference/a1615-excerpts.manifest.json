@@ -1,0 +1,30 @@
+{
+  "sourceFile": "01_A16_15_REFERANS_UYGULAMA.html",
+  "sourceSha256": "9f23a9848b608140a8f8f511e6f32a92866f2f07581299512bcce5c2ae69e764",
+  "excerpts": {
+    "normalizeFeatSearch": {
+      "sha256": "7179d991dec9ff8c35214db26df78d1702dad62abbf31af194782a49a39379db",
+      "bytes": 156
+    },
+    "conditionAliasMatch": {
+      "sha256": "9c0692de4a1d18545837284f9a2e5750c55bd8d548a9a327be168955500af03d",
+      "bytes": 508
+    },
+    "resolveIncomingDamageEvents": {
+      "sha256": "c9d39eba3018aa1d8b6c7f7484c121b9b97c8fb69f21999b73689d787fe584d3",
+      "bytes": 1375
+    },
+    "inventoryApplyResolvedOutcome": {
+      "sha256": "278475eb6334b5b32cb95bd03e1a4b8484aa57901ee22e234a5db01bb11d3089",
+      "bytes": 2674
+    },
+    "inventorySlug": {
+      "sha256": "2ee395de8e3508a87e48894530b4cd6616c3de908628611c93c80fad9de68030",
+      "bytes": 225
+    },
+    "clamp": {
+      "sha256": "6520b6dbc4d1d746a8fde866d61d60e210e541905b911e362135e83b156d5ae6",
+      "bytes": 94
+    }
+  }
+}

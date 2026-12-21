@@ -1,0 +1,17 @@
+{
+  "name": "gm-masasi-a16-16-ortak-savasci-motoru",
+  "version": "1.0.0",
+  "private": true,
+  "description": "GM Masası A16.16 — Ortak Savaşçı/Hedef Motoru (saf mekanik çekirdek + A16.15 adapter + önerilen DB taslağı + testler). Bağımlılıksız.",
+  "license": "UNLICENSED",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "check:syntax": "node tools/check-syntax.js",
+    "review:sql": "python3 tools/sql_static_review.py supabase/proposed/PROPOSED_NOT_DEPLOYABLE_20261221000000_room_combatants_v1.sql supabase/proposed/PROPOSED_NOT_DEPLOYABLE_20261221000000_room_combatants_v1.rollback.sql",
+    "test:schema:ajv": "node tests/schema-official-ajv.optional.js",
+    "goldens": "node tools/generate-damage-goldens.js",
+    "demo": "node examples/integration/demo-node.js",
+    "verify:all": "node tools/run-all-checks.js"
+  }
+}

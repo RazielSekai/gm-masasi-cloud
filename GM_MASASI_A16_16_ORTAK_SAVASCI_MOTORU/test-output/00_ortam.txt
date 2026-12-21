@@ -1,0 +1,7 @@
+v22.24.0
+Python 3.12.3
+Linux 6.18.44-fc-v3140 x86_64
+Postgres: YOK (psql/postgres/pglast/sqlglot bulunamadı) → SQL gerçek ayrıştırma/planlama/çalıştırma YAPILAMADI
+ajv >= 8 (2020-12): YOK (yalnızca ajv 6.15 → draft-07)
+Tarayıcı: YOK (yalnızca vm kum havuzunda UMD yükleme testi)
+Ağ: kapalı; canlı Supabase'e hiçbir bağlantı kurulmadı

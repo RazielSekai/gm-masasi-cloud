@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gm-masasi.invalid/schemas/combatant-event.v1.schema.json",
+  "title": "GM Masası Ortak Savaşçı Olayı v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "eventId", "eventType", "roomCode", "targetActorId", "source", "occurredAtGameTimeSeconds", "turnId", "round", "payload"],
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "eventId": {"type": "string", "minLength": 8, "maxLength": 140},
+    "eventType": {"enum": ["damage", "healing", "temporary_hp", "condition_add", "condition_remove", "saving_throw_resolved", "turn_started", "turn_ended", "round_started", "time_advanced", "effect_expired", "combat_ended"]},
+    "roomCode": {"type": "string", "minLength": 1, "maxLength": 40},
+    "targetActorId": {"type": "string", "pattern": "^npc:[a-z0-9][a-z0-9_-]{1,78}$"},
+    "source": {
+      "type": "object", "additionalProperties": false,
+      "required": ["actorId", "name", "itemInstanceId", "effectId"],
+      "properties": {
+        "actorId": {"type": ["string", "null"], "maxLength": 100},
+        "name": {"type": "string", "maxLength": 120},
+        "itemInstanceId": {"type": ["string", "null"], "maxLength": 120},
+        "effectId": {"type": ["string", "null"], "maxLength": 120}
+      }
+    },
+    "occurredAtGameTimeSeconds": {"type": "integer", "minimum": 0},
+    "turnId": {"type": "string", "maxLength": 100},
+    "round": {"type": "integer", "minimum": 0, "maximum": 9999},
+    "payload": {"type": "object", "additionalProperties": true}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"eventType": {"const": "damage"}}, "required": ["eventType"]},
+      "then": {"properties": {"payload": {"required": ["amount", "damageType"], "properties": {"amount": {"type": "integer", "minimum": 0}, "damageType": {"type": "string", "minLength": 1}, "magical": {"type": "boolean"}, "nonmagicalWeapon": {"type": "boolean"}, "sourceKind": {"type": "string"}}}}}
+    },
+    {
+      "if": {"properties": {"eventType": {"const": "healing"}}, "required": ["eventType"]},
+      "then": {"properties": {"payload": {"required": ["amount"], "properties": {"amount": {"type": "integer", "minimum": 0}}}}}
+    },
+    {
+      "if": {"properties": {"eventType": {"const": "temporary_hp"}}, "required": ["eventType"]},
+      "then": {"properties": {"payload": {"required": ["amount"], "properties": {"amount": {"type": "integer", "minimum": 0}}}}}
+    },
+    {
+      "if": {"properties": {"eventType": {"const": "condition_add"}}, "required": ["eventType"]},
+      "then": {"properties": {"payload": {"required": ["conditionId", "duration"], "properties": {"conditionId": {"type": "string", "minLength": 1}, "duration": {"type": "object"}}}}}
+    },
+    {
+      "if": {"properties": {"eventType": {"const": "condition_remove"}}, "required": ["eventType"]},
+      "then": {"properties": {"payload": {"required": ["conditionId"], "properties": {"conditionId": {"type": "string", "minLength": 1}}}}}
+    }
+  ]
+}
