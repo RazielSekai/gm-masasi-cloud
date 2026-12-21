@@ -1,0 +1,43 @@
+name: Anlatı Laboratuvarı
+
+on:
+  push:
+    branches:
+      - research/narrative-audit-harness
+    paths:
+      - "Anlatım Çözümü/**"
+      - ".github/workflows/narrative-lab.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "Anlatım Çözümü/**"
+      - ".github/workflows/narrative-lab.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: narrative-lab-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  narrative-tests:
+    name: Anlatı regresyon testleri
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Depoyu al
+        uses: actions/checkout@v4
+
+      - name: Node.js kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Sahne bağlamı sözleşme testleri
+        run: node --test "Anlatım Çözümü/tests/narrative/scene-context.test.cjs"
+
+      - name: Mevcut A16.33.6 anlatı akışı denetimi
+        run: node --test "Anlatım Çözümü/tests/narrative/audit.cjs"
