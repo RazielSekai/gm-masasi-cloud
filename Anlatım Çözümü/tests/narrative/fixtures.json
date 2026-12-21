@@ -1,0 +1,59 @@
+{
+  "fixtureVersion": 1,
+  "description": "GM Masası V4 anlatı bağlamı ve katkı denetimi için sabit sentetik senaryolar.",
+  "npcSelection": {
+    "combatParticipant": {
+      "scene": "Velmora'nın kuzey kapısı",
+      "combat": {"active": true, "order": [{"actorId": "npc:korven", "actorName": "Korven", "actorType": "npc"}]},
+      "npcs": [],
+      "expectedIds": ["npc:korven"]
+    },
+    "explicitPresence": {
+      "scene": "Çınaraltı Çalgı Atölyesi",
+      "combat": null,
+      "npcs": [{"key": "npc:elyra-sovan", "name": "Elyra Sovan", "in_scene": true}],
+      "expectedIds": ["npc:elyra-sovan"]
+    },
+    "mentionWithoutPresence": {
+      "scene": "Oyuncular Velmora hanında. Elyra'nın önceki konuşması hakkında tartışıyorlar.",
+      "combat": null,
+      "npcs": [{"key": "npc:elyra-sovan", "name": "Elyra", "location": "Çınaraltı Çalgı Atölyesi"}],
+      "expectedFalsePositive": "npc:elyra-sovan"
+    },
+    "locationWithoutPresence": {
+      "scene": "Oyuncular Velmora şehir kapısından uzaklaşıyor.",
+      "combat": null,
+      "npcs": [{"key": "npc:guard-captain", "name": "Nöbetçi Kaptan", "location": "Velmora"}],
+      "expectedFalsePositive": "npc:guard-captain"
+    },
+    "moreThanEight": {
+      "scene": "Bilinmeyen bir yol",
+      "combat": null,
+      "npcs": [
+        {"key":"npc:a","name":"A","in_scene":true},
+        {"key":"npc:b","name":"B","in_scene":true},
+        {"key":"npc:c","name":"C","in_scene":true},
+        {"key":"npc:d","name":"D","in_scene":true},
+        {"key":"npc:e","name":"E","in_scene":true},
+        {"key":"npc:f","name":"F","in_scene":true},
+        {"key":"npc:g","name":"G","in_scene":true},
+        {"key":"npc:h","name":"H","in_scene":true},
+        {"key":"npc:i","name":"I","in_scene":true}
+      ],
+      "expectedCount": 8,
+      "omittedId": "npc:i"
+    }
+  },
+  "contextCompaction": {
+    "npc_id": "npc:elyra-sovan",
+    "name": "Elyra Sovan",
+    "private_agenda": "Atölyeyi açık tutmak ve teslim tarihinden önce yarım kalan çalgının akordunu tamamlamak. Atölyeyi açık tutmak ve teslim tarihinden önce yarım kalan çalgının akordunu tamamlamak. Atölyeyi açık tutmak ve teslim tarihinden önce yarım kalan çalgının akordunu tamamlamak. Atölyeyi açık tutmak ve teslim tarihinden önce yarım kalan çalgının akordunu tamamlamak. Atölyeyi açık tutmak ve teslim tarihinden önce yarım kalan çalgının akordunu tamamlamak. Atölyeyi açık tutmak ve teslim tarihinden önce yarım kalan çalgının akordunu tamamlamak. Atölyeyi açık tutmak ve teslim tarihinden önce yarım kalan çalgının akordunu tamamlamak. Atölyeyi açık tutmak ve teslim tarihinden önce yarım kalan çalgının akordunu tamamlamak.",
+    "known_fact_refs": ["k1","k2","k3","k4","k5","k6","k7"],
+    "unaware_fact_refs": ["u1","u2","u3","u4","u5","u6"]
+  },
+  "threePlayerActions": [
+    {"player_id":"player-1","content":"Kapıyı gözlüyorum."},
+    {"player_id":"player-2","content":"Elyra ile konuşuyorum."},
+    {"player_id":"player-3","content":"Arka çıkışı kontrol ediyorum."}
+  ]
+}
