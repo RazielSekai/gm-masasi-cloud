@@ -25,7 +25,7 @@ node build_narrative_prototype.cjs kaynak_A16_33_5.html prototip.html
 
 ## Anlatı Laboratuvarı
 
-`Anlati_Laboratuvari_V1.html` çevrimdışı, tarayıcıda açılan manuel anlatı değerlendirme alanıdır. Sekiz sabit senaryo içerir. Her senaryo için test girdisini kopyalayın, GM/model yanıtını laboratuvardaki metin alanına yapıştırın, beklenen davranış kontrol listesini ve 1–5 kalite puanlarını doldurun. Sonuçları JSON olarak dışa aktarabilirsiniz.
+`Anlati_Laboratuvari_V1.html` çevrimdışı, tarayıcıda açılan manuel anlatı değerlendirme alanıdır. On sabit senaryo içerir. Her senaryo için test girdisini kopyalayın, GM/model yanıtını laboratuvardaki metin alanına yapıştırın, beklenen davranış kontrol listesini ve 1–5 kalite puanlarını doldurun. Sonuçları JSON olarak dışa aktarabilirsiniz.
 
 - Harici betik, stil kütüphanesi, Supabase veya API bağlantısı kullanmaz.
 - Modeli kendisi çalıştırmaz; model çıktısının kaydedilip değerlendirilmesini sağlar.
