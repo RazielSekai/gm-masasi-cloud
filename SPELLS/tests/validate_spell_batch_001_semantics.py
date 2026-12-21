@@ -18,7 +18,7 @@ assert reconciliation["matching"]["alias_matches"]==6
 assert reconciliation["matching"]["remote_without_local_fallback_count"]==301
 assert reconciliation["remote_catalogue"]["total_records"]==460
 def spell_attack(r):
- return any(e.get("kind")=="attack" and e.get("trigger",{}).get("event_type")=="spell_cast" and e.get("attack",{}).get("type") in {"melee_spell_attack","ranged_spell_attack"} for e in r.get("effects",[]))
+ return any(e.get("kind")=="attack" and e.get("trigger",{}).get("event_type") in {"spell_cast","effect_applied"} and e.get("attack",{}).get("type") in {"melee_spell_attack","ranged_spell_attack"} for e in r.get("effects",[]))
 def expected(r,src,f):
  if f["grant_type"]=="fixed_grant":return r["id"] in f.get("fixed_spell_ids",[])
  s=f.get("selection") or {}
