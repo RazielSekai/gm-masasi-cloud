@@ -41,6 +41,7 @@ Araştırma dalına gönderilen ilgili her değişiklikte GitHub Actions şu iki
 ```sh
 node --test "Anlatım Çözümü/tests/narrative/scene-context.test.cjs"
 node --test "Anlatım Çözümü/tests/narrative/audit.cjs"
+node --test "Anlatım Çözümü/tests/narrative/lab-ui.test.cjs"
 ```
 
-İlk komut yeni saf sahne bağlamı çözümleyicisini sınar. İkincisi A16.33.6 prototipindeki mevcut NPC seçimi, bağlam sıkıştırma, V4 paketleme ve kaynak akışını denetler. `REPRO` testlerinin yeşil olması, adında belirtilen mevcut kusurun hâlâ üretilebildiğini gösterir; düzelme anlamına gelmez.
+İlk komut yeni saf sahne bağlamı çözümleyicisini sınar. İkinci komut A16.33.6 prototipindeki mevcut NPC seçimi, bağlam sıkıştırma, V4 paketleme ve kaynak akışını denetler. Üçüncü komut çevrimdışı laboratuvar sayfasının senaryo verilerini, arayüz bağlarını ve betik sözdizimini denetler. `REPRO` testlerinin yeşil olması, adında belirtilen mevcut kusurun hâlâ üretilebildiğini gösterir; düzelme anlamına gelmez.
