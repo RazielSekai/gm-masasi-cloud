@@ -61,7 +61,7 @@ The remaining cantrip records will continue in small batches, but they are not a
 
 | Workstream | Inventory | Production approach |
 |---|---:|---|
-| Remaining level 0 | 16 | PHB 2014 is complete at 27/27; 12 XGE and 4 SCAG cantrips remain. |
+| Remaining level 0 | 4 | PHB 2014 is complete at 27/27 and XGE at 16/16; 4 SCAG cantrips remain. |
 | Level 1 | 72 | Start source/access completeness review immediately; group records by recurring mechanic families. |
 | Level 2 | 71 | Audit source and subclass access in parallel with level 1. |
 | Levels 3–4 | 107 | Build source/access matrix and identify concentration, area, summon, and condition patterns. |
@@ -195,9 +195,10 @@ All six records use schema 1.2.0, exactly 20 canonical fields and a complete fie
 
 Toll the Dead also has the Death Domain Reaper cantrip-choice route (DMG 2014 p.96): its eligible school is Necromancy and the route can select from any class list. The feature registry deliberately leaves resulting spell-class identity unresolved. No Cleric spell identity or casting ability has been inferred.
 
-**Final Batch 006-tested SHA:** `1a0480a4c17f594fe91b3d61f3ffe4b3016ef92e`
-- Canonical #50711041941: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50711041941 — SUCCESS.
-- Access schema #50711041953: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50711041953 — SUCCESS.
+**Final Batch 006-tested SHA:** `9d1414cee1d8051a5ca9f20a8f3337fb75663665`
+- Canonical #50711281566: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50711281566 — SUCCESS.
+- Access schema #50711281577: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50711281577 — SUCCESS.
+- Final tested suite: Batches 001–006 schema 39/39; 20 fields/status maps 39/39; cross-record filters PASS; shared negatives 5/5; effects/automation parity PASS; mechanics 001–006: 9/9, 6/6, 7/7, 5/5, 6/6, 6/6; Batch 005 targeted negatives 8/8; Batch 006 targeted negatives 8/8; direct class-list/level matrix 417/417.
 
 Results on that SHA:
 - Batches 001–006 JSON Schema: 9/9, 6/6, 7/7, 5/5, 6/6, 6/6 PASS.

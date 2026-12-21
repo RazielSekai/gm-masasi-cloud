@@ -146,10 +146,12 @@ Batch 006 contains Mold Earth p.162, Primal Savagery p.163, Shape Water p.164, T
 
 Toll the Dead qualifies for Death Domain Reaper (DMG 2014 p.96): any class list, Necromancy only. The registry's resulting spell-class identity remains unresolved; the per-spell route does not fabricate Cleric identity/casting ability. This DMG rule is explicitly sourced as a feature-access exception to the PHB/XGE/SCAG cantrip index perimeter.
 
-Batch006 final passing test SHA: `1a0480a4c17f594fe91b3d61f3ffe4b3016ef92e`.
-- Canonical workflow #50711041941: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50711041941
-- Access schema workflow #50711041953: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50711041953
+Batch006 final passing test SHA: `9d1414cee1d8051a5ca9f20a8f3337fb75663665`.
+- Canonical workflow #50711281566: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50711281566
+- Access schema workflow #50711281577: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50711281577
 - Both succeeded; all six batch schema/mechanics/access checks passed.
-- Cross-record feature filters, effects/automation parity, negative tests, and 417/417 direct class-level matrix passed. The 417/417 result is not the full feature access catalogue.
+- Exact 20-field + status map records: 39/39.
+- Batch 005 targeted negatives 8/8; Batch 006 targeted negatives 8/8, including absence of Death Domain Reaper access.
+- Cross-record feature filters, effects/automation parity, and 417/417 direct class-level matrix passed. The 417/417 result is not the full feature access catalogue.
 
 Cantrip progress now 39/43; four SCAG cantrips remain. The broader levels 1–9 expanded lists, always-prepared, racial and feat access workstreams are still in progress.
