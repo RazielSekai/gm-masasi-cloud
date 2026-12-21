@@ -73,7 +73,9 @@ A16.33.6 içinde narrativeSceneNpcIdsV1 fonksiyonu:
 
 İlk iki kaynak, güncellik ve veri kökeni doğrulanırsa kullanılabilir. Son iki metin eşleşmesi güvenilir sahne mevcudiyeti kanıtı değildir.
 
-Ayrıca fonksiyonun kullandığı açık mevcudiyet işaretlerinin nerede üretildiği, hangi olayla güncellendiği, sahne değiştiğinde nasıl temizlendiği ve eski sahneden kalıp kalmadığı henüz bu dosya üzerinden doğrulanmış değil. Bu alanların kökeni incelenmeden boolean değerleri güvenilir kabul edilmemeli.
+Ayrıca bu HTML kaynak kopyasında in_scene, is_present, present ve scene_presence alanları yalnızca narrativeSceneNpcIdsV1 içinde okunuyor; bu alanları üreten veya sahne değişiminde temizleyen başka bir yazma noktası bu dosyada bulunmuyor. Bunların gm_memory içindeki model güncellemelerinden mi, başka bir servis/RPC'den mi geldiği henüz doğrulanmış değil. Bu alanların kökeni, güncelliği ve yaşam döngüsü bulunmadan boolean değerleri güvenilir kabul edilmemeli.
+
+GM_UPDATE_V4 şablonu ayrıca ne.v=2 nesnesini ve ne.state_updates.relationship_deltas / ne.state_updates.npc_knowledge_updates dizilerini içeriyor. Yani bilgi güncellemesi serbest metnin dışında yapılandırılmış bir öneri olarak zaten temsil ediliyor. Ancak buildPacketSectionsV4 içindeki yönerge, learned_fact_refs için anlatıda NPC adı, ipucu başlığı ve öğrenme eylemi bulunmasını istiyor. Bu, SQL'deki metinsel eşleşmeyle birlikte kullanıldığında bir önerinin kanıta dönüşmesi riskini taşıyor. Düzeltilecek yer alanın varlığı değil, kabul yetkisinin kaynağı ve doğrulama kuralıdır.
 
 formatNarrativeContextV1:
 - NPC'nin gizli gündemini,
@@ -233,7 +235,9 @@ Bu tablo/alan önerisidir; mevcut şemada karşılığı araştırılmadan eklen
 
 ### 7.4 Bilgi edinme için V1 fail-closed kuralı
 
-Mevcut GM_UPDATE_V4 sözleşmesinde bu iddiayı güvenilir şekilde taşıyan ve sunucu tarafından doğrulanabilen yapılandırılmış bir alan olduğu kanıtlanmadı.
+Önemli düzeltme: GM_UPDATE_V4 şablonunda zaten yapılandırılmış bir alan bulunuyor: ne.v=2 içindeki state_updates.npc_knowledge_updates. Bu alan bilgi edinme iddiasını learned_fact_refs ile taşımaya elverişli. Ancak yapılandırılmış bir iddia, tek başına kanıt değildir. Mevcut aktarım yönergesi modelden NPC adını, ipucu başlığını ve duyma/öğrenme/görme eylemini anlatının içinde açıkça belirtmesini istiyor. Bağımsız denetim raporunun incelediği SQL tarafı da bu metin parçalarını genel yanıt içinde arıyor. Bu, belirli NPC'nin belirli bilgiyi hangi somut olayla aldığına dair kanıt üretmiyor.
+
+Dolayısıyla V1'de yeni bir üst seviye V4 alanı icat etmeye gerek yok. Önce mevcut ne.state_updates.npc_knowledge_updates girdisinin SQL doğrulamasında hangi kanıta bağlanabileceği belirlenmeli. Mevcut tur kayıtları, mesaj alıcısı veya tanıklık kaynağı belirli bir NPC/fact_ref eşleşmesini doğrulayamıyorsa bilgi ekleme işlemi reddedilmeli veya GM incelemesine bırakılmalı.
 
 Bu nedenle ilk güvenli sürümde:
 - Serbest anlatı metninden otomatik bilinen ipucu ekleme yapılmamalı.
@@ -287,7 +291,7 @@ Korunacaklar:
 
 Anlatıcıdan gelen serbest metin, oyuncu kararı, zar, HP, eşya veya NPC bilgi yetkisi oluşturamaz.
 
-Mevcut V4 sözleşmesinde güvenli ve doğrulanabilir bir bilgi edinme olayı alanı bulunup bulunmadığı kaynak kodun tamamı ve parser incelenerek ayrıca belirlenmeli. Varsa mevcut alanın kullanım kuralları belgelenmeli. Yoksa V1'de otomatik bilgi edinme kapalı kalmalı; sırf çözüm üretmek için gizli veya belgelenmemiş bir JSON anahtarı eklenmemeli.
+V4 şablonunda ne.v=2.state_updates.npc_knowledge_updates alanı bulunduğu doğrulandı. Doğrulanması gereken konu, bu alanın sunucu tarafında hangi kanıta dayanarak kabul edildiğidir. Mevcut SQL doğrulaması yalnızca serbest anlatı metnindeki isim/başlık/fiil eşleşmesine dayanıyorsa bu yeterli değildir. İlk düzeltme mevcut alanı korumalı; sunucu doğrulanmış olay kanıtı bulamadığında ilgili öğrenme iddiasını kabul etmemelidir. Yeni kanıt alanı gerekirse, önce mevcut ne.v=2 alt sözleşmesinin sınırları incelenmeli; gerekiyorsa sürümlü ne alt sözleşmesi için ayrı tasarım ve onay alınmalıdır. GM_UPDATE_V4 üst seviye protokolü ve schema_version bu gerekçe olmadan değiştirilmemelidir.
 
 ## 10. Test matrisi
 
