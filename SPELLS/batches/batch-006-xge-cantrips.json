@@ -2315,6 +2315,16 @@
           "verified": true,
           "role": "primary_rule",
           "blob_sha": null
+        },
+        {
+          "source_id": "dmg_death_domain_reaper",
+          "book": "Dungeon Master's Guide (2014)",
+          "page": 96,
+          "url": null,
+          "source_version": "2014 printing; Death Domain Reaper cantrip choice",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
         }
       ],
       "status": "verified",
@@ -2357,10 +2367,8 @@
           "text": "Erişim yolları XGE doğrudan sınıf listesi ve mevcut PHB/SCAG 2014 cantrip feature registry filtrelerinden türetilmiştir. Büyü listesi üyeliği, edinim seviyesi, sonuçta sayıldığı sınıf ve büyü yapma yeteneği ilgili feature kaydında ayrı tutulur.",
           "field": "access",
           "source_ids": [
-            "xge_toll_the_dead_primary_rule",
-            "kanguen_toll_the_dead_translation",
-            "xge_toll_the_dead_errata_review",
-            "xge_spell_lists_primary_rule"
+            "dmg_death_domain_reaper",
+            "xge_toll_the_dead_primary_rule"
           ]
         },
         {
