@@ -8,7 +8,7 @@
 **Current indexed inventory:** 460 Kanguen records, levels 0–9  
 **Primary Turkish reference:** Kanguen 5eTürkçe 1.44.0  
 **PR:** #2, open/draft/unmerged  
-**Latest passing batch-test SHA:** `0e2d92df0ec9ee7d87e62e56fd53f03d59e11cb4`
+**Latest passing payload/test SHA:** `b5dd125b52b87f1c95e219cfbd5ac3ada3ef21a5`
 
 ## 1. Current target and boundaries
 
@@ -55,9 +55,9 @@ The inspected HTML artefact is from the user's Library and is not a tracked file
 
 ## 5. Canonical production batches
 
-Batch 001 contains 9 PHB cantrips, Batch 002 adds 6, Batch 003 adds 7 and Batch 004 completes the remaining 5 PHB cantrips. The PHB 2014 cantrip set is therefore complete at 27/27. Across the current PHB/XGE/SCAG index, canonical cantrip coverage is 39/43; four SCAG cantrips remain. All 16 XGE cantrips in the indexed source scope are canonicalized.
+Batch 001–004 canonicalize all 27 PHB 2014 cantrips; Batch 005–006 canonicalize all 16 indexed XGE cantrips; Batch 007 completes all 4 indexed SCAG cantrips. Current PHB/XGE/SCAG level-0 coverage is 43/43.
 
-Batch files: `SPELLS/batches/batch-001-phb-cantrips.json`, `batch-002-phb-cantrips.json`, `batch-003-phb-cantrips.json`, `batch-004-phb-cantrips.json`, `batch-005-xge-cantrips.json`, and `batch-006-xge-cantrips.json`. Every record has exactly 20 top-level fields, typed effects and a one-to-one automation row per effect. Batch 004 adds Minor Illusion, Prestidigitation, Thaumaturgy, Thorn Whip and True Strike. Acid Splash remains excluded from Spell Sniper because it uses a Dexterity saving throw rather than a spell attack. Thorn Whip is correctly eligible because it uses a typed melee spell attack.
+Batch files: `SPELLS/batches/batch-001-phb-cantrips.json`, `batch-002-phb-cantrips.json`, `batch-003-phb-cantrips.json`, `batch-004-phb-cantrips.json`, `batch-005-xge-cantrips.json`, and `batch-006-xge-cantrips.json`, and `batch-007-scag-cantrips.json`. Every record has exactly 20 top-level fields, typed effects and a one-to-one automation row per effect. Batch 004 adds Minor Illusion, Prestidigitation, Thaumaturgy, Thorn Whip and True Strike. Acid Splash remains excluded from Spell Sniper because it uses a Dexterity saving throw rather than a spell attack. Thorn Whip is correctly eligible because it uses a typed melee spell attack.
 
 ## 6. Test results
 
@@ -110,7 +110,7 @@ CI correction history:
 - The 14-entry feature registry is not exhaustive for levels 1–9; audit expanded/always-prepared subclass routes, racial access and feat routes.
 - 460 inventory rows have legacy metadata but no canonical effects/automation, except the 27 cantrip records in batches 001–004.
 - Kanguen higher-level text exists on 138 records; 262 records have one or more legacy mechanic tags. Those tags are not normalized mechanics.
-- Next work: complete the remaining 4 SCAG cantrips while level 1–9 subclass expanded lists, always-prepared grants, racial routes and feat routes are audited against 2014 primary sources.
+- Next work: continue the level 1–9 subclass expanded-list, always-prepared, racial and feat access audit against 2014 primary sources. The 417/417 result remains limited to direct class-list/single-class progression.
 - App adapter/runtime integration tests remain with Main Developer.
 - PR #2 remains open, draft and unmerged.
 
@@ -122,7 +122,7 @@ Batch 005 adds six XGE 2014 cantrips: Control Flames (p.152), Create Bonfire (p.
 
 Mechanics/effect counts:
 - Control Flames: 4 mode-specific effects.
-- Create Bonfire: 3 damage event routes (initial occupancy, first area entry on a turn, end of turn in area), concentration up to 1 minute.
+- Create Bonfire: 3 creature-damage event routes plus a separate object_ignition effect for flammable objects in the 5-foot cube that are not worn or carried; concentration up to 1 minute.
 - Frostbite: Constitution save/cold damage plus first weapon attack disadvantage.
 - Gust: creature push, light unattended object push, harmless sensory mode.
 - Infestation: Constitution save/poison damage plus conditional random 5-foot forced movement without opportunity attacks.
@@ -151,12 +151,12 @@ The 417/417 result remains limited to direct class-list/single-class progression
 
 Correction commit: `75f27ed7a7d87b55b30d5f8c31f77442c62925b3`.
 
-Gust now expresses the 5-foot creature push and 10-foot object push as maximum distances, and permits an object weighing exactly 5 pounds. Per-effect automation was corrected for Control Flames, Create Bonfire, Frostbite, Gust, Infestation and Magic Stone. The Magic Stone cast-time enchantment remains a `spell_cast` effect; later pebble hit/miss consumption remains in separate `attack_resolved` effects.
+Gust now expresses the 5-foot creature push and 10-foot object push as maximum distances, and permits an object weighing exactly 5 pounds. Create Bonfire's separate object-ignition effect was restored from primary XGE p.152 because Kanguen 1.44.0 omits that published sentence; automation excludes worn/carried objects and checks flammability. Per-effect automation was corrected for all six Batch 005 spells. The Magic Stone cast-time enchantment remains a `spell_cast` effect; later pebble hit/miss consumption remains in separate `attack_resolved` effects.
 
 - Canonical #50710735324: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50710735324
 - Access schema #50710735351: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50710735351
 - Both SUCCESS on the correction SHA.
-- Batch 005 targeted semantic negative mutations: 8/8 rejected.
+- Batch 005 targeted semantic negative mutations at its original correction commit: 8/8; after restoring primary-source object ignition, the current suite is 11/11.
 
 ### Batch 006
 
@@ -173,7 +173,7 @@ All six records use schema 1.2.0, exactly 20 canonical fields and a complete fie
 
 Toll the Dead also has the Death Domain Reaper cantrip-choice route (DMG 2014 p.96): its eligible school is Necromancy and the route can select from any class list. The feature registry deliberately leaves resulting spell-class identity unresolved. No Cleric spell identity or casting ability has been inferred.
 
-**Final Batch 006-tested SHA:** `9d1414cee1d8051a5ca9f20a8f3337fb75663665`
+**Historical Batch 006 payload/test SHA:** `9d1414cee1d8051a5ca9f20a8f3337fb75663665` (later PR-head verification: `85f067455e3fc082980dd42aee4344496e033d74`).
 - Canonical #50711281566: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50711281566 — SUCCESS.
 - Access schema #50711281577: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50711281577 — SUCCESS.
 - Final tested suite: Batches 001–006 schema 39/39; 20 fields/status maps 39/39; cross-record filters PASS; shared negatives 5/5; effects/automation parity PASS; mechanics 001–006: 9/9, 6/6, 7/7, 5/5, 6/6, 6/6; Batch 005 targeted negatives 8/8; Batch 006 targeted negatives 8/8; direct class-list/level matrix 417/417.
@@ -183,9 +183,28 @@ Results on that SHA:
 - Exact 20-field + field-status maps: 39/39 PASS.
 - Cross-record feature filters, shared negative mutations 5/5, and effects/automation parity: PASS.
 - Mechanics vectors: Batch 001 9/9, 002 6/6, 003 7/7, 004 5/5, 005 6/6, 006 6/6 PASS.
-- Batch 005 targeted negatives 8/8; Batch 006 targeted negatives 7/7 at this tested SHA.
+- Batch 005 targeted negatives 8/8 and Batch 006 targeted negatives 8/8 at the historical Batch 006 baseline; the current expanded Batch 005 suite is 11/11.
 - Direct class-list/single-class level matrix 417/417 PASS.
 
 The broader upper-level feature access audit remains incomplete. The direct 417/417 matrix is not a claim that subclass expanded lists, always-prepared grants, racial grants and feat routes are fully enumerated.
 
-Overall cantrip progress is **39/43**. PHB 27/27 and XGE 16/16 are complete within the current indexed source scope; **four SCAG cantrips remain**.
+Overall indexed cantrip progress is **43/43**: PHB 27/27, XGE 16/16 and SCAG 4/4. No indexed level-0 cantrips remain.
+
+
+## Batch 007 SCAG completion and current regression baseline (2026-12-21)
+
+Batch 007 adds Booming Blade (SCAG p.142), Green-Flame Blade (Kanguen p.143; official errata correction heading p.142), Lightning Lure (p.143), and Sword Burst (p.143). All four records use schema 1.2.0, exactly 20 top-level fields, complete field-status maps, primary-rule / Kanguen 5eTürkçe 1.44.0 / errata provenance, typed effects and one-to-one effect-specific automation. Booming Blade and Green-Flame Blade use melee weapon attacks, not spell attacks; Lightning Lure and Sword Burst use saving throws. None qualifies for Spell Sniper.
+
+Direct class lists: Sorcerer, Warlock and Wizard for all four. Feature-choice routes are Eldritch Knight (Fighter 3), Arcane Trickster (Rogue 3), Arcana Domain (Cleric 1), Pact of the Tome (Warlock 3), High Elf and Magic Initiate. Arcana Domain's SCAG p.125 rule selects Wizard cantrips but counts them as Cleric cantrips and uses Wisdom. Pact of the Tome remains a choice from any class list, not an automatic prepared grant.
+
+Batch 005–006 documentation corrections: (1) Create Bonfire object ignition is restored from primary XGE p.152 as a separate object_ignition effect; the Kanguen translation omission is recorded as a source conflict. (2) Batch 006 negative mutations are 8/8, not 7/7. (3) Historical Batch 006 SHAs are labelled as historical; this is the latest payload/test baseline.
+
+Payload/test SHA: `b5dd125b52b87f1c95e219cfbd5ac3ada3ef21a5`.
+- Canonical workflow #50715064297: PASS — https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50715064297
+- Access schema workflow #50715064296: PASS — https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50715064296
+- JSON Schema: Batches 001–007 = 9/9, 6/6, 7/7, 5/5, 6/6, 6/6, 4/4 PASS; exact 20 fields and field-status maps 43/43 PASS.
+- Cross-record filters PASS; shared negative mutations 5/5 PASS; effects/automation one-to-one PASS.
+- Mechanics vectors: batches 001–007 = 9/9, 6/6, 7/7, 5/5, 6/6, 6/6, 4/4 PASS.
+- Targeted negative mutations: Batch 005 11/11, Batch 006 8/8, Batch 007 16/16 PASS.
+- Access schema: Draft 2020-12 checks 2/2; examples 14/14; fixtures 14 positive / 10 negative; semantic selection 13/13; references 3/3 PASS.
+- Direct class-list / single-class level progression matrix 417/417 PASS. It does not complete level 1–9 subclass expanded-list, always-prepared, racial or feat access.

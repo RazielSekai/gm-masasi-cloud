@@ -137,7 +137,7 @@ Batch 005 Actions:
 Batch 005 corrected commit `75f27ed7a7d87b55b30d5f8c31f77442c62925b3`:
 - Gust: max-distance, not exact forced movement; object weight includes exactly 5 pounds.
 - Effect-level automation rewrites remove fake save/attack/level inputs and separate Magic Stone creation from subsequent hit/miss events.
-- Targeted Batch 005 semantic negatives: 8/8 rejected.
+- Historical Batch 005 semantic negatives before the Create Bonfire source correction: 8/8; current suite after adding object-ignition guards: 11/11.
 - Canonical: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50710735324
 - Access schema: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50710735351
 - Both passed.
@@ -146,7 +146,7 @@ Batch 006 contains Mold Earth p.162, Primal Savagery p.163, Shape Water p.164, T
 
 Toll the Dead qualifies for Death Domain Reaper (DMG 2014 p.96): any class list, Necromancy only. The registry's resulting spell-class identity remains unresolved; the per-spell route does not fabricate Cleric identity/casting ability. This DMG rule is explicitly sourced as a feature-access exception to the PHB/XGE/SCAG cantrip index perimeter.
 
-Batch006 final passing test SHA: `9d1414cee1d8051a5ca9f20a8f3337fb75663665`.
+Batch006 initial payload/test SHA: `9d1414cee1d8051a5ca9f20a8f3337fb75663665`; later pre-Batch007 PR-head verification: `85f067455e3fc082980dd42aee4344496e033d74`.
 - Canonical workflow #50711281566: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50711281566
 - Access schema workflow #50711281577: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50711281577
 - Both succeeded; all six batch schema/mechanics/access checks passed.
@@ -154,4 +154,19 @@ Batch006 final passing test SHA: `9d1414cee1d8051a5ca9f20a8f3337fb75663665`.
 - Batch 005 targeted negatives 8/8; Batch 006 targeted negatives 8/8, including absence of Death Domain Reaper access.
 - Cross-record feature filters, effects/automation parity, and 417/417 direct class-level matrix passed. The 417/417 result is not the full feature access catalogue.
 
-Cantrip progress now 39/43; four SCAG cantrips remain. The broader levels 1–9 expanded lists, always-prepared, racial and feat access workstreams are still in progress.
+Cantrip progress is now 43/43; Batch 007 canonicalizes the four SCAG cantrips. The broader levels 1–9 expanded lists, always-prepared, racial and feat access workstreams remain in progress.
+
+
+## Batch 007 — SCAG cantrip access closure (2026-12-21)
+
+Batch 007 contains Booming Blade, Green-Flame Blade, Lightning Lure and Sword Burst. Direct class lists for each: Sorcerer, Warlock, Wizard. Registry-derived choice routes: Eldritch Knight Fighter 3, Arcane Trickster Rogue 3, Arcana Domain Cleric 1, Pact of the Tome Warlock 3, High Elf and Magic Initiate. Pact of the Tome remains a choice from any class list; no automatic prepared grant is inferred. Arcana Domain's SCAG p.125 consequence is Cleric spell identity and Wisdom spellcasting.
+
+Spell Sniper is not eligible for any of the four. Booming Blade and Green-Flame Blade are normal melee weapon attacks, not spell attacks; Lightning Lure and Sword Burst use saving throws.
+
+Current payload/test SHA: `b5dd125b52b87f1c95e219cfbd5ac3ada3ef21a5`.
+- Canonical Actions #50715064297 PASS; Access schema Actions #50715064296 PASS.
+- Indexed cantrips: 43/43, exact 20 fields and status maps; direct class-level levels 1–9 matrix 417/417 PASS.
+- Batch 005 mechanics 6/6, negatives 11/11; Batch 006 mechanics 6/6, negatives 8/8; Batch 007 mechanics 4/4, negatives 16/16.
+- Access workflow fixtures 14 positive / 10 negative, semantic selection 13/13, references 3/3 PASS.
+
+The 417/417 direct class-list / single-class spell-slot matrix is not a completed level 1–9 subclass expanded-list, always-prepared, racial or feat access catalogue.

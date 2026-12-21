@@ -61,7 +61,7 @@ The remaining cantrip records will continue in small batches, but they are not a
 
 | Workstream | Inventory | Production approach |
 |---|---:|---|
-| Remaining level 0 | 4 | PHB 2014 is complete at 27/27 and XGE at 16/16; 4 SCAG cantrips remain. |
+| Remaining level 0 | 0 | PHB 27/27, XGE 16/16 and SCAG 4/4 are canonical within the 43-record indexed scope. |
 | Level 1 | 72 | Start source/access completeness review immediately; group records by recurring mechanic families. |
 | Level 2 | 71 | Audit source and subclass access in parallel with level 1. |
 | Levels 3–4 | 107 | Build source/access matrix and identify concentration, area, summon, and condition patterns. |
@@ -84,7 +84,7 @@ The Kanguen index's absence of a source file is a coverage gap, not evidence tha
 
 ## 8. Production batches
 
-Batch 001 contains 9 PHB 2014 cantrips; Batch 002 adds 6; Batch 003 adds 7; Batch 004 adds the final 5 PHB cantrips: Minor Illusion, Prestidigitation, Thaumaturgy, Thorn Whip and True Strike. The PHB cantrip set is complete at 27/27. Across the PHB/XGE/SCAG index, 39/43 cantrips are canonicalized and 4 remain (SCAG).
+Batch 001 contains 9 PHB 2014 cantrips; Batch 002 adds 6; Batch 003 adds 7; Batch 004 adds the final 5 PHB cantrips: Minor Illusion, Prestidigitation, Thaumaturgy, Thorn Whip and True Strike. The PHB cantrip set is complete at 27/27. With XGE 16/16 and SCAG 4/4, all 43/43 indexed cantrips are canonical.
 
 Files: `SPELLS/batches/batch-001-phb-cantrips.json`, `batch-002-phb-cantrips.json`, `batch-003-phb-cantrips.json`, and `batch-004-phb-cantrips.json`. 
 Schema: `SPELLS/schema/spell.schema.1.2.0.json`.  
@@ -144,7 +144,7 @@ Batch 005 adds six XGE 2014 cantrips: Control Flames (p.152), Create Bonfire (p.
 
 Mechanics/effect counts:
 - Control Flames: 4 mode-specific effects.
-- Create Bonfire: 3 damage event routes (initial occupancy, first area entry on a turn, end of turn in area), concentration up to 1 minute.
+- Create Bonfire: 3 creature-damage event routes plus a separate object_ignition effect for flammable objects in the 5-foot cube that are not worn or carried; concentration up to 1 minute.
 - Frostbite: Constitution save/cold damage plus first weapon attack disadvantage.
 - Gust: creature push, light unattended object push, harmless sensory mode.
 - Infestation: Constitution save/poison damage plus conditional random 5-foot forced movement without opportunity attacks.
@@ -173,12 +173,12 @@ The 417/417 result remains limited to direct class-list/single-class progression
 
 Correction commit: `75f27ed7a7d87b55b30d5f8c31f77442c62925b3`.
 
-Gust now expresses the 5-foot creature push and 10-foot object push as maximum distances, and permits an object weighing exactly 5 pounds. Per-effect automation was corrected for Control Flames, Create Bonfire, Frostbite, Gust, Infestation and Magic Stone. The Magic Stone cast-time enchantment remains a `spell_cast` effect; later pebble hit/miss consumption remains in separate `attack_resolved` effects.
+Gust now expresses the 5-foot creature push and 10-foot object push as maximum distances, and permits an object weighing exactly 5 pounds. Create Bonfire's separate object-ignition effect was restored from primary XGE p.152 because Kanguen 1.44.0 omits that published sentence; automation excludes worn/carried objects and checks flammability. Per-effect automation was corrected for all six Batch 005 spells. The Magic Stone cast-time enchantment remains a `spell_cast` effect; later pebble hit/miss consumption remains in separate `attack_resolved` effects.
 
 - Canonical #50710735324: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50710735324
 - Access schema #50710735351: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50710735351
 - Both SUCCESS on the correction SHA.
-- Batch 005 targeted semantic negative mutations: 8/8 rejected.
+- Batch 005 targeted semantic negative mutations at its original correction commit: 8/8; the subsequent Create Bonfire correction expands the current suite to 11/11.
 
 ### Batch 006
 
@@ -195,7 +195,7 @@ All six records use schema 1.2.0, exactly 20 canonical fields and a complete fie
 
 Toll the Dead also has the Death Domain Reaper cantrip-choice route (DMG 2014 p.96): its eligible school is Necromancy and the route can select from any class list. The feature registry deliberately leaves resulting spell-class identity unresolved. No Cleric spell identity or casting ability has been inferred.
 
-**Final Batch 006-tested SHA:** `9d1414cee1d8051a5ca9f20a8f3337fb75663665`
+**Historical Batch 006 payload/test SHA:** `9d1414cee1d8051a5ca9f20a8f3337fb75663665` (later PR-head verification: `85f067455e3fc082980dd42aee4344496e033d74`).
 - Canonical #50711281566: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50711281566 — SUCCESS.
 - Access schema #50711281577: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50711281577 — SUCCESS.
 - Final tested suite: Batches 001–006 schema 39/39; 20 fields/status maps 39/39; cross-record filters PASS; shared negatives 5/5; effects/automation parity PASS; mechanics 001–006: 9/9, 6/6, 7/7, 5/5, 6/6, 6/6; Batch 005 targeted negatives 8/8; Batch 006 targeted negatives 8/8; direct class-list/level matrix 417/417.
@@ -205,9 +205,27 @@ Results on that SHA:
 - Exact 20-field + field-status maps: 39/39 PASS.
 - Cross-record feature filters, shared negative mutations 5/5, and effects/automation parity: PASS.
 - Mechanics vectors: Batch 001 9/9, 002 6/6, 003 7/7, 004 5/5, 005 6/6, 006 6/6 PASS.
-- Batch 005 targeted negatives 8/8; Batch 006 targeted negatives 7/7 at this tested SHA.
+- Historical Batch 005 targeted negatives 8/8 and Batch 006 targeted negatives 8/8 at the Batch 006 baseline; the current expanded Batch 005 suite is 11/11.
 - Direct class-list/single-class level matrix 417/417 PASS.
 
 The broader upper-level feature access audit remains incomplete. The direct 417/417 matrix is not a claim that subclass expanded lists, always-prepared grants, racial grants and feat routes are fully enumerated.
 
-Overall cantrip progress is **39/43**. PHB 27/27 and XGE 16/16 are complete within the current indexed source scope; **four SCAG cantrips remain**.
+Overall cantrip progress is **43/43** within the current PHB/XGE/SCAG index: PHB 27/27, XGE 16/16, SCAG 4/4. No indexed level-0 cantrips remain.
+
+
+## Batch 007 — SCAG cantrips complete (2026-12-21)
+
+Canonical records added: Booming Blade (p.142), Green-Flame Blade (Kanguen metadata p.143; errata heading p.142), Lightning Lure (p.143), and Sword Burst (p.143). All four use schema 1.2.0, 20 canonical fields, field-status maps, separate SCAG primary-rule / Kanguen 5eTürkçe 1.44.0 translation / errata provenance, typed effects and one-to-one effect-specific automation. Green-Flame Blade's page discrepancy is retained as a source conflict rather than silently normalizing the locators.
+
+All four are on Sorcerer, Warlock and Wizard lists. Registry-derived choice routes: Eldritch Knight (Fighter 3), Arcane Trickster (Rogue 3), Arcana Domain (Cleric 1), Pact of the Tome (Warlock 3), High Elf and Magic Initiate. Arcana Domain uses Cleric spell identity/Wisdom casting; Pact of the Tome remains a list choice. Spell Sniper is excluded: Booming Blade and Green-Flame Blade are melee weapon attacks, while Lightning Lure and Sword Burst use saving throws.
+
+Current passing payload/test SHA: `b5dd125b52b87f1c95e219cfbd5ac3ada3ef21a5`.
+- Canonical Actions #50715064297 PASS: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50715064297
+- Access schema Actions #50715064296 PASS: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50715064296
+- Batches 001–007 schema and exact 20-field/status-map coverage: 43/43 PASS.
+- Mechanics vectors 001–007: 9/9, 6/6, 7/7, 5/5, 6/6, 6/6, 4/4 PASS.
+- Targeted negatives: Batch 005 11/11, Batch 006 8/8, Batch 007 16/16 PASS.
+- Cross-record feature filters, shared negatives 5/5, effect/automation parity, and direct class-list/single-class matrix 417/417 PASS.
+- Access workflow: schema meta 2/2, examples 14/14, fixtures 14 positive / 10 negative, selection 13/13, references 3/3 PASS.
+
+The levels 1–9 expanded-list, always-prepared, racial and feat access audit remains incomplete; 417/417 measures only direct class-list/single-class progression.

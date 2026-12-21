@@ -130,8 +130,8 @@ Each light sheds **dim light** in a 10-foot radius; this is not a bright-light r
 
 Reference: [D&D Beyond, Dancing Lights (2014 legacy record)](https://www.dndbeyond.com/spells/2057-dancing-lights), PHB p. 230.
 
-### 4.3. Create Bonfire — translated entry omits object ignition
-The Kanguen XGE record includes the initial, entry, and end-of-turn damage triggers and level scaling, but its `entries` omit the published effect that the bonfire ignites flammable objects in its area that are not worn or carried. This is a source/translation omission, not a house rule. Add a separate `object_ignition` effect. It is normally B when object flammability, location, and worn/carried state are explicit inputs; unresolved object classification may require GM input.
+### 4.3. Create Bonfire — primary-source object ignition and translation omission
+The Kanguen XGE record includes the initial, entry, and end-of-turn damage triggers and level scaling, but its entries omit the published effect that the bonfire ignites flammable objects in its area that are not worn or carried. This is a translation omission, not a rule exclusion. The current canonical Batch 005 record implements this as a separate object_ignition effect with effect-specific automation. It filters objects by area, flammability and worn/carried state; unresolved object classification may require GM input.
 
 Reference: [D&D Beyond, Create Bonfire (XGE p. 152)](https://www.dndbeyond.com/spells/2373-create-bonfire).
 
@@ -179,9 +179,18 @@ Kanguen's raw metadata lists Green-Flame Blade at p. 143, while the errata page 
 | Source class names mapped to app IDs | Complete |
 | SCAG errata review | Complete |
 | Earlier-draft discrepancy register | Complete |
-| 43 complete canonical 20-field records | **Not complete** |
-| 43 effect-level A-D maps | **Not complete** |
-| Full 43-record schema validation | **Not complete** |
+| 43 complete canonical 20-field records | **Complete (43/43; Batch 007)** |
+| 43 effect-level A-D maps | **Complete (43/43; one-to-one with typed effects)** |
+| Full 43-record schema validation | **Complete (43/43; all seven batches)** |
 | Runtime/application integration | Main Developer responsibility; not performed here |
 
 **Do not mark level 0 integration-ready.** The inventory is verified. The full 43 canonical spell records still need to be authored and QA-checked in small batches.
+
+
+### 4.8. Canonical cantrip closeout (2026-12-21)
+
+All 43 indexed PHB/XGE/SCAG cantrips are now canonical. Batch 007 contains the four SCAG records; the SCAG errata corrections are represented explicitly. Booming Blade / Green-Flame Blade are melee weapon attacks, not spell attacks; Lightning Lure / Sword Burst are save-based, and none qualifies for Spell Sniper. Green-Flame Blade's Kanguen p.143 and official errata p.142 locators are preserved as a source conflict.
+
+Batch 005's Create Bonfire object-ignition effect is present in canonical data. The omission in Kanguen's translated entry does not override the 2014 XGE primary text.
+
+Current payload/test SHA: `b5dd125b52b87f1c95e219cfbd5ac3ada3ef21a5`; canonical Actions #50715064297 and access schema Actions #50715064296 both passed. Exact 20-field/status-map and schema validation: 43/43.

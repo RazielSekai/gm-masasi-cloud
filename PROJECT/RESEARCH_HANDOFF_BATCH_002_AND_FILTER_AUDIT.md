@@ -9,7 +9,7 @@
 
 ## 1. Delivery summary
 
-Batch 004 completes the final five PHB 2014 cantrips. Combined with Batches 001–003, all 27 PHB cantrips in the current 43-cantrip PHB/XGE/SCAG index now have canonical 20-field records. Current total canonical cantrip progress is 39/43; four SCAG cantrips remain.
+Batch 004 completes the final five PHB 2014 cantrips. Combined with Batches 001–003, all 27 PHB cantrips in the current 43-cantrip PHB/XGE/SCAG index now have canonical 20-field records. Current total canonical cantrip progress after Batch 007 is 43/43 across the indexed PHB/XGE/SCAG set.
 
 Batch 004 files:
 - `SPELLS/batches/batch-004-phb-cantrips.json`
@@ -146,7 +146,7 @@ Batch 005 adds six XGE 2014 cantrips: Control Flames (p.152), Create Bonfire (p.
 
 Mechanics/effect counts:
 - Control Flames: 4 mode-specific effects.
-- Create Bonfire: 3 damage event routes (initial occupancy, first area entry on a turn, end of turn in area), concentration up to 1 minute.
+- Create Bonfire: 3 creature-damage event routes plus a separate object_ignition effect for flammable objects in the 5-foot cube that are not worn or carried; concentration up to 1 minute.
 - Frostbite: Constitution save/cold damage plus first weapon attack disadvantage.
 - Gust: creature push, light unattended object push, harmless sensory mode.
 - Infestation: Constitution save/poison damage plus conditional random 5-foot forced movement without opportunity attacks.
@@ -154,7 +154,7 @@ Mechanics/effect counts:
 
 Cantrip access entries link to the existing 2014 feature registry: Eldritch Knight, Arcane Trickster, Circle of the Land, Nature Domain, Arcana Domain, Pact of the Tome, High Elf, and Magic Initiate where the source class list permits. No unsupported fixed racial grants or Spell Sniper entries were added. Feature registry metadata remains the source of acquisition level, resulting spell-class identity and casting ability; the per-spell access record links to the feature and selected source-list intersection.
 
-**Verified Actions on tested commit `0e2d92df0ec9ee7d87e62e56fd53f03d59e11cb4`:**
+**Historical Actions baseline SHA `0e2d92df0ec9ee7d87e62e56fd53f03d59e11cb4` (superseded by Batch 007 current validation below):**
 - Canonical batch workflow #50708369069: PASS.
 - Access schema workflow #50708369067: PASS.
 - Batches 001–005 JSON Schema: 9/9, 6/6, 7/7, 5/5, 6/6 PASS.
@@ -180,7 +180,7 @@ Gust now expresses the 5-foot creature push and 10-foot object push as maximum d
 - Canonical #50710735324: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50710735324
 - Access schema #50710735351: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50710735351
 - Both SUCCESS on the correction SHA.
-- Batch 005 targeted semantic negative mutations: 8/8 rejected.
+- Batch 005 targeted semantic negative mutations at the original correction stage: 8/8; the current primary-source-corrected suite is 11/11.
 
 ### Batch 006
 
@@ -197,7 +197,7 @@ All six records use schema 1.2.0, exactly 20 canonical fields and a complete fie
 
 Toll the Dead also has the Death Domain Reaper cantrip-choice route (DMG 2014 p.96): its eligible school is Necromancy and the route can select from any class list. The feature registry deliberately leaves resulting spell-class identity unresolved. No Cleric spell identity or casting ability has been inferred.
 
-**Final Batch 006-tested SHA:** `9d1414cee1d8051a5ca9f20a8f3337fb75663665`
+**Historical Batch 006 payload/test SHA:** `9d1414cee1d8051a5ca9f20a8f3337fb75663665` (later PR-head verification: `85f067455e3fc082980dd42aee4344496e033d74`).
 - Canonical #50711281566: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50711281566 — SUCCESS.
 - Access schema #50711281577: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50711281577 — SUCCESS.
 - Final tested suite: Batches 001–006 schema 39/39; 20 fields/status maps 39/39; cross-record filters PASS; shared negatives 5/5; effects/automation parity PASS; mechanics 001–006: 9/9, 6/6, 7/7, 5/5, 6/6, 6/6; Batch 005 targeted negatives 8/8; Batch 006 targeted negatives 8/8; direct class-list/level matrix 417/417.
@@ -207,9 +207,29 @@ Results on that SHA:
 - Exact 20-field + field-status maps: 39/39 PASS.
 - Cross-record feature filters, shared negative mutations 5/5, and effects/automation parity: PASS.
 - Mechanics vectors: Batch 001 9/9, 002 6/6, 003 7/7, 004 5/5, 005 6/6, 006 6/6 PASS.
-- Batch 005 targeted negatives 8/8; Batch 006 targeted negatives 7/7 at this tested SHA.
+- Historical Batch 005 targeted negatives 8/8; Batch 006 targeted negatives 8/8 at the Batch 006 baseline; current Batch 005 suite is 11/11.
 - Direct class-list/single-class level matrix 417/417 PASS.
 
 The broader upper-level feature access audit remains incomplete. The direct 417/417 matrix is not a claim that subclass expanded lists, always-prepared grants, racial grants and feat routes are fully enumerated.
 
-Overall cantrip progress is **39/43**. PHB 27/27 and XGE 16/16 are complete within the current indexed source scope; **four SCAG cantrips remain**.
+Overall indexed cantrip progress is **43/43**. The broader 2014 level 1–9 feature-access audit remains in progress.
+
+
+## Batch 007 SCAG cantrip completion and current Kamil handoff (2026-12-21)
+
+Four records were added: Booming Blade, Green-Flame Blade, Lightning Lure and Sword Burst. Each has schema 1.2.0, exactly 20 fields, a complete field-status map, separate SCAG primary / Kanguen 1.44.0 translation / errata provenance, typed effects and one automation row per effect. Green-Flame Blade's Kanguen p.143 and errata p.142 locators remain separately recorded.
+
+Direct lists: Sorcerer, Warlock, Wizard. Feature-choice routes: Eldritch Knight Fighter 3, Arcane Trickster Rogue 3, Arcana Domain Cleric 1, Pact of the Tome Warlock 3, High Elf, Magic Initiate. No Spell Sniper route: both blade spells are melee weapon attacks, while Lightning Lure and Sword Burst use saves. Arcana Domain uses Cleric identity/Wisdom casting.
+
+Batch 005–006 documentation corrections:
+1. Create Bonfire's Kanguen 1.44.0 entry omits the published XGE p.152 sentence that ignites flammable objects not worn or carried. The primary rule prevails; Batch 005 now has a separate object_ignition effect and automation.
+2. Batch 006 targeted negatives are 8/8, not 7/7.
+3. Historical Batch 006 SHAs are explicitly labelled; current latest payload/test SHA is `b5dd125b52b87f1c95e219cfbd5ac3ada3ef21a5`.
+
+Verification on the current payload/test SHA:
+- Canonical workflow #50715064297 PASS: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50715064297
+- Access schema workflow #50715064296 PASS: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50715064296
+- Batches 001–007 schema: 43/43; exact 20 fields/status maps 43/43; effect/automation parity PASS.
+- Batch 005 mechanics 6/6 and negatives 11/11; Batch 006 6/6 and negatives 8/8; Batch 007 4/4 and negatives 16/16.
+- Shared semantic negatives 5/5; direct class-level access matrix 417/417. The latter is not the full level 1–9 feature access catalogue.
+- Access workflow: Draft 2020-12 checks 2/2; examples 14/14; 14 positive / 10 negative fixtures; selection 13/13; reference tests 3/3.
