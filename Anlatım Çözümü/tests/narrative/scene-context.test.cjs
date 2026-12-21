@@ -25,41 +25,41 @@ function presentEvidence(npcId, extra = {}) {
   };
 }
 
-test('SC-01 — NPC adının anılması onu sahneye sokmaz', () => {
+test('CTX-01 — NPC adının anılması onu sahneye sokmaz', () => {
   const out = resolveSceneContext(base({ mentionedNpcIds: ['npc:elyra'] }));
   assert.equal(out.participants.find(x => x.npcId === 'npc:elyra').presence, 'mentioned');
   assert.deepEqual(out.selectedNpcIds, []);
 });
 
-test('SC-02 — geçerli ve güncel sahne kanıtı NPC’yi present yapar', () => {
+test('CTX-02 — geçerli ve güncel sahne kanıtı NPC’yi present yapar', () => {
   const out = resolveSceneContext(base({ presenceEvidence: [presentEvidence('npc:elyra')] }));
   assert.equal(out.participants.find(x => x.npcId === 'npc:elyra').presence, 'present');
   assert.deepEqual(out.selectedNpcIds, ['npc:elyra']);
 });
 
-test('SC-03 — önceki turda süresi dolmuş mevcudiyet kanıtı reddedilir', () => {
+test('CTX-03 — önceki turda süresi dolmuş mevcudiyet kanıtı reddedilir', () => {
   const out = resolveSceneContext(base({ presenceEvidence: [presentEvidence('npc:elyra', { validUntilTurn: 4 })] }));
   assert.equal(out.participants.find(x => x.npcId === 'npc:elyra').presence, 'unknown');
 });
 
-test('SC-04 — başka sahneye ait kanıt geçerli sahneye taşınmaz', () => {
+test('CTX-04 — başka sahneye ait kanıt geçerli sahneye taşınmaz', () => {
   const out = resolveSceneContext(base({ presenceEvidence: [presentEvidence('npc:elyra', { sceneId: 'scene-old' })] }));
   assert.equal(out.participants.find(x => x.npcId === 'npc:elyra').presence, 'unknown');
 });
 
-test('SC-05 — kaynak referansı olmayan kanıt kabul edilmez', () => {
+test('CTX-05 — kaynak referansı olmayan kanıt kabul edilmez', () => {
   const out = resolveSceneContext(base({ presenceEvidence: [presentEvidence('npc:elyra', { sourceRef: '' })] }));
   assert.equal(out.participants.find(x => x.npcId === 'npc:elyra').presence, 'unknown');
 });
 
-test('SC-06 — nearby, present sayılmaz ve NPC seçimine girmez', () => {
+test('CTX-06 — nearby, present sayılmaz ve NPC seçimine girmez', () => {
   const out = resolveSceneContext(base({ presenceEvidence: [presentEvidence('npc:elyra', { status: 'nearby' })] }));
   assert.equal(out.participants.find(x => x.npcId === 'npc:elyra').presence, 'nearby');
   assert.deepEqual(out.selectedNpcIds, []);
   assert.deepEqual(out.nearbyNpcIds, ['npc:elyra']);
 });
 
-test('SC-07 — doğrulanmış ve etkin çatışma katılımcısı sahneye alınır', () => {
+test('CTX-07 — doğrulanmış ve etkin çatışma katılımcısı sahneye alınır', () => {
   const out = resolveSceneContext(base({ combat: {
     active: true, validated: true, sceneId: 'scene-a', sourceRef: 'combat:turn-5',
     order: [{ actorId: 'npc:veyr', actorType: 'npc' }],
@@ -67,7 +67,7 @@ test('SC-07 — doğrulanmış ve etkin çatışma katılımcısı sahneye alın
   assert.deepEqual(out.selectedNpcIds, ['npc:veyr']);
 });
 
-test('SC-08 — doğrulanmamış çatışma kaydı katılımcı kanıtı değildir', () => {
+test('CTX-08 — doğrulanmamış çatışma kaydı katılımcı kanıtı değildir', () => {
   const out = resolveSceneContext(base({ combat: {
     active: true, validated: false, sceneId: 'scene-a', sourceRef: 'combat:turn-5',
     order: [{ actorId: 'npc:veyr', actorType: 'npc' }],
@@ -75,7 +75,7 @@ test('SC-08 — doğrulanmamış çatışma kaydı katılımcı kanıtı değild
   assert.deepEqual(out.selectedNpcIds, []);
 });
 
-test('SC-09 — etkin olmayan çatışmanın eski sırası sahneye taşınmaz', () => {
+test('CTX-09 — etkin olmayan çatışmanın eski sırası sahneye taşınmaz', () => {
   const out = resolveSceneContext(base({ combat: {
     active: false, validated: true, sceneId: 'scene-a', sourceRef: 'combat:old',
     order: [{ actorId: 'npc:veyr', actorType: 'npc' }],
@@ -83,7 +83,7 @@ test('SC-09 — etkin olmayan çatışmanın eski sırası sahneye taşınmaz', 
   assert.deepEqual(out.selectedNpcIds, []);
 });
 
-test('SC-10 — NPC sınırında dışarıda kalanlar açıkça raporlanır', () => {
+test('CTX-10 — NPC sınırında dışarıda kalanlar açıkça raporlanır', () => {
   const npcs = Array.from({ length: 10 }, (_, i) => ({ id: 'npc:' + i, name: 'NPC ' + i }));
   const presenceEvidence = npcs.map(n => presentEvidence(n.id));
   const out = resolveSceneContext(base({ npcs, presenceEvidence, maxNpcParticipants: 8 }));
@@ -92,7 +92,7 @@ test('SC-10 — NPC sınırında dışarıda kalanlar açıkça raporlanır', ()
   assert.ok(out.diagnostics.includes('PRESENT_NPC_LIMIT_REACHED'));
 });
 
-test('SC-11 — üç oyuncunun eylemi ayrı ayrı korunur', () => {
+test('CTX-11 — üç oyuncunun eylemi ayrı ayrı korunur', () => {
   const actions = [
     { playerId: 'p1', moveId: 'm1', intent: 'Kapıyı gözlüyorum', attempt: 'Yaklaşıp bakıyorum' },
     { playerId: 'p2', moveId: 'm2', intent: 'Elyra ile konuşuyorum', attempt: 'Soru soruyorum' },
@@ -103,7 +103,7 @@ test('SC-11 — üç oyuncunun eylemi ayrı ayrı korunur', () => {
   assert.equal(out.playerActions.length, 3);
 });
 
-test('SC-12 — doğrulanmamış sonuç başarıya çevrilmez', () => {
+test('CTX-12 — doğrulanmamış sonuç başarıya çevrilmez', () => {
   const out = resolveSceneContext(base({ playerActions: [{
     playerId: 'p1', moveId: 'm1', intent: 'Kapıyı aç', attempt: 'Kilidi zorluyorum',
     resolvedOutcome: { value: 'Kapı açıldı', confirmed: false, sourceRef: 'event:unverified' },
@@ -111,7 +111,7 @@ test('SC-12 — doğrulanmamış sonuç başarıya çevrilmez', () => {
   assert.equal(out.playerActions[0].resolvedOutcome, null);
 });
 
-test('SC-13 — kaynaklı ve doğrulanmış sonuç korunur', () => {
+test('CTX-13 — kaynaklı ve doğrulanmış sonuç korunur', () => {
   const out = resolveSceneContext(base({ playerActions: [{
     playerId: 'p1', moveId: 'm1', intent: 'Kapıyı aç', attempt: 'Anahtarı kullanıyorum',
     resolvedOutcome: { value: 'Kapı açıldı', confirmed: true, sourceRef: 'resolution:42' },
@@ -119,7 +119,7 @@ test('SC-13 — kaynaklı ve doğrulanmış sonuç korunur', () => {
   assert.deepEqual(out.playerActions[0].resolvedOutcome, { value: 'Kapı açıldı', sourceRef: 'resolution:42' });
 });
 
-test('SC-14 — doğrudan söylenen bilgi kanıtlı alıcıya bağlanır', () => {
+test('CTX-14 — doğrudan söylenen bilgi kanıtlı alıcıya bağlanır', () => {
   const event = {
     npcId: 'npc:veyr', factRef: 'fact:neris-location', eventId: 'event:conversation-1',
     sourceRef: 'chat:line-18', sceneId: 'scene-a', turn: 5, confirmed: true, channel: 'told',
@@ -131,7 +131,7 @@ test('SC-14 — doğrudan söylenen bilgi kanıtlı alıcıya bağlanır', () =>
   assert.equal(out.knowledgeEvents[0].npcId, 'npc:veyr');
 });
 
-test('SC-15 — bilgi edinme olayı kaynak referansı olmadan kabul edilmez', () => {
+test('CTX-15 — bilgi edinme olayı kaynak referansı olmadan kabul edilmez', () => {
   const event = {
     npcId: 'npc:veyr', factRef: 'fact:secret', eventId: 'event:1', sourceRef: '',
     sceneId: 'scene-a', turn: 5, confirmed: true, channel: 'told',
@@ -142,7 +142,7 @@ test('SC-15 — bilgi edinme olayı kaynak referansı olmadan kabul edilmez', ()
   assert.ok(out.diagnostics.includes('UNPROVEN_KNOWLEDGE_EVENTS_IGNORED'));
 });
 
-test('SC-16 — alıcı/tanık kanıtı olmayan bilgi sızdırılmaz', () => {
+test('CTX-16 — alıcı/tanık kanıtı olmayan bilgi sızdırılmaz', () => {
   const event = {
     npcId: 'npc:veyr', factRef: 'fact:secret', eventId: 'event:1', sourceRef: 'event:source',
     sceneId: 'scene-a', turn: 5, confirmed: true, channel: 'heard',
@@ -151,7 +151,7 @@ test('SC-16 — alıcı/tanık kanıtı olmayan bilgi sızdırılmaz', () => {
   assert.equal(out.knowledgeEvents.length, 0);
 });
 
-test('SC-17 — başka NPC için hazırlanmış alıcı kanıtı eşleşmez', () => {
+test('CTX-17 — başka NPC için hazırlanmış alıcı kanıtı eşleşmez', () => {
   const event = {
     npcId: 'npc:veyr', factRef: 'fact:secret', eventId: 'event:1', sourceRef: 'event:source',
     sceneId: 'scene-a', turn: 5, confirmed: true, channel: 'told',
@@ -161,7 +161,7 @@ test('SC-17 — başka NPC için hazırlanmış alıcı kanıtı eşleşmez', ()
   assert.equal(out.knowledgeEvents.length, 0);
 });
 
-test('SC-18 — söylenti, söylenti niteliğini korur', () => {
+test('CTX-18 — söylenti, söylenti niteliğini korur', () => {
   const event = {
     npcId: 'npc:veyr', factRef: 'fact:rumor', eventId: 'event:rumor', sourceRef: 'event:source',
     sceneId: 'scene-a', turn: 5, confirmed: true, channel: 'rumor', epistemicStatus: 'knows',
@@ -171,7 +171,7 @@ test('SC-18 — söylenti, söylenti niteliğini korur', () => {
   assert.equal(out.knowledgeEvents[0].epistemicStatus, 'rumor');
 });
 
-test('SC-19 — çıkarım kesin bilgiye yükseltilmez', () => {
+test('CTX-19 — çıkarım kesin bilgiye yükseltilmez', () => {
   const event = {
     npcId: 'npc:veyr', factRef: 'fact:deduction', eventId: 'event:deduction', sourceRef: 'event:source',
     sceneId: 'scene-a', turn: 5, confirmed: true, channel: 'inferred', epistemicStatus: 'knows',
@@ -181,21 +181,21 @@ test('SC-19 — çıkarım kesin bilgiye yükseltilmez', () => {
   assert.equal(out.knowledgeEvents[0].epistemicStatus, 'believes');
 });
 
-test('SC-20 — sahne sürekliliği eşleşen kimlikle belirlenir', () => {
+test('CTX-20 — sahne sürekliliği eşleşen kimlikle belirlenir', () => {
   assert.equal(resolveSceneContext(base()).scene.continuity, 'continue');
 });
 
-test('SC-21 — farklı sahne kimliği geçiştir', () => {
+test('CTX-21 — farklı sahne kimliği geçiştir', () => {
   const out = resolveSceneContext(base({ scene: { sceneId: 'scene-b', confirmed: true, sourceRef: 'scene:event' } }));
   assert.equal(out.scene.continuity, 'transition');
 });
 
-test('SC-22 — kimliklerden biri yoksa süreklilik bilinmiyor kalır', () => {
+test('CTX-22 — kimliklerden biri yoksa süreklilik bilinmiyor kalır', () => {
   const out = resolveSceneContext(base({ previousSceneId: null }));
   assert.equal(out.scene.continuity, 'unknown');
 });
 
-test('SC-23 — serbest sahne metninden sahne amacı uydurulmaz', () => {
+test('CTX-23 — serbest sahne metninden sahne amacı uydurulmaz', () => {
   const out = resolveSceneContext(base({ scene: {
     sceneId: 'scene-a', confirmed: true, sourceRef: 'event:scene-open',
     description: 'Romantik konuşma ve büyük bir savaş başlıyor.',
@@ -203,14 +203,14 @@ test('SC-23 — serbest sahne metninden sahne amacı uydurulmaz', () => {
   assert.equal(out.scene.purposePrimary, 'unspecified');
 });
 
-test('SC-24 — kaynaklı ve doğrulanmış sahne amacı kabul edilir', () => {
+test('CTX-24 — kaynaklı ve doğrulanmış sahne amacı kabul edilir', () => {
   const out = resolveSceneContext(base({ purpose: {
     primary: 'romance', confirmed: true, sourceRef: 'plan:scene-5', sceneId: 'scene-a',
   } }));
   assert.equal(out.scene.purposePrimary, 'romance');
 });
 
-test('SC-25 — çözümleyici girdiyi değiştirmez', () => {
+test('CTX-25 — çözümleyici girdiyi değiştirmez', () => {
   const input = base({
     presenceEvidence: [presentEvidence('npc:elyra')],
     playerActions: [{ playerId: 'p1', moveId: 'm1', intent: 'Konuş', attempt: 'Soru sor' }],
@@ -220,19 +220,19 @@ test('SC-25 — çözümleyici girdiyi değiştirmez', () => {
   assert.deepEqual(input, before);
 });
 
-test('SC-26 — metin içinde geçen NPC adı, yapılandırılmış anılma kaydı olmadan katılımcı yapmaz', () => {
+test('CTX-26 — metin içinde geçen NPC adı, yapılandırılmış anılma kaydı olmadan katılımcı yapmaz', () => {
   const out = resolveSceneContext(base({ narrationText: 'Elyra bu odada olmalı.' }));
   assert.equal(out.participants.find(x => x.npcId === 'npc:elyra').presence, 'unknown');
 });
 
-test('SC-27 — geçersiz sahne amacı reddedilir', () => {
+test('CTX-27 — geçersiz sahne amacı reddedilir', () => {
   const out = resolveSceneContext(base({ purpose: {
     primary: 'guaranteed-romance', confirmed: true, sourceRef: 'plan:1', sceneId: 'scene-a',
   } }));
   assert.equal(out.scene.purposePrimary, 'unspecified');
 });
 
-test('SC-28 — aynı NPC için birden çok kanıt tekrarlı katılımcı üretmez', () => {
+test('CTX-28 — aynı NPC için birden çok kanıt tekrarlı katılımcı üretmez', () => {
   const out = resolveSceneContext(base({ presenceEvidence: [
     presentEvidence('npc:elyra', { sourceRef: 'event:one' }),
     presentEvidence('npc:elyra', { sourceRef: 'event:two' }),
@@ -240,12 +240,12 @@ test('SC-28 — aynı NPC için birden çok kanıt tekrarlı katılımcı üretm
   assert.equal(out.participants.filter(x => x.npcId === 'npc:elyra').length, 1);
 });
 
-test('SC-29 — NPC listesinde bulunmayan kimlik sahneye eklenmez', () => {
+test('CTX-29 — NPC listesinde bulunmayan kimlik sahneye eklenmez', () => {
   const out = resolveSceneContext(base({ presenceEvidence: [presentEvidence('npc:unknown')] }));
   assert.ok(!out.participants.some(x => x.npcId === 'npc:unknown'));
 });
 
-test('SC-30 — katılımcı sınırında savaş aktörleri diğer sahne katılımcılarından önce seçilir', () => {
+test('CTX-30 — katılımcı sınırında savaş aktörleri diğer sahne katılımcılarından önce seçilir', () => {
   const npcs = Array.from({ length: 9 }, (_, i) => ({ id: 'npc:' + i, name: 'NPC ' + i }));
   const presenceEvidence = npcs.slice(0, 8).map(n => presentEvidence(n.id));
   const out = resolveSceneContext(base({
@@ -261,7 +261,7 @@ test('SC-30 — katılımcı sınırında savaş aktörleri diğer sahne katıl�
   assert.ok(out.omittedPresentNpcIds.includes('npc:7'));
 });
 
-test('SC-31 — doğrulanmamış sahne kimliği katılımcı ve bilgi bağlamı üretmez', () => {
+test('CTX-31 — doğrulanmamış sahne kimliği katılımcı ve bilgi bağlamı üretmez', () => {
   const out = resolveSceneContext(base({
     scene: { sceneId: 'scene-a', confirmed: false, sourceRef: 'event:untrusted' },
     presenceEvidence: [presentEvidence('npc:elyra')],
@@ -271,7 +271,7 @@ test('SC-31 — doğrulanmamış sahne kimliği katılımcı ve bilgi bağlamı 
   assert.equal(out.scene.continuity, 'unknown');
 });
 
-test('SC-32 — doğrudan etkileşim kuran NPC, genel sahne katılımcısından önce seçilir', () => {
+test('CTX-32 — doğrudan etkileşim kuran NPC, genel sahne katılımcısından önce seçilir', () => {
   const npcs = Array.from({ length: 9 }, (_, i) => ({ id: 'npc:' + i, name: 'NPC ' + i }));
   const presenceEvidence = npcs.map(n => presentEvidence(n.id));
   presenceEvidence[8] = presentEvidence('npc:8', { sourceType: 'direct_interaction' });
