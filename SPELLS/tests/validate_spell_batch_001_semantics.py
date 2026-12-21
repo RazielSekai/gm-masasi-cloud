@@ -17,8 +17,10 @@ assert reconciliation["matching"]["local_unmatched_count"]==0
 assert reconciliation["matching"]["alias_matches"]==6
 assert reconciliation["matching"]["remote_without_local_fallback_count"]==301
 assert reconciliation["remote_catalogue"]["total_records"]==460
-def spell_attack(r):
- return any(e.get("kind")=="attack" and e.get("trigger",{}).get("event_type") in {"spell_cast","effect_applied"} and e.get("attack",{}).get("type") in {"melee_spell_attack","ranged_spell_attack"} for e in r.get("effects",[]))
+def requires_attack_roll(r):
+ # Spell Sniper PHB p.170 says "attack roll", not "spell attack".
+ # Include melee/ranged weapon attacks as well as spell attacks when they are part of casting.
+ return any(e.get("kind")=="attack" and e.get("trigger",{}).get("event_type") in {"spell_cast","effect_applied"} and e.get("attack",{}).get("type") in {"melee_spell_attack","ranged_spell_attack","melee_weapon_attack","ranged_weapon_attack"} for e in r.get("effects",[]))
 def expected(r,src,f):
  if f["grant_type"]=="fixed_grant":return r["id"] in f.get("fixed_spell_ids",[])
  s=f.get("selection") or {}
@@ -27,7 +29,7 @@ def expected(r,src,f):
  if not lf["minimum"]<=r["level"]<=lf["maximum"]:return False
  filt=s["filters"];schools=filt.get("allowed_schools") or []
  if schools and r["school"] not in schools:return False
- atk=spell_attack(r);req=filt.get("requires_attack_roll")
+ atk=requires_attack_roll(r);req=filt.get("requires_attack_roll")
  if req is True and not atk:return False
  if req is False and atk:return False
  lists=set(src["source_class_list_ids"]);el=s["eligible_lists"]
