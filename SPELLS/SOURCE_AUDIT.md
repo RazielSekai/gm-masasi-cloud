@@ -210,3 +210,7 @@ The canonical feature-filter predicate now treats attack roll as the 2014 PHB p.
 Canonical semantic regression coverage verifies the generic attack-roll predicate, exact selected spell-list intersection, source PHB p.170, typed normal melee weapon attack, and absence of Spell Sniper for save-based cantrips. Batch 007 targeted negatives are now 20/20.
 
 Current payload/test commit SHA: `f0db9a9acb2042fa0afcdbb697c307400efec585`.
+
+## 1st-level access audit source preflight (2026-12-21)
+
+The 72 first-level records are enumerated in `SPELLS/inventory/level-01-access-audit-preflight.json`; 56 subclass metadata links originate from Kanguen and remain source leads only. Access-rule sources outside the spell-index boundary are listed separately in `SPELLS/inventory/level-01-access-audit-schema-gap.md` (e.g. DMG, Volo's Guide, Elemental Evil Player's Companion, Mordenkainen's Tome of Foes, Tasha's Cauldron of Everything and Eberron: Rising from the Last War). These books are access-rule sources, not permission to expand the spell-record source perimeter. Current state is preflight/schema-gate blocked, not a completed source audit.
