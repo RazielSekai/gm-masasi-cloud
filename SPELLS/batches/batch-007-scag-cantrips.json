@@ -258,7 +258,8 @@
             "uses_normal_weapon_ability_modifier": true,
             "weapon_normal_damage_resolved_separately": true,
             "bonus_thunder_damage_only_at_character_levels_5_11_17": true
-          }
+          },
+          "trigger_text": null
         },
         {
           "effect_id": "booming_blade_willing_movement_thunder_damage",
@@ -348,7 +349,8 @@
             "movement_must_be_willing": true,
             "minimum_movement_feet": 5,
             "spell_ends_after_trigger": true
-          }
+          },
+          "trigger_text": null
         }
       ],
       "automation": [
@@ -729,7 +731,8 @@
             "uses_normal_weapon_ability_modifier": true,
             "weapon_normal_damage_resolved_separately": true,
             "bonus_fire_damage_only_at_character_levels_5_11_17": true
-          }
+          },
+          "trigger_text": null
         },
         {
           "effect_id": "green_flame_blade_secondary_creature_fire_damage",
@@ -803,7 +806,8 @@
             "secondary_distance_from_primary_target_feet": 5,
             "damage_ability_modifier_source": "caster_spellcasting_ability_modifier",
             "damage_formula": "spellcasting_ability_modifier_plus_level_scaled_fire_dice"
-          }
+          },
+          "trigger_text": null
         }
       ],
       "automation": [
@@ -1171,7 +1175,8 @@
             "movement_is_straight_line": true,
             "maximum_pull_feet": 10,
             "save_failure_required": true
-          }
+          },
+          "trigger_text": null
         },
         {
           "effect_id": "lightning_lure_post_pull_lightning_damage",
@@ -1241,7 +1246,8 @@
             "damage_only_after_failed_strength_save": true,
             "damage_condition": "target_is_within_5_feet_of_caster_after_pull",
             "distance_threshold_feet": 5
-          }
+          },
+          "trigger_text": null
         }
       ],
       "automation": [
@@ -1617,7 +1623,8 @@
             "targets_all_other_creatures_within_5_feet": true,
             "area_shape": "sphere",
             "area_radius_feet": 5
-          }
+          },
+          "trigger_text": null
         }
       ],
       "automation": [
