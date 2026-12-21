@@ -120,4 +120,76 @@ print("Cross-record filters: PASS")
 print("Negative mutations rejected: 5/5 PASS")
 print("Effects/automation one-to-one: all records PASS")
 print("Batch 001 mechanics: 9/9 PASS")
+
+# Batch 003 PHB cantrip-specific vectors.
+message=by_id["message"]
+assert message["range"]["distance"]==120 and message["duration"]["unit"]=="round"
+assert message["effects"][0]["kind"]=="communication"
+assert message["effects"][0]["details"]["only_target_hears"] is True
+assert message["effects"][0]["details"]["can_pass_around_corners"] is True
+produce=by_id["produce_flame"]
+assert {e["kind"] for e in produce["effects"]}=={"light","attack"}
+produce_attack=next(e for e in produce["effects"] if e["kind"]=="attack")
+assert produce_attack["attack"]["type"]=="ranged_spell_attack"
+assert produce_attack["attack"]["range"]==30 and produce_attack["damage"]["on_hit"] is True
+assert [x["at_level"] for x in produce_attack["damage"]["per_character_level"]]==[5,11,17]
+assert "feat.spell_sniper_2014" in {a["feature_id"] for a in produce["access"] if a.get("feature_id")}
+resistance=by_id["resistance"]
+assert resistance["concentration"] is True
+assert resistance["effects"][0]["bonus"]["dice"]=="1d4"
+assert resistance["effects"][0]["bonus"]["applies_to"]=="one_saving_throw"
+assert resistance["effects"][0]["bonus"]["exclusions"]==["ability_check","attack_roll"]
+shillelagh=by_id["shillelagh"]
+assert shillelagh["casting_time"]["kind"]=="bonus_action"
+assert shillelagh["effects"][0]["details"]["weapon_damage_die"]=="1d8"
+assert shillelagh["effects"][0]["details"]["replace_strength_with_spellcasting_ability_for_melee_attack_and_damage"] is True
+shocking=by_id["shocking_grasp"]
+assert {e["kind"] for e in shocking["effects"]}=={"attack","condition"}
+assert next(e for e in shocking["effects"] if e["kind"]=="attack")["attack"]["type"]=="melee_spell_attack"
+assert "feat.spell_sniper_2014" in {a["feature_id"] for a in shocking["access"] if a.get("feature_id")}
+spare=by_id["spare_the_dying"]
+assert spare["effects"][0]["kind"]=="stabilize"
+assert spare["effects"][0]["details"]["excludes_undead"] is True
+assert "cleric.death_domain.reaper" in {a["feature_id"] for a in spare["access"] if a.get("feature_id")}
+vicious=by_id["vicious_mockery"]
+assert vicious["effects"][0]["save"]["ability"]=="wisdom"
+assert vicious["effects"][0]["damage"]["type"]=="psychic"
+assert vicious["effects"][1]["kind"]=="disadvantage"
+assert vicious["effects"][1]["trigger"]["conditions"]["saving_throw_outcome"]=="failure"
+assert vicious["effects"][1]["details"]["applies_to"]=="next_attack_roll"
+for sid in ("message","resistance","shillelagh","spare_the_dying","vicious_mockery"):
+    assert "feat.spell_sniper_2014" not in {a["feature_id"] for a in by_id[sid]["access"] if a.get("feature_id")}
+
+# Level 1-9 direct class spell-list access mapped to the PHB 2014 single-class spell-slot thresholds.
+matrix=json.loads((ROOT/"SPELLS/inventory/class-spell-level-access-matrix-2014.json").read_text(encoding="utf-8"))
+assert len(matrix["spells"])==417
+assert {s["id"] for s in matrix["spells"]}=={s["id"] for s in inventory["spells"] if s["level"]>=1}
+full_thresholds={1:1,2:3,3:5,4:7,5:9,6:11,7:13,8:15,9:17}
+half_thresholds={1:2,2:5,3:9,4:13,5:17}
+pact_thresholds={1:1,2:3,3:5,4:7,5:9}
+arcanum_thresholds={6:11,7:13,8:15,9:17}
+for row in matrix["spells"]:
+    src=source_by_id[row["id"]]
+    assert row["spell_level"]==src["level"]
+    assert [a["class_id"] for a in row["direct_class_access"]]==src["source_class_list_ids"]
+    for access in row["direct_class_access"]:
+        level=row["spell_level"]
+        if access["progression"]=="full_caster":
+            assert access["minimum_single_class_class_level"]==full_thresholds[level]
+        elif access["progression"]=="half_caster":
+            assert access["minimum_single_class_class_level"]==half_thresholds.get(level)
+        elif access["progression"]=="pact_magic":
+            assert access["minimum_single_class_class_level"]==pact_thresholds[level]
+        elif access["progression"]=="mystic_arcanum":
+            assert access["minimum_single_class_class_level"]==arcanum_thresholds[level]
+        else:
+            raise AssertionError("unknown class progression: "+access["progression"])
+assert next(a for a in next(s for s in matrix["spells"] if s["id"]=="absorb_elements")["direct_class_access"] if a["class_id"]=="Ranger")["minimum_single_class_class_level"]==2
+assert next(a for a in next(s for s in matrix["spells"] if s["id"]=="aid")["direct_class_access"] if a["class_id"]=="Paladin")["minimum_single_class_class_level"]==5
+assert next(a for a in next(s for s in matrix["spells"] if s["id"]=="foresight")["direct_class_access"] if a["class_id"]=="Warlock")["access_route"]=="mystic_arcanum"
+assert next(a for a in next(s for s in matrix["spells"] if s["id"]=="foresight")["direct_class_access"] if a["class_id"]=="Warlock")["minimum_single_class_class_level"]==17
+assert all(not any(a["class_id"] in {"Paladin","Ranger"} for a in s["direct_class_access"]) or s["spell_level"]<=5 for s in matrix["spells"])
+
 print("Batch 002 mechanics/access vectors: 6/6 PASS")
+print("Batch 003 mechanics/access vectors: 7/7 PASS")
+print("Level 1-9 direct class-level access matrix: 417/417 records PASS")
