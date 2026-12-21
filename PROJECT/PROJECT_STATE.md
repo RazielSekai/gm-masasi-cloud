@@ -224,3 +224,7 @@ The canonical feature-filter predicate now treats attack roll as the 2014 PHB p.
 Canonical semantic regression coverage verifies the generic attack-roll predicate, exact selected spell-list intersection, source PHB p.170, typed normal melee weapon attack, and absence of Spell Sniper for save-based cantrips. Batch 007 targeted negatives are now 20/20.
 
 Current payload/test commit SHA: `f0db9a9acb2042fa0afcdbb697c307400efec585`.
+
+## 1st-level access audit preflight (2026-12-21)
+
+The 72-record first-level PHB/XGE Kanguen 1.44.0 inventory has been materialized at `SPELLS/inventory/level-01-access-audit-preflight.json`. It preserves all 72 canonical IDs and 56 Kanguen subclass hints; those hints remain leads, not primary-source-verified conclusions. A concrete feature-registry schema gap report is at `SPELLS/inventory/level-01-access-audit-schema-gap.md`. Current status is `PRELIMINARY_AUDIT_SCHEMA_GATE_BLOCKED`: no canonical spell records or schema migration were made. Positive/negative preflight tests are in `SPELLS/tests/validate_spell_batch_001_level01_access_preflight.py` and are wired into both existing workflows. Schema approval is required before canonical access records are written.
