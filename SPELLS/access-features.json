@@ -378,7 +378,7 @@
         }
       ],
       "notes": [
-        "İki Wizard cantrip'i seçilir ve karakter için Cleric cantrip'i sayılır. SCAG basılı metni üretimden önce tekrar karşılaştırılmalıdır."
+        "SCAG 2014 p.125: iki Wizard cantrip'i seçilir; karakter için Cleric cantrip'i sayılır ve Cleric spellcasting ability (Wisdom) kullanır. SCAG Arcane Initiate kuralı basılı kaynakla karşılaştırıldı."
       ],
       "spell_class_identity": {
         "mode": "explicit_class",

@@ -443,3 +443,101 @@ must_reject("Toll the Dead omits Death Domain Reaper route",assert_toll_the_dead
 must_reject("Word of Radiance omits visible selected targets",assert_word_of_radiance_semantics,(b006["word_of_radiance"],lambda x:effect_by_id(x,"word_of_radiance_selected_creatures_constitution_save_radiant_damage")["details"].update(targets_must_be_visible=False)))
 print("Batch 006 mechanics/access vectors: 6/6 PASS")
 print("Batch 006 semantic negative mutations rejected: 8/8 PASS")
+
+
+
+# Batch 007 SCAG cantrip mechanics, access, and errata regression vectors.
+b007={r["id"]:r for r in by_id.values() if r["id"] in {"booming_blade","green_flame_blade","lightning_lure","sword_burst"}}
+assert set(b007)=={"booming_blade","green_flame_blade","lightning_lure","sword_burst"}
+
+def no_spell_sniper(spell):
+    assert "feat.spell_sniper_2014" not in {a["feature_id"] for a in spell["access"] if a.get("feature_id")}
+
+def assert_booming_blade_semantics(spell):
+    assert spell["range"]["kind"]=="self" and spell["range"]["distance"]==5 and spell["range"]["special_text"]=="Self (5-foot radius)"
+    assert spell["components"]=={"verbal":False,"somatic":True,"material":True}
+    assert spell["material"]["required"] is True and spell["material"]["cost_gp"]==0.1
+    assert spell["duration"]["kind"]=="timed" and spell["duration"]["amount"]==1 and spell["duration"]["unit"]=="round"
+    attack_effect=effect_by_id(spell,"booming_blade_primary_melee_weapon_attack")
+    move=effect_by_id(spell,"booming_blade_willing_movement_thunder_damage")
+    assert attack_effect["kind"]=="attack" and attack_effect["attack"]["type"]=="melee_weapon_attack"
+    assert attack_effect["attack"]["uses_spell_attack_modifier"] is False and attack_effect["damage"]["type"]=="thunder"
+    assert attack_effect["damage"]["per_character_level"]==[{"at_level":5,"dice":"1d8"},{"at_level":11,"dice":"2d8"},{"at_level":17,"dice":"3d8"}]
+    assert move["trigger"]["event_type"]=="creature_moved" and move["trigger"]["conditions"]["movement"]=={"movement_type":"voluntary","minimum_distance":5,"maximum_distance":None,"unit":"feet"}
+    assert move["trigger"]["expires_on"]["event_type"]=="turn_started" and move["trigger"]["expires_on"]["actor_role"]=="caster"
+    assert move["damage"]["per_character_level"]==[{"at_level":5,"dice":"2d8"},{"at_level":11,"dice":"3d8"},{"at_level":17,"dice":"4d8"}]
+    assert "weapon_attack_modifier" in automation_by_id(spell,attack_effect["effect_id"])["required_inputs"]
+    no_spell_sniper(spell)
+
+def assert_green_flame_blade_semantics(spell):
+    assert spell["range"]["kind"]=="self" and spell["range"]["distance"]==5 and spell["range"]["special_text"]=="Self (5-foot radius)"
+    assert spell["components"]=={"verbal":False,"somatic":True,"material":True}
+    assert spell["material"]["required"] is True and spell["material"]["cost_gp"]==0.1
+    assert spell["duration"]["kind"]=="instant"
+    attack_effect=effect_by_id(spell,"green_flame_blade_primary_melee_weapon_attack")
+    secondary=effect_by_id(spell,"green_flame_blade_secondary_creature_fire_damage")
+    assert attack_effect["attack"]["type"]=="melee_weapon_attack" and attack_effect["attack"]["uses_spell_attack_modifier"] is False
+    assert attack_effect["damage"]["per_character_level"]==[{"at_level":5,"dice":"1d8"},{"at_level":11,"dice":"2d8"},{"at_level":17,"dice":"3d8"}]
+    assert secondary["trigger"]["event_type"]=="attack_resolved" and secondary["trigger"]["conditions"]["attack_outcome"]=="hit"
+    assert secondary["details"]["optional_secondary_target"] is True and secondary["details"]["secondary_must_differ_from_primary"] is True
+    assert secondary["details"]["secondary_must_be_visible_to_caster"] is True and secondary["details"]["secondary_distance_from_primary_target_feet"]==5
+    assert secondary["details"]["damage_ability_modifier_source"]=="caster_spellcasting_ability_modifier"
+    assert "caster_spellcasting_ability_modifier" in automation_by_id(spell,secondary["effect_id"])["required_inputs"]
+    no_spell_sniper(spell)
+
+def assert_lightning_lure_semantics(spell):
+    assert spell["range"]["kind"]=="self" and spell["range"]["distance"]==15 and spell["range"]["special_text"]=="Self (15-foot radius)"
+    move=effect_by_id(spell,"lightning_lure_failed_strength_save_pull")
+    damage_effect=effect_by_id(spell,"lightning_lure_post_pull_lightning_damage")
+    assert move["save"]["ability"]=="strength" and move["movement"]["distance"]==10
+    assert move["movement"]["movement_type"]=="forced" and move["movement"]["direction"]=="straight_toward_caster_up_to"
+    assert move["details"]["target_must_be_visible"] is True
+    assert damage_effect["trigger"]["conditions"]["saving_throw_outcome"]=="failure"
+    assert damage_effect["details"]["damage_condition"]=="target_is_within_5_feet_of_caster_after_pull"
+    assert damage_effect["damage"]["per_character_level"]==[{"at_level":5,"dice":"2d8"},{"at_level":11,"dice":"3d8"},{"at_level":17,"dice":"4d8"}]
+    assert "target_position_after_pull" in automation_by_id(spell,damage_effect["effect_id"])["required_inputs"]
+    no_spell_sniper(spell)
+
+def assert_sword_burst_semantics(spell):
+    assert spell["range"]["kind"]=="self" and spell["range"]["distance"]==5 and spell["range"]["shape"]=="sphere"
+    assert spell["range"]["area_size"]["radius"]==5
+    effect=effect_by_id(spell,"sword_burst_dexterity_save_force_damage")
+    assert effect["save"]["ability"]=="dexterity" and effect["damage"]["type"]=="force"
+    assert effect["details"]["caster_excluded"] is True and effect["details"]["targets_all_other_creatures_within_5_feet"] is True
+    assert effect["damage"]["dice"]=="1d6"
+    assert effect["damage"]["per_character_level"]==[{"at_level":5,"dice":"2d6"},{"at_level":11,"dice":"3d6"},{"at_level":17,"dice":"4d6"}]
+    assert "each_target_dexterity_save_result" in automation_by_id(spell,effect["effect_id"])["required_inputs"]
+    no_spell_sniper(spell)
+
+def validate_007(spell):
+    {"booming_blade":assert_booming_blade_semantics,
+     "green_flame_blade":assert_green_flame_blade_semantics,
+     "lightning_lure":assert_lightning_lure_semantics,
+     "sword_burst":assert_sword_burst_semantics}[spell["id"]](spell)
+
+for s in b007.values():
+    assert len(s)==20 and len(s["notes"][0]["values"])==20
+    assert len(s["effects"])==len(s["automation"])
+    assert {e["effect_id"] for e in s["effects"]}=={a["effect_id"] for a in s["automation"]}
+    assert s["sources"][0]["role"]=="primary_rule" and s["sources"][1]["role"]=="translation_reference"
+    validate_007(s)
+
+# Four independent negative vectors per spell: reject common errata, target, and attack-type regressions.
+must_reject("Booming Blade mistaken for a melee spell attack / Spell Sniper eligible",assert_booming_blade_semantics,(b007["booming_blade"],lambda x:effect_by_id(x,"booming_blade_primary_melee_weapon_attack")["attack"].update(type="melee_spell_attack",uses_spell_attack_modifier=True)))
+must_reject("Booming Blade old V/M component profile",assert_booming_blade_semantics,(b007["booming_blade"],lambda x:x["components"].update(verbal=True,somatic=False)))
+must_reject("Booming Blade movement trigger ignores voluntary 5-foot threshold",assert_booming_blade_semantics,(b007["booming_blade"],lambda x:effect_by_id(x,"booming_blade_willing_movement_thunder_damage")["trigger"]["conditions"].update(movement={"movement_type":"any","minimum_distance":1,"maximum_distance":None,"unit":"feet"})))
+must_reject("Booming Blade omits one-round duration",assert_booming_blade_semantics,(b007["booming_blade"],lambda x:x["duration"].update(amount=None,unit=None,kind="instant")))
+must_reject("Green-Flame Blade mistaken for spell attack",assert_green_flame_blade_semantics,(b007["green_flame_blade"],lambda x:effect_by_id(x,"green_flame_blade_primary_melee_weapon_attack")["attack"].update(type="melee_spell_attack",uses_spell_attack_modifier=True)))
+must_reject("Green-Flame Blade imports obsolete one-round duration",assert_green_flame_blade_semantics,(b007["green_flame_blade"],lambda x:x["duration"].update(kind="timed",amount=1,unit="round")))
+must_reject("Green-Flame Blade secondary fire can trigger on a miss",assert_green_flame_blade_semantics,(b007["green_flame_blade"],lambda x:effect_by_id(x,"green_flame_blade_secondary_creature_fire_damage")["trigger"]["conditions"].update(attack_outcome="miss")))
+must_reject("Green-Flame Blade secondary target can equal primary target",assert_green_flame_blade_semantics,(b007["green_flame_blade"],lambda x:effect_by_id(x,"green_flame_blade_secondary_creature_fire_damage")["details"].update(secondary_must_differ_from_primary=False)))
+must_reject("Lightning Lure old point range instead of self radius",assert_lightning_lure_semantics,(b007["lightning_lure"],lambda x:x["range"].update(kind="point",special_text=None)))
+must_reject("Lightning Lure targets an unseen creature",assert_lightning_lure_semantics,(b007["lightning_lure"],lambda x:effect_by_id(x,"lightning_lure_failed_strength_save_pull")["details"].update(target_must_be_visible=False)))
+must_reject("Lightning Lure wrong saving throw ability",assert_lightning_lure_semantics,(b007["lightning_lure"],lambda x:effect_by_id(x,"lightning_lure_failed_strength_save_pull")["save"].update(ability="dexterity")))
+must_reject("Lightning Lure damage not bounded by post-pull 5-foot position",assert_lightning_lure_semantics,(b007["lightning_lure"],lambda x:effect_by_id(x,"lightning_lure_post_pull_lightning_damage")["details"].update(damage_condition="always_on_failed_save")))
+must_reject("Sword Burst old point range instead of self radius",assert_sword_burst_semantics,(b007["sword_burst"],lambda x:x["range"].update(kind="point",shape=None,area_size=None)))
+must_reject("Sword Burst targets caster",assert_sword_burst_semantics,(b007["sword_burst"],lambda x:effect_by_id(x,"sword_burst_dexterity_save_force_damage")["details"].update(caster_excluded=False)))
+must_reject("Sword Burst uses wrong save or damage type",assert_sword_burst_semantics,(b007["sword_burst"],lambda x:effect_by_id(x,"sword_burst_dexterity_save_force_damage")["save"].update(ability="strength")))
+must_reject("Sword Burst fails to apply force damage",assert_sword_burst_semantics,(b007["sword_burst"],lambda x:effect_by_id(x,"sword_burst_dexterity_save_force_damage")["damage"].update(type="thunder")))
+print("Batch 007 mechanics/access vectors: 4/4 PASS")
+print("Batch 007 semantic negative mutations rejected: 16/16 PASS")
