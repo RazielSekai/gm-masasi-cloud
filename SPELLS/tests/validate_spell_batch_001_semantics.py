@@ -305,6 +305,18 @@ def assert_infestation_semantics(spell):
     assert movement["movement"]["opportunity_attacks"] is False
     assert "caster_total_character_level" not in ma["required_inputs"]
     assert {"target_speed_feet","target_can_move","random_direction_d4_result","selected_direction_is_blocked"} <= set(ma["required_inputs"])
+
+def assert_spell_sniper_weapon_attack_eligible(spell,effect_id):
+    route=next(a for a in spell["access"] if a.get("feature_id")=="feat.spell_sniper_2014")
+    effect=effect_by_id(spell,effect_id)
+    assert route["scope"]=="feature" and route["access_type"]=="feature_choice"
+    assert route["source"]=="PHB" and route["eligible_list_mode"]=="specific_class_lists"
+    assert route["eligible_list_class_ids"]==["Sorcerer","Warlock","Wizard"]
+    assert effect["attack"]["type"]=="melee_weapon_attack"
+    assert effect["attack"]["uses_spell_attack_modifier"] is False
+    assert spell["range"]["kind"]=="self" and spell["range"]["distance"]==5
+    assert any(s["source_id"]=="phb_spell_sniper_2014" and s["page"]==170 for s in spell["sources"])
+
 def assert_magic_stone_semantics(spell):
     enchant=effect_by_id(spell,"magic_stone_enchant_up_to_three_pebbles")
     hit=effect_by_id(spell,"magic_stone_ranged_spell_attack_damage")
@@ -480,7 +492,7 @@ def assert_booming_blade_semantics(spell):
     assert move["trigger"]["expires_on"]["event_type"]=="turn_started" and move["trigger"]["expires_on"]["actor_role"]=="caster"
     assert move["damage"]["per_character_level"]==[{"at_level":5,"dice":"2d8"},{"at_level":11,"dice":"3d8"},{"at_level":17,"dice":"4d8"}]
     assert "weapon_attack_modifier" in automation_by_id(spell,attack_effect["effect_id"])["required_inputs"]
-    no_spell_sniper(spell)
+    assert_spell_sniper_weapon_attack_eligible(spell,"booming_blade_primary_melee_weapon_attack")
 
 def assert_green_flame_blade_semantics(spell):
     assert spell["range"]["kind"]=="self" and spell["range"]["distance"]==5 and spell["range"]["special_text"]=="Self (5-foot radius)"
@@ -496,7 +508,7 @@ def assert_green_flame_blade_semantics(spell):
     assert secondary["details"]["secondary_must_be_visible_to_caster"] is True and secondary["details"]["secondary_distance_from_primary_target_feet"]==5
     assert secondary["details"]["damage_ability_modifier_source"]=="caster_spellcasting_ability_modifier"
     assert "caster_spellcasting_ability_modifier" in automation_by_id(spell,secondary["effect_id"])["required_inputs"]
-    no_spell_sniper(spell)
+    assert_spell_sniper_weapon_attack_eligible(spell,"green_flame_blade_primary_melee_weapon_attack")
 
 def assert_lightning_lure_semantics(spell):
     assert spell["range"]["kind"]=="self" and spell["range"]["distance"]==15 and spell["range"]["special_text"]=="Self (15-foot radius)"
@@ -552,5 +564,7 @@ must_reject("Sword Burst old point range instead of self radius",assert_sword_bu
 must_reject("Sword Burst targets caster",assert_sword_burst_semantics,(b007["sword_burst"],lambda x:effect_by_id(x,"sword_burst_dexterity_save_force_damage")["details"].update(caster_excluded=False)))
 must_reject("Sword Burst uses wrong save or damage type",assert_sword_burst_semantics,(b007["sword_burst"],lambda x:effect_by_id(x,"sword_burst_dexterity_save_force_damage")["save"].update(ability="strength")))
 must_reject("Sword Burst fails to apply force damage",assert_sword_burst_semantics,(b007["sword_burst"],lambda x:effect_by_id(x,"sword_burst_dexterity_save_force_damage")["damage"].update(type="thunder")))
+must_reject("Booming Blade missing Spell Sniper attack-roll choice",assert_booming_blade_semantics,(b007["booming_blade"],lambda x:x["access"].__setitem__(slice(None),[a for a in x["access"] if a.get("feature_id")!="feat.spell_sniper_2014"])))
+must_reject("Green-Flame Blade wrong Spell Sniper list intersection",assert_green_flame_blade_semantics,(b007["green_flame_blade"],lambda x:next(a for a in x["access"] if a.get("feature_id")=="feat.spell_sniper_2014").update(eligible_list_class_ids=["Bard"])))
 print("Batch 007 mechanics/access vectors: 4/4 PASS")
-print("Batch 007 semantic negative mutations rejected: 16/16 PASS")
+print("Batch 007 semantic negative mutations rejected: 18/18 PASS")

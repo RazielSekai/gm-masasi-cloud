@@ -177,6 +177,22 @@
             "Warlock",
             "Wizard"
           ]
+        },
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.spell_sniper_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
         }
       ],
       "effects": [
@@ -437,6 +453,16 @@
           "verified": true,
           "role": "rules_clarification",
           "blob_sha": null
+        },
+        {
+          "source_id": "phb_spell_sniper_2014",
+          "book": "Player's Handbook (2014)",
+          "page": 170,
+          "url": null,
+          "source_version": "2014 printing",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
         }
       ],
       "status": "verified",
@@ -471,7 +497,8 @@
             "scag_booming_blade_primary_rule",
             "kanguen_booming_blade_translation",
             "scag_booming_blade_errata",
-            "sage_advice_2014_blade_cantrip_weapon_attack"
+            "sage_advice_2014_blade_cantrip_weapon_attack",
+            "phb_spell_sniper_2014"
           ]
         },
         {
@@ -483,6 +510,16 @@
             "kanguen_booming_blade_translation",
             "scag_booming_blade_errata",
             "sage_advice_2014_blade_cantrip_weapon_attack"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "PHB 2014 p.170 Spell Sniper cantrip selection requires an attack roll, not specifically a spell attack. This cantrip makes a normal melee weapon attack and therefore requires an attack roll; Sorcerer, Warlock and Wizard are the eligible source-list intersections. The separate range-doubling benefit does not extend the errata-corrected Self (5-foot radius) range or the explicit 5-foot target clause/weapon reach.",
+          "field": "access",
+          "source_ids": [
+            "phb_spell_sniper_2014",
+            "sage_advice_2014_blade_cantrip_weapon_attack",
+            "scag_booming_blade_errata"
           ]
         }
       ]
@@ -640,6 +677,22 @@
           "class_id": null,
           "subclass_id": null,
           "feature_id": "feat.magic_initiate_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.spell_sniper_2014",
           "race_id": null,
           "access_type": "feature_choice",
           "level": null,
@@ -897,6 +950,16 @@
           "verified": true,
           "role": "rules_clarification",
           "blob_sha": null
+        },
+        {
+          "source_id": "phb_spell_sniper_2014",
+          "book": "Player's Handbook (2014)",
+          "page": 170,
+          "url": null,
+          "source_version": "2014 printing",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
         }
       ],
       "status": "verified",
@@ -931,7 +994,8 @@
             "scag_green_flame_blade_primary_rule",
             "kanguen_green_flame_blade_translation",
             "scag_green_flame_blade_errata",
-            "sage_advice_2014_blade_cantrip_weapon_attack"
+            "sage_advice_2014_blade_cantrip_weapon_attack",
+            "phb_spell_sniper_2014"
           ]
         },
         {
@@ -940,6 +1004,16 @@
           "field": "sources",
           "source_ids": [
             "kanguen_green_flame_blade_translation",
+            "scag_green_flame_blade_errata"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "PHB 2014 p.170 Spell Sniper cantrip selection requires an attack roll, not specifically a spell attack. This cantrip makes a normal melee weapon attack and therefore requires an attack roll; Sorcerer, Warlock and Wizard are the eligible source-list intersections. The separate range-doubling benefit does not extend the errata-corrected Self (5-foot radius) range or the explicit 5-foot target clause/weapon reach.",
+          "field": "access",
+          "source_ids": [
+            "phb_spell_sniper_2014",
+            "sage_advice_2014_blade_cantrip_weapon_attack",
             "scag_green_flame_blade_errata"
           ]
         }
