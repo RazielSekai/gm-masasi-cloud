@@ -194,7 +194,7 @@ print("Batch 002 mechanics/access vectors: 6/6 PASS")
 print("Batch 003 mechanics/access vectors: 7/7 PASS")
 
 
-// Batch 004 PHB cantrip-specific vectors.
+# Batch 004 PHB cantrip-specific vectors.
 minor=by_id["minor_illusion"]
 assert minor["duration"]["unit"]=="minute" and minor["range"]["distance"]==30
 assert minor["effects"][0]["kind"]=="illusion"
