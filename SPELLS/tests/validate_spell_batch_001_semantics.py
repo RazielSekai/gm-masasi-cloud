@@ -242,6 +242,7 @@ assert b005["frostbite"]["effects"][0]["damage"]["type"]=="cold" and b005["frost
 assert len(b005["gust"]["effects"])==3 and any(e["kind"]=="forced_movement" for e in b005["gust"]["effects"])
 assert b005["infestation"]["effects"][0]["damage"]["type"]=="poison" and b005["infestation"]["effects"][1]["movement"]["opportunity_attacks"] is False
 assert b005["magic_stone"]["casting_time"]["kind"]=="bonus_action" and b005["magic_stone"]["effects"][1]["attack"]["type"]=="ranged_spell_attack"
+assert b005["magic_stone"]["effects"][2]["trigger"]["conditions"]["attack_outcome"]=="miss"
 assert b005["magic_stone"]["effects"][1]["trigger"]["event_type"]=="attack_resolved"
 assert "feat.spell_sniper_2014" not in {a["feature_id"] for a in b005["magic_stone"]["access"] if a.get("feature_id")}
 for r in b005.values():

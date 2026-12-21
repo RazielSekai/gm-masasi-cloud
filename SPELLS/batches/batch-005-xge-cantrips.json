@@ -2767,8 +2767,8 @@
             "actor_role": "attacker",
             "activation": "automatic",
             "conditions": {
-              "attack_outcome": null,
-              "saving_throw_outcome": "hit",
+              "attack_outcome": "hit",
+              "saving_throw_outcome": null,
               "movement": null,
               "area": null,
               "resource": null,
@@ -2820,6 +2820,54 @@
             "Fırlatılan taşın menzili 60 fittir; sapanla saldırıda sapanın normal menzili geçerlidir.",
             "İsabet olsun veya olmasın taşın büyüsü sona erer."
           ]
+        },
+        {
+          "effect_id": "magic_stone_ranged_attack_miss_consumes_stone",
+          "kind": "object_manipulation",
+          "trigger": {
+            "event_type": "attack_resolved",
+            "actor_role": "attacker",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": "miss",
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": "magic_stone_enchant_up_to_three_pebbles",
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyülü taşla saldırı yapıldığında; hasar yalnızca isabette uygulanır."
+          },
+          "target": {
+            "entity_type": "object",
+            "role": "affected_object",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "objects"
+            },
+            "range": {
+              "kind": "touch",
+              "distance": null,
+              "unit": null,
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Saldırıda kullanılan büyülü taş."
+          },
+          "trigger_text": null,
+          "constraints": [
+            "Saldırı ıskalasa da taşın büyüsü sona erer."
+          ],
+          "details": {
+            "stone_magic_ends_on_miss": true
+          }
         }
       ],
       "automation": [
@@ -2827,35 +2875,49 @@
           "effect_id": "magic_stone_enchant_up_to_three_pebbles",
           "tier": "B",
           "automated_steps": [
-            "Hedefi ve tetikleyici oyun olayını doğrula.",
-            "Gerekli kurtarma veya saldırı sonucunu çöz.",
-            "Başarısızlık/isabet koşulu oluştuğunda ilgili etkiyi uygula."
+            "Büyülü taşla yapılan saldırının isabet veya ıskalama sonucunu belirle.",
+            "İsabette büyülü taşın hasarını uygula; isabette veya ıskalamada taşın büyüsünü sona erdir."
           ],
           "required_inputs": [
             "target_state",
-            "trigger_event",
-            "saving_throw_or_attack_result",
-            "caster_total_character_level"
+            "attack_outcome",
+            "caster_spell_attack_bonus",
+            "caster_spellcasting_ability_modifier"
           ],
           "manual_steps": [],
-          "reason": "Gerekli oyun durumu sağlandığında etki 2014 kurallarına göre deterministik biçimde çözülebilir."
+          "reason": "Taş saldırısının sonucu ve büyüyü yapanın değerleri açıkça sağlandığında etki deterministik biçimde çözülebilir."
         },
         {
           "effect_id": "magic_stone_ranged_spell_attack_damage",
           "tier": "B",
           "automated_steps": [
-            "Hedefi ve tetikleyici oyun olayını doğrula.",
-            "Gerekli kurtarma veya saldırı sonucunu çöz.",
-            "Başarısızlık/isabet koşulu oluştuğunda ilgili etkiyi uygula."
+            "Büyülü taşla yapılan saldırının isabet veya ıskalama sonucunu belirle.",
+            "İsabette büyülü taşın hasarını uygula; isabette veya ıskalamada taşın büyüsünü sona erdir."
           ],
           "required_inputs": [
             "target_state",
-            "trigger_event",
-            "saving_throw_or_attack_result",
-            "caster_total_character_level"
+            "attack_outcome",
+            "caster_spell_attack_bonus",
+            "caster_spellcasting_ability_modifier"
           ],
           "manual_steps": [],
-          "reason": "Gerekli oyun durumu sağlandığında etki 2014 kurallarına göre deterministik biçimde çözülebilir."
+          "reason": "Taş saldırısının sonucu ve büyüyü yapanın değerleri açıkça sağlandığında etki deterministik biçimde çözülebilir."
+        },
+        {
+          "effect_id": "magic_stone_ranged_attack_miss_consumes_stone",
+          "tier": "B",
+          "automated_steps": [
+            "Büyülü taşla yapılan saldırının isabet veya ıskalama sonucunu belirle.",
+            "İsabette büyülü taşın hasarını uygula; isabette veya ıskalamada taşın büyüsünü sona erdir."
+          ],
+          "required_inputs": [
+            "target_state",
+            "attack_outcome",
+            "caster_spell_attack_bonus",
+            "caster_spellcasting_ability_modifier"
+          ],
+          "manual_steps": [],
+          "reason": "Taş saldırısının sonucu ve büyüyü yapanın değerleri açıkça sağlandığında etki deterministik biçimde çözülebilir."
         }
       ],
       "sources": [
