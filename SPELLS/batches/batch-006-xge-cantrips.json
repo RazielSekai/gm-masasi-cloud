@@ -1,0 +1,2632 @@
+{
+  "ruleset": "D&D 5e 2014",
+  "schema_version": "1.2.0",
+  "batch_id": "batch_006_xge_cantrips",
+  "batch_scope": "Xanathar's Guide to Everything 2014 cantrip batch: Mold Earth, Primal Savagery, Shape Water, Thunderclap, Toll the Dead, Word of Radiance.",
+  "record_count": 6,
+  "source_boundary": [
+    "Xanathar's Guide to Everything (2017)"
+  ],
+  "spells": [
+    {
+      "id": "mold_earth",
+      "name_tr": "Toprağı Biçimlendir",
+      "name_original": "Mold Earth",
+      "level": 0,
+      "school": "transmutation",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "point",
+        "distance": 30,
+        "unit": "feet",
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": false,
+        "somatic": true,
+        "material": false
+      },
+      "material": {
+        "required": false,
+        "description_tr": null,
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "special",
+        "amount": null,
+        "unit": null,
+        "ends_when": [],
+        "special_text": "Seçilen moda bağlı olarak anlık veya 1 saat."
+      },
+      "concentration": false,
+      "ritual": false,
+      "description": "Menzil içinde görebildiğin ve 5 fitlik bir küpe sığan toprak veya taşın bir bölümünü seçersin. Gevşek toprağı anında kazıp yerde hareket ettirerek en fazla 5 fit uzağa bırakabilir, toprak veya taş üzerinde şekiller, renkler, desenler, görüntüler ya da kelimeler oluşturabilir veya yerdeki zemini zorlu araziye dönüştürebilir ya da zorlu araziyi normale çevirebilirsin. Görsel değişiklikler ve arazi değişimi 1 saat sürer. Aynı anda en fazla iki anlık olmayan etki etkin olabilir; bunlardan birini eylemle sona erdirebilirsin.",
+      "higher_levels": null,
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Druid",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "XGE",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Sorcerer",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "XGE",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Wizard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "XGE",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Fighter",
+          "subclass_id": "eldritch_knight",
+          "feature_id": "fighter.eldritch_knight.spellcasting_cantrips",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Rogue",
+          "subclass_id": "arcane_trickster",
+          "feature_id": "rogue.arcane_trickster.spellcasting_cantrips",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Druid",
+          "subclass_id": "circle_of_the_land",
+          "feature_id": "druid.circle_of_the_land.bonus_cantrip",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 2,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Druid"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Cleric",
+          "subclass_id": "nature_domain",
+          "feature_id": "cleric.nature_domain.acolyte_of_nature",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 1,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Druid"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Cleric",
+          "subclass_id": "arcana_domain",
+          "feature_id": "cleric.arcana_domain.arcane_initiate",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 1,
+          "source": "SCAG",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": "warlock.pact_of_the_tome",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "any_class_list",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "race",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "race.high_elf.cantrip",
+          "race_id": "high_elf",
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.magic_initiate_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Druid",
+            "Sorcerer",
+            "Wizard"
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "effect_id": "mold_earth_excavate_loose_earth",
+          "kind": "terrain_manipulation",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyünün belirtilen oyun olayı gerçekleştiğinde tetiklenir."
+          },
+          "target": {
+            "entity_type": "object",
+            "role": "selected_object",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "objects"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 30,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Menzil içinde görülebilen ve 5 fitlik küpe sığan gevşek toprak."
+          },
+          "trigger_text": null,
+          "movement": {
+            "distance": 5,
+            "unit": "feet",
+            "direction": "along_ground_to_chosen_destination_up_to",
+            "movement_type": "other",
+            "opportunity_attacks": null
+          },
+          "details": {
+            "mode": "excavate_move_deposit",
+            "target_material": "loose_earth_only",
+            "maximum_move_distance_feet": 5,
+            "distance_is_upper_bound": true,
+            "damage_capable": false
+          },
+          "constraints": [
+            "Hedef 5 fitlik küpe sığmalıdır.",
+            "Yalnızca gevşek toprak kazılır, yerde hareket ettirilir ve en fazla 5 fit uzağa bırakılır.",
+            "Hareket hasara yol açabilecek güçte değildir."
+          ]
+        },
+        {
+          "effect_id": "mold_earth_create_shapes_colors_words",
+          "kind": "terrain_manipulation",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyünün belirtilen oyun olayı gerçekleştiğinde tetiklenir."
+          },
+          "target": {
+            "entity_type": "object",
+            "role": "selected_object",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "objects"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 30,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Menzil içindeki 5 fitlik küpe sığan toprak veya taş."
+          },
+          "trigger_text": null,
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "hour",
+            "ends_when": [
+              "Bir saat geçer."
+            ],
+            "special_text": null
+          },
+          "details": {
+            "mode": "surface_shapes_colors_or_words",
+            "duration_hours": 1,
+            "maximum_simultaneous_noninstantaneous_effects": 2,
+            "dismissible_as_action": true
+          },
+          "constraints": [
+            "Toprak veya taş üzerinde şekil, renk, desen, görüntü ya da kelimeler oluşturulur.",
+            "Değişiklik 1 saat sürer.",
+            "Birden fazla kullanımda aynı anda en fazla iki anlık olmayan etki etkin kalabilir; eylemle sona erdirilebilir."
+          ]
+        },
+        {
+          "effect_id": "mold_earth_toggle_terrain_difficulty",
+          "kind": "terrain_manipulation",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyünün belirtilen oyun olayı gerçekleştiğinde tetiklenir."
+          },
+          "target": {
+            "entity_type": "area",
+            "role": "area",
+            "count": null,
+            "range": {
+              "kind": "point",
+              "distance": 30,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": {
+              "kind": "special",
+              "distance": null,
+              "unit": null,
+              "shape": null,
+              "area_size": null,
+              "special_text": "5 fitlik küp içindeki yer zemini"
+            },
+            "display_text": "Menzil içinde görülebilen, 5 fitlik küpe sığan ve yerde bulunan toprak veya taş."
+          },
+          "trigger_text": null,
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "hour",
+            "ends_when": [
+              "Bir saat geçer."
+            ],
+            "special_text": null
+          },
+          "details": {
+            "mode": "toggle_difficult_terrain",
+            "allowed_changes": [
+              "normal_to_difficult",
+              "difficult_to_normal"
+            ],
+            "requires_ground_surface": true,
+            "duration_hours": 1,
+            "maximum_simultaneous_noninstantaneous_effects": 2,
+            "dismissible_as_action": true
+          },
+          "constraints": [
+            "Hedeflenen toprak veya taş yerde olmalıdır.",
+            "Normal zemin zorlu araziye dönüştürülebilir; mevcut zorlu arazi normale çevrilebilir.",
+            "Değişiklik 1 saat sürer."
+          ]
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "mold_earth_excavate_loose_earth",
+          "tier": "B",
+          "automated_steps": [
+            "Hedeflenen 5 fitlik küpün içinde gevşek toprak bulunduğunu doğrula.",
+            "Seçilen gevşek toprağı anında kaz, yer boyunca hareket ettir ve seçilen bırakma konumuna en fazla 5 fit taşı.",
+            "Hareketi hasar vermeyen arazi/nesne manipülasyonu olarak kaydet."
+          ],
+          "required_inputs": [
+            "target_earth_area_id",
+            "target_visible",
+            "target_distance_feet",
+            "target_fits_5_foot_cube",
+            "target_is_loose_earth",
+            "chosen_deposit_destination",
+            "path_distance_up_to_5_feet"
+          ],
+          "manual_steps": [],
+          "reason": "Kazı modu gevşek toprak ve bırakma konumu gerektirir; kurtarma, saldırı veya karakter seviyesi girdisi yoktur."
+        },
+        {
+          "effect_id": "mold_earth_create_shapes_colors_words",
+          "tier": "B",
+          "automated_steps": [
+            "Hedef toprak veya taşın menzilde görülebildiğini ve 5 fitlik küpe sığdığını doğrula.",
+            "Seçilen yüzey şekillerini, renkleri, deseni, görüntüyü veya kelimeleri uygula.",
+            "Anlık olmayan değişikliği 1 saat sürdür; iki etkin etki sınırını ve eylemle sona erdirme olanağını uygula."
+          ],
+          "required_inputs": [
+            "target_earth_or_stone_area_id",
+            "target_visible",
+            "target_distance_feet",
+            "target_fits_5_foot_cube",
+            "selected_surface_design"
+          ],
+          "manual_steps": [],
+          "reason": "Yüzey deseni modu yalnızca hedef yüzey ve istenen tasarım bilgisi gerektirir."
+        },
+        {
+          "effect_id": "mold_earth_toggle_terrain_difficulty",
+          "tier": "B",
+          "automated_steps": [
+            "Hedefin yerde bulunan, menzilde görülebilen ve 5 fitlik küpe sığan toprak/taş olduğunu doğrula.",
+            "Mevcut zemini kontrol et: normalse zorlu araziye, zorlu araziyse normal araziye dönüştür.",
+            "Değişikliği 1 saat sürdür; iki etkin etki sınırını ve eylemle sona erdirme olanağını uygula."
+          ],
+          "required_inputs": [
+            "target_ground_area_id",
+            "target_visible",
+            "target_distance_feet",
+            "target_fits_5_foot_cube",
+            "target_is_ground",
+            "current_terrain_difficulty"
+          ],
+          "manual_steps": [],
+          "reason": "Arazi modu zemin türü ve mevcut arazi durumunu gerektirir; kurtarma veya saldırı atışı yoktur."
+        }
+      ],
+      "sources": [
+        {
+          "source_id": "xge_mold_earth_primary_rule",
+          "book": "Xanathar's Guide to Everything (2017)",
+          "page": 162,
+          "url": "https://www.dndbeyond.com/sources/dnd/xgte",
+          "source_version": "2014 XGE basılı metni ve belirtilen sayfa",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_mold_earth_translation",
+          "book": "Kanguen 5eTürkçe — Xanathar's Guide to Everything",
+          "page": 162,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-xge.json",
+          "source_version": "5eTürkçe 1.44.0",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "4e941ed1697a619e0cb3f84ca7eebca2c4296190"
+        },
+        {
+          "source_id": "xge_mold_earth_errata_review",
+          "book": "Xanathar's Guide to Everything Errata",
+          "page": null,
+          "url": "https://media.wizards.com/2020/dnd/downloads/XGtE-Errata.pdf",
+          "source_version": "Wizards of the Coast XGtE Errata v1.0 (2020); bu büyü için özel değişiklik bulunmadı",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": null
+        },
+        {
+          "source_id": "xge_spell_lists_primary_rule",
+          "book": "Xanathar's Guide to Everything (2017)",
+          "page": 150,
+          "url": "https://www.dndbeyond.com/sources/dnd/xgte",
+          "source_version": "2014 XGE basılı sınıf büyü listesi, p.150",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "verified",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "20 canonical alan XGE 2014 birincil büyü metni, XGE sınıf listesi (p.150), resmî errata incelemesi ve Kanguen 5eTürkçe 1.44.0 çevirisi ayrı kaynak rolleriyle karşılaştırılarak doğrulandı.",
+          "field": null,
+          "source_ids": [
+            "xge_mold_earth_primary_rule",
+            "kanguen_mold_earth_translation",
+            "xge_mold_earth_errata_review",
+            "xge_spell_lists_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Erişim yolları XGE doğrudan sınıf listesi ve mevcut PHB/SCAG 2014 cantrip feature registry filtrelerinden türetilmiştir. Büyü listesi üyeliği, edinim seviyesi, sonuçta sayıldığı sınıf ve büyü yapma yeteneği ilgili feature kaydında ayrı tutulur.",
+          "field": "access",
+          "source_ids": [
+            "xge_mold_earth_primary_rule",
+            "kanguen_mold_earth_translation",
+            "xge_mold_earth_errata_review",
+            "xge_spell_lists_primary_rule"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "primal_savagery",
+      "name_tr": "İlkel Vahşet",
+      "name_original": "Primal Savagery",
+      "level": 0,
+      "school": "transmutation",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "self",
+        "distance": null,
+        "unit": null,
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": false,
+        "somatic": true,
+        "material": false
+      },
+      "material": {
+        "required": false,
+        "description_tr": null,
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "instant",
+        "amount": null,
+        "unit": null,
+        "ends_when": [],
+        "special_text": null
+      },
+      "concentration": false,
+      "ritual": false,
+      "description": "İlkel büyünü yönlendirerek dişlerini veya tırnaklarını yıpratıcı bir saldırı için keskinleştirirsin. 5 fit yakınındaki bir yaratığa yakın dövüş büyü saldırısı yaparsın. İsabet ederse hedef 1d10 asit hasarı alır. Saldırıdan sonra dişlerin veya tırnakların normale döner. Hasar karakter seviyen 5, 11 ve 17 olduğunda sırasıyla 2d10, 3d10 ve 4d10 olur.",
+      "higher_levels": null,
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Druid",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "XGE",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Druid",
+          "subclass_id": "circle_of_the_land",
+          "feature_id": "druid.circle_of_the_land.bonus_cantrip",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 2,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Druid"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Cleric",
+          "subclass_id": "nature_domain",
+          "feature_id": "cleric.nature_domain.acolyte_of_nature",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 1,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Druid"
+          ]
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": "warlock.pact_of_the_tome",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "any_class_list",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.magic_initiate_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Druid"
+          ]
+        },
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.spell_sniper_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Druid"
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "effect_id": "primal_savagery_melee_spell_attack_acid_damage",
+          "kind": "attack",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyünün belirtilen oyun olayı gerçekleştiğinde tetiklenir."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 5,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Büyüyü yapanın 5 fit yakınındaki tek yaratık."
+          },
+          "trigger_text": null,
+          "attack": {
+            "type": "melee_spell_attack",
+            "range": 5,
+            "range_unit": "feet",
+            "uses_spell_attack_modifier": true,
+            "ability_override": null,
+            "attacks_per_cast": 1
+          },
+          "damage": {
+            "dice": "1d10",
+            "type": "acid",
+            "per_slot_level": null,
+            "per_character_level": [
+              {
+                "at_level": 5,
+                "dice": "2d10"
+              },
+              {
+                "at_level": 11,
+                "dice": "3d10"
+              },
+              {
+                "at_level": 17,
+                "dice": "4d10"
+              }
+            ],
+            "on_hit": true
+          },
+          "details": {
+            "teeth_or_fingernails_sharpen_for_attack": true,
+            "return_to_normal_after_attack": true,
+            "one_attack_per_cast": true
+          },
+          "constraints": [
+            "Saldırı yakın dövüş büyü saldırısıdır; silah saldırısı veya silahsız saldırı değildir.",
+            "Vuruşta 1d10 asit hasarı; karakter seviyesinin 5, 11 ve 17 eşiklerinde 2d10, 3d10 ve 4d10.",
+            "Saldırı yapıldıktan sonra dişler veya tırnaklar normale döner."
+          ]
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "primal_savagery_melee_spell_attack_acid_damage",
+          "tier": "B",
+          "automated_steps": [
+            "5 fit içindeki tek hedefe karşı yakın dövüş büyü saldırısı yap.",
+            "İsabet ederse karakter seviyesine uygun asit hasarını uygula.",
+            "İsabet veya ıskalama sonrasında dişleri/tırnakları normale döndür; büyü anında sona erer."
+          ],
+          "required_inputs": [
+            "target_creature_id",
+            "target_distance_feet",
+            "spell_attack_roll",
+            "caster_total_character_level"
+          ],
+          "manual_steps": [],
+          "reason": "Büyü eyleminin içinde tek yakın dövüş büyü saldırısı ve seviyeye göre asit hasarı çözülür."
+        }
+      ],
+      "sources": [
+        {
+          "source_id": "xge_primal_savagery_primary_rule",
+          "book": "Xanathar's Guide to Everything (2017)",
+          "page": 163,
+          "url": "https://www.dndbeyond.com/sources/dnd/xgte",
+          "source_version": "2014 XGE basılı metni ve belirtilen sayfa",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_primal_savagery_translation",
+          "book": "Kanguen 5eTürkçe — Xanathar's Guide to Everything",
+          "page": 163,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-xge.json",
+          "source_version": "5eTürkçe 1.44.0",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "4e941ed1697a619e0cb3f84ca7eebca2c4296190"
+        },
+        {
+          "source_id": "xge_primal_savagery_errata_review",
+          "book": "Xanathar's Guide to Everything Errata",
+          "page": null,
+          "url": "https://media.wizards.com/2020/dnd/downloads/XGtE-Errata.pdf",
+          "source_version": "Wizards of the Coast XGtE Errata v1.0 (2020); bu büyü için özel değişiklik bulunmadı",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": null
+        },
+        {
+          "source_id": "xge_spell_lists_primary_rule",
+          "book": "Xanathar's Guide to Everything (2017)",
+          "page": 150,
+          "url": "https://www.dndbeyond.com/sources/dnd/xgte",
+          "source_version": "2014 XGE basılı sınıf büyü listesi, p.150",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "verified",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "20 canonical alan XGE 2014 birincil büyü metni, XGE sınıf listesi (p.150), resmî errata incelemesi ve Kanguen 5eTürkçe 1.44.0 çevirisi ayrı kaynak rolleriyle karşılaştırılarak doğrulandı.",
+          "field": null,
+          "source_ids": [
+            "xge_primal_savagery_primary_rule",
+            "kanguen_primal_savagery_translation",
+            "xge_primal_savagery_errata_review",
+            "xge_spell_lists_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Erişim yolları XGE doğrudan sınıf listesi ve mevcut PHB/SCAG 2014 cantrip feature registry filtrelerinden türetilmiştir. Büyü listesi üyeliği, edinim seviyesi, sonuçta sayıldığı sınıf ve büyü yapma yeteneği ilgili feature kaydında ayrı tutulur.",
+          "field": "access",
+          "source_ids": [
+            "xge_primal_savagery_primary_rule",
+            "kanguen_primal_savagery_translation",
+            "xge_primal_savagery_errata_review",
+            "xge_spell_lists_primary_rule"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shape_water",
+      "name_tr": "Su Şekillendir",
+      "name_original": "Shape Water",
+      "level": 0,
+      "school": "transmutation",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "point",
+        "distance": 30,
+        "unit": "feet",
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": false,
+        "somatic": true,
+        "material": false
+      },
+      "material": {
+        "required": false,
+        "description_tr": null,
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "special",
+        "amount": null,
+        "unit": null,
+        "ends_when": [],
+        "special_text": "Seçilen moda bağlı olarak anlık veya 1 saat."
+      },
+      "concentration": false,
+      "ritual": false,
+      "description": "Menzil içinde görebildiğin ve 5 fitlik bir küpe sığan su alanını seçersin. Suyu anında seçtiğin yönde en fazla 5 fit hareket ettirebilir veya akışını değiştirebilir; suyu basit şekillere sokup hareket ettirebilir; rengini veya opaklığını suyun tamamında aynı olacak şekilde değiştirebilir ya da içinde hiçbir yaratık yoksa dondurabilirsin. Şekil, renk/opaklık ve donma etkileri 1 saat sürer; buz 1 saatin sonunda çözülür. Aynı anda en fazla iki anlık olmayan etki etkin olabilir; bunlardan birini eylemle sona erdirebilirsin.",
+      "higher_levels": null,
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Druid",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "XGE",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Sorcerer",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "XGE",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Wizard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "XGE",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Fighter",
+          "subclass_id": "eldritch_knight",
+          "feature_id": "fighter.eldritch_knight.spellcasting_cantrips",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Rogue",
+          "subclass_id": "arcane_trickster",
+          "feature_id": "rogue.arcane_trickster.spellcasting_cantrips",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Druid",
+          "subclass_id": "circle_of_the_land",
+          "feature_id": "druid.circle_of_the_land.bonus_cantrip",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 2,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Druid"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Cleric",
+          "subclass_id": "nature_domain",
+          "feature_id": "cleric.nature_domain.acolyte_of_nature",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 1,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Druid"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Cleric",
+          "subclass_id": "arcana_domain",
+          "feature_id": "cleric.arcana_domain.arcane_initiate",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 1,
+          "source": "SCAG",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": "warlock.pact_of_the_tome",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "any_class_list",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "race",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "race.high_elf.cantrip",
+          "race_id": "high_elf",
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.magic_initiate_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Druid",
+            "Sorcerer",
+            "Wizard"
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "effect_id": "shape_water_move_water_flow",
+          "kind": "terrain_manipulation",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyünün belirtilen oyun olayı gerçekleştiğinde tetiklenir."
+          },
+          "target": {
+            "entity_type": "object",
+            "role": "selected_object",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "objects"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 30,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Menzilde görülebilen ve 5 fitlik küpe sığan su alanı."
+          },
+          "trigger_text": null,
+          "choices": [
+            "Anında suyu seçilen yönde en fazla 5 fit hareket ettir veya akışını değiştir."
+          ],
+          "details": {
+            "mode": "move_water_flow",
+            "maximum_simultaneous_noninstantaneous_effects": 2,
+            "dismissible_as_action": true,
+            "water_fits_5_foot_cube": true,
+            "maximum_move_distance_feet": 5,
+            "distance_is_upper_bound": true
+          },
+          "movement": {
+            "distance": 5,
+            "unit": "feet",
+            "direction": "chosen_direction_up_to",
+            "movement_type": "other",
+            "opportunity_attacks": null
+          },
+          "constraints": [
+            "Hareket en fazla 5 fit olabilir; sabit 5 fit değildir.",
+            "Su hareketi hasara yol açabilecek güçte değildir."
+          ]
+        },
+        {
+          "effect_id": "shape_water_shape_and_animate_water",
+          "kind": "object_manipulation",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyünün belirtilen oyun olayı gerçekleştiğinde tetiklenir."
+          },
+          "target": {
+            "entity_type": "object",
+            "role": "selected_object",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "objects"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 30,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Menzilde görülebilen ve 5 fitlik küpe sığan su alanı."
+          },
+          "trigger_text": null,
+          "choices": [
+            "Suyu basit şekillere sok ve şekilleri yönlendirdiğin gibi hareket ettir."
+          ],
+          "details": {
+            "mode": "shape_and_animate_water",
+            "maximum_simultaneous_noninstantaneous_effects": 2,
+            "dismissible_as_action": true,
+            "water_fits_5_foot_cube": true,
+            "duration_hours": 1
+          },
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "hour",
+            "ends_when": [
+              "Bir saat geçer."
+            ],
+            "special_text": null
+          },
+          "constraints": [
+            "Etki 1 saat sürer.",
+            "Anlık olmayan etkiler aynı anda en fazla iki adet olabilir ve eylemle sona erdirilebilir."
+          ]
+        },
+        {
+          "effect_id": "shape_water_change_water_color_opacity",
+          "kind": "utility",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyünün belirtilen oyun olayı gerçekleştiğinde tetiklenir."
+          },
+          "target": {
+            "entity_type": "object",
+            "role": "selected_object",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "objects"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 30,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Menzilde görülebilen ve 5 fitlik küpe sığan su alanı."
+          },
+          "trigger_text": null,
+          "choices": [
+            "Suyun rengini veya opaklığını değiştir; suyun tamamında aynı değişikliği uygula."
+          ],
+          "details": {
+            "mode": "change_water_color_opacity",
+            "maximum_simultaneous_noninstantaneous_effects": 2,
+            "dismissible_as_action": true,
+            "water_fits_5_foot_cube": true,
+            "duration_hours": 1
+          },
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "hour",
+            "ends_when": [
+              "Bir saat geçer."
+            ],
+            "special_text": null
+          },
+          "constraints": [
+            "Etki 1 saat sürer.",
+            "Anlık olmayan etkiler aynı anda en fazla iki adet olabilir ve eylemle sona erdirilebilir.",
+            "Seçilen renk veya opaklık değişikliği suyun tamamına aynı şekilde uygulanır."
+          ]
+        },
+        {
+          "effect_id": "shape_water_freeze_water",
+          "kind": "object_manipulation",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyünün belirtilen oyun olayı gerçekleştiğinde tetiklenir."
+          },
+          "target": {
+            "entity_type": "object",
+            "role": "selected_object",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "objects"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 30,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Menzilde görülebilen ve 5 fitlik küpe sığan su alanı."
+          },
+          "trigger_text": null,
+          "choices": [
+            "İçinde hiçbir yaratık bulunmayan suyu dondur; buz 1 saat sonra çözülür."
+          ],
+          "details": {
+            "mode": "freeze_water",
+            "maximum_simultaneous_noninstantaneous_effects": 2,
+            "dismissible_as_action": true,
+            "water_fits_5_foot_cube": true,
+            "duration_hours": 1,
+            "requires_zero_creatures_in_water": true
+          },
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "hour",
+            "ends_when": [
+              "Bir saat geçer."
+            ],
+            "special_text": null
+          },
+          "constraints": [
+            "Etki 1 saat sürer.",
+            "Anlık olmayan etkiler aynı anda en fazla iki adet olabilir ve eylemle sona erdirilebilir.",
+            "Suyun içinde hiçbir yaratık bulunmamalıdır.",
+            "Oluşan buz 1 saat sonra çözülür."
+          ]
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "shape_water_move_water_flow",
+          "tier": "B",
+          "automated_steps": [
+            "Menzilde görülebilen ve 5 fitlik küpe sığan suyu doğrula.",
+            "Suyu veya akışını seçilen yönde en fazla 5 fit hareket ettir.",
+            "Hareketi hasara yol açmayan bir etki olarak kaydet."
+          ],
+          "required_inputs": [
+            "target_water_area_id",
+            "target_visible",
+            "target_distance_feet",
+            "target_fits_5_foot_cube",
+            "chosen_flow_direction",
+            "path_distance_up_to_5_feet"
+          ],
+          "manual_steps": [],
+          "reason": "Su akışı modu hedef su ve yön/mesafe gerektirir; saldırı veya kurtarma atışı yoktur."
+        },
+        {
+          "effect_id": "shape_water_shape_and_animate_water",
+          "tier": "B",
+          "automated_steps": [
+            "Uygun su alanını doğrula.",
+            "Suyu seçilen basit şekle dönüştür ve hareket yönergelerini ata.",
+            "Değişikliği 1 saat sürdür; iki eşzamanlı süreli etki sınırını uygula."
+          ],
+          "required_inputs": [
+            "target_water_area_id",
+            "target_visible",
+            "target_distance_feet",
+            "target_fits_5_foot_cube",
+            "selected_simple_shape",
+            "animation_instructions",
+            "active_noninstantaneous_shape_water_effects"
+          ],
+          "manual_steps": [],
+          "reason": "Şekillendirme modu şekil ve animasyon yönergesi gerektirir."
+        },
+        {
+          "effect_id": "shape_water_change_water_color_opacity",
+          "tier": "B",
+          "automated_steps": [
+            "Uygun su alanını doğrula.",
+            "Seçilen renk veya opaklık değişikliğini suyun tamamına aynı biçimde uygula.",
+            "Değişikliği 1 saat sürdür; iki eşzamanlı süreli etki sınırını uygula."
+          ],
+          "required_inputs": [
+            "target_water_area_id",
+            "target_visible",
+            "target_distance_feet",
+            "target_fits_5_foot_cube",
+            "selected_color_or_opacity",
+            "entire_water_area_identified"
+          ],
+          "manual_steps": [],
+          "reason": "Renk/opaklık modu bütün su alanına tek tip değişiklik ve süre takibi gerektirir."
+        },
+        {
+          "effect_id": "shape_water_freeze_water",
+          "tier": "B",
+          "automated_steps": [
+            "Uygun su alanını doğrula ve içinde hiçbir yaratık bulunmadığını kontrol et.",
+            "Suyu anında dondur.",
+            "Buzu 1 saat sonra çözdür; iki eşzamanlı süreli etki sınırını uygula."
+          ],
+          "required_inputs": [
+            "target_water_area_id",
+            "target_visible",
+            "target_distance_feet",
+            "target_fits_5_foot_cube",
+            "creature_count_in_water",
+            "active_noninstantaneous_shape_water_effects"
+          ],
+          "manual_steps": [],
+          "reason": "Dondurma, su içindeki yaratık sayısının sıfır olmasını gerektirir; kurtarma veya saldırı atışı yoktur."
+        }
+      ],
+      "sources": [
+        {
+          "source_id": "xge_shape_water_primary_rule",
+          "book": "Xanathar's Guide to Everything (2017)",
+          "page": 164,
+          "url": "https://www.dndbeyond.com/sources/dnd/xgte",
+          "source_version": "2014 XGE basılı metni ve belirtilen sayfa",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_shape_water_translation",
+          "book": "Kanguen 5eTürkçe — Xanathar's Guide to Everything",
+          "page": 164,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-xge.json",
+          "source_version": "5eTürkçe 1.44.0",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "4e941ed1697a619e0cb3f84ca7eebca2c4296190"
+        },
+        {
+          "source_id": "xge_shape_water_errata_review",
+          "book": "Xanathar's Guide to Everything Errata",
+          "page": null,
+          "url": "https://media.wizards.com/2020/dnd/downloads/XGtE-Errata.pdf",
+          "source_version": "Wizards of the Coast XGtE Errata v1.0 (2020); bu büyü için özel değişiklik bulunmadı",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": null
+        },
+        {
+          "source_id": "xge_spell_lists_primary_rule",
+          "book": "Xanathar's Guide to Everything (2017)",
+          "page": 150,
+          "url": "https://www.dndbeyond.com/sources/dnd/xgte",
+          "source_version": "2014 XGE basılı sınıf büyü listesi, p.150",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "verified",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "20 canonical alan XGE 2014 birincil büyü metni, XGE sınıf listesi (p.150), resmî errata incelemesi ve Kanguen 5eTürkçe 1.44.0 çevirisi ayrı kaynak rolleriyle karşılaştırılarak doğrulandı.",
+          "field": null,
+          "source_ids": [
+            "xge_shape_water_primary_rule",
+            "kanguen_shape_water_translation",
+            "xge_shape_water_errata_review",
+            "xge_spell_lists_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Erişim yolları XGE doğrudan sınıf listesi ve mevcut PHB/SCAG 2014 cantrip feature registry filtrelerinden türetilmiştir. Büyü listesi üyeliği, edinim seviyesi, sonuçta sayıldığı sınıf ve büyü yapma yeteneği ilgili feature kaydında ayrı tutulur.",
+          "field": "access",
+          "source_ids": [
+            "xge_shape_water_primary_rule",
+            "kanguen_shape_water_translation",
+            "xge_shape_water_errata_review",
+            "xge_spell_lists_primary_rule"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "thunderclap",
+      "name_tr": "Gökgürültüsü",
+      "name_original": "Thunderclap",
+      "level": 0,
+      "school": "evocation",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "point",
+        "distance": 5,
+        "unit": "feet",
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": false,
+        "somatic": true,
+        "material": false
+      },
+      "material": {
+        "required": false,
+        "description_tr": null,
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "instant",
+        "amount": null,
+        "unit": null,
+        "ends_when": [],
+        "special_text": null
+      },
+      "concentration": false,
+      "ritual": false,
+      "description": "100 fit uzaktan duyulabilen gümbürdeyen bir ses patlaması yaratırsın. Büyüyü yapan dışındaki, 5 fit menzilinde bulunan her yaratık Dayanıklılık kurtarma atışı yapar; başarısız olanlar 1d6 ses hasarı alır. Hasar karakter seviyen 5, 11 ve 17 olduğunda sırasıyla 2d6, 3d6 ve 4d6 olur.",
+      "higher_levels": null,
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Bard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "XGE",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Druid",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "XGE",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Sorcerer",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "XGE",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "XGE",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Wizard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "XGE",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Fighter",
+          "subclass_id": "eldritch_knight",
+          "feature_id": "fighter.eldritch_knight.spellcasting_cantrips",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Rogue",
+          "subclass_id": "arcane_trickster",
+          "feature_id": "rogue.arcane_trickster.spellcasting_cantrips",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Druid",
+          "subclass_id": "circle_of_the_land",
+          "feature_id": "druid.circle_of_the_land.bonus_cantrip",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 2,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Druid"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Cleric",
+          "subclass_id": "nature_domain",
+          "feature_id": "cleric.nature_domain.acolyte_of_nature",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 1,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Druid"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Cleric",
+          "subclass_id": "arcana_domain",
+          "feature_id": "cleric.arcana_domain.arcane_initiate",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 1,
+          "source": "SCAG",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": "warlock.pact_of_the_tome",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "any_class_list",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "race",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "race.high_elf.cantrip",
+          "race_id": "high_elf",
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.magic_initiate_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Bard",
+            "Druid",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "effect_id": "thunderclap_constitution_save_thunder_damage",
+          "kind": "damage",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyünün belirtilen oyun olayı gerçekleştiğinde tetiklenir."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "all_eligible_creatures",
+            "count": null,
+            "range": {
+              "kind": "point",
+              "distance": 5,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": {
+              "kind": "special",
+              "distance": null,
+              "unit": null,
+              "shape": null,
+              "area_size": null,
+              "special_text": "Büyüyü yapan hariç, büyüyü yapanın 5 fit menzilindeki yaratıklar."
+            },
+            "display_text": "Büyüyü yapan dışındaki, 5 fit menzil içinde bulunan yaratıklar."
+          },
+          "trigger_text": null,
+          "save": {
+            "ability": "constitution",
+            "success": "Başarılı kurtarmada hasar alınmaz.",
+            "failure": "Başarısız kurtarmada ses hasarı alınır.",
+            "special_text": null
+          },
+          "damage": {
+            "dice": "1d6",
+            "type": "thunder",
+            "per_slot_level": null,
+            "per_character_level": [
+              {
+                "at_level": 5,
+                "dice": "2d6"
+              },
+              {
+                "at_level": 11,
+                "dice": "3d6"
+              },
+              {
+                "at_level": 17,
+                "dice": "4d6"
+              }
+            ],
+            "on_hit": null
+          },
+          "details": {
+            "caster_excluded": true,
+            "sound_audible_up_to_feet": 100,
+            "range_is_5_feet_not_a_5_foot_radius_area": true
+          },
+          "constraints": [
+            "Yalnızca büyüyü yapan dışındaki yaratıklar etkilenir.",
+            "Etkileşim menzili 5 fittir; gümbürtü sesi 100 fit uzaktan duyulabilir.",
+            "Hasar karakter seviyesinin 5, 11 ve 17 eşiklerinde 2d6, 3d6 ve 4d6 olur."
+          ]
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "thunderclap_constitution_save_thunder_damage",
+          "tier": "B",
+          "automated_steps": [
+            "Büyüyü yapanın 5 fit menzilindeki yaratıkları belirle; büyüyü yapanı hedef kümesinden çıkar.",
+            "Her uygun yaratık için Dayanıklılık kurtarma atışını çöz.",
+            "Başarısız kurtarmada toplam karakter seviyesine uygun ses hasarı uygula.",
+            "Sesin 100 fit uzaktan duyulabileceği bilgisini çevresel olay olarak kaydet."
+          ],
+          "required_inputs": [
+            "caster_creature_id",
+            "creature_ids_within_5_feet_except_caster",
+            "each_creature_constitution_save_result",
+            "caster_total_character_level"
+          ],
+          "manual_steps": [],
+          "reason": "Hasar, caster hariç menzildeki her yaratığın Dayanıklılık kurtarmasına ve karakter seviyesi ölçeklemesine bağlıdır."
+        }
+      ],
+      "sources": [
+        {
+          "source_id": "xge_thunderclap_primary_rule",
+          "book": "Xanathar's Guide to Everything (2017)",
+          "page": 168,
+          "url": "https://www.dndbeyond.com/sources/dnd/xgte",
+          "source_version": "2014 XGE basılı metni ve belirtilen sayfa",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_thunderclap_translation",
+          "book": "Kanguen 5eTürkçe — Xanathar's Guide to Everything",
+          "page": 168,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-xge.json",
+          "source_version": "5eTürkçe 1.44.0",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "4e941ed1697a619e0cb3f84ca7eebca2c4296190"
+        },
+        {
+          "source_id": "xge_thunderclap_errata_review",
+          "book": "Xanathar's Guide to Everything Errata",
+          "page": null,
+          "url": "https://media.wizards.com/2020/dnd/downloads/XGtE-Errata.pdf",
+          "source_version": "Wizards of the Coast XGtE Errata v1.0 (2020); bu büyü için özel değişiklik bulunmadı",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": null
+        },
+        {
+          "source_id": "xge_spell_lists_primary_rule",
+          "book": "Xanathar's Guide to Everything (2017)",
+          "page": 150,
+          "url": "https://www.dndbeyond.com/sources/dnd/xgte",
+          "source_version": "2014 XGE basılı sınıf büyü listesi, p.150",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "verified",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "20 canonical alan XGE 2014 birincil büyü metni, XGE sınıf listesi (p.150), resmî errata incelemesi ve Kanguen 5eTürkçe 1.44.0 çevirisi ayrı kaynak rolleriyle karşılaştırılarak doğrulandı.",
+          "field": null,
+          "source_ids": [
+            "xge_thunderclap_primary_rule",
+            "kanguen_thunderclap_translation",
+            "xge_thunderclap_errata_review",
+            "xge_spell_lists_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Erişim yolları XGE doğrudan sınıf listesi ve mevcut PHB/SCAG 2014 cantrip feature registry filtrelerinden türetilmiştir. Büyü listesi üyeliği, edinim seviyesi, sonuçta sayıldığı sınıf ve büyü yapma yeteneği ilgili feature kaydında ayrı tutulur.",
+          "field": "access",
+          "source_ids": [
+            "xge_thunderclap_primary_rule",
+            "kanguen_thunderclap_translation",
+            "xge_thunderclap_errata_review",
+            "xge_spell_lists_primary_rule"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "toll_the_dead",
+      "name_tr": "Ölüm Çanları",
+      "name_original": "Toll the Dead",
+      "level": 0,
+      "school": "necromancy",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "point",
+        "distance": 60,
+        "unit": "feet",
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": true,
+        "somatic": true,
+        "material": false
+      },
+      "material": {
+        "required": false,
+        "description_tr": null,
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "instant",
+        "amount": null,
+        "unit": null,
+        "ends_when": [],
+        "special_text": null
+      },
+      "concentration": false,
+      "ritual": false,
+      "description": "Menzil içinde görebildiğin tek bir yaratığı işaret edersin; çevresinde bir anlığına kederli bir çan sesi duyulur. Hedef Bilgelik kurtarma atışında başarısız olursa, mevcut HP'si maksimum HP'sine eşitse 1d8, en az 1 HP kaybetmişse 1d12 nekrotik hasar alır. Hasar karakter seviyen 5, 11 ve 17 olduğunda d8 dalında 2d8/3d8/4d8; d12 dalında 2d12/3d12/4d12 olur.",
+      "higher_levels": null,
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Cleric",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "XGE",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "XGE",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Wizard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "XGE",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Fighter",
+          "subclass_id": "eldritch_knight",
+          "feature_id": "fighter.eldritch_knight.spellcasting_cantrips",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Rogue",
+          "subclass_id": "arcane_trickster",
+          "feature_id": "rogue.arcane_trickster.spellcasting_cantrips",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Cleric",
+          "subclass_id": "arcana_domain",
+          "feature_id": "cleric.arcana_domain.arcane_initiate",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 1,
+          "source": "SCAG",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": "warlock.pact_of_the_tome",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "any_class_list",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "race",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "race.high_elf.cantrip",
+          "race_id": "high_elf",
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.magic_initiate_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Cleric",
+            "Warlock",
+            "Wizard"
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "effect_id": "toll_the_dead_full_hp_wisdom_save_necrotic_damage",
+          "kind": "damage",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyünün belirtilen oyun olayı gerçekleştiğinde tetiklenir."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 60,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Menzil içinde görülebilen ve mevcut HP'si maksimum HP'sine eşit tek yaratık."
+          },
+          "trigger_text": null,
+          "damage": {
+            "dice": "1d8",
+            "type": "necrotic",
+            "per_slot_level": null,
+            "per_character_level": [
+              {
+                "at_level": 5,
+                "dice": "2d8"
+              },
+              {
+                "at_level": 11,
+                "dice": "3d8"
+              },
+              {
+                "at_level": 17,
+                "dice": "4d8"
+              }
+            ],
+            "on_hit": null
+          },
+          "save": {
+            "ability": "wisdom",
+            "success": "Başarılı kurtarmada hasar uygulanmaz.",
+            "failure": "Başarısız kurtarmada belirtilen etki uygulanır.",
+            "special_text": null
+          },
+          "details": {
+            "target_hp_condition": "current_hp_equals_max_hp",
+            "damage_dice_when_save_fails": "1d8",
+            "scales_by_character_level": true
+          },
+          "constraints": [
+            "Hedef mevcut HP'si maksimum HP'sine eşit olmalıdır.",
+            "Hedefin HP'si eksikse bu etki yerine d12 dalı kullanılır."
+          ]
+        },
+        {
+          "effect_id": "toll_the_dead_missing_hp_wisdom_save_necrotic_damage",
+          "kind": "damage",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyünün belirtilen oyun olayı gerçekleştiğinde tetiklenir."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 60,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Menzil içinde görülebilen ve en az 1 HP kaybetmiş tek yaratık."
+          },
+          "trigger_text": null,
+          "damage": {
+            "dice": "1d12",
+            "type": "necrotic",
+            "per_slot_level": null,
+            "per_character_level": [
+              {
+                "at_level": 5,
+                "dice": "2d12"
+              },
+              {
+                "at_level": 11,
+                "dice": "3d12"
+              },
+              {
+                "at_level": 17,
+                "dice": "4d12"
+              }
+            ],
+            "on_hit": null
+          },
+          "save": {
+            "ability": "wisdom",
+            "success": "Başarılı kurtarmada hasar uygulanmaz.",
+            "failure": "Başarısız kurtarmada belirtilen etki uygulanır.",
+            "special_text": null
+          },
+          "details": {
+            "target_hp_condition": "current_hp_below_max_hp",
+            "damage_dice_when_save_fails": "1d12",
+            "scales_by_character_level": true
+          },
+          "constraints": [
+            "Hedef mevcut HP'si maksimum HP'sinden düşük olmalıdır.",
+            "Hedef tam HP'deyse bu etki yerine d8 dalı kullanılır."
+          ]
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "toll_the_dead_full_hp_wisdom_save_necrotic_damage",
+          "tier": "B",
+          "automated_steps": [
+            "Hedefin görülebildiğini, 60 fit içinde olduğunu ve mevcut HP'sinin maksimum HP'sine eşit olduğunu doğrula.",
+            "Hedef için Bilgelik kurtarma atışını çöz.",
+            "Başarısız kurtarmada toplam karakter seviyesine göre 1d8/2d8/3d8/4d8 nekrotik hasar uygula."
+          ],
+          "required_inputs": [
+            "target_creature_id",
+            "target_visible",
+            "target_distance_feet",
+            "target_current_hit_points",
+            "target_maximum_hit_points",
+            "target_wisdom_save_result",
+            "caster_total_character_level"
+          ],
+          "manual_steps": [],
+          "reason": "Tam HP dalı HP eşitliği, Bilgelik kurtarması ve d8 hasar ölçeklemesini gerektirir."
+        },
+        {
+          "effect_id": "toll_the_dead_missing_hp_wisdom_save_necrotic_damage",
+          "tier": "B",
+          "automated_steps": [
+            "Hedefin görülebildiğini, 60 fit içinde olduğunu ve mevcut HP'sinin maksimum HP'sinden düşük olduğunu doğrula.",
+            "Hedef için Bilgelik kurtarma atışını çöz.",
+            "Başarısız kurtarmada toplam karakter seviyesine göre 1d12/2d12/3d12/4d12 nekrotik hasar uygula."
+          ],
+          "required_inputs": [
+            "target_creature_id",
+            "target_visible",
+            "target_distance_feet",
+            "target_current_hit_points",
+            "target_maximum_hit_points",
+            "target_wisdom_save_result",
+            "caster_total_character_level"
+          ],
+          "manual_steps": [],
+          "reason": "Eksik HP dalı HP eşitsizliği, Bilgelik kurtarması ve d12 hasar ölçeklemesini gerektirir."
+        }
+      ],
+      "sources": [
+        {
+          "source_id": "xge_toll_the_dead_primary_rule",
+          "book": "Xanathar's Guide to Everything (2017)",
+          "page": 169,
+          "url": "https://www.dndbeyond.com/sources/dnd/xgte",
+          "source_version": "2014 XGE basılı metni ve belirtilen sayfa",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_toll_the_dead_translation",
+          "book": "Kanguen 5eTürkçe — Xanathar's Guide to Everything",
+          "page": 169,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-xge.json",
+          "source_version": "5eTürkçe 1.44.0",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "4e941ed1697a619e0cb3f84ca7eebca2c4296190"
+        },
+        {
+          "source_id": "xge_toll_the_dead_errata_review",
+          "book": "Xanathar's Guide to Everything Errata",
+          "page": null,
+          "url": "https://media.wizards.com/2020/dnd/downloads/XGtE-Errata.pdf",
+          "source_version": "Wizards of the Coast XGtE Errata v1.0 (2020); bu büyü için özel değişiklik bulunmadı",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": null
+        },
+        {
+          "source_id": "xge_spell_lists_primary_rule",
+          "book": "Xanathar's Guide to Everything (2017)",
+          "page": 150,
+          "url": "https://www.dndbeyond.com/sources/dnd/xgte",
+          "source_version": "2014 XGE basılı sınıf büyü listesi, p.150",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "verified",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "20 canonical alan XGE 2014 birincil büyü metni, XGE sınıf listesi (p.150), resmî errata incelemesi ve Kanguen 5eTürkçe 1.44.0 çevirisi ayrı kaynak rolleriyle karşılaştırılarak doğrulandı.",
+          "field": null,
+          "source_ids": [
+            "xge_toll_the_dead_primary_rule",
+            "kanguen_toll_the_dead_translation",
+            "xge_toll_the_dead_errata_review",
+            "xge_spell_lists_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Erişim yolları XGE doğrudan sınıf listesi ve mevcut PHB/SCAG 2014 cantrip feature registry filtrelerinden türetilmiştir. Büyü listesi üyeliği, edinim seviyesi, sonuçta sayıldığı sınıf ve büyü yapma yeteneği ilgili feature kaydında ayrı tutulur.",
+          "field": "access",
+          "source_ids": [
+            "xge_toll_the_dead_primary_rule",
+            "kanguen_toll_the_dead_translation",
+            "xge_toll_the_dead_errata_review",
+            "xge_spell_lists_primary_rule"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "word_of_radiance",
+      "name_tr": "Görkem Sözü",
+      "name_original": "Word of Radiance",
+      "level": 0,
+      "school": "evocation",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "point",
+        "distance": 5,
+        "unit": "feet",
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": true,
+        "somatic": false,
+        "material": true
+      },
+      "material": {
+        "required": true,
+        "description_tr": "Bir kutsal sembol.",
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "instant",
+        "amount": null,
+        "unit": null,
+        "ends_when": [],
+        "special_text": null
+      },
+      "concentration": false,
+      "ritual": false,
+      "description": "Kutsal bir söz söylersin ve içinden yakıcı bir parlaklık yayılır. 5 fit menzil içinde görebildiğin yaratıklar arasından seçtiklerin Dayanıklılık kurtarma atışı yapar; başarısız olanlar 1d6 ışık hasarı alır. Hasar karakter seviyen 5, 11 ve 17 olduğunda sırasıyla 2d6, 3d6 ve 4d6 olur.",
+      "higher_levels": null,
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Cleric",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "XGE",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": "warlock.pact_of_the_tome",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "any_class_list",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.magic_initiate_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Cleric"
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "effect_id": "word_of_radiance_selected_creatures_constitution_save_radiant_damage",
+          "kind": "damage",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyünün belirtilen oyun olayı gerçekleştiğinde tetiklenir."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "all_eligible_creatures",
+            "count": null,
+            "range": {
+              "kind": "point",
+              "distance": 5,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": {
+              "kind": "special",
+              "distance": null,
+              "unit": null,
+              "shape": null,
+              "area_size": null,
+              "special_text": "Büyüyü yapanın seçtiği ve görebildiği, 5 fit içindeki yaratıklar."
+            },
+            "display_text": "Büyüyü yapanın seçtiği ve görebildiği, 5 fit menzil içindeki yaratıklar."
+          },
+          "trigger_text": null,
+          "save": {
+            "ability": "constitution",
+            "success": "Başarılı kurtarmada hasar alınmaz.",
+            "failure": "Başarısız kurtarmada ışık hasarı alınır.",
+            "special_text": null
+          },
+          "damage": {
+            "dice": "1d6",
+            "type": "radiant",
+            "per_slot_level": null,
+            "per_character_level": [
+              {
+                "at_level": 5,
+                "dice": "2d6"
+              },
+              {
+                "at_level": 11,
+                "dice": "3d6"
+              },
+              {
+                "at_level": 17,
+                "dice": "4d6"
+              }
+            ],
+            "on_hit": null
+          },
+          "details": {
+            "targets_chosen_by_caster": true,
+            "targets_must_be_visible": true,
+            "maximum_range_feet": 5
+          },
+          "constraints": [
+            "Yalnızca büyüyü yapanın seçtiği ve görebildiği yaratıklar hedeflenir.",
+            "Her seçilen yaratık ayrı Dayanıklılık kurtarma atışı yapar.",
+            "Hasar karakter seviyesinin 5, 11 ve 17 eşiklerinde 2d6, 3d6 ve 4d6 olur."
+          ]
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "word_of_radiance_selected_creatures_constitution_save_radiant_damage",
+          "tier": "B",
+          "automated_steps": [
+            "Büyüyü yapanın 5 fit menzilinde bulunan, görebildiği ve seçtiği yaratıkları belirle.",
+            "Her seçilen yaratık için ayrı Dayanıklılık kurtarma atışını çöz.",
+            "Başarısız kurtarmada toplam karakter seviyesine uygun ışık hasarı uygula."
+          ],
+          "required_inputs": [
+            "caster_creature_id",
+            "selected_visible_creature_ids_within_5_feet",
+            "each_selected_creature_constitution_save_result",
+            "caster_total_character_level"
+          ],
+          "manual_steps": [],
+          "reason": "Seçilmiş hedef kümesi ve her hedefin bağımsız kurtarma sonucu hasar için gereklidir."
+        }
+      ],
+      "sources": [
+        {
+          "source_id": "xge_word_of_radiance_primary_rule",
+          "book": "Xanathar's Guide to Everything (2017)",
+          "page": 171,
+          "url": "https://www.dndbeyond.com/sources/dnd/xgte",
+          "source_version": "2014 XGE basılı metni ve belirtilen sayfa",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_word_of_radiance_translation",
+          "book": "Kanguen 5eTürkçe — Xanathar's Guide to Everything",
+          "page": 171,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-xge.json",
+          "source_version": "5eTürkçe 1.44.0",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "4e941ed1697a619e0cb3f84ca7eebca2c4296190"
+        },
+        {
+          "source_id": "xge_word_of_radiance_errata_review",
+          "book": "Xanathar's Guide to Everything Errata",
+          "page": null,
+          "url": "https://media.wizards.com/2020/dnd/downloads/XGtE-Errata.pdf",
+          "source_version": "Wizards of the Coast XGtE Errata v1.0 (2020); bu büyü için özel değişiklik bulunmadı",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": null
+        },
+        {
+          "source_id": "xge_spell_lists_primary_rule",
+          "book": "Xanathar's Guide to Everything (2017)",
+          "page": 150,
+          "url": "https://www.dndbeyond.com/sources/dnd/xgte",
+          "source_version": "2014 XGE basılı sınıf büyü listesi, p.150",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "verified",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "20 canonical alan XGE 2014 birincil büyü metni, XGE sınıf listesi (p.150), resmî errata incelemesi ve Kanguen 5eTürkçe 1.44.0 çevirisi ayrı kaynak rolleriyle karşılaştırılarak doğrulandı.",
+          "field": null,
+          "source_ids": [
+            "xge_word_of_radiance_primary_rule",
+            "kanguen_word_of_radiance_translation",
+            "xge_word_of_radiance_errata_review",
+            "xge_spell_lists_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Erişim yolları XGE doğrudan sınıf listesi ve mevcut PHB/SCAG 2014 cantrip feature registry filtrelerinden türetilmiştir. Büyü listesi üyeliği, edinim seviyesi, sonuçta sayıldığı sınıf ve büyü yapma yeteneği ilgili feature kaydında ayrı tutulur.",
+          "field": "access",
+          "source_ids": [
+            "xge_word_of_radiance_primary_rule",
+            "kanguen_word_of_radiance_translation",
+            "xge_word_of_radiance_errata_review",
+            "xge_spell_lists_primary_rule"
+          ]
+        }
+      ]
+    }
+  ]
+}

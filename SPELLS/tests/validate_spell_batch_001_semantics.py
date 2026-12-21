@@ -348,3 +348,78 @@ must_reject("Magic Stone cast conflated with attack",assert_magic_stone_semantic
 must_reject("Magic Stone enchant waits for hit",assert_magic_stone_semantics,(b005["magic_stone"],lambda x:automation_by_id(x,"magic_stone_enchant_up_to_three_pebbles")["required_inputs"].append("attack_hit_event")))
 print("Batch 005 mechanics/access vectors: 6/6 PASS")
 print("Batch 005 semantic negative mutations rejected: 8/8 PASS")
+
+
+# Batch 006 XGE cantrip mechanics and robust negative mutation vectors.
+b006={r["id"]:r for r in by_id.values() if r["id"] in {"mold_earth","primal_savagery","shape_water","thunderclap","toll_the_dead","word_of_radiance"}}
+assert set(b006)=={"mold_earth","primal_savagery","shape_water","thunderclap","toll_the_dead","word_of_radiance"}
+
+def assert_mold_earth_semantics(spell):
+    assert spell["range"]["distance"]==30 and len(spell["effects"])==3
+    dig=effect_by_id(spell,"mold_earth_excavate_loose_earth")
+    assert dig["movement"]["distance"]==5 and dig["movement"]["direction"].endswith("_up_to")
+    assert dig["details"]["damage_capable"] is False
+    assert all(e.get("duration",{}).get("unit")=="hour" for e in spell["effects"][1:])
+    assert all(e["details"]["maximum_simultaneous_noninstantaneous_effects"]==2 for e in spell["effects"][1:])
+def assert_primal_savagery_semantics(spell):
+    e=spell["effects"][0]
+    assert spell["range"]["kind"]=="self"
+    assert e["kind"]=="attack" and e["trigger"]["event_type"]=="spell_cast"
+    assert e["attack"]["type"]=="melee_spell_attack" and e["attack"]["range"]==5
+    assert e["damage"]["type"]=="acid" and e["damage"]["on_hit"] is True
+    assert e["damage"]["dice"]=="1d10" and [x["at_level"] for x in e["damage"]["per_character_level"]]==[5,11,17]
+    assert "feat.spell_sniper_2014" in {a["feature_id"] for a in spell["access"] if a.get("feature_id")}
+def assert_shape_water_semantics(spell):
+    assert spell["range"]["distance"]==30 and len(spell["effects"])==4
+    move=effect_by_id(spell,"shape_water_move_water_flow")
+    freeze=effect_by_id(spell,"shape_water_freeze_water")
+    assert move["movement"]["distance"]==5 and move["movement"]["direction"]=="chosen_direction_up_to"
+    assert move["details"]["distance_is_upper_bound"] is True
+    assert freeze["details"]["requires_zero_creatures_in_water"] is True
+    assert freeze["duration"]["amount"]==1 and freeze["duration"]["unit"]=="hour"
+    assert all(e["details"]["maximum_simultaneous_noninstantaneous_effects"]==2 for e in spell["effects"])
+def assert_thunderclap_semantics(spell):
+    e=spell["effects"][0]
+    assert spell["range"]["distance"]==5
+    assert e["damage"]["type"]=="thunder" and e["save"]["ability"]=="constitution"
+    assert e["details"]["caster_excluded"] is True
+    assert e["details"]["sound_audible_up_to_feet"]==100
+    assert e["damage"]["per_character_level"]==[{"at_level":5,"dice":"2d6"},{"at_level":11,"dice":"3d6"},{"at_level":17,"dice":"4d6"}]
+def assert_toll_the_dead_semantics(spell):
+    full=effect_by_id(spell,"toll_the_dead_full_hp_wisdom_save_necrotic_damage")
+    injured=effect_by_id(spell,"toll_the_dead_missing_hp_wisdom_save_necrotic_damage")
+    assert full["save"]["ability"]==injured["save"]["ability"]=="wisdom"
+    assert full["damage"]["dice"]=="1d8" and injured["damage"]["dice"]=="1d12"
+    assert full["details"]["target_hp_condition"]=="current_hp_equals_max_hp"
+    assert injured["details"]["target_hp_condition"]=="current_hp_below_max_hp"
+    assert full["damage"]["per_character_level"]==[{"at_level":5,"dice":"2d8"},{"at_level":11,"dice":"3d8"},{"at_level":17,"dice":"4d8"}]
+    assert injured["damage"]["per_character_level"]==[{"at_level":5,"dice":"2d12"},{"at_level":11,"dice":"3d12"},{"at_level":17,"dice":"4d12"}]
+def assert_word_of_radiance_semantics(spell):
+    e=spell["effects"][0]
+    assert spell["components"]["verbal"] is True and spell["components"]["somatic"] is False and spell["components"]["material"] is True
+    assert spell["material"]["required"] is True and "kutsal sembol" in spell["material"]["description_tr"].casefold()
+    assert e["save"]["ability"]=="constitution" and e["damage"]["type"]=="radiant"
+    assert e["details"]["targets_chosen_by_caster"] is True and e["details"]["targets_must_be_visible"] is True
+    assert spell["range"]["distance"]==5
+def validate_006(spell):
+    {"mold_earth":assert_mold_earth_semantics,
+     "primal_savagery":assert_primal_savagery_semantics,
+     "shape_water":assert_shape_water_semantics,
+     "thunderclap":assert_thunderclap_semantics,
+     "toll_the_dead":assert_toll_the_dead_semantics,
+     "word_of_radiance":assert_word_of_radiance_semantics}[spell["id"]](spell)
+for s in b006.values():
+    assert len(s)==20 and len(s["notes"][0]["values"])==20
+    assert len(s["effects"])==len(s["automation"])
+    assert {e["effect_id"] for e in s["effects"]}=={a["effect_id"] for a in s["automation"]}
+    validate_006(s)
+# Negative semantic mutations for XGE Batch 006.
+must_reject("Mold Earth changes 5-foot upper bound to fixed move",assert_mold_earth_semantics,(b006["mold_earth"],lambda x:effect_by_id(x,"mold_earth_excavate_loose_earth")["movement"].update(direction="fixed_5_feet")))
+must_reject("Primal Savagery loses melee spell attack type",assert_primal_savagery_semantics,(b006["primal_savagery"],lambda x:x["effects"][0]["attack"].update(type="melee_weapon_attack")))
+must_reject("Primal Savagery becomes ineligible for Spell Sniper",assert_primal_savagery_semantics,(b006["primal_savagery"],lambda x:x["access"].__setitem__(slice(None),[a for a in x["access"] if a.get("feature_id")!="feat.spell_sniper_2014"])))
+must_reject("Shape Water freezes water containing a creature",assert_shape_water_semantics,(b006["shape_water"],lambda x:effect_by_id(x,"shape_water_freeze_water")["details"].update(requires_zero_creatures_in_water=False)))
+must_reject("Thunderclap treats sound range as spell range",assert_thunderclap_semantics,(b006["thunderclap"],lambda x:x["range"].update(distance=100)))
+must_reject("Toll the Dead uses same damage die for all HP states",assert_toll_the_dead_semantics,(b006["toll_the_dead"],lambda x:effect_by_id(x,"toll_the_dead_missing_hp_wisdom_save_necrotic_damage")["damage"].update(dice="1d8")))
+must_reject("Word of Radiance omits visible selected targets",assert_word_of_radiance_semantics,(b006["word_of_radiance"],lambda x:effect_by_id(x,"word_of_radiance_selected_creatures_constitution_save_radiant_damage")["details"].update(targets_must_be_visible=False)))
+print("Batch 006 mechanics/access vectors: 6/6 PASS")
+print("Batch 006 semantic negative mutations rejected: 7/7 PASS")
