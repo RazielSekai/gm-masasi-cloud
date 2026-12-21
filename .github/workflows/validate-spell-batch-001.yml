@@ -28,3 +28,5 @@ jobs:
         run: python SPELLS/tests/validate_spell_batch_001_schema.py
       - name: Run separate semantic and mechanics tests
         run: python SPELLS/tests/validate_spell_batch_001_semantics.py
+      - name: Validate 72-spell level 1 access preflight filters
+        run: python SPELLS/tests/validate_spell_batch_001_level01_access_preflight.py
