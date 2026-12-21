@@ -18,7 +18,7 @@ assert reconciliation["matching"]["alias_matches"]==6
 assert reconciliation["matching"]["remote_without_local_fallback_count"]==301
 assert reconciliation["remote_catalogue"]["total_records"]==460
 def spell_attack(r):
- return any(e.get("kind")=="attack" and e.get("attack",{}).get("type") in {"melee_spell_attack","ranged_spell_attack"} for e in r.get("effects",[]))
+ return any(e.get("kind")=="attack" and e.get("trigger",{}).get("event_type")=="spell_cast" and e.get("attack",{}).get("type") in {"melee_spell_attack","ranged_spell_attack"} for e in r.get("effects",[]))
 def expected(r,src,f):
  if f["grant_type"]=="fixed_grant":return r["id"] in f.get("fixed_spell_ids",[])
  s=f.get("selection") or {}
@@ -231,3 +231,23 @@ assert "feat.spell_sniper_2014" not in {a["feature_id"] for a in true_strike["ac
 print("Batch 004 mechanics/access vectors: 5/5 PASS")
 
 print("Level 1-9 direct class-level access matrix: 417/417 records PASS")
+
+# Batch 005 XGE cantrip-specific regression vectors.
+b005={r["id"]:r for r in by_id.values() if r["id"] in {"control_flames","create_bonfire","frostbite","gust","infestation","magic_stone"}}
+assert set(b005)=={"control_flames","create_bonfire","frostbite","gust","infestation","magic_stone"}
+assert b005["control_flames"]["range"]["distance"]==60 and len(b005["control_flames"]["effects"])==4
+assert b005["create_bonfire"]["concentration"] and len(b005["create_bonfire"]["effects"])==3
+assert {e["trigger"]["event_type"] for e in b005["create_bonfire"]["effects"]}=={"spell_cast","area_entered","turn_ended"}
+assert b005["frostbite"]["effects"][0]["damage"]["type"]=="cold" and b005["frostbite"]["effects"][1]["kind"]=="disadvantage"
+assert len(b005["gust"]["effects"])==3 and any(e["kind"]=="forced_movement" for e in b005["gust"]["effects"])
+assert b005["infestation"]["effects"][0]["damage"]["type"]=="poison" and b005["infestation"]["effects"][1]["movement"]["opportunity_attacks"] is False
+assert b005["magic_stone"]["casting_time"]["kind"]=="bonus_action" and b005["magic_stone"]["effects"][1]["attack"]["type"]=="ranged_spell_attack"
+assert b005["magic_stone"]["effects"][1]["trigger"]["event_type"]=="attack_resolved"
+assert "feat.spell_sniper_2014" not in {a["feature_id"] for a in b005["magic_stone"]["access"] if a.get("feature_id")}
+for r in b005.values():
+ assert len(r)==20 and len(r["notes"][0]["values"])==20
+ assert len(r["effects"])==len(r["automation"]) and {e["effect_id"] for e in r["effects"]}=={a["effect_id"] for a in r["automation"]}
+ assert r["sources"][0]["page"] is not None and r["sources"][0]["role"]=="primary_rule"
+ assert r["sources"][1]["role"]=="translation_reference" and r["sources"][1]["source_version"]=="5eTürkçe 1.44.0"
+ assert r["sources"][2]["role"]=="errata"
+print("Batch 005 mechanics/access vectors: 6/6 PASS")

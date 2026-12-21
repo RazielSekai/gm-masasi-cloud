@@ -197,7 +197,6 @@
           "eligible_list_class_ids": [
             "Druid",
             "Sorcerer",
-            "Warlock",
             "Wizard"
           ]
         }
@@ -429,61 +428,69 @@
           "effect_id": "control_flames_expand",
           "tier": "B",
           "automated_steps": [
-            "Hedefi ve büyünün tetikleyici koşullarını doğrula.",
-            "İlgili etkiyi 2014 kuralına göre uygula."
+            "Hedefi ve tetikleyici oyun olayını doğrula.",
+            "Gerekli kurtarma veya saldırı sonucunu çöz.",
+            "Başarısızlık/isabet koşulu oluştuğunda ilgili etkiyi uygula."
           ],
           "required_inputs": [
             "target_state",
             "trigger_event",
-            "relevant_roll_result"
+            "saving_throw_or_attack_result",
+            "caster_total_character_level"
           ],
           "manual_steps": [],
-          "reason": "Gerekli oyun durumu açıkça sağlandığında etki deterministik biçimde çözülebilir."
+          "reason": "Gerekli oyun durumu sağlandığında etki 2014 kurallarına göre deterministik biçimde çözülebilir."
         },
         {
           "effect_id": "control_flames_extinguish",
           "tier": "B",
           "automated_steps": [
-            "Hedefi ve büyünün tetikleyici koşullarını doğrula.",
-            "İlgili etkiyi 2014 kuralına göre uygula."
+            "Hedefi ve tetikleyici oyun olayını doğrula.",
+            "Gerekli kurtarma veya saldırı sonucunu çöz.",
+            "Başarısızlık/isabet koşulu oluştuğunda ilgili etkiyi uygula."
           ],
           "required_inputs": [
             "target_state",
             "trigger_event",
-            "relevant_roll_result"
+            "saving_throw_or_attack_result",
+            "caster_total_character_level"
           ],
           "manual_steps": [],
-          "reason": "Gerekli oyun durumu açıkça sağlandığında etki deterministik biçimde çözülebilir."
+          "reason": "Gerekli oyun durumu sağlandığında etki 2014 kurallarına göre deterministik biçimde çözülebilir."
         },
         {
           "effect_id": "control_flames_light",
           "tier": "B",
           "automated_steps": [
-            "Hedefi ve büyünün tetikleyici koşullarını doğrula.",
-            "İlgili etkiyi 2014 kuralına göre uygula."
+            "Hedefi ve tetikleyici oyun olayını doğrula.",
+            "Gerekli kurtarma veya saldırı sonucunu çöz.",
+            "Başarısızlık/isabet koşulu oluştuğunda ilgili etkiyi uygula."
           ],
           "required_inputs": [
             "target_state",
             "trigger_event",
-            "relevant_roll_result"
+            "saving_throw_or_attack_result",
+            "caster_total_character_level"
           ],
           "manual_steps": [],
-          "reason": "Gerekli oyun durumu açıkça sağlandığında etki deterministik biçimde çözülebilir."
+          "reason": "Gerekli oyun durumu sağlandığında etki 2014 kurallarına göre deterministik biçimde çözülebilir."
         },
         {
           "effect_id": "control_flames_shape",
           "tier": "B",
           "automated_steps": [
-            "Hedefi ve büyünün tetikleyici koşullarını doğrula.",
-            "İlgili etkiyi 2014 kuralına göre uygula."
+            "Hedefi ve tetikleyici oyun olayını doğrula.",
+            "Gerekli kurtarma veya saldırı sonucunu çöz.",
+            "Başarısızlık/isabet koşulu oluştuğunda ilgili etkiyi uygula."
           ],
           "required_inputs": [
             "target_state",
             "trigger_event",
-            "relevant_roll_result"
+            "saving_throw_or_attack_result",
+            "caster_total_character_level"
           ],
           "manual_steps": [],
-          "reason": "Gerekli oyun durumu açıkça sağlandığında etki deterministik biçimde çözülebilir."
+          "reason": "Gerekli oyun durumu sağlandığında etki 2014 kurallarına göre deterministik biçimde çözülebilir."
         }
       ],
       "sources": [
@@ -623,6 +630,18 @@
         {
           "scope": "class",
           "class_id": "Sorcerer",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "XGE",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
           "subclass_id": null,
           "feature_id": null,
           "race_id": null,
@@ -846,6 +865,185 @@
             ],
             "area_side_feet": 5
           }
+        },
+        {
+          "effect_id": "create_bonfire_area_entered_damage",
+          "kind": "damage",
+          "trigger": {
+            "event_type": "area_entered",
+            "actor_role": "affected_creature",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": {
+                "area_id": "create_bonfire_area",
+                "relation": "entered"
+              },
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Yaratık bu turda ilk kez ateş alanına girdiğinde."
+          },
+          "target": {
+            "entity_type": "area",
+            "role": "area",
+            "count": null,
+            "range": null,
+            "area": {
+              "kind": "point",
+              "distance": null,
+              "unit": null,
+              "shape": "cube",
+              "area_size": {
+                "unit": "feet",
+                "side": 5
+              }
+            },
+            "display_text": "Büyü metninde belirtilen menzil ve hedef."
+          },
+          "trigger_text": null,
+          "damage": {
+            "dice": "1d8",
+            "type": "fire",
+            "per_slot_level": null,
+            "per_character_level": [
+              {
+                "at_level": 5,
+                "dice": "2d8"
+              },
+              {
+                "at_level": 11,
+                "dice": "3d8"
+              },
+              {
+                "at_level": 17,
+                "dice": "4d8"
+              }
+            ],
+            "on_hit": null
+          },
+          "save": {
+            "ability": "dexterity",
+            "success": "Başarılı kurtarmada hasar alınmaz.",
+            "failure": "Başarısız kurtarmada ateş hasarı alınır.",
+            "special_text": null
+          },
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "minute",
+            "ends_when": [
+              "Konsantrasyon sona erdiğinde veya bir dakika geçtiğinde."
+            ],
+            "special_text": null
+          },
+          "constraints": [
+            "Ateş 5 fitlik küpü doldurur.",
+            "Bir yaratık alana bir turda ilk kez girdiğinde veya turunu alanda bitirdiğinde kurtarma atışı yapar.",
+            "Alandaki giyilmeyen veya taşınmayan yanıcı nesneler tutuşur."
+          ],
+          "details": {
+            "damage_events": [
+              "spell_cast_while_in_area",
+              "first_enter_per_turn",
+              "end_turn_in_area"
+            ],
+            "area_side_feet": 5
+          }
+        },
+        {
+          "effect_id": "create_bonfire_turn_ended_in_area_damage",
+          "kind": "damage",
+          "trigger": {
+            "event_type": "turn_ended",
+            "actor_role": "affected_creature",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Yaratık sırasını ateş alanında bitirdiğinde."
+          },
+          "target": {
+            "entity_type": "area",
+            "role": "area",
+            "count": null,
+            "range": null,
+            "area": {
+              "kind": "point",
+              "distance": null,
+              "unit": null,
+              "shape": "cube",
+              "area_size": {
+                "unit": "feet",
+                "side": 5
+              }
+            },
+            "display_text": "Büyü metninde belirtilen menzil ve hedef."
+          },
+          "trigger_text": null,
+          "damage": {
+            "dice": "1d8",
+            "type": "fire",
+            "per_slot_level": null,
+            "per_character_level": [
+              {
+                "at_level": 5,
+                "dice": "2d8"
+              },
+              {
+                "at_level": 11,
+                "dice": "3d8"
+              },
+              {
+                "at_level": 17,
+                "dice": "4d8"
+              }
+            ],
+            "on_hit": null
+          },
+          "save": {
+            "ability": "dexterity",
+            "success": "Başarılı kurtarmada hasar alınmaz.",
+            "failure": "Başarısız kurtarmada ateş hasarı alınır.",
+            "special_text": null
+          },
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "minute",
+            "ends_when": [
+              "Konsantrasyon sona erdiğinde veya bir dakika geçtiğinde."
+            ],
+            "special_text": null
+          },
+          "constraints": [
+            "Ateş 5 fitlik küpü doldurur.",
+            "Bir yaratık alana bir turda ilk kez girdiğinde veya turunu alanda bitirdiğinde kurtarma atışı yapar.",
+            "Alandaki giyilmeyen veya taşınmayan yanıcı nesneler tutuşur."
+          ],
+          "details": {
+            "damage_events": [
+              "spell_cast_while_in_area",
+              "first_enter_per_turn",
+              "end_turn_in_area"
+            ],
+            "area_side_feet": 5
+          }
         }
       ],
       "automation": [
@@ -853,16 +1051,52 @@
           "effect_id": "create_bonfire_dexterity_save_fire_damage",
           "tier": "B",
           "automated_steps": [
-            "Hedefi ve büyünün tetikleyici koşullarını doğrula.",
-            "İlgili etkiyi 2014 kuralına göre uygula."
+            "Hedefi ve tetikleyici oyun olayını doğrula.",
+            "Gerekli kurtarma veya saldırı sonucunu çöz.",
+            "Başarısızlık/isabet koşulu oluştuğunda ilgili etkiyi uygula."
           ],
           "required_inputs": [
             "target_state",
             "trigger_event",
-            "relevant_roll_result"
+            "saving_throw_or_attack_result",
+            "caster_total_character_level"
           ],
           "manual_steps": [],
-          "reason": "Gerekli oyun durumu açıkça sağlandığında etki deterministik biçimde çözülebilir."
+          "reason": "Gerekli oyun durumu sağlandığında etki 2014 kurallarına göre deterministik biçimde çözülebilir."
+        },
+        {
+          "effect_id": "create_bonfire_area_entered_damage",
+          "tier": "B",
+          "automated_steps": [
+            "Hedefi ve tetikleyici oyun olayını doğrula.",
+            "Gerekli kurtarma veya saldırı sonucunu çöz.",
+            "Başarısızlık/isabet koşulu oluştuğunda ilgili etkiyi uygula."
+          ],
+          "required_inputs": [
+            "target_state",
+            "trigger_event",
+            "saving_throw_or_attack_result",
+            "caster_total_character_level"
+          ],
+          "manual_steps": [],
+          "reason": "Gerekli oyun durumu sağlandığında etki 2014 kurallarına göre deterministik biçimde çözülebilir."
+        },
+        {
+          "effect_id": "create_bonfire_turn_ended_in_area_damage",
+          "tier": "B",
+          "automated_steps": [
+            "Hedefi ve tetikleyici oyun olayını doğrula.",
+            "Gerekli kurtarma veya saldırı sonucunu çöz.",
+            "Başarısızlık/isabet koşulu oluştuğunda ilgili etkiyi uygula."
+          ],
+          "required_inputs": [
+            "target_state",
+            "trigger_event",
+            "saving_throw_or_attack_result",
+            "caster_total_character_level"
+          ],
+          "manual_steps": [],
+          "reason": "Gerekli oyun durumu sağlandığında etki 2014 kurallarına göre deterministik biçimde çözülebilir."
         }
       ],
       "sources": [
@@ -1000,6 +1234,18 @@
         {
           "scope": "class",
           "class_id": "Sorcerer",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "XGE",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
           "subclass_id": null,
           "feature_id": null,
           "race_id": null,
@@ -1273,31 +1519,35 @@
           "effect_id": "frostbite_constitution_save_cold_damage",
           "tier": "B",
           "automated_steps": [
-            "Hedefi ve büyünün tetikleyici koşullarını doğrula.",
-            "İlgili etkiyi 2014 kuralına göre uygula."
+            "Hedefi ve tetikleyici oyun olayını doğrula.",
+            "Gerekli kurtarma veya saldırı sonucunu çöz.",
+            "Başarısızlık/isabet koşulu oluştuğunda ilgili etkiyi uygula."
           ],
           "required_inputs": [
             "target_state",
             "trigger_event",
-            "relevant_roll_result"
+            "saving_throw_or_attack_result",
+            "caster_total_character_level"
           ],
           "manual_steps": [],
-          "reason": "Gerekli oyun durumu açıkça sağlandığında etki deterministik biçimde çözülebilir."
+          "reason": "Gerekli oyun durumu sağlandığında etki 2014 kurallarına göre deterministik biçimde çözülebilir."
         },
         {
           "effect_id": "frostbite_first_weapon_attack_disadvantage",
           "tier": "B",
           "automated_steps": [
-            "Hedefi ve büyünün tetikleyici koşullarını doğrula.",
-            "İlgili etkiyi 2014 kuralına göre uygula."
+            "Hedefi ve tetikleyici oyun olayını doğrula.",
+            "Gerekli kurtarma veya saldırı sonucunu çöz.",
+            "Başarısızlık/isabet koşulu oluştuğunda ilgili etkiyi uygula."
           ],
           "required_inputs": [
             "target_state",
             "trigger_event",
-            "relevant_roll_result"
+            "saving_throw_or_attack_result",
+            "caster_total_character_level"
           ],
           "manual_steps": [],
-          "reason": "Gerekli oyun durumu açıkça sağlandığında etki deterministik biçimde çözülebilir."
+          "reason": "Gerekli oyun durumu sağlandığında etki 2014 kurallarına göre deterministik biçimde çözülebilir."
         }
       ],
       "sources": [
@@ -1565,7 +1815,6 @@
           "eligible_list_class_ids": [
             "Druid",
             "Sorcerer",
-            "Warlock",
             "Wizard"
           ]
         }
@@ -1734,46 +1983,52 @@
           "effect_id": "gust_push_medium_or_smaller_creature",
           "tier": "B",
           "automated_steps": [
-            "Hedefi ve büyünün tetikleyici koşullarını doğrula.",
-            "İlgili etkiyi 2014 kuralına göre uygula."
+            "Hedefi ve tetikleyici oyun olayını doğrula.",
+            "Gerekli kurtarma veya saldırı sonucunu çöz.",
+            "Başarısızlık/isabet koşulu oluştuğunda ilgili etkiyi uygula."
           ],
           "required_inputs": [
             "target_state",
             "trigger_event",
-            "relevant_roll_result"
+            "saving_throw_or_attack_result",
+            "caster_total_character_level"
           ],
           "manual_steps": [],
-          "reason": "Gerekli oyun durumu açıkça sağlandığında etki deterministik biçimde çözülebilir."
+          "reason": "Gerekli oyun durumu sağlandığında etki 2014 kurallarına göre deterministik biçimde çözülebilir."
         },
         {
           "effect_id": "gust_push_unheld_object",
           "tier": "B",
           "automated_steps": [
-            "Hedefi ve büyünün tetikleyici koşullarını doğrula.",
-            "İlgili etkiyi 2014 kuralına göre uygula."
+            "Hedefi ve tetikleyici oyun olayını doğrula.",
+            "Gerekli kurtarma veya saldırı sonucunu çöz.",
+            "Başarısızlık/isabet koşulu oluştuğunda ilgili etkiyi uygula."
           ],
           "required_inputs": [
             "target_state",
             "trigger_event",
-            "relevant_roll_result"
+            "saving_throw_or_attack_result",
+            "caster_total_character_level"
           ],
           "manual_steps": [],
-          "reason": "Gerekli oyun durumu açıkça sağlandığında etki deterministik biçimde çözülebilir."
+          "reason": "Gerekli oyun durumu sağlandığında etki 2014 kurallarına göre deterministik biçimde çözülebilir."
         },
         {
           "effect_id": "gust_harmless_sensory_effect",
           "tier": "B",
           "automated_steps": [
-            "Hedefi ve büyünün tetikleyici koşullarını doğrula.",
-            "İlgili etkiyi 2014 kuralına göre uygula."
+            "Hedefi ve tetikleyici oyun olayını doğrula.",
+            "Gerekli kurtarma veya saldırı sonucunu çöz.",
+            "Başarısızlık/isabet koşulu oluştuğunda ilgili etkiyi uygula."
           ],
           "required_inputs": [
             "target_state",
             "trigger_event",
-            "relevant_roll_result"
+            "saving_throw_or_attack_result",
+            "caster_total_character_level"
           ],
           "manual_steps": [],
-          "reason": "Gerekli oyun durumu açıkça sağlandığında etki deterministik biçimde çözülebilir."
+          "reason": "Gerekli oyun durumu sağlandığında etki 2014 kurallarına göre deterministik biçimde çözülebilir."
         }
       ],
       "sources": [
@@ -1911,6 +2166,18 @@
         {
           "scope": "class",
           "class_id": "Sorcerer",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "XGE",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
           "subclass_id": null,
           "feature_id": null,
           "race_id": null,
@@ -2193,31 +2460,35 @@
           "effect_id": "infestation_constitution_save_poison_damage",
           "tier": "B",
           "automated_steps": [
-            "Hedefi ve büyünün tetikleyici koşullarını doğrula.",
-            "İlgili etkiyi 2014 kuralına göre uygula."
+            "Hedefi ve tetikleyici oyun olayını doğrula.",
+            "Gerekli kurtarma veya saldırı sonucunu çöz.",
+            "Başarısızlık/isabet koşulu oluştuğunda ilgili etkiyi uygula."
           ],
           "required_inputs": [
             "target_state",
             "trigger_event",
-            "relevant_roll_result"
+            "saving_throw_or_attack_result",
+            "caster_total_character_level"
           ],
           "manual_steps": [],
-          "reason": "Gerekli oyun durumu açıkça sağlandığında etki deterministik biçimde çözülebilir."
+          "reason": "Gerekli oyun durumu sağlandığında etki 2014 kurallarına göre deterministik biçimde çözülebilir."
         },
         {
           "effect_id": "infestation_random_forced_movement",
           "tier": "B",
           "automated_steps": [
-            "Hedefi ve büyünün tetikleyici koşullarını doğrula.",
-            "İlgili etkiyi 2014 kuralına göre uygula."
+            "Hedefi ve tetikleyici oyun olayını doğrula.",
+            "Gerekli kurtarma veya saldırı sonucunu çöz.",
+            "Başarısızlık/isabet koşulu oluştuğunda ilgili etkiyi uygula."
           ],
           "required_inputs": [
             "target_state",
             "trigger_event",
-            "relevant_roll_result"
+            "saving_throw_or_attack_result",
+            "caster_total_character_level"
           ],
           "manual_steps": [],
-          "reason": "Gerekli oyun durumu açıkça sağlandığında etki deterministik biçimde çözülebilir."
+          "reason": "Gerekli oyun durumu sağlandığında etki 2014 kurallarına göre deterministik biçimde çözülebilir."
         }
       ],
       "sources": [
@@ -2358,7 +2629,7 @@
         },
         {
           "scope": "class",
-          "class_id": "Sorcerer",
+          "class_id": "Warlock",
           "subclass_id": null,
           "feature_id": null,
           "race_id": null,
@@ -2367,46 +2638,6 @@
           "source": "XGE",
           "eligible_list_mode": "not_applicable",
           "eligible_list_class_ids": []
-        },
-        {
-          "scope": "class",
-          "class_id": "Wizard",
-          "subclass_id": null,
-          "feature_id": null,
-          "race_id": null,
-          "access_type": "class_list",
-          "level": null,
-          "source": "XGE",
-          "eligible_list_mode": "not_applicable",
-          "eligible_list_class_ids": []
-        },
-        {
-          "scope": "subclass",
-          "class_id": "Fighter",
-          "subclass_id": "eldritch_knight",
-          "feature_id": "fighter.eldritch_knight.spellcasting_cantrips",
-          "race_id": null,
-          "access_type": "feature_choice",
-          "level": 3,
-          "source": "PHB",
-          "eligible_list_mode": "specific_class_lists",
-          "eligible_list_class_ids": [
-            "Wizard"
-          ]
-        },
-        {
-          "scope": "subclass",
-          "class_id": "Rogue",
-          "subclass_id": "arcane_trickster",
-          "feature_id": "rogue.arcane_trickster.spellcasting_cantrips",
-          "race_id": null,
-          "access_type": "feature_choice",
-          "level": 3,
-          "source": "PHB",
-          "eligible_list_mode": "specific_class_lists",
-          "eligible_list_class_ids": [
-            "Wizard"
-          ]
         },
         {
           "scope": "subclass",
@@ -2437,20 +2668,6 @@
           ]
         },
         {
-          "scope": "subclass",
-          "class_id": "Cleric",
-          "subclass_id": "arcana_domain",
-          "feature_id": "cleric.arcana_domain.arcane_initiate",
-          "race_id": null,
-          "access_type": "feature_choice",
-          "level": 1,
-          "source": "SCAG",
-          "eligible_list_mode": "specific_class_lists",
-          "eligible_list_class_ids": [
-            "Wizard"
-          ]
-        },
-        {
           "scope": "class",
           "class_id": "Warlock",
           "subclass_id": null,
@@ -2461,20 +2678,6 @@
           "source": "PHB",
           "eligible_list_mode": "any_class_list",
           "eligible_list_class_ids": []
-        },
-        {
-          "scope": "race",
-          "class_id": null,
-          "subclass_id": null,
-          "feature_id": "race.high_elf.cantrip",
-          "race_id": "high_elf",
-          "access_type": "feature_choice",
-          "level": null,
-          "source": "PHB",
-          "eligible_list_mode": "specific_class_lists",
-          "eligible_list_class_ids": [
-            "Wizard"
-          ]
         },
         {
           "scope": "feature",
@@ -2488,9 +2691,7 @@
           "eligible_list_mode": "specific_class_lists",
           "eligible_list_class_ids": [
             "Druid",
-            "Sorcerer",
-            "Warlock",
-            "Wizard"
+            "Warlock"
           ]
         }
       ],
@@ -2578,7 +2779,7 @@
             "armed_by_effect_id": "magic_stone_enchant_up_to_three_pebbles",
             "expires_on": null,
             "consume_on_trigger": false,
-            "display_text": "İlgili büyü veya etki olayı gerçekleştiğinde tetiklenir."
+            "display_text": "Büyülü taşla saldırı yapıldığında; hasar yalnızca isabette uygulanır."
           },
           "target": {
             "entity_type": "creature",
@@ -2627,31 +2828,35 @@
           "effect_id": "magic_stone_enchant_up_to_three_pebbles",
           "tier": "B",
           "automated_steps": [
-            "Hedefi ve büyünün tetikleyici koşullarını doğrula.",
-            "İlgili etkiyi 2014 kuralına göre uygula."
+            "Hedefi ve tetikleyici oyun olayını doğrula.",
+            "Gerekli kurtarma veya saldırı sonucunu çöz.",
+            "Başarısızlık/isabet koşulu oluştuğunda ilgili etkiyi uygula."
           ],
           "required_inputs": [
             "target_state",
             "trigger_event",
-            "relevant_roll_result"
+            "saving_throw_or_attack_result",
+            "caster_total_character_level"
           ],
           "manual_steps": [],
-          "reason": "Gerekli oyun durumu açıkça sağlandığında etki deterministik biçimde çözülebilir."
+          "reason": "Gerekli oyun durumu sağlandığında etki 2014 kurallarına göre deterministik biçimde çözülebilir."
         },
         {
           "effect_id": "magic_stone_ranged_spell_attack_damage",
           "tier": "B",
           "automated_steps": [
-            "Hedefi ve büyünün tetikleyici koşullarını doğrula.",
-            "İlgili etkiyi 2014 kuralına göre uygula."
+            "Hedefi ve tetikleyici oyun olayını doğrula.",
+            "Gerekli kurtarma veya saldırı sonucunu çöz.",
+            "Başarısızlık/isabet koşulu oluştuğunda ilgili etkiyi uygula."
           ],
           "required_inputs": [
             "target_state",
             "trigger_event",
-            "relevant_roll_result"
+            "saving_throw_or_attack_result",
+            "caster_total_character_level"
           ],
           "manual_steps": [],
-          "reason": "Gerekli oyun durumu açıkça sağlandığında etki deterministik biçimde çözülebilir."
+          "reason": "Gerekli oyun durumu sağlandığında etki 2014 kurallarına göre deterministik biçimde çözülebilir."
         }
       ],
       "sources": [
