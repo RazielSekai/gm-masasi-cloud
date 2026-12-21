@@ -273,7 +273,8 @@
             "weapon_attack_is_not_spell_attack": true,
             "uses_normal_weapon_ability_modifier": true,
             "weapon_normal_damage_resolved_separately": true,
-            "bonus_thunder_damage_only_at_character_levels_5_11_17": true
+            "bonus_thunder_damage_only_at_character_levels_5_11_17": true,
+            "requires_attack_roll": true
           },
           "trigger_text": null
         },
@@ -503,7 +504,7 @@
         },
         {
           "kind": "research_note",
-          "text": "Booming Blade'in saldırısı resmî Sage Advice açıklamasına göre normal yakın mesafe silah saldırısıdır; spell attack değildir. Bu nedenle Spell Sniper saldırı filtresine girmez. Kanguen menzil/bileşen kaydı, güncel SCAG errata metniyle düzeltilmiştir.",
+          "text": "Booming Blade'in saldırısı normal yakın mesafe silah saldırısıdır; spell attack değildir. Ancak 2014 PHB p.170 Spell Sniper cantrip seçimi genel attack roll ister; bu silah saldırısı attack roll gerektirdiği için seçilebilir. Errata sonrası Self (5-foot radius) range ve açık 5-foot hedef sınırı, feat'in range-doubling benefit'inin weapon reach'i genişletmesini önler.",
           "field": "access",
           "source_ids": [
             "scag_booming_blade_primary_rule",
@@ -514,7 +515,7 @@
         },
         {
           "kind": "research_note",
-          "text": "PHB 2014 p.170 Spell Sniper cantrip selection requires an attack roll, not specifically a spell attack. This cantrip makes a normal melee weapon attack and therefore requires an attack roll; Sorcerer, Warlock and Wizard are the eligible source-list intersections. The separate range-doubling benefit does not extend the errata-corrected Self (5-foot radius) range or the explicit 5-foot target clause/weapon reach.",
+          "text": "PHB 2014 p.170 Spell Sniper cantrip selection requires an attack roll, not specifically a spell attack. This cantrip makes a normal melee weapon attack and therefore requires an attack roll; Sorcerer, Warlock and Wizard are the eligible source-list intersections. The range-doubling benefit does not extend the errata-corrected Self (5-foot radius) range, explicit 5-foot target clause or weapon reach.",
           "field": "access",
           "source_ids": [
             "phb_spell_sniper_2014",
@@ -783,7 +784,8 @@
             "weapon_attack_is_not_spell_attack": true,
             "uses_normal_weapon_ability_modifier": true,
             "weapon_normal_damage_resolved_separately": true,
-            "bonus_fire_damage_only_at_character_levels_5_11_17": true
+            "bonus_fire_damage_only_at_character_levels_5_11_17": true,
+            "requires_attack_roll": true
           },
           "trigger_text": null
         },
@@ -1009,7 +1011,17 @@
         },
         {
           "kind": "research_note",
-          "text": "PHB 2014 p.170 Spell Sniper cantrip selection requires an attack roll, not specifically a spell attack. This cantrip makes a normal melee weapon attack and therefore requires an attack roll; Sorcerer, Warlock and Wizard are the eligible source-list intersections. The separate range-doubling benefit does not extend the errata-corrected Self (5-foot radius) range or the explicit 5-foot target clause/weapon reach.",
+          "text": "PHB 2014 p.170 Spell Sniper cantrip selection requires an attack roll, not specifically a spell attack. This cantrip makes a normal melee weapon attack and therefore requires an attack roll; Sorcerer, Warlock and Wizard are the eligible source-list intersections. The range-doubling benefit does not extend the errata-corrected Self (5-foot radius) range, explicit 5-foot target clause or weapon reach.",
+          "field": "access",
+          "source_ids": [
+            "phb_spell_sniper_2014",
+            "sage_advice_2014_blade_cantrip_weapon_attack",
+            "scag_green_flame_blade_errata"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Green-Flame Blade's primary strike is a normal melee weapon attack, not a spell attack. It nevertheless requires an attack roll, which meets the general attack-roll requirement for choosing a cantrip through Spell Sniper (PHB 2014 p.170). Its errata-corrected Self (5-foot radius) range and explicit 5-foot target clause are not extended into 10-foot weapon reach by the feat's range-doubling benefit.",
           "field": "access",
           "source_ids": [
             "phb_spell_sniper_2014",

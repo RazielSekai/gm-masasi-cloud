@@ -314,6 +314,7 @@ def assert_spell_sniper_weapon_attack_eligible(spell,effect_id):
     assert route["eligible_list_class_ids"]==["Sorcerer","Warlock","Wizard"]
     assert effect["attack"]["type"]=="melee_weapon_attack"
     assert effect["attack"]["uses_spell_attack_modifier"] is False
+    assert effect["details"]["requires_attack_roll"] is True
     assert spell["range"]["kind"]=="self" and spell["range"]["distance"]==5
     assert any(s["source_id"]=="phb_spell_sniper_2014" and s["page"]==170 for s in spell["sources"])
 
@@ -566,5 +567,7 @@ must_reject("Sword Burst uses wrong save or damage type",assert_sword_burst_sema
 must_reject("Sword Burst fails to apply force damage",assert_sword_burst_semantics,(b007["sword_burst"],lambda x:effect_by_id(x,"sword_burst_dexterity_save_force_damage")["damage"].update(type="thunder")))
 must_reject("Booming Blade missing Spell Sniper attack-roll choice",assert_booming_blade_semantics,(b007["booming_blade"],lambda x:x["access"].__setitem__(slice(None),[a for a in x["access"] if a.get("feature_id")!="feat.spell_sniper_2014"])))
 must_reject("Green-Flame Blade wrong Spell Sniper list intersection",assert_green_flame_blade_semantics,(b007["green_flame_blade"],lambda x:next(a for a in x["access"] if a.get("feature_id")=="feat.spell_sniper_2014").update(eligible_list_class_ids=["Bard"])))
+must_reject("Booming Blade lost explicit attack-roll requirement",assert_booming_blade_semantics,(b007["booming_blade"],lambda x:effect_by_id(x,"booming_blade_primary_melee_weapon_attack")["details"].update(requires_attack_roll=False)))
+must_reject("Green-Flame Blade lost explicit attack-roll requirement",assert_green_flame_blade_semantics,(b007["green_flame_blade"],lambda x:effect_by_id(x,"green_flame_blade_primary_melee_weapon_attack")["details"].update(requires_attack_roll=False)))
 print("Batch 007 mechanics/access vectors: 4/4 PASS")
-print("Batch 007 semantic negative mutations rejected: 18/18 PASS")
+print("Batch 007 semantic negative mutations rejected: 20/20 PASS")
