@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
@@ -16,6 +17,62 @@ function loadScenarioData() {
   const end = script.indexOf('let current=0;');
   assert.ok(start >= 0 && end > start, 'Senaryo veri bölümü bulunamadı.');
   return new Function(script.slice(start, end) + '\nreturn { common, cases };')();
+}
+
+function bootLab() {
+  const elements = new Map();
+  const handlers = new Map();
+  const body = { last: null, appendChild(node) { this.last = node; }, };
+  const radios = new Map(['passed', 'failed', 'inconclusive'].map(value => [value, { value, checked: false }]));
+  const state = { selectedVerdict: 'inconclusive', copiedText: '', exportedBlob: null, downloadName: '' };
+  function element(id) {
+    if (!elements.has(id)) {
+      elements.set(id, {
+        id, value: '', textContent: '', innerHTML: '', checked: false, href: '', download: '',
+        addEventListener(type, callback) { handlers.set(id + ':' + type, callback); },
+        select() { state.selectedText = this.value; },
+        remove() {},
+        click() { if (this.download) state.downloadName = this.download; },
+      });
+    }
+    return elements.get(id);
+  }
+  const document = {
+    body,
+    getElementById: element,
+    createElement: tag => element('created-' + tag + '-' + (elements.size + 1)),
+    querySelectorAll(selector) {
+      if (selector === '.case-btn' || selector === '#checklist input' || selector === '#checklist input:checked') return [];
+      return [];
+    },
+    querySelector(selector) {
+      if (selector === 'input[name="verdict"]:checked') return radios.get(state.selectedVerdict);
+      const match = selector.match(/input\[name="verdict"\]\[value="([^"]+)"\]/);
+      return match ? radios.get(match[1]) : null;
+    },
+    execCommand(command) {
+      if (command === 'copy' && body.last) state.copiedText = body.last.value;
+      return command === 'copy';
+    },
+  };
+  class FakeBlob {
+    constructor(parts, options) { this.parts = parts; this.type = options && options.type; }
+  }
+  const URLApi = {
+    createObjectURL(blob) { state.exportedBlob = blob; return 'blob:test-export'; },
+    revokeObjectURL() {},
+  };
+  const context = {
+    document,
+    navigator: {},
+    window: { isSecureContext: false },
+    confirm: () => true,
+    Blob: FakeBlob,
+    URL: URLApi,
+  };
+  vm.createContext(context);
+  vm.runInContext(scripts[0], context, { filename: 'Anlati_Laboratuvari_V1.inline.js' });
+  return { elements, handlers, radios, state };
 }
 
 test('Laboratuvar sayfası Türkçe belge olarak tanımlı', () => {
@@ -66,4 +123,31 @@ test('Laboratuvar yanıtı ve değerlendirmeyi dışa aktarma arayüzüne sahip'
 test('Laboratuvarın tüm istemci betiği sözdizimi açısından geçerli', () => {
   assert.equal(scripts.length, 1);
   assert.doesNotThrow(() => new Function(scripts[0]));
+});
+
+test('Laboratuvar gezinti, kopyalama, yanıtı koruma ve dışa aktarma akışını yürütür', async () => {
+  const lab = bootLab();
+  assert.equal(lab.elements.get('caseNumber').textContent, 'TEST 01 / 10');
+
+  await lab.handlers.get('copyPrompt:click')();
+  assert.match(lab.state.copiedText, /Sen GM Masası'nın mevcut hikâye motorunu sınayan/);
+  assert.match(lab.state.copiedText, /Güney Hanı/);
+
+  lab.elements.get('output').value = 'Örnek model yanıtı';
+  lab.elements.get('notes').value = 'İlk gözlem';
+  lab.state.selectedVerdict = 'passed';
+  lab.handlers.get('saveNext:click')();
+  assert.equal(lab.elements.get('caseNumber').textContent, 'TEST 02 / 10');
+
+  lab.handlers.get('prev:click')();
+  assert.equal(lab.elements.get('caseNumber').textContent, 'TEST 01 / 10');
+  assert.equal(lab.elements.get('output').value, 'Örnek model yanıtı');
+  assert.equal(lab.elements.get('notes').value, 'İlk gözlem');
+
+  lab.handlers.get('exportAll:click')();
+  assert.equal(lab.state.downloadName, 'gm-masasi-anlati-laboratuvari-sonuclari.json');
+  assert.ok(lab.state.exportedBlob);
+  const json = JSON.parse(lab.state.exportedBlob.parts[0]);
+  assert.equal(json.cases.length, 10);
+  assert.equal(json.cases[0].evaluation.output, 'Örnek model yanıtı');
 });
