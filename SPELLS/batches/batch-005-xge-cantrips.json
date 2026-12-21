@@ -806,14 +806,12 @@
             "count": null,
             "range": null,
             "area": {
-              "kind": "point",
+              "kind": "special",
               "distance": null,
               "unit": null,
-              "shape": "cube",
-              "area_size": {
-                "unit": "feet",
-                "side": 5
-              }
+              "shape": null,
+              "area_size": null,
+              "special_text": "5 fitlik küp"
             },
             "display_text": "Büyü metninde belirtilen menzil ve hedef."
           },
@@ -897,14 +895,12 @@
             "count": null,
             "range": null,
             "area": {
-              "kind": "point",
+              "kind": "special",
               "distance": null,
               "unit": null,
-              "shape": "cube",
-              "area_size": {
-                "unit": "feet",
-                "side": 5
-              }
+              "shape": null,
+              "area_size": null,
+              "special_text": "5 fitlik küp"
             },
             "display_text": "Büyü metninde belirtilen menzil ve hedef."
           },
@@ -985,14 +981,12 @@
             "count": null,
             "range": null,
             "area": {
-              "kind": "point",
+              "kind": "special",
               "distance": null,
               "unit": null,
-              "shape": "cube",
-              "area_size": {
-                "unit": "feet",
-                "side": 5
-              }
+              "shape": null,
+              "area_size": null,
+              "special_text": "5 fitlik küp"
             },
             "display_text": "Büyü metninde belirtilen menzil ve hedef."
           },
