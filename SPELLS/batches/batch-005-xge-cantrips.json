@@ -41,11 +41,11 @@
         "consumed": false
       },
       "duration": {
-        "kind": "instant",
+        "kind": "special",
         "amount": null,
         "unit": null,
         "ends_when": [],
-        "special_text": null
+        "special_text": "Seçilen genişletme veya söndürme etkisi anlıktır; ışık değişimi ve alev şekilleri 1 saat sürer."
       },
       "concentration": false,
       "ritual": false,
@@ -511,7 +511,8 @@
           "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-xge.json",
           "source_version": "5eTürkçe 1.44.0",
           "verified": true,
-          "role": "translation_reference"
+          "role": "translation_reference",
+          "blob_sha": "4e941ed1697a619e0cb3f84ca7eebca2c4296190"
         },
         {
           "source_id": "xge_control_flames_errata_review",
@@ -1117,7 +1118,8 @@
           "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-xge.json",
           "source_version": "5eTürkçe 1.44.0",
           "verified": true,
-          "role": "translation_reference"
+          "role": "translation_reference",
+          "blob_sha": "4e941ed1697a619e0cb3f84ca7eebca2c4296190"
         },
         {
           "source_id": "xge_create_bonfire_errata_review",
@@ -1568,7 +1570,8 @@
           "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-xge.json",
           "source_version": "5eTürkçe 1.44.0",
           "verified": true,
-          "role": "translation_reference"
+          "role": "translation_reference",
+          "blob_sha": "4e941ed1697a619e0cb3f84ca7eebca2c4296190"
         },
         {
           "source_id": "xge_frostbite_errata_review",
@@ -2049,7 +2052,8 @@
           "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-xge.json",
           "source_version": "5eTürkçe 1.44.0",
           "verified": true,
-          "role": "translation_reference"
+          "role": "translation_reference",
+          "blob_sha": "4e941ed1697a619e0cb3f84ca7eebca2c4296190"
         },
         {
           "source_id": "xge_gust_errata_review",
@@ -2509,7 +2513,8 @@
           "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-xge.json",
           "source_version": "5eTürkçe 1.44.0",
           "verified": true,
-          "role": "translation_reference"
+          "role": "translation_reference",
+          "blob_sha": "4e941ed1697a619e0cb3f84ca7eebca2c4296190"
         },
         {
           "source_id": "xge_infestation_errata_review",
@@ -2877,7 +2882,8 @@
           "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-xge.json",
           "source_version": "5eTürkçe 1.44.0",
           "verified": true,
-          "role": "translation_reference"
+          "role": "translation_reference",
+          "blob_sha": "4e941ed1697a619e0cb3f84ca7eebca2c4296190"
         },
         {
           "source_id": "xge_magic_stone_errata_review",
