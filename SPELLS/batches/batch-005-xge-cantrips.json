@@ -887,7 +887,7 @@
             "armed_by_effect_id": null,
             "expires_on": null,
             "consume_on_trigger": false,
-            "display_text": "Yaratık bu turda ilk kez ateş alanına girdiğinde."
+            "display_text": "Yaratık ateş alanına bu turda ilk kez girdiğinde."
           },
           "target": {
             "entity_type": "area",
