@@ -2063,6 +2063,18 @@
             "Warlock",
             "Wizard"
           ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Cleric",
+          "subclass_id": "death_domain",
+          "feature_id": "cleric.death_domain.reaper",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 1,
+          "source": "DMG",
+          "eligible_list_mode": "any_class_list",
+          "eligible_list_class_ids": []
         }
       ],
       "effects": [
@@ -2349,6 +2361,14 @@
             "kanguen_toll_the_dead_translation",
             "xge_toll_the_dead_errata_review",
             "xge_spell_lists_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Death Domain Reaper (DMG 2014, p.96) cantrip choice includes any class list but is restricted to Necromancy. Toll the Dead matches that school. The feature registry deliberately leaves the resulting spell-class identity unresolved; this spell record does not infer a Cleric identity or a casting ability from the route.",
+          "field": "access",
+          "source_ids": [
+            "dmg_death_domain_reaper"
           ]
         }
       ]
