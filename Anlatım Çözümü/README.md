@@ -36,7 +36,7 @@ Dosyayı GitHub'dan alıp bilgisayarda kaydedin; sonra tarayıcıda yerel dosya 
 
 ## Otomatik testler
 
-Araştırma dalına gönderilen ilgili her değişiklikte GitHub Actions şu iki testi çalıştırır:
+Araştırma dalına gönderilen ilgili her değişiklikte GitHub Actions aşağıdaki üç test dosyasını çalıştırır:
 
 ```sh
 node --test "Anlatım Çözümü/tests/narrative/scene-context.test.cjs"
