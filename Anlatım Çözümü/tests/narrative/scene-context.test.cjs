@@ -270,3 +270,12 @@ test('SC-31 — doğrulanmamış sahne kimliği katılımcı ve bilgi bağlamı 
   assert.deepEqual(out.selectedNpcIds, []);
   assert.equal(out.scene.continuity, 'unknown');
 });
+
+test('SC-32 — doğrudan etkileşim kuran NPC, genel sahne katılımcısından önce seçilir', () => {
+  const npcs = Array.from({ length: 9 }, (_, i) => ({ id: 'npc:' + i, name: 'NPC ' + i }));
+  const presenceEvidence = npcs.map(n => presentEvidence(n.id));
+  presenceEvidence[8] = presentEvidence('npc:8', { sourceType: 'direct_interaction' });
+  const out = resolveSceneContext(base({ npcs, presenceEvidence, maxNpcParticipants: 8 }));
+  assert.ok(out.selectedNpcIds.includes('npc:8'));
+  assert.ok(out.omittedPresentNpcIds.includes('npc:7'));
+});
