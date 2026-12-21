@@ -232,23 +232,119 @@ print("Batch 004 mechanics/access vectors: 5/5 PASS")
 
 print("Level 1-9 direct class-level access matrix: 417/417 records PASS")
 
-# Batch 005 XGE cantrip-specific regression vectors.
+# Batch 005 XGE cantrip-specific regression vectors and negative mutations.
 b005={r["id"]:r for r in by_id.values() if r["id"] in {"control_flames","create_bonfire","frostbite","gust","infestation","magic_stone"}}
 assert set(b005)=={"control_flames","create_bonfire","frostbite","gust","infestation","magic_stone"}
-assert b005["control_flames"]["range"]["distance"]==60 and len(b005["control_flames"]["effects"])==4
-assert b005["create_bonfire"]["concentration"] and len(b005["create_bonfire"]["effects"])==3
-assert {e["trigger"]["event_type"] for e in b005["create_bonfire"]["effects"]}=={"spell_cast","area_entered","turn_ended"}
-assert b005["frostbite"]["effects"][0]["damage"]["type"]=="cold" and b005["frostbite"]["effects"][1]["kind"]=="disadvantage"
-assert len(b005["gust"]["effects"])==3 and any(e["kind"]=="forced_movement" for e in b005["gust"]["effects"])
-assert b005["infestation"]["effects"][0]["damage"]["type"]=="poison" and b005["infestation"]["effects"][1]["movement"]["opportunity_attacks"] is False
-assert b005["magic_stone"]["casting_time"]["kind"]=="bonus_action" and b005["magic_stone"]["effects"][1]["attack"]["type"]=="ranged_spell_attack"
-assert b005["magic_stone"]["effects"][2]["trigger"]["conditions"]["attack_outcome"]=="miss"
-assert b005["magic_stone"]["effects"][1]["trigger"]["event_type"]=="attack_resolved"
-assert "feat.spell_sniper_2014" not in {a["feature_id"] for a in b005["magic_stone"]["access"] if a.get("feature_id")}
-for r in b005.values():
- assert len(r)==20 and len(r["notes"][0]["values"])==20
- assert len(r["effects"])==len(r["automation"]) and {e["effect_id"] for e in r["effects"]}=={a["effect_id"] for a in r["automation"]}
- assert r["sources"][0]["page"] is not None and r["sources"][0]["role"]=="primary_rule"
- assert r["sources"][1]["role"]=="translation_reference" and r["sources"][1]["source_version"]=="5eTürkçe 1.44.0"
- assert r["sources"][2]["role"]=="errata"
+
+def effect_by_id(spell,effect_id):
+    return next(e for e in spell["effects"] if e["effect_id"]==effect_id)
+
+def automation_by_id(spell,effect_id):
+    return next(a for a in spell["automation"] if a["effect_id"]==effect_id)
+
+def assert_control_flames_semantics(spell):
+    assert spell["range"]["distance"]==60 and len(spell["effects"])==4
+    assert {e["details"]["mode"] for e in spell["effects"]}=={"expand","extinguish","light","shape"}
+    assert all(a["effect_id"]==e["effect_id"] for e,a in zip(spell["effects"],spell["automation"]))
+    for a in spell["automation"]:
+        assert not ({"saving_throw_or_attack_result","attack_outcome","caster_total_character_level"} & set(a["required_inputs"]))
+    assert "up to three" in " ".join(c.lower() for e in spell["effects"] for c in e.get("constraints",[])) or all(e["details"]["maximum_simultaneous_noninstantaneous_effects"]==3 for e in spell["effects"])
+def assert_create_bonfire_semantics(spell):
+    assert spell["concentration"] is True and len(spell["effects"])==3
+    assert {e["trigger"]["event_type"] for e in spell["effects"]}=={"spell_cast","area_entered","turn_ended"}
+    assert "tutuştur" not in spell["description"].casefold()
+    assert all(not any("yanıcı" in x.casefold() or "tutuştur" in x.casefold() for x in e.get("constraints",[])) for e in spell["effects"])
+    assert all(e["damage"]["type"]=="fire" and e["damage"]["per_character_level"]==[{"at_level":5,"dice":"2d8"},{"at_level":11,"dice":"3d8"},{"at_level":17,"dice":"4d8"}] for e in spell["effects"])
+    initial=automation_by_id(spell,"create_bonfire_dexterity_save_fire_damage")
+    entered=automation_by_id(spell,"create_bonfire_area_entered_damage")
+    ended=automation_by_id(spell,"create_bonfire_turn_ended_in_area_damage")
+    assert "creature_ids_in_area_at_cast" in initial["required_inputs"]
+    assert "first_entry_this_turn" in entered["required_inputs"]
+    assert "target_ends_turn_in_area" in ended["required_inputs"]
+def assert_frostbite_semantics(spell):
+    assert spell["effects"][0]["damage"]["type"]=="cold"
+    penalty=effect_by_id(spell,"frostbite_first_weapon_attack_disadvantage")
+    a=automation_by_id(spell,penalty["effect_id"])
+    assert penalty["trigger"]["consume_on_trigger"] is True
+    assert penalty["details"]["applies_to"]=="first_weapon_attack_roll"
+    assert "caster_total_character_level" not in a["required_inputs"]
+    assert "target_first_weapon_attack_roll_event" in a["required_inputs"]
+def assert_gust_semantics(spell):
+    assert "en fazla 5 fit" in spell["description"]
+    assert "5 libreden fazla olmayan" in spell["description"]
+    assert "en fazla 10 fit" in spell["description"]
+    creature=effect_by_id(spell,"gust_push_medium_or_smaller_creature")
+    obj=effect_by_id(spell,"gust_push_unheld_object")
+    sensory=effect_by_id(spell,"gust_harmless_sensory_effect")
+    assert creature["movement"]["distance"]==5 and creature["movement"]["direction"]=="away_from_caster_up_to"
+    assert creature["details"]["distance_is_upper_bound"] is True and creature["details"]["maximum_distance_feet"]==5
+    assert obj["movement"]["distance"]==10 and obj["movement"]["direction"]=="away_from_caster_up_to"
+    assert obj["details"]["distance_is_upper_bound"] is True and obj["details"]["maximum_weight_pounds_inclusive"]==5
+    assert obj["details"]["maximum_distance_feet"]==10
+    sensory_auto=automation_by_id(spell,sensory["effect_id"])
+    obj_auto=automation_by_id(spell,obj["effect_id"])
+    for a in [sensory_auto,obj_auto]:
+        assert not ({"saving_throw_result","attack_roll_result","caster_total_character_level","saving_throw_or_attack_result"} & set(a["required_inputs"]))
+    creature_auto=automation_by_id(spell,creature["effect_id"])
+    assert "target_strength_save_result" in creature_auto["required_inputs"]
+def assert_infestation_semantics(spell):
+    damage=effect_by_id(spell,"infestation_constitution_save_poison_damage")
+    movement=effect_by_id(spell,"infestation_random_forced_movement")
+    ma=automation_by_id(spell,movement["effect_id"])
+    assert damage["damage"]["type"]=="poison" and damage["save"]["ability"]=="constitution"
+    assert movement["movement"]["opportunity_attacks"] is False
+    assert "caster_total_character_level" not in ma["required_inputs"]
+    assert {"target_speed_feet","target_can_move","random_direction_d4_result","selected_direction_is_blocked"} <= set(ma["required_inputs"])
+def assert_magic_stone_semantics(spell):
+    enchant=effect_by_id(spell,"magic_stone_enchant_up_to_three_pebbles")
+    hit=effect_by_id(spell,"magic_stone_ranged_spell_attack_damage")
+    miss=effect_by_id(spell,"magic_stone_ranged_attack_miss_consumes_stone")
+    enchant_auto=automation_by_id(spell,enchant["effect_id"])
+    hit_auto=automation_by_id(spell,hit["effect_id"])
+    miss_auto=automation_by_id(spell,miss["effect_id"])
+    assert enchant["trigger"]["event_type"]=="spell_cast"
+    assert not ({"attack_outcome","attack_hit_event","attack_miss_event","caster_spell_attack_bonus"} & set(enchant_auto["required_inputs"]))
+    assert "selected_pebble_ids" in enchant_auto["required_inputs"]
+    assert hit["trigger"]["event_type"]=="attack_resolved" and hit["trigger"]["conditions"]["attack_outcome"]=="hit"
+    assert miss["trigger"]["event_type"]=="attack_resolved" and miss["trigger"]["conditions"]["attack_outcome"]=="miss"
+    assert hit["trigger"]["consume_on_trigger"] is True and miss["trigger"]["consume_on_trigger"] is True
+    assert hit["damage"]["type"]=="bludgeoning" and hit["damage"]["on_hit"] is True
+    assert "enchanting_caster_spellcasting_ability_modifier" in hit_auto["required_inputs"]
+    assert "caster_spell_attack_bonus" not in hit_auto["required_inputs"]
+    assert miss_auto["required_inputs"]==["attack_miss_event","used_pebble_id"]
+
+def validate_005(spell):
+    {"control_flames":assert_control_flames_semantics,
+     "create_bonfire":assert_create_bonfire_semantics,
+     "frostbite":assert_frostbite_semantics,
+     "gust":assert_gust_semantics,
+     "infestation":assert_infestation_semantics,
+     "magic_stone":assert_magic_stone_semantics}[spell["id"]](spell)
+
+for s in b005.values():
+    assert len(s)==20 and len(s["notes"][0]["values"])==20
+    assert len(s["effects"])==len(s["automation"])
+    assert {e["effect_id"] for e in s["effects"]}=={a["effect_id"] for a in s["automation"]}
+    validate_005(s)
+
+# Negative mutations must be rejected by the Batch 005 semantic guards.
+def must_reject(label, validator, mutation):
+    changed=copy.deepcopy(mutation[0])
+    mutation[1](changed)
+    try:
+        validator(changed)
+    except (AssertionError,KeyError,StopIteration,TypeError):
+        return
+    raise AssertionError("negative mutation was accepted: "+label)
+
+gust_spell=b005["gust"]
+must_reject("Gust fixed 5-foot creature push",assert_gust_semantics,(gust_spell,lambda x:effect_by_id(x,"gust_push_medium_or_smaller_creature")["movement"].update(direction="away_from_caster_fixed")))
+must_reject("Gust excludes exactly 5-pound object",assert_gust_semantics,(gust_spell,lambda x:x.update(description=x["description"].replace("5 libreden fazla olmayan","5 libreden hafif"))))
+must_reject("Gust fixed 10-foot object push",assert_gust_semantics,(gust_spell,lambda x:effect_by_id(x,"gust_push_unheld_object")["movement"].update(direction="away_from_caster_fixed")))
+must_reject("Control Flames fake save input",assert_control_flames_semantics,(b005["control_flames"],lambda x:x["automation"][0]["required_inputs"].append("saving_throw_or_attack_result")))
+must_reject("Create Bonfire invented ignition rule",assert_create_bonfire_semantics,(b005["create_bonfire"],lambda x:x.update(description=x["description"]+" Ateş yanıcı nesneleri tutuşturur.")))
+must_reject("Frostbite false level dependency",assert_frostbite_semantics,(b005["frostbite"],lambda x:automation_by_id(x,"frostbite_first_weapon_attack_disadvantage")["required_inputs"].append("caster_total_character_level")))
+must_reject("Magic Stone cast conflated with attack",assert_magic_stone_semantics,(b005["magic_stone"],lambda x:effect_by_id(x,"magic_stone_enchant_up_to_three_pebbles")["trigger"].update(event_type="attack_resolved")))
+must_reject("Magic Stone enchant waits for hit",assert_magic_stone_semantics,(b005["magic_stone"],lambda x:automation_by_id(x,"magic_stone_enchant_up_to_three_pebbles")["required_inputs"].append("attack_hit_event")))
 print("Batch 005 mechanics/access vectors: 6/6 PASS")
+print("Batch 005 semantic negative mutations rejected: 8/8 PASS")

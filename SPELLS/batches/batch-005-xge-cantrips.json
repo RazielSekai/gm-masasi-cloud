@@ -428,69 +428,79 @@
           "effect_id": "control_flames_expand",
           "tier": "B",
           "automated_steps": [
-            "Hedefi ve tetikleyici oyun olayını doğrula.",
-            "Gerekli kurtarma veya saldırı sonucunu çöz.",
-            "Başarısızlık/isabet koşulu oluştuğunda ilgili etkiyi uygula."
+            "60 fit içindeki görülebilen, büyüsüz ve 5 fitlik küpe sığan alevi doğrula.",
+            "Seçilen genişletme yönünde yeni konumda odun veya başka yakıt bulunduğunu doğrula.",
+            "Alevi seçilen yönde anında 5 fit genişlet; bu mod için süreli etki kaydı oluşturma."
           ],
           "required_inputs": [
-            "target_state",
-            "trigger_event",
-            "saving_throw_or_attack_result",
-            "caster_total_character_level"
+            "target_flame_id",
+            "target_visible",
+            "target_distance_feet",
+            "target_fits_5_foot_cube",
+            "target_is_nonmagical",
+            "selected_expansion_direction",
+            "fuel_present_at_destination"
           ],
           "manual_steps": [],
-          "reason": "Gerekli oyun durumu sağlandığında etki 2014 kurallarına göre deterministik biçimde çözülebilir."
+          "reason": "Bu mod yalnızca uygun alevi, yeni konumdaki yakıtı ve genişletme yönünü gerektirir; kurtarma, saldırı veya karakter seviyesi girdisi yoktur."
         },
         {
           "effect_id": "control_flames_extinguish",
           "tier": "B",
           "automated_steps": [
-            "Hedefi ve tetikleyici oyun olayını doğrula.",
-            "Gerekli kurtarma veya saldırı sonucunu çöz.",
-            "Başarısızlık/isabet koşulu oluştuğunda ilgili etkiyi uygula."
+            "60 fit içindeki görülebilen, büyüsüz ve 5 fitlik küpe sığan alevi doğrula.",
+            "Seçilen küp içindeki alevleri anında söndür."
           ],
           "required_inputs": [
-            "target_state",
-            "trigger_event",
-            "saving_throw_or_attack_result",
-            "caster_total_character_level"
+            "target_flame_id",
+            "target_visible",
+            "target_distance_feet",
+            "target_fits_5_foot_cube",
+            "target_is_nonmagical"
           ],
           "manual_steps": [],
-          "reason": "Gerekli oyun durumu sağlandığında etki 2014 kurallarına göre deterministik biçimde çözülebilir."
+          "reason": "Söndürme anlık ve koşulsuz bir alev manipülasyonudur; kurtarma, saldırı veya karakter seviyesi gerektirmez."
         },
         {
           "effect_id": "control_flames_light",
           "tier": "B",
           "automated_steps": [
-            "Hedefi ve tetikleyici oyun olayını doğrula.",
-            "Gerekli kurtarma veya saldırı sonucunu çöz.",
-            "Başarısızlık/isabet koşulu oluştuğunda ilgili etkiyi uygula."
+            "Uygun büyüsüz alevi doğrula ve ışık ayarını seç: parlak/loş ışık alanını iki katına çıkarma veya yarıya indirme, renk değiştirme ya da ikisi.",
+            "Seçilen ışık ve renk değişikliğini 1 saat uygula.",
+            "Büyüyü yapanın bu büyüden kaynaklanan etkin süreli etkilerini say; üç etki sınırını aşma ve eylemle sona erdirme olanağını koru."
           ],
           "required_inputs": [
-            "target_state",
-            "trigger_event",
-            "saving_throw_or_attack_result",
-            "caster_total_character_level"
+            "target_flame_id",
+            "target_visible",
+            "target_distance_feet",
+            "target_fits_5_foot_cube",
+            "target_is_nonmagical",
+            "selected_light_area_mode",
+            "selected_flame_color_if_changed",
+            "active_noninstantaneous_control_flames_effects"
           ],
           "manual_steps": [],
-          "reason": "Gerekli oyun durumu sağlandığında etki 2014 kurallarına göre deterministik biçimde çözülebilir."
+          "reason": "Işık modu seçimi ve süreli durum takibi dışında kurtarma, saldırı veya karakter seviyesi girdisi yoktur."
         },
         {
           "effect_id": "control_flames_shape",
           "tier": "B",
           "automated_steps": [
-            "Hedefi ve tetikleyici oyun olayını doğrula.",
-            "Gerekli kurtarma veya saldırı sonucunu çöz.",
-            "Başarısızlık/isabet koşulu oluştuğunda ilgili etkiyi uygula."
+            "Uygun büyüsüz alevi doğrula.",
+            "Alevlerin içinde seçilen basit yaratık, nesne veya yer şeklini oluştur ve animasyonunu tanımla.",
+            "Şekli 1 saat sürdür; üç eşzamanlı süreli etki sınırını uygula ve eylemle sona erdirme olanağını koru."
           ],
           "required_inputs": [
-            "target_state",
-            "trigger_event",
-            "saving_throw_or_attack_result",
-            "caster_total_character_level"
+            "target_flame_id",
+            "target_visible",
+            "target_distance_feet",
+            "target_fits_5_foot_cube",
+            "target_is_nonmagical",
+            "selected_simple_shape",
+            "shape_animation"
           ],
           "manual_steps": [],
-          "reason": "Gerekli oyun durumu sağlandığında etki 2014 kurallarına göre deterministik biçimde çözülebilir."
+          "reason": "Şekillendirme yaratıcı şekil/animasyon seçimine ihtiyaç duyar; kurtarma, saldırı veya karakter seviyesi girdisi yoktur."
         }
       ],
       "sources": [
@@ -624,7 +634,7 @@
       },
       "concentration": true,
       "ritual": false,
-      "description": "Menzil içinde görebildiğin zeminde 5 fitlik bir küpü dolduran sihirli kamp ateşi yaratırsın. Ateş oluştuğunda alanında bulunan yaratıklar Çeviklik kurtarma atışı yapar; başarısız olanlar 1d8 ateş hasarı alır. Bir yaratık bir turda alana ilk kez girdiğinde veya turunu alanda bitirdiğinde de kurtarma atışı yapar. Ateş, alandaki giyilmeyen veya taşınmayan yanıcı nesneleri tutuşturur. Hasar karakter seviyen 5, 11 ve 17 olduğunda sırasıyla 2d8, 3d8 ve 4d8 olur.",
+      "description": "Menzil içinde görebildiğin zeminde 5 fitlik bir küpü dolduran sihirli bir kamp ateşi yaratırsın. Ateş oluştuğunda alanında bulunan yaratıklar Çeviklik kurtarma atışı yapar; başarısız olanlar 1d8 ateş hasarı alır. Bir yaratık bir turda alana ilk kez girdiğinde veya turunu alanda bitirdiğinde de kurtarma atışı yapar. Hasar karakter seviyen 5, 11 ve 17 olduğunda sırasıyla 2d8, 3d8 ve 4d8 olur.",
       "higher_levels": null,
       "access": [
         {
@@ -864,8 +874,7 @@
           },
           "constraints": [
             "Ateş 5 fitlik küpü doldurur.",
-            "Bir yaratık alana bir turda ilk kez girdiğinde veya turunu alanda bitirdiğinde kurtarma atışı yapar.",
-            "Alandaki giyilmeyen veya taşınmayan yanıcı nesneler tutuşur."
+            "Bir yaratık alana bir turda ilk kez girdiğinde veya turunu alanda bitirdiğinde kurtarma atışı yapar."
           ],
           "details": {
             "damage_events": [
@@ -953,8 +962,7 @@
           },
           "constraints": [
             "Ateş 5 fitlik küpü doldurur.",
-            "Bir yaratık alana bir turda ilk kez girdiğinde veya turunu alanda bitirdiğinde kurtarma atışı yapar.",
-            "Alandaki giyilmeyen veya taşınmayan yanıcı nesneler tutuşur."
+            "Bir yaratık alana bir turda ilk kez girdiğinde veya turunu alanda bitirdiğinde kurtarma atışı yapar."
           ],
           "details": {
             "damage_events": [
@@ -1039,8 +1047,7 @@
           },
           "constraints": [
             "Ateş 5 fitlik küpü doldurur.",
-            "Bir yaratık alana bir turda ilk kez girdiğinde veya turunu alanda bitirdiğinde kurtarma atışı yapar.",
-            "Alandaki giyilmeyen veya taşınmayan yanıcı nesneler tutuşur."
+            "Bir yaratık alana bir turda ilk kez girdiğinde veya turunu alanda bitirdiğinde kurtarma atışı yapar."
           ],
           "details": {
             "damage_events": [
@@ -1057,52 +1064,59 @@
           "effect_id": "create_bonfire_dexterity_save_fire_damage",
           "tier": "B",
           "automated_steps": [
-            "Hedefi ve tetikleyici oyun olayını doğrula.",
-            "Gerekli kurtarma veya saldırı sonucunu çöz.",
-            "Başarısızlık/isabet koşulu oluştuğunda ilgili etkiyi uygula."
+            "Büyü kurulduğunda 5 fitlik küp içindeki yaratıkları belirle.",
+            "Her uygun yaratık için Çeviklik kurtarma atışını çöz.",
+            "Başarısız kurtarmada 1d8 ateş hasarı uygula; toplam karakter seviyesine göre 5/11/17 eşiklerinde 2d8/3d8/4d8 kullan.",
+            "Kamp ateşini konsantrasyon bozulana veya 1 dakika geçene kadar sürdür."
           ],
           "required_inputs": [
-            "target_state",
-            "trigger_event",
-            "saving_throw_or_attack_result",
-            "caster_total_character_level"
+            "bonfire_area_id",
+            "creature_ids_in_area_at_cast",
+            "each_creature_dexterity_save_result",
+            "caster_total_character_level",
+            "concentration_state",
+            "elapsed_duration"
           ],
           "manual_steps": [],
-          "reason": "Gerekli oyun durumu sağlandığında etki 2014 kurallarına göre deterministik biçimde çözülebilir."
+          "reason": "İlk hasar dalı büyü kurulduğunda alanda bulunan yaratıkların kurtarma sonuçlarını ve hasar ölçeklemesini gerektirir."
         },
         {
           "effect_id": "create_bonfire_area_entered_damage",
           "tier": "B",
           "automated_steps": [
-            "Hedefi ve tetikleyici oyun olayını doğrula.",
-            "Gerekli kurtarma veya saldırı sonucunu çöz.",
-            "Başarısızlık/isabet koşulu oluştuğunda ilgili etkiyi uygula."
+            "Yaratığın bu turda ateş alanına ilk kez girdiğini doğrula.",
+            "Yaratık için Çeviklik kurtarma atışını çöz.",
+            "Başarısız kurtarmada seviyeye uygun ateş hasarı uygula."
           ],
           "required_inputs": [
-            "target_state",
-            "trigger_event",
-            "saving_throw_or_attack_result",
+            "bonfire_area_id",
+            "target_creature_id",
+            "area_entry_event",
+            "first_entry_this_turn",
+            "target_dexterity_save_result",
             "caster_total_character_level"
           ],
           "manual_steps": [],
-          "reason": "Gerekli oyun durumu sağlandığında etki 2014 kurallarına göre deterministik biçimde çözülebilir."
+          "reason": "Alana giriş dalı yalnızca ilk giriş/tur bayrağı, hedef kurtarma sonucu ve hasar ölçeklemesini gerektirir."
         },
         {
           "effect_id": "create_bonfire_turn_ended_in_area_damage",
           "tier": "B",
           "automated_steps": [
-            "Hedefi ve tetikleyici oyun olayını doğrula.",
-            "Gerekli kurtarma veya saldırı sonucunu çöz.",
-            "Başarısızlık/isabet koşulu oluştuğunda ilgili etkiyi uygula."
+            "Yaratığın sırasını kamp ateşinin alanında bitirdiğini doğrula.",
+            "Yaratık için Çeviklik kurtarma atışını çöz.",
+            "Başarısız kurtarmada seviyeye uygun ateş hasarı uygula."
           ],
           "required_inputs": [
-            "target_state",
-            "trigger_event",
-            "saving_throw_or_attack_result",
+            "bonfire_area_id",
+            "target_creature_id",
+            "turn_end_event",
+            "target_ends_turn_in_area",
+            "target_dexterity_save_result",
             "caster_total_character_level"
           ],
           "manual_steps": [],
-          "reason": "Gerekli oyun durumu sağlandığında etki 2014 kurallarına göre deterministik biçimde çözülebilir."
+          "reason": "Tur sonu dalı alan üyeliğini, kurtarma sonucunu ve hasar ölçeklemesini gerektirir."
         }
       ],
       "sources": [
@@ -1493,8 +1507,8 @@
               "actor_role": "target",
               "display_text": "Hedefin bir sonraki sırası sona erdiğinde."
             },
-            "consume_on_trigger": false,
-            "display_text": "İlgili büyü veya etki olayı gerçekleştiğinde tetiklenir."
+            "consume_on_trigger": true,
+            "display_text": "Dayanıklılık kurtarmasında başarısız olan hedefin, sonraki sırasının sonuna kadar yapacağı ilk silahlı saldırı atışında."
           },
           "target": {
             "entity_type": "creature",
@@ -1528,7 +1542,9 @@
           "details": {
             "applies_to": "first_weapon_attack_roll",
             "disadvantage": true,
-            "uses": 1
+            "uses": 1,
+            "consume_when_first_weapon_attack_roll_occurs": true,
+            "expires_at_end_of_targets_next_turn": true
           }
         }
       ],
@@ -1537,35 +1553,36 @@
           "effect_id": "frostbite_constitution_save_cold_damage",
           "tier": "B",
           "automated_steps": [
-            "Hedefi ve tetikleyici oyun olayını doğrula.",
-            "Gerekli kurtarma veya saldırı sonucunu çöz.",
-            "Başarısızlık/isabet koşulu oluştuğunda ilgili etkiyi uygula."
+            "Menzil içinde görülebilen uygun hedefi doğrula.",
+            "Hedef için ilgili kurtarma atışını çöz.",
+            "Başarısızlıkta büyünün belirtilen hasarını karakter seviyesine göre uygula."
           ],
           "required_inputs": [
-            "target_state",
-            "trigger_event",
-            "saving_throw_or_attack_result",
+            "target_creature_id",
+            "target_visible",
+            "target_distance_feet",
+            "target_constitution_save_result",
             "caster_total_character_level"
           ],
           "manual_steps": [],
-          "reason": "Gerekli oyun durumu sağlandığında etki 2014 kurallarına göre deterministik biçimde çözülebilir."
+          "reason": "Bu etki tek hedefe Dayanıklılık kurtarması ve karakter seviyesiyle ölçeklenen soğuk hasarı uygular."
         },
         {
           "effect_id": "frostbite_first_weapon_attack_disadvantage",
           "tier": "B",
           "automated_steps": [
-            "Hedefi ve tetikleyici oyun olayını doğrula.",
-            "Gerekli kurtarma veya saldırı sonucunu çöz.",
-            "Başarısızlık/isabet koşulu oluştuğunda ilgili etkiyi uygula."
+            "Başarısız Dayanıklılık kurtarması olayının hedefe dezavantaj etkisini bağladığını doğrula.",
+            "Hedefin sonraki sırasının sonuna kadar yaptığı ilk silahlı saldırı atışına dezavantaj uygula.",
+            "İlk silahlı saldırı atışı gerçekleştiğinde etkiyi tüket; atış gerçekleşmeden hedefin sonraki sırası biterse etkiyi kaldır."
           ],
           "required_inputs": [
-            "target_state",
-            "trigger_event",
-            "saving_throw_or_attack_result",
-            "caster_total_character_level"
+            "target_creature_id",
+            "constitution_save_failure_event",
+            "target_first_weapon_attack_roll_event",
+            "target_next_turn_end_event"
           ],
           "manual_steps": [],
-          "reason": "Gerekli oyun durumu sağlandığında etki 2014 kurallarına göre deterministik biçimde çözülebilir."
+          "reason": "Dezavantaj hasar ölçeklemesine bağlı değildir; yalnızca başarısız kurtarma, ilk silahlı saldırı olayı ve süre sonu gerekir."
         }
       ],
       "sources": [
@@ -1697,7 +1714,7 @@
       },
       "concentration": false,
       "ritual": false,
-      "description": "Havayı yönlendirerek menzil içinde görebildiğin bir noktada şu etkilerden birini yaratırsın: Orta veya daha küçük bir yaratık Kuvvet kurtarma atışında başarısız olursa senden 5 fit uzağa itilir; tutulmayan veya taşınmayan 5 pounddan hafif bir nesne senden 10 fit uzağa itilir (bu hareket hasar vermez); ya da zararsız bir duyusal etki oluşturursun.",
+      "description": "Havayı yönlendirerek menzil içinde görebildiğin bir noktada şu etkilerden birini yaratırsın: Orta veya daha küçük bir yaratık Kuvvet kurtarma atışında başarısız olursa senden en fazla 5 fit uzağa itilir; ağırlığı 5 libreden fazla olmayan ve tutulmayan veya taşınmayan bir nesne senden en fazla 10 fit uzağa itilir. Bu itiş hasar verecek güçte değildir. Ya da zararsız bir duyusal etki oluşturursun.",
       "higher_levels": null,
       "access": [
         {
@@ -1894,19 +1911,25 @@
           "save": {
             "ability": "strength",
             "success": "Başarılı kurtarmada itilmez.",
-            "failure": "Başarısız kurtarmada 5 fit uzağa itilir.",
+            "failure": "Başarısız kurtarmada senden en fazla 5 fit uzağa itilir.",
             "special_text": null
           },
           "movement": {
             "distance": 5,
             "unit": "feet",
-            "direction": "away_from_caster",
+            "direction": "away_from_caster_up_to",
             "movement_type": "forced",
             "opportunity_attacks": null
           },
           "constraints": [
-            "Hedef Orta veya daha küçük olmalıdır."
-          ]
+            "Hedef Orta veya daha küçük boyutta olmalıdır.",
+            "5 fit değeri sabit hareket değil, ulaşılabilecek en büyük mesafedir."
+          ],
+          "details": {
+            "maximum_distance_feet": 5,
+            "distance_is_upper_bound": true,
+            "target_size_maximum": "Medium"
+          }
         },
         {
           "effect_id": "gust_push_unheld_object",
@@ -1952,14 +1975,22 @@
           "movement": {
             "distance": 10,
             "unit": "feet",
-            "direction": "away_from_caster",
+            "direction": "away_from_caster_up_to",
             "movement_type": "forced",
             "opportunity_attacks": null
           },
           "constraints": [
-            "Nesne 5 pounddan hafif, tutulmayan veya taşınmayan bir nesne olmalıdır.",
+            "Nesnenin ağırlığı 5 libre veya daha az olmalıdır.",
+            "Nesne tutulmuyor veya taşınmıyor olmalıdır.",
+            "Nesne senden en fazla 10 fit uzağa itilir; 10 fit sabit hareket değildir.",
             "İtiş hasar vermeye yetecek güçte değildir."
-          ]
+          ],
+          "details": {
+            "maximum_distance_feet": 10,
+            "distance_is_upper_bound": true,
+            "maximum_weight_pounds_inclusive": 5,
+            "damage_capable": false
+          }
         },
         {
           "effect_id": "gust_harmless_sensory_effect",
@@ -2013,52 +2044,55 @@
           "effect_id": "gust_push_medium_or_smaller_creature",
           "tier": "B",
           "automated_steps": [
-            "Hedefi ve tetikleyici oyun olayını doğrula.",
-            "Gerekli kurtarma veya saldırı sonucunu çöz.",
-            "Başarısızlık/isabet koşulu oluştuğunda ilgili etkiyi uygula."
+            "Menzilde görülebilen Orta veya daha küçük yaratığı doğrula.",
+            "Hedef için Kuvvet kurtarma atışını çöz.",
+            "Başarısızlıkta hedefi büyüyü yapandan uzaklaşacak şekilde en fazla 5 fit hareket ettir; engel veya konum sınırı nedeniyle daha kısa mesafe gerekirse bu mesafeyi kullan."
           ],
           "required_inputs": [
-            "target_state",
-            "trigger_event",
-            "saving_throw_or_attack_result",
-            "caster_total_character_level"
+            "target_creature_id",
+            "target_visible",
+            "target_distance_feet",
+            "target_size",
+            "target_strength_save_result",
+            "available_path_distance_up_to_5_feet"
           ],
           "manual_steps": [],
-          "reason": "Gerekli oyun durumu sağlandığında etki 2014 kurallarına göre deterministik biçimde çözülebilir."
+          "reason": "Yaratık modu yalnızca hedef/mesafe/boyut ve Kuvvet kurtarma sonucunu gerektirir; hasar ölçeklemesi yoktur."
         },
         {
           "effect_id": "gust_push_unheld_object",
           "tier": "B",
           "automated_steps": [
-            "Hedefi ve tetikleyici oyun olayını doğrula.",
-            "Gerekli kurtarma veya saldırı sonucunu çöz.",
-            "Başarısızlık/isabet koşulu oluştuğunda ilgili etkiyi uygula."
+            "30 fit içindeki nesnenin ağırlığının 5 libre veya daha az olduğunu ve tutulmadığını/taşınmadığını doğrula.",
+            "Nesneyi büyüyü yapandan uzağa doğru en fazla 10 fit hareket ettir; engel varsa daha kısa mesafede durdur.",
+            "İtişi hasar vermeyen bir kuvvet olarak ele al."
           ],
           "required_inputs": [
-            "target_state",
-            "trigger_event",
-            "saving_throw_or_attack_result",
-            "caster_total_character_level"
+            "target_object_id",
+            "target_distance_feet",
+            "target_weight_pounds",
+            "object_is_held",
+            "object_is_carried",
+            "available_path_distance_up_to_10_feet"
           ],
           "manual_steps": [],
-          "reason": "Gerekli oyun durumu sağlandığında etki 2014 kurallarına göre deterministik biçimde çözülebilir."
+          "reason": "Nesne modu kurtarma veya saldırı atışı gerektirmez; yalnızca nesne uygunluğu ve hareket yolunu gerektirir."
         },
         {
           "effect_id": "gust_harmless_sensory_effect",
           "tier": "B",
           "automated_steps": [
-            "Hedefi ve tetikleyici oyun olayını doğrula.",
-            "Gerekli kurtarma veya saldırı sonucunu çöz.",
-            "Başarısızlık/isabet koşulu oluştuğunda ilgili etkiyi uygula."
+            "30 fit içindeki görülebilen bir noktayı doğrula.",
+            "Zararsız ve yalnızca duyusal bir hava etkisi seçip uygula."
           ],
           "required_inputs": [
-            "target_state",
-            "trigger_event",
-            "saving_throw_or_attack_result",
-            "caster_total_character_level"
+            "target_point",
+            "target_visible",
+            "target_distance_feet",
+            "selected_harmless_sensory_effect"
           ],
           "manual_steps": [],
-          "reason": "Gerekli oyun durumu sağlandığında etki 2014 kurallarına göre deterministik biçimde çözülebilir."
+          "reason": "Duyusal mod salt betimsel bir etki oluşturur; kurtarma, saldırı veya karakter seviyesi girdisi gerektirmez."
         }
       ],
       "sources": [
@@ -2502,35 +2536,39 @@
           "effect_id": "infestation_constitution_save_poison_damage",
           "tier": "B",
           "automated_steps": [
-            "Hedefi ve tetikleyici oyun olayını doğrula.",
-            "Gerekli kurtarma veya saldırı sonucunu çöz.",
-            "Başarısızlık/isabet koşulu oluştuğunda ilgili etkiyi uygula."
+            "30 fit içindeki görülebilen tek yaratığı doğrula.",
+            "Hedef için Dayanıklılık kurtarma atışını çöz.",
+            "Başarısız kurtarmada hedefe toplam karakter seviyesine göre 1d6/2d6/3d6/4d6 zehir hasarı uygula ve başarısız kurtarma olayını hareket dalına ilet."
           ],
           "required_inputs": [
-            "target_state",
-            "trigger_event",
-            "saving_throw_or_attack_result",
+            "target_creature_id",
+            "target_visible",
+            "target_distance_feet",
+            "target_constitution_save_result",
             "caster_total_character_level"
           ],
           "manual_steps": [],
-          "reason": "Gerekli oyun durumu sağlandığında etki 2014 kurallarına göre deterministik biçimde çözülebilir."
+          "reason": "Hasar dalı başarısız Dayanıklılık kurtarması ve cantrip hasar ölçeklemesi gerektirir."
         },
         {
           "effect_id": "infestation_random_forced_movement",
           "tier": "B",
           "automated_steps": [
-            "Hedefi ve tetikleyici oyun olayını doğrula.",
-            "Gerekli kurtarma veya saldırı sonucunu çöz.",
-            "Başarısızlık/isabet koşulu oluştuğunda ilgili etkiyi uygula."
+            "Dayanıklılık kurtarma başarısızlığını doğrula.",
+            "Hedefin hızının en az 5 fit olduğunu ve hareket edebildiğini doğrula; değilse hareket uygulama.",
+            "1d4 atarak kuzey/güney/doğu/batı yönlerinden birini belirle.",
+            "Seçilen yönde 5 fitlik yolun engelli olup olmadığını kontrol et; engelliyse hedefi yerinde bırak, değilse fırsat saldırısı tetiklemeden zorunlu hareket uygula."
           ],
           "required_inputs": [
-            "target_state",
-            "trigger_event",
-            "saving_throw_or_attack_result",
-            "caster_total_character_level"
+            "target_creature_id",
+            "constitution_save_failure_event",
+            "target_speed_feet",
+            "target_can_move",
+            "random_direction_d4_result",
+            "selected_direction_is_blocked"
           ],
           "manual_steps": [],
-          "reason": "Gerekli oyun durumu sağlandığında etki 2014 kurallarına göre deterministik biçimde çözülebilir."
+          "reason": "Hareket dalı hasar zarını veya karakter seviyesini kullanmaz; başarısız kurtarma, hareket kabiliyeti, hız, yön zarı ve yol engeli yeterlidir."
         }
       ],
       "sources": [
@@ -2666,7 +2704,7 @@
       },
       "concentration": false,
       "ritual": false,
-      "description": "Bir ile üç çakıl taşına dokunarak onları büyüyle doldurursun. Sen veya başka biri bu taşları fırlatarak ya da sapanla kullanarak menzilli büyü saldırısı yapabilir. Fırlatılan taşın menzili 60 fittir. Saldırıyı başka biri yaparsa kendi bonusu yerine senin büyü saldırısı bonusunu kullanır. İsabette hedef 1d6 + senin büyü yapma yeteneği değiştiricin kadar ezici hasar alır. İsabet olsun veya olmasın kullanılan taşın büyüsü sona erer. Büyüyü yeniden yaparsan önceki taşlardaki büyü sona erer.",
+      "description": "Bir ile üç çakıl taşına dokunarak onları büyüyle doldurursun. Sen veya başka biri bu taşları fırlatarak ya da sapanla kullanarak menzilli büyü saldırısı yapabilir. Fırlatılan taşın menzili 60 fittir; sapan kullanıldığında sapanın normal menzili geçerlidir. Başka biri saldırıyı yaparsa saldırı atışına senin büyü yapma yeteneği değiştiricin eklenir, saldırganınki değil. İsabette hedef 1d6 + senin büyü yapma yeteneği değiştiricin kadar ezici hasar alır. İsabet veya ıskalama sonrasında kullanılan taşın büyüsü sona erer. Büyüyü yeniden yaparsan önceki taşlardaki büyü de sona erer.",
       "higher_levels": null,
       "access": [
         {
@@ -2803,15 +2841,18 @@
           },
           "constraints": [
             "Bir ile üç çakıl taşı hedeflenir.",
-            "Taşla yapılan saldırı isabet etsin veya etmesin o taşın büyüsü sona erer."
+            "Bu etki yalnızca büyülü taşları oluşturur; saldırı isabeti/ıskalaması bu büyü yapma anının girdisi değildir.",
+            "Büyü yeniden yapılırsa önceki büyülü taşların etkisi sona erer."
           ],
           "details": {
+            "pebbles_minimum": 1,
+            "pebbles_maximum": 3,
             "attack_range_if_thrown_feet": 60,
+            "attack_range_if_used_with_sling": "sling_normal_range",
             "damage_dice": "1d6",
             "damage_type": "bludgeoning",
-            "damage_bonus": "caster_spellcasting_ability_modifier",
-            "attacker_uses_caster_spell_attack_bonus": true,
-            "stone_magic_ends_on_hit_or_miss": true
+            "damage_bonus_source": "enchanting_caster_spellcasting_ability_modifier",
+            "used_pebble_effect_expires_on_hit_or_miss": true
           }
         },
         {
@@ -2832,8 +2873,8 @@
             },
             "armed_by_effect_id": "magic_stone_enchant_up_to_three_pebbles",
             "expires_on": null,
-            "consume_on_trigger": false,
-            "display_text": "Büyülü taşla saldırı yapıldığında; hasar yalnızca isabette uygulanır."
+            "consume_on_trigger": true,
+            "display_text": "Büyülü taşla yapılan menzilli büyü saldırısı isabet ettiğinde."
           },
           "target": {
             "entity_type": "creature",
@@ -2844,12 +2885,12 @@
               "unit": "creatures"
             },
             "range": {
-              "kind": "point",
-              "distance": 60,
-              "unit": "feet",
+              "kind": "special",
+              "distance": null,
+              "unit": null,
               "shape": null,
               "area_size": null,
-              "special_text": null
+              "special_text": "Fırlatılan taş: 60 fit. Sapanla: sapanın normal menzili."
             },
             "area": null,
             "display_text": "Büyü metninde belirtilen menzil ve hedef."
@@ -2857,8 +2898,8 @@
           "trigger_text": null,
           "attack": {
             "type": "ranged_spell_attack",
-            "range": 60,
-            "range_unit": "feet",
+            "range": null,
+            "range_unit": null,
             "uses_spell_attack_modifier": true,
             "ability_override": "spellcasting_ability",
             "attacks_per_cast": 1
@@ -2871,10 +2912,15 @@
             "on_hit": true
           },
           "constraints": [
-            "Taşı başka biri fırlatırsa da büyüyü yapanın büyü saldırısı bonusunu kullanır.",
-            "Fırlatılan taşın menzili 60 fittir; sapanla saldırıda sapanın normal menzili geçerlidir.",
-            "İsabet olsun veya olmasın taşın büyüsü sona erer."
-          ]
+            "Saldırı atışı menzilli büyü saldırısıdır.",
+            "Hasar 1d6 + büyüyü yapanın büyü yapma yeteneği değiştiricisidir.",
+            "İsabet, yalnızca saldırıda kullanılan taşın büyüsünü sona erdirir."
+          ],
+          "details": {
+            "spell_attack_ability_modifier_source": "enchanting_caster",
+            "damage_bonus_source": "enchanting_caster_spellcasting_ability_modifier",
+            "hit_consumes_used_pebble": true
+          }
         },
         {
           "effect_id": "magic_stone_ranged_attack_miss_consumes_stone",
@@ -2894,8 +2940,8 @@
             },
             "armed_by_effect_id": "magic_stone_enchant_up_to_three_pebbles",
             "expires_on": null,
-            "consume_on_trigger": false,
-            "display_text": "Büyülü taşla saldırı yapıldığında; hasar yalnızca isabette uygulanır."
+            "consume_on_trigger": true,
+            "display_text": "Büyülü taşla yapılan menzilli büyü saldırısı ıskaladığında."
           },
           "target": {
             "entity_type": "object",
@@ -2918,10 +2964,10 @@
           },
           "trigger_text": null,
           "constraints": [
-            "Saldırı ıskalasa da taşın büyüsü sona erer."
+            "Saldırı ıskalasa da yalnızca kullanılan taşın büyüsü sona erer."
           ],
           "details": {
-            "stone_magic_ends_on_miss": true
+            "miss_consumes_used_pebble": true
           }
         }
       ],
@@ -2930,49 +2976,48 @@
           "effect_id": "magic_stone_enchant_up_to_three_pebbles",
           "tier": "B",
           "automated_steps": [
-            "Büyülü taşla yapılan saldırının isabet veya ıskalama sonucunu belirle.",
-            "İsabette büyülü taşın hasarını uygula; isabette veya ıskalamada taşın büyüsünü sona erdir."
+            "Büyüyü yapanın dokunduğu bir ila üç çakıl taşını doğrula.",
+            "Seçilen taşları 1 dakika boyunca büyülü olarak işaretle ve her taşı büyüyü yapanın büyü yapma yeteneği değiştiricisine bağla.",
+            "Büyü yeniden yapılırsa önceki kullanımdaki taşların büyüsünü sona erdir."
           ],
           "required_inputs": [
-            "target_state",
-            "attack_outcome",
-            "caster_spell_attack_bonus",
-            "caster_spellcasting_ability_modifier"
+            "caster_id",
+            "selected_pebble_ids",
+            "pebbles_touched_by_caster"
           ],
           "manual_steps": [],
-          "reason": "Taş saldırısının sonucu ve büyüyü yapanın değerleri açıkça sağlandığında etki deterministik biçimde çözülebilir."
+          "reason": "Büyü yapma olayı taşların seçilmesi ve büyülenmesini sağlar; saldırı atışı, hedef veya isabet sonucu gerektirmez."
         },
         {
           "effect_id": "magic_stone_ranged_spell_attack_damage",
           "tier": "B",
           "automated_steps": [
-            "Büyülü taşla yapılan saldırının isabet veya ıskalama sonucunu belirle.",
-            "İsabette büyülü taşın hasarını uygula; isabette veya ıskalamada taşın büyüsünü sona erdir."
+            "Kullanılan büyülü taşla yapılan menzilli büyü saldırısının isabet olayını doğrula.",
+            "Hedefe 1d6 + büyüyü yapanın büyü yapma yeteneği değiştiricisi kadar ezici hasar uygula.",
+            "Yalnızca kullanılan taşın büyüsünü sona erdir."
           ],
           "required_inputs": [
-            "target_state",
-            "attack_outcome",
-            "caster_spell_attack_bonus",
-            "caster_spellcasting_ability_modifier"
+            "attack_hit_event",
+            "target_creature_id",
+            "enchanting_caster_spellcasting_ability_modifier",
+            "used_pebble_id"
           ],
           "manual_steps": [],
-          "reason": "Taş saldırısının sonucu ve büyüyü yapanın değerleri açıkça sağlandığında etki deterministik biçimde çözülebilir."
+          "reason": "İsabet dalı saldırı sonucu ve büyüyü yapanın yetenek değiştiricisini ister; büyü yapma aşamasındaki girdileri tekrar istemez."
         },
         {
           "effect_id": "magic_stone_ranged_attack_miss_consumes_stone",
           "tier": "B",
           "automated_steps": [
-            "Büyülü taşla yapılan saldırının isabet veya ıskalama sonucunu belirle.",
-            "İsabette büyülü taşın hasarını uygula; isabette veya ıskalamada taşın büyüsünü sona erdir."
+            "Kullanılan büyülü taşla yapılan saldırının ıskalama olayını doğrula.",
+            "Hasar uygulamadan yalnızca kullanılan taşın büyüsünü sona erdir."
           ],
           "required_inputs": [
-            "target_state",
-            "attack_outcome",
-            "caster_spell_attack_bonus",
-            "caster_spellcasting_ability_modifier"
+            "attack_miss_event",
+            "used_pebble_id"
           ],
           "manual_steps": [],
-          "reason": "Taş saldırısının sonucu ve büyüyü yapanın değerleri açıkça sağlandığında etki deterministik biçimde çözülebilir."
+          "reason": "Iskalama dalı hasar, kurtarma veya karakter seviyesi girdisi gerektirmez; kullanılan taşın kimliği yeterlidir."
         }
       ],
       "sources": [
