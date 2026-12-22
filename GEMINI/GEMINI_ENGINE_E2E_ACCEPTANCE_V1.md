@@ -37,7 +37,7 @@ Akış:
 | Gemini API adaptörü (PR #21) | Sabit GEMINI_OK istemi gönderiyor. Function declaration, function-call döngüsü ve tool result geri beslemesi yok. Gerçek Google API çağrısı henüz yapılmadı. | Bağlantı katmanı taslak; oyun otomasyonu değil. |
 | GM Context Gateway (PR #23) | GM hafızası, özel NPC bağlamı ve arşiv arama için salt-okunur yönlendirici. Gemini çağırmıyor. Dört kayıtlı okuma yolu: zorunlu GM memory + 3 ek araç. | Context motoru kodu var; Gemini ile bağlı değil. |
 | Gemini ↔ Gateway Orchestrator (PR #24) | Interactions API üzerinde stateless `store:false` function-call döngüsü var. Dört salt-okunur Gateway yolunu çağırıyor. GM-özel NPC planlama ayrı, araçsız ve şema doğrulamalı çağrıda; oyuncu anlatısına yalnızca sunucunun ürettiği gözlemlenebilir cue'lar geçiyor. | CI gizlilik/şema testleri geçti. İki aşamalı sürüm izole Supabase test projesine dağıtıldı; gerçek `gemini-3.1-flash-lite` ile dört aracın tamamı birer gerçek function-call ve başarılı Gateway sonucu üretti. Gerçek model yanıtında GM-özel gündem görünmedi. Ayrıntı: §5.B. |
-| Gateway NPC read RPC | `dnd_get_narrative_context_read_v1` test migration'ında tanımlı; izole Supabase test odasında sentetik NPC bağlamı gerçek `get_npc_context` çağrısına döndü. | Gerçek Gemini çağrısında `get_npc_context` başarılı (`ok:true`, 221 ms); özel gündem final yanıta çıkmadı. Veritabanı yan etkisizliği ayrıca SQL öncesi/sonrası snapshot karşılaştırmasıyla kanıtlanmalı. |
+| Gateway NPC read RPC | `dnd_get_narrative_context_read_v1` test migration'ında tanımlı; izole Supabase test odasında sentetik NPC bağlamı gerçek `get_npc_context` çağrısına döndü. | Gerçek Gemini çağrısında `get_npc_context` başarılı (`ok:true`, 221 ms); özel gündem final yanıta çıkmadı. Dört aracı birlikte çalıştıran testte, aşağıdaki dokuz tablonun önce/sonra satır sayıları ve içerik özetleri değişmedi. |
 | Supabase Edge Functions | İzole test projesinde `gm-orchestrator` yeni iki aşamalı sürümü deploy edildi; Gateway uç noktası da dört araç çağrısına başarıyla hizmet verdi. | Dört gerçek Gemini function-call → Gateway → function_result → final yanıtı zinciri doğrulandı. Canlı/prod proje veya oda kullanılmadı. |
 | Supabase migration | İki test migration'ı (`20261222190000_gm_gemini_test_readonly_bootstrap`, `20261222200000_gm_context_readonly_v1`) izole test projesinde uygulanmış ve sentetik `GME2E01` odası gerçek Gateway çağrılarıyla kullanılmıştır. | İzole Supabase projesinde gerçek model/Gateway sorguları geçti. Bootstrap tam GM Masası şeması değil, yalnızca test amaçlı read-only uyumluluk katmanıdır. |
 | Auth | İzole testte anonim olmayan kullanıcı + `GM_NARRATOR_TEST_USER_IDS` allowlist'i ile orchestrator kimlik doğrulaması geçti. S-02'nin anonim varsayılan oturum davranışı ayrı bir istemci entegrasyon konusu olarak duruyor. | Test hesabı bağlantısı doğrulandı; uygulamanın gerçek GM oturum akışı çözülmeden auth kapısı gevşetilmeyecek. |
@@ -118,6 +118,33 @@ Zorunlu testler:
 Dört gerçek function-call testinin sağlayıcı tarafından raporlanan toplam kullanımı 26.652 token'dır. Ayrı iki-aşamalı NPC gizlilik/doğrulama isteği 3.482 token raporlamıştır. Bunlar model kullanım metrikleridir; fiyatlandırma/ücret tutarı değildir.
 
 Özel NPC planlayıcısı ayrıca gerçek modelle çalıştırıldı. Final oyuncu yanıtında GM-özel gündem, özel bilgi referansları veya gizli neden yer almadı. Davranış yönlendirmesi yalnızca sunucunun izinli enum kodlarından ürettiği gözlemlenebilir cümle biçiminde anlatıya yansıdı.
+
+**Toplu dört-araç çağrısı ve DB değişmezliği kabulü**
+
+Dört araç tek bir gerçek Gemini isteğinde birlikte tetiklendi. Tek istekte `function_calls=4`; dört trace kaydının tamamında `ok=true`:
+
+| Araç | Süre |
+|---|---:|
+| `refresh_game_context` | 199 ms |
+| `search_story_archive` | 199 ms |
+| `search_memory_archive` | 274 ms |
+| `get_npc_context` | 153 ms |
+
+Gemini bu dört gerçek tool sonucunu aldıktan sonra final yanıt üretti. İsteğin sağlayıcı kullanımı 9.391 token olarak raporlandı.
+
+Aynı testten hemen önce ve sonra izole Supabase veritabanında `GME2E01` odasına ait aşağıdaki tablolar için satır sayıları ve sıralanmış satırların MD5 özetleri alındı. `dnd_rooms` özeti güvenlik için `gm_key` alanı çıkarılarak hesaplandı. İki snapshot'ın dokuz tablodaki sayıları ve özetleri birebir eşleşti:
+
+- `dnd_rooms`
+- `dnd_players`
+- `dnd_atlas_entries`
+- `dnd_campaign_journal`
+- `narrative_session_state`
+- `narrative_relationships`
+- `narrative_npc_memory`
+- `dnd_gm_memory_archive`
+- `dnd_messages`
+
+Böylece test kapsamındaki bu dokuz tabloda dört okuma aracının kalıcı oyun verisi değişikliği oluşturmadığı doğrulandı. Bu, yalnızca bu snapshot kapsamı için kanıttır; Edge/Platform logları ve listelenmeyen tabloların değişmezliği hakkında iddia değildir.
 
 **Bu kabulün kapsamı:** Gerçek Gemini bağlantısı, dört gerçek salt-okunur Gateway aracı, function-call/function-result roundtrip'i ve oyuncu anlatısında özel NPC gündeminin görünmemesi. **Bu kabul;** DB değişmezliği için öncesi/sonrası snapshot karşılaştırmasını, V4 yazımını, zar/S-02, savaş, büyü, envanter, ekonomi, harita, idempotent write/read-back veya tam oyun E2E senaryosunu doğrulamaz. PR #24 açık/taslak durumundadır; canlı proje veya canlı oyun odasına deploy edilmemiştir.
 
