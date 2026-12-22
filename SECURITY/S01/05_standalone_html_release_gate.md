@@ -21,7 +21,7 @@
 ## Windows PowerShell hash doğrulaması
 
 ```powershell
-Get-FileHash ".\\GM_Masasi_A16_35_0_S01_GUVENLIK_GUNCELLEMESI.html" -Algorithm SHA256
+Get-FileHash ".\GM_Masasi_A16_35_0_S01_GUVENLIK_GUNCELLEMESI.html" -Algorithm SHA256
 ```
 
 Çıktıdaki Hash değeri yukarıdaki 64 karakterlik değerle aynı olmalıdır.
