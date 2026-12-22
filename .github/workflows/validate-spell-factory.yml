@@ -40,8 +40,14 @@ jobs:
         run: python -m unittest discover -s SPELLS/tests -p "test_spell_factory.py" -v
       - name: Validate all canonical spell batches
         run: python SPELLS/tools/spell_factory.py validate-all
-      - name: Validate existing schema, semantic and protected inventory baselines
+      - name: Validate schema for all canonical spell levels
+        run: python SPELLS/tests/validate_spell_batches_schema.py
+      - name: Run semantic and mechanics regression tests
         run: |
-          python SPELLS/tests/validate_spell_batch_001_schema.py
           python SPELLS/tests/validate_spell_batch_001_semantics.py
+          python SPELLS/tests/validate_spell_batch_008_level1.py
+      - name: Validate protected inventory, access preflight and SRD crosswalk
+        run: |
           python SPELLS/tests/validate_spell_inventory_audit_2026_12_22.py
+          python SPELLS/tests/validate_spell_batch_001_level01_access_preflight.py
+          python SPELLS/tests/validate_srd51_crosswalk.py
