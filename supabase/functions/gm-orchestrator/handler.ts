@@ -455,6 +455,8 @@ export function createHandler(deps: Dependencies) {
       let functionCalls = 0;
       let inputTokens = 0;
       let outputTokens = 0;
+      let thoughtTokens = 0;
+      let reportedTotalTokens = 0;
 
       for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
         const interaction = await callInteraction(model, geminiKey, history);
@@ -468,8 +470,13 @@ export function createHandler(deps: Dependencies) {
         const roundOutput = Number.isSafeInteger(usage.total_output_tokens)
           ? usage.total_output_tokens
           : Number.isSafeInteger(usage.output_tokens) ? usage.output_tokens : 0;
+        const roundThought = Number.isSafeInteger(usage.total_thought_tokens)
+          ? usage.total_thought_tokens
+          : Number.isSafeInteger(usage.thought_tokens) ? usage.thought_tokens : 0;
         if (roundInput > 0) inputTokens += roundInput;
         if (roundOutput > 0) outputTokens += roundOutput;
+        if (roundThought > 0) thoughtTokens += roundThought;
+        if (Number.isSafeInteger(usage.total_tokens)) reportedTotalTokens += usage.total_tokens;
 
         const steps = interaction.steps as AnyRecord[];
         const modelSteps: AnyRecord[] = [];
@@ -514,7 +521,8 @@ export function createHandler(deps: Dependencies) {
             usage: {
               input_tokens: inputTokens,
               output_tokens: outputTokens,
-              total_tokens: inputTokens + outputTokens,
+              thought_tokens: thoughtTokens,
+              total_tokens: reportedTotalTokens || inputTokens + outputTokens + thoughtTokens,
             },
             function_calls: functionCalls,
             provider_state: "stateless",
