@@ -1,0 +1,22 @@
+name: Gemini adapter tests
+on:
+  pull_request:
+    paths:
+      - 'supabase/functions/gm-narrator/**'
+      - 'supabase/config.toml'
+      - '.github/workflows/gemini-adapter.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno check supabase/functions/gm-narrator/index.ts
+      - run: node --experimental-strip-types --test supabase/functions/gm-narrator/handler.test.mjs
