@@ -214,3 +214,15 @@ Current payload/test commit SHA: `f0db9a9acb2042fa0afcdbb697c307400efec585`.
 ## 1st-level access audit source preflight (2026-12-21)
 
 The 72 first-level records are enumerated in `SPELLS/inventory/level-01-access-audit-preflight.json`; 56 subclass metadata links originate from Kanguen and remain source leads only. Access-rule sources outside the spell-index boundary are listed separately in `SPELLS/inventory/level-01-access-audit-schema-gap.md` (e.g. DMG, Volo's Guide, Elemental Evil Player's Companion, Mordenkainen's Tome of Foes, Tasha's Cauldron of Everything and Eberron: Rising from the Last War). These books are access-rule sources, not permission to expand the spell-record source perimeter. Current state is preflight/schema-gate blocked, not a completed source audit.
+
+## SRD 5.1 source audit addendum (2026-12-22)
+
+Official source/licence record: `SPELLS/sources/srd-5.1/manifest.json`; mandatory verbatim CC-BY-4.0 attribution: `SPELLS/sources/srd-5.1/ATTRIBUTION.md`. The SRD 5.1 PDF is the primary authority; SRD 5.2/5.2.1 and 2024/5.5e are excluded.
+
+The 460-row inventory crosswalk is `SPELLS/inventory/srd-5.1-460-spell-crosswalk.json`: 301 exact, 18 verified title aliases, 141 not in SRD 5.1, zero unresolved. Spell Descriptions headings and class-list PDF page locators (pp.104–113) are recorded per matched row.
+
+Secondary structured export QA found five class-list and three school-field errors; those values were corrected against the publisher PDF. The Kanguen PHB metadata aligns after those source-side corrections. Do not treat the secondary export as canonical evidence. Mechanical checks align for 319 records on level, school, direct class lists, casting time, V/S/M flags, ritual and normalized duration; range area geometry is explicitly retained as a manual review requirement. The 18 title variants are preserved as aliases rather than overwriting catalogue titles.
+
+License scope is restricted to SRD 5.1 content. The 141 non-SRD results are not evidence that those spells do not exist in the 2014 game. Kanguen translations and non-SRD subclass/racial/feat feature text are not automatically licensed by an SRD match.
+
+The raw publisher PDF could not be downloaded to this runtime. A SHA-256 value is stored only as an externally pinned reference, not represented as a locally recalculated digest.
