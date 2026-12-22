@@ -64,7 +64,7 @@ async function identity(page){
     const playerSession=await pp.evaluate(()=>JSON.parse(localStorage.getItem('gm_masasi_session_v1')));
 
     stage='second player join';
-    const playerB=await context(), p2=await playerB.newPage();observedPages.push(p2);await p2.goto(file);
+    const playerB=await context(), p2=await playerB.newPage();observedPages.push(p2);watch(p2);await p2.goto(file);
     await p2.locator('#joinForm [name=code]').fill(room.code);
     await p2.locator('#joinForm [name=invite]').fill(room.inviteKey);
     await p2.locator('#joinForm [name=name]').fill('Player B');
@@ -101,8 +101,14 @@ async function identity(page){
     await messageCard.locator('select').nth(0).selectOption('owner');
     await messageCard.locator('select').nth(1).selectOption(playerSession.memberId);
     await messageCard.locator('button').click();
-    await gp.waitForFunction((message)=>document.querySelector('#s02-visibility-status')?.textContent.includes('Liste yüklendi')
-      && document.querySelector('#s02-visibility-list')?.textContent.includes(message),ownerMessage);
+    await gp.waitForFunction(async({api,key,message,ownerId})=>{
+      const db=window.supabase.createClient(api,key);
+      const s=JSON.parse(localStorage.getItem('gm_masasi_session_v1'));
+      const {data,error}=await db.rpc('s02_gm_visibility_content',{p_code:s.code,p_gm_key:s.gmKey});
+      if(error)return false;
+      const row=(data.messages||[]).find(item=>(item.summary||'').includes(message));
+      return row?.visibility==='owner'&&row?.owner_player_id===ownerId;
+    },{api,key,message:ownerMessage,ownerId:playerSession.memberId},{timeout:15000});
     const ownerRecord=await gp.evaluate(async({api,key,message})=>{
       const db=window.supabase.createClient(api,key);
       const s=JSON.parse(localStorage.getItem('gm_masasi_session_v1'));
