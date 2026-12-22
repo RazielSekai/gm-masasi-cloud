@@ -32,7 +32,7 @@ Stage 2 öncesinde aşağıdaki koşulların tamamı sağlanmalıdır:
 1. GM ve her oyuncu, yukarıdaki SHA-256 değerine sahip **aynı HTML dosyasını** almış olmalıdır. Dosya adı tek başına yeterli değildir.
 2. Her katılımcı eski GM Masası sekmelerini kapatmalı ve oyunu bu HTML dosyasını yeniden açarak başlatmalıdır. Eski sekme veya eski dosya açık kalmamalıdır.
 3. Her katılımcı kendi yerel dosyasının hash'ini doğrulamalıdır. Windows PowerShell:
-   `Get-FileHash ".\\GM_Masasi_A16_35_0_S01_GUVENLIK_GUNCELLEMESI.html" -Algorithm SHA256`
+   `Get-FileHash ".\GM_Masasi_A16_35_0_S01_GUVENLIK_GUNCELLEMESI.html" -Algorithm SHA256`
 4. GM ve en az bir oyuncuyla gerçek bir oda oturumu açılmalı; oyuncu görünümü, GM görünümü, GM hafıza yüklemesi ve GM aktarımı sınanmalıdır.
 5. Ağ çağrılarında oyuncu tarafının `dnd_get_player_snapshot_v1`, GM tarafının `dnd_get_gm_memory_v1` çağırdığı doğrulanmalıdır. A16.35.0 dosyasında `dnd_get_snapshot` çağrısı bulunmamalıdır.
 6. Bütün katılımcılardan aynı hash ve yeni dosyayla açtıklarına dair teyit alınmadan Stage 2 uygulanmamalıdır.
