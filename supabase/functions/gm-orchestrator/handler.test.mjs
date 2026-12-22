@@ -227,7 +227,7 @@ test("private NPC planner sees GM-only context while player narrator and tool re
   const plannerRequest = JSON.parse(interactions[0].init.body);
   assert.equal(plannerRequest.store, false);
   assert.equal(plannerRequest.tools, undefined);
-  assert.equal(plannerRequest.response_format.mime_type, "application/json");
+  assert.equal(plannerRequest.response_format[0].mime_type, "application/json");
   assert.equal(JSON.stringify(plannerRequest.input).includes(privateMarker), true);
   assert.equal(JSON.stringify(plannerRequest.input).includes("GM_PRIVATE_KNOWN_FACT"), true);
 
