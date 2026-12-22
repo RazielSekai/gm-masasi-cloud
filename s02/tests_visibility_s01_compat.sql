@@ -241,11 +241,22 @@ begin
   end if;
   perform pg_temp.fails(format('select public.s02_gm_visibility_content(%L,%L)',code,'INVALID_GM_KEY'));
 
-  -- The GM visibility control can publish an entry; players receive it only after publication.
+  -- The GM visibility control can publish Atlas to the party and a message to one owner.
   perform public.s02_set_content_visibility(code,gm_key,'atlas',atlas_hidden::text,'party',null);
+  perform public.s02_set_content_visibility(code,gm_key,'message',msg_private::text,'owner',pa);
+
+  perform set_config('request.jwt.claim.sub',ua::text,true);
   v_a:=public.s02_snapshot(code,invite);
-  if position('ATLAS_GM_SECRET' in v_a::text)=0 then
-    raise exception 'GM_PUBLISH_CONTROL_FAILED';
+  if position('ATLAS_GM_SECRET' in v_a::text)=0
+     or position('GM_PRIVATE_NOTE_SECRET' in v_a::text)=0 then
+    raise exception 'GM_PUBLISH_OR_OWNER_MESSAGE_CONTROL_FAILED';
   end if;
-end $$;
+
+  perform set_config('request.jwt.claim.sub',ub::text,true);
+  v_b:=public.s02_snapshot(code,invite);
+  if position('ATLAS_GM_SECRET' in v_b::text)=0
+     or position('GM_PRIVATE_NOTE_SECRET' in v_b::text)>0 then
+    raise exception 'OWNER_MESSAGE_VISIBILITY_LEAK';
+  end if;
+end $;
 rollback;
