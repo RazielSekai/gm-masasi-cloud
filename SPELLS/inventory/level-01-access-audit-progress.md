@@ -2,7 +2,7 @@
 **Baseline:** `f932f085fdd7576c2087dd11c625b6944278330d`  
 **Branch:** `research/level-01-access-audit`  
 **Ruleset:** D&D 5e 2014 only  
-**State:** Research files written; exact-HEAD CI verification pending.
+**State:** Research files committed; latest CI run passed on prior audit HEAD. Final source-provenance note is being added and will be revalidated.
 
 ## Coverage
 - 72/72 PHB/XGE first-level spell inventory rows.
@@ -18,6 +18,13 @@
 - `SPELLS/tests/validate_level01_access_audit.py`
 - `SPELLS/tests/level01-access-audit-cases.json`
 - `SPELLS/inventory/level-01-access-audit-progress.md`
+
+## Latest verified CI run
+- Run: https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/50951659749
+- Tested HEAD: `4d15de4d9688030f404e8ec0179ea16b48ed8102`
+- Audit validator: 72/72 spells, 165 direct routes, 486 feature routes, 56/56 hints, 16/16 negative mutations PASS.
+- Protected regressions: all seven cantrip schema batches, 43/43 cantrip records, 417/417 direct progression, legacy 1.2.0 checks and Access Schema 1.1 proposal regression PASS.
+- Five source-provenance conflicts (XGE Kanguen locator vs EEPC D&D Beyond Legacy credit) are now recorded and require licensed original-print review.
 
 ## Open decisions
 1. Access Schema 1.1.0 remains proposal-only pending Main Developer approval.

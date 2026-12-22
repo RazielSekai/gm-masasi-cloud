@@ -5740,6 +5740,14 @@
               "book": "Player's Handbook (2014)",
               "page": 66,
               "role": "primary_class_rule"
+            },
+            {
+              "source_id": "dndbeyond_legacy_absorb_elements",
+              "book": "D&D Beyond Legacy spell compendium",
+              "page": 150,
+              "role": "official_publisher_compendium_attribution",
+              "url": "https://www.dndbeyond.com/spells/2368-absorb-elements",
+              "note": "Official Legacy page identifies the spell's Available For classes and credits EEPC; this conflicts with Kanguen's XGE inventory locator and is not silently normalized."
             }
           ],
           "notes": []
@@ -5820,6 +5828,14 @@
               "book": "Player's Handbook (2014)",
               "page": 90,
               "role": "primary_class_rule"
+            },
+            {
+              "source_id": "dndbeyond_legacy_absorb_elements",
+              "book": "D&D Beyond Legacy spell compendium",
+              "page": 150,
+              "role": "official_publisher_compendium_attribution",
+              "url": "https://www.dndbeyond.com/spells/2368-absorb-elements",
+              "note": "Official Legacy page identifies the spell's Available For classes and credits EEPC; this conflicts with Kanguen's XGE inventory locator and is not silently normalized."
             }
           ],
           "notes": [
@@ -5902,6 +5918,14 @@
               "book": "Player's Handbook (2014)",
               "page": 101,
               "role": "primary_class_rule"
+            },
+            {
+              "source_id": "dndbeyond_legacy_absorb_elements",
+              "book": "D&D Beyond Legacy spell compendium",
+              "page": 150,
+              "role": "official_publisher_compendium_attribution",
+              "url": "https://www.dndbeyond.com/spells/2368-absorb-elements",
+              "note": "Official Legacy page identifies the spell's Available For classes and credits EEPC; this conflicts with Kanguen's XGE inventory locator and is not silently normalized."
             }
           ],
           "notes": []
@@ -5982,6 +6006,14 @@
               "book": "Player's Handbook (2014)",
               "page": 114,
               "role": "primary_class_rule"
+            },
+            {
+              "source_id": "dndbeyond_legacy_absorb_elements",
+              "book": "D&D Beyond Legacy spell compendium",
+              "page": 150,
+              "role": "official_publisher_compendium_attribution",
+              "url": "https://www.dndbeyond.com/spells/2368-absorb-elements",
+              "note": "Official Legacy page identifies the spell's Available For classes and credits EEPC; this conflicts with Kanguen's XGE inventory locator and is not silently normalized."
             }
           ],
           "notes": [
@@ -6786,7 +6818,22 @@
         "note": "SRD 5.1 match applies to spell entry only, never feature access."
       },
       "kanguen_hint_count": 0,
-      "verification_status": "reviewed_against_scoped_2014_sources"
+      "verification_status": "reviewed_against_scoped_2014_sources",
+      "source_provenance_status": "conflict_requires_original_print_check",
+      "source_provenance_conflict": {
+        "spell_id": "absorb_elements",
+        "kanguen_inventory_source": {
+          "book": "Xanathar's Guide to Everything (2017)",
+          "page": 150
+        },
+        "publisher_legacy_attribution": {
+          "book": "Elemental Evil Player's Companion (2015)",
+          "page": 150,
+          "url": "https://www.dndbeyond.com/spells/2368-absorb-elements"
+        },
+        "observed": "Official D&D Beyond Legacy page credits EEPC p.150 and lists Druid, Ranger, Sorcerer, Wizard among Available For.",
+        "status": "source_provenance_conflict_requires_print_check"
+      }
     },
     {
       "spell_id": "alarm",
@@ -10373,6 +10420,14 @@
               "book": "Player's Handbook (2014)",
               "page": 66,
               "role": "primary_class_rule"
+            },
+            {
+              "source_id": "dndbeyond_legacy_beast_bond",
+              "book": "D&D Beyond Legacy spell compendium",
+              "page": 150,
+              "role": "official_publisher_compendium_attribution",
+              "url": "https://www.dndbeyond.com/spells/2370-beast-bond",
+              "note": "Official Legacy page identifies the spell's Available For classes and credits EEPC; this conflicts with Kanguen's XGE inventory locator and is not silently normalized."
             }
           ],
           "notes": []
@@ -10453,6 +10508,14 @@
               "book": "Player's Handbook (2014)",
               "page": 90,
               "role": "primary_class_rule"
+            },
+            {
+              "source_id": "dndbeyond_legacy_beast_bond",
+              "book": "D&D Beyond Legacy spell compendium",
+              "page": 150,
+              "role": "official_publisher_compendium_attribution",
+              "url": "https://www.dndbeyond.com/spells/2370-beast-bond",
+              "note": "Official Legacy page identifies the spell's Available For classes and credits EEPC; this conflicts with Kanguen's XGE inventory locator and is not silently normalized."
             }
           ],
           "notes": [
@@ -10844,7 +10907,22 @@
         "note": "SRD 5.1 match applies to spell entry only, never feature access."
       },
       "kanguen_hint_count": 0,
-      "verification_status": "reviewed_against_scoped_2014_sources"
+      "verification_status": "reviewed_against_scoped_2014_sources",
+      "source_provenance_status": "conflict_requires_original_print_check",
+      "source_provenance_conflict": {
+        "spell_id": "beast_bond",
+        "kanguen_inventory_source": {
+          "book": "Xanathar's Guide to Everything (2017)",
+          "page": 150
+        },
+        "publisher_legacy_attribution": {
+          "book": "Elemental Evil Player's Companion (2015)",
+          "page": 150,
+          "url": "https://www.dndbeyond.com/spells/2370-beast-bond"
+        },
+        "observed": "Official D&D Beyond Legacy page credits EEPC p.150 and lists Druid and Ranger.",
+        "status": "source_provenance_conflict_requires_print_check"
+      }
     },
     {
       "spell_id": "bless",
@@ -12828,6 +12906,14 @@
               "book": "Player's Handbook (2014)",
               "page": 101,
               "role": "primary_class_rule"
+            },
+            {
+              "source_id": "dndbeyond_legacy_catapult",
+              "book": "D&D Beyond Legacy spell compendium",
+              "page": 150,
+              "role": "official_publisher_compendium_attribution",
+              "url": "https://www.dndbeyond.com/spells/2372-catapult",
+              "note": "Official Legacy page identifies the spell's Available For classes and credits EEPC; this conflicts with Kanguen's XGE inventory locator and is not silently normalized."
             }
           ],
           "notes": []
@@ -12908,6 +12994,14 @@
               "book": "Player's Handbook (2014)",
               "page": 114,
               "role": "primary_class_rule"
+            },
+            {
+              "source_id": "dndbeyond_legacy_catapult",
+              "book": "D&D Beyond Legacy spell compendium",
+              "page": 150,
+              "role": "official_publisher_compendium_attribution",
+              "url": "https://www.dndbeyond.com/spells/2372-catapult",
+              "note": "Official Legacy page identifies the spell's Available For classes and credits EEPC; this conflicts with Kanguen's XGE inventory locator and is not silently normalized."
             }
           ],
           "notes": [
@@ -13709,7 +13803,22 @@
         "note": "SRD 5.1 match applies to spell entry only, never feature access."
       },
       "kanguen_hint_count": 0,
-      "verification_status": "reviewed_against_scoped_2014_sources"
+      "verification_status": "reviewed_against_scoped_2014_sources",
+      "source_provenance_status": "conflict_requires_original_print_check",
+      "source_provenance_conflict": {
+        "spell_id": "catapult",
+        "kanguen_inventory_source": {
+          "book": "Xanathar's Guide to Everything (2017)",
+          "page": 150
+        },
+        "publisher_legacy_attribution": {
+          "book": "Elemental Evil Player's Companion (2015)",
+          "page": 150,
+          "url": "https://www.dndbeyond.com/spells/2372-catapult"
+        },
+        "observed": "Official D&D Beyond Legacy page credits EEPC p.150 and lists Sorcerer and Wizard.",
+        "status": "source_provenance_conflict_requires_print_check"
+      }
     },
     {
       "spell_id": "cause_fear",
@@ -29233,6 +29342,14 @@
               "book": "Player's Handbook (2014)",
               "page": 54,
               "role": "primary_class_rule"
+            },
+            {
+              "source_id": "dndbeyond_legacy_earth_tremor",
+              "book": "D&D Beyond Legacy spell compendium",
+              "page": 155,
+              "role": "official_publisher_compendium_attribution",
+              "url": "https://www.dndbeyond.com/spells/2378-earth-tremor",
+              "note": "Official Legacy page identifies the spell's Available For classes and credits EEPC; this conflicts with Kanguen's XGE inventory locator and is not silently normalized."
             }
           ],
           "notes": []
@@ -29313,6 +29430,14 @@
               "book": "Player's Handbook (2014)",
               "page": 66,
               "role": "primary_class_rule"
+            },
+            {
+              "source_id": "dndbeyond_legacy_earth_tremor",
+              "book": "D&D Beyond Legacy spell compendium",
+              "page": 155,
+              "role": "official_publisher_compendium_attribution",
+              "url": "https://www.dndbeyond.com/spells/2378-earth-tremor",
+              "note": "Official Legacy page identifies the spell's Available For classes and credits EEPC; this conflicts with Kanguen's XGE inventory locator and is not silently normalized."
             }
           ],
           "notes": []
@@ -29393,6 +29518,14 @@
               "book": "Player's Handbook (2014)",
               "page": 101,
               "role": "primary_class_rule"
+            },
+            {
+              "source_id": "dndbeyond_legacy_earth_tremor",
+              "book": "D&D Beyond Legacy spell compendium",
+              "page": 155,
+              "role": "official_publisher_compendium_attribution",
+              "url": "https://www.dndbeyond.com/spells/2378-earth-tremor",
+              "note": "Official Legacy page identifies the spell's Available For classes and credits EEPC; this conflicts with Kanguen's XGE inventory locator and is not silently normalized."
             }
           ],
           "notes": []
@@ -29473,6 +29606,14 @@
               "book": "Player's Handbook (2014)",
               "page": 114,
               "role": "primary_class_rule"
+            },
+            {
+              "source_id": "dndbeyond_legacy_earth_tremor",
+              "book": "D&D Beyond Legacy spell compendium",
+              "page": 155,
+              "role": "official_publisher_compendium_attribution",
+              "url": "https://www.dndbeyond.com/spells/2378-earth-tremor",
+              "note": "Official Legacy page identifies the spell's Available For classes and credits EEPC; this conflicts with Kanguen's XGE inventory locator and is not silently normalized."
             }
           ],
           "notes": [
@@ -30175,7 +30316,22 @@
         "note": "SRD 5.1 match applies to spell entry only, never feature access."
       },
       "kanguen_hint_count": 0,
-      "verification_status": "reviewed_against_scoped_2014_sources"
+      "verification_status": "reviewed_against_scoped_2014_sources",
+      "source_provenance_status": "conflict_requires_original_print_check",
+      "source_provenance_conflict": {
+        "spell_id": "earth_tremor",
+        "kanguen_inventory_source": {
+          "book": "Xanathar's Guide to Everything (2017)",
+          "page": 155
+        },
+        "publisher_legacy_attribution": {
+          "book": "Elemental Evil Player's Companion (2015)",
+          "page": 155,
+          "url": "https://www.dndbeyond.com/spells/2378-earth-tremor"
+        },
+        "observed": "Official D&D Beyond Legacy page credits EEPC p.155 and lists Bard, Druid, Sorcerer and Wizard.",
+        "status": "source_provenance_conflict_requires_print_check"
+      }
     },
     {
       "spell_id": "ensnaring_strike",
@@ -41901,6 +42057,14 @@
               "book": "Player's Handbook (2014)",
               "page": 66,
               "role": "primary_class_rule"
+            },
+            {
+              "source_id": "dndbeyond_legacy_ice_knife",
+              "book": "D&D Beyond Legacy spell compendium",
+              "page": 157,
+              "role": "official_publisher_compendium_attribution",
+              "url": "https://www.dndbeyond.com/spells/2384-ice-knife",
+              "note": "Official Legacy page identifies the spell's Available For classes and credits EEPC; this conflicts with Kanguen's XGE inventory locator and is not silently normalized."
             }
           ],
           "notes": []
@@ -41981,6 +42145,14 @@
               "book": "Player's Handbook (2014)",
               "page": 101,
               "role": "primary_class_rule"
+            },
+            {
+              "source_id": "dndbeyond_legacy_ice_knife",
+              "book": "D&D Beyond Legacy spell compendium",
+              "page": 157,
+              "role": "official_publisher_compendium_attribution",
+              "url": "https://www.dndbeyond.com/spells/2384-ice-knife",
+              "note": "Official Legacy page identifies the spell's Available For classes and credits EEPC; this conflicts with Kanguen's XGE inventory locator and is not silently normalized."
             }
           ],
           "notes": []
@@ -42061,6 +42233,14 @@
               "book": "Player's Handbook (2014)",
               "page": 114,
               "role": "primary_class_rule"
+            },
+            {
+              "source_id": "dndbeyond_legacy_ice_knife",
+              "book": "D&D Beyond Legacy spell compendium",
+              "page": 157,
+              "role": "official_publisher_compendium_attribution",
+              "url": "https://www.dndbeyond.com/spells/2384-ice-knife",
+              "note": "Official Legacy page identifies the spell's Available For classes and credits EEPC; this conflicts with Kanguen's XGE inventory locator and is not silently normalized."
             }
           ],
           "notes": [
@@ -42760,7 +42940,22 @@
         "note": "SRD 5.1 match applies to spell entry only, never feature access."
       },
       "kanguen_hint_count": 0,
-      "verification_status": "reviewed_against_scoped_2014_sources"
+      "verification_status": "reviewed_against_scoped_2014_sources",
+      "source_provenance_status": "conflict_requires_original_print_check",
+      "source_provenance_conflict": {
+        "spell_id": "ice_knife",
+        "kanguen_inventory_source": {
+          "book": "Xanathar's Guide to Everything (2017)",
+          "page": 157
+        },
+        "publisher_legacy_attribution": {
+          "book": "Elemental Evil Player's Companion (2015)",
+          "page": 157,
+          "url": "https://www.dndbeyond.com/spells/2384-ice-knife"
+        },
+        "observed": "Official D&D Beyond Legacy page credits EEPC p.157 and lists Druid, Sorcerer and Wizard.",
+        "status": "source_provenance_conflict_requires_print_check"
+      }
     },
     {
       "spell_id": "identify",
@@ -66060,5 +66255,77 @@
     "ritual_tagged_spells": 12,
     "canonical_access_records_created": false,
     "canonical_schemas_modified": false
-  }
+  },
+  "source_provenance_conflicts": [
+    {
+      "spell_id": "absorb_elements",
+      "kanguen_inventory_source": {
+        "book": "Xanathar's Guide to Everything (2017)",
+        "page": 150
+      },
+      "publisher_legacy_attribution": {
+        "book": "Elemental Evil Player's Companion (2015)",
+        "page": 150,
+        "url": "https://www.dndbeyond.com/spells/2368-absorb-elements"
+      },
+      "observed": "Official D&D Beyond Legacy page credits EEPC p.150 and lists Druid, Ranger, Sorcerer, Wizard among Available For.",
+      "status": "source_provenance_conflict_requires_print_check"
+    },
+    {
+      "spell_id": "beast_bond",
+      "kanguen_inventory_source": {
+        "book": "Xanathar's Guide to Everything (2017)",
+        "page": 150
+      },
+      "publisher_legacy_attribution": {
+        "book": "Elemental Evil Player's Companion (2015)",
+        "page": 150,
+        "url": "https://www.dndbeyond.com/spells/2370-beast-bond"
+      },
+      "observed": "Official D&D Beyond Legacy page credits EEPC p.150 and lists Druid and Ranger.",
+      "status": "source_provenance_conflict_requires_print_check"
+    },
+    {
+      "spell_id": "catapult",
+      "kanguen_inventory_source": {
+        "book": "Xanathar's Guide to Everything (2017)",
+        "page": 150
+      },
+      "publisher_legacy_attribution": {
+        "book": "Elemental Evil Player's Companion (2015)",
+        "page": 150,
+        "url": "https://www.dndbeyond.com/spells/2372-catapult"
+      },
+      "observed": "Official D&D Beyond Legacy page credits EEPC p.150 and lists Sorcerer and Wizard.",
+      "status": "source_provenance_conflict_requires_print_check"
+    },
+    {
+      "spell_id": "earth_tremor",
+      "kanguen_inventory_source": {
+        "book": "Xanathar's Guide to Everything (2017)",
+        "page": 155
+      },
+      "publisher_legacy_attribution": {
+        "book": "Elemental Evil Player's Companion (2015)",
+        "page": 155,
+        "url": "https://www.dndbeyond.com/spells/2378-earth-tremor"
+      },
+      "observed": "Official D&D Beyond Legacy page credits EEPC p.155 and lists Bard, Druid, Sorcerer and Wizard.",
+      "status": "source_provenance_conflict_requires_print_check"
+    },
+    {
+      "spell_id": "ice_knife",
+      "kanguen_inventory_source": {
+        "book": "Xanathar's Guide to Everything (2017)",
+        "page": 157
+      },
+      "publisher_legacy_attribution": {
+        "book": "Elemental Evil Player's Companion (2015)",
+        "page": 157,
+        "url": "https://www.dndbeyond.com/spells/2384-ice-knife"
+      },
+      "observed": "Official D&D Beyond Legacy page credits EEPC p.157 and lists Druid, Sorcerer and Wizard.",
+      "status": "source_provenance_conflict_requires_print_check"
+    }
+  ]
 }

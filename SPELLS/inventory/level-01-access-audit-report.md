@@ -232,6 +232,21 @@ Magical Secrets PHB 54 / Bard 10: herhangi sınıf listesinden iki büyü; Bard 
 ## Kapsam dışı
 Ravnica, Strixhaven, Dragonlance dışarıda. Eberron kapsamı yalnızca Aberrant Dragonmark. 2024/5.5e ve UA yok.
 
+
+## Kaynak provenansı çakışmaları
+
+Kanguen envanterinin XGE kaynak locatory ile D&D Beyond'un resmî Legacy spell-compendium atfı arasında beş kayıt için çakışma bulundu. Aşağıdaki sayfalar resmî yayınevi dijital compendium kayıtlarıdır; bunlar tek başına orijinal basılı kitabın hangi baskıda ilk kez yayımlandığını kesinleştirmez. Bu nedenle matrisin Kanguen envanter kaynağı değiştirilmedi, çakışma ayrı kaydedildi ve orijinal EEPC/XGE baskı spot-check'i açık bırakıldı.
+
+| Büyü | Kanguen envanter kaynağı | D&D Beyond Legacy atfı | Legacy kaydındaki sınıflar | Durum |
+|---|---|---|---|---|
+| Absorb Elements | XGE p.150 | EEPC p.150 | Druid, Ranger, Sorcerer, Wizard | Orijinal baskı kontrolü gerekli |
+| Beast Bond | XGE p.150 | EEPC p.150 | Druid, Ranger | Orijinal baskı kontrolü gerekli |
+| Catapult | XGE p.150 | EEPC p.150 | Sorcerer, Wizard | Orijinal baskı kontrolü gerekli |
+| Earth Tremor | XGE p.155 | EEPC p.155 | Bard, Druid, Sorcerer, Wizard | Orijinal baskı kontrolü gerekli |
+| Ice Knife | XGE p.157 | EEPC p.157 | Druid, Sorcerer, Wizard | Orijinal baskı kontrolü gerekli |
+
+Resmî Legacy referansları: [Absorb Elements](https://www.dndbeyond.com/spells/2368-absorb-elements), [Beast Bond](https://www.dndbeyond.com/spells/2370-beast-bond), [Catapult](https://www.dndbeyond.com/spells/2372-catapult), [Earth Tremor](https://www.dndbeyond.com/spells/2378-earth-tremor), [Ice Knife](https://www.dndbeyond.com/spells/2384-ice-knife). Bu çakışma, direct class-list sınıflarını değiştirmez; ancak kaynak kitabı/orijinal yayın locator'ı kesinleştirilmeden kanonik kayıt üretimine geçilmemelidir.
+
 ## Kaynak dizini
 - PHB 2014: class rules pp.54,58,66,84,90,101,107,114; class lists pp.207–210; feature pages pp.24,43,54–55,59–63,75,85–88,98,108–110,168–169.
 - XGE 2017: Grave p.19, Forge p.18, Conquest p.37, Redemption p.38, Gloom/Horizon p.42, Monster Slayer p.43, Divine Soul p.50, Celestial p.54, Hexblade pp.55–56.
