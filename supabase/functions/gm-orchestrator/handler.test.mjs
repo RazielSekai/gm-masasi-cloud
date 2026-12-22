@@ -269,6 +269,66 @@ test("private NPC planner sees GM-only context while player narrator and tool re
   assert.equal(JSON.stringify(toolPayload.result.manifest).includes("narrative_private_context"), false);
   assert.equal(toolPayload.result.tool_execution.some(item => item.name === "get_npc_context_readonly"), false);
 });
+
+test("invalid private NPC plan fails closed without exposing agenda to player narration", async () => {
+  const privateMarker = "PRIVATE_AGENDA_FAIL_CLOSED_CANARY";
+  const base = fixtureGateway();
+  const gateway = {
+    ...base,
+    bundle: {
+      ...base.bundle,
+      active_state: { scene: "Deneme Geçidi" },
+      narrative_context: {
+        npc_context: [{
+          npc_id: "npc:deneme-kervancisi",
+          name: "Deneme Kervancısı",
+          private_agenda: privateMarker,
+          known_fact_refs: ["PRIVATE_FACT_REF"],
+          unaware_fact_refs: [],
+        }],
+      },
+    },
+  };
+  const invalidPlan = JSON.stringify({
+    npc_actions: [{
+      npc_id: "npc:deneme-kervancisi",
+      behavior: "change_subject",
+      manner: "guarded",
+      private_reason: privateMarker,
+    }],
+  });
+  const { handler, calls } = setup({
+    gateway,
+    interactionsReplies: [
+      {
+        status: "completed",
+        steps: [{ type: "model_output", content: [{ type: "text", text: invalidPlan }] }],
+        usage: { total_input_tokens: 25, total_output_tokens: 12, total_tokens: 37 },
+      },
+      {
+        status: "completed",
+        steps: [{ type: "model_output", content: [{ type: "text", text: "Deneme Kervancısı geçitte bekler." }] }],
+        usage: { total_input_tokens: 80, total_output_tokens: 15, total_tokens: 95 },
+      },
+    ],
+  });
+
+  const response = await handler(req());
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.function_calls, 0);
+  assert.doesNotMatch(body.text, /PRIVATE_AGENDA_FAIL_CLOSED_CANARY|PRIVATE_FACT_REF/);
+
+  const interactions = calls.filter(call => call.url.includes("/v1beta/interactions"));
+  assert.equal(interactions.length, 2);
+  const plannerInput = JSON.stringify(JSON.parse(interactions[0].init.body).input);
+  const playerInput = JSON.stringify(JSON.parse(interactions[1].init.body).input);
+  assert.equal(plannerInput.includes(privateMarker), true);
+  assert.equal(playerInput.includes(privateMarker), false);
+  assert.equal(playerInput.includes("PRIVATE_FACT_REF"), false);
+  assert.equal(playerInput.includes("konuyu başka yöne çeker"), false);
+  assert.equal(playerInput.includes("narrative_context"), false);
+});
 test("a function call without an ID is rejected before any tool routing", async () => {
   const { handler, calls } = setup({
     interactionsReplies: [{
