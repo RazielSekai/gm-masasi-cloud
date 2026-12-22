@@ -35,6 +35,7 @@ declare
   v_a_again jsonb;
   v_b_again jsonb;
   v_gm jsonb;
+  v_control jsonb;
 begin
   insert into auth.users(id) values(ua),(ub),(outsider);
 
@@ -223,6 +224,17 @@ begin
      or position('RAW_WORLD_STATE_SECRET' in v_gm::text)=0 then
     raise exception 'GM_SNAPSHOT_LOST_FULL_ROOM_DATA';
   end if;
+
+  -- GM-only publication inventory lists hidden Atlas and Journal records without
+  -- returning archived full-text. A wrong GM key must not list anything.
+  v_control:=public.s02_gm_visibility_content(code,gm_key);
+  if position('ATLAS_GM_SECRET' in v_control::text)=0
+     or position('JOURNAL_SOURCELESS_SECRET' in v_control::text)=0
+     or position('PLAYER_A' in v_control::text)=0
+     or position('ARCHIVE_PARTY_FULL_TEXT' in v_control::text)>0 then
+    raise exception 'GM_VISIBILITY_INVENTORY_INCOMPLETE_OR_OVEREXPOSED';
+  end if;
+  perform pg_temp.fails(format('select public.s02_gm_visibility_content(%L,%L)',code,'INVALID_GM_KEY'));
 
   -- The GM visibility control can publish an entry; players receive it only after publication.
   perform public.s02_set_content_visibility(code,gm_key,'atlas',atlas_hidden::text,'party',null);
