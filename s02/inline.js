@@ -66,14 +66,14 @@
     return result;
   }
   function s02NormalizeSkillText(value){
-    return String(value||'').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');
+    return String(value||'').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');
   }
   function s02SkillFromStoryContext(context){
     const text=s02NormalizeSkillText(context);
     const map=[
       [/\\bgozdagi\\b/,'intimidation'],[/\\bgizlilik\\b/,'stealth'],
       [/\\bikna\\b/,'persuasion'],[/\\baldatma\\b/,'deception'],
-      [/\\bsezgi\\b/,'insight'],[/\\balgi\\b|\\bgözlem\\b/,'perception'],
+      [/\\bsezgi\\b/,'insight'],[/\\balgi\\b|\bgozlem\b/,'perception'],
       [/\\barastirma\\b/,'investigation'],[/\\bakrobasi\\b/,'acrobatics'],
       [/\\batletizm\\b/,'athletics'],[/\\bgizem\\b/,'arcana'],
       [/\\btarih\\b/,'history'],[/\\bdin\\b/,'religion'],
@@ -115,7 +115,7 @@
     const gmMessage=[...messages].reverse().find(row=>row?.kind==='gm');
     if(!gmMessage)return {issued:0,failed:0,requested:0};
     const content=String(gmMessage.content||'');
-    const re=/\\[\\[ZAR_ISTEGI:(?:([0-9a-f-]{36}):)?(str|dex|con|int|wis|cha):(\\d{1,2}):(kurtarma|kontrol)\\]\\]/gi;
+    const re=/\[\[ZAR_ISTEGI:(?:([0-9a-f-]{36}):)?(str|dex|con|int|wis|cha):(\d{1,2}):(kurtarma|kontrol)\]\]/gi;
     const sources=Array.isArray(actionSources)?actionSources:[];
     let match,index=0,issued=0,failed=0,requested=0;
     while((match=re.exec(content))!==null){
