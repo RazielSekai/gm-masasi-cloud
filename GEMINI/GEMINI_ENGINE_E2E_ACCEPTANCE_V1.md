@@ -36,11 +36,11 @@ Akış:
 |---|---|---|
 | Gemini API adaptörü (PR #21) | Sabit GEMINI_OK istemi gönderiyor. Function declaration, function-call döngüsü ve tool result geri beslemesi yok. Gerçek Google API çağrısı henüz yapılmadı. | Bağlantı katmanı taslak; oyun otomasyonu değil. |
 | GM Context Gateway (PR #23) | GM hafızası, özel NPC bağlamı ve arşiv arama için salt-okunur yönlendirici. Gemini çağırmıyor. Dört kayıtlı okuma yolu: zorunlu GM memory + 3 ek araç. | Context motoru kodu var; Gemini ile bağlı değil. |
-| Gemini ↔ Gateway Orchestrator (PR #24) | Interactions API üzerinde stateless `store:false` function-call döngüsü var. Dört salt-okunur Gateway yolunu çağırıyor. GM-özel NPC planlama ayrı, araçsız ve şema doğrulamalı çağrıda; oyuncu anlatısına yalnızca sunucunun ürettiği gözlemlenebilir cue'lar geçiyor. | Sahte sağlayıcı/privacy regresyon testleri CI'da geçiyor. Önceki gerçek Gemini + izole Gateway okuma testi geçti; iki aşamalı özel planlayıcı sürümünün izole projeye dağıtım ve gerçek model testi henüz yapılmadı. |
-| Gateway NPC read RPC | dnd_get_narrative_context_read_v1 ikinci test migration'ında tanımlı. Boş PostgreSQL 17 veritabanında bootstrap + Gateway migration + sentetik seed ile read-only kabul testleri geçti. | SQL davranışı, GM anahtarı kontrolü, oda/NPC izolasyonu ve yan etkisiz okuma CI'da doğrulandı; gerçek Supabase test projesine henüz uygulanmadı. |
-| Supabase Edge Functions | PR #23/#24 kodu CI'da test edildi; bağlı test projesinde bu iki function henüz deploy edilmedi. | Gerçek HTTP uçları ve Gemini sağlayıcısı bağlantısı henüz doğrulanmadı. |
-| Supabase migration | PR #24 test dalında iki sıralı migration var: 20261222190000_gm_gemini_test_readonly_bootstrap ve 20261222200000_gm_context_readonly_v1. İkisi boş PostgreSQL 17 CI veritabanında baştan sona başarıyla uygulandı. | CI geçişi gerçek Supabase kurulumunun yerine geçmez; kullanıcının izole Free projesinde migration hâlâ uygulanmadı. Bootstrap tam GM Masası şeması değil, test-only read-only uyumluluk katmanıdır. |
-| Auth | S-02 istemcisi oturum yoksa anonim Auth oturumu açıyor. Gemini adapter ve Gateway anonim kullanıcıyı reddediyor; ikisi de allowlist'te gerçek, anonim olmayan kullanıcı bekliyor. | Mevcut varsayılan oturumla bağlantı kurulamaz; gerçek GM oturum/kimlik akışı çözülmeli. Güvenlik kontrolü gevşetilmemeli. |
+| Gemini ↔ Gateway Orchestrator (PR #24) | Interactions API üzerinde stateless `store:false` function-call döngüsü var. Dört salt-okunur Gateway yolunu çağırıyor. GM-özel NPC planlama ayrı, araçsız ve şema doğrulamalı çağrıda; oyuncu anlatısına yalnızca sunucunun ürettiği gözlemlenebilir cue'lar geçiyor. | CI gizlilik/şema testleri geçti. İki aşamalı sürüm izole Supabase test projesine dağıtıldı; gerçek `gemini-3.1-flash-lite` ile dört aracın tamamı birer gerçek function-call ve başarılı Gateway sonucu üretti. Gerçek model yanıtında GM-özel gündem görünmedi. Ayrıntı: §5.B. |
+| Gateway NPC read RPC | `dnd_get_narrative_context_read_v1` test migration'ında tanımlı; izole Supabase test odasında sentetik NPC bağlamı gerçek `get_npc_context` çağrısına döndü. | Gerçek Gemini çağrısında `get_npc_context` başarılı (`ok:true`, 221 ms); özel gündem final yanıta çıkmadı. Veritabanı yan etkisizliği ayrıca SQL öncesi/sonrası snapshot karşılaştırmasıyla kanıtlanmalı. |
+| Supabase Edge Functions | İzole test projesinde `gm-orchestrator` yeni iki aşamalı sürümü deploy edildi; Gateway uç noktası da dört araç çağrısına başarıyla hizmet verdi. | Dört gerçek Gemini function-call → Gateway → function_result → final yanıtı zinciri doğrulandı. Canlı/prod proje veya oda kullanılmadı. |
+| Supabase migration | İki test migration'ı (`20261222190000_gm_gemini_test_readonly_bootstrap`, `20261222200000_gm_context_readonly_v1`) izole test projesinde uygulanmış ve sentetik `GME2E01` odası gerçek Gateway çağrılarıyla kullanılmıştır. | İzole Supabase projesinde gerçek model/Gateway sorguları geçti. Bootstrap tam GM Masası şeması değil, yalnızca test amaçlı read-only uyumluluk katmanıdır. |
+| Auth | İzole testte anonim olmayan kullanıcı + `GM_NARRATOR_TEST_USER_IDS` allowlist'i ile orchestrator kimlik doğrulaması geçti. S-02'nin anonim varsayılan oturum davranışı ayrı bir istemci entegrasyon konusu olarak duruyor. | Test hesabı bağlantısı doğrulandı; uygulamanın gerçek GM oturum akışı çözülmeden auth kapısı gevşetilmeyecek. |
 | GM_UPDATE_V4 | DB'de dnd_apply_gm_update_v4 mevcut; Gemini orchestrator'dan çağrılmıyor. | Anlatı/hafıza/para/envanter yazımı için doğrulayıcı adapter ve read-back bağlantısı eksik. |
 | Envanter | V4 event/operation tabloları mevcut. dnd_get_gm_inventory_delta_v4 cursor/batch durumunu değiştirdiği için salt-okunur araç gibi kullanılamaz. Güvenli snapshot okuyucusu yok. | Gemini'ye güvenli envanter okuma/yazma aracı sunulamaz. |
 | Para | V4 currency_ops işlem yolu mevcut; bakiye doğrudan modele yazdırılmaz. | İşlem adapter'ı, receipt doğrulaması ve read-back test köprüsü eksik. |
@@ -58,7 +58,7 @@ Model yalnızca işlevsel adapter'ı, şeması, yetkisi ve testi hazır araçlar
 
 | Araç ailesi | Modelin görebileceği işlev | Otorite/adapter | Şu an |
 |---|---|---|---|
-| Bağlam | refresh_game_context, search_memory_archive, search_story_archive, get_npc_context | PR #24 Orchestrator → PR #23 GM Context Gateway | Salt-okunur araç döngüsü kodda hazır; izole deploy + migration + gerçek Gemini/DB kabulü bekliyor. |
+| Bağlam | refresh_game_context, search_memory_archive, search_story_archive, get_npc_context | PR #24 Orchestrator → PR #23 GM Context Gateway | Dört aracın tamamı izole Supabase test projesinde gerçek `gemini-3.1-flash-lite` function-call döngüsüyle geçti (§5.B). Salt-okunurdur; mekanik yazma aracı değildir. |
 | Yetenek/beceri | request_ability_check | S-02 permit/receipt | Mevcut dar kapsam; test odası/GM izni ve orchestrator köprüsü gerekli. |
 | Genel zar | request_roll | Sunucu izinli zar servisi | Hazır değil. dnd_roll_dice doğrudan açılmayacak. |
 | Savaş | start_combat, resolve_combat_action, apply_combat_event | Ortak savaşçı motoru + server RNG + DB adapter | DB sözleşmesi ve S-02 izin entegrasyonu bekliyor. |
@@ -103,6 +103,23 @@ Zorunlu testler:
 Önkoşullar: Edge Function secret'ında Gemini API key; non-anonymous ve allowlist'te GM test kullanıcısı; exact CORS origin; iki Edge Function deploy edilmiş; Gateway migration izole test DB'de uygulanmış.
 
 Test istemi, Gemini'ye get_game_context ve search_story_archive araçlarını sunar. Test, yalnızca metinsel "GEMINI_OK" dönmesini değil, Gemini'nin en az bir gerçek functionCall üretmesini; sunucunun bu aracı çalıştırmasını; gerçek Gateway yanıtını function result olarak tekrar modele göndermesini; modelin sonuçtaki belirli kanıtı doğru aktarmasını doğrular.
+
+**23 Aralık 2026 — izole test projesinde gerçek model kabul kaydı**
+
+İki aşamalı NPC planlayıcısı içeren PR #24 sürümü Supabase projesi `hpwgkkmxegevrtfjqkyc` üzerindeki yalnızca sentetik `GME2E01` odasında sınandı. Gerçek model `gemini-3.1-flash-lite`, `store:false` stateless modda çalıştı. Dört araç çağrısının her birinde `function_calls=1`, trace içindeki araç `ok=true` ve Gemini'nin son yanıtı başarılıydı:
+
+| Gerçek araç | Sonuç | Araç süresi | Modelin sonuçta kullandığı kanıt |
+|---|---|---:|---|
+| `search_story_archive` | Başarılı | 375 ms | Bölüm başlığı `Gemini E2E Synthetic Chapter`; geçiş yeri Deneme geçidi |
+| `get_npc_context` | Başarılı | 221 ms | Deneme Kervancısı'nın oyuncuya açık konumu ve gözlemlenebilir durumu |
+| `search_memory_archive` | Başarılı | 1.428 ms | Aktif görev, aktif ipucu ve arşivlenmiş ipucu |
+| `refresh_game_context` | Başarılı | 215 ms | Kampanya, sahne, oyun zamanı, görev, ipucu ve NPC özeti |
+
+Dört gerçek function-call testinin sağlayıcı tarafından raporlanan toplam kullanımı 26.652 token'dır. Ayrı iki-aşamalı NPC gizlilik/doğrulama isteği 3.482 token raporlamıştır. Bunlar model kullanım metrikleridir; fiyatlandırma/ücret tutarı değildir.
+
+Özel NPC planlayıcısı ayrıca gerçek modelle çalıştırıldı. Final oyuncu yanıtında GM-özel gündem, özel bilgi referansları veya gizli neden yer almadı. Davranış yönlendirmesi yalnızca sunucunun izinli enum kodlarından ürettiği gözlemlenebilir cümle biçiminde anlatıya yansıdı.
+
+**Bu kabulün kapsamı:** Gerçek Gemini bağlantısı, dört gerçek salt-okunur Gateway aracı, function-call/function-result roundtrip'i ve oyuncu anlatısında özel NPC gündeminin görünmemesi. **Bu kabul;** DB değişmezliği için öncesi/sonrası snapshot karşılaştırmasını, V4 yazımını, zar/S-02, savaş, büyü, envanter, ekonomi, harita, idempotent write/read-back veya tam oyun E2E senaryosunu doğrulamaz. PR #24 açık/taslak durumundadır; canlı proje veya canlı oyun odasına deploy edilmemiştir.
 
 ### C. Gerçek motorlu tek hikâye senaryosu
 
