@@ -32,6 +32,17 @@ jobs:
         run: psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f s02/tests_v2.sql
       - name: Concurrent requests
         run: node s02/concurrency.cjs
+      - name: S-01 production-schema compatibility
+        run: |
+          set -eu
+          psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -c "CREATE DATABASE s01_compat"
+          COMPAT_DB_URL="postgresql://postgres:postgres@localhost:5432/s01_compat"
+          psql "$COMPAT_DB_URL" -v ON_ERROR_STOP=1 -f s02/fixture.sql
+          psql "$COMPAT_DB_URL" -v ON_ERROR_STOP=1 -f s02/production_s01_compat.sql
+          psql "$COMPAT_DB_URL" -v ON_ERROR_STOP=1 -f s02/supabase/migrations/20261222003924_s02_identity.sql
+          psql "$COMPAT_DB_URL" -v ON_ERROR_STOP=1 -f s02/supabase/migrations/20261222010458_s02_approval_receipts.sql
+          psql "$COMPAT_DB_URL" -v ON_ERROR_STOP=1 -f s02/supabase/migrations/20261222033000_s02_player_visibility_v1.sql
+          psql "$COMPAT_DB_URL" -v ON_ERROR_STOP=1 -f s02/tests_visibility_s01_compat.sql
   local-auth:
     runs-on: ubuntu-latest
     timeout-minutes: 25
