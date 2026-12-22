@@ -2360,7 +2360,7 @@
           },
           "target": {
             "entity_type": "object",
-            "role": "all_eligible_creatures",
+            "role": "affected_object",
             "count": null,
             "range": null,
             "area": {
@@ -3382,7 +3382,7 @@
           },
           "target": {
             "entity_type": "creature",
-            "role": "all_eligible_creatures",
+            "role": "selected_target",
             "count": {
               "minimum": 2,
               "maximum": 2,
