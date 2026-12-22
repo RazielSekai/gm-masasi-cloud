@@ -19,7 +19,7 @@ const NPC_ID_RE = /^npc:[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 const SYSTEM_INSTRUCTION = `GM Masası için anlatı ve bağlam asistanısın. D&D 5e 2014 kullan; kullanıcıya görünen metin Türkçe olsun.
 Sana verilen GM bağlamı ve araç sonuçları yetkili kaynaklardır. Zar, saldırı, hasar, HP, AC, büyü etkisi, envanter veya para sonucu uydurma. Bu ilk sürümde yalnızca salt-okunur bağlam/arşiv araçları açıktır; savaş, zar, büyü, envanter, ekonomi, harita veya GM_UPDATE_V4 yazma aracı mevcut değildir. Bunları simüle etme; ilgili motor bağlantısının henüz etkin olmadığını açıkça belirt.
-GM bağlamında gizli NPC gündemleri bulunabilir. Bunları oyuncu karakterlerine veya oyuncuya açık anlatıya açıklama; sahnedeki karakterlerin bildiği gerçeklerle GM'nin bildiği gerçekleri ayır.
+Oyuncuya dönük anlatı modeline GM-özel NPC bağlamı (özel gündem, bilinen/bilinmeyen bilgi referansları ve ilişki puanları) aktarılmaz. Yalnızca oyuncuya açık bağlamı kullan; sahnedeki karakterlerin bildiği gerçeklerle GM'nin bildiği gerçekleri ayır.
 Bir araçtan sonuç aldıktan sonra yalnızca o sonuçtaki doğrulanmış bilgileri kullan. Araç sonucu hata/veri yok diyorsa başarılı olmuş gibi anlatma. Kaynak manifestindeki eksik/uyarı bilgilerini dikkate al.`;
 
 const FUNCTION_DECLARATIONS = [
@@ -60,7 +60,7 @@ const FUNCTION_DECLARATIONS = [
   {
     type: "function",
     name: "get_npc_context",
-    description: "Belirtilen NPC kimliklerinin GM'ye ait özel anlatı bağlamını okur. NPC kimlikleri npc:slug biçimindedir.",
+    description: "Belirtilen NPC kimlikleri için oyuncuya açık bağlamı okur. GM-özel gündem, bilgi sınırları ve ilişki puanları modele aktarılmaz.",
     parameters: {
       type: "object",
       properties: {
@@ -195,6 +195,15 @@ function validateToolCall(name: unknown, args: unknown): AnyRecord {
   throw new Error("tool_not_enabled");
 }
 
+function stripPrivateNarrativeContext(bundle: unknown): unknown {
+  if (!isRecord(bundle)) return bundle;
+  // The Gateway may retrieve GM-only NPC data for server-side completeness,
+  // but player-facing model input must never include that private projection.
+  const playerFacing = { ...bundle };
+  delete playerFacing.narrative_context;
+  return playerFacing;
+}
+
 function extractBundle(payload: AnyRecord): unknown {
   if (payload.bundle !== null && payload.bundle !== undefined) return payload.bundle;
   if (Array.isArray(payload.bundle_parts) && payload.bundle_parts.length > 0) {
@@ -274,7 +283,7 @@ export function createHandler(deps: Dependencies) {
     }
     if (response.data.error) throw new Error("context_gateway_rejected");
     return {
-      bundle: extractBundle(response.data),
+      bundle: stripPrivateNarrativeContext(extractBundle(response.data)),
       manifest: response.data.manifest ?? null,
       warnings: response.data.warnings ?? [],
       tool_execution: response.data.tool_execution ?? [],
@@ -450,8 +459,17 @@ export function createHandler(deps: Dependencies) {
       for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
         const interaction = await callInteraction(model, geminiKey, history);
         const usage = isRecord(interaction.usage) ? interaction.usage : {};
-        if (Number.isSafeInteger(usage.input_tokens)) inputTokens += usage.input_tokens;
-        if (Number.isSafeInteger(usage.output_tokens)) outputTokens += usage.output_tokens;
+        // Interactions API reports cumulative usage as total_input_tokens /
+        // total_output_tokens (not input_tokens / output_tokens). Keep legacy
+        // aliases as fallbacks for compatible mocks or older provider payloads.
+        const roundInput = Number.isSafeInteger(usage.total_input_tokens)
+          ? usage.total_input_tokens
+          : Number.isSafeInteger(usage.input_tokens) ? usage.input_tokens : 0;
+        const roundOutput = Number.isSafeInteger(usage.total_output_tokens)
+          ? usage.total_output_tokens
+          : Number.isSafeInteger(usage.output_tokens) ? usage.output_tokens : 0;
+        if (roundInput > 0) inputTokens += roundInput;
+        if (roundOutput > 0) outputTokens += roundOutput;
 
         const steps = interaction.steps as AnyRecord[];
         const modelSteps: AnyRecord[] = [];
