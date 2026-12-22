@@ -44,7 +44,7 @@ async function identity(page){
     const playerId=await identity(pp);assert.ok(playerId);assert.notEqual(playerId,gmId);
     await pp.reload();await pp.waitForFunction(()=>!!document.querySelector('#s02-panel'));
     assert.equal(await identity(pp),playerId);
-    const player=await pp.evaluate(()=>JSON.parse(localStorage.getItem('gm_masasi_session_v1')));
+    const playerSession=await pp.evaluate(()=>JSON.parse(localStorage.getItem('gm_masasi_session_v1')));
     // Seed a character through the same authenticated RPC used by the HTML.
     await pp.evaluate(async({api,key})=>{
       const db=window.supabase.createClient(api,key);
@@ -54,7 +54,7 @@ async function identity(page){
       if(error)throw Error(error.message);
     },{api,key});
     await gp.locator('#s02-panel summary').click();
-    await gp.locator('#s02-member').fill(player.memberId);
+    await gp.locator('#s02-member').fill(playerSession.memberId);
     await gp.locator('#s02-review').click();
     await gp.waitForFunction(()=>document.querySelector('#s02-output')?.textContent.includes('Player'));
     await gp.locator('#s02-ranks').fill('{"perception":2}');
