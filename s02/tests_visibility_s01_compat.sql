@@ -110,10 +110,10 @@ begin
 
   -- Source-bound GM archive rows: published party story, A-only story, B-only story.
   insert into public.dnd_messages(room_id,player_id,turn_no,kind,content)
-    values(room_id,null,0,'gm','ARCHIVE_PARTY_FULL_TEXT') returning id into msg_public;
+    values(room_id,null,0,'gm',repeat('ARCHIVE_PARTY_FULL_TEXT_SENTINEL_',20)) returning id into msg_public;
   insert into public.dnd_campaign_journal(room_id,event_key,chapter_key,chapter_title,event_type,title,summary,details,source_message_id,full_text,turn_no,visibility,published_at)
     values(room_id,'archive-party','chapter-one','Chapter One','conversation','Party archive','party','party',msg_public::text,
-      'ARCHIVE_PARTY_FULL_TEXT',0,'party',now()) returning id into archive_public;
+      repeat('ARCHIVE_PARTY_FULL_TEXT_SENTINEL_',20),0,'party',now()) returning id into archive_public;
 
   insert into public.dnd_messages(room_id,player_id,turn_no,kind,content)
     values(room_id,null,0,'gm','ARCHIVE_A_FULL_TEXT') returning id into msg_a;
@@ -236,7 +236,7 @@ begin
      or position('ATLAS_GM_SECRET' in v_control::text)=0
      or position('JOURNAL_SOURCELESS_SECRET' in v_control::text)=0
      or position('Player A' in v_control::text)=0
-     or position('ARCHIVE_PARTY_FULL_TEXT' in v_control::text)>0 then
+     or position(repeat('ARCHIVE_PARTY_FULL_TEXT_SENTINEL_',20) in v_control::text)>0 then
     raise exception 'GM_VISIBILITY_INVENTORY_INCOMPLETE_OR_OVEREXPOSED';
   end if;
   perform pg_temp.fails(format('select public.s02_gm_visibility_content(%L,%L)',code,'INVALID_GM_KEY'));
