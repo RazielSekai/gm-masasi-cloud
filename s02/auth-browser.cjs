@@ -39,7 +39,7 @@ async function identity(page){
     await gp.reload();await gp.waitForFunction(()=>!!document.querySelector('#s02-panel'));
     assert.equal(await identity(gp),gmId);
     stage='GM publication panel';
-    await gp.locator('#s02-panel summary').click();
+    await gp.locator('#s02-panel > summary').click();
     assert.equal(await gp.locator('#s02-publish').isVisible(),true);
     await gp.locator('#s02-publish summary').click();
     await gp.locator('#s02-visibility-load').click();
@@ -59,7 +59,7 @@ async function identity(page){
     assert.equal(await identity(pp),playerId);
     const playerSession=await pp.evaluate(()=>JSON.parse(localStorage.getItem('gm_masasi_session_v1')));
     stage='player publication isolation';
-    await pp.locator('#s02-panel summary').click();
+    await pp.locator('#s02-panel > summary').click();
     assert.equal(await pp.locator('#s02-publish').isVisible(),false);
     const published=await pp.evaluate(async({api,key})=>{
       const db=window.supabase.createClient(api,key);
@@ -78,7 +78,7 @@ async function identity(page){
         p_character:{name:'Player',level:1,abilityScores:{wis:14}}});
       if(error)throw Error(error.message);
     },{api,key});
-    await gp.locator('#s02-panel summary').click();
+    await gp.locator('#s02-panel > summary').click();
     stage='GM review';
     await gp.locator('#s02-member').fill(playerSession.memberId);
     await gp.locator('#s02-review').click();
@@ -97,7 +97,7 @@ async function identity(page){
     await gp.waitForFunction(()=>!!document.querySelector('#s02-permit')?.value);
     const permit=await gp.locator('#s02-permit').inputValue();
     stage='player roll';
-    await pp.locator('#s02-panel summary').click();
+    await pp.locator('#s02-panel > summary').click();
     await pp.locator('#s02-content').fill(content);
     await pp.locator('#s02-ability').selectOption('wis');
     await pp.locator('#s02-permit').fill(permit);
@@ -107,7 +107,7 @@ async function identity(page){
     assert.equal(first.modifier,6);
     stage='reload and recover';
     await pp.reload();await pp.waitForFunction(()=>!!document.querySelector('#s02-panel'));
-    await pp.locator('#s02-panel summary').click();
+    await pp.locator('#s02-panel > summary').click();
     await pp.locator('#s02-recover').click();
     await pp.waitForFunction(()=>!!document.querySelector('#s02-permit')?.value);
     await pp.locator('#s02-content').fill(content);
