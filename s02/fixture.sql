@@ -232,7 +232,7 @@ BEGIN
     'journal', v_journal
   );
 END;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION gm_private.project_public_state_v1(p_memory jsonb)
@@ -406,7 +406,7 @@ BEGIN
     ) END
   );
 END;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.dnd_get_player_snapshot_v1(p_room_code text, p_invite_key text)
@@ -438,7 +438,7 @@ BEGIN
 
   RETURN jsonb_set(v_snapshot, '{room}', v_room, true);
 END;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.dnd_get_journal_archive(p_room_code text, p_invite_key text, p_source_message_id text)
@@ -476,7 +476,7 @@ BEGIN
 
   RETURN v_result;
 END;
-$function$
+$function$;
 
 
 -- Exact production room and player write entry points used by S-02 identity.
@@ -519,7 +519,7 @@ begin
     'role', 'player'
   );
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.dnd_join_room(p_room_code text, p_invite_key text, p_display_name text)
@@ -554,7 +554,7 @@ begin
 
   return jsonb_build_object('room_id', v_room_id, 'member_id', v_member_id, 'role', 'player');
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.dnd_submit_chat(p_room_code text, p_invite_key text, p_member_id uuid, p_content text)
@@ -600,7 +600,7 @@ begin
 
   return jsonb_build_object('ok', true, 'turn_no', v_room.turn_no);
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.dnd_submit_action(p_room_code text, p_invite_key text, p_member_id uuid, p_content text)
@@ -634,7 +634,7 @@ begin
 
   return jsonb_build_object('ok', true, 'turn_no', v_room.turn_no);
 end;
-$function$
+$function$;
 
 
 -- Test-only stand-ins for non-visibility mechanics. Their signatures match production;
