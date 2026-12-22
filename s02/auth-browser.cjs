@@ -14,8 +14,8 @@ function watch(page,label='Browser'){
   page.on('console',msg=>{if(msg.type()==='error')console.error(label+' console error:',msg.text());});
   page.on('pageerror',error=>console.error(label+' page error:',error.stack||error.message));
   page.on('response',async response=>{
-    if(/\/rest\/v1\/rpc\/s02_join$/.test(response.url())){
-      console.log(label+' s02_join response:',response.status(),(await response.text().catch(()=>'' )).slice(0,1200));
+    if(/\/rest\/v1\/rpc\/(s02_join|s02_roll_story_request|s02_authorize_story_request)$/.test(response.url())){
+      console.log(label+' '+response.url().split('/').pop()+' response:',response.status(),(await response.text().catch(()=>'' )).slice(0,1800));
     }
   });
 }
@@ -246,6 +246,16 @@ async function waitForRoomSession(page,label){
     const requestedAria=await pp.locator('[data-roll-ability="wis"]').first().getAttribute('aria-label');
     assert.match(requestedAria,/AKIL.*15/);
     await pp.locator('[data-roll-ability="wis"]').first().click();
+    await pp.waitForTimeout(1200);
+    console.log('Player one-click immediate diagnostics:',JSON.stringify(await pp.evaluate(()=>({
+      toast:document.querySelector('#toast')?.textContent||'',
+      status:document.querySelector('#s02-auto-roll-status')?.textContent||'',
+      output:document.querySelector('#s02-output')?.textContent||'',
+      requestedButton:{
+        disabled:document.querySelector('[data-roll-ability="wis"]')?.disabled,
+        aria:document.querySelector('[data-roll-ability="wis"]')?.getAttribute('aria-label')
+      }
+    }))));
     await pp.waitForFunction(()=>document.querySelector('#s02-output')?.textContent.includes('"total"'),null,{timeout:15000});
     const first=JSON.parse(await pp.locator('#s02-output').innerText());
     assert.match(await pp.locator('#s02-auto-roll-status').innerText(),/Zar kaydedildi ve Oyun Yöneticisine iletildi/);
