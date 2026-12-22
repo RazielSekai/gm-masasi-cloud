@@ -653,6 +653,71 @@ end;
 $function$;
 
 
+-- Exact production GM-memory read RPC (read-only definition copied on 2026-12-22).
+create or replace function public.dnd_get_gm_memory_v1(p_room_code text,p_gm_key text)
+returns jsonb
+language plpgsql
+security definer
+set search_path to 'pg_catalog','public'
+as $function$
+declare
+  v_room public.dnd_rooms%rowtype;
+  v_revision integer:=0;
+begin
+  select * into v_room
+  from public.dnd_rooms
+  where room_code=upper(btrim(p_room_code))
+    and gm_key=btrim(p_gm_key);
+
+  if v_room.id is null then
+    raise exception 'GM hafizasi icin oda veya GM anahtari hatali.';
+  end if;
+
+  if coalesce(v_room.gm_memory->>'revision','') ~ '^[0-9]+
+-- the visibility suite does not claim to verify inventory, HP/XP, library-key or memory-shadow logic.
+create function public.dnd_save_character_v4(
+  p_room_code text,p_invite_key text,p_member_id uuid,p_character jsonb
+) returns boolean
+language plpgsql security definer set search_path=public,pg_temp as $$
+declare v_room_id uuid;
+begin
+  select id into v_room_id from public.dnd_rooms
+   where room_code=upper(trim(p_room_code)) and invite_key=trim(p_invite_key);
+  if v_room_id is null then raise exception 'Oda'; end if;
+  update public.dnd_players set character=p_character
+   where id=p_member_id and room_id=v_room_id and role='player';
+  if not found then raise exception 'Oyuncu'; end if;
+  return true;
+end $$;
+
+create function public.dnd_get_character_library(p_library_key text)
+returns jsonb language sql security definer set search_path=pg_catalog
+as $$ select '[]'::jsonb $$;
+create function public.dnd_save_character_library(p_library_key text,p_characters jsonb)
+returns jsonb language sql security definer set search_path=pg_catalog
+as $$ select p_characters $$;
+create function public.dnd_update_quick_stats(
+  p_room_code text,p_invite_key text,p_member_id uuid,p_hp integer,p_xp integer
+) returns jsonb language sql security definer set search_path=pg_catalog
+as $$ select '{}'::jsonb $$;
+create function public.dnd_record_memory_shadow_v1(
+  text,text,uuid,integer,integer,jsonb,jsonb,jsonb,jsonb,jsonb,text
+) returns jsonb language sql security definer set search_path=pg_catalog
+as $$ select '{}'::jsonb $$;
+ then
+    v_revision:=(v_room.gm_memory->>'revision')::integer;
+  end if;
+
+  return jsonb_build_object(
+    'room_id',v_room.id,
+    'room_code',v_room.room_code,
+    'turn_no',v_room.turn_no,
+    'memory_revision',v_revision,
+    'gm_memory',coalesce(v_room.gm_memory,'{}'::jsonb)
+  );
+end;
+$function$;
+
 -- Test-only stand-ins for non-visibility mechanics. Their signatures match production;
 -- the visibility suite does not claim to verify inventory, HP/XP, library-key or memory-shadow logic.
 create function public.dnd_save_character_v4(
