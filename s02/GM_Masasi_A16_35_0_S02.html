@@ -9704,7 +9704,10 @@ DİĞER: spell_ops ve engine_events.combat/map boş; zarları tekrarlama. Her ya
       const profileDetailsMax=agendaMax>=150?420:220;
       const current=npc.current_state&&typeof npc.current_state==='object'?npc.current_state:{};
       const currentFacts=Array.isArray(current.facts)?current.facts:[];
-      return {...npc,
+      const npcForHandoff={...npc};
+      // Unknown fact references are never part of the GM handoff; the engine must not be primed with secrets the NPC has not learned.
+      delete npcForHandoff['unaware_'+'fact_refs'];
+      return {...npcForHandoff,
         profile:{...profile,summary:compactText(summary,agendaMax>=150?220:160),details:compactText(details,profileDetailsMax),status:compactText(status,70),quotes:quotes.slice(0,agendaMax>=150?1:0).map(q=>compactText(q,agendaMax>=150?150:0))},
         // Verified active GM-memory facts are high-priority knowledge, not expendable profile detail.
         // Preserve every fact verbatim in all budget modes; compact secondary profile fields instead.
