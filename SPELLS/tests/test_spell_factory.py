@@ -77,7 +77,8 @@ class SpellFactoryTests(unittest.TestCase):
         self.assertNotIn(already_done, {row["id"] for row in pack["items"]})
 
     def test_level_one_workpack_keeps_feature_access_outside_canonical_access(self):
-        _, prompt, pack = spell_factory.prepare_workpack(self.root, 1, 25)
+        _, prompt_path, pack = spell_factory.prepare_workpack(self.root, 1, 25)
+        prompt = prompt_path.read_text(encoding="utf-8")
 
         self.assertEqual(pack["access_audit_reference"]["branch"], "research/level-01-access-audit")
         self.assertEqual(pack["access_audit_reference"]["proposal_status"], "research_audit_not_canonical_access_records")
