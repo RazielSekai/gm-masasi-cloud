@@ -142,7 +142,44 @@
             }
           }
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "supported_class_ids": {
+                "contains": {
+                  "const": "Artificer"
+                }
+              }
+            },
+            "required": [
+              "supported_class_ids"
+            ]
+          },
+          "then": {
+            "properties": {
+              "class_scope_exceptions": {
+                "contains": {
+                  "type": "object",
+                  "required": [
+                    "class_id",
+                    "status"
+                  ],
+                  "properties": {
+                    "class_id": {
+                      "const": "Artificer"
+                    },
+                    "status": {
+                      "const": "outside_srd_5_1"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
     },
     "sourceRef": {
       "type": "object",
@@ -202,7 +239,28 @@
           "type": "string",
           "minLength": 1
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "book": {
+                "const": "Tasha's Cauldron of Everything (2020)"
+              }
+            },
+            "required": [
+              "book"
+            ]
+          },
+          "then": {
+            "properties": {
+              "content_scope": {
+                "const": "outside_srd_5_1"
+              }
+            }
+          }
+        }
+      ]
     },
     "owner": {
       "type": "object",
@@ -1275,6 +1333,36 @@
                         "const": true
                       }
                     }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "owner": {
+                "properties": {
+                  "scope": {
+                    "const": "race"
+                  }
+                },
+                "required": [
+                  "scope"
+                ]
+              }
+            },
+            "required": [
+              "owner"
+            ]
+          },
+          "then": {
+            "properties": {
+              "acquisition": {
+                "properties": {
+                  "type": {
+                    "const": "character_creation"
                   }
                 }
               }
