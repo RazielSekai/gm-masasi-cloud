@@ -197,11 +197,11 @@ assert "additional_known_spell" in additional["access"]["behaviors"]
 assert additional["access"]["accounting"]["counts_toward_known_limit"] is False
 assert additional["spell_class_identity"]["class_id"] == "Ranger"
 
-# Artificer must remain a non-SRD 2014 extension, never a disguised core-class alias.
-scope_exception = schema["$defs"]["catalogueScope"]["properties"]["class_scope_exceptions"]
-assert "Artificer" in schema["$defs"]["classId"]["enum"]
-assert "Wizard" in schema["$defs"]["classId"]["enum"]
-assert len(scope_exception["items"]["properties"]["reason"]["type"]) if isinstance(scope_exception["items"]["properties"]["reason"]["type"], list) else True
+# Artificer must remain a distinct 2014 class/list identity outside SRD 5.1.
+assert schema["$defs"]["classId"]["enum"].count("Artificer") == 1
+assert schema["$defs"]["classId"]["enum"].count("Wizard") == 1
+artificer_feature = by_id["feat.artificer_initiate_2014"]
+assert all(source["content_scope"] == "outside_srd_5_1" for source in artificer_feature["sources"])
 
 # The prior protection lock must still match the exact accepted spell schema and 43 records.
 protected = lock["protected_git_blob_sha1"]
