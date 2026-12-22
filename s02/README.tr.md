@@ -29,11 +29,12 @@ Kayıp yanıt için oyuncu kendi zarlarını getirip aynı izinle tekrar deneyeb
 Eski üyelikler GM'nin ürettiği tek kullanımlık taşıma anahtarıyla taşınır.
 Anahtarı vermeden önce oyuncunun kimliğini doğrulayın.
 
-GM panelindeki **Külliyat ve Günlük yayınlama** alanı, görünürlük envanterini
-GM anahtarıyla sunucu RPC'sinden yükler. Her Atlas/Günlük kaydı gizli, partiye
-açık veya tek oyuncuya özel olarak ayarlanabilir. Dünya özeti ayrı yayımlanır;
-ham `world_state` oyuncu snapshot'ına aktarılmaz. Oyuncu oturumunda bu panel
-gösterilmez. Arşivin tam metni yayınlama envanterinden dönmez.
+GM panelindeki **Sohbet ve anlatı / Külliyat / Günlük yayınlama** alanı,
+görünürlük envanterini GM anahtarıyla sunucu RPC'sinden yükler. Mesaj, Atlas
+ve Günlük kayıtları gizli, partiye açık veya tek oyuncuya özel ayarlanabilir.
+Mesaj kartları en fazla 240 karakterlik önizleme taşır; tam arşiv metni bu
+envanterden dönmez. Dünya özeti ayrı yayımlanır; ham `world_state` oyuncu
+snapshot'ına aktarılmaz. Oyuncu oturumunda bu panel gösterilmez.
 
 ## Doğrulama ve sınırlar
 
