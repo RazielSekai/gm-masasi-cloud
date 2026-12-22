@@ -82,7 +82,7 @@ test("Interactions API function-call round trip returns real-shaped archive resu
           { type: "thought", signature: "OPAQUE_THOUGHT_SIGNATURE" },
           { type: "function_call", id: "call-story-1", name: "search_story_archive", arguments: { query: "Arven bakır jeton", limit: 4 }, status: "waiting" },
         ],
-        usage: { total_input_tokens: 100, total_output_tokens: 8, total_tokens: 108 },
+        usage: { total_input_tokens: 100, total_output_tokens: 8, total_thought_tokens: 4, total_tokens: 112 },
       },
       {
         status: "completed",
@@ -90,7 +90,7 @@ test("Interactions API function-call round trip returns real-shaped archive resu
           { type: "function_result", call_id: "call-story-1", name: "search_story_archive", result: [{ type: "text", text: "{\"ok\":true}" }] },
           { type: "model_output", status: "done", content: [{ type: "text", text: "Arşivdeki kayda göre Arven'in jetonu kuzey kervanıyla bağlantılı." }] },
         ],
-        usage: { total_input_tokens: 120, total_output_tokens: 20, total_tokens: 140 },
+        usage: { total_input_tokens: 120, total_output_tokens: 20, total_thought_tokens: 6, total_tokens: 146 },
       },
     ],
   });
@@ -100,7 +100,7 @@ test("Interactions API function-call round trip returns real-shaped archive resu
   assert.equal(body.ok, true);
   assert.equal(body.function_calls, 1);
   assert.equal(body.provider_state, "stateless");
-  assert.deepEqual(body.usage, { input_tokens: 220, output_tokens: 28, total_tokens: 248 });
+  assert.deepEqual(body.usage, { input_tokens: 220, output_tokens: 28, thought_tokens: 10, total_tokens: 258 });
   assert.match(body.text, /kuzey kervanıyla/);
 
   const gatewayCalls = calls.filter(x => x.url.includes("/functions/v1/gm-context"));
