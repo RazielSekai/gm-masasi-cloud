@@ -1833,8 +1833,8 @@
           "effect_id": "faerie_fire_advantage",
           "kind": "advantage",
           "trigger": {
-            "event_type": "attack_resolved",
-            "actor_role": "attacker",
+            "event_type": "spell_cast",
+            "actor_role": "caster",
             "activation": "automatic",
             "conditions": {
               "attack_outcome": null,
@@ -1845,10 +1845,10 @@
               "check_kind": null,
               "use_count": null
             },
-            "armed_by_effect_id": "faerie_fire_outline",
+            "armed_by_effect_id": null,
             "expires_on": null,
             "consume_on_trigger": false,
-            "display_text": "Kaynak kuralındaki olay gerçekleştiğinde etki çözülür."
+            "display_text": "Büyü kullanıldığında hedeflere saldırı avantajı sağlayan işaretleme uygulanır."
           },
           "target": {
             "entity_type": "creature",
