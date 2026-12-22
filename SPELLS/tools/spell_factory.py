@@ -174,7 +174,7 @@ def prepare_workpack(root: Path, level: int | None, size: int, output: Path | No
         "source_boundary": source_boundary,
         "schema_path": "SPELLS/schema/spell.schema.1.2.0.json",
         "access_registry_path": "SPELLS/access-features.json",
-        "inventory_version": inventory.get("translation_version", "unknown"),
+        "inventory_version": f"{inventory.get('translation_source', 'translation')} {inventory.get('translation_version', 'unknown')}",
         "inventory_sha256": hashlib.sha256(paths["inventory"].read_bytes()).hexdigest(),
         "excluded_canonical_count": len(done),
         "excluded_reserved_count": len(reserved),
@@ -261,6 +261,9 @@ def validate_batch(root: Path, batch_path: Path, strict: bool = False) -> dict[s
     seen: set[str] = set()
 
     for index, spell in enumerate(spells):
+        if not isinstance(spell, dict):
+            errors.append(f"item[{index}]: spell record must be an object")
+            continue
         label = spell.get("id", f"item[{index}]")
         for err in validator.iter_errors(spell):
             pointer = "/" + "/".join(str(part) for part in err.absolute_path)
@@ -315,7 +318,7 @@ def validate_batch(root: Path, batch_path: Path, strict: bool = False) -> dict[s
                 errors.append(f"{spell_id}: primary_rule page differs from inventory")
         if not translation:
             errors.append(f"{spell_id}: translation_reference source missing")
-        elif translation.get("source_version") != inventory.get("translation_version"):
+        elif translation.get("source_version") != f"5eTürkçe {inventory.get('translation_version')}":
             errors.append(f"{spell_id}: translation version differs from inventory")
 
         for source_row in sources:
