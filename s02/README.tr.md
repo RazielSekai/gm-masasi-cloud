@@ -14,6 +14,7 @@ yalnızca localhost üzerinden sunun. Anonim Auth açık olmalıdır.
 - `fixture.sql`, `tests_v2.sql`, `tests_visibility_v1.sql`, `concurrency.cjs`, `auth-browser.cjs` sentetik/yerel testler
 - `production_s01_compat.sql` ve `tests_visibility_s01_compat.sql`: canlı S-01'den alınan beş temel tablonun kısıtları ile gerçek `get_snapshot_base_v1` / `project_public_state_v1` fonksiyon gövdelerini kullanan, verisiz uyumluluk testi
 - `s02_gm_visibility_content` GM RPC'si ve paneldeki **Külliyat ve Günlük yayınlama** alanı: gizli/parti/oyuncu özel görünürlüğü ve ayrı oyuncu dünya özeti yayını
+- `s02_gm_visibility_content` GM RPC'si ve paneldeki **Külliyat ve Günlük yayınlama** alanı: gizli/parti/oyuncu özel görünürlüğü ve ayrı oyuncu dünya özeti yayını
 - `VISIBILITY_CONTRACT.md` oyuncu görünürlük kuralları ve eski kayıt politikası
 - `.github/workflows/s02-ci.yml` izole PostgreSQL ve yerel Supabase testleri
 
