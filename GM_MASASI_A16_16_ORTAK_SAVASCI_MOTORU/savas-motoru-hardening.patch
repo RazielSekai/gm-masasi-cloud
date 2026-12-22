@@ -1,0 +1,521 @@
+From 7a1718ce857bfd9b4cef04524bc3ddb726fe9e8d Mon Sep 17 00:00:00 2001
+From: Claude <claude@local>
+Date: Tue, 22 Dec 2026 06:28:52 +0000
+Subject: [PATCH] fix(combat): harden turn engine v0 (death saves,
+ concentration queue, conditions, validation)
+
+---
+ GM_SAVAS_MOTORU_0/DEVIR_RAPORU_HARDENING.md |  23 ++
+ GM_SAVAS_MOTORU_0/INCELEME_VE_DURUM.md      |   2 +-
+ GM_SAVAS_MOTORU_0/combat-turn-engine.js     | 288 +++++++++++++-------
+ GM_SAVAS_MOTORU_0/combat.test.js            | 120 ++++++--
+ 4 files changed, 308 insertions(+), 125 deletions(-)
+ create mode 100644 GM_SAVAS_MOTORU_0/DEVIR_RAPORU_HARDENING.md
+
+diff --git a/GM_SAVAS_MOTORU_0/DEVIR_RAPORU_HARDENING.md b/GM_SAVAS_MOTORU_0/DEVIR_RAPORU_HARDENING.md
+new file mode 100644
+index 0000000..5e392e9
+--- /dev/null
++++ b/GM_SAVAS_MOTORU_0/DEVIR_RAPORU_HARDENING.md
+@@ -0,0 +1,23 @@
++# Savaş Motoru 0: mekanik sağlamlaştırma devir raporu
++
++**Teslim durumu:** GitHub'a yazılamadı (bu ortamda bağlantı yok). Dal yalnızca yereldir; PR açılmadı, main'e merge yok. Temel olarak depodaki `32137bf` değil, eldeki v0 kopyası alındı; depo klasörüyle birebir aynı olduğu doğrulanmadı.
++
++## Düzeltilenler
++- 0 Can ile ölüm ayrıldı (`status()`: conscious, unconscious, dying, stable, dead, removed).
++- Bitiş politikası (proje kuralı): düşman kalmazsa parti; ayakta ya da ölüm kurtarması süren parti üyesi kalmazsa düşman kazanır.
++- Ölüm kurtarmaları: dengelenince ve iyileşince sayaç sıfırlanır; kendi turunda düşen o tur zar atmaz.
++- Konsantrasyon: kuyruk, olay kimliği, hasardan DC; etkisizleşince veya ölünce bozulur.
++- Durumlar eylem/hareketi engeller; yerde sürünme ve ayağa kalkma.
++- Girdi, durum, zar ve kimlik doğrulaması; reddedilen eylem state değiştirmez.
++
++## Arayüz değişikliği (geriye uyumsuz)
++`createCombat({ roll, verifyAuth })` → `startCombat(liste)`, `act(durum, niyet, auth)`, `chooseNpcAction(durum, id)`. Yeni GM işlemleri: `damage`, `heal`, `remove`, `ruling`.
++
++## Açık karar
++0 Can'da hasarın tamamını geçici Can emerse başarısızlık sayılıp sayılmayacağından emin değilim; motor varsaymıyor, `ruling` ile GM hükmü bekliyor. Kural metniyle teyit edilmeli.
++
++## Eksikler
++Korkmuş/cezbedilmiş (kaynak ve görüş modeli yok), sağır, bitkinlik etkileri; durum süreleri; STR/DEX kurtarmaları; tepki, bonus eylem, fırsat saldırısı; yol engeli (hareket yalnızca mesafeyle); büyü, sınıf özellikleri, kalıcılık, gerçek oturum, ekranlar; oyuncunun kendi inisiyatif zarı. `verifyAuth` sunucuda gerçek oturuma bağlanmadıkça güvenlik sağlamaz. Durum nesnesi istemciden alınmamalı.
++
++## Dosyalar
++`combat-turn-engine.js`, `combat.test.js`, `INCELEME_VE_DURUM.md`, bu rapor. `combatant-engine.v1.js` değişmedi. Test: `node --test`.
+diff --git a/GM_SAVAS_MOTORU_0/INCELEME_VE_DURUM.md b/GM_SAVAS_MOTORU_0/INCELEME_VE_DURUM.md
+index 871cbbe..2aa5a8a 100644
+--- a/GM_SAVAS_MOTORU_0/INCELEME_VE_DURUM.md
++++ b/GM_SAVAS_MOTORU_0/INCELEME_VE_DURUM.md
+@@ -13,7 +13,7 @@ Kurallar istemciye ve dış GM'e dağılmış: oyuncu istemcisi (silah saldırı
+ 5. `deathSave` adlı bir yapı bulunamadı (ada dayalı tarama).
+ 
+ ## A16.16
+-Kullanılabilir: hasar/direnç hesabı (yeni çözümleyici bunu kullanıyor), durum/süre, idempotency. Yetersiz: saldırı zarı, inisiyatif, eylem ekonomisi, ölüm kurtarması, taktik yok. **Uygulamaya bağlı değil**, SQL'i dağıtılamaz. Not: A16.16 testleri 330776'yı bellek içi örnek oda kodu olarak kullanıyor; canlıya bağlantı olmadı, ama değiştirilmeli.
++Kullanılabilir: hasar/direnç hesabı (yeni çözümleyici bunu kullanıyor), durum/süre, idempotency. Yetersiz: saldırı zarı, inisiyatif, eylem ekonomisi, ölüm kurtarması, taktik yok. **Uygulamaya bağlı değil**, SQL'i dağıtılamaz.
+ 
+ ## Hedef mimari ve plan
+ İstemci yalnızca niyet gönderir → sunucu yetki + sıra denetler → sunucuda zar → `act()` → durum ve günlük tek transaction'da → anlatı motoru yalnızca günlüğü anlatır.
+diff --git a/GM_SAVAS_MOTORU_0/combat-turn-engine.js b/GM_SAVAS_MOTORU_0/combat-turn-engine.js
+index 477f2fe..0988705 100644
+--- a/GM_SAVAS_MOTORU_0/combat-turn-engine.js
++++ b/GM_SAVAS_MOTORU_0/combat-turn-engine.js
+@@ -4,117 +4,215 @@ const E = require('./combatant-engine.v1.js');
+ const clone = x => JSON.parse(JSON.stringify(x));
+ const dist = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) * 5;
+ const mod = v => Math.floor((v - 10) / 2);
+-const up = c => c.hp > 0 && !c.dead;
++const up = c => c.hp > 0 && !c.dead && !c.removed;
+ const fresh = c => ({ action: true, bonus: true, reaction: true, move: c.speed });
+ 
+-function startCombat(list, roll) {
+-  const actors = {};
+-  for (const c of clone(list)) actors[c.id] = Object.assign({ temp: 0, conditions: [], saves: { s: 0, f: 0 } }, c, { turn: fresh(c), init: roll(20) + mod(c.abilities.dex) });
+-  const order = Object.values(actors).sort((a, b) => b.init - a.init || b.abilities.dex - a.abilities.dex || a.id.localeCompare(b.id)).map(c => c.id);
+-  return { round: 1, i: 0, order, actors, done: [], pending: null, winner: null };
++const INCAP = ['incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious'];
++const IMMOBILE = ['grappled', 'restrained', 'paralyzed', 'petrified', 'stunned', 'unconscious', 'surprised'];
++const has = (c, ...k) => k.some(x => c.conditions.includes(x));
++const incap = c => c.hp === 0 || has(c, ...INCAP);
++const status = c => c.removed ? 'removed' : c.dead ? 'dead' : c.hp > 0 ? (has(c, 'unconscious') ? 'unconscious' : 'conscious') : c.stable ? 'stable' : 'dying';
++const present = c => !c.dead && !c.removed;
++const int = (v, lo, hi = 1e6) => Number.isInteger(v) && v >= lo && v <= hi;
++const str = v => typeof v === 'string' && v.trim() !== '' && v !== '__proto__';
++const KEYS = ['id', 'actorId', 'type', 'targetId', 'attackId', 'to', 'targets', 'amount', 'fail'];
++class Reject extends Error {}
++
++function checkActor(c) {
++  if (!c || !str(c.id) || !str(c.name) || !['party', 'enemy'].includes(c.side) || !int(c.maxHp, 1) || !int(c.hp, 0, c.maxHp) || !int(c.ac, 0, 40) || !int(c.speed, 0) || !int(c.x, -1e4, 1e4) || !int(c.y, -1e4, 1e4)
++    || !c.abilities || !int(c.abilities.dex, 1, 30) || !int(c.abilities.con, 1, 30) || !int(c.temp ?? 0, 0) || !Array.isArray(c.conditions ?? []) || !(c.conditions ?? []).every(k => k === 'surprised' || E.CONDITION_IDS.includes(k))
++    || !Array.isArray(c.attacks) || !c.attacks.every(w => w && str(w.id) && int(w.toHit, -20, 40) && Array.isArray(w.dice) && int(w.dice[0], 0, 100) && int(w.dice[1], 2, 100) && int(w.range, 0) && str(w.type))) throw new Reject('GECERSIZ_SAVASCI');
++}
++function checkState(s) {
++  if (!s || !s.actors || !Array.isArray(s.order) || !s.order.length || new Set(s.order).size !== s.order.length || Object.keys(s.actors).length !== s.order.length
++    || !s.order.every(id => Object.hasOwn(s.actors, id) && s.actors[id].id === id) || !int(s.i, 0, s.order.length - 1) || !int(s.round, 1) || !Array.isArray(s.done) || !Array.isArray(s.pending)) throw new Reject('GECERSIZ_DURUM');
++  Object.values(s.actors).forEach(checkActor);
++}
++// Proje politikası (2014 kuralı değil): ölüm kurtarması süren parti üyesi varken savaş kendiliğinden bitmez.
++function settle(s) {
++  const all = Object.values(s.actors);
++  for (const c of all) if (incap(c) || !present(c)) { c.concentrating = null; s.pending = s.pending.filter(p => p.kind !== 'concentration' || p.actorId !== c.id); }
++  if (s.winner) return;
++  const enemy = all.some(c => c.side === 'enemy' && present(c) && c.hp > 0);
++  const party = all.some(c => c.side === 'party' && present(c) && (c.hp > 0 || !c.stable));
++  if (!enemy || !party) { s.winner = enemy ? 'enemy' : party ? 'party' : 'none'; s.pending = []; }
+ }
+ 
+-function damage(s, t, amount, type, crit, roll, log) {
+-  const res = E.resolveIncomingDamageWithDefense({ resistances: t.resist || [], immunities: t.immune || [], vulnerabilities: t.vuln || [], allDamageResistance: false }, [{ type, amount }]).total;
+-  const soak = Math.min(t.temp, res), rest = res - soak, before = t.hp;
+-  t.temp -= soak;
+-  log.push(`${t.name}: ${amount} ${type} → ${res} hasar (direnç/bağışıklık/zaafiyet), geçici Can ${soak}.`);
+-  if (!res) return;
+-  if (before === 0) {
+-    if (rest >= t.maxHp) t.dead = true; else if (rest) { t.saves.f += crit ? 2 : 1; t.stable = false; if (t.saves.f >= 3) t.dead = true; }
+-    return;
++// roll ve verifyAuth sunucuda enjekte edilir; istemciden gelen zar/rol kabul edilmez.
++function createCombat({ roll, verifyAuth }) {
++  if (typeof roll !== 'function' || typeof verifyAuth !== 'function') throw new Error('roll ve verifyAuth zorunlu');
++  const die = n => { const v = roll(n); if (!int(v, 1, n)) throw new Reject('ZAR_GECERSIZ'); return v; };
++
++  function startCombat(list) {
++    if (!Array.isArray(list) || !list.length) throw new Reject('BOS_SAVAS');
++    const actors = {};
++    for (const raw of clone(list)) {
++      checkActor(raw);
++      if (Object.hasOwn(actors, raw.id)) throw new Reject('YINELENEN_KIMLIK');
++      const c = Object.assign({ temp: 0, conditions: [] }, raw, { saves: { s: 0, f: 0 } });
++      actors[c.id] = Object.assign(c, { turn: fresh(c), init: die(20) + mod(c.abilities.dex) });
++    }
++    const order = Object.values(actors).sort((a, b) => b.init - a.init || b.abilities.dex - a.abilities.dex || a.id.localeCompare(b.id)).map(c => c.id);
++    const s = { round: 1, i: 0, order, actors, done: [], pending: [], winner: null };
++    settle(s);
++    return s;
++  }
++
++  function damage(s, t, amount, type, crit, log, eventId) {
++    const res = E.resolveIncomingDamageWithDefense({ resistances: t.resist || [], immunities: t.immune || [], vulnerabilities: t.vuln || [], allDamageResistance: has(t, 'petrified') }, [{ type, amount }]).total;
++    const soak = Math.min(t.temp, res), rest = res - soak, before = t.hp;
++    t.temp -= soak;
++    log.push(`${t.name}: ${amount} ${type} → ${res} hasar, geçici Can ${soak}.`);
++    if (!res) return;
++    const fail = () => { t.stable = false; t.saves.f += crit ? 2 : 1; if (t.saves.f >= 3) t.dead = true; };
++    if (before === 0) {
++      if (rest >= t.maxHp) t.dead = true;
++      else if (rest) fail();
++      else s.pending.push({ kind: 'temp_ruling', actorId: t.id, eventId, crit });
++      return;
++    }
++    t.hp = Math.max(0, before - rest);
++    if (!t.hp) {
++      if (t.side !== 'party' || rest - before >= t.maxHp) t.dead = true;
++      else { t.saves = { s: 0, f: 0 }; t.stable = false; if (!has(t, 'prone')) t.conditions.push('prone'); if (s.order[s.i] === t.id) t.saved = true; }
++      log.push(`${t.name} ${t.dead ? 'öldü' : 'bilinçsiz'}.`);
++    } else if (t.concentrating) s.pending.push({ kind: 'concentration', actorId: t.id, eventId, damage: res, dc: Math.max(10, Math.floor(res / 2)) });
+   }
+-  t.hp = Math.max(0, before - rest);
+-  if (!t.hp) {
+-    t.concentrating = null;
+-    if (t.side !== 'party' || rest - before >= t.maxHp) t.dead = true;
+-    log.push(`${t.name} ${t.dead ? 'öldü' : 'bilinçsiz; ölüm kurtarmaları başlar'}.`);
+-  } else if (t.concentrating) s.pending = { actorId: t.id, dc: Math.max(10, Math.floor(res / 2)) };
+-}
+ 
+-function act(state, a, auth, roll) {
+-  const no = code => ({ ok: false, code, state, log: [] });
+-  if (state.winner) return no('SAVAS_BITTI');
+-  if (!a.id) return no('KIMLIK_GEREKLI');
+-  if (state.done.includes(a.id)) return no('TEKRAR');
+-  const s = clone(state), me = s.actors[a.actorId], log = [];
+-  if (!me) return no('AKTOR_YOK');
+-  if (auth.role !== 'gm' && (auth.actorId !== me.id || me.side !== 'party')) return no('YETKISIZ');
+-  if (s.pending) {
+-    if (a.type !== 'concentration_save' || me.id !== s.pending.actorId) return no('ONCE_KONSANTRASYON');
+-    const total = roll(20) + mod(me.abilities.con) + (me.conSaveProf || 0);
+-    log.push(`${me.name} konsantrasyon: ${total} / DC ${s.pending.dc}.`);
+-    if (total < s.pending.dc) me.concentrating = null;
+-    s.pending = null;
+-  } else {
+-    if (s.order[s.i] !== me.id) return no('SIRA_SENDE_DEGIL');
+-    const dying = me.side === 'party' && me.hp === 0 && !me.dead && !me.stable;
+-    if (dying && !me.saved && a.type !== 'death_save') return no('ONCE_OLUM_KURTARMASI');
+-    if (!up(me) && !['death_save', 'end_turn'].includes(a.type)) return no('EYLEM_YAPAMAZ');
+-    if (a.type === 'attack') {
+-      const t = s.actors[a.targetId], w = (me.attacks || []).find(x => x.id === a.attackId);
+-      if (!me.turn.action) return no('EYLEM_HARCANDI');
+-      if (!t || t.dead || t.side === me.side || !w) return no('GECERSIZ_HEDEF');
+-      const d = dist(me, t);
+-      if (d > (w.long || w.range)) return no('MENZIL_DISI');
+-      const down = t.hp === 0, has = (c, k) => c.conditions.includes(k);
+-      const adv = !!(down || has(t, 'restrained') || has(t, 'stunned') || has(t, 'paralyzed') || (has(t, 'prone') && d <= 5));
+-      const dis = !!(t.dodging || d > w.range || has(me, 'poisoned') || has(me, 'restrained') || has(me, 'prone') || (has(t, 'prone') && d > 5) || (w.ranged && Object.values(s.actors).some(o => o.side !== me.side && up(o) && dist(me, o) <= 5)));
+-      let die = roll(20);
+-      if (adv !== dis) { const e = roll(20); die = adv ? Math.max(die, e) : Math.min(die, e); }
+-      const total = die + w.toHit, crit = die === 20 || (die !== 1 && total >= t.ac && d <= 5 && (down || has(t, 'paralyzed')));
+-      const hit = die !== 1 && (die === 20 || total >= t.ac);
+-      me.turn.action = false;
+-      log.push(`${me.name} → ${t.name}: d20 ${die}${adv !== dis ? (adv ? ' (avantaj)' : ' (dezavantaj)') : ''} + ${w.toHit} = ${total}; ${hit ? (crit ? 'KRİTİK' : 'isabet') : 'ıska'}.`);
+-      if (hit) {
+-        let amount = w.bonus || 0;
+-        for (let n = 0; n < w.dice[0] * (crit ? 2 : 1); n++) amount += roll(w.dice[1]);
+-        damage(s, t, Math.max(0, amount), w.type, crit, roll, log);
++  function attack(s, me, a, log) {
++    const t = Object.hasOwn(s.actors, a.targetId) ? s.actors[a.targetId] : null, w = me.attacks.find(x => x.id === a.attackId);
++    if (!me.turn.action) throw new Reject('EYLEM_HARCANDI');
++    if (!t || !present(t) || t.side === me.side || !w) throw new Reject('GECERSIZ_HEDEF');
++    const d = dist(me, t);
++    if (d > (w.long || w.range)) throw new Reject('MENZIL_DISI');
++    const down = t.hp === 0 || has(t, 'unconscious'), prone = down || has(t, 'prone');
++    const adv = down || has(t, 'restrained', 'stunned', 'paralyzed', 'petrified', 'blinded') || has(me, 'invisible') || (prone && d <= 5);
++    const dodge = t.dodging && !incap(t) && !has(t, 'grappled', 'restrained') && t.speed > 0;
++    const dis = !!dodge || d > w.range || has(me, 'poisoned', 'restrained', 'prone', 'blinded') || has(t, 'invisible') || (prone && d > 5)
++      || (!!w.ranged && Object.values(s.actors).some(o => o.side !== me.side && present(o) && !incap(o) && dist(me, o) <= 5));
++    let r = die(20);
++    if (adv !== dis) { const e = die(20); r = adv ? Math.max(r, e) : Math.min(r, e); }
++    const total = r + w.toHit, hit = r !== 1 && (r === 20 || total >= t.ac);
++    const crit = hit && (r === 20 || (d <= 5 && (down || has(t, 'paralyzed'))));
++    me.turn.action = false;
++    log.push(`${me.name} → ${t.name}: d20 ${r} + ${w.toHit} = ${total}; ${hit ? (crit ? 'KRİTİK' : 'isabet') : 'ıska'}.`);
++    if (!hit) return;
++    let amount = w.bonus || 0;
++    for (let n = 0; n < w.dice[0] * (crit ? 2 : 1); n++) amount += die(w.dice[1]);
++    damage(s, t, Math.max(0, amount), w.type, crit, log, a.id);
++  }
++
++  function resolve(s, me, a, who, log) {
++    const gm = who.role === 'gm';
++    const target = id => { if (!Object.hasOwn(s.actors, id) || !present(s.actors[id])) throw new Reject('GECERSIZ_HEDEF'); return s.actors[id]; };
++    if (s.pending.length) {
++      const at = s.pending.findIndex(p => p.actorId === me.id);
++      const p = s.pending[at];
++      if (p && p.kind === 'concentration' && a.type === 'concentration_save') {
++        const total = die(20) + mod(me.abilities.con) + (me.conSaveProf || 0);
++        log.push(`${me.name} konsantrasyon (${p.eventId}): ${total} / DC ${p.dc}.`);
++        s.pending.splice(at, 1);
++        if (total < p.dc) { me.concentrating = null; s.pending = s.pending.filter(q => q.kind !== 'concentration' || q.actorId !== me.id); }
++        return;
++      }
++      if (p && p.kind === 'temp_ruling' && a.type === 'ruling' && gm && typeof a.fail === 'boolean') {
++        s.pending.splice(at, 1);
++        if (a.fail) { me.stable = false; me.saves.f += p.crit ? 2 : 1; if (me.saves.f >= 3) me.dead = true; }
++        log.push(`GM hükmü: geçici Canın emdiği hasar ${a.fail ? 'başarısızlık sayıldı' : 'sayılmadı'}.`);
++        return;
++      }
++      throw new Reject('BEKLEYEN_COZUM_VAR');
++    }
++    // GM işlemleri (sıra beklemez)
++    if (['damage', 'heal', 'remove'].includes(a.type)) {
++      if (!gm) throw new Reject('YETKISIZ');
++      if (a.type === 'remove') { target(a.targetId).removed = true; }
++      else if (a.type === 'heal') {
++        const t = target(a.targetId);
++        if (!int(a.amount, 1)) throw new Reject('GECERSIZ_MIKTAR');
++        t.hp = Math.min(t.maxHp, t.hp + a.amount); t.saves = { s: 0, f: 0 }; t.stable = false; t.saved = false;
++        log.push(`${t.name} iyileşti: ${t.hp}/${t.maxHp}.`);
++      } else {
++        if (!Array.isArray(a.targets) || !a.targets.length || new Set(a.targets.map(x => x && x.targetId)).size !== a.targets.length) throw new Reject('GECERSIZ_HEDEF');
++        for (const x of a.targets) { if (!x || !int(x.amount, 0) || !str(x.type)) throw new Reject('GECERSIZ_MIKTAR'); damage(s, target(x.targetId), x.amount, x.type, false, log, a.id); }
++      }
++    } else {
++      if (s.order[s.i] !== me.id) throw new Reject('SIRA_SENDE_DEGIL');
++      const dying = present(me) && me.side === 'party' && me.hp === 0 && !me.stable;
++      if (dying && !me.saved && a.type !== 'death_save') throw new Reject('ONCE_OLUM_KURTARMASI');
++      if (a.type === 'death_save') {
++        if (!dying || me.saved) throw new Reject('GEREKMIYOR');
++        const r = die(20); me.saved = true;
++        if (r === 20) { me.hp = 1; me.saves = { s: 0, f: 0 }; }
++        else if (r >= 10) me.saves.s++; else me.saves.f += r === 1 ? 2 : 1;
++        log.push(`${me.name} ölüm kurtarması: ${r} (başarı ${me.saves.s}, başarısızlık ${me.saves.f}).`);
++        if (me.saves.f >= 3) me.dead = true;
++        else if (me.saves.s >= 3) { me.stable = true; me.saves = { s: 0, f: 0 }; }
++      } else if (a.type === 'end_turn') {
++        me.conditions = me.conditions.filter(c => c !== 'surprised');
++        do { s.i = (s.i + 1) % s.order.length; if (!s.i) s.round++; } while (!present(s.actors[s.order[s.i]]));
++        const next = s.actors[s.order[s.i]];
++        next.turn = fresh(next); next.dodging = false; next.saved = false;
++        log.push(`Round ${s.round}: sıra ${next.name}.`);
++      } else {
++        if (!present(me) || me.hp === 0 || has(me, 'unconscious', 'surprised')) throw new Reject('EYLEM_YAPAMAZ');
++        if (a.type === 'move') {
++          const to = a.to;
++          if (!to || !int(to.x, -1e4, 1e4) || !int(to.y, -1e4, 1e4)) throw new Reject('GECERSIZ_HEDEF');
++          const d = dist(me, to), cost = has(me, 'prone') ? d * 2 : d;
++          if (!d || cost > me.turn.move || has(me, ...IMMOBILE)) throw new Reject('HAREKET_YETMEZ');
++          if (Object.values(s.actors).some(o => o.id !== me.id && present(o) && o.x === to.x && o.y === to.y)) throw new Reject('KARE_DOLU');
++          me.x = to.x; me.y = to.y; me.turn.move -= cost; log.push(`${me.name} ${d} fit hareket etti.`);
++        } else if (a.type === 'stand') {
++          const cost = Math.floor(me.speed / 2);
++          if (!has(me, 'prone') || !me.speed || cost > me.turn.move || has(me, ...IMMOBILE)) throw new Reject('HAREKET_YETMEZ');
++          me.turn.move -= cost; me.conditions = me.conditions.filter(c => c !== 'prone'); log.push(`${me.name} ayağa kalktı.`);
++        } else {
++          if (incap(me)) throw new Reject('EYLEM_YAPAMAZ');
++          if (a.type === 'attack') attack(s, me, a, log);
++          else if (a.type === 'dodge') {
++            if (!me.turn.action) throw new Reject('EYLEM_HARCANDI');
++            me.turn.action = false; me.dodging = true; log.push(`${me.name} Kaçınma kullandı.`);
++          } else throw new Reject('BILINMEYEN_EYLEM');
++        }
+       }
+-    } else if (a.type === 'move') {
+-      const to = a.to;
+-      if (!to || !Number.isInteger(to.x) || !Number.isInteger(to.y)) return no('GECERSIZ_HEDEF');
+-      const d = dist(me, to);
+-      if (d > me.turn.move || ['restrained', 'grappled', 'paralyzed', 'stunned'].some(k => me.conditions.includes(k))) return no('HAREKET_YETMEZ');
+-      if (Object.values(s.actors).some(o => o.id !== me.id && !o.dead && o.x === to.x && o.y === to.y)) return no('KARE_DOLU');
+-      me.x = to.x; me.y = to.y; me.turn.move -= d; log.push(`${me.name} ${d} fit hareket etti.`);
+-    } else if (a.type === 'dodge') {
+-      if (!me.turn.action) return no('EYLEM_HARCANDI');
+-      me.turn.action = false; me.dodging = true; log.push(`${me.name} Kaçınma eylemi kullandı.`);
+-    } else if (a.type === 'death_save') {
+-      if (!dying || me.saved) return no('GEREKMIYOR');
+-      const r = roll(20); me.saved = true;
+-      if (r === 20) { me.hp = 1; me.saves = { s: 0, f: 0 }; }
+-      else if (r >= 10) me.saves.s++; else me.saves.f += r === 1 ? 2 : 1;
+-      if (me.saves.f >= 3) me.dead = true;
+-      if (me.saves.s >= 3) me.stable = true;
+-      log.push(`${me.name} ölüm kurtarması: ${r} (başarı ${me.saves.s}, başarısızlık ${me.saves.f}).`);
+-    } else if (a.type === 'end_turn') {
+-      do { s.i = (s.i + 1) % s.order.length; if (!s.i) s.round++; } while (s.actors[s.order[s.i]].dead);
+-      const next = s.actors[s.order[s.i]];
+-      next.turn = fresh(next); next.dodging = false; next.saved = false;
+-      log.push(`Round ${s.round}: sıra ${next.name}.`);
+-    } else return no('BILINMEYEN_EYLEM');
++    }
+   }
+-  s.done.push(a.id);
+-  const alive = side => Object.values(s.actors).some(c => c.side === side && up(c));
+-  if (!alive('enemy')) s.winner = 'party'; else if (!alive('party')) s.winner = 'enemy';
+-  if (s.winner) s.pending = null;
+-  return { ok: true, state: s, log };
+-}
+ 
++  function act(state, a, auth) {
++    const no = code => ({ ok: false, code, state, log: [] });
++    try {
++      checkState(state);
++      if (state.winner) return no('SAVAS_BITTI');
++      if (!a || !str(a.id)) return no('KIMLIK_GEREKLI');
++      if (Object.keys(a).some(k => !KEYS.includes(k))) return no('ALAN_YASAK');
++      if (state.done.includes(a.id)) return no('TEKRAR');
++      const who = auth && verifyAuth(auth);
++      if (!who || !['gm', 'player'].includes(who.role)) return no('YETKISIZ');
++      if (!Object.hasOwn(state.actors, a.actorId)) return no('AKTOR_YOK');
++      const s = clone(state), me = s.actors[a.actorId], log = [];
++      if (who.role === 'player' && (who.actorId !== me.id || me.side !== 'party')) return no('YETKISIZ');
++      resolve(s, me, a, who, log);
++      s.done.push(a.id); settle(s);
++      return { ok: true, state: s, log };
++    } catch (e) { if (e instanceof Reject) return no(e.message); throw e; }
++  }
++  return { startCombat, act, chooseNpcAction };
++}
+ // Taktik yalnızca NİYET seçer; sonucu act() belirler.
+ function chooseNpcAction(s, id) {
+   const me = s.actors[s.order[s.i]], base = { id, actorId: me.id };
+-  if (s.pending) return { id, actorId: s.pending.actorId, type: 'concentration_save' };
+-  if (!up(me)) return { ...base, type: 'end_turn' };
++  const p = s.pending[0];
++  if (p) return p.kind === 'concentration' ? { id, actorId: p.actorId, type: 'concentration_save' } : null; // hüküm yalnızca GM'indir
++  if (!present(me) || me.hp === 0 || incap(me) || has(me, 'surprised')) return { ...base, type: 'end_turn' };
++  if (has(me, 'prone') && me.turn.move >= Math.floor(me.speed / 2) && me.speed && !has(me, ...IMMOBILE)) return { ...base, type: 'stand' };
+   const foes = Object.values(s.actors).filter(c => c.side !== me.side && up(c)).sort((a, b) => (b.concentrating ? 1 : 0) - (a.concentrating ? 1 : 0) || a.hp - b.hp || dist(me, a) - dist(me, b));
+   const healthyAlly = Object.values(s.actors).some(c => c.id !== me.id && c.side === me.side && up(c) && c.hp > c.maxHp / 4);
+   if (me.turn.action && healthyAlly && me.hp <= me.maxHp / 4 && foes.some(f => dist(me, f) <= 5)) return { ...base, type: 'dodge' };
+   if (me.turn.action) for (const t of foes) { const w = me.attacks.find(x => dist(me, t) <= x.range); if (w) return { ...base, type: 'attack', targetId: t.id, attackId: w.id }; }
+-  if (me.turn.action && me.turn.move) {
++  if (me.turn.action && me.turn.move && foes.length && !has(me, ...IMMOBILE, 'prone')) {
+     // Cesetler/yoldaşlar düz hattı kapatabilir: menzildeki TÜM boş kareler taranır, hedefe en yakını seçilir.
+-    const t = foes[0], n = me.turn.move / 5, taken = o => Object.values(s.actors).some(c => c.id !== me.id && !c.dead && c.x === o.x && c.y === o.y);
++    const t = foes[0], n = me.turn.move / 5, taken = o => Object.values(s.actors).some(c => c.id !== me.id && present(c) && c.x === o.x && c.y === o.y);
+     let best = null;
+     for (let dx = -n; dx <= n; dx++) for (let dy = -n; dy <= n; dy++) {
+       const to = { x: me.x + dx, y: me.y + dy }, k = dist(to, t) * 100 + dist(me, to);
+@@ -124,4 +222,4 @@ function chooseNpcAction(s, id) {
+   }
+   return { ...base, type: 'end_turn' };
+ }
+-module.exports = { startCombat, act, chooseNpcAction, dist };
++module.exports = { createCombat, dist, status };
+diff --git a/GM_SAVAS_MOTORU_0/combat.test.js b/GM_SAVAS_MOTORU_0/combat.test.js
+index d01925f..396e24f 100644
+--- a/GM_SAVAS_MOTORU_0/combat.test.js
++++ b/GM_SAVAS_MOTORU_0/combat.test.js
+@@ -1,46 +1,108 @@
+ const test = require('node:test'), assert = require('node:assert/strict');
+-const C = require('./combat-turn-engine.js');
++const { createCombat, status } = require('./combat-turn-engine.js');
+ const mk = (id, side, x, o) => Object.assign({ id, name: id, side, x, y: 0, hp: 20, maxHp: 20, ac: 13, speed: 30, abilities: { dex: side === 'party' ? 16 : 10, con: 14 }, attacks: [{ id: 'k', toHit: 5, dice: [1, 8], bonus: 3, type: 'slashing', range: 5 }] }, o);
+-const seq = a => () => a.shift();
+-const two = (p, e) => C.startCombat([mk('oyuncu', 'party', 0, p), mk('ork', 'enemy', 1, e)], seq([15, 5]));
++const gm = {}, me = {}, other = {}, who = new Map([[gm, { role: 'gm' }], [me, { role: 'player', actorId: 'oyuncu' }], [other, { role: 'player', actorId: 'dost' }]]);
++const make = roll => createCombat({ roll, verifyAuth: a => who.get(a) });
++const q = [], C = make(() => q.shift()), dice = (...v) => q.splice(0, q.length, ...v);
++const two = (p, e) => { dice(15, 5); return C.startCombat([mk('oyuncu', 'party', 0, p), mk('ork', 'enemy', 1, e)]); };
+ const atk = id => ({ id, actorId: 'oyuncu', type: 'attack', targetId: 'ork', attackId: 'k' });
+-const me = { role: 'player', actorId: 'oyuncu' }, gm = { role: 'gm' };
++const ok = (s, a, auth = gm) => { const r = C.act(s, a, auth); assert.ok(r.ok, r.code); return r.state; };
++const no = (s, a, code, auth = gm) => { const before = JSON.stringify(s); assert.equal(C.act(s, a, auth).code, code); assert.equal(JSON.stringify(s), before); };
++const trio = () => { dice(15, 5, 2); return C.startCombat([mk('oyuncu', 'party', 0, { concentrating: 'a' }), mk('ork', 'enemy', 1), mk('dost', 'party', 2, { concentrating: 'b' })]); };
++const hit = (s, amount, id = 'h' + amount, t = 'oyuncu') => ok(s, { id, actorId: 'ork', type: 'damage', targets: [{ targetId: t, amount, type: 'fire' }] });
+ 
+-test('yetki, sıra, menzil, tekrar', () => {
++test('yetki, kimlik taklidi, alan ve tekrar; ret state değiştirmez', () => {
+   const s = two();
+-  assert.equal(C.act(s, { id: '1', actorId: 'ork', type: 'end_turn' }, me).code, 'YETKISIZ');
+-  assert.equal(C.act(s, { id: '1', actorId: 'ork', type: 'end_turn' }, gm).code, 'SIRA_SENDE_DEGIL');
+-  assert.equal(C.act(two({}, { x: 3 }), atk('1'), me).code, 'MENZIL_DISI');
+-  const r = C.act(s, atk('a'), me, seq([10, 4]));
+-  assert.equal(r.state.actors.ork.hp, 13);
+-  assert.equal(C.act(r.state, atk('a'), me).code, 'TEKRAR');
+-  assert.equal(C.act(r.state, atk('b'), me).code, 'EYLEM_HARCANDI');
+-});
+-test('kritik zarları iki katlar; direnç yarıya indirir', () => {
+-  assert.equal(C.act(two(), atk('a'), me, seq([20, 4, 5])).state.actors.ork.hp, 8);
+-  assert.equal(C.act(two({}, { resist: ['slashing'] }), atk('a'), me, seq([10, 4])).state.actors.ork.hp, 17);
+-});
+-test('ölüm kurtarması zorunlu; 1 iki başarısızlık', () => {
+-  const s = two({ hp: 0 }, {}); s.actors.oyuncu.hp = 0;
+-  assert.equal(C.act(s, { id: 'e', actorId: 'oyuncu', type: 'end_turn' }, me).code, 'ONCE_OLUM_KURTARMASI');
+-  assert.equal(C.act(s, { id: 'd', actorId: 'oyuncu', type: 'death_save' }, me, seq([1])).state.actors.oyuncu.saves.f, 2);
+-});
+-test('konsantrasyon: DC bekler, başarısızsa bozulur', () => {
+-  const r = C.act(two({}, { concentrating: 'büyü' }), atk('a'), me, seq([10, 4]));
+-  assert.equal(r.state.pending.dc, 10);
+-  assert.equal(C.act(r.state, { id: 'c', actorId: 'ork', type: 'concentration_save' }, gm, seq([2])).state.actors.ork.concentrating, null);
++  no(s, atk('1'), 'YETKISIZ', { role: 'gm' });
++  no(s, atk('1'), 'YETKISIZ', other);
++  no(s, { ...atk('1'), roll: 20 }, 'ALAN_YASAK', me);
++  no(s, { id: '1', actorId: 'oyuncu', type: 'heal', targetId: 'oyuncu', amount: 5 }, 'YETKISIZ', me);
++  no(two({}, { x: 3 }), atk('1'), 'MENZIL_DISI', me);
++  dice(10, 4); const t = ok(s, atk('a'), me);
++  assert.equal(t.actors.ork.hp, 13);
++  no(t, atk('a'), 'TEKRAR', me); no(t, atk('b'), 'EYLEM_HARCANDI', me);
++});
++test('bozuk zar, boş liste, yinelenen kimlik, bozuk durum', () => {
++  const s = two();
++  for (const bad of [[0], [21], [1.5], [10, 9], []]) { dice(...bad); no(s, atk('z'), 'ZAR_GECERSIZ', me); }
++  assert.throws(() => C.startCombat([]), /BOS_SAVAS/);
++  dice(1, 1); assert.throws(() => C.startCombat([mk('a', 'party', 0), mk('a', 'enemy', 1)]), /YINELENEN_KIMLIK/);
++  assert.throws(() => C.startCombat([mk('', 'party', 0)]), /GECERSIZ_SAVASCI/);
++  no({ ...s, order: ['yok'] }, atk('1'), 'GECERSIZ_DURUM', me);
++});
++test('kritik, direnç, geçici Can', () => {
++  let k = two(); dice(20, 4, 5); assert.equal(ok(k, atk('a'), me).actors.ork.hp, 8);
++  k = two({}, { resist: ['slashing'] }); dice(10, 4); assert.equal(ok(k, atk('a'), me).actors.ork.hp, 17);
++  const t = hit(two({ temp: 5 }), 8).actors.oyuncu; assert.deepEqual([t.temp, t.hp], [0, 17]);
++});
++const down = () => ok(ok(hit(two(), 20), { id: 'te', actorId: 'oyuncu', type: 'end_turn' }, me), { id: 'to', actorId: 'ork', type: 'end_turn' });
++test('kendi turunda düşen o tur kurtarma atmaz', () => no(hit(two(), 20), { id: 'd', actorId: 'oyuncu', type: 'death_save' }, 'GEREKMIYOR', me));
++test('tüm parti 0 Can iken savaş sürer; 3 başarı dengeler, sonra biter', () => {
++  let s = down();
++  assert.equal(status(s.actors.oyuncu), 'dying'); assert.equal(s.winner, null);
++  no(s, { id: 'e', actorId: 'oyuncu', type: 'end_turn' }, 'ONCE_OLUM_KURTARMASI', me);
++  for (const n of [1, 2, 3]) {
++    dice(12); s = ok(s, { id: 'd' + n, actorId: 'oyuncu', type: 'death_save' }, me);
++    if (n < 3) { s = ok(s, { id: 'e' + n, actorId: 'oyuncu', type: 'end_turn' }, me); s = ok(s, { id: 'o' + n, actorId: 'ork', type: 'end_turn' }); }
++  }
++  assert.equal(status(s.actors.oyuncu), 'stable'); assert.deepEqual(s.actors.oyuncu.saves, { s: 0, f: 0 }); assert.equal(s.winner, 'enemy');
++});
++test('0 Can hasarı, kritik iki başarısızlık, üç başarısızlık, artık hasar, doğal 1 ve 20', () => {
++  let s = down();
++  assert.equal(hit(s, 1).actors.oyuncu.saves.f, 1);
++  s.actors.ork.turn.action = true; s.i = 1; dice(10, 15, 1, 1);
++  const c = ok(s, { id: 'k', actorId: 'ork', type: 'attack', targetId: 'oyuncu', attackId: 'k' });
++  assert.equal(c.actors.oyuncu.saves.f, 2); assert.equal(status(hit(c, 1).actors.oyuncu), 'dead');
++  assert.equal(status(hit(two(), 40).actors.oyuncu), 'dead');
++  assert.equal(status(hit(hit(two(), 20), 20, 'm').actors.oyuncu), 'dead');
++  const d = down(); dice(1); assert.equal(ok(d, { id: 'n', actorId: 'oyuncu', type: 'death_save' }, me).actors.oyuncu.saves.f, 2);
++  dice(20); const u = ok(d, { id: 'n', actorId: 'oyuncu', type: 'death_save' }, me).actors.oyuncu; assert.equal(u.hp, 1); assert.deepEqual(u.saves, { s: 0, f: 0 });
++});
++test('iyileştirme sayaçları sıfırlar; 0 Can geçici Can emilimi GM hükmü bekler', () => {
++  let s = hit(hit(two(), 20), 1);
++  const h = ok(s, { id: 'i', actorId: 'ork', type: 'heal', targetId: 'oyuncu', amount: 3 });
++  assert.deepEqual(h.actors.oyuncu.saves, { s: 0, f: 0 }); assert.equal(h.actors.oyuncu.hp, 3);
++  s.actors.oyuncu.temp = 5; s = hit(s, 2, 't');
++  no(s, { id: 'x', actorId: 'ork', type: 'end_turn' }, 'BEKLEYEN_COZUM_VAR');
++  no(s, { id: 'x', actorId: 'oyuncu', type: 'ruling', fail: true }, 'BEKLEYEN_COZUM_VAR', me);
++  assert.equal(ok(s, { id: 'r', actorId: 'oyuncu', type: 'ruling', fail: false }).actors.oyuncu.saves.f, 1);
++});
++test('birden çok konsantrasyon kuyruğu; DC, sahiplik, başarı ve başarısızlık', () => {
++  assert.equal(hit(trio(), 1).pending.length, 1);
++  let s = ok(trio(), { id: 'alan', actorId: 'ork', type: 'damage', targets: [{ targetId: 'oyuncu', amount: 8, type: 'fire' }, { targetId: 'dost', amount: 19, type: 'fire' }] });
++  assert.deepEqual(s.pending.map(p => [p.actorId, p.dc, p.eventId]), [['oyuncu', 10, 'alan'], ['dost', 10, 'alan']]);
++  const save = (actorId, id) => ({ id, actorId, type: 'concentration_save' });
++  no(s, save('dost', 'c'), 'YETKISIZ', me);
++  dice(15); s = ok(s, save('dost', 'c1'), other); assert.equal(s.actors.dost.concentrating, 'b'); assert.equal(s.pending.length, 1);
++  dice(2); s = ok(s, save('oyuncu', 'c2'), me); assert.equal(s.actors.oyuncu.concentrating, null); assert.equal(s.pending.length, 0);
++  const big = two({ concentrating: 'a', maxHp: 80, hp: 80 }); assert.equal(hit(big, 30).pending[0].dc, 15);
++});
++test('durumlar eylem ve hareketi engeller', () => {
++  const move = { id: 'm', actorId: 'oyuncu', type: 'move', to: { x: 0, y: 1 } };
++  for (const c of ['stunned', 'paralyzed', 'petrified', 'unconscious', 'surprised']) { const s = two({ conditions: [c] }); no(s, atk('1'), 'EYLEM_YAPAMAZ', me); assert.ok(!C.act(s, move, me).ok, c); }
++  no(two({ conditions: ['incapacitated'] }), atk('1'), 'EYLEM_YAPAMAZ', me);
++  for (const c of ['grappled', 'restrained']) no(two({ conditions: [c] }), move, 'HAREKET_YETMEZ', me);
++  let s = ok(two({ conditions: ['prone'] }), move, me); assert.equal(s.actors.oyuncu.turn.move, 20);
++  s = ok(s, { id: 's', actorId: 'oyuncu', type: 'stand' }, me); assert.equal(s.actors.oyuncu.turn.move, 5);
++  const par = two({}, { conditions: ['paralyzed'] }); dice(10, 10, 4, 4); assert.equal(ok(par, atk('p'), me).actors.ork.hp, 9);
++});
++test('bitiş: düşman yoksa parti kazanır; çıkarılan aktör sayılmaz', () => {
++  assert.equal(hit(two(), 20, 'w', 'ork').winner, 'party');
++  assert.equal(ok(two(), { id: 'r', actorId: 'ork', type: 'remove', targetId: 'ork' }).winner, 'party');
+ });
+ test('çok turlu uçtan uca savaşlar biter (200 tohum, tekrar edilebilir)', () => {
+   const run = seed => {
+     const roll = n => { seed = (seed * 48271) % 2147483647; return 1 + seed % n; };
+-    let s = C.startCombat([mk('a', 'party', 0), mk('b', 'party', 1), mk('x', 'enemy', 9), mk('y', 'enemy', 10)], roll), n = 0;
++    const C = make(roll);
++    let s = C.startCombat([mk('a', 'party', 0), mk('b', 'party', 1), mk('x', 'enemy', 9), mk('y', 'enemy', 10)]), n = 0;
+     while (!s.winner && n < 600) {
+       const cur = s.actors[s.order[s.i]];
+-      const a = !s.pending && cur.side === 'party' && cur.hp === 0 && !cur.dead && !cur.stable && !cur.saved ? { id: 'n' + n, actorId: cur.id, type: 'death_save' } : C.chooseNpcAction(s, 'n' + n);
+-      const r = C.act(s, a, gm, roll); assert.ok(r.ok, r.code); s = r.state; n++;
++      const a = !s.pending.length && cur.side === 'party' && cur.hp === 0 && !cur.dead && !cur.stable && !cur.saved ? { id: 'n' + n, actorId: cur.id, type: 'death_save' } : C.chooseNpcAction(s, 'n' + n);
++      const r = C.act(s, a, gm); assert.ok(r.ok, r.code); s = r.state; n++;
+     }
+     assert.ok(s.winner, 'bitmedi ' + seed + ' ' + s.round + ' ' + Object.values(s.actors).map(c => [c.id, c.hp, c.x, c.y, c.dead, c.stable, c.saves.s, c.saves.f]).join(' | ')); return JSON.stringify(s);
+   };
+   for (let i = 1; i <= 200; i++) run(i * 7919);
+   assert.equal(run(42), run(42));
+ });
++test('bilinmeyen durum adı sessizce yok sayılmaz', () => assert.throws(() => two({ conditions: ['sersem'] }), /GECERSIZ_SAVASCI/));
+-- 
+2.43.0
+

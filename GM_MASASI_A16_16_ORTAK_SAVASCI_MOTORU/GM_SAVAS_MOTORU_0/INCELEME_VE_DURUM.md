@@ -13,7 +13,7 @@ Kurallar istemciye ve dış GM'e dağılmış: oyuncu istemcisi (silah saldırı
 5. `deathSave` adlı bir yapı bulunamadı (ada dayalı tarama).
 
 ## A16.16
-Kullanılabilir: hasar/direnç hesabı (yeni çözümleyici bunu kullanıyor), durum/süre, idempotency. Yetersiz: saldırı zarı, inisiyatif, eylem ekonomisi, ölüm kurtarması, taktik yok. **Uygulamaya bağlı değil**, SQL'i dağıtılamaz. Not: A16.16 testleri 330776'yı bellek içi örnek oda kodu olarak kullanıyor; canlıya bağlantı olmadı, ama değiştirilmeli.
+Kullanılabilir: hasar/direnç hesabı (yeni çözümleyici bunu kullanıyor), durum/süre, idempotency. Yetersiz: saldırı zarı, inisiyatif, eylem ekonomisi, ölüm kurtarması, taktik yok. **Uygulamaya bağlı değil**, SQL'i dağıtılamaz.
 
 ## Hedef mimari ve plan
 İstemci yalnızca niyet gönderir → sunucu yetki + sıra denetler → sunucuda zar → `act()` → durum ve günlük tek transaction'da → anlatı motoru yalnızca günlüğü anlatır.
