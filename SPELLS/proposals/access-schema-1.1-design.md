@@ -52,16 +52,33 @@ Artificer Initiate's `spell_class_identity` is `unresolved`: p.79 names the Arti
 
 The Drow example intentionally combines `character_creation` acquisition with a `character_level` 3 spell-availability trigger. This prevents character level 3 from being misread as Drow or class level 3.
 
-## 5. Uses, recharge and cast-at-level
+## 5. Casting routes: independent resource paths
 
-Casting information is structured on the feature grant or individual selection group:
+The old `casting.slot_casting_allowed` boolean is removed from the 1.1 proposal. Its feature-level and selection-group copies could contradict one another and required an implicit precedence rule.
 
-- `use_limit`: count and scope (`per_spell` or `shared_feature_pool`).
-- `recharge`: reset cadence and the corresponding pool scope.
-- `cast_at_level`: the level used when the feature casts the spell; null means no override is asserted.
-- `slot_casting_allowed`: `true` only where the source explicitly permits spell-slot casting through that feature route; `false` where the source expressly excludes it; `null` when the feature text does not settle the separate slot route. A null value avoids inferring that a racial innate-use limit prohibits a distinct class-based casting route.
+The replacement is `casting_routes[]`:
 
-Tiefling Infernal Legacy (PHB 43) is the regression example: Hellish Rebuke is a 1st-level spell but the trait casts it at 2nd level, once per long rest, using Charisma. Artificer Initiate (TCoE 79) additionally demonstrates a once-per-long-rest free cast while retaining spell-slot casting. Racial examples leave slot-route permission null unless the racial source itself resolves it.
+- `at_will`: repeatable cantrip route with no feature-use counter and no spell-slot expenditure.
+- `limited_free_cast`: a route whose own `use_limit` and `recharge` govern only casts made through this route.
+- `spell_slot`: a separate route paid from the character's available spell slots; it carries no `use_limit` or `recharge` from the feature.
+- `ritual`: a ritual route, kept distinct from an ordinary spell-slot route.
+
+**Scope / no-precedence rule:** a feature with `selection_groups[]` must keep feature-level `casting_routes[]` empty. Every selection group declares its own route list. A feature without selection groups may declare feature-level routes for its `fixed_spell_ids`. There is no inheritance between feature and group levels. The legacy `casting` object is rejected by `additionalProperties: false`.
+
+### Artificer Initiate (TCoE 2020 p.79)
+
+The first-level spell selection group has exactly two independent routes:
+
+| Route | Type | Limit | Recharge | Effect |
+|---|---|---|---|---|
+| `free_once_per_long_rest` | `limited_free_cast` | 1 per spell | long rest | One cast without spending a spell slot |
+| `spell_slot` | `spell_slot` | none in this route | none in this route | Further casts may spend any spell slots the character has |
+
+The free route's counter is not a total-casts counter. After using the free route once, the character may still use the spell-slot route. The two routes are separate resources, not alternatives with a shared count. The cantrip choice is a separate `at_will` route.
+
+JSON Schema requires this route pair for Artificer Initiate, forbids feature-level routes on the same selection feature, and rejects legacy feature/group `casting` booleans. The semantic route test simulates one free cast followed by multiple spell-slot casts in the same recharge cycle, as well as a second free cast before a long rest.
+
+For racial innate spells, a source that states a limited use but does not address a separate spell-slot route gets only the `limited_free_cast` route; no additional slot route is inferred.
 
 ## 6. Access behavior and accounting
 
@@ -93,7 +110,7 @@ Every source entry requires `source_id`, `book`, `page`, `url`, `source_version`
 | `owner`, `acquisition.trigger.class_level` | PHB 2014 pp.75, 98, 109; PHB 2014 p.60 | owner and class progression route |
 | `selection_groups[]`, group `count`, `eligible_lists`, `spell_level_filter`, `allowed_schools` | PHB 2014 pp.75, 98 | EK/AT 2+1 grouped constraints |
 | `class_id=Artificer`, Artificer class exception | TCoE 2020 pp.9–14 | distinct official 2014 class/list identity, outside SRD 5.1 |
-| Artificer Initiate list choice, Intelligence, free use, slot use | TCoE 2020 p.79 | Artificer feat route |
+| Artificer Initiate list choice, Intelligence, independent free-cast and spell-slot routes | TCoE 2020 p.79 | Artificer feat route |
 | `character_creation`, `character_level` | PHB 2014 pp.24, 43 | racial feature gained at creation with later spell unlock |
 | `feat_selection` | PHB 2014 p.169; TCoE 2020 p.79 | Ritual Caster and Artificer Initiate |
 | `use_limit`, `recharge`, `cast_at_level` | PHB 2014 p.43; PHB 2014 p.24; TCoE 2020 p.79 | racial uses and feature-specific casting |
@@ -110,14 +127,19 @@ The exact page locators, rule role and content-scope classification are also emb
 
 - `SPELLS/schema/access-feature.schema.1.0.0.json` is unchanged. It remains the validator for existing 1.0.0 documents.
 - The proposal has a new ID and explicit `1.1.0-proposal` status. It does not silently reinterpret or rewrite any existing 1.0.0 feature.
+- The 1.1 proposal removes the ambiguous legacy `casting` object and replaces it with route-scoped `casting_routes[]`; legacy feature/group `casting` fields are rejected, not migrated automatically.
 - A legacy single `selection` can be mapped to one 1.1 `selection_groups[]` entry with `count=selection.count`; its existing eligible-list, spell-level and filter constraints transfer to that group. This is a design mapping only, not an executed migration.
 - A 1.0 `acquisition.kind=class_level` maps to `acquisition.type=class_level`; the owning class ID must be copied explicitly. `character_creation` and `feat_selection` map to same-named trigger types. No legacy field can map to `character_level` without primary-source evidence.
 - Existing `spell_class_identity` remains separate from owner/list provenance. New Artificer class ID is additive in the proposal's class enum and catalogue scope only.
 - Existing per-spell access fragments, canonical feature registry records, and database/app representations are not migrated.
 - The accepted `spell.schema.1.2.0.json` and 43 cantrip batch records are unchanged and protected by the existing Git-blob lock.
 
-## 9. Approval gate and exclusions
+## 9. General semantic validator
+
+`SPELLS/tests/validate_access_schema_1_1_proposal.py` applies the reusable `validate_feature_semantics()` function to every item in `feature_examples`. It checks unique group IDs, selection count totals, zero-selection rules, selected-source-list identity consistency, owner/acquisition relationships, owner-class identity/ability relationships, route ID uniqueness, and matching `use_limit.scope` / `recharge.pool`. Structurally valid negative semantic fixtures prove these checks work independently of JSON Schema. Artificer Initiate also has route-sequence cases for one free cast per long rest, additional spell-slot casts, and exhaustion of only the free route.
+
+## 10. Approval gate and exclusions
 
 This branch contains schema design, fixture data, a validator, regression checks and a dedicated workflow only. It does not start or extend the 72-spell access audit, write canonical access records, create migrations, touch app/runtime/UI/Supabase, or modify PR #2.
 
-Do not promote the proposal schema to canonical status until the Main Developer explicitly approves the contract and unresolved class-identity cases. PR #2 remains open, draft and unmerged.
+Do not promote the proposal schema to canonical status until the Main Developer explicitly approves the contract and unresolved class-identity cases. PR #2 remains open, draft and unmerged. The 72-spell access audit remains unstarted.
