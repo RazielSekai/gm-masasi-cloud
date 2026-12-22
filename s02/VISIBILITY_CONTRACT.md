@@ -28,7 +28,7 @@ Normal GM narration remains party-visible by default. The `kind='gm'` label alon
 - Personal quests are rebuilt from a strict allow-list and appended only for the authenticated owner.
 - Bonus actions and reaction windows are filtered in the RPC response.
 - Player snapshots replace raw `world_state` with an explicit GM-published `public_world_state`.
-- `s02_set_content_visibility` and `s02_publish_world_state` require the room GM key.
+- `s02_set_content_visibility`, `s02_publish_world_state`, and `s02_gm_visibility_content` require the room GM key.
 
 ## Legacy data handling
 
@@ -38,15 +38,16 @@ Existing room `world_state` is not copied into `public_world_state`; a GM must d
 
 ## GM publication UI
 
-The S-02 panel adds a GM-only publication area backed by `s02_gm_visibility_content`, `s02_set_content_visibility`, and `s02_publish_world_state`. It lists Atlas and Journal rows without returning archived full text, lets the GM choose `gm_only`, `party`, or one selected owner, and publishes the player-facing world summary separately. The panel stays hidden for player sessions. Browser acceptance checks the GM/player visibility split and world-summary read path.
+The standalone S-02 panel adds a GM-only publication area backed by `s02_gm_visibility_content`, `s02_set_content_visibility`, and `s02_publish_world_state`. It lists Atlas and Journal metadata without returning archived full text, lets the GM choose `gm_only`, `party`, or one selected owner, and publishes the player-facing world summary separately. The panel stays hidden for player sessions. The browser test checks GM publication, player-panel hiding, and the published-summary read path.
 
 ## Required acceptance
 
-- Apply all three S-02 migrations in the isolated CI fixture.
-- Run `tests_v2.sql`, `tests_visibility_v1.sql`, concurrency, local Auth and browser tests.
-- The S-01 compatibility job also installs the live-derived DDL constraints/FKs for the five S-02-facing tables and the exact live S-01 `get_snapshot_base_v1` / `project_public_state_v1` function bodies, then runs the two-player visibility test on that shape.
-- This compatibility job is data-free and covers the S-02 integration surface; it is not a full dump of every V4/narrative table or every production function. Full V4 schema parity and a later live deployment rehearsal remain outstanding.
-- Keep PR #9 and this stacked PR open/draft; do not merge or apply to production until real-schema compatibility and the UI publication path are accepted.
+- Apply all three S-02 migrations to the data-free S-01-derived fixture.
+- Run `tests_v2.sql`, `tests_visibility_s01_compat.sql`, and `concurrency.cjs` against that same PostgreSQL test database.
+- The fixture models the live S-01 column/nullability/check/FK/index/RLS contract for the five S-02-facing tables and uses the exact live `get_snapshot_base_v1`, `project_public_state_v1`, player snapshot, and journal archive function definitions captured read-only. The compatibility test covers two distinct players and a separate GM Auth identity.
+- CI also runs `html-check.cjs` and a separate local Supabase Auth/browser workflow for the standalone HTML.
+- This is a scoped, data-free integration contract, not a full dump of every V4/narrative table or every production function. Non-visibility mechanical helpers outside this test surface are explicit test stubs. Full V4 schema parity, all legacy mechanical RPC migration, and a later live deployment rehearsal remain outstanding.
+- Keep PR #9 and this stacked PR open/draft; do not merge or apply to production until the scoped compatibility tests and player-facing acceptance are reviewed.
 
 ## Explicit non-goals
 
