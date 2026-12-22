@@ -17,7 +17,7 @@ h=once(h, "  const DEFAULT_CONFIG = {\n    url: 'https://bfngnzjgozrlpaavlhjk.su
 const start=h.indexOf('      // Eşya ile değişen etkin özellik puanı');
 const end=h.indexOf('      if(request)markStoryRollRequestConsumed(request,data);',start);
 if(start<0||end<0)throw Error('Ability check anchors missing');
-h=h.slice(0,start)+'      const data=await s02Ability(key);\n'+h.slice(end);
+h=h.slice(0,start)+'      const data=await s02Ability(key,request);\n'+h.slice(end);
 h=once(h,'GM Masası A16.35.0 — S-01 Güvenli Snapshot ve GM Hafıza Ayrımı',
   'GM Masası A16.35.0 + S-02 — S-01 Güvenli Snapshot ve GM Hafıza Ayrımı');
 if(/sb_secret_[A-Za-z0-9_-]{16,}/.test(h))throw Error('Secret key found');

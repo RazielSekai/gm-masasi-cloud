@@ -22,8 +22,7 @@ dosyayı localhost üzerinden sunun. Anonim Auth açık olmalıdır.
 
 S-02 panelinde GM üye kimliğini girip karakteri inceler. İncelenen sürüm
 değişirse onay reddedilir. GM beceri derecelerini 0, 1 veya 2 olarak girer.
-GM hamle metni, yetenek, beceri ve avantaj durumuyla izin üretir.
-Oyuncu aynı metin ve izinle zar atar. Tekrar istek aynı makbuzu döndürür.
+GM yanıtındaki `[[ZAR_ISTEGI:...]]` işaretleri, ilgili turda hamle göndermiş oyuncular için GM anahtarıyla sunucuda otomatik ve tek kullanımlık izin üretir. Oyuncu yalnızca istenen özellik düğmesine bir kez basar; izin kimliği veya hamle metni girmez. Zar sonucu, tek kullanımlık makbuzla parti günlüğüne kendiliğinden yazılır ve GM ekranına ulaşır. Aynı isteğin tekrarı yeni zar veya ikinci günlük kaydı oluşturmaz.
 Makbuz yalnızca aynı oyuncu, oda, tur, hamle ve karakter sürümünde tüketilir.
 Kayıp yanıt için oyuncu kendi zarlarını getirip aynı izinle tekrar deneyebilir.
 Eski üyelikler GM'nin ürettiği tek kullanımlık taşıma anahtarıyla taşınır.

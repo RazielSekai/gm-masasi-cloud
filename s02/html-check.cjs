@@ -43,6 +43,9 @@ for(const m of h.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)){
   try{new vm.Script(m[2],{filename:'inline-'+count+'.js'});}
   catch(e){console.error(e.message);failed++;}
 }
+if(!inlineSource.includes('s02_authorize_story_request')||!inlineSource.includes('s02_roll_story_request')||!inlineSource.includes('s02IssueStoryRollPermits')){console.error('One-click GM story-roll permit bridge is missing');failed++;}
+if(inlineSource.includes('S-02 panelinde GM iznini ve hamle metnini girin')){console.error('Player roll path still requires manual permit/action text');failed++;}
+if(!inlineSource.includes('s02-manual-permit-tools')||!inlineSource.includes('s02-auto-roll-status')){console.error('One-click roll guidance / GM-only manual tools are missing');failed++;}
 for(const marker of ['s02_gm_visibility_content','s02-visibility-load','s02-world-publish','s02-publish','Sohbet ve anlatı','S02_ALLOWED_LEGACY_DND_RPCS','Bu eski RPC S-02 güvenlik geçişinde kapalı']){
   if(!h.includes(marker)){console.error('Missing publication UI marker:',marker);failed++;}
 }
