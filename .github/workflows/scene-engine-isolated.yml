@@ -59,3 +59,14 @@ jobs:
           path: scene-engine-test-report.txt
           if-no-files-found: error
           retention-days: 14
+
+      - name: Upload narrative prototype inputs for offline isolated test
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: narrative-prototype-test-inputs
+          path: |
+            Anlatım Çözümü/A16_33_6_Anlati_Yonetmeni_PROTOTIP.html
+            Anlatım Çözümü/test_narrative_prototype.cjs
+          if-no-files-found: error
+          retention-days: 14
