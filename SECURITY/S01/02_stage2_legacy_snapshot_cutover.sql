@@ -1,12 +1,14 @@
 -- GM Masası S-01 Stage 2 — legacy snapshot güvenli geçişi
 --
--- ZORUNLU ÖN KOŞUL:
--- 1) A16.35.0 S-01 istemci HTML'i canlı hostta yayımlanmış olmalı.
--- 2) Yayındaki dosyanın SHA-256 değeri onaylı manifest ile eşleşmeli.
--- 3) GM ve en az bir oyuncu oturumu yeni istemciyle açılmış olmalı.
--- 4) GM aktarımı ve oyuncu görünümü yeni RPC'lerle doğrulanmış olmalı.
+-- ZORUNLU ÖN KOŞUL (bağımsız HTML istemcisi):
+-- 1) GM ve bütün oyuncular aşağıdaki SHA-256 değerine sahip aynı HTML dosyasını kullanmalı:
+--    6c318be6ad497241787b11e2e0576ae3a7cbb4169c261aa2299425835c832662
+-- 2) Her katılımcı eski sekmeleri kapatıp bu dosyayla yeniden açmış olmalı.
+-- 3) GM ve oyuncu oturumu yeni snapshot uçlarıyla çalışmış olmalı.
+-- 4) GM aktarımı ve oyuncu görünümü gerçek oturumda doğrulanmış olmalı.
 --
--- Bu migration burada canlı sisteme uygulanmaz. Önce release gate tamamlanır.
+-- Bu proje için yayımlanmış site/hosting URL'si yoktur; URL veya deploy kanıtı aranmaz.
+-- Bu migration burada canlı sisteme uygulanmaz. Önce bağımsız HTML release gate tamamlanır.
 -- Eski dnd_get_snapshot imzası korunur; artık yalnızca güvenli public projection döner.
 -- SECURITY INVOKER seçilmiştir: sarmalayıcı ayrıcalık yükseltmez. Asıl tablo
 -- erişimi ve invite-key doğrulaması dnd_get_player_snapshot_v1 içinde kalır.
