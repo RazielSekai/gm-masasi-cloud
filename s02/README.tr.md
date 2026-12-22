@@ -1,22 +1,22 @@
 # S-02 · A16.35.0 geçişi
 
 Bu dal canlı Supabase'e uygulanmadı. Önce izole ortamda doğrulayın.
-HTML bağımsız dosya olarak açılır. Supabase URL ve yalnızca publishable
+HTML bağımsız uygulama olarak açılır. Supabase URL ve yalnızca publishable
 anahtarı uygulamanın bağlantı ayarlarına girilir. Varsayılan canlı bağlantı
-bilgileri dağıtılan dosyadan çıkarıldı. Tarayıcı depolaması engelliyse dosyayı
-yalnızca localhost üzerinden sunun. Anonim Auth açık olmalıdır.
+bilgileri dağıtılan dosyadan çıkarıldı. Tarayıcı depolaması engelleniyorsa
+dosyayı localhost üzerinden sunun. Anonim Auth açık olmalıdır.
 
 ## Dosyalar
 
-- `GM_Masasi_A16_35_0_S02.html` bağımsız uygulama
-- S-02 kimlik, onay/makbuz ve oyuncu görünürlük migration'ları
-- `rpc-inventory.md` kaynak çağrı envanteri
-- `fixture.sql`, `tests_v2.sql`, `tests_visibility_v1.sql`, `concurrency.cjs`, `auth-browser.cjs` sentetik/yerel testler
-- `production_s01_compat.sql` ve `tests_visibility_s01_compat.sql`: canlı S-01'den alınan beş temel tablonun kısıtları ile gerçek `get_snapshot_base_v1` / `project_public_state_v1` fonksiyon gövdelerini kullanan, verisiz uyumluluk testi
-- `s02_gm_visibility_content` GM RPC'si ve paneldeki **Külliyat ve Günlük yayınlama** alanı: gizli/parti/oyuncu özel görünürlüğü ve ayrı oyuncu dünya özeti yayını
-- `s02_gm_visibility_content` GM RPC'si ve paneldeki **Külliyat ve Günlük yayınlama** alanı: gizli/parti/oyuncu özel görünürlüğü ve ayrı oyuncu dünya özeti yayını
-- `VISIBILITY_CONTRACT.md` oyuncu görünürlük kuralları ve eski kayıt politikası
-- `.github/workflows/s02-ci.yml` izole PostgreSQL ve yerel Supabase testleri
+- `GM_Masasi_A16_35_0_S02.html`: S-02 kimlik/zar akışı ve GM yayınlama panelini içeren bağımsız uygulama.
+- S-02 kimlik, onay/makbuz ve oyuncu görünürlük migration'ları.
+- `rpc-inventory.md`: kaynak HTML'deki RPC çağrı envanteri.
+- `fixture.sql`: canlı S-01'de salt okunur incelenen ilgili tabloların kolon, nullability, check, FK, indeks ve RLS sözleşmesini; gerçek `get_snapshot_base_v1`, `project_public_state_v1`, oyuncu snapshot ve günlük arşiv fonksiyonlarını içeren verisiz PostgreSQL test tabanı. Üretim satırı veya kimlik bilgisi içermez. Kapsam dışı mekanik yardımcı RPC'ler test stub'ıdır.
+- `tests_v2.sql`, `tests_visibility_s01_compat.sql`, `concurrency.cjs`: kimlik/makbuz, iki oyuncu + ayrı GM görünürlük ve eşzamanlılık testleri.
+- `auth-browser.cjs`, `html-check.cjs`: yerel Auth/tarayıcı kabulü ve tek dosyalık HTML sözdizimi/UI işaretçisi kontrolü.
+- `inline.js`: bağımsız HTML içine gömülen S-02 istemci katmanı.
+- `VISIBILITY_CONTRACT.md`: oyuncu görünürlük kuralları ve eski kayıt politikası.
+- `.github/workflows/s02-ci.yml`: izole PostgreSQL ve yerel Supabase Auth/tarayıcı CI akışı.
 
 ## Akış
 
@@ -29,15 +29,27 @@ Kayıp yanıt için oyuncu kendi zarlarını getirip aynı izinle tekrar deneyeb
 Eski üyelikler GM'nin ürettiği tek kullanımlık taşıma anahtarıyla taşınır.
 Anahtarı vermeden önce oyuncunun kimliğini doğrulayın.
 
+GM panelindeki **Külliyat ve Günlük yayınlama** alanı, görünürlük envanterini
+GM anahtarıyla sunucu RPC'sinden yükler. Her Atlas/Günlük kaydı gizli, partiye
+açık veya tek oyuncuya özel olarak ayarlanabilir. Dünya özeti ayrı yayımlanır;
+ham `world_state` oyuncu snapshot'ına aktarılmaz. Oyuncu oturumunda bu panel
+gösterilmez. Arşivin tam metni yayınlama envanterinden dönmez.
+
 ## Doğrulama ve sınırlar
 
-CI iki ayrı veritabanı kullanır. Mevcut S-02/Auth testleri sentetik fixture üzerinde kalır. Ek uyumluluk adımı, canlı S-01'den salt okunur incelenen beş temel tablonun kolon/kısıt/FK yapısını ve gerçek S-01 snapshot/projeksiyon fonksiyon gövdelerini verisiz bir PostgreSQL veritabanında kurar; ardından üç S-02 migration'ını ve iki oyunculu görünürlük testini çalıştırır. Bu, S-02'nin dokunduğu S-01 yüzeyini sınar; tüm V4/narrative tablolarının veya bütün üretim şemasının eksiksiz dump'ı değildir.
-Oyuncu görünürlük katmanı Külliyat/günlük kayıtlarını yayınlanana kadar gizler;
-GM panelindeki yayınlama alanı kayıtları sunucu RPC'sinden yükler; Külliyat ve Günlük satırlarını gizli/parti/tek oyuncu özelinde değiştirmeyi ve dünya özetini ayrı yayımlamayı sağlar. HTML sözdizimi ve iki oyunculu tarayıcı kabul testi CI'da doğrulanmalıdır.
-Serbest zar yalnızca serbest ekranında açıktır. Eski mekanik zar çağrılarının
-bir kısmı güvenli izin akışına bağlanana kadar açık hata verir. Bu yolların
-tam geçişi ve gerçek oyun senaryoları henüz doğrulanmadı. Eski test/tanı
-RPC'leri kapalıdır. Canlı Auth ayarı değiştirilmedi ve doğrulanamadı.
+PostgreSQL CI işi, `fixture.sql` ile kurulan canlı S-01 sözleşme yüzeyine
+üç S-02 migration'ını uygular; kimlik/makbuz, eşzamanlılık ve S-01 snapshot
+zincirini kullanan iki oyuncu + ayrı GM görünürlük testlerini çalıştırır.
+Ayrı yerel Supabase işi anonim Auth, GM yayınlama paneli, oyuncu tarafındaki
+görünürlük ve zar makbuzu akışını tarayıcıda sınar. `html-check.cjs`, dağıtılan
+tek HTML dosyasındaki gömülü script'leri ve yayınlama UI işaretçilerini denetler.
+
+Bu, S-02'nin dokunduğu beş temel S-01 tablosu ile snapshot/projeksiyon/arşiv
+fonksiyonlarının verisiz sözleşme testidir; bütün üretim veritabanının dump'ı
+değildir. Tüm V4/narrative tabloları, kapsam dışı mekanik RPC'ler, gerçek oyun
+senaryoları ve canlı Auth ayarları henüz tam doğrulanmadı. Eski mekanik zar
+çağrılarının bir kısmı güvenli izin akışına bağlanana kadar açık hata verir.
+Bu PR taslaktır; canlıya uygulanmamıştır.
 
 ## Geri dönüş
 
