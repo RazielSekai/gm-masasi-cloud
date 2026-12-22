@@ -280,7 +280,7 @@ export function createHandler(deps: HandlerDeps = {}) {
       return errorResponse(new GatewayError(415, "JSON_REQUIRED", "Content-Type must be application/json."), headers);
     }
     const declaredLength = request.headers.get("content-length");
-    if (declaredLength !== null && (!/^\\d+$/.test(declaredLength) || Number(declaredLength) > MAX_BODY_BYTES)) {
+    if (declaredLength !== null && (!/^\d+$/.test(declaredLength) || Number(declaredLength) > MAX_BODY_BYTES)) {
       return errorResponse(new GatewayError(413, "BODY_TOO_LARGE", "Request body exceeds the allowed size."), headers);
     }
 
