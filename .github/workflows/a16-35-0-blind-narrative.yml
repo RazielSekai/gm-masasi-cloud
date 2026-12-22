@@ -1,0 +1,55 @@
+name: A16.35.0 isolated narrative context
+on:
+  push:
+    branches:
+      - test/a16-35-0-blind-narrative-20261222
+    paths:
+      - "s02/GM_Masasi_A16_35_0_S02.html"
+      - "test-environments/a16-35-0/**"
+      - ".github/workflows/a16-35-0-blind-narrative.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-isolated-context:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: isolated-test-only
+          POSTGRES_DB: gm_masasi_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d gm_masasi_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install psql client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Install production context RPC and isolated fixture
+        env:
+          PGPASSWORD: isolated-test-only
+        run: psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d gm_masasi_test -f test-environments/a16-35-0/schema-fixture.sql
+      - name: Execute the A16.35.0 narrative-context call
+        env:
+          PGPASSWORD: isolated-test-only
+        run: psql -X -q -t -A -h 127.0.0.1 -U postgres -d gm_masasi_test -c "select public.dnd_get_narrative_context_v1('TST3501','isolated-a1635-test-key-not-production',array['npc:odran']::text[])::text" > test-environments/a16-35-0/generated-context.json
+      - name: Run the exact A16.35.0 context formatter
+        run: node test-environments/a16-35-0/build-ayse-input.cjs
+      - name: Publish only the narrator-facing input
+        uses: actions/upload-artifact@v4
+        with:
+          name: a16-35-0-ayse-input
+          path: test-environments/a16-35-0/generated/ayse-input.md
+          if-no-files-found: error
+          retention-days: 14
+      - name: Summarize
+        run: |
+          wc -m test-environments/a16-35-0/generated/ayse-input.md
+          echo "A16.35.0 isolated context build: PASS" >> "$GITHUB_STEP_SUMMARY"
+          echo "Only the narrator-facing input was uploaded." >> "$GITHUB_STEP_SUMMARY"
