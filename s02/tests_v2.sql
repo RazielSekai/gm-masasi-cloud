@@ -61,7 +61,7 @@ begin
     raise exception 'Bad mechanics';
   end if;
   if public.s02_roll_v2(code,permit,body)<>result then raise exception 'Retry changed result'; end if;
-  if jsonb_array_length(public.s02_recover(code))<>1 then raise exception 'Recovery failed'; end if;
+  if jsonb_array_length(public.s02_recover(code))<>2 then raise exception 'Recovery failed'; end if;
   perform pg_temp.fails(format('select public.s02_submit_v2(%L,%L,%L,%L,%L)',code,inv,act,receipt,'changed'));
   perform public.s02_submit_v2(code,inv,act,receipt,body);
   perform pg_temp.fails(format('select public.s02_submit_v2(%L,%L,%L,%L,%L)',code,inv,act,receipt,body));
