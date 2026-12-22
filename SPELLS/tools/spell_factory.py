@@ -109,15 +109,28 @@ def next_workpack_path(directory: Path, level: int | None) -> Path:
 def prompt_text(pack: dict[str, Any]) -> str:
     rows = "\n".join(
         f"- {x['id']} — {x['name_original']} / {x.get('name_tr') or 'Türkçe ad kaynakta yok'} "
-        f"(seviye {x['level']}, {x['primary_source']} s. {x.get('primary_page')})"
+        f"(seviye {x['level']}, {x['primary_source']} s. {x.get('primary_page')}; "
+        f"doğrudan sınıf listeleri: {', '.join(x.get('source_class_list_ids', [])) or 'yok'})"
         for x in pack["items"]
     )
     sources = "\n".join("- " + source for source in pack["source_boundary"])
+    access_audit = ""
+    audit = pack.get("access_audit_reference")
+    if audit:
+        access_audit = f"""## 1. seviye erişim denetimi — bağlayıcı sınır
+
+- Ayrı araştırma kaynağı: `{audit['branch']}` dalı, `{audit['matrix_path']}`.
+- Matris durumu: `{audit['proposal_status']}`; kanonik şema veya onaylanmış erişim kayıtları değildir.
+- `access[]` alanında yalnızca envanterdeki `source_class_list_ids` doğrudan sınıf-listesi üyeliğini aynen koru.
+- Alt sınıf, feat, ırk, Magical Secrets, expanded list veya başka feature-derived erişimleri `access[]` içine ekleme. Bunları yalnızca ayrı denetim matrisi referansı olarak not et.
+- `SPELLS/access-features.json` mevcut hâliyle cantrip kapsamlıdır; 1. seviye büyüler için orada olmayan feature kayıtları veya `feature_id` uydurma.
+- Denetim matrisini değiştirme. Bu işin kapsamı mekanik kanonik kayıt üretimidir; feature-access entegrasyonu ayrı iş olarak kalır.
+
+"""
     return f"""# GM Masası — Kanonik Büyü Üretim Paketi
 
 Kurallar: D&D 5e 2014. 2024 kuralları ve UA kullanılmayacak.
 Şema: SPELLS/schema/spell.schema.1.2.0.json — şemayı değiştirme.
-Erişim kaydı: SPELLS/access-features.json ve mevcut doğrulama testleriyle uyumlu olmalı.
 Hedef batch: {pack['target_batch_id']}
 Kayıt sayısı: {pack['record_count']}
 
@@ -127,19 +140,19 @@ Kayıt sayısı: {pack['record_count']}
 ## Bu paketteki büyüler
 {rows}
 
-## Yapılacak iş
+{access_audit}## Yapılacak iş
 
 1. Her büyünün birincil 2014 kural kaynağını ve belirtilen sayfayı esas al. Kanguen 5eTürkçe 1.44.0 yalnızca Türkçe ad/metin karşılaştırması içindir; mekaniklerde birincil kaynağın yerine geçmez.
-2. Her kaydı tam olarak 1.2.0 şemasındaki 20 üst düzey alanla üret. Eksik alanları uydurma değerlerle doldurma.
+2. Her kaydı tam olarak 1.2.0 şemasındaki 20 üst düzey alanla üret. Ek alan ekleme veya şemayı değiştirme.
 3. effects içindeki mekanik etkileri kaynak metne göre ayrı ve anlamlı kayıtlara böl. automation ile effect_id eşleşmesini koru; otomatikleştirilemeyen adımları manual_steps içinde açıkça bırak.
-4. access alanında doğrudan sınıf listelerini envanterdeki source_class_list_ids ile eşleştir. Alt sınıf, ırk ve yetenek erişimi için SPELLS/access-features.json kayıtlarını kullan; kanıtlanmayan erişim ekleme.
-5. Her alan için field_status_map ekle. inferred veya unknown olan alanları gizleme; kaydın status değerini needs_review yap. Birincil kaynakla çelişki varsa errata_conflict veya unresolved kullan ve not düş.
+4. access alanında doğrudan sınıf listelerini envanterdeki source_class_list_ids ile tam eşleştir. {('Yukarıdaki 1. seviye erişim sınırına uy; feature-derived erişimi access[] içine yazma.' if audit else 'Alt sınıf, ırk ve yetenek erişimi için yalnızca kapsamı ve şeması onaylı kayıtları kullan; kanıtlanmayan erişim ekleme.')}
+5. Her alan için tam 20 anahtarlı field_status_map ekle. inferred veya unknown olan alanları gizleme; kaydın status değerini needs_review yap. Birincil kaynakla çelişki varsa errata_conflict veya unresolved kullan ve not düş.
 6. Kaynaklarda birincil kural kitabı, sayfa, çeviri referansı ve geçerli düzeltmeler ayrı ayrı belirtilsin. Kaynakta bulunmayan sayfa, URL veya kanıt uydurma.
 7. Yalnızca aşağıdaki biçimde bir JSON batch üret: ruleset, schema_version, batch_id, batch_scope, record_count, source_boundary ve spells. Açıklama raporunu JSON'a karıştırma.
 
 Çıktı yolu: SPELLS/batches/{pack['target_batch_id'].replace('_', '-')}.json
 
-Bu iş paketindeki büyüleri eksiksiz üret. Bir büyü hakkında kaynak kanıtı yetersizse tahminle tamamlamak yerine inceleme durumuna al.
+Bu iş paketindeki büyüleri eksiksiz üret. Bir büyü hakkında kaynak kanıtı yetersizse tahminle tamamlamak yerine inceleme durumuna al. Bir kayda özgü belirsizlik diğer kayıtların üretimini durdurmasın.
 """
 
 
@@ -191,6 +204,20 @@ def prepare_workpack(root: Path, level: int | None, size: int, output: Path | No
             for row in selected
         ],
     }
+    if level == 1:
+        pack["access_audit_reference"] = {
+            "branch": "research/level-01-access-audit",
+            "matrix_path": "SPELLS/inventory/level-01-access-audit-matrix.1.0.0.json",
+            "matrix_blob_sha": "9ed10455ff2f27f96a968313cf6a007f140d9f0c",
+            "proposal_status": "research_audit_not_canonical_access_records",
+            "instruction": "Use as reviewed access evidence only; keep feature-derived routes out of canonical access[] and do not modify the matrix.",
+        }
+        pack["constraints"] = [
+            "Do not modify schema 1.2.0 or access-features.json.",
+            "Canonical access[] preserves only direct class-list membership from source_class_list_ids.",
+            "Feature-derived access remains in the separate level-01 research audit matrix and is not copied into canonical records.",
+            "Keep source-provenance conflicts explicit and never silently mark them verified.",
+        ]
     target = output or next_workpack_path(paths["workpacks"], level)
     if not target.is_absolute():
         target = root / target
