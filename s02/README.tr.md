@@ -13,6 +13,7 @@ yalnızca localhost üzerinden sunun. Anonim Auth açık olmalıdır.
 - `rpc-inventory.md` kaynak çağrı envanteri
 - `fixture.sql`, `tests_v2.sql`, `tests_visibility_v1.sql`, `concurrency.cjs`, `auth-browser.cjs` sentetik/yerel testler
 - `production_s01_compat.sql` ve `tests_visibility_s01_compat.sql`: canlı S-01'den alınan beş temel tablonun kısıtları ile gerçek `get_snapshot_base_v1` / `project_public_state_v1` fonksiyon gövdelerini kullanan, verisiz uyumluluk testi
+- `s02_gm_visibility_content` GM RPC'si ve paneldeki **Külliyat ve Günlük yayınlama** alanı: gizli/parti/oyuncu özel görünürlüğü ve ayrı oyuncu dünya özeti yayını
 - `VISIBILITY_CONTRACT.md` oyuncu görünürlük kuralları ve eski kayıt politikası
 - `.github/workflows/s02-ci.yml` izole PostgreSQL ve yerel Supabase testleri
 
@@ -31,9 +32,7 @@ Anahtarı vermeden önce oyuncunun kimliğini doğrulayın.
 
 CI iki ayrı veritabanı kullanır. Mevcut S-02/Auth testleri sentetik fixture üzerinde kalır. Ek uyumluluk adımı, canlı S-01'den salt okunur incelenen beş temel tablonun kolon/kısıt/FK yapısını ve gerçek S-01 snapshot/projeksiyon fonksiyon gövdelerini verisiz bir PostgreSQL veritabanında kurar; ardından üç S-02 migration'ını ve iki oyunculu görünürlük testini çalıştırır. Bu, S-02'nin dokunduğu S-01 yüzeyini sınar; tüm V4/narrative tablolarının veya bütün üretim şemasının eksiksiz dump'ı değildir.
 Oyuncu görünürlük katmanı Külliyat/günlük kayıtlarını yayınlanana kadar gizler;
-GM'nin ayrı bir public_world_state özeti yayımlaması gerekir. Bu migration'ın
-GM yayınlama RPC'leri vardır, ancak mevcut A16.35.0 panelinde tam yayınlama UI'si
-yoktur. Bu nedenle oyuncu görünürlük UX'i henüz son kabulden geçmemiştir.
+GM panelindeki yayınlama alanı kayıtları sunucu RPC'sinden yükler; Külliyat ve Günlük satırlarını gizli/parti/tek oyuncu özelinde değiştirmeyi ve dünya özetini ayrı yayımlamayı sağlar. HTML sözdizimi ve iki oyunculu tarayıcı kabul testi CI'da doğrulanmalıdır.
 Serbest zar yalnızca serbest ekranında açıktır. Eski mekanik zar çağrılarının
 bir kısmı güvenli izin akışına bağlanana kadar açık hata verir. Bu yolların
 tam geçişi ve gerçek oyun senaryoları henüz doğrulanmadı. Eski test/tanı
