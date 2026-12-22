@@ -98,11 +98,11 @@ Zorunlu testler:
 
 ### B. Gerçek Gemini + salt-okunur Gateway testi
 
-**Güncel test bootstrap:** PR #24'teki boş-proje bootstrap migration'ı yalnızca sentetik salt-okunur test ortamı içindir. GitHub Actions, boş PostgreSQL 17 DB'ye iki migration'ı uygulayıp read-only RPC izinleri, yanlış GM key reddi, oda izolasyonu, arşiv aramaları ve sıfır kalıcı yan etki testlerini başarıyla çalıştırdı. Bu, gerçek Supabase projesine migration uygulandığını veya gerçek Gemini API çağrısı yapıldığını kanıtlamaz.
+**CI kabulü:** PR #24'teki boş-proje bootstrap migration'ı yalnızca sentetik salt-okunur test ortamı içindir. GitHub Actions, boş PostgreSQL 17 DB'ye iki migration'ı uygulayıp read-only RPC izinleri, yanlış GM key reddi, oda izolasyonu, arşiv aramaları ve sıfır kalıcı yan etki testlerini başarıyla çalıştırdı. CI sonuçları tek başına gerçek Supabase veya gerçek Gemini çağrısını kanıtlamaz; bu kanıt 23 Aralık gerçek test kaydında ayrıca gösterilmiştir.
 
-Önkoşullar: Edge Function secret'ında Gemini API key; non-anonymous ve allowlist'te GM test kullanıcısı; exact CORS origin; iki Edge Function deploy edilmiş; Gateway migration izole test DB'de uygulanmış.
+**Gerçek test önkoşulları:** İzole Supabase projesinde test migration'ları ve sentetik `GME2E01` odası; Gemini API key; anonim olmayan ve allowlist'te bulunan test kullanıcısı; `gm-context` ve `gm-orchestrator` Edge Function uçları.
 
-Test istemi, Gemini'ye get_game_context ve search_story_archive araçlarını sunar. Test, yalnızca metinsel "GEMINI_OK" dönmesini değil, Gemini'nin en az bir gerçek functionCall üretmesini; sunucunun bu aracı çalıştırmasını; gerçek Gateway yanıtını function result olarak tekrar modele göndermesini; modelin sonuçtaki belirli kanıtı doğru aktarmasını doğrular.
+**Gerçek test yöntemi:** Gemini'ye dört read-only araç (`refresh_game_context`, `search_story_archive`, `search_memory_archive`, `get_npc_context`) sunulur. Başarı yalnızca metinsel yanıtla değil; modelin gerçek `function_call` üretmesi, sunucunun Gateway aracını çalıştırması, aynı çağrı kimliğiyle `function_result` döndürmesi ve modelin Gateway kanıtını final yanıtta doğru kullanmasıyla kabul edilir.
 
 **23 Aralık 2026 — izole test projesinde gerçek model kabul kaydı**
 
