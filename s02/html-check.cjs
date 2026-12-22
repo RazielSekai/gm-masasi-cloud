@@ -49,7 +49,7 @@ for(const marker of ['s02_gm_visibility_content','s02-visibility-load','s02-worl
 for(const marker of ['ANLATI DAYANAKLARI (GM iç tutarlılık notu','ANLATI DENETİMİ: Bu iç kayıtlar','NPC\'nin bilgi durumunu diyalog konusu yapma','narrativeContext?compactNarrativeContextV1(narrativeContext,260,8)']){
   if(!h.includes(marker)){console.error('Missing silent NPC knowledge rule:',marker);failed++;}
 }
-for(const forbidden of ['BİLMEDİKLERİ','GİZLİ_GÜNDEM','NPC bilgi sınırı','BİLGİ SINIRI:']){
+for(const forbidden of ['BİLMEDİKLERİ','GİZLİ_GÜNDEM','NPC bilgi sınırı','BİLGİ SINIRI:','unaware_fact_refs','context_limits']){
   if(h.includes(forbidden)){console.error('Legacy NPC knowledge prompt wording remains:',forbidden);failed++;}
 }
 console.log('Server legacy RPCs:',sortedSql.length,'Client legacy RPCs:',sortedClient.length);
