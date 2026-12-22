@@ -232,7 +232,8 @@ begin
   -- GM-only publication inventory lists hidden Atlas and Journal records without
   -- returning archived full-text. A wrong GM key must not list anything.
   v_control:=public.s02_gm_visibility_content(code,gm_key);
-  if position('ATLAS_GM_SECRET' in v_control::text)=0
+  if position('GM_PRIVATE_NOTE_SECRET' in v_control::text)=0
+     or position('ATLAS_GM_SECRET' in v_control::text)=0
      or position('JOURNAL_SOURCELESS_SECRET' in v_control::text)=0
      or position('Player A' in v_control::text)=0
      or position('ARCHIVE_PARTY_FULL_TEXT' in v_control::text)>0 then
