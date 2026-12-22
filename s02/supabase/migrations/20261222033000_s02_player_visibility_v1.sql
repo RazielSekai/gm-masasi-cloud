@@ -206,6 +206,7 @@ begin
     ) m;
 
   select coalesce(jsonb_agg(jsonb_build_object(
+    'id',a.id,
     'entry_key',a.entry_key,
     'entry_type',a.entry_type,
     'name',a.name,
@@ -226,6 +227,7 @@ begin
     ) a;
 
   select coalesce(jsonb_agg(jsonb_build_object(
+    'id',j.id,
     'event_key',j.event_key,
     'chapter_key',j.chapter_key,
     'chapter_title',j.chapter_title,
@@ -357,7 +359,8 @@ declare
   v_room_id uuid:=gm_s02.gm(p_code,p_gm_key);
   v_count integer:=0;
 begin
-  if p_kind not in ('message','atlas','journal')
+  if p_kind is null or p_visibility is null
+     or p_kind not in ('message','atlas','journal')
      or p_visibility not in ('party','owner','gm_only')
      or coalesce(trim(p_record_id),'')='' then
     raise exception 'Görünürlük değişikliği geçersiz';
@@ -381,14 +384,14 @@ begin
        set visibility=p_visibility,
            owner_player_id=case when p_visibility='owner' then p_owner_player_id else null end,
            published_at=case when p_visibility='party' then now() else null end
-     where room_id=v_room_id and id::text=p_record_id;
+     where room_id=v_room_id and (id::text=p_record_id or entry_key=p_record_id);
     get diagnostics v_count=row_count;
   else
     update public.dnd_campaign_journal
        set visibility=p_visibility,
            owner_player_id=case when p_visibility='owner' then p_owner_player_id else null end,
            published_at=case when p_visibility='party' then now() else null end
-     where room_id=v_room_id and id::text=p_record_id;
+     where room_id=v_room_id and (id::text=p_record_id or event_key=p_record_id);
     get diagnostics v_count=row_count;
   end if;
 
