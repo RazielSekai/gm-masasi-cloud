@@ -19,8 +19,60 @@ const NPC_ID_RE = /^npc:[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 const SYSTEM_INSTRUCTION = `GM Masası için anlatı ve bağlam asistanısın. D&D 5e 2014 kullan; kullanıcıya görünen metin Türkçe olsun.
 Sana verilen GM bağlamı ve araç sonuçları yetkili kaynaklardır. Zar, saldırı, hasar, HP, AC, büyü etkisi, envanter veya para sonucu uydurma. Bu ilk sürümde yalnızca salt-okunur bağlam/arşiv araçları açıktır; savaş, zar, büyü, envanter, ekonomi, harita veya GM_UPDATE_V4 yazma aracı mevcut değildir. Bunları simüle etme; ilgili motor bağlantısının henüz etkin olmadığını açıkça belirt.
-Oyuncuya dönük anlatı modeline GM-özel NPC bağlamı (özel gündem, bilinen/bilinmeyen bilgi referansları ve ilişki puanları) aktarılmaz. Yalnızca oyuncuya açık bağlamı kullan; sahnedeki karakterlerin bildiği gerçeklerle GM'nin bildiği gerçekleri ayır.
+GM-özel NPC gündemi, bilgi sınırları ve ilişki puanları bu anlatı modeline verilmez. Sunucu tarafından eklenen NPC davranış yönergeleri yalnızca sahnede gözlemlenebilir davranışları tarif eder; gizli amaç veya gerekçe çıkarma, açıklama ya da uydurma. Sahnedeki karakterlerin bildiği gerçeklerle GM'nin bildiği gerçekleri ayır.
 Bir araçtan sonuç aldıktan sonra yalnızca o sonuçtaki doğrulanmış bilgileri kullan. Araç sonucu hata/veri yok diyorsa başarılı olmuş gibi anlatma. Kaynak manifestindeki eksik/uyarı bilgilerini dikkate al.`;
+
+const PRIVATE_NPC_PLANNER_INSTRUCTION = `Sen GM Masası'nın GM-özel NPC davranış planlayıcısısın. Girdideki GM-özel NPC gündemi, bilinen/bilinmeyen bilgi referansları ve ilişki durumunu yalnızca sahnede hangi gözlemlenebilir NPC davranışının uygun olacağını belirlemek için kullan.
+Asla oyuncuya gösterilecek diyalog, anlatı, açıklama, gerekçe veya serbest metin üretme. Yalnızca istenen JSON şemasına uygun npc_actions döndür. Her NPC için en fazla bir davranış seç; hiçbir eylem uygun değilse boş dizi döndür.
+Özel gündemi, NPC'nin gizli bilgisini veya eylemin gizli nedenini davranış seçimine gerekçe olarak çıktıya yazma. Yalnızca npc_id, izinli behavior ve izinli manner alanlarını kullan. Bilinmeyen/olmayan NPC kimliği seçme.`;
+
+const PRIVATE_NPC_PLAN_SCHEMA = {
+  type: "object",
+  properties: {
+    npc_actions: {
+      type: "array",
+      maxItems: 8,
+      items: {
+        type: "object",
+        properties: {
+          npc_id: { type: "string", description: "İstek bağlamında bulunan NPC kimliği." },
+          behavior: {
+            type: "string",
+            enum: ["continue_activity", "ask_question", "offer_help", "decline_request", "change_subject", "pause", "withdraw", "approach", "signal_attention"],
+          },
+          manner: {
+            type: "string",
+            enum: ["neutral", "guarded", "warm", "urgent", "distracted", "hesitant", "confident"],
+          },
+        },
+        required: ["npc_id", "behavior", "manner"],
+      },
+    },
+  },
+  required: ["npc_actions"],
+};
+
+const NPC_BEHAVIOR_TEXT: Record<string, string> = {
+  continue_activity: "mevcut uğraşını sürdürür",
+  ask_question: "oyuncuya konuyla ilgili kısa bir soru yöneltir",
+  offer_help: "yardım teklif eder",
+  decline_request: "isteği reddeder",
+  change_subject: "konuyu başka yöne çeker",
+  pause: "kısa süre duraksar",
+  withdraw: "bir adım geri çekilir veya sahneden uzaklaşır",
+  approach: "biraz yaklaşır",
+  signal_attention: "dikkatini konuşmaya verir",
+};
+
+const NPC_MANNER_TEXT: Record<string, string> = {
+  neutral: "nötr bir tavırla",
+  guarded: "temkinli bir tavırla",
+  warm: "sıcak bir tavırla",
+  urgent: "aceleci bir tavırla",
+  distracted: "dalgın bir tavırla",
+  hesitant: "tereddütlü bir tavırla",
+  confident: "kendinden emin bir tavırla",
+};
 
 const FUNCTION_DECLARATIONS = [
   {
@@ -204,6 +256,76 @@ function stripPrivateNarrativeContext(bundle: unknown): unknown {
   return playerFacing;
 }
 
+function extractInteractionText(interaction: AnyRecord): string {
+  const fromSteps = (interaction.steps as AnyRecord[])
+    .filter((step) => step?.type === "model_output" && Array.isArray(step.content))
+    .flatMap((step) => step.content)
+    .filter((part: AnyRecord) => part?.type === "text" && typeof part.text === "string")
+    .map((part: AnyRecord) => part.text)
+    .join("\\n")
+    .trim();
+  return fromSteps || (typeof interaction.output_text === "string" ? interaction.output_text.trim() : "");
+}
+
+function buildPrivateNpcPlannerInput(privateContext: unknown, userMessage: string, publicBundle: unknown) {
+  if (!isRecord(privateContext) || !Array.isArray(privateContext.npc_context)) return null;
+  const npcs = privateContext.npc_context
+    .filter((npc) => isRecord(npc) && typeof npc.npc_id === "string" && NPC_ID_RE.test(npc.npc_id))
+    .slice(0, 8)
+    .map((npc: AnyRecord) => ({
+      npc_id: npc.npc_id,
+      name: typeof npc.name === "string" ? npc.name.slice(0, 120) : npc.npc_id,
+      private_agenda: typeof npc.private_agenda === "string" ? npc.private_agenda.slice(0, 1_000) : "",
+      known_fact_refs: Array.isArray(npc.known_fact_refs)
+        ? npc.known_fact_refs.filter((x: unknown) => typeof x === "string").slice(0, 12)
+        : [],
+      unaware_fact_refs: Array.isArray(npc.unaware_fact_refs)
+        ? npc.unaware_fact_refs.filter((x: unknown) => typeof x === "string").slice(0, 12)
+        : [],
+      relationships: Array.isArray(npc.relationships)
+        ? npc.relationships.filter((x: unknown) => isRecord(x)).slice(0, 8).map((rel: AnyRecord) => ({
+          display_name: typeof rel.display_name === "string" ? rel.display_name.slice(0, 80) : "oyuncu",
+          trust: Number.isFinite(rel.trust) ? rel.trust : 0,
+          romance: Number.isFinite(rel.romance) ? rel.romance : 0,
+          jealousy: Number.isFinite(rel.jealousy) ? rel.jealousy : 0,
+        }))
+        : [],
+      current_state: isRecord(npc.current_state) ? {
+        status: typeof npc.current_state.status === "string" ? npc.current_state.status.slice(0, 120) : "",
+        location: typeof npc.current_state.location === "string" ? npc.current_state.location.slice(0, 160) : "",
+        in_scene: npc.current_state.in_scene === true,
+      } : {},
+    }));
+  if (!npcs.length) return null;
+  const scene = isRecord(publicBundle) && isRecord(publicBundle.active_state)
+    ? publicBundle.active_state.scene ?? null
+    : null;
+  return {
+    prompt: {
+      user_message: userMessage,
+      public_scene: scene,
+      gm_private_npc_context: npcs,
+    },
+    npc_names: Object.fromEntries(npcs.map((npc) => [npc.npc_id, npc.name])),
+  };
+}
+
+function validatePrivateNpcPlan(value: unknown, npcNames: Record<string, string>): string[] {
+  if (!isRecord(value) || Object.keys(value).length !== 1 || !Array.isArray(value.npc_actions) || value.npc_actions.length > 8) return [];
+  const seen = new Set<string>();
+  const cues: string[] = [];
+  for (const action of value.npc_actions) {
+    if (!isRecord(action) || Object.keys(action).length !== 3) return [];
+    const { npc_id, behavior, manner } = action;
+    if (typeof npc_id !== "string" || !Object.hasOwn(npcNames, npc_id) || seen.has(npc_id)) return [];
+    if (typeof behavior !== "string" || !Object.hasOwn(NPC_BEHAVIOR_TEXT, behavior)) return [];
+    if (typeof manner !== "string" || !Object.hasOwn(NPC_MANNER_TEXT, manner)) return [];
+    seen.add(npc_id);
+    cues.push(`${npcNames[npc_id]}: ${NPC_MANNER_TEXT[manner]} ${NPC_BEHAVIOR_TEXT[behavior]}.`);
+  }
+  return cues;
+}
+
 function extractBundle(payload: AnyRecord): unknown {
   if (payload.bundle !== null && payload.bundle !== undefined) return payload.bundle;
   if (Array.isArray(payload.bundle_parts) && payload.bundle_parts.length > 0) {
@@ -218,6 +340,7 @@ function extractBundle(payload: AnyRecord): unknown {
 
 type ContextResult = {
   bundle: unknown;
+  privateNarrativeContext?: unknown;
   manifest: unknown;
   warnings: unknown;
   tool_execution: unknown;
@@ -282,8 +405,10 @@ export function createHandler(deps: Dependencies) {
       throw new Error("context_gateway_invalid_response");
     }
     if (response.data.error) throw new Error("context_gateway_rejected");
+    const rawBundle = extractBundle(response.data);
     return {
-      bundle: stripPrivateNarrativeContext(extractBundle(response.data)),
+      bundle: stripPrivateNarrativeContext(rawBundle),
+      privateNarrativeContext: isRecord(rawBundle) ? rawBundle.narrative_context : undefined,
       manifest: response.data.manifest ?? null,
       warnings: response.data.warnings ?? [],
       tool_execution: response.data.tool_execution ?? [],
@@ -320,7 +445,16 @@ export function createHandler(deps: Dependencies) {
       return {
         name: String(name),
         ...(typeof call.id === "string" && call.id ? { id: call.id } : {}),
-        response: { ok: true, result },
+        response: {
+          ok: true,
+          result: {
+            bundle: result.bundle,
+            manifest: result.manifest,
+            warnings: result.warnings,
+            tool_execution: result.tool_execution,
+            metrics: result.metrics,
+          },
+        },
         elapsed_ms: now() - started,
       };
     } catch (error) {
@@ -334,7 +468,27 @@ export function createHandler(deps: Dependencies) {
     }
   }
 
-  async function callInteraction(model: string, key: string, input: AnyRecord[]): Promise<AnyRecord> {
+  async function callInteraction(
+    model: string,
+    key: string,
+    input: AnyRecord[],
+    options: {
+      systemInstruction?: string;
+      tools?: AnyRecord[] | null;
+      generationConfig?: AnyRecord;
+      responseFormat?: AnyRecord;
+    } = {},
+  ): Promise<AnyRecord> {
+    const requestBody: AnyRecord = {
+      model,
+      input,
+      store: false,
+      system_instruction: options.systemInstruction ?? SYSTEM_INSTRUCTION,
+      generation_config: options.generationConfig ?? { temperature: 0.2, max_output_tokens: 1_400 },
+    };
+    if (options.tools !== null) requestBody.tools = options.tools ?? FUNCTION_DECLARATIONS;
+    if (options.responseFormat) requestBody.response_format = options.responseFormat;
+
     let result: { status: number; data: unknown };
     try {
       result = await fetchJson(deps.fetch,
@@ -342,14 +496,7 @@ export function createHandler(deps: Dependencies) {
         {
           method: "POST",
           headers: { "content-type": "application/json", "x-goog-api-key": key },
-          body: JSON.stringify({
-            model,
-            input,
-            store: false,
-            system_instruction: SYSTEM_INSTRUCTION,
-            tools: FUNCTION_DECLARATIONS,
-            generation_config: { temperature: 0.2, max_output_tokens: 1_400 },
-          }),
+          body: JSON.stringify(requestBody),
         },
         timeoutMs,
         MAX_RESPONSE_BYTES,
@@ -367,6 +514,40 @@ export function createHandler(deps: Dependencies) {
       throw new Error("gemini_provider_invalid_response");
     }
     return result.data;
+  }
+
+  async function planPrivateNpcBehavior(
+    model: string,
+    key: string,
+    privateContext: unknown,
+    userMessage: string,
+    publicBundle: unknown,
+  ): Promise<{ cues: string[]; usage: { input: number; output: number; thought: number; total: number } }> {
+    const prepared = buildPrivateNpcPlannerInput(privateContext, userMessage, publicBundle);
+    if (!prepared) return { cues: [], usage: { input: 0, output: 0, thought: 0, total: 0 } };
+
+    const interaction = await callInteraction(model, key, [{
+      type: "user_input",
+      content: [{ type: "text", text: JSON.stringify(prepared.prompt) }],
+    }], {
+      systemInstruction: PRIVATE_NPC_PLANNER_INSTRUCTION,
+      tools: null,
+      generationConfig: { temperature: 0.1, max_output_tokens: 384 },
+      responseFormat: {
+        type: "text",
+        mime_type: "application/json",
+        schema: PRIVATE_NPC_PLAN_SCHEMA,
+      },
+    });
+    const output = extractInteractionText(interaction);
+    const parsed = safeJson(output);
+    const cues = validatePrivateNpcPlan(parsed, prepared.npc_names);
+    const usage = isRecord(interaction.usage) ? interaction.usage : {};
+    const input = Number.isSafeInteger(usage.total_input_tokens) ? usage.total_input_tokens : Number.isSafeInteger(usage.input_tokens) ? usage.input_tokens : 0;
+    const out = Number.isSafeInteger(usage.total_output_tokens) ? usage.total_output_tokens : Number.isSafeInteger(usage.output_tokens) ? usage.output_tokens : 0;
+    const thought = Number.isSafeInteger(usage.total_thought_tokens) ? usage.total_thought_tokens : Number.isSafeInteger(usage.thought_tokens) ? usage.thought_tokens : 0;
+    const total = Number.isSafeInteger(usage.total_tokens) ? usage.total_tokens : input + out + thought;
+    return { cues, usage: { input, output: out, thought, total } };
   }
 
   return async function handle(req: Request): Promise<Response> {
@@ -432,12 +613,34 @@ export function createHandler(deps: Dependencies) {
         query: parsed.user_message.slice(0, 1_000),
         targets: ["scene", "npc", "quests", "clues", "decisions", "hooks", "past_events", "combat"],
       });
+      let privateNpcPlan = { cues: [] as string[], usage: { input: 0, output: 0, thought: 0, total: 0 } };
+      if (initial.privateNarrativeContext !== undefined) {
+        try {
+          privateNpcPlan = await planPrivateNpcBehavior(
+            model,
+            geminiKey,
+            initial.privateNarrativeContext,
+            parsed.user_message,
+            initial.bundle,
+          );
+        } catch {
+          // Fail closed: if GM-private planning fails, continue without NPC cues.
+          privateNpcPlan = { cues: [], usage: { input: 0, output: 0, thought: 0, total: 0 } };
+        }
+      }
+
       const firstPrompt = [
         "OYUNCU / GM İLETİSİ:",
         parsed.user_message,
         "",
         "DOĞRULANMIŞ GM BAĞLAMI (JSON):",
         JSON.stringify(initial.bundle),
+        ...(privateNpcPlan.cues.length ? [
+          "",
+          "SUNUCU TARAFINDAN DOĞRULANMIŞ, YALNIZCA GÖZLEMLENEBİLİR NPC DAVRANIŞ YÖNERGELERİ:",
+          JSON.stringify(privateNpcPlan.cues),
+          "Bu yönergeler davranışın görünen biçimidir; gizli nedenlerini veya gündemini açıklama.",
+        ] : []),
         "",
         "KAYNAK MANİFESTİ VE UYARILAR:",
         JSON.stringify({ manifest: initial.manifest, warnings: initial.warnings, tool_execution: initial.tool_execution }),
@@ -453,10 +656,10 @@ export function createHandler(deps: Dependencies) {
       const seenFunctionCallIds = new Set<string>();
       const seenModelStepKeys = new Set<string>();
       let functionCalls = 0;
-      let inputTokens = 0;
-      let outputTokens = 0;
-      let thoughtTokens = 0;
-      let reportedTotalTokens = 0;
+      let inputTokens = privateNpcPlan.usage.input;
+      let outputTokens = privateNpcPlan.usage.output;
+      let thoughtTokens = privateNpcPlan.usage.thought;
+      let reportedTotalTokens = privateNpcPlan.usage.total;
 
       for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
         const interaction = await callInteraction(model, geminiKey, history);
