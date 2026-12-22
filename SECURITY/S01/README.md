@@ -23,6 +23,14 @@ Yeni oyuncu uç noktası dnd_get_player_snapshot_v1(room_code, invite_key), room
 4. 02_stage2_legacy_snapshot_cutover.sql migration'ını Supabase SQL Editor'de bir defa uygula.
 5. Önce 04_verify_stage2_cutover.sql salt okunur doğrulamasını çalıştır. Ardından 03_stage2_acceptance_canary.sql senaryosunu çalıştır. Canary beklenen S01_STAGE2_TEST_OK - FULL ROLLBACK exception'ını üretmeli ve test odası hafızası boş kalmalıdır.
 
+## Yerel sözleşme testleri
+
+Repo kökünden şu komutu çalıştır:
+
+`node --test SECURITY/S01/test_stage2_contract.mjs`
+
+Testler Node.js yerleşik test runner'ını kullanır; ek bağımlılık gerekmez. SQL'in canlı PostgreSQL üzerinde çalıştırıldığı anlamına gelmez.
+
 ## Stage 2 güvenlik özellikleri
 
 - Eski RPC adı ve imzası korunur; çağrı artık tam GM hafızası döndürmez.
