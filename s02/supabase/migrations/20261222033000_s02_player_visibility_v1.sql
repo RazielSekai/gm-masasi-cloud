@@ -418,10 +418,67 @@ begin
 end;
 $function$;
 
+
+-- GM-only visibility inventory for the standalone publication panel.
+-- Deliberately returns metadata, not the full archived narration text.
+create or replace function public.s02_gm_visibility_content(p_code text,p_gm_key text)
+returns jsonb
+language plpgsql
+security definer
+set search_path=pg_catalog
+as $function$
+declare
+  v_room_id uuid:=gm_s02.gm(p_code,p_gm_key);
+  v_atlas jsonb;
+  v_journal jsonb;
+  v_players jsonb;
+  v_public_world_state text;
+begin
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'id',a.id::text,'key',a.entry_key,'name',a.name,'entry_type',a.entry_type,
+    'summary',a.summary,'visibility',a.visibility,'owner_player_id',a.owner_player_id,
+    'published_at',a.published_at,'updated_turn',a.updated_turn
+  ) order by a.updated_at desc,a.name),'[]'::jsonb)
+  into v_atlas
+  from public.dnd_atlas_entries a
+  where a.room_id=v_room_id;
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'id',j.id::text,'key',j.event_key,'name',j.title,'chapter_title',j.chapter_title,
+    'event_type',j.event_type,'summary',j.summary,'visibility',j.visibility,
+    'owner_player_id',j.owner_player_id,'published_at',j.published_at,
+    'turn_no',j.turn_no,'has_archive',j.source_message_id is not null
+  ) order by j.turn_no desc,j.updated_at desc),'[]'::jsonb)
+  into v_journal
+  from public.dnd_campaign_journal j
+  where j.room_id=v_room_id;
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'id',p.id::text,'display_name',p.display_name
+  ) order by p.created_at,p.display_name),'[]'::jsonb)
+  into v_players
+  from public.dnd_players p
+  where p.room_id=v_room_id and p.role='player';
+
+  select r.public_world_state into v_public_world_state
+  from public.dnd_rooms r where r.id=v_room_id;
+
+  return jsonb_build_object(
+    'atlas',v_atlas,
+    'journal',v_journal,
+    'players',v_players,
+    'public_world_state',coalesce(v_public_world_state,'')
+  );
+end;
+$function$;
+
+
 revoke all on function gm_private.project_personal_quests_v1(jsonb,uuid) from public,anon,authenticated;
 revoke all on function public.s02_set_content_visibility(text,text,text,text,text,uuid) from public,anon;
 revoke all on function public.s02_publish_world_state(text,text,text) from public,anon;
+revoke all on function public.s02_gm_visibility_content(text,text) from public,anon;
 grant execute on function public.s02_set_content_visibility(text,text,text,text,text,uuid) to authenticated;
 grant execute on function public.s02_publish_world_state(text,text,text) to authenticated;
+grant execute on function public.s02_gm_visibility_content(text,text) to authenticated;
 
 commit;
