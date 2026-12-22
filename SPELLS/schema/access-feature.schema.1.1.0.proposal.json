@@ -648,7 +648,7 @@
         "eligible_lists",
         "spell_level_filter",
         "filters",
-        "casting"
+        "casting_routes"
       ],
       "properties": {
         "group_id": {
