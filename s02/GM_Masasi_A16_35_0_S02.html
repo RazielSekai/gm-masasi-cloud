@@ -2236,7 +2236,7 @@
         const card=document.createElement('div');
         card.style.cssText='border:1px solid #555;border-radius:6px;padding:7px;margin:5px 0;display:grid;gap:5px';
         const title=document.createElement('strong');
-        const prefix=group.kind==='atlas'?(record.entry_type||'Kayıt'):(record.chapter_title||'Günlük');
+        const prefix=group.kind==='atlas'?(record.entry_type||'Kayıt'):group.kind==='journal'?(record.chapter_title||'Günlük'):(record.kind||'Mesaj');
         title.textContent=prefix+' · '+(record.name||record.key||'İsimsiz kayıt');
         card.append(title);
         const summary=document.createElement('small');
