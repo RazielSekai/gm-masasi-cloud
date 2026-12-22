@@ -244,7 +244,7 @@ async function waitForRoomSession(page,label){
     await pp.reload();
     await pp.waitForFunction(()=>!!document.querySelector('[data-roll-ability="wis"]'));
     assert.equal(await pp.locator('[data-roll-ability="wis"]').first().getAttribute('aria-label'),
-      'GM’nin istediği Bilgelik zarı, Zorluk Numarası 15');
+      'GM’nin istediği AKIL zarı, Zorluk Numarası 15');
     await pp.locator('[data-roll-ability="wis"]').first().click();
     await pp.waitForFunction(()=>document.querySelector('#s02-output')?.textContent.includes('"total"'),null,{timeout:15000});
     const first=JSON.parse(await pp.locator('#s02-output').innerText());
