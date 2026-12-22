@@ -2,9 +2,17 @@
 
 This version accepts only an empty JSON object. It sends a fixed connection-test
 prompt to Gemini. No campaign data, character data or GM memory is accepted.
-The default is the stable production model `gemini-3.6-flash`. Google documents
-its availability and pricing at https://ai.google.dev/gemini-api/docs/models/gemini-3.6-flash
-and https://ai.google.dev/gemini-api/docs/pricing#gemini-3.6-flash .
+The default is `gemini-4-hydrogen` (GA). It supports the GenerateContent API,
+function calling, and structured output. Google lists free-tier input and output
+pricing for this model. The previous `gemini-3.6-flash` model is blocked for new
+and inactive projects as of November 19, 2026, and is scheduled for shutdown on
+January 28, 2027, so it is not used as the default.
+
+Model documentation:
+https://ai.google.dev/gemini-api/docs/models/gemini-4-hydrogen
+
+Pricing and free-tier details:
+https://ai.google.dev/gemini-api/docs/pricing#gemini-4-hydrogen
 
 ## Local tests
 
