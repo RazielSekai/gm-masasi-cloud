@@ -57,6 +57,10 @@ evidence only; they are not copied into canonical records. The existing
 `SPELLS/access-features.json` registry is cantrip-scoped and must not be treated
 as the level-one feature registry.
 
+The validator accepts both historical spell-batch labels `D&D 5e 2014`
+and `D&D 5e (2014)` as the same 2014 ruleset. Existing canonical batch files
+are not rewritten to normalize this metadata label.
+
 ## Validation behavior
 
 BLOCKED means a schema, inventory, provenance, duplicate, or structural invariant failed.
