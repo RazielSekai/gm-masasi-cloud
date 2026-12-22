@@ -1,0 +1,67 @@
+name: GM Context Gateway V1
+
+on:
+  push:
+    branches: [feature/gm-context-gateway]
+    paths:
+      - 'supabase/functions/gm-context/**'
+      - 'supabase/migrations/20261222200000_gm_context_readonly_v1.sql'
+      - '.github/workflows/gm-context-gateway.yml'
+  pull_request:
+    branches: [feature/gemini-edge-adapter]
+    paths:
+      - 'supabase/functions/gm-context/**'
+      - 'supabase/migrations/20261222200000_gm_context_readonly_v1.sql'
+      - '.github/workflows/gm-context-gateway.yml'
+
+jobs:
+  handler-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --experimental-strip-types --test supabase/functions/gm-context/handler.test.mjs
+
+  deno-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno check supabase/functions/gm-context/index.ts
+
+  postgres-readonly-acceptance:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: gm_context_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d gm_context_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Create minimal isolated fixture
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d gm_context_test -v ON_ERROR_STOP=1 -f supabase/functions/gm-context/tests/readonly_context_fixture.sql
+      - name: Apply read-only context migration in ephemeral test database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d gm_context_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261222200000_gm_context_readonly_v1.sql
+      - name: Verify authorization, room isolation and zero write side effects
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d gm_context_test -v ON_ERROR_STOP=1 -f supabase/functions/gm-context/tests/readonly_context_acceptance.sql
