@@ -29,8 +29,10 @@ alter table public.dnd_players alter column character set not null;
 alter table public.dnd_players alter column created_at set default now();
 alter table public.dnd_players alter column created_at set not null;
 alter table public.dnd_players drop constraint if exists dnd_players_room_id_fkey;
+alter table public.dnd_players drop constraint if exists dnd_players_role_check;
 alter table public.dnd_players add constraint dnd_players_role_check
   check (role in ('gm','player'));
+alter table public.dnd_players drop constraint if exists dnd_players_room_id_fkey;
 alter table public.dnd_players add constraint dnd_players_room_id_fkey
   foreign key (room_id) references public.dnd_rooms(id) on delete cascade;
 
@@ -43,10 +45,13 @@ alter table public.dnd_messages alter column created_at set default now();
 alter table public.dnd_messages alter column created_at set not null;
 alter table public.dnd_messages drop constraint if exists dnd_messages_room_id_fkey;
 alter table public.dnd_messages drop constraint if exists dnd_messages_player_id_fkey;
+alter table public.dnd_messages drop constraint if exists dnd_messages_kind_check;
 alter table public.dnd_messages add constraint dnd_messages_kind_check
   check (kind in ('action','gm','roll','chat'));
+alter table public.dnd_messages drop constraint if exists dnd_messages_room_id_fkey;
 alter table public.dnd_messages add constraint dnd_messages_room_id_fkey
   foreign key (room_id) references public.dnd_rooms(id) on delete cascade;
+alter table public.dnd_messages drop constraint if exists dnd_messages_player_id_fkey;
 alter table public.dnd_messages add constraint dnd_messages_player_id_fkey
   foreign key (player_id) references public.dnd_players(id) on delete set null;
 
@@ -70,20 +75,28 @@ alter table public.dnd_atlas_entries alter column created_at set not null;
 alter table public.dnd_atlas_entries alter column updated_at set default now();
 alter table public.dnd_atlas_entries alter column updated_at set not null;
 alter table public.dnd_atlas_entries drop constraint if exists dnd_atlas_entries_room_id_fkey;
+alter table public.dnd_atlas_entries drop constraint if exists dnd_atlas_entries_entry_type_check;
 alter table public.dnd_atlas_entries add constraint dnd_atlas_entries_entry_type_check
   check (entry_type in ('npc','place'));
+alter table public.dnd_atlas_entries drop constraint if exists dnd_atlas_entries_key_format;
 alter table public.dnd_atlas_entries add constraint dnd_atlas_entries_key_format
   check (entry_key ~ '^(npc|place):[a-z0-9]+(-[a-z0-9]+)*$');
+alter table public.dnd_atlas_entries drop constraint if exists dnd_atlas_entries_name_length;
 alter table public.dnd_atlas_entries add constraint dnd_atlas_entries_name_length
   check (char_length(name) between 1 and 80);
+alter table public.dnd_atlas_entries drop constraint if exists dnd_atlas_entries_summary_length;
 alter table public.dnd_atlas_entries add constraint dnd_atlas_entries_summary_length
   check (char_length(summary) <= 280);
+alter table public.dnd_atlas_entries drop constraint if exists dnd_atlas_entries_details_length;
 alter table public.dnd_atlas_entries add constraint dnd_atlas_entries_details_length
   check (char_length(details) <= 1200);
+alter table public.dnd_atlas_entries drop constraint if exists dnd_atlas_entries_status_length;
 alter table public.dnd_atlas_entries add constraint dnd_atlas_entries_status_length
   check (char_length(status) <= 100);
+alter table public.dnd_atlas_entries drop constraint if exists dnd_atlas_entries_room_key;
 alter table public.dnd_atlas_entries add constraint dnd_atlas_entries_room_key
   unique (room_id,entry_key);
+alter table public.dnd_atlas_entries drop constraint if exists dnd_atlas_entries_room_id_fkey;
 alter table public.dnd_atlas_entries add constraint dnd_atlas_entries_room_id_fkey
   foreign key (room_id) references public.dnd_rooms(id) on delete cascade;
 
@@ -106,22 +119,29 @@ alter table public.dnd_campaign_journal alter column created_at set not null;
 alter table public.dnd_campaign_journal alter column updated_at set default now();
 alter table public.dnd_campaign_journal alter column updated_at set not null;
 alter table public.dnd_campaign_journal drop constraint if exists dnd_campaign_journal_room_id_fkey;
+alter table public.dnd_campaign_journal drop constraint if exists dnd_campaign_journal_event_key_format;
 alter table public.dnd_campaign_journal add constraint dnd_campaign_journal_event_key_format
   check (event_key ~ '^[a-z0-9]+(-[a-z0-9]+)*$');
+alter table public.dnd_campaign_journal drop constraint if exists dnd_campaign_journal_chapter_key_format;
 alter table public.dnd_campaign_journal add constraint dnd_campaign_journal_chapter_key_format
   check (chapter_key ~ '^[a-z0-9]+(-[a-z0-9]+)*$');
+alter table public.dnd_campaign_journal drop constraint if exists dnd_campaign_journal_event_type_check;
 alter table public.dnd_campaign_journal add constraint dnd_campaign_journal_event_type_check
   check (event_type in ('battle','conversation','discovery','decision','development','other'));
+alter table public.dnd_campaign_journal drop constraint if exists dnd_campaign_journal_lengths;
 alter table public.dnd_campaign_journal add constraint dnd_campaign_journal_lengths
   check (char_length(chapter_title) between 1 and 100
      and char_length(title) between 1 and 90
      and char_length(summary) between 1 and 220
      and char_length(details) <= 500);
+alter table public.dnd_campaign_journal drop constraint if exists dnd_campaign_journal_room_event;
 alter table public.dnd_campaign_journal add constraint dnd_campaign_journal_room_event
   unique (room_id,event_key);
+alter table public.dnd_campaign_journal drop constraint if exists dnd_campaign_journal_room_id_fkey;
 alter table public.dnd_campaign_journal add constraint dnd_campaign_journal_room_id_fkey
   foreign key (room_id) references public.dnd_rooms(id) on delete cascade;
 
+alter table public.dnd_rooms drop constraint if exists dnd_rooms_gm_member_fk;
 alter table public.dnd_rooms add constraint dnd_rooms_gm_member_fk
   foreign key (gm_member_id) references public.dnd_players(id)
   deferrable initially deferred;
