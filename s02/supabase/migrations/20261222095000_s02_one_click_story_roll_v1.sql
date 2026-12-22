@@ -99,9 +99,34 @@ begin
   ) values (
     v_room,p_member,p_action,v_turn,p_ability,p_skill,p_mode,
     now()+interval '5 minutes',v_hash,v_revision,p_target_number,p_roll_kind
-  ) returning id into v_permit;
+  )
+  on conflict (room_id,member_id,action_id) do nothing
+  returning id into v_permit;
 
-  return v_permit;
+  if v_permit is not null then
+    return v_permit;
+  end if;
+
+  -- A concurrent retry may have created the same deterministic permit after
+  -- the initial lookup. Re-read it and validate the complete request binding.
+  select * into v_existing
+    from gm_s02.permits
+   where room_id=v_room and member_id=p_member and action_id=p_action
+   for update;
+
+  if not found
+     or v_existing.turn_no is distinct from v_turn
+     or v_existing.ability is distinct from p_ability
+     or v_existing.skill is distinct from p_skill
+     or v_existing.mode is distinct from p_mode
+     or v_existing.target_number is distinct from p_target_number
+     or v_existing.roll_kind is distinct from p_roll_kind
+     or v_existing.content_hash is distinct from v_hash
+     or v_existing.sheet_revision is distinct from v_revision then
+    raise exception 'Eşzamanlı zar izni isteği başka bir bağlamla çakıştı';
+  end if;
+
+  return v_existing.id;
 end
 $function$;
 
