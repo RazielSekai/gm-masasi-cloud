@@ -162,7 +162,6 @@ declare
   v_out jsonb;
   v_players jsonb;
   v_messages jsonb;
-  v_messages jsonb;
   v_atlas jsonb;
   v_journal jsonb;
   v_public_state jsonb;
