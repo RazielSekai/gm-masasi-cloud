@@ -88,7 +88,7 @@ Aşağıdaki değişkenleri Git'e eklenmeyen yerel bir dosyada (ör. repo dış�
 
 ```dotenv
 GEMINI_API_KEY=<Gemini API key>
-GEMINI_MODEL=gemini-helium
+GEMINI_MODEL=gemini-3.1-flash-lite
 GM_NARRATOR_TEST_USER_IDS=<non-anonymous test Auth user UUID>
 GM_CONTEXT_ALLOWED_ORIGINS=https://<isolated-app-origin>
 ```
