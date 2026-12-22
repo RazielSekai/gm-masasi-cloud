@@ -107,6 +107,22 @@ create unique index dnd_campaign_journal_source_message_uidx
 create index dnd_campaign_journal_room_turn_idx
   on public.dnd_campaign_journal(room_id,turn_no desc,updated_at desc);
 
+-- Remaining live S-01 query indexes for player ordering and text search.
+create index dnd_players_room_idx
+  on public.dnd_players(room_id,created_at);
+create index dnd_messages_content_gin_a1634
+  on public.dnd_messages using gin(to_tsvector('simple'::regconfig,content));
+create index dnd_campaign_journal_fulltext_gin_a1634
+  on public.dnd_campaign_journal using gin(
+    to_tsvector('simple'::regconfig,
+      ((((((coalesce(title,''::text)||' '::text)||coalesce(summary,''::text))||' '::text)
+        ||coalesce(details,''::text))||' '::text)||coalesce(full_text,''::text))
+    )
+  );
+create index dnd_campaign_journal_room_curated_recent_idx
+  on public.dnd_campaign_journal(room_id,turn_no desc,updated_at desc)
+  where source_message_id is null;
+
 create table public.dnd_character_libraries(
   owner_key_hash text primary key check (owner_key_hash ~ '^[a-f0-9]{64}$'),
   characters jsonb not null default '[]'::jsonb
