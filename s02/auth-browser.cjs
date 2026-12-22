@@ -118,17 +118,21 @@ async function identity(page){
       const s=JSON.parse(localStorage.getItem('gm_masasi_session_v1'));
       const {data,error}=await db.rpc('s02_snapshot',{p_code:s.code,p_invite:s.inviteKey});
       if(error)throw Error(error.message);
-      return (data.messages||[]).some(row=>(row.content||'').includes(message));
+      return {memberId:data.member_id,found:(data.messages||[]).some(row=>(row.content||'').includes(message))};
     },{api,key,message:ownerMessage});
-    assert.equal(playerCanReadOwnerMessage,true);
+    console.log('Player A snapshot owner message:',JSON.stringify(playerCanReadOwnerMessage));
+    assert.equal(playerCanReadOwnerMessage.memberId,playerSession.memberId);
+    assert.equal(playerCanReadOwnerMessage.found,true);
     const playerBCanReadOwnerMessage=await p2.evaluate(async({api,key,message})=>{
       const db=window.supabase.createClient(api,key);
       const s=JSON.parse(localStorage.getItem('gm_masasi_session_v1'));
       const {data,error}=await db.rpc('s02_snapshot',{p_code:s.code,p_invite:s.inviteKey});
       if(error)throw Error(error.message);
-      return (data.messages||[]).some(row=>(row.content||'').includes(message));
+      return {memberId:data.member_id,found:(data.messages||[]).some(row=>(row.content||'').includes(message))};
     },{api,key,message:ownerMessage});
-    assert.equal(playerBCanReadOwnerMessage,false);
+    console.log('Player B snapshot owner message:',JSON.stringify(playerBCanReadOwnerMessage));
+    assert.equal(playerBCanReadOwnerMessage.memberId,playerBSession.memberId);
+    assert.equal(playerBCanReadOwnerMessage.found,false);
 
     stage='seed character';
     // Seed a character through the same authenticated RPC used by the HTML.
