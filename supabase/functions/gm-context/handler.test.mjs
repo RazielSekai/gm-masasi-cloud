@@ -277,6 +277,25 @@ test('a missing is_anonymous flag is not treated as a verified non-anonymous use
   assert.equal(calls.some((x) => x.url.includes('/rest/v1/rpc/')), false);
 });
 
+test('malformed declared Content-Length is rejected before reading or authenticating', async () => {
+  const { fetchImpl, calls } = makeFetch();
+  const handler = createHandler({ env: (name) => createTestEnv()[name], fetch: fetchImpl });
+  const req = new Request('https://function.example.test/gm-context', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Content-Length': 'not-a-number',
+      Authorization: 'Bearer user-access-token',
+      Origin: 'https://gm.example.test',
+    },
+    body: JSON.stringify(baseBody()),
+  });
+  const response = await handler(req);
+  assert.equal(response.status, 413);
+  assert.equal((await response.json()).error.code, 'BODY_TOO_LARGE');
+  assert.equal(calls.length, 0);
+});
+
 test('oversized chunked request bodies are rejected while streaming, before authentication or RPC access', async () => {
   const { fetchImpl, calls } = makeFetch();
   const handler = createHandler({ env: (name) => createTestEnv()[name], fetch: fetchImpl });
