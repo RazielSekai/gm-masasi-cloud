@@ -82,7 +82,7 @@ test("Interactions API function-call round trip returns real-shaped archive resu
           { type: "thought", signature: "OPAQUE_THOUGHT_SIGNATURE" },
           { type: "function_call", id: "call-story-1", name: "search_story_archive", arguments: { query: "Arven bakır jeton", limit: 4 }, status: "waiting" },
         ],
-        usage: { input_tokens: 100, output_tokens: 8, total_tokens: 108 },
+        usage: { total_input_tokens: 100, total_output_tokens: 8, total_tokens: 108 },
       },
       {
         status: "completed",
@@ -90,7 +90,7 @@ test("Interactions API function-call round trip returns real-shaped archive resu
           { type: "function_result", call_id: "call-story-1", name: "search_story_archive", result: [{ type: "text", text: "{\"ok\":true}" }] },
           { type: "model_output", status: "done", content: [{ type: "text", text: "Arşivdeki kayda göre Arven'in jetonu kuzey kervanıyla bağlantılı." }] },
         ],
-        usage: { input_tokens: 120, output_tokens: 20, total_tokens: 140 },
+        usage: { total_input_tokens: 120, total_output_tokens: 20, total_tokens: 140 },
       },
     ],
   });
@@ -100,6 +100,7 @@ test("Interactions API function-call round trip returns real-shaped archive resu
   assert.equal(body.ok, true);
   assert.equal(body.function_calls, 1);
   assert.equal(body.provider_state, "stateless");
+  assert.deepEqual(body.usage, { input_tokens: 220, output_tokens: 28, total_tokens: 248 });
   assert.match(body.text, /kuzey kervanıyla/);
 
   const gatewayCalls = calls.filter(x => x.url.includes("/functions/v1/gm-context"));
@@ -144,6 +145,65 @@ test("Interactions API function-call round trip returns real-shaped archive resu
     quests: [{ id: "quest-1", title: "Kuzey izi" }],
   });
   assert.equal(JSON.stringify(body).includes(gmKey), false);
+});
+
+test("GM-private NPC narrative context is stripped from player-facing model input and tool results", async () => {
+  const privateMarker = "INTERNAL_NPC_AGENDA_CANARY_MUST_NOT_REACH_MODEL";
+  const base = fixtureGateway();
+  const gateway = {
+    ...base,
+    bundle: {
+      ...base.bundle,
+      narrative_context: {
+        session: { tension: 10 },
+        npc_context: [{
+          npc_id: "npc:deneme-kervancisi",
+          private_agenda: privateMarker,
+          known_fact_refs: ["GM_PRIVATE_KNOWN_FACT"],
+          unaware_fact_refs: ["GM_PRIVATE_UNAWARE_FACT"],
+          relationships: [{ trust: 5, romance: 0, jealousy: 0 }],
+        }],
+      },
+    },
+  };
+  const { handler, calls } = setup({
+    gateway,
+    interactionsReplies: [
+      {
+        status: "requires_action",
+        steps: [{
+          type: "function_call",
+          id: "call-private-npc",
+          name: "get_npc_context",
+          arguments: { npc_ids: ["npc:deneme-kervancisi"] },
+        }],
+      },
+      {
+        status: "completed",
+        steps: [{
+          type: "model_output",
+          content: [{ type: "text", text: "Deneme Kervancısı geçitte bekliyor." }],
+        }],
+        usage: { total_input_tokens: 50, total_output_tokens: 12, total_tokens: 62 },
+      },
+    ],
+  });
+
+  const response = await handler(req());
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.function_calls, 1);
+
+  const interactions = calls.filter(call => call.url.includes("/v1beta/interactions"));
+  assert.equal(interactions.length, 2);
+  const firstInput = JSON.stringify(JSON.parse(interactions[0].init.body).input);
+  const secondInput = JSON.stringify(JSON.parse(interactions[1].init.body).input);
+  for (const input of [firstInput, secondInput]) {
+    assert.equal(input.includes(privateMarker), false);
+    assert.equal(input.includes("GM_PRIVATE_KNOWN_FACT"), false);
+    assert.equal(input.includes("GM_PRIVATE_UNAWARE_FACT"), false);
+    assert.equal(input.includes("narrative_context"), false);
+  }
 });
 
 test("a function call without an ID is rejected before any tool routing", async () => {
