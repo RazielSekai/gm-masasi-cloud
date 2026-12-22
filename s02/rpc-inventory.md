@@ -29,3 +29,14 @@ Kaynak satırları özgün HTML dosyasına aittir. Dinamik RPC adları ayrıca i
 | dnd_apply_gm_update_v4_narrative_retry_v1 | applyGMReply | 11929 | Mevcut RPC; sunucu izniyle doğrulanmalı |
 | name (dinamik) | rpc | 2145 | Çalışma zamanında RPC izin listesiyle doğrulanmalı |
 | rpcName (dinamik) | applyGMReply | 11950 | Çalışma zamanında RPC izin listesiyle doğrulanmalı |
+
+## İstemci tarafı kapalı varsayılan (S-02 geçişi)
+
+Ana HTML'deki `s02Route` yalnızca aşağıdaki eski `dnd_*` uçlarına doğrudan devam izni verir; PR #9 migration'ındaki GM-key kontrolü ve ayrı Library erişim anahtarları aynen geçerlidir:
+
+- GM/V4 ve anlatı: `dnd_apply_gm_update_v4`, `dnd_get_gm_memory_v1`, `dnd_publish_gm_reply_v2`, `dnd_get_gm_inventory_delta_v4`, `dnd_ack_gm_inventory_batch_v4`, `dnd_get_gm_update_v4_narrative_retry_status_v1`, `dnd_apply_gm_update_v4_narrative_retry_v1`, `dnd_get_narrative_context_v1`, `dnd_set_narrative_npc_private_agenda_v1`, `dnd_get_memory_shadow_history_v1`, `dnd_search_gm_memory_archive_v1`, `dnd_search_gm_story_archive_v1`, `dnd_record_memory_shadow_v1`.
+- Karakter Kütüphanesi: `dnd_get_character_library`, `dnd_save_character_library`.
+
+Bunlar PR #9/PR #9'a bağlı makbuz migration'ında açıkça grant edilmiş çağrılardır; istemcide izin listesinde bulunmaları bu fonksiyonların bağımsız GM anahtarı / Library anahtarı denetimini atlamaz.
+
+Oda oluşturma/katılma, snapshot, karakter kaydı, sohbet, günlük arşivi, hızlı istatistik, yetenek kontrolü ve makbuzla hamle gönderimi S-02 RPC'lerine yönlendirilir. `dnd_roll_dice` mekanik kullanımda açık hata döndürür; eski V1–V3 GM update, V3 karakter kaydı, test XP, parity/debug ve diğer tanımsız eski `dnd_*` çağrıları istemci yönlendiricisinde kapalıdır. Serbest zar ayrı `s02_free_roll` akışıdır.
