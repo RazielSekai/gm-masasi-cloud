@@ -195,3 +195,12 @@ Current payload/test commit SHA: `f0db9a9acb2042fa0afcdbb697c307400efec585`.
 - Positive/negative preflight test: `SPELLS/tests/validate_spell_batch_001_level01_access_preflight.py`, wired into both existing Actions workflows.
 - Schema gate: `PRELIMINARY_AUDIT_SCHEMA_GATE_BLOCKED`. Concrete blockers include mixed grouped school filters, missing Artificer class ID, missing character-level acquisition trigger, missing structured use cadence/cast-at-level and list-accounting semantics.
 - No 1st-level canonical access records or schema changes have been made. Do not mark the requested 72-spell audit complete until Kamil approves the schema changes, every source route is cross-checked and both workflows pass on the exact final HEAD.
+
+## SRD 5.1 access crosswalk update (2026-12-22)
+
+- First-level spell preflight: 72/72 still present.
+- SRD relationship: **46 exact matches, 3 verified title aliases, 23 not present in SRD 5.1**.
+- Each preflight row now carries the SRD title/status, CC-BY marker only for an SRD spell match, direct SRD class-list IDs and PDF list-page locators.
+- Existing **56 Kanguen subclass hints remain unchanged and unverified**. SRD spell presence does not prove any subclass, race, feat, expanded-list or always-prepared feature route.
+- Original access preflight status remains schema-gate blocked; no canonical level-1 access entries or access schema migration were created.
+- Related source files: `SPELLS/inventory/srd-5.1-460-spell-crosswalk.json`, `SPELLS/inventory/srd-5.1-mechanics-translation-differences.md`, `SPELLS/inventory/level-01-access-audit-srd51-links.md`.
