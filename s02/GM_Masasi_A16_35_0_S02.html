@@ -8095,6 +8095,9 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
   }
   function renderCurrentStorySceneBanner(){
     const room=snapshot?.room||{};
+    // Use the visibility-filtered room memory for players and the validated
+    // GM memory for hosts. A free global "memory" does not exist in this UI.
+    const memory=normalizeGmMemory(roomMemoryForUI(room));
     const summary=String(room.world_state||'').trim();
     if(!summary)return '';
     const places=getAtlasEntries().filter(entry=>entry.kind==='place'&&entry.name).sort((a,b)=>String(b.name).length-String(a.name).length);
