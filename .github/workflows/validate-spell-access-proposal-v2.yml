@@ -28,3 +28,5 @@ jobs:
         run: python SPELLS/tests/validate_access_semantics_1_2_0.py
       - name: Validate 72-spell level 1 access preflight filters
         run: python SPELLS/tests/validate_spell_batch_001_level01_access_preflight.py
+      - name: Validate SRD 5.1 source, 460-spell crosswalk and protected baselines
+        run: python SPELLS/tests/validate_srd51_crosswalk.py
