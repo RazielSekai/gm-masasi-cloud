@@ -144,7 +144,7 @@ async function identity(page){
     await gp.waitForFunction(()=>!!document.querySelector('#s02-permit')?.value);
     const permit=await gp.locator('#s02-permit').inputValue();
     stage='player roll';
-    await pp.locator('#s02-panel > summary').click();
+    if(!(await pp.locator('#s02-content').isVisible())) await pp.locator('#s02-panel > summary').click();
     await pp.locator('#s02-content').fill(content);
     await pp.locator('#s02-ability').selectOption('wis');
     await pp.locator('#s02-permit').fill(permit);
