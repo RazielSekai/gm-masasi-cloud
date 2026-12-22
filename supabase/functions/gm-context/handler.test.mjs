@@ -150,6 +150,36 @@ test('inventory and currency fields are excluded even when present in active GM 
   assert.ok(result.warnings.some((x) => x.includes('mechanics_state_excluded_from_context:inventory')));
 });
 
+test('unknown and private root memory fields fail closed and never reach the model bundle', () => {
+  const parsed = validateContextRequest(baseBody({ targets: ['scene'] }));
+  const source = {
+    ...ROOM_MEMORY,
+    gm_memory: {
+      ...ROOM_MEMORY.gm_memory,
+      campaign: 'Razielin İntikamı',
+      last_checkpoint_turn: 6,
+      checkpoint: { status: 'pending', handoff_summary: 'A safe campaign checkpoint.' },
+      character_facts: [{ player_id: 'player-1', fact: 'private character secret marker' }],
+      private_notes: 'private notes marker',
+      api_token: 'api token marker',
+      service_role: 'service role marker',
+      unknown_extension: { hidden: 'unclassified marker' },
+    },
+  };
+  const result = buildContextBundle(parsed, { gmMemory: source });
+  const serialized = JSON.stringify(result.bundle);
+  assert.equal(result.bundle.active_state.campaign, 'Razielin İntikamı');
+  assert.equal(result.bundle.active_state.last_checkpoint_turn, 6);
+  assert.equal(result.bundle.active_state.checkpoint.handoff_summary, 'A safe campaign checkpoint.');
+  assert.deepEqual(result.bundle.other_state, {});
+  for (const marker of ['private character secret marker', 'private notes marker', 'api token marker', 'service role marker', 'unclassified marker']) {
+    assert.equal(serialized.includes(marker), false, marker + ' leaked into model context');
+  }
+  assert.ok(result.excluded.some((x) => x.source_id === 'gm_memory:character_facts'));
+  assert.ok(result.excluded.some((x) => x.source_id === 'gm_memory:private_notes' && x.reason === 'unknown_memory_field_not_projected'));
+  assert.ok(result.warnings.some((x) => x.includes('unknown_memory_field_not_projected:api_token')));
+});
+
 test('bundle preserves current authoritative state and includes source manifest entries', () => {
   const parsed = validateContextRequest(baseBody({ query: 'copper token', npc_ids: ['npc:watcher'] }));
   const { bundle, included, warnings } = buildContextBundle(parsed, {
