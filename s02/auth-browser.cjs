@@ -38,6 +38,15 @@ async function identity(page){
     const gmId=await identity(gp);assert.ok(gmId);assert.ok(room.gmKey);
     await gp.reload();await gp.waitForFunction(()=>!!document.querySelector('#s02-panel'));
     assert.equal(await identity(gp),gmId);
+    stage='GM publication panel';
+    await gp.locator('#s02-panel summary').click();
+    assert.equal(await gp.locator('#s02-publish').isVisible(),true);
+    await gp.locator('#s02-publish summary').click();
+    await gp.locator('#s02-visibility-load').click();
+    await gp.waitForFunction(()=>document.querySelector('#s02-visibility-status')?.textContent.includes('Liste yüklendi'));
+    await gp.locator('#s02-public-world-state').fill('CI tarafından açıkça yayımlanan dünya özeti');
+    await gp.locator('#s02-world-publish').click();
+    await gp.waitForFunction(()=>document.querySelector('#s02-visibility-status')?.textContent.includes('yayımlandı'));
     const player=await context(), pp=await player.newPage();observedPages.push(pp);await pp.goto(file);
     stage='player join';
     await pp.locator('#joinForm [name=code]').fill(room.code);
@@ -49,6 +58,17 @@ async function identity(page){
     await pp.reload();await pp.waitForFunction(()=>!!document.querySelector('#s02-panel'));
     assert.equal(await identity(pp),playerId);
     const playerSession=await pp.evaluate(()=>JSON.parse(localStorage.getItem('gm_masasi_session_v1')));
+    stage='player publication isolation';
+    await pp.locator('#s02-panel summary').click();
+    assert.equal(await pp.locator('#s02-publish').isVisible(),false);
+    const published=await pp.evaluate(async({api,key})=>{
+      const db=window.supabase.createClient(api,key);
+      const s=JSON.parse(localStorage.getItem('gm_masasi_session_v1'));
+      const {data,error}=await db.rpc('s02_snapshot',{p_code:s.code,p_invite:s.inviteKey});
+      if(error)throw Error(error.message);
+      return data.room.world_state;
+    },{api,key});
+    assert.equal(published,'CI tarafından açıkça yayımlanan dünya özeti');
     stage='seed character';
     // Seed a character through the same authenticated RPC used by the HTML.
     await pp.evaluate(async({api,key})=>{
