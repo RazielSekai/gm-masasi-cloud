@@ -42,7 +42,7 @@
         if(session?.gmKey){n='s02_gm_snapshot';p={p_code:code,p_gm_key:session.gmKey};}
         else {n='s02_snapshot';p={p_code:code,p_invite:invite};}break;
       case 'dnd_roll_ability_check':
-        try{return {data:await s02Ability(a.p_ability),error:null};}
+        try{return {data:await s02Ability(a.p_ability,typeof pendingStoryRollRequests==='function'?pendingStoryRollRequests()[0]||null:null),error:null};}
         catch(e){return {data:null,error:{message:e.message}};}
       case 'dnd_save_character_v4': n='s02_save';p={p_code:code,p_invite:invite,p_character:a.p_character};break;
       case 'dnd_submit_chat': n='s02_chat';p={p_code:code,p_invite:invite,p_content:a.p_content};break;
@@ -65,13 +65,107 @@
     if(name==='dnd_submit_action' && !result.error) s02Pending=null;
     return result;
   }
-  async function s02Ability(ability){
+  function s02NormalizeSkillText(value){
+    return String(value||'').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');
+  }
+  function s02SkillFromStoryContext(context){
+    const text=s02NormalizeSkillText(context);
+    const map=[
+      [/\\bgozdagi\\b/,'intimidation'],[/\\bgizlilik\\b/,'stealth'],
+      [/\\bikna\\b/,'persuasion'],[/\\baldatma\\b/,'deception'],
+      [/\\bsezgi\\b/,'insight'],[/\\balgi\\b|\\bgözlem\\b/,'perception'],
+      [/\\barastirma\\b/,'investigation'],[/\\bakrobasi\\b/,'acrobatics'],
+      [/\\batletizm\\b/,'athletics'],[/\\bgizem\\b/,'arcana'],
+      [/\\btarih\\b/,'history'],[/\\bdin\\b/,'religion'],
+      [/\\bdoga\\b/,'nature'],[/\\btip\\b/,'medicine'],
+      [/\\bhayvan idaresi\\b/,'animal_handling'],[/\\bgosteri\\b/,'performance'],
+      [/\\bel cabuklugu\\b/,'sleight_of_hand'],[/\\bhayatta kalma\\b/,'survival']
+    ];
+    for(const [pattern,skill] of map)if(pattern.test(text))return skill;
+    return null;
+  }
+  async function s02StoryActionId(requestKey,memberId){
+    const seed='GM-S02-STORY-ROLL-V1|'+String(session?.code||'').toUpperCase()+'|'+String(memberId||'')+'|'+String(requestKey||'');
+    let hex='';
+    if(globalThis.crypto?.subtle&&typeof TextEncoder!=='undefined'){
+      const digest=await globalThis.crypto.subtle.digest('SHA-256',new TextEncoder().encode(seed));
+      hex=[...new Uint8Array(digest)].slice(0,16).map(x=>x.toString(16).padStart(2,'0')).join('');
+    }else{
+      const hash=(start)=>{let h=start>>>0;for(let i=0;i<seed.length;i++)h=Math.imul(h^seed.charCodeAt(i),0x01000193)>>>0;return h.toString(16).padStart(8,'0');};
+      hex=hash(0x811c9dc5)+hash(0x9e3779b9)+hash(0x85ebca6b)+hash(0xc2b2ae35);
+    }
+    const chars=hex.slice(0,32).split('');
+    chars[12]='5';chars[16]=(parseInt(chars[16],16)&3|8).toString(16);
+    const id=chars.join('');
+    return id.slice(0,8)+'-'+id.slice(8,12)+'-'+id.slice(12,16)+'-'+id.slice(16,20)+'-'+id.slice(20);
+  }
+  function s02CaptureStoryRollActions(turnNo,messages){
+    const latest=new Map();
+    for(const row of Array.isArray(messages)?messages:[]){
+      if(row?.kind!=='action'||Number(row.turn_no)!==Number(turnNo)||!row.player_id)continue;
+      const content=String(row.content||'').trim();if(!content)continue;
+      const key=String(row.player_id);const prior=latest.get(key);
+      if(!prior||Number(row.id||0)>=Number(prior.id||0))latest.set(key,{memberId:key,content,id:row.id});
+    }
+    return [...latest.values()];
+  }
+  async function s02IssueStoryRollPermits(actionSources){
+    if(!session?.gmKey)throw new Error('Oyun Yöneticisi oturumu doğrulanamadı.');
+    const messages=Array.isArray(snapshot?.messages)?snapshot.messages:[];
+    const gmMessage=[...messages].reverse().find(row=>row?.kind==='gm');
+    if(!gmMessage)return {issued:0,failed:0,requested:0};
+    const content=String(gmMessage.content||'');
+    const re=/\\[\\[ZAR_ISTEGI:(?:([0-9a-f-]{36}):)?(str|dex|con|int|wis|cha):(\\d{1,2}):(kurtarma|kontrol)\\]\\]/gi;
+    const sources=Array.isArray(actionSources)?actionSources:[];
+    let match,index=0,issued=0,failed=0,requested=0;
+    while((match=re.exec(content))!==null){
+      const markerIndex=index++;
+      const requestKey=String(gmMessage.id||gmMessage.turn_no||'gm')+':'+markerIndex+':'+match[0];
+      const targetId=String(match[1]||'');
+      const recipients=targetId?sources.filter(x=>String(x.memberId)===targetId):sources;
+      if(!recipients.length)continue;
+      const context=content.slice(Math.max(0,match.index-180),Math.min(content.length,re.lastIndex+80));
+      const skill=match[4].toLowerCase()==='kontrol'?s02SkillFromStoryContext(context):null;
+      const mode=/dezavantaj/i.test(context)?'disadvantage':/avantaj/i.test(context)?'advantage':'normal';
+      for(const source of recipients){
+        requested++;
+        try{
+          const actionId=await s02StoryActionId(requestKey,source.memberId);
+          await s02Call('s02_authorize_story_request',{
+            p_code:session.code,p_gm_key:session.gmKey,p_member:source.memberId,
+            p_action:actionId,p_content:source.content,p_ability:match[2].toLowerCase(),
+            p_skill:skill,p_mode:mode
+          });
+          issued++;
+        }catch(error){
+          failed++;
+          console.warn('GM zar isteği için izin hazırlanamadı:',{memberId:source.memberId,ability:match[2],error:error?.message});
+        }
+      }
+    }
+    return {issued,failed,requested};
+  }
+  async function s02ManualAbility(ability){
     const permit=document.getElementById('s02-permit')?.value.trim();
     const content=document.getElementById('s02-content')?.value.trim();
-    if(!permit||!content) throw new Error('S-02 panelinde GM iznini ve hamle metnini girin.');
+    if(!permit||!content)throw new Error('Elle izin aracında izin ve hamle metni gerekli.');
     const roll=await s02Call('s02_roll_v2',{p_code:session.code,p_permit:permit,p_content:content});
-    if(roll.result.ability!==ability) throw new Error('İzin seçilen yetenek için değil.');
-    s02Pending={...roll,content};
+    if(roll.result.ability!==ability)throw new Error('İzin seçilen yetenek için değil.');
+    s02Pending={...roll,content};s02Show(roll.result);
+    return {...roll.result,roll:roll.result.natural};
+  }
+  async function s02Ability(ability,request=null){
+    const pending=request||(typeof pendingStoryRollRequests==='function'?pendingStoryRollRequests()[0]:null);
+    if(!pending?.key)throw new Error('Oyun Yöneticisi bu özellik için henüz zar isteği göndermedi.');
+    if(pending.ability!==ability)throw new Error('Oyun Yöneticisinin istediği özellik ile seçilen düğme eşleşmiyor.');
+    const actionId=await s02StoryActionId(pending.key,session.memberId);
+    const roll=await s02Call('s02_roll_story_request',{p_code:session.code,p_action:actionId,p_ability:ability});
+    if(roll?.result?.ability!==ability)throw new Error('Zar izni seçilen yetenek için değil.');
+    const actionContent=String(roll.content||'').trim();
+    if(!actionContent)throw new Error('Yetkili hamle kaydı bulunamadı. Oyun Yöneticisi yeni zar isteği oluşturmalı.');
+    s02Pending={...roll,content:actionContent};
+    const out=document.getElementById('s02-auto-roll-status');
+    if(out)out.textContent='Zar kaydedildi: '+roll.result.total+'. Hamleni gönderdiğinde sonuç makbuza bağlanacak.';
     s02Show(roll.result);
     return {...roll.result,roll:roll.result.natural};
   }
@@ -187,6 +281,8 @@
         '<div id="s02-visibility-list"></div>'+
         '<label>Oyunculara açık dünya özeti <textarea id="s02-public-world-state" maxlength="8000" rows="4"></textarea></label>'+
         '<button id="s02-world-publish">Dünya özetini yayımla</button></details>'+
+        '<div id="s02-auto-roll-status" role="status" style="font-size:12px;line-height:1.5;color:#d8c7a2">Oyun Yöneticisi zar istediğinde ilgili özellik düğmesine bir kez basman yeterli.</div>'+
+        '<details id="s02-manual-permit-tools"><summary>Gelişmiş izin araçları</summary>'+
         '<label>Hamle metni <textarea id="s02-content"></textarea></label>'+
         '<label>Yetenek <select id="s02-ability"><option>str</option><option>dex</option><option>con</option><option>int</option><option>wis</option><option>cha</option></select></label>'+
         '<label>Beceri kodu <input id="s02-skill"></label>'+
@@ -194,7 +290,7 @@
         '<div id="s02-gm2"><button id="s02-issue">Zara izin ver</button><button id="s02-revoke">İzni kaldır</button></div>'+
         '<label>İzin kimliği <input id="s02-permit"></label>'+
         '<button id="s02-roll">Yetkili zarı at</button><button id="s02-send">Makbuzla hamleyi gönder</button>'+
-        '<button id="s02-recover">Kendi zarlarımı getir</button>'+
+        '<button id="s02-recover">Kendi zarlarımı getir</button></details>'+
         '<label>Eski üyelik taşıma anahtarı <input id="s02-claim-token" type="password"></label><button id="s02-claim">Üyeliği taşı</button>'+
         '<pre id="s02-output" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></div>';
       document.body.append(s02Panel);
@@ -220,7 +316,7 @@
         document.getElementById('s02-permit').value=id;return 'İzin: '+id;
       });
       bind('revoke',()=>s02Call('s02_revoke_permit',{...gm(),p_permit:val('permit')}).then(()=> 'İzin kaldırıldı.'));
-      bind('roll',()=>s02Ability(val('ability')));
+      bind('roll',()=>s02ManualAbility(val('ability')));
       bind('send',async()=>{
         if(!s02Pending)throw new Error('Önce makbuzu alın.');
         const v=await s02Call('s02_submit_v2',{p_code:session.code,p_invite:session.inviteKey,
@@ -242,6 +338,7 @@
     s02Panel.hidden=false;
     document.getElementById('s02-gm').hidden=!session.gmKey;
     document.getElementById('s02-gm2').hidden=!session.gmKey;
+    document.getElementById('s02-manual-permit-tools').hidden=!session.gmKey;
     document.getElementById('s02-publish').hidden=!session.gmKey;
   }
   setInterval(s02Mount,1200);
