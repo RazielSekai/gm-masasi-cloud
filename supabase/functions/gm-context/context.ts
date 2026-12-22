@@ -340,19 +340,47 @@ export function buildContextBundle(request: ContextRequest, payloads: ToolPayloa
   const target = new Set(request.targets);
 
   const core: Record<string, unknown> = {};
-  const coreKeys = ["scene", "current_scene", "world_state", "game_time_seconds", "travel_days_elapsed", "combat", "turn", "checkpoint", "campaign_summary"];
+  // Fail closed: only these canonical, player-safe campaign fields are projected.
+  // The A16.35 V4 memory normalizer has a fixed root contract; unknown extensions
+  // must never be assumed safe to forward to an external model.
+  const coreKeys = [
+    "campaign",
+    "scene",
+    "game_time_seconds",
+    "travel_days_elapsed",
+    "combat_clock_round",
+    "last_checkpoint_turn",
+    "last_checkpoint_revision",
+    "checkpoint",
+    "combat",
+  ];
   const collectionKeys = ["npcs", "quests", "clues", "decisions", "open_threads"];
-  const privateKeys = new Set(["character_facts", "appearance", "backstory", "biography", "personal_history", "ideals", "bonds", "flaws"]);
-  const mechanicsKeys = new Set(["inventory", "inventory_events", "items", "currency", "currency_ledger", "economy", "gold"]);
+  const privateKeys = new Set([
+    "character_facts", "appearance", "backstory", "biography",
+    "personal_history", "ideals", "bonds", "flaws",
+  ]);
+  const mechanicsKeys = new Set([
+    "inventory", "inventory_events", "items", "currency",
+    "currency_ledger", "economy", "gold",
+  ]);
+  const metadataKeys = new Set(["version", "revision"]);
   for (const key of coreKeys) {
     if (memory[key] === undefined) continue;
-    const allowed = key === "combat" ? target.has("combat") : ["world_state", "scene", "current_scene"].includes(key) ? target.has("scene") : true;
+    const allowed = key === "combat" ? target.has("combat") : key === "scene" ? target.has("scene") : true;
     if (allowed) {
       core[key] = memory[key];
-      included.push({ source_id: `gm_memory:${key}`, kind: key, reason: key === "combat" ? "mechanical_state_authoritative_memory_combat" : "current_active_state" });
-    } else excluded.push({ source_id: `gm_memory:${key}`, reason: "target_module_not_requested" });
+      included.push({
+        source_id: `gm_memory:${key}`,
+        kind: key,
+        reason: key === "combat" ? "mechanical_state_authoritative_memory_combat" : "canonical_active_campaign_state",
+      });
+    } else {
+      excluded.push({ source_id: `gm_memory:${key}`, reason: "target_module_not_requested" });
+    }
   }
-  if (memory.travel_days_elapsed !== undefined) warnings.push("game_time_seconds_is_authoritative; travel_days_elapsed is context metadata and must not be added a second time.");
+  if (memory.travel_days_elapsed !== undefined) {
+    warnings.push("game_time_seconds_is_authoritative; travel_days_elapsed is context metadata and must not be added a second time.");
+  }
 
   const collections: Record<string, unknown[]> = {
     npcs: selectCollection(memory, "npcs", target.has("npc"), request.query, request.npc_ids, 18, included, excluded),
@@ -362,29 +390,26 @@ export function buildContextBundle(request: ContextRequest, payloads: ToolPayloa
     open_threads: selectCollection(memory, "open_threads", target.has("hooks"), request.query, request.npc_ids, 20, included, excluded),
   };
 
-  // Preserve every non-private, non-projected active-memory field verbatim.
-  // Unsupported personal-character fields are deliberately excluded by the V4 boundary.
   const otherState: Record<string, unknown> = {};
-  const knownKeys = new Set(["revision", ...coreKeys, ...collectionKeys, ...mechanicsKeys]);
+  const knownKeys = new Set(["revision", "version", ...coreKeys, ...collectionKeys, ...mechanicsKeys, ...privateKeys]);
   for (const [key, value] of Object.entries(memory)) {
     if (knownKeys.has(key)) {
       if (mechanicsKeys.has(key) && value !== undefined && value !== null && value !== "" &&
           !(Array.isArray(value) && value.length === 0) && !(isPlainObject(value) && Object.keys(value).length === 0)) {
         excluded.push({ source_id: `gm_memory:${key}`, reason: "separate_inventory_currency_authority_not_projected" });
         warnings.push(`mechanics_state_excluded_from_context:${key}`);
+      } else if (privateKeys.has(key)) {
+        const hasContent = Array.isArray(value) ? value.length > 0 : isPlainObject(value) ? Object.keys(value).length > 0 : value !== null && value !== "";
+        if (hasContent) {
+          excluded.push({ source_id: `gm_memory:${key}`, reason: "v4_private_character_data_boundary" });
+          warnings.push(`private_character_field_excluded:${key}`);
+        }
       }
       continue;
     }
-    if (privateKeys.has(key)) {
-      const hasContent = Array.isArray(value) ? value.length > 0 : isPlainObject(value) ? Object.keys(value).length > 0 : value !== null && value !== "";
-      if (hasContent) {
-        excluded.push({ source_id: `gm_memory:${key}`, reason: "v4_private_character_data_boundary" });
-        warnings.push(`private_character_field_excluded:${key}`);
-      }
-      continue;
-    }
-    otherState[key] = value;
-    included.push({ source_id: `gm_memory:${key}`, kind: "other_active_memory", reason: "preserved_unclassified_source_field_verbatim" });
+    if (metadataKeys.has(key)) continue;
+    excluded.push({ source_id: `gm_memory:${key}`, reason: "unknown_memory_field_not_projected" });
+    warnings.push(`unknown_memory_field_not_projected:${key}`);
   }
 
   const narrativeNpcContext = target.has("npc") || target.has("relationships")
