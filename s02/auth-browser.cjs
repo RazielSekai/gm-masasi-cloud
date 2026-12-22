@@ -103,6 +103,16 @@ async function identity(page){
     await messageCard.locator('button').click();
     await gp.waitForFunction((message)=>document.querySelector('#s02-visibility-status')?.textContent.includes('Liste yüklendi')
       && document.querySelector('#s02-visibility-list')?.textContent.includes(message),ownerMessage);
+    const ownerRecord=await gp.evaluate(async({api,key,message})=>{
+      const db=window.supabase.createClient(api,key);
+      const s=JSON.parse(localStorage.getItem('gm_masasi_session_v1'));
+      const {data,error}=await db.rpc('s02_gm_visibility_content',{p_code:s.code,p_gm_key:s.gmKey});
+      if(error)throw Error(error.message);
+      return (data.messages||[]).find(row=>(row.summary||'').includes(message))||null;
+    },{api,key,message:ownerMessage});
+    console.log('Owner message GM inventory state:',JSON.stringify(ownerRecord));
+    assert.equal(ownerRecord?.visibility,'owner');
+    assert.equal(ownerRecord?.owner_player_id,playerSession.memberId);
     const playerCanReadOwnerMessage=await pp.evaluate(async({api,key,message})=>{
       const db=window.supabase.createClient(api,key);
       const s=JSON.parse(localStorage.getItem('gm_masasi_session_v1'));
