@@ -145,7 +145,8 @@ begin
      or position('REACTION_FOR_A' in v_a::text)=0 then
     raise exception 'PLAYER_A_VISIBILITY_LEAK_OR_MISSING_OWNER_DATA';
   end if;
-  if position('PLAYER_A_PERSONAL_QUEST' in v_a::text)=0
+  if position('PLAYER_A_CHARACTER_SECRET' in v_a::text)=0
+     or position('PLAYER_A_PERSONAL_QUEST' in v_a::text)=0
      or position('PLAYER_A_PRIVATE_MESSAGE' in v_a::text)=0
      or position('ATLAS_PARTY_VISIBLE' in v_a::text)=0
      or position('ATLAS_A_PRIVATE' in v_a::text)=0
