@@ -44,6 +44,50 @@ async function identity(page){
     const playerId=await identity(pp);assert.ok(playerId);assert.notEqual(playerId,gmId);
     await pp.reload();await pp.waitForFunction(()=>!!document.querySelector('#s02-panel'));
     assert.equal(await identity(pp),playerId);
-    console.log('file:// local Auth: distinct GM/player identities and reload persistence verified');
+    const player=await pp.evaluate(()=>JSON.parse(localStorage.getItem('gm_masasi_session_v1')));
+    // Seed a character through the same authenticated RPC used by the HTML.
+    await pp.evaluate(async({api,key})=>{
+      const db=window.supabase.createClient(api,key);
+      const s=JSON.parse(localStorage.getItem('gm_masasi_session_v1'));
+      const {error}=await db.rpc('s02_save',{p_code:s.code,p_invite:s.inviteKey,
+        p_character:{name:'Player',level:1,abilityScores:{wis:14}}});
+      if(error)throw Error(error.message);
+    },{api,key});
+    await gp.locator('#s02-panel summary').click();
+    await gp.locator('#s02-member').fill(player.memberId);
+    await gp.locator('#s02-review').click();
+    await gp.waitForFunction(()=>document.querySelector('#s02-output')?.textContent.includes('Player'));
+    await gp.locator('#s02-ranks').fill('{"perception":2}');
+    await gp.locator('#s02-approve').click();
+    await gp.waitForFunction(()=>document.querySelector('#s02-output')?.textContent.includes('Onaylandı'));
+    const content='Yerel test: çevreyi inceliyorum';
+    await gp.locator('#s02-content').fill(content);
+    await gp.locator('#s02-ability').selectOption('wis');
+    await gp.locator('#s02-skill').fill('perception');
+    await gp.locator('#s02-mode').selectOption('advantage');
+    await gp.locator('#s02-issue').click();
+    await gp.waitForFunction(()=>!!document.querySelector('#s02-permit')?.value);
+    const permit=await gp.locator('#s02-permit').inputValue();
+    await pp.locator('#s02-panel summary').click();
+    await pp.locator('#s02-content').fill(content);
+    await pp.locator('#s02-ability').selectOption('wis');
+    await pp.locator('#s02-permit').fill(permit);
+    await pp.locator('#s02-roll').click();
+    await pp.waitForFunction(()=>document.querySelector('#s02-output')?.textContent.includes('"total"'));
+    const first=JSON.parse(await pp.locator('#s02-output').innerText());
+    assert.equal(first.modifier,6);
+    await pp.reload();await pp.waitForFunction(()=>!!document.querySelector('#s02-panel'));
+    await pp.locator('#s02-panel summary').click();
+    await pp.locator('#s02-recover').click();
+    await pp.waitForFunction(()=>!!document.querySelector('#s02-permit')?.value);
+    await pp.locator('#s02-content').fill(content);
+    await pp.locator('#s02-roll').click();
+    await pp.waitForFunction(()=>document.querySelector('#s02-output')?.textContent.includes('"total"') &&
+      !document.querySelector('#s02-output')?.textContent.trim().startsWith('['));
+    const again=JSON.parse(await pp.locator('#s02-output').innerText());
+    assert.deepEqual(again.dice,first.dice);
+    await pp.locator('#s02-send').click();
+    await pp.waitForFunction(()=>document.querySelector('#s02-output')?.textContent.includes('"ok"'));
+    console.log('file:// local Auth: distinct identities, reload, GM approval, permit, recovery and submission verified');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e.message);process.exitCode=1;});
