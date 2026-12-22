@@ -201,7 +201,7 @@ test("private NPC planner sees GM-only context while player narrator and tool re
             type: "function_result",
             call_id: "call-private-npc",
             name: "get_npc_context",
-            result: [{ type: "text", text: "{\\"ok\\":true}" }],
+            result: [{ type: "text", text: JSON.stringify({ ok: true }) }],
           },
           {
             type: "model_output",
