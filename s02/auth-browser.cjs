@@ -104,7 +104,7 @@ async function identity(page){
         p_character:{name:'Player',level:1,abilityScores:{wis:14}}});
       if(error)throw Error(error.message);
     },{api,key});
-    await gp.locator('#s02-panel > summary').click();
+    if(!(await gp.locator('#s02-member').isVisible())) await gp.locator('#s02-panel > summary').click();
     stage='GM review';
     await gp.locator('#s02-member').fill(playerSession.memberId);
     await gp.locator('#s02-review').click();
