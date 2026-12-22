@@ -38,7 +38,7 @@ Existing room `world_state` is not copied into `public_world_state`; a GM must d
 
 ## GM publication UI
 
-The standalone S-02 panel adds a GM-only publication area backed by `s02_gm_visibility_content`, `s02_set_content_visibility`, and `s02_publish_world_state`. It lists recent message metadata plus Atlas and Journal metadata without returning archived full text, lets the GM choose `gm_only`, `party`, or one selected owner, and publishes the player-facing world summary separately. The panel stays hidden for player sessions. The browser test checks GM publication, player-panel hiding, and the published-summary read path.
+The standalone S-02 panel adds a GM-only publication area backed by `s02_gm_visibility_content`, `s02_set_content_visibility`, and `s02_publish_world_state`. It lists recent message metadata with content previews capped at 240 characters plus Atlas and Journal metadata without returning archived full text, lets the GM choose `gm_only`, `party`, or one selected owner, and publishes the player-facing world summary separately. The panel stays hidden for player sessions. The SQL acceptance test checks owner-only message publication; the browser test checks GM publication, player-panel hiding, and the published-summary read path.
 
 ## Required acceptance
 
