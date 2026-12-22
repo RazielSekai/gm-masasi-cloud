@@ -36,9 +36,9 @@ The migration deliberately does not guess that old atlas rows or source-less jou
 
 Existing room `world_state` is not copied into `public_world_state`; a GM must deliberately publish a safe summary. This avoids silently exposing an old internal scene/world brief.
 
-## UI/integration limitation
+## GM publication UI
 
-The migration adds the server RPCs and the isolated SQL acceptance tests. The current PR #9 panel does not yet provide a full GM publication UI for atlas/journal/world summaries. This is therefore an API/schema integration milestone, not final player-facing UX acceptance. The GM can use the publication RPCs only through a trusted GM session until the matching UI controls are integrated.
+The S-02 panel adds a GM-only publication area backed by `s02_gm_visibility_content`, `s02_set_content_visibility`, and `s02_publish_world_state`. It lists Atlas and Journal rows without returning archived full text, lets the GM choose `gm_only`, `party`, or one selected owner, and publishes the player-facing world summary separately. The panel stays hidden for player sessions. Browser acceptance checks the GM/player visibility split and world-summary read path.
 
 ## Required acceptance
 
