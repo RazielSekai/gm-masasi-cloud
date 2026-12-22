@@ -2220,6 +2220,7 @@
     root.replaceChildren();
     const players=Array.isArray(data.players)?data.players:[];
     const groups=[
+      {kind:'message',label:'Sohbet ve anlatı',rows:Array.isArray(data.messages)?data.messages:[]},
       {kind:'atlas',label:'Külliyat',rows:Array.isArray(data.atlas)?data.atlas:[]},
       {kind:'journal',label:'Günlük',rows:Array.isArray(data.journal)?data.journal:[]}
     ];
