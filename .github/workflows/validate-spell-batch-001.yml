@@ -8,6 +8,7 @@ on:
       - "SPELLS/batches/**"
       - "SPELLS/inventory/**"
       - "SPELLS/tests/validate_spell_batch_001_*.py"
+      - "SPELLS/tests/validate_srd51_crosswalk.py"
       - ".github/workflows/validate-spell-batch-001.yml"
   workflow_dispatch:
 permissions:
