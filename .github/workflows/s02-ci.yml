@@ -1,0 +1,75 @@
+name: S-02 isolated SQL tests
+on:
+  pull_request:
+    paths: ['s02/**', '.github/workflows/s02-ci.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      LOCAL_DB_URL: postgresql://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply isolated fixture and migrations
+        run: |
+          set -eu
+          psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f s02/fixture.sql
+          psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f s02/supabase/migrations/20261222003924_s02_identity.sql
+          psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f s02/supabase/migrations/20261222010458_s02_approval_receipts.sql
+      - name: Authorization and receipt tests
+        run: psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f s02/tests_v2.sql
+      - name: Concurrent requests
+        run: node s02/concurrency.cjs
+  local-auth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.7.0
+          github-token: ${{ github.token }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Start isolated Supabase
+        run: |
+          mkdir -p "$RUNNER_TEMP/s02-local"
+          supabase init --workdir "$RUNNER_TEMP/s02-local"
+          if [ -f "$RUNNER_TEMP/s02-local/supabase/config.jsonc" ]; then
+            sed -i 's/"enable_anonymous_sign_ins": false/"enable_anonymous_sign_ins": true/' "$RUNNER_TEMP/s02-local/supabase/config.jsonc"
+            grep -q '"enable_anonymous_sign_ins": true' "$RUNNER_TEMP/s02-local/supabase/config.jsonc"
+          else
+            sed -i 's/enable_anonymous_sign_ins = false/enable_anonymous_sign_ins = true/' "$RUNNER_TEMP/s02-local/supabase/config.toml"
+            grep -q 'enable_anonymous_sign_ins = true' "$RUNNER_TEMP/s02-local/supabase/config.toml"
+          fi
+          supabase start --workdir "$RUNNER_TEMP/s02-local" >/dev/null 2>&1
+      - name: Test local Auth and standalone HTML
+        run: |
+          set -eu
+          supabase status --workdir "$RUNNER_TEMP/s02-local" -o env > "$RUNNER_TEMP/s02-status"
+          . "$RUNNER_TEMP/s02-status"
+          echo "::add-mask::$ANON_KEY"
+          cd "$GITHUB_WORKSPACE"
+          export LOCAL_API_URL="$API_URL" LOCAL_ANON_KEY="$ANON_KEY"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f s02/fixture.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f s02/supabase/migrations/20261222003924_s02_identity.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f s02/supabase/migrations/20261222010458_s02_approval_receipts.sql
+          npm install --no-save --ignore-scripts playwright-core@1.56.1 @supabase/supabase-js@2.49.8
+          node s02/auth-browser.cjs
+      - name: Stop isolated Supabase
+        if: always()
+        run: |
+          supabase stop --workdir "$RUNNER_TEMP/s02-local" --no-backup >/dev/null 2>&1 || true
+          rm -f "$RUNNER_TEMP/s02-status"

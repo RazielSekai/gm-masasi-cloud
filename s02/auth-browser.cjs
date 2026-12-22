@@ -1,0 +1,112 @@
+const {chromium}=require('playwright-core');
+const assert=require('node:assert/strict');
+const path=require('node:path');
+const {pathToFileURL}=require('node:url');
+const api=process.env.LOCAL_API_URL,key=process.env.LOCAL_ANON_KEY;
+if(!api||!key||!['localhost','127.0.0.1'].includes(new URL(api).hostname))throw Error('Local API required');
+const file=pathToFileURL(path.resolve('s02/GM_Masasi_A16_35_0_S02.html')).href;
+const sdk=path.resolve('node_modules/@supabase/supabase-js/dist/umd/supabase.js');
+let stage='start';
+const observedPages=[];
+async function identity(page){
+  return page.evaluate(()=>Object.keys(localStorage).filter(k=>k.endsWith('-auth-token'))
+    .map(k=>JSON.parse(localStorage.getItem(k))?.user?.id).find(Boolean));
+}
+(async()=>{
+  const browser=await chromium.launch({channel:'chrome',headless:true});
+  try{
+    async function context(){
+      const c=await browser.newContext();
+      await c.addInitScript(({api,key})=>{
+        localStorage.setItem('gm_masasi_config_v1',JSON.stringify({url:api,key}));
+      },{api,key});
+      await c.route('**/*',async route=>{
+        const url=route.request().url();
+        if(url.startsWith('file:')||url.startsWith(api+'/'))return route.continue();
+        if(url.includes('cdn.jsdelivr.net/npm/@supabase/supabase-js'))return route.fulfill({path:sdk,contentType:'application/javascript'});
+        return route.abort();
+      });
+      return c;
+    }
+    const gm=await context(), gp=await gm.newPage();observedPages.push(gp);await gp.goto(file);
+    stage='GM create';
+    await gp.locator('#createForm [name=room]').fill('S02 isolated');
+    await gp.locator('#createForm [name=name]').fill('GM');
+    await gp.locator('#createForm button[type=submit]').click();
+    await gp.waitForFunction(()=>!!localStorage.getItem('gm_masasi_session_v1'),null,{timeout:30000});
+    const room=await gp.evaluate(()=>JSON.parse(localStorage.getItem('gm_masasi_session_v1')));
+    const gmId=await identity(gp);assert.ok(gmId);assert.ok(room.gmKey);
+    await gp.reload();await gp.waitForFunction(()=>!!document.querySelector('#s02-panel'));
+    assert.equal(await identity(gp),gmId);
+    const player=await context(), pp=await player.newPage();observedPages.push(pp);await pp.goto(file);
+    stage='player join';
+    await pp.locator('#joinForm [name=code]').fill(room.code);
+    await pp.locator('#joinForm [name=invite]').fill(room.inviteKey);
+    await pp.locator('#joinForm [name=name]').fill('Player');
+    await pp.locator('#joinForm button[type=submit]').click();
+    await pp.waitForFunction(()=>!!localStorage.getItem('gm_masasi_session_v1'),null,{timeout:30000});
+    const playerId=await identity(pp);assert.ok(playerId);assert.notEqual(playerId,gmId);
+    await pp.reload();await pp.waitForFunction(()=>!!document.querySelector('#s02-panel'));
+    assert.equal(await identity(pp),playerId);
+    const playerSession=await pp.evaluate(()=>JSON.parse(localStorage.getItem('gm_masasi_session_v1')));
+    stage='seed character';
+    // Seed a character through the same authenticated RPC used by the HTML.
+    await pp.evaluate(async({api,key})=>{
+      const db=window.supabase.createClient(api,key);
+      const s=JSON.parse(localStorage.getItem('gm_masasi_session_v1'));
+      const {error}=await db.rpc('s02_save',{p_code:s.code,p_invite:s.inviteKey,
+        p_character:{name:'Player',level:1,abilityScores:{wis:14}}});
+      if(error)throw Error(error.message);
+    },{api,key});
+    await gp.locator('#s02-panel summary').click();
+    stage='GM review';
+    await gp.locator('#s02-member').fill(playerSession.memberId);
+    await gp.locator('#s02-review').click();
+    await gp.waitForFunction(()=>document.querySelector('#s02-output')?.textContent.includes('Player'));
+    await gp.locator('#s02-ranks').fill('{"perception":2}');
+    stage='GM approval';
+    await gp.locator('#s02-approve').click();
+    await gp.waitForFunction(()=>document.querySelector('#s02-output')?.textContent.includes('Onaylandı'));
+    const content='Yerel test: çevreyi inceliyorum';
+    stage='GM authorize';
+    await gp.locator('#s02-content').fill(content);
+    await gp.locator('#s02-ability').selectOption('wis');
+    await gp.locator('#s02-skill').fill('perception');
+    await gp.locator('#s02-mode').selectOption('advantage');
+    await gp.locator('#s02-issue').click();
+    await gp.waitForFunction(()=>!!document.querySelector('#s02-permit')?.value);
+    const permit=await gp.locator('#s02-permit').inputValue();
+    stage='player roll';
+    await pp.locator('#s02-panel summary').click();
+    await pp.locator('#s02-content').fill(content);
+    await pp.locator('#s02-ability').selectOption('wis');
+    await pp.locator('#s02-permit').fill(permit);
+    await pp.locator('#s02-roll').click();
+    await pp.waitForFunction(()=>document.querySelector('#s02-output')?.textContent.includes('"total"'));
+    const first=JSON.parse(await pp.locator('#s02-output').innerText());
+    assert.equal(first.modifier,6);
+    stage='reload and recover';
+    await pp.reload();await pp.waitForFunction(()=>!!document.querySelector('#s02-panel'));
+    await pp.locator('#s02-panel summary').click();
+    await pp.locator('#s02-recover').click();
+    await pp.waitForFunction(()=>!!document.querySelector('#s02-permit')?.value);
+    await pp.locator('#s02-content').fill(content);
+    await pp.locator('#s02-ability').selectOption('wis');
+    stage='retry roll';
+    await pp.locator('#s02-roll').click();
+    await pp.waitForFunction(()=>document.querySelector('#s02-output')?.textContent.includes('"total"') &&
+      !document.querySelector('#s02-output')?.textContent.trim().startsWith('['));
+    const again=JSON.parse(await pp.locator('#s02-output').innerText());
+    assert.deepEqual(again.dice,first.dice);
+    stage='submit receipt';
+    await pp.locator('#s02-send').click();
+    await pp.waitForFunction(()=>document.querySelector('#s02-output')?.textContent.includes('"ok"'));
+    console.log('file:// local Auth: distinct identities, reload, GM approval, permit, recovery and submission verified');
+  }catch(e){
+    for(const p of observedPages){
+      const text=await p.locator('#s02-output').textContent().catch(()=>null);
+      console.error('S-02 test panel:',String(text||'').slice(0,500));
+    }
+    throw e;
+  }finally{await browser.close();}
+})().catch(e=>{console.error('Stage:',stage,e.stack);process.exitCode=1;});
