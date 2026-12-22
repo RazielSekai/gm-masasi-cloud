@@ -98,9 +98,9 @@ begin
     values(room_id,'journal-party','chapter-one','Chapter One','discovery','Party event','JOURNAL_PARTY_VISIBLE','public',0,'party',now());
   insert into public.dnd_campaign_journal(room_id,event_key,chapter_key,chapter_title,event_type,title,summary,details,turn_no)
     values(room_id,'journal-legacy','chapter-one','Chapter One','discovery','Legacy source-less','JOURNAL_SOURCELESS_SECRET','private',0);
-  insert into public.dnd_campaign_journal(room_id,event_key,event_type,title,summary,details,turn_no,visibility,owner_player_id)
+  insert into public.dnd_campaign_journal(room_id,event_key,chapter_key,chapter_title,event_type,title,summary,details,turn_no,visibility,owner_player_id)
     values(room_id,'journal-owner-a','chapter-one','Chapter One','discovery','A journal','JOURNAL_A_PRIVATE','private',0,'owner',pa);
-  insert into public.dnd_campaign_journal(room_id,event_key,event_type,title,summary,details,turn_no,visibility,owner_player_id)
+  insert into public.dnd_campaign_journal(room_id,event_key,chapter_key,chapter_title,event_type,title,summary,details,turn_no,visibility,owner_player_id)
     values(room_id,'journal-owner-b','chapter-one','Chapter One','discovery','B journal','JOURNAL_B_PRIVATE','private',0,'owner',pb);
 
   -- Source-bound GM archive rows: published party story, A-only story, B-only story.
@@ -113,14 +113,14 @@ begin
   insert into public.dnd_messages(room_id,player_id,turn_no,kind,content)
     values(room_id,null,0,'gm','ARCHIVE_A_FULL_TEXT') returning id into msg_a;
   update public.dnd_messages set visibility='gm_only' where id=msg_a;
-  insert into public.dnd_campaign_journal(room_id,event_key,event_type,title,summary,details,source_message_id,full_text,turn_no,visibility,owner_player_id)
+  insert into public.dnd_campaign_journal(room_id,event_key,chapter_key,chapter_title,event_type,title,summary,details,source_message_id,full_text,turn_no,visibility,owner_player_id)
     values(room_id,'archive-a','chapter-one','Chapter One','conversation','A archive','a','a',msg_a::text,
       'ARCHIVE_A_FULL_TEXT',0,'owner',pa) returning id into archive_private_a;
 
   insert into public.dnd_messages(room_id,player_id,turn_no,kind,content)
     values(room_id,null,0,'gm','ARCHIVE_B_FULL_TEXT') returning id into msg_b;
   update public.dnd_messages set visibility='gm_only' where id=msg_b;
-  insert into public.dnd_campaign_journal(room_id,event_key,event_type,title,summary,details,source_message_id,full_text,turn_no,visibility,owner_player_id)
+  insert into public.dnd_campaign_journal(room_id,event_key,chapter_key,chapter_title,event_type,title,summary,details,source_message_id,full_text,turn_no,visibility,owner_player_id)
     values(room_id,'archive-b','chapter-one','Chapter One','conversation','B archive','b','b',msg_b::text,
       'ARCHIVE_B_FULL_TEXT',0,'owner',pb) returning id into archive_private_b;
 
