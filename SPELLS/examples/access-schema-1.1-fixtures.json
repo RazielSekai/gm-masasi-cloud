@@ -1853,7 +1853,13 @@
         "notes": [
           "Artificer is a supported 2014 class identifier but is outside SRD 5.1. This feature is an explicit non-SRD source-perimeter exception, not SRD-derived content."
         ],
-        "casting_routes": []
+        "casting_routes": [],
+        "casting": {
+          "use_limit": null,
+          "recharge": null,
+          "cast_at_level": null,
+          "slot_casting_allowed": false
+        }
       }
     },
     {
@@ -1945,7 +1951,13 @@
                 "recharge": null,
                 "cast_at_level": null
               }
-            ]
+            ],
+            "casting": {
+              "use_limit": null,
+              "recharge": null,
+              "cast_at_level": null,
+              "slot_casting_allowed": false
+            }
           }
         ],
         "fixed_spell_ids": [],
