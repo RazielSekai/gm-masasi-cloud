@@ -122,13 +122,17 @@ begin
     values(room_id,'archive:b','conversation','B archive','b','b',msg_b::text,
       'ARCHIVE_B_FULL_TEXT',0,'owner',pb) returning id into archive_private_b;
 
+  -- Seed the two characters through the same character persistence function used by the client.
+  perform public.dnd_save_character_v4(code,invite,pa,'{"name":"Player A","level":1,"abilityScores":{"wis":14},"privateMarker":"PLAYER_A_CHARACTER_SECRET"}'::jsonb);
+  perform public.dnd_save_character_v4(code,invite,pb,'{"name":"Player B","level":1,"abilityScores":{"wis":15},"privateMarker":"PLAYER_B_CHARACTER_SECRET"}'::jsonb);
+
   -- Explicitly publish a distinct world summary. Raw world_state remains private.
   perform public.s02_publish_world_state(code,gm_key,'PUBLIC_WORLD_SUMMARY');
 
   perform set_config('request.jwt.claim.sub',ua::text,true);
   v_a:=public.s02_snapshot(code,invite);
-  if position('PLAYER_A_CHARACTER_SECRET' in v_a::text)>0 then null; end if;
-  if position('PLAYER_B_PERSONAL_QUEST' in v_a::text)>0
+  if position('PLAYER_B_CHARACTER_SECRET' in v_a::text)>0
+     or position('PLAYER_B_PERSONAL_QUEST' in v_a::text)>0
      or position('ORPHAN_PERSONAL_QUEST_SECRET' in v_a::text)>0
      or position('PLAYER_B_PRIVATE_MESSAGE' in v_a::text)>0
      or position('GM_PRIVATE_NOTE_SECRET' in v_a::text)>0
@@ -160,7 +164,8 @@ begin
 
   perform set_config('request.jwt.claim.sub',ub::text,true);
   v_b:=public.s02_snapshot(code,invite);
-  if position('PLAYER_A_PERSONAL_QUEST' in v_b::text)>0
+  if position('PLAYER_A_CHARACTER_SECRET' in v_b::text)>0
+     or position('PLAYER_A_PERSONAL_QUEST' in v_b::text)>0
      or position('PLAYER_A_PRIVATE_MESSAGE' in v_b::text)>0
      or position('ATLAS_A_PRIVATE' in v_b::text)>0
      or position('JOURNAL_A_PRIVATE' in v_b::text)>0
