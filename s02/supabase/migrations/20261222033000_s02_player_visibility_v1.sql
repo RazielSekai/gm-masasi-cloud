@@ -162,6 +162,7 @@ declare
   v_out jsonb;
   v_players jsonb;
   v_messages jsonb;
+  v_messages jsonb;
   v_atlas jsonb;
   v_journal jsonb;
   v_public_state jsonb;
@@ -435,6 +436,19 @@ declare
   v_public_world_state text;
 begin
   select coalesce(jsonb_agg(jsonb_build_object(
+    'id',m.id::text,'key',m.kind||':'||m.id::text,'name',coalesce(m.kind,'message')||' · '||left(m.content,100),
+    'summary',left(m.content,240),'kind',m.kind,'turn_no',m.turn_no,
+    'visibility',m.visibility,'owner_player_id',m.recipient_player_id
+  ) order by m.id desc),'[]'::jsonb)
+  into v_messages
+  from (
+    select * from public.dnd_messages
+     where room_id=v_room_id
+     order by id desc
+     limit 100
+  ) m;
+
+  select coalesce(jsonb_agg(jsonb_build_object(
     'id',a.id::text,'key',a.entry_key,'name',a.name,'entry_type',a.entry_type,
     'summary',a.summary,'visibility',a.visibility,'owner_player_id',a.owner_player_id,
     'published_at',a.published_at,'updated_turn',a.updated_turn
@@ -464,6 +478,7 @@ begin
   from public.dnd_rooms r where r.id=v_room_id;
 
   return jsonb_build_object(
+    'messages',v_messages,
     'atlas',v_atlas,
     'journal',v_journal,
     'players',v_players,
