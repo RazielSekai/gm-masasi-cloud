@@ -196,9 +196,9 @@ async function waitForRoomSession(page,label){
     const content='Yerel test: çevreyi inceliyorum';
     stage='assert player-facing one-click UI';
     if(!(await pp.locator('#s02-panel > summary').isVisible()))throw Error('S-02 panel summary missing');
-    await pp.locator('#s02-panel > summary').click();
-    assert.equal(await pp.locator('#s02-manual-permit-tools').isVisible(),false);
-    assert.equal(await pp.locator('#s02-auto-roll-status').count(),1);
+    if(!(await pp.locator('#s02-panel').evaluate(el=>el.open)))await pp.locator('#s02-panel > summary').click();
+    assert.equal(await pp.locator('#s02-manual-permit-tools').evaluate(el=>el.hidden),true);
+    assert.equal(await pp.locator('#s02-auto-roll-status').isVisible(),true);
 
     stage='seed current action and GM story-roll marker';
     const {data:roomRow,error:roomError}=await admin.from('dnd_rooms')
@@ -248,6 +248,7 @@ async function waitForRoomSession(page,label){
     await pp.locator('[data-roll-ability="wis"]').first().click();
     await pp.waitForFunction(()=>document.querySelector('#s02-output')?.textContent.includes('"total"'),null,{timeout:15000});
     const first=JSON.parse(await pp.locator('#s02-output').innerText());
+    assert.match(await pp.locator('#s02-auto-roll-status').innerText(),/Zar kaydedildi ve Oyun Yöneticisine iletildi/);
     assert.equal(first.ability,'wis');
     assert.equal(first.modifier,6);
     assert.ok(Number.isFinite(first.total));
