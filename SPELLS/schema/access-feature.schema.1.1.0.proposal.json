@@ -721,7 +721,10 @@
           ]
         },
         "slot_casting_allowed": {
-          "type": "boolean"
+          "type": [
+            "boolean",
+            "null"
+          ]
         }
       },
       "allOf": [
