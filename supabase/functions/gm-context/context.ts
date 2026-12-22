@@ -74,7 +74,10 @@ export type ContextRequest = {
   explicit_tool_plan: boolean;
 };
 
-export function validateContextRequest(input: unknown, requestIdFactory = () => crypto.randomUUID()): ContextRequest {
+export function validateContextRequest(
+  input: unknown,
+  requestIdFactory: () => string = () => crypto.randomUUID(),
+): ContextRequest {
   if (!isPlainObject(input)) fail("Request body must be a JSON object.");
   const allowedTop = ["protocol", "schema_version", "request_id", "room_code", "gm_key", "query", "npc_ids", "targets", "budget_chars", "tool_calls"];
   if (!onlyKeys(input, allowedTop)) fail("Request contains unsupported top-level fields.");
@@ -167,7 +170,10 @@ export function deriveSceneNpcIds(memory: unknown, explicitIds: string[] = []): 
   const ids: string[] = [];
   for (const npc of memory.npcs) {
     if (!isPlainObject(npc)) continue;
-    const id = [npc.key, npc.id, npc.npc_id].find((value) => typeof value === "string" && NPC_ID_RE.test(value));
+    const idCandidates = [npc.key, npc.id, npc.npc_id].filter(
+      (value): value is string => typeof value === "string" && NPC_ID_RE.test(value),
+    );
+    const id = idCandidates[0];
     const explicitlyPresent = npc.in_scene === true || npc.is_present === true || npc.present === true ||
       String(npc.scene_presence ?? "").toLowerCase() === "present";
     if (id && explicitlyPresent && !ids.includes(id)) ids.push(id);
@@ -290,7 +296,7 @@ function selectNarrativeNpcContext(raw: unknown, requestedIds: string[], include
 function compactArchiveRows(rows: unknown, type: "memory" | "story", included: Array<Record<string, unknown>>, excluded: Array<Record<string, unknown>>): unknown[] {
   if (!Array.isArray(rows)) return [];
   return rows.slice(0, type === "memory" ? 5 : 8).map((row, index) => {
-    const item = isPlainObject(row) ? row : { record: row };
+    const item: Record<string, any> = isPlainObject(row) ? row : { record: row };
     const key = String(item.record_key ?? item.source_id ?? item.record?.id ?? item.record?.key ?? `index:${index}`);
     included.push({ source_id: `${type}_archive:${key}`, kind: `${type}_archive`, reason: "server_ranked_full_text_search", score: Number(item.score) || 0 });
     if (type === "memory") {
