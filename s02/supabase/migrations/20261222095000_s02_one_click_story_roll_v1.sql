@@ -30,8 +30,8 @@ declare
 begin
   if p_action is null
      or coalesce(length(trim(p_content)),0) not between 1 and 1800
-     or p_ability not in ('str','dex','con','int','wis','cha')
-     or p_mode not in ('normal','advantage','disadvantage')
+     or p_ability is null or p_ability not in ('str','dex','con','int','wis','cha')
+     or p_mode is null or p_mode not in ('normal','advantage','disadvantage')
      or (p_skill is not null and p_skill not in (
        'acrobatics','animal_handling','arcana','athletics','deception',
        'history','insight','intimidation','investigation','medicine',
@@ -97,13 +97,15 @@ security definer
 set search_path to 'pg_catalog'
 as $function$
 declare
-  v_room public.dnd_rooms%rowtype := gm_s02.room(p_code);
-  v_member uuid := gm_s02.member(v_room.id);
+  v_room public.dnd_rooms%rowtype;
+  v_member uuid;
   v_permit gm_s02.permits%rowtype;
   v_content text;
   v_result jsonb;
 begin
-  if p_ability not in ('str','dex','con','int','wis','cha') then
+  v_room:=gm_s02.room(p_code);
+  v_member:=gm_s02.member(v_room.id);
+  if p_ability is null or p_ability not in ('str','dex','con','int','wis','cha') then
     raise exception 'Yetenek geçersiz';
   end if;
 
