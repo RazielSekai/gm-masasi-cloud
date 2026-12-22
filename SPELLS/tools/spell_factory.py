@@ -17,6 +17,8 @@ from typing import Any
 
 SCHEMA_VERSION = "1.2.0"
 RULESET = "D&D 5e 2014"
+# Historical Batch 008 used this equivalent label; accept it without rewriting canonical data.
+RULESET_ALIASES = {RULESET, "D&D 5e (2014)"}
 BOOKS = {
     "PHB": "Player's Handbook (2014)",
     "XGE": "Xanathar's Guide to Everything (2017)",
@@ -261,8 +263,8 @@ def validate_batch(root: Path, batch_path: Path, strict: bool = False) -> dict[s
     warnings: list[str] = []
     reviews: list[dict[str, Any]] = []
 
-    if batch.get("ruleset") != RULESET:
-        errors.append(f"ruleset must be {RULESET!r}")
+    if batch.get("ruleset") not in RULESET_ALIASES:
+        errors.append(f"ruleset must identify D&D 5e 2014; accepted labels: {sorted(RULESET_ALIASES)!r}")
     if batch.get("schema_version") != SCHEMA_VERSION:
         errors.append(f"schema_version must be {SCHEMA_VERSION!r}")
     spells = batch.get("spells")
