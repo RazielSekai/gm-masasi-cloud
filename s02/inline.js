@@ -42,7 +42,7 @@
         if(session?.gmKey){n='s02_gm_snapshot';p={p_code:code,p_gm_key:session.gmKey};}
         else {n='s02_snapshot';p={p_code:code,p_invite:invite};}break;
       case 'dnd_roll_ability_check':
-        try{return {data:await s02Ability(a.p_ability),error:null};}
+        try{return {data:await s02Ability(a.p_ability,true),error:null};}
         catch(e){return {data:null,error:{message:e.message}};}
       case 'dnd_save_character_v4': n='s02_save';p={p_code:code,p_invite:invite,p_character:a.p_character};break;
       case 'dnd_submit_chat': n='s02_chat';p={p_code:code,p_invite:invite,p_content:a.p_content};break;
@@ -65,9 +65,15 @@
     if(name==='dnd_submit_action' && !result.error) s02Pending=null;
     return result;
   }
-  async function s02Ability(ability){
-    const permit=document.getElementById('s02-permit')?.value.trim();
-    const content=document.getElementById('s02-content')?.value.trim();
+  async function s02Ability(ability,automatic=false){
+    let permit,content;
+    if(automatic){
+      const resolved=await s02Call('s02_resolve_roll_permit',{p_code:session.code,p_ability:ability});
+      permit=resolved.permit_id;content=resolved.content;
+    }else{
+      permit=document.getElementById('s02-permit')?.value.trim();
+      content=document.getElementById('s02-content')?.value.trim();
+    }
     if(!permit||!content) throw new Error('S-02 panelinde GM iznini ve hamle metnini girin.');
     const roll=await s02Call('s02_roll_v2',{p_code:session.code,p_permit:permit,p_content:content});
     if(roll.result.ability!==ability) throw new Error('İzin seçilen yetenek için değil.');
@@ -245,3 +251,4 @@
     document.getElementById('s02-publish').hidden=!session.gmKey;
   }
   setInterval(s02Mount,1200);
+
