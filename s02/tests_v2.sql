@@ -28,7 +28,6 @@ begin
   perform pg_temp.fails(format('select public.s02_authorize_story_request(%L,%L,%L,%L,%L,%L,%L,%L)',code,'wrong-gm-key',ma,story_action,body,'wis','perception','advantage'));
   story_permit:=public.s02_authorize_story_request(code,gm,ma,story_action,body,'wis','perception','advantage');
   if public.s02_authorize_story_request(code,gm,ma,story_action,body,'wis','perception','advantage') is distinct from story_permit then raise exception 'Story-roll authorization retry created another permit'; end if;
-  if story_permit is distinct from permit then raise exception 'Story-roll permit retry was not idempotent'; end if;
   perform pg_temp.fails(format('select public.s02_reject_sheet(%L,%L,%L)',code,'wrong',ma));
   perform pg_temp.fails(format('select public.s02_roll_v2(%L,%L,%L)',code,permit,'changed'));
   perform set_config('request.jwt.claim.sub',b::text,true);
@@ -40,7 +39,7 @@ begin
   perform set_config('request.jwt.claim.sub',a::text,true);
   story_result:=public.s02_roll_story_request(code,story_action,'wis');
   if story_result->>'content' is distinct from body then raise exception 'Story-roll action text binding failed'; end if;
-  if public.s02_roll_story_request(code,act,'wis') is distinct from story_result then raise exception 'Story-roll retry changed result'; end if;
+  if public.s02_roll_story_request(code,story_action,'wis') is distinct from story_result then raise exception 'Story-roll retry changed result'; end if;
   perform pg_temp.fails(format('select public.s02_roll_story_request(%L,%L,%L)',code,story_action,'cha'));
   result:=public.s02_roll_v2(code,permit,body); receipt:=(result->>'receipt_id')::uuid;
   if (result#>>'{result,modifier}')::integer<>6 or jsonb_array_length(result#>'{result,dice}')<>2 then
