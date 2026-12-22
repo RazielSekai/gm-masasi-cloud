@@ -7,5 +7,6 @@ for(const m of h.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)){
   try{new vm.Script(m[2],{filename:'inline-'+count+'.js'});}
   catch(e){console.error(e.message);failed++;}
 }
-for(const marker of ['s02_gm_visibility_content','s02-visibility-load','s02-world-publish','s02-publish']){if(!h.includes(marker)){console.error('Missing publication UI marker:',marker);failed++;}}\nconsole.log('Inline scripts:',count,'syntax errors:',failed);
+for(const marker of ['s02_gm_visibility_content','s02-visibility-load','s02-world-publish','s02-publish']){if(!h.includes(marker)){console.error('Missing publication UI marker:',marker);failed++;}}
+console.log('Inline scripts:',count,'syntax errors:',failed);
 if(failed)process.exitCode=1;
