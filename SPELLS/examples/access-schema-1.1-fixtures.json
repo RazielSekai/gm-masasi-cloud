@@ -1,0 +1,1538 @@
+{
+  "schema_version": "1.1.0-proposal",
+  "ruleset": "D&D 5e 2014",
+  "fixtures_status": "proposal_fixtures_not_canonical_records",
+  "feature_examples": [
+    {
+      "feature_id": "fighter.eldritch_knight.spellcasting_level_3",
+      "name": "Eldritch Knight: three first-level spell choices",
+      "owner": {
+        "scope": "subclass",
+        "class_id": "Fighter",
+        "subclass_id": "eldritch_knight",
+        "race_id": null
+      },
+      "acquisition": {
+        "type": "class_level",
+        "class_id": "Fighter",
+        "level": 3,
+        "feat_id": null
+      },
+      "availability_trigger": null,
+      "selection_total": 3,
+      "selection_groups": [
+        {
+          "group_id": "restricted_two",
+          "count": 2,
+          "eligible_lists": {
+            "mode": "specific_class_lists",
+            "class_ids": [
+              "Wizard"
+            ],
+            "binding": "same_selected_list_for_all_choices"
+          },
+          "spell_level_filter": {
+            "minimum": 1,
+            "maximum": 1
+          },
+          "filters": {
+            "allowed_schools": [
+              "abjuration",
+              "evocation"
+            ],
+            "requires_ritual_tag": null,
+            "requires_attack_roll": null
+          },
+          "casting": {
+            "use_limit": null,
+            "recharge": null,
+            "cast_at_level": null,
+            "slot_casting_allowed": true
+          }
+        },
+        {
+          "group_id": "unrestricted_one",
+          "count": 1,
+          "eligible_lists": {
+            "mode": "specific_class_lists",
+            "class_ids": [
+              "Wizard"
+            ],
+            "binding": "same_selected_list_for_all_choices"
+          },
+          "spell_level_filter": {
+            "minimum": 1,
+            "maximum": 1
+          },
+          "filters": {
+            "allowed_schools": [],
+            "requires_ritual_tag": null,
+            "requires_attack_roll": null
+          },
+          "casting": {
+            "use_limit": null,
+            "recharge": null,
+            "cast_at_level": null,
+            "slot_casting_allowed": true
+          }
+        }
+      ],
+      "fixed_spell_ids": [],
+      "access": {
+        "behaviors": [
+          "learned_spell"
+        ],
+        "accounting": {
+          "counts_toward_known_limit": true,
+          "counts_toward_prepared_limit": false,
+          "ritual_only": false
+        },
+        "class_list_expansion": null
+      },
+      "spell_class_identity": {
+        "mode": "selected_source_list",
+        "class_id": "Wizard",
+        "unresolved_reason": null
+      },
+      "casting_ability": {
+        "mode": "fixed",
+        "ability": "Intelligence"
+      },
+      "casting": {
+        "use_limit": null,
+        "recharge": null,
+        "cast_at_level": null,
+        "slot_casting_allowed": true
+      },
+      "sources": [
+        {
+          "source_id": "phb_2014_eldritch_knight_p75",
+          "book": "Player's Handbook (2014)",
+          "page": 75,
+          "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes",
+          "source_version": "2014 rules",
+          "role": "primary_rule",
+          "content_scope": "official_source_reference_only",
+          "scope_rationale": "Primary 2014 PHB page locator. This proposal cites the source and page but does not reproduce PHB text or claim that this source page is independently CC-BY licensed."
+        }
+      ],
+      "notes": [
+        "The two restricted selections and one unrestricted selection are independent groups. All three source-list selections use the Wizard list."
+      ]
+    },
+    {
+      "feature_id": "rogue.arcane_trickster.spellcasting_level_3",
+      "name": "Arcane Trickster: three first-level spell choices",
+      "owner": {
+        "scope": "subclass",
+        "class_id": "Rogue",
+        "subclass_id": "arcane_trickster",
+        "race_id": null
+      },
+      "acquisition": {
+        "type": "class_level",
+        "class_id": "Rogue",
+        "level": 3,
+        "feat_id": null
+      },
+      "availability_trigger": null,
+      "selection_total": 3,
+      "selection_groups": [
+        {
+          "group_id": "restricted_two",
+          "count": 2,
+          "eligible_lists": {
+            "mode": "specific_class_lists",
+            "class_ids": [
+              "Wizard"
+            ],
+            "binding": "same_selected_list_for_all_choices"
+          },
+          "spell_level_filter": {
+            "minimum": 1,
+            "maximum": 1
+          },
+          "filters": {
+            "allowed_schools": [
+              "enchantment",
+              "illusion"
+            ],
+            "requires_ritual_tag": null,
+            "requires_attack_roll": null
+          },
+          "casting": {
+            "use_limit": null,
+            "recharge": null,
+            "cast_at_level": null,
+            "slot_casting_allowed": true
+          }
+        },
+        {
+          "group_id": "unrestricted_one",
+          "count": 1,
+          "eligible_lists": {
+            "mode": "specific_class_lists",
+            "class_ids": [
+              "Wizard"
+            ],
+            "binding": "same_selected_list_for_all_choices"
+          },
+          "spell_level_filter": {
+            "minimum": 1,
+            "maximum": 1
+          },
+          "filters": {
+            "allowed_schools": [],
+            "requires_ritual_tag": null,
+            "requires_attack_roll": null
+          },
+          "casting": {
+            "use_limit": null,
+            "recharge": null,
+            "cast_at_level": null,
+            "slot_casting_allowed": true
+          }
+        }
+      ],
+      "fixed_spell_ids": [],
+      "access": {
+        "behaviors": [
+          "learned_spell"
+        ],
+        "accounting": {
+          "counts_toward_known_limit": true,
+          "counts_toward_prepared_limit": false,
+          "ritual_only": false
+        },
+        "class_list_expansion": null
+      },
+      "spell_class_identity": {
+        "mode": "selected_source_list",
+        "class_id": "Wizard",
+        "unresolved_reason": null
+      },
+      "casting_ability": {
+        "mode": "fixed",
+        "ability": "Intelligence"
+      },
+      "casting": {
+        "use_limit": null,
+        "recharge": null,
+        "cast_at_level": null,
+        "slot_casting_allowed": true
+      },
+      "sources": [
+        {
+          "source_id": "phb_2014_arcane_trickster_p98",
+          "book": "Player's Handbook (2014)",
+          "page": 98,
+          "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes",
+          "source_version": "2014 rules",
+          "role": "primary_rule",
+          "content_scope": "official_source_reference_only",
+          "scope_rationale": "Primary 2014 PHB page locator. This proposal cites the source and page but does not reproduce PHB text or claim that this source page is independently CC-BY licensed."
+        }
+      ],
+      "notes": [
+        "The two restricted selections and one unrestricted selection are independent groups. All three source-list selections use the Wizard list."
+      ]
+    },
+    {
+      "feature_id": "feat.artificer_initiate_2014",
+      "name": "Artificer Initiate",
+      "owner": {
+        "scope": "feature",
+        "class_id": null,
+        "subclass_id": null,
+        "race_id": null
+      },
+      "acquisition": {
+        "type": "feat_selection",
+        "class_id": null,
+        "level": null,
+        "feat_id": "artificer_initiate_2014"
+      },
+      "availability_trigger": null,
+      "selection_total": 2,
+      "selection_groups": [
+        {
+          "group_id": "one_cantrip",
+          "count": 1,
+          "eligible_lists": {
+            "mode": "specific_class_lists",
+            "class_ids": [
+              "Artificer"
+            ],
+            "binding": "same_selected_list_for_all_choices"
+          },
+          "spell_level_filter": {
+            "minimum": 0,
+            "maximum": 0
+          },
+          "filters": {
+            "allowed_schools": [],
+            "requires_ritual_tag": null,
+            "requires_attack_roll": null
+          },
+          "casting": {
+            "use_limit": null,
+            "recharge": null,
+            "cast_at_level": null,
+            "slot_casting_allowed": false
+          }
+        },
+        {
+          "group_id": "one_first_level_spell",
+          "count": 1,
+          "eligible_lists": {
+            "mode": "specific_class_lists",
+            "class_ids": [
+              "Artificer"
+            ],
+            "binding": "same_selected_list_for_all_choices"
+          },
+          "spell_level_filter": {
+            "minimum": 1,
+            "maximum": 1
+          },
+          "filters": {
+            "allowed_schools": [],
+            "requires_ritual_tag": null,
+            "requires_attack_roll": null
+          },
+          "casting": {
+            "use_limit": {
+              "count": 1,
+              "scope": "per_spell"
+            },
+            "recharge": {
+              "kind": "long_rest",
+              "pool": "per_spell"
+            },
+            "cast_at_level": null,
+            "slot_casting_allowed": true
+          }
+        }
+      ],
+      "fixed_spell_ids": [],
+      "access": {
+        "behaviors": [
+          "learned_spell",
+          "innate_casting"
+        ],
+        "accounting": {
+          "counts_toward_known_limit": false,
+          "counts_toward_prepared_limit": false,
+          "ritual_only": false
+        },
+        "class_list_expansion": null
+      },
+      "spell_class_identity": {
+        "mode": "unresolved",
+        "class_id": null,
+        "unresolved_reason": "TCoE p.79 specifies learning a spell from the Artificer spell list, but does not expressly state the resulting class-spell identity. Keep list provenance and spell identity separate."
+      },
+      "casting_ability": {
+        "mode": "fixed",
+        "ability": "Intelligence"
+      },
+      "casting": {
+        "use_limit": null,
+        "recharge": null,
+        "cast_at_level": null,
+        "slot_casting_allowed": false
+      },
+      "sources": [
+        {
+          "source_id": "tcoe_2020_artificer_initiate_p79",
+          "book": "Tasha's Cauldron of Everything (2020)",
+          "page": 79,
+          "url": "https://www.dndbeyond.com/sources/dnd/tcoe",
+          "source_version": "2014 rules",
+          "role": "primary_rule",
+          "content_scope": "outside_srd_5_1",
+          "scope_rationale": "Official 2014-era supplement source. Not included in SRD 5.1; do not claim SRD 5.1 CC-BY coverage or reproduce the rule text."
+        },
+        {
+          "source_id": "tcoe_2020_artificer_class_pp9_14",
+          "book": "Tasha's Cauldron of Everything (2020)",
+          "page": "9–14",
+          "url": "https://www.dndbeyond.com/sources/dnd/tcoe",
+          "source_version": "2014 rules",
+          "role": "primary_rule",
+          "content_scope": "outside_srd_5_1",
+          "scope_rationale": "Official 2014-era supplement source. Not included in SRD 5.1; do not claim SRD 5.1 CC-BY coverage or reproduce the rule text."
+        }
+      ],
+      "notes": [
+        "Artificer is a supported 2014 class identifier but is outside SRD 5.1. This feature is an explicit non-SRD source-perimeter exception, not SRD-derived content."
+      ]
+    },
+    {
+      "feature_id": "warlock.fiend.expanded_spell_list",
+      "name": "Fiend: Expanded Spell List",
+      "owner": {
+        "scope": "subclass",
+        "class_id": "Warlock",
+        "subclass_id": "fiend",
+        "race_id": null
+      },
+      "acquisition": {
+        "type": "class_level",
+        "class_id": "Warlock",
+        "level": 1,
+        "feat_id": null
+      },
+      "availability_trigger": null,
+      "selection_total": 0,
+      "selection_groups": [],
+      "fixed_spell_ids": [
+        "burning_hands",
+        "command"
+      ],
+      "access": {
+        "behaviors": [
+          "class_list_expansion"
+        ],
+        "accounting": {
+          "counts_toward_known_limit": false,
+          "counts_toward_prepared_limit": false,
+          "ritual_only": false
+        },
+        "class_list_expansion": {
+          "class_id": "Warlock",
+          "automatically_learned": false,
+          "automatically_prepared": false
+        }
+      },
+      "spell_class_identity": {
+        "mode": "explicit_class",
+        "class_id": "Warlock",
+        "unresolved_reason": null
+      },
+      "casting_ability": {
+        "mode": "not_applicable",
+        "ability": null
+      },
+      "casting": {
+        "use_limit": null,
+        "recharge": null,
+        "cast_at_level": null,
+        "slot_casting_allowed": false
+      },
+      "sources": [
+        {
+          "source_id": "phb_2014_fiend_expanded_spell_list_p109",
+          "book": "Player's Handbook (2014)",
+          "page": 109,
+          "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes",
+          "source_version": "2014 rules",
+          "role": "primary_rule",
+          "content_scope": "official_source_reference_only",
+          "scope_rationale": "Primary 2014 PHB page locator. This proposal cites the source and page but does not reproduce PHB text or claim that this source page is independently CC-BY licensed."
+        },
+        {
+          "source_id": "sac_2020_warlock_expanded_spell_list",
+          "book": "Sage Advice Compendium (2020)",
+          "page": "PDF p.7",
+          "url": "https://media.wizards.com/2020/dnd/downloads/SA-Compendium.pdf",
+          "source_version": "2014 rules",
+          "role": "rules_clarification",
+          "content_scope": "official_rules_clarification",
+          "scope_rationale": "Official clarification: expanded-list spells are added to the Warlock list and are not automatically known; a spell counts as known only after the Warlock chooses and learns it."
+        }
+      ],
+      "notes": [
+        "This route changes list eligibility only. It must not create a learned or prepared spell."
+      ]
+    },
+    {
+      "feature_id": "cleric.life_domain.domain_spells",
+      "name": "Life Domain: always-prepared domain spells",
+      "owner": {
+        "scope": "subclass",
+        "class_id": "Cleric",
+        "subclass_id": "life_domain",
+        "race_id": null
+      },
+      "acquisition": {
+        "type": "class_level",
+        "class_id": "Cleric",
+        "level": 1,
+        "feat_id": null
+      },
+      "availability_trigger": null,
+      "selection_total": 0,
+      "selection_groups": [],
+      "fixed_spell_ids": [
+        "bless",
+        "cure_wounds"
+      ],
+      "access": {
+        "behaviors": [
+          "always_prepared"
+        ],
+        "accounting": {
+          "counts_toward_known_limit": false,
+          "counts_toward_prepared_limit": false,
+          "ritual_only": false
+        },
+        "class_list_expansion": null
+      },
+      "spell_class_identity": {
+        "mode": "explicit_class",
+        "class_id": "Cleric",
+        "unresolved_reason": null
+      },
+      "casting_ability": {
+        "mode": "owner_class_spellcasting",
+        "ability": null
+      },
+      "casting": {
+        "use_limit": null,
+        "recharge": null,
+        "cast_at_level": null,
+        "slot_casting_allowed": true
+      },
+      "sources": [
+        {
+          "source_id": "phb_2014_cleric_preparing_spells_p58",
+          "book": "Player's Handbook (2014)",
+          "page": 58,
+          "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes",
+          "source_version": "2014 rules",
+          "role": "primary_rule",
+          "content_scope": "official_source_reference_only",
+          "scope_rationale": "Primary 2014 PHB page locator. This proposal cites the source and page but does not reproduce PHB text or claim that this source page is independently CC-BY licensed."
+        },
+        {
+          "source_id": "phb_2014_life_domain_spells_p60",
+          "book": "Player's Handbook (2014)",
+          "page": 60,
+          "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes",
+          "source_version": "2014 rules",
+          "role": "primary_rule",
+          "content_scope": "official_source_reference_only",
+          "scope_rationale": "Primary 2014 PHB page locator. This proposal cites the source and page but does not reproduce PHB text or claim that this source page is independently CC-BY licensed."
+        }
+      ],
+      "notes": [
+        "Domain spells are always prepared and excluded from the ordinary prepared-spell limit. The 2014 rule text identifies domain spells as Cleric spells even where a spell is absent from the Cleric list."
+      ]
+    },
+    {
+      "feature_id": "feat.ritual_caster_2014",
+      "name": "Ritual Caster",
+      "owner": {
+        "scope": "feature",
+        "class_id": null,
+        "subclass_id": null,
+        "race_id": null
+      },
+      "acquisition": {
+        "type": "feat_selection",
+        "class_id": null,
+        "level": null,
+        "feat_id": "ritual_caster_2014"
+      },
+      "availability_trigger": null,
+      "selection_total": 2,
+      "selection_groups": [
+        {
+          "group_id": "two_ritual_spells_from_one_list",
+          "count": 2,
+          "eligible_lists": {
+            "mode": "specific_class_lists",
+            "class_ids": [
+              "Bard",
+              "Cleric",
+              "Druid",
+              "Sorcerer",
+              "Warlock",
+              "Wizard"
+            ],
+            "binding": "same_selected_list_for_all_choices"
+          },
+          "spell_level_filter": {
+            "minimum": 1,
+            "maximum": 1
+          },
+          "filters": {
+            "allowed_schools": [],
+            "requires_ritual_tag": true,
+            "requires_attack_roll": null
+          },
+          "casting": {
+            "use_limit": null,
+            "recharge": null,
+            "cast_at_level": null,
+            "slot_casting_allowed": false
+          }
+        }
+      ],
+      "fixed_spell_ids": [],
+      "access": {
+        "behaviors": [
+          "ritual_book_entry"
+        ],
+        "accounting": {
+          "counts_toward_known_limit": false,
+          "counts_toward_prepared_limit": false,
+          "ritual_only": true
+        },
+        "class_list_expansion": null
+      },
+      "spell_class_identity": {
+        "mode": "unresolved",
+        "class_id": null,
+        "unresolved_reason": "PHB p.169 gives the chosen class list and its casting ability, but this proposal does not infer a general resulting class-spell identity from list provenance alone."
+      },
+      "casting_ability": {
+        "mode": "selected_list_class_spellcasting",
+        "ability": null
+      },
+      "casting": {
+        "use_limit": null,
+        "recharge": null,
+        "cast_at_level": null,
+        "slot_casting_allowed": false
+      },
+      "sources": [
+        {
+          "source_id": "phb_2014_ritual_caster_p169",
+          "book": "Player's Handbook (2014)",
+          "page": 169,
+          "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes",
+          "source_version": "2014 rules",
+          "role": "primary_rule",
+          "content_scope": "official_source_reference_only",
+          "scope_rationale": "Primary 2014 PHB page locator. This proposal cites the source and page but does not reproduce PHB text or claim that this source page is independently CC-BY licensed."
+        }
+      ],
+      "notes": [
+        "The two initial entries must be 1st-level ritual spells from one selected class list. They are held in the ritual book and are ritual-only through this feat."
+      ]
+    },
+    {
+      "feature_id": "race.tiefling.infernal_legacy.hellish_rebuke",
+      "name": "Tiefling: Infernal Legacy, Hellish Rebuke",
+      "owner": {
+        "scope": "race",
+        "class_id": null,
+        "subclass_id": null,
+        "race_id": "tiefling"
+      },
+      "acquisition": {
+        "type": "character_creation",
+        "class_id": null,
+        "level": null,
+        "feat_id": null
+      },
+      "availability_trigger": {
+        "type": "character_level",
+        "class_id": null,
+        "level": 3,
+        "feat_id": null
+      },
+      "selection_total": 0,
+      "selection_groups": [],
+      "fixed_spell_ids": [
+        "hellish_rebuke"
+      ],
+      "access": {
+        "behaviors": [
+          "innate_casting"
+        ],
+        "accounting": {
+          "counts_toward_known_limit": false,
+          "counts_toward_prepared_limit": false,
+          "ritual_only": false
+        },
+        "class_list_expansion": null
+      },
+      "spell_class_identity": {
+        "mode": "not_applicable",
+        "class_id": null,
+        "unresolved_reason": null
+      },
+      "casting_ability": {
+        "mode": "fixed",
+        "ability": "Charisma"
+      },
+      "casting": {
+        "use_limit": {
+          "count": 1,
+          "scope": "per_spell"
+        },
+        "recharge": {
+          "kind": "long_rest",
+          "pool": "per_spell"
+        },
+        "cast_at_level": 2,
+        "slot_casting_allowed": false
+      },
+      "sources": [
+        {
+          "source_id": "phb_2014_tiefling_infernal_legacy_p43",
+          "book": "Player's Handbook (2014)",
+          "page": 43,
+          "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/races",
+          "source_version": "2014 rules",
+          "role": "primary_rule",
+          "content_scope": "official_source_reference_only",
+          "scope_rationale": "Primary 2014 PHB race-trait page locator; no rule text is reproduced."
+        }
+      ],
+      "notes": [
+        "The character-level 3 unlock is not a class-level requirement. The spell is cast at 2nd level despite its base spell level being 1."
+      ]
+    },
+    {
+      "feature_id": "race.drow.drow_magic.faerie_fire",
+      "name": "Drow: Drow Magic, Faerie Fire",
+      "owner": {
+        "scope": "race",
+        "class_id": null,
+        "subclass_id": null,
+        "race_id": "drow"
+      },
+      "acquisition": {
+        "type": "character_creation",
+        "class_id": null,
+        "level": null,
+        "feat_id": null
+      },
+      "availability_trigger": {
+        "type": "character_level",
+        "class_id": null,
+        "level": 3,
+        "feat_id": null
+      },
+      "selection_total": 0,
+      "selection_groups": [],
+      "fixed_spell_ids": [
+        "faerie_fire"
+      ],
+      "access": {
+        "behaviors": [
+          "innate_casting"
+        ],
+        "accounting": {
+          "counts_toward_known_limit": false,
+          "counts_toward_prepared_limit": false,
+          "ritual_only": false
+        },
+        "class_list_expansion": null
+      },
+      "spell_class_identity": {
+        "mode": "not_applicable",
+        "class_id": null,
+        "unresolved_reason": null
+      },
+      "casting_ability": {
+        "mode": "fixed",
+        "ability": "Charisma"
+      },
+      "casting": {
+        "use_limit": {
+          "count": 1,
+          "scope": "per_spell"
+        },
+        "recharge": {
+          "kind": "long_rest",
+          "pool": "per_spell"
+        },
+        "cast_at_level": null,
+        "slot_casting_allowed": false
+      },
+      "sources": [
+        {
+          "source_id": "phb_2014_drow_magic_p24",
+          "book": "Player's Handbook (2014)",
+          "page": 24,
+          "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/races",
+          "source_version": "2014 rules",
+          "role": "primary_rule",
+          "content_scope": "official_source_reference_only",
+          "scope_rationale": "Primary 2014 PHB race-trait page locator; no rule text is reproduced."
+        }
+      ],
+      "notes": [
+        "The racial trait is acquired at character creation; this first-level spell becomes available at character level 3 and has a once-per-long-rest use."
+      ]
+    },
+    {
+      "feature_id": "ranger.gloom_stalker.additional_spell_disguise_self",
+      "name": "Gloom Stalker: additional Ranger spell known",
+      "owner": {
+        "scope": "subclass",
+        "class_id": "Ranger",
+        "subclass_id": "gloom_stalker",
+        "race_id": null
+      },
+      "acquisition": {
+        "type": "class_level",
+        "class_id": "Ranger",
+        "level": 3,
+        "feat_id": null
+      },
+      "availability_trigger": null,
+      "selection_total": 0,
+      "selection_groups": [],
+      "fixed_spell_ids": [
+        "disguise_self"
+      ],
+      "access": {
+        "behaviors": [
+          "additional_known_spell"
+        ],
+        "accounting": {
+          "counts_toward_known_limit": false,
+          "counts_toward_prepared_limit": false,
+          "ritual_only": false
+        },
+        "class_list_expansion": null
+      },
+      "spell_class_identity": {
+        "mode": "explicit_class",
+        "class_id": "Ranger",
+        "unresolved_reason": null
+      },
+      "casting_ability": {
+        "mode": "owner_class_spellcasting",
+        "ability": null
+      },
+      "casting": {
+        "use_limit": null,
+        "recharge": null,
+        "cast_at_level": null,
+        "slot_casting_allowed": true
+      },
+      "sources": [
+        {
+          "source_id": "xge_2014_gloom_stalker_spells_p42",
+          "book": "Xanathar's Guide to Everything (2017)",
+          "page": 42,
+          "url": "https://www.dndbeyond.com/sources/dnd/xgte",
+          "source_version": "2014 rules",
+          "role": "primary_rule",
+          "content_scope": "official_source_reference_only",
+          "scope_rationale": "Primary 2014-era supplement page locator. The additional spell is a Ranger spell and does not count against Ranger spells known."
+        }
+      ],
+      "notes": [
+        "Included to specify the additional_known_spell behavior and its separate known-limit accounting."
+      ]
+    }
+  ],
+  "positive_selection_cases": [
+    {
+      "id": "ek_positive_2_restricted_1_free",
+      "feature_id": "fighter.eldritch_knight.spellcasting_level_3",
+      "expected_valid": true,
+      "selected_spells": [
+        {
+          "spell_id": "shield",
+          "group_id": "restricted_two",
+          "spell_level": 1,
+          "school": "abjuration",
+          "selected_list_class_id": "Wizard",
+          "has_ritual_tag": false
+        },
+        {
+          "spell_id": "magic_missile",
+          "group_id": "restricted_two",
+          "spell_level": 1,
+          "school": "evocation",
+          "selected_list_class_id": "Wizard",
+          "has_ritual_tag": false
+        },
+        {
+          "spell_id": "find_familiar",
+          "group_id": "unrestricted_one",
+          "spell_level": 1,
+          "school": "conjuration",
+          "selected_list_class_id": "Wizard",
+          "has_ritual_tag": false
+        }
+      ]
+    },
+    {
+      "id": "arcane_trickster_positive_2_restricted_1_free",
+      "feature_id": "rogue.arcane_trickster.spellcasting_level_3",
+      "expected_valid": true,
+      "selected_spells": [
+        {
+          "spell_id": "charm_person",
+          "group_id": "restricted_two",
+          "spell_level": 1,
+          "school": "enchantment",
+          "selected_list_class_id": "Wizard",
+          "has_ritual_tag": false
+        },
+        {
+          "spell_id": "disguise_self",
+          "group_id": "restricted_two",
+          "spell_level": 1,
+          "school": "illusion",
+          "selected_list_class_id": "Wizard",
+          "has_ritual_tag": false
+        },
+        {
+          "spell_id": "find_familiar",
+          "group_id": "unrestricted_one",
+          "spell_level": 1,
+          "school": "conjuration",
+          "selected_list_class_id": "Wizard",
+          "has_ritual_tag": false
+        }
+      ]
+    },
+    {
+      "id": "artificer_initiate_positive_artificer_list",
+      "feature_id": "feat.artificer_initiate_2014",
+      "expected_valid": true,
+      "selected_spells": [
+        {
+          "spell_id": "mending",
+          "group_id": "one_cantrip",
+          "spell_level": 0,
+          "school": "transmutation",
+          "selected_list_class_id": "Artificer",
+          "has_ritual_tag": false
+        },
+        {
+          "spell_id": "cure_wounds",
+          "group_id": "one_first_level_spell",
+          "spell_level": 1,
+          "school": "evocation",
+          "selected_list_class_id": "Artificer",
+          "has_ritual_tag": false
+        }
+      ]
+    },
+    {
+      "id": "ritual_caster_positive_same_list_and_ritual_tag",
+      "feature_id": "feat.ritual_caster_2014",
+      "expected_valid": true,
+      "selected_spells": [
+        {
+          "spell_id": "alarm",
+          "group_id": "two_ritual_spells_from_one_list",
+          "spell_level": 1,
+          "school": "abjuration",
+          "selected_list_class_id": "Wizard",
+          "has_ritual_tag": true
+        },
+        {
+          "spell_id": "detect_magic",
+          "group_id": "two_ritual_spells_from_one_list",
+          "spell_level": 1,
+          "school": "divination",
+          "selected_list_class_id": "Wizard",
+          "has_ritual_tag": true
+        }
+      ]
+    }
+  ],
+  "negative_selection_cases": [
+    {
+      "id": "ek_negative_school_in_restricted_group",
+      "feature_id": "fighter.eldritch_knight.spellcasting_level_3",
+      "expected_valid": false,
+      "selected_spells": [
+        {
+          "spell_id": "shield",
+          "group_id": "restricted_two",
+          "spell_level": 1,
+          "school": "abjuration",
+          "selected_list_class_id": "Wizard",
+          "has_ritual_tag": false
+        },
+        {
+          "spell_id": "magic_missile",
+          "group_id": "restricted_two",
+          "spell_level": 1,
+          "school": "evocation",
+          "selected_list_class_id": "Wizard",
+          "has_ritual_tag": false
+        },
+        {
+          "spell_id": "find_familiar",
+          "group_id": "restricted_two",
+          "spell_level": 1,
+          "school": "conjuration",
+          "selected_list_class_id": "Wizard",
+          "has_ritual_tag": false
+        }
+      ]
+    },
+    {
+      "id": "arcane_trickster_negative_school_in_restricted_group",
+      "feature_id": "rogue.arcane_trickster.spellcasting_level_3",
+      "expected_valid": false,
+      "selected_spells": [
+        {
+          "spell_id": "charm_person",
+          "group_id": "restricted_two",
+          "spell_level": 1,
+          "school": "enchantment",
+          "selected_list_class_id": "Wizard",
+          "has_ritual_tag": false
+        },
+        {
+          "spell_id": "magic_missile",
+          "group_id": "restricted_two",
+          "spell_level": 1,
+          "school": "evocation",
+          "selected_list_class_id": "Wizard",
+          "has_ritual_tag": false
+        },
+        {
+          "spell_id": "find_familiar",
+          "group_id": "unrestricted_one",
+          "spell_level": 1,
+          "school": "conjuration",
+          "selected_list_class_id": "Wizard",
+          "has_ritual_tag": false
+        }
+      ]
+    },
+    {
+      "id": "artificer_initiate_negative_wizard_list_substitution",
+      "feature_id": "feat.artificer_initiate_2014",
+      "expected_valid": false,
+      "selected_spells": [
+        {
+          "spell_id": "mending",
+          "group_id": "one_cantrip",
+          "spell_level": 0,
+          "school": "transmutation",
+          "selected_list_class_id": "Wizard",
+          "has_ritual_tag": false
+        },
+        {
+          "spell_id": "cure_wounds",
+          "group_id": "one_first_level_spell",
+          "spell_level": 1,
+          "school": "evocation",
+          "selected_list_class_id": "Artificer",
+          "has_ritual_tag": false
+        }
+      ]
+    },
+    {
+      "id": "ritual_caster_negative_non_ritual_spell",
+      "feature_id": "feat.ritual_caster_2014",
+      "expected_valid": false,
+      "selected_spells": [
+        {
+          "spell_id": "alarm",
+          "group_id": "two_ritual_spells_from_one_list",
+          "spell_level": 1,
+          "school": "abjuration",
+          "selected_list_class_id": "Wizard",
+          "has_ritual_tag": true
+        },
+        {
+          "spell_id": "magic_missile",
+          "group_id": "two_ritual_spells_from_one_list",
+          "spell_level": 1,
+          "school": "evocation",
+          "selected_list_class_id": "Wizard",
+          "has_ritual_tag": false
+        }
+      ]
+    },
+    {
+      "id": "ritual_caster_negative_mixed_class_lists",
+      "feature_id": "feat.ritual_caster_2014",
+      "expected_valid": false,
+      "selected_spells": [
+        {
+          "spell_id": "alarm",
+          "group_id": "two_ritual_spells_from_one_list",
+          "spell_level": 1,
+          "school": "abjuration",
+          "selected_list_class_id": "Wizard",
+          "has_ritual_tag": true
+        },
+        {
+          "spell_id": "healing_word",
+          "group_id": "two_ritual_spells_from_one_list",
+          "spell_level": 1,
+          "school": "evocation",
+          "selected_list_class_id": "Bard",
+          "has_ritual_tag": true
+        }
+      ]
+    }
+  ],
+  "negative_feature_fixtures": [
+    {
+      "id": "warlock_expanded_list_must_not_auto_learn",
+      "feature": {
+        "feature_id": "warlock.fiend.expanded_spell_list",
+        "name": "Fiend: Expanded Spell List",
+        "owner": {
+          "scope": "subclass",
+          "class_id": "Warlock",
+          "subclass_id": "fiend",
+          "race_id": null
+        },
+        "acquisition": {
+          "type": "class_level",
+          "class_id": "Warlock",
+          "level": 1,
+          "feat_id": null
+        },
+        "availability_trigger": null,
+        "selection_total": 0,
+        "selection_groups": [],
+        "fixed_spell_ids": [
+          "burning_hands",
+          "command"
+        ],
+        "access": {
+          "behaviors": [
+            "class_list_expansion"
+          ],
+          "accounting": {
+            "counts_toward_known_limit": false,
+            "counts_toward_prepared_limit": false,
+            "ritual_only": false
+          },
+          "class_list_expansion": {
+            "class_id": "Warlock",
+            "automatically_learned": true,
+            "automatically_prepared": false
+          }
+        },
+        "spell_class_identity": {
+          "mode": "explicit_class",
+          "class_id": "Warlock",
+          "unresolved_reason": null
+        },
+        "casting_ability": {
+          "mode": "not_applicable",
+          "ability": null
+        },
+        "casting": {
+          "use_limit": null,
+          "recharge": null,
+          "cast_at_level": null,
+          "slot_casting_allowed": false
+        },
+        "sources": [
+          {
+            "source_id": "phb_2014_fiend_expanded_spell_list_p109",
+            "book": "Player's Handbook (2014)",
+            "page": 109,
+            "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes",
+            "source_version": "2014 rules",
+            "role": "primary_rule",
+            "content_scope": "official_source_reference_only",
+            "scope_rationale": "Primary 2014 PHB page locator. This proposal cites the source and page but does not reproduce PHB text or claim that this source page is independently CC-BY licensed."
+          },
+          {
+            "source_id": "sac_2020_warlock_expanded_spell_list",
+            "book": "Sage Advice Compendium (2020)",
+            "page": "PDF p.7",
+            "url": "https://media.wizards.com/2020/dnd/downloads/SA-Compendium.pdf",
+            "source_version": "2014 rules",
+            "role": "rules_clarification",
+            "content_scope": "official_rules_clarification",
+            "scope_rationale": "Official clarification: expanded-list spells are added to the Warlock list and are not automatically known; a spell counts as known only after the Warlock chooses and learns it."
+          }
+        ],
+        "notes": [
+          "This route changes list eligibility only. It must not create a learned or prepared spell."
+        ]
+      }
+    },
+    {
+      "id": "domain_always_prepared_excluded_from_prepared_limit",
+      "feature": {
+        "feature_id": "cleric.life_domain.domain_spells",
+        "name": "Life Domain: always-prepared domain spells",
+        "owner": {
+          "scope": "subclass",
+          "class_id": "Cleric",
+          "subclass_id": "life_domain",
+          "race_id": null
+        },
+        "acquisition": {
+          "type": "class_level",
+          "class_id": "Cleric",
+          "level": 1,
+          "feat_id": null
+        },
+        "availability_trigger": null,
+        "selection_total": 0,
+        "selection_groups": [],
+        "fixed_spell_ids": [
+          "bless",
+          "cure_wounds"
+        ],
+        "access": {
+          "behaviors": [
+            "always_prepared"
+          ],
+          "accounting": {
+            "counts_toward_known_limit": false,
+            "counts_toward_prepared_limit": true,
+            "ritual_only": false
+          },
+          "class_list_expansion": null
+        },
+        "spell_class_identity": {
+          "mode": "explicit_class",
+          "class_id": "Cleric",
+          "unresolved_reason": null
+        },
+        "casting_ability": {
+          "mode": "owner_class_spellcasting",
+          "ability": null
+        },
+        "casting": {
+          "use_limit": null,
+          "recharge": null,
+          "cast_at_level": null,
+          "slot_casting_allowed": true
+        },
+        "sources": [
+          {
+            "source_id": "phb_2014_cleric_preparing_spells_p58",
+            "book": "Player's Handbook (2014)",
+            "page": 58,
+            "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes",
+            "source_version": "2014 rules",
+            "role": "primary_rule",
+            "content_scope": "official_source_reference_only",
+            "scope_rationale": "Primary 2014 PHB page locator. This proposal cites the source and page but does not reproduce PHB text or claim that this source page is independently CC-BY licensed."
+          },
+          {
+            "source_id": "phb_2014_life_domain_spells_p60",
+            "book": "Player's Handbook (2014)",
+            "page": 60,
+            "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes",
+            "source_version": "2014 rules",
+            "role": "primary_rule",
+            "content_scope": "official_source_reference_only",
+            "scope_rationale": "Primary 2014 PHB page locator. This proposal cites the source and page but does not reproduce PHB text or claim that this source page is independently CC-BY licensed."
+          }
+        ],
+        "notes": [
+          "Domain spells are always prepared and excluded from the ordinary prepared-spell limit. The 2014 rule text identifies domain spells as Cleric spells even where a spell is absent from the Cleric list."
+        ]
+      }
+    },
+    {
+      "id": "ritual_book_entry_must_be_ritual_only",
+      "feature": {
+        "feature_id": "feat.ritual_caster_2014",
+        "name": "Ritual Caster",
+        "owner": {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "race_id": null
+        },
+        "acquisition": {
+          "type": "feat_selection",
+          "class_id": null,
+          "level": null,
+          "feat_id": "ritual_caster_2014"
+        },
+        "availability_trigger": null,
+        "selection_total": 2,
+        "selection_groups": [
+          {
+            "group_id": "two_ritual_spells_from_one_list",
+            "count": 2,
+            "eligible_lists": {
+              "mode": "specific_class_lists",
+              "class_ids": [
+                "Bard",
+                "Cleric",
+                "Druid",
+                "Sorcerer",
+                "Warlock",
+                "Wizard"
+              ],
+              "binding": "same_selected_list_for_all_choices"
+            },
+            "spell_level_filter": {
+              "minimum": 1,
+              "maximum": 1
+            },
+            "filters": {
+              "allowed_schools": [],
+              "requires_ritual_tag": true,
+              "requires_attack_roll": null
+            },
+            "casting": {
+              "use_limit": null,
+              "recharge": null,
+              "cast_at_level": null,
+              "slot_casting_allowed": false
+            }
+          }
+        ],
+        "fixed_spell_ids": [],
+        "access": {
+          "behaviors": [
+            "ritual_book_entry"
+          ],
+          "accounting": {
+            "counts_toward_known_limit": false,
+            "counts_toward_prepared_limit": false,
+            "ritual_only": false
+          },
+          "class_list_expansion": null
+        },
+        "spell_class_identity": {
+          "mode": "unresolved",
+          "class_id": null,
+          "unresolved_reason": "PHB p.169 gives the chosen class list and its casting ability, but this proposal does not infer a general resulting class-spell identity from list provenance alone."
+        },
+        "casting_ability": {
+          "mode": "selected_list_class_spellcasting",
+          "ability": null
+        },
+        "casting": {
+          "use_limit": null,
+          "recharge": null,
+          "cast_at_level": null,
+          "slot_casting_allowed": false
+        },
+        "sources": [
+          {
+            "source_id": "phb_2014_ritual_caster_p169",
+            "book": "Player's Handbook (2014)",
+            "page": 169,
+            "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes",
+            "source_version": "2014 rules",
+            "role": "primary_rule",
+            "content_scope": "official_source_reference_only",
+            "scope_rationale": "Primary 2014 PHB page locator. This proposal cites the source and page but does not reproduce PHB text or claim that this source page is independently CC-BY licensed."
+          }
+        ],
+        "notes": [
+          "The two initial entries must be 1st-level ritual spells from one selected class list. They are held in the ritual book and are ritual-only through this feat."
+        ]
+      }
+    },
+    {
+      "id": "artificer_initiate_must_not_claim_srd_5_1_coverage",
+      "feature": {
+        "feature_id": "feat.artificer_initiate_2014",
+        "name": "Artificer Initiate",
+        "owner": {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "race_id": null
+        },
+        "acquisition": {
+          "type": "feat_selection",
+          "class_id": null,
+          "level": null,
+          "feat_id": "artificer_initiate_2014"
+        },
+        "availability_trigger": null,
+        "selection_total": 2,
+        "selection_groups": [
+          {
+            "group_id": "one_cantrip",
+            "count": 1,
+            "eligible_lists": {
+              "mode": "specific_class_lists",
+              "class_ids": [
+                "Artificer"
+              ],
+              "binding": "same_selected_list_for_all_choices"
+            },
+            "spell_level_filter": {
+              "minimum": 0,
+              "maximum": 0
+            },
+            "filters": {
+              "allowed_schools": [],
+              "requires_ritual_tag": null,
+              "requires_attack_roll": null
+            },
+            "casting": {
+              "use_limit": null,
+              "recharge": null,
+              "cast_at_level": null,
+              "slot_casting_allowed": false
+            }
+          },
+          {
+            "group_id": "one_first_level_spell",
+            "count": 1,
+            "eligible_lists": {
+              "mode": "specific_class_lists",
+              "class_ids": [
+                "Artificer"
+              ],
+              "binding": "same_selected_list_for_all_choices"
+            },
+            "spell_level_filter": {
+              "minimum": 1,
+              "maximum": 1
+            },
+            "filters": {
+              "allowed_schools": [],
+              "requires_ritual_tag": null,
+              "requires_attack_roll": null
+            },
+            "casting": {
+              "use_limit": {
+                "count": 1,
+                "scope": "per_spell"
+              },
+              "recharge": {
+                "kind": "long_rest",
+                "pool": "per_spell"
+              },
+              "cast_at_level": null,
+              "slot_casting_allowed": true
+            }
+          }
+        ],
+        "fixed_spell_ids": [],
+        "access": {
+          "behaviors": [
+            "learned_spell",
+            "innate_casting"
+          ],
+          "accounting": {
+            "counts_toward_known_limit": false,
+            "counts_toward_prepared_limit": false,
+            "ritual_only": false
+          },
+          "class_list_expansion": null
+        },
+        "spell_class_identity": {
+          "mode": "unresolved",
+          "class_id": null,
+          "unresolved_reason": "TCoE p.79 specifies learning a spell from the Artificer spell list, but does not expressly state the resulting class-spell identity. Keep list provenance and spell identity separate."
+        },
+        "casting_ability": {
+          "mode": "fixed",
+          "ability": "Intelligence"
+        },
+        "casting": {
+          "use_limit": null,
+          "recharge": null,
+          "cast_at_level": null,
+          "slot_casting_allowed": false
+        },
+        "sources": [
+          {
+            "source_id": "tcoe_2020_artificer_initiate_p79",
+            "book": "Tasha's Cauldron of Everything (2020)",
+            "page": 79,
+            "url": "https://www.dndbeyond.com/sources/dnd/tcoe",
+            "source_version": "2014 rules",
+            "role": "primary_rule",
+            "content_scope": "srd_5_1_cc_by_4_0",
+            "scope_rationale": "Official 2014-era supplement source. Not included in SRD 5.1; do not claim SRD 5.1 CC-BY coverage or reproduce the rule text."
+          },
+          {
+            "source_id": "tcoe_2020_artificer_class_pp9_14",
+            "book": "Tasha's Cauldron of Everything (2020)",
+            "page": "9–14",
+            "url": "https://www.dndbeyond.com/sources/dnd/tcoe",
+            "source_version": "2014 rules",
+            "role": "primary_rule",
+            "content_scope": "outside_srd_5_1",
+            "scope_rationale": "Official 2014-era supplement source. Not included in SRD 5.1; do not claim SRD 5.1 CC-BY coverage or reproduce the rule text."
+          }
+        ],
+        "notes": [
+          "Artificer is a supported 2014 class identifier but is outside SRD 5.1. This feature is an explicit non-SRD source-perimeter exception, not SRD-derived content."
+        ]
+      }
+    },
+    {
+      "id": "racial_character_creation_not_class_level",
+      "feature": {
+        "feature_id": "race.tiefling.infernal_legacy.hellish_rebuke",
+        "name": "Tiefling: Infernal Legacy, Hellish Rebuke",
+        "owner": {
+          "scope": "race",
+          "class_id": null,
+          "subclass_id": null,
+          "race_id": "tiefling"
+        },
+        "acquisition": {
+          "type": "class_level",
+          "class_id": "Fighter",
+          "level": 3,
+          "feat_id": null
+        },
+        "availability_trigger": {
+          "type": "character_level",
+          "class_id": null,
+          "level": 3,
+          "feat_id": null
+        },
+        "selection_total": 0,
+        "selection_groups": [],
+        "fixed_spell_ids": [
+          "hellish_rebuke"
+        ],
+        "access": {
+          "behaviors": [
+            "innate_casting"
+          ],
+          "accounting": {
+            "counts_toward_known_limit": false,
+            "counts_toward_prepared_limit": false,
+            "ritual_only": false
+          },
+          "class_list_expansion": null
+        },
+        "spell_class_identity": {
+          "mode": "not_applicable",
+          "class_id": null,
+          "unresolved_reason": null
+        },
+        "casting_ability": {
+          "mode": "fixed",
+          "ability": "Charisma"
+        },
+        "casting": {
+          "use_limit": {
+            "count": 1,
+            "scope": "per_spell"
+          },
+          "recharge": {
+            "kind": "long_rest",
+            "pool": "per_spell"
+          },
+          "cast_at_level": 2,
+          "slot_casting_allowed": false
+        },
+        "sources": [
+          {
+            "source_id": "phb_2014_tiefling_infernal_legacy_p43",
+            "book": "Player's Handbook (2014)",
+            "page": 43,
+            "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/races",
+            "source_version": "2014 rules",
+            "role": "primary_rule",
+            "content_scope": "official_source_reference_only",
+            "scope_rationale": "Primary 2014 PHB race-trait page locator; no rule text is reproduced."
+          }
+        ],
+        "notes": [
+          "The character-level 3 unlock is not a class-level requirement. The spell is cast at 2nd level despite its base spell level being 1."
+        ]
+      }
+    }
+  ]
+}
