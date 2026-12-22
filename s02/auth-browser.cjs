@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const path=require('node:path');
 const {createClient}=require('@supabase/supabase-js');
 const {pathToFileURL}=require('node:url');
-const api=process.env.LOCAL_API_URL,key=process.env.LOCAL_ANON_KEY,serviceKey=process.env.LOCAL_SERVICE_SERVICE_ROLE_KEY||process.env.LOCAL_SERVICE_ROLE_KEY;
+const api=process.env.LOCAL_API_URL,key=process.env.LOCAL_ANON_KEY,serviceKey=process.env.LOCAL_SERVICE_ROLE_KEY;
 if(!api||!key||!serviceKey||!['localhost','127.0.0.1'].includes(new URL(api).hostname))throw Error('Local API and isolated service-role key required');
 const admin=createClient(api,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
 const file=pathToFileURL(path.resolve('s02/GM_Masasi_A16_35_0_S02.html')).href;
