@@ -197,6 +197,39 @@ Her tur ve her araç çağrısı için gizli bilgi içermeyen trace:
 9. **Map/scene:** Harita motoru A16.35/sonraki istemci protokolünün doğruladığı sürümlü map delta/read-back arayüzüne bağlanmalı.
 10. **Tam trace ve replay:** Gerçek Gemini tool çağrısı, motor sonucu, geri besleme, final anlatı ve idempotent read-back tek test kaydında gösterilmeli.
 
+## 8. İzole Supabase güvenlik incelemesi — 23 Aralık 2026
+
+Bu inceleme yalnızca `gm-masasi-gemini-test` izole projesinde read-only sorgularla yapıldı; hiçbir izin veya şema değiştirilmedi.
+
+### Doğrudan tablo erişimi
+
+Şu dokuz tablo için RLS etkin, politika sayısı sıfır ve `anon` / `authenticated` rollerinin SELECT, INSERT, UPDATE, DELETE izinlerinin tamamı kapalı doğrulandı:
+
+`dnd_rooms`, `dnd_players`, `dnd_messages`, `dnd_atlas_entries`, `dnd_campaign_journal`, `narrative_session_state`, `narrative_relationships`, `narrative_npc_memory`, `dnd_gm_memory_archive`.
+
+Supabase'in "RLS enabled, no policy" bilgi uyarısı bu test tasarımında beklenen sonuçtur: tablolar Data API üzerinden doğrudan erişime açılmamış; okuma yalnızca sınırlı RPC yüzeyinden yapılmaktadır.
+
+### GM-key korumalı okuma RPC'leri
+
+`dnd_get_gm_memory_v1`, `dnd_get_narrative_context_read_v1`, `dnd_search_gm_memory_archive_v1`, `dnd_search_gm_story_archive_v1` fonksiyonları:
+
+- `STABLE SECURITY DEFINER` olarak tanımlı; `search_path` `pg_catalog, public` ile sabitlenmiş.
+- `PUBLIC` ve `anon` için EXECUTE izni yok; `authenticated` ve `service_role` için EXECUTE izni var.
+- Her çağrıda oda kodu ve GM anahtarını eşleştiriyor. Kaynak tablolar için doğrudan `authenticated` tablo izinleri verilmemiş.
+- Gerçek Gemini/Gateway testlerinde doğru oda kimliği ve GM anahtarıyla çalıştı; önce/sonra snapshot'ında dokuz tablonun hiçbiri değişmedi.
+
+Supabase Security Advisor, authenticated kullanıcıların bu `SECURITY DEFINER` fonksiyonlarını çağırabildiği için uyarı üretmektedir. Bu, mevcut mimaride bilinçli bir yetkilendirme modelidir: DB sınırında GM anahtarı kontrolü, Edge katmanında ayrıca anonim olmayan kullanıcı ve `GM_NARRATOR_TEST_USER_IDS` allowlist kontrolü vardır. Bununla birlikte doğrudan PostgREST RPC yolu, Edge allowlist kontrolünü tek başına zorunlu kılmaz; GM anahtarı ele geçirilirse başka bir authenticated kullanıcı da RPC'yi deneyebilir. Üretim kararı öncesinde bu risk açıkça kabul edilmeli veya DB tarafında kullanıcı-oda yetkisiyle daha sıkı bağ kurulmalıdır. Uyarı sessizce bastırılmamalıdır.
+
+### RLS event-trigger uyarısı
+
+İzole proje ayrıca `public.rls_auto_enable()` adlı, `event_trigger` dönüş tipli, `SECURITY DEFINER` fonksiyonu ve etkin `ensure_rls` event trigger'ı içeriyor. ACL sorgusu `PUBLIC`, `anon` ve `authenticated` için EXECUTE izni gösterdi; Supabase Advisor bunu SECURITY DEFINER uyarısı olarak raporladı. Bu fonksiyon Gateway migration'larının parçası olarak oluşturulmadı. Olay tetikleyicisinin çalışmasını bozmadan gereksiz doğrudan EXECUTE izinlerinin kaldırılması ayrı, izlenebilir bir migration olarak ele alınmalı; bu incelemede değiştirilmedi.
+
+### Proje düzeyinde Auth notu
+
+Supabase Security Advisor, leaked-password protection ayarının kapalı olduğunu da bildirdi. Bu Gemini/Gateway SQL migration'ı kaynaklı değil, proje Auth yapılandırmasıdır; gerçek oyuncu hesapları açılmadan önce ayrıca değerlendirilmelidir.
+
+**Güvenlik kapısı:** V4 yazma aracı, zar, savaş, büyü, envanter veya ekonomi aracı eklenmeden önce doğrudan RPC yetkilendirme kararı, event-trigger EXECUTE temizliği ve proje Auth ayarı gözden geçirilmelidir.
+
 ## 7. Test geçme tanımı
 
 Sadece API 200, GEMINI_OK, mock tool call veya güzel anlatı başarı sayılmaz.
