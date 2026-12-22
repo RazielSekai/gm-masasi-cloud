@@ -145,7 +145,7 @@ class SRD51CrosswalkTests(unittest.TestCase):
 
     def test_16_secondary_helper_is_not_declared_as_primary_authority(self):
         helper = CROSSWALK["secondary_structured_reference"]
-        self.assertIn("not the authority", helper["purpose"])
+        self.assertIn("not an authority", helper["purpose"])
         self.assertIn("official PDF", helper["note"])
 
     def test_17_source_manifest_uses_only_srd_5_1_and_cc_by_4_0(self):
