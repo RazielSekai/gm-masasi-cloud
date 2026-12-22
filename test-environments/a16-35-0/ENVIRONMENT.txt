@@ -1,0 +1,1 @@
+A16.35.0 isolated scene fixture. Temporary CI only.
