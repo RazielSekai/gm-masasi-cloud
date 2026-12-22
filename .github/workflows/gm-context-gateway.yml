@@ -5,6 +5,7 @@ on:
     branches: [feature/gm-context-gateway]
     paths:
       - 'supabase/functions/gm-context/**'
+      - 'GEMINI/GEMINI_TEST_ROOM_SEED_V1.sql'
       - 'supabase/migrations/20261222190000_gm_gemini_test_readonly_bootstrap.sql'
       - 'supabase/migrations/20261222200000_gm_context_readonly_v1.sql'
       - '.github/workflows/gm-context-gateway.yml'
@@ -12,6 +13,7 @@ on:
     branches: [feature/gemini-edge-adapter, feature/gm-context-gateway]
     paths:
       - 'supabase/functions/gm-context/**'
+      - 'GEMINI/GEMINI_TEST_ROOM_SEED_V1.sql'
       - 'supabase/migrations/20261222190000_gm_gemini_test_readonly_bootstrap.sql'
       - 'supabase/migrations/20261222200000_gm_context_readonly_v1.sql'
       - '.github/workflows/gm-context-gateway.yml'
@@ -79,3 +81,13 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d gm_context_test -v ON_ERROR_STOP=1 -f supabase/functions/gm-context/tests/gemini_test_bootstrap_acceptance.sql
+      - name: Run synthetic Gemini room seed without printing its secret
+        if: hashFiles('GEMINI/GEMINI_TEST_ROOM_SEED_V1.sql') != ''
+        env:
+          PGPASSWORD: postgres
+        run: psql -q -h 127.0.0.1 -U postgres -d gm_context_test -v ON_ERROR_STOP=1 -f GEMINI/GEMINI_TEST_ROOM_SEED_V1.sql > /dev/null
+      - name: Verify synthetic Gemini room and read tools
+        if: hashFiles('supabase/functions/gm-context/tests/gemini_test_room_seed_acceptance.sql') != ''
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d gm_context_test -v ON_ERROR_STOP=1 -f supabase/functions/gm-context/tests/gemini_test_room_seed_acceptance.sql
