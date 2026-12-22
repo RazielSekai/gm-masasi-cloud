@@ -232,6 +232,10 @@ test("private NPC planner sees GM-only context while player narrator and tool re
   assert.equal(body.function_calls, 1);
   assert.deepEqual(body.usage, { input_tokens: 280, output_tokens: 52, thought_tokens: 3, total_tokens: 335 });
   assert.doesNotMatch(body.text, /INTERNAL_NPC_AGENDA|GM_PRIVATE_KNOWN_FACT|GM_PRIVATE_UNAWARE_FACT/);
+  assert.equal(JSON.stringify(body.context.manifest).includes("narrative_npc:"), false);
+  assert.equal(JSON.stringify(body.context.manifest).includes("narrative_private_context"), false);
+  assert.equal(body.context.tool_execution.some(item => item.name === "get_npc_context_readonly"), false);
+  assert.doesNotMatch(JSON.stringify(body.context), /INTERNAL_NPC_AGENDA|GM_PRIVATE_KNOWN_FACT|GM_PRIVATE_UNAWARE_FACT/);
 
   const interactions = calls.filter(call => call.url.includes("/v1beta/interactions"));
   assert.equal(interactions.length, 3);
