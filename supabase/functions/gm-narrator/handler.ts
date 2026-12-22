@@ -7,7 +7,7 @@ type Dependencies = {
 };
 
 const PROMPT = "GM Masası bağlantı testi. Yalnızca GEMINI_OK yaz.";
-const DEFAULT_MODEL = "gemini-3.6-flash";
+const DEFAULT_MODEL = "gemini-4-hydrogen";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_BODY = 1024;
 const TIMEOUT_MS = 12_000;
@@ -80,7 +80,7 @@ export function createHandler(deps: Dependencies) {
     if (req.method === "OPTIONS") {
       if (!origin) return fail(403, "origin_required");
       headers["access-control-allow-methods"] = "POST, OPTIONS";
-      headers["access-control-allow-headers"] = "authorization, apikey, content-type";
+      headers["access-control-allow-headers"] = "authorization, x-client-info, apikey, content-type, x-retry-count, traceparent, tracestate, baggage";
       return new Response(null, { status: 204, headers });
     }
     if (req.method !== "POST") return fail(405, "method_not_allowed");
