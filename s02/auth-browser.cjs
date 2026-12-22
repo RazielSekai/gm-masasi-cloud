@@ -8,9 +8,14 @@ const file=pathToFileURL(path.resolve('s02/GM_Masasi_A16_35_0_S02.html')).href;
 const sdk=path.resolve('node_modules/@supabase/supabase-js/dist/umd/supabase.js');
 let stage='start';
 const observedPages=[];
-function watch(page){
-  page.on('console',msg=>{if(msg.type()==='error'&&msg.text().includes('S-02 panel action failed'))console.error('Browser S-02 error:',msg.text());});
-  page.on('pageerror',error=>console.error('Browser page error:',error.stack||error.message));
+function watch(page,label='Browser'){
+  page.on('console',msg=>{if(msg.type()==='error')console.error(label+' console error:',msg.text());});
+  page.on('pageerror',error=>console.error(label+' page error:',error.stack||error.message));
+  page.on('response',async response=>{
+    if(/\/rest\/v1\/rpc\/s02_join$/.test(response.url())){
+      console.log(label+' s02_join response:',response.status(),(await response.text().catch(()=>'' )).slice(0,1200));
+    }
+  });
 }
 async function identity(page){
   return page.evaluate(()=>Object.keys(localStorage).filter(k=>k.endsWith('-auth-token'))
@@ -32,7 +37,7 @@ async function identity(page){
       });
       return c;
     }
-    const gm=await context(), gp=await gm.newPage();observedPages.push(gp);watch(gp);await gp.goto(file);
+    const gm=await context(), gp=await gm.newPage();observedPages.push(gp);watch(gp,'GM');await gp.goto(file);
     stage='GM create';
     await gp.locator('#createForm [name=room]').fill('S02 isolated');
     await gp.locator('#createForm [name=name]').fill('GM');
@@ -51,7 +56,7 @@ async function identity(page){
     await gp.locator('#s02-public-world-state').fill('CI tarafından açıkça yayımlanan dünya özeti');
     await gp.locator('#s02-world-publish').click();
     await gp.waitForFunction(()=>document.querySelector('#s02-visibility-status')?.textContent.includes('yayımlandı'));
-    const player=await context(), pp=await player.newPage();observedPages.push(pp);watch(pp);await pp.goto(file);
+    const player=await context(), pp=await player.newPage();observedPages.push(pp);watch(pp,'Player A');await pp.goto(file);
     stage='player join';
     await pp.locator('#joinForm [name=code]').fill(room.code);
     await pp.locator('#joinForm [name=invite]').fill(room.inviteKey);
@@ -64,7 +69,7 @@ async function identity(page){
     const playerSession=await pp.evaluate(()=>JSON.parse(localStorage.getItem('gm_masasi_session_v1')));
 
     stage='second player join';
-    const playerB=await context(), p2=await playerB.newPage();observedPages.push(p2);watch(p2);await p2.goto(file);
+    const playerB=await context(), p2=await playerB.newPage();observedPages.push(p2);watch(p2,'Player B');await p2.goto(file);
     await p2.locator('#joinForm [name=code]').fill(room.code);
     await p2.locator('#joinForm [name=invite]').fill(room.inviteKey);
     await p2.locator('#joinForm [name=name]').fill('Player B');
