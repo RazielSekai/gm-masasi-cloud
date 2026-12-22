@@ -48,9 +48,18 @@ tek HTML dosyasındaki gömülü script'leri ve yayınlama UI işaretçilerini d
 Bu, S-02'nin dokunduğu beş temel S-01 tablosu ile snapshot/projeksiyon/arşiv
 fonksiyonlarının verisiz sözleşme testidir; bütün üretim veritabanının dump'ı
 değildir. Tüm V4/narrative tabloları, kapsam dışı mekanik RPC'ler, gerçek oyun
-senaryoları ve canlı Auth ayarları henüz tam doğrulanmadı. Eski mekanik zar
-çağrılarının bir kısmı güvenli izin akışına bağlanana kadar açık hata verir.
-Bu PR taslaktır; canlıya uygulanmamıştır.
+senaryoları ve canlı Auth ayarları henüz tam doğrulanmadı.
+
+İstemci RPC yönlendiricisi kapalı varsayılanla çalışır: oda/oyuncu işlemleri
+S-02 RPC'lerine çevrilir; PR #9 SQL grant listesindeki GM/V4/anlatı ve
+Karakter Kütüphanesi çağrıları ayrı GM/Library anahtar kontrolleriyle
+bırakılır; bu listenin dışındaki eski `dnd_*` uçları reddedilir.
+`dnd_roll_dice` mekanik çağrıları özellikle kapalıdır. Şu anki S-02 makbuz
+motoru GM'nin yetkilendirdiği yetenek/beceri kontrollerini kapsar; tüm saldırı,
+hasar, kurtarma, büyü ve eşya zarlarının genelleştirilmiş güvenli zar isteğine
+taşınması ayrı savaş-motoru entegrasyon işidir. Bu nedenle canlıda tüm eski
+mekanik zar akışlarının hazır olduğu iddia edilmiyor. Bu PR taslaktır; canlıya
+uygulanmamıştır.
 
 ## Geri dönüş
 
