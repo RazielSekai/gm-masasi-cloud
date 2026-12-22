@@ -147,28 +147,43 @@ test("Interactions API function-call round trip returns real-shaped archive resu
   assert.equal(JSON.stringify(body).includes(gmKey), false);
 });
 
-test("GM-private NPC narrative context is stripped from player-facing model input and tool results", async () => {
-  const privateMarker = "INTERNAL_NPC_AGENDA_CANARY_MUST_NOT_REACH_MODEL";
+test("private NPC planner sees GM-only context while player narrator and tool results receive only validated observable cues", async () => {
+  const privateMarker = "INTERNAL_NPC_AGENDA_CANARY_MUST_NOT_REACH_PLAYER_NARRATOR";
   const base = fixtureGateway();
   const gateway = {
     ...base,
     bundle: {
       ...base.bundle,
+      active_state: { scene: "Deneme Geçidi" },
       narrative_context: {
         session: { tension: 10 },
         npc_context: [{
           npc_id: "npc:deneme-kervancisi",
+          name: "Deneme Kervancısı",
           private_agenda: privateMarker,
           known_fact_refs: ["GM_PRIVATE_KNOWN_FACT"],
           unaware_fact_refs: ["GM_PRIVATE_UNAWARE_FACT"],
-          relationships: [{ trust: 5, romance: 0, jealousy: 0 }],
+          current_state: { status: "active", location: "Deneme Geçidi", in_scene: true },
+          relationships: [{ display_name: "Test Oyuncusu", trust: 5, romance: 0, jealousy: 0 }],
         }],
       },
     },
   };
+  const plannerJson = JSON.stringify({
+    npc_actions: [{
+      npc_id: "npc:deneme-kervancisi",
+      behavior: "change_subject",
+      manner: "guarded",
+    }],
+  });
   const { handler, calls } = setup({
     gateway,
     interactionsReplies: [
+      {
+        status: "completed",
+        steps: [{ type: "model_output", content: [{ type: "text", text: plannerJson }] }],
+        usage: { total_input_tokens: 30, total_output_tokens: 10, total_thought_tokens: 3, total_tokens: 43 },
+      },
       {
         status: "requires_action",
         steps: [{
@@ -177,14 +192,23 @@ test("GM-private NPC narrative context is stripped from player-facing model inpu
           name: "get_npc_context",
           arguments: { npc_ids: ["npc:deneme-kervancisi"] },
         }],
+        usage: { total_input_tokens: 100, total_output_tokens: 12, total_tokens: 112 },
       },
       {
         status: "completed",
-        steps: [{
-          type: "model_output",
-          content: [{ type: "text", text: "Deneme Kervancısı geçitte bekliyor." }],
-        }],
-        usage: { total_input_tokens: 50, total_output_tokens: 12, total_tokens: 62 },
+        steps: [
+          {
+            type: "function_result",
+            call_id: "call-private-npc",
+            name: "get_npc_context",
+            result: [{ type: "text", text: "{\\"ok\\":true}" }],
+          },
+          {
+            type: "model_output",
+            content: [{ type: "text", text: "Deneme Kervancısı temkinli bir tavırla konuyu başka yöne çeker." }],
+          },
+        ],
+        usage: { total_input_tokens: 150, total_output_tokens: 30, total_tokens: 180 },
       },
     ],
   });
@@ -192,20 +216,41 @@ test("GM-private NPC narrative context is stripped from player-facing model inpu
   const response = await handler(req());
   const body = await response.json();
   assert.equal(response.status, 200);
+  assert.equal(body.ok, true);
   assert.equal(body.function_calls, 1);
+  assert.deepEqual(body.usage, { input_tokens: 280, output_tokens: 52, thought_tokens: 3, total_tokens: 335 });
+  assert.doesNotMatch(body.text, /INTERNAL_NPC_AGENDA|GM_PRIVATE_KNOWN_FACT|GM_PRIVATE_UNAWARE_FACT/);
 
   const interactions = calls.filter(call => call.url.includes("/v1beta/interactions"));
-  assert.equal(interactions.length, 2);
-  const firstInput = JSON.stringify(JSON.parse(interactions[0].init.body).input);
-  const secondInput = JSON.stringify(JSON.parse(interactions[1].init.body).input);
-  for (const input of [firstInput, secondInput]) {
-    assert.equal(input.includes(privateMarker), false);
-    assert.equal(input.includes("GM_PRIVATE_KNOWN_FACT"), false);
-    assert.equal(input.includes("GM_PRIVATE_UNAWARE_FACT"), false);
-    assert.equal(input.includes("narrative_context"), false);
-  }
-});
+  assert.equal(interactions.length, 3);
 
+  const plannerRequest = JSON.parse(interactions[0].init.body);
+  assert.equal(plannerRequest.store, false);
+  assert.equal(plannerRequest.tools, undefined);
+  assert.equal(plannerRequest.response_format.mime_type, "application/json");
+  assert.equal(JSON.stringify(plannerRequest.input).includes(privateMarker), true);
+  assert.equal(JSON.stringify(plannerRequest.input).includes("GM_PRIVATE_KNOWN_FACT"), true);
+
+  const playerFirst = JSON.parse(interactions[1].init.body);
+  const playerFirstInput = JSON.stringify(playerFirst.input);
+  assert.equal(playerFirst.response_format, undefined);
+  assert.equal(playerFirst.tools.length, 4);
+  assert.equal(playerFirstInput.includes(privateMarker), false);
+  assert.equal(playerFirstInput.includes("GM_PRIVATE_KNOWN_FACT"), false);
+  assert.equal(playerFirstInput.includes("GM_PRIVATE_UNAWARE_FACT"), false);
+  assert.match(playerFirstInput, /temkinli bir tavırla konuyu başka yöne çeker/);
+
+  const playerFollowUp = JSON.parse(interactions[2].init.body);
+  const playerFollowUpInput = JSON.stringify(playerFollowUp.input);
+  assert.equal(playerFollowUpInput.includes(privateMarker), false);
+  assert.equal(playerFollowUpInput.includes("GM_PRIVATE_KNOWN_FACT"), false);
+  assert.equal(playerFollowUpInput.includes("GM_PRIVATE_UNAWARE_FACT"), false);
+  const functionResult = playerFollowUp.input.find(step => step.type === "function_result");
+  assert.ok(functionResult);
+  const toolPayload = JSON.parse(functionResult.result[0].text);
+  assert.equal(toolPayload.result.bundle.narrative_context, undefined);
+  assert.equal(JSON.stringify(toolPayload).includes(privateMarker), false);
+});
 test("a function call without an ID is rejected before any tool routing", async () => {
   const { handler, calls } = setup({
     interactionsReplies: [{
