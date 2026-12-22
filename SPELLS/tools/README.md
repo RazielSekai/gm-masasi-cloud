@@ -28,9 +28,9 @@ Validate Ayşecik's submitted batch:
 
     python SPELLS/tools/spell_factory.py validate --batch SPELLS/batches/batch-008-level-1.json --strict
 
-Validate all current canonical batches:
+Validate all current canonical batches (legacy REVIEW items are reported):
 
-    python SPELLS/tools/spell_factory.py validate-all --strict
+    python SPELLS/tools/spell_factory.py validate-all
 
 Show progress:
 
