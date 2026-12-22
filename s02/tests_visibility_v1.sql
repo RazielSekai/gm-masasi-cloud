@@ -33,6 +33,7 @@ declare
   v_a jsonb;
   v_b jsonb;
   v_a_again jsonb;
+  v_b_again jsonb;
   v_gm jsonb;
 begin
   insert into auth.users(id) values(ua),(ub),(outsider);
@@ -174,7 +175,8 @@ begin
      or position('REACTION_FOR_A' in v_b::text)>0 then
     raise exception 'PLAYER_B_VISIBILITY_LEAK';
   end if;
-  if position('PLAYER_B_PERSONAL_QUEST' in v_b::text)=0
+  if position('PLAYER_B_CHARACTER_SECRET' in v_b::text)=0
+     or position('PLAYER_B_PERSONAL_QUEST' in v_b::text)=0
      or position('PLAYER_B_PRIVATE_MESSAGE' in v_b::text)=0
      or position('ATLAS_B_PRIVATE' in v_b::text)=0
      or position('JOURNAL_B_PRIVATE' in v_b::text)=0
@@ -195,10 +197,13 @@ begin
   if position('REACTION_FOR_B' in v_a_again::text)>0 then
     raise exception 'PLAYER_A_CAN_READ_PLAYER_B_REACTION';
   end if;
-  if position('REACTION_FOR_B' in (
-    public.s02_snapshot(code,invite)||'{}'::jsonb
-  )::text)>0 then
+  if position('REACTION_FOR_B' in v_a_again::text)>0 then
     raise exception 'PLAYER_A_REACTION_FILTER_FAILED';
+  end if;
+  perform set_config('request.jwt.claim.sub',ub::text,true);
+  v_b_again:=public.s02_snapshot(code,invite);
+  if position('REACTION_FOR_B' in v_b_again::text)=0 then
+    raise exception 'PLAYER_B_CANNOT_READ_OWN_REACTION';
   end if;
 
   -- Outsiders cannot call the member snapshot or archive wrapper.
