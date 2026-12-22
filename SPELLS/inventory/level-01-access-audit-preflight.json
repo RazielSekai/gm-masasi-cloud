@@ -31,7 +31,15 @@
         "bard.college_of_lore.additional_magical_secrets",
         "feat.magic_initiate_2014"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "not_present_in_srd_5_1",
+        "spell_name": null,
+        "content_license": null,
+        "source_class_list_ids": [],
+        "pdf_class_list_locators": [],
+        "note": "Outside SRD 5.1 only; not an assertion that the spell is absent from D&D 5e (2014)."
+      }
     },
     {
       "spell_id": "alarm",
@@ -59,7 +67,34 @@
         "feat.ritual_caster_2014",
         "warlock.book_of_ancient_secrets"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Alarm",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Ranger",
+          "Wizard"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Ranger",
+            "pdf_pages": [
+              108,
+              109
+            ]
+          },
+          {
+            "class_id": "Wizard",
+            "pdf_pages": [
+              111,
+              112,
+              113
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "animal_friendship",
@@ -92,7 +127,40 @@
         "feat.magic_initiate_2014",
         "feat.fey_touched"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Animal Friendship",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Bard",
+          "Druid",
+          "Ranger"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Bard",
+            "pdf_pages": [
+              104,
+              105
+            ]
+          },
+          {
+            "class_id": "Druid",
+            "pdf_pages": [
+              107
+            ]
+          },
+          {
+            "class_id": "Ranger",
+            "pdf_pages": [
+              108,
+              109
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "armor_of_agathys",
@@ -122,7 +190,15 @@
         "bard.college_of_lore.additional_magical_secrets",
         "feat.magic_initiate_2014"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "not_present_in_srd_5_1",
+        "spell_name": null,
+        "content_license": null,
+        "source_class_list_ids": [],
+        "pdf_class_list_locators": [],
+        "note": "Outside SRD 5.1 only; not an assertion that the spell is absent from D&D 5e (2014)."
+      }
     },
     {
       "spell_id": "arms_of_hadar",
@@ -145,7 +221,15 @@
         "bard.college_of_lore.additional_magical_secrets",
         "feat.magic_initiate_2014"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "not_present_in_srd_5_1",
+        "spell_name": null,
+        "content_license": null,
+        "source_class_list_ids": [],
+        "pdf_class_list_locators": [],
+        "note": "Outside SRD 5.1 only; not an assertion that the spell is absent from D&D 5e (2014)."
+      }
     },
     {
       "spell_id": "bane",
@@ -190,7 +274,32 @@
         "feat.magic_initiate_2014",
         "feat.fey_touched"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Bane",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Bard",
+          "Cleric"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Bard",
+            "pdf_pages": [
+              104,
+              105
+            ]
+          },
+          {
+            "class_id": "Cleric",
+            "pdf_pages": [
+              106
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "beast_bond",
@@ -215,7 +324,15 @@
         "feat.magic_initiate_2014",
         "feat.fey_touched"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "not_present_in_srd_5_1",
+        "spell_name": null,
+        "content_license": null,
+        "source_class_list_ids": [],
+        "pdf_class_list_locators": [],
+        "note": "Outside SRD 5.1 only; not an assertion that the spell is absent from D&D 5e (2014)."
+      }
     },
     {
       "spell_id": "bless",
@@ -254,7 +371,31 @@
         "feat.magic_initiate_2014",
         "feat.fey_touched"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Bless",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Cleric",
+          "Paladin"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Cleric",
+            "pdf_pages": [
+              106
+            ]
+          },
+          {
+            "class_id": "Paladin",
+            "pdf_pages": [
+              108
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "burning_hands",
@@ -294,7 +435,34 @@
         "feat.magic_initiate_2014",
         "race.fire_genasi.reach_to_the_blaze"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Burning Hands",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Sorcerer",
+          "Wizard"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Sorcerer",
+            "pdf_pages": [
+              109,
+              110
+            ]
+          },
+          {
+            "class_id": "Wizard",
+            "pdf_pages": [
+              111,
+              112,
+              113
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "catapult",
@@ -320,7 +488,15 @@
         "bard.college_of_lore.additional_magical_secrets",
         "feat.magic_initiate_2014"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "not_present_in_srd_5_1",
+        "spell_name": null,
+        "content_license": null,
+        "source_class_list_ids": [],
+        "pdf_class_list_locators": [],
+        "note": "Outside SRD 5.1 only; not an assertion that the spell is absent from D&D 5e (2014)."
+      }
     },
     {
       "spell_id": "cause_fear",
@@ -347,7 +523,15 @@
         "feat.magic_initiate_2014",
         "feat.shadow_touched"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "not_present_in_srd_5_1",
+        "spell_name": null,
+        "content_license": null,
+        "source_class_list_ids": [],
+        "pdf_class_list_locators": [],
+        "note": "Outside SRD 5.1 only; not an assertion that the spell is absent from D&D 5e (2014)."
+      }
     },
     {
       "spell_id": "ceremony",
@@ -374,7 +558,15 @@
         "feat.ritual_caster_2014",
         "warlock.book_of_ancient_secrets"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "not_present_in_srd_5_1",
+        "spell_name": null,
+        "content_license": null,
+        "source_class_list_ids": [],
+        "pdf_class_list_locators": [],
+        "note": "Outside SRD 5.1 only; not an assertion that the spell is absent from D&D 5e (2014)."
+      }
     },
     {
       "spell_id": "chaos_bolt",
@@ -397,7 +589,15 @@
         "bard.college_of_lore.additional_magical_secrets",
         "feat.magic_initiate_2014"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "not_present_in_srd_5_1",
+        "spell_name": null,
+        "content_license": null,
+        "source_class_list_ids": [],
+        "pdf_class_list_locators": [],
+        "note": "Outside SRD 5.1 only; not an assertion that the spell is absent from D&D 5e (2014)."
+      }
     },
     {
       "spell_id": "charm_person",
@@ -434,7 +634,56 @@
         "feat.magic_initiate_2014",
         "feat.fey_touched"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Charm Person",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Bard",
+          "Druid",
+          "Sorcerer",
+          "Warlock",
+          "Wizard"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Bard",
+            "pdf_pages": [
+              104,
+              105
+            ]
+          },
+          {
+            "class_id": "Druid",
+            "pdf_pages": [
+              107
+            ]
+          },
+          {
+            "class_id": "Sorcerer",
+            "pdf_pages": [
+              109,
+              110
+            ]
+          },
+          {
+            "class_id": "Warlock",
+            "pdf_pages": [
+              110
+            ]
+          },
+          {
+            "class_id": "Wizard",
+            "pdf_pages": [
+              111,
+              112,
+              113
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "chromatic_orb",
@@ -460,7 +709,15 @@
         "bard.college_of_lore.additional_magical_secrets",
         "feat.magic_initiate_2014"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "not_present_in_srd_5_1",
+        "spell_name": null,
+        "content_license": null,
+        "source_class_list_ids": [],
+        "pdf_class_list_locators": [],
+        "note": "Outside SRD 5.1 only; not an assertion that the spell is absent from D&D 5e (2014)."
+      }
     },
     {
       "spell_id": "color_spray",
@@ -487,7 +744,34 @@
         "feat.magic_initiate_2014",
         "feat.shadow_touched"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Color Spray",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Sorcerer",
+          "Wizard"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Sorcerer",
+            "pdf_pages": [
+              109,
+              110
+            ]
+          },
+          {
+            "class_id": "Wizard",
+            "pdf_pages": [
+              111,
+              112,
+              113
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "command",
@@ -538,7 +822,31 @@
         "feat.magic_initiate_2014",
         "feat.fey_touched"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Command",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Cleric",
+          "Paladin"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Cleric",
+            "pdf_pages": [
+              106
+            ]
+          },
+          {
+            "class_id": "Paladin",
+            "pdf_pages": [
+              108
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "compelled_duel",
@@ -568,7 +876,15 @@
         "bard.college_of_lore.additional_magical_secrets",
         "feat.fey_touched"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "not_present_in_srd_5_1",
+        "spell_name": null,
+        "content_license": null,
+        "source_class_list_ids": [],
+        "pdf_class_list_locators": [],
+        "note": "Outside SRD 5.1 only; not an assertion that the spell is absent from D&D 5e (2014)."
+      }
     },
     {
       "spell_id": "comprehend_languages",
@@ -599,7 +915,49 @@
         "feat.ritual_caster_2014",
         "warlock.book_of_ancient_secrets"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Comprehend Languages",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Bard",
+          "Sorcerer",
+          "Warlock",
+          "Wizard"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Bard",
+            "pdf_pages": [
+              104,
+              105
+            ]
+          },
+          {
+            "class_id": "Sorcerer",
+            "pdf_pages": [
+              109,
+              110
+            ]
+          },
+          {
+            "class_id": "Warlock",
+            "pdf_pages": [
+              110
+            ]
+          },
+          {
+            "class_id": "Wizard",
+            "pdf_pages": [
+              111,
+              112,
+              113
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "create_or_destroy_water",
@@ -624,7 +982,31 @@
         "sorcerer.divine_soul.divine_magic",
         "feat.magic_initiate_2014"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Create or Destroy Water",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Cleric",
+          "Druid"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Cleric",
+            "pdf_pages": [
+              106
+            ]
+          },
+          {
+            "class_id": "Druid",
+            "pdf_pages": [
+              107
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "cure_wounds",
@@ -671,7 +1053,54 @@
         "sorcerer.divine_soul.divine_magic",
         "feat.magic_initiate_2014"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Cure Wounds",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Bard",
+          "Cleric",
+          "Druid",
+          "Paladin",
+          "Ranger"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Bard",
+            "pdf_pages": [
+              104,
+              105
+            ]
+          },
+          {
+            "class_id": "Cleric",
+            "pdf_pages": [
+              106
+            ]
+          },
+          {
+            "class_id": "Druid",
+            "pdf_pages": [
+              107
+            ]
+          },
+          {
+            "class_id": "Paladin",
+            "pdf_pages": [
+              108
+            ]
+          },
+          {
+            "class_id": "Ranger",
+            "pdf_pages": [
+              108,
+              109
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "detect_good_and_evil",
@@ -697,7 +1126,31 @@
         "feat.magic_initiate_2014",
         "feat.fey_touched"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "verified_alias_name_variant",
+        "spell_name": "Detect Evil and Good",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Cleric",
+          "Paladin"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Cleric",
+            "pdf_pages": [
+              106
+            ]
+          },
+          {
+            "class_id": "Paladin",
+            "pdf_pages": [
+              108
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "detect_magic",
@@ -740,7 +1193,71 @@
         "warlock.book_of_ancient_secrets",
         "race.firbolg.firbolg_magic"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Detect Magic",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Bard",
+          "Cleric",
+          "Druid",
+          "Paladin",
+          "Ranger",
+          "Sorcerer",
+          "Wizard"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Bard",
+            "pdf_pages": [
+              104,
+              105
+            ]
+          },
+          {
+            "class_id": "Cleric",
+            "pdf_pages": [
+              106
+            ]
+          },
+          {
+            "class_id": "Druid",
+            "pdf_pages": [
+              107
+            ]
+          },
+          {
+            "class_id": "Paladin",
+            "pdf_pages": [
+              108
+            ]
+          },
+          {
+            "class_id": "Ranger",
+            "pdf_pages": [
+              108,
+              109
+            ]
+          },
+          {
+            "class_id": "Sorcerer",
+            "pdf_pages": [
+              109,
+              110
+            ]
+          },
+          {
+            "class_id": "Wizard",
+            "pdf_pages": [
+              111,
+              112,
+              113
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "detect_poison_and_disease",
@@ -770,7 +1287,46 @@
         "feat.ritual_caster_2014",
         "warlock.book_of_ancient_secrets"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Detect Poison and Disease",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Cleric",
+          "Druid",
+          "Paladin",
+          "Ranger"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Cleric",
+            "pdf_pages": [
+              106
+            ]
+          },
+          {
+            "class_id": "Druid",
+            "pdf_pages": [
+              107
+            ]
+          },
+          {
+            "class_id": "Paladin",
+            "pdf_pages": [
+              108
+            ]
+          },
+          {
+            "class_id": "Ranger",
+            "pdf_pages": [
+              108,
+              109
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "disguise_self",
@@ -812,7 +1368,42 @@
         "feat.shadow_touched",
         "race.firbolg.firbolg_magic"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Disguise Self",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Bard",
+          "Sorcerer",
+          "Wizard"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Bard",
+            "pdf_pages": [
+              104,
+              105
+            ]
+          },
+          {
+            "class_id": "Sorcerer",
+            "pdf_pages": [
+              109,
+              110
+            ]
+          },
+          {
+            "class_id": "Wizard",
+            "pdf_pages": [
+              111,
+              112,
+              113
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "dissonant_whispers",
@@ -843,7 +1434,15 @@
         "feat.magic_initiate_2014",
         "feat.fey_touched"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "not_present_in_srd_5_1",
+        "spell_name": null,
+        "content_license": null,
+        "source_class_list_ids": [],
+        "pdf_class_list_locators": [],
+        "note": "Outside SRD 5.1 only; not an assertion that the spell is absent from D&D 5e (2014)."
+      }
     },
     {
       "spell_id": "divine_favor",
@@ -872,7 +1471,24 @@
         "bard.magical_secrets",
         "bard.college_of_lore.additional_magical_secrets"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Divine Favor",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Paladin"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Paladin",
+            "pdf_pages": [
+              108
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "earth_tremor",
@@ -900,7 +1516,15 @@
         "bard.college_of_lore.additional_magical_secrets",
         "feat.magic_initiate_2014"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "not_present_in_srd_5_1",
+        "spell_name": null,
+        "content_license": null,
+        "source_class_list_ids": [],
+        "pdf_class_list_locators": [],
+        "note": "Outside SRD 5.1 only; not an assertion that the spell is absent from D&D 5e (2014)."
+      }
     },
     {
       "spell_id": "ensnaring_strike",
@@ -929,7 +1553,15 @@
         "bard.magical_secrets",
         "bard.college_of_lore.additional_magical_secrets"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "not_present_in_srd_5_1",
+        "spell_name": null,
+        "content_license": null,
+        "source_class_list_ids": [],
+        "pdf_class_list_locators": [],
+        "note": "Outside SRD 5.1 only; not an assertion that the spell is absent from D&D 5e (2014)."
+      }
     },
     {
       "spell_id": "entangle",
@@ -952,7 +1584,24 @@
         "bard.college_of_lore.additional_magical_secrets",
         "feat.magic_initiate_2014"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Entangle",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Druid"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Druid",
+            "pdf_pages": [
+              107
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "expeditious_retreat",
@@ -979,7 +1628,41 @@
         "bard.college_of_lore.additional_magical_secrets",
         "feat.magic_initiate_2014"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Expeditious Retreat",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Sorcerer",
+          "Warlock",
+          "Wizard"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Sorcerer",
+            "pdf_pages": [
+              109,
+              110
+            ]
+          },
+          {
+            "class_id": "Warlock",
+            "pdf_pages": [
+              110
+            ]
+          },
+          {
+            "class_id": "Wizard",
+            "pdf_pages": [
+              111,
+              112,
+              113
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "faerie_fire",
@@ -1017,7 +1700,32 @@
         "feat.magic_initiate_2014",
         "race.drow.drow_magic_faerie_fire"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Faerie Fire",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Bard",
+          "Druid"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Bard",
+            "pdf_pages": [
+              104,
+              105
+            ]
+          },
+          {
+            "class_id": "Druid",
+            "pdf_pages": [
+              107
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "false_life",
@@ -1063,7 +1771,34 @@
         "feat.magic_initiate_2014",
         "feat.shadow_touched"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "False Life",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Sorcerer",
+          "Wizard"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Sorcerer",
+            "pdf_pages": [
+              109,
+              110
+            ]
+          },
+          {
+            "class_id": "Wizard",
+            "pdf_pages": [
+              111,
+              112,
+              113
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "feather_fall",
@@ -1090,7 +1825,42 @@
         "bard.college_of_lore.additional_magical_secrets",
         "feat.magic_initiate_2014"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Feather Fall",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Bard",
+          "Sorcerer",
+          "Wizard"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Bard",
+            "pdf_pages": [
+              104,
+              105
+            ]
+          },
+          {
+            "class_id": "Sorcerer",
+            "pdf_pages": [
+              109,
+              110
+            ]
+          },
+          {
+            "class_id": "Wizard",
+            "pdf_pages": [
+              111,
+              112,
+              113
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "find_familiar",
@@ -1117,7 +1887,26 @@
         "feat.ritual_caster_2014",
         "warlock.book_of_ancient_secrets"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Find Familiar",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Wizard"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Wizard",
+            "pdf_pages": [
+              111,
+              112,
+              113
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "fog_cloud",
@@ -1152,7 +1941,49 @@
         "bard.college_of_lore.additional_magical_secrets",
         "feat.magic_initiate_2014"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Fog Cloud",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Druid",
+          "Ranger",
+          "Sorcerer",
+          "Wizard"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Druid",
+            "pdf_pages": [
+              107
+            ]
+          },
+          {
+            "class_id": "Ranger",
+            "pdf_pages": [
+              108,
+              109
+            ]
+          },
+          {
+            "class_id": "Sorcerer",
+            "pdf_pages": [
+              109,
+              110
+            ]
+          },
+          {
+            "class_id": "Wizard",
+            "pdf_pages": [
+              111,
+              112,
+              113
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "goodberry",
@@ -1176,7 +2007,32 @@
         "bard.college_of_lore.additional_magical_secrets",
         "feat.magic_initiate_2014"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Goodberry",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Druid",
+          "Ranger"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Druid",
+            "pdf_pages": [
+              107
+            ]
+          },
+          {
+            "class_id": "Ranger",
+            "pdf_pages": [
+              108,
+              109
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "grease",
@@ -1201,7 +2057,26 @@
         "bard.college_of_lore.additional_magical_secrets",
         "feat.magic_initiate_2014"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Grease",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Wizard"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Wizard",
+            "pdf_pages": [
+              111,
+              112,
+              113
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "guiding_bolt",
@@ -1232,7 +2107,24 @@
         "sorcerer.divine_soul.divine_magic",
         "feat.magic_initiate_2014"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Guiding Bolt",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Cleric"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Cleric",
+            "pdf_pages": [
+              106
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "hail_of_thorns",
@@ -1254,7 +2146,15 @@
         "bard.magical_secrets",
         "bard.college_of_lore.additional_magical_secrets"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "not_present_in_srd_5_1",
+        "spell_name": null,
+        "content_license": null,
+        "source_class_list_ids": [],
+        "pdf_class_list_locators": [],
+        "note": "Outside SRD 5.1 only; not an assertion that the spell is absent from D&D 5e (2014)."
+      }
     },
     {
       "spell_id": "healing_word",
@@ -1280,7 +2180,39 @@
         "sorcerer.divine_soul.divine_magic",
         "feat.magic_initiate_2014"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Healing Word",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Bard",
+          "Cleric",
+          "Druid"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Bard",
+            "pdf_pages": [
+              104,
+              105
+            ]
+          },
+          {
+            "class_id": "Cleric",
+            "pdf_pages": [
+              106
+            ]
+          },
+          {
+            "class_id": "Druid",
+            "pdf_pages": [
+              107
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "hellish_rebuke",
@@ -1311,7 +2243,24 @@
         "feat.magic_initiate_2014",
         "race.tiefling.infernal_legacy_hellish_rebuke"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Hellish Rebuke",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Warlock"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Warlock",
+            "pdf_pages": [
+              110
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "heroism",
@@ -1336,7 +2285,32 @@
         "feat.magic_initiate_2014",
         "feat.fey_touched"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Heroism",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Bard",
+          "Paladin"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Bard",
+            "pdf_pages": [
+              104,
+              105
+            ]
+          },
+          {
+            "class_id": "Paladin",
+            "pdf_pages": [
+              108
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "hex",
@@ -1360,7 +2334,15 @@
         "feat.magic_initiate_2014",
         "feat.fey_touched"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "not_present_in_srd_5_1",
+        "spell_name": null,
+        "content_license": null,
+        "source_class_list_ids": [],
+        "pdf_class_list_locators": [],
+        "note": "Outside SRD 5.1 only; not an assertion that the spell is absent from D&D 5e (2014)."
+      }
     },
     {
       "spell_id": "hunter_s_mark",
@@ -1390,7 +2372,25 @@
         "bard.college_of_lore.additional_magical_secrets",
         "feat.fey_touched"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Hunter's Mark",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Ranger"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Ranger",
+            "pdf_pages": [
+              108,
+              109
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "ice_knife",
@@ -1417,7 +2417,15 @@
         "bard.college_of_lore.additional_magical_secrets",
         "feat.magic_initiate_2014"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "not_present_in_srd_5_1",
+        "spell_name": null,
+        "content_license": null,
+        "source_class_list_ids": [],
+        "pdf_class_list_locators": [],
+        "note": "Outside SRD 5.1 only; not an assertion that the spell is absent from D&D 5e (2014)."
+      }
     },
     {
       "spell_id": "identify",
@@ -1459,7 +2467,34 @@
         "feat.ritual_caster_2014",
         "warlock.book_of_ancient_secrets"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Identify",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Bard",
+          "Wizard"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Bard",
+            "pdf_pages": [
+              104,
+              105
+            ]
+          },
+          {
+            "class_id": "Wizard",
+            "pdf_pages": [
+              111,
+              112,
+              113
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "illusory_script",
@@ -1489,7 +2524,41 @@
         "feat.ritual_caster_2014",
         "warlock.book_of_ancient_secrets"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Illusory Script",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Bard",
+          "Warlock",
+          "Wizard"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Bard",
+            "pdf_pages": [
+              104,
+              105
+            ]
+          },
+          {
+            "class_id": "Warlock",
+            "pdf_pages": [
+              110
+            ]
+          },
+          {
+            "class_id": "Wizard",
+            "pdf_pages": [
+              111,
+              112,
+              113
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "inflict_wounds",
@@ -1527,7 +2596,24 @@
         "feat.magic_initiate_2014",
         "feat.shadow_touched"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Inflict Wounds",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Cleric"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Cleric",
+            "pdf_pages": [
+              106
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "jump",
@@ -1555,7 +2641,49 @@
         "bard.college_of_lore.additional_magical_secrets",
         "feat.magic_initiate_2014"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Jump",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Druid",
+          "Ranger",
+          "Sorcerer",
+          "Wizard"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Druid",
+            "pdf_pages": [
+              107
+            ]
+          },
+          {
+            "class_id": "Ranger",
+            "pdf_pages": [
+              108,
+              109
+            ]
+          },
+          {
+            "class_id": "Sorcerer",
+            "pdf_pages": [
+              109,
+              110
+            ]
+          },
+          {
+            "class_id": "Wizard",
+            "pdf_pages": [
+              111,
+              112,
+              113
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "longstrider",
@@ -1583,7 +2711,49 @@
         "bard.college_of_lore.additional_magical_secrets",
         "feat.magic_initiate_2014"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Longstrider",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Bard",
+          "Druid",
+          "Ranger",
+          "Wizard"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Bard",
+            "pdf_pages": [
+              104,
+              105
+            ]
+          },
+          {
+            "class_id": "Druid",
+            "pdf_pages": [
+              107
+            ]
+          },
+          {
+            "class_id": "Ranger",
+            "pdf_pages": [
+              108,
+              109
+            ]
+          },
+          {
+            "class_id": "Wizard",
+            "pdf_pages": [
+              111,
+              112,
+              113
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "mage_armor",
@@ -1609,7 +2779,34 @@
         "bard.college_of_lore.additional_magical_secrets",
         "feat.magic_initiate_2014"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Mage Armor",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Sorcerer",
+          "Wizard"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Sorcerer",
+            "pdf_pages": [
+              109,
+              110
+            ]
+          },
+          {
+            "class_id": "Wizard",
+            "pdf_pages": [
+              111,
+              112,
+              113
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "magic_missile",
@@ -1642,7 +2839,34 @@
         "bard.college_of_lore.additional_magical_secrets",
         "feat.magic_initiate_2014"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Magic Missile",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Sorcerer",
+          "Wizard"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Sorcerer",
+            "pdf_pages": [
+              109,
+              110
+            ]
+          },
+          {
+            "class_id": "Wizard",
+            "pdf_pages": [
+              111,
+              112,
+              113
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "protection_from_evil_and_good",
@@ -1696,7 +2920,47 @@
         "sorcerer.divine_soul.divine_magic",
         "feat.magic_initiate_2014"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Protection from Evil and Good",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Cleric",
+          "Paladin",
+          "Warlock",
+          "Wizard"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Cleric",
+            "pdf_pages": [
+              106
+            ]
+          },
+          {
+            "class_id": "Paladin",
+            "pdf_pages": [
+              108
+            ]
+          },
+          {
+            "class_id": "Warlock",
+            "pdf_pages": [
+              110
+            ]
+          },
+          {
+            "class_id": "Wizard",
+            "pdf_pages": [
+              111,
+              112,
+              113
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "purify_food_and_drink",
@@ -1724,7 +2988,38 @@
         "feat.ritual_caster_2014",
         "warlock.book_of_ancient_secrets"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Purify Food and Drink",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Cleric",
+          "Druid",
+          "Paladin"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Cleric",
+            "pdf_pages": [
+              106
+            ]
+          },
+          {
+            "class_id": "Druid",
+            "pdf_pages": [
+              107
+            ]
+          },
+          {
+            "class_id": "Paladin",
+            "pdf_pages": [
+              108
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "ray_of_sickness",
@@ -1764,7 +3059,15 @@
         "feat.magic_initiate_2014",
         "feat.shadow_touched"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "not_present_in_srd_5_1",
+        "spell_name": null,
+        "content_license": null,
+        "source_class_list_ids": [],
+        "pdf_class_list_locators": [],
+        "note": "Outside SRD 5.1 only; not an assertion that the spell is absent from D&D 5e (2014)."
+      }
     },
     {
       "spell_id": "sanctuary",
@@ -1801,7 +3104,24 @@
         "sorcerer.divine_soul.divine_magic",
         "feat.magic_initiate_2014"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Sanctuary",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Cleric"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Cleric",
+            "pdf_pages": [
+              106
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "searing_smite",
@@ -1830,7 +3150,15 @@
         "bard.magical_secrets",
         "bard.college_of_lore.additional_magical_secrets"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "not_present_in_srd_5_1",
+        "spell_name": null,
+        "content_license": null,
+        "source_class_list_ids": [],
+        "pdf_class_list_locators": [],
+        "note": "Outside SRD 5.1 only; not an assertion that the spell is absent from D&D 5e (2014)."
+      }
     },
     {
       "spell_id": "shield",
@@ -1864,7 +3192,34 @@
         "feat.magic_initiate_2014",
         "race.githzerai.githzerai_psionics"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Shield",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Sorcerer",
+          "Wizard"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Sorcerer",
+            "pdf_pages": [
+              109,
+              110
+            ]
+          },
+          {
+            "class_id": "Wizard",
+            "pdf_pages": [
+              111,
+              112,
+              113
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "shield_of_faith",
@@ -1896,7 +3251,31 @@
         "sorcerer.divine_soul.divine_magic",
         "feat.magic_initiate_2014"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Shield of Faith",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Cleric",
+          "Paladin"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Cleric",
+            "pdf_pages": [
+              106
+            ]
+          },
+          {
+            "class_id": "Paladin",
+            "pdf_pages": [
+              108
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "silent_image",
@@ -1924,7 +3303,42 @@
         "feat.magic_initiate_2014",
         "feat.shadow_touched"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Silent Image",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Bard",
+          "Sorcerer",
+          "Wizard"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Bard",
+            "pdf_pages": [
+              104,
+              105
+            ]
+          },
+          {
+            "class_id": "Sorcerer",
+            "pdf_pages": [
+              109,
+              110
+            ]
+          },
+          {
+            "class_id": "Wizard",
+            "pdf_pages": [
+              111,
+              112,
+              113
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "sleep",
@@ -1965,7 +3379,42 @@
         "feat.magic_initiate_2014",
         "feat.fey_touched"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Sleep",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Bard",
+          "Sorcerer",
+          "Wizard"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Bard",
+            "pdf_pages": [
+              104,
+              105
+            ]
+          },
+          {
+            "class_id": "Sorcerer",
+            "pdf_pages": [
+              109,
+              110
+            ]
+          },
+          {
+            "class_id": "Wizard",
+            "pdf_pages": [
+              111,
+              112,
+              113
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "snare",
@@ -1992,7 +3441,15 @@
         "bard.college_of_lore.additional_magical_secrets",
         "feat.magic_initiate_2014"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "not_present_in_srd_5_1",
+        "spell_name": null,
+        "content_license": null,
+        "source_class_list_ids": [],
+        "pdf_class_list_locators": [],
+        "note": "Outside SRD 5.1 only; not an assertion that the spell is absent from D&D 5e (2014)."
+      }
     },
     {
       "spell_id": "speak_with_animals",
@@ -2033,7 +3490,40 @@
         "feat.ritual_caster_2014",
         "warlock.book_of_ancient_secrets"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Speak with Animals",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Bard",
+          "Druid",
+          "Ranger"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Bard",
+            "pdf_pages": [
+              104,
+              105
+            ]
+          },
+          {
+            "class_id": "Druid",
+            "pdf_pages": [
+              107
+            ]
+          },
+          {
+            "class_id": "Ranger",
+            "pdf_pages": [
+              108,
+              109
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "tasha_s_hideous_laughter",
@@ -2067,7 +3557,34 @@
         "feat.magic_initiate_2014",
         "feat.fey_touched"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "verified_alias_name_variant",
+        "spell_name": "Hideous Laughter",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Bard",
+          "Wizard"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Bard",
+            "pdf_pages": [
+              104,
+              105
+            ]
+          },
+          {
+            "class_id": "Wizard",
+            "pdf_pages": [
+              111,
+              112,
+              113
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "tenser_s_floating_disc",
@@ -2094,7 +3611,26 @@
         "feat.ritual_caster_2014",
         "warlock.book_of_ancient_secrets"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "verified_alias_name_variant",
+        "spell_name": "Floating Disk",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Wizard"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Wizard",
+            "pdf_pages": [
+              111,
+              112,
+              113
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "thunderous_smite",
@@ -2116,7 +3652,15 @@
         "bard.magical_secrets",
         "bard.college_of_lore.additional_magical_secrets"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "not_present_in_srd_5_1",
+        "spell_name": null,
+        "content_license": null,
+        "source_class_list_ids": [],
+        "pdf_class_list_locators": [],
+        "note": "Outside SRD 5.1 only; not an assertion that the spell is absent from D&D 5e (2014)."
+      }
     },
     {
       "spell_id": "thunderwave",
@@ -2151,7 +3695,49 @@
         "bard.college_of_lore.additional_magical_secrets",
         "feat.magic_initiate_2014"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Thunderwave",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Bard",
+          "Druid",
+          "Sorcerer",
+          "Wizard"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Bard",
+            "pdf_pages": [
+              104,
+              105
+            ]
+          },
+          {
+            "class_id": "Druid",
+            "pdf_pages": [
+              107
+            ]
+          },
+          {
+            "class_id": "Sorcerer",
+            "pdf_pages": [
+              109,
+              110
+            ]
+          },
+          {
+            "class_id": "Wizard",
+            "pdf_pages": [
+              111,
+              112,
+              113
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "unseen_servant",
@@ -2180,7 +3766,41 @@
         "feat.ritual_caster_2014",
         "warlock.book_of_ancient_secrets"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "exact_match",
+        "spell_name": "Unseen Servant",
+        "content_license": "CC-BY-4.0",
+        "source_class_list_ids": [
+          "Bard",
+          "Warlock",
+          "Wizard"
+        ],
+        "pdf_class_list_locators": [
+          {
+            "class_id": "Bard",
+            "pdf_pages": [
+              104,
+              105
+            ]
+          },
+          {
+            "class_id": "Warlock",
+            "pdf_pages": [
+              110
+            ]
+          },
+          {
+            "class_id": "Wizard",
+            "pdf_pages": [
+              111,
+              112,
+              113
+            ]
+          }
+        ],
+        "note": null
+      }
     },
     {
       "spell_id": "witch_bolt",
@@ -2207,7 +3827,15 @@
         "bard.college_of_lore.additional_magical_secrets",
         "feat.magic_initiate_2014"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "not_present_in_srd_5_1",
+        "spell_name": null,
+        "content_license": null,
+        "source_class_list_ids": [],
+        "pdf_class_list_locators": [],
+        "note": "Outside SRD 5.1 only; not an assertion that the spell is absent from D&D 5e (2014)."
+      }
     },
     {
       "spell_id": "wrathful_smite",
@@ -2236,7 +3864,15 @@
         "bard.magical_secrets",
         "bard.college_of_lore.additional_magical_secrets"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "not_present_in_srd_5_1",
+        "spell_name": null,
+        "content_license": null,
+        "source_class_list_ids": [],
+        "pdf_class_list_locators": [],
+        "note": "Outside SRD 5.1 only; not an assertion that the spell is absent from D&D 5e (2014)."
+      }
     },
     {
       "spell_id": "zephyr_strike",
@@ -2258,7 +3894,15 @@
         "bard.magical_secrets",
         "bard.college_of_lore.additional_magical_secrets"
       ],
-      "audit_status": "preflight_incomplete_schema_gate"
+      "audit_status": "preflight_incomplete_schema_gate",
+      "srd_5_1": {
+        "status": "not_present_in_srd_5_1",
+        "spell_name": null,
+        "content_license": null,
+        "source_class_list_ids": [],
+        "pdf_class_list_locators": [],
+        "note": "Outside SRD 5.1 only; not an assertion that the spell is absent from D&D 5e (2014)."
+      }
     }
   ]
 }
