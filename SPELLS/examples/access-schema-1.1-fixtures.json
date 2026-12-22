@@ -1132,12 +1132,6 @@
           "mode": "not_applicable",
           "ability": null
         },
-        "casting": {
-          "use_limit": null,
-          "recharge": null,
-          "cast_at_level": null,
-          "slot_casting_allowed": false
-        },
         "sources": [
           {
             "source_id": "phb_2014_fiend_expanded_spell_list_p109",
@@ -1162,6 +1156,15 @@
         ],
         "notes": [
           "This route changes list eligibility only. It must not create a learned or prepared spell."
+        ],
+        "casting_routes": [
+          {
+            "route_id": "at_will",
+            "kind": "at_will",
+            "use_limit": null,
+            "recharge": null,
+            "cast_at_level": null
+          }
         ]
       }
     },
@@ -1209,12 +1212,6 @@
           "mode": "owner_class_spellcasting",
           "ability": null
         },
-        "casting": {
-          "use_limit": null,
-          "recharge": null,
-          "cast_at_level": null,
-          "slot_casting_allowed": true
-        },
         "sources": [
           {
             "source_id": "phb_2014_cleric_preparing_spells_p58",
@@ -1239,6 +1236,15 @@
         ],
         "notes": [
           "Domain spells are always prepared and excluded from the ordinary prepared-spell limit. The 2014 rule text identifies domain spells as Cleric spells even where a spell is absent from the Cleric list."
+        ],
+        "casting_routes": [
+          {
+            "route_id": "spell_slot",
+            "kind": "spell_slot",
+            "use_limit": null,
+            "recharge": null,
+            "cast_at_level": null
+          }
         ]
       }
     },
@@ -1286,12 +1292,15 @@
               "requires_ritual_tag": true,
               "requires_attack_roll": null
             },
-            "casting": {
-              "use_limit": null,
-              "recharge": null,
-              "cast_at_level": null,
-              "slot_casting_allowed": false
-            }
+            "casting_routes": [
+              {
+                "route_id": "ritual_only",
+                "kind": "ritual",
+                "use_limit": null,
+                "recharge": null,
+                "cast_at_level": null
+              }
+            ]
           }
         ],
         "fixed_spell_ids": [],
@@ -1315,12 +1324,6 @@
           "mode": "selected_list_class_spellcasting",
           "ability": null
         },
-        "casting": {
-          "use_limit": null,
-          "recharge": null,
-          "cast_at_level": null,
-          "slot_casting_allowed": false
-        },
         "sources": [
           {
             "source_id": "phb_2014_ritual_caster_p169",
@@ -1335,7 +1338,8 @@
         ],
         "notes": [
           "The two initial entries must be 1st-level ritual spells from one selected class list. They are held in the ritual book and are ritual-only through this feat."
-        ]
+        ],
+        "casting_routes": []
       }
     },
     {
@@ -1377,12 +1381,15 @@
               "requires_ritual_tag": null,
               "requires_attack_roll": null
             },
-            "casting": {
-              "use_limit": null,
-              "recharge": null,
-              "cast_at_level": null,
-              "slot_casting_allowed": false
-            }
+            "casting_routes": [
+              {
+                "route_id": "at_will",
+                "kind": "at_will",
+                "use_limit": null,
+                "recharge": null,
+                "cast_at_level": null
+              }
+            ]
           },
           {
             "group_id": "one_first_level_spell",
@@ -1403,18 +1410,28 @@
               "requires_ritual_tag": null,
               "requires_attack_roll": null
             },
-            "casting": {
-              "use_limit": {
-                "count": 1,
-                "scope": "per_spell"
+            "casting_routes": [
+              {
+                "route_id": "free_once_per_long_rest",
+                "kind": "limited_free_cast",
+                "use_limit": {
+                  "count": 1,
+                  "scope": "per_spell"
+                },
+                "recharge": {
+                  "kind": "long_rest",
+                  "pool": "per_spell"
+                },
+                "cast_at_level": null
               },
-              "recharge": {
-                "kind": "long_rest",
-                "pool": "per_spell"
-              },
-              "cast_at_level": null,
-              "slot_casting_allowed": true
-            }
+              {
+                "route_id": "spell_slot",
+                "kind": "spell_slot",
+                "use_limit": null,
+                "recharge": null,
+                "cast_at_level": null
+              }
+            ]
           }
         ],
         "fixed_spell_ids": [],
@@ -1438,12 +1455,6 @@
         "casting_ability": {
           "mode": "fixed",
           "ability": "Intelligence"
-        },
-        "casting": {
-          "use_limit": null,
-          "recharge": null,
-          "cast_at_level": null,
-          "slot_casting_allowed": false
         },
         "sources": [
           {
@@ -1469,7 +1480,8 @@
         ],
         "notes": [
           "Artificer is a supported 2014 class identifier but is outside SRD 5.1. This feature is an explicit non-SRD source-perimeter exception, not SRD-derived content."
-        ]
+        ],
+        "casting_routes": []
       }
     },
     {
@@ -1520,18 +1532,6 @@
           "mode": "fixed",
           "ability": "Charisma"
         },
-        "casting": {
-          "use_limit": {
-            "count": 1,
-            "scope": "per_spell"
-          },
-          "recharge": {
-            "kind": "long_rest",
-            "pool": "per_spell"
-          },
-          "cast_at_level": 2,
-          "slot_casting_allowed": false
-        },
         "sources": [
           {
             "source_id": "phb_2014_tiefling_infernal_legacy_p43",
@@ -1546,6 +1546,21 @@
         ],
         "notes": [
           "The character-level 3 unlock is not a class-level requirement. The spell is cast at 2nd level despite its base spell level being 1."
+        ],
+        "casting_routes": [
+          {
+            "route_id": "free_once_per_long_rest",
+            "kind": "limited_free_cast",
+            "use_limit": {
+              "count": 1,
+              "scope": "per_spell"
+            },
+            "recharge": {
+              "kind": "long_rest",
+              "pool": "per_spell"
+            },
+            "cast_at_level": 2
+          }
         ]
       }
     },
@@ -1838,13 +1853,7 @@
         "notes": [
           "Artificer is a supported 2014 class identifier but is outside SRD 5.1. This feature is an explicit non-SRD source-perimeter exception, not SRD-derived content."
         ],
-        "casting_routes": [],
-        "casting": {
-          "use_limit": null,
-          "recharge": null,
-          "cast_at_level": null,
-          "slot_casting_allowed": false
-        }
+        "casting_routes": []
       }
     },
     {
@@ -1936,13 +1945,7 @@
                 "recharge": null,
                 "cast_at_level": null
               }
-            ],
-            "casting": {
-              "use_limit": null,
-              "recharge": null,
-              "cast_at_level": null,
-              "slot_casting_allowed": false
-            }
+            ]
           }
         ],
         "fixed_spell_ids": [],
