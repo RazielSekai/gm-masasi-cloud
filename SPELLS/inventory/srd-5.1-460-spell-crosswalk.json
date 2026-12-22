@@ -20,7 +20,8 @@
     "pdf_sha256_reference": "20e84d9fc19faf33d68be61b89e7dc5cec0b7da7982f0b67fc2729912c3c98b1",
     "pdf_sha256_status": "externally_pinned_not_locally_recomputed",
     "class_spell_list_pages": "104-113",
-    "note": "The publisher PDF is the authority. Its raw bytes could not be downloaded into this runtime; a hash reference from an independent manifest is recorded transparently and is not claimed as locally recomputed."
+    "note": "The publisher PDF is the authority. Its raw bytes could not be downloaded into this runtime; a hash reference from an independent manifest is recorded transparently and is not claimed as locally recomputed.",
+    "attribution_document": "SPELLS/sources/srd-5.1/ATTRIBUTION.md"
   },
   "secondary_structured_reference": {
     "purpose": "Candidate index / programmatic structural aid only; not an authority for final class-list or spell-school values.",
