@@ -25,9 +25,9 @@ begin
   permit:=public.s02_authorize(code,gm,ma,act,body,'wis','perception','advantage');
   insert into public.dnd_messages(room_id,turn_no,player_id,kind,content)
     select id,turn_no,ma,'action',body from public.dnd_rooms where room_code=code;
-  perform pg_temp.fails(format('select public.s02_authorize_story_request(%L,%L,%L,%L,%L,%L,%L,%L)',code,'wrong-gm-key',ma,story_action,body,'wis','perception','advantage'));
-  story_permit:=public.s02_authorize_story_request(code,gm,ma,story_action,body,'wis','perception','advantage');
-  if public.s02_authorize_story_request(code,gm,ma,story_action,body,'wis','perception','advantage') is distinct from story_permit then raise exception 'Story-roll authorization retry created another permit'; end if;
+  perform pg_temp.fails(format('select public.s02_authorize_story_request(%L,%L,%L,%L,%L,%L,%L,%L,%L,%L)',code,'wrong-gm-key',ma,story_action,body,'wis','perception','advantage',15,'kontrol'));
+  story_permit:=public.s02_authorize_story_request(code,gm,ma,story_action,body,'wis','perception','advantage',15,'kontrol');
+  if public.s02_authorize_story_request(code,gm,ma,story_action,body,'wis','perception','advantage',15,'kontrol') is distinct from story_permit then raise exception 'Story-roll authorization retry created another permit'; end if;
   perform pg_temp.fails(format('select public.s02_reject_sheet(%L,%L,%L)',code,'wrong',ma));
   perform pg_temp.fails(format('select public.s02_roll_v2(%L,%L,%L)',code,permit,'changed'));
   perform set_config('request.jwt.claim.sub',b::text,true);
@@ -39,7 +39,22 @@ begin
   perform set_config('request.jwt.claim.sub',a::text,true);
   story_result:=public.s02_roll_story_request(code,story_action,'wis');
   if story_result->>'content' is distinct from body then raise exception 'Story-roll action text binding failed'; end if;
+  if story_result#>>'{result,ability}' is distinct from 'wis'
+     or story_result->>'target_number' is distinct from '15'
+     or story_result->>'roll_kind' is distinct from 'kontrol' then
+    raise exception 'Story-roll request target/ability metadata mismatch';
+  end if;
+  if (story_result->>'roll_message_content') is null
+     or not exists(select 1 from public.dnd_messages where s02_receipt_id=(story_result->>'receipt_id')::uuid and kind='roll') then
+    raise exception 'Story-roll result was not published to GM-visible messages';
+  end if;
+  if (select consumed_at is null from gm_s02.receipts where id=(story_result->>'receipt_id')::uuid) then
+    raise exception 'Story-roll receipt was not consumed';
+  end if;
   if public.s02_roll_story_request(code,story_action,'wis') is distinct from story_result then raise exception 'Story-roll retry changed result'; end if;
+  if (select count(*) from public.dnd_messages where s02_receipt_id=(story_result->>'receipt_id')::uuid)<>1 then
+    raise exception 'Story-roll retry created a duplicate visible roll';
+  end if;
   perform pg_temp.fails(format('select public.s02_roll_story_request(%L,%L,%L)',code,story_action,'cha'));
   result:=public.s02_roll_v2(code,permit,body); receipt:=(result->>'receipt_id')::uuid;
   if (result#>>'{result,modifier}')::integer<>6 or jsonb_array_length(result#>'{result,dice}')<>2 then
