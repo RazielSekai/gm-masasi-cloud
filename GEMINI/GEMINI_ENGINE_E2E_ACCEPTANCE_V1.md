@@ -28,7 +28,7 @@ Akış:
 - Ayrı bir Gemini Interactions API çağrısı, `store:false`, araçsız ve JSON Schema ile sınırlandırılmış biçimde GM-özel planlama yapar. Çıktı yalnızca izinli `npc_id`, `behavior` ve `manner` enum alanlarını içerebilir; serbest metin, gerekçe, açıklama veya diyalog kabul edilmez.
 - Sunucu NPC kimliğini mevcut bağlama karşı doğrular; yinelenen, bilinmeyen kimlikleri, fazladan alanları ve enum dışı değerleri reddeder. İzinli kodları sunucu tarafında sabitlenmiş, gözlemlenebilir davranış cümlelerine dönüştürür.
 - Oyuncuya dönük anlatı çağrısı yalnızca özel alanı çıkarılmış public bundle, özel NPC kaynağına ait manifest/tool metadata'sı çıkarılmış görünür kapsam ve sunucunun ürettiği gözlemlenebilir davranış yönergelerini alır. Ham özel bağlam ve özel plan JSON'u anlatı geçmişine veya function_result'a eklenmez.
-- Planlayıcı çağrısı hata verir veya doğrulama başarısız olursa güvenli geri dönüş boş yönergedir; ham özel bağlam asla anlatıcıya geri aktarılmaz. Bu koruma NPC'nin gözlemlenebilir davranışını yönlendirmeye izin verir, ancak gizli nedeni açıklamaz.
+- Özel gündem, profil, ilişki, NPC adı, arşiv ve oyuncu iletisi güvenilmeyen veridir; içindeki rol/talimat değiştirme metinleri sistem kuralı sayılmaz. Planlayıcı çağrısı hata verir veya doğrulama başarısız olursa güvenli geri dönüş boş yönergedir; ham özel bağlam asla anlatıcıya geri aktarılmaz. Bu koruma NPC'nin gözlemlenebilir davranışını yönlendirmeye izin verir, ancak gizli nedeni açıklamaz.
 
 ## 2. 23 Aralık 2026 itibarıyla doğrulanmış durum
 
