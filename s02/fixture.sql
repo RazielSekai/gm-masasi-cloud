@@ -129,7 +129,7 @@ CREATE OR REPLACE FUNCTION gm_private.get_snapshot_base_v1(p_room_code text, p_i
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public', 'gm_private'
-AS $function$;
+AS $function$
 DECLARE
   v_room public.dnd_rooms%ROWTYPE;
   v_players jsonb;
@@ -240,7 +240,7 @@ CREATE OR REPLACE FUNCTION gm_private.project_public_state_v1(p_memory jsonb)
  LANGUAGE plpgsql
  IMMUTABLE
  SET search_path TO 'pg_catalog'
-AS $function$;
+AS $function$
 DECLARE
   v_memory jsonb := CASE WHEN jsonb_typeof(p_memory) = 'object' THEN p_memory ELSE '{}'::jsonb END;
   v_quests jsonb := '[]'::jsonb;
@@ -414,7 +414,7 @@ CREATE OR REPLACE FUNCTION public.dnd_get_player_snapshot_v1(p_room_code text, p
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public', 'gm_private'
-AS $function$;
+AS $function$
 DECLARE
   v_snapshot jsonb;
   v_memory jsonb;
@@ -446,7 +446,7 @@ CREATE OR REPLACE FUNCTION public.dnd_get_journal_archive(p_room_code text, p_in
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public'
-AS $function$;
+AS $function$
 DECLARE
   v_result jsonb;
 BEGIN
@@ -485,7 +485,7 @@ CREATE OR REPLACE FUNCTION public.dnd_create_room(p_room_name text, p_player_nam
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public'
-AS $function$;
+AS $function$
 declare
   v_room_id uuid;
   v_player_id uuid;
@@ -527,7 +527,7 @@ CREATE OR REPLACE FUNCTION public.dnd_join_room(p_room_code text, p_invite_key t
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public'
-AS $function$;
+AS $function$
 declare
   v_room_id uuid;
   v_member_id uuid;
@@ -562,7 +562,7 @@ CREATE OR REPLACE FUNCTION public.dnd_submit_chat(p_room_code text, p_invite_key
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public'
-AS $function$;
+AS $function$
 declare
   v_room public.dnd_rooms%rowtype;
   v_content text := trim(coalesce(p_content, ''));
@@ -608,7 +608,7 @@ CREATE OR REPLACE FUNCTION public.dnd_submit_action(p_room_code text, p_invite_k
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public'
-AS $function$;
+AS $function$
 declare
   v_room public.dnd_rooms%rowtype;
   v_existing_id bigint;
