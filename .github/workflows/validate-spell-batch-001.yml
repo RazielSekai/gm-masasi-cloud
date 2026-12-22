@@ -9,6 +9,7 @@ on:
       - "SPELLS/inventory/**"
       - "SPELLS/tests/validate_spell_batch_001_*.py"
       - "SPELLS/tests/validate_spell_batch_008_*.py"
+      - "SPELLS/tests/validate_spell_batch_009_*.py"
       - "SPELLS/tests/validate_spell_batches_schema.py"
       - "SPELLS/tests/validate_srd51_crosswalk.py"
       - ".github/workflows/validate-spell-batch-001.yml"
@@ -33,6 +34,8 @@ jobs:
         run: python SPELLS/tests/validate_spell_batch_001_semantics.py
       - name: Validate Batch 008 level-1 canonical mechanics
         run: python SPELLS/tests/validate_spell_batch_008_level1.py
+      - name: Validate Batch 009 level-1 canonical mechanics and direct-access parity
+        run: python SPELLS/tests/validate_spell_batch_009_level1.py
       - name: Validate 2014 inventory backlog and Batch 005 audit findings
         run: python SPELLS/tests/validate_spell_inventory_audit_2026_12_22.py
       - name: Validate 72-spell level 1 access preflight filters
