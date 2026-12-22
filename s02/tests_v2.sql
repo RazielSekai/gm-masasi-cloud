@@ -5,7 +5,7 @@ begin
   begin execute q; exception when others then ok:=true; end;
   if not ok then raise exception 'Expected rejection: %',q; end if;
 end $$;
-do $$
+do $s02_test$
 declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); outsider uuid:=gen_random_uuid();
   x jsonb; y jsonb; z jsonb; code text; inv text; gm text; ma uuid; mb uuid;
   permit uuid; act uuid:=gen_random_uuid(); result jsonb; receipt uuid; body text:='Bilgelik kontrolü';
@@ -67,5 +67,5 @@ begin
     raise exception 'Legacy member was not bound to the claimant Auth identity';
   end if;
   perform pg_temp.fails(format('select public.s02_claim(%L,%L)',code,claim_token));
-end $;
+end $s02_test$;
 rollback;
