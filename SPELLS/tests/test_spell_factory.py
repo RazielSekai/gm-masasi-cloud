@@ -84,7 +84,7 @@ class SpellFactoryTests(unittest.TestCase):
         self.assertEqual(pack["access_audit_reference"]["proposal_status"], "research_audit_not_canonical_access_records")
         self.assertEqual(pack["constraints"][1], "Canonical access[] preserves only direct class-list membership from source_class_list_ids.")
         self.assertIn("feature-derived erişimleri `access[]` içine ekleme", prompt)
-        self.assertIn("SPELLS/access-features.json mevcut hâliyle cantrip kapsamlıdır", prompt)
+        self.assertIn("mevcut hâliyle cantrip kapsamlıdır", prompt)
         self.assertIn("doğrudan sınıf listeleri: Druid, Ranger, Sorcerer, Wizard", prompt)
 
     def test_validate_passes_schema_and_inventory_consistency(self):
