@@ -110,6 +110,38 @@ function safeJsonParse(text: string): unknown {
   }
 }
 
+async function readLimitedBody(request: Request, maxBytes: number): Promise<string> {
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new GatewayError(413, "BODY_TOO_LARGE", "Request body exceeds the allowed size.");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    throw new GatewayError(400, "BODY_INVALID_UTF8", "Request body must be valid UTF-8 JSON.");
+  }
+}
+
 function statusForFetchError(error: unknown): GatewayError {
   if (error instanceof DOMException && error.name === "TimeoutError") return new GatewayError(504, "UPSTREAM_TIMEOUT", "A context source did not respond within its time limit.");
   if (error instanceof Error && error.name === "AbortError") return new GatewayError(504, "UPSTREAM_TIMEOUT", "A context source did not respond within its time limit.");
@@ -154,7 +186,7 @@ export function createHandler(deps: HandlerDeps = {}) {
     if (!response.ok) throw new GatewayError(401, "AUTH_INVALID", "The supplied Supabase user session is invalid or expired.");
     const user = await response.json().catch(() => null);
     if (!user || typeof user.id !== "string") throw new GatewayError(401, "AUTH_INVALID", "The supplied Supabase user session could not be verified.");
-    if (user.is_anonymous === true) throw new GatewayError(403, "ANONYMOUS_USER_BLOCKED", "Anonymous Supabase sessions cannot access GM context.");
+    if (user.is_anonymous !== false) throw new GatewayError(403, "ANONYMOUS_USER_BLOCKED", "A verified non-anonymous Supabase user is required for GM context.");
     return { id: user.id };
   }
 
@@ -247,8 +279,10 @@ export function createHandler(deps: HandlerDeps = {}) {
     if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
       return errorResponse(new GatewayError(415, "JSON_REQUIRED", "Content-Type must be application/json."), headers);
     }
-    const declaredLength = Number(request.headers.get("content-length") ?? 0);
-    if (declaredLength > MAX_BODY_BYTES) return errorResponse(new GatewayError(413, "BODY_TOO_LARGE", "Request body exceeds the allowed size."), headers);
+    const declaredLength = request.headers.get("content-length");
+    if (declaredLength !== null && (!/^\\d+$/.test(declaredLength) || Number(declaredLength) > MAX_BODY_BYTES)) {
+      return errorResponse(new GatewayError(413, "BODY_TOO_LARGE", "Request body exceeds the allowed size."), headers);
+    }
 
     const supabaseUrl = (env("SUPABASE_URL") ?? "").replace(/\/+$/, "");
     const apiKey = env("SUPABASE_ANON_KEY") ?? env("SUPABASE_PUBLISHABLE_KEY") ?? "";
@@ -257,12 +291,12 @@ export function createHandler(deps: HandlerDeps = {}) {
     const authHeader = request.headers.get("Authorization");
     let bodyText = "";
     try {
-      bodyText = await request.text();
-    } catch {
-      return errorResponse(new GatewayError(400, "BODY_UNREADABLE", "Request body could not be read."), headers);
-    }
-    if (new TextEncoder().encode(bodyText).byteLength > MAX_BODY_BYTES) {
-      return errorResponse(new GatewayError(413, "BODY_TOO_LARGE", "Request body exceeds the allowed size."), headers);
+      bodyText = await readLimitedBody(request, MAX_BODY_BYTES);
+    } catch (error) {
+      const typed = error instanceof GatewayError
+        ? error
+        : new GatewayError(400, "BODY_UNREADABLE", "Request body could not be read.");
+      return errorResponse(typed, headers);
     }
     const input = safeJsonParse(bodyText);
     if (input === null) return errorResponse(new GatewayError(400, "INVALID_JSON", "Request body must be valid JSON."), headers);
