@@ -67,8 +67,9 @@ jobs:
           supabase status --workdir "$RUNNER_TEMP/s02-local" -o env > "$RUNNER_TEMP/s02-status"
           . "$RUNNER_TEMP/s02-status"
           echo "::add-mask::$ANON_KEY"
+          echo "::add-mask::$SERVICE_ROLE_KEY"
           cd "$GITHUB_WORKSPACE"
-          export LOCAL_API_URL="$API_URL" LOCAL_ANON_KEY="$ANON_KEY"
+          export LOCAL_API_URL="$API_URL" LOCAL_ANON_KEY="$ANON_KEY" LOCAL_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY"
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f s02/fixture.sql
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f s02/supabase/migrations/20261222003924_s02_identity.sql
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f s02/supabase/migrations/20261222010458_s02_approval_receipts.sql
