@@ -58,6 +58,19 @@ async function identity(page){
     await pp.reload();await pp.waitForFunction(()=>!!document.querySelector('#s02-panel'));
     assert.equal(await identity(pp),playerId);
     const playerSession=await pp.evaluate(()=>JSON.parse(localStorage.getItem('gm_masasi_session_v1')));
+
+    stage='second player join';
+    const playerB=await context(), p2=await playerB.newPage();observedPages.push(p2);await p2.goto(file);
+    await p2.locator('#joinForm [name=code]').fill(room.code);
+    await p2.locator('#joinForm [name=invite]').fill(room.inviteKey);
+    await p2.locator('#joinForm [name=name]').fill('Player B');
+    await p2.locator('#joinForm button[type=submit]').click();
+    await p2.waitForFunction(()=>!!localStorage.getItem('gm_masasi_session_v1'),null,{timeout:30000});
+    const playerBId=await identity(p2);assert.ok(playerBId);assert.notEqual(playerBId,playerId);
+    const playerBSession=await p2.evaluate(()=>JSON.parse(localStorage.getItem('gm_masasi_session_v1')));
+    await p2.reload();await p2.waitForFunction(()=>!!document.querySelector('#s02-panel'));
+    assert.equal(await identity(p2),playerBId);
+
     stage='player publication isolation';
     await pp.locator('#s02-panel > summary').click();
     assert.equal(await pp.locator('#s02-publish').isVisible(),false);
@@ -94,6 +107,14 @@ async function identity(page){
       return (data.messages||[]).some(row=>(row.content||'').includes(message));
     },{api,key,message:ownerMessage});
     assert.equal(playerCanReadOwnerMessage,true);
+    const playerBCanReadOwnerMessage=await p2.evaluate(async({api,key,message})=>{
+      const db=window.supabase.createClient(api,key);
+      const s=JSON.parse(localStorage.getItem('gm_masasi_session_v1'));
+      const {data,error}=await db.rpc('s02_snapshot',{p_code:s.code,p_invite:s.inviteKey});
+      if(error)throw Error(error.message);
+      return (data.messages||[]).some(row=>(row.content||'').includes(message));
+    },{api,key,message:ownerMessage});
+    assert.equal(playerBCanReadOwnerMessage,false);
 
     stage='seed character';
     // Seed a character through the same authenticated RPC used by the HTML.
