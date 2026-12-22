@@ -107,7 +107,7 @@
     "ranger_additional": "Ranger subclass additional spells do not count against spells known.",
     "divine_soul": "Cleric-list learn/replace spells become Sorcerer spells; one chosen-affinity bonus spell is extra.",
     "ritual": "Bard must know; Cleric/Druid must prepare; Wizard must have in spellbook; Warlock uses Book of Ancient Secrets.",
-    "wizard": "Spellbook entry separate from prepared; initial six and two per later Wizard level, plus copying.",
+    "wizard": "Spellbook entry is separate from preparation. A spell in the spellbook counts against the preparation limit only when prepared; ritual-tagged spells can be cast as rituals from the book without preparation.",
     "touched_feats": "Fey/Shadow Touched use school-only selection; no class-list restriction added.",
     "identity": "Owner, selected source list, result spell class and spellcasting ability are separate; unknowns remain unresolved."
   },
@@ -5949,7 +5949,7 @@
           "access_behavior": "spellbook_entry",
           "accounting": {
             "counts_toward_known_limit": false,
-            "counts_toward_prepared_limit": false,
+            "counts_toward_prepared_limit": "only_when_prepared",
             "spellbook_entry": true,
             "ritual_casting": false,
             "ritual_condition": null
@@ -6928,7 +6928,7 @@
           "access_behavior": "spellbook_entry",
           "accounting": {
             "counts_toward_known_limit": false,
-            "counts_toward_prepared_limit": false,
+            "counts_toward_prepared_limit": "only_when_prepared",
             "spellbook_entry": true,
             "ritual_casting": true,
             "ritual_condition": "spellbook_entry_not_prepared"
@@ -11776,7 +11776,7 @@
           "access_behavior": "spellbook_entry",
           "accounting": {
             "counts_toward_known_limit": false,
-            "counts_toward_prepared_limit": false,
+            "counts_toward_prepared_limit": "only_when_prepared",
             "spellbook_entry": true,
             "ritual_casting": false,
             "ritual_condition": null
@@ -12875,7 +12875,7 @@
           "access_behavior": "spellbook_entry",
           "accounting": {
             "counts_toward_known_limit": false,
-            "counts_toward_prepared_limit": false,
+            "counts_toward_prepared_limit": "only_when_prepared",
             "spellbook_entry": true,
             "ritual_casting": false,
             "ritual_condition": null
@@ -13851,7 +13851,7 @@
           "access_behavior": "spellbook_entry",
           "accounting": {
             "counts_toward_known_limit": false,
-            "counts_toward_prepared_limit": false,
+            "counts_toward_prepared_limit": "only_when_prepared",
             "spellbook_entry": true,
             "ritual_casting": false,
             "ritual_condition": null
@@ -16175,7 +16175,7 @@
           "access_behavior": "spellbook_entry",
           "accounting": {
             "counts_toward_known_limit": false,
-            "counts_toward_prepared_limit": false,
+            "counts_toward_prepared_limit": "only_when_prepared",
             "spellbook_entry": true,
             "ritual_casting": false,
             "ritual_condition": null
@@ -17229,7 +17229,7 @@
           "access_behavior": "spellbook_entry",
           "accounting": {
             "counts_toward_known_limit": false,
-            "counts_toward_prepared_limit": false,
+            "counts_toward_prepared_limit": "only_when_prepared",
             "spellbook_entry": true,
             "ritual_casting": false,
             "ritual_condition": null
@@ -18100,7 +18100,7 @@
           "access_behavior": "spellbook_entry",
           "accounting": {
             "counts_toward_known_limit": false,
-            "counts_toward_prepared_limit": false,
+            "counts_toward_prepared_limit": "only_when_prepared",
             "spellbook_entry": true,
             "ritual_casting": false,
             "ritual_condition": null
@@ -20615,7 +20615,7 @@
           "access_behavior": "spellbook_entry",
           "accounting": {
             "counts_toward_known_limit": false,
-            "counts_toward_prepared_limit": false,
+            "counts_toward_prepared_limit": "only_when_prepared",
             "spellbook_entry": true,
             "ritual_casting": true,
             "ritual_condition": "spellbook_entry_not_prepared"
@@ -24493,7 +24493,7 @@
           "access_behavior": "spellbook_entry",
           "accounting": {
             "counts_toward_known_limit": false,
-            "counts_toward_prepared_limit": false,
+            "counts_toward_prepared_limit": "only_when_prepared",
             "spellbook_entry": true,
             "ritual_casting": true,
             "ritual_condition": "spellbook_entry_not_prepared"
@@ -27084,7 +27084,7 @@
           "access_behavior": "spellbook_entry",
           "accounting": {
             "counts_toward_known_limit": false,
-            "counts_toward_prepared_limit": false,
+            "counts_toward_prepared_limit": "only_when_prepared",
             "spellbook_entry": true,
             "ritual_casting": false,
             "ritual_condition": null
@@ -29440,7 +29440,7 @@
           "access_behavior": "spellbook_entry",
           "accounting": {
             "counts_toward_known_limit": false,
-            "counts_toward_prepared_limit": false,
+            "counts_toward_prepared_limit": "only_when_prepared",
             "spellbook_entry": true,
             "ritual_casting": false,
             "ritual_condition": null
@@ -31112,7 +31112,7 @@
           "access_behavior": "spellbook_entry",
           "accounting": {
             "counts_toward_known_limit": false,
-            "counts_toward_prepared_limit": false,
+            "counts_toward_prepared_limit": "only_when_prepared",
             "spellbook_entry": true,
             "ritual_casting": false,
             "ritual_condition": null
@@ -32888,7 +32888,7 @@
           "access_behavior": "spellbook_entry",
           "accounting": {
             "counts_toward_known_limit": false,
-            "counts_toward_prepared_limit": false,
+            "counts_toward_prepared_limit": "only_when_prepared",
             "spellbook_entry": true,
             "ritual_casting": false,
             "ritual_condition": null
@@ -34265,7 +34265,7 @@
           "access_behavior": "spellbook_entry",
           "accounting": {
             "counts_toward_known_limit": false,
-            "counts_toward_prepared_limit": false,
+            "counts_toward_prepared_limit": "only_when_prepared",
             "spellbook_entry": true,
             "ritual_casting": false,
             "ritual_condition": null
@@ -35160,7 +35160,7 @@
           "access_behavior": "spellbook_entry",
           "accounting": {
             "counts_toward_known_limit": false,
-            "counts_toward_prepared_limit": false,
+            "counts_toward_prepared_limit": "only_when_prepared",
             "spellbook_entry": true,
             "ritual_casting": true,
             "ritual_condition": "spellbook_entry_not_prepared"
@@ -36290,7 +36290,7 @@
           "access_behavior": "spellbook_entry",
           "accounting": {
             "counts_toward_known_limit": false,
-            "counts_toward_prepared_limit": false,
+            "counts_toward_prepared_limit": "only_when_prepared",
             "spellbook_entry": true,
             "ritual_casting": false,
             "ritual_condition": null
@@ -37616,7 +37616,7 @@
           "access_behavior": "spellbook_entry",
           "accounting": {
             "counts_toward_known_limit": false,
-            "counts_toward_prepared_limit": false,
+            "counts_toward_prepared_limit": "only_when_prepared",
             "spellbook_entry": true,
             "ritual_casting": false,
             "ritual_condition": null
@@ -42028,7 +42028,7 @@
           "access_behavior": "spellbook_entry",
           "accounting": {
             "counts_toward_known_limit": false,
-            "counts_toward_prepared_limit": false,
+            "counts_toward_prepared_limit": "only_when_prepared",
             "spellbook_entry": true,
             "ritual_casting": false,
             "ritual_condition": null
@@ -42900,7 +42900,7 @@
           "access_behavior": "spellbook_entry",
           "accounting": {
             "counts_toward_known_limit": false,
-            "counts_toward_prepared_limit": false,
+            "counts_toward_prepared_limit": "only_when_prepared",
             "spellbook_entry": true,
             "ritual_casting": true,
             "ritual_condition": "spellbook_entry_not_prepared"
@@ -44308,7 +44308,7 @@
           "access_behavior": "spellbook_entry",
           "accounting": {
             "counts_toward_known_limit": false,
-            "counts_toward_prepared_limit": false,
+            "counts_toward_prepared_limit": "only_when_prepared",
             "spellbook_entry": true,
             "ritual_casting": true,
             "ritual_condition": "spellbook_entry_not_prepared"
@@ -46259,7 +46259,7 @@
           "access_behavior": "spellbook_entry",
           "accounting": {
             "counts_toward_known_limit": false,
-            "counts_toward_prepared_limit": false,
+            "counts_toward_prepared_limit": "only_when_prepared",
             "spellbook_entry": true,
             "ritual_casting": false,
             "ritual_condition": null
@@ -47399,7 +47399,7 @@
           "access_behavior": "spellbook_entry",
           "accounting": {
             "counts_toward_known_limit": false,
-            "counts_toward_prepared_limit": false,
+            "counts_toward_prepared_limit": "only_when_prepared",
             "spellbook_entry": true,
             "ritual_casting": false,
             "ritual_condition": null
@@ -48287,7 +48287,7 @@
           "access_behavior": "spellbook_entry",
           "accounting": {
             "counts_toward_known_limit": false,
-            "counts_toward_prepared_limit": false,
+            "counts_toward_prepared_limit": "only_when_prepared",
             "spellbook_entry": true,
             "ritual_casting": false,
             "ritual_condition": null
@@ -49158,7 +49158,7 @@
           "access_behavior": "spellbook_entry",
           "accounting": {
             "counts_toward_known_limit": false,
-            "counts_toward_prepared_limit": false,
+            "counts_toward_prepared_limit": "only_when_prepared",
             "spellbook_entry": true,
             "ritual_casting": false,
             "ritual_condition": null
@@ -50269,7 +50269,7 @@
           "access_behavior": "spellbook_entry",
           "accounting": {
             "counts_toward_known_limit": false,
-            "counts_toward_prepared_limit": false,
+            "counts_toward_prepared_limit": "only_when_prepared",
             "spellbook_entry": true,
             "ritual_casting": false,
             "ritual_condition": null
@@ -52345,7 +52345,7 @@
           "access_behavior": "spellbook_entry",
           "accounting": {
             "counts_toward_known_limit": false,
-            "counts_toward_prepared_limit": false,
+            "counts_toward_prepared_limit": "only_when_prepared",
             "spellbook_entry": true,
             "ritual_casting": false,
             "ritual_condition": null
@@ -54510,7 +54510,7 @@
           "access_behavior": "spellbook_entry",
           "accounting": {
             "counts_toward_known_limit": false,
-            "counts_toward_prepared_limit": false,
+            "counts_toward_prepared_limit": "only_when_prepared",
             "spellbook_entry": true,
             "ritual_casting": false,
             "ritual_condition": null
@@ -56232,7 +56232,7 @@
           "access_behavior": "spellbook_entry",
           "accounting": {
             "counts_toward_known_limit": false,
-            "counts_toward_prepared_limit": false,
+            "counts_toward_prepared_limit": "only_when_prepared",
             "spellbook_entry": true,
             "ritual_casting": false,
             "ritual_condition": null
@@ -57289,7 +57289,7 @@
           "access_behavior": "spellbook_entry",
           "accounting": {
             "counts_toward_known_limit": false,
-            "counts_toward_prepared_limit": false,
+            "counts_toward_prepared_limit": "only_when_prepared",
             "spellbook_entry": true,
             "ritual_casting": false,
             "ritual_condition": null
@@ -58493,7 +58493,7 @@
           "access_behavior": "spellbook_entry",
           "accounting": {
             "counts_toward_known_limit": false,
-            "counts_toward_prepared_limit": false,
+            "counts_toward_prepared_limit": "only_when_prepared",
             "spellbook_entry": true,
             "ritual_casting": false,
             "ritual_condition": null
@@ -60363,7 +60363,7 @@
           "access_behavior": "spellbook_entry",
           "accounting": {
             "counts_toward_known_limit": false,
-            "counts_toward_prepared_limit": false,
+            "counts_toward_prepared_limit": "only_when_prepared",
             "spellbook_entry": true,
             "ritual_casting": false,
             "ritual_condition": null
@@ -61239,7 +61239,7 @@
           "access_behavior": "spellbook_entry",
           "accounting": {
             "counts_toward_known_limit": false,
-            "counts_toward_prepared_limit": false,
+            "counts_toward_prepared_limit": "only_when_prepared",
             "spellbook_entry": true,
             "ritual_casting": true,
             "ritual_condition": "spellbook_entry_not_prepared"
@@ -62629,7 +62629,7 @@
           "access_behavior": "spellbook_entry",
           "accounting": {
             "counts_toward_known_limit": false,
-            "counts_toward_prepared_limit": false,
+            "counts_toward_prepared_limit": "only_when_prepared",
             "spellbook_entry": true,
             "ritual_casting": false,
             "ritual_condition": null
@@ -63661,7 +63661,7 @@
           "access_behavior": "spellbook_entry",
           "accounting": {
             "counts_toward_known_limit": false,
-            "counts_toward_prepared_limit": false,
+            "counts_toward_prepared_limit": "only_when_prepared",
             "spellbook_entry": true,
             "ritual_casting": true,
             "ritual_condition": "spellbook_entry_not_prepared"
@@ -64718,7 +64718,7 @@
           "access_behavior": "spellbook_entry",
           "accounting": {
             "counts_toward_known_limit": false,
-            "counts_toward_prepared_limit": false,
+            "counts_toward_prepared_limit": "only_when_prepared",
             "spellbook_entry": true,
             "ritual_casting": false,
             "ritual_condition": null

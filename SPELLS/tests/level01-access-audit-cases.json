@@ -18,15 +18,15 @@
       "expected": "pass"
     },
     {
-      "id": "warlock_list_expansion",
+      "id": "warlock_expansion_semantics",
       "expected": "pass"
     },
     {
-      "id": "divine_soul_affinity_choice",
+      "id": "divine_soul_affinity_one_choice",
       "expected": "pass"
     },
     {
-      "id": "artificer_separate_routes",
+      "id": "artificer_free_and_slot_route",
       "expected": "pass"
     },
     {
@@ -42,62 +42,90 @@
       "expected": "pass"
     },
     {
-      "id": "ritual_book_ritual_spell_only",
+      "id": "ritual_tagged_spell_only",
       "expected": "pass"
     }
   ],
   "negative_cases": [
     {
       "id": "duplicate_spell",
-      "mutation": "duplicate_spell"
+      "mutation": "duplicate_spell",
+      "expected": "reject"
     },
     {
       "id": "missing_spell",
-      "mutation": "remove_spell"
+      "mutation": "remove_spell",
+      "expected": "reject"
     },
     {
       "id": "duplicate_access",
-      "mutation": "duplicate_access"
+      "mutation": "duplicate_access",
+      "expected": "reject"
     },
     {
-      "id": "no_source_page",
-      "mutation": "remove_source_page"
+      "id": "missing_source_page",
+      "mutation": "remove_source_page",
+      "expected": "reject"
     },
     {
-      "id": "hint_no_status",
-      "mutation": "remove_hint_outcome"
+      "id": "hint_without_outcome",
+      "mutation": "remove_hint_outcome",
+      "expected": "reject"
     },
     {
-      "id": "domain_wrong_identity",
-      "mutation": "domain_identity"
+      "id": "domain_identity_mismatch",
+      "mutation": "domain_identity",
+      "expected": "reject"
     },
     {
-      "id": "paladin_level_1",
-      "mutation": "paladin_class_level"
+      "id": "paladin_casting_at_class_one",
+      "mutation": "paladin_class_level",
+      "expected": "reject"
     },
     {
-      "id": "ritual_route_nonritual",
-      "mutation": "nonritual_book_route"
+      "id": "ritual_book_nonritual_spell",
+      "mutation": "nonritual_book_route",
+      "expected": "reject"
     },
     {
-      "id": "warlock_auto_learned",
-      "mutation": "warlock_auto_learn"
+      "id": "warlock_expansion_auto_learn",
+      "mutation": "warlock_auto_learn",
+      "expected": "reject"
     },
     {
-      "id": "ek_filter_removed",
-      "mutation": "ek_school_filter"
+      "id": "ek_school_filter_removed",
+      "mutation": "ek_school_filter",
+      "expected": "reject"
     },
     {
       "id": "fey_list_requirement_invented",
-      "mutation": "fey_list_constraint"
+      "mutation": "fey_list_constraint",
+      "expected": "reject"
     },
     {
-      "id": "artificer_identity_guessed",
-      "mutation": "artificer_identity"
+      "id": "artificer_identity_guess",
+      "mutation": "artificer_identity",
+      "expected": "reject"
     },
     {
-      "id": "slot_route_with_free_cap",
-      "mutation": "slot_route_limited"
+      "id": "spell_slot_free_counter_inheritance",
+      "mutation": "slot_route_limited",
+      "expected": "reject"
+    },
+    {
+      "id": "duplicate_group_id",
+      "mutation": "duplicate_group_id",
+      "expected": "reject"
+    },
+    {
+      "id": "selection_count_sum_mismatch",
+      "mutation": "selection_count_sum",
+      "expected": "reject"
+    },
+    {
+      "id": "owner_acquisition_class_mismatch",
+      "mutation": "owner_class_mismatch",
+      "expected": "reject"
     }
   ]
 }
