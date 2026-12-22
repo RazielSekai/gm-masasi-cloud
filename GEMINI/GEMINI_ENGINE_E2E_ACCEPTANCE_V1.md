@@ -20,7 +20,15 @@ Akış:
 8. Yazma yapan bir motor çalıştıysa orchestrator yetkili snapshot'ı yeniden okur. Modelin tahmini değil, bu read-back sonucu sonraki anlatı adımına verilir.
 9. Son GM anlatısı ve önerilen GM_UPDATE_V4 değişikliği ayrı ayrı doğrulanır. V4 yazımı idempotent receipt ve revision kurallarından geçer.
 
-**Asla yapılmayacaklar:** Gemini'ye service-role veya gm_key vermek; modelin kendi zar/hasar/HP/AC hesabını otorite kabul etmek; modelin keyfi RPC adı seçmesine izin vermek; aynı tool çağrısını tekrar işleyip ikinci kez ödül/hasar/para uygulamak; yazma sonrası DB read-back yapmadan başarı anlatmak.
+**Asla yapılmayacaklar:** Gemini'ye service-role veya gm_key vermek; modelin kendi zar/hasar/HP/AC hesabını otorite kabul etmek; modelin keyfi RPC adı seçmesine izin vermek; aynı tool çağrısını tekrar işleyip ikinci kez ödül/hasar/para uygulamak; yazma sonrası DB read-back yapmadan başarı anlatmak; GM-özel NPC girdisini oyuncuya dönük anlatı geçmişine, function_result'a veya yanıta eklemek.
+
+### GM-özel NPC planlaması ile oyuncuya açık anlatının ayrımı
+
+- Gateway, NPC'nin `private_agenda`, `known_fact_refs`, `unaware_fact_refs` ve ilişki durumunu GM-özel bağlam olarak döndürebilir. Orchestrator bunu yalnızca sunucu belleğinde tutar.
+- Ayrı bir Gemini Interactions API çağrısı, `store:false`, araçsız ve JSON Schema ile sınırlandırılmış biçimde GM-özel planlama yapar. Çıktı yalnızca izinli `npc_id`, `behavior` ve `manner` enum alanlarını içerebilir; serbest metin, gerekçe, açıklama veya diyalog kabul edilmez.
+- Sunucu NPC kimliğini mevcut bağlama karşı doğrular; yinelenen, bilinmeyen kimlikleri, fazladan alanları ve enum dışı değerleri reddeder. İzinli kodları sunucu tarafında sabitlenmiş, gözlemlenebilir davranış cümlelerine dönüştürür.
+- Oyuncuya dönük anlatı çağrısı yalnızca özel alanı çıkarılmış public bundle, özel NPC kaynağına ait manifest/tool metadata'sı çıkarılmış görünür kapsam ve sunucunun ürettiği gözlemlenebilir davranış yönergelerini alır. Ham özel bağlam ve özel plan JSON'u anlatı geçmişine veya function_result'a eklenmez.
+- Planlayıcı çağrısı hata verir veya doğrulama başarısız olursa güvenli geri dönüş boş yönergedir; ham özel bağlam asla anlatıcıya geri aktarılmaz. Bu koruma NPC'nin gözlemlenebilir davranışını yönlendirmeye izin verir, ancak gizli nedeni açıklamaz.
 
 ## 2. 23 Aralık 2026 itibarıyla doğrulanmış durum
 
@@ -28,7 +36,7 @@ Akış:
 |---|---|---|
 | Gemini API adaptörü (PR #21) | Sabit GEMINI_OK istemi gönderiyor. Function declaration, function-call döngüsü ve tool result geri beslemesi yok. Gerçek Google API çağrısı henüz yapılmadı. | Bağlantı katmanı taslak; oyun otomasyonu değil. |
 | GM Context Gateway (PR #23) | GM hafızası, özel NPC bağlamı ve arşiv arama için salt-okunur yönlendirici. Gemini çağırmıyor. Dört kayıtlı okuma yolu: zorunlu GM memory + 3 ek araç. | Context motoru kodu var; Gemini ile bağlı değil. |
-| Gemini ↔ Gateway Orchestrator (PR #24) | Interactions API üzerinde stateless `store:false` function-call döngüsü var. Sadece PR #23 Gateway’inin dört salt-okunur araç yolunu çağırıyor; function-call kimliğini eşleştiriyor, tekrarlanan çağrıyı yeniden çalıştırmıyor ve tur/çağrı sınırı uyguluyor. | Kod ve sahte sağlayıcı sözleşme testleri hazır; gerçek Gemini API çağrısı ve gerçek DB üstünden uçtan uca test henüz yapılmadı. |
+| Gemini ↔ Gateway Orchestrator (PR #24) | Interactions API üzerinde stateless `store:false` function-call döngüsü var. Dört salt-okunur Gateway yolunu çağırıyor. GM-özel NPC planlama ayrı, araçsız ve şema doğrulamalı çağrıda; oyuncu anlatısına yalnızca sunucunun ürettiği gözlemlenebilir cue'lar geçiyor. | Sahte sağlayıcı/privacy regresyon testleri CI'da geçiyor. Önceki gerçek Gemini + izole Gateway okuma testi geçti; iki aşamalı özel planlayıcı sürümünün izole projeye dağıtım ve gerçek model testi henüz yapılmadı. |
 | Gateway NPC read RPC | dnd_get_narrative_context_read_v1 ikinci test migration'ında tanımlı. Boş PostgreSQL 17 veritabanında bootstrap + Gateway migration + sentetik seed ile read-only kabul testleri geçti. | SQL davranışı, GM anahtarı kontrolü, oda/NPC izolasyonu ve yan etkisiz okuma CI'da doğrulandı; gerçek Supabase test projesine henüz uygulanmadı. |
 | Supabase Edge Functions | PR #23/#24 kodu CI'da test edildi; bağlı test projesinde bu iki function henüz deploy edilmedi. | Gerçek HTTP uçları ve Gemini sağlayıcısı bağlantısı henüz doğrulanmadı. |
 | Supabase migration | PR #24 test dalında iki sıralı migration var: 20261222190000_gm_gemini_test_readonly_bootstrap ve 20261222200000_gm_context_readonly_v1. İkisi boş PostgreSQL 17 CI veritabanında baştan sona başarıyla uygulandı. | CI geçişi gerçek Supabase kurulumunun yerine geçmez; kullanıcının izole Free projesinde migration hâlâ uygulanmadı. Bootstrap tam GM Masası şeması değil, test-only read-only uyumluluk katmanıdır. |
@@ -63,7 +71,7 @@ Model yalnızca işlevsel adapter'ı, şeması, yetkisi ve testi hazır araçlar
 
 ## 4. Gemini API protokolü
 
-Orchestrator, yeni ajan geliştirmeleri için Google'ın önerdiği Interactions API REST akışını kullanır: `POST /v1beta/interactions`, `tools[]` içinde `type:function`, `function_call` step'lerinden gelen `id/name/arguments`, ardından `function_result` içinde eşleşen `call_id/name/result`. `store:false` stateless modu kullanılır; her turda başlangıç `user_input`, önceki model step'leri ve önceki function_result step'leri aynen yeniden gönderilir. Tekrar dönen `function_call.id` ikinci kez çalıştırılmaz. Bu akış GenerateContent `contents` rol protokolünden ayrıdır.
+Orchestrator, Google Gemini Interactions API REST akışını kullanır: `POST /v1beta/interactions`, `tools[]` içinde `type:function`, `function_call` step'lerinden gelen `id/name/arguments`, ardından `function_result` içinde eşleşen `call_id/name/result`. `store:false` stateless modu kullanılır; her turda başlangıç `user_input`, önceki model step'leri ve önceki function_result step'leri aynen yeniden gönderilir. Tekrar dönen `function_call.id` ikinci kez çalıştırılmaz. GM-özel NPC planlayıcısı aynı endpoint'i araçsız çağırır ve REST `response_format[]` içindeki `type=text`, `mime_type=application/json`, `schema` ile yalnızca sabit yapılandırılmış çıktı alır. Bu akış GenerateContent `contents` rol protokolünden ayrıdır.
 
 ## 5. Gerçek kabul testi — iki yönlü kanıt
 
@@ -84,6 +92,9 @@ Zorunlu testler:
 - Paralel çağrı yalnızca birbirinden bağımsız salt-okunur araçlara izinlidir; state write'ları sıralı çalışır.
 - Çağrı sayısı, zaman, giriş/çıkış token bütçesi ve payload boyutu sınırlıdır.
 - Loglarda gm_key, JWT, Gemini API key, gizli NPC gündemi veya özel oyuncu bilgisi bulunmaz.
+- GM-özel agenda canary'si ayrı planlayıcı isteğinde bulunur; oyuncu anlatı isteği, stateless history, function_result, public tool metadata ve final yanıtta hiçbir biçimde bulunmaz.
+- Planlayıcı yalnızca izinli enum ve mevcut NPC kimliği döndürebilir; keyfi metin, bilinmeyen NPC ve ilave alan içeren planın tamamı reddedilir.
+- Özel planlayıcı hata/bozuk yanıt durumunda oyuncu anlatısına özel bağlam geri düşmez; sonuç sıfır gözlemlenebilir yönergedir.
 
 ### B. Gerçek Gemini + salt-okunur Gateway testi
 
