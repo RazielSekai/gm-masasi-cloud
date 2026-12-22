@@ -11,6 +11,7 @@ declare
   ua uuid:=gen_random_uuid();
   ub uuid:=gen_random_uuid();
   outsider uuid:=gen_random_uuid();
+  gm_user uuid:=gen_random_uuid();
   room jsonb;
   joined jsonb;
   code text;
@@ -37,7 +38,7 @@ declare
   v_gm jsonb;
   v_control jsonb;
 begin
-  insert into auth.users(id) values(ua),(ub),(outsider);
+  insert into auth.users(id) values(ua),(ub),(outsider),(gm_user);
 
   perform set_config('request.jwt.claim.sub',ua::text,true);
   room:=public.s02_create_room('Visibility fixture','Player A');
@@ -132,8 +133,11 @@ begin
   perform public.dnd_save_character_v4(code,invite,pa,'{"name":"Player A","level":1,"abilityScores":{"wis":14},"privateMarker":"PLAYER_A_CHARACTER_SECRET"}'::jsonb);
   perform public.dnd_save_character_v4(code,invite,pb,'{"name":"Player B","level":1,"abilityScores":{"wis":15},"privateMarker":"PLAYER_B_CHARACTER_SECRET"}'::jsonb);
 
+  -- GM operations use a distinct fourth Auth identity, not either player.
+  perform set_config('request.jwt.claim.sub',gm_user::text,true);
   -- Explicitly publish a distinct world summary. Raw world_state remains private.
   perform public.s02_publish_world_state(code,gm_key,'PUBLIC_WORLD_SUMMARY');
+  perform pg_temp.fails(format('select public.s02_publish_world_state(%L,%L,%L)',code,'wrong-gm-key','UNAUTHORIZED_WORLD_SUMMARY'));
 
   perform set_config('request.jwt.claim.sub',ua::text,true);
   v_a:=public.s02_snapshot(code,invite);
@@ -203,8 +207,8 @@ begin
   if position('REACTION_FOR_B' in v_a_again::text)>0 then
     raise exception 'PLAYER_A_CAN_READ_PLAYER_B_REACTION';
   end if;
-  if position('REACTION_FOR_B' in v_a_again::text)>0 then
-    raise exception 'PLAYER_A_REACTION_FILTER_FAILED';
+  if position('REACTION_FOR_A' in v_a_again::text)>0 then
+    raise exception 'PLAYER_A_STALE_REACTION_WINDOW';
   end if;
   perform set_config('request.jwt.claim.sub',ub::text,true);
   v_b_again:=public.s02_snapshot(code,invite);
@@ -217,8 +221,8 @@ begin
   perform pg_temp.fails(format('select public.s02_snapshot(%L,%L)',code,invite));
   perform pg_temp.fails(format('select public.s02_journal(%L,%L,%L)',code,invite,msg_public::text));
 
-  -- A GM can still retrieve the complete room-facing snapshot with a valid GM key.
-  perform set_config('request.jwt.claim.sub',ua::text,true);
+  -- A separate GM Auth session can still retrieve the complete room-facing snapshot.
+  perform set_config('request.jwt.claim.sub',gm_user::text,true);
   v_gm:=public.s02_gm_snapshot(code,gm_key);
   if position('PLAYER_B_CHARACTER_SECRET' in v_gm::text)=0
      or position('RAW_WORLD_STATE_SECRET' in v_gm::text)=0 then
