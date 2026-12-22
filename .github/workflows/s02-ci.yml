@@ -73,6 +73,7 @@ jobs:
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f s02/supabase/migrations/20261222003924_s02_identity.sql
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f s02/supabase/migrations/20261222010458_s02_approval_receipts.sql
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f s02/supabase/migrations/20261222033000_s02_player_visibility_v1.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f s02/supabase/migrations/20261222095000_s02_one_click_story_roll_v1.sql
           npm install --no-save --ignore-scripts playwright-core@1.56.1 @supabase/supabase-js@2.49.8
           set -o pipefail
           node s02/auth-browser.cjs 2>&1 | tee "$RUNNER_TEMP/s02-auth-browser.log"
