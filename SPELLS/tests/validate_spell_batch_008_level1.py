@@ -48,6 +48,9 @@ assert next(n for n in by_id["alarm"]["notes"] if n["kind"] == "field_status_map
 absorb = by_id["absorb_elements"]
 assert absorb["casting_time"]["kind"] == "reaction" and absorb["range"]["kind"] == "self"
 assert absorb["concentration"] is False and absorb["duration"]["unit"] == "round"
+absorb_resistance = next(e for e in absorb["effects"] if e["effect_id"] == "absorb_elements_triggering_damage_resistance")
+assert absorb_resistance["duration"] == absorb["duration"]
+assert absorb_resistance["details"]["expires_at_caster_next_turn_start"] is True
 assert next(e for e in absorb["effects"] if e["kind"] == "damage")["damage"]["dice"] == "1d6"
 
 alarm = by_id["alarm"]
