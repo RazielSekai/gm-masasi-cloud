@@ -76,6 +76,16 @@ class SpellFactoryTests(unittest.TestCase):
         _, _, pack = spell_factory.prepare_workpack(self.root, 0, 5)
         self.assertNotIn(already_done, {row["id"] for row in pack["items"]})
 
+    def test_level_one_workpack_keeps_feature_access_outside_canonical_access(self):
+        _, prompt, pack = spell_factory.prepare_workpack(self.root, 1, 25)
+
+        self.assertEqual(pack["access_audit_reference"]["branch"], "research/level-01-access-audit")
+        self.assertEqual(pack["access_audit_reference"]["proposal_status"], "research_audit_not_canonical_access_records")
+        self.assertEqual(pack["constraints"][1], "Canonical access[] preserves only direct class-list membership from source_class_list_ids.")
+        self.assertIn("feature-derived erişimi `access[]` içine ekleme", prompt)
+        self.assertIn("SPELLS/access-features.json mevcut hâliyle cantrip kapsamlıdır", prompt)
+        self.assertIn("doğrudan sınıf listeleri: Druid, Ranger, Sorcerer, Wizard", prompt)
+
     def test_validate_passes_schema_and_inventory_consistency(self):
         incoming = self.root / "incoming" / "batch-test.json"
         self.write_batch(incoming, self.sample)
