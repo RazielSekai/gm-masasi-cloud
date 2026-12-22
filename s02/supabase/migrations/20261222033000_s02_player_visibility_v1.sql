@@ -429,6 +429,7 @@ set search_path=pg_catalog
 as $function$
 declare
   v_room_id uuid:=gm_s02.gm(p_code,p_gm_key);
+  v_messages jsonb;
   v_atlas jsonb;
   v_journal jsonb;
   v_players jsonb;
