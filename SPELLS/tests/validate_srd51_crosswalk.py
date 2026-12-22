@@ -156,10 +156,14 @@ class SRD51CrosswalkTests(unittest.TestCase):
         self.assertIn("2024", " ".join(MANIFEST["excluded_sources"]))
 
     def test_18_required_attribution_text_is_exact_and_present(self):
-        expected = MANIFEST["required_attribution"]
-        self.assertIn(expected, ATTRIBUTION)
-        self.assertIn("This work includes material taken from the System Reference Document 5.1", expected)
-        self.assertIn("creativecommons.org/licenses/by/4.0/legalcode", expected)
+        self.assertEqual("SPELLS/sources/srd-5.1/ATTRIBUTION.md", MANIFEST["attribution_document"])
+        self.assertTrue(MANIFEST["attribution_required"])
+        self.assertNotIn("required_attribution", MANIFEST)
+        self.assertIn("This work includes material taken from the System Reference Document 5.1", ATTRIBUTION)
+        self.assertIn("creativecommons.org/licenses/by/4.0/legalcode", ATTRIBUTION)
+        self.assertEqual(1, ATTRIBUTION.count("This work includes material taken from the System Reference Document 5.1"))
+        self.assertNotIn("required_attribution", CROSSWALK["srd_source"])
+        self.assertEqual("SPELLS/sources/srd-5.1/ATTRIBUTION.md", CROSSWALK["srd_source"]["attribution_document"])
 
     def test_19_pdf_hash_is_a_real_sha256_reference_and_honestly_labelled(self):
         digest = MANIFEST["original_pdf_sha256"]["value"]
