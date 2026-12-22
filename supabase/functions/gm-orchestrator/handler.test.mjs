@@ -29,7 +29,7 @@ function setup({ interactionsReplies = [], gateway = fixtureGateway(), auth = re
       SUPABASE_URL: "https://test.supabase.co",
       SUPABASE_ANON_KEY: "TEST_PUBLISHABLE",
       GEMINI_API_KEY: geminiKey,
-      GEMINI_MODEL: "gemini-helium",
+      GEMINI_MODEL: "gemini-3.1-flash-lite",
       GM_NARRATOR_TEST_USER_IDS: userId,
       GM_CONTEXT_ALLOWED_ORIGINS: "https://example.test",
       ...env,
@@ -76,7 +76,6 @@ test("Interactions API function-call round trip returns real-shaped archive resu
   const { handler, calls } = setup({
     interactionsReplies: [
       {
-        id: "interaction-1",
         status: "requires_action",
         steps: [
           { type: "user_input", content: [{ type: "text", text: "test prompt" }] },
@@ -86,7 +85,6 @@ test("Interactions API function-call round trip returns real-shaped archive resu
         usage: { input_tokens: 100, output_tokens: 8, total_tokens: 108 },
       },
       {
-        id: "interaction-2",
         status: "completed",
         steps: [
           { type: "function_result", call_id: "call-story-1", name: "search_story_archive", result: [{ type: "text", text: "{\"ok\":true}" }] },
@@ -116,7 +114,7 @@ test("Interactions API function-call round trip returns real-shaped archive resu
   const interactionCalls = calls.filter(x => x.url.includes("/v1beta/interactions"));
   assert.equal(interactionCalls.length, 2);
   const first = JSON.parse(interactionCalls[0].init.body);
-  assert.equal(first.model, "gemini-helium");
+  assert.equal(first.model, "gemini-3.1-flash-lite");
   assert.equal(first.store, false);
   assert.match(first.system_instruction, /D&D 5e 2014/);
   assert.equal(first.tools.length, 4);
