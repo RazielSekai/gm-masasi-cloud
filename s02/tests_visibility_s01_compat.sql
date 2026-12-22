@@ -258,5 +258,5 @@ begin
      or position('GM_PRIVATE_NOTE_SECRET' in v_b::text)>0 then
     raise exception 'OWNER_MESSAGE_VISIBILITY_LEAK';
   end if;
-end $;
+end $$;
 rollback;
