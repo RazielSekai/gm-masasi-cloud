@@ -145,9 +145,9 @@
           "duration": {
             "kind": "timed",
             "amount": 1,
-            "unit": "minute",
+            "unit": "round",
             "ends_when": [
-              "Bir dakika geçtiğinde."
+              "Büyüyü yapanın sonraki sırası başladığında."
             ],
             "special_text": null
           },
@@ -344,6 +344,14 @@
           "source_ids": [
             "absorb_elements_primary_rule",
             "absorb_elements_legacy_attribution_conflict"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Kanonikleştirme sonrası mekanik QA düzeltmesi: direnç effect.duration alanı yanlışlıkla 1 minute girilmişti. Kural metni, büyünün 1 round süresi ve otomasyonun 'büyüyü yapanın sonraki sırası başladığında' bitiş koşuluyla tutarlı olması için effect süresi 1 round olarak hizalandı.",
+          "field": "effects",
+          "source_ids": [
+            "absorb_elements_primary_rule"
           ]
         }
       ]
