@@ -9,6 +9,7 @@ do $$
 declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); outsider uuid:=gen_random_uuid();
   x jsonb; y jsonb; z jsonb; code text; inv text; gm text; ma uuid; mb uuid;
   permit uuid; act uuid:=gen_random_uuid(); result jsonb; receipt uuid; body text:='Bilgelik kontrolü';
+  legacy_member uuid; claim_token text; claimed_member uuid;
 begin
   insert into auth.users(id) values(a),(b),(outsider);
   perform set_config('request.jwt.claim.sub',a::text,true);
@@ -49,5 +50,22 @@ begin
   perform pg_temp.fails(format('select public.s02_roll_v2(%L,%L,%L)',code,permit,body));
   if has_function_privilege('authenticated','public.s02_roll(text,uuid,text)','EXECUTE') then
     raise exception 'Legacy roll still exposed'; end if;
-end $$;
+
+  -- Existing room members must be claimable by their verified new Auth identity.
+  insert into public.dnd_players(room_id,display_name,role)
+    select id,'Legacy member','player' from public.dnd_rooms where room_code=code
+    returning id into legacy_member;
+  if legacy_member is null then raise exception 'Legacy member fixture failed'; end if;
+  claim_token:=public.s02_issue_claim(code,gm,legacy_member);
+  perform pg_temp.fails(format('select public.s02_issue_claim(%L,%L,%L)',code,'wrong-gm-key',legacy_member));
+  perform set_config('request.jwt.claim.sub',outsider::text,true);
+  claimed_member:=public.s02_claim(code,claim_token);
+  if claimed_member is distinct from legacy_member then raise exception 'Legacy member claim returned wrong member'; end if;
+  if not exists(select 1 from gm_s02.bindings
+    where room_id=(select id from public.dnd_rooms where room_code=code)
+      and member_id=legacy_member and user_id=outsider) then
+    raise exception 'Legacy member was not bound to the claimant Auth identity';
+  end if;
+  perform pg_temp.fails(format('select public.s02_claim(%L,%L)',code,claim_token));
+end $;
 rollback;
