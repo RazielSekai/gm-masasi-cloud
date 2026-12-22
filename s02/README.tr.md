@@ -11,7 +11,8 @@ yalnızca localhost üzerinden sunun. Anonim Auth açık olmalıdır.
 - `GM_Masasi_A16_35_0_S02.html` bağımsız uygulama
 - S-02 kimlik, onay/makbuz ve oyuncu görünürlük migration'ları
 - `rpc-inventory.md` kaynak çağrı envanteri
-- `fixture.sql`, `tests_v2.sql`, `tests_visibility_v1.sql`, `concurrency.cjs`, `auth-browser.cjs` izole testler
+- `fixture.sql`, `tests_v2.sql`, `tests_visibility_v1.sql`, `concurrency.cjs`, `auth-browser.cjs` sentetik/yerel testler
+- `production_s01_compat.sql` ve `tests_visibility_s01_compat.sql`: canlı S-01'den alınan beş temel tablonun kısıtları ile gerçek `get_snapshot_base_v1` / `project_public_state_v1` fonksiyon gövdelerini kullanan, verisiz uyumluluk testi
 - `VISIBILITY_CONTRACT.md` oyuncu görünürlük kuralları ve eski kayıt politikası
 - `.github/workflows/s02-ci.yml` izole PostgreSQL ve yerel Supabase testleri
 
@@ -28,8 +29,7 @@ Anahtarı vermeden önce oyuncunun kimliğini doğrulayın.
 
 ## Doğrulama ve sınırlar
 
-CI testleri sentetik şema üzerinde çalışır. Bu şema üretim şemasının tam kopyası
-değildir. S-01 ve V4 uyumluluğu gerçek şemanın izole kopyasında ayrıca sınanmalıdır.
+CI iki ayrı veritabanı kullanır. Mevcut S-02/Auth testleri sentetik fixture üzerinde kalır. Ek uyumluluk adımı, canlı S-01'den salt okunur incelenen beş temel tablonun kolon/kısıt/FK yapısını ve gerçek S-01 snapshot/projeksiyon fonksiyon gövdelerini verisiz bir PostgreSQL veritabanında kurar; ardından üç S-02 migration'ını ve iki oyunculu görünürlük testini çalıştırır. Bu, S-02'nin dokunduğu S-01 yüzeyini sınar; tüm V4/narrative tablolarının veya bütün üretim şemasının eksiksiz dump'ı değildir.
 Oyuncu görünürlük katmanı Külliyat/günlük kayıtlarını yayınlanana kadar gizler;
 GM'nin ayrı bir public_world_state özeti yayımlaması gerekir. Bu migration'ın
 GM yayınlama RPC'leri vardır, ancak mevcut A16.35.0 panelinde tam yayınlama UI'si
