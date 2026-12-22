@@ -1,7 +1,6 @@
 const {chromium}=require('playwright-core');
 const assert=require('node:assert/strict');
 const path=require('node:path');
-const {createHash}=require('node:crypto');
 const {createClient}=require('@supabase/supabase-js');
 const {pathToFileURL}=require('node:url');
 const api=process.env.LOCAL_API_URL,key=process.env.LOCAL_ANON_KEY,serviceKey=process.env.LOCAL_SERVICE_SERVICE_ROLE_KEY||process.env.LOCAL_SERVICE_ROLE_KEY;
@@ -215,11 +214,20 @@ async function waitForRoomSession(page,label){
       .select('id').single();
     if(gmMessageError)throw Error(gmMessageError.message);
     const requestKey=String(gmRow.id)+':0:'+marker;
-    const seed='GM-S02-STORY-ROLL-V1|'+String(room.code).toUpperCase()+'|'+playerSession.memberId+'|'+requestKey;
-    const hex=createHash('sha256').update(seed).digest().subarray(0,16).toString('hex');
-    const chars=hex.slice(0,32).split('');chars[12]='5';chars[16]=(parseInt(chars[16],16)&3|8).toString(16);
-    const actionHex=chars.join('');
-    const requestId=actionHex.slice(0,8)+'-'+actionHex.slice(8,12)+'-'+actionHex.slice(12,16)+'-'+actionHex.slice(16,20)+'-'+actionHex.slice(20);
+    const requestId=await pp.evaluate(async({roomCode,memberId,requestKey})=>{
+      const seed='GM-S02-STORY-ROLL-V1|'+String(roomCode).toUpperCase()+'|'+String(memberId)+'|'+String(requestKey);
+      let hex='';
+      if(globalThis.crypto?.subtle&&typeof TextEncoder!=='undefined'){
+        const digest=await globalThis.crypto.subtle.digest('SHA-256',new TextEncoder().encode(seed));
+        hex=[...new Uint8Array(digest)].slice(0,16).map(x=>x.toString(16).padStart(2,'0')).join('');
+      }else{
+        const hash=(start)=>{let h=start>>>0;for(let i=0;i<seed.length;i++)h=Math.imul(h^seed.charCodeAt(i),0x01000193)>>>0;return h.toString(16).padStart(8,'0');};
+        hex=hash(0x811c9dc5)+hash(0x9e3779b9)+hash(0x85ebca6b)+hash(0xc2b2ae35);
+      }
+      const chars=hex.slice(0,32).split('');chars[12]='5';chars[16]=(parseInt(chars[16],16)&3|8).toString(16);
+      const id=chars.join('');
+      return id.slice(0,8)+'-'+id.slice(8,12)+'-'+id.slice(12,16)+'-'+id.slice(16,20)+'-'+id.slice(20);
+    },{roomCode:room.code,memberId:playerSession.memberId,requestKey});
 
     stage='GM prepares one-use story permit';
     const authorization=await gp.evaluate(async({api,key,code,gmKey,memberId,actionId,content})=>{
