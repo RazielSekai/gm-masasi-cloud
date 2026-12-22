@@ -46,7 +46,7 @@ for(const m of h.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)){
 for(const marker of ['s02_gm_visibility_content','s02-visibility-load','s02-world-publish','s02-publish','Sohbet ve anlatı','S02_ALLOWED_LEGACY_DND_RPCS','Bu eski RPC S-02 güvenlik geçişinde kapalı']){
   if(!h.includes(marker)){console.error('Missing publication UI marker:',marker);failed++;}
 }
-for(const marker of ['ANLATI DAYANAKLARI (GM iç tutarlılık notu','ANLATI DENETİMİ: Bu iç kayıtlar','NPC\'nin bilgi durumunu diyalog konusu yapma','narrativeContext?compactNarrativeContextV1(narrativeContext,260,8)']){
+for(const marker of ['ANLATI DAYANAKLARI (GM iç tutarlılık notu','ANLATI DENETİMİ: Bu iç kayıtlar','NPC\'nin bilgi durumunu diyalog konusu yapma','narrativeContext?compactNarrativeContextV1(narrativeContext,260,8)','copyGMStartPacketBlindTest','copyGMStartPacketBlindTest()','payload.latest_gm_narrative=\'\'','payload.latest_journal_chapter=null','fitGMStartPacketBudgetV1(payload,\'\')']){
   if(!h.includes(marker)){console.error('Missing silent NPC knowledge rule:',marker);failed++;}
 }
 for(const forbidden of ['BİLMEDİKLERİ','GİZLİ_GÜNDEM','NPC bilgi sınırı','BİLGİ SINIRI:','unaware_fact_refs','context_limits']){
