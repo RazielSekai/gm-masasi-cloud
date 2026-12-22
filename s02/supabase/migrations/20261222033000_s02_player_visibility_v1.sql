@@ -489,6 +489,8 @@ $function$;
 
 
 revoke all on function gm_private.project_personal_quests_v1(jsonb,uuid) from public,anon,authenticated;
+revoke all on function public.s02_journal(text,text,text) from public,anon;
+grant execute on function public.s02_journal(text,text,text) to authenticated;
 revoke all on function public.s02_set_content_visibility(text,text,text,text,text,uuid) from public,anon;
 revoke all on function public.s02_publish_world_state(text,text,text) from public,anon;
 revoke all on function public.s02_gm_visibility_content(text,text) from public,anon;
