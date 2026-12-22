@@ -44,7 +44,8 @@ The migration adds the server RPCs and the isolated SQL acceptance tests. The cu
 
 - Apply all three S-02 migrations in the isolated CI fixture.
 - Run `tests_v2.sql`, `tests_visibility_v1.sql`, concurrency, local Auth and browser tests.
-- Validate the same functions against an isolated copy of the actual S-01/V4 production schema before considering live rollout.
+- The S-01 compatibility job also installs the live-derived DDL constraints/FKs for the five S-02-facing tables and the exact live S-01 `get_snapshot_base_v1` / `project_public_state_v1` function bodies, then runs the two-player visibility test on that shape.
+- This compatibility job is data-free and covers the S-02 integration surface; it is not a full dump of every V4/narrative table or every production function. Full V4 schema parity and a later live deployment rehearsal remain outstanding.
 - Keep PR #9 and this stacked PR open/draft; do not merge or apply to production until real-schema compatibility and the UI publication path are accepted.
 
 ## Explicit non-goals
