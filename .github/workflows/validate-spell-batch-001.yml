@@ -8,6 +8,8 @@ on:
       - "SPELLS/batches/**"
       - "SPELLS/inventory/**"
       - "SPELLS/tests/validate_spell_batch_001_*.py"
+      - "SPELLS/tests/validate_spell_batch_008_*.py"
+      - "SPELLS/tests/validate_spell_batches_schema.py"
       - "SPELLS/tests/validate_srd51_crosswalk.py"
       - ".github/workflows/validate-spell-batch-001.yml"
   workflow_dispatch:
@@ -26,9 +28,11 @@ jobs:
       - name: Install JSON Schema validator
         run: python -m pip install -r SPELLS/tests/requirements-validation.txt
       - name: Validate schema and all canonical batch records
-        run: python SPELLS/tests/validate_spell_batch_001_schema.py
+        run: python SPELLS/tests/validate_spell_batches_schema.py
       - name: Run separate semantic and mechanics tests
         run: python SPELLS/tests/validate_spell_batch_001_semantics.py
+      - name: Validate Batch 008 level-1 canonical mechanics
+        run: python SPELLS/tests/validate_spell_batch_008_level1.py
       - name: Validate 2014 inventory backlog and Batch 005 audit findings
         run: python SPELLS/tests/validate_spell_inventory_audit_2026_12_22.py
       - name: Validate 72-spell level 1 access preflight filters
