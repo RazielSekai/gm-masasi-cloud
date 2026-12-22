@@ -91,6 +91,7 @@ async function identity(page){
     await pp.locator('#s02-recover').click();
     await pp.waitForFunction(()=>!!document.querySelector('#s02-permit')?.value);
     await pp.locator('#s02-content').fill(content);
+    await pp.locator('#s02-ability').selectOption('wis');
     stage='retry roll';
     await pp.locator('#s02-roll').click();
     await pp.waitForFunction(()=>document.querySelector('#s02-output')?.textContent.includes('"total"') &&
