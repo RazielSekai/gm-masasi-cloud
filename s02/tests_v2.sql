@@ -8,7 +8,7 @@ end $$;
 do $s02_test$
 declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); outsider uuid:=gen_random_uuid();
   x jsonb; y jsonb; z jsonb; code text; inv text; gm text; ma uuid; mb uuid;
-  permit uuid; act uuid:=gen_random_uuid(); result jsonb; receipt uuid; body text:='Bilgelik kontrolü';
+  permit uuid; story_permit uuid; story_result jsonb; act uuid:=gen_random_uuid(); result jsonb; receipt uuid; body text:='Bilgelik kontrolü';
   legacy_member uuid; claim_token text; claimed_member uuid;
 begin
   insert into auth.users(id) values(a),(b),(outsider);
@@ -23,14 +23,23 @@ begin
   perform public.s02_save(code,inv,'{"name":"A","level":1,"abilityScores":{"wis":14}}');
   perform public.s02_approve_v2(code,gm,ma,(public.s02_review_sheet(code,gm,ma)->>'revision')::bigint,'{"perception":2}');
   permit:=public.s02_authorize(code,gm,ma,act,body,'wis','perception','advantage');
+  insert into public.dnd_messages(room_id,turn_no,player_id,kind,content)
+    select id,turn_no,ma,'action',body from public.dnd_rooms where room_code=code;
+  story_permit:=public.s02_authorize_story_request(code,gm,ma,act,body,'wis','perception','advantage');
+  if story_permit is distinct from permit then raise exception 'Story-roll permit retry was not idempotent'; end if;
   perform pg_temp.fails(format('select public.s02_reject_sheet(%L,%L,%L)',code,'wrong',ma));
   perform pg_temp.fails(format('select public.s02_roll_v2(%L,%L,%L)',code,permit,'changed'));
   perform set_config('request.jwt.claim.sub',b::text,true);
   if has_table_privilege('authenticated','gm_s02.receipts','SELECT') then raise exception 'Receipt table exposed'; end if;
   perform pg_temp.fails(format('select public.s02_save(%L,%L,%L::jsonb)',code,'wrong','{}'));
   perform pg_temp.fails(format('select public.s02_roll_v2(%L,%L,%L)',code,permit,body));
+  perform pg_temp.fails(format('select public.s02_roll_story_request(%L,%L,%L)',code,act,'wis'));
   if public.s02_recover(code)<>'[]'::jsonb then raise exception 'Private receipt leaked'; end if;
   perform set_config('request.jwt.claim.sub',a::text,true);
+  story_result:=public.s02_roll_story_request(code,act,'wis');
+  if story_result->>'content' is distinct from body then raise exception 'Story-roll action text binding failed'; end if;
+  if public.s02_roll_story_request(code,act,'wis') is distinct from story_result then raise exception 'Story-roll retry changed result'; end if;
+  perform pg_temp.fails(format('select public.s02_roll_story_request(%L,%L,%L)',code,act,'cha'));
   result:=public.s02_roll_v2(code,permit,body); receipt:=(result->>'receipt_id')::uuid;
   if (result#>>'{result,modifier}')::integer<>6 or jsonb_array_length(result#>'{result,dice}')<>2 then
     raise exception 'Bad mechanics';
@@ -50,6 +59,10 @@ begin
   perform pg_temp.fails(format('select public.s02_roll_v2(%L,%L,%L)',code,permit,body));
   if has_function_privilege('authenticated','public.s02_roll(text,uuid,text)','EXECUTE') then
     raise exception 'Legacy roll still exposed'; end if;
+  if not has_function_privilege('authenticated','public.s02_roll_story_request(text,uuid,text)','EXECUTE') then
+    raise exception 'Authenticated story-roll RPC missing'; end if;
+  if has_function_privilege('anon','public.s02_roll_story_request(text,uuid,text)','EXECUTE') then
+    raise exception 'Anonymous story-roll RPC exposed'; end if;
 
   -- Existing room members must be claimable by their verified new Auth identity.
   insert into public.dnd_players(room_id,display_name,role)
