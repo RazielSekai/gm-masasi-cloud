@@ -45,16 +45,19 @@ jobs:
       - name: Start isolated Supabase
         run: |
           mkdir -p "$RUNNER_TEMP/s02-local"
-          cd "$RUNNER_TEMP/s02-local"
-          supabase init
-          sed -i 's/enable_anonymous_sign_ins = false/enable_anonymous_sign_ins = true/' supabase/config.toml
-          grep -q 'enable_anonymous_sign_ins = true' supabase/config.toml
-          supabase start >/dev/null 2>&1
+          supabase init --workdir "$RUNNER_TEMP/s02-local"
+          if [ -f "$RUNNER_TEMP/s02-local/supabase/config.jsonc" ]; then
+            sed -i 's/"enable_anonymous_sign_ins": false/"enable_anonymous_sign_ins": true/' "$RUNNER_TEMP/s02-local/supabase/config.jsonc"
+            grep -q '"enable_anonymous_sign_ins": true' "$RUNNER_TEMP/s02-local/supabase/config.jsonc"
+          else
+            sed -i 's/enable_anonymous_sign_ins = false/enable_anonymous_sign_ins = true/' "$RUNNER_TEMP/s02-local/supabase/config.toml"
+            grep -q 'enable_anonymous_sign_ins = true' "$RUNNER_TEMP/s02-local/supabase/config.toml"
+          fi
+          supabase start --workdir "$RUNNER_TEMP/s02-local" >/dev/null 2>&1
       - name: Test local Auth and standalone HTML
         run: |
           set -eu
-          cd "$RUNNER_TEMP/s02-local"
-          supabase status -o env > "$RUNNER_TEMP/s02-status"
+          supabase status --workdir "$RUNNER_TEMP/s02-local" -o env > "$RUNNER_TEMP/s02-status"
           . "$RUNNER_TEMP/s02-status"
           echo "::add-mask::$ANON_KEY"
           cd "$GITHUB_WORKSPACE"
@@ -67,6 +70,5 @@ jobs:
       - name: Stop isolated Supabase
         if: always()
         run: |
-          cd "$RUNNER_TEMP/s02-local"
-          supabase stop --no-backup >/dev/null 2>&1 || true
+          supabase stop --workdir "$RUNNER_TEMP/s02-local" --no-backup >/dev/null 2>&1 || true
           rm -f "$RUNNER_TEMP/s02-status"
