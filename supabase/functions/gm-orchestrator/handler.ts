@@ -256,6 +256,31 @@ function stripPrivateNarrativeContext(bundle: unknown): unknown {
   return playerFacing;
 }
 
+function stripPrivateNarrativeManifest(manifest: unknown): unknown {
+  if (!isRecord(manifest)) return manifest;
+  const projected = { ...manifest };
+  for (const key of ["included", "excluded"]) {
+    if (Array.isArray(projected[key])) {
+      projected[key] = projected[key].filter((item: unknown) => {
+        if (!isRecord(item)) return true;
+        return item.kind !== "npc_context" &&
+          !String(item.source_id ?? "").startsWith("narrative_npc:");
+      });
+    }
+  }
+  if (isRecord(projected.source_coverage)) {
+    const coverage = { ...projected.source_coverage };
+    delete coverage.narrative_private_context;
+    projected.source_coverage = coverage;
+  }
+  return projected;
+}
+
+function stripPrivateNpcToolExecution(value: unknown): unknown {
+  if (!Array.isArray(value)) return value;
+  return value.filter((item) => !isRecord(item) || item.name !== "get_npc_context_readonly");
+}
+
 function extractInteractionText(interaction: AnyRecord): string {
   const fromSteps = (interaction.steps as AnyRecord[])
     .filter((step) => step?.type === "model_output" && Array.isArray(step.content))
@@ -449,9 +474,9 @@ export function createHandler(deps: Dependencies) {
           ok: true,
           result: {
             bundle: result.bundle,
-            manifest: result.manifest,
+            manifest: stripPrivateNarrativeManifest(result.manifest),
             warnings: result.warnings,
-            tool_execution: result.tool_execution,
+            tool_execution: stripPrivateNpcToolExecution(result.tool_execution),
             metrics: result.metrics,
           },
         },
@@ -643,7 +668,11 @@ export function createHandler(deps: Dependencies) {
         ] : []),
         "",
         "KAYNAK MANİFESTİ VE UYARILAR:",
-        JSON.stringify({ manifest: initial.manifest, warnings: initial.warnings, tool_execution: initial.tool_execution }),
+        JSON.stringify({
+          manifest: stripPrivateNarrativeManifest(initial.manifest),
+          warnings: initial.warnings,
+          tool_execution: stripPrivateNpcToolExecution(initial.tool_execution),
+        }),
       ].join("\n");
 
       // Interactions API stateless mode: no provider-side conversation persistence.
