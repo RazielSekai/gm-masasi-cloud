@@ -95,6 +95,17 @@ class SpellFactoryTests(unittest.TestCase):
         self.assertEqual(result["record_count"], 1)
         self.assertEqual(result["review_count"], 0)
 
+    def test_validate_accepts_parenthesized_2014_ruleset_alias(self):
+        incoming = self.root / "incoming" / "batch-legacy-label.json"
+        self.write_batch(incoming, self.sample)
+        batch = json.loads(incoming.read_text(encoding="utf-8"))
+        batch["ruleset"] = "D&D 5e (2014)"
+        incoming.write_text(json.dumps(batch, ensure_ascii=False, indent=2), encoding="utf-8")
+
+        result = spell_factory.validate_batch(self.root, incoming)
+        self.assertEqual(result["status"], "PASS", result["errors"])
+        self.assertEqual(result["record_count"], 1)
+
     def test_uncertain_evidence_is_review_not_pass(self):
         record = copy.deepcopy(self.sample)
         record["status"] = "needs_review"
