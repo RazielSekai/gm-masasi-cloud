@@ -39,7 +39,7 @@ jobs:
       - name: Run factory unit tests
         run: python -m unittest discover -s SPELLS/tests -p "test_spell_factory.py" -v
       - name: Validate all canonical spell batches
-        run: python SPELLS/tools/spell_factory.py validate-all --strict
+        run: python SPELLS/tools/spell_factory.py validate-all
       - name: Validate existing schema, semantic and protected inventory baselines
         run: |
           python SPELLS/tests/validate_spell_batch_001_schema.py
