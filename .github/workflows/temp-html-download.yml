@@ -1,0 +1,18 @@
+name: Temporary A16.35.0 HTML download
+on:
+  push:
+    branches: [temp/download-a16-35-0-html-20261222]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Upload exact S-02 HTML
+        uses: actions/upload-artifact@v4
+        with:
+          name: gm-masasi-a16-35-0-s02-html
+          path: s02/GM_Masasi_A16_35_0_S02.html
+          if-no-files-found: error
+          retention-days: 1
