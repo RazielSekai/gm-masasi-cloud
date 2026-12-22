@@ -268,6 +268,34 @@ test('missing, invalid and anonymous sessions are rejected', async () => {
   assert.equal(calls.length, 0);
 });
 
+test('a missing is_anonymous flag is not treated as a verified non-anonymous user', async () => {
+  const { fetchImpl, calls } = makeFetch({ user: { id: 'user-without-anonymous-flag' } });
+  const handler = createHandler({ env: (name) => createTestEnv()[name], fetch: fetchImpl });
+  const response = await handler(request(baseBody()));
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).error.code, 'ANONYMOUS_USER_BLOCKED');
+  assert.equal(calls.some((x) => x.url.includes('/rest/v1/rpc/')), false);
+});
+
+test('oversized chunked request bodies are rejected while streaming, before authentication or RPC access', async () => {
+  const { fetchImpl, calls } = makeFetch();
+  const handler = createHandler({ env: (name) => createTestEnv()[name], fetch: fetchImpl });
+  const oversized = JSON.stringify(baseBody()) + ' '.repeat(24 * 1024);
+  const req = new Request('https://function.example.test/gm-context', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer user-access-token',
+      Origin: 'https://gm.example.test',
+    },
+    body: oversized,
+  });
+  const response = await handler(req);
+  assert.equal(response.status, 413);
+  assert.equal((await response.json()).error.code, 'BODY_TOO_LARGE');
+  assert.equal(calls.length, 0);
+});
+
 test('origin and method boundaries are enforced', async () => {
   const { fetchImpl } = makeFetch();
   const handler = createHandler({ env: (name) => createTestEnv()[name], fetch: fetchImpl });
