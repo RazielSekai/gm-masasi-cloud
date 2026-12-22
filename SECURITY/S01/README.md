@@ -29,13 +29,13 @@ Onaylı aday istemci:
 
 Stage 2 öncesinde aşağıdaki koşulların tamamı sağlanmalıdır:
 
-1. GM ve her oyuncu, yukarıdaki SHA-256 değerine sahip **aynı HTML dosyasını** almış olmalıdır. Dosya adı tek başına yeterli değildir.
+1. Şu anda tek kullanıcı varsa yalnızca senin bilgisayarındaki HTML dosyasının SHA-256 değerini doğrulamak yeterlidir. Birden fazla aktif katılımcı olduğunda, oyuna katılan herkes aynı hash değerine sahip dosyayı kullanmalıdır. Dosya adı tek başına yeterli değildir.
 2. Her katılımcı eski GM Masası sekmelerini kapatmalı ve oyunu bu HTML dosyasını yeniden açarak başlatmalıdır. Eski sekme veya eski dosya açık kalmamalıdır.
 3. Her katılımcı kendi yerel dosyasının hash'ini doğrulamalıdır. Windows PowerShell:
    `Get-FileHash ".\GM_Masasi_A16_35_0_S01_GUVENLIK_GUNCELLEMESI.html" -Algorithm SHA256`
-4. GM ve en az bir oyuncuyla gerçek bir oda oturumu açılmalı; oyuncu görünümü, GM görünümü, GM hafıza yüklemesi ve GM aktarımı sınanmalıdır.
+4. Tek kullanıcı durumunda, mümkünse ayrı tarayıcı oturumlarında GM ve oyuncu akışları ayrı ayrı sınanmalıdır. İki rol için ayrı oturum açılamıyorsa bunu DOĞRULANAMADI olarak kaydet; ikinci bir kişinin bulunmasını şart koşma. Birden fazla katılımcı olduğunda en az bir GM ve bir oyuncu oturumuyla test yapılmalıdır.
 5. Ağ çağrılarında oyuncu tarafının `dnd_get_player_snapshot_v1`, GM tarafının `dnd_get_gm_memory_v1` çağırdığı doğrulanmalıdır. A16.35.0 dosyasında `dnd_get_snapshot` çağrısı bulunmamalıdır.
-6. Bütün katılımcılardan aynı hash ve yeni dosyayla açtıklarına dair teyit alınmadan Stage 2 uygulanmamalıdır.
+6. Şu anda tek kullanıcıysan kendi hash ve yeni dosyayla açılış teyidin yeterlidir. Başka katılımcı oyuna katıldığında onun da aynı hash'i doğrulaması gerekir. Eski HTML kullanan aktif bir oturum bulunmamalıdır.
 
 Yerel hash kontrolünü dosyayı alan kişiler yapar; bu doküman uzaktan tüm katılımcıların dosyalarını veya açık sekmelerini doğruladığını iddia etmez.
 
@@ -86,9 +86,9 @@ A16.35.0 istemcisi Külliyat ve oyuncu karakterlerini ortak parti görünümünd
 
 Aşağıdaki durumlarda Stage 2 uygulanmamalıdır:
 
-- Katılımcılardan biri hâlâ eski HTML ile oynuyorsa veya teyit vermediyse.
+- Şu anda aktif olan tek kullanıcı dışında eski HTML kullanan başka bir aktif oturum varsa; birden fazla katılımcı olduğunda bunlardan herhangi biri geçişi teyit etmediyse.
 - GM ekranı yeni dosyayla yüklenemiyor ya da GM aktarımı çalışmıyorsa.
 - Oyuncu snapshot'ı veya GM hafıza çağrısı başarısızsa.
 - HTML hash'i onaylı adayla eşleşmiyorsa.
 
-Stage 2 sonrası eski istemcilerin GM arayüzü bozulabilir; bu nedenle eski dosyalarla devam eden katılımcı kalmaması zorunludur.
+Stage 2 sonrası eski istemcilerin GM arayüzü bozulabilir; bu nedenle şu anda aktif olan bütün oturumlar yeni dosyaya geçmelidir. Şu an tek kullanıcıysan ikinci bir oyuncu bulman gerekmez; daha sonra katılan oyunculara aynı onaylı HTML dosyası verilir.
