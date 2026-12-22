@@ -9772,7 +9772,7 @@ DİĞER: spell_ops ve engine_events.combat/map boş; zarları tekrarlama. Her ya
       const quotes=Array.isArray(profile.quotes)?profile.quotes:(Array.isArray(mp.quotes)?mp.quotes:[]);
       if(quotes.length)lines.push(`KONUŞMA ÖRNEĞİ ${compactText(quotes[0],150)}`);
       if(npc.private_agenda)lines.push(`GM İÇ MOTİVASYON (doğrudan açıklama; doğal davranış ve kararlara yansıt): ${compactText(npc.private_agenda,260)}`);
-            for(const rel of (Array.isArray(npc.relationships)?npc.relationships:[])){
+      for(const rel of (Array.isArray(npc.relationships)?npc.relationships:[])){
         lines.push(`İLİŞKİ ${playerNames.get(String(rel.player_id))||rel.player_id} güven=${Number(rel.trust)||0} romantizm=${Number(rel.romance)||0} kıskançlık=${Number(rel.jealousy)||0}`);
       }
     }
