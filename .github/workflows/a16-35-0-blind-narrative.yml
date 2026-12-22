@@ -7,6 +7,9 @@ on:
       - "s02/GM_Masasi_A16_35_0_S02.html"
       - "test-environments/a16-35-0/**"
       - ".github/workflows/a16-35-0-blind-narrative.yml"
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 permissions:
   contents: read
