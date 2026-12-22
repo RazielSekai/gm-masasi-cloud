@@ -15,12 +15,16 @@ The function does **not** invoke Gemini or another language model. It receives c
 ## Security model
 
 1. `supabase/config.toml` keeps `verify_jwt = true` for `gm-context`.
-2. The handler verifies the bearer session through Supabase Auth and rejects anonymous sessions.
+2. The handler verifies the bearer session through Supabase Auth and requires `is_anonymous === false`; missing/unknown anonymous status is rejected.
 3. Each database RPC uses the caller's JWT with the project's anon/publishable key. No `service_role` or secret key is used.
 4. Room access requires both a valid signed-in user session and the room's `gm_key`. The GM key is accepted only in the request and RPC body; it is never returned or logged.
 5. Browser origins must exactly match `GM_CONTEXT_ALLOWED_ORIGINS` (comma-separated). Calls without an `Origin` header are supported for trusted server-side clients but still require both credentials.
-6. Request size is capped at 24 KiB; search query at 1000 characters; NPC ids at eight; tools at six including the mandatory memory read; per-tool timeouts and an overall request deadline are enforced.
+6. Request size is capped at 24 KiB while streaming the body (not after buffering it); search query at 1000 characters; NPC ids at eight; tools at six including the mandatory memory read; per-tool timeouts and an overall request deadline are enforced.
 7. The in-memory rate limiter is worker-local (10 requests/user/minute), not a distributed limit. A shared rate-limit backend is required before production-scale exposure.
+
+## Memory projection boundary
+
+The Gateway fails closed when building model context. Only canonical campaign state (`campaign`, `scene`, `game_time_seconds`, `travel_days_elapsed`, combat clock/checkpoint metadata, and `combat` when requested) plus the explicitly supported NPC/quest/clue/decision/open-thread collections are projected. `character_facts`, personal-character fields, inventory/currency fields, and unknown root-level memory extensions are excluded and reported in the manifest; unknown fields are never copied through as `other_state`. Treat an incomplete manifest as a hard context warning, not as permission to infer omitted data.
 
 ## Registered tools
 
