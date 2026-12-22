@@ -1,0 +1,58 @@
+name: Isolated scene engine verification
+
+on:
+  push:
+    branches:
+      - test/scene-engine-isolated-20261222
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scene-engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Record exact source revisions
+        run: |
+          {
+            echo "commit: $GITHUB_SHA"
+            echo "engine_sha: $(git rev-parse HEAD:gm_scene_engine.js)"
+            echo "tests_sha: $(git rev-parse HEAD:gm_scene_tests.js)"
+            node --version
+          } | tee scene-engine-test-report.txt
+      - name: Check engine syntax
+        run: node --check gm_scene_engine.js
+      - name: Prepare existing tests without unavailable legacy baseline
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const file = 'gm_scene_tests.js';
+          let src = fs.readFileSync(file, 'utf8');
+          const legacyRequire = /^const O=require\('\.\/eski\/gm_scene_engine_v1\.0\.0\.js'\),CP=require\('child_process'\),SEEDS=\[[^\n]*\];\r?\n/m;
+          if (!legacyRequire.test(src)) throw new Error('Beklenen eski sürüm bağımlılık satırı bulunamadı; test dosyası değişmiş olabilir.');
+          src = src.replace(legacyRequire, '');
+          const first = src.indexOf("T('13. Ana yerleşim v1.0.0 ile birebir aynı");
+          const after = src.indexOf("T('17. Detay katmanı geometriyi ve varlıkları değiştirmiyor");
+          if (first < 0 || after < 0 || after <= first) throw new Error('Eski sürüm karşılaştırma testlerinin sınırları doğrulanamadı.');
+          src = src.slice(0, first) + src.slice(after);
+          fs.writeFileSync('.scene-engine-tests-isolated.cjs', src);
+          fs.appendFileSync('scene-engine-test-report.txt', '\nSkipped: tests 13–16 (legacy fixture eski/gm_scene_engine_v1.0.0.js repository main içinde mevcut değil).\n');
+          NODE
+      - name: Run current scene engine tests
+        run: |
+          set -o pipefail
+          node .scene-engine-tests-isolated.cjs 2>&1 | tee -a scene-engine-test-report.txt
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: isolated-scene-engine-report
+          path: scene-engine-test-report.txt
+          if-no-files-found: error
+          retention-days: 14
