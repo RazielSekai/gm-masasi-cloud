@@ -1,0 +1,4 @@
+project_id = "gm-masasi-cloud"
+
+[functions.gm-narrator]
+verify_jwt = true
