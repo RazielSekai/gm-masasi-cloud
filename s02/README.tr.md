@@ -45,6 +45,10 @@ Ayrı yerel Supabase işi anonim Auth, GM yayınlama paneli, oyuncu tarafındaki
 görünürlük ve zar makbuzu akışını tarayıcıda sınar. `html-check.cjs`, dağıtılan
 tek HTML dosyasındaki gömülü script'leri ve yayınlama UI işaretçilerini denetler.
 
+`tests_v2.sql`, eski bir oda üyeliğinin GM tarafından üretilen 15 dakikalık
+tek kullanımlık taşıma anahtarıyla yeni Auth kimliğine bağlanmasını; yanlış GM
+anahtarının ve aynı taşıma anahtarının ikinci kez kullanımının reddini de sınar.
+
 Bu, S-02'nin dokunduğu beş temel S-01 tablosu ile snapshot/projeksiyon/arşiv
 fonksiyonlarının verisiz sözleşme testidir; bütün üretim veritabanının dump'ı
 değildir. Tüm V4/narrative tabloları, kapsam dışı mekanik RPC'ler, gerçek oyun
