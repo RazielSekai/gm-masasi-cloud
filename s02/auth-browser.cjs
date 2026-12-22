@@ -1,9 +1,12 @@
 const {chromium}=require('playwright-core');
 const assert=require('node:assert/strict');
 const path=require('node:path');
+const {createHash}=require('node:crypto');
+const {createClient}=require('@supabase/supabase-js');
 const {pathToFileURL}=require('node:url');
-const api=process.env.LOCAL_API_URL,key=process.env.LOCAL_ANON_KEY;
-if(!api||!key||!['localhost','127.0.0.1'].includes(new URL(api).hostname))throw Error('Local API required');
+const api=process.env.LOCAL_API_URL,key=process.env.LOCAL_ANON_KEY,serviceKey=process.env.LOCAL_SERVICE_SERVICE_ROLE_KEY||process.env.LOCAL_SERVICE_ROLE_KEY;
+if(!api||!key||!serviceKey||!['localhost','127.0.0.1'].includes(new URL(api).hostname))throw Error('Local API and isolated service-role key required');
+const admin=createClient(api,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
 const file=pathToFileURL(path.resolve('s02/GM_Masasi_A16_35_0_S02.html')).href;
 const sdk=path.resolve('node_modules/@supabase/supabase-js/dist/umd/supabase.js');
 let stage='start';
@@ -192,40 +195,87 @@ async function waitForRoomSession(page,label){
     await gp.locator('#s02-approve').click();
     await gp.waitForFunction(()=>document.querySelector('#s02-output')?.textContent.includes('Onaylandı'));
     const content='Yerel test: çevreyi inceliyorum';
-    stage='GM authorize';
-    await gp.locator('#s02-content').fill(content);
-    await gp.locator('#s02-ability').selectOption('wis');
-    await gp.locator('#s02-skill').fill('perception');
-    await gp.locator('#s02-mode').selectOption('advantage');
-    await gp.locator('#s02-issue').click();
-    await gp.waitForFunction(()=>!!document.querySelector('#s02-permit')?.value);
-    const permit=await gp.locator('#s02-permit').inputValue();
-    stage='player roll';
-    if(!(await pp.locator('#s02-content').isVisible())) await pp.locator('#s02-panel > summary').click();
-    await pp.locator('#s02-content').fill(content);
-    await pp.locator('#s02-ability').selectOption('wis');
-    await pp.locator('#s02-permit').fill(permit);
-    await pp.locator('#s02-roll').click();
-    await pp.waitForFunction(()=>document.querySelector('#s02-output')?.textContent.includes('"total"'));
-    const first=JSON.parse(await pp.locator('#s02-output').innerText());
-    assert.equal(first.modifier,6);
-    stage='reload and recover';
-    await pp.reload();await pp.waitForFunction(()=>!!document.querySelector('#s02-panel'));
+    stage='assert player-facing one-click UI';
+    if(!(await pp.locator('#s02-panel > summary').isVisible()))throw Error('S-02 panel summary missing');
     await pp.locator('#s02-panel > summary').click();
-    await pp.locator('#s02-recover').click();
-    await pp.waitForFunction(()=>!!document.querySelector('#s02-permit')?.value);
-    await pp.locator('#s02-content').fill(content);
-    await pp.locator('#s02-ability').selectOption('wis');
-    stage='retry roll';
-    await pp.locator('#s02-roll').click();
-    await pp.waitForFunction(()=>document.querySelector('#s02-output')?.textContent.includes('"total"') &&
-      !document.querySelector('#s02-output')?.textContent.trim().startsWith('['));
-    const again=JSON.parse(await pp.locator('#s02-output').innerText());
-    assert.deepEqual(again.dice,first.dice);
-    stage='submit receipt';
-    await pp.locator('#s02-send').click();
-    await pp.waitForFunction(()=>document.querySelector('#s02-output')?.textContent.includes('"ok"'));
-    console.log('file:// local Auth: distinct identities, reload, GM approval, permit, recovery and submission verified');
+    assert.equal(await pp.locator('#s02-manual-permit-tools').isVisible(),false);
+    assert.equal(await pp.locator('#s02-auto-roll-status').count(),1);
+
+    stage='seed current action and GM story-roll marker';
+    const {data:roomRow,error:roomError}=await admin.from('dnd_rooms')
+      .select('id,turn_no').eq('room_code',room.code).single();
+    if(roomError)throw Error(roomError.message);
+    const {error:actionError}=await admin.from('dnd_messages')
+      .insert({room_id:roomRow.id,turn_no:roomRow.turn_no,player_id:playerSession.memberId,kind:'action',content});
+    if(actionError)throw Error(actionError.message);
+    const marker='[[ZAR_ISTEGI:wis:15:kontrol]]';
+    const gmNarrative='Bilgelik (Algı) kontrolü gerekiyor.\\n\\n'+marker;
+    const {data:gmRow,error:gmMessageError}=await admin.from('dnd_messages')
+      .insert({room_id:roomRow.id,turn_no:roomRow.turn_no,player_id:null,kind:'gm',content:gmNarrative})
+      .select('id').single();
+    if(gmMessageError)throw Error(gmMessageError.message);
+    const requestKey=String(gmRow.id)+':0:'+marker;
+    const seed='GM-S02-STORY-ROLL-V1|'+String(room.code).toUpperCase()+'|'+playerSession.memberId+'|'+requestKey;
+    const hex=createHash('sha256').update(seed).digest().subarray(0,16).toString('hex');
+    const chars=hex.slice(0,32).split('');chars[12]='5';chars[16]=(parseInt(chars[16],16)&3|8).toString(16);
+    const actionHex=chars.join('');
+    const requestId=actionHex.slice(0,8)+'-'+actionHex.slice(8,12)+'-'+actionHex.slice(12,16)+'-'+actionHex.slice(16,20)+'-'+actionHex.slice(20);
+
+    stage='GM prepares one-use story permit';
+    const authorization=await gp.evaluate(async({api,key,code,gmKey,memberId,actionId,content})=>{
+      const db=window.supabase.createClient(api,key);
+      const {data,error}=await db.rpc('s02_authorize_story_request',{
+        p_code:code,p_gm_key:gmKey,p_member:memberId,p_action:actionId,p_content:content,
+        p_ability:'wis',p_skill:'perception',p_mode:'advantage',p_target_number:15,p_roll_kind:'kontrol'
+      });
+      return {data,error:error?.message||null};
+    },{api,key,code:room.code,gmKey:room.gmKey,memberId:playerSession.memberId,actionId:requestId,content});
+    if(authorization.error)throw Error(authorization.error);
+
+    stage='player one-click requested ability roll';
+    await pp.reload();
+    await pp.waitForFunction(()=>!!document.querySelector('[data-roll-ability="wis"]'));
+    assert.equal(await pp.locator('[data-roll-ability="wis"]').first().getAttribute('aria-label'),
+      'GM’nin istediği Bilgelik zarı, Zorluk Numarası 15');
+    await pp.locator('[data-roll-ability="wis"]').first().click();
+    await pp.waitForFunction(()=>document.querySelector('#s02-output')?.textContent.includes('"total"'),null,{timeout:15000});
+    const first=JSON.parse(await pp.locator('#s02-output').innerText());
+    assert.equal(first.ability,'wis');
+    assert.equal(first.modifier,6);
+    assert.ok(Number.isFinite(first.total));
+
+    stage='verify retry returns the same receipt';
+    const repeated=await pp.evaluate(async({api,key,code,actionId})=>{
+      const db=window.supabase.createClient(api,key);
+      const {data,error}=await db.rpc('s02_roll_story_request',{p_code:code,p_action:actionId,p_ability:'wis'});
+      return {data,error:error?.message||null};
+    },{api,key,code:room.code,actionId:requestId});
+    if(repeated.error)throw Error(repeated.error);
+    assert.ok(repeated.data.receipt_id);
+    assert.deepEqual(repeated.data.result.dice,first.dice);
+    assert.equal(repeated.data.result.total,first.total);
+
+    stage='verify GM-visible roll journal and idempotent receipt';
+    const {data:rollRows,error:rollRowsError}=await admin.from('dnd_messages')
+      .select('id,kind,content,s02_receipt_id').eq('room_id',roomRow.id).eq('kind','roll')
+      .not('s02_receipt_id','is',null);
+    if(rollRowsError)throw Error(rollRowsError.message);
+    assert.equal(rollRows.length,1);
+    assert.match(rollRows[0].content,/ZN 15/);
+    assert.equal(rollRows[0].s02_receipt_id,repeated.data.receipt_id);
+    const {count,error:countError}=await admin.from('dnd_messages').select('id',{count:'exact',head:true})
+      .eq('room_id',roomRow.id).eq('s02_receipt_id',repeated.data.receipt_id);
+    if(countError)throw Error(countError.message);
+    assert.equal(count,1);
+    const gmRolls=await gp.evaluate(async({api,key,code,gmKey})=>{
+      const db=window.supabase.createClient(api,key);
+      const {data,error}=await db.rpc('s02_gm_visibility_content',{p_code:code,p_gm_key:gmKey});
+      if(error)throw Error(error.message);
+      return data.messages.filter(row=>row.kind==='roll');
+    },{api,key,code:room.code,gmKey:room.gmKey});
+    assert.equal(gmRolls.length,1);
+    assert.ok(gmRolls[0].summary.includes('ZN 15'));
+    console.log('file:// local Auth: distinct identities, GM approval, marker-based one-click roll, GM-visible result and idempotent retry verified');
   }catch(e){
     for(const p of observedPages){
       const text=await p.locator('#s02-output').textContent().catch(()=>null);
