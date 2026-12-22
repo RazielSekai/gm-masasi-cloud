@@ -11,6 +11,7 @@ declare
   ua uuid:=gen_random_uuid();
   ub uuid:=gen_random_uuid();
   outsider uuid:=gen_random_uuid();
+  gm_user uuid:=gen_random_uuid();
   room jsonb;
   joined jsonb;
   code text;
@@ -36,7 +37,7 @@ declare
   v_b_again jsonb;
   v_gm jsonb;
 begin
-  insert into auth.users(id) values(ua),(ub),(outsider);
+  insert into auth.users(id) values(ua),(ub),(outsider),(gm_user);
 
   perform set_config('request.jwt.claim.sub',ua::text,true);
   room:=public.s02_create_room('Visibility fixture','Player A');
@@ -93,39 +94,43 @@ begin
     values(room_id,'npc:owner-b','npc','B Private NPC','ATLAS_B_PRIVATE','private','known','owner',pb)
     returning id into atlas_b;
 
-  insert into public.dnd_campaign_journal(room_id,event_key,event_type,title,summary,details,turn_no,visibility,published_at)
-    values(room_id,'journal:party','discovery','Party event','JOURNAL_PARTY_VISIBLE','public',0,'party',now());
-  insert into public.dnd_campaign_journal(room_id,event_key,event_type,title,summary,details,turn_no)
-    values(room_id,'journal:legacy','discovery','Legacy source-less','JOURNAL_SOURCELESS_SECRET','private',0);
+  insert into public.dnd_campaign_journal(room_id,event_key,chapter_key,chapter_title,event_type,title,summary,details,turn_no,visibility,published_at)
+    values(room_id,'journal-party','chapter-one','Chapter One','discovery','Party event','JOURNAL_PARTY_VISIBLE','public',0,'party',now());
+  insert into public.dnd_campaign_journal(room_id,event_key,chapter_key,chapter_title,event_type,title,summary,details,turn_no)
+    values(room_id,'journal-legacy','chapter-one','Chapter One','discovery','Legacy source-less','JOURNAL_SOURCELESS_SECRET','private',0);
   insert into public.dnd_campaign_journal(room_id,event_key,event_type,title,summary,details,turn_no,visibility,owner_player_id)
-    values(room_id,'journal:owner-a','discovery','A journal','JOURNAL_A_PRIVATE','private',0,'owner',pa);
+    values(room_id,'journal-owner-a','chapter-one','Chapter One','discovery','A journal','JOURNAL_A_PRIVATE','private',0,'owner',pa);
   insert into public.dnd_campaign_journal(room_id,event_key,event_type,title,summary,details,turn_no,visibility,owner_player_id)
-    values(room_id,'journal:owner-b','discovery','B journal','JOURNAL_B_PRIVATE','private',0,'owner',pb);
+    values(room_id,'journal-owner-b','chapter-one','Chapter One','discovery','B journal','JOURNAL_B_PRIVATE','private',0,'owner',pb);
 
   -- Source-bound GM archive rows: published party story, A-only story, B-only story.
   insert into public.dnd_messages(room_id,player_id,turn_no,kind,content)
     values(room_id,null,0,'gm','ARCHIVE_PARTY_FULL_TEXT') returning id into msg_public;
-  insert into public.dnd_campaign_journal(room_id,event_key,event_type,title,summary,details,source_message_id,full_text,turn_no,visibility,published_at)
-    values(room_id,'archive:party','conversation','Party archive','party','party',msg_public::text,
+  insert into public.dnd_campaign_journal(room_id,event_key,chapter_key,chapter_title,event_type,title,summary,details,source_message_id,full_text,turn_no,visibility,published_at)
+    values(room_id,'archive-party','chapter-one','Chapter One','conversation','Party archive','party','party',msg_public::text,
       'ARCHIVE_PARTY_FULL_TEXT',0,'party',now()) returning id into archive_public;
 
   insert into public.dnd_messages(room_id,player_id,turn_no,kind,content)
     values(room_id,null,0,'gm','ARCHIVE_A_FULL_TEXT') returning id into msg_a;
   update public.dnd_messages set visibility='gm_only' where id=msg_a;
   insert into public.dnd_campaign_journal(room_id,event_key,event_type,title,summary,details,source_message_id,full_text,turn_no,visibility,owner_player_id)
-    values(room_id,'archive:a','conversation','A archive','a','a',msg_a::text,
+    values(room_id,'archive-a','chapter-one','Chapter One','conversation','A archive','a','a',msg_a::text,
       'ARCHIVE_A_FULL_TEXT',0,'owner',pa) returning id into archive_private_a;
 
   insert into public.dnd_messages(room_id,player_id,turn_no,kind,content)
     values(room_id,null,0,'gm','ARCHIVE_B_FULL_TEXT') returning id into msg_b;
   update public.dnd_messages set visibility='gm_only' where id=msg_b;
   insert into public.dnd_campaign_journal(room_id,event_key,event_type,title,summary,details,source_message_id,full_text,turn_no,visibility,owner_player_id)
-    values(room_id,'archive:b','conversation','B archive','b','b',msg_b::text,
+    values(room_id,'archive-b','chapter-one','Chapter One','conversation','B archive','b','b',msg_b::text,
       'ARCHIVE_B_FULL_TEXT',0,'owner',pb) returning id into archive_private_b;
 
   -- Seed the two characters through the same character persistence function used by the client.
   perform public.dnd_save_character_v4(code,invite,pa,'{"name":"Player A","level":1,"abilityScores":{"wis":14},"privateMarker":"PLAYER_A_CHARACTER_SECRET"}'::jsonb);
   perform public.dnd_save_character_v4(code,invite,pb,'{"name":"Player B","level":1,"abilityScores":{"wis":15},"privateMarker":"PLAYER_B_CHARACTER_SECRET"}'::jsonb);
+
+  -- GM is a third, separate Auth session; it is not either player's membership.
+  -- GM-key RPCs are exercised from this independent session.
+  perform set_config('request.jwt.claim.sub',gm_user::text,true);
 
   -- Explicitly publish a distinct world summary. Raw world_state remains private.
   perform public.s02_publish_world_state(code,gm_key,'PUBLIC_WORLD_SUMMARY');
@@ -197,8 +202,8 @@ begin
   if position('REACTION_FOR_B' in v_a_again::text)>0 then
     raise exception 'PLAYER_A_CAN_READ_PLAYER_B_REACTION';
   end if;
-  if position('REACTION_FOR_B' in v_a_again::text)>0 then
-    raise exception 'PLAYER_A_REACTION_FILTER_FAILED';
+  if position('REACTION_FOR_A' in v_a_again::text)>0 then
+    raise exception 'PLAYER_A_STALE_REACTION_WINDOW';
   end if;
   perform set_config('request.jwt.claim.sub',ub::text,true);
   v_b_again:=public.s02_snapshot(code,invite);
@@ -210,9 +215,10 @@ begin
   perform set_config('request.jwt.claim.sub',outsider::text,true);
   perform pg_temp.fails(format('select public.s02_snapshot(%L,%L)',code,invite));
   perform pg_temp.fails(format('select public.s02_journal(%L,%L,%L)',code,invite,msg_public::text));
+  perform pg_temp.fails(format('select public.s02_publish_world_state(%L,%L,%L)',code,'wrong-gm-key','UNAUTHORIZED_WORLD_SUMMARY'));
 
-  -- A GM can still retrieve the complete room-facing snapshot with a valid GM key.
-  perform set_config('request.jwt.claim.sub',ua::text,true);
+  -- A separate GM Auth session can still retrieve the complete room-facing snapshot with a valid GM key.
+  perform set_config('request.jwt.claim.sub',gm_user::text,true);
   v_gm:=public.s02_gm_snapshot(code,gm_key);
   if position('PLAYER_B_CHARACTER_SECRET' in v_gm::text)=0
      or position('RAW_WORLD_STATE_SECRET' in v_gm::text)=0 then
