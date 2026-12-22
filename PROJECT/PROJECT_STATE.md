@@ -228,3 +228,16 @@ Current payload/test commit SHA: `f0db9a9acb2042fa0afcdbb697c307400efec585`.
 ## 1st-level access audit preflight (2026-12-21)
 
 The 72-record first-level PHB/XGE Kanguen 1.44.0 inventory has been materialized at `SPELLS/inventory/level-01-access-audit-preflight.json`. It preserves all 72 canonical IDs and 56 Kanguen subclass hints; those hints remain leads, not primary-source-verified conclusions. A concrete feature-registry schema gap report is at `SPELLS/inventory/level-01-access-audit-schema-gap.md`. Current status is `PRELIMINARY_AUDIT_SCHEMA_GATE_BLOCKED`: no canonical spell records or schema migration were made. Positive/negative preflight tests are in `SPELLS/tests/validate_spell_batch_001_level01_access_preflight.py` and are wired into both existing workflows. Schema approval is required before canonical access records are written.
+
+## SRD 5.1 open-source bridge (2026-12-22)
+
+- Registered the official SRD 5.1 publisher PDF and CC-BY-4.0 source metadata in `SPELLS/sources/srd-5.1/manifest.json`; the exact required attribution is held once in `SPELLS/sources/srd-5.1/ATTRIBUTION.md`.
+- Full 460-row crosswalk: `SPELLS/inventory/srd-5.1-460-spell-crosswalk.json`.
+- Distribution: 301 exact title matches, 18 verified title aliases, 141 not present in SRD 5.1, zero unresolved. All 319 SRD spell descriptions map to the 460-row catalogue.
+- Absent breakdown: PHB 42, XGE 95, SCAG 4. This is SRD 5.1 scope only, not absence from 2014 D&D.
+- Mechanics/translation notes: `SPELLS/inventory/srd-5.1-mechanics-translation-differences.md`; 319 records match level/school/class lists/casting-time/component-presence/ritual/normalized duration after primary-PDF correction of 5 class-list and 3 school errors in a secondary structured mirror. Range geometry remains a manual-PDF-review flag. Kanguen has 92 higher-level sections vs 90 in SRD; Animal Friendship and Heroism are local PHB-source additions outside SRD text.
+- First-level access link: the 72-record preflight now carries SRD status, title, license marker (only for matched SRD spell content), class lists and PDF page locators; 46 exact + 3 alias + 23 SRD-out-of-scope. The 56 subclass hints remain unverified leads and were not promoted to rules.
+- Existing Create Bonfire/XGE p.152 object-ignition correction remains attributed to XGE, not SRD.
+- Original PDF SHA-256 is pinned from an independent manifest, not recomputed in this runtime; manifest explicitly discloses this limitation.
+- The accepted 1.2.0 schema and all seven canonical cantrip batch files remain protected by SHA-1 Git-blob regression locks.
+- No app/runtime/UI/Supabase or canonical spell/schema files were changed.
