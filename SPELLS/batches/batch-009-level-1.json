@@ -5779,8 +5779,8 @@
           "effect_id": "ice_knife_explosion",
           "kind": "damage",
           "trigger": {
-            "event_type": "attack_resolved",
-            "actor_role": "attacker",
+            "event_type": "effect_applied",
+            "actor_role": "caster",
             "activation": "automatic",
             "conditions": {
               "attack_outcome": null,
@@ -5794,7 +5794,7 @@
             "armed_by_effect_id": "ice_knife_attack",
             "expires_on": null,
             "consume_on_trigger": true,
-            "display_text": "Kaynak kuralındaki olay gerçekleştiğinde etki çözülür."
+            "display_text": "Buz parçası saldırısı isabet etse de etmese de çözüldüğünde patlama etkisi uygulanır."
           },
           "target": {
             "entity_type": "creature",
