@@ -2339,7 +2339,7 @@
       document.body.append(s02Panel);
       const val=id=>document.getElementById('s02-'+id).value.trim();
       const bind=(id,fn)=>document.getElementById('s02-'+id).onclick=async()=>{
-        try{const v=await fn();if(v!==undefined)s02Show(v);}catch(e){s02Show(e.message);}
+        try{const v=await fn();if(v!==undefined)s02Show(v);}catch(e){console.error('S-02 panel action failed:',e);s02Show(e.message);}
       };
       const gm=()=>{if(!session?.gmKey)throw new Error('GM oturumu gerekli.');return {p_code:session.code,p_gm_key:session.gmKey};};
       bind('review',async()=>{
