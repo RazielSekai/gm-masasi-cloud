@@ -24,7 +24,6 @@
     "note": "The independent verification script asserts SHA-256 against the downloaded PDF bytes. The original PDF could not be downloaded to this execution environment, so this project entry does not claim a local recomputation."
   },
   "local_pdf_file": null,
-  "required_attribution": "This work includes material taken from the System Reference Document 5.1 (“SRD 5.1”) by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode.",
   "modifications_description": "This project creates a machine-readable 460-record crosswalk to the 319 SRD 5.1 spell descriptions, records title aliases, maps class-list placement, and reports field-level comparison results. No SRD 5.1 spell prose has been bulk-copied into the catalogue.",
   "license_scope_note": "CC-BY-4.0 applies to SRD 5.1 content only. It does not automatically license the entire PHB/XGE/SCAG catalogue, Kanguen Turkish translations, commercial-title variants, subclass feature text, racial traits or feats.",
   "excluded_sources": [
@@ -37,5 +36,7 @@
     "srd_spell_descriptions": 319,
     "class_spell_lists_pdf_pages": "104-113",
     "ruleset": "2014"
-  }
+  },
+  "attribution_document": "SPELLS/sources/srd-5.1/ATTRIBUTION.md",
+  "attribution_required": true
 }
