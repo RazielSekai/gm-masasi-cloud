@@ -69,6 +69,32 @@ async function identity(page){
       return data.room.world_state;
     },{api,key});
     assert.equal(published,'CI tarafından açıkça yayımlanan dünya özeti');
+
+    stage='message visibility inventory';
+    const ownerMessage='PLAYER_MESSAGE_FOR_OWNER_UI';
+    await pp.evaluate(async({api,key,message})=>{
+      const db=window.supabase.createClient(api,key);
+      const s=JSON.parse(localStorage.getItem('gm_masasi_session_v1'));
+      const {error}=await db.rpc('s02_chat',{p_code:s.code,p_invite:s.inviteKey,p_content:message});
+      if(error)throw Error(error.message);
+    },{api,key,message:ownerMessage});
+    await gp.locator('#s02-visibility-load').click();
+    await gp.waitForFunction((message)=>document.querySelector('#s02-visibility-list')?.textContent.includes(message),ownerMessage);
+    const messageCard=gp.locator('#s02-visibility-list > div').filter({hasText:ownerMessage}).first();
+    await messageCard.locator('select').nth(0).selectOption('owner');
+    await messageCard.locator('select').nth(1).selectOption(playerSession.memberId);
+    await messageCard.locator('button').click();
+    await gp.waitForFunction((message)=>document.querySelector('#s02-visibility-status')?.textContent.includes('Liste yüklendi')
+      && document.querySelector('#s02-visibility-list')?.textContent.includes(message),ownerMessage);
+    const playerCanReadOwnerMessage=await pp.evaluate(async({api,key,message})=>{
+      const db=window.supabase.createClient(api,key);
+      const s=JSON.parse(localStorage.getItem('gm_masasi_session_v1'));
+      const {data,error}=await db.rpc('s02_snapshot',{p_code:s.code,p_invite:s.inviteKey});
+      if(error)throw Error(error.message);
+      return (data.messages||[]).some(row=>(row.content||'').includes(message));
+    },{api,key,message:ownerMessage});
+    assert.equal(playerCanReadOwnerMessage,true);
+
     stage='seed character';
     // Seed a character through the same authenticated RPC used by the HTML.
     await pp.evaluate(async({api,key})=>{
