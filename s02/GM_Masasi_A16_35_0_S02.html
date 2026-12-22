@@ -10469,6 +10469,7 @@ ${GM_NARRATIVE_DIRECTOR_V1_1_1}`
   let cachedNarrativeContextKeyV1='';
   let cachedGMArchiveContextV1='';
   let cachedGMArchiveContextKeyV1='';
+  let suppressGMArchiveForNextPacketV1=false;
   let pendingGMTransferPartsV1=[];
   let pendingGMTransferPartIndexV1=0;
   let pendingGMTransferContextKeyV1='';
@@ -10712,6 +10713,9 @@ DİĞER: spell_ops ve engine_events.combat/map boş. Zarları tekrarlama; yeni z
       if(missingNpcIds.length)throw new Error(`Sunucu sahne NPC bağlamı eksik döndü: ${missingNpcIds.join(', ')}. Kör test paketi kopyalanmadı.`);
       cachedNarrativeContextV1=narrativeContext;
       cachedNarrativeContextKeyV1=narrativeContextCacheKeyV1();
+      suppressGMArchiveForNextPacketV1=true;
+      cachedGMArchiveContextV1='';
+      cachedGMArchiveContextKeyV1=narrativeContextCacheKeyV1();
       const payload=buildGMStartPacket(narrativeContext);
       // A clean conversation gets the live campaign state, but no prior GM wording.
       payload.latest_gm_narrative='';
@@ -10757,6 +10761,7 @@ DİĞER: spell_ops ve engine_events.combat/map boş. Zarları tekrarlama; yeni z
           const ok=await copyText(pendingGMTransferPartsV1[index],`Aktarım ${index+1}/${count} kopyalandı. Önce bunu ChatGPT'ye gönder; sonra sıradaki bölümü kopyala.`);
           if(ok){
             pendingGMTransferPartIndexV1=index+1;
+            if(index+1===count&&suppressGMArchiveForNextPacketV1)suppressGMArchiveForNextPacketV1=false;
             const field=$('#packetText');if(field)field.value=pendingGMTransferPartsV1[index];
             const help=field?.parentElement?.querySelector('.gm-protocol-help');
             if(help)help.textContent=`Kayıpsız aktarım · bölüm ${index+1}/${count} kopyalandı · önce bu mesajı aynı ChatGPT konuşmasına gönder, ardından düğmeye yeniden bas.`;
@@ -10776,8 +10781,9 @@ DİĞER: spell_ops ve engine_events.combat/map boş. Zarları tekrarlama; yeni z
       const missingNpcIds=expectedNpcIds.filter(id=>!receivedNpcIds.has(id));
       if(missingNpcIds.length)throw new Error(`Sunucu sahne NPC bağlamı eksik döndü: ${missingNpcIds.join(', ')}. Aktarım kopyalanmadı.`);
       cachedNarrativeContextV1=narrativeContext;cachedNarrativeContextKeyV1=narrativeContextCacheKeyV1();
-      const [memoryHits,storyHits]=await Promise.all([searchGMArchiveV4(4),searchGMStoryArchiveV1(8)]);
-      const archive=[formatGMArchiveContextV4(memoryHits),formatGMStoryArchiveContextV1(storyHits)].filter(Boolean).join('\n\n');
+      const suppressArchive=suppressGMArchiveForNextPacketV1;
+      const [memoryHits,storyHits]=suppressArchive?[[],[]]:await Promise.all([searchGMArchiveV4(4),searchGMStoryArchiveV1(8)]);
+      const archive=suppressArchive?'':[formatGMArchiveContextV4(memoryHits),formatGMStoryArchiveContextV1(storyHits)].filter(Boolean).join('\n\n');
       cachedGMArchiveContextV1=archive;cachedGMArchiveContextKeyV1=narrativeContextCacheKeyV1();
       const sections=buildPacketSectionsWithCachedContextV1(pendingV4InventoryBatch);
       const fitted=fitGMUpdatePacketBudgetV1(sections);
@@ -10796,6 +10802,7 @@ DİĞER: spell_ops ve engine_events.combat/map boş. Zarları tekrarlama; yeni z
         return;
       }
       pendingGMTransferPartsV1=[];pendingGMTransferPartIndexV1=0;pendingGMTransferContextKeyV1='';
+      if(suppressArchive)suppressGMArchiveForNextPacketV1=false;
       if(field)field.value=fitted.text;
       if(help)help.textContent=`${fitted.charCount.toLocaleString('tr-TR')}/9.000 karakter · NPC hafızası ${narrativeContext.npc_context.length} kişi · geçmiş kayıt ${archive?'eklendi':'eşleşme yok'} · hafıza revizyonu ${normalizeGmMemory(requireCurrentGmMemory(snapshot?.room)).revision} · envanter olayları ${pendingV4InventoryBatch.events.length}${fitted.warnings.length?' · sıkıştırma: '+fitted.warnings.join('; '):''}`;
       if(button)button.textContent='Kısa V4 aktarımını kopyala';
