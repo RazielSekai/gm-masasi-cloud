@@ -294,7 +294,7 @@ function extractInteractionText(interaction: AnyRecord): string {
 
 function safeNpcDisplayName(value: unknown, fallback: string): string {
   if (typeof value !== "string") return fallback;
-  const safe = value.replace(/[\\u0000-\\u001f\\u007f]/g, " ").replace(/\\s+/g, " ").trim().slice(0, 80);
+  const safe = value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
   return safe || fallback;
 }
 
