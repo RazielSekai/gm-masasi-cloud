@@ -751,9 +751,9 @@ export function createHandler(deps: Dependencies) {
             model,
             text: finalText,
             context: {
-              manifest: initial.manifest,
+              manifest: stripPrivateNarrativeManifest(initial.manifest),
               warnings: initial.warnings,
-              tool_execution: initial.tool_execution,
+              tool_execution: stripPrivateNpcToolExecution(initial.tool_execution),
             },
             tool_trace: trace,
             usage: {
