@@ -8,7 +8,7 @@ type Dependencies = {
   timeoutMs?: number;
 };
 
-const DEFAULT_MODEL = "gemini-helium";
+const DEFAULT_MODEL = "gemini-3.1-flash-lite";
 const MAX_BODY_BYTES = 24 * 1024;
 const MAX_RESPONSE_BYTES = 256 * 1024;
 const MAX_TOOL_ROUNDS = 4;
@@ -352,7 +352,9 @@ export function createHandler(deps: Dependencies) {
       throw new Error("gemini_network_unavailable");
     }
     if (result.status !== 200) throw new Error(`gemini_provider_http_${result.status}`);
-    if (!isRecord(result.data) || typeof result.data.id !== "string" || !Array.isArray(result.data.steps)) {
+    // Stateless Interactions (store:false) does not require a persisted interaction ID.
+    // The orchestrator owns and resubmits the complete step history on every round.
+    if (!isRecord(result.data) || !Array.isArray(result.data.steps)) {
       throw new Error("gemini_provider_invalid_response");
     }
     return result.data;
