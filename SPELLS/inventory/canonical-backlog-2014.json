@@ -1,0 +1,4841 @@
+{
+  "ruleset": "D&D 5e (2014)",
+  "source_scope": [
+    "Player's Handbook (2014)",
+    "Xanathar's Guide to Everything (2017)",
+    "Sword Coast Adventurer's Guide (2015)"
+  ],
+  "inventory_reference": "SPELLS/inventory/catalogue-inventory-2014-kanguen-1.44.0.json",
+  "inventory_version": "Kanguen 5eTürkçe 1.44.0",
+  "generated_from_commit": "a7023877ea525ba3af350370f8bdf2e6ff23fe81",
+  "inventory_total": 460,
+  "canonicalized_total": 43,
+  "remaining_total": 417,
+  "status": "inventory_only_not_canonical_spell_records",
+  "by_level": [
+    {
+      "level": 1,
+      "count": 72,
+      "by_source": {
+        "XGE": 10,
+        "PHB": 62
+      },
+      "spells": [
+        {
+          "id": "absorb_elements",
+          "name_original": "Absorb Elements",
+          "name_tr": "Elementleri Em",
+          "primary_source": "XGE",
+          "primary_page": 150,
+          "source_class_list_ids": [
+            "Druid",
+            "Ranger",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "alarm",
+          "name_original": "Alarm",
+          "name_tr": null,
+          "primary_source": "PHB",
+          "primary_page": 211,
+          "source_class_list_ids": [
+            "Ranger",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "animal_friendship",
+          "name_original": "Animal Friendship",
+          "name_tr": "Hayvan Dostluğu",
+          "primary_source": "PHB",
+          "primary_page": 212,
+          "source_class_list_ids": [
+            "Bard",
+            "Druid",
+            "Ranger"
+          ]
+        },
+        {
+          "id": "armor_of_agathys",
+          "name_original": "Armor of Agathys",
+          "name_tr": "Agathys'in Zırhı",
+          "primary_source": "PHB",
+          "primary_page": 215,
+          "source_class_list_ids": [
+            "Warlock"
+          ]
+        },
+        {
+          "id": "arms_of_hadar",
+          "name_original": "Arms of Hadar",
+          "name_tr": "Hadar'ın Kolları",
+          "primary_source": "PHB",
+          "primary_page": 215,
+          "source_class_list_ids": [
+            "Warlock"
+          ]
+        },
+        {
+          "id": "bane",
+          "name_original": "Bane",
+          "name_tr": "Felaket",
+          "primary_source": "PHB",
+          "primary_page": 216,
+          "source_class_list_ids": [
+            "Bard",
+            "Cleric"
+          ]
+        },
+        {
+          "id": "beast_bond",
+          "name_original": "Beast Bond",
+          "name_tr": "Hayvan Bağı",
+          "primary_source": "XGE",
+          "primary_page": 150,
+          "source_class_list_ids": [
+            "Druid",
+            "Ranger"
+          ]
+        },
+        {
+          "id": "bless",
+          "name_original": "Bless",
+          "name_tr": "Kutsama",
+          "primary_source": "PHB",
+          "primary_page": 219,
+          "source_class_list_ids": [
+            "Cleric",
+            "Paladin"
+          ]
+        },
+        {
+          "id": "burning_hands",
+          "name_original": "Burning Hands",
+          "name_tr": "Yanan Eller",
+          "primary_source": "PHB",
+          "primary_page": 220,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "catapult",
+          "name_original": "Catapult",
+          "name_tr": "Mancınık",
+          "primary_source": "XGE",
+          "primary_page": 150,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "cause_fear",
+          "name_original": "Cause Fear",
+          "name_tr": "Korku Sal",
+          "primary_source": "XGE",
+          "primary_page": 151,
+          "source_class_list_ids": [
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "ceremony",
+          "name_original": "Ceremony",
+          "name_tr": "Seremoni",
+          "primary_source": "XGE",
+          "primary_page": 151,
+          "source_class_list_ids": [
+            "Cleric",
+            "Paladin"
+          ]
+        },
+        {
+          "id": "chaos_bolt",
+          "name_original": "Chaos Bolt",
+          "name_tr": "Kaos Oku",
+          "primary_source": "XGE",
+          "primary_page": 151,
+          "source_class_list_ids": [
+            "Sorcerer"
+          ]
+        },
+        {
+          "id": "charm_person",
+          "name_original": "Charm Person",
+          "name_tr": "Kişi Cezbet",
+          "primary_source": "PHB",
+          "primary_page": 221,
+          "source_class_list_ids": [
+            "Bard",
+            "Druid",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "chromatic_orb",
+          "name_original": "Chromatic Orb",
+          "name_tr": "Kromatik Küre",
+          "primary_source": "PHB",
+          "primary_page": 221,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "color_spray",
+          "name_original": "Color Spray",
+          "name_tr": "Renk Spreyi",
+          "primary_source": "PHB",
+          "primary_page": 222,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "command",
+          "name_original": "Command",
+          "name_tr": "Emret",
+          "primary_source": "PHB",
+          "primary_page": 223,
+          "source_class_list_ids": [
+            "Cleric",
+            "Paladin"
+          ]
+        },
+        {
+          "id": "compelled_duel",
+          "name_original": "Compelled Duel",
+          "name_tr": "Mecburi Düello",
+          "primary_source": "PHB",
+          "primary_page": 224,
+          "source_class_list_ids": [
+            "Paladin"
+          ]
+        },
+        {
+          "id": "comprehend_languages",
+          "name_original": "Comprehend Languages",
+          "name_tr": "Dilleri Anla",
+          "primary_source": "PHB",
+          "primary_page": 224,
+          "source_class_list_ids": [
+            "Bard",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "create_or_destroy_water",
+          "name_original": "Create or Destroy Water",
+          "name_tr": "Su Yarat ya da Yoket",
+          "primary_source": "PHB",
+          "primary_page": 229,
+          "source_class_list_ids": [
+            "Cleric",
+            "Druid"
+          ]
+        },
+        {
+          "id": "cure_wounds",
+          "name_original": "Cure Wounds",
+          "name_tr": "Yaraları İyileştir",
+          "primary_source": "PHB",
+          "primary_page": 230,
+          "source_class_list_ids": [
+            "Bard",
+            "Cleric",
+            "Druid",
+            "Paladin",
+            "Ranger"
+          ]
+        },
+        {
+          "id": "detect_good_and_evil",
+          "name_original": "Detect Good and Evil",
+          "name_tr": "İyi ve Kötüyü Hisset",
+          "primary_source": "PHB",
+          "primary_page": 231,
+          "source_class_list_ids": [
+            "Cleric",
+            "Paladin"
+          ]
+        },
+        {
+          "id": "detect_magic",
+          "name_original": "Detect Magic",
+          "name_tr": "Büyüyü Hisset",
+          "primary_source": "PHB",
+          "primary_page": 231,
+          "source_class_list_ids": [
+            "Bard",
+            "Cleric",
+            "Druid",
+            "Paladin",
+            "Ranger",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "detect_poison_and_disease",
+          "name_original": "Detect Poison and Disease",
+          "name_tr": "Zehir ve Hastalığı Hisset",
+          "primary_source": "PHB",
+          "primary_page": 231,
+          "source_class_list_ids": [
+            "Cleric",
+            "Druid",
+            "Paladin",
+            "Ranger"
+          ]
+        },
+        {
+          "id": "disguise_self",
+          "name_original": "Disguise Self",
+          "name_tr": "Kılık Değiştir",
+          "primary_source": "PHB",
+          "primary_page": 233,
+          "source_class_list_ids": [
+            "Bard",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "dissonant_whispers",
+          "name_original": "Dissonant Whispers",
+          "name_tr": "Ahenksiz Fısıltılar",
+          "primary_source": "PHB",
+          "primary_page": 234,
+          "source_class_list_ids": [
+            "Bard"
+          ]
+        },
+        {
+          "id": "divine_favor",
+          "name_original": "Divine Favor",
+          "name_tr": "Kutsal Lütuf",
+          "primary_source": "PHB",
+          "primary_page": 234,
+          "source_class_list_ids": [
+            "Paladin"
+          ]
+        },
+        {
+          "id": "earth_tremor",
+          "name_original": "Earth Tremor",
+          "name_tr": "Toprak Sarsıntısı",
+          "primary_source": "XGE",
+          "primary_page": 155,
+          "source_class_list_ids": [
+            "Bard",
+            "Druid",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "ensnaring_strike",
+          "name_original": "Ensnaring Strike",
+          "name_tr": "Yakalayan Darbe",
+          "primary_source": "PHB",
+          "primary_page": 237,
+          "source_class_list_ids": [
+            "Ranger"
+          ]
+        },
+        {
+          "id": "entangle",
+          "name_original": "Entangle",
+          "name_tr": "Dolaşıklık",
+          "primary_source": "PHB",
+          "primary_page": 238,
+          "source_class_list_ids": [
+            "Druid"
+          ]
+        },
+        {
+          "id": "expeditious_retreat",
+          "name_original": "Expeditious Retreat",
+          "name_tr": "Tez Kaçış",
+          "primary_source": "PHB",
+          "primary_page": 238,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "faerie_fire",
+          "name_original": "Faerie Fire",
+          "name_tr": "Peri Ateşi",
+          "primary_source": "PHB",
+          "primary_page": 239,
+          "source_class_list_ids": [
+            "Bard",
+            "Druid"
+          ]
+        },
+        {
+          "id": "false_life",
+          "name_original": "False Life",
+          "name_tr": "Sahte Yaşam",
+          "primary_source": "PHB",
+          "primary_page": 239,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "feather_fall",
+          "name_original": "Feather Fall",
+          "name_tr": "Tüy Düşüşü",
+          "primary_source": "PHB",
+          "primary_page": 239,
+          "source_class_list_ids": [
+            "Bard",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "find_familiar",
+          "name_original": "Find Familiar",
+          "name_tr": "Hizmetkar Bul",
+          "primary_source": "PHB",
+          "primary_page": 240,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "fog_cloud",
+          "name_original": "Fog Cloud",
+          "name_tr": "Sis Bulutu",
+          "primary_source": "PHB",
+          "primary_page": 243,
+          "source_class_list_ids": [
+            "Druid",
+            "Ranger",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "goodberry",
+          "name_original": "Goodberry",
+          "name_tr": "İyi Böğürtlen",
+          "primary_source": "PHB",
+          "primary_page": 246,
+          "source_class_list_ids": [
+            "Druid",
+            "Ranger"
+          ]
+        },
+        {
+          "id": "grease",
+          "name_original": "Grease",
+          "name_tr": "Yağla",
+          "primary_source": "PHB",
+          "primary_page": 246,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "guiding_bolt",
+          "name_original": "Guiding Bolt",
+          "name_tr": "Güdücü Ok",
+          "primary_source": "PHB",
+          "primary_page": 248,
+          "source_class_list_ids": [
+            "Cleric"
+          ]
+        },
+        {
+          "id": "hail_of_thorns",
+          "name_original": "Hail of Thorns",
+          "name_tr": "Diken Yağmuru",
+          "primary_source": "PHB",
+          "primary_page": 249,
+          "source_class_list_ids": [
+            "Ranger"
+          ]
+        },
+        {
+          "id": "healing_word",
+          "name_original": "Healing Word",
+          "name_tr": "Şifalı Söz",
+          "primary_source": "PHB",
+          "primary_page": 250,
+          "source_class_list_ids": [
+            "Bard",
+            "Cleric",
+            "Druid"
+          ]
+        },
+        {
+          "id": "hellish_rebuke",
+          "name_original": "Hellish Rebuke",
+          "name_tr": "Cehennem Azarı",
+          "primary_source": "PHB",
+          "primary_page": 250,
+          "source_class_list_ids": [
+            "Warlock"
+          ]
+        },
+        {
+          "id": "heroism",
+          "name_original": "Heroism",
+          "name_tr": "Kahramanlık",
+          "primary_source": "PHB",
+          "primary_page": 250,
+          "source_class_list_ids": [
+            "Bard",
+            "Paladin"
+          ]
+        },
+        {
+          "id": "hex",
+          "name_original": "Hex",
+          "name_tr": null,
+          "primary_source": "PHB",
+          "primary_page": 251,
+          "source_class_list_ids": [
+            "Warlock"
+          ]
+        },
+        {
+          "id": "hunter_s_mark",
+          "name_original": "Hunter's Mark",
+          "name_tr": "Avcının İşareti",
+          "primary_source": "PHB",
+          "primary_page": 251,
+          "source_class_list_ids": [
+            "Ranger"
+          ]
+        },
+        {
+          "id": "ice_knife",
+          "name_original": "Ice Knife",
+          "name_tr": "Buz Bıçağı",
+          "primary_source": "XGE",
+          "primary_page": 157,
+          "source_class_list_ids": [
+            "Druid",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "identify",
+          "name_original": "Identify",
+          "name_tr": "Tanımla",
+          "primary_source": "PHB",
+          "primary_page": 252,
+          "source_class_list_ids": [
+            "Bard",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "illusory_script",
+          "name_original": "Illusory Script",
+          "name_tr": "Hayali Metin",
+          "primary_source": "PHB",
+          "primary_page": 252,
+          "source_class_list_ids": [
+            "Bard",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "inflict_wounds",
+          "name_original": "Inflict Wounds",
+          "name_tr": "Yara Aç",
+          "primary_source": "PHB",
+          "primary_page": 253,
+          "source_class_list_ids": [
+            "Cleric"
+          ]
+        },
+        {
+          "id": "jump",
+          "name_original": "Jump",
+          "name_tr": "Zıpla",
+          "primary_source": "PHB",
+          "primary_page": 254,
+          "source_class_list_ids": [
+            "Druid",
+            "Ranger",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "longstrider",
+          "name_original": "Longstrider",
+          "name_tr": "Uzun Adım",
+          "primary_source": "PHB",
+          "primary_page": 256,
+          "source_class_list_ids": [
+            "Bard",
+            "Druid",
+            "Ranger",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "mage_armor",
+          "name_original": "Mage Armor",
+          "name_tr": "Büyücü Zırhı",
+          "primary_source": "PHB",
+          "primary_page": 256,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "magic_missile",
+          "name_original": "Magic Missile",
+          "name_tr": "Büyülü Misil",
+          "primary_source": "PHB",
+          "primary_page": 257,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "protection_from_evil_and_good",
+          "name_original": "Protection from Evil and Good",
+          "name_tr": "İyi ve Kötüden Korunma",
+          "primary_source": "PHB",
+          "primary_page": 270,
+          "source_class_list_ids": [
+            "Cleric",
+            "Paladin",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "purify_food_and_drink",
+          "name_original": "Purify Food and Drink",
+          "name_tr": "Yiyecek ve İçeceği Arıt",
+          "primary_source": "PHB",
+          "primary_page": 270,
+          "source_class_list_ids": [
+            "Cleric",
+            "Druid",
+            "Paladin"
+          ]
+        },
+        {
+          "id": "ray_of_sickness",
+          "name_original": "Ray of Sickness",
+          "name_tr": "Hastalık Işını",
+          "primary_source": "PHB",
+          "primary_page": 271,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "sanctuary",
+          "name_original": "Sanctuary",
+          "name_tr": "Mabet",
+          "primary_source": "PHB",
+          "primary_page": 272,
+          "source_class_list_ids": [
+            "Cleric"
+          ]
+        },
+        {
+          "id": "searing_smite",
+          "name_original": "Searing Smite",
+          "name_tr": "Dağlayan Çarpma",
+          "primary_source": "PHB",
+          "primary_page": 274,
+          "source_class_list_ids": [
+            "Paladin"
+          ]
+        },
+        {
+          "id": "shield",
+          "name_original": "Shield",
+          "name_tr": "Kalkan",
+          "primary_source": "PHB",
+          "primary_page": 275,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "shield_of_faith",
+          "name_original": "Shield of Faith",
+          "name_tr": "İnanç Kalkanı",
+          "primary_source": "PHB",
+          "primary_page": 275,
+          "source_class_list_ids": [
+            "Cleric",
+            "Paladin"
+          ]
+        },
+        {
+          "id": "silent_image",
+          "name_original": "Silent Image",
+          "name_tr": "Sessiz Görüntü",
+          "primary_source": "PHB",
+          "primary_page": 276,
+          "source_class_list_ids": [
+            "Bard",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "sleep",
+          "name_original": "Sleep",
+          "name_tr": "Uyku",
+          "primary_source": "PHB",
+          "primary_page": 276,
+          "source_class_list_ids": [
+            "Bard",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "snare",
+          "name_original": "Snare",
+          "name_tr": "Kapan",
+          "primary_source": "XGE",
+          "primary_page": 165,
+          "source_class_list_ids": [
+            "Druid",
+            "Ranger",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "speak_with_animals",
+          "name_original": "Speak with Animals",
+          "name_tr": "Hayvanlarla Konuş",
+          "primary_source": "PHB",
+          "primary_page": 277,
+          "source_class_list_ids": [
+            "Bard",
+            "Druid",
+            "Ranger"
+          ]
+        },
+        {
+          "id": "tasha_s_hideous_laughter",
+          "name_original": "Tasha's Hideous Laughter",
+          "name_tr": "Tasha'nın Korkunç Kahkahası",
+          "primary_source": "PHB",
+          "primary_page": 280,
+          "source_class_list_ids": [
+            "Bard",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "tenser_s_floating_disc",
+          "name_original": "Tenser's Floating Disc",
+          "name_tr": "Tenser'ın Süzülen Diski",
+          "primary_source": "PHB",
+          "primary_page": 282,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "thunderous_smite",
+          "name_original": "Thunderous Smite",
+          "name_tr": "Gürleyen Çarpma",
+          "primary_source": "PHB",
+          "primary_page": 282,
+          "source_class_list_ids": [
+            "Paladin"
+          ]
+        },
+        {
+          "id": "thunderwave",
+          "name_original": "Thunderwave",
+          "name_tr": "Gürleyen Dalga",
+          "primary_source": "PHB",
+          "primary_page": 282,
+          "source_class_list_ids": [
+            "Bard",
+            "Druid",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "unseen_servant",
+          "name_original": "Unseen Servant",
+          "name_tr": "Görünmez Hizmetçi",
+          "primary_source": "PHB",
+          "primary_page": 284,
+          "source_class_list_ids": [
+            "Bard",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "witch_bolt",
+          "name_original": "Witch Bolt",
+          "name_tr": "Cadı Oku",
+          "primary_source": "PHB",
+          "primary_page": 289,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "wrathful_smite",
+          "name_original": "Wrathful Smite",
+          "name_tr": "Hiddetli Çarpma",
+          "primary_source": "PHB",
+          "primary_page": 289,
+          "source_class_list_ids": [
+            "Paladin"
+          ]
+        },
+        {
+          "id": "zephyr_strike",
+          "name_original": "Zephyr Strike",
+          "name_tr": "Meltem Darbesi",
+          "primary_source": "XGE",
+          "primary_page": 171,
+          "source_class_list_ids": [
+            "Ranger"
+          ]
+        }
+      ]
+    },
+    {
+      "level": 2,
+      "count": 71,
+      "by_source": {
+        "XGE": 12,
+        "PHB": 59
+      },
+      "spells": [
+        {
+          "id": "aganazzar_s_scorcher",
+          "name_original": "Aganazzar's Scorcher",
+          "name_tr": "Aganazzar'ın Alevi",
+          "primary_source": "XGE",
+          "primary_page": 150,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "aid",
+          "name_original": "Aid",
+          "name_tr": "Yardım",
+          "primary_source": "PHB",
+          "primary_page": 211,
+          "source_class_list_ids": [
+            "Cleric",
+            "Paladin"
+          ]
+        },
+        {
+          "id": "alter_self",
+          "name_original": "Alter Self",
+          "name_tr": "Kendini Değiştir",
+          "primary_source": "PHB",
+          "primary_page": 211,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "animal_messenger",
+          "name_original": "Animal Messenger",
+          "name_tr": "Haberci Hayvan",
+          "primary_source": "PHB",
+          "primary_page": 212,
+          "source_class_list_ids": [
+            "Bard",
+            "Druid",
+            "Ranger"
+          ]
+        },
+        {
+          "id": "arcane_lock",
+          "name_original": "Arcane Lock",
+          "name_tr": "Arcane Kilit",
+          "primary_source": "PHB",
+          "primary_page": 215,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "augury",
+          "name_original": "Augury",
+          "name_tr": "Falcılık",
+          "primary_source": "PHB",
+          "primary_page": 215,
+          "source_class_list_ids": [
+            "Cleric"
+          ]
+        },
+        {
+          "id": "barkskin",
+          "name_original": "Barkskin",
+          "name_tr": "Kabukderi",
+          "primary_source": "PHB",
+          "primary_page": 217,
+          "source_class_list_ids": [
+            "Druid",
+            "Ranger"
+          ]
+        },
+        {
+          "id": "beast_sense",
+          "name_original": "Beast Sense",
+          "name_tr": "Hayvan Duyusu",
+          "primary_source": "PHB",
+          "primary_page": 217,
+          "source_class_list_ids": [
+            "Druid",
+            "Ranger"
+          ]
+        },
+        {
+          "id": "blindness_deafness",
+          "name_original": "Blindness/Deafness",
+          "name_tr": "Körlük/Sağırlık",
+          "primary_source": "PHB",
+          "primary_page": 219,
+          "source_class_list_ids": [
+            "Bard",
+            "Cleric",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "blur",
+          "name_original": "Blur",
+          "name_tr": "Bulanıklık",
+          "primary_source": "PHB",
+          "primary_page": 219,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "branding_smite",
+          "name_original": "Branding Smite",
+          "name_tr": "Damgalayan Çarpma",
+          "primary_source": "PHB",
+          "primary_page": 219,
+          "source_class_list_ids": [
+            "Paladin"
+          ]
+        },
+        {
+          "id": "calm_emotions",
+          "name_original": "Calm Emotions",
+          "name_tr": "Duyguları Yatıştır",
+          "primary_source": "PHB",
+          "primary_page": 221,
+          "source_class_list_ids": [
+            "Bard",
+            "Cleric"
+          ]
+        },
+        {
+          "id": "cloud_of_daggers",
+          "name_original": "Cloud of Daggers",
+          "name_tr": "Hançer Bulutu",
+          "primary_source": "PHB",
+          "primary_page": 222,
+          "source_class_list_ids": [
+            "Bard",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "continual_flame",
+          "name_original": "Continual Flame",
+          "name_tr": "Devamlı Alev",
+          "primary_source": "PHB",
+          "primary_page": 227,
+          "source_class_list_ids": [
+            "Cleric",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "cordon_of_arrows",
+          "name_original": "Cordon of Arrows",
+          "name_tr": "Ok Şeridi",
+          "primary_source": "PHB",
+          "primary_page": 228,
+          "source_class_list_ids": [
+            "Ranger"
+          ]
+        },
+        {
+          "id": "crown_of_madness",
+          "name_original": "Crown of Madness",
+          "name_tr": "Delilik Tacı",
+          "primary_source": "PHB",
+          "primary_page": 229,
+          "source_class_list_ids": [
+            "Bard",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "darkness",
+          "name_original": "Darkness",
+          "name_tr": "Karanlık",
+          "primary_source": "PHB",
+          "primary_page": 230,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "darkvision",
+          "name_original": "Darkvision",
+          "name_tr": "Gece Görüşü",
+          "primary_source": "PHB",
+          "primary_page": 230,
+          "source_class_list_ids": [
+            "Druid",
+            "Ranger",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "detect_thoughts",
+          "name_original": "Detect Thoughts",
+          "name_tr": "Zihin Okuma",
+          "primary_source": "PHB",
+          "primary_page": 231,
+          "source_class_list_ids": [
+            "Bard",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "dragon_s_breath",
+          "name_original": "Dragon's Breath",
+          "name_tr": "Ejderha Nefesi",
+          "primary_source": "XGE",
+          "primary_page": 154,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "dust_devil",
+          "name_original": "Dust Devil",
+          "name_tr": "Toz Hortumu",
+          "primary_source": "XGE",
+          "primary_page": 154,
+          "source_class_list_ids": [
+            "Druid",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "earthbind",
+          "name_original": "Earthbind",
+          "name_tr": "Toprağa Bağla",
+          "primary_source": "XGE",
+          "primary_page": 154,
+          "source_class_list_ids": [
+            "Druid",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "enhance_ability",
+          "name_original": "Enhance Ability",
+          "name_tr": "Yetenek Geliştir",
+          "primary_source": "PHB",
+          "primary_page": 237,
+          "source_class_list_ids": [
+            "Bard",
+            "Cleric",
+            "Druid",
+            "Sorcerer"
+          ]
+        },
+        {
+          "id": "enlarge_reduce",
+          "name_original": "Enlarge/Reduce",
+          "name_tr": "Büyüt/Küçült",
+          "primary_source": "PHB",
+          "primary_page": 237,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "enthrall",
+          "name_original": "Enthrall",
+          "name_tr": "Dikkat Çek",
+          "primary_source": "PHB",
+          "primary_page": 238,
+          "source_class_list_ids": [
+            "Bard",
+            "Warlock"
+          ]
+        },
+        {
+          "id": "find_steed",
+          "name_original": "Find Steed",
+          "name_tr": "Binek Bul",
+          "primary_source": "PHB",
+          "primary_page": 240,
+          "source_class_list_ids": [
+            "Paladin"
+          ]
+        },
+        {
+          "id": "find_traps",
+          "name_original": "Find Traps",
+          "name_tr": "Tuzakları Bul",
+          "primary_source": "PHB",
+          "primary_page": 241,
+          "source_class_list_ids": [
+            "Cleric",
+            "Druid",
+            "Ranger"
+          ]
+        },
+        {
+          "id": "flame_blade",
+          "name_original": "Flame Blade",
+          "name_tr": "Alev Kılıcı",
+          "primary_source": "PHB",
+          "primary_page": 242,
+          "source_class_list_ids": [
+            "Druid"
+          ]
+        },
+        {
+          "id": "flaming_sphere",
+          "name_original": "Flaming Sphere",
+          "name_tr": "Alevli Küre",
+          "primary_source": "PHB",
+          "primary_page": 242,
+          "source_class_list_ids": [
+            "Druid",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "gentle_repose",
+          "name_original": "Gentle Repose",
+          "name_tr": "Huzurlu Uyku",
+          "primary_source": "PHB",
+          "primary_page": 245,
+          "source_class_list_ids": [
+            "Cleric",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "gust_of_wind",
+          "name_original": "Gust of Wind",
+          "name_tr": "Kuvvetli Rüzgar",
+          "primary_source": "PHB",
+          "primary_page": 248,
+          "source_class_list_ids": [
+            "Druid",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "healing_spirit",
+          "name_original": "Healing Spirit",
+          "name_tr": "Şifa Ruhu",
+          "primary_source": "XGE",
+          "primary_page": 157,
+          "source_class_list_ids": [
+            "Druid",
+            "Ranger"
+          ]
+        },
+        {
+          "id": "heat_metal",
+          "name_original": "Heat Metal",
+          "name_tr": "Metal Isıt",
+          "primary_source": "PHB",
+          "primary_page": 250,
+          "source_class_list_ids": [
+            "Bard",
+            "Druid"
+          ]
+        },
+        {
+          "id": "hold_person",
+          "name_original": "Hold Person",
+          "name_tr": "Kişi Zapt Et",
+          "primary_source": "PHB",
+          "primary_page": 251,
+          "source_class_list_ids": [
+            "Bard",
+            "Cleric",
+            "Druid",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "invisibility",
+          "name_original": "Invisibility",
+          "name_tr": "Görünmezlik",
+          "primary_source": "PHB",
+          "primary_page": 254,
+          "source_class_list_ids": [
+            "Bard",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "knock",
+          "name_original": "Knock",
+          "name_tr": "Tıkla",
+          "primary_source": "PHB",
+          "primary_page": 254,
+          "source_class_list_ids": [
+            "Bard",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "lesser_restoration",
+          "name_original": "Lesser Restoration",
+          "name_tr": "Küçük Yenileme",
+          "primary_source": "PHB",
+          "primary_page": 255,
+          "source_class_list_ids": [
+            "Bard",
+            "Cleric",
+            "Druid",
+            "Paladin",
+            "Ranger"
+          ]
+        },
+        {
+          "id": "levitate",
+          "name_original": "Levitate",
+          "name_tr": "Havaya Yükselme",
+          "primary_source": "PHB",
+          "primary_page": 255,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "locate_animals_or_plants",
+          "name_original": "Locate Animals or Plants",
+          "name_tr": "Hayvan ya da Bitki Bul",
+          "primary_source": "PHB",
+          "primary_page": 256,
+          "source_class_list_ids": [
+            "Bard",
+            "Druid",
+            "Ranger"
+          ]
+        },
+        {
+          "id": "locate_object",
+          "name_original": "Locate Object",
+          "name_tr": "Nesne Bul",
+          "primary_source": "PHB",
+          "primary_page": 256,
+          "source_class_list_ids": [
+            "Bard",
+            "Cleric",
+            "Druid",
+            "Paladin",
+            "Ranger",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "magic_mouth",
+          "name_original": "Magic Mouth",
+          "name_tr": "Büyülü Ağız",
+          "primary_source": "PHB",
+          "primary_page": 257,
+          "source_class_list_ids": [
+            "Bard",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "magic_weapon",
+          "name_original": "Magic Weapon",
+          "name_tr": "Büyülü Silah",
+          "primary_source": "PHB",
+          "primary_page": 257,
+          "source_class_list_ids": [
+            "Paladin",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "maximilian_s_earthen_grasp",
+          "name_original": "Maximilian's Earthen Grasp",
+          "name_tr": "Maximilian'ın Toprak Kavraması",
+          "primary_source": "XGE",
+          "primary_page": 161,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "melf_s_acid_arrow",
+          "name_original": "Melf's Acid Arrow",
+          "name_tr": "Melf'in Asit Oku",
+          "primary_source": "PHB",
+          "primary_page": 259,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "mind_spike",
+          "name_original": "Mind Spike",
+          "name_tr": "Zihin Dikeni",
+          "primary_source": "XGE",
+          "primary_page": 162,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "mirror_image",
+          "name_original": "Mirror Image",
+          "name_tr": "Ayna Görüntü",
+          "primary_source": "PHB",
+          "primary_page": 260,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "misty_step",
+          "name_original": "Misty Step",
+          "name_tr": "Sisli Adım",
+          "primary_source": "PHB",
+          "primary_page": 260,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "moonbeam",
+          "name_original": "Moonbeam",
+          "name_tr": "Ay Işını",
+          "primary_source": "PHB",
+          "primary_page": 261,
+          "source_class_list_ids": [
+            "Druid"
+          ]
+        },
+        {
+          "id": "nystul_s_magic_aura",
+          "name_original": "Nystul's Magic Aura",
+          "name_tr": "Nystul'un Büyülü Aurası",
+          "primary_source": "PHB",
+          "primary_page": 263,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "pass_without_trace",
+          "name_original": "Pass without Trace",
+          "name_tr": "İz Bırakmadan Geç",
+          "primary_source": "PHB",
+          "primary_page": 264,
+          "source_class_list_ids": [
+            "Druid",
+            "Ranger"
+          ]
+        },
+        {
+          "id": "phantasmal_force",
+          "name_original": "Phantasmal Force",
+          "name_tr": "Hayali Güç",
+          "primary_source": "PHB",
+          "primary_page": 264,
+          "source_class_list_ids": [
+            "Bard",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "prayer_of_healing",
+          "name_original": "Prayer of Healing",
+          "name_tr": "Şifa Duası",
+          "primary_source": "PHB",
+          "primary_page": 267,
+          "source_class_list_ids": [
+            "Cleric"
+          ]
+        },
+        {
+          "id": "protection_from_poison",
+          "name_original": "Protection from Poison",
+          "name_tr": "Zehirden Koruma",
+          "primary_source": "PHB",
+          "primary_page": 270,
+          "source_class_list_ids": [
+            "Cleric",
+            "Druid",
+            "Paladin",
+            "Ranger"
+          ]
+        },
+        {
+          "id": "pyrotechnics",
+          "name_original": "Pyrotechnics",
+          "name_tr": "Piroteknik",
+          "primary_source": "XGE",
+          "primary_page": 163,
+          "source_class_list_ids": [
+            "Bard",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "ray_of_enfeeblement",
+          "name_original": "Ray of Enfeeblement",
+          "name_tr": "Zayıflatma Işını",
+          "primary_source": "PHB",
+          "primary_page": 271,
+          "source_class_list_ids": [
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "rope_trick",
+          "name_original": "Rope Trick",
+          "name_tr": "Halat Hilesi",
+          "primary_source": "PHB",
+          "primary_page": 272,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "scorching_ray",
+          "name_original": "Scorching Ray",
+          "name_tr": "Kavurucu Işın",
+          "primary_source": "PHB",
+          "primary_page": 273,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "see_invisibility",
+          "name_original": "See Invisibility",
+          "name_tr": "Görünmezliği Gör",
+          "primary_source": "PHB",
+          "primary_page": 274,
+          "source_class_list_ids": [
+            "Bard",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "shadow_blade",
+          "name_original": "Shadow Blade",
+          "name_tr": "Gölge Kılıcı",
+          "primary_source": "XGE",
+          "primary_page": 164,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "shatter",
+          "name_original": "Shatter",
+          "name_tr": "Paramparça Et",
+          "primary_source": "PHB",
+          "primary_page": 275,
+          "source_class_list_ids": [
+            "Bard",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "silence",
+          "name_original": "Silence",
+          "name_tr": "Sessizlik",
+          "primary_source": "PHB",
+          "primary_page": 275,
+          "source_class_list_ids": [
+            "Bard",
+            "Cleric",
+            "Ranger"
+          ]
+        },
+        {
+          "id": "skywrite",
+          "name_original": "Skywrite",
+          "name_tr": "Göğe Yaz",
+          "primary_source": "XGE",
+          "primary_page": 165,
+          "source_class_list_ids": [
+            "Bard",
+            "Druid",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "snilloc_s_snowball_swarm",
+          "name_original": "Snilloc's Snowball Swarm",
+          "name_tr": "Snilloc'un Kartopu Yığını",
+          "primary_source": "XGE",
+          "primary_page": 165,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "spider_climb",
+          "name_original": "Spider Climb",
+          "name_tr": "Örümcek Tırmanışı",
+          "primary_source": "PHB",
+          "primary_page": 277,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "spike_growth",
+          "name_original": "Spike Growth",
+          "name_tr": "Diken Büyümesi",
+          "primary_source": "PHB",
+          "primary_page": 277,
+          "source_class_list_ids": [
+            "Druid",
+            "Ranger"
+          ]
+        },
+        {
+          "id": "spiritual_weapon",
+          "name_original": "Spiritual Weapon",
+          "name_tr": "Ruhsal Silah",
+          "primary_source": "PHB",
+          "primary_page": 278,
+          "source_class_list_ids": [
+            "Cleric"
+          ]
+        },
+        {
+          "id": "suggestion",
+          "name_original": "Suggestion",
+          "name_tr": "Tavsiye",
+          "primary_source": "PHB",
+          "primary_page": 279,
+          "source_class_list_ids": [
+            "Bard",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "warding_bond",
+          "name_original": "Warding Bond",
+          "name_tr": "Koruyucu Bağ",
+          "primary_source": "PHB",
+          "primary_page": 287,
+          "source_class_list_ids": [
+            "Cleric"
+          ]
+        },
+        {
+          "id": "warding_wind",
+          "name_original": "Warding Wind",
+          "name_tr": "Koruyan Rüzgar",
+          "primary_source": "XGE",
+          "primary_page": 170,
+          "source_class_list_ids": [
+            "Bard",
+            "Druid",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "web",
+          "name_original": "Web",
+          "name_tr": "Ağ",
+          "primary_source": "PHB",
+          "primary_page": 287,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "zone_of_truth",
+          "name_original": "Zone of Truth",
+          "name_tr": "Doğruluk Alanı",
+          "primary_source": "PHB",
+          "primary_page": 289,
+          "source_class_list_ids": [
+            "Bard",
+            "Cleric",
+            "Paladin"
+          ]
+        }
+      ]
+    },
+    {
+      "level": 3,
+      "count": 62,
+      "by_source": {
+        "PHB": 50,
+        "XGE": 12
+      },
+      "spells": [
+        {
+          "id": "animate_dead",
+          "name_original": "Animate Dead",
+          "name_tr": "Ölüye Can Ver",
+          "primary_source": "PHB",
+          "primary_page": 212,
+          "source_class_list_ids": [
+            "Cleric",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "aura_of_vitality",
+          "name_original": "Aura of Vitality",
+          "name_tr": "Sağlık Aurası",
+          "primary_source": "PHB",
+          "primary_page": 216,
+          "source_class_list_ids": [
+            "Paladin"
+          ]
+        },
+        {
+          "id": "beacon_of_hope",
+          "name_original": "Beacon of Hope",
+          "name_tr": "Umut Feneri",
+          "primary_source": "PHB",
+          "primary_page": 217,
+          "source_class_list_ids": [
+            "Cleric"
+          ]
+        },
+        {
+          "id": "bestow_curse",
+          "name_original": "Bestow Curse",
+          "name_tr": "Lanetle",
+          "primary_source": "PHB",
+          "primary_page": 218,
+          "source_class_list_ids": [
+            "Bard",
+            "Cleric",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "blinding_smite",
+          "name_original": "Blinding Smite",
+          "name_tr": "Kör Eden Çarpma",
+          "primary_source": "PHB",
+          "primary_page": 219,
+          "source_class_list_ids": [
+            "Paladin"
+          ]
+        },
+        {
+          "id": "blink",
+          "name_original": "Blink",
+          "name_tr": "Yansön",
+          "primary_source": "PHB",
+          "primary_page": 219,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "call_lightning",
+          "name_original": "Call Lightning",
+          "name_tr": "Yıldırım Çağır",
+          "primary_source": "PHB",
+          "primary_page": 220,
+          "source_class_list_ids": [
+            "Druid"
+          ]
+        },
+        {
+          "id": "catnap",
+          "name_original": "Catnap",
+          "name_tr": "Kedi Uykusu",
+          "primary_source": "XGE",
+          "primary_page": 151,
+          "source_class_list_ids": [
+            "Bard",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "clairvoyance",
+          "name_original": "Clairvoyance",
+          "name_tr": "Durugörü",
+          "primary_source": "PHB",
+          "primary_page": 222,
+          "source_class_list_ids": [
+            "Bard",
+            "Cleric",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "conjure_animals",
+          "name_original": "Conjure Animals",
+          "name_tr": "Hayvan Yarat",
+          "primary_source": "PHB",
+          "primary_page": 225,
+          "source_class_list_ids": [
+            "Druid",
+            "Ranger"
+          ]
+        },
+        {
+          "id": "conjure_barrage",
+          "name_original": "Conjure Barrage",
+          "name_tr": "Yaylım Ateşi Yarat",
+          "primary_source": "PHB",
+          "primary_page": 225,
+          "source_class_list_ids": [
+            "Ranger"
+          ]
+        },
+        {
+          "id": "counterspell",
+          "name_original": "Counterspell",
+          "name_tr": "Karşıbüyü",
+          "primary_source": "PHB",
+          "primary_page": 228,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "create_food_and_water",
+          "name_original": "Create Food and Water",
+          "name_tr": "Yemek ve Su Yarat",
+          "primary_source": "PHB",
+          "primary_page": 229,
+          "source_class_list_ids": [
+            "Cleric",
+            "Paladin"
+          ]
+        },
+        {
+          "id": "crusader_s_mantle",
+          "name_original": "Crusader's Mantle",
+          "name_tr": "Mücadelecinin Örtüsü",
+          "primary_source": "PHB",
+          "primary_page": 230,
+          "source_class_list_ids": [
+            "Paladin"
+          ]
+        },
+        {
+          "id": "daylight",
+          "name_original": "Daylight",
+          "name_tr": "Günışığı",
+          "primary_source": "PHB",
+          "primary_page": 230,
+          "source_class_list_ids": [
+            "Cleric",
+            "Druid",
+            "Paladin",
+            "Ranger",
+            "Sorcerer"
+          ]
+        },
+        {
+          "id": "dispel_magic",
+          "name_original": "Dispel Magic",
+          "name_tr": "Büyü Defet",
+          "primary_source": "PHB",
+          "primary_page": 234,
+          "source_class_list_ids": [
+            "Bard",
+            "Cleric",
+            "Druid",
+            "Paladin",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "elemental_weapon",
+          "name_original": "Elemental Weapon",
+          "name_tr": "Elemental Silah",
+          "primary_source": "PHB",
+          "primary_page": 237,
+          "source_class_list_ids": [
+            "Paladin"
+          ]
+        },
+        {
+          "id": "enemies_abound",
+          "name_original": "Enemies Abound",
+          "name_tr": "Heryer Düşman",
+          "primary_source": "XGE",
+          "primary_page": 155,
+          "source_class_list_ids": [
+            "Bard",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "erupting_earth",
+          "name_original": "Erupting Earth",
+          "name_tr": "Püsküren Toprak",
+          "primary_source": "XGE",
+          "primary_page": 155,
+          "source_class_list_ids": [
+            "Druid",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "fear",
+          "name_original": "Fear",
+          "name_tr": "Korku",
+          "primary_source": "PHB",
+          "primary_page": 239,
+          "source_class_list_ids": [
+            "Bard",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "feign_death",
+          "name_original": "Feign Death",
+          "name_tr": "Ölüm Taklidi",
+          "primary_source": "PHB",
+          "primary_page": 240,
+          "source_class_list_ids": [
+            "Bard",
+            "Cleric",
+            "Druid",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "fireball",
+          "name_original": "Fireball",
+          "name_tr": "Alevtopu",
+          "primary_source": "PHB",
+          "primary_page": 241,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "flame_arrows",
+          "name_original": "Flame Arrows",
+          "name_tr": "Alev Okları",
+          "primary_source": "XGE",
+          "primary_page": 156,
+          "source_class_list_ids": [
+            "Druid",
+            "Ranger",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "fly",
+          "name_original": "Fly",
+          "name_tr": "Uç",
+          "primary_source": "PHB",
+          "primary_page": 243,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "gaseous_form",
+          "name_original": "Gaseous Form",
+          "name_tr": "Gaz Formu",
+          "primary_source": "PHB",
+          "primary_page": 244,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "glyph_of_warding",
+          "name_original": "Glyph of Warding",
+          "name_tr": "Koruma Glifi",
+          "primary_source": "PHB",
+          "primary_page": 245,
+          "source_class_list_ids": [
+            "Bard",
+            "Cleric",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "haste",
+          "name_original": "Haste",
+          "name_tr": "Acele",
+          "primary_source": "PHB",
+          "primary_page": 250,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "hunger_of_hadar",
+          "name_original": "Hunger of Hadar",
+          "name_tr": "Hadar'ın Açlığı",
+          "primary_source": "PHB",
+          "primary_page": 251,
+          "source_class_list_ids": [
+            "Warlock"
+          ]
+        },
+        {
+          "id": "hypnotic_pattern",
+          "name_original": "Hypnotic Pattern",
+          "name_tr": "Hipnotik Desen",
+          "primary_source": "PHB",
+          "primary_page": 252,
+          "source_class_list_ids": [
+            "Bard",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "leomund_s_tiny_hut",
+          "name_original": "Leomund's Tiny Hut",
+          "name_tr": "Leomund'un Ufak Kulübesi",
+          "primary_source": "PHB",
+          "primary_page": 255,
+          "source_class_list_ids": [
+            "Bard",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "life_transference",
+          "name_original": "Life Transference",
+          "name_tr": "Yaşam Nakli",
+          "primary_source": "XGE",
+          "primary_page": 160,
+          "source_class_list_ids": [
+            "Cleric",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "lightning_arrow",
+          "name_original": "Lightning Arrow",
+          "name_tr": "Yıldırım Oku",
+          "primary_source": "PHB",
+          "primary_page": 255,
+          "source_class_list_ids": [
+            "Ranger"
+          ]
+        },
+        {
+          "id": "lightning_bolt",
+          "name_original": "Lightning Bolt",
+          "name_tr": "Yıldırım",
+          "primary_source": "PHB",
+          "primary_page": 255,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "magic_circle",
+          "name_original": "Magic Circle",
+          "name_tr": "Büyülü Çember",
+          "primary_source": "PHB",
+          "primary_page": 256,
+          "source_class_list_ids": [
+            "Cleric",
+            "Paladin",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "major_image",
+          "name_original": "Major Image",
+          "name_tr": "Büyük Görüntü",
+          "primary_source": "PHB",
+          "primary_page": 258,
+          "source_class_list_ids": [
+            "Bard",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "mass_healing_word",
+          "name_original": "Mass Healing Word",
+          "name_tr": "Toplu Şifalı Söz",
+          "primary_source": "PHB",
+          "primary_page": 258,
+          "source_class_list_ids": [
+            "Cleric"
+          ]
+        },
+        {
+          "id": "meld_into_stone",
+          "name_original": "Meld into Stone",
+          "name_tr": "Taşla Bütünleş",
+          "primary_source": "PHB",
+          "primary_page": 259,
+          "source_class_list_ids": [
+            "Cleric",
+            "Druid"
+          ]
+        },
+        {
+          "id": "melf_s_minute_meteors",
+          "name_original": "Melf's Minute Meteors",
+          "name_tr": "Melf'in Minik Meteorları",
+          "primary_source": "XGE",
+          "primary_page": 161,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "nondetection",
+          "name_original": "Nondetection",
+          "name_tr": "Saptanmama",
+          "primary_source": "PHB",
+          "primary_page": 263,
+          "source_class_list_ids": [
+            "Bard",
+            "Ranger",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "phantom_steed",
+          "name_original": "Phantom Steed",
+          "name_tr": "Hayalet Binek",
+          "primary_source": "PHB",
+          "primary_page": 265,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "plant_growth",
+          "name_original": "Plant Growth",
+          "name_tr": "Bitki Büyümesi",
+          "primary_source": "PHB",
+          "primary_page": 266,
+          "source_class_list_ids": [
+            "Bard",
+            "Druid",
+            "Ranger"
+          ]
+        },
+        {
+          "id": "protection_from_energy",
+          "name_original": "Protection from Energy",
+          "name_tr": "Enerjiden Korunma",
+          "primary_source": "PHB",
+          "primary_page": 270,
+          "source_class_list_ids": [
+            "Cleric",
+            "Druid",
+            "Ranger",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "remove_curse",
+          "name_original": "Remove Curse",
+          "name_tr": "Lanet Kaldır",
+          "primary_source": "PHB",
+          "primary_page": 271,
+          "source_class_list_ids": [
+            "Cleric",
+            "Paladin",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "revivify",
+          "name_original": "Revivify",
+          "name_tr": "Canlandır",
+          "primary_source": "PHB",
+          "primary_page": 272,
+          "source_class_list_ids": [
+            "Cleric",
+            "Paladin"
+          ]
+        },
+        {
+          "id": "sending",
+          "name_original": "Sending",
+          "name_tr": "Gönderme",
+          "primary_source": "PHB",
+          "primary_page": 274,
+          "source_class_list_ids": [
+            "Bard",
+            "Cleric",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "sleet_storm",
+          "name_original": "Sleet Storm",
+          "name_tr": "Dolu Fırtınası",
+          "primary_source": "PHB",
+          "primary_page": 276,
+          "source_class_list_ids": [
+            "Druid",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "slow",
+          "name_original": "Slow",
+          "name_tr": "Yavaşlat",
+          "primary_source": "PHB",
+          "primary_page": 277,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "speak_with_dead",
+          "name_original": "Speak with Dead",
+          "name_tr": "Ölüyle Konuş",
+          "primary_source": "PHB",
+          "primary_page": 277,
+          "source_class_list_ids": [
+            "Bard",
+            "Cleric"
+          ]
+        },
+        {
+          "id": "speak_with_plants",
+          "name_original": "Speak with Plants",
+          "name_tr": "Bitkilerle Konuş",
+          "primary_source": "PHB",
+          "primary_page": 277,
+          "source_class_list_ids": [
+            "Bard",
+            "Druid",
+            "Ranger"
+          ]
+        },
+        {
+          "id": "spirit_guardians",
+          "name_original": "Spirit Guardians",
+          "name_tr": "Ruhsal Muhafızlar",
+          "primary_source": "PHB",
+          "primary_page": 278,
+          "source_class_list_ids": [
+            "Cleric"
+          ]
+        },
+        {
+          "id": "stinking_cloud",
+          "name_original": "Stinking Cloud",
+          "name_tr": "Kokuşmuş Bulut",
+          "primary_source": "PHB",
+          "primary_page": 278,
+          "source_class_list_ids": [
+            "Bard",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "summon_lesser_demons",
+          "name_original": "Summon Lesser Demons",
+          "name_tr": "Ufak İblisler Çağır",
+          "primary_source": "XGE",
+          "primary_page": 167,
+          "source_class_list_ids": [
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "thunder_step",
+          "name_original": "Thunder Step",
+          "name_tr": "Gürleyen Adım",
+          "primary_source": "XGE",
+          "primary_page": 168,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "tidal_wave",
+          "name_original": "Tidal Wave",
+          "name_tr": "Gelgit Dalgası",
+          "primary_source": "XGE",
+          "primary_page": 168,
+          "source_class_list_ids": [
+            "Druid",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "tiny_servant",
+          "name_original": "Tiny Servant",
+          "name_tr": "Minik Hizmetkar",
+          "primary_source": "XGE",
+          "primary_page": 168,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "tongues",
+          "name_original": "Tongues",
+          "name_tr": "Diller",
+          "primary_source": "PHB",
+          "primary_page": 283,
+          "source_class_list_ids": [
+            "Bard",
+            "Cleric",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "vampiric_touch",
+          "name_original": "Vampiric Touch",
+          "name_tr": "Vampir Dokunuşu",
+          "primary_source": "PHB",
+          "primary_page": 285,
+          "source_class_list_ids": [
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "wall_of_sand",
+          "name_original": "Wall of Sand",
+          "name_tr": "Kum Duvarı",
+          "primary_source": "XGE",
+          "primary_page": 170,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "wall_of_water",
+          "name_original": "Wall of Water",
+          "name_tr": "Su Duvarı",
+          "primary_source": "XGE",
+          "primary_page": 170,
+          "source_class_list_ids": [
+            "Druid",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "water_breathing",
+          "name_original": "Water Breathing",
+          "name_tr": "Su Soluma",
+          "primary_source": "PHB",
+          "primary_page": 287,
+          "source_class_list_ids": [
+            "Druid",
+            "Ranger",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "water_walk",
+          "name_original": "Water Walk",
+          "name_tr": "Suda Yürüme",
+          "primary_source": "PHB",
+          "primary_page": 287,
+          "source_class_list_ids": [
+            "Cleric",
+            "Druid",
+            "Ranger",
+            "Sorcerer"
+          ]
+        },
+        {
+          "id": "wind_wall",
+          "name_original": "Wind Wall",
+          "name_tr": "Rüzgar Duvarı",
+          "primary_source": "PHB",
+          "primary_page": 288,
+          "source_class_list_ids": [
+            "Druid",
+            "Ranger"
+          ]
+        }
+      ]
+    },
+    {
+      "level": 4,
+      "count": 45,
+      "by_source": {
+        "PHB": 35,
+        "XGE": 10
+      },
+      "spells": [
+        {
+          "id": "arcane_eye",
+          "name_original": "Arcane Eye",
+          "name_tr": "Arcane Göz",
+          "primary_source": "PHB",
+          "primary_page": 214,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "aura_of_life",
+          "name_original": "Aura of Life",
+          "name_tr": "Yaşam Aurası",
+          "primary_source": "PHB",
+          "primary_page": 216,
+          "source_class_list_ids": [
+            "Paladin"
+          ]
+        },
+        {
+          "id": "aura_of_purity",
+          "name_original": "Aura of Purity",
+          "name_tr": "Saflık Aurası",
+          "primary_source": "PHB",
+          "primary_page": 216,
+          "source_class_list_ids": [
+            "Paladin"
+          ]
+        },
+        {
+          "id": "banishment",
+          "name_original": "Banishment",
+          "name_tr": "Kovma",
+          "primary_source": "PHB",
+          "primary_page": 217,
+          "source_class_list_ids": [
+            "Cleric",
+            "Paladin",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "blight",
+          "name_original": "Blight",
+          "name_tr": "Kurutma",
+          "primary_source": "PHB",
+          "primary_page": 219,
+          "source_class_list_ids": [
+            "Druid",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "charm_monster",
+          "name_original": "Charm Monster",
+          "name_tr": "Canavar Cezbet",
+          "primary_source": "XGE",
+          "primary_page": 151,
+          "source_class_list_ids": [
+            "Bard",
+            "Druid",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "compulsion",
+          "name_original": "Compulsion",
+          "name_tr": "Zorlama",
+          "primary_source": "PHB",
+          "primary_page": 224,
+          "source_class_list_ids": [
+            "Bard"
+          ]
+        },
+        {
+          "id": "confusion",
+          "name_original": "Confusion",
+          "name_tr": "Şaşkınlık",
+          "primary_source": "PHB",
+          "primary_page": 224,
+          "source_class_list_ids": [
+            "Bard",
+            "Druid",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "conjure_minor_elementals",
+          "name_original": "Conjure Minor Elementals",
+          "name_tr": "Ufak Elementaller Yarat",
+          "primary_source": "PHB",
+          "primary_page": 226,
+          "source_class_list_ids": [
+            "Druid",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "conjure_woodland_beings",
+          "name_original": "Conjure Woodland Beings",
+          "name_tr": "Orman Varlıkları Yarat",
+          "primary_source": "PHB",
+          "primary_page": 226,
+          "source_class_list_ids": [
+            "Druid",
+            "Ranger"
+          ]
+        },
+        {
+          "id": "control_water",
+          "name_original": "Control Water",
+          "name_tr": "Suyu Yönet",
+          "primary_source": "PHB",
+          "primary_page": 227,
+          "source_class_list_ids": [
+            "Cleric",
+            "Druid",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "death_ward",
+          "name_original": "Death Ward",
+          "name_tr": "Ölüm Kalkanı",
+          "primary_source": "PHB",
+          "primary_page": 230,
+          "source_class_list_ids": [
+            "Cleric",
+            "Paladin"
+          ]
+        },
+        {
+          "id": "dimension_door",
+          "name_original": "Dimension Door",
+          "name_tr": "Boyut Kapısı",
+          "primary_source": "PHB",
+          "primary_page": 233,
+          "source_class_list_ids": [
+            "Bard",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "divination",
+          "name_original": "Divination",
+          "name_tr": "Kehanet",
+          "primary_source": "PHB",
+          "primary_page": 234,
+          "source_class_list_ids": [
+            "Cleric"
+          ]
+        },
+        {
+          "id": "dominate_beast",
+          "name_original": "Dominate Beast",
+          "name_tr": "Hayvana Hükmet",
+          "primary_source": "PHB",
+          "primary_page": 234,
+          "source_class_list_ids": [
+            "Druid",
+            "Sorcerer"
+          ]
+        },
+        {
+          "id": "elemental_bane",
+          "name_original": "Elemental Bane",
+          "name_tr": "Elemental Bela",
+          "primary_source": "XGE",
+          "primary_page": 155,
+          "source_class_list_ids": [
+            "Druid",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "evard_s_black_tentacles",
+          "name_original": "Evard's Black Tentacles",
+          "name_tr": "Evard'ın Kara Dokunaçları",
+          "primary_source": "PHB",
+          "primary_page": 238,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "fabricate",
+          "name_original": "Fabricate",
+          "name_tr": "Üret",
+          "primary_source": "PHB",
+          "primary_page": 239,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "find_greater_steed",
+          "name_original": "Find Greater Steed",
+          "name_tr": "Üstün Binek Bul",
+          "primary_source": "XGE",
+          "primary_page": 156,
+          "source_class_list_ids": [
+            "Paladin"
+          ]
+        },
+        {
+          "id": "fire_shield",
+          "name_original": "Fire Shield",
+          "name_tr": "Alev Kalkanı",
+          "primary_source": "PHB",
+          "primary_page": 242,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "freedom_of_movement",
+          "name_original": "Freedom of Movement",
+          "name_tr": "Hareket Özgürlüğü",
+          "primary_source": "PHB",
+          "primary_page": 244,
+          "source_class_list_ids": [
+            "Bard",
+            "Cleric",
+            "Druid",
+            "Ranger"
+          ]
+        },
+        {
+          "id": "giant_insect",
+          "name_original": "Giant Insect",
+          "name_tr": "Dev Böcek",
+          "primary_source": "PHB",
+          "primary_page": 245,
+          "source_class_list_ids": [
+            "Druid"
+          ]
+        },
+        {
+          "id": "grasping_vine",
+          "name_original": "Grasping Vine",
+          "name_tr": "Kavrayan Sarmaşık",
+          "primary_source": "PHB",
+          "primary_page": 246,
+          "source_class_list_ids": [
+            "Druid",
+            "Ranger"
+          ]
+        },
+        {
+          "id": "greater_invisibility",
+          "name_original": "Greater Invisibility",
+          "name_tr": "Üstün Görünmezlik",
+          "primary_source": "PHB",
+          "primary_page": 246,
+          "source_class_list_ids": [
+            "Bard",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "guardian_of_faith",
+          "name_original": "Guardian of Faith",
+          "name_tr": "İnanç Muhafızı",
+          "primary_source": "PHB",
+          "primary_page": 246,
+          "source_class_list_ids": [
+            "Cleric"
+          ]
+        },
+        {
+          "id": "guardian_of_nature",
+          "name_original": "Guardian of Nature",
+          "name_tr": "Doğa Muhafızı",
+          "primary_source": "XGE",
+          "primary_page": 157,
+          "source_class_list_ids": [
+            "Druid",
+            "Ranger"
+          ]
+        },
+        {
+          "id": "hallucinatory_terrain",
+          "name_original": "Hallucinatory Terrain",
+          "name_tr": "Hayali Arazi",
+          "primary_source": "PHB",
+          "primary_page": 249,
+          "source_class_list_ids": [
+            "Bard",
+            "Druid",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "ice_storm",
+          "name_original": "Ice Storm",
+          "name_tr": "Buz Fırtınası",
+          "primary_source": "PHB",
+          "primary_page": 252,
+          "source_class_list_ids": [
+            "Druid",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "leomund_s_secret_chest",
+          "name_original": "Leomund's Secret Chest",
+          "name_tr": "Leomund'un Gizli Sandığı",
+          "primary_source": "PHB",
+          "primary_page": 254,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "locate_creature",
+          "name_original": "Locate Creature",
+          "name_tr": "Varlık Bul",
+          "primary_source": "PHB",
+          "primary_page": 256,
+          "source_class_list_ids": [
+            "Bard",
+            "Cleric",
+            "Druid",
+            "Paladin",
+            "Ranger",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "mordenkainen_s_faithful_hound",
+          "name_original": "Mordenkainen's Faithful Hound",
+          "name_tr": "Mordenkainen'ın Sadık Köpeği",
+          "primary_source": "PHB",
+          "primary_page": 261,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "mordenkainen_s_private_sanctum",
+          "name_original": "Mordenkainen's Private Sanctum",
+          "name_tr": "Mordenkainen'ın Özel Yeri",
+          "primary_source": "PHB",
+          "primary_page": 262,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "otiluke_s_resilient_sphere",
+          "name_original": "Otiluke's Resilient Sphere",
+          "name_tr": "Otiluke'un Dayanıklı Küresi",
+          "primary_source": "PHB",
+          "primary_page": 264,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "phantasmal_killer",
+          "name_original": "Phantasmal Killer",
+          "name_tr": "Hayali Katil",
+          "primary_source": "PHB",
+          "primary_page": 265,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "polymorph",
+          "name_original": "Polymorph",
+          "name_tr": "Polimorf",
+          "primary_source": "PHB",
+          "primary_page": 266,
+          "source_class_list_ids": [
+            "Bard",
+            "Druid",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "shadow_of_moil",
+          "name_original": "Shadow of Moil",
+          "name_tr": "Karmaşa Gölgesi",
+          "primary_source": "XGE",
+          "primary_page": 164,
+          "source_class_list_ids": [
+            "Warlock"
+          ]
+        },
+        {
+          "id": "sickening_radiance",
+          "name_original": "Sickening Radiance",
+          "name_tr": "Hasta Eden Parlaklık",
+          "primary_source": "XGE",
+          "primary_page": 164,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "staggering_smite",
+          "name_original": "Staggering Smite",
+          "name_tr": "Sarsıcı Çarpma",
+          "primary_source": "PHB",
+          "primary_page": 278,
+          "source_class_list_ids": [
+            "Paladin"
+          ]
+        },
+        {
+          "id": "stone_shape",
+          "name_original": "Stone Shape",
+          "name_tr": "Taş Şekillendir",
+          "primary_source": "PHB",
+          "primary_page": 278,
+          "source_class_list_ids": [
+            "Cleric",
+            "Druid",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "stoneskin",
+          "name_original": "Stoneskin",
+          "name_tr": "Taşderi",
+          "primary_source": "PHB",
+          "primary_page": 278,
+          "source_class_list_ids": [
+            "Druid",
+            "Ranger",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "storm_sphere",
+          "name_original": "Storm Sphere",
+          "name_tr": "Fırtına Küresi",
+          "primary_source": "XGE",
+          "primary_page": 166,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "summon_greater_demon",
+          "name_original": "Summon Greater Demon",
+          "name_tr": "Üstün İblis Çağır",
+          "primary_source": "XGE",
+          "primary_page": 166,
+          "source_class_list_ids": [
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "vitriolic_sphere",
+          "name_original": "Vitriolic Sphere",
+          "name_tr": "Yakıcı Küre",
+          "primary_source": "XGE",
+          "primary_page": 170,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "wall_of_fire",
+          "name_original": "Wall of Fire",
+          "name_tr": "Ateş Duvarı",
+          "primary_source": "PHB",
+          "primary_page": 285,
+          "source_class_list_ids": [
+            "Druid",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "watery_sphere",
+          "name_original": "Watery Sphere",
+          "name_tr": "Sulu Küre",
+          "primary_source": "XGE",
+          "primary_page": 170,
+          "source_class_list_ids": [
+            "Druid",
+            "Sorcerer",
+            "Wizard"
+          ]
+        }
+      ]
+    },
+    {
+      "level": 5,
+      "count": 58,
+      "by_source": {
+        "PHB": 42,
+        "XGE": 16
+      },
+      "spells": [
+        {
+          "id": "animate_objects",
+          "name_original": "Animate Objects",
+          "name_tr": "Nesneleri Canlandır",
+          "primary_source": "PHB",
+          "primary_page": 213,
+          "source_class_list_ids": [
+            "Bard",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "antilife_shell",
+          "name_original": "Antilife Shell",
+          "name_tr": "Hayat Karşıtı Kabuk",
+          "primary_source": "PHB",
+          "primary_page": 213,
+          "source_class_list_ids": [
+            "Druid"
+          ]
+        },
+        {
+          "id": "awaken",
+          "name_original": "Awaken",
+          "name_tr": "Uyandır",
+          "primary_source": "PHB",
+          "primary_page": 216,
+          "source_class_list_ids": [
+            "Bard",
+            "Druid"
+          ]
+        },
+        {
+          "id": "banishing_smite",
+          "name_original": "Banishing Smite",
+          "name_tr": "Kovan Çarpma",
+          "primary_source": "PHB",
+          "primary_page": 216,
+          "source_class_list_ids": [
+            "Paladin"
+          ]
+        },
+        {
+          "id": "bigby_s_hand",
+          "name_original": "Bigby's Hand",
+          "name_tr": "Bigby'nin Eli",
+          "primary_source": "PHB",
+          "primary_page": 218,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "circle_of_power",
+          "name_original": "Circle of Power",
+          "name_tr": "Güç Çemberi",
+          "primary_source": "PHB",
+          "primary_page": 221,
+          "source_class_list_ids": [
+            "Paladin"
+          ]
+        },
+        {
+          "id": "cloudkill",
+          "name_original": "Cloudkill",
+          "name_tr": "Ölüm Bulutu",
+          "primary_source": "PHB",
+          "primary_page": 222,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "commune",
+          "name_original": "Commune",
+          "name_tr": "Konuş",
+          "primary_source": "PHB",
+          "primary_page": 223,
+          "source_class_list_ids": [
+            "Cleric"
+          ]
+        },
+        {
+          "id": "commune_with_nature",
+          "name_original": "Commune with Nature",
+          "name_tr": "Doğa ile Konuş",
+          "primary_source": "PHB",
+          "primary_page": 224,
+          "source_class_list_ids": [
+            "Druid",
+            "Ranger"
+          ]
+        },
+        {
+          "id": "cone_of_cold",
+          "name_original": "Cone of Cold",
+          "name_tr": "Soğuk Konisi",
+          "primary_source": "PHB",
+          "primary_page": 224,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "conjure_elemental",
+          "name_original": "Conjure Elemental",
+          "name_tr": "Elemental Yarat",
+          "primary_source": "PHB",
+          "primary_page": 225,
+          "source_class_list_ids": [
+            "Druid",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "conjure_volley",
+          "name_original": "Conjure Volley",
+          "name_tr": "Yaylım Ateşi Yarat",
+          "primary_source": "PHB",
+          "primary_page": 226,
+          "source_class_list_ids": [
+            "Ranger"
+          ]
+        },
+        {
+          "id": "contact_other_plane",
+          "name_original": "Contact Other Plane",
+          "name_tr": "Başka Boyutla İrtibat",
+          "primary_source": "PHB",
+          "primary_page": 226,
+          "source_class_list_ids": [
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "contagion",
+          "name_original": "Contagion",
+          "name_tr": "Bulaşma",
+          "primary_source": "PHB",
+          "primary_page": 227,
+          "source_class_list_ids": [
+            "Cleric",
+            "Druid"
+          ]
+        },
+        {
+          "id": "control_winds",
+          "name_original": "Control Winds",
+          "name_tr": "Rüzgarları Yönet",
+          "primary_source": "XGE",
+          "primary_page": 152,
+          "source_class_list_ids": [
+            "Druid",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "creation",
+          "name_original": "Creation",
+          "name_tr": "Yaratılış",
+          "primary_source": "PHB",
+          "primary_page": 229,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "danse_macabre",
+          "name_original": "Danse Macabre",
+          "name_tr": "Ölüm Dansı",
+          "primary_source": "XGE",
+          "primary_page": 153,
+          "source_class_list_ids": [
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "dawn",
+          "name_original": "Dawn",
+          "name_tr": "Şafak",
+          "primary_source": "XGE",
+          "primary_page": 153,
+          "source_class_list_ids": [
+            "Cleric",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "destructive_wave",
+          "name_original": "Destructive Wave",
+          "name_tr": "Yıkıcı Dalga",
+          "primary_source": "PHB",
+          "primary_page": 231,
+          "source_class_list_ids": [
+            "Paladin"
+          ]
+        },
+        {
+          "id": "dispel_evil_and_good",
+          "name_original": "Dispel Evil and Good",
+          "name_tr": "İyi ve Kötüyü Defet",
+          "primary_source": "PHB",
+          "primary_page": 233,
+          "source_class_list_ids": [
+            "Cleric",
+            "Paladin"
+          ]
+        },
+        {
+          "id": "dominate_person",
+          "name_original": "Dominate Person",
+          "name_tr": "Kişiye Hükmet",
+          "primary_source": "PHB",
+          "primary_page": 235,
+          "source_class_list_ids": [
+            "Bard",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "dream",
+          "name_original": "Dream",
+          "name_tr": "Rüya",
+          "primary_source": "PHB",
+          "primary_page": 236,
+          "source_class_list_ids": [
+            "Bard",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "enervation",
+          "name_original": "Enervation",
+          "name_tr": "Güçten Düşür",
+          "primary_source": "XGE",
+          "primary_page": 155,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "far_step",
+          "name_original": "Far Step",
+          "name_tr": "Irak Adım",
+          "primary_source": "XGE",
+          "primary_page": 155,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "flame_strike",
+          "name_original": "Flame Strike",
+          "name_tr": "Alev Darbesi",
+          "primary_source": "PHB",
+          "primary_page": 242,
+          "source_class_list_ids": [
+            "Cleric"
+          ]
+        },
+        {
+          "id": "geas",
+          "name_original": "Geas",
+          "name_tr": "Ges",
+          "primary_source": "PHB",
+          "primary_page": 244,
+          "source_class_list_ids": [
+            "Bard",
+            "Cleric",
+            "Druid",
+            "Paladin",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "greater_restoration",
+          "name_original": "Greater Restoration",
+          "name_tr": "Üstün Yenileme",
+          "primary_source": "PHB",
+          "primary_page": 246,
+          "source_class_list_ids": [
+            "Bard",
+            "Cleric",
+            "Druid"
+          ]
+        },
+        {
+          "id": "hallow",
+          "name_original": "Hallow",
+          "name_tr": "Kutsa",
+          "primary_source": "PHB",
+          "primary_page": 249,
+          "source_class_list_ids": [
+            "Cleric"
+          ]
+        },
+        {
+          "id": "hold_monster",
+          "name_original": "Hold Monster",
+          "name_tr": "Yaratık Zapt Et",
+          "primary_source": "PHB",
+          "primary_page": 251,
+          "source_class_list_ids": [
+            "Bard",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "holy_weapon",
+          "name_original": "Holy Weapon",
+          "name_tr": "Kutsal Silah",
+          "primary_source": "XGE",
+          "primary_page": 157,
+          "source_class_list_ids": [
+            "Cleric",
+            "Paladin"
+          ]
+        },
+        {
+          "id": "immolation",
+          "name_original": "Immolation",
+          "name_tr": "Ateşle Kurban Et",
+          "primary_source": "XGE",
+          "primary_page": 158,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "infernal_calling",
+          "name_original": "Infernal Calling",
+          "name_tr": "Infernal Çağrı",
+          "primary_source": "XGE",
+          "primary_page": 158,
+          "source_class_list_ids": [
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "insect_plague",
+          "name_original": "Insect Plague",
+          "name_tr": "Böcek Sürüsü",
+          "primary_source": "PHB",
+          "primary_page": 254,
+          "source_class_list_ids": [
+            "Cleric",
+            "Druid",
+            "Sorcerer"
+          ]
+        },
+        {
+          "id": "legend_lore",
+          "name_original": "Legend Lore",
+          "name_tr": "Efsane Bilgisi",
+          "primary_source": "PHB",
+          "primary_page": 254,
+          "source_class_list_ids": [
+            "Bard",
+            "Cleric",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "maelstrom",
+          "name_original": "Maelstrom",
+          "name_tr": "Dev Girdap",
+          "primary_source": "XGE",
+          "primary_page": 160,
+          "source_class_list_ids": [
+            "Druid"
+          ]
+        },
+        {
+          "id": "mass_cure_wounds",
+          "name_original": "Mass Cure Wounds",
+          "name_tr": "Toplu Yara İyileştirme",
+          "primary_source": "PHB",
+          "primary_page": 258,
+          "source_class_list_ids": [
+            "Bard",
+            "Cleric",
+            "Druid"
+          ]
+        },
+        {
+          "id": "mislead",
+          "name_original": "Mislead",
+          "name_tr": "Kandır",
+          "primary_source": "PHB",
+          "primary_page": 260,
+          "source_class_list_ids": [
+            "Bard",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "modify_memory",
+          "name_original": "Modify Memory",
+          "name_tr": "Hafıza Değiştir",
+          "primary_source": "PHB",
+          "primary_page": 261,
+          "source_class_list_ids": [
+            "Bard",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "negative_energy_flood",
+          "name_original": "Negative Energy Flood",
+          "name_tr": "Negatif Enerji Seli",
+          "primary_source": "XGE",
+          "primary_page": 163,
+          "source_class_list_ids": [
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "passwall",
+          "name_original": "Passwall",
+          "name_tr": "Duvar Geçidi",
+          "primary_source": "PHB",
+          "primary_page": 264,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "planar_binding",
+          "name_original": "Planar Binding",
+          "name_tr": "Boyutsal Bağlama",
+          "primary_source": "PHB",
+          "primary_page": 265,
+          "source_class_list_ids": [
+            "Bard",
+            "Cleric",
+            "Druid",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "raise_dead",
+          "name_original": "Raise Dead",
+          "name_tr": "Ölü Dirilt",
+          "primary_source": "PHB",
+          "primary_page": 270,
+          "source_class_list_ids": [
+            "Bard",
+            "Cleric",
+            "Paladin"
+          ]
+        },
+        {
+          "id": "rary_s_telepathic_bond",
+          "name_original": "Rary's Telepathic Bond",
+          "name_tr": "Rary'nin Telepatik Bağı",
+          "primary_source": "PHB",
+          "primary_page": 270,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "reincarnate",
+          "name_original": "Reincarnate",
+          "name_tr": "Reenkarnasyon",
+          "primary_source": "PHB",
+          "primary_page": 271,
+          "source_class_list_ids": [
+            "Druid"
+          ]
+        },
+        {
+          "id": "scrying",
+          "name_original": "Scrying",
+          "name_tr": "Uzaktan Görüş",
+          "primary_source": "PHB",
+          "primary_page": 273,
+          "source_class_list_ids": [
+            "Bard",
+            "Cleric",
+            "Druid",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "seeming",
+          "name_original": "Seeming",
+          "name_tr": "Görünüş",
+          "primary_source": "PHB",
+          "primary_page": 274,
+          "source_class_list_ids": [
+            "Bard",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "skill_empowerment",
+          "name_original": "Skill Empowerment",
+          "name_tr": "Beceri Güçlendirme",
+          "primary_source": "XGE",
+          "primary_page": 165,
+          "source_class_list_ids": [
+            "Bard",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "steel_wind_strike",
+          "name_original": "Steel Wind Strike",
+          "name_tr": "Çelik Rüzgar Darbesi",
+          "primary_source": "XGE",
+          "primary_page": 166,
+          "source_class_list_ids": [
+            "Ranger",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "swift_quiver",
+          "name_original": "Swift Quiver",
+          "name_tr": "Seri Sadak",
+          "primary_source": "PHB",
+          "primary_page": 279,
+          "source_class_list_ids": [
+            "Ranger"
+          ]
+        },
+        {
+          "id": "synaptic_static",
+          "name_original": "Synaptic Static",
+          "name_tr": "Sinaptik Statik",
+          "primary_source": "XGE",
+          "primary_page": 167,
+          "source_class_list_ids": [
+            "Bard",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "telekinesis",
+          "name_original": "Telekinesis",
+          "name_tr": "Telekinezi",
+          "primary_source": "PHB",
+          "primary_page": 280,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "teleportation_circle",
+          "name_original": "Teleportation Circle",
+          "name_tr": "Işınlanma Çemberi",
+          "primary_source": "PHB",
+          "primary_page": 282,
+          "source_class_list_ids": [
+            "Bard",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "transmute_rock",
+          "name_original": "Transmute Rock",
+          "name_tr": "Kayayı Dönüştür",
+          "primary_source": "XGE",
+          "primary_page": 169,
+          "source_class_list_ids": [
+            "Druid",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "tree_stride",
+          "name_original": "Tree Stride",
+          "name_tr": "Ağaç Geçişi",
+          "primary_source": "PHB",
+          "primary_page": 283,
+          "source_class_list_ids": [
+            "Druid",
+            "Ranger"
+          ]
+        },
+        {
+          "id": "wall_of_force",
+          "name_original": "Wall of Force",
+          "name_tr": "Güç Duvarı",
+          "primary_source": "PHB",
+          "primary_page": 285,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "wall_of_light",
+          "name_original": "Wall of Light",
+          "name_tr": "Işık Duvarı",
+          "primary_source": "XGE",
+          "primary_page": 170,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "wall_of_stone",
+          "name_original": "Wall of Stone",
+          "name_tr": "Taştan Duvar",
+          "primary_source": "PHB",
+          "primary_page": 287,
+          "source_class_list_ids": [
+            "Druid",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "wrath_of_nature",
+          "name_original": "Wrath of Nature",
+          "name_tr": "Doğanın Gazabı",
+          "primary_source": "XGE",
+          "primary_page": 171,
+          "source_class_list_ids": [
+            "Druid",
+            "Ranger"
+          ]
+        }
+      ]
+    },
+    {
+      "level": 6,
+      "count": 44,
+      "by_source": {
+        "PHB": 32,
+        "XGE": 12
+      },
+      "spells": [
+        {
+          "id": "arcane_gate",
+          "name_original": "Arcane Gate",
+          "name_tr": "Arcane Geçit",
+          "primary_source": "PHB",
+          "primary_page": 214,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "blade_barrier",
+          "name_original": "Blade Barrier",
+          "name_tr": "Bıçak Bariyeri",
+          "primary_source": "PHB",
+          "primary_page": 218,
+          "source_class_list_ids": [
+            "Cleric"
+          ]
+        },
+        {
+          "id": "bones_of_the_earth",
+          "name_original": "Bones of the Earth",
+          "name_tr": "Toprağın Kemikleri",
+          "primary_source": "XGE",
+          "primary_page": 150,
+          "source_class_list_ids": [
+            "Druid"
+          ]
+        },
+        {
+          "id": "chain_lightning",
+          "name_original": "Chain Lightning",
+          "name_tr": "Zincirleme Yıldırım",
+          "primary_source": "PHB",
+          "primary_page": 221,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "circle_of_death",
+          "name_original": "Circle of Death",
+          "name_tr": "Ölüm Çemberi",
+          "primary_source": "PHB",
+          "primary_page": 221,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "conjure_fey",
+          "name_original": "Conjure Fey",
+          "name_tr": "Fey Yarat",
+          "primary_source": "PHB",
+          "primary_page": 226,
+          "source_class_list_ids": [
+            "Druid",
+            "Warlock"
+          ]
+        },
+        {
+          "id": "contingency",
+          "name_original": "Contingency",
+          "name_tr": "Olasılık",
+          "primary_source": "PHB",
+          "primary_page": 227,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "create_homunculus",
+          "name_original": "Create Homunculus",
+          "name_tr": "Homuculus Yarat",
+          "primary_source": "XGE",
+          "primary_page": 152,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "create_undead",
+          "name_original": "Create Undead",
+          "name_tr": "Yaşayan Ölü Yarat",
+          "primary_source": "PHB",
+          "primary_page": 229,
+          "source_class_list_ids": [
+            "Cleric",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "disintegrate",
+          "name_original": "Disintegrate",
+          "name_tr": "Parçala",
+          "primary_source": "PHB",
+          "primary_page": 233,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "drawmij_s_instant_summons",
+          "name_original": "Drawmij's Instant Summons",
+          "name_tr": "Drawmij'in Anlık Çağrısı",
+          "primary_source": "PHB",
+          "primary_page": 235,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "druid_grove",
+          "name_original": "Druid Grove",
+          "name_tr": "Druid Korusu",
+          "primary_source": "XGE",
+          "primary_page": 154,
+          "source_class_list_ids": [
+            "Druid"
+          ]
+        },
+        {
+          "id": "eyebite",
+          "name_original": "Eyebite",
+          "name_tr": "Kem Göz",
+          "primary_source": "PHB",
+          "primary_page": 238,
+          "source_class_list_ids": [
+            "Bard",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "find_the_path",
+          "name_original": "Find the Path",
+          "name_tr": "Yolu Bul",
+          "primary_source": "PHB",
+          "primary_page": 240,
+          "source_class_list_ids": [
+            "Bard",
+            "Cleric",
+            "Druid"
+          ]
+        },
+        {
+          "id": "flesh_to_stone",
+          "name_original": "Flesh to Stone",
+          "name_tr": "Etten Taşa",
+          "primary_source": "PHB",
+          "primary_page": 243,
+          "source_class_list_ids": [
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "forbiddance",
+          "name_original": "Forbiddance",
+          "name_tr": "Yasaklama",
+          "primary_source": "PHB",
+          "primary_page": 243,
+          "source_class_list_ids": [
+            "Cleric"
+          ]
+        },
+        {
+          "id": "globe_of_invulnerability",
+          "name_original": "Globe of Invulnerability",
+          "name_tr": "Dokunulmazlık Küresi",
+          "primary_source": "PHB",
+          "primary_page": 245,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "guards_and_wards",
+          "name_original": "Guards and Wards",
+          "name_tr": "Bekçiler ve Kalkanlar",
+          "primary_source": "PHB",
+          "primary_page": 248,
+          "source_class_list_ids": [
+            "Bard",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "harm",
+          "name_original": "Harm",
+          "name_tr": "Zarar",
+          "primary_source": "PHB",
+          "primary_page": 249,
+          "source_class_list_ids": [
+            "Cleric"
+          ]
+        },
+        {
+          "id": "heal",
+          "name_original": "Heal",
+          "name_tr": "Şifa",
+          "primary_source": "PHB",
+          "primary_page": 250,
+          "source_class_list_ids": [
+            "Cleric",
+            "Druid"
+          ]
+        },
+        {
+          "id": "heroes_feast",
+          "name_original": "Heroes' Feast",
+          "name_tr": "Kahramanların Şöleni",
+          "primary_source": "PHB",
+          "primary_page": 250,
+          "source_class_list_ids": [
+            "Cleric",
+            "Druid"
+          ]
+        },
+        {
+          "id": "investiture_of_flame",
+          "name_original": "Investiture of Flame",
+          "name_tr": "Alev Üniforması",
+          "primary_source": "XGE",
+          "primary_page": 159,
+          "source_class_list_ids": [
+            "Druid",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "investiture_of_ice",
+          "name_original": "Investiture of Ice",
+          "name_tr": "Buz Üniforması",
+          "primary_source": "XGE",
+          "primary_page": 159,
+          "source_class_list_ids": [
+            "Druid",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "investiture_of_stone",
+          "name_original": "Investiture of Stone",
+          "name_tr": "Taş Üniforması",
+          "primary_source": "XGE",
+          "primary_page": 159,
+          "source_class_list_ids": [
+            "Druid",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "investiture_of_wind",
+          "name_original": "Investiture of Wind",
+          "name_tr": "Rüzgar Üniforması",
+          "primary_source": "XGE",
+          "primary_page": 160,
+          "source_class_list_ids": [
+            "Druid",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "magic_jar",
+          "name_original": "Magic Jar",
+          "name_tr": "Büyülü Kavanoz",
+          "primary_source": "PHB",
+          "primary_page": 257,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "mass_suggestion",
+          "name_original": "Mass Suggestion",
+          "name_tr": "Toplu Tavsiye",
+          "primary_source": "PHB",
+          "primary_page": 258,
+          "source_class_list_ids": [
+            "Bard",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "mental_prison",
+          "name_original": "Mental Prison",
+          "name_tr": "Zihin Hapsi",
+          "primary_source": "XGE",
+          "primary_page": 161,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "move_earth",
+          "name_original": "Move Earth",
+          "name_tr": "Toprağı Taşı",
+          "primary_source": "PHB",
+          "primary_page": 263,
+          "source_class_list_ids": [
+            "Druid",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "otiluke_s_freezing_sphere",
+          "name_original": "Otiluke's Freezing Sphere",
+          "name_tr": "Otiluke'un Donduran Küresi",
+          "primary_source": "PHB",
+          "primary_page": 263,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "otto_s_irresistible_dance",
+          "name_original": "Otto's Irresistible Dance",
+          "name_tr": "Otto'nun Karşı Konulmaz Dansı",
+          "primary_source": "PHB",
+          "primary_page": 264,
+          "source_class_list_ids": [
+            "Bard",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "planar_ally",
+          "name_original": "Planar Ally",
+          "name_tr": "Boyutsal Müttefik",
+          "primary_source": "PHB",
+          "primary_page": 265,
+          "source_class_list_ids": [
+            "Cleric"
+          ]
+        },
+        {
+          "id": "primordial_ward",
+          "name_original": "Primordial Ward",
+          "name_tr": "Kadim Kalkan",
+          "primary_source": "XGE",
+          "primary_page": 163,
+          "source_class_list_ids": [
+            "Druid"
+          ]
+        },
+        {
+          "id": "programmed_illusion",
+          "name_original": "Programmed Illusion",
+          "name_tr": "Programlı İllüzyon",
+          "primary_source": "PHB",
+          "primary_page": 269,
+          "source_class_list_ids": [
+            "Bard",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "scatter",
+          "name_original": "Scatter",
+          "name_tr": "Dağıt",
+          "primary_source": "XGE",
+          "primary_page": 164,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "soul_cage",
+          "name_original": "Soul Cage",
+          "name_tr": "Ruh Kafesi",
+          "primary_source": "XGE",
+          "primary_page": 165,
+          "source_class_list_ids": [
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "sunbeam",
+          "name_original": "Sunbeam",
+          "name_tr": "Gün Işını",
+          "primary_source": "PHB",
+          "primary_page": 279,
+          "source_class_list_ids": [
+            "Druid",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "tenser_s_transformation",
+          "name_original": "Tenser's Transformation",
+          "name_tr": "Tenser'ın Dönüşümü",
+          "primary_source": "XGE",
+          "primary_page": 168,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "transport_via_plants",
+          "name_original": "Transport via Plants",
+          "name_tr": "Bitkilerle Taşı",
+          "primary_source": "PHB",
+          "primary_page": 283,
+          "source_class_list_ids": [
+            "Druid"
+          ]
+        },
+        {
+          "id": "true_seeing",
+          "name_original": "True Seeing",
+          "name_tr": "Saf Görüş",
+          "primary_source": "PHB",
+          "primary_page": 284,
+          "source_class_list_ids": [
+            "Bard",
+            "Cleric",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "wall_of_ice",
+          "name_original": "Wall of Ice",
+          "name_tr": "Buz Duvarı",
+          "primary_source": "PHB",
+          "primary_page": 285,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "wall_of_thorns",
+          "name_original": "Wall of Thorns",
+          "name_tr": "Diken Duvar",
+          "primary_source": "PHB",
+          "primary_page": 287,
+          "source_class_list_ids": [
+            "Druid"
+          ]
+        },
+        {
+          "id": "wind_walk",
+          "name_original": "Wind Walk",
+          "name_tr": "Rüzgar Yürüyüşü",
+          "primary_source": "PHB",
+          "primary_page": 288,
+          "source_class_list_ids": [
+            "Druid"
+          ]
+        },
+        {
+          "id": "word_of_recall",
+          "name_original": "Word of Recall",
+          "name_tr": "Dönüş Sözü",
+          "primary_source": "PHB",
+          "primary_page": 289,
+          "source_class_list_ids": [
+            "Cleric"
+          ]
+        }
+      ]
+    },
+    {
+      "level": 7,
+      "count": 24,
+      "by_source": {
+        "PHB": 20,
+        "XGE": 4
+      },
+      "spells": [
+        {
+          "id": "conjure_celestial",
+          "name_original": "Conjure Celestial",
+          "name_tr": "Kutsal Çağır",
+          "primary_source": "PHB",
+          "primary_page": 225,
+          "source_class_list_ids": [
+            "Cleric"
+          ]
+        },
+        {
+          "id": "crown_of_stars",
+          "name_original": "Crown of Stars",
+          "name_tr": "Yıldız Tacı",
+          "primary_source": "XGE",
+          "primary_page": 152,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "delayed_blast_fireball",
+          "name_original": "Delayed Blast Fireball",
+          "name_tr": "Gecikmeli Patlamalı Alevtopu",
+          "primary_source": "PHB",
+          "primary_page": 230,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "divine_word",
+          "name_original": "Divine Word",
+          "name_tr": "Kutsal Söz",
+          "primary_source": "PHB",
+          "primary_page": 234,
+          "source_class_list_ids": [
+            "Cleric"
+          ]
+        },
+        {
+          "id": "etherealness",
+          "name_original": "Etherealness",
+          "name_tr": "Ruhanilik",
+          "primary_source": "PHB",
+          "primary_page": 238,
+          "source_class_list_ids": [
+            "Bard",
+            "Cleric",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "finger_of_death",
+          "name_original": "Finger of Death",
+          "name_tr": "Ölüm Parmağı",
+          "primary_source": "PHB",
+          "primary_page": 241,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "fire_storm",
+          "name_original": "Fire Storm",
+          "name_tr": "Alev Fırtınası",
+          "primary_source": "PHB",
+          "primary_page": 242,
+          "source_class_list_ids": [
+            "Cleric",
+            "Druid",
+            "Sorcerer"
+          ]
+        },
+        {
+          "id": "forcecage",
+          "name_original": "Forcecage",
+          "name_tr": "Güç Kafesi",
+          "primary_source": "PHB",
+          "primary_page": 243,
+          "source_class_list_ids": [
+            "Bard",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "mirage_arcane",
+          "name_original": "Mirage Arcane",
+          "name_tr": "Arcane Serap",
+          "primary_source": "PHB",
+          "primary_page": 260,
+          "source_class_list_ids": [
+            "Bard",
+            "Druid",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "mordenkainen_s_magnificent_mansion",
+          "name_original": "Mordenkainen's Magnificent Mansion",
+          "name_tr": "Mordenkainen'ın Muhteşem Konağı",
+          "primary_source": "PHB",
+          "primary_page": 261,
+          "source_class_list_ids": [
+            "Bard",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "mordenkainen_s_sword",
+          "name_original": "Mordenkainen's Sword",
+          "name_tr": "Mordenkainen'ın Kılıcı",
+          "primary_source": "PHB",
+          "primary_page": 262,
+          "source_class_list_ids": [
+            "Bard",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "plane_shift",
+          "name_original": "Plane Shift",
+          "name_tr": "Boyut Değiştir",
+          "primary_source": "PHB",
+          "primary_page": 266,
+          "source_class_list_ids": [
+            "Cleric",
+            "Druid",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "power_word_pain",
+          "name_original": "Power Word Pain",
+          "name_tr": "Güç Sözü Acı",
+          "primary_source": "XGE",
+          "primary_page": 163,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "prismatic_spray",
+          "name_original": "Prismatic Spray",
+          "name_tr": "Prizmatik Sprey",
+          "primary_source": "PHB",
+          "primary_page": 267,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "project_image",
+          "name_original": "Project Image",
+          "name_tr": "Görüntü Yansıt",
+          "primary_source": "PHB",
+          "primary_page": 270,
+          "source_class_list_ids": [
+            "Bard",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "regenerate",
+          "name_original": "Regenerate",
+          "name_tr": "Yeniden Oluştur",
+          "primary_source": "PHB",
+          "primary_page": 271,
+          "source_class_list_ids": [
+            "Bard",
+            "Cleric",
+            "Druid"
+          ]
+        },
+        {
+          "id": "resurrection",
+          "name_original": "Resurrection",
+          "name_tr": "Diriliş",
+          "primary_source": "PHB",
+          "primary_page": 272,
+          "source_class_list_ids": [
+            "Bard",
+            "Cleric"
+          ]
+        },
+        {
+          "id": "reverse_gravity",
+          "name_original": "Reverse Gravity",
+          "name_tr": "Yerçekimini Döndür",
+          "primary_source": "PHB",
+          "primary_page": 272,
+          "source_class_list_ids": [
+            "Druid",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "sequester",
+          "name_original": "Sequester",
+          "name_tr": "İnziva",
+          "primary_source": "PHB",
+          "primary_page": 274,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "simulacrum",
+          "name_original": "Simulacrum",
+          "name_tr": "İmge",
+          "primary_source": "PHB",
+          "primary_page": 276,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "symbol",
+          "name_original": "Symbol",
+          "name_tr": "Sembol",
+          "primary_source": "PHB",
+          "primary_page": 280,
+          "source_class_list_ids": [
+            "Bard",
+            "Cleric",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "teleport",
+          "name_original": "Teleport",
+          "name_tr": "Işınlan",
+          "primary_source": "PHB",
+          "primary_page": 281,
+          "source_class_list_ids": [
+            "Bard",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "temple_of_the_gods",
+          "name_original": "Temple of the Gods",
+          "name_tr": "Tanrıların Tapınağı",
+          "primary_source": "XGE",
+          "primary_page": 167,
+          "source_class_list_ids": [
+            "Cleric"
+          ]
+        },
+        {
+          "id": "whirlwind",
+          "name_original": "Whirlwind",
+          "name_tr": "Kasırga",
+          "primary_source": "XGE",
+          "primary_page": 171,
+          "source_class_list_ids": [
+            "Druid",
+            "Sorcerer",
+            "Wizard"
+          ]
+        }
+      ]
+    },
+    {
+      "level": 8,
+      "count": 22,
+      "by_source": {
+        "XGE": 4,
+        "PHB": 18
+      },
+      "spells": [
+        {
+          "id": "abi_dalzim_s_horrid_wilting",
+          "name_original": "Abi-Dalzim's Horrid Wilting",
+          "name_tr": "Abi-Dalzim'in Korkunç Solması",
+          "primary_source": "XGE",
+          "primary_page": 150,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "animal_shapes",
+          "name_original": "Animal Shapes",
+          "name_tr": "Hayvan Şekilleri",
+          "primary_source": "PHB",
+          "primary_page": 212,
+          "source_class_list_ids": [
+            "Druid"
+          ]
+        },
+        {
+          "id": "antimagic_field",
+          "name_original": "Antimagic Field",
+          "name_tr": "Büyü Karşıtı Alan",
+          "primary_source": "PHB",
+          "primary_page": 213,
+          "source_class_list_ids": [
+            "Cleric",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "antipathy_sympathy",
+          "name_original": "Antipathy/Sympathy",
+          "name_tr": "Antipati/Sempati",
+          "primary_source": "PHB",
+          "primary_page": 214,
+          "source_class_list_ids": [
+            "Druid",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "clone",
+          "name_original": "Clone",
+          "name_tr": "Klon",
+          "primary_source": "PHB",
+          "primary_page": 222,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "control_weather",
+          "name_original": "Control Weather",
+          "name_tr": "Hava Durumunu Yönet",
+          "primary_source": "PHB",
+          "primary_page": 228,
+          "source_class_list_ids": [
+            "Cleric",
+            "Druid",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "demiplane",
+          "name_original": "Demiplane",
+          "name_tr": "Yarıboyut",
+          "primary_source": "PHB",
+          "primary_page": 231,
+          "source_class_list_ids": [
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "dominate_monster",
+          "name_original": "Dominate Monster",
+          "name_tr": "Yaratığa Hükmet",
+          "primary_source": "PHB",
+          "primary_page": 235,
+          "source_class_list_ids": [
+            "Bard",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "earthquake",
+          "name_original": "Earthquake",
+          "name_tr": "Deprem",
+          "primary_source": "PHB",
+          "primary_page": 236,
+          "source_class_list_ids": [
+            "Cleric",
+            "Druid",
+            "Sorcerer"
+          ]
+        },
+        {
+          "id": "feeblemind",
+          "name_original": "Feeblemind",
+          "name_tr": "Aptallaştır",
+          "primary_source": "PHB",
+          "primary_page": 239,
+          "source_class_list_ids": [
+            "Bard",
+            "Druid",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "glibness",
+          "name_original": "Glibness",
+          "name_tr": "Akıcı Konuşma",
+          "primary_source": "PHB",
+          "primary_page": 245,
+          "source_class_list_ids": [
+            "Bard",
+            "Warlock"
+          ]
+        },
+        {
+          "id": "holy_aura",
+          "name_original": "Holy Aura",
+          "name_tr": "Kutsal Aura",
+          "primary_source": "PHB",
+          "primary_page": 251,
+          "source_class_list_ids": [
+            "Cleric"
+          ]
+        },
+        {
+          "id": "illusory_dragon",
+          "name_original": "Illusory Dragon",
+          "name_tr": "Hayali Ejderha",
+          "primary_source": "XGE",
+          "primary_page": 157,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "incendiary_cloud",
+          "name_original": "Incendiary Cloud",
+          "name_tr": "Yanıcı Bulut",
+          "primary_source": "PHB",
+          "primary_page": 253,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "maddening_darkness",
+          "name_original": "Maddening Darkness",
+          "name_tr": "Delirten Karanlık",
+          "primary_source": "XGE",
+          "primary_page": 160,
+          "source_class_list_ids": [
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "maze",
+          "name_original": "Maze",
+          "name_tr": "Labirent",
+          "primary_source": "PHB",
+          "primary_page": 258,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "mighty_fortress",
+          "name_original": "Mighty Fortress",
+          "name_tr": "Muazzam Kale",
+          "primary_source": "XGE",
+          "primary_page": 161,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "mind_blank",
+          "name_original": "Mind Blank",
+          "name_tr": "Zihin Boşalt",
+          "primary_source": "PHB",
+          "primary_page": 259,
+          "source_class_list_ids": [
+            "Bard",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "power_word_stun",
+          "name_original": "Power Word Stun",
+          "name_tr": "Güç Sözü Sersemle",
+          "primary_source": "PHB",
+          "primary_page": 267,
+          "source_class_list_ids": [
+            "Bard",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "sunburst",
+          "name_original": "Sunburst",
+          "name_tr": "Güneş Patlaması",
+          "primary_source": "PHB",
+          "primary_page": 279,
+          "source_class_list_ids": [
+            "Druid",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "telepathy",
+          "name_original": "Telepathy",
+          "name_tr": "Telepati",
+          "primary_source": "PHB",
+          "primary_page": 281,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "tsunami",
+          "name_original": "Tsunami",
+          "name_tr": null,
+          "primary_source": "PHB",
+          "primary_page": 284,
+          "source_class_list_ids": [
+            "Druid"
+          ]
+        }
+      ]
+    },
+    {
+      "level": 9,
+      "count": 19,
+      "by_source": {
+        "PHB": 16,
+        "XGE": 3
+      },
+      "spells": [
+        {
+          "id": "astral_projection",
+          "name_original": "Astral Projection",
+          "name_tr": "Astral Yansıtma",
+          "primary_source": "PHB",
+          "primary_page": 215,
+          "source_class_list_ids": [
+            "Cleric",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "foresight",
+          "name_original": "Foresight",
+          "name_tr": "Uzgörü",
+          "primary_source": "PHB",
+          "primary_page": 244,
+          "source_class_list_ids": [
+            "Bard",
+            "Druid",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "gate",
+          "name_original": "Gate",
+          "name_tr": "Geçit",
+          "primary_source": "PHB",
+          "primary_page": 244,
+          "source_class_list_ids": [
+            "Cleric",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "imprisonment",
+          "name_original": "Imprisonment",
+          "name_tr": "Hapis",
+          "primary_source": "PHB",
+          "primary_page": 252,
+          "source_class_list_ids": [
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "invulnerability",
+          "name_original": "Invulnerability",
+          "name_tr": "Dokunulmazlık",
+          "primary_source": "XGE",
+          "primary_page": 160,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "mass_heal",
+          "name_original": "Mass Heal",
+          "name_tr": "Toplu Şifa",
+          "primary_source": "PHB",
+          "primary_page": 258,
+          "source_class_list_ids": [
+            "Cleric"
+          ]
+        },
+        {
+          "id": "mass_polymorph",
+          "name_original": "Mass Polymorph",
+          "name_tr": "Toplu Polimorf",
+          "primary_source": "XGE",
+          "primary_page": 160,
+          "source_class_list_ids": [
+            "Bard",
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "meteor_swarm",
+          "name_original": "Meteor Swarm",
+          "name_tr": "Meteor Yığını",
+          "primary_source": "PHB",
+          "primary_page": 259,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "power_word_heal",
+          "name_original": "Power Word Heal",
+          "name_tr": "Güç Sözü Şifa",
+          "primary_source": "PHB",
+          "primary_page": 266,
+          "source_class_list_ids": [
+            "Bard"
+          ]
+        },
+        {
+          "id": "power_word_kill",
+          "name_original": "Power Word Kill",
+          "name_tr": "Güç Sözü Öl",
+          "primary_source": "PHB",
+          "primary_page": 266,
+          "source_class_list_ids": [
+            "Bard",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "prismatic_wall",
+          "name_original": "Prismatic Wall",
+          "name_tr": "Prizmatik Duvar",
+          "primary_source": "PHB",
+          "primary_page": 267,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "psychic_scream",
+          "name_original": "Psychic Scream",
+          "name_tr": "Psişik Çığlık",
+          "primary_source": "XGE",
+          "primary_page": 163,
+          "source_class_list_ids": [
+            "Bard",
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "shapechange",
+          "name_original": "Shapechange",
+          "name_tr": "Şekildeğiş",
+          "primary_source": "PHB",
+          "primary_page": 274,
+          "source_class_list_ids": [
+            "Druid",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "storm_of_vengeance",
+          "name_original": "Storm of Vengeance",
+          "name_tr": "İntikam Fırtınası",
+          "primary_source": "PHB",
+          "primary_page": 279,
+          "source_class_list_ids": [
+            "Druid"
+          ]
+        },
+        {
+          "id": "time_stop",
+          "name_original": "Time Stop",
+          "name_tr": "Zamanı Durdur",
+          "primary_source": "PHB",
+          "primary_page": 283,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "true_polymorph",
+          "name_original": "True Polymorph",
+          "name_tr": "Saf Polimorf",
+          "primary_source": "PHB",
+          "primary_page": 283,
+          "source_class_list_ids": [
+            "Bard",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "id": "true_resurrection",
+          "name_original": "True Resurrection",
+          "name_tr": "Saf Diriliş",
+          "primary_source": "PHB",
+          "primary_page": 284,
+          "source_class_list_ids": [
+            "Cleric",
+            "Druid"
+          ]
+        },
+        {
+          "id": "weird",
+          "name_original": "Weird",
+          "name_tr": "Tuhaf",
+          "primary_source": "PHB",
+          "primary_page": 288,
+          "source_class_list_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "id": "wish",
+          "name_original": "Wish",
+          "name_tr": "Dilek",
+          "primary_source": "PHB",
+          "primary_page": 288,
+          "source_class_list_ids": [
+            "Sorcerer",
+            "Wizard"
+          ]
+        }
+      ]
+    }
+  ]
+}
