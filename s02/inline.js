@@ -134,7 +134,8 @@
           await s02Call('s02_authorize_story_request',{
             p_code:session.code,p_gm_key:session.gmKey,p_member:source.memberId,
             p_action:actionId,p_content:source.content,p_ability:match[2].toLowerCase(),
-            p_skill:skill,p_mode:mode
+            p_skill:skill,p_mode:mode,p_target_number:Number(match[3]),
+            p_roll_kind:match[4].toLowerCase()
           });
           issued++;
         }catch(error){
@@ -163,9 +164,9 @@
     if(roll?.result?.ability!==ability)throw new Error('Zar izni seçilen yetenek için değil.');
     const actionContent=String(roll.content||'').trim();
     if(!actionContent)throw new Error('Yetkili hamle kaydı bulunamadı. Oyun Yöneticisi yeni zar isteği oluşturmalı.');
-    s02Pending={...roll,content:actionContent};
+    s02Pending=null;
     const out=document.getElementById('s02-auto-roll-status');
-    if(out)out.textContent='Zar kaydedildi: '+roll.result.total+'. Hamleni gönderdiğinde sonuç makbuza bağlanacak.';
+    if(out)out.textContent='Zar kaydedildi ve Oyun Yöneticisine iletildi: '+roll.result.total+' · ZN '+(roll.target_number??pending.target)+'.';
     s02Show(roll.result);
     return {...roll.result,roll:roll.result.natural};
   }
