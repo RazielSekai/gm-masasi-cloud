@@ -21,6 +21,34 @@ async function identity(page){
   return page.evaluate(()=>Object.keys(localStorage).filter(k=>k.endsWith('-auth-token'))
     .map(k=>JSON.parse(localStorage.getItem(k))?.user?.id).find(Boolean));
 }
+async function observeToast(page){
+  await page.evaluate(()=>{
+    window.__toastHistory=[];
+    const el=document.querySelector('#toast');
+    if(!el)return;
+    const record=()=>{const value=(el.textContent||'').trim();if(value)window.__toastHistory.push(value);};
+    record();
+    new MutationObserver(record).observe(el,{subtree:true,childList:true,characterData:true,attributes:true});
+  });
+}
+async function waitForRoomSession(page,label){
+  try{
+    await page.waitForFunction(()=>!!localStorage.getItem('gm_masasi_session_v1'),null,{timeout:30000});
+  }catch(error){
+    const state=await page.evaluate(()=>({
+      toast:document.querySelector('#toast')?.textContent||'',
+      toastHistory:window.__toastHistory||[],
+      body:(document.body?.innerText||'').slice(0,1800),
+      href:location.href,
+      localStorageKeys:Object.keys(localStorage),
+      session:localStorage.getItem('gm_masasi_session_v1'),
+      config:localStorage.getItem('gm_masasi_config_v1'),
+      authKeys:Object.keys(localStorage).filter(k=>k.endsWith('-auth-token'))
+    }));
+    console.error(label+' join diagnostics:',JSON.stringify(state));
+    throw error;
+  }
+}
 (async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true});
   try{
@@ -56,25 +84,25 @@ async function identity(page){
     await gp.locator('#s02-public-world-state').fill('CI tarafından açıkça yayımlanan dünya özeti');
     await gp.locator('#s02-world-publish').click();
     await gp.waitForFunction(()=>document.querySelector('#s02-visibility-status')?.textContent.includes('yayımlandı'));
-    const player=await context(), pp=await player.newPage();observedPages.push(pp);watch(pp,'Player A');await pp.goto(file);
+    const player=await context(), pp=await player.newPage();observedPages.push(pp);watch(pp,'Player A');await pp.goto(file);await observeToast(pp);
     stage='player join';
     await pp.locator('#joinForm [name=code]').fill(room.code);
     await pp.locator('#joinForm [name=invite]').fill(room.inviteKey);
     await pp.locator('#joinForm [name=name]').fill('Player');
     await pp.locator('#joinForm button[type=submit]').click();
-    await pp.waitForFunction(()=>!!localStorage.getItem('gm_masasi_session_v1'),null,{timeout:30000});
+    await waitForRoomSession(pp,'Player A');
     const playerId=await identity(pp);assert.ok(playerId);assert.notEqual(playerId,gmId);
     await pp.reload();await pp.waitForFunction(()=>!!document.querySelector('#s02-panel'));
     assert.equal(await identity(pp),playerId);
     const playerSession=await pp.evaluate(()=>JSON.parse(localStorage.getItem('gm_masasi_session_v1')));
 
     stage='second player join';
-    const playerB=await context(), p2=await playerB.newPage();observedPages.push(p2);watch(p2,'Player B');await p2.goto(file);
+    const playerB=await context(), p2=await playerB.newPage();observedPages.push(p2);watch(p2,'Player B');await p2.goto(file);await observeToast(p2);
     await p2.locator('#joinForm [name=code]').fill(room.code);
     await p2.locator('#joinForm [name=invite]').fill(room.inviteKey);
     await p2.locator('#joinForm [name=name]').fill('Player B');
     await p2.locator('#joinForm button[type=submit]').click();
-    await p2.waitForFunction(()=>!!localStorage.getItem('gm_masasi_session_v1'),null,{timeout:30000});
+    await waitForRoomSession(p2,'Player B');
     const playerBId=await identity(p2);assert.ok(playerBId);assert.notEqual(playerBId,playerId);
     const playerBSession=await p2.evaluate(()=>JSON.parse(localStorage.getItem('gm_masasi_session_v1')));
     await p2.reload();await p2.waitForFunction(()=>!!document.querySelector('#s02-panel'));
