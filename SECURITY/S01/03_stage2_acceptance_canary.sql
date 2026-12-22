@@ -1,5 +1,5 @@
 -- S-01 Stage 2 acceptance Canary
--- Run ONLY after publishing the updated HTML and applying Stage 2 cutover.
+-- Run ONLY after every participant has switched to the same SHA-verified standalone HTML and Stage 2 cutover has been applied.
 -- Uses disposable room BDFC71. If the room is missing or nonempty, aborts before writes.
 -- The final deliberate exception rolls back every temporary mutation.
 
