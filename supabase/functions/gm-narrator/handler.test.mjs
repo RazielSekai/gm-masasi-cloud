@@ -39,7 +39,7 @@ test("fixed prompt, secret only in provider header, sanitized success", async ()
   const { handler, calls } = setup();
   const res = await handler(request({ origin: "https://example.test" }));
   const body = await res.json();
-  assert.deepEqual(body, { ok: true, provider: "gemini", model: "gemini-3.6-flash", text: "GEMINI_OK",
+  assert.deepEqual(body, { ok: true, provider: "gemini", model: "gemini-4-hydrogen", text: "GEMINI_OK",
     usage: { promptTokenCount: 10, candidatesTokenCount: 2, totalTokenCount: 12 } });
   assert.equal(res.headers.get("access-control-allow-origin"), "https://example.test");
   assert.equal(calls.length, 2);
@@ -48,6 +48,28 @@ test("fixed prompt, secret only in provider header, sanitized success", async ()
   assert.equal(calls[1].url.includes(fakeKey), false);
   assert.equal(JSON.stringify(body).includes(fakeKey), false);
   assert.equal(JSON.parse(calls[1].init.body).generationConfig.maxOutputTokens, 1024);
+});
+test("Supabase JS CORS preflight allows required client headers without wildcard origin", async () => {
+  const { handler, calls } = setup();
+  const res = await handler(request({
+    method: "OPTIONS",
+    origin: "https://example.test",
+    headers: {
+      "access-control-request-method": "POST",
+      "access-control-request-headers": "authorization, apikey, content-type, x-client-info",
+    },
+  }));
+  assert.equal(res.status, 204);
+  assert.equal(res.headers.get("access-control-allow-origin"), "https://example.test");
+  assert.notEqual(res.headers.get("access-control-allow-origin"), "*");
+  assert.equal(res.headers.get("access-control-allow-methods"), "POST, OPTIONS");
+  const allowed = new Set((res.headers.get("access-control-allow-headers") ?? "")
+    .split(",").map(x => x.trim().toLowerCase()));
+  for (const header of ["authorization", "apikey", "content-type", "x-client-info",
+    "x-retry-count", "traceparent", "tracestate", "baggage"]) {
+    assert.ok(allowed.has(header), `missing allowed CORS header: ${header}`);
+  }
+  assert.equal(calls.length, 0);
 });
 test("rejects missing auth, anonymous, unlisted and invalid JWT", async () => {
   let s = setup();
