@@ -8,15 +8,15 @@
 
 ## Dağıtımın kabul koşulları
 
-- [ ] GM bu tam dosyayı aldı.
-- [ ] Her oyuncu bu tam dosyayı aldı.
-- [ ] Her katılımcı eski açık oyun sekmelerini kapattı.
-- [ ] Her katılımcı yeni HTML dosyasını yeniden açtı.
-- [ ] Her katılımcı yerel SHA-256 değerini doğruladı ve onaylı değerle eşleşti.
+- [ ] Şu anda tek kullanıcı varsa yalnızca kendi bilgisayarındaki bu dosyanın hash'ini doğrula. Birden fazla aktif katılımcı varsa herkes aynı dosyayı almalı.
+- [ ] Aktif kullanıcıların eski açık oyun sekmelerini kapat.
+- [ ] Aktif kullanıcılar yeni HTML dosyasını yeniden açsın.
+- [ ] Her aktif kullanıcının yerel SHA-256 değeri onaylı değerle eşleşsin.
 - [ ] Oyuncu snapshot çağrısı `dnd_get_player_snapshot_v1` olarak görüldü.
 - [ ] GM hafızası çağrısı yalnızca GM istemcisinde `dnd_get_gm_memory_v1` olarak görüldü.
 - [ ] GM aktarımı ve oyuncu görünümü smoke-test edildi.
-- [ ] Eski HTML kullanan veya teyit vermemiş katılımcı kalmadı.
+- [ ] Tek kullanıcıysan ve ayrı oyuncu oturumu açılamıyorsa oyuncu akışı DOĞRULANAMADI olarak kaydedildi; ikinci bir kişi zorunlu tutulmadı.
+- [ ] Aktif eski HTML oturumu kalmadı.
 
 ## Windows PowerShell hash doğrulaması
 
@@ -28,4 +28,4 @@ Get-FileHash ".\GM_Masasi_A16_35_0_S01_GUVENLIK_GUNCELLEMESI.html" -Algorithm SH
 
 ## Kural
 
-Tüm kutular doğrulanmadan `02_stage2_legacy_snapshot_cutover.sql` çalıştırılmaz. Web sitesi, hosting URL'si veya deployment varsayımı yoktur. Bu kontrol listesi katılımcıların cihazlarında yerel olarak tamamlanmalıdır.
+Tek kullanıcılı durumda ikinci bir oyuncunun bulunması şart değildir. Ancak GM ve oyuncu arayüzü/oturum akışlarından hangileri gerçekten sınandıysa ayrı ayrı kaydedilmelidir. Kritik rol akışları doğrulanmadan `02_stage2_legacy_snapshot_cutover.sql` çalıştırılmaz. Web sitesi, hosting URL'si veya deployment varsayımı yoktur. Bu kontrol listesi katılımcıların cihazlarında yerel olarak tamamlanmalıdır.
