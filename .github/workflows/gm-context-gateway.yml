@@ -5,12 +5,14 @@ on:
     branches: [feature/gm-context-gateway]
     paths:
       - 'supabase/functions/gm-context/**'
+      - 'supabase/migrations/20261222190000_gm_gemini_test_readonly_bootstrap.sql'
       - 'supabase/migrations/20261222200000_gm_context_readonly_v1.sql'
       - '.github/workflows/gm-context-gateway.yml'
   pull_request:
-    branches: [feature/gemini-edge-adapter]
+    branches: [feature/gemini-edge-adapter, feature/gm-context-gateway]
     paths:
       - 'supabase/functions/gm-context/**'
+      - 'supabase/migrations/20261222190000_gm_gemini_test_readonly_bootstrap.sql'
       - 'supabase/migrations/20261222200000_gm_context_readonly_v1.sql'
       - '.github/workflows/gm-context-gateway.yml'
 
@@ -53,15 +55,27 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install PostgreSQL client
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
-      - name: Create minimal isolated fixture
+      - name: Prepare test database
         env:
           PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d gm_context_test -v ON_ERROR_STOP=1 -f supabase/functions/gm-context/tests/readonly_context_fixture.sql
-      - name: Apply read-only context migration in ephemeral test database
-        env:
-          PGPASSWORD: postgres
-        run: psql -h 127.0.0.1 -U postgres -d gm_context_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261222200000_gm_context_readonly_v1.sql
-      - name: Verify authorization, room isolation and zero write side effects
+        shell: bash
+        run: |
+          if [ -f supabase/migrations/20261222190000_gm_gemini_test_readonly_bootstrap.sql ]; then
+            psql -h 127.0.0.1 -U postgres -d gm_context_test -v ON_ERROR_STOP=1 -c "CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN;"
+            psql -h 127.0.0.1 -U postgres -d gm_context_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261222190000_gm_gemini_test_readonly_bootstrap.sql
+            psql -h 127.0.0.1 -U postgres -d gm_context_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261222200000_gm_context_readonly_v1.sql
+            psql -h 127.0.0.1 -U postgres -d gm_context_test -v ON_ERROR_STOP=1 -f supabase/functions/gm-context/tests/readonly_context_fixture.sql
+          else
+            # Legacy PR #23 fixture: creates its own minimal schema and sample data.
+            psql -h 127.0.0.1 -U postgres -d gm_context_test -v ON_ERROR_STOP=1 -f supabase/functions/gm-context/tests/readonly_context_fixture.sql
+            psql -h 127.0.0.1 -U postgres -d gm_context_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261222200000_gm_context_readonly_v1.sql
+          fi
+      - name: Verify authorization, room isolation and zero context writes
         env:
           PGPASSWORD: postgres
         run: psql -h 127.0.0.1 -U postgres -d gm_context_test -v ON_ERROR_STOP=1 -f supabase/functions/gm-context/tests/readonly_context_acceptance.sql
+      - name: Verify blank-project bootstrap read contracts
+        if: hashFiles('supabase/migrations/20261222190000_gm_gemini_test_readonly_bootstrap.sql') != ''
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -U postgres -d gm_context_test -v ON_ERROR_STOP=1 -f supabase/functions/gm-context/tests/gemini_test_bootstrap_acceptance.sql
