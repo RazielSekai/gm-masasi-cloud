@@ -1,0 +1,103 @@
+{
+  "schema_version": "level01-access-audit-cases.1.0.0",
+  "positive_cases": [
+    {
+      "id": "all_72_spells",
+      "expected": "pass"
+    },
+    {
+      "id": "all_56_hints",
+      "expected": "pass"
+    },
+    {
+      "id": "paladin_ranger_level_2",
+      "expected": "pass"
+    },
+    {
+      "id": "domain_oath_accounting",
+      "expected": "pass"
+    },
+    {
+      "id": "warlock_list_expansion",
+      "expected": "pass"
+    },
+    {
+      "id": "divine_soul_affinity_choice",
+      "expected": "pass"
+    },
+    {
+      "id": "artificer_separate_routes",
+      "expected": "pass"
+    },
+    {
+      "id": "tiefling_cast_at_2",
+      "expected": "pass"
+    },
+    {
+      "id": "githzerai_wisdom",
+      "expected": "pass"
+    },
+    {
+      "id": "touched_feats_school_only",
+      "expected": "pass"
+    },
+    {
+      "id": "ritual_book_ritual_spell_only",
+      "expected": "pass"
+    }
+  ],
+  "negative_cases": [
+    {
+      "id": "duplicate_spell",
+      "mutation": "duplicate_spell"
+    },
+    {
+      "id": "missing_spell",
+      "mutation": "remove_spell"
+    },
+    {
+      "id": "duplicate_access",
+      "mutation": "duplicate_access"
+    },
+    {
+      "id": "no_source_page",
+      "mutation": "remove_source_page"
+    },
+    {
+      "id": "hint_no_status",
+      "mutation": "remove_hint_outcome"
+    },
+    {
+      "id": "domain_wrong_identity",
+      "mutation": "domain_identity"
+    },
+    {
+      "id": "paladin_level_1",
+      "mutation": "paladin_class_level"
+    },
+    {
+      "id": "ritual_route_nonritual",
+      "mutation": "nonritual_book_route"
+    },
+    {
+      "id": "warlock_auto_learned",
+      "mutation": "warlock_auto_learn"
+    },
+    {
+      "id": "ek_filter_removed",
+      "mutation": "ek_school_filter"
+    },
+    {
+      "id": "fey_list_requirement_invented",
+      "mutation": "fey_list_constraint"
+    },
+    {
+      "id": "artificer_identity_guessed",
+      "mutation": "artificer_identity"
+    },
+    {
+      "id": "slot_route_with_free_cap",
+      "mutation": "slot_route_limited"
+    }
+  ]
+}
