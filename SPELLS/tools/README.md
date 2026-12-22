@@ -47,6 +47,16 @@ IDs already in canonical batches or active workpacks are excluded. Workpacks rem
 their records are canonicalized or the workpack status is explicitly changed to completed/cancelled.
 The tool refuses to overwrite an existing workpack.
 
+## First-level access boundary
+
+For `prepare --level 1`, generated workpacks carry the separate
+`research/level-01-access-audit` matrix reference. The prompt explicitly keeps
+canonical `access[]` limited to direct class-list membership from the inventory.
+Subclass, feat, race, and other feature-derived access candidates remain audit
+evidence only; they are not copied into canonical records. The existing
+`SPELLS/access-features.json` registry is cantrip-scoped and must not be treated
+as the level-one feature registry.
+
 ## Validation behavior
 
 BLOCKED means a schema, inventory, provenance, duplicate, or structural invariant failed.
