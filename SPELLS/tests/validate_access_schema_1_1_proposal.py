@@ -186,11 +186,13 @@ assert tiefling["availability_trigger"]["level"] == 3
 assert tiefling["casting"]["cast_at_level"] == 2
 assert tiefling["casting"]["use_limit"]["count"] == 1
 assert tiefling["casting"]["recharge"]["kind"] == "long_rest"
+assert tiefling["casting"]["slot_casting_allowed"] is None
 
 drow = by_id["race.drow.drow_magic.faerie_fire"]
 assert drow["acquisition"]["type"] == "character_creation"
 assert drow["availability_trigger"]["type"] == "character_level"
 assert drow["availability_trigger"]["level"] == 3
+assert drow["casting"]["slot_casting_allowed"] is None
 
 additional = by_id["ranger.gloom_stalker.additional_spell_disguise_self"]
 assert "additional_known_spell" in additional["access"]["behaviors"]
