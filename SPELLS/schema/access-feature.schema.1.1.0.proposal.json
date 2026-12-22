@@ -639,135 +639,6 @@
         }
       ]
     },
-    "casting": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "use_limit",
-        "recharge",
-        "cast_at_level",
-        "slot_casting_allowed"
-      ],
-      "properties": {
-        "use_limit": {
-          "oneOf": [
-            {
-              "type": "null"
-            },
-            {
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "count",
-                "scope"
-              ],
-              "properties": {
-                "count": {
-                  "type": "integer",
-                  "minimum": 1
-                },
-                "scope": {
-                  "enum": [
-                    "per_spell",
-                    "shared_feature_pool"
-                  ]
-                }
-              }
-            }
-          ]
-        },
-        "recharge": {
-          "oneOf": [
-            {
-              "type": "null"
-            },
-            {
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "kind",
-                "pool"
-              ],
-              "properties": {
-                "kind": {
-                  "enum": [
-                    "short_rest",
-                    "long_rest",
-                    "short_or_long_rest",
-                    "dawn",
-                    "unresolved"
-                  ]
-                },
-                "pool": {
-                  "enum": [
-                    "per_spell",
-                    "shared_feature_pool"
-                  ]
-                }
-              }
-            }
-          ]
-        },
-        "cast_at_level": {
-          "oneOf": [
-            {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 9
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "slot_casting_allowed": {
-          "type": [
-            "boolean",
-            "null"
-          ]
-        }
-      },
-      "allOf": [
-        {
-          "if": {
-            "properties": {
-              "use_limit": {
-                "type": "null"
-              }
-            },
-            "required": [
-              "use_limit"
-            ]
-          },
-          "then": {
-            "properties": {
-              "recharge": {
-                "type": "null"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "use_limit": {
-                "type": "object"
-              }
-            },
-            "required": [
-              "use_limit"
-            ]
-          },
-          "then": {
-            "properties": {
-              "recharge": {
-                "type": "object"
-              }
-            }
-          }
-        }
-      ]
-    },
     "selectionGroup": {
       "type": "object",
       "additionalProperties": false,
@@ -841,10 +712,175 @@
             }
           }
         },
-        "casting": {
-          "$ref": "#/$defs/casting"
+        "casting_routes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/castingRoute"
+          }
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "group_id": {
+                "const": "one_cantrip"
+              }
+            },
+            "required": [
+              "group_id"
+            ]
+          },
+          "then": {
+            "properties": {
+              "count": {
+                "const": 1
+              },
+              "spell_level_filter": {
+                "properties": {
+                  "minimum": {
+                    "const": 0
+                  },
+                  "maximum": {
+                    "const": 0
+                  }
+                }
+              },
+              "casting_routes": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1,
+                "contains": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "at_will"
+                    },
+                    "use_limit": {
+                      "type": "null"
+                    },
+                    "recharge": {
+                      "type": "null"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "use_limit",
+                    "recharge"
+                  ]
+                },
+                "minContains": 1,
+                "maxContains": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "group_id": {
+                "const": "one_first_level_spell"
+              }
+            },
+            "required": [
+              "group_id"
+            ]
+          },
+          "then": {
+            "properties": {
+              "count": {
+                "const": 1
+              },
+              "spell_level_filter": {
+                "properties": {
+                  "minimum": {
+                    "const": 1
+                  },
+                  "maximum": {
+                    "const": 1
+                  }
+                }
+              },
+              "casting_routes": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "allOf": [
+                  {
+                    "contains": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "const": "limited_free_cast"
+                        },
+                        "use_limit": {
+                          "properties": {
+                            "count": {
+                              "const": 1
+                            },
+                            "scope": {
+                              "const": "per_spell"
+                            }
+                          },
+                          "required": [
+                            "count",
+                            "scope"
+                          ]
+                        },
+                        "recharge": {
+                          "properties": {
+                            "kind": {
+                              "const": "long_rest"
+                            },
+                            "pool": {
+                              "const": "per_spell"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "pool"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "use_limit",
+                        "recharge"
+                      ]
+                    },
+                    "minContains": 1,
+                    "maxContains": 1
+                  },
+                  {
+                    "contains": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "const": "spell_slot"
+                        },
+                        "use_limit": {
+                          "type": "null"
+                        },
+                        "recharge": {
+                          "type": "null"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "use_limit",
+                        "recharge"
+                      ]
+                    },
+                    "minContains": 1,
+                    "maxContains": 1
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
     },
     "access": {
       "type": "object",
@@ -1119,7 +1155,7 @@
         "access",
         "spell_class_identity",
         "casting_ability",
-        "casting",
+        "casting_routes",
         "sources",
         "notes"
       ],
@@ -1175,9 +1211,6 @@
         "casting_ability": {
           "$ref": "#/$defs/castingAbility"
         },
-        "casting": {
-          "$ref": "#/$defs/casting"
-        },
         "sources": {
           "type": "array",
           "minItems": 1,
@@ -1190,6 +1223,9 @@
           "items": {
             "type": "string"
           }
+        },
+        "casting_routes": {
+          "$ref": "#/$defs/castingRoutes"
         }
       },
       "allOf": [
@@ -1371,8 +1407,262 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "selection_total": {
+                "const": 0
+              }
+            },
+            "required": [
+              "selection_total"
+            ]
+          },
+          "then": {
+            "properties": {
+              "selection_groups": {
+                "maxItems": 0
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "selection_groups": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "selection_groups": {
+                "minItems": 1
+              }
+            },
+            "required": [
+              "selection_groups"
+            ]
+          },
+          "then": {
+            "properties": {
+              "casting_routes": {
+                "maxItems": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "feature_id": {
+                "const": "feat.artificer_initiate_2014"
+              }
+            },
+            "required": [
+              "feature_id"
+            ]
+          },
+          "then": {
+            "properties": {
+              "selection_total": {
+                "const": 2
+              },
+              "selection_groups": {
+                "minItems": 2,
+                "maxItems": 2,
+                "allOf": [
+                  {
+                    "contains": {
+                      "properties": {
+                        "group_id": {
+                          "const": "one_cantrip"
+                        }
+                      },
+                      "required": [
+                        "group_id"
+                      ]
+                    },
+                    "minContains": 1,
+                    "maxContains": 1
+                  },
+                  {
+                    "contains": {
+                      "properties": {
+                        "group_id": {
+                          "const": "one_first_level_spell"
+                        }
+                      },
+                      "required": [
+                        "group_id"
+                      ]
+                    },
+                    "minContains": 1,
+                    "maxContains": 1
+                  }
+                ]
+              },
+              "casting_routes": {
+                "maxItems": 0
+              }
+            }
+          }
         }
       ]
+    },
+    "castingRoute": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "route_id",
+        "kind",
+        "use_limit",
+        "recharge",
+        "cast_at_level"
+      ],
+      "properties": {
+        "route_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:_[a-z0-9]+)*$"
+        },
+        "kind": {
+          "enum": [
+            "at_will",
+            "limited_free_cast",
+            "spell_slot",
+            "ritual"
+          ]
+        },
+        "use_limit": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "count",
+                "scope"
+              ],
+              "properties": {
+                "count": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "scope": {
+                  "enum": [
+                    "per_spell",
+                    "shared_feature_pool"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "recharge": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "pool"
+              ],
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "short_rest",
+                    "long_rest",
+                    "short_or_long_rest",
+                    "dawn",
+                    "unresolved"
+                  ]
+                },
+                "pool": {
+                  "enum": [
+                    "per_spell",
+                    "shared_feature_pool"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "cast_at_level": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "limited_free_cast"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "use_limit": {
+                "type": "object"
+              },
+              "recharge": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "at_will",
+                  "spell_slot",
+                  "ritual"
+                ]
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "use_limit": {
+                "type": "null"
+              },
+              "recharge": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "castingRoutes": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/castingRoute"
+      }
     }
   }
 }
