@@ -59,9 +59,9 @@ Casting information is structured on the feature grant or individual selection g
 - `use_limit`: count and scope (`per_spell` or `shared_feature_pool`).
 - `recharge`: reset cadence and the corresponding pool scope.
 - `cast_at_level`: the level used when the feature casts the spell; null means no override is asserted.
-- `slot_casting_allowed`: whether the same spell may also be cast with available spell slots.
+- `slot_casting_allowed`: `true` only where the source explicitly permits spell-slot casting through that feature route; `false` where the source expressly excludes it; `null` when the feature text does not settle the separate slot route. A null value avoids inferring that a racial innate-use limit prohibits a distinct class-based casting route.
 
-Tiefling Infernal Legacy (PHB 43) is the regression example: Hellish Rebuke is a 1st-level spell but the trait casts it at 2nd level, once per long rest, using Charisma. Artificer Initiate (TCoE 79) additionally demonstrates a once-per-long-rest free cast while retaining spell-slot casting.
+Tiefling Infernal Legacy (PHB 43) is the regression example: Hellish Rebuke is a 1st-level spell but the trait casts it at 2nd level, once per long rest, using Charisma. Artificer Initiate (TCoE 79) additionally demonstrates a once-per-long-rest free cast while retaining spell-slot casting. Racial examples leave slot-route permission null unless the racial source itself resolves it.
 
 ## 6. Access behavior and accounting
 
