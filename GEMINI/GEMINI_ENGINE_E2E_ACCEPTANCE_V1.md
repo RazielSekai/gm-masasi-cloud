@@ -1,0 +1,155 @@
+# Gemini ↔ Oyun Motorları Uçtan Uca Kabul Sözleşmesi V1
+
+**Tarih:** 22 Aralık 2026  
+**Amaç:** Gemini bağlantısını değil, Gemini'nin GM Masası motorlarını doğru çağırmasını ve motorlardan dönen doğrulanmış sonuçlarla anlatıyı sürdürmesini test etmek.  
+**Durum:** Tasarım/kabul sözleşmesi. Canlı sisteme deploy, migration veya oda işlemi yapmaz.
+
+## 1. Değişmez mimari kural
+
+Gemini oyun motorunu doğrudan çalıştırmaz. Gemini, izin verilen bir aracı (function/tool) adı ve şemaya uygun argümanlarla çağırır. Sunucu tarafındaki orchestrator çağrıyı doğrular, ilgili motor adapter'ını çalıştırır ve sonucu aynı function-call kimliğiyle Gemini konuşma geçmişine geri koyar. Gemini, motor sonucu geldikten sonra devam eder.
+
+Akış:
+
+1. İstemci, kimliği doğrulanmış GM isteğini ve oda kimlik bilgisini sunucuya gönderir.
+2. Orchestrator GM_CONTEXT_V1 ile güncel oyun bağlamını toplar. gm_key model mesajına veya tool tanımına konmaz.
+3. Orchestrator, yalnızca o istek için etkin ve yetkili araçların function declaration listesini Gemini'ye gönderir.
+4. Gemini Interactions API bir function_call step üretirse sunucu adı, arguments alanını, call_id değerini, oda/GM yetkisini, eylem kapsamını ve gerekli onayı doğrular. Araç sonucu aynı call_id + name ile function_result step olarak tam geçmişe eklenir; store=false ile sağlayıcı tarafında konuşma saklanmaz.
+5. Çağrı motor adapter'ına yönlendirilir. Model ham Supabase RPC, SQL veya tablo seçemez.
+6. Sonuç; functionCall kimliği, araç adı, sonuç durumu, motor sürümü, olay/receipt kimliği ve doğrulanmış durum farkıyla Gemini'ye functionResponse olarak geri döner.
+7. Gemini yeni bir araç çağrısı yapabilir veya anlatıyı tamamlayabilir. Araç döngüsü sabit tur ve token bütçesiyle sınırlıdır.
+8. Yazma yapan bir motor çalıştıysa orchestrator yetkili snapshot'ı yeniden okur. Modelin tahmini değil, bu read-back sonucu sonraki anlatı adımına verilir.
+9. Son GM anlatısı ve önerilen GM_UPDATE_V4 değişikliği ayrı ayrı doğrulanır. V4 yazımı idempotent receipt ve revision kurallarından geçer.
+
+**Asla yapılmayacaklar:** Gemini'ye service-role veya gm_key vermek; modelin kendi zar/hasar/HP/AC hesabını otorite kabul etmek; modelin keyfi RPC adı seçmesine izin vermek; aynı tool çağrısını tekrar işleyip ikinci kez ödül/hasar/para uygulamak; yazma sonrası DB read-back yapmadan başarı anlatmak.
+
+## 2. 23 Aralık 2026 itibarıyla doğrulanmış durum
+
+| Katman | Mevcut durum | E2E açısından sonuç |
+|---|---|---|
+| Gemini API adaptörü (PR #21) | Sabit GEMINI_OK istemi gönderiyor. Function declaration, function-call döngüsü ve tool result geri beslemesi yok. Gerçek Google API çağrısı henüz yapılmadı. | Bağlantı katmanı taslak; oyun otomasyonu değil. |
+| GM Context Gateway (PR #23) | GM hafızası, özel NPC bağlamı ve arşiv arama için salt-okunur yönlendirici. Gemini çağırmıyor. Dört kayıtlı okuma yolu: zorunlu GM memory + 3 ek araç. | Context motoru kodu var; Gemini ile bağlı değil. |
+| Gemini ↔ Gateway Orchestrator (PR #24) | Interactions API üzerinde stateless `store:false` function-call döngüsü var. Sadece PR #23 Gateway’inin dört salt-okunur araç yolunu çağırıyor; function-call kimliğini eşleştiriyor, tekrarlanan çağrıyı yeniden çalıştırmıyor ve tur/çağrı sınırı uyguluyor. | Kod ve sahte sağlayıcı sözleşme testleri hazır; gerçek Gemini API çağrısı ve gerçek DB üstünden uçtan uca test henüz yapılmadı. |
+| Gateway NPC read RPC | dnd_get_narrative_context_read_v1 ikinci test migration'ında tanımlı. Boş PostgreSQL 17 veritabanında bootstrap + Gateway migration + sentetik seed ile read-only kabul testleri geçti. | SQL davranışı, GM anahtarı kontrolü, oda/NPC izolasyonu ve yan etkisiz okuma CI'da doğrulandı; gerçek Supabase test projesine henüz uygulanmadı. |
+| Supabase Edge Functions | PR #23/#24 kodu CI'da test edildi; bağlı test projesinde bu iki function henüz deploy edilmedi. | Gerçek HTTP uçları ve Gemini sağlayıcısı bağlantısı henüz doğrulanmadı. |
+| Supabase migration | PR #24 test dalında iki sıralı migration var: 20261222190000_gm_gemini_test_readonly_bootstrap ve 20261222200000_gm_context_readonly_v1. İkisi boş PostgreSQL 17 CI veritabanında baştan sona başarıyla uygulandı. | CI geçişi gerçek Supabase kurulumunun yerine geçmez; kullanıcının izole Free projesinde migration hâlâ uygulanmadı. Bootstrap tam GM Masası şeması değil, test-only read-only uyumluluk katmanıdır. |
+| Auth | S-02 istemcisi oturum yoksa anonim Auth oturumu açıyor. Gemini adapter ve Gateway anonim kullanıcıyı reddediyor; ikisi de allowlist'te gerçek, anonim olmayan kullanıcı bekliyor. | Mevcut varsayılan oturumla bağlantı kurulamaz; gerçek GM oturum/kimlik akışı çözülmeli. Güvenlik kontrolü gevşetilmemeli. |
+| GM_UPDATE_V4 | DB'de dnd_apply_gm_update_v4 mevcut; Gemini orchestrator'dan çağrılmıyor. | Anlatı/hafıza/para/envanter yazımı için doğrulayıcı adapter ve read-back bağlantısı eksik. |
+| Envanter | V4 event/operation tabloları mevcut. dnd_get_gm_inventory_delta_v4 cursor/batch durumunu değiştirdiği için salt-okunur araç gibi kullanılamaz. Güvenli snapshot okuyucusu yok. | Gemini'ye güvenli envanter okuma/yazma aracı sunulamaz. |
+| Para | V4 currency_ops işlem yolu mevcut; bakiye doğrudan modele yazdırılmaz. | İşlem adapter'ı, receipt doğrulaması ve read-back test köprüsü eksik. |
+| Zar / S-02 | s02_authorize + s02_roll_v2 GM izinli yetenek/beceri kontrolünü kapsıyor. Genel dnd_roll_dice S-02 yönlendiricisinde bilerek kapalı. | Genel saldırı, hasar, kurtarma, büyü ve eşya zarları Gemini aracı olarak hazır değil. |
+| Savaşçı motoru | Ayrı saf 2014 motoru ve adapter paketi var; paket README'si 103 otomatik test bildiriyor. Adapter bellek içi RPC modeliyle sınanmış. Önerilen Supabase SQL'i NOT DEPLOYABLE olarak işaretli; gerçek DB sözleşmesi/Postgres entegrasyonu doğrulanmamış. | Motor çekirdeği var; canlı/izole DB adapter'ı ve Gemini tool köprüsü yok. |
+| Büyü motoru/kütüphanesi | Kanonik JSON araştırma paketleri üretiliyor; A16.35 çalışma zamanı hâlâ Kanguen veri içe aktarma/legacy normalizer yolunda. Kanonik typed effects/automation verileri oyun runtime'ına tam bağlanmış değil. | Gemini'nin çağıracağı kanonik büyü çözümleyici ve sonuç adapter'ı eksik. |
+| Mekân/harita motoru | Ayrı dal/teslimat çalışmaları var. A16.35 V4 parser/validator engine_events.combat ve engine_events.map alanlarının boş olmasını şart koşuyor. | Harita/sahne değişiklikleri ana oyun protokolünden henüz uygulanamıyor; Gemini aracı yok. |
+| Anlatı motoru | Anlatı Yönetmeni kuralları GM paketine metin olarak ekleniyor. Eski dnd_get_narrative_context_v1 okuma sırasında state güncelleyebiliyor; Gateway bu RPC'yi kullanmıyor. Yeni read-only RPC PR #23 migration'ında. | Talimatlar/context var; gerçek function-call orkestrasyonu ve güvenli state write/read-back eksik. |
+
+Kaynak PR'lar: [#21 Gemini adapter](https://github.com/RazielSekai/gm-masasi-cloud/pull/21), [#23 Context Gateway](https://github.com/RazielSekai/gm-masasi-cloud/pull/23), [#24 Gemini ↔ Gateway Orchestrator](https://github.com/RazielSekai/gm-masasi-cloud/pull/24). Hepsi taslaktır; canlıya alınmış servis sayılmaz.
+
+## 3. Gemini'ye açılacak araç sözleşmesi
+
+Model yalnızca işlevsel adapter'ı, şeması, yetkisi ve testi hazır araçları görür. Henüz hazır olmayan araçlar function declaration listesine eklenmez.
+
+| Araç ailesi | Modelin görebileceği işlev | Otorite/adapter | Şu an |
+|---|---|---|---|
+| Bağlam | refresh_game_context, search_memory_archive, search_story_archive, get_npc_context | PR #24 Orchestrator → PR #23 GM Context Gateway | Salt-okunur araç döngüsü kodda hazır; izole deploy + migration + gerçek Gemini/DB kabulü bekliyor. |
+| Yetenek/beceri | request_ability_check | S-02 permit/receipt | Mevcut dar kapsam; test odası/GM izni ve orchestrator köprüsü gerekli. |
+| Genel zar | request_roll | Sunucu izinli zar servisi | Hazır değil. dnd_roll_dice doğrudan açılmayacak. |
+| Savaş | start_combat, resolve_combat_action, apply_combat_event | Ortak savaşçı motoru + server RNG + DB adapter | DB sözleşmesi ve S-02 izin entegrasyonu bekliyor. |
+| Büyü | resolve_spell, apply_spell_effect | Kanonik büyü runtime'ı + savaşçı/karakter adapter'ı | Hazır değil. |
+| Envanter/ekipman | read_inventory_snapshot, apply_inventory_ops | V4 event/receipt adapter'ı | Güvenli snapshot ve araç adapter'ı eksik. |
+| Ekonomi | apply_currency_ops | V4 currency ledger/receipt | Araç adapter'ı ve read-back eksik. |
+| Mekân/harita | get_scene_map, apply_map_delta | Sahne/harita motoru | Ana protokole entegre değil. |
+| Anlatı/hafıza | propose_gm_update, apply_validated_gm_update | V4 schema/parser/RPC/receipt; gerektiğinde GM onayı | PR #24 henüz yalnızca bağlam/arşiv/NPC okur; V4 önerme/yazma ve read-back araçları bilinçli olarak kapalı. |
+| Karakter | read_character_sheet, propose_character_change | Oyuncu kimliği ve karakter save adapter'ı | Gemini'nin oyuncu yerine doğrudan karakter kaydetmesi kabul edilmiyor; ayrı onay/ownership gerekir. |
+
+## 4. Gemini API protokolü
+
+Orchestrator, yeni ajan geliştirmeleri için Google'ın önerdiği Interactions API REST akışını kullanır: `POST /v1beta/interactions`, `tools[]` içinde `type:function`, `function_call` step'lerinden gelen `id/name/arguments`, ardından `function_result` içinde eşleşen `call_id/name/result`. `store:false` stateless modu kullanılır; her turda başlangıç `user_input`, önceki model step'leri ve önceki function_result step'leri aynen yeniden gönderilir. Tekrar dönen `function_call.id` ikinci kez çalıştırılmaz. Bu akış GenerateContent `contents` rol protokolünden ayrıdır.
+
+## 5. Gerçek kabul testi — iki yönlü kanıt
+
+### A. Yerel/CI sözleşme testi (Google API anahtarı gerekmez)
+
+Sahte Gemini sağlayıcısı, bilinen function-call dizisini üretir. Test motor adapter'ları deterministik fixture kullanır. Amaç, orchestrator'ın işleyişini sınamaktır; bu test gerçek Gemini bağlantısı veya gerçek motor entegrasyonu iddiası değildir.
+
+Zorunlu testler:
+- Bilinen function call doğru adapter'a gider; argümanlar JSON Schema ile doğrulanır.
+- Bilinmeyen/etkin olmayan araç reddedilir ve hiçbir RPC/adapter çağrılmaz.
+- Modelin gönderdiği oda, kullanıcı, oyuncu veya actor kimliği sunucu kimliğinin yerine geçemez.
+- Her çağrının sonucu aynı functionCall.id ve araç adıyla geri beslenir.
+- Araç yanıtı modele dönmeden final anlatı üretilmez.
+- İkinci araç çağrısı ilk aracın gerçek sonucunu görür.
+- Yazma işlemi sonrası snapshot tekrar okunur ve Gemini'ye doğrulanmış son durum verilir.
+- Tekrar/retry aynı operation/receipt'i döndürür; ikinci kez uygulamaz.
+- Stale revision, yanlış GM anahtarı, yanlış oda, player/GM yetki karışıklığı ve onaysız yazma reddedilir.
+- Paralel çağrı yalnızca birbirinden bağımsız salt-okunur araçlara izinlidir; state write'ları sıralı çalışır.
+- Çağrı sayısı, zaman, giriş/çıkış token bütçesi ve payload boyutu sınırlıdır.
+- Loglarda gm_key, JWT, Gemini API key, gizli NPC gündemi veya özel oyuncu bilgisi bulunmaz.
+
+### B. Gerçek Gemini + salt-okunur Gateway testi
+
+**Güncel test bootstrap:** PR #24'teki boş-proje bootstrap migration'ı yalnızca sentetik salt-okunur test ortamı içindir. GitHub Actions, boş PostgreSQL 17 DB'ye iki migration'ı uygulayıp read-only RPC izinleri, yanlış GM key reddi, oda izolasyonu, arşiv aramaları ve sıfır kalıcı yan etki testlerini başarıyla çalıştırdı. Bu, gerçek Supabase projesine migration uygulandığını veya gerçek Gemini API çağrısı yapıldığını kanıtlamaz.
+
+Önkoşullar: Edge Function secret'ında Gemini API key; non-anonymous ve allowlist'te GM test kullanıcısı; exact CORS origin; iki Edge Function deploy edilmiş; Gateway migration izole test DB'de uygulanmış.
+
+Test istemi, Gemini'ye get_game_context ve search_story_archive araçlarını sunar. Test, yalnızca metinsel "GEMINI_OK" dönmesini değil, Gemini'nin en az bir gerçek functionCall üretmesini; sunucunun bu aracı çalıştırmasını; gerçek Gateway yanıtını function result olarak tekrar modele göndermesini; modelin sonuçtaki belirli kanıtı doğru aktarmasını doğrular.
+
+### C. Gerçek motorlu tek hikâye senaryosu
+
+Sentetik test odasında şu sıra izlenir:
+
+1. Sahne, iki oyuncu, bir NPC, bir görev, bir ipucu, bir ekipman olayı ve başlangıç bakiyeleriyle seed edilir.
+2. Gemini başlangıç bağlamını okur; geçmişten bir olay için story archive araması yapar.
+3. Bir oyuncunun yetenek/beceri girişiminde yalnızca GM tarafından verilmiş S-02 izniyle zar aracı çalışır. Sonuç motor/DB receipt'inden alınır; modelin kendi zarı kabul edilmez.
+4. Gemini, dönen gerçek sonucu görür ve hikâye sonucunu anlatır.
+5. Gemini bir V4 güncellemesi önerir. Server schema, proof/evidence, ownership, revision ve operation ID kurallarını doğrular.
+6. İzole DB'de V4 yazımı uygulanır; envanter/para değişmişse ilgili event/ledger makbuzları doğrulanır.
+7. Server güncel hafızayı ve envanteri yeniden okur, bu doğrulanmış snapshot'ı Gemini'ye geri verir.
+8. Gemini son anlatıyı yeni durumla tutarlı üretir.
+9. Aynı istek tekrar gönderilir: receipt aynı sonucu döndürür; altın/XP/eşya/zar/HP ikinci kez uygulanmaz.
+
+### D. Uzman motor kabulü
+
+C senaryosu, her motor adapter'ı için ayrı golden testlerle genişletilir:
+- Combat: inisiyatif, sıra, hedef, saldırı, kritik, hasar, direnç/bağışıklık, HP, kurtarmalar, ölüm kurtarmaları, durum etkisi ve süre.
+- Spell: 2014 büyü kaydı, sınıf/alt sınıf erişimi, menzil/alan/hedef, bileşen, slot, konsantrasyon, kurtarma DC, hasar/iyileştirme ve her typed effect/automation sonucunun runtime eşlemesi.
+- Inventory/economy: ekle/çıkar/kuşan/kullan/şarj/etkin etki, coin ledger, aynı işlem ID'sinde idempotency ve güvenli snapshot.
+- Map/scene: aynı seed + aynı tür = aynı geometri, geçiş/engel/bağlantı, map delta kabulü, read-back ve GM/oyuncu görünürlük ayrımı.
+- Narrative: NPC bilgisi için açık evidence, GM-only gizli bilgi, ilişki deltası, aktif kanca devamlılığı, q_streak'in server-derived oluşu ve game-time tek kaynak kuralı.
+
+## 5. Testin raporlayacağı kanıt
+
+Her tur ve her araç çağrısı için gizli bilgi içermeyen trace:
+- conversation_id, turn_id, request_id, function_call_id
+- tool adı, şema sürümü, engine/adaptor sürümü
+- authorization sonucu ve gerekiyorsa permit/approval receipt ID
+- input/output hash, sonuç kodu, süre, retry/idempotency sonucu
+- state revision before/after, read-back sonucu
+- Gemini model kimliği, token kullanımı, function-call tur sayısı
+- context manifest: hangi kaynaklar eklendi/atlanmış ve hangi uyarılar var
+
+İşlem/özel bağlamın tam metni, API key, JWT, oda anahtarları ve gizli NPC bilgisi loglanmaz.
+
+## 6. Tam testin başlayabilmesi için kapatılacak engeller
+
+1. **Kimlik uyumu:** S-02'nin anonim varsayılan oturumu ile Gemini/Gateway'in non-anonymous allowlist şartı uzlaştırılmalı. Güvenlik kapısı kaldırılmamalı.
+2. **Function-call döngüsü:** PR #21 sabit ping adaptörü, Gemini function declarations + sınırlı tool loop + function-response roundtrip sağlayan orchestrator'a dönüşmeli.
+3. **Gateway kurulumu:** PR #23'teki Edge Function ve salt-okunur migration test ortamına kurulmalı; NPC context reader gerçek DB testinden geçmeli.
+4. **V4 yazma adapter'ı:** GM_UPDATE_V4 doğrulaması, request/operation ID, proof events, revision ve receipt ile tek kontrollü araç olarak bağlanmalı; yazma sonrası read-back zorunlu olmalı.
+5. **S-02 genel izinli zar:** Ability/skill dışındaki saldırı, hasar, kurtarma, büyü ve eşya zarları için yetki/receipt tabanlı server roll API'si tamamlanmalı.
+6. **Combat adapter:** Saf motorun DB SQL'i dağıtılabilir hale getirilip gerçek PostgreSQL testinden geçirilmeli; gm_memory.combat sıra/initiative otoritesi korunmalı.
+7. **Envanter/ekonomi:** Delta batch tüketmeden salt-okunur inventory snapshot ve V4 op/currency apply adapter'ları hazırlanmalı.
+8. **Spell runtime:** Kanonik büyü JSON'u oyunun büyü çözümleyicisi ve effect adapter'ları tarafından tüketilmeli.
+9. **Map/scene:** Harita motoru A16.35/sonraki istemci protokolünün doğruladığı sürümlü map delta/read-back arayüzüne bağlanmalı.
+10. **Tam trace ve replay:** Gerçek Gemini tool çağrısı, motor sonucu, geri besleme, final anlatı ve idempotent read-back tek test kaydında gösterilmeli.
+
+## 7. Test geçme tanımı
+
+Sadece API 200, GEMINI_OK, mock tool call veya güzel anlatı başarı sayılmaz.
+
+- **Gemini bağlantısı geçti:** Gerçek model çağrısı doğrulandı.
+- **Function loop geçti:** Gerçek Gemini function call -> server adapter -> function response -> model final yanıtı zinciri doğrulandı.
+- **Motor entegrasyonu geçti:** Her motorun kendi gerçek adapter'ı test fixture'ında çalıştı, çıktısı Gemini'ye döndü ve modelin sonraki adımı bu çıktıyla tutarlı oldu.
+- **State write geçti:** V4/receipt/read-back idempotency ve sahiplik kontrolleri doğrulandı.
+- **Tam E2E geçti:** Yukarıdaki tüm motor aileleri için gerçek adapter testleri ve en az bir uçtan uca hikâye senaryosu başarıyla çalıştı.
+
+Bir seviyenin geçmesi sonraki seviye geçmiş gibi raporlanmaz. Mock sonuç hiçbir zaman gerçek motor/DB sonucu olarak raporlanmaz.

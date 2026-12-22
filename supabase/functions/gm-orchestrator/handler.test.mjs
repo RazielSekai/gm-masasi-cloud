@@ -1,0 +1,333 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHandler } from "./handler.ts";
+
+const userId = "12345678-1234-4234-8234-123456789abc";
+const userJwt = "Bearer aaa.bbb.ccc";
+const geminiKey = "TEST_GEMINI_SECRET";
+const gmKey = "ROOM_GM_SECRET";
+const response = (body, status = 200) => new Response(JSON.stringify(body), { status });
+
+function fixtureGateway() {
+  return {
+    protocol: "GM_CONTEXT_V1",
+    schema_version: 1,
+    request_id: "12345678-1234-4234-8234-123456789abd",
+    bundle: { scene: "Külkapanı Hanı", quests: [{ id: "quest-1", title: "Kuzey izi" }] },
+    bundle_parts: [],
+    manifest: { included: ["scene", "quests"], excluded: [] },
+    warnings: [],
+    tool_execution: [{ name: "get_gm_memory", status: "ok", count: 2 }],
+    metrics: { duration_ms: 4 },
+  };
+}
+
+function setup({ interactionsReplies = [], gateway = fixtureGateway(), auth = response({ id: userId, is_anonymous: false }), env = {} } = {}) {
+  const calls = [];
+  const handler = createHandler({
+    env: name => ({
+      SUPABASE_URL: "https://test.supabase.co",
+      SUPABASE_ANON_KEY: "TEST_PUBLISHABLE",
+      GEMINI_API_KEY: geminiKey,
+      GEMINI_MODEL: "gemini-helium",
+      GM_NARRATOR_TEST_USER_IDS: userId,
+      GM_CONTEXT_ALLOWED_ORIGINS: "https://example.test",
+      ...env,
+    })[name],
+    uuid: () => "12345678-1234-4234-8234-123456789abe",
+    timeoutMs: 100,
+    fetch: async (url, init = {}) => {
+      calls.push({ url: String(url), init });
+      if (String(url).includes("/auth/v1/user")) return auth;
+      if (String(url).includes("/functions/v1/gm-context")) return response(gateway);
+      if (String(url).includes("generativelanguage.googleapis.com/v1beta/interactions")) {
+        assert.equal(init.headers["x-goog-api-key"], geminiKey);
+        assert.equal(String(init.body).includes(geminiKey), false);
+        const next = interactionsReplies.shift();
+        if (!next) throw new Error("missing_interaction_fixture");
+        return next instanceof Response ? next : response(next);
+      }
+      throw new Error("unexpected_fetch_target");
+    },
+  });
+  return { handler, calls };
+}
+
+function req({ body, origin, token = userJwt, method = "POST", headers = {} } = {}) {
+  return new Request("https://test.supabase.co/functions/v1/gm-orchestrator", {
+    method,
+    headers: {
+      "content-type": "application/json",
+      ...(token ? { authorization: token } : {}),
+      ...(origin ? { origin } : {}),
+      ...headers,
+    },
+    ...(method === "POST" ? { body: JSON.stringify(body ?? {
+      protocol: "GM_ORCHESTRATOR_V1",
+      schema_version: 1,
+      room_code: "TESTROOM",
+      gm_key: gmKey,
+      user_message: "Arven'in bakır jetonuyla ilgili geçmişte ne olmuştu?",
+    }) } : {}),
+  });
+}
+
+test("Interactions API function-call round trip returns real-shaped archive result before final narration", async () => {
+  const { handler, calls } = setup({
+    interactionsReplies: [
+      {
+        id: "interaction-1",
+        status: "requires_action",
+        steps: [
+          { type: "user_input", content: [{ type: "text", text: "test prompt" }] },
+          { type: "thought", signature: "OPAQUE_THOUGHT_SIGNATURE" },
+          { type: "function_call", id: "call-story-1", name: "search_story_archive", arguments: { query: "Arven bakır jeton", limit: 4 }, status: "waiting" },
+        ],
+        usage: { input_tokens: 100, output_tokens: 8, total_tokens: 108 },
+      },
+      {
+        id: "interaction-2",
+        status: "completed",
+        steps: [
+          { type: "function_result", call_id: "call-story-1", name: "search_story_archive", result: [{ type: "text", text: "{\"ok\":true}" }] },
+          { type: "model_output", status: "done", content: [{ type: "text", text: "Arşivdeki kayda göre Arven'in jetonu kuzey kervanıyla bağlantılı." }] },
+        ],
+        usage: { input_tokens: 120, output_tokens: 20, total_tokens: 140 },
+      },
+    ],
+  });
+  const result = await handler(req());
+  const body = await result.json();
+  assert.equal(result.status, 200);
+  assert.equal(body.ok, true);
+  assert.equal(body.function_calls, 1);
+  assert.equal(body.provider_state, "stateless");
+  assert.match(body.text, /kuzey kervanıyla/);
+
+  const gatewayCalls = calls.filter(x => x.url.includes("/functions/v1/gm-context"));
+  assert.equal(gatewayCalls.length, 2);
+  const initialGatewayBody = JSON.parse(gatewayCalls[0].init.body);
+  assert.equal(initialGatewayBody.gm_key, gmKey);
+  assert.equal(initialGatewayBody.tool_calls, undefined);
+  const searchGatewayBody = JSON.parse(gatewayCalls[1].init.body);
+  assert.equal(searchGatewayBody.tool_calls[0].name, "search_story_archive");
+  assert.equal(searchGatewayBody.tool_calls[0].arguments.query, "Arven bakır jeton");
+
+  const interactionCalls = calls.filter(x => x.url.includes("/v1beta/interactions"));
+  assert.equal(interactionCalls.length, 2);
+  const first = JSON.parse(interactionCalls[0].init.body);
+  assert.equal(first.model, "gemini-helium");
+  assert.equal(first.store, false);
+  assert.match(first.system_instruction, /D&D 5e 2014/);
+  assert.equal(first.tools.length, 4);
+  assert.ok(first.tools.every(item => item.type === "function" && item.parameters && item.parametersJsonSchema === undefined));
+  assert.equal(first.tools.find(item => item.name === "search_story_archive").parameters.additionalProperties, false);
+  assert.equal(JSON.stringify(first).includes(gmKey), false);
+
+  const second = JSON.parse(interactionCalls[1].init.body);
+  assert.equal(second.store, false);
+  assert.equal(second.previous_interaction_id, undefined);
+  assert.deepEqual(second.input[0], {
+    type: "user_input",
+    content: [{ type: "text", text: second.input[0].content[0].text }],
+  });
+  assert.deepEqual(second.input[1], {
+    type: "thought",
+    signature: "OPAQUE_THOUGHT_SIGNATURE",
+  });
+  assert.equal(second.input[2].type, "function_call");
+  assert.equal(second.input[2].id, "call-story-1");
+  assert.equal(second.input[3].type, "function_result");
+  assert.equal(second.input[3].call_id, "call-story-1");
+  assert.equal(second.input[3].name, "search_story_archive");
+  const returned = JSON.parse(second.input[3].result[0].text);
+  assert.deepEqual(returned.result.bundle, {
+    scene: "Külkapanı Hanı",
+    quests: [{ id: "quest-1", title: "Kuzey izi" }],
+  });
+  assert.equal(JSON.stringify(body).includes(gmKey), false);
+});
+
+test("a function call without an ID is rejected before any tool routing", async () => {
+  const { handler, calls } = setup({
+    interactionsReplies: [{
+      id: "interaction-missing-id",
+      status: "requires_action",
+      steps: [{ type: "function_call", name: "refresh_game_context", arguments: {} }],
+    }],
+  });
+  const result = await handler(req());
+  assert.equal(result.status, 502);
+  const body = await result.json();
+  assert.equal(body.error.code, "function_call_id_missing");
+  assert.equal(calls.filter(x => x.url.includes("/functions/v1/gm-context")).length, 1);
+  assert.equal(calls.filter(x => x.url.includes("/v1beta/interactions")).length, 1);
+});
+
+test("unknown tools are not routed to Gateway and tool error is returned as function_result", async () => {
+  const { handler, calls } = setup({
+    interactionsReplies: [
+      {
+        id: "interaction-1",
+        status: "requires_action",
+        steps: [{ type: "function_call", id: "call-unknown-1", name: "write_any_table", arguments: { table: "dnd_rooms" } }],
+      },
+      {
+        id: "interaction-2",
+        status: "completed",
+        steps: [{ type: "model_output", content: [{ type: "text", text: "Bu işlem için yetkili bir araç bulunmuyor." }] }],
+      },
+    ],
+  });
+  const result = await handler(req());
+  assert.equal(result.status, 200);
+  const gatewayCalls = calls.filter(x => x.url.includes("/functions/v1/gm-context"));
+  assert.equal(gatewayCalls.length, 1);
+  const interactionCalls = calls.filter(x => x.url.includes("/v1beta/interactions"));
+  const second = JSON.parse(interactionCalls[1].init.body);
+  assert.deepEqual(second.input[2].result, [{
+    type: "text",
+    text: JSON.stringify({ ok: false, error: { code: "tool_not_enabled" } }),
+  }]);
+});
+
+test("rejects anonymous users before calling Gateway or Gemini", async () => {
+  const { handler, calls } = setup({ auth: response({ id: userId, is_anonymous: true }) });
+  const result = await handler(req());
+  assert.equal(result.status, 403);
+  assert.equal(calls.some(x => x.url.includes("/functions/v1/gm-context")), false);
+  assert.equal(calls.some(x => x.url.includes("/v1beta/interactions")), false);
+});
+
+test("reports the actual Gemini HTTP status without exposing the provider error body", async () => {
+  const { handler } = setup({
+    interactionsReplies: [response({ error: { message: "provider diagnostic private marker" } }, 503)],
+  });
+  const result = await handler(req());
+  assert.equal(result.status, 502);
+  const body = await result.json();
+  assert.equal(body.error.code, "gemini_provider_http_503");
+  assert.equal(JSON.stringify(body).includes("provider diagnostic private marker"), false);
+  assert.equal(JSON.stringify(body).includes(geminiKey), false);
+});
+
+test("rejects unlisted user and missing credentials", async () => {
+  const { handler } = setup({ env: { GM_NARRATOR_TEST_USER_IDS: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" } });
+  assert.equal((await handler(req())).status, 403);
+  const missing = setup({ env: { GEMINI_API_KEY: "" } });
+  assert.equal((await missing.handler(req())).status, 503);
+});
+
+test("rejects unlisted function arguments without a Gateway call", async () => {
+  const { handler, calls } = setup({
+    interactionsReplies: [
+      {
+        id: "interaction-1",
+        status: "requires_action",
+        steps: [{ type: "function_call", id: "call-bad-args", name: "search_story_archive", arguments: { query: "Arven", rpc: "dnd_apply_gm_update_v4" } }],
+      },
+      {
+        id: "interaction-2",
+        status: "completed",
+        steps: [{ type: "model_output", content: [{ type: "text", text: "Geçersiz arama isteği reddedildi." }] }],
+      },
+    ],
+  });
+  const result = await handler(req());
+  assert.equal(result.status, 200);
+  assert.equal(calls.filter(x => x.url.includes("/functions/v1/gm-context")).length, 1);
+  const interactionCalls = calls.filter(x => x.url.includes("/v1beta/interactions"));
+  const second = JSON.parse(interactionCalls[1].init.body);
+  const returned = JSON.parse(second.input[2].result[0].text);
+  assert.equal(returned.ok, false);
+});
+
+test("preserves all opaque model step metadata in stateless continuation history", async () => {
+  const { handler, calls } = setup({
+    interactionsReplies: [
+      {
+        id: "interaction-1",
+        status: "requires_action",
+        steps: [
+          { type: "function_call", id: "call-signed", name: "refresh_game_context", arguments: {}, opaque_vendor_field: "PRESERVE_ME" },
+        ],
+      },
+      {
+        id: "interaction-2",
+        status: "completed",
+        steps: [{ type: "model_output", content: [{ type: "text", text: "Bağlam yenilendi." }] }],
+      },
+    ],
+  });
+  const result = await handler(req());
+  assert.equal(result.status, 200);
+  const interactions = calls.filter(x => x.url.includes("/v1beta/interactions"));
+  const second = JSON.parse(interactions[1].init.body);
+  assert.equal(second.input[1].opaque_vendor_field, "PRESERVE_ME");
+  assert.equal(second.store, false);
+});
+
+test("rejects wrong method, origin and malformed protocol", async () => {
+  const { handler } = setup();
+  assert.equal((await handler(req({ method: "GET" }))).status, 405);
+  assert.equal((await handler(req({ origin: "https://evil.test" }))).status, 403);
+  assert.equal((await handler(req({ body: { protocol: "WRONG" } }))).status, 400);
+});
+
+
+test("does not re-execute old function_call steps when stateless history is echoed back", async () => {
+  const oldCall = { type: "function_call", id: "call-old", name: "search_memory_archive", arguments: { query: "Kuzey izi" } };
+  const oldResult = { type: "function_result", call_id: "call-old", name: "search_memory_archive", result: [{ type: "text", text: "{\"ok\":true}" }] };
+  const { handler, calls } = setup({
+    interactionsReplies: [
+      { id: "interaction-1", status: "requires_action", steps: [oldCall] },
+      {
+        id: "interaction-2",
+        status: "requires_action",
+        steps: [
+          { type: "user_input", content: [{ type: "text", text: "previous input" }] },
+          oldCall,
+          oldResult,
+          { type: "function_call", id: "call-new", name: "get_npc_context", arguments: { npc_ids: ["npc:arven"] } },
+        ],
+      },
+      {
+        id: "interaction-3",
+        status: "completed",
+        steps: [
+          { type: "user_input", content: [{ type: "text", text: "previous input" }] },
+          oldCall,
+          oldResult,
+          { type: "function_call", id: "call-new", name: "get_npc_context", arguments: { npc_ids: ["npc:arven"] } },
+          { type: "function_result", call_id: "call-new", name: "get_npc_context", result: [{ type: "text", text: "{\"ok\":true}" }] },
+          { type: "model_output", content: [{ type: "text", text: "Arven'in doğrulanmış NPC bağlamı okundu." }] },
+        ],
+      },
+    ],
+  });
+  const result = await handler(req());
+  assert.equal(result.status, 200);
+  const body = await result.json();
+  assert.equal(body.function_calls, 2);
+  assert.equal(body.tool_trace.length, 2);
+
+  const gateways = calls.filter(x => x.url.includes("/functions/v1/gm-context"));
+  assert.equal(gateways.length, 3); // one initial context read + exactly two unique tool calls
+  const memorySearch = JSON.parse(gateways[1].init.body).tool_calls[0];
+  const npcRead = JSON.parse(gateways[2].init.body).tool_calls[0];
+  assert.equal(memorySearch.name, "search_memory_archive");
+  assert.equal(npcRead.name, "get_npc_context_readonly");
+  assert.deepEqual(npcRead.arguments.npc_ids, ["npc:arven"]);
+});
+
+test("tool loop has a hard round cap", async () => {
+  const replies = Array.from({ length: 5 }, (_, i) => ({
+    id: "interaction-" + i,
+    status: "requires_action",
+    steps: [{ type: "function_call", id: "call-" + i, name: "refresh_game_context", arguments: {} }],
+  }));
+  const { handler } = setup({ interactionsReplies: replies });
+  const result = await handler(req());
+  assert.equal(result.status, 502);
+  assert.equal((await result.json()).error.code, "tool_loop_limit");
+});
