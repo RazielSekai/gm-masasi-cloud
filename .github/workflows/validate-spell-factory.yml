@@ -1,0 +1,47 @@
+name: Spell Factory v1
+
+on:
+  push:
+    branches:
+      - feature/spell-factory-v1
+    paths:
+      - "SPELLS/tools/spell_factory.py"
+      - "SPELLS/tests/test_spell_factory.py"
+      - "SPELLS/schema/**"
+      - "SPELLS/batches/**"
+      - "SPELLS/inventory/**"
+      - ".github/workflows/validate-spell-factory.yml"
+  pull_request:
+    paths:
+      - "SPELLS/tools/spell_factory.py"
+      - "SPELLS/tests/test_spell_factory.py"
+      - "SPELLS/schema/**"
+      - "SPELLS/batches/**"
+      - "SPELLS/inventory/**"
+      - ".github/workflows/validate-spell-factory.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  spell-factory:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install validation dependencies
+        run: python -m pip install -r SPELLS/tests/requirements-validation.txt
+      - name: Run factory unit tests
+        run: python -m unittest discover -s SPELLS/tests -p "test_spell_factory.py" -v
+      - name: Validate all canonical spell batches
+        run: python SPELLS/tools/spell_factory.py validate-all --strict
+      - name: Validate existing schema, semantic and protected inventory baselines
+        run: |
+          python SPELLS/tests/validate_spell_batch_001_schema.py
+          python SPELLS/tests/validate_spell_batch_001_semantics.py
+          python SPELLS/tests/validate_spell_inventory_audit_2026_12_22.py
