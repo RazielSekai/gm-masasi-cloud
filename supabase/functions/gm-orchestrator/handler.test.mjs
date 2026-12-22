@@ -168,6 +168,18 @@ test("private NPC planner sees GM-only context while player narrator and tool re
         }],
       },
     },
+    manifest: {
+      included: [
+        { source_id: "scene:active", kind: "scene" },
+        { source_id: "narrative_npc:npc:deneme-kervancisi", kind: "npc_context" },
+      ],
+      excluded: [],
+      source_coverage: { active_gm_memory: "loaded", narrative_private_context: "loaded" },
+    },
+    tool_execution: [
+      { name: "get_gm_memory", status: "ok", count: 11 },
+      { name: "get_npc_context_readonly", status: "ok", count: 1 },
+    ],
   };
   const plannerJson = JSON.stringify({
     npc_actions: [{
@@ -238,6 +250,9 @@ test("private NPC planner sees GM-only context while player narrator and tool re
   assert.equal(playerFirstInput.includes(privateMarker), false);
   assert.equal(playerFirstInput.includes("GM_PRIVATE_KNOWN_FACT"), false);
   assert.equal(playerFirstInput.includes("GM_PRIVATE_UNAWARE_FACT"), false);
+  assert.equal(playerFirstInput.includes("narrative_private_context"), false);
+  assert.equal(playerFirstInput.includes("narrative_npc:"), false);
+  assert.equal(playerFirstInput.includes("get_npc_context_readonly"), false);
   assert.match(playerFirstInput, /temkinli bir tavırla konuyu başka yöne çeker/);
 
   const playerFollowUp = JSON.parse(interactions[2].init.body);
@@ -250,6 +265,9 @@ test("private NPC planner sees GM-only context while player narrator and tool re
   const toolPayload = JSON.parse(functionResult.result[0].text);
   assert.equal(toolPayload.result.bundle.narrative_context, undefined);
   assert.equal(JSON.stringify(toolPayload).includes(privateMarker), false);
+  assert.equal(JSON.stringify(toolPayload.result.manifest).includes("narrative_npc:"), false);
+  assert.equal(JSON.stringify(toolPayload.result.manifest).includes("narrative_private_context"), false);
+  assert.equal(toolPayload.result.tool_execution.some(item => item.name === "get_npc_context_readonly"), false);
 });
 test("a function call without an ID is rejected before any tool routing", async () => {
   const { handler, calls } = setup({
