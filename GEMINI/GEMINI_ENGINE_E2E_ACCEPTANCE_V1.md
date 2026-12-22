@@ -220,6 +220,10 @@ Supabase'in "RLS enabled, no policy" bilgi uyarısı bu test tasarımında bekle
 
 Supabase Security Advisor, authenticated kullanıcıların bu `SECURITY DEFINER` fonksiyonlarını çağırabildiği için uyarı üretmektedir. Bu, mevcut mimaride bilinçli bir yetkilendirme modelidir: DB sınırında GM anahtarı kontrolü, Edge katmanında ayrıca anonim olmayan kullanıcı ve `GM_NARRATOR_TEST_USER_IDS` allowlist kontrolü vardır. Bununla birlikte doğrudan PostgREST RPC yolu, Edge allowlist kontrolünü tek başına zorunlu kılmaz; GM anahtarı ele geçirilirse başka bir authenticated kullanıcı da RPC'yi deneyebilir. Üretim kararı öncesinde bu risk açıkça kabul edilmeli veya DB tarafında kullanıcı-oda yetkisiyle daha sıkı bağ kurulmalıdır. Uyarı sessizce bastırılmamalıdır.
 
+### HTTP yanıt zarfı için ek gizlilik düzeltmesi
+
+Kod incelemesinde ilk sürümün Gemini anlatı girdisi ve `function_result` alanlarını temizlediği, ancak orchestrator'ın son HTTP yanıtındaki `context.manifest` ve `context.tool_execution` alanlarını ham döndürdüğü görüldü. Bu alanlar özel gündem metnini içermese de `narrative_npc:*` ve `get_npc_context_readonly` gibi özel kaynak metadatasını açığa çıkarabilirdi. PR #24 head `bc669d811b409cf36ddaf9c4ad1caacd46f54b97` üzerinde aynı sunucu tarafı temizleyiciler HTTP yanıtına da uygulandı; regresyon testi, hem final metnin hem de dış yanıt zarfının özel gündem/ref/marker içermediğini doğruluyor. Bu son düzeltme CI'da test edilmektedir ve henüz gerçek Supabase test projesine yeniden deploy edilmemiştir.
+
 ### RLS event-trigger uyarısı
 
 İzole proje ayrıca `public.rls_auto_enable()` adlı, `event_trigger` dönüş tipli, `SECURITY DEFINER` fonksiyonu ve etkin `ensure_rls` event trigger'ı içeriyor. ACL sorgusu `PUBLIC`, `anon` ve `authenticated` için EXECUTE izni gösterdi; Supabase Advisor bunu SECURITY DEFINER uyarısı olarak raporladı. Bu fonksiyon Gateway migration'larının parçası olarak oluşturulmadı. Olay tetikleyicisinin çalışmasını bozmadan gereksiz doğrudan EXECUTE izinlerinin kaldırılması ayrı, izlenebilir bir migration olarak ele alınmalı; bu incelemede değiştirilmedi.
