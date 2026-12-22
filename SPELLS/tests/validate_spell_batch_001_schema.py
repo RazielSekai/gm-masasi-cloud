@@ -20,9 +20,7 @@ for path in files:
   assert set(r)==required and len(r)==20,r["id"]+": not exactly 20 fields"
   maps=[n for n in r["notes"] if n["kind"]=="field_status_map"]
   assert len(maps)==1 and set(maps[0]["values"])==required,r["id"]+": evidence map incomplete"
-  # Each batch is homogeneous by spell level; batches are no longer cantrip-only.
-  assert len({x["level"] for x in rs})==1,path.name+": mixed spell levels"
-  assert r["level"] in range(10)
+  assert r["level"]==0
   assert not any("2024" in s["book"] or "UA" in s["book"] for s in r["sources"])
   assert r["id"] not in seen,"duplicate canonical ID across batches: "+r["id"]
   seen.add(r["id"]);total+=1
