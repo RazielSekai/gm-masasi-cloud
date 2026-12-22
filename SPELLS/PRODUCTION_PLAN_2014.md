@@ -249,3 +249,15 @@ Current payload/test commit SHA: `f0db9a9acb2042fa0afcdbb697c307400efec585`.
 ## 1st-level access audit preflight gate (2026-12-21)
 
 Preflight data: `SPELLS/inventory/level-01-access-audit-preflight.json` (72/72 records; 56 Kanguen subclass hints). Schema gate: `SPELLS/inventory/level-01-access-audit-schema-gap.md`. The current feature registry cannot represent grouped selection constraints (Eldritch Knight / Arcane Trickster), Artificer list identity (Artificer Initiate), character-level racial unlocks, or structured cast cadence/cast-at-level semantics. Do not write canonical 1st-level access rows until the schema contract is approved and expanded. Existing cantrip records remain unchanged. A preflight positive/negative test suite has been wired into both workflows; actual final run results must be recorded against the final audited SHA.
+
+## SRD 5.1 source bridge and 460-record crosswalk (2026-12-22)
+
+Source registration: `SPELLS/sources/srd-5.1/manifest.json`; exact required attribution: `SPELLS/sources/srd-5.1/ATTRIBUTION.md`. The source is SRD 5.1 under CC-BY-4.0, not SRD 5.2.1 or 2024 rules.
+
+Crosswalk: `SPELLS/inventory/srd-5.1-460-spell-crosswalk.json`. All 460 inventory rows are covered once: 301 exact, 18 verified title variants, 141 not present in SRD 5.1, zero unresolved. The 141 are 42 PHB, 95 XGE and 4 SCAG; this is not a claim that they are absent from 2014 D&D.
+
+Comparison: `SPELLS/inventory/srd-5.1-mechanics-translation-differences.md`. The direct PDF overrides five secondary-helper class-list errors and three helper school errors. After correction, 319 matched records align for level, school, direct class lists, casting time, V/S/M presence, ritual and normalized concentration/duration; range-area geometry remains a manual review flag. 90 higher-level clauses appear in SRD and in Kanguen; Kanguen has two further PHB-source higher-level entries (Animal Friendship and Heroism) not in SRD 5.1.
+
+The existing 72 first-level preflight now links SRD status and class-list locators without changing its 56 unverified subclass hints. The SRD match licenses only the SRD material, not the complete Kanguen translation or non-SRD feature/access rules.
+
+Regression guard: `SPELLS/tests/srd51-protected-files.lock.json` pins schema 1.2.0, seven cantrip batches and their existing validators. New crosswalk tests are wired into both Actions workflows.
