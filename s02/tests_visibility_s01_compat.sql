@@ -4,9 +4,9 @@ declare ok boolean:=false;
 begin
   begin execute q; exception when others then ok:=true; end;
   if not ok then raise exception 'Expected rejection: %',q; end if;
-end $;
+end $$;
 
-do $
+do $$
 begin
   if has_function_privilege('anon','public.s02_journal(text,text,text)','EXECUTE') then
     raise exception 'S02_JOURNAL_ANON_EXECUTE_MUST_BE_REVOKED';
@@ -14,9 +14,9 @@ begin
   if not has_function_privilege('authenticated','public.s02_journal(text,text,text)','EXECUTE') then
     raise exception 'S02_JOURNAL_AUTHENTICATED_EXECUTE_REQUIRED';
   end if;
-end $;
+end $$;
 
-do $
+do $$
 declare
   ua uuid:=gen_random_uuid();
   ub uuid:=gen_random_uuid();
