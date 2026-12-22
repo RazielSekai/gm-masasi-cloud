@@ -476,7 +476,7 @@ export function createHandler(deps: Dependencies) {
       systemInstruction?: string;
       tools?: AnyRecord[] | null;
       generationConfig?: AnyRecord;
-      responseFormat?: AnyRecord;
+      responseFormat?: AnyRecord[];
     } = {},
   ): Promise<AnyRecord> {
     const requestBody: AnyRecord = {
@@ -533,11 +533,11 @@ export function createHandler(deps: Dependencies) {
       systemInstruction: PRIVATE_NPC_PLANNER_INSTRUCTION,
       tools: null,
       generationConfig: { temperature: 0.1, max_output_tokens: 384 },
-      responseFormat: {
+      responseFormat: [{
         type: "text",
         mime_type: "application/json",
         schema: PRIVATE_NPC_PLAN_SCHEMA,
-      },
+      }],
     });
     const output = extractInteractionText(interaction);
     const parsed = safeJson(output);
