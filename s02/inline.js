@@ -71,15 +71,15 @@
   function s02SkillFromStoryContext(context){
     const text=s02NormalizeSkillText(context);
     const map=[
-      [/\\bgozdagi\\b/,'intimidation'],[/\\bgizlilik\\b/,'stealth'],
-      [/\\bikna\\b/,'persuasion'],[/\\baldatma\\b/,'deception'],
-      [/\\bsezgi\\b/,'insight'],[/\\balgi\\b|\bgozlem\b/,'perception'],
-      [/\\barastirma\\b/,'investigation'],[/\\bakrobasi\\b/,'acrobatics'],
-      [/\\batletizm\\b/,'athletics'],[/\\bgizem\\b/,'arcana'],
-      [/\\btarih\\b/,'history'],[/\\bdin\\b/,'religion'],
-      [/\\bdoga\\b/,'nature'],[/\\btip\\b/,'medicine'],
-      [/\\bhayvan idaresi\\b/,'animal_handling'],[/\\bgosteri\\b/,'performance'],
-      [/\\bel cabuklugu\\b/,'sleight_of_hand'],[/\\bhayatta kalma\\b/,'survival']
+      [/\bgozdagi\b/,'intimidation'],[/\bgizlilik\b/,'stealth'],
+      [/\bikna\b/,'persuasion'],[/\baldatma\b/,'deception'],
+      [/\bsezgi\b/,'insight'],[/\balgi\b|\bgozlem\b/,'perception'],
+      [/\barastirma\b/,'investigation'],[/\bakrobasi\b/,'acrobatics'],
+      [/\batletizm\b/,'athletics'],[/\bgizem\b/,'arcana'],
+      [/\btarih\b/,'history'],[/\bdin\b/,'religion'],
+      [/\bdoga\b/,'nature'],[/\btip\b/,'medicine'],
+      [/\bhayvan idaresi\b/,'animal_handling'],[/\bgosteri\b/,'performance'],
+      [/\bel cabuklugu\b/,'sleight_of_hand'],[/\bhayatta kalma\b/,'survival']
     ];
     for(const [pattern,skill] of map)if(pattern.test(text))return skill;
     return null;
