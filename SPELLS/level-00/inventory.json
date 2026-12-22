@@ -1,0 +1,672 @@
+{
+  "ruleset": "D&D 5e 2014",
+  "source_version": "5eTürkçe 1.44.0",
+  "retrieved_on": "2026-12-20",
+  "scope": "Level 0 source records from Kanguen PHB, XGE, and SCAG JSON files.",
+  "counts": {
+    "PHB": 27,
+    "XGE": 12,
+    "SCAG": 4,
+    "total": 43,
+    "distinct_english_names": 43,
+    "duplicate_english_names": 0,
+    "duplicate_generated_ids": 0,
+    "unmapped_class_ids": 0
+  },
+  "source_files": [
+    {
+      "source": "PHB",
+      "total_spell_records": 361,
+      "level_0_records": 27,
+      "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b",
+      "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json"
+    },
+    {
+      "source": "XGE",
+      "total_spell_records": 95,
+      "level_0_records": 12,
+      "blob_sha": "4e941ed1697a619e0cb3f84ca7eebca2c4296190",
+      "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-xge.json"
+    },
+    {
+      "source": "SCAG",
+      "total_spell_records": 4,
+      "level_0_records": 4,
+      "blob_sha": "798b33b014da8bf0f6f36eaf321e0264c50bfdbf",
+      "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-scag.json"
+    }
+  ],
+  "spells": [
+    {
+      "id": "acid_splash",
+      "name_original": "Acid Splash",
+      "name_tr": "Asit Sıçraması",
+      "level": 0,
+      "school": "conjuration",
+      "source": "PHB",
+      "page": 211,
+      "class_ids": [
+        "Sorcerer",
+        "Wizard"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "blade_ward",
+      "name_original": "Blade Ward",
+      "name_tr": "Kılıç Koruması",
+      "level": 0,
+      "school": "abjuration",
+      "source": "PHB",
+      "page": 218,
+      "class_ids": [
+        "Bard",
+        "Sorcerer",
+        "Warlock",
+        "Wizard"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "chill_touch",
+      "name_original": "Chill Touch",
+      "name_tr": "Ürperten Dokunuş",
+      "level": 0,
+      "school": "necromancy",
+      "source": "PHB",
+      "page": 221,
+      "class_ids": [
+        "Sorcerer",
+        "Warlock",
+        "Wizard"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "dancing_lights",
+      "name_original": "Dancing Lights",
+      "name_tr": "Dans Eden Işıklar",
+      "level": 0,
+      "school": "evocation",
+      "source": "PHB",
+      "page": 230,
+      "class_ids": [
+        "Bard",
+        "Sorcerer",
+        "Wizard"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "druidcraft",
+      "name_original": "Druidcraft",
+      "name_tr": "Druid Zanaatı",
+      "level": 0,
+      "school": "transmutation",
+      "source": "PHB",
+      "page": 236,
+      "class_ids": [
+        "Druid"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "eldritch_blast",
+      "name_original": "Eldritch Blast",
+      "name_tr": "Eldritch Patlaması",
+      "level": 0,
+      "school": "evocation",
+      "source": "PHB",
+      "page": 237,
+      "class_ids": [
+        "Warlock"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "fire_bolt",
+      "name_original": "Fire Bolt",
+      "name_tr": "Alev Oku",
+      "level": 0,
+      "school": "evocation",
+      "source": "PHB",
+      "page": 242,
+      "class_ids": [
+        "Sorcerer",
+        "Wizard"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "friends",
+      "name_original": "Friends",
+      "name_tr": "Dostlar",
+      "level": 0,
+      "school": "enchantment",
+      "source": "PHB",
+      "page": 244,
+      "class_ids": [
+        "Bard",
+        "Sorcerer",
+        "Warlock",
+        "Wizard"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "guidance",
+      "name_original": "Guidance",
+      "name_tr": "Rehberlik",
+      "level": 0,
+      "school": "divination",
+      "source": "PHB",
+      "page": 248,
+      "class_ids": [
+        "Cleric",
+        "Druid"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "light",
+      "name_original": "Light",
+      "name_tr": "Işık",
+      "level": 0,
+      "school": "evocation",
+      "source": "PHB",
+      "page": 255,
+      "class_ids": [
+        "Bard",
+        "Cleric",
+        "Sorcerer",
+        "Wizard"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "mage_hand",
+      "name_original": "Mage Hand",
+      "name_tr": "Büyücü Eli",
+      "level": 0,
+      "school": "conjuration",
+      "source": "PHB",
+      "page": 256,
+      "class_ids": [
+        "Bard",
+        "Sorcerer",
+        "Warlock",
+        "Wizard"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "mending",
+      "name_original": "Mending",
+      "name_tr": "Tamir",
+      "level": 0,
+      "school": "transmutation",
+      "source": "PHB",
+      "page": 259,
+      "class_ids": [
+        "Bard",
+        "Cleric",
+        "Druid",
+        "Sorcerer",
+        "Wizard"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "message",
+      "name_original": "Message",
+      "name_tr": "Mesaj",
+      "level": 0,
+      "school": "transmutation",
+      "source": "PHB",
+      "page": 259,
+      "class_ids": [
+        "Bard",
+        "Sorcerer",
+        "Wizard"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "minor_illusion",
+      "name_original": "Minor Illusion",
+      "name_tr": "Ufak İllüzyon",
+      "level": 0,
+      "school": "illusion",
+      "source": "PHB",
+      "page": 260,
+      "class_ids": [
+        "Bard",
+        "Sorcerer",
+        "Warlock",
+        "Wizard"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "poison_spray",
+      "name_original": "Poison Spray",
+      "name_tr": "Zehir Spreyi",
+      "level": 0,
+      "school": "conjuration",
+      "source": "PHB",
+      "page": 266,
+      "class_ids": [
+        "Druid",
+        "Sorcerer",
+        "Warlock",
+        "Wizard"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "prestidigitation",
+      "name_original": "Prestidigitation",
+      "name_tr": "Hokkabazlık",
+      "level": 0,
+      "school": "transmutation",
+      "source": "PHB",
+      "page": 267,
+      "class_ids": [
+        "Bard",
+        "Sorcerer",
+        "Warlock",
+        "Wizard"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "produce_flame",
+      "name_original": "Produce Flame",
+      "name_tr": "Alev Üret",
+      "level": 0,
+      "school": "conjuration",
+      "source": "PHB",
+      "page": 269,
+      "class_ids": [
+        "Druid"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "ray_of_frost",
+      "name_original": "Ray of Frost",
+      "name_tr": "Buz Işını",
+      "level": 0,
+      "school": "evocation",
+      "source": "PHB",
+      "page": 271,
+      "class_ids": [
+        "Sorcerer",
+        "Wizard"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "resistance",
+      "name_original": "Resistance",
+      "name_tr": "Direnç",
+      "level": 0,
+      "school": "abjuration",
+      "source": "PHB",
+      "page": 272,
+      "class_ids": [
+        "Cleric",
+        "Druid"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "sacred_flame",
+      "name_original": "Sacred Flame",
+      "name_tr": "Kutsal Alev",
+      "level": 0,
+      "school": "evocation",
+      "source": "PHB",
+      "page": 272,
+      "class_ids": [
+        "Cleric"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "shillelagh",
+      "name_original": "Shillelagh",
+      "name_tr": "Şileyla",
+      "level": 0,
+      "school": "transmutation",
+      "source": "PHB",
+      "page": 275,
+      "class_ids": [
+        "Druid"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "shocking_grasp",
+      "name_original": "Shocking Grasp",
+      "name_tr": "Şok Edici Kavrama",
+      "level": 0,
+      "school": "evocation",
+      "source": "PHB",
+      "page": 275,
+      "class_ids": [
+        "Sorcerer",
+        "Wizard"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "spare_the_dying",
+      "name_original": "Spare the Dying",
+      "name_tr": "Öleni Esirge",
+      "level": 0,
+      "school": "necromancy",
+      "source": "PHB",
+      "page": 277,
+      "class_ids": [
+        "Cleric"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "thaumaturgy",
+      "name_original": "Thaumaturgy",
+      "name_tr": "Mucize",
+      "level": 0,
+      "school": "transmutation",
+      "source": "PHB",
+      "page": 282,
+      "class_ids": [
+        "Cleric"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "thorn_whip",
+      "name_original": "Thorn Whip",
+      "name_tr": "Diken Kırbacı",
+      "level": 0,
+      "school": "transmutation",
+      "source": "PHB",
+      "page": 282,
+      "class_ids": [
+        "Druid"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "true_strike",
+      "name_original": "True Strike",
+      "name_tr": "Doğru Darbe",
+      "level": 0,
+      "school": "divination",
+      "source": "PHB",
+      "page": 284,
+      "class_ids": [
+        "Bard",
+        "Sorcerer",
+        "Warlock",
+        "Wizard"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "vicious_mockery",
+      "name_original": "Vicious Mockery",
+      "name_tr": "Acımasız Alay",
+      "level": 0,
+      "school": "enchantment",
+      "source": "PHB",
+      "page": 285,
+      "class_ids": [
+        "Bard"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "control_flames",
+      "name_original": "Control Flames",
+      "name_tr": "Alevleri Yönet",
+      "level": 0,
+      "school": "transmutation",
+      "source": "XGE",
+      "page": 152,
+      "class_ids": [
+        "Druid",
+        "Sorcerer",
+        "Wizard"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "create_bonfire",
+      "name_original": "Create Bonfire",
+      "name_tr": "Kamp Ateşi Yarat",
+      "level": 0,
+      "school": "conjuration",
+      "source": "XGE",
+      "page": 152,
+      "class_ids": [
+        "Druid",
+        "Sorcerer",
+        "Warlock",
+        "Wizard"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "frostbite",
+      "name_original": "Frostbite",
+      "name_tr": "Ayaz",
+      "level": 0,
+      "school": "evocation",
+      "source": "XGE",
+      "page": 156,
+      "class_ids": [
+        "Druid",
+        "Sorcerer",
+        "Warlock",
+        "Wizard"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "gust",
+      "name_original": "Gust",
+      "name_tr": "Bora",
+      "level": 0,
+      "school": "transmutation",
+      "source": "XGE",
+      "page": 157,
+      "class_ids": [
+        "Druid",
+        "Sorcerer",
+        "Wizard"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "infestation",
+      "name_original": "Infestation",
+      "name_tr": "İstila",
+      "level": 0,
+      "school": "conjuration",
+      "source": "XGE",
+      "page": 158,
+      "class_ids": [
+        "Druid",
+        "Sorcerer",
+        "Warlock",
+        "Wizard"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "magic_stone",
+      "name_original": "Magic Stone",
+      "name_tr": "Büyülü Taş",
+      "level": 0,
+      "school": "transmutation",
+      "source": "XGE",
+      "page": 160,
+      "class_ids": [
+        "Druid",
+        "Warlock"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "mold_earth",
+      "name_original": "Mold Earth",
+      "name_tr": "Toprağı Biçimlendir",
+      "level": 0,
+      "school": "transmutation",
+      "source": "XGE",
+      "page": 162,
+      "class_ids": [
+        "Druid",
+        "Sorcerer",
+        "Wizard"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "primal_savagery",
+      "name_original": "Primal Savagery",
+      "name_tr": "İlkel Vahşet",
+      "level": 0,
+      "school": "transmutation",
+      "source": "XGE",
+      "page": 163,
+      "class_ids": [
+        "Druid"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "shape_water",
+      "name_original": "Shape Water",
+      "name_tr": "Su Şekillendir",
+      "level": 0,
+      "school": "transmutation",
+      "source": "XGE",
+      "page": 164,
+      "class_ids": [
+        "Druid",
+        "Sorcerer",
+        "Wizard"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "thunderclap",
+      "name_original": "Thunderclap",
+      "name_tr": "Gökgürültüsü",
+      "level": 0,
+      "school": "evocation",
+      "source": "XGE",
+      "page": 168,
+      "class_ids": [
+        "Bard",
+        "Druid",
+        "Sorcerer",
+        "Warlock",
+        "Wizard"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "toll_the_dead",
+      "name_original": "Toll the Dead",
+      "name_tr": "Ölüm Çanları",
+      "level": 0,
+      "school": "necromancy",
+      "source": "XGE",
+      "page": 169,
+      "class_ids": [
+        "Cleric",
+        "Warlock",
+        "Wizard"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "word_of_radiance",
+      "name_original": "Word of Radiance",
+      "name_tr": "Görkem Sözü",
+      "level": 0,
+      "school": "evocation",
+      "source": "XGE",
+      "page": 171,
+      "class_ids": [
+        "Cleric"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "booming_blade",
+      "name_original": "Booming Blade",
+      "name_tr": "Gürleyen Kılıç",
+      "level": 0,
+      "school": "evocation",
+      "source": "SCAG",
+      "page": 142,
+      "class_ids": [
+        "Sorcerer",
+        "Warlock",
+        "Wizard"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "green_flame_blade",
+      "name_original": "Green-Flame Blade",
+      "name_tr": "Yeşil Alev Kılıcı",
+      "level": 0,
+      "school": "evocation",
+      "source": "SCAG",
+      "page": 143,
+      "class_ids": [
+        "Sorcerer",
+        "Warlock",
+        "Wizard"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "lightning_lure",
+      "name_original": "Lightning Lure",
+      "name_tr": "Yıldırım Tuzağı",
+      "level": 0,
+      "school": "evocation",
+      "source": "SCAG",
+      "page": 143,
+      "class_ids": [
+        "Sorcerer",
+        "Warlock",
+        "Wizard"
+      ],
+      "source_has_stable_id": false
+    },
+    {
+      "id": "sword_burst",
+      "name_original": "Sword Burst",
+      "name_tr": "Kılıç Patlaması",
+      "level": 0,
+      "school": "conjuration",
+      "source": "SCAG",
+      "page": 143,
+      "class_ids": [
+        "Sorcerer",
+        "Warlock",
+        "Wizard"
+      ],
+      "source_has_stable_id": false
+    }
+  ]
+}

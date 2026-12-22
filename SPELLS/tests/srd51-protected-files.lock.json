@@ -1,0 +1,17 @@
+{
+  "schema_version": "srd51-protected-files-lock.1.0.0",
+  "baseline_head": "c0931a334bf4dc08d9a32cc7d07a451cc0b88c51",
+  "purpose": "Regression guard: this SRD crosswalk task must not modify the accepted spell schema 1.2.0, any of the seven completed cantrip batches, or their existing canonical validators.",
+  "protected_git_blob_sha1": {
+    "SPELLS/schema/spell.schema.1.2.0.json": "5d2d6ac3769b6025f60da61746d1aae9f0373aaf",
+    "SPELLS/batches/batch-001-phb-cantrips.json": "985dacdf03b5547207bb6c9f4890b3ef25c9e4b2",
+    "SPELLS/batches/batch-002-phb-cantrips.json": "8bbf82ae78bff6985e6aff713eb77be3951bc0b8",
+    "SPELLS/batches/batch-003-phb-cantrips.json": "db403a47b6478557c82b1b9eb1535c80648985dc",
+    "SPELLS/batches/batch-004-phb-cantrips.json": "b40de9eca0a23925071b444b43e1c21a8022e603",
+    "SPELLS/batches/batch-005-xge-cantrips.json": "99b5a55babe8cf28e745d63f912c159c83649598",
+    "SPELLS/batches/batch-006-xge-cantrips.json": "369f285a6c26889f7b33d7adf612bffc7c6102ce",
+    "SPELLS/batches/batch-007-scag-cantrips.json": "8e2c61a9d05fa94ce7a266d4a7cf0c09e9d3b47d",
+    "SPELLS/tests/validate_spell_batch_001_schema.py": "279e785ebb41388299c127ae5dad78e3f4f0eff0",
+    "SPELLS/tests/validate_spell_batch_001_semantics.py": "ea22fb6df1b8618df35e6af6a51d47be6ff32249"
+  }
+}

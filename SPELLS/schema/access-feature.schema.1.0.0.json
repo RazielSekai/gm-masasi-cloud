@@ -1,0 +1,1054 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gm-masasi.invalid/schemas/access-feature.schema.1.0.0.json",
+  "title": "GM Masası Feature Access Registry Schema 1.0.0",
+  "description": "Versioned owner-feature registry. Selection constraints live here rather than duplicated in individual spell records.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "ruleset",
+    "catalogue_scope",
+    "features"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "ruleset": {
+      "const": "D&D 5e 2014"
+    },
+    "catalogue_scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "spell_levels",
+        "spell_sources"
+      ],
+      "properties": {
+        "spell_levels": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9
+          }
+        },
+        "spell_sources": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "PHB",
+              "XGE",
+              "SCAG"
+            ]
+          }
+        }
+      }
+    },
+    "features": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/feature"
+      }
+    }
+  },
+  "$defs": {
+    "classId": {
+      "enum": [
+        "Barbarian",
+        "Bard",
+        "Cleric",
+        "Druid",
+        "Fighter",
+        "Monk",
+        "Paladin",
+        "Ranger",
+        "Rogue",
+        "Sorcerer",
+        "Warlock",
+        "Wizard"
+      ]
+    },
+    "ability": {
+      "enum": [
+        "Strength",
+        "Dexterity",
+        "Constitution",
+        "Intelligence",
+        "Wisdom",
+        "Charisma"
+      ]
+    },
+    "school": {
+      "enum": [
+        "abjuration",
+        "conjuration",
+        "divination",
+        "enchantment",
+        "evocation",
+        "illusion",
+        "necromancy",
+        "transmutation"
+      ]
+    },
+    "sourceRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id",
+        "book",
+        "page",
+        "url",
+        "source_version",
+        "role"
+      ],
+      "properties": {
+        "source_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "book": {
+          "type": "string",
+          "minLength": 1
+        },
+        "page": {
+          "type": [
+            "integer",
+            "string",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uri"
+        },
+        "source_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "role": {
+          "enum": [
+            "primary_rule",
+            "errata",
+            "rules_clarification"
+          ]
+        }
+      }
+    },
+    "owner": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scope",
+        "class_id",
+        "subclass_id",
+        "race_id"
+      ],
+      "properties": {
+        "scope": {
+          "enum": [
+            "class",
+            "subclass",
+            "race",
+            "feature"
+          ]
+        },
+        "class_id": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/classId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "subclass_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "race_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "const": "class"
+              }
+            },
+            "required": [
+              "scope"
+            ]
+          },
+          "then": {
+            "properties": {
+              "class_id": {
+                "$ref": "#/$defs/classId"
+              },
+              "subclass_id": {
+                "type": "null"
+              },
+              "race_id": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "const": "subclass"
+              }
+            },
+            "required": [
+              "scope"
+            ]
+          },
+          "then": {
+            "properties": {
+              "class_id": {
+                "$ref": "#/$defs/classId"
+              },
+              "subclass_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "race_id": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "const": "race"
+              }
+            },
+            "required": [
+              "scope"
+            ]
+          },
+          "then": {
+            "properties": {
+              "class_id": {
+                "type": "null"
+              },
+              "subclass_id": {
+                "type": "null"
+              },
+              "race_id": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "const": "feature"
+              }
+            },
+            "required": [
+              "scope"
+            ]
+          },
+          "then": {
+            "properties": {
+              "class_id": {
+                "type": "null"
+              },
+              "subclass_id": {
+                "type": "null"
+              },
+              "race_id": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "progression": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "at_class_level",
+          "additional_count"
+        ],
+        "properties": {
+          "at_class_level": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          },
+          "additional_count": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "selection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "count",
+        "progression",
+        "spell_level_filter",
+        "eligible_lists",
+        "filters",
+        "mandatory_spell_ids"
+      ],
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "progression": {
+          "$ref": "#/$defs/progression"
+        },
+        "spell_level_filter": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "minimum",
+            "maximum"
+          ],
+          "properties": {
+            "minimum": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9
+            },
+            "maximum": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9
+            }
+          }
+        },
+        "eligible_lists": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "mode",
+            "class_ids",
+            "binding"
+          ],
+          "properties": {
+            "mode": {
+              "enum": [
+                "specific_class_lists",
+                "any_class_list"
+              ]
+            },
+            "class_ids": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/$defs/classId"
+              }
+            },
+            "binding": {
+              "enum": [
+                "same_selected_list_for_all_choices",
+                "independent_list_per_choice"
+              ]
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "mode": {
+                    "const": "specific_class_lists"
+                  }
+                },
+                "required": [
+                  "mode"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "class_ids": {
+                    "minItems": 1
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "mode": {
+                    "const": "any_class_list"
+                  }
+                },
+                "required": [
+                  "mode"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "class_ids": {
+                    "maxItems": 0
+                  },
+                  "binding": {
+                    "const": "independent_list_per_choice"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "filters": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "allowed_schools",
+            "requires_attack_roll"
+          ],
+          "properties": {
+            "allowed_schools": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/$defs/school"
+              }
+            },
+            "requires_attack_roll": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          }
+        },
+        "mandatory_spell_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:_[a-z0-9]+)*$"
+          }
+        }
+      }
+    },
+    "feature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "feature_id",
+        "name_tr",
+        "owner",
+        "acquisition",
+        "access_type",
+        "grant_type",
+        "fixed_spell_ids",
+        "selection",
+        "sources",
+        "notes",
+        "spell_class_identity",
+        "casting_ability"
+      ],
+      "properties": {
+        "feature_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:[._][a-z0-9]+)*$"
+        },
+        "name_tr": {
+          "type": "string",
+          "minLength": 1
+        },
+        "owner": {
+          "$ref": "#/$defs/owner"
+        },
+        "acquisition": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "level"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "class_level",
+                "character_creation",
+                "feat_selection"
+              ]
+            },
+            "level": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 20
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "const": "class_level"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "level": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "character_creation",
+                      "feat_selection"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "level": {
+                    "type": "null"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "access_type": {
+          "enum": [
+            "feature_choice",
+            "feature_granted",
+            "racial"
+          ]
+        },
+        "grant_type": {
+          "enum": [
+            "list_choice",
+            "fixed_grant"
+          ]
+        },
+        "fixed_spell_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:_[a-z0-9]+)*$"
+          }
+        },
+        "selection": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/selection"
+            }
+          ]
+        },
+        "sources": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/sourceRef"
+          }
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "spell_class_identity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "mode",
+            "class_id",
+            "unresolved_reason"
+          ],
+          "properties": {
+            "mode": {
+              "enum": [
+                "selected_source_list",
+                "owner_class",
+                "explicit_class",
+                "owner_spellcasting",
+                "unresolved",
+                "not_applicable"
+              ]
+            },
+            "class_id": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/classId"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "unresolved_reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "mode": {
+                    "const": "explicit_class"
+                  }
+                },
+                "required": [
+                  "mode"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "class_id": {
+                    "$ref": "#/$defs/classId"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "mode": {
+                    "const": "unresolved"
+                  }
+                },
+                "required": [
+                  "mode"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "class_id": {
+                    "type": "null"
+                  },
+                  "unresolved_reason": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "mode": {
+                    "enum": [
+                      "selected_source_list",
+                      "owner_class",
+                      "owner_spellcasting",
+                      "not_applicable"
+                    ]
+                  }
+                },
+                "required": [
+                  "mode"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "class_id": {
+                    "type": "null"
+                  },
+                  "unresolved_reason": {
+                    "type": "null"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "casting_ability": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "mode",
+            "ability",
+            "allowed_abilities"
+          ],
+          "properties": {
+            "mode": {
+              "enum": [
+                "selected_source_list",
+                "owner_class_spellcasting",
+                "owner_subclass_spellcasting",
+                "fixed",
+                "choose_from_abilities",
+                "unresolved",
+                "not_applicable"
+              ]
+            },
+            "ability": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/ability"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "allowed_abilities": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/$defs/ability"
+              }
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "mode": {
+                    "const": "fixed"
+                  }
+                },
+                "required": [
+                  "mode"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "ability": {
+                    "$ref": "#/$defs/ability"
+                  },
+                  "allowed_abilities": {
+                    "maxItems": 0
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "mode": {
+                    "const": "choose_from_abilities"
+                  }
+                },
+                "required": [
+                  "mode"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "ability": {
+                    "type": "null"
+                  },
+                  "allowed_abilities": {
+                    "minItems": 1
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "mode": {
+                    "enum": [
+                      "selected_source_list",
+                      "owner_class_spellcasting",
+                      "owner_subclass_spellcasting",
+                      "unresolved",
+                      "not_applicable"
+                    ]
+                  }
+                },
+                "required": [
+                  "mode"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "ability": {
+                    "type": "null"
+                  },
+                  "allowed_abilities": {
+                    "maxItems": 0
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "grant_type": {
+                "const": "fixed_grant"
+              }
+            },
+            "required": [
+              "grant_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "fixed_spell_ids": {
+                "minItems": 1
+              },
+              "selection": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "grant_type": {
+                "const": "list_choice"
+              }
+            },
+            "required": [
+              "grant_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "fixed_spell_ids": {
+                "maxItems": 0
+              },
+              "selection": {
+                "$ref": "#/$defs/selection"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "access_type": {
+                "const": "feature_choice"
+              }
+            },
+            "required": [
+              "access_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "grant_type": {
+                "const": "list_choice"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "access_type": {
+                "enum": [
+                  "feature_granted",
+                  "racial"
+                ]
+              }
+            },
+            "required": [
+              "access_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "grant_type": {
+                "const": "fixed_grant"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "access_type": {
+                "const": "racial"
+              }
+            },
+            "required": [
+              "access_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "owner": {
+                "properties": {
+                  "scope": {
+                    "const": "race"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "owner": {
+                "properties": {
+                  "scope": {
+                    "const": "race"
+                  }
+                }
+              }
+            },
+            "required": [
+              "owner"
+            ]
+          },
+          "then": {
+            "properties": {
+              "access_type": {
+                "enum": [
+                  "racial",
+                  "feature_choice"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "spell_class_identity": {
+                "properties": {
+                  "mode": {
+                    "const": "owner_class"
+                  }
+                }
+              }
+            },
+            "required": [
+              "spell_class_identity"
+            ]
+          },
+          "then": {
+            "properties": {
+              "owner": {
+                "properties": {
+                  "class_id": {
+                    "$ref": "#/$defs/classId"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "casting_ability": {
+                "properties": {
+                  "mode": {
+                    "const": "owner_class_spellcasting"
+                  }
+                }
+              }
+            },
+            "required": [
+              "casting_ability"
+            ]
+          },
+          "then": {
+            "properties": {
+              "owner": {
+                "properties": {
+                  "class_id": {
+                    "$ref": "#/$defs/classId"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "casting_ability": {
+                "properties": {
+                  "mode": {
+                    "const": "owner_subclass_spellcasting"
+                  }
+                }
+              }
+            },
+            "required": [
+              "casting_ability"
+            ]
+          },
+          "then": {
+            "properties": {
+              "owner": {
+                "properties": {
+                  "scope": {
+                    "const": "subclass"
+                  },
+                  "class_id": {
+                    "$ref": "#/$defs/classId"
+                  },
+                  "subclass_id": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

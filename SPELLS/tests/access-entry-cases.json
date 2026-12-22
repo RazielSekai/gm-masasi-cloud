@@ -1,0 +1,216 @@
+{
+  "schema_version": "1.1.0",
+  "description": "Positive and negative test vectors for the accessEntry conditional constraints.",
+  "cases": [
+    {
+      "id": "valid_class_list",
+      "expected_valid": true,
+      "entry": {
+        "scope": "class",
+        "class_id": "Wizard",
+        "subclass_id": null,
+        "feature_id": null,
+        "race_id": null,
+        "access_type": "class_list",
+        "level": null,
+        "source": "PHB",
+        "eligible_list_class_id": null
+      }
+    },
+    {
+      "id": "valid_subclass_direct_feature_grant",
+      "expected_valid": true,
+      "entry": {
+        "scope": "subclass",
+        "class_id": "Paladin",
+        "subclass_id": "oath_of_devotion",
+        "feature_id": "oath_spells",
+        "race_id": null,
+        "access_type": "always_prepared",
+        "level": 3,
+        "source": "PHB",
+        "eligible_list_class_id": null
+      }
+    },
+    {
+      "id": "valid_subclass_borrowed_list_choice",
+      "expected_valid": true,
+      "entry": {
+        "scope": "subclass",
+        "class_id": "Fighter",
+        "subclass_id": "eldritch_knight",
+        "feature_id": "eldritch_knight_spellcasting",
+        "race_id": null,
+        "access_type": "feature_choice",
+        "level": 3,
+        "source": "PHB",
+        "eligible_list_class_id": "Wizard"
+      }
+    },
+    {
+      "id": "valid_racial_access",
+      "expected_valid": true,
+      "entry": {
+        "scope": "race",
+        "class_id": null,
+        "subclass_id": null,
+        "feature_id": null,
+        "race_id": "elf",
+        "access_type": "racial",
+        "level": null,
+        "source": "PHB",
+        "eligible_list_class_id": null
+      }
+    },
+    {
+      "id": "valid_standalone_feature_grant",
+      "expected_valid": true,
+      "entry": {
+        "scope": "feature",
+        "class_id": null,
+        "subclass_id": null,
+        "feature_id": "magic_initiate",
+        "race_id": null,
+        "access_type": "feature_granted",
+        "level": null,
+        "source": "PHB",
+        "eligible_list_class_id": null
+      }
+    },
+    {
+      "id": "invalid_class_carries_subclass",
+      "expected_valid": false,
+      "entry": {
+        "scope": "class",
+        "class_id": "Wizard",
+        "subclass_id": "eldritch_knight",
+        "feature_id": null,
+        "race_id": null,
+        "access_type": "class_list",
+        "level": null,
+        "source": "PHB",
+        "eligible_list_class_id": null
+      }
+    },
+    {
+      "id": "invalid_subclass_missing_subclass_id",
+      "expected_valid": false,
+      "entry": {
+        "scope": "subclass",
+        "class_id": "Fighter",
+        "subclass_id": null,
+        "feature_id": null,
+        "race_id": null,
+        "access_type": "feature_granted",
+        "level": null,
+        "source": "PHB",
+        "eligible_list_class_id": null
+      }
+    },
+    {
+      "id": "invalid_race_carries_class",
+      "expected_valid": false,
+      "entry": {
+        "scope": "race",
+        "class_id": "Wizard",
+        "subclass_id": null,
+        "feature_id": null,
+        "race_id": "elf",
+        "access_type": "racial",
+        "level": null,
+        "source": "PHB",
+        "eligible_list_class_id": null
+      }
+    },
+    {
+      "id": "invalid_feature_choice_missing_list",
+      "expected_valid": false,
+      "entry": {
+        "scope": "subclass",
+        "class_id": "Fighter",
+        "subclass_id": "eldritch_knight",
+        "feature_id": "eldritch_knight_spellcasting",
+        "race_id": null,
+        "access_type": "feature_choice",
+        "level": null,
+        "source": "PHB",
+        "eligible_list_class_id": null
+      }
+    },
+    {
+      "id": "invalid_feature_choice_missing_feature",
+      "expected_valid": false,
+      "entry": {
+        "scope": "subclass",
+        "class_id": "Fighter",
+        "subclass_id": "eldritch_knight",
+        "feature_id": null,
+        "race_id": null,
+        "access_type": "feature_choice",
+        "level": null,
+        "source": "PHB",
+        "eligible_list_class_id": "Wizard"
+      }
+    },
+    {
+      "id": "invalid_non_choice_has_eligible_list",
+      "expected_valid": false,
+      "entry": {
+        "scope": "class",
+        "class_id": "Wizard",
+        "subclass_id": null,
+        "feature_id": null,
+        "race_id": null,
+        "access_type": "class_list",
+        "level": null,
+        "source": "PHB",
+        "eligible_list_class_id": "Wizard"
+      }
+    },
+    {
+      "id": "invalid_class_list_on_subclass_scope",
+      "expected_valid": false,
+      "entry": {
+        "scope": "subclass",
+        "class_id": "Fighter",
+        "subclass_id": "eldritch_knight",
+        "feature_id": null,
+        "race_id": null,
+        "access_type": "class_list",
+        "level": null,
+        "source": "PHB",
+        "eligible_list_class_id": null
+      }
+    },
+    {
+      "id": "invalid_racial_type_on_class_scope",
+      "expected_valid": false,
+      "entry": {
+        "scope": "class",
+        "class_id": "Wizard",
+        "subclass_id": null,
+        "feature_id": null,
+        "race_id": null,
+        "access_type": "racial",
+        "level": null,
+        "source": "PHB",
+        "eligible_list_class_id": null
+      }
+    },
+    {
+      "id": "invalid_feature_scope_missing_feature_id",
+      "expected_valid": false,
+      "entry": {
+        "scope": "feature",
+        "class_id": null,
+        "subclass_id": null,
+        "feature_id": null,
+        "race_id": null,
+        "access_type": "feature_granted",
+        "level": null,
+        "source": "PHB",
+        "eligible_list_class_id": null
+      }
+    }
+  ]
+}

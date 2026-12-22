@@ -1,0 +1,35 @@
+name: Validate canonical spell batches
+on:
+  push:
+    branches:
+      - research/spell-library
+    paths:
+      - "SPELLS/schema/spell.schema.1.2.0.json"
+      - "SPELLS/batches/**"
+      - "SPELLS/inventory/**"
+      - "SPELLS/tests/validate_spell_batch_001_*.py"
+      - "SPELLS/tests/validate_srd51_crosswalk.py"
+      - ".github/workflows/validate-spell-batch-001.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate-batch-001:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout research branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install JSON Schema validator
+        run: python -m pip install -r SPELLS/tests/requirements-validation.txt
+      - name: Validate schema and all canonical batch records
+        run: python SPELLS/tests/validate_spell_batch_001_schema.py
+      - name: Run separate semantic and mechanics tests
+        run: python SPELLS/tests/validate_spell_batch_001_semantics.py
+      - name: Validate 72-spell level 1 access preflight filters
+        run: python SPELLS/tests/validate_spell_batch_001_level01_access_preflight.py
+      - name: Validate SRD 5.1 source, 460-spell crosswalk and protected baselines
+        run: python SPELLS/tests/validate_srd51_crosswalk.py
