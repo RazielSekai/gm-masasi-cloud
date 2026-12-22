@@ -32,6 +32,13 @@ const embedStart=h.indexOf('  // S-02. This code runs inside the standalone A16.
 const embedEnd=h.indexOf('  async function rpc(name,args,options={})',embedStart);
 const embedded=embedStart>=0&&embedEnd>embedStart?h.slice(embedStart,embedEnd).trimEnd():'';
 if(!embedded||embedded!==inlineSource){console.error('Standalone HTML S-02 block is out of sync with inline.js');failed++;}
+const contextStart=h.indexOf('function compactNarrativeContextV1(');
+const contextEnd=h.indexOf('function formatNarrativeContextV1(',contextStart);
+const compactContextSource=contextStart>=0&&contextEnd>contextStart?h.slice(contextStart,contextEnd):'';
+if(!compactContextSource.includes("delete npcForHandoff['unaware_'+'fact_refs']")){
+  console.error('Blind NPC handoff must strip unknown fact references before serialization.');
+  failed++;
+}
 const sceneStart=h.indexOf('function renderCurrentStorySceneBanner()');
 const sceneEnd=h.indexOf('function getStoryChapterStarts()',sceneStart+32);
 const sceneBody=sceneStart>=0&&sceneEnd>sceneStart?h.slice(sceneStart,sceneEnd):'';
@@ -45,6 +52,12 @@ for(const m of h.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)){
 }
 for(const marker of ['s02_gm_visibility_content','s02-visibility-load','s02-world-publish','s02-publish','Sohbet ve anlatı','S02_ALLOWED_LEGACY_DND_RPCS','Bu eski RPC S-02 güvenlik geçişinde kapalı']){
   if(!h.includes(marker)){console.error('Missing publication UI marker:',marker);failed++;}
+}
+for(const marker of ['ANLATI DAYANAKLARI (GM iç tutarlılık notu','ANLATI DENETİMİ: Bu iç kayıtlar','NPC\'nin bilgi durumunu diyalog konusu yapma','narrativeContext?compactNarrativeContextV1(narrativeContext,260,8)','copyGMStartPacketBlindTest','copyGMStartPacketBlindTest()','payload.latest_gm_narrative=\'\'','payload.latest_journal_chapter=null','fitGMStartPacketBudgetV1(payload,\'\')','suppressGMArchiveForNextPacketV1','const suppressArchive=suppressGMArchiveForNextPacketV1','const archive=suppressArchive?\'\'']){
+  if(!h.includes(marker)){console.error('Missing silent NPC knowledge rule:',marker);failed++;}
+}
+for(const forbidden of ['BİLMEDİKLERİ','GİZLİ_GÜNDEM','NPC bilgi sınırı','BİLGİ SINIRI:','context_limits']){
+  if(h.includes(forbidden)){console.error('Legacy NPC knowledge prompt wording remains:',forbidden);failed++;}
 }
 console.log('Server legacy RPCs:',sortedSql.length,'Client legacy RPCs:',sortedClient.length);
 console.log('Inline scripts:',count,'syntax errors:',failed);

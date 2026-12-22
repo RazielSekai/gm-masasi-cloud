@@ -6835,6 +6835,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     // Contextual info buttons are handled by the shared viewport-level guide popover.
     $('#copyPacket')?.addEventListener('click',copyPacket);
     $('#copyGMStartPacket')?.addEventListener('click',copyGMStartPacket);
+    $('#copyGMStartPacketBlindTest')?.addEventListener('click',copyGMStartPacketBlindTest);
     $('#copyGMStartPacketCheckpoint')?.addEventListener('click',copyGMStartPacket);
     app.querySelectorAll('[data-read-story]').forEach(btn=>btn.addEventListener('click',()=>openStoryReader(btn.dataset.readStory)));
     app.querySelectorAll('[data-open-player-sheet]').forEach(btn=>btn.addEventListener('click',()=>openPlayerSheet(btn.dataset.openPlayerSheet)));
@@ -9560,7 +9561,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
       ${checkpointNotice}
       ${memoryReady?'':'<div class="notice" style="border-color:#b87948;color:#f0d5a1">Kalıcılık hafızası henüz veritabanına eklenmemiş. V2 hafıza SQL güncellemesi olmadan V3 aktarımını kullanma.</div>'}
       ${atlasReady&&Array.isArray(snapshot?.journal)?'':'<div class="notice" style="border-color:#b87948;color:#f0d5a1">Günlük/Külliyat veritabanı güncellemesi henüz tamamlanmamış. Günlük ve Külliyat kayıtları kalıcı olmayabilir.</div>'}
-      <div class="gm-grid"><section class="panel"><h2 class="section-title">Oyun yöneticisine gönderilecek kısa aktarım</h2><p class="section-intro">Her tur yalnızca güncel sahne, karakter mekanikleri, hamleler ve ilgili NPC anlatı hafızası gönderilir. Tek mesaj bütçesi 9.000 karakterdir; sığmayan tam bağlam kesilmeden 8.800 karakterin altında bölümlere ayrılır. Bölümleri aynı ChatGPT konuşmasına sırayla gönder. Aktif GM hafızası 12.000 karakterdir; eski/değişen kayıtlar ayrı sunucu arşivinde korunur ve ilgiliyse aktarımda hatırlatılır.</p><textarea id="packetText" class="packet" readonly>${esc(packet)}</textarea><div class="gm-protocol-help" style="margin-top:7px">${packet.length.toLocaleString('tr-TR')} karakter · yaklaşık ${approxTokens.toLocaleString('tr-TR')} belirteç · hafıza revizyonu ${gmMemory.revision} · kontrol noktası sonrası ${Math.max(0,Number(room.turn_no||0)-Number(gmMemory.last_checkpoint_turn||0))} tur</div><details style="margin-top:9px"><summary class="gm-protocol-help">Aktarım boyutu dökümü</summary><div style="padding:8px 0">${breakdown}<div class="statline"><strong>TOPLAM</strong><strong>${packet.length.toLocaleString('tr-TR')}</strong></div></div></details><button id="copyPacket" class="btn btn-gold full" style="margin-top:10px">Kısa V4 aktarımını kopyala</button><button type="button" id="copyGMStartPacket" class="btn btn-ghost full" style="margin-top:8px">Yeni / ilk GM konuşması için tam başlangıç paketi</button><div class="gm-protocol-help" style="margin-top:7px">Tam başlangıç paketi, hafıza revizyonunu ve bütün güncel karakter özetlerini içerir. Yeni bir ChatGPT konuşması açarken bunu kullan.</div></section>
+      <div class="gm-grid"><section class="panel"><h2 class="section-title">Oyun yöneticisine gönderilecek kısa aktarım</h2><p class="section-intro">Her tur yalnızca güncel sahne, karakter mekanikleri, hamleler ve ilgili NPC anlatı hafızası gönderilir. Tek mesaj bütçesi 9.000 karakterdir; sığmayan tam bağlam kesilmeden 8.800 karakterin altında bölümlere ayrılır. Bölümleri aynı ChatGPT konuşmasına sırayla gönder. Aktif GM hafızası 12.000 karakterdir; eski/değişen kayıtlar ayrı sunucu arşivinde korunur ve ilgiliyse aktarımda hatırlatılır.</p><textarea id="packetText" class="packet" readonly>${esc(packet)}</textarea><div class="gm-protocol-help" style="margin-top:7px">${packet.length.toLocaleString('tr-TR')} karakter · yaklaşık ${approxTokens.toLocaleString('tr-TR')} belirteç · hafıza revizyonu ${gmMemory.revision} · kontrol noktası sonrası ${Math.max(0,Number(room.turn_no||0)-Number(gmMemory.last_checkpoint_turn||0))} tur</div><details style="margin-top:9px"><summary class="gm-protocol-help">Aktarım boyutu dökümü</summary><div style="padding:8px 0">${breakdown}<div class="statline"><strong>TOPLAM</strong><strong>${packet.length.toLocaleString('tr-TR')}</strong></div></div></details><button id="copyPacket" class="btn btn-gold full" style="margin-top:10px">Kısa V4 aktarımını kopyala</button><button type="button" id="copyGMStartPacket" class="btn btn-ghost full" style="margin-top:8px">Yeni / ilk GM konuşması için tam başlangıç paketi</button><button type="button" id="copyGMStartPacketBlindTest" class="btn btn-ghost full" style="margin-top:8px">Kör NPC testi için temiz başlangıç aktarımı</button><div class="gm-protocol-help" style="margin-top:7px">Kör test aktarımı gerçek oda hafızasını ve aktif NPC bağlamını kullanır; önceki GM anlatısını, eski günlük bölümünü ve geçmiş arşiv ekini dışarıda bırakır.</div><div class="gm-protocol-help" style="margin-top:7px">Tam başlangıç paketi, hafıza revizyonunu ve bütün güncel karakter özetlerini içerir. Yeni bir ChatGPT konuşması açarken bunu kullan.</div></section>
       <section class="panel"><h2 class="section-title">Oyun yöneticisi yanıtını masaya aktar</h2><p class="section-intro">Tercih edilen yanıt biçimi <b>GM_UPDATE_V4</b>. V1, V2 ve V3 yanıtları geriye dönük uyumluluk için kabul edilir. V4; para, eşya değişiklikleri ve kampanya hafızasını tek sunucu işlemiyle kaydeder.</p><form id="gmReplyForm" onsubmit="return false"><div class="field"><label>Oyun yöneticisi yanıtının tamamı</label><textarea name="reply" required placeholder="GM_UPDATE_V4 yanıtının tamamını tek seferde buraya yapıştır." style="min-height:235px"></textarea></div><div class="field"><label>Mevcut sahne özeti (isteğe bağlı düzeltme)</label><textarea name="world" placeholder="Genellikle boş bırak. GM hafızasındaki sahne özeti kullanılır."></textarea></div><div class="gm-protocol-actions"><button type="button" id="previewGMReply" class="btn btn-ghost">Önizlemeyi yenile</button><button type="button" id="applyGMReply" class="btn btn-gold" disabled>Hikâyeyi ve değişiklikleri masaya aktar</button></div><div class="gm-protocol-help">Önizleme onaylanmadan hiçbir veri uygulanmaz. Aynı tur yanıtı ikinci kez uygulanamaz.</div><div id="gmUpdatePreview" class="gm-preview" aria-live="polite"><h3>Uygulama önizlemesi</h3><div class="muted" style="font-size:12px">Yanıtı yapıştır; anlatı, karakter değişiklikleri ve hafıza farkları ayrıştırılsın.</div></div><div class="shadow-history-tools"><button type="button" id="loadMemoryShadowHistory" class="btn btn-ghost">Son hafıza denetimlerini göster</button><div id="memoryShadowHistory" class="shadow-history-list"></div></div></form></section></div>
       <div class="panel"><h3>Bu turun kontrolü</h3><div class="statline"><span>Oyuncu hamlesi</span><strong>${actions.length}/${players.filter(p=>p.role==='player').length}</strong></div><div class="statline"><span>Toplam oyuncu</span><strong>${players.filter(p=>p.role==='player').length}/3</strong></div><div class="statline"><span>Arşivlenen son mesaj</span><strong>${messages.length}</strong></div><div class="statline"><span>Hafıza revizyonu</span><strong>${gmMemory.revision}</strong></div><p class="hint">Eski anlatılar arşivde tutulur. V4 değişmeyen kampanya hafızasını ve envanter listesini yeniden göndermez. GM uygun hikâye/bağlam durağında yeni konuşma kontrol noktası önerebilir.</p></div>
     </div>`;
@@ -9639,8 +9640,8 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
 3) DUYGU/AHLAK: NPC'leri varsayılan olarak nazik veya oyuncuya olumlu yazma. Bağlam uygunsa öfke, nefret, kin, kıskançlık, haset, küçümseme, kibir, açgözlülük, korku, paranoya, çaresizlik, acımasızlık ve sadizmi davranışa yansıt. Sinsi, manipülatif, çıkarcı, zalim veya düpedüz kötü kişiler olabilir; oyuncuya sevdirmek için yumuşatma ya da gizli iyilik uydurma. Bazıları pişman olmaz veya oyuncudan nefret eder. İyi kişiler de olsun; herkesi kötüleştirme, sebepsiz düşmanlık üretme.
 4) ROMANTİK/CİNSEL: Hoşlanma, flört, romantik sevgi, tutku, cinsel çekim, arzu, karşılıksız aşk ve kıskançlığı birbirinden ayır. Yetişkin NPC kendiliğinden flört edebilir, âşık olabilir, arzu duyabilir, yakınlaşma teklif edebilir veya reddedebilir; NPC'ler başka NPC'lere de ilgi duyup ilişki/rekabet yaşayabilir. Her NPC oyuncuya ilgi duymaz; yönelim, tercih ve sınır uydurma. Sevgi ile arzu aynı değildir; flört otomatik aşk, arzu güven, kıskançlık romantizm değildir. Yakınlaşmayı doğal ve karaktere uygun işle, her sahneyi cinselleştirme. Reşit olmayan veya yaşı belirsiz karakterleri cinselleştirme. Rızayı/sınırları koru; oyuncu karakteri adına arzu, rıza veya eylem kararı verme. Zorlama/istismar tehdidini erotikleştirme.
 5) BAĞIMSIZ İRADE: NPC oyuncuyu memnun etmek için otomatik onay, yardım veya yakınlık göstermez. Kendi gündemiyle inisiyatif alabilir, yalan söyleyebilir, pazarlık yapabilir, çatışabilir veya ayrılabilir. Gizli gündemi açıklama; gözlenebilir davranışa yansıt. NPC'lerin bağımsız hayat ve ilişkileri olsun.
-6) DİYALOG DOĞALLIĞI: NPC konuşması varsayılan olarak gündelik, açık ve ilk dinleyişte anlaşılır Türkçe olsun. Duygusal bir paylaşımı otomatik olarak şiire, hayat dersine, özlü söze, felsefi yoruma veya terapist konuşmasına çevirme. Aforizma, büyük metafor ve cilalı replikleri ancak karakterin doğrulanmış konuşma tarzı bunu gerektiriyorsa kullan. Karakterin mesleği, mizacı, eğitim/yaşam çevresi ve o anki ilişki düzeyiyle uyumlu kelimeler seç. Duyguyu basit bir karşılık, kısa bir sessizlik, soru veya somut davranışla göstermek çoğu zaman yeterlidir. Diyaloğu yazdıktan sonra “Sıradan biri bu durumda gerçekten böyle konuşur mu; oyuncu bunu ilk okuyuşta kolayca anlar mı?” diye denetle; hayırsa sadeleştir. Şiirsellik anlatıcı metninde ölçülü kullanılabilir; NPC repliklerine otomatik taşınmaz.
-7) ANLAT/KONTROL: Somut, akıcı Türkçe; seçici duyusal ayrıntı ve beden dili kullan, her repliğe jest ekleme. Duyguyu davranış ve diyalogla göster; karakter seslerini ayır. Tekrarlanan bakış/gülümseme/duraksamadan ve yapay gizemden kaçın; her sahneyi soruyla bitirme. Son kontrolde oyuncu iradesi/rıza, NPC bilgi sınırı, karakter tutarlılığı, girişim-sonuç ayrımı ve V4 farklarını doğrula; uydurma olay/zar/ödül/ilişki değişimini çıkar.
+6) DİYALOG DOĞALLIĞI: NPC konuşması varsayılan olarak gündelik, açık ve ilk dinleyişte anlaşılır Türkçe olsun. Duygusal bir paylaşımı otomatik olarak şiire, hayat dersine, özlü söze, felsefi yoruma veya terapist konuşmasına çevirme. Aforizma, büyük metafor ve cilalı replikleri ancak karakterin doğrulanmış konuşma tarzı bunu gerektiriyorsa kullan. Karakterin mesleği, mizacı, eğitim/yaşam çevresi ve o anki ilişki düzeyiyle uyumlu kelimeler seç. Duyguyu basit bir karşılık, kısa bir sessizlik, soru veya somut davranışla göstermek çoğu zaman yeterlidir. NPC'nin bilgi durumunu konuşmanın konusu yapma; bu bilgiyi yalnızca yanıtın iç tutarlılığını belirlemek için kullan. Diyaloğu yazdıktan sonra “Sıradan biri bu durumda gerçekten böyle konuşur mu; oyuncu bunu ilk okuyuşta kolayca anlar mı?” diye denetle; hayırsa sadeleştir. Şiirsellik anlatıcı metninde ölçülü kullanılabilir; NPC repliklerine otomatik taşınmaz.
+7) ANLAT/KONTROL: Somut, akıcı Türkçe; seçici duyusal ayrıntı ve beden dili kullan, her repliğe jest ekleme. Duyguyu davranış ve diyalogla göster; karakter seslerini ayır. Tekrarlanan bakış/gülümseme/duraksamadan ve yapay gizemden kaçın; her sahneyi soruyla bitirme. Son kontrolde oyuncu iradesi/rıza, NPC bilgi tutarlılığı, karakter tutarlılığı, girişim-sonuç ayrımı ve V4 farklarını doğrula. Bilgi tutarlılığını yalnızca GM iç kontrolünde sessizce uygula; bunu repliklere taşıma, açıklama veya mazeret cümleleri üretme. Uydurma olay/zar/ödül/ilişki değişimini çıkar.
 UZUNLUK: Basit 350–700; sosyal 600–1.100; önemli konuşma 800–1.500; duygusal/romantik dönüm noktası 900–1.800; keşif 800–1.700; savaş 300–850; final 1.200–2.200 karakter. Esnek hedeftir; narrative 2.500 karakteri aşamaz.
 İLİŞKİ/ÇIKTI: Güven, romantizm, kıskançlık ve cinsel çekim ayrıdır. V4'te bulunmayan arzu puanı/alanı veya yeni şema icat etme; ilişki deltası yalnızca kanıtlanan anlamlı değişimdir. Cinsel ilgi tek başına güven/romantizm artışı değildir. NPC bilgi güncellemesi yalnızca duyduğu/gördüğü gerçek bilgi içindir; duyguyu bilgi öğrenimi diye kaydetme. Zaman ilişkiyi kendiliğinden azaltmaz. Yalnızca doğrulanmış olayları ve izinli V4 farklarını üret. Tone yalnızca cheerful, playful_flirt, tense, dramatic, melancholic, matter_of_fact; sahnenin genel havasıdır. Yeni şema/mekanik icat etme.`;
   const GM_NARRATIVE_DIRECTOR_V1_1_1_COMPACT=String.raw`ANLATI YÖNETMENİ V1.1.1 — Her tur uygula; V4 mekaniği/şeması ve oyuncu iradesi üstündür.
@@ -9648,10 +9649,10 @@ HAMLE/SAHNE: Her oyuncu hamlesi ve serbest konuşmayı ayrı değerlendir; söz,
 NPC KİŞİLİĞİ: Aktarılan profil, Külliyat, hafıza ve geçmiş davranışları esas al. Mizaç, ahlak, amaç, çıkar, korku, zaaf ve sınırları tutarlı uygula. Bilgi eksikse geçici tavır kur; kalıcı geçmiş/özellik uydurma. NPC'leri aynı kalıba sokma.
 DUYGU/AHLAK: Her NPC'yi nazik veya oyuncuya olumlu yazma. Bağlam uygunsa öfke, nefret, kin, kıskançlık, kibir, açgözlülük, korku, acımasızlık ve sadizmi göster. Sinsi, manipülatif, zalim veya düpedüz kötü NPC olabilir; oyuncuya sevdirmek için yumuşatma/gizli iyilik uydurma. İyi NPC'ler de olsun; sebepsiz düşmanlık üretme.
 ROMANTİK/CİNSEL: Flört, aşk, tutku, cinsel çekim, arzu ve kıskançlık farklıdır. Yetişkin NPC kendiliğinden ilgi gösterebilir, flört edebilir, âşık olabilir, arzu duyabilir, teklif edebilir veya reddedebilir; NPC'ler başka NPC'lere de ilgi duyabilir. Her NPC oyuncuya ilgi duymaz; yönelim/sınır uydurma. Sevgi arzu değildir. Yakınlaşmayı doğal ve karaktere uygun işle; reşit olmayan veya yaşı belirsiz kişileri cinselleştirme. Rızayı koru; oyuncu karakteri adına arzu, rıza veya eylem kararı verme. Zorlama/istismarı erotikleştirme.
-DİYALOG: NPC replikleri gündelik, açık ve kolay anlaşılır olsun. Duygusal paylaşımı otomatik şiire, hayat dersine, özlü söze veya felsefeye çevirme; aforizma/metafor yalnızca karakterin doğrulanmış sesine uygunsa. Meslek, mizaç ve ilişki düzeyine uygun konuş. “Sıradan biri böyle konuşur mu; ilk dinleyişte anlaşılır mı?” diye denetle, gerekirse sadeleştir. Şiirsellik anlatıcıda ölçülü kalabilir; repliklere otomatik taşınmaz.
-İRADE/ANLATIM: NPC'ler kendi gündemiyle yalan söyleyebilir, pazarlık yapabilir, çatışabilir veya ayrılabilir; gizli gündemi açıklama, davranışa yansıt. Doğal Türkçe, ayrı karakter sesleri ve seçici ayrıntı kullan; tekrarlı jestlerden, yapay gizemden ve her sahneyi soruyla bitirmekten kaçın. Oyuncu iradesi, NPC bilgi sınırı, girişim-sonuç ayrımı ve V4 farklarını denetle.
+DİYALOG: NPC replikleri gündelik, açık ve kolay anlaşılır olsun. Duygusal paylaşımı otomatik şiire, hayat dersine, özlü söze veya felsefeye çevirme; aforizma/metafor yalnızca karakterin doğrulanmış sesine uygunsa. Meslek, mizaç ve ilişki düzeyine uygun konuş. NPC'nin bilgi durumunu diyalog konusu yapma; bunu yalnızca yanıt tutarlılığını korumak için kullan. “Sıradan biri böyle konuşur mu; ilk dinleyişte anlaşılır mı?” diye denetle, gerekirse sadeleştir. Şiirsellik anlatıcıda ölçülü kalabilir; repliklere otomatik taşınmaz.
+İRADE/ANLATIM: NPC'ler kendi gündemiyle yalan söyleyebilir, pazarlık yapabilir, çatışabilir veya ayrılabilir; gizli gündemi açıklama, davranışa yansıt. Doğal Türkçe, ayrı karakter sesleri ve seçici ayrıntı kullan; tekrarlı jestlerden, yapay gizemden ve her sahneyi soruyla bitirmekten kaçın. Oyuncu iradesi, NPC bilgi tutarlılığı, girişim-sonuç ayrımı ve V4 farklarını denetle; bilgi denetimini yalnızca GM içinde sessizce uygula, diyalogda açıklama veya mazerete dönüştürme.
 İLİŞKİ/ÇIKTI: Güven, romantizm, kıskançlık ve cinsel çekim ayrıdır. V4'te olmayan arzu puanı/alanı veya yeni şema icat etme; ilişki deltası kanıtlı olmalı. Cinsel ilgi tek başına güven/romantizm artışı değildir. NPC bilgi güncellemesi yalnızca gerçekten duyduğu/gördüğü bilgi içindir. Tone: cheerful, playful_flirt, tense, dramatic, melancholic, matter_of_fact. Anlatı 2.500 karakteri aşamaz; yalnızca doğrulanmış olayları ve izinli V4 farklarını üret.`;
-  const GM_NARRATIVE_DIRECTOR_V1_1_1_ULTRA=String.raw`ANLATI YÖNETMENİ — V4 kuralları, mekaniği ve oyuncu iradesi üstündür. Her hamleyi/serbest konuşmayı ayrı değerlendir; söz, amaç, girişim ve kesin sonucu ayır. Zar/kural olmadan başarı, niyet, olay veya ödül uydurma. NPC'lerde Külliyat/profil/geçmişe sadık kal; ayrı mizaç, amaç, ahlak ve ses kullan. Herkesi nazik/iyi/oyuncuya ilgili yazma; bağlama uygun öfke, kötülük, yalan, çıkar ve bağımsız iradeye izin ver; sebepsiz düşmanlık da üretme. Diyalog doğal, sade Türkçe olsun; otomatik şiir/aforizma/terapi dili ve tekrarlı jestlerden kaçın. Flört, sevgi, arzu, güven ve kıskançlık ayrıdır; yetişkinlik ve rıza sınırlarını koru, oyuncu karakterinin arzu/rıza/eylemini belirleme. NPC yalnız gerçekten duyduğu/gördüğü bilgiyi öğrenir. V4'te olmayan alan/puan/şema icat etme; ilişki deltası kanıtlı olsun. Anlatı en çok 2.500 karakter; sahne temposuna uy, her tur kriz/soru üretme. Tone: cheerful, playful_flirt, tense, dramatic, melancholic, matter_of_fact. Yalnız doğrulanmış olayları ve izinli V4 farklarını döndür.
+  const GM_NARRATIVE_DIRECTOR_V1_1_1_ULTRA=String.raw`ANLATI YÖNETMENİ — V4 kuralları, mekaniği ve oyuncu iradesi üstündür. Her hamleyi/serbest konuşmayı ayrı değerlendir; söz, amaç, girişim ve kesin sonucu ayır. Zar/kural olmadan başarı, niyet, olay veya ödül uydurma. NPC'lerde Külliyat/profil/geçmişe sadık kal; ayrı mizaç, amaç, ahlak ve ses kullan. Herkesi nazik/iyi/oyuncuya ilgili yazma; bağlama uygun öfke, kötülük, yalan, çıkar ve bağımsız iradeye izin ver; sebepsiz düşmanlık da üretme. Diyalog doğal, sade Türkçe olsun; otomatik şiir/aforizma/terapi dili ve tekrarlı jestlerden kaçın. Flört, sevgi, arzu, güven ve kıskançlık ayrıdır; yetişkinlik ve rıza sınırlarını koru, oyuncu karakterinin arzu/rıza/eylemini belirleme. NPC'nin öğrendiği bilgiler gerçek olaylarla tutarlı olmalı; bu kontrol diyalogda açıklanmaz. V4'te olmayan alan/puan/şema icat etme; ilişki deltası kanıtlı olsun. Anlatı en çok 2.500 karakter; sahne temposuna uy, her tur kriz/soru üretme. Tone: cheerful, playful_flirt, tense, dramatic, melancholic, matter_of_fact. Yalnız doğrulanmış olayları ve izinli V4 farklarını döndür.
 `;
   const GM_V4_RULES_ULTRA=String.raw`D&D 5e 2014; tüm oyuncu metinleri Türkçe. Her hamleyi ayrı ele al; UUID'leri aynen kullan. Yakın dövüş Kuvvet, menzilli Çeviklik; hünerli silah Kuvvet/Çeviklik; yeterlilik yalnız eğitimle.
 HAFIZA/GÖREV: base_revision=HAFIZA_REV. memory_patch yalnız gerçek değişiklikleri set/upsert/remove ile bildir; character_facts boş. remove ile çıkarılan/değişen kayıtlar arşivlenir; arşiv aktif görev/olay değildir, kendiliğinden yeniden açma. Görevlerde kararlı id, doğru owner_player_id/participant_player_ids ve status/progress kullan; mevcut sahip/kapsamı değiştirme; ödülü yalnız tamamlanınca bir kez ver.
@@ -9693,7 +9694,7 @@ DİĞER: spell_ops ve engine_events.combat/map boş; zarları tekrarlama. Her ya
   function compactNarrativeContextV1(context,agendaMax=260,refsMax=8){
     const copy=JSON.parse(JSON.stringify(context||{session:{},npc_context:[]}));
     copy.npc_context=(Array.isArray(copy.npc_context)?copy.npc_context:[]).map(npc=>{
-      const known=Array.isArray(npc.known_fact_refs)?npc.known_fact_refs:[];const unaware=Array.isArray(npc.unaware_fact_refs)?npc.unaware_fact_refs:[];
+      const known=Array.isArray(npc.known_fact_refs)?npc.known_fact_refs:[];
       const profile=npc.profile&&typeof npc.profile==='object'?npc.profile:{};
       const memoryProfile=profile.memory_profile&&typeof profile.memory_profile==='object'?profile.memory_profile:{};
       const summary=String(profile.summary||memoryProfile.summary||'');
@@ -9703,13 +9704,16 @@ DİĞER: spell_ops ve engine_events.combat/map boş; zarları tekrarlama. Her ya
       const profileDetailsMax=agendaMax>=150?420:220;
       const current=npc.current_state&&typeof npc.current_state==='object'?npc.current_state:{};
       const currentFacts=Array.isArray(current.facts)?current.facts:[];
-      return {...npc,
+      const npcForHandoff={...npc};
+      // Unknown fact references are never part of the GM handoff; the engine must not be primed with secrets the NPC has not learned.
+      delete npcForHandoff['unaware_'+'fact_refs'];
+      return {...npcForHandoff,
         profile:{...profile,summary:compactText(summary,agendaMax>=150?220:160),details:compactText(details,profileDetailsMax),status:compactText(status,70),quotes:quotes.slice(0,agendaMax>=150?1:0).map(q=>compactText(q,agendaMax>=150?150:0))},
         // Verified active GM-memory facts are high-priority knowledge, not expendable profile detail.
         // Preserve every fact verbatim in all budget modes; compact secondary profile fields instead.
         current_state:{...current,status:compactText(current.status||'',agendaMax>=150?120:90),location:compactText(current.location||'',75),legacy_atlas_status:'',facts:currentFacts.map(x=>typeof x==='string'?x:(x&&typeof x==='object'?{...x}:String(x||''))).filter(x=>typeof x==='string'?!!x.trim():!!(x.text||x.fact||x.summary))},
-        private_agenda:compactText(npc.private_agenda||'',agendaMax),known_fact_refs:known.slice(0,refsMax),unaware_fact_refs:unaware.slice(0,refsMax),
-        context_omissions:{known_fact_refs:Math.max(0,known.length-refsMax),unaware_fact_refs:Math.max(0,unaware.length-refsMax),agenda_compacted:String(npc.private_agenda||'').length>agendaMax,
+        private_agenda:compactText(npc.private_agenda||'',agendaMax),known_fact_refs:known.slice(0,refsMax),
+        context_omissions:{known_fact_refs:Math.max(0,known.length-refsMax),agenda_compacted:String(npc.private_agenda||'').length>agendaMax,
           profile_details_compacted:details.length>profileDetailsMax,profile_quotes_omitted:Math.max(0,quotes.length-(agendaMax>=150?1:0)),current_facts_omitted:0}};
     });
     return copy;
@@ -9730,11 +9734,11 @@ DİĞER: spell_ops ve engine_events.combat/map boş; zarları tekrarlama. Her ya
       const current=npc.current_state&&typeof npc.current_state==='object'?npc.current_state:{};
       const currentFacts=Array.isArray(current.facts)?current.facts:[];
       // Active learned facts are emitted before profile/context text and are never sliced.
-      if(currentFacts.length)lines.push(`NPC AKTİF HAFIZASINDAKİ DOĞRULANMIŞ BİLGİLER (${currentFacts.length} kayıt; tamamı korunur):`);
+      if(currentFacts.length)lines.push(`ANLATI DAYANAKLARI (GM iç tutarlılık notu; oyuncuya listeleme):`);
       for(let i=0;i<currentFacts.length;i++){
         const fact=currentFacts[i];
         const factText=typeof fact==='string'?fact:(fact&&typeof fact==='object'?String(fact.text||fact.fact||fact.summary||''):'');
-        if(factText.trim())lines.push(`NPC ÖĞRENİLMİŞ BİLGİ ${i+1}/${currentFacts.length}: ${factText.trim()}`);
+        if(factText.trim())lines.push(`Hafıza kaydı: ${factText.trim()}`);
       }
       if(current.status)lines.push(`NPC GÜNCEL HAFIZA DURUMU ${compactText(current.status,180)}`);
       if(Number(current.updated_turn)>0)lines.push(`NPC HAFIZA GÜNCELLEME TURU ${Number(current.updated_turn)}`);
@@ -9771,16 +9775,13 @@ DİĞER: spell_ops ve engine_events.combat/map boş; zarları tekrarlama. Her ya
       for(const [label,value] of traits){const text=profileText(value);if(text)lines.push(`${label} ${compactText(text,180)}`);}
       const quotes=Array.isArray(profile.quotes)?profile.quotes:(Array.isArray(mp.quotes)?mp.quotes:[]);
       if(quotes.length)lines.push(`KONUŞMA ÖRNEĞİ ${compactText(quotes[0],150)}`);
-      if(npc.private_agenda)lines.push(`GİZLİ_GÜNDEM ${compactText(npc.private_agenda,260)}`);
-      if(Array.isArray(npc.known_fact_refs)&&npc.known_fact_refs.length)lines.push(`BİLDİKLERİ ${npc.known_fact_refs.slice(0,16).join(',')}`);
-      if(Array.isArray(npc.unaware_fact_refs)&&npc.unaware_fact_refs.length)lines.push(`BİLMEDİKLERİ ${npc.unaware_fact_refs.slice(0,16).join(',')}`);
+      if(npc.private_agenda)lines.push(`GM ARKA PLAN GÜDÜSÜ (yalnız davranış/karar tutarlılığı için): ${compactText(npc.private_agenda,260)}`);
       for(const rel of (Array.isArray(npc.relationships)?npc.relationships:[])){
         lines.push(`İLİŞKİ ${playerNames.get(String(rel.player_id))||rel.player_id} güven=${Number(rel.trust)||0} romantizm=${Number(rel.romance)||0} kıskançlık=${Number(rel.jealousy)||0}`);
       }
     }
-    if(context.context_limits?.knowledge_scope)lines.push(`SUNUCU_BİLGİ_DOĞRULAMASI ${context.context_limits.knowledge_scope}`);
-    lines.push('HAFIZA ÖNCELİĞİ: NPC AKTİF HAFIZASINDAKİ DOĞRULANMIŞ BİLGİLER başlığı altındaki tüm kayıtlar güncel GM hafızasından gelir; hiçbirini atlama veya eski Külliyat metniyle geçersiz sayma. Külliyat yalnızca kalıcı kimlik/kişilik içindir. Eski Külliyat summary/details içindeki tanışma, isim bilme veya geçmiş bilgisi iddialarını gerçek kabul etme. Daha sonraki açık ve tarihli olay kanıtı varsa eski geçici notu geçersiz kılar.');
-    lines.push('BİLGİ SINIRI: NPC yalnızca gerçekten duyduğu/gördüğü bilgileri bilir. Bu bölümdeki aktif hafıza kayıtlarını bildiği bilgi olarak kullan; BİLMEDİKLERİ veya gizli gündemleri açıklama. Sahne seçimi tek başına işitme/görme kanıtı değildir.');
+    lines.push('GM İÇ TUTARLILIK: Anlatı dayanakları yalnızca karakterin davranış ve cevaplarının tutarlı kalması içindir; diyalog konusu değildir. Külliyat kalıcı kimlik/kişilik içindir. Eski Külliyat summary/details içindeki tanışma, isim bilme veya geçici geçmiş iddialarını gerçek kabul etme; daha sonraki açık ve tarihli olay kanıtı önceliklidir.');
+    lines.push('ANLATI DENETİMİ: Bu iç kayıtlar yalnızca sahne tutarlılığını korumak içindir. Bilgiyi açıklama yükümlülüğü gibi ele alma; NPC yanıtlarını kişiliği, amacı ve konuşmanın akışı belirlesin. Gereksiz açıklama, mazeret veya güvence cümleleri üretme.');
     return lines.join('\n');
   }
   function compactNarrativeContextUltraV1(context){
@@ -9811,11 +9812,9 @@ DİĞER: spell_ops ve engine_events.combat/map boş; zarları tekrarlama. Her ya
         },
         private_agenda:compactText(npc.private_agenda||'',55),
         known_fact_refs:(Array.isArray(npc.known_fact_refs)?npc.known_fact_refs:[]).slice(0,2),
-        unaware_fact_refs:(Array.isArray(npc.unaware_fact_refs)?npc.unaware_fact_refs:[]).slice(0,2),
         relationships
       };
     });
-    copy.context_limits={knowledge_scope:'NPC yalnızca duyduğu/gördüğü bilgiyi bilir; sahne seçimi tek başına işitme/görme kanıtı değildir.'};
     return copy;
   }
   function compactArchiveSectionV1(text,maxRecords=3,maxLine=245){
@@ -10457,10 +10456,10 @@ DİĞER: spell_ops ve engine_events.combat/map boş; zarları tekrarlama. Her ya
       latest_gm_narrative:compactText(latestGM?.content||'',900),
       atlas_index:getAtlasEntries().filter(x=>x.kind!=='player').slice(0,10).map(x=>({key:x.key,kind:x.kind,name:compactText(x.name||'',70),summary:compactText(x.summary||'',64)})),
       latest_journal_chapter:(()=>{const chapter=getLatestCuratedJournalChapter();const entries=getRecentJournalHighlights(3,10);return chapter?{key:chapter.key,title:chapter.title,latestTurn:chapter.latestTurn,entries:entries.map(entry=>({turn:entry.turn_no,title:compactText(entry.title||'',64),kind:entry.event_type||entry.kind||'other',summary:compactText(entry.summary||'',135)}))}:null;})(),
-      narrative_context:narrativeContext||{session:{q_streak:0,tension:0,active_hooks:[],resolved_hooks:[]},npc_context:[]},
+      narrative_context:narrativeContext?compactNarrativeContextV1(narrativeContext,260,8):{session:{q_streak:0,tension:0,active_hooks:[],resolved_hooks:[]},npc_context:[]},
       gm_instructions:String.raw`Sen bu kampanyanın Oyun Yöneticisisin. Bu GM_START_V4 paketi önceki konuşmanın resmî devir noktasıdır. memory_snapshot kompakt dizi şemasındadır: NPC kaydı [id,ad,durum,konum,özet]; görev kaydı [id,başlık,kapsam,durum,sahip/katılımcı,veren,hedef,açıklama,aktif aşama,aşamalar,ödül]; ipucu [id,başlık,durum,özet,kaynak]; karar [id,başlık,durum,karar]; açık konu [id,başlık,durum,özet]. Kampanya ve sahne üst alanlardadır. Aktarımın sonundaki HAFIZA BAĞLAMI ilgili aktif kayıtları ve geçmiş arşiv eşleşmelerini tamamlar; tam hafıza sunucuda korunur. Oyuncuların kişisel görünüş metinleri ve karakter geçmişleri bu pakette bilerek bulunmaz; bunlar sunucudaki karakter kayıtlarında kalır. Görünüş veya geçmiş isteme, tahmin etme ya da memory_patch.character_facts içine kopyalama. Oyuncuların sayısal mekanikleri ve kurala etkili yeterlilikleri mechanics alanında bulunur. Eşya listesi bu başlangıç paketinde gönderilmez; ilk normal GM_UPDATE_V4 aktarımındaki sunucu envanter başlangıç olayı ile bir kez gelir. Bundan sonra yalnızca yeni envanter değişiklik olaylarını kullan. Yeni bir anlatı turu başlatma ve oyuncu adına karar verme; yalnızca bağlamı aldığını kısa şekilde onayla ve uygulamadan gelecek GM_UPDATE_V4 aktarımını bekle.
 
-Kampanya ve sahne devamlılığını koru. Önceki sohbeti veya bu pakette olmayan olayları varsayma. D&D 5e 2014 kurallarını uygula; tüm oyuncuya dönük metinler Türkçe olsun. Her oyuncunun hamlesini ve serbest konuşmasını ayrı değerlendir; önemli NPC ve mekânları Külliyat'a, önemli gelişmeleri Günlük'e kaydet. Kişisel görevleri yalnızca sahibine, ortak görevleri yalnızca gerçek katılımcılarına bağla. Savaşın tek otoritesi memory.combat'tır; savaş başlangıcı, inisiyatif ve tur yönetimi GM'dedir. Kayıtlı zarları tekrarlama. Kontrol noktası bekliyorsa ilk GM_UPDATE_V4 yanıtında checkpoint_ack alanına checkpoint_id değerini aynen koy. Bu başlangıç paketinden sonra normal V4 aktarımını bekle.
+Kampanya ve sahne devamlılığını koru. Önceki sohbeti veya bu pakette olmayan olayları varsayma. NPC hafızası ve özel gündem kayıtlarını yalnızca GM iç tutarlılık verisi olarak kullan; karakterlere bu kayıtları açıklatmak veya bilgi denetimini konuşma konusu yaptırmak zorunda değilsin. Diyalogları NPC'nin kişiliğine, amacına ve konuşmanın akışına uygun doğal Türkçeyle kur. D&D 5e 2014 kurallarını uygula; tüm oyuncuya dönük metinler Türkçe olsun. Her oyuncunun hamlesini ve serbest konuşmasını ayrı değerlendir; önemli NPC ve mekânları Külliyat'a, önemli gelişmeleri Günlük'e kaydet. Kişisel görevleri yalnızca sahibine, ortak görevleri yalnızca gerçek katılımcılarına bağla. Savaşın tek otoritesi memory.combat'tır; savaş başlangıcı, inisiyatif ve tur yönetimi GM'dedir. Kayıtlı zarları tekrarlama. Kontrol noktası bekliyorsa ilk GM_UPDATE_V4 yanıtında checkpoint_ack alanına checkpoint_id değerini aynen koy. Bu başlangıç paketinden sonra normal V4 aktarımını bekle.
 
 ${GM_NARRATIVE_DIRECTOR_V1_1_1}`
     };
@@ -10473,6 +10472,7 @@ ${GM_NARRATIVE_DIRECTOR_V1_1_1}`
   let cachedNarrativeContextKeyV1='';
   let cachedGMArchiveContextV1='';
   let cachedGMArchiveContextKeyV1='';
+  let suppressGMArchiveForNextPacketV1=false;
   let pendingGMTransferPartsV1=[];
   let pendingGMTransferPartIndexV1=0;
   let pendingGMTransferContextKeyV1='';
@@ -10706,6 +10706,30 @@ DİĞER: spell_ops ve engine_events.combat/map boş. Zarları tekrarlama; yeni z
     }
     return lines.length?'GEÇMİŞ SAHNE KAYITLARI — Tarihsel kanıt; aktif görev/durum değildir. Kayıtları tur sırasına göre değerlendir. Daha sonraki açık olay, önceki geçici “tanımıyor/bilmiyor/ilk karşılaşma” notunu geçersiz kılar; yalnızca doğrudan kanıtlanan bilgiyi çıkar.\n'+lines.join('\n'):'';
   }
+  async function copyGMStartPacketBlindTest(){
+    try{
+      const narrativeContext=await fetchNarrativeContextV1();
+      if(!narrativeContext||typeof narrativeContext!=='object'||!Array.isArray(narrativeContext.npc_context))throw new Error('Sunucu anlatı bağlamı beklenen biçimde dönmedi; kör test paketi kopyalanmadı.');
+      const expectedNpcIds=narrativeSceneNpcIdsV1(normalizeGmMemory(requireCurrentGmMemory(snapshot?.room)));
+      const receivedNpcIds=new Set(narrativeContext.npc_context.map(x=>String(x?.npc_id||'')));
+      const missingNpcIds=expectedNpcIds.filter(id=>!receivedNpcIds.has(id));
+      if(missingNpcIds.length)throw new Error(`Sunucu sahne NPC bağlamı eksik döndü: ${missingNpcIds.join(', ')}. Kör test paketi kopyalanmadı.`);
+      cachedNarrativeContextV1=narrativeContext;
+      cachedNarrativeContextKeyV1=narrativeContextCacheKeyV1();
+      suppressGMArchiveForNextPacketV1=true;
+      pendingGMTransferPartsV1=[];pendingGMTransferPartIndexV1=0;pendingGMTransferContextKeyV1='';
+      cachedGMArchiveContextV1='';
+      cachedGMArchiveContextKeyV1=narrativeContextCacheKeyV1();
+      const payload=buildGMStartPacket(narrativeContext);
+      // A clean conversation gets the live campaign state, but no prior GM wording.
+      payload.latest_gm_narrative='';
+      payload.latest_journal_chapter=null;
+      payload.atlas_index=(payload.atlas_index||[]).filter(x=>x.kind==='npc'||x.kind==='place');
+      const fitted=fitGMStartPacketBudgetV1(payload,'');
+      await copyText(fitted.text);
+      toast(`Kör NPC testi için temiz başlangıç paketi kopyalandı · ${fitted.charCount.toLocaleString('tr-TR')}/9.000 karakter · eski GM anlatısı/arşivi yok`);
+    }catch(err){toast(err.message||'Kör NPC test paketi oluşturulamadı.');}
+  }
   async function copyGMStartPacket(){
     try{
       const narrativeContext=await fetchNarrativeContextV1();
@@ -10741,6 +10765,7 @@ DİĞER: spell_ops ve engine_events.combat/map boş. Zarları tekrarlama; yeni z
           const ok=await copyText(pendingGMTransferPartsV1[index],`Aktarım ${index+1}/${count} kopyalandı. Önce bunu ChatGPT'ye gönder; sonra sıradaki bölümü kopyala.`);
           if(ok){
             pendingGMTransferPartIndexV1=index+1;
+            if(index+1===count&&suppressGMArchiveForNextPacketV1)suppressGMArchiveForNextPacketV1=false;
             const field=$('#packetText');if(field)field.value=pendingGMTransferPartsV1[index];
             const help=field?.parentElement?.querySelector('.gm-protocol-help');
             if(help)help.textContent=`Kayıpsız aktarım · bölüm ${index+1}/${count} kopyalandı · önce bu mesajı aynı ChatGPT konuşmasına gönder, ardından düğmeye yeniden bas.`;
@@ -10760,8 +10785,9 @@ DİĞER: spell_ops ve engine_events.combat/map boş. Zarları tekrarlama; yeni z
       const missingNpcIds=expectedNpcIds.filter(id=>!receivedNpcIds.has(id));
       if(missingNpcIds.length)throw new Error(`Sunucu sahne NPC bağlamı eksik döndü: ${missingNpcIds.join(', ')}. Aktarım kopyalanmadı.`);
       cachedNarrativeContextV1=narrativeContext;cachedNarrativeContextKeyV1=narrativeContextCacheKeyV1();
-      const [memoryHits,storyHits]=await Promise.all([searchGMArchiveV4(4),searchGMStoryArchiveV1(8)]);
-      const archive=[formatGMArchiveContextV4(memoryHits),formatGMStoryArchiveContextV1(storyHits)].filter(Boolean).join('\n\n');
+      const suppressArchive=suppressGMArchiveForNextPacketV1;
+      const [memoryHits,storyHits]=suppressArchive?[[],[]]:await Promise.all([searchGMArchiveV4(4),searchGMStoryArchiveV1(8)]);
+      const archive=suppressArchive?'':[formatGMArchiveContextV4(memoryHits),formatGMStoryArchiveContextV1(storyHits)].filter(Boolean).join('\n\n');
       cachedGMArchiveContextV1=archive;cachedGMArchiveContextKeyV1=narrativeContextCacheKeyV1();
       const sections=buildPacketSectionsWithCachedContextV1(pendingV4InventoryBatch);
       const fitted=fitGMUpdatePacketBudgetV1(sections);
@@ -10780,6 +10806,7 @@ DİĞER: spell_ops ve engine_events.combat/map boş. Zarları tekrarlama; yeni z
         return;
       }
       pendingGMTransferPartsV1=[];pendingGMTransferPartIndexV1=0;pendingGMTransferContextKeyV1='';
+      if(suppressArchive)suppressGMArchiveForNextPacketV1=false;
       if(field)field.value=fitted.text;
       if(help)help.textContent=`${fitted.charCount.toLocaleString('tr-TR')}/9.000 karakter · NPC hafızası ${narrativeContext.npc_context.length} kişi · geçmiş kayıt ${archive?'eklendi':'eşleşme yok'} · hafıza revizyonu ${normalizeGmMemory(requireCurrentGmMemory(snapshot?.room)).revision} · envanter olayları ${pendingV4InventoryBatch.events.length}${fitted.warnings.length?' · sıkıştırma: '+fitted.warnings.join('; '):''}`;
       if(button)button.textContent='Kısa V4 aktarımını kopyala';
