@@ -1,0 +1,1287 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gm-masasi.invalid/schemas/access-feature.schema.1.1.0.proposal.json",
+  "title": "GM Masası Feature Access Registry Schema 1.1.0 Proposal",
+  "description": "Design-only, additive access-feature contract for D&D 5e (2014). Not approved for canonical access records or migrations.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "ruleset",
+    "proposal_status",
+    "catalogue_scope",
+    "features"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.1.0-proposal"
+    },
+    "ruleset": {
+      "const": "D&D 5e 2014"
+    },
+    "proposal_status": {
+      "const": "design_only_not_canonical"
+    },
+    "catalogue_scope": {
+      "$ref": "#/$defs/catalogueScope"
+    },
+    "features": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/feature"
+      }
+    }
+  },
+  "$defs": {
+    "classId": {
+      "enum": [
+        "Barbarian",
+        "Bard",
+        "Cleric",
+        "Druid",
+        "Fighter",
+        "Monk",
+        "Paladin",
+        "Ranger",
+        "Rogue",
+        "Sorcerer",
+        "Warlock",
+        "Wizard",
+        "Artificer"
+      ]
+    },
+    "ability": {
+      "enum": [
+        "Strength",
+        "Dexterity",
+        "Constitution",
+        "Intelligence",
+        "Wisdom",
+        "Charisma"
+      ]
+    },
+    "school": {
+      "enum": [
+        "abjuration",
+        "conjuration",
+        "divination",
+        "enchantment",
+        "evocation",
+        "illusion",
+        "necromancy",
+        "transmutation"
+      ]
+    },
+    "catalogueScope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "spell_levels",
+        "spell_sources",
+        "supported_class_ids",
+        "class_scope_exceptions"
+      ],
+      "properties": {
+        "spell_levels": {
+          "type": "array",
+          "uniqueItems": true,
+          "minItems": 1,
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9
+          }
+        },
+        "spell_sources": {
+          "type": "array",
+          "uniqueItems": true,
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "supported_class_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/classId"
+          }
+        },
+        "class_scope_exceptions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "class_id",
+              "status",
+              "source_id",
+              "reason"
+            ],
+            "properties": {
+              "class_id": {
+                "$ref": "#/$defs/classId"
+              },
+              "status": {
+                "enum": [
+                  "outside_srd_5_1",
+                  "unresolved"
+                ]
+              },
+              "source_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "sourceRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id",
+        "book",
+        "page",
+        "url",
+        "source_version",
+        "role",
+        "content_scope",
+        "scope_rationale"
+      ],
+      "properties": {
+        "source_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:_[a-z0-9]+)*$"
+        },
+        "book": {
+          "type": "string",
+          "minLength": 1
+        },
+        "page": {
+          "type": [
+            "integer",
+            "string"
+          ],
+          "minLength": 1,
+          "minimum": 1
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "source_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "role": {
+          "enum": [
+            "primary_rule",
+            "rules_clarification",
+            "errata"
+          ]
+        },
+        "content_scope": {
+          "enum": [
+            "srd_5_1_cc_by_4_0",
+            "official_source_reference_only",
+            "outside_srd_5_1",
+            "official_rules_clarification",
+            "unresolved"
+          ]
+        },
+        "scope_rationale": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "owner": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scope",
+        "class_id",
+        "subclass_id",
+        "race_id"
+      ],
+      "properties": {
+        "scope": {
+          "enum": [
+            "class",
+            "subclass",
+            "race",
+            "feature"
+          ]
+        },
+        "class_id": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/classId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "subclass_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "race_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "const": "class"
+              }
+            },
+            "required": [
+              "scope"
+            ]
+          },
+          "then": {
+            "properties": {
+              "class_id": {
+                "$ref": "#/$defs/classId"
+              },
+              "subclass_id": {
+                "type": "null"
+              },
+              "race_id": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "const": "subclass"
+              }
+            },
+            "required": [
+              "scope"
+            ]
+          },
+          "then": {
+            "properties": {
+              "class_id": {
+                "$ref": "#/$defs/classId"
+              },
+              "subclass_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "race_id": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "const": "race"
+              }
+            },
+            "required": [
+              "scope"
+            ]
+          },
+          "then": {
+            "properties": {
+              "class_id": {
+                "type": "null"
+              },
+              "subclass_id": {
+                "type": "null"
+              },
+              "race_id": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "const": "feature"
+              }
+            },
+            "required": [
+              "scope"
+            ]
+          },
+          "then": {
+            "properties": {
+              "class_id": {
+                "type": "null"
+              },
+              "subclass_id": {
+                "type": "null"
+              },
+              "race_id": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "trigger": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "class_id",
+        "level",
+        "feat_id"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "class_level",
+            "character_level",
+            "character_creation",
+            "feat_selection"
+          ]
+        },
+        "class_id": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/classId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "level": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "feat_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "class_level"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "class_id": {
+                "$ref": "#/$defs/classId"
+              },
+              "level": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 20
+              },
+              "feat_id": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "character_level"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "class_id": {
+                "type": "null"
+              },
+              "level": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 20
+              },
+              "feat_id": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "character_creation"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "class_id": {
+                "type": "null"
+              },
+              "level": {
+                "type": "null"
+              },
+              "feat_id": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "feat_selection"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "class_id": {
+                "type": "null"
+              },
+              "level": {
+                "type": "null"
+              },
+              "feat_id": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "eligibleLists": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "class_ids",
+        "binding"
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "specific_class_lists",
+            "any_class_list"
+          ]
+        },
+        "class_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/classId"
+          }
+        },
+        "binding": {
+          "enum": [
+            "same_selected_list_for_all_choices",
+            "independent_list_per_choice"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "const": "specific_class_lists"
+              }
+            },
+            "required": [
+              "mode"
+            ]
+          },
+          "then": {
+            "properties": {
+              "class_ids": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "const": "any_class_list"
+              }
+            },
+            "required": [
+              "mode"
+            ]
+          },
+          "then": {
+            "properties": {
+              "class_ids": {
+                "maxItems": 0
+              },
+              "binding": {
+                "const": "independent_list_per_choice"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "casting": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "use_limit",
+        "recharge",
+        "cast_at_level",
+        "slot_casting_allowed"
+      ],
+      "properties": {
+        "use_limit": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "count",
+                "scope"
+              ],
+              "properties": {
+                "count": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "scope": {
+                  "enum": [
+                    "per_spell",
+                    "shared_feature_pool"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "recharge": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "pool"
+              ],
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "short_rest",
+                    "long_rest",
+                    "short_or_long_rest",
+                    "dawn",
+                    "unresolved"
+                  ]
+                },
+                "pool": {
+                  "enum": [
+                    "per_spell",
+                    "shared_feature_pool"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "cast_at_level": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "slot_casting_allowed": {
+          "type": "boolean"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "use_limit": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "use_limit"
+            ]
+          },
+          "then": {
+            "properties": {
+              "recharge": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "use_limit": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "use_limit"
+            ]
+          },
+          "then": {
+            "properties": {
+              "recharge": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "selectionGroup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "group_id",
+        "count",
+        "eligible_lists",
+        "spell_level_filter",
+        "filters",
+        "casting"
+      ],
+      "properties": {
+        "group_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:_[a-z0-9]+)*$"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "eligible_lists": {
+          "$ref": "#/$defs/eligibleLists"
+        },
+        "spell_level_filter": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "minimum",
+            "maximum"
+          ],
+          "properties": {
+            "minimum": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9
+            },
+            "maximum": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9
+            }
+          }
+        },
+        "filters": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "allowed_schools",
+            "requires_ritual_tag",
+            "requires_attack_roll"
+          ],
+          "properties": {
+            "allowed_schools": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/$defs/school"
+              }
+            },
+            "requires_ritual_tag": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "requires_attack_roll": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          }
+        },
+        "casting": {
+          "$ref": "#/$defs/casting"
+        }
+      }
+    },
+    "access": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "behaviors",
+        "accounting",
+        "class_list_expansion"
+      ],
+      "properties": {
+        "behaviors": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "class_list_expansion",
+              "always_prepared",
+              "additional_known_spell",
+              "learned_spell",
+              "innate_casting",
+              "ritual_book_entry"
+            ]
+          }
+        },
+        "accounting": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "counts_toward_known_limit",
+            "counts_toward_prepared_limit",
+            "ritual_only"
+          ],
+          "properties": {
+            "counts_toward_known_limit": {
+              "type": "boolean"
+            },
+            "counts_toward_prepared_limit": {
+              "type": "boolean"
+            },
+            "ritual_only": {
+              "type": "boolean"
+            }
+          }
+        },
+        "class_list_expansion": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "class_id",
+                "automatically_learned",
+                "automatically_prepared"
+              ],
+              "properties": {
+                "class_id": {
+                  "$ref": "#/$defs/classId"
+                },
+                "automatically_learned": {
+                  "const": false
+                },
+                "automatically_prepared": {
+                  "const": false
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "spellClassIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "class_id",
+        "unresolved_reason"
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "selected_source_list",
+            "owner_class",
+            "explicit_class",
+            "unresolved",
+            "not_applicable"
+          ]
+        },
+        "class_id": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/classId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unresolved_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "const": "unresolved"
+              }
+            },
+            "required": [
+              "mode"
+            ]
+          },
+          "then": {
+            "properties": {
+              "class_id": {
+                "type": "null"
+              },
+              "unresolved_reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "enum": [
+                  "not_applicable"
+                ]
+              }
+            },
+            "required": [
+              "mode"
+            ]
+          },
+          "then": {
+            "properties": {
+              "class_id": {
+                "type": "null"
+              },
+              "unresolved_reason": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "enum": [
+                  "selected_source_list",
+                  "owner_class",
+                  "explicit_class"
+                ]
+              }
+            },
+            "required": [
+              "mode"
+            ]
+          },
+          "then": {
+            "properties": {
+              "class_id": {
+                "$ref": "#/$defs/classId"
+              },
+              "unresolved_reason": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "castingAbility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "ability"
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "fixed",
+            "owner_class_spellcasting",
+            "selected_list_class_spellcasting",
+            "unresolved",
+            "not_applicable"
+          ]
+        },
+        "ability": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ability"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "const": "fixed"
+              }
+            },
+            "required": [
+              "mode"
+            ]
+          },
+          "then": {
+            "properties": {
+              "ability": {
+                "$ref": "#/$defs/ability"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "enum": [
+                  "owner_class_spellcasting",
+                  "selected_list_class_spellcasting",
+                  "unresolved",
+                  "not_applicable"
+                ]
+              }
+            },
+            "required": [
+              "mode"
+            ]
+          },
+          "then": {
+            "properties": {
+              "ability": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "feature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "feature_id",
+        "name",
+        "owner",
+        "acquisition",
+        "availability_trigger",
+        "selection_total",
+        "selection_groups",
+        "fixed_spell_ids",
+        "access",
+        "spell_class_identity",
+        "casting_ability",
+        "casting",
+        "sources",
+        "notes"
+      ],
+      "properties": {
+        "feature_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:[._][a-z0-9]+)*$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "owner": {
+          "$ref": "#/$defs/owner"
+        },
+        "acquisition": {
+          "$ref": "#/$defs/trigger"
+        },
+        "availability_trigger": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/trigger"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "selection_total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "selection_groups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/selectionGroup"
+          }
+        },
+        "fixed_spell_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:_[a-z0-9]+)*$"
+          }
+        },
+        "access": {
+          "$ref": "#/$defs/access"
+        },
+        "spell_class_identity": {
+          "$ref": "#/$defs/spellClassIdentity"
+        },
+        "casting_ability": {
+          "$ref": "#/$defs/castingAbility"
+        },
+        "casting": {
+          "$ref": "#/$defs/casting"
+        },
+        "sources": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/sourceRef"
+          }
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "access": {
+                "properties": {
+                  "behaviors": {
+                    "contains": {
+                      "const": "class_list_expansion"
+                    }
+                  }
+                }
+              }
+            },
+            "required": [
+              "access"
+            ]
+          },
+          "then": {
+            "properties": {
+              "access": {
+                "properties": {
+                  "class_list_expansion": {
+                    "type": "object"
+                  },
+                  "accounting": {
+                    "properties": {
+                      "counts_toward_known_limit": {
+                        "const": false
+                      },
+                      "counts_toward_prepared_limit": {
+                        "const": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "access": {
+                "properties": {
+                  "class_list_expansion": {
+                    "type": "null"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "access": {
+                "properties": {
+                  "behaviors": {
+                    "contains": {
+                      "const": "always_prepared"
+                    }
+                  }
+                }
+              }
+            },
+            "required": [
+              "access"
+            ]
+          },
+          "then": {
+            "properties": {
+              "access": {
+                "properties": {
+                  "accounting": {
+                    "properties": {
+                      "counts_toward_prepared_limit": {
+                        "const": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "access": {
+                "properties": {
+                  "behaviors": {
+                    "contains": {
+                      "const": "additional_known_spell"
+                    }
+                  }
+                }
+              }
+            },
+            "required": [
+              "access"
+            ]
+          },
+          "then": {
+            "properties": {
+              "access": {
+                "properties": {
+                  "accounting": {
+                    "properties": {
+                      "counts_toward_known_limit": {
+                        "const": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "access": {
+                "properties": {
+                  "behaviors": {
+                    "contains": {
+                      "const": "ritual_book_entry"
+                    }
+                  }
+                }
+              }
+            },
+            "required": [
+              "access"
+            ]
+          },
+          "then": {
+            "properties": {
+              "access": {
+                "properties": {
+                  "accounting": {
+                    "properties": {
+                      "ritual_only": {
+                        "const": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}
