@@ -418,7 +418,7 @@
         "use_limit": null,
         "recharge": null,
         "cast_at_level": null,
-        "slot_casting_allowed": false
+        "slot_casting_allowed": null
       },
       "sources": [
         {
@@ -669,7 +669,7 @@
           "pool": "per_spell"
         },
         "cast_at_level": 2,
-        "slot_casting_allowed": false
+        "slot_casting_allowed": null
       },
       "sources": [
         {
@@ -743,7 +743,7 @@
           "pool": "per_spell"
         },
         "cast_at_level": null,
-        "slot_casting_allowed": false
+        "slot_casting_allowed": null
       },
       "sources": [
         {
