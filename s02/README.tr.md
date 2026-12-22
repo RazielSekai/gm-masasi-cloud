@@ -9,9 +9,10 @@ yalnızca localhost üzerinden sunun. Anonim Auth açık olmalıdır.
 ## Dosyalar
 
 - `GM_Masasi_A16_35_0_S02.html` bağımsız uygulama
-- İlk S-02 kimlik migration'ı ve takip eden onay/makbuz migration'ı
+- S-02 kimlik, onay/makbuz ve oyuncu görünürlük migration'ları
 - `rpc-inventory.md` kaynak çağrı envanteri
-- `fixture.sql`, `tests_v2.sql`, `concurrency.cjs`, `auth-browser.cjs` izole testler
+- `fixture.sql`, `tests_v2.sql`, `tests_visibility_v1.sql`, `concurrency.cjs`, `auth-browser.cjs` izole testler
+- `VISIBILITY_CONTRACT.md` oyuncu görünürlük kuralları ve eski kayıt politikası
 - `.github/workflows/s02-ci.yml` izole PostgreSQL ve yerel Supabase testleri
 
 ## Akış
@@ -29,6 +30,10 @@ Anahtarı vermeden önce oyuncunun kimliğini doğrulayın.
 
 CI testleri sentetik şema üzerinde çalışır. Bu şema üretim şemasının tam kopyası
 değildir. S-01 ve V4 uyumluluğu gerçek şemanın izole kopyasında ayrıca sınanmalıdır.
+Oyuncu görünürlük katmanı Külliyat/günlük kayıtlarını yayınlanana kadar gizler;
+GM'nin ayrı bir public_world_state özeti yayımlaması gerekir. Bu migration'ın
+GM yayınlama RPC'leri vardır, ancak mevcut A16.35.0 panelinde tam yayınlama UI'si
+yoktur. Bu nedenle oyuncu görünürlük UX'i henüz son kabulden geçmemiştir.
 Serbest zar yalnızca serbest ekranında açıktır. Eski mekanik zar çağrılarının
 bir kısmı güvenli izin akışına bağlanana kadar açık hata verir. Bu yolların
 tam geçişi ve gerçek oyun senaryoları henüz doğrulanmadı. Eski test/tanı
