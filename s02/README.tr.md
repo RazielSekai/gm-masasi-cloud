@@ -1,47 +1,41 @@
-# S-02 kurulum ve geri dönüş
+# S-02 · A16.35.0 geçişi
 
-Bu değişiklik canlı veritabanına uygulanmamıştır. Önce yerel Supabase üzerinde
-doğrulayın. Supabase Auth ayarlarında anonim oturum açmayı etkinleştirin.
-Anonim oturum tarayıcı depolamasında korunur. Depolama silinirse GM üzerinden
-tek kullanımlık taşıma gerekir. Yeni kullanıcıya mevcut üye kimliğini vermeyin.
+Bu dal canlı Supabase'e uygulanmadı. Önce izole ortamda doğrulayın.
+HTML bağımsız dosya olarak açılır. Supabase URL ve yalnızca publishable
+anahtarı uygulamanın bağlantı ayarlarına girilir. Varsayılan canlı bağlantı
+bilgileri dağıtılan dosyadan çıkarıldı. Tarayıcı depolaması engelliyse dosyayı
+yalnızca localhost üzerinden sunun. Anonim Auth açık olmalıdır.
 
-## Kurulum
+## Dosyalar
 
-1. Yerel Supabase projesine mevcut şemayı ve S-01 altyapısını yükleyin.
-2. S-02 migration dosyasını yalnızca yerel ortamda çalıştırın.
-3. HTML prototipini ve `s02/client.js` dosyasını birlikte sunun. İstemci
-   Supabase v2 kullanır. Anonim oturum açma başarısızsa işlem durur.
-4. Eski oyuncular için GM, `s02_issue_claim` ile üyeye özel kısa ömürlü
-   anahtar üretir. Kimlik dışarıdan doğrulandıktan sonra oyuncu
-   `s02_claim` çağrısını kendi oturumuyla yapar. Ortak davet anahtarı taşıma
-   yetkisi vermez.
-5. GM, karakteri kontrol ederek `s02_approve_sheet` ile beceri derecelerini
-   onaylar. Dereceler 0, 1 veya 2 olur. Karakter değişince yeniden onay gerekir.
-   Onaylı kopya zar hesabında kullanılır. GM beceri ve yetenek eşleşmesini
-   2014 kurallarına göre seçer.
-6. GM `s02_permit` ile hamle UUID'si, üye, yetenek, isteğe bağlı beceri ve
-   avantaj durumu için izin üretir. Oyuncu izin kimliğini kullanır. Makbuz
-   yalnızca aynı üye, oda, hamle ve tur için bir kez tüketilir.
+- `GM_Masasi_A16_35_0_S02.html` bağımsız uygulama
+- İlk S-02 kimlik migration'ı ve takip eden onay/makbuz migration'ı
+- `rpc-inventory.md` kaynak çağrı envanteri
+- `fixture.sql`, `tests_v2.sql`, `concurrency.cjs`, `auth-browser.cjs` izole testler
+- `.github/workflows/s02-ci.yml` izole PostgreSQL ve yerel Supabase testleri
 
-## Geçiş
+## Akış
 
-Eski dnd RPC'leri ve doğrudan tablo erişimi kapatılır. Eski istemciler
-yazma yapamaz. GM RPC'leri kendi anahtarlarını doğrulamaya devam eder.
-Önce yeni istemciyi ve taşıma akışını hazırlayın. GM onayı ve izin üretimi
-şimdilik RPC üzerinden yapılır. Serbest zar ve hızlı istatistik ekranları
-bu sürümde yeni mekanik akışa bağlanmamıştır.
+S-02 panelinde GM üye kimliğini girip karakteri inceler. İncelenen sürüm
+değişirse onay reddedilir. GM beceri derecelerini 0, 1 veya 2 olarak girer.
+GM hamle metni, yetenek, beceri ve avantaj durumuyla izin üretir.
+Oyuncu aynı metin ve izinle zar atar. Tekrar istek aynı makbuzu döndürür.
+Makbuz yalnızca aynı oyuncu, oda, tur, hamle ve karakter sürümünde tüketilir.
+Kayıp yanıt için oyuncu kendi zarlarını getirip aynı izinle tekrar deneyebilir.
+Eski üyelikler GM'nin ürettiği tek kullanımlık taşıma anahtarıyla taşınır.
+Anahtarı vermeden önce oyuncunun kimliğini doğrulayın.
+
+## Doğrulama ve sınırlar
+
+CI testleri sentetik şema üzerinde çalışır. Bu şema üretim şemasının tam kopyası
+değildir. S-01 ve V4 uyumluluğu gerçek şemanın izole kopyasında ayrıca sınanmalıdır.
+Serbest zar yalnızca serbest ekranında açıktır. Eski mekanik zar çağrılarının
+bir kısmı güvenli izin akışına bağlanana kadar açık hata verir. Bu yolların
+tam geçişi ve gerçek oyun senaryoları henüz doğrulanmadı. Eski test/tanı
+RPC'leri kapalıdır. Canlı Auth ayarı değiştirilmedi ve doğrulanamadı.
 
 ## Geri dönüş
 
-Canlıya geçişten önce şema ve izinlerin yedeğini alın. Sorun halinde yeni
-istemciyi durdurun, yedeklenen izinleri ve işlev tanımlarını kontrollü biçimde
-geri yükleyin. Eski yazma izinlerini açmak eski kimlik açığını geri getirir.
-S-01 migration'larını yeniden çalıştırmayın.
-
-## Test
-
-Testler yalnızca geçici yerel veritabanında çalıştırılmalıdır. Canlı oda
-verilerine dokunmayın. Yerel Supabase SQL bağlantısında
-`psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f s02/tests.sql` çalıştırın.
-Eşzamanlı tüketim ve tarayıcı oturum testleri ayrıca yerel ortam gerektirir.
-
+Canlı uygulamadan önce mevcut fonksiyon izinlerini ve şemayı yedekleyin.
+Sorunda yeni istemciyi durdurun. Önceki izinleri geri yüklemek eski kimlik
+açığını geri getirebilir. S-01 migration'larını yeniden çalıştırmayın.

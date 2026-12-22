@@ -1,0 +1,53 @@
+begin;
+create function pg_temp.fails(q text) returns void language plpgsql as $$
+declare ok boolean:=false;
+begin
+  begin execute q; exception when others then ok:=true; end;
+  if not ok then raise exception 'Expected rejection: %',q; end if;
+end $$;
+do $$
+declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); outsider uuid:=gen_random_uuid();
+  x jsonb; y jsonb; z jsonb; code text; inv text; gm text; ma uuid; mb uuid;
+  permit uuid; act uuid:=gen_random_uuid(); result jsonb; receipt uuid; body text:='Bilgelik kontrolü';
+begin
+  insert into auth.users(id) values(a),(b),(outsider);
+  perform set_config('request.jwt.claim.sub',a::text,true);
+  x:=public.s02_create_room('fixture','A'); code:=x->>'room_code'; inv:=x->>'invite_key';
+  gm:=x->>'gm_key'; ma:=(x->>'member_id')::uuid;
+  perform set_config('request.jwt.claim.sub',b::text,true);
+  y:=public.s02_join(code,inv,'B'); mb:=(y->>'member_id')::uuid;
+  perform set_config('request.jwt.claim.sub',outsider::text,true);
+  perform pg_temp.fails(format('select public.s02_snapshot(%L,%L)',code,inv));
+  perform set_config('request.jwt.claim.sub',a::text,true);
+  perform public.s02_save(code,inv,'{"name":"A","level":1,"abilityScores":{"wis":14}}');
+  perform public.s02_approve_v2(code,gm,ma,(public.s02_review_sheet(code,gm,ma)->>'revision')::bigint,'{"perception":2}');
+  permit:=public.s02_authorize(code,gm,ma,act,body,'wis','perception','advantage');
+  perform pg_temp.fails(format('select public.s02_reject_sheet(%L,%L,%L)',code,'wrong',ma));
+  perform pg_temp.fails(format('select public.s02_roll_v2(%L,%L,%L)',code,permit,'changed'));
+  perform set_config('request.jwt.claim.sub',b::text,true);
+  if has_table_privilege('authenticated','gm_s02.receipts','SELECT') then raise exception 'Receipt table exposed'; end if;
+  perform pg_temp.fails(format('select public.s02_save(%L,%L,%L::jsonb)',code,'wrong','{}'));
+  perform pg_temp.fails(format('select public.s02_roll_v2(%L,%L,%L)',code,permit,body));
+  if public.s02_recover(code)<>'[]'::jsonb then raise exception 'Private receipt leaked'; end if;
+  perform set_config('request.jwt.claim.sub',a::text,true);
+  result:=public.s02_roll_v2(code,permit,body); receipt:=(result->>'receipt_id')::uuid;
+  if (result#>>'{result,modifier}')::integer<>6 or jsonb_array_length(result#>'{result,dice}')<>2 then
+    raise exception 'Bad mechanics';
+  end if;
+  if public.s02_roll_v2(code,permit,body)<>result then raise exception 'Retry changed result'; end if;
+  if jsonb_array_length(public.s02_recover(code))<>1 then raise exception 'Recovery failed'; end if;
+  perform pg_temp.fails(format('select public.s02_submit_v2(%L,%L,%L,%L,%L)',code,inv,act,receipt,'changed'));
+  perform public.s02_submit_v2(code,inv,act,receipt,body);
+  perform pg_temp.fails(format('select public.s02_submit_v2(%L,%L,%L,%L,%L)',code,inv,act,receipt,body));
+  permit:=public.s02_authorize(code,gm,ma,gen_random_uuid(),body,'wis',null,'normal');
+  perform public.s02_save(code,inv,'{"name":"A","level":1,"abilityScores":{"wis":20}}');
+  perform pg_temp.fails(format('select public.s02_roll_v2(%L,%L,%L)',code,permit,body));
+  perform pg_temp.fails(format('select public.s02_approve_v2(%L,%L,%L,%s,%L::jsonb)',code,gm,ma,0,'{}'));
+  perform public.s02_approve_sheet(code,gm,ma,'{}');
+  permit:=public.s02_authorize(code,gm,ma,gen_random_uuid(),body,'wis',null,'disadvantage');
+  perform public.s02_reject_sheet(code,gm,ma);
+  perform pg_temp.fails(format('select public.s02_roll_v2(%L,%L,%L)',code,permit,body));
+  if has_function_privilege('authenticated','public.s02_roll(text,uuid,text)','EXECUTE') then
+    raise exception 'Legacy roll still exposed'; end if;
+end $$;
+rollback;
