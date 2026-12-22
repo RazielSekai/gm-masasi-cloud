@@ -36,6 +36,13 @@ jobs:
         run: node s02/concurrency.cjs
       - name: S-01 production-schema compatibility
         run: psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f s02/tests_visibility_s01_compat.sql
+      - name: Package exact A16.35.0 S-02 HTML for download
+        uses: actions/upload-artifact@v4
+        with:
+          name: gm-masasi-a16-35-0-s02-html
+          path: s02/GM_Masasi_A16_35_0_S02.html
+          if-no-files-found: error
+          retention-days: 1
   local-auth:
     runs-on: ubuntu-latest
     timeout-minutes: 25
