@@ -20,7 +20,7 @@ No combat, dice, spell, inventory, currency, map, character-save or GM_UPDATE_V4
 - SUPABASE_URL
 - SUPABASE_ANON_KEY or SUPABASE_PUBLISHABLE_KEY
 - GEMINI_API_KEY (server-side secret only)
-- GEMINI_MODEL (optional; default gemini-helium; set explicitly if the API key/project has a different available model)
+- GEMINI_MODEL (optional; default `gemini-3.1-flash-lite`; override only when the API key/project is enabled for another available model)
 - GM_NARRATOR_TEST_USER_IDS (comma-separated non-anonymous Auth user UUID allowlist)
 - GM_CONTEXT_ALLOWED_ORIGINS (comma-separated exact browser origins)
 
