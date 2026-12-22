@@ -8,7 +8,7 @@ const embedEnd=h.indexOf('  async function rpc(name,args,options={})',embedStart
 const embedded=embedStart>=0&&embedEnd>embedStart?h.slice(embedStart,embedEnd).trimEnd():'';
 if(!embedded||embedded!==inlineSource){console.error('Standalone HTML S-02 block is out of sync with inline.js');failed++;}
 const sceneStart=h.indexOf('function renderCurrentStorySceneBanner()');
-const sceneEnd=h.indexOf('\\n  function ',sceneStart+32);
+const sceneEnd=h.indexOf('function getStoryChapterStarts()',sceneStart+32);
 const sceneBody=sceneStart>=0&&sceneEnd>sceneStart?h.slice(sceneStart,sceneEnd):'';
 if(!sceneBody.includes('const memory=normalizeGmMemory(roomMemoryForUI(room))')){console.error('Scene banner must use scoped, visibility-filtered room memory');failed++;}
 if(!fixture.includes('create or replace function public.dnd_get_gm_memory_v1')){console.error('S-01 GM memory read RPC is missing from the auth fixture');failed++;}
