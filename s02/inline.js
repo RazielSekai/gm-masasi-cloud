@@ -20,6 +20,17 @@
     if(response.error) throw new Error(response.error.message);
     return response.data;
   }
+  // Exact legacy dnd_* functions intentionally retained by the S-02 SQL grants.
+  // All other legacy dnd_* endpoints fail closed in the client as well.
+  const S02_ALLOWED_LEGACY_DND_RPCS=new Set([
+    'dnd_apply_gm_update_v4','dnd_get_gm_memory_v1','dnd_publish_gm_reply_v2',
+    'dnd_get_gm_inventory_delta_v4','dnd_ack_gm_inventory_batch_v4',
+    'dnd_get_gm_update_v4_narrative_retry_status_v1','dnd_apply_gm_update_v4_narrative_retry_v1',
+    'dnd_get_narrative_context_v1','dnd_set_narrative_npc_private_agenda_v1',
+    'dnd_get_memory_shadow_history_v1','dnd_search_gm_memory_archive_v1',
+    'dnd_search_gm_story_archive_v1','dnd_record_memory_shadow_v1',
+    'dnd_get_character_library','dnd_save_character_library'
+  ]);
   async function s02Route(name,a={}){
     await s02Ready();
     let n=name, p=a;
@@ -47,6 +58,9 @@
       case 'dnd_roll_dice':
         throw new Error('Bu mekanik zar için S-02 panelinden GM izni alın.');
     }
+    if(n===name && name.startsWith('dnd_') && !S02_ALLOWED_LEGACY_DND_RPCS.has(name)){
+      throw new Error('Bu eski RPC S-02 güvenlik geçişinde kapalı. İşlem güvenli sunucu yoluna taşınmalı.');
+    }
     const result=await supabase.rpc(n,p);
     if(name==='dnd_submit_action' && !result.error) s02Pending=null;
     return result;
@@ -65,6 +79,97 @@
     const out=document.getElementById('s02-output');
     if(out) out.textContent=typeof value==='string'?value:JSON.stringify(value,null,2);
   }
+  async function s02LoadVisibility(){
+    if(!session?.gmKey) throw new Error('GM oturumu gerekli.');
+    const data=await s02Call('s02_gm_visibility_content',{p_code:session.code,p_gm_key:session.gmKey});
+    s02RenderVisibility(data);
+    const world=document.getElementById('s02-public-world-state');
+    if(world) world.value=data.public_world_state||'';
+    const status=document.getElementById('s02-visibility-status');
+    if(status) status.textContent='Liste yüklendi. Hiçbir kayıt kendiliğinden yayımlanmadı.';
+    return {messages:(data.messages||[]).length,atlas:(data.atlas||[]).length,journal:(data.journal||[]).length,players:(data.players||[]).length};
+  }
+  function s02RenderVisibility(data){
+    const root=document.getElementById('s02-visibility-list');
+    if(!root) return;
+    root.replaceChildren();
+    const players=Array.isArray(data.players)?data.players:[];
+    const groups=[
+      {kind:'message',label:'Sohbet ve anlatı',rows:Array.isArray(data.messages)?data.messages:[]},
+      {kind:'atlas',label:'Külliyat',rows:Array.isArray(data.atlas)?data.atlas:[]},
+      {kind:'journal',label:'Günlük',rows:Array.isArray(data.journal)?data.journal:[]}
+    ];
+    for(const group of groups){
+      const heading=document.createElement('h4');
+      heading.textContent=group.label+' ('+group.rows.length+')';
+      heading.style.margin='10px 0 4px';
+      root.append(heading);
+      if(!group.rows.length){
+        const empty=document.createElement('p');empty.textContent='Kayıt bulunamadı.';root.append(empty);continue;
+      }
+      for(const record of group.rows){
+        const card=document.createElement('div');
+        card.style.cssText='border:1px solid #555;border-radius:6px;padding:7px;margin:5px 0;display:grid;gap:5px';
+        const title=document.createElement('strong');
+        const prefix=group.kind==='atlas'?(record.entry_type||'Kayıt'):group.kind==='journal'?(record.chapter_title||'Günlük'):(record.kind||'Mesaj');
+        title.textContent=group.kind==='message'?(record.name||record.key||'İsimsiz kayıt'):prefix+' · '+(record.name||record.key||'İsimsiz kayıt');
+        card.append(title);
+        const summary=document.createElement('small');
+        summary.textContent=(record.summary||'').slice(0,240)+(record.has_archive?' · Tam anlatı arşivi var':'');
+        summary.style.cssText='opacity:.82;overflow-wrap:anywhere';
+        card.append(summary);
+        const controls=document.createElement('div');
+        controls.style.cssText='display:grid;grid-template-columns:1fr 1fr auto;gap:5px;align-items:center';
+        const visibility=document.createElement('select');
+        visibility.setAttribute('aria-label','Görünürlük');
+        for(const [value,label] of [['gm_only','Gizli (GM)'],['party','Partiye açık'],['owner','Tek oyuncuya özel']]){
+          const option=document.createElement('option');option.value=value;option.textContent=label;visibility.append(option);
+        }
+        visibility.value=record.visibility||'gm_only';
+        const owner=document.createElement('select');
+        owner.setAttribute('aria-label','İçerik sahibi');
+        const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='Oyuncu seç';owner.append(placeholder);
+        for(const player of players){
+          const option=document.createElement('option');option.value=player.id;option.textContent=player.display_name||player.id;owner.append(option);
+        }
+        owner.value=record.owner_player_id||'';
+        owner.hidden=visibility.value!=='owner';
+        visibility.addEventListener('change',()=>{owner.hidden=visibility.value!=='owner';});
+        const save=document.createElement('button');
+        save.type='button';save.textContent='Uygula';
+        save.addEventListener('click',async()=>{
+          try{
+            if(visibility.value==='owner'&&!owner.value) throw new Error('Özel yayın için bir oyuncu seçin.');
+            save.disabled=true;
+            await s02Call('s02_set_content_visibility',{
+              p_code:session.code,p_gm_key:session.gmKey,p_kind:group.kind,
+              p_record_id:record.id,p_visibility:visibility.value,
+              p_owner_player_id:visibility.value==='owner'?owner.value:null
+            });
+            const status=document.getElementById('s02-visibility-status');
+            if(status) status.textContent='Kaydedildi: '+(record.name||record.key||'kayıt');
+            await s02LoadVisibility();
+          }catch(e){
+            const status=document.getElementById('s02-visibility-status');
+            if(status) status.textContent=e.message;
+          }finally{save.disabled=false;}
+        });
+        controls.append(visibility,owner,save);card.append(controls);root.append(card);
+      }
+    }
+  }
+  async function s02PublishWorldState(){
+    if(!session?.gmKey) throw new Error('GM oturumu gerekli.');
+    const field=document.getElementById('s02-public-world-state');
+    const value=field?.value||'';
+    if(value.length>8000) throw new Error('Dünya özeti 8000 karakteri aşamaz.');
+    await s02Call('s02_publish_world_state',{
+      p_code:session.code,p_gm_key:session.gmKey,p_public_world_state:value
+    });
+    const status=document.getElementById('s02-visibility-status');
+    if(status) status.textContent=value.trim()?'Oyunculara açık dünya özeti yayımlandı.':'Oyunculara açık dünya özeti kaldırıldı.';
+    return 'Dünya özeti kaydedildi.';
+  }
   function s02Mount(){
     if(!document.body) return;
     if(!session?.code){if(s02Panel) s02Panel.hidden=true;return;}
@@ -75,6 +180,13 @@
         '<label>Üye kimliği <input id="s02-member"></label>'+
         '<label>Beceri dereceleri (JSON) <textarea id="s02-ranks">{}</textarea></label>'+
         '<div id="s02-gm"><button id="s02-review">Karakteri incele</button> <button id="s02-approve">Onayla</button> <button id="s02-reject">Onayı kaldır</button> <button id="s02-claim-issue">Taşıma anahtarı üret</button></div>'+
+        '<details id="s02-publish" style="border-top:1px solid #555;padding-top:8px"><summary>Külliyat ve Günlük yayınlama</summary>'+
+        '<p>Varsayılan kayıtlar gizlidir. Her kaydı tek tek yayımlayın.</p>'+
+        '<button id="s02-visibility-load">Kayıtları yükle / yenile</button>'+
+        '<div id="s02-visibility-status" role="status" style="white-space:pre-wrap"></div>'+
+        '<div id="s02-visibility-list"></div>'+
+        '<label>Oyunculara açık dünya özeti <textarea id="s02-public-world-state" maxlength="8000" rows="4"></textarea></label>'+
+        '<button id="s02-world-publish">Dünya özetini yayımla</button></details>'+
         '<label>Hamle metni <textarea id="s02-content"></textarea></label>'+
         '<label>Yetenek <select id="s02-ability"><option>str</option><option>dex</option><option>con</option><option>int</option><option>wis</option><option>cha</option></select></label>'+
         '<label>Beceri kodu <input id="s02-skill"></label>'+
@@ -88,7 +200,7 @@
       document.body.append(s02Panel);
       const val=id=>document.getElementById('s02-'+id).value.trim();
       const bind=(id,fn)=>document.getElementById('s02-'+id).onclick=async()=>{
-        try{const v=await fn();if(v!==undefined)s02Show(v);}catch(e){s02Show(e.message);}
+        try{const v=await fn();if(v!==undefined)s02Show(v);}catch(e){console.error('S-02 panel action failed:',e);s02Show(e.message);}
       };
       const gm=()=>{if(!session?.gmKey)throw new Error('GM oturumu gerekli.');return {p_code:session.code,p_gm_key:session.gmKey};};
       bind('review',async()=>{
@@ -124,9 +236,12 @@
         const id=await s02Call('s02_claim',{p_code:session.code,p_token:val('claim-token')});
         session.memberId=id;saveJson(STORE_SESSION,session);await enterRoom();return 'Üyelik taşındı.';
       });
+      bind('visibility-load',s02LoadVisibility);
+      bind('world-publish',s02PublishWorldState);
     }
     s02Panel.hidden=false;
     document.getElementById('s02-gm').hidden=!session.gmKey;
     document.getElementById('s02-gm2').hidden=!session.gmKey;
+    document.getElementById('s02-publish').hidden=!session.gmKey;
   }
   setInterval(s02Mount,1200);

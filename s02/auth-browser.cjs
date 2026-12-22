@@ -8,9 +8,46 @@ const file=pathToFileURL(path.resolve('s02/GM_Masasi_A16_35_0_S02.html')).href;
 const sdk=path.resolve('node_modules/@supabase/supabase-js/dist/umd/supabase.js');
 let stage='start';
 const observedPages=[];
+function watch(page,label='Browser'){
+  page.on('console',msg=>{if(msg.type()==='error')console.error(label+' console error:',msg.text());});
+  page.on('pageerror',error=>console.error(label+' page error:',error.stack||error.message));
+  page.on('response',async response=>{
+    if(/\/rest\/v1\/rpc\/s02_join$/.test(response.url())){
+      console.log(label+' s02_join response:',response.status(),(await response.text().catch(()=>'' )).slice(0,1200));
+    }
+  });
+}
 async function identity(page){
   return page.evaluate(()=>Object.keys(localStorage).filter(k=>k.endsWith('-auth-token'))
     .map(k=>JSON.parse(localStorage.getItem(k))?.user?.id).find(Boolean));
+}
+async function observeToast(page){
+  await page.evaluate(()=>{
+    window.__toastHistory=[];
+    const el=document.querySelector('#toast');
+    if(!el)return;
+    const record=()=>{const value=(el.textContent||'').trim();if(value)window.__toastHistory.push(value);};
+    record();
+    new MutationObserver(record).observe(el,{subtree:true,childList:true,characterData:true,attributes:true});
+  });
+}
+async function waitForRoomSession(page,label){
+  try{
+    await page.waitForFunction(()=>!!localStorage.getItem('gm_masasi_session_v1'),null,{timeout:30000});
+  }catch(error){
+    const state=await page.evaluate(()=>({
+      toast:document.querySelector('#toast')?.textContent||'',
+      toastHistory:window.__toastHistory||[],
+      body:(document.body?.innerText||'').slice(0,1800),
+      href:location.href,
+      localStorageKeys:Object.keys(localStorage),
+      session:localStorage.getItem('gm_masasi_session_v1'),
+      config:localStorage.getItem('gm_masasi_config_v1'),
+      authKeys:Object.keys(localStorage).filter(k=>k.endsWith('-auth-token'))
+    }));
+    console.error(label+' join diagnostics:',JSON.stringify(state));
+    throw error;
+  }
 }
 (async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true});
@@ -28,7 +65,7 @@ async function identity(page){
       });
       return c;
     }
-    const gm=await context(), gp=await gm.newPage();observedPages.push(gp);await gp.goto(file);
+    const gm=await context(), gp=await gm.newPage();observedPages.push(gp);watch(gp,'GM');await gp.goto(file);
     stage='GM create';
     await gp.locator('#createForm [name=room]').fill('S02 isolated');
     await gp.locator('#createForm [name=name]').fill('GM');
@@ -38,17 +75,104 @@ async function identity(page){
     const gmId=await identity(gp);assert.ok(gmId);assert.ok(room.gmKey);
     await gp.reload();await gp.waitForFunction(()=>!!document.querySelector('#s02-panel'));
     assert.equal(await identity(gp),gmId);
-    const player=await context(), pp=await player.newPage();observedPages.push(pp);await pp.goto(file);
+    stage='GM publication panel';
+    await gp.locator('#s02-panel > summary').click();
+    assert.equal(await gp.locator('#s02-publish').isVisible(),true);
+    await gp.locator('#s02-publish summary').click();
+    await gp.locator('#s02-visibility-load').click();
+    await gp.waitForFunction(()=>document.querySelector('#s02-visibility-status')?.textContent.includes('Liste yüklendi'));
+    await gp.locator('#s02-public-world-state').fill('CI tarafından açıkça yayımlanan dünya özeti');
+    await gp.locator('#s02-world-publish').click();
+    await gp.waitForFunction(()=>document.querySelector('#s02-visibility-status')?.textContent.includes('yayımlandı'));
+    const player=await context(), pp=await player.newPage();observedPages.push(pp);watch(pp,'Player A');await pp.goto(file);await observeToast(pp);
     stage='player join';
     await pp.locator('#joinForm [name=code]').fill(room.code);
     await pp.locator('#joinForm [name=invite]').fill(room.inviteKey);
     await pp.locator('#joinForm [name=name]').fill('Player');
     await pp.locator('#joinForm button[type=submit]').click();
-    await pp.waitForFunction(()=>!!localStorage.getItem('gm_masasi_session_v1'),null,{timeout:30000});
+    await waitForRoomSession(pp,'Player A');
     const playerId=await identity(pp);assert.ok(playerId);assert.notEqual(playerId,gmId);
     await pp.reload();await pp.waitForFunction(()=>!!document.querySelector('#s02-panel'));
     assert.equal(await identity(pp),playerId);
     const playerSession=await pp.evaluate(()=>JSON.parse(localStorage.getItem('gm_masasi_session_v1')));
+
+    stage='second player join';
+    const playerB=await context(), p2=await playerB.newPage();observedPages.push(p2);watch(p2,'Player B');await p2.goto(file);await observeToast(p2);
+    await p2.locator('#joinForm [name=code]').fill(room.code);
+    await p2.locator('#joinForm [name=invite]').fill(room.inviteKey);
+    await p2.locator('#joinForm [name=name]').fill('Player B');
+    await p2.locator('#joinForm button[type=submit]').click();
+    await waitForRoomSession(p2,'Player B');
+    const playerBId=await identity(p2);assert.ok(playerBId);assert.notEqual(playerBId,playerId);
+    const playerBSession=await p2.evaluate(()=>JSON.parse(localStorage.getItem('gm_masasi_session_v1')));
+    await p2.reload();await p2.waitForFunction(()=>!!document.querySelector('#s02-panel'));
+    assert.equal(await identity(p2),playerBId);
+
+    stage='player publication isolation';
+    await pp.locator('#s02-panel > summary').click();
+    assert.equal(await pp.locator('#s02-publish').isVisible(),false);
+    const published=await pp.evaluate(async({api,key})=>{
+      const db=window.supabase.createClient(api,key);
+      const s=JSON.parse(localStorage.getItem('gm_masasi_session_v1'));
+      const {data,error}=await db.rpc('s02_snapshot',{p_code:s.code,p_invite:s.inviteKey});
+      if(error)throw Error(error.message);
+      return data.room.world_state;
+    },{api,key});
+    assert.equal(published,'CI tarafından açıkça yayımlanan dünya özeti');
+
+    stage='message visibility inventory';
+    const ownerMessage='PLAYER_MESSAGE_FOR_OWNER_UI';
+    await pp.evaluate(async({api,key,message})=>{
+      const db=window.supabase.createClient(api,key);
+      const s=JSON.parse(localStorage.getItem('gm_masasi_session_v1'));
+      const {error}=await db.rpc('s02_chat',{p_code:s.code,p_invite:s.inviteKey,p_content:message});
+      if(error)throw Error(error.message);
+    },{api,key,message:ownerMessage});
+    await gp.locator('#s02-visibility-load').click();
+    await gp.waitForFunction((message)=>document.querySelector('#s02-visibility-list')?.textContent.includes(message),ownerMessage);
+    const messageCard=gp.locator('#s02-visibility-list > div').filter({hasText:ownerMessage}).first();
+    await messageCard.locator('select').nth(0).selectOption('owner');
+    await messageCard.locator('select').nth(1).selectOption(playerSession.memberId);
+    await messageCard.locator('button').click();
+    await gp.waitForFunction(async({api,key,message,ownerId})=>{
+      const db=window.supabase.createClient(api,key);
+      const s=JSON.parse(localStorage.getItem('gm_masasi_session_v1'));
+      const {data,error}=await db.rpc('s02_gm_visibility_content',{p_code:s.code,p_gm_key:s.gmKey});
+      if(error)return false;
+      const row=(data.messages||[]).find(item=>(item.summary||'').includes(message));
+      return row?.visibility==='owner'&&row?.owner_player_id===ownerId;
+    },{api,key,message:ownerMessage,ownerId:playerSession.memberId},{timeout:15000});
+    const ownerRecord=await gp.evaluate(async({api,key,message})=>{
+      const db=window.supabase.createClient(api,key);
+      const s=JSON.parse(localStorage.getItem('gm_masasi_session_v1'));
+      const {data,error}=await db.rpc('s02_gm_visibility_content',{p_code:s.code,p_gm_key:s.gmKey});
+      if(error)throw Error(error.message);
+      return (data.messages||[]).find(row=>(row.summary||'').includes(message))||null;
+    },{api,key,message:ownerMessage});
+    console.log('Owner message GM inventory state:',JSON.stringify(ownerRecord));
+    assert.equal(ownerRecord?.visibility,'owner');
+    assert.equal(ownerRecord?.owner_player_id,playerSession.memberId);
+    const playerCanReadOwnerMessage=await pp.evaluate(async({api,key,message})=>{
+      const db=window.supabase.createClient(api,key);
+      const s=JSON.parse(localStorage.getItem('gm_masasi_session_v1'));
+      const {data,error}=await db.rpc('s02_snapshot',{p_code:s.code,p_invite:s.inviteKey});
+      if(error)throw Error(error.message);
+      return {memberId:data.member_id,found:(data.messages||[]).some(row=>(row.content||'').includes(message))};
+    },{api,key,message:ownerMessage});
+    console.log('Player A snapshot owner message:',JSON.stringify(playerCanReadOwnerMessage));
+    assert.equal(playerCanReadOwnerMessage.memberId,playerSession.memberId);
+    assert.equal(playerCanReadOwnerMessage.found,true);
+    const playerBCanReadOwnerMessage=await p2.evaluate(async({api,key,message})=>{
+      const db=window.supabase.createClient(api,key);
+      const s=JSON.parse(localStorage.getItem('gm_masasi_session_v1'));
+      const {data,error}=await db.rpc('s02_snapshot',{p_code:s.code,p_invite:s.inviteKey});
+      if(error)throw Error(error.message);
+      return {memberId:data.member_id,found:(data.messages||[]).some(row=>(row.content||'').includes(message))};
+    },{api,key,message:ownerMessage});
+    console.log('Player B snapshot owner message:',JSON.stringify(playerBCanReadOwnerMessage));
+    assert.equal(playerBCanReadOwnerMessage.memberId,playerBSession.memberId);
+    assert.equal(playerBCanReadOwnerMessage.found,false);
+
     stage='seed character';
     // Seed a character through the same authenticated RPC used by the HTML.
     await pp.evaluate(async({api,key})=>{
@@ -58,7 +182,7 @@ async function identity(page){
         p_character:{name:'Player',level:1,abilityScores:{wis:14}}});
       if(error)throw Error(error.message);
     },{api,key});
-    await gp.locator('#s02-panel summary').click();
+    if(!(await gp.locator('#s02-member').isVisible())) await gp.locator('#s02-panel > summary').click();
     stage='GM review';
     await gp.locator('#s02-member').fill(playerSession.memberId);
     await gp.locator('#s02-review').click();
@@ -77,7 +201,7 @@ async function identity(page){
     await gp.waitForFunction(()=>!!document.querySelector('#s02-permit')?.value);
     const permit=await gp.locator('#s02-permit').inputValue();
     stage='player roll';
-    await pp.locator('#s02-panel summary').click();
+    if(!(await pp.locator('#s02-content').isVisible())) await pp.locator('#s02-panel > summary').click();
     await pp.locator('#s02-content').fill(content);
     await pp.locator('#s02-ability').selectOption('wis');
     await pp.locator('#s02-permit').fill(permit);
@@ -87,7 +211,7 @@ async function identity(page){
     assert.equal(first.modifier,6);
     stage='reload and recover';
     await pp.reload();await pp.waitForFunction(()=>!!document.querySelector('#s02-panel'));
-    await pp.locator('#s02-panel summary').click();
+    await pp.locator('#s02-panel > summary').click();
     await pp.locator('#s02-recover').click();
     await pp.waitForFunction(()=>!!document.querySelector('#s02-permit')?.value);
     await pp.locator('#s02-content').fill(content);
