@@ -271,3 +271,5 @@ comment on function public.s02_authorize_story_request(text,text,uuid,uuid,text,
   is 'Creates an idempotent one-use S-02 permit for a GM-authored story roll request, including check kind and target number.';
 comment on function public.s02_roll_story_request(text,uuid,text)
   is 'Lets an authenticated member roll only their own GM-authorized story roll, without manual permit or action-text entry.';
+
+notify pgrst, 'reload schema';
