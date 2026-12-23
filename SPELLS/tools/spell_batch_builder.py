@@ -21,7 +21,7 @@ class BuildError(Exception): pass
 
 def pathof(p):
     p=Path(p)
-    return p if p.is_absolute() or p.exists() else ROOT/p
+    return p if p.is_absolute() else ROOT/p
 
 def read(p):
     try: return json.loads(pathof(p).read_text(encoding="utf-8"))
