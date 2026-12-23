@@ -157,6 +157,41 @@ def load_kanguen_sources(source_dir):
         loaded[source["source"]] = (source, spells)
     return inventory_data, loaded
 
+
+def audit_kanguen_sources(source_dir):
+    inventory_data, sources = load_kanguen_sources(source_dir)
+    inv_by_key = {(x.get("primary_source"), x.get("name_original")): x for x in inventory_data["spells"]}
+    seen = set()
+    total = 0
+    for book_code, (_, raw_spells) in sources.items():
+        for raw in raw_spells:
+            original, _ = kanguen_title_parts(raw.get("name"))
+            key = (book_code, original)
+            if key in seen:
+                raise BuildError(f"Kanguen kaynağında yinelenen kayıt: {key}")
+            seen.add(key)
+            item = inv_by_key.get(key)
+            if not item:
+                raise BuildError(f"Envanter karşılığı bulunamadı: {key}")
+            if raw.get("level") != item.get("level"):
+                raise BuildError(f"{item['id']}: seviye eşleşmesi başarısız.")
+            if SCHOOL_CODES.get(raw.get("school")) != item.get("school"):
+                raise BuildError(f"{item['id']}: okul eşleşmesi başarısız.")
+            if raw.get("page") != item.get("primary_page"):
+                raise BuildError(f"{item['id']}: sayfa eşleşmesi başarısız.")
+            total += 1
+    if total != len(inventory_data["spells"]) or seen != set(inv_by_key):
+        missing = set(inv_by_key) - seen
+        extra = seen - set(inv_by_key)
+        raise BuildError(f"Kanguen/enkvanter kapsam uyuşmazlığı. Sayı={total}/{len(inv_by_key)}, eksik={list(missing)[:5]}, fazla={list(extra)[:5]}")
+    return total
+
+def audit_kanguen(a):
+    total = audit_kanguen_sources(a.source_dir)
+    print(f"Kanguen 1.44.0 ↔ inventory çapraz denetimi: {total}/{total} büyü | ad, kitap, seviye, okul ve sayfa PASS")
+    return 0
+
+
 def flatten_kanguen_text(value):
     """Flatten Kanguen entries/lists/tables while preserving visible wording."""
     if isinstance(value, str):
@@ -596,6 +631,7 @@ def main():
     p=argparse.ArgumentParser(description="Her seviye için genel D&D 5e 2014 spell batch aracı.")
     sub=p.add_subparsers(dest="cmd",required=True)
     q=sub.add_parser("fetch-kanguen"); q.add_argument("--output-dir",default="SPELLS/workpacks/cache/kanguen"); q.add_argument("--force",action="store_true"); q.set_defaults(fn=fetch_kanguen)
+    q=sub.add_parser("audit-kanguen"); q.add_argument("--source-dir",default="SPELLS/workpacks/cache/kanguen"); q.set_defaults(fn=audit_kanguen)
     q=sub.add_parser("hydrate"); q.add_argument("--input",required=True); q.add_argument("--source-dir",default="SPELLS/workpacks/cache/kanguen"); q.add_argument("--output",required=True); q.add_argument("--force",action="store_true"); q.set_defaults(fn=hydrate_batch)
     q=sub.add_parser("scaffold-automation"); q.add_argument("--input",required=True); q.add_argument("--output",required=True); q.add_argument("--force",action="store_true"); q.set_defaults(fn=scaffold_automation)
     q=sub.add_parser("list"); q.add_argument("--level",type=int,choices=range(10),required=True); q.set_defaults(fn=list_cmd)
