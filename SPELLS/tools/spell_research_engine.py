@@ -118,17 +118,8 @@ def errata_heading_hit(page_text, spell_name):
     return bool(re.search(name + r"\s*\(p(?:age)?\.?\s*\d+\)", compact, re.IGNORECASE))
 
 def context_label(page_text, spell_name):
-    compact = re.sub(r"\s+", " ", page_text)
-    match = re.search(re.escape(spell_name), compact, re.IGNORECASE)
-    if not match:
-        return "name mention; inspect the PDF page"
-    before = compact[max(0, match.start() - 100):match.start()]
-    after = compact[match.end():match.end() + 100]
-    prefix = before.split(".")[-1].strip()
-    suffix = after.split(".")[0].strip()
-    candidate = (prefix + " " + spell_name + " " + suffix).strip()
-    # Store only a compact locator label, never copied page prose.
-    return (candidate[:100] if len(candidate) <= 100 else spell_name)
+    # Deliberately do not export copied errata prose into the research packet.
+    return "spell-name heading candidate: " + spell_name
 
 def document_version(text, hint):
     match = re.search(r"\bVersion\s+([0-9]+(?:\.[0-9]+)+)", text, re.IGNORECASE)
