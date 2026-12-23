@@ -7,31 +7,63 @@ on:
       - "SPELLS/schema/spell.schema.1.2.0.json"
       - "SPELLS/batches/**"
       - "SPELLS/inventory/**"
+      - "SPELLS/workpacks/completed/**"
+      - "SPELLS/reviews/REVIEW_010_BATCH_011_012_2026-12-23.md"
       - "SPELLS/tests/validate_spell_batch_001_*.py"
       - "SPELLS/tests/validate_spell_batch_008_*.py"
       - "SPELLS/tests/validate_spell_batch_009_*.py"
       - "SPELLS/tests/validate_spell_batch_010_*.py"
+      - "SPELLS/tests/validate_spell_batch_011_012_mechanics.py"
       - "SPELLS/tools/**"
       - "SPELLS/tests/validate_spell_batches_schema.py"
       - "SPELLS/tests/validate_srd51_crosswalk.py"
       - ".github/workflows/validate-spell-batch-001.yml"
   workflow_dispatch:
+
 permissions:
-  contents: read
+  contents: write
+  actions: write
+
 jobs:
   validate-batch-001:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout research branch
         uses: actions/checkout@v4
+        with:
+          ref: research/spell-library
+          persist-credentials: true
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Install JSON Schema validator
         run: python -m pip install -r SPELLS/tests/requirements-validation.txt
+
       - name: Test universal spell batch helper
         run: python SPELLS/tools/test_spell_batch_builder.py
+      - name: List remaining level 1 spells using builder
+        if: ${{ hashFiles('SPELLS/batches/batch-011-level-1.json') == '' || hashFiles('SPELLS/batches/batch-012-level-1.json') == '' }}
+        run: python SPELLS/tools/spell_batch_builder.py list --level 1
+      - name: Prepare Batch 011 using builder
+        if: ${{ hashFiles('SPELLS/batches/batch-011-level-1.json') == '' }}
+        run: |
+          python SPELLS/tools/spell_batch_builder.py prepare --level 1 --batch-id batch-011-level-1 --ids magic_missile purify_food_and_drink ray_of_sickness searing_smite silent_image sleep snare speak_with_animals --output SPELLS/workpacks/generated/batch-011-level-1.authoring.json
+      - name: Prepare Batch 012 using builder
+        if: ${{ hashFiles('SPELLS/batches/batch-012-level-1.json') == '' }}
+        run: |
+          python SPELLS/tools/spell_batch_builder.py prepare --level 1 --batch-id batch-012-level-1 --ids tasha_s_hideous_laughter tenser_s_floating_disc thunderous_smite thunderwave unseen_servant witch_bolt wrathful_smite zephyr_strike --output SPELLS/workpacks/generated/batch-012-level-1.authoring.json
+      - name: Finalize Batch 011 using builder
+        if: ${{ hashFiles('SPELLS/batches/batch-011-level-1.json') == '' }}
+        run: |
+          python SPELLS/tools/spell_batch_builder.py finalize --workpack SPELLS/workpacks/generated/batch-011-level-1.authoring.json --input SPELLS/workpacks/completed/batch-011-level-1.completed.json --output SPELLS/batches/batch-011-level-1.json
+      - name: Finalize Batch 012 using builder
+        if: ${{ hashFiles('SPELLS/batches/batch-012-level-1.json') == '' }}
+        run: |
+          python SPELLS/tools/spell_batch_builder.py finalize --workpack SPELLS/workpacks/generated/batch-012-level-1.authoring.json --input SPELLS/workpacks/completed/batch-012-level-1.completed.json --output SPELLS/batches/batch-012-level-1.json
+
+      - name: Batch 011/012 mechanics regression
+        run: python SPELLS/tests/validate_spell_batch_011_012_mechanics.py
       - name: Validate schema and all canonical batch records
         run: python SPELLS/tests/validate_spell_batches_schema.py
       - name: Run separate semantic and mechanics tests
@@ -48,3 +80,27 @@ jobs:
         run: python SPELLS/tests/validate_spell_batch_001_level01_access_preflight.py
       - name: Validate SRD 5.1 source, 460-spell crosswalk and protected baselines
         run: python SPELLS/tests/validate_srd51_crosswalk.py
+
+      - name: Commit builder-finalized canonical batches
+        id: canonical_commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add SPELLS/batches/batch-011-level-1.json SPELLS/batches/batch-012-level-1.json
+          if git diff --cached --quiet; then
+            echo "created=false" >> "$GITHUB_OUTPUT"
+          else
+            git commit -m "Canonicalize remaining 1st-level spell batches 011 and 012"
+            git push origin HEAD:research/spell-library
+            echo "created=true" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Dispatch canonical and access workflows on finalized commit
+        if: steps.canonical_commit.outputs.created == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api --method POST "repos/${GITHUB_REPOSITORY}/actions/workflows/validate-spell-batch-001.yml/dispatches" -f ref=research/spell-library
+          gh api --method POST "repos/${GITHUB_REPOSITORY}/actions/workflows/validate-spell-access-proposal-v2.yml/dispatches" -f ref=research/spell-library
