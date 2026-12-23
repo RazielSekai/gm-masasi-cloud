@@ -391,47 +391,68 @@ def apply_authority_audit(args):
         finding = findings.get(spell["id"])
         if not finding:
             raise ResearchError(f"Audit report missing spell: {spell['id']}")
-        doc_id = rows.get(finding["primary_book_code"])
-        doc = docs.get(doc_id)
-        if not doc:
+        book_code = finding["primary_book_code"]
+        doc_id = rows.get(book_code)
+        pdf_doc = docs.get(doc_id)
+        if not pdf_doc:
             raise ResearchError(f"Audit report missing official errata document {doc_id}")
-        source_id = spell["id"] + "_official_errata"
-        source = {
-            "source_id": source_id,
-            "book": BOOKS[finding["primary_book_code"]] + " — official errata",
+        sources = [{
+            "source_id": spell["id"] + "_official_errata_pdf",
+            "book": BOOKS[book_code] + " — official errata PDF",
             "page": None,
-            "url": doc["url"],
-            "source_version": doc["version"] + "; downloaded from Wizards official host; Git blob SHA " + doc["git_blob_sha"],
+            "url": pdf_doc["url"],
+            "source_version": pdf_doc["version"] + "; official Wizards PDF; Git blob SHA " + pdf_doc["git_blob_sha"],
             "verified": True,
             "role": "errata",
-            "blob_sha": doc["git_blob_sha"],
-        }
-        old = [s for s in spell.get("sources", []) if s.get("role") == "errata"]
-        spell["sources"] = [s for s in spell.get("sources", []) if s.get("role") != "errata"] + [source]
+            "blob_sha": pdf_doc["git_blob_sha"],
+        }]
+        online = finding["official_errata"].get("consolidated_dndbeyond_page") or {}
+        if online.get("document_id"):
+            web_doc = docs.get(online["document_id"])
+            if not web_doc:
+                raise ResearchError(f"Audit report missing consolidated errata page {online['document_id']}")
+            sources.append({
+                "source_id": spell["id"] + "_official_errata_web",
+                "book": BOOKS[book_code] + " — consolidated official errata page",
+                "page": None,
+                "url": web_doc["url"],
+                "source_version": web_doc["version"] + "; official D&D Beyond page; Git blob SHA " + web_doc["git_blob_sha"],
+                "verified": True,
+                "role": "errata",
+                "blob_sha": web_doc["git_blob_sha"],
+            })
+        spell["sources"] = [s for s in spell.get("sources", []) if s.get("role") != "errata"] + sources
         hits = finding["official_errata"]["matches"]
         status = finding["official_errata"]["named_match_status"]
-        pages = sorted({x["pdf_page"] for x in hits})
-        online = finding["official_errata"].get("consolidated_dndbeyond_page") or {}
+        pages = sorted({x["pdf_page"] for x in hits if x.get("pdf_page") is not None})
         online_hits = online.get("matches", [])
+        sage = finding.get("sage_advice", {})
+        sage_hits = sage.get("current_page_matches", [])
         note_text = (
-            f"Wizards official {doc['version']} errata PDF was fetched and SHA-pinned. "
+            f"Official {pdf_doc['version']} errata PDF was fetched and SHA-pinned. "
             f"Exact spell-name search result: {status}; PDF page(s): {pages or 'no direct-name match'}; "
-            f"current D&D Beyond consolidated-page mentions: {len(online_hits)}. "
-            "A no-hit is not proof that general rules, later printings, or a non-name-specific correction do not affect the spell. "
-            "Human review of the cited pages and related general rules is still required."
+            f"current D&D Beyond consolidated-page mentions: {len(online_hits)}; "
+            f"current Sage Advice Compendium mentions: {len(sage_hits)}. "
+            "These are evidence-search results, not a machine-applied errata interpretation. "
+            "A no-hit is not proof that general rules, later printings, or non-name-specific corrections do not affect the spell. "
+            "Human review of the relevant pages and related general rules is still required."
         )
         notes = [n for n in spell.get("notes", []) if not (
             isinstance(n, dict) and n.get("kind") == "research_note"
-            and n.get("field") == "sources" and "Wizards official" in n.get("text", "")
+            and n.get("field") == "sources" and "Official " in n.get("text", "")
+            and "errata" in n.get("text", "").lower()
         )]
-        notes.append({"kind": "research_note", "text": note_text, "field": "sources", "source_ids": [source_id]})
+        notes.append({
+            "kind": "research_note", "text": note_text, "field": "sources",
+            "source_ids": [s["source_id"] for s in sources],
+        })
         spell["notes"] = notes
         if spell.get("status") == "verified":
             spell["status"] = "needs_review"
         updated += 1
     output = write_json(args.output, batch, args.force, private=False)
-    print(f"Applied auditable official errata source rows to {updated} spells: {output}")
-    print("This operation does not mark any spell verified and does not apply errata text to mechanics.")
+    print(f"Applied {updated} spells with {sum(len([s for s in x.get('sources', []) if s.get('role') == 'errata']) for x in batch.get('spells', []))} hash-pinned official errata source rows: {output}")
+    print("No spell is marked verified; named matches remain candidates pending semantic and primary-source review.")
     return 0
 
 def printed_page_from_footer(text):
