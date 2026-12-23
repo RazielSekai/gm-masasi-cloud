@@ -34,7 +34,32 @@ class BuilderTests(unittest.TestCase):
                 self.assertEqual(pack["schema_version"],"1.2.0")
                 self.assertEqual([x["class_id"] for x in pack["spells"][0]["access_seed_direct_class_lists_only"]],["Cleric","Wizard"])
                 self.assertEqual(pack["spells"][0]["subclass_access_hints_not_canonical"][0]["id"],"not-canonical")
+                draft_path=root/"SPELLS/workpacks/drafts/batch-013-level-2.draft-batch.json"
+                batch=json.loads(draft_path.read_text(encoding="utf-8"))
+                self.assertEqual(batch["schema_version"],"1.2.0")
+                self.assertEqual(batch["batch_id"],"batch-013-level-2")
+                self.assertEqual(batch["record_count"],1)
+                self.assertEqual(len(batch["spells"]),1)
+                self.assertEqual(set(batch["spells"][0]),set(builder.FIELDS))
             finally: builder.ROOT=old
+    def test_record_draft_has_exact_20_fields_and_unknown_evidence_map(self):
+        item={"id":"spell_draft","name_original":"Draft Spell","name_tr":"Taslak Büyü","level":2,
+              "school":"abjuration","primary_source":"PHB","source_class_list_ids":["Wizard"],
+              "subclass_access":[{"id":"not-canonical"}]}
+        draft=builder.record_draft(item)
+        self.assertEqual(set(draft),set(builder.FIELDS))
+        maps=[n for n in draft["notes"] if n.get("kind")=="field_status_map"]
+        self.assertEqual(len(maps),1)
+        self.assertEqual(set(maps[0]["values"]),set(builder.FIELDS))
+        self.assertEqual(maps[0]["values"]["id"],"normalized")
+        self.assertTrue(all(v=="unknown" for k,v in maps[0]["values"].items() if k!="id"))
+        self.assertEqual(draft["status"],"needs_review")
+        self.assertEqual(draft["effects"],[])
+        self.assertEqual(draft["automation"],[])
+        self.assertEqual(draft["sources"],[])
+        self.assertEqual([x["class_id"] for x in draft["access"]],["Wizard"])
+        self.assertFalse(any(x.get("scope")!="class" for x in draft["access"]))
+
     def test_placeholder_detection(self):
         self.assertEqual(len(list(builder.walk_strings({"x":"TODO: verify"}))),1)
 
