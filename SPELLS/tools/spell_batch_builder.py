@@ -658,6 +658,72 @@ def status_map(r):
         raise BuildError(f"{r.get('id')}: tam bir field_status_map / 20 alan gerekli.")
     return maps[0]["values"],maps[0]
 
+def validate_research_toolchain_evidence(record):
+    """Require auditable evidence produced by the shared research toolchain."""
+    sid = record.get("id", "<unknown>")
+    sources = [s for s in record.get("sources", []) if isinstance(s, dict)]
+    source_ids = [s.get("source_id") for s in sources]
+    if None in source_ids or len(source_ids) != len(set(source_ids)):
+        raise BuildError(f"{sid}: source_id values must be present and unique.")
+    by_role = {}
+    for source in sources:
+        by_role.setdefault(source.get("role"), []).append(source)
+    for role in ("primary_rule", "translation_reference"):
+        if len(by_role.get(role, [])) != 1:
+            raise BuildError(f"{sid}: exactly one {role} source is required.")
+    primary = by_role["primary_rule"][0]
+    primary_id = primary["source_id"]
+    sha_pattern = re.compile(r"^[0-9a-f]{40}$")
+    if primary.get("verified") is not True:
+        raise BuildError(f"{sid}: primary_rule must be manually attested with research attest-primary.")
+    if not isinstance(primary.get("page"), int) or primary["page"] < 1:
+        raise BuildError(f"{sid}: primary_rule must contain the inspected printed page.")
+    if not sha_pattern.fullmatch(str(primary.get("blob_sha") or "")):
+        raise BuildError(f"{sid}: primary_rule must include the private indexed PDF Git blob SHA.")
+    primary_version = str(primary.get("source_version") or "")
+    if "private PDF SHA256 " not in primary_version or "local indexed PDF page " not in primary_version:
+        raise BuildError(f"{sid}: primary_rule lacks attest-primary PDF SHA256/page provenance.")
+    translation = by_role["translation_reference"][0]
+    if translation.get("verified") is not True or not sha_pattern.fullmatch(str(translation.get("blob_sha") or "")):
+        raise BuildError(f"{sid}: translation_reference must be the SHA-pinned Kanguen source snapshot.")
+    errata = by_role.get("errata", [])
+    if not errata:
+        raise BuildError(f"{sid}: official errata audit evidence is required.")
+    if any(not sha_pattern.fullmatch(str(source.get("blob_sha") or "")) for source in errata):
+        raise BuildError(f"{sid}: every official errata source must carry a Git blob SHA.")
+    if not any("official Wizards PDF" in str(source.get("source_version") or "") for source in errata):
+        raise BuildError(f"{sid}: an official Wizards errata PDF source is required.")
+    for source in by_role.get("rules_clarification", []):
+        if not sha_pattern.fullmatch(str(source.get("blob_sha") or "")):
+            raise BuildError(f"{sid}: Sage Advice/rules_clarification source must be SHA-pinned.")
+    notes = [n for n in record.get("notes", []) if isinstance(n, dict)]
+    authority_notes = [
+        n for n in notes
+        if n.get("kind") == "research_note" and n.get("field") == "sources"
+        and "errata PDF was fetched and SHA-pinned" in str(n.get("text") or "")
+    ]
+    errata_ids = {source.get("source_id") for source in errata}
+    if not any(errata_ids.issubset(set(n.get("source_ids") or [])) for n in authority_notes):
+        raise BuildError(f"{sid}: missing apply-authority-audit receipt linking every errata source.")
+    effects = record.get("effects", [])
+    if not effects:
+        raise BuildError(f"{sid}: at least one tool-composed typed effect is required.")
+    for effect in effects:
+        effect_id = effect.get("effect_id")
+        matches = [
+            n for n in notes
+            if n.get("kind") == "research_note" and n.get("field") == "effects"
+            and f"Typed effect {effect_id} composed with recipe " in str(n.get("text") or "")
+            and primary_id in (n.get("source_ids") or [])
+        ]
+        if len(matches) != 1:
+            raise BuildError(
+                f"{sid}: effect {effect_id} must have exactly one spell_research_engine composition receipt "
+                "linked to its primary_rule source."
+            )
+    return True
+
+
 def finalize(a):
     wp=read(a.workpack); batch=read(a.input)
     if wp.get("format")!="gm_masasi_spell_authoring_workpack_v1" or wp.get("draft_only") is not True:
@@ -702,6 +768,7 @@ def finalize(a):
             raise BuildError(f"{r['id']}: translation_reference için snapshot blob_sha zorunlu.")
         if any(not s.get("blob_sha") for s in errata_rows):
             raise BuildError(f"{r['id']}: her errata kaynağı hash ile sabitlenmeli.")
+        validate_research_toolchain_evidence(r)
         unknown=[k for k,v in values.items() if v=="unknown"]
         if r.get("status")=="verified" and unknown: r["status"]="needs_review"
         if r.get("status")=="verified" and not all(s.get("verified") is True for s in r["sources"]):
