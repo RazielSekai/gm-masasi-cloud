@@ -27,7 +27,7 @@ class BuilderTests(unittest.TestCase):
             old=builder.ROOT; builder.ROOT=root
             try:
                 out=root/"SPELLS/workpacks/drafts/test.json"
-                args=type("Args",(),{"level":2,"ids":None,"size":8,"batch_id":"batch-013-level-2","output":str(out),"force":False})()
+                args=type("Args",(),{"level":2,"ids":None,"size":8,"batch_id":"batch-013-level-2","output":str(out),"draft_batch_output":None,"no_draft_batch":False,"force":False})()
                 self.assertEqual(builder.prepare(args),0)
                 pack=json.loads(out.read_text(encoding="utf-8"))
                 self.assertTrue(pack["draft_only"])
