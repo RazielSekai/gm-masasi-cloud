@@ -22,12 +22,14 @@ Testleri: `SPELLS/tools/test_spell_batch_builder.py`
 ~~~bash
 python SPELLS/tools/spell_batch_builder.py fetch-kanguen
 python SPELLS/tools/spell_batch_builder.py audit-kanguen
+python SPELLS/tools/spell_batch_builder.py audit-hydration
 ~~~
 
 - Üç ham veri dosyası SPELLS/workpacks/cache/kanguen/ içine indirilir.
 - İndirme, envanterde kayıtlı Git blob SHA-1 değerlerine göre doğrulanır. İçerik değişmişse sessizce kabul edilmez.
 - audit-kanguen, PHB/XGE/SCAG toplam 460 kaydı envanterle ad, kaynak, seviye, okul ve basılı sayfa locator'ı bakımından karşılaştırır.
 - Cache geçici girdidir; canonical batch veya yeni kaynak kanıtı değildir.
+- audit-hydration, 460 büyünün hangi temel alanlarının güvenli biçimde seed edilebildiğini seviyeye göre sayar; özel/çoklu biçimleri tek tek listeler. Bu liste Ayşe'nin manuel araştırma istisnalarıdır, otomatik doğrulama değildir.
 
 ### B. Her batch için workpack + 20 alanlı taslak üret
 
