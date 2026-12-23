@@ -48,5 +48,10 @@
     "constraints": [
       "Yalnızca kaynak metinde belirtilen alan ve hedef şartları uygulanır."
     ]
+  },
+  "trigger": {
+    "event_type": "spell_cast",
+    "actor_role": "caster",
+    "activation": "automatic"
   }
 }
