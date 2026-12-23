@@ -474,8 +474,8 @@ def apply_authority_audit(args):
         )
         notes = [n for n in spell.get("notes", []) if not (
             isinstance(n, dict) and n.get("kind") == "research_note"
-            and n.get("field") == "sources" and "Official " in n.get("text", "")
-            and "errata" in n.get("text", "").lower()
+            and n.get("field") == "sources"
+            and set(n.get("source_ids", [])) & generated_ids
         )]
         notes.append({
             "kind": "research_note", "text": note_text, "field": "sources",
