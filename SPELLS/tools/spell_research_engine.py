@@ -239,12 +239,14 @@ def audit_authority_batch(args):
     if batch.get("schema_version") != "1.2.0" or batch.get("ruleset") not in ("D&D 5e 2014", "D&D 5e (2014)"):
         raise ResearchError("Only D&D 5e (2014) / schema 1.2.0 batches are supported.")
     registry, docs = load_authority_texts()
+    inventory_rows = read_json(INVENTORY)["spells"]
+    inv_by_id = {s["id"]: s for s in inventory_rows}
     report = {
-        "report_version": 1,
+        "report_version": 2,
         "ruleset": "D&D 5e 2014",
         "batch_id": batch.get("batch_id"),
         "generated_by": "SPELLS/tools/spell_research_engine.py",
-        "authority_policy": "A named hit is a candidate for review, not an automatically applied rule correction. No named hit never proves that a general rule or erratum is irrelevant.",
+        "authority_policy": "Exact-name hits are research candidates, not applied rule changes. No direct-name hit never proves that no general erratum, reprint correction or related ruling affects the spell.",
         "documents": [],
         "spells": [],
     }
@@ -258,9 +260,6 @@ def audit_authority_batch(args):
             "license": loaded["meta"].get("license"),
         })
     for spell in batch.get("spells", []):
-        # Kanguen source book and inventory remain the authoritative selection for which errata PDF to inspect.
-        inv = read_json(INVENTORY)
-        inv_by_id = {s["id"]: s for s in inv["spells"]}
         item = inv_by_id.get(spell.get("id"))
         if not item:
             raise ResearchError(f"Spell absent from inventory: {spell.get('id')}")
@@ -281,13 +280,39 @@ def audit_authority_batch(args):
                     "matched_variants": names,
                     "locator": context_label(page["text"], names[0]),
                 })
-        sage = docs["sage_advice_v27"]
+        online_errata_id = {"PHB": "phb_errata_current_page", "XGE": "xge_errata_current_page"}.get(book_code)
+        online_errata = docs.get(online_errata_id) if online_errata_id else None
+        online_matches = []
+        if online_errata:
+            for page in online_errata["pages"]:
+                names = exact_mentions(page["text"], variants)
+                if names:
+                    online_matches.append({
+                        "source_id": online_errata_id,
+                        "match_type": "consolidated_web_page_name_match",
+                        "matched_variants": names,
+                        "locator": context_label(page["text"], names[0]),
+                    })
+        sage_pdf = docs["sage_advice_v27"]
+        sage_current = docs.get("sage_advice_current_page")
         sage_matches = []
-        for page in sage["pages"]:
+        if sage_current:
+            for page in sage_current["pages"]:
+                names = exact_mentions(page["text"], variants)
+                if names:
+                    sage_matches.append({
+                        "source_id": "sage_advice_current_page",
+                        "matched_variants": names,
+                        "locator": context_label(page["text"], names[0]),
+                    })
+        sage_pdf_matches = []
+        for page in sage_pdf["pages"]:
             names = exact_mentions(page["text"], variants)
             if names:
-                sage_matches.append({"pdf_page": page["pdf_page"], "matched_variants": names,
-                                     "locator": context_label(page["text"], names[0])})
+                sage_pdf_matches.append({
+                    "pdf_page": page["pdf_page"], "matched_variants": names,
+                    "locator": context_label(page["text"], names[0]),
+                })
         srd = docs["srd_51_cc"]
         srd_matches = []
         for page in srd["pages"]:
@@ -297,21 +322,41 @@ def audit_authority_batch(args):
                 if len(srd_matches) >= 4:
                     break
         heading_hits = [m for m in matches if m["match_type"] == "entry_heading_candidate"]
+        any_online_hits = bool(online_matches)
+        match_status = (
+            "entry_heading_candidate" if heading_hits
+            else "name_mention_candidate" if matches
+            else "online_consolidated_page_name_match" if any_online_hits
+            else "no_direct_name_match"
+        )
         report["spells"].append({
             "id": spell["id"], "name_original": spell.get("name_original"),
             "primary_book_code": book_code, "inventory_primary_page_locator": item.get("primary_page"),
             "official_errata": {
                 "document_id": selected_id, "version": errata["version"], "url": errata["meta"]["url"],
                 "git_blob_sha": git_blob_sha(errata["raw"]),
-                "named_match_status": "entry_heading_candidate" if heading_hits else ("name_mention_candidate" if matches else "no_direct_name_match"),
+                "named_match_status": match_status,
                 "matches": matches,
+                "consolidated_dndbeyond_page": ({
+                    "document_id": online_errata_id, "version": online_errata["version"],
+                    "url": online_errata["meta"]["url"], "git_blob_sha": git_blob_sha(online_errata["raw"]),
+                    "matches": online_matches,
+                } if online_errata else None),
                 "required_human_check": True,
-                "warning": "No direct name match does not establish that no general erratum or reprint correction affects this spell.",
+                "warning": "No direct name match does not establish that no general erratum, reprint correction or rules interaction affects this spell.",
             },
             "sage_advice": {
-                "document_id": "sage_advice_v27", "version": sage["version"], "url": sage["meta"]["url"],
-                "git_blob_sha": git_blob_sha(sage["raw"]), "matches": sage_matches,
-                "required_human_check": bool(sage_matches),
+                "document_id": "sage_advice_current_page" if sage_current else "sage_advice_v27",
+                "version": sage_current["version"] if sage_current else sage_pdf["version"],
+                "url": sage_current["meta"]["url"] if sage_current else sage_pdf["meta"]["url"],
+                "git_blob_sha": git_blob_sha(sage_current["raw"] if sage_current else sage_pdf["raw"]),
+                "current_page_matches": sage_matches,
+                "legacy_pdf_reference": {
+                    "document_id": "sage_advice_v27", "version": sage_pdf["version"],
+                    "url": sage_pdf["meta"]["url"], "git_blob_sha": git_blob_sha(sage_pdf["raw"]),
+                    "matches": sage_pdf_matches,
+                },
+                "required_human_check": bool(sage_matches or sage_pdf_matches),
             },
             "srd_51": {
                 "document_id": "srd_51_cc", "version": srd["version"], "url": srd["meta"]["url"],
@@ -329,6 +374,7 @@ def audit_authority_batch(args):
     output = write_json(args.output, report, args.force, private=False)
     print(f"Official source dossier: {output}")
     print(f"Spells checked: {len(report['spells'])}")
+    print("Current consolidated errata/Sage Advice pages and versioned PDFs searched.")
     print("Each no-hit is explicitly a search result, never an errata clearance.")
     return 0
 
@@ -365,9 +411,12 @@ def apply_authority_audit(args):
         hits = finding["official_errata"]["matches"]
         status = finding["official_errata"]["named_match_status"]
         pages = sorted({x["pdf_page"] for x in hits})
+        online = finding["official_errata"].get("consolidated_dndbeyond_page") or {}
+        online_hits = online.get("matches", [])
         note_text = (
             f"Wizards official {doc['version']} errata PDF was fetched and SHA-pinned. "
-            f"Exact spell-name search result: {status}; PDF page(s): {pages or 'no direct-name match'}. "
+            f"Exact spell-name search result: {status}; PDF page(s): {pages or 'no direct-name match'}; "
+            f"current D&D Beyond consolidated-page mentions: {len(online_hits)}. "
             "A no-hit is not proof that general rules, later printings, or a non-name-specific correction do not affect the spell. "
             "Human review of the cited pages and related general rules is still required."
         )
