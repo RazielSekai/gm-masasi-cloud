@@ -149,6 +149,9 @@ jobs:
             echo "No official authority report changes."
           else
             git commit -m "Add hash-pinned Batch 011/012 official authority searches"
+            # Avoid a non-fast-forward failure if another writer advanced the branch during this job.
+            # Rebase only our generated commit; never force-push.
+            git pull --rebase origin research/spell-library
             git push origin HEAD:research/spell-library
           fi
 
