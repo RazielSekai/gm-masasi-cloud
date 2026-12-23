@@ -229,7 +229,7 @@ Test şemasında `dnd_atlas_entries` ve `dnd_campaign_journal` bulunuyor; ancak 
 
 ## 6.2 GM_UPDATE_V4 gerçek PostgreSQL 17 kabulü — 23 Aralık 2026
 
-**Sonuç:** <badge color="success">Geçti</badge> Gerçek kaynak migration zinciri GitHub Actions içindeki geçici PostgreSQL 17.12 veritabanında baştan sona kuruldu ve sentetik iki oyunculu odada kabul SQL'i başarıyla tamamlandı.
+**Sonuç:** **Durum: GEÇTİ** Gerçek kaynak migration zinciri GitHub Actions içindeki geçici PostgreSQL 17.12 veritabanında baştan sona kuruldu ve sentetik iki oyunculu odada kabul SQL'i başarıyla tamamlandı.
 
 - Workflow: [GM_UPDATE_V4 PostgreSQL 17 Acceptance — run #3](https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/51205345059)
 - Test head: `29c8d3a1341c677a0285d88be141f3f133739f96`
