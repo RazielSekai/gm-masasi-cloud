@@ -56,6 +56,41 @@ def direct_access(item):
              "access_type":"class_list","level":None,"source":item.get("primary_source"),
              "eligible_list_mode":"not_applicable","eligible_list_class_ids":[]} for c in classes]
 
+def record_draft(item):
+    """Create a schema-shaped authoring draft without asserting unresearched facts."""
+    unknown={field:"unknown" for field in FIELDS}
+    unknown["id"]="normalized"
+    return {
+        "id":item["id"],
+        "name_tr":item.get("name_tr") or "__TODO__",
+        "name_original":item.get("name_original") or "__TODO__",
+        "level":item.get("level") if item.get("level") is not None else "__TODO__",
+        "school":item.get("school") or "__TODO__",
+        "casting_time":{"kind":"__TODO__","amount":None,"unit":None,"trigger":None,"special_text":None},
+        "range":{"kind":"__TODO__","distance":None,"unit":None,"shape":None,"area_size":None,"special_text":None},
+        "components":{"verbal":"__TODO__","somatic":"__TODO__","material":"__TODO__"},
+        "material":{"required":"__TODO__","description_tr":"__TODO__","cost_gp":None,"consumed":None},
+        "duration":{"kind":"__TODO__","amount":None,"unit":None,"ends_when":[],"special_text":None},
+        "concentration":"__TODO__",
+        "ritual":"__TODO__",
+        "description":"__TODO__",
+        "higher_levels":"__TODO__",
+        "access":direct_access(item),
+        "effects":[],
+        "automation":[],
+        "sources":[],
+        "status":"needs_review",
+        "notes":[
+            {"kind":"field_status_map","values":unknown,
+             "text":"Otomatik authoring taslağı: her alan, 2014 birincil kaynak ve çeviri kanıtıyla tek tek tamamlanmalıdır.",
+             "field":None,"source_ids":[]},
+            {"kind":"research_note",
+             "text":"Bu kayıttaki envanter değerleri yalnız başlangıç ipucudur. Mekanik, çeviri, kaynak/sayfa, errata, effect ve automation araştırılmadan doğrulanmış kabul edilmez. access[] doğrudan sınıf listesi seed'idir; kaynak kontrolü gerekir.",
+             "field":None,"source_ids":[]}
+        ]
+    }
+
+
 def list_cmd(a):
     rows=[x for x in inventory().values() if x.get("level")==a.level and x["id"] not in canonical_ids()]
     print(f"Seviye {a.level}: {len(rows)} büyü henüz kanonik değil.")
@@ -97,17 +132,32 @@ def prepare(a):
              "Subclass/race/feat/expanded-list erişimini canonical access[] içine koyma."]
         })
     sources=sorted({x.get("primary_source") for x in chosen if x.get("primary_source")})
+    out=pathof(a.output or f"SPELLS/workpacks/drafts/{a.batch_id}.authoring.json")
+    draft_out=None if a.no_draft_batch else pathof(a.draft_batch_output or f"SPELLS/workpacks/drafts/{a.batch_id}.draft-batch.json")
+    targets=[out]+([draft_out] if draft_out else [])
+    if len({p.resolve() for p in targets})!=len(targets): raise BuildError("Workpack ve batch taslak çıktıları farklı dosyalar olmalı.")
+    existing=[str(p) for p in targets if p.exists()]
+    if existing and not a.force: raise BuildError(f"Dosya mevcut: {existing}; --force olmadan üzerine yazmıyorum.")
     pack={"format":"gm_masasi_spell_authoring_workpack_v1","draft_only":True,"ruleset":"D&D 5e 2014","schema_version":"1.2.0",
       "tool":"SPELLS/tools/spell_batch_builder.py","batch":{"batch_id":a.batch_id,"level":a.level,"record_count":len(chosen),
       "source_boundary":[BOOKS.get(s,s) for s in sources]},"canonical_record_fields":FIELDS,"spells":spells,
       "canonical_output_path":f"SPELLS/batches/{a.batch_id}.json",
+      "draft_batch_output_path":str(draft_out.relative_to(ROOT)) if draft_out else None,
       "hard_guards":["Bu dosya kanonik kayıt değildir; mekanik/kaynak uydurmaz.",
+       "Companion draft-batch dosyası tam 20 alanlı authoring iskeletidir; placeholder içerir ve JSON Schema'dan geçmesi beklenmez.",
+       "Envanter değerleri yalnız ipucudur; field_status_map başlangıçta unknown bırakılır.",
        "access[] finalleştirmede inventory.source_class_list_ids üzerinden yeniden kurulur.",
+       "effects, automation ve sources araştırma olmadan boş bırakılır.",
        "Schema 1.2.0 değiştirilemez; yalnız D&D 5e 2014, 2024/5.5e/UA hariç."]}
-    out=pathof(a.output or f"SPELLS/workpacks/drafts/{a.batch_id}.authoring.json")
-    if out.exists() and not a.force: raise BuildError(f"Dosya mevcut: {out}; --force olmadan üzerine yazmıyorum.")
-    out.parent.mkdir(parents=True,exist_ok=True); out.write_text(json.dumps(pack,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+    out.parent.mkdir(parents=True,exist_ok=True)
+    out.write_text(json.dumps(pack,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+    if draft_out:
+        draft_out.parent.mkdir(parents=True,exist_ok=True)
+        draft_batch={"schema_version":"1.2.0","ruleset":"D&D 5e 2014","batch_id":a.batch_id,
+          "record_count":len(chosen),"source_boundary":[],"spells":[record_draft(x) for x in chosen]}
+        draft_out.write_text(json.dumps(draft_batch,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     print(f"Workpack: {out} | {len(chosen)} büyü | {', '.join(x['id'] for x in chosen)}")
+    if draft_out: print(f"20 alanlı batch taslağı: {draft_out} | TODO alanları araştırmayla tamamla")
     print("Sayfa ipuçları doğrulanmış provenans değildir; source verification zorunludur.")
     return 0
 
@@ -182,7 +232,9 @@ def main():
     sub=p.add_subparsers(dest="cmd",required=True)
     q=sub.add_parser("list"); q.add_argument("--level",type=int,choices=range(10),required=True); q.set_defaults(fn=list_cmd)
     q=sub.add_parser("prepare"); q.add_argument("--level",type=int,choices=range(10),required=True); q.add_argument("--batch-id",required=True)
-    q.add_argument("--size",type=int,default=8); q.add_argument("--ids",nargs="+"); q.add_argument("--output"); q.add_argument("--force",action="store_true"); q.set_defaults(fn=prepare)
+    q.add_argument("--size",type=int,default=8); q.add_argument("--ids",nargs="+"); q.add_argument("--output")
+    q.add_argument("--draft-batch-output"); q.add_argument("--no-draft-batch",action="store_true")
+    q.add_argument("--force",action="store_true"); q.set_defaults(fn=prepare)
     q=sub.add_parser("finalize"); q.add_argument("--workpack",required=True); q.add_argument("--input",required=True); q.add_argument("--output",required=True); q.add_argument("--force",action="store_true"); q.set_defaults(fn=finalize)
     a=p.parse_args()
     if a.cmd=="prepare" and not 1<=a.size<=10: p.error("--size 1-10 olmalı.")
