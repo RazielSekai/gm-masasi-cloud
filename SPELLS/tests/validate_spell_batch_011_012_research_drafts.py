@@ -44,7 +44,7 @@ for filename,ids_expected in expected.items():
   translation=next(x for x in s["sources"] if x["role"]=="translation_reference")
   assert primary["verified"] is False and primary["page"] is None and primary["blob_sha"] is None
   assert translation["verified"] is True and re.fullmatch(r"[0-9a-f]{40}",translation["blob_sha"])
-  assert any(n.get("field")=="sources" and "verified=false" in n.get("text","") && "attestation remains blocked" in n.get("text","") for n in s["notes"])
+  assert any(n.get("field")=="sources" and "verified=false" in n.get("text","") and "attestation remains blocked" in n.get("text","") for n in s["notes"])
   effect_ids=[x["effect_id"] for x in s["effects"]]
   automation_ids=[x["effect_id"] for x in s["automation"]]
   assert effect_ids and len(effect_ids)==len(set(effect_ids))
