@@ -60,6 +60,136 @@ class BuilderTests(unittest.TestCase):
         self.assertEqual([x["class_id"] for x in draft["access"]],["Wizard"])
         self.assertFalse(any(x.get("scope")!="class" for x in draft["access"]))
 
+
+    def test_kanguen_hydration_maps_supported_fields_and_pins_translation_source(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            (root/"SPELLS/inventory").mkdir(parents=True)
+            cache=root/"SPELLS/workpacks/cache/kanguen"
+            cache.mkdir(parents=True)
+            raw_record={
+                "name":"Test Spell (Deneme Büyü)","source":"PHB","level":2,"school":"A",
+                "time":[{"number":1,"unit":"eylem"}],
+                "range":{"type":"point","distance":{"type":"feet","amount":30}},
+                "components":{"v":True,"s":True,"m":{"text":"10 gp değerinde bir taş","cost":10,"consume":True}},
+                "duration":[{"type":"timed","duration":{"type":"dakika","amount":1},"concentration":True}],
+                "meta":{"ritual":True},
+                "entries":["Bir hedefe {@dice 2d6} hasar verirsin.",{"type":"list","items":["İlk seçenek.","İkinci seçenek."]}],
+                "entriesHigherLevel":[{"type":"entries","name":"Üst Seviyelerde","entries":["Yuva yükselince değişir."]}],
+                "page":225
+            }
+            source_payload={"spell":[raw_record]}
+            raw_bytes=json.dumps(source_payload,ensure_ascii=False).encode("utf-8")
+            (cache/"spells-phb.json").write_bytes(raw_bytes)
+            item={"id":"test_spell","name_original":"Test Spell","name_tr":"Deneme Büyü","level":2,
+                  "school":"abjuration","primary_source":"PHB","primary_page":225,
+                  "source_class_list_ids":["Wizard"],"subclass_access":[]}
+            inv_data={"translation_version":"5eTürkçe 1.44.0",
+                "source_files":[{"file":"spells-phb.json","source":"PHB","record_count":1,
+                    "raw_url":"https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+                    "blob_sha":builder.git_blob_sha(raw_bytes)}],
+                "spells":[item]}
+            (root/builder.INV).write_text(json.dumps(inv_data),encoding="utf-8")
+            draft=builder.record_draft(item)
+            batch={"ruleset":"D&D 5e 2014","schema_version":"1.2.0","batch_id":"batch-013-level-2",
+                   "record_count":1,"spells":[draft]}
+            inp=root/"draft.json"; inp.write_text(json.dumps(batch),encoding="utf-8")
+            out=root/"hydrated.json"
+            old=builder.ROOT; builder.ROOT=root
+            try:
+                args=type("Args",(),{"input":str(inp),"source_dir":str(cache),"output":str(out),"force":False})()
+                self.assertEqual(builder.hydrate_batch(args),0)
+                result=json.loads(out.read_text(encoding="utf-8"))["spells"][0]
+                self.assertEqual(result["name_tr"],"Deneme Büyü")
+                self.assertEqual(result["school"],"abjuration")
+                self.assertEqual(result["casting_time"]["kind"],"action")
+                self.assertEqual(result["range"]["distance"],30)
+                self.assertTrue(result["components"]["material"])
+                self.assertEqual(result["material"]["cost_gp"],10)
+                self.assertTrue(result["material"]["consumed"])
+                self.assertEqual(result["duration"]["unit"],"minute")
+                self.assertTrue(result["concentration"])
+                self.assertTrue(result["ritual"])
+                self.assertIn("2d6",result["description"])
+                self.assertIn("İlk seçenek.",result["description"])
+                self.assertIn("Üst Seviyelerde",result["higher_levels"])
+                self.assertEqual(result["status"],"needs_review")
+                roles={s["role"]:s for s in result["sources"]}
+                self.assertEqual(set(roles),{"primary_rule","translation_reference","errata"})
+                self.assertTrue(roles["translation_reference"]["verified"])
+                self.assertEqual(roles["translation_reference"]["blob_sha"],builder.git_blob_sha(raw_bytes))
+                self.assertFalse(roles["primary_rule"]["verified"])
+                self.assertFalse(roles["errata"]["verified"])
+                values=next(n["values"] for n in result["notes"] if n["kind"]=="field_status_map")
+                self.assertEqual(values["casting_time"],"inferred")
+                self.assertEqual(values["effects"],"unknown")
+            finally:
+                builder.ROOT=old
+
+    def test_kanguen_hydration_rejects_source_hash_mismatch(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td); (root/"SPELLS/inventory").mkdir(parents=True)
+            cache=root/"cache"; cache.mkdir()
+            (cache/"spells-phb.json").write_text('{"spell":[]}',encoding="utf-8")
+            inv={"source_files":[{"file":"spells-phb.json","source":"PHB","record_count":0,
+                "raw_url":"https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+                "blob_sha":"0"*40}],"spells":[]}
+            (root/builder.INV).write_text(json.dumps(inv),encoding="utf-8")
+            old=builder.ROOT; builder.ROOT=root
+            try:
+                with self.assertRaises(builder.BuildError):
+                    builder.load_kanguen_sources(cache)
+            finally:
+                builder.ROOT=old
+
+    def test_kanguen_time_and_duration_ambiguous_forms_stay_todo(self):
+        time_value, time_ok=builder.map_kanguen_time([{"number":1,"unit":"eylem"},{"number":8,"unit":"saat"}])
+        duration_value, duration_ok=builder.map_kanguen_duration([
+            {"type":"instant"},{"type":"timed","duration":{"type":"saat","amount":1}}
+        ])
+        self.assertFalse(time_ok)
+        self.assertEqual(time_value["kind"],"__TODO__")
+        self.assertFalse(duration_ok)
+        self.assertEqual(duration_value["kind"],"__TODO__")
+
+    def test_scaffold_automation_adds_missing_pairs_and_preserves_existing(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td); inp=root/"draft.json"; out=root/"paired.json"
+            existing={"effect_id":"effect_one","tier":"B","automated_steps":["Existing step"],
+                      "required_inputs":["target_id"],"manual_steps":[],"reason":"Known deterministic rule."}
+            batch={"ruleset":"D&D 5e 2014","schema_version":"1.2.0","spells":[{
+                "id":"test_spell","effects":[{"effect_id":"effect_one"},{"effect_id":"effect_two"}],
+                "automation":[existing]
+            }]}
+            inp.write_text(json.dumps(batch),encoding="utf-8")
+            old=builder.ROOT; builder.ROOT=root
+            try:
+                args=type("Args",(),{"input":str(inp),"output":str(out),"force":False})()
+                self.assertEqual(builder.scaffold_automation(args),0)
+                result=json.loads(out.read_text(encoding="utf-8"))["spells"][0]["automation"]
+                self.assertEqual(len(result),2)
+                self.assertEqual(result[0],existing)
+                self.assertEqual(result[1]["effect_id"],"effect_two")
+                self.assertEqual(result[1]["tier"],"__TODO__")
+            finally:
+                builder.ROOT=old
+
+    def test_scaffold_automation_rejects_orphaned_rows(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td); inp=root/"draft.json"
+            batch={"ruleset":"D&D 5e 2014","schema_version":"1.2.0","spells":[{
+                "id":"test_spell","effects":[{"effect_id":"effect_one"}],
+                "automation":[{"effect_id":"not_in_effects"}]
+            }]}
+            inp.write_text(json.dumps(batch),encoding="utf-8")
+            old=builder.ROOT; builder.ROOT=root
+            try:
+                args=type("Args",(),{"input":str(inp),"output":str(root/"out.json"),"force":False})()
+                with self.assertRaises(builder.BuildError):
+                    builder.scaffold_automation(args)
+            finally:
+                builder.ROOT=old
+
     def test_placeholder_detection(self):
         self.assertEqual(len(list(builder.walk_strings({"x":"TODO: verify"}))),1)
 
