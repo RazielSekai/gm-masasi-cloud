@@ -15,7 +15,7 @@ SCHEMA = Path("SPELLS/schema/spell.schema.1.2.0.json")
 BATCHES = Path("SPELLS/batches")
 FIELDS = ["id","name_tr","name_original","level","school","casting_time","range","components","material","duration","concentration","ritual","description","higher_levels","access","effects","automation","sources","status","notes"]
 BOOKS = {"PHB":"Player's Handbook (2014)","XGE":"Xanathar's Guide to Everything (2017)","SCAG":"Sword Coast Adventurer's Guide (2015)"}
-PLACEHOLDER = re.compile(r"(__TODO__|\\bTODO\\b|\\bTBD\\b|PLACEHOLDER|FILL_ME)", re.I)
+PLACEHOLDER = re.compile(r"(__TODO__|\bTODO\b|\bTBD\b|PLACEHOLDER|FILL_ME)", re.I)
 
 class BuildError(Exception): pass
 
@@ -106,7 +106,7 @@ def prepare(a):
        "Schema 1.2.0 değiştirilemez; yalnız D&D 5e 2014, 2024/5.5e/UA hariç."]}
     out=pathof(a.output or f"SPELLS/workpacks/drafts/{a.batch_id}.authoring.json")
     if out.exists() and not a.force: raise BuildError(f"Dosya mevcut: {out}; --force olmadan üzerine yazmıyorum.")
-    out.parent.mkdir(parents=True,exist_ok=True); out.write_text(json.dumps(pack,ensure_ascii=False,indent=2)+"\\n",encoding="utf-8")
+    out.parent.mkdir(parents=True,exist_ok=True); out.write_text(json.dumps(pack,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     print(f"Workpack: {out} | {len(chosen)} büyü | {', '.join(x['id'] for x in chosen)}")
     print("Sayfa ipuçları doğrulanmış provenans değildir; source verification zorunludur.")
     return 0
@@ -167,12 +167,12 @@ def finalize(a):
     schema=read(SCHEMA); Draft202012Validator.check_schema(schema)
     validator=Draft202012Validator(schema,format_checker=FormatChecker())
     errors=[f"{r['id']} /{'/'.join(map(str,e.path))}: {e.message}" for r in rows for e in validator.iter_errors(r)]
-    if errors: raise BuildError("JSON Schema hataları:\\n"+"\\n".join(errors[:30]))
+    if errors: raise BuildError("JSON Schema hataları:\n"+"\n".join(errors[:30]))
     if canonical_ids().intersection(ids): raise BuildError("Bu batch içindeki ID'lerden biri zaten kanonik.")
     batch["source_boundary"]=sorted({s["book"] for r in rows for s in r["sources"] if s.get("role")=="primary_rule"})
     out=pathof(a.output)
     if out.exists() and not a.force: raise BuildError(f"Kanonik çıktı mevcut: {out}; korunan batch üzerine yazılmaz.")
-    out.parent.mkdir(parents=True,exist_ok=True); out.write_text(json.dumps(batch,ensure_ascii=False,indent=2)+"\\n",encoding="utf-8")
+    out.parent.mkdir(parents=True,exist_ok=True); out.write_text(json.dumps(batch,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     print(f"Kanonik çıktı hazır: {out} | {len(rows)} kayıt | Schema 1.2.0 PASS | 20 alan PASS | effect/automation parity PASS")
     print("Şimdi genel validator ve batch'e özel mekanik regresyon testlerini çalıştır.")
     return 0
