@@ -15,27 +15,76 @@
 Araç: `SPELLS/tools/spell_batch_builder.py`  
 Testleri: `SPELLS/tools/test_spell_batch_builder.py`
 
-Önce aracı ve testlerini oku. Komutları repository root'undan çalıştır:
+Önce aracı ve testlerini oku. Komutları repository root'undan çalıştır.
 
-```bash
-# Aracın bir seviye için kalan büyüleri ve doğrudan sınıf listelerini bulması
-python SPELLS/tools/spell_batch_builder.py list --level 2
+### A. Kanguen veri snapshot'ını indir ve doğrula (her yeni ortamda bir kez)
 
-# Örnek: 2. seviyedeki sıradaki 8 büyü için workpack oluştur
-python SPELLS/tools/spell_batch_builder.py prepare --level 2 --batch-id batch-013-level-2 --size 8
+~~~bash
+python SPELLS/tools/spell_batch_builder.py fetch-kanguen
+python SPELLS/tools/spell_batch_builder.py audit-kanguen
+~~~
 
-# Bir sonraki batch için aynı komut, yalnız batch-id / level / size değişir
-python SPELLS/tools/spell_batch_builder.py prepare --level 2 --batch-id batch-014-level-2 --size 8
-```
+- Üç ham veri dosyası SPELLS/workpacks/cache/kanguen/ içine indirilir.
+- İndirme, envanterde kayıtlı Git blob SHA-1 değerlerine göre doğrulanır. İçerik değişmişse sessizce kabul edilmez.
+- audit-kanguen, PHB/XGE/SCAG toplam 460 kaydı envanterle ad, kaynak, seviye, okul ve basılı sayfa locator'ı bakımından karşılaştırır.
+- Cache geçici girdidir; canonical batch veya yeni kaynak kanıtı değildir.
 
-Üretilen workpack `SPELLS/workpacks/drafts/` altındadır. Ayşe bu workpack'i kaynak araştırması ve canonical record yazımı için doğrudan girdi olarak kullanır. Workpack kanonik veri değildir.
+### B. Her batch için workpack + 20 alanlı taslak üret
 
-**Araç ayrıca otomatik olarak tam 20 üst alanlı bir batch taslağı üretir:**
-`SPELLS/workpacks/drafts/<batch-id>.draft-batch.json`
+~~~bash
+# Kalan büyüleri listele
+python SPELLS/tools/spell_batch_builder.py list --level 1
 
-Bu companion dosya canonical 20 alanı, nested nesne iskeletlerini ve 20 alanın tamamını içeren `field_status_map` başlangıcını hazırlar. Envanterden gelen ad/seviye/okul yalnız ipucudur; kanıt haritası `unknown` başlar (yalnız teknik ID normalizasyonu `normalized`). Bilinmeyen alanlar `__TODO__` olarak kalır; `effects`, `automation` ve `sources` boş bırakılır. Bu nedenle taslak canonical JSON Schema'dan geçmez ve geçmesi beklenmez. Ayşe araştırmayla doldurur; sonra aynı dosyayı `finalize` komutuna `--input` olarak verir. Böylece 20 alanı ve kanıt haritasını elle tekrar kurmaz. Hiçbir mekanik/çeviri/kaynak verisi otomatik uydurulmaz.
+# Örnek: ilk sekiz büyü
+python SPELLS/tools/spell_batch_builder.py prepare --level 1 --batch-id batch-011-level-1 --size 8
 
-Varsayılan companion taslağını istemezse `prepare` komutuna `--no-draft-batch` ekleyebilir. Var olan bir workpack veya taslağın üstüne yazılmaz; yalnız bilinçli olarak `--force` verilirse değiştirilir.
+# Sonraki sekiz
+python SPELLS/tools/spell_batch_builder.py prepare --level 1 --batch-id batch-012-level-1 --size 8
+~~~
+
+İki dosya oluşur:
+- SPELLS/workpacks/drafts/<batch-id>.authoring.json
+- SPELLS/workpacks/drafts/<batch-id>.draft-batch.json
+
+Companion dosya 20 alanı, nested nesneleri ve tüm alanları kapsayan field_status_map iskeletini hazırlar. Bu ilk taslakta effects, automation ve sources boştur; doğrudan kaynak araştırması henüz yapılmış sayılmaz.
+
+### C. Kanguen alanlarını otomatik hydrate et
+
+~~~bash
+python SPELLS/tools/spell_batch_builder.py hydrate --input SPELLS/workpacks/drafts/batch-011-level-1.draft-batch.json --output SPELLS/workpacks/drafts/batch-011-level-1.kanguen-seeded.json
+~~~
+
+Hydration, SHA'sı doğrulanmış Kanguen 1.44.0 ham girdisinden güvenli biçimde eşlenen alanları doldurur: Türkçe ad, seviye, okul, kullanım süresi, menzil/alan şekli, V/S/M bileşenleri, materyal açıklaması/değeri/tüketimi, süre, concentration, ritual, Türkçe açıklama ve varsa higher-level metni. Ayrıca Kanguen translation_reference kaynağını sabit URL + blob SHA ile ekler.
+
+**Bu veri birincil kural kitabı değildir.** Hydrate edilen alanlar inferred kalır; kayıt needs_review olur. primary_rule ve errata kaynak satırları verified:false bırakılır. Kanguen dosya hash'inin doğrulanması yalnız indirilen çeviri snapshot'ının bütünlüğünü ispatlar; PHB/XGE/SCAG metninin, errata kararının veya çevirinin kurala uygunluğunun doğrulandığı anlamına gelmez.
+
+Kanguen'in tek alana güvenle eşlenemeyen çoklu/special casting time, çoklu/special duration ve özel menzil biçimleri __TODO__ olarak bırakılır. Bunları elle, 2014 basılı kaynağa bakarak çöz. Kanguen'de higher-level alanı yoksa higher_levels:null seed edilir ama kanıt durumu unknown kalır; birincil kaynakta yokluğu ayrıca kontrol et.
+
+**Ayşe'nin ana çalışma dosyası bundan sonra .kanguen-seeded.json dosyasıdır.** Açıklamaları ve diğer seed alanlarını kaynakla karşılaştırıp düzelt; field_status_map durumlarını kanıta göre güncelle; birincil kaynak, errata ve açık REVIEW kararlarını ekle.
+
+### D. Typed effects yazıldıktan sonra automation eşlerini otomatik kur
+
+Ayşe her kaydın effects[] listesini tamamlayınca:
+
+~~~bash
+python SPELLS/tools/spell_batch_builder.py scaffold-automation --input SPELLS/workpacks/drafts/batch-011-level-1.authored.json --output SPELLS/workpacks/drafts/batch-011-level-1.paired.json
+~~~
+
+Araç her effect_id için bir automation iskeleti ekler. Mevcut yazılmış automation satırlarını değiştirmez; yinelenen ID veya effects karşılığı olmayan automation varsa durur. Yeni satırlardaki tier, adımlar, girdiler ve gerekçe bilerek __TODO__ olur. Ayşe her birini kuralın deterministikliğine göre tamamlar; araç tier veya mekanik kararı uydurmaz.
+
+### E. Finalize ve canonical validation
+
+~~~bash
+python SPELLS/tools/spell_batch_builder.py finalize --workpack SPELLS/workpacks/drafts/batch-011-level-1.authoring.json --input SPELLS/workpacks/drafts/batch-011-level-1.paired.json --output SPELLS/batches/batch-011-level-1.json
+~~~
+
+Finalizer placeholder kalmışsa, 20 alan/kanıt haritası eksikse, effect/automation ID eşleşmesi bozuksa, üç zorunlu source rolü yoksa veya schema 1.2.0 geçmezse canonical dosya yazmaz.
+
+Önemli: prepare çıktıları üzerine yazılmaz. Yeni aşamaların her birine ayrı çıktı dosyası ver. --force yalnız dosyayı bilinçli olarak yenilemek istediğinde kullanılmalı.
+
+## Otomasyonun sınırı
+
+Bu pipeline tekrar eden katalog eşleştirme, alan eşleme, kaynak iskeleti ve effect→automation birebir satır üretimini yapar. Birincil kitap metni araştırması, errata yorumu, belirsiz mekanik ayrımları, typed effect kapsamı ve A/B/C/D kararı hâlâ Ayşe'nin araştırma/yazarlık işidir. needs_review durumunu sırf araç dosyayı doldurdu diye verified yapma.
 
 Ayşe companion draft-batch dosyasını araştırmayla tamamladıktan sonra aynı dosyayı `--input` olarak verip aracı finalleştirme için de kullanmalı:
 
