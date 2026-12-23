@@ -654,7 +654,8 @@ def attest_primary_source(args):
     source_version = (
         index.get("printing_description", "printing not described")
         + "; user manually inspected printed page "
-        + str(expected_printed_page)
+        + str(args.printed_page)
+        + (f"; inventory locator was {expected_printed_page}" if page_override else "")
         + "; private PDF SHA256 "
         + index["file_sha256"]
         + "; local indexed PDF page "
