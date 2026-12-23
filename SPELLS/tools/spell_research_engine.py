@@ -562,6 +562,92 @@ def audit_primary_pdf(args):
     print("Statuses: " + json.dumps(counts, ensure_ascii=False))
     return 0
 
+
+def attest_primary_source(args):
+    batch = read_json(args.input)
+    inventory_by_id = {row["id"]: row for row in read_json(INVENTORY)["spells"]}
+    spell = next((x for x in batch.get("spells", []) if x.get("id") == args.spell_id), None)
+    if not spell:
+        raise ResearchError(f"Spell not found in batch: {args.spell_id}")
+    item = inventory_by_id.get(args.spell_id)
+    if not item:
+        raise ResearchError(f"Spell absent from canonical inventory: {args.spell_id}")
+    book_code = item.get("primary_source")
+    if args.book != book_code:
+        raise ResearchError(f"Book mismatch: inventory says {book_code}; you supplied {args.book}.")
+    expected_printed_page = item.get("primary_page")
+    if args.printed_page != expected_printed_page:
+        raise ResearchError(
+            f"Printed-page mismatch: inventory locator is {expected_printed_page}; "
+            f"attestation supplied {args.printed_page}. Resolve source/reprint conflict first."
+        )
+    if not args.confirm_page_inspected:
+        raise ResearchError("Pass --confirm-page-inspected only after manually inspecting the exact primary spell page in your PDF.")
+    index_path = CACHE / "primary-pdf-index" / (book_code + ".json")
+    if not index_path.is_file():
+        raise ResearchError(f"Private primary PDF index not found: {index_path}; run research index-primary first.")
+    index = read_json(index_path)
+    if index.get("book_code") != book_code:
+        raise ResearchError("Indexed PDF book code mismatch.")
+    if args.pdf_page < 1 or args.pdf_page > index.get("page_count", 0):
+        raise ResearchError(f"PDF page {args.pdf_page} is outside indexed document.")
+    page = next((p for p in index["pages"] if p["pdf_page"] == args.pdf_page), None)
+    if page is None:
+        raise ResearchError(f"PDF page {args.pdf_page} is absent from private page index.")
+    variants = title_variants(spell)
+    title_hits = exact_mentions(page["text"], variants)
+    if not title_hits:
+        raise ResearchError("The selected PDF page does not contain an exact spell-name match.")
+    if page.get("printed_page_candidate") != expected_printed_page:
+        raise ResearchError(
+            f"Page candidate mismatch: selected PDF page maps to {page.get('printed_page_candidate')}, "
+            f"expected printed page {expected_printed_page}. Re-index with a reviewed page offset if necessary."
+        )
+    sources = [s for s in spell.get("sources", []) if s.get("role") == "primary_rule"]
+    if len(sources) > 1:
+        raise ResearchError("Spell has multiple primary_rule rows; resolve source conflict manually before attesting.")
+    source_id = spell["id"] + "_primary_rule"
+    source_version = (
+        index.get("printing_description", "printing not described")
+        + "; user manually inspected printed page "
+        + str(expected_printed_page)
+        + "; private PDF SHA256 "
+        + index["file_sha256"]
+        + "; local indexed PDF page "
+        + str(args.pdf_page)
+    )
+    source = {
+        "source_id": sources[0]["source_id"] if sources else source_id,
+        "book": BOOKS[book_code],
+        "page": expected_printed_page,
+        "url": None,
+        "source_version": source_version,
+        "verified": True,
+        "role": "primary_rule",
+        "blob_sha": index["git_blob_sha"],
+    }
+    spell["sources"] = [s for s in spell.get("sources", []) if s.get("role") != "primary_rule"] + [source]
+    spell.setdefault("notes", []).append({
+        "kind": "research_note",
+        "text": (
+            "Primary spell entry manually inspected by the author in the local indexed PDF. "
+            f"Book={BOOKS[book_code]}; printed page={expected_printed_page}; PDF page={args.pdf_page}; "
+            f"PDF SHA256={index['file_sha256']}; local title match={title_hits[0]}. "
+            "This attestation confirms the primary entry locator only; it does not complete errata interpretation or typed-effect review."
+        ),
+        "field": "sources",
+        "source_ids": [source["source_id"]],
+    })
+    if spell.get("status") == "verified":
+        spell["status"] = "needs_review"
+    out = write_json(args.output, batch, args.force, private=False)
+    print(f"Primary rule source attested for {args.spell_id}: {BOOKS[book_code]} p.{expected_printed_page}")
+    print(f"Local PDF Git blob SHA: {index['git_blob_sha']} | private SHA256: {index['file_sha256']}")
+    print("Spell status remains needs_review; errata interpretation and typed effects are separate approvals.")
+    print(f"Output: {out}")
+    return 0
+
+
 def kanguen_raw_index(source_dir):
     inv = read_json(INVENTORY)
     root = ROOT / source_dir
@@ -818,6 +904,10 @@ def add_research_commands(parser):
     q.add_argument("--printing", required=True); q.add_argument("--printed-page-offset", type=int); q.add_argument("--force", action="store_true"); q.set_defaults(fn=index_primary_pdf)
     q = sub.add_parser("audit-primary", help="Match selected batch spells to printed pages in privately indexed book PDFs")
     q.add_argument("--input", required=True); q.add_argument("--output", required=True); q.add_argument("--force", action="store_true"); q.set_defaults(fn=audit_primary_pdf)
+    q = sub.add_parser("attest-primary", help="Attest a manually inspected primary spell page against the private PDF index")
+    q.add_argument("--input", required=True); q.add_argument("--spell-id", required=True); q.add_argument("--book", choices=["PHB", "XGE", "SCAG"], required=True)
+    q.add_argument("--printed-page", type=int, required=True); q.add_argument("--pdf-page", type=int, required=True)
+    q.add_argument("--confirm-page-inspected", action="store_true"); q.add_argument("--output", required=True); q.add_argument("--force", action="store_true"); q.set_defaults(fn=attest_primary_source)
     q = sub.add_parser("research-dossier", help="Combine official errata matches, Kanguen mechanics hints and existing effect examples")
     q.add_argument("--input", required=True); q.add_argument("--output", required=True); q.add_argument("--kanguen-dir", default="SPELLS/workpacks/cache/kanguen")
     q.add_argument("--authority-audit"); q.add_argument("--force", action="store_true"); q.set_defaults(fn=make_research_dossier)
