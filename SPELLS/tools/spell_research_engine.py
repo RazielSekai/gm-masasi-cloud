@@ -464,17 +464,26 @@ def recipe_suggestions(item, raw):
     candidates = []
     damage = bool(raw.get("damageInflict"))
     save = bool(raw.get("savingThrow"))
+    raw_text = " ".join(str(x) for x in raw.get("entries", []) if isinstance(x, str)).casefold()
+    attack_markers = (
+        "büyü saldırısı", "saldırı atışı", "saldırı zar",
+        "spell attack", "attack roll", "melee spell attack", "ranged spell attack",
+    )
+    explicit_attack_language = any(marker in raw_text for marker in attack_markers)
     if damage and save:
         candidates.extend(["save_damage_half", "save_damage_none"])
-    elif damage:
+    elif damage and explicit_attack_language:
         candidates.append("spell_attack_damage")
+    elif damage:
+        # Absence of a saving-throw tag does not imply an attack roll.
+        # Magic Missile is the counterexample: it deals damage without an attack roll.
+        candidates.append("direct_damage")
     if raw.get("damageResist"):
         candidates.append("resistance")
     if raw.get("damageImmune"):
         candidates.append("immunity")
-    if raw.get("opposedCheck"):
-        candidates.append("save_condition")
-    # There is deliberately no automatic inference for a no-damage spell.
+    if raw.get("damageVulnerable"):
+        candidates.append("immunity")  # candidate kind family only; vulnerability needs manual semantics
     return {
         "source_tags": {
             "damage_types": raw.get("damageInflict") or [],
@@ -484,9 +493,13 @@ def recipe_suggestions(item, raw):
             "damage_vulnerabilities": raw.get("damageVulnerable") or [],
             "opposed_checks": raw.get("opposedCheck") or [],
         },
+        "lexical_signals": {
+            "attack_roll_language_found_in_translation": explicit_attack_language,
+            "attack_language_markers": [m for m in attack_markers if m in raw_text],
+        },
         "candidate_recipes": list(dict.fromkeys(candidates)),
         "classification": "research_hints_only",
-        "warning": "Kanguen metadata does not encode the full spell procedure or success/failure semantics. Select a recipe only after reading the primary 2014 rule text.",
+        "warning": "Kanguen metadata and Turkish wording are search hints, not proof of procedure. A missing save tag does not mean the spell uses an attack roll; determine hit, save, automatic damage and target resolution from the primary 2014 text.",
     }
 
 def pattern_examples(kind, limit=3):
