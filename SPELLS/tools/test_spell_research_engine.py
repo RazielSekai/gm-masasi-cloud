@@ -74,14 +74,14 @@ class ResearchEngineTests(unittest.TestCase):
             try:
                 missing_confirmation = type("Args", (), {
                     "input": str(source_path), "spell_id": "fireball", "book": "PHB",
-                    "printed_page": 241, "pdf_page": 10, "confirm_page_inspected": False,
+                    "printed_page": 241, "pdf_page": 10, "confirm_page_inspected": False, "allow_page_override": False,
                     "output": str(root / "unattested.json"), "force": False,
                 })()
                 with self.assertRaises(engine.ResearchError):
                     engine.attest_primary_source(missing_confirmation)
                 args = type("Args", (), {
                     "input": str(source_path), "spell_id": "fireball", "book": "PHB",
-                    "printed_page": 241, "pdf_page": 10, "confirm_page_inspected": True,
+                    "printed_page": 241, "pdf_page": 10, "confirm_page_inspected": True, "allow_page_override": False,
                     "output": str(root / "attested.json"), "force": False,
                 })()
                 self.assertEqual(engine.attest_primary_source(args), 0)
