@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "ruleset": "D&D 5e 2014",
+  "purpose": "Typed-effect boilerplate recipes. Recipe selection is a research decision; all numeric/mechanical parameters must be supplied from an identified rule source.",
+  "recipes": [
+    {"id":"spell_attack_damage","kind":"attack","label":"Spell attack with hit damage","required":["attack","damage"],"optional":["duration","area","scaling","choices","constraints","details","special_text"],"examples":["chaos_bolt","fire_bolt"]},
+    {"id":"save_damage_half","kind":"damage","label":"Saving throw; success half, failure full","required":["save","damage"],"optional":["area","duration","scaling","choices","constraints","details","special_text"],"examples":["burning_hands","arms_of_hadar"]},
+    {"id":"save_damage_none","kind":"damage","label":"Saving throw; success no damage, failure damage","required":["save","damage"],"optional":["area","duration","scaling","choices","constraints","details","special_text"],"examples":["acid_splash"]},
+    {"id":"save_condition","kind":"condition","label":"Saving throw gates a condition","required":["save","duration","details"],"optional":["area","scaling","choices","constraints","special_text"],"examples":["animal_friendship","faerie_fire"]},
+    {"id":"attack_condition","kind":"condition","label":"Attack result gates a condition or rider","required":["attack","duration","details"],"optional":["damage","area","scaling","choices","constraints","special_text"],"examples":["ray_of_sickness"]},
+    {"id":"healing","kind":"healing","label":"Hit-point recovery","required":["details"],"optional":["duration","scaling","choices","constraints","special_text"],"examples":["cure_wounds","healing_word"]},
+    {"id":"temporary_hit_points","kind":"temporary_hp","label":"Temporary hit points","required":["details"],"optional":["duration","scaling","choices","constraints","special_text"],"examples":["armor_of_agathys","false_life"]},
+    {"id":"armor_class","kind":"armor_class","label":"Armor Class change or replacement","required":["bonus","duration"],"optional":["choices","constraints","details","special_text"],"examples":["mage_armor","shield","shield_of_faith"]},
+    {"id":"speed_change","kind":"speed","label":"Movement speed change","required":["movement","duration"],"optional":["choices","constraints","details","special_text"],"examples":["longstrider"]},
+    {"id":"resistance","kind":"resistance","label":"Damage resistance","required":["duration","details"],"optional":["choices","constraints","special_text"],"examples":["absorb_elements"]},
+    {"id":"immunity","kind":"immunity","label":"Condition or damage immunity","required":["duration","details"],"optional":["choices","constraints","special_text"],"examples":["protection_from_evil_and_good"]},
+    {"id":"advantage_or_disadvantage","kind":"advantage","label":"Advantage/disadvantage gate","required":["duration","details"],"optional":["save","bonus","choices","constraints","special_text"],"examples":["beast_bond","compelled_duel"]},
+    {"id":"forced_movement","kind":"forced_movement","label":"Forced movement","required":["movement"],"optional":["save","duration","area","choices","constraints","details","special_text"],"examples":["dissonant_whispers","earth_tremor"]},
+    {"id":"summon","kind":"summon","label":"Summoning or creation of a creature","required":["details"],"optional":["duration","area","choices","constraints","special_text"],"examples":["find_familiar"]},
+    {"id":"utility","kind":"utility","label":"Utility effect with explicit typed trigger/target","required":["details"],"optional":["duration","area","choices","constraints","special_text"],"examples":["alarm","detect_magic"]},
+    {"id":"object_manipulation","kind":"object_manipulation","label":"Object transformation or manipulation","required":["details"],"optional":["duration","area","choices","constraints","special_text"],"examples":["ceremony","mending"]},
+    {"id":"disadvantage","kind":"disadvantage","label":"Disadvantage effect","required":["duration","details"],"optional":["save","bonus","choices","constraints","special_text"],"examples":["protection_from_evil_and_good","compelled_duel"]}
+  ]
+}
