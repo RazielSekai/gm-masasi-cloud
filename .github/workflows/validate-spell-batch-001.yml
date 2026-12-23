@@ -87,6 +87,29 @@ jobs:
         run: |
           python SPELLS/tools/spell_batch_builder.py research research-dossier --input SPELLS/workpacks/cache/generated/batch-012-level-1.authority-reviewed.json --authority-audit SPELLS/reviews/REVIEW_012_OFFICIAL_AUTHORITY_SEARCH_2026-12-23.json --kanguen-dir SPELLS/workpacks/cache/kanguen --output SPELLS/workpacks/cache/generated/batch-012-level-1.research-dossier.json
 
+      - name: Prepare Batch 011 effect composer parameters
+        run: |
+          python SPELLS/tools/compose_batch_effects.py prepare --input SPELLS/workpacks/cache/generated/batch-011-level-1.authority-reviewed.json --composer-input SPELLS/workpacks/cache/generated/batch-011-level-1.composer-input.json --params SPELLS/workpacks/cache/generated/batch-011-level-1.composer-params.json
+      - name: Compose all Batch 011 typed effects through the shared research engine
+        run: |
+          python SPELLS/tools/spell_batch_builder.py research compose-effects --input SPELLS/workpacks/cache/generated/batch-011-level-1.composer-input.json --params SPELLS/workpacks/cache/generated/batch-011-level-1.composer-params.json --output SPELLS/workpacks/cache/generated/batch-011-level-1.composed.json --allow-unverified-source
+      - name: Merge and exactly compare Batch 011 composer receipts
+        run: |
+          python SPELLS/tools/compose_batch_effects.py merge --expected SPELLS/workpacks/cache/generated/batch-011-level-1.authority-reviewed.json --composed SPELLS/workpacks/cache/generated/batch-011-level-1.composed.json --output SPELLS/workpacks/completed/batch-011-level-1.completed.json
+
+      - name: Prepare Batch 012 effect composer parameters
+        run: |
+          python SPELLS/tools/compose_batch_effects.py prepare --input SPELLS/workpacks/cache/generated/batch-012-level-1.authority-reviewed.json --composer-input SPELLS/workpacks/cache/generated/batch-012-level-1.composer-input.json --params SPELLS/workpacks/cache/generated/batch-012-level-1.composer-params.json
+      - name: Compose all Batch 012 typed effects through the shared research engine
+        run: |
+          python SPELLS/tools/spell_batch_builder.py research compose-effects --input SPELLS/workpacks/cache/generated/batch-012-level-1.composer-input.json --params SPELLS/workpacks/cache/generated/batch-012-level-1.composer-params.json --output SPELLS/workpacks/cache/generated/batch-012-level-1.composed.json --allow-unverified-source
+      - name: Merge and exactly compare Batch 012 composer receipts
+        run: |
+          python SPELLS/tools/compose_batch_effects.py merge --expected SPELLS/workpacks/cache/generated/batch-012-level-1.authority-reviewed.json --composed SPELLS/workpacks/cache/generated/batch-012-level-1.composed.json --output SPELLS/workpacks/completed/batch-012-level-1.completed.json
+
+      - name: Validate official authority and composer provenance on research inputs
+        run: python SPELLS/tests/validate_spell_batch_011_012_research_drafts.py
+
       - name: Confirm primary printed-page attestation availability
         id: primary_proof
         shell: bash
@@ -120,11 +143,11 @@ jobs:
         if: ${{ hashFiles('SPELLS/batches/batch-011-level-1.json') != '' && hashFiles('SPELLS/batches/batch-012-level-1.json') != '' }}
         run: python SPELLS/tests/validate_spell_batch_011_012_mechanics.py
 
-      - name: Commit official research search reports only
+      - name: Commit official research reports and tool-composed reviewed inputs
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add SPELLS/reviews/REVIEW_011_OFFICIAL_AUTHORITY_SEARCH_2026-12-23.json SPELLS/reviews/REVIEW_012_OFFICIAL_AUTHORITY_SEARCH_2026-12-23.json
+          git add SPELLS/reviews/REVIEW_011_OFFICIAL_AUTHORITY_SEARCH_2026-12-23.json SPELLS/reviews/REVIEW_012_OFFICIAL_AUTHORITY_SEARCH_2026-12-23.json SPELLS/workpacks/completed/batch-011-level-1.completed.json SPELLS/workpacks/completed/batch-012-level-1.completed.json
           if git diff --cached --quiet; then
             echo "No official authority report changes."
           else
