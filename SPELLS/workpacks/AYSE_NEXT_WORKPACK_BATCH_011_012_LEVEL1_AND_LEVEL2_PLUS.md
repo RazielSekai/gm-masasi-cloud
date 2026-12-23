@@ -1,0 +1,107 @@
+# Ayşecik çalışma paketi — Batch 011 ve 012, ardından seviye 2+
+
+**Tarih:** 2026-12-23  
+**Repository:** `RazielSekai/gm-masasi-cloud`  
+**Branch:** `research/spell-library`  
+**Başlangıç HEAD:** `86593bce8bf2420aa1eb39550053fcd71cd42e0e`  
+**PR:** #2 — açık / Draft / unmerged kalacak  
+**Ruleset:** D&D 5e 2014  
+**Kanonik şema:** `SPELLS/schema/spell.schema.1.2.0.json` — değiştirme.
+
+## Görev
+
+Büyü araştırması devam ediyor. Batch 010 teslimatı bitmiş olsa da katalog tamamlanmadı. 1. seviye 72 büyünün 56'sı kanonik kayıtlarda; aşağıdaki 16 büyü henüz batch 008–010 içinde bulunmuyor. Bunları iki ayrı 8 kayıtlı batch olarak tamamla. Ardından aynı üretim protokolüyle seviye 2'ye geç ve sonraki seviyelerde 5–10 büyülük mekanik aileleri halinde devam et.
+
+## Batch 011 — 1. seviye, ilk sekiz kalan kayıt
+
+Dosyalar:
+- `SPELLS/batches/batch-011-level-1.json`
+- `SPELLS/tests/validate_spell_batch_011_level1.py`
+
+| ID | Büyü | Birincil envanter kaynağı / sayfa | Doğrudan sınıf listeleri |
+|---|---|---|---|
+| `magic_missile` | Magic Missile | PHB 257 | Sorcerer, Wizard |
+| `purify_food_and_drink` | Purify Food and Drink | PHB 270 | Cleric, Druid, Paladin |
+| `ray_of_sickness` | Ray of Sickness | PHB 271 | Sorcerer, Wizard |
+| `searing_smite` | Searing Smite | PHB 274 | Paladin |
+| `silent_image` | Silent Image | PHB 276 | Bard, Sorcerer, Wizard |
+| `sleep` | Sleep | PHB 276 | Bard, Sorcerer, Wizard |
+| `snare` | Snare | XGE 165 | Druid, Ranger, Wizard |
+| `speak_with_animals` | Speak with Animals | PHB 277 | Bard, Druid, Ranger |
+
+## Batch 012 — 1. seviye, son sekiz kayıt
+
+Dosyalar:
+- `SPELLS/batches/batch-012-level-1.json`
+- `SPELLS/tests/validate_spell_batch_012_level1.py`
+
+| ID | Büyü | Birincil envanter kaynağı / sayfa | Doğrudan sınıf listeleri |
+|---|---|---|---|
+| `tasha_s_hideous_laughter` | Tasha's Hideous Laughter | PHB 280 | Bard, Wizard |
+| `tenser_s_floating_disc` | Tenser's Floating Disc | PHB 282 | Wizard |
+| `thunderous_smite` | Thunderous Smite | PHB 282 | Paladin |
+| `thunderwave` | Thunderwave | PHB 282 | Bard, Druid, Sorcerer, Wizard |
+| `unseen_servant` | Unseen Servant | PHB 284 | Bard, Warlock, Wizard |
+| `witch_bolt` | Witch Bolt | PHB 289 | Sorcerer, Warlock, Wizard |
+| `wrathful_smite` | Wrathful Smite | PHB 289 | Paladin |
+| `zephyr_strike` | Zephyr Strike | XGE 171 | Ranger |
+
+## Zorunlu kaynaklar ve baseline dosyaları
+
+Üretime başlamadan önce branch üzerindeki şu dosyaları oku:
+1. `SPELLS/schema/spell.schema.1.2.0.json`
+2. `SPELLS/inventory/catalogue-inventory-2014-kanguen-1.44.0.json`
+3. `SPELLS/inventory/canonical-backlog-2014.json`
+4. `SPELLS/batches/batch-008-level-1.json`
+5. `SPELLS/batches/batch-009-level-1.json`
+6. `SPELLS/batches/batch-010-level-1.json`
+7. `SPELLS/reviews/REVIEW_009_SOURCE_PROVENANCE_2026-12-23.md`
+8. `SPELLS/tests/validate_spell_batch_010_level1.py`
+9. `.github/workflows/validate-spell-batch-001.yml`
+10. `SPELLS/PRODUCTION_PLAN_2014.md`
+
+Başlangıç baseline SHA'ları:
+- Schema 1.2.0 blob: `5d2d6ac3769b6025f60da61746d1aae9f0373aaf`
+- Batch 009 blob: `b701427f6cc8cd32f706af245e72bc9c685cbf6c`
+- Batch 010 blob: `db3c9dab72d9330993e4e15ccdfda5545e91b418`
+- Canonical backlog blob: `33db02851c75d13ab51e22dbe98efc76ea849409`
+
+## Her kayıt için kabul koşulları
+
+- Schema 1.2.0 ile **tam 20 üst seviye alan** ve eksiksiz `field_status_map`.
+- Kanguen 5eTürkçe 1.44.0 çevirisini referans al; fakat mekanik ve sayfa provenansını yalnız Kanguen açıklamasından varsayma.
+- Öncelik basılı 2014 PHB/XGE birincil metnidir. İlgili resmî errata ayrıca kontrol edilmeli ve ayrı `errata` source rolüyle belirtilmeli.
+- Kaynak kitabı, gerçek basılı sayfa, yayın/provenans ve varsa yeniden basım farklılıklarını kontrol et. Envanter locator'ı doğrulanmış kaynak sayfası yerine geçmez. Belirsizliği ayrı REVIEW raporuna yaz; kanonik kayıtta sessizce `verified` yapma.
+- `access[]` yalnız `inventory.source_class_list_ids` doğrudan sınıf listesi üyeliklerinden üretilecek. Subclass, domain/oath/circle expanded list, always-prepared, race, feat, background veya başka feature grant'leri bu batch'e taşınmayacak.
+- Doğrudan sınıf listesi boşsa kayıt uydurma; envanterdeki durumu ve kanıtı raporla.
+- Her gerçek oyun olayı/sonuç ayrımı için typed effect üret. Hasar, kurtarma, isabet, hedef, alan, süre, concentration, koşul, movement, upcast, kaynak tüketimi ve bitiş tetiklerini birbirine karıştırma.
+- Her effect için aynı `effect_id` ile tam bir automation satırı olmalı. Deterministik işlem ile GM kararı gerektiren kısmı ayır; eksik uygulama kodu yüzünden otomasyon sınıfını düşürme.
+- 2014 PHB/XGE metni ve geçerli errata kullanılmalı. 2024, 5.5e ve UA içeriği kesinlikle dahil edilmeyecek.
+- Batch 008, 009 ve 010 dosyaları, mevcut testleri ve korunan baseline'lar değiştirilmeyecek.
+- Her batch için ayrı mekanik regresyon doğrulayıcısı yaz; exact mechanics assertions ekle. Genel validator'ın tüm batch'leri kapsadığını da doğrula.
+- Workflow'a iki validator adımını ekle. Workflow mevcut testleri ve korunan baseline kontrollerini çalıştırmaya devam etmeli.
+- Değişiklikleri yalnız `research/spell-library` üzerinde commit et. `main` ve PR merge işlemi yok.
+
+## Seviye 1 sonrası devam
+
+Batch 011 ve 012 tamamlandıktan sonra:
+1. `canonical-backlog-2014.json` ile mevcut tüm batch kayıtlarını karşılaştır; 1. seviye için 72/72 kanonik kapsama doğrula.
+2. Seviye 2'deki 71 kaydı aynı kaynak/çeviri/errata/effect/automation kalitesiyle 5–10 kayıtlı batch'lere ayır. Uygun mekanik aileleri üzerinden Batch 013+ olarak devam et.
+3. Ardından seviye 3–9'a geç. Seviye 2–9 araştırmasını tek seviyenin bitmesine bağımlı kılmadan sürdürebilirsin.
+4. Feature-based erişim (subclass/always-prepared/race/feat) ayrı denetim işidir. `SPELLS/inventory/level-01-access-audit-schema-gap.md` ile belirtilen şema engeli Kamil tarafından çözülmeden bu erişimleri kanonik `access[]` içine ekleme. Eksik Kanguen subclass satırlarını erişim yokluğu kanıtı sayma.
+5. Her teslimatta hangi spell ID'lerinin bittiğini, kaynak belirsizliklerini, CI run ID/sonuçlarını ve yeni HEAD SHA'sını raporla.
+
+## Teslimat raporu formatı
+
+Her batch sonunda:
+- Eklenen dosyalar ve commit SHA
+- Spell ID listesi ve kayıt sayısı
+- JSON Schema ve tam 20 alan/status-map sayımı
+- Direct class-list parity
+- Effect/automation birebir eşleşme ve toplam adet
+- Mekanik regresyon kapsamı
+- Açık REVIEW kararları
+- Canonical workflow ve access schema workflow gerçek Actions run ID/sonuçları
+- Korunan baseline dosyalarının değişmediğinin doğrulaması
+
+**Bu çalışma paketi görev talimatıdır; kendisi kanonik spell verisi değildir.**
