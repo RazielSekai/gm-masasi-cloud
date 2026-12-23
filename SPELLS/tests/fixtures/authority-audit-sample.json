@@ -6,19 +6,23 @@
   "spells": [
     {
       "id": "find_familiar",
-      "name_original": "Find Familiar"
+      "name_original": "Find Familiar",
+      "status": "verified"
     },
     {
       "id": "magic_missile",
-      "name_original": "Magic Missile"
+      "name_original": "Magic Missile",
+      "status": "verified"
     },
     {
       "id": "healing_spirit",
-      "name_original": "Healing Spirit"
+      "name_original": "Healing Spirit",
+      "status": "verified"
     },
     {
       "id": "booming_blade",
-      "name_original": "Booming Blade"
+      "name_original": "Booming Blade",
+      "status": "verified"
     }
   ]
 }
