@@ -24,6 +24,7 @@ DECLARE
   v_last_seq bigint;
   v_batch_consumed timestamptz;
   v_revision text;
+  v_character jsonb;
   v_turn_no integer;
   v_reply text := 'The campaign fixture updated the synthetic campaign summary.';
   v_reply_two text := 'The campaign fixture retry update is prepared for the isolated test.';
@@ -153,6 +154,23 @@ BEGIN
   SELECT proof_status INTO v_receipt_status FROM public.dnd_memory_evidence_events
    WHERE room_id=v_room_id AND operation_id=1;
   IF v_receipt_status<>'gm_authored' THEN RAISE EXCEPTION 'V4_GM_NARRATIVE_PROOF_STATUS_INVALID'; END IF;
+
+  -- Player character save path cannot alter the server-owned currency ledger balance.
+  SELECT character INTO v_character FROM public.dnd_players WHERE id=v_player_one;
+  v_character:=jsonb_set(v_character,'{inventoryState,currency,gp}',to_jsonb(999::bigint),true);
+  v_caught:=false;
+  BEGIN
+    PERFORM public.dnd_save_character_v4(
+      'GME2E01','fixture-invite-key-not-a-secret',v_player_one,v_character
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_caught:=true;
+  END;
+  IF NOT v_caught THEN RAISE EXCEPTION 'V4_PLAYER_CHARACTER_SAVE_CHANGED_CURRENCY'; END IF;
+  SELECT (character #>> '{inventoryState,currency,gp}')::bigint
+    INTO v_gp FROM public.dnd_players WHERE id=v_player_one;
+  IF v_gp<>30 THEN RAISE EXCEPTION 'V4_PLAYER_CURRENCY_TAMPER_CHANGED_BALANCE'; END IF;
+
   SELECT last_seq INTO v_last_seq FROM public.dnd_gm_inventory_cursors WHERE room_id=v_room_id;
   SELECT consumed_at INTO v_batch_consumed FROM public.dnd_gm_inventory_batches WHERE batch_id=v_batch_id;
   IF v_last_seq<>v_through OR v_batch_consumed IS NULL THEN RAISE EXCEPTION 'V4_INVENTORY_BATCH_NOT_CONSUMED'; END IF;
@@ -322,6 +340,56 @@ BEGIN
     RAISE EXCEPTION 'V4_APPLIED_SHADOW_COUNT_INVALID';
   END IF;
 
-  RAISE NOTICE 'PASS: V3/V4 real PostgreSQL apply, shadow proof, inventory, currency, idempotent replay, digest conflict, atomic rollback and stale revision.';
+  -- A V4 write without a matching A16.34.7 preview must fail closed and roll back.
+  SELECT gm_memory INTO v_memory_before FROM public.dnd_rooms WHERE id=v_room_id;
+  v_memory_after:=v_memory_before || jsonb_build_object(
+    'revision',3,
+    'campaign','Synthetic campaign summary must not apply without shadow proof.'
+  );
+  v_batch:=public.dnd_get_gm_inventory_delta_v4('GME2E01','fixture-gm-key-not-a-secret',false);
+  v_batch_id:=(v_batch->>'batch_id')::uuid;
+  v_through:=(v_batch->>'through_seq')::bigint;
+  v_update:=jsonb_build_object(
+    'protocol','GM_UPDATE_V4','schema_version',1,
+    'request_id','30000000-0000-4000-8000-000000000004',
+    'turn',3,'base_revision',2,
+    'inventory_batch_id',v_batch_id,'inventory_events_through_seq',v_through,
+    'narrative','Unpreviewed V4 update must be rejected.',
+    'memory',v_memory_after,
+    'updates',jsonb_build_array(
+      jsonb_build_object('player_id',v_player_one,'xp_delta',0,'hp_delta',0),
+      jsonb_build_object('player_id',v_player_two,'xp_delta',0,'hp_delta',0)
+    ),
+    'inventory_ops','[]'::jsonb,'currency_ops','[]'::jsonb,
+    'character_ops','[]'::jsonb,'spell_ops','[]'::jsonb,
+    'engine_events',jsonb_build_object('combat','[]'::jsonb,'map','[]'::jsonb),
+    'atlas_updates','[]'::jsonb,'journal_updates','[]'::jsonb
+  );
+  v_caught:=false;
+  BEGIN
+    PERFORM public.dnd_apply_gm_update_v4(
+      'GME2E01','fixture-gm-key-not-a-secret',
+      'Unpreviewed V4 update must be rejected.',v_update,
+      'Synthetic world state for missing-shadow test.'
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_caught:=true;
+  END;
+  IF NOT v_caught THEN RAISE EXCEPTION 'V4_WRITE_WITHOUT_SHADOW_PREVIEW_WAS_ACCEPTED'; END IF;
+  SELECT gm_memory->>'revision',turn_no
+    INTO v_revision,v_turn_no
+    FROM public.dnd_rooms WHERE id=v_room_id;
+  IF v_revision<>'2' OR v_turn_no<>3 THEN
+    RAISE EXCEPTION 'V4_MISSING_SHADOW_DID_NOT_ROLL_BACK_MEMORY_OR_TURN';
+  END IF;
+  IF EXISTS(
+    SELECT 1 FROM public.dnd_gm_update_v4_receipts
+    WHERE room_id=v_room_id AND request_id='30000000-0000-4000-8000-000000000004'
+  ) THEN RAISE EXCEPTION 'V4_MISSING_SHADOW_WROTE_RECEIPT'; END IF;
+  SELECT consumed_at INTO v_batch_consumed FROM public.dnd_gm_inventory_batches WHERE batch_id=v_batch_id;
+  IF v_batch_consumed IS NOT NULL THEN RAISE EXCEPTION 'V4_MISSING_SHADOW_CONSUMED_BATCH'; END IF;
+
+  RAISE NOTICE 'PASS: V3/V4 real PostgreSQL apply, shadow proof required, player currency tamper blocked, inventory/currency ledger, idempotent replay, digest conflict, atomic rollback and stale revision.';
+
 END
 $accept$;
