@@ -691,12 +691,17 @@ def finalize(a):
         if len(source_ids)!=len(set(source_ids)):
             raise BuildError(f"{r['id']}: sources içinde yinelenen source_id var.")
         roles=[s.get("role") for s in source_rows]
-        for required_role in ("primary_rule","translation_reference","errata"):
+        for required_role in ("primary_rule","translation_reference"):
             if roles.count(required_role)!=1:
                 raise BuildError(f"{r['id']}: {required_role} kaynak rolü tam bir kez bulunmalı.")
+        errata_rows=[s for s in source_rows if s.get("role")=="errata"]
+        if not errata_rows:
+            raise BuildError(f"{r['id']}: en az bir resmi errata kaynağı gerekli.")
         translation_rows=[s for s in source_rows if s.get("role")=="translation_reference"]
         if not translation_rows[0].get("blob_sha"):
             raise BuildError(f"{r['id']}: translation_reference için snapshot blob_sha zorunlu.")
+        if any(not s.get("blob_sha") for s in errata_rows):
+            raise BuildError(f"{r['id']}: her errata kaynağı hash ile sabitlenmeli.")
         unknown=[k for k,v in values.items() if v=="unknown"]
         if r.get("status")=="verified" and unknown: r["status"]="needs_review"
         if r.get("status")=="verified" and not all(s.get("verified") is True for s in r["sources"]):
