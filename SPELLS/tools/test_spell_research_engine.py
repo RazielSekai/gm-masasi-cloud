@@ -116,6 +116,41 @@ class ResearchEngineTests(unittest.TestCase):
         self.assertEqual(hint["classification"], "research_hints_only")
         self.assertTrue(hint["lexical_signals"]["attack_roll_language_found_in_translation"])
 
+    def test_effect_pattern_examples_expose_nested_shapes_and_source_reference_only(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            batches = root / "SPELLS" / "batches"
+            batches.mkdir(parents=True)
+            fixture = {
+                "spells": [{
+                    "id": "known_spell", "status": "verified",
+                    "sources": [{
+                        "source_id": "known_spell_primary", "book": "Player's Handbook (2014)",
+                        "page": 241, "verified": True, "role": "primary_rule"
+                    }],
+                    "effects": [{
+                        "effect_id": "known_spell_damage", "kind": "damage",
+                        "trigger": {"event_type": "spell_cast", "conditions": {"saving_throw_outcome": None}},
+                        "target": {"entity_type": "creature", "role": "selected_target"},
+                        "damage": {"dice": "9d99", "type": "fire"},
+                    }]
+                }]
+            }
+            (batches / "batch-001.json").write_text(json.dumps(fixture), encoding="utf-8")
+            old_root = engine.ROOT
+            engine.ROOT = root
+            try:
+                examples = engine.pattern_examples("damage")
+                self.assertEqual(len(examples), 1)
+                example = examples[0]
+                self.assertEqual(example["primary_source"]["page"], 241)
+                self.assertEqual(example["typed_field_shapes"]["damage"]["dice"], "string")
+                self.assertEqual(example["typed_field_shapes"]["target"]["entity_type"], "string")
+                self.assertFalse(example["copied_rule_values"])
+                self.assertNotIn("9d99", json.dumps(example))
+            finally:
+                engine.ROOT = old_root
+
     def test_recipe_suggestions_are_hints_not_rules(self):
         item = {"source_class_list_ids": ["Sorcerer"]}
         raw = {"damageInflict": ["zehir"], "savingThrow": ["dayanıklılık"]}
