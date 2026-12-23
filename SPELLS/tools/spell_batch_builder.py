@@ -469,6 +469,71 @@ def hydrate_batch(a):
     print("Seed alanlar inferred olarak işaretlendi; primary rule ve errata verified=false.")
     return 0
 
+
+def audit_hydration(a):
+    inventory_data, sources = load_kanguen_sources(a.source_dir)
+    inv_by_key = {(x.get("primary_source"), x.get("name_original")): x for x in inventory_data["spells"]}
+    source_index = {}
+    for book_code, (meta, raw_spells) in sources.items():
+        for raw in raw_spells:
+            original, _ = kanguen_title_parts(raw.get("name"))
+            key = (book_code, original)
+            if key in source_index:
+                raise BuildError(f"Kanguen kaynağında yinelenen başlık: {key}")
+            source_index[key] = (meta, raw)
+    if len(inv_by_key) != len(inventory_data["spells"]):
+        raise BuildError("Inventory key collision during hydration audit.")
+    report = {
+        "total": len(inventory_data["spells"]),
+        "hydrated": 0,
+        "by_level": {},
+        "unresolved": {"casting_time": [], "range": [], "duration": [], "higher_levels": []},
+        "known_data_only": ["effects", "automation"],
+    }
+    for item in inventory_data["spells"]:
+        key = (item.get("primary_source"), item.get("name_original"))
+        match = source_index.get(key)
+        if not match:
+            raise BuildError(f"Hydration audit: Kanguen source not found for {key}")
+        level_bucket = report["by_level"].setdefault(str(item["level"]), {
+            "total": 0, "casting_time_mapped": 0, "range_mapped": 0,
+            "duration_mapped": 0, "higher_levels_present": 0,
+        })
+        level_bucket["total"] += 1
+        meta, raw = match
+        draft = record_draft(item)
+        hydrate_record(draft, item, raw, meta, inventory_data)
+        status = next(n["values"] for n in draft["notes"] if n.get("kind") == "field_status_map")
+        report["hydrated"] += 1
+        for field in ("casting_time", "range", "duration", "higher_levels"):
+            if status[field] == "unknown":
+                report["unresolved"][field].append(item["id"])
+            else:
+                key_name = {
+                    "casting_time": "casting_time_mapped",
+                    "range": "range_mapped",
+                    "duration": "duration_mapped",
+                    "higher_levels": "higher_levels_present",
+                }[field]
+                level_bucket[key_name] += 1
+    if report["hydrated"] != report["total"]:
+        raise BuildError(f"Hydration audit incomplete: {report['hydrated']}/{report['total']}")
+    for level in sorted(report["by_level"], key=int):
+        row = report["by_level"][level]
+        print(
+            f"Level {level}: {row['total']} spell | "
+            f"time {row['casting_time_mapped']}/{row['total']} | "
+            f"range {row['range_mapped']}/{row['total']} | "
+            f"duration {row['duration_mapped']}/{row['total']} | "
+            f"higher-level text present {row['higher_levels_present']}/{row['total']}"
+        )
+    print(f"Hydration mapping audit: {report['hydrated']}/{report['total']} records PASS")
+    for field, ids in report["unresolved"].items():
+        print(f"Manual review — {field}: {len(ids)} | {', '.join(ids) if ids else 'none'}")
+    print("Typed effects and automation are intentionally not inferred from Kanguen metadata.")
+    return 0
+
+
 def scaffold_automation(a):
     batch = read(a.input)
     if batch.get("schema_version") != "1.2.0" or batch.get("ruleset") != "D&D 5e 2014":
@@ -659,6 +724,7 @@ def main():
     sub=p.add_subparsers(dest="cmd",required=True)
     q=sub.add_parser("fetch-kanguen"); q.add_argument("--output-dir",default="SPELLS/workpacks/cache/kanguen"); q.add_argument("--force",action="store_true"); q.set_defaults(fn=fetch_kanguen)
     q=sub.add_parser("audit-kanguen"); q.add_argument("--source-dir",default="SPELLS/workpacks/cache/kanguen"); q.set_defaults(fn=audit_kanguen)
+    q=sub.add_parser("audit-hydration"); q.add_argument("--source-dir",default="SPELLS/workpacks/cache/kanguen"); q.set_defaults(fn=audit_hydration)
     q=sub.add_parser("hydrate"); q.add_argument("--input",required=True); q.add_argument("--source-dir",default="SPELLS/workpacks/cache/kanguen"); q.add_argument("--output",required=True); q.add_argument("--force",action="store_true"); q.set_defaults(fn=hydrate_batch)
     q=sub.add_parser("scaffold-automation"); q.add_argument("--input",required=True); q.add_argument("--output",required=True); q.add_argument("--force",action="store_true"); q.set_defaults(fn=scaffold_automation)
     q=sub.add_parser("list"); q.add_argument("--level",type=int,choices=range(10),required=True); q.set_defaults(fn=list_cmd)
