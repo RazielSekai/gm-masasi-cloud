@@ -111,7 +111,7 @@ assert protection_fx["protection_eg_repeat_save_advantage"]["details"]["does_not
 # Shield: reaction timing; +5 AC includes the triggering attack; no Magic Missile damage.
 shield = by_id["shield"]
 assert shield["casting_time"]["kind"] == "reaction"
-assert "hit by an attack" in shield["casting_time"]["trigger"]
+assert "saldırı sana isabet ettiğinde" in shield["casting_time"]["trigger"]
 assert "Magic Missile" in shield["casting_time"]["trigger"]
 shield_fx = {e["effect_id"]: e for e in shield["effects"]}
 assert shield_fx["shield_ac_bonus"]["bonus"]["dice"] == "5"
