@@ -37,10 +37,10 @@ Bu companion dosya canonical 20 alanı, nested nesne iskeletlerini ve 20 alanın
 
 Varsayılan companion taslağını istemezse `prepare` komutuna `--no-draft-batch` ekleyebilir. Var olan bir workpack veya taslağın üstüne yazılmaz; yalnız bilinçli olarak `--force` verilirse değiştirilir.
 
-Ayşe tamamladığı batch'i ayrı bir completed JSON dosyasında hazırladıktan sonra aracı finalleştirme için de kullanmalı:
+Ayşe companion draft-batch dosyasını araştırmayla tamamladıktan sonra aynı dosyayı `--input` olarak verip aracı finalleştirme için de kullanmalı:
 
 ```bash
-python SPELLS/tools/spell_batch_builder.py finalize --workpack SPELLS/workpacks/drafts/batch-013-level-2.authoring.json --input SPELLS/workpacks/drafts/batch-013-level-2.completed.json --output SPELLS/batches/batch-013-level-2.json
+python SPELLS/tools/spell_batch_builder.py finalize --workpack SPELLS/workpacks/drafts/batch-013-level-2.authoring.json --input SPELLS/workpacks/drafts/batch-013-level-2.draft-batch.json --output SPELLS/batches/batch-013-level-2.json
 ```
 
 Finalizer:
