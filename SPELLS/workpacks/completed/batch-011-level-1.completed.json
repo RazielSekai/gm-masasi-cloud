@@ -150,6 +150,46 @@
           "verified": true,
           "role": "translation_reference",
           "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+        },
+        {
+          "source_id": "magic_missile_official_errata_pdf",
+          "book": "Player's Handbook (2014) — official errata PDF",
+          "page": null,
+          "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf",
+          "source_version": "Version 3.0 (2021); official Wizards PDF; Git blob SHA dcaee44cf0c9453faf532dc1741659c9100d0ca4",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": "dcaee44cf0c9453faf532dc1741659c9100d0ca4"
+        },
+        {
+          "source_id": "magic_missile_official_errata_web",
+          "book": "Player's Handbook (2014) — consolidated official errata page",
+          "page": null,
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/players-handbook-2014",
+          "source_version": "Posted April 30, 2025; 2014 PHB corrections applied to current digital text; official D&D Beyond page; Git blob SHA 48f1e094abeaa4d733eb54f14af08441c44820ac",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": "48f1e094abeaa4d733eb54f14af08441c44820ac"
+        },
+        {
+          "source_id": "magic_missile_sage_advice_current",
+          "book": "Sage Advice Compendium — current official page",
+          "page": null,
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/sage-advice-compendium",
+          "source_version": "Current official Sage Advice Compendium page; posted April 30, 2025; official D&D Beyond page; Git blob SHA b85ba5ff5bdd1843d23ba7da670b2c08c7ea1f11",
+          "verified": true,
+          "role": "rules_clarification",
+          "blob_sha": "b85ba5ff5bdd1843d23ba7da670b2c08c7ea1f11"
+        },
+        {
+          "source_id": "magic_missile_sage_advice_v27",
+          "book": "Sage Advice Compendium v2.7",
+          "page": null,
+          "url": "https://media.wizards.com/2020/dnd/downloads/SA-Compendium.pdf",
+          "source_version": "Sage Advice Compendium v2.7 (2020; personal-use PDF); official Wizards PDF; Git blob SHA 0d776510ce651a0c70e887f897dfe6dd48df163a",
+          "verified": true,
+          "role": "rules_clarification",
+          "blob_sha": "0d776510ce651a0c70e887f897dfe6dd48df163a"
         }
       ],
       "status": "needs_review",
@@ -205,6 +245,34 @@
           "kind": "research_note",
           "text": "Birincil 2014 kitap sayfası kullanıcıya ait PDF üzerinden henüz yerel indekslenip manuel incelenmedi. Primary rule source intentionally verified=false; printed page/blob SHA attestation remains blocked pending PHB 2014/XGE 2017 PDF input.",
           "field": "sources",
+          "source_ids": [
+            "magic_missile_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Official Version 3.0 (2021) errata PDF was fetched and SHA-pinned. Exact spell-name search result: name_mention_candidate; PDF page(s): [2]; current D&D Beyond consolidated-page mentions: 1; Sage Advice current/legacy mentions: 2. These are evidence-search results, not a machine-applied errata interpretation. A no-hit is not proof that general rules, later printings, or non-name-specific corrections do not affect the spell. Human review of the relevant pages and related general rules is still required.",
+          "field": "sources",
+          "source_ids": [
+            "magic_missile_official_errata_pdf",
+            "magic_missile_official_errata_web",
+            "magic_missile_sage_advice_current",
+            "magic_missile_sage_advice_v27"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Official Sage Advice Compendium name match found. Inspect the referenced official ruling in context; this is a rules clarification candidate, not an automatic rewrite of the spell's primary text.",
+          "field": "sources",
+          "source_ids": [
+            "magic_missile_sage_advice_current",
+            "magic_missile_sage_advice_v27"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Typed effect magic_missile_dart_damage composed with recipe direct_damage from explicitly supplied parameters. Source references: magic_missile_primary_rule. Composer generated only fixed trigger/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
+          "field": "effects",
           "source_ids": [
             "magic_missile_primary_rule"
           ]
@@ -369,6 +437,26 @@
           "verified": true,
           "role": "translation_reference",
           "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+        },
+        {
+          "source_id": "purify_food_and_drink_official_errata_pdf",
+          "book": "Player's Handbook (2014) — official errata PDF",
+          "page": null,
+          "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf",
+          "source_version": "Version 3.0 (2021); official Wizards PDF; Git blob SHA dcaee44cf0c9453faf532dc1741659c9100d0ca4",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": "dcaee44cf0c9453faf532dc1741659c9100d0ca4"
+        },
+        {
+          "source_id": "purify_food_and_drink_official_errata_web",
+          "book": "Player's Handbook (2014) — consolidated official errata page",
+          "page": null,
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/players-handbook-2014",
+          "source_version": "Posted April 30, 2025; 2014 PHB corrections applied to current digital text; official D&D Beyond page; Git blob SHA 48f1e094abeaa4d733eb54f14af08441c44820ac",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": "48f1e094abeaa4d733eb54f14af08441c44820ac"
         }
       ],
       "status": "needs_review",
@@ -414,6 +502,23 @@
           "kind": "research_note",
           "text": "Birincil 2014 kitap sayfası kullanıcıya ait PDF üzerinden henüz yerel indekslenip manuel incelenmedi. Primary rule source intentionally verified=false; printed page/blob SHA attestation remains blocked pending PHB 2014/XGE 2017 PDF input.",
           "field": "sources",
+          "source_ids": [
+            "purify_food_and_drink_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Official Version 3.0 (2021) errata PDF was fetched and SHA-pinned. Exact spell-name search result: no_direct_name_match; PDF page(s): no direct-name match; current D&D Beyond consolidated-page mentions: 0; Sage Advice current/legacy mentions: 0. These are evidence-search results, not a machine-applied errata interpretation. A no-hit is not proof that general rules, later printings, or non-name-specific corrections do not affect the spell. Human review of the relevant pages and related general rules is still required.",
+          "field": "sources",
+          "source_ids": [
+            "purify_food_and_drink_official_errata_pdf",
+            "purify_food_and_drink_official_errata_web"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Typed effect purify_food_drink_nonmagical_food composed with recipe utility from explicitly supplied parameters. Source references: purify_food_and_drink_primary_rule. Composer generated only fixed trigger/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
+          "field": "effects",
           "source_ids": [
             "purify_food_and_drink_primary_rule"
           ]
@@ -697,6 +802,36 @@
           "verified": true,
           "role": "translation_reference",
           "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+        },
+        {
+          "source_id": "ray_of_sickness_official_errata_pdf",
+          "book": "Player's Handbook (2014) — official errata PDF",
+          "page": null,
+          "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf",
+          "source_version": "Version 3.0 (2021); official Wizards PDF; Git blob SHA dcaee44cf0c9453faf532dc1741659c9100d0ca4",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": "dcaee44cf0c9453faf532dc1741659c9100d0ca4"
+        },
+        {
+          "source_id": "ray_of_sickness_official_errata_web",
+          "book": "Player's Handbook (2014) — consolidated official errata page",
+          "page": null,
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/players-handbook-2014",
+          "source_version": "Posted April 30, 2025; 2014 PHB corrections applied to current digital text; official D&D Beyond page; Git blob SHA 48f1e094abeaa4d733eb54f14af08441c44820ac",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": "48f1e094abeaa4d733eb54f14af08441c44820ac"
+        },
+        {
+          "source_id": "ray_of_sickness_sage_advice_v27",
+          "book": "Sage Advice Compendium v2.7",
+          "page": null,
+          "url": "https://media.wizards.com/2020/dnd/downloads/SA-Compendium.pdf",
+          "source_version": "Sage Advice Compendium v2.7 (2020; personal-use PDF); official Wizards PDF; Git blob SHA 0d776510ce651a0c70e887f897dfe6dd48df163a",
+          "verified": true,
+          "role": "rules_clarification",
+          "blob_sha": "0d776510ce651a0c70e887f897dfe6dd48df163a"
         }
       ],
       "status": "needs_review",
@@ -752,6 +887,48 @@
           "kind": "research_note",
           "text": "Birincil 2014 kitap sayfası kullanıcıya ait PDF üzerinden henüz yerel indekslenip manuel incelenmedi. Primary rule source intentionally verified=false; printed page/blob SHA attestation remains blocked pending PHB 2014/XGE 2017 PDF input.",
           "field": "sources",
+          "source_ids": [
+            "ray_of_sickness_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Official Version 3.0 (2021) errata PDF was fetched and SHA-pinned. Exact spell-name search result: name_mention_candidate; PDF page(s): [2]; current D&D Beyond consolidated-page mentions: 1; Sage Advice current/legacy mentions: 1. These are evidence-search results, not a machine-applied errata interpretation. A no-hit is not proof that general rules, later printings, or non-name-specific corrections do not affect the spell. Human review of the relevant pages and related general rules is still required.",
+          "field": "sources",
+          "source_ids": [
+            "ray_of_sickness_official_errata_pdf",
+            "ray_of_sickness_official_errata_web",
+            "ray_of_sickness_sage_advice_v27"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Official Sage Advice Compendium name match found. Inspect the referenced official ruling in context; this is a rules clarification candidate, not an automatic rewrite of the spell's primary text.",
+          "field": "sources",
+          "source_ids": [
+            "ray_of_sickness_sage_advice_v27"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Typed effect ray_of_sickness_poison_damage composed with recipe direct_damage from explicitly supplied parameters. Source references: ray_of_sickness_primary_rule. Composer generated only fixed trigger/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
+          "field": "effects",
+          "source_ids": [
+            "ray_of_sickness_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Typed effect ray_of_sickness_poisoned composed with recipe save_condition from explicitly supplied parameters. Source references: ray_of_sickness_primary_rule. Composer generated only fixed trigger/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
+          "field": "effects",
+          "source_ids": [
+            "ray_of_sickness_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Typed effect ray_of_sickness_spell_attack composed with recipe attack_roll from explicitly supplied parameters. Source references: ray_of_sickness_primary_rule. Composer generated only fixed trigger/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
+          "field": "effects",
           "source_ids": [
             "ray_of_sickness_primary_rule"
           ]
@@ -1052,6 +1229,26 @@
           "verified": true,
           "role": "translation_reference",
           "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+        },
+        {
+          "source_id": "searing_smite_official_errata_pdf",
+          "book": "Player's Handbook (2014) — official errata PDF",
+          "page": null,
+          "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf",
+          "source_version": "Version 3.0 (2021); official Wizards PDF; Git blob SHA dcaee44cf0c9453faf532dc1741659c9100d0ca4",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": "dcaee44cf0c9453faf532dc1741659c9100d0ca4"
+        },
+        {
+          "source_id": "searing_smite_official_errata_web",
+          "book": "Player's Handbook (2014) — consolidated official errata page",
+          "page": null,
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/players-handbook-2014",
+          "source_version": "Posted April 30, 2025; 2014 PHB corrections applied to current digital text; official D&D Beyond page; Git blob SHA 48f1e094abeaa4d733eb54f14af08441c44820ac",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": "48f1e094abeaa4d733eb54f14af08441c44820ac"
         }
       ],
       "status": "needs_review",
@@ -1107,6 +1304,39 @@
           "kind": "research_note",
           "text": "Birincil 2014 kitap sayfası kullanıcıya ait PDF üzerinden henüz yerel indekslenip manuel incelenmedi. Primary rule source intentionally verified=false; printed page/blob SHA attestation remains blocked pending PHB 2014/XGE 2017 PDF input.",
           "field": "sources",
+          "source_ids": [
+            "searing_smite_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Official Version 3.0 (2021) errata PDF was fetched and SHA-pinned. Exact spell-name search result: no_direct_name_match; PDF page(s): no direct-name match; current D&D Beyond consolidated-page mentions: 0; Sage Advice current/legacy mentions: 0. These are evidence-search results, not a machine-applied errata interpretation. A no-hit is not proof that general rules, later printings, or non-name-specific corrections do not affect the spell. Human review of the relevant pages and related general rules is still required.",
+          "field": "sources",
+          "source_ids": [
+            "searing_smite_official_errata_pdf",
+            "searing_smite_official_errata_web"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Typed effect searing_smite_ignite_target composed with recipe condition_grant from explicitly supplied parameters. Source references: searing_smite_primary_rule. Composer generated only fixed trigger/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
+          "field": "effects",
+          "source_ids": [
+            "searing_smite_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Typed effect searing_smite_initial_fire_damage composed with recipe direct_damage from explicitly supplied parameters. Source references: searing_smite_primary_rule. Composer generated only fixed trigger/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
+          "field": "effects",
+          "source_ids": [
+            "searing_smite_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Typed effect searing_smite_turn_start_burn composed with recipe save_damage_none from explicitly supplied parameters. Source references: searing_smite_primary_rule. Composer generated only fixed trigger/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
+          "field": "effects",
           "source_ids": [
             "searing_smite_primary_rule"
           ]
@@ -1399,6 +1629,26 @@
           "verified": true,
           "role": "translation_reference",
           "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+        },
+        {
+          "source_id": "silent_image_official_errata_pdf",
+          "book": "Player's Handbook (2014) — official errata PDF",
+          "page": null,
+          "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf",
+          "source_version": "Version 3.0 (2021); official Wizards PDF; Git blob SHA dcaee44cf0c9453faf532dc1741659c9100d0ca4",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": "dcaee44cf0c9453faf532dc1741659c9100d0ca4"
+        },
+        {
+          "source_id": "silent_image_official_errata_web",
+          "book": "Player's Handbook (2014) — consolidated official errata page",
+          "page": null,
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/players-handbook-2014",
+          "source_version": "Posted April 30, 2025; 2014 PHB corrections applied to current digital text; official D&D Beyond page; Git blob SHA 48f1e094abeaa4d733eb54f14af08441c44820ac",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": "48f1e094abeaa4d733eb54f14af08441c44820ac"
         }
       ],
       "status": "needs_review",
@@ -1444,6 +1694,39 @@
           "kind": "research_note",
           "text": "Birincil 2014 kitap sayfası kullanıcıya ait PDF üzerinden henüz yerel indekslenip manuel incelenmedi. Primary rule source intentionally verified=false; printed page/blob SHA attestation remains blocked pending PHB 2014/XGE 2017 PDF input.",
           "field": "sources",
+          "source_ids": [
+            "silent_image_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Official Version 3.0 (2021) errata PDF was fetched and SHA-pinned. Exact spell-name search result: no_direct_name_match; PDF page(s): no direct-name match; current D&D Beyond consolidated-page mentions: 0; Sage Advice current/legacy mentions: 0. These are evidence-search results, not a machine-applied errata interpretation. A no-hit is not proof that general rules, later printings, or non-name-specific corrections do not affect the spell. Human review of the relevant pages and related general rules is still required.",
+          "field": "sources",
+          "source_ids": [
+            "silent_image_official_errata_pdf",
+            "silent_image_official_errata_web"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Typed effect silent_image_discern_illusion composed with recipe utility from explicitly supplied parameters. Source references: silent_image_primary_rule. Composer generated only fixed trigger/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
+          "field": "effects",
+          "source_ids": [
+            "silent_image_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Typed effect silent_image_move_illusion composed with recipe utility from explicitly supplied parameters. Source references: silent_image_primary_rule. Composer generated only fixed trigger/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
+          "field": "effects",
+          "source_ids": [
+            "silent_image_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Typed effect silent_image_visual_illusion composed with recipe illusion from explicitly supplied parameters. Source references: silent_image_primary_rule. Composer generated only fixed trigger/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
+          "field": "effects",
           "source_ids": [
             "silent_image_primary_rule"
           ]
@@ -1628,6 +1911,26 @@
           "verified": true,
           "role": "translation_reference",
           "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+        },
+        {
+          "source_id": "sleep_official_errata_pdf",
+          "book": "Player's Handbook (2014) — official errata PDF",
+          "page": null,
+          "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf",
+          "source_version": "Version 3.0 (2021); official Wizards PDF; Git blob SHA dcaee44cf0c9453faf532dc1741659c9100d0ca4",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": "dcaee44cf0c9453faf532dc1741659c9100d0ca4"
+        },
+        {
+          "source_id": "sleep_official_errata_web",
+          "book": "Player's Handbook (2014) — consolidated official errata page",
+          "page": null,
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/players-handbook-2014",
+          "source_version": "Posted April 30, 2025; 2014 PHB corrections applied to current digital text; official D&D Beyond page; Git blob SHA 48f1e094abeaa4d733eb54f14af08441c44820ac",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": "48f1e094abeaa4d733eb54f14af08441c44820ac"
         }
       ],
       "status": "needs_review",
@@ -1683,6 +1986,23 @@
           "kind": "research_note",
           "text": "Birincil 2014 kitap sayfası kullanıcıya ait PDF üzerinden henüz yerel indekslenip manuel incelenmedi. Primary rule source intentionally verified=false; printed page/blob SHA attestation remains blocked pending PHB 2014/XGE 2017 PDF input.",
           "field": "sources",
+          "source_ids": [
+            "sleep_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Official Version 3.0 (2021) errata PDF was fetched and SHA-pinned. Exact spell-name search result: no_direct_name_match; PDF page(s): no direct-name match; current D&D Beyond consolidated-page mentions: 0; Sage Advice current/legacy mentions: 0. These are evidence-search results, not a machine-applied errata interpretation. A no-hit is not proof that general rules, later printings, or non-name-specific corrections do not affect the spell. Human review of the relevant pages and related general rules is still required.",
+          "field": "sources",
+          "source_ids": [
+            "sleep_official_errata_pdf",
+            "sleep_official_errata_web"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Typed effect sleep_hit_point_pool_unconscious composed with recipe condition_grant from explicitly supplied parameters. Source references: sleep_primary_rule. Composer generated only fixed trigger/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
+          "field": "effects",
           "source_ids": [
             "sleep_primary_rule"
           ]
@@ -2082,6 +2402,26 @@
           "verified": true,
           "role": "translation_reference",
           "blob_sha": "4e941ed1697a619e0cb3f84ca7eebca2c4296190"
+        },
+        {
+          "source_id": "snare_official_errata_pdf",
+          "book": "Xanathar's Guide to Everything (2017) — official errata PDF",
+          "page": null,
+          "url": "https://media.wizards.com/2020/dnd/downloads/XGtE-Errata.pdf",
+          "source_version": "Version 1.0 (2020); official Wizards PDF; Git blob SHA 6790eee91e579b9ddd274356ce2001e98ccaaa5a",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": "6790eee91e579b9ddd274356ce2001e98ccaaa5a"
+        },
+        {
+          "source_id": "snare_official_errata_web",
+          "book": "Xanathar's Guide to Everything (2017) — consolidated official errata page",
+          "page": null,
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/xanathars-guide-to-everything",
+          "source_version": "Posted April 30, 2025; XGE corrections applied to current digital text; official D&D Beyond page; Git blob SHA 4974dc5704ec4b940f069dcee58db6adee591d4d",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": "4974dc5704ec4b940f069dcee58db6adee591d4d"
         }
       ],
       "status": "needs_review",
@@ -2137,6 +2477,47 @@
           "kind": "research_note",
           "text": "Birincil 2014 kitap sayfası kullanıcıya ait PDF üzerinden henüz yerel indekslenip manuel incelenmedi. Primary rule source intentionally verified=false; printed page/blob SHA attestation remains blocked pending PHB 2014/XGE 2017 PDF input.",
           "field": "sources",
+          "source_ids": [
+            "snare_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Official Version 1.0 (2020) errata PDF was fetched and SHA-pinned. Exact spell-name search result: no_direct_name_match; PDF page(s): no direct-name match; current D&D Beyond consolidated-page mentions: 0; Sage Advice current/legacy mentions: 0. These are evidence-search results, not a machine-applied errata interpretation. A no-hit is not proof that general rules, later printings, or non-name-specific corrections do not affect the spell. Human review of the relevant pages and related general rules is still required.",
+          "field": "sources",
+          "source_ids": [
+            "snare_official_errata_pdf",
+            "snare_official_errata_web"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Typed effect snare_arcana_release composed with recipe utility from explicitly supplied parameters. Source references: snare_primary_rule. Composer generated only fixed trigger/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
+          "field": "effects",
+          "source_ids": [
+            "snare_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Typed effect snare_end_of_turn_escape composed with recipe condition_save_escape from explicitly supplied parameters. Source references: snare_primary_rule. Composer generated only fixed trigger/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
+          "field": "effects",
+          "source_ids": [
+            "snare_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Typed effect snare_trap_creation composed with recipe utility from explicitly supplied parameters. Source references: snare_primary_rule. Composer generated only fixed trigger/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
+          "field": "effects",
+          "source_ids": [
+            "snare_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Typed effect snare_trigger_and_restrain composed with recipe save_condition from explicitly supplied parameters. Source references: snare_primary_rule. Composer generated only fixed trigger/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
+          "field": "effects",
           "source_ids": [
             "snare_primary_rule"
           ]
@@ -2293,6 +2674,26 @@
           "verified": true,
           "role": "translation_reference",
           "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+        },
+        {
+          "source_id": "speak_with_animals_official_errata_pdf",
+          "book": "Player's Handbook (2014) — official errata PDF",
+          "page": null,
+          "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf",
+          "source_version": "Version 3.0 (2021); official Wizards PDF; Git blob SHA dcaee44cf0c9453faf532dc1741659c9100d0ca4",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": "dcaee44cf0c9453faf532dc1741659c9100d0ca4"
+        },
+        {
+          "source_id": "speak_with_animals_official_errata_web",
+          "book": "Player's Handbook (2014) — consolidated official errata page",
+          "page": null,
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/players-handbook-2014",
+          "source_version": "Posted April 30, 2025; 2014 PHB corrections applied to current digital text; official D&D Beyond page; Git blob SHA 48f1e094abeaa4d733eb54f14af08441c44820ac",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": "48f1e094abeaa4d733eb54f14af08441c44820ac"
         }
       ],
       "status": "needs_review",
@@ -2338,6 +2739,23 @@
           "kind": "research_note",
           "text": "Birincil 2014 kitap sayfası kullanıcıya ait PDF üzerinden henüz yerel indekslenip manuel incelenmedi. Primary rule source intentionally verified=false; printed page/blob SHA attestation remains blocked pending PHB 2014/XGE 2017 PDF input.",
           "field": "sources",
+          "source_ids": [
+            "speak_with_animals_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Official Version 3.0 (2021) errata PDF was fetched and SHA-pinned. Exact spell-name search result: no_direct_name_match; PDF page(s): no direct-name match; current D&D Beyond consolidated-page mentions: 0; Sage Advice current/legacy mentions: 0. These are evidence-search results, not a machine-applied errata interpretation. A no-hit is not proof that general rules, later printings, or non-name-specific corrections do not affect the spell. Human review of the relevant pages and related general rules is still required.",
+          "field": "sources",
+          "source_ids": [
+            "speak_with_animals_official_errata_pdf",
+            "speak_with_animals_official_errata_web"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Typed effect speak_with_animals_beast_communication composed with recipe communication from explicitly supplied parameters. Source references: speak_with_animals_primary_rule. Composer generated only fixed trigger/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
+          "field": "effects",
           "source_ids": [
             "speak_with_animals_primary_rule"
           ]
