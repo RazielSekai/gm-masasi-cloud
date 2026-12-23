@@ -281,6 +281,21 @@ class ResearchEngineTests(unittest.TestCase):
             with self.assertRaises(engine.ResearchError):
                 engine.compose_effect(args)
 
+    def test_composer_rejects_dependency_on_nonexistent_effect(self):
+        fixture_dir = TOOL.parents[1] / "tests" / "fixtures"
+        with tempfile.TemporaryDirectory() as td:
+            params = json.loads((fixture_dir / "effect-compose-save-damage-half.json").read_text(encoding="utf-8"))
+            params["trigger"]["armed_by_effect_id"] = "missing_preparation_effect"
+            params_path = Path(td) / "orphan-trigger.json"
+            params_path.write_text(json.dumps(params), encoding="utf-8")
+            args = type("Args", (), {
+                "input": str(fixture_dir / "effect-compose-sample.json"), "spell_id": "fireball",
+                "recipe": "save_damage_half", "params": str(params_path),
+                "output": str(Path(td) / "out.json"), "allow_unverified_source": False, "force": False,
+            })()
+            with self.assertRaises(engine.ResearchError):
+                engine.compose_effect(args)
+
     def test_composer_refuses_unknown_primary_source(self):
         with tempfile.TemporaryDirectory() as td:
             fixture_dir = TOOL.parents[1] / "tests" / "fixtures"
