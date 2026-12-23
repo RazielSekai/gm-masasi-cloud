@@ -1,0 +1,2372 @@
+{
+  "ruleset": "D&D 5e 2014",
+  "schema_version": "1.2.0",
+  "batch_id": "batch-011-level-1",
+  "batch_scope": "Eight 1st-level PHB (2014) and XGE 2017 spells. Canonical access is rebuilt by spell_batch_builder.py using inventory.source_class_list_ids only.",
+  "record_count": 8,
+  "source_boundary": [
+    "Player's Handbook (2014)",
+    "Xanathar's Guide to Everything (2017)"
+  ],
+  "spells": [
+    {
+      "id": "magic_missile",
+      "name_tr": "Büyülü Misil",
+      "name_original": "Magic Missile",
+      "level": 1,
+      "school": "evocation",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "point",
+        "distance": 120,
+        "unit": "feet",
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": true,
+        "somatic": true,
+        "material": false
+      },
+      "material": {
+        "required": false,
+        "description_tr": null,
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "instant",
+        "amount": null,
+        "unit": null,
+        "ends_when": [],
+        "special_text": null
+      },
+      "concentration": false,
+      "ritual": false,
+      "description": "Üç büyülü kuvvet oku oluşturursun. Her ok menzil içinde görebildiğin seçtiğin bir yaratığa otomatik olarak isabet eder ve 1d4 + 1 kuvvet hasarı verir. Oklar eşzamanlı çarpar; tek hedefe veya birden çok hedefe yönlendirilebilir.",
+      "higher_levels": "2. seviye veya daha yüksek bir büyü yuvasıyla kullanıldığında, 1. seviyenin üzerindeki her yuva seviyesi için bir ek ok oluşturur.",
+      "effects": [
+        {
+          "effect_id": "magic_missile_dart_damage",
+          "kind": "damage",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyü etkisi kaydedildiğinde tetiklenir."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 3,
+              "unit": "targets"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 120,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Menzil içinde görülebilen bir veya daha fazla seçilmiş yaratık."
+          },
+          "trigger_text": null,
+          "damage": {
+            "dice": "1d4+1",
+            "type": "force",
+            "per_slot_level": null,
+            "per_character_level": [],
+            "on_hit": null
+          },
+          "details": {
+            "base_darts_per_cast": 3,
+            "additional_darts_per_slot_level_above_1": 1,
+            "automatic_hit": true,
+            "no_attack_roll": true,
+            "all_darts_strike_simultaneously": true,
+            "darts_may_be_split_between_targets": true
+          }
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "magic_missile_dart_damage",
+          "tier": "A",
+          "automated_steps": [
+            "Ok sayısını 3 + (yuva seviyesi − 1) olarak belirle.",
+            "Her oku seçilen ve görülebilen hedefe dağıt; her ok için ayrı 1d4+1 force hasarı uygula.",
+            "Saldırı atışı yaptırma; tüm okları eşzamanlı çöz."
+          ],
+          "required_inputs": [
+            "spell_slot_level",
+            "visible_target_ids",
+            "dart_target_assignments"
+          ],
+          "manual_steps": [],
+          "reason": "Açık oyun kuralı, belirtilen girdilerle deterministik olarak çözülebilir."
+        }
+      ],
+      "access": [],
+      "sources": [
+        {
+          "source_id": "magic_missile_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": 257,
+          "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spells",
+          "source_version": "PHB 2014 spell text/source index; printed spell page recorded separately",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_magic_missile_translation",
+          "book": "Kanguen 5eTürkçe 1.44.0",
+          "page": 257,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+          "source_version": "5eTürkçe 1.44.0; inventory source blob 770575ed2a44c7d1330b597459cb7b3fb348833b",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+        },
+        {
+          "source_id": "magic_missile_official_errata_review",
+          "book": "Player's Handbook Errata v3.0 (2021)",
+          "page": null,
+          "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf",
+          "source_version": "Official PHB Errata v3.0 (2021), spell-entry and feature-example review",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": null
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "verified",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "20 alanlı kanıt haritası: 2014 PHB/XGE kaynak kitabı ve basılı sayfa locator'ı, Kanguen 5eTürkçe 1.44.0 çeviri karşılaştırması ve resmî errata incelemesi ayrı kaynak rollerinde kaydedildi.",
+          "field": null,
+          "source_ids": [
+            "magic_missile_primary_rule",
+            "kanguen_magic_missile_translation",
+            "magic_missile_official_errata_review"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "spell_batch_builder.py prepare/finalize akışı zorunludur. Finalize access[] alanını yalnız inventory.source_class_list_ids doğrudan sınıf listelerinden oluşturur. Subclass, expanded-list, race, feat ve feature grant'leri hariçtir.",
+          "field": "access",
+          "source_ids": []
+        },
+        {
+          "kind": "research_note",
+          "text": "PHB Errata v3.0, Twinned Spell örneğinde Magic Missile'ı mevcut seviyesinde birden fazla yaratığı hedefleyebildiği için uygun olmayan büyü olarak belirtir. Bu, büyünün kendi metnini veya doğrudan sınıf listelerini değiştirmez.",
+          "field": null,
+          "source_ids": [
+            "magic_missile_primary_rule",
+            "kanguen_magic_missile_translation",
+            "magic_missile_official_errata_review"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "purify_food_and_drink",
+      "name_tr": "Yiyecek ve İçeceği Arıt",
+      "name_original": "Purify Food and Drink",
+      "level": 1,
+      "school": "transmutation",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "point",
+        "distance": 10,
+        "unit": "feet",
+        "shape": "sphere",
+        "area_size": {
+          "unit": "feet",
+          "radius": 5
+        },
+        "special_text": "Seçilen nokta etrafında 5 fit yarıçaplı küre"
+      },
+      "components": {
+        "verbal": true,
+        "somatic": true,
+        "material": false
+      },
+      "material": {
+        "required": false,
+        "description_tr": null,
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "instant",
+        "amount": null,
+        "unit": null,
+        "ends_when": [],
+        "special_text": null
+      },
+      "concentration": false,
+      "ritual": true,
+      "description": "Menzil içinde seçtiğin bir noktayı merkez alan 5 fit yarıçaplı küredeki büyülü olmayan tüm yiyecek ve içecekleri arındırır; zehir ve hastalık giderilir.",
+      "higher_levels": null,
+      "effects": [
+        {
+          "effect_id": "purify_food_drink_nonmagical_food",
+          "kind": "utility",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyü etkisi kaydedildiğinde tetiklenir."
+          },
+          "target": {
+            "entity_type": "area",
+            "role": "area",
+            "count": null,
+            "range": {
+              "kind": "point",
+              "distance": 10,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": {
+              "kind": "point",
+              "distance": null,
+              "unit": null,
+              "shape": "sphere",
+              "area_size": {
+                "unit": "feet",
+                "radius": 5
+              },
+              "special_text": "5 fit yarıçaplı küre"
+            },
+            "display_text": "Seçilen merkez etrafındaki alan."
+          },
+          "trigger_text": null,
+          "area": {
+            "kind": "point",
+            "distance": null,
+            "unit": null,
+            "shape": "sphere",
+            "area_size": {
+              "unit": "feet",
+              "radius": 5
+            },
+            "special_text": "5 fit yarıçaplı küre"
+          },
+          "details": {
+            "applies_to": [
+              "food",
+              "drink"
+            ],
+            "nonmagical_only": true,
+            "removes": [
+              "poison",
+              "disease"
+            ],
+            "magical_food_or_drink_affected": false
+          }
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "purify_food_drink_nonmagical_food",
+          "tier": "B",
+          "automated_steps": [
+            "Seçilen merkezdeki 5 fit yarıçaplı kürede bulunan yiyecek ve içecek nesnelerini belirle.",
+            "Büyülü olmayan her yiyecek/içecekten poison ve disease etkilerini kaldır; büyülü olanları etkileme."
+          ],
+          "required_inputs": [
+            "chosen_point",
+            "objects_in_area",
+            "object_magical_status",
+            "poison_disease_states"
+          ],
+          "manual_steps": [],
+          "reason": "Açık oyun kuralı, belirtilen girdilerle deterministik olarak çözülebilir."
+        }
+      ],
+      "access": [],
+      "sources": [
+        {
+          "source_id": "purify_food_and_drink_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": 270,
+          "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spells",
+          "source_version": "PHB 2014 spell text/source index; printed spell page recorded separately",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_purify_food_and_drink_translation",
+          "book": "Kanguen 5eTürkçe 1.44.0",
+          "page": 270,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+          "source_version": "5eTürkçe 1.44.0; inventory source blob 770575ed2a44c7d1330b597459cb7b3fb348833b",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+        },
+        {
+          "source_id": "purify_food_and_drink_official_errata_review",
+          "book": "Player's Handbook Errata v3.0 (2021)",
+          "page": null,
+          "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf",
+          "source_version": "Official PHB Errata v3.0 (2021), spell-entry and feature-example review",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": null
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "verified",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "20 alanlı kanıt haritası: 2014 PHB/XGE kaynak kitabı ve basılı sayfa locator'ı, Kanguen 5eTürkçe 1.44.0 çeviri karşılaştırması ve resmî errata incelemesi ayrı kaynak rollerinde kaydedildi.",
+          "field": null,
+          "source_ids": [
+            "purify_food_and_drink_primary_rule",
+            "kanguen_purify_food_and_drink_translation",
+            "purify_food_and_drink_official_errata_review"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "spell_batch_builder.py prepare/finalize akışı zorunludur. Finalize access[] alanını yalnız inventory.source_class_list_ids doğrudan sınıf listelerinden oluşturur. Subclass, expanded-list, race, feat ve feature grant'leri hariçtir.",
+          "field": "access",
+          "source_ids": []
+        }
+      ]
+    },
+    {
+      "id": "ray_of_sickness",
+      "name_tr": "Hastalık Işını",
+      "name_original": "Ray of Sickness",
+      "level": 1,
+      "school": "necromancy",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "point",
+        "distance": 60,
+        "unit": "feet",
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": true,
+        "somatic": true,
+        "material": false
+      },
+      "material": {
+        "required": false,
+        "description_tr": null,
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "instant",
+        "amount": null,
+        "unit": null,
+        "ends_when": [],
+        "special_text": null
+      },
+      "concentration": false,
+      "ritual": false,
+      "description": "Menzildeki bir yaratığa hastalık saçan yeşil bir ışın yöneltirsin. Menzilli büyü saldırısı isabet ederse hedef 2d8 poison hasarı alır ve Anayasa kurtarışı yapar; başarısızlıkta sonraki turun sonuna kadar Poisoned olur.",
+      "higher_levels": "2. seviye veya daha yüksek bir büyü yuvasıyla kullanıldığında hasar, 1. seviyenin üzerindeki her yuva seviyesi için 1d8 artar.",
+      "effects": [
+        {
+          "effect_id": "ray_of_sickness_spell_attack",
+          "kind": "attack",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyü etkisi kaydedildiğinde tetiklenir."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 60,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Menzilde görülebilen tek yaratık."
+          },
+          "trigger_text": null,
+          "attack": {
+            "type": "ranged_spell_attack",
+            "range": 60,
+            "range_unit": "feet",
+            "uses_spell_attack_modifier": true,
+            "ability_override": null,
+            "attacks_per_cast": 1
+          }
+        },
+        {
+          "effect_id": "ray_of_sickness_poison_damage",
+          "kind": "damage",
+          "trigger": {
+            "event_type": "attack_resolved",
+            "actor_role": "attacker",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": "hit",
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": "ray_of_sickness_spell_attack",
+            "expires_on": null,
+            "consume_on_trigger": true,
+            "display_text": "Menzilli büyü saldırısı isabet ettiğinde."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "original_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 60,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Işının isabet ettiği hedef."
+          },
+          "trigger_text": null,
+          "damage": {
+            "dice": "2d8",
+            "type": "poison",
+            "per_slot_level": {
+              "dice": "1d8",
+              "type": "poison"
+            },
+            "per_character_level": [],
+            "on_hit": null
+          },
+          "details": {
+            "damage_only_on_attack_hit": true
+          }
+        },
+        {
+          "effect_id": "ray_of_sickness_poisoned",
+          "kind": "condition",
+          "trigger": {
+            "event_type": "saving_throw_resolved",
+            "actor_role": "target",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": "failure",
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": "ray_of_sickness_poison_damage",
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Hedef CON kurtarışını başaramadığında."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "original_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 60,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Işının isabet ettiği hedef."
+          },
+          "trigger_text": null,
+          "save": {
+            "ability": "constitution",
+            "success": "Başarıda Poisoned uygulanmaz.",
+            "failure": "Başarısızlıkta sonraki turun sonuna kadar Poisoned olur.",
+            "special_text": null
+          },
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "round",
+            "ends_when": [
+              "Hedefin sonraki turu sona erdiğinde."
+            ],
+            "special_text": null
+          },
+          "details": {
+            "condition": "poisoned",
+            "save_occurs_only_after_attack_hit": true
+          }
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "ray_of_sickness_spell_attack",
+          "tier": "B",
+          "automated_steps": [
+            "Menzilli büyü saldırısı at ve hedef AC'siyle karşılaştır."
+          ],
+          "required_inputs": [
+            "spell_attack_modifier",
+            "target_ac",
+            "target_visible",
+            "target_within_60_feet"
+          ],
+          "manual_steps": [],
+          "reason": "Açık oyun kuralı, belirtilen girdilerle deterministik olarak çözülebilir."
+        },
+        {
+          "effect_id": "ray_of_sickness_poison_damage",
+          "tier": "A",
+          "automated_steps": [
+            "İsabet halinde 2d8 + (yuva seviyesi − 1)d8 poison hasarı uygula."
+          ],
+          "required_inputs": [
+            "spell_slot_level",
+            "attack_hit"
+          ],
+          "manual_steps": [],
+          "reason": "Açık oyun kuralı, belirtilen girdilerle deterministik olarak çözülebilir."
+        },
+        {
+          "effect_id": "ray_of_sickness_poisoned",
+          "tier": "B",
+          "automated_steps": [
+            "İsabet sonrası hedef için CON kurtarışını çöz.",
+            "Başarısızlıkta hedefin sonraki turunun sonuna kadar Poisoned uygula."
+          ],
+          "required_inputs": [
+            "target_constitution_save_total",
+            "spell_save_dc",
+            "target_turn_end"
+          ],
+          "manual_steps": [],
+          "reason": "Açık oyun kuralı, belirtilen girdilerle deterministik olarak çözülebilir."
+        }
+      ],
+      "access": [],
+      "sources": [
+        {
+          "source_id": "ray_of_sickness_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": 271,
+          "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spells",
+          "source_version": "PHB 2014 spell text/source index; printed spell page recorded separately",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_ray_of_sickness_translation",
+          "book": "Kanguen 5eTürkçe 1.44.0",
+          "page": 271,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+          "source_version": "5eTürkçe 1.44.0; inventory source blob 770575ed2a44c7d1330b597459cb7b3fb348833b",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+        },
+        {
+          "source_id": "ray_of_sickness_official_errata_review",
+          "book": "Player's Handbook Errata v3.0 (2021)",
+          "page": null,
+          "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf",
+          "source_version": "Official PHB Errata v3.0 (2021), spell-entry and feature-example review",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": null
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "verified",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "20 alanlı kanıt haritası: 2014 PHB/XGE kaynak kitabı ve basılı sayfa locator'ı, Kanguen 5eTürkçe 1.44.0 çeviri karşılaştırması ve resmî errata incelemesi ayrı kaynak rollerinde kaydedildi.",
+          "field": null,
+          "source_ids": [
+            "ray_of_sickness_primary_rule",
+            "kanguen_ray_of_sickness_translation",
+            "ray_of_sickness_official_errata_review"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "spell_batch_builder.py prepare/finalize akışı zorunludur. Finalize access[] alanını yalnız inventory.source_class_list_ids doğrudan sınıf listelerinden oluşturur. Subclass, expanded-list, race, feat ve feature grant'leri hariçtir.",
+          "field": "access",
+          "source_ids": []
+        },
+        {
+          "kind": "research_note",
+          "text": "PHB Errata v3.0 Warlock Quick Build örneğinde Ray of Sickness adını Charm Person ile değiştirir. Bu düzeltme büyünün metnini veya Wizard/Sorcerer doğrudan sınıf-listesi üyeliğini değiştirmez.",
+          "field": null,
+          "source_ids": [
+            "ray_of_sickness_primary_rule",
+            "kanguen_ray_of_sickness_translation",
+            "ray_of_sickness_official_errata_review"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "searing_smite",
+      "name_tr": "Dağlayan Çarpma",
+      "name_original": "Searing Smite",
+      "level": 1,
+      "school": "evocation",
+      "casting_time": {
+        "kind": "bonus_action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "self",
+        "distance": null,
+        "unit": null,
+        "shape": null,
+        "area_size": null,
+        "special_text": "Self"
+      },
+      "components": {
+        "verbal": true,
+        "somatic": false,
+        "material": false
+      },
+      "material": {
+        "required": false,
+        "description_tr": null,
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "timed",
+        "amount": 1,
+        "unit": "minute",
+        "ends_when": [
+          "1 dakika geçtiğinde veya concentration sona erdiğinde.",
+          "Hedef başarılı CON kurtarışı yaptığında veya alevler söndürüldüğünde."
+        ],
+        "special_text": null
+      },
+      "concentration": true,
+      "ritual": false,
+      "description": "Büyü süresince yaptığın sonraki yakın dövüş silahı saldırısı isabet ettiğinde saldırıya 1d6 fire hasarı ekler ve hedefi tutuşturur. Hedef her turunun başında CON kurtarışı yapar; başarısızsa 1d6 fire hasarı alır, başarılıysa büyü sona erer. Hedef veya 5 fit yakınındaki yaratık eylem kullanarak alevleri söndürebilir ya da başka bir etki alevleri dindirebilir.",
+      "higher_levels": "2. seviye veya daha yüksek bir büyü yuvasıyla kullanıldığında ilk isabetin ek fire hasarı 1. seviyenin üzerindeki her yuva seviyesi için 1d6 artar. Tur başındaki yanma hasarı artmaz.",
+      "effects": [
+        {
+          "effect_id": "searing_smite_initial_fire_damage",
+          "kind": "damage",
+          "trigger": {
+            "event_type": "attack_resolved",
+            "actor_role": "attacker",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": "hit",
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": true,
+            "display_text": "Büyüden sonraki yakın dövüş silahı saldırısı isabet ettiğinde."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "original_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "self",
+              "distance": null,
+              "unit": null,
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Sonraki yakın dövüş silahı saldırısının hedefi."
+          },
+          "trigger_text": null,
+          "damage": {
+            "dice": "1d6",
+            "type": "fire",
+            "per_slot_level": {
+              "dice": "1d6",
+              "type": "fire"
+            },
+            "per_character_level": [],
+            "on_hit": null
+          },
+          "details": {
+            "melee_weapon_attack_only": true,
+            "first_hit_only": true,
+            "upcast_scales_initial_damage_only": true
+          }
+        },
+        {
+          "effect_id": "searing_smite_ignite_target",
+          "kind": "condition",
+          "trigger": {
+            "event_type": "attack_resolved",
+            "actor_role": "attacker",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": "hit",
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": "searing_smite_initial_fire_damage",
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "İlk yakın dövüş silahı saldırısı isabet ettiğinde."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "original_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "self",
+              "distance": null,
+              "unit": null,
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "İlk isabetin hedefi."
+          },
+          "trigger_text": null,
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "minute",
+            "ends_when": [
+              "CON kurtarışı başarılı olduğunda.",
+              "Alevler söndürüldüğünde.",
+              "Concentration sona erdiğinde."
+            ],
+            "special_text": null
+          },
+          "details": {
+            "condition": "ignited",
+            "can_be_extinguished_by_target_or_creature_within_5_feet_using_action": true,
+            "other_dousing_effects_end_spell": true
+          }
+        },
+        {
+          "effect_id": "searing_smite_turn_start_burn",
+          "kind": "damage",
+          "trigger": {
+            "event_type": "turn_started",
+            "actor_role": "target",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": "searing_smite_ignite_target",
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Hedef turunun başında."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "original_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "self",
+              "distance": null,
+              "unit": null,
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Alev almış hedef."
+          },
+          "trigger_text": null,
+          "damage": {
+            "dice": "1d6",
+            "type": "fire",
+            "per_slot_level": null,
+            "per_character_level": [],
+            "on_hit": null
+          },
+          "save": {
+            "ability": "constitution",
+            "success": "Başarıda büyü sona erer; yanma hasarı uygulanmaz.",
+            "failure": "Başarısızlıkta 1d6 fire hasarı alır ve yanma sürer.",
+            "special_text": null
+          },
+          "details": {
+            "save_timing": "start_of_target_turn",
+            "damage_only_on_failed_save": true,
+            "spell_ends_on_successful_save": true
+          }
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "searing_smite_initial_fire_damage",
+          "tier": "B",
+          "automated_steps": [
+            "İlk yakın dövüş silahı saldırısı isabetini doğrula.",
+            "İlk ek fire hasarını 1d6 + (yuva seviyesi − 1)d6 uygula."
+          ],
+          "required_inputs": [
+            "melee_weapon_attack",
+            "attack_hit",
+            "spell_slot_level"
+          ],
+          "manual_steps": [],
+          "reason": "Açık oyun kuralı, belirtilen girdilerle deterministik olarak çözülebilir."
+        },
+        {
+          "effect_id": "searing_smite_ignite_target",
+          "tier": "B",
+          "automated_steps": [
+            "İsabet eden hedefe Ignited/yanıyor durumunu kaydet.",
+            "Başarılı CON kurtarışı, eylemle söndürme, dousing veya concentration sona erdiğinde etkiyi kaldır."
+          ],
+          "required_inputs": [
+            "target_id",
+            "target_constitution_save",
+            "spell_save_dc",
+            "extinguish_action",
+            "dousing_event",
+            "concentration_state"
+          ],
+          "manual_steps": [],
+          "reason": "Açık oyun kuralı, belirtilen girdilerle deterministik olarak çözülebilir."
+        },
+        {
+          "effect_id": "searing_smite_turn_start_burn",
+          "tier": "B",
+          "automated_steps": [
+            "Alev almış hedef turunun başında CON kurtarışı çöz.",
+            "Başarısızlıkta 1d6 fire hasarı uygula; başarıda büyüyü sona erdir."
+          ],
+          "required_inputs": [
+            "target_constitution_save_total",
+            "spell_save_dc",
+            "target_turn_start"
+          ],
+          "manual_steps": [],
+          "reason": "Açık oyun kuralı, belirtilen girdilerle deterministik olarak çözülebilir."
+        }
+      ],
+      "access": [],
+      "sources": [
+        {
+          "source_id": "searing_smite_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": 274,
+          "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spells",
+          "source_version": "PHB 2014 spell text/source index; printed spell page recorded separately",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_searing_smite_translation",
+          "book": "Kanguen 5eTürkçe 1.44.0",
+          "page": 274,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+          "source_version": "5eTürkçe 1.44.0; inventory source blob 770575ed2a44c7d1330b597459cb7b3fb348833b",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+        },
+        {
+          "source_id": "searing_smite_official_errata_review",
+          "book": "Player's Handbook Errata v3.0 (2021)",
+          "page": null,
+          "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf",
+          "source_version": "Official PHB Errata v3.0 (2021), spell-entry and feature-example review",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": null
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "verified",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "20 alanlı kanıt haritası: 2014 PHB/XGE kaynak kitabı ve basılı sayfa locator'ı, Kanguen 5eTürkçe 1.44.0 çeviri karşılaştırması ve resmî errata incelemesi ayrı kaynak rollerinde kaydedildi.",
+          "field": null,
+          "source_ids": [
+            "searing_smite_primary_rule",
+            "kanguen_searing_smite_translation",
+            "searing_smite_official_errata_review"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "spell_batch_builder.py prepare/finalize akışı zorunludur. Finalize access[] alanını yalnız inventory.source_class_list_ids doğrudan sınıf listelerinden oluşturur. Subclass, expanded-list, race, feat ve feature grant'leri hariçtir.",
+          "field": "access",
+          "source_ids": []
+        },
+        {
+          "kind": "research_note",
+          "text": "PHB 2014 p.274 sırası korunur: kurtarış hedefin turunun başında yapılır; başarısızlıkta 1d6 fire hasarı, başarıda büyünün bitmesi. 2024 metnindeki farklı hasar/kurtarış sırası kullanılmadı.",
+          "field": null,
+          "source_ids": [
+            "searing_smite_primary_rule",
+            "kanguen_searing_smite_translation",
+            "searing_smite_official_errata_review"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "silent_image",
+      "name_tr": "Sessiz Görüntü",
+      "name_original": "Silent Image",
+      "level": 1,
+      "school": "illusion",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "point",
+        "distance": 60,
+        "unit": "feet",
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": true,
+        "somatic": true,
+        "material": true
+      },
+      "material": {
+        "required": true,
+        "description_tr": "Bir parça yün.",
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "timed",
+        "amount": 10,
+        "unit": "minute",
+        "ends_when": [
+          "10 dakika geçtiğinde veya concentration sona erdiğinde."
+        ],
+        "special_text": null
+      },
+      "concentration": true,
+      "ritual": false,
+      "description": "15 fitlik bir küpten büyük olmayan, yalnızca görsel bir nesne, yaratık veya görünüm illüzyonu yaratırsın. Görüntü ses, koku veya başka duyular üretmez. Eylem kullanarak görüntüyü menzil içindeki başka bir noktaya taşıyabilir ve hareketini doğal gösterecek şekilde görünüşünü değiştirebilirsin. Fiziksel etkileşim illüzyonu açığa çıkarır; bir yaratık eylem kullanıp başarılı Zekâ (Investigation) kontrolüyle illüzyonu ayırt ederek içinden görebilir.",
+      "higher_levels": null,
+      "effects": [
+        {
+          "effect_id": "silent_image_visual_illusion",
+          "kind": "illusion",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyü etkisi kaydedildiğinde tetiklenir."
+          },
+          "target": {
+            "entity_type": "point",
+            "role": "point",
+            "count": null,
+            "range": {
+              "kind": "point",
+              "distance": 60,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": {
+              "kind": "point",
+              "distance": null,
+              "unit": null,
+              "shape": "cube",
+              "area_size": {
+                "unit": "feet",
+                "side": 15
+              },
+              "special_text": "En fazla 15 fitlik küp"
+            },
+            "display_text": "Menzil içinde seçilen boş konum."
+          },
+          "trigger_text": null,
+          "area": {
+            "kind": "point",
+            "distance": null,
+            "unit": null,
+            "shape": "cube",
+            "area_size": {
+              "unit": "feet",
+              "side": 15
+            },
+            "special_text": "En fazla 15 fitlik küp"
+          },
+          "duration": {
+            "kind": "timed",
+            "amount": 10,
+            "unit": "minute",
+            "ends_when": [
+              "10 dakika veya concentration sona erdiğinde."
+            ],
+            "special_text": null
+          },
+          "details": {
+            "purely_visual": true,
+            "no_sound": true,
+            "no_smell": true,
+            "no_other_sensory_effects": true,
+            "physical_interaction_reveals_illusion": true
+          }
+        },
+        {
+          "effect_id": "silent_image_move_illusion",
+          "kind": "utility",
+          "trigger": {
+            "event_type": "effect_applied",
+            "actor_role": "caster",
+            "activation": "optional",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": "silent_image_visual_illusion",
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Caster eylem kullanarak görüntüyü taşıdığında."
+          },
+          "target": {
+            "entity_type": "point",
+            "role": "point",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 60,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "İllüzyonun yeni konumu."
+          },
+          "trigger_text": null,
+          "details": {
+            "activation_cost": "action",
+            "can_move_to_any_spot_within_range": true,
+            "can_change_appearance_to_make_motion_natural": true
+          }
+        },
+        {
+          "effect_id": "silent_image_discern_illusion",
+          "kind": "utility",
+          "trigger": {
+            "event_type": "ability_check_resolved",
+            "actor_role": "target",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": "ability_check",
+              "use_count": null
+            },
+            "armed_by_effect_id": "silent_image_visual_illusion",
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Yaratık eylemle Zekâ (Investigation) kontrolü yaptığında."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "affected_creature",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 60,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Görüntüyü inceleyen yaratık."
+          },
+          "trigger_text": null,
+          "details": {
+            "check": "intelligence_investigation",
+            "dc": "caster_spell_save_dc",
+            "success_effect": "creature_discerns_illusion_and_can_see_through_it",
+            "physical_interaction_also_reveals": true
+          }
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "silent_image_visual_illusion",
+          "tier": "B",
+          "automated_steps": [
+            "Seçilen konumda en fazla 15 fitlik küp kaplayan ve yalnız görsel olan illüzyonu oluştur.",
+            "10 dakika veya concentration sona erene kadar sürdür."
+          ],
+          "required_inputs": [
+            "chosen_point",
+            "line_of_sight",
+            "concentration_state"
+          ],
+          "manual_steps": [],
+          "reason": "Açık oyun kuralı, belirtilen girdilerle deterministik olarak çözülebilir."
+        },
+        {
+          "effect_id": "silent_image_move_illusion",
+          "tier": "B",
+          "automated_steps": [
+            "Caster eylem harcadığında illüzyonu menzil içindeki seçilen konuma taşı ve görünüşünü güncelle."
+          ],
+          "required_inputs": [
+            "caster_action_available",
+            "new_illusion_position",
+            "range_valid"
+          ],
+          "manual_steps": [],
+          "reason": "Açık oyun kuralı, belirtilen girdilerle deterministik olarak çözülebilir."
+        },
+        {
+          "effect_id": "silent_image_discern_illusion",
+          "tier": "C",
+          "automated_steps": [
+            "Fiziksel etkileşimi veya inceleme eylemini algıla.",
+            "İnceleme varsa Zekâ (Investigation) kontrolünü büyü kurtarış DC'siyle karşılaştır."
+          ],
+          "required_inputs": [
+            "physical_interaction",
+            "investigation_check_total",
+            "spell_save_dc"
+          ],
+          "manual_steps": [
+            "Görüntünün şüpheli olup olmadığı ve hangi temasın fiziksel etkileşim oluşturduğu GM tarafından değerlendirilir."
+          ],
+          "reason": "İnceleme ve DC tanımlıdır; şüphe ve bağlamsal fiziksel etkileşim GM kararı gerektirebilir."
+        }
+      ],
+      "access": [],
+      "sources": [
+        {
+          "source_id": "silent_image_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": 276,
+          "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spells",
+          "source_version": "PHB 2014 spell text/source index; printed spell page recorded separately",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_silent_image_translation",
+          "book": "Kanguen 5eTürkçe 1.44.0",
+          "page": 276,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+          "source_version": "5eTürkçe 1.44.0; inventory source blob 770575ed2a44c7d1330b597459cb7b3fb348833b",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+        },
+        {
+          "source_id": "silent_image_official_errata_review",
+          "book": "Player's Handbook Errata v3.0 (2021)",
+          "page": null,
+          "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf",
+          "source_version": "Official PHB Errata v3.0 (2021), spell-entry and feature-example review",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": null
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "verified",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "20 alanlı kanıt haritası: 2014 PHB/XGE kaynak kitabı ve basılı sayfa locator'ı, Kanguen 5eTürkçe 1.44.0 çeviri karşılaştırması ve resmî errata incelemesi ayrı kaynak rollerinde kaydedildi.",
+          "field": null,
+          "source_ids": [
+            "silent_image_primary_rule",
+            "kanguen_silent_image_translation",
+            "silent_image_official_errata_review"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "spell_batch_builder.py prepare/finalize akışı zorunludur. Finalize access[] alanını yalnız inventory.source_class_list_ids doğrudan sınıf listelerinden oluşturur. Subclass, expanded-list, race, feat ve feature grant'leri hariçtir.",
+          "field": "access",
+          "source_ids": []
+        }
+      ]
+    },
+    {
+      "id": "sleep",
+      "name_tr": "Uyku",
+      "name_original": "Sleep",
+      "level": 1,
+      "school": "enchantment",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "point",
+        "distance": 90,
+        "unit": "feet",
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": true,
+        "somatic": true,
+        "material": true
+      },
+      "material": {
+        "required": true,
+        "description_tr": "Bir tutam ince kum, gül yaprakları veya bir cırcır böceği.",
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "timed",
+        "amount": 1,
+        "unit": "minute",
+        "ends_when": [
+          "1 dakika geçtiğinde.",
+          "Hedef hasar aldığında.",
+          "Bir yaratık hedefi eylemle uyandırdığında."
+        ],
+        "special_text": null
+      },
+      "concentration": false,
+      "ritual": false,
+      "description": "5d8 toplam can puanına kadar yaratığı etkileyebilen büyülü uyku oluşturursun. Seçilen noktadan 20 fit içindeki yaratıklar mevcut can puanları artan sırayla değerlendirilir; bilinçsiz yaratıklar yok sayılır. Her hedefin can puanı kalan havuzdan düşülür; yalnız kalan havuza eşit veya daha az can puanı olan hedef uyur. Undead ve Charmed bağışıklığı olanlar etkilenmez.",
+      "higher_levels": "2. seviye veya daha yüksek bir büyü yuvasıyla kullanıldığında, 1. seviyenin üzerindeki her yuva seviyesi için havuza 2d8 eklenir.",
+      "effects": [
+        {
+          "effect_id": "sleep_hit_point_pool_unconscious",
+          "kind": "condition",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyü etkisi kaydedildiğinde tetiklenir."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "all_eligible_creatures",
+            "count": {
+              "minimum": 1,
+              "maximum": null,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 90,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": {
+              "kind": "point",
+              "distance": null,
+              "unit": null,
+              "shape": "sphere",
+              "area_size": {
+                "unit": "feet",
+                "radius": 20
+              },
+              "special_text": "Seçilen noktanın 20 fit yarıçapı"
+            },
+            "display_text": "Alana giren ve uygunluk koşullarını sağlayan yaratıklar."
+          },
+          "trigger_text": null,
+          "area": {
+            "kind": "point",
+            "distance": null,
+            "unit": null,
+            "shape": "sphere",
+            "area_size": {
+              "unit": "feet",
+              "radius": 20
+            },
+            "special_text": "20 fit yarıçaplı küre"
+          },
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "minute",
+            "ends_when": [
+              "Hedef hasar aldığında.",
+              "Bir yaratık hedefi eylemle uyandırdığında.",
+              "1 dakika geçtiğinde."
+            ],
+            "special_text": null
+          },
+          "details": {
+            "hit_point_pool_dice": "5d8",
+            "additional_pool_per_slot_level_above_1": "2d8",
+            "sort_targets_by_current_hit_points_ascending": true,
+            "subtract_each_affected_target_hp_from_remaining_pool": true,
+            "exclude_unconscious": true,
+            "exclude_undead": true,
+            "exclude_creatures_immune_to_charmed": true,
+            "condition": "unconscious",
+            "no_saving_throw": true
+          }
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "sleep_hit_point_pool_unconscious",
+          "tier": "B",
+          "automated_steps": [
+            "Havuzu 5d8 olarak at; her ek yuva seviyesi için 2d8 ekle.",
+            "20 fitlik etki alanındaki bilinçsiz olmayan, undead olmayan ve Charmed bağışıklığı bulunmayan yaratıkları mevcut can puanlarına göre artan sırala.",
+            "Her uygun hedefin can puanını kalan havuzdan düş; HP'si kalan havuza eşit veya az olan hedefe Unconscious uygula.",
+            "Hasar, uyandırma eylemi veya 1 dakika dolduğunda koşulu kaldır."
+          ],
+          "required_inputs": [
+            "spell_slot_level",
+            "hit_point_pool_roll",
+            "creatures_in_area",
+            "current_hit_points",
+            "undead_and_charm_immunity",
+            "damage_events",
+            "wake_action"
+          ],
+          "manual_steps": [],
+          "reason": "Açık oyun kuralı, belirtilen girdilerle deterministik olarak çözülebilir."
+        }
+      ],
+      "access": [],
+      "sources": [
+        {
+          "source_id": "sleep_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": 276,
+          "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spells",
+          "source_version": "PHB 2014 spell text/source index; printed spell page recorded separately",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_sleep_translation",
+          "book": "Kanguen 5eTürkçe 1.44.0",
+          "page": 276,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+          "source_version": "5eTürkçe 1.44.0; inventory source blob 770575ed2a44c7d1330b597459cb7b3fb348833b",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+        },
+        {
+          "source_id": "sleep_official_errata_review",
+          "book": "Player's Handbook Errata v3.0 (2021)",
+          "page": null,
+          "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf",
+          "source_version": "Official PHB Errata v3.0 (2021), spell-entry and feature-example review",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": null
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "verified",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "20 alanlı kanıt haritası: 2014 PHB/XGE kaynak kitabı ve basılı sayfa locator'ı, Kanguen 5eTürkçe 1.44.0 çeviri karşılaştırması ve resmî errata incelemesi ayrı kaynak rollerinde kaydedildi.",
+          "field": null,
+          "source_ids": [
+            "sleep_primary_rule",
+            "kanguen_sleep_translation",
+            "sleep_official_errata_review"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "spell_batch_builder.py prepare/finalize akışı zorunludur. Finalize access[] alanını yalnız inventory.source_class_list_ids doğrudan sınıf listelerinden oluşturur. Subclass, expanded-list, race, feat ve feature grant'leri hariçtir.",
+          "field": "access",
+          "source_ids": []
+        },
+        {
+          "kind": "research_note",
+          "text": "PHB 2014 sürümü 90 fit menzillidir ve concentration gerektirmez. 2024/5.5e menzil ve konsantrasyon revizyonları dahil edilmemiştir.",
+          "field": null,
+          "source_ids": [
+            "sleep_primary_rule",
+            "kanguen_sleep_translation",
+            "sleep_official_errata_review"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "snare",
+      "name_tr": "Kapan",
+      "name_original": "Snare",
+      "level": 1,
+      "school": "abjuration",
+      "casting_time": {
+        "kind": "timed",
+        "amount": 1,
+        "unit": "minute",
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "touch",
+        "distance": null,
+        "unit": null,
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": false,
+        "somatic": true,
+        "material": true
+      },
+      "material": {
+        "required": true,
+        "description_tr": "Büyünün tükettiği 25 fit ip.",
+        "cost_gp": null,
+        "consumed": true
+      },
+      "duration": {
+        "kind": "timed",
+        "amount": 8,
+        "unit": "hour",
+        "ends_when": [
+          "8 saat geçtiğinde.",
+          "Tuzak tetiklendikten sonra hiçbir yaratık Restrained kalmadığında."
+        ],
+        "special_text": null
+      },
+      "concentration": false,
+      "ritual": false,
+      "description": "Zemin üzerinde 5 fit yarıçaplı bir çember oluşturmak için 25 fit ip kullanırsın; büyü tamamlandığında ip kaybolur ve çember büyülü tuzağa dönüşür. Tuzak neredeyse görünmezdir; fark edilmesi için büyü kurtarış DC'sine karşı Zekâ (Investigation) kontrolü gerekir. Alandaki zemine Small, Medium veya Large bir yaratık hareket ettiğinde tetiklenir. Yaratık Beceri kurtarışını başaramazsa 3 fit yukarı kaldırılıp baş aşağı asılır ve Restrained olur. Hedef turunun sonunda Beceri kurtarışı yaparak kurtulabilir; erişebilen bir yaratık eylemle Zekâ (Arcana) kontrolü yaparak da kurtarabilir.",
+      "higher_levels": null,
+      "effects": [
+        {
+          "effect_id": "snare_trap_creation",
+          "kind": "utility",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyü etkisi kaydedildiğinde tetiklenir."
+          },
+          "target": {
+            "entity_type": "area",
+            "role": "area",
+            "count": null,
+            "range": {
+              "kind": "touch",
+              "distance": null,
+              "unit": null,
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": {
+              "kind": "point",
+              "distance": null,
+              "unit": null,
+              "shape": "sphere",
+              "area_size": {
+                "unit": "feet",
+                "radius": 5
+              },
+              "special_text": "Zeminde 5 fit yarıçaplı tuzak çemberi"
+            },
+            "display_text": "Seçilen zemin alanı."
+          },
+          "trigger_text": null,
+          "area": {
+            "kind": "point",
+            "distance": null,
+            "unit": null,
+            "shape": "sphere",
+            "area_size": {
+              "unit": "feet",
+              "radius": 5
+            },
+            "special_text": "Zeminde 5 fit yarıçaplı tuzak çemberi"
+          },
+          "duration": {
+            "kind": "timed",
+            "amount": 8,
+            "unit": "hour",
+            "ends_when": [
+              "8 saat geçtiğinde.",
+              "Tetiklendikten sonra hiçbir yaratık Restrained kalmadığında."
+            ],
+            "special_text": null
+          },
+          "details": {
+            "consumes_25_feet_rope": true,
+            "nearly_invisible": true,
+            "discovery_check": "intelligence_investigation",
+            "discovery_dc": "caster_spell_save_dc",
+            "ground_or_floor_only": true
+          }
+        },
+        {
+          "effect_id": "snare_trigger_and_restrain",
+          "kind": "condition",
+          "trigger": {
+            "event_type": "area_entered",
+            "actor_role": "affected_creature",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": {
+                "area_id": "snare_trap_area",
+                "relation": "entered"
+              },
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": "snare_trap_creation",
+            "expires_on": null,
+            "consume_on_trigger": true,
+            "display_text": "Small, Medium veya Large yaratık tuzak alanına hareket ettiğinde."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "affected_creature",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "touch",
+              "distance": null,
+              "unit": null,
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": {
+              "kind": "point",
+              "distance": null,
+              "unit": null,
+              "shape": "sphere",
+              "area_size": {
+                "unit": "feet",
+                "radius": 5
+              },
+              "special_text": "Tuzak alanı"
+            },
+            "display_text": "Tetikleyen yaratık."
+          },
+          "trigger_text": null,
+          "save": {
+            "ability": "dexterity",
+            "success": "Başarıda tuzak hedefi yakalamaz.",
+            "failure": "Başarısızlıkta hedef 3 fit yukarı kaldırılır, baş aşağı asılır ve Restrained olur.",
+            "special_text": null
+          },
+          "duration": {
+            "kind": "timed",
+            "amount": 8,
+            "unit": "hour",
+            "ends_when": [
+              "Hedef başarılı kurtarışla veya Arcana kontrolüyle serbest kaldığında.",
+              "Büyü süresi dolduğunda."
+            ],
+            "special_text": null
+          },
+          "details": {
+            "trigger_sizes": [
+              "small",
+              "medium",
+              "large"
+            ],
+            "hoisted_feet": 3,
+            "orientation": "upside_down",
+            "condition": "restrained",
+            "save_on_entry": true
+          }
+        },
+        {
+          "effect_id": "snare_end_of_turn_escape",
+          "kind": "condition",
+          "trigger": {
+            "event_type": "turn_ended",
+            "actor_role": "target",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": "snare_trigger_and_restrain",
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Restrained hedefin turu sona erdiğinde."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "affected_creature",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "touch",
+              "distance": null,
+              "unit": null,
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Restrained hedef."
+          },
+          "trigger_text": null,
+          "save": {
+            "ability": "dexterity",
+            "success": "Başarıda Restrained sona erer.",
+            "failure": "Başarısızlıkta Restrained devam eder.",
+            "special_text": null
+          },
+          "details": {
+            "ends_restrained_on_success": true,
+            "spell_ends_when_no_creature_remains_restrained_after_trigger": true
+          }
+        },
+        {
+          "effect_id": "snare_arcana_release",
+          "kind": "utility",
+          "trigger": {
+            "event_type": "ability_check_resolved",
+            "actor_role": "any_creature",
+            "activation": "optional",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": "ability_check",
+              "use_count": null
+            },
+            "armed_by_effect_id": "snare_trigger_and_restrain",
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Erişebilen yaratık eylemle Arcana kontrolü yaptığında."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "affected_creature",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "touch",
+              "distance": null,
+              "unit": null,
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Hedefe erişebilen kurtarıcı."
+          },
+          "trigger_text": null,
+          "details": {
+            "action_cost": "action",
+            "check": "intelligence_arcana",
+            "dc": "caster_spell_save_dc",
+            "success_releases_restrained_target": true
+          }
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "snare_trap_creation",
+          "tier": "B",
+          "automated_steps": [
+            "Zeminde 5 fit yarıçaplı tuzak alanını kaydet.",
+            "25 fit ip bileşenini tüket; tuzağı neredeyse görünmez kıl.",
+            "8 saatlik sona erme zamanını ayarla."
+          ],
+          "required_inputs": [
+            "chosen_ground_point",
+            "rope_25_feet_available",
+            "spell_save_dc",
+            "elapsed_duration"
+          ],
+          "manual_steps": [],
+          "reason": "Açık oyun kuralı, belirtilen girdilerle deterministik olarak çözülebilir."
+        },
+        {
+          "effect_id": "snare_trigger_and_restrain",
+          "tier": "B",
+          "automated_steps": [
+            "Tuzak alanına Small, Medium veya Large yaratık hareket ettiğinde DEX kurtarışını çöz.",
+            "Başarısızlıkta hedefi 3 fit yukarı kaldır, baş aşağı konumlandır ve Restrained uygula."
+          ],
+          "required_inputs": [
+            "entering_creature_size",
+            "dexterity_save_total",
+            "spell_save_dc",
+            "area_entry_event"
+          ],
+          "manual_steps": [],
+          "reason": "Açık oyun kuralı, belirtilen girdilerle deterministik olarak çözülebilir."
+        },
+        {
+          "effect_id": "snare_end_of_turn_escape",
+          "tier": "B",
+          "automated_steps": [
+            "Restrained hedef turu sonunda DEX kurtarışı yap.",
+            "Başarıda Restrained koşulunu kaldır; tetiklenmiş tuzakta kimse Restrained kalmadıysa büyüyü bitir."
+          ],
+          "required_inputs": [
+            "target_dexterity_save_total",
+            "spell_save_dc",
+            "remaining_restrained_targets"
+          ],
+          "manual_steps": [],
+          "reason": "Açık oyun kuralı, belirtilen girdilerle deterministik olarak çözülebilir."
+        },
+        {
+          "effect_id": "snare_arcana_release",
+          "tier": "B",
+          "automated_steps": [
+            "Erişebilen yaratığın eylem kullandığını doğrula.",
+            "Zekâ (Arcana) kontrolünü spell save DC'ye karşı çöz; başarıda hedefi serbest bırak."
+          ],
+          "required_inputs": [
+            "rescuer_has_reach",
+            "rescuer_action_available",
+            "intelligence_arcana_total",
+            "spell_save_dc"
+          ],
+          "manual_steps": [],
+          "reason": "Açık oyun kuralı, belirtilen girdilerle deterministik olarak çözülebilir."
+        }
+      ],
+      "access": [],
+      "sources": [
+        {
+          "source_id": "snare_primary_rule",
+          "book": "Xanathar's Guide to Everything (2017)",
+          "page": 165,
+          "url": "https://www.dndbeyond.com/sources/dnd/xgte",
+          "source_version": "XGE 2017 first-party digital source index; printed spell page recorded separately",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_snare_translation",
+          "book": "Kanguen 5eTürkçe 1.44.0",
+          "page": 165,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-xge.json",
+          "source_version": "5eTürkçe 1.44.0; inventory source blob 4e941ed1697a619e0cb3f84ca7eebca2c4296190",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "4e941ed1697a619e0cb3f84ca7eebca2c4296190"
+        },
+        {
+          "source_id": "snare_official_errata_review",
+          "book": "Xanathar's Guide to Everything Errata v1.0 (2020)",
+          "page": null,
+          "url": "https://media.wizards.com/2020/dnd/downloads/XGtE-Errata.pdf",
+          "source_version": "Official XGE Errata v1.0 (2020), spell-entry review",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": null
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "verified",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "20 alanlı kanıt haritası: 2014 PHB/XGE kaynak kitabı ve basılı sayfa locator'ı, Kanguen 5eTürkçe 1.44.0 çeviri karşılaştırması ve resmî errata incelemesi ayrı kaynak rollerinde kaydedildi.",
+          "field": null,
+          "source_ids": [
+            "snare_primary_rule",
+            "kanguen_snare_translation",
+            "snare_official_errata_review"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "spell_batch_builder.py prepare/finalize akışı zorunludur. Finalize access[] alanını yalnız inventory.source_class_list_ids doğrudan sınıf listelerinden oluşturur. Subclass, expanded-list, race, feat ve feature grant'leri hariçtir.",
+          "field": "access",
+          "source_ids": []
+        },
+        {
+          "kind": "research_note",
+          "text": "Nihai XGE 2017 p.165 metni esas alındı: S+M, tüketilen 25 fit ip, 8 saat. 2017 UA Starter Spells taslağındaki 30 fit ip, V bileşeni ve until dispelled/triggered süre metni dışarıda tutuldu.",
+          "field": null,
+          "source_ids": [
+            "snare_primary_rule",
+            "kanguen_snare_translation",
+            "snare_official_errata_review"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "speak_with_animals",
+      "name_tr": "Hayvanlarla Konuş",
+      "name_original": "Speak with Animals",
+      "level": 1,
+      "school": "divination",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "self",
+        "distance": null,
+        "unit": null,
+        "shape": null,
+        "area_size": null,
+        "special_text": "Self"
+      },
+      "components": {
+        "verbal": true,
+        "somatic": true,
+        "material": false
+      },
+      "material": {
+        "required": false,
+        "description_tr": null,
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "timed",
+        "amount": 10,
+        "unit": "minute",
+        "ends_when": [
+          "10 dakika geçtiğinde."
+        ],
+        "special_text": null
+      },
+      "concentration": false,
+      "ritual": true,
+      "description": "Süre boyunca Beast türündeki yaratıklarla iletişim kurup onları anlayabilir ve sözlü olarak konuşabilirsin. Hayvanların zekâsı ve farkındalığı sınırlıdır; en azından yakındaki yerler ve canavarlar hakkında son bir gün içinde algıladıkları bilgileri verebilirler. Bir hayvanı küçük bir iyilik yapmaya ikna etmek GM takdirindedir.",
+      "higher_levels": null,
+      "effects": [
+        {
+          "effect_id": "speak_with_animals_beast_communication",
+          "kind": "communication",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyü etkisi kaydedildiğinde tetiklenir."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": {
+              "minimum": 1,
+              "maximum": null,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "self",
+              "distance": null,
+              "unit": null,
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Beast türündeki yaratıklar."
+          },
+          "trigger_text": null,
+          "duration": {
+            "kind": "timed",
+            "amount": 10,
+            "unit": "minute",
+            "ends_when": [
+              "10 dakika geçtiğinde."
+            ],
+            "special_text": null
+          },
+          "details": {
+            "creature_type": "beast",
+            "caster_comprehends_beasts": true,
+            "beasts_comprehend_caster": true,
+            "verbal_communication": true,
+            "information_scope": [
+              "nearby_locations",
+              "monsters"
+            ],
+            "memory_window": "past_24_hours",
+            "favor_request_allowed_at_dm_discretion": true
+          }
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "speak_with_animals_beast_communication",
+          "tier": "C",
+          "automated_steps": [
+            "Caster ile Beast yaratıkları arasında 10 dakika karşılıklı anlama ve sözlü iletişim etkinleştir.",
+            "Hayvanın son 24 saatte algıladığı yakındaki yerler ve canavarlar hakkındaki bilgiyi diyalog bağlamına aç."
+          ],
+          "required_inputs": [
+            "nearby_beast_ids",
+            "beast_perceived_information_last_24h",
+            "elapsed_duration"
+          ],
+          "manual_steps": [
+            "Hayvanın sınırlı zekâsı ve farkındalığının hangi ayrıntıları saklayacağı, ayrıca küçük bir iyiliği kabul edip etmeyeceği GM tarafından belirlenir."
+          ],
+          "reason": "İletişim durumu deterministiktir; hatırlama ayrıntısı ve ikna gerçek bağlamsal GM kararı gerektirir."
+        }
+      ],
+      "access": [],
+      "sources": [
+        {
+          "source_id": "speak_with_animals_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": 277,
+          "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spells",
+          "source_version": "PHB 2014 spell text/source index; printed spell page recorded separately",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_speak_with_animals_translation",
+          "book": "Kanguen 5eTürkçe 1.44.0",
+          "page": 277,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+          "source_version": "5eTürkçe 1.44.0; inventory source blob 770575ed2a44c7d1330b597459cb7b3fb348833b",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+        },
+        {
+          "source_id": "speak_with_animals_official_errata_review",
+          "book": "Player's Handbook Errata v3.0 (2021)",
+          "page": null,
+          "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf",
+          "source_version": "Official PHB Errata v3.0 (2021), spell-entry and feature-example review",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": null
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "verified",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "20 alanlı kanıt haritası: 2014 PHB/XGE kaynak kitabı ve basılı sayfa locator'ı, Kanguen 5eTürkçe 1.44.0 çeviri karşılaştırması ve resmî errata incelemesi ayrı kaynak rollerinde kaydedildi.",
+          "field": null,
+          "source_ids": [
+            "speak_with_animals_primary_rule",
+            "kanguen_speak_with_animals_translation",
+            "speak_with_animals_official_errata_review"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "spell_batch_builder.py prepare/finalize akışı zorunludur. Finalize access[] alanını yalnız inventory.source_class_list_ids doğrudan sınıf listelerinden oluşturur. Subclass, expanded-list, race, feat ve feature grant'leri hariçtir.",
+          "field": "access",
+          "source_ids": []
+        }
+      ]
+    }
+  ]
+}
