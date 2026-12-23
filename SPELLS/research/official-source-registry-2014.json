@@ -54,5 +54,43 @@
     "PHB": "Player's Handbook (2014)",
     "XGE": "Xanathar's Guide to Everything (2017)",
     "SCAG": "Sword Coast Adventurer's Guide (2015)"
-  }
+  },
+  "online_documents": [
+    {
+      "id": "phb_errata_current_page",
+      "book_code": "PHB",
+      "kind": "consolidated_errata_web",
+      "format": "html",
+      "authority": "D&D Beyond / Wizards of the Coast",
+      "version_hint": "Posted April 30, 2025; 2014 PHB corrections applied to current digital text",
+      "url": "https://www.dndbeyond.com/sources/dnd/sae/players-handbook-2014"
+    },
+    {
+      "id": "xge_errata_current_page",
+      "book_code": "XGE",
+      "kind": "consolidated_errata_web",
+      "format": "html",
+      "authority": "D&D Beyond / Wizards of the Coast",
+      "version_hint": "Posted April 30, 2025; XGE corrections applied to current digital text",
+      "url": "https://www.dndbeyond.com/sources/dnd/sae/xanathars-guide-to-everything"
+    },
+    {
+      "id": "sage_advice_current_page",
+      "book_code": null,
+      "kind": "official_rulings_web",
+      "format": "html",
+      "authority": "D&D Beyond / Wizards of the Coast",
+      "version_hint": "Current official Sage Advice Compendium page; posted April 30, 2025",
+      "url": "https://www.dndbeyond.com/sources/dnd/sae/sage-advice-compendium"
+    },
+    {
+      "id": "errata_index_current_page",
+      "book_code": null,
+      "kind": "errata_index_web",
+      "format": "html",
+      "authority": "D&D Beyond / Wizards of the Coast",
+      "version_hint": "Sage Advice & Errata sourcebook index; current page",
+      "url": "https://www.dndbeyond.com/sources/dnd/sae"
+    }
+  ]
 }
