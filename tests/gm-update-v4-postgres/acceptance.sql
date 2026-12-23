@@ -23,7 +23,8 @@ DECLARE
   v_receipt_status text;
   v_last_seq bigint;
   v_batch_consumed timestamptz;
-  v_row record;
+  v_revision text;
+  v_turn_no integer;
   v_reply text := 'The campaign fixture updated the synthetic campaign summary.';
   v_reply_two text := 'The campaign fixture retry update is prepared for the isolated test.';
   v_request_one uuid := '30000000-0000-4000-8000-000000000001';
@@ -250,9 +251,9 @@ BEGIN
   IF NOT v_caught THEN RAISE EXCEPTION 'V4_INSUFFICIENT_BALANCE_NOT_REJECTED'; END IF;
 
   SELECT gm_memory->>'revision',turn_no
-    INTO v_row
+    INTO v_revision,v_turn_no
     FROM public.dnd_rooms WHERE id=v_room_id;
-  IF v_row.revision<>'1' OR v_row.turn_no<>2 THEN
+  IF v_revision<>'1' OR v_turn_no<>2 THEN
     RAISE EXCEPTION 'V4_FAILED_CURRENCY_OPERATION_DID_NOT_ROLL_BACK_MEMORY_OR_TURN';
   END IF;
   SELECT (character #>> '{inventoryState,currency,gp}')::bigint
@@ -304,6 +305,7 @@ BEGIN
       'GME2E01','fixture-gm-key-not-a-secret',v_reply_two,
       v_update || jsonb_build_object(
         'request_id','30000000-0000-4000-8000-000000000003',
+        'turn',3,
         'base_revision',0
       ),
       'Synthetic world state after retry.'
