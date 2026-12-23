@@ -49,6 +49,11 @@
           "ends_when": [],
           "special_text": null
         }
+      },
+      "trigger": {
+        "event_type": "spell_cast",
+        "actor_role": "caster",
+        "activation": "automatic"
       }
     },
     {
@@ -92,6 +97,11 @@
           "excludes_worn_objects": true,
           "excludes_carried_objects": true
         }
+      },
+      "trigger": {
+        "event_type": "spell_cast",
+        "actor_role": "caster",
+        "activation": "automatic"
       }
     }
   ]
