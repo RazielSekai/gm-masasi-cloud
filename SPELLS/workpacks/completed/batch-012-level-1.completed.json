@@ -233,16 +233,6 @@
           "verified": true,
           "role": "translation_reference",
           "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
-        },
-        {
-          "source_id": "tasha_s_hideous_laughter_official_errata_review",
-          "book": "Player's Handbook Errata v3.0 (2021)",
-          "page": null,
-          "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf",
-          "source_version": "Official PHB Errata v3.0 (2021), spell-entry/feature-example review",
-          "verified": true,
-          "role": "errata",
-          "blob_sha": null
         }
       ],
       "status": "needs_review",
@@ -271,12 +261,11 @@
             "status": "unknown",
             "notes": "verified"
           },
-          "text": "20 alanlı kanıt haritası: PHB 2014/XGE 2017 kaynağı ve sayfa locator'ı, Kanguen 5eTürkçe 1.44.0 çeviri karşılaştırması ve ilgili resmî errata incelemesi ayrı kaynak rollerinde.",
+          "text": "20 alanlı kanıt haritası. PHB/XGE birincil PDF attestation henüz beklemede; Kanguen translation blob SHA pinned. Resmî errata kaynakları apply-authority-audit tarafından hash-pinned olarak eklenecektir.",
           "field": null,
           "source_ids": [
             "tasha_s_hideous_laughter_primary_rule",
-            "kanguen_tasha_s_hideous_laughter_translation",
-            "tasha_s_hideous_laughter_official_errata_review"
+            "kanguen_tasha_s_hideous_laughter_translation"
           ]
         },
         {
@@ -549,16 +538,6 @@
           "verified": true,
           "role": "translation_reference",
           "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
-        },
-        {
-          "source_id": "tenser_s_floating_disc_official_errata_review",
-          "book": "Player's Handbook Errata v3.0 (2021)",
-          "page": null,
-          "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf",
-          "source_version": "Official PHB Errata v3.0 (2021), spell-entry/feature-example review",
-          "verified": true,
-          "role": "errata",
-          "blob_sha": null
         }
       ],
       "status": "needs_review",
@@ -587,12 +566,11 @@
             "status": "unknown",
             "notes": "verified"
           },
-          "text": "20 alanlı kanıt haritası: PHB 2014/XGE 2017 kaynağı ve sayfa locator'ı, Kanguen 5eTürkçe 1.44.0 çeviri karşılaştırması ve ilgili resmî errata incelemesi ayrı kaynak rollerinde.",
+          "text": "20 alanlı kanıt haritası. PHB/XGE birincil PDF attestation henüz beklemede; Kanguen translation blob SHA pinned. Resmî errata kaynakları apply-authority-audit tarafından hash-pinned olarak eklenecektir.",
           "field": null,
           "source_ids": [
             "tenser_s_floating_disc_primary_rule",
-            "kanguen_tenser_s_floating_disc_translation",
-            "tenser_s_floating_disc_official_errata_review"
+            "kanguen_tenser_s_floating_disc_translation"
           ]
         },
         {
@@ -835,16 +813,6 @@
           "verified": true,
           "role": "translation_reference",
           "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
-        },
-        {
-          "source_id": "thunderous_smite_official_errata_review",
-          "book": "Player's Handbook Errata v3.0 (2021)",
-          "page": null,
-          "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf",
-          "source_version": "Official PHB Errata v3.0 (2021), spell-entry/feature-example review",
-          "verified": true,
-          "role": "errata",
-          "blob_sha": null
         }
       ],
       "status": "needs_review",
@@ -873,12 +841,11 @@
             "status": "unknown",
             "notes": "verified"
           },
-          "text": "20 alanlı kanıt haritası: PHB 2014/XGE 2017 kaynağı ve sayfa locator'ı, Kanguen 5eTürkçe 1.44.0 çeviri karşılaştırması ve ilgili resmî errata incelemesi ayrı kaynak rollerinde.",
+          "text": "20 alanlı kanıt haritası. PHB/XGE birincil PDF attestation henüz beklemede; Kanguen translation blob SHA pinned. Resmî errata kaynakları apply-authority-audit tarafından hash-pinned olarak eklenecektir.",
           "field": null,
           "source_ids": [
             "thunderous_smite_primary_rule",
-            "kanguen_thunderous_smite_translation",
-            "thunderous_smite_official_errata_review"
+            "kanguen_thunderous_smite_translation"
           ]
         },
         {
@@ -1205,16 +1172,6 @@
           "verified": true,
           "role": "translation_reference",
           "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
-        },
-        {
-          "source_id": "thunderwave_official_errata_review",
-          "book": "Player's Handbook Errata v3.0 (2021)",
-          "page": null,
-          "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf",
-          "source_version": "Official PHB Errata v3.0 (2021), spell-entry/feature-example review",
-          "verified": true,
-          "role": "errata",
-          "blob_sha": null
         }
       ],
       "status": "needs_review",
@@ -1243,12 +1200,11 @@
             "status": "unknown",
             "notes": "verified"
           },
-          "text": "20 alanlı kanıt haritası: PHB 2014/XGE 2017 kaynağı ve sayfa locator'ı, Kanguen 5eTürkçe 1.44.0 çeviri karşılaştırması ve ilgili resmî errata incelemesi ayrı kaynak rollerinde.",
+          "text": "20 alanlı kanıt haritası. PHB/XGE birincil PDF attestation henüz beklemede; Kanguen translation blob SHA pinned. Resmî errata kaynakları apply-authority-audit tarafından hash-pinned olarak eklenecektir.",
           "field": null,
           "source_ids": [
             "thunderwave_primary_rule",
-            "kanguen_thunderwave_translation",
-            "thunderwave_official_errata_review"
+            "kanguen_thunderwave_translation"
           ]
         },
         {
@@ -1494,16 +1450,6 @@
           "verified": true,
           "role": "translation_reference",
           "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
-        },
-        {
-          "source_id": "unseen_servant_official_errata_review",
-          "book": "Player's Handbook Errata v3.0 (2021)",
-          "page": null,
-          "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf",
-          "source_version": "Official PHB Errata v3.0 (2021), spell-entry/feature-example review",
-          "verified": true,
-          "role": "errata",
-          "blob_sha": null
         }
       ],
       "status": "needs_review",
@@ -1532,12 +1478,11 @@
             "status": "unknown",
             "notes": "verified"
           },
-          "text": "20 alanlı kanıt haritası: PHB 2014/XGE 2017 kaynağı ve sayfa locator'ı, Kanguen 5eTürkçe 1.44.0 çeviri karşılaştırması ve ilgili resmî errata incelemesi ayrı kaynak rollerinde.",
+          "text": "20 alanlı kanıt haritası. PHB/XGE birincil PDF attestation henüz beklemede; Kanguen translation blob SHA pinned. Resmî errata kaynakları apply-authority-audit tarafından hash-pinned olarak eklenecektir.",
           "field": null,
           "source_ids": [
             "unseen_servant_primary_rule",
-            "kanguen_unseen_servant_translation",
-            "unseen_servant_official_errata_review"
+            "kanguen_unseen_servant_translation"
           ]
         },
         {
@@ -1848,16 +1793,6 @@
           "verified": true,
           "role": "translation_reference",
           "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
-        },
-        {
-          "source_id": "witch_bolt_official_errata_review",
-          "book": "Player's Handbook Errata v3.0 (2021)",
-          "page": null,
-          "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf",
-          "source_version": "Official PHB Errata v3.0 (2021), spell-entry/feature-example review",
-          "verified": true,
-          "role": "errata",
-          "blob_sha": null
         }
       ],
       "status": "needs_review",
@@ -1886,12 +1821,11 @@
             "status": "unknown",
             "notes": "verified"
           },
-          "text": "20 alanlı kanıt haritası: PHB 2014/XGE 2017 kaynağı ve sayfa locator'ı, Kanguen 5eTürkçe 1.44.0 çeviri karşılaştırması ve ilgili resmî errata incelemesi ayrı kaynak rollerinde.",
+          "text": "20 alanlı kanıt haritası. PHB/XGE birincil PDF attestation henüz beklemede; Kanguen translation blob SHA pinned. Resmî errata kaynakları apply-authority-audit tarafından hash-pinned olarak eklenecektir.",
           "field": null,
           "source_ids": [
             "witch_bolt_primary_rule",
-            "kanguen_witch_bolt_translation",
-            "witch_bolt_official_errata_review"
+            "kanguen_witch_bolt_translation"
           ]
         },
         {
@@ -2197,16 +2131,6 @@
           "verified": true,
           "role": "translation_reference",
           "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
-        },
-        {
-          "source_id": "wrathful_smite_official_errata_review",
-          "book": "Player's Handbook Errata v3.0 (2021)",
-          "page": null,
-          "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf",
-          "source_version": "Official PHB Errata v3.0 (2021), spell-entry/feature-example review",
-          "verified": true,
-          "role": "errata",
-          "blob_sha": null
         }
       ],
       "status": "needs_review",
@@ -2235,12 +2159,11 @@
             "status": "unknown",
             "notes": "verified"
           },
-          "text": "20 alanlı kanıt haritası: PHB 2014/XGE 2017 kaynağı ve sayfa locator'ı, Kanguen 5eTürkçe 1.44.0 çeviri karşılaştırması ve ilgili resmî errata incelemesi ayrı kaynak rollerinde.",
+          "text": "20 alanlı kanıt haritası. PHB/XGE birincil PDF attestation henüz beklemede; Kanguen translation blob SHA pinned. Resmî errata kaynakları apply-authority-audit tarafından hash-pinned olarak eklenecektir.",
           "field": null,
           "source_ids": [
             "wrathful_smite_primary_rule",
-            "kanguen_wrathful_smite_translation",
-            "wrathful_smite_official_errata_review"
+            "kanguen_wrathful_smite_translation"
           ]
         },
         {
@@ -2496,16 +2419,6 @@
           "verified": true,
           "role": "translation_reference",
           "blob_sha": "4e941ed1697a619e0cb3f84ca7eebca2c4296190"
-        },
-        {
-          "source_id": "zephyr_strike_official_errata_review",
-          "book": "Xanathar's Guide to Everything Errata v1.0 (2020)",
-          "page": null,
-          "url": "https://media.wizards.com/2020/dnd/downloads/XGtE-Errata.pdf",
-          "source_version": "Official XGE Errata v1.0 (2020), spell-entry review",
-          "verified": true,
-          "role": "errata",
-          "blob_sha": null
         }
       ],
       "status": "needs_review",
@@ -2534,12 +2447,11 @@
             "status": "unknown",
             "notes": "verified"
           },
-          "text": "20 alanlı kanıt haritası: PHB 2014/XGE 2017 kaynağı ve sayfa locator'ı, Kanguen 5eTürkçe 1.44.0 çeviri karşılaştırması ve ilgili resmî errata incelemesi ayrı kaynak rollerinde.",
+          "text": "20 alanlı kanıt haritası. PHB/XGE birincil PDF attestation henüz beklemede; Kanguen translation blob SHA pinned. Resmî errata kaynakları apply-authority-audit tarafından hash-pinned olarak eklenecektir.",
           "field": null,
           "source_ids": [
             "zephyr_strike_primary_rule",
-            "kanguen_zephyr_strike_translation",
-            "zephyr_strike_official_errata_review"
+            "kanguen_zephyr_strike_translation"
           ]
         },
         {
