@@ -208,6 +208,54 @@ class BuilderTests(unittest.TestCase):
             finally:
                 builder.ROOT=old
 
+    def toolchain_record(self):
+        primary_id = "test_spell_primary_rule"
+        translation_id = "test_spell_kanguen_translation"
+        errata_id = "test_spell_official_errata_pdf"
+        sha = "a" * 40
+        return {
+            "id": "test_spell",
+            "sources": [
+                {"source_id": primary_id, "book": "Player's Handbook (2014)", "page": 257,
+                 "source_version": "PHB 2014; user manually inspected printed page 257; private PDF SHA256 " + "b" * 64 + "; local indexed PDF page 274",
+                 "verified": True, "role": "primary_rule", "blob_sha": sha},
+                {"source_id": translation_id, "book": "Kanguen 5eTürkçe 1.44.0 (PHB)", "page": 257,
+                 "source_version": "5eTürkçe 1.44.0", "verified": True,
+                 "role": "translation_reference", "blob_sha": "c" * 40},
+                {"source_id": errata_id, "book": "Player's Handbook official errata PDF", "page": None,
+                 "source_version": "Version 3.0; official Wizards PDF; Git blob SHA " + sha,
+                 "verified": True, "role": "errata", "blob_sha": sha},
+            ],
+            "effects": [{"effect_id": "test_spell_damage", "kind": "damage"}],
+            "notes": [
+                {"kind": "research_note", "text": "Official errata PDF was fetched and SHA-pinned. Exact spell-name search result: no_direct_name_match.",
+                 "field": "sources", "source_ids": [errata_id]},
+                {"kind": "research_note", "text": "Typed effect test_spell_damage composed with recipe direct_damage from explicitly supplied parameters.",
+                 "field": "effects", "source_ids": [primary_id]},
+            ],
+        }
+
+    def test_finalizer_evidence_gate_accepts_complete_toolchain_receipts(self):
+        self.assertTrue(builder.validate_research_toolchain_evidence(self.toolchain_record()))
+
+    def test_finalizer_evidence_gate_rejects_unattested_primary_pdf(self):
+        record = self.toolchain_record()
+        record["sources"][0]["verified"] = False
+        with self.assertRaises(builder.BuildError):
+            builder.validate_research_toolchain_evidence(record)
+
+    def test_finalizer_evidence_gate_rejects_missing_authority_audit_receipt(self):
+        record = self.toolchain_record()
+        record["notes"] = [n for n in record["notes"] if n.get("field") != "sources"]
+        with self.assertRaises(builder.BuildError):
+            builder.validate_research_toolchain_evidence(record)
+
+    def test_finalizer_evidence_gate_rejects_effect_without_composer_receipt(self):
+        record = self.toolchain_record()
+        record["notes"] = [n for n in record["notes"] if n.get("field") != "effects"]
+        with self.assertRaises(builder.BuildError):
+            builder.validate_research_toolchain_evidence(record)
+
     def test_placeholder_detection(self):
         self.assertEqual(len(list(builder.walk_strings({"x":"TODO: verify"}))),1)
 
