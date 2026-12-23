@@ -76,6 +76,7 @@ class BuilderTests(unittest.TestCase):
                 "meta":{"ritual":True},
                 "entries":["Bir hedefe {@dice 2d6} hasar verirsin.",{"type":"list","items":["İlk seçenek.","İkinci seçenek."]}],
                 "entriesHigherLevel":[{"type":"entries","name":"Üst Seviyelerde","entries":["Yuva yükselince değişir."]}],
+                "damageInflict":["force"],"savingThrow":["wisdom"],
                 "page":225
             }
             source_payload={"spell":[raw_record]}
@@ -123,6 +124,10 @@ class BuilderTests(unittest.TestCase):
                 values=next(n["values"] for n in result["notes"] if n["kind"]=="field_status_map")
                 self.assertEqual(values["casting_time"],"inferred")
                 self.assertEqual(values["effects"],"unknown")
+                hint=next(n for n in result["notes"] if n.get("field")=="effects")
+                self.assertIn("damage types=force",hint["text"])
+                self.assertIn("saving throws=wisdom",hint["text"])
+                self.assertEqual(builder.audit_kanguen_sources(cache),1)
             finally:
                 builder.ROOT=old
 
