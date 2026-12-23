@@ -1,0 +1,54 @@
+{
+  "ruleset": "D&D 5e 2014",
+  "schema_version": "1.2.0",
+  "batch_id": "research-batch-compose",
+  "record_count": 2,
+  "spells": [
+    {
+      "id": "fireball",
+      "name_original": "Fireball",
+      "name_tr": "Alevtopu",
+      "level": 3,
+      "school": "evocation",
+      "sources": [
+        {
+          "source_id": "fireball_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": 241,
+          "url": null,
+          "source_version": "2014 PHB printed text",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        }
+      ],
+      "effects": [],
+      "automation": [],
+      "status": "needs_review",
+      "notes": []
+    },
+    {
+      "id": "magic_missile",
+      "name_original": "Magic Missile",
+      "name_tr": "Büyülü Misil",
+      "level": 1,
+      "school": "evocation",
+      "sources": [
+        {
+          "source_id": "magic_missile_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": 257,
+          "url": null,
+          "source_version": "2014 PHB printed text",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        }
+      ],
+      "effects": [],
+      "automation": [],
+      "status": "needs_review",
+      "notes": []
+    }
+  ]
+}
