@@ -460,11 +460,21 @@ def kanguen_raw_index(source_dir):
             rows[(source["source"], name)] = record
     return inv, rows
 
+def flatten_source_entries(value):
+    if isinstance(value, str):
+        return value
+    if isinstance(value, list):
+        return " ".join(flatten_source_entries(x) for x in value)
+    if isinstance(value, dict):
+        return " ".join(flatten_source_entries(value.get(k, [])) for k in ("entries", "items", "rows", "text"))
+    return ""
+
+
 def recipe_suggestions(item, raw):
     candidates = []
     damage = bool(raw.get("damageInflict"))
     save = bool(raw.get("savingThrow"))
-    raw_text = " ".join(str(x) for x in raw.get("entries", []) if isinstance(x, str)).casefold()
+    raw_text = flatten_source_entries(raw.get("entries", [])).casefold()
     attack_markers = (
         "büyü saldırısı", "saldırı atışı", "saldırı zar",
         "spell attack", "attack roll", "melee spell attack", "ranged spell attack",
