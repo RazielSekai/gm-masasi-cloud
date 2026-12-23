@@ -147,6 +147,17 @@ class BuilderTests(unittest.TestCase):
             finally:
                 builder.ROOT=old
 
+    def test_kanguen_area_range_is_structured_but_special_range_stays_todo(self):
+        area, area_ok=builder.map_kanguen_range({"type":"cone","distance":{"type":"feet","amount":15}})
+        self.assertTrue(area_ok)
+        self.assertEqual(area["kind"],"self")
+        self.assertEqual(area["shape"],"cone")
+        self.assertEqual(area["area_size"],{"length":15,"unit":"feet"})
+        special, special_ok=builder.map_kanguen_range({"type":"special"})
+        self.assertFalse(special_ok)
+        self.assertEqual(special["kind"],"special")
+        self.assertEqual(special["special_text"],"__TODO__")
+
     def test_kanguen_time_and_duration_ambiguous_forms_stay_todo(self):
         time_value, time_ok=builder.map_kanguen_time([{"number":1,"unit":"eylem"},{"number":8,"unit":"saat"}])
         duration_value, duration_ok=builder.map_kanguen_duration([
