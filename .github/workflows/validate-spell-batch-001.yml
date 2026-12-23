@@ -67,10 +67,10 @@ jobs:
         run: python SPELLS/tools/spell_batch_builder.py research fetch-authorities
       - name: Search official PHB and XGE errata for Batch 011 spell names
         run: |
-          python SPELLS/tools/spell_batch_builder.py research audit-authorities --input SPELLS/workpacks/completed/batch-011-level-1.completed.json --output SPELLS/reviews/REVIEW_011_OFFICIAL_AUTHORITY_SEARCH_2026-12-23.json
+          python SPELLS/tools/spell_batch_builder.py research audit-authorities --input SPELLS/workpacks/completed/batch-011-level-1.completed.json --output SPELLS/reviews/REVIEW_011_OFFICIAL_AUTHORITY_SEARCH_2026-12-23.json --force
       - name: Search official PHB and XGE errata for Batch 012 spell names
         run: |
-          python SPELLS/tools/spell_batch_builder.py research audit-authorities --input SPELLS/workpacks/completed/batch-012-level-1.completed.json --output SPELLS/reviews/REVIEW_012_OFFICIAL_AUTHORITY_SEARCH_2026-12-23.json
+          python SPELLS/tools/spell_batch_builder.py research audit-authorities --input SPELLS/workpacks/completed/batch-012-level-1.completed.json --output SPELLS/reviews/REVIEW_012_OFFICIAL_AUTHORITY_SEARCH_2026-12-23.json --force
       - name: Apply SHA-pinned authority findings to temporary Batch 011 research input
         run: |
           python SPELLS/tools/spell_batch_builder.py research apply-authority-audit --input SPELLS/workpacks/completed/batch-011-level-1.completed.json --audit SPELLS/reviews/REVIEW_011_OFFICIAL_AUTHORITY_SEARCH_2026-12-23.json --output SPELLS/workpacks/cache/generated/batch-011-level-1.authority-reviewed.json
