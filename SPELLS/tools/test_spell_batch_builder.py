@@ -125,8 +125,8 @@ class BuilderTests(unittest.TestCase):
                 self.assertEqual(values["casting_time"],"inferred")
                 self.assertEqual(values["effects"],"unknown")
                 hint=next(n for n in result["notes"] if n.get("field")=="effects")
-                self.assertIn("damage types=force",hint["text"])
-                self.assertIn("saving throws=wisdom",hint["text"])
+                self.assertIn("hasar tipleri=force",hint["text"])
+                self.assertIn("kurtulma zarları=wisdom",hint["text"])
                 self.assertEqual(builder.audit_kanguen_sources(cache),1)
             finally:
                 builder.ROOT=old
