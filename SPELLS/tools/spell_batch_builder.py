@@ -143,7 +143,7 @@ def prepare(a):
       "tool":"SPELLS/tools/spell_batch_builder.py","batch":{"batch_id":a.batch_id,"level":a.level,"record_count":len(chosen),
       "source_boundary":[BOOKS.get(s,s) for s in sources]},"canonical_record_fields":FIELDS,"spells":spells,
       "canonical_output_path":f"SPELLS/batches/{a.batch_id}.json",
-      "draft_batch_output_path":str(draft_out.relative_to(ROOT)) if draft_out else None,
+      "draft_batch_output_path":(str(draft_out.relative_to(ROOT)) if draft_out.is_relative_to(ROOT) else str(draft_out)) if draft_out else None,
       "hard_guards":["Bu dosya kanonik kayıt değildir; mekanik/kaynak uydurmaz.",
        "Companion draft-batch dosyası tam 20 alanlı authoring iskeletidir; placeholder içerir ve JSON Schema'dan geçmesi beklenmez.",
        "Envanter değerleri yalnız ipucudur; field_status_map başlangıçta unknown bırakılır.",
