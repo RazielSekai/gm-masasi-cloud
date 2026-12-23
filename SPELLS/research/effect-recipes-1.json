@@ -517,7 +517,8 @@
         "area",
         "choices",
         "constraints",
-        "special_text"
+        "special_text",
+        "movement"
       ],
       "examples": [
         "ceremony",
@@ -542,6 +543,106 @@
       "examples": [
         "protection_from_evil_and_good",
         "compelled_duel"
+      ]
+    },
+    {
+      "id": "attack_roll",
+      "kind": "attack",
+      "label": "Spell or weapon attack roll without a damage rider in this effect",
+      "required": [
+        "attack"
+      ],
+      "optional": [
+        "duration",
+        "area",
+        "choices",
+        "constraints",
+        "details",
+        "special_text"
+      ],
+      "examples": [
+        "ray_of_sickness",
+        "witch_bolt"
+      ]
+    },
+    {
+      "id": "condition_grant",
+      "kind": "condition",
+      "label": "Condition applied without a save or attack gate",
+      "required": [
+        "duration",
+        "details"
+      ],
+      "optional": [
+        "area",
+        "scaling",
+        "choices",
+        "constraints",
+        "special_text"
+      ],
+      "examples": [
+        "sleep",
+        "searing_smite"
+      ]
+    },
+    {
+      "id": "condition_save_escape",
+      "kind": "condition",
+      "label": "Saving throw is used to end or escape an existing condition",
+      "required": [
+        "save",
+        "details"
+      ],
+      "optional": [
+        "duration",
+        "area",
+        "choices",
+        "constraints",
+        "special_text"
+      ],
+      "examples": [
+        "snare"
+      ]
+    },
+    {
+      "id": "utility_save_gate",
+      "kind": "utility",
+      "label": "Utility effect triggered by a saving throw",
+      "required": [
+        "save",
+        "details"
+      ],
+      "optional": [
+        "duration",
+        "area",
+        "choices",
+        "constraints",
+        "special_text"
+      ],
+      "examples": [
+        "tasha_s_hideous_laughter"
+      ]
+    },
+    {
+      "id": "advantage_attack_once",
+      "kind": "advantage",
+      "label": "One-use advantage applied to a selected attack with optional damage or movement riders",
+      "required": [
+        "attack",
+        "details"
+      ],
+      "optional": [
+        "damage",
+        "movement",
+        "duration",
+        "save",
+        "bonus",
+        "choices",
+        "constraints",
+        "special_text"
+      ],
+      "examples": [
+        "zephyr_strike"
       ]
     }
   ]
