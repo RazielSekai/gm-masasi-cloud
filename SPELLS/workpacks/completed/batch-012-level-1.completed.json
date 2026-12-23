@@ -937,10 +937,11 @@
             "role": "all_eligible_creatures",
             "count": {
               "minimum": 1,
-              "maximum": 1,
+              "maximum": null,
               "unit": "creatures"
             },
-            "range": {
+            "range": null,
+            "area": {
               "kind": "self",
               "distance": null,
               "unit": null,
@@ -949,14 +950,9 @@
                 "unit": "feet",
                 "side": 15
               },
-              "special_text": "15 fit küpteki yaratıklar."
+              "special_text": "15 fit küp"
             },
-            "area": "15 fit küp içindeki yaratıklar.",
-            "display_text": {
-              "minimum": 1,
-              "maximum": null,
-              "unit": "creatures"
-            }
+            "display_text": "Caster'dan kaynaklanan 15 fitlik küpteki tüm yaratıklar."
           },
           "trigger_text": null,
           "damage": {
