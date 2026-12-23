@@ -89,7 +89,7 @@ Araştırmacı belirtilen PDF sayfasını gerçekten açıp büyünün **birinci
 python SPELLS/tools/spell_batch_builder.py research attest-primary --input SPELLS/workpacks/drafts/batch-011-level-1.authority-seeded.json --spell-id magic_missile --book PHB --printed-page 257 --pdf-page 274 --confirm-page-inspected --output SPELLS/workpacks/drafts/batch-011-level-1.primary-attested.json
 ~~~
 
-Yukarıdaki --pdf-page örnek amaçlıdır; audit-primary raporundaki gerçek PDF sayfa numarasıyla değiştirilmelidir. --printed-page ise envanter locator'ıyla uyuşmalıdır. Onay komutu ancak özel PDF index'inde başlık ve basılı sayfa adayı eşleşirse çalışır; primary source satırına PDF SHA'sını ve basılı sayfayı ekler. Kayıt needs_review kalır; bu onay errata veya effect yorumunun onayı değildir.
+Yukarıdaki --pdf-page örnek amaçlıdır; audit-primary raporundaki gerçek PDF sayfa numarasıyla değiştirilmelidir. Normalde --printed-page envanter locator'ıyla uyuşmalıdır. Gerçek incelenen baskıdaki sayfa farklıysa, yalnızca baskı/yeniden basım farkı manuel doğrulandıktan sonra --allow-page-override eklenebilir; araç hem inventory locator'ını hem gerçek sayfayı REVIEW notuna yazar. Onay komutu ancak özel PDF index'inde başlık ve basılı sayfa adayı eşleşirse çalışır; primary source satırına PDF SHA'sını ve gerçek basılı sayfayı ekler. Kayıt needs_review kalır; bu onay errata veya effect yorumunun onayı değildir.
 
 PDF taranmış/görüntü tabanlıysa veya metin çıkarılamıyorsa araç sessizce OCR yapmaz. Okunabilir, metin katmanlı bir PDF sağlanmalı veya sayfa manuel incelenip kanıt açıkça kaydedilmelidir.
 
