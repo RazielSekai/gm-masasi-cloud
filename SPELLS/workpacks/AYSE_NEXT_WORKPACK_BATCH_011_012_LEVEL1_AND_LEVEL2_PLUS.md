@@ -3,7 +3,7 @@
 **Tarih:** 2026-12-23  
 **Repository:** `RazielSekai/gm-masasi-cloud`  
 **Branch:** `research/spell-library`  
-**Başlangıç HEAD:** `86593bce8bf2420aa1eb39550053fcd71cd42e0e`  
+**Çalışma tabanı:** güncel PR #2 `research/spell-library` HEAD'inden ilerle; eski handoff SHA'larını güncel sanma.  
 **PR:** #2 — açık / Draft / unmerged kalacak  
 **Ruleset:** D&D 5e 2014  
 **Kanonik şema:** `SPELLS/schema/spell.schema.1.2.0.json` — değiştirme.
@@ -44,6 +44,14 @@ python SPELLS/tools/spell_batch_builder.py prepare --level 1 --batch-id batch-01
 python SPELLS/tools/spell_batch_builder.py prepare --level 1 --batch-id batch-012-level-1 --size 8
 ~~~
 
+Bu iki batch'in authoring workpack ve 20 alanlı draft dosyaları repoda izleniyor:
+- `SPELLS/workpacks/drafts/batch-011-level-1.authoring.json`
+- `SPELLS/workpacks/drafts/batch-011-level-1.draft-batch.json`
+- `SPELLS/workpacks/drafts/batch-012-level-1.authoring.json`
+- `SPELLS/workpacks/drafts/batch-012-level-1.draft-batch.json`
+
+Yerel ortamda bunları yeniden hazırlayacaksan önce mevcut dosyaların hash/diff'ini kontrol et. `prepare` mevcut dosyaların üstüne varsayılan olarak yazmaz; yalnızca bilinçli karşılaştırma/yenileme için `--force` kullan. Ayşe'nin asıl üretim girdisi aşağıda belirtilen `.kanguen-seeded.json` dosyalarıdır.
+
 İki dosya oluşur:
 - SPELLS/workpacks/drafts/<batch-id>.authoring.json
 - SPELLS/workpacks/drafts/<batch-id>.draft-batch.json
@@ -82,13 +90,19 @@ Basılı birincil kaynak için araştırmacının yasal yerel PDF kopyasını ö
 
 ~~~bash
 python SPELLS/tools/spell_batch_builder.py research index-primary --book PHB --pdf "C:\DND\Player-Handbook-2014.pdf" --printing "PHB 2014, sahip olunan baskı"
+python SPELLS/tools/spell_batch_builder.py research index-primary --book XGE --pdf "C:\DND\Xanathars-Guide-2017.pdf" --printing "XGE 2017, sahip olunan baskı"
 python SPELLS/tools/spell_batch_builder.py research audit-primary --input SPELLS/workpacks/drafts/batch-011-level-1.authority-seeded.json --output SPELLS/workpacks/drafts/batch-011-level-1.primary-page-audit.json
 ~~~
 
 Araştırmacı PDF sayfasını gerçekten açıp başlığın büyünün birincil kural girişi olduğunu denetler. Sonra her büyü için doğru PDF sayfası ve envanterdeki gerçek basılı sayfa numarasıyla attest eder:
 
 ~~~bash
+# İlk büyü için authority-seeded girdisini kullan
 python SPELLS/tools/spell_batch_builder.py research attest-primary --input SPELLS/workpacks/drafts/batch-011-level-1.authority-seeded.json --spell-id magic_missile --book PHB --printed-page 257 --pdf-page AUDIT_PRIMARY_RAPORUNDAKI_PDF_SAYFASI --confirm-page-inspected --output SPELLS/workpacks/drafts/batch-011-level-1.primary-attested.json
+
+# Sonraki her büyüde primary-attested dosyasını hem input hem output olarak kullan;
+# --force yalnız bu kontrollü kümülatif güncelleme için gereklidir.
+python SPELLS/tools/spell_batch_builder.py research attest-primary --input SPELLS/workpacks/drafts/batch-011-level-1.primary-attested.json --spell-id purify_food_and_drink --book PHB --printed-page 270 --pdf-page PDF_SAYFASI --confirm-page-inspected --output SPELLS/workpacks/drafts/batch-011-level-1.primary-attested.json --force
 ~~~
 
 PDF sayfası audit-primary çıktısından alınır; örnekteki yer tutucu doğrudan komuta yazılmaz. Normalde basılı sayfa envanter locator'ıyla uyuşmalıdır. Farklı baskı/yeniden basım için gerçek sayfa ayrıca doğrulandıysa --allow-page-override verilebilir; araç hem locator farkını hem gerçek sayfayı REVIEW notuna kaydeder. Attestation, özel PDF hash'i ve basılı sayfayı primary_rule kaydına ekler. İnsan incelemesi bayrağı verilmeden kaynak verified olamaz. Kaynak onayı büyünün tamamını verified yapmaz; errata yorumu ve typed effect incelemesi ayrıdır.
@@ -132,7 +146,9 @@ Araç her effect ID için automation satırı açar; mevcut tamamlanmış satır
 python SPELLS/tools/spell_batch_builder.py finalize --workpack SPELLS/workpacks/drafts/batch-011-level-1.authoring.json --input SPELLS/workpacks/drafts/batch-011-level-1.paired.json --output SPELLS/batches/batch-011-level-1.json
 ~~~
 
-Finalizer placeholder kalmışsa, 20 alan/kanıt haritası eksikse, effect/automation ID eşleşmesi bozuksa, primary_rule/translation_reference tekil değilse, en az bir SHA-pinned errata kaynağı yoksa veya schema 1.2.0 geçmezse canonical dosya yazmaz. Bir büyü birden fazla ayrı resmi errata kaynağı taşıyabilir; tüm errata kaynakları hash-pinned olmalıdır.
+Finalizer artık **araştırma aracı kanıtını da zorunlu tutar**: primary_rule yerel indekslenmiş PDF'nin SHA-256 + PDF sayfa + basılı sayfa attestasyonunu taşımalı; errata kaynağı `apply-authority-audit` rapor makbuzuyla bağlanmalı; her typed effect için `compose-effects` tarafından yazılmış, primary_rule source ID'sine bağlı tam bir kompozisyon notu bulunmalıdır. Bu kanıtlar yoksa Ayşe'nin manuel JSON yazıp aracı atlayarak canonical dosya üretmesi engellenir.
+
+Ayrıca placeholder kalmışsa, 20 alan/kanıt haritası eksikse, effect/automation ID eşleşmesi bozuksa, en az bir SHA-pinned resmi errata kaynağı yoksa veya schema 1.2.0 geçmezse canonical dosya yazmaz. Bir büyü birden fazla ayrı resmi errata kaynağı taşıyabilir; tüm errata kaynakları hash-pinned olmalıdır.
 
 Önemli: prepare çıktıları üzerine yazılmaz. Yeni aşamaların her birine ayrı çıktı dosyası ver. --force yalnız dosyayı bilinçli olarak yenilemek istediğinde kullanılmalı.
 
