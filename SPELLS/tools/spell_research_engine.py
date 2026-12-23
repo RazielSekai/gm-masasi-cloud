@@ -14,6 +14,7 @@ import json
 import re
 import sys
 import urllib.request
+from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -56,6 +57,31 @@ def git_blob_sha(raw):
 
 def sha256(raw):
     return hashlib.sha256(raw).hexdigest()
+
+class VisibleTextParser(HTMLParser):
+    SKIP = {"script", "style", "noscript", "svg"}
+    def __init__(self):
+        super().__init__()
+        self.skip_depth = 0
+        self.parts = []
+    def handle_starttag(self, tag, attrs):
+        if tag in self.SKIP:
+            self.skip_depth += 1
+        if not self.skip_depth and tag in {"p", "h1", "h2", "h3", "h4", "li", "br", "tr"}:
+            self.parts.append("\\n")
+    def handle_endtag(self, tag):
+        if tag in self.SKIP and self.skip_depth:
+            self.skip_depth -= 1
+        if not self.skip_depth and tag in {"p", "h1", "h2", "h3", "h4", "li", "br", "tr"}:
+            self.parts.append("\\n")
+    def handle_data(self, data):
+        if not self.skip_depth and data.strip():
+            self.parts.append(data.strip())
+
+def parse_html_text(raw):
+    parser = VisibleTextParser()
+    parser.feed(raw.decode("utf-8", errors="replace"))
+    return re.sub(r"\\s+", " ", " ".join(parser.parts)).strip()
 
 def pdf_reader(path):
     try:
@@ -137,49 +163,76 @@ def fetch_authorities(args):
     registry = read_json(REGISTRY)
     out_dir = safe_cache_path("official-references", "placeholder").parent
     out_dir.mkdir(parents=True, exist_ok=True)
-    for doc in registry["documents"]:
+    documents = registry["documents"] + registry.get("online_documents", [])
+    for doc in documents:
         url = doc["url"]
+        fmt = doc.get("format", "pdf")
         parsed = urlparse(url)
-        if parsed.scheme != "https" or parsed.hostname != "media.wizards.com":
-            raise ResearchError(f"Official reference URL is not on the pinned Wizards media host: {url}")
-        target = out_dir / (doc["id"] + ".pdf")
+        allowed_hosts = {"media.wizards.com"} if fmt == "pdf" else {"www.dndbeyond.com", "dndbeyond.com"}
+        if parsed.scheme != "https" or parsed.hostname not in allowed_hosts:
+            raise ResearchError(f"Official reference URL is not on its pinned host allow-list: {url}")
+        target = out_dir / (doc["id"] + (".pdf" if fmt == "pdf" else ".html"))
         if target.exists() and not args.force:
             raw = target.read_bytes()
-            print(f"CACHED {doc['id']} git_blob_sha={git_blob_sha(raw)} sha256={sha256(raw)}")
+            expected = doc.get("expected_sha256")
+            if expected and sha256(raw) != expected:
+                raise ResearchError(f"Cached {doc['id']} SHA256 mismatch; use --force only after reviewing source update.")
+            print(f"CACHED {doc['id']} format={fmt} git_blob_sha={git_blob_sha(raw)} sha256={sha256(raw)}")
             continue
-        request = urllib.request.Request(url, headers={"User-Agent": "GM-Masasi-Spell-Research/1"})
+        headers = {"User-Agent": "Mozilla/5.0 (compatible; GM-Masasi-Spell-Research/1.0)"}
+        request = urllib.request.Request(url, headers=headers)
         try:
             with urllib.request.urlopen(request, timeout=60) as response:
+                final_host = urlparse(response.geturl()).hostname
+                if final_host not in allowed_hosts:
+                    raise ResearchError(f"Official reference redirected to an unapproved host: {response.geturl()}")
                 raw = response.read()
+        except ResearchError:
+            raise
         except Exception as exc:
             raise ResearchError(f"Cannot download {doc['id']} from official host: {exc}") from exc
-        if not raw.startswith(b"%PDF"):
+        if fmt == "pdf" and not raw.startswith(b"%PDF"):
             raise ResearchError(f"Downloaded reference is not a PDF: {doc['id']}")
+        if fmt == "html" and b"<html" not in raw[:8192].lower():
+            raise ResearchError(f"Downloaded reference is not an HTML page: {doc['id']}")
+        actual_sha = sha256(raw)
+        expected = doc.get("expected_sha256")
+        if expected and actual_sha != expected:
+            raise ResearchError(f"Official {doc['id']} SHA256 changed; expected {expected}, got {actual_sha}. Review update before changing registry.")
         target.write_bytes(raw)
-        print(f"FETCHED {doc['id']} git_blob_sha={git_blob_sha(raw)} sha256={sha256(raw)}")
-    print(f"Official PDFs cached privately under {out_dir}. They are not committed to Git.")
+        print(f"FETCHED {doc['id']} format={fmt} git_blob_sha={git_blob_sha(raw)} sha256={actual_sha}")
+    print(f"Official PDFs and current consolidated web pages cached privately under {out_dir}; nothing is committed.")
     return 0
 
 def load_authority_texts():
     registry = read_json(REGISTRY)
     docs = {}
-    for doc in registry["documents"]:
-        path = safe_cache_path("official-references", doc["id"] + ".pdf")
+    documents = registry["documents"] + registry.get("online_documents", [])
+    for doc in documents:
+        fmt = doc.get("format", "pdf")
+        path = safe_cache_path("official-references", doc["id"] + (".pdf" if fmt == "pdf" else ".html"))
         if not path.is_file():
             raise ResearchError(f"Missing official reference {path}; run fetch-authorities first.")
         raw = path.read_bytes()
-        reader, pages = extract_pdf_pages(path)
-        combined = "\n".join(p["text"] for p in pages)
+        expected = doc.get("expected_sha256")
+        if expected and sha256(raw) != expected:
+            raise ResearchError(f"Official {doc['id']} cache SHA256 mismatch.")
+        if fmt == "pdf":
+            reader, pages = extract_pdf_pages(path)
+            combined = "\\n".join(p["text"] for p in pages)
+            page_count = len(reader.pages)
+        else:
+            combined = parse_html_text(raw)
+            pages = [{"pdf_page": None, "text": combined}]
+            page_count = None
         docs[doc["id"]] = {
-            "meta": doc,
-            "path": path,
-            "raw": raw,
-            "pages": pages,
+            "meta": doc, "path": path, "raw": raw, "pages": pages,
             "text": combined,
             "version": document_version(combined, doc.get("version_hint", "version not stated")),
-            "page_count": len(reader.pages),
+            "page_count": page_count,
         }
     return registry, docs
+
 
 def audit_authority_batch(args):
     batch = read_json(args.input)
@@ -199,7 +252,8 @@ def audit_authority_batch(args):
         report["documents"].append({
             "id": doc_id, "kind": loaded["meta"]["kind"], "book_code": loaded["meta"].get("book_code"),
             "authority": loaded["meta"]["authority"], "version": loaded["version"],
-            "url": loaded["meta"]["url"], "page_count": loaded["page_count"],
+            "url": loaded["meta"]["url"], "format": loaded["meta"].get("format", "pdf"),
+            "page_count": loaded["page_count"],
             "git_blob_sha": git_blob_sha(loaded["raw"]), "sha256": sha256(loaded["raw"]),
             "license": loaded["meta"].get("license"),
         })
