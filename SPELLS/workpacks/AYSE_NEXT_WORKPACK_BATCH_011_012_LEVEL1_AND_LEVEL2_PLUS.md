@@ -69,7 +69,7 @@ Kanguen'in tek alana güvenle eşlenemeyen çoklu/special casting time, çoklu/s
 Ayşe her kaydın effects[] listesini tamamlayınca:
 
 ~~~bash
-python SPELLS/tools/spell_batch_builder.py scaffold-automation --input SPELLS/workpacks/drafts/batch-011-level-1.authored.json --output SPELLS/workpacks/drafts/batch-011-level-1.paired.json
+python SPELLS/tools/spell_batch_builder.py scaffold-automation --input SPELLS/workpacks/drafts/batch-011-level-1.kanguen-seeded.json --output SPELLS/workpacks/drafts/batch-011-level-1.paired.json
 ~~~
 
 Araç her effect_id için bir automation iskeleti ekler. Mevcut yazılmış automation satırlarını değiştirmez; yinelenen ID veya effects karşılığı olmayan automation varsa durur. Yeni satırlardaki tier, adımlar, girdiler ve gerekçe bilerek __TODO__ olur. Ayşe her birini kuralın deterministikliğine göre tamamlar; araç tier veya mekanik kararı uydurmaz.
