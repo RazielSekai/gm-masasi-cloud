@@ -276,6 +276,32 @@ function stripPrivateNarrativeManifest(manifest: unknown): unknown {
   return projected;
 }
 
+function sanitizePublicWarnings(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const normalized = value.map((item): string => {
+    if (typeof item !== "string") return "additional_context_warning";
+    if (item.startsWith("game_time_seconds_is_authoritative")) {
+      return "game_time_seconds_is_authoritative; travel_days_elapsed must not be added again.";
+    }
+    if (item.startsWith("active_memory_over_12000_chars:")) {
+      return "active_memory_over_12000_chars: active memory exceeds the expected server-side budget.";
+    }
+    if (item.startsWith("mechanics_state_excluded_from_context:")) return "mechanics_state_excluded_from_context";
+    if (item.startsWith("private_character_field_excluded:")) return "private_character_data_excluded";
+    if (item.startsWith("unknown_memory_field_not_projected:")) return "unknown_memory_field_not_projected";
+    if (item.startsWith("npc_private_context_not_loaded:")) return "npc_context_unavailable";
+    if (item.startsWith("npc_private_context_not_requested:")) return "npc_context_not_requested";
+    if (item.startsWith("narrative_context_partial:")) return "npc_context_partial";
+    if (item.startsWith("relationships_need_npc_ids:")) return "relationship_context_not_requested";
+    if (item.startsWith("inventory_not_loaded:")) return "inventory_unavailable_without_safe_read";
+    if (item.startsWith("get_npc_context_readonly:") || item.startsWith("dnd_get_narrative_context_read_v1:")) {
+      return "npc_context_unavailable";
+    }
+    return "additional_context_warning";
+  });
+  return [...new Set(normalized)];
+}
+
 function stripPrivateNpcToolExecution(value: unknown): unknown {
   if (!Array.isArray(value)) return value;
   return value.filter((item) => !isRecord(item) || item.name !== "get_npc_context_readonly");
@@ -481,7 +507,7 @@ export function createHandler(deps: Dependencies) {
           result: {
             bundle: result.bundle,
             manifest: stripPrivateNarrativeManifest(result.manifest),
-            warnings: result.warnings,
+            warnings: sanitizePublicWarnings(result.warnings),
             tool_execution: stripPrivateNpcToolExecution(result.tool_execution),
             metrics: result.metrics,
           },
@@ -676,7 +702,7 @@ export function createHandler(deps: Dependencies) {
         "KAYNAK MANİFESTİ VE UYARILAR:",
         JSON.stringify({
           manifest: stripPrivateNarrativeManifest(initial.manifest),
-          warnings: initial.warnings,
+          warnings: sanitizePublicWarnings(initial.warnings),
           tool_execution: stripPrivateNpcToolExecution(initial.tool_execution),
         }),
       ].join("\n");
@@ -752,7 +778,7 @@ export function createHandler(deps: Dependencies) {
             text: finalText,
             context: {
               manifest: stripPrivateNarrativeManifest(initial.manifest),
-              warnings: initial.warnings,
+              warnings: sanitizePublicWarnings(initial.warnings),
               tool_execution: stripPrivateNpcToolExecution(initial.tool_execution),
             },
             tool_trace: trace,
