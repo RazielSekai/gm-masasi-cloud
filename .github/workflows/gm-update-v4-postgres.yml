@@ -1,0 +1,115 @@
+name: GM_UPDATE_V4 PostgreSQL 17 Acceptance
+
+on:
+  pull_request:
+    paths:
+      - 'tests/gm-update-v4-postgres/**'
+      - '.github/workflows/gm-update-v4-postgres.yml'
+  push:
+    branches:
+      - test/gemini-engine-e2e-contract-20261222
+    paths:
+      - 'tests/gm-update-v4-postgres/**'
+      - '.github/workflows/gm-update-v4-postgres.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  v4-postgres-acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: gm_v4_acceptance
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d gm_v4_acceptance"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: gm_v4_acceptance
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y postgresql-client
+
+      - name: Verify PostgreSQL 17 and prepare isolated roles
+        shell: bash
+        run: |
+          psql -v ON_ERROR_STOP=1 -X -c "SELECT version();"
+          psql -v ON_ERROR_STOP=1 -X <<'SQL'
+          DO $roles$
+          BEGIN
+            CREATE ROLE anon NOLOGIN;
+          EXCEPTION WHEN duplicate_object THEN NULL;
+          END
+          $roles$;
+          DO $roles$
+          BEGIN
+            CREATE ROLE authenticated NOLOGIN;
+          EXCEPTION WHEN duplicate_object THEN NULL;
+          END
+          $roles$;
+          DO $roles$
+          BEGIN
+            CREATE ROLE service_role NOLOGIN BYPASSRLS;
+          EXCEPTION WHEN duplicate_object THEN NULL;
+          END
+          $roles$;
+          SQL
+
+      - name: Install canonical base schema
+        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/gm_masasi_schema.sql
+
+      - name: Install 08.3 base validation and update RPCs
+        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/08_3_P0.sql
+
+      - name: Install 08.4 level progression
+        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/08_4_level_progression.sql
+
+      - name: Install final 08.4.2 Warlock character lock
+        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/08_4_2_warlock_lock.sql
+
+      - name: Install A16 inventory V3
+        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/A16_inventory_v3.sql
+
+      - name: Install GM_UPDATE_V4 core
+        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/gm_update_v4_core.sql
+
+      - name: Install A16.32 narrative wrapper
+        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/A16_32_narrative_wrapper.sql
+
+      - name: Install A16.34.7 memory shadow evidence
+        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/A16_34_7_memory_shadow.sql
+
+      - name: Seed synthetic room and two characters
+        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/fixture_seed.sql
+
+      - name: Run real PostgreSQL V3/V4 transaction acceptance
+        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/acceptance.sql
+
+      - name: Verify installed V4 acceptance contracts
+        run: |
+          psql -v ON_ERROR_STOP=1 -X -c "
+            SELECT
+              to_regprocedure('public.dnd_apply_gm_update_v4(text,text,text,jsonb,text)') IS NOT NULL AS v4_apply_installed,
+              to_regprocedure('public.dnd_save_character_v4(text,text,uuid,jsonb)') IS NOT NULL AS v4_character_save_installed,
+              to_regprocedure('public.dnd_record_memory_shadow_v1(text,text,uuid,integer,integer,uuid,bigint,jsonb,jsonb,jsonb,jsonb,jsonb,text)') IS NOT NULL AS shadow_preview_installed;
+          "

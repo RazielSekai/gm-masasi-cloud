@@ -1,0 +1,395 @@
+-- Real PostgreSQL acceptance for V3/V4 + A16.32 + A16.34.7.
+-- This file is run only against an ephemeral PostgreSQL 17 CI service.
+DO $accept$
+DECLARE
+  v_room_id uuid := '10000000-0000-4000-8000-000000000001';
+  v_player_one uuid := '20000000-0000-4000-8000-000000000001';
+  v_player_two uuid := '20000000-0000-4000-8000-000000000002';
+  v_memory_before jsonb;
+  v_memory_after jsonb;
+  v_memory_diff jsonb;
+  v_events jsonb;
+  v_batch jsonb;
+  v_batch_id uuid;
+  v_through bigint;
+  v_shadow jsonb;
+  v_update jsonb;
+  v_result jsonb;
+  v_replay jsonb;
+  v_gp bigint;
+  v_items integer;
+  v_count integer;
+  v_caught boolean;
+  v_receipt_status text;
+  v_last_seq bigint;
+  v_batch_consumed timestamptz;
+  v_revision text;
+  v_character jsonb;
+  v_turn_no integer;
+  v_reply text := 'The campaign fixture updated the synthetic campaign summary.';
+  v_reply_two text := 'The campaign fixture retry update is prepared for the isolated test.';
+  v_request_one uuid := '30000000-0000-4000-8000-000000000001';
+  v_request_two uuid := '30000000-0000-4000-8000-000000000002';
+BEGIN
+  IF to_regprocedure('public.dnd_apply_gm_update_v4(text,text,text,jsonb,text)') IS NULL
+     OR to_regprocedure('public.dnd_save_character_v4(text,text,uuid,jsonb)') IS NULL
+     OR to_regprocedure('public.dnd_record_memory_shadow_v1(text,text,uuid,integer,integer,uuid,bigint,jsonb,jsonb,jsonb,jsonb,jsonb,text)') IS NULL THEN
+    RAISE EXCEPTION 'V4_ACCEPTANCE_MIGRATIONS_MISSING';
+  END IF;
+
+  IF has_function_privilege('anon','public.dnd_save_character_v3(text,text,uuid,jsonb)','EXECUTE')
+     OR has_function_privilege('authenticated','public.dnd_save_character_v3(text,text,uuid,jsonb)','EXECUTE') THEN
+    RAISE EXCEPTION 'V4_LEGACY_CHARACTER_SAVE_STILL_EXECUTABLE';
+  END IF;
+
+  SELECT gm_memory INTO v_memory_before
+    FROM public.dnd_rooms WHERE id=v_room_id;
+  IF v_memory_before IS NULL OR v_memory_before->>'revision'<>'0' THEN
+    RAISE EXCEPTION 'V4_FIXTURE_INITIAL_MEMORY_INVALID';
+  END IF;
+
+  v_memory_after := v_memory_before || jsonb_build_object(
+    'revision',1,
+    'campaign','Synthetic campaign summary updated by V4 acceptance.'
+  );
+  v_memory_diff := jsonb_build_object(
+    'version',1,
+    'operations',jsonb_build_array(jsonb_build_object(
+      'operation_id',1,
+      'collection','campaign',
+      'subject_key','campaign',
+      'change','updated'
+    ))
+  );
+  v_events := jsonb_build_array(jsonb_build_object(
+    'operation_id',1,
+    'event_kind','campaign',
+    'collection','campaign',
+    'subject_key','campaign',
+    'change_type','updated',
+    'label','Synthetic campaign',
+    'claim','Campaign summary updated for the isolated V4 fixture.',
+    'basis','gm_narrative',
+    'proof_present',true,
+    'source_excerpt','campaign fixture updated'
+  ));
+
+  v_batch := public.dnd_get_gm_inventory_delta_v4('GME2E01','fixture-gm-key-not-a-secret',true);
+  v_batch_id := (v_batch->>'batch_id')::uuid;
+  v_through := (v_batch->>'through_seq')::bigint;
+  IF v_batch_id IS NULL OR v_through IS NULL THEN RAISE EXCEPTION 'V4_INITIAL_INVENTORY_BATCH_MISSING'; END IF;
+
+  v_shadow := public.dnd_record_memory_shadow_v1(
+    'GME2E01','fixture-gm-key-not-a-secret',v_request_one,1,0,
+    v_batch_id,v_through,v_memory_before,v_memory_after,v_memory_diff,'{}'::jsonb,v_events,v_reply
+  );
+  IF coalesce((v_shadow->>'saved')::boolean,false) IS NOT TRUE
+     OR v_shadow->>'status'<>'previewed' THEN
+    RAISE EXCEPTION 'V4_MEMORY_SHADOW_PREVIEW_FAILED: %',v_shadow;
+  END IF;
+
+  v_update := jsonb_build_object(
+    'protocol','GM_UPDATE_V4',
+    'schema_version',1,
+    'request_id',v_request_one,
+    'turn',1,
+    'base_revision',0,
+    'inventory_batch_id',v_batch_id,
+    'inventory_events_through_seq',v_through,
+    'narrative',v_reply,
+    'memory',v_memory_after,
+    'updates',jsonb_build_array(
+      jsonb_build_object('player_id',v_player_one,'xp_delta',0,'hp_delta',0),
+      jsonb_build_object('player_id',v_player_two,'xp_delta',0,'hp_delta',0)
+    ),
+    'inventory_ops',jsonb_build_array(jsonb_build_object(
+      'op_id','fixture-item-op-001',
+      'player_id',v_player_one,
+      'action','add',
+      'item_id','custom:fixture-sword',
+      'name','Fixture Sword',
+      'quantity',1,
+      'item_snapshot','{}'::jsonb
+    )),
+    'currency_ops',jsonb_build_array(jsonb_build_object(
+      'op_id','fixture-currency-op-001',
+      'player_id',v_player_one,
+      'action','credit',
+      'reason_code','quest_reward',
+      'coins',jsonb_build_object('gp',25)
+    )),
+    'character_ops','[]'::jsonb,
+    'spell_ops','[]'::jsonb,
+    'engine_events',jsonb_build_object('combat','[]'::jsonb,'map','[]'::jsonb),
+    'atlas_updates','[]'::jsonb,
+    'journal_updates','[]'::jsonb
+  );
+
+  v_result := public.dnd_apply_gm_update_v4(
+    'GME2E01','fixture-gm-key-not-a-secret',v_reply,v_update,
+    'Synthetic world state after first V4 acceptance.'
+  );
+  IF v_result->>'mechanical_status'<>'applied' OR v_result->>'narrative_status'<>'not_provided' THEN
+    RAISE EXCEPTION 'V4_FIRST_APPLY_STATUS_INVALID: %',v_result;
+  END IF;
+
+  SELECT (character #>> '{inventoryState,currency,gp}')::bigint,
+         jsonb_array_length(character #> '{inventoryState,items}')
+    INTO v_gp,v_items
+    FROM public.dnd_players WHERE id=v_player_one;
+  IF v_gp<>30 OR v_items<>1 THEN RAISE EXCEPTION 'V4_ITEM_OR_CURRENCY_RESULT_INVALID'; END IF;
+
+  SELECT count(*) INTO v_count FROM public.dnd_inventory_op_receipts
+   WHERE room_id=v_room_id AND op_id='fixture-item-op-001';
+  IF v_count<>1 THEN RAISE EXCEPTION 'V4_INVENTORY_OPERATION_RECEIPT_INVALID'; END IF;
+  SELECT count(*) INTO v_count FROM public.dnd_currency_ledger
+   WHERE room_id=v_room_id AND op_id='fixture-currency-op-001';
+  IF v_count<>1 THEN RAISE EXCEPTION 'V4_CURRENCY_LEDGER_INVALID'; END IF;
+  SELECT count(*) INTO v_count FROM public.dnd_gm_update_v4_receipts
+   WHERE room_id=v_room_id AND request_id=v_request_one AND mechanical_payload IS NOT NULL;
+  IF v_count<>1 THEN RAISE EXCEPTION 'V4_MECHANICAL_RECEIPT_INVALID'; END IF;
+  SELECT status INTO v_receipt_status FROM public.dnd_memory_shadow_runs
+   WHERE room_id=v_room_id AND request_id=v_request_one;
+  IF v_receipt_status<>'applied' THEN RAISE EXCEPTION 'V4_SHADOW_NOT_MARKED_APPLIED'; END IF;
+  SELECT proof_status INTO v_receipt_status FROM public.dnd_memory_evidence_events
+   WHERE room_id=v_room_id AND operation_id=1;
+  IF v_receipt_status<>'gm_authored' THEN RAISE EXCEPTION 'V4_GM_NARRATIVE_PROOF_STATUS_INVALID'; END IF;
+
+  -- Player character save path cannot alter the server-owned currency ledger balance.
+  SELECT character INTO v_character FROM public.dnd_players WHERE id=v_player_one;
+  v_character:=jsonb_set(v_character,'{inventoryState,currency,gp}',to_jsonb(999::bigint),true);
+  v_caught:=false;
+  BEGIN
+    PERFORM public.dnd_save_character_v4(
+      'GME2E01','fixture-invite-key-not-a-secret',v_player_one,v_character
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_caught:=true;
+  END;
+  IF NOT v_caught THEN RAISE EXCEPTION 'V4_PLAYER_CHARACTER_SAVE_CHANGED_CURRENCY'; END IF;
+  SELECT (character #>> '{inventoryState,currency,gp}')::bigint
+    INTO v_gp FROM public.dnd_players WHERE id=v_player_one;
+  IF v_gp<>30 THEN RAISE EXCEPTION 'V4_PLAYER_CURRENCY_TAMPER_CHANGED_BALANCE'; END IF;
+
+  SELECT last_seq INTO v_last_seq FROM public.dnd_gm_inventory_cursors WHERE room_id=v_room_id;
+  SELECT consumed_at INTO v_batch_consumed FROM public.dnd_gm_inventory_batches WHERE batch_id=v_batch_id;
+  IF v_last_seq<>v_through OR v_batch_consumed IS NULL THEN RAISE EXCEPTION 'V4_INVENTORY_BATCH_NOT_CONSUMED'; END IF;
+
+  -- Same request + same payload must replay without reapplying money or items.
+  v_replay := public.dnd_apply_gm_update_v4(
+    'GME2E01','fixture-gm-key-not-a-secret',v_reply,v_update,
+    'Synthetic world state after first V4 acceptance.'
+  );
+  IF v_replay->>'mechanical_status'<>'replayed' OR coalesce((v_replay->>'idempotent_replay')::boolean,false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'V4_IDEMPOTENT_REPLAY_FAILED: %',v_replay;
+  END IF;
+  SELECT (character #>> '{inventoryState,currency,gp}')::bigint,
+         jsonb_array_length(character #> '{inventoryState,items}')
+    INTO v_gp,v_items FROM public.dnd_players WHERE id=v_player_one;
+  SELECT count(*) INTO v_count FROM public.dnd_currency_ledger
+   WHERE room_id=v_room_id AND op_id='fixture-currency-op-001';
+  IF v_gp<>30 OR v_items<>1 OR v_count<>1 THEN RAISE EXCEPTION 'V4_REPLAY_DUPLICATED_SIDE_EFFECT'; END IF;
+
+  -- Reusing an applied request_id with a different body must be rejected.
+  v_caught := false;
+  BEGIN
+    PERFORM public.dnd_apply_gm_update_v4(
+      'GME2E01','fixture-gm-key-not-a-secret',v_reply,
+      v_update || jsonb_build_object('narrative','Different payload under the same request id.'),
+      'Synthetic world state after first V4 acceptance.'
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_caught := true;
+  END;
+  IF NOT v_caught THEN RAISE EXCEPTION 'V4_REQUEST_ID_DIGEST_CONFLICT_NOT_REJECTED'; END IF;
+  SELECT count(*) INTO v_count FROM public.dnd_currency_ledger
+   WHERE room_id=v_room_id AND op_id='fixture-currency-op-001';
+  IF v_count<>1 THEN RAISE EXCEPTION 'V4_DIGEST_CONFLICT_CHANGED_LEDGER'; END IF;
+
+  -- Prepare a second preview, then force insufficient balance after the V3 memory write.
+  SELECT gm_memory INTO v_memory_before FROM public.dnd_rooms WHERE id=v_room_id;
+  v_memory_after := v_memory_before || jsonb_build_object(
+    'revision',2,
+    'campaign','Synthetic campaign summary prepared for atomic rollback test.'
+  );
+  v_memory_diff := jsonb_build_object(
+    'version',1,
+    'operations',jsonb_build_array(jsonb_build_object(
+      'operation_id',2,'collection','campaign','subject_key','campaign','change','updated'
+    ))
+  );
+  v_events := jsonb_build_array(jsonb_build_object(
+    'operation_id',2,'event_kind','campaign','collection','campaign',
+    'subject_key','campaign','change_type','updated',
+    'label','Rollback campaign',
+    'claim','Campaign summary prepared for atomic rollback test.',
+    'basis','gm_narrative','proof_present',true,
+    'source_excerpt','campaign fixture retry'
+  ));
+  v_batch := public.dnd_get_gm_inventory_delta_v4('GME2E01','fixture-gm-key-not-a-secret',false);
+  v_batch_id := (v_batch->>'batch_id')::uuid;
+  v_through := (v_batch->>'through_seq')::bigint;
+  v_shadow := public.dnd_record_memory_shadow_v1(
+    'GME2E01','fixture-gm-key-not-a-secret',v_request_two,2,1,
+    v_batch_id,v_through,v_memory_before,v_memory_after,v_memory_diff,'{}'::jsonb,v_events,v_reply_two
+  );
+  IF coalesce((v_shadow->>'saved')::boolean,false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'V4_SECOND_SHADOW_PREVIEW_FAILED';
+  END IF;
+
+  v_update := jsonb_build_object(
+    'protocol','GM_UPDATE_V4','schema_version',1,
+    'request_id',v_request_two,'turn',2,'base_revision',1,
+    'inventory_batch_id',v_batch_id,'inventory_events_through_seq',v_through,
+    'narrative',v_reply_two,'memory',v_memory_after,
+    'updates',jsonb_build_array(
+      jsonb_build_object('player_id',v_player_one,'xp_delta',0,'hp_delta',0),
+      jsonb_build_object('player_id',v_player_two,'xp_delta',0,'hp_delta',0)
+    ),
+    'inventory_ops','[]'::jsonb,
+    'currency_ops',jsonb_build_array(jsonb_build_object(
+      'op_id','fixture-currency-op-insufficient',
+      'player_id',v_player_one,'action','debit','reason_code','fine',
+      'coins',jsonb_build_object('gp',999)
+    )),
+    'character_ops','[]'::jsonb,'spell_ops','[]'::jsonb,
+    'engine_events',jsonb_build_object('combat','[]'::jsonb,'map','[]'::jsonb),
+    'atlas_updates','[]'::jsonb,'journal_updates','[]'::jsonb
+  );
+
+  v_caught := false;
+  BEGIN
+    PERFORM public.dnd_apply_gm_update_v4(
+      'GME2E01','fixture-gm-key-not-a-secret',v_reply_two,v_update,
+      'Synthetic world state for rollback test.'
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_caught := true;
+  END;
+  IF NOT v_caught THEN RAISE EXCEPTION 'V4_INSUFFICIENT_BALANCE_NOT_REJECTED'; END IF;
+
+  SELECT gm_memory->>'revision',turn_no
+    INTO v_revision,v_turn_no
+    FROM public.dnd_rooms WHERE id=v_room_id;
+  IF v_revision<>'1' OR v_turn_no<>2 THEN
+    RAISE EXCEPTION 'V4_FAILED_CURRENCY_OPERATION_DID_NOT_ROLL_BACK_MEMORY_OR_TURN';
+  END IF;
+  SELECT (character #>> '{inventoryState,currency,gp}')::bigint
+    INTO v_gp FROM public.dnd_players WHERE id=v_player_one;
+  IF v_gp<>30 THEN RAISE EXCEPTION 'V4_FAILED_CURRENCY_OPERATION_CHANGED_BALANCE'; END IF;
+  SELECT count(*) INTO v_count FROM public.dnd_currency_ledger
+   WHERE room_id=v_room_id AND op_id='fixture-currency-op-insufficient';
+  IF v_count<>0 THEN RAISE EXCEPTION 'V4_FAILED_CURRENCY_OPERATION_WROTE_LEDGER'; END IF;
+  IF EXISTS(SELECT 1 FROM public.dnd_gm_update_v4_receipts WHERE room_id=v_room_id AND request_id=v_request_two) THEN
+    RAISE EXCEPTION 'V4_FAILED_CURRENCY_OPERATION_WROTE_RECEIPT';
+  END IF;
+  SELECT consumed_at INTO v_batch_consumed FROM public.dnd_gm_inventory_batches WHERE batch_id=v_batch_id;
+  IF v_batch_consumed IS NOT NULL THEN RAISE EXCEPTION 'V4_FAILED_CURRENCY_OPERATION_CONSUMED_BATCH'; END IF;
+  SELECT status INTO v_receipt_status FROM public.dnd_memory_shadow_runs
+   WHERE room_id=v_room_id AND request_id=v_request_two;
+  IF v_receipt_status<>'previewed' THEN RAISE EXCEPTION 'V4_FAILED_APPLY_CHANGED_SHADOW_PREVIEW'; END IF;
+
+  -- A failed transaction committed nothing; the same request can safely be corrected and retried.
+  v_update := v_update || jsonb_build_object(
+    'currency_ops',jsonb_build_array(jsonb_build_object(
+      'op_id','fixture-currency-op-002',
+      'player_id',v_player_two,'action','credit','reason_code','quest_reward',
+      'coins',jsonb_build_object('gp',5)
+    ))
+  );
+  v_result := public.dnd_apply_gm_update_v4(
+    'GME2E01','fixture-gm-key-not-a-secret',v_reply_two,v_update,
+    'Synthetic world state after retry.'
+  );
+  IF v_result->>'mechanical_status'<>'applied' THEN RAISE EXCEPTION 'V4_CORRECTED_RETRY_NOT_APPLIED: %',v_result; END IF;
+
+  SELECT (character #>> '{inventoryState,currency,gp}')::bigint
+    INTO v_gp FROM public.dnd_players WHERE id=v_player_two;
+  IF v_gp<>5 THEN RAISE EXCEPTION 'V4_SECOND_PLAYER_CURRENCY_ISOLATION_FAILED'; END IF;
+
+  v_replay := public.dnd_apply_gm_update_v4(
+    'GME2E01','fixture-gm-key-not-a-secret',v_reply_two,v_update,
+    'Synthetic world state after retry.'
+  );
+  IF v_replay->>'mechanical_status'<>'replayed' THEN RAISE EXCEPTION 'V4_SECOND_IDEMPOTENT_REPLAY_FAILED'; END IF;
+  SELECT count(*) INTO v_count FROM public.dnd_currency_ledger
+   WHERE room_id=v_room_id AND op_id IN ('fixture-currency-op-001','fixture-currency-op-002');
+  IF v_count<>2 THEN RAISE EXCEPTION 'V4_SECOND_REPLAY_DUPLICATED_LEDGER'; END IF;
+
+  -- Stale memory revisions are rejected before any state mutation.
+  v_caught := false;
+  BEGIN
+    PERFORM public.dnd_apply_gm_update_v4(
+      'GME2E01','fixture-gm-key-not-a-secret',v_reply_two,
+      v_update || jsonb_build_object(
+        'request_id','30000000-0000-4000-8000-000000000003',
+        'turn',3,
+        'base_revision',0
+      ),
+      'Synthetic world state after retry.'
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_caught := true;
+  END;
+  IF NOT v_caught THEN RAISE EXCEPTION 'V4_STALE_REVISION_NOT_REJECTED'; END IF;
+
+  IF (SELECT count(*) FROM public.dnd_gm_update_v4_receipts WHERE room_id=v_room_id)<>2 THEN
+    RAISE EXCEPTION 'V4_RECEIPT_COUNT_INVALID';
+  END IF;
+  IF (SELECT count(*) FROM public.dnd_memory_shadow_runs WHERE room_id=v_room_id AND status='applied')<>2 THEN
+    RAISE EXCEPTION 'V4_APPLIED_SHADOW_COUNT_INVALID';
+  END IF;
+
+  -- A V4 write without a matching A16.34.7 preview must fail closed and roll back.
+  SELECT gm_memory INTO v_memory_before FROM public.dnd_rooms WHERE id=v_room_id;
+  v_memory_after:=v_memory_before || jsonb_build_object(
+    'revision',3,
+    'campaign','Synthetic campaign summary must not apply without shadow proof.'
+  );
+  v_batch:=public.dnd_get_gm_inventory_delta_v4('GME2E01','fixture-gm-key-not-a-secret',false);
+  v_batch_id:=(v_batch->>'batch_id')::uuid;
+  v_through:=(v_batch->>'through_seq')::bigint;
+  v_update:=jsonb_build_object(
+    'protocol','GM_UPDATE_V4','schema_version',1,
+    'request_id','30000000-0000-4000-8000-000000000004',
+    'turn',3,'base_revision',2,
+    'inventory_batch_id',v_batch_id,'inventory_events_through_seq',v_through,
+    'narrative','Unpreviewed V4 update must be rejected.',
+    'memory',v_memory_after,
+    'updates',jsonb_build_array(
+      jsonb_build_object('player_id',v_player_one,'xp_delta',0,'hp_delta',0),
+      jsonb_build_object('player_id',v_player_two,'xp_delta',0,'hp_delta',0)
+    ),
+    'inventory_ops','[]'::jsonb,'currency_ops','[]'::jsonb,
+    'character_ops','[]'::jsonb,'spell_ops','[]'::jsonb,
+    'engine_events',jsonb_build_object('combat','[]'::jsonb,'map','[]'::jsonb),
+    'atlas_updates','[]'::jsonb,'journal_updates','[]'::jsonb
+  );
+  v_caught:=false;
+  BEGIN
+    PERFORM public.dnd_apply_gm_update_v4(
+      'GME2E01','fixture-gm-key-not-a-secret',
+      'Unpreviewed V4 update must be rejected.',v_update,
+      'Synthetic world state for missing-shadow test.'
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_caught:=true;
+  END;
+  IF NOT v_caught THEN RAISE EXCEPTION 'V4_WRITE_WITHOUT_SHADOW_PREVIEW_WAS_ACCEPTED'; END IF;
+  SELECT gm_memory->>'revision',turn_no
+    INTO v_revision,v_turn_no
+    FROM public.dnd_rooms WHERE id=v_room_id;
+  IF v_revision<>'2' OR v_turn_no<>3 THEN
+    RAISE EXCEPTION 'V4_MISSING_SHADOW_DID_NOT_ROLL_BACK_MEMORY_OR_TURN';
+  END IF;
+  IF EXISTS(
+    SELECT 1 FROM public.dnd_gm_update_v4_receipts
+    WHERE room_id=v_room_id AND request_id='30000000-0000-4000-8000-000000000004'
+  ) THEN RAISE EXCEPTION 'V4_MISSING_SHADOW_WROTE_RECEIPT'; END IF;
+  SELECT consumed_at INTO v_batch_consumed FROM public.dnd_gm_inventory_batches WHERE batch_id=v_batch_id;
+  IF v_batch_consumed IS NOT NULL THEN RAISE EXCEPTION 'V4_MISSING_SHADOW_CONSUMED_BATCH'; END IF;
+
+  RAISE NOTICE 'PASS: V3/V4 real PostgreSQL apply, shadow proof required, player currency tamper blocked, inventory/currency ledger, idempotent replay, digest conflict, atomic rollback and stale revision.';
+
+END
+$accept$;

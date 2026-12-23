@@ -1,0 +1,546 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHandler } from "./handler.ts";
+
+const userId = "12345678-1234-4234-8234-123456789abc";
+const userJwt = "Bearer aaa.bbb.ccc";
+const geminiKey = "TEST_GEMINI_SECRET";
+const gmKey = "ROOM_GM_SECRET";
+const response = (body, status = 200) => new Response(JSON.stringify(body), { status });
+
+function fixtureGateway() {
+  return {
+    protocol: "GM_CONTEXT_V1",
+    schema_version: 1,
+    request_id: "12345678-1234-4234-8234-123456789abd",
+    bundle: { scene: "Külkapanı Hanı", quests: [{ id: "quest-1", title: "Kuzey izi" }] },
+    bundle_parts: [],
+    manifest: { included: ["scene", "quests"], excluded: [] },
+    warnings: [],
+    tool_execution: [{ name: "get_gm_memory", status: "ok", count: 2 }],
+    metrics: { duration_ms: 4 },
+  };
+}
+
+function setup({ interactionsReplies = [], gateway = fixtureGateway(), auth = response({ id: userId, is_anonymous: false }), env = {} } = {}) {
+  const calls = [];
+  const handler = createHandler({
+    env: name => ({
+      SUPABASE_URL: "https://test.supabase.co",
+      SUPABASE_ANON_KEY: "TEST_PUBLISHABLE",
+      GEMINI_API_KEY: geminiKey,
+      GEMINI_MODEL: "gemini-3.1-flash-lite",
+      GM_NARRATOR_TEST_USER_IDS: userId,
+      GM_CONTEXT_ALLOWED_ORIGINS: "https://example.test",
+      ...env,
+    })[name],
+    uuid: () => "12345678-1234-4234-8234-123456789abe",
+    timeoutMs: 100,
+    fetch: async (url, init = {}) => {
+      calls.push({ url: String(url), init });
+      if (String(url).includes("/auth/v1/user")) return auth;
+      if (String(url).includes("/functions/v1/gm-context")) return response(gateway);
+      if (String(url).includes("generativelanguage.googleapis.com/v1beta/interactions")) {
+        assert.equal(init.headers["x-goog-api-key"], geminiKey);
+        assert.equal(String(init.body).includes(geminiKey), false);
+        const next = interactionsReplies.shift();
+        if (!next) throw new Error("missing_interaction_fixture");
+        return next instanceof Response ? next : response(next);
+      }
+      throw new Error("unexpected_fetch_target");
+    },
+  });
+  return { handler, calls };
+}
+
+function req({ body, origin, token = userJwt, method = "POST", headers = {} } = {}) {
+  return new Request("https://test.supabase.co/functions/v1/gm-orchestrator", {
+    method,
+    headers: {
+      "content-type": "application/json",
+      ...(token ? { authorization: token } : {}),
+      ...(origin ? { origin } : {}),
+      ...headers,
+    },
+    ...(method === "POST" ? { body: JSON.stringify(body ?? {
+      protocol: "GM_ORCHESTRATOR_V1",
+      schema_version: 1,
+      room_code: "TESTROOM",
+      gm_key: gmKey,
+      user_message: "Arven'in bakır jetonuyla ilgili geçmişte ne olmuştu?",
+    }) } : {}),
+  });
+}
+
+test("Interactions API function-call round trip returns real-shaped archive result before final narration", async () => {
+  const { handler, calls } = setup({
+    interactionsReplies: [
+      {
+        status: "requires_action",
+        steps: [
+          { type: "user_input", content: [{ type: "text", text: "test prompt" }] },
+          { type: "thought", signature: "OPAQUE_THOUGHT_SIGNATURE" },
+          { type: "function_call", id: "call-story-1", name: "search_story_archive", arguments: { query: "Arven bakır jeton", limit: 4 }, status: "waiting" },
+        ],
+        usage: { total_input_tokens: 100, total_output_tokens: 8, total_thought_tokens: 4, total_tokens: 112 },
+      },
+      {
+        status: "completed",
+        steps: [
+          { type: "function_result", call_id: "call-story-1", name: "search_story_archive", result: [{ type: "text", text: "{\"ok\":true}" }] },
+          { type: "model_output", status: "done", content: [{ type: "text", text: "Arşivdeki kayda göre Arven'in jetonu kuzey kervanıyla bağlantılı." }] },
+        ],
+        usage: { total_input_tokens: 120, total_output_tokens: 20, total_thought_tokens: 6, total_tokens: 146 },
+      },
+    ],
+  });
+  const result = await handler(req());
+  const body = await result.json();
+  assert.equal(result.status, 200);
+  assert.equal(body.ok, true);
+  assert.equal(body.function_calls, 1);
+  assert.equal(body.provider_state, "stateless");
+  assert.deepEqual(body.usage, { input_tokens: 220, output_tokens: 28, thought_tokens: 10, total_tokens: 258 });
+  assert.match(body.text, /kuzey kervanıyla/);
+
+  const gatewayCalls = calls.filter(x => x.url.includes("/functions/v1/gm-context"));
+  assert.equal(gatewayCalls.length, 2);
+  const initialGatewayBody = JSON.parse(gatewayCalls[0].init.body);
+  assert.equal(initialGatewayBody.gm_key, gmKey);
+  assert.equal(initialGatewayBody.tool_calls, undefined);
+  const searchGatewayBody = JSON.parse(gatewayCalls[1].init.body);
+  assert.equal(searchGatewayBody.tool_calls[0].name, "search_story_archive");
+  assert.equal(searchGatewayBody.tool_calls[0].arguments.query, "Arven bakır jeton");
+
+  const interactionCalls = calls.filter(x => x.url.includes("/v1beta/interactions"));
+  assert.equal(interactionCalls.length, 2);
+  const first = JSON.parse(interactionCalls[0].init.body);
+  assert.equal(first.model, "gemini-3.1-flash-lite");
+  assert.equal(first.store, false);
+  assert.match(first.system_instruction, /D&D 5e 2014/);
+  assert.equal(first.tools.length, 4);
+  assert.ok(first.tools.every(item => item.type === "function" && item.parameters && item.parametersJsonSchema === undefined));
+  assert.equal(first.tools.find(item => item.name === "search_story_archive").parameters.additionalProperties, false);
+  assert.equal(JSON.stringify(first).includes(gmKey), false);
+
+  const second = JSON.parse(interactionCalls[1].init.body);
+  assert.equal(second.store, false);
+  assert.equal(second.previous_interaction_id, undefined);
+  assert.deepEqual(second.input[0], {
+    type: "user_input",
+    content: [{ type: "text", text: second.input[0].content[0].text }],
+  });
+  assert.deepEqual(second.input[1], {
+    type: "thought",
+    signature: "OPAQUE_THOUGHT_SIGNATURE",
+  });
+  assert.equal(second.input[2].type, "function_call");
+  assert.equal(second.input[2].id, "call-story-1");
+  assert.equal(second.input[3].type, "function_result");
+  assert.equal(second.input[3].call_id, "call-story-1");
+  assert.equal(second.input[3].name, "search_story_archive");
+  const returned = JSON.parse(second.input[3].result[0].text);
+  assert.deepEqual(returned.result.bundle, {
+    scene: "Külkapanı Hanı",
+    quests: [{ id: "quest-1", title: "Kuzey izi" }],
+  });
+  assert.equal(JSON.stringify(body).includes(gmKey), false);
+});
+
+test("private NPC planner sees GM-only context while player narrator and tool results receive only validated observable cues", async () => {
+  const privateMarker = "INTERNAL_NPC_AGENDA_CANARY_MUST_NOT_REACH_PLAYER_NARRATOR";
+  const base = fixtureGateway();
+  const gateway = {
+    ...base,
+    bundle: {
+      ...base.bundle,
+      active_state: { scene: "Deneme Geçidi" },
+      narrative_context: {
+        session: { tension: 10 },
+        npc_context: [{
+          npc_id: "npc:deneme-kervancisi",
+          name: "Deneme Kervancısı",
+          private_agenda: privateMarker,
+          known_fact_refs: ["GM_PRIVATE_KNOWN_FACT"],
+          unaware_fact_refs: ["GM_PRIVATE_UNAWARE_FACT"],
+          current_state: { status: "active", location: "Deneme Geçidi", in_scene: true },
+          relationships: [{ display_name: "Test Oyuncusu", trust: 5, romance: 0, jealousy: 0 }],
+        }],
+      },
+    },
+    warnings: [
+      "private_character_field_excluded:PRIVATE_APPEARANCE_FIELD_CANARY",
+      "unknown_memory_field_not_projected:PRIVATE_UNKNOWN_FIELD_CANARY",
+      "get_npc_context_readonly:PRIVATE_RPC_ERROR_CANARY",
+      "additional-warning:PRIVATE_WARNING_TEXT_CANARY",
+    ],
+    manifest: {
+      warnings: [
+        "private_character_field_excluded:PRIVATE_APPEARANCE_FIELD_CANARY",
+        "unknown_memory_field_not_projected:PRIVATE_UNKNOWN_FIELD_CANARY",
+        "get_npc_context_readonly:PRIVATE_RPC_ERROR_CANARY",
+        "additional-warning:PRIVATE_WARNING_TEXT_CANARY",
+      ],
+      included: [
+        { source_id: "scene:active", kind: "scene" },
+        { source_id: "narrative_npc:npc:deneme-kervancisi", kind: "npc_context" },
+      ],
+      excluded: [],
+      source_coverage: { active_gm_memory: "loaded", narrative_private_context: "loaded" },
+    },
+    tool_execution: [
+      { name: "get_gm_memory", status: "ok", count: 11 },
+      { name: "get_npc_context_readonly", status: "ok", count: 1 },
+    ],
+  };
+  const plannerJson = JSON.stringify({
+    npc_actions: [{
+      npc_id: "npc:deneme-kervancisi",
+      behavior: "change_subject",
+      manner: "guarded",
+    }],
+  });
+  const { handler, calls } = setup({
+    gateway,
+    interactionsReplies: [
+      {
+        status: "completed",
+        steps: [{ type: "model_output", content: [{ type: "text", text: plannerJson }] }],
+        usage: { total_input_tokens: 30, total_output_tokens: 10, total_thought_tokens: 3, total_tokens: 43 },
+      },
+      {
+        status: "requires_action",
+        steps: [{
+          type: "function_call",
+          id: "call-private-npc",
+          name: "get_npc_context",
+          arguments: { npc_ids: ["npc:deneme-kervancisi"] },
+        }],
+        usage: { total_input_tokens: 100, total_output_tokens: 12, total_tokens: 112 },
+      },
+      {
+        status: "completed",
+        steps: [
+          {
+            type: "function_result",
+            call_id: "call-private-npc",
+            name: "get_npc_context",
+            result: [{ type: "text", text: JSON.stringify({ ok: true }) }],
+          },
+          {
+            type: "model_output",
+            content: [{ type: "text", text: "Deneme Kervancısı temkinli bir tavırla konuyu başka yöne çeker." }],
+          },
+        ],
+        usage: { total_input_tokens: 150, total_output_tokens: 30, total_tokens: 180 },
+      },
+    ],
+  });
+
+  const response = await handler(req());
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.ok, true);
+  assert.equal(body.function_calls, 1);
+  assert.deepEqual(body.usage, { input_tokens: 280, output_tokens: 52, thought_tokens: 3, total_tokens: 335 });
+  assert.doesNotMatch(body.text, /INTERNAL_NPC_AGENDA|GM_PRIVATE_KNOWN_FACT|GM_PRIVATE_UNAWARE_FACT/);
+  assert.equal(JSON.stringify(body.context.manifest).includes("narrative_npc:"), false);
+  assert.equal(JSON.stringify(body.context.manifest).includes("narrative_private_context"), false);
+  assert.equal(body.context.tool_execution.some(item => item.name === "get_npc_context_readonly"), false);
+  assert.doesNotMatch(JSON.stringify(body.context), /INTERNAL_NPC_AGENDA|GM_PRIVATE_KNOWN_FACT|GM_PRIVATE_UNAWARE_FACT/);
+  assert.doesNotMatch(JSON.stringify(body.context.warnings), /PRIVATE_APPEARANCE_FIELD_CANARY|PRIVATE_UNKNOWN_FIELD_CANARY|PRIVATE_RPC_ERROR_CANARY|PRIVATE_WARNING_TEXT_CANARY/);
+  assert.doesNotMatch(JSON.stringify(body.context.manifest.warnings), /PRIVATE_APPEARANCE_FIELD_CANARY|PRIVATE_UNKNOWN_FIELD_CANARY|PRIVATE_RPC_ERROR_CANARY|PRIVATE_WARNING_TEXT_CANARY/);
+  assert.ok(body.context.manifest.warnings.includes("private_character_data_excluded"));
+  assert.ok(body.context.warnings.includes("private_character_data_excluded"));
+  assert.ok(body.context.warnings.includes("unknown_memory_field_not_projected"));
+  assert.ok(body.context.warnings.includes("npc_context_unavailable"));
+  assert.ok(body.context.warnings.includes("additional_context_warning"));
+
+  const interactions = calls.filter(call => call.url.includes("/v1beta/interactions"));
+  assert.equal(interactions.length, 3);
+
+  const plannerRequest = JSON.parse(interactions[0].init.body);
+  assert.equal(plannerRequest.store, false);
+  assert.equal(plannerRequest.tools, undefined);
+  assert.equal(plannerRequest.response_format[0].mime_type, "application/json");
+  assert.equal(JSON.stringify(plannerRequest.input).includes(privateMarker), true);
+  assert.equal(JSON.stringify(plannerRequest.input).includes("GM_PRIVATE_KNOWN_FACT"), true);
+
+  const playerFirst = JSON.parse(interactions[1].init.body);
+  const playerFirstInput = JSON.stringify(playerFirst.input);
+  assert.equal(playerFirst.response_format, undefined);
+  assert.equal(playerFirst.tools.length, 4);
+  assert.equal(playerFirstInput.includes(privateMarker), false);
+  assert.equal(playerFirstInput.includes("GM_PRIVATE_KNOWN_FACT"), false);
+  assert.equal(playerFirstInput.includes("GM_PRIVATE_UNAWARE_FACT"), false);
+  assert.equal(playerFirstInput.includes("narrative_private_context"), false);
+  assert.equal(playerFirstInput.includes("narrative_npc:"), false);
+  assert.equal(playerFirstInput.includes("get_npc_context_readonly"), false);
+  assert.doesNotMatch(playerFirstInput, /PRIVATE_APPEARANCE_FIELD_CANARY|PRIVATE_UNKNOWN_FIELD_CANARY|PRIVATE_RPC_ERROR_CANARY|PRIVATE_WARNING_TEXT_CANARY/);
+  assert.match(playerFirstInput, /private_character_data_excluded/);
+  assert.match(playerFirstInput, /additional_context_warning/);
+  assert.match(playerFirstInput, /npc_context_unavailable/);
+  assert.match(playerFirstInput, /additional_context_warning/);
+  assert.match(playerFirstInput, /temkinli bir tavırla konuyu başka yöne çeker/);
+
+  const playerFollowUp = JSON.parse(interactions[2].init.body);
+  const playerFollowUpInput = JSON.stringify(playerFollowUp.input);
+  assert.equal(playerFollowUpInput.includes(privateMarker), false);
+  assert.equal(playerFollowUpInput.includes("GM_PRIVATE_KNOWN_FACT"), false);
+  assert.equal(playerFollowUpInput.includes("GM_PRIVATE_UNAWARE_FACT"), false);
+  const functionResult = playerFollowUp.input.find(step => step.type === "function_result");
+  assert.ok(functionResult);
+  const toolPayload = JSON.parse(functionResult.result[0].text);
+  assert.equal(toolPayload.result.bundle.narrative_context, undefined);
+  assert.equal(JSON.stringify(toolPayload).includes(privateMarker), false);
+  assert.equal(JSON.stringify(toolPayload.result.manifest).includes("narrative_npc:"), false);
+  assert.equal(JSON.stringify(toolPayload.result.manifest).includes("narrative_private_context"), false);
+  assert.equal(toolPayload.result.tool_execution.some(item => item.name === "get_npc_context_readonly"), false);
+  assert.doesNotMatch(JSON.stringify(toolPayload.result.warnings), /PRIVATE_APPEARANCE_FIELD_CANARY|PRIVATE_UNKNOWN_FIELD_CANARY|PRIVATE_RPC_ERROR_CANARY|PRIVATE_WARNING_TEXT_CANARY/);
+  assert.doesNotMatch(JSON.stringify(toolPayload.result.manifest.warnings), /PRIVATE_APPEARANCE_FIELD_CANARY|PRIVATE_UNKNOWN_FIELD_CANARY|PRIVATE_RPC_ERROR_CANARY|PRIVATE_WARNING_TEXT_CANARY/);
+  assert.ok(toolPayload.result.manifest.warnings.includes("private_character_data_excluded"));
+  assert.ok(toolPayload.result.warnings.includes("private_character_data_excluded"));
+});
+
+test("invalid private NPC plan fails closed without exposing agenda to player narration", async () => {
+  const privateMarker = "PRIVATE_AGENDA_FAIL_CLOSED_CANARY";
+  const base = fixtureGateway();
+  const gateway = {
+    ...base,
+    bundle: {
+      ...base.bundle,
+      active_state: { scene: "Deneme Geçidi" },
+      narrative_context: {
+        npc_context: [{
+          npc_id: "npc:deneme-kervancisi",
+          name: "Deneme Kervancısı",
+          private_agenda: privateMarker,
+          known_fact_refs: ["PRIVATE_FACT_REF"],
+          unaware_fact_refs: [],
+        }],
+      },
+    },
+  };
+  const invalidPlan = JSON.stringify({
+    npc_actions: [{
+      npc_id: "npc:deneme-kervancisi",
+      behavior: "change_subject",
+      manner: "guarded",
+      private_reason: privateMarker,
+    }],
+  });
+  const { handler, calls } = setup({
+    gateway,
+    interactionsReplies: [
+      {
+        status: "completed",
+        steps: [{ type: "model_output", content: [{ type: "text", text: invalidPlan }] }],
+        usage: { total_input_tokens: 25, total_output_tokens: 12, total_tokens: 37 },
+      },
+      {
+        status: "completed",
+        steps: [{ type: "model_output", content: [{ type: "text", text: "Deneme Kervancısı geçitte bekler." }] }],
+        usage: { total_input_tokens: 80, total_output_tokens: 15, total_tokens: 95 },
+      },
+    ],
+  });
+
+  const response = await handler(req());
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.function_calls, 0);
+  assert.doesNotMatch(body.text, /PRIVATE_AGENDA_FAIL_CLOSED_CANARY|PRIVATE_FACT_REF/);
+
+  const interactions = calls.filter(call => call.url.includes("/v1beta/interactions"));
+  assert.equal(interactions.length, 2);
+  const plannerInput = JSON.stringify(JSON.parse(interactions[0].init.body).input);
+  const playerInput = JSON.stringify(JSON.parse(interactions[1].init.body).input);
+  assert.equal(plannerInput.includes(privateMarker), true);
+  assert.equal(playerInput.includes(privateMarker), false);
+  assert.equal(playerInput.includes("PRIVATE_FACT_REF"), false);
+  assert.equal(playerInput.includes("konuyu başka yöne çeker"), false);
+  assert.equal(playerInput.includes("narrative_context"), false);
+});
+test("a function call without an ID is rejected before any tool routing", async () => {
+  const { handler, calls } = setup({
+    interactionsReplies: [{
+      id: "interaction-missing-id",
+      status: "requires_action",
+      steps: [{ type: "function_call", name: "refresh_game_context", arguments: {} }],
+    }],
+  });
+  const result = await handler(req());
+  assert.equal(result.status, 502);
+  const body = await result.json();
+  assert.equal(body.error.code, "function_call_id_missing");
+  assert.equal(calls.filter(x => x.url.includes("/functions/v1/gm-context")).length, 1);
+  assert.equal(calls.filter(x => x.url.includes("/v1beta/interactions")).length, 1);
+});
+
+test("unknown tools are not routed to Gateway and tool error is returned as function_result", async () => {
+  const { handler, calls } = setup({
+    interactionsReplies: [
+      {
+        id: "interaction-1",
+        status: "requires_action",
+        steps: [{ type: "function_call", id: "call-unknown-1", name: "write_any_table", arguments: { table: "dnd_rooms" } }],
+      },
+      {
+        id: "interaction-2",
+        status: "completed",
+        steps: [{ type: "model_output", content: [{ type: "text", text: "Bu işlem için yetkili bir araç bulunmuyor." }] }],
+      },
+    ],
+  });
+  const result = await handler(req());
+  assert.equal(result.status, 200);
+  const gatewayCalls = calls.filter(x => x.url.includes("/functions/v1/gm-context"));
+  assert.equal(gatewayCalls.length, 1);
+  const interactionCalls = calls.filter(x => x.url.includes("/v1beta/interactions"));
+  const second = JSON.parse(interactionCalls[1].init.body);
+  assert.deepEqual(second.input[2].result, [{
+    type: "text",
+    text: JSON.stringify({ ok: false, error: { code: "tool_not_enabled" } }),
+  }]);
+});
+
+test("rejects anonymous users before calling Gateway or Gemini", async () => {
+  const { handler, calls } = setup({ auth: response({ id: userId, is_anonymous: true }) });
+  const result = await handler(req());
+  assert.equal(result.status, 403);
+  assert.equal(calls.some(x => x.url.includes("/functions/v1/gm-context")), false);
+  assert.equal(calls.some(x => x.url.includes("/v1beta/interactions")), false);
+});
+
+test("reports the actual Gemini HTTP status without exposing the provider error body", async () => {
+  const { handler } = setup({
+    interactionsReplies: [response({ error: { message: "provider diagnostic private marker" } }, 503)],
+  });
+  const result = await handler(req());
+  assert.equal(result.status, 502);
+  const body = await result.json();
+  assert.equal(body.error.code, "gemini_provider_http_503");
+  assert.equal(JSON.stringify(body).includes("provider diagnostic private marker"), false);
+  assert.equal(JSON.stringify(body).includes(geminiKey), false);
+});
+
+test("rejects unlisted user and missing credentials", async () => {
+  const { handler } = setup({ env: { GM_NARRATOR_TEST_USER_IDS: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" } });
+  assert.equal((await handler(req())).status, 403);
+  const missing = setup({ env: { GEMINI_API_KEY: "" } });
+  assert.equal((await missing.handler(req())).status, 503);
+});
+
+test("rejects unlisted function arguments without a Gateway call", async () => {
+  const { handler, calls } = setup({
+    interactionsReplies: [
+      {
+        id: "interaction-1",
+        status: "requires_action",
+        steps: [{ type: "function_call", id: "call-bad-args", name: "search_story_archive", arguments: { query: "Arven", rpc: "dnd_apply_gm_update_v4" } }],
+      },
+      {
+        id: "interaction-2",
+        status: "completed",
+        steps: [{ type: "model_output", content: [{ type: "text", text: "Geçersiz arama isteği reddedildi." }] }],
+      },
+    ],
+  });
+  const result = await handler(req());
+  assert.equal(result.status, 200);
+  assert.equal(calls.filter(x => x.url.includes("/functions/v1/gm-context")).length, 1);
+  const interactionCalls = calls.filter(x => x.url.includes("/v1beta/interactions"));
+  const second = JSON.parse(interactionCalls[1].init.body);
+  const returned = JSON.parse(second.input[2].result[0].text);
+  assert.equal(returned.ok, false);
+});
+
+test("preserves all opaque model step metadata in stateless continuation history", async () => {
+  const { handler, calls } = setup({
+    interactionsReplies: [
+      {
+        id: "interaction-1",
+        status: "requires_action",
+        steps: [
+          { type: "function_call", id: "call-signed", name: "refresh_game_context", arguments: {}, opaque_vendor_field: "PRESERVE_ME" },
+        ],
+      },
+      {
+        id: "interaction-2",
+        status: "completed",
+        steps: [{ type: "model_output", content: [{ type: "text", text: "Bağlam yenilendi." }] }],
+      },
+    ],
+  });
+  const result = await handler(req());
+  assert.equal(result.status, 200);
+  const interactions = calls.filter(x => x.url.includes("/v1beta/interactions"));
+  const second = JSON.parse(interactions[1].init.body);
+  assert.equal(second.input[1].opaque_vendor_field, "PRESERVE_ME");
+  assert.equal(second.store, false);
+});
+
+test("rejects wrong method, origin and malformed protocol", async () => {
+  const { handler } = setup();
+  assert.equal((await handler(req({ method: "GET" }))).status, 405);
+  assert.equal((await handler(req({ origin: "https://evil.test" }))).status, 403);
+  assert.equal((await handler(req({ body: { protocol: "WRONG" } }))).status, 400);
+});
+
+
+test("does not re-execute old function_call steps when stateless history is echoed back", async () => {
+  const oldCall = { type: "function_call", id: "call-old", name: "search_memory_archive", arguments: { query: "Kuzey izi" } };
+  const oldResult = { type: "function_result", call_id: "call-old", name: "search_memory_archive", result: [{ type: "text", text: "{\"ok\":true}" }] };
+  const { handler, calls } = setup({
+    interactionsReplies: [
+      { id: "interaction-1", status: "requires_action", steps: [oldCall] },
+      {
+        id: "interaction-2",
+        status: "requires_action",
+        steps: [
+          { type: "user_input", content: [{ type: "text", text: "previous input" }] },
+          oldCall,
+          oldResult,
+          { type: "function_call", id: "call-new", name: "get_npc_context", arguments: { npc_ids: ["npc:arven"] } },
+        ],
+      },
+      {
+        id: "interaction-3",
+        status: "completed",
+        steps: [
+          { type: "user_input", content: [{ type: "text", text: "previous input" }] },
+          oldCall,
+          oldResult,
+          { type: "function_call", id: "call-new", name: "get_npc_context", arguments: { npc_ids: ["npc:arven"] } },
+          { type: "function_result", call_id: "call-new", name: "get_npc_context", result: [{ type: "text", text: "{\"ok\":true}" }] },
+          { type: "model_output", content: [{ type: "text", text: "Arven'in doğrulanmış NPC bağlamı okundu." }] },
+        ],
+      },
+    ],
+  });
+  const result = await handler(req());
+  assert.equal(result.status, 200);
+  const body = await result.json();
+  assert.equal(body.function_calls, 2);
+  assert.equal(body.tool_trace.length, 2);
+
+  const gateways = calls.filter(x => x.url.includes("/functions/v1/gm-context"));
+  assert.equal(gateways.length, 3); // one initial context read + exactly two unique tool calls
+  const memorySearch = JSON.parse(gateways[1].init.body).tool_calls[0];
+  const npcRead = JSON.parse(gateways[2].init.body).tool_calls[0];
+  assert.equal(memorySearch.name, "search_memory_archive");
+  assert.equal(npcRead.name, "get_npc_context_readonly");
+  assert.deepEqual(npcRead.arguments.npc_ids, ["npc:arven"]);
+});
+
+test("tool loop has a hard round cap", async () => {
+  const replies = Array.from({ length: 5 }, (_, i) => ({
+    id: "interaction-" + i,
+    status: "requires_action",
+    steps: [{ type: "function_call", id: "call-" + i, name: "refresh_game_context", arguments: {} }],
+  }));
+  const { handler } = setup({ interactionsReplies: replies });
+  const result = await handler(req());
+  assert.equal(result.status, 502);
+  assert.equal((await result.json()).error.code, "tool_loop_limit");
+});

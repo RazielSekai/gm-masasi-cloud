@@ -5,3 +5,6 @@ verify_jwt = true
 
 [functions.gm-context]
 verify_jwt = true
+
+[functions.gm-orchestrator]
+verify_jwt = true
