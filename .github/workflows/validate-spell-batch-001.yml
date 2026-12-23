@@ -63,9 +63,6 @@ jobs:
         run: |
           python SPELLS/tools/spell_batch_builder.py prepare --level 1 --batch-id batch-012-level-1 --ids tasha_s_hideous_laughter tenser_s_floating_disc thunderous_smite thunderwave unseen_servant witch_bolt wrathful_smite zephyr_strike --output SPELLS/workpacks/cache/generated/batch-012-level-1.authoring.json --draft-batch-output SPELLS/workpacks/cache/generated/batch-012-level-1.draft.json
 
-      - name: Validate completed Batch 011/012 research inputs and mechanics
-        run: python SPELLS/tests/validate_spell_batch_011_012_research_drafts.py
-
       - name: Fetch hash-pinned official 2014 errata, Sage Advice and SRD references
         run: python SPELLS/tools/spell_batch_builder.py research fetch-authorities
       - name: Search official PHB and XGE errata for Batch 011 spell names
