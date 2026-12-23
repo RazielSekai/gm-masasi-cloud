@@ -93,5 +93,24 @@ jobs:
           assert effect["trigger"]["event_type"] == "spell_cast"
           assert spell["status"] == "needs_review"
           assert spell["notes"][-1]["field"] == "effects"
-          print("Typed-effect recipe composition and JSON Schema 1.2.0 validation: PASS")
+          print("Single typed-effect recipe composition and JSON Schema 1.2.0 validation: PASS")
+          PY
+      - name: Compose Fireball's two typed effects atomically
+        run: |
+          python SPELLS/tools/spell_batch_builder.py research compose-effects --input SPELLS/tests/fixtures/effect-compose-sample.json --params SPELLS/tests/fixtures/effect-compose-multi-fireball.json --output SPELLS/workpacks/cache/ci-effects-composed.json
+      - name: Assert multi-effect composition is atomic and source-linked
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          batch = json.loads(Path("SPELLS/workpacks/cache/ci-effects-composed.json").read_text(encoding="utf-8"))
+          spell = batch["spells"][0]
+          assert [x["effect_id"] for x in spell["effects"]] == [
+              "fireball_creature_save_damage",
+              "fireball_ignite_unattended_flammable_objects"
+          ]
+          assert len(spell["notes"]) == 2
+          assert all(n["source_ids"] == ["fireball_primary_rule"] for n in spell["notes"])
+          assert spell["status"] == "needs_review"
+          print("Atomic multi-effect composition: 2/2 effects PASS; source and review gates preserved.")
           PY
