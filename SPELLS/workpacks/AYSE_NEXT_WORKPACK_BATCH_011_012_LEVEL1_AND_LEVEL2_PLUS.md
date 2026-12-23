@@ -12,10 +12,13 @@
 
 **Her batch'te, her seviyede bu aracı kullan.** Bu talimat yalnız Batch 013 / 2. seviye için değil; bundan sonraki bütün 2014 büyü üretimleri için kalıcı çalışma kuralıdır.
 
-Araç: `SPELLS/tools/spell_batch_builder.py`  
-Testleri: `SPELLS/tools/test_spell_batch_builder.py`
+Araç: `SPELLS/tools/spell_batch_builder.py` (tek ve zorunlu CLI giriş noktası)  
+Araştırma motoru: `SPELLS/tools/spell_research_engine.py` (builder'ın `research` alt komutları üzerinden çağrılır)  
+Testleri: `SPELLS/tools/test_spell_batch_builder.py` ve `SPELLS/tools/test_spell_research_engine.py`
 
-Önce aracı ve testlerini oku. Komutları repository root'undan çalıştır.
+**Bu görevde eski/ayrı Spell Factory PR #22 aracını veya elle JSON yazma yöntemini kullanma.** Yalnız bu dalda bulunan `spell_batch_builder.py` ve onun `research` alt komutlarını kullan. Finalizer, primary PDF attestation + errata audit makbuzu + effect composer makbuzları bulunmayan kaydı reddeder. Bu kanıt kapısını atlamaya çalışma.
+
+Önce aracı ve iki test dosyasını oku. Komutları repository root'undan çalıştır. Her batch'in workpack/draft dosyaları branch'te hazır; önce bu izlenen dosyaları oku, sonra aşağıdaki adımları aynı ID setiyle üret.
 
 ### A. Kanguen veri snapshot'ını indir ve doğrula (her yeni ortamda bir kez)
 
