@@ -30,6 +30,8 @@ jobs:
         run: python SPELLS/tools/spell_batch_builder.py fetch-kanguen
       - name: Audit all 460 Kanguen records against inventory
         run: python SPELLS/tools/spell_batch_builder.py audit-kanguen
+      - name: Audit field hydration coverage across all 460 spells
+        run: python SPELLS/tools/spell_batch_builder.py audit-hydration
       - name: Prepare a cross-source level-1 sample
         run: python SPELLS/tools/spell_batch_builder.py prepare --level 1 --batch-id batch-900-level-1 --ids magic_missile snare --size 2
       - name: Hydrate the cross-source sample from pinned Kanguen JSON
