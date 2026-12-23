@@ -84,9 +84,7 @@
         "details",
         "special_text"
       ],
-      "examples": [
-        "magic_missile"
-      ]
+      "examples": []
     },
     {
       "id": "ability_check_bonus",
