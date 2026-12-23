@@ -8,9 +8,58 @@
 **Ruleset:** D&D 5e 2014  
 **Kanonik şema:** `SPELLS/schema/spell.schema.1.2.0.json` — değiştirme.
 
+## ZORUNLU: ortak büyü üretim aracını kullan
+
+**Her batch'te, her seviyede bu aracı kullan.** Bu talimat yalnız Batch 013 / 2. seviye için değil; bundan sonraki bütün 2014 büyü üretimleri için kalıcı çalışma kuralıdır.
+
+Araç: `SPELLS/tools/spell_batch_builder.py`  
+Testleri: `SPELLS/tools/test_spell_batch_builder.py`
+
+Önce aracı ve testlerini oku. Komutları repository root'undan çalıştır:
+
+```bash
+# Aracın bir seviye için kalan büyüleri ve doğrudan sınıf listelerini bulması
+python SPELLS/tools/spell_batch_builder.py list --level 2
+
+# Örnek: 2. seviyedeki sıradaki 8 büyü için workpack oluştur
+python SPELLS/tools/spell_batch_builder.py prepare --level 2 --batch-id batch-013-level-2 --size 8
+
+# Bir sonraki batch için aynı komut, yalnız batch-id / level / size değişir
+python SPELLS/tools/spell_batch_builder.py prepare --level 2 --batch-id batch-014-level-2 --size 8
+```
+
+Üretilen workpack `SPELLS/workpacks/drafts/` altındadır. Ayşe bu workpack'i kaynak araştırması ve canonical record yazımı için doğrudan girdi olarak kullanır. Workpack kanonik veri değildir.
+
+Ayşe tamamladığı batch'i ayrı bir completed JSON dosyasında hazırladıktan sonra aracı finalleştirme için de kullanmalı:
+
+```bash
+python SPELLS/tools/spell_batch_builder.py finalize --workpack SPELLS/workpacks/drafts/batch-013-level-2.authoring.json --input SPELLS/workpacks/drafts/batch-013-level-2.completed.json --output SPELLS/batches/batch-013-level-2.json
+```
+
+Finalizer:
+- envanterdeki kimlik, seviye ve okul bilgisini denetler;
+- `access[]` alanını yalnız `source_class_list_ids` üzerinden yeniden üretir;
+- subclass / race / feat / expanded-list erişiminin kanonik doğrudan erişime karışmasını engeller;
+- tam 20 alan ve tek eksiksiz `field_status_map` ister;
+- her effect için aynı ID'li tam bir automation satırı ister;
+- `primary_rule`, `translation_reference` ve ayrı `errata` kaynak rollerini ister;
+- placeholder/TODO kalmışsa veya 1.2.0 JSON Schema geçmezse canonical dosya yazmaz;
+- bilinmeyen alan veya doğrulanmamış kaynak varsa `verified` durumunu `needs_review` seviyesine indirir;
+- mevcut kanonik batch ID çakışmasında veya hedef dosya zaten varsa güvenli biçimde durur.
+
+**Aracın yapmadıkları:** Mekanik, Türkçe çeviri, sayfa provenansı, errata kararı, typed effect veya automation uydurmaz. Bunların araştırma ve yazarlığı Ayşe'nin görevidir. Araç tekrar eden envanter/erişim iskeleti/şema ve tutarlılık işlerini hızlandırır.
+
+Her batch sonunda hem aracın unit testini hem genel ve batch'e özel validator'ları çalıştır:
+```bash
+python SPELLS/tools/test_spell_batch_builder.py
+python SPELLS/tests/validate_spell_batches_schema.py
+python SPELLS/tests/validate_spell_batch_0XX_levelN.py
+```
+Son satırdaki dosya adı ilgili batch için oluşturulacak gerçek validator ile değiştirilir.
+
 ## Görev
 
-Büyü araştırması devam ediyor. Batch 010 teslimatı bitmiş olsa da katalog tamamlanmadı. 1. seviye 72 büyünün 56'sı kanonik kayıtlarda; aşağıdaki 16 büyü henüz batch 008–010 içinde bulunmuyor. Bunları iki ayrı 8 kayıtlı batch olarak tamamla. Ardından aynı üretim protokolüyle seviye 2'ye geç ve sonraki seviyelerde 5–10 büyülük mekanik aileleri halinde devam et.
+Büyü araştırması devam ediyor. Batch 010 teslimatı bitmiş olsa da katalog tamamlanmadı. 1. seviye 72 büyünün 56'sı kanonik kayıtlarda; aşağıdaki 16 büyü henüz batch 008–010 içinde bulunmuyor. Bunları iki ayrı 8 kayıtlı batch olarak tamamla. Ardından ortak üretim aracını zorunlu kullanarak seviye 2'ye geç ve sonraki seviyelerde 5–10 büyülük mekanik aileleri halinde devam et.
 
 ## Batch 011 — 1. seviye, ilk sekiz kalan kayıt
 
