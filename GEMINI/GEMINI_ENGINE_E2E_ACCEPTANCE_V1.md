@@ -258,6 +258,15 @@ Kod incelemesinde ilk sürümün Gemini anlatı girdisi ve `function_result` ala
 
 **Gerçek test projesinde rol bazlı negatif RPC kontrolü:** PostgreSQL içinde ayrı ayrı `SET LOCAL ROLE authenticated` ve `SET LOCAL ROLE anon` ile çağrı denendi. `authenticated` rolü yanlış GM anahtarı verdiğinde `GM_MEMORY_AUTH_REQUIRED` ile reddedildi; `anon` rolü aynı RPC'yi çalıştırma izni olmadığı için durduruldu. Sorgu sonunda PASS döndü ve hiçbir tablo değişmedi. Bu test, doğru GM anahtarının bilinmediği negatif yol içindir; authenticated rolünün GM anahtarı ele geçirilmiş olsaydı çağrıyı yapamayacağı anlamına gelmez.
 
+**Uyarı metadata'sı için ikinci gizlilik katmanı — CI ve deploy doğrulaması:**
+
+Gateway, bazı özel kaynak uyarılarını hem üst seviye `warnings` alanında hem de `manifest.warnings` içinde tekrarlar. Bu nedenle orchestrator'da `sanitizePublicWarnings()` tek bir güvenli, sabit mesaj projeksiyonu olarak eklendi; hem modelin ilk girdisinde, hem `function_result` gövdesinde, hem nihai HTTP yanıtında ve manifest'in içindeki uyarılarda uygulanır. Özel karakter alan adları, dahili RPC hata mesajları ve tanınmayan ham uyarı metinleri dışarı taşınmaz. Regresyon testinde her iki uyarı kopyasına canary metinleri yerleştirilmiş; oyuncu prompt'u, tool result ve HTTP yanıtından çıkarıldığı ve yalnızca güvenli genel kodların kaldığı doğrulanıyor.
+
+- PR #24 head `00f1c75e62ab0f9e990df09326bad5c760310d56`: 8/8 GitHub Actions check-run başarılı.
+- Aynı commit'in `index.ts` + `handler.ts` dosyaları yalnızca izole `hpwgkkmxegevrtfjqkyc` projesine dağıtıldı.
+- Supabase doğrulaması: `gm-orchestrator` version `6`, `ACTIVE`, `verify_jwt=true`; geri okunan deployed `handler.ts` içinde hem üst seviye hem iç içe manifest warning sanitizer bulundu.
+- Bu v6 dağıtımından sonra yeni gerçek Gemini çağrısı yapılmadı; yalnızca kod/CI/deploy doğrulaması yapıldı.
+
 ### RLS event-trigger uyarısı
 
 İzole proje ayrıca `public.rls_auto_enable()` adlı, `event_trigger` dönüş tipli, `SECURITY DEFINER` fonksiyonu ve etkin `ensure_rls` event trigger'ı içeriyor. ACL sorgusu `PUBLIC`, `anon` ve `authenticated` için EXECUTE izni gösterdi; Supabase Advisor bunu SECURITY DEFINER uyarısı olarak raporladı. Bu fonksiyon Gateway migration'larının parçası olarak oluşturulmadı. Olay tetikleyicisinin çalışmasını bozmadan gereksiz doğrudan EXECUTE izinlerinin kaldırılması ayrı, izlenebilir bir migration olarak ele alınmalı; bu incelemede değiştirilmedi.
