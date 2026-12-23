@@ -30,6 +30,13 @@ python SPELLS/tools/spell_batch_builder.py prepare --level 2 --batch-id batch-01
 
 Üretilen workpack `SPELLS/workpacks/drafts/` altındadır. Ayşe bu workpack'i kaynak araştırması ve canonical record yazımı için doğrudan girdi olarak kullanır. Workpack kanonik veri değildir.
 
+**Araç ayrıca otomatik olarak tam 20 üst alanlı bir batch taslağı üretir:**
+`SPELLS/workpacks/drafts/<batch-id>.draft-batch.json`
+
+Bu companion dosya canonical 20 alanı, nested nesne iskeletlerini ve 20 alanın tamamını içeren `field_status_map` başlangıcını hazırlar. Envanterden gelen ad/seviye/okul yalnız ipucudur; kanıt haritası `unknown` başlar (yalnız teknik ID normalizasyonu `normalized`). Bilinmeyen alanlar `__TODO__` olarak kalır; `effects`, `automation` ve `sources` boş bırakılır. Bu nedenle taslak canonical JSON Schema'dan geçmez ve geçmesi beklenmez. Ayşe araştırmayla doldurur; sonra aynı dosyayı `finalize` komutuna `--input` olarak verir. Böylece 20 alanı ve kanıt haritasını elle tekrar kurmaz. Hiçbir mekanik/çeviri/kaynak verisi otomatik uydurulmaz.
+
+Varsayılan companion taslağını istemezse `prepare` komutuna `--no-draft-batch` ekleyebilir. Var olan bir workpack veya taslağın üstüne yazılmaz; yalnız bilinçli olarak `--force` verilirse değiştirilir.
+
 Ayşe tamamladığı batch'i ayrı bir completed JSON dosyasında hazırladıktan sonra aracı finalleştirme için de kullanmalı:
 
 ```bash
