@@ -229,10 +229,10 @@ Test şemasında `dnd_atlas_entries` ve `dnd_campaign_journal` bulunuyor; ancak 
 
 ## 6.2 GM_UPDATE_V4 gerçek PostgreSQL 17 kabulü — 23 Aralık 2026
 
-**Sonuç:** **Durum: GEÇTİ** Gerçek kaynak migration zinciri GitHub Actions içindeki geçici PostgreSQL 17.12 veritabanında baştan sona kuruldu ve sentetik iki oyunculu odada kabul SQL'i başarıyla tamamlandı.
+**Sonuç:** **Durum: GEÇTİ** Gerçek kaynak migration zinciri GitHub Actions içindeki geçici PostgreSQL 17.12 veritabanında baştan sona kuruldu ve sentetik iki oyunculu odada genişletilmiş kabul SQL'i başarıyla tamamlandı.
 
-- Workflow: [GM_UPDATE_V4 PostgreSQL 17 Acceptance — run #3](https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/51205345059)
-- Test head: `29c8d3a1341c677a0285d88be141f3f133739f96`
+- Son kabul: [GM_UPDATE_V4 PostgreSQL 17 Acceptance — run #8](https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/51205724236)
+- Test head: `4b7113d3bdbf33f9fe2ac8d8ff6d3e006729f541c`
 - Çalıştırılan kaynak sırası: temel şema, 08.3 P0, 08.4 seviye gelişimi, son 08.4.2 Sehhar kilidi, A16 inventory V3, `gm_update_v4_core.sql`, A16.32 anlatı wrapper'ı, A16.34.7 gölge kanıtı.
 - Kaynak SQL'ler `tests/gm-update-v4-postgres/source/` altında tutulur; `supabase/migrations/` içine konmamıştır ve canlıya deploy edilebilir migration olarak işaretlenmez.
 - Sentetik seed ve kabul SQL'i yalnız ephemeral CI veritabanına iki sahte oyuncu/karakter ekler. Test Supabase projesi `hpwgkkmxegevrtfjqkyc` veya herhangi bir canlı oda değiştirilmedi.
@@ -246,6 +246,8 @@ Test şemasında `dnd_atlas_entries` ve `dnd_campaign_journal` bulunuyor; ancak 
 5. Başarısız transaction sonrasında aynı request kimliği, düzeltilmiş ve geçerli 5 GP ödül gövdesiyle güvenle yeniden kullanılabildi. Alıcı ikinci oyuncu olarak doğrulandı; sonraki replay çift ledger yazmadı.
 6. Güncel turla gönderilen eski `base_revision` reddedildi.
 7. Eski `dnd_save_character_v3` RPC'sinin `anon` ve `authenticated` EXECUTE izinleri kapalı olduğu doğrulandı.
+8. `dnd_save_character_v4` üzerinden oyuncunun karakter JSON'uyla GP bakiyesini yükseltme girişimi reddedildi; bakiye aynı kaldı.
+9. A16.34.7 gölge önizlemesi oluşturulmadan geçerli görünen bir V4 yazımı denendi. DB trigger işlemi reddetti; hafıza revizyonu, tur, receipt ve envanter batch imleci değişmedi.
 
 **Bu kabul neyi kanıtlamaz:** Bu, gerçek PostgreSQL 17 üzerinde gerçek kaynak V3/V4 SQL'inin transaction davranışını kanıtlar; Gemini'nin V4 yazma aracı çağırdığını, V4 migration'larının herhangi bir Supabase projesine uygulandığını, oyuncu tarayıcı oturumunun karakter kaydını uçtan uca kullandığını veya tüm savaş/büyü/zar/harita sistemlerinin entegre olduğunu kanıtlamaz. PR #24 orchestrator'ının araç listesi dört salt-okunur araçla sınırlı kalır. V4 yazma aracı henüz açılmamıştır.
 
