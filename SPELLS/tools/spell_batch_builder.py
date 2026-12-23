@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Universal D&D 5e (2014) spell-batch authoring helper.
 
-prepare: inventory -> level-independent authoring workpack + direct-list access seed
-finalize: completed workpack records -> canonical schema validation + safe assembly
-The tool never invents mechanics, translations, source verification, errata, or automation.
+prepare: inventory -> authoring workpack + exact 20-field draft batch scaffold
+finalize: completed draft batch -> canonical schema validation + safe assembly
+Draft scaffolds contain explicit TODOs and unknown evidence states; the tool never
+invents mechanics, translations, source verification, errata, effects, or automation.
 """
 from __future__ import annotations
 import argparse, copy, json, os, re, sys
