@@ -618,11 +618,6 @@ def attest_primary_source(args):
     if args.book != book_code:
         raise ResearchError(f"Book mismatch: inventory says {book_code}; you supplied {args.book}.")
     expected_printed_page = item.get("primary_page")
-    if args.printed_page != expected_printed_page:
-        raise ResearchError(
-            f"Printed-page mismatch: inventory locator is {expected_printed_page}; "
-            f"attestation supplied {args.printed_page}. Resolve source/reprint conflict first."
-        )
     if not args.confirm_page_inspected:
         raise ResearchError("Pass --confirm-page-inspected only after manually inspecting the exact primary spell page in your PDF.")
     index_path = CACHE / "primary-pdf-index" / (book_code + ".json")
@@ -640,10 +635,17 @@ def attest_primary_source(args):
     title_hits = exact_mentions(page["text"], variants)
     if not title_hits:
         raise ResearchError("The selected PDF page does not contain an exact spell-name match.")
-    if page.get("printed_page_candidate") != expected_printed_page:
+    actual_page_candidate = page.get("printed_page_candidate")
+    if actual_page_candidate != args.printed_page:
         raise ResearchError(
-            f"Page candidate mismatch: selected PDF page maps to {page.get('printed_page_candidate')}, "
-            f"expected printed page {expected_printed_page}. Re-index with a reviewed page offset if necessary."
+            f"Printed-page argument {args.printed_page} does not match the local index candidate "
+            f"{actual_page_candidate}. Re-index with a reviewed printed-page offset if necessary."
+        )
+    page_override = args.printed_page != expected_printed_page
+    if page_override and not args.allow_page_override:
+        raise ResearchError(
+            f"Inventory page locator is {expected_printed_page}, but inspected printing gives {args.printed_page}. "
+            "Use --allow-page-override only after confirming the printing and recording a REVIEW."
         )
     sources = [s for s in spell.get("sources", []) if s.get("role") == "primary_rule"]
     if len(sources) > 1:
@@ -661,7 +663,7 @@ def attest_primary_source(args):
     source = {
         "source_id": sources[0]["source_id"] if sources else source_id,
         "book": BOOKS[book_code],
-        "page": expected_printed_page,
+        "page": args.printed_page,
         "url": None,
         "source_version": source_version,
         "verified": True,
@@ -673,9 +675,11 @@ def attest_primary_source(args):
         "kind": "research_note",
         "text": (
             "Primary spell entry manually inspected by the author in the local indexed PDF. "
-            f"Book={BOOKS[book_code]}; printed page={expected_printed_page}; PDF page={args.pdf_page}; "
+            f"Book={BOOKS[book_code]}; inspected printed page={args.printed_page}; "
+            f"inventory page locator={expected_printed_page}; PDF page={args.pdf_page}; "
             f"PDF SHA256={index['file_sha256']}; local title match={title_hits[0]}. "
-            "This attestation confirms the primary entry locator only; it does not complete errata interpretation or typed-effect review."
+            + ("Page differs from inventory locator; explicit page override accepted and requires separate REVIEW. " if page_override else "")
+            + "This attestation confirms the primary entry locator only; it does not complete errata interpretation or typed-effect review."
         ),
         "field": "sources",
         "source_ids": [source["source_id"]],
@@ -1068,7 +1072,8 @@ def add_research_commands(parser):
     q = sub.add_parser("attest-primary", help="Attest a manually inspected primary spell page against the private PDF index")
     q.add_argument("--input", required=True); q.add_argument("--spell-id", required=True); q.add_argument("--book", choices=["PHB", "XGE", "SCAG"], required=True)
     q.add_argument("--printed-page", type=int, required=True); q.add_argument("--pdf-page", type=int, required=True)
-    q.add_argument("--confirm-page-inspected", action="store_true"); q.add_argument("--output", required=True); q.add_argument("--force", action="store_true"); q.set_defaults(fn=attest_primary_source)
+    q.add_argument("--confirm-page-inspected", action="store_true"); q.add_argument("--allow-page-override", action="store_true")
+    q.add_argument("--output", required=True); q.add_argument("--force", action="store_true"); q.set_defaults(fn=attest_primary_source)
     q = sub.add_parser("research-dossier", help="Combine official errata matches, Kanguen mechanics hints and existing effect examples")
     q.add_argument("--input", required=True); q.add_argument("--output", required=True); q.add_argument("--kanguen-dir", default="SPELLS/workpacks/cache/kanguen")
     q.add_argument("--authority-audit"); q.add_argument("--force", action="store_true"); q.set_defaults(fn=make_research_dossier)
