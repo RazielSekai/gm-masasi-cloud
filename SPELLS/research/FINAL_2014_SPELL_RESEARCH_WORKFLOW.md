@@ -121,7 +121,7 @@ Her büyü için tarif seçimi araştırmacı kararıdır. params dosyasında:
 - effect_id;
 - source_ids (büyünün primary_rule source ID'si);
 - tam target;
-- gerekirse özel typed trigger;
+- her effect için açık trigger.event_type, actor_role ve activation;
 - tarifin zorunlu typed alanları ve tüm sayısal/kural değerleri
 
 açıkça verilmelidir. Araç zar, hasar, hedef sayısı, kurtulma sonucu, tetikleyici, süre veya scaling tahmin etmez.
@@ -142,7 +142,7 @@ Tek büyü için spell_id + effects[] formatı da desteklenir; eski tek-effect c
 
 Varsayılan olarak en az bir primary_rule kaynağının verified=true olması gerekir. Kaynak attestation tamamlanmadan draft üzerinde çalışmak zorunluysa --allow-unverified-source verilebilir; bu yalnız geçici taslak üretir. Nihai canonical kayda geçiş ve verified durumu için bu bayrak yeterli değildir.
 
-Composer; effect iskeleti, trigger/target boilerplate, source ID bağlantısı ve JSON Schema kontrolünü otomatik kurar. Kaynaktan anlam çıkarıp gerçek kuralı seçmez. Her effect sonrasında insan kaynak cümlesini, target, save/attack olayını, başarı/başarısızlık sonucunu, süreyi, istisnaları ve scaling'i kontrol etmelidir.
+Composer; target/conditions iskeletini kurar, trigger.event_type, actor_role ve activation değerlerini araştırmacıdan açıkça ister, source ID bağlantısını ve JSON Schema kontrolünü otomatik yapar. Kaynaktan anlam çıkarıp gerçek kuralı seçmez. Her effect sonrasında insan kaynak cümlesini, target, save/attack olayını, başarı/başarısızlık sonucunu, süreyi, istisnaları ve scaling'i kontrol etmelidir.
 
 ## 8. Automation eşleri ve canonical finalization
 
