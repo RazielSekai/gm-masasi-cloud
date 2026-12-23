@@ -166,11 +166,16 @@ Finalizer şunları zorunlu tutar:
 - kaynaklarla tutarlı id, level, school;
 - envanter ile doğrudan sınıf-listesi erişiminin tam eşleşmesi;
 - primary_rule ve translation_reference rollerinin tekil olması;
-- en az bir SHA-pinned errata kaynağı;
+- primary_rule için gerçek basılı sayfa, yerel indekslenmiş PDF Git blob SHA'sı, özel PDF SHA-256 ve PDF sayfa numarasıyla attest-primary makbuzu;
+- Kanguen translation_reference için doğrulanmış snapshot blob SHA'sı;
+- en az bir SHA-pinned resmî errata PDF kaynağı ve apply-authority-audit makbuzu;
+- her typed effect için exact primary_rule source ID'sine bağlı tam bir compose-effects araştırma makbuzu;
 - her effect için tek ve yalnız tek automation eşi;
 - duplicate source/effect/automation ID olmaması;
 - placeholder kalmaması;
 - JSON Schema 1.2.0 geçişi.
+
+Bu kanıt kapısı, manuel hazırlanmış JSON'un builder/research engine zincirinden geçmeden canonical batch olarak yazılmasını engeller. Araç komutlarını atlamak veya kanıt notlarını elle taklit etmek kabul edilen bir üretim yolu değildir.
 
 Kanonik kayıtta verified yalnız bütün ilgili kaynak ve alan kanıtı tamamlandığında kullanılabilir. Kanguen hydration veya errata PDF indirme tek başına verified yapmak için yeterli değildir.
 
