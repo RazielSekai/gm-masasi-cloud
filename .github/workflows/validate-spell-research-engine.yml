@@ -64,13 +64,17 @@ jobs:
           from pathlib import Path
           batch = json.loads(Path("SPELLS/workpacks/cache/ci-authority-applied.json").read_text(encoding="utf-8"))
           assert len(batch["spells"]) == 4
+          total_errata_rows = 0
           for spell in batch["spells"]:
               sources = [s for s in spell["sources"] if s["role"] == "errata"]
-              assert len(sources) == 1
-              assert sources[0]["verified"] is True
-              assert sources[0]["blob_sha"] and len(sources[0]["blob_sha"]) == 40
+              expected_minimum = 2 if spell["id"] in {"find_familiar", "magic_missile", "healing_spirit"} else 1
+              assert len(sources) >= expected_minimum
+              assert all(s["verified"] is True for s in sources)
+              assert all(s["blob_sha"] and len(s["blob_sha"]) == 40 for s in sources)
+              assert len({s["source_id"] for s in sources}) == len(sources)
               assert spell["status"] == "needs_review"
-          print("Official errata source rows: 4/4 hash-pinned; spell verification unchanged.")
+              total_errata_rows += len(sources)
+          print(f"Official errata source rows: {total_errata_rows} independently hash-pinned rows; spell verification unchanged.")
           PY
       - name: Compose a schema-valid typed effect from explicit parameters
         run: |
