@@ -440,5 +440,19 @@ class ResearchEngineTests(unittest.TestCase):
             with self.assertRaises(engine.ResearchError):
                 engine.compose_effect(args)
 
+
+    def test_batch_011_012_recipe_coverage_exists(self):
+        recipes = json.loads((TOOL.parents[1] / "research" / "effect-recipes-1.json").read_text(encoding="utf-8"))
+        by_id = {item["id"]: item for item in recipes["recipes"]}
+        for recipe_id in (
+            "attack_roll", "condition_grant", "condition_save_escape",
+            "utility_save_gate", "advantage_attack_once",
+        ):
+            self.assertIn(recipe_id, by_id)
+        self.assertIn("movement", by_id["object_manipulation"]["optional"])
+        self.assertEqual(by_id["attack_roll"]["kind"], "attack")
+        self.assertEqual(by_id["condition_grant"]["kind"], "condition")
+        self.assertEqual(by_id["advantage_attack_once"]["kind"], "advantage")
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
