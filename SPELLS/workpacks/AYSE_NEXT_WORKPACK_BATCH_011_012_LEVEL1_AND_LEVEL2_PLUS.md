@@ -64,23 +64,75 @@ Kanguen'in tek alana güvenle eşlenemeyen çoklu/special casting time, çoklu/s
 
 **Ayşe'nin ana çalışma dosyası bundan sonra .kanguen-seeded.json dosyasıdır.** Açıklamaları ve diğer seed alanlarını kaynakla karşılaştırıp düzelt; field_status_map durumlarını kanıta göre güncelle; birincil kaynak, errata ve açık REVIEW kararlarını ekle.
 
-### D. Typed effects yazıldıktan sonra automation eşlerini otomatik kur
+### D. Resmi errata ve birincil kaynak kanıtını tamamla
 
-Ayşe her kaydın effects[] listesini tamamlayınca:
+Tam ve bağlayıcı prosedür: [Nihai 2014 Büyü Araştırma ve Typed-Effect Üretim Hattı](../research/FINAL_2014_SPELL_RESEARCH_WORKFLOW.md).
+
+Her batch için önce:
 
 ~~~bash
-python SPELLS/tools/spell_batch_builder.py scaffold-automation --input SPELLS/workpacks/drafts/batch-011-level-1.kanguen-seeded.json --output SPELLS/workpacks/drafts/batch-011-level-1.paired.json
+python SPELLS/tools/spell_batch_builder.py research fetch-authorities
+python SPELLS/tools/spell_batch_builder.py research audit-authorities --input SPELLS/workpacks/drafts/batch-011-level-1.kanguen-seeded.json --output SPELLS/workpacks/drafts/batch-011-level-1.authority-audit.json
+python SPELLS/tools/spell_batch_builder.py research apply-authority-audit --input SPELLS/workpacks/drafts/batch-011-level-1.kanguen-seeded.json --audit SPELLS/workpacks/drafts/batch-011-level-1.authority-audit.json --output SPELLS/workpacks/drafts/batch-011-level-1.authority-seeded.json
 ~~~
 
-Araç her effect_id için bir automation iskeleti ekler. Mevcut yazılmış automation satırlarını değiştirmez; yinelenen ID veya effects karşılığı olmayan automation varsa durur. Yeni satırlardaki tier, adımlar, girdiler ve gerekçe bilerek __TODO__ olur. Ayşe her birini kuralın deterministikliğine göre tamamlar; araç tier veya mekanik kararı uydurmaz.
+PHB/XGE/SCAG kaynak kitabına göre ilgili resmi errata PDF'si, mevcut konsolide PHB/XGE sayfası, güncel Sage Advice ve SRD 5.1 taranır. Resmi kaynaklar hash-pinned gelir. Eşleşme bulunmaması "errata yok" anlamına gelmez; hiçbir sonuç otomatik olarak kural değişikliğine dönüştürülmez.
 
-### E. Finalize ve canonical validation
+Basılı birincil kaynak için araştırmacının yasal yerel PDF kopyasını özel cache'e indeksle:
+
+~~~bash
+python SPELLS/tools/spell_batch_builder.py research index-primary --book PHB --pdf "C:\DND\Player-Handbook-2014.pdf" --printing "PHB 2014, sahip olunan baskı"
+python SPELLS/tools/spell_batch_builder.py research audit-primary --input SPELLS/workpacks/drafts/batch-011-level-1.authority-seeded.json --output SPELLS/workpacks/drafts/batch-011-level-1.primary-page-audit.json
+~~~
+
+Araştırmacı PDF sayfasını gerçekten açıp başlığın büyünün birincil kural girişi olduğunu denetler. Sonra her büyü için doğru PDF sayfası ve envanterdeki gerçek basılı sayfa numarasıyla attest eder:
+
+~~~bash
+python SPELLS/tools/spell_batch_builder.py research attest-primary --input SPELLS/workpacks/drafts/batch-011-level-1.authority-seeded.json --spell-id magic_missile --book PHB --printed-page 257 --pdf-page AUDIT_PRIMARY_RAPORUNDAKI_PDF_SAYFASI --confirm-page-inspected --output SPELLS/workpacks/drafts/batch-011-level-1.primary-attested.json
+~~~
+
+PDF sayfası audit-primary çıktısından alınır; örnekteki yer tutucu doğrudan komuta yazılmaz. Attestation, özel PDF hash'i ve basılı sayfayı primary_rule kaydına ekler. İnsan incelemesi bayrağı verilmeden kaynak verified olamaz. Kaynak onayı büyünün tamamını verified yapmaz; errata yorumu ve typed effect incelemesi ayrıdır.
+
+### E. Typed effect'leri tariflerle, tüm batch için tek seferde kur
+
+~~~bash
+python SPELLS/tools/spell_batch_builder.py research research-dossier --input SPELLS/workpacks/drafts/batch-011-level-1.primary-attested.json --authority-audit SPELLS/workpacks/drafts/batch-011-level-1.authority-audit.json --output SPELLS/workpacks/drafts/batch-011-level-1.research-dossier.json
+python SPELLS/tools/spell_batch_builder.py research effect-recipes
+~~~
+
+Dossier Kanguen mekanik ipuçlarını, resmi kaynak arama sonuçlarını ve mevcut canonical batch'lerdeki aynı kind örneklerini listeler. Kanguen hasar/savingThrow etiketi effect değildir; örneğin hasar olup spell attack olmaması mümkündür. Magic Missile için bu ayrım korunur.
+
+Ayşe, 2014 birincil metni ve errata'yı okuyup gerçek effect parametrelerini hazırlar. Tercih edilen tek dosya formatı:
+
+- spells[]: batch içindeki her büyü için bir grup;
+- her grupta spell_id ve effects[];
+- her effect'te effect_id, recipe, source_ids, tam target, gerekirse typed trigger ve recipe'nin zorunlu fields değerleri.
+
+Ardından tek komutla bütün batch'i oluştur:
+
+~~~bash
+python SPELLS/tools/spell_batch_builder.py research compose-effects --input SPELLS/workpacks/drafts/batch-011-level-1.primary-attested.json --params SPELLS/workpacks/drafts/batch-011-level-1.effects.params.json --output SPELLS/workpacks/drafts/batch-011-level-1.effects-composed.json
+~~~
+
+Bu araç recipe'nin sabit trigger/target iskeletini kurar, her effect'i schema 1.2.0 ile doğrular ve source ID'lerini note'a bağlar. Zar, hedef, menzil, save, başarı/başarısızlık, süre, scaling, istisna veya effect türü uydurmaz. Bütün spell gruplarının effect'leri geçmeden çıktı dosyası yazmaz. Tek effect için eski compose-effect komutu da kullanılabilir.
+
+Varsayılan olarak primary_rule kaynağı verified=true olmalıdır. Henüz primary attest tamamlanmadan taslak deneniyorsa açıkça --allow-unverified-source kullanılabilir; bu taslak canonical kabul edilmez.
+
+### F. Automation eşlerini otomatik üret
+
+~~~bash
+python SPELLS/tools/spell_batch_builder.py scaffold-automation --input SPELLS/workpacks/drafts/batch-011-level-1.effects-composed.json --output SPELLS/workpacks/drafts/batch-011-level-1.paired.json
+~~~
+
+Araç her effect ID için automation satırı açar; mevcut tamamlanmış satırları korur. Tier, otomatik adımlar, girdiler ve gerçek GM kararları Ayşe tarafından kaynak kuralına göre tamamlanır. Tier yalnız kuralın deterministikliğini sınıflandırır; uygulama kodunun henüz bulunmaması C tier nedeni değildir.
+
+### G. Finalize ve canonical validation
 
 ~~~bash
 python SPELLS/tools/spell_batch_builder.py finalize --workpack SPELLS/workpacks/drafts/batch-011-level-1.authoring.json --input SPELLS/workpacks/drafts/batch-011-level-1.paired.json --output SPELLS/batches/batch-011-level-1.json
 ~~~
 
-Finalizer placeholder kalmışsa, 20 alan/kanıt haritası eksikse, effect/automation ID eşleşmesi bozuksa, üç zorunlu source rolü yoksa veya schema 1.2.0 geçmezse canonical dosya yazmaz.
+Finalizer placeholder kalmışsa, 20 alan/kanıt haritası eksikse, effect/automation ID eşleşmesi bozuksa, primary_rule/translation_reference tekil değilse, en az bir SHA-pinned errata kaynağı yoksa veya schema 1.2.0 geçmezse canonical dosya yazmaz. Bir büyü birden fazla ayrı resmi errata kaynağı taşıyabilir; tüm errata kaynakları hash-pinned olmalıdır.
 
 Önemli: prepare çıktıları üzerine yazılmaz. Yeni aşamaların her birine ayrı çıktı dosyası ver. --force yalnız dosyayı bilinçli olarak yenilemek istediğinde kullanılmalı.
 
