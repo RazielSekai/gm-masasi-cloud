@@ -116,6 +116,71 @@ class ResearchEngineTests(unittest.TestCase):
         self.assertEqual(hint["classification"], "research_hints_only")
         self.assertTrue(hint["lexical_signals"]["attack_roll_language_found_in_translation"])
 
+    def test_primary_page_override_requires_explicit_flag_and_records_review(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            cache = root / "SPELLS" / "workpacks" / "cache"
+            (root / "SPELLS" / "inventory").mkdir(parents=True)
+            inv = {"spells": [{
+                "id": "fireball", "name_original": "Fireball", "level": 3,
+                "school": "evocation", "primary_source": "PHB", "primary_page": 241,
+                "source_class_list_ids": ["Sorcerer", "Wizard"]
+            }]}
+            (root / "SPELLS" / "inventory" / "catalogue-inventory-2014-kanguen-1.44.0.json").write_text(
+                json.dumps(inv), encoding="utf-8")
+            index_dir = cache / "primary-pdf-index"
+            index_dir.mkdir(parents=True)
+            local_pdf_bytes = b"%PDF-test-page-override"
+            index = {
+                "book_code": "PHB", "printing_description": "PHB 2014 alternate printing",
+                "file_sha256": engine.sha256(local_pdf_bytes),
+                "git_blob_sha": engine.git_blob_sha(local_pdf_bytes),
+                "page_count": 100, "pages": [{
+                    "pdf_page": 10, "printed_page_candidate": 242,
+                    "text": "Fireball. Each creature in a 20-foot-radius sphere."
+                }]
+            }
+            (index_dir / "PHB.json").write_text(json.dumps(index), encoding="utf-8")
+            batch = {
+                "ruleset": "D&D 5e 2014", "schema_version": "1.2.0",
+                "batch_id": "research-primary-override", "record_count": 1,
+                "spells": [{
+                    "id": "fireball", "name_original": "Fireball", "status": "needs_review",
+                    "sources": [{
+                        "source_id": "fireball_primary_rule", "book": "Player's Handbook (2014)",
+                        "page": None, "url": None, "source_version": "not attested",
+                        "verified": False, "role": "primary_rule", "blob_sha": None
+                    }],
+                    "notes": []
+                }]
+            }
+            batch_path = root / "input.json"
+            batch_path.write_text(json.dumps(batch), encoding="utf-8")
+            old_root, old_cache = engine.ROOT, engine.CACHE
+            engine.ROOT, engine.CACHE = root, cache
+            try:
+                base = {
+                    "input": str(batch_path), "spell_id": "fireball", "book": "PHB",
+                    "printed_page": 242, "pdf_page": 10, "confirm_page_inspected": True,
+                    "output": str(root / "disallowed.json"), "force": False
+                }
+                disallowed = type("Args", (), {**base, "allow_page_override": False})()
+                with self.assertRaises(engine.ResearchError):
+                    engine.attest_primary_source(disallowed)
+                allowed = type("Args", (), {
+                    **base, "allow_page_override": True, "output": str(root / "allowed.json")
+                })()
+                self.assertEqual(engine.attest_primary_source(allowed), 0)
+                result = json.loads((root / "allowed.json").read_text(encoding="utf-8"))
+                spell = result["spells"][0]
+                source = next(s for s in spell["sources"] if s["role"] == "primary_rule")
+                self.assertEqual(source["page"], 242)
+                self.assertTrue(source["verified"])
+                self.assertIn("inventory locator was 241", source["source_version"])
+                self.assertIn("requires separate REVIEW", spell["notes"][-1]["text"])
+            finally:
+                engine.ROOT, engine.CACHE = old_root, old_cache
+
     def test_authority_apply_attaches_errata_and_separate_sage_advice_sources(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
