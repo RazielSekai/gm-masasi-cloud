@@ -91,7 +91,7 @@ Araştırmacı PDF sayfasını gerçekten açıp başlığın büyünün birinci
 python SPELLS/tools/spell_batch_builder.py research attest-primary --input SPELLS/workpacks/drafts/batch-011-level-1.authority-seeded.json --spell-id magic_missile --book PHB --printed-page 257 --pdf-page AUDIT_PRIMARY_RAPORUNDAKI_PDF_SAYFASI --confirm-page-inspected --output SPELLS/workpacks/drafts/batch-011-level-1.primary-attested.json
 ~~~
 
-PDF sayfası audit-primary çıktısından alınır; örnekteki yer tutucu doğrudan komuta yazılmaz. Attestation, özel PDF hash'i ve basılı sayfayı primary_rule kaydına ekler. İnsan incelemesi bayrağı verilmeden kaynak verified olamaz. Kaynak onayı büyünün tamamını verified yapmaz; errata yorumu ve typed effect incelemesi ayrıdır.
+PDF sayfası audit-primary çıktısından alınır; örnekteki yer tutucu doğrudan komuta yazılmaz. Normalde basılı sayfa envanter locator'ıyla uyuşmalıdır. Farklı baskı/yeniden basım için gerçek sayfa ayrıca doğrulandıysa --allow-page-override verilebilir; araç hem locator farkını hem gerçek sayfayı REVIEW notuna kaydeder. Attestation, özel PDF hash'i ve basılı sayfayı primary_rule kaydına ekler. İnsan incelemesi bayrağı verilmeden kaynak verified olamaz. Kaynak onayı büyünün tamamını verified yapmaz; errata yorumu ve typed effect incelemesi ayrıdır.
 
 ### E. Typed effect'leri tariflerle, tüm batch için tek seferde kur
 
