@@ -7,7 +7,7 @@ Draft scaffolds contain explicit TODOs and unknown evidence states; the tool nev
 invents mechanics, translations, source verification, errata, effects, or automation.
 """
 from __future__ import annotations
-import argparse, copy, json, os, re, sys
+import argparse, hashlib, json, os, re, sys, urllib.request
 from pathlib import Path
 
 ROOT = Path(os.environ.get("GM_SPELLS_ROOT", Path(__file__).resolve().parents[2])).resolve()
@@ -90,6 +90,370 @@ def record_draft(item):
              "field":None,"source_ids":[]}
         ]
     }
+
+
+SCHOOL_CODES = {
+    "A": "abjuration", "C": "conjuration", "D": "divination",
+    "E": "enchantment", "V": "evocation", "I": "illusion",
+    "N": "necromancy", "T": "transmutation",
+}
+TIME_UNITS = {"dakika": "minute", "saat": "hour", "sıra": "round"}
+DURATION_UNITS = {"dakika": "minute", "saat": "hour", "gün": "day", "sıra": "round"}
+AREA_SHAPES = {"radius": "sphere", "sphere": "sphere", "cone": "cone",
+               "line": "line", "hemisphere": "hemisphere", "cube": "cube"}
+
+def git_blob_sha(raw):
+    """Return the Git object SHA-1 for exact file bytes, not a plain SHA-1."""
+    return hashlib.sha1(b"blob " + str(len(raw)).encode("ascii") + b"\0" + raw).hexdigest()
+
+def fetch_kanguen(a):
+    data = read(INV)
+    out_dir = pathof(a.output_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for source in data.get("source_files", []):
+        url = source.get("raw_url", "")
+        if not url.startswith("https://raw.githubusercontent.com/kanguen/kanguen.github.io/"):
+            raise BuildError(f"Güvenilmeyen Kanguen kaynak URL'si: {url}")
+        target = out_dir / source["file"]
+        expected = source.get("blob_sha")
+        if target.exists() and not a.force:
+            actual = git_blob_sha(target.read_bytes())
+            if actual != expected:
+                raise BuildError(f"Önbellek SHA uyuşmazlığı: {target}; --force ile yeniden indir.")
+            print(f"Önbellek doğrulandı: {target} ({actual})")
+            continue
+        request = urllib.request.Request(url, headers={"User-Agent": "GM-Masasi-Spell-Batch-Builder/2"})
+        try:
+            with urllib.request.urlopen(request, timeout=45) as response:
+                raw = response.read()
+        except Exception as e:
+            raise BuildError(f"Kanguen kaynağı indirilemedi ({url}): {e}") from e
+        actual = git_blob_sha(raw)
+        if actual != expected:
+            raise BuildError(f"Kanguen SHA uyuşmazlığı ({source['file']}): beklenen {expected}, gelen {actual}")
+        target.write_bytes(raw)
+        print(f"İndirildi ve Git blob SHA doğrulandı: {target} ({actual})")
+    print("Kanguen 1.44.0 üç kaynak dosyası sabit envanter SHA'larıyla doğrulandı.")
+    return 0
+
+def load_kanguen_sources(source_dir):
+    inventory_data = read(INV)
+    loaded = {}
+    for source in inventory_data.get("source_files", []):
+        path = pathof(Path(source_dir) / source["file"])
+        if not path.is_file():
+            raise BuildError(f"Kanguen kaynak dosyası bulunamadı: {path}; önce fetch-kanguen çalıştır.")
+        raw_bytes = path.read_bytes()
+        actual = git_blob_sha(raw_bytes)
+        if actual != source.get("blob_sha"):
+            raise BuildError(f"Kanguen kaynak SHA uyuşmuyor: {path}; beklenen {source.get('blob_sha')}, gelen {actual}")
+        try:
+            payload = json.loads(raw_bytes.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as e:
+            raise BuildError(f"Kanguen JSON okunamadı ({path}): {e}") from e
+        spells = payload.get("spell")
+        if not isinstance(spells, list) or len(spells) != source.get("record_count"):
+            raise BuildError(f"Kanguen kayıt sayısı uyuşmuyor: {path}")
+        loaded[source["source"]] = (source, spells)
+    return inventory_data, loaded
+
+def flatten_kanguen_text(value):
+    """Flatten Kanguen entries/lists/tables while preserving visible wording."""
+    if isinstance(value, str):
+        text = re.sub(r"\{@[A-Za-z]+\s+([^}|]+)(?:\|[^}]*)?\}", r"\1", value)
+        return text.strip()
+    if isinstance(value, list):
+        return "\n".join(x for x in (flatten_kanguen_text(v) for v in value) if x)
+    if isinstance(value, dict):
+        parts = []
+        if value.get("name"):
+            parts.append(str(value["name"]).strip() + ":")
+        for key in ("entries", "items", "colLabels", "rows"):
+            if key in value:
+                child = flatten_kanguen_text(value[key])
+                if child:
+                    parts.append(child)
+        if not parts and isinstance(value.get("text"), str):
+            parts.append(flatten_kanguen_text(value["text"]))
+        return "\n".join(parts)
+    return ""
+
+def kanguen_title_parts(title):
+    title = str(title or "").strip()
+    if " (" in title and title.endswith(")"):
+        original, translated = title.split(" (", 1)
+        return original.strip(), translated[:-1].strip()
+    return title, None
+
+def map_kanguen_time(entries):
+    if not isinstance(entries, list) or len(entries) != 1:
+        return {"kind": "__TODO__", "amount": None, "unit": None, "trigger": None, "special_text": "__TODO__"}, False
+    entry = entries[0] or {}
+    unit = entry.get("unit")
+    amount = entry.get("number")
+    if unit == "eylem" and amount == 1:
+        return {"kind": "action", "amount": 1, "unit": None, "trigger": None, "special_text": None}, True
+    if unit == "bonus" and amount == 1:
+        return {"kind": "bonus_action", "amount": 1, "unit": None, "trigger": None, "special_text": None}, True
+    if unit == "reaksiyon":
+        trigger = entry.get("condition")
+        return {"kind": "reaction", "amount": None, "unit": None,
+                "trigger": trigger or "__TODO__", "special_text": None}, bool(trigger)
+    if unit in TIME_UNITS and isinstance(amount, (int, float)) and amount > 0:
+        return {"kind": "timed", "amount": amount, "unit": TIME_UNITS[unit],
+                "trigger": None, "special_text": None}, True
+    return {"kind": "__TODO__", "amount": None, "unit": None, "trigger": None, "special_text": "__TODO__"}, False
+
+def map_kanguen_range(value):
+    value = value or {}
+    raw_type = value.get("type")
+    distance = value.get("distance") or {}
+    dist_type = distance.get("type")
+    amount = distance.get("amount")
+    if raw_type == "point":
+        if dist_type in ("self", "touch", "sight", "unlimited"):
+            return {"kind": dist_type, "distance": None, "unit": None,
+                    "shape": None, "area_size": None, "special_text": None}, True
+        if dist_type in ("feet", "miles") and isinstance(amount, (int, float)) and amount >= 0:
+            return {"kind": "point", "distance": amount, "unit": dist_type,
+                    "shape": None, "area_size": None, "special_text": None}, True
+        return {"kind": "__TODO__", "distance": None, "unit": None,
+                "shape": None, "area_size": None, "special_text": "__TODO__"}, False
+    if raw_type == "special":
+        return {"kind": "special", "distance": None, "unit": None,
+                "shape": None, "area_size": None, "special_text": "__TODO__"}, False
+    if raw_type in AREA_SHAPES and dist_type in ("feet", "miles") and isinstance(amount, (int, float)) and amount > 0:
+        shape = AREA_SHAPES[raw_type]
+        if shape == "sphere" or shape == "hemisphere":
+            area_size = {"radius": amount, "unit": dist_type}
+        elif shape == "cube":
+            area_size = {"side": amount, "unit": dist_type}
+        else:
+            area_size = {"length": amount, "unit": dist_type}
+        label = {"sphere": "radius", "hemisphere": "hemisphere", "cone": "cone",
+                 "line": "line", "cube": "cube"}[shape]
+        return {"kind": "self", "distance": amount, "unit": dist_type,
+                "shape": shape, "area_size": area_size,
+                "special_text": f"Self ({amount}-{dist_type} {label})"}, True
+    return {"kind": "__TODO__", "distance": None, "unit": None,
+            "shape": None, "area_size": None, "special_text": "__TODO__"}, False
+
+def map_kanguen_duration(entries):
+    if not isinstance(entries, list) or len(entries) != 1:
+        return {"kind": "__TODO__", "amount": None, "unit": None, "ends_when": [], "special_text": "__TODO__"}, False
+    entry = entries[0] or {}
+    kind = entry.get("type")
+    if kind == "instant":
+        return {"kind": "instant", "amount": None, "unit": None, "ends_when": [], "special_text": None}, True
+    if kind == "permanent":
+        ends = entry.get("ends") or []
+        return {"kind": "permanent", "amount": None, "unit": None,
+                "ends_when": [str(x) for x in ends], "special_text": None}, True
+    if kind == "timed":
+        duration = entry.get("duration") or {}
+        unit = duration.get("type")
+        amount = duration.get("amount")
+        if unit in DURATION_UNITS and isinstance(amount, (int, float)) and amount > 0:
+            return {"kind": "timed", "amount": amount, "unit": DURATION_UNITS[unit],
+                    "ends_when": [], "special_text": None}, True
+    if kind == "special":
+        return {"kind": "special", "amount": None, "unit": None,
+                "ends_when": [], "special_text": "__TODO__"}, False
+    return {"kind": "__TODO__", "amount": None, "unit": None,
+            "ends_when": [], "special_text": "__TODO__"}, False
+
+def map_kanguen_material(components):
+    material = components.get("m")
+    if material is None or material is False:
+        return ({"verbal": bool(components.get("v")), "somatic": bool(components.get("s")), "material": False},
+                {"required": False, "description_tr": None, "cost_gp": None, "consumed": False})
+    if isinstance(material, str):
+        description, cost, consumed = material, None, False
+    elif isinstance(material, dict):
+        description = material.get("text")
+        cost = material.get("cost")
+        consumed = bool(material.get("consume", False))
+    else:
+        description, cost, consumed = None, None, False
+    if not isinstance(description, str) or not description.strip():
+        description = "__TODO__"
+    return ({"verbal": bool(components.get("v")), "somatic": bool(components.get("s")), "material": True},
+            {"required": True, "description_tr": description, "cost_gp": cost, "consumed": consumed})
+
+def hydrate_record(record, item, raw, source_meta, inventory_data):
+    original_name, translated_name = kanguen_title_parts(raw.get("name"))
+    if original_name != item.get("name_original"):
+        raise BuildError(f"{record['id']}: Kanguen başlığı eşleşmiyor: {raw.get('name')}")
+    if raw.get("level") != item.get("level"):
+        raise BuildError(f"{record['id']}: Kanguen seviye uyuşmazlığı.")
+    school = SCHOOL_CODES.get(raw.get("school"))
+    if school != item.get("school"):
+        raise BuildError(f"{record['id']}: Kanguen okul uyuşmazlığı: {raw.get('school')} / {school} / {item.get('school')}")
+    if raw.get("page") != item.get("primary_page"):
+        raise BuildError(f"{record['id']}: Kanguen sayfa locator uyuşmazlığı.")
+    book_code = item.get("primary_source")
+    time_data, time_ok = map_kanguen_time(raw.get("time"))
+    range_data, range_ok = map_kanguen_range(raw.get("range"))
+    duration_data, duration_ok = map_kanguen_duration(raw.get("duration"))
+    components, material = map_kanguen_material(raw.get("components") or {})
+    concentration = any(bool(x.get("concentration")) for x in (raw.get("duration") or []) if isinstance(x, dict))
+    ritual = bool((raw.get("meta") or {}).get("ritual"))
+    description = flatten_kanguen_text(raw.get("entries"))
+    higher = flatten_kanguen_text(raw.get("entriesHigherLevel"))
+    if not description:
+        description = "__TODO__"
+    record.update({
+        "name_tr": translated_name or item.get("name_tr") or "__TODO__",
+        "name_original": original_name,
+        "level": raw["level"],
+        "school": school,
+        "casting_time": time_data,
+        "range": range_data,
+        "components": components,
+        "material": material,
+        "duration": duration_data,
+        "concentration": concentration,
+        "ritual": ritual,
+        "description": description,
+        "higher_levels": higher if higher else None,
+        "access": direct_access(item),
+        "status": "needs_review",
+    })
+    translation_source = {
+        "source_id": f"{record['id']}_kanguen_translation",
+        "book": f"Kanguen 5eTürkçe 1.44.0 ({book_code})",
+        "page": raw.get("page") if isinstance(raw.get("page"), int) else None,
+        "url": source_meta["raw_url"],
+        "source_version": inventory_data.get("translation_version", "5eTürkçe 1.44.0"),
+        "verified": True,
+        "role": "translation_reference",
+        "blob_sha": source_meta["blob_sha"],
+    }
+    primary_source = {
+        "source_id": f"{record['id']}_primary_rule",
+        "book": BOOKS.get(book_code, book_code or "2014 source book"),
+        "page": None, "url": None,
+        "source_version": "D&D 5e 2014; original printed entry/page requires independent verification",
+        "verified": False, "role": "primary_rule", "blob_sha": None,
+    }
+    errata_source = {
+        "source_id": f"{record['id']}_official_errata_review",
+        "book": f"Official {BOOKS.get(book_code, book_code)} errata",
+        "page": None, "url": None,
+        "source_version": "2014 official errata review required; no finding pre-assumed",
+        "verified": False, "role": "errata", "blob_sha": None,
+    }
+    record["sources"] = [primary_source, translation_source, errata_source]
+    maps = [n for n in record.get("notes", []) if isinstance(n, dict) and n.get("kind") == "field_status_map"]
+    if len(maps) != 1:
+        raise BuildError(f"{record['id']}: hydration öncesi tek field_status_map gerekli.")
+    values = maps[0]["values"]
+    for key in FIELDS:
+        values[key] = "unknown"
+    values.update({
+        "id": "normalized", "name_tr": "normalized", "name_original": "inferred",
+        "level": "inferred", "school": "inferred",
+        "casting_time": "inferred" if time_ok else "unknown",
+        "range": "inferred" if range_ok else "unknown",
+        "components": "inferred", "material": "inferred",
+        "duration": "inferred" if duration_ok else "unknown",
+        "concentration": "inferred", "ritual": "inferred",
+        "description": "inferred",
+        "higher_levels": "inferred" if higher else "unknown",
+        "access": "inferred", "effects": "unknown", "automation": "unknown",
+        "sources": "inferred", "status": "normalized", "notes": "inferred",
+    })
+    maps[0]["text"] = "Kanguen 5eTürkçe 1.44.0 verisi SHA-1 Git blob kimliğiyle doğrulanmış seed'dir; 2014 birincil kural metni ve resmî errata ayrıca kontrol edilmeden kayıt verified yapılamaz."
+    maps[0]["source_ids"] = [translation_source["source_id"]]
+    notes = [n for n in record.get("notes", []) if not (isinstance(n, dict) and n.get("kind") == "research_note" and n.get("field") is None)]
+    notes.append({
+        "kind": "research_note",
+        "text": "Bu kayıt Kanguen 5eTürkçe 1.44.0 ham verisinden seed edildi. Türkçe açıklama ve temel alanlar birincil PHB/XGE/SCAG metni yerine geçmez. Primary rule ve errata kaynakları bilerek verified=false bırakıldı. Effects/automation elle kanıta göre modellenmelidir.",
+        "field": None,
+        "source_ids": [translation_source["source_id"]],
+    })
+    if not time_ok:
+        notes.append({"kind": "research_note", "text": "Kanguen casting-time verisi çoklu veya özel biçimde; canonical tek casting_time nesnesine güvenle indirgenemedi, elle araştırılmalı.", "field": "casting_time", "source_ids": [translation_source["source_id"]]})
+    if not range_ok:
+        notes.append({"kind": "research_note", "text": "Kanguen range verisi otomatik canonical biçime güvenle eşlenemedi; elle araştırılmalı.", "field": "range", "source_ids": [translation_source["source_id"]]})
+    if not duration_ok:
+        notes.append({"kind": "research_note", "text": "Kanguen duration birden fazla kip veya special süre içeriyor; tek canonical duration alanına güvenle indirgenemedi.", "field": "duration", "source_ids": [translation_source["source_id"]]})
+    if not higher:
+        notes.append({"kind": "research_note", "text": "Kanguen kaydında entriesHigherLevel bulunmadı; birincil 2014 kaynaktan upcast maddesi yokluğu ayrıca doğrulanmalı.", "field": "higher_levels", "source_ids": [translation_source["source_id"]]})
+    record["notes"] = notes
+
+def hydrate_batch(a):
+    batch = read(a.input)
+    if batch.get("schema_version") != "1.2.0" or batch.get("ruleset") != "D&D 5e 2014":
+        raise BuildError("Yalnız D&D 5e 2014 / schema 1.2.0 draft batch hydrate edilebilir.")
+    inventory_data, sources = load_kanguen_sources(a.source_dir)
+    inv = inventory()
+    source_index = {}
+    for book_code, (meta, raw_spells) in sources.items():
+        for raw in raw_spells:
+            original, _ = kanguen_title_parts(raw.get("name"))
+            key = (book_code, original)
+            if key in source_index:
+                raise BuildError(f"Kanguen kaynağında yinelenen başlık: {key}")
+            source_index[key] = (meta, raw)
+    for record in batch.get("spells", []):
+        item = inv.get(record.get("id"))
+        if not item:
+            raise BuildError(f"Envanterde büyü yok: {record.get('id')}")
+        key = (item.get("primary_source"), item.get("name_original"))
+        match = source_index.get(key)
+        if not match:
+            raise BuildError(f"Kanguen kaynağında eşleşen büyü bulunamadı: {key}")
+        meta, raw = match
+        hydrate_record(record, item, raw, meta, inventory_data)
+    out = pathof(a.output)
+    if out.exists() and not a.force:
+        raise BuildError(f"Çıktı mevcut: {out}; --force olmadan üzerine yazmıyorum.")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(batch, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"Kanguen hydration tamamlandı: {out} | {len(batch.get('spells', []))} kayıt")
+    print("Seed alanlar inferred olarak işaretlendi; primary rule ve errata verified=false.")
+    return 0
+
+def scaffold_automation(a):
+    batch = read(a.input)
+    if batch.get("schema_version") != "1.2.0" or batch.get("ruleset") != "D&D 5e 2014":
+        raise BuildError("Yalnız D&D 5e 2014 / schema 1.2.0 draft batch kabul edilir.")
+    total = 0
+    for record in batch.get("spells", []):
+        effect_ids = [e.get("effect_id") for e in record.get("effects", [])]
+        if not effect_ids or any(not x for x in effect_ids):
+            raise BuildError(f"{record.get('id')}: önce effect_id içeren typed effects yazılmalı.")
+        if len(effect_ids) != len(set(effect_ids)):
+            raise BuildError(f"{record.get('id')}: effects içinde yinelenen effect_id var.")
+        existing = record.get("automation", [])
+        existing_ids = [x.get("effect_id") for x in existing]
+        if len(existing_ids) != len(set(existing_ids)):
+            raise BuildError(f"{record.get('id')}: automation içinde yinelenen effect_id var.")
+        orphaned = set(existing_ids) - set(effect_ids)
+        if orphaned:
+            raise BuildError(f"{record.get('id')}: effects karşılığı olmayan automation satırı: {sorted(orphaned)}")
+        by_id = {x["effect_id"]: x for x in existing}
+        for effect_id in effect_ids:
+            if effect_id not in by_id:
+                existing.append({
+                    "effect_id": effect_id,
+                    "tier": "__TODO__",
+                    "automated_steps": ["__TODO__"],
+                    "required_inputs": ["__TODO__"],
+                    "manual_steps": [],
+                    "reason": "__TODO__",
+                })
+                total += 1
+        record["automation"] = existing
+    out = pathof(a.output)
+    if out.exists() and not a.force:
+        raise BuildError(f"Çıktı mevcut: {out}; --force olmadan üzerine yazmıyorum.")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(batch, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"Automation taslak eşleri: {total} yeni satır | {out}")
+    print("Tier ve otomasyon içeriği TODO'dur; kural araştırması olmadan otomatik sınıflandırma yapılmaz.")
+    return 0
 
 
 def list_cmd(a):
@@ -231,6 +595,9 @@ def finalize(a):
 def main():
     p=argparse.ArgumentParser(description="Her seviye için genel D&D 5e 2014 spell batch aracı.")
     sub=p.add_subparsers(dest="cmd",required=True)
+    q=sub.add_parser("fetch-kanguen"); q.add_argument("--output-dir",default="SPELLS/workpacks/cache/kanguen"); q.add_argument("--force",action="store_true"); q.set_defaults(fn=fetch_kanguen)
+    q=sub.add_parser("hydrate"); q.add_argument("--input",required=True); q.add_argument("--source-dir",default="SPELLS/workpacks/cache/kanguen"); q.add_argument("--output",required=True); q.add_argument("--force",action="store_true"); q.set_defaults(fn=hydrate_batch)
+    q=sub.add_parser("scaffold-automation"); q.add_argument("--input",required=True); q.add_argument("--output",required=True); q.add_argument("--force",action="store_true"); q.set_defaults(fn=scaffold_automation)
     q=sub.add_parser("list"); q.add_argument("--level",type=int,choices=range(10),required=True); q.set_defaults(fn=list_cmd)
     q=sub.add_parser("prepare"); q.add_argument("--level",type=int,choices=range(10),required=True); q.add_argument("--batch-id",required=True)
     q.add_argument("--size",type=int,default=8); q.add_argument("--ids",nargs="+"); q.add_argument("--output")
