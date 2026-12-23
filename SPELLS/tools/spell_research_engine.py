@@ -1,0 +1,701 @@
+#!/usr/bin/env python3
+"""Source-evidence and typed-effect authoring engine for D&D 5e (2014).
+
+Never writes copyrighted rulebook text to the repository. User-supplied primary PDFs
+are indexed into the ignored SPELLS/workpacks/cache tree. Official errata PDFs are
+downloaded from Wizards, hashed, and searched; no direct-name hit is not a finding
+that no rule correction applies.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import sys
+import urllib.request
+from pathlib import Path
+from urllib.parse import urlparse
+
+ROOT = Path(__file__).resolve().parents[2]
+CACHE = ROOT / "SPELLS" / "workpacks" / "cache"
+REGISTRY = ROOT / "SPELLS" / "research" / "official-source-registry-2014.json"
+RECIPES = ROOT / "SPELLS" / "research" / "effect-recipes-1.json"
+INVENTORY = ROOT / "SPELLS" / "inventory" / "catalogue-inventory-2014-kanguen-1.44.0.json"
+SCHEMA = ROOT / "SPELLS" / "schema" / "spell.schema.1.2.0.json"
+BOOKS = {"PHB": "Player's Handbook (2014)", "XGE": "Xanathar's Guide to Everything (2017)", "SCAG": "Sword Coast Adventurer's Guide (2015)"}
+EFFECT_FIELDS = {"attack", "damage", "save", "bonus", "movement", "area", "duration",
+                 "choices", "constraints", "scaling", "special_text", "details"}
+
+class ResearchError(Exception):
+    pass
+
+def read_json(path):
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except FileNotFoundError as exc:
+        raise ResearchError(f"File not found: {path}") from exc
+    except json.JSONDecodeError as exc:
+        raise ResearchError(f"Invalid JSON {path}: {exc}") from exc
+
+def write_json(path, data, force=False, private=False):
+    out = Path(path)
+    if not out.is_absolute():
+        out = ROOT / out
+    out = out.resolve()
+    if private and not out.is_relative_to(CACHE.resolve()):
+        raise ResearchError(f"Private source output must remain under {CACHE}; refusing to write {out}")
+    if out.exists() and not force:
+        raise ResearchError(f"Output exists: {out}; use --force only when intentional.")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return out
+
+def git_blob_sha(raw):
+    return hashlib.sha1(b"blob " + str(len(raw)).encode("ascii") + b"\0" + raw).hexdigest()
+
+def sha256(raw):
+    return hashlib.sha256(raw).hexdigest()
+
+def pdf_reader(path):
+    try:
+        from pypdf import PdfReader
+    except ImportError as exc:
+        raise ResearchError("PDF research needs pypdf. Install: python -m pip install -r SPELLS/tools/requirements-source-research.txt") from exc
+    try:
+        reader = PdfReader(str(path))
+    except Exception as exc:
+        raise ResearchError(f"Cannot read PDF {path}: {exc}") from exc
+    if reader.is_encrypted:
+        try:
+            if not reader.decrypt(""):
+                raise ResearchError(f"PDF is encrypted and cannot be opened without a password: {path}")
+        except Exception as exc:
+            raise ResearchError(f"PDF is encrypted: {path}") from exc
+    return reader
+
+def extract_pdf_pages(path):
+    reader = pdf_reader(path)
+    pages = []
+    for index, page in enumerate(reader.pages, start=1):
+        text = page.extract_text(extraction_mode="layout") or page.extract_text() or ""
+        pages.append({"pdf_page": index, "text": text})
+    if not any(p["text"].strip() for p in pages):
+        raise ResearchError(f"No extractable text layer in {path}. This tool does not silently OCR; provide a text PDF or inspect scans manually.")
+    return reader, pages
+
+def normalise(value):
+    value = str(value or "").casefold().replace("’", "'").replace("–", "-").replace("—", "-")
+    value = re.sub(r"[^a-z0-9]+", " ", value)
+    return " ".join(value.split())
+
+def title_variants(spell):
+    names = [spell.get("name_original", ""), spell.get("id", "").replace("_", " ")]
+    result = []
+    seen = set()
+    for name in names:
+        norm = normalise(name)
+        if norm and norm not in seen:
+            seen.add(norm)
+            result.append((name, norm))
+    return result
+
+def exact_mentions(text, variants):
+    norm_text = normalise(text)
+    hits = []
+    for original, norm in variants:
+        if not norm:
+            continue
+        # A normalized boundary match avoids substring false positives such as "Aid" in "said".
+        if re.search(r"(?<![a-z0-9])" + re.escape(norm) + r"(?![a-z0-9])", norm_text):
+            hits.append(original)
+    return hits
+
+def errata_heading_hit(page_text, spell_name):
+    compact = re.sub(r"\s+", " ", page_text)
+    name = re.escape(spell_name)
+    # Errata entries normally have a spell/feature heading followed by a printed page.
+    return bool(re.search(name + r"\s*\(p(?:age)?\.?\s*\d+\)", compact, re.IGNORECASE))
+
+def context_label(page_text, spell_name):
+    compact = re.sub(r"\s+", " ", page_text)
+    match = re.search(re.escape(spell_name), compact, re.IGNORECASE)
+    if not match:
+        return "name mention; inspect the PDF page"
+    before = compact[max(0, match.start() - 100):match.start()]
+    after = compact[match.end():match.end() + 100]
+    prefix = before.split(".")[-1].strip()
+    suffix = after.split(".")[0].strip()
+    candidate = (prefix + " " + spell_name + " " + suffix).strip()
+    # Store only a compact locator label, never copied page prose.
+    return (candidate[:100] if len(candidate) <= 100 else spell_name)
+
+def document_version(text, hint):
+    match = re.search(r"\bVersion\s+([0-9]+(?:\.[0-9]+)+)", text, re.IGNORECASE)
+    if match:
+        return "Version " + match.group(1)
+    return hint
+
+def safe_cache_path(subdir, filename):
+    target = (CACHE / subdir / filename).resolve()
+    if not target.is_relative_to(CACHE.resolve()):
+        raise ResearchError("Unsafe cache path.")
+    return target
+
+def fetch_authorities(args):
+    registry = read_json(REGISTRY)
+    out_dir = safe_cache_path("official-references", "placeholder").parent
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for doc in registry["documents"]:
+        url = doc["url"]
+        parsed = urlparse(url)
+        if parsed.scheme != "https" or parsed.hostname != "media.wizards.com":
+            raise ResearchError(f"Official reference URL is not on the pinned Wizards media host: {url}")
+        target = out_dir / (doc["id"] + ".pdf")
+        if target.exists() and not args.force:
+            raw = target.read_bytes()
+            print(f"CACHED {doc['id']} git_blob_sha={git_blob_sha(raw)} sha256={sha256(raw)}")
+            continue
+        request = urllib.request.Request(url, headers={"User-Agent": "GM-Masasi-Spell-Research/1"})
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response:
+                raw = response.read()
+        except Exception as exc:
+            raise ResearchError(f"Cannot download {doc['id']} from official host: {exc}") from exc
+        if not raw.startswith(b"%PDF"):
+            raise ResearchError(f"Downloaded reference is not a PDF: {doc['id']}")
+        target.write_bytes(raw)
+        print(f"FETCHED {doc['id']} git_blob_sha={git_blob_sha(raw)} sha256={sha256(raw)}")
+    print(f"Official PDFs cached privately under {out_dir}. They are not committed to Git.")
+    return 0
+
+def load_authority_texts():
+    registry = read_json(REGISTRY)
+    docs = {}
+    for doc in registry["documents"]:
+        path = safe_cache_path("official-references", doc["id"] + ".pdf")
+        if not path.is_file():
+            raise ResearchError(f"Missing official reference {path}; run fetch-authorities first.")
+        raw = path.read_bytes()
+        reader, pages = extract_pdf_pages(path)
+        combined = "\n".join(p["text"] for p in pages)
+        docs[doc["id"]] = {
+            "meta": doc,
+            "path": path,
+            "raw": raw,
+            "pages": pages,
+            "text": combined,
+            "version": document_version(combined, doc.get("version_hint", "version not stated")),
+            "page_count": len(reader.pages),
+        }
+    return registry, docs
+
+def audit_authority_batch(args):
+    batch = read_json(args.input)
+    if batch.get("schema_version") != "1.2.0" or batch.get("ruleset") not in ("D&D 5e 2014", "D&D 5e (2014)"):
+        raise ResearchError("Only D&D 5e (2014) / schema 1.2.0 batches are supported.")
+    registry, docs = load_authority_texts()
+    report = {
+        "report_version": 1,
+        "ruleset": "D&D 5e 2014",
+        "batch_id": batch.get("batch_id"),
+        "generated_by": "SPELLS/tools/spell_research_engine.py",
+        "authority_policy": "A named hit is a candidate for review, not an automatically applied rule correction. No named hit never proves that a general rule or erratum is irrelevant.",
+        "documents": [],
+        "spells": [],
+    }
+    for doc_id, loaded in docs.items():
+        report["documents"].append({
+            "id": doc_id, "kind": loaded["meta"]["kind"], "book_code": loaded["meta"].get("book_code"),
+            "authority": loaded["meta"]["authority"], "version": loaded["version"],
+            "url": loaded["meta"]["url"], "page_count": loaded["page_count"],
+            "git_blob_sha": git_blob_sha(loaded["raw"]), "sha256": sha256(loaded["raw"]),
+            "license": loaded["meta"].get("license"),
+        })
+    for spell in batch.get("spells", []):
+        # Kanguen source book and inventory remain the authoritative selection for which errata PDF to inspect.
+        inv = read_json(INVENTORY)
+        inv_by_id = {s["id"]: s for s in inv["spells"]}
+        item = inv_by_id.get(spell.get("id"))
+        if not item:
+            raise ResearchError(f"Spell absent from inventory: {spell.get('id')}")
+        book_code = item.get("primary_source")
+        selected_id = {"PHB": "phb_errata", "XGE": "xge_errata", "SCAG": "scag_errata"}.get(book_code)
+        if not selected_id:
+            raise ResearchError(f"No official errata document mapping for book: {book_code}")
+        errata = docs[selected_id]
+        variants = title_variants(spell)
+        matches = []
+        for page in errata["pages"]:
+            names = exact_mentions(page["text"], variants)
+            if names:
+                direct = any(errata_heading_hit(page["text"], name) for name in names)
+                matches.append({
+                    "pdf_page": page["pdf_page"],
+                    "match_type": "entry_heading_candidate" if direct else "name_mention_candidate",
+                    "matched_variants": names,
+                    "locator": context_label(page["text"], names[0]),
+                })
+        sage = docs["sage_advice_v27"]
+        sage_matches = []
+        for page in sage["pages"]:
+            names = exact_mentions(page["text"], variants)
+            if names:
+                sage_matches.append({"pdf_page": page["pdf_page"], "matched_variants": names,
+                                     "locator": context_label(page["text"], names[0])})
+        srd = docs["srd_51_cc"]
+        srd_matches = []
+        for page in srd["pages"]:
+            names = exact_mentions(page["text"], variants)
+            if names:
+                srd_matches.append({"pdf_page": page["pdf_page"], "matched_variants": names})
+                if len(srd_matches) >= 4:
+                    break
+        heading_hits = [m for m in matches if m["match_type"] == "entry_heading_candidate"]
+        report["spells"].append({
+            "id": spell["id"], "name_original": spell.get("name_original"),
+            "primary_book_code": book_code, "inventory_primary_page_locator": item.get("primary_page"),
+            "official_errata": {
+                "document_id": selected_id, "version": errata["version"], "url": errata["meta"]["url"],
+                "git_blob_sha": git_blob_sha(errata["raw"]),
+                "named_match_status": "entry_heading_candidate" if heading_hits else ("name_mention_candidate" if matches else "no_direct_name_match"),
+                "matches": matches,
+                "required_human_check": True,
+                "warning": "No direct name match does not establish that no general erratum or reprint correction affects this spell.",
+            },
+            "sage_advice": {
+                "document_id": "sage_advice_v27", "version": sage["version"], "url": sage["meta"]["url"],
+                "git_blob_sha": git_blob_sha(sage["raw"]), "matches": sage_matches,
+                "required_human_check": bool(sage_matches),
+            },
+            "srd_51": {
+                "document_id": "srd_51_cc", "version": srd["version"], "url": srd["meta"]["url"],
+                "git_blob_sha": git_blob_sha(srd["raw"]), "license": "CC-BY-4.0",
+                "match_status": "name_present_candidate" if srd_matches else "not_found",
+                "matches": srd_matches,
+                "warning": "An SRD match is an open 2014 rules reference, not proof of the printed PHB/XGE/SCAG page or complete source coverage.",
+            },
+            "primary_book_pdf_status": "not_indexed; use index-primary on your legally obtained PDF",
+            "mechanic_tags_from_inventory": {
+                "direct_class_lists": item.get("source_class_list_ids") or [],
+                "subclass_access_hints_not_canonical": item.get("subclass_access") or [],
+            },
+        })
+    output = write_json(args.output, report, args.force, private=False)
+    print(f"Official source dossier: {output}")
+    print(f"Spells checked: {len(report['spells'])}")
+    print("Each no-hit is explicitly a search result, never an errata clearance.")
+    return 0
+
+def apply_authority_audit(args):
+    batch = read_json(args.input)
+    audit = read_json(args.audit)
+    if batch.get("batch_id") != audit.get("batch_id"):
+        raise ResearchError("Batch ID mismatch between batch and source audit.")
+    docs = {d["id"]: d for d in audit["documents"]}
+    findings = {s["id"]: s for s in audit["spells"]}
+    rows = {"PHB": "phb_errata", "XGE": "xge_errata", "SCAG": "scag_errata"}
+    updated = 0
+    for spell in batch.get("spells", []):
+        finding = findings.get(spell["id"])
+        if not finding:
+            raise ResearchError(f"Audit report missing spell: {spell['id']}")
+        doc_id = rows.get(finding["primary_book_code"])
+        doc = docs.get(doc_id)
+        if not doc:
+            raise ResearchError(f"Audit report missing official errata document {doc_id}")
+        source_id = spell["id"] + "_official_errata"
+        source = {
+            "source_id": source_id,
+            "book": BOOKS[finding["primary_book_code"]] + " — official errata",
+            "page": None,
+            "url": doc["url"],
+            "source_version": doc["version"] + "; downloaded from Wizards official host; Git blob SHA " + doc["git_blob_sha"],
+            "verified": True,
+            "role": "errata",
+            "blob_sha": doc["git_blob_sha"],
+        }
+        old = [s for s in spell.get("sources", []) if s.get("role") == "errata"]
+        spell["sources"] = [s for s in spell.get("sources", []) if s.get("role") != "errata"] + [source]
+        hits = finding["official_errata"]["matches"]
+        status = finding["official_errata"]["named_match_status"]
+        pages = sorted({x["pdf_page"] for x in hits})
+        note_text = (
+            f"Wizards official {doc['version']} errata PDF was fetched and SHA-pinned. "
+            f"Exact spell-name search result: {status}; PDF page(s): {pages or 'no direct-name match'}. "
+            "A no-hit is not proof that general rules, later printings, or a non-name-specific correction do not affect the spell. "
+            "Human review of the cited pages and related general rules is still required."
+        )
+        notes = [n for n in spell.get("notes", []) if not (
+            isinstance(n, dict) and n.get("kind") == "research_note"
+            and n.get("field") == "sources" and "Wizards official" in n.get("text", "")
+        )]
+        notes.append({"kind": "research_note", "text": note_text, "field": "sources", "source_ids": [source_id]})
+        spell["notes"] = notes
+        if spell.get("status") == "verified":
+            spell["status"] = "needs_review"
+        updated += 1
+    output = write_json(args.output, batch, args.force, private=False)
+    print(f"Applied auditable official errata source rows to {updated} spells: {output}")
+    print("This operation does not mark any spell verified and does not apply errata text to mechanics.")
+    return 0
+
+def printed_page_from_footer(text):
+    lines = [line.strip() for line in (text or "").splitlines() if line.strip()]
+    candidates = []
+    for line in lines[-10:]:
+        if re.fullmatch(r"\d{1,3}", line):
+            value = int(line)
+            if value > 0:
+                candidates.append(value)
+    return candidates[-1] if candidates else None
+
+def index_primary_pdf(args):
+    book = args.book
+    if book not in BOOKS:
+        raise ResearchError(f"Unsupported primary book code: {book}")
+    pdf_path = Path(args.pdf).expanduser().resolve()
+    if not pdf_path.is_file():
+        raise ResearchError(f"Primary source PDF not found: {pdf_path}")
+    raw = pdf_path.read_bytes()
+    reader, pages = extract_pdf_pages(pdf_path)
+    result_pages = []
+    for page in pages:
+        footer = printed_page_from_footer(page["text"])
+        if args.printed_page_offset is not None:
+            footer = page["pdf_page"] + args.printed_page_offset
+        result_pages.append({
+            "pdf_page": page["pdf_page"],
+            "printed_page_candidate": footer,
+            "text": page["text"],
+        })
+    index = {
+        "format": "gm_masasi_private_primary_pdf_index_v1",
+        "ruleset": "D&D 5e 2014",
+        "book_code": book,
+        "book_title": BOOKS[book],
+        "printing_description": args.printing,
+        "file_name": pdf_path.name,
+        "file_sha256": sha256(raw),
+        "git_blob_sha": git_blob_sha(raw),
+        "page_count": len(reader.pages),
+        "text_pages": sum(bool(p["text"].strip()) for p in pages),
+        "footer_page_mapping": "explicit_offset" if args.printed_page_offset is not None else "heuristic_candidate_only",
+        "printed_page_offset": args.printed_page_offset,
+        "pages": result_pages,
+        "private_note": "Contains extracted copyrighted book text. Keep local under ignored SPELLS/workpacks/cache; never commit or upload this index.",
+    }
+    out = safe_cache_path("primary-pdf-index", book + ".json")
+    if out.exists() and not args.force:
+        raise ResearchError(f"Primary index exists: {out}; use --force to intentionally replace.")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(index, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"Private primary PDF index: {out}")
+    print(f"Book={book} pages={index['page_count']} extracted={index['text_pages']} SHA256={index['file_sha256']}")
+    if args.printed_page_offset is None:
+        mapped = sum(p["printed_page_candidate"] is not None for p in result_pages)
+        print(f"Footer printed-page candidates: {mapped}/{len(result_pages)}; treat as candidates, not confirmed pagination.")
+    return 0
+
+def audit_primary_pdf(args):
+    batch = read_json(args.input)
+    index_dir = CACHE / "primary-pdf-index"
+    output = {"format": "gm_masasi_primary_page_audit_v1", "batch_id": batch.get("batch_id"),
+              "policy": "A page/title match is a candidate only. Author must inspect the actual printed page and attests the source; no source is automatically verified.",
+              "source_file": [], "spells": []}
+    indexes = {}
+    for book_code in ("PHB", "XGE", "SCAG"):
+        path = index_dir / (book_code + ".json")
+        if path.exists():
+            indexes[book_code] = read_json(path)
+    for spell in batch.get("spells", []):
+        inv = {s["id"]: s for s in read_json(INVENTORY)["spells"]}.get(spell["id"])
+        if not inv:
+            raise ResearchError(f"Spell not in catalogue inventory: {spell['id']}")
+        book = inv["primary_source"]
+        index = indexes.get(book)
+        if not index:
+            output["spells"].append({"id": spell["id"], "book_code": book,
+                "expected_printed_page": inv.get("primary_page"), "status": "primary_pdf_not_indexed"})
+            continue
+        if not any(x["book_code"] == book for x in output["source_file"]):
+            output["source_file"].append({k: index[k] for k in (
+                "book_code", "book_title", "printing_description", "file_name",
+                "file_sha256", "git_blob_sha", "page_count", "footer_page_mapping"
+            )})
+        variants = title_variants(spell)
+        expected = inv.get("primary_page")
+        exact_hits = []
+        title_hits = []
+        for page in index["pages"]:
+            names = exact_mentions(page["text"], variants)
+            if names:
+                item = {"pdf_page": page["pdf_page"], "printed_page_candidate": page.get("printed_page_candidate"),
+                        "matched_name": names[0]}
+                title_hits.append(item)
+                if page.get("printed_page_candidate") == expected:
+                    exact_hits.append(item)
+        status = "printed_page_and_title_candidate" if exact_hits else ("title_found_page_mapping_unconfirmed" if title_hits else "title_not_found_in_pdf_text")
+        output["spells"].append({"id": spell["id"], "book_code": book, "expected_printed_page": expected,
+            "status": status, "exact_page_candidates": exact_hits[:5], "title_candidates": title_hits[:8],
+            "manual_action": "Inspect the indexed PDF page and confirm it is the spell's primary rule entry before setting primary_rule.verified=true."})
+    out = write_json(args.output, output, args.force, private=False)
+    print(f"Primary page audit: {out}")
+    counts = {}
+    for row in output["spells"]:
+        counts[row["status"]] = counts.get(row["status"], 0) + 1
+    print("Statuses: " + json.dumps(counts, ensure_ascii=False))
+    return 0
+
+def kanguen_raw_index(source_dir):
+    inv = read_json(INVENTORY)
+    root = ROOT / source_dir
+    if not root.exists():
+        raise ResearchError(f"Kanguen cache missing: {root}; run fetch-kanguen first.")
+    rows = {}
+    for source in inv["source_files"]:
+        path = root / source["file"]
+        if not path.is_file():
+            raise ResearchError(f"Kanguen raw source missing: {path}")
+        raw = path.read_bytes()
+        expected = source["blob_sha"]
+        actual = git_blob_sha(raw)
+        if actual != expected:
+            raise ResearchError(f"Kanguen source hash mismatch: {path}")
+        import json as _json
+        data = _json.loads(raw.decode("utf-8"))
+        for record in data["spell"]:
+            name = re.split(r"\s+\(", record.get("name", ""), maxsplit=1)[0].strip()
+            rows[(source["source"], name)] = record
+    return inv, rows
+
+def recipe_suggestions(item, raw):
+    candidates = []
+    damage = bool(raw.get("damageInflict"))
+    save = bool(raw.get("savingThrow"))
+    if damage and save:
+        candidates.extend(["save_damage_half", "save_damage_none"])
+    elif damage:
+        candidates.append("spell_attack_damage")
+    if raw.get("damageResist"):
+        candidates.append("resistance")
+    if raw.get("damageImmune"):
+        candidates.append("immunity")
+    if raw.get("opposedCheck"):
+        candidates.append("save_condition")
+    # There is deliberately no automatic inference for a no-damage spell.
+    return {
+        "source_tags": {
+            "damage_types": raw.get("damageInflict") or [],
+            "saving_throws": raw.get("savingThrow") or [],
+            "damage_resistances": raw.get("damageResist") or [],
+            "damage_immunities": raw.get("damageImmune") or [],
+            "damage_vulnerabilities": raw.get("damageVulnerable") or [],
+            "opposed_checks": raw.get("opposedCheck") or [],
+        },
+        "candidate_recipes": list(dict.fromkeys(candidates)),
+        "classification": "research_hints_only",
+        "warning": "Kanguen metadata does not encode the full spell procedure or success/failure semantics. Select a recipe only after reading the primary 2014 rule text.",
+    }
+
+def pattern_examples(kind, limit=3):
+    examples = []
+    for path in sorted((ROOT / "SPELLS" / "batches").glob("batch-*.json")):
+        try:
+            data = read_json(path)
+        except ResearchError:
+            continue
+        for spell in data.get("spells", []):
+            for effect in spell.get("effects", []):
+                if effect.get("kind") == kind:
+                    examples.append({"batch_file": path.name, "spell_id": spell["id"],
+                                     "effect_id": effect["effect_id"], "kind": kind,
+                                     "typed_fields": sorted(k for k in ("attack", "damage", "save", "bonus",
+                                         "movement", "area", "duration", "choices", "scaling", "details")
+                                         if k in effect)})
+                    if len(examples) >= limit:
+                        return examples
+    return examples
+
+def make_research_dossier(args):
+    batch = read_json(args.input)
+    inv, raw_index = kanguen_raw_index(args.kanguen_dir)
+    docs_registry = read_json(REGISTRY)
+    doc_data = {}
+    # Use existing official audit when supplied; never pretend it exists otherwise.
+    if args.authority_audit:
+        audit = read_json(args.authority_audit)
+        doc_data = {s["id"]: s for s in audit["spells"]}
+    spell_reports = []
+    recipes = read_json(RECIPES)["recipes"]
+    recipes_by_id = {r["id"]: r for r in recipes}
+    for spell in batch.get("spells", []):
+        row = next((x for x in inv["spells"] if x["id"] == spell["id"]), None)
+        if row is None:
+            raise ResearchError(f"Unknown spell in inventory: {spell['id']}")
+        raw = raw_index.get((row["primary_source"], row["name_original"]))
+        if raw is None:
+            raise ResearchError(f"No Kanguen raw spell record: {spell['id']}")
+        hint = recipe_suggestions(row, raw)
+        examples = {}
+        for recipe_id in hint["candidate_recipes"]:
+            kind = recipes_by_id[recipe_id]["kind"]
+            examples[recipe_id] = pattern_examples(kind)
+        spell_reports.append({
+            "id": spell["id"], "name_original": spell.get("name_original"),
+            "primary_source": row["primary_source"], "expected_printed_page": row.get("primary_page"),
+            "direct_classes": row.get("source_class_list_ids") or [],
+            "translation_reference": {"source": "Kanguen 5eTürkçe 1.44.0", "name_tr": row.get("name_tr"),
+                                      "blob_sha": next(s["blob_sha"] for s in inv["source_files"] if s["source"] == row["primary_source"])},
+            "mechanic_hints": hint,
+            "matching_effect_examples": examples,
+            "official_authority_audit": doc_data.get(spell["id"]),
+            "manual_required": ["primary 2014 source page inspection", "errata interpretation",
+                                "typed effect selection and parameter verification", "automation tier decision"],
+        })
+    out = {
+        "format": "gm_masasi_spell_research_dossier_v1",
+        "ruleset": "D&D 5e 2014", "schema_version": "1.2.0",
+        "batch_id": batch.get("batch_id"), "count": len(spell_reports),
+        "policy": "No inferred mechanic becomes canonical. Dossier contains source locators, licensed/reference hashes and research hints, not copied rulebook text.",
+        "spells": spell_reports,
+    }
+    target = write_json(args.output, out, args.force)
+    print(f"Research dossier: {target} | {len(spell_reports)} spells")
+    return 0
+
+def compose_effect(args):
+    batch = read_json(args.input)
+    params = read_json(args.params)
+    recipes = read_json(RECIPES)["recipes"]
+    recipe = next((r for r in recipes if r["id"] == args.recipe), None)
+    if not recipe:
+        raise ResearchError(f"Unknown recipe: {args.recipe}. Run effect-recipes to list options.")
+    spell = next((s for s in batch.get("spells", []) if s["id"] == args.spell_id), None)
+    if not spell:
+        raise ResearchError(f"Spell not found in batch: {args.spell_id}")
+    if batch.get("schema_version") != "1.2.0" or batch.get("ruleset") not in ("D&D 5e 2014", "D&D 5e (2014)"):
+        raise ResearchError("Effect recipes only support D&D 5e (2014), schema 1.2.0.")
+    source_ids = params.get("source_ids") or []
+    if not source_ids:
+        raise ResearchError("Effect params must include source_ids referencing the exact primary_rule source.")
+    source_index = {s["source_id"]: s for s in spell.get("sources", [])}
+    for source_id in source_ids:
+        if source_id not in source_index:
+            raise ResearchError(f"Source ID is not present in spell.sources: {source_id}")
+    primary = [source_index[sid] for sid in source_ids if source_index[sid]["role"] == "primary_rule"]
+    if not primary:
+        raise ResearchError("Effect composition needs at least one cited primary_rule source_id.")
+    if not args.allow_unverified_source and not any(source["verified"] is True for source in primary):
+        raise ResearchError("Primary source is not verified. Use --allow-unverified-source for a draft only; canonical review remains blocked.")
+    fields = params.get("fields") or {}
+    missing = [field for field in recipe["required"] if field not in fields]
+    extra = set(fields) - set(recipe["required"]) - set(recipe["optional"])
+    if missing:
+        raise ResearchError(f"Recipe {args.recipe} missing required typed fields: {missing}")
+    if extra:
+        raise ResearchError(f"Fields not allowed by recipe {args.recipe}: {sorted(extra)}")
+    if not isinstance(params.get("target"), dict):
+        raise ResearchError("Effect params must include a complete target object.")
+    target_input = params["target"]
+    target = {
+        "entity_type": target_input.get("entity_type"),
+        "role": target_input.get("role"),
+        "count": target_input.get("count"),
+        "range": target_input.get("range"),
+        "area": target_input.get("area"),
+        "display_text": target_input.get("display_text"),
+    }
+    trigger_input = params.get("trigger") or {}
+    conditions = {
+        "attack_outcome": None, "saving_throw_outcome": None, "movement": None,
+        "area": None, "resource": None, "check_kind": None, "use_count": None,
+    }
+    conditions.update(trigger_input.get("conditions") or {})
+    trigger = {
+        "event_type": trigger_input.get("event_type", "spell_cast"),
+        "actor_role": trigger_input.get("actor_role", "caster"),
+        "activation": trigger_input.get("activation", "automatic"),
+        "conditions": conditions,
+        "armed_by_effect_id": trigger_input.get("armed_by_effect_id"),
+        "expires_on": trigger_input.get("expires_on"),
+        "consume_on_trigger": trigger_input.get("consume_on_trigger", False),
+        "display_text": trigger_input.get("display_text", "Source kuralında belirtilen oyun olayı gerçekleştiğinde etki tetiklenir."),
+    }
+    allowed_trigger = {"event_type", "actor_role", "activation", "conditions", "armed_by_effect_id",
+                       "expires_on", "consume_on_trigger", "display_text"}
+    if set(trigger_input) - allowed_trigger:
+        raise ResearchError(f"Unsupported trigger fields: {sorted(set(trigger_input)-allowed_trigger)}")
+    effect = {"effect_id": params["effect_id"], "kind": recipe["kind"],
+              "trigger": trigger, "target": target, "trigger_text": None}
+    effect.update(fields)
+    # Guard against accidental payload injection into schema-external keys.
+    allowed_effect = {"effect_id", "kind", "trigger", "target", "trigger_text"} | EFFECT_FIELDS
+    if set(effect) - allowed_effect:
+        raise ResearchError(f"Effect contains unsupported fields: {sorted(set(effect)-allowed_effect)}")
+    if any(e.get("effect_id") == effect["effect_id"] for e in spell.get("effects", [])):
+        raise ResearchError(f"Duplicate effect_id in spell: {effect['effect_id']}")
+    try:
+        from jsonschema import Draft202012Validator
+    except ImportError as exc:
+        raise ResearchError("Effect schema validation needs jsonschema; install SPELLS/tools/requirements-validation.txt") from exc
+    schema = read_json(SCHEMA)
+    validator = Draft202012Validator({"$schema": schema["$schema"], "$defs": schema["$defs"],
+                                      "$ref": "#/$defs/effect"})
+    errors = list(validator.iter_errors(effect))
+    if errors:
+        detail = "\n".join("/" + "/".join(map(str, e.path)) + ": " + e.message for e in errors[:20])
+        raise ResearchError("Typed effect does not pass schema 1.2.0:\n" + detail)
+    spell.setdefault("effects", []).append(effect)
+    note = {
+        "kind": "research_note",
+        "text": f"Typed effect {effect['effect_id']} composed with recipe {args.recipe} from explicitly supplied parameters. Source references: {', '.join(source_ids)}. Composer generated only the fixed event/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
+        "field": "effects",
+        "source_ids": source_ids,
+    }
+    spell.setdefault("notes", []).append(note)
+    if spell.get("status") == "verified":
+        spell["status"] = "needs_review"
+    output = write_json(args.output, batch, args.force)
+    print(f"Typed effect composed: {effect['effect_id']} ({recipe['kind']})")
+    print(f"Schema 1.2.0 effect validation: PASS | source IDs: {source_ids}")
+    print(f"Output: {output} | field_status_map.effects deliberately unchanged pending human review")
+    return 0
+
+def list_recipes(args):
+    rows = read_json(RECIPES)["recipes"]
+    for row in rows:
+        print(f"{row['id']:<27} kind={row['kind']:<19} required={','.join(row['required'])} | examples={','.join(row['examples'])}")
+    print("Recipe templates do not infer dice, saves, targets, triggers, durations or conditions.")
+    return 0
+
+def add_research_commands(parser):
+    sub = parser.add_subparsers(dest="research_cmd")
+    q = sub.add_parser("fetch-authorities", help="Download official 2014 errata, Sage Advice and SRD 5.1 references")
+    q.add_argument("--force", action="store_true"); q.set_defaults(fn=fetch_authorities)
+    q = sub.add_parser("audit-authorities", help="Search official source PDFs for the selected spell batch")
+    q.add_argument("--input", required=True); q.add_argument("--output", required=True); q.add_argument("--force", action="store_true"); q.set_defaults(fn=audit_authority_batch)
+    q = sub.add_parser("apply-authority-audit", help="Add hash-pinned official errata source rows without asserting a no-errata conclusion")
+    q.add_argument("--input", required=True); q.add_argument("--audit", required=True); q.add_argument("--output", required=True); q.add_argument("--force", action="store_true"); q.set_defaults(fn=apply_authority_audit)
+    q = sub.add_parser("index-primary", help="Privately index a user-owned 2014 primary-source PDF")
+    q.add_argument("--book", choices=["PHB", "XGE", "SCAG"], required=True); q.add_argument("--pdf", required=True)
+    q.add_argument("--printing", required=True); q.add_argument("--printed-page-offset", type=int); q.add_argument("--force", action="store_true"); q.set_defaults(fn=index_primary_pdf)
+    q = sub.add_parser("audit-primary", help="Match selected batch spells to printed pages in privately indexed book PDFs")
+    q.add_argument("--input", required=True); q.add_argument("--output", required=True); q.add_argument("--force", action="store_true"); q.set_defaults(fn=audit_primary_pdf)
+    q = sub.add_parser("research-dossier", help="Combine official errata matches, Kanguen mechanics hints and existing effect examples")
+    q.add_argument("--input", required=True); q.add_argument("--output", required=True); q.add_argument("--kanguen-dir", default="SPELLS/workpacks/cache/kanguen")
+    q.add_argument("--authority-audit"); q.add_argument("--force", action="store_true"); q.set_defaults(fn=make_research_dossier)
+    q = sub.add_parser("effect-recipes", help="List schema-aware typed-effect recipes")
+    q.set_defaults(fn=list_recipes)
+    q = sub.add_parser("compose-effect", help="Build one schema-valid typed effect from explicit author-supplied parameters")
+    q.add_argument("--input", required=True); q.add_argument("--spell-id", required=True); q.add_argument("--recipe", required=True)
+    q.add_argument("--params", required=True); q.add_argument("--output", required=True)
+    q.add_argument("--allow-unverified-source", action="store_true"); q.add_argument("--force", action="store_true"); q.set_defaults(fn=compose_effect)
+    return sub
+
+def run(args):
+    try:
+        return args.fn(args)
+    except ResearchError as exc:
+        print(f"RESEARCH ERROR: {exc}", file=sys.stderr)
+        return 2
