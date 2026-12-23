@@ -136,36 +136,25 @@ Finalizer placeholder kalmışsa, 20 alan/kanıt haritası eksikse, effect/autom
 
 Önemli: prepare çıktıları üzerine yazılmaz. Yeni aşamaların her birine ayrı çıktı dosyası ver. --force yalnız dosyayı bilinçli olarak yenilemek istediğinde kullanılmalı.
 
-## Otomasyonun sınırı
+## Otomasyonun sınırı ve doğrulama
 
-Bu pipeline tekrar eden katalog eşleştirme, alan eşleme, kaynak iskeleti ve effect→automation birebir satır üretimini yapar. Birincil kitap metni araştırması, errata yorumu, belirsiz mekanik ayrımları, typed effect kapsamı ve A/B/C/D kararı hâlâ Ayşe'nin araştırma/yazarlık işidir. needs_review durumunu sırf araç dosyayı doldurdu diye verified yapma.
+Nihai ayrıntılı işlem sırası ve örnek komutlar: [FINAL_2014_SPELL_RESEARCH_WORKFLOW.md](../research/FINAL_2014_SPELL_RESEARCH_WORKFLOW.md).
 
-Ayşe companion draft-batch dosyasını araştırmayla tamamladıktan sonra aynı dosyayı `--input` olarak verip aracı finalleştirme için de kullanmalı:
+Araç resmi kaynakları hash-pinned indirir, büyü adlarını resmi errata/Sage Advice/SRD kaynaklarında arar, kullanıcının yasal yerel PDF'inde primary page adayları üretir, insan onayıyla primary source satırını doğrular, typed effect iskeletini şema-valid parametrelerden oluşturur ve bütün batch'in effect'lerini tek dosyada atomik şekilde yazar. Her effect için automation eşini üretir.
 
-```bash
-python SPELLS/tools/spell_batch_builder.py finalize --workpack SPELLS/workpacks/drafts/batch-013-level-2.authoring.json --input SPELLS/workpacks/drafts/batch-013-level-2.draft-batch.json --output SPELLS/batches/batch-013-level-2.json
-```
+Araç birincil kitap sayfasının doğru ilk/kanonik basım olduğunu kendiliğinden hükme bağlamaz; errata metnini otomatik uygulamaz; Kanguen etiketinden save/attack/auto-hit/başarı/başarısızlık/target/scaling tahmin etmez; A/B/C/D tier'ını uydurmaz. Bunlar kaynak ve bağlam değerlendirmesidir. Sayfa eşleşmesini araştırmacı PDF'yi açıp kontrol etmeli; typed-effect parametrelerini 2014 kural cümlesine göre doldurmalıdır. No direct-name errata match asla "errata yok" kararı değildir.
 
-Finalizer:
-- envanterdeki kimlik, seviye ve okul bilgisini denetler;
-- `access[]` alanını yalnız `source_class_list_ids` üzerinden yeniden üretir;
-- subclass / race / feat / expanded-list erişiminin kanonik doğrudan erişime karışmasını engeller;
-- tam 20 alan ve tek eksiksiz `field_status_map` ister;
-- her effect için aynı ID'li tam bir automation satırı ister;
-- `primary_rule`, `translation_reference` ve ayrı `errata` kaynak rollerini ister;
-- placeholder/TODO kalmışsa veya 1.2.0 JSON Schema geçmezse canonical dosya yazmaz;
-- bilinmeyen alan veya doğrulanmamış kaynak varsa `verified` durumunu `needs_review` seviyesine indirir;
-- mevcut kanonik batch ID çakışmasında veya hedef dosya zaten varsa güvenli biçimde durur.
+Kaynak snapshot hash'i değişirse --force ile körlemesine yenileme yapma. Yeni resmi sürümü kontrol et, source registry hash'ini ve doğrulama tarihini inceleyerek güncelle. Tam PHB/XGE/SCAG PDF'leri ve çıkarılmış metinler hiçbir şekilde Git/PR içine eklenmemeli; yalnız ignored local cache içinde kalmalı.
 
-**Aracın yapmadıkları:** Mekanik, Türkçe çeviri, sayfa provenansı, errata kararı, typed effect veya automation uydurmaz. Bunların araştırma ve yazarlığı Ayşe'nin görevidir. Araç tekrar eden envanter/erişim iskeleti/şema ve tutarlılık işlerini hızlandırır.
-
-Her batch sonunda hem aracın unit testini hem genel ve batch'e özel validator'ları çalıştır:
-```bash
+Her batch sonunda:
+~~~bash
 python SPELLS/tools/test_spell_batch_builder.py
+python SPELLS/tools/test_spell_research_engine.py
 python SPELLS/tests/validate_spell_batches_schema.py
 python SPELLS/tests/validate_spell_batch_0XX_levelN.py
-```
-Son satırdaki dosya adı ilgili batch için oluşturulacak gerçek validator ile değiştirilir.
+~~~
+
+Son validator dosya adı ilgili batch için oluşturulacak gerçek dosyayla değiştirilir. Genel CI ayrıca resmi source research, erişim parity, effect/automation parity ve schema kontrollerini çalıştırır.
 
 ## Görev
 
