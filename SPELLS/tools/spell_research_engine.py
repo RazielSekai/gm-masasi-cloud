@@ -720,6 +720,21 @@ def recipe_suggestions(item, raw):
         "warning": "Kanguen metadata and Turkish wording are search hints, not proof of procedure. A missing save tag does not mean the spell uses an attack roll; determine hit, save, automatic damage and target resolution from the primary 2014 text.",
     }
 
+def json_shape(value):
+    if isinstance(value, dict):
+        return {key: json_shape(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return {"array_item_shape": json_shape(value[0])} if value else {"array_item_shape": "empty"}
+    if isinstance(value, bool):
+        return "boolean"
+    if isinstance(value, (int, float)):
+        return "number"
+    if isinstance(value, str):
+        return "string"
+    if value is None:
+        return "null"
+    return type(value).__name__
+
 def pattern_examples(kind, limit=3):
     examples = []
     for path in sorted((ROOT / "SPELLS" / "batches").glob("batch-*.json")):
@@ -728,13 +743,28 @@ def pattern_examples(kind, limit=3):
         except ResearchError:
             continue
         for spell in data.get("spells", []):
+            primary = next((s for s in spell.get("sources", []) if s.get("role") == "primary_rule"), None)
             for effect in spell.get("effects", []):
                 if effect.get("kind") == kind:
-                    examples.append({"batch_file": path.name, "spell_id": spell["id"],
-                                     "effect_id": effect["effect_id"], "kind": kind,
-                                     "typed_fields": sorted(k for k in ("attack", "damage", "save", "bonus",
-                                         "movement", "area", "duration", "choices", "scaling", "details")
-                                         if k in effect)})
+                    typed_fields = {
+                        key: json_shape(effect[key])
+                        for key in sorted(effect)
+                        if key not in {"effect_id", "kind", "trigger_text"}
+                    }
+                    examples.append({
+                        "batch_file": path.name,
+                        "spell_id": spell["id"],
+                        "spell_status": spell.get("status"),
+                        "primary_source": ({
+                            "book": primary.get("book"), "page": primary.get("page"),
+                            "source_id": primary.get("source_id"), "verified": primary.get("verified"),
+                        } if primary else None),
+                        "effect_id": effect["effect_id"],
+                        "kind": kind,
+                        "typed_field_shapes": typed_fields,
+                        "copied_rule_values": False,
+                        "warning": "Use as structural precedent only. Do not reuse dice, target, trigger, duration or other spell-specific values without checking this spell's own 2014 primary source.",
+                    })
                     if len(examples) >= limit:
                         return examples
     return examples
