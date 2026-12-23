@@ -116,6 +116,55 @@ class ResearchEngineTests(unittest.TestCase):
         self.assertEqual(hint["classification"], "research_hints_only")
         self.assertTrue(hint["lexical_signals"]["attack_roll_language_found_in_translation"])
 
+    def test_authority_apply_attaches_errata_and_separate_sage_advice_sources(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            batch = {
+                "batch_id": "authority-apply-test",
+                "spells": [{"id": "fireball", "status": "verified", "sources": [], "notes": []}]
+            }
+            sha_pdf = "a" * 40
+            sha_web = "b" * 40
+            sha_sage = "c" * 40
+            audit = {
+                "batch_id": "authority-apply-test",
+                "documents": [
+                    {"id": "phb_errata", "version": "Version 3.0", "url": "https://media.wizards.com/phb.pdf", "git_blob_sha": sha_pdf},
+                    {"id": "phb_errata_current_page", "version": "posted date", "url": "https://www.dndbeyond.com/phb", "git_blob_sha": sha_web},
+                    {"id": "sage_advice_current_page", "version": "current", "url": "https://www.dndbeyond.com/sage", "git_blob_sha": sha_sage},
+                ],
+                "spells": [{
+                    "id": "fireball", "primary_book_code": "PHB",
+                    "official_errata": {
+                        "matches": [], "named_match_status": "no_direct_name_match",
+                        "consolidated_dndbeyond_page": {
+                            "document_id": "phb_errata_current_page", "matches": []
+                        }
+                    },
+                    "sage_advice": {
+                        "current_page_matches": [{"source_id": "sage_advice_current_page", "matched_variants": ["Fireball"]}],
+                        "legacy_pdf_reference": {"matches": []}
+                    }
+                }]
+            }
+            batch_path, audit_path, out = root / "batch.json", root / "audit.json", root / "out.json"
+            batch_path.write_text(json.dumps(batch), encoding="utf-8")
+            audit_path.write_text(json.dumps(audit), encoding="utf-8")
+            args = type("Args", (), {
+                "input": str(batch_path), "audit": str(audit_path),
+                "output": str(out), "force": False
+            })()
+            self.assertEqual(engine.apply_authority_audit(args), 0)
+            result = json.loads(out.read_text(encoding="utf-8"))["spells"][0]
+            roles = [s["role"] for s in result["sources"]]
+            self.assertEqual(roles.count("errata"), 2)
+            self.assertEqual(roles.count("rules_clarification"), 1)
+            self.assertEqual(len({s["source_id"] for s in result["sources"]}), 3)
+            self.assertEqual(result["status"], "needs_review")
+            notes = [n for n in result["notes"] if n.get("field") == "sources"]
+            self.assertEqual(len(notes), 2)
+            self.assertEqual(notes[-1]["source_ids"], ["fireball_sage_advice_current"])
+
     def test_effect_pattern_examples_expose_nested_shapes_and_source_reference_only(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
