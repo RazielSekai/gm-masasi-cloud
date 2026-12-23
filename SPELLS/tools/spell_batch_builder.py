@@ -415,6 +415,25 @@ def hydrate_record(record, item, raw, source_meta, inventory_data):
         notes.append({"kind": "research_note", "text": "Kanguen duration birden fazla kip veya special süre içeriyor; tek canonical duration alanına güvenle indirgenemedi.", "field": "duration", "source_ids": [translation_source["source_id"]]})
     if not higher:
         notes.append({"kind": "research_note", "text": "Kanguen kaydında entriesHigherLevel bulunmadı; birincil 2014 kaynaktan upcast maddesi yokluğu ayrıca doğrulanmalı.", "field": "higher_levels", "source_ids": [translation_source["source_id"]]})
+    tag_labels = {
+        "damageInflict": "hasar tipleri", "savingThrow": "kurtulma zarları",
+        "damageResist": "direnç türleri", "damageVulnerable": "hassasiyet türleri",
+        "damageImmune": "bağışıklık türleri", "opposedCheck": "karşılaştırmalı kontroller",
+    }
+    tag_parts = []
+    for key, label in tag_labels.items():
+        vals = raw.get(key)
+        if vals:
+            if not isinstance(vals, list):
+                vals = [vals]
+            tag_parts.append(label + "=" + ", ".join(str(x) for x in vals))
+    if tag_parts:
+        notes.append({
+            "kind": "research_note",
+            "text": "Mekanik araştırma ipuçları (Kanguen metadata; typed effect değildir ve eksiksiz liste sayılmaz): " + "; ".join(tag_parts) + ". Her ipucunu birincil 2014 metninden doğrula.",
+            "field": "effects",
+            "source_ids": [translation_source["source_id"]],
+        })
     record["notes"] = notes
 
 def hydrate_batch(a):
@@ -602,9 +621,17 @@ def finalize(a):
         aids=[x.get("effect_id") for x in r.get("automation",[])]
         if not eids or not aids or len(eids)!=len(set(eids)) or len(aids)!=len(set(aids)) or set(eids)!=set(aids):
             raise BuildError(f"{r['id']}: effects/automation boş, tekrarlı veya eşleşmiyor.")
-        roles={s.get("role") for s in r.get("sources",[]) if isinstance(s,dict)}
-        if not {"primary_rule","translation_reference","errata"}.issubset(roles):
-            raise BuildError(f"{r['id']}: primary_rule, translation_reference ve errata kaynak rolleri zorunlu.")
+        source_rows=[s for s in r.get("sources",[]) if isinstance(s,dict)]
+        source_ids=[s.get("source_id") for s in source_rows]
+        if len(source_ids)!=len(set(source_ids)):
+            raise BuildError(f"{r['id']}: sources içinde yinelenen source_id var.")
+        roles=[s.get("role") for s in source_rows]
+        for required_role in ("primary_rule","translation_reference","errata"):
+            if roles.count(required_role)!=1:
+                raise BuildError(f"{r['id']}: {required_role} kaynak rolü tam bir kez bulunmalı.")
+        translation_rows=[s for s in source_rows if s.get("role")=="translation_reference"]
+        if not translation_rows[0].get("blob_sha"):
+            raise BuildError(f"{r['id']}: translation_reference için snapshot blob_sha zorunlu.")
         unknown=[k for k,v in values.items() if v=="unknown"]
         if r.get("status")=="verified" and unknown: r["status"]="needs_review"
         if r.get("status")=="verified" and not all(s.get("verified") is True for s in r["sources"]):
