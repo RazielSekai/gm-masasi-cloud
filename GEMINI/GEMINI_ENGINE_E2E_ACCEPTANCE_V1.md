@@ -41,9 +41,9 @@ Akış:
 | Supabase Edge Functions | İzole test projesinde `gm-orchestrator` yeni iki aşamalı sürümü deploy edildi; Gateway uç noktası da dört araç çağrısına başarıyla hizmet verdi. | Dört gerçek Gemini function-call → Gateway → function_result → final yanıtı zinciri doğrulandı. Canlı/prod proje veya oda kullanılmadı. |
 | Supabase migration | İki test migration'ı (`20261222190000_gm_gemini_test_readonly_bootstrap`, `20261222200000_gm_context_readonly_v1`) izole test projesinde uygulanmış ve sentetik `GME2E01` odası gerçek Gateway çağrılarıyla kullanılmıştır. | İzole Supabase projesinde gerçek model/Gateway sorguları geçti. Bootstrap tam GM Masası şeması değil, yalnızca test amaçlı read-only uyumluluk katmanıdır. |
 | Auth | İzole testte anonim olmayan kullanıcı + `GM_NARRATOR_TEST_USER_IDS` allowlist'i ile orchestrator kimlik doğrulaması geçti. S-02'nin anonim varsayılan oturum davranışı ayrı bir istemci entegrasyon konusu olarak duruyor. | Test hesabı bağlantısı doğrulandı; uygulamanın gerçek GM oturum akışı çözülmeden auth kapısı gevşetilmeyecek. |
-| GM_UPDATE_V4 | DB'de dnd_apply_gm_update_v4 mevcut; Gemini orchestrator'dan çağrılmıyor. | Anlatı/hafıza/para/envanter yazımı için doğrulayıcı adapter ve read-back bağlantısı eksik. |
-| Envanter | V4 event/operation tabloları mevcut. dnd_get_gm_inventory_delta_v4 cursor/batch durumunu değiştirdiği için salt-okunur araç gibi kullanılamaz. Güvenli snapshot okuyucusu yok. | Gemini'ye güvenli envanter okuma/yazma aracı sunulamaz. |
-| Para | V4 currency_ops işlem yolu mevcut; bakiye doğrudan modele yazdırılmaz. | İşlem adapter'ı, receipt doğrulaması ve read-back test köprüsü eksik. |
+| GM_UPDATE_V4 | Gerçek kaynak migration zinciri (08.3 → 08.4 → 08.4.2 → A16 inventory V3 → V4 core → A16.32 → A16.34.7) izole PostgreSQL 17 CI fixture'ında kuruldu. | Gerçek PostgreSQL üzerinde temel V4 transaction, gölge kanıtı, envanter/para, idempotency, digest conflict, atomic rollback ve stale revision kabulü geçti (§6.2). Gemini orchestrator yazma aracı hâlâ kapalı; Supabase test projesine V4 migration kurulmadı. |
+| Envanter | PostgreSQL 17 kabul fixture'ında `inventory_ops` ile sentetik eşya ekleme, op receipt ve batch/cursor tüketimi doğrulandı. `dnd_get_gm_inventory_delta_v4` cursor/batch durumunu değiştirdiği için salt-okunur araç değil. | V4 envanter işlemi SQL kabulünden geçti; Gemini'ye envanter aracı açılmadı. Güvenli snapshot okuyucusu ve orchestrator adapter'ı hâlâ eksik. |
+| Para | PostgreSQL 17 kabul fixture'ında `currency_ops` credit, ledger kaydı, aynı `op_id` / `request_id` replay ve yetersiz bakiye kontrolü gerçek V4 SQL'inde sınandı. | Para işleminin SQL/transaction doğrulaması geçti; Gemini adapter'ı, Supabase'e kontrollü migration ve gerçek uygulama read-back'i hâlâ eksik. |
 | Zar / S-02 | s02_authorize + s02_roll_v2 GM izinli yetenek/beceri kontrolünü kapsıyor. Genel dnd_roll_dice S-02 yönlendiricisinde bilerek kapalı. | Genel saldırı, hasar, kurtarma, büyü ve eşya zarları Gemini aracı olarak hazır değil. |
 | Savaşçı motoru | Ayrı saf 2014 motoru ve adapter paketi var; paket README'si 103 otomatik test bildiriyor. Adapter bellek içi RPC modeliyle sınanmış. Önerilen Supabase SQL'i NOT DEPLOYABLE olarak işaretli; gerçek DB sözleşmesi/Postgres entegrasyonu doğrulanmamış. | Motor çekirdeği var; canlı/izole DB adapter'ı ve Gemini tool köprüsü yok. |
 | Büyü motoru/kütüphanesi | Kanonik JSON araştırma paketleri üretiliyor; A16.35 çalışma zamanı hâlâ Kanguen veri içe aktarma/legacy normalizer yolunda. Kanonik typed effects/automation verileri oyun runtime'ına tam bağlanmış değil. | Gemini'nin çağıracağı kanonik büyü çözümleyici ve sonuç adapter'ı eksik. |
@@ -226,6 +226,28 @@ Test şemasında `dnd_atlas_entries` ve `dnd_campaign_journal` bulunuyor; ancak 
 3. Önce "öneri/önizleme" yolu tasarlanmalı. Modelin ürettiği V4 gövdesi doğrudan uygulanmamalı; oda/tur/revizyon/oyuncu sahipliği, UUID `request_id`, inventory batch/cursor, `op_id`, `currency_ops`, `memory_patch`, `atlas_updates`, `journal_updates` ve kanıtlar doğrulanmalı. Gölge önizleme kaydı, insan/GM onayı ve gerçek V4 RPC'si birbirinden ayrı aşamalar olmalı.
 4. Uygulama sonrası sunucu snapshot read-back yapmalı. Aynı `request_id` replay, farklı payload ile aynı `request_id`, yinelenen `op_id`, eski revision, tüketilmiş batch, yetersiz bakiye, alışverişte yarım kalan para/eşya işlemi ve gölge/makbuz uyuşmazlığı test edilmeden yazma aracı açılmamalı.
 5. A16.32 wrapper'ı mekanik ve `ne` anlatı katmanını ayrı hata yakalama alt-transaction'larında işler. Bu nedenle V4 kabul raporu "mekanik uygulandı" ile "anlatı yan durumu uygulandı/reddedildi" sonuçlarını ayrı kontrol etmeli; yalnız RPC'nin başarılı dönmesi tüm alt katmanların atomik uygulandığını kanıtlamaz.
+
+## 6.2 GM_UPDATE_V4 gerçek PostgreSQL 17 kabulü — 23 Aralık 2026
+
+**Sonuç:** <badge color="success">Geçti</badge> Gerçek kaynak migration zinciri GitHub Actions içindeki geçici PostgreSQL 17.12 veritabanında baştan sona kuruldu ve sentetik iki oyunculu odada kabul SQL'i başarıyla tamamlandı.
+
+- Workflow: [GM_UPDATE_V4 PostgreSQL 17 Acceptance — run #3](https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/51205345059)
+- Test head: `29c8d3a1341c677a0285d88be141f3f133739f96`
+- Çalıştırılan kaynak sırası: temel şema, 08.3 P0, 08.4 seviye gelişimi, son 08.4.2 Sehhar kilidi, A16 inventory V3, `gm_update_v4_core.sql`, A16.32 anlatı wrapper'ı, A16.34.7 gölge kanıtı.
+- Kaynak SQL'ler `tests/gm-update-v4-postgres/source/` altında tutulur; `supabase/migrations/` içine konmamıştır ve canlıya deploy edilebilir migration olarak işaretlenmez.
+- Sentetik seed ve kabul SQL'i yalnız ephemeral CI veritabanına iki sahte oyuncu/karakter ekler. Test Supabase projesi `hpwgkkmxegevrtfjqkyc` veya herhangi bir canlı oda değiştirilmedi.
+
+**Başarılı kabul kontrolleri:**
+
+1. İlk V4 isteği aynı transaction içinde hafıza revizyonunu, bir eşya eklemesini ve 25 GP ödülünü uyguladı. Oyuncu bakiyesi 5 GP'den 30 GP'ye çıktı; eşya, envanter operation receipt'i, currency ledger, V4 receipt ve shadow proof kaydı doğrulandı.
+2. Başarılı isteğin aynı `request_id` ve aynı gövdeyle tekrarı `replayed` döndürdü; eşya, GP veya ledger ikinci kez uygulanmadı.
+3. Aynı `request_id` farklı payload ile gönderildiğinde digest conflict reddedildi; ilk işlem kayıtları değişmedi.
+4. İkinci istekte 999 GP harcama denemesi yetersiz bakiye nedeniyle reddedildi. Önce yapılmış mekanik hafıza/tur güncellemesi de aynı transaction'da geri alındı; GP, ledger, V4 receipt ve batch cursor değişmedi; shadow preview `previewed` olarak kaldı.
+5. Başarısız transaction sonrasında aynı request kimliği, düzeltilmiş ve geçerli 5 GP ödül gövdesiyle güvenle yeniden kullanılabildi. Alıcı ikinci oyuncu olarak doğrulandı; sonraki replay çift ledger yazmadı.
+6. Güncel turla gönderilen eski `base_revision` reddedildi.
+7. Eski `dnd_save_character_v3` RPC'sinin `anon` ve `authenticated` EXECUTE izinleri kapalı olduğu doğrulandı.
+
+**Bu kabul neyi kanıtlamaz:** Bu, gerçek PostgreSQL 17 üzerinde gerçek kaynak V3/V4 SQL'inin transaction davranışını kanıtlar; Gemini'nin V4 yazma aracı çağırdığını, V4 migration'larının herhangi bir Supabase projesine uygulandığını, oyuncu tarayıcı oturumunun karakter kaydını uçtan uca kullandığını veya tüm savaş/büyü/zar/harita sistemlerinin entegre olduğunu kanıtlamaz. PR #24 orchestrator'ının araç listesi dört salt-okunur araçla sınırlı kalır. V4 yazma aracı henüz açılmamıştır.
 
 ## 8. İzole Supabase güvenlik incelemesi — 23 Aralık 2026
 
