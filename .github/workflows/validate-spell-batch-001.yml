@@ -11,6 +11,7 @@ on:
       - "SPELLS/tests/validate_spell_batch_008_*.py"
       - "SPELLS/tests/validate_spell_batch_009_*.py"
       - "SPELLS/tests/validate_spell_batch_010_*.py"
+      - "SPELLS/tools/**"
       - "SPELLS/tests/validate_spell_batches_schema.py"
       - "SPELLS/tests/validate_srd51_crosswalk.py"
       - ".github/workflows/validate-spell-batch-001.yml"
