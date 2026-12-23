@@ -905,41 +905,51 @@ def compose_effects(args):
     params = read_json(args.params)
     if batch.get("schema_version") != "1.2.0" or batch.get("ruleset") not in ("D&D 5e 2014", "D&D 5e (2014)"):
         raise ResearchError("Effect recipes only support D&D 5e (2014), schema 1.2.0.")
-    spell_id = params.get("spell_id")
-    spell = next((s for s in batch.get("spells", []) if s["id"] == spell_id), None)
-    if not spell:
-        raise ResearchError(f"Spell not found in batch: {spell_id}")
-    effect_specs = params.get("effects")
-    if not isinstance(effect_specs, list) or not effect_specs:
-        raise ResearchError("Multi-effect params need a non-empty effects[] list.")
+    # Backward-compatible single-spell form:
+    # {"spell_id":"...", "effects":[...]}
+    # Preferred batch form:
+    # {"spells":[{"spell_id":"...", "effects":[...]}, ...]}
+    groups = params.get("spells")
+    if groups is None:
+        groups = [{"spell_id": params.get("spell_id"), "effects": params.get("effects")}]
+    if not isinstance(groups, list) or not groups:
+        raise ResearchError("compose-effects params need a non-empty spells[] list.")
     recipes_by_id = {r["id"]: r for r in read_json(RECIPES)["recipes"]}
     validator = load_effect_validator()
-    # Work on an in-memory copy of the target spell. Nothing is written unless every
-    # effect passes schema validation, source gating, and ID uniqueness.
     import copy
-    candidate = copy.deepcopy(spell)
+    candidate_batch = copy.deepcopy(batch)
+    candidate_spells = {s["id"]: s for s in candidate_batch.get("spells", [])}
+    seen_spell_groups = set()
     composed = []
-    batch_ids = set()
-    for spec in effect_specs:
-        if not isinstance(spec, dict):
-            raise ResearchError("Every effects[] entry must be an object.")
-        effect, recipe, source_ids = compose_effect_object(
-            candidate, spec, recipes_by_id, validator, args.allow_unverified_source
-        )
-        if effect["effect_id"] in batch_ids:
-            raise ResearchError(f"Duplicate effect_id within compose batch: {effect['effect_id']}")
-        batch_ids.add(effect["effect_id"])
-        attach_composed_effect(candidate, effect, recipe, source_ids)
-        composed.append({"effect_id": effect["effect_id"], "recipe": recipe["id"], "kind": recipe["kind"]})
-    # Commit the candidate into the batch only after all effects are valid.
-    batch["spells"] = [
-        candidate if row.get("id") == spell_id else row
-        for row in batch.get("spells", [])
-    ]
-    output = write_json(args.output, batch, args.force)
-    print(f"Composed {len(composed)} typed effects atomically for {spell_id}:")
+    for group in groups:
+        if not isinstance(group, dict):
+            raise ResearchError("Each spells[] item must be an object.")
+        spell_id = group.get("spell_id")
+        if not spell_id or spell_id not in candidate_spells:
+            raise ResearchError(f"Spell not found in batch: {spell_id}")
+        if spell_id in seen_spell_groups:
+            raise ResearchError(f"Duplicate spell_id in params: {spell_id}")
+        seen_spell_groups.add(spell_id)
+        effect_specs = group.get("effects")
+        if not isinstance(effect_specs, list) or not effect_specs:
+            raise ResearchError(f"{spell_id}: each spell group needs a non-empty effects[] list.")
+        candidate_spell = candidate_spells[spell_id]
+        for spec in effect_specs:
+            if not isinstance(spec, dict):
+                raise ResearchError("Every effects[] entry must be an object.")
+            effect, recipe, source_ids = compose_effect_object(
+                candidate_spell, spec, recipes_by_id, validator, args.allow_unverified_source
+            )
+            attach_composed_effect(candidate_spell, effect, recipe, source_ids)
+            composed.append({
+                "spell_id": spell_id, "effect_id": effect["effect_id"],
+                "recipe": recipe["id"], "kind": recipe["kind"],
+            })
+    # No output file is written until all effects for all spells pass.
+    output = write_json(args.output, candidate_batch, args.force)
+    print(f"Composed {len(composed)} typed effects atomically across {len(seen_spell_groups)} spell(s):")
     for row in composed:
-        print(f"  {row['effect_id']} | {row['recipe']} | {row['kind']}")
+        print(f"  {row['spell_id']} | {row['effect_id']} | {row['recipe']} | {row['kind']}")
     print("Every effect passed schema 1.2.0; no partial output is written on failure.")
     print(f"Output: {output} | field_status_map.effects deliberately unchanged pending human review")
     return 0
