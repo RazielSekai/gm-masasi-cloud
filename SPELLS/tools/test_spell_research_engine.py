@@ -153,6 +153,46 @@ class ResearchEngineTests(unittest.TestCase):
             self.assertEqual(note["field"], "effects")
             self.assertEqual(note["source_ids"], ["fireball_primary_rule"])
 
+    def test_multi_effect_composer_commits_all_effects_atomically(self):
+        fixture_dir = TOOL.parents[1] / "tests" / "fixtures"
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "multi.json"
+            args = type("Args", (), {
+                "input": str(fixture_dir / "effect-compose-sample.json"),
+                "params": str(fixture_dir / "effect-compose-multi-fireball.json"),
+                "output": str(out),
+                "allow_unverified_source": False,
+                "force": False,
+            })()
+            self.assertEqual(engine.compose_effects(args), 0)
+            result = json.loads(out.read_text(encoding="utf-8"))
+            spell = result["spells"][0]
+            self.assertEqual(
+                [x["effect_id"] for x in spell["effects"]],
+                ["fireball_creature_save_damage", "fireball_ignite_unattended_flammable_objects"]
+            )
+            self.assertEqual(len(spell["notes"]), 2)
+            self.assertEqual(spell["status"], "needs_review")
+
+    def test_multi_effect_composer_writes_nothing_if_any_effect_is_invalid(self):
+        fixture_dir = TOOL.parents[1] / "tests" / "fixtures"
+        with tempfile.TemporaryDirectory() as td:
+            params = json.loads((fixture_dir / "effect-compose-multi-fireball.json").read_text(encoding="utf-8"))
+            params["effects"][1]["fields"] = {"details": {"ignites_flammable_objects": True}}
+            params_path = Path(td) / "broken-params.json"
+            params_path.write_text(json.dumps(params), encoding="utf-8")
+            out = Path(td) / "must-not-exist.json"
+            args = type("Args", (), {
+                "input": str(fixture_dir / "effect-compose-sample.json"),
+                "params": str(params_path),
+                "output": str(out),
+                "allow_unverified_source": False,
+                "force": False,
+            })()
+            with self.assertRaises(engine.ResearchError):
+                engine.compose_effects(args)
+            self.assertFalse(out.exists())
+
     def test_composer_refuses_unknown_primary_source(self):
         with tempfile.TemporaryDirectory() as td:
             fixture_dir = TOOL.parents[1] / "tests" / "fixtures"
