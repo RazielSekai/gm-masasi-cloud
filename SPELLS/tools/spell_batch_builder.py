@@ -748,7 +748,6 @@ def main():
     q=sub.add_parser("research", help="Official source evidence, private primary-PDF indexing and typed-effect recipes")
     from spell_research_engine import add_research_commands
     add_research_commands(q)
-    q.set_defaults(fn=research_dispatch)
     q=sub.add_parser("list"); q.add_argument("--level",type=int,choices=range(10),required=True); q.set_defaults(fn=list_cmd)
     q=sub.add_parser("prepare"); q.add_argument("--level",type=int,choices=range(10),required=True); q.add_argument("--batch-id",required=True)
     q.add_argument("--size",type=int,default=8); q.add_argument("--ids",nargs="+"); q.add_argument("--output")
@@ -757,6 +756,11 @@ def main():
     q=sub.add_parser("finalize"); q.add_argument("--workpack",required=True); q.add_argument("--input",required=True); q.add_argument("--output",required=True); q.add_argument("--force",action="store_true"); q.set_defaults(fn=finalize)
     a=p.parse_args()
     if a.cmd=="prepare" and not 1<=a.size<=10: p.error("--size 1-10 olmalı.")
+    if a.cmd=="research":
+        if not getattr(a, "research_cmd", None):
+            p.error("research komutlarından biri gerekli; yardım için research -h kullan.")
+        from spell_research_engine import run as run_research
+        return run_research(a)
     try: return a.fn(a)
     except BuildError as e: print(f"HATA: {e}",file=sys.stderr); return 2
 
