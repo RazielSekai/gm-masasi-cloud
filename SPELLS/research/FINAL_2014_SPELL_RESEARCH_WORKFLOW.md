@@ -132,11 +132,13 @@ Tek effect için:
 python SPELLS/tools/spell_batch_builder.py research compose-effect --input SPELLS/workpacks/drafts/batch-011-level-1.primary-attested.json --spell-id magic_missile --recipe direct_damage --params SPELLS/workpacks/drafts/magic-missile-effect-01.params.json --output SPELLS/workpacks/drafts/batch-011-level-1.effects-01.json
 ~~~
 
-Aynı büyünün bütün effect'lerini bir kerede yazmak için params dosyası spell_id ve effects[] içermelidir; her effect kendi recipe değerini taşır. Araç hepsini bellekte kurar, her birini 1.2.0 JSON Schema'dan geçirir ve ancak tamamı başarılıysa çıktı üretir:
+Önerilen yöntem, batch'teki **bütün büyülerin bütün effect'lerini tek params dosyasında** tanımlamaktır. Dosya spells[] listesi taşır; her grup spell_id ve o büyünün effects[] listesini, her effect ise kendi recipe değerini içerir. Araç tüm büyüler için nesneleri bellekte kurar, her birini 1.2.0 JSON Schema'dan geçirir ve ancak hepsi başarılıysa tek çıktı üretir:
 
 ~~~bash
-python SPELLS/tools/spell_batch_builder.py research compose-effects --input SPELLS/workpacks/drafts/batch-011-level-1.primary-attested.json --params SPELLS/workpacks/drafts/magic-missile.effects.params.json --output SPELLS/workpacks/drafts/batch-011-level-1.effects-composed.json
+python SPELLS/tools/spell_batch_builder.py research compose-effects --input SPELLS/workpacks/drafts/batch-011-level-1.primary-attested.json --params SPELLS/workpacks/drafts/batch-011-level-1.effects.params.json --output SPELLS/workpacks/drafts/batch-011-level-1.effects-composed.json
 ~~~
+
+Tek büyü için spell_id + effects[] formatı da desteklenir; eski tek-effect compose-effect komutu geriye dönük kullanılabilir. Batch-wide modda bir büyüde tek effect dahi hata verirse hiçbir çıktı dosyası yazılmaz.
 
 Varsayılan olarak en az bir primary_rule kaynağının verified=true olması gerekir. Kaynak attestation tamamlanmadan draft üzerinde çalışmak zorunluysa --allow-unverified-source verilebilir; bu yalnız geçici taslak üretir. Nihai canonical kayda geçiş ve verified durumu için bu bayrak yeterli değildir.
 
