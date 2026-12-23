@@ -114,3 +114,18 @@ jobs:
           assert spell["status"] == "needs_review"
           print("Atomic multi-effect composition: 2/2 effects PASS; source and review gates preserved.")
           PY
+      - name: Compose effects for every spell in one batch atomically
+        run: |
+          python SPELLS/tools/spell_batch_builder.py research compose-effects --input SPELLS/tests/fixtures/effect-compose-batch-sample.json --params SPELLS/tests/fixtures/effect-compose-batch-params.json --output SPELLS/workpacks/cache/ci-whole-batch-effects.json
+      - name: Assert batch-wide effect composition
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          batch = json.loads(Path("SPELLS/workpacks/cache/ci-whole-batch-effects.json").read_text(encoding="utf-8"))
+          rows = {s["id"]: s for s in batch["spells"]}
+          assert len(rows["fireball"]["effects"]) == 2
+          assert len(rows["magic_missile"]["effects"]) == 1
+          assert all(note["field"] == "effects" for spell in rows.values() for note in spell["notes"])
+          print("Batch-wide typed-effect composition: 3/3 effects across 2/2 spells PASS.")
+          PY
