@@ -79,7 +79,7 @@
             "role": "selected_target",
             "count": {
               "minimum": 1,
-              "maximum": 3,
+              "maximum": null,
               "unit": "targets"
             },
             "range": {
@@ -91,7 +91,7 @@
               "special_text": null
             },
             "area": null,
-            "display_text": "Menzil içinde görülebilen bir veya daha fazla seçilmiş yaratık."
+            "display_text": "Menzil içinde görülebilen bir veya daha fazla seçilmiş yaratık; toplam ok sayısı yuva seviyesine göre değişir."
           },
           "trigger_text": null,
           "damage": {
