@@ -861,16 +861,21 @@ def compose_effect_object(spell, params, recipes_by_id, validator, allow_unverif
         "area": target_input.get("area"),
         "display_text": target_input.get("display_text"),
     }
-    trigger_input = params.get("trigger") or {}
+    trigger_input = params.get("trigger")
+    if not isinstance(trigger_input, dict):
+        raise ResearchError("Effect params must explicitly provide trigger.event_type, actor_role and activation.")
+    missing_trigger = {"event_type", "actor_role", "activation"} - set(trigger_input)
+    if missing_trigger:
+        raise ResearchError(f"Trigger must explicitly include: {sorted(missing_trigger)}")
     conditions = {
         "attack_outcome": None, "saving_throw_outcome": None, "movement": None,
         "area": None, "resource": None, "check_kind": None, "use_count": None,
     }
     conditions.update(trigger_input.get("conditions") or {})
     trigger = {
-        "event_type": trigger_input.get("event_type", "spell_cast"),
-        "actor_role": trigger_input.get("actor_role", "caster"),
-        "activation": trigger_input.get("activation", "automatic"),
+        "event_type": trigger_input["event_type"],
+        "actor_role": trigger_input["actor_role"],
+        "activation": trigger_input["activation"],
         "conditions": conditions,
         "armed_by_effect_id": trigger_input.get("armed_by_effect_id"),
         "expires_on": trigger_input.get("expires_on"),
