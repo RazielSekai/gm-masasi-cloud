@@ -3,7 +3,7 @@
 **Tarih:** 2026-12-23  
 **Repository:** `RazielSekai/gm-masasi-cloud`  
 **Branch:** `research/spell-library`  
-**Güncel dokümantasyon HEAD:** `566a054cac7f82c4baca75b2e34a146687853fa8`  
+**Bu devir notundan hemen önceki dokümantasyon HEAD:** `566a054cac7f82c4baca75b2e34a146687853fa8`  
 **Kod ve testlerin son doğrulandığı HEAD:** `35f36ad001194d7f7f2f6e44a229ec388223fcc3`  
 **PR #2:** açık / Draft / unmerged; base `main`. Merge/deploy yok.
 
