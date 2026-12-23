@@ -688,7 +688,7 @@ def attest_primary_source(args):
     if spell.get("status") == "verified":
         spell["status"] = "needs_review"
     out = write_json(args.output, batch, args.force, private=False)
-    print(f"Primary rule source attested for {args.spell_id}: {BOOKS[book_code]} p.{expected_printed_page}")
+    print(f"Primary rule source attested for {args.spell_id}: {BOOKS[book_code]} p.{args.printed_page}" + (" (inventory locator differs; REVIEW required)" if page_override else ""))
     print(f"Local PDF Git blob SHA: {index['git_blob_sha']} | private SHA256: {index['file_sha256']}")
     print("Spell status remains needs_review; errata interpretation and typed effects are separate approvals.")
     print(f"Output: {out}")
