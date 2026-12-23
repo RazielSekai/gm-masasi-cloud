@@ -134,10 +134,10 @@
         {
           "source_id": "magic_missile_primary_rule",
           "book": "Player's Handbook (2014)",
-          "page": 257,
-          "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spells",
-          "source_version": "PHB 2014 spell text/source index; printed spell page recorded separately",
-          "verified": true,
+          "page": null,
+          "url": null,
+          "source_version": "Awaiting a user-provided PHB 2014/XGE 2017 PDF, private PDF indexing, manual printed-page inspection and research attest-primary; not attested.",
+          "verified": false,
           "role": "primary_rule",
           "blob_sha": null
         },
@@ -162,7 +162,7 @@
           "blob_sha": null
         }
       ],
-      "status": "verified",
+      "status": "needs_review",
       "notes": [
         {
           "kind": "field_status_map",
@@ -184,8 +184,8 @@
             "access": "verified",
             "effects": "verified",
             "automation": "verified",
-            "sources": "verified",
-            "status": "verified",
+            "sources": "unknown",
+            "status": "unknown",
             "notes": "verified"
           },
           "text": "20 alanlı kanıt haritası: 2014 PHB/XGE kaynak kitabı ve basılı sayfa locator'ı, Kanguen 5eTürkçe 1.44.0 çeviri karşılaştırması ve resmî errata incelemesi ayrı kaynak rollerinde kaydedildi.",
@@ -210,6 +210,14 @@
             "magic_missile_primary_rule",
             "kanguen_magic_missile_translation",
             "magic_missile_official_errata_review"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Birincil 2014 kitap sayfası kullanıcıya ait PDF üzerinden henüz yerel indekslenip manuel incelenmedi. Primary rule source intentionally verified=false; printed page/blob SHA attestation remains blocked pending PHB 2014/XGE 2017 PDF input.",
+          "field": "sources",
+          "source_ids": [
+            "magic_missile_primary_rule"
           ]
         }
       ]
@@ -356,10 +364,10 @@
         {
           "source_id": "purify_food_and_drink_primary_rule",
           "book": "Player's Handbook (2014)",
-          "page": 270,
-          "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spells",
-          "source_version": "PHB 2014 spell text/source index; printed spell page recorded separately",
-          "verified": true,
+          "page": null,
+          "url": null,
+          "source_version": "Awaiting a user-provided PHB 2014/XGE 2017 PDF, private PDF indexing, manual printed-page inspection and research attest-primary; not attested.",
+          "verified": false,
           "role": "primary_rule",
           "blob_sha": null
         },
@@ -384,7 +392,7 @@
           "blob_sha": null
         }
       ],
-      "status": "verified",
+      "status": "needs_review",
       "notes": [
         {
           "kind": "field_status_map",
@@ -406,8 +414,8 @@
             "access": "verified",
             "effects": "verified",
             "automation": "verified",
-            "sources": "verified",
-            "status": "verified",
+            "sources": "unknown",
+            "status": "unknown",
             "notes": "verified"
           },
           "text": "20 alanlı kanıt haritası: 2014 PHB/XGE kaynak kitabı ve basılı sayfa locator'ı, Kanguen 5eTürkçe 1.44.0 çeviri karşılaştırması ve resmî errata incelemesi ayrı kaynak rollerinde kaydedildi.",
@@ -423,6 +431,14 @@
           "text": "spell_batch_builder.py prepare/finalize akışı zorunludur. Finalize access[] alanını yalnız inventory.source_class_list_ids doğrudan sınıf listelerinden oluşturur. Subclass, expanded-list, race, feat ve feature grant'leri hariçtir.",
           "field": "access",
           "source_ids": []
+        },
+        {
+          "kind": "research_note",
+          "text": "Birincil 2014 kitap sayfası kullanıcıya ait PDF üzerinden henüz yerel indekslenip manuel incelenmedi. Primary rule source intentionally verified=false; printed page/blob SHA attestation remains blocked pending PHB 2014/XGE 2017 PDF input.",
+          "field": "sources",
+          "source_ids": [
+            "purify_food_and_drink_primary_rule"
+          ]
         }
       ]
     },
@@ -687,10 +703,10 @@
         {
           "source_id": "ray_of_sickness_primary_rule",
           "book": "Player's Handbook (2014)",
-          "page": 271,
-          "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spells",
-          "source_version": "PHB 2014 spell text/source index; printed spell page recorded separately",
-          "verified": true,
+          "page": null,
+          "url": null,
+          "source_version": "Awaiting a user-provided PHB 2014/XGE 2017 PDF, private PDF indexing, manual printed-page inspection and research attest-primary; not attested.",
+          "verified": false,
           "role": "primary_rule",
           "blob_sha": null
         },
@@ -715,7 +731,7 @@
           "blob_sha": null
         }
       ],
-      "status": "verified",
+      "status": "needs_review",
       "notes": [
         {
           "kind": "field_status_map",
@@ -737,8 +753,8 @@
             "access": "verified",
             "effects": "verified",
             "automation": "verified",
-            "sources": "verified",
-            "status": "verified",
+            "sources": "unknown",
+            "status": "unknown",
             "notes": "verified"
           },
           "text": "20 alanlı kanıt haritası: 2014 PHB/XGE kaynak kitabı ve basılı sayfa locator'ı, Kanguen 5eTürkçe 1.44.0 çeviri karşılaştırması ve resmî errata incelemesi ayrı kaynak rollerinde kaydedildi.",
@@ -763,6 +779,14 @@
             "ray_of_sickness_primary_rule",
             "kanguen_ray_of_sickness_translation",
             "ray_of_sickness_official_errata_review"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Birincil 2014 kitap sayfası kullanıcıya ait PDF üzerinden henüz yerel indekslenip manuel incelenmedi. Primary rule source intentionally verified=false; printed page/blob SHA attestation remains blocked pending PHB 2014/XGE 2017 PDF input.",
+          "field": "sources",
+          "source_ids": [
+            "ray_of_sickness_primary_rule"
           ]
         }
       ]
@@ -1045,10 +1069,10 @@
         {
           "source_id": "searing_smite_primary_rule",
           "book": "Player's Handbook (2014)",
-          "page": 274,
-          "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spells",
-          "source_version": "PHB 2014 spell text/source index; printed spell page recorded separately",
-          "verified": true,
+          "page": null,
+          "url": null,
+          "source_version": "Awaiting a user-provided PHB 2014/XGE 2017 PDF, private PDF indexing, manual printed-page inspection and research attest-primary; not attested.",
+          "verified": false,
           "role": "primary_rule",
           "blob_sha": null
         },
@@ -1073,7 +1097,7 @@
           "blob_sha": null
         }
       ],
-      "status": "verified",
+      "status": "needs_review",
       "notes": [
         {
           "kind": "field_status_map",
@@ -1095,8 +1119,8 @@
             "access": "verified",
             "effects": "verified",
             "automation": "verified",
-            "sources": "verified",
-            "status": "verified",
+            "sources": "unknown",
+            "status": "unknown",
             "notes": "verified"
           },
           "text": "20 alanlı kanıt haritası: 2014 PHB/XGE kaynak kitabı ve basılı sayfa locator'ı, Kanguen 5eTürkçe 1.44.0 çeviri karşılaştırması ve resmî errata incelemesi ayrı kaynak rollerinde kaydedildi.",
@@ -1121,6 +1145,14 @@
             "searing_smite_primary_rule",
             "kanguen_searing_smite_translation",
             "searing_smite_official_errata_review"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Birincil 2014 kitap sayfası kullanıcıya ait PDF üzerinden henüz yerel indekslenip manuel incelenmedi. Primary rule source intentionally verified=false; printed page/blob SHA attestation remains blocked pending PHB 2014/XGE 2017 PDF input.",
+          "field": "sources",
+          "source_ids": [
+            "searing_smite_primary_rule"
           ]
         }
       ]
@@ -1395,10 +1427,10 @@
         {
           "source_id": "silent_image_primary_rule",
           "book": "Player's Handbook (2014)",
-          "page": 276,
-          "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spells",
-          "source_version": "PHB 2014 spell text/source index; printed spell page recorded separately",
-          "verified": true,
+          "page": null,
+          "url": null,
+          "source_version": "Awaiting a user-provided PHB 2014/XGE 2017 PDF, private PDF indexing, manual printed-page inspection and research attest-primary; not attested.",
+          "verified": false,
           "role": "primary_rule",
           "blob_sha": null
         },
@@ -1423,7 +1455,7 @@
           "blob_sha": null
         }
       ],
-      "status": "verified",
+      "status": "needs_review",
       "notes": [
         {
           "kind": "field_status_map",
@@ -1445,8 +1477,8 @@
             "access": "verified",
             "effects": "verified",
             "automation": "verified",
-            "sources": "verified",
-            "status": "verified",
+            "sources": "unknown",
+            "status": "unknown",
             "notes": "verified"
           },
           "text": "20 alanlı kanıt haritası: 2014 PHB/XGE kaynak kitabı ve basılı sayfa locator'ı, Kanguen 5eTürkçe 1.44.0 çeviri karşılaştırması ve resmî errata incelemesi ayrı kaynak rollerinde kaydedildi.",
@@ -1462,6 +1494,14 @@
           "text": "spell_batch_builder.py prepare/finalize akışı zorunludur. Finalize access[] alanını yalnız inventory.source_class_list_ids doğrudan sınıf listelerinden oluşturur. Subclass, expanded-list, race, feat ve feature grant'leri hariçtir.",
           "field": "access",
           "source_ids": []
+        },
+        {
+          "kind": "research_note",
+          "text": "Birincil 2014 kitap sayfası kullanıcıya ait PDF üzerinden henüz yerel indekslenip manuel incelenmedi. Primary rule source intentionally verified=false; printed page/blob SHA attestation remains blocked pending PHB 2014/XGE 2017 PDF input.",
+          "field": "sources",
+          "source_ids": [
+            "silent_image_primary_rule"
+          ]
         }
       ]
     },
@@ -1627,10 +1667,10 @@
         {
           "source_id": "sleep_primary_rule",
           "book": "Player's Handbook (2014)",
-          "page": 276,
-          "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spells",
-          "source_version": "PHB 2014 spell text/source index; printed spell page recorded separately",
-          "verified": true,
+          "page": null,
+          "url": null,
+          "source_version": "Awaiting a user-provided PHB 2014/XGE 2017 PDF, private PDF indexing, manual printed-page inspection and research attest-primary; not attested.",
+          "verified": false,
           "role": "primary_rule",
           "blob_sha": null
         },
@@ -1655,7 +1695,7 @@
           "blob_sha": null
         }
       ],
-      "status": "verified",
+      "status": "needs_review",
       "notes": [
         {
           "kind": "field_status_map",
@@ -1677,8 +1717,8 @@
             "access": "verified",
             "effects": "verified",
             "automation": "verified",
-            "sources": "verified",
-            "status": "verified",
+            "sources": "unknown",
+            "status": "unknown",
             "notes": "verified"
           },
           "text": "20 alanlı kanıt haritası: 2014 PHB/XGE kaynak kitabı ve basılı sayfa locator'ı, Kanguen 5eTürkçe 1.44.0 çeviri karşılaştırması ve resmî errata incelemesi ayrı kaynak rollerinde kaydedildi.",
@@ -1703,6 +1743,14 @@
             "sleep_primary_rule",
             "kanguen_sleep_translation",
             "sleep_official_errata_review"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Birincil 2014 kitap sayfası kullanıcıya ait PDF üzerinden henüz yerel indekslenip manuel incelenmedi. Primary rule source intentionally verified=false; printed page/blob SHA attestation remains blocked pending PHB 2014/XGE 2017 PDF input.",
+          "field": "sources",
+          "source_ids": [
+            "sleep_primary_rule"
           ]
         }
       ]
@@ -2084,10 +2132,10 @@
         {
           "source_id": "snare_primary_rule",
           "book": "Xanathar's Guide to Everything (2017)",
-          "page": 165,
-          "url": "https://www.dndbeyond.com/sources/dnd/xgte",
-          "source_version": "XGE 2017 first-party digital source index; printed spell page recorded separately",
-          "verified": true,
+          "page": null,
+          "url": null,
+          "source_version": "Awaiting a user-provided PHB 2014/XGE 2017 PDF, private PDF indexing, manual printed-page inspection and research attest-primary; not attested.",
+          "verified": false,
           "role": "primary_rule",
           "blob_sha": null
         },
@@ -2112,7 +2160,7 @@
           "blob_sha": null
         }
       ],
-      "status": "verified",
+      "status": "needs_review",
       "notes": [
         {
           "kind": "field_status_map",
@@ -2134,8 +2182,8 @@
             "access": "verified",
             "effects": "verified",
             "automation": "verified",
-            "sources": "verified",
-            "status": "verified",
+            "sources": "unknown",
+            "status": "unknown",
             "notes": "verified"
           },
           "text": "20 alanlı kanıt haritası: 2014 PHB/XGE kaynak kitabı ve basılı sayfa locator'ı, Kanguen 5eTürkçe 1.44.0 çeviri karşılaştırması ve resmî errata incelemesi ayrı kaynak rollerinde kaydedildi.",
@@ -2160,6 +2208,14 @@
             "snare_primary_rule",
             "kanguen_snare_translation",
             "snare_official_errata_review"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Birincil 2014 kitap sayfası kullanıcıya ait PDF üzerinden henüz yerel indekslenip manuel incelenmedi. Primary rule source intentionally verified=false; printed page/blob SHA attestation remains blocked pending PHB 2014/XGE 2017 PDF input.",
+          "field": "sources",
+          "source_ids": [
+            "snare_primary_rule"
           ]
         }
       ]
@@ -2298,10 +2354,10 @@
         {
           "source_id": "speak_with_animals_primary_rule",
           "book": "Player's Handbook (2014)",
-          "page": 277,
-          "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spells",
-          "source_version": "PHB 2014 spell text/source index; printed spell page recorded separately",
-          "verified": true,
+          "page": null,
+          "url": null,
+          "source_version": "Awaiting a user-provided PHB 2014/XGE 2017 PDF, private PDF indexing, manual printed-page inspection and research attest-primary; not attested.",
+          "verified": false,
           "role": "primary_rule",
           "blob_sha": null
         },
@@ -2326,7 +2382,7 @@
           "blob_sha": null
         }
       ],
-      "status": "verified",
+      "status": "needs_review",
       "notes": [
         {
           "kind": "field_status_map",
@@ -2348,8 +2404,8 @@
             "access": "verified",
             "effects": "verified",
             "automation": "verified",
-            "sources": "verified",
-            "status": "verified",
+            "sources": "unknown",
+            "status": "unknown",
             "notes": "verified"
           },
           "text": "20 alanlı kanıt haritası: 2014 PHB/XGE kaynak kitabı ve basılı sayfa locator'ı, Kanguen 5eTürkçe 1.44.0 çeviri karşılaştırması ve resmî errata incelemesi ayrı kaynak rollerinde kaydedildi.",
@@ -2365,6 +2421,14 @@
           "text": "spell_batch_builder.py prepare/finalize akışı zorunludur. Finalize access[] alanını yalnız inventory.source_class_list_ids doğrudan sınıf listelerinden oluşturur. Subclass, expanded-list, race, feat ve feature grant'leri hariçtir.",
           "field": "access",
           "source_ids": []
+        },
+        {
+          "kind": "research_note",
+          "text": "Birincil 2014 kitap sayfası kullanıcıya ait PDF üzerinden henüz yerel indekslenip manuel incelenmedi. Primary rule source intentionally verified=false; printed page/blob SHA attestation remains blocked pending PHB 2014/XGE 2017 PDF input.",
+          "field": "sources",
+          "source_ids": [
+            "speak_with_animals_primary_rule"
+          ]
         }
       ]
     }
