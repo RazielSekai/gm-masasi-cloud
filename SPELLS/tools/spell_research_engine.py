@@ -482,8 +482,6 @@ def recipe_suggestions(item, raw):
         candidates.append("resistance")
     if raw.get("damageImmune"):
         candidates.append("immunity")
-    if raw.get("damageVulnerable"):
-        candidates.append("immunity")  # candidate kind family only; vulnerability needs manual semantics
     return {
         "source_tags": {
             "damage_types": raw.get("damageInflict") or [],
