@@ -174,6 +174,44 @@ class ResearchEngineTests(unittest.TestCase):
             self.assertEqual(len(spell["notes"]), 2)
             self.assertEqual(spell["status"], "needs_review")
 
+    def test_batch_effect_composer_handles_multiple_spells_in_one_atomic_run(self):
+        fixture_dir = TOOL.parents[1] / "tests" / "fixtures"
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "whole-batch.json"
+            args = type("Args", (), {
+                "input": str(fixture_dir / "effect-compose-batch-sample.json"),
+                "params": str(fixture_dir / "effect-compose-batch-params.json"),
+                "output": str(out),
+                "allow_unverified_source": False,
+                "force": False,
+            })()
+            self.assertEqual(engine.compose_effects(args), 0)
+            batch = json.loads(out.read_text(encoding="utf-8"))
+            rows = {s["id"]: s for s in batch["spells"]}
+            self.assertEqual(len(rows["fireball"]["effects"]), 2)
+            self.assertEqual(len(rows["magic_missile"]["effects"]), 1)
+            self.assertEqual(len(rows["fireball"]["notes"]), 2)
+            self.assertEqual(len(rows["magic_missile"]["notes"]), 1)
+
+    def test_batch_effect_composer_is_atomic_across_spells(self):
+        fixture_dir = TOOL.parents[1] / "tests" / "fixtures"
+        with tempfile.TemporaryDirectory() as td:
+            params = json.loads((fixture_dir / "effect-compose-batch-params.json").read_text(encoding="utf-8"))
+            params["spells"][1]["effects"][0]["fields"] = {"details": {"all_darts_hit_automatically": True}}
+            params_path = Path(td) / "invalid-batch-params.json"
+            params_path.write_text(json.dumps(params), encoding="utf-8")
+            out = Path(td) / "must-not-exist.json"
+            args = type("Args", (), {
+                "input": str(fixture_dir / "effect-compose-batch-sample.json"),
+                "params": str(params_path),
+                "output": str(out),
+                "allow_unverified_source": False,
+                "force": False,
+            })()
+            with self.assertRaises(engine.ResearchError):
+                engine.compose_effects(args)
+            self.assertFalse(out.exists())
+
     def test_multi_effect_composer_writes_nothing_if_any_effect_is_invalid(self):
         fixture_dir = TOOL.parents[1] / "tests" / "fixtures"
         with tempfile.TemporaryDirectory() as td:
