@@ -1,0 +1,93 @@
+name: Validate spell source research and typed-effect recipes
+
+on:
+  push:
+    branches:
+      - research/spell-library
+    paths:
+      - "SPELLS/tools/spell_research_engine.py"
+      - "SPELLS/tools/test_spell_research_engine.py"
+      - "SPELLS/tools/spell_batch_builder.py"
+      - "SPELLS/research/**"
+      - "SPELLS/tests/fixtures/authority-audit-sample.json"
+      - "SPELLS/tests/fixtures/effect-compose-*.json"
+      - ".github/workflows/validate-spell-research-engine.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-research-engine:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout research branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install validation and PDF research dependencies
+        run: |
+          python -m pip install -r SPELLS/tests/requirements-validation.txt
+          python -m pip install -r SPELLS/tools/requirements-source-research.txt
+      - name: Run research-engine unit tests
+        run: python SPELLS/tools/test_spell_research_engine.py
+      - name: Download current official 2014 authority documents
+        run: python SPELLS/tools/spell_batch_builder.py research fetch-authorities
+      - name: Audit PHB, XGE and SCAG errata candidates and SRD coverage
+        run: |
+          python SPELLS/tools/spell_batch_builder.py research audit-authorities --input SPELLS/tests/fixtures/authority-audit-sample.json --output SPELLS/workpacks/cache/ci-authority-audit.json
+      - name: Assert expected known official errata matches
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("SPELLS/workpacks/cache/ci-authority-audit.json").read_text(encoding="utf-8"))
+          rows = {x["id"]: x for x in report["spells"]}
+          assert rows["find_familiar"]["official_errata"]["named_match_status"] == "entry_heading_candidate"
+          assert rows["magic_missile"]["official_errata"]["named_match_status"] in {"name_mention_candidate", "entry_heading_candidate"}
+          assert rows["healing_spirit"]["official_errata"]["named_match_status"] == "entry_heading_candidate"
+          assert rows["booming_blade"]["official_errata"]["named_match_status"] == "entry_heading_candidate"
+          for row in rows.values():
+              assert row["official_errata"]["required_human_check"] is True
+          print("Official PHB/XGE/SCAG named-errata regression cases: 4/4 PASS")
+          print("All matches remain candidates; no automatic no-errata clearance.")
+          PY
+      - name: Apply official errata source evidence to sample (review-gated)
+        run: |
+          python SPELLS/tools/spell_batch_builder.py research apply-authority-audit --input SPELLS/tests/fixtures/authority-audit-sample.json --audit SPELLS/workpacks/cache/ci-authority-audit.json --output SPELLS/workpacks/cache/ci-authority-applied.json
+      - name: Assert source hash and review gate
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          batch = json.loads(Path("SPELLS/workpacks/cache/ci-authority-applied.json").read_text(encoding="utf-8"))
+          assert len(batch["spells"]) == 4
+          for spell in batch["spells"]:
+              sources = [s for s in spell["sources"] if s["role"] == "errata"]
+              assert len(sources) == 1
+              assert sources[0]["verified"] is True
+              assert sources[0]["blob_sha"] and len(sources[0]["blob_sha"]) == 40
+              assert spell["status"] == "needs_review"
+          print("Official errata source rows: 4/4 hash-pinned; spell verification unchanged.")
+          PY
+      - name: Compose a schema-valid typed effect from explicit parameters
+        run: |
+          python SPELLS/tools/spell_batch_builder.py research compose-effect --input SPELLS/tests/fixtures/effect-compose-sample.json --spell-id fireball --recipe save_damage_half --params SPELLS/tests/fixtures/effect-compose-save-damage-half.json --output SPELLS/workpacks/cache/ci-effect-composed.json
+      - name: Assert typed effect is complete and review-gated
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          batch = json.loads(Path("SPELLS/workpacks/cache/ci-effect-composed.json").read_text(encoding="utf-8"))
+          spell = batch["spells"][0]
+          effect = spell["effects"][0]
+          assert effect["kind"] == "damage"
+          assert effect["save"]["ability"] == "dexterity"
+          assert effect["damage"]["dice"] == "8d6"
+          assert effect["trigger"]["event_type"] == "spell_cast"
+          assert spell["status"] == "needs_review"
+          assert spell["notes"][-1]["field"] == "effects"
+          print("Typed-effect recipe composition and JSON Schema 1.2.0 validation: PASS")
+          PY
