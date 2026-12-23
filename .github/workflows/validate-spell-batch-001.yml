@@ -1,4 +1,4 @@
-name: Validate canonical spell batches
+name: Validate canonical spell batches and research workpacks
 on:
   push:
     branches:
@@ -13,8 +13,9 @@ on:
       - "SPELLS/tests/validate_spell_batch_008_*.py"
       - "SPELLS/tests/validate_spell_batch_009_*.py"
       - "SPELLS/tests/validate_spell_batch_010_*.py"
-      - "SPELLS/tests/validate_spell_batch_011_012_mechanics.py"
+      - "SPELLS/tests/validate_spell_batch_011_012_*.py"
       - "SPELLS/tools/**"
+      - "SPELLS/research/**"
       - "SPELLS/tests/validate_spell_batches_schema.py"
       - "SPELLS/tests/validate_srd51_crosswalk.py"
       - ".github/workflows/validate-spell-batch-001.yml"
@@ -22,10 +23,9 @@ on:
 
 permissions:
   contents: write
-  actions: write
 
 jobs:
-  validate-batch-001:
+  validate-batch-and-research:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout research branch
@@ -37,70 +37,105 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install JSON Schema validator
-        run: python -m pip install -r SPELLS/tests/requirements-validation.txt
+      - name: Install validation and source-research dependencies
+        run: |
+          python -m pip install -r SPELLS/tests/requirements-validation.txt
+          python -m pip install -r SPELLS/tools/requirements-source-research.txt
 
-      - name: Test universal spell batch helper
+      - name: Test universal spell batch builder
         run: python SPELLS/tools/test_spell_batch_builder.py
-      - name: List remaining level 1 spells using builder
-        if: ${{ hashFiles('SPELLS/batches/batch-011-level-1.json') == '' || hashFiles('SPELLS/batches/batch-012-level-1.json') == '' }}
-        run: python SPELLS/tools/spell_batch_builder.py list --level 1
-      - name: Prepare Batch 011 using builder
-        if: ${{ hashFiles('SPELLS/batches/batch-011-level-1.json') == '' }}
-        run: |
-          python SPELLS/tools/spell_batch_builder.py prepare --level 1 --batch-id batch-011-level-1 --ids magic_missile purify_food_and_drink ray_of_sickness searing_smite silent_image sleep snare speak_with_animals --output SPELLS/workpacks/generated/batch-011-level-1.authoring.json
-      - name: Prepare Batch 012 using builder
-        if: ${{ hashFiles('SPELLS/batches/batch-012-level-1.json') == '' }}
-        run: |
-          python SPELLS/tools/spell_batch_builder.py prepare --level 1 --batch-id batch-012-level-1 --ids tasha_s_hideous_laughter tenser_s_floating_disc thunderous_smite thunderwave unseen_servant witch_bolt wrathful_smite zephyr_strike --output SPELLS/workpacks/generated/batch-012-level-1.authoring.json
-      - name: Finalize Batch 011 using builder
-        if: ${{ hashFiles('SPELLS/batches/batch-011-level-1.json') == '' }}
-        run: |
-          python SPELLS/tools/spell_batch_builder.py finalize --workpack SPELLS/workpacks/generated/batch-011-level-1.authoring.json --input SPELLS/workpacks/completed/batch-011-level-1.completed.json --output SPELLS/batches/batch-011-level-1.json
-      - name: Finalize Batch 012 using builder
-        if: ${{ hashFiles('SPELLS/batches/batch-012-level-1.json') == '' }}
-        run: |
-          python SPELLS/tools/spell_batch_builder.py finalize --workpack SPELLS/workpacks/generated/batch-012-level-1.authoring.json --input SPELLS/workpacks/completed/batch-012-level-1.completed.json --output SPELLS/batches/batch-012-level-1.json
+      - name: Test source and typed-effect research engine
+        run: python SPELLS/tools/test_spell_research_engine.py
 
-      - name: Batch 011/012 mechanics regression
-        run: python SPELLS/tests/validate_spell_batch_011_012_mechanics.py
-      - name: Validate schema and all canonical batch records
+      - name: Fetch Kanguen 5eTürkçe 1.44.0 sources with pinned Git blob checks
+        run: python SPELLS/tools/spell_batch_builder.py fetch-kanguen --output-dir SPELLS/workpacks/cache/kanguen
+      - name: Audit Kanguen source inventory parity
+        run: python SPELLS/tools/spell_batch_builder.py audit-kanguen --source-dir SPELLS/workpacks/cache/kanguen
+      - name: Audit Kanguen field hydration coverage
+        run: python SPELLS/tools/spell_batch_builder.py audit-hydration --source-dir SPELLS/workpacks/cache/kanguen
+
+      - name: List remaining level 1 spells using builder
+        run: python SPELLS/tools/spell_batch_builder.py list --level 1
+      - name: Prepare Batch 011 authoring workpack and draft scaffold
+        run: |
+          python SPELLS/tools/spell_batch_builder.py prepare --level 1 --batch-id batch-011-level-1 --ids magic_missile purify_food_and_drink ray_of_sickness searing_smite silent_image sleep snare speak_with_animals --output SPELLS/workpacks/cache/generated/batch-011-level-1.authoring.json --draft-batch-output SPELLS/workpacks/cache/generated/batch-011-level-1.draft.json
+      - name: Prepare Batch 012 authoring workpack and draft scaffold
+        run: |
+          python SPELLS/tools/spell_batch_builder.py prepare --level 1 --batch-id batch-012-level-1 --ids tasha_s_hideous_laughter tenser_s_floating_disc thunderous_smite thunderwave unseen_servant witch_bolt wrathful_smite zephyr_strike --output SPELLS/workpacks/cache/generated/batch-012-level-1.authoring.json --draft-batch-output SPELLS/workpacks/cache/generated/batch-012-level-1.draft.json
+
+      - name: Validate completed Batch 011/012 research inputs and mechanics
+        run: python SPELLS/tests/validate_spell_batch_011_012_research_drafts.py
+
+      - name: Fetch hash-pinned official 2014 errata, Sage Advice and SRD references
+        run: python SPELLS/tools/spell_batch_builder.py research fetch-authorities
+      - name: Search official PHB and XGE errata for Batch 011 spell names
+        run: |
+          python SPELLS/tools/spell_batch_builder.py research audit-authorities --input SPELLS/workpacks/completed/batch-011-level-1.completed.json --output SPELLS/reviews/REVIEW_011_OFFICIAL_AUTHORITY_SEARCH_2026-12-23.json
+      - name: Search official PHB and XGE errata for Batch 012 spell names
+        run: |
+          python SPELLS/tools/spell_batch_builder.py research audit-authorities --input SPELLS/workpacks/completed/batch-012-level-1.completed.json --output SPELLS/reviews/REVIEW_012_OFFICIAL_AUTHORITY_SEARCH_2026-12-23.json
+      - name: Apply SHA-pinned authority findings to temporary Batch 011 research input
+        run: |
+          python SPELLS/tools/spell_batch_builder.py research apply-authority-audit --input SPELLS/workpacks/completed/batch-011-level-1.completed.json --audit SPELLS/reviews/REVIEW_011_OFFICIAL_AUTHORITY_SEARCH_2026-12-23.json --output SPELLS/workpacks/cache/generated/batch-011-level-1.authority-reviewed.json
+      - name: Apply SHA-pinned authority findings to temporary Batch 012 research input
+        run: |
+          python SPELLS/tools/spell_batch_builder.py research apply-authority-audit --input SPELLS/workpacks/completed/batch-012-level-1.completed.json --audit SPELLS/reviews/REVIEW_012_OFFICIAL_AUTHORITY_SEARCH_2026-12-23.json --output SPELLS/workpacks/cache/generated/batch-012-level-1.authority-reviewed.json
+      - name: Build Kanguen and authority research dossier for Batch 011
+        run: |
+          python SPELLS/tools/spell_batch_builder.py research research-dossier --input SPELLS/workpacks/cache/generated/batch-011-level-1.authority-reviewed.json --authority-audit SPELLS/reviews/REVIEW_011_OFFICIAL_AUTHORITY_SEARCH_2026-12-23.json --kanguen-dir SPELLS/workpacks/cache/kanguen --output SPELLS/workpacks/cache/generated/batch-011-level-1.research-dossier.json
+      - name: Build Kanguen and authority research dossier for Batch 012
+        run: |
+          python SPELLS/tools/spell_batch_builder.py research research-dossier --input SPELLS/workpacks/cache/generated/batch-012-level-1.authority-reviewed.json --authority-audit SPELLS/reviews/REVIEW_012_OFFICIAL_AUTHORITY_SEARCH_2026-12-23.json --kanguen-dir SPELLS/workpacks/cache/kanguen --output SPELLS/workpacks/cache/generated/batch-012-level-1.research-dossier.json
+
+      - name: Confirm primary printed-page attestation availability
+        id: primary_proof
+        shell: bash
+        run: |
+          if [[ -f SPELLS/workpacks/cache/primary-pdf-index/PHB.json && -f SPELLS/workpacks/cache/primary-pdf-index/XGE.json ]]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+            echo "Both user-provided primary PDF indexes exist. Each spell must still be manually attested with research attest-primary before canonical finalize."
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Canonical finalize is intentionally held. User-owned PHB 2014 and XGE 2017 PDFs must be privately indexed and each printed spell page manually attested. Inventory page locators are not primary-source proof."
+          fi
+
+      - name: Validate all existing canonical batches
         run: python SPELLS/tests/validate_spell_batches_schema.py
-      - name: Run separate semantic and mechanics tests
+      - name: Run existing semantic suite
         run: python SPELLS/tests/validate_spell_batch_001_semantics.py
-      - name: Validate Batch 008 level-1 canonical mechanics
+      - name: Validate Batch 008 mechanics
         run: python SPELLS/tests/validate_spell_batch_008_level1.py
-      - name: Validate Batch 009 level-1 canonical mechanics and direct-access parity
+      - name: Validate Batch 009 mechanics and direct-access parity
         run: python SPELLS/tests/validate_spell_batch_009_level1.py
-      - name: Validate Batch 010 level-1 mechanics, direct access and REVIEW-009 report
+      - name: Validate Batch 010 mechanics, direct access and REVIEW-009 report
         run: python SPELLS/tests/validate_spell_batch_010_level1.py
       - name: Validate 2014 inventory backlog and Batch 005 audit findings
         run: python SPELLS/tests/validate_spell_inventory_audit_2026_12_22.py
       - name: Validate 72-spell level 1 access preflight filters
         run: python SPELLS/tests/validate_spell_batch_001_level01_access_preflight.py
-      - name: Validate SRD 5.1 source, 460-spell crosswalk and protected baselines
+      - name: Validate SRD 5.1 crosswalk and protected baselines
         run: python SPELLS/tests/validate_srd51_crosswalk.py
 
-      - name: Commit builder-finalized canonical batches
-        id: canonical_commit
+      - name: Run final mechanics regression after canonical files exist
+        if: ${{ hashFiles('SPELLS/batches/batch-011-level-1.json') != '' && hashFiles('SPELLS/batches/batch-012-level-1.json') != '' }}
+        run: python SPELLS/tests/validate_spell_batch_011_012_mechanics.py
+
+      - name: Commit official research search reports only
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add SPELLS/batches/batch-011-level-1.json SPELLS/batches/batch-012-level-1.json
+          git add SPELLS/reviews/REVIEW_011_OFFICIAL_AUTHORITY_SEARCH_2026-12-23.json SPELLS/reviews/REVIEW_012_OFFICIAL_AUTHORITY_SEARCH_2026-12-23.json
           if git diff --cached --quiet; then
-            echo "created=false" >> "$GITHUB_OUTPUT"
+            echo "No official authority report changes."
           else
-            git commit -m "Canonicalize remaining 1st-level spell batches 011 and 012"
+            git commit -m "Add hash-pinned Batch 011/012 official authority searches"
             git push origin HEAD:research/spell-library
-            echo "created=true" >> "$GITHUB_OUTPUT"
           fi
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Dispatch canonical and access workflows on finalized commit
-        if: steps.canonical_commit.outputs.created == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Finalization status
         run: |
-          gh api --method POST "repos/${GITHUB_REPOSITORY}/actions/workflows/validate-spell-batch-001.yml/dispatches" -f ref=research/spell-library
-          gh api --method POST "repos/${GITHUB_REPOSITORY}/actions/workflows/validate-spell-access-proposal-v2.yml/dispatches" -f ref=research/spell-library
+          if [[ "${{ steps.primary_proof.outputs.available }}" == "true" ]]; then
+            echo "Primary PDF indexes are present, but per-spell manual attest-primary calls are still mandatory before finalize."
+          else
+            echo "Batches 011/012 remain research drafts, not canonical batches. Awaiting user-owned primary PDFs."
+          fi
