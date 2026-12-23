@@ -51,6 +51,11 @@
               "ends_when": [],
               "special_text": null
             }
+          },
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic"
           }
         },
         {
@@ -94,6 +99,11 @@
               "excludes_worn_objects": true,
               "excludes_carried_objects": true
             }
+          },
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic"
           }
         }
       ]
@@ -149,6 +159,11 @@
               "each_dart_deals_1d4_plus_1_force": true,
               "all_darts_hit_automatically": true
             }
+          },
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic"
           }
         }
       ]
