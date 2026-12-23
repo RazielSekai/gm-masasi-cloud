@@ -719,6 +719,19 @@ def finalize(a):
     print("Şimdi genel validator ve batch'e özel mekanik regresyon testlerini çalıştır.")
     return 0
 
+
+def research_dispatch(a):
+    try:
+        from spell_research_engine import add_research_commands, run as run_research
+    except ImportError as e:
+        print(f"RESEARCH ENGINE IMPORT ERROR: {e}", file=sys.stderr)
+        return 2
+    if getattr(a, "research_cmd", None) is None:
+        print("Araştırma komutu gerekli. Yardım için: python SPELLS/tools/spell_batch_builder.py research -h", file=sys.stderr)
+        return 2
+    return run_research(a)
+
+
 def main():
     p=argparse.ArgumentParser(description="Her seviye için genel D&D 5e 2014 spell batch aracı.")
     sub=p.add_subparsers(dest="cmd",required=True)
@@ -727,6 +740,10 @@ def main():
     q=sub.add_parser("audit-hydration"); q.add_argument("--source-dir",default="SPELLS/workpacks/cache/kanguen"); q.set_defaults(fn=audit_hydration)
     q=sub.add_parser("hydrate"); q.add_argument("--input",required=True); q.add_argument("--source-dir",default="SPELLS/workpacks/cache/kanguen"); q.add_argument("--output",required=True); q.add_argument("--force",action="store_true"); q.set_defaults(fn=hydrate_batch)
     q=sub.add_parser("scaffold-automation"); q.add_argument("--input",required=True); q.add_argument("--output",required=True); q.add_argument("--force",action="store_true"); q.set_defaults(fn=scaffold_automation)
+    q=sub.add_parser("research", help="Official source evidence, private primary-PDF indexing and typed-effect recipes")
+    from spell_research_engine import add_research_commands
+    add_research_commands(q)
+    q.set_defaults(fn=research_dispatch)
     q=sub.add_parser("list"); q.add_argument("--level",type=int,choices=range(10),required=True); q.set_defaults(fn=list_cmd)
     q=sub.add_parser("prepare"); q.add_argument("--level",type=int,choices=range(10),required=True); q.add_argument("--batch-id",required=True)
     q.add_argument("--size",type=int,default=8); q.add_argument("--ids",nargs="+"); q.add_argument("--output")
