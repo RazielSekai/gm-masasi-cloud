@@ -786,18 +786,21 @@ def make_research_dossier(args):
     print(f"Research dossier: {target} | {len(spell_reports)} spells")
     return 0
 
-def compose_effect(args):
-    batch = read_json(args.input)
-    params = read_json(args.params)
-    recipes = read_json(RECIPES)["recipes"]
-    recipe = next((r for r in recipes if r["id"] == args.recipe), None)
+def load_effect_validator():
+    try:
+        from jsonschema import Draft202012Validator
+    except ImportError as exc:
+        raise ResearchError("Effect schema validation needs jsonschema; install SPELLS/tools/requirements-validation.txt") from exc
+    schema = read_json(SCHEMA)
+    Draft202012Validator.check_schema(schema)
+    return Draft202012Validator({"$schema": schema["$schema"], "$defs": schema["$defs"],
+                                 "$ref": "#/$defs/effect"})
+
+def compose_effect_object(spell, params, recipes_by_id, validator, allow_unverified_source):
+    recipe_id = params.get("recipe")
+    recipe = recipes_by_id.get(recipe_id)
     if not recipe:
-        raise ResearchError(f"Unknown recipe: {args.recipe}. Run effect-recipes to list options.")
-    spell = next((s for s in batch.get("spells", []) if s["id"] == args.spell_id), None)
-    if not spell:
-        raise ResearchError(f"Spell not found in batch: {args.spell_id}")
-    if batch.get("schema_version") != "1.2.0" or batch.get("ruleset") not in ("D&D 5e 2014", "D&D 5e (2014)"):
-        raise ResearchError("Effect recipes only support D&D 5e (2014), schema 1.2.0.")
+        raise ResearchError(f"Unknown recipe: {recipe_id}. Run effect-recipes to list options.")
     source_ids = params.get("source_ids") or []
     if not source_ids:
         raise ResearchError("Effect params must include source_ids referencing the exact primary_rule source.")
@@ -808,15 +811,15 @@ def compose_effect(args):
     primary = [source_index[sid] for sid in source_ids if source_index[sid]["role"] == "primary_rule"]
     if not primary:
         raise ResearchError("Effect composition needs at least one cited primary_rule source_id.")
-    if not args.allow_unverified_source and not any(source["verified"] is True for source in primary):
+    if not allow_unverified_source and not any(source["verified"] is True for source in primary):
         raise ResearchError("Primary source is not verified. Use --allow-unverified-source for a draft only; canonical review remains blocked.")
     fields = params.get("fields") or {}
     missing = [field for field in recipe["required"] if field not in fields]
     extra = set(fields) - set(recipe["required"]) - set(recipe["optional"])
     if missing:
-        raise ResearchError(f"Recipe {args.recipe} missing required typed fields: {missing}")
+        raise ResearchError(f"Recipe {recipe_id} missing required typed fields: {missing}")
     if extra:
-        raise ResearchError(f"Fields not allowed by recipe {args.recipe}: {sorted(extra)}")
+        raise ResearchError(f"Fields not allowed by recipe {recipe_id}: {sorted(extra)}")
     if not isinstance(params.get("target"), dict):
         raise ResearchError("Effect params must include a complete target object.")
     target_input = params["target"]
@@ -848,39 +851,96 @@ def compose_effect(args):
                        "expires_on", "consume_on_trigger", "display_text"}
     if set(trigger_input) - allowed_trigger:
         raise ResearchError(f"Unsupported trigger fields: {sorted(set(trigger_input)-allowed_trigger)}")
-    effect = {"effect_id": params["effect_id"], "kind": recipe["kind"],
+    effect_id = params.get("effect_id")
+    if not isinstance(effect_id, str) or not re.fullmatch(r"[a-z0-9]+(?:_[a-z0-9]+)*", effect_id):
+        raise ResearchError(f"Invalid effect_id: {effect_id}")
+    effect = {"effect_id": effect_id, "kind": recipe["kind"],
               "trigger": trigger, "target": target, "trigger_text": None}
     effect.update(fields)
-    # Guard against accidental payload injection into schema-external keys.
     allowed_effect = {"effect_id", "kind", "trigger", "target", "trigger_text"} | EFFECT_FIELDS
     if set(effect) - allowed_effect:
         raise ResearchError(f"Effect contains unsupported fields: {sorted(set(effect)-allowed_effect)}")
-    if any(e.get("effect_id") == effect["effect_id"] for e in spell.get("effects", [])):
+    existing_ids = {e.get("effect_id") for e in spell.get("effects", [])}
+    if effect["effect_id"] in existing_ids:
         raise ResearchError(f"Duplicate effect_id in spell: {effect['effect_id']}")
-    try:
-        from jsonschema import Draft202012Validator
-    except ImportError as exc:
-        raise ResearchError("Effect schema validation needs jsonschema; install SPELLS/tools/requirements-validation.txt") from exc
-    schema = read_json(SCHEMA)
-    validator = Draft202012Validator({"$schema": schema["$schema"], "$defs": schema["$defs"],
-                                      "$ref": "#/$defs/effect"})
     errors = list(validator.iter_errors(effect))
     if errors:
-        detail = "\n".join("/" + "/".join(map(str, e.path)) + ": " + e.message for e in errors[:20])
-        raise ResearchError("Typed effect does not pass schema 1.2.0:\n" + detail)
+        detail = "\\n".join("/" + "/".join(map(str, e.path)) + ": " + e.message for e in errors[:20])
+        raise ResearchError(f"Typed effect {effect_id} does not pass schema 1.2.0:\\n" + detail)
+    return effect, recipe, source_ids
+
+def attach_composed_effect(spell, effect, recipe, source_ids):
     spell.setdefault("effects", []).append(effect)
-    note = {
+    spell.setdefault("notes", []).append({
         "kind": "research_note",
-        "text": f"Typed effect {effect['effect_id']} composed with recipe {args.recipe} from explicitly supplied parameters. Source references: {', '.join(source_ids)}. Composer generated only the fixed event/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
+        "text": f"Typed effect {effect['effect_id']} composed with recipe {recipe['id']} from explicitly supplied parameters. Source references: {', '.join(source_ids)}. Composer generated only fixed trigger/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
         "field": "effects",
         "source_ids": source_ids,
-    }
-    spell.setdefault("notes", []).append(note)
+    })
     if spell.get("status") == "verified":
         spell["status"] = "needs_review"
+
+def compose_effect(args):
+    batch = read_json(args.input)
+    params = read_json(args.params)
+    if batch.get("schema_version") != "1.2.0" or batch.get("ruleset") not in ("D&D 5e 2014", "D&D 5e (2014)"):
+        raise ResearchError("Effect recipes only support D&D 5e (2014), schema 1.2.0.")
+    spell = next((s for s in batch.get("spells", []) if s["id"] == args.spell_id), None)
+    if not spell:
+        raise ResearchError(f"Spell not found in batch: {args.spell_id}")
+    recipes_by_id = {r["id"]: r for r in read_json(RECIPES)["recipes"]}
+    effect, recipe, source_ids = compose_effect_object(
+        spell, {**params, "recipe": args.recipe}, recipes_by_id,
+        load_effect_validator(), args.allow_unverified_source
+    )
+    attach_composed_effect(spell, effect, recipe, source_ids)
     output = write_json(args.output, batch, args.force)
     print(f"Typed effect composed: {effect['effect_id']} ({recipe['kind']})")
-    print(f"Schema 1.2.0 effect validation: PASS | source IDs: {source_ids}")
+    print("Schema 1.2.0 effect validation: PASS")
+    print(f"Output: {output} | field_status_map.effects deliberately unchanged pending human review")
+    return 0
+
+def compose_effects(args):
+    batch = read_json(args.input)
+    params = read_json(args.params)
+    if batch.get("schema_version") != "1.2.0" or batch.get("ruleset") not in ("D&D 5e 2014", "D&D 5e (2014)"):
+        raise ResearchError("Effect recipes only support D&D 5e (2014), schema 1.2.0.")
+    spell_id = params.get("spell_id")
+    spell = next((s for s in batch.get("spells", []) if s["id"] == spell_id), None)
+    if not spell:
+        raise ResearchError(f"Spell not found in batch: {spell_id}")
+    effect_specs = params.get("effects")
+    if not isinstance(effect_specs, list) or not effect_specs:
+        raise ResearchError("Multi-effect params need a non-empty effects[] list.")
+    recipes_by_id = {r["id"]: r for r in read_json(RECIPES)["recipes"]}
+    validator = load_effect_validator()
+    # Work on an in-memory copy of the target spell. Nothing is written unless every
+    # effect passes schema validation, source gating, and ID uniqueness.
+    import copy
+    candidate = copy.deepcopy(spell)
+    composed = []
+    batch_ids = set()
+    for spec in effect_specs:
+        if not isinstance(spec, dict):
+            raise ResearchError("Every effects[] entry must be an object.")
+        effect, recipe, source_ids = compose_effect_object(
+            candidate, spec, recipes_by_id, validator, args.allow_unverified_source
+        )
+        if effect["effect_id"] in batch_ids:
+            raise ResearchError(f"Duplicate effect_id within compose batch: {effect['effect_id']}")
+        batch_ids.add(effect["effect_id"])
+        attach_composed_effect(candidate, effect, recipe, source_ids)
+        composed.append({"effect_id": effect["effect_id"], "recipe": recipe["id"], "kind": recipe["kind"]})
+    # Commit the candidate into the batch only after all effects are valid.
+    batch["spells"] = [
+        candidate if row.get("id") == spell_id else row
+        for row in batch.get("spells", [])
+    ]
+    output = write_json(args.output, batch, args.force)
+    print(f"Composed {len(composed)} typed effects atomically for {spell_id}:")
+    for row in composed:
+        print(f"  {row['effect_id']} | {row['recipe']} | {row['kind']}")
+    print("Every effect passed schema 1.2.0; no partial output is written on failure.")
     print(f"Output: {output} | field_status_map.effects deliberately unchanged pending human review")
     return 0
 
@@ -917,6 +977,9 @@ def add_research_commands(parser):
     q.add_argument("--input", required=True); q.add_argument("--spell-id", required=True); q.add_argument("--recipe", required=True)
     q.add_argument("--params", required=True); q.add_argument("--output", required=True)
     q.add_argument("--allow-unverified-source", action="store_true"); q.add_argument("--force", action="store_true"); q.set_defaults(fn=compose_effect)
+    q = sub.add_parser("compose-effects", help="Compose all typed effects for one spell atomically from one parameter file")
+    q.add_argument("--input", required=True); q.add_argument("--params", required=True); q.add_argument("--output", required=True)
+    q.add_argument("--allow-unverified-source", action="store_true"); q.add_argument("--force", action="store_true"); q.set_defaults(fn=compose_effects)
     return sub
 
 def run(args):
