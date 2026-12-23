@@ -121,6 +121,8 @@ e=fx("zephyr_strike")
 assert e["zephyr_strike_empowered_weapon_attack"]["damage"]["dice"]=="1d8"
 assert e["zephyr_strike_empowered_weapon_attack"]["movement"]["distance"]==30
 assert e["zephyr_strike_empowered_weapon_attack"]["details"]["walking_speed_increases_whether_attack_hits_or_misses"]
+assert e["zephyr_strike_empowered_weapon_attack"]["trigger"]["event_type"]=="effect_applied"
+assert e["zephyr_strike_empowered_weapon_attack"]["trigger"]["activation"]=="optional"
 print("Batch 011 research records/mechanics: 8/8 PASS")
 print("Batch 012 research records/mechanics: 8/8 PASS")
 print("20-field/status-map, un-attested source guard, Kanguen SHA and effect/automation parity: 16/16 PASS")
