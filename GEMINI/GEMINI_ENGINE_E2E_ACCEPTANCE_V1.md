@@ -197,6 +197,36 @@ Her tur ve her araç çağrısı için gizli bilgi içermeyen trace:
 9. **Map/scene:** Harita motoru A16.35/sonraki istemci protokolünün doğruladığı sürümlü map delta/read-back arayüzüne bağlanmalı.
 10. **Tam trace ve replay:** Gerçek Gemini tool çağrısı, motor sonucu, geri besleme, final anlatı ve idempotent read-back tek test kaydında gösterilmeli.
 
+## 6.1 İzole test projesinde V4 yazma motoru ön kontrolü
+
+23 Aralık 2026'da `hpwgkkmxegevrtfjqkyc` projesinde gerçek PostgreSQL katalog sorguları çalıştırıldı. Sonuç: bu proje, dört read-only Gateway aracını sınamak için hazırlanmış dar bir test şemasıdır; mevcut GM Masası V4 mekanik altyapısının tam kopyası değildir.
+
+**Eksik V4 bağımlılıkları (gerçek DB sorgusu):**
+
+| Bileşen | İzole test projesindeki durum |
+|---|---|
+| `dnd_save_character_v3(text,text,uuid,jsonb)` | Yok |
+| `dnd_apply_gm_update_v3(text,text,text,jsonb,text)` | Yok |
+| `dnd_apply_gm_update_v4(text,text,text,jsonb,text)` | Yok |
+| `dnd_get_gm_inventory_delta_v4(text,text,boolean)` | Yok |
+| `dnd_ack_gm_inventory_batch_v4(text,text,uuid)` | Yok |
+| `dnd_inventory_events` / `dnd_inventory_op_receipts` | Yok |
+| `dnd_gm_inventory_cursors` / `dnd_gm_inventory_batches` | Yok |
+| `dnd_currency_ledger` / `dnd_gm_update_v4_receipts` | Yok |
+| `narrative_receipts` | Yok |
+
+Test şemasında `dnd_atlas_entries` ve `dnd_campaign_journal` bulunuyor; ancak bu, tam V4 karakter kayıt zincirinin veya oyun şemasının kurulu olduğu anlamına gelmiyor. `dnd_players` tablosunda `character` JSONB alanı da yok. Dolayısıyla `gm_update_v4_core.sql` ön kontrolünün beklediği V3 kaydetme/yazma fonksiyonları ve devamındaki envanter/para tabloları mevcut değil.
+
+**Karar:** Eski `gm_update_v4_core.sql` dosyası veya A16.32 anlatı wrapper migration'ı bu read-only test projesine uygulanmayacak. Ön koşullar yokken migration'ı zorlamak, test ortamını yanlış bir yarım şemaya dönüştürür; V4 yazma kabulü de gerçek motora karşı yapılmış sayılmaz. Orchestrator'ın dört read-only araç listesi aynen kalacak; V4, para, envanter, büyü, zar ve savaş için modelin görebileceği bir yazma aracı henüz eklenmeyecek.
+
+**Güvenli V4 entegrasyon hazırlığı:**
+
+1. Tam V3/V4 bağımlılık zincirini içeren, sentetik verili ayrı bir PostgreSQL test fixture'ı hazırlanmalı; gerçek V3 tabanı, V4 çekirdek SQL'i ve A16.32 wrapper sırası CI içinde gerçek Postgres'te kurulmalı. Mevcut dar Gateway test şeması bunun yerine kullanılamaz.
+2. İstemcideki gerçek `applyGMMemoryPatch()` reducer'ı, V4 parser ve A16.34.7 shadow-proof sözleşmesi tek otorite olacak biçimde ortak/sunucu tarafına taşınmalı veya aynı fixture üzerinde byte/JSON parity ile doğrulanmalı.
+3. Önce "öneri/önizleme" yolu tasarlanmalı. Modelin ürettiği V4 gövdesi doğrudan uygulanmamalı; oda/tur/revizyon/oyuncu sahipliği, UUID `request_id`, inventory batch/cursor, `op_id`, `currency_ops`, `memory_patch`, `atlas_updates`, `journal_updates` ve kanıtlar doğrulanmalı. Gölge önizleme kaydı, insan/GM onayı ve gerçek V4 RPC'si birbirinden ayrı aşamalar olmalı.
+4. Uygulama sonrası sunucu snapshot read-back yapmalı. Aynı `request_id` replay, farklı payload ile aynı `request_id`, yinelenen `op_id`, eski revision, tüketilmiş batch, yetersiz bakiye, alışverişte yarım kalan para/eşya işlemi ve gölge/makbuz uyuşmazlığı test edilmeden yazma aracı açılmamalı.
+5. A16.32 wrapper'ı mekanik ve `ne` anlatı katmanını ayrı hata yakalama alt-transaction'larında işler. Bu nedenle V4 kabul raporu "mekanik uygulandı" ile "anlatı yan durumu uygulandı/reddedildi" sonuçlarını ayrı kontrol etmeli; yalnız RPC'nin başarılı dönmesi tüm alt katmanların atomik uygulandığını kanıtlamaz.
+
 ## 8. İzole Supabase güvenlik incelemesi — 23 Aralık 2026
 
 Bu inceleme yalnızca `gm-masasi-gemini-test` izole projesinde read-only sorgularla yapıldı; hiçbir izin veya şema değiştirilmedi.
@@ -222,7 +252,9 @@ Supabase Security Advisor, authenticated kullanıcıların bu `SECURITY DEFINER`
 
 ### HTTP yanıt zarfı için ek gizlilik düzeltmesi
 
-Kod incelemesinde ilk sürümün Gemini anlatı girdisi ve `function_result` alanlarını temizlediği, ancak orchestrator'ın son HTTP yanıtındaki `context.manifest` ve `context.tool_execution` alanlarını ham döndürdüğü görüldü. Bu alanlar özel gündem metnini içermese de `narrative_npc:*` ve `get_npc_context_readonly` gibi özel kaynak metadatasını açığa çıkarabilirdi. PR #24 head `bc669d811b409cf36ddaf9c4ad1caacd46f54b97` üzerinde aynı sunucu tarafı temizleyiciler HTTP yanıtına da uygulandı; regresyon testi, hem final metnin hem de dış yanıt zarfının özel gündem/ref/marker içermediğini doğruluyor. Bu son düzeltme CI'da test edilmektedir ve henüz gerçek Supabase test projesine yeniden deploy edilmemiştir.
+Kod incelemesinde ilk sürümün Gemini anlatı girdisi ve `function_result` alanlarını temizlediği, ancak orchestrator'ın son HTTP yanıtındaki `context.manifest` ve `context.tool_execution` alanlarını ham döndürdüğü görüldü. Bu alanlar özel gündem metnini içermese de `narrative_npc:*` ve `get_npc_context_readonly` gibi özel kaynak metadatasını açığa çıkarabilirdi. PR #24 head'indeki düzeltme, aynı sunucu tarafı temizleyicileri HTTP yanıtına da uyguladı. Regresyon testleri hem final metnin hem de dış yanıt zarfının özel gündem/ref/marker içermediğini doğruluyor.
+
+**Dağıtım doğrulaması — 23 Aralık 2026:** Düzeltilmiş `index.ts` ve `handler.ts`, yalnızca izole `hpwgkkmxegevrtfjqkyc` projesine Supabase Edge Function olarak dağıtıldı. `gm-orchestrator` sürüm `5`, durum `ACTIVE`, `verify_jwt=true`. Dağıtımın ardından Edge Function dosyaları geri okunarak HTTP yanıtındaki manifest ve tool metadata temizleyicilerinin etkin sürümde bulunduğu doğrulandı. Bu deploy sonrasında yeni bir gerçek Gemini isteği çalıştırılmadı; önceki dört gerçek tool testinin ve 9 tablo snapshot karşılaştırmasının sonucu önceki v4 sürüm için geçerlidir.
 
 **Gerçek test projesinde rol bazlı negatif RPC kontrolü:** PostgreSQL içinde ayrı ayrı `SET LOCAL ROLE authenticated` ve `SET LOCAL ROLE anon` ile çağrı denendi. `authenticated` rolü yanlış GM anahtarı verdiğinde `GM_MEMORY_AUTH_REQUIRED` ile reddedildi; `anon` rolü aynı RPC'yi çalıştırma izni olmadığı için durduruldu. Sorgu sonunda PASS döndü ve hiçbir tablo değişmedi. Bu test, doğru GM anahtarının bilinmediği negatif yol içindir; authenticated rolünün GM anahtarı ele geçirilmiş olsaydı çağrıyı yapamayacağı anlamına gelmez.
 
