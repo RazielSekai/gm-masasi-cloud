@@ -831,9 +831,13 @@ def compose_effect_object(spell, params, recipes_by_id, validator, allow_unverif
     recipe = recipes_by_id.get(recipe_id)
     if not recipe:
         raise ResearchError(f"Unknown recipe: {recipe_id}. Run effect-recipes to list options.")
-    source_ids = params.get("source_ids") or []
-    if not source_ids:
-        raise ResearchError("Effect params must include source_ids referencing the exact primary_rule source.")
+    source_ids = params.get("source_ids")
+    if not isinstance(source_ids, list) or not source_ids:
+        raise ResearchError("Effect params must include a non-empty source_ids list referencing the exact primary_rule source.")
+    if any(not isinstance(source_id, str) or not source_id for source_id in source_ids):
+        raise ResearchError("Every source_ids entry must be a non-empty source_id string.")
+    if len(source_ids) != len(set(source_ids)):
+        raise ResearchError("Duplicate source_ids are not permitted.")
     source_index = {s["source_id"]: s for s in spell.get("sources", [])}
     for source_id in source_ids:
         if source_id not in source_index:
@@ -843,7 +847,9 @@ def compose_effect_object(spell, params, recipes_by_id, validator, allow_unverif
         raise ResearchError("Effect composition needs at least one cited primary_rule source_id.")
     if not allow_unverified_source and not any(source["verified"] is True for source in primary):
         raise ResearchError("Primary source is not verified. Use --allow-unverified-source for a draft only; canonical review remains blocked.")
-    fields = params.get("fields") or {}
+    fields = params.get("fields")
+    if not isinstance(fields, dict):
+        raise ResearchError("Effect params.fields must be an object of explicit typed values.")
     missing = [field for field in recipe["required"] if field not in fields]
     extra = set(fields) - set(recipe["required"]) - set(recipe["optional"])
     if missing:
@@ -867,6 +873,8 @@ def compose_effect_object(spell, params, recipes_by_id, validator, allow_unverif
     missing_trigger = {"event_type", "actor_role", "activation"} - set(trigger_input)
     if missing_trigger:
         raise ResearchError(f"Trigger must explicitly include: {sorted(missing_trigger)}")
+    if "conditions" in trigger_input and not isinstance(trigger_input["conditions"], dict):
+        raise ResearchError("trigger.conditions must be an object.")
     conditions = {
         "attack_outcome": None, "saving_throw_outcome": None, "movement": None,
         "area": None, "resource": None, "check_kind": None, "use_count": None,
@@ -898,6 +906,12 @@ def compose_effect_object(spell, params, recipes_by_id, validator, allow_unverif
     existing_ids = {e.get("effect_id") for e in spell.get("effects", [])}
     if effect["effect_id"] in existing_ids:
         raise ResearchError(f"Duplicate effect_id in spell: {effect['effect_id']}")
+    armed_by = trigger.get("armed_by_effect_id")
+    if armed_by and armed_by not in existing_ids:
+        raise ResearchError(
+            f"armed_by_effect_id {armed_by} must reference an existing earlier effect in the same spell. "
+            "Compose the arming effect first."
+        )
     errors = list(validator.iter_errors(effect))
     if errors:
         detail = "\\n".join("/" + "/".join(map(str, e.path)) + ": " + e.message for e in errors[:20])
@@ -1022,7 +1036,7 @@ def add_research_commands(parser):
     q.add_argument("--input", required=True); q.add_argument("--spell-id", required=True); q.add_argument("--recipe", required=True)
     q.add_argument("--params", required=True); q.add_argument("--output", required=True)
     q.add_argument("--allow-unverified-source", action="store_true"); q.add_argument("--force", action="store_true"); q.set_defaults(fn=compose_effect)
-    q = sub.add_parser("compose-effects", help="Compose all typed effects for one spell atomically from one parameter file")
+    q = sub.add_parser("compose-effects", help="Compose typed effects for one or more spells atomically from one parameter file")
     q.add_argument("--input", required=True); q.add_argument("--params", required=True); q.add_argument("--output", required=True)
     q.add_argument("--allow-unverified-source", action="store_true"); q.add_argument("--force", action="store_true"); q.set_defaults(fn=compose_effects)
     return sub
