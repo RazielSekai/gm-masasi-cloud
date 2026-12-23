@@ -273,6 +273,9 @@ function stripPrivateNarrativeManifest(manifest: unknown): unknown {
     delete coverage.narrative_private_context;
     projected.source_coverage = coverage;
   }
+  if (Array.isArray(projected.warnings)) {
+    projected.warnings = sanitizePublicWarnings(projected.warnings);
+  }
   return projected;
 }
 
