@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "ruleset": "D&D 5e 2014",
+  "documents": [
+    {
+      "id": "phb_errata",
+      "book_code": "PHB",
+      "kind": "errata",
+      "authority": "Wizards of the Coast",
+      "version_hint": "Version 3.0 (2021)",
+      "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf"
+    },
+    {
+      "id": "xge_errata",
+      "book_code": "XGE",
+      "kind": "errata",
+      "authority": "Wizards of the Coast",
+      "version_hint": "Version 1.0 (2020)",
+      "url": "https://media.wizards.com/2020/dnd/downloads/XGtE-Errata.pdf"
+    },
+    {
+      "id": "scag_errata",
+      "book_code": "SCAG",
+      "kind": "errata",
+      "authority": "Wizards of the Coast",
+      "version_hint": "Version 2.2 (2021)",
+      "url": "https://media.wizards.com/2021/dnd/downloads/SCAG-Errata.pdf"
+    },
+    {
+      "id": "sage_advice_v27",
+      "book_code": null,
+      "kind": "official_rulings",
+      "authority": "Wizards of the Coast",
+      "version_hint": "Sage Advice Compendium v2.7 (2020; personal-use PDF)",
+      "url": "https://media.wizards.com/2020/dnd/downloads/SA-Compendium.pdf"
+    },
+    {
+      "id": "srd_51_cc",
+      "book_code": null,
+      "kind": "open_rules_reference",
+      "authority": "Wizards of the Coast",
+      "version_hint": "SRD 5.1 CC-BY-4.0 release (2023)",
+      "url": "https://media.wizards.com/2023/downloads/dnd/SRD_CC_v5.1.pdf",
+      "license": "CC-BY-4.0",
+      "required_attribution": "This work includes material taken from the System Reference Document 5.1 (SRD 5.1) by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode."
+    }
+  ],
+  "consolidated_errata_pages": {
+    "PHB": "https://www.dndbeyond.com/sources/dnd/sae/players-handbook-2014",
+    "XGE": "https://www.dndbeyond.com/sources/dnd/sae/xanathars-guide-to-everything",
+    "SCAG": "https://media.wizards.com/2021/dnd/downloads/SCAG-Errata.pdf"
+  },
+  "primary_sources": {
+    "PHB": "Player's Handbook (2014)",
+    "XGE": "Xanathar's Guide to Everything (2017)",
+    "SCAG": "Sword Coast Adventurer's Guide (2015)"
+  }
+}
