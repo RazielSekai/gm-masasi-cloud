@@ -396,7 +396,7 @@ def apply_authority_audit(args):
         pdf_doc = docs.get(doc_id)
         if not pdf_doc:
             raise ResearchError(f"Audit report missing official errata document {doc_id}")
-        sources = [{
+        errata_sources = [{
             "source_id": spell["id"] + "_official_errata_pdf",
             "book": BOOKS[book_code] + " — official errata PDF",
             "page": None,
@@ -411,7 +411,7 @@ def apply_authority_audit(args):
             web_doc = docs.get(online["document_id"])
             if not web_doc:
                 raise ResearchError(f"Audit report missing consolidated errata page {online['document_id']}")
-            sources.append({
+            errata_sources.append({
                 "source_id": spell["id"] + "_official_errata_web",
                 "book": BOOKS[book_code] + " — consolidated official errata page",
                 "page": None,
@@ -421,18 +421,53 @@ def apply_authority_audit(args):
                 "role": "errata",
                 "blob_sha": web_doc["git_blob_sha"],
             })
-        spell["sources"] = [s for s in spell.get("sources", []) if s.get("role") != "errata"] + sources
+        ruling_sources = []
+        sage = finding.get("sage_advice", {})
+        current_sage_matches = sage.get("current_page_matches", [])
+        if current_sage_matches:
+            sage_doc = docs.get("sage_advice_current_page")
+            if sage_doc:
+                ruling_sources.append({
+                    "source_id": spell["id"] + "_sage_advice_current",
+                    "book": "Sage Advice Compendium — current official page",
+                    "page": None,
+                    "url": sage_doc["url"],
+                    "source_version": sage_doc["version"] + "; official D&D Beyond page; Git blob SHA " + sage_doc["git_blob_sha"],
+                    "verified": True,
+                    "role": "rules_clarification",
+                    "blob_sha": sage_doc["git_blob_sha"],
+                })
+        legacy_sage = sage.get("legacy_pdf_reference", {})
+        if legacy_sage.get("matches"):
+            sage_doc = docs.get("sage_advice_v27")
+            if sage_doc:
+                ruling_sources.append({
+                    "source_id": spell["id"] + "_sage_advice_v27",
+                    "book": "Sage Advice Compendium v2.7",
+                    "page": None,
+                    "url": sage_doc["url"],
+                    "source_version": sage_doc["version"] + "; official Wizards PDF; Git blob SHA " + sage_doc["git_blob_sha"],
+                    "verified": True,
+                    "role": "rules_clarification",
+                    "blob_sha": sage_doc["git_blob_sha"],
+                })
+        generated_ids = {
+            spell["id"] + "_official_errata_pdf", spell["id"] + "_official_errata_web",
+            spell["id"] + "_sage_advice_current", spell["id"] + "_sage_advice_v27",
+        }
+        retained = [s for s in spell.get("sources", []) if s.get("source_id") not in generated_ids]
+        sources = errata_sources + ruling_sources
+        spell["sources"] = retained + sources
         hits = finding["official_errata"]["matches"]
         status = finding["official_errata"]["named_match_status"]
         pages = sorted({x["pdf_page"] for x in hits if x.get("pdf_page") is not None})
         online_hits = online.get("matches", [])
-        sage = finding.get("sage_advice", {})
-        sage_hits = sage.get("current_page_matches", [])
+        sage_hits = current_sage_matches + legacy_sage.get("matches", [])
         note_text = (
             f"Official {pdf_doc['version']} errata PDF was fetched and SHA-pinned. "
             f"Exact spell-name search result: {status}; PDF page(s): {pages or 'no direct-name match'}; "
             f"current D&D Beyond consolidated-page mentions: {len(online_hits)}; "
-            f"current Sage Advice Compendium mentions: {len(sage_hits)}. "
+            f"Sage Advice current/legacy mentions: {len(sage_hits)}. "
             "These are evidence-search results, not a machine-applied errata interpretation. "
             "A no-hit is not proof that general rules, later printings, or non-name-specific corrections do not affect the spell. "
             "Human review of the relevant pages and related general rules is still required."
@@ -446,6 +481,13 @@ def apply_authority_audit(args):
             "kind": "research_note", "text": note_text, "field": "sources",
             "source_ids": [s["source_id"] for s in sources],
         })
+        if sage_hits:
+            notes.append({
+                "kind": "research_note",
+                "text": "Official Sage Advice Compendium name match found. Inspect the referenced official ruling in context; this is a rules clarification candidate, not an automatic rewrite of the spell's primary text.",
+                "field": "sources",
+                "source_ids": [s["source_id"] for s in ruling_sources],
+            })
         spell["notes"] = notes
         if spell.get("status") == "verified":
             spell["status"] = "needs_review"
