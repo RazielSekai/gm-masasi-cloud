@@ -100,6 +100,8 @@ class BuilderTests(unittest.TestCase):
             try:
                 args=type("Args",(),{"input":str(inp),"source_dir":str(cache),"output":str(out),"force":False})()
                 self.assertEqual(builder.hydrate_batch(args),0)
+                audit_args=type("Args",(),{"source_dir":str(cache)})()
+                self.assertEqual(builder.audit_hydration(audit_args),0)
                 result=json.loads(out.read_text(encoding="utf-8"))["spells"][0]
                 self.assertEqual(result["name_tr"],"Deneme Büyü")
                 self.assertEqual(result["school"],"abjuration")
