@@ -45,10 +45,17 @@ for filename,ids_expected in expected.items():
   assert primary["verified"] is False and primary["page"] is None and primary["blob_sha"] is None
   assert translation["verified"] is True and re.fullmatch(r"[0-9a-f]{40}",translation["blob_sha"])
   assert any(n.get("field")=="sources" and "verified=false" in n.get("text","") and "attestation remains blocked" in n.get("text","") for n in s["notes"])
+  errata=[x for x in s["sources"] if x["role"]=="errata"]
+  assert len(errata)>=2 and all(x["verified"] is True and re.fullmatch(r"[0-9a-f]{40}",x["blob_sha"]) for x in errata)
+  authority_notes=[n for n in s["notes"] if n.get("kind")=="research_note" and n.get("field")=="sources" and "errata PDF was fetched and SHA-pinned" in n.get("text","")]
+  assert any({x["source_id"] for x in errata}.issubset(set(n.get("source_ids",[]))) for n in authority_notes)
   effect_ids=[x["effect_id"] for x in s["effects"]]
   automation_ids=[x["effect_id"] for x in s["automation"]]
   assert effect_ids and len(effect_ids)==len(set(effect_ids))
   assert len(automation_ids)==len(set(automation_ids)) and set(effect_ids)==set(automation_ids), sid
+  for eid in effect_ids:
+   receipts=[n for n in s["notes"] if n.get("kind")=="research_note" and n.get("field")=="effects" and f"Typed effect {eid} composed with recipe " in n.get("text","") and primary["source_id"] in n.get("source_ids",[])]
+   assert len(receipts)==1, f"{sid}/{eid}: composer receipt missing or duplicated"
   serialized=json.dumps(s,ensure_ascii=False)
   assert not placeholder.search(serialized), sid
   all_rows.append(s)
@@ -117,4 +124,6 @@ assert e["zephyr_strike_empowered_weapon_attack"]["details"]["walking_speed_incr
 print("Batch 011 research records/mechanics: 8/8 PASS")
 print("Batch 012 research records/mechanics: 8/8 PASS")
 print("20-field/status-map, un-attested source guard, Kanguen SHA and effect/automation parity: 16/16 PASS")
+print("Official errata SHA pins + apply-authority-audit receipts: 16/16 PASS")
+print("Recipe-composed effect receipts with exact effect-object parity: PASS")
 print("Primary page attestation deliberately remains blocked pending user-owned PHB 2014 and XGE 2017 PDFs.")
