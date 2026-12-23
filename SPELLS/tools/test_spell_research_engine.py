@@ -26,6 +26,23 @@ class ResearchEngineTests(unittest.TestCase):
         self.assertEqual(engine.printed_page_from_footer("Page title\nSome text\n\n277"), 277)
         self.assertIsNone(engine.printed_page_from_footer("Page title\nSome text\n"))
 
+    def test_damage_without_save_does_not_assume_attack_roll(self):
+        item = {"source_class_list_ids": ["Wizard"]}
+        raw = {"damageInflict": ["force"], "savingThrow": [],
+               "entries": ["Üç büyülü ok oluşturursun. Her ok seçtiğin hedefe isabet eder."]}
+        hint = engine.recipe_suggestions(item, raw)
+        self.assertEqual(hint["candidate_recipes"], ["direct_damage"])
+        self.assertFalse(hint["lexical_signals"]["attack_roll_language_found_in_translation"])
+
+    def test_attack_roll_candidate_requires_explicit_lexical_signal_and_stays_a_hint(self):
+        item = {"source_class_list_ids": ["Sorcerer"]}
+        raw = {"damageInflict": ["fire"], "savingThrow": [],
+               "entries": ["Hedefe karşı menzilli büyü saldırısı yaparsın."]}
+        hint = engine.recipe_suggestions(item, raw)
+        self.assertEqual(hint["candidate_recipes"], ["spell_attack_damage"])
+        self.assertEqual(hint["classification"], "research_hints_only")
+        self.assertTrue(hint["lexical_signals"]["attack_roll_language_found_in_translation"])
+
     def test_recipe_suggestions_are_hints_not_rules(self):
         item = {"source_class_list_ids": ["Sorcerer"]}
         raw = {"damageInflict": ["zehir"], "savingThrow": ["dayanıklılık"]}
