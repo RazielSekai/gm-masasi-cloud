@@ -22,6 +22,79 @@ class ResearchEngineTests(unittest.TestCase):
         self.assertTrue(engine.errata_heading_hit("Find Familiar (p. 240). The text changes.", "Find Familiar"))
         self.assertFalse(engine.errata_heading_hit("Twinned Spell (p. 102). Magic missile is an example.", "Magic Missile"))
 
+    def test_html_parser_skips_scripts_and_keeps_visible_heading_text(self):
+        raw = b"<html><body><h1>Errata</h1><script>Magic Missile fake</script><p>Find Familiar (p. 240)</p></body></html>"
+        text = engine.parse_html_text(raw)
+        self.assertIn("Errata", text)
+        self.assertIn("Find Familiar", text)
+        self.assertNotIn("fake", text)
+
+    def test_primary_source_attestation_requires_real_local_page_candidate(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            cache = root / "SPELLS" / "workpacks" / "cache"
+            (root / "SPELLS" / "inventory").mkdir(parents=True)
+            inv = {"spells": [{
+                "id": "fireball", "name_original": "Fireball", "level": 3,
+                "school": "evocation", "primary_source": "PHB", "primary_page": 241,
+                "source_class_list_ids": ["Sorcerer", "Wizard"]
+            }]}
+            (root / "SPELLS" / "inventory" / "catalogue-inventory-2014-kanguen-1.44.0.json").write_text(
+                json.dumps(inv), encoding="utf-8")
+            index_dir = cache / "primary-pdf-index"
+            index_dir.mkdir(parents=True)
+            local_pdf_bytes = b"%PDF-test-fixture"
+            index = {
+                "book_code": "PHB", "printing_description": "PHB 2014 test printing",
+                "file_sha256": engine.sha256(local_pdf_bytes),
+                "git_blob_sha": engine.git_blob_sha(local_pdf_bytes),
+                "page_count": 100, "pages": [{
+                    "pdf_page": 10, "printed_page_candidate": 241,
+                    "text": "Fireball. Each creature in a 20-foot-radius sphere."
+                }]
+            }
+            (index_dir / "PHB.json").write_text(json.dumps(index), encoding="utf-8")
+            batch = {
+                "ruleset": "D&D 5e 2014", "schema_version": "1.2.0",
+                "batch_id": "research-primary-attest", "record_count": 1,
+                "spells": [{
+                    "id": "fireball", "name_original": "Fireball", "status": "needs_review",
+                    "sources": [{
+                        "source_id": "fireball_primary_rule", "book": "Player's Handbook (2014)",
+                        "page": None, "url": None, "source_version": "not attested",
+                        "verified": False, "role": "primary_rule", "blob_sha": None
+                    }],
+                    "notes": []
+                }]
+            }
+            source_path = root / "input.json"
+            source_path.write_text(json.dumps(batch), encoding="utf-8")
+            old_root, old_cache = engine.ROOT, engine.CACHE
+            engine.ROOT, engine.CACHE = root, cache
+            try:
+                missing_confirmation = type("Args", (), {
+                    "input": str(source_path), "spell_id": "fireball", "book": "PHB",
+                    "printed_page": 241, "pdf_page": 10, "confirm_page_inspected": False,
+                    "output": str(root / "unattested.json"), "force": False,
+                })()
+                with self.assertRaises(engine.ResearchError):
+                    engine.attest_primary_source(missing_confirmation)
+                args = type("Args", (), {
+                    "input": str(source_path), "spell_id": "fireball", "book": "PHB",
+                    "printed_page": 241, "pdf_page": 10, "confirm_page_inspected": True,
+                    "output": str(root / "attested.json"), "force": False,
+                })()
+                self.assertEqual(engine.attest_primary_source(args), 0)
+                result = json.loads((root / "attested.json").read_text(encoding="utf-8"))
+                spell = result["spells"][0]
+                source = next(s for s in spell["sources"] if s["role"] == "primary_rule")
+                self.assertTrue(source["verified"])
+                self.assertEqual(source["page"], 241)
+                self.assertEqual(source["blob_sha"], index["git_blob_sha"])
+                self.assertEqual(spell["status"], "needs_review")
+            finally:
+                engine.ROOT, engine.CACHE = old_root, old_cache
+
     def test_pdf_footer_page_candidate(self):
         self.assertEqual(engine.printed_page_from_footer("Page title\nSome text\n\n277"), 277)
         self.assertIsNone(engine.printed_page_from_footer("Page title\nSome text\n"))
