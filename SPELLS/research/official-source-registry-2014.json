@@ -8,7 +8,9 @@
       "kind": "errata",
       "authority": "Wizards of the Coast",
       "version_hint": "Version 3.0 (2021)",
-      "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf"
+      "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf",
+      "expected_sha256": "0c49e2c9c90c9dede38346874c8fda9ff39ce8a715d71aedc5bd1d1e4321014e",
+      "last_hash_verified": "2026-12-23"
     },
     {
       "id": "xge_errata",
@@ -16,7 +18,9 @@
       "kind": "errata",
       "authority": "Wizards of the Coast",
       "version_hint": "Version 1.0 (2020)",
-      "url": "https://media.wizards.com/2020/dnd/downloads/XGtE-Errata.pdf"
+      "url": "https://media.wizards.com/2020/dnd/downloads/XGtE-Errata.pdf",
+      "expected_sha256": "7f7a8bcef28bed0c7ba1ccb04fb8068ff0b5a2c38f87aeb808793424af421923",
+      "last_hash_verified": "2026-12-23"
     },
     {
       "id": "scag_errata",
@@ -24,7 +28,9 @@
       "kind": "errata",
       "authority": "Wizards of the Coast",
       "version_hint": "Version 2.2 (2021)",
-      "url": "https://media.wizards.com/2021/dnd/downloads/SCAG-Errata.pdf"
+      "url": "https://media.wizards.com/2021/dnd/downloads/SCAG-Errata.pdf",
+      "expected_sha256": "b208ec526a8e95752786e16464127da646e2702bff80f6ea7051bf79f63bee55",
+      "last_hash_verified": "2026-12-23"
     },
     {
       "id": "sage_advice_v27",
@@ -32,7 +38,9 @@
       "kind": "official_rulings",
       "authority": "Wizards of the Coast",
       "version_hint": "Sage Advice Compendium v2.7 (2020; personal-use PDF)",
-      "url": "https://media.wizards.com/2020/dnd/downloads/SA-Compendium.pdf"
+      "url": "https://media.wizards.com/2020/dnd/downloads/SA-Compendium.pdf",
+      "expected_sha256": "6f2d092682e627a92dff0412df1c88739669a1b55d4f5aef8daaa53ccc2b4736",
+      "last_hash_verified": "2026-12-23"
     },
     {
       "id": "srd_51_cc",
@@ -42,7 +50,9 @@
       "version_hint": "SRD 5.1 CC-BY-4.0 release (2023)",
       "url": "https://media.wizards.com/2023/downloads/dnd/SRD_CC_v5.1.pdf",
       "license": "CC-BY-4.0",
-      "required_attribution": "This work includes material taken from the System Reference Document 5.1 (SRD 5.1) by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode."
+      "required_attribution": "This work includes material taken from the System Reference Document 5.1 (SRD 5.1) by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode.",
+      "expected_sha256": "2504d2a0abb0a4d491a939be4f17910a2dde0312570ab8d208080225ccf0a1f0",
+      "last_hash_verified": "2026-12-23"
     }
   ],
   "consolidated_errata_pages": {
@@ -63,7 +73,9 @@
       "format": "html",
       "authority": "D&D Beyond / Wizards of the Coast",
       "version_hint": "Posted April 30, 2025; 2014 PHB corrections applied to current digital text",
-      "url": "https://www.dndbeyond.com/sources/dnd/sae/players-handbook-2014"
+      "url": "https://www.dndbeyond.com/sources/dnd/sae/players-handbook-2014",
+      "expected_sha256": "94b9ab240961b59235dac51659df3ec4327ac9784faa7c0858fefa657285abc2",
+      "last_hash_verified": "2026-12-23"
     },
     {
       "id": "xge_errata_current_page",
@@ -72,7 +84,9 @@
       "format": "html",
       "authority": "D&D Beyond / Wizards of the Coast",
       "version_hint": "Posted April 30, 2025; XGE corrections applied to current digital text",
-      "url": "https://www.dndbeyond.com/sources/dnd/sae/xanathars-guide-to-everything"
+      "url": "https://www.dndbeyond.com/sources/dnd/sae/xanathars-guide-to-everything",
+      "expected_sha256": "280919531b3d44a5e74b9235f8bb66f79a2736bdc306f74bd10e8ffa65896e15",
+      "last_hash_verified": "2026-12-23"
     },
     {
       "id": "sage_advice_current_page",
@@ -81,7 +95,9 @@
       "format": "html",
       "authority": "D&D Beyond / Wizards of the Coast",
       "version_hint": "Current official Sage Advice Compendium page; posted April 30, 2025",
-      "url": "https://www.dndbeyond.com/sources/dnd/sae/sage-advice-compendium"
+      "url": "https://www.dndbeyond.com/sources/dnd/sae/sage-advice-compendium",
+      "expected_sha256": "21e3ccc9ecef36cbebef3f7129289e8c6af822faabbc07cf604ed81b13ac505e",
+      "last_hash_verified": "2026-12-23"
     },
     {
       "id": "errata_index_current_page",
@@ -90,7 +106,9 @@
       "format": "html",
       "authority": "D&D Beyond / Wizards of the Coast",
       "version_hint": "Sage Advice & Errata sourcebook index; current page",
-      "url": "https://www.dndbeyond.com/sources/dnd/sae"
+      "url": "https://www.dndbeyond.com/sources/dnd/sae",
+      "expected_sha256": "8a18f3f63bf89d2b8faa539623076db42b58172e2ae90713916abfae0dc8e237",
+      "last_hash_verified": "2026-12-23"
     }
   ]
 }
