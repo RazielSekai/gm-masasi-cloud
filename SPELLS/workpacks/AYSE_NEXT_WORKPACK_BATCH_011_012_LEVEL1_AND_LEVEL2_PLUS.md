@@ -106,7 +106,7 @@ Ayşe, 2014 birincil metni ve errata'yı okuyup gerçek effect parametrelerini h
 
 - spells[]: batch içindeki her büyü için bir grup;
 - her grupta spell_id ve effects[];
-- her effect'te effect_id, recipe, source_ids, tam target, gerekirse typed trigger ve recipe'nin zorunlu fields değerleri.
+- her effect'te effect_id, recipe, source_ids, tam target, açık trigger.event_type/actor_role/activation ve recipe'nin zorunlu fields değerleri.
 
 Ardından tek komutla bütün batch'i oluştur:
 
@@ -114,7 +114,7 @@ Ardından tek komutla bütün batch'i oluştur:
 python SPELLS/tools/spell_batch_builder.py research compose-effects --input SPELLS/workpacks/drafts/batch-011-level-1.primary-attested.json --params SPELLS/workpacks/drafts/batch-011-level-1.effects.params.json --output SPELLS/workpacks/drafts/batch-011-level-1.effects-composed.json
 ~~~
 
-Bu araç recipe'nin sabit trigger/target iskeletini kurar, her effect'i schema 1.2.0 ile doğrular ve source ID'lerini note'a bağlar. Zar, hedef, menzil, save, başarı/başarısızlık, süre, scaling, istisna veya effect türü uydurmaz. Bütün spell gruplarının effect'leri geçmeden çıktı dosyası yazmaz. Tek effect için eski compose-effect komutu da kullanılabilir.
+Bu araç target/conditions iskeletini kurar; trigger.event_type/actor_role/activation değerlerini araştırmacıdan açıkça ister; her effect'i schema 1.2.0 ile doğrular ve source ID'lerini note'a bağlar. Zar, hedef, menzil, save, başarı/başarısızlık, süre, scaling, istisna veya effect türü uydurmaz. Bütün spell gruplarının effect'leri geçmeden çıktı dosyası yazmaz. Tek effect için eski compose-effect komutu da kullanılabilir.
 
 Varsayılan olarak primary_rule kaynağı verified=true olmalıdır. Henüz primary attest tamamlanmadan taslak deneniyorsa açıkça --allow-unverified-source kullanılabilir; bu taslak canonical kabul edilmez.
 
