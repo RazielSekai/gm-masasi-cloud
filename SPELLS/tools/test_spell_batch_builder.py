@@ -256,6 +256,50 @@ class BuilderTests(unittest.TestCase):
         with self.assertRaises(builder.BuildError):
             builder.validate_research_toolchain_evidence(record)
 
+    def test_tracked_batch_011_012_workpacks_match_inventory_and_builder_contract(self):
+        expected = {
+            "batch-011-level-1": [
+                "magic_missile", "purify_food_and_drink", "ray_of_sickness", "searing_smite",
+                "silent_image", "sleep", "snare", "speak_with_animals",
+            ],
+            "batch-012-level-1": [
+                "tasha_s_hideous_laughter", "tenser_s_floating_disc", "thunderous_smite",
+                "thunderwave", "unseen_servant", "witch_bolt", "wrathful_smite", "zephyr_strike",
+            ],
+        }
+        inv = builder.inventory()
+        for batch_id, spell_ids in expected.items():
+            pack_path = builder.ROOT / "SPELLS/workpacks/drafts" / f"{batch_id}.authoring.json"
+            draft_path = builder.ROOT / "SPELLS/workpacks/drafts" / f"{batch_id}.draft-batch.json"
+            self.assertTrue(pack_path.is_file(), f"Missing tracked authoring workpack: {pack_path}")
+            self.assertTrue(draft_path.is_file(), f"Missing tracked 20-field draft batch: {draft_path}")
+            pack = json.loads(pack_path.read_text(encoding="utf-8"))
+            batch = json.loads(draft_path.read_text(encoding="utf-8"))
+            self.assertEqual(pack["format"], "gm_masasi_spell_authoring_workpack_v1")
+            self.assertTrue(pack["draft_only"])
+            self.assertEqual(pack["schema_version"], "1.2.0")
+            self.assertEqual(pack["tool"], "SPELLS/tools/spell_batch_builder.py")
+            self.assertEqual(pack["batch"]["batch_id"], batch_id)
+            self.assertEqual([x["id"] for x in pack["spells"]], spell_ids)
+            self.assertEqual(batch["batch_id"], batch_id)
+            self.assertEqual(batch["schema_version"], "1.2.0")
+            self.assertEqual(batch["ruleset"], "D&D 5e 2014")
+            self.assertEqual(batch["record_count"], 8)
+            self.assertEqual([x["id"] for x in batch["spells"]], spell_ids)
+            for record in batch["spells"]:
+                self.assertEqual(set(record), set(builder.FIELDS))
+                self.assertEqual({k for k in record["notes"][0]["values"]}, set(builder.FIELDS))
+                self.assertEqual(record["status"], "needs_review")
+                self.assertEqual(record["effects"], [])
+                self.assertEqual(record["automation"], [])
+                self.assertEqual(record["sources"], [])
+                self.assertEqual(record["name_original"], inv[record["id"]]["name_original"])
+                self.assertEqual(record["level"], 1)
+                self.assertEqual(
+                    [x["class_id"] for x in record["access"]],
+                    inv[record["id"]]["source_class_list_ids"],
+                )
+
     def test_placeholder_detection(self):
         self.assertEqual(len(list(builder.walk_strings({"x":"TODO: verify"}))),1)
 
