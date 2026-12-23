@@ -168,6 +168,12 @@ test("private NPC planner sees GM-only context while player narrator and tool re
         }],
       },
     },
+    warnings: [
+      "private_character_field_excluded:PRIVATE_APPEARANCE_FIELD_CANARY",
+      "unknown_memory_field_not_projected:PRIVATE_UNKNOWN_FIELD_CANARY",
+      "get_npc_context_readonly:PRIVATE_RPC_ERROR_CANARY",
+      "additional-warning:PRIVATE_WARNING_TEXT_CANARY",
+    ],
     manifest: {
       included: [
         { source_id: "scene:active", kind: "scene" },
@@ -236,6 +242,11 @@ test("private NPC planner sees GM-only context while player narrator and tool re
   assert.equal(JSON.stringify(body.context.manifest).includes("narrative_private_context"), false);
   assert.equal(body.context.tool_execution.some(item => item.name === "get_npc_context_readonly"), false);
   assert.doesNotMatch(JSON.stringify(body.context), /INTERNAL_NPC_AGENDA|GM_PRIVATE_KNOWN_FACT|GM_PRIVATE_UNAWARE_FACT/);
+  assert.doesNotMatch(JSON.stringify(body.context.warnings), /PRIVATE_APPEARANCE_FIELD_CANARY|PRIVATE_UNKNOWN_FIELD_CANARY|PRIVATE_RPC_ERROR_CANARY|PRIVATE_WARNING_TEXT_CANARY/);
+  assert.ok(body.context.warnings.includes("private_character_data_excluded"));
+  assert.ok(body.context.warnings.includes("unknown_memory_field_not_projected"));
+  assert.ok(body.context.warnings.includes("npc_context_unavailable"));
+  assert.ok(body.context.warnings.includes("additional_context_warning"));
 
   const interactions = calls.filter(call => call.url.includes("/v1beta/interactions"));
   assert.equal(interactions.length, 3);
@@ -257,6 +268,10 @@ test("private NPC planner sees GM-only context while player narrator and tool re
   assert.equal(playerFirstInput.includes("narrative_private_context"), false);
   assert.equal(playerFirstInput.includes("narrative_npc:"), false);
   assert.equal(playerFirstInput.includes("get_npc_context_readonly"), false);
+  assert.doesNotMatch(playerFirstInput, /PRIVATE_APPEARANCE_FIELD_CANARY|PRIVATE_UNKNOWN_FIELD_CANARY|PRIVATE_RPC_ERROR_CANARY|PRIVATE_WARNING_TEXT_CANARY/);
+  assert.match(playerFirstInput, /private_character_data_excluded/);
+  assert.match(playerFirstInput, /npc_context_unavailable/);
+  assert.match(playerFirstInput, /additional_context_warning/);
   assert.match(playerFirstInput, /temkinli bir tavırla konuyu başka yöne çeker/);
 
   const playerFollowUp = JSON.parse(interactions[2].init.body);
@@ -272,6 +287,8 @@ test("private NPC planner sees GM-only context while player narrator and tool re
   assert.equal(JSON.stringify(toolPayload.result.manifest).includes("narrative_npc:"), false);
   assert.equal(JSON.stringify(toolPayload.result.manifest).includes("narrative_private_context"), false);
   assert.equal(toolPayload.result.tool_execution.some(item => item.name === "get_npc_context_readonly"), false);
+  assert.doesNotMatch(JSON.stringify(toolPayload.result.warnings), /PRIVATE_APPEARANCE_FIELD_CANARY|PRIVATE_UNKNOWN_FIELD_CANARY|PRIVATE_RPC_ERROR_CANARY|PRIVATE_WARNING_TEXT_CANARY/);
+  assert.ok(toolPayload.result.warnings.includes("private_character_data_excluded"));
 });
 
 test("invalid private NPC plan fails closed without exposing agenda to player narration", async () => {
