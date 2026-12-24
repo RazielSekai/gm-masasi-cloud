@@ -239,3 +239,103 @@ export function projectNpcPublicMemoryRecord(value: unknown) {
   }
   return projected;
 }
+
+
+/**
+ * Gemini structured-output schema for the initial provisional NPC profile.
+ * The canonical validator remains authoritative for constraints unsupported
+ * by the provider's structured-output schema.
+ */
+export function buildNpcPersonalityGenerationSchema() {
+  const stringEnum = (values: readonly string[]) => ({
+    type: "string",
+    enum: [...values],
+  });
+
+  const textArray = (maxItems: number) => ({
+    type: "array",
+    maxItems,
+    items: { type: "string" },
+  });
+
+  return {
+    type: "object",
+    properties: {
+      version: { type: "integer", minimum: 1, maximum: 1 },
+      npc_id: { type: "string" },
+      status: { type: "string", enum: ["provisional"] },
+      temperament: {
+        type: "array",
+        maxItems: 4,
+        items: stringEnum(NPC_PERSONALITY_ENUMS.temperament),
+      },
+      moral_style: {
+        type: "array",
+        maxItems: 3,
+        items: stringEnum(NPC_PERSONALITY_ENUMS.moral_style),
+      },
+      social_strategy: {
+        type: "array",
+        maxItems: 4,
+        items: stringEnum(NPC_PERSONALITY_ENUMS.social_strategy),
+      },
+      conflict_response: {
+        type: "array",
+        maxItems: 3,
+        items: stringEnum(NPC_PERSONALITY_ENUMS.conflict_response),
+      },
+      deception_tendency: stringEnum(NPC_PERSONALITY_ENUMS.deception_tendency),
+      empathy_scope: stringEnum(NPC_PERSONALITY_ENUMS.empathy_scope),
+      primary_drive: {
+        type: "string",
+        description: "Kanıtla desteklenen temel motivasyon; bilinmiyorsa unknown.",
+      },
+      secondary_drive: { type: "string" },
+      fears: textArray(3),
+      vulnerabilities: textArray(3),
+      boundaries: textArray(4),
+      voice: {
+        type: "object",
+        properties: {
+          register: { type: "string" },
+          rhythm: { type: "string" },
+        },
+        required: ["register", "rhythm"],
+        additionalProperties: false,
+      },
+      confidence: stringEnum(NPC_PERSONALITY_ENUMS.confidence),
+      evidence: {
+        type: "object",
+        properties: {
+          observed: textArray(4),
+          inferred: textArray(4),
+          unknown: textArray(4),
+        },
+        required: ["observed", "inferred", "unknown"],
+        additionalProperties: false,
+      },
+      revision: { type: "integer", minimum: 1, maximum: 1 },
+    },
+    required: [
+      "version",
+      "npc_id",
+      "status",
+      "temperament",
+      "moral_style",
+      "social_strategy",
+      "conflict_response",
+      "deception_tendency",
+      "empathy_scope",
+      "primary_drive",
+      "secondary_drive",
+      "fears",
+      "vulnerabilities",
+      "boundaries",
+      "voice",
+      "confidence",
+      "evidence",
+      "revision",
+    ],
+    additionalProperties: false,
+  };
+}

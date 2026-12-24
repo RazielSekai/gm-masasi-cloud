@@ -1,0 +1,322 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  applyMemoryPatch,
+  buildMemoryShadow,
+  applyGmUpdateV4,
+  V4_SUBMIT_TOOL,
+} from "../../supabase/functions/gm-orchestrator/v4-adapter.mjs";
+
+const ROOM_ID = "10000000-0000-4000-8000-000000000001";
+const PLAYER_1 = "20000000-0000-4000-8000-000000000001";
+const PLAYER_2 = "20000000-0000-4000-8000-000000000002";
+const REQ_ID = "12345678-1234-4234-8234-123456789abc";
+const ROOM_CODE = "GME2E01";
+const GM_KEY = "synthetic-gm-key-only-for-test";
+const memory = {
+  version: 1,
+  revision: 8,
+  last_checkpoint_turn: 4,
+  last_checkpoint_revision: 4,
+  checkpoint: null,
+  campaign: "Synthetic campaign",
+  scene: "Külkapanı Hanı",
+  game_time_seconds: 3600,
+  combat_clock_round: 0,
+  npcs: [{ id: "npc:arven", name: "Arven", status: "present", facts: ["Bakır jetonu verdi."] }],
+  quests: [], clues: [], decisions: [], open_threads: [],
+  character_facts: [{ player_id: PLAYER_1, summary: "server-only PC fact" }],
+  combat: null,
+};
+const players = [
+  { id: PLAYER_1, display_name: "Player One" },
+  { id: PLAYER_2, display_name: "Player Two" },
+];
+const patch = {
+  set: { scene: "Kuzey kervan yolu" },
+  upsert: { npcs: [{ id: "npc:arven", name: "Arven", status: "departed", facts: ["Bakır jetonun izini gösterdi."] }] },
+  remove: {},
+};
+const baseArgs = {
+  narrative: "Arven bakır jetonun üzerindeki işareti gösterip kuzey kervan yolunu işaret eder.",
+  memory_patch: patch,
+  atlas_updates: [],
+  journal_updates: [],
+};
+
+function rpcResponse(data, status = 200) {
+  return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
+}
+
+function makeFetch({ applyResult = { ok: true, mechanical_status: "applied", narrative_status: "applied", narrative_digest: "a".repeat(32) }, failAt = null } = {}) {
+  const calls = [];
+  const fetcher = async (url, init = {}) => {
+    const name = String(url).split("/rpc/")[1];
+    calls.push({ name, url: String(url), init, body: init.body ? JSON.parse(init.body) : null });
+    if (name === "dnd_get_gm_memory_v1") return rpcResponse({ room_id: ROOM_ID, room_code: ROOM_CODE, turn_no: 12, memory_revision: 8, gm_memory: memory });
+    if (name === "dnd_get_gm_player_roster_v1") return rpcResponse({ room_id: ROOM_ID, players });
+    if (name === "dnd_get_narrative_context_read_v1") return rpcResponse({ session: { active_hooks: ["hook:server-authoritative"] } });
+    if (name === "dnd_get_gm_inventory_delta_v4") return rpcResponse({ batch_id: "30000000-0000-4000-8000-000000000001", through_seq: 44, events: [] });
+    if (name === "dnd_record_memory_shadow_v1") {
+      if (failAt === name) return rpcResponse({ message: "synthetic shadow rejected" }, 400);
+      return rpcResponse({ saved: true, run_id: "40000000-0000-4000-8000-000000000001", status: "previewed" });
+    }
+    if (name === "dnd_apply_gm_update_v4") {
+      if (failAt === name) return rpcResponse({ message: "NE_AUTH_REQUIRED" }, 401);
+      return rpcResponse(applyResult);
+    }
+    if (name === "dnd_record_narrative_audit_event_v1") return rpcResponse("50000000-0000-4000-8000-000000000001");
+    throw new Error(`unexpected_rpc_${name}`);
+  };
+  return { fetcher, calls };
+}
+
+const options = (fetcher) => ({
+  fetcher,
+  supabaseUrl: "https://supabase.example.test",
+  apiKey: "TEST_PUBLISHABLE_KEY",
+  authHeader: "Bearer user.jwt.token",
+  serviceRoleKey: "TEST_SERVICE_ROLE_SECRET",
+  roomCode: ROOM_CODE,
+  gmKey: GM_KEY,
+  uuid: () => REQ_ID,
+  activeHooks: ["hook:existing"],
+});
+
+test("memory patch merges only changed records, increments revision and preserves server-only fields", () => {
+  const result = applyMemoryPatch(memory, patch, players, { roomCode: ROOM_CODE, turnNo: 12 });
+  assert.equal(result.before.revision, 8);
+  assert.equal(result.after.revision, 9);
+  assert.equal(result.after.scene, "Kuzey kervan yolu");
+  assert.equal(result.after.npcs[0].status, "departed");
+  assert.deepEqual(result.after.character_facts, memory.character_facts);
+  assert.equal(result.after.combat, null);
+});
+
+test("memory patch rejects player facts, private NPC fields and combat changes", () => {
+  assert.throws(() => applyMemoryPatch(memory, {
+    set: {}, upsert: { character_facts: [{ player_id: PLAYER_1, summary: "x" }] }, remove: {},
+  }, players, { roomCode: ROOM_CODE, turnNo: 12 }), /not_supported_character_facts/);
+  assert.throws(() => applyMemoryPatch(memory, {
+    set: {}, upsert: { npcs: [{ id: "npc:arven", name: "Arven", private_agenda: "secret" }] }, remove: {},
+  }, players, { roomCode: ROOM_CODE, turnNo: 12 }), /forbidden_field_npcs_private_agenda/);
+  assert.throws(() => applyMemoryPatch(memory, {
+    set: { combat: { active: true } }, upsert: {}, remove: {},
+  }, players, { roomCode: ROOM_CODE, turnNo: 12 }), /set_not_supported_combat/);
+});
+
+test("personal quest owner cannot be changed and foreign player IDs are rejected", () => {
+  const before = { ...memory, quests: [{ id: "quest-one", title: "First", scope: "personal", owner_player_id: PLAYER_1, status: "in_progress" }] };
+  assert.throws(() => applyMemoryPatch(before, {
+    set: {}, upsert: { quests: [{ id: "quest-one", title: "First", scope: "personal", owner_player_id: PLAYER_2, status: "in_progress" }] }, remove: {},
+  }, players, { roomCode: ROOM_CODE, turnNo: 12 }), /owner_immutable/);
+  assert.throws(() => applyMemoryPatch(memory, {
+    set: {}, upsert: { quests: [{ id: "quest-private", title: "Private", scope: "personal", owner_player_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" }] }, remove: {},
+  }, players, { roomCode: ROOM_CODE, turnNo: 12 }), /owner_not_in_room/);
+});
+
+test("shadow preview emits one explicit unverified event per memory operation", () => {
+  const { before, after } = applyMemoryPatch(memory, patch, players, { roomCode: ROOM_CODE, turnNo: 12 });
+  const shadow = buildMemoryShadow(before, after, baseArgs.narrative, 12);
+  assert.equal(shadow.memory_diff.version, 1);
+  assert.equal(shadow.events.length, shadow.memory_diff.operations.length);
+  assert.ok(shadow.events.length >= 1);
+  for (const event of shadow.events) {
+    assert.equal(event.basis, "unknown");
+    assert.equal(event.proof_present, false);
+    assert.deepEqual(event.evidence_message_ids, []);
+    assert.deepEqual(event.inventory_event_seqs, []);
+  }
+});
+
+test("V4 write path orders server context, roster, inventory batch, shadow preview, then V4 RPC", async () => {
+  const { fetcher, calls } = makeFetch();
+  const result = await applyGmUpdateV4(baseArgs, options(fetcher));
+  assert.equal(result.ok, true);
+  assert.equal(result.mechanical_status, "applied");
+  assert.deepEqual(calls.map((x) => x.name), [
+    "dnd_get_gm_memory_v1",
+    "dnd_get_gm_player_roster_v1",
+    "dnd_get_narrative_context_read_v1",
+    "dnd_get_gm_inventory_delta_v4",
+    "dnd_record_memory_shadow_v1",
+    "dnd_apply_gm_update_v4",
+  ]);
+  const v4 = calls.at(-1).body.p_update;
+  assert.equal(v4.protocol, "GM_UPDATE_V4");
+  assert.equal(v4.turn, 12);
+  assert.equal(v4.base_revision, 8);
+  assert.equal(v4.memory.revision, 9);
+  assert.equal(v4.inventory_events_through_seq, 44);
+  assert.equal(v4.updates.length, 2);
+  assert.ok(v4.updates.every((x) => x.hp_delta === 0 && x.xp_delta === 0 && x.damage_events.length === 0));
+  assert.deepEqual(v4.inventory_ops, []);
+  assert.deepEqual(v4.currency_ops, []);
+  assert.deepEqual(v4.spell_ops, []);
+  assert.deepEqual(v4.engine_events, { combat: [], map: [] });
+  assert.equal(v4.ne.turn_id, "tur-12");
+  assert.deepEqual(v4.ne.active_hooks, ["hook:server-authoritative"]);
+  assert.equal(calls.find((x) => x.name === "dnd_record_memory_shadow_v1").body.p_events.length,
+    calls.find((x) => x.name === "dnd_record_memory_shadow_v1").body.p_memory_diff.operations.length);
+});
+
+test("shadow preview failure prevents the V4 write", async () => {
+  const { fetcher, calls } = makeFetch({ failAt: "dnd_record_memory_shadow_v1" });
+  await assert.rejects(() => applyGmUpdateV4(baseArgs, options(fetcher)), /v4_rpc_rejected/);
+  assert.equal(calls.some((x) => x.name === "dnd_apply_gm_update_v4"), false);
+});
+
+test("NE schema fail-open is audited with mechanical state marked applied", async () => {
+  const { fetcher, calls } = makeFetch({ applyResult: {
+    ok: true,
+    mechanical_status: "applied",
+    narrative_status: "rejected",
+    narrative_code: "NE_SCHEMA_INVALID",
+    narrative_digest: "b".repeat(32),
+  } });
+  const result = await applyGmUpdateV4(baseArgs, options(fetcher));
+  assert.equal(result.ok, true);
+  const audit = calls.find((x) => x.name === "dnd_record_narrative_audit_event_v1");
+  assert.ok(audit);
+  assert.equal(audit.body.p_raw_reason_code, "NE_SCHEMA_INVALID");
+  assert.equal(audit.body.p_mechanical_outcome, "applied");
+  assert.equal(audit.body.p_mechanical_fail_open_applied, true);
+  assert.match(audit.init.headers.Authorization, /^Bearer TEST_SERVICE_ROLE_SECRET$/);
+});
+
+test("V4 RPC rejects missing or unknown success status", async () => {
+  const invalidResults = [
+    {},
+    { mechanical_status: "applied", narrative_status: "applied" },
+    { ok: true, mechanical_status: "unknown", narrative_status: "applied" },
+    { ok: "true", mechanical_status: "applied", narrative_status: "applied" },
+  ];
+
+  for (const applyResult of invalidResults) {
+    const { fetcher, calls } = makeFetch({ applyResult });
+    await assert.rejects(
+      () => applyGmUpdateV4(baseArgs, options(fetcher)),
+      /v4_write_result_invalid/
+    );
+    assert.equal(
+      calls.some((x) => x.name === "dnd_record_narrative_audit_event_v1"),
+      false
+    );
+  }
+});
+test("write path refuses to run without the private audit secret", async () => {
+  const { fetcher, calls } = makeFetch();
+  await assert.rejects(() => applyGmUpdateV4(baseArgs, { ...options(fetcher), serviceRoleKey: "" }), /audit_secret_missing_write_disabled/);
+  assert.equal(calls.length, 0);
+});
+
+test("model tool schema does not accept arbitrary V4 mechanics or client-owned identifiers", () => {
+  assert.equal(V4_SUBMIT_TOOL.name, "submit_gm_update_v4");
+  assert.equal(V4_SUBMIT_TOOL.parameters.additionalProperties, false);
+  assert.ok(!Object.hasOwn(V4_SUBMIT_TOOL.parameters.properties, "request_id"));
+  assert.ok(!Object.hasOwn(V4_SUBMIT_TOOL.parameters.properties, "turn"));
+  assert.ok(!Object.hasOwn(V4_SUBMIT_TOOL.parameters.properties, "updates"));
+});
+
+
+const generatedArvenProfile = {
+  version: 1,
+  npc_id: "npc:arven",
+  status: "provisional",
+  temperament: ["patient"],
+  moral_style: ["pragmatic"],
+  social_strategy: ["transactional"],
+  conflict_response: ["bargain"],
+  deception_tendency: "unknown",
+  empathy_scope: "unknown",
+  primary_drive: "unknown",
+  secondary_drive: "",
+  fears: [],
+  vulnerabilities: [],
+  boundaries: [],
+  voice: { register: "unknown", rhythm: "unknown" },
+  confidence: "low",
+  evidence: {
+    observed: ["Bakır jetonun izini gösterdi."],
+    inferred: [],
+    unknown: ["Temel motivasyonu bilinmiyor."],
+  },
+  revision: 1,
+};
+
+test("server-generated NPC profile is included in the same shadow and single V4 write", async () => {
+  const { fetcher, calls } = makeFetch();
+  let callbackCalls = 0;
+
+  const result = await applyGmUpdateV4(baseArgs, {
+    ...options(fetcher),
+    createNpcPersonalityProfile: async (npc, context) => {
+      callbackCalls++;
+      assert.equal(npc.id, "npc:arven");
+      assert.equal(context.scene, "Kuzey kervan yolu");
+      return generatedArvenProfile;
+    },
+  });
+
+  assert.equal(result.ok, true);
+  assert.equal(callbackCalls, 1);
+
+  const shadow = calls.find((x) => x.name === "dnd_record_memory_shadow_v1");
+  const apply = calls.filter((x) => x.name === "dnd_apply_gm_update_v4");
+
+  assert.ok(shadow);
+  assert.equal(apply.length, 1);
+
+  const shadowProfile = shadow.body.p_memory_after.npcs
+    .find((npc) => npc.id === "npc:arven").personality_profile_v1;
+
+  const appliedProfile = apply[0].body.p_update.memory.npcs
+    .find((npc) => npc.id === "npc:arven").personality_profile_v1;
+
+  assert.deepEqual(shadowProfile, generatedArvenProfile);
+  assert.deepEqual(appliedProfile, generatedArvenProfile);
+});
+
+test("NPC write continues when the optional personality generator fails", async () => {
+  const { fetcher, calls } = makeFetch();
+
+  const result = await applyGmUpdateV4(baseArgs, {
+    ...options(fetcher),
+    createNpcPersonalityProfile: async () => {
+      throw new Error("synthetic_profile_generation_failure");
+    },
+  });
+
+  assert.equal(result.ok, true);
+
+  const apply = calls.filter((x) => x.name === "dnd_apply_gm_update_v4");
+  assert.equal(apply.length, 1);
+
+  const npc = apply[0].body.p_update.memory.npcs.find((x) => x.id === "npc:arven");
+  assert.ok(npc);
+  assert.equal(npc.personality_profile_v1, undefined);
+});
+
+test("model-supplied personality profile is rejected as server-owned", async () => {
+  const { fetcher, calls } = makeFetch();
+
+  const args = {
+    ...baseArgs,
+    memory_patch: {
+      ...patch,
+      upsert: {
+        npcs: [{
+          ...patch.upsert.npcs[0],
+          personality_profile_v1: generatedArvenProfile,
+        }],
+      },
+    },
+  };
+
+  await assert.rejects(
+    () => applyGmUpdateV4(args, options(fetcher)),
+    /v4_npc_personality_profile_server_owned/
+  );
+
+  assert.equal(calls.some((x) => x.name === "dnd_apply_gm_update_v4"), false);
+});
