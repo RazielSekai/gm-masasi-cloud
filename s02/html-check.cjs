@@ -61,11 +61,19 @@ if(personalityStart<0||personalityEnd<=personalityStart){
     const stored=personalitySandbox.mergeNpcPersonalityProfileV1(undefined,sampleProfile,'npc:watcher');
     const same=personalitySandbox.mergeNpcPersonalityProfileV1(stored,sampleProfile,'npc:watcher');
     if(JSON.stringify(same)!==JSON.stringify(stored)){console.error('An unchanged NPC personality profile did not remain stable.');failed++;}
-    const replacement=vm.runInContext(`({...sampleProfile,primary_drive:'Daha fazla servet'})`,personalitySandbox);
-    let overwriteBlocked=false;
-    try{personalitySandbox.mergeNpcPersonalityProfileV1(stored,replacement,'npc:watcher');}
-    catch(error){overwriteBlocked=String(error.message).includes('kalıcıdır');}
-    if(!overwriteBlocked){console.error('A later NPC upsert can overwrite an established personality profile.');failed++;}
+    const oneEventRevision=vm.runInContext(`({...sampleProfile,revision:2,primary_drive:'Daha fazla servet',evidence:{...sampleProfile.evidence,observed:['Yalnızca bir yeni olay']}})`,personalitySandbox);
+    let oneEventBlocked=false;
+    try{personalitySandbox.mergeNpcPersonalityProfileV1(stored,oneEventRevision,'npc:watcher');}
+    catch(error){oneEventBlocked=String(error.message).includes('iki yeni gözlemlenmiş');}
+    if(!oneEventBlocked){console.error('An NPC personality revision was accepted with fewer than two new observations.');failed++;}
+    const approvedRevision=vm.runInContext(`({...sampleProfile,status:'established',revision:2,temperament:['calculating','resentful'],evidence:{...sampleProfile.evidence,observed:['İlk yeni ve tutarlı olay','İkinci yeni ve tutarlı olay']}})`,personalitySandbox);
+    const revised=personalitySandbox.mergeNpcPersonalityProfileV1(stored,approvedRevision,'npc:watcher');
+    if(revised.revision!==2||revised.status!=='established'||!revised.temperament.includes('resentful')){console.error('An evidence-gated NPC personality revision was not accepted.');failed++;}
+    const rollback=vm.runInContext(`({...approvedRevision,status:'provisional',revision:3,temperament:['calculating','cold'],evidence:{...approvedRevision.evidence,observed:['Üçüncü yeni olay','Dördüncü yeni olay']}})`,personalitySandbox);
+    let rollbackBlocked=false;
+    try{personalitySandbox.mergeNpcPersonalityProfileV1(revised,rollback,'npc:watcher');}
+    catch(error){rollbackBlocked=String(error.message).includes('provisional durumuna');}
+    if(!rollbackBlocked){console.error('An established NPC personality profile was allowed to regress to provisional.');failed++;}
     const wrongId=vm.runInContext(`({...sampleProfile,npc_id:'npc:another-person'})`,personalitySandbox);
     if(personalitySandbox.validateNpcPersonalityProfileV1(wrongId,'npc:watcher')!==null){console.error('NPC personality profile accepted a mismatched npc_id.');failed++;}
     const badEnum=vm.runInContext(`({...sampleProfile,temperament:['nice']})`,personalitySandbox);
