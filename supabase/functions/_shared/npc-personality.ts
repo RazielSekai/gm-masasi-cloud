@@ -107,7 +107,7 @@ export function normalizeNpcPersonalityProfile(value: unknown, expectedNpcId?: s
   const unknown = textList(value.evidence.unknown, 4, 120);
   if (!observed || !inferred || !unknown) return null;
 
-  return {
+  const normalized = {
     version: NPC_PERSONALITY_VERSION,
     npc_id: value.npc_id,
     status: value.status,
@@ -127,6 +127,8 @@ export function normalizeNpcPersonalityProfile(value: unknown, expectedNpcId?: s
     evidence: { observed, inferred, unknown },
     revision: value.revision,
   };
+  if (JSON.stringify(normalized).length > 1_400) return null;
+  return normalized;
 }
 
 export function getNpcPersonalityProfile(npc: unknown) {
@@ -219,7 +221,21 @@ export function projectNpcPersonalityForPlanner(value: unknown, expectedNpcId?: 
 /** Keep stable private psychology out of the player-facing GM_CONTEXT bundle. */
 export function projectNpcPublicMemoryRecord(value: unknown) {
   if (!isRecord(value)) return value;
-  const projected = { ...value };
-  delete projected.personality_profile_v1;
+  const stripProfile = (record: Record<string, any>) => {
+    const projected = { ...record };
+    delete projected.personality_profile_v1;
+    return projected;
+  };
+  const projected = stripProfile(value);
+  if (isRecord(projected.memory_profile)) {
+    projected.memory_profile = stripProfile(projected.memory_profile);
+  }
+  if (isRecord(projected.profile)) {
+    const profile = stripProfile(projected.profile);
+    if (isRecord(profile.memory_profile)) {
+      profile.memory_profile = stripProfile(profile.memory_profile);
+    }
+    projected.profile = profile;
+  }
   return projected;
 }
