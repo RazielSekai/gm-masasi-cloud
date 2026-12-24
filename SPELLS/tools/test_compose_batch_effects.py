@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regression tests for Batch 011/012 shared effect-composer receipt handling."""
+"""Regression tests for Batch 011/012/013 shared effect-composer receipt handling."""
 from __future__ import annotations
 
 import copy
@@ -62,6 +62,23 @@ class ComposerReceiptTests(unittest.TestCase):
 
     def read_json(self, path):
         return json.loads(Path(path).read_text(encoding="utf-8"))
+
+    def test_batch_013_effect_ids_have_explicit_recipe_mappings(self):
+        expected = {
+            "aganazzars_scorcher_line_damage": "save_damage_half",
+            "aid_hit_point_maximum_and_current_increase": "healing",
+            "alter_self_aquatic_adaptation": "speed_change",
+            "alter_self_change_appearance": "illusion",
+            "alter_self_natural_weapons": "spell_attack_damage",
+            "animal_messenger_message_delivery": "communication",
+            "arcane_lock_closed_entryway": "utility",
+            "augury_omen_reading": "utility",
+            "barkskin_ac_floor": "armor_class",
+            "beast_sense_sensory_link": "utility",
+        }
+        for effect_id, recipe_id in expected.items():
+            with self.subTest(effect_id=effect_id):
+                self.assertEqual(composer.RECIPE_BY_EFFECT.get(effect_id), recipe_id)
 
     def test_prepare_strips_stale_effect_receipts_before_engine_composes(self):
         source = self.write_json("expected.json", {

@@ -241,3 +241,23 @@ The 72-record first-level PHB/XGE Kanguen 1.44.0 inventory has been materialized
 - Original PDF SHA-256 is pinned from an independent manifest, not recomputed in this runtime; manifest explicitly discloses this limitation.
 - The accepted 1.2.0 schema and all seven canonical cantrip batch files remain protected by SHA-1 Git-blob regression locks.
 - No app/runtime/UI/Supabase or canonical spell/schema files were changed.
+
+## Batch 013 — second-level first eight research-stage delivery (2026-12-24)
+
+PR #2 comment 8018497667 assigns Batch 013: Aganazzar's Scorcher, Aid, Alter Self, Animal Messenger, Arcane Lock, Augury, Barkskin and Beast Sense. The eight IDs, source/page locators and direct class-list IDs are independently re-read from SPELLS/inventory/canonical-backlog-2014.json; the builder verifies the exact backlog name/source/page and non-empty unique direct class list.
+
+Research implementation:
+- SPELLS/tools/build_batch_013_research_workpack.py authors the 2014 mechanics only after the shared builder has prepared/hydrated the batch and the shared research engine has attached official authority findings.
+- SPELLS/tools/compose_batch_effects.py contains 10 additional explicit recipe mappings. Existing stale-receipt stripping and exact effect-object parity remain in place.
+- SPELLS/tools/test_compose_batch_effects.py pins all 10 Batch 013 recipe mappings.
+- SPELLS/tests/validate_spell_batch_013_level02_research_drafts.py validates 8 IDs, level/source/page/class-list provenance, 20 fields/status map, SHA-pinned translation and official errata rows, pending primary-PDF status, 10 typed effects, exact automation parity, engine receipts, spell mechanics and six negative mutations.
+- .github/workflows/validate-spell-batch-001.yml runs Batch 013 prepare/hydrate, official PHB/XGE errata and Sage Advice research, authority apply-audit, dossier, shared composer, spell-specific validator and aggregate primary-PDF attestation gate.
+- SPELLS/reviews/REVIEW_013_BATCH_LEVEL2_RESEARCH_DELIVERY_2026-12-24.md and PROJECT/RESEARCH_HANDOFF_BATCH_013_LEVEL2_2026-12-24.md preserve the decision record and technical handoff.
+
+Effect plan: Aganazzar's Scorcher 1, Aid 1, Alter Self 3 option-specific effects, Animal Messenger 1, Arcane Lock 1, Augury 1, Barkskin 1, Beast Sense 1; expected 10 typed effects and 10 matching automation records.
+
+2014/version decisions: Animal Messenger remains without a saving throw (the 2024 CHA save is excluded). Barkskin remains AC floor 16, with the current Sage Advice AC 17 wording tracked as a version conflict. Aganazzar's Scorcher follows the backlog's XGE p.150 reprint locator, with EEPC provenance noted for PDF review. Beast Sense's omitted special-senses and self-blinded/deafened sentence is modelled as a review candidate and requires manual PHB p.217 PDF inspection.
+
+Primary PHB/XGE PDF attestation is still mandatory. All Batch 013 primary_rule sources must remain verified=false, page=null, blob_sha=null; all eight records remain needs_review. No canonical Batch 013 JSON, schema change or runtime/UI/Supabase change is allowed. Batch 011/012 retain their existing 16 pending primary attestations. Total pending primary attestations across 011–013: 24.
+
+CI tested HEAD and Actions URLs: to be filled after the actual GitHub Actions runs complete; do not claim PASS before reading the run conclusions and logs.

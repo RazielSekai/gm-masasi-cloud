@@ -48,6 +48,16 @@ RECIPE_BY_EFFECT={
  "wrathful_smite_wisdom_check_escape":"utility",
  "zephyr_strike_no_opportunity_attacks":"immunity",
  "zephyr_strike_empowered_weapon_attack":"advantage_attack_once",
+ "aganazzars_scorcher_line_damage":"save_damage_half",
+ "aid_hit_point_maximum_and_current_increase":"healing",
+ "alter_self_aquatic_adaptation":"speed_change",
+ "alter_self_change_appearance":"illusion",
+ "alter_self_natural_weapons":"spell_attack_damage",
+ "animal_messenger_message_delivery":"communication",
+ "arcane_lock_closed_entryway":"utility",
+ "augury_omen_reading":"utility",
+ "barkskin_ac_floor":"armor_class",
+ "beast_sense_sensory_link":"utility",
 }
 FIXED={"effect_id","kind","trigger","target","trigger_text"}
 

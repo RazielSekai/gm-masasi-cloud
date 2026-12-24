@@ -272,3 +272,29 @@ Her batch sonunda:
 - Korunan baseline dosyalarının değişmediğinin doğrulaması
 
 **Bu çalışma paketi görev talimatıdır; kendisi kanonik spell verisi değildir.**
+
+---
+
+## Batch 013 completion update — second-level first eight (2026-12-24)
+
+The assigned Batch 013 set is now defined from the current canonical backlog: Aganazzar's Scorcher, Aid, Alter Self, Animal Messenger, Arcane Lock, Augury, Barkskin and Beast Sense. The backlog IDs, books, page locators and direct class-list IDs are re-read by the builder; no class list or page is inferred from a prose task comment.
+
+The research-stage pipeline now uses, in order:
+1. spell_batch_builder.py prepare --level 2 --batch-id batch-013-level-2 --ids ...
+2. spell_batch_builder.py hydrate against SHA-pinned Kanguen 1.44.0 PHB/XGE inputs.
+3. spell_batch_builder.py research audit-authorities, apply-authority-audit and research-dossier.
+4. build_batch_013_research_workpack.py to author the researched 2014 spell fields and typed mechanics.
+5. compose_batch_effects.py prepare, spell_batch_builder.py research compose-effects --allow-unverified-source, and compose_batch_effects.py merge.
+6. validate_spell_batch_013_level02_research_drafts.py for positive and negative mechanics regressions.
+
+Batch 013 is designed for 10 typed effects and 10 effect-specific automation entries. Alter Self's three options are independent effects. The six required negative vectors reject: Aganazzar DEX→CON substitution; a 2024 Animal Messenger CHA save; Barkskin AC 17; Aid as temporary HP; unconsumed Arcane Lock gold dust; and Augury without DM-selected omens.
+
+Important manual-review flags remain explicit:
+- Aganazzar's Scorcher: XGE p.150 is the backlog/reprint locator; EEPC source attribution on the digital spell card must be reconciled to the owned XGE printing.
+- Animal Messenger: do not import the 2024 saving throw into the 2014 record.
+- Barkskin: retain the 2014 AC 16 floor; current Sage Advice AC 17 language is treated as a version conflict.
+- Beast Sense: verify the special-senses and caster blinded/deafened clause against PHB 2014 p.217.
+
+Do not run canonical finalize. PHB 2014 and XGE 2017 PDFs must be privately indexed and each printed page manually attested first. Batch 011–012 remain unmodified; all 24 primary attestations across 011–013 remain pending until that source step is completed.
+
+Actual Actions run links and exact tested HEAD will be recorded after CI completes.
