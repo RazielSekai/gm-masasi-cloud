@@ -16,7 +16,7 @@ Motorun hedefi modele daha uzun biyografi veya her tur daha fazla bağlam gönde
 2. **Doğrulama:** npc-personality.ts, sürümü, NPC kimliğini, enum değerlerini, uzunlukları, alanları ve kanıt listesini denetler. Hatalı veya başka NPC'ye ait profil davranış planlayıcısına verilmez.
 3. **Kalıcı kayıt:** personality_profile_v1, NPC'nin memory.npcs[] kaydında GM-özel alan olarak tutulur. Mevcut V4 upsert birleştirmesi bilinmeyen NPC alanlarını korur; facts artımlı birleştirmesi değişmeden kalır.
 4. **Gizlilik:** Gateway'in oyuncuya dönük collections.npcs projeksiyonu personality_profile_v1 alanını çıkarır. GM-özel narrative_context.profile.memory_profile içinde kalır ve yalnızca sunucu tarafı NPC planlayıcısına verilir.
-5. **Davranış:** Orchestrator profili doğrular ve kanıt notlarını atarak kısa bir projeksiyonla GM-özel planlayıcıya aktarır. Planlayıcı gözlemlenebilir davranış seçer; gizli gündem veya profil gerekçesini anlatıcıya vermez.
+5. **Davranış:** Orchestrator özel Gateway bağlamından profili doğrular ve kanıt notlarını atarak kısa bir projeksiyonla GM-özel planlayıcıya aktarır. Planlayıcı gözlemlenebilir davranış seçer; gizli gündem veya profil gerekçesini anlatıcıya vermez. S-02'nin metin aktarımı bu yapılandırılmış psikolojiyi her tur kopyalamaz.
 6. **Anlatı:** Oyuncuya dönük Gemini yalnızca sunucunun doğruladığı davranış yönergesini görür. Ham profil, özel motivasyon ve gizli gündem anlatıcı geçmişine veya tool result'a eklenmez.
 
 ## Profilin sınırları
@@ -58,7 +58,7 @@ supabase/functions/_shared/NPC_PERSONALITY_PROFILE_V1.schema.json normatif JSON 
 ## Henüz yapılmayanlar / dağıtım sınırı
 
 - GM_UPDATE_V4 sunucu yazma yolunda bu iç içe alan için ayrı şema doğrulaması ve idempotent profil revizyon makbuzu eklemek.
-- Bu taslak dalda gerçek GM_UPDATE_V4 yazma/read-back akışı henüz Orchestrator'a bağlı değil; profilin S-02 tarafında yazılması mevcut V4 upsert sözleşmesine dayanıyor.
+- S-02'nin V4 hafıza yazımı ile taslak Orchestrator hâlâ tek bir uçtan uca tarayıcı akışında birleştirilmedi. S-02 profili V4 memory upsert ile yazar; Orchestrator'ın özel Gateway okuması profili kullanabilir, ancak bu iki hattın uygulama düzeyindeki çağrı bağlantısı ayrıca tamamlanmalıdır.
 - Tam S-02 ekran/Orchestrator bağlantısı.
 - İzole Supabase test projesinde ilk karakter yaratımının gerçek Gemini ile denenmesi.
 - Arşivlenmiş gerçek oyun durumlarıyla kör A/B karakter tutarlılığı testi.
