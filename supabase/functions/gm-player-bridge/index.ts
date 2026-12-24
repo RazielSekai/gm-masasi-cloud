@@ -191,13 +191,46 @@ Deno.serve(async (req: Request) => {
     return json(502, { protocol: "GM_PLAYER_TURN_V1", ok: false, action_saved: true, error: { code: writeCode } }, origin);
   }
 
+  // V4 commits canonical story memory/receipts. The existing S-02 table UI
+  // reads the GM narrative from dnd_messages, so publish it through the
+  // established GM-key RPC after the V4 write is confirmed.
+  const narrative = typeof gmTurn.data.write_result.narrative === "string"
+    ? gmTurn.data.write_result.narrative
+    : gmTurn.data.text;
+  const published = await postJson(
+    supabaseUrl + "/rest/v1/rpc/dnd_publish_gm_reply_v2",
+    serviceKey,
+    "Bearer " + serviceKey,
+    {
+      p_room_code: roomCode,
+      p_gm_key: roomAuth.data.gm_key,
+      p_reply: narrative,
+      p_world_state: null,
+      p_character_updates: [],
+    },
+  );
+  if (published.status !== 200 || !isRecord(published.data) || published.data.ok !== true) {
+    return json(502, {
+      protocol: "GM_PLAYER_TURN_V1",
+      ok: false,
+      action_saved: true,
+      v4_write_saved: true,
+      error: { code: "gm_narrative_publish_failed" },
+    }, origin);
+  }
+
   return json(200, {
     protocol: "GM_PLAYER_TURN_V1",
     ok: true,
-    text: gmTurn.data.text,
+    text: narrative,
     model: typeof gmTurn.data.model === "string" ? gmTurn.data.model : null,
     tool_trace: Array.isArray(gmTurn.data.tool_trace) ? gmTurn.data.tool_trace : [],
     usage: isRecord(gmTurn.data.usage) ? gmTurn.data.usage : null,
-    write_result: { ok: true, mechanical_status: gmTurn.data.write_result.mechanical_status ?? null },
+    write_result: {
+      ok: true,
+      mechanical_status: gmTurn.data.write_result.mechanical_status ?? null,
+      published_to_room: true,
+      next_turn_no: published.data.next_turn_no ?? null,
+    },
   }, origin);
 });
