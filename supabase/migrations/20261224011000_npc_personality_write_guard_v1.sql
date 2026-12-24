@@ -24,13 +24,15 @@ DECLARE
 BEGIN
   IF jsonb_typeof(p_profile) IS DISTINCT FROM 'object'
      OR char_length(p_profile::text)>1400
+     OR jsonb_typeof(p_profile->'version') IS DISTINCT FROM 'number'
      OR p_profile->>'version' IS DISTINCT FROM '1'
+     OR jsonb_typeof(p_profile->'npc_id') IS DISTINCT FROM 'string'
      OR p_profile->>'npc_id' IS DISTINCT FROM p_expected_npc_id
      OR p_expected_npc_id !~ '^npc:[a-z0-9]+(-[a-z0-9]+)*$'
-     OR p_profile->>'status' NOT IN ('provisional','established')
-     OR p_profile->>'deception_tendency' NOT IN ('rare','situational','habitual','predatory','unknown')
-     OR p_profile->>'empathy_scope' NOT IN ('broad','selective','narrow','blunted','cruel','unknown')
-     OR p_profile->>'confidence' NOT IN ('low','medium','high')
+     OR coalesce(p_profile->>'status','') NOT IN ('provisional','established')
+     OR coalesce(p_profile->>'deception_tendency','') NOT IN ('rare','situational','habitual','predatory','unknown')
+     OR coalesce(p_profile->>'empathy_scope','') NOT IN ('broad','selective','narrow','blunted','cruel','unknown')
+     OR coalesce(p_profile->>'confidence','') NOT IN ('low','medium','high')
      OR jsonb_typeof(p_profile->'revision') IS DISTINCT FROM 'number'
      OR (p_profile->>'revision') !~ '^[1-9][0-9]{0,2}$'
      OR jsonb_typeof(p_profile->'primary_drive') IS DISTINCT FROM 'string'
