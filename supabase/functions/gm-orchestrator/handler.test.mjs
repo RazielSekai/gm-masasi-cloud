@@ -302,6 +302,104 @@ test("private NPC planner sees GM-only context while player narrator and tool re
   assert.ok(toolPayload.result.warnings.includes("private_character_data_excluded"));
 });
 
+test("private NPC planner uses a validated stable personality profile but player narration receives only the observable cue", async () => {
+  const privateMarker = "NPC_STABLE_PROFILE_EVIDENCE_MUST_STAY_PRIVATE";
+  const profile = {
+    version: 1,
+    npc_id: "npc:deneme-tuccari",
+    status: "provisional",
+    temperament: ["proud", "calculating"],
+    moral_style: ["self_serving", "pragmatic"],
+    social_strategy: ["transactional", "manipulative"],
+    conflict_response: ["bargain", "deceive"],
+    deception_tendency: "situational",
+    empathy_scope: "selective",
+    primary_drive: "Servet ve etki alanını büyütmek",
+    secondary_drive: "Zayıf görünmemek",
+    fears: ["Denetimi kaybetmek"],
+    vulnerabilities: ["Kibir"],
+    boundaries: ["Kendi hayatını küçük bir kazanç için riske atmaz"],
+    voice: { register: "Resmî ve küçümseyici", rhythm: "Kısa ve ölçülü" },
+    confidence: "medium",
+    evidence: {
+      observed: [privateMarker],
+      inferred: ["Statüye önem verdiği düşünülüyor."],
+      unknown: ["Servetinin gerçek kaynağı bilinmiyor."],
+    },
+    revision: 1,
+  };
+  const base = fixtureGateway();
+  const gateway = {
+    ...base,
+    bundle: {
+      ...base.bundle,
+      active_state: { scene: "Külkapanı Hanı" },
+      narrative_context: {
+        npc_context: [{
+          npc_id: "npc:deneme-tuccari",
+          name: "Deneme Tüccarı",
+          profile: {
+            summary: "Kervan tüccarı",
+            memory_profile: { personality_profile_v1: profile },
+          },
+          private_agenda: "Oyuncuların rotasını öğrenmek",
+          known_fact_refs: [],
+          unaware_fact_refs: [],
+          current_state: { status: "active", location: "Külkapanı Hanı", in_scene: true },
+          relationships: [],
+        }],
+      },
+    },
+  };
+  const plannerJson = JSON.stringify({
+    npc_actions: [{
+      npc_id: "npc:deneme-tuccari",
+      behavior: "intimidate",
+      manner: "cold",
+    }],
+  });
+  const { handler, calls } = setup({
+    gateway,
+    interactionsReplies: [
+      {
+        status: "completed",
+        steps: [{ type: "model_output", content: [{ type: "text", text: plannerJson }] }],
+        usage: { total_input_tokens: 70, total_output_tokens: 12, total_tokens: 82 },
+      },
+      {
+        status: "completed",
+        steps: [{ type: "model_output", content: [{ type: "text", text: "Deneme Tüccarı soğuk bir tavırla baskı kurmaya çalışır." }] }],
+        usage: { total_input_tokens: 120, total_output_tokens: 24, total_tokens: 144 },
+      },
+    ],
+  });
+
+  const response = await handler(req());
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.ok, true);
+  assert.equal(body.function_calls, 0);
+  assert.match(body.text, /soğuk bir tavırla baskı kurmaya çalışır/);
+  assert.doesNotMatch(body.text, /Servet ve etki alanını|Denetimi kaybetmek|NPC_STABLE_PROFILE_EVIDENCE/);
+
+  const interactions = calls.filter((call) => call.url.includes("/v1beta/interactions"));
+  assert.equal(interactions.length, 2);
+  const plannerRequest = JSON.parse(interactions[0].init.body);
+  const plannerInput = JSON.stringify(plannerRequest.input);
+  assert.match(plannerInput, /Servet ve etki alanını büyütmek/);
+  assert.match(plannerInput, /self_serving/);
+  assert.match(plannerInput, /manipulative/);
+  assert.equal(plannerInput.includes(privateMarker), false);
+
+  const narratorRequest = JSON.parse(interactions[1].init.body);
+  const narratorInput = JSON.stringify(narratorRequest.input);
+  assert.match(narratorInput, /soğuk bir tavırla baskı kurmaya çalışır/);
+  assert.equal(narratorInput.includes("personality_profile"), false);
+  assert.equal(narratorInput.includes("Servet ve etki alanını büyütmek"), false);
+  assert.equal(narratorInput.includes(privateMarker), false);
+  assert.equal(narratorInput.includes("Oyuncuların rotasını öğrenmek"), false);
+});
+
 test("invalid private NPC plan fails closed without exposing agenda to player narration", async () => {
   const privateMarker = "PRIVATE_AGENDA_FAIL_CLOSED_CANARY";
   const base = fixtureGateway();
