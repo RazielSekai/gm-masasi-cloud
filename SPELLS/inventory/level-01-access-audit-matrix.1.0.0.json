@@ -1751,7 +1751,7 @@
       "notes": [
         "Added to Warlock list for learning; not automatically learned or prepared."
       ],
-      "optional_source_option": true
+      "optional_source_option": false
     },
     {
       "feature_id": "warlock.hexblade.expanded_spell_list",
@@ -1820,7 +1820,7 @@
       "notes": [
         "Added to Warlock list for learning; not automatically learned or prepared."
       ],
-      "optional_source_option": true
+      "optional_source_option": false
     },
     {
       "feature_id": "ranger.gloom_stalker.additional_known_spell",
@@ -34073,7 +34073,7 @@
           "casting_routes": [],
           "cast_at_level": null,
           "ritual_only": false,
-          "optional_source_option": true,
+          "optional_source_option": false,
           "source_evidence": [
             {
               "source_id": "Undying",
@@ -53391,7 +53391,7 @@
           "casting_routes": [],
           "cast_at_level": null,
           "ritual_only": false,
-          "optional_source_option": true,
+          "optional_source_option": false,
           "source_evidence": [
             {
               "source_id": "Undying",
@@ -55463,7 +55463,7 @@
           "casting_routes": [],
           "cast_at_level": null,
           "ritual_only": false,
-          "optional_source_option": true,
+          "optional_source_option": false,
           "source_evidence": [
             {
               "source_id": "Hexblade",
@@ -65957,7 +65957,7 @@
           "casting_routes": [],
           "cast_at_level": null,
           "ritual_only": false,
-          "optional_source_option": true,
+          "optional_source_option": false,
           "source_evidence": [
             {
               "source_id": "Hexblade",

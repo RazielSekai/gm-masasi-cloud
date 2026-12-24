@@ -44,6 +44,26 @@
     {
       "id": "ritual_tagged_spell_only",
       "expected": "pass"
+    },
+    {
+      "id": "optional_source_option_source_semantics",
+      "expected": "pass"
+    },
+    {
+      "id": "feature_route_definition_parity_486",
+      "expected": "pass"
+    },
+    {
+      "id": "feature_specific_class_identity",
+      "expected": "pass"
+    },
+    {
+      "id": "selected_class_spellcasting_ability",
+      "expected": "pass"
+    },
+    {
+      "id": "unresolved_fields_preserved",
+      "expected": "pass"
     }
   ],
   "negative_cases": [
@@ -125,6 +145,91 @@
     {
       "id": "owner_acquisition_class_mismatch",
       "mutation": "owner_class_mismatch",
+      "expected": "reject"
+    },
+    {
+      "id": "optional_source_option_incorrect",
+      "mutation": "optional_source_option",
+      "expected": "reject"
+    },
+    {
+      "id": "feature_definition_route_field_mismatch",
+      "mutation": "feature_definition_route_mismatch",
+      "expected": "reject"
+    },
+    {
+      "id": "magic_initiate_identity_guess",
+      "mutation": "magic_initiate_identity_guess",
+      "expected": "reject"
+    },
+    {
+      "id": "ritual_caster_identity_guess",
+      "mutation": "ritual_caster_identity_guess",
+      "expected": "reject"
+    },
+    {
+      "id": "divine_soul_result_class_mismatch",
+      "mutation": "divine_soul_result_identity_mismatch",
+      "expected": "reject"
+    },
+    {
+      "id": "magic_initiate_wrong_selected_class_ability",
+      "mutation": "magic_initiate_wrong_ability",
+      "expected": "reject"
+    },
+    {
+      "id": "ritual_caster_wrong_selected_class_ability",
+      "mutation": "ritual_caster_wrong_ability",
+      "expected": "reject"
+    },
+    {
+      "id": "artificer_initiate_wrong_ability",
+      "mutation": "artificer_wrong_ability",
+      "expected": "reject"
+    },
+    {
+      "id": "aberrant_dragonmark_wrong_ability",
+      "mutation": "aberrant_wrong_ability",
+      "expected": "reject"
+    },
+    {
+      "id": "book_of_ancient_secrets_ability_guess",
+      "mutation": "book_ancient_ability_guess",
+      "expected": "reject"
+    },
+    {
+      "id": "fey_touched_result_identity_guess",
+      "mutation": "fey_touched_identity_guess",
+      "expected": "reject"
+    },
+    {
+      "id": "shadow_touched_result_identity_guess",
+      "mutation": "shadow_touched_identity_guess",
+      "expected": "reject"
+    },
+    {
+      "id": "aberrant_dragonmark_result_identity_guess",
+      "mutation": "aberrant_identity_guess",
+      "expected": "reject"
+    },
+    {
+      "id": "canonicalization_unresolved_identity_silent_fill",
+      "mutation": "canonicalization_unresolved_identity_fill",
+      "expected": "reject"
+    },
+    {
+      "id": "canonicalization_unresolved_ability_silent_fill",
+      "mutation": "canonicalization_unresolved_ability_fill",
+      "expected": "reject"
+    },
+    {
+      "id": "ritual_caster_wrong_source_list",
+      "mutation": "ritual_caster_source_list_mismatch",
+      "expected": "reject"
+    },
+    {
+      "id": "aberrant_dragonmark_invented_spell_slot",
+      "mutation": "aberrant_spell_slot_invented",
       "expected": "reject"
     }
   ]
