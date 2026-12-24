@@ -12,6 +12,7 @@ on:
     branches: [feature/gm-context-gateway, test/gemini-engine-e2e-contract-20261222]
     paths:
       - 'supabase/functions/gm-orchestrator/**'
+      - 'supabase/functions/_shared/**'
       - 'supabase/config.toml'
       - '.github/workflows/gemini-orchestrator.yml'
 
