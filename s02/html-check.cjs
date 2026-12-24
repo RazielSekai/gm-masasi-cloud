@@ -55,6 +55,7 @@ if(personalityStart<0||personalityEnd<=personalityStart){
       evidence:{observed:['Gelenleri uzun süre süzdü.'],inferred:['Statüye önem veriyor.'],unknown:['Servetinin kaynağı bilinmiyor.']},
       revision:1
     })`,personalitySandbox);
+    personalitySandbox.sampleProfile=sampleProfile;
     const valid=personalitySandbox.validateNpcPersonalityProfileV1(sampleProfile,'npc:watcher');
     if(!valid){console.error('Valid NPC personality profile was rejected.');failed++;}
     const stored=personalitySandbox.mergeNpcPersonalityProfileV1(undefined,sampleProfile,'npc:watcher');
