@@ -396,7 +396,7 @@ def main():
             f"Batch 013 locator/check: {book} p.{page} is the canonical backlog page hint only, not proof. Direct class-list IDs re-read from canonical-backlog-2014.json: {', '.join(classes)}. Subclass and feature grants are excluded; access[] is intentionally empty until builder finalization rebuilds it.",
             "access",[primary_id,translation_id])
         add_note(spell,
-            "Primary 2014 book PDF has not been privately indexed or manually inspected. Keep primary_rule.verified=false, page=null, blob_sha=null and status=needs_review. Do not run finalize.",
+            "Primary 2014 book PDF has not been privately indexed or manually inspected; printed-page attestation has not been performed. Keep primary_rule.verified=false, page=null, blob_sha=null and status=needs_review. Do not run finalize.",
             "sources",[primary_id])
         if sid=="aganazzar_s_scorcher":
             add_note(spell,
