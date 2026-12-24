@@ -78,4 +78,20 @@ Batch 011–012 için mevcut 16 primary PDF attestation da aynı şekilde beklem
 - Bilinçli negatif mutasyonlar: Aganazzar DEX→CON, Animal Messenger'a 2024 CHA save eklenmesi, Barkskin AC 16→17, Aid'i temporary HP sayma, Arcane Lock materyalini tüketilmemiş yapma, Augury DM seçimini kaldırma. Altı mutasyonun tamamı reddedilmelidir.
 - Batches 001–012 regresyonları ve schema 1.2.0 koruması aynı canonical workflow'da koşar.
 
-**CI run URL / tested HEAD:** bu belge oluşturulurken beklemede; gerçek Actions run sonuçları ve SHA, CI tamamlandıktan sonraki handoff güncellemesinde yazılacaktır.
+
+
+## Final CI verification (2026-12-24)
+
+- **Code tested HEAD:** `2064b071d0913f5ec054ff6f53aa466cc037eca7`.
+- **Canonical/research workflow:** [Run #155, SUCCESS](https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/51503775182). The workflow ran all 53 steps without failure.
+- **Access/proposal regression:** [SUCCESS](https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/51503775030) on the same tested HEAD.
+- **Shared tools:** builder 17/17 tests; composer adapter 4/4 tests; research engine 21/21 tests.
+- **Batch 013:** 8/8 backlog/source identity; 10/10 typed-effect schema; 10/10 effect-to-automation parity; 8/8 targeted 2014 mechanics vectors; six negative mutations rejected (6/6).
+- **Composer:** 10 typed effects composed atomically; 10/10 exact effect-object parity; 10/10 source-linked receipts retained, one per effect.
+- **Regression preservation:** Batch 011 and 012 research validators passed; all existing canonical batch, semantic, Batch 008/009/010, inventory, level-1 access preflight and SRD 5.1 crosswalk checks passed. The SRD crosswalk suite ran 27/27 tests.
+- **Attestation gate:** 24 research-stage records / 24; primary PDF attestations pending 24/24. Canonical final mechanics step was skipped by design because no printed-page attestations exist.
+- **Generated artifact commit:** `49da88a63f3a3b824e7293886b318eed5df2044b` (`Deliver Batch 013 second-level spell research workpack`) adds only the generated Batch 013 workpack and official authority report after the tested workflow passed.
+- **Current branch HEAD:** `49da88a63f3a3b824e7293886b318eed5df2044b`. This is the workflow-generated artifact commit; code was tested at the parent SHA above.
+- **PR #2:** remains open / Draft / unmerged.
+
+The workpack blob SHA is `2512567b3f0b66341c2d7a4844026e001563bf41`; the official authority report blob SHA is `d88dc0ce5984e51351847e24a01a0cb35f89c24a`.

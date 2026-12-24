@@ -298,3 +298,13 @@ Important manual-review flags remain explicit:
 Do not run canonical finalize. PHB 2014 and XGE 2017 PDFs must be privately indexed and each printed page manually attested first. Batch 011–012 remain unmodified; all 24 primary attestations across 011–013 remain pending until that source step is completed.
 
 Actual Actions run links and exact tested HEAD will be recorded after CI completes.
+
+
+## Batch 013 final CI and exact branch state (2026-12-24)
+
+- Code tested HEAD: `2064b071d0913f5ec054ff6f53aa466cc037eca7`.
+- Canonical/research Actions: [Run #155 SUCCESS](https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/51503775182); access/proposal: [SUCCESS](https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/51503775030).
+- Current branch HEAD: `49da88a63f3a3b824e7293886b318eed5df2044b`, the successful workflow's generated-artifact commit.
+- Batch 013: 8/8 identity, 10 effects, 10 matching automation rows, 10 composer receipts, schema 10/10, mechanics 8/8, negative mutations rejected 6/6.
+- Shared tools: builder 17/17; composer adapter 4/4; research engine 21/21. Existing regression suites passed, including SRD crosswalk 27/27.
+- All 24 primary PDF attestations across Batches 011–013 remain pending. No canonical spell batch was finalized. PR #2 remains open / Draft / unmerged.
