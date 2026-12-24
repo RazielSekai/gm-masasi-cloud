@@ -342,6 +342,12 @@ def main():
             raise SystemExit(f"{sid}: direct class-list inventory is empty or duplicated.")
         if spell.get("level")!=2 or spell.get("name_original")!=name:
             raise SystemExit(f"{sid}: level/name differs from canonical backlog.")
+        # Hydration seeds one unverified errata placeholder. The official
+        # apply-authority-audit command adds hashed errata rows but intentionally
+        # retains unknown source rows, so remove only that exact placeholder.
+        spell["sources"]=[x for x in spell.get("sources",[]) if not (
+            x.get("role")=="errata" and x.get("source_id")==f"{sid}_official_errata_review"
+        )]
         primary=[x for x in spell.get("sources",[]) if x.get("role")=="primary_rule"]
         translation=[x for x in spell.get("sources",[]) if x.get("role")=="translation_reference"]
         errata=[x for x in spell.get("sources",[]) if x.get("role")=="errata"]
