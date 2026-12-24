@@ -9769,7 +9769,25 @@ DİĞER: spell_ops ve engine_events.combat/map boş; zarları tekrarlama. Her ya
         ['ZAAFLAR',mp.flaws]
       ];
       for(const [label,value] of traits){const text=profileText(value);if(text)lines.push(`${label} ${compactText(text,180)}`);}
-      const quotes=Array.isArray(profile.quotes)?profile.quotes:(Array.isArray(mp.quotes)?mp.quotes:[]);
+      const personalityProfile=validateNpcPersonalityProfileV1(mp.personality_profile_v1,npc.npc_id);
+      if(personalityProfile){
+        lines.push('NPC ŞAHSİYET PROFİLİ V1 — kalıcı eğilimlerdir; güncel ruh hâli veya sahne hedefi değildir.');
+        lines.push('MİZAÇ '+(personalityProfile.temperament.join(', ')||'belirtilmemiş'));
+        lines.push('AHLAKİ YÖNELİM '+(personalityProfile.moral_style.join(', ')||'belirtilmemiş'));
+        lines.push('SOSYAL STRATEJİ '+(personalityProfile.social_strategy.join(', ')||'belirtilmemiş'));
+        lines.push('ÇATIŞMA TEPKİSİ '+(personalityProfile.conflict_response.join(', ')||'belirtilmemiş'));
+        lines.push('ALDATMA EĞİLİMİ '+personalityProfile.deception_tendency+' | EMPATİ KAPSAMI '+personalityProfile.empathy_scope);
+        lines.push('ANA GÜDÜ '+personalityProfile.primary_drive+(personalityProfile.secondary_drive?' | İKİNCİL GÜDÜ '+personalityProfile.secondary_drive:''));
+        if(personalityProfile.fears.length)lines.push('KORKULAR '+personalityProfile.fears.join('; '));
+        if(personalityProfile.vulnerabilities.length)lines.push('ZAAFLAR '+personalityProfile.vulnerabilities.join('; '));
+        if(personalityProfile.boundaries.length)lines.push('SINIRLAR '+personalityProfile.boundaries.join('; '));
+        lines.push('KONUŞMA SESİ '+personalityProfile.voice.register+' | RİTİM '+personalityProfile.voice.rhythm);
+        lines.push('PROFİL GÜVENİ '+personalityProfile.confidence+' | DURUM '+personalityProfile.status+' | REVİZYON '+personalityProfile.revision);
+        if(personalityProfile.evidence.observed.length)lines.push('ŞAHSİYET GÖZLEMLERİ '+personalityProfile.evidence.observed.join('; '));
+        if(personalityProfile.evidence.inferred.length)lines.push('ŞAHSİYET ÇIKARIMLARI '+personalityProfile.evidence.inferred.join('; '));
+        if(personalityProfile.evidence.unknown.length)lines.push('ŞAHSİYETTE BİLİNMEYENLER '+personalityProfile.evidence.unknown.join('; '));
+      }
+            const quotes=Array.isArray(profile.quotes)?profile.quotes:(Array.isArray(mp.quotes)?mp.quotes:[]);
       if(quotes.length)lines.push(`KONUŞMA ÖRNEĞİ ${compactText(quotes[0],150)}`);
       if(npc.private_agenda)lines.push(`GİZLİ_GÜNDEM ${compactText(npc.private_agenda,260)}`);
       if(Array.isArray(npc.known_fact_refs)&&npc.known_fact_refs.length)lines.push(`BİLDİKLERİ ${npc.known_fact_refs.slice(0,16).join(',')}`);
@@ -9792,6 +9810,21 @@ DİĞER: spell_ops ve engine_events.combat/map boş; zarları tekrarlama. Her ya
     copy.npc_context=(Array.isArray(copy.npc_context)?copy.npc_context:[]).map(npc=>{
       const p=npc.profile&&typeof npc.profile==='object'?npc.profile:{};
       const mp=p.memory_profile&&typeof p.memory_profile==='object'?p.memory_profile:{};
+      const stablePersonality=validateNpcPersonalityProfileV1(mp.personality_profile_v1,npc.npc_id);
+      const compactPersonality=stablePersonality?{
+        version:1,npc_id:stablePersonality.npc_id,status:stablePersonality.status,
+        temperament:stablePersonality.temperament.slice(0,3),moral_style:stablePersonality.moral_style.slice(0,2),
+        social_strategy:stablePersonality.social_strategy.slice(0,3),conflict_response:stablePersonality.conflict_response.slice(0,2),
+        deception_tendency:stablePersonality.deception_tendency,empathy_scope:stablePersonality.empathy_scope,
+        primary_drive:compactText(stablePersonality.primary_drive,65),secondary_drive:compactText(stablePersonality.secondary_drive,45),
+        fears:stablePersonality.fears.slice(0,2).map(x=>compactText(x,55)),
+        vulnerabilities:stablePersonality.vulnerabilities.slice(0,2).map(x=>compactText(x,55)),
+        boundaries:stablePersonality.boundaries.slice(0,2).map(x=>compactText(x,60)),
+        voice:{register:compactText(stablePersonality.voice.register,36),rhythm:compactText(stablePersonality.voice.rhythm,36)},
+        confidence:stablePersonality.confidence,
+        evidence:{observed:stablePersonality.evidence.observed.slice(0,1).map(x=>compactText(x,80)),inferred:stablePersonality.evidence.inferred.slice(0,1).map(x=>compactText(x,80)),unknown:stablePersonality.evidence.unknown.slice(0,1).map(x=>compactText(x,60))},
+        revision:stablePersonality.revision
+      }:null;
       const current=npc.current_state&&typeof npc.current_state==='object'?npc.current_state:{};
       const take=(...values)=>values.find(v=>v!==undefined&&v!==null&&v!=='');
       const relationships=(Array.isArray(npc.relationships)?npc.relationships:[]).map(r=>({player_id:r.player_id,display_name:compactText(r.display_name||'',28),trust:Number(r.trust)||0,romance:Number(r.romance)||0,jealousy:Number(r.jealousy)||0}));
@@ -9804,6 +9837,7 @@ DİĞER: spell_ops ve engine_events.combat/map boş; zarları tekrarlama. Her ya
           status:compactText(take(p.status,mp.status)||'',48),
           quotes:(Array.isArray(p.quotes)?p.quotes:Array.isArray(mp.quotes)?mp.quotes:[]).slice(0,1).map(q=>compactText(q,85)),
           memory_profile:{
+            ...(compactPersonality?{personality_profile_v1:compactPersonality}:{}),
             personality:compactText(take(mp.personality,mp.temperament,mp.traits)||'',75),
             motivation:compactText(take(mp.motivation,mp.goal,mp.goals)||'',65),
             voice:compactText(take(mp.voice,mp.speaking_style,mp.dialogue_style)||'',65)
@@ -10211,6 +10245,83 @@ DİĞER: spell_ops ve engine_events.combat/map boş; zarları tekrarlama. Her ya
     });
     return merged.filter(fact=>!removalKeys.has(npcFactIdentityV1(fact)));
   }
+function validateNpcPersonalityProfileV1(value,expectedNpcId){
+    const rootKeys=['version','npc_id','status','temperament','moral_style','social_strategy','conflict_response','deception_tendency','empathy_scope','primary_drive','secondary_drive','fears','vulnerabilities','boundaries','voice','confidence','evidence','revision'];
+    const enums={
+      status:['provisional','established'],
+      temperament:['patient','volatile','impulsive','reserved','expressive','suspicious','trusting','proud','humble','anxious','stoic','curious','calculating','reckless','disciplined','vain','cynical','warm','cold','empathetic','callous','jealous','resentful','fearful','gregarious','aloof'],
+      moral_style:['compassionate','principled','dutiful','fair','pragmatic','self_serving','opportunistic','predatory','cruel','ruthless','conflicted','idealistic','loyalist','vengeful','merciful','corruptible','unknown'],
+      social_strategy:['direct','diplomatic','charming','intimidating','manipulative','evasive','transactional','withdrawn','domineering','conciliatory','deceptive','sarcastic','cooperative','guarded','provocative','passive_aggressive'],
+      conflict_response:['confront','bargain','withdraw','flee','deceive','manipulate','intimidate','appease','retaliate','protect','exploit','freeze','seek_allies','endure'],
+      deception_tendency:['rare','situational','habitual','predatory','unknown'],
+      empathy_scope:['broad','selective','narrow','blunted','cruel','unknown'],
+      confidence:['low','medium','high']
+    };
+    const isObject=v=>!!v&&typeof v==='object'&&!Array.isArray(v)&&(Object.getPrototypeOf(v)===Object.prototype||Object.getPrototypeOf(v)===null);
+    const exactKeys=(v,allowed)=>isObject(v)&&Object.keys(v).every(k=>allowed.includes(k));
+    const text=(v,max,allowEmpty=false)=>{
+      if(typeof v!=='string')return null;
+      const cleaned=v.replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim();
+      if((!allowEmpty&&!cleaned)||cleaned.length>max)return null;
+      return cleaned;
+    };
+    const enumArray=(v,allowed,max)=>{
+      if(!Array.isArray(v)||v.length>max)return null;
+      const out=[];
+      for(const item of v){if(typeof item!=='string'||!allowed.includes(item)||out.includes(item))return null;out.push(item);}
+      return out;
+    };
+    const textArray=(v,maxItems,maxLength)=>{
+      if(!Array.isArray(v)||v.length>maxItems)return null;
+      const out=[];
+      for(const item of v){const cleaned=text(item,maxLength);if(!cleaned||out.includes(cleaned))return null;out.push(cleaned);}
+      return out;
+    };
+    if(!exactKeys(value,rootKeys)||Object.keys(value).length!==rootKeys.length)return null;
+    if(value.version!==1||typeof value.npc_id!=='string'||!/^npc:[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value.npc_id))return null;
+    if(expectedNpcId&&value.npc_id!==expectedNpcId)return null;
+    for(const key of ['status','deception_tendency','empathy_scope','confidence'])if(!enums[key].includes(value[key]))return null;
+    if(!Number.isInteger(value.revision)||value.revision<1||value.revision>999)return null;
+    const temperament=enumArray(value.temperament,enums.temperament,4);
+    const moralStyle=enumArray(value.moral_style,enums.moral_style,3);
+    const socialStrategy=enumArray(value.social_strategy,enums.social_strategy,4);
+    const conflictResponse=enumArray(value.conflict_response,enums.conflict_response,3);
+    const primaryDrive=text(value.primary_drive,120);
+    const secondaryDrive=text(value.secondary_drive,120,true);
+    const fears=textArray(value.fears,3,90);
+    const vulnerabilities=textArray(value.vulnerabilities,3,90);
+    const boundaries=textArray(value.boundaries,4,100);
+    if(!temperament||!moralStyle||!socialStrategy||!conflictResponse||!primaryDrive||secondaryDrive===null||!fears||!vulnerabilities||!boundaries)return null;
+    if(!exactKeys(value.voice,['register','rhythm'])||Object.keys(value.voice).length!==2)return null;
+    const voiceRegister=text(value.voice.register,48),voiceRhythm=text(value.voice.rhythm,48);
+    if(!voiceRegister||!voiceRhythm)return null;
+    if(!exactKeys(value.evidence,['observed','inferred','unknown'])||Object.keys(value.evidence).length!==3)return null;
+    const observed=textArray(value.evidence.observed,4,160);
+    const inferred=textArray(value.evidence.inferred,4,160);
+    const unknown=textArray(value.evidence.unknown,4,120);
+    if(!observed||!inferred||!unknown)return null;
+    return {
+      version:1,npc_id:value.npc_id,status:value.status,temperament,moral_style:moralStyle,
+      social_strategy:socialStrategy,conflict_response:conflictResponse,
+      deception_tendency:value.deception_tendency,empathy_scope:value.empathy_scope,
+      primary_drive:primaryDrive,secondary_drive:secondaryDrive,fears,vulnerabilities,boundaries,
+      voice:{register:voiceRegister,rhythm:voiceRhythm},confidence:value.confidence,
+      evidence:{observed,inferred,unknown},revision:value.revision
+    };
+  }
+  function mergeNpcPersonalityProfileV1(previous,incoming,npcId){
+    const hasPrevious=previous!==undefined;
+    const hasIncoming=incoming!==undefined;
+    if(!hasPrevious&&!hasIncoming)return undefined;
+    const oldProfile=hasPrevious?validateNpcPersonalityProfileV1(previous,npcId):null;
+    if(hasPrevious&&!oldProfile)throw new Error('NPC şahsiyet profili mevcut fakat şema/kimlik doğrulaması başarısız; otomatik üzerine yazma engellendi.');
+    if(!hasIncoming)return oldProfile;
+    const newProfile=validateNpcPersonalityProfileV1(incoming,npcId);
+    if(!newProfile)throw new Error('NPC personality_profile_v1 şemaya uymuyor veya NPC kimliğiyle eşleşmiyor.');
+    if(oldProfile&&JSON.stringify(oldProfile)!==JSON.stringify(newProfile))throw new Error('NPC şahsiyeti kalıcıdır; mevcut profil yeni bir profil ile değiştirilemez. Kanıtlı revizyon akışı ayrıca onaylanmalıdır.');
+    return oldProfile||newProfile;
+  }
+  
   function applyGMMemoryPatch(baseMemory,patch,players,normalizationNotes=[]){
     if(!patch||typeof patch!=='object'||Array.isArray(patch))throw new Error('GM_UPDATE_V3 memory_patch nesnesi bulunmalı.');
     const memory=normalizeGmMemory(baseMemory);
@@ -10243,6 +10354,9 @@ DİĞER: spell_ops ve engine_events.combat/map boş; zarları tekrarlama. Her ya
           ?Object.fromEntries(Object.entries(item).filter(([field])=>field!=='facts_remove')):item;
         const merged=oldItem&&typeof oldItem==='object'&&!Array.isArray(oldItem)?{...oldItem,...incomingItem}:incomingItem;
         if(key==='npcs'){
+          const stablePersonality=mergeNpcPersonalityProfileV1(oldItem?.personality_profile_v1,item.personality_profile_v1,narrativeNpcIdV1(item));
+          if(stablePersonality===undefined)delete merged.personality_profile_v1;
+          else merged.personality_profile_v1=stablePersonality;
           const priorFacts=oldItem&&typeof oldItem==='object'?oldItem.facts:[];
           const nextFacts=Object.prototype.hasOwnProperty.call(item,'facts')?item.facts:[];
           const removeFacts=Object.prototype.hasOwnProperty.call(item,'facts_remove')?item.facts_remove:[];
