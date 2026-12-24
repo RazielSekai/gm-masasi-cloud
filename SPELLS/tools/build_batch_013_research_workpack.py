@@ -183,7 +183,6 @@ def authored(spell_id):
                    display="Menzil içinde görülebilen Tiny Beast.")
         e = effect("animal_messenger_message_delivery",t,"communication",
             duration=d,
-            scaling=[{"by":"spell_slot_level","at_level":3,"property":"duration_hours","value":48}],
             details={"target_creature_type":"beast","maximum_size":"Tiny",
                      "recipient_must_match_general_description":True,
                      "destination_must_be_a_place_caster_has_visited":True,

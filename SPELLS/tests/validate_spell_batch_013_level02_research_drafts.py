@@ -98,6 +98,7 @@ def check_mechanics(rows):
     assert e["details"]["non_flying_travel_miles_per_24_hours"]==25
     assert e["details"]["undelivered_messenger_returns_to_caster"] is True
     assert e["details"]["additional_duration_hours_per_slot_level_above_2"]==48
+    assert "scaling" not in e, "communication recipe carries duration upcast in explicit details, not unsupported scaling field"
 
     # 5. Arcane Lock: closed entry, consumed 25 gp, +10 DC, suppressions.
     s=rows["arcane_lock"]; e=effect_index(s)["arcane_lock_closed_entryway"]
