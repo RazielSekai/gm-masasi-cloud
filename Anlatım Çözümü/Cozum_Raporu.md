@@ -109,3 +109,16 @@ Her senaryoda aynı girdiyi ve mekanik sonucu kullanın. A/B sırasını rastgel
 ## GitHub kopyası hakkında
 
 Depo herkese açıktır. HTML kopyasından varsayılan Supabase URL ve yayınlanabilir anahtar çıkarıldı. Test için kendi bağlantı ayarlarını yerel olarak girin. Üretim anahtarlarını depoya eklemeyin. Prototip ayrı bir dosyadır ve mevcut uygulamaya bağlanmamıştır.
+
+
+## 24 Aralık 2026 ek notu — Gemini anlatıcı entegrasyonu
+
+Anlatı Yönetmeni V1'in yönetmenlik ilkeleri, bağımsız HTML prototipinden alınarak `NARRATIVE_DIRECTOR_V1_INSTRUCTION` adıyla `supabase/functions/gm-orchestrator/handler.ts` dosyasına taşındı. `PLAYER_NARRATOR_SYSTEM_INSTRUCTION` yalnızca oyuncuya dönük Gemini anlatıcı çağrısının sistem talimatı olarak kullanılır.
+
+Uyumluluk sınırları:
+- GM-özel NPC davranış planlayıcısı kendi `PRIVATE_NPC_PLANNER_INSTRUCTION` talimatını kullanmaya devam eder; Anlatı Yönetmeni V1 bu planlayıcıya eklenmez.
+- Planlayıcının doğrulanmış, gözlemlenebilir NPC davranış cue'ları anlatıcı girdisinde korunur. Ham şahsiyet profili, özel gündem ve öğrenilmiş özel facts anlatıcıya aktarılmaz.
+- Yönetmen yalnızca anlatım biçimini, sahne ritmini, diyalogları, oyuncu iradesini ve süreklilik denetimini yönlendirir. Zar/mekanik sonucu uyduramaz; güven, romantizm, kıskançlık, gerilim, zaman, hikâye kancası veya NPC bilgisi gibi kalıcı durumu hesaplayamaz ya da yazamaz.
+- Araç listesi ve salt-okunur Gateway sözleşmesi değişmedi; GM_UPDATE_V4 yazma aracı eklenmedi. Böylece Anlatı Yönetmeni V1, Hikâye Motoru'nun durum güncelleme sorumluluğunu devralmaz.
+
+Bu entegrasyon `feature/npc-personality-engine-v1` dalında PR #25 içindedir. Handler testleri, yönetmen talimatının anlatıcı çağrısında ve stateless araç döngüsünün devamında korunduğunu; özel NPC planlayıcısına verilmediğini denetler. Bu PR dalı henüz ana dala birleştirilmemiştir. İzole Supabase projesindeki daha önceki `gm-orchestrator` v7 dağıtımı bu yeni prompt değişikliğini içermez. Gerçek Gemini sağlayıcısı ile yeni sürüm oyun çağrısı, kalite artışı ve kör A/B testi henüz doğrulanmamıştır.
