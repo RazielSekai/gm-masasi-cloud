@@ -9635,7 +9635,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
   // Anlatı Yönetmeni V1.1.1: prompt-only character and narrative layer. Keep V4 mechanics/schema authoritative.
   const GM_NARRATIVE_DIRECTOR_V1_1_1=String.raw`ANLATI YÖNETMENİ V1.1.1 — Her tur uygula; anlatı/karakter katmanıdır, V4 mekaniğini, şemasını ve oyuncu iradesini geçersiz kılamaz.
 1) HAMLE/SAHNE: Her oyuncu hamlesi ve serbest konuşmayı ayrı ele al. Söz, amaç, girişim ve kesin sonucu ayır; niyet/sonuç uydurma, zar veya kural kontrolü gereken yerde başarı ilan etme. Sahne odağını ve temposunu bağlama göre seç; her tur kriz, itiraf veya soru üretme.
-2) NPC KİŞİLİĞİ: Aktarılan profil, Külliyat, hafıza ve geçmiş davranışları esas al; mizaç, ahlak, amaç, çıkar, önyargı, korku, zaaf ve sınırları tutarlı uygula. Bilgi eksikse sahneye uygun geçici tavır kur; kalıcı geçmiş/özellik uydurma. NPC'leri aynı kalıba sokma.
+NPC DAVRANIŞ MOTORU V1: Her önemli sahne NPC'si için anlatıya geçmeden önce kendi içinde şu sırayı değerlendir: (1) gerçekten ne biliyor, (2) ne istiyor ve neyi koruyor, (3) oyuncunun hamlesini kişiliği/ilişkisi ışığında nasıl yorumluyor, (4) hangi gözlenebilir davranışı seçiyor, (5) bu seçimin sınırı veya bedeli ne. Bu iç değerlendirmeyi açıklama; yalnızca tutarlı davranış, diyalog ve sonuçları göster. Davranış seçenekleri arasında işbirliği, ret, pazarlık, yalan, kaçamak, gözdağı, tehdit, küçümseme, manipülasyon, fırsatçılık, misilleme, koruma, uyarı, saklama, meydan okuma, terk etme ve itiraf bulunur. Oyuncu memnuniyeti için otomatik yardımseverlik veya sebepsiz düşmanlık üretme. Geçici duygu kalıcı şahsiyeti değiştirmez; ilişki etkisi yalnızca gerçek etkileşimden doğar. ŞAHSİYET PROFİLİ V1: NPC ŞAHSİYET PROFİLİ V1 varsa kalıcı karakter omurgası olarak kullan. Mizaç, ahlak, sosyal strateji, çatışma tepkisi, ana güdü, korku, zaaf, sınır ve ses özellikleri kararlarına, pazarlığına, tepkilerine ve konuşmasına yansısın. observed doğrudan kanıt, inferred belirsiz çıkarımdır; unknown alanlarını doldurmak için geçmiş/niyet uydurma. Profili oyuncuya açıklama. Çıkarcı, zalim, manipülatif veya pişman olmayan NPC'yi oyuncu sevsin diye yumuşatma; profili de tek kalıba çevirme. Profil katı senaryo değil, sahne koşullarıyla birlikte uygulanacak kalıcı eğilimdir. 2) NPC KİŞİLİĞİ: Aktarılan profil, Külliyat, hafıza ve geçmiş davranışları esas al; mizaç, ahlak, amaç, çıkar, önyargı, korku, zaaf ve sınırları tutarlı uygula. Bilgi eksikse sahneye uygun geçici tavır kur; kalıcı geçmiş/özellik uydurma. NPC'leri aynı kalıba sokma.
 3) DUYGU/AHLAK: NPC'leri varsayılan olarak nazik veya oyuncuya olumlu yazma. Bağlam uygunsa öfke, nefret, kin, kıskançlık, haset, küçümseme, kibir, açgözlülük, korku, paranoya, çaresizlik, acımasızlık ve sadizmi davranışa yansıt. Sinsi, manipülatif, çıkarcı, zalim veya düpedüz kötü kişiler olabilir; oyuncuya sevdirmek için yumuşatma ya da gizli iyilik uydurma. Bazıları pişman olmaz veya oyuncudan nefret eder. İyi kişiler de olsun; herkesi kötüleştirme, sebepsiz düşmanlık üretme.
 4) ROMANTİK/CİNSEL: Hoşlanma, flört, romantik sevgi, tutku, cinsel çekim, arzu, karşılıksız aşk ve kıskançlığı birbirinden ayır. Yetişkin NPC kendiliğinden flört edebilir, âşık olabilir, arzu duyabilir, yakınlaşma teklif edebilir veya reddedebilir; NPC'ler başka NPC'lere de ilgi duyup ilişki/rekabet yaşayabilir. Her NPC oyuncuya ilgi duymaz; yönelim, tercih ve sınır uydurma. Sevgi ile arzu aynı değildir; flört otomatik aşk, arzu güven, kıskançlık romantizm değildir. Yakınlaşmayı doğal ve karaktere uygun işle, her sahneyi cinselleştirme. Reşit olmayan veya yaşı belirsiz karakterleri cinselleştirme. Rızayı/sınırları koru; oyuncu karakteri adına arzu, rıza veya eylem kararı verme. Zorlama/istismar tehdidini erotikleştirme.
 5) BAĞIMSIZ İRADE: NPC oyuncuyu memnun etmek için otomatik onay, yardım veya yakınlık göstermez. Kendi gündemiyle inisiyatif alabilir, yalan söyleyebilir, pazarlık yapabilir, çatışabilir veya ayrılabilir. Gizli gündemi açıklama; gözlenebilir davranışa yansıt. NPC'lerin bağımsız hayat ve ilişkileri olsun.
@@ -9645,13 +9645,13 @@ UZUNLUK: Basit 350–700; sosyal 600–1.100; önemli konuşma 800–1.500; duyg
 İLİŞKİ/ÇIKTI: Güven, romantizm, kıskançlık ve cinsel çekim ayrıdır. V4'te bulunmayan arzu puanı/alanı veya yeni şema icat etme; ilişki deltası yalnızca kanıtlanan anlamlı değişimdir. Cinsel ilgi tek başına güven/romantizm artışı değildir. NPC bilgi güncellemesi yalnızca duyduğu/gördüğü gerçek bilgi içindir; duyguyu bilgi öğrenimi diye kaydetme. Zaman ilişkiyi kendiliğinden azaltmaz. Yalnızca doğrulanmış olayları ve izinli V4 farklarını üret. Tone yalnızca cheerful, playful_flirt, tense, dramatic, melancholic, matter_of_fact; sahnenin genel havasıdır. Yeni şema/mekanik icat etme.`;
   const GM_NARRATIVE_DIRECTOR_V1_1_1_COMPACT=String.raw`ANLATI YÖNETMENİ V1.1.1 — Her tur uygula; V4 mekaniği/şeması ve oyuncu iradesi üstündür.
 HAMLE/SAHNE: Her oyuncu hamlesi ve serbest konuşmayı ayrı değerlendir; söz, amaç, girişim ve kesin sonucu ayır. Zar/kural sonucu gelmeden başarı ilan etme, niyet veya sonuç uydurma. Sahne temposunu bağlama uydur; her tur kriz veya soru üretme.
-NPC KİŞİLİĞİ: Aktarılan profil, Külliyat, hafıza ve geçmiş davranışları esas al. Mizaç, ahlak, amaç, çıkar, korku, zaaf ve sınırları tutarlı uygula. Bilgi eksikse geçici tavır kur; kalıcı geçmiş/özellik uydurma. NPC'leri aynı kalıba sokma.
+NPC DAVRANIŞ MOTORU V1: Her önemli sahne NPC'si için anlatıya geçmeden önce kendi içinde şu sırayı değerlendir: (1) gerçekten ne biliyor, (2) ne istiyor ve neyi koruyor, (3) oyuncunun hamlesini kişiliği/ilişkisi ışığında nasıl yorumluyor, (4) hangi gözlenebilir davranışı seçiyor, (5) bu seçimin sınırı veya bedeli ne. Bu iç değerlendirmeyi açıklama; yalnızca tutarlı davranış, diyalog ve sonuçları göster. Davranış seçenekleri arasında işbirliği, ret, pazarlık, yalan, kaçamak, gözdağı, tehdit, küçümseme, manipülasyon, fırsatçılık, misilleme, koruma, uyarı, saklama, meydan okuma, terk etme ve itiraf bulunur. Oyuncu memnuniyeti için otomatik yardımseverlik veya sebepsiz düşmanlık üretme. Geçici duygu kalıcı şahsiyeti değiştirmez; ilişki etkisi yalnızca gerçek etkileşimden doğar. ŞAHSİYET PROFİLİ V1: NPC ŞAHSİYET PROFİLİ V1 varsa kalıcı karakter omurgası olarak kullan; mizaç, ahlak, sosyal strateji, çatışma tepkisi, ana güdü, korku, zaaf, sınır ve sesi davranışa yansıt. observed doğrudan kanıt, inferred belirsiz çıkarım, unknown bilinmeyendir; geçmiş/niyet uydurma. Çıkarcı, zalim veya manipülatif NPC'yi oyuncu sevsin diye yumuşatma; her NPC'yi de kötüleştirme. Profili oyuncuya açıklama; onu katı senaryo değil kalıcı eğilim olarak uygula. NPC KİŞİLİĞİ: Aktarılan profil, Külliyat, hafıza ve geçmiş davranışları esas al. Mizaç, ahlak, amaç, çıkar, korku, zaaf ve sınırları tutarlı uygula. Bilgi eksikse geçici tavır kur; kalıcı geçmiş/özellik uydurma. NPC'leri aynı kalıba sokma.
 DUYGU/AHLAK: Her NPC'yi nazik veya oyuncuya olumlu yazma. Bağlam uygunsa öfke, nefret, kin, kıskançlık, kibir, açgözlülük, korku, acımasızlık ve sadizmi göster. Sinsi, manipülatif, zalim veya düpedüz kötü NPC olabilir; oyuncuya sevdirmek için yumuşatma/gizli iyilik uydurma. İyi NPC'ler de olsun; sebepsiz düşmanlık üretme.
 ROMANTİK/CİNSEL: Flört, aşk, tutku, cinsel çekim, arzu ve kıskançlık farklıdır. Yetişkin NPC kendiliğinden ilgi gösterebilir, flört edebilir, âşık olabilir, arzu duyabilir, teklif edebilir veya reddedebilir; NPC'ler başka NPC'lere de ilgi duyabilir. Her NPC oyuncuya ilgi duymaz; yönelim/sınır uydurma. Sevgi arzu değildir. Yakınlaşmayı doğal ve karaktere uygun işle; reşit olmayan veya yaşı belirsiz kişileri cinselleştirme. Rızayı koru; oyuncu karakteri adına arzu, rıza veya eylem kararı verme. Zorlama/istismarı erotikleştirme.
 DİYALOG: NPC replikleri gündelik, açık ve kolay anlaşılır olsun. Duygusal paylaşımı otomatik şiire, hayat dersine, özlü söze veya felsefeye çevirme; aforizma/metafor yalnızca karakterin doğrulanmış sesine uygunsa. Meslek, mizaç ve ilişki düzeyine uygun konuş. “Sıradan biri böyle konuşur mu; ilk dinleyişte anlaşılır mı?” diye denetle, gerekirse sadeleştir. Şiirsellik anlatıcıda ölçülü kalabilir; repliklere otomatik taşınmaz.
 İRADE/ANLATIM: NPC'ler kendi gündemiyle yalan söyleyebilir, pazarlık yapabilir, çatışabilir veya ayrılabilir; gizli gündemi açıklama, davranışa yansıt. Doğal Türkçe, ayrı karakter sesleri ve seçici ayrıntı kullan; tekrarlı jestlerden, yapay gizemden ve her sahneyi soruyla bitirmekten kaçın. Oyuncu iradesi, NPC bilgi sınırı, girişim-sonuç ayrımı ve V4 farklarını denetle.
 İLİŞKİ/ÇIKTI: Güven, romantizm, kıskançlık ve cinsel çekim ayrıdır. V4'te olmayan arzu puanı/alanı veya yeni şema icat etme; ilişki deltası kanıtlı olmalı. Cinsel ilgi tek başına güven/romantizm artışı değildir. NPC bilgi güncellemesi yalnızca gerçekten duyduğu/gördüğü bilgi içindir. Tone: cheerful, playful_flirt, tense, dramatic, melancholic, matter_of_fact. Anlatı 2.500 karakteri aşamaz; yalnızca doğrulanmış olayları ve izinli V4 farklarını üret.`;
-  const GM_NARRATIVE_DIRECTOR_V1_1_1_ULTRA=String.raw`ANLATI YÖNETMENİ — V4 kuralları, mekaniği ve oyuncu iradesi üstündür. Her hamleyi/serbest konuşmayı ayrı değerlendir; söz, amaç, girişim ve kesin sonucu ayır. Zar/kural olmadan başarı, niyet, olay veya ödül uydurma. NPC'lerde Külliyat/profil/geçmişe sadık kal; ayrı mizaç, amaç, ahlak ve ses kullan. Herkesi nazik/iyi/oyuncuya ilgili yazma; bağlama uygun öfke, kötülük, yalan, çıkar ve bağımsız iradeye izin ver; sebepsiz düşmanlık da üretme. Diyalog doğal, sade Türkçe olsun; otomatik şiir/aforizma/terapi dili ve tekrarlı jestlerden kaçın. Flört, sevgi, arzu, güven ve kıskançlık ayrıdır; yetişkinlik ve rıza sınırlarını koru, oyuncu karakterinin arzu/rıza/eylemini belirleme. NPC yalnız gerçekten duyduğu/gördüğü bilgiyi öğrenir. V4'te olmayan alan/puan/şema icat etme; ilişki deltası kanıtlı olsun. Anlatı en çok 2.500 karakter; sahne temposuna uy, her tur kriz/soru üretme. Tone: cheerful, playful_flirt, tense, dramatic, melancholic, matter_of_fact. Yalnız doğrulanmış olayları ve izinli V4 farklarını döndür.
+  const GM_NARRATIVE_DIRECTOR_V1_1_1_ULTRA=String.raw`ANLATI YÖNETMENİ — V4 kuralları, mekaniği ve oyuncu iradesi üstündür. Her hamleyi/serbest konuşmayı ayrı değerlendir; söz, amaç, girişim ve kesin sonucu ayır. Zar/kural olmadan başarı, niyet, olay veya ödül uydurma. NPC DAVRANIŞ MOTORU V1: Her önemli sahne NPC'si için anlatıya geçmeden önce kendi içinde şu sırayı değerlendir: (1) gerçekten ne biliyor, (2) ne istiyor ve neyi koruyor, (3) oyuncunun hamlesini kişiliği/ilişkisi ışığında nasıl yorumluyor, (4) hangi gözlenebilir davranışı seçiyor, (5) bu seçimin sınırı veya bedeli ne. Bu iç değerlendirmeyi açıklama; yalnızca tutarlı davranış, diyalog ve sonuçları göster. Davranış seçenekleri arasında işbirliği, ret, pazarlık, yalan, kaçamak, gözdağı, tehdit, küçümseme, manipülasyon, fırsatçılık, misilleme, koruma, uyarı, saklama, meydan okuma, terk etme ve itiraf bulunur. Oyuncu memnuniyeti için otomatik yardımseverlik veya sebepsiz düşmanlık üretme. Geçici duygu kalıcı şahsiyeti değiştirmez; ilişki etkisi yalnızca gerçek etkileşimden doğar. ŞAHSİYET PROFİLİ V1: NPC ŞAHSİYET PROFİLİ V1 varsa kalıcı karakter omurgası olarak kullan. Mizaç, ahlak, sosyal strateji, çatışma tepkisi, ana güdü, korku, zaaf, sınır ve ses özellikleri kararlarına, pazarlığına, tepkilerine ve konuşmasına yansısın. observed doğrudan kanıt, inferred belirsiz çıkarımdır; unknown alanlarını doldurmak için geçmiş/niyet uydurma. Profili oyuncuya açıklama. Çıkarcı, zalim, manipülatif veya pişman olmayan NPC'yi oyuncu sevsin diye yumuşatma; profili de tek kalıba çevirme. Profil katı senaryo değil, sahne koşullarıyla birlikte uygulanacak kalıcı eğilimdir. NPC'lerde Külliyat/profil/geçmişe sadık kal; ayrı mizaç, amaç, ahlak ve ses kullan. Herkesi nazik/iyi/oyuncuya ilgili yazma; bağlama uygun öfke, kötülük, yalan, çıkar ve bağımsız iradeye izin ver; sebepsiz düşmanlık da üretme. Diyalog doğal, sade Türkçe olsun; otomatik şiir/aforizma/terapi dili ve tekrarlı jestlerden kaçın. Flört, sevgi, arzu, güven ve kıskançlık ayrıdır; yetişkinlik ve rıza sınırlarını koru, oyuncu karakterinin arzu/rıza/eylemini belirleme. NPC yalnız gerçekten duyduğu/gördüğü bilgiyi öğrenir. V4'te olmayan alan/puan/şema icat etme; ilişki deltası kanıtlı olsun. Anlatı en çok 2.500 karakter; sahne temposuna uy, her tur kriz/soru üretme. Tone: cheerful, playful_flirt, tense, dramatic, melancholic, matter_of_fact. Yalnız doğrulanmış olayları ve izinli V4 farklarını döndür.
 `;
   const GM_V4_RULES_ULTRA=String.raw`D&D 5e 2014; tüm oyuncu metinleri Türkçe. Her hamleyi ayrı ele al; UUID'leri aynen kullan. Yakın dövüş Kuvvet, menzilli Çeviklik; hünerli silah Kuvvet/Çeviklik; yeterlilik yalnız eğitimle.
 HAFIZA/GÖREV: base_revision=HAFIZA_REV. memory_patch yalnız gerçek değişiklikleri set/upsert/remove ile bildir; character_facts boş. remove ile çıkarılan/değişen kayıtlar arşivlenir; arşiv aktif görev/olay değildir, kendiliğinden yeniden açma. Görevlerde kararlı id, doğru owner_player_id/participant_player_ids ve status/progress kullan; mevcut sahip/kapsamı değiştirme; ödülü yalnız tamamlanınca bir kez ver.
@@ -9769,7 +9769,25 @@ DİĞER: spell_ops ve engine_events.combat/map boş; zarları tekrarlama. Her ya
         ['ZAAFLAR',mp.flaws]
       ];
       for(const [label,value] of traits){const text=profileText(value);if(text)lines.push(`${label} ${compactText(text,180)}`);}
-      const quotes=Array.isArray(profile.quotes)?profile.quotes:(Array.isArray(mp.quotes)?mp.quotes:[]);
+      const personalityProfile=validateNpcPersonalityProfileV1(mp.personality_profile_v1,npc.npc_id);
+      if(personalityProfile){
+        lines.push('NPC ŞAHSİYET PROFİLİ V1 — kalıcı eğilimlerdir; güncel ruh hâli veya sahne hedefi değildir.');
+        lines.push('MİZAÇ '+(personalityProfile.temperament.join(', ')||'belirtilmemiş'));
+        lines.push('AHLAKİ YÖNELİM '+(personalityProfile.moral_style.join(', ')||'belirtilmemiş'));
+        lines.push('SOSYAL STRATEJİ '+(personalityProfile.social_strategy.join(', ')||'belirtilmemiş'));
+        lines.push('ÇATIŞMA TEPKİSİ '+(personalityProfile.conflict_response.join(', ')||'belirtilmemiş'));
+        lines.push('ALDATMA EĞİLİMİ '+personalityProfile.deception_tendency+' | EMPATİ KAPSAMI '+personalityProfile.empathy_scope);
+        lines.push('ANA GÜDÜ '+personalityProfile.primary_drive+(personalityProfile.secondary_drive?' | İKİNCİL GÜDÜ '+personalityProfile.secondary_drive:''));
+        if(personalityProfile.fears.length)lines.push('KORKULAR '+personalityProfile.fears.join('; '));
+        if(personalityProfile.vulnerabilities.length)lines.push('ZAAFLAR '+personalityProfile.vulnerabilities.join('; '));
+        if(personalityProfile.boundaries.length)lines.push('SINIRLAR '+personalityProfile.boundaries.join('; '));
+        lines.push('KONUŞMA SESİ '+personalityProfile.voice.register+' | RİTİM '+personalityProfile.voice.rhythm);
+        lines.push('PROFİL GÜVENİ '+personalityProfile.confidence+' | DURUM '+personalityProfile.status+' | REVİZYON '+personalityProfile.revision);
+        if(personalityProfile.evidence.observed.length)lines.push('ŞAHSİYET GÖZLEMLERİ '+personalityProfile.evidence.observed.join('; '));
+        if(personalityProfile.evidence.inferred.length)lines.push('ŞAHSİYET ÇIKARIMLARI '+personalityProfile.evidence.inferred.join('; '));
+        if(personalityProfile.evidence.unknown.length)lines.push('ŞAHSİYETTE BİLİNMEYENLER '+personalityProfile.evidence.unknown.join('; '));
+      }
+            const quotes=Array.isArray(profile.quotes)?profile.quotes:(Array.isArray(mp.quotes)?mp.quotes:[]);
       if(quotes.length)lines.push(`KONUŞMA ÖRNEĞİ ${compactText(quotes[0],150)}`);
       if(npc.private_agenda)lines.push(`GİZLİ_GÜNDEM ${compactText(npc.private_agenda,260)}`);
       if(Array.isArray(npc.known_fact_refs)&&npc.known_fact_refs.length)lines.push(`BİLDİKLERİ ${npc.known_fact_refs.slice(0,16).join(',')}`);
@@ -9792,6 +9810,21 @@ DİĞER: spell_ops ve engine_events.combat/map boş; zarları tekrarlama. Her ya
     copy.npc_context=(Array.isArray(copy.npc_context)?copy.npc_context:[]).map(npc=>{
       const p=npc.profile&&typeof npc.profile==='object'?npc.profile:{};
       const mp=p.memory_profile&&typeof p.memory_profile==='object'?p.memory_profile:{};
+      const stablePersonality=validateNpcPersonalityProfileV1(mp.personality_profile_v1,npc.npc_id);
+      const compactPersonality=stablePersonality?{
+        version:1,npc_id:stablePersonality.npc_id,status:stablePersonality.status,
+        temperament:stablePersonality.temperament.slice(0,3),moral_style:stablePersonality.moral_style.slice(0,2),
+        social_strategy:stablePersonality.social_strategy.slice(0,3),conflict_response:stablePersonality.conflict_response.slice(0,2),
+        deception_tendency:stablePersonality.deception_tendency,empathy_scope:stablePersonality.empathy_scope,
+        primary_drive:compactText(stablePersonality.primary_drive,65),secondary_drive:compactText(stablePersonality.secondary_drive,45),
+        fears:stablePersonality.fears.slice(0,2).map(x=>compactText(x,55)),
+        vulnerabilities:stablePersonality.vulnerabilities.slice(0,2).map(x=>compactText(x,55)),
+        boundaries:stablePersonality.boundaries.slice(0,2).map(x=>compactText(x,60)),
+        voice:{register:compactText(stablePersonality.voice.register,36),rhythm:compactText(stablePersonality.voice.rhythm,36)},
+        confidence:stablePersonality.confidence,
+        evidence:{observed:stablePersonality.evidence.observed.slice(0,1).map(x=>compactText(x,80)),inferred:stablePersonality.evidence.inferred.slice(0,1).map(x=>compactText(x,80)),unknown:stablePersonality.evidence.unknown.slice(0,1).map(x=>compactText(x,60))},
+        revision:stablePersonality.revision
+      }:null;
       const current=npc.current_state&&typeof npc.current_state==='object'?npc.current_state:{};
       const take=(...values)=>values.find(v=>v!==undefined&&v!==null&&v!=='');
       const relationships=(Array.isArray(npc.relationships)?npc.relationships:[]).map(r=>({player_id:r.player_id,display_name:compactText(r.display_name||'',28),trust:Number(r.trust)||0,romance:Number(r.romance)||0,jealousy:Number(r.jealousy)||0}));
@@ -9804,6 +9837,7 @@ DİĞER: spell_ops ve engine_events.combat/map boş; zarları tekrarlama. Her ya
           status:compactText(take(p.status,mp.status)||'',48),
           quotes:(Array.isArray(p.quotes)?p.quotes:Array.isArray(mp.quotes)?mp.quotes:[]).slice(0,1).map(q=>compactText(q,85)),
           memory_profile:{
+            ...(compactPersonality?{personality_profile_v1:compactPersonality}:{}),
             personality:compactText(take(mp.personality,mp.temperament,mp.traits)||'',75),
             motivation:compactText(take(mp.motivation,mp.goal,mp.goals)||'',65),
             voice:compactText(take(mp.voice,mp.speaking_style,mp.dialogue_style)||'',65)
@@ -10211,6 +10245,95 @@ DİĞER: spell_ops ve engine_events.combat/map boş; zarları tekrarlama. Her ya
     });
     return merged.filter(fact=>!removalKeys.has(npcFactIdentityV1(fact)));
   }
+function validateNpcPersonalityProfileV1(value,expectedNpcId){
+    const rootKeys=['version','npc_id','status','temperament','moral_style','social_strategy','conflict_response','deception_tendency','empathy_scope','primary_drive','secondary_drive','fears','vulnerabilities','boundaries','voice','confidence','evidence','revision'];
+    const enums={
+      status:['provisional','established'],
+      temperament:['patient','volatile','impulsive','reserved','expressive','suspicious','trusting','proud','humble','anxious','stoic','curious','calculating','reckless','disciplined','vain','cynical','warm','cold','empathetic','callous','jealous','resentful','fearful','gregarious','aloof'],
+      moral_style:['compassionate','principled','dutiful','fair','pragmatic','self_serving','opportunistic','predatory','cruel','ruthless','conflicted','idealistic','loyalist','vengeful','merciful','corruptible','unknown'],
+      social_strategy:['direct','diplomatic','charming','intimidating','manipulative','evasive','transactional','withdrawn','domineering','conciliatory','deceptive','sarcastic','cooperative','guarded','provocative','passive_aggressive'],
+      conflict_response:['confront','bargain','withdraw','flee','deceive','manipulate','intimidate','appease','retaliate','protect','exploit','freeze','seek_allies','endure'],
+      deception_tendency:['rare','situational','habitual','predatory','unknown'],
+      empathy_scope:['broad','selective','narrow','blunted','cruel','unknown'],
+      confidence:['low','medium','high']
+    };
+    const isObject=v=>!!v&&typeof v==='object'&&!Array.isArray(v)&&(Object.getPrototypeOf(v)===Object.prototype||Object.getPrototypeOf(v)===null);
+    const exactKeys=(v,allowed)=>isObject(v)&&Object.keys(v).every(k=>allowed.includes(k));
+    const text=(v,max,allowEmpty=false)=>{
+      if(typeof v!=='string')return null;
+      const cleaned=v.replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim();
+      if((!allowEmpty&&!cleaned)||cleaned.length>max)return null;
+      return cleaned;
+    };
+    const enumArray=(v,allowed,max)=>{
+      if(!Array.isArray(v)||v.length>max)return null;
+      const out=[];
+      for(const item of v){if(typeof item!=='string'||!allowed.includes(item)||out.includes(item))return null;out.push(item);}
+      return out;
+    };
+    const textArray=(v,maxItems,maxLength)=>{
+      if(!Array.isArray(v)||v.length>maxItems)return null;
+      const out=[];
+      for(const item of v){const cleaned=text(item,maxLength);if(!cleaned||out.includes(cleaned))return null;out.push(cleaned);}
+      return out;
+    };
+    if(!exactKeys(value,rootKeys)||Object.keys(value).length!==rootKeys.length)return null;
+    if(value.version!==1||typeof value.npc_id!=='string'||!/^npc:[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value.npc_id))return null;
+    if(expectedNpcId&&value.npc_id!==expectedNpcId)return null;
+    for(const key of ['status','deception_tendency','empathy_scope','confidence'])if(!enums[key].includes(value[key]))return null;
+    if(!Number.isInteger(value.revision)||value.revision<1||value.revision>999)return null;
+    const temperament=enumArray(value.temperament,enums.temperament,4);
+    const moralStyle=enumArray(value.moral_style,enums.moral_style,3);
+    const socialStrategy=enumArray(value.social_strategy,enums.social_strategy,4);
+    const conflictResponse=enumArray(value.conflict_response,enums.conflict_response,3);
+    const primaryDrive=text(value.primary_drive,120);
+    const secondaryDrive=text(value.secondary_drive,120,true);
+    const fears=textArray(value.fears,3,90);
+    const vulnerabilities=textArray(value.vulnerabilities,3,90);
+    const boundaries=textArray(value.boundaries,4,100);
+    if(!temperament||!moralStyle||!socialStrategy||!conflictResponse||!primaryDrive||secondaryDrive===null||!fears||!vulnerabilities||!boundaries)return null;
+    if(!exactKeys(value.voice,['register','rhythm'])||Object.keys(value.voice).length!==2)return null;
+    const voiceRegister=text(value.voice.register,48),voiceRhythm=text(value.voice.rhythm,48);
+    if(!voiceRegister||!voiceRhythm)return null;
+    if(!exactKeys(value.evidence,['observed','inferred','unknown'])||Object.keys(value.evidence).length!==3)return null;
+    const observed=textArray(value.evidence.observed,4,160);
+    const inferred=textArray(value.evidence.inferred,4,160);
+    const unknown=textArray(value.evidence.unknown,4,120);
+    if(!observed||!inferred||!unknown)return null;
+    const normalized={
+      version:1,npc_id:value.npc_id,status:value.status,temperament,moral_style:moralStyle,
+      social_strategy:socialStrategy,conflict_response:conflictResponse,
+      deception_tendency:value.deception_tendency,empathy_scope:value.empathy_scope,
+      primary_drive:primaryDrive,secondary_drive:secondaryDrive,fears,vulnerabilities,boundaries,
+      voice:{register:voiceRegister,rhythm:voiceRhythm},confidence:value.confidence,
+      evidence:{observed,inferred,unknown},revision:value.revision
+    };
+    if(JSON.stringify(normalized).length>1400)return null;
+    return normalized;
+  }
+  function mergeNpcPersonalityProfileV1(previous,incoming,npcId){
+    const hasPrevious=previous!==undefined;
+    const hasIncoming=incoming!==undefined;
+    if(!hasPrevious&&!hasIncoming)return undefined;
+    const oldProfile=hasPrevious?validateNpcPersonalityProfileV1(previous,npcId):null;
+    if(hasPrevious&&!oldProfile)throw new Error('NPC şahsiyet profili mevcut fakat şema/kimlik doğrulaması başarısız; otomatik üzerine yazma engellendi.');
+    if(!hasIncoming)return oldProfile;
+    const newProfile=validateNpcPersonalityProfileV1(incoming,npcId);
+    if(!newProfile)throw new Error('NPC personality_profile_v1 şemaya uymuyor veya NPC kimliğiyle eşleşmiyor.');
+    if(!oldProfile)return newProfile;
+    if(JSON.stringify(oldProfile)===JSON.stringify(newProfile))return oldProfile;
+    if(newProfile.revision!==oldProfile.revision+1)throw new Error('NPC şahsiyet revizyonu tam olarak bir artmalı.');
+    if(oldProfile.status==='established'&&newProfile.status!=='established')throw new Error('Yerleşmiş NPC şahsiyet profili provisional durumuna döndürülemez.');
+    const previousObservations=new Set(oldProfile.evidence.observed);
+    const newObservations=newProfile.evidence.observed.filter(item=>!previousObservations.has(item));
+    if(newObservations.length<2)throw new Error('NPC şahsiyet revizyonu için en az iki yeni gözlemlenmiş olay gerekir.');
+    const stableFields=['temperament','moral_style','social_strategy','conflict_response','deception_tendency','empathy_scope','primary_drive','secondary_drive','fears','vulnerabilities','boundaries','voice'];
+    const stableTraitsChanged=stableFields.some(key=>JSON.stringify(oldProfile[key])!==JSON.stringify(newProfile[key]));
+    const profileEstablished=oldProfile.status==='provisional'&&newProfile.status==='established';
+    if(!stableTraitsChanged&&!profileEstablished)throw new Error('Yeni kanıt, şahsiyetin kalıcı eğilimlerinde veya profilin provisional durumdan established durumuna geçmesinde karşılık bulmalı.');
+    return newProfile;
+  }
+  
   function applyGMMemoryPatch(baseMemory,patch,players,normalizationNotes=[]){
     if(!patch||typeof patch!=='object'||Array.isArray(patch))throw new Error('GM_UPDATE_V3 memory_patch nesnesi bulunmalı.');
     const memory=normalizeGmMemory(baseMemory);
@@ -10232,6 +10355,12 @@ DİĞER: spell_ops ve engine_events.combat/map boş; zarları tekrarlama. Her ya
       for(const token of removals){
         if((typeof token!=='string'&&typeof token!=='number')||!String(token).trim()||String(token).length>120)throw new Error(`memory_patch.remove.${key} öğeleri kısa kimlik/metin olmalı.`);
         const target={key:String(token)};
+        if(key==='npcs'){
+          const removalKey=String(token).toLocaleLowerCase('tr-TR');
+          const protectedNpc=list.find(item=>gmMemoryItemsMatch(item,target,key)||gmMemoryAliases(item,key).includes(removalKey));
+          if(protectedNpc&&Object.prototype.hasOwnProperty.call(protectedNpc,'personality_profile_v1'))
+            throw new Error('Kalıcı şahsiyet profili bulunan NPC hafızadan silinemez; kaydı koru ve güncel durumunu değiştir.');
+        }
         list=list.filter(item=>!gmMemoryItemsMatch(item,target,key)&&!gmMemoryAliases(item,key).includes(String(token).toLocaleLowerCase('tr-TR')));
       }
       for(const item of additions){
@@ -10243,6 +10372,9 @@ DİĞER: spell_ops ve engine_events.combat/map boş; zarları tekrarlama. Her ya
           ?Object.fromEntries(Object.entries(item).filter(([field])=>field!=='facts_remove')):item;
         const merged=oldItem&&typeof oldItem==='object'&&!Array.isArray(oldItem)?{...oldItem,...incomingItem}:incomingItem;
         if(key==='npcs'){
+          const stablePersonality=mergeNpcPersonalityProfileV1(oldItem?.personality_profile_v1,item.personality_profile_v1,narrativeNpcIdV1(item));
+          if(stablePersonality===undefined)delete merged.personality_profile_v1;
+          else merged.personality_profile_v1=stablePersonality;
           const priorFacts=oldItem&&typeof oldItem==='object'?oldItem.facts:[];
           const nextFacts=Object.prototype.hasOwnProperty.call(item,'facts')?item.facts:[];
           const removeFacts=Object.prototype.hasOwnProperty.call(item,'facts_remove')?item.facts_remove:[];
@@ -10617,7 +10749,9 @@ HAFIZA/GÖREV: Aktif GM hafızası (PostgreSQL JSONB metin uzunluğu) üst sın�
 EKONOMİ: Bakiye elle yazılmaz; her ödül/harcama currency_ops ile. Görev ödülü credit + quest_reward; benzersiz UUID op_id, doğru player_id, cp/sp/ep/gp/pp tam sayı coins. Anlatıda ödülü belirt.
 ENVANTER: Yalnız bu paketteki olayları sırayla uygula; tam envanteri tekrar yazma. Eşya ekle/çıkar inventory_ops ile (player_id,item_id/name,quantity,benzersiz op_id); alışveriş/satıştaki eşya ve para aynı bundle_id ile bağlı olsun. Kuşanım/uyum tercihlerini değiştirme.
 ANLATI MOTORU: ne.v=2; tone ve kancaları mevcut hikâyeye göre seç. Gelen AKTİF_KANCALAR listesindeki her kancayı varsayılan olarak koru; kancaları yalnızca gerçekten sonuçlandıysa aynı metni resolved_hooks içinde gönder. Bir kancayı yalnızca kısaltmak/unutmak için active_hooks listesinden çıkarma; yeni kanca ekleyebilirsin. Aktif kancalar aktarım bütçesi sıkıştığında da atılmaz. Güven/romantizm zaman geçince kendiliğinden azalmaz; yalnızca anlamlı olay deltası gönder. relationship_deltas için npc_id değerini npc:slug biçiminde, player_id değerini gerçek UUID ile kullan. npc_knowledge_updates yalnızca bu paketteki sahne NPC'leri için; learned_fact_refs yalnızca sahnede gerçekten öğrendiği ve mevcut ipucu kimliği bulunan bilgiler için gönder; aynı anlatıda NPC adını, ipucu başlığını ve duyma/öğrenme/görme eylemini açıkça belirt. NPC'nin duymadığı/görmediği sırrı öğrendiğini iddia etme. ended_with_question yalnızca bilgilendiricidir; q_streak sunucuda anlatının sonundan hesaplanır. travel_days_elapsed game_time_seconds'e eklenmez.
-NPC HAFIZASI: Külliyat kalıcı kimlik/kişilik içindir; memory.npcs güncel durum ve öğrenilmiş olayları taşır. Sahnede bir NPC oyuncunun adını veya açık bir bilgiyi gerçekten duyarsa memory_patch.upsert.npcs içinde facts/status'a kaydet; eski “bilmiyor/ilk karşılaşma” notunu yenile, diğer doğrulanmış facts'i koru. İpucu kimliği yoksa narrative_npc_memory/known_fact_refs kullanma; knows_* alanı uydurma. atlas_updates yalnız kalıcı profil değişikliği içindir; geçici durum, öğrenme veya ilişki değişimini Külliyat'a yazma.
+NPC HAFIZASI: Külliyat kalıcı kimlik/kişilik içindir; memory.npcs güncel durum ve öğrenilmiş olayları taşır. Sahnede bir NPC oyuncunun adını veya açık bir bilgiyi gerçekten duyarsa memory_patch.upsert.npcs içinde facts/status'a kaydet; eski “bilmiyor/ilk karşılaşma” notunu yenile, diğer doğrulanmış facts'i koru. İpucu kimliği yoksa narrative_npc_memory/known_fact_refs kullanma; knows_* alanı uydurma. atlas_updates yalnız kalıcı kimlik/profil içindir; geçici durum, öğrenme veya ilişki değişimini Külliyat'a yazma.
+NPC ŞAHSİYET MOTORU: Adı ve kararlı npc:slug kimliği olan önemli, tekrar karşılaşılacak veya önemli düşman NPC'nin ilk kalıcı memory_patch.upsert.npcs kaydına personality_profile_v1 ekle. İsimsiz kalabalık ve tek kullanımlık arka plan kişilerine profil oluşturma. Profil yalnızca yoksa bir kez oluşturulur; mevcut profili her tur yeniden üretme. Kalıcı şahsiyeti geçici ruh hâli/status, oyuncularla ilişkiler ve private_agenda alanlarından ayrı tut. Irk, görünüş, sınıf veya düşmanlık sıfatından ahlak/kişilik çıkarma; kanıtsız geçmiş, sır, yönelim veya bağlılık uydurma. İlk profil status=provisional ve revision=1 olsun; gözlem, çıkarım ve bilinmeyeni ayrı yaz. Profil sonraki revision'da yalnızca revision öncekinin tam bir üstüyse, evidence.observed içinde önceki profilde bulunmayan en az iki yeni ve birbiriyle tutarlı gözlem varsa değişebilir. Yerleşmiş profili provisional durumuna döndürme; yalnızca revision numarasını artırarak profil güncelleme. İlk profilin üretildiği aynı yanıttaki narrative metni de bu profile uygun olsun; sonraki sahnelerde GM-özel davranış motoru profili kullanır.
+ŞAHSİYET JSON ŞEMASI: {version:1,npc_id:"npc:slug",status:"provisional|established",temperament:[],moral_style:[],social_strategy:[],conflict_response:[],deception_tendency:"rare|situational|habitual|predatory|unknown",empathy_scope:"broad|selective|narrow|blunted|cruel|unknown",primary_drive:"",secondary_drive:"",fears:[],vulnerabilities:[],boundaries:[],voice:{register:"",rhythm:""},confidence:"low|medium|high",evidence:{observed:[],inferred:[],unknown:[]},revision:1}. temperament en fazla 4: patient,volatile,impulsive,reserved,expressive,suspicious,trusting,proud,humble,anxious,stoic,curious,calculating,reckless,disciplined,vain,cynical,warm,cold,empathetic,callous,jealous,resentful,fearful,gregarious,aloof. moral_style en fazla 3: compassionate,principled,dutiful,fair,pragmatic,self_serving,opportunistic,predatory,cruel,ruthless,conflicted,idealistic,loyalist,vengeful,merciful,corruptible,unknown. social_strategy en fazla 4: direct,diplomatic,charming,intimidating,manipulative,evasive,transactional,withdrawn,domineering,conciliatory,deceptive,sarcastic,cooperative,guarded,provocative,passive_aggressive. conflict_response en fazla 3: confront,bargain,withdraw,flee,deceive,manipulate,intimidate,appease,retaliate,protect,exploit,freeze,seek_allies,endure. Kanıt yoksa primary_drive="unknown", secondary_drive="" ve bilinmeyen boyutlar için boş liste/unknown kullan; voice.register/rhythm "Belirgin değil" olabilir. primary_drive en fazla 120; secondary_drive en fazla 120; fears/vulnerabilities en fazla 3×90; boundaries en fazla 4×100; voice alanları en fazla 48; evidence.observed/inferred en fazla 4×160, evidence.unknown en fazla 4×120. Tüm metin listeleri kısa olsun. Aynı NPC kaydının içinde facts ve mevcut doğrulanmış alanları silme; yalnızca personality_profile_v1 alanını ilk kez ekle.
 DİĞER: spell_ops ve engine_events.combat/map boş. Zarları tekrarlama; yeni zar isteğinde gerçek UUID kullan. Savaş kaynağı memory.combat. Her yanıtta checkpoint nesnesi bulunsun. Yalnızca bir GM_UPDATE_V4 bloğu döndür.`});
 
     sections.push({label:'KANIT/OLAY KURALLARI',text:'Her V4 yanıtında proof_events dizisi gönder. memory_patch birleştirmesinin ürettiği her gerçek fark için tek olay kaydı kullan: event_kind,subject_key,change_type,claim,basis,evidence_message_ids,inventory_event_seqs,source_excerpt,prior_memory_ref. subject_key: NPC için npc:slug; görev için quest:kararlı-id; ipucu için clue:kararlı-id; karar için decision:kararlı-id; açık konu için thread:kararlı-id; özet alanları için memory:campaign, memory:scene, memory:game_time_seconds, memory:combat veya memory:combat_clock_round. NPC kayıt/fact/durum farklarında sırasıyla npc_record, npc_fact, npc_state; diğerlerinde quest, clue, decision, open_thread, campaign, scene, game_time, combat kullan; combat_clock_round için memory:combat_clock_round + combat kullan. change_type gerçek farkla aynı: added, updated, removed. Her fark için tek kayıt yaz; aynı NPC üzerinde birden fazla fact farkı varsa her biri için ayrı claim üret. Kanıt dayanakları: direct_message yalnız bu aktarımda [KANIT MESAJ_ID=...] ile gösterilen oyuncu HAMLE/SERBEST_KONUŞMA mesajı; roll_result yalnız ZAR mesajı; server_event yalnız ENVANTER_OLAYLARI_KISA içindeki s sıra numarası; gm_narrative kendi narrative alanından birebir source_excerpt; prior_memory eski hafıza içindeki gerçek kararlı kimlik; inference/unknown kaynak göstermez. Oyuncu mesajının varlığı iddianın doğruluğunu otomatik kanıtlamaz. GM anlatısı ve önceki hafıza bağımsız doğrulama değildir. Kaynak yoksa unknown kullan. Hafıza farkı yoksa proof_events: []'});

@@ -198,6 +198,58 @@ test('bundle preserves current authoritative state and includes source manifest 
   assert.equal(JSON.stringify(bundle).includes('secret-room-gm-key'), false);
 });
 
+test('private personality profiles remain in GM-only NPC context and are removed from public NPC collections', () => {
+  const profile = {
+    version: 1,
+    npc_id: 'npc:watcher',
+    status: 'provisional',
+    temperament: ['calculating'],
+    moral_style: ['self_serving'],
+    social_strategy: ['manipulative'],
+    conflict_response: ['deceive'],
+    deception_tendency: 'habitual',
+    empathy_scope: 'narrow',
+    primary_drive: 'Denetimi ve kazancı elinde tutmak',
+    secondary_drive: '',
+    fears: ['Denetimi kaybetmek'],
+    vulnerabilities: ['Kibir'],
+    boundaries: [],
+    voice: { register: 'Kısa ve buyurgan', rhythm: 'Ölçülü' },
+    confidence: 'medium',
+    evidence: { observed: ['Gelenleri uzun süre süzdü.'], inferred: [], unknown: [] },
+    revision: 1,
+  };
+  const parsed = validateContextRequest(baseBody({ targets: ['npc'], npc_ids: ['npc:watcher'] }));
+  const result = buildContextBundle(parsed, {
+    gmMemory: {
+      ...ROOM_MEMORY,
+      gm_memory: {
+        ...ROOM_MEMORY.gm_memory,
+        npcs: [{
+          id: 'npc:watcher', name: 'Watcher', in_scene: true,
+          personality: 'Soğukkanlı', personality_profile_v1: profile,
+        }],
+      },
+    },
+    npcContext: {
+      room_turn_no: 7,
+      session: {},
+      npc_context: [{
+        npc_id: 'npc:watcher',
+        name: 'Watcher',
+        profile: { memory_profile: { personality_profile_v1: profile } },
+        private_agenda: 'GM_ONLY_AGENDA_MARKER',
+      }],
+    },
+  });
+
+  assert.equal(result.bundle.collections.npcs[0].personality, 'Soğukkanlı');
+  assert.equal(result.bundle.collections.npcs[0].personality_profile_v1, undefined);
+  assert.deepEqual(result.bundle.narrative_context.npc_context[0].profile.memory_profile.personality_profile_v1, profile);
+  assert.equal(JSON.stringify(result.bundle.collections.npcs).includes('Denetimi ve kazancı'), false);
+  assert.equal(JSON.stringify(result.bundle.narrative_context).includes('GM_ONLY_AGENDA_MARKER'), true);
+});
+
 test('inventory requests are explicitly marked unavailable without consuming event batches', () => {
   const parsed = validateContextRequest(baseBody({ targets: ['inventory'] }));
   const result = buildContextBundle(parsed, { gmMemory: ROOM_MEMORY });

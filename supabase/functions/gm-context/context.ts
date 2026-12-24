@@ -1,3 +1,5 @@
+import { projectNpcPublicMemoryRecord } from "../_shared/npc-personality.ts";
+
 export const MAX_TOOL_CALLS = 6;
 export const DEFAULT_BUDGET_CHARS = 8_500;
 export const MAX_BUDGET_CHARS = 9_000;
@@ -383,7 +385,8 @@ export function buildContextBundle(request: ContextRequest, payloads: ToolPayloa
   }
 
   const collections: Record<string, unknown[]> = {
-    npcs: selectCollection(memory, "npcs", target.has("npc"), request.query, request.npc_ids, 18, included, excluded),
+    npcs: selectCollection(memory, "npcs", target.has("npc"), request.query, request.npc_ids, 18, included, excluded)
+      .map(projectNpcPublicMemoryRecord),
     quests: selectCollection(memory, "quests", target.has("quests"), request.query, request.npc_ids, 20, included, excluded),
     clues: selectCollection(memory, "clues", target.has("clues"), request.query, request.npc_ids, 20, included, excluded),
     decisions: selectCollection(memory, "decisions", target.has("decisions"), request.query, request.npc_ids, 20, included, excluded),

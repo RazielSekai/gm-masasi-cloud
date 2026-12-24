@@ -215,6 +215,33 @@ BEGIN
     jsonb_build_object(
       'npc_id',ids.npc_id,
       'name',coalesce(a.name,ids_memory.memory_name,ids.npc_id),
+      'profile',jsonb_build_object(
+        'summary',coalesce(nullif(a.summary,''),nullif(ids_memory.memory_record->>'summary','')),
+        'details',coalesce(nullif(a.details,''),nullif(ids_memory.memory_record->>'details','')),
+        'status',coalesce(nullif(a.status,''),nullif(ids_memory.memory_record->>'status','')),
+        'quotes',case
+          when jsonb_typeof(a.quotes)='array' and jsonb_array_length(a.quotes)>0 then a.quotes
+          when jsonb_typeof(ids_memory.memory_record->'quotes')='array' then ids_memory.memory_record->'quotes'
+          else '[]'::jsonb end,
+        'memory_profile',coalesce(ids_memory.memory_record,'{}'::jsonb)
+      ),
+      'current_state',jsonb_build_object(
+        'status',nullif(ids_memory.memory_record->>'status',''),
+        'location',coalesce(nullif(ids_memory.memory_record->>'location',''),nullif(ids_memory.memory_record->>'last_location','')),
+        'in_scene',case
+          when jsonb_typeof(ids_memory.memory_record->'in_scene')='boolean' then (ids_memory.memory_record->>'in_scene')::boolean
+          when jsonb_typeof(ids_memory.memory_record->'is_present')='boolean' then (ids_memory.memory_record->>'is_present')::boolean
+          when jsonb_typeof(ids_memory.memory_record->'present')='boolean' then (ids_memory.memory_record->>'present')::boolean
+          else false end,
+        'facts',case
+          when jsonb_typeof(ids_memory.memory_record->'facts')='array' then ids_memory.memory_record->'facts'
+          when jsonb_typeof(ids_memory.memory_record->'facts')='string' then jsonb_build_array(ids_memory.memory_record->>'facts')
+          else '[]'::jsonb end,
+        'updated_turn',case
+          when jsonb_typeof(ids_memory.memory_record->'updated_turn')='number' then (ids_memory.memory_record->>'updated_turn')::integer
+          when jsonb_typeof(ids_memory.memory_record->'updatedTurn')='number' then (ids_memory.memory_record->>'updatedTurn')::integer
+          else null end
+      ),
       'private_agenda',coalesce(m.private_agenda,''),
       'known_fact_refs',coalesce(m.known_fact_refs,'[]'::jsonb),
       'unaware_fact_refs',coalesce(m.unaware_fact_refs,'[]'::jsonb),
@@ -234,8 +261,10 @@ BEGIN
   LEFT JOIN public.dnd_atlas_entries a
     ON a.room_id=v_room_id AND a.entry_type='npc' AND a.entry_key=ids.npc_id
   LEFT JOIN LATERAL (
-    SELECT n.value->>'name' AS memory_name
-      FROM jsonb_array_elements(coalesce(v_memory->'npcs','[]'::jsonb)) n(value)
+    SELECT n.value AS memory_record, n.value->>'name' AS memory_name
+      FROM jsonb_array_elements(
+        CASE WHEN jsonb_typeof(v_memory->'npcs')='array' THEN v_memory->'npcs' ELSE '[]'::jsonb END
+      ) n(value)
      WHERE coalesce(n.value->>'key',CASE WHEN n.value->>'id' LIKE 'npc:%' THEN n.value->>'id' END,
        CASE WHEN n.value->>'npc_id' LIKE 'npc:%' THEN n.value->>'npc_id' END,
        public.dnd_npc_key_from_name_a1632(n.value->>'name'))=ids.npc_id
