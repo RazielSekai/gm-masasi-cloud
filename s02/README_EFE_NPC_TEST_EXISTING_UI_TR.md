@@ -32,8 +32,10 @@ Bu test sürümü izole `gm-masasi-gemini-test` projesine sabitlenmiştir. Önce
 - Oyuncu konuşması / serbest sohbet, mevcut sohbet alanından gönderilir.
 - Oyuncu hamlesi, mevcut hamle alanından gönderilir.
 - Test projesinde bu gönderimler sunucu köprüsünden gerçek Gemini GM Orchestrator'a gider.
-- Başarılı GM_UPDATE_V4 yazımı doğrulanır; yanıt mevcut sohbet akışında görünür.
+- GM_UPDATE_V4 yazımı doğrulandıktan sonra mevcut `dnd_publish_gm_reply_v2` RPC'si yanıtı S-02 `dnd_messages` akışına ekler ve turu ilerletir.
+- Böylece yanıt yeni bir ekranda değil, mevcut macera sohbetinde görünür.
 - GM anahtarı tarayıcıya gönderilmez. Tarayıcı yalnızca kendi Auth oturumunu ve oda davet anahtarını kullanır.
+- `gm-player-bridge` platform `verify_jwt` kontrolünü kapalı kullanır çünkü tarayıcı `OPTIONS` ön isteği için CORS geçidi gerekir; handler her POST isteğinde Auth JWT'sini Supabase Auth üzerinden doğrular, anonim oturumu reddeder ve test allowlist'ini kontrol eder. `gm-orchestrator` ve `gm-context` fonksiyonlarının JWT kontrolü açık kalır.
 
 ## Bu turun test kapsamı
 
