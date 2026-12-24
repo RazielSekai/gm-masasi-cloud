@@ -1534,7 +1534,7 @@
   const STORE_SESSION = 'gm_masasi_session_v1';
   const STORE_ADVENTURES = 'gm_masasi_adventures_v1';
   // Supabase publishable key is designed for browser use; never place a secret/service-role key here.
-  const DEFAULT_CONFIG = {url:'',key:''};
+  const DEFAULT_CONFIG = {url:'https://hpwgkkmxegevrtfjqkyc.supabase.co',key:'sb_publishable_Q_nw4a2rI62kG97NAbwBvQ_S4h7yLQc'};
   let config = readJson(STORE_CONFIG, DEFAULT_CONFIG);
   let session = readJson(STORE_SESSION, null);
   // Oda sahibi oturumları GM anahtarıyla da tanınır; eski oturumlarda isHost bayrağı eksik olabilir.
@@ -2139,6 +2139,9 @@
   }
   // S-02. This code runs inside the standalone A16.35 application closure.
   let s02AuthPromise=null, s02Pending=null, s02Panel=null, s02Reviewed=null;
+  function isEfeNpcTestProject(){
+    return String(config?.url||'').toLowerCase().includes('hpwgkkmxegevrtfjqkyc.supabase.co');
+  }
   async function s02Ready(){
     if(!supabase && !connect()) throw new Error('Supabase bağlantısı eksik.');
     if(!s02AuthPromise) s02AuthPromise=(async()=>{
@@ -2146,12 +2149,32 @@
       catch { throw new Error('Oturum depolaması kullanılamıyor. Dosyayı localhost üzerinden açın.'); }
       const current=await supabase.auth.getSession();
       if(current.error) throw current.error;
+      if(isEfeNpcTestProject()){
+        const active=current.data.session;
+        if(!active || active.user?.is_anonymous===true) throw new Error('NPC test odası için e-posta ve parolayla giriş yapmalısın.');
+        return active;
+      }
       if(current.data.session) return current.data.session;
       const next=await supabase.auth.signInAnonymously();
       if(next.error || !next.data.session) throw new Error(next.error?.message||'Anonim Auth etkin değil.');
       return next.data.session;
     })().catch(e=>{s02AuthPromise=null;throw e;});
     return s02AuthPromise;
+  }
+  async function s02PlayerTurn(content){
+    await s02Ready();
+    if(!session?.code || !session?.inviteKey) throw new Error('Önce bir maceraya katılmalısın.');
+    const result=await supabase.functions.invoke('gm-player-bridge',{body:{
+      protocol:'GM_PLAYER_TURN_V1',schema_version:1,
+      room_code:session.code,invite_key:session.inviteKey,
+      user_message:String(content||'').trim()
+    }});
+    if(result.error) return result;
+    if(!result.data || result.data.ok!==true) {
+      const code=result.data?.error?.code||'gm_player_turn_failed';
+      return {data:null,error:{message:code}};
+    }
+    return result;
   }
   async function s02Call(name,args){
     await s02Ready();
@@ -2188,6 +2211,7 @@
       case 'dnd_update_quick_stats': n='s02_quick_stats';p={p_code:code,p_invite:invite,p_hp:a.p_hp,p_xp:a.p_xp};break;
       case 'dnd_get_journal_archive': n='s02_journal';p={p_code:code,p_invite:invite,p_source:a.p_source_message_id};break;
       case 'dnd_submit_action':
+        if(isEfeNpcTestProject() && !s02Pending) return await s02PlayerTurn(a.p_content);
         if(s02Pending){
           if(s02Pending.content!==String(a.p_content||'').trim()) throw new Error('Hamle metni zar iznindeki metinle aynı olmalı.');
           n='s02_submit_v2';p={p_code:code,p_invite:invite,p_action:s02Pending.action_id,
@@ -2515,6 +2539,55 @@
     });
   }
   function showHome(){
+    if(isEfeNpcTestProject()){
+      if(!supabase && !connect()){showConfig();return;}
+      void (async()=>{
+        const current=await supabase.auth.getSession();
+        if(current.error){renderEfeTestAuth();return;}
+        const active=current.data.session;
+        if(!active || active.user?.is_anonymous===true){renderEfeTestAuth();return;}
+        s02AuthPromise=Promise.resolve(active);
+        showHomeContent();
+      })();
+      return;
+    }
+    showHomeContent();
+  }
+  function renderEfeTestAuth(){
+    stopPolling();
+    clearAdventureMetaPortalBeforeRoomRender();
+    document.body.classList.remove('in-room');
+    app.innerHTML=`
+      <section class="hero">
+        <div class="eyebrow">GM Masası · İzole NPC testi</div>
+        <h2>Oyuncu hesabınla giriş yap</h2>
+        <p>Bu test odası anonim oturum kabul etmez. Efe için daha önce oluşturulan e-posta hesabını kullan.</p>
+        <div class="panel" style="max-width:520px;margin:0 auto;text-align:left">
+          <form id="efeTestLoginForm">
+            <div class="field"><label>E-posta</label><input name="email" type="email" autocomplete="username" required /></div>
+            <div class="field"><label>Parola</label><input name="password" type="password" autocomplete="current-password" required /></div>
+            <button type="submit" class="btn btn-gold full">Giriş yap ve maceraya geç</button>
+          </form>
+          <p class="hint">Bu sayfa yalnızca gm-masasi-gemini-test projesine bağlanır. Parolan tarayıcıda saklanmaz; Supabase oturum yenileme bilgisi güvenli tarayıcı depolamasında tutulur.</p>
+        </div>
+        <div style="margin-top:14px"><button id="efeTestSettingsBtn" class="btn btn-ghost">Bağlantı ayarları</button></div>
+      </section>`;
+    localizeVisibleText(app);
+    $('#efeTestLoginForm').addEventListener('submit',async e=>{
+      e.preventDefault();const form=e.currentTarget;setBusy(form,true);
+      try{
+        const fd=new FormData(form);
+        const result=await supabase.auth.signInWithPassword({email:String(fd.get('email')).trim(),password:String(fd.get('password'))});
+        if(result.error||!result.data.session)throw result.error||new Error('Giriş oturumu oluşturulamadı.');
+        if(result.data.user?.is_anonymous===true)throw new Error('Anonim hesap kabul edilmiyor.');
+        s02AuthPromise=Promise.resolve(result.data.session);
+        showHomeContent();
+      }catch(err){toast(err?.message||'Giriş yapılamadı.');}
+      finally{setBusy(form,false);}
+    });
+    $('#efeTestSettingsBtn').addEventListener('click',showConfig);
+  }
+  function showHomeContent(){
     stopPolling();
     // Never leave room-scoped floating panels behind when returning to the home screen.
     clearAdventureMetaPortalBeforeRoomRender();
@@ -11265,8 +11338,8 @@ GÖRSEL YÖNERGE
   }
   async function submitChatMessage(e){
     e?.preventDefault?.();const form=$('#actionForm');const field=form?.elements.namedItem('action');const content=String(field?.value||'').trim();if(!content){toast('Önce konuşma metnini yazmalısın.');return;}if(content.length>1800){toast('Serbest konuşma en fazla 1.800 karakter olabilir.');return;}const button=form?.querySelector('[data-composer-submit]');if(button)button.disabled=true;
-    try{await rpc('dnd_submit_chat',{p_room_code:session.code,p_invite_key:session.inviteKey,p_member_id:session.memberId,p_content:content});if(field)field.value='';const chatDraft=captureActionDraftState();if(chatDraft){chatDraft.actionText='';saveActionComposerDraft(chatDraft);}await loadSnapshot(true);toast('Konuşman masaya gönderildi. Eylem hakkın değişmedi.');}
-    catch(err){toast(err?.message||'Konuşma gönderilemedi. Konuşma için Supabase SQL geçişini kurmalısın.');}finally{if(button?.isConnected)button.disabled=false;}
+    try{if(isEfeNpcTestProject()){const result=await s02PlayerTurn(content);if(result.error)throw new Error(result.error.message||'Oyun Yöneticisi yanıtı alınamadı.');}else{await rpc('dnd_submit_chat',{p_room_code:session.code,p_invite_key:session.inviteKey,p_member_id:session.memberId,p_content:content});}if(field)field.value='';const chatDraft=captureActionDraftState();if(chatDraft){chatDraft.actionText='';saveActionComposerDraft(chatDraft);}await loadSnapshot(true);toast(isEfeNpcTestProject()?'Oyun Yöneticisi yanıtı masaya geldi.':'Konuşman masaya gönderildi. Eylem hakkın değişmedi.');}
+    catch(err){toast(err?.message||'Konuşma gönderilemedi.');}finally{if(button?.isConnected)button.disabled=false;}
   }
   async function submitAction(e){
     e.preventDefault();if(flexibleCastingBusy){toast('Esnek Büyü dönüşümü kaydediliyor. Kaydetme bitince hamleni gönderebilirsin.');return;}const form=e.currentTarget;setBusy(form,true);let spellRollback=null;let turnEconomyRollbackCharacter=null;let turnEconomyNext=null;let turnEconomyChanged=false;let turnEconomyPersisted=false;
