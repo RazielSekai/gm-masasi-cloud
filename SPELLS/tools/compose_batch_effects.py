@@ -84,7 +84,15 @@ def prepare(args):
             })
             total+=1
         params["spells"].append({"spell_id":sid,"effects":specs})
-        next(s for s in composer_batch["spells"] if s["id"]==sid)["effects"]=[]
+        composer_spell=next(s for s in composer_batch["spells"] if s["id"]==sid)
+        composer_spell["effects"]=[]
+        # Completed workpacks may already contain receipts from an earlier
+        # composer pass. Do not feed those receipts back into the engine:
+        # it must generate exactly one fresh, source-linked receipt per effect.
+        composer_spell["notes"]=[note for note in composer_spell.get("notes",[]) if not (
+            note.get("kind")=="research_note" and note.get("field")=="effects"
+            and "Typed effect " in note.get("text","")
+        )]
     if total==0:
         raise ValueError("No typed effects to compose.")
     write(args.composer_input,composer_batch)

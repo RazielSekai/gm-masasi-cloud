@@ -44,6 +44,8 @@ jobs:
 
       - name: Test universal spell batch builder
         run: python SPELLS/tools/test_spell_batch_builder.py
+      - name: Test Batch 011/012 composer receipt adapter
+        run: python SPELLS/tools/test_compose_batch_effects.py
       - name: Test source and typed-effect research engine
         run: python SPELLS/tools/test_spell_research_engine.py
 

@@ -7,6 +7,8 @@ on:
     paths:
       - "SPELLS/tools/spell_batch_builder.py"
       - "SPELLS/tools/test_spell_batch_builder.py"
+      - "SPELLS/tools/compose_batch_effects.py"
+      - "SPELLS/tools/test_compose_batch_effects.py"
       - "SPELLS/inventory/catalogue-inventory-2014-kanguen-1.44.0.json"
       - ".github/workflows/validate-spell-kanguen-import.yml"
   workflow_dispatch:

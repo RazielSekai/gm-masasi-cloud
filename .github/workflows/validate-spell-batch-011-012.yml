@@ -1,0 +1,62 @@
+name: Validate Batch 011 and 012 first-level spell research
+on:
+  push:
+    branches:
+      - research/spell-library
+    paths:
+      - "SPELLS/workpacks/completed/batch-011-level-1.completed.json"
+      - "SPELLS/workpacks/completed/batch-012-level-1.completed.json"
+      - "SPELLS/tools/compose_batch_effects.py"
+      - "SPELLS/tools/test_compose_batch_effects.py"
+      - "SPELLS/tests/validate_spell_batch_011_012_research_drafts.py"
+      - ".github/workflows/validate-spell-batch-011-012.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-batch-011-012:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout research branch
+        uses: actions/checkout@v4
+        with:
+          ref: research/spell-library
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install schema and PDF research dependencies
+        run: |
+          python -m pip install -r SPELLS/tests/requirements-validation.txt
+          python -m pip install -r SPELLS/tools/requirements-source-research.txt
+      - name: Test mandatory shared builder
+        run: python SPELLS/tools/test_spell_batch_builder.py
+      - name: Test mandatory shared research engine
+        run: python SPELLS/tools/test_spell_research_engine.py
+      - name: Test composer receipt adapter
+        run: python SPELLS/tools/test_compose_batch_effects.py
+      - name: Validate Batch 011/012 research records and spell mechanics
+        run: python SPELLS/tests/validate_spell_batch_011_012_research_drafts.py
+      - name: Report primary-page attestation gate
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          paths = [
+              Path("SPELLS/workpacks/completed/batch-011-level-1.completed.json"),
+              Path("SPELLS/workpacks/completed/batch-012-level-1.completed.json"),
+          ]
+          records = [spell for path in paths for spell in json.loads(path.read_text(encoding="utf-8"))["spells"]]
+          assert len(records) == 16
+          pending = [spell["id"] for spell in records if not any(
+              source.get("role") == "primary_rule" and source.get("verified") is True
+              and source.get("page") is not None and source.get("blob_sha")
+              for source in spell.get("sources", [])
+          )]
+          print(f"Research-stage records: {len(records)}/16")
+          print(f"Primary PDF attestations pending: {len(pending)}/16")
+          print("No canonical batch is finalized while printed-page attestations are pending.")
+          PY

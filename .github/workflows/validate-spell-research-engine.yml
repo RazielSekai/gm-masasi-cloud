@@ -6,6 +6,8 @@ on:
       - research/spell-library
     paths:
       - "SPELLS/tools/spell_research_engine.py"
+      - "SPELLS/tools/compose_batch_effects.py"
+      - "SPELLS/tools/test_compose_batch_effects.py"
       - "SPELLS/tools/test_spell_research_engine.py"
       - "SPELLS/tools/spell_batch_builder.py"
       - "SPELLS/research/**"
