@@ -418,7 +418,7 @@ function projectNpcVoiceCue(profile: unknown, name: string): string | null {
   if (!register.length && !rhythm.length) return null;
   const clauses = [
     register.length ? register.join(" ve ") + " bir üslup" : "",
-    rhythm.length ? rhythm.join(" ve ") + " bir konuşma ritmi" : "",
+    rhythm.length ? rhythm.join(", ") + " bir konuşma ritmi" : "",
   ].filter(Boolean);
   return name + ": Diyaloglarında " + clauses.join("; ") + " kullan.";
 }
