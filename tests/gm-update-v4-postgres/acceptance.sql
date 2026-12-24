@@ -26,6 +26,8 @@ DECLARE
   v_revision text;
   v_character jsonb;
   v_personality_profile jsonb;
+  v_personality_attempt jsonb;
+  v_memory_attempt jsonb;
   v_personality_read jsonb;
   v_turn_no integer;
   v_reply text := 'The campaign fixture updated the synthetic campaign summary.';
@@ -184,6 +186,69 @@ BEGIN
   END IF;
   IF v_personality_read #>> '{npc_context,0,current_state,in_scene}' IS DISTINCT FROM 'true' THEN
     RAISE EXCEPTION 'V4_NPC_SCENE_STATE_READBACK_FAILED: %',v_personality_read;
+  END IF;
+
+  -- Database trigger must reject silent personality rewrites even when a caller
+  -- bypasses the S-02 browser-side validation and writes gm_memory directly.
+  SELECT gm_memory INTO v_memory_before FROM public.dnd_rooms WHERE id=v_room_id;
+  v_personality_attempt:=v_personality_profile||jsonb_build_object(
+    'primary_drive','Daha fazla servet, kanıtsız yeni yön');
+  v_memory_attempt:=jsonb_set(v_memory_before,'{npcs,0,personality_profile_v1}',v_personality_attempt,false);
+  v_caught:=false;
+  BEGIN
+    UPDATE public.dnd_rooms SET gm_memory=v_memory_attempt WHERE id=v_room_id;
+  EXCEPTION WHEN OTHERS THEN
+    v_caught:=true;
+  END;
+  IF NOT v_caught THEN RAISE EXCEPTION 'NPC_PERSONALITY_DB_GUARD_ACCEPTED_UNAPPROVED_REWRITE'; END IF;
+
+  -- A single new observation cannot authorize a personality revision.
+  v_personality_attempt:=v_personality_profile||jsonb_build_object(
+    'revision',2,
+    'primary_drive','Daha fazla servet, tek olayla değiştirilemez',
+    'evidence',(v_personality_profile->'evidence')||jsonb_build_object(
+      'observed',(v_personality_profile #> '{evidence,observed}')||jsonb_build_array('Yalnızca bir yeni olay')
+    )
+  );
+  v_memory_attempt:=jsonb_set(v_memory_before,'{npcs,0,personality_profile_v1}',v_personality_attempt,false);
+  v_caught:=false;
+  BEGIN
+    UPDATE public.dnd_rooms SET gm_memory=v_memory_attempt WHERE id=v_room_id;
+  EXCEPTION WHEN OTHERS THEN
+    v_caught:=true;
+  END;
+  IF NOT v_caught THEN RAISE EXCEPTION 'NPC_PERSONALITY_DB_GUARD_ACCEPTED_ONE_EVENT_REVISION'; END IF;
+
+  -- A profiled NPC record cannot be removed from the room memory collection.
+  v_memory_attempt:=jsonb_set(v_memory_before,'{npcs}','[]'::jsonb,false);
+  v_caught:=false;
+  BEGIN
+    UPDATE public.dnd_rooms SET gm_memory=v_memory_attempt WHERE id=v_room_id;
+  EXCEPTION WHEN OTHERS THEN
+    v_caught:=true;
+  END;
+  IF NOT v_caught THEN RAISE EXCEPTION 'NPC_PERSONALITY_DB_GUARD_ALLOWED_PROFILE_DELETION'; END IF;
+
+  -- Two new observed events plus a meaningful stable-trait change allow a
+  -- controlled provisional -> established revision.
+  v_personality_attempt:=v_personality_profile||jsonb_build_object(
+    'status','established',
+    'revision',2,
+    'temperament',jsonb_build_array('proud','resentful'),
+    'evidence',(v_personality_profile->'evidence')||jsonb_build_object(
+      'observed',(v_personality_profile #> '{evidence,observed}')||
+        jsonb_build_array('İlk yeni ve tutarlı olay','İkinci yeni ve tutarlı olay')
+    )
+  );
+  v_memory_attempt:=jsonb_set(v_memory_before,'{npcs,0,personality_profile_v1}',v_personality_attempt,false);
+  UPDATE public.dnd_rooms SET gm_memory=v_memory_attempt WHERE id=v_room_id;
+  v_personality_profile:=v_personality_attempt;
+  v_personality_read:=public.dnd_get_narrative_context_v1(
+    'GME2E01','fixture-gm-key-not-a-secret',ARRAY['npc:deneme-tuccari']::text[]
+  );
+  IF v_personality_read #>> '{npc_context,0,profile,memory_profile,personality_profile_v1,revision}' IS DISTINCT FROM '2'
+     OR v_personality_read #>> '{npc_context,0,profile,memory_profile,personality_profile_v1,status}' IS DISTINCT FROM 'established' THEN
+    RAISE EXCEPTION 'NPC_PERSONALITY_DB_GUARD_APPROVED_REVISION_READBACK_FAILED: %',v_personality_read;
   END IF;
 
   SELECT (character #>> '{inventoryState,currency,gp}')::bigint,
