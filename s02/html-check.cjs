@@ -32,6 +32,45 @@ const embedStart=h.indexOf('  // S-02. This code runs inside the standalone A16.
 const embedEnd=h.indexOf('  async function rpc(name,args,options={})',embedStart);
 const embedded=embedStart>=0&&embedEnd>embedStart?h.slice(embedStart,embedEnd).trimEnd():'';
 if(!embedded||embedded!==inlineSource){console.error('Standalone HTML S-02 block is out of sync with inline.js');failed++;}
+
+const personalityStart=h.indexOf('function validateNpcPersonalityProfileV1(');
+const personalityEnd=h.indexOf('function applyGMMemoryPatch(',personalityStart);
+if(personalityStart<0||personalityEnd<=personalityStart){
+  console.error('NPC personality validator is missing or not placed before the V4 memory merge.');
+  failed++;
+}else{
+  try{
+    const personalitySandbox=vm.createContext({});
+    vm.runInContext(h.slice(personalityStart,personalityEnd),personalitySandbox,{timeout:1000});
+    const sampleProfile=vm.runInContext(`({
+      version:1,npc_id:'npc:watcher',status:'provisional',
+      temperament:['calculating','proud'],moral_style:['self_serving'],
+      social_strategy:['transactional','manipulative'],conflict_response:['bargain','deceive'],
+      deception_tendency:'habitual',empathy_scope:'narrow',
+      primary_drive:'Denetimi ve kazancı elinde tutmak',secondary_drive:'Zayıf görünmemek',
+      fears:['Denetimi kaybetmek'],vulnerabilities:['Kibir'],
+      boundaries:['Kendi hayatını küçük bir kazanç için riske atmaz'],
+      voice:{register:'Resmî ve küçümseyici',rhythm:'Kısa ve ölçülü'},
+      confidence:'medium',
+      evidence:{observed:['Gelenleri uzun süre süzdü.'],inferred:['Statüye önem veriyor.'],unknown:['Servetinin kaynağı bilinmiyor.']},
+      revision:1
+    })`,personalitySandbox);
+    const valid=personalitySandbox.validateNpcPersonalityProfileV1(sampleProfile,'npc:watcher');
+    if(!valid){console.error('Valid NPC personality profile was rejected.');failed++;}
+    const stored=personalitySandbox.mergeNpcPersonalityProfileV1(undefined,sampleProfile,'npc:watcher');
+    const same=personalitySandbox.mergeNpcPersonalityProfileV1(stored,sampleProfile,'npc:watcher');
+    if(JSON.stringify(same)!==JSON.stringify(stored)){console.error('An unchanged NPC personality profile did not remain stable.');failed++;}
+    const replacement=vm.runInContext(`({...sampleProfile,primary_drive:'Daha fazla servet'})`,personalitySandbox);
+    let overwriteBlocked=false;
+    try{personalitySandbox.mergeNpcPersonalityProfileV1(stored,replacement,'npc:watcher');}
+    catch(error){overwriteBlocked=String(error.message).includes('kalıcıdır');}
+    if(!overwriteBlocked){console.error('A later NPC upsert can overwrite an established personality profile.');failed++;}
+    const wrongId=vm.runInContext(`({...sampleProfile,npc_id:'npc:another-person'})`,personalitySandbox);
+    if(personalitySandbox.validateNpcPersonalityProfileV1(wrongId,'npc:watcher')!==null){console.error('NPC personality profile accepted a mismatched npc_id.');failed++;}
+    const badEnum=vm.runInContext(`({...sampleProfile,temperament:['nice']})`,personalitySandbox);
+    if(personalitySandbox.validateNpcPersonalityProfileV1(badEnum,'npc:watcher')!==null){console.error('NPC personality profile accepted an unsupported enum.');failed++;}
+  }catch(error){console.error('NPC personality profile checks failed:',error.stack||error);failed++;}
+}
 const sceneStart=h.indexOf('function renderCurrentStorySceneBanner()');
 const sceneEnd=h.indexOf('function getStoryChapterStarts()',sceneStart+32);
 const sceneBody=sceneStart>=0&&sceneEnd>sceneStart?h.slice(sceneStart,sceneEnd):'';
@@ -43,7 +82,7 @@ for(const m of h.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)){
   try{new vm.Script(m[2],{filename:'inline-'+count+'.js'});}
   catch(e){console.error(e.message);failed++;}
 }
-for(const marker of ['s02_gm_visibility_content','s02-visibility-load','s02-world-publish','s02-publish','Sohbet ve anlatı','S02_ALLOWED_LEGACY_DND_RPCS','Bu eski RPC S-02 güvenlik geçişinde kapalı','personality_profile_v1','NPC ŞAHSİYET MOTORU','moral_style','conflict_response']){
+for(const marker of ['validateNpcPersonalityProfileV1','mergeNpcPersonalityProfileV1','NPC ŞAHSİYET PROFİLİ V1 —','compactPersonality','s02_gm_visibility_content','s02-visibility-load','s02-world-publish','s02-publish','Sohbet ve anlatı','S02_ALLOWED_LEGACY_DND_RPCS','Bu eski RPC S-02 güvenlik geçişinde kapalı','personality_profile_v1','NPC ŞAHSİYET MOTORU','moral_style','conflict_response']){
   if(!h.includes(marker)){console.error('Missing publication UI marker:',marker);failed++;}
 }
 console.log('Server legacy RPCs:',sortedSql.length,'Client legacy RPCs:',sortedClient.length);
