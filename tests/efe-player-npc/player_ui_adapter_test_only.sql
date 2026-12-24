@@ -395,3 +395,4 @@ GRANT EXECUTE ON FUNCTION public.dnd_get_gm_inventory_delta_v4(text,text,boolean
 GRANT EXECUTE ON FUNCTION public.dnd_record_memory_shadow_v1(text,text,uuid,integer,integer,uuid,bigint,jsonb,jsonb,jsonb,jsonb,jsonb,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.dnd_apply_gm_update_v4(text,text,text,jsonb,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.dnd_submit_action(text,text,uuid,text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.dnd_publish_gm_reply_v2(text,text,text,text,jsonb) TO service_role;
