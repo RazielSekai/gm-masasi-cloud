@@ -40,7 +40,7 @@ server.on('error', (err) => {
 });
 
 server.listen(PORT, HOST, () => {
-  const url = 'http://' + HOST + ':' + PORT + '/';
+  const url = 'http://' + HOST + ':' + PORT + '/?efeTest=1';
   console.log('GM Masası NPC test arayüzü hazır: ' + url);
   console.log('Bu pencereyi oyun sırasında açık bırakın. Durdurmak için Ctrl+C.');
   if (process.platform === 'win32') {
