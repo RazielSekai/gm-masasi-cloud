@@ -2597,7 +2597,7 @@
       <section class="hero">
         <div class="eyebrow">Yeni bir macera başlıyor</div>
         <h2>Kimler masada?</h2>
-        <p>Odayı kuran kişi de oyuncudur. <b>Oyun Yöneticisi ChatGPT.</b> Sen oyuncu hamleni yazarsın; GM aktarımı sekmesinden benim yanıtlarımı masaya taşırsın.</p>
+        <p>${isEfeNpcTestProject()?'Bu izole NPC testinde Oyun Yöneticisi Gemini’dir. Hamleni veya konuşmanı yaz; yanıt oyun masasına otomatik kaydedilir.':'Odayı kuran kişi de oyuncudur. <b>Oyun Yöneticisi ChatGPT.</b> Sen oyuncu hamleni yazarsın; GM aktarımı sekmesinden benim yanıtlarımı masaya taşırsın.'}</p>
         ${renderMyAdventures()}
         <div class="grid">
           <div class="panel">
@@ -2611,9 +2611,9 @@
           <div class="panel">
             <h3>Bir odaya katıl</h3><p class="sub">Diğer oyuncunun paylaştığı bilgileri gir.</p>
             <form id="joinForm">
-              <div class="field"><label>Oda kodu</label><input name="code" maxlength="6" placeholder="A1B2C3" required /></div>
-              <div class="field"><label>Davet anahtarı</label><input name="invite" maxlength="40" placeholder="Davet anahtarı" required /></div>
-              <div class="field"><label>Oyuncu adı</label><input name="name" maxlength="30" placeholder="Oyuncu adın" required /></div>
+              <div class="field"><label>Oda kodu</label><input name="code" maxlength="6" placeholder="A1B2C3" value="${isEfeNpcTestProject()?'GME2E03':''}" required /></div>
+              <div class="field"><label>Davet anahtarı</label><input name="invite" maxlength="40" placeholder="Davet anahtarı" value="${isEfeNpcTestProject()?'fixture-invite-key-3-not-a-secret':''}" required /></div>
+              <div class="field"><label>Oyuncu adı</label><input name="name" maxlength="30" placeholder="Oyuncu adın" value="${isEfeNpcTestProject()?'Efe':''}" required /></div>
               <button type="submit" class="btn btn-ghost full">Odaya katıl →</button>
             </form>
           </div>
