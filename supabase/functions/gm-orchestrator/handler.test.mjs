@@ -389,7 +389,7 @@ test("private NPC planner uses a validated stable personality profile but player
   assert.match(plannerInput, /Servet ve etki alanını büyütmek/);
   assert.match(plannerInput, /self_serving/);
   assert.match(plannerInput, /manipulative/);
-  assert.match(plannerInput, /Hesabı peşin istedi\\./);
+  assert.match(plannerInput, /Hesabı peşin istedi\./);
   assert.match(plannerInput, /VOICE_INJECTION_CANARY/);
   assert.equal(plannerInput.includes(privateMarker), false);
 
