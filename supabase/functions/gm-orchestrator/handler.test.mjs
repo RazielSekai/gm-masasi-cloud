@@ -118,12 +118,17 @@ test("Interactions API function-call round trip returns real-shaped archive resu
   assert.equal(first.model, "gemini-3.1-flash-lite");
   assert.equal(first.store, false);
   assert.match(first.system_instruction, /D&D 5e 2014/);
+  assert.match(first.system_instruction, /ANLATI YÖNETMENİ V1/);
+  assert.match(first.system_instruction, /oyuncuların duygu, düşünce, niyet veya kararlarını onların yerine belirleme/i);
+  assert.match(first.system_instruction, /GM_UPDATE_V4 yazma aracı yoktur/);
+  assert.match(first.system_instruction, /kalıcı hafızayı yönetmez/);
   assert.equal(first.tools.length, 4);
   assert.ok(first.tools.every(item => item.type === "function" && item.parameters && item.parametersJsonSchema === undefined));
   assert.equal(first.tools.find(item => item.name === "search_story_archive").parameters.additionalProperties, false);
   assert.equal(JSON.stringify(first).includes(gmKey), false);
 
   const second = JSON.parse(interactionCalls[1].init.body);
+  assert.equal(second.system_instruction, first.system_instruction);
   assert.equal(second.store, false);
   assert.equal(second.previous_interaction_id, undefined);
   assert.deepEqual(second.input[0], {
@@ -385,6 +390,7 @@ test("private NPC planner uses a validated stable personality profile but player
   const interactions = calls.filter((call) => call.url.includes("/v1beta/interactions"));
   assert.equal(interactions.length, 2);
   const plannerRequest = JSON.parse(interactions[0].init.body);
+  assert.doesNotMatch(plannerRequest.system_instruction, /ANLATI YÖNETMENİ V1/);
   const plannerInput = JSON.stringify(plannerRequest.input);
   assert.match(plannerInput, /Servet ve etki alanını büyütmek/);
   assert.match(plannerInput, /self_serving/);
@@ -394,6 +400,7 @@ test("private NPC planner uses a validated stable personality profile but player
   assert.equal(plannerInput.includes(privateMarker), false);
 
   const narratorRequest = JSON.parse(interactions[1].init.body);
+  assert.match(narratorRequest.system_instruction, /ANLATI YÖNETMENİ V1/);
   const narratorInput = JSON.stringify(narratorRequest.input);
   assert.match(narratorInput, /soğuk bir tavırla baskı kurarak üstünlük sağlamaya çalışır/);
   assert.equal(narratorInput.includes("personality_profile"), false);
