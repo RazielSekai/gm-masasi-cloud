@@ -2573,7 +2573,6 @@
           </form>
           <p class="hint">Bu sayfa yalnızca gm-masasi-gemini-test projesine bağlanır. Parolan tarayıcıda saklanmaz; Supabase oturum yenileme bilgisi güvenli tarayıcı depolamasında tutulur.</p>
         </div>
-        <div style="margin-top:14px"><button id="efeTestSettingsBtn" class="btn btn-ghost">Bağlantı ayarları</button></div>
       </section>`;
     localizeVisibleText(app);
     $('#efeTestLoginForm').addEventListener('submit',async e=>{
@@ -2588,7 +2587,6 @@
       }catch(err){toast(err?.message||'Giriş yapılamadı.');}
       finally{setBusy(form,false);}
     });
-    $('#efeTestSettingsBtn').addEventListener('click',showConfig);
   }
   function showHomeContent(){
     stopPolling();
@@ -2633,7 +2631,8 @@
       if(!window.confirm(`${code} kodlu maceranın erişim kaydı yalnızca bu tarayıcıdaki listeden kaldırılacak. Oda ve oyun verileri silinmeyecek. Devam edilsin mi?`))return;
       forgetAdventureFromThisBrowser(code,memberId);showHome();toast('Maceranın bu tarayıcıdaki kısayolu kaldırıldı. Oyun kaydı korunuyor.');
     }));
-    $('#settingsBtn').addEventListener('click',showConfig);
+    if(!isEfeNpcTestProject()) $('#settingsBtn').addEventListener('click',showConfig);
+    else $('#settingsBtn')?.remove();
   }
   async function createRoom(e){
     e.preventDefault();const form=e.currentTarget;setBusy(form,true);
