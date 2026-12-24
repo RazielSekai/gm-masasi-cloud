@@ -1,0 +1,236 @@
+{
+  "schema_version": "level01-access-audit-cases.1.0.0",
+  "positive_cases": [
+    {
+      "id": "all_72_spells",
+      "expected": "pass"
+    },
+    {
+      "id": "all_56_hints",
+      "expected": "pass"
+    },
+    {
+      "id": "paladin_ranger_level_2",
+      "expected": "pass"
+    },
+    {
+      "id": "domain_oath_accounting",
+      "expected": "pass"
+    },
+    {
+      "id": "warlock_expansion_semantics",
+      "expected": "pass"
+    },
+    {
+      "id": "divine_soul_affinity_one_choice",
+      "expected": "pass"
+    },
+    {
+      "id": "artificer_free_and_slot_route",
+      "expected": "pass"
+    },
+    {
+      "id": "tiefling_cast_at_2",
+      "expected": "pass"
+    },
+    {
+      "id": "githzerai_wisdom",
+      "expected": "pass"
+    },
+    {
+      "id": "touched_feats_school_only",
+      "expected": "pass"
+    },
+    {
+      "id": "ritual_tagged_spell_only",
+      "expected": "pass"
+    },
+    {
+      "id": "optional_source_option_source_semantics",
+      "expected": "pass"
+    },
+    {
+      "id": "feature_route_definition_parity_486",
+      "expected": "pass"
+    },
+    {
+      "id": "feature_specific_class_identity",
+      "expected": "pass"
+    },
+    {
+      "id": "selected_class_spellcasting_ability",
+      "expected": "pass"
+    },
+    {
+      "id": "unresolved_fields_preserved",
+      "expected": "pass"
+    }
+  ],
+  "negative_cases": [
+    {
+      "id": "duplicate_spell",
+      "mutation": "duplicate_spell",
+      "expected": "reject"
+    },
+    {
+      "id": "missing_spell",
+      "mutation": "remove_spell",
+      "expected": "reject"
+    },
+    {
+      "id": "duplicate_access",
+      "mutation": "duplicate_access",
+      "expected": "reject"
+    },
+    {
+      "id": "missing_source_page",
+      "mutation": "remove_source_page",
+      "expected": "reject"
+    },
+    {
+      "id": "hint_without_outcome",
+      "mutation": "remove_hint_outcome",
+      "expected": "reject"
+    },
+    {
+      "id": "domain_identity_mismatch",
+      "mutation": "domain_identity",
+      "expected": "reject"
+    },
+    {
+      "id": "paladin_casting_at_class_one",
+      "mutation": "paladin_class_level",
+      "expected": "reject"
+    },
+    {
+      "id": "ritual_book_nonritual_spell",
+      "mutation": "nonritual_book_route",
+      "expected": "reject"
+    },
+    {
+      "id": "warlock_expansion_auto_learn",
+      "mutation": "warlock_auto_learn",
+      "expected": "reject"
+    },
+    {
+      "id": "ek_school_filter_removed",
+      "mutation": "ek_school_filter",
+      "expected": "reject"
+    },
+    {
+      "id": "fey_list_requirement_invented",
+      "mutation": "fey_list_constraint",
+      "expected": "reject"
+    },
+    {
+      "id": "artificer_identity_guess",
+      "mutation": "artificer_identity",
+      "expected": "reject"
+    },
+    {
+      "id": "spell_slot_free_counter_inheritance",
+      "mutation": "slot_route_limited",
+      "expected": "reject"
+    },
+    {
+      "id": "duplicate_group_id",
+      "mutation": "duplicate_group_id",
+      "expected": "reject"
+    },
+    {
+      "id": "selection_count_sum_mismatch",
+      "mutation": "selection_count_sum",
+      "expected": "reject"
+    },
+    {
+      "id": "owner_acquisition_class_mismatch",
+      "mutation": "owner_class_mismatch",
+      "expected": "reject"
+    },
+    {
+      "id": "optional_source_option_incorrect",
+      "mutation": "optional_source_option",
+      "expected": "reject"
+    },
+    {
+      "id": "feature_definition_route_field_mismatch",
+      "mutation": "feature_definition_route_mismatch",
+      "expected": "reject"
+    },
+    {
+      "id": "magic_initiate_identity_guess",
+      "mutation": "magic_initiate_identity_guess",
+      "expected": "reject"
+    },
+    {
+      "id": "ritual_caster_identity_guess",
+      "mutation": "ritual_caster_identity_guess",
+      "expected": "reject"
+    },
+    {
+      "id": "divine_soul_result_class_mismatch",
+      "mutation": "divine_soul_result_identity_mismatch",
+      "expected": "reject"
+    },
+    {
+      "id": "magic_initiate_wrong_selected_class_ability",
+      "mutation": "magic_initiate_wrong_ability",
+      "expected": "reject"
+    },
+    {
+      "id": "ritual_caster_wrong_selected_class_ability",
+      "mutation": "ritual_caster_wrong_ability",
+      "expected": "reject"
+    },
+    {
+      "id": "artificer_initiate_wrong_ability",
+      "mutation": "artificer_wrong_ability",
+      "expected": "reject"
+    },
+    {
+      "id": "aberrant_dragonmark_wrong_ability",
+      "mutation": "aberrant_wrong_ability",
+      "expected": "reject"
+    },
+    {
+      "id": "book_of_ancient_secrets_ability_guess",
+      "mutation": "book_ancient_ability_guess",
+      "expected": "reject"
+    },
+    {
+      "id": "fey_touched_result_identity_guess",
+      "mutation": "fey_touched_identity_guess",
+      "expected": "reject"
+    },
+    {
+      "id": "shadow_touched_result_identity_guess",
+      "mutation": "shadow_touched_identity_guess",
+      "expected": "reject"
+    },
+    {
+      "id": "aberrant_dragonmark_result_identity_guess",
+      "mutation": "aberrant_identity_guess",
+      "expected": "reject"
+    },
+    {
+      "id": "canonicalization_unresolved_identity_silent_fill",
+      "mutation": "canonicalization_unresolved_identity_fill",
+      "expected": "reject"
+    },
+    {
+      "id": "canonicalization_unresolved_ability_silent_fill",
+      "mutation": "canonicalization_unresolved_ability_fill",
+      "expected": "reject"
+    },
+    {
+      "id": "ritual_caster_wrong_source_list",
+      "mutation": "ritual_caster_source_list_mismatch",
+      "expected": "reject"
+    },
+    {
+      "id": "aberrant_dragonmark_invented_spell_slot",
+      "mutation": "aberrant_spell_slot_invented",
+      "expected": "reject"
+    }
+  ]
+}
