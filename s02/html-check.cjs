@@ -67,6 +67,7 @@ if(personalityStart<0||personalityEnd<=personalityStart){
     catch(error){oneEventBlocked=String(error.message).includes('iki yeni gözlemlenmiş');}
     if(!oneEventBlocked){console.error('An NPC personality revision was accepted with fewer than two new observations.');failed++;}
     const approvedRevision=vm.runInContext(`({...sampleProfile,status:'established',revision:2,temperament:['calculating','resentful'],evidence:{...sampleProfile.evidence,observed:['İlk yeni ve tutarlı olay','İkinci yeni ve tutarlı olay']}})`,personalitySandbox);
+    personalitySandbox.approvedRevision=approvedRevision;
     const revised=personalitySandbox.mergeNpcPersonalityProfileV1(stored,approvedRevision,'npc:watcher');
     if(revised.revision!==2||revised.status!=='established'||!revised.temperament.includes('resentful')){console.error('An evidence-gated NPC personality revision was not accepted.');failed++;}
     const rollback=vm.runInContext(`({...approvedRevision,status:'provisional',revision:3,temperament:['calculating','cold'],evidence:{...approvedRevision.evidence,observed:['Üçüncü yeni olay','Dördüncü yeni olay']}})`,personalitySandbox);
