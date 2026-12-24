@@ -22,7 +22,7 @@ function fixtureGateway() {
   };
 }
 
-function setup({ interactionsReplies = [], gateway = fixtureGateway(), auth = response({ id: userId, is_anonymous: false }), env = {} } = {}) {
+function setup({ interactionsReplies = [], gateway = fixtureGateway(), auth = response({ id: userId, is_anonymous: false }), env = {}, rpcReplies = {} } = {}) {
   const calls = [];
   const handler = createHandler({
     env: name => ({
@@ -40,7 +40,12 @@ function setup({ interactionsReplies = [], gateway = fixtureGateway(), auth = re
       calls.push({ url: String(url), init });
       if (String(url).includes("/auth/v1/user")) return auth;
       if (String(url).includes("/functions/v1/gm-context")) return response(gateway);
-      if (String(url).includes("generativelanguage.googleapis.com/v1beta/interactions")) {
+      if (String(url).includes("/rpc/")) {
+        const name = String(url).split("/rpc/")[1];
+        const next = rpcReplies[name];
+        if (next === undefined) throw new Error(`missing_rpc_fixture_${name}`);
+        return next instanceof Response ? next : response(next);
+      }      if (String(url).includes("generativelanguage.googleapis.com/v1beta/interactions")) {
         assert.equal(init.headers["x-goog-api-key"], geminiKey);
         assert.equal(String(init.body).includes(geminiKey), false);
         const next = interactionsReplies.shift();
@@ -543,4 +548,253 @@ test("tool loop has a hard round cap", async () => {
   const result = await handler(req());
   assert.equal(result.status, 502);
   assert.equal((await result.json()).error.code, "tool_loop_limit");
+});
+
+
+test("Gemini-created consequential NPC receives its private profile in the same single V4 write", async () => {
+  const roomId = "10000000-0000-4000-8000-000000000001";
+
+  const autoNpcFixture = {
+    id: "npc:deneme-muhafiz",
+    name: "Deneme Muhafızı",
+    role: "Geçit muhafızı",
+    status: "present",
+    in_scene: true,
+    facts: ["Kervana geçiş izni vermeden önce belgeleri inceledi."],
+    quotes: ["Önce belgelerinizi göreyim."],
+  };
+
+  const autoProfileFixture = {
+    version: 1,
+    npc_id: "npc:deneme-muhafiz",
+    status: "provisional",
+    temperament: [],
+    moral_style: [],
+    social_strategy: [],
+    conflict_response: [],
+    deception_tendency: "unknown",
+    empathy_scope: "unknown",
+    primary_drive: "unknown",
+    secondary_drive: "",
+    fears: [],
+    vulnerabilities: [],
+    boundaries: [],
+    voice: {
+      register: "unknown",
+      rhythm: "unknown",
+    },
+    confidence: "low",
+    evidence: {
+      observed: ["Kervana geçiş izni vermeden önce belgeleri inceledi."],
+      inferred: [],
+      unknown: ["Temel motivasyonu henüz bilinmiyor."],
+    },
+    revision: 1,
+  };
+
+  const autoMemoryFixture = {
+    version: 1,
+    revision: 8,
+    last_checkpoint_turn: 4,
+    last_checkpoint_revision: 4,
+    checkpoint: null,
+    campaign: "Synthetic NPC profile campaign",
+    scene: "Eski geçit",
+    game_time_seconds: 3600,
+    combat_clock_round: 0,
+    npcs: [],
+    quests: [],
+    clues: [],
+    decisions: [],
+    open_threads: [],
+    character_facts: [],
+    combat: null,
+  };
+
+  const autoSubmissionFixture = {
+    narrative: "Muhafız belgeleri inceler ve geçiş için bekler.",
+    memory_patch: {
+      set: {
+        scene: "Deneme geçidi",
+      },
+      upsert: {
+        npcs: [autoNpcFixture],
+      },
+      remove: {},
+    },
+  };
+
+  const rpcReplies = {
+    dnd_get_gm_memory_v1: {
+      room_id: roomId,
+      room_code: "TESTROOM",
+      turn_no: 12,
+      memory_revision: 8,
+      gm_memory: autoMemoryFixture,
+    },
+    dnd_get_gm_player_roster_v1: {
+      room_id: roomId,
+      players: [{
+        id: userId,
+        display_name: "Test Oyuncusu",
+      }],
+    },
+    dnd_get_narrative_context_read_v1: {
+      session: {
+        active_hooks: [],
+      },
+    },
+    dnd_get_gm_inventory_delta_v4: {
+      batch_id: "30000000-0000-4000-8000-000000000001",
+      through_seq: 0,
+      events: [],
+    },
+    dnd_record_memory_shadow_v1: {
+      saved: true,
+      run_id: "40000000-0000-4000-8000-000000000001",
+      status: "previewed",
+    },
+    dnd_apply_gm_update_v4: {
+      ok: true,
+      mechanical_status: "applied",
+      narrative_status: "applied",
+      narrative_digest: "a".repeat(32),
+    },
+  };
+
+  const { handler, calls } = setup({
+    env: {
+      GM_V4_WRITE_ENABLED: "true",
+      SUPABASE_SERVICE_ROLE_KEY: "TEST_SERVICE_ROLE_SECRET",
+    },
+    rpcReplies,
+    interactionsReplies: [
+      {
+        id: "interaction-narrator-submit",
+        status: "requires_action",
+        steps: [{
+          type: "function_call",
+          id: "call-v4-auto-profile",
+          name: "submit_gm_update_v4",
+          arguments: autoSubmissionFixture,
+          status: "waiting",
+        }],
+        usage: {
+          total_input_tokens: 100,
+          total_output_tokens: 30,
+          total_tokens: 130,
+        },
+      },
+      {
+        id: "interaction-private-profile",
+        status: "completed",
+        steps: [{
+          type: "model_output",
+          content: [{
+            type: "text",
+            text: JSON.stringify(autoProfileFixture),
+          }],
+        }],
+        usage: {
+          total_input_tokens: 40,
+          total_output_tokens: 60,
+          total_tokens: 100,
+        },
+      },
+      {
+        id: "interaction-narrator-final",
+        status: "completed",
+        steps: [{
+          type: "model_output",
+          content: [{
+            type: "text",
+            text: "Muhafız belgelerinizi incelemeyi sürdürür.",
+          }],
+        }],
+        usage: {
+          total_input_tokens: 120,
+          total_output_tokens: 25,
+          total_tokens: 145,
+        },
+      },
+    ],
+  });
+
+  const result = await handler(req());
+  const body = await result.json();
+
+  assert.equal(result.status, 200);
+  assert.equal(body.ok, true);
+  assert.equal(body.function_calls, 1);
+
+  const interactions = calls.filter((call) =>
+    call.url.includes("/v1beta/interactions")
+  );
+
+  assert.equal(interactions.length, 3);
+
+  const narratorSubmit = JSON.parse(interactions[0].init.body);
+  const profileRequest = JSON.parse(interactions[1].init.body);
+  const narratorFinal = JSON.parse(interactions[2].init.body);
+
+  // The profile generator is a separate stateless, tool-less GM-private call.
+  assert.equal(profileRequest.store, false);
+  assert.equal(profileRequest.tools, undefined);
+  assert.match(
+    profileRequest.system_instruction,
+    /GM-özel NPC kişilik profili üreticisi/
+  );
+
+  const profileInput = JSON.stringify(profileRequest.input);
+  assert.match(profileInput, /Deneme Muhafızı/);
+  assert.match(profileInput, /belgeleri inceledi/);
+  assert.doesNotMatch(profileInput, /private_agenda|system_instruction/i);
+
+  assert.equal(profileRequest.response_format[0].mime_type, "application/json");
+  assert.equal(
+    profileRequest.response_format[0].schema.additionalProperties,
+    false
+  );
+
+  // Neither the initial narrator request nor its continuation receives the profile.
+  for (const request of [narratorSubmit, narratorFinal]) {
+    const serializedInput = JSON.stringify(request.input);
+    assert.equal(serializedInput.includes(JSON.stringify(autoProfileFixture)), false);
+    assert.equal(serializedInput.includes('"primary_drive"'), false);
+  }
+
+  assert.equal(
+    narratorSubmit.system_instruction.includes("NPC kişilik profili üreticisi"),
+    false
+  );
+
+  // The shadow preview and the actual V4 payload contain the same validated profile.
+  const shadowCalls = calls.filter((call) =>
+    call.url.includes("/rpc/dnd_record_memory_shadow_v1")
+  );
+  const applyCalls = calls.filter((call) =>
+    call.url.includes("/rpc/dnd_apply_gm_update_v4")
+  );
+
+  assert.equal(shadowCalls.length, 1);
+  assert.equal(applyCalls.length, 1);
+
+  const shadowPayload = JSON.parse(shadowCalls[0].init.body);
+  const applyPayload = JSON.parse(applyCalls[0].init.body);
+  const shadowNpc = shadowPayload.p_memory_after.npcs
+    .find((npc) => npc.id === autoNpcFixture.id);
+
+  const appliedMemory = applyPayload.p_update.memory;
+  const appliedNpc = appliedMemory.npcs
+    .find((npc) => npc.id === autoNpcFixture.id);
+
+  assert.ok(shadowNpc);
+  assert.ok(appliedNpc);
+  assert.deepEqual(shadowNpc.personality_profile_v1, autoProfileFixture);
+  assert.deepEqual(appliedNpc.personality_profile_v1, autoProfileFixture);
+
+  assert.equal(appliedMemory.revision, 9);
+  assert.equal(applyPayload.p_update.base_revision, 8);
+
+  assert.doesNotMatch(body.text, /primary_drive|Deneme Muhafızı/);
 });

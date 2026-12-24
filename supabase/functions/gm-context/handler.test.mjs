@@ -198,6 +198,7 @@ test('bundle preserves current authoritative state and includes source manifest 
   assert.equal(JSON.stringify(bundle).includes('secret-room-gm-key'), false);
 });
 
+
 test('inventory requests are explicitly marked unavailable without consuming event batches', () => {
   const parsed = validateContextRequest(baseBody({ targets: ['inventory'] }));
   const result = buildContextBundle(parsed, { gmMemory: ROOM_MEMORY });
@@ -362,4 +363,125 @@ test('per-user rate limiter blocks the 11th request in its window', async () => 
   for (let i = 0; i < 11; i++) last = await handler(request(baseBody({ request_id: `30000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}` })));
   assert.equal(last.status, 429);
   assert.equal((await last.json()).error.code, 'RATE_LIMITED');
+});
+
+test('NPC archive and active memory strip private personality profiles from public context', () => {
+  const privateProfile = {
+    revision: 1,
+    status: 'provisional',
+    primary_drive: 'ARCHIVE_PRIVATE_DRIVE_SENTINEL',
+  };
+
+  const gmMemory = {
+    ...ROOM_MEMORY.gm_memory,
+    npcs: ROOM_MEMORY.gm_memory.npcs.map((npc) =>
+      npc.id === 'npc:watcher'
+        ? { ...npc, personality_profile_v1: privateProfile }
+        : npc
+    ),
+  };
+
+  const archiveNpcRecord = {
+    id: 'npc:watcher',
+    name: 'Watcher archive',
+    summary: 'Watcher guarded the old mill.',
+    personality_profile_v1: privateProfile,
+    memory_profile: {
+      personality_profile_v1: {
+        primary_drive: 'NESTED_MEMORY_PRIVATE_SENTINEL',
+      },
+    },
+    profile: {
+      personality_profile_v1: {
+        primary_drive: 'NESTED_PROFILE_PRIVATE_SENTINEL',
+      },
+      memory_profile: {
+        personality_profile_v1: {
+          primary_drive: 'NESTED_PROFILE_MEMORY_PRIVATE_SENTINEL',
+        },
+      },
+    },
+  };
+
+  const parsed = validateContextRequest(baseBody({
+    query: 'copper token',
+    npc_ids: ['npc:watcher'],
+    targets: ['npc', 'clues', 'past_events'],
+  }));
+
+  const { bundle } = buildContextBundle(parsed, {
+    gmMemory: { ...ROOM_MEMORY, gm_memory: gmMemory },
+    npcContext: {
+      room_turn_no: 7,
+      npc_context: [{
+        npc_id: 'npc:watcher',
+        private_agenda: 'Return the token',
+      }],
+    },
+    memoryArchive: {
+      records: [
+        {
+          collection: 'npcs',
+          record_key: 'npc:watcher',
+          record: archiveNpcRecord,
+          score: 0.8,
+        },
+        {
+          collection: 'clues',
+          record_key: 'clue:token',
+          record: { summary: 'Old clue' },
+          score: 0.5,
+        },
+      ],
+    },
+  });
+
+  const activeNpc = bundle.collections.npcs.find(
+    (npc) => npc.id === 'npc:watcher'
+  );
+
+  assert.ok(activeNpc);
+  assert.equal(activeNpc.personality_profile_v1, undefined);
+
+  const archivedNpc = bundle.retrieved.memory_archive.find(
+    (row) => row.collection === 'npcs'
+  );
+
+  assert.ok(archivedNpc);
+  assert.equal(archivedNpc.record.name, 'Watcher archive');
+  assert.equal(archivedNpc.record.summary, 'Watcher guarded the old mill.');
+  assert.equal(archivedNpc.record.personality_profile_v1, undefined);
+  assert.equal(
+    archivedNpc.record.memory_profile.personality_profile_v1,
+    undefined
+  );
+  assert.equal(
+    archivedNpc.record.profile.personality_profile_v1,
+    undefined
+  );
+  assert.equal(
+    archivedNpc.record.profile.memory_profile.personality_profile_v1,
+    undefined
+  );
+
+  assert.ok(
+    bundle.retrieved.memory_archive.some(
+      (row) => row.collection === 'clues' && row.record.summary === 'Old clue'
+    )
+  );
+
+  assert.equal(
+    bundle.narrative_context.npc_context[0].private_agenda,
+    'Return the token'
+  );
+
+  const serialized = JSON.stringify(bundle);
+  for (const marker of [
+    'ARCHIVE_PRIVATE_DRIVE_SENTINEL',
+    'NESTED_MEMORY_PRIVATE_SENTINEL',
+    'NESTED_PROFILE_PRIVATE_SENTINEL',
+    'NESTED_PROFILE_MEMORY_PRIVATE_SENTINEL',
+  ]) {
+    assert.equal(serialized.includes(marker), false, `${marker} leaked`);
+  }
 });

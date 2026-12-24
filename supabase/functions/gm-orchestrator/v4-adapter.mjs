@@ -1,0 +1,865 @@
+const ROOT_DEFAULTS = {
+  version: 1,
+  revision: 0,
+  last_checkpoint_turn: 0,
+  last_checkpoint_revision: 0,
+  checkpoint: null,
+  campaign: "",
+  scene: "",
+  game_time_seconds: 0,
+  combat_clock_round: 0,
+  npcs: [],
+  quests: [],
+  clues: [],
+  decisions: [],
+  open_threads: [],
+  character_facts: [],
+  combat: null,
+};
+
+const COLLECTION_LIMITS = Object.freeze({
+  npcs: 16,
+  quests: 10,
+  clues: 14,
+  decisions: 12,
+  open_threads: 12,
+});
+const PLAYER_UPDATE_ZERO = Object.freeze({
+  xp_delta: 0,
+  hp_delta: 0,
+  damage_events: [],
+  temp_hp_set: null,
+  inventory_add: [],
+  inventory_remove: [],
+  conditions_add: [],
+  conditions_remove: [],
+});
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const UUID_V4_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const NPC_ID_RE = /^npc:[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const ID_RE = /^[a-z0-9][a-z0-9_-]{1,79}$/i;
+
+function isObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+function clone(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+function fail(code) {
+  const error = new Error(code);
+  error.code = code;
+  throw error;
+}
+function safeText(value, max, code) {
+  if (typeof value !== "string") fail(code);
+  const text = value.trim();
+  if (!text || Array.from(text).length > max) fail(code);
+  return text;
+}
+function identifier(item, collection) {
+  if (typeof item === "string" || typeof item === "number") return [String(item).toLocaleLowerCase("tr-TR")];
+  if (!isObject(item)) return [];
+  const keys = collection === "character_facts"
+    ? ["player_id", "key", "id", "slug", "name", "title"]
+    : ["key", "id", "slug", "player_id", "name", "title", "quest_id", "clue_id", "decision_id"];
+  return [...new Set(keys.map((key) => item[key]).filter((v) => v !== undefined && v !== null && String(v).trim()).map((v) => String(v).trim().toLocaleLowerCase("tr-TR")))];
+}
+function matches(a, b, collection) {
+  const aa = identifier(a, collection);
+  const bb = identifier(b, collection);
+  return aa.some((v) => bb.includes(v));
+}
+function normalizedBaseMemory(raw) {
+  if (typeof raw === "string") {
+    try { raw = JSON.parse(raw); } catch { fail("v4_base_memory_invalid_json"); }
+  }
+  if (!isObject(raw)) fail("v4_base_memory_not_object");
+  const base = { ...ROOT_DEFAULTS, ...clone(raw) };
+  for (const key of Object.keys(COLLECTION_LIMITS)) {
+    if (!Array.isArray(base[key])) fail(`v4_base_memory_${key}_not_array`);
+  }
+  if (!Array.isArray(base.character_facts)) fail("v4_base_memory_character_facts_not_array");
+  const revision = Number(base.revision ?? 0);
+  if (!Number.isSafeInteger(revision) || revision < 0) fail("v4_base_revision_invalid");
+  base.revision = revision;
+  const gameTime = Number(base.game_time_seconds ?? 0);
+  if (!Number.isSafeInteger(gameTime) || gameTime < 0) fail("v4_base_game_time_invalid");
+  base.game_time_seconds = gameTime;
+  return base;
+}
+
+function assertNoPrivateOrMechanicalFields(item, collection) {
+  const forbidden = new Set([
+    "characterfacts", "inventory", "inventorystate", "currency", "gold",
+    "privateagenda", "hiddenagenda", "gmonly", "knownfactrefs", "unawarefactrefs", "relationships",
+    "hp", "maxhp", "ac", "spellslots", "spellcasting", "resistances",
+    "damageimmunities", "damageresistances", "damagevulnerabilities",
+  ]);
+  for (const key of Object.keys(item)) {
+    const compactKey = key.toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (forbidden.has(compactKey)) fail(`v4_patch_forbidden_field_${collection}_${key.toLowerCase()}`);
+  }
+}
+
+function validateNpc(item) {
+  if (!isObject(item)) fail("v4_patch_npc_not_object");
+  assertNoPrivateOrMechanicalFields(item, "npcs");
+  const id = String(item.id || item.key || item.npc_id || "").trim();
+  if (!NPC_ID_RE.test(id)) fail("v4_patch_npc_id_invalid");
+  const name = safeText(item.name, 100, "v4_patch_npc_name_invalid");
+  const allowed = new Set([
+    "id", "key", "npc_id", "name", "role", "facts", "status", "quotes", "race", "age",
+    "gender", "appearance", "personality", "disposition", "location", "last_location",
+    "summary", "details", "in_scene", "is_present", "present", "scene_presence",
+    "isMonster", "hostileToParty", "updated_turn", "created_turn", "turn",
+  ]);
+  for (const key of Object.keys(item)) if (!allowed.has(key)) fail(`v4_patch_npc_unknown_field_${key}`);
+  if (item.facts !== undefined && (!Array.isArray(item.facts) || item.facts.length > 12 || item.facts.some((x) => typeof x !== "string" || x.length > 240))) fail("v4_patch_npc_facts_invalid");
+  if (item.quotes !== undefined && (!Array.isArray(item.quotes) || item.quotes.length > 4 || item.quotes.some((x) => typeof x !== "string" || x.length > 220))) fail("v4_patch_npc_quotes_invalid");
+  for (const key of ["role", "status", "race", "gender", "appearance", "personality", "disposition", "location", "last_location", "summary", "details"]) {
+    if (item[key] !== undefined && (typeof item[key] !== "string" || item[key].length > ({ details: 1200, summary: 500, appearance: 500, personality: 500 }[key] ?? 240))) fail(`v4_patch_npc_${key}_invalid`);
+  }
+  if (item.age !== undefined && (typeof item.age !== "string" && !Number.isInteger(item.age))) fail("v4_patch_npc_age_invalid");
+  for (const key of ["in_scene", "is_present", "present", "isMonster", "hostileToParty"]) if (item[key] !== undefined && typeof item[key] !== "boolean") fail(`v4_patch_npc_${key}_invalid`);
+  return { ...clone(item), id, name };
+}
+
+function validateQuest(item, validPlayerIds) {
+  if (!isObject(item)) fail("v4_patch_quest_not_object");
+  assertNoPrivateOrMechanicalFields(item, "quests");
+  const id = String(item.id || item.key || item.quest_id || "").trim();
+  if (!ID_RE.test(id)) fail("v4_patch_quest_id_invalid");
+  const title = safeText(item.title || item.name || item.summary, 90, "v4_patch_quest_title_invalid");
+  const statuses = new Set(["offered", "accepted", "in_progress", "ready_to_turn_in", "completed", "failed"]);
+  const status = statuses.has(String(item.status || "")) ? String(item.status) : "offered";
+  const owner = String(item.owner_player_id || item.ownerPlayerId || item.assigned_player_id || item.player_id || "");
+  const scope = item.scope === "personal" || item.scope === "party" ? item.scope : (owner ? "personal" : "party");
+  if (scope === "personal" && (!UUID_RE.test(owner) || !validPlayerIds.has(owner))) fail("v4_patch_quest_personal_owner_not_in_room");
+  let participants = [];
+  if (scope === "party") {
+    const source = Array.isArray(item.participant_player_ids) ? item.participant_player_ids
+      : Array.isArray(item.player_ids) ? item.player_ids
+      : Array.isArray(item.participants) ? item.participants.map((x) => typeof x === "string" ? x : x?.player_id || x?.id)
+      : [];
+    participants = [...new Set(source.map(String).filter((id) => validPlayerIds.has(id)))];
+    if (!participants.length) participants = [...validPlayerIds];
+    if (!participants.length) fail("v4_patch_quest_party_players_missing");
+  }
+  if (Array.isArray(item.steps) && item.steps.length > 12) fail("v4_patch_quest_steps_limit");
+  const result = { ...clone(item), id, title, scope, status };
+  delete result.ownerPlayerId;
+  delete result.assigned_player_id;
+  delete result.player_id;
+  delete result.player_ids;
+  delete result.participants;
+  if (scope === "personal") {
+    result.owner_player_id = owner;
+    delete result.participant_player_ids;
+  } else {
+    result.participant_player_ids = participants;
+    delete result.owner_player_id;
+  }
+  return result;
+}
+
+const NPC_PERSONALITY_PROFILE_KEYS_V1 = [
+  "version", "npc_id", "status", "temperament", "moral_style", "social_strategy",
+  "conflict_response", "deception_tendency", "empathy_scope", "primary_drive",
+  "secondary_drive", "fears", "vulnerabilities", "boundaries", "voice",
+  "confidence", "evidence", "revision",
+];
+const NPC_PERSONALITY_STABLE_KEYS_V1 = [
+  "temperament", "moral_style", "social_strategy", "conflict_response", "deception_tendency",
+  "empathy_scope", "primary_drive", "secondary_drive", "fears", "vulnerabilities", "boundaries", "voice",
+];
+
+const NPC_PERSONALITY_ENUMS_V1 = {
+  temperament: ["patient","volatile","impulsive","reserved","expressive","suspicious","trusting","proud","humble","anxious","stoic","curious","calculating","reckless","disciplined","vain","cynical","warm","cold","empathetic","callous","jealous","resentful","fearful","gregarious","aloof"],
+  moral_style: ["compassionate","principled","dutiful","fair","pragmatic","self_serving","opportunistic","predatory","cruel","ruthless","conflicted","idealistic","loyalist","vengeful","merciful","corruptible","unknown"],
+  social_strategy: ["direct","diplomatic","charming","intimidating","manipulative","evasive","transactional","withdrawn","domineering","conciliatory","deceptive","sarcastic","cooperative","guarded","provocative","passive_aggressive"],
+  conflict_response: ["confront","bargain","withdraw","flee","deceive","manipulate","intimidate","appease","retaliate","protect","exploit","freeze","seek_allies","endure"],
+};
+const npcProfileLength = (value) => Array.from(value).length;
+
+function validateNpcPersonalityProfileV1(profile, npc) {
+  if (!isObject(profile) || Object.keys(profile).length !== NPC_PERSONALITY_PROFILE_KEYS_V1.length ||
+      Object.keys(profile).some((key) => !NPC_PERSONALITY_PROFILE_KEYS_V1.includes(key))) {
+    fail("v4_npc_personality_profile_shape_invalid");
+  }
+  const expectedId = [npc?.npc_id, npc?.key, npc?.id]
+    .find((value) => typeof value === "string" && /^npc:[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value));
+  if (profile.version !== 1 || typeof profile.npc_id !== "string" ||
+      !/^npc:[a-z0-9]+(?:-[a-z0-9]+)*$/.test(profile.npc_id) ||
+      (expectedId && expectedId !== profile.npc_id)) fail("v4_npc_personality_identity_invalid");
+  if (!(["provisional", "established"].includes(profile.status)) ||
+      !(["low", "medium", "high"].includes(profile.confidence)) ||
+      !(["rare", "situational", "habitual", "predatory", "unknown"].includes(profile.deception_tendency)) ||
+      !(["broad", "selective", "narrow", "blunted", "cruel", "unknown"].includes(profile.empathy_scope)) ||
+      !Number.isInteger(profile.revision) || profile.revision < 1 || profile.revision > 999) {
+    fail("v4_npc_personality_profile_enum_or_revision_invalid");
+  }
+  const listRules = [
+    ["temperament", 4, 48, NPC_PERSONALITY_ENUMS_V1.temperament],
+    ["moral_style", 3, 48, NPC_PERSONALITY_ENUMS_V1.moral_style],
+    ["social_strategy", 4, 48, NPC_PERSONALITY_ENUMS_V1.social_strategy],
+    ["conflict_response", 3, 48, NPC_PERSONALITY_ENUMS_V1.conflict_response],
+    ["fears", 3, 90, null], ["vulnerabilities", 3, 90, null], ["boundaries", 4, 100, null],
+  ];
+  for (const [key, maxItems, maxLength, allowedValues] of listRules) {
+    const value = profile[key];
+    if (!Array.isArray(value) || value.length > maxItems || new Set(value).size !== value.length ||
+        value.some((item) => typeof item !== "string" || !item.trim() || npcProfileLength(item) > maxLength ||
+          (allowedValues && !allowedValues.includes(item)))) {
+      fail("v4_npc_personality_profile_list_invalid_" + key);
+    }
+  }
+  if (typeof profile.primary_drive !== "string" || !profile.primary_drive.trim() || npcProfileLength(profile.primary_drive) > 120 ||
+      typeof profile.secondary_drive !== "string" || npcProfileLength(profile.secondary_drive) > 120 ||
+      !isObject(profile.voice) || Object.keys(profile.voice).length !== 2 ||
+      Object.keys(profile.voice).some((key) => !["register", "rhythm"].includes(key)) ||
+      typeof profile.voice.register !== "string" || !profile.voice.register.trim() || npcProfileLength(profile.voice.register) > 48 ||
+      typeof profile.voice.rhythm !== "string" || !profile.voice.rhythm.trim() || npcProfileLength(profile.voice.rhythm) > 48) {
+    fail("v4_npc_personality_profile_text_invalid");
+  }
+  if (!isObject(profile.evidence) || Object.keys(profile.evidence).length !== 3 ||
+      Object.keys(profile.evidence).some((key) => !["observed", "inferred", "unknown"].includes(key))) {
+    fail("v4_npc_personality_profile_evidence_invalid");
+  }
+  for (const [key, maxLength] of [["observed",160],["inferred",160],["unknown",120]]) {
+    const value = profile.evidence[key];
+    if (!Array.isArray(value) || value.length > 4 || new Set(value).size !== value.length ||
+        value.some((item) => typeof item !== "string" || !item.trim() || npcProfileLength(item) > maxLength)) {
+      fail("v4_npc_personality_profile_evidence_invalid_" + key);
+    }
+  }
+  if (JSON.stringify(profile).length > 1_400) fail("v4_npc_personality_profile_too_large");
+  return clone(profile);
+}
+
+function mergeNpcPersonalityProfileV1(oldNpc, nextNpc) {
+  const oldProfile = isObject(oldNpc?.personality_profile_v1) ? oldNpc.personality_profile_v1 : null;
+  const nextProfile = isObject(nextNpc?.personality_profile_v1) ? nextNpc.personality_profile_v1 : null;
+  if (!oldProfile) {
+    if (nextProfile && (nextProfile.revision !== 1 || nextProfile.status !== "provisional")) {
+      fail("v4_npc_personality_initial_profile_must_be_provisional_revision_1");
+    }
+    return;
+  }
+  if (!nextProfile) {
+    nextNpc.personality_profile_v1 = clone(oldProfile);
+    return;
+  }
+  if (JSON.stringify(oldProfile) === JSON.stringify(nextProfile)) return;
+  if (nextProfile.revision !== oldProfile.revision + 1) fail("v4_npc_personality_revision_must_increment_once");
+  if (oldProfile.status === "established" && nextProfile.status !== "established") fail("v4_npc_personality_established_cannot_regress");
+  const oldObserved = Array.isArray(oldProfile.evidence?.observed) ? oldProfile.evidence.observed : [];
+  const nextObserved = Array.isArray(nextProfile.evidence?.observed) ? nextProfile.evidence.observed : [];
+  const newObservations = nextObserved.filter((fact) => !oldObserved.includes(fact));
+  if (newObservations.length < 2) fail("v4_npc_personality_revision_requires_two_new_observations");
+  const stableChanged = NPC_PERSONALITY_STABLE_KEYS_V1.some((key) =>
+    JSON.stringify(oldProfile[key]) !== JSON.stringify(nextProfile[key]));
+  if (!stableChanged && !(oldProfile.status === "provisional" && nextProfile.status === "established")) {
+    fail("v4_npc_personality_revision_requires_stable_trait_change");
+  }
+}
+function validateGenericRecord(item, collection) {
+  if (!isObject(item)) fail(`v4_patch_${collection}_not_object`);
+  assertNoPrivateOrMechanicalFields(item, collection);
+  const aliases = identifier(item, collection);
+  if (!aliases.length) fail(`v4_patch_${collection}_identifier_missing`);
+  const serialized = JSON.stringify(item);
+  if (serialized.length > 5_000) fail(`v4_patch_${collection}_record_too_large`);
+  return clone(item);
+}
+
+function validateCheckpoint(raw, roomCode, turnNo, nextRevision, previous) {
+  if (raw === undefined || raw === null) return previous;
+  if (!isObject(raw) || typeof raw.recommended !== "boolean") fail("v4_checkpoint_invalid");
+  if (!raw.recommended) return previous;
+  if (!["story_break", "context_pressure", "both"].includes(raw.type)) fail("v4_checkpoint_type_invalid");
+  const reason = safeText(raw.reason, 360, "v4_checkpoint_reason_invalid");
+  if (Array.from(reason).length < 8) fail("v4_checkpoint_reason_too_short");
+  const handoff = safeText(raw.handoff_summary, 1200, "v4_checkpoint_handoff_invalid");
+  return {
+    id: `cp-${String(roomCode).toLowerCase()}-r${nextRevision}-t${turnNo}`,
+    status: "pending",
+    type: raw.type,
+    reason,
+    handoff_summary: handoff,
+    turn: turnNo,
+    revision: nextRevision,
+  };
+}
+
+export function applyMemoryPatch(baseRaw, patch, players, { roomCode, turnNo, checkpoint } = {}) {
+  const before = normalizedBaseMemory(baseRaw);
+  if (!isObject(patch)) fail("v4_memory_patch_required");
+  const allowedPatchKeys = new Set(["set", "upsert", "remove"]);
+  for (const key of Object.keys(patch)) if (!allowedPatchKeys.has(key)) fail(`v4_memory_patch_unknown_root_${key}`);
+  const set = patch.set ?? {};
+  const upsert = patch.upsert ?? {};
+  const remove = patch.remove ?? {};
+  if (!isObject(set) || !isObject(upsert) || !isObject(remove)) fail("v4_memory_patch_sections_invalid");
+
+  const memory = clone(before);
+  for (const key of Object.keys(set)) {
+    if (!["campaign", "scene", "game_time_seconds"].includes(key)) fail(`v4_memory_patch_set_not_supported_${key}`);
+  }
+  if (Object.hasOwn(set, "campaign")) {
+    if (typeof set.campaign !== "string" || set.campaign.length > 800) fail("v4_memory_patch_campaign_invalid");
+    memory.campaign = set.campaign;
+  }
+  if (Object.hasOwn(set, "scene")) {
+    if (typeof set.scene !== "string" || set.scene.length > 800) fail("v4_memory_patch_scene_invalid");
+    memory.scene = set.scene;
+  }
+  if (Object.hasOwn(set, "game_time_seconds")) {
+    const next = Number(set.game_time_seconds);
+    if (!Number.isSafeInteger(next) || next < before.game_time_seconds || next - before.game_time_seconds > 604800) fail("v4_memory_patch_game_time_invalid");
+    memory.game_time_seconds = next;
+  }
+
+  const validPlayerIds = new Set(players.map((p) => p.id));
+  const previousCheckpoint = memory.checkpoint;
+  memory.checkpoint = validateCheckpoint(checkpoint, roomCode, turnNo, before.revision + 1, previousCheckpoint);
+  if (isObject(checkpoint) && checkpoint.recommended === true) {
+    memory.last_checkpoint_turn = turnNo;
+    memory.last_checkpoint_revision = before.revision + 1;
+  }
+
+  for (const key of Object.keys(upsert)) if (!Object.hasOwn(COLLECTION_LIMITS, key)) fail(`v4_memory_patch_upsert_not_supported_${key}`);
+  for (const key of Object.keys(remove)) if (!Object.hasOwn(COLLECTION_LIMITS, key)) fail(`v4_memory_patch_remove_not_supported_${key}`);
+  for (const collection of Object.keys(COLLECTION_LIMITS)) {
+    const additions = upsert[collection] ?? [];
+    const removals = remove[collection] ?? [];
+    if (!Array.isArray(additions) || additions.length > COLLECTION_LIMITS[collection]) fail(`v4_memory_patch_${collection}_upsert_invalid`);
+    if (!Array.isArray(removals) || removals.length > COLLECTION_LIMITS[collection]) fail(`v4_memory_patch_${collection}_remove_invalid`);
+    let list = [...memory[collection]];
+    for (const token of removals) {
+      if ((typeof token !== "string" && typeof token !== "number") || !String(token).trim() || String(token).length > 120) fail(`v4_memory_patch_${collection}_remove_token_invalid`);
+      const lowered = String(token).toLocaleLowerCase("tr-TR");
+      list = list.filter((item) => !identifier(item, collection).includes(lowered));
+    }
+    for (const rawItem of additions) {
+      let item;
+      if (collection === "npcs") {
+        const npcInput = isObject(rawItem) ? { ...rawItem } : rawItem;
+        const personalityProfile = isObject(npcInput) ? npcInput.personality_profile_v1 : undefined;
+        if (isObject(npcInput)) delete npcInput.personality_profile_v1;
+        item = validateNpc(npcInput);
+        if (personalityProfile !== undefined) {
+          item.personality_profile_v1 = validateNpcPersonalityProfileV1(personalityProfile, item);
+        }
+      } else if (collection === "quests") item = validateQuest(rawItem, validPlayerIds);
+      else item = validateGenericRecord(rawItem, collection);
+      const ids = identifier(item, collection);
+      const index = list.findIndex((old) => matches(old, item, collection));
+      const old = index >= 0 ? list[index] : null;
+      if (collection === "npcs") mergeNpcPersonalityProfileV1(old ?? {}, item);
+      if (collection === "quests" && old) {
+        const oldOwner = String(old.owner_player_id || old.ownerPlayerId || old.assigned_player_id || old.player_id || "");
+        const oldScope = old.scope === "personal" || oldOwner ? "personal" : "party";
+        if (oldScope !== item.scope) fail("v4_quest_scope_immutable");
+        if (oldScope === "personal" && oldOwner && oldOwner !== item.owner_player_id) fail("v4_quest_owner_immutable");
+        const merged = { ...old, ...item };
+        if (old.rewards || item.rewards) merged.rewards = { ...(old.rewards || {}), ...(item.rewards || {}) };
+        merged.reward_claimed_player_ids = [...new Set([...(old.reward_claimed_player_ids || []), ...(item.reward_claimed_player_ids || [])].map(String))];
+        if (Array.isArray(merged.steps)) {
+          const oldSteps = Array.isArray(old.steps) ? old.steps : [];
+          merged.steps = merged.steps.map((step) => {
+            const previous = oldSteps.find((x) => String(x?.id || x?.key || "") === String(step?.id || step?.key || ""));
+            return previous ? { ...previous, ...step, reward_claimed_player_ids: [...new Set([...(previous.reward_claimed_player_ids || []), ...(step.reward_claimed_player_ids || [])].map(String))] } : step;
+          });
+        }
+        list[index] = merged;
+      } else if (index >= 0) {
+        list[index] = { ...old, ...item };
+      } else {
+        list.push(item);
+      }
+    }
+    if (list.length > COLLECTION_LIMITS[collection]) fail(`v4_memory_collection_limit_${collection}`);
+    memory[collection] = list;
+  }
+
+  memory.revision = before.revision + 1;
+  if (memory.revision > 2_147_483_647) fail("v4_memory_revision_overflow");
+  if (JSON.stringify(memory).length > 11_000) fail("v4_memory_active_budget_exceeded");
+  return { before, after: memory };
+}
+
+function labelFor(record, fallback) {
+  if (!isObject(record)) return fallback;
+  return String(record.title || record.name || record.id || record.key || record.summary || fallback).slice(0, 180);
+}
+function claimFor(record, fallback) {
+  if (!isObject(record)) return fallback;
+  const value = record.summary || record.description || record.details || record.name || record.title || record.status || "";
+  const cleaned = String(value).replace(/\s+/g, " ").trim();
+  return (cleaned || fallback).slice(0, 360);
+}
+function collectionDiff(collection, beforeList, afterList, events, operations) {
+  const idFor = (item) => identifier(item, collection)[0] ?? "";
+  const before = new Map(beforeList.map((item) => [idFor(item), item]));
+  const after = new Map(afterList.map((item) => [idFor(item), item]));
+  for (const [key, item] of after) {
+    const old = before.get(key);
+    if (!old || JSON.stringify(old) !== JSON.stringify(item)) {
+      const change = old ? "updated" : "added";
+      operations.push({ operation_id: operations.length + 1, collection, subject_key: key, change, before: old ?? null, after: item });
+    }
+  }
+  for (const [key, item] of before) {
+    if (!after.has(key)) operations.push({ operation_id: operations.length + 1, collection, subject_key: key, change: "removed", before: item, after: null });
+  }
+}
+
+const EVENT_KIND = Object.freeze({
+  npcs: "npc_record",
+  quests: "quest",
+  clues: "clue",
+  decisions: "decision",
+  open_threads: "open_thread",
+  campaign: "campaign",
+  scene: "scene",
+  game_time_seconds: "game_time",
+  game_time: "game_time",
+  checkpoint: "other",
+});
+
+export function buildMemoryShadow(before, after, narrative, turnNo) {
+  const operations = [];
+  for (const collection of Object.keys(COLLECTION_LIMITS)) {
+    collectionDiff(collection, before[collection] || [], after[collection] || [], null, operations);
+  }
+  for (const key of ["campaign", "scene", "game_time_seconds", "checkpoint"]) {
+    if (JSON.stringify(before[key] ?? null) !== JSON.stringify(after[key] ?? null)) {
+      operations.push({
+        operation_id: operations.length + 1,
+        collection: key === "game_time_seconds" ? "game_time" : key,
+        subject_key: key,
+        change: before[key] === null || before[key] === undefined || before[key] === "" ? "added" : "updated",
+        before: before[key] ?? null,
+        after: after[key] ?? null,
+      });
+    }
+  }
+  if (operations.length > 100) fail("v4_shadow_operation_limit");
+  const events = operations.map((op) => {
+    const record = op.after ?? op.before;
+    return {
+      operation_id: op.operation_id,
+      event_kind: EVENT_KIND[op.collection] || "other",
+      collection: op.collection,
+      subject_key: op.subject_key,
+      change_type: op.change,
+      label: labelFor(record, op.subject_key),
+      claim: claimFor(record, `${op.collection} kaydı ${op.change}.`),
+      basis: "unknown",
+      proof_present: false,
+      evidence_message_ids: [],
+      inventory_event_seqs: [],
+    };
+  });
+  return {
+    memory_diff: { version: 1, operations },
+    findings: {
+      schema_version: 1,
+      evidence_state: "not_supplied_by_model",
+      unverified_operation_count: operations.length,
+    },
+    events,
+  };
+}
+
+function normalizeNe(raw, turnNo, activeHooks) {
+  const fallback = {
+    v: 2,
+    turn_id: `tur-${turnNo}`,
+    tone: "matter_of_fact",
+    active_hooks: Array.isArray(activeHooks) ? activeHooks.filter((x) => typeof x === "string").slice(0, 3) : [],
+    resolved_hooks: [],
+    telemetry_summary: { ended_with_question: false, npc_reactions: [], tension_delta: 0, travel_days_elapsed: 0 },
+    state_updates: { relationship_deltas: [], npc_knowledge_updates: [] },
+  };
+  if (raw === undefined || raw === null) return fallback;
+  if (!isObject(raw)) fail("v4_ne_not_object");
+  const allowed = new Set(["v", "turn_id", "tone", "active_hooks", "resolved_hooks", "telemetry_summary", "state_updates"]);
+  for (const key of Object.keys(raw)) if (!allowed.has(key)) fail(`v4_ne_unknown_field_${key}`);
+  if (raw.v !== 2 || typeof raw.turn_id !== "string" || !raw.turn_id.trim() || raw.turn_id.length > 120 || raw.turn_id !== `tur-${turnNo}`) fail("v4_ne_version_or_turn_id_invalid");
+  if (!["cheerful", "playful_flirt", "tense", "dramatic", "melancholic", "matter_of_fact"].includes(raw.tone)) fail("v4_ne_tone_invalid");
+  for (const key of ["active_hooks", "resolved_hooks"]) {
+    if (!Array.isArray(raw[key]) || raw[key].length > (key === "active_hooks" ? 3 : 2) || raw[key].some((x) => typeof x !== "string" || Array.from(x).length > 200)) fail(`v4_ne_${key}_invalid`);
+  }
+  const telemetry = raw.telemetry_summary;
+  if (!isObject(telemetry)) fail("v4_ne_telemetry_invalid");
+  const tAllowed = new Set(["ended_with_question", "npc_reactions", "tension_delta", "travel_days_elapsed", "romance_delta", "jealousy_delta", "trust_delta"]);
+  for (const key of Object.keys(telemetry)) if (!tAllowed.has(key)) fail(`v4_ne_telemetry_unknown_${key}`);
+  if (typeof telemetry.ended_with_question !== "boolean" || !Array.isArray(telemetry.npc_reactions) || telemetry.npc_reactions.length > 2 || telemetry.npc_reactions.some((x) => typeof x !== "string" || x.length > 200)) fail("v4_ne_telemetry_core_invalid");
+  for (const [key, min, max] of [["tension_delta", -50, 50], ["travel_days_elapsed", 0, 36500], ["romance_delta", -30, 30], ["jealousy_delta", -30, 50], ["trust_delta", -50, 50]]) {
+    if (telemetry[key] !== undefined && (!Number.isInteger(telemetry[key]) || telemetry[key] < min || telemetry[key] > max)) fail(`v4_ne_${key}_invalid`);
+  }
+  const state = raw.state_updates;
+  if (!isObject(state) || !Array.isArray(state.relationship_deltas) || state.relationship_deltas.length > 4 || !Array.isArray(state.npc_knowledge_updates) || state.npc_knowledge_updates.length > 12) fail("v4_ne_state_updates_invalid");
+  return clone(raw);
+}
+
+function validateSubmission(args) {
+  if (!isObject(args)) fail("v4_submission_not_object");
+  const allowed = new Set(["narrative", "memory_patch", "ne", "checkpoint", "atlas_updates", "journal_updates"]);
+  for (const key of Object.keys(args)) if (!allowed.has(key)) fail(`v4_submission_unknown_field_${key}`);
+  const narrative = safeText(args.narrative, 2500, "v4_narrative_invalid");
+  if (Array.from(narrative).length < 1) fail("v4_narrative_empty");
+  if (!isObject(args.memory_patch)) fail("v4_memory_patch_required");
+  const atlas = args.atlas_updates ?? [];
+  const journal = args.journal_updates ?? [];
+  if (!Array.isArray(atlas) || atlas.length > 8) fail("v4_atlas_updates_invalid");
+  if (!Array.isArray(journal) || journal.length > 1) fail("v4_journal_updates_invalid");
+  for (const item of atlas) {
+    if (!isObject(item) || !["npc", "place"].includes(item.kind) || typeof item.key !== "string" || typeof item.name !== "string" || typeof item.summary !== "string") fail("v4_atlas_record_invalid");
+    if (item.summary.length > 280 || String(item.details || "").length > 1200 || String(item.name).length > 80) fail("v4_atlas_record_too_large");
+  }
+  for (const item of journal) {
+    if (!isObject(item) || typeof item.event_key !== "string" || typeof item.chapter_key !== "string" || typeof item.chapter_title !== "string" || typeof item.kind !== "string" || typeof item.title !== "string" || typeof item.summary !== "string") fail("v4_journal_record_invalid");
+    if (item.summary.length > 220 || String(item.details || "").length > 500 || item.title.length > 90 || item.chapter_title.length > 100) fail("v4_journal_record_too_large");
+  }
+  return { narrative, memory_patch: clone(args.memory_patch), ne: args.ne, checkpoint: args.checkpoint, atlas_updates: clone(atlas), journal_updates: clone(journal) };
+}
+
+async function callRpc(fetcher, supabaseUrl, apiKey, authHeader, name, args, timeoutMs = 15_000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetcher(`${supabaseUrl.replace(/\/+$/, "")}/rest/v1/rpc/${name}`, {
+      method: "POST",
+      headers: { apikey: apiKey, Authorization: authHeader, "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(args),
+      signal: controller.signal,
+      cache: "no-store",
+      redirect: "error",
+    });
+    const text = await response.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch { fail("v4_rpc_invalid_json"); }
+    if (!response.ok) {
+      const err = new Error("v4_rpc_rejected");
+      err.httpStatus = response.status;
+      err.safeCode = /NE_AUTH_REQUIRED/i.test(text) ? "NE_AUTH_REQUIRED"
+        : /request_id.*different|digest.*conflict/i.test(text) ? "NE_DIGEST_CONFLICT"
+        : response.status >= 500 ? "NE_STORAGE_ERROR" : "V4_RPC_REJECTED";
+      throw err;
+    }
+    return data;
+  } catch (error) {
+    if (controller.signal.aborted) {
+      const err = new Error("v4_rpc_timeout");
+      err.safeCode = "NE_STORAGE_ERROR";
+      throw err;
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function byteLength(text) {
+  return new TextEncoder().encode(text).length;
+}
+
+async function writeAudit({ fetcher, supabaseUrl, serviceRoleKey, requestId, roomId, turnNo, baseRevision, gameTime, payload, status, errorCode, httpStatus }) {
+  if (!serviceRoleKey) return { attempted: false, ok: false, code: "audit_secret_missing" };
+  const narrativeStatus = status?.narrative_status;
+  const mechanicalStatus = status?.mechanical_status;
+  let reason = errorCode || status?.narrative_code || null;
+  let stage = "v4_rpc_apply";
+  let mech = mechanicalStatus === "applied" ? "applied" : mechanicalStatus === "replayed" ? "replayed" : "rolled_back";
+  let failOpen = false;
+  let preAuthScope = "server_verified";
+  let verifiedRoom = roomId;
+  let auditHttpStatus = httpStatus || 200;
+  if (!reason && mechanicalStatus === "replayed") reason = "NE_REPLAYED";
+  if (!reason && ["NE_SCHEMA_INVALID", "NE_ATOMIC_STATE_REJECTED", "NE_STORAGE_ERROR", "NE_LOGICAL_TURN_CONFLICT"].includes(narrativeStatus)) reason = narrativeStatus;
+  if (!reason || !["NE_REPLAYED", "NE_DIGEST_CONFLICT", "NE_LOGICAL_TURN_CONFLICT", "NE_SCHEMA_INVALID", "NE_ATOMIC_STATE_REJECTED", "NE_STORAGE_ERROR", "NE_AUTH_REQUIRED"].includes(reason)) {
+    return { attempted: false, ok: true, code: "no_audit_reason_for_success" };
+  }
+  if (reason === "NE_AUTH_REQUIRED") {
+    stage = "auth_scope";
+    mech = "skipped_pre_auth";
+    failOpen = false;
+    preAuthScope = "room_mismatch";
+    verifiedRoom = null;
+    auditHttpStatus = 401;
+  } else if (reason === "NE_LOGICAL_TURN_CONFLICT" || reason === "NE_REPLAYED" || reason === "NE_DIGEST_CONFLICT") {
+    stage = "idempotency_check";
+    failOpen = false;
+    if (reason === "NE_LOGICAL_TURN_CONFLICT") mech = "not_run";
+  } else {
+    stage = reason === "NE_SCHEMA_INVALID" ? "schema_validation" : reason === "NE_ATOMIC_STATE_REJECTED" ? "perception_verification" : "v4_rpc_apply";
+    failOpen = mech === "applied" || mech === "replayed";
+  }
+  const digest = status?.narrative_digest || status?.mechanical_digest || null;
+  const candidateDigest = typeof digest === "string" && /^[0-9a-f]{32}$/i.test(digest) ? digest.toLowerCase() : null;
+  const params = {
+    p_verified_room_id: verifiedRoom,
+    p_pre_auth_scope_class: preAuthScope,
+    p_correlation_id: requestId,
+    p_request_id: requestId,
+    p_accepted_turn_no: turnNo,
+    p_base_revision: baseRevision,
+    p_game_time_seconds: gameTime,
+    p_actor_scope: "gm_orchestrator",
+    p_error_stage: stage,
+    p_outcome: reason === "NE_ATOMIC_STATE_REJECTED" ? "rejected" : null,
+    p_mechanical_outcome: mech,
+    p_mechanical_fail_open_applied: failOpen,
+    p_raw_reason_code: reason,
+    p_raw_detail_code: status?.narrative_detail_code || null,
+    p_digest_algorithm: candidateDigest ? "md5_legacy_ref" : null,
+    p_digest_version: candidateDigest ? "a16_32_v1" : null,
+    p_candidate_digest: candidateDigest,
+    p_payload_bytes: byteLength(JSON.stringify(payload)),
+    p_unicode_char_count: Array.from(payload.narrative).length,
+    p_truncated_context: false,
+    p_http_status_ref: Math.max(100, Math.min(599, Number(auditHttpStatus) || 500)),
+  };
+  try {
+    const response = await fetcher(`${supabaseUrl.replace(/\/+$/, "")}/rest/v1/rpc/dnd_record_narrative_audit_event_v1`, {
+      method: "POST",
+      headers: { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}`, "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(params),
+      cache: "no-store",
+      redirect: "error",
+    });
+    if (!response.ok) return { attempted: true, ok: false, code: "audit_rpc_rejected", http_status: response.status };
+    return { attempted: true, ok: true, event_id: await response.json().catch(() => null) };
+  } catch {
+    return { attempted: true, ok: false, code: "audit_rpc_unavailable" };
+  }
+}
+
+export async function applyGmUpdateV4(args, options) {
+  const submission = validateSubmission(args);
+  const {
+    fetcher = fetch,
+    supabaseUrl,
+    apiKey,
+    authHeader,
+    serviceRoleKey,
+    roomCode,
+    gmKey,
+    uuid = () => crypto.randomUUID(),
+    timeoutMs = 15_000,
+    activeHooks = [],
+    createNpcPersonalityProfile = null,
+  } = options || {};
+  if (!supabaseUrl || !apiKey || !authHeader || !roomCode || !gmKey) fail("v4_write_context_missing");
+  if (!serviceRoleKey) fail("v4_audit_secret_missing_write_disabled");
+
+  const read = await callRpc(fetcher, supabaseUrl, apiKey, authHeader, "dnd_get_gm_memory_v1", {
+    p_room_code: roomCode,
+    p_gm_key: gmKey,
+  }, timeoutMs);
+  if (!isObject(read) || !UUID_RE.test(String(read.room_id || "")) || !Number.isInteger(read.turn_no) || read.turn_no < 1 || !isObject(read.gm_memory)) fail("v4_write_room_context_invalid");
+  const roster = await callRpc(fetcher, supabaseUrl, apiKey, authHeader, "dnd_get_gm_player_roster_v1", {
+    p_room_code: roomCode,
+    p_gm_key: gmKey,
+  }, timeoutMs);
+  const players = Array.isArray(roster?.players) ? roster.players : Array.isArray(roster) ? roster : null;
+  if (!players || players.length < 1 || players.length > 12 || (isObject(roster) && roster.room_id !== read.room_id)) fail("v4_write_player_roster_invalid");
+  const ids = new Set();
+  for (const player of players) {
+    if (!isObject(player) || !UUID_RE.test(String(player.id || "")) || typeof player.display_name !== "string" || !player.display_name.trim() || ids.has(player.id)) fail("v4_write_player_roster_invalid");
+    ids.add(player.id);
+  }
+
+  const narrativeContext = await callRpc(fetcher, supabaseUrl, apiKey, authHeader, "dnd_get_narrative_context_read_v1", {
+    p_room_code: roomCode,
+    p_gm_key: gmKey,
+    p_npc_ids: [],
+  }, timeoutMs);
+  const storedHooks = Array.isArray(narrativeContext?.session?.active_hooks)
+    ? narrativeContext.session.active_hooks.filter((x) => typeof x === "string").slice(0, 3)
+    : activeHooks;
+
+  const turnNo = Number(read.turn_no);
+  const baseRevision = Number(read.memory_revision ?? read.gm_memory.revision ?? 0);
+  if (!Number.isInteger(baseRevision) || baseRevision < 0) fail("v4_write_base_revision_invalid");
+  const submittedNpcUpserts = Array.isArray(submission.memory_patch?.upsert?.npcs)
+    ? submission.memory_patch.upsert.npcs
+    : [];
+  if (submittedNpcUpserts.some((item) =>
+    isObject(item) && Object.hasOwn(item, "personality_profile_v1"))) {
+    fail("v4_npc_personality_profile_server_owned");
+  }
+  const submittedNpcIds = new Set(
+    submittedNpcUpserts
+      .map((item) => String(item?.id || item?.key || item?.npc_id || "").trim())
+      .filter(Boolean)
+  );
+  const { before, after } = applyMemoryPatch(read.gm_memory, submission.memory_patch, players, {
+    roomCode,
+    turnNo,
+    checkpoint: submission.checkpoint,
+  });
+  if (before.revision !== baseRevision) fail("v4_write_memory_revision_mismatch");
+  if (typeof createNpcPersonalityProfile === "function" && submittedNpcIds.size > 0) {
+    for (const npc of after.npcs) {
+      if (!submittedNpcIds.has(String(npc.id)) || npc.personality_profile_v1 != null) continue;
+
+      try {
+        const generated = await createNpcPersonalityProfile(clone(npc), {
+          scene: typeof after.scene === "string" ? after.scene : "",
+          turnNo,
+        });
+        if (generated == null) continue;
+
+        const validated = validateNpcPersonalityProfileV1(generated, npc);
+        const candidate = { ...npc, personality_profile_v1: validated };
+
+        mergeNpcPersonalityProfileV1({}, candidate);
+        npc.personality_profile_v1 = validated;
+      } catch {
+        // Profile generation is optional: preserve the normal NPC write.
+        // Invalid or failed profiles are never attached to memory.
+      }
+    }
+  }
+
+  const batch = await callRpc(fetcher, supabaseUrl, apiKey, authHeader, "dnd_get_gm_inventory_delta_v4", {
+    p_room_code: roomCode,
+    p_gm_key: gmKey,
+    p_force_snapshot: false,
+  }, timeoutMs);
+  if (!isObject(batch) || !UUID_RE.test(String(batch.batch_id || "")) || !Number.isSafeInteger(Number(batch.through_seq)) || Number(batch.through_seq) < 0) fail("v4_write_inventory_batch_invalid");
+  const requestId = uuid();
+  if (!UUID_V4_RE.test(requestId)) fail("v4_write_request_id_invalid_uuidv4");
+  const shadow = buildMemoryShadow(before, after, submission.narrative, turnNo);
+  const shadowResult = await callRpc(fetcher, supabaseUrl, apiKey, authHeader, "dnd_record_memory_shadow_v1", {
+    p_room_code: roomCode,
+    p_gm_key: gmKey,
+    p_request_id: requestId,
+    p_turn_no: turnNo,
+    p_base_revision: baseRevision,
+    p_inventory_batch_id: batch.batch_id,
+    p_inventory_events_through_seq: Number(batch.through_seq),
+    p_memory_before: before,
+    p_memory_after: after,
+    p_memory_diff: shadow.memory_diff,
+    p_findings: shadow.findings,
+    p_events: shadow.events,
+    p_narrative: submission.narrative,
+  }, timeoutMs);
+  if (!isObject(shadowResult) || shadowResult.saved !== true || shadowResult.status !== "previewed") fail("v4_write_shadow_preview_not_saved");
+
+  const currentNe = normalizeNe(submission.ne, turnNo, storedHooks);
+  currentNe.telemetry_summary.ended_with_question = /\?\s*[”"')\]]*$/u.test(submission.narrative);
+  const payload = {
+    protocol: "GM_UPDATE_V4",
+    schema_version: 1,
+    request_id: requestId,
+    inventory_batch_id: batch.batch_id,
+    turn: turnNo,
+    base_revision: baseRevision,
+    inventory_events_through_seq: Number(batch.through_seq),
+    narrative: submission.narrative,
+    updates: players.map((player) => ({ player_id: player.id, ...PLAYER_UPDATE_ZERO })),
+    inventory_ops: [],
+    currency_ops: [],
+    spell_ops: [],
+    memory: after,
+    checkpoint: submission.checkpoint ?? null,
+    checkpoint_ack: null,
+    atlas_updates: submission.atlas_updates,
+    journal_updates: submission.journal_updates,
+    engine_events: { combat: [], map: [] },
+    ne: currentNe,
+  };
+
+  let result;
+  try {
+    result = await callRpc(fetcher, supabaseUrl, apiKey, authHeader, "dnd_apply_gm_update_v4", {
+      p_room_code: roomCode,
+      p_gm_key: gmKey,
+      p_reply: submission.narrative,
+      p_update: payload,
+      p_world_state: typeof after.scene === "string" ? after.scene : null,
+    }, timeoutMs);
+  } catch (error) {
+    const safeCode = error?.safeCode || "NE_STORAGE_ERROR";
+    const audit = await writeAudit({
+      fetcher, supabaseUrl, serviceRoleKey, requestId,
+      roomId: safeCode === "NE_AUTH_REQUIRED" ? null : read.room_id,
+      turnNo, baseRevision, gameTime: before.game_time_seconds,
+      payload, status: null, errorCode: safeCode,
+      httpStatus: error?.httpStatus || 500,
+    });
+    const returned = new Error(error?.safeCode === "NE_AUTH_REQUIRED" ? "v4_write_room_auth_required" : "v4_write_apply_failed");
+    returned.audit = audit;
+    returned.safeCode = safeCode;
+    throw returned;
+  }
+
+  if (
+    !isObject(result) ||
+    typeof result.ok !== "boolean" ||
+    !["applied", "replayed", "not_applied"].includes(result.mechanical_status)
+  ) {
+    fail("v4_write_result_invalid");
+  }
+  const audit = await writeAudit({
+    fetcher, supabaseUrl, serviceRoleKey, requestId,
+    roomId: read.room_id, turnNo, baseRevision, gameTime: before.game_time_seconds,
+    payload, status: result, httpStatus: 200,
+  });
+  if (result.mechanical_status === "not_applied" || result.ok === false) {
+    return {
+      ok: false,
+      code: result.narrative_code || "v4_write_not_applied",
+      narrative: submission.narrative,
+      mechanical_status: result.mechanical_status || "not_applied",
+      narrative_status: result.narrative_status || "conflict",
+      audit,
+      shadow: { run_id: shadowResult.run_id, status: shadowResult.status, unverified_operations: shadow.events.length },
+    };
+  }
+  return {
+    ok: true,
+    narrative: submission.narrative,
+    mechanical_status: result.mechanical_status || "applied",
+    narrative_status: result.narrative_status || "not_provided",
+    narrative_code: result.narrative_code || null,
+    request_id: requestId,
+    turn: turnNo,
+    memory_revision: baseRevision + 1,
+    audit,
+    shadow: { run_id: shadowResult.run_id, status: shadowResult.status, unverified_operations: shadow.events.length },
+  };
+}
+
+export const V4_SUBMIT_TOOL = {
+  type: "function",
+  name: "submit_gm_update_v4",
+  description: "Bu tur için tek GM_UPDATE_V4 yazma önerisini sunucuya teslim eder. Yalnızca anlatı, hafıza farkları, anlatı oturumu metaverisi, Külliyat ve Günlük kayıtlarını gönder. HP/XP/hasar, savaş, büyü yuvası, eşya, para, harita veya motor olaylarını değiştirme; bu bağlantıda henüz açılmadılar. Sunucu turn, revision, oyuncu listesi, envanter batch, revision ve receipt alanlarını kendisi kurar; hafıza gölge/kanıt önizlemesi ve V4 RPC sırasını uygular. Her turda yalnızca bir kez çağır.",
+  parameters: {
+    type: "object",
+    properties: {
+      narrative: { type: "string", minLength: 1, maxLength: 2500 },
+      memory_patch: {
+        type: "object",
+        properties: {
+          set: { type: "object" },
+          upsert: { type: "object" },
+          remove: { type: "object" },
+        },
+        required: ["set", "upsert", "remove"],
+        additionalProperties: false,
+      },
+      ne: { type: "object" },
+      checkpoint: { type: "object" },
+      atlas_updates: { type: "array", maxItems: 8 },
+      journal_updates: { type: "array", maxItems: 1 },
+    },
+    required: ["narrative", "memory_patch"],
+    additionalProperties: false,
+  },
+};
