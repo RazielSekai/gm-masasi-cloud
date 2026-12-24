@@ -251,6 +251,25 @@ BEGIN
     IF NOT public.dnd_npc_personality_profile_valid_v1(v_new_profile,v_npc_id) THEN
       RAISE EXCEPTION 'NPC_PERSONALITY_INVALID: şahsiyet profili şemaya veya NPC kimliğine uymuyor.';
     END IF;
+    -- A profile with no previous persisted profile is always a first profile.
+    -- First profiles must start provisional at revision 1; only the revision
+    -- path above may subsequently establish or revise them.
+    IF NOT EXISTS (
+      SELECT 1
+      FROM jsonb_array_elements(v_old_npcs) AS old_entry(value)
+      WHERE coalesce(
+        CASE WHEN old_entry.value->>'key' ~ '^npc:' THEN old_entry.value->>'key' END,
+        CASE WHEN old_entry.value->>'id' ~ '^npc:' THEN old_entry.value->>'id' END,
+        CASE WHEN old_entry.value->>'npc_id' ~ '^npc:' THEN old_entry.value->>'npc_id' END,
+        old_entry.value #>> '{personality_profile_v1,npc_id}'
+      ) = v_npc_id
+      AND jsonb_typeof(old_entry.value->'personality_profile_v1') = 'object'
+    ) THEN
+      IF v_new_profile->>'revision' IS DISTINCT FROM '1'
+         OR v_new_profile->>'status' IS DISTINCT FROM 'provisional' THEN
+        RAISE EXCEPTION 'NPC_PERSONALITY_INITIAL_PROFILE_INVALID: first profile requires revision=1 and status=provisional.';
+      END IF;
+    END IF;
   END LOOP;
 
   RETURN NEW;
