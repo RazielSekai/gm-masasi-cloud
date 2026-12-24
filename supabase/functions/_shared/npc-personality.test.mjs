@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   buildNpcPersonalityDraftInput,
+  buildNpcPersonalityGenerationSchema,
+  NPC_PERSONALITY_ENUMS,
   getNpcPersonalityProfile,
   normalizeNpcPersonalityProfile,
   projectNpcPersonalityForPlanner,
@@ -119,4 +121,105 @@ test("never exposes the stable private profile at direct or nested public NPC pr
   assert.equal(original.personality_profile_v1, profile);
   assert.equal(original.memory_profile.personality_profile_v1, profile);
   assert.equal(original.profile.memory_profile.personality_profile_v1, profile);
+});
+
+
+test("Gemini profile generation schema mirrors canonical V1 fields and shared enums", async () => {
+  const generated = buildNpcPersonalityGenerationSchema();
+  const canonical = JSON.parse(
+    await Deno.readTextFile(new URL("./NPC_PERSONALITY_PROFILE_V1.schema.json", import.meta.url))
+  );
+
+  assert.equal(generated.type, "object");
+  assert.equal(generated.additionalProperties, false);
+
+  assert.deepEqual(
+    Object.keys(generated.properties).sort(),
+    Object.keys(canonical.properties).sort()
+  );
+  assert.deepEqual(
+    [...generated.required].sort(),
+    [...canonical.required].sort()
+  );
+
+  for (const key of [
+    "temperament",
+    "moral_style",
+    "social_strategy",
+    "conflict_response",
+  ]) {
+    assert.deepEqual(
+      [...generated.properties[key].items.enum],
+      [...NPC_PERSONALITY_ENUMS[key]]
+    );
+    assert.deepEqual(
+      [...generated.properties[key].items.enum],
+      [...canonical.properties[key].items.enum]
+    );
+  }
+
+  for (const key of ["deception_tendency", "empathy_scope", "confidence"]) {
+    assert.deepEqual(
+      [...generated.properties[key].enum],
+      [...NPC_PERSONALITY_ENUMS[key]]
+    );
+  }
+
+  assert.deepEqual(generated.properties.status.enum, ["provisional"]);
+  assert.deepEqual(generated.properties.version, {
+    type: "integer",
+    minimum: 1,
+    maximum: 1,
+  });
+  assert.deepEqual(generated.properties.revision, {
+    type: "integer",
+    minimum: 1,
+    maximum: 1,
+  });
+
+  assert.equal(generated.properties.voice.additionalProperties, false);
+  assert.equal(generated.properties.evidence.additionalProperties, false);
+
+  const unsupportedKeys = new Set([
+    "pattern",
+    "const",
+    "minLength",
+    "maxLength",
+    "uniqueItems",
+  ]);
+
+  const inspect = (value) => {
+    if (!value || typeof value !== "object") return;
+    for (const [key, child] of Object.entries(value)) {
+      assert.equal(
+        unsupportedKeys.has(key),
+        false,
+        `Unsupported provider schema keyword: ${key}`
+      );
+      inspect(child);
+    }
+  };
+
+  inspect(generated);
+});
+
+test("selects a V4-compatible NPC using canonical validated fields", () => {
+  const npc = {
+    id: "npc:v4-kervanci",
+    name: "Kervancı",
+    role: "Kervan sorumlusu",
+    in_scene: true,
+    facts: ["Ücret konusunda pazarlık yaptı."],
+    quotes: ["Önce şartları konuşalım."],
+  };
+
+  assert.equal(shouldCreateNpcPersonalityProfile(npc), true);
+
+  const draft = buildNpcPersonalityDraftInput(npc, "Kuzey kervan yolu.");
+
+  assert.equal(draft.npc_id, npc.id);
+  assert.equal(draft.name, npc.name);
+  assert.equal(draft.identity.role, npc.role);
+  assert.deepEqual(draft.observed_facts, npc.facts);
+  assert.deepEqual(draft.verified_quotes, npc.quotes);
 });
