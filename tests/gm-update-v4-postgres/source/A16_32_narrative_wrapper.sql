@@ -238,7 +238,13 @@ BEGIN
           when jsonb_typeof(ids_memory.memory_record->'facts')='string' then jsonb_build_array(ids_memory.memory_record->>'facts')
           else '[]'::jsonb end,
         'updated_turn',case
-          when coalesce(ids_memory.memory_record->>'updated_turn',ids_memory.memory_record->>'updatedTurn','') ~ '^[0-9]+
+          when jsonb_typeof(ids_memory.memory_record->'updated_turn')='number' then (ids_memory.memory_record->>'updated_turn')::integer
+          when jsonb_typeof(ids_memory.memory_record->'updatedTurn')='number' then (ids_memory.memory_record->>'updatedTurn')::integer
+          else null end
+      ),
+      'private_agenda',coalesce(m.private_agenda,''),
+      'known_fact_refs',coalesce(m.known_fact_refs,'[]'::jsonb),
+      'unaware_fact_refs',coalesce(m.unaware_fact_refs,'[]'::jsonb),
       'relationships',coalesce((
         SELECT jsonb_agg(jsonb_build_object(
           'player_id',p.id,'display_name',p.display_name,
