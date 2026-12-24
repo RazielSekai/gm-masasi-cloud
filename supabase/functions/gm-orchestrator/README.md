@@ -11,9 +11,12 @@
 5. Executes only search_story_archive, search_memory_archive, get_npc_context and refresh_game_context through the Gateway. Unknown tools and extra arguments never become RPC calls.
 6. Returns each tool result as an Interactions API function_result with the exact matching call_id and name.
 7. Uses stateless Interactions mode (`store: false`): the server resubmits the full request/model/function-result history on each tool turn. The provider does not persist the interaction.
-8. Continues until Gemini emits a final model_output, subject to a four-round/six-call cap.
+8. Runs the player-facing narration call with Anlatı Yönetmeni V1 as a system-level style policy. The policy shapes scene craft, pacing, dialogue, player agency and continuity; it does not mutate game state.
+9. Continues until Gemini emits a final model_output, subject to a four-round/six-call cap.
 
-No combat, dice, spell, inventory, currency, map, character-save or GM_UPDATE_V4 write tool is declared. The model is explicitly instructed not to simulate those systems.
+Anlatı Yönetmeni V1 applies only to the player-facing narrator call. The private NPC planner keeps its separate, restricted instruction and JSON contract. Validated NPC behavior/voice cues remain the only NPC-private-planner output shown to the narrator.
+
+No combat, dice, spell, inventory, currency, map, character-save or GM_UPDATE_V4 write tool is declared. The director explicitly forbids inventing mechanical outcomes or changing persistent narrative state (trust, romance, jealousy, tension, hooks, time or NPC knowledge). Those remain the responsibility of their existing engines and a separately validated write path.
 
 ## Environment
 
@@ -37,7 +40,7 @@ node --experimental-strip-types --test supabase/functions/gm-orchestrator/handle
 deno check supabase/functions/gm-orchestrator/index.ts
 ```
 
-Provider HTTP errors are surfaced as status-specific codes (for example `gemini_provider_http_503`) without returning provider error bodies or credentials to the caller. Tests use a fake Gemini Interactions endpoint, fake Auth and fake Gateway. They prove the orchestration contract only; they do not prove a real Gemini API call or live engine integration.
+Provider HTTP errors are surfaced as status-specific codes (for example `gemini_provider_http_503`) without returning provider error bodies or credentials to the caller. Tests verify that Anlatı Yönetmeni V1 is present on every player-narrator round, absent from the private NPC planner, and cannot add write tools or receive private NPC fields. Tests use a fake Gemini Interactions endpoint, fake Auth and fake Gateway. They prove the orchestration contract only; they do not prove a real Gemini API call, narrative-quality improvement or live engine integration.
 
 ## Deployment boundary
 
