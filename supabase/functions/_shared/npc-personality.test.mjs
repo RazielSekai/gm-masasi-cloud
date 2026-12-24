@@ -39,11 +39,26 @@ test("validates a canonical personality profile and rejects an NPC identity mism
   assert.equal(normalizeNpcPersonalityProfile(profile, "npc:another-person"), null);
 });
 
-test("rejects extra fields, unsupported traits, and oversized notes", () => {
+test("rejects extra fields, unsupported traits, oversized notes, and oversized total profiles", () => {
   assert.equal(normalizeNpcPersonalityProfile({ ...profile, private_secret: "leak" }), null);
   assert.equal(normalizeNpcPersonalityProfile({ ...profile, temperament: ["omnipotent"] }), null);
   assert.equal(normalizeNpcPersonalityProfile({ ...profile, primary_drive: "x".repeat(121) }), null);
   assert.equal(normalizeNpcPersonalityProfile({ ...profile, revision: 0 }), null);
+  const oversized = {
+    ...profile,
+    primary_drive: "p".repeat(120),
+    secondary_drive: "s".repeat(120),
+    fears: ["a".repeat(90), "b".repeat(90), "c".repeat(90)],
+    vulnerabilities: ["d".repeat(90), "e".repeat(90), "f".repeat(90)],
+    boundaries: ["g".repeat(100), "h".repeat(100), "i".repeat(100), "j".repeat(100)],
+    evidence: {
+      observed: ["k".repeat(160), "l".repeat(160), "m".repeat(160), "n".repeat(160)],
+      inferred: ["o".repeat(160), "q".repeat(160), "r".repeat(160), "t".repeat(160)],
+      unknown: ["u".repeat(120), "v".repeat(120), "w".repeat(120), "x".repeat(120)],
+    },
+  };
+  assert.ok(JSON.stringify(oversized).length > 1_400);
+  assert.equal(normalizeNpcPersonalityProfile(oversized), null);
 });
 
 test("extracts a profile from the read-only Gateway memory profile", () => {
@@ -80,16 +95,28 @@ test("creates a bounded draft input only for a named, consequential NPC", () => 
   assert.ok(JSON.stringify(input).length < 1_600);
 });
 
-test("never exposes the stable private profile in the public NPC projection", () => {
+test("never exposes the stable private profile at direct or nested public NPC projection paths", () => {
   const original = {
     key: "npc:deneme-tuccari",
     name: "Deneme Tüccarı",
     personality: "Kibirli",
     personality_profile_v1: profile,
+    memory_profile: { role: "Tüccar", personality_profile_v1: profile },
+    profile: {
+      summary: "Kervan tüccarı",
+      personality_profile_v1: profile,
+      memory_profile: { personality: "Kibirli", personality_profile_v1: profile },
+    },
     status: "Hanın içinde",
   };
   const projected = projectNpcPublicMemoryRecord(original);
   assert.equal(projected.personality, "Kibirli");
   assert.equal(projected.personality_profile_v1, undefined);
+  assert.equal(projected.memory_profile.personality_profile_v1, undefined);
+  assert.equal(projected.profile.personality_profile_v1, undefined);
+  assert.equal(projected.profile.memory_profile.personality_profile_v1, undefined);
+  assert.equal(projected.profile.memory_profile.personality, "Kibirli");
   assert.equal(original.personality_profile_v1, profile);
+  assert.equal(original.memory_profile.personality_profile_v1, profile);
+  assert.equal(original.profile.memory_profile.personality_profile_v1, profile);
 });
