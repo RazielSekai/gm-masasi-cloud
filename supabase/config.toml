@@ -8,3 +8,8 @@ verify_jwt = true
 
 [functions.gm-orchestrator]
 verify_jwt = true
+
+[functions.gm-player-bridge]
+# The handler validates the user's Supabase JWT, non-anonymous status and allowlist itself.
+# Platform JWT verification is disabled only so browser OPTIONS preflight can reach CORS handling.
+verify_jwt = false

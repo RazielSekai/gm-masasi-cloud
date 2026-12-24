@@ -1,5 +1,8 @@
   // S-02. This code runs inside the standalone A16.35 application closure.
   let s02AuthPromise=null, s02Pending=null, s02Panel=null, s02Reviewed=null;
+  function isEfeNpcTestProject(){
+    return String(config?.url||'').toLowerCase().includes('hpwgkkmxegevrtfjqkyc.supabase.co');
+  }
   async function s02Ready(){
     if(!supabase && !connect()) throw new Error('Supabase bağlantısı eksik.');
     if(!s02AuthPromise) s02AuthPromise=(async()=>{
@@ -7,12 +10,32 @@
       catch { throw new Error('Oturum depolaması kullanılamıyor. Dosyayı localhost üzerinden açın.'); }
       const current=await supabase.auth.getSession();
       if(current.error) throw current.error;
+      if(isEfeNpcTestProject()){
+        const active=current.data.session;
+        if(!active || active.user?.is_anonymous===true) throw new Error('NPC test odası için e-posta ve parolayla giriş yapmalısın.');
+        return active;
+      }
       if(current.data.session) return current.data.session;
       const next=await supabase.auth.signInAnonymously();
       if(next.error || !next.data.session) throw new Error(next.error?.message||'Anonim Auth etkin değil.');
       return next.data.session;
     })().catch(e=>{s02AuthPromise=null;throw e;});
     return s02AuthPromise;
+  }
+  async function s02PlayerTurn(content){
+    await s02Ready();
+    if(!session?.code || !session?.inviteKey) throw new Error('Önce bir maceraya katılmalısın.');
+    const result=await supabase.functions.invoke('gm-player-bridge',{body:{
+      protocol:'GM_PLAYER_TURN_V1',schema_version:1,
+      room_code:session.code,invite_key:session.inviteKey,
+      user_message:String(content||'').trim()
+    }});
+    if(result.error) return result;
+    if(!result.data || result.data.ok!==true) {
+      const code=result.data?.error?.code||'gm_player_turn_failed';
+      return {data:null,error:{message:code}};
+    }
+    return result;
   }
   async function s02Call(name,args){
     await s02Ready();
@@ -49,6 +72,7 @@
       case 'dnd_update_quick_stats': n='s02_quick_stats';p={p_code:code,p_invite:invite,p_hp:a.p_hp,p_xp:a.p_xp};break;
       case 'dnd_get_journal_archive': n='s02_journal';p={p_code:code,p_invite:invite,p_source:a.p_source_message_id};break;
       case 'dnd_submit_action':
+        if(isEfeNpcTestProject() && !s02Pending) return await s02PlayerTurn(a.p_content);
         if(s02Pending){
           if(s02Pending.content!==String(a.p_content||'').trim()) throw new Error('Hamle metni zar iznindeki metinle aynı olmalı.');
           n='s02_submit_v2';p={p_code:code,p_invite:invite,p_action:s02Pending.action_id,
