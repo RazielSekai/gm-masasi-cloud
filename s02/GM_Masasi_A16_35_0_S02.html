@@ -10300,7 +10300,7 @@ function validateNpcPersonalityProfileV1(value,expectedNpcId){
     const inferred=textArray(value.evidence.inferred,4,160);
     const unknown=textArray(value.evidence.unknown,4,120);
     if(!observed||!inferred||!unknown)return null;
-    return {
+    const normalized={
       version:1,npc_id:value.npc_id,status:value.status,temperament,moral_style:moralStyle,
       social_strategy:socialStrategy,conflict_response:conflictResponse,
       deception_tendency:value.deception_tendency,empathy_scope:value.empathy_scope,
@@ -10308,6 +10308,8 @@ function validateNpcPersonalityProfileV1(value,expectedNpcId){
       voice:{register:voiceRegister,rhythm:voiceRhythm},confidence:value.confidence,
       evidence:{observed,inferred,unknown},revision:value.revision
     };
+    if(JSON.stringify(normalized).length>1400)return null;
+    return normalized;
   }
   function mergeNpcPersonalityProfileV1(previous,incoming,npcId){
     const hasPrevious=previous!==undefined;
@@ -10343,6 +10345,12 @@ function validateNpcPersonalityProfileV1(value,expectedNpcId){
       for(const token of removals){
         if((typeof token!=='string'&&typeof token!=='number')||!String(token).trim()||String(token).length>120)throw new Error(`memory_patch.remove.${key} öğeleri kısa kimlik/metin olmalı.`);
         const target={key:String(token)};
+        if(key==='npcs'){
+          const removalKey=String(token).toLocaleLowerCase('tr-TR');
+          const protectedNpc=list.find(item=>gmMemoryItemsMatch(item,target,key)||gmMemoryAliases(item,key).includes(removalKey));
+          if(protectedNpc&&Object.prototype.hasOwnProperty.call(protectedNpc,'personality_profile_v1'))
+            throw new Error('Kalıcı şahsiyet profili bulunan NPC hafızadan silinemez; kaydı koru ve güncel durumunu değiştir.');
+        }
         list=list.filter(item=>!gmMemoryItemsMatch(item,target,key)&&!gmMemoryAliases(item,key).includes(String(token).toLocaleLowerCase('tr-TR')));
       }
       for(const item of additions){
