@@ -319,7 +319,7 @@ test("private NPC planner uses a validated stable personality profile but player
     fears: ["Denetimi kaybetmek"],
     vulnerabilities: ["Kibir"],
     boundaries: ["Kendi hayatını küçük bir kazanç için riske atmaz"],
-    voice: { register: "Resmî ve küçümseyici", rhythm: "Kısa ve ölçülü" },
+    voice: { register: "Resmî ve küçümseyici VOICE_INJECTION_CANARY", rhythm: "Kısa ve ölçülü" },
     confidence: "medium",
     evidence: {
       observed: [privateMarker],
@@ -345,7 +345,7 @@ test("private NPC planner uses a validated stable personality profile but player
           private_agenda: "Oyuncuların rotasını öğrenmek",
           known_fact_refs: [],
           unaware_fact_refs: [],
-          current_state: { status: "active", location: "Külkapanı Hanı", in_scene: true },
+          current_state: { status: "active", location: "Külkapanı Hanı", in_scene: true, facts: ["Hesabı peşin istedi."] },
           relationships: [],
         }],
       },
@@ -389,6 +389,8 @@ test("private NPC planner uses a validated stable personality profile but player
   assert.match(plannerInput, /Servet ve etki alanını büyütmek/);
   assert.match(plannerInput, /self_serving/);
   assert.match(plannerInput, /manipulative/);
+  assert.match(plannerInput, /Hesabı peşin istedi\\./);
+  assert.match(plannerInput, /VOICE_INJECTION_CANARY/);
   assert.equal(plannerInput.includes(privateMarker), false);
 
   const narratorRequest = JSON.parse(interactions[1].init.body);
@@ -398,6 +400,9 @@ test("private NPC planner uses a validated stable personality profile but player
   assert.equal(narratorInput.includes("Servet ve etki alanını büyütmek"), false);
   assert.equal(narratorInput.includes(privateMarker), false);
   assert.equal(narratorInput.includes("Oyuncuların rotasını öğrenmek"), false);
+  assert.match(narratorInput, /Diyaloglarında resmî ve küçümseyici bir üslup; kısa ve öz, ölçülü bir konuşma ritmi kullan/);
+  assert.equal(narratorInput.includes("Hesabı peşin istedi."), false);
+  assert.equal(narratorInput.includes("VOICE_INJECTION_CANARY"), false);
 });
 
 test("invalid private NPC plan fails closed without exposing agenda to player narration", async () => {
