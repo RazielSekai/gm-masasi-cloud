@@ -1535,7 +1535,10 @@
   const STORE_ADVENTURES = 'gm_masasi_adventures_v1';
   // Supabase publishable key is designed for browser use; never place a secret/service-role key here.
   const DEFAULT_CONFIG = {url:'https://hpwgkkmxegevrtfjqkyc.supabase.co',key:'sb_publishable_Q_nw4a2rI62kG97NAbwBvQ_S4h7yLQc'};
-  let config = readJson(STORE_CONFIG, DEFAULT_CONFIG);
+  // This branch is intentionally pinned to the isolated NPC test project.
+  // Do not inherit a previous browser's production/local Supabase settings.
+  let config = {...DEFAULT_CONFIG};
+  saveJson(STORE_CONFIG, config);
   let session = readJson(STORE_SESSION, null);
   // Oda sahibi oturumları GM anahtarıyla da tanınır; eski oturumlarda isHost bayrağı eksik olabilir.
   if (session?.role === 'gm') { session.role = 'player'; session.isHost = true; saveJson(STORE_SESSION, session); }
@@ -12414,9 +12417,11 @@ GÖRSEL YÖNERGE
 
   async function bootGM(){
     bindGuideInteractions();bindInventoryInteractions();bindAdventureInventoryInteractions();loadInventoryCatalog().catch(()=>{});
-    if(!config?.url||!config?.key){showConfig();}
-    else if(!connect()){showConfig();}
-    else if(session){enterRoom();}
+    if(!connect()){showConfig();}
+    else if(isEfeNpcTestProject()){
+      // Never auto-resume a saved session from another project in this test build.
+      session=null;saveJson(STORE_SESSION,null);showHome();
+    } else if(session){enterRoom();}
     else{showHome();}
   }
   bootGM().catch(err=>{console.error('GM Masası başlatılamadı:',err);try{showConfig();toast(err.message||'Uygulama başlatılamadı.');}catch(_){}});
