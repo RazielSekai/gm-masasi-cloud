@@ -122,3 +122,10 @@ Uyumluluk sınırları:
 - Araç listesi ve salt-okunur Gateway sözleşmesi değişmedi; GM_UPDATE_V4 yazma aracı eklenmedi. Böylece Anlatı Yönetmeni V1, Hikâye Motoru'nun durum güncelleme sorumluluğunu devralmaz.
 
 Bu entegrasyon `feature/npc-personality-engine-v1` dalında PR #25 içindedir. Handler testleri, yönetmen talimatının anlatıcı çağrısında ve stateless araç döngüsünün devamında korunduğunu; özel NPC planlayıcısına verilmediğini denetler. Bu PR dalı henüz ana dala birleştirilmemiştir. Yönetmen talimatını içeren `gm-orchestrator` v8 yalnızca ayrı `gm-masasi-gemini-test` Supabase projesine dağıtıldı; `gm-context` v2 ve JWT doğrulaması (`verify_jwt=true`) korundu. Ana/canlı Supabase projesine dağıtım yapılmadı. Yeni v8 sürümüyle gerçek Gemini sağlayıcı çağrısı, anlatım kalite artışı ve kör A/B testi henüz doğrulanmamıştır.
+
+
+## Aktif Gemini Auto GM V1.1 akışı hakkında önemli ayrım
+
+Bu PR'daki `gm-orchestrator` ve test projesindeki v8 dağıtımı, read-only Gateway/Interactions sözleşmesinin test koludur. Kullanıcının yerel Gemini Auto GM V1.1 akışı ise `ui/index.html` üzerinden V4 yazma adaptörlü `gm-orchestrator` çağırır ve `write_result.ok` doğrulaması bekler. Read-only v8 bu V4 yazma sözleşmesinin yerine geçmez; bu nedenle aktif yerel akışa dağıtım veya ana dala birleştirme olarak sayılmamalıdır.
+
+Anlatı Yönetmeni V1'in doğru aktif akış entegrasyonu için yerel V4 handler'da yalnızca oyuncu anlatıcı çağrısına `PLAYER_NARRATOR_SYSTEM_INSTRUCTION` eklenmelidir. `PRIVATE_NPC_PLANNER_INSTRUCTION` ayrı kalmalı; `submit_gm_update_v4` aracı, tek çağrı koruması ve Hikâye Motoru `ne` yazma sözleşmesi değişmemelidir. Bu yerel V4 handler dosyası bu PR dalında bulunmadığından, güncel yerel kaynakta tam anchor ve regresyon kontrolleri yapan tek-seferlik PowerShell yaması ayrıca hazırlanmıştır. Yama henüz kullanıcının yerel klasöründe çalıştırılmadı; bu nedenle aktif oyun entegrasyonu henüz doğrulanmış değildir.
