@@ -93,6 +93,9 @@ jobs:
       - name: Install GM_UPDATE_V4 core
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/gm_update_v4_core.sql
 
+      - name: Install NPC personality database write guard
+        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261224011000_npc_personality_write_guard_v1.sql
+
       - name: Install A16.32 narrative wrapper
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/A16_32_narrative_wrapper.sql
 
