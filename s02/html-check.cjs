@@ -43,7 +43,7 @@ for(const m of h.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)){
   try{new vm.Script(m[2],{filename:'inline-'+count+'.js'});}
   catch(e){console.error(e.message);failed++;}
 }
-for(const marker of ['s02_gm_visibility_content','s02-visibility-load','s02-world-publish','s02-publish','Sohbet ve anlatı','S02_ALLOWED_LEGACY_DND_RPCS','Bu eski RPC S-02 güvenlik geçişinde kapalı']){
+for(const marker of ['s02_gm_visibility_content','s02-visibility-load','s02-world-publish','s02-publish','Sohbet ve anlatı','S02_ALLOWED_LEGACY_DND_RPCS','Bu eski RPC S-02 güvenlik geçişinde kapalı','personality_profile_v1','NPC ŞAHSİYET MOTORU','moral_style','conflict_response']){
   if(!h.includes(marker)){console.error('Missing publication UI marker:',marker);failed++;}
 }
 console.log('Server legacy RPCs:',sortedSql.length,'Client legacy RPCs:',sortedClient.length);
