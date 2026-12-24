@@ -106,7 +106,9 @@ class ComposerReceiptTests(unittest.TestCase):
             "spells": [original],
         })
         composed_spell = copy.deepcopy(original)
-        composed_spell["notes"] = [copy.deepcopy(old_receipt), copy.deepcopy(fresh_receipt)]
+        # prepare() strips the old generated receipt but keeps the human note;
+        # the shared research engine then appends one fresh receipt.
+        composed_spell["notes"] = [copy.deepcopy(manual_note), copy.deepcopy(fresh_receipt)]
         composed_path = self.write_json("composed.json", {
             "ruleset": "D&D 5e 2014",
             "schema_version": "1.2.0",
