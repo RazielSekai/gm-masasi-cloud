@@ -393,7 +393,7 @@ test("private NPC planner uses a validated stable personality profile but player
 
   const narratorRequest = JSON.parse(interactions[1].init.body);
   const narratorInput = JSON.stringify(narratorRequest.input);
-  assert.match(narratorInput, /soğuk bir tavırla baskı kurmaya çalışır/);
+  assert.match(narratorInput, /soğuk bir tavırla baskı kurarak üstünlük sağlamaya çalışır/);
   assert.equal(narratorInput.includes("personality_profile"), false);
   assert.equal(narratorInput.includes("Servet ve etki alanını büyütmek"), false);
   assert.equal(narratorInput.includes(privateMarker), false);
