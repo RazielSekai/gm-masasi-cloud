@@ -5,6 +5,7 @@ on:
     branches: [feature/gm-context-gateway]
     paths:
       - 'supabase/functions/gm-context/**'
+      - 'supabase/functions/_shared/**'
       - 'GEMINI/GEMINI_TEST_ROOM_SEED_V1.sql'
       - 'supabase/migrations/20261222190000_gm_gemini_test_readonly_bootstrap.sql'
       - 'supabase/migrations/20261222200000_gm_context_readonly_v1.sql'
