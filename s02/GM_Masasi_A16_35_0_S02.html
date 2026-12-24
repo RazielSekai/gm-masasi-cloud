@@ -10320,8 +10320,18 @@ function validateNpcPersonalityProfileV1(value,expectedNpcId){
     if(!hasIncoming)return oldProfile;
     const newProfile=validateNpcPersonalityProfileV1(incoming,npcId);
     if(!newProfile)throw new Error('NPC personality_profile_v1 şemaya uymuyor veya NPC kimliğiyle eşleşmiyor.');
-    if(oldProfile&&JSON.stringify(oldProfile)!==JSON.stringify(newProfile))throw new Error('NPC şahsiyeti kalıcıdır; mevcut profil yeni bir profil ile değiştirilemez. Kanıtlı revizyon akışı ayrıca onaylanmalıdır.');
-    return oldProfile||newProfile;
+    if(!oldProfile)return newProfile;
+    if(JSON.stringify(oldProfile)===JSON.stringify(newProfile))return oldProfile;
+    if(newProfile.revision!==oldProfile.revision+1)throw new Error('NPC şahsiyet revizyonu tam olarak bir artmalı.');
+    if(oldProfile.status==='established'&&newProfile.status!=='established')throw new Error('Yerleşmiş NPC şahsiyet profili provisional durumuna döndürülemez.');
+    const previousObservations=new Set(oldProfile.evidence.observed);
+    const newObservations=newProfile.evidence.observed.filter(item=>!previousObservations.has(item));
+    if(newObservations.length<2)throw new Error('NPC şahsiyet revizyonu için en az iki yeni gözlemlenmiş olay gerekir.');
+    const stableFields=['temperament','moral_style','social_strategy','conflict_response','deception_tendency','empathy_scope','primary_drive','secondary_drive','fears','vulnerabilities','boundaries','voice'];
+    const stableTraitsChanged=stableFields.some(key=>JSON.stringify(oldProfile[key])!==JSON.stringify(newProfile[key]));
+    const profileEstablished=oldProfile.status==='provisional'&&newProfile.status==='established';
+    if(!stableTraitsChanged&&!profileEstablished)throw new Error('Yeni kanıt, şahsiyetin kalıcı eğilimlerinde veya profilin provisional durumdan established durumuna geçmesinde karşılık bulmalı.');
+    return newProfile;
   }
   
   function applyGMMemoryPatch(baseMemory,patch,players,normalizationNotes=[]){
