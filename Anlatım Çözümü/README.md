@@ -7,7 +7,7 @@ GM Masası için Anlatı Yönetmeni V1 prototipi ve teknik değerlendirme.
 - `build_narrative_prototype.cjs` — orijinal HTML'den prototip üretimi
 - `test_narrative_prototype.cjs` — sentetik doğrulama
 
-HTML'den varsayılan Supabase bağlantısı çıkarıldı. Test ortamının bağlantı ayarlarını yerel olarak girin. Üretim anahtarlarını depoya eklemeyin. Mevcut uygulama dosyaları ve SQL değiştirilmedi.
+HTML'den varsayılan Supabase bağlantısı çıkarıldı. Test ortamının bağlantı ayarlarını yerel olarak girin. Üretim anahtarlarını depoya eklemeyin. Bağımsız HTML prototip, mevcut uygulama dosyalarından ayrı kalır. Anlatı Yönetmeni V1'in yönetmenlik talimatı ayrıca PR #25 dalında Gemini Orchestrator'ın yalnızca oyuncuya dönük anlatıcı çağrısına bağlanmıştır; bu kod değişikliği henüz Edge Function'a dağıtılmamış, gerçek Gemini oyun çağrısı ve kör A/B testiyle doğrulanmamıştır.
 
 Node.js ile test çalıştırma
 
