@@ -74,6 +74,37 @@ if(personalityStart<0||personalityEnd<=personalityStart){
     try{personalitySandbox.mergeNpcPersonalityProfileV1(revised,rollback,'npc:watcher');}
     catch(error){rollbackBlocked=String(error.message).includes('provisional durumuna');}
     if(!rollbackBlocked){console.error('An established NPC personality profile was allowed to regress to provisional.');failed++;}
+    personalitySandbox.compactText=(value,max)=>String(value??'').slice(0,max);
+    personalitySandbox.snapshot={players:[]};
+    const formatStart=h.indexOf('function formatNarrativeContextV1(');
+    const ultraStart=h.indexOf('function compactNarrativeContextUltraV1(',formatStart);
+    const ultraEnd=h.indexOf('function compactArchiveSectionV1(',ultraStart);
+    if(formatStart<0||ultraStart<=formatStart||ultraEnd<=ultraStart){
+      console.error('S-02 NPC profile context formatters are missing.');
+      failed++;
+    }else{
+      vm.runInContext(h.slice(formatStart,ultraStart),personalitySandbox,{timeout:1000});
+      vm.runInContext(h.slice(ultraStart,ultraEnd),personalitySandbox,{timeout:1000});
+      const npcContext=vm.runInContext(`({
+        session:{q_streak:0,tension:0},
+        npc_context:[{
+          npc_id:'npc:watcher',name:'Gözcü',
+          profile:{summary:'Kervan gözcüsü',memory_profile:{personality_profile_v1:sampleProfile,role:'Gözcü'}},
+          current_state:{status:'Han kapısında',in_scene:true,facts:['Kervan parasını peşin istedi.']}
+        }]
+      })`,personalitySandbox);
+      const formatted=personalitySandbox.formatNarrativeContextV1(npcContext);
+      if(!formatted.includes('NPC ŞAHSİYET PROFİLİ V1')||!formatted.includes('AHLAKİ YÖNELİM self_serving')||!formatted.includes('ANA GÜDÜ Denetimi ve kazancı elinde tutmak')){
+        console.error('Normal S-02 narrative context omitted structured NPC personality fields.');
+        failed++;
+      }
+      const ultra=personalitySandbox.compactNarrativeContextUltraV1(npcContext);
+      const ultraProfile=ultra.npc_context?.[0]?.profile?.memory_profile?.personality_profile_v1;
+      if(!ultraProfile||ultraProfile.npc_id!=='npc:watcher'||!ultraProfile.moral_style.includes('self_serving')){
+        console.error('Ultra-compacted S-02 context dropped the NPC personality profile.');
+        failed++;
+      }
+    }
     const wrongId=vm.runInContext(`({...sampleProfile,npc_id:'npc:another-person'})`,personalitySandbox);
     if(personalitySandbox.validateNpcPersonalityProfileV1(wrongId,'npc:watcher')!==null){console.error('NPC personality profile accepted a mismatched npc_id.');failed++;}
     const badEnum=vm.runInContext(`({...sampleProfile,temperament:['nice']})`,personalitySandbox);
