@@ -65,7 +65,7 @@ Deno.serve(async (req: Request) => {
     const headers = new Headers(JSON_HEADERS);
     headers.set("access-control-allow-origin", origin);
     headers.set("access-control-allow-methods", "POST, OPTIONS");
-    headers.set("access-control-allow-headers", "authorization, apikey, content-type, x-client-info");
+    headers.set("access-control-allow-headers", "authorization, apikey, content-type, x-client-info, x-supabase-api-version");
     headers.set("vary", "Origin");
     return new Response(null, { status: 204, headers });
   }
