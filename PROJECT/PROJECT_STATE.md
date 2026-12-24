@@ -254,7 +254,7 @@ Research implementation:
 - .github/workflows/validate-spell-batch-001.yml runs Batch 013 prepare/hydrate, official PHB/XGE errata and Sage Advice research, authority apply-audit, dossier, shared composer, spell-specific validator and aggregate primary-PDF attestation gate.
 - SPELLS/reviews/REVIEW_013_BATCH_LEVEL2_RESEARCH_DELIVERY_2026-12-24.md and PROJECT/RESEARCH_HANDOFF_BATCH_013_LEVEL2_2026-12-24.md preserve the decision record and technical handoff.
 
-Effect plan: Aganazzar's Scorcher 1, Aid 1, Alter Self 3 option-specific effects (Aquatic option switching uses an action; Change Appearance leaves clothing/equipment and game statistics unchanged), Animal Messenger 1, Arcane Lock 1, Augury 1, Barkskin 1, Beast Sense 1; expected 10 typed effects and 10 matching automation records.
+Effect plan: Aganazzar's Scorcher 1, Aid 1, Alter Self 3 option-specific effects (Aquatic option switching uses an action; Change Appearance preserves game statistics; clothing/equipment transformation is not defined by spell text and is not automated), Animal Messenger 1, Arcane Lock 1, Augury 1, Barkskin 1, Beast Sense 1; expected 10 typed effects and 10 matching automation records.
 
 2014/version decisions: Animal Messenger remains without a saving throw (the 2024 CHA save is excluded). Barkskin remains AC floor 16, with the current Sage Advice AC 17 wording tracked as a version conflict. Aganazzar's Scorcher follows the backlog's XGE p.150 reprint locator, with EEPC provenance noted for PDF review. Beast Sense's omitted special-senses and self-blinded/deafened sentence is modelled as a review candidate and requires manual PHB p.217 PDF inspection.
 

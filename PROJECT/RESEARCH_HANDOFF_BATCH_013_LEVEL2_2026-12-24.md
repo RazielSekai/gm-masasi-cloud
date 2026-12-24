@@ -32,7 +32,7 @@ Their primary locator hints and direct class-list IDs are read from \`SPELLS/inv
 
 - Aganazzar's Scorcher: 1
 - Aid: 1
-- Alter Self: 3 distinct option effects (Aquatic option switching uses an action; Change Appearance leaves clothing/equipment and game statistics unchanged).
+- Alter Self: 3 distinct option effects (Aquatic option switching uses an action; Change Appearance preserves game statistics; clothing/equipment transformation is not defined by spell text and is not automated).
 - Animal Messenger: 1
 - Arcane Lock: 1
 - Augury: 1

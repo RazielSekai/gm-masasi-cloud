@@ -138,7 +138,8 @@ def authored(spell_id):
             duration=d,
             details={"can_change_height_weight_facial_features_voice_hair_and_other_appearance":True,
                      "same_size_as_original_form":True,"same_basic_limb_arrangement_and_shape":True,
-                     "game_statistics_unchanged":True,"does_not_change_clothing_or_equipment":True,
+                     "game_statistics_unchanged":True,
+                     "clothing_and_equipment_change_not_defined_by_spell_text":True,
                      "cannot_mimic_different_size_creature":True,
                      "chosen_form_option":"Change Appearance",
                      "can_use_action_to_switch_options":True})
@@ -165,7 +166,8 @@ def authored(spell_id):
              "Boyut ve temel uzuv düzeni kısıtlarını uygula; oyun istatistiklerini değiştirme.",
              "Caster eylem harcayarak görünüşü veya seçili Alter Self seçeneğini değiştirebilir."],
             ["chosen_alter_self_option","appearance_parameters","target_original_size","caster_action_event"],
-            ["Taklit edilen kişinin ikna ediciliği, kimlik doğrulaması ve sosyal sonuçları GM tarafından değerlendirilir."])
+            ["Taklit edilen kişinin ikna ediciliği, kimlik doğrulaması ve sosyal sonuçları GM tarafından değerlendirilir.",
+             "2014 spell text clothing/equipment transformation tanımlamaz; otomasyon ekipmanı değiştirmez, gerekiyorsa GM adjudication gerekir."])
         an = automation(natural["effect_id"],"B",
             ["Natural Weapons seçildiyse silahsız saldırıları 1d6 ve seçilen bludgeoning/piercing/slashing tipiyle çöz.",
              "Silahsız saldırılarda proficiency uygula; doğal silah magical sayılır ve saldırı/hasar zarına +1 uygula.",
@@ -400,6 +402,10 @@ def main():
             add_note(spell,
                 "The current D&D Beyond spell-card lookup labels Aganazzar's Scorcher with Elemental Evil Player's Companion provenance, while the accepted 2014 backlog uses the XGE p.150 reprint. This workpack follows the backlog/XGE locator, but the exact reprint and printed page must be checked against the user's XGE 2017 PDF before attestation.",
                 "sources",[primary_id,translation_id])
+        if sid=="alter_self":
+            add_note(spell,
+                "2014 PHB p.211 Change Appearance lists appearance features and expressly preserves game statistics, but does not define a clothing/equipment transformation. The workpack does not alter gear; any such interaction remains a GM adjudication.",
+                "effects",[primary_id,translation_id])
         if sid=="animal_messenger":
             add_note(spell,
                 "2014 PHB text has no saving throw. The 2024 revision adds a Charisma save; that 2024 mechanic is excluded from this 2014 record.",

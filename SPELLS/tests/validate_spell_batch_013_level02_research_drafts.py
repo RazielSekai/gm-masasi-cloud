@@ -34,7 +34,8 @@ def load():
     schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
     batch = json.loads(WORKPACK.read_text(encoding="utf-8"))
     backlog = json.loads(BACKLOG.read_text(encoding="utf-8"))
-    return schema, batch, {x["id"]:x for x in backlog["by_level"][2]["spells"]}
+    level2 = next(row for row in backlog["by_level"] if row["level"] == 2)
+    return schema, batch, {x["id"]:x for x in level2["spells"]}
 
 def by_id(batch):
     return {s["id"]:s for s in batch["spells"]}
@@ -79,7 +80,7 @@ def check_mechanics(rows):
     assert appearance["details"]["same_size_as_original_form"] is True
     assert appearance["details"]["same_basic_limb_arrangement_and_shape"] is True
     assert appearance["details"]["game_statistics_unchanged"] is True
-    assert appearance["details"]["does_not_change_clothing_or_equipment"] is True
+    assert appearance["details"]["clothing_and_equipment_change_not_defined_by_spell_text"] is True
     natural=e["alter_self_natural_weapons"]
     assert natural["attack"]["type"]=="melee_weapon_attack"
     assert natural["attack"]["uses_spell_attack_modifier"] is False
