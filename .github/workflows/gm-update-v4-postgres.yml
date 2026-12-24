@@ -96,6 +96,9 @@ jobs:
       - name: Install A16.32 narrative wrapper
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/A16_32_narrative_wrapper.sql
 
+      - name: Apply NPC personality GM-context migration
+        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261224010000_npc_personality_context_v1.sql
+
       - name: Install A16.34.7 memory shadow evidence
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/A16_34_7_memory_shadow.sql
 
