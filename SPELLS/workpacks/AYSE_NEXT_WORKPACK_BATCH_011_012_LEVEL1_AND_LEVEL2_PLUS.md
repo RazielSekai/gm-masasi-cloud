@@ -287,7 +287,7 @@ The research-stage pipeline now uses, in order:
 5. compose_batch_effects.py prepare, spell_batch_builder.py research compose-effects --allow-unverified-source, and compose_batch_effects.py merge.
 6. validate_spell_batch_013_level02_research_drafts.py for positive and negative mechanics regressions.
 
-Batch 013 is designed for 10 typed effects and 10 effect-specific automation entries. Alter Self's three options are independent effects. The six required negative vectors reject: Aganazzar DEX→CON substitution; a 2024 Animal Messenger CHA save; Barkskin AC 17; Aid as temporary HP; unconsumed Arcane Lock gold dust; and Augury without DM-selected omens.
+Batch 013 is designed for 10 typed effects and 10 effect-specific automation entries. Alter Self's three options are independent effects; Aquatic option switching is an action, and Change Appearance does not change clothing/equipment or game statistics. The six required negative vectors reject: Aganazzar DEX→CON substitution; a 2024 Animal Messenger CHA save; Barkskin AC 17; Aid as temporary HP; unconsumed Arcane Lock gold dust; and Augury without DM-selected omens.
 
 Important manual-review flags remain explicit:
 - Aganazzar's Scorcher: XGE p.150 is the backlog/reprint locator; EEPC source attribution on the digital spell card must be reconciled to the owned XGE printing.

@@ -74,10 +74,12 @@ def check_mechanics(rows):
     aquatic=e["alter_self_aquatic_adaptation"]
     assert aquatic["details"]["underwater_breathing"] is True
     assert aquatic["movement"]["direction"]=="swim_speed_equal_to_walking_speed"
+    assert aquatic["details"]["can_use_action_to_switch_options"] is True
     appearance=e["alter_self_change_appearance"]
     assert appearance["details"]["same_size_as_original_form"] is True
     assert appearance["details"]["same_basic_limb_arrangement_and_shape"] is True
     assert appearance["details"]["game_statistics_unchanged"] is True
+    assert appearance["details"]["does_not_change_clothing_or_equipment"] is True
     natural=e["alter_self_natural_weapons"]
     assert natural["attack"]["type"]=="melee_weapon_attack"
     assert natural["attack"]["uses_spell_attack_modifier"] is False

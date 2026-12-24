@@ -132,12 +132,14 @@ def authored(spell_id):
             movement={"distance":None,"unit":"feet","direction":"swim_speed_equal_to_walking_speed",
                       "movement_type":"voluntary","opportunity_attacks":None},
             details={"underwater_breathing":True,"gains_swimming_speed":True,
-                     "swimming_speed_equals_walking_speed":True,"chosen_form_option":"Aquatic Adaptation"})
+                     "swimming_speed_equals_walking_speed":True,"can_use_action_to_switch_options":True,
+                     "chosen_form_option":"Aquatic Adaptation"})
         appearance = effect("alter_self_change_appearance",self_target,"illusion",
             duration=d,
             details={"can_change_height_weight_facial_features_voice_hair_and_other_appearance":True,
                      "same_size_as_original_form":True,"same_basic_limb_arrangement_and_shape":True,
-                     "game_statistics_unchanged":True,"cannot_mimic_different_size_creature":True,
+                     "game_statistics_unchanged":True,"does_not_change_clothing_or_equipment":True,
+                     "cannot_mimic_different_size_creature":True,
                      "chosen_form_option":"Change Appearance",
                      "can_use_action_to_switch_options":True})
         natural = effect("alter_self_natural_weapons",self_target,"attack",
