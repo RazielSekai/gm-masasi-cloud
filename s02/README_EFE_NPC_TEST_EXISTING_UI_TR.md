@@ -11,7 +11,7 @@ Aynı klasöre şu üç dosyayı koy:
 2. `serve-efe-test.cjs`
 3. `Efe-GM-Masasini-Baslat.cmd`
 
-Node.js kurulu olmalı. PowerShell açmana gerek yok.
+Node.js veya Python 3 kurulu olmalı. PowerShell açmana gerek yok. Başlatıcı önce Node.js'i dener, sonra Python'u.
 
 `Efe-GM-Masasini-Baslat.cmd` dosyasına çift tıkla. Tarayıcı otomatik açılır:
 `http://127.0.0.1:8000/`
