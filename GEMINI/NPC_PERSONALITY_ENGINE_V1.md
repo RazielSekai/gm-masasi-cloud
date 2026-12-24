@@ -49,9 +49,10 @@ supabase/functions/_shared/NPC_PERSONALITY_PROFILE_V1.schema.json normatif JSON 
 
 - Ortak NPC_PERSONALITY_PROFILE_V1 şeması, TypeScript doğrulayıcısı ve sınırlandırılmış planlayıcı projeksiyonu.
 - GM_UPDATE_V4 talimatı, adı ve kararlı kimliği olan önemli NPC'nin ilk kaydında profili bir defa üretir; anonim kalabalığı ve her tur yeniden üretimi dışarıda bırakır.
-- S-02'nin GM_UPDATE_V4 önizleme/birleştirme adımı profilin alanlarını, NPC kimliğini, enumları ve toplam 1.400 karakterlik JSON bütçesini doğrular. Mevcut profilin sonraki upsert ile değiştirilmesini ve profilli NPC kaydının silinmesini engeller.
+- S-02'nin GM_UPDATE_V4 önizleme/birleştirme adımı profilin alanlarını, NPC kimliğini, enumları ve toplam 1.400 karakterlik JSON bütçesini doğrular. İlk profili korur; sonraki revizyonu yalnızca revision tam bir artmışsa, en az iki yeni ve tutarlı gözlem eklenmişse ve kalıcı eğilimde kanıta dayalı değişiklik varsa kabul eder. Yerleşmiş profil provisional durumuna döndürülemez. Profilli NPC kaydı silinemez.
 - S-02'nin kullandığı dnd_get_narrative_context_v1 GM-özel RPC'si, NPC'nin kayıtlı GM hafızasını profile.memory_profile ve güncel facts/status alanlarını döndürür. Bu değişiklik için supabase/migrations/20261224010000_npc_personality_context_v1.sql eklendi.
 - S-02'nin normal, sıkıştırılmış ve ultra-sıkıştırılmış anlatı paketleri yapılandırılmış şahsiyet profilini korur. Anlatı yönetmeni kalıcı profili davranışa uygulamayı, gözlem/çıkarım/bilinmeyen ayrımını ve karakteri oyuncu memnuniyeti için yumuşatmama ilkesini açıkça tarif eder.
+- Aynı prompt bütçelerinin üçünde de NPC DAVRANIŞ MOTORU V1 bulunur: NPC'nin bilgisi, güdüsü, oyuncu hamlesine yorumu, gözlenebilir tepki seçimi ve sınırı anlatıdan önce tutarlı biçimde değerlendirilir; iç değerlendirme oyuncuya açıklanmaz.
 - Ayrı Gateway/Orchestrator kodunda profil, GM-özel kaynaktan doğrulanıp davranış planlayıcısına verilir; oyuncuya dönük narrator girdisine ham profil veya gizli gündem aktarılmaz.
 - V4 PostgreSQL kabul testi artık V4 hafızasına profil yazıp S-02'nin GM-özel RPC'sinden aynı profili ve NPC facts kaydını geri okur.
 
