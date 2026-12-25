@@ -38,6 +38,21 @@
 - PR #28'in gerçek tarayıcıdan Efe katılımı ve ilk Gemini oyun turu kabulü hâlâ bekleyen doğrulamadır. Dağıtılmış fonksiyonların ACTIVE olması tek başına tarayıcı uçtan uca testinin geçtiği anlamına gelmez.
 - Test köprüsündeki sabit localhost kaynak sınırı ve kullanıcı allowlist'i, genel oyuncu erişimi için yeniden tasarlanmalı; test güvenlik sınırları canlıya aynen kopyalanmamalıdır.
 
+### 1.4 Veri taşıyan proje ile test projesi arasında şema farkı
+
+İki veritabanı salt-okunur tablo/kolon envanteriyle karşılaştırıldı. Ortak çekirdek tabloların önemli bölümü benzer olsa da şemalar birebir aynı değil:
+
+| Fark | Veri taşıyan proje `bfng…` | Test projesi `hpwg…` |
+|---|---|---|
+| `public.dnd_character_libraries` | Var (2 kayıt) | Yok |
+| `gm_s02.roll_requests` | Var | Yok |
+| `public.narrative_audit_events` | Yok | Var (0 kayıt) |
+| `public.dnd_memory_shadow_runs` | Temel kolon seti | `inventory_batch_id` ve `inventory_events_through_seq` ek kolonları var |
+
+Bu, test şemasının veri taşıyan şemanın basitçe daha ileri bir kopyası olmadığını kanıtlıyor. Her iki yönde de farklı tablolar/kolonlar bulunuyor. Test migration'larını topluca canlıya uygulamak, tabloyu yeniden oluşturmak veya test veritabanını canlı verinin yerine koymak yasaktır. Önce her migration'ın etkisi tablo/kolon/RPC bazında karşılaştırılmalı; yalnızca eksik ve uyumlu parçalar ileriye dönük, eklemeli ve geri dönüş planlı biçimde taşınmalıdır.
+
+Ek olarak veri taşıyan projede V4 tabloları ve makbuz kayıtları bulunmasına rağmen migration defterinde yalnızca S-01/S-02 kayıtlarının görünmesi, veritabanı geçmişinin mevcut şemayla tam eşleşmediğini gösteriyor. Bu nedenle migration defteri, Git migration klasörü ve gerçek veritabanı kataloğu ayrı ayrı uzlaştırılmadan yeni migration zinciri başlatılmamalıdır.
+
 ## 2. GitHub değişikliklerinin sınıflandırılması
 
 ### Ana dala birleştiği doğrulanan temel
