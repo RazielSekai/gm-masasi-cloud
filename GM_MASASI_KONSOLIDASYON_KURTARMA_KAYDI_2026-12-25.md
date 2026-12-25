@@ -1,0 +1,105 @@
+# GM Masası — Konsolidasyon ve Kurtarma Başlangıç Kaydı
+
+**Denetim tarihi:** 2026-12-25  
+**Kaynak depo:** `RazielSekai/gm-masasi-cloud`  
+**Esas alınan Git dalı:** `main`  
+**Değişiklik kapsamı:** Yalnızca bu denetim belgesi. Bu kayıt hazırlanırken canlı/test veritabanlarında, Edge Function dağıtımlarında, odalarda veya oyun verilerinde değişiklik yapılmadı.
+
+## 1. Kesin bulgular
+
+### 1.1 GitHub ana dalı ve oyun arayüzü
+
+- Depo erişilebilir; varsayılan dal `main`.
+- Ana daldaki mevcut istemci `s02/GM_Masasi_A16_35_0_S02.html` (SHA-256 yerine Git blob SHA: `92135f47329df7139670c2d8bf14fe566e067b3a`).
+- Dosya 13.958 satır. Supabase istemcisini ayar ekranında verilen URL/anon anahtarı ile başlatıyor; bu değerler tarayıcı yerel ayarlarında saklanıyor. Dosya kendi içinde belirli bir Supabase proje referansını sabitlemiyor.
+- Bu ana dal HTML dosyasında `gm-orchestrator`, `gm-context`, `gm-player-bridge`, `/functions/v1`, `functions.invoke` veya Gemini çağrı kodu bulunmuyor. Mevcut istemci S-02 RPC yönlendirmelerini kullanıyor.
+- Dolayısıyla Gemini'nin test ortamında çalışmış olması, GitHub `main` arayüzünün Gemini'ye bağlandığını kanıtlamıyor. Mevcut `main` istemcisinde bu bağlantı yok.
+
+### 1.2 Bağlı Supabase hesabındaki veri taşıyan proje
+
+- Proje ref: `bfngnzjgozrlpaavlhjk`
+- Durum: `ACTIVE_HEALTHY`
+- Edge Function listesi: boş.
+- Migration defterinde dokuz S-01/S-02 kaydı bulunuyor; V4/NPC/Gemini test zinciri bu listede görünmüyor.
+- Buna rağmen veritabanında V4 ve anlatı tabloları mevcut. Denetim anındaki örnek satır sayıları: 4 oda, 6 oyuncu, 284 mesaj, 14 Atlas kaydı, 67 Günlük kaydı, 68 GM_UPDATE_V4 makbuzu, 55 GM hafıza arşivi kaydı.
+- Bu proje gerçek oyun verisi taşıdığı için korunması gereken veri kaynağı olarak ele alınmalı. Ancak istemci URL'si kullanıcı tarafından girildiğinden, kullanıcının bilgisayarındaki açık HTML'in şu anda bu projeye bağlandığı ayrıca doğrulanmış değildir.
+
+### 1.3 İzole Gemini test projesi
+
+- Proje adı: `gm-masasi-gemini-test`
+- Proje ref: `hpwgkkmxegevrtfjqkyc`
+- Durum: `ACTIVE_HEALTHY`
+- Aktif Edge Function sürümleri:
+  - `gm-orchestrator` v10 — JWT doğrulaması açık.
+  - `gm-context` v4 — JWT doğrulaması açık.
+  - `gm-player-bridge` v4 — platform JWT kontrolü kapalı; fonksiyon içi kod gerçek Supabase kullanıcı JWT'sini, anonim olmayan kullanıcıyı ve test allowlist/oda üyeliğini doğruluyor.
+- Bu projede V4 temel şema/yazma, hafıza gölge denetimi, Narrative/Gateway, NPC Personality guard ve Efe test köprüsü için test migration'ları bulunuyor.
+- Projede sentetik test odaları ve test kayıtları var. Bu ortam, gerçek oyun verisi taşıyan proje ile aynı değil.
+- PR #28'in gerçek tarayıcıdan Efe katılımı ve ilk Gemini oyun turu kabulü hâlâ bekleyen doğrulamadır. Dağıtılmış fonksiyonların ACTIVE olması tek başına tarayıcı uçtan uca testinin geçtiği anlamına gelmez.
+
+## 2. GitHub değişikliklerinin sınıflandırılması
+
+### Ana dala birleştiği doğrulanan temel
+
+- PR #9 — S-02 oyuncu kimliği ve sunucu otoriteli zar temeli: merged.
+- PR #11 — S-02 sunucu taraflı oyuncu görünürlüğü: merged.
+- PR #14 — görünürlük katmanının temiz aktarımı: merged.
+
+Birleştirme, canlı Supabase migration/deployment yapıldığı anlamına gelmez. PR açıklamalarında canlı geçiş adımları ayrıca ayrılmıştır.
+
+### Ana dala birleşmemiş, birbirine bağlı Gemini/NPC çalışmaları
+
+- PR #23 — GM Context Gateway + Tool Router V1.
+- PR #24 — Gemini Interactions Orchestrator ve E2E sözleşmesi.
+- PR #25 — NPC Personality Engine V1; Anlatı Yönetmeni V1 talimatlarının oyuncuya dönük anlatıcıya bağlanması dâhil.
+- PR #26 — V4 yazma adaptörünün eski/alternatif entegrasyon PR'ı.
+- PR #27 — PR #25 tabanından gelen daha güncel V4/NPC entegrasyon dalı.
+- PR #28 — mevcut S-02 arayüzünü kullanan, izole test projesine bağlı Efe oyuncu köprüsü.
+- PR #21 — Gemini smoke adaptörü; tam oyun entegrasyonunun yerine geçmez.
+
+PR #26 ve #27 ayrı ayrı ana dala alınmamalı. PR #27'nin PR #25 üzerine kurulu güncel birleşik hat olduğu PR açıklamasında belirtiliyor; PR #26'nın bununla çakışma/eskilik durumu diff karşılaştırmasıyla kesinleştirilmeden birleştirilmemeli.
+
+### Diğer bekleyen modüller
+
+- PR #2 / #12 / #22 — 2014 büyü kataloğu, erişim araştırması ve Spell Factory; araştırma/veri hazırlığıdır, tek başına uygulama çalışma zamanı entegrasyonu değildir.
+- PR #3 — Cloud Mekân ve Harita Motoru teslimatı; taslak/açık.
+- PR #13 — 2014 ölüm kurtulmaları; taslak/açık, eski HP yollarının tümü taşınmış değil.
+- PR #15 — Sahne Motoru için test iş akışı; motor entegrasyonunun kanıtı değildir.
+- PR #18 — NPC bilgi sınırı ve diyalog doğallığı; açık.
+- PR #19 / #20 — GM zar isteği ve tek tıkla S-02 yetkili zar akışı; açık.
+- `work/combat-rules-engine-v1` dalı mevcut; bunun ana dala ve canlı oyun akışına entegrasyonu bu denetimde doğrulanmadı.
+- V5 henüz oluşturulmadı. Spell Engine V1, kullanıcı tarafından teyit edildiği üzere V5 mimarisini bekleyen ayrı teslimattır; V4'te eksik entegrasyon olarak sınıflandırılmamalıdır.
+
+## 3. Şu anki gerçek durum
+
+**Gemini hattı tamamen kayıp değil:** Orchestrator, Gateway, NPC Personality ve oyuncu köprüsünün çalışan dağıtımları izole test projesinde mevcut.
+
+**Ancak ana oyun hattına taşınmış değil:** Ana dal HTML'i bu fonksiyonları çağırmıyor ve veri taşıyan Supabase projesinde Edge Function bulunmuyor.
+
+Bu nedenle iki gün önce görülen Gemini başarısı, izole test altyapısındaki gerçek bir ilerlemeydi; fakat mevcut ana istemci + veri taşıyan Supabase projesine uçtan uca entegrasyon olarak henüz tamamlanmış değil.
+
+## 4. Kurtarma sırası — sıfır veri kaybı, tek ana proje
+
+1. **Kaynağı sabitle:** `gm-masasi-cloud/main` ve gerçek oyun verisini taşıyan Supabase projesini koru. Yerel HTML'in ayarlarda hangi Supabase URL'sini kullandığı doğrulanmadan canlı proje adı kesinleştirilmesin.
+2. **Envanteri tamamla:** Her motor için kaynak dosya/branch/PR, sürüm, veri şeması, Edge Function/RPC, arayüz çağrı noktası ve test kanıtı tek tabloda tutulmalı. Yerel bilgisayar klasörleri bu bulut denetiminden çıkarılamaz; bu kısım yerel envanter aşamasında okunmalı, silme yapılmamalı.
+3. **Tek Gemini teslimat hattı seç:** PR #25 → güncel #27 → #23 Gateway → #24 Orchestrator → #28 mevcut UI/oyuncu köprüsü bağımlılıkları ve gerçek dosya diff'leri üzerinden tek zincire indirilmeli. #26 ve #21 ancak diff ve ihtiyaç denetiminden sonra karar verilmeli.
+4. **Testten ana projeye geçiş:** Test projesindeki migration ve fonksiyon sürümleri, canlı veri projesinin mevcut şemasıyla karşılaştırılmalı. Migration'lar önce yedeklenmiş/geri alınabilir planla hazırlanmalı; test edilmeden canlıya uygulanmamalı.
+5. **Normal arayüz kabulü:** Aynı ana GM HTML'i ve normal oyuncu arayüzüyle GM + en az bir gerçek oyuncu oturumu; Gemini turu, V4 tek yazım/makbuz, yayınlanan GM yanıtı, NPC özel profil okuması, gizli bağlam sızıntısı, yenileme/tekrar deneme ve eski V4 özellikleri uçtan uca sınanmalı.
+6. **Diğer motorları aynı standarda bağla:** Hikâye, Anlatı Yönetmeni, Anlatıcı, NPC, Lore Weaver/LoreMap, Sahne, Harita, Savaş, büyü, ekonomi ve envanter için aynı kaynak → veri → entegrasyon → arayüz → test zinciri tamamlanmalı.
+7. **V5'i ayrı kontrollü aşama olarak başlat:** V5 henüz varmış gibi davranılmamalı. Spell Engine ve hazır V5 bileşenleri kaybolmadan saklanmalı; V5 oluşturulduğunda V4 davranış sözleşmeleri ve regresyon paketi korunarak entegre edilmeli.
+
+## 5. Tamamlanma ölçütü
+
+Hiçbir motor yalnızca dosya, dal, PR veya ACTIVE Edge Function bulunduğu için "entegre" sayılmaz. Her bileşenin:
+- ana depoda kanonik kaynak konumu,
+- doğru Supabase proje/şema/migration karşılığı,
+- gerçek istemci çağrı bağlantısı,
+- ilgili otomatik testleri,
+- GM + oyuncu normal arayüzünde uçtan uca kabul kanıtı,
+- V4 regresyon sonucu
+
+bulunmadan durumu **BEKLEMEDE / DOĞRULANMADI** olarak kalır.
+
+---
+
+**Önemli sınır:** Bu kayıt GitHub ve Supabase bulut kaynaklarından oluşturulmuştur. Kullanıcının Windows bilgisayarındaki tüm klasörleri, açık PowerShell oturumlarını, yerel değişiklikleri veya kullanıcı tarafından seçilmiş tarayıcı Supabase ayarını görmez. Yerel klasör temizliği bu bilgiler olmadan yapılmamalıdır.
