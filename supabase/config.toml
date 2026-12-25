@@ -1,0 +1,16 @@
+project_id = "bfngnzjgozrlpaavlhjk"
+
+[functions.gm-narrator]
+verify_jwt = true
+
+[functions.gm-context]
+verify_jwt = true
+
+[functions.gm-orchestrator]
+verify_jwt = true
+
+[experimental]
+stack = true
+
+[auth]
+enable_anonymous_sign_ins = true

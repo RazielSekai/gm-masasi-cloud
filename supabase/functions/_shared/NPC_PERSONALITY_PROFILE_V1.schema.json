@@ -1,0 +1,276 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gm-masasi.invalid/schemas/NPC_PERSONALITY_PROFILE_V1.schema.json",
+  "title": "GM Masası NPC Personality Profile V1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "npc_id",
+    "status",
+    "temperament",
+    "moral_style",
+    "social_strategy",
+    "conflict_response",
+    "deception_tendency",
+    "empathy_scope",
+    "primary_drive",
+    "secondary_drive",
+    "fears",
+    "vulnerabilities",
+    "boundaries",
+    "voice",
+    "confidence",
+    "evidence",
+    "revision"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "npc_id": {
+      "type": "string",
+      "pattern": "^npc:[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "status": {
+      "enum": [
+        "provisional",
+        "established"
+      ]
+    },
+    "temperament": {
+      "type": "array",
+      "maxItems": 4,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "patient",
+          "volatile",
+          "impulsive",
+          "reserved",
+          "expressive",
+          "suspicious",
+          "trusting",
+          "proud",
+          "humble",
+          "anxious",
+          "stoic",
+          "curious",
+          "calculating",
+          "reckless",
+          "disciplined",
+          "vain",
+          "cynical",
+          "warm",
+          "cold",
+          "empathetic",
+          "callous",
+          "jealous",
+          "resentful",
+          "fearful",
+          "gregarious",
+          "aloof"
+        ]
+      }
+    },
+    "moral_style": {
+      "type": "array",
+      "maxItems": 3,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "compassionate",
+          "principled",
+          "dutiful",
+          "fair",
+          "pragmatic",
+          "self_serving",
+          "opportunistic",
+          "predatory",
+          "cruel",
+          "ruthless",
+          "conflicted",
+          "idealistic",
+          "loyalist",
+          "vengeful",
+          "merciful",
+          "corruptible",
+          "unknown"
+        ]
+      }
+    },
+    "social_strategy": {
+      "type": "array",
+      "maxItems": 4,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "direct",
+          "diplomatic",
+          "charming",
+          "intimidating",
+          "manipulative",
+          "evasive",
+          "transactional",
+          "withdrawn",
+          "domineering",
+          "conciliatory",
+          "deceptive",
+          "sarcastic",
+          "cooperative",
+          "guarded",
+          "provocative",
+          "passive_aggressive"
+        ]
+      }
+    },
+    "conflict_response": {
+      "type": "array",
+      "maxItems": 3,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "confront",
+          "bargain",
+          "withdraw",
+          "flee",
+          "deceive",
+          "manipulate",
+          "intimidate",
+          "appease",
+          "retaliate",
+          "protect",
+          "exploit",
+          "freeze",
+          "seek_allies",
+          "endure"
+        ]
+      }
+    },
+    "deception_tendency": {
+      "enum": [
+        "rare",
+        "situational",
+        "habitual",
+        "predatory",
+        "unknown"
+      ]
+    },
+    "empathy_scope": {
+      "enum": [
+        "broad",
+        "selective",
+        "narrow",
+        "blunted",
+        "cruel",
+        "unknown"
+      ]
+    },
+    "primary_drive": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "secondary_drive": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "fears": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 90
+      }
+    },
+    "vulnerabilities": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 90
+      }
+    },
+    "boundaries": {
+      "type": "array",
+      "maxItems": 4,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100
+      }
+    },
+    "voice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "register",
+        "rhythm"
+      ],
+      "properties": {
+        "register": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "rhythm": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48
+        }
+      }
+    },
+    "confidence": {
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observed",
+        "inferred",
+        "unknown"
+      ],
+      "properties": {
+        "observed": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        },
+        "inferred": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        },
+        "unknown": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        }
+      }
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 999
+    }
+  }
+}

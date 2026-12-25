@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gm-masasi.invalid/schemas/GM_CONTEXT_V1.schema.json",
+  "title": "GM_CONTEXT_V1 request",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["protocol", "schema_version", "room_code", "gm_key"],
+  "properties": {
+    "protocol": { "const": "GM_CONTEXT_V1" },
+    "schema_version": { "const": 1 },
+    "request_id": { "type": "string", "format": "uuid" },
+    "room_code": { "type": "string", "minLength": 3, "maxLength": 32, "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{2,31}$" },
+    "gm_key": { "type": "string", "minLength": 6, "maxLength": 512 },
+    "query": { "type": "string", "maxLength": 1000 },
+    "npc_ids": {
+      "type": "array",
+      "maxItems": 8,
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^npc:[a-z0-9]+(?:-[a-z0-9]+)*$" }
+    },
+    "targets": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "enum": ["scene", "npc", "quests", "clues", "decisions", "hooks", "relationships", "past_events", "combat", "inventory"] }
+    },
+    "budget_chars": { "type": "integer", "minimum": 3000, "maximum": 9000 },
+    "tool_calls": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "arguments"],
+        "properties": {
+          "name": { "enum": ["get_npc_context_readonly", "search_memory_archive", "search_story_archive"] },
+          "arguments": { "type": "object" }
+        }
+      }
+    }
+  }
+}
