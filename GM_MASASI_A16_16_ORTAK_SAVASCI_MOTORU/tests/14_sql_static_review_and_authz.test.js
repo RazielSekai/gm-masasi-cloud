@@ -13,7 +13,7 @@ const MIG = path.join(ROOT, 'supabase', 'proposed', 'PROPOSED_NOT_DEPLOYABLE_202
 const ROLL = path.join(ROOT, 'supabase', 'proposed', 'PROPOSED_NOT_DEPLOYABLE_20261221000000_room_combatants_v1.rollback.sql');
 const py = spawnSync('python3', ['--version'], { encoding: 'utf8' });
 const HAS_PY = py.status === 0;
-const SQL = fs.readFileSync(MIG, 'utf8');
+const SQL = fs.readFileSync(MIG, 'utf8').replace(/\r\n/g, '\n');
 function run(sqlText, withRollback = true) {
   const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sqlrev-')), 'm.sql'); fs.writeFileSync(f, sqlText);
   const r = spawnSync('python3', [TOOL, f, ...(withRollback ? [ROLL] : [])], { encoding: 'utf8' });
