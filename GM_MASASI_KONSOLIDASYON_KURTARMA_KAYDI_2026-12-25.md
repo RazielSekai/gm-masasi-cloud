@@ -36,6 +36,7 @@
 - Bu projede V4 temel şema/yazma, hafıza gölge denetimi, Narrative/Gateway, NPC Personality guard ve Efe test köprüsü için test migration'ları bulunuyor.
 - Projede sentetik test odaları ve test kayıtları var. Bu ortam, gerçek oyun verisi taşıyan proje ile aynı değil.
 - PR #28'in gerçek tarayıcıdan Efe katılımı ve ilk Gemini oyun turu kabulü hâlâ bekleyen doğrulamadır. Dağıtılmış fonksiyonların ACTIVE olması tek başına tarayıcı uçtan uca testinin geçtiği anlamına gelmez.
+- Test köprüsündeki sabit localhost kaynak sınırı ve kullanıcı allowlist'i, genel oyuncu erişimi için yeniden tasarlanmalı; test güvenlik sınırları canlıya aynen kopyalanmamalıdır.
 
 ## 2. GitHub değişikliklerinin sınıflandırılması
 
