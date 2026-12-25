@@ -1,0 +1,1816 @@
+{
+  "ruleset": "D&D 5e 2014",
+  "schema_version": "1.2.0",
+  "batch_id": "batch_007_scag_cantrips",
+  "batch_scope": "Sword Coast Adventurer's Guide 2014 cantrip batch: Booming Blade, Green-Flame Blade, Lightning Lure, Sword Burst. Errata-corrected 2014 text; Kanguen 5eTürkçe 1.44.0 translation reference.",
+  "record_count": 4,
+  "source_boundary": [
+    "Sword Coast Adventurer's Guide (2015)",
+    "Official SCAG Errata",
+    "Player's Handbook (2014) feature-access rules",
+    "Sage Advice Compendium (2014 rules clarification)"
+  ],
+  "spells": [
+    {
+      "id": "booming_blade",
+      "name_tr": "Gürleyen Kılıç",
+      "name_original": "Booming Blade",
+      "level": 0,
+      "school": "evocation",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "self",
+        "distance": 5,
+        "unit": "feet",
+        "shape": null,
+        "area_size": null,
+        "special_text": "Self (5-foot radius)"
+      },
+      "components": {
+        "verbal": false,
+        "somatic": true,
+        "material": true
+      },
+      "material": {
+        "required": true,
+        "description_tr": "Büyüyü yaparken kullandığın, en az 1 sp değerinde bir yakın mesafe silahı.",
+        "cost_gp": 0.1,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "timed",
+        "amount": 1,
+        "unit": "round",
+        "ends_when": [
+          "Hedef 5 fit veya daha fazla isteyerek hareket ettiğinde.",
+          "Büyüyü yapanın sonraki sırasının başlangıcında."
+        ],
+        "special_text": null
+      },
+      "concentration": false,
+      "ritual": false,
+      "description": "Büyüyü yaparken kullandığın, en az 1 sp değerindeki yakın mesafe silahını savurur ve 5 fit içindeki bir yaratığa bu silahla yakın mesafe saldırısı yaparsın. İsabet ederse hedef silah saldırısının normal etkilerine maruz kalır ve büyüyü yapanın sonraki sırasının başlangıcına kadar gürleyen enerjiyle kaplanır. Hedef bu süreden önce isteyerek en az 5 fit hareket ederse 1d8 ses hasarı alır ve büyü sona erer. 5. seviyede ilk silah saldırısı isabetinde fazladan 1d8 ses hasarı verir; hareket hasarı 2d8 olur. Her iki hasar da 11. seviyede 1d8, 17. seviyede bir 1d8 daha artar.",
+      "higher_levels": null,
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Sorcerer",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "SCAG",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "SCAG",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Wizard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "SCAG",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Fighter",
+          "subclass_id": "eldritch_knight",
+          "feature_id": "fighter.eldritch_knight.spellcasting_cantrips",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Rogue",
+          "subclass_id": "arcane_trickster",
+          "feature_id": "rogue.arcane_trickster.spellcasting_cantrips",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Cleric",
+          "subclass_id": "arcana_domain",
+          "feature_id": "cleric.arcana_domain.arcane_initiate",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 1,
+          "source": "SCAG",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": "warlock.pact_of_the_tome",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "any_class_list",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "race",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "race.high_elf.cantrip",
+          "race_id": "high_elf",
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.magic_initiate_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.spell_sniper_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "effect_id": "booming_blade_primary_melee_weapon_attack",
+          "kind": "attack",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyü yapılırken 5 fit içindeki seçilen hedefe bir yakın mesafe silah saldırısı yapılır."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 5,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Büyüyü yapanın 5 fit içindeki seçtiği bir yaratık."
+          },
+          "attack": {
+            "type": "melee_weapon_attack",
+            "range": 5,
+            "range_unit": "feet",
+            "uses_spell_attack_modifier": false,
+            "ability_override": null,
+            "attacks_per_cast": 1
+          },
+          "damage": {
+            "dice": null,
+            "type": "thunder",
+            "per_slot_level": null,
+            "per_character_level": [
+              {
+                "at_level": 5,
+                "dice": "1d8"
+              },
+              {
+                "at_level": 11,
+                "dice": "2d8"
+              },
+              {
+                "at_level": 17,
+                "dice": "3d8"
+              }
+            ],
+            "on_hit": true
+          },
+          "constraints": [
+            "Bu bir melee weapon attack'tir; spell attack değildir.",
+            "Saldırı, büyü yapma eyleminin bir parçasıdır; Attack action değildir.",
+            "Seviyeye bağlı ses hasarı 5. seviyeden önce yoktur; normal silah hasarı silahın kendi saldırı verisinden gelir."
+          ],
+          "details": {
+            "weapon_attack_is_not_spell_attack": true,
+            "uses_normal_weapon_ability_modifier": true,
+            "weapon_normal_damage_resolved_separately": true,
+            "bonus_thunder_damage_only_at_character_levels_5_11_17": true,
+            "requires_attack_roll": true
+          },
+          "trigger_text": null
+        },
+        {
+          "effect_id": "booming_blade_willing_movement_thunder_damage",
+          "kind": "damage",
+          "trigger": {
+            "event_type": "creature_moved",
+            "actor_role": "target",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": {
+                "movement_type": "voluntary",
+                "minimum_distance": 5,
+                "maximum_distance": null,
+                "unit": "feet"
+              },
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": "booming_blade_primary_melee_weapon_attack",
+            "expires_on": {
+              "event_type": "turn_started",
+              "actor_role": "caster",
+              "display_text": "Büyüyü yapanın sonraki sırası başladığında enerji etkisi sona erer."
+            },
+            "consume_on_trigger": true,
+            "display_text": "Silah saldırısı isabet ettikten sonra hedef, süre bitmeden isteyerek en az 5 fit hareket ederse tetiklenir."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "original_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 5,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "İlk saldırıda isabet alan ve gürleyen enerjiyle kaplanan aynı yaratık."
+          },
+          "damage": {
+            "dice": "1d8",
+            "type": "thunder",
+            "per_slot_level": null,
+            "per_character_level": [
+              {
+                "at_level": 5,
+                "dice": "2d8"
+              },
+              {
+                "at_level": 11,
+                "dice": "3d8"
+              },
+              {
+                "at_level": 17,
+                "dice": "4d8"
+              }
+            ],
+            "on_hit": null
+          },
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "round",
+            "ends_when": [
+              "Hedef 5 fit veya daha fazla isteyerek hareket ettiğinde ikincil enerji etkisi sona erer.",
+              "Büyüyü yapanın sonraki sırası başladığında."
+            ],
+            "special_text": null
+          },
+          "constraints": [
+            "Yalnızca hedef isteyerek en az 5 fit hareket ettiğinde tetiklenir.",
+            "Zorunlu hareket veya 5 fitten kısa isteğe bağlı hareket tetiklemez.",
+            "Hasar verildiğinde büyü sona erer."
+          ],
+          "details": {
+            "movement_must_be_willing": true,
+            "minimum_movement_feet": 5,
+            "spell_ends_after_trigger": true
+          },
+          "trigger_text": null
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "booming_blade_primary_melee_weapon_attack",
+          "tier": "B",
+          "automated_steps": [
+            "Büyü için kullanılan en az 1 sp değerindeki yakın mesafe silahını ve 5 fit içindeki hedefi belirle.",
+            "Silahın kendi normal saldırı bonusuyla melee weapon attack çöz; spell attack modifier kullanma.",
+            "İsabet halinde silahın normal hasarını ve karakter seviyesine uygunsa ek ses hasarını uygula.",
+            "İsabet halinde hedefe gürleyen enerji durumunu, büyüyü yapanın sonraki sırasının başlangıcına kadar kaydet."
+          ],
+          "required_inputs": [
+            "caster_creature_id",
+            "selected_target_creature_id_within_5_feet",
+            "used_melee_weapon_id",
+            "weapon_attack_modifier",
+            "weapon_attack_roll_result",
+            "caster_total_character_level"
+          ],
+          "manual_steps": [
+            "Kullanılan silahın uygunluğu ve 1 sp asgari değeri eşya verisinden veya GM tarafından doğrulanır."
+          ],
+          "reason": "Silah saldırısı ve seviye ölçekli ek ses hasarı yapılandırılabilir; silahın kendine özgü hasar/özellik verisi ayrı çözülür."
+        },
+        {
+          "effect_id": "booming_blade_willing_movement_thunder_damage",
+          "tier": "B",
+          "automated_steps": [
+            "Hedefin ilk saldırı isabetinden sonra gürleyen enerji durumunu taşıdığını doğrula.",
+            "Hedefin büyüyü yapanın sonraki sırası başlamadan önce isteyerek en az 5 fit hareket edip etmediğini denetle.",
+            "Koşul sağlanırsa karakter seviyesine göre 1d8/2d8/3d8/4d8 ses hasarı uygula ve etkiyi kaldır."
+          ],
+          "required_inputs": [
+            "affected_target_creature_id",
+            "target_willing_movement_event",
+            "target_movement_distance_feet",
+            "caster_next_turn_started_event",
+            "caster_total_character_level"
+          ],
+          "manual_steps": [
+            "Hareketin isteğe bağlı mı zorunlu mu olduğu olay kaydında yoksa GM tarafından belirlenir."
+          ],
+          "reason": "İsteğe bağlı hareket eşiği ve bir sonraki sıra sınırı açık olay girdileriyle çözülür."
+        }
+      ],
+      "sources": [
+        {
+          "source_id": "scag_booming_blade_primary_rule",
+          "book": "Sword Coast Adventurer's Guide (2015)",
+          "page": 142,
+          "url": "https://www.dndbeyond.com/sources/dnd/scag",
+          "source_version": "2014 SCAG basılı büyü metni; güncel resmî SCAG errata ile birlikte doğrulandı",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_booming_blade_translation",
+          "book": "Kanguen 5eTürkçe — Sword Coast Adventurer's Guide",
+          "page": 142,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-scag.json",
+          "source_version": "5eTürkçe 1.44.0",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "798b33b014da8bf0f6f36eaf321e0264c50bfdbf"
+        },
+        {
+          "source_id": "scag_booming_blade_errata",
+          "book": "Sword Coast Adventurer's Guide (2015) Errata",
+          "page": 142,
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/sword-coast-adventurers-guide",
+          "source_version": "Resmî SCAG errata metni; 2026-12-21 tarihinde tekrar karşılaştırıldı",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": null
+        },
+        {
+          "source_id": "sage_advice_2014_blade_cantrip_weapon_attack",
+          "book": "Sage Advice Compendium (2014 rules clarification)",
+          "page": null,
+          "url": "https://www.dndbeyond.com/sources/dnd/sac/sage-advice-compendium",
+          "source_version": "Booming Blade ve Green-Flame Blade için normal melee weapon attack / spell attack ayrımı; 2026-12-21 tarihinde tekrar kontrol edildi",
+          "verified": true,
+          "role": "rules_clarification",
+          "blob_sha": null
+        },
+        {
+          "source_id": "phb_spell_sniper_2014",
+          "book": "Player's Handbook (2014)",
+          "page": 170,
+          "url": null,
+          "source_version": "2014 printing",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "verified",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "not_applicable",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "20 canonical alan 2014 SCAG birincil metni, SCAG errata, Kanguen 5eTürkçe 1.44.0 çeviri kaydı ve ilgili 2014 erişim kuralları ayrı kaynak rolleriyle karşılaştırılarak doğrulandı.",
+          "field": null,
+          "source_ids": [
+            "scag_booming_blade_primary_rule",
+            "kanguen_booming_blade_translation",
+            "scag_booming_blade_errata",
+            "sage_advice_2014_blade_cantrip_weapon_attack",
+            "phb_spell_sniper_2014"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Booming Blade'in saldırısı normal yakın mesafe silah saldırısıdır; spell attack değildir. Ancak 2014 PHB p.170 Spell Sniper cantrip seçimi genel attack roll ister; bu silah saldırısı attack roll gerektirdiği için seçilebilir. Errata sonrası Self (5-foot radius) range ve açık 5-foot hedef sınırı, feat'in range-doubling benefit'inin weapon reach'i genişletmesini önler.",
+          "field": "access",
+          "source_ids": [
+            "scag_booming_blade_primary_rule",
+            "kanguen_booming_blade_translation",
+            "scag_booming_blade_errata",
+            "sage_advice_2014_blade_cantrip_weapon_attack"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "PHB 2014 p.170 Spell Sniper cantrip selection requires an attack roll, not specifically a spell attack. This cantrip makes a normal melee weapon attack and therefore requires an attack roll; Sorcerer, Warlock and Wizard are the eligible source-list intersections. The range-doubling benefit does not extend the errata-corrected Self (5-foot radius) range, explicit 5-foot target clause or weapon reach.",
+          "field": "access",
+          "source_ids": [
+            "phb_spell_sniper_2014",
+            "sage_advice_2014_blade_cantrip_weapon_attack",
+            "scag_booming_blade_errata"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "green_flame_blade",
+      "name_tr": "Yeşil Alev Kılıcı",
+      "name_original": "Green-Flame Blade",
+      "level": 0,
+      "school": "evocation",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "self",
+        "distance": 5,
+        "unit": "feet",
+        "shape": null,
+        "area_size": null,
+        "special_text": "Self (5-foot radius)"
+      },
+      "components": {
+        "verbal": false,
+        "somatic": true,
+        "material": true
+      },
+      "material": {
+        "required": true,
+        "description_tr": "Büyüyü yaparken kullandığın, en az 1 sp değerinde bir yakın mesafe silahı.",
+        "cost_gp": 0.1,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "instant",
+        "amount": null,
+        "unit": null,
+        "ends_when": [],
+        "special_text": null
+      },
+      "concentration": false,
+      "ritual": false,
+      "description": "Büyüyü yaparken kullandığın, en az 1 sp değerindeki yakın mesafe silahını savurur ve 5 fit içindeki bir yaratığa bu silahla yakın mesafe saldırısı yaparsın. İsabet ederse hedef silah saldırısının normal etkilerine maruz kalır; ayrıca hedefin 5 fit içindeki, görebildiğin farklı bir yaratığa yeşil alev sıçratabilirsin. İkincil hedef, büyü yapma yeteneği değiştiricin kadar ateş hasarı alır. 5. seviyede ilk saldırıya 1d8 ateş hasarı eklenir ve ikincil hasar 1d8 + büyü yapma yeteneği değiştiricisi olur. Her iki zar da 11. seviyede 2d8'e, 17. seviyede 3d8'e yükselir.",
+      "higher_levels": null,
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Sorcerer",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "SCAG",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "SCAG",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Wizard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "SCAG",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Fighter",
+          "subclass_id": "eldritch_knight",
+          "feature_id": "fighter.eldritch_knight.spellcasting_cantrips",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Rogue",
+          "subclass_id": "arcane_trickster",
+          "feature_id": "rogue.arcane_trickster.spellcasting_cantrips",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Cleric",
+          "subclass_id": "arcana_domain",
+          "feature_id": "cleric.arcana_domain.arcane_initiate",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 1,
+          "source": "SCAG",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": "warlock.pact_of_the_tome",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "any_class_list",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "race",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "race.high_elf.cantrip",
+          "race_id": "high_elf",
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.magic_initiate_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.spell_sniper_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "effect_id": "green_flame_blade_primary_melee_weapon_attack",
+          "kind": "attack",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyü yapılırken 5 fit içindeki seçilen hedefe bir yakın mesafe silah saldırısı yapılır."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 5,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Büyüyü yapanın 5 fit içindeki seçtiği bir yaratık."
+          },
+          "attack": {
+            "type": "melee_weapon_attack",
+            "range": 5,
+            "range_unit": "feet",
+            "uses_spell_attack_modifier": false,
+            "ability_override": null,
+            "attacks_per_cast": 1
+          },
+          "damage": {
+            "dice": null,
+            "type": "fire",
+            "per_slot_level": null,
+            "per_character_level": [
+              {
+                "at_level": 5,
+                "dice": "1d8"
+              },
+              {
+                "at_level": 11,
+                "dice": "2d8"
+              },
+              {
+                "at_level": 17,
+                "dice": "3d8"
+              }
+            ],
+            "on_hit": true
+          },
+          "constraints": [
+            "Bu bir melee weapon attack'tir; spell attack değildir.",
+            "Silah saldırısının normal hasarı ve saldırı değiştiricisi silah kurallarına göre hesaplanır.",
+            "5. seviyeden önce ilk hedef ek ateş hasarı almaz."
+          ],
+          "details": {
+            "weapon_attack_is_not_spell_attack": true,
+            "uses_normal_weapon_ability_modifier": true,
+            "weapon_normal_damage_resolved_separately": true,
+            "bonus_fire_damage_only_at_character_levels_5_11_17": true,
+            "requires_attack_roll": true
+          },
+          "trigger_text": null
+        },
+        {
+          "effect_id": "green_flame_blade_secondary_creature_fire_damage",
+          "kind": "damage",
+          "trigger": {
+            "event_type": "attack_resolved",
+            "actor_role": "attacker",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": "hit",
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": "green_flame_blade_primary_melee_weapon_attack",
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "İlk silah saldırısı isabet ederse büyüyü yapan ikincil hedef seçmeyi tercih edebilir."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 5,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "İlk hedefin 5 fit içindeki, büyüyü yapanın görebildiği ve seçtiği farklı bir yaratık."
+          },
+          "damage": {
+            "dice": null,
+            "type": "fire",
+            "per_slot_level": null,
+            "per_character_level": [
+              {
+                "at_level": 5,
+                "dice": "1d8"
+              },
+              {
+                "at_level": 11,
+                "dice": "2d8"
+              },
+              {
+                "at_level": 17,
+                "dice": "3d8"
+              }
+            ],
+            "on_hit": null
+          },
+          "constraints": [
+            "İkincil hedef ilk hedeften farklı olmalıdır.",
+            "İkincil hedef ilk hedefin 5 fit içinde ve büyüyü yapanın görebildiği bir yaratık olmalıdır.",
+            "İkincil hedefin hasarı büyüyü yapanın spellcasting ability modifier değerini de içerir."
+          ],
+          "details": {
+            "optional_secondary_target": true,
+            "secondary_must_differ_from_primary": true,
+            "secondary_must_be_visible_to_caster": true,
+            "secondary_distance_from_primary_target_feet": 5,
+            "damage_ability_modifier_source": "caster_spellcasting_ability_modifier",
+            "damage_formula": "spellcasting_ability_modifier_plus_level_scaled_fire_dice"
+          },
+          "trigger_text": null
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "green_flame_blade_primary_melee_weapon_attack",
+          "tier": "B",
+          "automated_steps": [
+            "Büyü için kullanılan en az 1 sp değerindeki yakın mesafe silahını ve 5 fit içindeki hedefi belirle.",
+            "Silahın normal saldırı bonusuyla melee weapon attack çöz; spell attack modifier kullanma.",
+            "İsabet halinde silahın normal etkilerini ve karakter seviyesine uygunsa ek ateş hasarını uygula.",
+            "İsabet sonucunu ikincil alev etkisine aktar."
+          ],
+          "required_inputs": [
+            "caster_creature_id",
+            "selected_primary_target_creature_id_within_5_feet",
+            "used_melee_weapon_id",
+            "weapon_attack_modifier",
+            "weapon_attack_roll_result",
+            "caster_total_character_level"
+          ],
+          "manual_steps": [
+            "Kullanılan silahın uygunluğu ve 1 sp asgari değeri eşya verisinden veya GM tarafından doğrulanır."
+          ],
+          "reason": "İlk hedefe karşı saldırı normal silah saldırısıdır; seviyeye bağlı ek ateş hasarı ve saldırı sonucu ayrı çözülebilir."
+        },
+        {
+          "effect_id": "green_flame_blade_secondary_creature_fire_damage",
+          "tier": "B",
+          "automated_steps": [
+            "İlk saldırının isabet ettiğini doğrula.",
+            "Büyüyü yapanın isteğe bağlı ikincil hedef seçimini al; hedef ilk hedeften farklı ve görülebilir olmalıdır.",
+            "İkincil hedefin ilk hedefin 5 fit içinde olduğunu doğrula.",
+            "Büyüyü yapanın spellcasting ability modifier değerini ve seviyeye göre ateş zarını toplayarak hasarı uygula."
+          ],
+          "required_inputs": [
+            "primary_attack_hit_event",
+            "primary_target_creature_id",
+            "selected_secondary_target_creature_id",
+            "secondary_target_visible_to_caster",
+            "secondary_target_within_5_feet_of_primary_target",
+            "caster_spellcasting_ability_modifier",
+            "caster_total_character_level"
+          ],
+          "manual_steps": [
+            "İkincil hedef seçiminin yapılması oyuncuya bırakılır; uygun hedef yoksa etki uygulanmaz."
+          ],
+          "reason": "İkincil hasar ilk saldırı isabetine, ayrı hedef seçimine, hedefler arası mesafeye ve büyü yapma yeteneği değiştiricisine bağlıdır."
+        }
+      ],
+      "sources": [
+        {
+          "source_id": "scag_green_flame_blade_primary_rule",
+          "book": "Sword Coast Adventurer's Guide (2015)",
+          "page": 143,
+          "url": "https://www.dndbeyond.com/sources/dnd/scag",
+          "source_version": "2014 SCAG basılı büyü metni; güncel resmî SCAG errata ile birlikte doğrulandı",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_green_flame_blade_translation",
+          "book": "Kanguen 5eTürkçe — Sword Coast Adventurer's Guide",
+          "page": 143,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-scag.json",
+          "source_version": "5eTürkçe 1.44.0",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "798b33b014da8bf0f6f36eaf321e0264c50bfdbf"
+        },
+        {
+          "source_id": "scag_green_flame_blade_errata",
+          "book": "Sword Coast Adventurer's Guide (2015) Errata",
+          "page": 142,
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/sword-coast-adventurers-guide",
+          "source_version": "Resmî SCAG errata metni; 2026-12-21 tarihinde tekrar karşılaştırıldı",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": null
+        },
+        {
+          "source_id": "sage_advice_2014_blade_cantrip_weapon_attack",
+          "book": "Sage Advice Compendium (2014 rules clarification)",
+          "page": null,
+          "url": "https://www.dndbeyond.com/sources/dnd/sac/sage-advice-compendium",
+          "source_version": "Booming Blade ve Green-Flame Blade için normal melee weapon attack / spell attack ayrımı; 2026-12-21 tarihinde tekrar kontrol edildi",
+          "verified": true,
+          "role": "rules_clarification",
+          "blob_sha": null
+        },
+        {
+          "source_id": "phb_spell_sniper_2014",
+          "book": "Player's Handbook (2014)",
+          "page": 170,
+          "url": null,
+          "source_version": "2014 printing",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "verified",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "not_applicable",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "20 canonical alan 2014 SCAG birincil metni, SCAG errata, Kanguen 5eTürkçe 1.44.0 çeviri kaydı ve ilgili 2014 erişim kuralları ayrı kaynak rolleriyle karşılaştırılarak doğrulandı.",
+          "field": null,
+          "source_ids": [
+            "scag_green_flame_blade_primary_rule",
+            "kanguen_green_flame_blade_translation",
+            "scag_green_flame_blade_errata",
+            "sage_advice_2014_blade_cantrip_weapon_attack",
+            "phb_spell_sniper_2014"
+          ]
+        },
+        {
+          "kind": "source_conflict",
+          "text": "Kanguen SCAG çeviri verisi Green-Flame Blade için p.143 konumunu verir; resmî errata düzeltmesi ise Green-Flame Blade başlığını p.142 altında yayımlar. Her iki konum farklı kaynak rolleriyle korunmuştur; biri diğerinin yerine geçirilmemiştir.",
+          "field": "sources",
+          "source_ids": [
+            "kanguen_green_flame_blade_translation",
+            "scag_green_flame_blade_errata"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "PHB 2014 p.170 Spell Sniper cantrip selection requires an attack roll, not specifically a spell attack. This cantrip makes a normal melee weapon attack and therefore requires an attack roll; Sorcerer, Warlock and Wizard are the eligible source-list intersections. The range-doubling benefit does not extend the errata-corrected Self (5-foot radius) range, explicit 5-foot target clause or weapon reach.",
+          "field": "access",
+          "source_ids": [
+            "phb_spell_sniper_2014",
+            "sage_advice_2014_blade_cantrip_weapon_attack",
+            "scag_green_flame_blade_errata"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Green-Flame Blade's primary strike is a normal melee weapon attack, not a spell attack. It nevertheless requires an attack roll, which meets the general attack-roll requirement for choosing a cantrip through Spell Sniper (PHB 2014 p.170). Its errata-corrected Self (5-foot radius) range and explicit 5-foot target clause are not extended into 10-foot weapon reach by the feat's range-doubling benefit.",
+          "field": "access",
+          "source_ids": [
+            "phb_spell_sniper_2014",
+            "sage_advice_2014_blade_cantrip_weapon_attack",
+            "scag_green_flame_blade_errata"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lightning_lure",
+      "name_tr": "Yıldırım Tuzağı",
+      "name_original": "Lightning Lure",
+      "level": 0,
+      "school": "evocation",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "self",
+        "distance": 15,
+        "unit": "feet",
+        "shape": null,
+        "area_size": null,
+        "special_text": "Self (15-foot radius)"
+      },
+      "components": {
+        "verbal": true,
+        "somatic": false,
+        "material": false
+      },
+      "material": {
+        "required": false,
+        "description_tr": null,
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "instant",
+        "amount": null,
+        "unit": null,
+        "ends_when": [],
+        "special_text": null
+      },
+      "concentration": false,
+      "ritual": false,
+      "description": "Gördüğün ve 15 fit içindeki, seçtiğin bir yaratığa yıldırım enerjisinden bir kamçı uzatırsın. Hedef Kuvvet kurtarma atışında başarısız olursa sana doğru düz bir çizgi boyunca en fazla 10 fit çekilir. Çekilme sonrasında sana 5 fit veya daha yakınsa 1d8 yıldırım hasarı alır. Hasar 5. seviyede 2d8'e, 11. seviyede 3d8'e ve 17. seviyede 4d8'e yükselir.",
+      "higher_levels": null,
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Sorcerer",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "SCAG",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "SCAG",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Wizard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "SCAG",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Fighter",
+          "subclass_id": "eldritch_knight",
+          "feature_id": "fighter.eldritch_knight.spellcasting_cantrips",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Rogue",
+          "subclass_id": "arcane_trickster",
+          "feature_id": "rogue.arcane_trickster.spellcasting_cantrips",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Cleric",
+          "subclass_id": "arcana_domain",
+          "feature_id": "cleric.arcana_domain.arcane_initiate",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 1,
+          "source": "SCAG",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": "warlock.pact_of_the_tome",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "any_class_list",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "race",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "race.high_elf.cantrip",
+          "race_id": "high_elf",
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.magic_initiate_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "effect_id": "lightning_lure_failed_strength_save_pull",
+          "kind": "forced_movement",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "15 fit içindeki görülebilen tek hedefe yıldırım kamçısı uzatılır; hedef Kuvvet kurtarması yapar."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 15,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Büyüyü yapanın 15 fit içinde gördüğü ve seçtiği bir yaratık."
+          },
+          "save": {
+            "ability": "strength",
+            "success": "Başarılı kurtarmada hedef çekilmez.",
+            "failure": "Başarısız kurtarmada hedef büyüyü yapan yönünde düz bir çizgide en fazla 10 fit çekilir.",
+            "special_text": null
+          },
+          "movement": {
+            "distance": 10,
+            "unit": "feet",
+            "direction": "straight_toward_caster_up_to",
+            "movement_type": "forced",
+            "opportunity_attacks": false
+          },
+          "constraints": [
+            "Yalnızca görülebilen, seçilmiş tek hedef etkilenir.",
+            "Hedef yalnızca başarısız Kuvvet kurtarmasında çekilir.",
+            "Çekilme büyüyü yapan yönünde düz bir çizgide ve en fazla 10 fittir."
+          ],
+          "details": {
+            "target_must_be_visible": true,
+            "maximum_range_feet": 15,
+            "movement_is_straight_line": true,
+            "maximum_pull_feet": 10,
+            "save_failure_required": true
+          },
+          "trigger_text": null
+        },
+        {
+          "effect_id": "lightning_lure_post_pull_lightning_damage",
+          "kind": "damage",
+          "trigger": {
+            "event_type": "effect_applied",
+            "actor_role": "target",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": "failure",
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": "lightning_lure_failed_strength_save_pull",
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Başarısız kurtarma ve çekilme çözüldükten sonra hedef, büyüyü yapanın 5 fit içinde kalıyorsa tetiklenir."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "original_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 15,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Çekilme sonrası büyüyü yapanın 5 fit içinde kalan aynı hedef."
+          },
+          "damage": {
+            "dice": "1d8",
+            "type": "lightning",
+            "per_slot_level": null,
+            "per_character_level": [
+              {
+                "at_level": 5,
+                "dice": "2d8"
+              },
+              {
+                "at_level": 11,
+                "dice": "3d8"
+              },
+              {
+                "at_level": 17,
+                "dice": "4d8"
+              }
+            ],
+            "on_hit": null
+          },
+          "constraints": [
+            "Hasar yalnızca hedef çekilme sonrasında büyüyü yapanın 5 fit içinde kalırsa uygulanır.",
+            "Başarılı Kuvvet kurtarması hasarı da engeller."
+          ],
+          "details": {
+            "damage_only_after_failed_strength_save": true,
+            "damage_condition": "target_is_within_5_feet_of_caster_after_pull",
+            "distance_threshold_feet": 5
+          },
+          "trigger_text": null
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "lightning_lure_failed_strength_save_pull",
+          "tier": "B",
+          "automated_steps": [
+            "15 fit içindeki görülebilen hedefi seç ve hedef görünürlüğünü doğrula.",
+            "Hedef için Kuvvet kurtarma sonucunu al.",
+            "Başarılı kurtarmada hareket uygulama; başarısız kurtarmada hedefi büyüyü yapan yönünde düz çizgide en fazla 10 fit çek.",
+            "Çekilme sonrası hedef konumunu kaydet ve hasar etkisine aktar."
+          ],
+          "required_inputs": [
+            "caster_creature_id",
+            "selected_visible_target_creature_id_within_15_feet",
+            "target_strength_save_result",
+            "caster_position",
+            "target_position_before_pull",
+            "straight_line_pull_path",
+            "maximum_pull_distance_feet"
+          ],
+          "manual_steps": [
+            "Çekilme yolunun fiziksel olarak açık olup olmadığı ve engeller GM tarafından çözümlenir."
+          ],
+          "reason": "Hedef görünürlüğü, kurtarma sonucu, düz çizgi ve en çok 10 fit hareket girdileriyle hareket koşulu deterministik biçimde uygulanır."
+        },
+        {
+          "effect_id": "lightning_lure_post_pull_lightning_damage",
+          "tier": "B",
+          "automated_steps": [
+            "Kuvvet kurtarmasının başarısız olduğunu doğrula.",
+            "Çekilme sonrası hedef konumunun büyüyü yapanın 5 fit içinde olup olmadığını denetle.",
+            "Koşul sağlanırsa toplam karakter seviyesine göre yıldırım hasarını uygula."
+          ],
+          "required_inputs": [
+            "target_strength_save_result",
+            "target_position_after_pull",
+            "caster_position",
+            "caster_total_character_level"
+          ],
+          "manual_steps": [
+            "Konum veya engel çözümlemesi sistemde yoksa GM, nihai mesafeyi belirler."
+          ],
+          "reason": "Hasar, başarısız kurtarma ve çekilme sonrasındaki 5 fit mesafe koşuluna bağlıdır."
+        }
+      ],
+      "sources": [
+        {
+          "source_id": "scag_lightning_lure_primary_rule",
+          "book": "Sword Coast Adventurer's Guide (2015)",
+          "page": 143,
+          "url": "https://www.dndbeyond.com/sources/dnd/scag",
+          "source_version": "2014 SCAG basılı büyü metni; güncel resmî SCAG errata ile birlikte doğrulandı",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_lightning_lure_translation",
+          "book": "Kanguen 5eTürkçe — Sword Coast Adventurer's Guide",
+          "page": 143,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-scag.json",
+          "source_version": "5eTürkçe 1.44.0",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "798b33b014da8bf0f6f36eaf321e0264c50bfdbf"
+        },
+        {
+          "source_id": "scag_lightning_lure_errata",
+          "book": "Sword Coast Adventurer's Guide (2015) Errata",
+          "page": 143,
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/sword-coast-adventurers-guide",
+          "source_version": "Resmî SCAG errata metni; 2026-12-21 tarihinde tekrar karşılaştırıldı",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": null
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "verified",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "not_applicable",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "20 canonical alan 2014 SCAG birincil metni, SCAG errata, Kanguen 5eTürkçe 1.44.0 çeviri kaydı ve ilgili 2014 erişim kuralları ayrı kaynak rolleriyle karşılaştırılarak doğrulandı.",
+          "field": null,
+          "source_ids": [
+            "scag_lightning_lure_primary_rule",
+            "kanguen_lightning_lure_translation",
+            "scag_lightning_lure_errata"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Resmî errata menzili Self (15-foot radius) olarak düzeltir ve hedefin 15 fit içinde görülebilir olmasını ister. Kuvvet kurtarması, düz çizgide en çok 10 fit zorunlu çekilme ve çekilme sonrası 5 fit mesafede yıldırım hasarı ayrı typed effect/automation kayıtlarıdır.",
+          "field": "access",
+          "source_ids": [
+            "scag_lightning_lure_primary_rule",
+            "kanguen_lightning_lure_translation",
+            "scag_lightning_lure_errata"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sword_burst",
+      "name_tr": "Kılıç Patlaması",
+      "name_original": "Sword Burst",
+      "level": 0,
+      "school": "conjuration",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "self",
+        "distance": 5,
+        "unit": "feet",
+        "shape": "sphere",
+        "area_size": {
+          "unit": "feet",
+          "radius": 5
+        },
+        "special_text": "Self (5-foot radius)"
+      },
+      "components": {
+        "verbal": true,
+        "somatic": false,
+        "material": false
+      },
+      "material": {
+        "required": false,
+        "description_tr": null,
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "instant",
+        "amount": null,
+        "unit": null,
+        "ends_when": [],
+        "special_text": null
+      },
+      "concentration": false,
+      "ritual": false,
+      "description": "Etrafında bir halka oluşturan spektral kılıçları anlık olarak ortaya çıkarırsın. Senin dışındaki, 5 fit içindeki tüm yaratıklar Çeviklik kurtarma atışı yapar; başarısız olanlar 1d6 kuvvet hasarı alır. Hasar 5. seviyede 2d6'ya, 11. seviyede 3d6'ya ve 17. seviyede 4d6'ya yükselir.",
+      "higher_levels": null,
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Sorcerer",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "SCAG",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "SCAG",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Wizard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "SCAG",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Fighter",
+          "subclass_id": "eldritch_knight",
+          "feature_id": "fighter.eldritch_knight.spellcasting_cantrips",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Rogue",
+          "subclass_id": "arcane_trickster",
+          "feature_id": "rogue.arcane_trickster.spellcasting_cantrips",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Cleric",
+          "subclass_id": "arcana_domain",
+          "feature_id": "cleric.arcana_domain.arcane_initiate",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 1,
+          "source": "SCAG",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": "warlock.pact_of_the_tome",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_mode": "any_class_list",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "race",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "race.high_elf.cantrip",
+          "race_id": "high_elf",
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Wizard"
+          ]
+        },
+        {
+          "scope": "feature",
+          "class_id": null,
+          "subclass_id": null,
+          "feature_id": "feat.magic_initiate_2014",
+          "race_id": null,
+          "access_type": "feature_choice",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "specific_class_lists",
+          "eligible_list_class_ids": [
+            "Sorcerer",
+            "Warlock",
+            "Wizard"
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "effect_id": "sword_burst_dexterity_save_force_damage",
+          "kind": "damage",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyü yapıldığında büyüyü yapan dışındaki 5 fit içindeki tüm yaratıklar belirlenir."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "all_eligible_creatures",
+            "count": null,
+            "range": {
+              "kind": "point",
+              "distance": 5,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": {
+              "kind": "self",
+              "distance": 5,
+              "unit": "feet",
+              "shape": "sphere",
+              "area_size": {
+                "unit": "feet",
+                "radius": 5
+              },
+              "special_text": "Self (5-foot radius)"
+            },
+            "display_text": "Büyüyü yapan hariç, büyüyü yapanın 5 fit içindeki tüm yaratıklar."
+          },
+          "save": {
+            "ability": "dexterity",
+            "success": "Başarılı kurtarmada hasar alınmaz.",
+            "failure": "Başarısız kurtarmada kuvvet hasarı alınır.",
+            "special_text": null
+          },
+          "damage": {
+            "dice": "1d6",
+            "type": "force",
+            "per_slot_level": null,
+            "per_character_level": [
+              {
+                "at_level": 5,
+                "dice": "2d6"
+              },
+              {
+                "at_level": 11,
+                "dice": "3d6"
+              },
+              {
+                "at_level": 17,
+                "dice": "4d6"
+              }
+            ],
+            "on_hit": null
+          },
+          "constraints": [
+            "Büyüyü yapanın kendisi hiçbir zaman hedef değildir.",
+            "Alan büyüyü yapan merkezli 5 fit yarıçaptır.",
+            "Alan içindeki her diğer yaratık ayrı Çeviklik kurtarma atışı yapar."
+          ],
+          "details": {
+            "caster_excluded": true,
+            "targets_all_other_creatures_within_5_feet": true,
+            "area_shape": "sphere",
+            "area_radius_feet": 5
+          },
+          "trigger_text": null
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "sword_burst_dexterity_save_force_damage",
+          "tier": "B",
+          "automated_steps": [
+            "Büyüyü yapan merkezli 5 fit yarıçapındaki yaratıkları belirle ve büyüyü yapanı hedef kümesinden çıkar.",
+            "Her kalan yaratık için ayrı Çeviklik kurtarma sonucunu al.",
+            "Başarısız kurtarmada karakter seviyesine göre 1d6/2d6/3d6/4d6 kuvvet hasarı uygula; başarılı kurtarmada hasar verme."
+          ],
+          "required_inputs": [
+            "caster_creature_id",
+            "creature_ids_within_5_feet_of_caster",
+            "each_target_dexterity_save_result",
+            "caster_total_character_level"
+          ],
+          "manual_steps": [
+            "Yaratıkların alan içinde olup olmadığı kareli/ızgarasız konum kurallarına göre GM tarafından belirlenebilir."
+          ],
+          "reason": "Yarıçap, caster istisnası, hedef başına ayrı kurtarma ve seviye ölçekli kuvvet hasarı açık girdilerle çözülür."
+        }
+      ],
+      "sources": [
+        {
+          "source_id": "scag_sword_burst_primary_rule",
+          "book": "Sword Coast Adventurer's Guide (2015)",
+          "page": 143,
+          "url": "https://www.dndbeyond.com/sources/dnd/scag",
+          "source_version": "2014 SCAG basılı büyü metni; güncel resmî SCAG errata ile birlikte doğrulandı",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_sword_burst_translation",
+          "book": "Kanguen 5eTürkçe — Sword Coast Adventurer's Guide",
+          "page": 143,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-scag.json",
+          "source_version": "5eTürkçe 1.44.0",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "798b33b014da8bf0f6f36eaf321e0264c50bfdbf"
+        },
+        {
+          "source_id": "scag_sword_burst_errata",
+          "book": "Sword Coast Adventurer's Guide (2015) Errata",
+          "page": 143,
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/sword-coast-adventurers-guide",
+          "source_version": "Resmî SCAG errata metni; 2026-12-21 tarihinde tekrar karşılaştırıldı",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": null
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "verified",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "not_applicable",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "20 canonical alan 2014 SCAG birincil metni, SCAG errata, Kanguen 5eTürkçe 1.44.0 çeviri kaydı ve ilgili 2014 erişim kuralları ayrı kaynak rolleriyle karşılaştırılarak doğrulandı.",
+          "field": null,
+          "source_ids": [
+            "scag_sword_burst_primary_rule",
+            "kanguen_sword_burst_translation",
+            "scag_sword_burst_errata"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Resmî errata menzili Self (5-foot radius) ve hedef metnini büyüyü yapan dışındaki tüm yaratıklar olarak düzeltir. Her hedef ayrı Çeviklik kurtarması yapar; kuvvet hasarı başarısız kurtarmada uygulanır.",
+          "field": "access",
+          "source_ids": [
+            "scag_sword_burst_primary_rule",
+            "kanguen_sword_burst_translation",
+            "scag_sword_burst_errata"
+          ]
+        }
+      ]
+    }
+  ]
+}

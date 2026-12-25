@@ -1,0 +1,42 @@
+{
+  "schema_version": "gm-masasi-source-manifest.1.0.0",
+  "source_id": "dnd_srd_5_1",
+  "title": "System Reference Document 5.1",
+  "publisher": "Wizards of the Coast LLC",
+  "ruleset": "D&D 5e 2014",
+  "published_document_version": "SRD 5.1",
+  "content_license": {
+    "name": "Creative Commons Attribution 4.0 International",
+    "spdx_id": "CC-BY-4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/legalcode"
+  },
+  "official_urls": {
+    "resource_page": "https://www.dndbeyond.com/srd",
+    "pdf": "https://www.dndbeyond.com/attachments/39j2li89/SRD5.1-CCBY4.0License.pdf"
+  },
+  "access_date": "2026-12-22",
+  "original_pdf_filename": "SRD5.1-CCBY4.0License.pdf",
+  "original_pdf_sha256": {
+    "value": "20e84d9fc19faf33d68be61b89e7dc5cec0b7da7982f0b67fc2729912c3c98b1",
+    "status": "externally_pinned_not_locally_recomputed",
+    "source_manifest_url": "https://raw.githubusercontent.com/bryantoualy-del/Pilot20/9f650529f4a8f219072ad263e15f5b0ccff92256/src/catalog/data/srd51-manifest.json",
+    "verification_script_url": "https://raw.githubusercontent.com/bryantoualy-del/Pilot20/9f650529f4a8f219072ad263e15f5b0ccff92256/scripts/audit-srd51.py",
+    "note": "The independent verification script asserts SHA-256 against the downloaded PDF bytes. The original PDF could not be downloaded to this execution environment, so this project entry does not claim a local recomputation."
+  },
+  "local_pdf_file": null,
+  "modifications_description": "This project creates a machine-readable 460-record crosswalk to the 319 SRD 5.1 spell descriptions, records title aliases, maps class-list placement, and reports field-level comparison results. No SRD 5.1 spell prose has been bulk-copied into the catalogue.",
+  "license_scope_note": "CC-BY-4.0 applies to SRD 5.1 content only. It does not automatically license the entire PHB/XGE/SCAG catalogue, Kanguen Turkish translations, commercial-title variants, subclass feature text, racial traits or feats.",
+  "excluded_sources": [
+    "SRD 5.2",
+    "SRD 5.2.1",
+    "D&D 5e 2024 / 5.5e",
+    "Unearthed Arcana"
+  ],
+  "scope": {
+    "srd_spell_descriptions": 319,
+    "class_spell_lists_pdf_pages": "104-113",
+    "ruleset": "2014"
+  },
+  "attribution_document": "SPELLS/sources/srd-5.1/ATTRIBUTION.md",
+  "attribution_required": true
+}

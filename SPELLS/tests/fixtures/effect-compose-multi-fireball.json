@@ -1,0 +1,108 @@
+{
+  "spell_id": "fireball",
+  "effects": [
+    {
+      "effect_id": "fireball_creature_save_damage",
+      "recipe": "save_damage_half",
+      "source_ids": [
+        "fireball_primary_rule"
+      ],
+      "target": {
+        "entity_type": "creature",
+        "role": "all_eligible_creatures",
+        "count": null,
+        "range": null,
+        "area": {
+          "kind": "point",
+          "distance": null,
+          "unit": null,
+          "shape": "sphere",
+          "area_size": {
+            "radius": 20,
+            "unit": "feet"
+          },
+          "special_text": null
+        },
+        "display_text": "20-foot-radius sphere içindeki uygun yaratıklar."
+      },
+      "fields": {
+        "save": {
+          "ability": "dexterity",
+          "success": "Başarılı kurtarmada yarım hasar.",
+          "failure": "Başarısız kurtarmada tam hasar.",
+          "special_text": null
+        },
+        "damage": {
+          "dice": "8d6",
+          "type": "fire",
+          "per_slot_level": {
+            "dice": "1d6",
+            "type": "fire"
+          },
+          "per_character_level": [],
+          "on_hit": null
+        },
+        "duration": {
+          "kind": "instant",
+          "amount": null,
+          "unit": null,
+          "ends_when": [],
+          "special_text": null
+        }
+      },
+      "trigger": {
+        "event_type": "spell_cast",
+        "actor_role": "caster",
+        "activation": "automatic"
+      }
+    },
+    {
+      "effect_id": "fireball_ignite_unattended_flammable_objects",
+      "recipe": "object_ignition",
+      "source_ids": [
+        "fireball_primary_rule"
+      ],
+      "target": {
+        "entity_type": "object",
+        "role": "affected_object",
+        "count": null,
+        "range": null,
+        "area": {
+          "kind": "point",
+          "distance": null,
+          "unit": null,
+          "shape": "sphere",
+          "area_size": {
+            "radius": 20,
+            "unit": "feet"
+          },
+          "special_text": null
+        },
+        "display_text": "Alandaki giyilmeyen veya taşınmayan yanıcı nesneler."
+      },
+      "fields": {
+        "area": {
+          "kind": "point",
+          "distance": null,
+          "unit": null,
+          "shape": "sphere",
+          "area_size": {
+            "radius": 20,
+            "unit": "feet"
+          },
+          "special_text": null
+        },
+        "details": {
+          "ignites_flammable_objects": true,
+          "excludes_worn_objects": true,
+          "excludes_carried_objects": true
+        }
+      },
+      "trigger": {
+        "event_type": "spell_cast",
+        "actor_role": "caster",
+        "activation": "automatic"
+      }
+    }
+  ]
+}

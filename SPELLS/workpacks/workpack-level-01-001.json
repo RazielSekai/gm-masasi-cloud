@@ -1,0 +1,646 @@
+{
+  "workpack_version": "1.0.0",
+  "ruleset": "D&D 5e 2014",
+  "schema_version": "1.2.0",
+  "workpack_id": "spell-workpack-008",
+  "target_batch_id": "batch_008_level_1",
+  "status": "prepared",
+  "record_count": 25,
+  "source_boundary": [
+    "Player's Handbook (2014)",
+    "Xanathar's Guide to Everything (2017)"
+  ],
+  "schema_path": "SPELLS/schema/spell.schema.1.2.0.json",
+  "access_registry_path": "SPELLS/access-features.json",
+  "inventory_version": "Kanguen 5eTürkçe 1.44.0",
+  "inventory_sha": "5a7d2750dd35042fbecb94ee7d2d76fbe575eddc",
+  "access_audit_reference": {
+    "branch": "research/level-01-access-audit",
+    "matrix_path": "SPELLS/inventory/level-01-access-audit-matrix.1.0.0.json",
+    "matrix_blob_sha": "9ed10455ff2f27f96a968313cf6a007f140d9f0c",
+    "baseline_commit": "f932f085fdd7576c2087dd11c625b6944278330d",
+    "proposal_status": "research_audit_not_canonical_access_records",
+    "instruction": "Use as reviewed access evidence only. Do not change the matrix or assume it is already a canonical access registry."
+  },
+  "constraints": [
+    "Do not modify schema 1.2.0 or access-features.json.",
+    "Canonical access[] in this batch must preserve the direct class-list baseline exactly; do not guess additional feature routes that the current canonical feature registry cannot represent.",
+    "Keep feature-derived routes in the referenced level-01 access audit matrix until the expanded access schema/registry is accepted.",
+    "Source-provenance conflicts must remain explicit and must never be silently marked verified."
+  ],
+  "items": [
+    {
+      "id": "absorb_elements",
+      "name_original": "Absorb Elements",
+      "name_tr": "Elementleri Em",
+      "level": 1,
+      "primary_source": "XGE",
+      "primary_page": 150,
+      "source_class_list_ids": [
+        "Druid",
+        "Ranger",
+        "Sorcerer",
+        "Wizard"
+      ],
+      "subclass_hints": [],
+      "access_audit_status": "reviewed_against_scoped_2014_sources",
+      "access_audit_provenance_status": "conflict_requires_original_print_check",
+      "feature_access_count": 8,
+      "source_provenance_conflict": {
+        "inventory": {
+          "book": "Xanathar's Guide to Everything (2017)",
+          "page": 150
+        },
+        "publisher_legacy_attribution": {
+          "book": "Elemental Evil Player's Companion (2015)",
+          "page": 150,
+          "url": "https://www.dndbeyond.com/spells/2368-absorb-elements"
+        },
+        "note": "Official D&D Beyond Legacy page credits EEPC p.150 and lists Druid, Ranger, Sorcerer, Wizard among Available For.",
+        "status": "source_provenance_conflict_requires_print_check"
+      }
+    },
+    {
+      "id": "alarm",
+      "name_original": "Alarm",
+      "name_tr": null,
+      "level": 1,
+      "primary_source": "PHB",
+      "primary_page": 211,
+      "source_class_list_ids": [
+        "Ranger",
+        "Wizard"
+      ],
+      "subclass_hints": [],
+      "access_audit_status": "reviewed_against_scoped_2014_sources",
+      "access_audit_provenance_status": null,
+      "feature_access_count": 9,
+      "source_provenance_conflict": null
+    },
+    {
+      "id": "animal_friendship",
+      "name_original": "Animal Friendship",
+      "name_tr": "Hayvan Dostluğu",
+      "level": 1,
+      "primary_source": "PHB",
+      "primary_page": 212,
+      "source_class_list_ids": [
+        "Bard",
+        "Druid",
+        "Ranger"
+      ],
+      "subclass_hints": [
+        {
+          "class_name_raw": "Rahip",
+          "class_id": "Cleric",
+          "subclass_name_raw": "Doğa",
+          "source": "PHB"
+        }
+      ],
+      "access_audit_status": "reviewed_against_scoped_2014_sources",
+      "access_audit_provenance_status": null,
+      "feature_access_count": 5,
+      "source_provenance_conflict": null
+    },
+    {
+      "id": "armor_of_agathys",
+      "name_original": "Armor of Agathys",
+      "name_tr": "Agathys'in Zırhı",
+      "level": 1,
+      "primary_source": "PHB",
+      "primary_page": 215,
+      "source_class_list_ids": [
+        "Warlock"
+      ],
+      "subclass_hints": [
+        {
+          "class_name_raw": "Paladin",
+          "class_id": "Paladin",
+          "subclass_name_raw": "Conquest",
+          "source": "XGE"
+        }
+      ],
+      "access_audit_status": "reviewed_against_scoped_2014_sources",
+      "access_audit_provenance_status": null,
+      "feature_access_count": 4,
+      "source_provenance_conflict": null
+    },
+    {
+      "id": "arms_of_hadar",
+      "name_original": "Arms of Hadar",
+      "name_tr": "Hadar'ın Kolları",
+      "level": 1,
+      "primary_source": "PHB",
+      "primary_page": 215,
+      "source_class_list_ids": [
+        "Warlock"
+      ],
+      "subclass_hints": [],
+      "access_audit_status": "reviewed_against_scoped_2014_sources",
+      "access_audit_provenance_status": null,
+      "feature_access_count": 3,
+      "source_provenance_conflict": null
+    },
+    {
+      "id": "bane",
+      "name_original": "Bane",
+      "name_tr": "Felaket",
+      "level": 1,
+      "primary_source": "PHB",
+      "primary_page": 216,
+      "source_class_list_ids": [
+        "Bard",
+        "Cleric"
+      ],
+      "subclass_hints": [
+        {
+          "class_name_raw": "Paladin",
+          "class_id": "Paladin",
+          "subclass_name_raw": "İntikam",
+          "source": "PHB"
+        },
+        {
+          "class_name_raw": "Rahip",
+          "class_id": "Cleric",
+          "subclass_name_raw": "Mezar",
+          "source": "XGE"
+        },
+        {
+          "class_name_raw": "Sorcerer",
+          "class_id": "Sorcerer",
+          "subclass_name_raw": "Kutsal Ruh",
+          "source": "XGE"
+        }
+      ],
+      "access_audit_status": "reviewed_against_scoped_2014_sources",
+      "access_audit_provenance_status": null,
+      "feature_access_count": 8,
+      "source_provenance_conflict": null
+    },
+    {
+      "id": "beast_bond",
+      "name_original": "Beast Bond",
+      "name_tr": "Hayvan Bağı",
+      "level": 1,
+      "primary_source": "XGE",
+      "primary_page": 150,
+      "source_class_list_ids": [
+        "Druid",
+        "Ranger"
+      ],
+      "subclass_hints": [],
+      "access_audit_status": "reviewed_against_scoped_2014_sources",
+      "access_audit_provenance_status": "conflict_requires_original_print_check",
+      "feature_access_count": 4,
+      "source_provenance_conflict": {
+        "inventory": {
+          "book": "Xanathar's Guide to Everything (2017)",
+          "page": 150
+        },
+        "publisher_legacy_attribution": {
+          "book": "Elemental Evil Player's Companion (2015)",
+          "page": 150,
+          "url": "https://www.dndbeyond.com/spells/2370-beast-bond"
+        },
+        "note": "Official D&D Beyond Legacy page credits EEPC p.150 and lists Druid and Ranger.",
+        "status": "source_provenance_conflict_requires_print_check"
+      }
+    },
+    {
+      "id": "bless",
+      "name_original": "Bless",
+      "name_tr": "Kutsama",
+      "level": 1,
+      "primary_source": "PHB",
+      "primary_page": 219,
+      "source_class_list_ids": [
+        "Cleric",
+        "Paladin"
+      ],
+      "subclass_hints": [
+        {
+          "class_name_raw": "Rahip",
+          "class_id": "Cleric",
+          "subclass_name_raw": "Yaşam",
+          "source": "PHB"
+        },
+        {
+          "class_name_raw": "Sorcerer",
+          "class_id": "Sorcerer",
+          "subclass_name_raw": "Kutsal Ruh",
+          "source": "XGE"
+        }
+      ],
+      "access_audit_status": "reviewed_against_scoped_2014_sources",
+      "access_audit_provenance_status": null,
+      "feature_access_count": 7,
+      "source_provenance_conflict": null
+    },
+    {
+      "id": "burning_hands",
+      "name_original": "Burning Hands",
+      "name_tr": "Yanan Eller",
+      "level": 1,
+      "primary_source": "PHB",
+      "primary_page": 220,
+      "source_class_list_ids": [
+        "Sorcerer",
+        "Wizard"
+      ],
+      "subclass_hints": [
+        {
+          "class_name_raw": "Rahip",
+          "class_id": "Cleric",
+          "subclass_name_raw": "Işık",
+          "source": "PHB"
+        },
+        {
+          "class_name_raw": "Warlock",
+          "class_id": "Warlock",
+          "subclass_name_raw": "Zebani",
+          "source": "PHB"
+        }
+      ],
+      "access_audit_status": "reviewed_against_scoped_2014_sources",
+      "access_audit_provenance_status": null,
+      "feature_access_count": 10,
+      "source_provenance_conflict": null
+    },
+    {
+      "id": "catapult",
+      "name_original": "Catapult",
+      "name_tr": "Mancınık",
+      "level": 1,
+      "primary_source": "XGE",
+      "primary_page": 150,
+      "source_class_list_ids": [
+        "Sorcerer",
+        "Wizard"
+      ],
+      "subclass_hints": [],
+      "access_audit_status": "reviewed_against_scoped_2014_sources",
+      "access_audit_provenance_status": "conflict_requires_original_print_check",
+      "feature_access_count": 8,
+      "source_provenance_conflict": {
+        "inventory": {
+          "book": "Xanathar's Guide to Everything (2017)",
+          "page": 150
+        },
+        "publisher_legacy_attribution": {
+          "book": "Elemental Evil Player's Companion (2015)",
+          "page": 150,
+          "url": "https://www.dndbeyond.com/spells/2372-catapult"
+        },
+        "note": "Official D&D Beyond Legacy page credits EEPC p.150 and lists Sorcerer and Wizard.",
+        "status": "source_provenance_conflict_requires_print_check"
+      }
+    },
+    {
+      "id": "cause_fear",
+      "name_original": "Cause Fear",
+      "name_tr": "Korku Sal",
+      "level": 1,
+      "primary_source": "XGE",
+      "primary_page": 151,
+      "source_class_list_ids": [
+        "Warlock",
+        "Wizard"
+      ],
+      "subclass_hints": [],
+      "access_audit_status": "reviewed_against_scoped_2014_sources",
+      "access_audit_provenance_status": null,
+      "feature_access_count": 7,
+      "source_provenance_conflict": null
+    },
+    {
+      "id": "ceremony",
+      "name_original": "Ceremony",
+      "name_tr": "Seremoni",
+      "level": 1,
+      "primary_source": "XGE",
+      "primary_page": 151,
+      "source_class_list_ids": [
+        "Cleric",
+        "Paladin"
+      ],
+      "subclass_hints": [],
+      "access_audit_status": "reviewed_against_scoped_2014_sources",
+      "access_audit_provenance_status": null,
+      "feature_access_count": 6,
+      "source_provenance_conflict": null
+    },
+    {
+      "id": "chaos_bolt",
+      "name_original": "Chaos Bolt",
+      "name_tr": "Kaos Oku",
+      "level": 1,
+      "primary_source": "XGE",
+      "primary_page": 151,
+      "source_class_list_ids": [
+        "Sorcerer"
+      ],
+      "subclass_hints": [],
+      "access_audit_status": "reviewed_against_scoped_2014_sources",
+      "access_audit_provenance_status": null,
+      "feature_access_count": 4,
+      "source_provenance_conflict": null
+    },
+    {
+      "id": "charm_person",
+      "name_original": "Charm Person",
+      "name_tr": "Kişi Cezbet",
+      "level": 1,
+      "primary_source": "PHB",
+      "primary_page": 221,
+      "source_class_list_ids": [
+        "Bard",
+        "Druid",
+        "Sorcerer",
+        "Warlock",
+        "Wizard"
+      ],
+      "subclass_hints": [
+        {
+          "class_name_raw": "Rahip",
+          "class_id": "Cleric",
+          "subclass_name_raw": "Hile",
+          "source": "PHB"
+        }
+      ],
+      "access_audit_status": "reviewed_against_scoped_2014_sources",
+      "access_audit_provenance_status": null,
+      "feature_access_count": 9,
+      "source_provenance_conflict": null
+    },
+    {
+      "id": "chromatic_orb",
+      "name_original": "Chromatic Orb",
+      "name_tr": "Kromatik Küre",
+      "level": 1,
+      "primary_source": "PHB",
+      "primary_page": 221,
+      "source_class_list_ids": [
+        "Sorcerer",
+        "Wizard"
+      ],
+      "subclass_hints": [],
+      "access_audit_status": "reviewed_against_scoped_2014_sources",
+      "access_audit_provenance_status": null,
+      "feature_access_count": 7,
+      "source_provenance_conflict": null
+    },
+    {
+      "id": "color_spray",
+      "name_original": "Color Spray",
+      "name_tr": "Renk Spreyi",
+      "level": 1,
+      "primary_source": "PHB",
+      "primary_page": 222,
+      "source_class_list_ids": [
+        "Sorcerer",
+        "Wizard"
+      ],
+      "subclass_hints": [],
+      "access_audit_status": "reviewed_against_scoped_2014_sources",
+      "access_audit_provenance_status": null,
+      "feature_access_count": 8,
+      "source_provenance_conflict": null
+    },
+    {
+      "id": "command",
+      "name_original": "Command",
+      "name_tr": "Emret",
+      "level": 1,
+      "primary_source": "PHB",
+      "primary_page": 223,
+      "source_class_list_ids": [
+        "Cleric",
+        "Paladin"
+      ],
+      "subclass_hints": [
+        {
+          "class_name_raw": "Rahip",
+          "class_id": "Cleric",
+          "subclass_name_raw": "Bilgi",
+          "source": "PHB"
+        },
+        {
+          "class_name_raw": "Paladin",
+          "class_id": "Paladin",
+          "subclass_name_raw": "Crown",
+          "source": "SCAG"
+        },
+        {
+          "class_name_raw": "Warlock",
+          "class_id": "Warlock",
+          "subclass_name_raw": "Zebani",
+          "source": "PHB"
+        },
+        {
+          "class_name_raw": "Paladin",
+          "class_id": "Paladin",
+          "subclass_name_raw": "Conquest",
+          "source": "XGE"
+        }
+      ],
+      "access_audit_status": "reviewed_against_scoped_2014_sources",
+      "access_audit_provenance_status": null,
+      "feature_access_count": 9,
+      "source_provenance_conflict": null
+    },
+    {
+      "id": "compelled_duel",
+      "name_original": "Compelled Duel",
+      "name_tr": "Mecburi Düello",
+      "level": 1,
+      "primary_source": "PHB",
+      "primary_page": 224,
+      "source_class_list_ids": [
+        "Paladin"
+      ],
+      "subclass_hints": [
+        {
+          "class_name_raw": "Paladin",
+          "class_id": "Paladin",
+          "subclass_name_raw": "Crown",
+          "source": "SCAG"
+        }
+      ],
+      "access_audit_status": "reviewed_against_scoped_2014_sources",
+      "access_audit_provenance_status": null,
+      "feature_access_count": 4,
+      "source_provenance_conflict": null
+    },
+    {
+      "id": "comprehend_languages",
+      "name_original": "Comprehend Languages",
+      "name_tr": "Dilleri Anla",
+      "level": 1,
+      "primary_source": "PHB",
+      "primary_page": 224,
+      "source_class_list_ids": [
+        "Bard",
+        "Sorcerer",
+        "Warlock",
+        "Wizard"
+      ],
+      "subclass_hints": [],
+      "access_audit_status": "reviewed_against_scoped_2014_sources",
+      "access_audit_provenance_status": null,
+      "feature_access_count": 10,
+      "source_provenance_conflict": null
+    },
+    {
+      "id": "create_or_destroy_water",
+      "name_original": "Create or Destroy Water",
+      "name_tr": "Su Yarat ya da Yoket",
+      "level": 1,
+      "primary_source": "PHB",
+      "primary_page": 229,
+      "source_class_list_ids": [
+        "Cleric",
+        "Druid"
+      ],
+      "subclass_hints": [],
+      "access_audit_status": "reviewed_against_scoped_2014_sources",
+      "access_audit_provenance_status": null,
+      "feature_access_count": 4,
+      "source_provenance_conflict": null
+    },
+    {
+      "id": "cure_wounds",
+      "name_original": "Cure Wounds",
+      "name_tr": "Yaraları İyileştir",
+      "level": 1,
+      "primary_source": "PHB",
+      "primary_page": 230,
+      "source_class_list_ids": [
+        "Bard",
+        "Cleric",
+        "Druid",
+        "Paladin",
+        "Ranger"
+      ],
+      "subclass_hints": [
+        {
+          "class_name_raw": "Rahip",
+          "class_id": "Cleric",
+          "subclass_name_raw": "Yaşam",
+          "source": "PHB"
+        },
+        {
+          "class_name_raw": "Warlock",
+          "class_id": "Warlock",
+          "subclass_name_raw": "Celestial",
+          "source": "XGE"
+        },
+        {
+          "class_name_raw": "Sorcerer",
+          "class_id": "Sorcerer",
+          "subclass_name_raw": "Kutsal Ruh",
+          "source": "XGE"
+        }
+      ],
+      "access_audit_status": "reviewed_against_scoped_2014_sources",
+      "access_audit_provenance_status": null,
+      "feature_access_count": 8,
+      "source_provenance_conflict": null
+    },
+    {
+      "id": "detect_good_and_evil",
+      "name_original": "Detect Good and Evil",
+      "name_tr": "İyi ve Kötüyü Hisset",
+      "level": 1,
+      "primary_source": "PHB",
+      "primary_page": 231,
+      "source_class_list_ids": [
+        "Cleric",
+        "Paladin"
+      ],
+      "subclass_hints": [],
+      "access_audit_status": "reviewed_against_scoped_2014_sources",
+      "access_audit_provenance_status": null,
+      "feature_access_count": 5,
+      "source_provenance_conflict": null
+    },
+    {
+      "id": "detect_magic",
+      "name_original": "Detect Magic",
+      "name_tr": "Büyüyü Hisset",
+      "level": 1,
+      "primary_source": "PHB",
+      "primary_page": 231,
+      "source_class_list_ids": [
+        "Bard",
+        "Cleric",
+        "Druid",
+        "Paladin",
+        "Ranger",
+        "Sorcerer",
+        "Wizard"
+      ],
+      "subclass_hints": [
+        {
+          "class_name_raw": "Rahip",
+          "class_id": "Cleric",
+          "subclass_name_raw": "Arcana",
+          "source": "SCAG"
+        }
+      ],
+      "access_audit_status": "reviewed_against_scoped_2014_sources",
+      "access_audit_provenance_status": null,
+      "feature_access_count": 14,
+      "source_provenance_conflict": null
+    },
+    {
+      "id": "detect_poison_and_disease",
+      "name_original": "Detect Poison and Disease",
+      "name_tr": "Zehir ve Hastalığı Hisset",
+      "level": 1,
+      "primary_source": "PHB",
+      "primary_page": 231,
+      "source_class_list_ids": [
+        "Cleric",
+        "Druid",
+        "Paladin",
+        "Ranger"
+      ],
+      "subclass_hints": [],
+      "access_audit_status": "reviewed_against_scoped_2014_sources",
+      "access_audit_provenance_status": null,
+      "feature_access_count": 7,
+      "source_provenance_conflict": null
+    },
+    {
+      "id": "disguise_self",
+      "name_original": "Disguise Self",
+      "name_tr": "Kılık Değiştir",
+      "level": 1,
+      "primary_source": "PHB",
+      "primary_page": 233,
+      "source_class_list_ids": [
+        "Bard",
+        "Sorcerer",
+        "Wizard"
+      ],
+      "subclass_hints": [
+        {
+          "class_name_raw": "Rahip",
+          "class_id": "Cleric",
+          "subclass_name_raw": "Hile",
+          "source": "PHB"
+        },
+        {
+          "class_name_raw": "Kolcu",
+          "class_id": "Ranger",
+          "subclass_name_raw": "Gloom Stalker",
+          "source": "XGE"
+        }
+      ],
+      "access_audit_status": "reviewed_against_scoped_2014_sources",
+      "access_audit_provenance_status": null,
+      "feature_access_count": 12,
+      "source_provenance_conflict": null
+    }
+  ]
+}

@@ -1,0 +1,937 @@
+{
+  "schema_version": "1.2.0",
+  "ruleset": "D&D 5e 2014",
+  "batch_id": "batch-011-level-1",
+  "record_count": 8,
+  "source_boundary": [],
+  "spells": [
+    {
+      "id": "magic_missile",
+      "name_tr": "Büyülü Misil",
+      "name_original": "Magic Missile",
+      "level": 1,
+      "school": "evocation",
+      "casting_time": {
+        "kind": "__TODO__",
+        "amount": null,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "__TODO__",
+        "distance": null,
+        "unit": null,
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": "__TODO__",
+        "somatic": "__TODO__",
+        "material": "__TODO__"
+      },
+      "material": {
+        "required": "__TODO__",
+        "description_tr": "__TODO__",
+        "cost_gp": null,
+        "consumed": null
+      },
+      "duration": {
+        "kind": "__TODO__",
+        "amount": null,
+        "unit": null,
+        "ends_when": [],
+        "special_text": null
+      },
+      "concentration": "__TODO__",
+      "ritual": "__TODO__",
+      "description": "__TODO__",
+      "higher_levels": "__TODO__",
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Sorcerer",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Wizard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        }
+      ],
+      "effects": [],
+      "automation": [],
+      "sources": [],
+      "status": "needs_review",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "unknown",
+            "name_original": "unknown",
+            "level": "unknown",
+            "school": "unknown",
+            "casting_time": "unknown",
+            "range": "unknown",
+            "components": "unknown",
+            "material": "unknown",
+            "duration": "unknown",
+            "concentration": "unknown",
+            "ritual": "unknown",
+            "description": "unknown",
+            "higher_levels": "unknown",
+            "access": "unknown",
+            "effects": "unknown",
+            "automation": "unknown",
+            "sources": "unknown",
+            "status": "unknown",
+            "notes": "unknown"
+          },
+          "text": "Otomatik authoring taslağı: her alan, 2014 birincil kaynak ve çeviri kanıtıyla tek tek tamamlanmalıdır.",
+          "field": null,
+          "source_ids": []
+        },
+        {
+          "kind": "research_note",
+          "text": "Bu kayıttaki envanter değerleri yalnız başlangıç ipucudur. Mekanik, çeviri, kaynak/sayfa, errata, effect ve automation araştırılmadan doğrulanmış kabul edilmez. access[] doğrudan sınıf listesi seed'idir; kaynak kontrolü gerekir.",
+          "field": null,
+          "source_ids": []
+        }
+      ]
+    },
+    {
+      "id": "purify_food_and_drink",
+      "name_tr": "Yiyecek ve İçeceği Arıt",
+      "name_original": "Purify Food and Drink",
+      "level": 1,
+      "school": "transmutation",
+      "casting_time": {
+        "kind": "__TODO__",
+        "amount": null,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "__TODO__",
+        "distance": null,
+        "unit": null,
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": "__TODO__",
+        "somatic": "__TODO__",
+        "material": "__TODO__"
+      },
+      "material": {
+        "required": "__TODO__",
+        "description_tr": "__TODO__",
+        "cost_gp": null,
+        "consumed": null
+      },
+      "duration": {
+        "kind": "__TODO__",
+        "amount": null,
+        "unit": null,
+        "ends_when": [],
+        "special_text": null
+      },
+      "concentration": "__TODO__",
+      "ritual": "__TODO__",
+      "description": "__TODO__",
+      "higher_levels": "__TODO__",
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Cleric",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Druid",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Paladin",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        }
+      ],
+      "effects": [],
+      "automation": [],
+      "sources": [],
+      "status": "needs_review",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "unknown",
+            "name_original": "unknown",
+            "level": "unknown",
+            "school": "unknown",
+            "casting_time": "unknown",
+            "range": "unknown",
+            "components": "unknown",
+            "material": "unknown",
+            "duration": "unknown",
+            "concentration": "unknown",
+            "ritual": "unknown",
+            "description": "unknown",
+            "higher_levels": "unknown",
+            "access": "unknown",
+            "effects": "unknown",
+            "automation": "unknown",
+            "sources": "unknown",
+            "status": "unknown",
+            "notes": "unknown"
+          },
+          "text": "Otomatik authoring taslağı: her alan, 2014 birincil kaynak ve çeviri kanıtıyla tek tek tamamlanmalıdır.",
+          "field": null,
+          "source_ids": []
+        },
+        {
+          "kind": "research_note",
+          "text": "Bu kayıttaki envanter değerleri yalnız başlangıç ipucudur. Mekanik, çeviri, kaynak/sayfa, errata, effect ve automation araştırılmadan doğrulanmış kabul edilmez. access[] doğrudan sınıf listesi seed'idir; kaynak kontrolü gerekir.",
+          "field": null,
+          "source_ids": []
+        }
+      ]
+    },
+    {
+      "id": "ray_of_sickness",
+      "name_tr": "Hastalık Işını",
+      "name_original": "Ray of Sickness",
+      "level": 1,
+      "school": "necromancy",
+      "casting_time": {
+        "kind": "__TODO__",
+        "amount": null,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "__TODO__",
+        "distance": null,
+        "unit": null,
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": "__TODO__",
+        "somatic": "__TODO__",
+        "material": "__TODO__"
+      },
+      "material": {
+        "required": "__TODO__",
+        "description_tr": "__TODO__",
+        "cost_gp": null,
+        "consumed": null
+      },
+      "duration": {
+        "kind": "__TODO__",
+        "amount": null,
+        "unit": null,
+        "ends_when": [],
+        "special_text": null
+      },
+      "concentration": "__TODO__",
+      "ritual": "__TODO__",
+      "description": "__TODO__",
+      "higher_levels": "__TODO__",
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Sorcerer",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Wizard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        }
+      ],
+      "effects": [],
+      "automation": [],
+      "sources": [],
+      "status": "needs_review",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "unknown",
+            "name_original": "unknown",
+            "level": "unknown",
+            "school": "unknown",
+            "casting_time": "unknown",
+            "range": "unknown",
+            "components": "unknown",
+            "material": "unknown",
+            "duration": "unknown",
+            "concentration": "unknown",
+            "ritual": "unknown",
+            "description": "unknown",
+            "higher_levels": "unknown",
+            "access": "unknown",
+            "effects": "unknown",
+            "automation": "unknown",
+            "sources": "unknown",
+            "status": "unknown",
+            "notes": "unknown"
+          },
+          "text": "Otomatik authoring taslağı: her alan, 2014 birincil kaynak ve çeviri kanıtıyla tek tek tamamlanmalıdır.",
+          "field": null,
+          "source_ids": []
+        },
+        {
+          "kind": "research_note",
+          "text": "Bu kayıttaki envanter değerleri yalnız başlangıç ipucudur. Mekanik, çeviri, kaynak/sayfa, errata, effect ve automation araştırılmadan doğrulanmış kabul edilmez. access[] doğrudan sınıf listesi seed'idir; kaynak kontrolü gerekir.",
+          "field": null,
+          "source_ids": []
+        }
+      ]
+    },
+    {
+      "id": "searing_smite",
+      "name_tr": "Dağlayan Çarpma",
+      "name_original": "Searing Smite",
+      "level": 1,
+      "school": "evocation",
+      "casting_time": {
+        "kind": "__TODO__",
+        "amount": null,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "__TODO__",
+        "distance": null,
+        "unit": null,
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": "__TODO__",
+        "somatic": "__TODO__",
+        "material": "__TODO__"
+      },
+      "material": {
+        "required": "__TODO__",
+        "description_tr": "__TODO__",
+        "cost_gp": null,
+        "consumed": null
+      },
+      "duration": {
+        "kind": "__TODO__",
+        "amount": null,
+        "unit": null,
+        "ends_when": [],
+        "special_text": null
+      },
+      "concentration": "__TODO__",
+      "ritual": "__TODO__",
+      "description": "__TODO__",
+      "higher_levels": "__TODO__",
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Paladin",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        }
+      ],
+      "effects": [],
+      "automation": [],
+      "sources": [],
+      "status": "needs_review",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "unknown",
+            "name_original": "unknown",
+            "level": "unknown",
+            "school": "unknown",
+            "casting_time": "unknown",
+            "range": "unknown",
+            "components": "unknown",
+            "material": "unknown",
+            "duration": "unknown",
+            "concentration": "unknown",
+            "ritual": "unknown",
+            "description": "unknown",
+            "higher_levels": "unknown",
+            "access": "unknown",
+            "effects": "unknown",
+            "automation": "unknown",
+            "sources": "unknown",
+            "status": "unknown",
+            "notes": "unknown"
+          },
+          "text": "Otomatik authoring taslağı: her alan, 2014 birincil kaynak ve çeviri kanıtıyla tek tek tamamlanmalıdır.",
+          "field": null,
+          "source_ids": []
+        },
+        {
+          "kind": "research_note",
+          "text": "Bu kayıttaki envanter değerleri yalnız başlangıç ipucudur. Mekanik, çeviri, kaynak/sayfa, errata, effect ve automation araştırılmadan doğrulanmış kabul edilmez. access[] doğrudan sınıf listesi seed'idir; kaynak kontrolü gerekir.",
+          "field": null,
+          "source_ids": []
+        }
+      ]
+    },
+    {
+      "id": "silent_image",
+      "name_tr": "Sessiz Görüntü",
+      "name_original": "Silent Image",
+      "level": 1,
+      "school": "illusion",
+      "casting_time": {
+        "kind": "__TODO__",
+        "amount": null,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "__TODO__",
+        "distance": null,
+        "unit": null,
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": "__TODO__",
+        "somatic": "__TODO__",
+        "material": "__TODO__"
+      },
+      "material": {
+        "required": "__TODO__",
+        "description_tr": "__TODO__",
+        "cost_gp": null,
+        "consumed": null
+      },
+      "duration": {
+        "kind": "__TODO__",
+        "amount": null,
+        "unit": null,
+        "ends_when": [],
+        "special_text": null
+      },
+      "concentration": "__TODO__",
+      "ritual": "__TODO__",
+      "description": "__TODO__",
+      "higher_levels": "__TODO__",
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Bard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Sorcerer",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Wizard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        }
+      ],
+      "effects": [],
+      "automation": [],
+      "sources": [],
+      "status": "needs_review",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "unknown",
+            "name_original": "unknown",
+            "level": "unknown",
+            "school": "unknown",
+            "casting_time": "unknown",
+            "range": "unknown",
+            "components": "unknown",
+            "material": "unknown",
+            "duration": "unknown",
+            "concentration": "unknown",
+            "ritual": "unknown",
+            "description": "unknown",
+            "higher_levels": "unknown",
+            "access": "unknown",
+            "effects": "unknown",
+            "automation": "unknown",
+            "sources": "unknown",
+            "status": "unknown",
+            "notes": "unknown"
+          },
+          "text": "Otomatik authoring taslağı: her alan, 2014 birincil kaynak ve çeviri kanıtıyla tek tek tamamlanmalıdır.",
+          "field": null,
+          "source_ids": []
+        },
+        {
+          "kind": "research_note",
+          "text": "Bu kayıttaki envanter değerleri yalnız başlangıç ipucudur. Mekanik, çeviri, kaynak/sayfa, errata, effect ve automation araştırılmadan doğrulanmış kabul edilmez. access[] doğrudan sınıf listesi seed'idir; kaynak kontrolü gerekir.",
+          "field": null,
+          "source_ids": []
+        }
+      ]
+    },
+    {
+      "id": "sleep",
+      "name_tr": "Uyku",
+      "name_original": "Sleep",
+      "level": 1,
+      "school": "enchantment",
+      "casting_time": {
+        "kind": "__TODO__",
+        "amount": null,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "__TODO__",
+        "distance": null,
+        "unit": null,
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": "__TODO__",
+        "somatic": "__TODO__",
+        "material": "__TODO__"
+      },
+      "material": {
+        "required": "__TODO__",
+        "description_tr": "__TODO__",
+        "cost_gp": null,
+        "consumed": null
+      },
+      "duration": {
+        "kind": "__TODO__",
+        "amount": null,
+        "unit": null,
+        "ends_when": [],
+        "special_text": null
+      },
+      "concentration": "__TODO__",
+      "ritual": "__TODO__",
+      "description": "__TODO__",
+      "higher_levels": "__TODO__",
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Bard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Sorcerer",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Wizard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        }
+      ],
+      "effects": [],
+      "automation": [],
+      "sources": [],
+      "status": "needs_review",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "unknown",
+            "name_original": "unknown",
+            "level": "unknown",
+            "school": "unknown",
+            "casting_time": "unknown",
+            "range": "unknown",
+            "components": "unknown",
+            "material": "unknown",
+            "duration": "unknown",
+            "concentration": "unknown",
+            "ritual": "unknown",
+            "description": "unknown",
+            "higher_levels": "unknown",
+            "access": "unknown",
+            "effects": "unknown",
+            "automation": "unknown",
+            "sources": "unknown",
+            "status": "unknown",
+            "notes": "unknown"
+          },
+          "text": "Otomatik authoring taslağı: her alan, 2014 birincil kaynak ve çeviri kanıtıyla tek tek tamamlanmalıdır.",
+          "field": null,
+          "source_ids": []
+        },
+        {
+          "kind": "research_note",
+          "text": "Bu kayıttaki envanter değerleri yalnız başlangıç ipucudur. Mekanik, çeviri, kaynak/sayfa, errata, effect ve automation araştırılmadan doğrulanmış kabul edilmez. access[] doğrudan sınıf listesi seed'idir; kaynak kontrolü gerekir.",
+          "field": null,
+          "source_ids": []
+        }
+      ]
+    },
+    {
+      "id": "snare",
+      "name_tr": "Kapan",
+      "name_original": "Snare",
+      "level": 1,
+      "school": "abjuration",
+      "casting_time": {
+        "kind": "__TODO__",
+        "amount": null,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "__TODO__",
+        "distance": null,
+        "unit": null,
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": "__TODO__",
+        "somatic": "__TODO__",
+        "material": "__TODO__"
+      },
+      "material": {
+        "required": "__TODO__",
+        "description_tr": "__TODO__",
+        "cost_gp": null,
+        "consumed": null
+      },
+      "duration": {
+        "kind": "__TODO__",
+        "amount": null,
+        "unit": null,
+        "ends_when": [],
+        "special_text": null
+      },
+      "concentration": "__TODO__",
+      "ritual": "__TODO__",
+      "description": "__TODO__",
+      "higher_levels": "__TODO__",
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Druid",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "XGE",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Ranger",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "XGE",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Wizard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "XGE",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        }
+      ],
+      "effects": [],
+      "automation": [],
+      "sources": [],
+      "status": "needs_review",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "unknown",
+            "name_original": "unknown",
+            "level": "unknown",
+            "school": "unknown",
+            "casting_time": "unknown",
+            "range": "unknown",
+            "components": "unknown",
+            "material": "unknown",
+            "duration": "unknown",
+            "concentration": "unknown",
+            "ritual": "unknown",
+            "description": "unknown",
+            "higher_levels": "unknown",
+            "access": "unknown",
+            "effects": "unknown",
+            "automation": "unknown",
+            "sources": "unknown",
+            "status": "unknown",
+            "notes": "unknown"
+          },
+          "text": "Otomatik authoring taslağı: her alan, 2014 birincil kaynak ve çeviri kanıtıyla tek tek tamamlanmalıdır.",
+          "field": null,
+          "source_ids": []
+        },
+        {
+          "kind": "research_note",
+          "text": "Bu kayıttaki envanter değerleri yalnız başlangıç ipucudur. Mekanik, çeviri, kaynak/sayfa, errata, effect ve automation araştırılmadan doğrulanmış kabul edilmez. access[] doğrudan sınıf listesi seed'idir; kaynak kontrolü gerekir.",
+          "field": null,
+          "source_ids": []
+        }
+      ]
+    },
+    {
+      "id": "speak_with_animals",
+      "name_tr": "Hayvanlarla Konuş",
+      "name_original": "Speak with Animals",
+      "level": 1,
+      "school": "divination",
+      "casting_time": {
+        "kind": "__TODO__",
+        "amount": null,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "__TODO__",
+        "distance": null,
+        "unit": null,
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": "__TODO__",
+        "somatic": "__TODO__",
+        "material": "__TODO__"
+      },
+      "material": {
+        "required": "__TODO__",
+        "description_tr": "__TODO__",
+        "cost_gp": null,
+        "consumed": null
+      },
+      "duration": {
+        "kind": "__TODO__",
+        "amount": null,
+        "unit": null,
+        "ends_when": [],
+        "special_text": null
+      },
+      "concentration": "__TODO__",
+      "ritual": "__TODO__",
+      "description": "__TODO__",
+      "higher_levels": "__TODO__",
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Bard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Druid",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Ranger",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        }
+      ],
+      "effects": [],
+      "automation": [],
+      "sources": [],
+      "status": "needs_review",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "unknown",
+            "name_original": "unknown",
+            "level": "unknown",
+            "school": "unknown",
+            "casting_time": "unknown",
+            "range": "unknown",
+            "components": "unknown",
+            "material": "unknown",
+            "duration": "unknown",
+            "concentration": "unknown",
+            "ritual": "unknown",
+            "description": "unknown",
+            "higher_levels": "unknown",
+            "access": "unknown",
+            "effects": "unknown",
+            "automation": "unknown",
+            "sources": "unknown",
+            "status": "unknown",
+            "notes": "unknown"
+          },
+          "text": "Otomatik authoring taslağı: her alan, 2014 birincil kaynak ve çeviri kanıtıyla tek tek tamamlanmalıdır.",
+          "field": null,
+          "source_ids": []
+        },
+        {
+          "kind": "research_note",
+          "text": "Bu kayıttaki envanter değerleri yalnız başlangıç ipucudur. Mekanik, çeviri, kaynak/sayfa, errata, effect ve automation araştırılmadan doğrulanmış kabul edilmez. access[] doğrudan sınıf listesi seed'idir; kaynak kontrolü gerekir.",
+          "field": null,
+          "source_ids": []
+        }
+      ]
+    }
+  ]
+}

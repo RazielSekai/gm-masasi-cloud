@@ -1,0 +1,825 @@
+{
+  "report_version": 2,
+  "ruleset": "D&D 5e 2014",
+  "batch_id": "batch-011-level-1",
+  "generated_by": "SPELLS/tools/spell_research_engine.py",
+  "authority_policy": "Exact-name hits are research candidates, not applied rule changes. No direct-name hit never proves that no general erratum, reprint correction or related ruling affects the spell.",
+  "documents": [
+    {
+      "id": "phb_errata",
+      "kind": "errata",
+      "book_code": "PHB",
+      "authority": "Wizards of the Coast",
+      "version": "Version 3.0 (2021)",
+      "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf",
+      "format": "pdf",
+      "page_count": 5,
+      "git_blob_sha": "dcaee44cf0c9453faf532dc1741659c9100d0ca4",
+      "sha256": "0c49e2c9c90c9dede38346874c8fda9ff39ce8a715d71aedc5bd1d1e4321014e",
+      "license": null
+    },
+    {
+      "id": "xge_errata",
+      "kind": "errata",
+      "book_code": "XGE",
+      "authority": "Wizards of the Coast",
+      "version": "Version 1.0 (2020)",
+      "url": "https://media.wizards.com/2020/dnd/downloads/XGtE-Errata.pdf",
+      "format": "pdf",
+      "page_count": 1,
+      "git_blob_sha": "6790eee91e579b9ddd274356ce2001e98ccaaa5a",
+      "sha256": "7f7a8bcef28bed0c7ba1ccb04fb8068ff0b5a2c38f87aeb808793424af421923",
+      "license": null
+    },
+    {
+      "id": "scag_errata",
+      "kind": "errata",
+      "book_code": "SCAG",
+      "authority": "Wizards of the Coast",
+      "version": "Version 2.2 (2021)",
+      "url": "https://media.wizards.com/2021/dnd/downloads/SCAG-Errata.pdf",
+      "format": "pdf",
+      "page_count": 2,
+      "git_blob_sha": "3005a9309e71007b1e11ef491d52fde5e65a57ee",
+      "sha256": "b208ec526a8e95752786e16464127da646e2702bff80f6ea7051bf79f63bee55",
+      "license": null
+    },
+    {
+      "id": "sage_advice_v27",
+      "kind": "official_rulings",
+      "book_code": null,
+      "authority": "Wizards of the Coast",
+      "version": "Sage Advice Compendium v2.7 (2020; personal-use PDF)",
+      "url": "https://media.wizards.com/2020/dnd/downloads/SA-Compendium.pdf",
+      "format": "pdf",
+      "page_count": 23,
+      "git_blob_sha": "0d776510ce651a0c70e887f897dfe6dd48df163a",
+      "sha256": "6f2d092682e627a92dff0412df1c88739669a1b55d4f5aef8daaa53ccc2b4736",
+      "license": null
+    },
+    {
+      "id": "srd_51_cc",
+      "kind": "open_rules_reference",
+      "book_code": null,
+      "authority": "Wizards of the Coast",
+      "version": "SRD 5.1 CC-BY-4.0 release (2023)",
+      "url": "https://media.wizards.com/2023/downloads/dnd/SRD_CC_v5.1.pdf",
+      "format": "pdf",
+      "page_count": 403,
+      "git_blob_sha": "df377b3360f218d8e0e4b057148ad40a22948758",
+      "sha256": "2504d2a0abb0a4d491a939be4f17910a2dde0312570ab8d208080225ccf0a1f0",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "phb_errata_current_page",
+      "kind": "consolidated_errata_web",
+      "book_code": "PHB",
+      "authority": "D&D Beyond / Wizards of the Coast",
+      "version": "Posted April 30, 2025; 2014 PHB corrections applied to current digital text",
+      "url": "https://www.dndbeyond.com/sources/dnd/sae/players-handbook-2014",
+      "format": "html",
+      "page_count": null,
+      "git_blob_sha": "48f1e094abeaa4d733eb54f14af08441c44820ac",
+      "sha256": "94b9ab240961b59235dac51659df3ec4327ac9784faa7c0858fefa657285abc2",
+      "license": null
+    },
+    {
+      "id": "xge_errata_current_page",
+      "kind": "consolidated_errata_web",
+      "book_code": "XGE",
+      "authority": "D&D Beyond / Wizards of the Coast",
+      "version": "Posted April 30, 2025; XGE corrections applied to current digital text",
+      "url": "https://www.dndbeyond.com/sources/dnd/sae/xanathars-guide-to-everything",
+      "format": "html",
+      "page_count": null,
+      "git_blob_sha": "4974dc5704ec4b940f069dcee58db6adee591d4d",
+      "sha256": "280919531b3d44a5e74b9235f8bb66f79a2736bdc306f74bd10e8ffa65896e15",
+      "license": null
+    },
+    {
+      "id": "sage_advice_current_page",
+      "kind": "official_rulings_web",
+      "book_code": null,
+      "authority": "D&D Beyond / Wizards of the Coast",
+      "version": "Current official Sage Advice Compendium page; posted April 30, 2025",
+      "url": "https://www.dndbeyond.com/sources/dnd/sae/sage-advice-compendium",
+      "format": "html",
+      "page_count": null,
+      "git_blob_sha": "b85ba5ff5bdd1843d23ba7da670b2c08c7ea1f11",
+      "sha256": "21e3ccc9ecef36cbebef3f7129289e8c6af822faabbc07cf604ed81b13ac505e",
+      "license": null
+    },
+    {
+      "id": "errata_index_current_page",
+      "kind": "errata_index_web",
+      "book_code": null,
+      "authority": "D&D Beyond / Wizards of the Coast",
+      "version": "Sage Advice & Errata sourcebook index; current page",
+      "url": "https://www.dndbeyond.com/sources/dnd/sae",
+      "format": "html",
+      "page_count": null,
+      "git_blob_sha": "f21d5617d1413c298c3b990563a5c47b56d29249",
+      "sha256": "8a18f3f63bf89d2b8faa539623076db42b58172e2ae90713916abfae0dc8e237",
+      "license": null
+    }
+  ],
+  "spells": [
+    {
+      "id": "magic_missile",
+      "name_original": "Magic Missile",
+      "primary_book_code": "PHB",
+      "inventory_primary_page_locator": 257,
+      "official_errata": {
+        "document_id": "phb_errata",
+        "version": "Version 3.0 (2021)",
+        "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf",
+        "git_blob_sha": "dcaee44cf0c9453faf532dc1741659c9100d0ca4",
+        "named_match_status": "name_mention_candidate",
+        "matches": [
+          {
+            "pdf_page": 2,
+            "match_type": "name_mention_candidate",
+            "matched_variants": [
+              "Magic Missile"
+            ],
+            "locator": "spell-name heading candidate: Magic Missile"
+          }
+        ],
+        "consolidated_dndbeyond_page": {
+          "document_id": "phb_errata_current_page",
+          "version": "Posted April 30, 2025; 2014 PHB corrections applied to current digital text",
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/players-handbook-2014",
+          "git_blob_sha": "48f1e094abeaa4d733eb54f14af08441c44820ac",
+          "matches": [
+            {
+              "source_id": "phb_errata_current_page",
+              "match_type": "consolidated_web_page_name_match",
+              "matched_variants": [
+                "Magic Missile"
+              ],
+              "locator": "spell-name heading candidate: Magic Missile"
+            }
+          ]
+        },
+        "required_human_check": true,
+        "warning": "No direct name match does not establish that no general erratum, reprint correction or rules interaction affects this spell."
+      },
+      "sage_advice": {
+        "document_id": "sage_advice_current_page",
+        "version": "Current official Sage Advice Compendium page; posted April 30, 2025",
+        "url": "https://www.dndbeyond.com/sources/dnd/sae/sage-advice-compendium",
+        "git_blob_sha": "b85ba5ff5bdd1843d23ba7da670b2c08c7ea1f11",
+        "current_page_matches": [
+          {
+            "source_id": "sage_advice_current_page",
+            "matched_variants": [
+              "Magic Missile"
+            ],
+            "locator": "spell-name heading candidate: Magic Missile"
+          }
+        ],
+        "legacy_pdf_reference": {
+          "document_id": "sage_advice_v27",
+          "version": "Sage Advice Compendium v2.7 (2020; personal-use PDF)",
+          "url": "https://media.wizards.com/2020/dnd/downloads/SA-Compendium.pdf",
+          "git_blob_sha": "0d776510ce651a0c70e887f897dfe6dd48df163a",
+          "matches": [
+            {
+              "pdf_page": 3,
+              "matched_variants": [
+                "Magic Missile"
+              ],
+              "locator": "spell-name heading candidate: Magic Missile"
+            }
+          ]
+        },
+        "required_human_check": true
+      },
+      "srd_51": {
+        "document_id": "srd_51_cc",
+        "version": "SRD 5.1 CC-BY-4.0 release (2023)",
+        "url": "https://media.wizards.com/2023/downloads/dnd/SRD_CC_v5.1.pdf",
+        "git_blob_sha": "df377b3360f218d8e0e4b057148ad40a22948758",
+        "license": "CC-BY-4.0",
+        "match_status": "name_present_candidate",
+        "matches": [
+          {
+            "pdf_page": 44,
+            "matched_variants": [
+              "Magic Missile"
+            ]
+          },
+          {
+            "pdf_page": 53,
+            "matched_variants": [
+              "Magic Missile"
+            ]
+          },
+          {
+            "pdf_page": 94,
+            "matched_variants": [
+              "Magic Missile"
+            ]
+          },
+          {
+            "pdf_page": 97,
+            "matched_variants": [
+              "Magic Missile"
+            ]
+          }
+        ],
+        "warning": "An SRD match is an open 2014 rules reference, not proof of the printed PHB/XGE/SCAG page or complete source coverage."
+      },
+      "primary_book_pdf_status": "not_indexed; use index-primary on your legally obtained PDF",
+      "mechanic_tags_from_inventory": {
+        "direct_class_lists": [
+          "Sorcerer",
+          "Wizard"
+        ],
+        "subclass_access_hints_not_canonical": [
+          {
+            "class_name_raw": "Rahip",
+            "class_id": "Cleric",
+            "subclass_name_raw": "Arcana",
+            "source": "SCAG"
+          }
+        ]
+      }
+    },
+    {
+      "id": "purify_food_and_drink",
+      "name_original": "Purify Food and Drink",
+      "primary_book_code": "PHB",
+      "inventory_primary_page_locator": 270,
+      "official_errata": {
+        "document_id": "phb_errata",
+        "version": "Version 3.0 (2021)",
+        "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf",
+        "git_blob_sha": "dcaee44cf0c9453faf532dc1741659c9100d0ca4",
+        "named_match_status": "no_direct_name_match",
+        "matches": [],
+        "consolidated_dndbeyond_page": {
+          "document_id": "phb_errata_current_page",
+          "version": "Posted April 30, 2025; 2014 PHB corrections applied to current digital text",
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/players-handbook-2014",
+          "git_blob_sha": "48f1e094abeaa4d733eb54f14af08441c44820ac",
+          "matches": []
+        },
+        "required_human_check": true,
+        "warning": "No direct name match does not establish that no general erratum, reprint correction or rules interaction affects this spell."
+      },
+      "sage_advice": {
+        "document_id": "sage_advice_current_page",
+        "version": "Current official Sage Advice Compendium page; posted April 30, 2025",
+        "url": "https://www.dndbeyond.com/sources/dnd/sae/sage-advice-compendium",
+        "git_blob_sha": "b85ba5ff5bdd1843d23ba7da670b2c08c7ea1f11",
+        "current_page_matches": [],
+        "legacy_pdf_reference": {
+          "document_id": "sage_advice_v27",
+          "version": "Sage Advice Compendium v2.7 (2020; personal-use PDF)",
+          "url": "https://media.wizards.com/2020/dnd/downloads/SA-Compendium.pdf",
+          "git_blob_sha": "0d776510ce651a0c70e887f897dfe6dd48df163a",
+          "matches": []
+        },
+        "required_human_check": false
+      },
+      "srd_51": {
+        "document_id": "srd_51_cc",
+        "version": "SRD 5.1 CC-BY-4.0 release (2023)",
+        "url": "https://media.wizards.com/2023/downloads/dnd/SRD_CC_v5.1.pdf",
+        "git_blob_sha": "df377b3360f218d8e0e4b057148ad40a22948758",
+        "license": "CC-BY-4.0",
+        "match_status": "name_present_candidate",
+        "matches": [
+          {
+            "pdf_page": 106,
+            "matched_variants": [
+              "Purify Food and Drink"
+            ]
+          },
+          {
+            "pdf_page": 107,
+            "matched_variants": [
+              "Purify Food and Drink"
+            ]
+          },
+          {
+            "pdf_page": 108,
+            "matched_variants": [
+              "Purify Food and Drink"
+            ]
+          },
+          {
+            "pdf_page": 173,
+            "matched_variants": [
+              "Purify Food and Drink"
+            ]
+          }
+        ],
+        "warning": "An SRD match is an open 2014 rules reference, not proof of the printed PHB/XGE/SCAG page or complete source coverage."
+      },
+      "primary_book_pdf_status": "not_indexed; use index-primary on your legally obtained PDF",
+      "mechanic_tags_from_inventory": {
+        "direct_class_lists": [
+          "Cleric",
+          "Druid",
+          "Paladin"
+        ],
+        "subclass_access_hints_not_canonical": []
+      }
+    },
+    {
+      "id": "ray_of_sickness",
+      "name_original": "Ray of Sickness",
+      "primary_book_code": "PHB",
+      "inventory_primary_page_locator": 271,
+      "official_errata": {
+        "document_id": "phb_errata",
+        "version": "Version 3.0 (2021)",
+        "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf",
+        "git_blob_sha": "dcaee44cf0c9453faf532dc1741659c9100d0ca4",
+        "named_match_status": "name_mention_candidate",
+        "matches": [
+          {
+            "pdf_page": 2,
+            "match_type": "name_mention_candidate",
+            "matched_variants": [
+              "Ray of Sickness"
+            ],
+            "locator": "spell-name heading candidate: Ray of Sickness"
+          }
+        ],
+        "consolidated_dndbeyond_page": {
+          "document_id": "phb_errata_current_page",
+          "version": "Posted April 30, 2025; 2014 PHB corrections applied to current digital text",
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/players-handbook-2014",
+          "git_blob_sha": "48f1e094abeaa4d733eb54f14af08441c44820ac",
+          "matches": [
+            {
+              "source_id": "phb_errata_current_page",
+              "match_type": "consolidated_web_page_name_match",
+              "matched_variants": [
+                "Ray of Sickness"
+              ],
+              "locator": "spell-name heading candidate: Ray of Sickness"
+            }
+          ]
+        },
+        "required_human_check": true,
+        "warning": "No direct name match does not establish that no general erratum, reprint correction or rules interaction affects this spell."
+      },
+      "sage_advice": {
+        "document_id": "sage_advice_current_page",
+        "version": "Current official Sage Advice Compendium page; posted April 30, 2025",
+        "url": "https://www.dndbeyond.com/sources/dnd/sae/sage-advice-compendium",
+        "git_blob_sha": "b85ba5ff5bdd1843d23ba7da670b2c08c7ea1f11",
+        "current_page_matches": [],
+        "legacy_pdf_reference": {
+          "document_id": "sage_advice_v27",
+          "version": "Sage Advice Compendium v2.7 (2020; personal-use PDF)",
+          "url": "https://media.wizards.com/2020/dnd/downloads/SA-Compendium.pdf",
+          "git_blob_sha": "0d776510ce651a0c70e887f897dfe6dd48df163a",
+          "matches": [
+            {
+              "pdf_page": 5,
+              "matched_variants": [
+                "Ray of Sickness"
+              ],
+              "locator": "spell-name heading candidate: Ray of Sickness"
+            }
+          ]
+        },
+        "required_human_check": true
+      },
+      "srd_51": {
+        "document_id": "srd_51_cc",
+        "version": "SRD 5.1 CC-BY-4.0 release (2023)",
+        "url": "https://media.wizards.com/2023/downloads/dnd/SRD_CC_v5.1.pdf",
+        "git_blob_sha": "df377b3360f218d8e0e4b057148ad40a22948758",
+        "license": "CC-BY-4.0",
+        "match_status": "not_found",
+        "matches": [],
+        "warning": "An SRD match is an open 2014 rules reference, not proof of the printed PHB/XGE/SCAG page or complete source coverage."
+      },
+      "primary_book_pdf_status": "not_indexed; use index-primary on your legally obtained PDF",
+      "mechanic_tags_from_inventory": {
+        "direct_class_lists": [
+          "Sorcerer",
+          "Wizard"
+        ],
+        "subclass_access_hints_not_canonical": [
+          {
+            "class_name_raw": "Rahip",
+            "class_id": "Cleric",
+            "subclass_name_raw": "Ölüm",
+            "source": "DMG"
+          },
+          {
+            "class_name_raw": "Warlock",
+            "class_id": "Warlock",
+            "subclass_name_raw": "Undying",
+            "source": "SCAG"
+          }
+        ]
+      }
+    },
+    {
+      "id": "searing_smite",
+      "name_original": "Searing Smite",
+      "primary_book_code": "PHB",
+      "inventory_primary_page_locator": 274,
+      "official_errata": {
+        "document_id": "phb_errata",
+        "version": "Version 3.0 (2021)",
+        "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf",
+        "git_blob_sha": "dcaee44cf0c9453faf532dc1741659c9100d0ca4",
+        "named_match_status": "no_direct_name_match",
+        "matches": [],
+        "consolidated_dndbeyond_page": {
+          "document_id": "phb_errata_current_page",
+          "version": "Posted April 30, 2025; 2014 PHB corrections applied to current digital text",
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/players-handbook-2014",
+          "git_blob_sha": "48f1e094abeaa4d733eb54f14af08441c44820ac",
+          "matches": []
+        },
+        "required_human_check": true,
+        "warning": "No direct name match does not establish that no general erratum, reprint correction or rules interaction affects this spell."
+      },
+      "sage_advice": {
+        "document_id": "sage_advice_current_page",
+        "version": "Current official Sage Advice Compendium page; posted April 30, 2025",
+        "url": "https://www.dndbeyond.com/sources/dnd/sae/sage-advice-compendium",
+        "git_blob_sha": "b85ba5ff5bdd1843d23ba7da670b2c08c7ea1f11",
+        "current_page_matches": [],
+        "legacy_pdf_reference": {
+          "document_id": "sage_advice_v27",
+          "version": "Sage Advice Compendium v2.7 (2020; personal-use PDF)",
+          "url": "https://media.wizards.com/2020/dnd/downloads/SA-Compendium.pdf",
+          "git_blob_sha": "0d776510ce651a0c70e887f897dfe6dd48df163a",
+          "matches": []
+        },
+        "required_human_check": false
+      },
+      "srd_51": {
+        "document_id": "srd_51_cc",
+        "version": "SRD 5.1 CC-BY-4.0 release (2023)",
+        "url": "https://media.wizards.com/2023/downloads/dnd/SRD_CC_v5.1.pdf",
+        "git_blob_sha": "df377b3360f218d8e0e4b057148ad40a22948758",
+        "license": "CC-BY-4.0",
+        "match_status": "not_found",
+        "matches": [],
+        "warning": "An SRD match is an open 2014 rules reference, not proof of the printed PHB/XGE/SCAG page or complete source coverage."
+      },
+      "primary_book_pdf_status": "not_indexed; use index-primary on your legally obtained PDF",
+      "mechanic_tags_from_inventory": {
+        "direct_class_lists": [
+          "Paladin"
+        ],
+        "subclass_access_hints_not_canonical": [
+          {
+            "class_name_raw": "Rahip",
+            "class_id": "Cleric",
+            "subclass_name_raw": "Ocak",
+            "source": "XGE"
+          }
+        ]
+      }
+    },
+    {
+      "id": "silent_image",
+      "name_original": "Silent Image",
+      "primary_book_code": "PHB",
+      "inventory_primary_page_locator": 276,
+      "official_errata": {
+        "document_id": "phb_errata",
+        "version": "Version 3.0 (2021)",
+        "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf",
+        "git_blob_sha": "dcaee44cf0c9453faf532dc1741659c9100d0ca4",
+        "named_match_status": "no_direct_name_match",
+        "matches": [],
+        "consolidated_dndbeyond_page": {
+          "document_id": "phb_errata_current_page",
+          "version": "Posted April 30, 2025; 2014 PHB corrections applied to current digital text",
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/players-handbook-2014",
+          "git_blob_sha": "48f1e094abeaa4d733eb54f14af08441c44820ac",
+          "matches": []
+        },
+        "required_human_check": true,
+        "warning": "No direct name match does not establish that no general erratum, reprint correction or rules interaction affects this spell."
+      },
+      "sage_advice": {
+        "document_id": "sage_advice_current_page",
+        "version": "Current official Sage Advice Compendium page; posted April 30, 2025",
+        "url": "https://www.dndbeyond.com/sources/dnd/sae/sage-advice-compendium",
+        "git_blob_sha": "b85ba5ff5bdd1843d23ba7da670b2c08c7ea1f11",
+        "current_page_matches": [],
+        "legacy_pdf_reference": {
+          "document_id": "sage_advice_v27",
+          "version": "Sage Advice Compendium v2.7 (2020; personal-use PDF)",
+          "url": "https://media.wizards.com/2020/dnd/downloads/SA-Compendium.pdf",
+          "git_blob_sha": "0d776510ce651a0c70e887f897dfe6dd48df163a",
+          "matches": []
+        },
+        "required_human_check": false
+      },
+      "srd_51": {
+        "document_id": "srd_51_cc",
+        "version": "SRD 5.1 CC-BY-4.0 release (2023)",
+        "url": "https://media.wizards.com/2023/downloads/dnd/SRD_CC_v5.1.pdf",
+        "git_blob_sha": "df377b3360f218d8e0e4b057148ad40a22948758",
+        "license": "CC-BY-4.0",
+        "match_status": "name_present_candidate",
+        "matches": [
+          {
+            "pdf_page": 49,
+            "matched_variants": [
+              "Silent Image"
+            ]
+          },
+          {
+            "pdf_page": 105,
+            "matched_variants": [
+              "Silent Image"
+            ]
+          },
+          {
+            "pdf_page": 109,
+            "matched_variants": [
+              "Silent Image"
+            ]
+          },
+          {
+            "pdf_page": 112,
+            "matched_variants": [
+              "Silent Image"
+            ]
+          }
+        ],
+        "warning": "An SRD match is an open 2014 rules reference, not proof of the printed PHB/XGE/SCAG page or complete source coverage."
+      },
+      "primary_book_pdf_status": "not_indexed; use index-primary on your legally obtained PDF",
+      "mechanic_tags_from_inventory": {
+        "direct_class_lists": [
+          "Bard",
+          "Sorcerer",
+          "Wizard"
+        ],
+        "subclass_access_hints_not_canonical": []
+      }
+    },
+    {
+      "id": "sleep",
+      "name_original": "Sleep",
+      "primary_book_code": "PHB",
+      "inventory_primary_page_locator": 276,
+      "official_errata": {
+        "document_id": "phb_errata",
+        "version": "Version 3.0 (2021)",
+        "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf",
+        "git_blob_sha": "dcaee44cf0c9453faf532dc1741659c9100d0ca4",
+        "named_match_status": "no_direct_name_match",
+        "matches": [],
+        "consolidated_dndbeyond_page": {
+          "document_id": "phb_errata_current_page",
+          "version": "Posted April 30, 2025; 2014 PHB corrections applied to current digital text",
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/players-handbook-2014",
+          "git_blob_sha": "48f1e094abeaa4d733eb54f14af08441c44820ac",
+          "matches": []
+        },
+        "required_human_check": true,
+        "warning": "No direct name match does not establish that no general erratum, reprint correction or rules interaction affects this spell."
+      },
+      "sage_advice": {
+        "document_id": "sage_advice_current_page",
+        "version": "Current official Sage Advice Compendium page; posted April 30, 2025",
+        "url": "https://www.dndbeyond.com/sources/dnd/sae/sage-advice-compendium",
+        "git_blob_sha": "b85ba5ff5bdd1843d23ba7da670b2c08c7ea1f11",
+        "current_page_matches": [],
+        "legacy_pdf_reference": {
+          "document_id": "sage_advice_v27",
+          "version": "Sage Advice Compendium v2.7 (2020; personal-use PDF)",
+          "url": "https://media.wizards.com/2020/dnd/downloads/SA-Compendium.pdf",
+          "git_blob_sha": "0d776510ce651a0c70e887f897dfe6dd48df163a",
+          "matches": []
+        },
+        "required_human_check": false
+      },
+      "srd_51": {
+        "document_id": "srd_51_cc",
+        "version": "SRD 5.1 CC-BY-4.0 release (2023)",
+        "url": "https://media.wizards.com/2023/downloads/dnd/SRD_CC_v5.1.pdf",
+        "git_blob_sha": "df377b3360f218d8e0e4b057148ad40a22948758",
+        "license": "CC-BY-4.0",
+        "match_status": "name_present_candidate",
+        "matches": [
+          {
+            "pdf_page": 4,
+            "matched_variants": [
+              "Sleep"
+            ]
+          },
+          {
+            "pdf_page": 7,
+            "matched_variants": [
+              "Sleep"
+            ]
+          },
+          {
+            "pdf_page": 81,
+            "matched_variants": [
+              "Sleep"
+            ]
+          },
+          {
+            "pdf_page": 87,
+            "matched_variants": [
+              "Sleep"
+            ]
+          }
+        ],
+        "warning": "An SRD match is an open 2014 rules reference, not proof of the printed PHB/XGE/SCAG page or complete source coverage."
+      },
+      "primary_book_pdf_status": "not_indexed; use index-primary on your legally obtained PDF",
+      "mechanic_tags_from_inventory": {
+        "direct_class_lists": [
+          "Bard",
+          "Sorcerer",
+          "Wizard"
+        ],
+        "subclass_access_hints_not_canonical": [
+          {
+            "class_name_raw": "Warlock",
+            "class_id": "Warlock",
+            "subclass_name_raw": "Baş Fey",
+            "source": "PHB"
+          },
+          {
+            "class_name_raw": "Paladin",
+            "class_id": "Paladin",
+            "subclass_name_raw": "Redemption",
+            "source": "XGE"
+          }
+        ]
+      }
+    },
+    {
+      "id": "snare",
+      "name_original": "Snare",
+      "primary_book_code": "XGE",
+      "inventory_primary_page_locator": 165,
+      "official_errata": {
+        "document_id": "xge_errata",
+        "version": "Version 1.0 (2020)",
+        "url": "https://media.wizards.com/2020/dnd/downloads/XGtE-Errata.pdf",
+        "git_blob_sha": "6790eee91e579b9ddd274356ce2001e98ccaaa5a",
+        "named_match_status": "no_direct_name_match",
+        "matches": [],
+        "consolidated_dndbeyond_page": {
+          "document_id": "xge_errata_current_page",
+          "version": "Posted April 30, 2025; XGE corrections applied to current digital text",
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/xanathars-guide-to-everything",
+          "git_blob_sha": "4974dc5704ec4b940f069dcee58db6adee591d4d",
+          "matches": []
+        },
+        "required_human_check": true,
+        "warning": "No direct name match does not establish that no general erratum, reprint correction or rules interaction affects this spell."
+      },
+      "sage_advice": {
+        "document_id": "sage_advice_current_page",
+        "version": "Current official Sage Advice Compendium page; posted April 30, 2025",
+        "url": "https://www.dndbeyond.com/sources/dnd/sae/sage-advice-compendium",
+        "git_blob_sha": "b85ba5ff5bdd1843d23ba7da670b2c08c7ea1f11",
+        "current_page_matches": [],
+        "legacy_pdf_reference": {
+          "document_id": "sage_advice_v27",
+          "version": "Sage Advice Compendium v2.7 (2020; personal-use PDF)",
+          "url": "https://media.wizards.com/2020/dnd/downloads/SA-Compendium.pdf",
+          "git_blob_sha": "0d776510ce651a0c70e887f897dfe6dd48df163a",
+          "matches": []
+        },
+        "required_human_check": false
+      },
+      "srd_51": {
+        "document_id": "srd_51_cc",
+        "version": "SRD 5.1 CC-BY-4.0 release (2023)",
+        "url": "https://media.wizards.com/2023/downloads/dnd/SRD_CC_v5.1.pdf",
+        "git_blob_sha": "df377b3360f218d8e0e4b057148ad40a22948758",
+        "license": "CC-BY-4.0",
+        "match_status": "name_present_candidate",
+        "matches": [
+          {
+            "pdf_page": 380,
+            "matched_variants": [
+              "Snare"
+            ]
+          }
+        ],
+        "warning": "An SRD match is an open 2014 rules reference, not proof of the printed PHB/XGE/SCAG page or complete source coverage."
+      },
+      "primary_book_pdf_status": "not_indexed; use index-primary on your legally obtained PDF",
+      "mechanic_tags_from_inventory": {
+        "direct_class_lists": [
+          "Druid",
+          "Ranger",
+          "Wizard"
+        ],
+        "subclass_access_hints_not_canonical": []
+      }
+    },
+    {
+      "id": "speak_with_animals",
+      "name_original": "Speak with Animals",
+      "primary_book_code": "PHB",
+      "inventory_primary_page_locator": 277,
+      "official_errata": {
+        "document_id": "phb_errata",
+        "version": "Version 3.0 (2021)",
+        "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf",
+        "git_blob_sha": "dcaee44cf0c9453faf532dc1741659c9100d0ca4",
+        "named_match_status": "no_direct_name_match",
+        "matches": [],
+        "consolidated_dndbeyond_page": {
+          "document_id": "phb_errata_current_page",
+          "version": "Posted April 30, 2025; 2014 PHB corrections applied to current digital text",
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/players-handbook-2014",
+          "git_blob_sha": "48f1e094abeaa4d733eb54f14af08441c44820ac",
+          "matches": []
+        },
+        "required_human_check": true,
+        "warning": "No direct name match does not establish that no general erratum, reprint correction or rules interaction affects this spell."
+      },
+      "sage_advice": {
+        "document_id": "sage_advice_current_page",
+        "version": "Current official Sage Advice Compendium page; posted April 30, 2025",
+        "url": "https://www.dndbeyond.com/sources/dnd/sae/sage-advice-compendium",
+        "git_blob_sha": "b85ba5ff5bdd1843d23ba7da670b2c08c7ea1f11",
+        "current_page_matches": [],
+        "legacy_pdf_reference": {
+          "document_id": "sage_advice_v27",
+          "version": "Sage Advice Compendium v2.7 (2020; personal-use PDF)",
+          "url": "https://media.wizards.com/2020/dnd/downloads/SA-Compendium.pdf",
+          "git_blob_sha": "0d776510ce651a0c70e887f897dfe6dd48df163a",
+          "matches": []
+        },
+        "required_human_check": false
+      },
+      "srd_51": {
+        "document_id": "srd_51_cc",
+        "version": "SRD 5.1 CC-BY-4.0 release (2023)",
+        "url": "https://media.wizards.com/2023/downloads/dnd/SRD_CC_v5.1.pdf",
+        "git_blob_sha": "df377b3360f218d8e0e4b057148ad40a22948758",
+        "license": "CC-BY-4.0",
+        "match_status": "name_present_candidate",
+        "matches": [
+          {
+            "pdf_page": 48,
+            "matched_variants": [
+              "Speak with Animals"
+            ]
+          },
+          {
+            "pdf_page": 105,
+            "matched_variants": [
+              "Speak with Animals"
+            ]
+          },
+          {
+            "pdf_page": 107,
+            "matched_variants": [
+              "Speak with Animals"
+            ]
+          },
+          {
+            "pdf_page": 109,
+            "matched_variants": [
+              "Speak with Animals"
+            ]
+          }
+        ],
+        "warning": "An SRD match is an open 2014 rules reference, not proof of the printed PHB/XGE/SCAG page or complete source coverage."
+      },
+      "primary_book_pdf_status": "not_indexed; use index-primary on your legally obtained PDF",
+      "mechanic_tags_from_inventory": {
+        "direct_class_lists": [
+          "Bard",
+          "Druid",
+          "Ranger"
+        ],
+        "subclass_access_hints_not_canonical": [
+          {
+            "class_name_raw": "Rahip",
+            "class_id": "Cleric",
+            "subclass_name_raw": "Doğa",
+            "source": "PHB"
+          },
+          {
+            "class_name_raw": "Paladin",
+            "class_id": "Paladin",
+            "subclass_name_raw": "Kadimler",
+            "source": "PHB"
+          }
+        ]
+      }
+    }
+  ]
+}

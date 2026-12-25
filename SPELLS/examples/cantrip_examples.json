@@ -1,0 +1,866 @@
+{
+  "ruleset": "D&D 5e 2014",
+  "schema_version": "1.1.0",
+  "batch_id": "cantrip_examples_001",
+  "batch_size": 3,
+  "description": "Three representative mechanics with typed access routes, event triggers, targets, and separated source provenance.",
+  "spells": [
+    {
+      "id": "guidance",
+      "name_tr": "Rehberlik",
+      "name_original": "Guidance",
+      "level": 0,
+      "school": "divination",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "touch",
+        "distance": null,
+        "unit": null,
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": true,
+        "somatic": true,
+        "material": false
+      },
+      "material": {
+        "required": false,
+        "description_tr": null,
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "timed",
+        "amount": 1,
+        "unit": "minute",
+        "ends_when": [
+          "Hedef bir yetenek kontrolüne 1d4 ekledikten sonra büyü sona erer."
+        ],
+        "special_text": null
+      },
+      "concentration": true,
+      "ritual": false,
+      "description": "İstekli bir yaratığa dokun. Büyü sona ermeden önce hedef, seçtiği tek bir yetenek kontrolüne 1d4 ekleyebilir; zarı kontrolü atmadan önce veya sonra atabilir. Etki bir kullanımda sona erer.",
+      "higher_levels": null,
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Cleric",
+          "subclass_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_class_id": null,
+          "feature_id": null,
+          "race_id": null
+        },
+        {
+          "scope": "class",
+          "class_id": "Druid",
+          "subclass_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_class_id": null,
+          "feature_id": null,
+          "race_id": null
+        }
+      ],
+      "effects": [
+        {
+          "effect_id": "one_ability_check_bonus",
+          "kind": "ability_check_bonus",
+          "trigger": {
+            "event_type": "ability_check_resolved",
+            "actor_role": "target",
+            "activation": "optional",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": "ability_check",
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": true,
+            "display_text": "Hedef bir yetenek kontrolüne 1d4 eklemeyi seçtiğinde; zar kontrol öncesinde veya sonrasında kullanılabilir."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "touch",
+              "distance": null,
+              "unit": null,
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Dokunulan istekli yaratık."
+          },
+          "bonus": {
+            "dice": "1d4",
+            "applies_to": "ability_check",
+            "uses": 1,
+            "modifier_source": null,
+            "exclusions": [
+              "attack_roll",
+              "saving_throw"
+            ]
+          },
+          "duration": {
+            "kind": "special",
+            "amount": null,
+            "unit": null,
+            "ends_when": [
+              "Bonus kullanıldıktan sonra büyü sona erer."
+            ],
+            "special_text": "Büyü, hedef bonusu kullanana kadar konsantrasyonla sürer; en fazla 1 dakika."
+          },
+          "choices": [],
+          "constraints": [
+            "Yalnızca bir yetenek kontrolüne uygulanır.",
+            "Zar, yetenek kontrolünden önce veya sonra atılabilir."
+          ],
+          "scaling": [],
+          "special_text": null,
+          "trigger_text": null
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "one_ability_check_bonus",
+          "tier": "B",
+          "automated_steps": [
+            "Hedef ve yetenek kontrolü olayını doğrula.",
+            "1d4 at ve sonucu kontrol toplamına ekle.",
+            "Kullanımdan sonra etkiyi bitir."
+          ],
+          "required_inputs": [
+            "target_character_id",
+            "ability_check_event_id",
+            "use_confirmation"
+          ],
+          "manual_steps": [],
+          "reason": "Hedef ve seçilen kontrol açıkça verildiğinde zar ve toplam tamamen deterministiktir."
+        }
+      ],
+      "sources": [
+        {
+          "source_id": "phb_guidance_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": 248,
+          "url": null,
+          "source_version": "2014 printing",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_phb_guidance",
+          "book": "PHB",
+          "page": 248,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+          "source_version": "5eTürkçe 1.44.0",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "verified",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "normalized",
+            "higher_levels": "not_applicable",
+            "access": "verified",
+            "effects": "normalized",
+            "automation": "inferred",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "Kaynak alanları doğrudan doğrulandı; Türkçe açıklama mekanik ayrıntıları koruyan özgün bir özet olarak normalleştirildi.",
+          "field": null,
+          "source_ids": []
+        }
+      ]
+    },
+    {
+      "id": "eldritch_blast",
+      "name_tr": "Eldritch Patlaması",
+      "name_original": "Eldritch Blast",
+      "level": 0,
+      "school": "evocation",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "point",
+        "distance": 120,
+        "unit": "feet",
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": true,
+        "somatic": true,
+        "material": false
+      },
+      "material": {
+        "required": false,
+        "description_tr": null,
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "instant",
+        "amount": null,
+        "unit": null,
+        "ends_when": [],
+        "special_text": null
+      },
+      "concentration": false,
+      "ritual": false,
+      "description": "Menzildeki bir yaratığa menzilli büyü saldırısı yap. İsabet eden her ışın 1d10 güç hasarı verir. Toplam karakter seviyesi 5, 11 ve 17 olduğunda ışın sayısı sırasıyla 2, 3 ve 4 olur. Her ışın için ayrı saldırı zarı atılır; ışınlar aynı veya farklı hedeflere yöneltilebilir.",
+      "higher_levels": null,
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_class_id": null,
+          "feature_id": null,
+          "race_id": null
+        }
+      ],
+      "effects": [
+        {
+          "effect_id": "beam_attack_and_damage",
+          "kind": "attack",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyü yapıldığında ışın saldırıları başlatılır."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 4,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 120,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Her ışın için seçilen bir yaratık; farklı ışınlar aynı veya farklı hedeflere yöneltilebilir."
+          },
+          "attack": {
+            "type": "ranged_spell_attack",
+            "range": 120,
+            "range_unit": "feet",
+            "uses_spell_attack_modifier": true,
+            "ability_override": null,
+            "attacks_per_cast": null
+          },
+          "damage": {
+            "dice": "1d10",
+            "type": "force",
+            "per_slot_level": null,
+            "per_character_level": [],
+            "on_hit": true
+          },
+          "choices": [
+            "Her ışın için ayrı hedef seçilebilir.",
+            "Birden fazla ışın aynı hedefe yöneltilebilir."
+          ],
+          "constraints": [
+            "Her ışın için ayrı saldırı zarı atılır.",
+            "Yalnızca isabet eden ışın hasar verir."
+          ],
+          "scaling": [
+            {
+              "by": "character_level",
+              "at_level": 5,
+              "property": "beam_count",
+              "value": 2
+            },
+            {
+              "by": "character_level",
+              "at_level": 11,
+              "property": "beam_count",
+              "value": 3
+            },
+            {
+              "by": "character_level",
+              "at_level": 17,
+              "property": "beam_count",
+              "value": 4
+            }
+          ],
+          "special_text": "Cantrip ölçeklemesi toplam karakter seviyesini kullanır; sınıf seviyesi veya büyü yuvası seviyesi değildir.",
+          "trigger_text": null
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "beam_attack_and_damage",
+          "tier": "B",
+          "automated_steps": [
+            "Toplam karakter seviyesinden ışın sayısını hesapla.",
+            "Her ışın için hedef belirle.",
+            "Her ışın için ayrı menzilli büyü saldırısı at.",
+            "Her isabette 1d10 güç hasarı çöz."
+          ],
+          "required_inputs": [
+            "caster_total_character_level",
+            "target_id_for_each_beam"
+          ],
+          "manual_steps": [],
+          "reason": "Hedef seçimi ve karakter seviyesi sağlandığında saldırı ve hasar kurala göre deterministiktir."
+        }
+      ],
+      "sources": [
+        {
+          "source_id": "phb_eldritch_blast_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": 237,
+          "url": null,
+          "source_version": "2014 printing",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_phb_eldritch_blast",
+          "book": "PHB",
+          "page": 237,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+          "source_version": "5eTürkçe 1.44.0",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "verified",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "normalized",
+            "higher_levels": "not_applicable",
+            "access": "verified",
+            "effects": "normalized",
+            "automation": "inferred",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "Işın sayısı toplam karakter seviyesine bağlıdır. Her ışının saldırı sonucu ayrı çözülür.",
+          "field": null,
+          "source_ids": []
+        }
+      ]
+    },
+    {
+      "id": "booming_blade",
+      "name_tr": "Gürleyen Kılıç",
+      "name_original": "Booming Blade",
+      "level": 0,
+      "school": "evocation",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "self",
+        "distance": null,
+        "unit": null,
+        "shape": "sphere",
+        "area_size": {
+          "unit": "feet",
+          "radius": 5
+        },
+        "special_text": null
+      },
+      "components": {
+        "verbal": false,
+        "somatic": true,
+        "material": true
+      },
+      "material": {
+        "required": true,
+        "description_tr": "En az 1 sp değerinde yakın dövüş silahı",
+        "cost_gp": 0.1,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "timed",
+        "amount": 1,
+        "unit": "round",
+        "ends_when": [
+          "Hedef isteyerek en az 5 feet hareket ederse tetiklenen hasar uygulanır ve büyü sona erer.",
+          "Tetiklenmezse enerji etkisi caster'ın sonraki turunun başında biter."
+        ],
+        "special_text": null
+      },
+      "concentration": false,
+      "ritual": false,
+      "description": "Büyünün parçası olarak 5 feet içindeki bir yaratığa tuttuğun yakın dövüş silahıyla saldır. İsabet ederse silah saldırısının normal etkileri uygulanır ve hedef bir sonraki turun başına kadar gürleyen enerjiyle kaplanır. Bu sürede hedef isteyerek en az 5 feet hareket ederse ek ses hasarı alır ve büyü sona erer. Cantrip hasarı 5., 11. ve 17. karakter seviyelerinde artar.",
+      "higher_levels": null,
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Sorcerer",
+          "subclass_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "SCAG",
+          "eligible_list_class_id": null,
+          "feature_id": null,
+          "race_id": null
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "SCAG",
+          "eligible_list_class_id": null,
+          "feature_id": null,
+          "race_id": null
+        },
+        {
+          "scope": "class",
+          "class_id": "Wizard",
+          "subclass_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "SCAG",
+          "eligible_list_class_id": null,
+          "feature_id": null,
+          "race_id": null
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Fighter",
+          "subclass_id": "eldritch_knight",
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_class_id": "Wizard",
+          "feature_id": "eldritch_knight_spellcasting",
+          "race_id": null
+        },
+        {
+          "scope": "subclass",
+          "class_id": "Rogue",
+          "subclass_id": "arcane_trickster",
+          "access_type": "feature_choice",
+          "level": 3,
+          "source": "PHB",
+          "eligible_list_class_id": "Wizard",
+          "feature_id": "arcane_trickster_spellcasting",
+          "race_id": null
+        }
+      ],
+      "effects": [
+        {
+          "effect_id": "melee_weapon_attack",
+          "kind": "attack",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyü yapma eyleminin parçası olarak silah saldırısı başlatılır."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 5,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Caster'ın 5 feet içindeki bir yaratık."
+          },
+          "attack": {
+            "type": "melee_weapon_attack",
+            "range": 5,
+            "range_unit": "feet",
+            "uses_spell_attack_modifier": false,
+            "ability_override": null,
+            "attacks_per_cast": 1
+          },
+          "choices": [],
+          "constraints": [
+            "Yakın dövüş silahı en az 1 sp değerinde olmalıdır.",
+            "Bu bir büyü saldırısı değil, silah saldırısıdır."
+          ],
+          "scaling": [],
+          "special_text": "Silahın normal saldırı ve hasar sonuçları ayrıca çözülür.",
+          "trigger_text": null
+        },
+        {
+          "effect_id": "on_hit_thunder_damage",
+          "kind": "damage",
+          "trigger": {
+            "event_type": "attack_resolved",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": "hit",
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": "melee_weapon_attack",
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "İlk silah saldırısı isabet ettiğinde ek ses hasarı uygulanır."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "original_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": null,
+            "area": null,
+            "display_text": "İlk saldırının hedefi."
+          },
+          "damage": {
+            "dice": null,
+            "type": "thunder",
+            "per_slot_level": null,
+            "per_character_level": [
+              {
+                "at_level": 5,
+                "dice": "1d8"
+              },
+              {
+                "at_level": 11,
+                "dice": "2d8"
+              },
+              {
+                "at_level": 17,
+                "dice": "3d8"
+              }
+            ],
+            "on_hit": true
+          },
+          "choices": [],
+          "constraints": [
+            "1-4. seviyelerde bu ek hasar yoktur."
+          ],
+          "scaling": [],
+          "special_text": "Hasar yalnızca 5. seviyeden itibaren eklenir.",
+          "trigger_text": null
+        },
+        {
+          "effect_id": "willing_movement_thunder_damage",
+          "kind": "damage",
+          "trigger": {
+            "event_type": "creature_moved",
+            "actor_role": "target",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": {
+                "movement_type": "voluntary",
+                "minimum_distance": 5,
+                "maximum_distance": null,
+                "unit": "feet"
+              },
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": "on_hit_thunder_damage",
+            "expires_on": {
+              "event_type": "turn_started",
+              "actor_role": "caster",
+              "display_text": "Büyüyü yapanın bir sonraki turu başladığında tetiklenmemiş etki sona erer."
+            },
+            "consume_on_trigger": true,
+            "display_text": "İlk saldırıyla işaretlenen hedef, isteyerek en az 5 feet hareket ettiğinde gecikmeli ses hasarı tetiklenir."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "original_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": null,
+            "area": null,
+            "display_text": "İlk saldırının hedefi."
+          },
+          "damage": {
+            "dice": "1d8",
+            "type": "thunder",
+            "per_slot_level": null,
+            "per_character_level": [
+              {
+                "at_level": 5,
+                "dice": "2d8"
+              },
+              {
+                "at_level": 11,
+                "dice": "3d8"
+              },
+              {
+                "at_level": 17,
+                "dice": "4d8"
+              }
+            ],
+            "on_hit": null
+          },
+          "movement": {
+            "distance": 5,
+            "unit": "feet",
+            "direction": "target_voluntary_movement",
+            "movement_type": "voluntary",
+            "opportunity_attacks": null
+          },
+          "duration": {
+            "kind": "special",
+            "amount": null,
+            "unit": null,
+            "ends_when": [
+              "Tetiklenip hasar verildikten sonra büyü sona erer.",
+              "Tetiklenmezse caster'ın bir sonraki turunun başında sona erer."
+            ],
+            "special_text": null
+          },
+          "choices": [],
+          "constraints": [],
+          "scaling": [],
+          "special_text": "Hareket türü ve 5 feet eşiği trigger.conditions.movement içinde; sona erme anı trigger.expires_on içinde makinece okunabilir biçimde tanımlıdır.",
+          "trigger_text": null
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "melee_weapon_attack",
+          "tier": "B",
+          "automated_steps": [
+            "Silah saldırı bonusunu ve normal silah hasarını çöz."
+          ],
+          "required_inputs": [
+            "target_id",
+            "weapon_id",
+            "attack_resolution"
+          ],
+          "manual_steps": [],
+          "reason": "Hedef, silah ve saldırı sonucu açıkça sağlandığında normal silah saldırısı deterministiktir."
+        },
+        {
+          "effect_id": "on_hit_thunder_damage",
+          "tier": "B",
+          "automated_steps": [
+            "Toplam karakter seviyesine göre ek hasarı belirle.",
+            "İsabet halinde ses hasarını uygula."
+          ],
+          "required_inputs": [
+            "caster_total_character_level",
+            "weapon_attack_hit"
+          ],
+          "manual_steps": [],
+          "reason": "İsabet ve karakter seviyesi bilindiğinde ek hasar formülü deterministiktir."
+        },
+        {
+          "effect_id": "willing_movement_thunder_damage",
+          "tier": "B",
+          "automated_steps": [
+            "Hedef hareket olayını ve mesafesini kontrol et.",
+            "Hareket isteyerek en az 5 feet ise seviyeye uygun ses hasarını uygula.",
+            "Tetiklenme sonrasında etkiyi bitir."
+          ],
+          "required_inputs": [
+            "target_movement_event",
+            "movement_is_voluntary",
+            "movement_distance_feet"
+          ],
+          "manual_steps": [],
+          "reason": "Hareket olayı, isteklilik ve mesafe girdileri oyun durumundan sağlanırsa sonuç tamamen mekaniktir."
+        }
+      ],
+      "sources": [
+        {
+          "source_id": "scag_booming_blade_primary_rule",
+          "book": "Sword Coast Adventurer's Guide (2015)",
+          "page": 142,
+          "url": null,
+          "source_version": "2015 printing",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_scag_booming_blade",
+          "book": "SCAG",
+          "page": 142,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-scag.json",
+          "source_version": "5eTürkçe 1.44.0",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "798b33b014da8bf0f6f36eaf321e0264c50bfdbf"
+        },
+        {
+          "source_id": "scag_errata_booming_blade_2020",
+          "book": "SCAG Errata v2.0",
+          "page": 142,
+          "url": "https://media.wizards.com/2021/dnd/downloads/SCAG-Errata.pdf",
+          "source_version": "2021 errata PDF carrying 2020 v2.0 changes",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": null
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "verified",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "normalized",
+            "higher_levels": "not_applicable",
+            "access": "verified",
+            "effects": "normalized",
+            "automation": "inferred",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "Kanguen'in SCAG ham kaydı eski sürümdür. Bu kayıt resmi SCAG errata'sının güncel menzil, bileşen, maddi değer ve açıklama düzeltmeleriyle normalize edilmiştir.",
+          "field": null,
+          "source_ids": []
+        },
+        {
+          "kind": "source_conflict",
+          "text": "Kanguen ham kaydı V + M ve 5 feet nokta menzili gösterir. Resmî SCAG errata güncel metinde S + M (en az 1 sp değerinde yakın dövüş silahı), Self (5-foot radius) ve 1 round süreyi verir.",
+          "field": "range/components/material/duration",
+          "source_ids": [
+            "kanguen_scag_booming_blade",
+            "scag_errata_booming_blade_2020"
+          ]
+        }
+      ]
+    }
+  ]
+}

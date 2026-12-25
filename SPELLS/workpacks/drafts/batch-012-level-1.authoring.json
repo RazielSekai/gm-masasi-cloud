@@ -1,0 +1,471 @@
+{
+  "format": "gm_masasi_spell_authoring_workpack_v1",
+  "draft_only": true,
+  "ruleset": "D&D 5e 2014",
+  "schema_version": "1.2.0",
+  "tool": "SPELLS/tools/spell_batch_builder.py",
+  "batch": {
+    "batch_id": "batch-012-level-1",
+    "level": 1,
+    "record_count": 8,
+    "source_boundary": [
+      "Player's Handbook (2014)",
+      "Xanathar's Guide to Everything (2017)"
+    ]
+  },
+  "canonical_record_fields": [
+    "id",
+    "name_tr",
+    "name_original",
+    "level",
+    "school",
+    "casting_time",
+    "range",
+    "components",
+    "material",
+    "duration",
+    "concentration",
+    "ritual",
+    "description",
+    "higher_levels",
+    "access",
+    "effects",
+    "automation",
+    "sources",
+    "status",
+    "notes"
+  ],
+  "spells": [
+    {
+      "id": "tasha_s_hideous_laughter",
+      "name_original": "Tasha's Hideous Laughter",
+      "name_tr_inventory": "Tasha'nın Korkunç Kahkahası",
+      "name_tr_status_hint": "known_in_inventory",
+      "level": 1,
+      "school_inventory_hint": "enchantment",
+      "primary_source_inventory_hint": "PHB",
+      "primary_page_inventory_hint_not_verified": 280,
+      "source_class_list_ids": [
+        "Bard",
+        "Wizard"
+      ],
+      "access_seed_direct_class_lists_only": [
+        {
+          "scope": "class",
+          "class_id": "Bard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Wizard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        }
+      ],
+      "subclass_access_hints_not_canonical": [
+        {
+          "class_name_raw": "Warlock",
+          "class_id": "Warlock",
+          "subclass_name_raw": "Kadim Olan",
+          "source": "PHB"
+        }
+      ],
+      "checks": [
+        "Basılı 2014 ilk yayın kaynağını ve sayfayı doğrula; envanter locator'ı yalnız ipucudur.",
+        "Resmî errata, yeniden basım ve kaynak çelişkilerini ayrı kontrol et/REVIEW et.",
+        "Kanguen Türkçe adını referans al; doğrulanmayan çeviriyi verified yapma.",
+        "Tüm 20 alanı ve field_status_map'i kanıta göre tamamla.",
+        "Her gerçek mekanik için typed effect; her effect_id için birebir automation üret.",
+        "Tier'ı uygulama koduna değil, kuralın deterministikliğine göre seç.",
+        "Subclass/race/feat/expanded-list erişimini canonical access[] içine koyma."
+      ]
+    },
+    {
+      "id": "tenser_s_floating_disc",
+      "name_original": "Tenser's Floating Disc",
+      "name_tr_inventory": "Tenser'ın Süzülen Diski",
+      "name_tr_status_hint": "known_in_inventory",
+      "level": 1,
+      "school_inventory_hint": "conjuration",
+      "primary_source_inventory_hint": "PHB",
+      "primary_page_inventory_hint_not_verified": 282,
+      "source_class_list_ids": [
+        "Wizard"
+      ],
+      "access_seed_direct_class_lists_only": [
+        {
+          "scope": "class",
+          "class_id": "Wizard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        }
+      ],
+      "subclass_access_hints_not_canonical": [],
+      "checks": [
+        "Basılı 2014 ilk yayın kaynağını ve sayfayı doğrula; envanter locator'ı yalnız ipucudur.",
+        "Resmî errata, yeniden basım ve kaynak çelişkilerini ayrı kontrol et/REVIEW et.",
+        "Kanguen Türkçe adını referans al; doğrulanmayan çeviriyi verified yapma.",
+        "Tüm 20 alanı ve field_status_map'i kanıta göre tamamla.",
+        "Her gerçek mekanik için typed effect; her effect_id için birebir automation üret.",
+        "Tier'ı uygulama koduna değil, kuralın deterministikliğine göre seç.",
+        "Subclass/race/feat/expanded-list erişimini canonical access[] içine koyma."
+      ]
+    },
+    {
+      "id": "thunderous_smite",
+      "name_original": "Thunderous Smite",
+      "name_tr_inventory": "Gürleyen Çarpma",
+      "name_tr_status_hint": "known_in_inventory",
+      "level": 1,
+      "school_inventory_hint": "evocation",
+      "primary_source_inventory_hint": "PHB",
+      "primary_page_inventory_hint_not_verified": 282,
+      "source_class_list_ids": [
+        "Paladin"
+      ],
+      "access_seed_direct_class_lists_only": [
+        {
+          "scope": "class",
+          "class_id": "Paladin",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        }
+      ],
+      "subclass_access_hints_not_canonical": [],
+      "checks": [
+        "Basılı 2014 ilk yayın kaynağını ve sayfayı doğrula; envanter locator'ı yalnız ipucudur.",
+        "Resmî errata, yeniden basım ve kaynak çelişkilerini ayrı kontrol et/REVIEW et.",
+        "Kanguen Türkçe adını referans al; doğrulanmayan çeviriyi verified yapma.",
+        "Tüm 20 alanı ve field_status_map'i kanıta göre tamamla.",
+        "Her gerçek mekanik için typed effect; her effect_id için birebir automation üret.",
+        "Tier'ı uygulama koduna değil, kuralın deterministikliğine göre seç.",
+        "Subclass/race/feat/expanded-list erişimini canonical access[] içine koyma."
+      ]
+    },
+    {
+      "id": "thunderwave",
+      "name_original": "Thunderwave",
+      "name_tr_inventory": "Gürleyen Dalga",
+      "name_tr_status_hint": "known_in_inventory",
+      "level": 1,
+      "school_inventory_hint": "evocation",
+      "primary_source_inventory_hint": "PHB",
+      "primary_page_inventory_hint_not_verified": 282,
+      "source_class_list_ids": [
+        "Bard",
+        "Druid",
+        "Sorcerer",
+        "Wizard"
+      ],
+      "access_seed_direct_class_lists_only": [
+        {
+          "scope": "class",
+          "class_id": "Bard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Druid",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Sorcerer",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Wizard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        }
+      ],
+      "subclass_access_hints_not_canonical": [
+        {
+          "class_name_raw": "Rahip",
+          "class_id": "Cleric",
+          "subclass_name_raw": "Fırtına",
+          "source": "PHB"
+        }
+      ],
+      "checks": [
+        "Basılı 2014 ilk yayın kaynağını ve sayfayı doğrula; envanter locator'ı yalnız ipucudur.",
+        "Resmî errata, yeniden basım ve kaynak çelişkilerini ayrı kontrol et/REVIEW et.",
+        "Kanguen Türkçe adını referans al; doğrulanmayan çeviriyi verified yapma.",
+        "Tüm 20 alanı ve field_status_map'i kanıta göre tamamla.",
+        "Her gerçek mekanik için typed effect; her effect_id için birebir automation üret.",
+        "Tier'ı uygulama koduna değil, kuralın deterministikliğine göre seç.",
+        "Subclass/race/feat/expanded-list erişimini canonical access[] içine koyma."
+      ]
+    },
+    {
+      "id": "unseen_servant",
+      "name_original": "Unseen Servant",
+      "name_tr_inventory": "Görünmez Hizmetçi",
+      "name_tr_status_hint": "known_in_inventory",
+      "level": 1,
+      "school_inventory_hint": "conjuration",
+      "primary_source_inventory_hint": "PHB",
+      "primary_page_inventory_hint_not_verified": 284,
+      "source_class_list_ids": [
+        "Bard",
+        "Warlock",
+        "Wizard"
+      ],
+      "access_seed_direct_class_lists_only": [
+        {
+          "scope": "class",
+          "class_id": "Bard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Wizard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        }
+      ],
+      "subclass_access_hints_not_canonical": [],
+      "checks": [
+        "Basılı 2014 ilk yayın kaynağını ve sayfayı doğrula; envanter locator'ı yalnız ipucudur.",
+        "Resmî errata, yeniden basım ve kaynak çelişkilerini ayrı kontrol et/REVIEW et.",
+        "Kanguen Türkçe adını referans al; doğrulanmayan çeviriyi verified yapma.",
+        "Tüm 20 alanı ve field_status_map'i kanıta göre tamamla.",
+        "Her gerçek mekanik için typed effect; her effect_id için birebir automation üret.",
+        "Tier'ı uygulama koduna değil, kuralın deterministikliğine göre seç.",
+        "Subclass/race/feat/expanded-list erişimini canonical access[] içine koyma."
+      ]
+    },
+    {
+      "id": "witch_bolt",
+      "name_original": "Witch Bolt",
+      "name_tr_inventory": "Cadı Oku",
+      "name_tr_status_hint": "known_in_inventory",
+      "level": 1,
+      "school_inventory_hint": "evocation",
+      "primary_source_inventory_hint": "PHB",
+      "primary_page_inventory_hint_not_verified": 289,
+      "source_class_list_ids": [
+        "Sorcerer",
+        "Warlock",
+        "Wizard"
+      ],
+      "access_seed_direct_class_lists_only": [
+        {
+          "scope": "class",
+          "class_id": "Sorcerer",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Wizard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        }
+      ],
+      "subclass_access_hints_not_canonical": [],
+      "checks": [
+        "Basılı 2014 ilk yayın kaynağını ve sayfayı doğrula; envanter locator'ı yalnız ipucudur.",
+        "Resmî errata, yeniden basım ve kaynak çelişkilerini ayrı kontrol et/REVIEW et.",
+        "Kanguen Türkçe adını referans al; doğrulanmayan çeviriyi verified yapma.",
+        "Tüm 20 alanı ve field_status_map'i kanıta göre tamamla.",
+        "Her gerçek mekanik için typed effect; her effect_id için birebir automation üret.",
+        "Tier'ı uygulama koduna değil, kuralın deterministikliğine göre seç.",
+        "Subclass/race/feat/expanded-list erişimini canonical access[] içine koyma."
+      ]
+    },
+    {
+      "id": "wrathful_smite",
+      "name_original": "Wrathful Smite",
+      "name_tr_inventory": "Hiddetli Çarpma",
+      "name_tr_status_hint": "known_in_inventory",
+      "level": 1,
+      "school_inventory_hint": "evocation",
+      "primary_source_inventory_hint": "PHB",
+      "primary_page_inventory_hint_not_verified": 289,
+      "source_class_list_ids": [
+        "Paladin"
+      ],
+      "access_seed_direct_class_lists_only": [
+        {
+          "scope": "class",
+          "class_id": "Paladin",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        }
+      ],
+      "subclass_access_hints_not_canonical": [
+        {
+          "class_name_raw": "Warlock",
+          "class_id": "Warlock",
+          "subclass_name_raw": "Hexblade",
+          "source": "XGE"
+        }
+      ],
+      "checks": [
+        "Basılı 2014 ilk yayın kaynağını ve sayfayı doğrula; envanter locator'ı yalnız ipucudur.",
+        "Resmî errata, yeniden basım ve kaynak çelişkilerini ayrı kontrol et/REVIEW et.",
+        "Kanguen Türkçe adını referans al; doğrulanmayan çeviriyi verified yapma.",
+        "Tüm 20 alanı ve field_status_map'i kanıta göre tamamla.",
+        "Her gerçek mekanik için typed effect; her effect_id için birebir automation üret.",
+        "Tier'ı uygulama koduna değil, kuralın deterministikliğine göre seç.",
+        "Subclass/race/feat/expanded-list erişimini canonical access[] içine koyma."
+      ]
+    },
+    {
+      "id": "zephyr_strike",
+      "name_original": "Zephyr Strike",
+      "name_tr_inventory": "Meltem Darbesi",
+      "name_tr_status_hint": "known_in_inventory",
+      "level": 1,
+      "school_inventory_hint": "transmutation",
+      "primary_source_inventory_hint": "XGE",
+      "primary_page_inventory_hint_not_verified": 171,
+      "source_class_list_ids": [
+        "Ranger"
+      ],
+      "access_seed_direct_class_lists_only": [
+        {
+          "scope": "class",
+          "class_id": "Ranger",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "XGE",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        }
+      ],
+      "subclass_access_hints_not_canonical": [],
+      "checks": [
+        "Basılı 2014 ilk yayın kaynağını ve sayfayı doğrula; envanter locator'ı yalnız ipucudur.",
+        "Resmî errata, yeniden basım ve kaynak çelişkilerini ayrı kontrol et/REVIEW et.",
+        "Kanguen Türkçe adını referans al; doğrulanmayan çeviriyi verified yapma.",
+        "Tüm 20 alanı ve field_status_map'i kanıta göre tamamla.",
+        "Her gerçek mekanik için typed effect; her effect_id için birebir automation üret.",
+        "Tier'ı uygulama koduna değil, kuralın deterministikliğine göre seç.",
+        "Subclass/race/feat/expanded-list erişimini canonical access[] içine koyma."
+      ]
+    }
+  ],
+  "canonical_output_path": "SPELLS/batches/batch-012-level-1.json",
+  "draft_batch_output_path": "SPELLS/workpacks/drafts/batch-012-level-1.draft-batch.json",
+  "hard_guards": [
+    "Bu dosya kanonik kayıt değildir; mekanik/kaynak uydurmaz.",
+    "Companion draft-batch dosyası tam 20 alanlı authoring iskeletidir; placeholder içerir ve JSON Schema'dan geçmesi beklenmez.",
+    "Envanter değerleri yalnız ipucudur; field_status_map başlangıçta unknown bırakılır.",
+    "access[] finalleştirmede inventory.source_class_list_ids üzerinden yeniden kurulur.",
+    "effects, automation ve sources araştırma olmadan boş bırakılır.",
+    "Schema 1.2.0 değiştirilemez; yalnız D&D 5e 2014, 2024/5.5e/UA hariç."
+  ]
+}

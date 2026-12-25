@@ -1,0 +1,1870 @@
+{
+  "ruleset": "D&D 5e 2014",
+  "schema_version": "1.2.0",
+  "batch_id": "batch_010_level_1",
+  "batch_scope": "Six 1st-level PHB (2014) spells. Canonical access contains only inventory source_class_list_ids direct class-list memberships; no subclass, race, feat, expanded-list or other feature-derived access is included.",
+  "record_count": 6,
+  "source_boundary": [
+    "Player's Handbook (2014)"
+  ],
+  "spells": [
+    {
+      "id": "longstrider",
+      "name_tr": "Uzun Adım",
+      "name_original": "Longstrider",
+      "level": 1,
+      "school": "transmutation",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "touch",
+        "distance": null,
+        "unit": null,
+        "shape": null,
+        "area_size": null,
+        "special_text": "Touch"
+      },
+      "components": {
+        "verbal": true,
+        "somatic": true,
+        "material": true
+      },
+      "material": {
+        "required": true,
+        "description_tr": "Bir tutam toprak.",
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "timed",
+        "amount": 1,
+        "unit": "hour",
+        "ends_when": [
+          "1 saat geçtiğinde."
+        ],
+        "special_text": null
+      },
+      "concentration": false,
+      "ritual": false,
+      "description": "Dokunduğun bir yaratığın hızı büyü sona erene kadar 10 fit artar.",
+      "higher_levels": "2. seviye veya daha yüksek bir büyü yuvasıyla kullanıldığında, 1. seviyenin üzerindeki her yuva seviyesi için bir ek yaratık hedeflenebilir.",
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Bard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Druid",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Ranger",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Wizard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        }
+      ],
+      "effects": [
+        {
+          "effect_id": "longstrider_speed_increase",
+          "kind": "speed",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyü etkisi kaydedildiğinde ilgili etki tetiklenir."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "touch",
+              "distance": null,
+              "unit": null,
+              "shape": null,
+              "area_size": null,
+              "special_text": "Touch"
+            },
+            "area": null,
+            "display_text": "Dokunulan bir yaratık."
+          },
+          "trigger_text": null,
+          "movement": {
+            "distance": 10,
+            "unit": "feet",
+            "direction": "increase",
+            "movement_type": null,
+            "opportunity_attacks": null
+          },
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "hour",
+            "ends_when": [
+              "1 saat geçtiğinde."
+            ],
+            "special_text": null
+          },
+          "details": {
+            "speed_bonus_feet": 10,
+            "applies_to_all_speeds": true,
+            "additional_targets_per_slot_level_above_1": 1
+          }
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "longstrider_speed_increase",
+          "tier": "A",
+          "automated_steps": [
+            "Dokunulan hedefe 1 saat boyunca 10 fit hız artışı uygula.",
+            "Büyü 2. seviye veya üstü yuva ile kullanıldıysa her ek yuva seviyesi için bir ek hedefe uygula.",
+            "Süre dolunca hız artışını kaldır."
+          ],
+          "required_inputs": [
+            "selected_target_ids",
+            "touch_reach_valid",
+            "spell_slot_level",
+            "elapsed_duration"
+          ],
+          "manual_steps": [],
+          "reason": "Hız artışı ve yüksek seviye hedef sayısı açık kurallardır."
+        }
+      ],
+      "sources": [
+        {
+          "source_id": "longstrider_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": 256,
+          "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spells",
+          "source_version": "2014 Player's Handbook; D&D 5e original rules (errata applied separately)",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_longstrider_translation",
+          "book": "Kanguen 5eTürkçe — Player's Handbook",
+          "page": 256,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+          "source_version": "5eTürkçe 1.44.0",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+        },
+        {
+          "source_id": "longstrider_official_errata_review",
+          "book": "Player's Handbook (2014) Errata",
+          "page": null,
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/players-handbook-2014",
+          "source_version": "Official PHB 2014 errata review; no spell-specific amendment incorporated",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": null
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "verified",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "20 alanlı kanıt haritası: PHB 2014 birincil spell entry ve sayfa locator'ı, Kanguen 5eTürkçe 1.44.0 çeviri karşılaştırması ve resmî PHB errata incelemesi ayrı kaynak rollerinde kaydedildi. Mekanik ve hedef erişimi 2014 doğrudan sınıf listeleri esas alınarak normalleştirildi.",
+          "field": null,
+          "source_ids": [
+            "longstrider_primary_rule",
+            "kanguen_longstrider_translation",
+            "longstrider_official_errata_review"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Kanonik access[] yalnızca inventory source_class_list_ids doğrudan sınıf listelerini taşır. Envanterde mevcut subclass_access ipuçları (varsa) bu kayda aktarılmamıştır. Alt sınıf/feat/ırk/expanded-list erişimleri bu batch kapsamı dışında ve bağımsız doğrulama gerektirir.",
+          "field": "access",
+          "source_ids": []
+        }
+      ]
+    },
+    {
+      "id": "mage_armor",
+      "name_tr": "Büyücü Zırhı",
+      "name_original": "Mage Armor",
+      "level": 1,
+      "school": "abjuration",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "touch",
+        "distance": null,
+        "unit": null,
+        "shape": null,
+        "area_size": null,
+        "special_text": "Touch"
+      },
+      "components": {
+        "verbal": true,
+        "somatic": true,
+        "material": true
+      },
+      "material": {
+        "required": true,
+        "description_tr": "Bir parça işlenmiş deri.",
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "timed",
+        "amount": 8,
+        "unit": "hour",
+        "ends_when": [
+          "Hedef zırh giydiğinde, büyüyü yapan eylem kullanarak büyüyü sona erdirdiğinde veya 8 saat geçtiğinde."
+        ],
+        "special_text": null
+      },
+      "concentration": false,
+      "ritual": false,
+      "description": "Zırh giymeyen istekli bir yaratığa dokunursun. Büyü sürdüğü sürece hedefin temel AC'si 13 + Dexterity modifier olur. Hedef zırh giyerse veya büyüyü yapan eylem kullanarak büyüyü sona erdirirse büyü biter.",
+      "higher_levels": null,
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Sorcerer",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Wizard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        }
+      ],
+      "effects": [
+        {
+          "effect_id": "mage_armor_base_ac",
+          "kind": "armor_class",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyü etkisi kaydedildiğinde ilgili etki tetiklenir."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "touch",
+              "distance": null,
+              "unit": null,
+              "shape": null,
+              "area_size": null,
+              "special_text": "Touch"
+            },
+            "area": null,
+            "display_text": "Zırh giymeyen istekli, dokunulmuş yaratık."
+          },
+          "trigger_text": null,
+          "bonus": {
+            "dice": "13 + Dexterity modifier",
+            "applies_to": "base_armor_class",
+            "uses": null,
+            "modifier_source": "set_base_ac_to_13_plus_dexterity_modifier",
+            "exclusions": []
+          },
+          "duration": {
+            "kind": "timed",
+            "amount": 8,
+            "unit": "hour",
+            "ends_when": [],
+            "special_text": null
+          },
+          "details": {
+            "sets_base_ac_to_13_plus_dexterity_modifier": true,
+            "not_flat_plus_13_bonus": true,
+            "requires_willing_target": true,
+            "requires_target_not_wearing_armor": true,
+            "ends_if_target_dons_armor": true,
+            "ends_if_caster_uses_action_to_dismiss": true
+          }
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "mage_armor_base_ac",
+          "tier": "B",
+          "automated_steps": [
+            "Hedefin istekli ve zırh giymiyor olduğunu doğrula.",
+            "Hedefin temel AC değerini 13 + Dexterity modifier olarak belirle; bu bir +13 AC bonusu değildir.",
+            "Hedef zırh giydiğinde, büyüyü yapan eylemle sona erdirdiğinde veya 8 saat dolduğunda bu AC ayarını kaldır."
+          ],
+          "required_inputs": [
+            "target_id",
+            "target_willing",
+            "target_wearing_armor",
+            "target_dexterity_modifier",
+            "caster_dismissal_action",
+            "elapsed_duration"
+          ],
+          "manual_steps": [
+            "Hedefin ekipman durumu ve zırh giyme olayı karakter ekipman verisinden doğrulanmalıdır."
+          ],
+          "reason": "AC ayarı deterministiktir; erken sonlanma ekipman ve eylem olaylarına bağlıdır."
+        }
+      ],
+      "sources": [
+        {
+          "source_id": "mage_armor_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": 256,
+          "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spells",
+          "source_version": "2014 Player's Handbook; D&D 5e original rules (errata applied separately)",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_mage_armor_translation",
+          "book": "Kanguen 5eTürkçe — Player's Handbook",
+          "page": 256,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+          "source_version": "5eTürkçe 1.44.0",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+        },
+        {
+          "source_id": "mage_armor_official_errata_review",
+          "book": "Player's Handbook (2014) Errata",
+          "page": null,
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/players-handbook-2014",
+          "source_version": "Official PHB 2014 errata review; no spell-specific amendment incorporated",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": null
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "not_applicable",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "20 alanlı kanıt haritası: PHB 2014 birincil spell entry ve sayfa locator'ı, Kanguen 5eTürkçe 1.44.0 çeviri karşılaştırması ve resmî PHB errata incelemesi ayrı kaynak rollerinde kaydedildi. Mekanik ve hedef erişimi 2014 doğrudan sınıf listeleri esas alınarak normalleştirildi.",
+          "field": null,
+          "source_ids": [
+            "mage_armor_primary_rule",
+            "kanguen_mage_armor_translation",
+            "mage_armor_official_errata_review"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Kanonik access[] yalnızca inventory source_class_list_ids doğrudan sınıf listelerini taşır. Envanterde mevcut subclass_access ipuçları (varsa) bu kayda aktarılmamıştır. Alt sınıf/feat/ırk/expanded-list erişimleri bu batch kapsamı dışında ve bağımsız doğrulama gerektirir.",
+          "field": "access",
+          "source_ids": []
+        }
+      ]
+    },
+    {
+      "id": "protection_from_evil_and_good",
+      "name_tr": "İyi ve Kötüden Korunma",
+      "name_original": "Protection from Evil and Good",
+      "level": 1,
+      "school": "abjuration",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "touch",
+        "distance": null,
+        "unit": null,
+        "shape": null,
+        "area_size": null,
+        "special_text": "Touch"
+      },
+      "components": {
+        "verbal": true,
+        "somatic": true,
+        "material": true
+      },
+      "material": {
+        "required": true,
+        "description_tr": "Büyünün tükettiği kutsal su veya toz gümüş ve demir.",
+        "cost_gp": null,
+        "consumed": true
+      },
+      "duration": {
+        "kind": "timed",
+        "amount": 10,
+        "unit": "minute",
+        "ends_when": [
+          "Konsantrasyon sona erdiğinde veya 10 dakika geçtiğinde."
+        ],
+        "special_text": null
+      },
+      "concentration": true,
+      "ritual": false,
+      "description": "Dokunduğun istekli bir yaratık aberration, celestial, elemental, fey, fiend ve undead türlerine karşı korunur. Bu tür yaratıklar hedefe karşı saldırı atışlarını dezavantajla yapar; hedef bu tür yaratıklar tarafından charmed, frightened veya possessed olamaz. Hedef bu tür bir yaratık tarafından zaten bu koşullardan birine maruz bırakılmışsa, ilgili etkiye karşı yapacağı her yeni kurtarma atışında advantage kazanır.",
+      "higher_levels": null,
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Cleric",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Paladin",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Warlock",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Wizard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        }
+      ],
+      "effects": [
+        {
+          "effect_id": "protection_eg_attack_disadvantage",
+          "kind": "disadvantage",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyü etkisi kaydedildiğinde ilgili etki tetiklenir."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "attacker",
+            "count": null,
+            "range": null,
+            "area": null,
+            "display_text": "Korunan hedefe saldırı atışı yapan ve koruma altındaki altı türden birine ait yaratık."
+          },
+          "trigger_text": null,
+          "duration": {
+            "kind": "timed",
+            "amount": 10,
+            "unit": "minute",
+            "ends_when": [
+              "Konsantrasyon sona erdiğinde veya 10 dakika geçtiğinde."
+            ],
+            "special_text": null
+          },
+          "details": {
+            "attacker_creature_types": [
+              "aberration",
+              "celestial",
+              "elemental",
+              "fey",
+              "fiend",
+              "undead"
+            ],
+            "applies_to_attack_rolls_against_protected_target": true,
+            "protected_target_must_be_attack_target": true,
+            "requires_concentration": true
+          }
+        },
+        {
+          "effect_id": "protection_eg_condition_immunity",
+          "kind": "immunity",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyü etkisi kaydedildiğinde ilgili etki tetiklenir."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "touch",
+              "distance": null,
+              "unit": null,
+              "shape": null,
+              "area_size": null,
+              "special_text": "Touch"
+            },
+            "area": null,
+            "display_text": "Koruma büyüsünün dokunularak hedeflediği istekli yaratık."
+          },
+          "trigger_text": null,
+          "duration": {
+            "kind": "timed",
+            "amount": 10,
+            "unit": "minute",
+            "ends_when": [],
+            "special_text": null
+          },
+          "details": {
+            "immune_to_conditions": [
+              "charmed",
+              "frightened",
+              "possessed"
+            ],
+            "only_from_creature_types": [
+              "aberration",
+              "celestial",
+              "elemental",
+              "fey",
+              "fiend",
+              "undead"
+            ],
+            "requires_concentration": true
+          }
+        },
+        {
+          "effect_id": "protection_eg_repeat_save_advantage",
+          "kind": "advantage",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Koruma başladığında, uygun etkiye karşı her yeni kurtarma atışında avantaj uygulanır."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "touch",
+              "distance": null,
+              "unit": null,
+              "shape": null,
+              "area_size": null,
+              "special_text": "Touch"
+            },
+            "area": null,
+            "display_text": "Koruma büyüsünün hedefi; ilgili koşulu koruma altındaki bir varlık türünden zaten almış olmalıdır."
+          },
+          "trigger_text": null,
+          "duration": {
+            "kind": "timed",
+            "amount": 10,
+            "unit": "minute",
+            "ends_when": [],
+            "special_text": null
+          },
+          "details": {
+            "advantage_on_each_new_saving_throw_against_relevant_effect": true,
+            "eligible_conditions": [
+              "charmed",
+              "frightened",
+              "possessed"
+            ],
+            "source_creature_types": [
+              "aberration",
+              "celestial",
+              "elemental",
+              "fey",
+              "fiend",
+              "undead"
+            ],
+            "does_not_end_existing_condition_automatically": true,
+            "requires_concentration": true
+          }
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "protection_eg_attack_disadvantage",
+          "tier": "B",
+          "automated_steps": [
+            "Korunan hedefe yönelen saldırı atışında saldırganın creature type'ını kontrol et.",
+            "Saldırgan aberration, celestial, elemental, fey, fiend veya undead ise saldırı atışına disadvantage uygula."
+          ],
+          "required_inputs": [
+            "protected_target_id",
+            "attacker_id",
+            "attacker_creature_type",
+            "attack_targets_protected_creature",
+            "concentration_state"
+          ],
+          "manual_steps": [],
+          "reason": "Açık kural girdileri verildiğinde etki deterministik biçimde çözülebilir."
+        },
+        {
+          "effect_id": "protection_eg_condition_immunity",
+          "tier": "B",
+          "automated_steps": [
+            "Korunan hedefe bu altı türden biri tarafından charmed, frightened veya possessed koşulu verilmesini engelle."
+          ],
+          "required_inputs": [
+            "protected_target_id",
+            "incoming_condition",
+            "condition_source_creature_type",
+            "concentration_state"
+          ],
+          "manual_steps": [],
+          "reason": "Açık kural girdileri verildiğinde etki deterministik biçimde çözülebilir."
+        },
+        {
+          "effect_id": "protection_eg_repeat_save_advantage",
+          "tier": "B",
+          "automated_steps": [
+            "Hedef zaten korunan türden bir yaratığın verdiği charmed, frightened veya possessed koşuluna maruzsa, ilgili etkiye karşı her yeni kurtarma atışında advantage uygula.",
+            "Mevcut koşulu otomatik kaldırma."
+          ],
+          "required_inputs": [
+            "protected_target_id",
+            "existing_condition",
+            "condition_source_creature_type",
+            "saving_throw_event",
+            "concentration_state"
+          ],
+          "manual_steps": [],
+          "reason": "Açık kural girdileri verildiğinde etki deterministik biçimde çözülebilir."
+        }
+      ],
+      "sources": [
+        {
+          "source_id": "protection_from_evil_and_good_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": 270,
+          "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spells",
+          "source_version": "2014 Player's Handbook; D&D 5e original rules (errata applied separately)",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_protection_from_evil_and_good_translation",
+          "book": "Kanguen 5eTürkçe — Player's Handbook",
+          "page": 270,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+          "source_version": "5eTürkçe 1.44.0",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+        },
+        {
+          "source_id": "protection_from_evil_and_good_official_errata_review",
+          "book": "Player's Handbook (2014) Errata",
+          "page": null,
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/players-handbook-2014",
+          "source_version": "Official PHB 2014 errata review; no spell-specific amendment incorporated",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": null
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "not_applicable",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "20 alanlı kanıt haritası: PHB 2014 birincil spell entry ve sayfa locator'ı, Kanguen 5eTürkçe 1.44.0 çeviri karşılaştırması ve resmî PHB errata incelemesi ayrı kaynak rollerinde kaydedildi. Mekanik ve hedef erişimi 2014 doğrudan sınıf listeleri esas alınarak normalleştirildi.",
+          "field": null,
+          "source_ids": [
+            "protection_from_evil_and_good_primary_rule",
+            "kanguen_protection_from_evil_and_good_translation",
+            "protection_from_evil_and_good_official_errata_review"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Kanonik access[] yalnızca inventory source_class_list_ids doğrudan sınıf listelerini taşır. Envanterde mevcut subclass_access ipuçları (varsa) bu kayda aktarılmamıştır. Alt sınıf/feat/ırk/expanded-list erişimleri bu batch kapsamı dışında ve bağımsız doğrulama gerektirir.",
+          "field": "access",
+          "source_ids": []
+        }
+      ]
+    },
+    {
+      "id": "shield",
+      "name_tr": "Kalkan",
+      "name_original": "Shield",
+      "level": 1,
+      "school": "abjuration",
+      "casting_time": {
+        "kind": "reaction",
+        "amount": null,
+        "unit": null,
+        "trigger": "Bir saldırı sana isabet ettiğinde veya Magic Missile büyüsü seni hedef aldığında.",
+        "special_text": null
+      },
+      "range": {
+        "kind": "self",
+        "distance": null,
+        "unit": null,
+        "shape": null,
+        "area_size": null,
+        "special_text": "Self"
+      },
+      "components": {
+        "verbal": true,
+        "somatic": true,
+        "material": false
+      },
+      "material": {
+        "required": false,
+        "description_tr": null,
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "timed",
+        "amount": 1,
+        "unit": "round",
+        "ends_when": [
+          "Büyüyü yapanın sonraki sırası başladığında."
+        ],
+        "special_text": null
+      },
+      "concentration": false,
+      "ritual": false,
+      "description": "Bir saldırı sana isabet ettiğinde veya Magic Missile büyüsü seni hedef aldığında tepki olarak kullanırsın. Büyü, bir sonraki sıranın başlangıcına kadar AC'ne +5 bonus verir ve tetikleyen saldırıyı da kapsar. Süre boyunca Magic Missile büyüsünden hiç hasar almazsın.",
+      "higher_levels": null,
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Sorcerer",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Wizard",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        }
+      ],
+      "effects": [
+        {
+          "effect_id": "shield_ac_bonus",
+          "kind": "armor_class",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyü etkisi kaydedildiğinde ilgili etki tetiklenir."
+          },
+          "target": {
+            "entity_type": "self",
+            "role": "caster",
+            "count": null,
+            "range": null,
+            "area": null,
+            "display_text": "Shield büyüsünü kullanan yaratık."
+          },
+          "trigger_text": null,
+          "bonus": {
+            "dice": "5",
+            "applies_to": "armor_class",
+            "uses": null,
+            "modifier_source": "add_5_to_ac",
+            "exclusions": []
+          },
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "round",
+            "ends_when": [
+              "Büyüyü yapanın sonraki sırası başladığında."
+            ],
+            "special_text": null
+          },
+          "details": {
+            "ac_bonus": 5,
+            "includes_triggering_attack": true,
+            "applies_until_start_of_caster_next_turn": true,
+            "reaction_cast_only_when_triggered": true
+          }
+        },
+        {
+          "effect_id": "shield_magic_missile_immunity",
+          "kind": "immunity",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyü etkisi kaydedildiğinde ilgili etki tetiklenir."
+          },
+          "target": {
+            "entity_type": "self",
+            "role": "caster",
+            "count": null,
+            "range": null,
+            "area": null,
+            "display_text": "Shield büyüsünü kullanan yaratık."
+          },
+          "trigger_text": null,
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "round",
+            "ends_when": [
+              "Büyüyü yapanın sonraki sırası başladığında."
+            ],
+            "special_text": null
+          },
+          "details": {
+            "spell_name": "Magic Missile",
+            "takes_no_damage_from_magic_missile": true,
+            "negates_all_darts_targeting_caster": true,
+            "applies_until_start_of_caster_next_turn": true
+          }
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "shield_ac_bonus",
+          "tier": "B",
+          "automated_steps": [
+            "Saldırı isabeti veya Magic Missile hedeflemesi ile reaction tetikleyicisini doğrula.",
+            "Tepkiyle Shield kullanıldığında AC'ye +5 uygula; bonus tetikleyen saldırı dahil bir sonraki sıranın başlangıcına kadar sürer.",
+            "Süre sonunda bonusu kaldır."
+          ],
+          "required_inputs": [
+            "triggering_event_type",
+            "attack_hit_or_magic_missile_targeting",
+            "caster_reaction_available",
+            "caster_ac",
+            "elapsed_until_next_turn_start"
+          ],
+          "manual_steps": [],
+          "reason": "Açık kural girdileri verildiğinde etki deterministik biçimde çözülebilir."
+        },
+        {
+          "effect_id": "shield_magic_missile_immunity",
+          "tier": "B",
+          "automated_steps": [
+            "Shield etkisi boyunca büyüyü yapanı Magic Missile hasarına bağışık olarak işaretle.",
+            "Bir sonraki sıra başlangıcında bu korumayı kaldır."
+          ],
+          "required_inputs": [
+            "magic_missile_targets_caster",
+            "shield_active",
+            "caster_turn_started"
+          ],
+          "manual_steps": [],
+          "reason": "Açık kural girdileri verildiğinde etki deterministik biçimde çözülebilir."
+        }
+      ],
+      "sources": [
+        {
+          "source_id": "shield_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": 275,
+          "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spells",
+          "source_version": "2014 Player's Handbook; D&D 5e original rules (errata applied separately)",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_shield_translation",
+          "book": "Kanguen 5eTürkçe — Player's Handbook",
+          "page": 275,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+          "source_version": "5eTürkçe 1.44.0",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+        },
+        {
+          "source_id": "shield_official_errata_review",
+          "book": "Player's Handbook (2014) Errata",
+          "page": null,
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/players-handbook-2014",
+          "source_version": "Official PHB 2014 errata review; no spell-specific amendment incorporated",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": null
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "not_applicable",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "20 alanlı kanıt haritası: PHB 2014 birincil spell entry ve sayfa locator'ı, Kanguen 5eTürkçe 1.44.0 çeviri karşılaştırması ve resmî PHB errata incelemesi ayrı kaynak rollerinde kaydedildi. Mekanik ve hedef erişimi 2014 doğrudan sınıf listeleri esas alınarak normalleştirildi.",
+          "field": null,
+          "source_ids": [
+            "shield_primary_rule",
+            "kanguen_shield_translation",
+            "shield_official_errata_review"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Kanonik access[] yalnızca inventory source_class_list_ids doğrudan sınıf listelerini taşır. Envanterde mevcut subclass_access ipuçları (varsa) bu kayda aktarılmamıştır. Alt sınıf/feat/ırk/expanded-list erişimleri bu batch kapsamı dışında ve bağımsız doğrulama gerektirir.",
+          "field": "access",
+          "source_ids": []
+        }
+      ]
+    },
+    {
+      "id": "shield_of_faith",
+      "name_tr": "İnanç Kalkanı",
+      "name_original": "Shield of Faith",
+      "level": 1,
+      "school": "abjuration",
+      "casting_time": {
+        "kind": "bonus_action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "point",
+        "distance": 60,
+        "unit": "feet",
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": true,
+        "somatic": true,
+        "material": true
+      },
+      "material": {
+        "required": true,
+        "description_tr": "Üzerinde bir miktar kutsal metin yazılı küçük bir parşömen parçası.",
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "timed",
+        "amount": 10,
+        "unit": "minute",
+        "ends_when": [
+          "Konsantrasyon sona erdiğinde veya 10 dakika geçtiğinde."
+        ],
+        "special_text": null
+      },
+      "concentration": true,
+      "ritual": false,
+      "description": "Menzilde seçtiğin bir yaratığın çevresinde parıldayan bir enerji alanı oluşur ve büyü sürdüğü sürece hedefin AC'sine +2 bonus verir.",
+      "higher_levels": null,
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Cleric",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        },
+        {
+          "scope": "class",
+          "class_id": "Paladin",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        }
+      ],
+      "effects": [
+        {
+          "effect_id": "shield_of_faith_ac_bonus",
+          "kind": "armor_class",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyü etkisi kaydedildiğinde ilgili etki tetiklenir."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 60,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Menzilde seçilen bir yaratık."
+          },
+          "trigger_text": null,
+          "bonus": {
+            "dice": "2",
+            "applies_to": "armor_class",
+            "uses": null,
+            "modifier_source": "add_2_to_ac",
+            "exclusions": []
+          },
+          "duration": {
+            "kind": "timed",
+            "amount": 10,
+            "unit": "minute",
+            "ends_when": [
+              "Konsantrasyon sona erdiğinde veya 10 dakika geçtiğinde."
+            ],
+            "special_text": null
+          },
+          "details": {
+            "ac_bonus": 2,
+            "requires_concentration": true
+          }
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "shield_of_faith_ac_bonus",
+          "tier": "A",
+          "automated_steps": [
+            "Menzildeki seçilen hedefe AC +2 bonusu uygula.",
+            "Konsantrasyon bozulduğunda veya 10 dakika dolduğunda AC bonusunu kaldır."
+          ],
+          "required_inputs": [
+            "selected_target_id",
+            "target_distance_feet",
+            "concentration_state",
+            "elapsed_duration",
+            "target_ac"
+          ],
+          "manual_steps": [],
+          "reason": "Sabit AC bonusu ve konsantrasyon süresi deterministiktir."
+        }
+      ],
+      "sources": [
+        {
+          "source_id": "shield_of_faith_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": 275,
+          "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spells",
+          "source_version": "2014 Player's Handbook; D&D 5e original rules (errata applied separately)",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_shield_of_faith_translation",
+          "book": "Kanguen 5eTürkçe — Player's Handbook",
+          "page": 275,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+          "source_version": "5eTürkçe 1.44.0",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+        },
+        {
+          "source_id": "shield_of_faith_official_errata_review",
+          "book": "Player's Handbook (2014) Errata",
+          "page": null,
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/players-handbook-2014",
+          "source_version": "Official PHB 2014 errata review; no spell-specific amendment incorporated",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": null
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "not_applicable",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "20 alanlı kanıt haritası: PHB 2014 birincil spell entry ve sayfa locator'ı, Kanguen 5eTürkçe 1.44.0 çeviri karşılaştırması ve resmî PHB errata incelemesi ayrı kaynak rollerinde kaydedildi. Mekanik ve hedef erişimi 2014 doğrudan sınıf listeleri esas alınarak normalleştirildi.",
+          "field": null,
+          "source_ids": [
+            "shield_of_faith_primary_rule",
+            "kanguen_shield_of_faith_translation",
+            "shield_of_faith_official_errata_review"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Kanonik access[] yalnızca inventory source_class_list_ids doğrudan sınıf listelerini taşır. Envanterde mevcut subclass_access ipuçları (varsa) bu kayda aktarılmamıştır. Alt sınıf/feat/ırk/expanded-list erişimleri bu batch kapsamı dışında ve bağımsız doğrulama gerektirir.",
+          "field": "access",
+          "source_ids": []
+        }
+      ]
+    },
+    {
+      "id": "sanctuary",
+      "name_tr": "Mabet",
+      "name_original": "Sanctuary",
+      "level": 1,
+      "school": "abjuration",
+      "casting_time": {
+        "kind": "bonus_action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "point",
+        "distance": 30,
+        "unit": "feet",
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": true,
+        "somatic": true,
+        "material": true
+      },
+      "material": {
+        "required": true,
+        "description_tr": "Küçük bir gümüş ayna.",
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "timed",
+        "amount": 1,
+        "unit": "minute",
+        "ends_when": [
+          "Büyü sona erdiğinde veya 1 dakika geçtiğinde."
+        ],
+        "special_text": null
+      },
+      "concentration": false,
+      "ritual": false,
+      "description": "Menzildeki bir yaratığı saldırılara karşı korursun. Korunan yaratığı bir saldırıyla veya zararlı bir büyüyle hedef alan herhangi bir yaratık önce Wisdom kurtarma atışı yapmalıdır. Başarısız olursa yeni bir hedef seçmeli veya saldırı/büyü kaybolmalıdır. Sanctuary alan etkilerine karşı koruma sağlamaz. PHB 2014 Errata uyarınca korunan yaratık saldırı yaparsa, düşmanı etkileyen bir büyü yaparsa veya başka bir yaratığa hasar verirse büyü sona erer.",
+      "higher_levels": null,
+      "access": [
+        {
+          "scope": "class",
+          "class_id": "Cleric",
+          "subclass_id": null,
+          "feature_id": null,
+          "race_id": null,
+          "access_type": "class_list",
+          "level": null,
+          "source": "PHB",
+          "eligible_list_mode": "not_applicable",
+          "eligible_list_class_ids": []
+        }
+      ],
+      "effects": [
+        {
+          "effect_id": "sanctuary_ward_target_gate",
+          "kind": "special",
+          "trigger": {
+            "event_type": "effect_applied",
+            "actor_role": "attacker",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Saldırı veya zararlı tek-hedefli büyü korunan yaratığı hedeflediğinde, sonuç çözülmeden önce Wisdom kurtarması istenir."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "attacker",
+            "count": null,
+            "range": null,
+            "area": null,
+            "display_text": "Korunan yaratığı saldırı veya zararlı büyüyle hedef alan saldırgan."
+          },
+          "trigger_text": null,
+          "save": {
+            "ability": "wisdom",
+            "success": "Başarılı kurtarmada saldırı veya büyü korunan hedefe normal şekilde devam edebilir.",
+            "failure": "Başarısız kurtarmada saldırgan yeni bir hedef seçmeli veya saldırı/büyü kaybolmalıdır.",
+            "special_text": null
+          },
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "minute",
+            "ends_when": [
+              "Büyü sona erdiğinde veya 1 dakika geçtiğinde."
+            ],
+            "special_text": null
+          },
+          "details": {
+            "protected_target_id_input_required": true,
+            "applies_to_attacks_and_harmful_spells_targeting_warded_creature": true,
+            "does_not_protect_against_area_effects": true,
+            "save_occurs_before_attack_or_spell_resolution": true,
+            "failed_save_requires_retarget_or_loss": true
+          }
+        },
+        {
+          "effect_id": "sanctuary_ends_on_attack_hit",
+          "kind": "special",
+          "trigger": {
+            "event_type": "attack_resolved",
+            "actor_role": "owner",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": "hit",
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": "sanctuary_ward_target_gate",
+            "expires_on": null,
+            "consume_on_trigger": true,
+            "display_text": "Büyü etkisi kaydedildiğinde ilgili etki tetiklenir."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": null,
+            "range": null,
+            "area": null,
+            "display_text": "Sanctuary ile korunmuş yaratık."
+          },
+          "trigger_text": null,
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "minute",
+            "ends_when": [],
+            "special_text": null
+          },
+          "details": {
+            "ends_sanctuary_when_warded_creature_makes_any_attack": true,
+            "attack_target_need_not_be_enemy": true,
+            "attack_roll_outcome": "hit"
+          }
+        },
+        {
+          "effect_id": "sanctuary_ends_on_attack_miss",
+          "kind": "special",
+          "trigger": {
+            "event_type": "attack_resolved",
+            "actor_role": "owner",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": "miss",
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": "sanctuary_ward_target_gate",
+            "expires_on": null,
+            "consume_on_trigger": true,
+            "display_text": "Büyü etkisi kaydedildiğinde ilgili etki tetiklenir."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": null,
+            "range": null,
+            "area": null,
+            "display_text": "Sanctuary ile korunmuş yaratık."
+          },
+          "trigger_text": null,
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "minute",
+            "ends_when": [],
+            "special_text": null
+          },
+          "details": {
+            "ends_sanctuary_when_warded_creature_makes_any_attack": true,
+            "attack_target_need_not_be_enemy": true,
+            "attack_roll_outcome": "miss"
+          }
+        },
+        {
+          "effect_id": "sanctuary_ends_on_enemy_spell",
+          "kind": "special",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "owner",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": "sanctuary_ward_target_gate",
+            "expires_on": null,
+            "consume_on_trigger": true,
+            "display_text": "Büyü etkisi kaydedildiğinde ilgili etki tetiklenir."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": null,
+            "range": null,
+            "area": null,
+            "display_text": "Sanctuary ile korunmuş yaratık."
+          },
+          "trigger_text": null,
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "minute",
+            "ends_when": [],
+            "special_text": null
+          },
+          "details": {
+            "ends_if_warded_creature_casts_spell_affecting_enemy": true,
+            "beneficial_spells_that_do_not_affect_enemy_do_not_break_ward": true
+          }
+        },
+        {
+          "effect_id": "sanctuary_ends_on_damage",
+          "kind": "special",
+          "trigger": {
+            "event_type": "effect_applied",
+            "actor_role": "owner",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": "sanctuary_ward_target_gate",
+            "expires_on": null,
+            "consume_on_trigger": true,
+            "display_text": "Büyü etkisi kaydedildiğinde ilgili etki tetiklenir."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": null,
+            "range": null,
+            "area": null,
+            "display_text": "Sanctuary ile korunmuş yaratık."
+          },
+          "trigger_text": null,
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "minute",
+            "ends_when": [],
+            "special_text": null
+          },
+          "details": {
+            "ends_if_warded_creature_deals_damage_to_another_creature": true,
+            "incidental_damage_from_persistent_effects_also_counts": true,
+            "source": "2018 PHB Errata"
+          }
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "sanctuary_ward_target_gate",
+          "tier": "C",
+          "automated_steps": [
+            "Bir saldırı veya zararlı büyünün tek hedef olarak korunan yaratığı seçtiğini doğrula; alan etkilerini kapsam dışı bırak.",
+            "Saldırı/büyü çözülmeden önce saldırgana Wisdom kurtarması uygula.",
+            "Başarısız kurtarmada saldırganın yeni hedef seçmesini veya saldırı/büyünün kaybolmasını zorunlu kıl."
+          ],
+          "required_inputs": [
+            "warded_creature_id",
+            "attacker_id",
+            "incoming_effect_type",
+            "incoming_effect_is_harmful_spell",
+            "incoming_effect_targets_warded_creature",
+            "incoming_effect_is_area_effect",
+            "attacker_wisdom_save_total",
+            "spell_save_dc",
+            "alternative_target_available"
+          ],
+          "manual_steps": [
+            "Bir başarısız kurtarmada alternatif geçerli hedef seçilip seçilemeyeceği ve saldırı/büyünün geçerli kalıp kalmayacağı oyun durumuna bağlı olarak GM tarafından denetlenir."
+          ],
+          "reason": "Sanctuary'nin hedefleme sınırı ve alan etkisi istisnası olay bağlamına göre yorumlanır; sonuç ve hedef seçimi durum bağımlıdır."
+        },
+        {
+          "effect_id": "sanctuary_ends_on_attack_hit",
+          "tier": "B",
+          "automated_steps": [
+            "Korunan yaratığın saldırı atışı isabet ettiğinde Sanctuary etkisini kaldır."
+          ],
+          "required_inputs": [
+            "warded_creature_id",
+            "actor_is_warded_creature",
+            "attack_resolved",
+            "attack_outcome"
+          ],
+          "manual_steps": [],
+          "reason": "Açık kural girdileri verildiğinde etki deterministik biçimde çözülebilir."
+        },
+        {
+          "effect_id": "sanctuary_ends_on_attack_miss",
+          "tier": "B",
+          "automated_steps": [
+            "Korunan yaratığın saldırı atışı ıskaladığında da Sanctuary etkisini kaldır."
+          ],
+          "required_inputs": [
+            "warded_creature_id",
+            "actor_is_warded_creature",
+            "attack_resolved",
+            "attack_outcome"
+          ],
+          "manual_steps": [],
+          "reason": "Açık kural girdileri verildiğinde etki deterministik biçimde çözülebilir."
+        },
+        {
+          "effect_id": "sanctuary_ends_on_enemy_spell",
+          "tier": "B",
+          "automated_steps": [
+            "Korunan yaratık büyü kullandığında büyünün bir düşmanı etkileyip etkilemediğini kontrol et.",
+            "Düşmanı etkiliyorsa Sanctuary'yi kaldır."
+          ],
+          "required_inputs": [
+            "warded_creature_id",
+            "spell_cast_by_warded_creature",
+            "spell_effect_targets_enemy",
+            "spell_effect_is_harmful_or_affecting_enemy"
+          ],
+          "manual_steps": [],
+          "reason": "Açık kural girdileri verildiğinde etki deterministik biçimde çözülebilir."
+        },
+        {
+          "effect_id": "sanctuary_ends_on_damage",
+          "tier": "B",
+          "automated_steps": [
+            "Korunan yaratık başka bir yaratığa hasar verdiğinde Sanctuary'yi kaldır; hasarın kalıcı bir etkiden kaynaklanması da bu koşulu tetikler."
+          ],
+          "required_inputs": [
+            "warded_creature_id",
+            "damage_source_actor_id",
+            "damage_recipient_creature_id",
+            "damage_event",
+            "damage_was_dealt"
+          ],
+          "manual_steps": [],
+          "reason": "Açık kural girdileri verildiğinde etki deterministik biçimde çözülebilir."
+        }
+      ],
+      "sources": [
+        {
+          "source_id": "sanctuary_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": 272,
+          "url": "https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spells",
+          "source_version": "2014 Player's Handbook; D&D 5e original rules (errata applied separately)",
+          "verified": true,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_sanctuary_translation",
+          "book": "Kanguen 5eTürkçe — Player's Handbook",
+          "page": 272,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+          "source_version": "5eTürkçe 1.44.0",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+        },
+        {
+          "source_id": "sanctuary_official_errata_review",
+          "book": "Player's Handbook (2014) Errata",
+          "page": null,
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/players-handbook-2014",
+          "source_version": "PHB Errata v2.0 (2018); D&D Beyond consolidated official rules text",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": null
+        }
+      ],
+      "status": "verified",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "not_applicable",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "verified",
+            "status": "verified",
+            "notes": "verified"
+          },
+          "text": "20 alanlı kanıt haritası: PHB 2014 birincil spell entry ve sayfa locator'ı, Kanguen 5eTürkçe 1.44.0 çeviri karşılaştırması ve resmî PHB errata incelemesi ayrı kaynak rollerinde kaydedildi. Mekanik ve hedef erişimi 2014 doğrudan sınıf listeleri esas alınarak normalleştirildi.",
+          "field": null,
+          "source_ids": [
+            "sanctuary_primary_rule",
+            "kanguen_sanctuary_translation",
+            "sanctuary_official_errata_review"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Kanonik access[] yalnızca inventory source_class_list_ids doğrudan sınıf listelerini taşır. Envanterde mevcut subclass_access ipuçları (varsa) bu kayda aktarılmamıştır. Alt sınıf/feat/ırk/expanded-list erişimleri bu batch kapsamı dışında ve bağımsız doğrulama gerektirir.",
+          "field": "access",
+          "source_ids": []
+        },
+        {
+          "kind": "translation_note",
+          "text": "Sanctuary sonlanma koşulları 2018 PHB errata ile güncellenmiştir: korunan yaratık saldırı yaparsa, düşmanı etkileyen büyü atarsa veya başka bir yaratığa hasar verirse büyü biter. Kayıt güncellenmiş 2014 metnini kullanır.",
+          "field": "description",
+          "source_ids": [
+            "sanctuary_official_errata_review"
+          ]
+        }
+      ]
+    }
+  ]
+}

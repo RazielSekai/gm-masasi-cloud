@@ -1,0 +1,2952 @@
+{
+  "ruleset": "D&D 5e 2014",
+  "schema_version": "1.2.0",
+  "batch_id": "batch-012-level-1",
+  "batch_scope": "Eight 1st-level PHB (2014) and XGE 2017 spells. Canonical access is rebuilt by spell_batch_builder.py using inventory.source_class_list_ids only.",
+  "record_count": 8,
+  "source_boundary": [
+    "Player's Handbook (2014)",
+    "Xanathar's Guide to Everything (2017)"
+  ],
+  "spells": [
+    {
+      "id": "tasha_s_hideous_laughter",
+      "name_tr": "Tasha'nın Korkunç Kahkahası",
+      "name_original": "Tasha's Hideous Laughter",
+      "level": 1,
+      "school": "enchantment",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "point",
+        "distance": 30,
+        "unit": "feet",
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": true,
+        "somatic": true,
+        "material": true
+      },
+      "material": {
+        "required": true,
+        "description_tr": "Havada sallanan küçük tartlar ve bir tüy.",
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "timed",
+        "amount": 1,
+        "unit": "minute",
+        "ends_when": [
+          "1 dakika geçtiğinde veya concentration sona erdiğinde.",
+          "Hedef başarılı tekrar WIS kurtarışı yaptığında."
+        ],
+        "special_text": null
+      },
+      "concentration": true,
+      "ritual": false,
+      "description": "Menzilde gördüğün bir yaratık WIS kurtarışını başaramazsa yere düşer (Prone), Incapacitated olur ve kendi başına ayağa kalkamaz. Intelligence puanı 4 veya daha düşük olan yaratık etkilenmez. Hedef her turunun sonunda ve her hasar aldığında tekrar WIS kurtarışı yapar; hasar tetikliyorsa kurtarışta avantaj alır. Başarıda büyü hedef için sona erer.",
+      "higher_levels": "2. seviye veya daha yüksek bir büyü yuvasıyla kullanıldığında 1. seviyenin üzerindeki her yuva seviyesi için bir ek yaratık hedeflenebilir.",
+      "effects": [
+        {
+          "effect_id": "tasha_laughter_initial_save_and_conditions",
+          "kind": "condition",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyü etkisi kaydedildiğinde tetiklenir."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 30,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Görülebilen tek yaratık; INT 4 veya altı bağışık."
+          },
+          "trigger_text": null,
+          "save": {
+            "ability": "wisdom",
+            "success": "Başarıda hedef etkilenmez.",
+            "failure": "Başarısızlıkta Prone ve Incapacitated olur; kendi başına ayağa kalkamaz.",
+            "special_text": null
+          },
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "minute",
+            "ends_when": [
+              "Hedef başarılı tekrar WIS kurtarışı yaptığında.",
+              "Concentration bittiğinde veya süre dolduğunda."
+            ],
+            "special_text": null
+          },
+          "details": {
+            "conditions": [
+              "prone",
+              "incapacitated"
+            ],
+            "cannot_stand_up_while_affected": true,
+            "immune_if_intelligence_4_or_lower": true
+          }
+        },
+        {
+          "effect_id": "tasha_laughter_repeat_saves",
+          "kind": "utility",
+          "trigger": {
+            "event_type": "turn_ended",
+            "actor_role": "target",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": "tasha_laughter_initial_save_and_conditions",
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Hedef turu sonunda tekrar kurtarış yapar."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "original_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 30,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Büyüden etkilenen hedef."
+          },
+          "trigger_text": null,
+          "save": {
+            "ability": "wisdom",
+            "success": "Başarıda büyü hedef için sona erer.",
+            "failure": "Başarısızlıkta koşullar sürer.",
+            "special_text": null
+          },
+          "details": {
+            "additional_trigger": "target_takes_damage",
+            "saving_throw_ability": "wisdom",
+            "advantage_if_damage_triggered": true,
+            "slot_level_additional_targets_per_level_above_1": 1
+          }
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "tasha_laughter_initial_save_and_conditions",
+          "tier": "B",
+          "automated_steps": [
+            "Hedefin INT değerinin 4'ten yüksek olduğunu doğrula.",
+            "WIS kurtarışını çöz.",
+            "Başarısızlıkta Prone ve Incapacitated uygula; hedefin kendi başına ayağa kalkmasını engelle."
+          ],
+          "required_inputs": [
+            "target_intelligence",
+            "target_wisdom_save_total",
+            "spell_save_dc"
+          ],
+          "manual_steps": [],
+          "reason": "Açık oyun kuralı, belirtilen girdilerle deterministik olarak çözülebilir."
+        },
+        {
+          "effect_id": "tasha_laughter_repeat_saves",
+          "tier": "B",
+          "automated_steps": [
+            "Hedef turu sonunda veya hasar aldığında WIS kurtarışını tetikle.",
+            "Tetikleyici hasarsa kurtarışa avantaj uygula.",
+            "Başarıda hedef üzerindeki büyüyü kaldır."
+          ],
+          "required_inputs": [
+            "target_turn_end",
+            "damage_event",
+            "target_wisdom_save_total",
+            "spell_save_dc"
+          ],
+          "manual_steps": [],
+          "reason": "Açık oyun kuralı, belirtilen girdilerle deterministik olarak çözülebilir."
+        }
+      ],
+      "access": [],
+      "sources": [
+        {
+          "source_id": "tasha_s_hideous_laughter_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": null,
+          "url": null,
+          "source_version": "Awaiting a user-provided PHB 2014/XGE 2017 PDF, private PDF indexing, manual printed-page inspection and research attest-primary; not attested.",
+          "verified": false,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_tasha_s_hideous_laughter_translation",
+          "book": "Kanguen 5eTürkçe 1.44.0",
+          "page": 280,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+          "source_version": "5eTürkçe 1.44.0; source blob 770575ed2a44c7d1330b597459cb7b3fb348833b",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+        },
+        {
+          "source_id": "tasha_s_hideous_laughter_official_errata_pdf",
+          "book": "Player's Handbook (2014) — official errata PDF",
+          "page": null,
+          "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf",
+          "source_version": "Version 3.0 (2021); official Wizards PDF; Git blob SHA dcaee44cf0c9453faf532dc1741659c9100d0ca4",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": "dcaee44cf0c9453faf532dc1741659c9100d0ca4"
+        },
+        {
+          "source_id": "tasha_s_hideous_laughter_official_errata_web",
+          "book": "Player's Handbook (2014) — consolidated official errata page",
+          "page": null,
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/players-handbook-2014",
+          "source_version": "Posted April 30, 2025; 2014 PHB corrections applied to current digital text; official D&D Beyond page; Git blob SHA 48f1e094abeaa4d733eb54f14af08441c44820ac",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": "48f1e094abeaa4d733eb54f14af08441c44820ac"
+        },
+        {
+          "source_id": "tasha_s_hideous_laughter_sage_advice_v27",
+          "book": "Sage Advice Compendium v2.7",
+          "page": null,
+          "url": "https://media.wizards.com/2020/dnd/downloads/SA-Compendium.pdf",
+          "source_version": "Sage Advice Compendium v2.7 (2020; personal-use PDF); official Wizards PDF; Git blob SHA 0d776510ce651a0c70e887f897dfe6dd48df163a",
+          "verified": true,
+          "role": "rules_clarification",
+          "blob_sha": "0d776510ce651a0c70e887f897dfe6dd48df163a"
+        }
+      ],
+      "status": "needs_review",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "verified",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "unknown",
+            "status": "unknown",
+            "notes": "verified"
+          },
+          "text": "20 alanlı kanıt haritası. PHB/XGE birincil PDF attestation henüz beklemede; Kanguen translation blob SHA pinned. Resmî errata kaynakları apply-authority-audit tarafından hash-pinned olarak eklenecektir.",
+          "field": null,
+          "source_ids": [
+            "tasha_s_hideous_laughter_primary_rule",
+            "kanguen_tasha_s_hideous_laughter_translation"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "spell_batch_builder.py prepare/finalize zinciri kullanılır; canonical access yalnız inventory.source_class_list_ids doğrudan sınıf listelerinden yeniden oluşturulur. Subclass/race/feat/expanded-list/feature erişimleri hariçtir.",
+          "field": "access",
+          "source_ids": []
+        },
+        {
+          "kind": "research_note",
+          "text": "2014 PHB p.280 birinci seviye sürüm korunmuştur: concentration, 30 fit ve tekrar kurtarışlar. 2024 cantrip sürümü kullanılmamıştır.",
+          "field": null,
+          "source_ids": [
+            "tasha_s_hideous_laughter_primary_rule",
+            "kanguen_tasha_s_hideous_laughter_translation",
+            "tasha_s_hideous_laughter_official_errata_review"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Birincil 2014 kitap sayfası kullanıcıya ait PDF üzerinden henüz yerel indekslenip manuel incelenmedi. Primary rule source intentionally verified=false; printed page/blob SHA attestation remains blocked pending PHB 2014/XGE 2017 PDF input.",
+          "field": "sources",
+          "source_ids": [
+            "tasha_s_hideous_laughter_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Official Version 3.0 (2021) errata PDF was fetched and SHA-pinned. Exact spell-name search result: no_direct_name_match; PDF page(s): no direct-name match; current D&D Beyond consolidated-page mentions: 0; Sage Advice current/legacy mentions: 1. These are evidence-search results, not a machine-applied errata interpretation. A no-hit is not proof that general rules, later printings, or non-name-specific corrections do not affect the spell. Human review of the relevant pages and related general rules is still required.",
+          "field": "sources",
+          "source_ids": [
+            "tasha_s_hideous_laughter_official_errata_pdf",
+            "tasha_s_hideous_laughter_official_errata_web",
+            "tasha_s_hideous_laughter_sage_advice_v27"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Official Sage Advice Compendium name match found. Inspect the referenced official ruling in context; this is a rules clarification candidate, not an automatic rewrite of the spell's primary text.",
+          "field": "sources",
+          "source_ids": [
+            "tasha_s_hideous_laughter_sage_advice_v27"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Typed effect tasha_laughter_initial_save_and_conditions composed with recipe save_condition from explicitly supplied parameters. Source references: tasha_s_hideous_laughter_primary_rule. Composer generated only fixed trigger/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
+          "field": "effects",
+          "source_ids": [
+            "tasha_s_hideous_laughter_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Typed effect tasha_laughter_repeat_saves composed with recipe utility_save_gate from explicitly supplied parameters. Source references: tasha_s_hideous_laughter_primary_rule. Composer generated only fixed trigger/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
+          "field": "effects",
+          "source_ids": [
+            "tasha_s_hideous_laughter_primary_rule"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tenser_s_floating_disc",
+      "name_tr": "Tenser'ın Süzülen Diski",
+      "name_original": "Tenser's Floating Disc",
+      "level": 1,
+      "school": "conjuration",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "point",
+        "distance": 30,
+        "unit": "feet",
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": true,
+        "somatic": true,
+        "material": true
+      },
+      "material": {
+        "required": true,
+        "description_tr": "Bir damla cıva.",
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "timed",
+        "amount": 1,
+        "unit": "hour",
+        "ends_when": [
+          "1 saat geçtiğinde.",
+          "Disk 500 pounddan fazla yük taşıdığında.",
+          "Caster diskten 100 fitten fazla uzaklaştığında."
+        ],
+        "special_text": null
+      },
+      "concentration": false,
+      "ritual": true,
+      "description": "Menzil içinde gördüğün boş bir noktada yerden 3 fit yüksekte süzülen 3 fit çapında ve 1 inç kalınlığında yatay kuvvet diski yaratırsın. Disk 500 pound taşıyabilir; daha fazla yüklenirse büyü sona erer ve üzerindekiler düşer. Caster 20 fit içindeyken disk hareketsizdir; uzaklaşınca 20 fit içinde takip eder. Engebeli zeminden, merdivenlerden ve yokuşlardan geçebilir ancak 10 fit veya daha fazla kot değişimini aşamaz. Caster diskten 100 fitten fazla uzaklaşırsa büyü biter.",
+      "higher_levels": null,
+      "effects": [
+        {
+          "effect_id": "tenser_disk_summon_and_capacity",
+          "kind": "summon",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyü etkisi kaydedildiğinde tetiklenir."
+          },
+          "target": {
+            "entity_type": "object",
+            "role": "selected_object",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 30,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Menzilde boş noktada yaratılan kuvvet diski."
+          },
+          "trigger_text": null,
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "hour",
+            "ends_when": [
+              "1 saat geçtiğinde.",
+              "Disk 500 pounddan fazla yüklenirse.",
+              "Caster diskten 100 fitten fazla uzaklaşırsa."
+            ],
+            "special_text": null
+          },
+          "details": {
+            "object_form": "horizontal_force_disk",
+            "diameter_feet": 3,
+            "thickness_inches": 1,
+            "floating_height_feet": 3,
+            "maximum_capacity_pounds": 500,
+            "excess_weight_ends_spell": true,
+            "contents_fall_on_overload": true
+          }
+        },
+        {
+          "effect_id": "tenser_disk_follow_and_path",
+          "kind": "forced_movement",
+          "trigger": {
+            "event_type": "creature_moved",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": {
+                "movement_type": "voluntary",
+                "minimum_distance": 20,
+                "maximum_distance": null,
+                "unit": "feet"
+              },
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": "tenser_disk_summon_and_capacity",
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Caster diskten 20 fitten fazla uzaklaşınca disk takip eder."
+          },
+          "target": {
+            "entity_type": "object",
+            "role": "selected_object",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 30,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Caster'ı takip eden disk."
+          },
+          "trigger_text": null,
+          "movement": {
+            "distance": null,
+            "unit": "feet",
+            "direction": "follows_caster",
+            "movement_type": "forced",
+            "opportunity_attacks": null
+          },
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "hour",
+            "ends_when": [
+              "Caster diskten 100 fitten fazla uzaklaşırsa.",
+              "Disk 10 fit veya daha fazla kot değişimini aşmaya çalışırsa.",
+              "1 saat dolduğunda."
+            ],
+            "special_text": null
+          },
+          "details": {
+            "immobile_when_caster_within_20_feet": true,
+            "maintains_distance_within_20_feet": true,
+            "can_cross_uneven_terrain": true,
+            "can_move_up_down_stairs_and_slopes": true,
+            "cannot_cross_elevation_change_10_feet_or_more": true,
+            "ends_if_caster_more_than_100_feet_away": true
+          }
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "tenser_disk_summon_and_capacity",
+          "tier": "A",
+          "automated_steps": [
+            "Menzil içinde görülen boş noktada diski oluştur.",
+            "Boyut ve yüksekliği 3 fit çap, 1 inç kalınlık ve yerden 3 fit olarak kaydet.",
+            "Taşıma yükünü 500 poundla sınırla; aşılırsa büyüyü bitir ve yükü düşür."
+          ],
+          "required_inputs": [
+            "chosen_unoccupied_point",
+            "line_of_sight",
+            "disk_load_pounds",
+            "elapsed_duration"
+          ],
+          "manual_steps": [],
+          "reason": "Açık oyun kuralı, belirtilen girdilerle deterministik olarak çözülebilir."
+        },
+        {
+          "effect_id": "tenser_disk_follow_and_path",
+          "tier": "C",
+          "automated_steps": [
+            "Caster-disk mesafesini izle: 20 fit içindeyse disk hareketsiz; daha uzaksa caster'ı 20 fit içinde takip ettir.",
+            "Engebeli zemin, merdiven ve yokuşta hareket edebilir; 10 fit veya daha büyük kot farkını geçirme.",
+            "Caster 100 fitten fazla uzaklaşırsa büyüyü sona erdir."
+          ],
+          "required_inputs": [
+            "caster_position",
+            "disk_position",
+            "terrain_path",
+            "vertical_elevation_change",
+            "obstacle_path"
+          ],
+          "manual_steps": [
+            "Harita üzerindeki engellerden geçerli takip rotası bulunup bulunmadığı GM tarafından değerlendirilir."
+          ],
+          "reason": "Mesafe ve yükseklik eşikleri nettir; engellerin geometrisi bağlamsal karar gerektirebilir."
+        }
+      ],
+      "access": [],
+      "sources": [
+        {
+          "source_id": "tenser_s_floating_disc_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": null,
+          "url": null,
+          "source_version": "Awaiting a user-provided PHB 2014/XGE 2017 PDF, private PDF indexing, manual printed-page inspection and research attest-primary; not attested.",
+          "verified": false,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_tenser_s_floating_disc_translation",
+          "book": "Kanguen 5eTürkçe 1.44.0",
+          "page": 282,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+          "source_version": "5eTürkçe 1.44.0; source blob 770575ed2a44c7d1330b597459cb7b3fb348833b",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+        },
+        {
+          "source_id": "tenser_s_floating_disc_official_errata_pdf",
+          "book": "Player's Handbook (2014) — official errata PDF",
+          "page": null,
+          "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf",
+          "source_version": "Version 3.0 (2021); official Wizards PDF; Git blob SHA dcaee44cf0c9453faf532dc1741659c9100d0ca4",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": "dcaee44cf0c9453faf532dc1741659c9100d0ca4"
+        },
+        {
+          "source_id": "tenser_s_floating_disc_official_errata_web",
+          "book": "Player's Handbook (2014) — consolidated official errata page",
+          "page": null,
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/players-handbook-2014",
+          "source_version": "Posted April 30, 2025; 2014 PHB corrections applied to current digital text; official D&D Beyond page; Git blob SHA 48f1e094abeaa4d733eb54f14af08441c44820ac",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": "48f1e094abeaa4d733eb54f14af08441c44820ac"
+        }
+      ],
+      "status": "needs_review",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "not_applicable",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "unknown",
+            "status": "unknown",
+            "notes": "verified"
+          },
+          "text": "20 alanlı kanıt haritası. PHB/XGE birincil PDF attestation henüz beklemede; Kanguen translation blob SHA pinned. Resmî errata kaynakları apply-authority-audit tarafından hash-pinned olarak eklenecektir.",
+          "field": null,
+          "source_ids": [
+            "tenser_s_floating_disc_primary_rule",
+            "kanguen_tenser_s_floating_disc_translation"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "spell_batch_builder.py prepare/finalize zinciri kullanılır; canonical access yalnız inventory.source_class_list_ids doğrudan sınıf listelerinden yeniden oluşturulur. Subclass/race/feat/expanded-list/feature erişimleri hariçtir.",
+          "field": "access",
+          "source_ids": []
+        },
+        {
+          "kind": "research_note",
+          "text": "PHB 2014 p.282: 500 lb kapasite, 20 fit takip aralığı, engebeli zemin/merdiven/yokuş geçişi, 10 fit veya daha fazla kot değişimini aşamama ve 100 fit uzaklıkta sona erme ayrı eşiklerdir.",
+          "field": null,
+          "source_ids": [
+            "tenser_s_floating_disc_primary_rule",
+            "kanguen_tenser_s_floating_disc_translation",
+            "tenser_s_floating_disc_official_errata_review"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Birincil 2014 kitap sayfası kullanıcıya ait PDF üzerinden henüz yerel indekslenip manuel incelenmedi. Primary rule source intentionally verified=false; printed page/blob SHA attestation remains blocked pending PHB 2014/XGE 2017 PDF input.",
+          "field": "sources",
+          "source_ids": [
+            "tenser_s_floating_disc_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Official Version 3.0 (2021) errata PDF was fetched and SHA-pinned. Exact spell-name search result: no_direct_name_match; PDF page(s): no direct-name match; current D&D Beyond consolidated-page mentions: 0; Sage Advice current/legacy mentions: 0. These are evidence-search results, not a machine-applied errata interpretation. A no-hit is not proof that general rules, later printings, or non-name-specific corrections do not affect the spell. Human review of the relevant pages and related general rules is still required.",
+          "field": "sources",
+          "source_ids": [
+            "tenser_s_floating_disc_official_errata_pdf",
+            "tenser_s_floating_disc_official_errata_web"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Typed effect tenser_disk_follow_and_path composed with recipe forced_movement from explicitly supplied parameters. Source references: tenser_s_floating_disc_primary_rule. Composer generated only fixed trigger/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
+          "field": "effects",
+          "source_ids": [
+            "tenser_s_floating_disc_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Typed effect tenser_disk_summon_and_capacity composed with recipe summon from explicitly supplied parameters. Source references: tenser_s_floating_disc_primary_rule. Composer generated only fixed trigger/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
+          "field": "effects",
+          "source_ids": [
+            "tenser_s_floating_disc_primary_rule"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "thunderous_smite",
+      "name_tr": "Gürleyen Çarpma",
+      "name_original": "Thunderous Smite",
+      "level": 1,
+      "school": "evocation",
+      "casting_time": {
+        "kind": "bonus_action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "self",
+        "distance": null,
+        "unit": null,
+        "shape": null,
+        "area_size": null,
+        "special_text": "Self"
+      },
+      "components": {
+        "verbal": true,
+        "somatic": false,
+        "material": false
+      },
+      "material": {
+        "required": false,
+        "description_tr": null,
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "timed",
+        "amount": 1,
+        "unit": "minute",
+        "ends_when": [
+          "1 dakika veya concentration sona erdiğinde.",
+          "İlk yakın dövüş silahı saldırısı isabet ettiğinde."
+        ],
+        "special_text": null
+      },
+      "concentration": true,
+      "ritual": false,
+      "description": "Büyü süresince yaptığın ilk yakın dövüş silahı saldırısı isabet ettiğinde hedefe ek 2d6 thunder hasarı verirsin. Gürültü 300 fit uzaktan duyulur. Hedef yaratık ise STR kurtarışını başaramadığında senden 10 fit uzağa itilir ve Prone olur.",
+      "higher_levels": null,
+      "effects": [
+        {
+          "effect_id": "thunderous_smite_thunder_damage",
+          "kind": "damage",
+          "trigger": {
+            "event_type": "attack_resolved",
+            "actor_role": "attacker",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": "hit",
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": true,
+            "display_text": "İlk yakın dövüş silahı saldırısı isabet ettiğinde."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "original_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "self",
+              "distance": null,
+              "unit": null,
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "İlk yakın dövüş silahı saldırısının hedefi."
+          },
+          "trigger_text": null,
+          "damage": {
+            "dice": "2d6",
+            "type": "thunder",
+            "per_slot_level": null,
+            "per_character_level": [],
+            "on_hit": null
+          },
+          "details": {
+            "first_melee_weapon_hit_only": true,
+            "audible_distance_feet": 300
+          }
+        },
+        {
+          "effect_id": "thunderous_smite_push_and_prone",
+          "kind": "forced_movement",
+          "trigger": {
+            "event_type": "saving_throw_resolved",
+            "actor_role": "target",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": "failure",
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": "thunderous_smite_thunder_damage",
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Hedef STR kurtarışını başaramadığında."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "original_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "self",
+              "distance": null,
+              "unit": null,
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "İsabet edilen yaratık."
+          },
+          "trigger_text": null,
+          "save": {
+            "ability": "strength",
+            "success": "Başarıda itme/Prone olmaz.",
+            "failure": "Başarısızlıkta caster'dan 10 fit uzağa itilir ve Prone olur.",
+            "special_text": null
+          },
+          "movement": {
+            "distance": 10,
+            "unit": "feet",
+            "direction": "away_from_caster",
+            "movement_type": "forced",
+            "opportunity_attacks": false
+          },
+          "details": {
+            "condition_on_failure": "prone",
+            "creature_targets_only": true
+          }
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "thunderous_smite_thunder_damage",
+          "tier": "B",
+          "automated_steps": [
+            "İlk yakın dövüş silahı saldırısının isabetini doğrula.",
+            "Hedefe 2d6 thunder hasarı uygula ve 300 fit duyulabilir ses olayını kaydet."
+          ],
+          "required_inputs": [
+            "melee_weapon_attack",
+            "attack_hit",
+            "target_id"
+          ],
+          "manual_steps": [],
+          "reason": "Açık oyun kuralı, belirtilen girdilerle deterministik olarak çözülebilir."
+        },
+        {
+          "effect_id": "thunderous_smite_push_and_prone",
+          "tier": "B",
+          "automated_steps": [
+            "Hedef yaratık ise STR kurtarışını spell save DC'ye karşı çöz.",
+            "Başarısızlıkta hedefi caster'dan 10 fit uzağa it ve Prone uygula."
+          ],
+          "required_inputs": [
+            "target_strength_save_total",
+            "spell_save_dc",
+            "target_is_creature",
+            "caster_position"
+          ],
+          "manual_steps": [],
+          "reason": "Açık oyun kuralı, belirtilen girdilerle deterministik olarak çözülebilir."
+        }
+      ],
+      "access": [],
+      "sources": [
+        {
+          "source_id": "thunderous_smite_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": null,
+          "url": null,
+          "source_version": "Awaiting a user-provided PHB 2014/XGE 2017 PDF, private PDF indexing, manual printed-page inspection and research attest-primary; not attested.",
+          "verified": false,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_thunderous_smite_translation",
+          "book": "Kanguen 5eTürkçe 1.44.0",
+          "page": 282,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+          "source_version": "5eTürkçe 1.44.0; source blob 770575ed2a44c7d1330b597459cb7b3fb348833b",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+        },
+        {
+          "source_id": "thunderous_smite_official_errata_pdf",
+          "book": "Player's Handbook (2014) — official errata PDF",
+          "page": null,
+          "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf",
+          "source_version": "Version 3.0 (2021); official Wizards PDF; Git blob SHA dcaee44cf0c9453faf532dc1741659c9100d0ca4",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": "dcaee44cf0c9453faf532dc1741659c9100d0ca4"
+        },
+        {
+          "source_id": "thunderous_smite_official_errata_web",
+          "book": "Player's Handbook (2014) — consolidated official errata page",
+          "page": null,
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/players-handbook-2014",
+          "source_version": "Posted April 30, 2025; 2014 PHB corrections applied to current digital text; official D&D Beyond page; Git blob SHA 48f1e094abeaa4d733eb54f14af08441c44820ac",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": "48f1e094abeaa4d733eb54f14af08441c44820ac"
+        }
+      ],
+      "status": "needs_review",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "not_applicable",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "unknown",
+            "status": "unknown",
+            "notes": "verified"
+          },
+          "text": "20 alanlı kanıt haritası. PHB/XGE birincil PDF attestation henüz beklemede; Kanguen translation blob SHA pinned. Resmî errata kaynakları apply-authority-audit tarafından hash-pinned olarak eklenecektir.",
+          "field": null,
+          "source_ids": [
+            "thunderous_smite_primary_rule",
+            "kanguen_thunderous_smite_translation"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "spell_batch_builder.py prepare/finalize zinciri kullanılır; canonical access yalnız inventory.source_class_list_ids doğrudan sınıf listelerinden yeniden oluşturulur. Subclass/race/feat/expanded-list/feature erişimleri hariçtir.",
+          "field": "access",
+          "source_ids": []
+        },
+        {
+          "kind": "research_note",
+          "text": "Birincil 2014 kitap sayfası kullanıcıya ait PDF üzerinden henüz yerel indekslenip manuel incelenmedi. Primary rule source intentionally verified=false; printed page/blob SHA attestation remains blocked pending PHB 2014/XGE 2017 PDF input.",
+          "field": "sources",
+          "source_ids": [
+            "thunderous_smite_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Official Version 3.0 (2021) errata PDF was fetched and SHA-pinned. Exact spell-name search result: no_direct_name_match; PDF page(s): no direct-name match; current D&D Beyond consolidated-page mentions: 0; Sage Advice current/legacy mentions: 0. These are evidence-search results, not a machine-applied errata interpretation. A no-hit is not proof that general rules, later printings, or non-name-specific corrections do not affect the spell. Human review of the relevant pages and related general rules is still required.",
+          "field": "sources",
+          "source_ids": [
+            "thunderous_smite_official_errata_pdf",
+            "thunderous_smite_official_errata_web"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Typed effect thunderous_smite_push_and_prone composed with recipe forced_movement from explicitly supplied parameters. Source references: thunderous_smite_primary_rule. Composer generated only fixed trigger/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
+          "field": "effects",
+          "source_ids": [
+            "thunderous_smite_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Typed effect thunderous_smite_thunder_damage composed with recipe direct_damage from explicitly supplied parameters. Source references: thunderous_smite_primary_rule. Composer generated only fixed trigger/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
+          "field": "effects",
+          "source_ids": [
+            "thunderous_smite_primary_rule"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "thunderwave",
+      "name_tr": "Gürleyen Dalga",
+      "name_original": "Thunderwave",
+      "level": 1,
+      "school": "evocation",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "self",
+        "distance": null,
+        "unit": null,
+        "shape": "cube",
+        "area_size": {
+          "unit": "feet",
+          "side": 15
+        },
+        "special_text": "Self (15-foot cube)"
+      },
+      "components": {
+        "verbal": true,
+        "somatic": true,
+        "material": false
+      },
+      "material": {
+        "required": false,
+        "description_tr": null,
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "instant",
+        "amount": null,
+        "unit": null,
+        "ends_when": [],
+        "special_text": null
+      },
+      "concentration": false,
+      "ritual": false,
+      "description": "Senden kaynaklanan 15 fitlik küpteki her yaratık CON kurtarışı yapar. Başarısızlıkta 2d8 thunder hasarı alır ve senden 10 fit uzağa itilir; başarıda hasarın yarısını alır ve itilmez. Alanın tamamen içinde bulunan sabitlenmemiş nesneler otomatik olarak 10 fit uzağa itilir. Gürültü 300 fit uzaktan duyulur.",
+      "higher_levels": "2. seviye veya daha yüksek bir büyü yuvasıyla kullanıldığında hasar, 1. seviyenin üzerindeki her yuva seviyesi için 1d8 artar.",
+      "effects": [
+        {
+          "effect_id": "thunderwave_creature_thunder_damage",
+          "kind": "damage",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyü etkisi kaydedildiğinde tetiklenir."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "all_eligible_creatures",
+            "count": {
+              "minimum": 1,
+              "maximum": null,
+              "unit": "creatures"
+            },
+            "range": null,
+            "area": {
+              "kind": "self",
+              "distance": null,
+              "unit": null,
+              "shape": "cube",
+              "area_size": {
+                "unit": "feet",
+                "side": 15
+              },
+              "special_text": "15 fit küp"
+            },
+            "display_text": "Caster'dan kaynaklanan 15 fitlik küpteki tüm yaratıklar."
+          },
+          "trigger_text": null,
+          "damage": {
+            "dice": "2d8",
+            "type": "thunder",
+            "per_slot_level": {
+              "dice": "1d8",
+              "type": "thunder"
+            },
+            "per_character_level": [],
+            "on_hit": null
+          },
+          "save": {
+            "ability": "constitution",
+            "success": "Başarıda yarım hasar.",
+            "failure": "Başarısızlıkta tam hasar.",
+            "special_text": null
+          },
+          "area": {
+            "kind": "self",
+            "distance": null,
+            "unit": null,
+            "shape": "cube",
+            "area_size": {
+              "unit": "feet",
+              "side": 15
+            },
+            "special_text": "15 fit küp"
+          },
+          "details": {
+            "success_damage_fraction": 0.5,
+            "failure_damage_fraction": 1,
+            "additional_damage_per_slot_level_above_1": "1d8",
+            "audible_distance_feet": 300
+          }
+        },
+        {
+          "effect_id": "thunderwave_failed_save_push",
+          "kind": "forced_movement",
+          "trigger": {
+            "event_type": "saving_throw_resolved",
+            "actor_role": "target",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": "failure",
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": "thunderwave_creature_thunder_damage",
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Hedef CON kurtarışını başaramadığında."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "affected_creature",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "self",
+              "distance": null,
+              "unit": null,
+              "shape": "cube",
+              "area_size": {
+                "unit": "feet",
+                "side": 15
+              },
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "CON kurtarışını başaramayan yaratık."
+          },
+          "trigger_text": null,
+          "movement": {
+            "distance": 10,
+            "unit": "feet",
+            "direction": "away_from_caster",
+            "movement_type": "forced",
+            "opportunity_attacks": false
+          }
+        },
+        {
+          "effect_id": "thunderwave_unsecured_object_push",
+          "kind": "forced_movement",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyü etkisi kaydedildiğinde tetiklenir."
+          },
+          "target": {
+            "entity_type": "object",
+            "role": "affected_object",
+            "count": {
+              "minimum": 1,
+              "maximum": null,
+              "unit": "objects"
+            },
+            "range": {
+              "kind": "self",
+              "distance": null,
+              "unit": null,
+              "shape": "cube",
+              "area_size": {
+                "unit": "feet",
+                "side": 15
+              },
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Küple tamamen örtüşen sabitlenmemiş nesneler."
+          },
+          "trigger_text": null,
+          "movement": {
+            "distance": 10,
+            "unit": "feet",
+            "direction": "away_from_caster",
+            "movement_type": "forced",
+            "opportunity_attacks": false
+          },
+          "details": {
+            "unsecured_objects_only": true,
+            "object_must_be_completely_within_area": true,
+            "automatic_no_save": true
+          }
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "thunderwave_creature_thunder_damage",
+          "tier": "B",
+          "automated_steps": [
+            "15 fit küpteki tüm yaratıkları belirle ve CON kurtarışlarını çöz.",
+            "Hasarı 2d8 + (yuva seviyesi − 1)d8 thunder olarak hesapla; başarıda yarım, başarısızlıkta tam uygula.",
+            "300 fit duyulabilir gürültü olayını oluştur."
+          ],
+          "required_inputs": [
+            "creatures_in_area",
+            "target_constitution_saves",
+            "spell_save_dc",
+            "spell_slot_level"
+          ],
+          "manual_steps": [],
+          "reason": "Açık oyun kuralı, belirtilen girdilerle deterministik olarak çözülebilir."
+        },
+        {
+          "effect_id": "thunderwave_failed_save_push",
+          "tier": "B",
+          "automated_steps": [
+            "Kurtarışı başarısız olan yaratığı caster'dan 10 fit uzağa zorla hareket ettir."
+          ],
+          "required_inputs": [
+            "saving_throw_outcome",
+            "caster_position",
+            "target_position"
+          ],
+          "manual_steps": [],
+          "reason": "Açık oyun kuralı, belirtilen girdilerle deterministik olarak çözülebilir."
+        },
+        {
+          "effect_id": "thunderwave_unsecured_object_push",
+          "tier": "B",
+          "automated_steps": [
+            "Küple tamamen örtüşen sabitlenmemiş nesneleri belirle.",
+            "Her nesneyi caster'dan 10 fit uzağa it; kurtarış isteme."
+          ],
+          "required_inputs": [
+            "objects_in_area",
+            "object_unsecured_status",
+            "caster_position"
+          ],
+          "manual_steps": [],
+          "reason": "Açık oyun kuralı, belirtilen girdilerle deterministik olarak çözülebilir."
+        }
+      ],
+      "access": [],
+      "sources": [
+        {
+          "source_id": "thunderwave_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": null,
+          "url": null,
+          "source_version": "Awaiting a user-provided PHB 2014/XGE 2017 PDF, private PDF indexing, manual printed-page inspection and research attest-primary; not attested.",
+          "verified": false,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_thunderwave_translation",
+          "book": "Kanguen 5eTürkçe 1.44.0",
+          "page": 282,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+          "source_version": "5eTürkçe 1.44.0; source blob 770575ed2a44c7d1330b597459cb7b3fb348833b",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+        },
+        {
+          "source_id": "thunderwave_official_errata_pdf",
+          "book": "Player's Handbook (2014) — official errata PDF",
+          "page": null,
+          "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf",
+          "source_version": "Version 3.0 (2021); official Wizards PDF; Git blob SHA dcaee44cf0c9453faf532dc1741659c9100d0ca4",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": "dcaee44cf0c9453faf532dc1741659c9100d0ca4"
+        },
+        {
+          "source_id": "thunderwave_official_errata_web",
+          "book": "Player's Handbook (2014) — consolidated official errata page",
+          "page": null,
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/players-handbook-2014",
+          "source_version": "Posted April 30, 2025; 2014 PHB corrections applied to current digital text; official D&D Beyond page; Git blob SHA 48f1e094abeaa4d733eb54f14af08441c44820ac",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": "48f1e094abeaa4d733eb54f14af08441c44820ac"
+        },
+        {
+          "source_id": "thunderwave_sage_advice_v27",
+          "book": "Sage Advice Compendium v2.7",
+          "page": null,
+          "url": "https://media.wizards.com/2020/dnd/downloads/SA-Compendium.pdf",
+          "source_version": "Sage Advice Compendium v2.7 (2020; personal-use PDF); official Wizards PDF; Git blob SHA 0d776510ce651a0c70e887f897dfe6dd48df163a",
+          "verified": true,
+          "role": "rules_clarification",
+          "blob_sha": "0d776510ce651a0c70e887f897dfe6dd48df163a"
+        }
+      ],
+      "status": "needs_review",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "verified",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "unknown",
+            "status": "unknown",
+            "notes": "verified"
+          },
+          "text": "20 alanlı kanıt haritası. PHB/XGE birincil PDF attestation henüz beklemede; Kanguen translation blob SHA pinned. Resmî errata kaynakları apply-authority-audit tarafından hash-pinned olarak eklenecektir.",
+          "field": null,
+          "source_ids": [
+            "thunderwave_primary_rule",
+            "kanguen_thunderwave_translation"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "spell_batch_builder.py prepare/finalize zinciri kullanılır; canonical access yalnız inventory.source_class_list_ids doğrudan sınıf listelerinden yeniden oluşturulur. Subclass/race/feat/expanded-list/feature erişimleri hariçtir.",
+          "field": "access",
+          "source_ids": []
+        },
+        {
+          "kind": "research_note",
+          "text": "Birincil 2014 kitap sayfası kullanıcıya ait PDF üzerinden henüz yerel indekslenip manuel incelenmedi. Primary rule source intentionally verified=false; printed page/blob SHA attestation remains blocked pending PHB 2014/XGE 2017 PDF input.",
+          "field": "sources",
+          "source_ids": [
+            "thunderwave_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Official Version 3.0 (2021) errata PDF was fetched and SHA-pinned. Exact spell-name search result: name_mention_candidate; PDF page(s): [2]; current D&D Beyond consolidated-page mentions: 1; Sage Advice current/legacy mentions: 1. These are evidence-search results, not a machine-applied errata interpretation. A no-hit is not proof that general rules, later printings, or non-name-specific corrections do not affect the spell. Human review of the relevant pages and related general rules is still required.",
+          "field": "sources",
+          "source_ids": [
+            "thunderwave_official_errata_pdf",
+            "thunderwave_official_errata_web",
+            "thunderwave_sage_advice_v27"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Official Sage Advice Compendium name match found. Inspect the referenced official ruling in context; this is a rules clarification candidate, not an automatic rewrite of the spell's primary text.",
+          "field": "sources",
+          "source_ids": [
+            "thunderwave_sage_advice_v27"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Typed effect thunderwave_creature_thunder_damage composed with recipe save_damage_half from explicitly supplied parameters. Source references: thunderwave_primary_rule. Composer generated only fixed trigger/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
+          "field": "effects",
+          "source_ids": [
+            "thunderwave_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Typed effect thunderwave_failed_save_push composed with recipe forced_movement from explicitly supplied parameters. Source references: thunderwave_primary_rule. Composer generated only fixed trigger/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
+          "field": "effects",
+          "source_ids": [
+            "thunderwave_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Typed effect thunderwave_unsecured_object_push composed with recipe forced_movement from explicitly supplied parameters. Source references: thunderwave_primary_rule. Composer generated only fixed trigger/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
+          "field": "effects",
+          "source_ids": [
+            "thunderwave_primary_rule"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "unseen_servant",
+      "name_tr": "Görünmez Hizmetçi",
+      "name_original": "Unseen Servant",
+      "level": 1,
+      "school": "conjuration",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "point",
+        "distance": 60,
+        "unit": "feet",
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": true,
+        "somatic": true,
+        "material": true
+      },
+      "material": {
+        "required": true,
+        "description_tr": "Bir parça ip ve ahşap.",
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "timed",
+        "amount": 1,
+        "unit": "hour",
+        "ends_when": [
+          "1 saat geçtiğinde.",
+          "Hizmetçinin HP'si 0 olduğunda.",
+          "Bir görev hizmetçiyi caster'dan 60 fitten uzağa taşıyacaksa."
+        ],
+        "special_text": null
+      },
+      "concentration": false,
+      "ritual": true,
+      "description": "Menzil içinde yerdeki boş bir noktada görünmez, akılsız, biçimsiz Medium boyutlu kuvvet hizmetçisi yaratırsın. AC 10, 1 HP ve Strength 2'ye sahiptir; saldırı yapamaz ve 0 HP'ye düşerse büyü biter. Her turunda bonus eylemle zihinsel olarak komut verip hizmetçiyi 15 fite kadar hareket ettirebilir ve bir nesneyle etkileştirebilirsin. İnsan hizmetçinin yapabileceği basit işleri tamamlayana kadar yapar. Bir komut hizmetçiyi senden 60 fitten uzağa götürecekse büyü sona erer.",
+      "higher_levels": null,
+      "effects": [
+        {
+          "effect_id": "unseen_servant_summon",
+          "kind": "summon",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyü etkisi kaydedildiğinde tetiklenir."
+          },
+          "target": {
+            "entity_type": "object",
+            "role": "selected_object",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 60,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Yerdeki boş noktada görünmez kuvvet hizmetçisi."
+          },
+          "trigger_text": null,
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "hour",
+            "ends_when": [
+              "1 saat geçtiğinde.",
+              "Hizmetçinin HP'si 0 olduğunda.",
+              "60 fit uzaklık sonlandırma koşulunda."
+            ],
+            "special_text": null
+          },
+          "details": {
+            "entity_form": "invisible_mindless_shapeless_medium_force",
+            "ac": 10,
+            "hit_points": 1,
+            "strength": 2,
+            "cannot_attack": true,
+            "spawn_on_ground_unoccupied_space": true
+          }
+        },
+        {
+          "effect_id": "unseen_servant_bonus_action_commands",
+          "kind": "object_manipulation",
+          "trigger": {
+            "event_type": "turn_started",
+            "actor_role": "caster",
+            "activation": "optional",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": "unseen_servant_summon",
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Caster bonus eylemle hizmetçiye zihinsel komut verdiğinde."
+          },
+          "target": {
+            "entity_type": "object",
+            "role": "affected_object",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 60,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Hizmetçinin etkileştiği nesne."
+          },
+          "trigger_text": null,
+          "movement": {
+            "distance": 15,
+            "unit": "feet",
+            "direction": "commanded_direction",
+            "movement_type": "voluntary",
+            "opportunity_attacks": null
+          },
+          "details": {
+            "activation_cost": "bonus_action",
+            "mental_command": true,
+            "can_interact_with_object": true,
+            "task_autonomous_until_complete": true,
+            "ends_if_task_would_move_servant_more_than_60_feet_away": true
+          }
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "unseen_servant_summon",
+          "tier": "A",
+          "automated_steps": [
+            "Yerdeki boş noktada görünmez kuvvet hizmetçisini oluştur.",
+            "AC 10, 1 HP, Strength 2 ve saldırı yapamama özelliklerini ata.",
+            "1 saatlik süreyi başlat; HP 0 olursa veya 60 fit uzaklık koşulu gerçekleşirse büyüyü bitir."
+          ],
+          "required_inputs": [
+            "chosen_unoccupied_ground_space",
+            "line_of_sight",
+            "elapsed_duration",
+            "servant_hp",
+            "caster_servant_distance"
+          ],
+          "manual_steps": [],
+          "reason": "Açık oyun kuralı, belirtilen girdilerle deterministik olarak çözülebilir."
+        },
+        {
+          "effect_id": "unseen_servant_bonus_action_commands",
+          "tier": "C",
+          "automated_steps": [
+            "Caster bonus eylem kullandığında hizmetçiye komut kaydet.",
+            "Hizmetçiyi belirtilen yöne en fazla 15 fit hareket ettir ve bir nesneyle etkileşim ver.",
+            "Görev bitince hizmetçiyi bekleme durumuna döndür; 60 fit uzaklık koşulunu denetle."
+          ],
+          "required_inputs": [
+            "caster_bonus_action",
+            "servant_position",
+            "object_interaction_target",
+            "task_description",
+            "caster_position"
+          ],
+          "manual_steps": [
+            "Görevin insan hizmetçinin yapabileceği basit bir iş olup olmadığı ve ortamda mümkünlüğü GM tarafından değerlendirilir."
+          ],
+          "reason": "Hareket ve eylem sınırları açıktır; serbest biçimli görev tanımı GM kararı gerektirir."
+        }
+      ],
+      "access": [],
+      "sources": [
+        {
+          "source_id": "unseen_servant_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": null,
+          "url": null,
+          "source_version": "Awaiting a user-provided PHB 2014/XGE 2017 PDF, private PDF indexing, manual printed-page inspection and research attest-primary; not attested.",
+          "verified": false,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_unseen_servant_translation",
+          "book": "Kanguen 5eTürkçe 1.44.0",
+          "page": 284,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+          "source_version": "5eTürkçe 1.44.0; source blob 770575ed2a44c7d1330b597459cb7b3fb348833b",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+        },
+        {
+          "source_id": "unseen_servant_official_errata_pdf",
+          "book": "Player's Handbook (2014) — official errata PDF",
+          "page": null,
+          "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf",
+          "source_version": "Version 3.0 (2021); official Wizards PDF; Git blob SHA dcaee44cf0c9453faf532dc1741659c9100d0ca4",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": "dcaee44cf0c9453faf532dc1741659c9100d0ca4"
+        },
+        {
+          "source_id": "unseen_servant_official_errata_web",
+          "book": "Player's Handbook (2014) — consolidated official errata page",
+          "page": null,
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/players-handbook-2014",
+          "source_version": "Posted April 30, 2025; 2014 PHB corrections applied to current digital text; official D&D Beyond page; Git blob SHA 48f1e094abeaa4d733eb54f14af08441c44820ac",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": "48f1e094abeaa4d733eb54f14af08441c44820ac"
+        },
+        {
+          "source_id": "unseen_servant_sage_advice_current",
+          "book": "Sage Advice Compendium — current official page",
+          "page": null,
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/sage-advice-compendium",
+          "source_version": "Current official Sage Advice Compendium page; posted April 30, 2025; official D&D Beyond page; Git blob SHA b85ba5ff5bdd1843d23ba7da670b2c08c7ea1f11",
+          "verified": true,
+          "role": "rules_clarification",
+          "blob_sha": "b85ba5ff5bdd1843d23ba7da670b2c08c7ea1f11"
+        },
+        {
+          "source_id": "unseen_servant_sage_advice_v27",
+          "book": "Sage Advice Compendium v2.7",
+          "page": null,
+          "url": "https://media.wizards.com/2020/dnd/downloads/SA-Compendium.pdf",
+          "source_version": "Sage Advice Compendium v2.7 (2020; personal-use PDF); official Wizards PDF; Git blob SHA 0d776510ce651a0c70e887f897dfe6dd48df163a",
+          "verified": true,
+          "role": "rules_clarification",
+          "blob_sha": "0d776510ce651a0c70e887f897dfe6dd48df163a"
+        }
+      ],
+      "status": "needs_review",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "not_applicable",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "unknown",
+            "status": "unknown",
+            "notes": "verified"
+          },
+          "text": "20 alanlı kanıt haritası. PHB/XGE birincil PDF attestation henüz beklemede; Kanguen translation blob SHA pinned. Resmî errata kaynakları apply-authority-audit tarafından hash-pinned olarak eklenecektir.",
+          "field": null,
+          "source_ids": [
+            "unseen_servant_primary_rule",
+            "kanguen_unseen_servant_translation"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "spell_batch_builder.py prepare/finalize zinciri kullanılır; canonical access yalnız inventory.source_class_list_ids doğrudan sınıf listelerinden yeniden oluşturulur. Subclass/race/feat/expanded-list/feature erişimleri hariçtir.",
+          "field": "access",
+          "source_ids": []
+        },
+        {
+          "kind": "research_note",
+          "text": "Birincil 2014 kitap sayfası kullanıcıya ait PDF üzerinden henüz yerel indekslenip manuel incelenmedi. Primary rule source intentionally verified=false; printed page/blob SHA attestation remains blocked pending PHB 2014/XGE 2017 PDF input.",
+          "field": "sources",
+          "source_ids": [
+            "unseen_servant_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Official Version 3.0 (2021) errata PDF was fetched and SHA-pinned. Exact spell-name search result: entry_heading_candidate; PDF page(s): [5]; current D&D Beyond consolidated-page mentions: 1; Sage Advice current/legacy mentions: 2. These are evidence-search results, not a machine-applied errata interpretation. A no-hit is not proof that general rules, later printings, or non-name-specific corrections do not affect the spell. Human review of the relevant pages and related general rules is still required.",
+          "field": "sources",
+          "source_ids": [
+            "unseen_servant_official_errata_pdf",
+            "unseen_servant_official_errata_web",
+            "unseen_servant_sage_advice_current",
+            "unseen_servant_sage_advice_v27"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Official Sage Advice Compendium name match found. Inspect the referenced official ruling in context; this is a rules clarification candidate, not an automatic rewrite of the spell's primary text.",
+          "field": "sources",
+          "source_ids": [
+            "unseen_servant_sage_advice_current",
+            "unseen_servant_sage_advice_v27"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Typed effect unseen_servant_bonus_action_commands composed with recipe object_manipulation from explicitly supplied parameters. Source references: unseen_servant_primary_rule. Composer generated only fixed trigger/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
+          "field": "effects",
+          "source_ids": [
+            "unseen_servant_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Typed effect unseen_servant_summon composed with recipe summon from explicitly supplied parameters. Source references: unseen_servant_primary_rule. Composer generated only fixed trigger/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
+          "field": "effects",
+          "source_ids": [
+            "unseen_servant_primary_rule"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "witch_bolt",
+      "name_tr": "Cadı Oku",
+      "name_original": "Witch Bolt",
+      "level": 1,
+      "school": "evocation",
+      "casting_time": {
+        "kind": "action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "point",
+        "distance": 30,
+        "unit": "feet",
+        "shape": null,
+        "area_size": null,
+        "special_text": null
+      },
+      "components": {
+        "verbal": true,
+        "somatic": true,
+        "material": true
+      },
+      "material": {
+        "required": true,
+        "description_tr": "Yıldırım çarpmış bir ağaçtan alınmış küçük bir dal.",
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "timed",
+        "amount": 1,
+        "unit": "minute",
+        "ends_when": [
+          "1 dakika veya concentration sona erdiğinde.",
+          "Hedef 30 fit menzilin dışına çıktığında.",
+          "Hedef caster'a karşı total cover kazandığında.",
+          "Caster sonraki turunda eylemini başka bir şey için kullandığında."
+        ],
+        "special_text": null
+      },
+      "concentration": true,
+      "ritual": false,
+      "description": "Menzildeki bir yaratığa menzilli büyü saldırısı yaparak mavi enerji ışınıyla aranda sürekli elektrik yayı oluşturursun. İsabette hedef 1d12 lightning hasarı alır. Sonraki turlarında eylem kullanarak hedefe otomatik 1d12 lightning hasarı daha verebilirsin. Eylemini başka bir şey için kullanırsan, hedef menzil dışına çıkarsa veya sana karşı total cover kazanırsa büyü biter.",
+      "higher_levels": "2. seviye veya daha yüksek bir büyü yuvasıyla kullanıldığında yalnızca ilk isabet hasarı, 1. seviyenin üzerindeki her yuva seviyesi için 1d12 artar; sonraki turlardaki otomatik hasar artmaz.",
+      "effects": [
+        {
+          "effect_id": "witch_bolt_ranged_attack",
+          "kind": "attack",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyü etkisi kaydedildiğinde tetiklenir."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "selected_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 30,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Menzilde görülebilen tek yaratık."
+          },
+          "trigger_text": null,
+          "attack": {
+            "type": "ranged_spell_attack",
+            "range": 30,
+            "range_unit": "feet",
+            "uses_spell_attack_modifier": true,
+            "ability_override": null,
+            "attacks_per_cast": 1
+          }
+        },
+        {
+          "effect_id": "witch_bolt_initial_lightning_damage",
+          "kind": "damage",
+          "trigger": {
+            "event_type": "attack_resolved",
+            "actor_role": "attacker",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": "hit",
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": "witch_bolt_ranged_attack",
+            "expires_on": null,
+            "consume_on_trigger": true,
+            "display_text": "İlk menzilli büyü saldırısı isabet ettiğinde."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "original_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 30,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "İlk saldırının hedefi."
+          },
+          "trigger_text": null,
+          "damage": {
+            "dice": "1d12",
+            "type": "lightning",
+            "per_slot_level": {
+              "dice": "1d12",
+              "type": "lightning"
+            },
+            "per_character_level": [],
+            "on_hit": null
+          },
+          "details": {
+            "initial_damage_only_scales_with_slot": true
+          }
+        },
+        {
+          "effect_id": "witch_bolt_repeat_lightning_damage",
+          "kind": "damage",
+          "trigger": {
+            "event_type": "turn_started",
+            "actor_role": "caster",
+            "activation": "optional",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": "witch_bolt_initial_lightning_damage",
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Caster sonraki turunda eylem kullanarak yayı sürdürdüğünde."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "original_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "point",
+              "distance": 30,
+              "unit": "feet",
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "İlk isabetten sonra bağlı hedef."
+          },
+          "trigger_text": null,
+          "damage": {
+            "dice": "1d12",
+            "type": "lightning",
+            "per_slot_level": null,
+            "per_character_level": [],
+            "on_hit": null
+          },
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "minute",
+            "ends_when": [
+              "Concentration sona erdiğinde.",
+              "Hedef menzil dışına çıktığında.",
+              "Hedef caster'a karşı total cover kazandığında.",
+              "Caster eylemini başka bir şey için kullandığında."
+            ],
+            "special_text": null
+          },
+          "details": {
+            "requires_caster_action_each_turn": true,
+            "automatic_damage_no_attack_roll": true,
+            "repeat_damage_does_not_scale_with_slot": true
+          }
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "witch_bolt_ranged_attack",
+          "tier": "B",
+          "automated_steps": [
+            "Menzil ve cover koşullarını doğrula.",
+            "Menzilli büyü saldırısı at ve hedef AC'siyle karşılaştır."
+          ],
+          "required_inputs": [
+            "spell_attack_modifier",
+            "target_ac",
+            "target_visible",
+            "target_within_30_feet",
+            "target_total_cover"
+          ],
+          "manual_steps": [],
+          "reason": "Açık oyun kuralı, belirtilen girdilerle deterministik olarak çözülebilir."
+        },
+        {
+          "effect_id": "witch_bolt_initial_lightning_damage",
+          "tier": "B",
+          "automated_steps": [
+            "İlk saldırı isabet ederse 1d12 + (yuva seviyesi − 1)d12 lightning hasarı uygula ve bağı kur."
+          ],
+          "required_inputs": [
+            "attack_hit",
+            "spell_slot_level"
+          ],
+          "manual_steps": [],
+          "reason": "Açık oyun kuralı, belirtilen girdilerle deterministik olarak çözülebilir."
+        },
+        {
+          "effect_id": "witch_bolt_repeat_lightning_damage",
+          "tier": "B",
+          "automated_steps": [
+            "Caster sonraki turunda eylemini bu etkiye ayırdığında otomatik 1d12 lightning hasarı uygula.",
+            "Hedefin menzil içinde ve total cover olmadan kaldığını denetle; aksi halde büyüyü bitir.",
+            "Caster eylemini başka bir şeye harcarsa büyüyü sona erdir."
+          ],
+          "required_inputs": [
+            "caster_action_choice",
+            "target_distance",
+            "target_total_cover",
+            "concentration_state",
+            "caster_turn"
+          ],
+          "manual_steps": [],
+          "reason": "Açık oyun kuralı, belirtilen girdilerle deterministik olarak çözülebilir."
+        }
+      ],
+      "access": [],
+      "sources": [
+        {
+          "source_id": "witch_bolt_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": null,
+          "url": null,
+          "source_version": "Awaiting a user-provided PHB 2014/XGE 2017 PDF, private PDF indexing, manual printed-page inspection and research attest-primary; not attested.",
+          "verified": false,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_witch_bolt_translation",
+          "book": "Kanguen 5eTürkçe 1.44.0",
+          "page": 289,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+          "source_version": "5eTürkçe 1.44.0; source blob 770575ed2a44c7d1330b597459cb7b3fb348833b",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+        },
+        {
+          "source_id": "witch_bolt_official_errata_pdf",
+          "book": "Player's Handbook (2014) — official errata PDF",
+          "page": null,
+          "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf",
+          "source_version": "Version 3.0 (2021); official Wizards PDF; Git blob SHA dcaee44cf0c9453faf532dc1741659c9100d0ca4",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": "dcaee44cf0c9453faf532dc1741659c9100d0ca4"
+        },
+        {
+          "source_id": "witch_bolt_official_errata_web",
+          "book": "Player's Handbook (2014) — consolidated official errata page",
+          "page": null,
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/players-handbook-2014",
+          "source_version": "Posted April 30, 2025; 2014 PHB corrections applied to current digital text; official D&D Beyond page; Git blob SHA 48f1e094abeaa4d733eb54f14af08441c44820ac",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": "48f1e094abeaa4d733eb54f14af08441c44820ac"
+        }
+      ],
+      "status": "needs_review",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "verified",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "unknown",
+            "status": "unknown",
+            "notes": "verified"
+          },
+          "text": "20 alanlı kanıt haritası. PHB/XGE birincil PDF attestation henüz beklemede; Kanguen translation blob SHA pinned. Resmî errata kaynakları apply-authority-audit tarafından hash-pinned olarak eklenecektir.",
+          "field": null,
+          "source_ids": [
+            "witch_bolt_primary_rule",
+            "kanguen_witch_bolt_translation"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "spell_batch_builder.py prepare/finalize zinciri kullanılır; canonical access yalnız inventory.source_class_list_ids doğrudan sınıf listelerinden yeniden oluşturulur. Subclass/race/feat/expanded-list/feature erişimleri hariçtir.",
+          "field": "access",
+          "source_ids": []
+        },
+        {
+          "kind": "research_note",
+          "text": "PHB 2014 p.289: yalnız ilk isabet hasarı yuva seviyesiyle artar; sonraki otomatik 1d12 artmaz. PHB Errata Quick Build metninde Witch Bolt adını düzeltir; büyünün kendisini değiştirmez.",
+          "field": null,
+          "source_ids": [
+            "witch_bolt_primary_rule",
+            "kanguen_witch_bolt_translation",
+            "witch_bolt_official_errata_review"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Birincil 2014 kitap sayfası kullanıcıya ait PDF üzerinden henüz yerel indekslenip manuel incelenmedi. Primary rule source intentionally verified=false; printed page/blob SHA attestation remains blocked pending PHB 2014/XGE 2017 PDF input.",
+          "field": "sources",
+          "source_ids": [
+            "witch_bolt_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Official Version 3.0 (2021) errata PDF was fetched and SHA-pinned. Exact spell-name search result: name_mention_candidate; PDF page(s): [2]; current D&D Beyond consolidated-page mentions: 1; Sage Advice current/legacy mentions: 0. These are evidence-search results, not a machine-applied errata interpretation. A no-hit is not proof that general rules, later printings, or non-name-specific corrections do not affect the spell. Human review of the relevant pages and related general rules is still required.",
+          "field": "sources",
+          "source_ids": [
+            "witch_bolt_official_errata_pdf",
+            "witch_bolt_official_errata_web"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Typed effect witch_bolt_initial_lightning_damage composed with recipe direct_damage from explicitly supplied parameters. Source references: witch_bolt_primary_rule. Composer generated only fixed trigger/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
+          "field": "effects",
+          "source_ids": [
+            "witch_bolt_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Typed effect witch_bolt_ranged_attack composed with recipe attack_roll from explicitly supplied parameters. Source references: witch_bolt_primary_rule. Composer generated only fixed trigger/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
+          "field": "effects",
+          "source_ids": [
+            "witch_bolt_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Typed effect witch_bolt_repeat_lightning_damage composed with recipe direct_damage from explicitly supplied parameters. Source references: witch_bolt_primary_rule. Composer generated only fixed trigger/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
+          "field": "effects",
+          "source_ids": [
+            "witch_bolt_primary_rule"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wrathful_smite",
+      "name_tr": "Hiddetli Çarpma",
+      "name_original": "Wrathful Smite",
+      "level": 1,
+      "school": "evocation",
+      "casting_time": {
+        "kind": "bonus_action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "self",
+        "distance": null,
+        "unit": null,
+        "shape": null,
+        "area_size": null,
+        "special_text": "Self"
+      },
+      "components": {
+        "verbal": true,
+        "somatic": false,
+        "material": false
+      },
+      "material": {
+        "required": false,
+        "description_tr": null,
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "timed",
+        "amount": 1,
+        "unit": "minute",
+        "ends_when": [
+          "1 dakika veya concentration sona erdiğinde.",
+          "Hedef başarılı WIS kontrolü yaptığında."
+        ],
+        "special_text": null
+      },
+      "concentration": true,
+      "ritual": false,
+      "description": "Büyü süresince yaptığın sonraki yakın dövüş silahı saldırısı isabet ederse hedefe ek 1d6 psychic hasar verir. Hedef yaratık ise WIS kurtarışını başaramadığında senden korkar (Frightened). Hedef eylem kullanarak büyü kurtarış DC'sine karşı WIS yetenek kontrolü yapıp iradesini toparlayarak büyüyü bitirebilir.",
+      "higher_levels": null,
+      "effects": [
+        {
+          "effect_id": "wrathful_smite_psychic_damage",
+          "kind": "damage",
+          "trigger": {
+            "event_type": "attack_resolved",
+            "actor_role": "attacker",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": "hit",
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": true,
+            "display_text": "Yakın dövüş silahı saldırısı isabet ettiğinde."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "original_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "self",
+              "distance": null,
+              "unit": null,
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Sonraki yakın dövüş silahı saldırısının hedefi."
+          },
+          "trigger_text": null,
+          "damage": {
+            "dice": "1d6",
+            "type": "psychic",
+            "per_slot_level": null,
+            "per_character_level": [],
+            "on_hit": null
+          }
+        },
+        {
+          "effect_id": "wrathful_smite_frightened_condition",
+          "kind": "condition",
+          "trigger": {
+            "event_type": "saving_throw_resolved",
+            "actor_role": "target",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": "failure",
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": "wrathful_smite_psychic_damage",
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Hedef WIS kurtarışını başaramadığında."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "original_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "self",
+              "distance": null,
+              "unit": null,
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "İsabet edilen yaratık."
+          },
+          "trigger_text": null,
+          "save": {
+            "ability": "wisdom",
+            "success": "Başarıda Frightened uygulanmaz.",
+            "failure": "Başarısızlıkta caster'dan korkar (Frightened).",
+            "special_text": null
+          },
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "minute",
+            "ends_when": [
+              "Hedef özel WIS kontrolünü başarıyla yaptığında.",
+              "Concentration bittiğinde veya süre dolduğunda."
+            ],
+            "special_text": null
+          },
+          "details": {
+            "condition": "frightened",
+            "frightened_of": "caster"
+          }
+        },
+        {
+          "effect_id": "wrathful_smite_wisdom_check_escape",
+          "kind": "utility",
+          "trigger": {
+            "event_type": "ability_check_resolved",
+            "actor_role": "target",
+            "activation": "optional",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": "ability_check",
+              "use_count": null
+            },
+            "armed_by_effect_id": "wrathful_smite_frightened_condition",
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Hedef eylemle WIS yetenek kontrolü yaptığında."
+          },
+          "target": {
+            "entity_type": "creature",
+            "role": "original_target",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "self",
+              "distance": null,
+              "unit": null,
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Frightened hedef."
+          },
+          "trigger_text": null,
+          "details": {
+            "action_cost": "action",
+            "check": "wisdom_ability_check_not_saving_throw",
+            "dc": "caster_spell_save_dc",
+            "success_ends_spell": true,
+            "failure_keeps_frightened": true
+          }
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "wrathful_smite_psychic_damage",
+          "tier": "B",
+          "automated_steps": [
+            "İlk yakın dövüş silahı saldırısının isabetini doğrula.",
+            "Hedefe 1d6 psychic hasarı uygula."
+          ],
+          "required_inputs": [
+            "melee_weapon_attack",
+            "attack_hit",
+            "target_id"
+          ],
+          "manual_steps": [],
+          "reason": "Açık oyun kuralı, belirtilen girdilerle deterministik olarak çözülebilir."
+        },
+        {
+          "effect_id": "wrathful_smite_frightened_condition",
+          "tier": "B",
+          "automated_steps": [
+            "İsabet edilen hedef yaratık ise WIS kurtarışını çöz.",
+            "Başarısızlıkta caster'a karşı Frightened uygula."
+          ],
+          "required_inputs": [
+            "target_is_creature",
+            "target_wisdom_save_total",
+            "spell_save_dc",
+            "caster_id"
+          ],
+          "manual_steps": [],
+          "reason": "Açık oyun kuralı, belirtilen girdilerle deterministik olarak çözülebilir."
+        },
+        {
+          "effect_id": "wrathful_smite_wisdom_check_escape",
+          "tier": "B",
+          "automated_steps": [
+            "Frightened hedef eylem kullanarak WIS yetenek kontrolü yaparsa sonucu büyü kurtarış DC'siyle karşılaştır.",
+            "Başarıda büyüyü ve Frightened koşulunu bitir."
+          ],
+          "required_inputs": [
+            "target_action_available",
+            "target_wisdom_check_total",
+            "spell_save_dc"
+          ],
+          "manual_steps": [],
+          "reason": "Açık oyun kuralı, belirtilen girdilerle deterministik olarak çözülebilir."
+        }
+      ],
+      "access": [],
+      "sources": [
+        {
+          "source_id": "wrathful_smite_primary_rule",
+          "book": "Player's Handbook (2014)",
+          "page": null,
+          "url": null,
+          "source_version": "Awaiting a user-provided PHB 2014/XGE 2017 PDF, private PDF indexing, manual printed-page inspection and research attest-primary; not attested.",
+          "verified": false,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_wrathful_smite_translation",
+          "book": "Kanguen 5eTürkçe 1.44.0",
+          "page": 289,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-phb.json",
+          "source_version": "5eTürkçe 1.44.0; source blob 770575ed2a44c7d1330b597459cb7b3fb348833b",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "770575ed2a44c7d1330b597459cb7b3fb348833b"
+        },
+        {
+          "source_id": "wrathful_smite_official_errata_pdf",
+          "book": "Player's Handbook (2014) — official errata PDF",
+          "page": null,
+          "url": "https://media.wizards.com/2021/dnd/downloads/PH-Errata.pdf",
+          "source_version": "Version 3.0 (2021); official Wizards PDF; Git blob SHA dcaee44cf0c9453faf532dc1741659c9100d0ca4",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": "dcaee44cf0c9453faf532dc1741659c9100d0ca4"
+        },
+        {
+          "source_id": "wrathful_smite_official_errata_web",
+          "book": "Player's Handbook (2014) — consolidated official errata page",
+          "page": null,
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/players-handbook-2014",
+          "source_version": "Posted April 30, 2025; 2014 PHB corrections applied to current digital text; official D&D Beyond page; Git blob SHA 48f1e094abeaa4d733eb54f14af08441c44820ac",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": "48f1e094abeaa4d733eb54f14af08441c44820ac"
+        },
+        {
+          "source_id": "wrathful_smite_sage_advice_v27",
+          "book": "Sage Advice Compendium v2.7",
+          "page": null,
+          "url": "https://media.wizards.com/2020/dnd/downloads/SA-Compendium.pdf",
+          "source_version": "Sage Advice Compendium v2.7 (2020; personal-use PDF); official Wizards PDF; Git blob SHA 0d776510ce651a0c70e887f897dfe6dd48df163a",
+          "verified": true,
+          "role": "rules_clarification",
+          "blob_sha": "0d776510ce651a0c70e887f897dfe6dd48df163a"
+        }
+      ],
+      "status": "needs_review",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "not_applicable",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "unknown",
+            "status": "unknown",
+            "notes": "verified"
+          },
+          "text": "20 alanlı kanıt haritası. PHB/XGE birincil PDF attestation henüz beklemede; Kanguen translation blob SHA pinned. Resmî errata kaynakları apply-authority-audit tarafından hash-pinned olarak eklenecektir.",
+          "field": null,
+          "source_ids": [
+            "wrathful_smite_primary_rule",
+            "kanguen_wrathful_smite_translation"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "spell_batch_builder.py prepare/finalize zinciri kullanılır; canonical access yalnız inventory.source_class_list_ids doğrudan sınıf listelerinden yeniden oluşturulur. Subclass/race/feat/expanded-list/feature erişimleri hariçtir.",
+          "field": "access",
+          "source_ids": []
+        },
+        {
+          "kind": "research_note",
+          "text": "Kurtulma yolu WIS saving throw değil, eylemle yapılan WIS ability check'tir; ayrı event_type olarak modellenmiştir.",
+          "field": null,
+          "source_ids": [
+            "wrathful_smite_primary_rule",
+            "kanguen_wrathful_smite_translation",
+            "wrathful_smite_official_errata_review"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Birincil 2014 kitap sayfası kullanıcıya ait PDF üzerinden henüz yerel indekslenip manuel incelenmedi. Primary rule source intentionally verified=false; printed page/blob SHA attestation remains blocked pending PHB 2014/XGE 2017 PDF input.",
+          "field": "sources",
+          "source_ids": [
+            "wrathful_smite_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Official Version 3.0 (2021) errata PDF was fetched and SHA-pinned. Exact spell-name search result: no_direct_name_match; PDF page(s): no direct-name match; current D&D Beyond consolidated-page mentions: 0; Sage Advice current/legacy mentions: 1. These are evidence-search results, not a machine-applied errata interpretation. A no-hit is not proof that general rules, later printings, or non-name-specific corrections do not affect the spell. Human review of the relevant pages and related general rules is still required.",
+          "field": "sources",
+          "source_ids": [
+            "wrathful_smite_official_errata_pdf",
+            "wrathful_smite_official_errata_web",
+            "wrathful_smite_sage_advice_v27"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Official Sage Advice Compendium name match found. Inspect the referenced official ruling in context; this is a rules clarification candidate, not an automatic rewrite of the spell's primary text.",
+          "field": "sources",
+          "source_ids": [
+            "wrathful_smite_sage_advice_v27"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Typed effect wrathful_smite_frightened_condition composed with recipe save_condition from explicitly supplied parameters. Source references: wrathful_smite_primary_rule. Composer generated only fixed trigger/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
+          "field": "effects",
+          "source_ids": [
+            "wrathful_smite_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Typed effect wrathful_smite_psychic_damage composed with recipe direct_damage from explicitly supplied parameters. Source references: wrathful_smite_primary_rule. Composer generated only fixed trigger/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
+          "field": "effects",
+          "source_ids": [
+            "wrathful_smite_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Typed effect wrathful_smite_wisdom_check_escape composed with recipe utility from explicitly supplied parameters. Source references: wrathful_smite_primary_rule. Composer generated only fixed trigger/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
+          "field": "effects",
+          "source_ids": [
+            "wrathful_smite_primary_rule"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "zephyr_strike",
+      "name_tr": "Meltem Darbesi",
+      "name_original": "Zephyr Strike",
+      "level": 1,
+      "school": "transmutation",
+      "casting_time": {
+        "kind": "bonus_action",
+        "amount": 1,
+        "unit": null,
+        "trigger": null,
+        "special_text": null
+      },
+      "range": {
+        "kind": "self",
+        "distance": null,
+        "unit": null,
+        "shape": null,
+        "area_size": null,
+        "special_text": "Self"
+      },
+      "components": {
+        "verbal": true,
+        "somatic": false,
+        "material": false
+      },
+      "material": {
+        "required": false,
+        "description_tr": null,
+        "cost_gp": null,
+        "consumed": false
+      },
+      "duration": {
+        "kind": "timed",
+        "amount": 1,
+        "unit": "minute",
+        "ends_when": [
+          "1 dakika veya concentration sona erdiğinde."
+        ],
+        "special_text": null
+      },
+      "concentration": true,
+      "ritual": false,
+      "description": "Süre boyunca hareketin fırsat saldırılarını tetiklemez. Büyü bitmeden önce bir kez kendi turunda bir silah saldırısına avantaj verebilirsin; isabet ederse saldırı +1d8 force hasarı verir. İsabet edip etmemesinden bağımsız olarak o turun sonuna kadar yürüme hızın 30 fit artar.",
+      "higher_levels": null,
+      "effects": [
+        {
+          "effect_id": "zephyr_strike_no_opportunity_attacks",
+          "kind": "immunity",
+          "trigger": {
+            "event_type": "spell_cast",
+            "actor_role": "caster",
+            "activation": "automatic",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": false,
+            "display_text": "Büyü etkisi kaydedildiğinde tetiklenir."
+          },
+          "target": {
+            "entity_type": "self",
+            "role": "caster",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "self",
+              "distance": null,
+              "unit": null,
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Büyüyü yapan."
+          },
+          "trigger_text": null,
+          "duration": {
+            "kind": "timed",
+            "amount": 1,
+            "unit": "minute",
+            "ends_when": [
+              "1 dakika veya concentration sona erdiğinde."
+            ],
+            "special_text": null
+          },
+          "details": {
+            "prevents_opportunity_attacks_triggered_by_caster_movement": true
+          }
+        },
+        {
+          "effect_id": "zephyr_strike_empowered_weapon_attack",
+          "kind": "advantage",
+          "trigger": {
+            "event_type": "effect_applied",
+            "actor_role": "caster",
+            "activation": "optional",
+            "conditions": {
+              "attack_outcome": null,
+              "saving_throw_outcome": null,
+              "movement": null,
+              "area": null,
+              "resource": null,
+              "check_kind": null,
+              "use_count": null
+            },
+            "armed_by_effect_id": null,
+            "expires_on": null,
+            "consume_on_trigger": true,
+            "display_text": "Caster büyü sona ermeden önce kendi turunda bir silah saldırısını güçlendirmeyi seçtiğinde, saldırı atılmadan önce avantaj ve ilgili etkiler uygulanır."
+          },
+          "target": {
+            "entity_type": "self",
+            "role": "caster",
+            "count": {
+              "minimum": 1,
+              "maximum": 1,
+              "unit": "creatures"
+            },
+            "range": {
+              "kind": "self",
+              "distance": null,
+              "unit": null,
+              "shape": null,
+              "area_size": null,
+              "special_text": null
+            },
+            "area": null,
+            "display_text": "Caster'ın seçtiği tek silah saldırısı."
+          },
+          "trigger_text": null,
+          "attack": {
+            "type": "special",
+            "range": null,
+            "range_unit": null,
+            "uses_spell_attack_modifier": true,
+            "ability_override": null,
+            "attacks_per_cast": 1
+          },
+          "damage": {
+            "dice": "1d8",
+            "type": "force",
+            "per_slot_level": null,
+            "per_character_level": [],
+            "on_hit": null
+          },
+          "movement": {
+            "distance": 30,
+            "unit": "feet",
+            "direction": "increase",
+            "movement_type": "voluntary",
+            "opportunity_attacks": null
+          },
+          "details": {
+            "once_before_spell_ends": true,
+            "grants_advantage_on_one_weapon_attack_roll": true,
+            "extra_force_damage_on_hit_only": true,
+            "walking_speed_increases_whether_attack_hits_or_misses": true,
+            "speed_bonus_duration": "until_end_of_turn"
+          }
+        }
+      ],
+      "automation": [
+        {
+          "effect_id": "zephyr_strike_no_opportunity_attacks",
+          "tier": "A",
+          "automated_steps": [
+            "Büyü sürdüğü müddetçe caster'ın hareketinden doğan fırsat saldırısı tetiklerini engelle."
+          ],
+          "required_inputs": [
+            "concentration_state",
+            "elapsed_duration",
+            "caster_movement_events"
+          ],
+          "manual_steps": [],
+          "reason": "Açık oyun kuralı, belirtilen girdilerle deterministik olarak çözülebilir."
+        },
+        {
+          "effect_id": "zephyr_strike_empowered_weapon_attack",
+          "tier": "B",
+          "automated_steps": [
+            "Büyü bitmeden önce bir silah saldırısı için kullanım hakkını tüket ve saldırı zarına advantage uygula.",
+            "İsabet ederse saldırıya 1d8 force hasarı ekle.",
+            "İsabet/ıskalama fark etmeksizin yürüme hızına turun sonuna kadar +30 fit uygula."
+          ],
+          "required_inputs": [
+            "weapon_attack_event",
+            "chosen_use",
+            "attack_hit",
+            "walking_speed",
+            "caster_turn_end"
+          ],
+          "manual_steps": [],
+          "reason": "Açık oyun kuralı, belirtilen girdilerle deterministik olarak çözülebilir."
+        }
+      ],
+      "access": [],
+      "sources": [
+        {
+          "source_id": "zephyr_strike_primary_rule",
+          "book": "Xanathar's Guide to Everything (2017)",
+          "page": null,
+          "url": null,
+          "source_version": "Awaiting a user-provided PHB 2014/XGE 2017 PDF, private PDF indexing, manual printed-page inspection and research attest-primary; not attested.",
+          "verified": false,
+          "role": "primary_rule",
+          "blob_sha": null
+        },
+        {
+          "source_id": "kanguen_zephyr_strike_translation",
+          "book": "Kanguen 5eTürkçe 1.44.0",
+          "page": 171,
+          "url": "https://raw.githubusercontent.com/kanguen/kanguen.github.io/master/data/spells/spells-xge.json",
+          "source_version": "5eTürkçe 1.44.0; source blob 4e941ed1697a619e0cb3f84ca7eebca2c4296190",
+          "verified": true,
+          "role": "translation_reference",
+          "blob_sha": "4e941ed1697a619e0cb3f84ca7eebca2c4296190"
+        },
+        {
+          "source_id": "zephyr_strike_official_errata_pdf",
+          "book": "Xanathar's Guide to Everything (2017) — official errata PDF",
+          "page": null,
+          "url": "https://media.wizards.com/2020/dnd/downloads/XGtE-Errata.pdf",
+          "source_version": "Version 1.0 (2020); official Wizards PDF; Git blob SHA 6790eee91e579b9ddd274356ce2001e98ccaaa5a",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": "6790eee91e579b9ddd274356ce2001e98ccaaa5a"
+        },
+        {
+          "source_id": "zephyr_strike_official_errata_web",
+          "book": "Xanathar's Guide to Everything (2017) — consolidated official errata page",
+          "page": null,
+          "url": "https://www.dndbeyond.com/sources/dnd/sae/xanathars-guide-to-everything",
+          "source_version": "Posted April 30, 2025; XGE corrections applied to current digital text; official D&D Beyond page; Git blob SHA 4974dc5704ec4b940f069dcee58db6adee591d4d",
+          "verified": true,
+          "role": "errata",
+          "blob_sha": "4974dc5704ec4b940f069dcee58db6adee591d4d"
+        }
+      ],
+      "status": "needs_review",
+      "notes": [
+        {
+          "kind": "field_status_map",
+          "values": {
+            "id": "normalized",
+            "name_tr": "normalized",
+            "name_original": "verified",
+            "level": "verified",
+            "school": "verified",
+            "casting_time": "verified",
+            "range": "verified",
+            "components": "verified",
+            "material": "verified",
+            "duration": "verified",
+            "concentration": "verified",
+            "ritual": "verified",
+            "description": "verified",
+            "higher_levels": "not_applicable",
+            "access": "verified",
+            "effects": "verified",
+            "automation": "verified",
+            "sources": "unknown",
+            "status": "unknown",
+            "notes": "verified"
+          },
+          "text": "20 alanlı kanıt haritası. PHB/XGE birincil PDF attestation henüz beklemede; Kanguen translation blob SHA pinned. Resmî errata kaynakları apply-authority-audit tarafından hash-pinned olarak eklenecektir.",
+          "field": null,
+          "source_ids": [
+            "zephyr_strike_primary_rule",
+            "kanguen_zephyr_strike_translation"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "spell_batch_builder.py prepare/finalize zinciri kullanılır; canonical access yalnız inventory.source_class_list_ids doğrudan sınıf listelerinden yeniden oluşturulur. Subclass/race/feat/expanded-list/feature erişimleri hariçtir.",
+          "field": "access",
+          "source_ids": []
+        },
+        {
+          "kind": "research_note",
+          "text": "XGE 2017 p.171 nihai basım metni esas alındı. 2017 UA Starter Spells taslağında +1d8 force hasarı yoktur; UA metni dışarıda tutulmuştur. XGE Errata v1.0 (2020) Zephyr Strike için düzeltme içermez.",
+          "field": null,
+          "source_ids": [
+            "zephyr_strike_primary_rule",
+            "kanguen_zephyr_strike_translation",
+            "zephyr_strike_official_errata_review"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Birincil 2014 kitap sayfası kullanıcıya ait PDF üzerinden henüz yerel indekslenip manuel incelenmedi. Primary rule source intentionally verified=false; printed page/blob SHA attestation remains blocked pending PHB 2014/XGE 2017 PDF input.",
+          "field": "sources",
+          "source_ids": [
+            "zephyr_strike_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Official Version 1.0 (2020) errata PDF was fetched and SHA-pinned. Exact spell-name search result: no_direct_name_match; PDF page(s): no direct-name match; current D&D Beyond consolidated-page mentions: 0; Sage Advice current/legacy mentions: 0. These are evidence-search results, not a machine-applied errata interpretation. A no-hit is not proof that general rules, later printings, or non-name-specific corrections do not affect the spell. Human review of the relevant pages and related general rules is still required.",
+          "field": "sources",
+          "source_ids": [
+            "zephyr_strike_official_errata_pdf",
+            "zephyr_strike_official_errata_web"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Typed effect zephyr_strike_empowered_weapon_attack composed with recipe advantage_attack_once from explicitly supplied parameters. Source references: zephyr_strike_primary_rule. Composer generated only fixed trigger/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
+          "field": "effects",
+          "source_ids": [
+            "zephyr_strike_primary_rule"
+          ]
+        },
+        {
+          "kind": "research_note",
+          "text": "Typed effect zephyr_strike_no_opportunity_attacks composed with recipe immunity from explicitly supplied parameters. Source references: zephyr_strike_primary_rule. Composer generated only fixed trigger/target boilerplate; all mechanical values were author-supplied. Human source and semantic review remains mandatory.",
+          "field": "effects",
+          "source_ids": [
+            "zephyr_strike_primary_rule"
+          ]
+        }
+      ]
+    }
+  ]
+}

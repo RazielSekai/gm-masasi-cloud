@@ -1,0 +1,28 @@
+{
+  "ruleset": "D&D 5e (2014)",
+  "schema_version": "1.2.0",
+  "batch_id": "research-authority-test",
+  "record_count": 4,
+  "spells": [
+    {
+      "id": "find_familiar",
+      "name_original": "Find Familiar",
+      "status": "verified"
+    },
+    {
+      "id": "magic_missile",
+      "name_original": "Magic Missile",
+      "status": "verified"
+    },
+    {
+      "id": "healing_spirit",
+      "name_original": "Healing Spirit",
+      "status": "verified"
+    },
+    {
+      "id": "booming_blade",
+      "name_original": "Booming Blade",
+      "status": "verified"
+    }
+  ]
+}

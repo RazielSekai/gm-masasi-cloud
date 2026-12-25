@@ -1,0 +1,4 @@
+# Downloaded Kanguen raw files are local, hash-pinned work inputs.
+# Keep the cache directory but do not commit the downloaded JSON payloads.
+*
+!.gitignore
