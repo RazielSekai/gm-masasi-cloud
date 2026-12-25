@@ -9,7 +9,7 @@ const source = await readFile(path.join(here, "handler.ts"), "utf8");
 
 test("Anlatı Yönetmeni V1 yalnızca oyuncuya dönük anlatıcı çağrısına bağlanır", () => {
   assert.match(source, /const NARRATIVE_DIRECTOR_V1_INSTRUCTION = `ANLATI YÖNETMENİ V1/);
-  assert.match(source, /const PLAYER_NARRATOR_SYSTEM_INSTRUCTION = `\$\{SYSTEM_INSTRUCTION\}[\s\S]*?\$\{NARRATIVE_DIRECTOR_V1_INSTRUCTION\}`;/);
+  assert.match(source, /const PLAYER_NARRATOR_SYSTEM_INSTRUCTION = `\$\{SYSTEM_INSTRUCTION\}[\s\S]*?\$\{NARRATIVE_DIRECTOR_V1_INSTRUCTION\}[\s\S]*?\$\{DND_5E_ROLL_REQUEST_INSTRUCTION\}`;/);
   assert.match(source, /callInteraction\(model, geminiKey, history, \{\s*tools: activeTools,\s*systemInstruction: PLAYER_NARRATOR_SYSTEM_INSTRUCTION,\s*\}\)/);
   assert.match(source, /sahnenin işlevini ve oyuncu hamleleri arasındaki neden-sonuç ilişkisini/i);
   assert.match(source, /Çözülmemiş seçimleri oyuncuya bırak/i);
