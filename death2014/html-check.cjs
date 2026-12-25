@@ -2,13 +2,21 @@
 const fs = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
-const html = fs.readFileSync('s02/GM_Masasi_A16_35_0_S02.html', 'utf8');
+const html = fs.readFileSync('s02/GM_Masasi_A16_35_1_S02.html', 'utf8');
 const source = fs.readFileSync('death2014/html-integration.js', 'utf8').trimEnd();
-assert.equal(html.split(source).length - 1, 1, 'HTML must contain the exact integration source once');
-const marker = '  async function rpc(name,args,options={}){';
-assert.ok(html.indexOf(source) < html.indexOf(marker), 'integration must share the application scope');
-// Compile inline scripts without executing the application or contacting Supabase.
+
+// Compile the staged integration source without executing it or contacting Supabase.
+new vm.Script(source, { filename: 'death2014/html-integration.js' });
+assert.match(html, /async function s02Call\(name,args\)/, 'A16.35.1 must expose its authenticated S-02 RPC helper');
+assert.match(html, /async function loadSnapshot\(forceRender=false\)/, 'A16.35.1 must expose the snapshot refresh contract');
+assert.match(html, /function getPublicRoomState\(/, 'A16.35.1 must expose authoritative public room state');
+assert.match(source, /s02Call\(name,\s*\{\s*p_code:\s*session\.code/);
+assert.match(source, /death2014_turn_result/);
+assert.match(source, /s02_authorize/);
+assert.match(source, /s02_roll_v2/);
+
+// Compile inline scripts from the canonical A16.35.1 UI without executing application code.
 for (const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
   if (!/\bsrc\s*=/.test(match[1]) && match[2].trim()) new vm.Script(match[2]);
 }
-console.log('HTML integration source and inline scripts verified.');
+console.log('Death 2014 adapter source and A16.35.1 host contracts verified. UI injection remains a separate integration step.');
