@@ -725,12 +725,13 @@ export async function applyGmUpdateV4(args, options) {
     }
   }
 
-  const batch = await callRpc(fetcher, supabaseUrl, apiKey, authHeader, "dnd_get_gm_inventory_delta_v4", {
+  // Story-only narrator write: create an isolated narrative lease. It must not
+  // supersede, consume, or advance the regular GM inventory event cursor.
+  const batch = await callRpc(fetcher, supabaseUrl, apiKey, authHeader, "dnd_get_gm_narrative_batch_v4", {
     p_room_code: roomCode,
     p_gm_key: gmKey,
-    p_force_snapshot: false,
   }, timeoutMs);
-  if (!isObject(batch) || !UUID_RE.test(String(batch.batch_id || "")) || !Number.isSafeInteger(Number(batch.through_seq)) || Number(batch.through_seq) < 0) fail("v4_write_inventory_batch_invalid");
+  if (!isObject(batch) || batch.batch_kind !== "narrative" || !UUID_RE.test(String(batch.batch_id || "")) || !Number.isSafeInteger(Number(batch.through_seq)) || Number(batch.through_seq) < 0) fail("v4_write_narrative_batch_invalid");
   const requestId = uuid();
   if (!UUID_V4_RE.test(requestId)) fail("v4_write_request_id_invalid_uuidv4");
   const shadow = buildMemoryShadow(before, after, submission.narrative, turnNo);
@@ -757,6 +758,7 @@ export async function applyGmUpdateV4(args, options) {
     protocol: "GM_UPDATE_V4",
     schema_version: 1,
     request_id: requestId,
+    inventory_mode: "narrative_only",
     inventory_batch_id: batch.batch_id,
     turn: turnNo,
     base_revision: baseRevision,
