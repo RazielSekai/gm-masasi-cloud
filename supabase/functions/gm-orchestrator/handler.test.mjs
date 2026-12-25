@@ -545,9 +545,18 @@ test("reports the actual Gemini HTTP status without exposing the provider error 
   assert.equal(JSON.stringify(body).includes(geminiKey), false);
 });
 
-test("rejects unlisted user and missing credentials", async () => {
-  const { handler } = setup({ env: { GM_NARRATOR_TEST_USER_IDS: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" } });
-  assert.equal((await handler(req())).status, 403);
+test("uses room-scoped GM authorization rather than a global user allowlist and rejects missing credentials", async () => {
+  const { handler, calls } = setup({
+    env: { GM_NARRATOR_TEST_USER_IDS: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" },
+    interactionsReplies: [{
+      status: "completed",
+      steps: [{ type: "model_output", content: [{ type: "text", text: "Oda GM anahtarıyla yetkilendirildi." }] }],
+    }],
+  });
+  const result = await handler(req());
+  assert.equal(result.status, 200);
+  assert.ok(calls.some(call => call.url.includes("/functions/v1/gm-context")));
+  assert.ok(calls.some(call => call.url.includes("/rpc/dnd_get_gm_player_roster_v1")));
   const missing = setup({ env: { GEMINI_API_KEY: "" } });
   assert.equal((await missing.handler(req())).status, 503);
 });
