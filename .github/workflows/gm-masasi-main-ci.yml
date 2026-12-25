@@ -65,6 +65,8 @@ jobs:
         working-directory: gm_scene
         run: node gm_scene_tests.js
 
+      - name: Install spell research schema validation requirements
+        run: python -m pip install -r SPELLS/tests/requirements-validation.txt
       - name: Spell research and source tooling tests
         run: |
           python SPELLS/tools/test_spell_batch_builder.py
