@@ -100,6 +100,20 @@ Bu mesafeler tek başına güvenli birleştirme kararı değildir. Özellikle 10
 
 Bu nedenle iki gün önce görülen Gemini başarısı, izole test altyapısındaki gerçek bir ilerlemeydi; fakat mevcut ana istemci + veri taşıyan Supabase projesine uçtan uca entegrasyon olarak henüz tamamlanmış değil.
 
+## 3.1 Kanonik Gemini entegrasyon zinciri
+
+Commit karşılaştırmalarıyla doğrulanan dal ilişkisi:
+
+- `test/gemini-engine-e2e-contract-20261222` → `feature/npc-personality-engine-v1`: 61 commit ilerleme, geride commit yok.
+- `feature/npc-personality-engine-v1` → `feature/gm-v4-npc-personality-integrated-20261224`: 16 commit ilerleme, geride commit yok. Bu 16 commit V4 adaptörü, NPC kişilik kabul testleri, Anlatı Yönetmeni sözleşme testi ve ilgili migration'ları ekliyor.
+- `feature/gm-v4-npc-personality-integrated-20261224` → `feature/efe-player-npc-test-existing-ui-20261224`: 22 commit ilerleme, geride commit yok. Bu son katman Efe için test sunucusu, mevcut HTML'e test adaptörü ve localhost/test-only player bridge ekliyor.
+
+Bu nedenle önerilen kaynak zinciri **#25 → #27**. PR #25 önce ana dal tabanına alınmalı; ardından #27'nin tam diff'i #25'e göre değerlendirilerek alınmalı. PR #26'nın eski adaptör dalı #27 ile aynı dal değil; iki dal birbirinden ayrışmış (77 commit fark/1 commit geride) olduğundan #26 ve #27 birlikte merge edilmemeli.
+
+PR #23/#24'teki Gateway/Orchestrator kaynakları ve testleri daha sonraki #25 dalında zaten mevcut ve geliştirilmiş durumda. Bunları ayrıca merge etmek çakışma/tekrar riski taşır. PR #21 smoke adapter'ı da #25 dalındaki `gm-narrator` dosyalarıyla karşılaştırılmadan ayrı teslimat sayılmamalı.
+
+PR #28'in tüm dalı canlıya taşınmamalı: #28'deki localhost server, sabit test odası, test kullanıcı allowlist'i ve local-origin CORS şartları Efe testine özgü. Yalnızca normal GM/oyuncu arayüzüne uyarlanmış, yapılandırılabilir ve gerçek oda üyeliğiyle yetkilendirilen güvenli bağlantı tasarımı alınmalı.
+
 ## 4. Kurtarma sırası — sıfır veri kaybı, tek ana proje
 
 1. **Kaynağı sabitle:** `gm-masasi-cloud/main` ve gerçek oyun verisini taşıyan Supabase projesini koru. Yerel HTML'in ayarlarda hangi Supabase URL'sini kullandığı doğrulanmadan canlı proje adı kesinleştirilmesin.
