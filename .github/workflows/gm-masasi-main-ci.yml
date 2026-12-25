@@ -1,0 +1,170 @@
+name: GM Masası Main CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/gm-masasi-main-ci.yml'
+      - 'GM_MASASI_A16_16_ORTAK_SAVASCI_MOTORU/**'
+      - 'GEMINI/**'
+      - 'SPELLS/**'
+      - 'death2014/**'
+      - 'gm_scene/**'
+      - 'supabase/functions/**'
+      - 'supabase/migrations/**'
+      - 'tests/**'
+      - 's02/**'
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  runtime-and-unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Combatant and spell mechanics unit suite
+        run: npm test --prefix GM_MASASI_A16_16_ORTAK_SAVASCI_MOTORU
+
+      - name: Gemini, GM Context, NPC and Narrative Director unit suites
+        run: >
+          node --experimental-strip-types --test
+          supabase/functions/_shared/npc-personality.test.mjs
+          supabase/functions/gm-context/handler.test.mjs
+          supabase/functions/gm-narrator/handler.test.mjs
+          supabase/functions/gm-orchestrator/handler.test.mjs
+          supabase/functions/gm-orchestrator/narrative-director-v1.contract.test.mjs
+          tests/gm-v4-orchestrator/v4-adapter.test.mjs
+
+      - name: Edge Function type checks
+        run: |
+          deno check supabase/functions/gm-orchestrator/index.ts
+          deno check supabase/functions/gm-context/index.ts
+          deno check supabase/functions/gm-narrator/index.ts
+
+      - name: Death saves adapter tests
+        run: |
+          node --test death2014/bridge.test.cjs
+          node death2014/html-check.cjs
+
+      - name: Scene engine isolated tests
+        working-directory: gm_scene
+        run: node gm_scene_tests.js
+
+      - name: Spell research and source tooling tests
+        run: |
+          python SPELLS/tools/test_spell_batch_builder.py
+          python SPELLS/tools/test_spell_research_engine.py
+          python SPELLS/tools/test_compose_batch_effects.py
+
+  postgres-v4-acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: gm_v4_acceptance
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d gm_v4_acceptance"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: gm_v4_acceptance
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y postgresql-client
+      - name: Create isolated Supabase-compatible roles
+        run: |
+          psql -v ON_ERROR_STOP=1 -X <<'SQL'
+          DO $roles$ BEGIN CREATE ROLE anon NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $roles$;
+          DO $roles$ BEGIN CREATE ROLE authenticated NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $roles$;
+          DO $roles$ BEGIN CREATE ROLE service_role NOLOGIN BYPASSRLS; EXCEPTION WHEN duplicate_object THEN NULL; END $roles$;
+          SQL
+      - name: Install canonical isolated V4 fixture
+        run: |
+          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/gm_masasi_schema.sql
+          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/08_3_P0.sql
+          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/08_4_level_progression.sql
+          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/08_4_2_warlock_lock.sql
+          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/A16_inventory_v3.sql
+          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/gm_update_v4_core.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261224011000_npc_personality_write_guard_v1.sql
+          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/A16_32_narrative_wrapper.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261224010000_npc_personality_context_v1.sql
+          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/A16_34_7_memory_shadow.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261225110000_gm_narrative_inventory_batch_isolation_v1.sql
+      - name: Seed isolated room and characters
+        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/fixture_seed.sql
+      - name: V4, memory shadow and NPC personality acceptance
+        run: |
+          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/acceptance.sql
+          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/npc_personality_acceptance.sql
+      - name: Confirm separate standard and narrative batch protocol exists
+        run: |
+          psql -v ON_ERROR_STOP=1 -X -c "
+            SELECT
+              to_regclass('public.dnd_gm_inventory_batches') IS NOT NULL AS batch_table_exists,
+              EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='dnd_gm_inventory_batches' AND column_name='batch_kind') AS batch_kind_exists,
+              to_regprocedure('public.dnd_get_gm_narrative_batch_v4(text,text)') IS NOT NULL AS narrative_batch_rpc_exists;
+          "
+
+  postgres-death-saves:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: gm_death_saves
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d gm_death_saves"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      LOCAL_DB_URL: postgresql://postgres:postgres@localhost:5432/gm_death_saves
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y postgresql-client
+      - name: Install isolated S-02 and death saves schema
+        run: |
+          psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -X -f s02/fixture.sql
+          for f in s02/supabase/migrations/*.sql; do psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -X -f "$f"; done
+          psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -X -f death2014/supabase/migrations/20261223022130_death_saves_2014.sql
+      - name: Death saves transitions and constraints
+        run: psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -X -f death2014/tests.sql
+      - name: Concurrent turn requests
+        run: node death2014/concurrency.cjs
