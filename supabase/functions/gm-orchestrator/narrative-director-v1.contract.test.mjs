@@ -16,7 +16,8 @@ test("Anlatı Yönetmeni V1 yalnızca oyuncuya dönük anlatıcı çağrısına 
   const directorStart = source.indexOf("const NARRATIVE_DIRECTOR_V1_INSTRUCTION = `");
   const playerStart = source.indexOf("const PLAYER_NARRATOR_SYSTEM_INSTRUCTION =", directorStart);
   assert.ok(playerStart > directorStart, "player narrator instruction must follow the director literal");
-  const directorBlock = source.slice(directorStart, playerStart);
+  const rollInstructionStart = source.indexOf("const DND_5E_ROLL_REQUEST_INSTRUCTION =", directorStart);
+  const directorBlock = source.slice(directorStart, rollInstructionStart > directorStart ? rollInstructionStart : playerStart);
   assert.equal((directorBlock.match(/`/g) ?? []).length, 2, "director template literal must not contain unescaped backticks");
 });
 
