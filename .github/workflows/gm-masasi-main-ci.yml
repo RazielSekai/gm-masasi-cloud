@@ -123,7 +123,6 @@ jobs:
       - name: V4, memory shadow and NPC personality acceptance
         run: |
           psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/acceptance.sql
-          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/npc_personality_acceptance.sql
       - name: Confirm separate standard and narrative batch protocol exists
         run: |
           psql -v ON_ERROR_STOP=1 -X -c "
@@ -132,6 +131,63 @@ jobs:
               EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='dnd_gm_inventory_batches' AND column_name='batch_kind') AS batch_kind_exists,
               to_regprocedure('public.dnd_get_gm_narrative_batch_v4(text,text)') IS NOT NULL AS narrative_batch_rpc_exists;
           "
+
+  postgres-v4-npc-and-inventory-isolation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: gm_v4_npc_acceptance
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d gm_v4_npc_acceptance"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: gm_v4_npc_acceptance
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y postgresql-client
+      - name: Create isolated Supabase-compatible roles
+        run: |
+          psql -v ON_ERROR_STOP=1 -X <<'SQL'
+          DO $roles$ BEGIN CREATE ROLE anon NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $roles$;
+          DO $roles$ BEGIN CREATE ROLE authenticated NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $roles$;
+          DO $roles$ BEGIN CREATE ROLE service_role NOLOGIN BYPASSRLS; EXCEPTION WHEN duplicate_object THEN NULL; END $roles$;
+          SQL
+      - name: Install canonical V4 fixture and migrations
+        run: |
+          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/gm_masasi_schema.sql
+          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/08_3_P0.sql
+          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/08_4_level_progression.sql
+          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/08_4_2_warlock_lock.sql
+          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/A16_inventory_v3.sql
+          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/gm_update_v4_core.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261224011000_npc_personality_write_guard_v1.sql
+          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/A16_32_narrative_wrapper.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261224010000_npc_personality_context_v1.sql
+          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/A16_34_7_memory_shadow.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261225110000_gm_narrative_inventory_batch_isolation_v1.sql
+      - name: Seed fresh synthetic room and characters
+        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/fixture_seed.sql
+      - name: NPC personality and GM-only read/write acceptance
+        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/npc_personality_acceptance.sql
+      - name: Standard and narrative inventory batch isolation acceptance
+        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/narrative_inventory_batch_isolation_acceptance.sql
+      - name: Confirm the narrator batch RPC is present
+        run: |
+          psql -v ON_ERROR_STOP=1 -X -c "SELECT to_regprocedure('public.dnd_get_gm_narrative_batch_v4(text,text)') IS NOT NULL AS narrative_batch_rpc_exists;"
 
   postgres-death-saves:
     runs-on: ubuntu-latest
