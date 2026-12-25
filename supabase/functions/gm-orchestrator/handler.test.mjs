@@ -130,7 +130,7 @@ test("Interactions API function-call round trip returns real-shaped archive resu
   assert.equal(first.store, false);
   assert.match(first.system_instruction, /D&D 5e 2014/);
   assert.match(first.system_instruction, /ANLATI YÖNETMENİ V1/);
-  assert.match(first.system_instruction, /oyuncuların duygu, düşünce, niyet veya kararlarını onların yerine belirleme/i);
+  assert.match(first.system_instruction, /oyuncu karakterlerinin duygu, düşünce, niyet veya kararlarını onların yerine belirleme/i);
   assert.match(first.system_instruction, /GM_UPDATE_V4 yazma aracı yoktur/);
   assert.match(first.system_instruction, /kalıcı hafızayı yönetmez/);
   assert.equal(first.tools.length, 4);
@@ -370,8 +370,8 @@ test("private NPC planner uses a validated stable personality profile but player
   const plannerJson = JSON.stringify({
     npc_actions: [{
       npc_id: "npc:deneme-tuccari",
-      behavior: "intimidate",
-      manner: "cold",
+      behavior: "change_subject",
+      manner: "guarded",
     }],
   });
   const { handler, calls } = setup({
@@ -384,7 +384,7 @@ test("private NPC planner uses a validated stable personality profile but player
       },
       {
         status: "completed",
-        steps: [{ type: "model_output", content: [{ type: "text", text: "Deneme Tüccarı soğuk bir tavırla baskı kurmaya çalışır." }] }],
+        steps: [{ type: "model_output", content: [{ type: "text", text: "Deneme Tüccarı temkinli bir tavırla konuyu başka yöne çeker." }] }],
         usage: { total_input_tokens: 120, total_output_tokens: 24, total_tokens: 144 },
       },
     ],
@@ -395,7 +395,7 @@ test("private NPC planner uses a validated stable personality profile but player
   assert.equal(response.status, 200);
   assert.equal(body.ok, true);
   assert.equal(body.function_calls, 0);
-  assert.match(body.text, /soğuk bir tavırla baskı kurmaya çalışır/);
+  assert.match(body.text, /temkinli bir tavırla konuyu başka yöne çeker/);
   assert.doesNotMatch(body.text, /Servet ve etki alanını|Denetimi kaybetmek|NPC_STABLE_PROFILE_EVIDENCE/);
 
   const interactions = calls.filter((call) => call.url.includes("/v1beta/interactions"));
@@ -413,7 +413,7 @@ test("private NPC planner uses a validated stable personality profile but player
   const narratorRequest = JSON.parse(interactions[1].init.body);
   assert.match(narratorRequest.system_instruction, /ANLATI YÖNETMENİ V1/);
   const narratorInput = JSON.stringify(narratorRequest.input);
-  assert.match(narratorInput, /soğuk bir tavırla baskı kurarak üstünlük sağlamaya çalışır/);
+  assert.match(narratorInput, /temkinli bir tavırla konuyu başka yöne çeker/);
   assert.equal(narratorInput.includes("personality_profile"), false);
   assert.equal(narratorInput.includes("Servet ve etki alanını büyütmek"), false);
   assert.equal(narratorInput.includes(privateMarker), false);
