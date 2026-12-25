@@ -35,7 +35,7 @@ function setup({ interactionsReplies = [], gateway = fixtureGateway(), auth = re
       ...env,
     })[name],
     uuid: () => "12345678-1234-4234-8234-123456789abe",
-    timeoutMs: 100,
+    timeoutMs: 5_000,
     fetch: async (url, init = {}) => {
       calls.push({ url: String(url), init });
       if (String(url).includes("/auth/v1/user")) return auth;
@@ -754,9 +754,11 @@ test("Gemini-created consequential NPC receives its private profile in the same 
         active_hooks: [],
       },
     },
-    dnd_get_gm_inventory_delta_v4: {
+    dnd_get_gm_narrative_batch_v4: {
+      batch_kind: "narrative",
       batch_id: "30000000-0000-4000-8000-000000000001",
       through_seq: 0,
+      event_count: 0,
       events: [],
     },
     dnd_record_memory_shadow_v1: {
