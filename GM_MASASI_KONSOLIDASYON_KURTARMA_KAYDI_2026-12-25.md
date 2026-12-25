@@ -107,6 +107,14 @@ Bu mesafeler tek başına güvenli birleştirme kararı değildir. Özellikle 10
 - `work/combat-rules-engine-v1` dalı mevcut; bunun ana dala ve canlı oyun akışına entegrasyonu bu denetimde doğrulanmadı.
 - V5 henüz oluşturulmadı. Spell Engine V1, kullanıcı tarafından teyit edildiği üzere V5 mimarisini bekleyen ayrı teslimattır; V4'te eksik entegrasyon olarak sınıflandırılmamalıdır.
 
+### 2.1 Ayrı paketler ve GitHub'da bulunamayan parçalar
+
+- `cloud/map-engine-handoff` dalında `gm_scene/gm_scene_engine.js`, testler, örnek sahne ve teknik devir DOCX'i var; ana dala alınmamış.
+- `feature/death-saves-2014` dalında ölüm kurtulmaları kodu, HTML köprüsü, SQL migration ve testler var; ana dala alınmamış.
+- `gm-masasi-narrative-engine` ve `gm-masasi-spell-engine` adlı ayrı GitHub depoları, bağlı GitHub aramasında bulunamadı. Bu sonuç depoların hiç var olmadığını kanıtlamaz; yalnızca bu oturumdaki GitHub bağlantısıyla erişilebilir repo olarak doğrulanamadıklarını gösterir.
+- Kullanıcının teyidine göre Spell Engine V1, V5 mimarisini bekleyen ayrı pakettir; V4'e eksik özellik diye taşınmamalı.
+- Lore Weaver, LoreMap, Loom tetikleyicileri ve undo/timeline için erişilebilir GitHub dalı/PR/kod eşleşmesi bulunamadı. Bunlar yerel veya başka bir çalışma alanındaki teslimat olabilir; yerel klasör envanteri yapılana kadar **KONUMU DOĞRULANMADI** olarak kalmalıdır.
+
 ## 3. Şu anki gerçek durum
 
 **Gemini hattı tamamen kayıp değil:** Orchestrator, Gateway, NPC Personality ve oyuncu köprüsünün çalışan dağıtımları izole test projesinde mevcut.
