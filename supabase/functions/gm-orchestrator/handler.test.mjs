@@ -43,6 +43,12 @@ function setup({ interactionsReplies = [], gateway = fixtureGateway(), auth = re
       if (String(url).includes("/rpc/")) {
         const name = String(url).split("/rpc/")[1];
         const next = rpcReplies[name];
+        if (next === undefined && name === "dnd_get_gm_player_roster_v1") {
+          return response({
+            room_id: "10000000-0000-4000-8000-000000000001",
+            players: [{ id: userId, display_name: "Test Player" }],
+          });
+        }
         if (next === undefined) throw new Error(`missing_rpc_fixture_${name}`);
         return next instanceof Response ? next : response(next);
       }      if (String(url).includes("generativelanguage.googleapis.com/v1beta/interactions")) {
