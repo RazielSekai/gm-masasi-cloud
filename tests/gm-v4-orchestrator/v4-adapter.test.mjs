@@ -56,7 +56,7 @@ function makeFetch({ applyResult = { ok: true, mechanical_status: "applied", nar
     if (name === "dnd_get_gm_memory_v1") return rpcResponse({ room_id: ROOM_ID, room_code: ROOM_CODE, turn_no: 12, memory_revision: 8, gm_memory: memory });
     if (name === "dnd_get_gm_player_roster_v1") return rpcResponse({ room_id: ROOM_ID, players });
     if (name === "dnd_get_narrative_context_read_v1") return rpcResponse({ session: { active_hooks: ["hook:server-authoritative"] } });
-    if (name === "dnd_get_gm_inventory_delta_v4") return rpcResponse({ batch_id: "30000000-0000-4000-8000-000000000001", through_seq: 44, events: [] });
+    if (name === "dnd_get_gm_narrative_batch_v4") return rpcResponse({ batch_kind: "narrative", batch_id: "30000000-0000-4000-8000-000000000001", through_seq: 44, event_count: 0, events: [] });
     if (name === "dnd_record_memory_shadow_v1") {
       if (failAt === name) return rpcResponse({ message: "synthetic shadow rejected" }, 400);
       return rpcResponse({ saved: true, run_id: "40000000-0000-4000-8000-000000000001", status: "previewed" });
@@ -138,7 +138,7 @@ test("V4 write path orders server context, roster, inventory batch, shadow previ
     "dnd_get_gm_memory_v1",
     "dnd_get_gm_player_roster_v1",
     "dnd_get_narrative_context_read_v1",
-    "dnd_get_gm_inventory_delta_v4",
+    "dnd_get_gm_narrative_batch_v4",
     "dnd_record_memory_shadow_v1",
     "dnd_apply_gm_update_v4",
   ]);
@@ -148,6 +148,7 @@ test("V4 write path orders server context, roster, inventory batch, shadow previ
   assert.equal(v4.base_revision, 8);
   assert.equal(v4.memory.revision, 9);
   assert.equal(v4.inventory_events_through_seq, 44);
+  assert.equal(v4.inventory_mode, "narrative_only");
   assert.equal(v4.updates.length, 2);
   assert.ok(v4.updates.every((x) => x.hp_delta === 0 && x.xp_delta === 0 && x.damage_events.length === 0));
   assert.deepEqual(v4.inventory_ops, []);
