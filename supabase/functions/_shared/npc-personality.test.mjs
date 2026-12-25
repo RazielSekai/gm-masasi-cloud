@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import {
   buildNpcPersonalityDraftInput,
   buildNpcPersonalityGenerationSchema,
@@ -127,7 +128,7 @@ test("never exposes the stable private profile at direct or nested public NPC pr
 test("Gemini profile generation schema mirrors canonical V1 fields and shared enums", async () => {
   const generated = buildNpcPersonalityGenerationSchema();
   const canonical = JSON.parse(
-    await Deno.readTextFile(new URL("./NPC_PERSONALITY_PROFILE_V1.schema.json", import.meta.url))
+    await readFile(new URL("./NPC_PERSONALITY_PROFILE_V1.schema.json", import.meta.url), "utf8")
   );
 
   assert.equal(generated.type, "object");
