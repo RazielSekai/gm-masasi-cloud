@@ -60,6 +60,27 @@ Birleştirme, canlı Supabase migration/deployment yapıldığı anlamına gelme
 
 PR #26 ve #27 ayrı ayrı ana dala alınmamalı. PR #27'nin PR #25 üzerine kurulu güncel birleşik hat olduğu PR açıklamasında belirtiliyor; PR #26'nın bununla çakışma/eskilik durumu diff karşılaştırmasıyla kesinleştirilmeden birleştirilmemeli.
 
+### Ana dala göre uzak dalların gerçek farkı
+
+GitHub commit karşılaştırmasında aşağıdaki mesafeler görüldü (denetim anındaki `main` başlığına göre):
+
+| Dal | Ana dala göre | Yorum |
+|---|---:|---|
+| `feature/npc-personality-engine-v1` | 142 ahead / 2 behind | Gateway, Orchestrator, NPC profili, Anlatı Yönetmeni ve test dosyaları aynı büyük geliştirme zincirinde. |
+| `feature/gm-v4-npc-personality-integrated-20261224` | 158 ahead / 2 behind | V4 adaptörü eklenmiş daha ileri birleşik hat; #27 ile eşleştirilmeli. |
+| `feature/efe-player-npc-test-existing-ui-20261224` | 180 ahead / 2 behind | Efe mevcut arayüz test sunucusu ve player bridge eklerini de içeriyor; test-only sınırları var. |
+| `test/gemini-engine-e2e-contract-20261222` | 81 ahead / 2 behind | İlk Gateway/Orchestrator test zinciri. |
+| `feature/gm-context-gateway` | 30 ahead / 2 behind | Gateway ve narrator adapter dosyaları. |
+| `feature/gemini-edge-adapter` | 9 ahead / 2 behind | Daha küçük Gemini smoke/adapter öncülü. |
+| `research/spell-library` | 304 ahead / 22 behind | Büyük 2014 büyü araştırması, şema, batch, envanter ve doğrulama dosyaları; ana dala aktarılmamış. |
+| `feature/spell-factory-v1` | 173 ahead / 22 behind | Spell Factory ve büyü araştırma dosyalarının bir bölümü. |
+| `cloud/map-engine-handoff` | 1 ahead / 22 behind | Sahne/harita motoru kaynakları ve teknik devir dosyası. |
+| `feature/death-saves-2014` | 87 ahead / 10 behind | Ölüm kurtulmaları entegrasyonu ve S-02 uyarlamaları. |
+| `work/combat-rules-engine-v1` | 0 ahead / 20 behind | Bu uzak dalın `main`e göre benzersiz commit'i yok; ayrı bir teslimat olarak kabul edilemez. |
+| `fix/s02-roll-permit-handoff` | 6 ahead / 2 behind | Tek tıkla zar izni teslimatı. |
+
+Bu mesafeler tek başına güvenli birleştirme kararı değildir. Özellikle 100+ commit geride/ileride görünen özellik dalları topluca merge edilmemeli; içerdikleri dosyalar ve test-only parçalar seçilerek tek kanonik entegrasyon hattı oluşturulmalıdır.
+
 ### Diğer bekleyen modüller
 
 - PR #2 / #12 / #22 — 2014 büyü kataloğu, erişim araştırması ve Spell Factory; araştırma/veri hazırlığıdır, tek başına uygulama çalışma zamanı entegrasyonu değildir.
