@@ -84,7 +84,7 @@ const DND_5E_ROLL_REQUEST_INSTRUCTION = `D&D 5E 2014 — OYUNCUYA ÖZEL ZAR İST
 - Aynı turda birden fazla oyuncunun kontrol/kurtarma atışı gerekiyorsa her oyuncu için ayrı işaret üret. Örneğin Raziel ve Nero'nun ayrı ayrı Gizlenme kontrolü gerekiyorsa, iki farklı UUID ile iki ayrı satır yaz. Bir oyuncunun işareti diğer oyuncunun ekranında görünmez; atış sonuçları ortak zar günlüğüne yazılır ve tüm oyuncular bunları görür. Bu nedenle grup için tek bir ortak işaret üretme.
 - Aynı oyuncunun aynı eylem/aynı çözüm için yinelenen işaretini üretme. Aynı oyuncunun aynı turda birbirinden bağımsız birden fazla kontrolü gerekiyorsa her biri için ayrı işaret koy; oyuncu arayüzü bunları sırayla sunar.
 - İşareti tek başına ayrı bir satıra koy. Şu özellik kodlarını kullan: str, dex, con, int, wis, cha. Tür yalnızca kontrol veya kurtarma olabilir.
-- Kontrol için beceri kodu varsa doğru 2014 eşleşmesini kullan: Kuvvet—athletics; Çeviklik—acrobatics, sleight_of_hand, stealth; Zekâ—arcana, history, investigation, nature, religion; Akıl—animal_handling, insight, medicine, perception, survival; Karizma—deception, intimidation, performance, persuasion. Beceri kodu yoksa işaret biçimi [[ZAR_ISTEGI:UUID:wis:15:kontrol]] olur. Kurtarma işaretlerinde beceri kodu kullanma.
+- D&D 5e 2014'teki 18 becerinin tamamını kullan; yalnızca Investigation/Persuasion/Perception'a indirgeme: Kuvvet—athletics; Çeviklik—acrobatics, sleight_of_hand, stealth; Zekâ—arcana, history, investigation, nature, religion; Akıl—animal_handling, insight, medicine, perception, survival; Karizma—deception, intimidation, performance, persuasion. Doğa bilgisi/bitki-canlı/ekoloji → çoğunlukla Intelligence (Nature); tarih, hanedan, eski olay/yer bilgisi → Intelligence (History); büyü ve esrar → Intelligence (Arcana); dinî ritüel/tanrı/sembol → Intelligence (Religion); yaralanma/tedavi → Wisdom (Medicine); hayvanı yatıştırma/eğitme → Wisdom (Animal Handling); niyet okuma/yalan sezme → Wisdom (Insight); sahne/şarkı/oyunculuk → Charisma (Performance); el çabukluğu/cepçilik → Dexterity (Sleight of Hand); tırmanma/yüzme/zorla açma → Strength (Athletics); denge/sıçrama/akrobatik hareket → Dexterity (Acrobatics). Bunlar örnektir; gerçek eylemin niteliğine göre 18 becerinin herhangi birini veya becerisiz altı yetenek kontrolünü seç. PHB 2014'te DM takdiriyle beceri farklı bir yetenekle kullanılabilir; böyle yapıyorsan kısa gerekçeyi action_resolution.skill_ability_override_reason alanına yaz. Beceri kodu yoksa işaret biçimi [[ZAR_ISTEGI:UUID:wis:15:kontrol]] olur. Kurtarma işaretlerinde beceri kodu kullanma.
 - Zorluk numarasını sahnenin kanıtlarına göre belirle; yaklaşık ölçek: 5 çok kolay, 10 kolay, 15 orta, 20 zor, 25 çok zor, 30 neredeyse imkânsız. Oyuncuya açıklanan DC ile işaretteki DC aynı olmalı.
 - Gerçek çatışma başladığında ve inisiyatif kuralları gereği tüm farkında olan tarafların sırası belirlenecekse her oyuncu için [[INISIYATIF_ISTEGI:OYUNCU_UUID]] işaretini ayrı satırda kullan. Bilinçsiz/çatışmadan habersiz karaktere inisiyatif isteme.
 - Bu zar akışı normal d20 atışını destekler; avantaj/dezavantaj gerekiyorsa bunu normal atışmış gibi gizlice çözme veya zar sonucu uydurma.
@@ -547,53 +547,156 @@ function extractInteractionText(interaction: AnyRecord): string {
 }
 
 
-type PlayerActionCheckKind = "social_influence" | "search_or_investigation";
+const DND_2014_SKILL_ABILITY: Record<string, string> = {
+  acrobatics: "dex", animal_handling: "wis", arcana: "int", athletics: "str",
+  deception: "cha", history: "int", insight: "wis", intimidation: "cha",
+  investigation: "int", medicine: "wis", nature: "int", perception: "wis",
+  performance: "cha", persuasion: "cha", religion: "int", sleight_of_hand: "dex",
+  stealth: "dex", survival: "wis",
+};
 
-function detectRequiredPlayerActionChecks(userMessage: string): PlayerActionCheckKind[] {
-  const source = userMessage.normalize("NFKC").toLocaleLowerCase("tr-TR");
-  const required: PlayerActionCheckKind[] = [];
-  if (/(ikna|inandır|razı\s+et|pazarlık|güvenini\s+kazan|tehdit|gözdağı|blöf|yalan\s+söyle|kandır|söz\s+ver|yemin\s+et|güvence\s+ver|bana\s+güven)/u.test(source)) {
-    required.push("social_influence");
-  }
-  const clueSearch = /(?:iz.{0,160}(?:araştır|incele|bak|bul|takip)|ipucu.{0,60}(?:araştır|incele|bak|bul|çıkar)|(?:araştır|incele|bak|iz\s+sür|takip\s+et).{0,80}(?:kayıp|kız|iz|ipucu|kumaş|patika|yön|delil|çevre|etraf)|(?:kumaş|bez|işaret|belge).{0,80}(?:incele|araştır|bak|anlamaya\s+çalış)|yönünü\s+bul|yolunu\s+bul|etraf[ıa]\s+(?:ara|bak))/u.test(source);
-  if (clueSearch) {
-    required.push("search_or_investigation");
-  }
-  return required;
+function markerIsStandaloneExactlyOnce(narrative: string, marker: string): boolean {
+  return narrative.split(/\r?\n/u).filter((line) => line.trim() === marker).length === 1 &&
+    narrative.split(marker).length - 1 === 1;
 }
 
-function hasVerifiedPlayerCheckMarker(
+export function validateDndActionResolutionContract(
+  value: unknown,
   narrative: unknown,
   playerRoster: unknown,
-  kind: PlayerActionCheckKind,
-): boolean {
-  if (typeof narrative !== "string" || !isRecord(playerRoster) || !Array.isArray(playerRoster.players)) return false;
+): { code: string; guidance: string } | null {
+  const failCheck = (code: string, guidance: string) => ({ code, guidance });
+  if (!Array.isArray(value) || value.length < 1 || value.length > 16) {
+    return failCheck("dnd_action_resolution_required",
+      "action_resolution zorunludur. Bu turdaki her oyuncu eylemi için ayrı kayıt yaz: zar gerekmeyen sıradan eylemde result_kind=no_roll; belirsiz ve anlamlı sonucu olan denemede uygun yetenek/beceri kontrolü, kurtarma, silah saldırısı veya inisiyatif seç. Her kaydı oyuncunun doğrulanmış UUID'sine bağla.");
+  }
+  if (typeof narrative !== "string" || !isRecord(playerRoster) || !Array.isArray(playerRoster.players)) {
+    return failCheck("dnd_action_resolution_context_invalid", "Oyuncu listesi veya anlatı doğrulanamadı; zar işareti üretme ve turu kaydetme.");
+  }
   const validPlayerIds = new Set(
     playerRoster.players
       .filter((player: unknown) => isRecord(player) && typeof player.id === "string" && UUID_RE.test(player.id))
       .map((player: AnyRecord) => (player.id as string).toLowerCase()),
   );
-  const marker = /\[\[ZAR_ISTEGI:([0-9a-f-]{36}):(str|dex|con|int|wis|cha):([5-9]|1[0-9]|2[0-9]|30):kontrol(?::([a-z_]+))?\]\]/giu;
-  for (const match of narrative.matchAll(marker)) {
-    const [, playerId, ability, , skill] = match;
-    if (!validPlayerIds.has(playerId.toLowerCase())) continue;
-    if (kind === "social_influence") {
-      if (ability === "cha" && (!skill || ["persuasion", "deception", "intimidation"].includes(skill))) return true;
-      continue;
-    }
-    if ((ability === "int" && (!skill || skill === "investigation")) ||
-        (ability === "wis" && (!skill || ["perception", "survival"].includes(skill)))) return true;
-  }
-  return false;
-}
+  const declaredMarkers: string[] = [];
+  const actionIdentities = new Set<string>();
+  const groupRecords = new Map<string, AnyRecord[]>();
 
-function missingPlayerActionCheck(
-  userMessage: string,
-  narrative: unknown,
-  playerRoster: unknown,
-): PlayerActionCheckKind | null {
-  for (const kind of detectRequiredPlayerActionChecks(userMessage)) {
-    if (!hasVerifiedPlayerCheckMarker(narrative, playerRoster, kind)) return kind;
+  for (const raw of value) {
+    if (!isRecord(raw)) return failCheck("dnd_action_resolution_record_invalid", "Her action_resolution kaydı geçerli bir nesne olmalı.");
+    const playerId = typeof raw.player_id === "string" ? raw.player_id.toLowerCase() : "";
+    if (!UUID_RE.test(playerId) || !validPlayerIds.has(playerId)) {
+      return failCheck("dnd_action_resolution_player_invalid", "Zar/eylem yalnızca doğrulanmış oyuncu UUID'sine bağlanabilir. UUID'yi GM oyuncu listesinden aynen al.");
+    }
+    if (typeof raw.action_summary !== "string" || !raw.action_summary.trim() || raw.action_summary.length > 180) {
+      return failCheck("dnd_action_resolution_action_invalid", "Her eylem için 180 karakteri aşmayan, yapılan işi açıkça belirten action_summary yaz.");
+    }
+    if (typeof raw.rationale !== "string" || !raw.rationale.trim() || raw.rationale.length > 240) {
+      return failCheck("dnd_action_resolution_rationale_invalid", "Zar gerekip gerekmediğini ve seçilen kontrolün neden uygun olduğunu kısa gerekçeyle açıkla.");
+    }
+    if (typeof raw.marker !== "string" || raw.marker.length > 240) {
+      return failCheck("dnd_action_resolution_marker_invalid", "marker alanı bir tam zar işareti veya zar gerekmeyen eylemde boş metin olmalı.");
+    }
+    const kind = raw.result_kind;
+    const mode = raw.check_mode ?? "individual";
+    if (!["no_roll", "ability_check", "saving_throw", "weapon_attack", "initiative"].includes(kind)) {
+      return failCheck("dnd_action_resolution_kind_invalid", "result_kind no_roll, ability_check, saving_throw, weapon_attack veya initiative olmalı.");
+    }
+    if (!["individual", "group"].includes(mode)) {
+      return failCheck("dnd_action_resolution_mode_invalid", "check_mode individual veya group olmalı; grup kontrolünde her oyuncu ayrı zar işareti alır.");
+    }
+    const identity = playerId + "|" + kind + "|" + raw.action_summary.trim().toLocaleLowerCase("tr-TR");
+    if (actionIdentities.has(identity)) return failCheck("dnd_action_resolution_duplicate", "Aynı oyuncunun aynı eylemini action_resolution içinde iki kez kaydetme.");
+    actionIdentities.add(identity);
+
+    let expectedMarker = "";
+    if (kind === "no_roll") {
+      if (raw.marker !== "" || raw.ability !== undefined || raw.skill !== undefined ||
+          raw.dc !== undefined || raw.target_actor_id !== undefined || raw.weapon_instance_id !== undefined) {
+        return failCheck("dnd_action_resolution_no_roll_invalid", "no_roll yalnızca zar gerekmeyen eylemler içindir; marker boş ve zar alanları bulunmamalı. Başarısızlık sonucu anlamlıysa no_roll seçme.");
+      }
+    } else if (kind === "ability_check") {
+      const ability = raw.ability;
+      const skill = raw.skill;
+      if (!["str", "dex", "con", "int", "wis", "cha"].includes(ability)) {
+        return failCheck("dnd_action_resolution_ability_invalid", "Yetenek kontrolünde str, dex, con, int, wis veya cha seç.");
+      }
+      if (!Number.isInteger(raw.dc) || raw.dc < 1 || raw.dc > 30) {
+        return failCheck("dnd_action_resolution_dc_invalid", "Yetenek kontrolü için kanıta dayalı DC 1–30 arasında olmalı.");
+      }
+      if (skill !== undefined) {
+        const expectedAbility = DND_2014_SKILL_ABILITY[skill];
+        if (!expectedAbility) return failCheck("dnd_action_resolution_skill_invalid", "5e 2014 becerilerinden birini seç: acrobatics, animal_handling, arcana, athletics, deception, history, insight, intimidation, investigation, medicine, nature, perception, performance, persuasion, religion, sleight_of_hand, stealth veya survival.");
+        if (ability !== expectedAbility && (typeof raw.skill_ability_override_reason !== "string" || !raw.skill_ability_override_reason.trim())) {
+          return failCheck("dnd_action_resolution_skill_ability_mismatch", "Beceri varsayılan yeteneğiyle eşleşmiyor. Farklı bir yetenek kullanıyorsan 5e DM takdiri gerekçesini skill_ability_override_reason içinde yaz; değilse doğru yeteneği seç.");
+        }
+      } else if (raw.skill_ability_override_reason !== undefined) {
+        return failCheck("dnd_action_resolution_skill_override_invalid", "Beceri seçilmediyse skill_ability_override_reason kullanma.");
+      }
+      expectedMarker = "[[ZAR_ISTEGI:" + playerId + ":" + ability + ":" + raw.dc + ":kontrol" + (skill ? ":" + skill : "") + "]]";
+      if (mode === "group") {
+        if (typeof raw.check_group_id !== "string" || !raw.check_group_id.trim()) {
+          return failCheck("dnd_action_resolution_group_id_required", "Grup kontrolünde bütün katılımcılar için ortak check_group_id kullan.");
+        }
+        const list = groupRecords.get(raw.check_group_id) ?? [];
+        list.push(raw);
+        groupRecords.set(raw.check_group_id, list);
+      }
+    } else if (kind === "saving_throw") {
+      const ability = raw.ability;
+      if (!["str", "dex", "con", "int", "wis", "cha"].includes(ability)) {
+        return failCheck("dnd_action_resolution_save_ability_invalid", "Kurtarma atışında doğru altı yetenekten birini seç.");
+      }
+      if (raw.skill !== undefined || raw.skill_ability_override_reason !== undefined) {
+        return failCheck("dnd_action_resolution_save_skill_forbidden", "Kurtarma atışında beceri kodu kullanılmaz.");
+      }
+      if (!Number.isInteger(raw.dc) || raw.dc < 1 || raw.dc > 30) {
+        return failCheck("dnd_action_resolution_save_dc_invalid", "Kurtarma ZN/DC değeri 1–30 arasında olmalı.");
+      }
+      expectedMarker = "[[ZAR_ISTEGI:" + playerId + ":" + ability + ":" + raw.dc + ":kurtarma]]";
+    } else if (kind === "weapon_attack") {
+      if (typeof raw.target_actor_id !== "string" ||
+          !(/^(?:[0-9a-f-]{36}|npc:[a-z0-9][a-z0-9_-]{1,78})$/iu).test(raw.target_actor_id)) {
+        return failCheck("dnd_action_resolution_target_invalid", "Silah saldırısında doğrulanmış hedef actor_id kullan.");
+      }
+      if (typeof raw.weapon_instance_id !== "string" || !raw.weapon_instance_id.trim() ||
+          raw.weapon_instance_id.length > 110 || raw.weapon_instance_id.includes(":")) {
+        return failCheck("dnd_action_resolution_weapon_invalid", "Saldırıda GM onaylı ve kuşanılmış silah instanceId'sini aynen kullan.");
+      }
+      const advantage = raw.advantage ?? "normal";
+      if (!["normal", "advantage", "disadvantage"].includes(advantage)) {
+        return failCheck("dnd_action_resolution_advantage_invalid", "Saldırı türü normal, advantage veya disadvantage olmalı.");
+      }
+      expectedMarker = "[[SALDIRI_ISTEGI:" + playerId + ":" + raw.target_actor_id + ":" + raw.weapon_instance_id + ":" + advantage + "]]";
+    } else if (kind === "initiative") {
+      expectedMarker = "[[INISIYATIF_ISTEGI:" + playerId + "]]";
+    }
+
+    if (kind !== "no_roll") {
+      if (raw.marker !== expectedMarker || !markerIsStandaloneExactlyOnce(narrative, expectedMarker)) {
+        return failCheck("dnd_action_resolution_marker_mismatch",
+          "action_resolution seçimiyle anlatıdaki zar işareti birebir uyuşmuyor. Beklenen tam işaret tek başına ayrı satırda bir kez bulunmalı: " + expectedMarker);
+      }
+      declaredMarkers.push(expectedMarker);
+    }
+  }
+
+  for (const [groupId, rows] of groupRecords) {
+    if (rows.length < 2 || new Set(rows.map((row) => String(row.player_id).toLowerCase())).size !== rows.length) {
+      return failCheck("dnd_action_resolution_group_incomplete", "Grup kontrolünde katılan her oyuncuyu ayrı zar işareti ve kayıtla belirt.");
+    }
+    const first = rows[0];
+    if (rows.some((row) => row.ability !== first.ability || row.skill !== first.skill || row.dc !== first.dc)) {
+      return failCheck("dnd_action_resolution_group_mismatch", "Aynı grup kontrolündeki oyuncular aynı yetenek/beceri ve DC'yi kullanmalı.");
+    }
+  }
+
+  const markerPattern = /\[\[(?:ZAR_ISTEGI|SALDIRI_ISTEGI|INISIYATIF_ISTEGI):[^\]\r\n]+\]\]/gu;
+  const actualMarkers = narrative.match(markerPattern) ?? [];
+  if (actualMarkers.length !== declaredMarkers.length ||
+      actualMarkers.some((marker) => declaredMarkers.filter((declared) => declared === marker).length !== 1)) {
+    return failCheck("dnd_action_resolution_undeclared_marker",
+      "Anlatıdaki her zar/saldırı/inisiyatif işareti action_resolution içinde aynı oyuncu ve aynı türle tam bir kez tanımlanmalı; gereksiz veya sahipsiz işaret bırakma.");
   }
   return null;
 }
@@ -611,13 +714,13 @@ function preserveMechanicMarkers(sourceNarrative: unknown, expandedNarrative: st
   return markers.length ? prose + "\n\n" + markers.join("\n") : prose;
 }
 
-function hasPendingAbilityCheck(narrative: unknown): boolean {
+function hasPendingRollRequest(narrative: unknown): boolean {
   return typeof narrative === "string" &&
-    /\[\[ZAR_ISTEGI:[0-9a-f-]{36}:(?:str|dex|con|int|wis|cha):(?:[5-9]|1[0-9]|2[0-9]|30):kontrol(?::[a-z_]+)?\]\]/iu.test(narrative);
+    /\[\[(?:ZAR_ISTEGI|SALDIRI_ISTEGI|INISIYATIF_ISTEGI):[^\]\r\n]+\]\]/iu.test(narrative);
 }
 
 function hasPrematureInventoryAddition(narrative: unknown, inventoryOps: unknown): boolean {
-  return hasPendingAbilityCheck(narrative) &&
+  return hasPendingRollRequest(narrative) &&
     Array.isArray(inventoryOps) &&
     inventoryOps.some((operation) => isRecord(operation) && operation.action === "add");
 }
@@ -1627,31 +1730,27 @@ export function createHandler(deps: Dependencies) {
               result = { name: "submit_gm_update_v4", id: call.id, response: { ok: false, error: { code: "v4_write_disabled" } }, elapsed_ms: now() - started };
             } else if (v4WriteAttempted || calls.length !== 1) {
               result = { name: "submit_gm_update_v4", id: call.id, response: { ok: false, error: { code: "v4_write_must_be_single_and_once_per_turn" } }, elapsed_ms: now() - started };
-            } else if (missingPlayerActionCheck(parsed.user_message, call.arguments?.narrative, playerRoster)) {
-              const missingKind = missingPlayerActionCheck(parsed.user_message, call.arguments?.narrative, playerRoster)!;
+            } else if (validateDndActionResolutionContract(call.arguments?.action_resolution, call.arguments?.narrative, playerRoster)) {
+              const actionIssue = validateDndActionResolutionContract(call.arguments?.action_resolution, call.arguments?.narrative, playerRoster)!;
               if (actionResolutionRetryCount >= MAX_ACTION_RESOLUTION_RETRIES) {
-                console.warn("[gm-orchestrator] player action was not mechanically resolved", {
+                console.warn("[gm-orchestrator] D&D action resolution contract was not satisfied", {
                   request_id: parsed.request_id,
-                  missing_check: missingKind,
+                  code: actionIssue.code,
                   retry_count: actionResolutionRetryCount,
                 });
-                return fail(422, "dnd_action_check_request_missing");
+                return fail(422, actionIssue.code);
               }
               actionResolutionRetryCount++;
-              const checkGuidance = missingKind === "social_influence"
-                ? "Bu oyuncu hamlesi bir NPC'yi ikna etme/pazarlık/güvence verme girişimi. NPC'nin kuşku veya şartı varsa başarıyı anlatma. Ana konuşmacı oyuncunun doğrulanmış UUID'siyle Charisma (Persuasion/Deception/Intimidation) kontrolü ve kanıta dayalı DC üret; [[ZAR_ISTEGI:UUID:cha:DC:kontrol:persuasion]] işaretini tek başına ayrı satıra koy. Zar atılana kadar NPC kabul etmiş veya eşyayı teslim etmiş olmasın."
-                : "Bu oyuncu hamlesi belirsiz bir arama/inceleme/iz sürme girişimi. Gizli ipucu veya yönü otomatik bulmuş gibi anlatma. Kanıta göre Intelligence (Investigation), Wisdom (Perception) veya Wisdom (Survival) kontrolü ve DC belirle; doğrulanmış oyuncu UUID'siyle [[ZAR_ISTEGI:UUID:ability:DC:kontrol:skill]] işaretini tek başına ayrı satıra koy. Zar atılana kadar ipucunun anlamı/yönü kesinleşmesin.";
               result = {
                 name: "submit_gm_update_v4",
                 id: call.id,
                 response: {
                   ok: false,
                   error: {
-                    code: "dnd_action_check_request_missing",
+                    code: actionIssue.code,
                     retry: true,
-                    missing_check: missingKind,
-                    guidance: checkGuidance,
-                    rule: "Belirsiz ve anlamlı sonucu olan aktif oyuncu girişimi zar işareti olmadan kalıcı anlatı olarak kaydedilemez.",
+                    guidance: actionIssue.guidance,
+                    rule: "Her oyuncu eylemi açıkça sınıflandırılmalı ve seçilen tüm zar işaretleri sunucu tarafından doğrulanmalıdır.",
                   },
                 },
                 elapsed_ms: now() - started,
