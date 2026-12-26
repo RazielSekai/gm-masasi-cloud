@@ -1863,6 +1863,111 @@ test("D&D action-resolution validation distinguishes missing narrative from inva
   assert.equal(missingRoster.code, "dnd_action_resolution_context_invalid");
 });
 
+test("Gemini narrative-only completion gets one forced V4 submit retry before the turn can fail", async () => {
+  const memory = {
+    version: 1, revision: 2, last_checkpoint_turn: 0, last_checkpoint_revision: 0,
+    checkpoint: null, campaign: "Razielin İntikamı", scene: "Külkapanı Hanı",
+    game_time_seconds: 0, combat_clock_round: 0, npcs: [], quests: [], clues: [],
+    decisions: [], open_threads: [], character_facts: [], combat: null,
+  };
+  const rpcReplies = {
+    dnd_get_gm_memory_v1: {
+      room_id: roomId, room_code: "TESTROOM", turn_no: 6, memory_revision: 2, gm_memory: memory,
+    },
+    dnd_get_gm_player_roster_v1: {
+      room_id: roomId, players: [{ id: userId, display_name: "Test Player" }],
+    },
+    dnd_get_narrative_context_read_v1: { session: { active_hooks: [] } },
+    dnd_record_memory_shadow_v1: {
+      saved: true, run_id: "40000000-0000-4000-8000-000000000011", status: "previewed",
+    },
+    dnd_apply_gm_update_v4: {
+      ok: true, mechanical_status: "applied", narrative_status: "applied",
+      narrative_digest: "d".repeat(32),
+    },
+    dnd_record_narrative_audit_event_v1: "50000000-0000-4000-8000-000000000011",
+  };
+  const hook = "Hancı tezgâhın ardından Nero'ya kısa bir bakış atar; Nero isterse konuşmayı başlatabilir.";
+  const narrative = "Külkapanı Hanı'nda akşamın sakin uğultusu sürer. Ocaktaki közler çıtırdarken birkaç masadan alçak sesli konuşmalar yükselir. Nero sessizce oturur; hanın müşterileri kendi sohbetlerine dalmış, hancı da tezgâhın arkasında günlük işlerini sürdürmektedir. Ortamda olağan dışı bir hareket yaşanmaz.";
+  const submission = withSceneBridge({
+    narrative,
+    action_resolution: noRollResolution("Nero handa sessizce oturur ve çevreyi gözlemler."),
+    memory_patch: { set: {}, upsert: {}, remove: {} },
+    journal_updates: [],
+    inventory_ops: [],
+    currency_ops: [],
+  }, hook);
+  const { handler, calls } = setup({
+    env: { GM_V4_WRITE_ENABLED: "true", SUPABASE_SERVICE_ROLE_KEY: "TEST_SERVICE_ROLE" },
+    rpcReplies,
+    interactionsReplies: [
+      {
+        status: "completed",
+        steps: [{ type: "model_output", content: [{ type: "text", text: narrative }] }],
+        usage: { total_input_tokens: 60, total_output_tokens: 45, total_tokens: 105 },
+      },
+      {
+        status: "requires_action",
+        steps: [{
+          type: "function_call",
+          id: "call-forced-v4-submit",
+          name: "submit_gm_update_v4",
+          arguments: submission,
+          status: "waiting",
+        }],
+        usage: { total_input_tokens: 90, total_output_tokens: 35, total_tokens: 125 },
+      },
+      {
+        status: "completed",
+        steps: [
+          {
+            type: "function_result",
+            call_id: "call-forced-v4-submit",
+            name: "submit_gm_update_v4",
+            result: [{ type: "text", text: JSON.stringify({ ok: true, result: { ok: true } }) }],
+          },
+          { type: "model_output", content: [{ type: "text", text: "Sahne kaydedildi; hanın olağan akışı sürüyor." }] },
+        ],
+      },
+    ],
+  });
+
+  const response = await handler(req({ body: {
+    protocol: "GM_ORCHESTRATOR_V1", schema_version: 1,
+    room_code: "TESTROOM", gm_key: gmKey, user_message: "Nero handa sessizce oturur.",
+  } }));
+  const body = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(body.ok, true);
+  assert.match(body.text, /Sahne kaydedildi/);
+
+  const interactions = calls.filter(call => call.url.includes("/v1beta/interactions"));
+  assert.equal(interactions.length, 3);
+  const firstRequest = JSON.parse(interactions[0].init.body);
+  assert.ok(firstRequest.tools.some(tool => tool.name === "submit_gm_update_v4"));
+
+  const forcedRequest = JSON.parse(interactions[1].init.body);
+  assert.deepEqual(forcedRequest.tools.map(tool => tool.name), ["submit_gm_update_v4"]);
+  assert.deepEqual(forcedRequest.generation_config.tool_choice, {
+    allowed_tools: { mode: "any", tools: ["submit_gm_update_v4"] },
+  });
+  assert.ok(forcedRequest.input.some(step =>
+    step.type === "model_output" &&
+    step.content?.some(part => part.text === narrative)
+  ));
+  assert.match(forcedRequest.input.at(-1).content[0].text, /ZORUNLU V4 KAYIT ADIMI/);
+
+  const finalRequest = JSON.parse(interactions[2].init.body);
+  assert.equal(finalRequest.generation_config.tool_choice, undefined);
+  const writes = calls.filter(call => call.url.includes("/rpc/dnd_apply_gm_update_v4"));
+  assert.equal(writes.length, 1, "the forced retry must still pass through the normal single V4 persistence path");
+  const persisted = JSON.parse(writes[0].init.body).p_update;
+  assert.equal(persisted.narrative.endsWith(hook), true);
+  assert.deepEqual(persisted.action_resolution, submission.action_resolution);
+});
+
+
 test("missing Gemini narrative is recovered from the same verified turn before V4 persistence", async () => {
   const memory = {
     version: 1, revision: 3, last_checkpoint_turn: 0, last_checkpoint_revision: 0,
