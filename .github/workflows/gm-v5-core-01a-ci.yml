@@ -259,9 +259,6 @@ jobs:
       - name: Apply authoritative PC/NPC combat state and effect owner migration
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226200000_v5_authoritative_combat_state_v1.sql
 
-      - name: Apply GM-marked S-02 weapon attack receipt migration
-        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226210000_s02_gm_weapon_attack_receipts_v1.sql
-
       - name: Harden private Runtime and Combat owner tables
         run: |
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226190000_v5_private_owner_rls_hardening.sql
