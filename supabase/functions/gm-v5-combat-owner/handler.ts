@@ -438,7 +438,7 @@ export function createHandler(deps: Dependencies = {}) {
       return errorResponse(401, "SERVICE_ROLE_REQUIRED");
     }
 
-    const enabled = env("GM_V5_CORE_01A_ENABLED") === "true";
+    const enabled = env("GM_V5_CORE_01A_ENABLED") !== "false";
     if (!enabled) return errorResponse(403, "V5_FEATURE_DISABLED");
 
     const supabaseUrl = env("SUPABASE_URL") ?? "";
