@@ -228,6 +228,9 @@
             <label data-v5-effect-amount-wrap style="font-size:12px">Miktar
               <input type="number" data-v5-effect-amount min="0" max="99999" step="1" value="1" style="display:block;width:100%;margin-top:4px">
             </label>
+            <label data-v5-effect-magical-wrap hidden style="font-size:12px;align-self:end">
+              <input type="checkbox" data-v5-effect-magical style="margin-right:5px">Büyülü kaynak
+            </label>
             <label data-v5-effect-damage-wrap style="font-size:12px">Hasar türü
               <select data-v5-effect-damage style="display:block;width:100%;margin-top:4px">
                 <option value="slashing">Kesici</option><option value="piercing">Delici</option>
@@ -300,6 +303,8 @@
     const effectConditionWrap = panel.querySelector("[data-v5-effect-condition-wrap]");
     const effectAmount = panel.querySelector("[data-v5-effect-amount]");
     const effectDamage = panel.querySelector("[data-v5-effect-damage]");
+    const effectMagicalWrap = panel.querySelector("[data-v5-effect-magical-wrap]");
+    const effectMagical = panel.querySelector("[data-v5-effect-magical]");
     const effectCondition = panel.querySelector("[data-v5-effect-condition]");
     const applyEffectButton = panel.querySelector("[data-v5-apply-effect]");
     const npcEditor = panel.querySelector("[data-v5-npc-editor]");
@@ -530,6 +535,7 @@
       const type=effectType.value;
       effectAmountWrap.hidden=!["damage","healing","temporary_hp"].includes(type);
       effectDamageWrap.hidden=type!=="damage";
+      effectMagicalWrap.hidden=type!=="damage";
       effectConditionWrap.hidden=!["condition_add","condition_remove"].includes(type);
     };
     effectType.addEventListener("change",updateEffectFields);
@@ -557,7 +563,7 @@
         }
         if(type==="damage"){
           effect.damage_type=effectDamage.value;
-          effect.magical=true;
+          effect.magical=effectMagical.checked===true;
         }
         if(type==="condition_add"||type==="condition_remove") effect.condition_id=effectCondition.value;
         let operation=readJson(npcInitiativePendingKey(activeContext.roomCode)+"::combat-effect",null);
