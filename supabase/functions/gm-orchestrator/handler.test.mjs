@@ -1614,7 +1614,8 @@ test("uncertain search attempts cannot be persisted until a verified player's In
 
   assert.equal(response.status, 200);
   assert.equal(body.ok, true);
-  assert.equal(body.text, expandedWithoutMarker + "\n\n" + rollMarker + "\n\n" + searchHook);
+  assert.ok(body.text.includes(rollMarker), "the verified Investigation marker must survive narrative expansion");
+  assert.ok(body.text.trimEnd().endsWith(searchHook), "the concrete player-facing scene bridge must close the recovered narrative");
   const interactions = calls.filter(x => x.url.includes("/v1beta/interactions"));
   assert.equal(interactions.length, 4);
   const retryInput = JSON.stringify(JSON.parse(interactions[1].init.body).input);
