@@ -2346,3 +2346,50 @@ Deno.test("GM turn advance rejects arbitrary client initiative or actor changes"
     throw new Error("Runtime accepted a client-supplied actor/order in turn advancement: "+JSON.stringify(body));
   }
 });
+
+
+Deno.test("Automatic GM Runtime preserves the Orchestrator's structured rejection code", async () => {
+  const requestId = "b9000000-0000-4000-8000-000000000001";
+  const operationId = requestId;
+  const gmToken = "permanent-gm-access-token-for-orchestrator-error-test";
+  const runtime = createRuntimeHandler({
+    env: runtimeEnv({} as JsonWebKey),
+    now: () => NOW,
+    fetch: async (input) => {
+      const url = String(input);
+      if (url.endsWith("/auth/v1/user")) {
+        return json({ id: USER_ID, is_anonymous: false });
+      }
+      if (url.endsWith("/rest/v1/rpc/dnd_get_gm_player_roster_v1")) {
+        return json({
+          room_id: ROOM_ID,
+          players: [{ id: "a2000000-0000-4000-8000-000000000001", display_name: "Raziel" }],
+        });
+      }
+      if (url.endsWith("/functions/v1/gm-orchestrator")) {
+        return json({
+          protocol: "GM_ORCHESTRATOR_V1",
+          ok: false,
+          error: { code: "narrative_scene_quality_rejected" },
+        }, 422);
+      }
+      throw new Error("Unexpected Runtime dependency in Orchestrator error test: " + url);
+    },
+  });
+
+  const response = await runtime(makeGmNarrativeRequest(
+    makeGmNarrativeCommand({
+      requestId,
+      operationId,
+      gmKey: "server-only-room-gm-key-for-runtime-error-test",
+    }),
+    gmToken,
+  ));
+  const body = await response.json();
+  if (response.status !== 502 ||
+      body.protocol !== "GM_GAME_RESULT_V1" ||
+      body.status !== "failure" ||
+      body.error_code !== "NARRATIVE_ORCHESTRATOR_NARRATIVE_SCENE_QUALITY_REJECTED") {
+    throw new Error("Runtime hid the Orchestrator's structured failure code: " + JSON.stringify(body));
+  }
+});
