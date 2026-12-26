@@ -37,19 +37,23 @@ const AUDIENCE = "owner-api:combat";
 const ISSUER = "gm-v5-runtime";
 const POLICY_VERSION = "core-01a-v1";
 const CAPABILITIES = ["combat.encounter.create", "combat.encounter.query"];
+const EFFECT_CAPABILITIES = ["combat.encounter.query", "combat.effect.apply"];
 
 type RuntimeCommand = {
   protocol: "GM_GAME_COMMAND_V1";
-  action: "execute" | "query_operation" | "query_active_encounter" | "resolve_initiative" | "narrative.turn" | "narrative.gm_turn";
+  action: "execute" | "query_operation" | "query_active_encounter" | "resolve_initiative" | "apply_effects" | "narrative.turn" | "narrative.gm_turn";
   request_id: string;
   operation_id: string;
   idempotency_key?: string;
   command_type?: "encounter.create" | "narrative.turn" | "narrative.gm_turn";
-  expected_revisions?: { combat: null };
+  expected_revisions?: { combat: number | null };
   payload?: {
     npc_ids?: string[];
     npc_profiles?: Array<Record<string, unknown>>;
     user_message?: string;
+    encounter_id?: string;
+    expected_revision?: number;
+    effects?: Array<Record<string, unknown>>;
   };
   room_auth: { room_code: string; gm_key?: string };
   trace_id?: string;
@@ -236,7 +240,7 @@ function validateCommand(value: unknown): RuntimeCommand {
   }
   if (value.action !== undefined && value.action !== "execute" &&
       value.action !== "query_operation" && value.action !== "query_active_encounter" &&
-      value.action !== "resolve_initiative" && value.action !== "narrative.turn" &&
+      value.action !== "resolve_initiative" && value.action !== "apply_effects" && value.action !== "narrative.turn" &&
       value.action !== "narrative.gm_turn") {
     throw new Error("COMMAND_ACTION_INVALID");
   }
@@ -293,6 +297,53 @@ function validateCommand(value: unknown): RuntimeCommand {
       throw new Error("ENCOUNTER_CREATE_COMMAND_INVALID");
     }
   }
+  if (action === "apply_effects") {
+    if (typeof value.idempotency_key !== "string" || !IDEM_RE.test(value.idempotency_key) ||
+        value.command_type !== "combat.effect.apply" ||
+        !isRecord(value.expected_revisions) || !onlyKeys(value.expected_revisions, ["combat"]) ||
+        !Number.isSafeInteger(value.expected_revisions.combat) || Number(value.expected_revisions.combat) < 1 ||
+        !isRecord(value.payload) ||
+        !onlyKeys(value.payload, ["encounter_id", "expected_revision", "effects"]) ||
+        typeof value.payload.encounter_id !== "string" || !UUID_RE.test(value.payload.encounter_id) ||
+        !Number.isSafeInteger(value.payload.expected_revision) ||
+        Number(value.payload.expected_revision) !== Number(value.expected_revisions.combat) ||
+        !Array.isArray(value.payload.effects) || value.payload.effects.length < 1 ||
+        value.payload.effects.length > 8) {
+      throw new Error("COMBAT_EFFECT_APPLY_COMMAND_INVALID");
+    }
+    const allowedEffectKeys = [
+      "type", "target_actor_id", "source_actor_id", "amount", "damage_type",
+      "magical", "nonmagical_weapon", "condition_id",
+    ];
+    const damageTypes = new Set([
+      "acid", "bludgeoning", "cold", "fire", "force", "lightning",
+      "necrotic", "piercing", "poison", "psychic", "radiant", "slashing", "thunder",
+    ]);
+    for (const raw of value.payload.effects) {
+      if (!isRecord(raw) || !onlyKeys(raw, allowedEffectKeys) ||
+          !["damage", "healing", "temporary_hp", "condition_add", "condition_remove"].includes(String(raw.type)) ||
+          typeof raw.target_actor_id !== "string" || raw.target_actor_id.length < 1 ||
+          raw.target_actor_id.length > 100 ||
+          (raw.source_actor_id !== undefined &&
+            (typeof raw.source_actor_id !== "string" || raw.source_actor_id.length > 100))) {
+        throw new Error("COMBAT_EFFECT_ENTRY_INVALID");
+      }
+      if (["damage", "healing", "temporary_hp"].includes(String(raw.type)) &&
+          (!Number.isSafeInteger(raw.amount) || Number(raw.amount) < 0 || Number(raw.amount) > 99999)) {
+        throw new Error("COMBAT_EFFECT_AMOUNT_INVALID");
+      }
+      if (raw.type === "damage" &&
+          (typeof raw.damage_type !== "string" || !damageTypes.has(raw.damage_type.toLowerCase()) ||
+           (raw.magical !== undefined && typeof raw.magical !== "boolean") ||
+           (raw.nonmagical_weapon !== undefined && typeof raw.nonmagical_weapon !== "boolean"))) {
+        throw new Error("COMBAT_DAMAGE_EFFECT_INVALID");
+      }
+      if ((raw.type === "condition_add" || raw.type === "condition_remove") &&
+          (typeof raw.condition_id !== "string" || !/^[a-z0-9_ -]{1,60}$/i.test(raw.condition_id))) {
+        throw new Error("COMBAT_CONDITION_EFFECT_INVALID");
+      }
+    }
+  }
   if (action === "resolve_initiative") {
     if (typeof value.idempotency_key !== "string" || !IDEM_RE.test(value.idempotency_key) ||
         !isRecord(value.payload) || !onlyKeys(value.payload, ["npc_profiles"]) ||
@@ -318,9 +369,9 @@ function validateCommand(value: unknown): RuntimeCommand {
     request_id: value.request_id,
     operation_id: value.operation_id,
     ...(typeof value.idempotency_key === "string" ? { idempotency_key: value.idempotency_key } : {}),
-    ...(value.command_type === "encounter.create" || value.command_type === "narrative.turn" || value.command_type === "narrative.gm_turn"
-      ? { command_type: value.command_type as "encounter.create" | "narrative.turn" | "narrative.gm_turn" } : {}),
-    ...(isRecord(value.expected_revisions) ? { expected_revisions: value.expected_revisions as { combat: null } } : {}),
+    ...(value.command_type === "encounter.create" || value.command_type === "combat.effect.apply" || value.command_type === "narrative.turn" || value.command_type === "narrative.gm_turn"
+      ? { command_type: value.command_type as "encounter.create" | "combat.effect.apply" | "narrative.turn" | "narrative.gm_turn" } : {}),
+    ...(isRecord(value.expected_revisions) ? { expected_revisions: value.expected_revisions as { combat: number | null } } : {}),
     ...(isRecord(value.payload) ? { payload: value.payload as RuntimeCommand["payload"] } : {}),
     room_auth: {
       room_code: normalizedRoomCode,
@@ -546,6 +597,57 @@ async function buildInitiativeResolveOwnerRequest(
   };
 }
 
+async function buildCombatEffectsOwnerRequest(
+  command: RuntimeCommand,
+  userId: string,
+  scope: { worldId: string; campaignId: string; roomId: string },
+): Promise<{ request: OwnerDigestInput & { request_id: string; request_digest: string }; scopeDigest: string }> {
+  const scopeDigest = await digestJcs({
+    scope_type: "room",
+    world_id: scope.worldId,
+    campaign_id: scope.campaignId,
+    room_id: scope.roomId,
+  });
+  const payload = command.payload!;
+  const digestInput: OwnerDigestInput = {
+    contract_version: "GM_OWNER_API_V1",
+    command_id: command.operation_id,
+    operation_id: command.operation_id,
+    source_engine: "runtime",
+    target_engine: "combat",
+    command_type: "combat.effect.apply",
+    scope_type: "room",
+    world_id: scope.worldId,
+    campaign_id: scope.campaignId,
+    room_id: scope.roomId,
+    actor_id: "gm:" + userId,
+    event_id: null,
+    consumer_id: null,
+    idempotency_key: "combat-effects:" + scope.roomId + ":" + command.operation_id,
+    expected_revision: null,
+    correlation_id: command.operation_id,
+    causation_id: null,
+    payload: {
+      encounter_id: payload.encounter_id!,
+      expected_revision: payload.expected_revision!,
+      effects: payload.effects!,
+    },
+    authorization_context: {
+      issuer: ISSUER,
+      subject: "user:" + userId,
+      capabilities: EFFECT_CAPABILITIES,
+      policy_version: POLICY_VERSION,
+      scope_digest: scopeDigest,
+      audience: AUDIENCE,
+    },
+  };
+  const requestDigest = await ownerRequestDigest(digestInput);
+  return {
+    scopeDigest,
+    request: { ...digestInput, request_id: command.request_id, request_digest: requestDigest },
+  };
+}
+
 async function signOwnerRequest(
   request: OwnerDigestInput & { request_id: string; request_digest: string },
   scopeDigest: string,
@@ -624,7 +726,7 @@ async function callOwner(
   fetchImpl: Fetcher,
   supabaseUrl: string,
   serviceKey: string,
-  action: "execute" | "query_result" | "query_encounter" | "resolve_initiative",
+  action: "execute" | "query_result" | "query_encounter" | "resolve_initiative" | "apply_effects",
   request: OwnerDigestInput & { request_id: string; request_digest: string },
   attestation: RuntimeAttestation,
 ): Promise<AnyRecord> {
@@ -910,6 +1012,41 @@ export function createHandler(deps: Dependencies = {}) {
           encounter:ownerResult.encounter ?? null,
           scope:{room_id:scope.roomId,world_id:scope.worldId,campaign_id:scope.campaignId},
           retry:{retryable:false,same_command_only:true,action:"resolve_initiative",retry_after_ms:0},
+        });
+      }
+
+      if (command.action === "apply_effects") {
+        const active = asRecord(await rpc(fetchImpl,supabaseUrl,serviceKey,
+          "Bearer " + serviceKey,"gm_v5_get_active_encounter_v1",{
+            p_room_id:scope.roomId,p_world_id:scope.worldId,p_campaign_id:scope.campaignId,
+          }),"ACTIVE_ENCOUNTER_INVALID");
+        if (active.status!=="found" || !isRecord(active.encounter)) {
+          return result("not_found",command.operation_id,{error_code:"ACTIVE_ENCOUNTER_NOT_FOUND"});
+        }
+        const encounter=active.encounter;
+        if (encounter.encounter_id!==command.payload?.encounter_id ||
+            encounter.status!=="active" ||
+            encounter.revision!==command.payload?.expected_revision) {
+          return result("conflict",command.operation_id,{
+            error_code:"COMBAT_ENCOUNTER_REVISION_MISMATCH",
+            current_revision:encounter.revision??null,
+          });
+        }
+        const signer=await readSigningKey(fetchImpl,supabaseUrl,serviceKey,env);
+        const built=await buildCombatEffectsOwnerRequest(command,userId,scope);
+        const attestation=await signOwnerRequest(built.request,built.scopeDigest,signer,now);
+        const ownerResult=await callOwner(
+          fetchImpl,supabaseUrl,serviceKey,"apply_effects",built.request,attestation
+        );
+        return result(String(ownerResult.status??"failure"),command.operation_id,{
+          request_id:command.request_id,
+          owner_result:ownerResult,
+          encounter_id:encounter.encounter_id,
+          resulting_revision:ownerResult.resulting_revision??null,
+          effects:ownerResult.receipt && isRecord(ownerResult.receipt)
+            ? ownerResult.receipt.effects ?? null : null,
+          scope:{room_id:scope.roomId,world_id:scope.worldId,campaign_id:scope.campaignId},
+          retry:{retryable:false,same_command_only:true,action:"query_operation",retry_after_ms:0},
         });
       }
 
