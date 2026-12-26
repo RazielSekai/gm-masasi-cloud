@@ -195,6 +195,7 @@ async function makeOwnerHandler(
     npcRoll?: (args: Record<string, unknown>) => unknown;
     initiativeCommit?: (args: Record<string, unknown>) => unknown;
     attackReceipt?: (args: Record<string, unknown>) => unknown;
+    turnAdvance?: (args: Record<string, unknown>) => unknown;
   } = {},
 ) {
   const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
@@ -311,6 +312,23 @@ async function makeOwnerHandler(
           attack_outcome:"hit",
           resulting_revision:8,
           combat_result:{status:"committed",resulting_revision:8},
+        });
+      }
+      if (url.includes("/rest/v1/rpc/gm_v5_advance_turn_v1")) {
+        const args = JSON.parse(String(init?.body || "{}"));
+        calls.push({ name:"turn_advance",args });
+        return json(handlers.turnAdvance ? handlers.turnAdvance(args) : {
+          contract_version:"GM_OWNER_RESULT_V1",
+          status:"committed",
+          resulting_revision:9,
+          receipt:{
+            encounter_id:args.p_encounter_id,
+            previous_actor_id:"a1000000-0000-4000-8000-000000000001",
+            current_actor_id:"a2000000-0000-4000-8000-000000000002",
+            round:1,turn_index:1,
+            turn_id:"aa000000-0000-4000-8000-000000000001",
+            resulting_revision:9,status:"committed",
+          },
         });
       }
       throw new Error("Unexpected Combat Owner dependency request: " + url);
@@ -2221,5 +2239,108 @@ Deno.test("Player attack receipt Runtime command rejects client-supplied damage 
   const body=await response.json();
   if(response.status!==400||body.error_code!=="COMBAT_ATTACK_RECEIPT_COMMAND_INVALID"||calls!==0){
     throw new Error("Runtime accepted client damage fields in an S-02 receipt command: "+JSON.stringify(body));
+  }
+});
+
+Deno.test("GM turn-advance command is signed to Combat Owner and bound to the current encounter revision", async () => {
+  const pair=await makeSigningPair();
+  const owner=await makeOwnerHandler(pair.publicJwk);
+  const requestId="ab000000-0000-4000-8000-000000000001";
+  const operationId="ac000000-0000-4000-8000-000000000001";
+  const expectedRevision=8;
+  let signedEnvelope:Record<string,unknown>|null=null;
+  const runtime=createRuntimeHandler({
+    env:runtimeEnv(pair.privateJwk),
+    now:()=>NOW,
+    fetch:async(input,init)=>{
+      const url=String(input);
+      if(url.endsWith("/auth/v1/user"))return json({id:USER_ID,is_anonymous:false});
+      if(url.endsWith("/rest/v1/rpc/dnd_get_gm_player_roster_v1")){
+        const args=JSON.parse(String(init?.body||"{}"));
+        if(args.p_room_code!=="ROOM01"||args.p_gm_key!=="g".repeat(32))
+          throw new Error("GM roster lookup did not bind the room and GM credential.");
+        return json({room_id:ROOM_ID,players:[{id:"a1000000-0000-4000-8000-000000000001",display_name:"Raziel"}]});
+      }
+      if(url.endsWith("/rest/v1/rpc/gm_v5_get_room_scope_v1"))
+        return json({status:"found",room_id:ROOM_ID,world_id:WORLD_ID,campaign_id:CAMPAIGN_ID});
+      if(url.endsWith("/rest/v1/rpc/gm_v5_get_active_encounter_v1"))
+        return json({status:"found",encounter:{encounter_id:ENCOUNTER_ID,status:"active",revision:expectedRevision}});
+      if(url.endsWith("/rest/v1/rpc/gm_v5_get_runtime_verification_key_v1"))
+        return json({status:"active",key_id:"runtime-key-01",algorithm:"ES256",
+          public_jwk:pair.publicJwk,not_before_ms:NOW-60_000,not_after_ms:null});
+      if(url.endsWith("/functions/v1/gm-v5-combat-owner")){
+        signedEnvelope=JSON.parse(String(init?.body||"{}"));
+        return await owner.handler(new Request(url,{
+          method:init?.method,headers:init?.headers,body:init?.body,
+        }));
+      }
+      throw new Error("Unexpected Runtime turn advance dependency: "+url);
+    },
+  });
+  const command={
+    protocol:"GM_GAME_COMMAND_V1",
+    action:"advance_turn",
+    request_id:requestId,
+    operation_id:operationId,
+    idempotency_key:"advance-turn:"+ROOM_ID+":"+operationId,
+    command_type:"combat.turn.advance",
+    expected_revisions:{combat:expectedRevision},
+    room_auth:{room_code:"ROOM01",gm_key:"g".repeat(32)},
+    payload:{encounter_id:ENCOUNTER_ID,expected_revision:expectedRevision},
+  };
+  const response=await runtime(new Request("https://edge.example/functions/v1/gm-v5-runtime",{
+    method:"POST",
+    headers:{Origin:"https://game.example",Authorization:"Bearer permanent-gm-token","Content-Type":"application/json"},
+    body:JSON.stringify(command),
+  }));
+  const body=await response.json();
+  if(response.status!==200||body.protocol!=="GM_GAME_RESULT_V1"||body.status!=="committed"||
+     body.turn?.current_actor_id!=="a2000000-0000-4000-8000-000000000002"||
+     body.resulting_revision!==9){
+    throw new Error("GM turn advance did not reach Combat Owner: "+JSON.stringify(body));
+  }
+  const calls=owner.calls.filter(call=>call.name==="turn_advance");
+  if(calls.length!==1)throw new Error("Combat Owner did not apply exactly one turn advance.");
+  const args=calls[0].args;
+  if(args.p_room_id!==ROOM_ID||args.p_world_id!==WORLD_ID||args.p_campaign_id!==CAMPAIGN_ID||
+     args.p_encounter_id!==ENCOUNTER_ID||args.p_expected_revision!==expectedRevision||
+     args.p_gm_user_id!==USER_ID||args.p_operation_id!==operationId||
+     args.p_idempotency_key!=="advance-turn:"+ROOM_ID+":"+operationId){
+    throw new Error("Combat Owner received incorrect GM turn scope or revision: "+JSON.stringify(args));
+  }
+  const signedRequest=(signedEnvelope?.request||{}) as Record<string,unknown>;
+  const payload=(signedRequest.payload||{}) as Record<string,unknown>;
+  const auth=(signedRequest.authorization_context||{}) as Record<string,unknown>;
+  if(signedRequest.actor_id!=="gm:"+USER_ID||
+     signedRequest.command_type!=="combat.turn.advance"||
+     JSON.stringify(Object.keys(payload).sort())!==JSON.stringify(["encounter_id","expected_revision"])||
+     JSON.stringify(auth.capabilities)!==JSON.stringify(["combat.encounter.query","combat.turn.advance"])){
+    throw new Error("Runtime signed an invalid GM turn-advance Owner request: "+JSON.stringify(signedEnvelope));
+  }
+});
+
+Deno.test("GM turn advance rejects arbitrary client initiative or actor changes", async () => {
+  let calls=0;
+  const runtime=createRuntimeHandler({
+    env:runtimeEnv({} as JsonWebKey),
+    fetch:async()=>{calls++;throw new Error("Invalid turn advance must fail before dependencies.");},
+  });
+  const response=await runtime(new Request("https://edge.example/functions/v1/gm-v5-runtime",{
+    method:"POST",
+    headers:{Origin:"https://game.example",Authorization:"Bearer permanent-gm-token","Content-Type":"application/json"},
+    body:JSON.stringify({
+      protocol:"GM_GAME_COMMAND_V1",action:"advance_turn",
+      request_id:"ad000000-0000-4000-8000-000000000001",
+      operation_id:"ae000000-0000-4000-8000-000000000001",
+      idempotency_key:"advance-turn:tamper",
+      command_type:"combat.turn.advance",
+      expected_revisions:{combat:8},
+      room_auth:{room_code:"ROOM01",gm_key:"g".repeat(32)},
+      payload:{encounter_id:ENCOUNTER_ID,expected_revision:8,current_actor_id:"npc:evil",turn_index:999},
+    }),
+  }));
+  const body=await response.json();
+  if(response.status!==400||body.error_code!=="COMBAT_TURN_ADVANCE_COMMAND_INVALID"||calls!==0){
+    throw new Error("Runtime accepted a client-supplied actor/order in turn advancement: "+JSON.stringify(body));
   }
 });
