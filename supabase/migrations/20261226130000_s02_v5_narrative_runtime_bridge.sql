@@ -81,8 +81,32 @@ ALTER FUNCTION public.s02_get_runtime_room_context_v1(text,uuid) OWNER TO postgr
 REVOKE ALL ON FUNCTION public.s02_get_runtime_room_context_v1(text,uuid) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.s02_get_runtime_room_context_v1(text,uuid) TO service_role;
 
--- The internal Runtime/Orchestrator uses the receipt lookup with service_role;
--- direct clients still cannot read the receipt table or mechanical payload.
-GRANT EXECUTE ON FUNCTION public.dnd_get_gm_update_v4_receipt_status_v1(text,text,uuid) TO service_role;
+-- The internal Runtime/Orchestrator and GM Context use a narrow allowlist
+-- of room-key-validated GM RPCs under service_role. No table privileges are granted.
+DO $bridge_acl$
+DECLARE
+  v_function record;
+BEGIN
+  FOR v_function IN
+    SELECT p.oid::regprocedure AS signature
+      FROM pg_proc p
+      JOIN pg_namespace n ON n.oid=p.pronamespace
+     WHERE n.nspname='public'
+       AND p.proname = ANY(ARRAY[
+         'dnd_get_gm_memory_v1',
+         'dnd_get_gm_player_roster_v1',
+         'dnd_get_narrative_context_read_v1',
+         'dnd_search_gm_memory_archive_v1',
+         'dnd_search_gm_story_archive_v1',
+         'dnd_get_gm_narrative_batch_v4',
+         'dnd_record_memory_shadow_v1',
+         'dnd_apply_gm_update_v4',
+         'dnd_get_gm_update_v4_receipt_status_v1'
+       ])
+  LOOP
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO service_role',v_function.signature);
+  END LOOP;
+END;
+$bridge_acl$;
 
 COMMIT;
