@@ -1528,6 +1528,7 @@
     <div class="footer-note">GM Masası · Gemini otomatik Oyun Yöneticisi · ana proje. Manuel V4 aktarımı yedek olarak korunur.</div>
   </div>
   <div id="toast" class="toast hidden"></div>
+<script src="../gm_scene/gm_scene_engine.js"></script>
 <script>
 (() => {
   const $ = (s, root=document) => root.querySelector(s);
@@ -2193,6 +2194,141 @@
     const response=await supabase.rpc(name,args);
     if(response.error) throw new Error(response.error.message);
     return response.data;
+  }
+
+  // V5 Sahne Motoru: deterministik üretim + S-02 yetkili oda deposu.
+  let v5SceneState={scope:'',revision:0,scene:null,loaded:false,loading:false,dirty:false,error:'',requestId:null,promise:null};
+  let v5ScenePollTimer=null;
+  function v5SceneScopeKey(){return String(session?.code||'').toUpperCase()+':'+String(session?.memberId||'');}
+  function renderV5ScenePage(){
+    return \`<section class="v5-scene-page">
+      <div class="v5-scene-heading"><div><span class="eyebrow">V5 · SAHNE VE MEKÂN</span><h2>Ortak Sahne Haritası</h2><p class="sheet-note">Dört deterministik mekân türü. Harita ve üzerindeki varlıklar oda üyeleriyle eşitlenir; değişiklikleri yalnızca Oyun Yöneticisi kaydeder.</p></div><span class="inventory-version-tag">Mekân Motoru v1</span></div>
+      <div id="v5SceneWorkspace">\${renderV5SceneWorkspace()}</div>
+    </section>\`;
+  }
+  function renderV5SceneWorkspace(){
+    const state=v5SceneState,engine=window.GMSceneEngine,isGM=hasHostAccess();
+    if(!engine)return '<div class="panel"><p class="muted">Sahne Motoru dosyası yüklenemedi.</p></div>';
+    if(state.loading&&!state.loaded)return '<div class="panel v5-scene-loading">Sahne verisi yükleniyor…</div>';
+    if(state.error&&!state.loaded)return \`<div class="panel"><p class="error">\${esc(state.error)}</p><button type="button" class="btn btn-ghost" data-v5-scene-refresh>Yeniden dene</button></div>\`;
+    const typeOptions=Object.entries(engine.TYPES).map(([key,label])=>\`<option value="\${esc(key)}" \${state.scene?.type===key?'selected':''}>\${esc(label)}</option>\`).join('');
+    const creator=isGM?\`<div class="v5-scene-create-row">
+      <label class="field"><span>Mekân türü</span><select id="v5SceneType">\${typeOptions}</select></label>
+      <label class="field"><span>Üretim tohumu</span><input id="v5SceneSeed" maxlength="64" value="\${esc(state.scene?.seed||'NERIS-001')}" placeholder="NERIS-001"></label>
+      <button type="button" class="btn btn-gold" data-v5-scene-create>\${state.scene?'Yeni sahne üret':'Sahne üret'}</button>
+    </div>\`:'';
+    if(!state.scene)return \`<div class="panel v5-scene-empty"><h3>Bu odada henüz sahne yok</h3><p class="sheet-note">\${isGM?'Bir mekân seçip üret; ardından kaydet.':'Oyun Yöneticisi ilk sahneyi oluşturduğunda burada görünecek.'}</p>\${creator}</div>\`;
+    let svg='';
+    try{svg=engine.renderToString(state.scene);}catch(error){return \`<div class="panel"><p class="error">Sahne çizilemedi: \${esc(error.message||error)}</p></div>\`;}
+    const entities=state.scene.entities.map(entity=>isGM?\`<div class="v5-scene-entity-row" data-v5-scene-entity-row="\${esc(entity.id)}">
+      <div class="v5-scene-entity-name"><strong>\${esc(entity.name||entity.id)}</strong><small>\${esc(engine.KINDS[entity.kind]||entity.kind)} · \${esc(entity.id)}</small></div>
+      <label>X <input type="number" min="0" max="\${state.scene.width-1}" data-v5-scene-x value="\${entity.x}"></label>
+      <label>Y <input type="number" min="0" max="\${state.scene.height-1}" data-v5-scene-y value="\${entity.y}"></label>
+      <button type="button" class="btn btn-ghost" data-v5-scene-move="\${esc(entity.id)}">Taşı</button>
+      <button type="button" class="btn btn-ghost v5-scene-danger" data-v5-scene-remove="\${esc(entity.id)}">Sil</button>
+    </div>\`:\`<div class="v5-scene-entity-readonly"><strong>\${esc(entity.name||entity.id)}</strong><small>\${esc(engine.KINDS[entity.kind]||entity.kind)} · X \${entity.x}, Y \${entity.y}</small></div>\`).join('');
+    const gmControls=isGM?\`<div class="panel v5-scene-editor">
+      <h3>Harita varlıkları</h3>
+      <div class="v5-scene-create-row">
+        <label class="field"><span>Varlık adı</span><input id="v5SceneEntityName" maxlength="60" value="Raziel"></label>
+        <label class="field"><span>Tür</span><select id="v5SceneEntityKind"><option value="pc">Oyuncu karakteri</option><option value="ally">Dost NPC</option><option value="neutral">Tarafsız NPC</option><option value="enemy">Düşman</option><option value="object">Nesne</option></select></label>
+        <label class="field"><span>X</span><input id="v5SceneEntityX" type="number" min="0" max="\${state.scene.width-1}" value="5"></label>
+        <label class="field"><span>Y</span><input id="v5SceneEntityY" type="number" min="0" max="\${state.scene.height-1}" value="5"></label>
+        <button type="button" class="btn btn-ghost" data-v5-scene-add>Varlık ekle</button>
+      </div>
+      <div class="v5-scene-entities">\${entities||'<p class="muted">Haritada henüz işaretlenmiş varlık yok.</p>'}</div>
+      <div class="v5-scene-save-row"><span class="v5-scene-revision">Revizyon \${state.revision}\${state.dirty?' · Kaydedilmemiş değişiklik':''}</span><button type="button" class="btn btn-gold" data-v5-scene-save \${state.dirty?'':'disabled'}>Sahneyi kaydet</button></div>
+    </div>\`:\`<div class="panel v5-scene-editor"><h3>Haritadaki varlıklar</h3><div class="v5-scene-entities">\${entities||'<p class="muted">Haritada henüz işaretlenmiş varlık yok.</p>'}</div><small class="sheet-note">Harita değişiklikleri Oyun Yöneticisi tarafından yapılır.</small></div>\`;
+    return \`<div class="v5-scene-meta"><span>\${esc(engine.TYPES[state.scene.type]||state.scene.type)} · \${state.scene.width} × \${state.scene.height}</span><span>Revizyon \${state.revision}\${state.dirty?' · Kaydedilmedi':''}</span><button type="button" class="btn btn-ghost" data-v5-scene-refresh>↻ Yenile</button></div>
+      <div class="v5-scene-canvas">\${svg}</div>
+      \${creator}
+      \${gmControls}
+      <div class="v5-scene-footnote">Üretim tohumu: \${esc(state.scene.seed)} · Üretici sürümü: \${esc(state.scene.generatorVersion||engine.version)}</div>\`;
+  }
+  async function loadV5RoomScene(force=false){
+    const scope=v5SceneScopeKey();
+    if(v5SceneState.scope!==scope)v5SceneState={scope,revision:0,scene:null,loaded:false,loading:false,dirty:false,error:'',requestId:null,promise:null};
+    if(v5SceneState.dirty&&!force)return;
+    if(v5SceneState.loading&&v5SceneState.promise)return v5SceneState.promise;
+    v5SceneState.loading=true;
+    const workspace=$('#v5SceneWorkspace');if(workspace)workspace.innerHTML=renderV5SceneWorkspace();
+    v5SceneState.promise=(async()=>{
+      const data=await s02Call('s02_scene_read_v1',{p_code:session.code,p_invite:session.inviteKey});
+      v5SceneState.revision=Number(data?.revision)||0;
+      v5SceneState.scene=data?.status==='ok'&&data.scene?window.GMSceneEngine.deserializeScene(JSON.stringify(data.scene)):null;
+      v5SceneState.loaded=true;v5SceneState.error='';v5SceneState.dirty=false;v5SceneState.requestId=null;
+    })().catch(error=>{v5SceneState.error=String(error?.message||error);v5SceneState.loaded=false;}).finally(()=>{
+      v5SceneState.loading=false;v5SceneState.promise=null;
+      const node=$('#v5SceneWorkspace');if(node){node.innerHTML=renderV5SceneWorkspace();bindV5ScenePageControls();}
+    });
+    return v5SceneState.promise;
+  }
+  function markV5SceneDirty(){v5SceneState.dirty=true;v5SceneState.requestId=null;const node=$('#v5SceneWorkspace');if(node){node.innerHTML=renderV5SceneWorkspace();bindV5ScenePageControls();}}
+  function bindV5ScenePageControls(){
+    const workspace=$('#v5SceneWorkspace');if(!workspace)return;
+    workspace.querySelector('[data-v5-scene-create]')?.addEventListener('click',()=>{
+      try{
+        const type=workspace.querySelector('#v5SceneType')?.value||'han';
+        const seed=String(workspace.querySelector('#v5SceneSeed')?.value||'').trim();
+        v5SceneState.scene=window.GMSceneEngine.generateScene({type,seed});
+        markV5SceneDirty();toast('Sahne üretildi. Kalıcı olması için kaydet.');
+      }catch(error){toast(error?.message||'Sahne üretilemedi.');}
+    });
+    workspace.querySelector('[data-v5-scene-add]')?.addEventListener('click',()=>{
+      try{
+        const name=String(workspace.querySelector('#v5SceneEntityName')?.value||'').trim()||'Yeni varlık';
+        const kind=workspace.querySelector('#v5SceneEntityKind')?.value||'pc';
+        const x=Number(workspace.querySelector('#v5SceneEntityX')?.value??5);
+        const y=Number(workspace.querySelector('#v5SceneEntityY')?.value??5);
+        const objectType=kind==='object'?'chest':undefined;
+        window.GMSceneEngine.addEntity(v5SceneState.scene,{kind,type:objectType,name,x,y});
+        markV5SceneDirty();
+      }catch(error){toast(error?.message||'Varlık eklenemedi.');}
+    });
+    workspace.querySelectorAll('[data-v5-scene-move]').forEach(button=>button.addEventListener('click',()=>{
+      try{
+        const row=button.closest('[data-v5-scene-entity-row]');
+        const x=Number(row?.querySelector('[data-v5-scene-x]')?.value);
+        const y=Number(row?.querySelector('[data-v5-scene-y]')?.value);
+        window.GMSceneEngine.moveEntity(v5SceneState.scene,button.dataset.v5SceneMove,{x,y});markV5SceneDirty();
+      }catch(error){toast(error?.message||'Varlık taşınamadı.');}
+    }));
+    workspace.querySelectorAll('[data-v5-scene-remove]').forEach(button=>button.addEventListener('click',()=>{
+      try{window.GMSceneEngine.removeEntity(v5SceneState.scene,button.dataset.v5SceneRemove);markV5SceneDirty();}
+      catch(error){toast(error?.message||'Varlık kaldırılamadı.');}
+    }));
+    workspace.querySelector('[data-v5-scene-save]')?.addEventListener('click',saveV5RoomScene);
+    workspace.querySelector('[data-v5-scene-refresh]')?.addEventListener('click',()=>loadV5RoomScene(true));
+  }
+  function bindV5ScenePage(){
+    bindV5ScenePageControls();
+    loadV5RoomScene();
+    if(v5ScenePollTimer)clearInterval(v5ScenePollTimer);
+    v5ScenePollTimer=setInterval(()=>{
+      if(activeTab==='scene'&&!document.hidden&&!v5SceneState.dirty&&!v5SceneState.loading)loadV5RoomScene(true).catch(()=>{});
+    },5000);
+  }
+  async function saveV5RoomScene(){
+    if(!hasHostAccess()){toast('Sahneyi yalnızca Oyun Yöneticisi kaydedebilir.');return;}
+    if(!v5SceneState.scene||!v5SceneState.dirty)return;
+    if(!v5SceneState.requestId)v5SceneState.requestId=crypto.randomUUID();
+    const button=$('#v5SceneWorkspace [data-v5-scene-save]');if(button)button.disabled=true;
+    try{
+      const result=await s02Call('s02_scene_save_v1',{
+        p_code:session.code,p_invite:session.inviteKey,p_gm_key:session.gmKey,
+        p_request_id:v5SceneState.requestId,p_expected_revision:v5SceneState.revision,
+        p_scene:v5SceneState.scene
+      });
+      if(result?.status==='conflict'){
+        toast(\`Sahne revizyonu değişmiş. Sunucudaki revizyon \${result.current_revision}; önce yenileyip birleştir.\`);
+        if(button)button.disabled=false;return;
+      }
+      if(result?.status!=='saved')throw new Error('Sahne kaydı doğrulanamadı.');
+      v5SceneState.revision=Number(result.revision)||v5SceneState.revision;
+      v5SceneState.dirty=false;v5SceneState.requestId=null;
+      const node=$('#v5SceneWorkspace');if(node){node.innerHTML=renderV5SceneWorkspace();bindV5ScenePageControls();}
+      toast('Sahne kaydedildi ve oyuncularla eşitlendi.');
+    }catch(error){if(button)button.disabled=false;toast((error?.message||'Sahne kaydedilemedi.')+' Aynı işlem kimliğiyle yeniden deneyebilirsin.');}
   }
 
   // One browser-stored operation id links the S-02 player message and the V4/NE narrative turn.
@@ -6855,17 +6991,23 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
         <button class="tab ${activeTab==='adventure'?'active':''}" data-tab="adventure">⚔ Macera</button>
         <button class="tab ${activeTab==='quests'?'active':''}" data-tab="quests">▤ Görevler${questNoticeCount?` <span class="quest-tab-badge">${questNoticeCount>9?'9+':questNoticeCount}</span>`:''}</button>
         <button class="tab ${activeTab==='character'?'active':''}" data-tab="character">♙ Karakterim</button>
+        <button class="tab ${activeTab==='scene'?'active':''}" data-tab="scene">⌖ Sahne</button>
         <button class="tab ${activeTab==='atlas'?'active':''}" data-tab="atlas">✧ Külliyat</button>
         ${isHost?'<button class="tab '+(activeTab==='gm'?'active':'')+'" data-tab="gm">✦ Oyun Yöneticisi</button>':''}
       </nav>
       <div class="room-content">
-      ${activeTab==='adventure'?renderAdventure(room,players,messages,actions,myChar,false):activeTab==='quests'?renderQuestPage(room,players):activeTab==='character'?renderCharacter(myChar,false):activeTab==='atlas'?renderAtlas(room,players):isHost?safeRenderGM(room,players,messages,actions):renderAdventure(room,players,messages,actions,myChar,false)}
+      ${activeTab==='adventure'?renderAdventure(room,players,messages,actions,myChar,false):activeTab==='quests'?renderQuestPage(room,players):activeTab==='character'?renderCharacter(myChar,false):activeTab==='scene'?renderV5ScenePage(room,players):activeTab==='atlas'?renderAtlas(room,players):isHost?safeRenderGM(room,players,messages,actions):renderAdventure(room,players,messages,actions,myChar,false)}
       </div>
       </div>
     `;
     if(activeTab==='adventure')restoreJournalViewState(journalViewState);
     if(activeTab==='quests')restoreQuestPageViewState(previousQuestViewState||retainedQuestPageViewState);
     localizeVisibleText(app);
+    if(activeTab==='scene'){
+      bindV5ScenePage();
+    }else{
+      if(v5ScenePollTimer){clearInterval(v5ScenePollTimer);v5ScenePollTimer=null;}
+    }
     if(activeTab==='adventure'){
       applyAdventurePanelVisibility();
       const panelMenu=$('.dashboard-panel-menu');if(panelMenu)panelMenu.open=dashboardPanelMenuOpen;
@@ -14367,4 +14509,34 @@ var(--line);border:2px solid var(--bg);box-shadow:0 0 0 1px var(--line)}
     .composer-keyboard-hint{display:none!important}
     .composer-action-row .composer-submit-button{flex:1 1 auto!important;min-width:0!important}
   }
+</style>
+
+<style id="v5-scene-engine-ui">
+.v5-scene-page{display:grid;gap:14px;padding:4px 0 20px}
+.v5-scene-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:8px 3px 4px}
+.v5-scene-heading h2{margin:5px 0;font-size:clamp(22px,3vw,30px);color:var(--text)}
+.v5-scene-heading .sheet-note{max-width:740px;margin:0}
+.v5-scene-create-row{display:flex;align-items:end;flex-wrap:wrap;gap:10px}
+.v5-scene-create-row .field{flex:1 1 145px;min-width:115px;margin:0}
+.v5-scene-create-row .btn{min-height:40px}
+.v5-scene-empty{display:grid;gap:12px;padding:20px}
+.v5-scene-loading{padding:22px;text-align:center;color:var(--muted)}
+.v5-scene-meta{display:flex;align-items:center;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:12px}
+.v5-scene-meta .btn{margin-left:auto}
+.v5-scene-canvas{overflow:hidden;border:1px solid var(--line);border-radius:14px;background:#11151d;box-shadow:0 12px 35px #0005}
+.v5-scene-canvas svg{display:block;width:100%;height:auto;max-height:76vh}
+.v5-scene-editor{display:grid;gap:12px;padding:14px}
+.v5-scene-editor h3{margin:0}
+.v5-scene-entities{display:grid;gap:7px}
+.v5-scene-entity-row{display:grid;grid-template-columns:minmax(120px,1fr) 75px 75px auto auto;align-items:center;gap:7px;padding:8px;border:1px solid var(--line);border-radius:9px}
+.v5-scene-entity-name{display:grid;gap:2px;min-width:0}
+.v5-scene-entity-name strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v5-scene-entity-name small,.v5-scene-entity-readonly small{color:var(--muted);font-size:10px}
+.v5-scene-entity-row label{display:grid;gap:3px;color:var(--muted);font-size:10px}
+.v5-scene-entity-row input{width:100%;min-width:0;padding:6px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--text)}
+.v5-scene-entity-readonly{display:flex;justify-content:space-between;gap:10px;padding:7px 4px;border-bottom:1px solid var(--line)}
+.v5-scene-save-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:9px;border-top:1px solid var(--line)}
+.v5-scene-revision,.v5-scene-footnote{font-size:11px;color:var(--muted)}
+.v5-scene-danger{color:#e28a83!important}
+@media(max-width:680px){.v5-scene-entity-row{grid-template-columns:1fr 1fr}.v5-scene-entity-name{grid-column:1/-1}.v5-scene-entity-row button{width:100%}.v5-scene-heading{display:block}.v5-scene-heading .inventory-version-tag{display:inline-flex;margin-top:8px}}
 </style>
