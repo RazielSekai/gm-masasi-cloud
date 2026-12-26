@@ -2248,7 +2248,7 @@ Deno.test("GM turn-advance command is signed to Combat Owner and bound to the cu
   const requestId="ab000000-0000-4000-8000-000000000001";
   const operationId="ac000000-0000-4000-8000-000000000001";
   const expectedRevision=8;
-  let signedEnvelope:Record<string,unknown>|null=null;
+  const signedEnvelopeCapture:{value:Record<string,unknown>|null}={value:null};
   const runtime=createRuntimeHandler({
     env:runtimeEnv(pair.privateJwk),
     now:()=>NOW,
@@ -2269,7 +2269,7 @@ Deno.test("GM turn-advance command is signed to Combat Owner and bound to the cu
         return json({status:"active",key_id:"runtime-key-01",algorithm:"ES256",
           public_jwk:pair.publicJwk,not_before_ms:NOW-60_000,not_after_ms:null});
       if(url.endsWith("/functions/v1/gm-v5-combat-owner")){
-        signedEnvelope=JSON.parse(String(init?.body||"{}"));
+        signedEnvelopeCapture.value=JSON.parse(String(init?.body||"{}"));
         return await owner.handler(new Request(url,{
           method:init?.method,headers:init?.headers,body:init?.body,
         }));
@@ -2308,14 +2308,14 @@ Deno.test("GM turn-advance command is signed to Combat Owner and bound to the cu
      args.p_idempotency_key!=="advance-turn:"+ROOM_ID+":"+operationId){
     throw new Error("Combat Owner received incorrect GM turn scope or revision: "+JSON.stringify(args));
   }
-  const signedRequest=(signedEnvelope?.request||{}) as Record<string,unknown>;
+  const signedRequest=(signedEnvelopeCapture.value?.request||{}) as Record<string,unknown>;
   const payload=(signedRequest.payload||{}) as Record<string,unknown>;
   const auth=(signedRequest.authorization_context||{}) as Record<string,unknown>;
   if(signedRequest.actor_id!=="gm:"+USER_ID||
      signedRequest.command_type!=="combat.turn.advance"||
      JSON.stringify(Object.keys(payload).sort())!==JSON.stringify(["encounter_id","expected_revision"])||
      JSON.stringify(auth.capabilities)!==JSON.stringify(["combat.encounter.query","combat.turn.advance"])){
-    throw new Error("Runtime signed an invalid GM turn-advance Owner request: "+JSON.stringify(signedEnvelope));
+    throw new Error("Runtime signed an invalid GM turn-advance Owner request: "+JSON.stringify(signedEnvelopeCapture.value));
   }
 });
 
