@@ -10,6 +10,11 @@ DECLARE
   v_gm_message_id bigint;
   v_result jsonb;
   v_duplicate jsonb;
+  v_apply_result jsonb;
+  v_apply_duplicate jsonb;
+  v_apply_conflict jsonb;
+  v_target_hp_after integer;
+  v_expected_hp integer;
   v_caught boolean;
   v_encounter gm_combat.encounters%ROWTYPE;
   v_room_row public.dnd_rooms%ROWTYPE;
@@ -77,6 +82,9 @@ BEGIN
      SET initiative_state=jsonb_set(initiative_state,'{current_actor_id}',to_jsonb(v_pc_one::text)),
          revision=revision+1,updated_at=clock_timestamp()
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  SELECT * INTO v_encounter
+    FROM gm_combat.encounters
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
 
   SELECT hit_points INTO v_target_hp_before
     FROM gm_combat.combatant_states
@@ -141,8 +149,8 @@ BEGIN
      WHERE id=(v_result->>'receipt_id')::uuid AND consumed_at IS NOT NULL
   ) THEN RAISE EXCEPTION 'S02_WEAPON_ATTACK_RECEIPT_NOT_CONSUMED'; END IF;
 
-  -- S-02 produces an attack/damage receipt; V5 Combat Owner is still the only
-  -- component allowed to apply that damage to the target's HP.
+  -- S-02 owns the roll. Before the signed Runtime -> Combat Owner receipt
+  -- apply command, the S-02 RPC must not mutate target HP.
   IF (SELECT hit_points FROM gm_combat.combatant_states
        WHERE encounter_id=v_encounter.encounter_id AND actor_id=v_goblin)<>v_target_hp_before THEN
     RAISE EXCEPTION 'S02_WEAPON_ATTACK_ROLL_MUTATED_TARGET_HP: before=% after=%',
@@ -150,5 +158,73 @@ BEGIN
       (SELECT hit_points FROM gm_combat.combatant_states
         WHERE encounter_id=v_encounter.encounter_id AND actor_id=v_goblin);
   END IF;
+
+  IF to_regprocedure('public.gm_v5_apply_s02_weapon_attack_receipt_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,uuid,uuid,uuid,text,text,uuid)') IS NULL
+     OR NOT has_function_privilege('service_role',
+       'public.gm_v5_apply_s02_weapon_attack_receipt_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,uuid,uuid,uuid,text,text,uuid)','EXECUTE')
+     OR has_function_privilege('anon',
+       'public.gm_v5_apply_s02_weapon_attack_receipt_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,uuid,uuid,uuid,text,text,uuid)','EXECUTE') THEN
+    RAISE EXCEPTION 'V5_S02_ATTACK_APPLY_RPC_PRIVILEGE_BOUNDARY_INVALID';
+  END IF;
+
+  v_apply_result:=public.gm_v5_apply_s02_weapon_attack_receipt_v1(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter.revision,'71000000-0000-4000-8000-000000000001',v_pc_one,
+    '65000000-0000-4000-8000-000000000001',
+    '66000000-0000-4000-8000-000000000001',
+    '67000000-0000-4000-8000-000000000001',
+    'weapon-attack:'||v_result->>'receipt_id',
+    'sha256:'||repeat('e',64),(v_result->>'receipt_id')::uuid
+  );
+  IF v_apply_result->>'status'<>'committed'
+     OR v_apply_result->>'attack_outcome'<>'hit'
+     OR v_apply_result->'attack_result'->>'receipt_id' IS NOT NULL
+     OR v_apply_result->'combat_result'->>'status'<>'committed' THEN
+    RAISE EXCEPTION 'V5_S02_ATTACK_RECEIPT_NOT_APPLIED_BY_COMBAT_OWNER: %',v_apply_result;
+  END IF;
+  v_target_hp_after:=(SELECT hit_points FROM gm_combat.combatant_states
+    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_goblin);
+  v_expected_hp:=greatest(0,v_target_hp_before-(v_result->'result'->>'damage_total')::integer);
+  IF v_target_hp_after<>v_expected_hp THEN
+    RAISE EXCEPTION 'V5_S02_ATTACK_DAMAGE_NOT_APPLIED_ONCE: before=% expected=% actual=% receipt=%',
+      v_target_hp_before,v_expected_hp,v_target_hp_after,v_result;
+  END IF;
+
+  -- Same operation replays the Combat Owner receipt; a different operation
+  -- cannot consume the same S-02 receipt again.
+  v_apply_duplicate:=public.gm_v5_apply_s02_weapon_attack_receipt_v1(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter.revision,'71000000-0000-4000-8000-000000000001',v_pc_one,
+    '65000000-0000-4000-8000-000000000001',
+    '66000000-0000-4000-8000-000000000001',
+    '67000000-0000-4000-8000-000000000001',
+    'weapon-attack:'||v_result->>'receipt_id',
+    'sha256:'||repeat('e',64),(v_result->>'receipt_id')::uuid
+  );
+  IF v_apply_duplicate->>'status'<>'duplicate' THEN
+    RAISE EXCEPTION 'V5_S02_ATTACK_RECEIPT_REPLAY_NOT_IDEMPOTENT: %',v_apply_duplicate;
+  END IF;
+
+  v_apply_conflict:=public.gm_v5_apply_s02_weapon_attack_receipt_v1(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter.revision,'71000000-0000-4000-8000-000000000001',v_pc_one,
+    '65000000-0000-4000-8000-000000000002',
+    '66000000-0000-4000-8000-000000000002',
+    '67000000-0000-4000-8000-000000000002',
+    'weapon-attack-second:'||v_result->>'receipt_id',
+    'sha256:'||repeat('f',64),(v_result->>'receipt_id')::uuid
+  );
+  IF v_apply_conflict->>'status'<>'conflict'
+     OR (SELECT hit_points FROM gm_combat.combatant_states
+          WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_goblin)<>v_target_hp_after THEN
+    RAISE EXCEPTION 'V5_S02_ATTACK_RECEIPT_SECOND_CONSUMPTION_NOT_REJECTED';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM gm_s02.receipts
+     WHERE id=(v_result->>'receipt_id')::uuid
+       AND v5_combat_applied_at IS NOT NULL
+       AND v5_combat_operation_id='66000000-0000-4000-8000-000000000001'
+  ) THEN RAISE EXCEPTION 'V5_S02_ATTACK_RECEIPT_CONSUMPTION_AUDIT_MISSING'; END IF;
 END;
 $weapon_attack$;
