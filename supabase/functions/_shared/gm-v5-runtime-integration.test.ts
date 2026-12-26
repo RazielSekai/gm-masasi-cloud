@@ -85,6 +85,7 @@ async function makeOwnerHandler(
     create?: (args: Record<string, unknown>) => unknown;
     query?: (args: Record<string, unknown>) => unknown;
     active?: (args: Record<string, unknown>) => unknown;
+    initiative?: (args: Record<string, unknown>) => unknown;
   } = {},
 ) {
   const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
@@ -148,6 +149,17 @@ async function makeOwnerHandler(
           world_id: args.p_world_id,
           campaign_id: args.p_campaign_id,
           encounter: null,
+        });
+      }
+      if (url.includes("/rest/v1/rpc/s02_get_gm_initiative_receipts_v1")) {
+        const args = JSON.parse(String(init?.body || "{}"));
+        calls.push({ name: "s02_initiative_receipts", args });
+        return json(handlers.initiative ? handlers.initiative(args) : {
+          status: "not_ready",
+          reason: "TEST_S02_RECEIPT_STATE_NOT_CONFIGURED",
+          expected_count: 0,
+          received_count: 0,
+          results: [],
         });
       }
       throw new Error("Unexpected Combat Owner dependency request: " + url);
@@ -359,6 +371,18 @@ Deno.test("Active encounter read remains available when the current player roste
       campaign_id: CAMPAIGN_ID,
       encounter: activeEncounter,
     }),
+    initiative: () => ({
+      status:"pending",
+      gm_message_id:"1001",
+      expected_count:2,
+      received_count:1,
+      expected_member_ids:["a1000000-0000-4000-8000-000000000001","a1000000-0000-4000-8000-000000000002"],
+      missing_member_ids:["a1000000-0000-4000-8000-000000000002"],
+      results:[{
+        member_id:"a1000000-0000-4000-8000-000000000001",
+        initiative_total:17,natural:11,dex_modifier:6,marker_index:0,
+      }],
+    }),
   });
   const fetch: typeof globalThis.fetch = async (input, init) => {
     const url = String(input);
@@ -404,6 +428,60 @@ Deno.test("Active encounter read remains available when the current player roste
   const body=await response.json();
   if(response.status!==200 || body.status!=="found" || body.encounter?.encounter_id!==ENCOUNTER_ID) {
     throw new Error("Empty current roster blocked active encounter read: "+JSON.stringify(body));
+  }
+});
+
+Deno.test("Combat Owner joins the active encounter with authoritative S-02 initiative receipt status", async () => {
+  const pair = await makeSigningPair();
+  const initiative = {
+    status:"ready",
+    room_id:ROOM_ID,
+    gm_message_id:"1001",
+    expected_count:2,
+    received_count:2,
+    missing_member_ids:[],
+    results:[
+      { member_id:"a1000000-0000-4000-8000-000000000001",initiative_total:17,natural:11,dex_modifier:6,marker_index:0 },
+      { member_id:"a1000000-0000-4000-8000-000000000002",initiative_total:14,natural:8,dex_modifier:6,marker_index:1 },
+    ],
+  };
+  const owner = await makeOwnerHandler(pair.publicJwk,{
+    active:args=>({
+      contract_version:"GM_OWNER_RESULT_V1",
+      status:"found",
+      room_id:args.p_room_id,
+      world_id:args.p_world_id,
+      campaign_id:args.p_campaign_id,
+      encounter:{
+        encounter_id:ENCOUNTER_ID,
+        status:"collecting_initiative",
+        revision:1,
+        roster_snapshot:{
+          players:[
+            { actor_id:"a1000000-0000-4000-8000-000000000001",display_name:"Raziel",actor_type:"player" },
+            { actor_id:"a1000000-0000-4000-8000-000000000002",display_name:"Nero",actor_type:"player" },
+          ],
+          npcs:[],
+        },
+      },
+    }),
+    initiative:args=>({
+      ...initiative,
+      room_id:args.p_room_id,
+    }),
+  });
+  const token = await makeOwnerEnvelope(pair,"query_encounter");
+  const response = await owner.handler(token);
+  const body = await response.json();
+  if(response.status!==200 || body.status!=="found" ||
+     body.initiative_status?.status!=="ready" ||
+     body.initiative_status?.results?.[0]?.initiative_total!==17 ||
+     body.initiative_status?.results?.[1]?.initiative_total!==14) {
+    throw new Error("Combat Owner did not attach canonical S-02 receipts: "+JSON.stringify(body));
+  }
+  const receiptCalls=owner.calls.filter(call=>call.name==="s02_initiative_receipts");
+  if(receiptCalls.length!==1 || receiptCalls[0].args.p_room_id!==ROOM_ID) {
+    throw new Error("Combat Owner did not make exactly one room-scoped S-02 receipt read.");
   }
 });
 
