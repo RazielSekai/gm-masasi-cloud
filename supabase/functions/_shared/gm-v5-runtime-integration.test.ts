@@ -2114,7 +2114,7 @@ Deno.test("Player S-02 weapon receipt is signed to Combat Owner and bound to the
   const requestId="a4000000-0000-4000-8000-000000000001";
   const operationId="a5000000-0000-4000-8000-000000000001";
   const encounterRevision=7;
-  let capturedOwnerEnvelope: Record<string, unknown> | null = null;
+  const ownerEnvelopeCapture: { value: Record<string, unknown> | null } = { value: null };
   const runtime=createRuntimeHandler({
     env:runtimeEnv(pair.privateJwk),
     now:()=>NOW,
@@ -2142,7 +2142,7 @@ Deno.test("Player S-02 weapon receipt is signed to Combat Owner and bound to the
         });
       }
       if(url.endsWith("/functions/v1/gm-v5-combat-owner")){
-        capturedOwnerEnvelope=JSON.parse(String(init?.body||"{}"));
+        ownerEnvelopeCapture.value=JSON.parse(String(init?.body||"{}"));
         return await owner.handler(new Request(url,{
           method:init?.method,headers:init?.headers,body:init?.body,
         }));
@@ -2185,12 +2185,12 @@ Deno.test("Player S-02 weapon receipt is signed to Combat Owner and bound to the
      args.p_idempotency_key!=="weapon-attack:"+receiptId){
     throw new Error("Combat Owner received a forged/incorrect player receipt binding: "+JSON.stringify(args));
   }
-  const signedRequest=(capturedOwnerEnvelope?.request||{}) as Record<string,unknown>;
+  const signedRequest=(ownerEnvelopeCapture.value?.request||{}) as Record<string,unknown>;
   const signedPayload=(signedRequest.payload||{}) as Record<string,unknown>;
   if(JSON.stringify(Object.keys(signedPayload).sort())!==JSON.stringify(["encounter_id","expected_revision","receipt_id"])||
      signedRequest.actor_id!=="player:"+playerMemberId||
      signedRequest.command_type!=="combat.attack.receipt.apply"){
-    throw new Error("Runtime signed extra client damage data or failed to bind the S-02 player actor: "+JSON.stringify(capturedOwnerEnvelope));
+    throw new Error("Runtime signed extra client damage data or failed to bind the S-02 player actor: "+JSON.stringify(ownerEnvelopeCapture.value));
   }
 });
 
