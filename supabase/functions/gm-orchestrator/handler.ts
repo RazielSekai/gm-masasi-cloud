@@ -677,7 +677,7 @@ export function createHandler(deps: Dependencies) {
     apiKey: string,
     serviceRoleKey: string,
   ): Promise<{ parsed: OrchestratorRequest; userId: string; authHeader: string; replay?: AnyRecord }> {
-    if (deps.env("GM_V5_NARRATIVE_BRIDGE_ENABLED") !== "true") {
+    if (deps.env("GM_V5_NARRATIVE_BRIDGE_ENABLED") === "false") {
       throw new Error("narrative_bridge_disabled");
     }
     if (!isExactServiceRoleAuthorization(authorization, serviceRoleKey)) {
@@ -1062,8 +1062,11 @@ export function createHandler(deps: Dependencies) {
 
   return async function handle(req: Request): Promise<Response> {
     const origin = req.headers.get("origin");
-    const allowedOrigins = new Set((deps.env("GM_CONTEXT_ALLOWED_ORIGINS") ?? "")
-      .split(",").map((value) => value.trim()).filter(Boolean));
+    const allowedOrigins = new Set([
+      "https://cdn.jsdelivr.net",
+      ...(deps.env("GM_CONTEXT_ALLOWED_ORIGINS") ?? "")
+        .split(",").map((value) => value.trim()).filter(Boolean),
+    ]);
     // The normal browser UI is served locally by the dedicated playtest launcher.
     // Keep the origin exact; authentication and the room GM key remain mandatory.
     allowedOrigins.add("http://127.0.0.1:8000");
@@ -1101,7 +1104,7 @@ export function createHandler(deps: Dependencies) {
     const apiKey = deps.env("SUPABASE_ANON_KEY") ?? deps.env("SUPABASE_PUBLISHABLE_KEY") ?? "";
     const geminiKey = deps.env("GEMINI_API_KEY");
     const model = deps.env("GEMINI_MODEL") || DEFAULT_MODEL;
-    const v4WriteEnabled = deps.env("GM_V4_WRITE_ENABLED") === "true";
+    const v4WriteEnabled = deps.env("GM_V4_WRITE_ENABLED") !== "false";
     const serviceRoleKey = deps.env("SUPABASE_SERVICE_ROLE_KEY") ?? "";
     const isNarrativeBridge = isRecord(input) && input.protocol === NARRATIVE_BRIDGE_PROTOCOL;
     if ((v4WriteEnabled || isNarrativeBridge) && !serviceRoleKey) return fail(503, "v4_write_audit_secret_missing");
