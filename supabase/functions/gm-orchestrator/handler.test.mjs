@@ -1761,6 +1761,52 @@ test("server derives a canonical Investigation roll marker from action_resolutio
   }), null);
 });
 
+test("server replaces a mismatched roll marker and synchronizes the scene bridge from structured actions", () => {
+  const correctMarker = "[[ZAR_ISTEGI:" + userId + ":int:13:kontrol:investigation]]";
+  const wrongMarker = "[[ZAR_ISTEGI:" + userId + ":wis:8:kontrol:perception]]";
+  const hook = "Kumaşın nemli kenarı patikadaki kırık dallara uzanıyor; Nero izlerin devamını mı araştıracak?";
+  const resolution = [{
+    player_id: userId,
+    action_summary: "Nero kumaşın dikiş işaretini inceler",
+    result_kind: "ability_check",
+    check_mode: "individual",
+    ability: "int",
+    skill: "investigation",
+    dc: 13,
+    marker: wrongMarker,
+    rationale: "İşaretin anlamı belirsiz ve başarısızlığın anlamlı sonucu var.",
+  }];
+  const bridge = {
+    current_stage: "Kumaş işaretini araştırma",
+    resolved_beat: "Nero kumaşı incelemeye başladı; sonucu henüz belli değil.",
+    transition: "await_player",
+    next_step: "Investigation zarının sonucuna göre kumaşın izi takip edilecek.",
+    player_hook: hook,
+    active_hook: "Kumaşın kayıp kızın izine bağlantısı araştırılacak.",
+    pending_markers: [wrongMarker],
+    resolved_hooks: [],
+  };
+  const normalized = canonicalizeActionResolutionMarkers(
+    "Nero kumaşın dikiş işaretini dikkatle inceler.\\n\\n" + wrongMarker + "\\n\\n" + hook,
+    resolution,
+    bridge,
+  );
+
+  assert.equal(normalized.action_resolution[0].marker, correctMarker);
+  assert.deepEqual(normalized.scene_bridge.pending_markers, [correctMarker]);
+  assert.equal(normalized.scene_bridge.transition, "await_roll");
+  assert.equal(normalized.narrative.includes(wrongMarker), false);
+  assert.ok(normalized.narrative.includes(correctMarker));
+  assert.ok(normalized.narrative.trimEnd().endsWith(hook));
+  assert.equal(
+    validateDndActionResolutionContract(normalized.action_resolution, normalized.narrative, {
+      players: [{ id: userId, display_name: "Test Oyuncusu" }],
+    }),
+    null,
+  );
+});
+
+
 test("server derives saving throw, attack and initiative markers from structured action records", () => {
   const cases = [
     [{ player_id: userId, result_kind: "saving_throw", ability: "wis", dc: 12, marker: "" }, "[[ZAR_ISTEGI:" + userId + ":wis:12:kurtarma]]"],
