@@ -36,7 +36,7 @@ DECLARE
   v_players jsonb;
   v_npcs jsonb := '[]'::jsonb;
   v_npc_ids text[] := ARRAY[]::text[];
-  v_npc_record jsonb;
+  v_npc_record record;
   v_raw_npc_id text;
   v_npc_id text;
   v_npc_name text;
@@ -145,16 +145,16 @@ BEGIN
       ) AS n(value)
   LOOP
     v_npc_present :=
-      v_npc_record->'in_scene'='true'::jsonb OR
-      v_npc_record->'is_present'='true'::jsonb OR
-      v_npc_record->'present'='true'::jsonb OR
-      lower(coalesce(v_npc_record->>'scene_presence',''))='present';
+      v_npc_record.value->'in_scene'='true'::jsonb OR
+      v_npc_record.value->'is_present'='true'::jsonb OR
+      v_npc_record.value->'present'='true'::jsonb OR
+      lower(coalesce(v_npc_record.value->>'scene_presence',''))='present';
 
     IF v_npc_present THEN
       v_raw_npc_id := coalesce(
-        nullif(v_npc_record->>'key',''),
-        nullif(v_npc_record->>'id',''),
-        nullif(v_npc_record->>'npc_id','')
+        nullif(v_npc_record.value->>'key',''),
+        nullif(v_npc_record.value->>'id',''),
+        nullif(v_npc_record.value->>'npc_id','')
       );
       IF v_raw_npc_id IS NOT NULL THEN
         IF v_raw_npc_id !~ '^npc:[a-z0-9]+(-[a-z0-9]+)*$' THEN
@@ -162,7 +162,7 @@ BEGIN
         END IF;
         v_npc_id := v_raw_npc_id;
       ELSE
-        v_npc_name := nullif(btrim(v_npc_record->>'name'),'');
+        v_npc_name := nullif(btrim(v_npc_record.value->>'name'),'');
         IF v_npc_name IS NULL THEN
           RAISE EXCEPTION 'ACTIVE_SCENE_NPC_ID_MISSING';
         END IF;
@@ -193,7 +193,7 @@ BEGIN
       v_npc_ids := array_append(v_npc_ids,v_npc_id);
       v_npcs := v_npcs || jsonb_build_array(jsonb_build_object(
         'actor_id',v_npc_id,
-        'display_name',left(btrim(coalesce(nullif(v_npc_record->>'name',''),v_npc_id)),80),
+        'display_name',left(btrim(coalesce(nullif(v_npc_record.value->>'name',''),v_npc_id)),80),
         'actor_type','npc',
         'source','gm_memory.active_presence'
       ));
