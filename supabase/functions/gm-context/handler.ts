@@ -227,6 +227,7 @@ export function createHandler(deps: HandlerDeps = {}) {
   const rate = new Map<string, number[]>();
   const allowedOrigins = parseAllowedOrigins(env("GM_CONTEXT_ALLOWED_ORIGINS"));
   allowedOrigins.add("https://cdn.jsdelivr.net");
+  allowedOrigins.add("null");
   // Dedicated local playtest origin. This is a browser-origin allowance only;
   // Supabase JWT verification and GM room-key validation remain in force.
   allowedOrigins.add("http://127.0.0.1:8000");
