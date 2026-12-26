@@ -1940,7 +1940,7 @@ test("Gemini narrative-only completion gets one forced V4 submit retry before th
 
   assert.equal(response.status, 200, JSON.stringify(body));
   assert.equal(body.ok, true);
-  assert.match(body.text, /Sahne kaydedildi/);
+  assert.equal(body.text, submission.narrative, "the successful V4 receipt returns the persisted narrative");
 
   const interactions = calls.filter(call => call.url.includes("/v1beta/interactions"));
   assert.equal(interactions.length, 3);
