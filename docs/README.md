@@ -6,6 +6,10 @@ Oyuncu serbest sohbeti `narrative.turn`, tüm oyuncuların hamlelerinden sonra �
 
 **[GM Masası V5 test arayüzünü aç](https://cdn.jsdelivr.net/gh/RazielSekai/gm-masasi-cloud@feature/v5-full-integration-20261226/docs/s02/GM_Masasi_A16_35_1_V5_Test.html)**
 
+**[GM Masası V5 otomatik hikâye test kapanış kaydını görüntüle](V5_STORY_TEST_CLOSEOUT_2026-12-26.md)**
+
+Otomatik hikâye entegrasyon/regresyon kapsamı 2026-12-26 tarihinde CI #51956195228 ile kapatıldı. Yeni konuşma açılması tek başına bu testleri yeniden çalıştırma gerekçesi değildir; kapsam ve tekrar koşulları kapanış kaydında yazılıdır. Gerçek Gemini sağlayıcı çağrısı ve gerçek oyunculu/tarayıcı kabulü ayrıca beklemededir.
+
 Kaynak dalı: `feature/v5-full-integration-20261226`
 
 Canlı Supabase projesine bağlanır. HTML yalnızca publishable key içerir; private signer, service-role veya Gemini secret içermez.
