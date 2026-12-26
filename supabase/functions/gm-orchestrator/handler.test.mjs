@@ -1725,12 +1725,14 @@ test("a doubtful NPC's social bargain cannot be persisted without a verified Per
     room_code: "TESTROOM", gm_key: gmKey, user_message: userMessage,
   } }));
   const body = await response.json();
+  const applyCalls = calls.filter(x => x.url.includes("/rpc/dnd_apply_gm_update_v4"));
+  const persistedUpdate = applyCalls.length ? JSON.parse(applyCalls[0].init.body).p_update : null;
 
   assert.equal(response.status, 200);
   assert.equal(body.ok, true);
   assert.equal(body.text.endsWith(socialHook), true);
   assert.equal(applyCalls.length, 1, "only the verified Persuasion check may commit the turn");
-  const socialPersisted = JSON.parse(applyCalls[0].init.body).p_update;
+  const socialPersisted = persistedUpdate;
   assert.ok(socialPersisted.narrative.includes(rollMarker), "the verified Persuasion marker must be persisted");
   assert.equal(socialPersisted.action_resolution[0].marker, rollMarker);
   const interactions = calls.filter(x => x.url.includes("/v1beta/interactions"));
@@ -1742,6 +1744,34 @@ test("a doubtful NPC's social bargain cannot be persisted without a verified Per
   assert.match(inventoryRetryInput, /dnd_pending_check_inventory_add_blocked/);
   assert.ok(persistedUpdate.narrative.includes(rollMarker));
   assert.equal(persistedUpdate.inventory_ops.length, 0, "weapon delivery must wait for the persuasion result");
+});
+
+
+test("uncertain search and NPC influence attempts cannot be persisted as no-roll actions", () => {
+  const roster = { players: [{ id: userId, display_name: "Test Oyuncusu" }] };
+  const searchIssue = validateDndActionResolutionContract(
+    noRollResolution("Nero kumaşı inceler ve kayıp kızın yönünü bulmaya çalışır."),
+    "Nero kumaşı dikkatle inceler.",
+    roster,
+    "Nero, kayıp kızın izini bulmak için çalılıkları araştırır ve yönünü anlamaya çalışır.",
+  );
+  assert.equal(searchIssue.code, "dnd_action_resolution_roll_required");
+
+  const socialIssue = validateDndActionResolutionContract(
+    noRollResolution("Raziel hancıyı ikna etmeye ve silahı emanet almaya çalışır."),
+    "Barnabas tezgâhın ardında bekler.",
+    roster,
+    "Raziel hancıya ödeme sözü vererek kendisine güvenmesini ister.",
+  );
+  assert.equal(socialIssue.code, "dnd_action_resolution_roll_required");
+
+  const ordinaryAction = validateDndActionResolutionContract(
+    noRollResolution("Nero hana girer ve boş bir masaya oturur."),
+    "Nero hana girer.",
+    roster,
+    "Nero hana girer ve boş bir masaya oturur.",
+  );
+  assert.equal(ordinaryAction, null, "ordinary automatic actions may remain no-roll");
 });
 
 
