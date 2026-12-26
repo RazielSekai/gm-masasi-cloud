@@ -879,12 +879,19 @@ test("Gemini-created consequential NPC receives its private profile in the same 
 
   assert.equal(interactions.length, 4);
 
-  const sceneNpcToolRequest = JSON.parse(interactions[0].init.body);
+  const narratorFirst = JSON.parse(interactions[0].init.body);
   const narratorSubmit = JSON.parse(interactions[1].init.body);
   const profileRequest = JSON.parse(interactions[2].init.body);
   const narratorFinal = JSON.parse(interactions[3].init.body);
 
-  assert.equal(sceneNpcToolRequest.input.some(step => step.type === "function_call" && step.name === "get_npc_context"), true);
+  const npcGatewayCalls = calls.filter(call => call.url.includes("/functions/v1/gm-context"));
+  assert.equal(npcGatewayCalls.length, 2);
+  assert.deepEqual(JSON.parse(npcGatewayCalls[0].init.body).npc_ids, ["npc:arven"]);
+  assert.deepEqual(
+    JSON.parse(npcGatewayCalls[1].init.body).tool_calls[0].arguments.npc_ids,
+    ["npc:deneme-muhafiz"]
+  );
+  assert.ok(Array.isArray(narratorFirst.tools));
 
   // The profile generator is a separate stateless, tool-less GM-private call.
   assert.equal(profileRequest.store, false);
