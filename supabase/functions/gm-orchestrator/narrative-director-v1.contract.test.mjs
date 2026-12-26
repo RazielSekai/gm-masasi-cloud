@@ -20,6 +20,9 @@ test("Oyuncu anlatıcısı tur özeti değil, mevcut hamlenin sahnesini üretmey
   assert.match(source, /HER OYUNCU EYLEMİNİ action_resolution İLE KAYDA GEÇİR/);
   assert.match(source, /KONTROLÜN BEKLEME NOKTASI/);
   assert.match(source, /SONUÇTAN SONRA SAHNE KÖPRÜSÜ/);
+  assert.match(source, /ZORUNLU YAPISAL SAHNE KÖPRÜSÜ/);
+  assert.match(source, /scene_bridge\.player_hook/);
+  assert.match(source, /active_hook.*NE V2 active_hooks/);
   assert.match(source, /callInteraction\(model, geminiKey, history, \{\s*tools: activeTools,\s*systemInstruction: PLAYER_NARRATOR_SYSTEM_INSTRUCTION,/);
 });
 
@@ -86,7 +89,7 @@ test("substantive narration is checked before persistence and can be regenerated
 test("zar ve savaş işaretleri genişletme sırasında sunucu tarafından aynen korunur", () => {
   assert.match(source, /function preserveMechanicMarkers\(sourceNarrative: unknown, expandedNarrative: string\)/);
   assert.match(source, /ZAR_ISTEGI\|SALDIRI_ISTEGI\|INISIYATIF_ISTEGI/);
-  assert.match(source, /preserveMechanicMarkers\(sourceNarrative, expandedNarrative\)/);
+  assert.match(source, /preserveMechanicMarkers\(sourceNarrative, expandedNarrative, call\.arguments\?\.scene_bridge\?\.player_hook\)/);
 });
 
 test("her oyuncu eylemi tüm D&D 5e 2014 zar türleriyle sınıflandırılır", () => {
