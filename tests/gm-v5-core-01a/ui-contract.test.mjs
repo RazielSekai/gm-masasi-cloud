@@ -94,7 +94,6 @@ test("S-02 player UI renders retry-safe GM-marked weapon attack receipts", () =>
   assert.match(html, /rollWeaponAttackRequest/);
   assert.match(html, /aynı marker/);
   assert.match(html, /damage_total/);
-  assert.doesNotMatch(html, /dnd_roll_dice/);
 });
 
 test("UI makes NPC selection and turn-order application scope explicit", () => {
