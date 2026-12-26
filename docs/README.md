@@ -10,6 +10,10 @@ Oyuncu serbest sohbeti `narrative.turn`, tüm oyuncuların hamlelerinden sonra �
 
 Otomatik hikâye entegrasyon/regresyon kapsamı 2026-12-26 tarihinde CI #51956195228 ile kapatıldı. Yeni konuşma açılması tek başına bu testleri yeniden çalıştırma gerekçesi değildir; kapsam ve tekrar koşulları kapanış kaydında yazılıdır. Gerçek Gemini sağlayıcı çağrısı ve gerçek oyunculu/tarayıcı kabulü ayrıca beklemededir.
 
+**[GM Masası V5 mekanik motorları test durumunu ve tekrar çalıştırmama kaydını görüntüle](V5_MECHANICS_TEST_STATUS_2026-12-26.md)**
+
+Mekanik test kanıtları 2026-12-26 tarihinde A16.16/Spell Engine birleşik CI #51958470314, S-02 kabul CI #51957854592 ve GM savaş prototipi CI #51958201752 ile kaydedildi. Test kapsamlarının geçmesi tüm mekanik motorların V5'e entegre edildiği anlamına gelmez; açık entegrasyon işleri ve tekrar koşulları mekanik durum belgesindedir.
+
 Kaynak dalı: `feature/v5-full-integration-20261226`
 
 Canlı Supabase projesine bağlanır. HTML yalnızca publishable key içerir; private signer, service-role veya Gemini secret içermez.
