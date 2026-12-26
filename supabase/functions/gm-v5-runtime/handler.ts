@@ -938,6 +938,7 @@ export function createHandler(deps: Dependencies = {}) {
             protocol: "GM_ORCHESTRATOR_V1",
             schema_version: 1,
             request_id: command.request_id,
+            operation_id: command.operation_id,
             room_code: command.room_auth.room_code,
             gm_key: command.room_auth.gm_key,
             user_message: (command.payload?.user_message ?? "").trim(),
