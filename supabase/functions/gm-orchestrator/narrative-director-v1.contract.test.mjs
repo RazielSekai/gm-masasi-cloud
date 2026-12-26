@@ -17,7 +17,7 @@ test("Oyuncu anlatıcısı tur özeti değil, mevcut hamlenin sahnesini üretmey
   assert.doesNotMatch(source, /NARRATIVE_DIRECTOR_V1_INSTRUCTION|ANLATI YÖNETMENİ V1|450–900 Türkçe karakter|mutlak üst sınır/);
   assert.match(source, /const PLAYER_NARRATOR_SYSTEM_INSTRUCTION = `\$\{SYSTEM_INSTRUCTION\}[\s\S]*?\$\{PLAYER_NARRATION_INSTRUCTION\}[\s\S]*?\$\{DND_5E_ROLL_REQUEST_INSTRUCTION\}[\s\S]*?\$\{DND_PLAY_LOOP_INSTRUCTION\}`;/);
   assert.match(source, /const DND_PLAY_LOOP_INSTRUCTION = `D&D 5E 2014 — EYLEM ÇÖZÜMLEME VE SAHNE KÖPRÜSÜ/);
-  assert.match(source, /NPC açıkça kuşku duyuyorsa/);
+  assert.match(source, /HER OYUNCU EYLEMİNİ action_resolution İLE KAYDA GEÇİR/);
   assert.match(source, /KONTROLÜN BEKLEME NOKTASI/);
   assert.match(source, /SONUÇTAN SONRA SAHNE KÖPRÜSÜ/);
   assert.match(source, /callInteraction\(model, geminiKey, history, \{\s*tools: activeTools,\s*systemInstruction: PLAYER_NARRATOR_SYSTEM_INSTRUCTION,/);
@@ -89,14 +89,21 @@ test("zar ve savaş işaretleri genişletme sırasında sunucu tarafından aynen
   assert.match(source, /preserveMechanicMarkers\(sourceNarrative, expandedNarrative\)/);
 });
 
-test("belirsiz sosyal ve araştırma girişimleri zar işareti olmadan V4 yazımına geçemez", () => {
-  assert.match(source, /function detectRequiredPlayerActionChecks\(userMessage: string\)/);
-  assert.match(source, /social_influence/);
-  assert.match(source, /search_or_investigation/);
-  assert.match(source, /function hasVerifiedPlayerCheckMarker/);
-  assert.match(source, /function missingPlayerActionCheck/);
-  const gate = source.indexOf("missingPlayerActionCheck(parsed.user_message, call.arguments?.narrative, playerRoster)");
+test("her oyuncu eylemi tüm D&D 5e 2014 zar türleriyle sınıflandırılır", () => {
+  assert.match(source, /function validateDndActionResolutionContract/);
+  assert.match(source, /DND_2014_SKILL_ABILITY/);
+  for (const skill of [
+    "acrobatics", "animal_handling", "arcana", "athletics", "deception", "history",
+    "insight", "intimidation", "investigation", "medicine", "nature", "perception",
+    "performance", "persuasion", "religion", "sleight_of_hand", "stealth", "survival",
+  ]) assert.match(source, new RegExp(skill));
+  assert.match(source, /result_kind === "ability_check"/);
+  assert.match(source, /result_kind === "saving_throw"/);
+  assert.match(source, /SALDIRI_ISTEGI/);
+  assert.match(source, /INISIYATIF_ISTEGI/);
+  assert.match(source, /no_roll/);
+  const gate = source.indexOf("validateDndActionResolutionContract(call.arguments?.action_resolution");
   const write = source.indexOf("v4WriteAttempted = true;", gate);
-  assert.ok(gate >= 0 && write > gate, "mechanical action gate must precede the durable write");
-  assert.match(source, /dnd_action_check_request_missing/);
+  assert.ok(gate >= 0 && write > gate, "structured D&D action resolution must precede the durable write");
+  assert.match(source, /dnd_action_resolution_required/);
 });
