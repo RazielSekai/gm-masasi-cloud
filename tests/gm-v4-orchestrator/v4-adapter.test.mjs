@@ -298,6 +298,33 @@ test("NPC write continues when the optional personality generator fails", async 
   assert.equal(npc.personality_profile_v1, undefined);
 });
 
+test("NE V2 adapter caps NPC knowledge updates at the database limit", async () => {
+  const { fetcher, calls } = makeFetch();
+  const ne = {
+    v: 2,
+    turn_id: "tur-12",
+    tone: "matter_of_fact",
+    active_hooks: [],
+    resolved_hooks: [],
+    telemetry_summary: {
+      ended_with_question: false,
+      npc_reactions: [],
+      tension_delta: 0,
+      travel_days_elapsed: 0,
+    },
+    state_updates: {
+      relationship_deltas: [],
+      npc_knowledge_updates: [{}, {}, {}],
+    },
+  };
+
+  await assert.rejects(
+    () => applyGmUpdateV4({ ...baseArgs, ne }, options(fetcher)),
+    /v4_ne_state_updates_invalid/
+  );
+  assert.equal(calls.some((x) => x.name === "dnd_apply_gm_update_v4"), false);
+});
+
 test("model-supplied personality profile is rejected as server-owned", async () => {
   const { fetcher, calls } = makeFetch();
 
