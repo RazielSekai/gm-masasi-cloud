@@ -1576,7 +1576,7 @@ test("uncertain search attempts cannot be persisted until a verified player's In
       actionSummary: "Nero kumaşı inceler ve kayıp kızın yönünü bulmaya çalışır",
       ability: "int", skill: "investigation", dc: 13, marker: rollMarker,
     }),
-  });
+  }, searchHook);
   const { handler, calls } = setup({
     env: { GM_V4_WRITE_ENABLED: "true", SUPABASE_SERVICE_ROLE_KEY: "TEST_SERVICE_ROLE" },
     rpcReplies,
@@ -1617,7 +1617,7 @@ test("uncertain search attempts cannot be persisted until a verified player's In
   const searchApplyCall = calls.find(x => x.url.includes("/rpc/dnd_apply_gm_update_v4"));
   const searchPersisted = JSON.parse(searchApplyCall.init.body).p_update;
   assert.ok(searchPersisted.narrative.includes(rollMarker), "the verified Investigation marker must be persisted; actual narrative: " + JSON.stringify(searchPersisted.narrative));
-  assert.equal(searchPersisted.action_resolution[0].marker, rollMarker);
+  assert.equal((searchPersisted.narrative.match(/\[\[ZAR_ISTEGI:/g) ?? []).length, 1, "the verified Investigation marker must be persisted exactly once");
   assert.ok(body.text.trimEnd().endsWith(searchHook), "the concrete player-facing scene bridge must close the recovered narrative");
   const interactions = calls.filter(x => x.url.includes("/v1beta/interactions"));
   assert.equal(interactions.length, 4);
@@ -1686,7 +1686,7 @@ test("a doubtful NPC's social bargain cannot be persisted without a verified Per
       ability: "cha", skill: "persuasion", dc: 13, marker: rollMarker,
     }),
     inventory_ops: [prematureWeaponAdd],
-  });
+  }, socialHook);
   const checkOnlyArgs = { ...withRollArgs, inventory_ops: [] };
   const { handler, calls } = setup({
     env: { GM_V4_WRITE_ENABLED: "true", SUPABASE_SERVICE_ROLE_KEY: "TEST_SERVICE_ROLE" },
@@ -1733,7 +1733,7 @@ test("a doubtful NPC's social bargain cannot be persisted without a verified Per
   assert.equal(applyCalls.length, 1, "only the verified Persuasion check may commit the turn");
   assert.equal(socialPersisted.narrative.trimEnd().endsWith(socialHook), true, "the committed narrative must end with the player-facing bridge");
   assert.ok(socialPersisted.narrative.includes(rollMarker), "the verified Persuasion marker must be persisted");
-  assert.equal(socialPersisted.action_resolution[0].marker, rollMarker);
+  assert.equal((socialPersisted.narrative.match(/\[\[ZAR_ISTEGI:/g) ?? []).length, 1, "the verified Persuasion marker must be persisted exactly once");
   const interactions = calls.filter(x => x.url.includes("/v1beta/interactions"));
   assert.equal(interactions.length, 4);
   const retryInput = JSON.stringify(JSON.parse(interactions[1].init.body).input);
