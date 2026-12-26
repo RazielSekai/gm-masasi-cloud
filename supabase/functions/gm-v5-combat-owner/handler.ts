@@ -23,6 +23,7 @@ const MAX_BODY_BYTES = 48 * 1024;
 const AUDIENCE = "owner-api:combat";
 const CAPABILITIES = ["combat.encounter.create", "combat.encounter.query"];
 const INITIATIVE_CAPABILITIES = ["combat.encounter.create", "combat.encounter.query", "combat.initiative.resolve"];
+const EFFECT_CAPABILITIES = ["combat.encounter.query", "combat.effect.apply"];
 
 type OwnerRequest = OwnerDigestInput & {
   request_id: string;
@@ -30,7 +31,7 @@ type OwnerRequest = OwnerDigestInput & {
 };
 
 type OwnerEnvelope = {
-  action: "execute" | "query_result" | "query_encounter" | "resolve_initiative";
+  action: "execute" | "query_result" | "query_encounter" | "resolve_initiative" | "apply_effects";
   request: OwnerRequest;
   attestation: RuntimeAttestation;
 };
@@ -109,7 +110,11 @@ function validateOwnerRequest(value: unknown, action: OwnerEnvelope["action"]): 
     ? "combat.query_active_encounter"
     : action === "resolve_initiative"
     ? "combat.initiative.resolve"
-    : "combat.create_encounter";
+    : action === "apply_effects"
+    ? "combat.effect.apply"
+    : action === "execute"
+    ? "combat.create_encounter"
+    : "combat.query_result";
   if (value.contract_version !== "GM_OWNER_API_V1" ||
       value.source_engine !== "runtime" ||
       value.target_engine !== "combat" ||
@@ -158,6 +163,48 @@ function validateOwnerRequest(value: unknown, action: OwnerEnvelope["action"]): 
       }
       seen.add(raw.actorId);
     }
+  } else if (action === "apply_effects") {
+    if (!isRecord(value.payload) ||
+        !onlyKeys(value.payload, ["encounter_id", "expected_revision", "effects"]) ||
+        typeof value.payload.encounter_id !== "string" || !UUID_RE.test(value.payload.encounter_id) ||
+        !Number.isSafeInteger(value.payload.expected_revision) ||
+        Number(value.payload.expected_revision) < 1 ||
+        !Array.isArray(value.payload.effects) || value.payload.effects.length < 1 ||
+        value.payload.effects.length > 8) {
+      throw new Error("OWNER_COMBAT_EFFECT_PAYLOAD_INVALID");
+    }
+    const allowedEffectKeys = [
+      "type", "target_actor_id", "source_actor_id", "amount", "damage_type",
+      "magical", "nonmagical_weapon", "condition_id",
+    ];
+    const damageTypes = new Set([
+      "acid", "bludgeoning", "cold", "fire", "force", "lightning",
+      "necrotic", "piercing", "poison", "psychic", "radiant", "slashing", "thunder",
+    ]);
+    for (const raw of value.payload.effects) {
+      if (!isRecord(raw) || !onlyKeys(raw, allowedEffectKeys) ||
+          !["damage", "healing", "temporary_hp", "condition_add", "condition_remove"].includes(String(raw.type)) ||
+          typeof raw.target_actor_id !== "string" || raw.target_actor_id.length < 1 ||
+          raw.target_actor_id.length > 100 ||
+          (raw.source_actor_id !== undefined &&
+            (typeof raw.source_actor_id !== "string" || raw.source_actor_id.length > 100))) {
+        throw new Error("OWNER_COMBAT_EFFECT_ENTRY_INVALID");
+      }
+      if (["damage", "healing", "temporary_hp"].includes(String(raw.type)) &&
+          (!Number.isSafeInteger(raw.amount) || Number(raw.amount) < 0 || Number(raw.amount) > 99999)) {
+        throw new Error("OWNER_COMBAT_EFFECT_AMOUNT_INVALID");
+      }
+      if (raw.type === "damage" &&
+          (typeof raw.damage_type !== "string" || !damageTypes.has(raw.damage_type.toLowerCase()) ||
+           (raw.magical !== undefined && typeof raw.magical !== "boolean") ||
+           (raw.nonmagical_weapon !== undefined && typeof raw.nonmagical_weapon !== "boolean"))) {
+        throw new Error("OWNER_COMBAT_DAMAGE_EFFECT_INVALID");
+      }
+      if ((raw.type === "condition_add" || raw.type === "condition_remove") &&
+          (typeof raw.condition_id !== "string" || !/^[a-z0-9_ -]{1,60}$/i.test(raw.condition_id))) {
+        throw new Error("OWNER_COMBAT_CONDITION_EFFECT_INVALID");
+      }
+    }
   } else if (!isRecord(value.payload) || !onlyKeys(value.payload, ["npc_ids"]) ||
       !Array.isArray(value.payload.npc_ids) || value.payload.npc_ids.length !== 0) {
     throw new Error("OWNER_NPC_SELECTION_NOT_READY");
@@ -177,7 +224,8 @@ function validateOwnerRequest(value: unknown, action: OwnerEnvelope["action"]): 
       typeof auth.scope_digest !== "string" || !DIGEST_RE.test(auth.scope_digest) ||
       !Array.isArray(auth.capabilities) ||
       JSON.stringify(auth.capabilities) !== JSON.stringify(
-        action === "resolve_initiative" ? INITIATIVE_CAPABILITIES : CAPABILITIES
+        action === "resolve_initiative" ? INITIATIVE_CAPABILITIES :
+          action === "apply_effects" ? EFFECT_CAPABILITIES : CAPABILITIES
       )) {
     throw new Error("OWNER_AUTH_CONTEXT_INVALID");
   }
@@ -190,7 +238,8 @@ function validateEnvelope(value: unknown): OwnerEnvelope {
     throw new Error("OWNER_ENVELOPE_INVALID");
   }
   if (value.action !== "execute" && value.action !== "query_result" &&
-      value.action !== "query_encounter" && value.action !== "resolve_initiative") {
+      value.action !== "query_encounter" && value.action !== "resolve_initiative" &&
+      value.action !== "apply_effects") {
     throw new Error("OWNER_ACTION_INVALID");
   }
   const ownerRequest = validateOwnerRequest(value.request, value.action);
@@ -474,6 +523,8 @@ export function createHandler(deps: Dependencies = {}) {
         ? "combat.encounter.create"
         : envelope.action === "resolve_initiative"
         ? "combat.initiative.resolve"
+        : envelope.action === "apply_effects"
+        ? "combat.effect.apply"
         : "combat.encounter.query";
       const verifiedClaims = await verifyRuntimeAttestation(
         envelope.attestation,
@@ -794,6 +845,27 @@ async function resolveInitiativeOperation(
           contract_version:"GM_OWNER_RESULT_V1",
           ...initiativeResult,
         });
+      }
+
+      if (envelope.action === "apply_effects") {
+        const payload=request.payload as AnyRecord;
+        const effectResult=await rpc(fetchImpl,supabaseUrl,serviceKey,
+          "gm_v5_apply_combat_effects_v1",{
+            p_room_id:request.room_id,
+            p_world_id:request.world_id,
+            p_campaign_id:request.campaign_id,
+            p_encounter_id:payload.encounter_id,
+            p_expected_revision:payload.expected_revision,
+            p_gm_user_id:auth.subject.slice(5),
+            p_command_id:request.command_id,
+            p_operation_id:request.operation_id,
+            p_request_id:request.request_id,
+            p_idempotency_key:request.idempotency_key,
+            p_request_digest:request.request_digest,
+            p_effects:payload.effects,
+          });
+        if (!isRecord(effectResult)) return errorResponse(502,"COMBAT_EFFECT_RESULT_INVALID");
+        return jsonResponse(200,{contract_version:"GM_OWNER_RESULT_V1",...effectResult});
       }
 
       const result = envelope.action === "execute"
