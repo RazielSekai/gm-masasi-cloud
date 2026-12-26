@@ -12,7 +12,7 @@ DECLARE
   v_narrative_id uuid;
   v_standard_two_id uuid;
 BEGIN
-  SELECT coalesce(last_seq,0) INTO v_cursor_before
+  SELECT coalesce(max(c.last_seq),0) INTO v_cursor_before
   FROM public.dnd_gm_inventory_cursors c
   JOIN public.dnd_rooms r ON r.id=c.room_id
   WHERE r.room_code=v_room_code;
@@ -45,7 +45,7 @@ BEGIN
     RAISE EXCEPTION 'NARRATIVE_BATCH_NOT_ACTIVE';
   END IF;
 
-  SELECT coalesce(c.last_seq,0) INTO v_cursor_after
+  SELECT coalesce(max(c.last_seq),0) INTO v_cursor_after
   FROM public.dnd_gm_inventory_cursors c
   JOIN public.dnd_rooms r ON r.id=c.room_id
   WHERE r.room_code=v_room_code;
