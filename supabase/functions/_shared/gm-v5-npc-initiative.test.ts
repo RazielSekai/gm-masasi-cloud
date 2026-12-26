@@ -1,4 +1,7 @@
-import { buildNpcInitiativeSubject } from "./gm-v5-npc-initiative.ts";
+import {
+  buildNpcInitiativeSubject,
+  createApprovedNpcCombatProfile,
+} from "./gm-v5-npc-initiative.ts";
 import {
   computeNpcCombatProfileDigest,
   type NpcCombatProfileV1,
@@ -133,5 +136,82 @@ Deno.test("NPC initiative subject rejects missing/out-of-range DEX and actor mis
   const mismatch = await buildNpcInitiativeSubject(args(await approvedProfile(14, "npc:other")));
   if (mismatch.status !== "blocked" || mismatch.error_code !== "NPC_INITIATIVE_PROFILE_ACTOR_MISMATCH") {
     throw new Error("A profile for another NPC was accepted");
+  }
+});
+
+Deno.test("GM approval creates a digest-bound A16.16 NPC profile without inventing stat values", async () => {
+  const draft = {
+    name: "Goblin İzci",
+    entityKind: "monster",
+    statBlock: {
+      size: "small",
+      creatureType: "humanoid (goblinoid)",
+      armorClass: 15,
+      hitPoints: { current: 7, maximum: 7, temporary: 0 },
+      hitDice: "2d6",
+      abilityScores: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 },
+      savingThrowBonuses: {},
+      skillBonuses: { stealth: 6 },
+      proficiencyBonus: 2,
+      speed: { walk: 30 },
+      senses: { darkvision: 60 },
+      challengeRating: "1/4",
+      passivePerception: 9,
+      traits: [],
+      actions: [],
+    },
+  };
+  const built = await createApprovedNpcCombatProfile({
+    roomId: ROOM,
+    gmUserId: GM,
+    actorId: ACTOR,
+    profileRevision: 1,
+    approvedAt: "2026-12-26T10:00:00.000Z",
+    draft,
+  });
+  if (built.status !== "ready") throw new Error(JSON.stringify(built));
+  if (built.profile.approval.status !== "approved" ||
+      built.profile.approval.approvedBy !== GM ||
+      built.profile.approval.approvedDigest !== built.profile.contentDigest ||
+      built.profile.statBlock.abilityScores.dex !== 14) {
+    throw new Error("GM approval was not bound to the exact A16.16 profile digest");
+  }
+  const subject = await buildNpcInitiativeSubject(args(built.profile));
+  if (subject.status !== "ready" || subject.subject.dex_modifier !== 2) {
+    throw new Error("Canonical DEX modifier was not derived from the approved A16.16 profile");
+  }
+});
+
+Deno.test("GM NPC profile approval rejects missing or client-injected derived combat statistics", async () => {
+  const missingDex = {
+    name: "Eksik İzci",
+    entityKind: "monster",
+    statBlock: {
+      armorClass: 12,
+      hitPoints: { current: 5, maximum: 5, temporary: 0 },
+      abilityScores: { str: 8, con: 10, int: 10, wis: 10, cha: 10 },
+      savingThrowBonuses: {},
+      speed: { walk: 30 },
+    },
+  };
+  const result = await createApprovedNpcCombatProfile({
+    roomId: ROOM, gmUserId: GM, actorId: ACTOR, profileRevision: 1,
+    approvedAt: "2026-12-26T10:00:00.000Z", draft: missingDex,
+  });
+  if (result.status !== "blocked") {
+    throw new Error("A profile without explicitly supplied DEX was approved");
+  }
+  const extraField = await createApprovedNpcCombatProfile({
+    roomId: ROOM, gmUserId: GM, actorId: ACTOR, profileRevision: 1,
+    approvedAt: "2026-12-26T10:00:00.000Z",
+    draft: {
+      name:"İzci",entityKind:"monster",
+      statBlock:{armorClass:12,hitPoints:{current:5,maximum:5,temporary:0},
+        abilityScores:{str:8,dex:14,con:10,int:10,wis:10,cha:10},
+        savingThrowBonuses:{},speed:{walk:30},inventedInitiative:20},
+    },
+  });
+  if (extraField.status !== "blocked") {
+    throw new Error("A client-injected derived initiative statistic was accepted");
   }
 });
