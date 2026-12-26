@@ -358,7 +358,7 @@ test("scene bridge is required, must appear in the narrative and must match pend
   const unresolvedMarker = "[[ZAR_ISTEGI:" + PLAYER_1 + ":int:13:kontrol:history]]";
   const waitingArgs = {
     ...baseArgs,
-    narrative: baseArgs.narrative + "\\n" + unresolvedMarker,
+    narrative: baseArgs.narrative.replace(baseArgs.scene_bridge.player_hook, "").trimEnd() + "\n" + unresolvedMarker + "\n\n" + baseArgs.scene_bridge.player_hook,
     action_resolution: [{
       player_id: PLAYER_1,
       action_summary: "Arven'in işareti tarihî bir simge mi diye inceler",
