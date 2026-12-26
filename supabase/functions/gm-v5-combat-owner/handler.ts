@@ -140,7 +140,7 @@ function validateOwnerRequest(value: unknown, action: OwnerEnvelope["action"]): 
       value.causation_id !== null) {
     throw new Error("OWNER_CREATE_REVISION_OR_CAUSATION_INVALID");
   }
-  if (action === "query_encounter" || action === "query_result") {
+  if (action === "query_encounter") {
     if (!isRecord(value.payload) || Object.keys(value.payload).length !== 0) {
       throw new Error("OWNER_ACTIVE_ENCOUNTER_QUERY_PAYLOAD_INVALID");
     }
@@ -474,6 +474,8 @@ export function createHandler(deps: Dependencies = {}) {
 
       const requiredCapability = envelope.action === "execute"
         ? "combat.encounter.create"
+        : envelope.action === "resolve_initiative"
+        ? "combat.initiative.resolve"
         : "combat.encounter.query";
       const verifiedClaims = await verifyRuntimeAttestation(
         envelope.attestation,
@@ -506,6 +508,292 @@ export function createHandler(deps: Dependencies = {}) {
           verifiedClaims.scope_digest !== auth.scope_digest ||
           JSON.stringify(verifiedClaims.capabilities) !== JSON.stringify(auth.capabilities)) {
         return errorResponse(403, "ATTESTATION_AUTH_CONTEXT_MISMATCH");
+      }
+
+
+async function deterministicOperationUuid(seed: string): Promise<string> {
+  const bytes = new TextEncoder().encode(seed);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  const value = new Uint8Array(digest).slice(0, 16);
+  value[6] = (value[6] & 0x0f) | 0x50;
+  value[8] = (value[8] & 0x3f) | 0x80;
+  const hex = Array.from(value, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return hex.slice(0,8)+"-"+hex.slice(8,12)+"-"+hex.slice(12,16)+"-"+hex.slice(16,20)+"-"+hex.slice(20);
+}
+
+async function resolveInitiativeOperation(
+  fetchImpl: Fetcher,
+  supabaseUrl: string,
+  serviceKey: string,
+  request: OwnerRequest,
+  gmUserId: string,
+  now: () => number,
+): Promise<AnyRecord> {
+  const active = await rpc(fetchImpl,supabaseUrl,serviceKey,
+    "gm_v5_get_active_encounter_v1",{
+      p_room_id:request.room_id,p_world_id:request.world_id,p_campaign_id:request.campaign_id,
+    });
+  if (!isRecord(active) || active.status!=="found" || !isRecord(active.encounter)) {
+    return {status:"not_found",error_code:"ACTIVE_ENCOUNTER_NOT_FOUND"};
+  }
+  const encounter=active.encounter;
+  if(encounter.created_by!==gmUserId){
+    return {status:"rejected",error_code:"INITIATIVE_GM_NOT_ENCOUNTER_OWNER"};
+  }
+  if(encounter.status==="active" && isRecord(encounter.initiative_state)){
+    return {
+      status:"duplicate",
+      encounter,
+      initiative_status:{
+        status:"committed",
+        resolution_status:"active",
+        initiative_state:encounter.initiative_state,
+        order_preview:encounter.initiative_state.order,
+      },
+    };
+  }
+  if(encounter.status!=="collecting_initiative" ||
+     typeof encounter.encounter_id!=="string" ||
+     !Number.isInteger(encounter.revision) || Number(encounter.revision)<1 ||
+     !isRecord(encounter.roster_snapshot)){
+    return {status:"conflict",error_code:"INITIATIVE_ENCOUNTER_NOT_COLLECTING"};
+  }
+  const players=Array.isArray(encounter.roster_snapshot.players)
+    ? encounter.roster_snapshot.players.filter(isRecord) : [];
+  const npcs=Array.isArray(encounter.roster_snapshot.npcs)
+    ? encounter.roster_snapshot.npcs.filter(isRecord) : [];
+  const npcIds=npcs.map(row=>typeof row.actor_id==="string"?row.actor_id:"");
+  if(npcIds.length>8 || npcIds.some(id=>!/^npc:[a-z0-9][a-z0-9_-]{1,78}$/.test(id)) ||
+     new Set(npcIds).size!==npcIds.length){
+    return {status:"rejected",error_code:"ENCOUNTER_NPC_ROSTER_INVALID"};
+  }
+  const payload=request.payload;
+  const drafts=payload && Array.isArray(payload.npc_profiles)?payload.npc_profiles:[];
+  const draftIds=drafts.map(raw=>isRecord(raw)&&typeof raw.actorId==="string"?raw.actorId:"");
+  if(draftIds.length!==npcIds.length || new Set(draftIds).size!==draftIds.length ||
+     npcIds.some(id=>!draftIds.includes(id))){
+    return {status:"rejected",error_code:"INITIATIVE_NPC_PROFILE_ROSTER_MISMATCH"};
+  }
+
+  let npcRead=await rpc(fetchImpl,supabaseUrl,serviceKey,
+    "s02_get_npc_initiative_receipts_v1",{
+      p_room_id:request.room_id,p_encounter_id:encounter.encounter_id,
+    });
+  if(!isRecord(npcRead)) return {status:"failure",error_code:"S02_NPC_RECEIPT_READ_INVALID"};
+
+  const existingNpcReceiptIds=new Set(
+    (Array.isArray(npcRead.results)?npcRead.results:[])
+      .filter(isRecord).map(row=>String(row.actor_id||""))
+  );
+  for(const raw of drafts){
+    if(!isRecord(raw)) return {status:"rejected",error_code:"INITIATIVE_NPC_PROFILE_DRAFT_INVALID"};
+    const actorId=String(raw.actorId);
+    if(existingNpcReceiptIds.has(actorId)) continue;
+
+    const seed=await createApprovedNpcCombatProfile({
+      roomId:request.room_id,
+      gmUserId,
+      actorId,
+      profileRevision:1,
+      approvedAt:new Date(now()).toISOString(),
+      draft:{name:raw.name,entityKind:raw.entityKind,statBlock:raw.statBlock},
+    });
+    if(seed.status!=="ready"){
+      return {status:"rejected",error_code:seed.error_code,details:seed.details??[]};
+    }
+    const revisionData=await rpc(fetchImpl,supabaseUrl,serviceKey,
+      "gm_v5_get_npc_combat_profile_revision_v1",{
+        p_room_id:request.room_id,
+        p_encounter_id:encounter.encounter_id,
+        p_gm_user_id:gmUserId,
+        p_actor_id:actorId,
+        p_profile_digest:seed.profile.contentDigest,
+      });
+    if(!isRecord(revisionData) ||
+       !Number.isInteger(revisionData.next_revision) ||
+       !["ready","existing"].includes(String(revisionData.status))){
+      return {status:"rejected",error_code:"NPC_PROFILE_REVISION_LOOKUP_FAILED"};
+    }
+    const profile=revisionData.status==="existing" && isRecord(revisionData.existing_profile)
+      ? revisionData.existing_profile
+      : (await createApprovedNpcCombatProfile({
+          roomId:request.room_id,
+          gmUserId,
+          actorId,
+          profileRevision:Number(revisionData.next_revision),
+          approvedAt:new Date(now()).toISOString(),
+          draft:{name:raw.name,entityKind:raw.entityKind,statBlock:raw.statBlock},
+        })).status==="ready"
+        ? (await createApprovedNpcCombatProfile({
+            roomId:request.room_id,
+            gmUserId,
+            actorId,
+            profileRevision:Number(revisionData.next_revision),
+            approvedAt:new Date(now()).toISOString(),
+            draft:{name:raw.name,entityKind:raw.entityKind,statBlock:raw.statBlock},
+          }) as {status:"ready";profile:AnyRecord}).profile
+        : null;
+    if(!profile) return {status:"rejected",error_code:"NPC_PROFILE_A16_16_VALIDATION_FAILED"};
+
+    const subject=await buildNpcInitiativeSubject({
+      encounterId:encounter.encounter_id,
+      encounterRevision:encounter.revision,
+      roomId:request.room_id,
+      gmUserId,
+      rosterActorIds:npcIds,
+      actorId,
+      profile,
+    });
+    if(subject.status!=="ready"){
+      return {status:"rejected",error_code:subject.error_code,details:subject.details??[]};
+    }
+    if(revisionData.status!=="existing"){
+      const saved=await rpc(fetchImpl,supabaseUrl,serviceKey,
+        "gm_v5_put_npc_combat_profile_v1",{
+          p_room_id:request.room_id,
+          p_encounter_id:encounter.encounter_id,
+          p_gm_user_id:gmUserId,
+          p_profile:profile,
+        });
+      if(!isRecord(saved) || (saved.status!=="committed" && saved.status!=="duplicate")){
+        return {status:"rejected",error_code:"NPC_PROFILE_PERSIST_FAILED",details:[JSON.stringify(saved)]};
+      }
+    }
+    const operationId=await deterministicOperationUuid(
+      request.operation_id+":npc-initiative:"+actorId
+    );
+    const rolled=await rpc(fetchImpl,supabaseUrl,serviceKey,
+      "s02_roll_npc_initiative_v1",{
+        p_room_id:request.room_id,
+        p_encounter_id:encounter.encounter_id,
+        p_encounter_revision:encounter.revision,
+        p_gm_user_id:gmUserId,
+        p_actor_id:subject.subject.actor_id,
+        p_profile_revision:subject.subject.profile_revision,
+        p_profile_digest:subject.subject.profile_digest,
+        p_operation_id:operationId,
+      });
+    if(!isRecord(rolled) || (rolled.status!=="ready" && rolled.status!=="duplicate")){
+      return {status:"rejected",error_code:"S02_NPC_INITIATIVE_ROLL_FAILED",details:[JSON.stringify(rolled)]};
+    }
+  }
+
+  const [playerRead,finalNpcRead]=await Promise.all([
+    rpc(fetchImpl,supabaseUrl,serviceKey,"s02_get_gm_initiative_receipts_v1",{
+      p_room_id:request.room_id,
+    }),
+    rpc(fetchImpl,supabaseUrl,serviceKey,"s02_get_npc_initiative_receipts_v1",{
+      p_room_id:request.room_id,p_encounter_id:encounter.encounter_id,
+    }),
+  ]);
+  if(!isRecord(playerRead) || !isRecord(finalNpcRead)){
+    return {status:"failure",error_code:"INITIATIVE_RECEIPT_PROJECTION_INVALID"};
+  }
+  if(playerRead.status!=="ready" || finalNpcRead.status!=="ready"){
+    return {
+      status:"pending",
+      encounter,
+      initiative_status:{
+        status:"pending",
+        resolution_status:"waiting_for_s02_receipts",
+        player_receipts:playerRead,
+        npc_receipts:finalNpcRead,
+        pending_actor_ids:Array.isArray(finalNpcRead.missing_actor_ids)?finalNpcRead.missing_actor_ids:[],
+      },
+    };
+  }
+  const playerRows=(Array.isArray(playerRead.results)?playerRead.results:[])
+    .filter(isRecord).map(row=>{
+      const player=players.find(item=>item.actor_id===row.member_id);
+      return {...row,display_name:String(player?.display_name||player?.name||row.member_id)};
+    });
+  const npcRows=(Array.isArray(finalNpcRead.results)?finalNpcRead.results:[])
+    .filter(isRecord).map(row=>{
+      const npc=npcs.find(item=>item.actor_id===row.actor_id);
+      return {...row,display_name:String(npc?.display_name||npc?.name||row.actor_id)};
+    });
+  const resolution=resolveVerifiedInitiative({
+    expectedPlayerIds:players.map(row=>String(row.actor_id||"")),
+    expectedNpcActorIds:npcIds,
+    playerReceipts:playerRows,
+    npcReceipts:npcRows,
+  });
+  if(resolution.status==="blocked"){
+    return {status:"rejected",error_code:resolution.error_code};
+  }
+  if(resolution.status==="awaiting_tiebreak"){
+    return {
+      status:"awaiting_tiebreak",
+      encounter,
+      initiative_status:{
+        status:"ready",
+        resolution_status:"awaiting_tiebreak",
+        entry_count:resolution.entry_count,
+        bands:resolution.bands,
+        unresolved_ties:resolution.unresolved_ties,
+        order_preview:resolution.bands.flatMap(band=>band.entries),
+      },
+    };
+  }
+  const order=resolution.bands.flatMap(band=>band.entries).map(entry=>({
+    actor_id:entry.actor_id,
+    actor_type:entry.actor_type,
+    display_name:entry.display_name,
+    natural:entry.natural,
+    dex_score:entry.dex_score,
+    dex_modifier:entry.dex_modifier,
+    initiative_total:entry.initiative_total,
+    receipt_id:entry.receipt_id,
+  }));
+  const committed=await rpc(fetchImpl,supabaseUrl,serviceKey,
+    "gm_v5_commit_initiative_v1",{
+      p_room_id:request.room_id,
+      p_encounter_id:encounter.encounter_id,
+      p_expected_revision:encounter.revision,
+      p_gm_user_id:gmUserId,
+      p_command_id:request.command_id,
+      p_operation_id:request.operation_id,
+      p_request_id:request.request_id,
+      p_idempotency_key:request.idempotency_key,
+      p_request_digest:request.request_digest,
+      p_order:order,
+    });
+  if(!isRecord(committed)) return {status:"failure",error_code:"INITIATIVE_COMMIT_RESULT_INVALID"};
+  if(committed.status==="awaiting_tiebreak"){
+    return {
+      status:"awaiting_tiebreak",encounter,
+      initiative_status:{
+        status:"ready",resolution_status:"awaiting_tiebreak",
+        order_preview:order,tie_error:committed.error_code,
+      },
+    };
+  }
+  return {
+    status:committed.status,
+    commit_result:committed,
+    encounter:{
+      ...encounter,
+      status:committed.status==="committed"?"active":encounter.status,
+      revision:committed.resulting_revision??encounter.revision,
+      initiative_state:committed.initiative_state??committed.receipt?.initiative_state??null,
+    },
+    initiative_status:{
+      status:committed.status==="committed"?"ready":committed.status,
+      resolution_status:committed.status==="committed"?"active":"blocked",
+      order_preview:order,
+      initiative_state:committed.initiative_state??committed.receipt?.initiative_state??null,
+    },
+  };
+}
+
+      if (envelope.action === "resolve_initiative") {
+        const initiativeResult=await resolveInitiativeOperation(
+          fetchImpl,supabaseUrl,serviceKey,request,auth.subject.slice(5),now
+        );
+        return jsonResponse(200,{
+          contract_version:"GM_OWNER_RESULT_V1",
+          ...initiativeResult,
+        });
       }
 
       const result = envelope.action === "execute"
