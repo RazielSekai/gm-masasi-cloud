@@ -511,9 +511,90 @@ function normalizeNe(raw, turnNo, activeHooks, activeSceneNpcIds = []) {
   return { ...clone(raw), active_scene_npc_ids: sceneNpcIds };
 }
 
+function validateInventoryOps(raw) {
+  const rows = raw ?? [];
+  if (!Array.isArray(rows) || rows.length > 30) fail("v4_inventory_ops_invalid");
+  return rows.map((item) => {
+    if (!isObject(item)) fail("v4_inventory_op_not_object");
+    const allowed = new Set(["op_id", "player_id", "action", "item_id", "name", "quantity", "item_snapshot", "bundle_id"]);
+    for (const key of Object.keys(item)) if (!allowed.has(key)) fail("v4_inventory_op_unknown_field_" + key);
+    if (item.op_id !== undefined && (typeof item.op_id !== "string" || !UUID_RE.test(item.op_id))) fail("v4_inventory_op_id_invalid");
+    if (typeof item.player_id !== "string" || !UUID_RE.test(item.player_id)) fail("v4_inventory_player_id_invalid");
+    if (!["add", "remove"].includes(item.action)) fail("v4_inventory_action_invalid");
+    if (typeof item.item_id !== "string" || !/^(phb|dmg|custom):[a-z0-9-]{1,64}$/.test(item.item_id)) fail("v4_inventory_item_id_invalid");
+    const name = typeof item.name === "string" ? item.name.trim() : "";
+    if (item.action === "add" && (!name || Array.from(name).length > 100)) fail("v4_inventory_item_name_invalid");
+    if (item.action === "remove" && Array.from(name).length > 100) fail("v4_inventory_item_name_invalid");
+    const quantity = item.quantity === undefined ? 1 : item.quantity;
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) fail("v4_inventory_quantity_invalid");
+    const snapshot = item.item_snapshot ?? {};
+    if (!isObject(snapshot) || JSON.stringify(snapshot).length > 8_000) fail("v4_inventory_item_snapshot_invalid");
+    if (item.bundle_id !== undefined && (typeof item.bundle_id !== "string" || !item.bundle_id.trim() || item.bundle_id.length > 100)) fail("v4_inventory_bundle_id_invalid");
+    return {
+      ...(item.op_id ? { op_id: item.op_id.toLowerCase() } : {}),
+      player_id: item.player_id.toLowerCase(),
+      action: item.action,
+      item_id: item.item_id.toLowerCase(),
+      ...(name ? { name } : {}),
+      quantity,
+      item_snapshot: clone(snapshot),
+      ...(item.bundle_id ? { bundle_id: item.bundle_id.trim() } : {}),
+    };
+  });
+}
+
+function validateCurrencyOps(raw) {
+  const rows = raw ?? [];
+  if (!Array.isArray(rows) || rows.length > 20) fail("v4_currency_ops_invalid");
+  const denoms = new Set(["cp", "sp", "ep", "gp", "pp"]);
+  const reasons = new Set(["quest_reward", "loot", "purchase", "sale", "refund", "fine", "transfer", "other"]);
+  return rows.map((item) => {
+    if (!isObject(item)) fail("v4_currency_op_not_object");
+    const allowed = new Set(["op_id", "action", "reason_code", "player_id", "from_player_id", "to_player_id", "coins", "bundle_id", "source_ref", "note"]);
+    for (const key of Object.keys(item)) if (!allowed.has(key)) fail("v4_currency_op_unknown_field_" + key);
+    if (item.op_id !== undefined && (typeof item.op_id !== "string" || !UUID_RE.test(item.op_id))) fail("v4_currency_op_id_invalid");
+    if (!["credit", "debit", "transfer"].includes(item.action)) fail("v4_currency_action_invalid");
+    if (!reasons.has(item.reason_code)) fail("v4_currency_reason_invalid");
+    if (item.action === "transfer" && item.reason_code !== "transfer") fail("v4_currency_transfer_reason_invalid");
+    if (["quest_reward", "loot", "sale", "refund"].includes(item.reason_code) && item.action !== "credit") fail("v4_currency_credit_reason_mismatch");
+    if (["purchase", "fine"].includes(item.reason_code) && item.action !== "debit") fail("v4_currency_debit_reason_mismatch");
+    if (item.action === "transfer") {
+      if (typeof item.from_player_id !== "string" || !UUID_RE.test(item.from_player_id) ||
+          typeof item.to_player_id !== "string" || !UUID_RE.test(item.to_player_id) ||
+          item.from_player_id === item.to_player_id) fail("v4_currency_transfer_players_invalid");
+    } else if (typeof item.player_id !== "string" || !UUID_RE.test(item.player_id)) {
+      fail("v4_currency_player_id_invalid");
+    }
+    if (!isObject(item.coins) || !Object.keys(item.coins).length) fail("v4_currency_coins_invalid");
+    const coins = {};
+    let total = 0;
+    for (const [denom, amount] of Object.entries(item.coins)) {
+      if (!denoms.has(denom) || !Number.isSafeInteger(amount) || amount < 0) fail("v4_currency_denomination_invalid");
+      coins[denom] = amount;
+      total += amount;
+    }
+    if (total <= 0) fail("v4_currency_zero_amount");
+    const bundleId = item.bundle_id === undefined ? "" : String(item.bundle_id).trim();
+    if (["purchase", "sale"].includes(item.reason_code) && !bundleId) fail("v4_currency_bundle_required");
+    if (bundleId.length > 100) fail("v4_currency_bundle_invalid");
+    return {
+      ...(item.op_id ? { op_id: item.op_id.toLowerCase() } : {}),
+      action: item.action,
+      reason_code: item.reason_code,
+      ...(item.player_id ? { player_id: item.player_id.toLowerCase() } : {}),
+      ...(item.from_player_id ? { from_player_id: item.from_player_id.toLowerCase() } : {}),
+      ...(item.to_player_id ? { to_player_id: item.to_player_id.toLowerCase() } : {}),
+      coins,
+      ...(bundleId ? { bundle_id: bundleId } : {}),
+      ...(typeof item.source_ref === "string" ? { source_ref: item.source_ref.slice(0, 120) } : {}),
+      ...(typeof item.note === "string" ? { note: item.note.slice(0, 240) } : {}),
+    };
+  });
+}
+
 function validateSubmission(args) {
   if (!isObject(args)) fail("v4_submission_not_object");
-  const allowed = new Set(["narrative", "memory_patch", "ne", "checkpoint", "atlas_updates", "journal_updates"]);
+  const allowed = new Set(["narrative", "memory_patch", "ne", "checkpoint", "atlas_updates", "journal_updates", "inventory_ops", "currency_ops"]);
   for (const key of Object.keys(args)) if (!allowed.has(key)) fail(`v4_submission_unknown_field_${key}`);
   const narrative = safeText(args.narrative, 6000, "v4_narrative_invalid");
   if (Array.from(narrative).length < 1) fail("v4_narrative_empty");
@@ -530,7 +611,9 @@ function validateSubmission(args) {
     if (!isObject(item) || typeof item.event_key !== "string" || typeof item.chapter_key !== "string" || typeof item.chapter_title !== "string" || typeof item.kind !== "string" || typeof item.title !== "string" || typeof item.summary !== "string") fail("v4_journal_record_invalid");
     if (item.summary.length > 220 || String(item.details || "").length > 500 || item.title.length > 90 || item.chapter_title.length > 100) fail("v4_journal_record_too_large");
   }
-  return { narrative, memory_patch: clone(args.memory_patch), ne: args.ne, checkpoint: args.checkpoint, atlas_updates: clone(atlas), journal_updates: clone(journal) };
+  const inventory_ops = validateInventoryOps(args.inventory_ops);
+  const currency_ops = validateCurrencyOps(args.currency_ops);
+  return { narrative, memory_patch: clone(args.memory_patch), ne: args.ne, checkpoint: args.checkpoint, atlas_updates: clone(atlas), journal_updates: clone(journal), inventory_ops, currency_ops };
 }
 
 async function callRpc(fetcher, supabaseUrl, apiKey, authHeader, name, args, timeoutMs = 15_000) {
@@ -644,6 +727,22 @@ async function writeAudit({ fetcher, supabaseUrl, serviceRoleKey, requestId, roo
   }
 }
 
+export async function readGmInventoryDeltaV4(options) {
+  const {
+    fetcher = fetch, supabaseUrl, apiKey, authHeader, roomCode, gmKey, timeoutMs = 15_000,
+  } = options || {};
+  if (!supabaseUrl || !apiKey || !authHeader || !roomCode || !gmKey) fail("v4_inventory_read_context_missing");
+  const batch = await callRpc(fetcher, supabaseUrl, apiKey, authHeader, "dnd_get_gm_inventory_delta_v4", {
+    p_room_code: roomCode,
+    p_gm_key: gmKey,
+    p_force_snapshot: false,
+  }, timeoutMs);
+  if (!isObject(batch) || !UUID_RE.test(String(batch.batch_id || "")) ||
+      !Number.isSafeInteger(Number(batch.through_seq)) || Number(batch.through_seq) < 0 ||
+      !Array.isArray(batch.events) || batch.events.length > 500) fail("v4_inventory_batch_invalid");
+  return { ...batch, batch_kind: "standard" };
+}
+
 export async function applyGmUpdateV4(args, options) {
   const submission = validateSubmission(args);
   const {
@@ -659,6 +758,7 @@ export async function applyGmUpdateV4(args, options) {
     requestId: suppliedRequestId = null,
     activeHooks = [],
     activeSceneNpcIds = [],
+    inventoryBatch: suppliedInventoryBatch = null,
     createNpcPersonalityProfile = null,
   } = options || {};
   if (!supabaseUrl || !apiKey || !authHeader || !roomCode || !gmKey) fail("v4_write_context_missing");
@@ -767,13 +867,13 @@ export async function applyGmUpdateV4(args, options) {
     }
   }
 
-  // Story-only narrator write: create an isolated narrative lease. It must not
-  // supersede, consume, or advance the regular GM inventory event cursor.
-  const batch = await callRpc(fetcher, supabaseUrl, apiKey, authHeader, "dnd_get_gm_narrative_batch_v4", {
-    p_room_code: roomCode,
-    p_gm_key: gmKey,
-  }, timeoutMs);
-  if (!isObject(batch) || batch.batch_kind !== "narrative" || !UUID_RE.test(String(batch.batch_id || "")) || !Number.isSafeInteger(Number(batch.through_seq)) || Number(batch.through_seq) < 0) fail("v4_write_narrative_batch_invalid");
+  // Use exactly the standard inventory batch provided to Gemini before it
+  // proposed these operations. PostgreSQL validates and consumes the same lease.
+  const batch = suppliedInventoryBatch ?? await readGmInventoryDeltaV4({
+    fetcher, supabaseUrl, apiKey, authHeader, roomCode, gmKey, timeoutMs,
+  });
+  if (!isObject(batch) || batch.batch_kind !== "standard" || !UUID_RE.test(String(batch.batch_id || "")) ||
+      !Number.isSafeInteger(Number(batch.through_seq)) || Number(batch.through_seq) < 0) fail("v4_write_inventory_batch_invalid");
   const shadow = buildMemoryShadow(before, after, submission.narrative, turnNo);
   const shadowResult = await callRpc(fetcher, supabaseUrl, apiKey, authHeader, "dnd_record_memory_shadow_v1", {
     p_room_code: roomCode,
@@ -794,25 +894,58 @@ export async function applyGmUpdateV4(args, options) {
 
   const currentNe = normalizeNe(submission.ne, turnNo, storedHooks, activeSceneNpcIds);
   currentNe.telemetry_summary.ended_with_question = /\?\s*[”"')\]]*$/u.test(submission.narrative);
+  const inventoryOps = submission.inventory_ops.map((op) => ({ ...op, op_id: op.op_id || uuid() }));
+  const currencyOps = submission.currency_ops.map((op) => ({ ...op, op_id: op.op_id || uuid() }));
+  if (inventoryOps.some((op) => !UUID_RE.test(op.op_id)) || currencyOps.some((op) => !UUID_RE.test(op.op_id))) {
+    fail("v4_operation_id_generation_invalid");
+  }
+  const questChanges = after.quests.map((quest) => {
+    const id = String(quest.id || quest.key || quest.quest_id || "");
+    const previous = before.quests.find((row) => String(row.id || row.key || row.quest_id || "") === id);
+    return { quest, previous };
+  }).filter(({ quest, previous }) => !previous || previous.status !== quest.status);
+  const journalUpdates = [...submission.journal_updates];
+  if (journalUpdates.length === 0 && questChanges.length > 0) {
+    const { quest, previous } = questChanges[questChanges.length - 1];
+    const questTitle = String(quest.title || quest.name || "Görev").slice(0, 90);
+    const status = String(quest.status || "offered");
+    const stateLabel = !previous ? "Yeni görev teklifi" : status === "in_progress" ? "Görev kabul edildi" : "Görev aşaması güncellendi";
+    const summary = String(quest.description || quest.summary || quest.goal || questTitle).trim().slice(0, 220);
+    const details = [
+      quest.issuer_name ? "Görevi veren: " + quest.issuer_name : "",
+      quest.target_location ? "Hedef: " + quest.target_location : "",
+      quest.status ? "Durum: " + quest.status : "",
+    ].filter(Boolean).join(". ").slice(0, 500);
+    const slug = String(quest.id || quest.key || "gorev").toLowerCase().replace(/[^a-z0-9_-]+/g, "-").slice(0, 40);
+    journalUpdates.push({
+      event_key: "gm-tur-" + turnNo + "-" + slug + "-" + status,
+      chapter_key: "ana-hikaye",
+      chapter_title: String(after.campaign || "Ana Hikâye").slice(0, 100),
+      kind: "development",
+      title: (stateLabel + ": " + questTitle).slice(0, 90),
+      summary,
+      details,
+    });
+  }
   const payload = {
     protocol: "GM_UPDATE_V4",
     schema_version: 1,
     request_id: requestId,
-    inventory_mode: "narrative_only",
+    inventory_mode: "standard",
     inventory_batch_id: batch.batch_id,
     turn: turnNo,
     base_revision: baseRevision,
     inventory_events_through_seq: Number(batch.through_seq),
     narrative: submission.narrative,
     updates: players.map((player) => ({ player_id: player.id, ...PLAYER_UPDATE_ZERO })),
-    inventory_ops: [],
-    currency_ops: [],
+    inventory_ops: inventoryOps,
+    currency_ops: currencyOps,
     spell_ops: [],
     memory: after,
     checkpoint: submission.checkpoint ?? null,
     checkpoint_ack: null,
     atlas_updates: submission.atlas_updates,
-    journal_updates: submission.journal_updates,
+    journal_updates: journalUpdates,
     engine_events: { combat: [], map: [] },
     ne: currentNe,
   };
@@ -881,7 +1014,7 @@ export async function applyGmUpdateV4(args, options) {
 export const V4_SUBMIT_TOOL = {
   type: "function",
   name: "submit_gm_update_v4",
-  description: "Bu tur için tek GM_UPDATE_V4 yazma önerisini sunucuya teslim eder. Yalnızca anlatı, hafıza farkları, anlatı oturumu metaverisi, Külliyat ve Günlük kayıtlarını gönder. HP/XP/hasar, savaş, büyü yuvası, eşya, para, harita veya motor olaylarını değiştirme; bu bağlantıda henüz açılmadılar. Sunucu turn, revision, oyuncu listesi, envanter batch, revision ve receipt alanlarını kendisi kurar; hafıza gölge/kanıt önizlemesi ve V4 RPC sırasını uygular. Her turda yalnızca bir kez çağır.",
+  description: "Bu tur için GM_UPDATE_V4 yazma önerisini sunucuya teslim eder. Anlatı, hafıza farkları, Günlük/Külliyat kayıtları ile doğrulanmış envanter ve para işlemlerini gönder. Eşya/para yalnızca ENVANTER OLAY BATCH'i ve oyuncu hamleleriyle doğrulanıyorsa değiştir. Sunucu işlem kimliklerini, tur/revizyon ve batch makbuzlarını doğrular. HP/XP/hasar, savaş, büyü, harita ve motor olaylarını değiştirme. Her turda yalnızca bir kez çağır.",
   parameters: {
     type: "object",
     properties: {
@@ -900,6 +1033,57 @@ export const V4_SUBMIT_TOOL = {
       checkpoint: { type: "object" },
       atlas_updates: { type: "array", maxItems: 8 },
       journal_updates: { type: "array", maxItems: 1 },
+      inventory_ops: {
+        type: "array",
+        maxItems: 30,
+        items: {
+          type: "object",
+          properties: {
+            op_id: { type: "string", format: "uuid" },
+            player_id: { type: "string", format: "uuid" },
+            action: { type: "string", enum: ["add", "remove"] },
+            item_id: { type: "string", pattern: "^(phb|dmg|custom):[a-z0-9-]{1,64}$" },
+            name: { type: "string", maxLength: 100 },
+            quantity: { type: "integer", minimum: 1, maximum: 99 },
+            item_snapshot: { type: "object" },
+            bundle_id: { type: "string", maxLength: 100 },
+          },
+          required: ["player_id", "action", "item_id", "name"],
+          additionalProperties: false,
+        },
+      },
+      currency_ops: {
+        type: "array",
+        maxItems: 20,
+        items: {
+          type: "object",
+          properties: {
+            op_id: { type: "string", format: "uuid" },
+            action: { type: "string", enum: ["credit", "debit", "transfer"] },
+            reason_code: { type: "string", enum: ["quest_reward", "loot", "purchase", "sale", "refund", "fine", "transfer", "other"] },
+            player_id: { type: "string", format: "uuid" },
+            from_player_id: { type: "string", format: "uuid" },
+            to_player_id: { type: "string", format: "uuid" },
+            coins: {
+              type: "object",
+              properties: {
+                cp: { type: "integer", minimum: 0 },
+                sp: { type: "integer", minimum: 0 },
+                ep: { type: "integer", minimum: 0 },
+                gp: { type: "integer", minimum: 0 },
+                pp: { type: "integer", minimum: 0 },
+              },
+              required: ["cp", "sp", "ep", "gp", "pp"],
+              additionalProperties: false,
+            },
+            bundle_id: { type: "string", maxLength: 100 },
+            source_ref: { type: "string", maxLength: 120 },
+            note: { type: "string", maxLength: 240 },
+          },
+          required: ["action", "reason_code", "coins"],
+          additionalProperties: false,
+        },
+      },
     },
     required: ["narrative", "memory_patch"],
     additionalProperties: false,
