@@ -28,41 +28,7 @@ BEGIN
   SELECT * INTO v_encounter FROM gm_combat.encounters WHERE room_id=v_room AND status='active';
   IF NOT FOUND THEN RAISE EXCEPTION 'S02_WEAPON_ATTACK_ACTIVE_ENCOUNTER_FIXTURE_MISSING'; END IF;
 
-  -- Synthetic, GM-approved Fighter sheet with one equipped longsword snapshot.
-  -- The attack code reads this approved snapshot, never request-supplied stats.
-  UPDATE public.dnd_players
-     SET character=character||jsonb_build_object(
-       'class','Fighter','level',1,
-       'inventoryState',jsonb_build_object(
-         'weaponMode','melee',
-         'items',jsonb_build_array(jsonb_build_object(
-           'instanceId','weapon-long-sword-001',
-           'catalogId','phb:longsword',
-           'name','Uzun Kılıç',
-           'quantity',1,
-           'equippedSlot','mainHand',
-           'attuned',false,
-           'twoHanded',false,
-           'snapshot',jsonb_build_object(
-             'id','phb:longsword','name','Uzun Kılıç',
-             'category','weapon','weaponCategory','Askeri','weaponKindCode','M',
-             'damage','1d8','damageType','S',
-             'properties',jsonb_build_array('V'),
-             'versatileDamage','1d10','effects',jsonb_build_object()
-           ),
-           'appliedEffects',jsonb_build_object()
-         ))
-       )
-     )
-   WHERE id=v_pc_one AND room_id=v_room;
-
-  UPDATE gm_s02.bindings b
-     SET approved_sheet=p.character||jsonb_build_object('s02SkillRanks','{}'::jsonb)
-    FROM public.dnd_players p
-   WHERE b.room_id=v_room AND b.member_id=v_pc_one
-     AND p.id=b.member_id AND p.room_id=b.room_id
-     AND b.user_id='71000000-0000-4000-8000-000000000001';
-  IF NOT FOUND THEN RAISE EXCEPTION 'S02_WEAPON_ATTACK_APPROVED_SHEET_REFRESH_FAILED'; END IF;
+  -- Weapon and class data were part of the initial GM-approved sheet before encounter seeding.
 
   -- Make PC 1 the fixture's current actor. The encounter revision is advanced,
   -- so every later attack receipt binds to this exact combat revision.
