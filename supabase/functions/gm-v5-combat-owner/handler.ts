@@ -112,9 +112,7 @@ function validateOwnerRequest(value: unknown, action: OwnerEnvelope["action"]): 
     ? "combat.initiative.resolve"
     : action === "apply_effects"
     ? "combat.effect.apply"
-    : action === "execute"
-    ? "combat.create_encounter"
-    : "combat.query_result";
+    : "combat.create_encounter";
   if (value.contract_version !== "GM_OWNER_API_V1" ||
       value.source_engine !== "runtime" ||
       value.target_engine !== "combat" ||
