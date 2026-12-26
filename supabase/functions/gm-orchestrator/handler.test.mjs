@@ -152,7 +152,8 @@ test("Interactions API function-call round trip returns real-shaped archive resu
   assert.match(first.system_instruction, /GM_UPDATE_V4 yazma sözleşmesinin yerine geçmez/);
   assert.equal(first.tools.length, 5);
   assert.ok(first.tools.every(item => item.type === "function" && item.parameters && item.parametersJsonSchema === undefined));
-  assert.equal(first.tools.find(item => item.name === "search_story_archive").parameters.additionalProperties, false);  const encounterTool = first.tools.find(item => item.name === "start_v5_encounter");
+  assert.equal(first.tools.find(item => item.name === "search_story_archive").parameters.additionalProperties, false);
+  const encounterTool = first.tools.find(item => item.name === "start_v5_encounter");
   assert.ok(encounterTool);
   assert.deepEqual(encounterTool.parameters.required, ["reason"]);
   assert.equal(encounterTool.parameters.additionalProperties, false);
