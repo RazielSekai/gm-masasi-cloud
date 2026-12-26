@@ -2,7 +2,8 @@
 
 **Kayıt tarihi:** 2026-12-26  
 **Dal:** `feature/v5-full-integration-20261226`  
-**Bu kaydın son doğrulama commit'i:** `7813f0347c6f0f4ffb20edc4ee99ed3ce1ba7b56`  
+**Önceki kapsam kaydı:** `7813f0347c6f0f4ffb20edc4ee99ed3ce1ba7b56`  
+**Bu güncellemenin commit'i:** `6a3066af03244adb8f5c41e3eb3a65521659c4ef`  
 **Durum:** Otomatik test kanıtı olan kapsamlar kaydedildi; mekanik ürün entegrasyonunun tamamı kapanmış değildir.
 
 Bu belge “tüm mekanik motorlar tamamlandı” demek değildir. Geçen test paketlerini, bunların gerçekten neyi kanıtladığını ve henüz entegre edilmemiş işleri birbirinden ayırır.
@@ -62,9 +63,11 @@ Main CI #51762468123 içinde:
 
 **Arayüz entegrasyonu (26 Aralık):** `death2014/html-integration.js` hem kanonik S-02 HTML'sine hem V5 test kopyasına gömüldü. CI, tam kaynak bloğunun her iki arayüzde birebir bulunduğunu ve JavaScript sözdizimini doğrular. GM etkinleştirme/hasar/iyileştirme/denge/Tıp paneli ile oyuncunun durum görüntülemesi aynı uygulamaya bağlandı.
 
-**Sınır:** Eski HP yazma yollarının tümü henüz ölüm olaylarına yönlendirilmedi. V5 Combat Owner henüz yetkili tur ilerletme eylemi üretmediğinden otomatik ölüm kurtarması tetikleyicisi yeni V5 encounter turuna bağlı değil. Migration ayrıca `supabase/migrations/20261226180000_death_saves_2014.sql` olarak V5 migration ağacına taşındı; CI aynı V4+S-02 fikstüründe death-save geçişi, HP yazma koruması, S-02 Tıp makbuzu ve concurrency testlerini çalıştırır. Canlı Supabase migration uygulanmadı; V5 gerçek tarayıcı/çok oyunculu kabulü bekliyor.
+**Güncel V5 PostgreSQL 17 kabulü:** CI [#51962828589](https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/51962828589) başarılıdır. Bu çalışmada gerçek V4+S-02 test fikstürü üzerinde migration uygulandı; ölüm geçişleri ve HP yazma koruması kabul edildi; S-02 Tıp makbuzu tüketimi ve sekiz eşzamanlı istekten aynı tur için tek ölüm zarı üretimi geçti. İlk denemede test oyuncusu V4'ün zorunlu karakter şemasını karşılamadığı için hata alındı; test fikstürleri geçerli Fighter/Human/27 puanlık Point Buy karakterlerine dönüştürüldü. Son CI bu düzeltmelerle geçti.
 
-Kanıt: [Main CI #51762468123](https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/51762468123)
+**Sınır:** Eski HP yazma yollarının tümü henüz ölüm olaylarına yönlendirilmedi. V5 Combat Owner henüz yetkili tur ilerletme eylemi üretmediğinden otomatik ölüm kurtarması tetikleyicisi yeni V5 encounter turuna bağlı değil. Migration `supabase/migrations/20261226180000_death_saves_2014.sql` olarak dalda durur. Canlı Supabase migration uygulanmadı; V5 gerçek tarayıcı/çok oyunculu kabulü bekliyor.
+
+Kanıtlar: [V5 Death Saves PostgreSQL 17 kabulü #51962828589](https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/51962828589) · [Önceki main adaptör/DB testi #51762468123](https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/51762468123)
 
 ### GM Savaş Motoru 0 prototipi
 
@@ -95,7 +98,8 @@ Bu belge ve aşağıdaki başarılı CI run'ları, mekanik test kapsamının mev
 | S-02 hedefli kontrol/kurtarma + V5 UI sözleşmesi | [#51957854592](https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/51957854592) |
 | GM Savaş Motoru 0 prototipi, 12/12 | [#51958201752](https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/51958201752) |
 | V5 Combat Owner/karşılaşma/inisiyatif | [#51956195228](https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/51956195228) |
-| Death Saves 2014 + A16.16 ana paket | [#51762468123](https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/51762468123) |
+| Death Saves 2014 adaptör/ana paket | [#51762468123](https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/51762468123) |
+| Death Saves V5 migration, HP koruması, S-02 Tıp makbuzu ve concurrency kabulü | [#51962828589](https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/51962828589) |
 
 **Yeni konuşma açılması, bağlamın sıfırlanması veya yalnızca mevcut durumu sorman aynı testleri yeniden çalıştırma gerekçesi değildir.** Sonraki konuşmada önce bu belgeyi ve mevcut branch/commit'i oku. İlgili motorun kaynak kodu/kontratı değişmediyse, yeni başarısız CI veya hata/regresyon raporu yoksa ve kullanıcı açıkça tekrar istemediyse bu testleri yeniden çalıştırma. Değişiklik olursa yalnızca etkilenen motor ve bağımlı regresyonları çalıştır; tüm paketi gereksiz yere baştan koşturma.
 
