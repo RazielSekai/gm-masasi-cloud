@@ -1110,25 +1110,35 @@ Deno.test("Combat Owner connects GM-approved A16.16 NPC profile, S-02 NPC d20 re
             }]};
     },
     profileRevision:args=>({status:"ready",actor_id:args.p_actor_id,next_revision:1}),
-    profileSave:args=>({
-      status:args.p_profile?.approval?.approvedBy===USER_ID &&
-        args.p_profile?.approval?.status==="approved" &&
-        args.p_profile?.statBlock?.abilityScores?.dex===14 ? "committed" : "rejected",
-    }),
+    profileSave:args=>{
+      const profile=args.p_profile as Record<string,unknown>;
+      const approval=profile.approval as Record<string,unknown>;
+      const statBlock=profile.statBlock as Record<string,unknown>;
+      const scores=statBlock.abilityScores as Record<string,unknown>;
+      return {
+        status:approval.approvedBy===USER_ID &&
+          approval.status==="approved" && scores.dex===14 ? "committed" : "rejected",
+      };
+    },
     npcRoll:args=>({
       status:args.p_actor_id===npcId && args.p_profile_revision===1 &&
         args.p_encounter_revision===1 ? "ready" : "rejected",
     }),
-    initiativeCommit:args=>({
-      status:args.p_order?.length===2 &&
-        args.p_order?.[0]?.actor_id===npcId &&
-        args.p_order?.[0]?.initiative_total===19
-          ? "committed" : "rejected",
-      result_id:RESULT_ID,
-      resulting_revision:2,
-      initiative_state:initiativeState,
-      receipt:{initiative_state:initiativeState},
-    }),
+    initiativeCommit:args=>{
+      const order=Array.isArray(args.p_order)
+        ? args.p_order as Array<Record<string,unknown>>
+        : [];
+      return {
+        status:order.length===2 &&
+          order[0]?.actor_id===npcId &&
+          order[0]?.initiative_total===19
+            ? "committed" : "rejected",
+        result_id:RESULT_ID,
+        resulting_revision:2,
+        initiative_state:initiativeState,
+        receipt:{initiative_state:initiativeState},
+      };
+    },
   });
   const response=await owner.handler(await makeOwnerEnvelope(pair,"resolve_initiative",{
     npc_profiles:[npcProfile],
