@@ -149,7 +149,7 @@ test("Interactions API function-call round trip returns real-shaped archive resu
   assert.match(first.system_instruction, /OYUN İÇİ SAHNE ANLATICISI/);
   assert.match(first.system_instruction, /olay özeti, tur raporu veya karakter tanıtım özeti değil/i);
   assert.match(first.system_instruction, /Farklı yerlerdeki karakterleri birleştirme/i);
-  assert.match(first.system_instruction, /karakter veya kelime kotası yok/i);
+  assert.match(first.system_instruction, /70 veya daha fazla karakterse 500 karakterden kısa bir tur özeti gönderme/i);
   assert.doesNotMatch(first.system_instruction, /ANLATI YÖNETMENİ V1|450–900 Türkçe karakter|mutlak üst sınır/);
   assert.match(first.system_instruction, /submit_gm_update_v4 bulunuyorsa kalıcı yazma yapabilirsin/);
   assert.equal(first.tools.length, 5);
@@ -832,7 +832,7 @@ test("does not re-execute old function_call steps when stateless history is echo
 });
 
 test("tool loop has a hard round cap", async () => {
-  const replies = Array.from({ length: 5 }, (_, i) => ({
+  const replies = Array.from({ length: 6 }, (_, i) => ({
     id: "interaction-" + i,
     status: "requires_action",
     steps: [{ type: "function_call", id: "call-" + i, name: "refresh_game_context", arguments: {} }],

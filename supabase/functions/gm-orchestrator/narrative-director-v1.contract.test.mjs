@@ -13,7 +13,7 @@ test("Oyuncu anlatıcısı tur özeti değil, mevcut hamlenin sahnesini üretmey
   assert.match(source, /Karakter geçmişi, önceki tur anlatısı veya arka plan bilgisi mevcut eylem değildir/);
   assert.match(source, /Farklı yerlerdeki karakterleri birleştirme/);
   assert.match(source, /Küçük ve sıradan eylemleri de yaşat/);
-  assert.match(source, /Uzunluk için karakter veya kelime kotası yok/);
+  assert.match(source, /70 veya daha fazla karakterse 500 karakterden kısa bir tur özeti gönderme/);
   assert.doesNotMatch(source, /NARRATIVE_DIRECTOR_V1_INSTRUCTION|ANLATI YÖNETMENİ V1|450–900 Türkçe karakter|mutlak üst sınır/);
   assert.match(source, /const PLAYER_NARRATOR_SYSTEM_INSTRUCTION = `\$\{SYSTEM_INSTRUCTION\}[\s\S]*?\$\{PLAYER_NARRATION_INSTRUCTION\}[\s\S]*?\$\{DND_5E_ROLL_REQUEST_INSTRUCTION\}`;/);
   assert.match(source, /callInteraction\(model, geminiKey, history, \{\s*tools: activeTools,\s*systemInstruction: PLAYER_NARRATOR_SYSTEM_INSTRUCTION,/);
