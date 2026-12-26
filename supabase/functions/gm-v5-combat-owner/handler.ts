@@ -25,6 +25,7 @@ const CAPABILITIES = ["combat.encounter.create", "combat.encounter.query"];
 const INITIATIVE_CAPABILITIES = ["combat.encounter.create", "combat.encounter.query", "combat.initiative.resolve"];
 const EFFECT_CAPABILITIES = ["combat.encounter.query", "combat.effect.apply"];
 const ATTACK_RECEIPT_CAPABILITIES = ["combat.attack.receipt.apply"];
+const TURN_ADVANCE_CAPABILITIES = ["combat.encounter.query", "combat.turn.advance"];
 
 type OwnerRequest = OwnerDigestInput & {
   request_id: string;
@@ -32,7 +33,7 @@ type OwnerRequest = OwnerDigestInput & {
 };
 
 type OwnerEnvelope = {
-  action: "execute" | "query_result" | "query_encounter" | "resolve_initiative" | "apply_effects" | "apply_attack_receipt";
+  action: "execute" | "query_result" | "query_encounter" | "resolve_initiative" | "apply_effects" | "apply_attack_receipt" | "advance_turn";
   request: OwnerRequest;
   attestation: RuntimeAttestation;
 };
@@ -115,6 +116,8 @@ function validateOwnerRequest(value: unknown, action: OwnerEnvelope["action"]): 
     ? "combat.effect.apply"
     : action === "apply_attack_receipt"
     ? "combat.attack.receipt.apply"
+    : action === "advance_turn"
+    ? "combat.turn.advance"
     : "combat.create_encounter";
   if (value.contract_version !== "GM_OWNER_API_V1" ||
       value.source_engine !== "runtime" ||
@@ -164,6 +167,13 @@ function validateOwnerRequest(value: unknown, action: OwnerEnvelope["action"]): 
         throw new Error("OWNER_INITIATIVE_PROFILE_DRAFT_INVALID");
       }
       seen.add(raw.actorId);
+    }
+  } else if (action === "advance_turn") {
+    if (!isRecord(value.payload) ||
+        !onlyKeys(value.payload, ["encounter_id", "expected_revision"]) ||
+        typeof value.payload.encounter_id !== "string" || !UUID_RE.test(value.payload.encounter_id) ||
+        !Number.isSafeInteger(value.payload.expected_revision) || Number(value.payload.expected_revision)<1) {
+      throw new Error("OWNER_TURN_ADVANCE_PAYLOAD_INVALID");
     }
   } else if (action === "apply_attack_receipt") {
     if (!isRecord(value.payload) ||
@@ -236,7 +246,8 @@ function validateOwnerRequest(value: unknown, action: OwnerEnvelope["action"]): 
       JSON.stringify(auth.capabilities) !== JSON.stringify(
         action === "resolve_initiative" ? INITIATIVE_CAPABILITIES :
           action === "apply_effects" ? EFFECT_CAPABILITIES :
-          action === "apply_attack_receipt" ? ATTACK_RECEIPT_CAPABILITIES : CAPABILITIES
+          action === "apply_attack_receipt" ? ATTACK_RECEIPT_CAPABILITIES :
+          action === "advance_turn" ? TURN_ADVANCE_CAPABILITIES : CAPABILITIES
       )) {
     throw new Error("OWNER_AUTH_CONTEXT_INVALID");
   }
@@ -250,7 +261,8 @@ function validateEnvelope(value: unknown): OwnerEnvelope {
   }
   if (value.action !== "execute" && value.action !== "query_result" &&
       value.action !== "query_encounter" && value.action !== "resolve_initiative" &&
-      value.action !== "apply_effects" && value.action !== "apply_attack_receipt") {
+      value.action !== "apply_effects" && value.action !== "apply_attack_receipt" &&
+      value.action !== "advance_turn") {
     throw new Error("OWNER_ACTION_INVALID");
   }
   const ownerRequest = validateOwnerRequest(value.request, value.action);
@@ -538,6 +550,8 @@ export function createHandler(deps: Dependencies = {}) {
         ? "combat.effect.apply"
         : envelope.action === "apply_attack_receipt"
         ? "combat.attack.receipt.apply"
+        : envelope.action === "advance_turn"
+        ? "combat.turn.advance"
         : "combat.encounter.query";
       const verifiedClaims = await verifyRuntimeAttestation(
         envelope.attestation,
@@ -858,6 +872,26 @@ async function resolveInitiativeOperation(
           contract_version:"GM_OWNER_RESULT_V1",
           ...initiativeResult,
         });
+      }
+
+      if (envelope.action === "advance_turn") {
+        const payload=request.payload as AnyRecord;
+        const turnResult=await rpc(fetchImpl,supabaseUrl,serviceKey,
+          "gm_v5_advance_turn_v1",{
+            p_room_id:request.room_id,
+            p_world_id:request.world_id,
+            p_campaign_id:request.campaign_id,
+            p_encounter_id:payload.encounter_id,
+            p_expected_revision:payload.expected_revision,
+            p_gm_user_id:auth.subject.slice(5),
+            p_command_id:request.command_id,
+            p_operation_id:request.operation_id,
+            p_request_id:request.request_id,
+            p_idempotency_key:request.idempotency_key,
+            p_request_digest:request.request_digest,
+          });
+        if(!isRecord(turnResult))return errorResponse(502,"COMBAT_TURN_ADVANCE_RESULT_INVALID");
+        return jsonResponse(200,{contract_version:"GM_OWNER_RESULT_V1",...turnResult});
       }
 
       if (envelope.action === "apply_attack_receipt") {
