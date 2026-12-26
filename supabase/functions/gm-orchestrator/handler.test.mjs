@@ -1558,3 +1558,84 @@ test("uncertain search attempts cannot be persisted until a verified player's In
   assert.equal(applyCalls.length, 1, "the unrolled search attempt must not be committed");
   assert.equal(JSON.parse(applyCalls[0].init.body).p_update.narrative, rollNarrative);
 });
+
+
+test("a doubtful NPC's social bargain cannot be persisted without a verified Persuasion or related check", async () => {
+  const memory = {
+    version: 1, revision: 4, last_checkpoint_turn: 0, last_checkpoint_revision: 0,
+    checkpoint: null, campaign: "Razielin İntikamı", scene: "Beowyn Hanı",
+    game_time_seconds: 0, combat_clock_round: 0, npcs: [], quests: [], clues: [],
+    decisions: [], open_threads: [], character_facts: [], combat: null,
+  };
+  const rpcReplies = {
+    dnd_get_gm_memory_v1: {
+      room_id: roomId, room_code: "TESTROOM", turn_no: 7, memory_revision: 4, gm_memory: memory,
+    },
+    dnd_get_gm_player_roster_v1: {
+      room_id: roomId, players: [{ id: userId, display_name: "Test Player" }],
+    },
+    dnd_get_narrative_context_read_v1: { session: { active_hooks: [] } },
+    dnd_record_memory_shadow_v1: {
+      saved: true, run_id: "40000000-0000-4000-8000-000000000001", status: "previewed",
+    },
+    dnd_apply_gm_update_v4: {
+      ok: true, mechanical_status: "applied", narrative_status: "applied",
+      narrative_digest: "c".repeat(32),
+    },
+    dnd_record_narrative_audit_event_v1: "50000000-0000-4000-8000-000000000001",
+  };
+  const userMessage = "Raziel hancı Barnabas'a döner, iş bitince silahın bedelini getireceğine söz verir ve kendisine güvenmesini ister.";
+  const scene = Array(8).fill("Barnabas tezgâhın ardında sessizce bekler. Sözleri tartar gibi gözlerini Raziel'den ayırmaz; silah hâlâ kendi tarafındadır ve son kararını vermemiştir.").join(" ");
+  const noRollArgs = {
+    narrative: scene,
+    memory_patch: { set: {}, upsert: {}, remove: {} },
+    journal_updates: [],
+    inventory_ops: [],
+    currency_ops: [],
+  };
+  const rollNarrative = scene + "\n\nRaziel'in güvencesi için Charisma (Persuasion) kontrolü gerekiyor. DC 13.\n" +
+    `[[ZAR_ISTEGI:${userId}:cha:13:kontrol:persuasion]]`;
+  const withRollArgs = { ...noRollArgs, narrative: rollNarrative };
+  const { handler, calls } = setup({
+    env: { GM_V4_WRITE_ENABLED: "true", SUPABASE_SERVICE_ROLE_KEY: "TEST_SERVICE_ROLE" },
+    rpcReplies,
+    interactionsReplies: [
+      {
+        status: "requires_action",
+        steps: [{
+          type: "function_call", id: "call-social-without-roll", name: "submit_gm_update_v4",
+          arguments: noRollArgs, status: "waiting",
+        }],
+      },
+      {
+        status: "requires_action",
+        steps: [{
+          type: "function_call", id: "call-social-with-roll", name: "submit_gm_update_v4",
+          arguments: withRollArgs, status: "waiting",
+        }],
+      },
+      {
+        status: "completed",
+        steps: [{ type: "model_output", content: [{ type: "text", text: "İkna kontrolü bekleniyor." }] }],
+      },
+    ],
+  });
+
+  const response = await handler(req({ body: {
+    protocol: "GM_ORCHESTRATOR_V1", schema_version: 1,
+    room_code: "TESTROOM", gm_key: gmKey, user_message: userMessage,
+  } }));
+  const body = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(body.ok, true);
+  assert.equal(body.text, rollNarrative);
+  const interactions = calls.filter(x => x.url.includes("/v1beta/interactions"));
+  assert.equal(interactions.length, 3);
+  const retryInput = JSON.stringify(JSON.parse(interactions[1].init.body).input);
+  assert.match(retryInput, /dnd_action_check_request_missing/);
+  assert.match(retryInput, /Charisma \(Persuasion\/Deception\/Intimidation\)/);
+  const applyCalls = calls.filter(x => x.url.includes("/rpc/dnd_apply_gm_update_v4"));
+  assert.equal(applyCalls.length, 1, "the unrolled social attempt must not be committed");
+  assert.equal(JSON.parse(applyCalls[0].init.body).p_update.narrative, rollNarrative);
+});
