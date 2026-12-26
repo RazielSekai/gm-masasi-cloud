@@ -1659,11 +1659,11 @@ Deno.test("actual Runtime + Orchestrator + Gemini + V4/NE narrative integration 
   });
 
   const runtimeEnvBase = runtimeEnv(pair.privateJwk);
-  const runtimeEnv = (name: string) => name === "GM_V5_NARRATIVE_BRIDGE_ENABLED"
+  const runtimeBridgeEnv = (name: string) => name === "GM_V5_NARRATIVE_BRIDGE_ENABLED"
     ? "true"
     : runtimeEnvBase(name);
   const runtime = createRuntimeHandler({
-    env: runtimeEnv,
+    env: runtimeBridgeEnv,
     now: () => NOW,
     randomUUID: () => "a8000000-0000-4000-8000-000000000001",
     fetch: async (input, init = {}) => {
