@@ -213,7 +213,7 @@ test("V4 write path reads and consumes the same standard inventory batch before 
   assert.deepEqual(v4.spell_ops, []);
   assert.deepEqual(v4.engine_events, { combat: [], map: [] });
   assert.equal(v4.ne.turn_id, "tur-12");
-  assert.deepEqual(v4.ne.active_hooks, ["hook:server-authoritative"]);
+  assert.deepEqual(v4.ne.active_hooks, [baseArgs.scene_bridge.active_hook]);
   assert.deepEqual(v4.ne.active_scene_npc_ids, ["npc:arven"]);
   assert.equal(calls.find((x) => x.name === "dnd_record_memory_shadow_v1").body.p_events.length,
     calls.find((x) => x.name === "dnd_record_memory_shadow_v1").body.p_memory_diff.operations.length);
