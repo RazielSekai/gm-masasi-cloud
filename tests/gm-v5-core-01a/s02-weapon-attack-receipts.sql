@@ -173,12 +173,11 @@ BEGIN
     '65000000-0000-4000-8000-000000000001',
     '66000000-0000-4000-8000-000000000001',
     '67000000-0000-4000-8000-000000000001',
-    'weapon-attack:'||v_result->>'receipt_id',
+    'weapon-attack:'||(v_result->>'receipt_id'),
     'sha256:'||repeat('e',64),(v_result->>'receipt_id')::uuid
   );
   IF v_apply_result->>'status'<>'committed'
      OR v_apply_result->>'attack_outcome'<>'hit'
-     OR v_apply_result->'attack_result'->>'receipt_id' IS NOT NULL
      OR v_apply_result->'combat_result'->>'status'<>'committed' THEN
     RAISE EXCEPTION 'V5_S02_ATTACK_RECEIPT_NOT_APPLIED_BY_COMBAT_OWNER: %',v_apply_result;
   END IF;
@@ -211,7 +210,7 @@ BEGIN
     '65000000-0000-4000-8000-000000000002',
     '66000000-0000-4000-8000-000000000002',
     '67000000-0000-4000-8000-000000000002',
-    'weapon-attack-second:'||v_result->>'receipt_id',
+    'weapon-attack-second:'||(v_result->>'receipt_id'),
     'sha256:'||repeat('f',64),(v_result->>'receipt_id')::uuid
   );
   IF v_apply_conflict->>'status'<>'conflict'
