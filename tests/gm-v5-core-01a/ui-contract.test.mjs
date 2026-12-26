@@ -75,3 +75,25 @@ test("UI makes NPC selection and turn-order application scope explicit", () => {
   assert.match(overlay, /NPC inisiyatifinin yerine geçmez/);
   assert.match(overlay, /Birleşik sıra henüz Combat tur sırasına yazılmadı/);
 });
+
+test("GM can approve explicit A16.16 NPC stats and submit one signed initiative command", () => {
+  assert.match(overlay, /data-v5-npc-profile-row/);
+  for (const field of ["armorClass","hpCurrent","hpMaximum","speedWalk","str","dex","con","int","wis","cha"]) {
+    assert.ok(overlay.includes(`"${field}"`), `Missing explicit NPC stat input: ${field}`);
+  }
+  assert.match(overlay, /data-v5-resolve-initiative/);
+  assert.match(overlay, /addEventListener\("click",submitNpcInitiative\)/);
+  assert.match(overlay, /callRuntime\(activeContext,operation,"resolve_initiative"\)/);
+  assert.match(overlay, /npc_profiles:npcProfiles/);
+  assert.match(overlay, /gm_masasi_v5_pending_npc_initiative_v1:/);
+  assert.match(overlay, /S-02 NPC zarları/);
+  assert.match(overlay, /Birleşik sıra atomik olarak kaydedildi/);
+  assert.doesNotMatch(overlay, /Math\.random\s*\(/);
+});
+
+test("GM UI never fabricates missing NPC abilities and preserves unresolved ties", () => {
+  assert.match(overlay, /Mevcut Can, Maksimum Can değerini aşamaz/);
+  assert.match(overlay, /Her aktif sahne NPC'si için ayrı savaş profili gerekli/);
+  assert.match(overlay, /awaiting_tiebreak/);
+  assert.match(overlay, /Sıra kaydedilmedi/);
+});
