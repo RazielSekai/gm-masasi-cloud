@@ -1726,13 +1726,12 @@ test("a doubtful NPC's social bargain cannot be persisted without a verified Per
   } }));
   const body = await response.json();
   const applyCalls = calls.filter(x => x.url.includes("/rpc/dnd_apply_gm_update_v4"));
-  const persistedUpdate = applyCalls.length ? JSON.parse(applyCalls[0].init.body).p_update : null;
+  const socialPersisted = applyCalls.length ? JSON.parse(applyCalls[0].init.body).p_update : null;
 
   assert.equal(response.status, 200);
   assert.equal(body.ok, true);
-  assert.equal(socialPersisted.narrative.trimEnd().endsWith(socialHook), true, "the committed narrative must end with the player-facing bridge");
   assert.equal(applyCalls.length, 1, "only the verified Persuasion check may commit the turn");
-  const socialPersisted = persistedUpdate;
+  assert.equal(socialPersisted.narrative.trimEnd().endsWith(socialHook), true, "the committed narrative must end with the player-facing bridge");
   assert.ok(socialPersisted.narrative.includes(rollMarker), "the verified Persuasion marker must be persisted");
   assert.equal(socialPersisted.action_resolution[0].marker, rollMarker);
   const interactions = calls.filter(x => x.url.includes("/v1beta/interactions"));
