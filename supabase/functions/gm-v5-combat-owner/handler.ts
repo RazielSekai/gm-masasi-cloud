@@ -109,8 +109,6 @@ function validateOwnerRequest(value: unknown, action: OwnerEnvelope["action"]): 
     ? "combat.query_active_encounter"
     : action === "resolve_initiative"
     ? "combat.initiative.resolve"
-    : action === "query_result"
-    ? "combat.encounter.query"
     : "combat.create_encounter";
   if (value.contract_version !== "GM_OWNER_API_V1" ||
       value.source_engine !== "runtime" ||
@@ -614,26 +612,23 @@ async function resolveInitiativeOperation(
        !["ready","existing"].includes(String(revisionData.status))){
       return {status:"rejected",error_code:"NPC_PROFILE_REVISION_LOOKUP_FAILED"};
     }
-    const profile=revisionData.status==="existing" && isRecord(revisionData.existing_profile)
-      ? revisionData.existing_profile
-      : (await createApprovedNpcCombatProfile({
-          roomId:request.room_id,
-          gmUserId,
-          actorId,
-          profileRevision:Number(revisionData.next_revision),
-          approvedAt:new Date(now()).toISOString(),
-          draft:{name:raw.name,entityKind:raw.entityKind,statBlock:raw.statBlock},
-        })).status==="ready"
-        ? (await createApprovedNpcCombatProfile({
-            roomId:request.room_id,
-            gmUserId,
-            actorId,
-            profileRevision:Number(revisionData.next_revision),
-            approvedAt:new Date(now()).toISOString(),
-            draft:{name:raw.name,entityKind:raw.entityKind,statBlock:raw.statBlock},
-          }) as {status:"ready";profile:AnyRecord}).profile
-        : null;
-    if(!profile) return {status:"rejected",error_code:"NPC_PROFILE_A16_16_VALIDATION_FAILED"};
+    let profile: AnyRecord;
+    if(revisionData.status==="existing" && isRecord(revisionData.existing_profile)){
+      profile=revisionData.existing_profile;
+    }else{
+      const built=await createApprovedNpcCombatProfile({
+        roomId:request.room_id,
+        gmUserId,
+        actorId,
+        profileRevision:Number(revisionData.next_revision),
+        approvedAt:new Date(now()).toISOString(),
+        draft:{name:raw.name,entityKind:raw.entityKind,statBlock:raw.statBlock},
+      });
+      if(built.status!=="ready"){
+        return {status:"rejected",error_code:built.error_code,details:built.details??[]};
+      }
+      profile=built.profile;
+    }
 
     const subject=await buildNpcInitiativeSubject({
       encounterId:encounter.encounter_id,
