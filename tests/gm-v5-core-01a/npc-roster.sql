@@ -28,9 +28,9 @@ BEGIN
       'version',1,
       'revision',42,
       'npcs',jsonb_build_array(
-        jsonb_build_object('key','npc:goblin-scout','name','Goblin Scout','in_scene',true),
-        jsonb_build_object('id','npc:bandit','name','Bandit','scene_presence','present'),
-        jsonb_build_object('key','npc:town-guard','name','Town Guard','present',false)
+        jsonb_build_object('key','npc:goblin-scout','name','Goblin Scout','in_scene',false),
+        jsonb_build_object('id','npc:bandit','name','Bandit','scene_presence','absent'),
+        jsonb_build_object('key','npc:town-guard','name','Town Guard','present',true)
       )
     )
   );
@@ -46,6 +46,12 @@ BEGIN
     (v_room,'npc:goblin-scout','npc','Goblin Scout'),
     (v_room,'npc:town-guard','npc','Town Guard'),
     (v_room,'npc:dragon','npc','Sleeping Dragon');
+
+  -- This is the GM-validated scene selection produced by A16.32.
+  -- Goblin Scout and Bandit are explicitly selected even though their memory
+  -- presence flags are false; Town Guard is marked present but not selected.
+  INSERT INTO public.narrative_session_state(room_id,active_scene_npc_ids)
+  VALUES (v_room,'["npc:goblin-scout","npc:bandit"]'::jsonb);
 
   v_scope := public.gm_v5_ensure_room_scope_v1(v_room);
   v_world := (v_scope->>'world_id')::uuid;
@@ -96,8 +102,10 @@ BEGIN
     RAISE EXCEPTION 'V5_ACTIVE_SCENE_NPC_ROSTER_IDENTITY_INVALID: %',v_npc_ids;
   END IF;
 
-  IF v_result->'receipt'->>'source_memory_revision' <> '42' THEN
-    RAISE EXCEPTION 'V5_ACTIVE_SCENE_MEMORY_REVISION_NOT_SNAPSHOTTED: %',v_result->'receipt';
+  IF v_result->'receipt'->>'source_memory_revision' <> '42'
+     OR v_result->'receipt'->>'source_npc_selection_updated_at' IS NULL
+     OR jsonb_array_length(v_result->'receipt'->'roster'->'npcs') <> 2 THEN
+    RAISE EXCEPTION 'V5_GM_NPC_SELECTION_SOURCE_NOT_SNAPSHOTTED: %',v_result->'receipt';
   END IF;
 
   SELECT payload INTO v_event
@@ -121,7 +129,8 @@ BEGIN
   v_read := public.gm_v5_get_active_encounter_v1(v_room,v_world,v_campaign);
   IF v_read->>'status' <> 'found'
      OR v_read->'encounter'->'roster_snapshot'->'npcs' <> v_roster->'npcs'
-     OR v_read->'encounter'->>'source_memory_revision' <> '42' THEN
+     OR v_read->'encounter'->>'source_memory_revision' <> '42'
+     OR v_read->'encounter'->>'source_npc_selection_updated_at' IS NULL THEN
     RAISE EXCEPTION 'V5_ACTIVE_ENCOUNTER_READ_DID_NOT_RETURN_NPC_SNAPSHOT: %',v_read;
   END IF;
 
