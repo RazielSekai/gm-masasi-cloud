@@ -158,7 +158,7 @@ test("invalid stable V4 operation id is rejected before any RPC", async () => {
   const { fetcher, calls } = makeFetch();
   await assert.rejects(
     () => applyGmUpdateV4(baseArgs, { ...options(fetcher), requestId: "not-a-uuid" }),
-    /v4_write_request_id_invalid_uuidv4/
+    /v4_write_request_id_invalid_uuid/
   );
   assert.equal(calls.length, 0);
 });
