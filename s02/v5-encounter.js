@@ -161,7 +161,7 @@
       <h3 class="section-title">V5 · Karşılaşma</h3>
       <p class="section-intro">Odayı V5 Encounter motorunda aç. Sunucu GM kimliğini, oda yetkisini ve 1–8 kişilik oyuncu listesini doğrular.</p>
       <div class="notice" data-v5-status role="status" aria-live="polite">
-        Bu ilk dilim yalnızca oyuncu roster'ını kaydeder. NPC seçimi, inisiyatif ve tur yönetimi henüz bu aşamaya dahil değildir.
+        Oyuncular oda üyelerinden, NPC'ler yalnızca GM belleğinde sahnede/mevcut işaretli kayıtlardan sunucuda alınır. NPC inisiyatifi ayrıca GM kararı bekler.
       </div>
       <div class="notice" data-v5-encounter hidden style="margin-top:10px">
         <strong data-v5-encounter-title></strong>
@@ -222,6 +222,7 @@
       const source = encounter || receipt || null;
       const roster = source?.roster_snapshot || source?.roster || null;
       const players = Array.isArray(roster?.players) ? roster.players : [];
+      const npcs = Array.isArray(roster?.npcs) ? roster.npcs : [];
       const encounterId = source?.encounter_id || source?.id || "";
       const status = source?.status || "collecting_initiative";
       if (!source) {
@@ -245,6 +246,13 @@
         return player
           ? String(player.display_name || player.name || player.actor_id || "Oyuncu")
           : "Bilinmeyen oyuncu";
+      };
+      const npcGateText = (initiativeValue) => {
+        const gate = initiativeValue?.npc_initiative_status;
+        if (gate?.status !== "awaiting_gm_initiative") return "";
+        const names = Array.isArray(gate.pending_display_names) ? gate.pending_display_names : [];
+        return "\nGM kontrollü NPC inisiyatifi bekleniyor: " + names.join(", ") +
+          ". Oyuncu S-02 zarları NPC inisiyatifinin yerine geçmez.";
       };
       const initiative = initiativeStatus || source.initiative_status || null;
       if (!initiative) {
@@ -284,13 +292,14 @@
           encounterInitiative.textContent = "S-02 makbuzları doğrulandı · " + received + "/" + expected +
             " oyuncu\n" + lines.join("\n") +
             (tieText.length ? "\n" + tieText.join("\n") : "") +
-            resolutionText +
-            "\nHenüz Combat tur sırasına yazılmadı.";
+            resolutionText + npcGateText(initiative) +
+            "\nBirleşik sıra henüz Combat tur sırasına yazılmadı.";
         } else {
           encounterInitiative.textContent = "İnisiyatif zarları bekleniyor · " + received + "/" + expected +
             " oyuncu\n" + lines.join("\n") +
             (missing.length ? "\nBeklenen: " + missing.map(playerName).join(", ") : "") +
-            "\nEksik zarlar tamamlanmadan sıralama oluşturulmaz.";
+            npcGateText(initiative) +
+            "\nOyuncu makbuzları ve GM kontrollü NPC inisiyatifi tamamlanmadan birleşik sıra oluşturulmaz.";
         }
       } else {
         encounterInitiative.textContent = "S-02 inisiyatif durumu: " + String(initiative.status);
