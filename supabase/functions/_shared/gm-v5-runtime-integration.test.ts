@@ -6,7 +6,16 @@ import {
 } from "../gm-v5-combat-owner/handler.ts";
 
 import { digestJcs, ownerRequestDigest, type OwnerDigestInput } from "./gm-v5-canonical.ts";
-import { signRuntimeAttestation } from "./gm-v5-attestation.ts";
+import { signRuntimeAttestation, verifyRuntimeAttestation } from "./gm-v5-attestation.ts";
+import {
+  NARRATIVE_BRIDGE_AUDIENCE,
+  NARRATIVE_BRIDGE_CAPABILITIES,
+  NARRATIVE_BRIDGE_COMMAND_TYPE,
+  NARRATIVE_BRIDGE_POLICY_VERSION,
+  narrativeBridgeExpectation,
+  narrativeBridgeRequestDigest,
+  narrativeBridgeScopeDigest,
+} from "./gm-v5-narrative-bridge.ts";
 
 const USER_ID = "70000000-0000-4000-8000-000000000001";
 const ROOM_ID = "10000000-0000-4000-8000-000000000001";
@@ -1207,5 +1216,209 @@ Deno.test("Combat Owner connects GM-approved A16.16 NPC profile, S-02 NPC d20 re
   const committed=owner.calls.find(call=>call.name==="initiative_commit");
   if((committed?.args.p_order as Array<Record<string,unknown>>)?.length!==2) {
     throw new Error("Combat Owner did not pass the complete verified player/NPC roster to atomic commit");
+  }
+});
+
+
+Deno.test("Anonymous S-02 player sends a signed narrative turn through Runtime without receiving GM credentials", async () => {
+  const pair = await makeSigningPair();
+  const memberId = "a1000000-0000-4000-8000-000000000001";
+  const userMessage = "  Raziel, tüccarın bakır jetonunu soruyor.  ";
+  const stableMessage = userMessage.trim();
+  const commandRequestId = "61000000-0000-4000-8000-000000000001";
+  const operationId = "62000000-0000-4000-8000-000000000001";
+  const playerToken = "anonymous-player-access-token";
+  const calls: Array<{ url: string; init: RequestInit; body: Record<string, unknown> | null }> = [];
+  let orchestratorCalls = 0;
+
+  const envBase = runtimeEnv(pair.privateJwk);
+  const env = (name: string) => name === "GM_V5_NARRATIVE_BRIDGE_ENABLED"
+    ? "true"
+    : envBase(name);
+
+  const runtime = createRuntimeHandler({
+    env,
+    now: () => NOW,
+    randomUUID: () => "63000000-0000-4000-8000-000000000001",
+    fetch: async (input, init) => {
+      const url = String(input);
+      const body = init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : null;
+      calls.push({ url, init: init ?? {}, body });
+
+      if (url.endsWith("/auth/v1/user")) {
+        if (init?.headers && (init.headers as Record<string, string>).Authorization !== "Bearer " + playerToken) {
+          throw new Error("Runtime did not use the player's own Supabase session");
+        }
+        return json({ id: USER_ID, is_anonymous: true });
+      }
+      if (url.endsWith("/rest/v1/rpc/s02_get_runtime_membership_v1")) {
+        if ((init?.headers as Record<string, string>)?.Authorization !== "Bearer " + playerToken ||
+            (body?.p_code !== "ROOM01")) {
+          return json({ status: "not_a_room_member" }, 403);
+        }
+        return json({
+          room_id: ROOM_ID,
+          room_code: "ROOM01",
+          member_id: memberId,
+          role: "player",
+        });
+      }
+      if (url.endsWith("/rest/v1/rpc/gm_v5_get_runtime_verification_key_v1")) {
+        return json({
+          status: "active",
+          key_id: "runtime-key-01",
+          algorithm: "ES256",
+          public_jwk: pair.publicJwk,
+          not_before_ms: NOW - 60_000,
+          not_after_ms: null,
+        });
+      }
+      if (url.endsWith("/functions/v1/gm-orchestrator")) {
+        orchestratorCalls += 1;
+        const headers = init?.headers as Record<string, string>;
+        if (headers.Authorization !== "Bearer " + serviceRoleToken) {
+          throw new Error("Runtime did not call the Orchestrator with the server role");
+        }
+        if (body?.protocol !== "GM_NARRATIVE_BRIDGE_V1" ||
+            body?.user_id !== USER_ID ||
+            body?.member_id !== memberId ||
+            body?.user_message !== stableMessage ||
+            body?.operation_id !== operationId ||
+            body?.request_id !== commandRequestId ||
+            "gm_key" in body ||
+            JSON.stringify(body).includes("fixture-gm-key")) {
+          throw new Error("Runtime narrative bridge body included invalid or privileged fields");
+        }
+
+        const identity = {
+          request_id: commandRequestId,
+          operation_id: operationId,
+          room_code: "ROOM01",
+          room_id: ROOM_ID,
+          user_id: USER_ID,
+          member_id: memberId,
+          user_message: stableMessage,
+          npc_ids: ["npc:deneme-tuccari"],
+        };
+        const scopeDigest = await narrativeBridgeScopeDigest(identity);
+        const requestDigest = await narrativeBridgeRequestDigest(identity);
+        const claims = await verifyRuntimeAttestation(
+          body.attestation as Awaited<ReturnType<typeof signRuntimeAttestation>>,
+          [{
+            keyId: "runtime-key-01",
+            algorithm: "ES256",
+            status: "active",
+            publicJwk: pair.publicJwk,
+            notBeforeMs: NOW - 60_000,
+            notAfterMs: null,
+          }],
+          narrativeBridgeExpectation(identity, scopeDigest, requestDigest, "narrative.turn"),
+          { nowMs: NOW },
+        );
+        if (claims.iss !== "gm-v5-runtime" ||
+            claims.sub !== "user:" + USER_ID ||
+            claims.actor_id !== "player:" + memberId ||
+            claims.aud !== NARRATIVE_BRIDGE_AUDIENCE ||
+            claims.command_type !== NARRATIVE_BRIDGE_COMMAND_TYPE ||
+            claims.policy_version !== NARRATIVE_BRIDGE_POLICY_VERSION ||
+            JSON.stringify(claims.capabilities) !== JSON.stringify([...NARRATIVE_BRIDGE_CAPABILITIES])) {
+          throw new Error("Runtime narrative attestation claims did not preserve the S-02 player scope");
+        }
+        return json({
+          protocol: "GM_ORCHESTRATOR_V1",
+          ok: true,
+          request_id: commandRequestId,
+          text: "Tüccar bakır jetonu görünce bir an susar.",
+          write_result: {
+            ok: true,
+            mechanical_status: "applied",
+            narrative_status: "applied",
+            request_id: commandRequestId,
+          },
+          context: { scene: "Külkapanı Hanı" },
+          usage: { input_tokens: 100, output_tokens: 30, thought_tokens: 0, total_tokens: 130 },
+          provider_state: "stateless",
+        });
+      }
+      throw new Error("Unexpected Runtime narrative bridge dependency: " + url);
+    },
+  });
+
+  const response = await runtime(new Request("https://edge.example/functions/v1/gm-v5-runtime", {
+    method: "POST",
+    headers: {
+      Origin: "https://game.example",
+      Authorization: "Bearer " + playerToken,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      protocol: "GM_GAME_COMMAND_V1",
+      action: "narrative.turn",
+      request_id: commandRequestId,
+      operation_id: operationId,
+      idempotency_key: "narrative:ROOM01:" + operationId,
+      command_type: "narrative.turn",
+      room_auth: { room_code: "room01" },
+      payload: { user_message: userMessage, npc_ids: ["npc:deneme-tuccari"] },
+    }),
+  }));
+  const result = await response.json();
+  if (response.status !== 200 || result.status !== "committed" ||
+      result.protocol !== "GM_GAME_RESULT_V1" ||
+      result.narrative !== "Tüccar bakır jetonu görünce bir an susar." ||
+      result.member_id !== memberId ||
+      orchestratorCalls !== 1) {
+    throw new Error("Anonymous S-02 narrative turn did not commit through Runtime: " + JSON.stringify(result));
+  }
+  const membershipCall = calls.find((call) => call.url.endsWith("/s02_get_runtime_membership_v1"));
+  if (!membershipCall ||
+      (membershipCall.init.headers as Record<string, string>).Authorization !== "Bearer " + playerToken) {
+    throw new Error("S-02 membership was not checked with the player's own JWT");
+  }
+});
+
+Deno.test("An anonymous S-02 player without a room binding cannot invoke the Orchestrator", async () => {
+  const pair = await makeSigningPair();
+  const envBase = runtimeEnv(pair.privateJwk);
+  const env = (name: string) => name === "GM_V5_NARRATIVE_BRIDGE_ENABLED" ? "true" : envBase(name);
+  let orchestratorCalls = 0;
+  const runtime = createRuntimeHandler({
+    env,
+    now: () => NOW,
+    fetch: async (input) => {
+      const url = String(input);
+      if (url.endsWith("/auth/v1/user")) return json({ id: USER_ID, is_anonymous: true });
+      if (url.endsWith("/rest/v1/rpc/s02_get_runtime_membership_v1")) {
+        return json({ status: "not_a_room_member" }, 403);
+      }
+      if (url.endsWith("/functions/v1/gm-orchestrator")) {
+        orchestratorCalls += 1;
+        return json({ protocol: "GM_ORCHESTRATOR_V1", ok: true }, 200);
+      }
+      throw new Error("Unexpected Runtime dependency: " + url);
+    },
+  });
+  const response = await runtime(new Request("https://edge.example/functions/v1/gm-v5-runtime", {
+    method: "POST",
+    headers: {
+      Origin: "https://game.example",
+      Authorization: "Bearer player-without-binding",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      protocol: "GM_GAME_COMMAND_V1",
+      action: "narrative.turn",
+      request_id: "64000000-0000-4000-8000-000000000001",
+      operation_id: "65000000-0000-4000-8000-000000000001",
+      idempotency_key: "narrative:ROOM01:65000000-0000-4000-8000-000000000001",
+      command_type: "narrative.turn",
+      room_auth: { room_code: "ROOM01" },
+      payload: { user_message: "Merhaba" },
+    }),
+  }));
+  const body = await response.json();
+  if (response.status < 400 || orchestratorCalls !== 0 ||
+      body.protocol !== "GM_GAME_RESULT_V1") {
+    throw new Error("Unbound anonymous user reached GM Orchestrator: " + JSON.stringify(body));
   }
 });
