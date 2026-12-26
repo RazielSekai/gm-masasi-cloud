@@ -30,13 +30,13 @@ const CAPABILITIES = ["combat.encounter.create", "combat.encounter.query"];
 
 type RuntimeCommand = {
   protocol: "GM_GAME_COMMAND_V1";
-  action: "execute" | "query_operation" | "query_active_encounter";
+  action: "execute" | "query_operation" | "query_active_encounter" | "resolve_initiative";
   request_id: string;
   operation_id: string;
   idempotency_key?: string;
   command_type?: "encounter.create";
   expected_revisions?: { combat: null };
-  payload?: { npc_ids: [] };
+  payload?: { npc_ids?: []; npc_profiles?: Array<Record<string, unknown>> };
   room_auth: { room_code: string; gm_key: string };
   trace_id?: string;
 };
@@ -222,7 +222,8 @@ function validateCommand(value: unknown): RuntimeCommand {
     throw new Error("COMMAND_PROTOCOL_INVALID");
   }
   if (value.action !== undefined && value.action !== "execute" &&
-      value.action !== "query_operation" && value.action !== "query_active_encounter") {
+      value.action !== "query_operation" && value.action !== "query_active_encounter" &&
+      value.action !== "resolve_initiative") {
     throw new Error("COMMAND_ACTION_INVALID");
   }
   const action = (value.action ?? "execute") as "execute" | "query_operation" | "query_active_encounter";
@@ -252,6 +253,24 @@ function validateCommand(value: unknown): RuntimeCommand {
       throw new Error("ENCOUNTER_CREATE_COMMAND_INVALID");
     }
   }
+  if (action === "resolve_initiative") {
+    if (typeof value.idempotency_key !== "string" || !IDEM_RE.test(value.idempotency_key) ||
+        !isRecord(value.payload) || !onlyKeys(value.payload, ["npc_profiles"]) ||
+        !Array.isArray(value.payload.npc_profiles) || value.payload.npc_profiles.length > 8) {
+      throw new Error("INITIATIVE_RESOLVE_COMMAND_INVALID");
+    }
+    const seen = new Set<string>();
+    for (const raw of value.payload.npc_profiles) {
+      if (!isRecord(raw) || !onlyKeys(raw, ["actorId", "name", "entityKind", "statBlock"]) ||
+          typeof raw.actorId !== "string" || !/^npc:[a-z0-9][a-z0-9_-]{1,78}$/.test(raw.actorId) ||
+          seen.has(raw.actorId) || typeof raw.name !== "string" ||
+          !["npc", "monster", "summon"].includes(String(raw.entityKind)) ||
+          !isRecord(raw.statBlock)) {
+        throw new Error("INITIATIVE_NPC_PROFILE_DRAFT_INVALID");
+      }
+      seen.add(raw.actorId);
+    }
+  }
 
   return {
     protocol: "GM_GAME_COMMAND_V1",
@@ -261,7 +280,7 @@ function validateCommand(value: unknown): RuntimeCommand {
     ...(typeof value.idempotency_key === "string" ? { idempotency_key: value.idempotency_key } : {}),
     ...(value.command_type === "encounter.create" ? { command_type: "encounter.create" as const } : {}),
     ...(isRecord(value.expected_revisions) ? { expected_revisions: value.expected_revisions as { combat: null } } : {}),
-    ...(isRecord(value.payload) ? { payload: value.payload as { npc_ids: [] } } : {}),
+    ...(isRecord(value.payload) ? { payload: value.payload as RuntimeCommand["payload"] } : {}),
     room_auth: {
       room_code: value.room_auth.room_code,
       gm_key: value.room_auth.gm_key,
@@ -432,6 +451,52 @@ async function buildActiveEncounterQueryOwnerRequest(
   };
 }
 
+async function buildInitiativeResolveOwnerRequest(
+  command: RuntimeCommand,
+  userId: string,
+  scope: { worldId: string; campaignId: string; roomId: string },
+): Promise<{ request: OwnerDigestInput & { request_id: string; request_digest: string }; scopeDigest: string }> {
+  const scopeDigest = await digestJcs({
+    scope_type: "room",
+    world_id: scope.worldId,
+    campaign_id: scope.campaignId,
+    room_id: scope.roomId,
+  });
+  const digestInput: OwnerDigestInput = {
+    contract_version: "GM_OWNER_API_V1",
+    command_id: command.operation_id,
+    operation_id: command.operation_id,
+    source_engine: "runtime",
+    target_engine: "combat",
+    command_type: "combat.initiative.resolve",
+    scope_type: "room",
+    world_id: scope.worldId,
+    campaign_id: scope.campaignId,
+    room_id: scope.roomId,
+    actor_id: "gm:" + userId,
+    event_id: null,
+    consumer_id: null,
+    idempotency_key: "initiative:" + scope.roomId + ":" + command.operation_id,
+    expected_revision: null,
+    correlation_id: command.operation_id,
+    causation_id: null,
+    payload: { npc_profiles: command.payload?.npc_profiles ?? [] },
+    authorization_context: {
+      issuer: ISSUER,
+      subject: "user:" + userId,
+      capabilities: ["combat.encounter.create", "combat.encounter.query", "combat.initiative.resolve"],
+      policy_version: POLICY_VERSION,
+      scope_digest: scopeDigest,
+      audience: AUDIENCE,
+    },
+  };
+  const requestDigest = await ownerRequestDigest(digestInput);
+  return {
+    scopeDigest,
+    request: { ...digestInput, request_id: command.request_id, request_digest: requestDigest },
+  };
+}
+
 async function signOwnerRequest(
   request: OwnerDigestInput & { request_id: string; request_digest: string },
   scopeDigest: string,
@@ -461,7 +526,7 @@ async function callOwner(
   fetchImpl: Fetcher,
   supabaseUrl: string,
   serviceKey: string,
-  action: "execute" | "query_result" | "query_encounter",
+  action: "execute" | "query_result" | "query_encounter" | "resolve_initiative",
   request: OwnerDigestInput & { request_id: string; request_digest: string },
   attestation: RuntimeAttestation,
 ): Promise<AnyRecord> {
@@ -567,6 +632,22 @@ export function createHandler(deps: Dependencies = {}) {
           encounter:ownerResult.encounter ?? null,
           scope:{room_id:scope.roomId,world_id:scope.worldId,campaign_id:scope.campaignId},
           retry:{retryable:false,same_command_only:true,action:"query_active_encounter",retry_after_ms:0},
+        });
+      }
+
+      if (command.action === "resolve_initiative") {
+        const signer = await readSigningKey(fetchImpl, supabaseUrl, serviceKey, env);
+        const built = await buildInitiativeResolveOwnerRequest(command,userId,scope);
+        const attestation = await signOwnerRequest(built.request,built.scopeDigest,signer,now);
+        const ownerResult = await callOwner(
+          fetchImpl,supabaseUrl,serviceKey,"resolve_initiative",built.request,attestation
+        );
+        return result(String(ownerResult.status ?? "failure"),command.operation_id,{
+          owner_result:ownerResult,
+          initiative_status:ownerResult.initiative_status ?? null,
+          encounter:ownerResult.encounter ?? null,
+          scope:{room_id:scope.roomId,world_id:scope.worldId,campaign_id:scope.campaignId},
+          retry:{retryable:false,same_command_only:true,action:"resolve_initiative",retry_after_ms:0},
         });
       }
 
