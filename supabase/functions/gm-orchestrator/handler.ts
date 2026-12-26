@@ -1732,6 +1732,16 @@ export function createHandler(deps: Dependencies) {
         if (Number.isSafeInteger(usage.total_tokens)) reportedTotalTokens += usage.total_tokens;
 
         const steps = interaction.steps as AnyRecord[];
+        if (forceV4Submit) {
+          console.warn("[gm-orchestrator] forced V4 submit response steps", {
+            request_id: parsed.request_id,
+            step_types: steps.map((step: AnyRecord) => ({
+              type: typeof step?.type === "string" ? step.type : "unknown",
+              name: typeof step?.name === "string" ? step.name : null,
+              has_id: typeof step?.id === "string" && Boolean(step.id),
+            })),
+          });
+        }
         const modelSteps: AnyRecord[] = [];
         for (const step of steps) {
           if (!isRecord(step) || ["user_input", "function_result"].includes(String(step.type))) continue;
