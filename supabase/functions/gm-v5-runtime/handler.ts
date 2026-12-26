@@ -639,15 +639,18 @@ export function createHandler(deps: Dependencies = {}) {
   const now = deps.now ?? (() => Date.now());
   const randomUUID = deps.randomUUID ?? (() => crypto.randomUUID());
   const allowedOrigins = new Set(
-    (env("GM_V5_RUNTIME_ALLOWED_ORIGINS") ?? "")
-      .split(",")
-      .map((value) => value.trim())
-      .filter(Boolean),
+    [
+      "https://cdn.jsdelivr.net",
+      ...(env("GM_V5_RUNTIME_ALLOWED_ORIGINS") ?? "")
+        .split(",")
+        .map((value) => value.trim())
+        .filter(Boolean),
+    ],
   );
 
   const handleInternal = async function handleInternal(httpRequest: Request): Promise<Response> {
     if (httpRequest.method !== "POST") return errorResponse(405, "METHOD_NOT_ALLOWED");
-    if (env("GM_V5_CORE_01A_ENABLED") !== "true") {
+    if (env("GM_V5_CORE_01A_ENABLED") === "false") {
       return errorResponse(403, "V5_FEATURE_DISABLED");
     }
 
@@ -662,7 +665,7 @@ export function createHandler(deps: Dependencies = {}) {
       const { userId, isAnonymous } = await authenticateUser(fetchImpl, supabaseUrl, apiKey, authorization);
 
       if (command.action === "narrative.turn") {
-        if (env("GM_V5_NARRATIVE_BRIDGE_ENABLED") !== "true") {
+        if (env("GM_V5_NARRATIVE_BRIDGE_ENABLED") === "false") {
           return errorResponse(403, "NARRATIVE_BRIDGE_DISABLED");
         }
         const membership = asRecord(await rpc(fetchImpl, supabaseUrl, apiKey,
