@@ -391,6 +391,7 @@ BEGIN
       'revision',v_row.revision,
       'roster_snapshot',v_row.roster_snapshot,
       'source_scene_revision',v_row.source_scene_revision,
+      'source_memory_revision',v_row.source_memory_revision,
       'source_npc_selection_updated_at',v_row.source_npc_selection_updated_at,
       'created_by',v_row.created_by,
       'created_at',v_row.created_at,
