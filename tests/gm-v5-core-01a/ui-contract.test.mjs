@@ -58,7 +58,9 @@ test("UI persists the same operation and idempotency key while the result is pen
 });
 
 test("UI makes NPC selection and turn-order application scope explicit", () => {
-  assert.match(overlay, /NPC seçimi, inisiyatif ve tur yönetimi henüz bu aşamaya dahil değildir/);
+  assert.match(overlay, /GM belleğinde sahnede\/mevcut işaretli kayıtlardan sunucuda alınır/);
+  assert.match(overlay, /npcGateText/);
+  assert.match(overlay, /GM kontrollü NPC inisiyatifi bekleniyor/);
   assert.match(overlay, /initiative_status/);
   assert.match(overlay, /S-02 makbuzları doğrulandı/);
   assert.match(overlay, /İnisiyatif zarları bekleniyor/);
@@ -67,4 +69,6 @@ test("UI makes NPC selection and turn-order application scope explicit", () => {
   assert.match(overlay, /initiative\.order_preview/);
   assert.match(overlay, /players_choose_order/);
   assert.match(overlay, /Eşit oyuncular kendi aralarında sıra belirlemeli/);
+  assert.match(overlay, /NPC inisiyatifinin yerine geçmez/);
+  assert.match(overlay, /Birleşik sıra henüz Combat tur sırasına yazılmadı/);
 });
