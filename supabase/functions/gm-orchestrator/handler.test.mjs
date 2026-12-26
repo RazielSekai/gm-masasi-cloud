@@ -12,6 +12,7 @@ import {
 } from "../_shared/gm-v5-narrative-bridge.ts";
 
 const userId = "12345678-1234-4234-8234-123456789abc";
+const roomId = "87654321-4321-4321-8321-cba987654321";
 const userJwt = "Bearer aaa.bbb.ccc";
 const geminiKey = "TEST_GEMINI_SECRET";
 const gmKey = "ROOM_GM_SECRET";
@@ -1400,29 +1401,24 @@ test("substantive player actions cannot be committed as a short recap; narrator 
       },
       {
         status: "completed",
-        steps: [
-          {
-            type: "function_result",
-            call_id: "call-short-narrative",
-            name: "submit_gm_update_v4",
-            result: [{
-              type: "text",
-              text: JSON.stringify({
-                ok: false,
-                error: {
-                  code: "narrative_scene_too_thin",
-                  retry: true,
-                  minimum_characters: 500,
-                },
-              }),
-            }],
-          },
-          {
-            type: "model_output",
-            content: [{ type: "text", text: "Anlatı taslağı reddedildi." }],
-          },
-        ],
+        steps: [{ type: "model_output", content: [{ type: "text", text: "Anlatı taslağı reddedildi." }] }],
         usage: { total_input_tokens: 120, total_output_tokens: 5, total_tokens: 125 },
+      },
+      {
+        status: "requires_action",
+        steps: [{
+          type: "function_call", id: "call-short-narrative-retry-1", name: "submit_gm_update_v4",
+          arguments: { narrative: shortNarrative, memory_patch: { set: {}, upsert: {}, remove: {} } },
+          status: "waiting",
+        }],
+      },
+      {
+        status: "requires_action",
+        steps: [{
+          type: "function_call", id: "call-short-narrative-retry-2", name: "submit_gm_update_v4",
+          arguments: { narrative: shortNarrative, memory_patch: { set: {}, upsert: {}, remove: {} } },
+          status: "waiting",
+        }],
       },
     ],
   });
@@ -1441,11 +1437,14 @@ test("substantive player actions cannot be committed as a short recap; narrator 
   assert.equal(body.error.code, "narrative_scene_quality_rejected");
 
   const interactions = calls.filter(x => x.url.includes("/v1beta/interactions"));
-  assert.equal(interactions.length, 2);
+  assert.equal(interactions.length, 4);
   const firstRequest = JSON.parse(interactions[0].init.body);
   const submitTool = firstRequest.tools.find(tool => tool.name === "submit_gm_update_v4");
   assert.equal(submitTool.parameters.properties.narrative.minLength, 500);
-  const retryInput = JSON.stringify(JSON.parse(interactions[1].init.body).input);
+  const repairRequest = JSON.parse(interactions[1].init.body);
+  assert.equal(repairRequest.tools, undefined);
+  assert.match(repairRequest.system_instruction, /SAHNE GENİŞLETİCİSİ/);
+  const retryInput = JSON.stringify(JSON.parse(interactions[2].init.body).input);
   assert.match(retryInput, /narrative_scene_too_thin/);
   assert.match(retryInput, /minimum_characters/);
 
