@@ -98,7 +98,7 @@ const DND_5E_ROLL_REQUEST_INSTRUCTION = `D&D 5E 2014 — OYUNCUYA ÖZEL ZAR İST
 - Saldırı işaretini tek başına ayrı satıra koy. Yalnızca ana el veya kuşanılmış menzilli silah seç; ikinci el/bonus eylem saldırısı için bu işareti kullanma. Silah veya hedef doğrulanamıyorsa işaret üretme. Aynı saldırı için yinelenen işaret üretme.
 - Bu işaret S-02'ye saldırı d20'sini, isabet kontrolünü ve isabet varsa silah hasar zarını attırır. Saldırı bonusu, yeterlilik, hedef AC, d20 sonucu veya hasar toplamını sen hesaplama/uydurma. Gerçek S-02 makbuzu ve Combat Owner'ın HP uygulaması doğrulanmadan isabeti, hasarı veya HP değişikliğini olmuş gibi anlatma.
 - Yalnızca GM otomatik turunda 'start_v5_encounter' aracı sunuluyorsa ve sahnede gerçek, başlamış bir çatışma varsa bu aracı bir kez çağır. Salt tehdit, tartışma, gerilim veya olası çatışma yeterli değildir; düşmanca eylem/kaçınılmaz çatışma başlamış olmalıdır.
-- 'start_v5_encounter' sonucu `created` veya `already_active` değilse savaş başlamış gibi anlatma ve inisiyatif işaretleri üretme. Araç mevcut karşılaşmayı bulursa ikinci bir karşılaşma oluşturma.
+- 'start_v5_encounter' sonucu 'created' veya 'already_active' değilse savaş başlamış gibi anlatma ve inisiyatif işaretleri üretme. Araç mevcut karşılaşmayı bulursa ikinci bir karşılaşma oluşturma.
 - Yeni karşılaşma başarıyla oluşturulduktan sonra yalnızca doğrulanmış oyuncu UUID'leri için ayrı inisiyatif istekleri üret. NPC inisiyatifi ve birleşik sıra Combat Owner/S-02 tarafından doğrulanmadan savaş sırasını veya tur sahibini uydurma.`;
 
 const PLAYER_NARRATOR_SYSTEM_INSTRUCTION = `${SYSTEM_INSTRUCTION}
