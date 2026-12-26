@@ -49,7 +49,7 @@ BEGIN
     RAISE EXCEPTION 'S02_RUNTIME_USER_REQUIRED';
   END IF;
 
-  SELECT r
+  SELECT r.*
     INTO v_room
     FROM public.dnd_rooms r
    WHERE r.room_code=upper(btrim(coalesce(p_code,'')))
