@@ -670,6 +670,117 @@ export function createHandler(deps: Dependencies) {
     return auth.data.id;
   }
 
+  async function authorizeNarrativeBridge(
+    input: unknown,
+    authorization: string,
+    supabaseUrl: string,
+    apiKey: string,
+    serviceRoleKey: string,
+  ): Promise<{ parsed: OrchestratorRequest; userId: string; authHeader: string }> {
+    if (deps.env("GM_V5_NARRATIVE_BRIDGE_ENABLED") !== "true") {
+      throw new Error("narrative_bridge_disabled");
+    }
+    if (!isExactServiceRoleAuthorization(authorization, serviceRoleKey)) {
+      throw new Error("narrative_bridge_service_role_required");
+    }
+    const bridge = validateNarrativeBridgeInput(input);
+    const serverAuthorization = "Bearer " + serviceRoleKey;
+    const rpc = async (name: string, args: AnyRecord) => {
+      const response = await fetchJson(deps.fetch,
+        supabaseUrl.replace(/\/$/, "") + "/rest/v1/rpc/" + name,
+        {
+          method: "POST",
+          headers: {
+            authorization: serverAuthorization,
+            apikey: serviceRoleKey,
+            "content-type": "application/json",
+            accept: "application/json",
+          },
+          body: JSON.stringify(args),
+        },
+        timeoutMs,
+        32 * 1024,
+      );
+      if (response.status !== 200) throw new Error("narrative_bridge_" + name + "_unavailable");
+      return response.data;
+    };
+
+    const roomContext = await rpc("s02_get_runtime_room_context_v1", {
+      p_code: bridge.room_code,
+      p_user_id: bridge.user_id,
+    });
+    if (!isRecord(roomContext) || roomContext.status !== "ok" ||
+        roomContext.room_code !== bridge.room_code ||
+        roomContext.user_id !== bridge.user_id ||
+        roomContext.member_id !== bridge.member_id ||
+        typeof roomContext.room_id !== "string" || !UUID_RE.test(roomContext.room_id) ||
+        typeof roomContext.gm_key !== "string" ||
+        roomContext.gm_key.length < 16 || roomContext.gm_key.length > 512) {
+      throw new Error("narrative_bridge_room_membership_rejected");
+    }
+
+    const keyData = await rpc("gm_v5_get_runtime_verification_key_v1", {
+      p_key_id: bridge.attestation.key_id,
+    });
+    if (!isRecord(keyData) || typeof keyData.key_id !== "string" ||
+        typeof keyData.algorithm !== "string" || !isRecord(keyData.public_jwk) ||
+        typeof keyData.status !== "string") {
+      throw new Error("narrative_bridge_trusted_key_invalid");
+    }
+
+    const identity = {
+      request_id: bridge.request_id,
+      operation_id: bridge.operation_id,
+      room_code: bridge.room_code,
+      room_id: roomContext.room_id,
+      user_id: bridge.user_id,
+      member_id: bridge.member_id,
+      user_message: bridge.user_message,
+      npc_ids: bridge.npc_ids,
+    };
+    const scopeDigest = await narrativeBridgeScopeDigest(identity);
+    const requestDigest = await narrativeBridgeRequestDigest(bridge);
+    const trustedKey = {
+      keyId: keyData.key_id,
+      algorithm: keyData.algorithm as "EdDSA" | "ES256",
+      status: keyData.status as "active" | "overlap" | "revoked" | "retired",
+      publicJwk: keyData.public_jwk as JsonWebKey,
+      notBeforeMs: typeof keyData.not_before_ms === "number" ? keyData.not_before_ms : null,
+      notAfterMs: typeof keyData.not_after_ms === "number" ? keyData.not_after_ms : null,
+    };
+    const claims = await verifyRuntimeAttestation(
+      bridge.attestation,
+      [trustedKey],
+      narrativeBridgeExpectation(identity, scopeDigest, requestDigest, "narrative.turn"),
+      { nowMs: now() },
+    );
+    if (claims.iss !== "gm-v5-runtime" ||
+        claims.sub !== "user:" + bridge.user_id ||
+        claims.policy_version !== NARRATIVE_BRIDGE_POLICY_VERSION ||
+        JSON.stringify(claims.capabilities) !== JSON.stringify([...NARRATIVE_BRIDGE_CAPABILITIES])) {
+      throw new Error("narrative_bridge_claims_rejected");
+    }
+
+    return {
+      userId: bridge.user_id,
+      authHeader: serverAuthorization,
+      parsed: {
+        request_id: bridge.request_id,
+        room_code: bridge.room_code,
+        gm_key: roomContext.gm_key,
+        user_message: bridge.user_message,
+        npc_ids: bridge.npc_ids,
+        budget_chars: 8_500,
+        runtimeBridge: {
+          userId: bridge.user_id,
+          memberId: bridge.member_id,
+          operationId: bridge.operation_id,
+          attestation: bridge.attestation,
+        },
+      },
+    };
+  }
+
   async function fetchVerifiedPlayerRoster(
     request: ReturnType<typeof validateRequest>,
     authHeader: string,
