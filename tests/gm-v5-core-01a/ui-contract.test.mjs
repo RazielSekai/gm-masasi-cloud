@@ -21,8 +21,8 @@ test("V5 encounter control is embedded after the existing GM identity panel", ()
 });
 
 test("V5 overlay shares the existing Supabase Auth client", () => {
-  assert.match(html, /window\\.__GM_MASASI_SUPABASE__\\s*=\\s*supabase/);
-  assert.match(overlay, /window\\.__GM_MASASI_SUPABASE__/);
+  assert.ok(html.includes("window.__GM_MASASI_SUPABASE__ = supabase"));
+  assert.ok(overlay.includes("window.__GM_MASASI_SUPABASE__"));
   assert.doesNotMatch(overlay, /authStorageKey/);
 });
 
