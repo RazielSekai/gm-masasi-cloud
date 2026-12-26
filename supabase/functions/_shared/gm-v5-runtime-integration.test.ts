@@ -1,0 +1,322 @@
+import {
+  createHandler as createRuntimeHandler,
+} from "../gm-v5-runtime/handler.ts";
+import {
+  createHandler as createCombatOwnerHandler,
+} from "../gm-v5-combat-owner/handler.ts";
+
+const USER_ID = "70000000-0000-4000-8000-000000000001";
+const ROOM_ID = "10000000-0000-4000-8000-000000000001";
+const WORLD_ID = "20000000-0000-4000-8000-000000000001";
+const CAMPAIGN_ID = "30000000-0000-4000-8000-000000000001";
+const OPERATION_ID = "40000000-0000-4000-8000-000000000001";
+const OWNER_COMMAND_ID = "50000000-0000-4000-8000-000000000001";
+const REQUEST_ID = "60000000-0000-4000-8000-000000000001";
+const ENCOUNTER_ID = "80000000-0000-4000-8000-000000000001";
+const RESULT_ID = "90000000-0000-4000-8000-000000000001";
+const NOW = Date.UTC(2026, 11, 26, 10, 0, 0);
+const ROOT_IDEM = "encounter:ROOM01:" + OPERATION_ID;
+const OWNER_IDEM = "combat:" + ROOM_ID + ":" + OPERATION_ID;
+const REQUEST_DIGEST = "sha256:" + "2".repeat(64);
+const SCOPE_DIGEST = "sha256:" + "1".repeat(64);
+const serviceRoleToken = "header." + btoa(JSON.stringify({ role: "service_role" })) + ".signature";
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+async function makeSigningPair() {
+  const pair = await crypto.subtle.generateKey(
+    { name: "ECDSA", namedCurve: "P-256" },
+    true,
+    ["sign", "verify"],
+  ) as CryptoKeyPair;
+  const privateJwk = await crypto.subtle.exportKey("jwk", pair.privateKey);
+  const publicJwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
+  return {
+    privateJwk,
+    publicJwk: { ...publicJwk, key_ops: ["verify"] },
+  };
+}
+
+function runtimeEnv(privateJwk: JsonWebKey) {
+  const values: Record<string, string> = {
+    GM_V5_CORE_01A_ENABLED: "true",
+    GM_V5_RUNTIME_ALLOWED_ORIGINS: "https://game.example",
+    GM_V5_ATTESTATION_ALGORITHM: "ES256",
+    GM_V5_RUNTIME_SIGNING_KEY_ID: "runtime-key-01",
+    GM_V5_RUNTIME_PRIVATE_JWK: JSON.stringify(privateJwk),
+    SUPABASE_URL: "https://project.example.supabase.co",
+    SUPABASE_ANON_KEY: "public-test-key",
+    SUPABASE_SERVICE_ROLE_KEY: serviceRoleToken,
+  };
+  return (name: string) => values[name];
+}
+
+function ownerEnv() {
+  const values: Record<string, string> = {
+    GM_V5_CORE_01A_ENABLED: "true",
+    SUPABASE_URL: "https://project.example.supabase.co",
+    SUPABASE_SERVICE_ROLE_KEY: serviceRoleToken,
+  };
+  return (name: string) => values[name];
+}
+
+function makeCommand() {
+  return {
+    protocol: "GM_GAME_COMMAND_V1",
+    action: "execute",
+    request_id: REQUEST_ID,
+    operation_id: OPERATION_ID,
+    idempotency_key: ROOT_IDEM,
+    command_type: "encounter.create",
+    expected_revisions: { combat: null },
+    payload: { npc_ids: [] },
+    room_auth: { room_code: "ROOM01", gm_key: "g".repeat(32) },
+  };
+}
+
+async function makeOwnerHandler(
+  publicJwk: JsonWebKey,
+  handlers: { create?: (args: Record<string, unknown>) => unknown; query?: (args: Record<string, unknown>) => unknown } = {},
+) {
+  const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
+  const handler = createCombatOwnerHandler({
+    env: ownerEnv(),
+    now: () => NOW,
+    fetch: async (input, init) => {
+      const url = String(input);
+      if (url.includes("/rest/v1/rpc/gm_v5_get_runtime_verification_key_v1")) {
+        return json({
+          status: "active",
+          key_id: "runtime-key-01",
+          algorithm: "ES256",
+          public_jwk: publicJwk,
+          not_before_ms: NOW - 60_000,
+          not_after_ms: null,
+        });
+      }
+      if (url.includes("/rest/v1/rpc/gm_v5_create_encounter_v1")) {
+        const args = JSON.parse(String(init?.body || "{}"));
+        calls.push({ name: "create_encounter", args });
+        return json(handlers.create ? handlers.create(args) : {
+          contract_version: "GM_OWNER_RESULT_V1",
+          status: "committed",
+          request_id: args.p_request_id,
+          command_id: args.p_command_id,
+          operation_id: args.p_operation_id,
+          request_digest: args.p_request_digest,
+          result_id: RESULT_ID,
+          resulting_revision: 1,
+          committed_event_ids: ["a0000000-0000-4000-8000-000000000001"],
+          receipt: {
+            encounter_id: ENCOUNTER_ID,
+            room_id: ROOM_ID,
+            world_id: WORLD_ID,
+            campaign_id: CAMPAIGN_ID,
+            status: "collecting_initiative",
+            revision: 1,
+            roster: { players: [], npcs: [] },
+          },
+        });
+      }
+      if (url.includes("/rest/v1/rpc/gm_v5_query_result_v1")) {
+        const args = JSON.parse(String(init?.body || "{}"));
+        calls.push({ name: "query_result", args });
+        return json(handlers.query ? handlers.query(args) : {
+          contract_version: "GM_OWNER_RESULT_V1",
+          status: "pending",
+          command_id: args.p_command_id,
+          request_digest: args.p_request_digest,
+          receipt_state: "absent_at_locked_lookup",
+        });
+      }
+      throw new Error("Unexpected Combat Owner dependency request: " + url);
+    },
+  });
+  return { handler, calls };
+}
+
+async function requestRuntime(fetch: typeof globalThis.fetch, privateJwk: JsonWebKey) {
+  const handler = createRuntimeHandler({
+    env: runtimeEnv(privateJwk),
+    fetch,
+    now: () => NOW,
+    randomUUID: () => "b0000000-0000-4000-8000-000000000001",
+  });
+  return await handler(new Request("https://edge.example/functions/v1/gm-v5-runtime", {
+    method: "POST",
+    headers: {
+      Origin: "https://game.example",
+      Authorization: "Bearer permanent-user-token",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(makeCommand()),
+  }));
+}
+
+Deno.test("Runtime signs GM_OWNER_API_V1 and Combat Owner commits one encounter end to end", async () => {
+  const pair = await makeSigningPair();
+  const owner = await makeOwnerHandler(pair.publicJwk);
+  const rpcCalls: Array<{ name: string; args: Record<string, unknown> }> = [];
+
+  const fetch: typeof globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (url.endsWith("/auth/v1/user")) {
+      return json({ id: USER_ID, is_anonymous: false });
+    }
+    if (url.endsWith("/rest/v1/rpc/dnd_get_gm_player_roster_v1")) {
+      return json({
+        room_id: ROOM_ID,
+        players: [{
+          id: "a1000000-0000-4000-8000-000000000001",
+          display_name: "Raziel",
+        }],
+      });
+    }
+    if (url.endsWith("/rest/v1/rpc/gm_v5_ensure_room_scope_v1")) {
+      return json({ room_id: ROOM_ID, world_id: WORLD_ID, campaign_id: CAMPAIGN_ID });
+    }
+    if (url.endsWith("/rest/v1/rpc/gm_v5_get_runtime_verification_key_v1")) {
+      return json({
+        status: "active",
+        key_id: "runtime-key-01",
+        algorithm: "ES256",
+        public_jwk: pair.publicJwk,
+        not_before_ms: NOW - 60_000,
+        not_after_ms: null,
+      });
+    }
+    if (url.endsWith("/rest/v1/rpc/gm_v5_begin_operation_v1")) {
+      const args = JSON.parse(String(init?.body || "{}"));
+      rpcCalls.push({ name: "begin_operation", args });
+      return json({
+        status: "accepted",
+        operation_id: OPERATION_ID,
+        owner_command_id: OWNER_COMMAND_ID,
+        root_request_digest: args.p_root_request_digest,
+      });
+    }
+    if (url.endsWith("/rest/v1/rpc/gm_v5_mark_owner_dispatched_v1")) {
+      const args = JSON.parse(String(init?.body || "{}"));
+      rpcCalls.push({ name: "mark_owner_dispatched", args });
+      return json({ status: "pending", operation_id: OPERATION_ID });
+    }
+    if (url.endsWith("/functions/v1/gm-v5-combat-owner")) {
+      const ownerRequest = new Request(url, {
+        method: init?.method,
+        headers: init?.headers,
+        body: init?.body,
+      });
+      return await owner.handler(ownerRequest);
+    }
+    if (url.endsWith("/rest/v1/rpc/gm_v5_finish_operation_v1")) {
+      const args = JSON.parse(String(init?.body || "{}"));
+      rpcCalls.push({ name: "finish_operation", args });
+      return json({ status: "committed", operation_id: OPERATION_ID });
+    }
+    throw new Error("Unexpected Runtime dependency request: " + url);
+  };
+
+  const response = await requestRuntime(fetch, pair.privateJwk);
+  const body = await response.json();
+  if (response.status !== 200 || body.protocol !== "GM_GAME_RESULT_V1" || body.status !== "committed") {
+    throw new Error("Runtime did not return committed GM_GAME_RESULT_V1: " + JSON.stringify(body));
+  }
+  if (owner.calls.filter((call) => call.name === "create_encounter").length !== 1) {
+    throw new Error("Combat Owner did not receive exactly one create command.");
+  }
+  const ownerArgs = owner.calls[0].args;
+  if (ownerArgs.p_room_id !== ROOM_ID ||
+      ownerArgs.p_world_id !== WORLD_ID ||
+      ownerArgs.p_campaign_id !== CAMPAIGN_ID ||
+      ownerArgs.p_actor_user_id !== USER_ID ||
+      ownerArgs.p_command_id !== OWNER_COMMAND_ID ||
+      ownerArgs.p_operation_id !== OPERATION_ID ||
+      ownerArgs.p_idempotency_key !== OWNER_IDEM ||
+      ownerArgs.p_expected_revision !== null ||
+      JSON.stringify(ownerArgs.p_npc_ids) !== "[]") {
+    throw new Error("Combat Owner received incorrect authoritative command arguments.");
+  }
+  if (!rpcCalls.some((call) => call.name === "mark_owner_dispatched") ||
+      !rpcCalls.some((call) => call.name === "finish_operation")) {
+    throw new Error("Runtime root lifecycle receipts were not completed.");
+  }
+  if (rpcCalls.some((call) => call.name.includes("dnd_apply_gm_update_v4"))) {
+    throw new Error("Runtime used a V4 fallback.");
+  }
+});
+
+Deno.test("A definitive Combat Owner rejection is stored as rejected, not left pending", async () => {
+  const pair = await makeSigningPair();
+  const rpcCalls: Array<{ name: string; args: Record<string, unknown> }> = [];
+  let ownerAttempted = 0;
+
+  const fetch: typeof globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (url.endsWith("/auth/v1/user")) return json({ id: USER_ID, is_anonymous: false });
+    if (url.endsWith("/rest/v1/rpc/dnd_get_gm_player_roster_v1")) {
+      return json({ room_id: ROOM_ID, players: [{ id: "a1000000-0000-4000-8000-000000000001", display_name: "Raziel" }] });
+    }
+    if (url.endsWith("/rest/v1/rpc/gm_v5_ensure_room_scope_v1")) {
+      return json({ room_id: ROOM_ID, world_id: WORLD_ID, campaign_id: CAMPAIGN_ID });
+    }
+    if (url.endsWith("/rest/v1/rpc/gm_v5_get_runtime_verification_key_v1")) {
+      return json({
+        status: "active",
+        key_id: "runtime-key-01",
+        algorithm: "ES256",
+        public_jwk: await crypto.subtle.exportKey("jwk", (await makeSigningPair()).publicJwk as CryptoKey).catch(() => ({})),
+      });
+    }
+    if (url.endsWith("/rest/v1/rpc/gm_v5_begin_operation_v1")) {
+      const args = JSON.parse(String(init?.body || "{}"));
+      rpcCalls.push({ name: "begin_operation", args });
+      return json({ status: "accepted", operation_id: OPERATION_ID, owner_command_id: OWNER_COMMAND_ID });
+    }
+    if (url.endsWith("/rest/v1/rpc/gm_v5_mark_owner_dispatched_v1")) return json({ status: "pending" });
+    if (url.endsWith("/functions/v1/gm-v5-combat-owner")) {
+      ownerAttempted += 1;
+      return json({
+        protocol: "GM_OWNER_RESULT_V1",
+        status: "rejected",
+        error_code: "ATTESTATION_KEY_REVOKED",
+      }, 403);
+    }
+    if (url.endsWith("/rest/v1/rpc/gm_v5_finish_operation_v1")) {
+      const args = JSON.parse(String(init?.body || "{}"));
+      rpcCalls.push({ name: "finish_operation", args });
+      return json({ status: "rejected" });
+    }
+    if (url.endsWith("/rest/v1/rpc/gm_v5_query_operation_v1") ||
+        url.endsWith("/rest/v1/rpc/gm_v5_query_result_v1")) {
+      throw new Error("Definitive Owner rejection must not enter ambiguous query flow.");
+    }
+    throw new Error("Unexpected Runtime dependency request: " + url);
+  };
+
+  const handler = createRuntimeHandler({
+    env: runtimeEnv((await makeSigningPair()).privateJwk),
+    fetch,
+    now: () => NOW,
+    randomUUID: () => "b0000000-0000-4000-8000-000000000001",
+  });
+  const response = await handler(new Request("https://edge.example/functions/v1/gm-v5-runtime", {
+    method: "POST",
+    headers: {
+      Origin: "https://game.example",
+      Authorization: "Bearer permanent-user-token",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(makeCommand()),
+  }));
+  const body = await response.json();
+  if (ownerAttempted !== 1 || body.status !== "rejected" ||
+      !rpcCalls.some((call) => call.name === "finish_operation") ||
+      rpcCalls.some((call) => call.name === "query_operation" || call.name === "query_result")) {
+    throw new Error("Definitive Owner rejection did not terminate root operation safely: " + JSON.stringify(body));
+  }
+});
