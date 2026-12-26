@@ -57,7 +57,7 @@ function makeFetch({ applyResult = { ok: true, mechanical_status: "applied", nar
     if (name === "dnd_get_gm_memory_v1") return rpcResponse({ room_id: ROOM_ID, room_code: ROOM_CODE, turn_no: 12, memory_revision: 8, gm_memory: memory });
     if (name === "dnd_get_gm_player_roster_v1") return rpcResponse({ room_id: ROOM_ID, players });
     if (name === "dnd_get_narrative_context_read_v1") return rpcResponse({ session: { active_hooks: ["hook:server-authoritative"] } });
-    if (name === "dnd_get_gm_narrative_batch_v4") return rpcResponse({ batch_kind: "narrative", batch_id: "30000000-0000-4000-8000-000000000001", through_seq: 44, event_count: 0, events: [] });
+    if (name === "dnd_get_gm_inventory_delta_v4") return rpcResponse({ batch_id: "30000000-0000-4000-8000-000000000001", from_seq: 0, through_seq: 44, event_count: 0, events: [] });
     if (name === "dnd_record_memory_shadow_v1") {
       if (failAt === name) return rpcResponse({ message: "synthetic shadow rejected" }, 400);
       return rpcResponse({ saved: true, run_id: "40000000-0000-4000-8000-000000000001", status: "previewed" });
@@ -174,7 +174,7 @@ test("committed V4 receipt without a safe narrative fails closed without further
   assert.deepEqual(calls.map((x) => x.name), ["dnd_get_gm_update_v4_receipt_status_v1"]);
 });
 
-test("V4 write path orders server context, roster, inventory batch, shadow preview, then V4 RPC", async () => {
+test("V4 write path reads and consumes the same standard inventory batch before shadow and V4 RPC", async () => {
   const { fetcher, calls } = makeFetch();
   const result = await applyGmUpdateV4(baseArgs, options(fetcher));
   assert.equal(result.ok, true);
@@ -184,7 +184,7 @@ test("V4 write path orders server context, roster, inventory batch, shadow previ
     "dnd_get_gm_memory_v1",
     "dnd_get_gm_player_roster_v1",
     "dnd_get_narrative_context_read_v1",
-    "dnd_get_gm_narrative_batch_v4",
+    "dnd_get_gm_inventory_delta_v4",
     "dnd_record_memory_shadow_v1",
     "dnd_apply_gm_update_v4",
   ]);
@@ -194,7 +194,7 @@ test("V4 write path orders server context, roster, inventory batch, shadow previ
   assert.equal(v4.base_revision, 8);
   assert.equal(v4.memory.revision, 9);
   assert.equal(v4.inventory_events_through_seq, 44);
-  assert.equal(v4.inventory_mode, "narrative_only");
+  assert.equal(v4.inventory_mode, "standard");
   assert.equal(v4.updates.length, 2);
   assert.ok(v4.updates.every((x) => x.hp_delta === 0 && x.xp_delta === 0 && x.damage_events.length === 0));
   assert.deepEqual(v4.inventory_ops, []);
@@ -206,6 +206,89 @@ test("V4 write path orders server context, roster, inventory batch, shadow previ
   assert.deepEqual(v4.ne.active_scene_npc_ids, ["npc:arven"]);
   assert.equal(calls.find((x) => x.name === "dnd_record_memory_shadow_v1").body.p_events.length,
     calls.find((x) => x.name === "dnd_record_memory_shadow_v1").body.p_memory_diff.operations.length);
+});
+
+
+test("V4 adapter applies validated inventory and currency operations and auto-journals quest transitions", async () => {
+  const { fetcher, calls } = makeFetch();
+  const questArgs = {
+    ...baseArgs,
+    memory_patch: {
+      set: {},
+      upsert: {
+        quests: [{
+          id: "barnabas-kayip-degirmen-kizi",
+          title: "Eski Değirmencinin Kızını Bul",
+          description: "Üç gecedir kayıp olan değirmencinin kızını orman patikasında ve eski harabelerde ara.",
+          status: "offered",
+          scope: "party",
+          participant_player_ids: [PLAYER_1, PLAYER_2],
+          issuer_name: "Barnabas",
+          issuer_location: "Beowyn Hanı",
+          target_location: "Eski değirmen ve orman harabeleri",
+        }],
+      },
+      remove: {},
+    },
+    inventory_ops: [{
+      player_id: PLAYER_1,
+      action: "add",
+      item_id: "phb:rapier",
+      name: "Epe",
+      quantity: 1,
+      item_snapshot: { category: "weapon", weaponType: "martial_melee" },
+    }, {
+      player_id: PLAYER_2,
+      action: "add",
+      item_id: "phb:dagger",
+      name: "Hançer",
+      quantity: 1,
+      item_snapshot: { category: "weapon", weaponType: "simple_melee" },
+    }],
+    currency_ops: [{
+      player_id: PLAYER_1,
+      action: "credit",
+      reason_code: "quest_reward",
+      coins: { cp: 0, sp: 0, ep: 0, gp: 5, pp: 0 },
+      note: "Synthetic verified quest reward",
+    }],
+  };
+  const result = await applyGmUpdateV4(questArgs, options(fetcher));
+  assert.equal(result.ok, true);
+  const payload = calls.find((x) => x.name === "dnd_apply_gm_update_v4").body.p_update;
+  assert.equal(payload.inventory_mode, "standard");
+  assert.equal(payload.inventory_ops.length, 2);
+  assert.ok(payload.inventory_ops.every((x) => /^[0-9a-f-]{36}$/i.test(x.op_id)));
+  assert.equal(payload.inventory_ops[0].item_id, "phb:rapier");
+  assert.equal(payload.currency_ops.length, 1);
+  assert.ok(/^[0-9a-f-]{36}$/i.test(payload.currency_ops[0].op_id));
+  assert.equal(payload.currency_ops[0].reason_code, "quest_reward");
+  assert.equal(payload.memory.quests[0].id, "barnabas-kayip-degirmen-kizi");
+  assert.equal(payload.memory.quests[0].scope, "party");
+  assert.equal(payload.journal_updates.length, 1);
+  assert.match(payload.journal_updates[0].title, /Yeni görev teklifi/);
+  assert.equal(payload.journal_updates[0].kind, "development");
+  assert.equal(calls.find((x) => x.name === "dnd_record_memory_shadow_v1").body.p_inventory_batch_id,
+    payload.inventory_batch_id);
+});
+
+test("inventory and currency validation rejects unsafe balances and invalid catalog identifiers", async () => {
+  const { fetcher, calls } = makeFetch();
+  await assert.rejects(
+    () => applyGmUpdateV4({
+      ...baseArgs,
+      inventory_ops: [{ player_id: PLAYER_1, action: "add", item_id: "unknown:rapier", name: "Rapier" }],
+    }, options(fetcher)),
+    /v4_inventory_item_id_invalid/,
+  );
+  await assert.rejects(
+    () => applyGmUpdateV4({
+      ...baseArgs,
+      currency_ops: [{ player_id: PLAYER_1, action: "credit", reason_code: "quest_reward", coins: { gp: -1 } }],
+    }, options(fetcher)),
+    /v4_currency_denomination_invalid/,
+  );
+  assert.equal(calls.length, 0);
 });
 
 test("shadow preview failure prevents the V4 write", async () => {
