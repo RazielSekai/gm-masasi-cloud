@@ -72,10 +72,10 @@ begin
   perform set_config('request.jwt.claim.sub',u::text,true);
   j:=public.s02_create_room('Death fixture','Target'); code:=j->>'room_code'; inv:=j->>'invite_key';
   gm:=j->>'gm_key'; m:=(j->>'member_id')::uuid; room:=(j->>'room_id')::uuid;
-  perform public.s02_save(code,inv,'{"name":"Target","hp":10,"maxHp":10,"tempHp":0,"conditions":[]}');
+  perform public.s02_save(code,inv,'{"name":"Target","class":"Fighter","race":"Human","level":1,"xp":0,"abilityMethod":"pointbuy","baseAbilityScores":{"str":15,"dex":14,"con":13,"int":12,"wis":10,"cha":8},"abilityScores":{"str":16,"dex":15,"con":14,"int":13,"wis":11,"cha":9},"hp":10,"tempHp":0,"conditions":[]}');
   perform set_config('request.jwt.claim.sub',v::text,true);
   j:=public.s02_join(code,inv,'Healer'); healer:=(j->>'member_id')::uuid;
-  perform public.s02_save(code,inv,'{"name":"Healer","hp":10,"maxHp":10,"tempHp":0,"conditions":[],"level":1,"abilityScores":{"wis":14}}');
+  perform public.s02_save(code,inv,'{"name":"Healer","class":"Fighter","race":"Human","level":1,"xp":0,"abilityMethod":"pointbuy","baseAbilityScores":{"str":8,"dex":12,"con":13,"int":10,"wis":14,"cha":15},"abilityScores":{"str":9,"dex":13,"con":14,"int":11,"wis":15,"cha":16},"hp":10,"tempHp":0,"conditions":[]}');
   perform pg_temp.fails(format('select public.death2014_enroll(%L,%L,%L)',code,'wrong',m));
   state:=public.death2014_enroll(code,gm,m);
   perform pg_temp.check_it(state->>'status'='active','enrollment');
