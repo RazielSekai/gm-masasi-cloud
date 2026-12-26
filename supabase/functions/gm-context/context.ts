@@ -25,7 +25,7 @@ export const TOOL_REGISTRY = Object.freeze({
   get_npc_context_readonly: {
     rpc: "dnd_get_narrative_context_read_v1",
     readOnlyVerified: true,
-    requiresMigration: "20261222200000_gm_context_readonly_v1",
+    requiresMigration: "20261226193000_gm_context_narrative_readonly_rpc_v1",
     timeoutMs: 8_000,
     description: "Read-only NPC/session/relationship context; never updates active scene state.",
   },
