@@ -958,6 +958,7 @@ test("Gemini-created consequential NPC receives its private profile in the same 
 
   const autoSubmissionFixture = {
     narrative: "Muhafız belgeleri inceler ve geçiş için bekler.",
+    action_resolution: noRollResolution("Muhafızın gözlemlenebilir davranışını değerlendirir."),
     memory_patch: {
       set: {
         scene: "Deneme geçidi",
