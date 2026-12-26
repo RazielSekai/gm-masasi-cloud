@@ -54,6 +54,7 @@ DECLARE
   v_damage_dice_count integer;
   v_damage_flat integer;
   v_damage_type text;
+  v_damage_magical boolean := false;
   v_ranged boolean;
   v_finesse boolean;
   v_magic_attack integer := 0;
@@ -196,9 +197,11 @@ BEGIN
   END IF;
   v_snapshot:=v_weapon->'snapshot';
   IF jsonb_typeof(v_snapshot) IS DISTINCT FROM 'object'
-     OR v_snapshot->>'category'<>'weapon' THEN
+     OR v_snapshot->>'category'<>'weapon'
+     OR (v_snapshot ? 'magical' AND jsonb_typeof(v_snapshot->'magical') IS DISTINCT FROM 'boolean') THEN
     RAISE EXCEPTION 'S02_ATTACK_WEAPON_SNAPSHOT_INVALID';
   END IF;
+  v_damage_magical:=coalesce((v_snapshot->>'magical')::boolean,false);
   v_weapon_name:=left(coalesce(v_snapshot->>'name',v_weapon->>'name','Silah'),100);
   v_weapon_category:=lower(coalesce(v_snapshot->>'weaponCategory',''));
   v_weapon_kind:=coalesce(v_snapshot->>'weaponKindCode','');
@@ -376,6 +379,7 @@ BEGIN
       'damage_dice_formula',v_damage_formula,
       'damage_dice',v_damage_dice,'damage_dice_total',v_damage_sum,
       'damage_flat_bonus',v_damage_flat,'damage_type',v_damage_type,
+      'damage_magical',v_damage_magical,
       'damage_total',v_damage_total,'damage_applied',false,
       'mode',v_mode,'encounter_id',v_encounter.encounter_id,
       'encounter_revision',v_encounter.revision,
