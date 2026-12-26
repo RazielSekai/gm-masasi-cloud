@@ -899,7 +899,7 @@ Deno.test("Player S-02 initiative cannot stand in for GM-controlled NPC initiati
       },
       {
         member_id:"a1000000-0000-4000-8000-000000000002",
-        initiative_total:12,natural:8,dex_modifier:4,dex_score:18,
+        initiative_total:15,natural:13,dex_modifier:2,dex_score:14,
         receipt_id:"a2000000-0000-4000-8000-000000000002",
       },
     ],
@@ -923,7 +923,8 @@ Deno.test("Player S-02 initiative cannot stand in for GM-controlled NPC initiati
           npcs:[
             {actor_id:"npc:goblin-scout",display_name:"Goblin Scout",actor_type:"npc"},
           ],
-          source:"dnd_players.id+gm_memory.active_presence",
+          source:"dnd_players.id+narrative_session_state.active_scene_npc_ids",
+          source_npc_selection_updated_at:"2026-12-26T10:00:00Z",
           source_memory_revision:42,
         },
       },
@@ -936,12 +937,13 @@ Deno.test("Player S-02 initiative cannot stand in for GM-controlled NPC initiati
   if(response.status!==200 ||
      result?.status!=="ready" ||
      result?.resolution_status!=="awaiting_gm_npc_initiative" ||
-     result?.player_resolution_status!=="ready_for_gm_confirmation" ||
+     result?.player_resolution_status!=="players_choose_order" ||
+     result?.tie_groups?.length!==1 ||
      result?.npc_initiative_status?.status!=="awaiting_gm_initiative" ||
      result?.npc_initiative_status?.expected_count!==1 ||
      result?.npc_initiative_status?.pending_actor_ids?.[0]!=="npc:goblin-scout" ||
      result?.order_preview?.length!==2) {
-    throw new Error("Player receipts incorrectly completed NPC/combined initiative: "+JSON.stringify(body));
+    throw new Error("Player tie and GM NPC initiative states were not kept independent: "+JSON.stringify(body));
   }
 });
 
