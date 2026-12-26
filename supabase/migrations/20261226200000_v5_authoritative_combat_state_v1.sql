@@ -36,7 +36,7 @@ CREATE OR REPLACE FUNCTION gm_combat.seed_encounter_combatants_v1()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path=pg_catalog,public,gm_combat,gm_s02
+SET search_path=pg_catalog,public,gm_combat
 AS $fn$
 DECLARE
   v_actor jsonb;
