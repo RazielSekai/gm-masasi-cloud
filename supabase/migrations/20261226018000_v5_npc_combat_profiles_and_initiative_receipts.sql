@@ -37,8 +37,8 @@ CREATE TABLE IF NOT EXISTS gm_combat.npc_initiative_receipts (
   profile_digest text NOT NULL CHECK (profile_digest ~ '^sha256:[0-9a-f]{64}$'),
   dex_score integer NOT NULL CHECK (dex_score BETWEEN 1 AND 30),
   dex_modifier integer NOT NULL CHECK (dex_modifier BETWEEN -5 AND 10),
-  natural integer NOT NULL CHECK (natural BETWEEN 1 AND 20),
-  initiative_total integer GENERATED ALWAYS AS (natural + dex_modifier) STORED,
+  natural_roll integer NOT NULL CHECK (natural_roll BETWEEN 1 AND 20),
+  initiative_total integer GENERATED ALWAYS AS (natural_roll + dex_modifier) STORED,
   operation_id uuid NOT NULL,
   rolled_by uuid NOT NULL,
   rolled_at timestamptz NOT NULL DEFAULT clock_timestamp(),
@@ -234,7 +234,7 @@ BEGIN
         'encounter_id',v_existing.encounter_id,'encounter_revision',v_existing.encounter_revision,
         'actor_id',v_existing.actor_id,'profile_revision',v_existing.profile_revision,
         'profile_digest',v_existing.profile_digest,'dex_score',v_existing.dex_score,
-        'dex_modifier',v_existing.dex_modifier,'natural',v_existing.natural,
+        'dex_modifier',v_existing.dex_modifier,'natural',v_existing.natural_roll,
         'initiative_total',v_existing.initiative_total
       );
     END IF;
@@ -248,7 +248,7 @@ BEGIN
   v_natural := 1 + floor(random()*20)::integer;
   INSERT INTO gm_combat.npc_initiative_receipts(
     room_id,encounter_id,encounter_revision,actor_id,profile_revision,
-    profile_digest,dex_score,dex_modifier,natural,operation_id,rolled_by
+    profile_digest,dex_score,dex_modifier,natural_roll,operation_id,rolled_by
   ) VALUES (
     p_room_id,p_encounter_id,p_encounter_revision,p_actor_id,p_profile_revision,
     p_profile_digest,v_dex,v_modifier,v_natural,p_operation_id,p_gm_user_id
@@ -259,7 +259,7 @@ BEGIN
     'encounter_id',v_receipt.encounter_id,'encounter_revision',v_receipt.encounter_revision,
     'actor_id',v_receipt.actor_id,'profile_revision',v_receipt.profile_revision,
     'profile_digest',v_receipt.profile_digest,'dex_score',v_receipt.dex_score,
-    'dex_modifier',v_receipt.dex_modifier,'natural',v_receipt.natural,
+    'dex_modifier',v_receipt.dex_modifier,'natural',v_receipt.natural_roll,
     'initiative_total',v_receipt.initiative_total
   );
 END;
