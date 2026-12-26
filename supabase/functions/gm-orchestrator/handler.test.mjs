@@ -187,6 +187,8 @@ test("Interactions API function-call round trip returns real-shaped archive resu
 
 test("Gemini GM starts a V5 encounter through the authenticated Runtime only after the active-encounter check", async () => {
   const encounterId = "a0000000-0000-4000-8000-000000000001";
+  const gmRequestId = "a1000000-0000-4000-8000-000000000001";
+  const gmOperationId = "a2000000-0000-4000-8000-000000000001";
   const { handler, calls } = setup({
     runtimeReplies: [
       {
@@ -237,7 +239,15 @@ test("Gemini GM starts a V5 encounter through the authenticated Runtime only aft
     ],
   });
 
-  const result = await handler(req());
+  const result = await handler(req({ body: {
+    protocol: "GM_ORCHESTRATOR_V1",
+    schema_version: 1,
+    request_id: gmRequestId,
+    operation_id: gmOperationId,
+    room_code: "TESTROOM",
+    gm_key: gmKey,
+    user_message: "Kervan muhafızları silah çekerek ilk saldırıyı yaptı.",
+  } }));
   const body = await result.json();
   assert.equal(result.status, 200);
   assert.equal(body.ok, true);
@@ -256,8 +266,9 @@ test("Gemini GM starts a V5 encounter through the authenticated Runtime only aft
   assert.equal(create.room_auth.gm_key, gmKey);
   assert.equal(runtimeCalls[0].init.headers.authorization, userJwt);
   assert.equal(runtimeCalls[1].init.headers.authorization, userJwt);
-  assert.equal(create.operation_id, "12345678-1234-4234-8234-123456789abe");
-  assert.equal(create.idempotency_key, "gemini-combat:TESTROOM:" + create.operation_id);
+  assert.equal(create.request_id, "12345678-1234-4234-8234-123456789abe");
+  assert.equal(create.operation_id, gmOperationId);
+  assert.equal(create.idempotency_key, "gemini-combat:TESTROOM:" + gmOperationId);
 
   const interactions = calls.filter(call => call.url.includes("generativelanguage.googleapis.com/v1beta/interactions"));
   const first = JSON.parse(interactions[0].init.body);
