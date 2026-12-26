@@ -611,6 +611,17 @@ function preserveMechanicMarkers(sourceNarrative: unknown, expandedNarrative: st
   return markers.length ? prose + "\n\n" + markers.join("\n") : prose;
 }
 
+function hasPendingAbilityCheck(narrative: unknown): boolean {
+  return typeof narrative === "string" &&
+    /\[\[ZAR_ISTEGI:[0-9a-f-]{36}:(?:str|dex|con|int|wis|cha):(?:[5-9]|1[0-9]|2[0-9]|30):kontrol(?::[a-z_]+)?\]\]/iu.test(narrative);
+}
+
+function hasPrematureInventoryAddition(narrative: unknown, inventoryOps: unknown): boolean {
+  return hasPendingAbilityCheck(narrative) &&
+    Array.isArray(inventoryOps) &&
+    inventoryOps.some((operation) => isRecord(operation) && operation.action === "add");
+}
+
 function narrativeNeedsExpansion(userMessage: string, narrative: unknown): boolean {
   const inputLength = Array.from(userMessage.trim()).length;
   if (inputLength < NARRATIVE_QUALITY_INPUT_CHARS) return false;
@@ -1641,6 +1652,25 @@ export function createHandler(deps: Dependencies) {
                     missing_check: missingKind,
                     guidance: checkGuidance,
                     rule: "Belirsiz ve anlamlı sonucu olan aktif oyuncu girişimi zar işareti olmadan kalıcı anlatı olarak kaydedilemez.",
+                  },
+                },
+                elapsed_ms: now() - started,
+              };
+            } else if (hasPrematureInventoryAddition(call.arguments?.narrative, call.arguments?.inventory_ops)) {
+              if (actionResolutionRetryCount >= MAX_ACTION_RESOLUTION_RETRIES) {
+                return fail(422, "dnd_pending_check_inventory_add_blocked");
+              }
+              actionResolutionRetryCount++;
+              result = {
+                name: "submit_gm_update_v4",
+                id: call.id,
+                response: {
+                  ok: false,
+                  error: {
+                    code: "dnd_pending_check_inventory_add_blocked",
+                    retry: true,
+                    rule: "Bir yetenek kontrolünün zar sonucu beklenirken eşya ekleme/teslimat işlemi kalıcılaştırılamaz.",
+                    guidance: "Zar işareti bu eylemin henüz çözülmediğini gösteriyor. NPC'nin eşyayı verdiğini, karakterin aldığını veya envantere eklendiğini anlatma; bu turdaki inventory_ops.add işlemlerini kaldır. Gerçek zar sonucu gelince başarılı sonuç uygunsa ayrı turda teslimatı kaydet.",
                   },
                 },
                 elapsed_ms: now() - started,
