@@ -1,0 +1,31 @@
+name: GM Masası V5 Spell Engine V1 CI
+
+on:
+  push:
+    branches: [feature/v5-full-integration-20261226]
+    paths:
+      - '.github/workflows/gm-v5-spell-engine-ci.yml'
+      - 'GM_MASASI_A16_16_ORTAK_SAVASCI_MOTORU/src/spell-*.js'
+      - 'GM_MASASI_A16_16_ORTAK_SAVASCI_MOTORU/tests/spell-*.test.js'
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/gm-v5-spell-engine-ci.yml'
+      - 'GM_MASASI_A16_16_ORTAK_SAVASCI_MOTORU/src/spell-*.js'
+      - 'GM_MASASI_A16_16_ORTAK_SAVASCI_MOTORU/tests/spell-*.test.js'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  spell-engine-v1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Spell Engine V1 and A16.16 battle adapter tests
+        run: node --test GM_MASASI_A16_16_ORTAK_SAVASCI_MOTORU/tests/spell-*.test.js

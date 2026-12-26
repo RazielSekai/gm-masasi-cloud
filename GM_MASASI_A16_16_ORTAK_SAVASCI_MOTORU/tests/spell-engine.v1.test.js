@@ -1,0 +1,125 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const SpellEngine = require('../src/spell-engine.v1.js');
+
+function record(overrides = {}) {
+  return {
+    id: 'sample_spell', name_tr: 'Deneme Büyüsü', level: 1, status: 'verified',
+    sources: [{ source_id: 'phb-2014', role: 'primary_rule', book: "Player's Handbook (2014)", verified: true }],
+    casting_time: { kind: 'action' },
+    components: { verbal: true, somatic: false, material: false },
+    material: { required: false }, concentration: false, ritual: false,
+    effects: [{ effect_id: 'sample_damage', kind: 'damage', trigger: { event_type: 'spell_cast' },
+      target: { entity_type: 'creature', role: 'selected_target', count: { minimum: 1, maximum: 1 } },
+      damage: { dice: '1d8', type: 'cold' } }],
+    ...overrides,
+  };
+}
+function input(spell, overrides = {}) {
+  return {
+    spell, action_run_id: 'cast-001', slot_level: spell.level,
+    caster: { spellcasting: { known: [spell.id], cantrips: [], prepared: [] } },
+    resources: { pools: [
+      { pool_id: 'normal-1', kind: 'spell_slot', slot_level: 1, available: 2 },
+      { pool_id: 'normal-2', kind: 'spell_slot', slot_level: 2, available: 1 },
+    ] },
+    action_economy: { action: true, bonus: true, reaction: true },
+    target_ids: ['npc:target-1'], target_validation: 'valid', component_check: 'valid',
+    ...overrides,
+  };
+}
+
+test('preparation returns an immutable event/roll request and does not consume character state', () => {
+  const spell = record({ level: 0, id: 'ray_of_frost' });
+  const spellcasting = { cantrips: ['ray_of_frost'], usedSlots: {} };
+  const result = SpellEngine.prepareCast(input(spell, { caster: { spellcasting }, resources: null }));
+  assert.equal(result.status, 'needs_input');
+  assert.equal(result.mechanical_plan.spell_id, 'ray_of_frost');
+  assert.deepEqual(result.mechanical_plan.resource_reservation, null);
+  assert.ok(result.required_inputs.some((x) => x.kind === 'authorized_damage_roll'));
+  assert.deepEqual(spellcasting, { cantrips: ['ray_of_frost'], usedSlots: {} });
+});
+test('missing target is requested before a spell plan is emitted', () => {
+  const result = SpellEngine.prepareCast(input(record(), { target_ids: [] }));
+  assert.equal(result.status, 'needs_target');
+  assert.equal(result.code, 'TARGET_REQUIRED');
+  assert.equal(result.mechanical_plan, null);
+});
+test('a spellbook entry alone does not grant permission to cast an unprepared spell', () => {
+  const spell = record({ id: 'sleep' });
+  const result = SpellEngine.prepareCast(input(spell, { caster: { spellcasting: { spellbook: ['sleep'] } } }));
+  assert.equal(result.status, 'rejected');
+  assert.equal(result.code, 'SPELL_NOT_ACCESSIBLE');
+});
+test('unverified records fail closed even when they contain effect-shaped data', () => {
+  const spell = record({ id: 'hex', status: 'needs_review' });
+  const result = SpellEngine.prepareCast(input(spell));
+  assert.equal(result.status, 'unsupported');
+  assert.equal(result.code, 'SPELL_NOT_VERIFIED');
+});
+test('reaction spells require a live trigger window and return a reaction handoff', () => {
+  const spell = record({ id: 'shield', casting_time: { kind: 'reaction', trigger: 'when_hit_by_attack' },
+    level: 1, effects: [{ effect_id: 'shield_ac', kind: 'armor_class', trigger: { event_type: 'spell_cast' },
+      target: { entity_type: 'self', role: 'caster' }, bonus: { applies_to: 'armor_class', amount: 5 } }] });
+  const missing = SpellEngine.prepareCast(input(spell, { target_ids: [], reaction_trigger: null }));
+  assert.equal(missing.status, 'needs_reaction');
+  assert.equal(missing.code, 'REACTION_TRIGGER_REQUIRED');
+  const active = SpellEngine.prepareCast(input(spell, { target_ids: [], reaction_trigger: { window_id: 'rw-1' }, reaction_window_valid: true }));
+  assert.equal(active.status, 'needs_reaction');
+  assert.equal(active.code, 'REACTION_PENDING');
+  assert.equal(active.mechanical_plan.resource_reservation.level, 1);
+});
+test('upcast reservation uses the requested legal slot without mutating it', () => {
+  const spell = record({ level: 1, id: 'shield' });
+  const result = SpellEngine.prepareCast(input(spell, { slot_level: 2 }));
+  assert.equal(result.status, 'needs_input');
+  assert.deepEqual(result.mechanical_plan.resource_reservation, { kind: 'spell_slot', pool_id: 'normal-2', level: 2, source_id: null, owner: 'character.spellcasting' });
+  const low = SpellEngine.prepareCast(input(spell, { slot_level: 0 }));
+  assert.equal(low.status, 'rejected');
+  assert.equal(low.code, 'SLOT_LEVEL_INVALID');
+});
+test('resource availability and idempotency are required before making a plan', () => {
+  const spell = record();
+  const noSlot = SpellEngine.prepareCast(input(spell, { slot_level: 1, resources: { pools: [{ pool_id: 'normal-1', kind: 'spell_slot', slot_level: 1, available: 0 }] } }));
+  assert.equal(noSlot.code, 'NO_SLOT_AVAILABLE');
+  const noId = SpellEngine.prepareCast(input(spell, { action_run_id: '' }));
+  assert.equal(noId.code, 'ACTION_RUN_ID_REQUIRED');
+});
+test('multiple slot pools require a player selection and Pact Magic remains a separate pool', () => {
+  const spell = record({ id: 'shield' });
+  const resources = { pools: [
+    { pool_id: 'normal-1', kind: 'spell_slot', slot_level: 1, available: 2 },
+    { pool_id: 'pact-1', kind: 'pact_magic', slot_level: 1, available: 1 },
+  ] };
+  const needsPool = SpellEngine.prepareCast(input(spell, { resources }));
+  assert.equal(needsPool.code, 'RESOURCE_POOL_REQUIRED');
+  const pact = SpellEngine.prepareCast(input(spell, { resources, resource_pool_id: 'pact-1' }));
+  assert.equal(pact.mechanical_plan.resource_reservation.kind, 'pact_magic');
+  assert.equal(pact.mechanical_plan.resource_reservation.pool_id, 'pact-1');
+});
+test('free-use pool carries its explicit source and ritual casts do not reserve a slot or upcast', () => {
+  const ritualSpell = record({ id: 'ritual_test', ritual: true });
+  const free = SpellEngine.prepareCast(input(ritualSpell, { resource_pool_id: 'feature-1', resources: { pools: [
+    { pool_id: 'feature-1', kind: 'free_use', slot_level: 1, available: 1, source_id: 'feature.magic_initiate', spell_ids: ['ritual_test'] },
+  ] } }));
+  assert.equal(free.mechanical_plan.resource_reservation.kind, 'free_use');
+  assert.equal(free.mechanical_plan.resource_reservation.source_id, 'feature.magic_initiate');
+  const ritual = SpellEngine.prepareCast(input(ritualSpell, { ritual: true, slot_level: 1 }));
+  assert.equal(ritual.mechanical_plan.resource_reservation, null);
+  assert.equal(SpellEngine.prepareCast(input(ritualSpell, { ritual: true, slot_level: 2 })).code, 'RITUAL_CANNOT_UPCAST');
+});
+test('action economy is checked from supplied combat context and never decremented here', () => {
+  const spell = record();
+  const actionEconomy = { action: true, bonus: true, reaction: true };
+  const unavailable = SpellEngine.prepareCast(input(spell, { action_economy: { ...actionEconomy, action: false } }));
+  assert.equal(unavailable.code, 'ACTION_UNAVAILABLE');
+  assert.deepEqual(actionEconomy, { action: true, bonus: true, reaction: true });
+});
+test('source provenance is mandatory for automation', () => {
+  const spell = record({ sources: [{ source_id: 'translation', role: 'translation_reference', book: 'Kanguen 2014', verified: true }] });
+  const result = SpellEngine.prepareCast(input(spell));
+  assert.equal(result.status, 'unsupported');
+  assert.equal(result.code, 'PRIMARY_SOURCE_UNVERIFIED');
+});
