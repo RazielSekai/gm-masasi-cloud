@@ -832,6 +832,7 @@ test("tool loop has a hard round cap", async () => {
 
 
 test("Gemini-created consequential NPC receives its private profile in the same single V4 write", async () => {
+  const gmOperationId = "85000000-0000-4000-8000-000000000001";
   const roomId = "10000000-0000-4000-8000-000000000001";
 
   const autoNpcFixture = {
@@ -1019,6 +1020,7 @@ test("Gemini-created consequential NPC receives its private profile in the same 
     schema_version: 1,
     room_code: "TESTROOM",
     gm_key: gmKey,
+    operation_id: gmOperationId,
     user_message: "Muhafızın sahnedeki davranışını ve geçmişini değerlendir.",
     npc_ids: ["npc:arven"],
   } }));
@@ -1106,7 +1108,7 @@ test("Gemini-created consequential NPC receives its private profile in the same 
 
   assert.equal(appliedMemory.revision, 9);
   assert.equal(applyPayload.p_update.base_revision, 8);
-  assert.equal(applyPayload.p_update.request_id, "12345678-1234-4234-8234-123456789abe");
+  assert.equal(applyPayload.p_update.request_id, gmOperationId);
   const receiptLookup = calls.find(call => call.url.includes("/rpc/dnd_get_gm_update_v4_receipt_status_v1"));
   assert.ok(receiptLookup);
   assert.equal(JSON.parse(receiptLookup.init.body).p_request_id, applyPayload.p_update.request_id);
