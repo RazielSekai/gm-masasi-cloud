@@ -171,18 +171,24 @@ BEGIN
      AND actor_id=v_target_id
    FOR SHARE;
   IF NOT FOUND THEN RAISE EXCEPTION 'S02_ATTACK_TARGET_NOT_IN_ENCOUNTER'; END IF;
-  IF v_target.hit_points<=0 OR v_target.conditions ? 'unconscious' THEN
+  IF v_target.actor_id=v_member::text OR v_target.hit_points<=0 OR EXISTS (
+    SELECT 1 FROM jsonb_array_elements(coalesce(v_target.conditions,'[]'::jsonb)) condition(value)
+     WHERE lower(coalesce(condition.value->>'condition_id',
+       condition.value->>'conditionId',condition.value #>> '{}'))='unconscious'
+  ) THEN
     RAISE EXCEPTION 'S02_ATTACK_TARGET_NOT_VALID';
   END IF;
 
   v_inventory:=coalesce(v_sheet->'inventoryState','{}'::jsonb);
   IF jsonb_typeof(v_inventory) IS DISTINCT FROM 'object'
-     OR jsonb_typeof(v_inventory->'items') IS DISTINCT FROM 'array' THEN
+     OR jsonb_typeof(v_inventory->'items') IS DISTINCT FROM 'array'
+     OR (v_sheet ? 'weaponProficiencies' AND jsonb_typeof(v_sheet->'weaponProficiencies')<>'array')
+     OR (v_sheet ? 'classWeaponProficiencies' AND jsonb_typeof(v_sheet->'classWeaponProficiencies')<>'array') THEN
     RAISE EXCEPTION 'S02_ATTACK_INVENTORY_SNAPSHOT_REQUIRED';
   END IF;
-  SELECT item INTO v_weapon
-    FROM jsonb_array_elements(v_inventory->'items') item
-   WHERE coalesce(item->>'instanceId',item->>'instance_id')=v_weapon_id
+  SELECT wi.item INTO v_weapon
+    FROM jsonb_array_elements(v_inventory->'items') AS wi(item)
+   WHERE coalesce(wi.item->>'instanceId',wi.item->>'instance_id')=v_weapon_id
    LIMIT 1;
   IF v_weapon IS NULL OR coalesce((v_weapon->>'quantity')::integer,0)<1
      OR coalesce(v_weapon->>'equippedSlot','') NOT IN ('mainHand','rangedWeapon') THEN
