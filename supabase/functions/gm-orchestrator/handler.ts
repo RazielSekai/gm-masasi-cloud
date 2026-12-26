@@ -1,5 +1,20 @@
 import { applyGmUpdateV4, V4_SUBMIT_TOOL } from "./v4-adapter.mjs";
 import {
+  verifyRuntimeAttestation,
+  type RuntimeAttestation,
+} from "../_shared/gm-v5-attestation.ts";
+import { digestJcs } from "../_shared/gm-v5-canonical.ts";
+import {
+  NARRATIVE_BRIDGE_AUDIENCE,
+  NARRATIVE_BRIDGE_CAPABILITIES,
+  NARRATIVE_BRIDGE_COMMAND_TYPE,
+  NARRATIVE_BRIDGE_PROTOCOL,
+  NARRATIVE_BRIDGE_POLICY_VERSION,
+  narrativeBridgeExpectation,
+  narrativeBridgeRequestDigest,
+  narrativeBridgeScopeDigest,
+} from "../_shared/gm-v5-narrative-bridge.ts";
+import {
   buildNpcPersonalityDraftInput,
   buildNpcPersonalityGenerationSchema,
   getNpcPersonalityProfile,
@@ -78,7 +93,10 @@ const DND_5E_ROLL_REQUEST_INSTRUCTION = `D&D 5E 2014 — OYUNCUYA ÖZEL ZAR İST
 - Zorluk numarasını sahnenin kanıtlarına göre belirle; yaklaşık ölçek: 5 çok kolay, 10 kolay, 15 orta, 20 zor, 25 çok zor, 30 neredeyse imkânsız. Oyuncuya açıklanan DC ile işaretteki DC aynı olmalı.
 - Gerçek çatışma başladığında ve inisiyatif kuralları gereği tüm farkında olan tarafların sırası belirlenecekse her oyuncu için [[INISIYATIF_ISTEGI:OYUNCU_UUID]] işaretini ayrı satırda kullan. Bilinçsiz/çatışmadan habersiz karaktere inisiyatif isteme.
 - Bu zar akışı normal d20 atışını destekler; avantaj/dezavantaj gerekiyorsa bunu normal atışmış gibi gizlice çözme veya zar sonucu uydurma.
-- Oyuncu listesi yoksa veya UUID doğrulanamıyorsa zar işareti üretme; mekanik çözümün beklediğini açıkça belirt.`;
+- Oyuncu listesi yoksa veya UUID doğrulanamıyorsa zar işareti üretme; mekanik çözümün beklediğini açıkça belirt.
+- V5 karşılaşması ACTIVE durumdaysa ve oyuncunun sırası geldiyse, yalnızca doğrulanmış aktif karşılaşma savaşçısı/hedefi ve GM onaylı karakter envanterindeki kuşanılmış silah instanceId'si kesin olarak görünüyorsa saldırı işareti üret. İşaret biçimi: [[SALDIRI_ISTEGI:OYUNCU_UUID:HEDEF_AKTOR_ID:SILAH_INSTANCE_ID:normal]]. Avantaj veya dezavantaj gerçekten 2014 kuralına göre varsa son alanı advantage veya disadvantage yap. Oyuncu UUID'si, hedef actor_id'si ve instanceId'yi bağlamdan aynen kopyala; uydurma veya isimden türetme.
+- Saldırı işaretini tek başına ayrı satıra koy. Yalnızca ana el veya kuşanılmış menzilli silah seç; ikinci el/bonus eylem saldırısı için bu işareti kullanma. Silah veya hedef doğrulanamıyorsa işaret üretme. Aynı saldırı için yinelenen işaret üretme.
+- Bu işaret S-02'ye saldırı d20'sini, isabet kontrolünü ve isabet varsa silah hasar zarını attırır. Saldırı bonusu, yeterlilik, hedef AC, d20 sonucu veya hasar toplamını sen hesaplama/uydurma. Gerçek S-02 makbuzu ve Combat Owner'ın HP uygulaması doğrulanmadan isabeti, hasarı veya HP değişikliğini olmuş gibi anlatma.`;
 
 const PLAYER_NARRATOR_SYSTEM_INSTRUCTION = `${SYSTEM_INSTRUCTION}
 
@@ -302,6 +320,73 @@ function validateRequest(value: unknown, uuid: () => string): {
   const budget_chars = value.budget_chars === undefined ? 8_500 : value.budget_chars;
   if (!Number.isInteger(budget_chars) || budget_chars < 3_000 || budget_chars > 9_000) throw new Error("invalid_budget_chars");
   return { request_id, room_code, gm_key, user_message, npc_ids: [...npc_ids], budget_chars };
+}
+
+type RuntimeBridgeContext = {
+  userId: string;
+  memberId: string;
+  operationId: string;
+  attestation: RuntimeAttestation;
+};
+type OrchestratorRequest = ReturnType<typeof validateRequest> & {
+  runtimeBridge?: RuntimeBridgeContext;
+};
+
+type NarrativeBridgeInput = {
+  protocol: typeof NARRATIVE_BRIDGE_PROTOCOL;
+  schema_version: 1;
+  request_id: string;
+  operation_id: string;
+  room_code: string;
+  user_id: string;
+  member_id: string;
+  user_message: string;
+  npc_ids: string[];
+  attestation: RuntimeAttestation;
+};
+
+function validateNarrativeBridgeInput(value: unknown): NarrativeBridgeInput {
+  if (!isRecord(value)) throw new Error("narrative_bridge_request_invalid");
+  const allowed = [
+    "protocol", "schema_version", "request_id", "operation_id", "room_code",
+    "user_id", "member_id", "user_message", "npc_ids", "attestation",
+  ];
+  if (Object.keys(value).some((key) => !allowed.includes(key)) ||
+      value.protocol !== NARRATIVE_BRIDGE_PROTOCOL || value.schema_version !== 1 ||
+      typeof value.request_id !== "string" || !UUID_RE.test(value.request_id) ||
+      typeof value.operation_id !== "string" || !UUID_RE.test(value.operation_id) ||
+      typeof value.room_code !== "string" || !ROOM_CODE_RE.test(value.room_code) ||
+      typeof value.user_id !== "string" || !UUID_RE.test(value.user_id) ||
+      typeof value.member_id !== "string" || !UUID_RE.test(value.member_id) ||
+      typeof value.user_message !== "string" || !value.user_message.trim() || value.user_message.length > 4_000 ||
+      !Array.isArray(value.npc_ids) || value.npc_ids.length > 8 ||
+      value.npc_ids.some((id) => typeof id !== "string" || !NPC_ID_RE.test(id)) ||
+      new Set(value.npc_ids).size !== value.npc_ids.length ||
+      !isRecord(value.attestation)) {
+    throw new Error("narrative_bridge_request_invalid");
+  }
+  return {
+    protocol: NARRATIVE_BRIDGE_PROTOCOL,
+    schema_version: 1,
+    request_id: value.request_id,
+    operation_id: value.operation_id,
+    room_code: value.room_code,
+    user_id: value.user_id,
+    member_id: value.member_id,
+    user_message: value.user_message.trim(),
+    npc_ids: [...value.npc_ids],
+    attestation: value.attestation as unknown as RuntimeAttestation,
+  };
+}
+
+function isExactServiceRoleAuthorization(authHeader: string, serviceRoleKey: string): boolean {
+  const expected = "Bearer " + serviceRoleKey;
+  if (!serviceRoleKey || authHeader.length !== expected.length) return false;
+  let difference = 0;
+  for (let index = 0; index < expected.length; index++) {
+    difference |= authHeader.charCodeAt(index) ^ expected.charCodeAt(index);
+  }
+  return difference === 0;
 }
 
 function validateToolCall(name: unknown, args: unknown): AnyRecord {
@@ -588,6 +673,164 @@ export function createHandler(deps: Dependencies) {
     return auth.data.id;
   }
 
+  async function authorizeNarrativeBridge(
+    input: unknown,
+    authorization: string,
+    supabaseUrl: string,
+    apiKey: string,
+    serviceRoleKey: string,
+  ): Promise<{ parsed: OrchestratorRequest; userId: string; authHeader: string; replay?: AnyRecord }> {
+    if (deps.env("GM_V5_NARRATIVE_BRIDGE_ENABLED") === "false") {
+      throw new Error("narrative_bridge_disabled");
+    }
+    if (!isExactServiceRoleAuthorization(authorization, serviceRoleKey)) {
+      throw new Error("narrative_bridge_service_role_required");
+    }
+    const bridge = validateNarrativeBridgeInput(input);
+    const serverAuthorization = "Bearer " + serviceRoleKey;
+    const rpc = async (name: string, args: AnyRecord) => {
+      const response = await fetchJson(deps.fetch,
+        supabaseUrl.replace(/\/$/, "") + "/rest/v1/rpc/" + name,
+        {
+          method: "POST",
+          headers: {
+            authorization: serverAuthorization,
+            apikey: serviceRoleKey,
+            "content-type": "application/json",
+            accept: "application/json",
+          },
+          body: JSON.stringify(args),
+        },
+        timeoutMs,
+        32 * 1024,
+      );
+      if (response.status !== 200) throw new Error("narrative_bridge_" + name + "_unavailable");
+      return response.data;
+    };
+
+    const roomContext = await rpc("s02_get_runtime_room_context_v1", {
+      p_code: bridge.room_code,
+      p_user_id: bridge.user_id,
+    });
+    if (!isRecord(roomContext) || roomContext.status !== "ok" ||
+        roomContext.room_code !== bridge.room_code ||
+        roomContext.user_id !== bridge.user_id ||
+        roomContext.member_id !== bridge.member_id ||
+        typeof roomContext.room_id !== "string" || !UUID_RE.test(roomContext.room_id) ||
+        typeof roomContext.gm_key !== "string" ||
+        roomContext.gm_key.length < 16 || roomContext.gm_key.length > 512) {
+      throw new Error("narrative_bridge_room_membership_rejected");
+    }
+
+    const keyData = await rpc("gm_v5_get_runtime_verification_key_v1", {
+      p_key_id: bridge.attestation.key_id,
+    });
+    if (!isRecord(keyData) || typeof keyData.key_id !== "string" ||
+        typeof keyData.algorithm !== "string" || !isRecord(keyData.public_jwk) ||
+        typeof keyData.status !== "string") {
+      throw new Error("narrative_bridge_trusted_key_invalid");
+    }
+
+    const identity = {
+      request_id: bridge.request_id,
+      operation_id: bridge.operation_id,
+      room_code: bridge.room_code,
+      room_id: roomContext.room_id,
+      user_id: bridge.user_id,
+      member_id: bridge.member_id,
+      user_message: bridge.user_message,
+      npc_ids: bridge.npc_ids,
+    };
+    const scopeDigest = await narrativeBridgeScopeDigest(identity);
+    const requestDigest = await narrativeBridgeRequestDigest(bridge);
+    const trustedKey = {
+      keyId: keyData.key_id,
+      algorithm: keyData.algorithm as "EdDSA" | "ES256",
+      status: keyData.status as "active" | "overlap" | "revoked" | "retired",
+      publicJwk: keyData.public_jwk as JsonWebKey,
+      notBeforeMs: typeof keyData.not_before_ms === "number" ? keyData.not_before_ms : null,
+      notAfterMs: typeof keyData.not_after_ms === "number" ? keyData.not_after_ms : null,
+    };
+    const claims = await verifyRuntimeAttestation(
+      bridge.attestation,
+      [trustedKey],
+      narrativeBridgeExpectation(identity, scopeDigest, requestDigest, "narrative.turn"),
+      { nowMs: now() },
+    );
+    if (claims.iss !== "gm-v5-runtime" ||
+        claims.sub !== "user:" + bridge.user_id ||
+        claims.policy_version !== NARRATIVE_BRIDGE_POLICY_VERSION ||
+        JSON.stringify(claims.capabilities) !== JSON.stringify([...NARRATIVE_BRIDGE_CAPABILITIES])) {
+      throw new Error("narrative_bridge_claims_rejected");
+    }
+
+    // A completed operation is replayed before Gemini or context retrieval.
+    // A mechanical receipt without an applied NE receipt fails closed; it is
+    // never regenerated as a fresh narrative turn.
+    const receipt = await rpc("dnd_get_gm_update_v4_receipt_status_v1", {
+      p_room_code: bridge.room_code,
+      p_gm_key: roomContext.gm_key,
+      // V4/NE receipts use the stable end-to-end operation id as their key.
+      p_request_id: bridge.operation_id,
+    });
+    if (!isRecord(receipt) || typeof receipt.found !== "boolean") {
+      throw new Error("narrative_bridge_receipt_lookup_invalid");
+    }
+    let replay: AnyRecord | undefined;
+    if (receipt.found) {
+      if (receipt.replayable !== true || typeof receipt.narrative !== "string" || !receipt.narrative.trim()) {
+        throw new Error("narrative_bridge_existing_receipt_not_replayable");
+      }
+      if (receipt.narrative_status !== "applied") {
+        throw new Error("narrative_bridge_existing_receipt_ne_not_applied");
+      }
+      replay = {
+        protocol: "GM_ORCHESTRATOR_V1",
+        ok: true,
+        request_id: bridge.request_id,
+        model: "committed-receipt",
+        text: receipt.narrative,
+        context: null,
+        tool_trace: [],
+        usage: { input_tokens: 0, output_tokens: 0, thought_tokens: 0, total_tokens: 0 },
+        function_calls: 0,
+        write_result: {
+          ok: true,
+          narrative: receipt.narrative,
+          mechanical_status: "replayed",
+          narrative_status: "applied",
+          request_id: bridge.operation_id,
+          turn: receipt.turn ?? null,
+          memory_revision: receipt.memory_revision ?? null,
+          replayed: true,
+          audit: { attempted: false, ok: true, code: "committed_receipt_replayed" },
+          shadow: { status: "receipt_replay", unverified_operations: 0 },
+        },
+        provider_state: "stateless",
+      };
+    }
+
+    return {
+      userId: bridge.user_id,
+      authHeader: serverAuthorization,
+      ...(replay ? { replay } : {}),
+      parsed: {
+        request_id: bridge.request_id,
+        room_code: bridge.room_code,
+        gm_key: roomContext.gm_key,
+        user_message: bridge.user_message,
+        npc_ids: bridge.npc_ids,
+        budget_chars: 8_500,
+        runtimeBridge: {
+          userId: bridge.user_id,
+          memberId: bridge.member_id,
+          operationId: bridge.operation_id,
+          attestation: bridge.attestation,
+        },
+      },
+    };
+  }
+
   async function fetchVerifiedPlayerRoster(
     request: ReturnType<typeof validateRequest>,
     authHeader: string,
@@ -625,21 +868,37 @@ export function createHandler(deps: Dependencies) {
   }
 
   async function callGateway(
-    request: ReturnType<typeof validateRequest>,
+    request: OrchestratorRequest,
     authHeader: string,
     supabaseUrl: string,
     apiKey: string,
     options: { query?: string; targets?: string[]; toolCall?: { name: string; arguments: AnyRecord } } = {},
   ): Promise<ContextResult> {
-    const gatewayRequest: AnyRecord = {
+    const targets = options.targets ?? ["scene", "npc", "quests", "clues", "decisions", "hooks", "past_events", "combat"];
+    const gatewayRequest: AnyRecord = request.runtimeBridge ? {
+      protocol: "GM_CONTEXT_RUNTIME_V1",
+      schema_version: 1,
+      request_id: request.request_id,
+      operation_id: request.runtimeBridge.operationId,
+      room_code: request.room_code,
+      user_id: request.runtimeBridge.userId,
+      member_id: request.runtimeBridge.memberId,
+      user_message: request.user_message,
+      npc_ids: request.npc_ids,
+      runtime_attestation: request.runtimeBridge.attestation,
+      query: options.query ?? "",
+      targets,
+      budget_chars: request.budget_chars,
+      tool_calls: [],
+    } : {
       protocol: "GM_CONTEXT_V1",
       schema_version: 1,
       request_id: uuid(),
       room_code: request.room_code,
       gm_key: request.gm_key,
       query: options.query ?? "",
-      npc_ids: options.targets?.includes("npc") ? request.npc_ids : [],
-      targets: options.targets ?? ["scene", "npc", "quests", "clues", "decisions", "hooks", "past_events", "combat"],
+      npc_ids: targets.includes("npc") ? request.npc_ids : [],
+      targets,
       budget_chars: request.budget_chars,
     };
     if (options.toolCall) gatewayRequest.tool_calls = [options.toolCall];
@@ -672,7 +931,7 @@ export function createHandler(deps: Dependencies) {
 
   async function executeTool(
     call: AnyRecord,
-    request: ReturnType<typeof validateRequest>,
+    request: OrchestratorRequest,
     authHeader: string,
     supabaseUrl: string,
     apiKey: string,
@@ -806,8 +1065,12 @@ export function createHandler(deps: Dependencies) {
 
   return async function handle(req: Request): Promise<Response> {
     const origin = req.headers.get("origin");
-    const allowedOrigins = new Set((deps.env("GM_CONTEXT_ALLOWED_ORIGINS") ?? "")
-      .split(",").map((value) => value.trim()).filter(Boolean));
+    const allowedOrigins = new Set([
+      "https://cdn.jsdelivr.net",
+      "null",
+      ...(deps.env("GM_CONTEXT_ALLOWED_ORIGINS") ?? "")
+        .split(",").map((value) => value.trim()).filter(Boolean),
+    ]);
     // The normal browser UI is served locally by the dedicated playtest launcher.
     // Keep the origin exact; authentication and the room GM key remain mandatory.
     allowedOrigins.add("http://127.0.0.1:8000");
@@ -832,7 +1095,7 @@ export function createHandler(deps: Dependencies) {
     if (!(req.headers.get("content-type") ?? "").toLowerCase().includes("application/json")) return fail(415, "json_required");
     const declaredLength = req.headers.get("content-length");
     if (declaredLength && (!/^\d+$/.test(declaredLength) || Number(declaredLength) > MAX_BODY_BYTES)) return fail(413, "body_too_large");
-    const authHeader = req.headers.get("authorization") ?? "";
+    let authHeader = req.headers.get("authorization") ?? "";
     if (!/^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/i.test(authHeader)) return fail(401, "user_jwt_required");
 
     let rawBody: string;
@@ -841,25 +1104,48 @@ export function createHandler(deps: Dependencies) {
     const input = safeJson(rawBody);
     if (input === null) return fail(400, "invalid_json");
 
-    let parsed: ReturnType<typeof validateRequest>;
-    try { parsed = validateRequest(input, uuid); }
-    catch (error) { return fail(400, error instanceof Error ? error.message : "invalid_request"); }
-
     const supabaseUrl = (deps.env("SUPABASE_URL") ?? "").replace(/\/+$/, "");
     const apiKey = deps.env("SUPABASE_ANON_KEY") ?? deps.env("SUPABASE_PUBLISHABLE_KEY") ?? "";
     const geminiKey = deps.env("GEMINI_API_KEY");
     const model = deps.env("GEMINI_MODEL") || DEFAULT_MODEL;
-    const v4WriteEnabled = deps.env("GM_V4_WRITE_ENABLED") === "true";
+    const isNarrativeBridge = isRecord(input) && input.protocol === NARRATIVE_BRIDGE_PROTOCOL;
+    // V5's signed narrative bridge is enabled by default unless explicitly disabled.
+    // Legacy, unsigned Orchestrator callers retain the old opt-in V4 write default.
+    const v4WriteEnabled = deps.env("GM_V4_WRITE_ENABLED") === "true" ||
+      (isNarrativeBridge && deps.env("GM_V4_WRITE_ENABLED") !== "false");
     const serviceRoleKey = deps.env("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-    if (v4WriteEnabled && !serviceRoleKey) return fail(503, "v4_write_audit_secret_missing");
+    if ((v4WriteEnabled || isNarrativeBridge) && !serviceRoleKey) return fail(503, "v4_write_audit_secret_missing");
     if (!supabaseUrl || !apiKey || !geminiKey || !/^gemini-[a-z0-9][a-z0-9.-]{0,70}$/.test(model)) {
       return fail(503, "orchestrator_not_configured");
     }
+
+    let parsed: OrchestratorRequest;
     let userId = "";
-    try { userId = await authenticate(authHeader, supabaseUrl, apiKey); }
-    catch (error) {
-      const code = error instanceof Error ? error.message : "auth_failed";
-      return fail(code === "anonymous_user_blocked" ? 403 : code === "user_not_allowed" ? 403 : 401, code);
+    if (isNarrativeBridge) {
+      if (!v4WriteEnabled) return fail(503, "narrative_bridge_requires_v4_write");
+      try {
+        const verified = await authorizeNarrativeBridge(
+          input, authHeader, supabaseUrl, apiKey, serviceRoleKey,
+        );
+        parsed = verified.parsed;
+        userId = verified.userId;
+        authHeader = verified.authHeader;
+        if (verified.replay) return reply(200, verified.replay);
+      } catch (error) {
+        const code = error instanceof Error ? error.message : "narrative_bridge_rejected";
+        const status = code.includes("disabled") ? 403 :
+          code.includes("membership") || code.includes("claims") || code.includes("service_role") ? 403 :
+          code.includes("ATTESTATION") ? 403 : 401;
+        return fail(status, code);
+      }
+    } else {
+      try { parsed = validateRequest(input, uuid); }
+      catch (error) { return fail(400, error instanceof Error ? error.message : "invalid_request"); }
+      try { userId = await authenticate(authHeader, supabaseUrl, apiKey); }
+      catch (error) {
+        const code = error instanceof Error ? error.message : "auth_failed";
+        return fail(code === "anonymous_user_blocked" ? 403 : code === "user_not_allowed" ? 403 : 401, code);
+      }
     }
     const time = now();
     for (const [id, entry] of attempts) if (time - entry.start >= 60_000) attempts.delete(id);
@@ -924,6 +1210,7 @@ export function createHandler(deps: Dependencies) {
       const seenFunctionCallIds = new Set<string>();
       const seenModelStepKeys = new Set<string>();
       let functionCalls = 0;
+      const activeSceneNpcIds = new Set<string>(parsed.npc_ids);
       let v4WriteAttempted = false;
       let npcProfileGenerationCount = 0;
       let committedNarrative: string | null = null;
@@ -1033,10 +1320,14 @@ export function createHandler(deps: Dependencies) {
                   serviceRoleKey,
                   roomCode: parsed.room_code,
                   gmKey: parsed.gm_key,
+                  // A V5 narrative operation owns the V4/NE receipt key.
+                  // Ordinary legacy GM turns keep their request_id unchanged.
+                  requestId: parsed.runtimeBridge?.operationId ?? parsed.request_id,
                   uuid,
                   timeoutMs,
                   activeHooks: Array.isArray((initial.privateNarrativeContext as AnyRecord | undefined)?.session?.active_hooks)
                     ? (initial.privateNarrativeContext as AnyRecord).session.active_hooks : [],
+                  activeSceneNpcIds: [...activeSceneNpcIds],
                 createNpcPersonalityProfile: async (npc: AnyRecord, context: AnyRecord) => {
                   if (!shouldCreateNpcPersonalityProfile(npc)) return null;
 
@@ -1104,11 +1395,33 @@ export function createHandler(deps: Dependencies) {
               }
             }
           } else {
-            result = await executeTool({
-              id: call.id,
-              name: call.name,
-              args: call.arguments,
-            }, parsed, authHeader, supabaseUrl, apiKey);
+            if (call.name === "get_npc_context") {
+              const selected = validateToolCall(call.name, call.arguments).npc_ids as string[];
+              const combined = new Set<string>([...activeSceneNpcIds, ...selected]);
+              if (combined.size > 8) {
+                result = {
+                  name: "get_npc_context",
+                  id: call.id,
+                  response: { ok: false, error: { code: "active_scene_npc_limit" } },
+                  elapsed_ms: 0,
+                };
+              } else {
+                result = await executeTool({
+                  id: call.id,
+                  name: call.name,
+                  args: call.arguments,
+                }, parsed, authHeader, supabaseUrl, apiKey);
+                if (result.response.ok === true) {
+                  for (const npcId of selected) activeSceneNpcIds.add(npcId);
+                }
+              }
+            } else {
+              result = await executeTool({
+                id: call.id,
+                name: call.name,
+                args: call.arguments,
+              }, parsed, authHeader, supabaseUrl, apiKey);
+            }
           }
           trace.push({
             name: result.name,

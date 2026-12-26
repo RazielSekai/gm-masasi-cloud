@@ -48,11 +48,12 @@ function rpcResponse(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
 }
 
-function makeFetch({ applyResult = { ok: true, mechanical_status: "applied", narrative_status: "applied", narrative_digest: "a".repeat(32) }, failAt = null } = {}) {
+function makeFetch({ applyResult = { ok: true, mechanical_status: "applied", narrative_status: "applied", narrative_digest: "a".repeat(32) }, receiptStatus = { found: false }, failAt = null } = {}) {
   const calls = [];
   const fetcher = async (url, init = {}) => {
     const name = String(url).split("/rpc/")[1];
     calls.push({ name, url: String(url), init, body: init.body ? JSON.parse(init.body) : null });
+    if (name === "dnd_get_gm_update_v4_receipt_status_v1") return rpcResponse(receiptStatus);
     if (name === "dnd_get_gm_memory_v1") return rpcResponse({ room_id: ROOM_ID, room_code: ROOM_CODE, turn_no: 12, memory_revision: 8, gm_memory: memory });
     if (name === "dnd_get_gm_player_roster_v1") return rpcResponse({ room_id: ROOM_ID, players });
     if (name === "dnd_get_narrative_context_read_v1") return rpcResponse({ session: { active_hooks: ["hook:server-authoritative"] } });
@@ -81,6 +82,7 @@ const options = (fetcher) => ({
   gmKey: GM_KEY,
   uuid: () => REQ_ID,
   activeHooks: ["hook:existing"],
+  activeSceneNpcIds: ["npc:arven"],
 });
 
 test("memory patch merges only changed records, increments revision and preserves server-only fields", () => {
@@ -129,12 +131,56 @@ test("shadow preview emits one explicit unverified event per memory operation", 
   }
 });
 
+test("V4 operation replay returns the committed narrative without repeating reads or writes", async () => {
+  const prior = {
+    found: true,
+    replayable: true,
+    request_id: REQ_ID,
+    narrative: "Daha önce kaydedilmiş anlatı.",
+    mechanical_status: "replayed",
+    narrative_status: "applied",
+    turn: 12,
+    memory_revision: 9,
+  };
+  const { fetcher, calls } = makeFetch({ receiptStatus: prior });
+  const result = await applyGmUpdateV4(baseArgs, { ...options(fetcher), requestId: REQ_ID });
+
+  assert.equal(result.ok, true);
+  assert.equal(result.replayed, true);
+  assert.equal(result.narrative, prior.narrative);
+  assert.equal(result.request_id, REQ_ID);
+  assert.equal(result.mechanical_status, "replayed");
+  assert.equal(result.narrative_status, "applied");
+  assert.deepEqual(calls.map((x) => x.name), ["dnd_get_gm_update_v4_receipt_status_v1"]);
+});
+
+test("invalid stable V4 operation id is rejected before any RPC", async () => {
+  const { fetcher, calls } = makeFetch();
+  await assert.rejects(
+    () => applyGmUpdateV4(baseArgs, { ...options(fetcher), requestId: "not-a-uuid" }),
+    /v4_write_request_id_invalid_uuid/
+  );
+  assert.equal(calls.length, 0);
+});
+
+test("committed V4 receipt without a safe narrative fails closed without further RPCs", async () => {
+  const { fetcher, calls } = makeFetch({
+    receiptStatus: { found: true, replayable: false, reason: "COMMITTED_RECEIPT_WITHOUT_NARRATIVE" },
+  });
+  await assert.rejects(
+    () => applyGmUpdateV4(baseArgs, { ...options(fetcher), requestId: REQ_ID }),
+    /v4_write_existing_receipt_not_replayable/
+  );
+  assert.deepEqual(calls.map((x) => x.name), ["dnd_get_gm_update_v4_receipt_status_v1"]);
+});
+
 test("V4 write path orders server context, roster, inventory batch, shadow preview, then V4 RPC", async () => {
   const { fetcher, calls } = makeFetch();
   const result = await applyGmUpdateV4(baseArgs, options(fetcher));
   assert.equal(result.ok, true);
   assert.equal(result.mechanical_status, "applied");
   assert.deepEqual(calls.map((x) => x.name), [
+    "dnd_get_gm_update_v4_receipt_status_v1",
     "dnd_get_gm_memory_v1",
     "dnd_get_gm_player_roster_v1",
     "dnd_get_narrative_context_read_v1",
@@ -157,6 +203,7 @@ test("V4 write path orders server context, roster, inventory batch, shadow previ
   assert.deepEqual(v4.engine_events, { combat: [], map: [] });
   assert.equal(v4.ne.turn_id, "tur-12");
   assert.deepEqual(v4.ne.active_hooks, ["hook:server-authoritative"]);
+  assert.deepEqual(v4.ne.active_scene_npc_ids, ["npc:arven"]);
   assert.equal(calls.find((x) => x.name === "dnd_record_memory_shadow_v1").body.p_events.length,
     calls.find((x) => x.name === "dnd_record_memory_shadow_v1").body.p_memory_diff.operations.length);
 });
@@ -296,6 +343,71 @@ test("NPC write continues when the optional personality generator fails", async 
   const npc = apply[0].body.p_update.memory.npcs.find((x) => x.id === "npc:arven");
   assert.ok(npc);
   assert.equal(npc.personality_profile_v1, undefined);
+});
+
+
+test("NE V2 scene NPC selection is server-owned and validates the roster", async () => {
+  const { fetcher, calls } = makeFetch();
+  await applyGmUpdateV4(baseArgs, { ...options(fetcher), activeSceneNpcIds: ["npc:arven", "npc:deneme"] });
+  const update = calls.find((x) => x.name === "dnd_apply_gm_update_v4").body.p_update;
+  assert.deepEqual(update.ne.active_scene_npc_ids, ["npc:arven", "npc:deneme"]);
+
+  const modelOwned = {
+    ...baseArgs,
+    ne: {
+      v: 2, turn_id: "tur-12", tone: "matter_of_fact",
+      active_hooks: [], resolved_hooks: [],
+      active_scene_npc_ids: ["npc:attacker"],
+      telemetry_summary: { ended_with_question: false, npc_reactions: [], tension_delta: 0, travel_days_elapsed: 0 },
+      state_updates: { relationship_deltas: [], npc_knowledge_updates: [] },
+    },
+  };
+  await assert.rejects(
+    () => applyGmUpdateV4(modelOwned, options(fetcher)),
+    /v4_ne_unknown_field_active_scene_npc_ids/
+  );
+});
+
+test("invalid active scene NPC selections are rejected before V4 apply", async () => {
+  for (const activeSceneNpcIds of [
+    ["not-an-npc"],
+    ["npc:arven", "npc:arven"],
+    Array.from({ length: 9 }, (_, i) => `npc:test-${i}`),
+  ]) {
+    const { fetcher, calls } = makeFetch();
+    await assert.rejects(
+      () => applyGmUpdateV4(baseArgs, { ...options(fetcher), activeSceneNpcIds }),
+      /v4_scene_npc_ids_invalid/
+    );
+    assert.equal(calls.length, 0);
+  }
+});
+
+test("NE V2 adapter caps NPC knowledge updates at the database limit", async () => {
+  const { fetcher, calls } = makeFetch();
+  const ne = {
+    v: 2,
+    turn_id: "tur-12",
+    tone: "matter_of_fact",
+    active_hooks: [],
+    resolved_hooks: [],
+    telemetry_summary: {
+      ended_with_question: false,
+      npc_reactions: [],
+      tension_delta: 0,
+      travel_days_elapsed: 0,
+    },
+    state_updates: {
+      relationship_deltas: [],
+      npc_knowledge_updates: [{}, {}, {}],
+    },
+  };
+
+  await assert.rejects(
+    () => applyGmUpdateV4({ ...baseArgs, ne }, options(fetcher)),
+    /v4_ne_state_updates_invalid/
+  );
+  assert.equal(calls.some((x) => x.name === "dnd_apply_gm_update_v4"), false);
 });
 
 test("model-supplied personality profile is rejected as server-owned", async () => {

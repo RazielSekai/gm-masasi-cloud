@@ -1,4 +1,18 @@
 import {
+  verifyRuntimeAttestation,
+  type RuntimeAttestation,
+} from "../_shared/gm-v5-attestation.ts";
+import {
+  NARRATIVE_BRIDGE_AUDIENCE,
+  NARRATIVE_BRIDGE_CAPABILITIES,
+  NARRATIVE_BRIDGE_COMMAND_TYPE,
+  NARRATIVE_BRIDGE_POLICY_VERSION,
+  NARRATIVE_BRIDGE_PROTOCOL,
+  narrativeBridgeExpectation,
+  narrativeBridgeRequestDigest,
+  narrativeBridgeScopeDigest,
+} from "../_shared/gm-v5-narrative-bridge.ts";
+import {
   buildAutomaticToolPlan,
   buildContextBundle,
   countArchiveRecords,
@@ -25,6 +39,63 @@ type HandlerDeps = {
   now?: () => number;
   randomUUID?: () => string;
 };
+
+type RuntimeContextInput = {
+  protocol: typeof NARRATIVE_BRIDGE_PROTOCOL;
+  schema_version: 1;
+  request_id: string;
+  operation_id: string;
+  room_code: string;
+  user_id: string;
+  member_id: string;
+  user_message: string;
+  npc_ids: string[];
+  runtime_attestation: RuntimeAttestation;
+  query: string;
+  targets: string[];
+  budget_chars: number;
+  tool_calls: Array<{ name: string; arguments: Record<string, unknown> }>;
+};
+
+function isExactServiceRoleAuthorization(authHeader: string | null, serviceRoleKey: string): boolean {
+  const expected = "Bearer " + serviceRoleKey;
+  if (!serviceRoleKey || !authHeader || authHeader.length !== expected.length) return false;
+  let difference = 0;
+  for (let index = 0; index < expected.length; index++) {
+    difference |= authHeader.charCodeAt(index) ^ expected.charCodeAt(index);
+  }
+  return difference === 0;
+}
+
+function validateRuntimeContextInput(value: unknown): RuntimeContextInput {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new GatewayError(400, "RUNTIME_CONTEXT_INVALID", "Runtime context envelope must be an object.");
+  }
+  const raw = value as Record<string, unknown>;
+  const allowed = [
+    "protocol", "schema_version", "request_id", "operation_id", "room_code",
+    "user_id", "member_id", "user_message", "npc_ids", "runtime_attestation",
+    "query", "targets", "budget_chars", "tool_calls",
+  ];
+  if (Object.keys(raw).some((key) => !allowed.includes(key)) ||
+      raw.protocol !== "GM_CONTEXT_RUNTIME_V1" || raw.schema_version !== 1 ||
+      typeof raw.request_id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(raw.request_id) ||
+      typeof raw.operation_id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(raw.operation_id) ||
+      typeof raw.room_code !== "string" || !/^[A-Z0-9][A-Z0-9_-]{2,31}$/.test(raw.room_code) ||
+      typeof raw.user_id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(raw.user_id) ||
+      typeof raw.member_id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(raw.member_id) ||
+      typeof raw.user_message !== "string" || !raw.user_message.trim() || raw.user_message.length > 4_000 ||
+      !Array.isArray(raw.npc_ids) || raw.npc_ids.length > 8 ||
+      raw.npc_ids.some((id) => typeof id !== "string" || !/^npc:[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) ||
+      new Set(raw.npc_ids).size !== raw.npc_ids.length ||
+      !raw.runtime_attestation || typeof raw.runtime_attestation !== "object" ||
+      typeof raw.query !== "string" || raw.query.length > 1_000 ||
+      !Array.isArray(raw.targets) || !Number.isInteger(raw.budget_chars) ||
+      !Array.isArray(raw.tool_calls)) {
+    throw new GatewayError(400, "RUNTIME_CONTEXT_INVALID", "Runtime context envelope failed schema validation.");
+  }
+  return raw as unknown as RuntimeContextInput;
+}
 
 type ToolResult = {
   name: string;
@@ -155,6 +226,8 @@ export function createHandler(deps: HandlerDeps = {}) {
   const randomUUID = deps.randomUUID ?? (() => crypto.randomUUID());
   const rate = new Map<string, number[]>();
   const allowedOrigins = parseAllowedOrigins(env("GM_CONTEXT_ALLOWED_ORIGINS"));
+  allowedOrigins.add("https://cdn.jsdelivr.net");
+  allowedOrigins.add("null");
   // Dedicated local playtest origin. This is a browser-origin allowance only;
   // Supabase JWT verification and GM room-key validation remain in force.
   allowedOrigins.add("http://127.0.0.1:8000");
@@ -191,6 +264,132 @@ export function createHandler(deps: HandlerDeps = {}) {
     if (!user || typeof user.id !== "string") throw new GatewayError(401, "AUTH_INVALID", "The supplied Supabase user session could not be verified.");
     if (user.is_anonymous !== false) throw new GatewayError(403, "ANONYMOUS_USER_BLOCKED", "A verified non-anonymous Supabase user is required for GM context.");
     return { id: user.id };
+  }
+
+  async function authorizeRuntimeContext(
+    input: unknown,
+    authorization: string | null,
+    supabaseUrl: string,
+    publicApiKey: string,
+    serviceRoleKey: string,
+  ): Promise<{ parsed: ReturnType<typeof validateContextRequest>; userId: string; authHeader: string; apiKey: string }> {
+    if (env("GM_V5_NARRATIVE_BRIDGE_ENABLED") === "false") {
+      throw new GatewayError(403, "RUNTIME_CONTEXT_DISABLED", "The V5 narrative context bridge is disabled.");
+    }
+    if (!isExactServiceRoleAuthorization(authorization, serviceRoleKey)) {
+      throw new GatewayError(401, "RUNTIME_SERVICE_ROLE_REQUIRED", "A trusted server role is required for Runtime context.");
+    }
+    const bridge = validateRuntimeContextInput(input);
+    const serverAuthorization = "Bearer " + serviceRoleKey;
+    const callServerRpc = async (name: string, args: Record<string, unknown>): Promise<unknown> => {
+      let response: Response;
+      try {
+        response = await fetchWithTimeout(fetchImpl, `${supabaseUrl}/rest/v1/rpc/${name}`, {
+          method: "POST",
+          headers: {
+            apikey: serviceRoleKey,
+            Authorization: serverAuthorization,
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify(args),
+          cache: "no-store",
+        }, AUTH_TIMEOUT_MS);
+      } catch (error) {
+        throw statusForFetchError(error);
+      }
+      const body = await response.text();
+      if (!response.ok) throw new GatewayError(response.status >= 500 ? 503 : 403,
+        "RUNTIME_CONTEXT_" + name.toUpperCase() + "_REJECTED",
+        "A required server-side identity or signing-key check failed.");
+      const parsed = safeJsonParse(body);
+      if (parsed === null && body !== "null") throw new GatewayError(502, "RUNTIME_CONTEXT_RPC_INVALID", "A server identity RPC returned invalid JSON.");
+      return parsed;
+    };
+
+    const room = await callServerRpc("s02_get_runtime_room_context_v1", {
+      p_code: bridge.room_code,
+      p_user_id: bridge.user_id,
+    });
+    if (!room || typeof room !== "object" || Array.isArray(room) ||
+        (room as Record<string, unknown>).status !== "ok" ||
+        (room as Record<string, unknown>).room_code !== bridge.room_code ||
+        (room as Record<string, unknown>).room_id === undefined ||
+        (room as Record<string, unknown>).member_id !== bridge.member_id ||
+        (room as Record<string, unknown>).user_id !== bridge.user_id ||
+        typeof (room as Record<string, unknown>).gm_key !== "string" ||
+        ((room as Record<string, unknown>).gm_key as string).length < 16) {
+      throw new GatewayError(403, "RUNTIME_ROOM_MEMBERSHIP_REJECTED", "The Runtime actor is not bound to the requested player membership.");
+    }
+    const roomRow = room as Record<string, unknown>;
+    const roomId = String(roomRow.room_id);
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(roomId)) {
+      throw new GatewayError(403, "RUNTIME_ROOM_SCOPE_INVALID", "The Runtime room scope is invalid.");
+    }
+
+    const key = await callServerRpc("gm_v5_get_runtime_verification_key_v1", {
+      p_key_id: bridge.runtime_attestation.key_id,
+    });
+    if (!key || typeof key !== "object" || Array.isArray(key)) {
+      throw new GatewayError(403, "RUNTIME_TRUSTED_KEY_INVALID", "The Runtime signing key is not trusted.");
+    }
+    const keyRow = key as Record<string, unknown>;
+    if (typeof keyRow.key_id !== "string" ||
+        (keyRow.algorithm !== "ES256" && keyRow.algorithm !== "EdDSA") ||
+        !keyRow.public_jwk || typeof keyRow.public_jwk !== "object" ||
+        typeof keyRow.status !== "string") {
+      throw new GatewayError(403, "RUNTIME_TRUSTED_KEY_INVALID", "The Runtime signing key is not trusted.");
+    }
+    const identity = {
+      request_id: bridge.request_id,
+      operation_id: bridge.operation_id,
+      room_code: bridge.room_code,
+      room_id: roomId,
+      user_id: bridge.user_id,
+      member_id: bridge.member_id,
+      user_message: bridge.user_message,
+      npc_ids: bridge.npc_ids,
+    };
+    const scopeDigest = await narrativeBridgeScopeDigest(identity);
+    const requestDigest = await narrativeBridgeRequestDigest(bridge);
+    let claims;
+    try {
+      claims = await verifyRuntimeAttestation(
+        bridge.runtime_attestation,
+        [{
+          keyId: keyRow.key_id,
+          algorithm: keyRow.algorithm as "ES256" | "EdDSA",
+          status: keyRow.status as "active" | "overlap" | "revoked" | "retired",
+          publicJwk: keyRow.public_jwk as JsonWebKey,
+          notBeforeMs: typeof keyRow.not_before_ms === "number" ? keyRow.not_before_ms : null,
+          notAfterMs: typeof keyRow.not_after_ms === "number" ? keyRow.not_after_ms : null,
+        }],
+        narrativeBridgeExpectation(identity, scopeDigest, requestDigest, "context.read"),
+        { nowMs: now() },
+      );
+    } catch {
+      throw new GatewayError(403, "RUNTIME_ATTESTATION_INVALID", "The Runtime attestation failed cryptographic or scope validation.");
+    }
+    if (claims.iss !== "gm-v5-runtime" ||
+        claims.sub !== "user:" + bridge.user_id ||
+        claims.policy_version !== NARRATIVE_BRIDGE_POLICY_VERSION ||
+        JSON.stringify(claims.capabilities) !== JSON.stringify([...NARRATIVE_BRIDGE_CAPABILITIES])) {
+      throw new GatewayError(403, "RUNTIME_ATTESTATION_CLAIMS_INVALID", "The Runtime attestation does not grant the required context capability.");
+    }
+
+    const parsed = validateContextRequest({
+      protocol: "GM_CONTEXT_V1",
+      schema_version: 1,
+      request_id: bridge.request_id,
+      room_code: bridge.room_code,
+      gm_key: roomRow.gm_key,
+      query: bridge.query,
+      npc_ids: bridge.npc_ids,
+      targets: bridge.targets,
+      budget_chars: bridge.budget_chars,
+      tool_calls: bridge.tool_calls,
+    }, randomUUID);
+    return { parsed, userId: bridge.user_id, authHeader: serverAuthorization, apiKey: serviceRoleKey };
   }
 
   async function callRpc(
@@ -288,10 +487,11 @@ export function createHandler(deps: HandlerDeps = {}) {
     }
 
     const supabaseUrl = (env("SUPABASE_URL") ?? "").replace(/\/+$/, "");
-    const apiKey = env("SUPABASE_ANON_KEY") ?? env("SUPABASE_PUBLISHABLE_KEY") ?? "";
+    let apiKey = env("SUPABASE_ANON_KEY") ?? env("SUPABASE_PUBLISHABLE_KEY") ?? "";
+    const serviceRoleKey = env("SUPABASE_SERVICE_ROLE_KEY") ?? "";
     if (!supabaseUrl || !apiKey) return errorResponse(new GatewayError(503, "GATEWAY_NOT_CONFIGURED", "The context gateway is not configured."), headers);
 
-    const authHeader = request.headers.get("Authorization");
+    let authHeader = request.headers.get("Authorization");
     let bodyText = "";
     try {
       bodyText = await readLimitedBody(request, MAX_BODY_BYTES);
@@ -305,20 +505,39 @@ export function createHandler(deps: HandlerDeps = {}) {
     if (input === null) return errorResponse(new GatewayError(400, "INVALID_JSON", "Request body must be valid JSON."), headers);
 
     let parsed: ReturnType<typeof validateContextRequest>;
-    try {
-      parsed = validateContextRequest(input, randomUUID);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Request validation failed.";
-      return errorResponse(new GatewayError(400, "INVALID_CONTEXT_REQUEST", message), headers);
+    let user: { id: string };
+    const isRuntimeContext = !!input && typeof input === "object" && !Array.isArray(input) &&
+      (input as Record<string, unknown>).protocol === "GM_CONTEXT_RUNTIME_V1";
+    if (isRuntimeContext) {
+      try {
+        const bridge = await authorizeRuntimeContext(
+          input, authHeader, supabaseUrl, apiKey, serviceRoleKey,
+        );
+        parsed = bridge.parsed;
+        user = { id: bridge.userId };
+        authHeader = bridge.authHeader;
+        apiKey = bridge.apiKey;
+      } catch (error) {
+        return errorResponse(
+          error instanceof GatewayError ? error : new GatewayError(403, "RUNTIME_CONTEXT_REJECTED", "The signed Runtime context request was rejected."),
+          headers,
+        );
+      }
+    } else {
+      try {
+        parsed = validateContextRequest(input, randomUUID);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Request validation failed.";
+        return errorResponse(new GatewayError(400, "INVALID_CONTEXT_REQUEST", message), headers);
+      }
+      try {
+        user = await authenticate(authHeader, supabaseUrl, apiKey);
+      } catch (error) {
+        return errorResponse(error instanceof GatewayError ? error : statusForFetchError(error), headers, parsed.request_id);
+      }
     }
 
     const started = now();
-    let user: { id: string };
-    try {
-      user = await authenticate(authHeader, supabaseUrl, apiKey);
-    } catch (error) {
-      return errorResponse(error instanceof GatewayError ? error : statusForFetchError(error), headers, parsed.request_id);
-    }
     if (!allowRequest(user.id)) return errorResponse(new GatewayError(429, "RATE_LIMITED", "This account has reached the context request limit."), headers, parsed.request_id);
 
     const deadline = started + REQUEST_TIMEOUT_MS;

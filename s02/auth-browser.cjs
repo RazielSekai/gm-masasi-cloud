@@ -49,6 +49,28 @@ async function waitForRoomSession(page,label){
     throw error;
   }
 }
+
+async function waitForS02Panel(page,label){
+  try{
+    await page.waitForFunction(()=>!!document.querySelector('#s02-panel'),null,{timeout:30000});
+  }catch(error){
+    const state=await page.evaluate(()=>({
+      href:location.href,
+      readyState:document.readyState,
+      body:(document.body?.innerText||'').slice(0,2200),
+      panelExists:!!document.querySelector('#s02-panel'),
+      panelCount:document.querySelectorAll('#s02-panel').length,
+      s02Nodes:Array.from(document.querySelectorAll('[id^="s02-"]')).slice(0,30).map(node=>node.id),
+      session:localStorage.getItem('gm_masasi_session_v1'),
+      config:localStorage.getItem('gm_masasi_config_v1'),
+      authKeys:Object.keys(localStorage).filter(k=>k.endsWith('-auth-token')),
+      scripts:Array.from(document.scripts).map(script=>({src:script.src,type:script.type})),
+      resources:performance.getEntriesByType('resource').slice(-30).map(entry=>entry.name)
+    }));
+    console.error(label+' panel diagnostics:',JSON.stringify(state));
+    throw error;
+  }
+}
 (async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true});
   try{
@@ -73,7 +95,7 @@ async function waitForRoomSession(page,label){
     await gp.waitForFunction(()=>!!localStorage.getItem('gm_masasi_session_v1'),null,{timeout:30000});
     const room=await gp.evaluate(()=>JSON.parse(localStorage.getItem('gm_masasi_session_v1')));
     const gmId=await identity(gp);assert.ok(gmId);assert.ok(room.gmKey);
-    await gp.reload();await gp.waitForFunction(()=>!!document.querySelector('#s02-panel'));
+    await gp.reload();await waitForS02Panel(gp,'GM');
     assert.equal(await identity(gp),gmId);
     stage='GM publication panel';
     await gp.locator('#s02-panel > summary').click();
@@ -92,7 +114,7 @@ async function waitForRoomSession(page,label){
     await pp.locator('#joinForm button[type=submit]').click();
     await waitForRoomSession(pp,'Player A');
     const playerId=await identity(pp);assert.ok(playerId);assert.notEqual(playerId,gmId);
-    await pp.reload();await pp.waitForFunction(()=>!!document.querySelector('#s02-panel'));
+    await pp.reload();await waitForS02Panel(pp,'Player A');
     assert.equal(await identity(pp),playerId);
     const playerSession=await pp.evaluate(()=>JSON.parse(localStorage.getItem('gm_masasi_session_v1')));
 
@@ -105,7 +127,7 @@ async function waitForRoomSession(page,label){
     await waitForRoomSession(p2,'Player B');
     const playerBId=await identity(p2);assert.ok(playerBId);assert.notEqual(playerBId,playerId);
     const playerBSession=await p2.evaluate(()=>JSON.parse(localStorage.getItem('gm_masasi_session_v1')));
-    await p2.reload();await p2.waitForFunction(()=>!!document.querySelector('#s02-panel'));
+    await p2.reload();await waitForS02Panel(p2,'Player B');
     assert.equal(await identity(p2),playerBId);
 
     stage='player publication isolation';

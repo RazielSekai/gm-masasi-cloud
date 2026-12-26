@@ -1,0 +1,2346 @@
+import {
+  createHandler as createRuntimeHandler,
+} from "../gm-v5-runtime/handler.ts";
+import {
+  createHandler as createCombatOwnerHandler,
+} from "../gm-v5-combat-owner/handler.ts";
+import {
+  createHandler as createOrchestratorHandler,
+} from "../gm-orchestrator/handler.ts";
+
+import { digestJcs, ownerRequestDigest, type OwnerDigestInput } from "./gm-v5-canonical.ts";
+import { signRuntimeAttestation, verifyRuntimeAttestation } from "./gm-v5-attestation.ts";
+import {
+  NARRATIVE_BRIDGE_AUDIENCE,
+  NARRATIVE_BRIDGE_CAPABILITIES,
+  NARRATIVE_BRIDGE_COMMAND_TYPE,
+  NARRATIVE_BRIDGE_POLICY_VERSION,
+  narrativeBridgeExpectation,
+  narrativeBridgeRequestDigest,
+  narrativeBridgeScopeDigest,
+} from "./gm-v5-narrative-bridge.ts";
+
+const USER_ID = "70000000-0000-4000-8000-000000000001";
+const ROOM_ID = "10000000-0000-4000-8000-000000000001";
+const WORLD_ID = "20000000-0000-4000-8000-000000000001";
+const CAMPAIGN_ID = "30000000-0000-4000-8000-000000000001";
+const OPERATION_ID = "40000000-0000-4000-8000-000000000001";
+const OWNER_COMMAND_ID = "50000000-0000-4000-8000-000000000001";
+const REQUEST_ID = "60000000-0000-4000-8000-000000000001";
+const ENCOUNTER_ID = "80000000-0000-4000-8000-000000000001";
+const RESULT_ID = "90000000-0000-4000-8000-000000000001";
+const NOW = Date.UTC(2026, 11, 26, 10, 0, 0);
+const ROOT_IDEM = "encounter:ROOM01:" + OPERATION_ID;
+const OWNER_IDEM = "combat:" + ROOM_ID + ":" + OPERATION_ID;
+const REQUEST_DIGEST = "sha256:" + "2".repeat(64);
+const SCOPE_DIGEST = "sha256:" + "1".repeat(64);
+const serviceRoleToken = "header." + btoa(JSON.stringify({ role: "service_role" })).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "") + ".signature";
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+async function makeSigningPair() {
+  const pair = await crypto.subtle.generateKey(
+    { name: "ECDSA", namedCurve: "P-256" },
+    true,
+    ["sign", "verify"],
+  ) as CryptoKeyPair;
+  const privateJwk = await crypto.subtle.exportKey("jwk", pair.privateKey);
+  const publicJwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
+  return {
+    privateJwk,
+    publicJwk: { ...publicJwk, key_ops: ["verify"] },
+  };
+}
+
+function runtimeEnv(privateJwk: JsonWebKey) {
+  const values: Record<string, string> = {
+    GM_V5_CORE_01A_ENABLED: "true",
+    GM_V5_RUNTIME_ALLOWED_ORIGINS: "https://game.example",
+    GM_V5_ATTESTATION_ALGORITHM: "ES256",
+    GM_V5_RUNTIME_SIGNING_KEY_ID: "runtime-key-01",
+    GM_V5_RUNTIME_PRIVATE_JWK: JSON.stringify(privateJwk),
+    SUPABASE_URL: "https://project.example.supabase.co",
+    SUPABASE_ANON_KEY: "public-test-key",
+    SUPABASE_SERVICE_ROLE_KEY: serviceRoleToken,
+  };
+  return (name: string) => values[name];
+}
+
+function ownerEnv() {
+  const values: Record<string, string> = {
+    GM_V5_CORE_01A_ENABLED: "true",
+    SUPABASE_URL: "https://project.example.supabase.co",
+    SUPABASE_SERVICE_ROLE_KEY: serviceRoleToken,
+  };
+  return (name: string) => values[name];
+}
+
+async function makeOwnerEnvelope(
+  pair: { privateJwk: JsonWebKey; publicJwk: JsonWebKey },
+  action: "execute" | "query_result" | "query_encounter" | "resolve_initiative",
+  payload?: Record<string, unknown>,
+): Promise<Request> {
+  const scope = {
+    scope_type: "room" as const,
+    world_id: WORLD_ID,
+    campaign_id: CAMPAIGN_ID,
+    room_id: ROOM_ID,
+  };
+  const scopeDigest = await digestJcs(scope);
+  const commandType = action === "query_encounter"
+    ? "combat.query_active_encounter"
+    : action === "query_result"
+    ? "combat.encounter.query"
+    : action === "resolve_initiative"
+    ? "combat.initiative.resolve"
+    : "combat.create_encounter";
+  const digestInput: OwnerDigestInput = {
+    contract_version: "GM_OWNER_API_V1",
+    command_id: OWNER_COMMAND_ID,
+    operation_id: OPERATION_ID,
+    source_engine: "runtime",
+    target_engine: "combat",
+    command_type: commandType,
+    scope_type: "room",
+    world_id: WORLD_ID,
+    campaign_id: CAMPAIGN_ID,
+    room_id: ROOM_ID,
+    actor_id: "gm:" + USER_ID,
+    event_id: null,
+    consumer_id: null,
+    idempotency_key: action === "query_encounter"
+      ? "combat-query:" + ROOM_ID + ":" + OPERATION_ID
+      : action === "resolve_initiative"
+      ? "initiative:" + ROOM_ID + ":" + OPERATION_ID
+      : OWNER_IDEM,
+    expected_revision: null,
+    correlation_id: OPERATION_ID,
+    causation_id: null,
+    payload: action === "query_encounter" ? {} : action === "resolve_initiative"
+      ? { npc_profiles: payload?.npc_profiles ?? [] }
+      : { npc_ids: [] },
+    authorization_context: {
+      issuer: "gm-v5-runtime",
+      subject: "user:" + USER_ID,
+      capabilities: action === "resolve_initiative"
+        ? ["combat.encounter.create", "combat.encounter.query", "combat.initiative.resolve"]
+        : ["combat.encounter.create", "combat.encounter.query"],
+      policy_version: "core-01a-v1",
+      scope_digest: scopeDigest,
+      audience: "owner-api:combat",
+    },
+  };
+  const request = {
+    ...digestInput,
+    request_id: REQUEST_ID,
+    request_digest: await ownerRequestDigest(digestInput),
+  };
+  const attestation = await signRuntimeAttestation({
+    algorithm: "ES256",
+    keyId: "runtime-key-01",
+    privateJwk: pair.privateJwk,
+    issuer: digestInput.authorization_context.issuer,
+    subject: digestInput.authorization_context.subject,
+    audience: digestInput.authorization_context.audience,
+    policyVersion: digestInput.authorization_context.policy_version,
+    capabilities: digestInput.authorization_context.capabilities,
+    scopeDigest,
+    commandId: digestInput.command_id,
+    operationId: digestInput.operation_id,
+    requestDigest: request.request_digest,
+    actorId: digestInput.actor_id,
+    commandType: digestInput.command_type,
+    ttlSeconds: 60,
+  }, { nowMs: NOW, randomUUID: () => "c0000000-0000-4000-8000-000000000001" });
+
+  return new Request("https://owner.example/functions/v1/gm-v5-combat-owner", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + serviceRoleToken,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ action, request, attestation }),
+  });
+}
+
+function makeCommand() {
+  return {
+    protocol: "GM_GAME_COMMAND_V1",
+    action: "execute",
+    request_id: REQUEST_ID,
+    operation_id: OPERATION_ID,
+    idempotency_key: ROOT_IDEM,
+    command_type: "encounter.create",
+    expected_revisions: { combat: null },
+    payload: { npc_ids: [] },
+    room_auth: { room_code: "ROOM01", gm_key: "g".repeat(32) },
+  };
+}
+
+async function makeOwnerHandler(
+  publicJwk: JsonWebKey,
+  handlers: {
+    create?: (args: Record<string, unknown>) => unknown;
+    query?: (args: Record<string, unknown>) => unknown;
+    active?: (args: Record<string, unknown>) => unknown;
+    initiative?: (args: Record<string, unknown>) => unknown;
+    npcRead?: (args: Record<string, unknown>) => unknown;
+    profileRevision?: (args: Record<string, unknown>) => unknown;
+    profileSave?: (args: Record<string, unknown>) => unknown;
+    npcRoll?: (args: Record<string, unknown>) => unknown;
+    initiativeCommit?: (args: Record<string, unknown>) => unknown;
+    attackReceipt?: (args: Record<string, unknown>) => unknown;
+    turnAdvance?: (args: Record<string, unknown>) => unknown;
+  } = {},
+) {
+  const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
+  const handler = createCombatOwnerHandler({
+    env: ownerEnv(),
+    now: () => NOW,
+    fetch: async (input, init) => {
+      const url = String(input);
+      if (url.includes("/rest/v1/rpc/gm_v5_get_runtime_verification_key_v1")) {
+        return json({
+          status: "active",
+          key_id: "runtime-key-01",
+          algorithm: "ES256",
+          public_jwk: publicJwk,
+          not_before_ms: NOW - 60_000,
+          not_after_ms: null,
+        });
+      }
+      if (url.includes("/rest/v1/rpc/gm_v5_create_encounter_v1")) {
+        const args = JSON.parse(String(init?.body || "{}"));
+        calls.push({ name: "create_encounter", args });
+        return json(handlers.create ? handlers.create(args) : {
+          contract_version: "GM_OWNER_RESULT_V1",
+          status: "committed",
+          request_id: args.p_request_id,
+          command_id: args.p_command_id,
+          operation_id: args.p_operation_id,
+          request_digest: args.p_request_digest,
+          result_id: RESULT_ID,
+          resulting_revision: 1,
+          committed_event_ids: ["a0000000-0000-4000-8000-000000000001"],
+          receipt: {
+            encounter_id: ENCOUNTER_ID,
+            room_id: ROOM_ID,
+            world_id: WORLD_ID,
+            campaign_id: CAMPAIGN_ID,
+            status: "collecting_initiative",
+            revision: 1,
+            roster: { players: [], npcs: [] },
+          },
+        });
+      }
+      if (url.includes("/rest/v1/rpc/gm_v5_query_result_v1")) {
+        const args = JSON.parse(String(init?.body || "{}"));
+        calls.push({ name: "query_result", args });
+        return json(handlers.query ? handlers.query(args) : {
+          contract_version: "GM_OWNER_RESULT_V1",
+          status: "pending",
+          command_id: args.p_command_id,
+          request_digest: args.p_request_digest,
+          receipt_state: "absent_at_locked_lookup",
+        });
+      }
+      if (url.includes("/rest/v1/rpc/gm_v5_get_active_encounter_v1")) {
+        const args = JSON.parse(String(init?.body || "{}"));
+        calls.push({ name: "get_active_encounter", args });
+        return json(handlers.active ? handlers.active(args) : {
+          contract_version: "GM_OWNER_RESULT_V1",
+          status: "not_found",
+          room_id: args.p_room_id,
+          world_id: args.p_world_id,
+          campaign_id: args.p_campaign_id,
+          encounter: null,
+        });
+      }
+      if (url.includes("/rest/v1/rpc/s02_get_gm_initiative_receipts_v1")) {
+        const args = JSON.parse(String(init?.body || "{}"));
+        calls.push({ name: "s02_initiative_receipts", args });
+        return json(handlers.initiative ? handlers.initiative(args) : {
+          status: "not_ready",
+          reason: "TEST_S02_RECEIPT_STATE_NOT_CONFIGURED",
+          expected_count: 0,
+          received_count: 0,
+          results: [],
+        });
+      }
+      if (url.includes("/rest/v1/rpc/s02_get_npc_initiative_receipts_v1")) {
+        const args = JSON.parse(String(init?.body || "{}"));
+        calls.push({ name: "s02_npc_initiative_receipts", args });
+        return json(handlers.npcRead ? handlers.npcRead(args) : {
+          status:"pending",expected_count:0,received_count:0,
+          missing_actor_ids:[],results:[],
+        });
+      }
+      if (url.includes("/rest/v1/rpc/gm_v5_get_npc_combat_profile_revision_v1")) {
+        const args = JSON.parse(String(init?.body || "{}"));
+        calls.push({ name:"npc_profile_revision",args });
+        return json(handlers.profileRevision ? handlers.profileRevision(args) : {
+          status:"ready",actor_id:args.p_actor_id,next_revision:1,
+        });
+      }
+      if (url.includes("/rest/v1/rpc/gm_v5_put_npc_combat_profile_v1")) {
+        const args = JSON.parse(String(init?.body || "{}"));
+        calls.push({ name:"npc_profile_save",args });
+        return json(handlers.profileSave ? handlers.profileSave(args) : {status:"committed"});
+      }
+      if (url.includes("/rest/v1/rpc/s02_roll_npc_initiative_v1")) {
+        const args = JSON.parse(String(init?.body || "{}"));
+        calls.push({ name:"s02_npc_roll",args });
+        return json(handlers.npcRoll ? handlers.npcRoll(args) : {status:"ready"});
+      }
+      if (url.includes("/rest/v1/rpc/gm_v5_commit_initiative_v1")) {
+        const args = JSON.parse(String(init?.body || "{}"));
+        calls.push({ name:"initiative_commit",args });
+        return json(handlers.initiativeCommit ? handlers.initiativeCommit(args) : {status:"committed"});
+      }
+      if (url.includes("/rest/v1/rpc/gm_v5_apply_s02_weapon_attack_receipt_v1")) {
+        const args = JSON.parse(String(init?.body || "{}"));
+        calls.push({ name:"attack_receipt_apply",args });
+        return json(handlers.attackReceipt ? handlers.attackReceipt(args) : {
+          contract_version:"GM_OWNER_RESULT_V1",
+          status:"committed",
+          receipt_id:args.p_receipt_id,
+          attack_outcome:"hit",
+          resulting_revision:8,
+          combat_result:{status:"committed",resulting_revision:8},
+        });
+      }
+      if (url.includes("/rest/v1/rpc/gm_v5_advance_turn_v1")) {
+        const args = JSON.parse(String(init?.body || "{}"));
+        calls.push({ name:"turn_advance",args });
+        return json(handlers.turnAdvance ? handlers.turnAdvance(args) : {
+          contract_version:"GM_OWNER_RESULT_V1",
+          status:"committed",
+          resulting_revision:9,
+          receipt:{
+            encounter_id:args.p_encounter_id,
+            previous_actor_id:"a1000000-0000-4000-8000-000000000001",
+            current_actor_id:"a2000000-0000-4000-8000-000000000002",
+            round:1,turn_index:1,
+            turn_id:"aa000000-0000-4000-8000-000000000001",
+            resulting_revision:9,status:"committed",
+          },
+        });
+      }
+      throw new Error("Unexpected Combat Owner dependency request: " + url);
+    },
+  });
+  return { handler, calls };
+}
+
+async function requestRuntime(fetch: typeof globalThis.fetch, privateJwk: JsonWebKey) {
+  const handler = createRuntimeHandler({
+    env: runtimeEnv(privateJwk),
+    fetch,
+    now: () => NOW,
+    randomUUID: () => "b0000000-0000-4000-8000-000000000001",
+  });
+  return await handler(new Request("https://edge.example/functions/v1/gm-v5-runtime", {
+    method: "POST",
+    headers: {
+      Origin: "https://game.example",
+      Authorization: "Bearer permanent-user-token",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(makeCommand()),
+  }));
+}
+
+Deno.test("Runtime signs GM_OWNER_API_V1 and Combat Owner commits one encounter end to end", async () => {
+  const pair = await makeSigningPair();
+  const owner = await makeOwnerHandler(pair.publicJwk);
+  const rpcCalls: Array<{ name: string; args: Record<string, unknown> }> = [];
+
+  const fetch: typeof globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (url.endsWith("/auth/v1/user")) {
+      return json({ id: USER_ID, is_anonymous: false });
+    }
+    if (url.endsWith("/rest/v1/rpc/dnd_get_gm_player_roster_v1")) {
+      return json({
+        room_id: ROOM_ID,
+        players: [{
+          id: "a1000000-0000-4000-8000-000000000001",
+          display_name: "Raziel",
+        }],
+      });
+    }
+    if (url.endsWith("/rest/v1/rpc/gm_v5_ensure_room_scope_v1")) {
+      return json({ room_id: ROOM_ID, world_id: WORLD_ID, campaign_id: CAMPAIGN_ID });
+    }
+    if (url.endsWith("/rest/v1/rpc/gm_v5_get_runtime_verification_key_v1")) {
+      return json({
+        status: "active",
+        key_id: "runtime-key-01",
+        algorithm: "ES256",
+        public_jwk: pair.publicJwk,
+        not_before_ms: NOW - 60_000,
+        not_after_ms: null,
+      });
+    }
+    if (url.endsWith("/rest/v1/rpc/gm_v5_begin_operation_v1")) {
+      const args = JSON.parse(String(init?.body || "{}"));
+      rpcCalls.push({ name: "begin_operation", args });
+      return json({
+        status: "accepted",
+        operation_id: OPERATION_ID,
+        owner_command_id: OWNER_COMMAND_ID,
+        root_request_digest: args.p_root_request_digest,
+      });
+    }
+    if (url.endsWith("/rest/v1/rpc/gm_v5_mark_owner_dispatched_v1")) {
+      const args = JSON.parse(String(init?.body || "{}"));
+      rpcCalls.push({ name: "mark_owner_dispatched", args });
+      return json({ status: "pending", operation_id: OPERATION_ID });
+    }
+    if (url.endsWith("/functions/v1/gm-v5-combat-owner")) {
+      const ownerRequest = new Request(url, {
+        method: init?.method,
+        headers: init?.headers,
+        body: init?.body,
+      });
+      return await owner.handler(ownerRequest);
+    }
+    if (url.endsWith("/rest/v1/rpc/gm_v5_finish_operation_v1")) {
+      const args = JSON.parse(String(init?.body || "{}"));
+      rpcCalls.push({ name: "finish_operation", args });
+      return json({ status: "committed", operation_id: OPERATION_ID });
+    }
+    throw new Error("Unexpected Runtime dependency request: " + url);
+  };
+
+  const response = await requestRuntime(fetch, pair.privateJwk);
+  const body = await response.json();
+  if (response.status !== 200 || body.protocol !== "GM_GAME_RESULT_V1" || body.status !== "committed") {
+    throw new Error("Runtime did not return committed GM_GAME_RESULT_V1: " + JSON.stringify(body));
+  }
+  if (owner.calls.filter((call) => call.name === "create_encounter").length !== 1) {
+    throw new Error("Combat Owner did not receive exactly one create command.");
+  }
+  const ownerArgs = owner.calls[0].args;
+  if (ownerArgs.p_room_id !== ROOM_ID ||
+      ownerArgs.p_world_id !== WORLD_ID ||
+      ownerArgs.p_campaign_id !== CAMPAIGN_ID ||
+      ownerArgs.p_actor_user_id !== USER_ID ||
+      ownerArgs.p_command_id !== OWNER_COMMAND_ID ||
+      ownerArgs.p_operation_id !== OPERATION_ID ||
+      ownerArgs.p_idempotency_key !== OWNER_IDEM ||
+      ownerArgs.p_expected_revision !== null ||
+      JSON.stringify(ownerArgs.p_npc_ids) !== "[]") {
+    throw new Error("Combat Owner received incorrect authoritative command arguments.");
+  }
+  if (!rpcCalls.some((call) => call.name === "mark_owner_dispatched") ||
+      !rpcCalls.some((call) => call.name === "finish_operation")) {
+    throw new Error("Runtime root lifecycle receipts were not completed.");
+  }
+  if (rpcCalls.some((call) => call.name.includes("dnd_apply_gm_update_v4"))) {
+    throw new Error("Runtime used a V4 fallback.");
+  }
+});
+
+Deno.test("A definitive Combat Owner rejection is stored as rejected, not left pending", async () => {
+  const pair = await makeSigningPair();
+  const rpcCalls: Array<{ name: string; args: Record<string, unknown> }> = [];
+  let ownerAttempted = 0;
+
+  const fetch: typeof globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (url.endsWith("/auth/v1/user")) return json({ id: USER_ID, is_anonymous: false });
+    if (url.endsWith("/rest/v1/rpc/dnd_get_gm_player_roster_v1")) {
+      return json({ room_id: ROOM_ID, players: [{ id: "a1000000-0000-4000-8000-000000000001", display_name: "Raziel" }] });
+    }
+    if (url.endsWith("/rest/v1/rpc/gm_v5_ensure_room_scope_v1")) {
+      return json({ room_id: ROOM_ID, world_id: WORLD_ID, campaign_id: CAMPAIGN_ID });
+    }
+    if (url.endsWith("/rest/v1/rpc/gm_v5_get_runtime_verification_key_v1")) {
+      return json({
+        status: "active",
+        key_id: "runtime-key-01",
+        algorithm: "ES256",
+        public_jwk: pair.publicJwk,
+      });
+    }
+    if (url.endsWith("/rest/v1/rpc/gm_v5_begin_operation_v1")) {
+      const args = JSON.parse(String(init?.body || "{}"));
+      rpcCalls.push({ name: "begin_operation", args });
+      return json({ status: "accepted", operation_id: OPERATION_ID, owner_command_id: OWNER_COMMAND_ID });
+    }
+    if (url.endsWith("/rest/v1/rpc/gm_v5_mark_owner_dispatched_v1")) return json({ status: "pending" });
+    if (url.endsWith("/functions/v1/gm-v5-combat-owner")) {
+      ownerAttempted += 1;
+      return json({
+        protocol: "GM_OWNER_RESULT_V1",
+        status: "rejected",
+        error_code: "ATTESTATION_KEY_REVOKED",
+      }, 403);
+    }
+    if (url.endsWith("/rest/v1/rpc/gm_v5_finish_operation_v1")) {
+      const args = JSON.parse(String(init?.body || "{}"));
+      rpcCalls.push({ name: "finish_operation", args });
+      return json({ status: "rejected" });
+    }
+    if (url.endsWith("/rest/v1/rpc/gm_v5_query_operation_v1") ||
+        url.endsWith("/rest/v1/rpc/gm_v5_query_result_v1")) {
+      throw new Error("Definitive Owner rejection must not enter ambiguous query flow.");
+    }
+    throw new Error("Unexpected Runtime dependency request: " + url);
+  };
+
+  const handler = createRuntimeHandler({
+    env: runtimeEnv(pair.privateJwk),
+    fetch,
+    now: () => NOW,
+    randomUUID: () => "b0000000-0000-4000-8000-000000000001",
+  });
+  const response = await handler(new Request("https://edge.example/functions/v1/gm-v5-runtime", {
+    method: "POST",
+    headers: {
+      Origin: "https://game.example",
+      Authorization: "Bearer permanent-user-token",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(makeCommand()),
+  }));
+  const body = await response.json();
+  if (ownerAttempted !== 1 || body.status !== "rejected" ||
+      !rpcCalls.some((call) => call.name === "finish_operation") ||
+      rpcCalls.some((call) => call.name === "query_operation" || call.name === "query_result")) {
+    throw new Error("Definitive Owner rejection did not terminate root operation safely: " + JSON.stringify(body));
+  }
+});
+
+
+Deno.test("Active encounter read remains available when the current player roster is empty", async () => {
+  const pair = await makeSigningPair();
+  const activeEncounter = {
+    encounter_id: ENCOUNTER_ID,
+    status: "collecting_initiative",
+    revision: 1,
+    roster_snapshot: {
+      players: [{ actor_id: "a1000000-0000-4000-8000-000000000001", display_name: "Raziel", actor_type: "player" }],
+      npcs: [],
+      source: "dnd_players.id",
+    },
+  };
+  const owner = await makeOwnerHandler(pair.publicJwk, {
+    active: () => ({
+      contract_version: "GM_OWNER_RESULT_V1",
+      status: "found",
+      room_id: ROOM_ID,
+      world_id: WORLD_ID,
+      campaign_id: CAMPAIGN_ID,
+      encounter: activeEncounter,
+    }),
+    initiative: () => ({
+      status:"pending",
+      gm_message_id:"1001",
+      expected_count:2,
+      received_count:1,
+      expected_member_ids:["a1000000-0000-4000-8000-000000000001","a1000000-0000-4000-8000-000000000002"],
+      missing_member_ids:["a1000000-0000-4000-8000-000000000002"],
+      results:[{
+        member_id:"a1000000-0000-4000-8000-000000000001",
+        initiative_total:17,natural:11,dex_modifier:6,marker_index:0,
+      }],
+    }),
+  });
+  const fetch: typeof globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (url.endsWith("/auth/v1/user")) return json({ id: USER_ID, is_anonymous: false });
+    if (url.endsWith("/rest/v1/rpc/dnd_get_gm_player_roster_v1")) {
+      return json({ room_id: ROOM_ID, players: [] });
+    }
+    if (url.endsWith("/rest/v1/rpc/gm_v5_get_room_scope_v1")) {
+      return json({ status:"found",room_id:ROOM_ID,world_id:WORLD_ID,campaign_id:CAMPAIGN_ID });
+    }
+    if (url.endsWith("/rest/v1/rpc/gm_v5_get_runtime_verification_key_v1")) {
+      return json({
+        status:"active",key_id:"runtime-key-01",algorithm:"ES256",
+        public_jwk:pair.publicJwk,not_before_ms:NOW-60_000,not_after_ms:null,
+      });
+    }
+    if (url.endsWith("/functions/v1/gm-v5-combat-owner")) {
+      return await owner.handler(new Request(url,{
+        method:init?.method,headers:init?.headers,body:init?.body,
+      }));
+    }
+    throw new Error("Unexpected active encounter read dependency: "+url);
+  };
+  const handler = createRuntimeHandler({
+    env:runtimeEnv(pair.privateJwk),fetch,now:()=>NOW,
+    randomUUID:()=>"b0000000-0000-4000-8000-000000000001",
+  });
+  const response=await handler(new Request("https://edge.example/functions/v1/gm-v5-runtime",{
+    method:"POST",
+    headers:{
+      Origin:"https://game.example",
+      Authorization:"Bearer permanent-user-token",
+      "Content-Type":"application/json",
+    },
+    body:JSON.stringify({
+      protocol:"GM_GAME_COMMAND_V1",
+      action:"query_active_encounter",
+      request_id:REQUEST_ID,
+      operation_id:OPERATION_ID,
+      room_auth:{room_code:"ROOM01",gm_key:"g".repeat(32)},
+    }),
+  }));
+  const body=await response.json();
+  if(response.status!==200 || body.status!=="found" || body.encounter?.encounter_id!==ENCOUNTER_ID) {
+    throw new Error("Empty current roster blocked active encounter read: "+JSON.stringify(body));
+  }
+});
+
+Deno.test("Combat Owner joins the active encounter with authoritative S-02 initiative receipt status", async () => {
+  const pair = await makeSigningPair();
+  const initiative = {
+    status:"ready",
+    room_id:ROOM_ID,
+    gm_message_id:"1001",
+    expected_count:2,
+    received_count:2,
+    expected_member_ids:[
+      "a1000000-0000-4000-8000-000000000001",
+      "a1000000-0000-4000-8000-000000000002",
+    ],
+    missing_member_ids:[],
+    results:[
+      {
+        member_id:"a1000000-0000-4000-8000-000000000001",
+        initiative_total:10,natural:8,dex_modifier:2,dex_score:14,
+        receipt_id:"a2000000-0000-4000-8000-000000000001",marker_index:0,
+      },
+      {
+        member_id:"a1000000-0000-4000-8000-000000000002",
+        initiative_total:10,natural:8,dex_modifier:2,dex_score:14,
+        receipt_id:"a2000000-0000-4000-8000-000000000002",marker_index:1,
+      },
+    ],
+  };
+  const owner = await makeOwnerHandler(pair.publicJwk,{
+    active:args=>({
+      contract_version:"GM_OWNER_RESULT_V1",
+      status:"found",
+      room_id:args.p_room_id,
+      world_id:args.p_world_id,
+      campaign_id:args.p_campaign_id,
+      encounter:{
+        encounter_id:ENCOUNTER_ID,
+        status:"collecting_initiative",
+        revision:1,
+        roster_snapshot:{
+          players:[
+            { actor_id:"a1000000-0000-4000-8000-000000000001",display_name:"Raziel",actor_type:"player" },
+            { actor_id:"a1000000-0000-4000-8000-000000000002",display_name:"Nero",actor_type:"player" },
+          ],
+          npcs:[],
+        },
+      },
+    }),
+    initiative:args=>({
+      ...initiative,
+      room_id:args.p_room_id,
+    }),
+  });
+  const envelope = await makeOwnerEnvelope(pair,"query_encounter");
+  const response = await owner.handler(envelope);
+  const body = await response.json();
+  const tieChecks = {
+    httpStatus:response.status,
+    ownerStatus:body.status,
+    initiativeStatus:body.initiative_status?.status,
+    resolutionStatus:body.initiative_status?.resolution_status,
+    tieGroupCount:body.initiative_status?.tie_groups?.length,
+    firstRank:body.initiative_status?.order_preview?.[0]?.rank,
+    secondRank:body.initiative_status?.order_preview?.[1]?.rank,
+  };
+  if(tieChecks.httpStatus!==200 ||
+     tieChecks.ownerStatus!=="found" ||
+     tieChecks.initiativeStatus!=="ready" ||
+     tieChecks.resolutionStatus!=="players_choose_order" ||
+     tieChecks.tieGroupCount!==1 ||
+     tieChecks.firstRank!==1 ||
+     tieChecks.secondRank!==1) {
+    throw new Error("Player initiative tie assertion failed: "+JSON.stringify(tieChecks)+"; response="+JSON.stringify(body));
+  }
+  const receiptCalls=owner.calls.filter(call=>call.name==="s02_initiative_receipts");
+  if(receiptCalls.length!==1 || receiptCalls[0].args.p_room_id!==ROOM_ID) {
+    throw new Error("Combat Owner did not make exactly one room-scoped S-02 receipt read.");
+  }
+});
+
+Deno.test("Active encounter remains visible when S-02 receipt migration is unavailable", async () => {
+  const pair = await makeSigningPair();
+  const owner = await makeOwnerHandler(pair.publicJwk,{
+    active:args=>({
+      contract_version:"GM_OWNER_RESULT_V1",
+      status:"found",
+      room_id:args.p_room_id,
+      world_id:args.p_world_id,
+      campaign_id:args.p_campaign_id,
+      encounter:{
+        encounter_id:ENCOUNTER_ID,
+        status:"collecting_initiative",
+        revision:1,
+        roster_snapshot:{players:[],npcs:[]},
+      },
+    }),
+    initiative:()=>({status:"unavailable",reason:"S02_RECEIPT_API_NOT_INSTALLED"}),
+  });
+  const envelope=await makeOwnerEnvelope(pair,"query_encounter");
+  const response=await owner.handler(envelope);
+  const body=await response.json();
+  if(response.status!==200 || body.status!=="found" ||
+     body.initiative_status?.status!=="unavailable" ||
+     body.initiative_status?.reason!=="S02_RECEIPT_API_NOT_INSTALLED") {
+    throw new Error("Missing S-02 read API hid an existing encounter: "+JSON.stringify(body));
+  }
+});
+
+Deno.test("GM Game Runtime returns a signed read-only active encounter projection", async () => {
+  const pair = await makeSigningPair();
+  const activeEncounter = {
+    encounter_id: ENCOUNTER_ID,
+    status: "collecting_initiative",
+    revision: 1,
+    roster_snapshot: {
+      players: [{ actor_id: "a1000000-0000-4000-8000-000000000001", display_name: "Raziel", actor_type: "player" }],
+      npcs: [],
+      source: "dnd_players.id",
+    },
+    source_scene_revision: null,
+    created_by: USER_ID,
+    created_at: "2026-12-26T10:00:00Z",
+    updated_at: "2026-12-26T10:00:00Z",
+  };
+  const owner = await makeOwnerHandler(pair.publicJwk, {
+    active: (args) => ({
+      contract_version: "GM_OWNER_RESULT_V1",
+      status: "found",
+      room_id: args.p_room_id,
+      world_id: args.p_world_id,
+      campaign_id: args.p_campaign_id,
+      encounter: activeEncounter,
+    }),
+  });
+
+  const fetch: typeof globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (url.endsWith("/auth/v1/user")) {
+      return json({ id: USER_ID, is_anonymous: false });
+    }
+    if (url.endsWith("/rest/v1/rpc/dnd_get_gm_player_roster_v1")) {
+      return json({
+        room_id: ROOM_ID,
+        players: [{ id: "a1000000-0000-4000-8000-000000000001", display_name: "Raziel" }],
+      });
+    }
+    if (url.endsWith("/rest/v1/rpc/gm_v5_get_room_scope_v1")) {
+      return json({ status:"found",room_id:ROOM_ID,world_id:WORLD_ID,campaign_id:CAMPAIGN_ID });
+    }
+    if (url.endsWith("/rest/v1/rpc/gm_v5_get_runtime_verification_key_v1")) {
+      return json({
+        status: "active",
+        key_id: "runtime-key-01",
+        algorithm: "ES256",
+        public_jwk: pair.publicJwk,
+        not_before_ms: NOW - 60_000,
+        not_after_ms: null,
+      });
+    }
+    if (url.endsWith("/functions/v1/gm-v5-combat-owner")) {
+      return await owner.handler(new Request(url,{
+        method:init?.method,
+        headers:init?.headers,
+        body:init?.body,
+      }));
+    }
+    throw new Error("Active read-only query must not create a root operation or write: " + url);
+  };
+
+  const handler = createRuntimeHandler({
+    env: runtimeEnv(pair.privateJwk),
+    fetch,
+    now: () => NOW,
+    randomUUID: () => "b0000000-0000-4000-8000-000000000001",
+  });
+  const response = await handler(new Request("https://edge.example/functions/v1/gm-v5-runtime",{
+    method:"POST",
+    headers:{
+      Origin:"https://game.example",
+      Authorization:"Bearer permanent-user-token",
+      "Content-Type":"application/json",
+    },
+    body:JSON.stringify({
+      protocol:"GM_GAME_COMMAND_V1",
+      action:"query_active_encounter",
+      request_id:REQUEST_ID,
+      operation_id:OPERATION_ID,
+      room_auth:{room_code:"ROOM01",gm_key:"g".repeat(32)},
+    }),
+  }));
+  const body = await response.json();
+  if(response.status!==200 || body.status!=="found" ||
+     body.encounter?.encounter_id!==ENCOUNTER_ID ||
+     body.encounter?.status!=="collecting_initiative" ||
+     body.encounter?.roster_snapshot?.players?.[0]?.display_name!=="Raziel") {
+    throw new Error("Runtime active encounter projection was invalid: "+JSON.stringify(body));
+  }
+  const activeCalls = owner.calls.filter((call) => call.name === "get_active_encounter");
+  const initiativeCalls = owner.calls.filter((call) => call.name === "s02_initiative_receipts");
+  if(activeCalls.length!==1 || initiativeCalls.length!==1 ||
+     activeCalls[0].args.p_room_id!==ROOM_ID ||
+     initiativeCalls[0].args.p_room_id!==ROOM_ID ||
+     body.owner_result?.initiative_status?.status!=="not_ready") {
+    throw new Error("Active encounter read did not use both dedicated read-only Owner projections.");
+  }
+});
+
+
+Deno.test("Player initiative ties require player agreement; they are never auto-ordered", async () => {
+  const pair = await makeSigningPair();
+  const initiative = {
+    status:"ready",
+    expected_count:2,
+    received_count:2,
+    expected_member_ids:[
+      "a1000000-0000-4000-8000-000000000001",
+      "a1000000-0000-4000-8000-000000000002",
+    ],
+    missing_member_ids:[],
+    results:[
+      {
+        member_id:"a1000000-0000-4000-8000-000000000001",
+        initiative_total:12,natural:10,dex_modifier:2,dex_score:14,
+        receipt_id:"a2000000-0000-4000-8000-000000000001",
+      },
+      {
+        member_id:"a1000000-0000-4000-8000-000000000002",
+        initiative_total:12,natural:10,dex_modifier:2,dex_score:14,
+        receipt_id:"a2000000-0000-4000-8000-000000000002",
+      },
+    ],
+  };
+  const owner=await makeOwnerHandler(pair.publicJwk,{
+    active:args=>({
+      contract_version:"GM_OWNER_RESULT_V1",status:"found",
+      room_id:args.p_room_id,world_id:args.p_world_id,campaign_id:args.p_campaign_id,
+      encounter:{
+        encounter_id:ENCOUNTER_ID,status:"collecting_initiative",revision:1,
+        roster_snapshot:{
+          players:[
+            {actor_id:"a1000000-0000-4000-8000-000000000001",display_name:"Raziel"},
+            {actor_id:"a1000000-0000-4000-8000-000000000002",display_name:"Nero"},
+          ],
+          npcs:[],
+        },
+      },
+    }),
+    initiative:()=>initiative,
+  });
+  const envelope=await makeOwnerEnvelope(pair,"query_encounter");
+  const response=await owner.handler(envelope);
+  const body=await response.json();
+  if(response.status!==200 ||
+     body.initiative_status?.status!=="ready" ||
+     body.initiative_status?.resolution_status!=="players_choose_order" ||
+     body.initiative_status?.tie_groups?.length!==1 ||
+     body.initiative_status?.order_preview?.[0]?.rank!==1 ||
+     body.initiative_status?.order_preview?.[1]?.rank!==1) {
+    throw new Error("Tied player initiative was not left for player agreement: "+JSON.stringify(body));
+  }
+});
+
+Deno.test("Higher Dexterity breaks an initiative-total tie before any order confirmation", async () => {
+  const pair = await makeSigningPair();
+  const initiative = {
+    status:"ready",
+    expected_count:2,
+    received_count:2,
+    expected_member_ids:[
+      "a1000000-0000-4000-8000-000000000001",
+      "a1000000-0000-4000-8000-000000000002",
+    ],
+    missing_member_ids:[],
+    results:[
+      {
+        member_id:"a1000000-0000-4000-8000-000000000001",
+        initiative_total:12,natural:10,dex_modifier:2,dex_score:14,
+        receipt_id:"a2000000-0000-4000-8000-000000000001",
+      },
+      {
+        member_id:"a1000000-0000-4000-8000-000000000002",
+        initiative_total:12,natural:8,dex_modifier:4,dex_score:18,
+        receipt_id:"a2000000-0000-4000-8000-000000000002",
+      },
+    ],
+  };
+  const owner=await makeOwnerHandler(pair.publicJwk,{
+    active:args=>({
+      contract_version:"GM_OWNER_RESULT_V1",status:"found",
+      room_id:args.p_room_id,world_id:args.p_world_id,campaign_id:args.p_campaign_id,
+      encounter:{
+        encounter_id:ENCOUNTER_ID,status:"collecting_initiative",revision:1,
+        roster_snapshot:{
+          players:[
+            {actor_id:"a1000000-0000-4000-8000-000000000001",display_name:"Raziel"},
+            {actor_id:"a1000000-0000-4000-8000-000000000002",display_name:"Nero"},
+          ],
+          npcs:[],
+        },
+      },
+    }),
+    initiative:()=>initiative,
+  });
+  const response=await owner.handler(await makeOwnerEnvelope(pair,"query_encounter"));
+  const body=await response.json();
+  const preview=body.initiative_status?.order_preview;
+  if(response.status!==200 ||
+     body.initiative_status?.resolution_status!=="ready_for_gm_confirmation" ||
+     body.initiative_status?.tie_groups?.length!==0 ||
+     preview?.[0]?.member_id!=="a1000000-0000-4000-8000-000000000002" ||
+     preview?.[0]?.rank!==1 ||
+     preview?.[1]?.member_id!=="a1000000-0000-4000-8000-000000000001" ||
+     preview?.[1]?.rank!==2) {
+    throw new Error("Higher Dexterity did not break equal initiative totals: "+JSON.stringify(body));
+  }
+});
+
+Deno.test("Combat Owner rejects an initiative total that is not natural d20 plus Dexterity modifier", async () => {
+  const pair = await makeSigningPair();
+  const initiative = {
+    status:"ready",
+    expected_count:2,
+    received_count:2,
+    expected_member_ids:[
+      "a1000000-0000-4000-8000-000000000001",
+      "a1000000-0000-4000-8000-000000000002",
+    ],
+    missing_member_ids:[],
+    results:[
+      {
+        member_id:"a1000000-0000-4000-8000-000000000001",
+        initiative_total:19,natural:10,dex_modifier:2,dex_score:14,
+        receipt_id:"a2000000-0000-4000-8000-000000000001",
+      },
+      {
+        member_id:"a1000000-0000-4000-8000-000000000002",
+        initiative_total:12,natural:8,dex_modifier:4,dex_score:18,
+        receipt_id:"a2000000-0000-4000-8000-000000000002",
+      },
+    ],
+  };
+  const owner=await makeOwnerHandler(pair.publicJwk,{
+    active:args=>({
+      contract_version:"GM_OWNER_RESULT_V1",status:"found",
+      room_id:args.p_room_id,world_id:args.p_world_id,campaign_id:args.p_campaign_id,
+      encounter:{
+        encounter_id:ENCOUNTER_ID,status:"collecting_initiative",revision:1,
+        roster_snapshot:{
+          players:[
+            {actor_id:"a1000000-0000-4000-8000-000000000001",display_name:"Raziel"},
+            {actor_id:"a1000000-0000-4000-8000-000000000002",display_name:"Nero"},
+          ],
+          npcs:[],
+        },
+      },
+    }),
+    initiative:()=>initiative,
+  });
+  const response=await owner.handler(await makeOwnerEnvelope(pair,"query_encounter"));
+  const body=await response.json();
+  if(response.status!==200 ||
+     body.initiative_status?.status!=="rejected" ||
+     body.initiative_status?.error_code!=="INITIATIVE_RECEIPT_FIELDS_INVALID" ||
+     body.initiative_status?.order_preview) {
+    throw new Error("Invalid S-02 initiative total was accepted: "+JSON.stringify(body));
+  }
+});
+
+
+Deno.test("Player S-02 initiative cannot stand in for GM-controlled NPC initiative", async () => {
+  const pair = await makeSigningPair();
+  const initiative = {
+    status:"ready",
+    expected_count:2,
+    received_count:2,
+    expected_member_ids:[
+      "a1000000-0000-4000-8000-000000000001",
+      "a1000000-0000-4000-8000-000000000002",
+    ],
+    missing_member_ids:[],
+    results:[
+      {
+        member_id:"a1000000-0000-4000-8000-000000000001",
+        initiative_total:15,natural:13,dex_modifier:2,dex_score:14,
+        receipt_id:"a2000000-0000-4000-8000-000000000001",
+      },
+      {
+        member_id:"a1000000-0000-4000-8000-000000000002",
+        initiative_total:15,natural:13,dex_modifier:2,dex_score:14,
+        receipt_id:"a2000000-0000-4000-8000-000000000002",
+      },
+    ],
+  };
+  const owner=await makeOwnerHandler(pair.publicJwk,{
+    active:args=>({
+      contract_version:"GM_OWNER_RESULT_V1",
+      status:"found",
+      room_id:args.p_room_id,
+      world_id:args.p_world_id,
+      campaign_id:args.p_campaign_id,
+      encounter:{
+        encounter_id:ENCOUNTER_ID,
+        status:"collecting_initiative",
+        revision:1,
+        roster_snapshot:{
+          players:[
+            {actor_id:"a1000000-0000-4000-8000-000000000001",display_name:"Raziel"},
+            {actor_id:"a1000000-0000-4000-8000-000000000002",display_name:"Nero"},
+          ],
+          npcs:[
+            {actor_id:"npc:goblin-scout",display_name:"Goblin Scout",actor_type:"npc"},
+          ],
+          source:"dnd_players.id+narrative_session_state.active_scene_npc_ids",
+          source_npc_selection_updated_at:"2026-12-26T10:00:00Z",
+          source_memory_revision:42,
+        },
+      },
+    }),
+    initiative:()=>initiative,
+  });
+  const response=await owner.handler(await makeOwnerEnvelope(pair,"query_encounter"));
+  const body=await response.json();
+  const result=body.initiative_status;
+  if(response.status!==200 ||
+     result?.status!=="ready" ||
+     result?.resolution_status!=="awaiting_gm_npc_initiative" ||
+     result?.player_resolution_status!=="players_choose_order" ||
+     result?.tie_groups?.length!==1 ||
+     result?.npc_initiative_status?.status!=="awaiting_gm_initiative" ||
+     result?.npc_initiative_status?.expected_count!==1 ||
+     result?.npc_initiative_status?.pending_actor_ids?.[0]!=="npc:goblin-scout" ||
+     result?.order_preview?.length!==2) {
+    throw new Error("Player tie and GM NPC initiative states were not kept independent: "+JSON.stringify(body));
+  }
+});
+
+Deno.test("Combat Owner rejects malformed or duplicate NPC identities in persisted encounter snapshots", async () => {
+  const pair = await makeSigningPair();
+  const initiative = {
+    status:"ready",
+    expected_count:1,
+    received_count:1,
+    expected_member_ids:["a1000000-0000-4000-8000-000000000001"],
+    missing_member_ids:[],
+    results:[{
+      member_id:"a1000000-0000-4000-8000-000000000001",
+      initiative_total:12,natural:10,dex_modifier:2,dex_score:14,
+      receipt_id:"a2000000-0000-4000-8000-000000000001",
+    }],
+  };
+  const owner=await makeOwnerHandler(pair.publicJwk,{
+    active:args=>({
+      contract_version:"GM_OWNER_RESULT_V1",status:"found",
+      room_id:args.p_room_id,world_id:args.p_world_id,campaign_id:args.p_campaign_id,
+      encounter:{
+        encounter_id:ENCOUNTER_ID,status:"collecting_initiative",revision:1,
+        roster_snapshot:{
+          players:[{actor_id:"a1000000-0000-4000-8000-000000000001",display_name:"Raziel"}],
+          npcs:[
+            {actor_id:"npc:goblin-scout",display_name:"Scout"},
+            {actor_id:"npc:goblin-scout",display_name:"Duplicate"},
+          ],
+        },
+      },
+    }),
+    initiative:()=>initiative,
+  });
+  const response=await owner.handler(await makeOwnerEnvelope(pair,"query_encounter"));
+  const body=await response.json();
+  if(response.status!==200 ||
+     body.initiative_status?.status!=="rejected" ||
+     body.initiative_status?.error_code!=="ENCOUNTER_NPC_ROSTER_INVALID" ||
+     body.initiative_status?.order_preview) {
+    throw new Error("Malformed persisted NPC roster was allowed into initiative: "+JSON.stringify(body));
+  }
+});
+
+
+Deno.test("Combat Owner connects GM-approved A16.16 NPC profile, S-02 NPC d20 receipt and player receipts into one atomic initiative commit", async () => {
+  const pair = await makeSigningPair();
+  const npcId = "npc:goblin-scout";
+  const npcReceiptId = "a2000000-0000-4000-8000-000000000001";
+  const playerReceiptId = "a2000000-0000-4000-8000-000000000002";
+  let npcReadCount = 0;
+  const npcProfile = {
+    actorId:npcId,
+    name:"Goblin İzci",
+    entityKind:"monster",
+    statBlock:{
+      size:"small",
+      creatureType:"humanoid (goblinoid)",
+      armorClass:15,
+      hitPoints:{current:7,maximum:7,temporary:0},
+      hitDice:"2d6",
+      abilityScores:{str:8,dex:14,con:10,int:10,wis:8,cha:8},
+      savingThrowBonuses:{},
+      skillBonuses:{stealth:6},
+      proficiencyBonus:2,
+      speed:{walk:30},
+      senses:{darkvision:60},
+      challengeRating:"1/4",
+      passivePerception:9,
+      traits:[],
+      actions:[],
+    },
+  };
+  const initiativeState = {
+    status:"active",round:1,turn_index:0,
+    current_actor_id:npcId,
+    order:[
+      {actor_id:npcId,actor_type:"npc",display_name:"Goblin İzci",natural:17,dex_score:14,dex_modifier:2,initiative_total:19,receipt_id:npcReceiptId},
+      {actor_id:"a1000000-0000-4000-8000-000000000001",actor_type:"player",display_name:"Raziel",natural:10,dex_score:18,dex_modifier:4,initiative_total:14,receipt_id:playerReceiptId},
+    ],
+  };
+  const owner=await makeOwnerHandler(pair.publicJwk,{
+    active:args=>({
+      contract_version:"GM_OWNER_RESULT_V1",
+      status:"found",
+      room_id:args.p_room_id,
+      world_id:args.p_world_id,
+      campaign_id:args.p_campaign_id,
+      encounter:{
+        encounter_id:ENCOUNTER_ID,
+        room_id:ROOM_ID,
+        created_by:USER_ID,
+        status:"collecting_initiative",
+        revision:1,
+        roster_snapshot:{
+          players:[{actor_id:"a1000000-0000-4000-8000-000000000001",display_name:"Raziel"}],
+          npcs:[{actor_id:npcId,display_name:"Goblin İzci",actor_type:"npc"}],
+        },
+      },
+    }),
+    initiative:()=>({
+      status:"ready",expected_count:1,received_count:1,
+      expected_member_ids:["a1000000-0000-4000-8000-000000000001"],
+      missing_member_ids:[],
+      results:[{
+        member_id:"a1000000-0000-4000-8000-000000000001",
+        initiative_total:14,natural:10,dex_score:18,dex_modifier:4,
+        receipt_id:playerReceiptId,
+      }],
+    }),
+    npcRead:()=> {
+      npcReadCount+=1;
+      return npcReadCount===1
+        ? {status:"pending",expected_count:1,received_count:0,
+            missing_actor_ids:[npcId],results:[]}
+        : {status:"ready",expected_count:1,received_count:1,
+            missing_actor_ids:[],results:[{
+              actor_id:npcId,receipt_id:npcReceiptId,
+              dex_score:14,dex_modifier:2,natural:17,initiative_total:19,
+            }]};
+    },
+    profileRevision:args=>({status:"ready",actor_id:args.p_actor_id,next_revision:1}),
+    profileSave:args=>{
+      const profile=args.p_profile as Record<string,unknown>;
+      const approval=profile.approval as Record<string,unknown>;
+      const statBlock=profile.statBlock as Record<string,unknown>;
+      const scores=statBlock.abilityScores as Record<string,unknown>;
+      return {
+        status:approval.approvedBy===USER_ID &&
+          approval.status==="approved" && scores.dex===14 ? "committed" : "rejected",
+      };
+    },
+    npcRoll:args=>({
+      status:args.p_actor_id===npcId && args.p_profile_revision===1 &&
+        args.p_encounter_revision===1 ? "ready" : "rejected",
+    }),
+    initiativeCommit:args=>{
+      const order=Array.isArray(args.p_order)
+        ? args.p_order as Array<Record<string,unknown>>
+        : [];
+      return {
+        status:order.length===2 &&
+          order[0]?.actor_id===npcId &&
+          order[0]?.initiative_total===19
+            ? "committed" : "rejected",
+        result_id:RESULT_ID,
+        resulting_revision:2,
+        initiative_state:initiativeState,
+        receipt:{initiative_state:initiativeState},
+      };
+    },
+  });
+  const runtime=createRuntimeHandler({
+    env:runtimeEnv(pair.privateJwk),
+    now:()=>NOW,
+    randomUUID:()=>"b0000000-0000-4000-8000-000000000001",
+    fetch:async(input,init)=>{
+      const url=String(input);
+      if(url.endsWith("/auth/v1/user")) {
+        return json({id:USER_ID,is_anonymous:false});
+      }
+      if(url.endsWith("/rest/v1/rpc/dnd_get_gm_player_roster_v1")) {
+        return json({
+          room_id:ROOM_ID,
+          players:[{id:"a1000000-0000-4000-8000-000000000001",display_name:"Raziel"}],
+        });
+      }
+      if(url.endsWith("/rest/v1/rpc/gm_v5_get_room_scope_v1")) {
+        return json({room_id:ROOM_ID,world_id:WORLD_ID,campaign_id:CAMPAIGN_ID});
+      }
+      if(url.endsWith("/rest/v1/rpc/gm_v5_get_runtime_verification_key_v1")) {
+        return json({
+          status:"active",key_id:"runtime-key-01",algorithm:"ES256",
+          public_jwk:pair.publicJwk,not_before_ms:NOW-60_000,not_after_ms:null,
+        });
+      }
+      if(url.endsWith("/functions/v1/gm-v5-combat-owner")) {
+        return await owner.handler(new Request(url,{
+          method:init?.method,
+          headers:init?.headers,
+          body:init?.body,
+        }));
+      }
+      throw new Error("Unexpected Runtime initiative dependency: "+url);
+    },
+  });
+  const response=await runtime(new Request("https://edge.example/functions/v1/gm-v5-runtime",{
+    method:"POST",
+    headers:{
+      Origin:"https://game.example",
+      Authorization:"Bearer permanent-user-token",
+      "Content-Type":"application/json",
+    },
+    body:JSON.stringify({
+      protocol:"GM_GAME_COMMAND_V1",
+      action:"resolve_initiative",
+      request_id:REQUEST_ID,
+      operation_id:OPERATION_ID,
+      idempotency_key:"initiative:"+ROOM_ID+":"+OPERATION_ID,
+      payload:{npc_profiles:[npcProfile]},
+      room_auth:{room_code:"ROOM01",gm_key:"g".repeat(32)},
+    }),
+  }));
+  const body=await response.json();
+  if(response.status!==200 || body.status!=="committed" ||
+     body.initiative_status?.resolution_status!=="active" ||
+     body.initiative_status?.initiative_state?.order?.length!==2) {
+    throw new Error("GM initiative did not reach atomic combined commit: "+JSON.stringify(body));
+  }
+  const names=owner.calls.map(call=>call.name);
+  for(const expected of [
+    "npc_profile_revision","npc_profile_save","s02_npc_roll",
+    "s02_npc_initiative_receipts","s02_initiative_receipts","initiative_commit",
+  ]) {
+    if(!names.includes(expected)) throw new Error("Missing initiative integration dependency: "+expected+" / "+names.join(","));
+  }
+  const committed=owner.calls.find(call=>call.name==="initiative_commit");
+  if((committed?.args.p_order as Array<Record<string,unknown>>)?.length!==2) {
+    throw new Error("Combat Owner did not pass the complete verified player/NPC roster to atomic commit");
+  }
+});
+
+
+Deno.test("Anonymous S-02 player sends a signed narrative turn through Runtime without receiving GM credentials", async () => {
+  const pair = await makeSigningPair();
+  const memberId = "a1000000-0000-4000-8000-000000000001";
+  const userMessage = "  Raziel, tüccarın bakır jetonunu soruyor.  ";
+  const stableMessage = userMessage.trim();
+  const commandRequestId = "61000000-0000-4000-8000-000000000001";
+  const operationId = "62000000-0000-4000-8000-000000000001";
+  const playerToken = "anonymous-player-access-token";
+  const calls: Array<{ url: string; init: RequestInit; body: Record<string, unknown> | null }> = [];
+  let orchestratorCalls = 0;
+
+  const envBase = runtimeEnv(pair.privateJwk);
+  const env = (name: string) => name === "GM_V5_NARRATIVE_BRIDGE_ENABLED"
+    ? "true"
+    : envBase(name);
+
+  const runtime = createRuntimeHandler({
+    env,
+    now: () => NOW,
+    randomUUID: () => "63000000-0000-4000-8000-000000000001",
+    fetch: async (input, init) => {
+      const url = String(input);
+      const body = init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : null;
+      calls.push({ url, init: init ?? {}, body });
+
+      if (url.endsWith("/auth/v1/user")) {
+        if (init?.headers && (init.headers as Record<string, string>).Authorization !== "Bearer " + playerToken) {
+          throw new Error("Runtime did not use the player's own Supabase session");
+        }
+        return json({ id: USER_ID, is_anonymous: true });
+      }
+      if (url.endsWith("/rest/v1/rpc/s02_get_runtime_membership_v1")) {
+        if ((init?.headers as Record<string, string>)?.Authorization !== "Bearer " + playerToken ||
+            (body?.p_code !== "ROOM01")) {
+          return json({ status: "not_a_room_member" }, 403);
+        }
+        return json({
+          room_id: ROOM_ID,
+          room_code: "ROOM01",
+          member_id: memberId,
+          role: "player",
+        });
+      }
+      if (url.endsWith("/rest/v1/rpc/gm_v5_get_runtime_verification_key_v1")) {
+        return json({
+          status: "active",
+          key_id: "runtime-key-01",
+          algorithm: "ES256",
+          public_jwk: pair.publicJwk,
+          not_before_ms: NOW - 60_000,
+          not_after_ms: null,
+        });
+      }
+      if (url.endsWith("/functions/v1/gm-orchestrator")) {
+        orchestratorCalls += 1;
+        const headers = init?.headers as Record<string, string>;
+        if (headers.Authorization !== "Bearer " + serviceRoleToken) {
+          throw new Error("Runtime did not call the Orchestrator with the server role");
+        }
+        if (body?.protocol !== "GM_NARRATIVE_BRIDGE_V1" ||
+            body?.user_id !== USER_ID ||
+            body?.member_id !== memberId ||
+            body?.user_message !== stableMessage ||
+            body?.operation_id !== operationId ||
+            body?.request_id !== commandRequestId ||
+            "gm_key" in body ||
+            JSON.stringify(body).includes("fixture-gm-key")) {
+          throw new Error("Runtime narrative bridge body included invalid or privileged fields");
+        }
+
+        const identity = {
+          request_id: commandRequestId,
+          operation_id: operationId,
+          room_code: "ROOM01",
+          room_id: ROOM_ID,
+          user_id: USER_ID,
+          member_id: memberId,
+          user_message: stableMessage,
+          npc_ids: ["npc:deneme-tuccari"],
+        };
+        const scopeDigest = await narrativeBridgeScopeDigest(identity);
+        const requestDigest = await narrativeBridgeRequestDigest(identity);
+        const claims = await verifyRuntimeAttestation(
+          body.attestation as Awaited<ReturnType<typeof signRuntimeAttestation>>,
+          [{
+            keyId: "runtime-key-01",
+            algorithm: "ES256",
+            status: "active",
+            publicJwk: pair.publicJwk,
+            notBeforeMs: NOW - 60_000,
+            notAfterMs: null,
+          }],
+          narrativeBridgeExpectation(identity, scopeDigest, requestDigest, "narrative.turn"),
+          { nowMs: NOW },
+        );
+        if (claims.iss !== "gm-v5-runtime" ||
+            claims.sub !== "user:" + USER_ID ||
+            claims.actor_id !== "player:" + memberId ||
+            claims.aud !== NARRATIVE_BRIDGE_AUDIENCE ||
+            claims.command_type !== NARRATIVE_BRIDGE_COMMAND_TYPE ||
+            claims.policy_version !== NARRATIVE_BRIDGE_POLICY_VERSION ||
+            JSON.stringify(claims.capabilities) !== JSON.stringify([...NARRATIVE_BRIDGE_CAPABILITIES])) {
+          throw new Error("Runtime narrative attestation claims did not preserve the S-02 player scope");
+        }
+        return json({
+          protocol: "GM_ORCHESTRATOR_V1",
+          ok: true,
+          request_id: commandRequestId,
+          text: "Tüccar bakır jetonu görünce bir an susar.",
+          write_result: {
+            ok: true,
+            mechanical_status: "applied",
+            narrative_status: "applied",
+            request_id: commandRequestId,
+          },
+          context: { scene: "Külkapanı Hanı" },
+          usage: { input_tokens: 100, output_tokens: 30, thought_tokens: 0, total_tokens: 130 },
+          provider_state: "stateless",
+        });
+      }
+      throw new Error("Unexpected Runtime narrative bridge dependency: " + url);
+    },
+  });
+
+  const response = await runtime(new Request("https://edge.example/functions/v1/gm-v5-runtime", {
+    method: "POST",
+    headers: {
+      Origin: "https://game.example",
+      Authorization: "Bearer " + playerToken,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      protocol: "GM_GAME_COMMAND_V1",
+      action: "narrative.turn",
+      request_id: commandRequestId,
+      operation_id: operationId,
+      idempotency_key: "narrative:ROOM01:" + operationId,
+      command_type: "narrative.turn",
+      room_auth: { room_code: "room01" },
+      payload: { user_message: userMessage, npc_ids: ["npc:deneme-tuccari"] },
+    }),
+  }));
+  const result = await response.json();
+  if (response.status !== 200 || result.status !== "committed" ||
+      result.protocol !== "GM_GAME_RESULT_V1" ||
+      result.narrative !== "Tüccar bakır jetonu görünce bir an susar." ||
+      result.member_id !== memberId ||
+      orchestratorCalls !== 1) {
+    throw new Error("Anonymous S-02 narrative turn did not commit through Runtime: " + JSON.stringify(result));
+  }
+  const membershipCall = calls.find((call) => call.url.endsWith("/s02_get_runtime_membership_v1"));
+  if (!membershipCall ||
+      (membershipCall.init.headers as Record<string, string>).Authorization !== "Bearer " + playerToken) {
+    throw new Error("S-02 membership was not checked with the player's own JWT");
+  }
+});
+
+Deno.test("An anonymous S-02 player without a room binding cannot invoke the Orchestrator", async () => {
+  const pair = await makeSigningPair();
+  const envBase = runtimeEnv(pair.privateJwk);
+  const env = (name: string) => name === "GM_V5_NARRATIVE_BRIDGE_ENABLED" ? "true" : envBase(name);
+  let orchestratorCalls = 0;
+  const runtime = createRuntimeHandler({
+    env,
+    now: () => NOW,
+    fetch: async (input) => {
+      const url = String(input);
+      if (url.endsWith("/auth/v1/user")) return json({ id: USER_ID, is_anonymous: true });
+      if (url.endsWith("/rest/v1/rpc/s02_get_runtime_membership_v1")) {
+        return json({ status: "not_a_room_member" }, 403);
+      }
+      if (url.endsWith("/functions/v1/gm-orchestrator")) {
+        orchestratorCalls += 1;
+        return json({ protocol: "GM_ORCHESTRATOR_V1", ok: true }, 200);
+      }
+      throw new Error("Unexpected Runtime dependency: " + url);
+    },
+  });
+  const response = await runtime(new Request("https://edge.example/functions/v1/gm-v5-runtime", {
+    method: "POST",
+    headers: {
+      Origin: "https://game.example",
+      Authorization: "Bearer player-without-binding",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      protocol: "GM_GAME_COMMAND_V1",
+      action: "narrative.turn",
+      request_id: "64000000-0000-4000-8000-000000000001",
+      operation_id: "65000000-0000-4000-8000-000000000001",
+      idempotency_key: "narrative:ROOM01:65000000-0000-4000-8000-000000000001",
+      command_type: "narrative.turn",
+      room_auth: { room_code: "ROOM01" },
+      payload: { user_message: "Merhaba" },
+    }),
+  }));
+  const body = await response.json();
+  if (response.status < 400 || orchestratorCalls !== 0 ||
+      body.protocol !== "GM_GAME_RESULT_V1") {
+    throw new Error("Unbound anonymous user reached GM Orchestrator: " + JSON.stringify(body));
+  }
+});
+
+
+Deno.test("actual Runtime + Orchestrator + Gemini + V4/NE narrative integration commits one operation-scoped receipt", async () => {
+  const pair = await makeSigningPair();
+  const memberId = "a2000000-0000-4000-8000-000000000001";
+  const secondMemberId = "a2000000-0000-4000-8000-000000000002";
+  const commandRequestId = "a3000000-0000-4000-8000-000000000001";
+  const operationId = "a4000000-0000-4000-8000-000000000001";
+  const chatMessage = "Raziel tüccarın bakır jetonunu soruyor.";
+  const committedNarrative = "Tüccar bakır jetonu avucunda çevirir. Hanın gürültüsü bir anlığına uzaklaşır.";
+  const playerToken = "anonymous-player-access-token-for-full-integration";
+  const gmKey = "server-only-room-gm-key-never-for-player-or-model";
+  const roomContext = {
+    status: "ok",
+    room_id: ROOM_ID,
+    room_code: "ROOM01",
+    user_id: USER_ID,
+    member_id: memberId,
+    gm_key: gmKey,
+    turn_no: 7,
+  };
+  const publicMemory = {
+    version: 1,
+    revision: 3,
+    last_checkpoint_turn: 0,
+    last_checkpoint_revision: 0,
+    checkpoint: null,
+    campaign: "Razielin İntikamı",
+    scene: "Külkapanı Hanı",
+    game_time_seconds: 0,
+    combat_clock_round: 0,
+    npcs: [],
+    quests: [],
+    clues: [],
+    decisions: [],
+    open_threads: [],
+    character_facts: [],
+    combat: null,
+  };
+  const v4Submission = {
+    narrative: committedNarrative,
+    memory_patch: {
+      set: { scene: "Külkapanı Hanı — tüccar bakır jetonu inceliyor." },
+      upsert: { npcs: [], quests: [], clues: [], decisions: [], open_threads: [] },
+      remove: { npcs: [], quests: [], clues: [], decisions: [], open_threads: [] },
+    },
+    atlas_updates: [],
+    journal_updates: [],
+  };
+  const interactionReplies: Record<string, unknown>[] = [
+    {
+      status: "requires_action",
+      steps: [
+        { type: "thought", signature: "OPAQUE_GEMINI_STEP_SIGNATURE" },
+        {
+          type: "function_call",
+          id: "call-v4-write-01",
+          name: "submit_gm_update_v4",
+          arguments: v4Submission,
+          status: "waiting",
+        },
+      ],
+      usage: { total_input_tokens: 240, total_output_tokens: 80, total_thought_tokens: 16, total_tokens: 336 },
+    },
+    {
+      status: "completed",
+      steps: [{
+        type: "model_output",
+        status: "done",
+        content: [{ type: "text", text: "Sahne kaydedildi; anlatı sonucu V4 makbuzundan alınmalıdır." }],
+      }],
+      usage: { total_input_tokens: 300, total_output_tokens: 48, total_thought_tokens: 8, total_tokens: 356 },
+    },
+  ];
+  const interactionRequests: Record<string, unknown>[] = [];
+  const orchestratorCalls: Array<{ url: string; authorization: string; body: Record<string, unknown> }> = [];
+  const rpcCalls: Array<{ name: string; args: Record<string, unknown>; authorization: string }> = [];
+  let v4ApplyCount = 0;
+  let shadowCount = 0;
+
+  const orchestratorEnvValues: Record<string, string> = {
+    SUPABASE_URL: "https://project.example.supabase.co",
+    SUPABASE_ANON_KEY: "public-test-key",
+    SUPABASE_SERVICE_ROLE_KEY: serviceRoleToken,
+    GEMINI_API_KEY: "TEST_GEMINI_SECRET",
+    GEMINI_MODEL: "gemini-3.1-flash-lite",
+    GM_V4_WRITE_ENABLED: "true",
+    GM_V5_NARRATIVE_BRIDGE_ENABLED: "true",
+    GM_CONTEXT_ALLOWED_ORIGINS: "https://game.example",
+  };
+  const orchestrator = createOrchestratorHandler({
+    env: (name) => orchestratorEnvValues[name],
+    now: () => NOW,
+    uuid: () => "a5000000-0000-4000-8000-000000000001",
+    timeoutMs: 5_000,
+    fetch: async (input, init = {}) => {
+      const url = String(input);
+      const headers = new Headers(init.headers);
+      const authorization = headers.get("authorization") ?? "";
+      const rawBody = typeof init.body === "string" ? init.body : "";
+      const body = rawBody ? JSON.parse(rawBody) as Record<string, unknown> : {};
+      if (url.endsWith("/functions/v1/gm-context")) {
+        if (authorization !== "Bearer " + serviceRoleToken) {
+          throw new Error("Orchestrator did not use its server credential for GM Context");
+        }
+        if (body.protocol !== "GM_CONTEXT_RUNTIME_V1" ||
+            body.user_id !== USER_ID ||
+            body.member_id !== memberId ||
+            body.operation_id !== operationId ||
+            body.room_code !== "ROOM01" ||
+            "gm_key" in body ||
+            JSON.stringify(body).includes(gmKey)) {
+          throw new Error("Orchestrator sent an invalid or privileged Runtime Context envelope");
+        }
+        return json({
+          protocol: "GM_CONTEXT_V1",
+          bundle: {
+            active_state: { scene: "Külkapanı Hanı", campaign: "Razielin İntikamı" },
+          },
+          manifest: { included: ["scene", "campaign"], excluded: ["private_npc_agendas"] },
+          warnings: [],
+          tool_execution: [],
+          metrics: { duration_ms: 4 },
+        });
+      }
+      if (url.includes("/rest/v1/rpc/")) {
+        const name = url.split("/rest/v1/rpc/")[1];
+        rpcCalls.push({ name, args: body, authorization });
+        if (name === "s02_get_runtime_room_context_v1") {
+          if (authorization !== "Bearer " + serviceRoleToken ||
+              body.p_code !== "ROOM01" || body.p_user_id !== USER_ID) {
+            throw new Error("Orchestrator requested a room context outside the Runtime identity");
+          }
+          return json(roomContext);
+        }
+        if (name === "gm_v5_get_runtime_verification_key_v1") {
+          return json({
+            status: "active",
+            key_id: "runtime-key-01",
+            algorithm: "ES256",
+            public_jwk: pair.publicJwk,
+            not_before_ms: NOW - 60_000,
+            not_after_ms: null,
+          });
+        }
+        if (name === "dnd_get_gm_update_v4_receipt_status_v1") {
+          return json({ found: false });
+        }
+        if (name === "dnd_get_gm_player_roster_v1") {
+          return json({
+            room_id: ROOM_ID,
+            players: [
+              { id: memberId, display_name: "Raziel" },
+              { id: secondMemberId, display_name: "Nero" },
+            ],
+          });
+        }
+        if (name === "dnd_get_gm_memory_v1") {
+          return json({
+            room_id: ROOM_ID,
+            turn_no: 7,
+            memory_revision: 3,
+            gm_memory: publicMemory,
+          });
+        }
+        if (name === "dnd_get_narrative_context_read_v1") {
+          return json({ session: { active_hooks: [] } });
+        }
+        if (name === "dnd_get_gm_narrative_batch_v4") {
+          return json({
+            batch_kind: "narrative",
+            batch_id: "a6000000-0000-4000-8000-000000000001",
+            through_seq: 0,
+          });
+        }
+        if (name === "dnd_record_memory_shadow_v1") {
+          shadowCount += 1;
+          if (body.p_request_id !== operationId) {
+            throw new Error("Memory shadow did not use the V5 operation id");
+          }
+          return json({
+            saved: true,
+            status: "previewed",
+            run_id: "a7000000-0000-4000-8000-000000000001",
+          });
+        }
+        if (name === "dnd_apply_gm_update_v4") {
+          v4ApplyCount += 1;
+          const update = body.p_update as Record<string, unknown>;
+          if (body.p_gm_key !== gmKey ||
+              update.request_id !== operationId ||
+              update.inventory_mode !== "narrative_only" ||
+              update.turn !== 7 ||
+              update.base_revision !== 3 ||
+              JSON.stringify(update.inventory_ops) !== "[]" ||
+              JSON.stringify(update.currency_ops) !== "[]" ||
+              JSON.stringify(update.engine_events) !== JSON.stringify({ combat: [], map: [] })) {
+            throw new Error("V4 write payload lost its operation id or narrative-only write boundary");
+          }
+          return json({
+            ok: true,
+            mechanical_status: "applied",
+            narrative_status: "applied",
+            narrative_code: null,
+            mechanical_digest: "0123456789abcdef0123456789abcdef",
+            narrative_digest: "abcdef0123456789abcdef0123456789",
+          });
+        }
+        throw new Error("Unexpected Orchestrator RPC dependency: " + name);
+      }
+      if (url.includes("generativelanguage.googleapis.com/v1beta/interactions")) {
+        if (headers.get("x-goog-api-key") !== "TEST_GEMINI_SECRET") {
+          throw new Error("Gemini API credential was not attached to the provider request");
+        }
+        const payload = JSON.parse(rawBody) as Record<string, unknown>;
+        interactionRequests.push(payload);
+        if (payload.model !== "gemini-3.1-flash-lite" || payload.store !== false) {
+          throw new Error("Gemini request was not stateless or did not use the configured model");
+        }
+        const serialized = JSON.stringify(payload);
+        for (const secret of [serviceRoleToken, gmKey, playerToken, "TEST_GEMINI_SECRET"]) {
+          if (serialized.includes(secret)) {
+            throw new Error("A server credential was included in Gemini model input");
+          }
+        }
+        const next = interactionReplies.shift();
+        if (!next) throw new Error("Unexpected additional Gemini Interaction request");
+        return json(next);
+      }
+      throw new Error("Unexpected Orchestrator fetch target: " + url);
+    },
+  });
+
+  const runtimeEnvBase = runtimeEnv(pair.privateJwk);
+  const runtimeBridgeEnv = (name: string) => name === "GM_V5_NARRATIVE_BRIDGE_ENABLED"
+    ? "true"
+    : runtimeEnvBase(name);
+  const runtime = createRuntimeHandler({
+    env: runtimeBridgeEnv,
+    now: () => NOW,
+    randomUUID: () => "a8000000-0000-4000-8000-000000000001",
+    fetch: async (input, init = {}) => {
+      const url = String(input);
+      const headers = new Headers(init.headers);
+      if (url.endsWith("/auth/v1/user")) {
+        if (headers.get("authorization") !== "Bearer " + playerToken) {
+          throw new Error("Runtime authentication did not use the player's session JWT");
+        }
+        return json({ id: USER_ID, is_anonymous: true });
+      }
+      if (url.endsWith("/rest/v1/rpc/s02_get_runtime_membership_v1")) {
+        if (headers.get("authorization") !== "Bearer " + playerToken) {
+          throw new Error("Runtime membership lookup did not use the player's session JWT");
+        }
+        const requestBody = typeof init.body === "string" ? JSON.parse(init.body) : {};
+        if (requestBody.p_code !== "ROOM01") return json({ status: "not_a_room_member" }, 403);
+        return json({
+          room_id: ROOM_ID,
+          room_code: "ROOM01",
+          member_id: memberId,
+          role: "player",
+        });
+      }
+      if (url.endsWith("/rest/v1/rpc/gm_v5_get_runtime_verification_key_v1")) {
+        return json({
+          status: "active",
+          key_id: "runtime-key-01",
+          algorithm: "ES256",
+          public_jwk: pair.publicJwk,
+          not_before_ms: NOW - 60_000,
+          not_after_ms: null,
+        });
+      }
+      if (url.endsWith("/functions/v1/gm-orchestrator")) {
+        const authorization = headers.get("authorization") ?? "";
+        if (authorization !== "Bearer " + serviceRoleToken) {
+          throw new Error("Runtime did not authenticate the internal Orchestrator call with service role");
+        }
+        const rawBody = typeof init.body === "string" ? init.body : "";
+        const bridgeBody = JSON.parse(rawBody) as Record<string, unknown>;
+        orchestratorCalls.push({ url, authorization, body: bridgeBody });
+        const orchestratorResponse = await orchestrator(new Request(url, {
+          method: "POST",
+          headers: init.headers,
+          body: rawBody,
+        }));
+        return orchestratorResponse;
+      }
+      throw new Error("Unexpected Runtime fetch target: " + url);
+    },
+  });
+
+  const response = await runtime(new Request("https://edge.example/functions/v1/gm-v5-runtime", {
+    method: "POST",
+    headers: {
+      Origin: "https://game.example",
+      Authorization: "Bearer " + playerToken,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      protocol: "GM_GAME_COMMAND_V1",
+      action: "narrative.turn",
+      request_id: commandRequestId,
+      operation_id: operationId,
+      idempotency_key: "narrative:ROOM01:" + operationId,
+      command_type: "narrative.turn",
+      room_auth: { room_code: "ROOM01" },
+      payload: { user_message: chatMessage, npc_ids: [] },
+    }),
+  }));
+  const result = await response.json();
+  if (response.status !== 200 ||
+      result.protocol !== "GM_GAME_RESULT_V1" ||
+      result.status !== "committed" ||
+      result.operation_id !== operationId ||
+      result.request_id !== commandRequestId ||
+      result.member_id !== memberId ||
+      result.narrative !== committedNarrative ||
+      result.write_result?.ok !== true ||
+      result.write_result?.mechanical_status !== "applied" ||
+      result.write_result?.narrative_status !== "applied" ||
+      result.write_result?.request_id !== operationId) {
+    throw new Error("Full Runtime → Orchestrator → Gemini → V4/NE narrative chain did not commit: " + JSON.stringify(result));
+  }
+
+  if (orchestratorCalls.length !== 1 ||
+      orchestratorCalls[0].body.protocol !== "GM_NARRATIVE_BRIDGE_V1" ||
+      orchestratorCalls[0].body.request_id !== commandRequestId ||
+      orchestratorCalls[0].body.operation_id !== operationId ||
+      "gm_key" in orchestratorCalls[0].body ||
+      JSON.stringify(orchestratorCalls[0].body).includes(gmKey)) {
+    throw new Error("Runtime-to-Orchestrator bridge did not preserve the signed player scope");
+  }
+  if (interactionRequests.length !== 2 ||
+      interactionReplies.length !== 0 ||
+      v4ApplyCount !== 1 ||
+      shadowCount !== 1) {
+    throw new Error("Expected exactly two Gemini rounds, one memory shadow and one V4/NE commit");
+  }
+
+  const receiptLookups = rpcCalls.filter((call) => call.name === "dnd_get_gm_update_v4_receipt_status_v1");
+  const shadowWrite = rpcCalls.find((call) => call.name === "dnd_record_memory_shadow_v1");
+  const v4Write = rpcCalls.find((call) => call.name === "dnd_apply_gm_update_v4");
+  if (receiptLookups.length !== 2 ||
+      receiptLookups.some((call) => call.args.p_request_id !== operationId) ||
+      !shadowWrite || shadowWrite.args.p_request_id !== operationId ||
+      !v4Write || (v4Write.args.p_update as Record<string, unknown>).request_id !== operationId) {
+    throw new Error("V4 receipt lookup, shadow and apply did not share the same operation id");
+  }
+
+  const contextCall = rpcCalls.find((call) => call.name === "s02_get_runtime_room_context_v1");
+  if (!contextCall || contextCall.authorization !== "Bearer " + serviceRoleToken ||
+      contextCall.args.p_user_id !== USER_ID || contextCall.args.p_code !== "ROOM01") {
+    throw new Error("Orchestrator did not rebind the Runtime attestation to the S-02 user and room");
+  }
+  console.log("PASS: player JWT → S-02 membership → Runtime signature → actual Orchestrator → Gemini tool call → V4/NE write, all sharing one operation id.");
+});
+
+
+function makeGmNarrativeCommand(input: {
+  requestId: string;
+  operationId: string;
+  gmKey?: string;
+  userMessage?: string;
+}) {
+  return {
+    protocol: "GM_GAME_COMMAND_V1",
+    action: "narrative.gm_turn",
+    request_id: input.requestId,
+    operation_id: input.operationId,
+    idempotency_key: "narrative-gm:ROOM01:" + input.operationId,
+    command_type: "narrative.gm_turn",
+    room_auth: {
+      room_code: "room01",
+      gm_key: input.gmKey ?? "server-only-room-gm-key-for-runtime-test",
+    },
+    payload: {
+      user_message: input.userMessage ?? "Oyuncular handaki tüccarla konuştu.",
+      npc_ids: ["npc:deneme-tuccari"],
+    },
+  };
+}
+
+function makeGmNarrativeRequest(command: ReturnType<typeof makeGmNarrativeCommand>, token: string) {
+  return new Request("https://edge.example/functions/v1/gm-v5-runtime", {
+    method: "POST",
+    headers: {
+      Origin: "https://game.example",
+      Authorization: "Bearer " + token,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(command),
+  });
+}
+
+Deno.test("Authenticated automatic GM turn is roster-authorized and routed through V5 Runtime", async () => {
+  const requestId = "b1000000-0000-4000-8000-000000000001";
+  const operationId = requestId;
+  const gmToken = "permanent-gm-access-token";
+  const gmKey = "server-only-room-gm-key-for-runtime-test";
+  const expectedNarrative = "Tüccar bakır jetonu sessizce tezgâha bırakır.";
+  const rpcCalls: Array<{ name: string; args: Record<string, unknown>; authorization: string }> = [];
+  const orchestratorCalls: Array<{ authorization: string; body: Record<string, unknown> }> = [];
+  const runtime = createRuntimeHandler({
+    env: runtimeEnv({} as JsonWebKey),
+    now: () => NOW,
+    fetch: async (input, init = {}) => {
+      const url = String(input);
+      const headers = new Headers(init.headers);
+      const authorization = headers.get("authorization") ?? "";
+      const rawBody = typeof init.body === "string" ? init.body : "";
+      const body = rawBody ? JSON.parse(rawBody) as Record<string, unknown> : {};
+      if (url.endsWith("/auth/v1/user")) {
+        if (authorization !== "Bearer " + gmToken) throw new Error("GM session JWT was not forwarded to Auth");
+        return json({ id: USER_ID, is_anonymous: false });
+      }
+      if (url.endsWith("/rest/v1/rpc/dnd_get_gm_player_roster_v1")) {
+        if (authorization !== "Bearer " + gmToken ||
+            body.p_room_code !== "ROOM01" || body.p_gm_key !== gmKey) {
+          throw new Error("GM roster authorization did not bind the submitted room and GM key");
+        }
+        rpcCalls.push({ name: "dnd_get_gm_player_roster_v1", args: body, authorization });
+        return json({
+          room_id: ROOM_ID,
+          players: [
+            { id: "a2000000-0000-4000-8000-000000000001", display_name: "Raziel" },
+            { id: "a2000000-0000-4000-8000-000000000002", display_name: "Nero" },
+          ],
+        });
+      }
+      if (url.endsWith("/functions/v1/gm-orchestrator")) {
+        if (authorization !== "Bearer " + gmToken) {
+          throw new Error("Runtime changed the authenticated GM identity before Orchestrator");
+        }
+        orchestratorCalls.push({ authorization, body });
+        return json({
+          protocol: "GM_ORCHESTRATOR_V1",
+          ok: true,
+          request_id: requestId,
+          text: expectedNarrative,
+          write_result: {
+            ok: true,
+            mechanical_status: "applied",
+            narrative_status: "applied",
+            request_id: operationId,
+            memory_revision: 8,
+          },
+          context: { scene: "Külkapanı Hanı" },
+          provider_state: "stateless",
+        });
+      }
+      throw new Error("Unexpected Runtime dependency: " + url);
+    },
+  });
+
+  const response = await runtime(makeGmNarrativeRequest(
+    makeGmNarrativeCommand({ requestId, operationId, gmKey }),
+    gmToken,
+  ));
+  const result = await response.json();
+
+  if (response.status !== 200 ||
+      result.protocol !== "GM_GAME_RESULT_V1" ||
+      result.status !== "committed" ||
+      result.operation_id !== operationId ||
+      result.request_id !== requestId ||
+      result.narrative !== expectedNarrative ||
+      result.write_result?.ok !== true ||
+      result.write_result?.request_id !== operationId ||
+      rpcCalls.length !== 1 ||
+      orchestratorCalls.length !== 1) {
+    throw new Error("Automatic GM narrative turn did not commit through V5 Runtime: " + JSON.stringify(result));
+  }
+
+  const orchestratorBody = orchestratorCalls[0].body;
+  if (orchestratorBody.protocol !== "GM_ORCHESTRATOR_V1" ||
+      orchestratorBody.schema_version !== 1 ||
+      orchestratorBody.request_id !== operationId ||
+      orchestratorBody.room_code !== "ROOM01" ||
+      orchestratorBody.gm_key !== gmKey ||
+      orchestratorBody.user_message !== "Oyuncular handaki tüccarla konuştu." ||
+      JSON.stringify(orchestratorBody.npc_ids) !== JSON.stringify(["npc:deneme-tuccari"]) ||
+      orchestratorBody.budget_chars !== 8_500) {
+    throw new Error("V5 Runtime did not preserve the GM narrative command for Orchestrator");
+  }
+
+  if (rpcCalls[0].authorization !== "Bearer " + gmToken ||
+      orchestratorCalls[0].authorization !== "Bearer " + gmToken) {
+    throw new Error("The GM session identity changed during the Runtime-to-Orchestrator route");
+  }
+});
+
+Deno.test("Automatic GM narrative turn rejects anonymous sessions before roster or Orchestrator access", async () => {
+  let rosterCalls = 0;
+  let orchestratorCalls = 0;
+  const runtime = createRuntimeHandler({
+    env: runtimeEnv({} as JsonWebKey),
+    fetch: async (input) => {
+      const url = String(input);
+      if (url.endsWith("/auth/v1/user")) return json({ id: USER_ID, is_anonymous: true });
+      if (url.endsWith("/rest/v1/rpc/dnd_get_gm_player_roster_v1")) rosterCalls += 1;
+      if (url.endsWith("/functions/v1/gm-orchestrator")) orchestratorCalls += 1;
+      throw new Error("Anonymous GM request reached a protected dependency: " + url);
+    },
+  });
+  const response = await runtime(makeGmNarrativeRequest(
+    makeGmNarrativeCommand({
+      requestId: "b2000000-0000-4000-8000-000000000001",
+      operationId: "b2000000-0000-4000-8000-000000000001",
+    }),
+    "anonymous-gm-token",
+  ));
+  const body = await response.json();
+  if (response.status !== 403 || body.error_code !== "ANONYMOUS_USER_BLOCKED" ||
+      rosterCalls !== 0 || orchestratorCalls !== 0) {
+    throw new Error("Anonymous session was not rejected before GM narrative access: " + JSON.stringify(body));
+  }
+});
+
+Deno.test("Automatic GM narrative turn rejects a room/GM key that cannot produce a verified roster", async () => {
+  const gmToken = "permanent-gm-access-token";
+  let orchestratorCalls = 0;
+  const runtime = createRuntimeHandler({
+    env: runtimeEnv({} as JsonWebKey),
+    fetch: async (input, init = {}) => {
+      const url = String(input);
+      if (url.endsWith("/auth/v1/user")) return json({ id: USER_ID, is_anonymous: false });
+      if (url.endsWith("/rest/v1/rpc/dnd_get_gm_player_roster_v1")) {
+        const headers = new Headers(init.headers);
+        const args = JSON.parse(String(init.body)) as Record<string, unknown>;
+        if (headers.get("authorization") !== "Bearer " + gmToken ||
+            args.p_room_code !== "ROOM01" ||
+            args.p_gm_key !== "invalid-gm-key-from-client") {
+          throw new Error("Runtime did not ask the room-scoped roster RPC to verify GM access");
+        }
+        return json({ room_id: ROOM_ID, players: [] });
+      }
+      if (url.endsWith("/functions/v1/gm-orchestrator")) orchestratorCalls += 1;
+      throw new Error("Unexpected invalid-GM-key dependency: " + url);
+    },
+  });
+  const response = await runtime(makeGmNarrativeRequest(
+    makeGmNarrativeCommand({
+      requestId: "b3000000-0000-4000-8000-000000000001",
+      operationId: "b3000000-0000-4000-8000-000000000001",
+      gmKey: "invalid-gm-key-from-client",
+    }),
+    gmToken,
+  ));
+  const body = await response.json();
+  if (response.status !== 403 || body.error_code !== "GM_ROSTER_INVALID" || orchestratorCalls !== 0) {
+    throw new Error("A room without a verified GM roster reached Orchestrator: " + JSON.stringify(body));
+  }
+});
+
+Deno.test("Automatic GM narrative turn requires request and V4 receipt operation ids to match", async () => {
+  let dependencyCalls = 0;
+  const runtime = createRuntimeHandler({
+    env: runtimeEnv({} as JsonWebKey),
+    fetch: async () => {
+      dependencyCalls += 1;
+      throw new Error("Mismatched receipt ids must be rejected before Auth or RPC");
+    },
+  });
+  const response = await runtime(makeGmNarrativeRequest(
+    makeGmNarrativeCommand({
+      requestId: "b4000000-0000-4000-8000-000000000001",
+      operationId: "b5000000-0000-4000-8000-000000000001",
+    }),
+    "permanent-gm-access-token",
+  ));
+  const body = await response.json();
+  if (response.status !== 400 ||
+      body.error_code !== "NARRATIVE_GM_TURN_OPERATION_ID_MISMATCH" ||
+      dependencyCalls !== 0) {
+    throw new Error("Runtime accepted a GM request whose V4 receipt id was not operation-scoped: " + JSON.stringify(body));
+  }
+});
+
+Deno.test("Automatic GM narrative turn never reports commit when the V4 write was rejected", async () => {
+  const requestId = "b6000000-0000-4000-8000-000000000001";
+  const gmToken = "permanent-gm-access-token";
+  const runtime = createRuntimeHandler({
+    env: runtimeEnv({} as JsonWebKey),
+    fetch: async (input, init = {}) => {
+      const url = String(input);
+      if (url.endsWith("/auth/v1/user")) return json({ id: USER_ID, is_anonymous: false });
+      if (url.endsWith("/rest/v1/rpc/dnd_get_gm_player_roster_v1")) {
+        return json({
+          room_id: ROOM_ID,
+          players: [{ id: "a2000000-0000-4000-8000-000000000001", display_name: "Raziel" }],
+        });
+      }
+      if (url.endsWith("/functions/v1/gm-orchestrator")) {
+        const headers = new Headers(init.headers);
+        if (headers.get("authorization") !== "Bearer " + gmToken) {
+          throw new Error("GM JWT changed before Orchestrator");
+        }
+        return json({
+          protocol: "GM_ORCHESTRATOR_V1",
+          ok: true,
+          request_id: requestId,
+          text: "Bu metin henüz kaydedilmedi.",
+          write_result: {
+            ok: false,
+            code: "v4_write_not_applied",
+            request_id: requestId,
+          },
+        });
+      }
+      throw new Error("Unexpected V4 rejection dependency: " + url);
+    },
+  });
+  const response = await runtime(makeGmNarrativeRequest(
+    makeGmNarrativeCommand({ requestId, operationId: requestId }),
+    gmToken,
+  ));
+  const body = await response.json();
+  if (response.status !== 400 ||
+      body.protocol !== "GM_GAME_RESULT_V1" ||
+      body.status !== "rejected" ||
+      body.operation_id !== requestId ||
+      body.error_code !== "NARRATIVE_GM_TURN_NOT_COMMITTED") {
+    throw new Error("Runtime marked an uncommitted V4 narrative as committed: " + JSON.stringify(body));
+  }
+});
+
+Deno.test("Automatic GM narrative turn rejects a V4 receipt that belongs to a different operation", async () => {
+  const requestId = "b7000000-0000-4000-8000-000000000001";
+  const gmToken = "permanent-gm-access-token";
+  const runtime = createRuntimeHandler({
+    env: runtimeEnv({} as JsonWebKey),
+    fetch: async (input) => {
+      const url = String(input);
+      if (url.endsWith("/auth/v1/user")) return json({ id: USER_ID, is_anonymous: false });
+      if (url.endsWith("/rest/v1/rpc/dnd_get_gm_player_roster_v1")) {
+        return json({
+          room_id: ROOM_ID,
+          players: [{ id: "a2000000-0000-4000-8000-000000000001", display_name: "Raziel" }],
+        });
+      }
+      if (url.endsWith("/functions/v1/gm-orchestrator")) {
+        return json({
+          protocol: "GM_ORCHESTRATOR_V1",
+          ok: true,
+          request_id: requestId,
+          text: "Başka bir makbuzun metni.",
+          write_result: {
+            ok: true,
+            request_id: "b8000000-0000-4000-8000-000000000001",
+          },
+        });
+      }
+      throw new Error("Unexpected mismatched-receipt dependency: " + url);
+    },
+  });
+  const response = await runtime(makeGmNarrativeRequest(
+    makeGmNarrativeCommand({ requestId, operationId: requestId }),
+    gmToken,
+  ));
+  const body = await response.json();
+  if (response.status !== 400 ||
+      body.status !== "rejected" ||
+      body.error_code !== "NARRATIVE_GM_TURN_RECEIPT_ID_MISMATCH") {
+    throw new Error("Runtime accepted a V4 receipt from a different operation: " + JSON.stringify(body));
+  }
+});
+
+Deno.test("Player S-02 weapon receipt is signed to Combat Owner and bound to the authenticated room member", async () => {
+  const pair=await makeSigningPair();
+  const owner=await makeOwnerHandler(pair.publicJwk);
+  const playerMemberId="a2000000-0000-4000-8000-000000000001";
+  const receiptId="a3000000-0000-4000-8000-000000000001";
+  const requestId="a4000000-0000-4000-8000-000000000001";
+  const operationId="a5000000-0000-4000-8000-000000000001";
+  const encounterRevision=7;
+  const ownerEnvelopeCapture: { value: Record<string, unknown> | null } = { value: null };
+  const runtime=createRuntimeHandler({
+    env:runtimeEnv(pair.privateJwk),
+    now:()=>NOW,
+    randomUUID:()=>"a6000000-0000-4000-8000-000000000001",
+    fetch:async(input,init)=>{
+      const url=String(input);
+      if(url.endsWith("/auth/v1/user")) return json({id:USER_ID,is_anonymous:false});
+      if(url.endsWith("/rest/v1/rpc/s02_get_runtime_membership_v1")){
+        const args=JSON.parse(String(init?.body||"{}"));
+        if(args.p_code!=="ROOM01") throw new Error("Runtime membership used a different room code.");
+        return json({status:"member",room_id:ROOM_ID,member_id:playerMemberId,room_code:"ROOM01",role:"player"});
+      }
+      if(url.endsWith("/rest/v1/rpc/gm_v5_get_room_scope_v1")){
+        const args=JSON.parse(String(init?.body||"{}"));
+        if(args.p_room_id!==ROOM_ID) throw new Error("Runtime scope lookup used a different room.");
+        return json({status:"found",room_id:ROOM_ID,world_id:WORLD_ID,campaign_id:CAMPAIGN_ID});
+      }
+      if(url.endsWith("/rest/v1/rpc/gm_v5_get_active_encounter_v1")){
+        return json({status:"found",encounter:{encounter_id:ENCOUNTER_ID,status:"active",revision:encounterRevision}});
+      }
+      if(url.endsWith("/rest/v1/rpc/gm_v5_get_runtime_verification_key_v1")){
+        return json({
+          status:"active",key_id:"runtime-key-01",algorithm:"ES256",
+          public_jwk:pair.publicJwk,not_before_ms:NOW-60_000,not_after_ms:null,
+        });
+      }
+      if(url.endsWith("/functions/v1/gm-v5-combat-owner")){
+        ownerEnvelopeCapture.value=JSON.parse(String(init?.body||"{}"));
+        return await owner.handler(new Request(url,{
+          method:init?.method,headers:init?.headers,body:init?.body,
+        }));
+      }
+      throw new Error("Unexpected Runtime attack-receipt dependency: "+url);
+    },
+  });
+  const command={
+    protocol:"GM_GAME_COMMAND_V1",
+    action:"apply_attack_receipt",
+    request_id:requestId,
+    operation_id:operationId,
+    idempotency_key:"weapon-attack:"+receiptId,
+    command_type:"combat.attack.receipt.apply",
+    expected_revisions:{combat:encounterRevision},
+    payload:{encounter_id:ENCOUNTER_ID,expected_revision:encounterRevision,receipt_id:receiptId},
+    room_auth:{room_code:"ROOM01"},
+  };
+  const response=await runtime(new Request("https://edge.example/functions/v1/gm-v5-runtime",{
+    method:"POST",
+    headers:{
+      Origin:"https://game.example",
+      Authorization:"Bearer permanent-player-token",
+      "Content-Type":"application/json",
+    },
+    body:JSON.stringify(command),
+  }));
+  const body=await response.json();
+  if(response.status!==200||body.protocol!=="GM_GAME_RESULT_V1"||body.status!=="committed"||
+     body.receipt_id!==receiptId||body.attack_outcome!=="hit"){
+    throw new Error("Player attack receipt did not reach Combat Owner: "+JSON.stringify(body));
+  }
+  const applied=owner.calls.filter(call=>call.name==="attack_receipt_apply");
+  if(applied.length!==1) throw new Error("Combat Owner did not consume exactly one S-02 attack receipt.");
+  const args=applied[0].args;
+  if(args.p_room_id!==ROOM_ID||args.p_world_id!==WORLD_ID||args.p_campaign_id!==CAMPAIGN_ID||
+     args.p_encounter_id!==ENCOUNTER_ID||args.p_expected_revision!==encounterRevision||
+     args.p_user_id!==USER_ID||args.p_member_id!==playerMemberId||
+     args.p_receipt_id!==receiptId||args.p_operation_id!==operationId||
+     args.p_idempotency_key!=="weapon-attack:"+receiptId){
+    throw new Error("Combat Owner received a forged/incorrect player receipt binding: "+JSON.stringify(args));
+  }
+  const signedRequest=(ownerEnvelopeCapture.value?.request||{}) as Record<string,unknown>;
+  const signedPayload=(signedRequest.payload||{}) as Record<string,unknown>;
+  if(JSON.stringify(Object.keys(signedPayload).sort())!==JSON.stringify(["encounter_id","expected_revision","receipt_id"])||
+     signedRequest.actor_id!=="player:"+playerMemberId||
+     signedRequest.command_type!=="combat.attack.receipt.apply"){
+    throw new Error("Runtime signed extra client damage data or failed to bind the S-02 player actor: "+JSON.stringify(ownerEnvelopeCapture.value));
+  }
+});
+
+Deno.test("Player attack receipt Runtime command rejects client-supplied damage fields before Auth", async () => {
+  let calls=0;
+  const runtime=createRuntimeHandler({
+    env:runtimeEnv({} as JsonWebKey),
+    fetch:async()=>{calls+=1;throw new Error("Invalid command must be rejected before dependencies.");},
+  });
+  const response=await runtime(new Request("https://edge.example/functions/v1/gm-v5-runtime",{
+    method:"POST",
+    headers:{Origin:"https://game.example",Authorization:"Bearer permanent-player-token","Content-Type":"application/json"},
+    body:JSON.stringify({
+      protocol:"GM_GAME_COMMAND_V1",action:"apply_attack_receipt",
+      request_id:"a7000000-0000-4000-8000-000000000001",
+      operation_id:"a8000000-0000-4000-8000-000000000001",
+      idempotency_key:"weapon-attack:tamper",
+      command_type:"combat.attack.receipt.apply",
+      expected_revisions:{combat:7},
+      room_auth:{room_code:"ROOM01"},
+      payload:{
+        encounter_id:ENCOUNTER_ID,expected_revision:7,
+        receipt_id:"a9000000-0000-4000-8000-000000000001",
+        damage_total:9999,
+      },
+    }),
+  }));
+  const body=await response.json();
+  if(response.status!==400||body.error_code!=="COMBAT_ATTACK_RECEIPT_COMMAND_INVALID"||calls!==0){
+    throw new Error("Runtime accepted client damage fields in an S-02 receipt command: "+JSON.stringify(body));
+  }
+});
+
+Deno.test("GM turn-advance command is signed to Combat Owner and bound to the current encounter revision", async () => {
+  const pair=await makeSigningPair();
+  const owner=await makeOwnerHandler(pair.publicJwk);
+  const requestId="ab000000-0000-4000-8000-000000000001";
+  const operationId="ac000000-0000-4000-8000-000000000001";
+  const expectedRevision=8;
+  const signedEnvelopeCapture:{value:Record<string,unknown>|null}={value:null};
+  const runtime=createRuntimeHandler({
+    env:runtimeEnv(pair.privateJwk),
+    now:()=>NOW,
+    fetch:async(input,init)=>{
+      const url=String(input);
+      if(url.endsWith("/auth/v1/user"))return json({id:USER_ID,is_anonymous:false});
+      if(url.endsWith("/rest/v1/rpc/dnd_get_gm_player_roster_v1")){
+        const args=JSON.parse(String(init?.body||"{}"));
+        if(args.p_room_code!=="ROOM01"||args.p_gm_key!=="g".repeat(32))
+          throw new Error("GM roster lookup did not bind the room and GM credential.");
+        return json({room_id:ROOM_ID,players:[{id:"a1000000-0000-4000-8000-000000000001",display_name:"Raziel"}]});
+      }
+      if(url.endsWith("/rest/v1/rpc/gm_v5_get_room_scope_v1"))
+        return json({status:"found",room_id:ROOM_ID,world_id:WORLD_ID,campaign_id:CAMPAIGN_ID});
+      if(url.endsWith("/rest/v1/rpc/gm_v5_get_active_encounter_v1"))
+        return json({status:"found",encounter:{encounter_id:ENCOUNTER_ID,status:"active",revision:expectedRevision}});
+      if(url.endsWith("/rest/v1/rpc/gm_v5_get_runtime_verification_key_v1"))
+        return json({status:"active",key_id:"runtime-key-01",algorithm:"ES256",
+          public_jwk:pair.publicJwk,not_before_ms:NOW-60_000,not_after_ms:null});
+      if(url.endsWith("/functions/v1/gm-v5-combat-owner")){
+        signedEnvelopeCapture.value=JSON.parse(String(init?.body||"{}"));
+        return await owner.handler(new Request(url,{
+          method:init?.method,headers:init?.headers,body:init?.body,
+        }));
+      }
+      throw new Error("Unexpected Runtime turn advance dependency: "+url);
+    },
+  });
+  const command={
+    protocol:"GM_GAME_COMMAND_V1",
+    action:"advance_turn",
+    request_id:requestId,
+    operation_id:operationId,
+    idempotency_key:"advance-turn:"+ROOM_ID+":"+operationId,
+    command_type:"combat.turn.advance",
+    expected_revisions:{combat:expectedRevision},
+    room_auth:{room_code:"ROOM01",gm_key:"g".repeat(32)},
+    payload:{encounter_id:ENCOUNTER_ID,expected_revision:expectedRevision},
+  };
+  const response=await runtime(new Request("https://edge.example/functions/v1/gm-v5-runtime",{
+    method:"POST",
+    headers:{Origin:"https://game.example",Authorization:"Bearer permanent-gm-token","Content-Type":"application/json"},
+    body:JSON.stringify(command),
+  }));
+  const body=await response.json();
+  if(response.status!==200||body.protocol!=="GM_GAME_RESULT_V1"||body.status!=="committed"||
+     body.turn?.current_actor_id!=="a2000000-0000-4000-8000-000000000002"||
+     body.resulting_revision!==9){
+    throw new Error("GM turn advance did not reach Combat Owner: "+JSON.stringify(body));
+  }
+  const calls=owner.calls.filter(call=>call.name==="turn_advance");
+  if(calls.length!==1)throw new Error("Combat Owner did not apply exactly one turn advance.");
+  const args=calls[0].args;
+  if(args.p_room_id!==ROOM_ID||args.p_world_id!==WORLD_ID||args.p_campaign_id!==CAMPAIGN_ID||
+     args.p_encounter_id!==ENCOUNTER_ID||args.p_expected_revision!==expectedRevision||
+     args.p_gm_user_id!==USER_ID||args.p_operation_id!==operationId||
+     args.p_idempotency_key!=="advance-turn:"+ROOM_ID+":"+operationId){
+    throw new Error("Combat Owner received incorrect GM turn scope or revision: "+JSON.stringify(args));
+  }
+  const signedRequest=(signedEnvelopeCapture.value?.request||{}) as Record<string,unknown>;
+  const payload=(signedRequest.payload||{}) as Record<string,unknown>;
+  const auth=(signedRequest.authorization_context||{}) as Record<string,unknown>;
+  if(signedRequest.actor_id!=="gm:"+USER_ID||
+     signedRequest.command_type!=="combat.turn.advance"||
+     JSON.stringify(Object.keys(payload).sort())!==JSON.stringify(["encounter_id","expected_revision"])||
+     JSON.stringify(auth.capabilities)!==JSON.stringify(["combat.encounter.query","combat.turn.advance"])){
+    throw new Error("Runtime signed an invalid GM turn-advance Owner request: "+JSON.stringify(signedEnvelopeCapture.value));
+  }
+});
+
+Deno.test("GM turn advance rejects arbitrary client initiative or actor changes", async () => {
+  let calls=0;
+  const runtime=createRuntimeHandler({
+    env:runtimeEnv({} as JsonWebKey),
+    fetch:async()=>{calls++;throw new Error("Invalid turn advance must fail before dependencies.");},
+  });
+  const response=await runtime(new Request("https://edge.example/functions/v1/gm-v5-runtime",{
+    method:"POST",
+    headers:{Origin:"https://game.example",Authorization:"Bearer permanent-gm-token","Content-Type":"application/json"},
+    body:JSON.stringify({
+      protocol:"GM_GAME_COMMAND_V1",action:"advance_turn",
+      request_id:"ad000000-0000-4000-8000-000000000001",
+      operation_id:"ae000000-0000-4000-8000-000000000001",
+      idempotency_key:"advance-turn:tamper",
+      command_type:"combat.turn.advance",
+      expected_revisions:{combat:8},
+      room_auth:{room_code:"ROOM01",gm_key:"g".repeat(32)},
+      payload:{encounter_id:ENCOUNTER_ID,expected_revision:8,current_actor_id:"npc:evil",turn_index:999},
+    }),
+  }));
+  const body=await response.json();
+  if(response.status!==400||body.error_code!=="COMBAT_TURN_ADVANCE_COMMAND_INVALID"||calls!==0){
+    throw new Error("Runtime accepted a client-supplied actor/order in turn advancement: "+JSON.stringify(body));
+  }
+});

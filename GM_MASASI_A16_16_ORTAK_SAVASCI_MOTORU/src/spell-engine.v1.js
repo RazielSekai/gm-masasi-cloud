@@ -1,0 +1,202 @@
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.GMSpellEngineV1 = factory();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  var VERSION = '1.0.0';
+  var STATUSES = Object.freeze(['needs_input', 'needs_target', 'needs_reaction', 'rejected', 'unsupported']);
+  var MAX_TARGETS = 100;
+  var ABILITIES = Object.freeze(['strength', 'dexterity', 'constitution', 'intelligence', 'wisdom', 'charisma']);
+
+  function isObject(value) { return value !== null && typeof value === 'object' && !Array.isArray(value); }
+  function own(obj, key) { return Object.prototype.hasOwnProperty.call(obj, key); }
+  function cleanId(value) { return typeof value === 'string' ? value.trim() : ''; }
+  function uniqueStrings(values) {
+    return Array.isArray(values) ? Array.from(new Set(values.filter(function (x) { return typeof x === 'string' && x.trim(); }).map(function (x) { return x.trim(); }))) : [];
+  }
+  function result(status, code, message, extra) {
+    return Object.assign({ schema_version: 1, status: status, code: code || null, message: message || null,
+      mechanical_plan: null, required_inputs: [], narrative_handoff: null }, extra || {});
+  }
+  function unsupported(code, message) { return result('unsupported', code, message); }
+  function rejected(code, message) { return result('rejected', code, message); }
+
+  function selectedSpellIds(spellcasting) {
+    var sc = isObject(spellcasting) ? spellcasting : {};
+    var direct = [].concat(sc.cantrips || [], sc.raceCantrip ? [sc.raceCantrip] : [], sc.known || [], sc.prepared || [],
+      sc.bonusPrepared || [], sc.magicalSecrets || [], Object.values(isObject(sc.arcanum) ? sc.arcanum : {}));
+    return uniqueStrings(direct);
+  }
+
+  function spellSourceVerified(spell) {
+    return Array.isArray(spell.sources) && spell.sources.some(function (source) {
+      return isObject(source) && source.role === 'primary_rule' && source.verified === true &&
+        /2014/.test(String(source.book || '') + ' ' + String(source.source_version || ''));
+    });
+  }
+
+  function validateDefinition(spell) {
+    if (!isObject(spell) || !cleanId(spell.id)) return { ok: false, code: 'SPELL_DEFINITION_INVALID', message: 'Büyü kaydı geçersiz.' };
+    if (!Number.isInteger(spell.level) || spell.level < 0 || spell.level > 9) return { ok: false, code: 'SPELL_LEVEL_INVALID', message: 'Büyü seviyesi 0–9 arasında tam sayı olmalı.' };
+    if (spell.status !== 'verified') return { ok: false, code: 'SPELL_NOT_VERIFIED', message: 'Kanonik 2014 kaydı doğrulanmadığı için otomatik çözümlenemiyor.' };
+    if (!spellSourceVerified(spell)) return { ok: false, code: 'PRIMARY_SOURCE_UNVERIFIED', message: 'Doğrulanmış 2014 birincil kaynak provenansı bulunamadı.' };
+    if (!Array.isArray(spell.effects) || !spell.effects.length) return { ok: false, code: 'EFFECTS_UNSUPPORTED', message: 'Kayıtta typed effect tarifi yok.' };
+    var seen = new Set();
+    for (var i = 0; i < spell.effects.length; i++) {
+      var effect = spell.effects[i];
+      if (!isObject(effect) || !cleanId(effect.effect_id) || !cleanId(effect.kind) || !isObject(effect.trigger) || !isObject(effect.target)) {
+        return { ok: false, code: 'EFFECT_RECIPE_INVALID', message: 'Typed effect tarifi zorunlu alanları taşımıyor.' };
+      }
+      if (seen.has(effect.effect_id)) return { ok: false, code: 'EFFECT_ID_DUPLICATE', message: 'Effect kimliği büyü içinde tekil olmalı.' };
+      seen.add(effect.effect_id);
+    }
+    return { ok: true };
+  }
+
+  function targetBounds(spell) {
+    var min = 0, max = 0, self = false, area = false;
+    spell.effects.forEach(function (effect) {
+      var target = effect.target || {};
+      if (target.role === 'caster' || target.entity_type === 'self') self = true;
+      if (target.area) area = true;
+      var count = target.count;
+      if (isObject(count) && Number.isInteger(count.minimum) && Number.isInteger(count.maximum)) {
+        min = Math.max(min, count.minimum); max = Math.max(max, count.maximum);
+      }
+      if (target.role === 'selected_target' || target.role === 'original_target' || target.entity_type === 'creature' || target.entity_type === 'creatures_in_area') {
+        min = Math.max(min, 1);
+        max = Math.max(max, isObject(count) && Number.isInteger(count.maximum) ? count.maximum : (area ? MAX_TARGETS : 1));
+      }
+    });
+    if (area && max === 0) max = MAX_TARGETS;
+    return { minimum: min, maximum: max, self: self, area: area };
+  }
+
+  function castInputRequirements(spell) {
+    var required = [];
+    spell.effects.forEach(function (effect) {
+      if (effect.kind === 'attack') required.push({ kind: 'authorized_attack_roll', effect_id: effect.effect_id });
+      if (effect.damage && typeof effect.damage.dice === 'string') required.push({ kind: 'authorized_damage_roll', effect_id: effect.effect_id, dice: effect.damage.dice });
+      if (effect.save && ABILITIES.indexOf(effect.save.ability) >= 0) required.push({ kind: 'authorized_saving_throw', effect_id: effect.effect_id, ability: effect.save.ability });
+      if (effect.kind === 'special' || effect.kind === 'utility' || effect.kind === 'summon' || effect.kind === 'teleport') {
+        required.push({ kind: 'special_handler', effect_id: effect.effect_id });
+      }
+    });
+    return required;
+  }
+
+  function selectResourcePool(resources, spell, slotLevel, requestedPoolId) {
+    if (!isObject(resources) || !Array.isArray(resources.pools)) return { needsInput: true };
+    var eligible = resources.pools.filter(function (pool) {
+      if (!isObject(pool) || !cleanId(pool.pool_id) || !Number.isInteger(pool.available) || pool.available < 0) return false;
+      if (['spell_slot', 'pact_magic', 'free_use'].indexOf(pool.kind) < 0) return false;
+      if (!Number.isInteger(pool.slot_level) || pool.slot_level < spell.level || pool.slot_level > 9) return false;
+      if (pool.kind !== 'free_use' && pool.slot_level !== slotLevel) return false;
+      if (pool.kind === 'free_use' && (!cleanId(pool.source_id) || (Array.isArray(pool.spell_ids) && pool.spell_ids.indexOf(spell.id) < 0))) return false;
+      return pool.available > 0;
+    });
+    if (requestedPoolId) {
+      var selected = eligible.filter(function (pool) { return pool.pool_id === requestedPoolId; });
+      return selected.length === 1 ? { pool: selected[0] } : { invalid: true };
+    }
+    if (eligible.length === 0) return { empty: true };
+    if (eligible.length > 1) return { choose: eligible.map(function (pool) { return { pool_id: pool.pool_id, kind: pool.kind, slot_level: pool.slot_level, source_id: pool.source_id || null }; }) };
+    return { pool: eligible[0] };
+  }
+
+  function prepareCast(input) {
+    var request = isObject(input) ? input : {};
+    var actionRunId = cleanId(request.action_run_id);
+    if (!actionRunId || actionRunId.length > 140) return rejected('ACTION_RUN_ID_REQUIRED', 'Tekrar güvenliği için kararlı action_run_id gerekli.');
+    var spell = request.spell;
+    var definition = validateDefinition(spell);
+    if (!definition.ok) return unsupported(definition.code, definition.message);
+
+    var caster = isObject(request.caster) ? request.caster : {};
+    var spellcasting = isObject(caster.spellcasting) ? caster.spellcasting : null;
+    if (!spellcasting) return result('needs_input', 'SPELLCASTING_CONTEXT_REQUIRED', 'Karakterin güncel büyü erişim ve kaynak bağlamı gerekli.', {
+      required_inputs: [{ kind: 'spellcasting_snapshot' }]
+    });
+    if (selectedSpellIds(spellcasting).indexOf(spell.id) < 0) return rejected('SPELL_NOT_ACCESSIBLE', 'Bu büyü karakterin bilinen, hazırlanmış veya seçilmiş büyüleri arasında değil.');
+    var arcanumIds = Object.values(isObject(spellcasting.arcanum) ? spellcasting.arcanum : {});
+    var regularIds = uniqueStrings([].concat(spellcasting.cantrips || [], spellcasting.raceCantrip ? [spellcasting.raceCantrip] : [],
+      spellcasting.known || [], spellcasting.prepared || [], spellcasting.bonusPrepared || [], spellcasting.magicalSecrets || []));
+    if (arcanumIds.indexOf(spell.id) >= 0 && regularIds.indexOf(spell.id) < 0 && uniqueStrings(spellcasting.usedArcanum).indexOf(spell.id) >= 0) {
+      return rejected('ARCANUM_ALREADY_USED', 'Bu Mistik Arkanum kullanımı dinlenmede yenilenene kadar harcanmış.');
+    }
+
+    var ritualCast = request.ritual === true;
+    if (ritualCast && spell.ritual !== true) return rejected('RITUAL_NOT_ALLOWED', 'Bu büyü ritüel olarak kullanılamaz.');
+    if (ritualCast && request.slot_level !== undefined && request.slot_level !== spell.level) return rejected('RITUAL_CANNOT_UPCAST', 'Ritüel kullanım büyüyü daha yüksek seviyeden atmaz.');
+    var slotLevel = spell.level === 0 ? 0 : (ritualCast ? spell.level : request.slot_level);
+    if (spell.level > 0 && slotLevel === undefined) return result('needs_input', 'SLOT_LEVEL_REQUIRED', 'Büyü yuvası seviyesi seçilmeli.', {
+      required_inputs: [{ kind: 'slot_level', minimum: spell.level, maximum: 9 }]
+    });
+    if (!Number.isInteger(slotLevel) || slotLevel < spell.level || slotLevel > 9) return rejected('SLOT_LEVEL_INVALID', 'Seçilen yuva seviyesi büyü seviyesinden küçük veya 9’dan büyük olamaz.');
+    var selectedPool = null;
+    if (spell.level > 0 && !ritualCast) {
+      var resourceSelection = selectResourcePool(request.resources, spell, slotLevel, cleanId(request.resource_pool_id));
+      if (resourceSelection.needsInput) {
+        return result('needs_input', 'RESOURCE_CONTEXT_REQUIRED', 'Güncel yuva toplamı ve harcama durumu gerekli.', {
+          required_inputs: [{ kind: 'spell_resource_pools' }]
+        });
+      }
+      if (resourceSelection.invalid) return rejected('RESOURCE_POOL_INVALID', 'Seçilen kaynak havuzu bu büyü için kullanılamıyor.');
+      if (resourceSelection.empty) return rejected('NO_SLOT_AVAILABLE', 'Uygun ve kullanılabilir büyü kaynağı yok.');
+      if (resourceSelection.choose) return result('needs_input', 'RESOURCE_POOL_REQUIRED', 'Birden fazla uygun yuva/kaynak var; kullanılacak havuzu seç.', {
+        required_inputs: [{ kind: 'resource_pool_id', options: resourceSelection.choose }]
+      });
+      selectedPool = resourceSelection.pool;
+    }
+
+    var bounds = targetBounds(spell);
+    var targetIds = uniqueStrings(request.target_ids);
+    if (bounds.minimum > 0 && targetIds.length < bounds.minimum) return result('needs_target', 'TARGET_REQUIRED', 'Büyü için geçerli hedef seçimi gerekli.', {
+      required_inputs: [{ kind: 'target_ids', minimum: bounds.minimum, maximum: bounds.maximum }]
+    });
+    if (targetIds.length > MAX_TARGETS || (bounds.maximum > 0 && targetIds.length > bounds.maximum)) return rejected('TARGET_COUNT_INVALID', 'Hedef sayısı büyünün typed target sınırını aşıyor.');
+    if (bounds.minimum > 0 && request.target_validation !== 'valid') return result('needs_input', 'TARGET_VALIDATION_REQUIRED', 'Menzil, görüş ve hedef uygunluğu savaş bağlamında doğrulanmalı.', {
+      required_inputs: [{ kind: 'authoritative_target_validation', target_ids: targetIds }]
+    });
+
+    var timing = spell.casting_time || {};
+    var reaction = timing.kind === 'reaction';
+    var actionKey = timing.kind === 'bonus_action' ? 'bonus' : (reaction ? 'reaction' : (timing.kind === 'action' ? 'action' : null));
+    if (!actionKey) return unsupported('CASTING_TIME_UNSUPPORTED', 'Büyünün eylem zamanı bu resolver sürümünde desteklenmiyor.');
+    if (!isObject(request.action_economy)) return result('needs_input', 'ACTION_ECONOMY_CONTEXT_REQUIRED', 'Güncel eylem ekonomisi bağlamı gerekli.', {
+      required_inputs: [{ kind: 'action_economy_snapshot', action: actionKey }]
+    });
+    if (request.action_economy[actionKey] !== true) return rejected('ACTION_UNAVAILABLE', 'Gerekli eylem veya tepki hakkı kullanılamıyor.');
+    if (reaction && !isObject(request.reaction_trigger)) return result('needs_reaction', 'REACTION_TRIGGER_REQUIRED', 'Tepki büyüsü yalnız geçerli tetikleyici penceresinde kullanılabilir.', {
+      required_inputs: [{ kind: 'reaction_window' }]
+    });
+    if (reaction && request.reaction_window_valid !== true) return rejected('REACTION_WINDOW_INVALID', 'Tepki penceresi güncel ve karaktere ait değil.');
+
+    var requirements = castInputRequirements(spell);
+    var material = isObject(spell.material) && spell.material.required === true;
+    if (material && request.component_check !== 'valid') requirements.push({ kind: 'component_validation', component: 'material' });
+    if (spell.components && spell.components.somatic && request.component_check !== 'valid') requirements.push({ kind: 'component_validation', component: 'somatic' });
+    if (spell.components && spell.components.verbal && request.component_check !== 'valid') requirements.push({ kind: 'component_validation', component: 'verbal' });
+
+    var plan = Object.freeze({ cast_id: actionRunId, spell_id: spell.id, slot_level: slotLevel,
+      ritual: ritualCast, target_ids: targetIds, concentration: spell.concentration === true,
+      replaces_concentration: spell.concentration === true ? cleanId(spellcasting.concentration) || null : null,
+      effects: spell.effects.map(function (effect) { return { effect_id: effect.effect_id, kind: effect.kind, trigger: effect.trigger, target: effect.target }; }),
+      resource_reservation: selectedPool ? { kind: selectedPool.kind, pool_id: selectedPool.pool_id, level: selectedPool.slot_level,
+        source_id: selectedPool.source_id || null, owner: selectedPool.kind === 'free_use' ? 'class_feature_resource' : 'character.spellcasting' } : null,
+      source_ids: (spell.sources || []).filter(function (s) { return s && s.verified === true; }).map(function (s) { return s.source_id; }) });
+
+    if (reaction) return result('needs_reaction', 'REACTION_PENDING', 'Tepki penceresi ve oyuncu kararı sunucu tarafından çözülmeli.', {
+      mechanical_plan: plan, required_inputs: requirements, narrative_handoff: { text: 'Büyü tepkisi oyuncu kararını bekliyor.' }
+    });
+    return result('needs_input', requirements.length ? 'ROLLS_OR_COMPONENTS_REQUIRED' : 'BATTLE_ADAPTER_REQUIRED',
+      'Büyü planlandı; zar, bileşen ve savaş uygulaması yetkili adapter’lardan tamamlanmalı.', {
+        mechanical_plan: plan, required_inputs: requirements.length ? requirements : [{ kind: 'battle_event_commit' }],
+        narrative_handoff: { text: 'Büyü çözümlemesi yetkili mekanik işlemi bekliyor.' }
+      });
+  }
+
+  return Object.freeze({ VERSION: VERSION, STATUSES: STATUSES, validateDefinition: validateDefinition,
+    targetBounds: targetBounds, prepareCast: prepareCast });
+});

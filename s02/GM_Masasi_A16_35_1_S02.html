@@ -1528,6 +1528,7 @@
     <div class="footer-note">GM Masası · Gemini otomatik Oyun Yöneticisi · ana proje. Manuel V4 aktarımı yedek olarak korunur.</div>
   </div>
   <div id="toast" class="toast hidden"></div>
+<script src="../gm_scene/gm_scene_engine.js"></script>
 <script>
 (() => {
   const $ = (s, root=document) => root.querySelector(s);
@@ -1653,6 +1654,7 @@
   let consumedStoryRollRequestsSessionKey='';
   let requestedRollInFlightKey='';
   let initiativeRollInFlightKey='';
+  let weaponAttackRollInFlightKey='';
   let flexibleCastingBusy = false;
   let lastRenderedSnapshotFingerprint = '';
   // Keep the expensive adventure DOM alive while the host visits the GM transfer tab.
@@ -2027,6 +2029,174 @@
     if(initiativeRollInFlightKey){toast('İnisiyatif zarın gönderiliyor.');return;}initiativeRollInFlightKey=String(key||'');
     try{const roll=await s02Call('s02_roll_gm_request',{p_code:session.code,p_invite:session.inviteKey,p_ability:'dex',p_request_kind:'initiative'});const result=roll?.result||{};const keys=new Set(readJson(initiativeRequestStorageKey(),[]));keys.add(String(key));saveJson(initiativeRequestStorageKey(),[...keys]);saveJson(initiativeRequestResultKey(key),{total:Number(result.total)||0,roll:Number(result.natural??result.roll??result.die??result.d20??0)||null});await loadSnapshot(true);toast(`İnisiyatif zarın kaydedildi: ${result.total??'—'}.`);}catch(err){toast(err?.message||'İnisiyatif zarı kaydedilemedi.');}finally{initiativeRollInFlightKey='';}
   }
+  function weaponAttackStorageKey(){return storyRollRequestStorageKey()+':weapon-attacks';}
+  function getStoredWeaponAttackResult(key){
+    const all=readJson(weaponAttackStorageKey(),{});
+    return all&&typeof all==='object'?all[String(key||'')]||null:null;
+  }
+  function pendingStoryWeaponAttackRequests(){
+    const messages=Array.isArray(snapshot?.messages)?snapshot.messages:[];
+    const message=[...messages].reverse().find(item=>item?.kind==='gm');
+    if(!message)return [];
+    const content=String(message.content||'');
+    const re=/\[\[SALDIRI_ISTEGI:([0-9a-f-]{36}):((?:npc:[a-z0-9][a-z0-9_-]{1,78})|[0-9a-f-]{36}):([^:\]]{1,110}):(normal|advantage|disadvantage)\]\]/gi;
+    const requests=[];let match;let markerIndex=0;
+    while((match=re.exec(content))!==null){
+      const index=markerIndex++;
+      if(String(match[1])!==String(session?.memberId||''))continue;
+      const key=String(message.id||message.turn_no||'gm')+':'+index+':'+match[0];
+      requests.push({key,markerIndex:index,messageId:String(message.id||''),
+        targetActorId:match[2],weaponInstanceId:match[3],mode:match[4].toLowerCase(),
+        marker:match[0],stored:getStoredWeaponAttackResult(key)});
+    }
+    return requests;
+  }
+  function renderWeaponAttackRequestCard(request,result=null){
+    const attack=result?.result||result||null;
+    const completed=!!attack&&attack.roll_kind==='weapon_attack';
+    const apply=result?.combatApplyResult||null;
+    const applied=!!apply&&(apply.status==='committed'||apply.status==='duplicate');
+    const failed=!!apply&&(apply.status==='conflict'||apply.status==='rejected');
+    const dice=Array.isArray(attack?.dice)?attack.dice.map(Number).join(', '):'';
+    const damageDice=Array.isArray(attack?.damage_dice)?attack.damage_dice.map(Number).join(', '):'';
+    const modifier=Number(attack?.modifier)||0;
+    const bonus=(modifier>=0?'+':'−')+Math.abs(modifier);
+    const outcome=attack?.hit?'İSABET':'ISKA';
+    const detail=completed
+      ? 'D20 ['+dice+'] '+bonus+' = '+Number(attack.total)+' · Hedef AC '+Number(attack.target_ac)+' · '+outcome+
+        (attack.hit?' · Hasar ['+damageDice+'] '+Number(attack.damage_total)+' '+esc(attack.damage_type):'')
+      : 'GM’nin belirlediği hedefe '+(request.mode==='advantage'?'avantajla':request.mode==='disadvantage'?'dezavantajla':'normal')+
+        ' saldırı. Silah ve bonuslar onaylı karakterinden hesaplanır.';
+    const applyText=applied
+      ? (attack.hit?'Hasar V5 Savaş Motoru tarafından uygulandı.':'Iska V5 Savaş Motoruna kaydedildi.')
+      : failed
+      ? 'Karşılaşma veya sıra değişti; bu saldırı makbuzu uygulanmadı ('+esc(apply.error_code||apply.status)+').'
+      : (completed?'Saldırı makbuzu hazır; sonucu V5 Savaş Motoruna aktar.':'');
+    const button=completed&&!applied&&!failed
+      ? '<button type="button" class="btn btn-gold" data-apply-weapon-attack="'+esc(request.key)+'">'+(attack.hit?'Hasarı V5’e Uygula':'Iskayı V5’e Kaydet')+'</button>'
+      : !completed
+      ? '<button type="button" class="btn btn-gold" data-roll-weapon-attack="'+esc(request.key)+'">Saldırı Zarını At</button>'
+      : applied?'<span class="roll-request-done-mark" aria-hidden="true">✓</span>':'';
+    return '<section class="roll-request-card weapon-attack-request-card'+(completed?' is-complete':'')+(applied?' is-success':'')+'" role="note">'+
+      '<div class="roll-request-die" aria-hidden="true"><svg viewBox="0 0 80 80"><polygon points="40,5 67,20 67,56 40,74 13,56 13,20"/><path d="M13 20 40 36 67 20M40 36V74M13 56 40 36 67 56"/><text class="roll-request-number" x="40" y="49">'+(completed?Number(attack.total):'D20')+'</text><text class="roll-request-zs" x="40" y="60">'+(completed?'SONUÇ':'SALDIRI')+'</text></svg></div>'+
+      '<div class="roll-request-copy"><span class="roll-request-type">'+(completed?outcome:'SİLAH SALDIRISI')+'</span><strong class="roll-request-ability">'+
+      (completed?esc(attack.weapon_name||'Silah'):'GM saldırı isteği')+'</strong><span class="roll-request-hint">'+detail+(applyText?' · '+applyText:'')+'</span></div>'+
+      button+'</section>';
+  }
+
+  async function applyWeaponAttackReceipt(request,stored){
+    const attack=stored?.result;
+    if(!request?.key||!stored?.receipt_id||attack?.roll_kind!=='weapon_attack')
+      throw new Error('Uygulanacak geçerli S-02 saldırı makbuzu bulunamadı.');
+    const previous=stored.combatApplyResult;
+    if(previous?.status==='committed'||previous?.status==='duplicate')return previous;
+    if(previous?.status==='conflict'||previous?.status==='rejected')
+      throw new Error('Bu saldırı makbuzu uygulanmadı: '+String(previous.error_code||previous.status));
+    await s02Ready();
+    if(!config?.url||!config?.key)throw new Error('V5 Runtime için Supabase bağlantı ayarı bulunamadı.');
+    const auth=await supabase.auth.getSession();
+    if(auth.error||!auth.data?.session?.access_token)
+      throw new Error(auth.error?.message||'Oyuncu oturumu doğrulanamadı.');
+    const all=readJson(weaponAttackStorageKey(),{});
+    const current=all[request.key]||stored;
+    if(!current.combatApplyCommand){
+      current.combatApplyCommand={
+        request_id:makeProtocolUuid(),
+        operation_id:makeProtocolUuid(),
+        idempotency_key:'weapon-attack:'+String(current.receipt_id),
+      };
+      all[request.key]=current;
+      saveJson(weaponAttackStorageKey(),all);
+    }
+    const command=current.combatApplyCommand;
+    const response=await fetch(config.url.replace(/\/$/,'')+'/functions/v1/gm-v5-runtime',{
+      method:'POST',
+      headers:{
+        apikey:config.key,
+        Authorization:'Bearer '+auth.data.session.access_token,
+        'Content-Type':'application/json',
+        Accept:'application/json',
+      },
+      cache:'no-store',
+      body:JSON.stringify({
+        protocol:'GM_GAME_COMMAND_V1',
+        action:'apply_attack_receipt',
+        request_id:command.request_id,
+        operation_id:command.operation_id,
+        idempotency_key:command.idempotency_key,
+        command_type:'combat.attack.receipt.apply',
+        expected_revisions:{combat:Number(attack.encounter_revision)},
+        room_auth:{room_code:String(session.code).toUpperCase()},
+        payload:{
+          encounter_id:attack.encounter_id,
+          expected_revision:Number(attack.encounter_revision),
+          receipt_id:current.receipt_id,
+        },
+      }),
+    });
+    const body=await response.json().catch(()=>null);
+    if(!response.ok||!body||body.protocol!=='GM_GAME_RESULT_V1'||
+       !['committed','duplicate'].includes(String(body.status))){
+      const code=body?.error_code||body?.owner_result?.error_code||'V5_ATTACK_RECEIPT_NOT_APPLIED';
+      if(body&&body.protocol==='GM_GAME_RESULT_V1'&&
+         ['conflict','rejected'].includes(String(body.status))){
+        current.combatApplyResult={status:body.status,error_code:String(code)};
+        all[request.key]=current;saveJson(weaponAttackStorageKey(),all);
+      }
+      throw new Error(String(code));
+    }
+    current.combatApplyResult={
+      status:body.status,
+      attack_outcome:body.attack_outcome||null,
+      resulting_revision:body.resulting_revision??null,
+      combat_result:body.combat_result??null,
+      owner_result:body.owner_result??null,
+    };
+    all[request.key]=current;saveJson(weaponAttackStorageKey(),all);
+    return current.combatApplyResult;
+  }
+
+  async function rollWeaponAttackRequest(request){
+    if(!request?.key||weaponAttackRollInFlightKey){toast('Saldırı işlemin zaten gönderiliyor.');return;}
+    weaponAttackRollInFlightKey=request.key;
+    document.querySelectorAll('[data-roll-weapon-attack],[data-apply-weapon-attack]').forEach(button=>button.disabled=true);
+    try{
+      const all=readJson(weaponAttackStorageKey(),{});
+      let stored=all[request.key]||null;
+      if(!stored){
+        const roll=await s02Call('s02_roll_gm_weapon_attack_v1',{
+          p_code:session.code,p_invite:session.inviteKey,p_marker_index:request.markerIndex
+        });
+        if(!roll?.receipt_id||roll?.result?.roll_kind!=='weapon_attack')
+          throw new Error('S-02 saldırı makbuzu doğrulanamadı.');
+        stored=roll;all[request.key]=stored;
+        const keys=Object.keys(all);
+        for(const oldKey of keys.slice(0,Math.max(0,keys.length-120)))delete all[oldKey];
+        saveJson(weaponAttackStorageKey(),all);
+        s02Show(roll.result);
+      }
+      if(stored.combatApplyResult?.status!=='committed'&&stored.combatApplyResult?.status!=='duplicate'){
+        try{
+          const apply=await applyWeaponAttackReceipt(request,stored);
+          toast(apply.attack_outcome==='hit'
+            ? 'Saldırı isabet etti; hasar V5 Savaş Motoruna bir kez uygulandı.'
+            : 'Saldırı ıskaladı; sonuç V5 Savaş Motoruna kaydedildi.');
+        }catch(error){
+          await loadSnapshot(true);
+          throw error;
+        }
+      }else{
+        toast('Bu saldırı daha önce V5 Savaş Motoruna kaydedilmiş.');
+      }
+      await loadSnapshot(true);
+    }catch(error){
+      toast(error?.message||'Saldırı işlemi tamamlanamadı. Aynı makbuzla yeniden deneyebilirsin.');
+    }finally{
+      weaponAttackRollInFlightKey='';
+      document.querySelectorAll('[data-roll-weapon-attack],[data-apply-weapon-attack]').forEach(button=>button.disabled=false);
+    }
+  }
+
   function renderRollRequestCard(abilityKey,targetNumber,rollKind,completed=false,result=null){
     const key=String(abilityKey||'').toLowerCase();const dc=Number(targetNumber);const kind=String(rollKind||'').toLowerCase();const label=ROLL_REQUEST_ABILITIES[key];
     if(!label||!Number.isInteger(dc)||dc<1||dc>99||!['kurtarma','kontrol'].includes(kind))return '';
@@ -2057,12 +2227,14 @@
     const profile=storyNpcCharacterForSpeaker(speakerName)||{race:'Human',gender:'Belirtilmedi'};return `<span class="story-dialogue-avatar-wrap">${avatarMarkup('', 'story-dialogue-avatar-image', `${speakerName} silüeti`, profile)}</span>`;
   }
   function formatGMStory(text,messageRef=null,viewerId=session?.memberId||''){
-    const normalizedStory=String(text??'').replace(/\r\n?/g,'\n').replace(/\s*(\[\[(?:ZAR_ISTEGI:(?:[0-9a-f-]{36}:)?(?:str|dex|con|int|wis|cha):\d{1,2}:(?:kurtarma|kontrol)(?::(?:acrobatics|animal_handling|arcana|athletics|deception|history|insight|intimidation|investigation|medicine|nature|perception|performance|persuasion|religion|sleight_of_hand|stealth|survival))?|INISIYATIF_ISTEGI:[0-9a-f-]{36})\]\])\s*/gi,'\n\n$1\n\n');
+    const normalizedStory=String(text??'').replace(/\r\n?/g,'\n').replace(/\s*(\[\[(?:ZAR_ISTEGI:(?:[0-9a-f-]{36}:)?(?:str|dex|con|int|wis|cha):\d{1,2}:(?:kurtarma|kontrol)(?::(?:acrobatics|animal_handling|arcana|athletics|deception|history|insight|intimidation|investigation|medicine|nature|perception|performance|persuasion|religion|sleight_of_hand|stealth|survival))?|INISIYATIF_ISTEGI:[0-9a-f-]{36}|SALDIRI_ISTEGI:[^\]]+)\]\])\s*/gi,'\n\n$1\n\n');
     const lines=normalizedStory.split('\n');
     const messageKey=typeof messageRef==='object'&&messageRef?String(messageRef.id||messageRef.turn_no||'gm'):String(messageRef||'gm');
     ensureConsumedStoryRollRequestsLoaded();
     const firstPendingRollRequest=pendingStoryRollRequests()[0]||null;
-    let markerIndex=0;let rollRequestIndex=0;
+    const pendingWeaponAttacks=pendingStoryWeaponAttackRequests();
+    const firstPendingWeaponAttack=pendingWeaponAttacks[0]||null;
+    let markerIndex=0;let rollRequestIndex=0;let weaponAttackIndex=0;
     const blocks=[];let paragraph=[];let listItems=[];let listType='';
     const flushParagraph=()=>{if(paragraph.length){blocks.push(`<p>${paragraph.map(storyInlineMarkdown).join('<br>')}</p>`);paragraph=[];}};
     const flushList=()=>{if(listItems.length){blocks.push(`<${listType}>${listItems.map(x=>`<li>${storyInlineMarkdown(x)}</li>`).join('')}</${listType}>`);listItems=[];listType='';}};
@@ -2070,6 +2242,20 @@
       const raw=lines[lineIndex];
       const line=raw.trim();
       if(!line){flushParagraph();flushList();continue;}
+      const weaponAttackRequest=line.match(/^\[\[SALDIRI_ISTEGI:([0-9a-f-]{36}):((?:npc:[a-z0-9][a-z0-9_-]{1,78})|[0-9a-f-]{36}):([^:\]]{1,110}):(normal|advantage|disadvantage)\]\]$/i);
+      if(weaponAttackRequest){
+        flushParagraph();flushList();
+        const requestIndex=weaponAttackIndex++;
+        const targetId=weaponAttackRequest[1];
+        if(targetId!==String(viewerId||''))continue;
+        const requestKey=messageKey+':'+requestIndex+':'+weaponAttackRequest[0];
+        const request={key:requestKey,markerIndex:requestIndex,messageId:messageKey,
+          targetActorId:weaponAttackRequest[2],weaponInstanceId:weaponAttackRequest[3],mode:weaponAttackRequest[4].toLowerCase()};
+        const stored=getStoredWeaponAttackResult(requestKey);
+        if(stored)blocks.push(renderWeaponAttackRequestCard(request,stored));
+        else if(firstPendingWeaponAttack?.key===requestKey)blocks.push(renderWeaponAttackRequestCard(request));
+        continue;
+      }
       const initiativeRequest=line.match(/^\[\[INISIYATIF_ISTEGI:([0-9a-f-]{36})\]\]$/i);
       if(initiativeRequest){flushParagraph();flushList();const targetId=initiativeRequest[1];markerIndex++;if(targetId===String(viewerId||'')){const key=`${messageKey}:initiative:${targetId}`;blocks.push(renderInitiativeRequestCard(key));}continue;}
       const rollRequest=line.match(/^\[\[ZAR_ISTEGI:(?:([0-9a-f-]{36}):)?(str|dex|con|int|wis|cha):(\d{1,2}):(kurtarma|kontrol)(?::(acrobatics|animal_handling|arcana|athletics|deception|history|insight|intimidation|investigation|medicine|nature|perception|performance|persuasion|religion|sleight_of_hand|stealth|survival))?\]\]$/i);
@@ -2115,6 +2301,14 @@
   if(!document.documentElement.dataset.storyFeedDelegatesBound){
     document.documentElement.dataset.storyFeedDelegatesBound='1';
     document.addEventListener('click',event=>{
+      const attackButton=event.target?.closest?.('[data-roll-weapon-attack],[data-apply-weapon-attack]');
+      if(attackButton){
+        const key=String(attackButton.getAttribute('data-roll-weapon-attack')||
+          attackButton.getAttribute('data-apply-weapon-attack')||'');
+        const request=pendingStoryWeaponAttackRequests().find(item=>item.key===key);
+        if(request)rollWeaponAttackRequest(request);
+        return;
+      }
       const button=event.target?.closest?.('[data-story-return-new]');
       if(!button)return;
       const feed=button.closest('#messageFeed');
@@ -2164,7 +2358,12 @@
   function stopPolling(){ if(poller){clearInterval(poller);poller=null;} }
   function connect(){
     if(!config?.url || !config?.key) return false;
-    try { supabase = window.supabase.createClient(config.url.replace(/\/$/,''), config.key); return true; }
+    try {
+      supabase = window.supabase.createClient(config.url.replace(/\/$/,''), config.key);
+      // V5 encounter overlay shares this same Auth client; no second refresh-token owner is created.
+      window.__GM_MASASI_SUPABASE__ = supabase;
+      return true;
+    }
     catch(e){ console.error(e); return false; }
   }
   // S-02. This code runs inside the standalone A16.35 application closure.
@@ -2189,6 +2388,281 @@
     if(response.error) throw new Error(response.error.message);
     return response.data;
   }
+
+  // V5 Sahne Motoru: deterministik üretim + S-02 yetkili oda deposu.
+  let v5SceneState={scope:'',revision:0,scene:null,loaded:false,loading:false,dirty:false,error:'',requestId:null,promise:null};
+  let v5ScenePollTimer=null;
+  function v5SceneScopeKey(){return String(session?.code||'').toUpperCase()+':'+String(session?.memberId||'');}
+  function renderV5ScenePage(){
+    return `<section class="v5-scene-page">
+      <div class="v5-scene-heading"><div><span class="eyebrow">V5 · SAHNE VE MEKÂN</span><h2>Ortak Sahne Haritası</h2><p class="sheet-note">Dört deterministik mekân türü. Harita ve üzerindeki varlıklar oda üyeleriyle eşitlenir; değişiklikleri yalnızca Oyun Yöneticisi kaydeder.</p></div><span class="inventory-version-tag">Mekân Motoru v1</span></div>
+      <div id="v5SceneWorkspace">${renderV5SceneWorkspace()}</div>
+    </section>`;
+  }
+  function renderV5SceneWorkspace(){
+    const state=v5SceneState,engine=window.GMSceneEngine,isGM=hasHostAccess();
+    if(!engine)return '<div class="panel"><p class="muted">Sahne Motoru dosyası yüklenemedi.</p></div>';
+    if(state.loading&&!state.loaded)return '<div class="panel v5-scene-loading">Sahne verisi yükleniyor…</div>';
+    if(state.error&&!state.loaded)return `<div class="panel"><p class="error">${esc(state.error)}</p><button type="button" class="btn btn-ghost" data-v5-scene-refresh>Yeniden dene</button></div>`;
+    const typeOptions=Object.entries(engine.TYPES).map(([key,label])=>`<option value="${esc(key)}" ${state.scene?.type===key?'selected':''}>${esc(label)}</option>`).join('');
+    const creator=isGM?`<div class="v5-scene-create-row">
+      <label class="field"><span>Mekân türü</span><select id="v5SceneType">${typeOptions}</select></label>
+      <label class="field"><span>Üretim tohumu</span><input id="v5SceneSeed" maxlength="64" value="${esc(state.scene?.seed||'NERIS-001')}" placeholder="NERIS-001"></label>
+      <button type="button" class="btn btn-gold" data-v5-scene-create>${state.scene?'Yeni sahne üret':'Sahne üret'}</button>
+    </div>`:'';
+    if(!state.scene)return `<div class="panel v5-scene-empty"><h3>Bu odada henüz sahne yok</h3><p class="sheet-note">${isGM?'Bir mekân seçip üret; ardından kaydet.':'Oyun Yöneticisi ilk sahneyi oluşturduğunda burada görünecek.'}</p>${creator}</div>`;
+    let svg='';
+    try{svg=engine.renderToString(state.scene);}catch(error){return `<div class="panel"><p class="error">Sahne çizilemedi: ${esc(error.message||error)}</p></div>`;}
+    const entities=state.scene.entities.map(entity=>isGM?`<div class="v5-scene-entity-row" data-v5-scene-entity-row="${esc(entity.id)}">
+      <div class="v5-scene-entity-name"><strong>${esc(entity.name||entity.id)}</strong><small>${esc(engine.KINDS[entity.kind]||entity.kind)} · ${esc(entity.id)}</small></div>
+      <label>X <input type="number" min="0" max="${state.scene.width-1}" data-v5-scene-x value="${entity.x}"></label>
+      <label>Y <input type="number" min="0" max="${state.scene.height-1}" data-v5-scene-y value="${entity.y}"></label>
+      <button type="button" class="btn btn-ghost" data-v5-scene-move="${esc(entity.id)}">Taşı</button>
+      <button type="button" class="btn btn-ghost v5-scene-danger" data-v5-scene-remove="${esc(entity.id)}">Sil</button>
+    </div>`:`<div class="v5-scene-entity-readonly"><strong>${esc(entity.name||entity.id)}</strong><small>${esc(engine.KINDS[entity.kind]||entity.kind)} · X ${entity.x}, Y ${entity.y}</small></div>`).join('');
+    const gmControls=isGM?`<div class="panel v5-scene-editor">
+      <h3>Harita varlıkları</h3>
+      <div class="v5-scene-create-row">
+        <label class="field"><span>Varlık adı</span><input id="v5SceneEntityName" maxlength="60" value="Raziel"></label>
+        <label class="field"><span>Tür</span><select id="v5SceneEntityKind"><option value="pc">Oyuncu karakteri</option><option value="ally">Dost NPC</option><option value="neutral">Tarafsız NPC</option><option value="enemy">Düşman</option><option value="object">Nesne</option></select></label>
+        <label class="field"><span>X</span><input id="v5SceneEntityX" type="number" min="0" max="${state.scene.width-1}" value="5"></label>
+        <label class="field"><span>Y</span><input id="v5SceneEntityY" type="number" min="0" max="${state.scene.height-1}" value="5"></label>
+        <button type="button" class="btn btn-ghost" data-v5-scene-add>Varlık ekle</button>
+      </div>
+      <div class="v5-scene-entities">${entities||'<p class="muted">Haritada henüz işaretlenmiş varlık yok.</p>'}</div>
+      <div class="v5-scene-save-row"><span class="v5-scene-revision">Revizyon ${state.revision}${state.dirty?' · Kaydedilmemiş değişiklik':''}</span><button type="button" class="btn btn-gold" data-v5-scene-save ${state.dirty?'':'disabled'}>Sahneyi kaydet</button></div>
+    </div>`:`<div class="panel v5-scene-editor"><h3>Haritadaki varlıklar</h3><div class="v5-scene-entities">${entities||'<p class="muted">Haritada henüz işaretlenmiş varlık yok.</p>'}</div><small class="sheet-note">Harita değişiklikleri Oyun Yöneticisi tarafından yapılır.</small></div>`;
+    return `<div class="v5-scene-meta"><span>${esc(engine.TYPES[state.scene.type]||state.scene.type)} · ${state.scene.width} × ${state.scene.height}</span><span>Revizyon ${state.revision}${state.dirty?' · Kaydedilmedi':''}</span><button type="button" class="btn btn-ghost" data-v5-scene-refresh>↻ Yenile</button></div>
+      <div class="v5-scene-canvas">${svg}</div>
+      ${creator}
+      ${gmControls}
+      <div class="v5-scene-footnote">Üretim tohumu: ${esc(state.scene.seed)} · Üretici sürümü: ${esc(state.scene.generatorVersion||engine.version)}</div>`;
+  }
+  async function loadV5RoomScene(force=false){
+    const scope=v5SceneScopeKey();
+    if(v5SceneState.scope!==scope)v5SceneState={scope,revision:0,scene:null,loaded:false,loading:false,dirty:false,error:'',requestId:null,promise:null};
+    if(v5SceneState.dirty){
+      if(force)toast('Kaydedilmemiş sahne değişiklikleri var. Önce kaydet; yerel düzenleme yenilemeyle silinmedi.');
+      return;
+    }
+    if(v5SceneState.loading&&v5SceneState.promise)return v5SceneState.promise;
+    v5SceneState.loading=true;
+    const workspace=$('#v5SceneWorkspace');if(workspace)workspace.innerHTML=renderV5SceneWorkspace();
+    v5SceneState.promise=(async()=>{
+      const data=await s02Call('s02_scene_read_v1',{p_code:session.code,p_invite:session.inviteKey});
+      v5SceneState.revision=Number(data?.revision)||0;
+      v5SceneState.scene=data?.status==='ok'&&data.scene?window.GMSceneEngine.deserializeScene(JSON.stringify(data.scene)):null;
+      v5SceneState.loaded=true;v5SceneState.error='';v5SceneState.dirty=false;v5SceneState.requestId=null;
+    })().catch(error=>{v5SceneState.error=String(error?.message||error);v5SceneState.loaded=false;}).finally(()=>{
+      v5SceneState.loading=false;v5SceneState.promise=null;
+      const node=$('#v5SceneWorkspace');if(node){node.innerHTML=renderV5SceneWorkspace();bindV5ScenePageControls();}
+    });
+    return v5SceneState.promise;
+  }
+  function markV5SceneDirty(){v5SceneState.dirty=true;v5SceneState.requestId=null;const node=$('#v5SceneWorkspace');if(node){node.innerHTML=renderV5SceneWorkspace();bindV5ScenePageControls();}}
+  function bindV5ScenePageControls(){
+    const workspace=$('#v5SceneWorkspace');if(!workspace)return;
+    workspace.querySelector('[data-v5-scene-create]')?.addEventListener('click',()=>{
+      try{
+        const type=workspace.querySelector('#v5SceneType')?.value||'han';
+        const seed=String(workspace.querySelector('#v5SceneSeed')?.value||'').trim();
+        v5SceneState.scene=window.GMSceneEngine.generateScene({type,seed});
+        markV5SceneDirty();toast('Sahne üretildi. Kalıcı olması için kaydet.');
+      }catch(error){toast(error?.message||'Sahne üretilemedi.');}
+    });
+    workspace.querySelector('[data-v5-scene-add]')?.addEventListener('click',()=>{
+      try{
+        const name=String(workspace.querySelector('#v5SceneEntityName')?.value||'').trim()||'Yeni varlık';
+        const kind=workspace.querySelector('#v5SceneEntityKind')?.value||'pc';
+        const x=Number(workspace.querySelector('#v5SceneEntityX')?.value??5);
+        const y=Number(workspace.querySelector('#v5SceneEntityY')?.value??5);
+        const objectType=kind==='object'?'chest':undefined;
+        window.GMSceneEngine.addEntity(v5SceneState.scene,{kind,type:objectType,name,x,y});
+        markV5SceneDirty();
+      }catch(error){toast(error?.message||'Varlık eklenemedi.');}
+    });
+    workspace.querySelectorAll('[data-v5-scene-move]').forEach(button=>button.addEventListener('click',()=>{
+      try{
+        const row=button.closest('[data-v5-scene-entity-row]');
+        const x=Number(row?.querySelector('[data-v5-scene-x]')?.value);
+        const y=Number(row?.querySelector('[data-v5-scene-y]')?.value);
+        window.GMSceneEngine.moveEntity(v5SceneState.scene,button.dataset.v5SceneMove,{x,y});markV5SceneDirty();
+      }catch(error){toast(error?.message||'Varlık taşınamadı.');}
+    }));
+    workspace.querySelectorAll('[data-v5-scene-remove]').forEach(button=>button.addEventListener('click',()=>{
+      try{window.GMSceneEngine.removeEntity(v5SceneState.scene,button.dataset.v5SceneRemove);markV5SceneDirty();}
+      catch(error){toast(error?.message||'Varlık kaldırılamadı.');}
+    }));
+    workspace.querySelector('[data-v5-scene-save]')?.addEventListener('click',saveV5RoomScene);
+    workspace.querySelector('[data-v5-scene-refresh]')?.addEventListener('click',()=>loadV5RoomScene(true));
+  }
+  function bindV5ScenePage(){
+    bindV5ScenePageControls();
+    loadV5RoomScene();
+    if(v5ScenePollTimer)clearInterval(v5ScenePollTimer);
+    v5ScenePollTimer=setInterval(()=>{
+      if(activeTab==='scene'&&!document.hidden&&!v5SceneState.dirty&&!v5SceneState.loading)loadV5RoomScene(true).catch(()=>{});
+    },5000);
+  }
+  async function saveV5RoomScene(){
+    if(!hasHostAccess()){toast('Sahneyi yalnızca Oyun Yöneticisi kaydedebilir.');return;}
+    if(!v5SceneState.scene||!v5SceneState.dirty)return;
+    if(!v5SceneState.requestId)v5SceneState.requestId=crypto.randomUUID();
+    const button=$('#v5SceneWorkspace [data-v5-scene-save]');if(button)button.disabled=true;
+    try{
+      const result=await s02Call('s02_scene_save_v1',{
+        p_code:session.code,p_invite:session.inviteKey,p_gm_key:session.gmKey,
+        p_request_id:v5SceneState.requestId,p_expected_revision:v5SceneState.revision,
+        p_scene:v5SceneState.scene
+      });
+      if(result?.status==='conflict'){
+        toast(`Sahne revizyonu değişmiş. Sunucudaki revizyon ${result.current_revision}; önce yenileyip birleştir.`);
+        if(button)button.disabled=false;return;
+      }
+      if(result?.status!=='saved')throw new Error('Sahne kaydı doğrulanamadı.');
+      v5SceneState.revision=Number(result.revision)||v5SceneState.revision;
+      v5SceneState.dirty=false;v5SceneState.requestId=null;
+      const node=$('#v5SceneWorkspace');if(node){node.innerHTML=renderV5SceneWorkspace();bindV5ScenePageControls();}
+      toast('Sahne kaydedildi ve oyuncularla eşitlendi.');
+    }catch(error){if(button)button.disabled=false;toast((error?.message||'Sahne kaydedilemedi.')+' Aynı işlem kimliğiyle yeniden deneyebilirsin.');}
+  }
+
+  // One browser-stored operation id links the S-02 player message and the V4/NE narrative turn.
+  const V5_NARRATIVE_PENDING_PREFIX='gm_masasi_v5_narrative_pending_v1';
+  function v5NarrativePendingStorageKey(){
+    if(!session?.code||!session?.memberId)return '';
+    return `${V5_NARRATIVE_PENDING_PREFIX}:${String(session.code).toUpperCase()}:${String(session.memberId)}`;
+  }
+  function readV5NarrativePending(){
+    const key=v5NarrativePendingStorageKey();if(!key)return null;
+    try{
+      const pending=JSON.parse(localStorage.getItem(key)||'null');
+      if(!pending||pending.version!==1||pending.roomCode!==String(session.code).toUpperCase()||
+         pending.memberId!==String(session.memberId)||typeof pending.content!=='string'||
+         !/^[0-9a-f-]{36}$/i.test(String(pending.requestId||''))||
+         !/^[0-9a-f-]{36}$/i.test(String(pending.operationId||'')))return null;
+      return pending;
+    }catch{return null;}
+  }
+  function saveV5NarrativePending(pending){
+    const key=v5NarrativePendingStorageKey();
+    if(!key)throw new Error('Anlatı işlemi için oda ve oyuncu oturumu bulunamadı.');
+    try{localStorage.setItem(key,JSON.stringify(pending));}
+    catch{throw new Error('Bekleyen anlatı işlemi tarayıcıya kaydedilemedi. Depolama alanını kontrol et; mesaj gönderilmedi.');}
+  }
+  function clearV5NarrativePending(){
+    const key=v5NarrativePendingStorageKey();if(!key)return;
+    try{localStorage.removeItem(key);}catch(e){console.warn('V5 anlatı makbuzu tarayıcıdan temizlenemedi:',e);}
+  }
+  function getV5NarrativePending(content,source='chat'){
+    const stableContent=String(content||'').trim();
+    let pending=readV5NarrativePending();
+    if(pending){
+      if(pending.content!==stableContent||pending.source!==source){
+        throw new Error('Önce bekleyen anlatı işlemini aynı metinle tamamlamalısın. Önceki metin tekrar gönderilmeden yeni metin başlatılamaz.');
+      }
+      return pending;
+    }
+    pending={
+      version:1,
+      roomCode:String(session.code).toUpperCase(),
+      memberId:String(session.memberId),
+      source,
+      content:stableContent,
+      requestId:crypto.randomUUID(),
+      operationId:crypto.randomUUID(),
+      createdAt:new Date().toISOString(),
+      chatSaved:false
+    };
+    saveV5NarrativePending(pending);
+    return pending;
+  }
+  async function callV5NarrativeRuntime(pending){
+    await s02Ready();
+    if(!config?.url||!config?.key)throw new Error('V5 Runtime için Supabase bağlantı ayarı bulunamadı.');
+    const auth=await supabase.auth.getSession();
+    if(auth.error||!auth.data?.session?.access_token)throw new Error(auth.error?.message||'Oyuncu oturumu doğrulanamadı.');
+    const response=await fetch(config.url.replace(/\/$/,'')+'/functions/v1/gm-v5-runtime',{
+      method:'POST',
+      headers:{
+        apikey:config.key,
+        Authorization:'Bearer '+auth.data.session.access_token,
+        'Content-Type':'application/json',
+        Accept:'application/json'
+      },
+      cache:'no-store',
+      body:JSON.stringify({
+        protocol:'GM_GAME_COMMAND_V1',
+        action:'narrative.turn',
+        request_id:pending.requestId,
+        operation_id:pending.operationId,
+        idempotency_key:`narrative:${String(session.code).toUpperCase()}:${pending.operationId}`,
+        command_type:'narrative.turn',
+        room_auth:{room_code:String(session.code).toUpperCase()},
+        payload:{user_message:pending.content,npc_ids:[]}
+      })
+    });
+    const body=await response.json().catch(()=>null);
+    if(!response.ok||!body||body.protocol!=='GM_GAME_RESULT_V1'||body.status!=='committed'){
+      const code=body?.error_code||body?.orchestrator_result?.error?.code||body?.orchestrator_result?.error||'V5_NARRATIVE_NOT_COMMITTED';
+      throw new Error(String(code));
+    }
+    return body;
+  }
+  async function submitV5NarrativeChat(content){
+    const pending=getV5NarrativePending(content,'chat');
+    if(!pending.chatSaved){
+      const saved=await s02Call('s02_chat_v2',{
+        p_code:session.code,
+        p_invite:session.inviteKey,
+        p_request_id:pending.requestId,
+        p_content:pending.content
+      });
+      if(saved?.ok!==true)throw new Error('Oyuncu konuşması S-02 tarafından kaydedildiği doğrulanamadı.');
+      pending.chatSaved=true;
+      saveV5NarrativePending(pending);
+    }
+    const result=await callV5NarrativeRuntime(pending);
+    clearV5NarrativePending();
+    return result;
+  }
+  async function callV5HostNarrativeRuntime(pending){
+    await s02Ready();
+    if(!config?.url||!config?.key)throw new Error('V5 Runtime için Supabase bağlantı ayarı bulunamadı.');
+    const auth=await supabase.auth.getSession();
+    if(auth.error||!auth.data?.session?.access_token)throw new Error(auth.error?.message||'GM oturumu doğrulanamadı.');
+    const roomCode=String(session.code).toUpperCase();
+    const response=await fetch(config.url.replace(/\/$/,'')+'/functions/v1/gm-v5-runtime',{
+      method:'POST',
+      headers:{
+        apikey:config.key,
+        Authorization:'Bearer '+auth.data.session.access_token,
+        'Content-Type':'application/json',
+        Accept:'application/json'
+      },
+      cache:'no-store',
+      body:JSON.stringify({
+        protocol:'GM_GAME_COMMAND_V1',
+        action:'narrative.gm_turn',
+        request_id:pending.requestId,
+        operation_id:pending.operationId,
+        idempotency_key:`narrative-gm:${roomCode}:${pending.operationId}`,
+        command_type:'narrative.gm_turn',
+        room_auth:{room_code:roomCode,gm_key:String(session.gmKey)},
+        payload:{user_message:pending.content,npc_ids:pending.npcIds}
+      })
+    });
+    const body=await response.json().catch(()=>null);
+    if(!response.ok||!body||body.protocol!=='GM_GAME_RESULT_V1'||
+       body.status!=='committed'||!body.write_result||body.write_result.ok!==true||
+       body.write_result.request_id!==pending.operationId){
+      const code=body?.error_code||body?.orchestrator_result?.error?.code||
+        body?.orchestrator_result?.error||'V5_GM_NARRATIVE_NOT_COMMITTED';
+      throw new Error(String(code));
+    }
+    return body;
+  }
+
   // Exact legacy dnd_* functions intentionally retained by the S-02 SQL grants.
   // All other legacy dnd_* endpoints fail closed in the client as well.
   const S02_ALLOWED_LEGACY_DND_RPCS=new Set([
@@ -3176,27 +3650,17 @@
       .filter(n=>n&&(n.in_scene===true||n.is_present===true||n.present===true||n.scene_presence===true||String(n.status||'').toLowerCase()==='present'||n.current_state?.in_scene===true))
       .map(n=>String(n.id||n.npc_id||n.key||''))
       .filter(id=>/^npc:[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)).slice(0,8);
-    const requestId=(typeof crypto!=='undefined'&&typeof crypto.randomUUID==='function')?crypto.randomUUID():null;
-    if(!requestId)throw new Error('Bu tarayıcı güvenli istek kimliği üretemiyor; Gemini isteği gönderilmedi.');
-    const startState={status:'running',turn_no:turnNo,memory_revision:Number(snapshot.room.memory_revision||0),started_at:Date.now(),request_id:requestId};
+    const makeNarrativeId=()=>typeof crypto!=='undefined'&&typeof crypto.randomUUID==='function'?crypto.randomUUID():null;
+    const requestId=forceRetry&&/^[0-9a-f-]{36}$/i.test(String(previous?.request_id||''))?previous.request_id:makeNarrativeId();
+    const operationId=requestId;
+    if(!requestId)throw new Error('Bu tarayıcı güvenli işlem kimliği üretemiyor; Gemini isteği gönderilmedi.');
+    const startState={status:'running',turn_no:turnNo,memory_revision:Number(snapshot.room.memory_revision||0),started_at:Date.now(),request_id:requestId,operation_id:operationId};
     writeGeminiAutoGmStateV1(storeKey,startState);
     geminiAutoGmBusyV1=true;
     setGeminiAutoGmStatusV1(`Gemini ${turnNo}. turu anlatıyor ve kaydediyor…`,false,false);
     try{
-      await s02Ready();
-      const {data,error}=await supabase.functions.invoke('gm-orchestrator',{body:{
-        protocol:'GM_ORCHESTRATOR_V1',schema_version:1,request_id:requestId,
-        room_code:String(session.code),gm_key:String(session.gmKey),user_message:userMessage,
-        npc_ids:npcIds,budget_chars:8500
-      }});
-      if(error){
-        let detail=error.message||'Gemini uç noktasına ulaşılamadı.';
-        try{const body=await error.context?.json?.();detail=body?.error?.code||body?.message||detail;}catch{}
-        throw new Error(detail);
-      }
-      if(!data||data.ok!==true)throw new Error(data?.error?.code||'Gemini oyun yöneticisi isteği başarısız oldu.');
-      if(!data.write_result||data.write_result.ok!==true)throw new Error(data.write_result?.code||data.write_result?.error?.code||'Gemini yanıt üretti ancak GM_UPDATE_V4 kaydı onaylanmadı.');
-      writeGeminiAutoGmStateV1(storeKey,{...startState,status:'done',completed_at:Date.now(),model:String(data.model||''),memory_revision:Number(data.write_result.memory_revision||0)});
+      const result=await callV5HostNarrativeRuntime({requestId,operationId,content:userMessage,npcIds});
+      writeGeminiAutoGmStateV1(storeKey,{...startState,status:'done',completed_at:Date.now(),model:'V5 Runtime',memory_revision:Number(result.write_result.memory_revision||0)});
       setGeminiAutoGmStatusV1(`Gemini ${turnNo}. turu yanıtladı. Anlatı ve izinli hikâye belleği V4 ile kaydedildi.`,false,false);
       toast('Gemini Oyun Yöneticisi yanıtladı; hikâye ve hafıza kaydedildi.');
       try{await loadSnapshot(true);}catch(refreshError){console.warn('Gemini kaydı başarılı; görünüm yenilemesi ertelendi:',refreshError);}
@@ -6750,17 +7214,23 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
         <button class="tab ${activeTab==='adventure'?'active':''}" data-tab="adventure">⚔ Macera</button>
         <button class="tab ${activeTab==='quests'?'active':''}" data-tab="quests">▤ Görevler${questNoticeCount?` <span class="quest-tab-badge">${questNoticeCount>9?'9+':questNoticeCount}</span>`:''}</button>
         <button class="tab ${activeTab==='character'?'active':''}" data-tab="character">♙ Karakterim</button>
+        <button class="tab ${activeTab==='scene'?'active':''}" data-tab="scene">⌖ Sahne</button>
         <button class="tab ${activeTab==='atlas'?'active':''}" data-tab="atlas">✧ Külliyat</button>
         ${isHost?'<button class="tab '+(activeTab==='gm'?'active':'')+'" data-tab="gm">✦ Oyun Yöneticisi</button>':''}
       </nav>
       <div class="room-content">
-      ${activeTab==='adventure'?renderAdventure(room,players,messages,actions,myChar,false):activeTab==='quests'?renderQuestPage(room,players):activeTab==='character'?renderCharacter(myChar,false):activeTab==='atlas'?renderAtlas(room,players):isHost?safeRenderGM(room,players,messages,actions):renderAdventure(room,players,messages,actions,myChar,false)}
+      ${activeTab==='adventure'?renderAdventure(room,players,messages,actions,myChar,false):activeTab==='quests'?renderQuestPage(room,players):activeTab==='character'?renderCharacter(myChar,false):activeTab==='scene'?renderV5ScenePage(room,players):activeTab==='atlas'?renderAtlas(room,players):isHost?safeRenderGM(room,players,messages,actions):renderAdventure(room,players,messages,actions,myChar,false)}
       </div>
       </div>
     `;
     if(activeTab==='adventure')restoreJournalViewState(journalViewState);
     if(activeTab==='quests')restoreQuestPageViewState(previousQuestViewState||retainedQuestPageViewState);
     localizeVisibleText(app);
+    if(activeTab==='scene'){
+      bindV5ScenePage();
+    }else{
+      if(v5ScenePollTimer){clearInterval(v5ScenePollTimer);v5ScenePollTimer=null;}
+    }
     if(activeTab==='adventure'){
       applyAdventurePanelVisibility();
       const panelMenu=$('.dashboard-panel-menu');if(panelMenu)panelMenu.open=dashboardPanelMenuOpen;
@@ -11394,8 +11864,15 @@ GÖRSEL YÖNERGE
   }
   async function submitChatMessage(e){
     e?.preventDefault?.();const form=$('#actionForm');const field=form?.elements.namedItem('action');const content=String(field?.value||'').trim();if(!content){toast('Önce konuşma metnini yazmalısın.');return;}if(content.length>1800){toast('Serbest konuşma en fazla 1.800 karakter olabilir.');return;}const button=form?.querySelector('[data-composer-submit]');if(button)button.disabled=true;
-    try{await rpc('dnd_submit_chat',{p_room_code:session.code,p_invite_key:session.inviteKey,p_member_id:session.memberId,p_content:content});if(field)field.value='';const chatDraft=captureActionDraftState();if(chatDraft){chatDraft.actionText='';saveActionComposerDraft(chatDraft);}await loadSnapshot(true);toast('Konuşman masaya gönderildi. Eylem hakkın değişmedi.');}
-    catch(err){toast(err?.message||'Konuşma gönderilemedi. Konuşma için Supabase SQL geçişini kurmalısın.');}finally{if(button?.isConnected)button.disabled=false;}
+    try{
+      const result=await submitV5NarrativeChat(content);
+      if(field)field.value='';
+      const chatDraft=captureActionDraftState();if(chatDraft){chatDraft.actionText='';saveActionComposerDraft(chatDraft);}
+      await loadSnapshot(true);
+      toast(result.narrative||'Konuşman ve Oyun Yöneticisi anlatısı masaya kaydedildi. Eylem hakkın değişmedi.');
+    }catch(err){
+      toast((err?.message||'Konuşma gönderilemedi.')+' Konuşma kaydı oluştuysa aynı metni tekrar gönder; aynı işlem kimliğiyle devam edilecek.');
+    }finally{if(button?.isConnected)button.disabled=false;}
   }
   async function submitAction(e){
     e.preventDefault();if(flexibleCastingBusy){toast('Esnek Büyü dönüşümü kaydediliyor. Kaydetme bitince hamleni gönderebilirsin.');return;}const form=e.currentTarget;setBusy(form,true);let spellRollback=null;let turnEconomyRollbackCharacter=null;let turnEconomyNext=null;let turnEconomyChanged=false;let turnEconomyPersisted=false;
@@ -12510,6 +12987,121 @@ GÖRSEL YÖNERGE
     else{showHome();}
   }
   bootGM().catch(err=>{console.error('GM Masası başlatılamadı:',err);try{showConfig();toast(err.message||'Uygulama başlatılamadı.');}catch(_){}});
+  // Death 2014 integration. This block runs inside the S-02 application scope.
+  // All dice and state changes are resolved by the server.
+  (() => {
+    let panel, pending = null, lastTurn = '', lastSession = '', busy = false;
+    const el = id => panel.querySelector('#death14-' + id);
+    const show = value => { el('output').textContent = typeof value === 'string' ? value : JSON.stringify(value, null, 2); };
+    const call = (name, args = {}) => s02Call(name, { p_code: session.code, ...args });
+    const uuid = () => {
+      if (!globalThis.crypto?.randomUUID) throw new Error('Güvenli bağlantı gerekli.');
+      return crypto.randomUUID();
+    };
+    async function run(fn) {
+      if (busy) return;
+      busy = true;
+      try { await fn(); } catch (e) { show(e.message || String(e)); } finally { busy = false; }
+    }
+    const member = () => el('member').value;
+    const gm = () => {
+      if (!session?.gmKey) throw new Error('GM oturumu gerekli.');
+      return session.gmKey;
+    };
+    async function sendPending() {
+      if (!pending) throw new Error('Bekleyen istek yok.');
+      if (pending.code !== session?.code) throw new Error('Bekleyen istek farklı bir odaya ait.');
+      const result = await call('death2014_gm_event', pending.args);
+      pending = null;
+      show(result);
+      await loadSnapshot(true);
+    }
+    async function event(kind) {
+      if (pending) throw new Error('Önce bekleyen isteği yeniden gönderin veya sonucu kontrol ederek bırakın.');
+      const key = gm(), target = member();
+      if (!target) throw new Error('Oyuncu seçin.');
+      const current = await call('death2014_gm_status', { p_gm_key: key, p_member: target });
+      const amount = ['damage', 'heal'].includes(kind) ? Number(el('amount').value) : null;
+      if (amount !== null && (!Number.isSafeInteger(amount) || amount < 0 || amount > 999999)) throw new Error('Miktar geçersiz.');
+      const receipt = kind === 'medicine' ? el('receipt').value.trim() : null;
+      if (kind === 'medicine' && !receipt) throw new Error('Tıp makbuzu gerekli.');
+      pending = { code: session.code, args: { p_gm_key: key, p_member: target, p_event: uuid(),
+        p_revision: current.revision, p_kind: kind, p_amount: amount, p_critical: el('critical').checked,
+        p_receipt: receipt } };
+      await sendPending();
+    }
+    function mount() {
+      if (!document.body) return;
+      if (!session?.code || !session?.memberId) { if (panel) panel.hidden = true; return; }
+      if (!panel) {
+        panel = document.createElement('details');
+        panel.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:99998;background:#202127;color:white;border:1px solid #777;border-radius:8px;padding:10px;width:min(350px,90vw);max-height:70vh;overflow:auto;font:14px system-ui';
+        panel.innerHTML = '<summary>Ölüm kurtulmaları · 2014</summary><div style="display:grid;gap:6px;padding-top:8px">' +
+          '<button id="death14-status">Kendi durumumu göster</button>' +
+          '<div id="death14-gm"><div style="display:grid;gap:5px">' +
+          '<label>Oyuncu <select id="death14-member"></select></label>' +
+          '<button id="death14-enroll">Sistemi bu oyuncuda etkinleştir</button>' +
+          '<button id="death14-gmstatus">Oyuncunun durumunu göster</button>' +
+          '<label>Çözümlenmiş hasar / iyileştirme <input id="death14-amount" type="number" min="0" max="999999" value="1"></label>' +
+          '<label><input id="death14-critical" type="checkbox"> Kritik hasar</label>' +
+          '<button id="death14-damage">Hasarı uygula</button><button id="death14-heal">İyileştir</button>' +
+          '<button id="death14-stabilize">Dengele</button>' +
+          '<label>Makbuz <input id="death14-receipt"></label><button id="death14-medicine">Tıp sonucunu uygula</button>' +
+          '<label>Şifacı üye kimliği <input id="death14-healer"></label><button id="death14-authorize">Tıp kontrolüne izin ver</button>' +
+          '<button id="death14-retry">Bekleyen isteği yeniden gönder</button><button id="death14-discard">Sonucu kontrol ettim, bekleyen isteği bırak</button>' +
+          '</div></div>' +
+          '<label>Şifacı için hedef kimliği <input id="death14-target"></label>' +
+          '<label>GM Tıp izni <input id="death14-permit"></label><button id="death14-roll">Tıp kontrolünü yap</button>' +
+          '<pre id="death14-output" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></div>';
+        document.body.appendChild(panel);
+        const bind = (id, fn) => { el(id).onclick = () => run(fn); };
+        bind('status', async () => show(await call('death2014_status')));
+        bind('enroll', async () => { show(await call('death2014_enroll', { p_gm_key: gm(), p_member: member() })); await loadSnapshot(true); });
+        bind('gmstatus', async () => show(await call('death2014_gm_status', { p_gm_key: gm(), p_member: member() })));
+        for (const kind of ['damage', 'heal', 'stabilize', 'medicine']) bind(kind, () => event(kind));
+        bind('retry', sendPending);
+        bind('discard', async () => { if (pending && !confirm('İşlem sunucuda uygulanmış olabilir. Durumu kontrol ettiniz mi?')) return; pending = null; show('Bekleyen istek bırakıldı.'); });
+        bind('authorize', async () => {
+          const target = member(), healer = el('healer').value.trim();
+          if (!target || !healer) throw new Error('Hedef ve şifacı gerekli.');
+          show(await call('s02_authorize', { p_gm_key: gm(), p_member: healer, p_action: uuid(),
+            p_content: 'death2014:medicine:' + target, p_ability: 'wis', p_skill: 'medicine', p_mode: 'normal' }));
+        });
+        bind('roll', async () => {
+          const target = el('target').value.trim(), permit = el('permit').value.trim();
+          if (!target || !permit) throw new Error('Hedef ve izin gerekli.');
+          show(await call('s02_roll_v2', { p_permit: permit, p_content: 'death2014:medicine:' + target }));
+        });
+      }
+      panel.hidden = false;
+      el('gm').hidden = !session.gmKey;
+      if (lastSession !== session.code) { lastSession = session.code; lastTurn = ''; }
+      if (session.gmKey) {
+        const select = el('member'), selected = select.value;
+        const players = (snapshot?.players || []).filter(p => p.role === 'player');
+        const signature = JSON.stringify(players.map(p => [p.id, p.display_name]));
+        if (select.dataset.signature !== signature) {
+          select.replaceChildren(...players.map(p => new Option(p.character?.name || p.display_name || p.id, p.id)));
+          if (players.some(p => p.id === selected)) select.value = selected;
+          select.dataset.signature = signature;
+        }
+      }
+      const combat = getPublicRoomState().combat;
+      const turn = combat?.active && String(combat.currentActorId) === String(session.memberId) ? combat.turnId : '';
+      if (turn && turn !== lastTurn && !busy) {
+        lastTurn = turn;
+        run(async () => {
+          try {
+            const state = await call('death2014_status');
+            if (!state) return;
+            const result = await call('death2014_turn_result', { p_turn: String(turn) });
+            if (result) { show(result); panel.open = true; await loadSnapshot(true); }
+          } catch (e) { lastTurn = ''; throw e; }
+        });
+      }
+    }
+    setInterval(mount, 1500);
+  })();
 })();
 </script>
 
@@ -13916,6 +14508,8 @@ GÖRSEL YÖNERGE
   @media(max-width:620px){.shadow-audit-stats{grid-template-columns:1fr}.shadow-audit-stats>div{grid-template-columns:auto 1fr;align-items:center}.shadow-audit-stats b{font-size:16px}}
 </style>
 
+<script src="./v5-encounter.js" defer></script>
+
 </body>
 </html>
 <style id="a16-18-story-presentation">
@@ -13923,7 +14517,9 @@ GÖRSEL YÖNERGE
 .message-feed{position:relative;gap:17px;padding:4px 9px 20px 2px;scroll-behavior:auto}
 .message-feed::before{content:"";position:absolute;z-index:0;left:8px;top:8px;bottom:28px;width:1px;background:linear-gradient(180deg,transparent 0,var(--line) 5%,var(--line) 94%,transparent 100%);pointer-events:none}
 .message-feed>.message,.message-feed>.story-turn-divider,.message-feed>.story-chapter-divider{position:relative;z-index:1;margin-left:21px;min-width:0;max-width:calc(100% - 21px)}
-.message-feed>.message::before{content:"";position:absolute;left:-18px;top:25px;width:7px;height:7px;border-radius:50%;background:var(--line);border:2px solid var(--bg);box-shadow:0 0 0 1px var(--line)}
+.message-feed>.message::before{content:"";position:absolute;left:-18px;top:25px;width:7px;height:7px;border-radius:50%;background:
+
+var(--line);border:2px solid var(--bg);box-shadow:0 0 0 1px var(--line)}
 .message-feed>.message.gm::before{background:var(--gold);box-shadow:0 0 0 1px color-mix(in srgb,var(--gold) 55%,transparent)}
 .message-feed>.message.chat::before{background:#8eb8a0;box-shadow:0 0 0 1px #536b62}
 .message-feed>.message.roll-summary-message::before{background:var(--blue);box-shadow:0 0 0 1px color-mix(in srgb,var(--blue) 55%,transparent)}
@@ -14251,4 +14847,34 @@ GÖRSEL YÖNERGE
     .composer-keyboard-hint{display:none!important}
     .composer-action-row .composer-submit-button{flex:1 1 auto!important;min-width:0!important}
   }
+</style>
+
+<style id="v5-scene-engine-ui">
+.v5-scene-page{display:grid;gap:14px;padding:4px 0 20px}
+.v5-scene-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:8px 3px 4px}
+.v5-scene-heading h2{margin:5px 0;font-size:clamp(22px,3vw,30px);color:var(--text)}
+.v5-scene-heading .sheet-note{max-width:740px;margin:0}
+.v5-scene-create-row{display:flex;align-items:end;flex-wrap:wrap;gap:10px}
+.v5-scene-create-row .field{flex:1 1 145px;min-width:115px;margin:0}
+.v5-scene-create-row .btn{min-height:40px}
+.v5-scene-empty{display:grid;gap:12px;padding:20px}
+.v5-scene-loading{padding:22px;text-align:center;color:var(--muted)}
+.v5-scene-meta{display:flex;align-items:center;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:12px}
+.v5-scene-meta .btn{margin-left:auto}
+.v5-scene-canvas{overflow:hidden;border:1px solid var(--line);border-radius:14px;background:#11151d;box-shadow:0 12px 35px #0005}
+.v5-scene-canvas svg{display:block;width:100%;height:auto;max-height:76vh}
+.v5-scene-editor{display:grid;gap:12px;padding:14px}
+.v5-scene-editor h3{margin:0}
+.v5-scene-entities{display:grid;gap:7px}
+.v5-scene-entity-row{display:grid;grid-template-columns:minmax(120px,1fr) 75px 75px auto auto;align-items:center;gap:7px;padding:8px;border:1px solid var(--line);border-radius:9px}
+.v5-scene-entity-name{display:grid;gap:2px;min-width:0}
+.v5-scene-entity-name strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v5-scene-entity-name small,.v5-scene-entity-readonly small{color:var(--muted);font-size:10px}
+.v5-scene-entity-row label{display:grid;gap:3px;color:var(--muted);font-size:10px}
+.v5-scene-entity-row input{width:100%;min-width:0;padding:6px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--text)}
+.v5-scene-entity-readonly{display:flex;justify-content:space-between;gap:10px;padding:7px 4px;border-bottom:1px solid var(--line)}
+.v5-scene-save-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:9px;border-top:1px solid var(--line)}
+.v5-scene-revision,.v5-scene-footnote{font-size:11px;color:var(--muted)}
+.v5-scene-danger{color:#e28a83!important}
+@media(max-width:680px){.v5-scene-entity-row{grid-template-columns:1fr 1fr}.v5-scene-entity-name{grid-column:1/-1}.v5-scene-entity-row button{width:100%}.v5-scene-heading{display:block}.v5-scene-heading .inventory-version-tag{display:inline-flex;margin-top:8px}}
 </style>

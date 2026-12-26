@@ -15,8 +15,12 @@ assert.match(source, /death2014_turn_result/);
 assert.match(source, /s02_authorize/);
 assert.match(source, /s02_roll_v2/);
 
+// A source file is not an integration unless its exact block is embedded in the application.
+assert.ok(html.includes(source), 'Death Saves integration must be embedded in A16.35.1.');
+assert.equal(html.split(source).length - 1, 1, 'Death Saves integration must be embedded exactly once.');
+
 // Compile inline scripts from the canonical A16.35.1 UI without executing application code.
 for (const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
   if (!/\bsrc\s*=/.test(match[1]) && match[2].trim()) new vm.Script(match[2]);
 }
-console.log('Death 2014 adapter source and A16.35.1 host contracts verified. UI injection remains a separate integration step.');
+console.log('Death 2014 adapter, host contracts and embedded A16.35.1 panel verified.');

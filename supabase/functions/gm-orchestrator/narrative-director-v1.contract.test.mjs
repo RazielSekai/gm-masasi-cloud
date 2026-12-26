@@ -21,6 +21,15 @@ test("Anlatı Yönetmeni V1 yalnızca oyuncuya dönük anlatıcı çağrısına 
   assert.equal((directorBlock.match(/`/g) ?? []).length, 2, "director template literal must not contain unescaped backticks");
 });
 
+test("GM narrator uses the verified S-02 weapon attack marker, never an invented attack result", () => {
+  assert.match(source, /const DND_5E_ROLL_REQUEST_INSTRUCTION/);
+  assert.match(source, /SALDIRI_ISTEGI:OYUNCU_UUID:HEDEF_AKTOR_ID:SILAH_INSTANCE_ID/);
+  assert.match(source, /kuşanılmış silah instanceId/i);
+  assert.match(source, /S-02 makbuzu/);
+  assert.match(source, /Combat Owner'ın HP uygulaması doğrulanmadan/);
+  assert.match(source, /advantage veya disadvantage/);
+});
+
 test("GM-özel NPC planlayıcısı ayrı system instruction kullanmaya devam eder", () => {
   const start = source.indexOf("const PRIVATE_NPC_PLANNER_INSTRUCTION = `");
   assert.notEqual(start, -1, "private planner instruction missing");

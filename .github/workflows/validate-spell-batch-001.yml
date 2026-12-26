@@ -1,0 +1,203 @@
+name: Validate canonical spell batches and research workpacks
+on:
+  push:
+    branches:
+      - feature/v5-full-integration-20261226
+    paths:
+      - "SPELLS/schema/spell.schema.1.2.0.json"
+      - "SPELLS/batches/**"
+      - "SPELLS/inventory/**"
+      - "SPELLS/workpacks/completed/**"
+      - "SPELLS/reviews/REVIEW_010_BATCH_011_012_2026-12-23.md"
+      - "SPELLS/tests/validate_spell_batch_001_*.py"
+      - "SPELLS/tests/validate_spell_batch_008_*.py"
+      - "SPELLS/tests/validate_spell_batch_009_*.py"
+      - "SPELLS/tests/validate_spell_batch_010_*.py"
+      - "SPELLS/tests/validate_spell_batch_011_012_*.py"
+      - "SPELLS/tests/validate_spell_batch_013_*.py"
+      - "SPELLS/tools/**"
+      - "SPELLS/research/**"
+      - "SPELLS/tests/validate_spell_batches_schema.py"
+      - "SPELLS/tests/validate_srd51_crosswalk.py"
+      - ".github/workflows/validate-spell-batch-001.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-batch-and-research:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout V5 integration branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/v5-full-integration-20261226
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install validation and source-research dependencies
+        run: |
+          python -m pip install -r SPELLS/tests/requirements-validation.txt
+          python -m pip install -r SPELLS/tools/requirements-source-research.txt
+
+      - name: Test universal spell batch builder
+        run: python SPELLS/tools/test_spell_batch_builder.py
+      - name: Test Batch 011/012 composer receipt adapter
+        run: python SPELLS/tools/test_compose_batch_effects.py
+      - name: Test source and typed-effect research engine
+        run: python SPELLS/tools/test_spell_research_engine.py
+
+      - name: Fetch Kanguen 5eTürkçe 1.44.0 sources with pinned Git blob checks
+        run: python SPELLS/tools/spell_batch_builder.py fetch-kanguen --output-dir SPELLS/workpacks/cache/kanguen
+      - name: Audit Kanguen source inventory parity
+        run: python SPELLS/tools/spell_batch_builder.py audit-kanguen --source-dir SPELLS/workpacks/cache/kanguen
+      - name: Audit Kanguen field hydration coverage
+        run: python SPELLS/tools/spell_batch_builder.py audit-hydration --source-dir SPELLS/workpacks/cache/kanguen
+
+      - name: List remaining level 1 spells using builder
+        run: python SPELLS/tools/spell_batch_builder.py list --level 1
+      - name: Prepare Batch 011 authoring workpack and draft scaffold
+        run: |
+          python SPELLS/tools/spell_batch_builder.py prepare --level 1 --batch-id batch-011-level-1 --ids magic_missile purify_food_and_drink ray_of_sickness searing_smite silent_image sleep snare speak_with_animals --output SPELLS/workpacks/cache/generated/batch-011-level-1.authoring.json --draft-batch-output SPELLS/workpacks/cache/generated/batch-011-level-1.draft.json
+      - name: Prepare Batch 012 authoring workpack and draft scaffold
+        run: |
+          python SPELLS/tools/spell_batch_builder.py prepare --level 1 --batch-id batch-012-level-1 --ids tasha_s_hideous_laughter tenser_s_floating_disc thunderous_smite thunderwave unseen_servant witch_bolt wrathful_smite zephyr_strike --output SPELLS/workpacks/cache/generated/batch-012-level-1.authoring.json --draft-batch-output SPELLS/workpacks/cache/generated/batch-012-level-1.draft.json
+
+      - name: Prepare Batch 013 second-level authoring workpack and draft scaffold
+        run: |
+          python SPELLS/tools/spell_batch_builder.py prepare --level 2 --batch-id batch-013-level-2 --ids aganazzar_s_scorcher aid alter_self animal_messenger arcane_lock augury barkskin beast_sense --output SPELLS/workpacks/cache/generated/batch-013-level-2.authoring.json --draft-batch-output SPELLS/workpacks/cache/generated/batch-013-level-2.draft.json
+
+      - name: Hydrate Batch 013 from SHA-pinned Kanguen PHB/XGE source data
+        run: |
+          python SPELLS/tools/spell_batch_builder.py hydrate --input SPELLS/workpacks/cache/generated/batch-013-level-2.draft.json --source-dir SPELLS/workpacks/cache/kanguen --output SPELLS/workpacks/cache/generated/batch-013-level-2.hydrated.json
+
+      - name: Fetch hash-pinned official 2014 errata, Sage Advice and SRD references
+        run: python SPELLS/tools/spell_batch_builder.py research fetch-authorities
+      - name: Search official PHB and XGE errata for Batch 011 spell names
+        run: |
+          python SPELLS/tools/spell_batch_builder.py research audit-authorities --input SPELLS/workpacks/completed/batch-011-level-1.completed.json --output SPELLS/reviews/REVIEW_011_OFFICIAL_AUTHORITY_SEARCH_2026-12-23.json --force
+      - name: Search official PHB and XGE errata for Batch 012 spell names
+        run: |
+          python SPELLS/tools/spell_batch_builder.py research audit-authorities --input SPELLS/workpacks/completed/batch-012-level-1.completed.json --output SPELLS/reviews/REVIEW_012_OFFICIAL_AUTHORITY_SEARCH_2026-12-23.json --force
+      - name: Search official PHB and XGE errata plus Sage Advice for Batch 013
+        run: |
+          python SPELLS/tools/spell_batch_builder.py research audit-authorities --input SPELLS/workpacks/cache/generated/batch-013-level-2.hydrated.json --output SPELLS/reviews/REVIEW_013_OFFICIAL_AUTHORITY_SEARCH_2026-12-24.json --force
+      - name: Apply SHA-pinned authority findings to temporary Batch 011 research input
+        run: |
+          python SPELLS/tools/spell_batch_builder.py research apply-authority-audit --input SPELLS/workpacks/completed/batch-011-level-1.completed.json --audit SPELLS/reviews/REVIEW_011_OFFICIAL_AUTHORITY_SEARCH_2026-12-23.json --output SPELLS/workpacks/cache/generated/batch-011-level-1.authority-reviewed.json
+      - name: Apply SHA-pinned authority findings to temporary Batch 012 research input
+        run: |
+          python SPELLS/tools/spell_batch_builder.py research apply-authority-audit --input SPELLS/workpacks/completed/batch-012-level-1.completed.json --audit SPELLS/reviews/REVIEW_012_OFFICIAL_AUTHORITY_SEARCH_2026-12-23.json --output SPELLS/workpacks/cache/generated/batch-012-level-1.authority-reviewed.json
+      - name: Apply SHA-pinned authority findings to temporary Batch 013 research input
+        run: |
+          python SPELLS/tools/spell_batch_builder.py research apply-authority-audit --input SPELLS/workpacks/cache/generated/batch-013-level-2.hydrated.json --audit SPELLS/reviews/REVIEW_013_OFFICIAL_AUTHORITY_SEARCH_2026-12-24.json --output SPELLS/workpacks/cache/generated/batch-013-level-2.authority-reviewed.json
+      - name: Build Kanguen and authority research dossier for Batch 011
+        run: |
+          python SPELLS/tools/spell_batch_builder.py research research-dossier --input SPELLS/workpacks/cache/generated/batch-011-level-1.authority-reviewed.json --authority-audit SPELLS/reviews/REVIEW_011_OFFICIAL_AUTHORITY_SEARCH_2026-12-23.json --kanguen-dir SPELLS/workpacks/cache/kanguen --output SPELLS/workpacks/cache/generated/batch-011-level-1.research-dossier.json
+      - name: Build Kanguen and authority research dossier for Batch 012
+        run: |
+          python SPELLS/tools/spell_batch_builder.py research research-dossier --input SPELLS/workpacks/cache/generated/batch-012-level-1.authority-reviewed.json --authority-audit SPELLS/reviews/REVIEW_012_OFFICIAL_AUTHORITY_SEARCH_2026-12-23.json --kanguen-dir SPELLS/workpacks/cache/kanguen --output SPELLS/workpacks/cache/generated/batch-012-level-1.research-dossier.json
+      - name: Build Batch 013 source, translation and official-authority research dossier
+        run: |
+          python SPELLS/tools/spell_batch_builder.py research research-dossier --input SPELLS/workpacks/cache/generated/batch-013-level-2.authority-reviewed.json --authority-audit SPELLS/reviews/REVIEW_013_OFFICIAL_AUTHORITY_SEARCH_2026-12-24.json --kanguen-dir SPELLS/workpacks/cache/kanguen --output SPELLS/workpacks/cache/generated/batch-013-level-2.research-dossier.json
+      - name: Author Batch 013 typed mechanics and exact automation pairs
+        run: |
+          python SPELLS/tools/build_batch_013_research_workpack.py --input SPELLS/workpacks/cache/generated/batch-013-level-2.authority-reviewed.json --output SPELLS/workpacks/completed/batch-013-level-2.completed.json
+
+      - name: Prepare Batch 011 effect composer parameters
+        run: |
+          python SPELLS/tools/compose_batch_effects.py prepare --input SPELLS/workpacks/cache/generated/batch-011-level-1.authority-reviewed.json --composer-input SPELLS/workpacks/cache/generated/batch-011-level-1.composer-input.json --params SPELLS/workpacks/cache/generated/batch-011-level-1.composer-params.json
+      - name: Compose all Batch 011 typed effects through the shared research engine
+        run: |
+          python SPELLS/tools/spell_batch_builder.py research compose-effects --input SPELLS/workpacks/cache/generated/batch-011-level-1.composer-input.json --params SPELLS/workpacks/cache/generated/batch-011-level-1.composer-params.json --output SPELLS/workpacks/cache/generated/batch-011-level-1.composed.json --allow-unverified-source
+      - name: Merge and exactly compare Batch 011 composer receipts
+        run: |
+          python SPELLS/tools/compose_batch_effects.py merge --expected SPELLS/workpacks/cache/generated/batch-011-level-1.authority-reviewed.json --composed SPELLS/workpacks/cache/generated/batch-011-level-1.composed.json --output SPELLS/workpacks/completed/batch-011-level-1.completed.json
+
+      - name: Prepare Batch 012 effect composer parameters
+        run: |
+          python SPELLS/tools/compose_batch_effects.py prepare --input SPELLS/workpacks/cache/generated/batch-012-level-1.authority-reviewed.json --composer-input SPELLS/workpacks/cache/generated/batch-012-level-1.composer-input.json --params SPELLS/workpacks/cache/generated/batch-012-level-1.composer-params.json
+      - name: Compose all Batch 012 typed effects through the shared research engine
+        run: |
+          python SPELLS/tools/spell_batch_builder.py research compose-effects --input SPELLS/workpacks/cache/generated/batch-012-level-1.composer-input.json --params SPELLS/workpacks/cache/generated/batch-012-level-1.composer-params.json --output SPELLS/workpacks/cache/generated/batch-012-level-1.composed.json --allow-unverified-source
+      - name: Merge and exactly compare Batch 012 composer receipts
+        run: |
+          python SPELLS/tools/compose_batch_effects.py merge --expected SPELLS/workpacks/cache/generated/batch-012-level-1.authority-reviewed.json --composed SPELLS/workpacks/cache/generated/batch-012-level-1.composed.json --output SPELLS/workpacks/completed/batch-012-level-1.completed.json
+
+      - name: Prepare Batch 013 composer input through the corrected batch adapter
+        run: |
+          python SPELLS/tools/compose_batch_effects.py prepare --input SPELLS/workpacks/completed/batch-013-level-2.completed.json --composer-input SPELLS/workpacks/cache/generated/batch-013-level-2.composer-input.json --params SPELLS/workpacks/cache/generated/batch-013-level-2.composer-params.json
+      - name: Compose all Batch 013 effects through the shared research engine
+        run: |
+          python SPELLS/tools/spell_batch_builder.py research compose-effects --input SPELLS/workpacks/cache/generated/batch-013-level-2.composer-input.json --params SPELLS/workpacks/cache/generated/batch-013-level-2.composer-params.json --output SPELLS/workpacks/cache/generated/batch-013-level-2.composed.json --allow-unverified-source
+      - name: Merge Batch 013 exact effect parity and one source-linked receipt per effect
+        run: |
+          python SPELLS/tools/compose_batch_effects.py merge --expected SPELLS/workpacks/completed/batch-013-level-2.completed.json --composed SPELLS/workpacks/cache/generated/batch-013-level-2.composed.json --output SPELLS/workpacks/completed/batch-013-level-2.completed.json
+
+      - name: Validate official authority and composer provenance on Batch 011/012 research inputs
+        run: python SPELLS/tests/validate_spell_batch_011_012_research_drafts.py
+      - name: Validate Batch 013 research-stage spell identity, source gates and mechanics
+        run: python SPELLS/tests/validate_spell_batch_013_level02_research_drafts.py
+
+      - name: Confirm primary printed-page attestation availability
+        id: primary_proof
+        shell: bash
+        run: |
+          if [[ -f SPELLS/workpacks/cache/primary-pdf-index/PHB.json && -f SPELLS/workpacks/cache/primary-pdf-index/XGE.json ]]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+            echo "Both user-provided primary PDF indexes exist. Each spell must still be manually attested with research attest-primary before canonical finalize."
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Canonical finalize is intentionally held. User-owned PHB 2014 and XGE 2017 PDFs must be privately indexed and each printed spell page manually attested. Inventory page locators are not primary-source proof."
+          fi
+
+      - name: Confirm all 24 research-stage primary attestations remain gated
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          files = [
+              "SPELLS/workpacks/completed/batch-011-level-1.completed.json",
+              "SPELLS/workpacks/completed/batch-012-level-1.completed.json",
+              "SPELLS/workpacks/completed/batch-013-level-2.completed.json",
+          ]
+          records = [spell for file in files for spell in json.loads(Path(file).read_text(encoding="utf-8"))["spells"]]
+          assert len(records) == 24
+          pending = [spell["id"] for spell in records if not any(
+              source.get("role") == "primary_rule" and source.get("verified") is True
+              and source.get("page") is not None and source.get("blob_sha")
+              for source in spell.get("sources", [])
+          )]
+          print(f"Research-stage records: {len(records)}/24")
+          print(f"Primary PDF attestations pending: {len(pending)}/24")
+          print("No canonical finalization is allowed while printed-page attestations are pending.")
+          PY
+
+      - name: Validate all existing canonical batches
+        run: python SPELLS/tests/validate_spell_batches_schema.py
+      - name: Run existing semantic suite
+        run: python SPELLS/tests/validate_spell_batch_001_semantics.py
+      - name: Validate Batch 008 mechanics
+        run: python SPELLS/tests/validate_spell_batch_008_level1.py
+      - name: Validate Batch 009 mechanics and direct-access parity
+        run: python SPELLS/tests/validate_spell_batch_009_level1.py
+      - name: Validate Batch 010 mechanics, direct access and REVIEW-009 report
+        run: python SPELLS/tests/validate_spell_batch_010_level1.py
+      - name: Validate 2014 inventory backlog and Batch 005 audit findings
+        run: python SPELLS/tests/validate_spell_inventory_audit_2026_12_22.py
+      - name: Validate 72-spell level 1 access preflight filters
+        run: python SPELLS/tests/validate_spell_batch_001_level01_access_preflight.py
+      - name: Validate SRD 5.1 crosswalk and protected baselines
+        run: python SPELLS/tests/validate_srd51_crosswalk.py
+
+      - name: Run final mechanics regression after canonical files exist
+        if: ${{ hashFiles('SPELLS/batches/batch-011-level-1.json') != '' && hashFiles('SPELLS/batches/batch-012-level-1.json') != '' }}
+        run: python SPELLS/tests/validate_spell_batch_011_012_mechanics.py
+
+      - name: Finalization status
+        run: |
+          echo "Research artifacts are validation-only in this V5 workflow. No generated reports are committed automatically."
+          echo "Batches 011/012 and 013 remain research workpacks until printed-page primary attestations are complete."

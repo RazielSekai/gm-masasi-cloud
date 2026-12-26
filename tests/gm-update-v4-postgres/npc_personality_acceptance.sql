@@ -1,5 +1,7 @@
--- Real PostgreSQL acceptance for V3/V4 + A16.32 + A16.34.7.
+-- Real PostgreSQL acceptance for V3/V4 + A16.32 + A16.34.7 + NE V2 scene projection.
 -- This file is run only against an ephemeral PostgreSQL 17 CI service.
+\ir ../../supabase/migrations/20261226100000_ne_v2_atomic_scene_projection_v1.sql
+\ir ../../supabase/migrations/20261226120000_gm_v4_receipt_safe_readback_v1.sql
 DO $accept$
 DECLARE
   v_room_id uuid := '10000000-0000-4000-8000-000000000001';
@@ -29,8 +31,15 @@ DECLARE
   v_personality_attempt jsonb;
   v_memory_attempt jsonb;
   v_personality_read jsonb;
+  v_ne_invalid jsonb;
+  v_ne_valid jsonb;
+  v_session_state public.narrative_session_state%ROWTYPE;
+  v_knowledge jsonb;
+  v_relationship public.narrative_relationships%ROWTYPE;
+  v_safe_receipt_status jsonb;
+  v_wrong_key_rejected boolean := false;
   v_turn_no integer;
-  v_reply text := 'The campaign fixture updated the synthetic campaign summary.';
+  v_reply text := 'Deneme Tüccarı Kayıp Mühür bilgisini öğrendi. Kampanya özeti güncellendi.';
   v_reply_two text := 'The campaign fixture retry update is prepared for the isolated test.';
   v_request_one uuid := '30000000-0000-4000-8000-000000000001';
   v_request_two uuid := '30000000-0000-4000-8000-000000000002';
@@ -83,7 +92,7 @@ BEGIN
       'id','npc:deneme-tuccari',
       'name','Deneme Tüccarı',
       'role','Kervan tüccarı',
-      'in_scene',true,
+      'in_scene',false,
       'status','Külkapanı Hanı',
       'updated_turn',1,
       'facts',jsonb_build_array('Hesabı peşin istedi.'),
@@ -106,10 +115,10 @@ BEGIN
     'subject_key','campaign',
     'change_type','updated',
     'label','Synthetic campaign',
-    'claim','Campaign summary updated for the isolated V4 fixture.',
+    'claim','Kampanya özeti güncellendi.',
     'basis','gm_narrative',
     'proof_present',true,
-    'source_excerpt','campaign fixture updated'
+    'source_excerpt','Kampanya özeti güncellendi.'
   ));
 
   v_batch := public.dnd_get_gm_inventory_delta_v4('GME2E01','fixture-gm-key-not-a-secret',true);
@@ -163,13 +172,167 @@ BEGIN
     'journal_updates','[]'::jsonb
   );
 
+  -- First NE attempt deliberately references a clue that is not yet in the
+  -- current GM memory. V4 mechanics must commit, NE must reject atomically,
+  -- and the scene projection must already include the NPC from the committed memory.
+  v_ne_invalid := jsonb_build_object(
+    'v',2,'turn_id','tur-1','tone','tense',
+    'active_scene_npc_ids',jsonb_build_array('npc:deneme-tuccari'),
+    'active_hooks',jsonb_build_array('Mühürün izini sür'),
+    'resolved_hooks',jsonb_build_array('Eski borç'),
+    'telemetry_summary',jsonb_build_object(
+      'ended_with_question',false,
+      'npc_reactions',jsonb_build_array('Deneme Tüccarı sesini alçalttı.'),
+      'tension_delta',7,'travel_days_elapsed',0
+    ),
+    'state_updates',jsonb_build_object(
+      'relationship_deltas',jsonb_build_array(jsonb_build_object(
+        'pair_npc_id','npc:deneme-tuccari','pair_player_id',v_player_one,
+        'pair_trust_delta',4,'pair_romance_delta',0,'pair_jealousy_delta',1
+      )),
+      'npc_knowledge_updates',jsonb_build_array(jsonb_build_object(
+        'knowledge_npc_id','npc:deneme-tuccari',
+        'known_fact_refs',jsonb_build_array('clue:missing-from-scene'),
+        'learned_fact_refs',jsonb_build_array('clue:missing-from-scene'),
+        'unaware_fact_refs','[]'::jsonb
+      ))
+    )
+  );
+  v_update := v_update || jsonb_build_object('ne',v_ne_invalid);
+
   v_result := public.dnd_apply_gm_update_v4(
     'GME2E01','fixture-gm-key-not-a-secret',v_reply,v_update,
     'Synthetic world state after first V4 acceptance.'
   );
-  IF v_result->>'mechanical_status'<>'applied' OR v_result->>'narrative_status'<>'not_provided' THEN
-    RAISE EXCEPTION 'V4_FIRST_APPLY_STATUS_INVALID: %',v_result;
+  IF v_result->>'mechanical_status'<>'applied'
+     OR v_result->>'narrative_status'<>'rejected'
+     OR v_result->>'narrative_code'<>'NE_ATOMIC_STATE_REJECTED'
+     OR v_result->>'narrative_detail_code'<>'NE_AWARENESS_REJECTED' THEN
+    RAISE EXCEPTION 'NE_V2_INVALID_AWARENESS_NOT_REJECTED_ATOMICALLY: %',v_result;
   END IF;
+
+  SELECT * INTO v_session_state
+    FROM public.narrative_session_state WHERE room_id=v_room_id;
+  IF NOT FOUND
+     OR v_session_state.active_scene_npc_ids IS DISTINCT FROM '["npc:deneme-tuccari"]'::jsonb
+     OR v_session_state.active_scene_fact_refs IS DISTINCT FROM '[]'::jsonb THEN
+    RAISE EXCEPTION 'NE_V2_SCENE_PROJECTION_NOT_REFRESHED_FROM_COMMITTED_MEMORY: %',v_session_state;
+  END IF;
+  IF EXISTS(SELECT 1 FROM public.narrative_receipts WHERE room_id=v_room_id AND request_id=v_request_one)
+     OR EXISTS(SELECT 1 FROM public.narrative_relationships WHERE room_id=v_room_id AND npc_id='npc:deneme-tuccari' AND player_id=v_player_one)
+     OR EXISTS(SELECT 1 FROM public.narrative_npc_memory WHERE room_id=v_room_id AND npc_id='npc:deneme-tuccari') THEN
+    RAISE EXCEPTION 'NE_V2_REJECTED_SUBTRANSACTION_LEFT_PARTIAL_WRITES';
+  END IF;
+
+  -- The clue becomes authoritative in GM memory after the rejected attempt.
+  -- Retry uses the stored mechanical receipt; the wrapper refreshes the scene
+  -- projection from this latest snapshot before validating NE knowledge changes.
+  UPDATE public.dnd_rooms
+     SET gm_memory=gm_memory || jsonb_build_object(
+       'clues',jsonb_build_array(jsonb_build_object(
+         'id','clue:kayip-muhur','title','Kayıp Mühür'
+       ))
+     )
+   WHERE id=v_room_id;
+
+  v_ne_valid := jsonb_build_object(
+    'v',2,'turn_id','tur-1','tone','tense',
+    'active_scene_npc_ids',jsonb_build_array('npc:deneme-tuccari'),
+    'active_hooks',jsonb_build_array('Mühürün izini sür'),
+    'resolved_hooks',jsonb_build_array('Eski borç'),
+    'telemetry_summary',jsonb_build_object(
+      'ended_with_question',false,
+      'npc_reactions',jsonb_build_array('Deneme Tüccarı sesini alçalttı.'),
+      'tension_delta',7,'travel_days_elapsed',0
+    ),
+    'state_updates',jsonb_build_object(
+      'relationship_deltas',jsonb_build_array(jsonb_build_object(
+        'pair_npc_id','npc:deneme-tuccari','pair_player_id',v_player_one,
+        'pair_trust_delta',4,'pair_romance_delta',0,'pair_jealousy_delta',1
+      )),
+      'npc_knowledge_updates',jsonb_build_array(jsonb_build_object(
+        'knowledge_npc_id','npc:deneme-tuccari',
+        'known_fact_refs',jsonb_build_array('clue:kayip-muhur'),
+        'learned_fact_refs',jsonb_build_array('clue:kayip-muhur'),
+        'unaware_fact_refs','[]'::jsonb
+      ))
+    )
+  );
+
+  v_result := public.dnd_apply_gm_update_v4_narrative_retry_v1(
+    'GME2E01','fixture-gm-key-not-a-secret',v_request_one,v_reply,v_ne_valid
+  );
+  IF v_result->>'mechanical_status'<>'replayed'
+     OR v_result->>'narrative_status'<>'applied' THEN
+    RAISE EXCEPTION 'NE_V2_VALID_SCENE_AWARE_RETRY_FAILED: %',v_result;
+  END IF;
+
+  SELECT * INTO v_session_state
+    FROM public.narrative_session_state WHERE room_id=v_room_id;
+  IF v_session_state.active_scene_npc_ids IS DISTINCT FROM '["npc:deneme-tuccari"]'::jsonb
+     OR v_session_state.active_scene_fact_refs IS DISTINCT FROM '["clue:kayip-muhur"]'::jsonb
+     OR v_session_state.last_tone<>'tense'
+     OR v_session_state.tension<>7
+     OR v_session_state.active_hooks IS DISTINCT FROM '["Mühürün izini sür"]'::jsonb
+     OR v_session_state.resolved_hooks IS DISTINCT FROM '["Eski borç"]'::jsonb
+     OR v_session_state.last_npc_reactions IS DISTINCT FROM '["Deneme Tüccarı sesini alçalttı."]'::jsonb
+     OR v_session_state.last_travel_days_elapsed<>0 THEN
+    RAISE EXCEPTION 'NE_V2_SESSION_STATE_NOT_PERSISTED: %',v_session_state;
+  END IF;
+
+  SELECT * INTO v_relationship
+    FROM public.narrative_relationships
+   WHERE room_id=v_room_id AND npc_id='npc:deneme-tuccari' AND player_id=v_player_one;
+  IF NOT FOUND OR v_relationship.trust<>4 OR v_relationship.romance<>0 OR v_relationship.jealousy<>1 THEN
+    RAISE EXCEPTION 'NE_V2_RELATIONSHIP_DELTA_NOT_PERSISTED: %',v_relationship;
+  END IF;
+
+  SELECT jsonb_build_object(
+    'known',known_fact_refs,'unaware',unaware_fact_refs
+  ) INTO v_knowledge
+    FROM public.narrative_npc_memory
+   WHERE room_id=v_room_id AND npc_id='npc:deneme-tuccari';
+  IF v_knowledge IS DISTINCT FROM jsonb_build_object(
+    'known',jsonb_build_array('clue:kayip-muhur'),'unaware','[]'::jsonb
+  ) THEN
+    RAISE EXCEPTION 'NE_V2_NPC_KNOWLEDGE_NOT_PERSISTED: %',v_knowledge;
+  END IF;
+
+  IF NOT EXISTS(
+    SELECT 1 FROM public.narrative_receipts
+     WHERE room_id=v_room_id AND request_id=v_request_one
+       AND status='applied' AND accepted_turn_no=1
+  ) THEN
+    RAISE EXCEPTION 'NE_V2_APPLIED_RECEIPT_MISSING';
+  END IF;
+
+  -- A repeated Orchestrator operation returns only the original player-facing
+  -- narrative; it does not expose memory/mechanical payload or private NPC context.
+  v_safe_receipt_status:=public.dnd_get_gm_update_v4_receipt_status_v1(
+    'GME2E01','fixture-gm-key-not-a-secret',v_request_one
+  );
+  IF v_safe_receipt_status->>'found'<>'true'
+     OR v_safe_receipt_status->>'replayable'<>'true'
+     OR v_safe_receipt_status->>'narrative' IS DISTINCT FROM v_reply
+     OR v_safe_receipt_status->>'mechanical_status'<>'replayed'
+     OR v_safe_receipt_status->>'narrative_status'<>'applied'
+     OR (v_safe_receipt_status ?| ARRAY['mechanical_payload','memory','gm_memory','npcs']) THEN
+    RAISE EXCEPTION 'V4_SAFE_RECEIPT_REPLAY_INVALID: %',v_safe_receipt_status;
+  END IF;
+  BEGIN
+    PERFORM public.dnd_get_gm_update_v4_receipt_status_v1(
+      'GME2E01','wrong-gm-key-for-test',v_request_one
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_wrong_key_rejected := SQLERRM LIKE 'NE_AUTH_REQUIRED:%';
+  END;
+  IF NOT v_wrong_key_rejected THEN
+    RAISE EXCEPTION 'V4_SAFE_RECEIPT_LOOKUP_AUTH_BYPASS';
+  END IF;
+
+  -- Keep the accepted NE digest on the replay path below.
+  v_update := jsonb_set(v_update,'{ne}',v_ne_valid,true);
+
 
   -- V4 hafızasına yazılan yapılandırılmış şahsiyet, S-02'nin kullandığı
   -- GM-özel narrative context RPC'sinden aynı NPC kimliğiyle geri okunmalıdır.
@@ -184,8 +347,13 @@ BEGIN
        IS DISTINCT FROM 'Hesabı peşin istedi.' THEN
     RAISE EXCEPTION 'V4_NPC_FACT_READBACK_FAILED: %',v_personality_read;
   END IF;
-  IF v_personality_read #>> '{npc_context,0,current_state,in_scene}' IS DISTINCT FROM 'true' THEN
-    RAISE EXCEPTION 'V4_NPC_SCENE_STATE_READBACK_FAILED: %',v_personality_read;
+  -- Memory presence is intentionally false here: the explicit Orchestrator
+  -- selection, not a stale in_scene flag, defines the active narrative roster.
+  IF v_personality_read #>> '{npc_context,0,current_state,in_scene}' IS DISTINCT FROM 'false'
+     OR NOT (v_personality_read #> '{session,stored_active_scene_npc_ids}'
+       @> '["npc:deneme-tuccari"]'::jsonb)
+     OR v_personality_read #>> '{context_limits,active_scene_npc_count}' IS DISTINCT FROM '1' THEN
+    RAISE EXCEPTION 'V4_NPC_SCENE_SELECTION_READBACK_FAILED: %',v_personality_read;
   END IF;
 
   -- Database trigger must reject silent personality rewrites even when a caller
@@ -344,8 +512,11 @@ BEGIN
     'GME2E01','fixture-gm-key-not-a-secret',v_reply,v_update,
     'Synthetic world state after first V4 acceptance.'
   );
-  IF v_replay->>'mechanical_status'<>'replayed' OR coalesce((v_replay->>'idempotent_replay')::boolean,false) IS NOT TRUE THEN
-    RAISE EXCEPTION 'V4_IDEMPOTENT_REPLAY_FAILED: %',v_replay;
+  IF v_replay->>'mechanical_status'<>'replayed'
+     OR v_replay->>'narrative_status'<>'replayed'
+     OR v_replay->>'narrative_code'<>'NE_REPLAYED'
+     OR coalesce((v_replay->>'idempotent_replay')::boolean,false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'V4_AND_NE_V2_IDEMPOTENT_REPLAY_FAILED: %',v_replay;
   END IF;
   SELECT (character #>> '{inventoryState,currency,gp}')::bigint,
          jsonb_array_length(character #> '{inventoryState,items}')
