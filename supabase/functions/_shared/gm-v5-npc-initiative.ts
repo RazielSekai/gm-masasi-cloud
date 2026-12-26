@@ -1,7 +1,86 @@
 // V5 adapter from the immutable encounter NPC roster to the GM-approved
 // A16.16 combat profile. It creates a roll PLAN only; dice and receipts belong
 // to the S-02 Dice Owner and are deliberately not implemented here.
-import { buildNpcInitiativePlanV1 } from "./npc-combat-profile.v1.ts";
+import {
+  buildNpcInitiativePlanV1,
+  computeNpcCombatProfileDigest,
+  validateNpcCombatProfileV1,
+  type NpcCombatProfileV1,
+} from "./npc-combat-profile.v1.ts";
+
+
+export type ApprovedNpcProfileResult =
+  | { status: "ready"; profile: NpcCombatProfileV1 }
+  | { status: "blocked"; error_code: string; details?: string[] };
+
+/** Build a GM-attested profile from explicitly supplied A16.16 statistics. No stat is inferred. */
+export async function createApprovedNpcCombatProfile(input: {
+  roomId: unknown;
+  gmUserId: unknown;
+  actorId: unknown;
+  profileRevision: unknown;
+  approvedAt: unknown;
+  draft: unknown;
+}): Promise<ApprovedNpcProfileResult> {
+  if (typeof input.roomId !== "string" ||
+      typeof input.gmUserId !== "string" ||
+      typeof input.actorId !== "string" ||
+      !/^npc:[a-z0-9][a-z0-9_-]{1,78}$/.test(input.actorId) ||
+      !Number.isInteger(input.profileRevision) || Number(input.profileRevision) < 1 ||
+      typeof input.approvedAt !== "string" || !Number.isFinite(Date.parse(input.approvedAt))) {
+    return { status: "blocked", error_code: "NPC_PROFILE_APPROVAL_CONTEXT_INVALID" };
+  }
+  if (!input.draft || typeof input.draft !== "object" || Array.isArray(input.draft)) {
+    return { status: "blocked", error_code: "NPC_PROFILE_DRAFT_INVALID" };
+  }
+  const draft = input.draft as Record<string, unknown>;
+  const allowed = ["name", "entityKind", "statBlock"];
+  if (Object.keys(draft).some((key) => !allowed.includes(key)) ||
+      typeof draft.name !== "string" || !draft.name.trim() || draft.name.length > 100 ||
+      !["npc", "monster", "summon"].includes(String(draft.entityKind)) ||
+      !draft.statBlock || typeof draft.statBlock !== "object" || Array.isArray(draft.statBlock)) {
+    return { status: "blocked", error_code: "NPC_PROFILE_DRAFT_INVALID" };
+  }
+  const profileBase = {
+    schemaVersion: 1 as const,
+    roomId: input.roomId,
+    actorId: input.actorId,
+    name: draft.name.trim(),
+    entityKind: draft.entityKind as "npc" | "monster" | "summon",
+    ruleset: "dnd5e-2014" as const,
+    statBlock: draft.statBlock as Record<string, unknown>,
+    provenance: {
+      kind: "gm_authored" as const,
+      sourceTitle: "GM tarafından onaylanan savaş profili",
+      sourcePage: null,
+      referenceId: null,
+      sourceDigest: null,
+      ruleset: "dnd5e-2014" as const,
+      notes: "A16.16 kanonik savaşçı şeması; GM tarafından açıkça girildi.",
+    },
+  };
+  const contentDigest = await computeNpcCombatProfileDigest(profileBase);
+  const profile: NpcCombatProfileV1 = {
+    ...profileBase,
+    revision: Number(input.profileRevision),
+    contentDigest,
+    approval: {
+      status: "approved",
+      approvedBy: input.gmUserId,
+      approvedAt: input.approvedAt,
+      approvedDigest: contentDigest,
+    },
+  };
+  const validation = await validateNpcCombatProfileV1(profile, { requireApproved: true });
+  if (!validation.valid) {
+    return {
+      status: "blocked",
+      error_code: "NPC_PROFILE_A16_16_VALIDATION_FAILED",
+      details: validation.errors,
+    };
+  }
+  return { status: "ready", profile };
+}
 
 export interface NpcInitiativeSubject {
   actor_id: string;
