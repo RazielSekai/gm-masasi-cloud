@@ -51,7 +51,7 @@ async function approvedProfile(dex: number, actorId = ACTOR): Promise<NpcCombatP
       approvedDigest: null,
     },
   };
-  const contentDigest = await computeNpcCombatProfileDigest(draft as NpcCombatProfileV1);
+  const contentDigest = await computeNpcCombatProfileDigest(draft as unknown as NpcCombatProfileV1);
   return {
     ...draft,
     contentDigest,
