@@ -258,7 +258,7 @@ export async function buildNpcInitiativePlanV1(
 
   const engine=globalThis.GMCombatantEngineV1!;
   const dexScore=profile.statBlock.abilityScores.dex;
-  if (!Number.isInteger(dexScore) || dexScore < 1 || dexScore > 30) {
+  if (typeof dexScore !== "number" || !Number.isInteger(dexScore) || dexScore < 1 || dexScore > 30) {
     return { ok:false,errors:["NPC DEX skoru eksik veya geçersiz."] };
   }
 
