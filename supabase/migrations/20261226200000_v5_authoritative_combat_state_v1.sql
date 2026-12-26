@@ -42,7 +42,6 @@ DECLARE
   v_actor jsonb;
   v_character jsonb;
   v_sheet jsonb;
-  v_binding gm_s02.bindings%ROWTYPE;
   v_player public.dnd_players%ROWTYPE;
   v_profile gm_combat.npc_combat_profiles%ROWTYPE;
   v_actor_id text;
