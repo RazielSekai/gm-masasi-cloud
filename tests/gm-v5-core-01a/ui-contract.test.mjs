@@ -172,6 +172,38 @@ test("A16.35.1 chat composer uses V5 narrative submission and preserves pending 
 });
 
 
+test("Automatic GM turn enters V5 Runtime and keeps one V4 receipt identity across retries", () => {
+  const runtime = sourceBlock(
+    html,
+    "async function callV5HostNarrativeRuntime(pending)",
+    "// Exact legacy dnd_* functions intentionally retained",
+    "V5 host narrative Runtime request"
+  );
+  assert.match(runtime, /functions\\/v1\\/gm-v5-runtime/);
+  assert.match(runtime, /Authorization:'Bearer '\\+auth\\.data\\?\\.session\\?\\.access_token/);
+  assert.match(runtime, /action:'narrative\\.gm_turn'/);
+  assert.match(runtime, /command_type:'narrative\\.gm_turn'/);
+  assert.match(runtime, /idempotency_key:\\x60narrative-gm:/);
+  assert.match(runtime, /room_auth:\\{room_code:roomCode,gm_key:String\\(session\\.gmKey\\)\\}/);
+  assert.match(runtime, /body\\.write_result\\.request_id/);
+  assert.doesNotMatch(runtime, /SUPABASE_SERVICE_ROLE_KEY/);
+
+  const automaticTurn = sourceBlock(
+    html,
+    "async function runGeminiAutoGMV1(forceRetry=false)",
+    "function maybeRunGeminiAutoGMV1()",
+    "automatic GM narrative turn"
+  );
+  assert.match(automaticTurn, /previous\\?\\.request_id/);
+  assert.match(automaticTurn, /const operationId=requestId/);
+  assert.match(automaticTurn, /callV5HostNarrativeRuntime\\(\\{requestId,operationId/);
+  assert.doesNotMatch(automaticTurn, /functions\\.invoke\\(['"]gm-orchestrator['"]/);
+  assert.match(automaticTurn, /status:'done'/);
+  assert.match(automaticTurn, /status:'failed'/);
+});
+
+
+
 test("V5 Sahne tab uses the canonical deterministic engine inside A16.35.1", () => {
   assert.match(html, /<script src="\.\.\/gm_scene\/gm_scene_engine\.js"><\/script>/);
   assert.match(html, /data-tab="scene"/);
