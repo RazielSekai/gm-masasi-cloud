@@ -674,7 +674,7 @@ export function createHandler(deps: Dependencies = {}) {
           room_id: membership.room_id,
           user_id: userId,
           member_id: membership.member_id,
-          user_message: command.payload?.user_message ?? "",
+          user_message: (command.payload?.user_message ?? "").trim(),
           npc_ids: command.payload?.npc_ids ?? [],
         };
         const scopeDigest = await narrativeBridgeScopeDigest(identity);
@@ -706,7 +706,7 @@ export function createHandler(deps: Dependencies = {}) {
           room_code: command.room_auth.room_code,
           user_id: userId,
           member_id: membership.member_id,
-          user_message: command.payload?.user_message ?? "",
+          user_message: (command.payload?.user_message ?? "").trim(),
           npc_ids: command.payload?.npc_ids ?? [],
         };
         const narrative = await callNarrativeOrchestrator(
