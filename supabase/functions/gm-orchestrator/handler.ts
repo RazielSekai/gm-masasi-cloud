@@ -760,32 +760,60 @@ export function validateDndActionResolutionContract(
 export function canonicalizeActionResolutionMarkers(
   narrative: unknown,
   actionResolution: unknown,
-): { narrative: string; action_resolution: AnyRecord[] } | null {
+  sceneBridge?: unknown,
+): { narrative: string; action_resolution: AnyRecord[]; scene_bridge?: AnyRecord } | null {
   if (typeof narrative !== "string" || !Array.isArray(actionResolution)) return null;
   const markerPattern = /\[\[(?:ZAR_ISTEGI|SALDIRI_ISTEGI|INISIYATIF_ISTEGI):[^\]\r\n]+\]\]/gu;
-  // If Gemini already included any mechanical marker, keep it untouched and
-  // let the strict validator compare it with the structured action record.
-  if ((narrative.match(markerPattern) ?? []).length > 0) return null;
   const rows = actionResolution.map((entry) => {
     if (!isRecord(entry)) return entry;
     const row: AnyRecord = { ...entry };
     const playerId = typeof row.player_id === "string" ? row.player_id.toLowerCase() : "";
-    if (row.result_kind === "ability_check" && typeof row.ability === "string" && Number.isInteger(row.dc)) {
+    if (row.result_kind === "no_roll") {
+      // The structured record is authoritative: a no-roll action never owns a marker.
+      row.marker = "";
+    } else if (row.result_kind === "ability_check" && typeof row.ability === "string" && Number.isInteger(row.dc)) {
       row.marker = "[[ZAR_ISTEGI:" + playerId + ":" + row.ability + ":" + row.dc + ":kontrol" +
         (typeof row.skill === "string" ? ":" + row.skill : "") + "]]";
     } else if (row.result_kind === "saving_throw" && typeof row.ability === "string" && Number.isInteger(row.dc)) {
       row.marker = "[[ZAR_ISTEGI:" + playerId + ":" + row.ability + ":" + row.dc + ":kurtarma]]";
     } else if (row.result_kind === "initiative") {
       row.marker = "[[INISIYATIF_ISTEGI:" + playerId + "]]";
-    } else if (row.result_kind === "weapon_attack" && typeof row.target_actor_id === "string" && typeof row.weapon_instance_id === "string") {
-      row.marker = "[[SALDIRI_ISTEGI:" + playerId + ":" + row.target_actor_id + ":" + row.weapon_instance_id + ":" + (row.advantage ?? "normal") + "]]";
+    } else if (row.result_kind === "weapon_attack" && typeof row.target_actor_id === "string" &&
+        typeof row.weapon_instance_id === "string") {
+      row.marker = "[[SALDIRI_ISTEGI:" + playerId + ":" + row.target_actor_id + ":" +
+        row.weapon_instance_id + ":" + (row.advantage ?? "normal") + "]]";
     }
     return row;
   });
-  const markers = rows.map(row => isRecord(row) && typeof row.marker === "string" && row.marker ? row.marker : "").filter(Boolean);
+  const markers = rows
+    .map((row) => isRecord(row) && typeof row.marker === "string" && row.marker.trim() ? row.marker.trim() : "")
+    .filter(Boolean);
+  const hook = isRecord(sceneBridge) && typeof sceneBridge.player_hook === "string"
+    ? sceneBridge.player_hook.trim()
+    : "";
+  const withoutOldMarkers = narrative.replace(markerPattern, "").trim();
+  // A supplied wrong/duplicate/stale marker is replaced from the structured action records.
+  // Keep the player-facing bridge as the final sentence and place all markers before it.
+  const prose = hook && withoutOldMarkers.includes(hook)
+    ? withoutOldMarkers.split(hook).join("").trim()
+    : withoutOldMarkers;
+  const normalizedNarrative = [
+    prose,
+    ...(markers.length ? [markers.join("\n\n")] : []),
+    ...(hook && narrative.includes(hook) ? [hook] : []),
+  ].filter(Boolean).join("\n\n");
+  const normalizedBridge = isRecord(sceneBridge)
+    ? {
+        ...sceneBridge,
+        pending_markers: markers,
+        ...(markers.length ? { transition: "await_roll" } :
+          sceneBridge.transition === "await_roll" ? { transition: "await_player" } : {}),
+      }
+    : undefined;
   return {
-    narrative: narrative.trimEnd() + (markers.length ? "\n\n" + markers.join("\n\n") : ""),
+    narrative: normalizedNarrative,
     action_resolution: rows as AnyRecord[],
+    ...(normalizedBridge ? { scene_bridge: normalizedBridge } : {}),
   };
 }
 
@@ -1960,10 +1988,11 @@ export function createHandler(deps: Dependencies) {
                   typeof submission.narrative === "string" &&
                   Array.isArray(submission.action_resolution) &&
                   submission.action_resolution.some((entry: unknown) => isRecord(entry) && entry.result_kind !== "no_roll")) {
-                const normalized = canonicalizeActionResolutionMarkers(submission.narrative, submission.action_resolution);
+                const normalized = canonicalizeActionResolutionMarkers(submission.narrative, submission.action_resolution, submission.scene_bridge);
                 if (normalized) {
                   submission.narrative = normalized.narrative;
                   submission.action_resolution = normalized.action_resolution;
+                  if (normalized.scene_bridge) submission.scene_bridge = normalized.scene_bridge;
                   console.info("[gm-orchestrator] canonicalized roll markers from structured action records", {
                     request_id: parsed.request_id,
                     marker_count: normalized.action_resolution.filter(row => row.marker).length,
