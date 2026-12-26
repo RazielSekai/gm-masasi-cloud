@@ -49,6 +49,13 @@ jobs:
       - name: Install PostgreSQL client
         run: sudo apt-get update && sudo apt-get install --no-install-recommends -y postgresql-client
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: JCS root and owner digest contract tests
+        run: node --experimental-strip-types --test tests/gm-v5-core-01a/canonical-digest.test.mjs
+
       - name: Create isolated Supabase-compatible roles and independent acceptance databases
         run: |
           psql -v ON_ERROR_STOP=1 -X <<'SQL'
