@@ -196,6 +196,7 @@
     const encounterCard = panel.querySelector("[data-v5-encounter]");
     const encounterTitle = panel.querySelector("[data-v5-encounter-title]");
     const encounterRoster = panel.querySelector("[data-v5-encounter-roster]");
+    let hasActiveEncounter = false;
     const readPending = (roomCode) => readJson(pendingKey(roomCode), null);
     const writePending = (roomCode, value) => localStorage.setItem(pendingKey(roomCode), JSON.stringify(value));
     const clearPending = (roomCode) => localStorage.removeItem(pendingKey(roomCode));
@@ -208,9 +209,10 @@
         return;
       }
       const pending = readPending(activeContext.roomCode);
-      if (!createButton.disabled) {
-        createButton.textContent = pending ? "Aynı karşılaşma işlemini sürdür" : "Karşılaşmayı başlat";
-      }
+      createButton.disabled = hasActiveEncounter;
+      createButton.textContent = hasActiveEncounter
+        ? "Bu odada açık karşılaşma var"
+        : pending ? "Aynı karşılaşma işlemini sürdür" : "Karşılaşmayı başlat";
       refreshButtonElement.disabled = false;
     };
 
@@ -221,10 +223,12 @@
       const encounterId = source?.encounter_id || source?.id || "";
       const status = source?.status || "collecting_initiative";
       if (!source) {
+        hasActiveEncounter = false;
         encounterCard.hidden = true;
         createButton.disabled = false;
         return;
       }
+      hasActiveEncounter = true;
       encounterCard.hidden = false;
       encounterTitle.textContent = "Aktif karşılaşma · " + (encounterId || "kimlik bilgisi yok");
       encounterRoster.textContent = "Durum: " +
@@ -295,7 +299,6 @@
         showStatus(panel, String(error?.message || error), "error");
       } finally {
         refreshButton();
-        createButton.disabled = false;
       }
     };
 
