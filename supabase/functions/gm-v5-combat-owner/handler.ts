@@ -246,7 +246,7 @@ export function createHandler(deps: Dependencies = {}) {
       }
 
       const keyData = await rpc(fetchImpl, supabaseUrl, serviceKey,
-        "get_runtime_verification_key_v1", { p_key_id: envelope.attestation.key_id });
+        "gm_v5_get_runtime_verification_key_v1", { p_key_id: envelope.attestation.key_id });
       if (!isRecord(keyData) || keyData.status === "not_found") {
         return errorResponse(403, "ATTESTATION_KEY_UNKNOWN");
       }
@@ -292,7 +292,7 @@ export function createHandler(deps: Dependencies = {}) {
       }
 
       const result = envelope.action === "execute"
-        ? await rpc(fetchImpl, supabaseUrl, serviceKey, "create_encounter_v1", {
+        ? await rpc(fetchImpl, supabaseUrl, serviceKey, "gm_v5_create_encounter_v1", {
             p_room_id: request.room_id,
             p_world_id: request.world_id,
             p_campaign_id: request.campaign_id,
@@ -305,7 +305,7 @@ export function createHandler(deps: Dependencies = {}) {
             p_expected_revision: null,
             p_npc_ids: [],
           })
-        : await rpc(fetchImpl, supabaseUrl, serviceKey, "query_result_v1", {
+        : await rpc(fetchImpl, supabaseUrl, serviceKey, "gm_v5_query_result_v1", {
             p_room_id: request.room_id,
             p_command_id: request.command_id,
             p_idempotency_key: request.idempotency_key,
