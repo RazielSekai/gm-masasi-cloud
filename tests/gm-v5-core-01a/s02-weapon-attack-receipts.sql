@@ -143,7 +143,7 @@ BEGIN
      OR jsonb_array_length(v_result->'result'->'damage_dice') NOT IN (1,2)
      OR v_result->'result'->>'damage_type'<>'slashing'
      OR v_result->'result'->>'damage_applied'<>'false'
-     OR v_result->'request_kind'<>'attack' THEN
+     OR v_result->>'request_kind'<>'attack' THEN
     RAISE EXCEPTION 'S02_WEAPON_DAMAGE_ROLL_RECEIPT_INVALID: %',v_result;
   END IF;
   IF (v_result->'result'->>'critical')='true'
