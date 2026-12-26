@@ -57,7 +57,7 @@ test("GM-özel NPC bağlamı ana anlatıcı paketinden ayrıdır ve cue doğrula
 });
 
 test("V4 submit sözleşmesi ve tur başına tek yazma koruması korunur", () => {
-  assert.match(source, /import \{ applyGmUpdateV4, readGmInventoryDeltaV4, V4_SUBMIT_TOOL \} from "\.\/v4-adapter\.mjs"/);
+  assert.match(source, /import \{ applyGmUpdateV4, readGmInventoryDeltaV4, V4_SUBMIT_TOOL, validateSceneBridgeContract \} from "\.\/v4-adapter\.mjs"/);
   assert.match(source, /readGmInventoryDeltaV4\(\{/);
   assert.match(source, /ENVANTER OLAY BATCH/);
   assert.match(source, /inventoryBatch,/);
