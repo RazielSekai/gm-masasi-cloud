@@ -1729,7 +1729,6 @@ test("a doubtful NPC's social bargain cannot be persisted without a verified Per
   assert.equal(response.status, 200);
   assert.equal(body.ok, true);
   assert.equal(body.text.endsWith(socialHook), true);
-  const applyCalls = calls.filter(x => x.url.includes("/rpc/dnd_apply_gm_update_v4"));
   assert.equal(applyCalls.length, 1, "only the verified Persuasion check may commit the turn");
   const socialPersisted = JSON.parse(applyCalls[0].init.body).p_update;
   assert.ok(socialPersisted.narrative.includes(rollMarker), "the verified Persuasion marker must be persisted");
@@ -1741,9 +1740,6 @@ test("a doubtful NPC's social bargain cannot be persisted without a verified Per
   assert.match(retryInput, /persuasion/i);
   const inventoryRetryInput = JSON.stringify(JSON.parse(interactions[2].init.body).input);
   assert.match(inventoryRetryInput, /dnd_pending_check_inventory_add_blocked/);
-  assert.equal(applyCalls.length, 1, "the unrolled social attempt must not be committed");
-  const persistedUpdate = JSON.parse(applyCalls[0].init.body).p_update;
-  assert.equal(persistedUpdate.narrative.endsWith(socialHook), true);
   assert.ok(persistedUpdate.narrative.includes(rollMarker));
   assert.equal(persistedUpdate.inventory_ops.length, 0, "weapon delivery must wait for the persuasion result");
 });
