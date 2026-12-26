@@ -161,30 +161,41 @@ BEGIN
     RAISE EXCEPTION 'V5_NPC_INITIATIVE_RECEIPT_READ_INVALID: %',v_read;
   END IF;
 
-  -- Keep the disposable V4 character snapshot aligned with the GM-approved S-02 sheet.
+  -- Synthetic Fighter snapshots include the weapon before S-02 approval and
+  -- before V5 encounter state is seeded, so source_revision remains authoritative.
   UPDATE public.dnd_players
-     SET character=jsonb_set(
-       jsonb_set(
-         jsonb_set(
-           jsonb_set(
-             jsonb_set(character,'{abilityScores}',
-               '{"str":10,"dex":16,"con":10,"int":10,"wis":10,"cha":10}'::jsonb,true),
-             '{ac}','10'::jsonb,true),
-           '{hp}','10'::jsonb,true),
-         '{maxHp}','10'::jsonb,true),
-       '{tempHp}','0'::jsonb,true)
+     SET character=character||jsonb_build_object(
+       'class','Fighter','level',1,
+       'abilityScores',jsonb_build_object('str',10,'dex',16,'con',10,'int',10,'wis',10,'cha',10),
+       'ac',10,'hp',10,'maxHp',10,'tempHp',0,
+       'inventoryState',jsonb_build_object(
+         'weaponMode','melee',
+         'items',jsonb_build_array(jsonb_build_object(
+           'instanceId','weapon-long-sword-001',
+           'catalogId','phb:longsword',
+           'name','Uzun Kılıç',
+           'quantity',1,
+           'equippedSlot','mainHand',
+           'attuned',false,
+           'twoHanded',false,
+           'snapshot',jsonb_build_object(
+             'id','phb:longsword','name','Uzun Kılıç',
+             'category','weapon','weaponCategory','Askeri','weaponKindCode','M',
+             'damage','1d8','damageType','S',
+             'properties',jsonb_build_array('V'),
+             'versatileDamage','1d10','magical',false,'effects',jsonb_build_object()
+           ),
+           'appliedEffects',jsonb_build_object()
+         ))
+       )
+     )
    WHERE id='16400000-0000-4000-8000-000000000001' AND room_id=v_room;
   UPDATE public.dnd_players
-     SET character=jsonb_set(
-       jsonb_set(
-         jsonb_set(
-           jsonb_set(
-             jsonb_set(character,'{abilityScores}',
-               '{"str":10,"dex":18,"con":10,"int":10,"wis":10,"cha":10}'::jsonb,true),
-             '{ac}','10'::jsonb,true),
-           '{hp}','10'::jsonb,true),
-         '{maxHp}','10'::jsonb,true),
-       '{tempHp}','0'::jsonb,true)
+     SET character=character||jsonb_build_object(
+       'class','Fighter','level',1,
+       'abilityScores',jsonb_build_object('str',10,'dex',18,'con',10,'int',10,'wis',10,'cha',10),
+       'ac',10,'hp',10,'maxHp',10,'tempHp',0
+     )
    WHERE id='16400000-0000-4000-8000-000000000002' AND room_id=v_room;
 
   -- Real S-02 player receipts are collected for the same immutable encounter.
@@ -194,11 +205,14 @@ BEGIN
   ON CONFLICT (id) DO NOTHING;
   INSERT INTO gm_s02.bindings(
     room_id,member_id,user_id,approved_sheet,revision,approved_revision
-  ) VALUES
-    (v_room,'16400000-0000-4000-8000-000000000001','71000000-0000-4000-8000-000000000001',
-     '{"level":1,"abilityScores":{"str":10,"dex":16,"con":10,"int":10,"wis":10,"cha":10},"s02SkillRanks":{}}'::jsonb,1,1),
-    (v_room,'16400000-0000-4000-8000-000000000002','71000000-0000-4000-8000-000000000002',
-     '{"level":1,"abilityScores":{"str":10,"dex":18,"con":10,"int":10,"wis":10,"cha":10},"s02SkillRanks":{}}'::jsonb,1,1);
+  )
+  SELECT v_room,p.id,u.user_id,p.character||jsonb_build_object('s02SkillRanks','{}'::jsonb),1,1
+    FROM public.dnd_players p
+    JOIN (VALUES
+      ('16400000-0000-4000-8000-000000000001'::uuid,'71000000-0000-4000-8000-000000000001'::uuid),
+      ('16400000-0000-4000-8000-000000000002'::uuid,'71000000-0000-4000-8000-000000000002'::uuid)
+    ) u(member_id,user_id) ON u.member_id=p.id
+   WHERE p.room_id=v_room AND p.role='player';
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   VALUES (
     v_room,0,NULL,'gm',
