@@ -97,17 +97,19 @@ BEGIN
     RAISE EXCEPTION 'V5_ENCOUNTER_NOT_COLLECTING_INITIATIVE: %',v_result;
   END IF;
   IF jsonb_array_length(v_result->'receipt'->'roster'->'players') <> 2
-     OR jsonb_array_length(v_result->'receipt'->'roster'->'npcs') <> 0
+     OR jsonb_array_length(v_result->'receipt'->'roster'->'npcs') <> 1
+     OR v_result->'receipt'->'roster'->'npcs'->0->>'actor_id' <> 'npc:deneme-tuccari'
      OR v_result->'receipt'->>'source_memory_revision' IS DISTINCT FROM (
           SELECT gm_memory->>'revision' FROM public.dnd_rooms WHERE id=v_room_id
-        ) THEN
+        )
+     OR v_result->'receipt'->>'source_npc_selection_updated_at' IS NULL THEN
     RAISE EXCEPTION 'V5_ENCOUNTER_ROSTER_SNAPSHOT_INVALID: %',v_result->'receipt';
   END IF;
 
   IF NOT EXISTS (
        SELECT 1 FROM gm_combat.domain_events
         WHERE operation_id=v_operation
-          AND payload->'npc_actor_ids' = '[]'::jsonb
+          AND payload->'npc_actor_ids' = jsonb_build_array('npc:deneme-tuccari')
           AND payload->>'source_memory_revision' = (
             SELECT gm_memory->>'revision' FROM public.dnd_rooms WHERE id=v_room_id
           )
