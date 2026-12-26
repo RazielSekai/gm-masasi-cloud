@@ -350,19 +350,24 @@ export function createHandler(deps: HandlerDeps = {}) {
     };
     const scopeDigest = await narrativeBridgeScopeDigest(identity);
     const requestDigest = await narrativeBridgeRequestDigest(bridge);
-    const claims = await verifyRuntimeAttestation(
-      bridge.runtime_attestation,
-      [{
-        keyId: keyRow.key_id,
-        algorithm: keyRow.algorithm as "ES256" | "EdDSA",
-        status: keyRow.status as "active" | "overlap" | "revoked" | "retired",
-        publicJwk: keyRow.public_jwk as JsonWebKey,
-        notBeforeMs: typeof keyRow.not_before_ms === "number" ? keyRow.not_before_ms : null,
-        notAfterMs: typeof keyRow.not_after_ms === "number" ? keyRow.not_after_ms : null,
-      }],
-      narrativeBridgeExpectation(identity, scopeDigest, requestDigest, "context.read"),
-      { nowMs: now() },
-    );
+    let claims;
+    try {
+      claims = await verifyRuntimeAttestation(
+        bridge.runtime_attestation,
+        [{
+          keyId: keyRow.key_id,
+          algorithm: keyRow.algorithm as "ES256" | "EdDSA",
+          status: keyRow.status as "active" | "overlap" | "revoked" | "retired",
+          publicJwk: keyRow.public_jwk as JsonWebKey,
+          notBeforeMs: typeof keyRow.not_before_ms === "number" ? keyRow.not_before_ms : null,
+          notAfterMs: typeof keyRow.not_after_ms === "number" ? keyRow.not_after_ms : null,
+        }],
+        narrativeBridgeExpectation(identity, scopeDigest, requestDigest, "context.read"),
+        { nowMs: now() },
+      );
+    } catch {
+      throw new GatewayError(403, "RUNTIME_ATTESTATION_INVALID", "The Runtime attestation failed cryptographic or scope validation.");
+    }
     if (claims.iss !== "gm-v5-runtime" ||
         claims.sub !== "user:" + bridge.user_id ||
         claims.policy_version !== NARRATIVE_BRIDGE_POLICY_VERSION ||
