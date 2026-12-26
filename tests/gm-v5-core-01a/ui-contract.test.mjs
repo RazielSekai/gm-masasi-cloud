@@ -58,7 +58,8 @@ test("UI persists the same operation and idempotency key while the result is pen
 });
 
 test("UI makes NPC selection and turn-order application scope explicit", () => {
-  assert.match(overlay, /GM belleğinde sahnede\/mevcut işaretli kayıtlardan sunucuda alınır/);
+  assert.match(overlay, /GM'nin doğruladığı aktif sahne NPC listesinden karşılaşmaya katılır/);
+  assert.match(overlay, /odadaki diğer NPC'ler otomatik eklenmez/);
   assert.match(overlay, /npcGateText/);
   assert.match(overlay, /GM kontrollü NPC inisiyatifi bekleniyor/);
   assert.match(overlay, /NPC'ler:/);
