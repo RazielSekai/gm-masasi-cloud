@@ -928,8 +928,10 @@ export function createHandler(deps: Dependencies = {}) {
     const serviceKey = env("SUPABASE_SERVICE_ROLE_KEY") ?? "";
     if (!supabaseUrl || !apiKey || !serviceKey) return errorResponse(503, "RUNTIME_CONFIGURATION_MISSING");
 
+    let diagnosticCommand: RuntimeCommand | null = null;
     try {
       const command = validateCommand(await readBody(httpRequest));
+      diagnosticCommand = command;
       const authorization = httpRequest.headers.get("authorization");
       const { userId, isAnonymous } = await authenticateUser(fetchImpl, supabaseUrl, apiKey, authorization);
 
@@ -1479,6 +1481,13 @@ export function createHandler(deps: Dependencies = {}) {
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : "RUNTIME_REQUEST_FAILED";
+      console.error("[gm-v5-runtime] request failed", {
+        action: diagnosticCommand?.action ?? null,
+        request_id: diagnosticCommand?.request_id ?? null,
+        operation_id: diagnosticCommand?.operation_id ?? null,
+        code: message,
+        error_name: error instanceof Error ? error.name : "unknown",
+      });
       const status = message === "BODY_TOO_LARGE" ? 413 :
         message === "JSON_REQUIRED" ? 415 :
         message.startsWith("AUTH") ? 401 :
