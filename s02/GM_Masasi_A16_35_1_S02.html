@@ -2461,7 +2461,8 @@
     });
     const body=await response.json().catch(()=>null);
     if(!response.ok||!body||body.protocol!=='GM_GAME_RESULT_V1'||
-       body.status!=='committed'||!body.write_result||body.write_result.ok!==true){
+       body.status!=='committed'||!body.write_result||body.write_result.ok!==true||
+       body.write_result.request_id!==pending.operationId){
       const code=body?.error_code||body?.orchestrator_result?.error?.code||
         body?.orchestrator_result?.error||'V5_GM_NARRATIVE_NOT_COMMITTED';
       throw new Error(String(code));
