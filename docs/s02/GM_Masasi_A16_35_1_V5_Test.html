@@ -2433,6 +2433,42 @@
     clearV5NarrativePending();
     return result;
   }
+  async function callV5HostNarrativeRuntime(pending){
+    await s02Ready();
+    if(!config?.url||!config?.key)throw new Error('V5 Runtime için Supabase bağlantı ayarı bulunamadı.');
+    const auth=await supabase.auth.getSession();
+    if(auth.error||!auth.data?.session?.access_token)throw new Error(auth.error?.message||'GM oturumu doğrulanamadı.');
+    const roomCode=String(session.code).toUpperCase();
+    const response=await fetch(config.url.replace(/\\/$/,'')+'/functions/v1/gm-v5-runtime',{
+      method:'POST',
+      headers:{
+        apikey:config.key,
+        Authorization:'Bearer '+auth.data.session.access_token,
+        'Content-Type':'application/json',
+        Accept:'application/json'
+      },
+      cache:'no-store',
+      body:JSON.stringify({
+        protocol:'GM_GAME_COMMAND_V1',
+        action:'narrative.gm_turn',
+        request_id:pending.requestId,
+        operation_id:pending.operationId,
+        idempotency_key:`narrative-gm:${roomCode}:${pending.operationId}`,
+        command_type:'narrative.gm_turn',
+        room_auth:{room_code:roomCode,gm_key:String(session.gmKey)},
+        payload:{user_message:pending.content,npc_ids:pending.npcIds}
+      })
+    });
+    const body=await response.json().catch(()=>null);
+    if(!response.ok||!body||body.protocol!=='GM_GAME_RESULT_V1'||
+       body.status!=='committed'||!body.write_result||body.write_result.ok!==true){
+      const code=body?.error_code||body?.orchestrator_result?.error?.code||
+        body?.orchestrator_result?.error||'V5_GM_NARRATIVE_NOT_COMMITTED';
+      throw new Error(String(code));
+    }
+    return body;
+  }
+
   // Exact legacy dnd_* functions intentionally retained by the S-02 SQL grants.
   // All other legacy dnd_* endpoints fail closed in the client as well.
   const S02_ALLOWED_LEGACY_DND_RPCS=new Set([
@@ -3420,27 +3456,17 @@
       .filter(n=>n&&(n.in_scene===true||n.is_present===true||n.present===true||n.scene_presence===true||String(n.status||'').toLowerCase()==='present'||n.current_state?.in_scene===true))
       .map(n=>String(n.id||n.npc_id||n.key||''))
       .filter(id=>/^npc:[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)).slice(0,8);
-    const requestId=(typeof crypto!=='undefined'&&typeof crypto.randomUUID==='function')?crypto.randomUUID():null;
-    if(!requestId)throw new Error('Bu tarayıcı güvenli istek kimliği üretemiyor; Gemini isteği gönderilmedi.');
-    const startState={status:'running',turn_no:turnNo,memory_revision:Number(snapshot.room.memory_revision||0),started_at:Date.now(),request_id:requestId};
+    const makeNarrativeId=()=>typeof crypto!=='undefined'&&typeof crypto.randomUUID==='function'?crypto.randomUUID():null;
+    const requestId=forceRetry&&/^[0-9a-f-]{36}$/i.test(String(previous?.request_id||''))?previous.request_id:makeNarrativeId();
+    const operationId=forceRetry&&/^[0-9a-f-]{36}$/i.test(String(previous?.operation_id||''))?previous.operation_id:makeNarrativeId();
+    if(!requestId||!operationId)throw new Error('Bu tarayıcı güvenli işlem kimliği üretemiyor; Gemini isteği gönderilmedi.');
+    const startState={status:'running',turn_no:turnNo,memory_revision:Number(snapshot.room.memory_revision||0),started_at:Date.now(),request_id:requestId,operation_id:operationId};
     writeGeminiAutoGmStateV1(storeKey,startState);
     geminiAutoGmBusyV1=true;
     setGeminiAutoGmStatusV1(`Gemini ${turnNo}. turu anlatıyor ve kaydediyor…`,false,false);
     try{
-      await s02Ready();
-      const {data,error}=await supabase.functions.invoke('gm-orchestrator',{body:{
-        protocol:'GM_ORCHESTRATOR_V1',schema_version:1,request_id:requestId,
-        room_code:String(session.code),gm_key:String(session.gmKey),user_message:userMessage,
-        npc_ids:npcIds,budget_chars:8500
-      }});
-      if(error){
-        let detail=error.message||'Gemini uç noktasına ulaşılamadı.';
-        try{const body=await error.context?.json?.();detail=body?.error?.code||body?.message||detail;}catch{}
-        throw new Error(detail);
-      }
-      if(!data||data.ok!==true)throw new Error(data?.error?.code||'Gemini oyun yöneticisi isteği başarısız oldu.');
-      if(!data.write_result||data.write_result.ok!==true)throw new Error(data.write_result?.code||data.write_result?.error?.code||'Gemini yanıt üretti ancak GM_UPDATE_V4 kaydı onaylanmadı.');
-      writeGeminiAutoGmStateV1(storeKey,{...startState,status:'done',completed_at:Date.now(),model:String(data.model||''),memory_revision:Number(data.write_result.memory_revision||0)});
+      const result=await callV5HostNarrativeRuntime({requestId,operationId,content:userMessage,npcIds});
+      writeGeminiAutoGmStateV1(storeKey,{...startState,status:'done',completed_at:Date.now(),model:'V5 Runtime',memory_revision:Number(result.write_result.memory_revision||0)});
       setGeminiAutoGmStatusV1(`Gemini ${turnNo}. turu yanıtladı. Anlatı ve izinli hikâye belleği V4 ile kaydedildi.`,false,false);
       toast('Gemini Oyun Yöneticisi yanıtladı; hikâye ve hafıza kaydedildi.');
       try{await loadSnapshot(true);}catch(refreshError){console.warn('Gemini kaydı başarılı; görünüm yenilemesi ertelendi:',refreshError);}
