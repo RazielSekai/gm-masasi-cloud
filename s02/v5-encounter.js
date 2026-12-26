@@ -165,6 +165,15 @@
     } else if (action === "resolve_initiative") {
       body.idempotency_key = operation.idempotency_key;
       body.payload = { npc_profiles: operation.npc_profiles || [] };
+    } else if (action === "apply_effects") {
+      body.idempotency_key = operation.idempotency_key;
+      body.command_type = "combat.effect.apply";
+      body.expected_revisions = { combat: operation.expected_revision };
+      body.payload = {
+        encounter_id: operation.encounter_id,
+        expected_revision: operation.expected_revision,
+        effects: [operation.effect],
+      };
     }
 
     const response = await fetch(context.config.url.replace(/\/+$/, "") + "/functions/v1/gm-v5-runtime", {
@@ -199,6 +208,53 @@
         <strong data-v5-encounter-title></strong>
         <p data-v5-encounter-roster style="margin:5px 0 0"></p>
         <p data-v5-initiative style="margin:8px 0 0;white-space:pre-line"></p>
+        <div data-v5-combat-tools hidden style="margin-top:14px;border-top:1px solid #66533a;padding-top:12px">
+          <strong>Sunucu otoriteli savaş durumu</strong>
+          <p data-v5-combat-state-summary style="font-size:12px;margin:6px 0 10px"></p>
+          <div data-v5-combatant-list style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:7px"></div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin-top:12px">
+            <label style="font-size:12px">Hedef
+              <select data-v5-effect-target style="display:block;width:100%;margin-top:4px"></select>
+            </label>
+            <label style="font-size:12px">Etki
+              <select data-v5-effect-type style="display:block;width:100%;margin-top:4px">
+                <option value="damage">Hasar</option>
+                <option value="healing">İyileştirme</option>
+                <option value="temporary_hp">Geçici can</option>
+                <option value="condition_add">Durum ekle</option>
+                <option value="condition_remove">Durum kaldır</option>
+              </select>
+            </label>
+            <label data-v5-effect-amount-wrap style="font-size:12px">Miktar
+              <input type="number" data-v5-effect-amount min="0" max="99999" step="1" value="1" style="display:block;width:100%;margin-top:4px">
+            </label>
+            <label data-v5-effect-damage-wrap style="font-size:12px">Hasar türü
+              <select data-v5-effect-damage style="display:block;width:100%;margin-top:4px">
+                <option value="slashing">Kesici</option><option value="piercing">Delici</option>
+                <option value="bludgeoning">Ezici</option><option value="fire">Ateş</option>
+                <option value="cold">Soğuk</option><option value="acid">Asit</option>
+                <option value="lightning">Yıldırım</option><option value="thunder">Gök gürültüsü</option>
+                <option value="force">Kuvvet</option><option value="necrotic">Nekrotik</option>
+                <option value="radiant">Işıma</option><option value="poison">Zehir</option>
+                <option value="psychic">Psişik</option>
+              </select>
+            </label>
+            <label data-v5-effect-condition-wrap hidden style="font-size:12px">Durum
+              <select data-v5-effect-condition style="display:block;width:100%;margin-top:4px">
+                <option value="blinded">Kör</option><option value="charmed">Cazibelenmiş</option>
+                <option value="deafened">Sağır</option><option value="frightened">Korkmuş</option>
+                <option value="grappled">Yakalanmış</option><option value="incapacitated">Etkisiz</option>
+                <option value="invisible">Görünmez</option><option value="paralyzed">Felç</option>
+                <option value="petrified">Taşlaşmış</option><option value="poisoned">Zehirlenmiş</option>
+                <option value="prone">Yere serilmiş</option><option value="restrained">Kısıtlanmış</option>
+                <option value="stunned">Sersemlemiş</option><option value="unconscious">Bilinçsiz</option>
+                <option value="exhaustion">Bitkinlik</option>
+              </select>
+            </label>
+          </div>
+          <button type="button" class="btn btn-gold" data-v5-apply-effect style="margin-top:10px">GM onaylı etkiyi kaydet</button>
+          <p style="font-size:11px;margin:7px 0 0;color:#bcb1a0">Bu kontrol GM tarafından doğrulanmış etki miktarını kaydeder; S-02 saldırı/hasar zarı yerine geçmez.</p>
+        </div>
         <div data-v5-npc-editor hidden style="margin-top:12px"></div>
         <button type="button" class="btn btn-gold" data-v5-resolve-initiative hidden style="margin-top:10px">
           GM onayıyla NPC zarlarını at ve birleşik sırayı kaydet
@@ -234,6 +290,18 @@
     const encounterTitle = panel.querySelector("[data-v5-encounter-title]");
     const encounterRoster = panel.querySelector("[data-v5-encounter-roster]");
     const encounterInitiative = panel.querySelector("[data-v5-initiative]");
+    const combatTools = panel.querySelector("[data-v5-combat-tools]");
+    const combatStateSummary = panel.querySelector("[data-v5-combat-state-summary]");
+    const combatantList = panel.querySelector("[data-v5-combatant-list]");
+    const effectTarget = panel.querySelector("[data-v5-effect-target]");
+    const effectType = panel.querySelector("[data-v5-effect-type]");
+    const effectAmountWrap = panel.querySelector("[data-v5-effect-amount-wrap]");
+    const effectDamageWrap = panel.querySelector("[data-v5-effect-damage-wrap]");
+    const effectConditionWrap = panel.querySelector("[data-v5-effect-condition-wrap]");
+    const effectAmount = panel.querySelector("[data-v5-effect-amount]");
+    const effectDamage = panel.querySelector("[data-v5-effect-damage]");
+    const effectCondition = panel.querySelector("[data-v5-effect-condition]");
+    const applyEffectButton = panel.querySelector("[data-v5-apply-effect]");
     const npcEditor = panel.querySelector("[data-v5-npc-editor]");
     const resolveInitiativeButton = panel.querySelector("[data-v5-resolve-initiative]");
     let hasActiveEncounter = false;
@@ -256,7 +324,7 @@
       refreshButtonElement.disabled = false;
     };
 
-    const renderEncounter = (encounter, receipt = null, initiativeStatus = null) => {
+    const renderEncounter = (encounter, receipt = null, initiativeStatus = null, combatState = null) => {
       const source = encounter || receipt || null;
       const roster = source?.roster_snapshot || source?.roster || null;
       const players = Array.isArray(roster?.players) ? roster.players : [];
@@ -266,6 +334,7 @@
       if (!source) {
         hasActiveEncounter = false;
         encounterCard.hidden = true;
+        combatTools.hidden = true;
         createButton.disabled = false;
         encounterInitiative.textContent = "";
         return;
@@ -308,6 +377,8 @@
       const committedState = initiative?.initiative_state || source?.initiative_state ||
         (source?.initiative_state?.status === "active" ? source.initiative_state : null);
       const isCommitted = initiative?.resolution_status === "active" || committedState?.status === "active";
+      const resolvedCombatState = combatState || source.combat_state || null;
+      renderCombatState(resolvedCombatState);
       const waitingForTie = initiative?.resolution_status === "awaiting_tiebreak";
       if (status === "collecting_initiative" && !isCommitted && !waitingForTie) {
         npcEditor.hidden = npcs.length === 0;
@@ -422,6 +493,105 @@
       createButton.textContent = "Bu odada açık karşılaşma var";
     };
 
+    const renderCombatState = (state) => {
+      const valid=state && state.status==="found" && Array.isArray(state.combatants);
+      combatTools.hidden=!valid;
+      if(!valid){
+        if(state?.status==="incomplete") combatStateSummary.textContent="Karşılaşma kaydı bulundu ancak savaşçı durumlarının tamamı okunamadı.";
+        return;
+      }
+      const combatants=state.combatants;
+      combatStateSummary.textContent="Karşılaşma revizyonu "+state.encounter_revision+
+        " · "+combatants.length+" savaşçı · Bu değerler sunucunun kalıcı savaş durumundan okunur.";
+      combatantList.innerHTML=combatants.map(actor=>{
+        const actorId=String(actor.actor_id||"");
+        const hp=Number(actor.hit_points||0),max=Number(actor.maximum_hit_points||0),temp=Number(actor.temporary_hit_points||0);
+        const conditions=Array.isArray(actor.conditions)?actor.conditions.map(x=>
+          typeof x==="string"?x:String(x.condition_id||x.conditionId||x.displayName||"")
+        ).filter(Boolean):[];
+        return `<div style="border:1px solid #66533a;border-radius:8px;padding:8px">
+          <strong>${escapeHtml(actor.display_name||actorId)}</strong>
+          <small style="display:block;color:#bdb3a4">${actor.actor_type==="player"?"Oyuncu":"GM NPC"} · AC ${Number(actor.armor_class)}</small>
+          <div style="margin-top:4px;font-variant-numeric:tabular-nums">${hp}/${max} Can${temp?" · +"+temp+" Geçici Can":""}</div>
+          <small style="display:block;color:#bdb3a4">${conditions.length?"Durum: "+escapeHtml(conditions.join(", ")):"Durum yok"}</small>
+        </div>`;
+      }).join("");
+      const prior=effectTarget.value;
+      effectTarget.innerHTML=combatants.map(actor=>
+        `<option value="${escapeHtml(actor.actor_id)}">${escapeHtml(actor.display_name||actor.actor_id)}</option>`
+      ).join("");
+      if(combatants.some(actor=>String(actor.actor_id)===prior)) effectTarget.value=prior;
+      applyEffectButton.dataset.encounterId=state.encounter_id||combatants[0]?.encounter_id||"";
+      applyEffectButton.dataset.expectedRevision=String(state.encounter_revision);
+      updateEffectFields();
+    };
+
+    const updateEffectFields = () => {
+      const type=effectType.value;
+      effectAmountWrap.hidden=!["damage","healing","temporary_hp"].includes(type);
+      effectDamageWrap.hidden=type!=="damage";
+      effectConditionWrap.hidden=!["condition_add","condition_remove"].includes(type);
+    };
+    effectType.addEventListener("change",updateEffectFields);
+
+    const submitCombatEffect = async () => {
+      if(applyEffectButton.disabled)return;
+      applyEffectButton.disabled=true;
+      try{
+        const activeContext=getContext();
+        if(!activeContext || activeContext.roomCode!==panel.dataset.roomCode){
+          throw new Error("Etkin GM oda oturumu bulunamadı veya oda değişti.");
+        }
+        const encounterId=String(applyEffectButton.dataset.encounterId||"");
+        const expectedRevision=Number(applyEffectButton.dataset.expectedRevision);
+        if(!UUID.test(encounterId)||!Number.isSafeInteger(expectedRevision)||expectedRevision<1){
+          throw new Error("Güncel V5 karşılaşma revizyonu bulunamadı; önce karşılaşmayı yenile.");
+        }
+        const type=effectType.value;
+        const effect={type,target_actor_id:effectTarget.value};
+        if(!effect.target_actor_id)throw new Error("Hedef savaşçı seçilmedi.");
+        if(["damage","healing","temporary_hp"].includes(type)){
+          const amount=Number(effectAmount.value);
+          if(!Number.isSafeInteger(amount)||amount<0||amount>99999)throw new Error("Etki miktarı 0–99.999 arasında tam sayı olmalı.");
+          effect.amount=amount;
+        }
+        if(type==="damage"){
+          effect.damage_type=effectDamage.value;
+          effect.magical=true;
+        }
+        if(type==="condition_add"||type==="condition_remove") effect.condition_id=effectCondition.value;
+        let operation=readJson(npcInitiativePendingKey(activeContext.roomCode)+"::combat-effect",null);
+        if(!operation || operation.encounter_id!==encounterId || operation.expected_revision!==expectedRevision){
+          const next=newOperation(activeContext.roomCode);
+          operation={
+            ...next,
+            idempotency_key:"combat-effects:"+activeContext.roomCode+":"+next.operation_id,
+            encounter_id:encounterId,
+            expected_revision:expectedRevision,
+            effect,
+          };
+          localStorage.setItem(npcInitiativePendingKey(activeContext.roomCode)+"::combat-effect",JSON.stringify(operation));
+        }
+        showStatus(panel,"GM onaylı etki V5 Combat Owner'a gönderiliyor…");
+        const body=await callRuntime(activeContext,operation,"apply_effects");
+        const outcome=describeResult(body);
+        showStatus(panel,body.status==="committed"||body.status==="duplicate"
+          ? "Etki tek bir V5 Owner işlemiyle kaydedildi; savaş durumu yenileniyor."
+          : outcome.text,outcome.kind);
+        if(body.status==="committed"||body.status==="duplicate"){
+          localStorage.removeItem(npcInitiativePendingKey(activeContext.roomCode)+"::combat-effect");
+          await refreshActive();
+        }else if(body.status==="conflict"||body.status==="rejected"){
+          localStorage.removeItem(npcInitiativePendingKey(activeContext.roomCode)+"::combat-effect");
+        }
+      }catch(error){
+        showStatus(panel,String(error?.message||error),"error");
+      }finally{
+        applyEffectButton.disabled=false;
+      }
+    };
+    applyEffectButton.addEventListener("click",submitCombatEffect);
+
     const refreshActive = async () => {
       refreshButtonElement.disabled = true;
       try {
@@ -437,7 +607,7 @@
         const body = await callRuntime(activeContext,queryOperation,"query_active_encounter");
         const owner = body.owner_result || {};
         if (body.status === "found" || owner.status === "found") {
-          renderEncounter(body.encounter || owner.encounter,null,owner.initiative_status);
+          renderEncounter(body.encounter || owner.encounter,null,owner.initiative_status,owner.combat_state);
           clearPending(activeContext.roomCode);
           showStatus(panel,"Bu oda için kayıtlı aktif karşılaşma bulundu.","success");
         } else if (body.status === "not_found" || owner.status === "not_found") {
