@@ -5,8 +5,8 @@ import {
   type AttestationAlgorithm,
   type RuntimeSigningConfig,
   type TrustedRuntimeKey,
-} from "../../supabase/functions/_shared/gm-v5-attestation.ts";
-import { digestJcs } from "../../supabase/functions/_shared/gm-v5-canonical.ts";
+} from "./gm-v5-attestation.ts";
+import { digestJcs } from "./gm-v5-canonical.ts";
 
 const nowMs = 1_798_000_000_000;
 const scope = {
@@ -20,7 +20,7 @@ async function makeKeyPair(algorithm: AttestationAlgorithm) {
   const keyAlgorithm: AlgorithmIdentifier | EcKeyGenParams = algorithm === "ES256"
     ? { name: "ECDSA", namedCurve: "P-256" }
     : { name: "Ed25519" };
-  const pair = await crypto.subtle.generateKey(keyAlgorithm, true, ["sign", "verify"]);
+  const pair = await crypto.subtle.generateKey(keyAlgorithm, true, ["sign", "verify"]) as CryptoKeyPair;
   const privateJwk = await crypto.subtle.exportKey("jwk", pair.privateKey);
   const publicJwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
   return { privateJwk, publicJwk };
