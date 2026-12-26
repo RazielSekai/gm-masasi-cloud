@@ -36,7 +36,10 @@ type Dependencies = {
 const DEFAULT_MODEL = "gemini-3.1-flash-lite";
 const MAX_BODY_BYTES = 24 * 1024;
 const MAX_RESPONSE_BYTES = 256 * 1024;
-const MAX_TOOL_ROUNDS = 4;
+const MAX_TOOL_ROUNDS = 6;
+const MAX_NARRATIVE_QUALITY_RETRIES = 2;
+const NARRATIVE_QUALITY_INPUT_CHARS = 70;
+const NARRATIVE_QUALITY_MIN_OUTPUT_CHARS = 500;
 const MAX_TOOL_CALLS = 6;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ROOM_CODE_RE = /^[A-Z0-9][A-Z0-9_-]{2,31}$/;
@@ -56,7 +59,7 @@ Oyuncuya görünen yanıtın bir olay özeti, tur raporu veya karakter tanıtım
 - Ortak konumdaki karakterlerin hamlelerini tek sahnede doğal biçimde birleştir. Ayrı sahnelerde karakterlerin kendi bakış noktasını koru; gerekiyorsa açık ve kısa bir sahne geçişi kullan.
 - Oyuncu karakterinin iç düşüncesini, duygusunu, niyetini veya kararını onun yerine belirleme. NPC'lerin gizli amaçlarını ve oyuncuların bilemeyeceği bilgileri açığa çıkarma.
 - Zar veya motor sonucu gerektiren belirsiz bir eylemi olmuş gibi sonuçlandırma; gerekiyorsa uygun zar isteğini üretip sahneyi çözüm anında bırak. Zar gerektirmeyen, güvenli ve sıradan eylemleri gereksiz yere askıya alma.
-- Uzunluk için karakter veya kelime kotası yok. Sahnenin ihtiyacı kadar anlat; önemli anlara alan aç, basit anları gereksiz uzatma. Kısa yazman gerektiğinde bile sahneyi özet raporuna dönüştürme.
+- Uzunluk için genel bir üst hedef koyma; sahnenin ihtiyacı kadar anlat. Ancak oyuncu hamlesi 70 veya daha fazla karakterse 500 karakterden kısa bir tur özeti gönderme: eylemi, mekânın canlı tepkisini ve anlamlı ayrıntıları sahnele. İlk taslak kısa kaldıysa kayıt aracını çağırmadan önce genişlet.
 - Türkçe doğal, somut ve akıcı olsun. Yapay edebi süslemeler, sürekli aforizmalar ve aynı bilgiyi farklı kelimelerle tekrarlamaktan kaçın.`;
 
 const DND_5E_ROLL_REQUEST_INSTRUCTION = `D&D 5E 2014 — OYUNCUYA ÖZEL ZAR İSTEKLERİ
@@ -506,6 +509,15 @@ function extractInteractionText(interaction: AnyRecord): string {
   return fromSteps || (typeof interaction.output_text === "string" ? interaction.output_text.trim() : "");
 }
 
+
+function narrativeNeedsExpansion(userMessage: string, narrative: unknown): boolean {
+  const inputLength = Array.from(userMessage.trim()).length;
+  if (inputLength < NARRATIVE_QUALITY_INPUT_CHARS) return false;
+  const outputLength = typeof narrative === "string"
+    ? Array.from(narrative.trim()).length
+    : 0;
+  return outputLength < NARRATIVE_QUALITY_MIN_OUTPUT_CHARS;
+}
 function safeNpcDisplayName(value: unknown, fallback: string): string {
   if (typeof value !== "string") return fallback;
   const safe = value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
@@ -1324,6 +1336,7 @@ export function createHandler(deps: Dependencies) {
       const activeSceneNpcIds = new Set<string>(parsed.npc_ids);
       let v4WriteAttempted = false;
       let npcProfileGenerationCount = 0;
+      let narrativeQualityRetryCount = 0;
       let committedNarrative: string | null = null;
       let v4WriteSummary: AnyRecord | null = null;
       let inputTokens = privateNpcPlan.usage.input;
@@ -1425,6 +1438,25 @@ export function createHandler(deps: Dependencies) {
               result = { name: "submit_gm_update_v4", id: call.id, response: { ok: false, error: { code: "v4_write_disabled" } }, elapsed_ms: now() - started };
             } else if (v4WriteAttempted || calls.length !== 1) {
               result = { name: "submit_gm_update_v4", id: call.id, response: { ok: false, error: { code: "v4_write_must_be_single_and_once_per_turn" } }, elapsed_ms: now() - started };
+            } else if (narrativeNeedsExpansion(parsed.user_message, call.arguments?.narrative)) {
+              if (narrativeQualityRetryCount >= MAX_NARRATIVE_QUALITY_RETRIES) {
+                return fail(502, "narrative_scene_quality_rejected");
+              }
+              narrativeQualityRetryCount++;
+              result = {
+                name: "submit_gm_update_v4",
+                id: call.id,
+                response: {
+                  ok: false,
+                  error: {
+                    code: "narrative_scene_too_thin",
+                    retry: true,
+                    minimum_characters: NARRATIVE_QUALITY_MIN_OUTPUT_CHARS,
+                    guidance: "Bu oyuncu hamlesi özetlenmiş. Kaydetme. Aynı hamleyi gerçek bir oyun sahnesi olarak yeniden yaz: karakterin bulunduğu anı, çevrenin tepkisini, hareketi ve duyusal ayrıntıları göster; sonra yeni anlatıyı tekrar submit_gm_update_v4 ile gönder.",
+                  },
+                },
+                elapsed_ms: now() - started,
+              };
             } else {
               v4WriteAttempted = true;
               try {

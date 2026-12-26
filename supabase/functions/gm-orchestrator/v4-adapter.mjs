@@ -515,7 +515,7 @@ function validateSubmission(args) {
   if (!isObject(args)) fail("v4_submission_not_object");
   const allowed = new Set(["narrative", "memory_patch", "ne", "checkpoint", "atlas_updates", "journal_updates"]);
   for (const key of Object.keys(args)) if (!allowed.has(key)) fail(`v4_submission_unknown_field_${key}`);
-  const narrative = safeText(args.narrative, 2500, "v4_narrative_invalid");
+  const narrative = safeText(args.narrative, 6000, "v4_narrative_invalid");
   if (Array.from(narrative).length < 1) fail("v4_narrative_empty");
   if (!isObject(args.memory_patch)) fail("v4_memory_patch_required");
   const atlas = args.atlas_updates ?? [];
@@ -885,7 +885,7 @@ export const V4_SUBMIT_TOOL = {
   parameters: {
     type: "object",
     properties: {
-      narrative: { type: "string", minLength: 1, maxLength: 2500 },
+      narrative: { type: "string", minLength: 1, maxLength: 6000 },
       memory_patch: {
         type: "object",
         properties: {

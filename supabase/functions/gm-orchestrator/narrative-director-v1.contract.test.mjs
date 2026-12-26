@@ -58,3 +58,15 @@ test("V4 submit sözleşmesi ve tur başına tek yazma koruması korunur", () =>
   assert.match(source, /applyGmUpdateV4\(call\.arguments/);
   assert.match(source, /if \(v4WriteEnabled && !v4WriteAttempted\) return fail\(502, "v4_write_not_submitted"\)/);
 });
+
+
+test("substantive narration is checked before persistence and can be regenerated", () => {
+  assert.match(source, /NARRATIVE_QUALITY_INPUT_CHARS = 70/);
+  assert.match(source, /NARRATIVE_QUALITY_MIN_OUTPUT_CHARS = 500/);
+  assert.match(source, /function narrativeNeedsExpansion\(userMessage: string, narrative: unknown\)/);
+  const guard = source.indexOf("narrativeNeedsExpansion(parsed.user_message, call.arguments?.narrative)");
+  const write = source.indexOf("v4WriteAttempted = true;", guard);
+  assert.ok(guard >= 0 && write > guard, "quality gate must run before the durable write");
+  assert.match(source, /narrative_scene_too_thin/);
+  assert.match(source, /narrative_scene_quality_rejected/);
+});

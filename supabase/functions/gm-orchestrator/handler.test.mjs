@@ -1297,3 +1297,81 @@ test("V5 narrative bridge fails closed when the room is not bound to the atteste
   assert.equal((await result.json()).error.code, "narrative_bridge_room_membership_rejected");
   assert.equal(calls.some(call => call.url.includes("generativelanguage.googleapis.com")), false);
 });
+
+
+test("substantive player actions cannot be committed as a short recap; narrator receives a rewrite request", async () => {
+  const shortNarrative = "Raziel hana girer. Nero aynı handa oturur ve birasını içer.";
+  const longAction = "Raziel yağmur altında sokaklardan hızla geçip ilk hana sığınır; Nero aynı handa bira içerken gökyüzünü izler ve çevresini gözlemler.";
+  const { handler, calls } = setup({
+    env: {
+      GM_V4_WRITE_ENABLED: "true",
+      SUPABASE_SERVICE_ROLE_KEY: "TEST_SERVICE_ROLE",
+    },
+    interactionsReplies: [
+      {
+        status: "requires_action",
+        steps: [{
+          type: "function_call",
+          id: "call-short-narrative",
+          name: "submit_gm_update_v4",
+          arguments: {
+            narrative: shortNarrative,
+            memory_patch: { set: {}, upsert: {}, remove: {} },
+          },
+          status: "waiting",
+        }],
+        usage: { total_input_tokens: 100, total_output_tokens: 35, total_tokens: 135 },
+      },
+      {
+        status: "completed",
+        steps: [
+          {
+            type: "function_result",
+            call_id: "call-short-narrative",
+            name: "submit_gm_update_v4",
+            result: [{
+              type: "text",
+              text: JSON.stringify({
+                ok: false,
+                error: {
+                  code: "narrative_scene_too_thin",
+                  retry: true,
+                  minimum_characters: 500,
+                },
+              }),
+            }],
+          },
+          {
+            type: "model_output",
+            content: [{ type: "text", text: "Anlatı taslağı reddedildi." }],
+          },
+        ],
+        usage: { total_input_tokens: 120, total_output_tokens: 5, total_tokens: 125 },
+      },
+    ],
+  });
+
+  const response = await handler(req({
+    body: {
+      protocol: "GM_ORCHESTRATOR_V1",
+      schema_version: 1,
+      room_code: "TESTROOM",
+      gm_key: gmKey,
+      user_message: longAction,
+    },
+  }));
+  const body = await response.json();
+  assert.equal(response.status, 502);
+  assert.equal(body.error.code, "v4_write_not_submitted");
+
+  const interactions = calls.filter(x => x.url.includes("/v1beta/interactions"));
+  assert.equal(interactions.length, 2);
+  const retryInput = JSON.stringify(JSON.parse(interactions[1].init.body).input);
+  assert.match(retryInput, /narrative_scene_too_thin/);
+  assert.match(retryInput, /minimum_characters/);
+
+  const writes = calls.filter(x => x.url.includes("/rpc/dnd_apply_gm_update_v4"));
+  assert.equal(writes.length, 0, "the short recap must never reach the V4 write RPC");
+  const memoryReads = calls.filter(x => x.url.includes("/rpc/dnd_get_gm_memory_v1"));
+  assert.equal(memoryReads.length, 0, "the rejected narrative must not start the persistence pipeline");
+});
