@@ -552,10 +552,10 @@ type PlayerActionCheckKind = "social_influence" | "search_or_investigation";
 function detectRequiredPlayerActionChecks(userMessage: string): PlayerActionCheckKind[] {
   const source = userMessage.normalize("NFKC").toLocaleLowerCase("tr-TR");
   const required: PlayerActionCheckKind[] = [];
-  if (/(ikna|inandır|razı\\s+et|pazarlık|güvenini\\s+kazan|tehdit|gözdağı|blöf|yalan\\s+söyle|kandır|söz\\s+ver|yemin\\s+et|güvence\\s+ver|bana\\s+güven)/u.test(source)) {
+  if (/(ikna|inandır|razı\s+et|pazarlık|güvenini\s+kazan|tehdit|gözdağı|blöf|yalan\s+söyle|kandır|söz\s+ver|yemin\s+et|güvence\s+ver|bana\s+güven)/u.test(source)) {
     required.push("social_influence");
   }
-  if (/(araştır|incele|iz\\s+sür|iz.{0,18}ara|izleri?\\s+takip|ipucu.{0,24}bul|bul.{0,24}ipucu|yönünü\\s+bul|yolunu\\s+bul|etraf[ıa]\\s+(?:ara|bak)|çevreyi\\s+(?:ara|incele)|kumaş.{0,80}(?:kız|kıyafet|hangi\\s+yön))/u.test(source)) {
+  if (/(araştır|incele|iz\s+sür|iz.{0,18}ara|izleri?\s+takip|ipucu.{0,24}bul|bul.{0,24}ipucu|yönünü\s+bul|yolunu\s+bul|etraf[ıa]\s+(?:ara|bak)|çevreyi\s+(?:ara|incele)|kumaş.{0,80}(?:kız|kıyafet|hangi\s+yön))/u.test(source)) {
     required.push("search_or_investigation");
   }
   return required;
@@ -570,12 +570,12 @@ function hasVerifiedPlayerCheckMarker(
   const validPlayerIds = new Set(
     playerRoster.players
       .filter((player: unknown) => isRecord(player) && typeof player.id === "string" && UUID_RE.test(player.id))
-      .map((player: AnyRecord) => player.id as string),
+      .map((player: AnyRecord) => (player.id as string).toLowerCase()),
   );
-  const marker = /\\[\\[ZAR_ISTEGI:([0-9a-f-]{36}):(str|dex|con|int|wis|cha):([5-9]|1[0-9]|2[0-9]|30):kontrol(?::([a-z_]+))?\\]\\]/giu;
+  const marker = /\[\[ZAR_ISTEGI:([0-9a-f-]{36}):(str|dex|con|int|wis|cha):([5-9]|1[0-9]|2[0-9]|30):kontrol(?::([a-z_]+))?\]\]/giu;
   for (const match of narrative.matchAll(marker)) {
     const [, playerId, ability, , skill] = match;
-    if (!validPlayerIds.has(playerId)) continue;
+    if (!validPlayerIds.has(playerId.toLowerCase())) continue;
     if (kind === "social_influence") {
       if (ability === "cha" && (!skill || ["persuasion", "deception", "intimidation"].includes(skill))) return true;
       continue;
