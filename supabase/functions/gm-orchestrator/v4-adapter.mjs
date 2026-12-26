@@ -681,7 +681,7 @@ function validateSceneBridge(value, narrative, actionResolution) {
   if (!["await_roll", "await_player", "advance"].includes(value.transition)) {
     fail("v4_scene_bridge_transition_invalid");
   }
-  if (narrative.split(playerHook).length - 1 !== 1) {
+  if (!narrative.includes(playerHook)) {
     fail("v4_scene_bridge_player_hook_not_in_narrative");
   }
   if (!Array.isArray(value.pending_markers) || value.pending_markers.length > 6 ||
