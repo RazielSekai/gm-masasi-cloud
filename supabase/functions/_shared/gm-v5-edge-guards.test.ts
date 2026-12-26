@@ -140,6 +140,15 @@ Deno.test("Runtime responds to CORS preflight only for configured browser origin
     throw new Error("configured browser origin did not receive CORS preflight");
   }
 
+  const localFile = await handler(new Request("https://edge.invalid", {
+    method: "OPTIONS",
+    headers: { Origin: "null" },
+  }));
+  if (localFile.status !== 204 ||
+      localFile.headers.get("Access-Control-Allow-Origin") !== "null") {
+    throw new Error("local-file null origin did not receive its authenticated CORS allowance");
+  }
+
   const denied = await handler(new Request("https://edge.invalid", {
     method: "OPTIONS",
     headers: { Origin: "https://attacker.example" },
