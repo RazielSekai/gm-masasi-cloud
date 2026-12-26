@@ -83,3 +83,32 @@ Deno.test("Combat Owner V5 flag defaults closed even for service role", async ()
     throw new Error("Combat Owner V5 flag did not default closed");
   }
 });
+
+
+Deno.test("Runtime responds to CORS preflight only for configured browser origins", async () => {
+  const handler = createRuntimeHandler({
+    env: (name) => name === "GM_V5_RUNTIME_ALLOWED_ORIGINS" ? "https://game.example" : undefined,
+    fetch: async () => {
+      throw new Error("OPTIONS must not call upstream services");
+    },
+  });
+
+  const allowed = await handler(new Request("https://edge.invalid", {
+    method: "OPTIONS",
+    headers: { Origin: "https://game.example" },
+  }));
+  if (allowed.status !== 204 ||
+      allowed.headers.get("Access-Control-Allow-Origin") !== "https://game.example" ||
+      !allowed.headers.get("Access-Control-Allow-Headers")?.includes("authorization")) {
+    throw new Error("configured browser origin did not receive CORS preflight");
+  }
+
+  const denied = await handler(new Request("https://edge.invalid", {
+    method: "OPTIONS",
+    headers: { Origin: "https://attacker.example" },
+  }));
+  const deniedBody = await denied.json();
+  if (denied.status !== 403 || deniedBody.error_code !== "ORIGIN_NOT_ALLOWED") {
+    throw new Error("unconfigured browser origin was accepted");
+  }
+});
