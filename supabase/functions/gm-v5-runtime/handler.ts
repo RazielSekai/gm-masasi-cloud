@@ -298,7 +298,7 @@ async function readSigningKey(
   delete publicJwk.d;
   publicJwk.key_ops = ["verify"];
   const key = asRecord(await rpc(fetchImpl, supabaseUrl, serviceKey,
-    "Bearer " + serviceKey, "get_runtime_verification_key_v1", { p_key_id: keyId }), "ATTESTATION_KEY_REGISTRY_INVALID");
+    "Bearer " + serviceKey, "gm_v5_get_runtime_verification_key_v1", { p_key_id: keyId }), "ATTESTATION_KEY_REGISTRY_INVALID");
   if (key.status !== "active" && key.status !== "overlap") throw new Error("ATTESTATION_KEY_NOT_ACTIVE");
   if (key.key_id !== keyId || key.algorithm !== algorithm || !isRecord(key.public_jwk) ||
       canonicalizeJcs(key.public_jwk) !== canonicalizeJcs(publicJwk)) {
@@ -462,7 +462,7 @@ export function createHandler(deps: Dependencies = {}) {
       const roster = validateRoster(rosterData);
 
       const scopeData = asRecord(await rpc(fetchImpl, supabaseUrl, serviceKey,
-        "Bearer " + serviceKey, "ensure_room_scope_v1", { p_room_id: roster.roomId }), "V5_SCOPE_INVALID");
+        "Bearer " + serviceKey, "gm_v5_ensure_room_scope_v1", { p_room_id: roster.roomId }), "V5_SCOPE_INVALID");
       if (scopeData.room_id !== roster.roomId ||
           typeof scopeData.world_id !== "string" || !UUID_RE.test(scopeData.world_id) ||
           typeof scopeData.campaign_id !== "string" || !UUID_RE.test(scopeData.campaign_id)) {
@@ -472,7 +472,7 @@ export function createHandler(deps: Dependencies = {}) {
 
       if (command.action === "query_operation") {
         const status = asRecord(await rpc(fetchImpl, supabaseUrl, serviceKey,
-          "Bearer " + serviceKey, "query_operation_v1", {
+          "Bearer " + serviceKey, "gm_v5_query_operation_v1", {
             p_operation_id: command.operation_id,
             p_room_id: scope.roomId,
           }), "ROOT_QUERY_INVALID");
@@ -510,7 +510,7 @@ export function createHandler(deps: Dependencies = {}) {
       const proposedOwnerCommandId = randomUUID();
 
       const begin = asRecord(await rpc(fetchImpl, supabaseUrl, serviceKey,
-        "Bearer " + serviceKey, "begin_operation_v1", {
+        "Bearer " + serviceKey, "gm_v5_begin_operation_v1", {
           p_operation_id: command.operation_id,
           p_room_id: scope.roomId,
           p_world_id: scope.worldId,
@@ -540,7 +540,7 @@ export function createHandler(deps: Dependencies = {}) {
       const operationState = begin.status === "accepted"
         ? { status: "accepted", owner_dispatched: false, owner_request_digest: null, root_result: null, owner_result: null }
         : asRecord(await rpc(fetchImpl, supabaseUrl, serviceKey,
-            "Bearer " + serviceKey, "query_operation_v1", {
+            "Bearer " + serviceKey, "gm_v5_query_operation_v1", {
               p_operation_id: command.operation_id,
               p_room_id: scope.roomId,
             }), "ROOT_QUERY_INVALID");
@@ -587,7 +587,7 @@ export function createHandler(deps: Dependencies = {}) {
             retry: { retryable: false, same_command_only: true, action: "query_operation", retry_after_ms: 0 },
           });
         const finish = asRecord(await rpc(fetchImpl, supabaseUrl, serviceKey,
-          "Bearer " + serviceKey, "finish_operation_v1", {
+          "Bearer " + serviceKey, "gm_v5_finish_operation_v1", {
             p_operation_id: command.operation_id,
             p_owner_result: ownerResult,
             p_root_result: root,
@@ -596,7 +596,7 @@ export function createHandler(deps: Dependencies = {}) {
       }
 
       await rpc(fetchImpl, supabaseUrl, serviceKey, "Bearer " + serviceKey,
-        "mark_owner_dispatched_v1", {
+        "gm_v5_mark_owner_dispatched_v1", {
           p_operation_id: command.operation_id,
           p_owner_request_digest: built.request.request_digest,
         });
@@ -612,7 +612,7 @@ export function createHandler(deps: Dependencies = {}) {
             retry: { retryable: false, same_command_only: true, action: "query_operation", retry_after_ms: 0 },
           });
         const finish = asRecord(await rpc(fetchImpl, supabaseUrl, serviceKey,
-          "Bearer " + serviceKey, "finish_operation_v1", {
+          "Bearer " + serviceKey, "gm_v5_finish_operation_v1", {
             p_operation_id: command.operation_id,
             p_owner_result: ownerResult,
             p_root_result: root,
@@ -634,7 +634,7 @@ export function createHandler(deps: Dependencies = {}) {
                 retry: { retryable: false, same_command_only: true, action: "query_operation", retry_after_ms: 0 },
               });
             const finish = asRecord(await rpc(fetchImpl, supabaseUrl, serviceKey,
-              "Bearer " + serviceKey, "finish_operation_v1", {
+              "Bearer " + serviceKey, "gm_v5_finish_operation_v1", {
                 p_operation_id: command.operation_id,
                 p_owner_result: ownerResult,
                 p_root_result: root,
