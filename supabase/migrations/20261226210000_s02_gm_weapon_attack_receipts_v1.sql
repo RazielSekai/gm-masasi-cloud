@@ -81,6 +81,7 @@ DECLARE
   v_item_effects jsonb;
   v_item_category text;
   v_has_offhand boolean := false;
+  v_action_used boolean;
   v_dueling boolean := false;
 BEGIN
   IF p_marker_index IS NOT NULL AND p_marker_index<0 THEN
@@ -156,6 +157,19 @@ BEGIN
   IF NOT FOUND THEN RAISE EXCEPTION 'S02_ATTACK_ACTIVE_V5_ENCOUNTER_REQUIRED'; END IF;
   IF v_encounter.initiative_state->>'current_actor_id'<>v_member::text THEN
     RAISE EXCEPTION 'S02_ATTACK_NOT_PLAYERS_TURN';
+  END IF;
+  IF to_regclass('gm_combat.turn_economy') IS NULL THEN
+    RAISE EXCEPTION 'S02_ATTACK_TURN_ECONOMY_NOT_INSTALLED';
+  END IF;
+  EXECUTE 'SELECT action_used FROM gm_combat.turn_economy
+    WHERE encounter_id=$1 AND room_id=$2 AND actor_id=$3 FOR UPDATE'
+    INTO v_action_used
+    USING v_encounter.encounter_id,v_room.id,v_member::text;
+  IF v_action_used IS NULL THEN
+    RAISE EXCEPTION 'S02_ATTACK_TURN_ECONOMY_NOT_INITIALIZED';
+  END IF;
+  IF v_action_used THEN
+    RAISE EXCEPTION 'S02_ATTACK_ACTION_ALREADY_USED';
   END IF;
 
   SELECT * INTO v_attacker
