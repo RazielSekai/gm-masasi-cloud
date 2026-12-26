@@ -180,7 +180,7 @@ test("Automatic GM turn enters V5 Runtime and keeps one V4 receipt identity acro
     "V5 host narrative Runtime request"
   );
   assert.ok(runtime.includes("functions/v1/gm-v5-runtime"));
-  assert.ok(runtime.includes("Authorization:'Bearer '+auth.data?.session?.access_token"));
+  assert.ok(runtime.includes("Authorization:'Bearer '+auth.data.session.access_token"));
   assert.ok(runtime.includes("action:'narrative.gm_turn'"));
   assert.ok(runtime.includes("command_type:'narrative.gm_turn'"));
   assert.ok(runtime.includes("idempotency_key:`narrative-gm:"));
