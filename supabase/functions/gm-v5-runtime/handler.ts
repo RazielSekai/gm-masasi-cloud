@@ -38,14 +38,15 @@ const ISSUER = "gm-v5-runtime";
 const POLICY_VERSION = "core-01a-v1";
 const CAPABILITIES = ["combat.encounter.create", "combat.encounter.query"];
 const EFFECT_CAPABILITIES = ["combat.encounter.query", "combat.effect.apply"];
+const ATTACK_RECEIPT_CAPABILITIES = ["combat.attack.receipt.apply"];
 
 type RuntimeCommand = {
   protocol: "GM_GAME_COMMAND_V1";
-  action: "execute" | "query_operation" | "query_active_encounter" | "resolve_initiative" | "apply_effects" | "narrative.turn" | "narrative.gm_turn";
+  action: "execute" | "query_operation" | "query_active_encounter" | "resolve_initiative" | "apply_effects" | "apply_attack_receipt" | "narrative.turn" | "narrative.gm_turn";
   request_id: string;
   operation_id: string;
   idempotency_key?: string;
-  command_type?: "encounter.create" | "combat.effect.apply" | "narrative.turn" | "narrative.gm_turn";
+  command_type?: "encounter.create" | "combat.effect.apply" | "combat.attack.receipt.apply" | "narrative.turn" | "narrative.gm_turn";
   expected_revisions?: { combat: number | null };
   payload?: {
     npc_ids?: string[];
@@ -54,6 +55,7 @@ type RuntimeCommand = {
     encounter_id?: string;
     expected_revision?: number;
     effects?: Array<Record<string, unknown>>;
+    receipt_id?: string;
   };
   room_auth: { room_code: string; gm_key?: string };
   trace_id?: string;
@@ -240,7 +242,8 @@ function validateCommand(value: unknown): RuntimeCommand {
   }
   if (value.action !== undefined && value.action !== "execute" &&
       value.action !== "query_operation" && value.action !== "query_active_encounter" &&
-      value.action !== "resolve_initiative" && value.action !== "apply_effects" && value.action !== "narrative.turn" &&
+      value.action !== "resolve_initiative" && value.action !== "apply_effects" &&
+      value.action !== "apply_attack_receipt" && value.action !== "narrative.turn" &&
       value.action !== "narrative.gm_turn") {
     throw new Error("COMMAND_ACTION_INVALID");
   }
@@ -275,6 +278,20 @@ function validateCommand(value: unknown): RuntimeCommand {
         npcIds.some((id) => typeof id !== "string" || !/^npc:[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) ||
         new Set(npcIds).size !== npcIds.length) {
       throw new Error("NARRATIVE_TURN_NPC_IDS_INVALID");
+    }
+  } else if (action === "apply_attack_receipt") {
+    if (!onlyKeys(value.room_auth, ["room_code"]) ||
+        typeof value.idempotency_key !== "string" || !IDEM_RE.test(value.idempotency_key) ||
+        value.command_type !== "combat.attack.receipt.apply" ||
+        !isRecord(value.expected_revisions) || !onlyKeys(value.expected_revisions, ["combat"]) ||
+        !Number.isSafeInteger(value.expected_revisions.combat) || Number(value.expected_revisions.combat) < 1 ||
+        !isRecord(value.payload) ||
+        !onlyKeys(value.payload, ["encounter_id", "expected_revision", "receipt_id"]) ||
+        typeof value.payload.encounter_id !== "string" || !UUID_RE.test(value.payload.encounter_id) ||
+        typeof value.payload.receipt_id !== "string" || !UUID_RE.test(value.payload.receipt_id) ||
+        !Number.isSafeInteger(value.payload.expected_revision) ||
+        Number(value.payload.expected_revision) !== Number(value.expected_revisions.combat)) {
+      throw new Error("COMBAT_ATTACK_RECEIPT_COMMAND_INVALID");
     }
   } else {
     if (!onlyKeys(value.room_auth, ["room_code", "gm_key"]) ||
@@ -369,8 +386,9 @@ function validateCommand(value: unknown): RuntimeCommand {
     request_id: value.request_id,
     operation_id: value.operation_id,
     ...(typeof value.idempotency_key === "string" ? { idempotency_key: value.idempotency_key } : {}),
-    ...(value.command_type === "encounter.create" || value.command_type === "combat.effect.apply" || value.command_type === "narrative.turn" || value.command_type === "narrative.gm_turn"
-      ? { command_type: value.command_type as "encounter.create" | "combat.effect.apply" | "narrative.turn" | "narrative.gm_turn" } : {}),
+    ...(value.command_type === "encounter.create" || value.command_type === "combat.effect.apply" ||
+      value.command_type === "combat.attack.receipt.apply" || value.command_type === "narrative.turn" || value.command_type === "narrative.gm_turn"
+      ? { command_type: value.command_type as "encounter.create" | "combat.effect.apply" | "combat.attack.receipt.apply" | "narrative.turn" | "narrative.gm_turn" } : {}),
     ...(isRecord(value.expected_revisions) ? { expected_revisions: value.expected_revisions as { combat: number | null } } : {}),
     ...(isRecord(value.payload) ? { payload: value.payload as RuntimeCommand["payload"] } : {}),
     room_auth: {
@@ -648,6 +666,53 @@ async function buildCombatEffectsOwnerRequest(
   };
 }
 
+async function buildAttackReceiptOwnerRequest(
+  command: RuntimeCommand,
+  userId: string,
+  memberId: string,
+  scope: { worldId: string; campaignId: string; roomId: string },
+): Promise<{ request: OwnerDigestInput & { request_id: string; request_digest: string }; scopeDigest: string }> {
+  const scopeDigest = await digestJcs({
+    scope_type: "room", world_id: scope.worldId,
+    campaign_id: scope.campaignId, room_id: scope.roomId,
+  });
+  const payload = command.payload!;
+  const digestInput: OwnerDigestInput = {
+    contract_version: "GM_OWNER_API_V1",
+    command_id: command.operation_id,
+    operation_id: command.operation_id,
+    source_engine: "runtime",
+    target_engine: "combat",
+    command_type: "combat.attack.receipt.apply",
+    scope_type: "room",
+    world_id: scope.worldId,
+    campaign_id: scope.campaignId,
+    room_id: scope.roomId,
+    actor_id: "player:" + memberId,
+    event_id: null,
+    consumer_id: null,
+    idempotency_key: command.idempotency_key!,
+    expected_revision: null,
+    correlation_id: command.operation_id,
+    causation_id: null,
+    payload: {
+      encounter_id: payload.encounter_id!,
+      expected_revision: payload.expected_revision!,
+      receipt_id: payload.receipt_id!,
+    },
+    authorization_context: {
+      issuer: ISSUER,
+      subject: "user:" + userId,
+      capabilities: ATTACK_RECEIPT_CAPABILITIES,
+      policy_version: POLICY_VERSION,
+      scope_digest: scopeDigest,
+      audience: AUDIENCE,
+    },
+  };
+  const requestDigest = await ownerRequestDigest(digestInput);
+  return { scopeDigest, request: { ...digestInput, request_id: command.request_id, request_digest: requestDigest } };
+}
+
 async function signOwnerRequest(
   request: OwnerDigestInput & { request_id: string; request_digest: string },
   scopeDigest: string,
@@ -726,7 +791,7 @@ async function callOwner(
   fetchImpl: Fetcher,
   supabaseUrl: string,
   serviceKey: string,
-  action: "execute" | "query_result" | "query_encounter" | "resolve_initiative" | "apply_effects",
+  action: "execute" | "query_result" | "query_encounter" | "resolve_initiative" | "apply_effects" | "apply_attack_receipt",
   request: OwnerDigestInput & { request_id: string; request_digest: string },
   attestation: RuntimeAttestation,
 ): Promise<AnyRecord> {
@@ -952,6 +1017,55 @@ export function createHandler(deps: Dependencies = {}) {
           usage: narrative.usage ?? null,
           provider_state: "stateless",
           retry: { retryable: false, same_command_only: true, action: "query_operation", retry_after_ms: 0 },
+        });
+      }
+
+      if (command.action === "apply_attack_receipt") {
+        if (isAnonymous) throw new Error("ANONYMOUS_USER_BLOCKED");
+        const membership = asRecord(await rpc(fetchImpl,supabaseUrl,apiKey,
+          authorization ?? "","s02_get_runtime_membership_v1",{
+            p_code:command.room_auth.room_code,
+          }),"S02_RUNTIME_MEMBERSHIP_INVALID");
+        if (membership.status === "not_a_room_member" ||
+            typeof membership.room_id !== "string" || !UUID_RE.test(membership.room_id) ||
+            typeof membership.member_id !== "string" || !UUID_RE.test(membership.member_id) ||
+            membership.room_code !== command.room_auth.room_code ||
+            membership.role !== "player") {
+          throw new Error("S02_RUNTIME_MEMBERSHIP_REQUIRED");
+        }
+        const scopeData = asRecord(await rpc(fetchImpl,supabaseUrl,serviceKey,
+          "Bearer " + serviceKey,"gm_v5_get_room_scope_v1",{p_room_id:membership.room_id}),
+          "V5_SCOPE_INVALID");
+        if (scopeData.status !== "found" || scopeData.room_id !== membership.room_id ||
+            typeof scopeData.world_id !== "string" || !UUID_RE.test(scopeData.world_id) ||
+            typeof scopeData.campaign_id !== "string" || !UUID_RE.test(scopeData.campaign_id)) {
+          throw new Error("V5_SCOPE_INVALID");
+        }
+        const scope={roomId:membership.room_id,worldId:scopeData.world_id,campaignId:scopeData.campaign_id};
+        const active=asRecord(await rpc(fetchImpl,supabaseUrl,serviceKey,
+          "Bearer " + serviceKey,"gm_v5_get_active_encounter_v1",{
+            p_room_id:scope.roomId,p_world_id:scope.worldId,p_campaign_id:scope.campaignId,
+          }),"ACTIVE_ENCOUNTER_INVALID");
+        if(active.status!=="found" || !isRecord(active.encounter) ||
+           active.encounter.encounter_id!==command.payload?.encounter_id ||
+           active.encounter.status!=="active"){
+          return result("not_found",command.operation_id,{error_code:"ACTIVE_ENCOUNTER_NOT_FOUND"});
+        }
+        // An already-applied receipt must reach the Owner again so it can replay
+        // as duplicate even though its first commit advanced the encounter revision.
+        const signer=await readSigningKey(fetchImpl,supabaseUrl,serviceKey,env);
+        const built=await buildAttackReceiptOwnerRequest(command,userId,membership.member_id,scope);
+        const attestation=await signOwnerRequest(built.request,built.scopeDigest,signer,now);
+        const ownerResult=await callOwner(fetchImpl,supabaseUrl,serviceKey,
+          "apply_attack_receipt",built.request,attestation);
+        return result(String(ownerResult.status??"failure"),command.operation_id,{
+          request_id:command.request_id,member_id:membership.member_id,
+          owner_result:ownerResult,receipt_id:ownerResult.receipt_id??command.payload?.receipt_id,
+          attack_outcome:ownerResult.attack_outcome??null,
+          resulting_revision:ownerResult.resulting_revision??null,
+          combat_result:ownerResult.combat_result??null,
+          scope:{room_id:scope.roomId,world_id:scope.worldId,campaign_id:scope.campaignId},
+          retry:{retryable:false,same_command_only:true,action:"same_command",retry_after_ms:0},
         });
       }
 
