@@ -711,7 +711,7 @@ test('signed Runtime context rejects a changed player message before loading GM 
     Authorization: 'Bearer ' + serviceRoleKey,
   }));
   assert.equal(response.status, 403);
-  assert.equal((await response.json()).error.code, 'RUNTIME_ATTESTATION_CLAIMS_INVALID');
+  assert.equal((await response.json()).error.code, 'RUNTIME_ATTESTATION_INVALID');
   assert.equal(calls.some((x) => x.url.endsWith('/rest/v1/rpc/dnd_get_gm_memory_v1')), false);
 });
 
