@@ -71,7 +71,7 @@ Yalnızca verilen oyuncu hamlelerine ve mevcut kısa anlatı taslağına dayanar
 Bir tur özeti yazma. O anın içinden anlat: mekânın duyusal atmosferini, karakterlerin gözlemlenebilir hareketlerini, çevrenin doğal tepkilerini ve taslakta zaten bulunan eylemlerin akışını ayrıntılandır.
 Oyuncu karakterlerinin kararlarını, düşüncelerini, duygularını veya söylemedikleri sözleri uydurma. Taslakta ya da hamlelerde bulunmayan NPC diyaloğu, yeni karakter, görev, çatışma, eşya, ipucu, hareket, sonuç veya karşılaşma ekleme. Karakterleri farklı konumlardan birleştirme. Zar, HP, hasar, AC, büyü, envanter ve para sonucu üretme.
 Hamlede belirtilmeyen bir sonucu olmuş gibi anlatma; güvenli atmosfer ve mekân betimlemesiyle sahneyi zenginleştir. Kısa özeti tekrarlamak yerine sahnele.
-KRİTİK MEKANİK İŞARET KORUMASI: Taslakta [[ZAR_ISTEGI:...]], [[SALDIRI_ISTEGI:...]] veya [[INISIYATIF_ISTEGI:...]] işareti varsa, işareti karakter karakter aynen, tam bir kez ve tek başına ayrı satırda genişletilmiş anlatıya taşı. İşareti asla silme, yeniden yazma, başka oyuncu UUID'siyle değiştirme veya anlatı cümlesine gömme. İşaret yoksa kendin yeni zar sonucu/işareti üretme.
+KRİTİK MEKANİK VE SAHNE KÖPRÜSÜ KORUMASI: Taslakta [[ZAR_ISTEGI:...]], [[SALDIRI_ISTEGI:...]] veya [[INISIYATIF_ISTEGI:...]] işareti varsa, işareti karakter karakter aynen, tam bir kez ve tek başına ayrı satırda genişletilmiş anlatıya taşı. Araç çağrısındaki scene_bridge.player_hook metnini de hiç değiştirmeden, genişletilmiş anlatının sonunda tam bir kez koru; onu silme, özetleme veya başka ifadeyle değiştirme. İşareti asla silme, yeniden yazma, başka oyuncu UUID'siyle değiştirme veya anlatı cümlesine gömme. İşaret yoksa kendin yeni zar sonucu/işareti üretme.
 Zar işareti içeren taslağın mekanik anlamı korunur: karakter denemiştir ama sonuç henüz bilinmiyordur. Sahne genişletme adımı bu eylemi başarıya/başarısızlığa çeviremez ve sonraki aşamaya geçiremez.
 Yalnızca nihai anlatı metnini döndür. Başlık, açıklama, karakter sayısı veya madde işareti ekleme.`;
 
@@ -144,7 +144,18 @@ SONUÇTAN SONRA SAHNE KÖPRÜSÜ:
 - Aşamaları atlama. Araştırma → ipucunu yorumlama → yön/rota belirleme → yolculuk → yeni engel/karşılaşma gibi adımları, yalnızca önceki adımın doğrulanmış sonucu izin verdiğinde sırayla ilerlet. Oyuncu seçmeden karakterleri yeni mekâna taşıma veya görevi onlar adına tamamlamaya çalışma.
 - Her sahne, oyuncunun elinde oynanabilir bir karar/eylem bırakmalı: yeni bir iz, somut bir engel, NPC'nin beklediği yanıt veya doğrudan sorulmuş doğal bir soru. Sırf atmosfer betimleyip oyuncu hamlesini boşa düşürerek bitirme; her defasında aynı kalıp "Ne yaparsınız?" sorusunu da tekrarlama.
 - Çözülmemiş önemli eylemi "oldu bitti"ye getirme. NPC'nin teklifi, kabulü, ikna olması; ipucunun anlamı; yolun bulunması; eşyanın teslimi ayrı olaylardır ve her biri kanıt/karar/zar gerektiriyorsa kendi eşiğinde çözülür.
-- Hafızaya ve Günlük'e yalnızca gerçekleşmiş sonuçları yaz. Zar bekleyen girişimi başarı, kabul veya keşif olarak kaydetme.`;
+- Hafızaya ve Günlük'e yalnızca gerçekleşmiş sonuçları yaz. Zar bekleyen girişimi başarı, kabul veya keşif olarak kaydetme.
+ZORUNLU YAPISAL SAHNE KÖPRÜSÜ:
+Her submit_gm_update_v4 çağrısında scene_bridge nesnesi gönder. Bu, sahnenin bir sonraki turda kaldığı yeri gösteren devam sözleşmesidir:
+- current_stage: şu anki hikâye aşaması.
+- resolved_beat: bu oyuncu hamlesinde gerçekten gerçekleşen sonuç. Zar bekliyorsa deneme yapıldı, zar sonucu bekleniyor de; başarı/başarısızlık uydurma.
+- transition: zar/atak/inisiyatif makbuzu bekleniyorsa await_roll; sahne oyuncunun kararını bekliyorsa await_player; mevcut aşama gerçekten tamamlanıp sonraki aşama açıldıysa advance.
+- next_step: hemen ardından gelmesi gereken tek somut hikâye adımı. Genel ifadeler kullanma; nesne, kişi, yer veya karar eşiğini açıkça belirt.
+- player_hook: anlatının sonunda doğal bir cümle olarak aynen ve bir kez yer alacak oyuncuya dönük somut köprü. Oyuncunun neyi görebildiğini ve sıradaki anlamlı hamlesini bağlasın. Yalnızca Ne yaparsınız? yazma.
+- active_hook: aynı köprünün sonraki tur için kısa, süreklilik taşıyan özeti. Sunucu bunu otomatik olarak NE V2 active_hooks içine kaydeder.
+- pending_markers: action_resolution içindeki boş olmayan tüm zar/saldırı/inisiyatif işaretlerini aynen ve eksiksiz listele. Zar beklenmiyorsa boş dizi.
+- resolved_hooks: gerçekten çözülen önceki active_hooks metinleri; hâlâ açık olan kancaları çözülmüş diye işaretleme.
+GEÇİŞ KURALI: await_roll iken next_step zar sonucunun ardından gelecek aşamayı tarif eder ama anlatı karakterleri oraya taşımaz. await_player iken oyuncuya mevcut sahnede somut bir karar/eylem sun. advance yalnızca önceki aşama kanıtla tamamlandıysa ve yeni aşamanın ilk somut unsuru sahnede görünüyorsa kullan. Oyuncu kararını, zar sonucunu veya yolculuğu onların yerine tamamlama. player_hook metni anlatıda yoksa sunucu yazımı reddeder; bu yüzden cümleyi anlatının sonuna aynen yerleştir.`;
 
 const PLAYER_NARRATOR_SYSTEM_INSTRUCTION = `${SYSTEM_INSTRUCTION}
 
@@ -729,17 +740,23 @@ export function validateDndActionResolutionContract(
   return null;
 }
 
-function preserveMechanicMarkers(sourceNarrative: unknown, expandedNarrative: string): string {
+function preserveMechanicMarkers(
+  sourceNarrative: unknown,
+  expandedNarrative: string,
+  sourcePlayerHook?: unknown,
+): string {
   const markerPattern = /\[\[(?:ZAR_ISTEGI|SALDIRI_ISTEGI|INISIYATIF_ISTEGI):[^\]\r\n]+\]\]/gu;
   if (typeof sourceNarrative !== "string") {
     return expandedNarrative.replace(markerPattern, "").trim();
   }
   const markers = [...new Set(sourceNarrative.match(markerPattern) ?? [])];
-  // The expansion model is not an owner of dice/attack/initiative requests.
-  // Strip any marker it invented or altered, then restore each source marker
-  // exactly once so the roll UI receives the authoritative request unchanged.
-  const prose = expandedNarrative.replace(markerPattern, "").trim();
-  return markers.length ? prose + "\n\n" + markers.join("\n") : prose;
+  const hook = typeof sourcePlayerHook === "string" && sourcePlayerHook.trim() &&
+    sourceNarrative.includes(sourcePlayerHook) ? sourcePlayerHook.trim() : "";
+  // The expansion model is not an owner of dice requests or the scene handoff.
+  const prose = (hook ? expandedNarrative.split(hook).join("") : expandedNarrative)
+    .replace(markerPattern, "")
+    .trim();
+  return [prose, ...markers, ...(hook ? [hook] : [])].filter(Boolean).join("\n\n");
 }
 
 function hasPendingRollRequest(narrative: unknown): boolean {
@@ -1847,7 +1864,7 @@ export function createHandler(deps: Dependencies) {
                 const expandedLength = Array.from(expandedNarrative.trim()).length;
                 if (expandedLength >= NARRATIVE_QUALITY_MIN_OUTPUT_CHARS &&
                     expandedLength <= NARRATIVE_REPAIR_MAX_OUTPUT_CHARS) {
-                  call.arguments.narrative = preserveMechanicMarkers(sourceNarrative, expandedNarrative);
+                  call.arguments.narrative = preserveMechanicMarkers(sourceNarrative, expandedNarrative, call.arguments?.scene_bridge?.player_hook);
                   console.info("[gm-orchestrator] expanded a short narrative before persistence", {
                     request_id: parsed.request_id,
                     source_characters: Array.from(sourceNarrative).length,
