@@ -321,9 +321,9 @@ export function createHandler(deps: Dependencies = {}) {
       const message = error instanceof Error ? error.message : "OWNER_REQUEST_FAILED";
       const status = message === "BODY_TOO_LARGE" ? 413 :
         message === "JSON_REQUIRED" ? 415 :
+        message.startsWith("OWNER_DATABASE_") ? 503 :
         message.startsWith("OWNER_") ? 400 :
-        message.startsWith("ATTESTATION_") ? 403 :
-        message.startsWith("OWNER_DATABASE_") ? 503 : 400;
+        message.startsWith("ATTESTATION_") ? 403 : 400;
       return errorResponse(status, message.replace(/[^A-Z0-9_]/g, "_").slice(0, 80));
     }
   };
