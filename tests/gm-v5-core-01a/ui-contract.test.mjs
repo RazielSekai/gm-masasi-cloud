@@ -179,14 +179,14 @@ test("Automatic GM turn enters V5 Runtime and keeps one V4 receipt identity acro
     "// Exact legacy dnd_* functions intentionally retained",
     "V5 host narrative Runtime request"
   );
-  assert.match(runtime, /functions\\/v1\\/gm-v5-runtime/);
-  assert.match(runtime, /Authorization:'Bearer '\\+auth\\.data\\?\\.session\\?\\.access_token/);
-  assert.match(runtime, /action:'narrative\\.gm_turn'/);
-  assert.match(runtime, /command_type:'narrative\\.gm_turn'/);
-  assert.match(runtime, /idempotency_key:\\x60narrative-gm:/);
-  assert.match(runtime, /room_auth:\\{room_code:roomCode,gm_key:String\\(session\\.gmKey\\)\\}/);
-  assert.match(runtime, /body\\.write_result\\.request_id/);
-  assert.doesNotMatch(runtime, /SUPABASE_SERVICE_ROLE_KEY/);
+  assert.ok(runtime.includes("functions/v1/gm-v5-runtime"));
+  assert.ok(runtime.includes("Authorization:'Bearer '+auth.data?.session?.access_token"));
+  assert.ok(runtime.includes("action:'narrative.gm_turn'"));
+  assert.ok(runtime.includes("command_type:'narrative.gm_turn'"));
+  assert.ok(runtime.includes("idempotency_key:`narrative-gm:"));
+  assert.ok(runtime.includes("room_auth:{room_code:roomCode,gm_key:String(session.gmKey)}"));
+  assert.ok(runtime.includes("body.write_result.request_id!==pending.operationId"));
+  assert.ok(!runtime.includes("SUPABASE_SERVICE_ROLE_KEY"));
 
   const automaticTurn = sourceBlock(
     html,
@@ -194,12 +194,12 @@ test("Automatic GM turn enters V5 Runtime and keeps one V4 receipt identity acro
     "function maybeRunGeminiAutoGMV1()",
     "automatic GM narrative turn"
   );
-  assert.match(automaticTurn, /previous\\?\\.request_id/);
-  assert.match(automaticTurn, /const operationId=requestId/);
-  assert.match(automaticTurn, /callV5HostNarrativeRuntime\\(\\{requestId,operationId/);
-  assert.doesNotMatch(automaticTurn, /functions\\.invoke\\(['"]gm-orchestrator['"]/);
-  assert.match(automaticTurn, /status:'done'/);
-  assert.match(automaticTurn, /status:'failed'/);
+  assert.ok(automaticTurn.includes("previous?.request_id"));
+  assert.ok(automaticTurn.includes("const operationId=requestId"));
+  assert.ok(automaticTurn.includes("callV5HostNarrativeRuntime({requestId,operationId"));
+  assert.ok(!automaticTurn.includes("supabase.functions.invoke('gm-orchestrator'"));
+  assert.ok(automaticTurn.includes("status:'done'"));
+  assert.ok(automaticTurn.includes("status:'failed'"));
 });
 
 
