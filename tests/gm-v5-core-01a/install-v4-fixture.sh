@@ -15,6 +15,27 @@ psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261222200000_gm_context_read
 psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261224010000_npc_personality_context_v1.sql
 psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/A16_34_7_memory_shadow.sql
 psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261225110000_gm_narrative_inventory_batch_isolation_v1.sql
+
+# Minimal Supabase Auth claim adapters for the disposable fixture only.
+psql -v ON_ERROR_STOP=1 -X <<'SQL'
+CREATE SCHEMA IF NOT EXISTS auth;
+CREATE OR REPLACE FUNCTION auth.uid()
+RETURNS uuid LANGUAGE sql STABLE
+AS $function$
+  SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid;
+$function$;
+CREATE OR REPLACE FUNCTION auth.jwt()
+RETURNS jsonb LANGUAGE sql STABLE
+AS $function$
+  SELECT coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb);
+$function$;
+GRANT USAGE ON SCHEMA auth TO anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION auth.uid() TO anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION auth.jwt() TO anon, authenticated, service_role;
+SQL
+
+# This V4 room-scoped GM authorization RPC is needed by the V5 Runtime.
+psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261223010000_gm_v4_orchestrator_roster.sql
 psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/fixture_seed.sql
 
 echo "Installed frozen V4 fixture and synthetic seed in ${PGDATABASE}"
