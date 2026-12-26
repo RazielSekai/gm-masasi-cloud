@@ -5,6 +5,9 @@ import {
   createHandler as createCombatOwnerHandler,
 } from "../gm-v5-combat-owner/handler.ts";
 
+import { digestJcs, ownerRequestDigest, type OwnerDigestInput } from "./gm-v5-canonical.ts";
+import { signRuntimeAttestation } from "./gm-v5-attestation.ts";
+
 const USER_ID = "70000000-0000-4000-8000-000000000001";
 const ROOM_ID = "10000000-0000-4000-8000-000000000001";
 const WORLD_ID = "20000000-0000-4000-8000-000000000001";
@@ -63,6 +66,85 @@ function ownerEnv() {
     SUPABASE_SERVICE_ROLE_KEY: serviceRoleToken,
   };
   return (name: string) => values[name];
+}
+
+async function makeOwnerEnvelope(
+  pair: { privateJwk: JsonWebKey; publicJwk: JsonWebKey },
+  action: "execute" | "query_result" | "query_encounter",
+): Promise<Request> {
+  const scope = {
+    scope_type: "room" as const,
+    world_id: WORLD_ID,
+    campaign_id: CAMPAIGN_ID,
+    room_id: ROOM_ID,
+  };
+  const scopeDigest = await digestJcs(scope);
+  const commandType = action === "query_encounter"
+    ? "combat.query_active_encounter"
+    : action === "query_result"
+    ? "combat.encounter.query"
+    : "combat.create_encounter";
+  const digestInput: OwnerDigestInput = {
+    contract_version: "GM_OWNER_API_V1",
+    command_id: OWNER_COMMAND_ID,
+    operation_id: OPERATION_ID,
+    source_engine: "runtime",
+    target_engine: "combat",
+    command_type: commandType,
+    scope_type: "room",
+    world_id: WORLD_ID,
+    campaign_id: CAMPAIGN_ID,
+    room_id: ROOM_ID,
+    actor_id: "gm:" + USER_ID,
+    event_id: null,
+    consumer_id: null,
+    idempotency_key: action === "query_encounter"
+      ? "combat-query:" + ROOM_ID + ":" + OPERATION_ID
+      : OWNER_IDEM,
+    expected_revision: null,
+    correlation_id: OPERATION_ID,
+    causation_id: null,
+    payload: action === "query_encounter" ? {} : { npc_ids: [] },
+    authorization_context: {
+      issuer: "gm-v5-runtime",
+      subject: "user:" + USER_ID,
+      capabilities: ["combat.encounter.create", "combat.encounter.query"],
+      policy_version: "core-01a-v1",
+      scope_digest: scopeDigest,
+      audience: "owner-api:combat",
+    },
+  };
+  const request = {
+    ...digestInput,
+    request_id: REQUEST_ID,
+    request_digest: await ownerRequestDigest(digestInput),
+  };
+  const attestation = await signRuntimeAttestation({
+    algorithm: "ES256",
+    keyId: "runtime-key-01",
+    privateJwk: pair.privateJwk,
+    issuer: digestInput.authorization_context.issuer,
+    subject: digestInput.authorization_context.subject,
+    audience: digestInput.authorization_context.audience,
+    policyVersion: digestInput.authorization_context.policy_version,
+    capabilities: digestInput.authorization_context.capabilities,
+    scopeDigest,
+    commandId: digestInput.command_id,
+    operationId: digestInput.operation_id,
+    requestDigest: request.request_digest,
+    actorId: digestInput.actor_id,
+    commandType: digestInput.command_type,
+    ttlSeconds: 60,
+  }, { nowMs: NOW, randomUUID: () => "c0000000-0000-4000-8000-000000000001" });
+
+  return new Request("https://owner.example/functions/v1/gm-v5-combat-owner", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + serviceRoleToken,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ action, request, attestation }),
+  });
 }
 
 function makeCommand() {
@@ -470,8 +552,8 @@ Deno.test("Combat Owner joins the active encounter with authoritative S-02 initi
       room_id:args.p_room_id,
     }),
   });
-  const token = await makeOwnerEnvelope(pair,"query_encounter");
-  const response = await owner.handler(token);
+  const envelope = await makeOwnerEnvelope(pair,"query_encounter");
+  const response = await owner.handler(envelope);
   const body = await response.json();
   if(response.status!==200 || body.status!=="found" ||
      body.initiative_status?.status!=="ready" ||
