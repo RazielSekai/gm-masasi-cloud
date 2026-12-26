@@ -37,6 +37,7 @@ DECLARE
   v_knowledge jsonb;
   v_relationship public.narrative_relationships%ROWTYPE;
   v_receipt_status jsonb;
+  v_wrong_key_rejected boolean := false;
   v_turn_no integer;
   v_reply text := 'Deneme Tüccarı Kayıp Mühür bilgisini öğrendi. Kampanya özeti güncellendi.';
   v_reply_two text := 'The campaign fixture retry update is prepared for the isolated test.';
@@ -318,9 +319,14 @@ BEGIN
      OR (v_receipt_status ?| ARRAY['mechanical_payload','memory','gm_memory','npcs']) THEN
     RAISE EXCEPTION 'V4_SAFE_RECEIPT_REPLAY_INVALID: %',v_receipt_status;
   END IF;
-  IF public.dnd_get_gm_update_v4_receipt_status_v1(
-    'GME2E01','wrong-gm-key-for-test',v_request_one
-  )->>'found' IS NOT NULL THEN
+  BEGIN
+    PERFORM public.dnd_get_gm_update_v4_receipt_status_v1(
+      'GME2E01','wrong-gm-key-for-test',v_request_one
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_wrong_key_rejected := SQLERRM LIKE 'NE_AUTH_REQUIRED:%';
+  END;
+  IF NOT v_wrong_key_rejected THEN
     RAISE EXCEPTION 'V4_SAFE_RECEIPT_LOOKUP_AUTH_BYPASS';
   END IF;
 
