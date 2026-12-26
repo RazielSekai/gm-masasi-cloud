@@ -27,7 +27,7 @@ type OwnerRequest = OwnerDigestInput & {
 };
 
 type OwnerEnvelope = {
-  action: "execute" | "query_result";
+  action: "execute" | "query_result" | "query_encounter";
   request: OwnerRequest;
   attestation: RuntimeAttestation;
 };
@@ -93,7 +93,7 @@ function jwtRole(authorization: string | null): string | null {
   }
 }
 
-function validateOwnerRequest(value: unknown): OwnerRequest {
+function validateOwnerRequest(value: unknown, action: OwnerEnvelope["action"]): OwnerRequest {
   if (!isRecord(value)) throw new Error("OWNER_REQUEST_INVALID");
   const allowed = [
     "contract_version", "command_id", "operation_id", "request_id", "request_digest",
@@ -102,10 +102,13 @@ function validateOwnerRequest(value: unknown): OwnerRequest {
     "expected_revision", "correlation_id", "causation_id", "payload", "authorization_context",
   ];
   if (!onlyKeys(value, allowed)) throw new Error("OWNER_REQUEST_FIELDS_INVALID");
+  const expectedCommandType = action === "query_encounter"
+    ? "combat.query_active_encounter"
+    : "combat.create_encounter";
   if (value.contract_version !== "GM_OWNER_API_V1" ||
       value.source_engine !== "runtime" ||
       value.target_engine !== "combat" ||
-      value.command_type !== "combat.create_encounter" ||
+      value.command_type !== expectedCommandType ||
       value.scope_type !== "room") {
     throw new Error("OWNER_REQUEST_CONTRACT_INVALID");
   }
@@ -130,7 +133,11 @@ function validateOwnerRequest(value: unknown): OwnerRequest {
       value.causation_id !== null) {
     throw new Error("OWNER_CREATE_REVISION_OR_CAUSATION_INVALID");
   }
-  if (!isRecord(value.payload) || !onlyKeys(value.payload, ["npc_ids"]) ||
+  if (action === "query_encounter") {
+    if (!isRecord(value.payload) || Object.keys(value.payload).length !== 0) {
+      throw new Error("OWNER_ACTIVE_ENCOUNTER_QUERY_PAYLOAD_INVALID");
+    }
+  } else if (!isRecord(value.payload) || !onlyKeys(value.payload, ["npc_ids"]) ||
       !Array.isArray(value.payload.npc_ids) || value.payload.npc_ids.length !== 0) {
     throw new Error("OWNER_NPC_SELECTION_NOT_READY");
   }
@@ -159,10 +166,11 @@ function validateEnvelope(value: unknown): OwnerEnvelope {
   if (!isRecord(value) || !onlyKeys(value, ["action", "request", "attestation"])) {
     throw new Error("OWNER_ENVELOPE_INVALID");
   }
-  if (value.action !== "execute" && value.action !== "query_result") {
+  if (value.action !== "execute" && value.action !== "query_result" &&
+      value.action !== "query_encounter") {
     throw new Error("OWNER_ACTION_INVALID");
   }
-  const ownerRequest = validateOwnerRequest(value.request);
+  const ownerRequest = validateOwnerRequest(value.request, value.action);
   if (!isRecord(value.attestation) || !isRecord(value.attestation.claims) ||
       typeof value.attestation.key_id !== "string" ||
       typeof value.attestation.scheme !== "string" ||
@@ -305,11 +313,17 @@ export function createHandler(deps: Dependencies = {}) {
             p_expected_revision: null,
             p_npc_ids: [],
           })
-        : await rpc(fetchImpl, supabaseUrl, serviceKey, "gm_v5_query_result_v1", {
+        : envelope.action === "query_result"
+        ? await rpc(fetchImpl, supabaseUrl, serviceKey, "gm_v5_query_result_v1", {
             p_room_id: request.room_id,
             p_command_id: request.command_id,
             p_idempotency_key: request.idempotency_key,
             p_request_digest: request.request_digest,
+          })
+        : await rpc(fetchImpl, supabaseUrl, serviceKey, "gm_v5_get_active_encounter_v1", {
+            p_room_id: request.room_id,
+            p_world_id: request.world_id,
+            p_campaign_id: request.campaign_id,
           });
 
       if (!isRecord(result)) return errorResponse(502, "OWNER_RESULT_INVALID");
