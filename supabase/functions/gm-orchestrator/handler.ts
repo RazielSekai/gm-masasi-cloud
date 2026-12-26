@@ -321,9 +321,10 @@ function validateRequest(value: unknown, uuid: () => string): {
   user_message: string;
   npc_ids: string[];
   budget_chars: number;
+  v5_gm_turn: boolean;
 } {
   if (!isRecord(value)) throw new Error("json_object_required");
-  const allowed = ["protocol", "schema_version", "request_id", "operation_id", "room_code", "gm_key", "user_message", "npc_ids", "budget_chars"];
+  const allowed = ["protocol", "schema_version", "request_id", "operation_id", "room_code", "gm_key", "user_message", "npc_ids", "budget_chars", "v5_gm_turn"];
   if (Object.keys(value).some((key) => !allowed.includes(key))) throw new Error("unsupported_request_field");
   if (value.protocol !== "GM_ORCHESTRATOR_V1" || value.schema_version !== 1) throw new Error("unsupported_protocol");
   const room_code = typeof value.room_code === "string" ? value.room_code.trim().toUpperCase() : "";
@@ -345,7 +346,10 @@ function validateRequest(value: unknown, uuid: () => string): {
   if (new Set(npc_ids).size !== npc_ids.length) throw new Error("duplicate_npc_ids");
   const budget_chars = value.budget_chars === undefined ? 8_500 : value.budget_chars;
   if (!Number.isInteger(budget_chars) || budget_chars < 3_000 || budget_chars > 9_000) throw new Error("invalid_budget_chars");
-  return { request_id, operation_id, room_code, gm_key, user_message, npc_ids: [...npc_ids], budget_chars };
+  const v5_gm_turn = value.v5_gm_turn === undefined ? false : value.v5_gm_turn;
+  if (typeof v5_gm_turn !== "boolean") throw new Error("invalid_v5_gm_turn_marker");
+  if (v5_gm_turn && (!operation_id || gm_key.length < 16)) throw new Error("v5_gm_turn_identity_invalid");
+  return { request_id, operation_id, room_code, gm_key, user_message, npc_ids: [...npc_ids], budget_chars, v5_gm_turn };
 }
 
 type RuntimeBridgeContext = {
@@ -1231,10 +1235,12 @@ export function createHandler(deps: Dependencies) {
     const geminiKey = deps.env("GEMINI_API_KEY");
     const model = deps.env("GEMINI_MODEL") || DEFAULT_MODEL;
     const isNarrativeBridge = isRecord(input) && input.protocol === NARRATIVE_BRIDGE_PROTOCOL;
-    // V5's signed narrative bridge is enabled by default unless explicitly disabled.
-    // Legacy, unsigned Orchestrator callers retain the old opt-in V4 write default.
+    const isV5GmTurn = isRecord(input) && input.protocol === "GM_ORCHESTRATOR_V1" && input.v5_gm_turn === true;
+    // V5 GM turns are only marked by Runtime after it authenticates the GM and
+    // verifies the room's GM key through the minimal player-roster RPC.
+    // Keep legacy unsigned Orchestrator writes opt-in; explicitly false still disables V5 writes.
     const v4WriteEnabled = deps.env("GM_V4_WRITE_ENABLED") === "true" ||
-      (isNarrativeBridge && deps.env("GM_V4_WRITE_ENABLED") !== "false");
+      ((isNarrativeBridge || isV5GmTurn) && deps.env("GM_V4_WRITE_ENABLED") !== "false");
     const serviceRoleKey = deps.env("SUPABASE_SERVICE_ROLE_KEY") ?? "";
     if ((v4WriteEnabled || isNarrativeBridge) && !serviceRoleKey) return fail(503, "v4_write_audit_secret_missing");
     if (!supabaseUrl || !apiKey || !geminiKey || !/^gemini-[a-z0-9][a-z0-9.-]{0,70}$/.test(model)) {
