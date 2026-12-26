@@ -569,7 +569,7 @@ Deno.test("Combat Owner joins the active encounter with authoritative S-02 initi
   const body = await response.json();
   if(response.status!==200 || body.status!=="found" ||
      body.initiative_status?.status!=="ready" ||
-     body.initiative_status?.resolution_status!=="gm_tie_break_required" ||
+     body.initiative_status?.resolution_status!=="players_choose_order" ||
      body.initiative_status?.tie_groups?.length!==1 ||
      body.initiative_status?.order_preview?.[0]?.rank!==1 ||
      body.initiative_status?.order_preview?.[1]?.rank!==1) {
