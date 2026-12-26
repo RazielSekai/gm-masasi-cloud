@@ -183,6 +183,7 @@ BEGIN
                'initiative_total',(r.result->>'total')::integer,
                'natural',(r.result->>'natural')::integer,
                'dex_modifier',(r.result->>'modifier')::integer,
+                'dex_score',(b.approved_sheet #>> '{abilityScores,dex}')::integer,
                'dice',r.result->'dice',
                'turn_no',r.turn_no,
                'sheet_revision',p.sheet_revision
