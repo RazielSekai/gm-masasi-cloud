@@ -81,6 +81,7 @@ const options = (fetcher) => ({
   gmKey: GM_KEY,
   uuid: () => REQ_ID,
   activeHooks: ["hook:existing"],
+  activeSceneNpcIds: ["npc:arven"],
 });
 
 test("memory patch merges only changed records, increments revision and preserves server-only fields", () => {
@@ -157,6 +158,7 @@ test("V4 write path orders server context, roster, inventory batch, shadow previ
   assert.deepEqual(v4.engine_events, { combat: [], map: [] });
   assert.equal(v4.ne.turn_id, "tur-12");
   assert.deepEqual(v4.ne.active_hooks, ["hook:server-authoritative"]);
+  assert.deepEqual(v4.ne.active_scene_npc_ids, ["npc:arven"]);
   assert.equal(calls.find((x) => x.name === "dnd_record_memory_shadow_v1").body.p_events.length,
     calls.find((x) => x.name === "dnd_record_memory_shadow_v1").body.p_memory_diff.operations.length);
 });
@@ -296,6 +298,44 @@ test("NPC write continues when the optional personality generator fails", async 
   const npc = apply[0].body.p_update.memory.npcs.find((x) => x.id === "npc:arven");
   assert.ok(npc);
   assert.equal(npc.personality_profile_v1, undefined);
+});
+
+
+test("NE V2 scene NPC selection is server-owned and validates the roster", async () => {
+  const { fetcher, calls } = makeFetch();
+  await applyGmUpdateV4(baseArgs, { ...options(fetcher), activeSceneNpcIds: ["npc:arven", "npc:deneme"] });
+  const update = calls.find((x) => x.name === "dnd_apply_gm_update_v4").body.p_update;
+  assert.deepEqual(update.ne.active_scene_npc_ids, ["npc:arven", "npc:deneme"]);
+
+  const modelOwned = {
+    ...baseArgs,
+    ne: {
+      v: 2, turn_id: "tur-12", tone: "matter_of_fact",
+      active_hooks: [], resolved_hooks: [],
+      active_scene_npc_ids: ["npc:attacker"],
+      telemetry_summary: { ended_with_question: false, npc_reactions: [], tension_delta: 0, travel_days_elapsed: 0 },
+      state_updates: { relationship_deltas: [], npc_knowledge_updates: [] },
+    },
+  };
+  await assert.rejects(
+    () => applyGmUpdateV4(modelOwned, options(fetcher)),
+    /v4_ne_unknown_field_active_scene_npc_ids/
+  );
+});
+
+test("invalid active scene NPC selections are rejected before V4 apply", async () => {
+  for (const activeSceneNpcIds of [
+    ["not-an-npc"],
+    ["npc:arven", "npc:arven"],
+    Array.from({ length: 9 }, (_, i) => `npc:test-${i}`),
+  ]) {
+    const { fetcher, calls } = makeFetch();
+    await assert.rejects(
+      () => applyGmUpdateV4(baseArgs, { ...options(fetcher), activeSceneNpcIds }),
+      /v4_scene_npc_ids_invalid/
+    );
+    assert.equal(calls.some((x) => x.name === "dnd_apply_gm_update_v4"), false);
+  }
 });
 
 test("NE V2 adapter caps NPC knowledge updates at the database limit", async () => {
