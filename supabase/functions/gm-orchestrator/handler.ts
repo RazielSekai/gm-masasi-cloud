@@ -315,6 +315,7 @@ async function fetchJson(
 
 function validateRequest(value: unknown, uuid: () => string): {
   request_id: string;
+  operation_id?: string;
   room_code: string;
   gm_key: string;
   user_message: string;
@@ -322,7 +323,7 @@ function validateRequest(value: unknown, uuid: () => string): {
   budget_chars: number;
 } {
   if (!isRecord(value)) throw new Error("json_object_required");
-  const allowed = ["protocol", "schema_version", "request_id", "room_code", "gm_key", "user_message", "npc_ids", "budget_chars"];
+  const allowed = ["protocol", "schema_version", "request_id", "operation_id", "room_code", "gm_key", "user_message", "npc_ids", "budget_chars"];
   if (Object.keys(value).some((key) => !allowed.includes(key))) throw new Error("unsupported_request_field");
   if (value.protocol !== "GM_ORCHESTRATOR_V1" || value.schema_version !== 1) throw new Error("unsupported_protocol");
   const room_code = typeof value.room_code === "string" ? value.room_code.trim().toUpperCase() : "";
@@ -331,6 +332,10 @@ function validateRequest(value: unknown, uuid: () => string): {
   if (gm_key.length < 6 || gm_key.length > 512) throw new Error("invalid_gm_key");
   const request_id = value.request_id === undefined ? uuid() : value.request_id;
   if (typeof request_id !== "string" || !UUID_RE.test(request_id)) throw new Error("invalid_request_id");
+  const operation_id = value.operation_id === undefined ? undefined : value.operation_id;
+  if (operation_id !== undefined && (typeof operation_id !== "string" || !UUID_RE.test(operation_id))) {
+    throw new Error("invalid_operation_id");
+  }
   const user_message = typeof value.user_message === "string" ? value.user_message.trim() : "";
   if (!user_message || user_message.length > 4_000) throw new Error("invalid_user_message");
   const npc_ids = value.npc_ids === undefined ? [] : value.npc_ids;
@@ -340,7 +345,7 @@ function validateRequest(value: unknown, uuid: () => string): {
   if (new Set(npc_ids).size !== npc_ids.length) throw new Error("duplicate_npc_ids");
   const budget_chars = value.budget_chars === undefined ? 8_500 : value.budget_chars;
   if (!Number.isInteger(budget_chars) || budget_chars < 3_000 || budget_chars > 9_000) throw new Error("invalid_budget_chars");
-  return { request_id, room_code, gm_key, user_message, npc_ids: [...npc_ids], budget_chars };
+  return { request_id, operation_id, room_code, gm_key, user_message, npc_ids: [...npc_ids], budget_chars };
 }
 
 type RuntimeBridgeContext = {
@@ -1011,7 +1016,7 @@ export function createHandler(deps: Dependencies) {
 
     // The GM turn request id is stable across retries, so the create operation
     // and its idempotency key remain stable if the Orchestrator is retried.
-    const operationId = request.request_id;
+    const operationId = request.operation_id ?? request.request_id;
     const created = await invokeRuntime({
       protocol: "GM_GAME_COMMAND_V1",
       action: "execute",
@@ -1444,7 +1449,7 @@ export function createHandler(deps: Dependencies) {
                   gmKey: parsed.gm_key,
                   // A V5 narrative operation owns the V4/NE receipt key.
                   // Ordinary legacy GM turns keep their request_id unchanged.
-                  requestId: parsed.runtimeBridge?.operationId ?? parsed.request_id,
+                  requestId: parsed.runtimeBridge?.operationId ?? parsed.operation_id ?? parsed.request_id,
                   uuid,
                   timeoutMs,
                   activeHooks: Array.isArray((initial.privateNarrativeContext as AnyRecord | undefined)?.session?.active_hooks)
