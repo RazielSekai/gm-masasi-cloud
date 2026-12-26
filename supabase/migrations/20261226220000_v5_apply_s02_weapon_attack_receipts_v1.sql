@@ -79,7 +79,8 @@ BEGIN
   END IF;
 
   IF v_receipt.v5_combat_applied_at IS NOT NULL THEN
-    IF v_receipt.v5_combat_apply_result IS NULL THEN
+    IF v_receipt.v5_combat_apply_result IS NULL
+       OR v_receipt.v5_combat_operation_id IS DISTINCT FROM p_operation_id THEN
       RETURN jsonb_build_object('status','conflict','error_code','V5_S02_ATTACK_RECEIPT_ALREADY_CONSUMED');
     END IF;
     RETURN jsonb_build_object(
