@@ -567,13 +567,23 @@ Deno.test("Combat Owner joins the active encounter with authoritative S-02 initi
   const envelope = await makeOwnerEnvelope(pair,"query_encounter");
   const response = await owner.handler(envelope);
   const body = await response.json();
-  if(response.status!==200 || body.status!=="found" ||
-     body.initiative_status?.status!=="ready" ||
-     body.initiative_status?.resolution_status!=="players_choose_order" ||
-     body.initiative_status?.tie_groups?.length!==1 ||
-     body.initiative_status?.order_preview?.[0]?.rank!==1 ||
-     body.initiative_status?.order_preview?.[1]?.rank!==1) {
-    throw new Error("Combat Owner did not preserve DEX tie for GM resolution: "+JSON.stringify(body));
+  const tieChecks = {
+    httpStatus:response.status,
+    ownerStatus:body.status,
+    initiativeStatus:body.initiative_status?.status,
+    resolutionStatus:body.initiative_status?.resolution_status,
+    tieGroupCount:body.initiative_status?.tie_groups?.length,
+    firstRank:body.initiative_status?.order_preview?.[0]?.rank,
+    secondRank:body.initiative_status?.order_preview?.[1]?.rank,
+  };
+  if(tieChecks.httpStatus!==200 ||
+     tieChecks.ownerStatus!=="found" ||
+     tieChecks.initiativeStatus!=="ready" ||
+     tieChecks.resolutionStatus!=="players_choose_order" ||
+     tieChecks.tieGroupCount!==1 ||
+     tieChecks.firstRank!==1 ||
+     tieChecks.secondRank!==1) {
+    throw new Error("Player initiative tie assertion failed: "+JSON.stringify(tieChecks)+"; response="+JSON.stringify(body));
   }
   const receiptCalls=owner.calls.filter(call=>call.name==="s02_initiative_receipts");
   if(receiptCalls.length!==1 || receiptCalls[0].args.p_room_id!==ROOM_ID) {
