@@ -750,10 +750,10 @@ export function validateDndActionResolutionContract(
 
   if (typeof userMessage === "string") {
     const uncertainAttemptPatterns = [
-      /\\b(?:bulmaya\\s+çalış|anlamaya\\s+çalış|tespit\\s+etmeye\\s+çalış|çözmeye\\s+çalış|öğrenmeye\\s+çalış|keşfetmeye\\s+çalış)\\b/iu,
-      /\\b(?:araştır|iz\\s+sür|izini\\s+bul|izlerin\\s+peşine\\s+düş|ipuçlarını?\\s+(?:ara|çöz|birleştir))\\w*/iu,
-      /\\b(?:ikna\\s+et|inandır|güven(?:ini)?\\s+kazan|güvenmesini\\s+iste|razı\\s+et|pazarlık\\s+yap|kabul\\s+ettir)\\w*/iu,
-      /\\b(?:gizlen|saklan|sızmaya\\s+çalış|kilidi\\s+açmaya\\s+çalış|tırmanmaya\\s+çalış|atlamaya\\s+çalış)\\w*/iu,
+      /(?:bulmaya\s+çalış|anlamaya\s+çalış|tespit\s+etmeye\s+çalış|çözmeye\s+çalış|öğrenmeye\s+çalış|keşfetmeye\s+çalış)/iu,
+      /(?:araştır|iz\s+sür|izini\s+bul|izlerin\s+peşine\s+düş|ipuçlarını?\s+(?:ara|çöz|birleştir))/iu,
+      /(?:ikna\s+et|inandır|güven(?:ini)?\s+kazan|güvenmesini\s+iste|razı\s+et|pazarlık\s+yap|kabul\s+ettir)/iu,
+      /(?:gizlen|saklan|sızmaya\s+çalış|kilidi\s+açmaya\s+çalış|tırmanmaya\s+çalış|atlamaya\s+çalış)/iu,
     ];
     for (const raw of value) {
       if (isRecord(raw) && raw.result_kind === "no_roll" &&
