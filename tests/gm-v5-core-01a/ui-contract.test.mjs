@@ -38,6 +38,17 @@ test("V5 overlay shares the existing Supabase Auth client", () => {
   assert.doesNotMatch(overlay, /authStorageKey/);
 });
 
+test("GM V5 panel advances the server-authoritative turn with a stable command", () => {
+  assert.match(overlay, /data-v5-advance-turn/);
+  assert.match(overlay, /submitAdvanceTurn/);
+  assert.match(overlay, /callRuntime\(activeContext,operation,"advance_turn"\)/);
+  assert.match(overlay, /command_type = "combat\.turn\.advance"/);
+  assert.match(overlay, /expected_revisions = \{ combat: operation\.expected_revision \}/);
+  assert.match(overlay, /advance-turn:/);
+  assert.match(overlay, /Sıradaki Tura Geç/);
+  assert.match(overlay, /await refreshActive\(\)/);
+});
+
 test("GM panel can query and render the server-side active encounter", () => {
   assert.match(overlay, /query_active_encounter/);
   assert.match(overlay, /Aktif karşılaşmayı yenile/);
