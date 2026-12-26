@@ -100,7 +100,10 @@
       AUTH_INVALID: "Supabase oturumunun süresi dolmuş. GM hesabını yeniden doğrula.",
       PLAYER_ROSTER_LIMIT: "Karşılaşma için aynı odada 1–8 oyuncu bulunmalı.",
       ACTIVE_ENCOUNTER_EXISTS: "Bu odada zaten açık bir karşılaşma var.",
-      NPC_SELECTION_SOURCE_NOT_READY: "NPC seçimi henüz yetkili sahne kaynağına bağlanmadı.",
+      ACTIVE_SCENE_NPC_ID_INVALID: "Aktif sahnedeki NPC kimliği doğrulanamadı; karşılaşma açılmadı.",
+      ACTIVE_SCENE_NPC_ID_MISSING: "Aktif NPC kaydında doğrulanabilir kimlik yok; karşılaşma açılmadı.",
+      ACTIVE_SCENE_NPC_LIMIT: "Aktif sahnedeki NPC sayısı V5 sınırını aşıyor.",
+      CLIENT_NPC_SELECTION_NOT_ALLOWED: "NPC listesi istemciden kabul edilmez; sunucu GM sahne belleğini kullanır.",
       ATTESTATION_SIGNER_NOT_CONFIGURED: "Sunucu imzalayıcı anahtarı yapılandırılmamış.",
       ATTESTATION_KEY_NOT_ACTIVE: "Combat tarafındaki doğrulama anahtarı aktif değil.",
       ATTESTATION_KEY_MISMATCH: "Runtime private key ile Combat public key eşleşmiyor.",
@@ -239,7 +242,10 @@
         (status === "collecting_initiative" ? "İnisiyatif kayıt aşamasında" : status) +
         " · Oyuncular: " + (players.length
           ? players.map((player) => String(player.display_name || player.name || player.actor_id || "Oyuncu")).join(", ")
-          : "Roster bilgisi bulunamadı");
+          : "Roster bilgisi bulunamadı") +
+        " · NPC'ler: " + (npcs.length
+          ? npcs.map((npc) => String(npc.display_name || npc.name || npc.actor_id || "NPC")).join(", ")
+          : "yok");
 
       const playerName = (memberId) => {
         const player = players.find((entry) => String(entry.actor_id || entry.id || "") === String(memberId));
@@ -286,9 +292,10 @@
             " (toplam " + Number(group.initiative_total) +
             ", DEX " + Number(group.dex_score) + ")"
           );
-          const resolutionText = initiative.resolution_status === "players_choose_order"
-            ? "\nEşit oyuncular kendi aralarında sıra belirlemeli; henüz Combat tur sırasına yazılmadı."
-            : "\nBeraberlik yok; GM onayı ve Combat tur sırası kaydı bekleniyor.";
+          const playerResolution = initiative.player_resolution_status || initiative.resolution_status;
+          const resolutionText = playerResolution === "players_choose_order"
+            ? "\nEşit oyuncular kendi aralarında sıra belirlemeli."
+            : "\nOyuncu inisiyatifi hazır; GM onayı bekleniyor.";
           encounterInitiative.textContent = "S-02 makbuzları doğrulandı · " + received + "/" + expected +
             " oyuncu\n" + lines.join("\n") +
             (tieText.length ? "\n" + tieText.join("\n") : "") +
