@@ -47,7 +47,7 @@ test("UI sends server-derived GM encounter command and never calls V4 write RPC"
 test("Active encounter refresh uses a separate signed read command", () => {
   assert.match(overlay, /callRuntime\(activeContext,queryOperation,"query_active_encounter"\)/);
   assert.match(overlay, /if \(action === "execute"\)/);
-  assert.match(overlay, /renderEncounter\(body\.encounter \|\| owner\.encounter\)/);
+  assert.match(overlay, /renderEncounter\(body\.encounter \|\| owner\.encounter,null,owner\.initiative_status\)/);
   assert.match(overlay, /hasActiveEncounter/);
 });
 
