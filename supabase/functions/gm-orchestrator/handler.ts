@@ -329,6 +329,63 @@ type OrchestratorRequest = ReturnType<typeof validateRequest> & {
   runtimeBridge?: RuntimeBridgeContext;
 };
 
+type NarrativeBridgeInput = {
+  protocol: typeof NARRATIVE_BRIDGE_PROTOCOL;
+  schema_version: 1;
+  request_id: string;
+  operation_id: string;
+  room_code: string;
+  user_id: string;
+  member_id: string;
+  user_message: string;
+  npc_ids: string[];
+  attestation: RuntimeAttestation;
+};
+
+function validateNarrativeBridgeInput(value: unknown): NarrativeBridgeInput {
+  if (!isRecord(value)) throw new Error("narrative_bridge_request_invalid");
+  const allowed = [
+    "protocol", "schema_version", "request_id", "operation_id", "room_code",
+    "user_id", "member_id", "user_message", "npc_ids", "attestation",
+  ];
+  if (Object.keys(value).some((key) => !allowed.includes(key)) ||
+      value.protocol !== NARRATIVE_BRIDGE_PROTOCOL || value.schema_version !== 1 ||
+      typeof value.request_id !== "string" || !UUID_RE.test(value.request_id) ||
+      typeof value.operation_id !== "string" || !UUID_RE.test(value.operation_id) ||
+      typeof value.room_code !== "string" || !ROOM_CODE_RE.test(value.room_code) ||
+      typeof value.user_id !== "string" || !UUID_RE.test(value.user_id) ||
+      typeof value.member_id !== "string" || !UUID_RE.test(value.member_id) ||
+      typeof value.user_message !== "string" || !value.user_message.trim() || value.user_message.length > 4_000 ||
+      !Array.isArray(value.npc_ids) || value.npc_ids.length > 8 ||
+      value.npc_ids.some((id) => typeof id !== "string" || !NPC_ID_RE.test(id)) ||
+      new Set(value.npc_ids).size !== value.npc_ids.length ||
+      !isRecord(value.attestation)) {
+    throw new Error("narrative_bridge_request_invalid");
+  }
+  return {
+    protocol: NARRATIVE_BRIDGE_PROTOCOL,
+    schema_version: 1,
+    request_id: value.request_id,
+    operation_id: value.operation_id,
+    room_code: value.room_code,
+    user_id: value.user_id,
+    member_id: value.member_id,
+    user_message: value.user_message.trim(),
+    npc_ids: [...value.npc_ids],
+    attestation: value.attestation as unknown as RuntimeAttestation,
+  };
+}
+
+function isExactServiceRoleAuthorization(authHeader: string, serviceRoleKey: string): boolean {
+  const expected = "Bearer " + serviceRoleKey;
+  if (!serviceRoleKey || authHeader.length !== expected.length) return false;
+  let difference = 0;
+  for (let index = 0; index < expected.length; index++) {
+    difference |= authHeader.charCodeAt(index) ^ expected.charCodeAt(index);
+  }
+  return difference === 0;
+}
+
 function validateToolCall(name: unknown, args: unknown): AnyRecord {
   if (typeof name !== "string" || !isRecord(args)) throw new Error("invalid_function_call");
   if (name === "refresh_game_context") {
