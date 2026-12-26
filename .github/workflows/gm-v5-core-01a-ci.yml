@@ -1,0 +1,213 @@
+name: GM Masası V5 CORE-01A CI
+
+on:
+  push:
+    branches: [feature/core-01a]
+    paths:
+      - '.github/workflows/gm-v5-core-01a-ci.yml'
+      - 'supabase/migrations/20261226010000_v5_core_01a_encounter_shell.sql'
+      - 'tests/gm-v5-core-01a/**'
+      - 'tests/gm-update-v4-postgres/**'
+      - 'supabase/migrations/**'
+      - 'supabase/functions/_shared/gm-v5-*.ts'
+      - 'supabase/functions/_shared/npc-combat-profile.v1.ts'
+      - 'supabase/functions/_shared/npc-combat-profile.v1.test.ts'
+      - 'supabase/functions/_shared/NPC_COMBAT_PROFILE_V1.schema.json'
+      - 'GM_MASASI_A16_16_ORTAK_SAVASCI_MOTORU/src/combatant-engine.v1.js'
+      - 'GM_MASASI_A16_16_ORTAK_SAVASCI_MOTORU/schemas/combatant.v1.schema.json'
+      - 'supabase/functions/gm-v5-runtime/**'
+      - 'supabase/functions/gm-v5-combat-owner/**'
+      - 's02/v5-encounter.js'
+      - 's02/GM_Masasi_A16_35_1_S02.html'
+      - 'tests/gm-v5-core-01a/ui-contract.test.mjs'
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/gm-v5-core-01a-ci.yml'
+      - 'supabase/migrations/20261226010000_v5_core_01a_encounter_shell.sql'
+      - 'tests/gm-v5-core-01a/**'
+      - 'supabase/functions/_shared/gm-v5-*.ts'
+      - 'supabase/functions/_shared/npc-combat-profile.v1.ts'
+      - 'supabase/functions/_shared/npc-combat-profile.v1.test.ts'
+      - 'supabase/functions/_shared/NPC_COMBAT_PROFILE_V1.schema.json'
+      - 'GM_MASASI_A16_16_ORTAK_SAVASCI_MOTORU/src/combatant-engine.v1.js'
+      - 'GM_MASASI_A16_16_ORTAK_SAVASCI_MOTORU/schemas/combatant.v1.schema.json'
+      - 'supabase/functions/gm-v5-runtime/**'
+      - 'supabase/functions/gm-v5-combat-owner/**'
+      - 's02/v5-encounter.js'
+      - 's02/GM_Masasi_A16_35_1_S02.html'
+      - 'tests/gm-v5-core-01a/ui-contract.test.mjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-17-v4-baseline-and-core-01a:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: gm_v5_core_01a
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d gm_v5_core_01a"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: gm_v5_core_01a
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y postgresql-client
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: JCS root and owner digest contract tests
+        run: node --experimental-strip-types --test tests/gm-v5-core-01a/canonical-digest.test.mjs
+
+      - name: Existing GM UI integration contract tests
+        run: |
+          node --check s02/v5-encounter.js
+          node --test tests/gm-v5-core-01a/ui-contract.test.mjs
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Runtime signer and owner verifier candidate tests (Deno 2 CI only)
+        run: deno test supabase/functions/_shared/gm-v5-attestation.test.ts
+      - name: Canonical NPC initiative stat adapter tests
+        run: deno test supabase/functions/_shared/gm-v5-npc-initiative.test.ts
+      - name: Verified mixed player/NPC initiative resolver tests
+        run: deno test supabase/functions/_shared/gm-v5-initiative-resolver.test.ts
+
+      - name: Runtime to Combat Owner signed integration tests
+        run: deno test supabase/functions/_shared/gm-v5-runtime-integration.test.ts
+
+      - name: Validate GM-approved NPC combat profile and initiative plan
+        run: deno test --allow-read=supabase/functions/_shared/NPC_COMBAT_PROFILE_V1.schema.json,GM_MASASI_A16_16_ORTAK_SAVASCI_MOTORU/schemas/combatant.v1.schema.json supabase/functions/_shared/npc-combat-profile.v1.test.ts
+
+      - name: V5 Edge feature-flag and service-role guard tests
+        run: deno test supabase/functions/_shared/gm-v5-edge-guards.test.ts
+
+      - name: Type-check V5 Runtime, Combat Owner and NPC profile
+        run: deno check supabase/functions/gm-v5-runtime/handler.ts supabase/functions/gm-v5-combat-owner/handler.ts supabase/functions/_shared/npc-combat-profile.v1.ts
+
+      - name: Create isolated Supabase-compatible roles and independent acceptance databases
+        run: |
+          psql -v ON_ERROR_STOP=1 -X <<'SQL'
+          DO $roles$ BEGIN CREATE ROLE anon NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $roles$;
+          DO $roles$ BEGIN CREATE ROLE authenticated NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $roles$;
+          DO $roles$ BEGIN CREATE ROLE service_role NOLOGIN BYPASSRLS; EXCEPTION WHEN duplicate_object THEN NULL; END $roles$;
+          SQL
+          createdb -O postgres gm_v4_npc_acceptance
+          createdb -O postgres gm_v4_inventory_acceptance
+          createdb -O postgres gm_v5_s02_initiative
+
+      - name: Install a fresh frozen V4 fixture for each independent acceptance suite
+        run: |
+          for db in gm_v5_core_01a gm_v4_npc_acceptance gm_v4_inventory_acceptance; do
+            echo "Installing isolated fixture in $db"
+            PGDATABASE="$db" bash tests/gm-v5-core-01a/install-v4-fixture.sh
+          done
+
+      - name: Prove the V4 core baseline before V5 in its own disposable database
+        run: PGDATABASE=gm_v5_core_01a psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/acceptance.sql
+
+      - name: Prove NPC personality against an independent pristine V4 fixture
+        run: PGDATABASE=gm_v4_npc_acceptance psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/npc_personality_acceptance.sql
+
+      - name: Prove inventory batch isolation against an independent pristine V4 fixture
+        run: PGDATABASE=gm_v4_inventory_acceptance psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/narrative_inventory_batch_isolation_acceptance.sql
+
+      - name: Install canonical V4 + S-02 initiative fixture in isolation
+        run: PGDATABASE=gm_v5_s02_initiative bash tests/gm-v5-core-01a/install-s02-fixture.sh
+
+      - name: Verify real multi-player S-02 initiative receipts
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-initiative-receipts.sql
+
+      - name: Install V5 Combat migrations alongside canonical S-02 in isolated mixed fixture
+        run: |
+          for migration in \
+            20261226010000_v5_core_01a_encounter_shell.sql \
+            20261226011000_v5_core_01a_runtime_key_registry.sql \
+            20261226012000_v5_core_01a_public_rpc_bridge.sql \
+            20261226013000_v5_core_01a_active_encounter_read.sql \
+            20261226014000_v5_core_01a_read_only_room_scope.sql \
+            20261226016000_v5_core_01a_active_scene_npc_roster.sql \
+            20261226018001_v5_npc_combat_profiles_and_initiative_receipts.sql \
+            20261226019000_v5_authoritative_initiative_commit.sql; do
+            echo "Installing $migration into mixed V4 + S-02 fixture"
+            PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f "supabase/migrations/$migration"
+          done
+
+      - name: Prove active-scene NPC roster against the mixed V4 + S-02 fixture
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/npc-roster.sql
+
+      - name: Prove GM-approved NPC d20 receipts and atomic mixed initiative commit with S-02
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/npc-initiative-receipts.sql
+
+      - name: Apply additive CORE-01A migration to disposable PostgreSQL 17 only
+        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226010000_v5_core_01a_encounter_shell.sql
+
+      - name: Apply Combat public-key registry migration to disposable PostgreSQL only
+        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226011000_v5_core_01a_runtime_key_registry.sql
+
+      - name: Apply service-only PostgREST RPC bridges
+        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226012000_v5_core_01a_public_rpc_bridge.sql
+
+      - name: Apply read-only active encounter projection
+        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226013000_v5_core_01a_active_encounter_read.sql
+
+      - name: Apply read-only room scope lookup
+        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226014000_v5_core_01a_read_only_room_scope.sql
+
+      - name: Apply authoritative active-scene NPC roster migration
+        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226016000_v5_core_01a_active_scene_npc_roster.sql
+
+      - name: Apply GM-approved NPC combat profile and S-02 NPC dice receipt migration
+        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226018001_v5_npc_combat_profiles_and_initiative_receipts.sql
+      - name: Apply authoritative mixed player/NPC initiative commit migration
+        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226019000_v5_authoritative_initiative_commit.sql
+
+      - name: Runtime public-key registry lifecycle acceptance
+        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/key-registry.sql
+
+      - name: CORE-01A transaction, idempotency, roster and query acceptance
+        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/acceptance.sql
+
+      - name: CORE-01A authoritative active-scene NPC roster acceptance
+        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/npc-roster.sql
+
+      - name: CORE-01A active encounter reconnect read acceptance
+        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/active-encounter-read.sql
+
+      - name: CORE-01A concurrent encounter creation
+        run: bash tests/gm-v5-core-01a/concurrency.sh
+
+      - name: Confirm V4 RPC surface remains installed and unchanged
+        run: |
+          psql -v ON_ERROR_STOP=1 -X -c "
+            DO \$verify\$
+            BEGIN
+              IF to_regprocedure('public.dnd_apply_gm_update_v4(text,text,text,jsonb,text)') IS NULL
+                 OR to_regprocedure('public.dnd_get_gm_player_roster_v1(text,text)') IS NULL THEN
+                RAISE EXCEPTION 'V4_RPC_SURFACE_MISSING_AFTER_CORE_01A';
+              END IF;
+            END
+            \$verify\$;
+          "
+

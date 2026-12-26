@@ -2164,7 +2164,12 @@
   function stopPolling(){ if(poller){clearInterval(poller);poller=null;} }
   function connect(){
     if(!config?.url || !config?.key) return false;
-    try { supabase = window.supabase.createClient(config.url.replace(/\/$/,''), config.key); return true; }
+    try {
+      supabase = window.supabase.createClient(config.url.replace(/\/$/,''), config.key);
+      // V5 encounter overlay shares this same Auth client; no second refresh-token owner is created.
+      window.__GM_MASASI_SUPABASE__ = supabase;
+      return true;
+    }
     catch(e){ console.error(e); return false; }
   }
   // S-02. This code runs inside the standalone A16.35 application closure.
@@ -13916,6 +13921,8 @@ GÖRSEL YÖNERGE
   @media(max-width:620px){.shadow-audit-stats{grid-template-columns:1fr}.shadow-audit-stats>div{grid-template-columns:auto 1fr;align-items:center}.shadow-audit-stats b{font-size:16px}}
 </style>
 
+<script src="./v5-encounter.js" defer></script>
+
 </body>
 </html>
 <style id="a16-18-story-presentation">
@@ -13923,7 +13930,9 @@ GÖRSEL YÖNERGE
 .message-feed{position:relative;gap:17px;padding:4px 9px 20px 2px;scroll-behavior:auto}
 .message-feed::before{content:"";position:absolute;z-index:0;left:8px;top:8px;bottom:28px;width:1px;background:linear-gradient(180deg,transparent 0,var(--line) 5%,var(--line) 94%,transparent 100%);pointer-events:none}
 .message-feed>.message,.message-feed>.story-turn-divider,.message-feed>.story-chapter-divider{position:relative;z-index:1;margin-left:21px;min-width:0;max-width:calc(100% - 21px)}
-.message-feed>.message::before{content:"";position:absolute;left:-18px;top:25px;width:7px;height:7px;border-radius:50%;background:var(--line);border:2px solid var(--bg);box-shadow:0 0 0 1px var(--line)}
+.message-feed>.message::before{content:"";position:absolute;left:-18px;top:25px;width:7px;height:7px;border-radius:50%;background:
+
+var(--line);border:2px solid var(--bg);box-shadow:0 0 0 1px var(--line)}
 .message-feed>.message.gm::before{background:var(--gold);box-shadow:0 0 0 1px color-mix(in srgb,var(--gold) 55%,transparent)}
 .message-feed>.message.chat::before{background:#8eb8a0;box-shadow:0 0 0 1px #536b62}
 .message-feed>.message.roll-summary-message::before{background:var(--blue);box-shadow:0 0 0 1px color-mix(in srgb,var(--blue) 55%,transparent)}

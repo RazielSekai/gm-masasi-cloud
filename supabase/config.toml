@@ -9,6 +9,12 @@ verify_jwt = true
 [functions.gm-orchestrator]
 verify_jwt = true
 
+[functions.gm-v5-runtime]
+verify_jwt = true
+
+[functions.gm-v5-combat-owner]
+verify_jwt = true
+
 [experimental]
 stack = true
 

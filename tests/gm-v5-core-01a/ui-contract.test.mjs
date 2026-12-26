@@ -1,0 +1,99 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const html = await readFile(new URL("../../s02/GM_Masasi_A16_35_1_S02.html", import.meta.url), "utf8");
+const overlay = await readFile(new URL("../../s02/v5-encounter.js", import.meta.url), "utf8");
+
+test("Canonical A16.35.1 interface loads the V5 encounter control", () => {
+  assert.equal((html.match(/src="\.\/v5-encounter\.js"/g) || []).length, 1);
+  const bodyEnd = html.indexOf("\n</body>\n</html>");
+  assert.ok(bodyEnd > 0);
+  assert.ok(html.indexOf('src="./v5-encounter.js"') < bodyEnd);
+});
+
+test("V5 encounter control is embedded after the existing GM identity panel", () => {
+  assert.match(overlay, /getElementById\("gmIdentityPanel"\)/);
+  assert.match(overlay, /insertAdjacentElement\("afterend", panel\)/);
+  assert.match(overlay, /gm_masasi_session_v1/);
+  assert.match(overlay, /session\.gmKey/);
+  assert.match(overlay, /gm_masasi_config_v1/);
+});
+
+test("V5 overlay shares the existing Supabase Auth client", () => {
+  assert.ok(html.includes("window.__GM_MASASI_SUPABASE__ = supabase"));
+  assert.ok(overlay.includes("window.__GM_MASASI_SUPABASE__"));
+  assert.doesNotMatch(overlay, /authStorageKey/);
+});
+
+test("GM panel can query and render the server-side active encounter", () => {
+  assert.match(overlay, /query_active_encounter/);
+  assert.match(overlay, /Aktif karşılaşmayı yenile/);
+  assert.match(overlay, /data-v5-encounter-title/);
+  assert.match(overlay, /data-v5-encounter-roster/);
+  assert.match(overlay, /renderEncounter\(/);
+});
+
+test("UI sends server-derived GM encounter command and never calls V4 write RPC", () => {
+  assert.match(overlay, /GM_GAME_COMMAND_V1/);
+  assert.match(overlay, /body\.command_type = "encounter\.create"/);
+  assert.match(overlay, /body\.expected_revisions = \{ combat: null \}/);
+  assert.match(overlay, /body\.payload = \{ npc_ids: \[\] \}/);
+  assert.match(overlay, /functions\/v1\/gm-v5-runtime/);
+  assert.doesNotMatch(overlay, /dnd_apply_gm_update_v4/);
+  assert.doesNotMatch(overlay, /SUPABASE_SERVICE_ROLE_KEY/);
+});
+
+test("Active encounter refresh uses a separate signed read command", () => {
+  assert.match(overlay, /callRuntime\(activeContext,queryOperation,"query_active_encounter"\)/);
+  assert.match(overlay, /if \(action === "execute"\)/);
+  assert.match(overlay, /renderEncounter\(body\.encounter \|\| owner\.encounter,null,owner\.initiative_status\)/);
+  assert.match(overlay, /hasActiveEncounter/);
+});
+
+test("UI persists the same operation and idempotency key while the result is pending", () => {
+  assert.match(overlay, /gm_masasi_v5_pending_encounter_v1:/);
+  assert.match(overlay, /idempotency_key:\s*"encounter:"/);
+  assert.match(overlay, /Aynı karşılaşma işlemini sürdür/);
+});
+
+test("UI makes NPC selection and turn-order application scope explicit", () => {
+  assert.match(overlay, /GM'nin doğruladığı aktif sahne NPC listesinden karşılaşmaya katılır/);
+  assert.match(overlay, /odadaki diğer NPC'ler otomatik eklenmez/);
+  assert.match(overlay, /npcGateText/);
+  assert.match(overlay, /GM kontrollü NPC inisiyatifi bekleniyor/);
+  assert.match(overlay, /NPC'ler:/);
+  assert.match(overlay, /CLIENT_NPC_SELECTION_NOT_ALLOWED/);
+  assert.match(overlay, /initiative_status/);
+  assert.match(overlay, /S-02 makbuzları doğrulandı/);
+  assert.match(overlay, /İnisiyatif zarları bekleniyor/);
+  assert.match(overlay, /Combat tur sırasına yazılmadı/);
+  assert.match(overlay, /Beraberlik/);
+  assert.match(overlay, /initiative\.order_preview/);
+  assert.match(overlay, /players_choose_order/);
+  assert.match(overlay, /Eşit oyuncular kendi aralarında sıra belirlemeli/);
+  assert.match(overlay, /NPC inisiyatifinin yerine geçmez/);
+  assert.match(overlay, /Birleşik sıra henüz Combat tur sırasına yazılmadı/);
+});
+
+test("GM can approve explicit A16.16 NPC stats and submit one signed initiative command", () => {
+  assert.match(overlay, /data-v5-npc-profile-row/);
+  for (const field of ["armorClass","hpCurrent","hpMaximum","speedWalk","str","dex","con","int","wis","cha"]) {
+    assert.ok(overlay.includes(`"${field}"`), `Missing explicit NPC stat input: ${field}`);
+  }
+  assert.match(overlay, /data-v5-resolve-initiative/);
+  assert.match(overlay, /addEventListener\("click",submitNpcInitiative\)/);
+  assert.match(overlay, /callRuntime\(activeContext,operation,"resolve_initiative"\)/);
+  assert.match(overlay, /npc_profiles:npcProfiles/);
+  assert.match(overlay, /gm_masasi_v5_pending_npc_initiative_v1:/);
+  assert.match(overlay, /S-02 NPC zarları/);
+  assert.match(overlay, /Birleşik sıra atomik olarak kaydedildi/);
+  assert.doesNotMatch(overlay, /Math\.random\s*\(/);
+});
+
+test("GM UI never fabricates missing NPC abilities and preserves unresolved ties", () => {
+  assert.match(overlay, /Mevcut Can, Maksimum Can değerini aşamaz/);
+  assert.match(overlay, /Aktif sahnedeki her NPC için ayrı savaş profili gerekli/);
+  assert.match(overlay, /awaiting_tiebreak/);
+  assert.match(overlay, /Sıra kaydedilmedi/);
+});
