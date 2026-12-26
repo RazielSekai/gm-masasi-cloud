@@ -48,6 +48,27 @@ BEGIN
     RAISE EXCEPTION 'S02_APPROVAL_FIXTURE_BINDINGS_MISSING';
   END IF;
 
+  -- Currency and legacy display inventory are intentionally excluded from the
+  -- approval signature, but real V4 writes still pass their own server guards.
+  SELECT character INTO v_before_character
+    FROM public.dnd_players
+   WHERE id = v_player_one AND room_id = v_room_id;
+
+  v_currency_variant := v_before_character
+    || jsonb_build_object('inventory', E'Changed display inventory')
+    || jsonb_build_object(
+      'inventoryState',
+      coalesce(v_before_character->'inventoryState', '{}'::jsonb)
+        || jsonb_build_object(
+          'currency', jsonb_build_object('cp', 0, 'sp', 0, 'ep', 0, 'gp', 999, 'pp', 0)
+        )
+    );
+
+  IF gm_s02.character_approval_signature(v_before_character)
+       IS DISTINCT FROM gm_s02.character_approval_signature(v_currency_variant) THEN
+    RAISE EXCEPTION 'S02_RUNTIME_CURRENCY_OR_LEGACY_INVENTORY_CHANGED_APPROVAL_SIGNATURE';
+  END IF;
+
   INSERT INTO gm_s02.permits(
     id, room_id, member_id, action_id, turn_no, ability, skill, mode,
     expires_at, content_hash, sheet_revision
@@ -66,7 +87,6 @@ BEGIN
        'tempHp', 2,
        'xp', 75,
        'conditions', jsonb_build_array('poisoned'),
-       'inventory', E'Rope\nPotion',
        'backstory', 'Updated campaign memory.',
        'avatarDataUrl', 'data:image/png;base64,synthetic',
        'turnEconomy', jsonb_build_object('turnNumber', 3, 'actionAvailable', false),
@@ -78,7 +98,6 @@ BEGIN
        'inventoryState',
          coalesce(character->'inventoryState', '{}'::jsonb)
          || jsonb_build_object(
-           'currency', jsonb_build_object('cp', 0, 'sp', 2, 'ep', 0, 'gp', 6, 'pp', 0),
            'appliedOps', jsonb_build_array('operation-1'),
            'eventLog', jsonb_build_array(jsonb_build_object('type', 'currency')),
            'eventSequence', 1,
@@ -200,7 +219,7 @@ BEGIN
     RAISE EXCEPTION 'S02_LEVEL_CHANGE_DID_NOT_INVALIDATE_APPROVAL';
   END IF;
 
-  RAISE NOTICE 'PASS: normal HP/XP/condition/currency/story/resource writes preserve approvals; ability, level and equipment changes still invalidate and revoke permits.';
+  RAISE NOTICE 'PASS: normal HP/XP/condition/story/resource writes preserve approvals; currency/display-inventory changes are signature-neutral; ability, level and equipment changes still invalidate and revoke permits.';
 END;
 $approval_state$;
 
