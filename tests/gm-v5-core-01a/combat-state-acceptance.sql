@@ -8,6 +8,7 @@ DECLARE
   v_pc_two uuid := '16400000-0000-4000-8000-000000000002';
   v_encounter gm_combat.encounters%ROWTYPE;
   v_result jsonb;
+  v_projection jsonb;
   v_duplicate jsonb;
   v_conflict jsonb;
   v_state gm_combat.combatant_states%ROWTYPE;
@@ -29,6 +30,29 @@ BEGIN
      OR (SELECT count(*) FROM gm_combat.combatant_states WHERE encounter_id=v_encounter.encounter_id AND actor_type='player')<>2
      OR (SELECT count(*) FROM gm_combat.combatant_states WHERE encounter_id=v_encounter.encounter_id AND actor_type='npc')<>2 THEN
     RAISE EXCEPTION 'V5_COMBAT_STATE_SEED_ROSTER_MISMATCH';
+  END IF;
+
+  IF to_regprocedure('public.gm_v5_get_combatant_states_v1(uuid,uuid,uuid)') IS NULL
+     OR NOT has_function_privilege('service_role',
+       'public.gm_v5_get_combatant_states_v1(uuid,uuid,uuid)','EXECUTE')
+     OR has_function_privilege('anon',
+       'public.gm_v5_get_combatant_states_v1(uuid,uuid,uuid)','EXECUTE') THEN
+    RAISE EXCEPTION 'V5_COMBAT_STATE_READ_PRIVILEGE_BOUNDARY_INVALID';
+  END IF;
+  v_projection:=public.gm_v5_get_combatant_states_v1(v_room,v_encounter.encounter_id,v_gm);
+  IF v_projection->>'status'<>'found'
+     OR (v_projection->>'combatant_count')::integer<>4
+     OR jsonb_array_length(v_projection->'combatants')<>4
+     OR (SELECT count(*) FROM jsonb_array_elements(v_projection->'combatants') x(value)
+          WHERE x.value->>'actor_type'='player')<>2
+     OR (SELECT count(*) FROM jsonb_array_elements(v_projection->'combatants') x(value)
+          WHERE x.value->>'actor_type'='npc')<>2 THEN
+    RAISE EXCEPTION 'V5_COMBAT_STATE_READ_PROJECTION_INVALID: %',v_projection;
+  END IF;
+  IF public.gm_v5_get_combatant_states_v1(
+       v_room,v_encounter.encounter_id,'90000000-0000-4000-8000-000000000009'
+     )->>'status'<>'not_found' THEN
+    RAISE EXCEPTION 'V5_COMBAT_STATE_READ_WRONG_GM_NOT_HIDDEN';
   END IF;
 
   SELECT * INTO v_state FROM gm_combat.combatant_states
