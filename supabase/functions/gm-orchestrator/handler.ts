@@ -1,4 +1,4 @@
-import { applyGmUpdateV4, readGmInventoryDeltaV4, V4_SUBMIT_TOOL } from "./v4-adapter.mjs";
+import { applyGmUpdateV4, readGmInventoryDeltaV4, V4_SUBMIT_TOOL, validateSceneBridgeContract } from "./v4-adapter.mjs";
 import {
   verifyRuntimeAttestation,
   type RuntimeAttestation,
@@ -1663,6 +1663,7 @@ export function createHandler(deps: Dependencies) {
       let npcProfileGenerationCount = 0;
       let narrativeQualityRetryCount = 0;
       let actionResolutionRetryCount = 0;
+      let sceneBridgeRetryCount = 0;
       let narrativeRepairAttempted = false;
       let committedNarrative: string | null = null;
       let v4WriteSummary: AnyRecord | null = null;
@@ -1796,6 +1797,31 @@ export function createHandler(deps: Dependencies) {
                     retry: true,
                     guidance: actionIssue.guidance,
                     rule: "Her oyuncu eylemi açıkça sınıflandırılmalı ve seçilen tüm zar işaretleri sunucu tarafından doğrulanmalıdır.",
+                  },
+                },
+                elapsed_ms: now() - started,
+              };
+            } else if (validateSceneBridgeContract(call.arguments?.scene_bridge, call.arguments?.narrative, call.arguments?.action_resolution)) {
+              const bridgeIssue = validateSceneBridgeContract(call.arguments?.scene_bridge, call.arguments?.narrative, call.arguments?.action_resolution)!;
+              if (sceneBridgeRetryCount >= 2) {
+                console.warn("[gm-orchestrator] scene bridge contract was not satisfied", {
+                  request_id: parsed.request_id,
+                  code: bridgeIssue.code,
+                  retry_count: sceneBridgeRetryCount,
+                });
+                return fail(422, bridgeIssue.code);
+              }
+              sceneBridgeRetryCount++;
+              result = {
+                name: "submit_gm_update_v4",
+                id: call.id,
+                response: {
+                  ok: false,
+                  error: {
+                    code: bridgeIssue.code,
+                    retry: true,
+                    guidance: bridgeIssue.guidance,
+                    rule: "Her tur, bir sonraki aşamaya bağlanan somut ve doğrulanabilir bir sahne köprüsüyle bitmelidir.",
                   },
                 },
                 elapsed_ms: now() - started,
