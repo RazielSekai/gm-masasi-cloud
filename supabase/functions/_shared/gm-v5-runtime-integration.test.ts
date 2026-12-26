@@ -707,3 +707,164 @@ Deno.test("GM Game Runtime returns a signed read-only active encounter projectio
     throw new Error("Active encounter read did not use both dedicated read-only Owner projections.");
   }
 });
+
+
+Deno.test("Player initiative ties require player agreement; they are never auto-ordered", async () => {
+  const pair = await makeSigningPair();
+  const initiative = {
+    status:"ready",
+    expected_count:2,
+    received_count:2,
+    expected_member_ids:[
+      "a1000000-0000-4000-8000-000000000001",
+      "a1000000-0000-4000-8000-000000000002",
+    ],
+    missing_member_ids:[],
+    results:[
+      {
+        member_id:"a1000000-0000-4000-8000-000000000001",
+        initiative_total:12,natural:10,dex_modifier:2,dex_score:14,
+        receipt_id:"a2000000-0000-4000-8000-000000000001",
+      },
+      {
+        member_id:"a1000000-0000-4000-8000-000000000002",
+        initiative_total:12,natural:10,dex_modifier:2,dex_score:14,
+        receipt_id:"a2000000-0000-4000-8000-000000000002",
+      },
+    ],
+  };
+  const owner=await makeOwnerHandler(pair.publicJwk,{
+    active:args=>({
+      contract_version:"GM_OWNER_RESULT_V1",status:"found",
+      room_id:args.p_room_id,world_id:args.p_world_id,campaign_id:args.p_campaign_id,
+      encounter:{
+        encounter_id:ENCOUNTER_ID,status:"collecting_initiative",revision:1,
+        roster_snapshot:{
+          players:[
+            {actor_id:"a1000000-0000-4000-8000-000000000001",display_name:"Raziel"},
+            {actor_id:"a1000000-0000-4000-8000-000000000002",display_name:"Nero"},
+          ],
+          npcs:[],
+        },
+      },
+    }),
+    initiative:()=>initiative,
+  });
+  const envelope=await makeOwnerEnvelope(pair,"query_encounter");
+  const response=await owner.handler(envelope);
+  const body=await response.json();
+  if(response.status!==200 ||
+     body.initiative_status?.status!=="ready" ||
+     body.initiative_status?.resolution_status!=="players_choose_order" ||
+     body.initiative_status?.tie_groups?.length!==1 ||
+     body.initiative_status?.order_preview?.[0]?.rank!==1 ||
+     body.initiative_status?.order_preview?.[1]?.rank!==1) {
+    throw new Error("Tied player initiative was not left for player agreement: "+JSON.stringify(body));
+  }
+});
+
+Deno.test("Higher Dexterity breaks an initiative-total tie before any order confirmation", async () => {
+  const pair = await makeSigningPair();
+  const initiative = {
+    status:"ready",
+    expected_count:2,
+    received_count:2,
+    expected_member_ids:[
+      "a1000000-0000-4000-8000-000000000001",
+      "a1000000-0000-4000-8000-000000000002",
+    ],
+    missing_member_ids:[],
+    results:[
+      {
+        member_id:"a1000000-0000-4000-8000-000000000001",
+        initiative_total:12,natural:10,dex_modifier:2,dex_score:14,
+        receipt_id:"a2000000-0000-4000-8000-000000000001",
+      },
+      {
+        member_id:"a1000000-0000-4000-8000-000000000002",
+        initiative_total:12,natural:8,dex_modifier:4,dex_score:18,
+        receipt_id:"a2000000-0000-4000-8000-000000000002",
+      },
+    ],
+  };
+  const owner=await makeOwnerHandler(pair.publicJwk,{
+    active:args=>({
+      contract_version:"GM_OWNER_RESULT_V1",status:"found",
+      room_id:args.p_room_id,world_id:args.p_world_id,campaign_id:args.p_campaign_id,
+      encounter:{
+        encounter_id:ENCOUNTER_ID,status:"collecting_initiative",revision:1,
+        roster_snapshot:{
+          players:[
+            {actor_id:"a1000000-0000-4000-8000-000000000001",display_name:"Raziel"},
+            {actor_id:"a1000000-0000-4000-8000-000000000002",display_name:"Nero"},
+          ],
+          npcs:[],
+        },
+      },
+    }),
+    initiative:()=>initiative,
+  });
+  const response=await owner.handler(await makeOwnerEnvelope(pair,"query_encounter"));
+  const body=await response.json();
+  const preview=body.initiative_status?.order_preview;
+  if(response.status!==200 ||
+     body.initiative_status?.resolution_status!=="ready_for_gm_confirmation" ||
+     body.initiative_status?.tie_groups?.length!==0 ||
+     preview?.[0]?.member_id!=="a1000000-0000-4000-8000-000000000002" ||
+     preview?.[0]?.rank!==1 ||
+     preview?.[1]?.member_id!=="a1000000-0000-4000-8000-000000000001" ||
+     preview?.[1]?.rank!==2) {
+    throw new Error("Higher Dexterity did not break equal initiative totals: "+JSON.stringify(body));
+  }
+});
+
+Deno.test("Combat Owner rejects an initiative total that is not natural d20 plus Dexterity modifier", async () => {
+  const pair = await makeSigningPair();
+  const initiative = {
+    status:"ready",
+    expected_count:2,
+    received_count:2,
+    expected_member_ids:[
+      "a1000000-0000-4000-8000-000000000001",
+      "a1000000-0000-4000-8000-000000000002",
+    ],
+    missing_member_ids:[],
+    results:[
+      {
+        member_id:"a1000000-0000-4000-8000-000000000001",
+        initiative_total:19,natural:10,dex_modifier:2,dex_score:14,
+        receipt_id:"a2000000-0000-4000-8000-000000000001",
+      },
+      {
+        member_id:"a1000000-0000-4000-8000-000000000002",
+        initiative_total:12,natural:8,dex_modifier:4,dex_score:18,
+        receipt_id:"a2000000-0000-4000-8000-000000000002",
+      },
+    ],
+  };
+  const owner=await makeOwnerHandler(pair.publicJwk,{
+    active:args=>({
+      contract_version:"GM_OWNER_RESULT_V1",status:"found",
+      room_id:args.p_room_id,world_id:args.p_world_id,campaign_id:args.p_campaign_id,
+      encounter:{
+        encounter_id:ENCOUNTER_ID,status:"collecting_initiative",revision:1,
+        roster_snapshot:{
+          players:[
+            {actor_id:"a1000000-0000-4000-8000-000000000001",display_name:"Raziel"},
+            {actor_id:"a1000000-0000-4000-8000-000000000002",display_name:"Nero"},
+          ],
+          npcs:[],
+        },
+      },
+    }),
+    initiative:()=>initiative,
+  });
+  const response=await owner.handler(await makeOwnerEnvelope(pair,"query_encounter"));
+  const body=await response.json();
+  if(response.status!==200 ||
+     body.initiative_status?.status!=="rejected" ||
+     body.initiative_status?.error_code!=="INITIATIVE_RECEIPT_FIELDS_INVALID" ||
+     body.initiative_status?.order_preview) {
+    throw new Error("Invalid S-02 initiative total was accepted: "+JSON.stringify(body));
+  }
+});
