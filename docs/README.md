@@ -12,6 +12,8 @@ Otomatik hikâye entegrasyon/regresyon kapsamı 2026-12-26 tarihinde CI #5195619
 
 **[GM Masası V5 mekanik motorları test durumunu ve tekrar çalıştırmama kaydını görüntüle](V5_MECHANICS_TEST_STATUS_2026-12-26.md)**
 
+**[GM Masası V5 otomatik test kapanışını ve oyuncu test kapsamını görüntüle](V5_AUTOMATED_TEST_HANDOFF_2026-12-26.md)**
+
 Mekanik test kanıtları 2026-12-26 tarihinde A16.16/Spell Engine birleşik CI #51958470314, S-02 kabul CI #51957854592, GM savaş prototipi CI #51958201752 ve Death Saves PostgreSQL 17 kabulü CI #51962828589 ile kaydedildi. Test kapsamlarının geçmesi tüm mekanik motorların V5'e entegre edildiği anlamına gelmez; açık entegrasyon işleri ve tekrar koşulları mekanik durum belgesindedir.
 
 Kaynak dalı: `feature/v5-full-integration-20261226`
