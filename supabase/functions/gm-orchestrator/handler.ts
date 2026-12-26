@@ -589,7 +589,7 @@ function extractInteractionText(interaction: AnyRecord): string {
     .flatMap((step) => step.content)
     .filter((part: AnyRecord) => part?.type === "text" && typeof part.text === "string")
     .map((part: AnyRecord) => part.text)
-    .join("\\n")
+    .join("\n")
     .trim();
   return fromSteps || (typeof interaction.output_text === "string" ? interaction.output_text.trim() : "");
 }
@@ -1798,13 +1798,13 @@ export function createHandler(deps: Dependencies) {
                 const markerLines = submission.action_resolution
                   .filter((entry: unknown) => isRecord(entry) && typeof entry.marker === "string" && entry.marker.trim())
                   .map((entry: AnyRecord) => entry.marker.trim());
-                const markerSeed = [...markerLines, playerHook].join("\\n");
+                const markerSeed = [...markerLines, playerHook].join("\n");
                 const narrativeInSameTurn = modelSteps
                   .filter((step: AnyRecord) => step.type === "model_output" && Array.isArray(step.content))
                   .flatMap((step: AnyRecord) => step.content)
                   .filter((part: AnyRecord) => part?.type === "text" && typeof part.text === "string")
                   .map((part: AnyRecord) => part.text)
-                  .join("\\n")
+                  .join("\n")
                   .trim();
                 let recoveredDraft = narrativeInSameTurn;
                 if (!recoveredDraft) {
@@ -1833,7 +1833,7 @@ export function createHandler(deps: Dependencies) {
                     }),
                     "",
                     "GÖREV: Yalnızca eksik narrative alanını dolduracak nihai Türkçe sahne metnini yaz. Eylem sonuçları, oyuncu hamlesi ve mevcut sahne dışına çıkma."
-                  ].join("\\n");
+                  ].join("\n");
                   const recoveryInteraction = await callInteraction(model, geminiKey, [{
                     type: "user_input",
                     content: [{ type: "text", text: recoveryPrompt }],
