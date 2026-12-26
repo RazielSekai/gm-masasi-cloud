@@ -1,4 +1,4 @@
-import "../../../GM_MASASI_A16_16_ORTAK_SAVASCI_MOTORU/src/combatant-engine.v1.js";
+import "./combatant-engine.v1.js";
 import { digestJcs } from "./gm-v5-canonical.ts";
 
 export type NpcProfileStatus = "draft" | "approved" | "retired";
