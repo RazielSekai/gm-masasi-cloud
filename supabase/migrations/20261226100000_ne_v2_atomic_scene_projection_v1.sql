@@ -100,10 +100,52 @@ BEGIN
     SELECT coalesce(jsonb_agg(to_jsonb(scene.npc_id) ORDER BY scene.ordinality),'[]'::jsonb)
       INTO v_scene_npc_ids
       FROM (
-        SELECT resolved.npc_id,resolved.ordinality
+        SELECT resolved.npc_id,min(resolved.ordinality) AS ordinality
           FROM (
             SELECT coalesce(
-              CASE WHEN jsonb_typeof(n.value->'key')='string' AND n.value->>'key' ~ '^npc:[a-z0-9]+(-[a-z0-9]+)*  UPDATE public.dnd_gm_update_v4_receipts
+              CASE WHEN jsonb_typeof(n.value->'key')='string'
+                         AND n.value->>'key' ~ ('^npc:[a-z0-9]+(-[a-z0-9]+)*' || chr(36)) THEN n.value->>'key' END,
+              CASE WHEN jsonb_typeof(n.value->'id')='string'
+                         AND n.value->>'id' ~ ('^npc:[a-z0-9]+(-[a-z0-9]+)*' || chr(36)) THEN n.value->>'id' END,
+              CASE WHEN jsonb_typeof(n.value->'npc_id')='string'
+                         AND n.value->>'npc_id' ~ ('^npc:[a-z0-9]+(-[a-z0-9]+)*' || chr(36)) THEN n.value->>'npc_id' END
+            ) AS npc_id,
+            n.ordinality
+            FROM jsonb_array_elements(
+              CASE WHEN jsonb_typeof(v_memory->'npcs')='array' THEN v_memory->'npcs' ELSE '[]'::jsonb END
+            ) WITH ORDINALITY AS n(value,ordinality)
+            WHERE n.value->'in_scene'='true'::jsonb
+               OR n.value->'is_present'='true'::jsonb
+               OR n.value->'present'='true'::jsonb
+               OR lower(coalesce(n.value->>'scene_presence',''))='present'
+          ) resolved
+         WHERE resolved.npc_id IS NOT NULL
+         GROUP BY resolved.npc_id
+         ORDER BY min(resolved.ordinality)
+         LIMIT 8
+      ) scene;
+
+    SELECT coalesce(jsonb_agg(to_jsonb(facts.ref) ORDER BY facts.ref),'[]'::jsonb)
+      INTO v_scene_fact_refs
+      FROM (
+        SELECT DISTINCT coalesce(c.value->>'id',c.value->>'key',c.value->>'clue_id') AS ref
+          FROM jsonb_array_elements(
+            CASE WHEN jsonb_typeof(v_memory->'clues')='array' THEN v_memory->'clues' ELSE '[]'::jsonb END
+          ) AS c(value)
+      ) facts
+     WHERE nullif(btrim(facts.ref),'') IS NOT NULL;
+
+    INSERT INTO public.narrative_session_state(
+      room_id,active_scene_npc_ids,active_scene_fact_refs,updated_at
+    )
+    VALUES(v_room_id,v_scene_npc_ids,v_scene_fact_refs,now())
+    ON CONFLICT(room_id) DO UPDATE SET
+      active_scene_npc_ids=EXCLUDED.active_scene_npc_ids,
+      active_scene_fact_refs=EXCLUDED.active_scene_fact_refs,
+      updated_at=EXCLUDED.updated_at;
+  END IF;
+
+  UPDATE public.dnd_gm_update_v4_receipts
      SET mechanical_digest=coalesce(mechanical_digest,v_mechanical_digest),
          accepted_turn_no=coalesce(accepted_turn_no,v_accepted_turn),
          mechanical_payload=coalesce(mechanical_payload,v_mechanical_update)
