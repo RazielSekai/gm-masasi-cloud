@@ -958,7 +958,6 @@ test("Gemini-created consequential NPC receives its private profile in the same 
 
   const { handler, calls } = setup({
     env: {
-      GM_V4_WRITE_ENABLED: "true",
       SUPABASE_SERVICE_ROLE_KEY: "TEST_SERVICE_ROLE_SECRET",
     },
     rpcReplies,
@@ -1029,6 +1028,7 @@ test("Gemini-created consequential NPC receives its private profile in the same 
   const result = await handler(req({ body: {
     protocol: "GM_ORCHESTRATOR_V1",
     schema_version: 1,
+    v5_gm_turn: true,
     room_code: "TESTROOM",
     gm_key: gmKey,
     operation_id: gmOperationId,
