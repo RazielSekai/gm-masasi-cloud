@@ -59,8 +59,22 @@ test("UI sends server-derived GM encounter command and never calls V4 write RPC"
 test("Active encounter refresh uses a separate signed read command", () => {
   assert.match(overlay, /callRuntime\(activeContext,queryOperation,"query_active_encounter"\)/);
   assert.match(overlay, /if \(action === "execute"\)/);
-  assert.match(overlay, /renderEncounter\(body\.encounter \|\| owner\.encounter,null,owner\.initiative_status\)/);
+  assert.match(overlay, /renderEncounter\(body\.encounter \|\| owner\.encounter,null,owner\.initiative_status,owner\.combat_state\)/);
   assert.match(overlay, /hasActiveEncounter/);
+});
+
+test("V5 combat UI reads owner combatant state and exposes only GM-authorized effect controls", () => {
+  assert.match(overlay, /gm_v5_get_combatant_states_v1/);
+  assert.match(overlay, /combat_state/);
+  assert.match(overlay, /data-v5-combat-tools/);
+  assert.match(overlay, /data-v5-combatant-list/);
+  assert.match(overlay, /data-v5-effect-target/);
+  assert.match(overlay, /data-v5-effect-type/);
+  assert.match(overlay, /data-v5-apply-effect/);
+  assert.match(overlay, /combat\.effect\.apply/);
+  assert.match(overlay, /expected_revisions = \{ combat: operation\.expected_revision \}/);
+  assert.match(overlay, /Same command identity/);
+  assert.match(overlay, /S-02 saldırı\/hasar zarı yerine geçmez/);
 });
 
 test("UI persists the same operation and idempotency key while the result is pending", () => {
