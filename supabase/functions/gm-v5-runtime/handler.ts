@@ -314,7 +314,7 @@ function validateCommand(value: unknown): RuntimeCommand {
     ...(isRecord(value.expected_revisions) ? { expected_revisions: value.expected_revisions as { combat: null } } : {}),
     ...(isRecord(value.payload) ? { payload: value.payload as RuntimeCommand["payload"] } : {}),
     room_auth: {
-      room_code: value.room_auth.room_code,
+      room_code: value.room_auth.room_code.toUpperCase(),
       ...(typeof value.room_auth.gm_key === "string" ? { gm_key: value.room_auth.gm_key } : {}),
     },
     ...(typeof value.trace_id === "string" ? { trace_id: value.trace_id.slice(0, 120) } : {}),
