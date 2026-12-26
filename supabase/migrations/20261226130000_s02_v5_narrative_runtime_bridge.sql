@@ -49,7 +49,7 @@ BEGIN
     RAISE EXCEPTION 'S02_RUNTIME_USER_REQUIRED';
   END IF;
 
-  SELECT r.*,b.member_id
+  SELECT r,b.member_id
     INTO v_room,v_member
     FROM public.dnd_rooms r
     JOIN gm_s02.bindings b
