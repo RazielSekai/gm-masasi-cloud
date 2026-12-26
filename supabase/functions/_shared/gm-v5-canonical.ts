@@ -43,16 +43,36 @@ function canonicalizeValue(value: unknown, path: string, seen: Set<object>): str
   seen.add(value);
   try {
     if (Array.isArray(value)) {
-      const entries = value.map((entry, index) => canonicalizeValue(entry, path + "[" + index + "]", seen));
+      if (Object.getOwnPropertySymbols(value).length > 0) {
+        throw new TypeError(path + " contains symbol properties.");
+      }
+      const ownKeys = Object.keys(value);
+      if (ownKeys.length !== value.length || ownKeys.some((key) => !/^(0|[1-9]\\d*)$/.test(key) || Number(key) >= value.length)) {
+        throw new TypeError(path + " must be a dense JSON array without extra properties.");
+      }
+      const entries: string[] = [];
+      for (let index = 0; index < value.length; index += 1) {
+        if (!Object.prototype.hasOwnProperty.call(value, index)) {
+          throw new TypeError(path + " must not contain sparse array slots.");
+        }
+        entries.push(canonicalizeValue(value[index], path + "[" + index + "]", seen));
+      }
       return "[" + entries.join(",") + "]";
     }
     if (!isPlainObject(value)) throw new TypeError(path + " must be a plain JSON object.");
+    if (Object.getOwnPropertySymbols(value).length > 0) {
+      throw new TypeError(path + " contains symbol properties.");
+    }
 
     const record = value as Record<string, unknown>;
     const keys = Object.keys(record).sort();
     const fields = keys.map((key) => {
       assertValidUnicode(key, path + " key");
-      return quoteString(key) + ":" + canonicalizeValue(record[key], path + "." + key, seen);
+      const descriptor = Object.getOwnPropertyDescriptor(record, key);
+      if (!descriptor || !("value" in descriptor) || !descriptor.enumerable) {
+        throw new TypeError(path + "." + key + " must be a plain data property.");
+      }
+      return quoteString(key) + ":" + canonicalizeValue(descriptor.value, path + "." + key, seen);
     });
     return "{" + fields.join(",") + "}";
   } finally {
