@@ -8,6 +8,15 @@ import {
   validateContextRequest,
 } from './context.ts';
 import { createHandler } from './handler.ts';
+import { signRuntimeAttestation } from '../_shared/gm-v5-attestation.ts';
+import {
+  NARRATIVE_BRIDGE_AUDIENCE,
+  NARRATIVE_BRIDGE_CAPABILITIES,
+  NARRATIVE_BRIDGE_COMMAND_TYPE,
+  NARRATIVE_BRIDGE_POLICY_VERSION,
+  narrativeBridgeRequestDigest,
+  narrativeBridgeScopeDigest,
+} from '../_shared/gm-v5-narrative-bridge.ts';
 
 const ROOM_MEMORY = {
   room_id: '10000000-0000-4000-8000-000000000001',
@@ -535,4 +544,194 @@ test('NPC archive and active memory strip private personality profiles from publ
   ]) {
     assert.equal(serialized.includes(marker), false, `${marker} leaked`);
   }
+});
+
+const runtimeServiceRoleToken = 'header.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.signature';
+
+async function makeRuntimeContextBody({
+  userMessage = 'Raziel bakır jetonu soruyor.',
+  requestId = '31000000-0000-4000-8000-000000000001',
+  operationId = '32000000-0000-4000-8000-000000000001',
+  userId = '33000000-0000-4000-8000-000000000001',
+  memberId = '34000000-0000-4000-8000-000000000001',
+  roomCode = 'CTX001',
+  npcIds = ['npc:watcher'],
+} = {}) {
+  const pair = await crypto.subtle.generateKey(
+    { name: 'ECDSA', namedCurve: 'P-256' },
+    true,
+    ['sign', 'verify'],
+  );
+  const privateJwk = await crypto.subtle.exportKey('jwk', pair.privateKey);
+  const exportedPublic = await crypto.subtle.exportKey('jwk', pair.publicKey);
+  const publicJwk = { ...exportedPublic, key_ops: ['verify'] };
+  const identity = {
+    request_id: requestId,
+    operation_id: operationId,
+    room_code: roomCode,
+    room_id: ROOM_MEMORY.room_id,
+    user_id: userId,
+    member_id: memberId,
+    user_message: userMessage,
+    npc_ids: npcIds,
+  };
+  const scopeDigest = await narrativeBridgeScopeDigest(identity);
+  const requestDigest = await narrativeBridgeRequestDigest(identity);
+  const attestation = await signRuntimeAttestation({
+    algorithm: 'ES256',
+    keyId: 'runtime-key-01',
+    privateJwk,
+    issuer: 'gm-v5-runtime',
+    subject: 'user:' + userId,
+    audience: NARRATIVE_BRIDGE_AUDIENCE,
+    policyVersion: NARRATIVE_BRIDGE_POLICY_VERSION,
+    capabilities: [...NARRATIVE_BRIDGE_CAPABILITIES],
+    scopeDigest,
+    commandId: requestId,
+    operationId,
+    requestDigest,
+    actorId: 'player:' + memberId,
+    commandType: NARRATIVE_BRIDGE_COMMAND_TYPE,
+    ttlSeconds: 60,
+  }, { nowMs: Date.now(), randomUUID: () => '35000000-0000-4000-8000-000000000001' });
+
+  return {
+    body: {
+      protocol: 'GM_CONTEXT_RUNTIME_V1',
+      schema_version: 1,
+      request_id: requestId,
+      operation_id: operationId,
+      room_code: roomCode,
+      user_id: userId,
+      member_id: memberId,
+      user_message: userMessage,
+      npc_ids: npcIds,
+      runtime_attestation: attestation,
+      query: userMessage,
+      targets: ['scene', 'npc'],
+      budget_chars: 8_500,
+      tool_calls: [],
+    },
+    publicJwk,
+    userId,
+    memberId,
+  };
+}
+
+test('signed V5 Runtime context is verified server-side and uses only service-role GM RPC calls', async () => {
+  const bridge = await makeRuntimeContextBody();
+  const serviceRoleKey = runtimeServiceRoleToken;
+  const rpcOverrides = {
+    s02_get_runtime_room_context_v1: async ({ body }) => {
+      assert.equal(body.p_code, 'CTX001');
+      assert.equal(body.p_user_id, bridge.userId);
+      return new Response(JSON.stringify({
+        status: 'ok',
+        room_id: ROOM_MEMORY.room_id,
+        room_code: 'CTX001',
+        user_id: bridge.userId,
+        member_id: bridge.memberId,
+        gm_key: 'server-only-gm-key',
+      }), { status: 200 });
+    },
+    gm_v5_get_runtime_verification_key_v1: async ({ body }) => {
+      assert.equal(body.p_key_id, 'runtime-key-01');
+      return new Response(JSON.stringify({
+        status: 'active',
+        key_id: 'runtime-key-01',
+        algorithm: 'ES256',
+        public_jwk: bridge.publicJwk,
+        not_before_ms: null,
+        not_after_ms: null,
+      }), { status: 200 });
+    },
+    dnd_get_gm_memory_v1: async ({ body, init }) => {
+      assert.equal(body.p_gm_key, 'server-only-gm-key');
+      assert.equal(init.headers.Authorization, 'Bearer ' + serviceRoleKey);
+      return new Response(JSON.stringify(ROOM_MEMORY), { status: 200 });
+    },
+  };
+  const { fetchImpl, calls } = makeFetch({ rpcOverrides });
+  const handler = createHandler({
+    env: (name) => createTestEnv({
+      SUPABASE_SERVICE_ROLE_KEY: serviceRoleKey,
+      GM_V5_NARRATIVE_BRIDGE_ENABLED: 'true',
+    })[name],
+    fetch: fetchImpl,
+  });
+  const response = await handler(request(bridge.body, {
+    Authorization: 'Bearer ' + serviceRoleKey,
+  }));
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.equal(data.protocol, 'GM_CONTEXT_V1');
+  assert.equal(data.room.memory_revision, 12);
+  assert.equal(data.bundle.active_state.scene, 'Old mill at dusk');
+  assert.equal(JSON.stringify(data).includes('server-only-gm-key'), false);
+
+  assert.equal(calls.some((x) => x.url.endsWith('/auth/v1/user')), false);
+  const rpcCalls = calls.filter((x) => x.url.includes('/rest/v1/rpc/'));
+  assert.ok(rpcCalls.length >= 3);
+  for (const call of rpcCalls) {
+    assert.equal(call.init.headers.Authorization, 'Bearer ' + serviceRoleKey);
+    assert.equal(call.init.headers.apikey, serviceRoleKey);
+  }
+});
+
+test('signed Runtime context rejects a changed player message before loading GM memory', async () => {
+  const bridge = await makeRuntimeContextBody();
+  bridge.body.user_message = 'A different forged player message';
+  const { fetchImpl, calls } = makeFetch({
+    rpcOverrides: {
+      s02_get_runtime_room_context_v1: async () => new Response(JSON.stringify({
+        status: 'ok',
+        room_id: ROOM_MEMORY.room_id,
+        room_code: 'CTX001',
+        user_id: bridge.userId,
+        member_id: bridge.memberId,
+        gm_key: 'server-only-gm-key',
+      }), { status: 200 }),
+      gm_v5_get_runtime_verification_key_v1: async () => new Response(JSON.stringify({
+        status: 'active',
+        key_id: 'runtime-key-01',
+        algorithm: 'ES256',
+        public_jwk: bridge.publicJwk,
+      }), { status: 200 }),
+    },
+  });
+  const serviceRoleKey = runtimeServiceRoleToken;
+  const handler = createHandler({
+    env: (name) => createTestEnv({
+      SUPABASE_SERVICE_ROLE_KEY: serviceRoleKey,
+      GM_V5_NARRATIVE_BRIDGE_ENABLED: 'true',
+    })[name],
+    fetch: fetchImpl,
+  });
+  const response = await handler(request(bridge.body, {
+    Authorization: 'Bearer ' + serviceRoleKey,
+  }));
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).error.code, 'RUNTIME_ATTESTATION_CLAIMS_INVALID');
+  assert.equal(calls.some((x) => x.url.endsWith('/rest/v1/rpc/dnd_get_gm_memory_v1')), false);
+});
+
+test('Runtime Context protocol cannot be invoked with a user JWT or without its feature flag', async () => {
+  const bridge = await makeRuntimeContextBody();
+  let calls = 0;
+  const { fetchImpl } = makeFetch({
+    rpcOverrides: {
+      s02_get_runtime_room_context_v1: async () => {
+        calls += 1;
+        return new Response('{}', { status: 403 });
+      },
+    },
+  });
+  const handler = createHandler({ env: (name) => createTestEnv({
+    SUPABASE_SERVICE_ROLE_KEY: runtimeServiceRoleToken,
+    GM_V5_NARRATIVE_BRIDGE_ENABLED: 'true',
+  })[name], fetch: fetchImpl });
+
+  const response = await handler(request(bridge.body, { Authorization: 'Bearer user-access-token' }));
+  assert.equal(response.status, 401);
+  assert.equal(calls, 0);
 });
