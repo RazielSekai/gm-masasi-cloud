@@ -320,8 +320,13 @@ BEGIN
        IS DISTINCT FROM 'Hesabı peşin istedi.' THEN
     RAISE EXCEPTION 'V4_NPC_FACT_READBACK_FAILED: %',v_personality_read;
   END IF;
-  IF v_personality_read #>> '{npc_context,0,current_state,in_scene}' IS DISTINCT FROM 'true' THEN
-    RAISE EXCEPTION 'V4_NPC_SCENE_STATE_READBACK_FAILED: %',v_personality_read;
+  -- Memory presence is intentionally false here: the explicit Orchestrator
+  -- selection, not a stale in_scene flag, defines the active narrative roster.
+  IF v_personality_read #>> '{npc_context,0,current_state,in_scene}' IS DISTINCT FROM 'false'
+     OR NOT (v_personality_read #> '{session,stored_active_scene_npc_ids}'
+       @> '["npc:deneme-tuccari"]'::jsonb)
+     OR v_personality_read #>> '{context_limits,active_scene_npc_count}' IS DISTINCT FROM '1' THEN
+    RAISE EXCEPTION 'V4_NPC_SCENE_SELECTION_READBACK_FAILED: %',v_personality_read;
   END IF;
 
   -- Database trigger must reject silent personality rewrites even when a caller
