@@ -173,3 +173,33 @@ Bu ilk güvenlik sertleştirmesi, tam Combat Owner / Spell Owner entegrasyonunun
 - GM paneli şu an doğrulanmış/GM adjudicated etki miktarını yazar. Genel S-02 silah saldırısı ve hasar makbuzu, otomatik d20/hasar zarı, tam 5e tur/aksiyon/tepki yönetimi, büyü kaynağı ve büyü etkilerinin atomik commit'i, ölüm kurtarmaları bu dilimin parçası değildir.
 - Bu nedenle bu commit "tam D&D savaşı hazır" anlamına gelmez; ancak PC/NPC kalıcı HP/koşul durumunun tek savaş Owner'ına taşınması için ilk kabul edilmiş gerçek entegrasyondur.
 - Canlı Supabase'e bu migration veya kod deploy edilmemiştir.
+
+
+## 11. S-02 silah saldırısı ve hasar zar makbuzu (izole kabul)
+
+**Yeni kaynaklar**
+- `supabase/migrations/20261226210000_s02_gm_weapon_attack_receipts_v1.sql`
+- `tests/gm-v5-core-01a/s02-weapon-attack-receipts.sql`
+- `s02/GM_Masasi_A16_35_1_S02.html`: oyuncuya özel saldırı kartı ve retry-safe S-02 çağrısı.
+- `docs/s02/GM_Masasi_A16_35_1_V5_Test.html`: kanonik A16.35.1 arayüzüyle eşitlendi.
+- `supabase/functions/gm-orchestrator/handler.ts`: GM'nin yalnız doğrulanmış aktif tur/hedef/kuşanılmış silah bağlamında `SALDIRI_ISTEGI` üretmesi için anlatıcı yönergesi.
+- `supabase/functions/gm-orchestrator/narrative-director-v1.contract.test.mjs`: bu marker sözleşmesi için test.
+
+**Doğrulanan davranış**
+- Marker tek bir oyuncu UUID'sine, karşılaşmadaki hedef actor_id'sine, kuşanılmış silah instanceId'sine ve normal/avantaj/dezavantaj türüne bağlıdır.
+- Saldırıyı yalnız aktif turdaki oyuncu kullanabilir; başka oyuncu kendi olmayan marker'ı tüketemez.
+- Saldırı hesabı güncel GM-onaylı S-02 karakter snapshot'ından özellik değiştiricisi, yeterlilik, sınıf/explicit silah yeterliliği, kuşanılmış silahın saldırı/hasar verileri ve desteklenen kuşanılmış bonuslardan türetilir.
+- Hedef AC'si aktif V5 Encounter savaş durumundan alınır. Doğal 1/20, isabet/ıskalama ve kritik kontrolü sunucuda yapılır. İsabet varsa silah hasar zarı, kritikse iki kat hasar zarı atılır.
+- S-02 makbuzu ve aynı GM mesajı/marker için idempotency kaydı oluşturulur; ağ retry'si yeni zar atmaz.
+- Oyuncu UI'si yalnız kendi UUID'sine ait saldırı isteğini gösterir; sonuç kartı S-02 receipt değerlerini gösterir.
+- Makbuz sonucu `damage_applied=false` olarak saklanır. S-02 zar servisi kendi başına HP değiştirmez; HP değişikliğinin tek sahibi V5 Combat Owner olmaya devam eder.
+
+**Kabul**
+- [V5 CORE-01A CI #51970293106](https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/51970293106) — **64/64 adım başarılı**.
+- Başarılı adımlar arasında S-02 GM-marked weapon attack/damage receipt SQL kabulü, oyuncu UI sözleşmesi, GM Orchestrator anlatıcı sözleşmesi, Runtime/Combat Owner type-check ve önceki PC/NPC atomic combat state/RLS kabulü var.
+- Saldırı SQL migration'ı yalnız V4+S-02 karma PostgreSQL fikstürüne uygulanır; bağımsız S-02'siz V5 fixture'a uygulanmaz.
+
+**Bu dilimin sınırı**
+- Bu kabul, saldırı ve hasar zarının sunucu tarafından üretilip S-02 makbuzuna bağlandığını kanıtlar; hedef HP'sine hasarın V5 Combat Owner üzerinden uygulanmasını henüz kanıtlamaz.
+- Off-hand/bonus eylemi, Extra Attack/aksiyon ekonomisi, mühimmat ve gelişmiş item effect'lerinin tümü bu dilime dahil değildir.
+- Canlı Supabase migration/deploy veya gerçek tarayıcı oyuncu kabulü yapılmamıştır.
