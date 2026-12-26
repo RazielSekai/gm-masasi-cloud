@@ -166,6 +166,7 @@
       <div class="notice" data-v5-encounter hidden style="margin-top:10px">
         <strong data-v5-encounter-title></strong>
         <p data-v5-encounter-roster style="margin:5px 0 0"></p>
+        <p data-v5-initiative style="margin:8px 0 0;white-space:pre-line"></p>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
         <button type="button" class="btn btn-gold" data-v5-create>Karşılaşmayı başlat</button>
@@ -196,6 +197,7 @@
     const encounterCard = panel.querySelector("[data-v5-encounter]");
     const encounterTitle = panel.querySelector("[data-v5-encounter-title]");
     const encounterRoster = panel.querySelector("[data-v5-encounter-roster]");
+    const encounterInitiative = panel.querySelector("[data-v5-initiative]");
     let hasActiveEncounter = false;
     const readPending = (roomCode) => readJson(pendingKey(roomCode), null);
     const writePending = (roomCode, value) => localStorage.setItem(pendingKey(roomCode), JSON.stringify(value));
@@ -216,7 +218,7 @@
       refreshButtonElement.disabled = false;
     };
 
-    const renderEncounter = (encounter, receipt = null) => {
+    const renderEncounter = (encounter, receipt = null, initiativeStatus = null) => {
       const source = encounter || receipt || null;
       const roster = source?.roster_snapshot || source?.roster || null;
       const players = Array.isArray(roster?.players) ? roster.players : [];
@@ -226,6 +228,7 @@
         hasActiveEncounter = false;
         encounterCard.hidden = true;
         createButton.disabled = false;
+        encounterInitiative.textContent = "";
         return;
       }
       hasActiveEncounter = true;
@@ -236,6 +239,49 @@
         " · Oyuncular: " + (players.length
           ? players.map((player) => String(player.display_name || player.name || player.actor_id || "Oyuncu")).join(", ")
           : "Roster bilgisi bulunamadı");
+
+      const playerName = (memberId) => {
+        const player = players.find((entry) => String(entry.actor_id || entry.id || "") === String(memberId));
+        return player
+          ? String(player.display_name || player.name || player.actor_id || "Oyuncu")
+          : "Bilinmeyen oyuncu";
+      };
+      const initiative = initiativeStatus || source.initiative_status || null;
+      if (!initiative) {
+        encounterInitiative.textContent = "İnisiyatif makbuzları henüz okunmadı. Sunucudan yenileyebilirsin.";
+      } else if (initiative.status === "unavailable") {
+        encounterInitiative.textContent = "İnisiyatif doğrulaması kullanılamıyor: S-02 makbuz okuma servisi kurulu değil veya erişilemiyor. İstemci zar sonuçları kullanılmaz.";
+      } else if (initiative.status === "not_ready") {
+        encounterInitiative.textContent = "GM inisiyatif isteği henüz bu turun geçerli anlatı mesajına bağlanmadı.";
+      } else if (initiative.status === "no_request") {
+        encounterInitiative.textContent = "Bu karşılaşma için GM tarafından henüz inisiyatif zarı istenmedi.";
+      } else if (initiative.status === "rejected") {
+        encounterInitiative.textContent = "S-02 inisiyatif makbuzları reddedildi: " +
+          String(initiative.error_code || "doğrulama hatası") + ". Sıralama oluşturulmadı.";
+      } else if (initiative.status === "pending" || initiative.status === "ready") {
+        const results = Array.isArray(initiative.results) ? initiative.results : [];
+        const expected = Number(initiative.expected_count || 0);
+        const received = Number(initiative.received_count || results.length);
+        const lines = results.map((entry) =>
+          playerName(entry.member_id) + ": " + Number(entry.initiative_total) +
+          " (d20 " + Number(entry.natural) +
+          ", DEX " + (Number(entry.dex_modifier) >= 0 ? "+" : "") +
+          Number(entry.dex_modifier) + ")"
+        );
+        const missing = Array.isArray(initiative.missing_member_ids) ? initiative.missing_member_ids : [];
+        if (initiative.status === "ready") {
+          encounterInitiative.textContent = "S-02 makbuzları doğrulandı · " + received + "/" + expected +
+            " oyuncu\n" + lines.join("\n") +
+            "\nBu sonuçlar henüz Combat tur sırasına uygulanmadı.";
+        } else {
+          encounterInitiative.textContent = "İnisiyatif zarları bekleniyor · " + received + "/" + expected +
+            " oyuncu\n" + lines.join("\n") +
+            (missing.length ? "\nBeklenen: " + missing.map(playerName).join(", ") : "") +
+            "\nEksik zarlar tamamlanmadan sıralama oluşturulmaz.";
+        }
+      } else {
+        encounterInitiative.textContent = "S-02 inisiyatif durumu: " + String(initiative.status);
+      }
       createButton.disabled = true;
       createButton.textContent = "Bu odada açık karşılaşma var";
     };
@@ -255,7 +301,7 @@
         const body = await callRuntime(activeContext,queryOperation,"query_active_encounter");
         const owner = body.owner_result || {};
         if (body.status === "found" || owner.status === "found") {
-          renderEncounter(body.encounter || owner.encounter);
+          renderEncounter(body.encounter || owner.encounter,null,owner.initiative_status);
           clearPending(activeContext.roomCode);
           showStatus(panel,"Bu oda için kayıtlı aktif karşılaşma bulundu.","success");
         } else if (body.status === "not_found" || owner.status === "not_found") {
