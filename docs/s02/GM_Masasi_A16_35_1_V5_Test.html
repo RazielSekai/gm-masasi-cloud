@@ -2439,7 +2439,7 @@
     const auth=await supabase.auth.getSession();
     if(auth.error||!auth.data?.session?.access_token)throw new Error(auth.error?.message||'GM oturumu doğrulanamadı.');
     const roomCode=String(session.code).toUpperCase();
-    const response=await fetch(config.url.replace(/\\/$/,'')+'/functions/v1/gm-v5-runtime',{
+    const response=await fetch(config.url.replace(/\/$/,'')+'/functions/v1/gm-v5-runtime',{
       method:'POST',
       headers:{
         apikey:config.key,
