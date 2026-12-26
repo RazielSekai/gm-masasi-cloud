@@ -676,7 +676,7 @@ export function createHandler(deps: Dependencies) {
     supabaseUrl: string,
     apiKey: string,
     serviceRoleKey: string,
-  ): Promise<{ parsed: OrchestratorRequest; userId: string; authHeader: string }> {
+  ): Promise<{ parsed: OrchestratorRequest; userId: string; authHeader: string; replay?: AnyRecord }> {
     if (deps.env("GM_V5_NARRATIVE_BRIDGE_ENABLED") !== "true") {
       throw new Error("narrative_bridge_disabled");
     }
@@ -761,9 +761,55 @@ export function createHandler(deps: Dependencies) {
       throw new Error("narrative_bridge_claims_rejected");
     }
 
+    // A completed operation is replayed before Gemini or context retrieval.
+    // A mechanical receipt without an applied NE receipt fails closed; it is
+    // never regenerated as a fresh narrative turn.
+    const receipt = await rpc("dnd_get_gm_update_v4_receipt_status_v1", {
+      p_room_code: bridge.room_code,
+      p_gm_key: roomContext.gm_key,
+      p_request_id: bridge.request_id,
+    });
+    if (!isRecord(receipt) || typeof receipt.found !== "boolean") {
+      throw new Error("narrative_bridge_receipt_lookup_invalid");
+    }
+    let replay: AnyRecord | undefined;
+    if (receipt.found) {
+      if (receipt.replayable !== true || typeof receipt.narrative !== "string" || !receipt.narrative.trim()) {
+        throw new Error("narrative_bridge_existing_receipt_not_replayable");
+      }
+      if (receipt.narrative_status !== "applied") {
+        throw new Error("narrative_bridge_existing_receipt_ne_not_applied");
+      }
+      replay = {
+        protocol: "GM_ORCHESTRATOR_V1",
+        ok: true,
+        request_id: bridge.request_id,
+        model: "committed-receipt",
+        text: receipt.narrative,
+        context: null,
+        tool_trace: [],
+        usage: { input_tokens: 0, output_tokens: 0, thought_tokens: 0, total_tokens: 0 },
+        function_calls: 0,
+        write_result: {
+          ok: true,
+          narrative: receipt.narrative,
+          mechanical_status: "replayed",
+          narrative_status: "applied",
+          request_id: bridge.request_id,
+          turn: receipt.turn ?? null,
+          memory_revision: receipt.memory_revision ?? null,
+          replayed: true,
+          audit: { attempted: false, ok: true, code: "committed_receipt_replayed" },
+          shadow: { status: "receipt_replay", unverified_operations: 0 },
+        },
+        provider_state: "stateless",
+      };
+    }
+
     return {
       userId: bridge.user_id,
       authHeader: serverAuthorization,
+      ...(replay ? { replay } : {}),
       parsed: {
         request_id: bridge.request_id,
         room_code: bridge.room_code,
@@ -1072,6 +1118,7 @@ export function createHandler(deps: Dependencies) {
         parsed = verified.parsed;
         userId = verified.userId;
         authHeader = verified.authHeader;
+        if (verified.replay) return reply(200, verified.replay);
       } catch (error) {
         const code = error instanceof Error ? error.message : "narrative_bridge_rejected";
         const status = code.includes("disabled") ? 403 :
