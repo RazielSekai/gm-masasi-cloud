@@ -472,8 +472,15 @@ export function buildMemoryShadow(before, after, narrative, turnNo) {
   };
 }
 
-function normalizeNe(raw, turnNo, activeHooks) {
+function normalizeNe(raw, turnNo, activeHooks, activeSceneNpcIds = []) {
+  if (!Array.isArray(activeSceneNpcIds) || activeSceneNpcIds.length > 8 ||
+      activeSceneNpcIds.some((id) => typeof id !== "string" || !NPC_ID_RE.test(id)) ||
+      new Set(activeSceneNpcIds).size !== activeSceneNpcIds.length) {
+    fail("v4_scene_npc_ids_invalid");
+  }
+  const sceneNpcIds = [...activeSceneNpcIds];
   const fallback = {
+    active_scene_npc_ids: sceneNpcIds,
     v: 2,
     turn_id: `tur-${turnNo}`,
     tone: "matter_of_fact",
@@ -501,7 +508,7 @@ function normalizeNe(raw, turnNo, activeHooks) {
   }
   const state = raw.state_updates;
   if (!isObject(state) || !Array.isArray(state.relationship_deltas) || state.relationship_deltas.length > 4 || !Array.isArray(state.npc_knowledge_updates) || state.npc_knowledge_updates.length > 2) fail("v4_ne_state_updates_invalid");
-  return clone(raw);
+  return { ...clone(raw), active_scene_npc_ids: sceneNpcIds };
 }
 
 function validateSubmission(args) {
@@ -650,6 +657,7 @@ export async function applyGmUpdateV4(args, options) {
     uuid = () => crypto.randomUUID(),
     timeoutMs = 15_000,
     activeHooks = [],
+    activeSceneNpcIds = [],
     createNpcPersonalityProfile = null,
   } = options || {};
   if (!supabaseUrl || !apiKey || !authHeader || !roomCode || !gmKey) fail("v4_write_context_missing");
@@ -752,7 +760,7 @@ export async function applyGmUpdateV4(args, options) {
   }, timeoutMs);
   if (!isObject(shadowResult) || shadowResult.saved !== true || shadowResult.status !== "previewed") fail("v4_write_shadow_preview_not_saved");
 
-  const currentNe = normalizeNe(submission.ne, turnNo, storedHooks);
+  const currentNe = normalizeNe(submission.ne, turnNo, storedHooks, activeSceneNpcIds);
   currentNe.telemetry_summary.ended_with_question = /\?\s*[”"')\]]*$/u.test(submission.narrative);
   const payload = {
     protocol: "GM_UPDATE_V4",
