@@ -12519,13 +12519,13 @@ GÖRSEL YÖNERGE
         levelUpState={version:1,pendingLevels:levelUpState.pendingLevels.filter(n=>n!==levelUpAcknowledgeLevel),completedLevels:[...levelUpState.completedLevels.filter(item=>Number(item&&typeof item==='object'?item.level:item)!==levelUpAcknowledgeLevel),{level:levelUpAcknowledgeLevel,completedAt:new Date().toISOString()}]};
       }
       const sqlParityExpected={};for(const [key] of ABILITIES)sqlParityExpected[key]=baseAbilityScores[key]+Number(racialBonuses[key]||0)+Number(asiBonuses[key]||0)+Number(classFeatureBonuses[key]||0);
-      abilitySaveDiagnostic={race,raceVariant,racialBonus1,racialBonus2,baseAbilityScores,asiChoices,asiBonuses,classFeatureBonuses,abilityScores,sqlParityExpected};
+      abilitySaveDiagnostic={race,raceVariant,racialBonus1,racialBonus2,baseAbilityScores,racialBonuses,asiChoices,asiBonuses,classFeatureBonuses,abilityScores,sqlParityExpected};
       const sqlParityMismatch=ABILITIES.filter(([key])=>Number(abilityScores[key])!==Number(sqlParityExpected[key]));
       if(sqlParityMismatch.length)throw new Error(`Yetenek puanları kayıttan önce tutarsız: ${sqlParityMismatch.map(([key,label])=>`${label} ${abilityScores[key]} ≠ ${sqlParityExpected[key]}`).join(' · ')}. Seçimlerin korunuyor; kaydetme durduruldu.`);
       const character={
         ...old,
         rebuildIdentity:false,
-        levelUpAcknowledgeLevel,levelUpState,name:characterName,race,raceVariant,background,backgroundChoices,backgroundSkillProficiencies,backgroundToolProficiencies,backgroundLanguages,backgroundSource:selectedBackground?.source||'',humanSkill:race==='Human'&&raceVariant==='variant'?humanSkill:'',humanFeat:race==='Human'&&raceVariant==='variant'?humanFeat:'',class:className,level,xp,hitDie,baseAbilityScores,abilityScores,racialBonuses,asiBonuses,asiChoices,featChoices,classFeatureBonuses,subclass,subclassName,abilityMethod,
+        levelUpAcknowledgeLevel,levelUpState,name:characterName,race,raceVariant,racialBonus1,racialBonus2,background,backgroundChoices,backgroundSkillProficiencies,backgroundToolProficiencies,backgroundLanguages,backgroundSource:selectedBackground?.source||'',humanSkill:race==='Human'&&raceVariant==='variant'?humanSkill:'',humanFeat:race==='Human'&&raceVariant==='variant'?humanFeat:'',class:className,level,xp,hitDie,baseAbilityScores,abilityScores,racialBonuses,asiBonuses,asiChoices,featChoices,classFeatureBonuses,subclass,subclassName,abilityMethod,
         hp,maxHp,tempHp:clamp(num('tempHp',0),0,999),ac:derivedAC.value,acSource:derivedAC.source,speed:movement.walk,movement,spellcasting,
         classChoices,inventoryState,avatarDataUrl:avatarDraftChanged?avatarDraftData:(old.avatarDataUrl||''),age:String(fd.get('age')||old.age||'').trim().slice(0,40),gender:String(fd.get('gender')||old.gender||'').trim().slice(0,50),appearanceDescription:String(fd.get('appearanceDescription')||'').trim(),backstory:String(fd.get('backstory')||'').trim(),motivation:String(fd.get('motivation')||'').trim(),personality:String(fd.get('personality')||'').trim(),ideals:String(fd.get('ideals')||'').trim(),bonds:String(fd.get('bonds')||'').trim(),flaws:String(fd.get('flaws')||'').trim(),features:String(fd.get('features')||'').trim(),inventory:String(fd.get('inventory')||'').trim(),conditions:old.conditions||[]
       };
@@ -12595,7 +12595,9 @@ GÖRSEL YÖNERGE
           const scoreDetails=rows.map(row=>`${labels[row.key]||row.key}: temel ${row.base}, ırk +${row.racial}, ASI +${row.asi}, sınıf +${row.class} → sunucu ${row.server_expected} / karakter ${row.client_sent}`).join('\\n');
           const visibleDiagnosis=[
             `Irk / alt ırk: ${serverDiagnosis.race||'—'} / ${serverDiagnosis.raceVariant||'—'}`,
-            `Irk bonusu seçimleri: ${serverDiagnosis.racialBonus1||'—'}, ${serverDiagnosis.racialBonus2||'—'}`,
+            `İstemci formu ırk bonusu seçimleri: ${abilitySaveDiagnostic.racialBonus1||'—'}, ${abilitySaveDiagnostic.racialBonus2||'—'}`,
+            `İstemci ırk bonusları: ${JSON.stringify(abilitySaveDiagnostic.racialBonuses||{})}`,
+            `Sunucuya gönderilen ırk bonusu seçimleri: ${serverDiagnosis.racialBonus1||'—'}, ${serverDiagnosis.racialBonus2||'—'}`,
             `Sınıf / sunucu seviyesi: ${serverDiagnosis.class||'—'} / ${serverDiagnosis.server_level??'—'}`,
             '',
             scoreDetails,
