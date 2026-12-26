@@ -43,6 +43,29 @@ function abilityCheckResolution({ actionSummary, ability, skill, dc, marker, che
   }];
 }
 
+function withSceneBridge(submission) {
+  const markers = (Array.isArray(submission.action_resolution) ? submission.action_resolution : [])
+    .map((item) => item?.marker).filter((marker) => typeof marker === "string" && marker.length > 0);
+  const prose = String(submission.narrative || "")
+    .replace(/\[\[(?:ZAR_ISTEGI|SALDIRI_ISTEGI|INISIYATIF_ISTEGI):[^\]\r\n]+\]\]/gu, "")
+    .trim();
+  const playerHook = prose.slice(-Math.min(80, prose.length));
+  return {
+    ...submission,
+    scene_bridge: {
+      current_stage: "Test sahnesi",
+      resolved_beat: markers.length ? "Oyuncu denemesini yaptı; zar sonucu bekleniyor." : "Oyuncunun mevcut eylemi sahnede işlendi.",
+      transition: markers.length ? "await_roll" : "await_player",
+      next_step: markers.length ? "Zar sonucu geldikten sonra bu sahnedeki denemenin sonucu işlenecek." : "Oyuncu sahnedeki somut sonraki hamlesini seçer.",
+      player_hook: playerHook,
+      active_hook: "Test sahnesindeki somut sonraki karar ve hedef takip edilecek.",
+      pending_markers: markers,
+      resolved_hooks: [],
+    },
+  };
+}
+
+
 
 function fixtureGateway() {
   return {
@@ -956,7 +979,7 @@ test("Gemini-created consequential NPC receives its private profile in the same 
     combat: null,
   };
 
-  const autoSubmissionFixture = {
+  const autoSubmissionFixture = withSceneBridge({
     narrative: "Muhafız belgeleri inceler ve geçiş için bekler.",
     action_resolution: noRollResolution("Muhafızın gözlemlenebilir davranışını değerlendirir."),
     memory_patch: {
@@ -968,7 +991,7 @@ test("Gemini-created consequential NPC receives its private profile in the same 
       },
       remove: {},
     },
-  };
+  });
 
   const rpcReplies = {
     dnd_get_gm_memory_v1: {
@@ -1393,7 +1416,7 @@ test("short player-turn draft is expanded in a dedicated pass before the single 
         status: "requires_action",
         steps: [{
           type: "function_call", id: "call-short-draft", name: "submit_gm_update_v4",
-          arguments: { narrative: shortNarrative, action_resolution: noRollResolution("Raziel hana girer ve Nero sessizce izler."), memory_patch: { set: {}, upsert: {}, remove: {} } },
+          arguments: withSceneBridge({ narrative: shortNarrative, action_resolution: noRollResolution("Raziel hana girer ve Nero sessizce izler."), memory_patch: { set: {}, upsert: {}, remove: {} } }),
           status: "waiting",
         }],
       },
@@ -1442,11 +1465,11 @@ test("substantive player actions cannot be committed as a short recap; narrator 
           type: "function_call",
           id: "call-short-narrative",
           name: "submit_gm_update_v4",
-          arguments: {
+          arguments: withSceneBridge({
             narrative: shortNarrative,
             action_resolution: noRollResolution("Raziel hana girer; Nero oturup bira içer."),
             memory_patch: { set: {}, upsert: {}, remove: {} },
-          },
+          }),
           status: "waiting",
         }],
         usage: { total_input_tokens: 100, total_output_tokens: 35, total_tokens: 135 },
@@ -1460,7 +1483,7 @@ test("substantive player actions cannot be committed as a short recap; narrator 
         status: "requires_action",
         steps: [{
           type: "function_call", id: "call-short-narrative-retry-1", name: "submit_gm_update_v4",
-          arguments: { narrative: shortNarrative, action_resolution: noRollResolution("Raziel hana girer; Nero oturup bira içer."), memory_patch: { set: {}, upsert: {}, remove: {} } },
+          arguments: withSceneBridge({ narrative: shortNarrative, action_resolution: noRollResolution("Raziel hana girer; Nero oturup bira içer."), memory_patch: { set: {}, upsert: {}, remove: {} } }),
           status: "waiting",
         }],
       },
@@ -1468,7 +1491,7 @@ test("substantive player actions cannot be committed as a short recap; narrator 
         status: "requires_action",
         steps: [{
           type: "function_call", id: "call-short-narrative-retry-2", name: "submit_gm_update_v4",
-          arguments: { narrative: shortNarrative, action_resolution: noRollResolution("Raziel hana girer; Nero oturup bira içer."), memory_patch: { set: {}, upsert: {}, remove: {} } },
+          arguments: withSceneBridge({ narrative: shortNarrative, action_resolution: noRollResolution("Raziel hana girer; Nero oturup bira içer."), memory_patch: { set: {}, upsert: {}, remove: {} } }),
           status: "waiting",
         }],
       },
@@ -1534,7 +1557,7 @@ test("uncertain search attempts cannot be persisted until a verified player's In
   const userMessage = "Nero, kayıp kızın izini bulmak için yağmurun sildiği patika kenarındaki çalılıkları araştırır; kumaş parçasını inceler ve kızın hangi yöne ilerlediğini anlamaya çalışır.";
   const scene = Array(8).fill("Nero çalılıkların arasındaki kumaş parçasını dikkatle inceler. Yağmurun izleri dağıttığı çamurlu zeminde, kumaşın lifleri ve çevredeki dallar arasında anlamı henüz kesinleşmemiş ayrıntılar vardır. Raziel birkaç adım geride beklerken ormanın sessizliği sürer.").join(" ");
   const rollMarker = "[[ZAR_ISTEGI:" + userId + ":int:13:kontrol:investigation]]";
-  const noRollArgs = {
+  const noRollArgs = withSceneBridge({
     narrative: scene,
     action_resolution: abilityCheckResolution({
       actionSummary: "Nero kumaşı inceler ve kayıp kızın yönünü bulmaya çalışır",
@@ -1544,17 +1567,17 @@ test("uncertain search attempts cannot be persisted until a verified player's In
     journal_updates: [],
     inventory_ops: [],
     currency_ops: [],
-  };
+  });
   const shortRollNarrative = "Nero kumaş parçasını dikkatle inceler; yönü çıkarabilmek için Intelligence (Investigation) kontrolü gerekiyor. DC 13.\n" + rollMarker;
   const expandedWithoutMarker = "Nero, çalılıkların arasında sıkışıp kalmış kumaş parçasını dikkatle inceler. Yağmur, patika boyunca uzanan eski izlerin çoğunu dağıtmıştır; çamurun üzerinde birbirine karışmış basık otlar ve kırılmış ince dallar görülür. Kumaşın kenarındaki lifler hâlâ nemlidir; dikiş yerlerinde çamur ve küçük yaprak parçaları birikmiştir. Yakındaki çalıların ince dalları yağmurdan ağırlaşmış, bazıları patikaya doğru eğilmiştir. Raziel birkaç adım ötede çevreyi gözlerken, ormanın sessizliği yalnızca dallardan damlayan suyla bozulur. Nero henüz kumaşın kime ait olduğunu veya kızın hangi yöne gittiğini kesinleştiremez; bulgular, kendi başına kesin bir yön göstermemektedir.";
-  const withRollArgs = {
+  const withRollArgs = withSceneBridge({
     ...noRollArgs,
     narrative: shortRollNarrative,
     action_resolution: abilityCheckResolution({
       actionSummary: "Nero kumaşı inceler ve kayıp kızın yönünü bulmaya çalışır",
       ability: "int", skill: "investigation", dc: 13, marker: rollMarker,
     }),
-  };
+  });
   const { handler, calls } = setup({
     env: { GM_V4_WRITE_ENABLED: "true", SUPABASE_SERVICE_ROLE_KEY: "TEST_SERVICE_ROLE" },
     rpcReplies,
@@ -1636,7 +1659,7 @@ test("a doubtful NPC's social bargain cannot be persisted without a verified Per
   const userMessage = "Raziel hancı Barnabas'a döner, iş bitince silahın bedelini getireceğine söz verir ve kendisine güvenmesini ister.";
   const scene = Array(8).fill("Barnabas tezgâhın ardında sessizce bekler. Sözleri tartar gibi gözlerini Raziel'den ayırmaz; silah hâlâ kendi tarafındadır ve son kararını vermemiştir.").join(" ");
   const rollMarker = "[[ZAR_ISTEGI:" + userId + ":cha:13:kontrol:persuasion]]";
-  const noRollArgs = {
+  const noRollArgs = withSceneBridge({
     narrative: scene,
     action_resolution: abilityCheckResolution({
       actionSummary: "Raziel hancıyı ikna etmeye ve silahı emanet almaya çalışır",
@@ -1646,12 +1669,12 @@ test("a doubtful NPC's social bargain cannot be persisted without a verified Per
     journal_updates: [],
     inventory_ops: [],
     currency_ops: [],
-  };
+  });
   const rollNarrative = scene + "\n\nRaziel'in güvencesi için Charisma (Persuasion) kontrolü gerekiyor. DC 13.\n" + rollMarker;
   const prematureWeaponAdd = {
     player_id: userId, action: "add", item_id: "phb:rapier", name: "Rapier", quantity: 1,
   };
-  const withRollArgs = {
+  const withRollArgs = withSceneBridge({
     ...noRollArgs,
     narrative: rollNarrative,
     action_resolution: abilityCheckResolution({
@@ -1659,7 +1682,7 @@ test("a doubtful NPC's social bargain cannot be persisted without a verified Per
       ability: "cha", skill: "persuasion", dc: 13, marker: rollMarker,
     }),
     inventory_ops: [prematureWeaponAdd],
-  };
+  });
   const checkOnlyArgs = { ...withRollArgs, inventory_ops: [] };
   const { handler, calls } = setup({
     env: { GM_V4_WRITE_ENABLED: "true", SUPABASE_SERVICE_ROLE_KEY: "TEST_SERVICE_ROLE" },
