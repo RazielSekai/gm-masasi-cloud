@@ -89,7 +89,7 @@ BEGIN
       'id','npc:deneme-tuccari',
       'name','Deneme Tüccarı',
       'role','Kervan tüccarı',
-      'in_scene',true,
+      'in_scene',false,
       'status','Külkapanı Hanı',
       'updated_turn',1,
       'facts',jsonb_build_array('Hesabı peşin istedi.'),
@@ -174,6 +174,7 @@ BEGIN
   -- and the scene projection must already include the NPC from the committed memory.
   v_ne_invalid := jsonb_build_object(
     'v',2,'turn_id','tur-1','tone','tense',
+    'active_scene_npc_ids',jsonb_build_array('npc:deneme-tuccari'),
     'active_hooks',jsonb_build_array('Mühürün izini sür'),
     'resolved_hooks',jsonb_build_array('Eski borç'),
     'telemetry_summary',jsonb_build_object(
@@ -233,6 +234,7 @@ BEGIN
 
   v_ne_valid := jsonb_build_object(
     'v',2,'turn_id','tur-1','tone','tense',
+    'active_scene_npc_ids',jsonb_build_array('npc:deneme-tuccari'),
     'active_hooks',jsonb_build_array('Mühürün izini sür'),
     'resolved_hooks',jsonb_build_array('Eski borç'),
     'telemetry_summary',jsonb_build_object(
