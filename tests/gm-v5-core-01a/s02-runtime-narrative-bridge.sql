@@ -17,6 +17,11 @@ DECLARE
   v_server_call_rejected boolean := false;
   v_allowed boolean;
   v_missing text[];
+  v_chat_request uuid := '72000000-0000-4000-8000-000000000001';
+  v_chat_first jsonb;
+  v_chat_replay jsonb;
+  v_chat_conflict_rejected boolean := false;
+  v_chat_count integer;
 BEGIN
   SELECT array_agg(signature) INTO v_missing
     FROM (VALUES
@@ -37,6 +42,13 @@ BEGIN
   VALUES(v_room_id,v_player_one,v_user_one),(v_room_id,v_player_two,v_user_two)
   ON CONFLICT(member_id) DO UPDATE SET
     room_id=EXCLUDED.room_id,user_id=EXCLUDED.user_id;
+
+  IF NOT has_function_privilege('authenticated','public.s02_chat_v2(text,text,uuid,text)','EXECUTE')
+     OR has_function_privilege('anon','public.s02_chat_v2(text,text,uuid,text)','EXECUTE')
+     OR has_table_privilege('authenticated','gm_s02.chat_receipts','SELECT')
+     OR has_table_privilege('authenticated','gm_s02.chat_receipts','INSERT') THEN
+    RAISE EXCEPTION 'S02_V5_CHAT_RECEIPT_ACL_INVALID';
+  END IF;
 
   IF NOT has_function_privilege('authenticated','public.s02_get_runtime_membership_v1(text)','EXECUTE')
      OR has_function_privilege('anon','public.s02_get_runtime_membership_v1(text)','EXECUTE')
@@ -117,7 +129,44 @@ BEGIN
     RAISE EXCEPTION 'S02_V5_AUTHENTICATED_USER_CALLED_SERVER_ROOM_CONTEXT';
   END IF;
 
-  RAISE NOTICE 'PASS: S-02 membership is auth.uid-bound, GM key is server-only, room/user scope is enforced, GM RPC EXECUTE allowlist is explicit, and direct table reads remain denied.';
+  -- Chat write and its request receipt commit atomically; same request replays
+  -- exactly one visible message, while changed text under that id is rejected.
+  PERFORM set_config('request.jwt.claim.sub',v_user_one::text,true);
+  v_chat_first:=public.s02_chat_v2(
+    'GME2E01','fixture-invite-key-not-a-secret',v_chat_request,
+    'V5 narrative bridge idempotency acceptance message'
+  );
+  v_chat_replay:=public.s02_chat_v2(
+    'GME2E01','fixture-invite-key-not-a-secret',v_chat_request,
+    'V5 narrative bridge idempotency acceptance message'
+  );
+  IF v_chat_first->>'ok'<>'true'
+     OR v_chat_first->>'idempotent_replay'<>'false'
+     OR v_chat_replay->>'ok'<>'true'
+     OR v_chat_replay->>'idempotent_replay'<>'true' THEN
+    RAISE EXCEPTION 'S02_V5_CHAT_REQUEST_REPLAY_INVALID: first %, replay %',v_chat_first,v_chat_replay;
+  END IF;
+  SELECT count(*) INTO v_chat_count
+    FROM public.dnd_messages
+   WHERE room_id=v_room_id AND player_id=v_player_one
+     AND kind='chat'
+     AND content='V5 narrative bridge idempotency acceptance message';
+  IF v_chat_count<>1 THEN
+    RAISE EXCEPTION 'S02_V5_CHAT_DUPLICATED_ON_REPLAY: %',v_chat_count;
+  END IF;
+  BEGIN
+    PERFORM public.s02_chat_v2(
+      'GME2E01','fixture-invite-key-not-a-secret',v_chat_request,
+      'Changed payload with the same chat request id'
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_chat_conflict_rejected:=SQLERRM LIKE 'S02_CHAT_REQUEST_DIGEST_CONFLICT%';
+  END;
+  IF NOT v_chat_conflict_rejected THEN
+    RAISE EXCEPTION 'S02_V5_CHAT_REQUEST_DIGEST_CONFLICT_NOT_REJECTED';
+  END IF;
+
+  RAISE NOTICE 'PASS: S-02 membership is auth.uid-bound, GM key is server-only, room/user scope is enforced, GM RPC EXECUTE allowlist is explicit, direct table reads remain denied, and chat retries are idempotent.';
 END;
 $accept$;
 
