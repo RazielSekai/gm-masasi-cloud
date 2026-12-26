@@ -61,6 +61,8 @@ test("UI makes NPC selection and turn-order application scope explicit", () => {
   assert.match(overlay, /GM belleğinde sahnede\/mevcut işaretli kayıtlardan sunucuda alınır/);
   assert.match(overlay, /npcGateText/);
   assert.match(overlay, /GM kontrollü NPC inisiyatifi bekleniyor/);
+  assert.match(overlay, /NPC'ler:/);
+  assert.match(overlay, /CLIENT_NPC_SELECTION_NOT_ALLOWED/);
   assert.match(overlay, /initiative_status/);
   assert.match(overlay, /S-02 makbuzları doğrulandı/);
   assert.match(overlay, /İnisiyatif zarları bekleniyor/);
