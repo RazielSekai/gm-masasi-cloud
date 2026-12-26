@@ -600,11 +600,11 @@ function missingPlayerActionCheck(
 function preserveMechanicMarkers(sourceNarrative: unknown, expandedNarrative: string): string {
   if (typeof sourceNarrative !== "string") return expandedNarrative;
   const markers = [...new Set(
-    sourceNarrative.match(/\\[\\[(?:ZAR_ISTEGI|SALDIRI_ISTEGI|INISIYATIF_ISTEGI):[^\\]\\r\\n]+\\]\\]/gu) ?? [],
+    sourceNarrative.match(/\[\[(?:ZAR_ISTEGI|SALDIRI_ISTEGI|INISIYATIF_ISTEGI):[^\]\r\n]+\]\]/gu) ?? [],
   )];
   let preserved = expandedNarrative.trim();
   for (const marker of markers) {
-    if (!preserved.includes(marker)) preserved += "\\n\\n" + marker;
+    if (!preserved.includes(marker)) preserved += "\n\n" + marker;
   }
   return preserved;
 }
