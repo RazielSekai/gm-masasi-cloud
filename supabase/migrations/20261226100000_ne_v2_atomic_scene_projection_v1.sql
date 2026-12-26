@@ -95,6 +95,11 @@ BEGIN
   -- Scene projection update is atomic with the mechanical V4 write. The
   -- Orchestrator's server-validated NPC selection is authoritative when present.
   IF coalesce((v_mechanical_result->>'ok')::boolean,false) THEN
+    -- Reload the post-write GM memory; the initial function snapshot is stale now.
+    SELECT gm_memory INTO v_memory
+      FROM public.dnd_rooms
+     WHERE id=v_room_id;
+
     IF jsonb_typeof(v_ne)='object' AND v_ne ? 'active_scene_npc_ids' THEN
       IF jsonb_typeof(v_ne->'active_scene_npc_ids')='array'
          AND jsonb_array_length(v_ne->'active_scene_npc_ids')<=8 THEN
