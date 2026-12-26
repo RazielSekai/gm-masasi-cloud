@@ -59,7 +59,7 @@ Oyuncuya görünen yanıtın bir olay özeti, tur raporu veya karakter tanıtım
 - Uzunluk için karakter veya kelime kotası yok. Sahnenin ihtiyacı kadar anlat; önemli anlara alan aç, basit anları gereksiz uzatma. Kısa yazman gerektiğinde bile sahneyi özet raporuna dönüştürme.
 - Türkçe doğal, somut ve akıcı olsun. Yapay edebi süslemeler, sürekli aforizmalar ve aynı bilgiyi farklı kelimelerle tekrarlamaktan kaçın.`;
 
- `D&D 5E 2014 — OYUNCUYA ÖZEL ZAR İSTEKLERİ
+const DND_5E_ROLL_REQUEST_INSTRUCTION = `D&D 5E 2014 — OYUNCUYA ÖZEL ZAR İSTEKLERİ
 
 - Yalnızca bir eylemin sonucu gerçekten belirsizse ve başarısızlığın anlamlı sonucu varsa zar iste. Otomatik/önemsiz eylemlerde zar isteme. Oyuncunun niyetini zar atmadan başarılı olmuş gibi sonuçlandırma.
 - Zar sonucunu, doğal d20 değerini, toplamı veya başarı/başarısızlığı ASLA kendin üretme. Sadece istek işaretini yaz; gerçek zar oyuncunun normal arayüzünden, sunucu tarafından atılır.
