@@ -41,6 +41,7 @@ AS $fn$
 DECLARE
   v_actor jsonb;
   v_character jsonb;
+  v_binding record;
   v_sheet jsonb;
   v_player public.dnd_players%ROWTYPE;
   v_profile gm_combat.npc_combat_profiles%ROWTYPE;
