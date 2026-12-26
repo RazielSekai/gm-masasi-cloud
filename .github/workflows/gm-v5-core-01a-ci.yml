@@ -56,6 +56,13 @@ jobs:
       - name: JCS root and owner digest contract tests
         run: node --experimental-strip-types --test tests/gm-v5-core-01a/canonical-digest.test.mjs
 
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Runtime signer and owner verifier candidate tests (Deno 2 CI only)
+        run: deno test supabase/functions/_shared/gm-v5-attestation.test.ts
+
       - name: Create isolated Supabase-compatible roles and independent acceptance databases
         run: |
           psql -v ON_ERROR_STOP=1 -X <<'SQL'
