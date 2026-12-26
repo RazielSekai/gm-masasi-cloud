@@ -601,7 +601,7 @@ async function callGmNarrativeOrchestrator(
   request: AnyRecord,
 ): Promise<AnyRecord> {
   const response = await timedFetch(fetchImpl,
-    supabaseUrl.replace(/\\/+$/, "") + "/functions/v1/gm-orchestrator", {
+    supabaseUrl.replace(/\/+$/, "") + "/functions/v1/gm-orchestrator", {
       method: "POST",
       headers: {
         apikey: apiKey,
