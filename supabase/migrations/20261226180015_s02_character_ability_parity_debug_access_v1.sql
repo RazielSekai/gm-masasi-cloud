@@ -1,11 +1,21 @@
 -- Expose the read-only ability parity diagnostic to the currently bound S-02 player only.
 -- Preserve the existing diagnostic implementation as a private helper.
+-- Idempotently handle deployments where the private helper already exists.
 
-ALTER FUNCTION public.dnd_debug_character_ability_parity(text, text, uuid, jsonb)
-  SET SCHEMA gm_private;
-
-ALTER FUNCTION gm_private.dnd_debug_character_ability_parity(text, text, uuid, jsonb)
-  RENAME TO dnd_debug_character_ability_parity_internal_v1;
+DO $migration$
+BEGIN
+  IF to_regprocedure('gm_private.dnd_debug_character_ability_parity_internal_v1(text,text,uuid,jsonb)') IS NULL THEN
+    IF to_regprocedure('gm_private.dnd_debug_character_ability_parity(text,text,uuid,jsonb)') IS NOT NULL THEN
+      EXECUTE 'ALTER FUNCTION gm_private.dnd_debug_character_ability_parity(text,text,uuid,jsonb) RENAME TO dnd_debug_character_ability_parity_internal_v1';
+    ELSIF to_regprocedure('public.dnd_debug_character_ability_parity(text,text,uuid,jsonb)') IS NOT NULL THEN
+      EXECUTE 'ALTER FUNCTION public.dnd_debug_character_ability_parity(text,text,uuid,jsonb) SET SCHEMA gm_private';
+      EXECUTE 'ALTER FUNCTION gm_private.dnd_debug_character_ability_parity(text,text,uuid,jsonb) RENAME TO dnd_debug_character_ability_parity_internal_v1';
+    ELSE
+      RAISE EXCEPTION 'Existing character ability parity diagnostic implementation was not found.';
+    END IF;
+  END IF;
+END;
+$migration$;
 
 REVOKE ALL ON FUNCTION gm_private.dnd_debug_character_ability_parity_internal_v1(text, text, uuid, jsonb)
   FROM PUBLIC, anon, authenticated;
