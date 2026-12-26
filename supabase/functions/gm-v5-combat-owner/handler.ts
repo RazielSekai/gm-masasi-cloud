@@ -358,8 +358,12 @@ function buildInitiativePreview(
     results:normalized,
     order_preview:orderPreview,
     tie_groups:tieGroups,
+    // CORE-01A contains player actors only. Per the 2014 initiative tie
+    // rule, tied player characters decide their relative order themselves.
+    // GM-controlled creatures are not in this roster yet and will use a
+    // separate GM-resolution path when NPC encounter selection is implemented.
     resolution_status:tieGroups.length
-      ? "gm_tie_break_required"
+      ? "players_choose_order"
       : "ready_for_gm_confirmation",
   };
 }
