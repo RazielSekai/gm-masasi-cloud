@@ -1,0 +1,39 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const html = await readFile(new URL("../../s02/GM_Masasi_A16_35_1_S02.html", import.meta.url), "utf8");
+const overlay = await readFile(new URL("../../s02/v5-encounter.js", import.meta.url), "utf8");
+
+test("Canonical A16.35.1 interface loads the V5 encounter control", () => {
+  assert.equal((html.match(/src="\.\/v5-encounter\.js"/g) || []).length, 1);
+  assert.ok(html.indexOf('src="./v5-encounter.js"') < html.toLowerCase().lastIndexOf("</body>"));
+});
+
+test("V5 encounter control is embedded after the existing GM identity panel", () => {
+  assert.match(overlay, /getElementById\("gmIdentityPanel"\)/);
+  assert.match(overlay, /insertAdjacentElement\("afterend", panel\)/);
+  assert.match(overlay, /gm_masasi_session_v1/);
+  assert.match(overlay, /session\.gmKey/);
+  assert.match(overlay, /gm_masasi_config_v1/);
+});
+
+test("UI sends server-derived GM encounter command and never calls V4 write RPC", () => {
+  assert.match(overlay, /GM_GAME_COMMAND_V1/);
+  assert.match(overlay, /command_type:\s*"encounter\.create"/);
+  assert.match(overlay, /expected_revisions:\s*\{\s*combat:\s*null\s*\}/);
+  assert.match(overlay, /payload:\s*\{\s*npc_ids:\s*\[\]\s*\}/);
+  assert.match(overlay, /functions\/v1\/gm-v5-runtime/);
+  assert.doesNotMatch(overlay, /dnd_apply_gm_update_v4/);
+  assert.doesNotMatch(overlay, /SUPABASE_SERVICE_ROLE_KEY/);
+});
+
+test("UI persists the same operation and idempotency key while the result is pending", () => {
+  assert.match(overlay, /gm_masasi_v5_pending_encounter_v1:/);
+  assert.match(overlay, /idempotency_key:\s*"encounter:"/);
+  assert.match(overlay, /Aynı karşılaşma işlemini sürdür/);
+});
+
+test("UI makes its incomplete NPC and initiative scope explicit", () => {
+  assert.match(overlay, /NPC seçimi, inisiyatif ve tur yönetimi henüz bu aşamaya dahil değildir/);
+});
