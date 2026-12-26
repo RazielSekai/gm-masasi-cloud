@@ -246,8 +246,7 @@ BEGIN
     RAISE EXCEPTION 'V5_COMBATANT_STATE_READ_INPUT_INVALID';
   END IF;
   SELECT * INTO v_encounter FROM gm_combat.encounters
-   WHERE room_id=p_room_id AND encounter_id=p_encounter_id
-   FOR SHARE;
+   WHERE room_id=p_room_id AND encounter_id=p_encounter_id;
   IF NOT FOUND OR v_encounter.created_by IS DISTINCT FROM p_gm_user_id
      OR v_encounter.status NOT IN ('active','paused') THEN
     RETURN jsonb_build_object('status','not_found');
