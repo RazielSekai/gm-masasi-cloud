@@ -1014,7 +1014,7 @@ export async function applyGmUpdateV4(args, options) {
 export const V4_SUBMIT_TOOL = {
   type: "function",
   name: "submit_gm_update_v4",
-  description: "Bu tur için GM_UPDATE_V4 yazma önerisini sunucuya teslim eder. Anlatı, hafıza farkları, Günlük/Külliyat kayıtları ile doğrulanmış envanter ve para işlemlerini gönder. Eşya/para yalnızca ENVANTER OLAY BATCH'i ve oyuncu hamleleriyle doğrulanıyorsa değiştir. Sunucu işlem kimliklerini, tur/revizyon ve batch makbuzlarını doğrular. HP/XP/hasar, savaş, büyü, harita ve motor olaylarını değiştirme. Her turda yalnızca bir kez çağır.",
+  description: "Bu tur için GM_UPDATE_V4 yazma önerisini sunucuya teslim eder. Anlatı, hafıza farkları, Günlük/Külliyat kayıtları ile doğrulanmış envanter ve para işlemlerini gönder. NPC bir eşyayı gerçekten teslim ettiyse aynı çağrıda inventory_ops.add zorunludur; teslim gerçekleşti diye anlatıp envanteri boş bırakma. Her turda journal_updates, inventory_ops ve currency_ops dizilerini açıkça gönder; değişiklik yoksa boş dizi kullan. Eşya/para yalnızca ENVANTER OLAY BATCH'i ve oyuncu hamleleriyle doğrulanıyorsa değiştir. Sunucu işlem kimliklerini, tur/revizyon ve batch makbuzlarını doğrular. HP/XP/hasar, savaş, büyü, harita ve motor olaylarını değiştirme. Her turda yalnızca bir kez çağır.",
   parameters: {
     type: "object",
     properties: {
@@ -1085,7 +1085,7 @@ export const V4_SUBMIT_TOOL = {
         },
       },
     },
-    required: ["narrative", "memory_patch"],
+    required: ["narrative", "memory_patch", "journal_updates", "inventory_ops", "currency_ops"],
     additionalProperties: false,
   },
 };
