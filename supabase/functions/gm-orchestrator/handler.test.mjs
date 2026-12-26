@@ -1070,7 +1070,7 @@ test("V5 signed narrative bridge replays an applied V4/NE receipt before Gateway
       dnd_get_gm_update_v4_receipt_status_v1: {
         found: true,
         replayable: true,
-        request_id: bridge.requestId,
+        request_id: bridge.operationId,
         narrative: storedNarrative,
         mechanical_status: "replayed",
         narrative_status: "applied",
@@ -1091,11 +1091,14 @@ test("V5 signed narrative bridge replays an applied V4/NE receipt before Gateway
   assert.equal(body.write_result.mechanical_status, "replayed");
   assert.equal(body.write_result.narrative_status, "applied");
   assert.equal(body.write_result.replayed, true);
+  assert.notEqual(bridge.requestId, bridge.operationId, "The test must prove the two identifiers are independently distinct.");
+  assert.equal(body.request_id, bridge.requestId, "The API request id remains available for request tracing.");
+  assert.equal(body.write_result.request_id, bridge.operationId, "The committed V4/NE receipt is keyed by the end-to-end operation id.");
   assert.equal(calls.some(call => call.url.includes("/functions/v1/gm-context")), false);
   assert.equal(calls.some(call => call.url.includes("generativelanguage.googleapis.com")), false);
   const receiptLookup = calls.find(call => call.url.endsWith("/rpc/dnd_get_gm_update_v4_receipt_status_v1"));
   assert.ok(receiptLookup);
-  assert.equal(JSON.parse(receiptLookup.init.body).p_request_id, bridge.requestId);
+  assert.equal(JSON.parse(receiptLookup.init.body).p_request_id, bridge.operationId);
   assert.equal(JSON.stringify(body).includes("server-only-gm-key-for-test"), false);
 });
 
