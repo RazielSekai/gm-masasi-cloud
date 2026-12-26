@@ -220,6 +220,148 @@ function scopeDigestInput(request: OwnerRequest): Record<string, unknown> {
   };
 }
 
+function buildInitiativePreview(
+  encounterResult: AnyRecord,
+  initiativeValue: unknown,
+): AnyRecord {
+  if (!isRecord(initiativeValue)) {
+    return { status:"unavailable",reason:"S02_RECEIPT_RESULT_INVALID" };
+  }
+  const initiative = initiativeValue;
+  if (initiative.status !== "ready" && initiative.status !== "pending") return initiative;
+
+  const encounter = isRecord(encounterResult.encounter) ? encounterResult.encounter : null;
+  const rosterSnapshot = encounter && isRecord(encounter.roster_snapshot)
+    ? encounter.roster_snapshot
+    : null;
+  const players = rosterSnapshot && Array.isArray(rosterSnapshot.players)
+    ? rosterSnapshot.players.filter(isRecord)
+    : [];
+  const rosterIds = players
+    .map((player) => typeof player.actor_id === "string" ? player.actor_id : "")
+    .filter(Boolean);
+  const expectedIds = Array.isArray(initiative.expected_member_ids)
+    ? initiative.expected_member_ids.filter((id): id is string => typeof id === "string")
+    : [];
+  const unique = (values: string[]) => new Set(values).size === values.length;
+  const sameSet = (left: string[], right: string[]) =>
+    left.length === right.length && left.every((id) => right.includes(id));
+
+  if (!unique(rosterIds) || !unique(expectedIds) || !sameSet(rosterIds,expectedIds)) {
+    return {
+      ...initiative,
+      status:"rejected",
+      error_code:"INITIATIVE_MARKER_ROSTER_MISMATCH",
+      resolution_status:"blocked",
+    };
+  }
+
+  const rows = Array.isArray(initiative.results) ? initiative.results.filter(isRecord) : [];
+  const seen = new Set<string>();
+  const normalized: Array<{
+    member_id:string;
+    display_name:string;
+    initiative_total:number;
+    dex_score:number;
+    natural:number;
+    dex_modifier:number;
+    receipt_id:string;
+  }> = [];
+  for (const row of rows) {
+    const memberId = typeof row.member_id === "string" ? row.member_id : "";
+    const total = Number(row.initiative_total);
+    const dexScore = Number(row.dex_score);
+    const natural = Number(row.natural);
+    const dexModifier = Number(row.dex_modifier);
+    const player = players.find((candidate) => candidate.actor_id === memberId);
+    if (!player || seen.has(memberId) ||
+        !Number.isInteger(total) || total < -20 || total > 50 ||
+        !Number.isInteger(dexScore) || dexScore < 3 || dexScore > 20 ||
+        !Number.isInteger(natural) || natural < 1 || natural > 20 ||
+        !Number.isInteger(dexModifier) || dexModifier < -5 || dexModifier > 5 ||
+        typeof row.receipt_id !== "string" || !UUID_RE.test(row.receipt_id)) {
+      return {
+        ...initiative,
+        status:"rejected",
+        error_code:"INITIATIVE_RECEIPT_FIELDS_INVALID",
+        resolution_status:"blocked",
+      };
+    }
+    seen.add(memberId);
+    normalized.push({
+      member_id:memberId,
+      display_name:String(player.display_name || player.name || "Oyuncu"),
+      initiative_total:total,
+      dex_score:dexScore,
+      natural,
+      dex_modifier:dexModifier,
+      receipt_id:row.receipt_id,
+    });
+  }
+
+  if (initiative.status === "pending") {
+    return {
+      ...initiative,
+      results:normalized,
+      resolution_status:"waiting_for_s02_receipts",
+    };
+  }
+
+  if (normalized.length !== rosterIds.length || seen.size !== expectedIds.length) {
+    return {
+      ...initiative,
+      status:"rejected",
+      error_code:"INITIATIVE_READY_RECEIPT_SET_INCOMPLETE",
+      resolution_status:"blocked",
+    };
+  }
+
+  // D&D 5e initiative: higher total first, then higher Dexterity score.
+  // Equal totals and equal Dexterity remain unresolved for the GM; do not
+  // invent a deterministic tie-break or silently use marker/player ordering.
+  normalized.sort((a,b) =>
+    b.initiative_total-a.initiative_total ||
+    b.dex_score-a.dex_score ||
+    a.member_id.localeCompare(b.member_id)
+  );
+  const groups = new Map<string, typeof normalized>();
+  for (const row of normalized) {
+    const key = row.initiative_total + ":" + row.dex_score;
+    const group = groups.get(key) ?? [];
+    group.push(row);
+    groups.set(key,group);
+  }
+  const tieGroups = [...groups.entries()]
+    .filter(([,group]) => group.length > 1)
+    .map(([key,group],index) => ({
+      tie_group_id:index+1,
+      initiative_total:group[0].initiative_total,
+      dex_score:group[0].dex_score,
+      member_ids:group.map((row) => row.member_id),
+      display_names:group.map((row) => row.display_name),
+    }));
+
+  let rank = 0;
+  let previousKey = "";
+  const orderPreview = normalized.map((row,index) => {
+    const key = row.initiative_total + ":" + row.dex_score;
+    if (index === 0 || key !== previousKey) rank = index + 1;
+    previousKey = key;
+    const tieGroup = tieGroups.find((group) => group.member_ids.includes(row.member_id));
+    return { ...row, rank, tie_group_id:tieGroup?.tie_group_id ?? null };
+  });
+
+  return {
+    ...initiative,
+    results:normalized,
+    order_preview:orderPreview,
+    tie_groups:tieGroups,
+    resolution_status:tieGroups.length
+      ? "gm_tie_break_required"
+      : "ready_for_gm_confirmation",
+  };
+}
+
 export function createHandler(deps: Dependencies = {}) {
   const env = deps.env ?? ((name: string) => Deno.env.get(name));
   const fetchImpl = deps.fetch ?? fetch;
@@ -339,9 +481,7 @@ export function createHandler(deps: Dependencies = {}) {
             "s02_get_gm_initiative_receipts_v1",
             { p_room_id: request.room_id },
           );
-          result.initiative_status = isRecord(initiative)
-            ? initiative
-            : { status: "unavailable", reason: "S02_RECEIPT_RESULT_INVALID" };
+          result.initiative_status = buildInitiativePreview(result,initiative);
         } catch (error) {
           const message = error instanceof Error ? error.message : "";
           if (message === "OWNER_DATABASE_404") {
