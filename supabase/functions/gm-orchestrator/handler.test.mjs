@@ -1614,11 +1614,12 @@ test("uncertain search attempts cannot be persisted until a verified player's In
 
   assert.equal(response.status, 200);
   assert.equal(body.ok, true);
-  assert.equal(body.text, expandedWithoutMarker + "\n\n" + rollMarker + "\n\n" + withRollArgs.scene_bridge.player_hook);
+  assert.equal(body.text, expandedWithoutMarker + "\n\n" + rollMarker + "\n\n" + searchHook);
   const interactions = calls.filter(x => x.url.includes("/v1beta/interactions"));
   assert.equal(interactions.length, 4);
   const retryInput = JSON.stringify(JSON.parse(interactions[1].init.body).input);
-  assert.match(retryInput, /dnd_action_resolution_marker_mismatch/);
+  assert.match(retryInput, /persuasion/i);
+  assert.match(retryInput, /ZORUNLU YAPISAL SAHNE KÖPRÜSÜ/);
   assert.match(retryInput, /ability_check/);
   assert.match(retryInput, /investigation/);
   assert.match(retryInput, /marker/);
