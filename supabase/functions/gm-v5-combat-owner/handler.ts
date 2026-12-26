@@ -388,10 +388,9 @@ function buildInitiativePreview(
     results:normalized,
     order_preview:orderPreview,
     tie_groups:tieGroups,
-    // CORE-01A contains player actors only. Per the 2014 initiative tie
-    // rule, tied player characters decide their relative order themselves.
-    // GM-controlled creatures are not in this roster yet and will use a
-    // separate GM-resolution path when NPC encounter selection is implemented.
+    // Player-vs-player initiative ties are resolved by player agreement.
+    // GM-controlled NPCs have a separate GM initiative state and cannot be
+    // satisfied by player S-02 receipts. The combined order remains blocked.
     npc_initiative_status:npcInitiativeStatus,
     player_resolution_status:tieGroups.length
       ? "players_choose_order"
