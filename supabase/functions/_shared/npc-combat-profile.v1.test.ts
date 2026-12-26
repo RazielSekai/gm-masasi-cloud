@@ -116,7 +116,7 @@ Deno.test("Unapproved, retired, cross-room and digest-mutated profiles cannot ge
   if(crossRoom.ok) throw new Error("Cross-room NPC stat profile was accepted.");
 
   const mutated=structuredClone(approved);
-  mutated.statBlock.abilityScores.dex=18;
+  (mutated.statBlock.abilityScores as Record<string,unknown>).dex=18;
   const mutatedResult=await buildNpcInitiativePlanV1(mutated,{encounterId:ENCOUNTER_ID,roomId:ROOM_ID,revision:1});
   if(mutatedResult.ok) throw new Error("Stat-block mutation kept the old approved digest.");
 });
