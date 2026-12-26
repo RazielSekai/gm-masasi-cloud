@@ -190,7 +190,7 @@ BEGIN
   FOR v_item IN SELECT value FROM jsonb_array_elements(p_order)
   LOOP
     IF jsonb_typeof(v_item) IS DISTINCT FROM 'object'
-       OR jsonb_object_length(v_item)<>8
+       OR (SELECT count(*) FROM jsonb_object_keys(v_item))<>8
        OR NOT (v_item ?& ARRAY[
          'actor_id','actor_type','display_name','natural',
          'dex_score','dex_modifier','initiative_total','receipt_id'
