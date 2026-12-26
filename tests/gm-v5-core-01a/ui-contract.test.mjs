@@ -26,6 +26,14 @@ test("V5 overlay shares the existing Supabase Auth client", () => {
   assert.doesNotMatch(overlay, /authStorageKey/);
 });
 
+test("GM panel can query and render the server-side active encounter", () => {
+  assert.match(overlay, /query_active_encounter/);
+  assert.match(overlay, /Aktif karşılaşmayı yenile/);
+  assert.match(overlay, /data-v5-encounter-title/);
+  assert.match(overlay, /data-v5-encounter-roster/);
+  assert.match(overlay, /renderEncounter\(/);
+});
+
 test("UI sends server-derived GM encounter command and never calls V4 write RPC", () => {
   assert.match(overlay, /GM_GAME_COMMAND_V1/);
   assert.match(overlay, /command_type:\s*"encounter\.create"/);
