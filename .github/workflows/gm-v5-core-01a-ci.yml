@@ -49,37 +49,31 @@ jobs:
       - name: Install PostgreSQL client
         run: sudo apt-get update && sudo apt-get install --no-install-recommends -y postgresql-client
 
-      - name: Create isolated Supabase-compatible roles
+      - name: Create isolated Supabase-compatible roles and independent acceptance databases
         run: |
           psql -v ON_ERROR_STOP=1 -X <<'SQL'
           DO $roles$ BEGIN CREATE ROLE anon NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $roles$;
           DO $roles$ BEGIN CREATE ROLE authenticated NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $roles$;
           DO $roles$ BEGIN CREATE ROLE service_role NOLOGIN BYPASSRLS; EXCEPTION WHEN duplicate_object THEN NULL; END $roles$;
           SQL
+          createdb -O postgres gm_v4_npc_acceptance
+          createdb -O postgres gm_v4_inventory_acceptance
 
-      - name: Install the frozen V4 baseline fixture from the agreed source SHA
+      - name: Install a fresh frozen V4 fixture for each independent acceptance suite
         run: |
-          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/gm_masasi_schema.sql
-          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/08_3_P0.sql
-          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/08_4_level_progression.sql
-          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/08_4_2_warlock_lock.sql
-          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/A16_inventory_v3.sql
-          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/gm_update_v4_core.sql
-          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261224011000_npc_personality_write_guard_v1.sql
-          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/A16_32_narrative_wrapper.sql
-          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261222200000_gm_context_readonly_v1.sql
-          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261224010000_npc_personality_context_v1.sql
-          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/A16_34_7_memory_shadow.sql
-          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261225110000_gm_narrative_inventory_batch_isolation_v1.sql
+          for db in gm_v5_core_01a gm_v4_npc_acceptance gm_v4_inventory_acceptance; do
+            echo "Installing isolated fixture in $db"
+            PGDATABASE="$db" bash tests/gm-v5-core-01a/install-v4-fixture.sh
+          done
 
-      - name: Seed synthetic room and characters only
-        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/fixture_seed.sql
+      - name: Prove the V4 core baseline before V5 in its own disposable database
+        run: PGDATABASE=gm_v5_core_01a psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/acceptance.sql
 
-      - name: Prove existing V4 baseline before V5 migration
-        run: |
-          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/acceptance.sql
-          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/npc_personality_acceptance.sql
-          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/narrative_inventory_batch_isolation_acceptance.sql
+      - name: Prove NPC personality against an independent pristine V4 fixture
+        run: PGDATABASE=gm_v4_npc_acceptance psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/npc_personality_acceptance.sql
+
+      - name: Prove inventory batch isolation against an independent pristine V4 fixture
+        run: PGDATABASE=gm_v4_inventory_acceptance psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/narrative_inventory_batch_isolation_acceptance.sql
 
       - name: Apply additive CORE-01A migration to disposable PostgreSQL 17 only
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226010000_v5_core_01a_encounter_shell.sql
