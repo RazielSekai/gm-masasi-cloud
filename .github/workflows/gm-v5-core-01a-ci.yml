@@ -15,7 +15,9 @@ on:
       - 'supabase/functions/_shared/npc-combat-profile.v1.test.ts'
       - 'supabase/functions/_shared/NPC_COMBAT_PROFILE_V1.schema.json'
       - 'GM_MASASI_A16_16_ORTAK_SAVASCI_MOTORU/src/combatant-engine.v1.js'
+      - 'GM_MASASI_A16_16_ORTAK_SAVASCI_MOTORU/GM_SAVAS_MOTORU_0/**'
       - 'GM_MASASI_A16_16_ORTAK_SAVASCI_MOTORU/schemas/combatant.v1.schema.json'
+      - 'GM_MASASI_A16_16_ORTAK_SAVASCI_MOTORU/GM_SAVAS_MOTORU_0/**'
       - 'supabase/functions/gm-v5-runtime/**'
       - 'supabase/functions/gm-v5-combat-owner/**'
       - 'supabase/functions/gm-orchestrator/**'
@@ -118,6 +120,9 @@ jobs:
 
       - name: Verify Edge-bundled A16.16 combatant engine matches canonical source
         run: cmp supabase/functions/_shared/combatant-engine.v1.js GM_MASASI_A16_16_ORTAK_SAVASCI_MOTORU/src/combatant-engine.v1.js
+
+      - name: Standalone GM Combat Engine 0 prototype regression tests (not the V5 owner)
+        run: node --test GM_MASASI_A16_16_ORTAK_SAVASCI_MOTORU/GM_SAVAS_MOTORU_0/combat.test.js
 
       - name: Validate GM-approved NPC combat profile and initiative plan
         run: deno test --allow-read=supabase/functions/_shared/NPC_COMBAT_PROFILE_V1.schema.json,GM_MASASI_A16_16_ORTAK_SAVASCI_MOTORU/schemas/combatant.v1.schema.json supabase/functions/_shared/npc-combat-profile.v1.test.ts
