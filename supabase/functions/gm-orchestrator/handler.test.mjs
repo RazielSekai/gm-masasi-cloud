@@ -1605,7 +1605,11 @@ test("a doubtful NPC's social bargain cannot be persisted without a verified Per
   };
   const rollNarrative = scene + "\n\nRaziel'in güvencesi için Charisma (Persuasion) kontrolü gerekiyor. DC 13.\n" +
     `[[ZAR_ISTEGI:${userId}:cha:13:kontrol:persuasion]]`;
-  const withRollArgs = { ...noRollArgs, narrative: rollNarrative };
+  const prematureWeaponAdd = {
+    player_id: userId, action: "add", item_id: "phb:rapier", name: "Rapier", quantity: 1,
+  };
+  const withRollArgs = { ...noRollArgs, narrative: rollNarrative, inventory_ops: [prematureWeaponAdd] };
+  const checkOnlyArgs = { ...withRollArgs, inventory_ops: [] };
   const { handler, calls } = setup({
     env: { GM_V4_WRITE_ENABLED: "true", SUPABASE_SERVICE_ROLE_KEY: "TEST_SERVICE_ROLE" },
     rpcReplies,
@@ -1625,6 +1629,13 @@ test("a doubtful NPC's social bargain cannot be persisted without a verified Per
         }],
       },
       {
+        status: "requires_action",
+        steps: [{
+          type: "function_call", id: "call-social-check-only", name: "submit_gm_update_v4",
+          arguments: checkOnlyArgs, status: "waiting",
+        }],
+      },
+      {
         status: "completed",
         steps: [{ type: "model_output", content: [{ type: "text", text: "İkna kontrolü bekleniyor." }] }],
       },
@@ -1641,11 +1652,15 @@ test("a doubtful NPC's social bargain cannot be persisted without a verified Per
   assert.equal(body.ok, true);
   assert.equal(body.text, rollNarrative);
   const interactions = calls.filter(x => x.url.includes("/v1beta/interactions"));
-  assert.equal(interactions.length, 3);
+  assert.equal(interactions.length, 4);
   const retryInput = JSON.stringify(JSON.parse(interactions[1].init.body).input);
   assert.match(retryInput, /dnd_action_check_request_missing/);
   assert.match(retryInput, /Charisma \(Persuasion\/Deception\/Intimidation\)/);
+  const inventoryRetryInput = JSON.stringify(JSON.parse(interactions[2].init.body).input);
+  assert.match(inventoryRetryInput, /dnd_pending_check_inventory_add_blocked/);
   const applyCalls = calls.filter(x => x.url.includes("/rpc/dnd_apply_gm_update_v4"));
   assert.equal(applyCalls.length, 1, "the unrolled social attempt must not be committed");
-  assert.equal(JSON.parse(applyCalls[0].init.body).p_update.narrative, rollNarrative);
+  const persistedUpdate = JSON.parse(applyCalls[0].init.body).p_update;
+  assert.equal(persistedUpdate.narrative, rollNarrative);
+  assert.equal(persistedUpdate.inventory_ops.length, 0, "weapon delivery must wait for the persuasion result");
 });
