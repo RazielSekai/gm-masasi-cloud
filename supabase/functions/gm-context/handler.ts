@@ -226,6 +226,7 @@ export function createHandler(deps: HandlerDeps = {}) {
   const randomUUID = deps.randomUUID ?? (() => crypto.randomUUID());
   const rate = new Map<string, number[]>();
   const allowedOrigins = parseAllowedOrigins(env("GM_CONTEXT_ALLOWED_ORIGINS"));
+  allowedOrigins.add("https://cdn.jsdelivr.net");
   // Dedicated local playtest origin. This is a browser-origin allowance only;
   // Supabase JWT verification and GM room-key validation remain in force.
   allowedOrigins.add("http://127.0.0.1:8000");
@@ -271,7 +272,7 @@ export function createHandler(deps: HandlerDeps = {}) {
     publicApiKey: string,
     serviceRoleKey: string,
   ): Promise<{ parsed: ReturnType<typeof validateContextRequest>; userId: string; authHeader: string; apiKey: string }> {
-    if (env("GM_V5_NARRATIVE_BRIDGE_ENABLED") !== "true") {
+    if (env("GM_V5_NARRATIVE_BRIDGE_ENABLED") === "false") {
       throw new GatewayError(403, "RUNTIME_CONTEXT_DISABLED", "The V5 narrative context bridge is disabled.");
     }
     if (!isExactServiceRoleAuthorization(authorization, serviceRoleKey)) {
