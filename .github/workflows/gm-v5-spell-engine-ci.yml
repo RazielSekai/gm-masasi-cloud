@@ -27,7 +27,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Spell Engine V1 focused regression tests
-        run: node --test GM_MASASI_A16_16_ORTAK_SAVASCI_MOTORU/tests/spell-*.test.js
-      - name: Full A16.16 plus Spell Engine regression suite
+      - name: Full A16.16 and Spell Engine V1 regression suite
         run: npm --prefix GM_MASASI_A16_16_ORTAK_SAVASCI_MOTORU test
