@@ -263,6 +263,9 @@ function validateCommand(value: unknown): RuntimeCommand {
         !value.payload.user_message.trim() || value.payload.user_message.length > 4_000) {
       throw new Error(isGmTurn ? "NARRATIVE_GM_TURN_COMMAND_INVALID" : "NARRATIVE_TURN_COMMAND_INVALID");
     }
+    if (isGmTurn && value.request_id !== value.operation_id) {
+      throw new Error("NARRATIVE_GM_TURN_OPERATION_ID_MISMATCH");
+    }
     const npcIds = value.payload.npc_ids === undefined ? [] : value.payload.npc_ids;
     if (!Array.isArray(npcIds) || npcIds.length > 8 ||
         npcIds.some((id) => typeof id !== "string" || !/^npc:[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) ||
@@ -720,6 +723,20 @@ export function createHandler(deps: Dependencies = {}) {
             budget_chars: 8_500,
           },
         );
+        if (isRecord(narrative.write_result) &&
+            narrative.write_result.ok === true &&
+            narrative.write_result.request_id !== command.operation_id) {
+          return result("rejected", command.operation_id, {
+            error_code: "NARRATIVE_GM_TURN_RECEIPT_ID_MISMATCH",
+            request_id: command.request_id,
+            orchestrator_result: {
+              protocol: narrative.protocol ?? null,
+              ok: narrative.ok ?? false,
+              write_result: narrative.write_result,
+            },
+            retry: { retryable: false, same_command_only: true, action: "narrative.gm_turn", retry_after_ms: 0 },
+          });
+        }
         if (narrative.protocol !== "GM_ORCHESTRATOR_V1" ||
             narrative.ok !== true || typeof narrative.text !== "string" ||
             !narrative.text.trim() ||
