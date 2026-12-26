@@ -97,3 +97,76 @@ test("GM UI never fabricates missing NPC abilities and preserves unresolved ties
   assert.match(overlay, /awaiting_tiebreak/);
   assert.match(overlay, /Sıra kaydedilmedi/);
 });
+
+function sourceBlock(source, startMarker, endMarker, label) {
+  const start = source.indexOf(startMarker);
+  const end = source.indexOf(endMarker, start + startMarker.length);
+  assert.ok(start >= 0, `Missing ${label} start marker`);
+  assert.ok(end > start, `Missing ${label} end marker`);
+  return source.slice(start, end);
+}
+
+test("S-02 player chat stores one stable room/member-scoped operation for safe retries", () => {
+  const pending = sourceBlock(
+    html,
+    "function getV5NarrativePending(content,source='chat')",
+    "async function callV5NarrativeRuntime(pending)",
+    "V5 narrative pending operation"
+  );
+  assert.match(pending, /v5NarrativePendingStorageKey/);
+  assert.match(pending, /roomCode:String\(session\.code\)\.toUpperCase\(\)/);
+  assert.match(pending, /memberId:String\(session\.memberId\)/);
+  assert.match(pending, /requestId:crypto\.randomUUID\(\)/);
+  assert.match(pending, /operationId:crypto\.randomUUID\(\)/);
+  assert.match(pending, /pending\.content!==stableContent/);
+  assert.match(pending, /Önce bekleyen anlatı işlemini aynı metinle tamamlamalısın/);
+});
+
+test("S-02 player calls narrative Runtime with its own JWT and no GM or invite secret", () => {
+  const runtime = sourceBlock(
+    html,
+    "async function callV5NarrativeRuntime(pending)",
+    "async function submitV5NarrativeChat(content)",
+    "V5 narrative Runtime request"
+  );
+  assert.match(runtime, /supabase\.auth\.getSession\(\)/);
+  assert.match(runtime, /Authorization:'Bearer '\+auth\.data\.session\.access_token/);
+  assert.match(runtime, /action:'narrative\.turn'/);
+  assert.match(runtime, /request_id:pending\.requestId/);
+  assert.match(runtime, /operation_id:pending\.operationId/);
+  assert.match(runtime, /idempotency_key:\x60narrative:/);
+  assert.match(runtime, /room_auth:\{room_code:/);
+  assert.doesNotMatch(runtime, /gm_key|gmKey|inviteKey|SUPABASE_SERVICE_ROLE_KEY/i);
+});
+
+test("S-02 chat receipt commits before Runtime narrative and clears only after commit", () => {
+  const submit = sourceBlock(
+    html,
+    "async function submitV5NarrativeChat(content)",
+    "// Exact legacy dnd_* functions intentionally retained",
+    "V5 narrative chat submission"
+  );
+  const chatWrite = submit.indexOf("s02Call('s02_chat_v2'");
+  const chatSaved = submit.indexOf("pending.chatSaved=true");
+  const runtimeCall = submit.indexOf("callV5NarrativeRuntime(pending)");
+  const clearPending = submit.indexOf("clearV5NarrativePending()");
+  assert.ok(chatWrite >= 0 && chatSaved > chatWrite, "S-02 chat receipt must be saved first");
+  assert.ok(runtimeCall > chatSaved, "Runtime must receive the already-receipted chat");
+  assert.ok(clearPending > runtimeCall, "Pending operation must remain until Runtime commits");
+  assert.match(submit, /p_request_id:pending\.requestId/);
+  assert.match(submit, /p_content:pending\.content/);
+  assert.match(submit, /if\(!pending\.chatSaved\)/);
+});
+
+test("A16.35.1 chat composer uses V5 narrative submission and preserves pending retry on failure", () => {
+  const composer = sourceBlock(
+    html,
+    "async function submitChatMessage(e)",
+    "async function submitAction(e)",
+    "player chat composer"
+  );
+  assert.match(composer, /submitV5NarrativeChat\(content\)/);
+  assert.doesNotMatch(composer, /rpc\(['"]dnd_submit_chat['"]/);
+  assert.match(composer, /aynı işlem kimliğiyle devam edilecek/i);
+  assert.match(html, /Önce bekleyen anlatı işlemini aynı metinle/);
+});
