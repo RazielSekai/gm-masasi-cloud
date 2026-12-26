@@ -1561,10 +1561,7 @@ test("uncertain search attempts cannot be persisted until a verified player's In
   const rollMarker = "[[ZAR_ISTEGI:" + userId + ":int:13:kontrol:investigation]]";
   const noRollArgs = withSceneBridge({
     narrative: scene,
-    action_resolution: abilityCheckResolution({
-      actionSummary: "Nero kumaşı inceler ve kayıp kızın yönünü bulmaya çalışır",
-      ability: "int", skill: "investigation", dc: 13, marker: "",
-    }),
+    action_resolution: noRollResolution("Nero çalılıkların arasındaki kumaş parçasını inceler; henüz hangi yöne gidildiğini belirleyemez."),
     memory_patch: { set: {}, upsert: {}, remove: {} },
     journal_updates: [],
     inventory_ops: [],
@@ -1622,7 +1619,9 @@ test("uncertain search attempts cannot be persisted until a verified player's In
   assert.equal(interactions.length, 4);
   const retryInput = JSON.stringify(JSON.parse(interactions[1].init.body).input);
   assert.match(retryInput, /dnd_action_resolution_marker_mismatch/);
-  assert.match(retryInput, /dnd_action_resolution_marker_mismatch/);
+  assert.match(retryInput, /ability_check/);
+  assert.match(retryInput, /investigation/);
+  assert.match(retryInput, /marker/);
   const repairInstruction = JSON.parse(interactions[2].init.body).system_instruction;
   assert.match(repairInstruction, /KRİTİK MEKANİK VE SAHNE KÖPRÜSÜ KORUMASI/);
   const applyCalls = calls.filter(x => x.url.includes("/rpc/dnd_apply_gm_update_v4"));
