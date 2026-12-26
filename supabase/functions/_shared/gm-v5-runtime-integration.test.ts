@@ -1828,6 +1828,12 @@ Deno.test("actual Runtime + Orchestrator + Gemini + V4/NE narrative integration 
       !v4Write || (v4Write.args.p_update as Record<string, unknown>).request_id !== operationId) {
     throw new Error("V4 receipt lookup, shadow and apply did not share the same operation id");
   }
+  const appliedUpdate = v4Write.args.p_update as Record<string, unknown>;
+  const persistedNe = appliedUpdate.ne as Record<string, unknown>;
+  const persistedHooks = persistedNe.active_hooks as string[];
+  if (!Array.isArray(persistedHooks) || !persistedHooks.includes(v4Submission.scene_bridge.active_hook as string)) {
+    throw new Error("Scene bridge continuity hook was not persisted into the NE V2 context");
+  }
 
   const contextCall = rpcCalls.find((call) => call.name === "s02_get_runtime_room_context_v1");
   if (!contextCall || contextCall.authorization !== "Bearer " + serviceRoleToken ||
