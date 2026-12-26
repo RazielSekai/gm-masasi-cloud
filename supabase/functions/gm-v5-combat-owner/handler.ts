@@ -828,24 +828,39 @@ async function resolveInitiativeOperation(
       // S-02 remains the owner of dice, permits and receipts. Combat only reads
       // its current verified initiative projection; it never trusts browser storage.
       if (envelope.action === "query_encounter" && result.status === "found") {
-        try {
-          const initiative = await rpc(
-            fetchImpl,
-            supabaseUrl,
-            serviceKey,
-            "s02_get_gm_initiative_receipts_v1",
-            { p_room_id: request.room_id },
-          );
-          result.initiative_status = buildInitiativePreview(result,initiative);
-        } catch (error) {
-          const message = error instanceof Error ? error.message : "";
-          if (message === "OWNER_DATABASE_404") {
-            result.initiative_status = {
-              status: "unavailable",
-              reason: "S02_RECEIPT_API_NOT_INSTALLED",
-            };
-          } else {
-            throw error;
+        const encounter = isRecord(result.encounter) ? result.encounter : null;
+        const initiativeState = encounter && isRecord(encounter.initiative_state)
+          ? encounter.initiative_state
+          : null;
+        if (encounter?.status === "active" && initiativeState) {
+          result.initiative_status = {
+            status: "ready",
+            resolution_status: "active",
+            player_resolution_status: "active",
+            npc_initiative_status: { status: "committed" },
+            order_preview: Array.isArray(initiativeState.order) ? initiativeState.order : [],
+            initiative_state: initiativeState,
+          };
+        } else {
+          try {
+            const initiative = await rpc(
+              fetchImpl,
+              supabaseUrl,
+              serviceKey,
+              "s02_get_gm_initiative_receipts_v1",
+              { p_room_id: request.room_id },
+            );
+            result.initiative_status = buildInitiativePreview(result,initiative);
+          } catch (error) {
+            const message = error instanceof Error ? error.message : "";
+            if (message === "OWNER_DATABASE_404") {
+              result.initiative_status = {
+                status: "unavailable",
+                reason: "S02_RECEIPT_API_NOT_INSTALLED",
+              };
+            } else {
+              throw error;
+            }
           }
         }
       }
