@@ -97,8 +97,8 @@ test("her oyuncu eylemi tüm D&D 5e 2014 zar türleriyle sınıflandırılır", 
     "insight", "intimidation", "investigation", "medicine", "nature", "perception",
     "performance", "persuasion", "religion", "sleight_of_hand", "stealth", "survival",
   ]) assert.match(source, new RegExp(skill));
-  assert.match(source, /result_kind === "ability_check"/);
-  assert.match(source, /result_kind === "saving_throw"/);
+  assert.match(source, /kind === "ability_check"/);
+  assert.match(source, /kind === "saving_throw"/);
   assert.match(source, /SALDIRI_ISTEGI/);
   assert.match(source, /INISIYATIF_ISTEGI/);
   assert.match(source, /no_roll/);
