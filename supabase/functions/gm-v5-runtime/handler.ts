@@ -226,7 +226,7 @@ function validateCommand(value: unknown): RuntimeCommand {
       value.action !== "resolve_initiative") {
     throw new Error("COMMAND_ACTION_INVALID");
   }
-  const action = (value.action ?? "execute") as "execute" | "query_operation" | "query_active_encounter";
+  const action = (value.action ?? "execute") as RuntimeCommand["action"];
   if (typeof value.request_id !== "string" || !UUID_RE.test(value.request_id) ||
       typeof value.operation_id !== "string" || !UUID_RE.test(value.operation_id)) {
     throw new Error("COMMAND_ID_INVALID");
