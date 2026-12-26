@@ -781,7 +781,7 @@ async function resolveInitiativeOperation(
       status:committed.status==="committed"?"ready":committed.status,
       resolution_status:committed.status==="committed"?"active":"blocked",
       order_preview:order,
-      initiative_state:committed.initiative_state??committed.receipt?.initiative_state??null,
+      initiative_state:committedState,
     },
   };
 }
