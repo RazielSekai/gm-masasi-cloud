@@ -126,11 +126,19 @@ BEGIN
     RAISE EXCEPTION 'V5_ACTIVE_SCENE_NPC_EVENT_OUTBOX_MISMATCH: event=% outbox=%',v_event,v_outbox;
   END IF;
 
+  -- Changing the GM's current scene selection after encounter creation
+  -- must not retroactively mutate the persisted encounter roster.
+  UPDATE public.narrative_session_state
+     SET active_scene_npc_ids='["npc:town-guard"]'::jsonb,
+         updated_at=clock_timestamp()
+   WHERE room_id=v_room;
+
   v_read := public.gm_v5_get_active_encounter_v1(v_room,v_world,v_campaign);
   IF v_read->>'status' <> 'found'
      OR v_read->'encounter'->'roster_snapshot'->'npcs' <> v_roster->'npcs'
      OR v_read->'encounter'->>'source_memory_revision' <> '42'
-     OR v_read->'encounter'->>'source_npc_selection_updated_at' IS NULL THEN
+     OR v_read->'encounter'->>'source_npc_selection_updated_at'
+          IS DISTINCT FROM v_result->'receipt'->>'source_npc_selection_updated_at' THEN
     RAISE EXCEPTION 'V5_ACTIVE_ENCOUNTER_READ_DID_NOT_RETURN_NPC_SNAPSHOT: %',v_read;
   END IF;
 
