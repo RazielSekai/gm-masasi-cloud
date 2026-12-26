@@ -14,6 +14,8 @@ DECLARE
   v_approved_revision bigint;
   v_approved boolean;
   v_revoked_at timestamptz;
+  v_before_character jsonb;
+  v_currency_variant jsonb;
 BEGIN
   IF to_regprocedure('gm_s02.character_approval_signature(jsonb)') IS NULL THEN
     RAISE EXCEPTION 'S02_CHARACTER_APPROVAL_SIGNATURE_FUNCTION_MISSING';
