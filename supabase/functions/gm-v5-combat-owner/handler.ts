@@ -1,0 +1,332 @@
+import {
+  ownerRequestDigest,
+  parseJsonStrict,
+  type OwnerDigestInput,
+} from "../_shared/gm-v5-canonical.ts";
+import {
+  AttestationError,
+  verifyRuntimeAttestation,
+  type RuntimeAttestation,
+  type TrustedRuntimeKey,
+} from "../_shared/gm-v5-attestation.ts";
+
+type AnyRecord = Record<string, unknown>;
+type Fetcher = typeof fetch;
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const DIGEST_RE = /^sha256:[0-9a-f]{64}$/;
+const IDEM_RE = /^[A-Za-z0-9:._-]{8,180}$/;
+const MAX_BODY_BYTES = 48 * 1024;
+const AUDIENCE = "owner-api:combat";
+const CAPABILITIES = ["combat.encounter.create", "combat.encounter.query"];
+
+type OwnerRequest = OwnerDigestInput & {
+  request_id: string;
+  request_digest: string;
+};
+
+type OwnerEnvelope = {
+  action: "execute" | "query_result";
+  request: OwnerRequest;
+  attestation: RuntimeAttestation;
+};
+
+type Dependencies = {
+  env?: (name: string) => string | undefined;
+  fetch?: Fetcher;
+  now?: () => number;
+};
+
+function isRecord(value: unknown): value is AnyRecord {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function onlyKeys(value: AnyRecord, allowed: string[]): boolean {
+  return Object.keys(value).every((key) => allowed.includes(key));
+}
+
+function jsonResponse(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+    },
+  });
+}
+
+function errorResponse(status: number, code: string): Response {
+  return jsonResponse(status, {
+    protocol: "GM_OWNER_RESULT_V1",
+    status: "rejected",
+    error_code: code,
+    retry_policy: {
+      retryable: false,
+      same_command_only: true,
+      action: "do_not_retry",
+      retry_after_ms: null,
+    },
+  });
+}
+
+async function readBody(request: Request): Promise<unknown> {
+  if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
+    throw new Error("JSON_REQUIRED");
+  }
+  const text = await request.text();
+  if (new TextEncoder().encode(text).byteLength > MAX_BODY_BYTES) throw new Error("BODY_TOO_LARGE");
+  return parseJsonStrict(text);
+}
+
+function jwtRole(authorization: string | null): string | null {
+  if (!authorization || !/^Bearer\s+\S+$/i.test(authorization)) return null;
+  const token = authorization.replace(/^Bearer\s+/i, "").trim();
+  const parts = token.split(".");
+  if (parts.length !== 3) return null;
+  try {
+    const normalized = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const payload = JSON.parse(atob(normalized + "=".repeat((4 - normalized.length % 4) % 4)));
+    return typeof payload?.role === "string" ? payload.role : null;
+  } catch {
+    return null;
+  }
+}
+
+function validateOwnerRequest(value: unknown): OwnerRequest {
+  if (!isRecord(value)) throw new Error("OWNER_REQUEST_INVALID");
+  const allowed = [
+    "contract_version", "command_id", "operation_id", "request_id", "request_digest",
+    "source_engine", "target_engine", "command_type", "scope_type", "world_id",
+    "campaign_id", "room_id", "actor_id", "event_id", "consumer_id", "idempotency_key",
+    "expected_revision", "correlation_id", "causation_id", "payload", "authorization_context",
+  ];
+  if (!onlyKeys(value, allowed)) throw new Error("OWNER_REQUEST_FIELDS_INVALID");
+  if (value.contract_version !== "GM_OWNER_API_V1" ||
+      value.source_engine !== "runtime" ||
+      value.target_engine !== "combat" ||
+      value.command_type !== "combat.create_encounter" ||
+      value.scope_type !== "room") {
+    throw new Error("OWNER_REQUEST_CONTRACT_INVALID");
+  }
+  for (const field of ["command_id", "operation_id", "request_id", "world_id", "campaign_id", "room_id"] as const) {
+    if (typeof value[field] !== "string" || !UUID_RE.test(value[field] as string)) {
+      throw new Error("OWNER_REQUEST_UUID_INVALID");
+    }
+  }
+  if (typeof value.actor_id !== "string" || !value.actor_id.startsWith("gm:") ||
+      !UUID_RE.test(value.actor_id.slice(3))) {
+    throw new Error("OWNER_ACTOR_INVALID");
+  }
+  if (typeof value.idempotency_key !== "string" || !IDEM_RE.test(value.idempotency_key)) {
+    throw new Error("OWNER_IDEMPOTENCY_KEY_INVALID");
+  }
+  if (typeof value.request_digest !== "string" || !DIGEST_RE.test(value.request_digest)) {
+    throw new Error("OWNER_DIGEST_INVALID");
+  }
+  if (value.event_id !== null || value.consumer_id !== null ||
+      value.expected_revision !== null ||
+      (value.correlation_id !== null && value.correlation_id !== value.operation_id) ||
+      value.causation_id !== null) {
+    throw new Error("OWNER_CREATE_REVISION_OR_CAUSATION_INVALID");
+  }
+  if (!isRecord(value.payload) || !onlyKeys(value.payload, ["npc_ids"]) ||
+      !Array.isArray(value.payload.npc_ids) || value.payload.npc_ids.length !== 0) {
+    throw new Error("OWNER_NPC_SELECTION_NOT_READY");
+  }
+
+  const auth = value.authorization_context;
+  if (!isRecord(auth) || !onlyKeys(auth, [
+    "issuer", "subject", "capabilities", "policy_version", "scope_digest", "audience",
+  ])) throw new Error("OWNER_AUTH_CONTEXT_INVALID");
+  if (auth.issuer !== "gm-v5-runtime" ||
+      typeof auth.subject !== "string" ||
+      !auth.subject.startsWith("user:") ||
+      !UUID_RE.test(auth.subject.slice(5)) ||
+      auth.subject.slice(5) !== value.actor_id.slice(3) ||
+      auth.policy_version !== "core-01a-v1" ||
+      auth.audience !== AUDIENCE ||
+      typeof auth.scope_digest !== "string" || !DIGEST_RE.test(auth.scope_digest) ||
+      !Array.isArray(auth.capabilities) ||
+      JSON.stringify(auth.capabilities) !== JSON.stringify(CAPABILITIES)) {
+    throw new Error("OWNER_AUTH_CONTEXT_INVALID");
+  }
+
+  return value as unknown as OwnerRequest;
+}
+
+function validateEnvelope(value: unknown): OwnerEnvelope {
+  if (!isRecord(value) || !onlyKeys(value, ["action", "request", "attestation"])) {
+    throw new Error("OWNER_ENVELOPE_INVALID");
+  }
+  if (value.action !== "execute" && value.action !== "query_result") {
+    throw new Error("OWNER_ACTION_INVALID");
+  }
+  const ownerRequest = validateOwnerRequest(value.request);
+  if (!isRecord(value.attestation) || !isRecord(value.attestation.claims) ||
+      typeof value.attestation.key_id !== "string" ||
+      typeof value.attestation.scheme !== "string" ||
+      typeof value.attestation.signature !== "string") {
+    throw new Error("OWNER_ATTESTATION_INVALID");
+  }
+  return {
+    action: value.action,
+    request: ownerRequest,
+    attestation: value.attestation as unknown as RuntimeAttestation,
+  };
+}
+
+async function rpc(
+  fetchImpl: Fetcher,
+  url: string,
+  serviceKey: string,
+  name: string,
+  args: AnyRecord,
+): Promise<unknown> {
+  const response = await fetchImpl(url.replace(/\/+$/, "") + "/rest/v1/rpc/" + name, {
+    method: "POST",
+    headers: {
+      apikey: serviceKey,
+      Authorization: "Bearer " + serviceKey,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify(args),
+    cache: "no-store",
+  });
+  const body = await response.text();
+  if (!response.ok) throw new Error("OWNER_DATABASE_" + response.status);
+  try {
+    return body ? JSON.parse(body) : null;
+  } catch {
+    throw new Error("OWNER_DATABASE_INVALID_JSON");
+  }
+}
+
+function scopeDigestInput(request: OwnerRequest): Record<string, unknown> {
+  return {
+    scope_type: request.scope_type,
+    world_id: request.world_id,
+    campaign_id: request.campaign_id,
+    room_id: request.room_id,
+  };
+}
+
+export function createHandler(deps: Dependencies = {}) {
+  const env = deps.env ?? ((name: string) => Deno.env.get(name));
+  const fetchImpl = deps.fetch ?? fetch;
+  const now = deps.now ?? (() => Date.now());
+
+  return async function handle(httpRequest: Request): Promise<Response> {
+    if (httpRequest.method !== "POST") return errorResponse(405, "METHOD_NOT_ALLOWED");
+    if (jwtRole(httpRequest.headers.get("authorization")) !== "service_role") {
+      return errorResponse(401, "SERVICE_ROLE_REQUIRED");
+    }
+
+    const enabled = env("GM_V5_CORE_01A_ENABLED") === "true";
+    if (!enabled) return errorResponse(403, "V5_FEATURE_DISABLED");
+
+    const supabaseUrl = env("SUPABASE_URL") ?? "";
+    const serviceKey = env("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    if (!supabaseUrl || !serviceKey) return errorResponse(503, "OWNER_CONFIGURATION_MISSING");
+
+    try {
+      const raw = await readBody(httpRequest);
+      const envelope = validateEnvelope(raw);
+      const request = envelope.request;
+
+      const canonicalDigest = await ownerRequestDigest(request);
+      if (canonicalDigest !== request.request_digest) {
+        return errorResponse(403, "OWNER_REQUEST_DIGEST_MISMATCH");
+      }
+
+      const recomputedScopeDigest = await (async () => {
+        const { digestJcs } = await import("../_shared/gm-v5-canonical.ts");
+        return digestJcs(scopeDigestInput(request));
+      })();
+      if (recomputedScopeDigest !== request.authorization_context.scope_digest) {
+        return errorResponse(403, "OWNER_SCOPE_DIGEST_MISMATCH");
+      }
+
+      const keyData = await rpc(fetchImpl, supabaseUrl, serviceKey,
+        "get_runtime_verification_key_v1", { p_key_id: envelope.attestation.key_id });
+      if (!isRecord(keyData) || keyData.status === "not_found") {
+        return errorResponse(403, "ATTESTATION_KEY_UNKNOWN");
+      }
+      if (typeof keyData.key_id !== "string" || typeof keyData.algorithm !== "string" ||
+          !isRecord(keyData.public_jwk) || typeof keyData.status !== "string") {
+        return errorResponse(503, "ATTESTATION_KEY_REGISTRY_INVALID");
+      }
+
+      const requiredCapability = envelope.action === "execute"
+        ? "combat.encounter.create"
+        : "combat.encounter.query";
+      const verifiedClaims = await verifyRuntimeAttestation(
+        envelope.attestation,
+        [{
+          keyId: keyData.key_id,
+          algorithm: keyData.algorithm as "EdDSA" | "ES256",
+          status: keyData.status as "active" | "overlap" | "revoked" | "retired",
+          publicJwk: keyData.public_jwk as JsonWebKey,
+          notBeforeMs: typeof keyData.not_before_ms === "number" ? keyData.not_before_ms : null,
+          notAfterMs: typeof keyData.not_after_ms === "number" ? keyData.not_after_ms : null,
+        } satisfies TrustedRuntimeKey],
+        {
+          audience: AUDIENCE,
+          scopeDigest: request.authorization_context.scope_digest,
+          commandId: request.command_id,
+          operationId: request.operation_id,
+          requestDigest: request.request_digest,
+          actorId: request.actor_id,
+          commandType: request.command_type,
+          requiredCapability,
+        },
+        { nowMs: now() },
+      );
+
+      const auth = request.authorization_context;
+      if (verifiedClaims.iss !== auth.issuer ||
+          verifiedClaims.sub !== auth.subject ||
+          verifiedClaims.aud !== auth.audience ||
+          verifiedClaims.policy_version !== auth.policy_version ||
+          verifiedClaims.scope_digest !== auth.scope_digest ||
+          JSON.stringify(verifiedClaims.capabilities) !== JSON.stringify(auth.capabilities)) {
+        return errorResponse(403, "ATTESTATION_AUTH_CONTEXT_MISMATCH");
+      }
+
+      const result = envelope.action === "execute"
+        ? await rpc(fetchImpl, supabaseUrl, serviceKey, "create_encounter_v1", {
+            p_room_id: request.room_id,
+            p_world_id: request.world_id,
+            p_campaign_id: request.campaign_id,
+            p_actor_user_id: auth.subject.slice(5),
+            p_command_id: request.command_id,
+            p_operation_id: request.operation_id,
+            p_request_id: request.request_id,
+            p_idempotency_key: request.idempotency_key,
+            p_request_digest: request.request_digest,
+            p_expected_revision: null,
+            p_npc_ids: [],
+          })
+        : await rpc(fetchImpl, supabaseUrl, serviceKey, "query_result_v1", {
+            p_room_id: request.room_id,
+            p_command_id: request.command_id,
+            p_idempotency_key: request.idempotency_key,
+            p_request_digest: request.request_digest,
+          });
+
+      if (!isRecord(result)) return errorResponse(502, "OWNER_RESULT_INVALID");
+      return jsonResponse(200, {
+        contract_version: "GM_OWNER_RESULT_V1",
+        ...result,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "OWNER_REQUEST_FAILED";
+      const status = message === "BODY_TOO_LARGE" ? 413 :
+        message === "JSON_REQUIRED" ? 415 :
+        message.startsWith("OWNER_") ? 400 :
+        message.startsWith("ATTESTATION_") ? 403 :
+        message.startsWith("OWNER_DATABASE_") ? 503 : 400;
+      return errorResponse(status, message.replace(/[^A-Z0-9_]/g, "_").slice(0, 80));
+    }
+  };
+}
