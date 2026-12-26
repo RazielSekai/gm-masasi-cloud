@@ -567,6 +567,34 @@ Deno.test("Combat Owner joins the active encounter with authoritative S-02 initi
   }
 });
 
+Deno.test("Active encounter remains visible when S-02 receipt migration is unavailable", async () => {
+  const pair = await makeSigningPair();
+  const owner = await makeOwnerHandler(pair.publicJwk,{
+    active:args=>({
+      contract_version:"GM_OWNER_RESULT_V1",
+      status:"found",
+      room_id:args.p_room_id,
+      world_id:args.p_world_id,
+      campaign_id:args.p_campaign_id,
+      encounter:{
+        encounter_id:ENCOUNTER_ID,
+        status:"collecting_initiative",
+        revision:1,
+        roster_snapshot:{players:[],npcs:[]},
+      },
+    }),
+    initiative:()=>({status:"unavailable",reason:"S02_RECEIPT_API_NOT_INSTALLED"}),
+  });
+  const envelope=await makeOwnerEnvelope(pair,"query_encounter");
+  const response=await owner.handler(envelope);
+  const body=await response.json();
+  if(response.status!==200 || body.status!=="found" ||
+     body.initiative_status?.status!=="unavailable" ||
+     body.initiative_status?.reason!=="S02_RECEIPT_API_NOT_INSTALLED") {
+    throw new Error("Missing S-02 read API hid an existing encounter: "+JSON.stringify(body));
+  }
+});
+
 Deno.test("GM Game Runtime returns a signed read-only active encounter projection", async () => {
   const pair = await makeSigningPair();
   const activeEncounter = {
@@ -656,7 +684,12 @@ Deno.test("GM Game Runtime returns a signed read-only active encounter projectio
      body.encounter?.roster_snapshot?.players?.[0]?.display_name!=="Raziel") {
     throw new Error("Runtime active encounter projection was invalid: "+JSON.stringify(body));
   }
-  if(owner.calls.length!==1 || owner.calls[0].name!=="get_active_encounter") {
-    throw new Error("Active encounter read did not use the dedicated read-only owner RPC.");
+  const activeCalls = owner.calls.filter((call) => call.name === "get_active_encounter");
+  const initiativeCalls = owner.calls.filter((call) => call.name === "s02_initiative_receipts");
+  if(activeCalls.length!==1 || initiativeCalls.length!==1 ||
+     activeCalls[0].args.p_room_id!==ROOM_ID ||
+     initiativeCalls[0].args.p_room_id!==ROOM_ID ||
+     body.owner_result?.initiative_status?.status!=="not_ready") {
+    throw new Error("Active encounter read did not use both dedicated read-only Owner projections.");
   }
 });
