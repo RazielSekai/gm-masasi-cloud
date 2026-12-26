@@ -203,3 +203,33 @@ Bu ilk güvenlik sertleştirmesi, tam Combat Owner / Spell Owner entegrasyonunun
 - Bu kabul, saldırı ve hasar zarının sunucu tarafından üretilip S-02 makbuzuna bağlandığını kanıtlar; hedef HP'sine hasarın V5 Combat Owner üzerinden uygulanmasını henüz kanıtlamaz.
 - Off-hand/bonus eylemi, Extra Attack/aksiyon ekonomisi, mühimmat ve gelişmiş item effect'lerinin tümü bu dilime dahil değildir.
 - Canlı Supabase migration/deploy veya gerçek tarayıcı oyuncu kabulü yapılmamıştır.
+
+
+## 12. S-02 oyuncu saldırısı → V5 Combat Owner → HP tek-sefer uygulama tamamlandı (izole kabul)
+
+**Eklenen/bağlanan kaynaklar**
+- `supabase/migrations/20261226220000_v5_apply_s02_weapon_attack_receipts_v1.sql`: `gm_v5_apply_s02_weapon_attack_receipt_v1` ile tüketim kaydı ve tek kullanımlık Combat Owner uygulaması.
+- `supabase/functions/gm-v5-runtime/handler.ts`: oyuncu JWT'siyle `apply_attack_receipt` komutu; S-02 üyeliği, oda kapsamı ve etkin karşılaşma doğrulaması; imzalı Owner talimatı.
+- `supabase/functions/gm-v5-combat-owner/handler.ts`: `player:<member_id>` aktörü, `combat.attack.receipt.apply` özel yeteneği ve receipt uygulama RPC yönlendirmesi.
+- `s02/GM_Masasi_A16_35_1_S02.html`: oyuncu saldırı kartı, kalıcı receipt, sabit operation/request/idempotency kimliği, V5'e uygulama ve retry sunumu.
+- `supabase/functions/_shared/gm-v5-runtime-integration.test.ts`: auth kullanıcısı ile S-02 üye kimliğinin ayrı olduğu imzalı oyuncu → Runtime → Combat Owner entegrasyon testi.
+- `tests/gm-v5-core-01a/s02-weapon-attack-receipts.sql`: zar receipt'i, HP uygulaması, aynı operation retry'si, farklı operation ile ikinci tüketim reddi ve tüketim audit'i.
+
+**Artık tek zincir olarak doğrulanan davranış**
+1. GM anlatısı yalnız doğrulanmış oyuncu UUID'si, karşılaşma hedefi ve onaylı kuşanılmış silah instanceId'si için `SALDIRI_ISTEGI` marker'ı verir.
+2. Oyuncu yalnız kendi marker'ını S-02 RPC üzerinden kullanır. Saldırı bonusu, hedef AC, d20, isabet/kritik ve silah hasar zarı sunucuda, GM onaylı sheet/weapon snapshot ve V5 encounter state üzerinden hesaplanır.
+3. S-02 receipt'i kendi başına HP değiştirmez. Oyuncu yalnız receipt_id, encounter_id ve beklenen encounter revision'ı kendi JWT'siyle V5 Runtime'a gönderir.
+4. Runtime oyuncunun S-02 oda üyeliğini bulur; user JWT kimliğini ve member_id'yi ayırır; sadece bu receipt kimliğini içeren imzalı Owner talimatı üretir.
+5. Combat Owner, player aktörünü ve özel capability'yi attestation içinde doğrular. DB uygulaması `gm_s02.bindings.user_id`, member_id, tüketilmiş receipt, request/receipt eşleşmesi, güncel sheet revision, aktif encounter/tur, saldıranın karşılaşma üyeliği ve hedefi kontrol eder.
+6. Hasar miktarı istemciden alınmaz; S-02 receipt'inden okunur ve mevcut Combat Owner hasar hattına verilir. Direnç/bağışıklık/kırılganlık ve geçici can kuralları uygulanır; oyuncu HP, karakter kaydı, S-02 onaylı sheet ve savaşçı state'i tek transaction'da güncellenir.
+7. Receipt ilk kez tek operation ile tüketilir; aynı operation tekrarında önceki sonuç duplicate olarak döner; başka operation aynı receipt'i tüketmeye çalışırsa conflict alır ve ikinci hasar yazılmaz.
+
+**Kabul**
+- [V5 CORE-01A CI #51972601173](https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/51972601173) — **64/64 adım başarılı**.
+- Başarıya dahil: GM UI contract, Runtime → Combat Owner signed integration tests, PostgreSQL 17 V4+S-02+V5 karışık fixture migration'ları, RLS hardening, PC/NPC state ve atomic effect kabulü, GM-marked S-02 weapon attack receipt ve receipt→Combat Owner→HP uygulama senaryosu, duplicate retry ve ikinci tüketim reddi.
+- Aynı dalda Deno entegrasyon testleri oyuncu user JWT'si ile S-02 member ID'sinin doğru ayrı bağlandığını, Owner imzasının yalnız receipt payload taşıdığını doğrular; sahte `damage_total` alanı Runtime tarafından auth çağrısından önce reddedilir.
+
+**Sınırlar**
+- Bu, ana el/kuşanılmış menzilli silah için ilk saldırı hattıdır. İkinci el/bonus saldırısı, Extra Attack/aksiyon ekonomisi, reaction, mühimmat tüketimi ve bütün item bonus kombinasyonları henüz tam V5 eylem/tur sahibi içinde değildir.
+- Bu kabul izole PostgreSQL 17 ve otomatik UI/Runtime testidir; gerçek tarayıcıda çok oyunculu oyuncu kabulü değildir.
+- Migration'lar ve Edge Function değişiklikleri canlı Supabase'e deploy edilmedi; canlı odalarda yeni saldırı zinciri etkin değildir.
