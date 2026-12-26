@@ -15,7 +15,11 @@ test("Oyuncu anlatıcısı tur özeti değil, mevcut hamlenin sahnesini üretmey
   assert.match(source, /Küçük ve sıradan eylemleri de yaşat/);
   assert.match(source, /70 veya daha fazla karakterse 500 karakterden kısa bir tur özeti gönderme/);
   assert.doesNotMatch(source, /NARRATIVE_DIRECTOR_V1_INSTRUCTION|ANLATI YÖNETMENİ V1|450–900 Türkçe karakter|mutlak üst sınır/);
-  assert.match(source, /const PLAYER_NARRATOR_SYSTEM_INSTRUCTION = `\$\{SYSTEM_INSTRUCTION\}[\s\S]*?\$\{PLAYER_NARRATION_INSTRUCTION\}[\s\S]*?\$\{DND_5E_ROLL_REQUEST_INSTRUCTION\}`;/);
+  assert.match(source, /const PLAYER_NARRATOR_SYSTEM_INSTRUCTION = `\$\{SYSTEM_INSTRUCTION\}[\s\S]*?\$\{PLAYER_NARRATION_INSTRUCTION\}[\s\S]*?\$\{DND_5E_ROLL_REQUEST_INSTRUCTION\}[\s\S]*?\$\{DND_PLAY_LOOP_INSTRUCTION\}`;/);
+  assert.match(source, /const DND_PLAY_LOOP_INSTRUCTION = `D&D 5E 2014 — EYLEM ÇÖZÜMLEME VE SAHNE KÖPRÜSÜ/);
+  assert.match(source, /NPC açıkça kuşku duyuyorsa/);
+  assert.match(source, /KONTROLÜN BEKLEME NOKTASI/);
+  assert.match(source, /SONUÇTAN SONRA SAHNE KÖPRÜSÜ/);
   assert.match(source, /callInteraction\(model, geminiKey, history, \{\s*tools: activeTools,\s*systemInstruction: PLAYER_NARRATOR_SYSTEM_INSTRUCTION,/);
 });
 
@@ -77,4 +81,22 @@ test("substantive narration is checked before persistence and can be regenerated
   assert.ok(guard >= 0 && write > guard, "quality gate must run before the durable write");
   assert.match(source, /narrative_scene_too_thin/);
   assert.match(source, /narrative_scene_quality_rejected/);
+});
+
+test("zar ve savaş işaretleri genişletme sırasında sunucu tarafından aynen korunur", () => {
+  assert.match(source, /function preserveMechanicMarkers\(sourceNarrative: unknown, expandedNarrative: string\)/);
+  assert.match(source, /ZAR_ISTEGI\|SALDIRI_ISTEGI\|INISIYATIF_ISTEGI/);
+  assert.match(source, /preserveMechanicMarkers\(sourceNarrative, expandedNarrative\)/);
+});
+
+test("belirsiz sosyal ve araştırma girişimleri zar işareti olmadan V4 yazımına geçemez", () => {
+  assert.match(source, /function detectRequiredPlayerActionChecks\(userMessage: string\)/);
+  assert.match(source, /social_influence/);
+  assert.match(source, /search_or_investigation/);
+  assert.match(source, /function hasVerifiedPlayerCheckMarker/);
+  assert.match(source, /function missingPlayerActionCheck/);
+  const gate = source.indexOf("missingPlayerActionCheck(parsed.user_message, call.arguments?.narrative, playerRoster)");
+  const write = source.indexOf("v4WriteAttempted = true;", gate);
+  assert.ok(gate >= 0 && write > gate, "mechanical action gate must precede the durable write");
+  assert.match(source, /dnd_action_check_request_missing/);
 });
