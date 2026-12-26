@@ -2248,7 +2248,10 @@
   async function loadV5RoomScene(force=false){
     const scope=v5SceneScopeKey();
     if(v5SceneState.scope!==scope)v5SceneState={scope,revision:0,scene:null,loaded:false,loading:false,dirty:false,error:'',requestId:null,promise:null};
-    if(v5SceneState.dirty&&!force)return;
+    if(v5SceneState.dirty){
+      if(force)toast('Kaydedilmemiş sahne değişiklikleri var. Önce kaydet; yerel düzenleme yenilemeyle silinmedi.');
+      return;
+    }
     if(v5SceneState.loading&&v5SceneState.promise)return v5SceneState.promise;
     v5SceneState.loading=true;
     const workspace=$('#v5SceneWorkspace');if(workspace)workspace.innerHTML=renderV5SceneWorkspace();
