@@ -15,6 +15,11 @@ DECLARE
   v_apply_conflict jsonb;
   v_target_hp_after integer;
   v_expected_hp integer;
+  v_turn_result jsonb;
+  v_turn_duplicate jsonb;
+  v_next_actor text;
+  v_turn_index integer;
+  v_turn_revision bigint;
   v_caught boolean;
   v_encounter gm_combat.encounters%ROWTYPE;
   v_room_row public.dnd_rooms%ROWTYPE;
@@ -78,9 +83,23 @@ BEGIN
   END;
   IF NOT v_caught THEN RAISE EXCEPTION 'S02_ATTACK_OUT_OF_TURN_WAS_ACCEPTED'; END IF;
 
+  SELECT (entry.ordinality-1)::integer INTO v_turn_index
+    FROM gm_combat.encounters e,
+         jsonb_array_elements(e.initiative_state->'order') WITH ORDINALITY entry(value,ordinality)
+   WHERE e.room_id=v_room AND e.encounter_id=v_encounter.encounter_id
+     AND entry.value->>'actor_id'=v_pc_one::text;
+  IF v_turn_index IS NULL THEN RAISE EXCEPTION 'V5_TURN_TEST_PLAYER_NOT_IN_ORDER'; END IF;
   UPDATE gm_combat.encounters
-     SET initiative_state=jsonb_set(initiative_state,'{current_actor_id}',to_jsonb(v_pc_one::text)),
-         revision=revision+1,updated_at=clock_timestamp()
+     SET initiative_state=jsonb_set(
+       jsonb_set(initiative_state,'{current_actor_id}',to_jsonb(v_pc_one::text)),
+       '{turn_index}',to_jsonb(v_turn_index),true
+     ),revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  UPDATE gm_combat.turn_economy
+     SET actor_id=v_pc_one::text,turn_index=v_turn_index,
+         round_no=coalesce((SELECT (initiative_state->>'round')::integer
+           FROM gm_combat.encounters WHERE encounter_id=v_encounter.encounter_id),1),
+         action_used=false,bonus_action_used=false,reaction_used=false,revision=revision+1
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
   SELECT * INTO v_encounter
     FROM gm_combat.encounters
@@ -225,5 +244,55 @@ BEGIN
        AND v5_combat_applied_at IS NOT NULL
        AND v5_combat_operation_id='66000000-0000-4000-8000-000000000001'
   ) THEN RAISE EXCEPTION 'V5_S02_ATTACK_RECEIPT_CONSUMPTION_AUDIT_MISSING'; END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM gm_combat.turn_economy
+     WHERE encounter_id=v_encounter.encounter_id AND actor_id=v_pc_one::text
+       AND action_used=true
+  ) THEN RAISE EXCEPTION 'V5_ATTACK_ACTION_NOT_CONSUMED'; END IF;
+
+  -- GM ends the current actor's turn. The next initiative actor receives a
+  -- fresh action/bonus/reaction budget; round increments only on wraparound.
+  v_next_actor:=v_encounter.initiative_state->'order'->((v_turn_index+1) %
+    jsonb_array_length(v_encounter.initiative_state->'order'))->>'actor_id';
+  v_turn_revision:=(v_apply_result->>'resulting_revision')::bigint;
+  v_turn_result:=public.gm_v5_advance_turn_v1(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_turn_revision,v_encounter.created_by,
+    '68000000-0000-4000-8000-000000000001',
+    '69000000-0000-4000-8000-000000000001',
+    '6a000000-0000-4000-8000-000000000001',
+    'weapon-attack-turn:'||(v_result->>'receipt_id'),
+    'sha256:'||repeat('a',64)
+  );
+  IF v_turn_result->>'status'<>'committed'
+     OR v_turn_result->'receipt'->>'current_actor_id' IS DISTINCT FROM v_next_actor THEN
+    RAISE EXCEPTION 'V5_TURN_ADVANCE_FAILED: %',v_turn_result;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM gm_combat.turn_economy
+     WHERE encounter_id=v_encounter.encounter_id AND room_id=v_room
+       AND actor_id=v_next_actor AND action_used=false
+       AND bonus_action_used=false AND reaction_used=false
+  ) THEN RAISE EXCEPTION 'V5_NEXT_TURN_BUDGET_NOT_RESET'; END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM gm_combat.encounters
+     WHERE encounter_id=v_encounter.encounter_id
+       AND initiative_state->>'current_actor_id'=v_next_actor
+  ) THEN RAISE EXCEPTION 'V5_TURN_ADVANCE_DID_NOT_UPDATE_INITIATIVE'; END IF;
+
+  v_turn_duplicate:=public.gm_v5_advance_turn_v1(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_turn_revision,v_encounter.created_by,
+    '68000000-0000-4000-8000-000000000001',
+    '69000000-0000-4000-8000-000000000001',
+    '6a000000-0000-4000-8000-000000000001',
+    'weapon-attack-turn:'||(v_result->>'receipt_id'),
+    'sha256:'||repeat('a',64)
+  );
+  IF v_turn_duplicate->>'status'<>'duplicate'
+     OR (SELECT actor_id FROM gm_combat.turn_economy
+          WHERE encounter_id=v_encounter.encounter_id)<>v_next_actor THEN
+    RAISE EXCEPTION 'V5_TURN_ADVANCE_IDEMPOTENCY_FAILED: %',v_turn_duplicate;
+  END IF;
 END;
 $weapon_attack$;
