@@ -279,6 +279,8 @@ function buildInitiativePreview(
         !Number.isInteger(dexScore) || dexScore < 3 || dexScore > 20 ||
         !Number.isInteger(natural) || natural < 1 || natural > 20 ||
         !Number.isInteger(dexModifier) || dexModifier < -5 || dexModifier > 5 ||
+        total !== natural + dexModifier ||
+        dexModifier !== Math.floor((dexScore - 10) / 2) ||
         typeof row.receipt_id !== "string" || !UUID_RE.test(row.receipt_id)) {
       return {
         ...initiative,
