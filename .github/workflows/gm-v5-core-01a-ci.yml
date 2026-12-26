@@ -118,6 +118,9 @@ jobs:
       - name: Apply Combat public-key registry migration to disposable PostgreSQL only
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226011000_v5_core_01a_runtime_key_registry.sql
 
+      - name: Apply service-only PostgREST RPC bridges
+        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226012000_v5_core_01a_public_rpc_bridge.sql
+
       - name: Runtime public-key registry lifecycle acceptance
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/key-registry.sql
 
