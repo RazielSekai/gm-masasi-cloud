@@ -274,6 +274,7 @@ async function readSigningKey(
   const privateJwk = parsed as JsonWebKey;
   const publicJwk = { ...parsed };
   delete publicJwk.d;
+  publicJwk.key_ops = ["verify"];
   const key = asRecord(await rpc(fetchImpl, supabaseUrl, serviceKey,
     "Bearer " + serviceKey, "get_runtime_verification_key_v1", { p_key_id: keyId }), "ATTESTATION_KEY_REGISTRY_INVALID");
   if (key.status !== "active" && key.status !== "overlap") throw new Error("ATTESTATION_KEY_NOT_ACTIVE");
@@ -520,6 +521,14 @@ export function createHandler(deps: Dependencies = {}) {
         return result("duplicate", command.operation_id, {
           ...operationState.root_result,
           root_request_digest: rootDigest,
+          retry: { retryable: false, same_command_only: true, action: "query_operation", retry_after_ms: 0 },
+        });
+      }
+      if (operationState.status !== "accepted" && operationState.status !== "pending") {
+        return result(String(operationState.status ?? "failure"), command.operation_id, {
+          root_request_digest: rootDigest,
+          root_result: operationState.root_result ?? null,
+          owner_result: operationState.owner_result ?? null,
           retry: { retryable: false, same_command_only: true, action: "query_operation", retry_after_ms: 0 },
         });
       }
