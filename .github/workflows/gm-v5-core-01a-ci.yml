@@ -214,6 +214,11 @@ jobs:
             PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f "supabase/migrations/$migration"
           done
 
+      - name: Harden private Runtime and Combat owner tables in mixed fixture
+        run: |
+          PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226190000_v5_private_owner_rls_hardening.sql
+          PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/private-owner-rls.sql
+
       - name: Prove active-scene NPC roster against the mixed V4 + S-02 fixture
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/npc-roster.sql
 
@@ -242,6 +247,11 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226018001_v5_npc_combat_profiles_and_initiative_receipts.sql
       - name: Apply authoritative mixed player/NPC initiative commit migration
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226019000_v5_authoritative_initiative_commit.sql
+
+      - name: Harden private Runtime and Combat owner tables
+        run: |
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226190000_v5_private_owner_rls_hardening.sql
+          psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/private-owner-rls.sql
 
       - name: Apply verified NE V2 and V4 receipt support to the mixed V4 + S-02 fixture
         run: |
