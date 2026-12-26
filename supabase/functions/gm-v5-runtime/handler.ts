@@ -30,7 +30,7 @@ const CAPABILITIES = ["combat.encounter.create", "combat.encounter.query"];
 
 type RuntimeCommand = {
   protocol: "GM_GAME_COMMAND_V1";
-  action: "execute" | "query_operation";
+  action: "execute" | "query_operation" | "query_active_encounter";
   request_id: string;
   operation_id: string;
   idempotency_key?: string;
@@ -221,10 +221,11 @@ function validateCommand(value: unknown): RuntimeCommand {
   if (!onlyKeys(value, allowed) || value.protocol !== "GM_GAME_COMMAND_V1") {
     throw new Error("COMMAND_PROTOCOL_INVALID");
   }
-  if (value.action !== undefined && value.action !== "execute" && value.action !== "query_operation") {
+  if (value.action !== undefined && value.action !== "execute" &&
+      value.action !== "query_operation" && value.action !== "query_active_encounter") {
     throw new Error("COMMAND_ACTION_INVALID");
   }
-  const action = (value.action ?? "execute") as "execute" | "query_operation";
+  const action = (value.action ?? "execute") as "execute" | "query_operation" | "query_active_encounter";
   if (typeof value.request_id !== "string" || !UUID_RE.test(value.request_id) ||
       typeof value.operation_id !== "string" || !UUID_RE.test(value.operation_id)) {
     throw new Error("COMMAND_ID_INVALID");
@@ -375,6 +376,57 @@ async function buildOwnerRequest(
   };
 }
 
+async function buildActiveEncounterQueryOwnerRequest(
+  command: RuntimeCommand,
+  userId: string,
+  scope: { worldId: string; campaignId: string; roomId: string },
+  ownerCommandId: string,
+): Promise<{ request: OwnerDigestInput & { request_id: string; request_digest: string }; scopeDigest: string }> {
+  const scopeDigest = await digestJcs({
+    scope_type: "room",
+    world_id: scope.worldId,
+    campaign_id: scope.campaignId,
+    room_id: scope.roomId,
+  });
+  const digestInput: OwnerDigestInput = {
+    contract_version: "GM_OWNER_API_V1",
+    command_id: ownerCommandId,
+    operation_id: command.operation_id,
+    source_engine: "runtime",
+    target_engine: "combat",
+    command_type: "combat.query_active_encounter",
+    scope_type: "room",
+    world_id: scope.worldId,
+    campaign_id: scope.campaignId,
+    room_id: scope.roomId,
+    actor_id: "gm:" + userId,
+    event_id: null,
+    consumer_id: null,
+    idempotency_key: "combat-query:" + scope.roomId + ":" + command.operation_id,
+    expected_revision: null,
+    correlation_id: command.operation_id,
+    causation_id: null,
+    payload: {},
+    authorization_context: {
+      issuer: ISSUER,
+      subject: "user:" + userId,
+      capabilities: CAPABILITIES,
+      policy_version: POLICY_VERSION,
+      scope_digest: scopeDigest,
+      audience: AUDIENCE,
+    },
+  };
+  const requestDigest = await ownerRequestDigest(digestInput);
+  return {
+    scopeDigest,
+    request: {
+      ...digestInput,
+      request_id: command.request_id,
+      request_digest: requestDigest,
+    },
+  };
+}
+
 async function signOwnerRequest(
   request: OwnerDigestInput & { request_id: string; request_digest: string },
   scopeDigest: string,
@@ -404,7 +456,7 @@ async function callOwner(
   fetchImpl: Fetcher,
   supabaseUrl: string,
   serviceKey: string,
-  action: "execute" | "query_result",
+  action: "execute" | "query_result" | "query_encounter",
   request: OwnerDigestInput & { request_id: string; request_digest: string },
   attestation: RuntimeAttestation,
 ): Promise<AnyRecord> {
@@ -486,6 +538,23 @@ export function createHandler(deps: Dependencies = {}) {
         throw new Error("V5_SCOPE_INVALID");
       }
       const scope = { roomId: roster.roomId, worldId: scopeData.world_id, campaignId: scopeData.campaign_id };
+
+      if (command.action === "query_active_encounter") {
+        const ownerCommandId = randomUUID();
+        if (!UUID_RE.test(ownerCommandId)) throw new Error("ROOT_OWNER_COMMAND_ID_INVALID");
+        const signer = await readSigningKey(fetchImpl, supabaseUrl, serviceKey, env);
+        const built = await buildActiveEncounterQueryOwnerRequest(command,userId,scope,ownerCommandId);
+        const attestation = await signOwnerRequest(built.request,built.scopeDigest,signer,now);
+        const ownerResult = await callOwner(
+          fetchImpl,supabaseUrl,serviceKey,"query_encounter",built.request,attestation
+        );
+        return result(String(ownerResult.status ?? "failure"),command.operation_id,{
+          owner_result:ownerResult,
+          encounter:ownerResult.encounter ?? null,
+          scope:{room_id:scope.roomId,world_id:scope.worldId,campaign_id:scope.campaignId},
+          retry:{retryable:false,same_command_only:true,action:"query_active_encounter",retry_after_ms:0},
+        });
+      }
 
       if (command.action === "query_operation") {
         const status = asRecord(await rpc(fetchImpl, supabaseUrl, serviceKey,
