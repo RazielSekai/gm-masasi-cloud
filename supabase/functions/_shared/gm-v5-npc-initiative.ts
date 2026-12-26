@@ -24,6 +24,7 @@ export async function buildNpcInitiativeSubject(input: {
   encounterId: unknown;
   encounterRevision: unknown;
   roomId: unknown;
+  gmUserId: unknown;
   rosterActorIds: unknown;
   actorId: unknown;
   profile: unknown;
@@ -63,6 +64,10 @@ export async function buildNpcInitiativeSubject(input: {
   }
 
   const profile = input.profile as Record<string, unknown>;
+  const approval = profile.approval as Record<string, unknown>;
+  if (typeof input.gmUserId !== "string" || approval.approvedBy !== input.gmUserId) {
+    return { status: "blocked", error_code: "NPC_INITIATIVE_PROFILE_GM_APPROVAL_MISMATCH" };
+  }
   return {
     status: "ready",
     subject: {
