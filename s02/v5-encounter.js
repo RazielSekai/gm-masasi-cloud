@@ -173,7 +173,7 @@
     const section = document.createElement("section");
     section.className = "panel";
     section.id = PANEL_ID;
-    section.innerHTML = \`
+    section.innerHTML = `
       <h3 class="section-title">V5 · Karşılaşma</h3>
       <p class="section-intro">Odayı V5 Encounter motorunda aç. Sunucu GM kimliğini, oda yetkisini ve 1–8 kişilik oyuncu listesini doğrular.</p>
       <div class="notice" data-v5-status role="status" aria-live="polite">
@@ -183,7 +183,7 @@
         <button type="button" class="btn btn-gold" data-v5-create>Karşılaşmayı başlat</button>
       </div>
       <p class="hint" style="margin-top:9px">V5 kapalıysa komut reddedilir. V4'e sessiz geçiş yapılmaz. Aynı işlem tekrar gönderildiğinde idempotency koruması devrededir.</p>
-    \`;
+    `;
     return section;
   }
 
