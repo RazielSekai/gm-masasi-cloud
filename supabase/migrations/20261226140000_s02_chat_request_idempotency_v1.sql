@@ -1,8 +1,7 @@
 -- Idempotent S-02 player chat writes used by the V5 Narrative Runtime bridge.
--- The browser retries the same request_id for both the S-02 chat row and V4/NE narrative turn.
+-- Player message + request receipt commit or roll back together.
 BEGIN;
 
--- The canonical player chat message kind is a first-class message kind.
 ALTER TABLE public.dnd_messages
   DROP CONSTRAINT IF EXISTS dnd_messages_kind_check;
 ALTER TABLE public.dnd_messages
@@ -77,10 +76,9 @@ BEGIN
     RETURN v_existing_result||jsonb_build_object('idempotent_replay',true);
   END IF;
 
-  -- Reuse the canonical S-02 chat implementation; the receipt and message
-  -- insertion share this transaction and therefore commit or roll back together.
   v_result:=public.dnd_submit_chat(p_code,p_invite,v_member,v_content);
-  IF jsonb_typeof(v_result) IS DISTINCT FROM 'object' OR v_result->>'ok'<>'true' THEN
+  IF jsonb_typeof(v_result) IS DISTINCT FROM 'object'
+     OR v_result->>'ok' IS DISTINCT FROM 'true' THEN
     RAISE EXCEPTION 'S02_CHAT_CANONICAL_WRITE_NOT_CONFIRMED';
   END IF;
 
