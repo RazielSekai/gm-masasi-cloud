@@ -64,7 +64,7 @@ test("Active encounter refresh uses a separate signed read command", () => {
 });
 
 test("V5 combat UI reads owner combatant state and exposes only GM-authorized effect controls", () => {
-  assert.match(overlay, /gm_v5_get_combatant_states_v1/);
+  assert.match(overlay, /renderCombatState\(resolvedCombatState\)/);
   assert.match(overlay, /combat_state/);
   assert.match(overlay, /data-v5-combat-tools/);
   assert.match(overlay, /data-v5-combatant-list/);
