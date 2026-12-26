@@ -356,9 +356,10 @@ test("scene bridge is required, must appear in the narrative and must match pend
   assert.equal(calls.length, 0);
 
   const unresolvedMarker = "[[ZAR_ISTEGI:" + PLAYER_1 + ":int:13:kontrol:history]]";
+  const waitingHook = baseArgs.scene_bridge.player_hook;
   const waitingArgs = {
     ...baseArgs,
-    narrative: baseArgs.narrative.replace(baseArgs.scene_bridge.player_hook, "").trimEnd() + "\n" + unresolvedMarker + "\n\n" + baseArgs.scene_bridge.player_hook,
+    narrative: "Arven'in işaretini tarihî bir simge olarak inceler. " + unresolvedMarker + "\n\n" + waitingHook,
     action_resolution: [{
       player_id: PLAYER_1,
       action_summary: "Arven'in işareti tarihî bir simge mi diye inceler",
@@ -377,6 +378,7 @@ test("scene bridge is required, must appear in the narrative and must match pend
       pending_markers: [],
     },
   };
+  assert.equal(waitingArgs.narrative.trimEnd().endsWith(waitingArgs.scene_bridge.player_hook), true, "the wait-state handoff remains the final narrative sentence");
   await assert.rejects(() => applyGmUpdateV4(waitingArgs, options(fetcher)), /v4_scene_bridge_pending_marker_mismatch/);
   assert.equal(calls.length, 0);
 });
