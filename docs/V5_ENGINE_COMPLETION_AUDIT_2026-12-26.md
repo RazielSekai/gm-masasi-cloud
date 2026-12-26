@@ -230,6 +230,41 @@ Bu ilk güvenlik sertleştirmesi, tam Combat Owner / Spell Owner entegrasyonunun
 - Aynı dalda Deno entegrasyon testleri oyuncu user JWT'si ile S-02 member ID'sinin doğru ayrı bağlandığını, Owner imzasının yalnız receipt payload taşıdığını doğrular; sahte `damage_total` alanı Runtime tarafından auth çağrısından önce reddedilir.
 
 **Sınırlar**
-- Bu, ana el/kuşanılmış menzilli silah için ilk saldırı hattıdır. İkinci el/bonus saldırısı, Extra Attack/aksiyon ekonomisi, reaction, mühimmat tüketimi ve bütün item bonus kombinasyonları henüz tam V5 eylem/tur sahibi içinde değildir.
+- Bu, ana el/kuşanılmış menzilli silah için ilk saldırı hattıdır. Temel Attack Action tüketimi ve GM kontrollü tur ilerletme artık V5 turn owner içindedir; ancak Fighter/Barbarian/Paladin/Ranger/Monk Extra Attack sayıları, Thirsting Blade, ikinci el/bonus saldırısı, bonus-action/reaction eylemleri, hareket/movement owner, mühimmat tüketimi ve bütün item bonus kombinasyonları henüz tamamlanmamıştır.
 - Bu kabul izole PostgreSQL 17 ve otomatik UI/Runtime testidir; gerçek tarayıcıda çok oyunculu oyuncu kabulü değildir.
 - Migration'lar ve Edge Function değişiklikleri canlı Supabase'e deploy edilmedi; canlı odalarda yeni saldırı zinciri etkin değildir.
+
+
+## 13. V5 temel tur ekonomisi ve GM kontrollü sıra ilerletme (izole kabul)
+
+**Eklenen kaynaklar**
+- `supabase/migrations/20261226230000_v5_turn_economy_and_advance_v1.sql`
+- `supabase/functions/gm-v5-runtime/handler.ts`: GM-only imzalı `advance_turn` komutu.
+- `supabase/functions/gm-v5-combat-owner/handler.ts`: `combat.turn.advance` capability doğrulaması ve Owner dispatch.
+- `s02/v5-encounter.js` ve `docs/s02/v5-encounter.js`: GM panelindeki “Sıradaki Tura Geç” denetimi.
+- `tests/gm-v5-core-01a/s02-weapon-attack-receipts.sql`: saldırı eylemi tüketimi, ikinci saldırı reddi ve tur devri kabulü.
+- `supabase/functions/_shared/gm-v5-runtime-integration.test.ts`: GM JWT → Runtime imzası → Combat Owner tur devri ve client-supplied actor/order alanlarının reddi.
+
+**Doğrulanan davranış**
+1. Aktif karşılaşma başladığında mevcut inisiyatif sırasından sunucu tarafında `turn_economy` kaydı oluşturulur: round, turn_index, current actor, Attack Action durumu, bonus action, reaction ve movement alanları.
+2. S-02 silah saldırısı aynı turdaki ana eylemi tek transaction içinde tüketir. Kullanılmış eylemle yeni GM marker verilse dahi ikinci ana saldırı zarı üretilemez; HP uygulama sınırında da aynı eylem tekrar tüketilemez.
+3. GM panelindeki tur düğmesi sadece `encounter_id` ve beklenen revizyonu yollar. Oyuncu sırası, yeni actor ve round istemciden alınmaz.
+4. Runtime GM oda üyeliğini/oda kapsamını doğrular ve `combat.turn.advance` Owner talimatını imzalar. Combat Owner ayrı `combat.turn.advance` capability'sini doğrular.
+5. Owner veritabanında sıradaki aktörü inisiyatif sırasından bulur, son aktörden sonra round'u artırır, encounter revision'ını yükseltir ve yeni tur bütçesini sıfırlar. Domain event, transactional outbox ve Owner receipt aynı transaction içinde yazılır.
+6. Aynı turn-advance operation tekrar gönderildiğinde duplicate döner; sıra ikinci kez ilerlemez.
+
+**Kabul**
+- [V5 CORE-01A CI #51975276932](https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/51975276932) — **64/64 adım başarılı**.
+- Kabul, UI sözleşmesi, Deno Runtime/Owner imza testi ve karışık V4+S-02+V5 PostgreSQL 17 fixture içinde S-02 saldırı receipt'i → HP commit → Attack Action tüketimi → ikinci saldırı reddi → GM turn advance → yeni tur haklarının resetlenmesi → aynı advance isteğinin duplicate dönmesini kapsar.
+- Bu CI izole kabuldir; canlı Supabase migration veya Edge Function deploy değildir.
+
+**Henüz tamamlanmayan 2014 tur/eylem kuralları**
+- Extra Attack sınıf/seviye kırılımları (Fighter 5/11/20; Barbarian, Paladin, Ranger, Monk 5 vb.) ve Warlock Thirsting Blade.
+- Çift silah dövüşü ve bonus-action attack; bonus-action büyü/özellik tüketimi.
+- Reaction bütçesi ve tetikleyici olaylar (ör. fırsat saldırısı).
+- Hareket hızı, hareket tüketimi, zor arazi ve konum sahibi Mekân Motoru ile ortak hareket çözümü.
+- Büyülerin eylem türü, action/bonus/reaction, spell slot/pact slot ve Combat Owner HP/koşul işlemiyle atomik commit.
+- Oyuncunun kendi turunu güvenli bitirmesi veya GM'nin onayıyla turu devretmesi için tam multiplayer UX kabulü.
+
+**Canlı durum**
+- Bu migration ve Runtime/Combat Owner kaynakları üretim Supabase projesine henüz uygulanmadı/dağıtılmadı. Canlıda eski Runtime/Owner sürümleri bulunduğundan bu dalın tur/attack özellikleri üretim odalarında henüz kullanılamaz.
