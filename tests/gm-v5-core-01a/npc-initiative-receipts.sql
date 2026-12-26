@@ -13,6 +13,12 @@ DECLARE
   v_roll_a_duplicate jsonb;
   v_roll_b jsonb;
   v_read jsonb;
+  v_player_read jsonb;
+  v_player_one jsonb;
+  v_player_two jsonb;
+  v_order jsonb;
+  v_commit jsonb;
+  v_duplicate_commit jsonb;
   v_caught boolean;
 BEGIN
   IF to_regprocedure('public.gm_v5_put_npc_combat_profile_v1(uuid,uuid,uuid,jsonb)') IS NULL
@@ -154,5 +160,107 @@ BEGIN
      OR jsonb_array_length(v_read->'missing_actor_ids') <> 0 THEN
     RAISE EXCEPTION 'V5_NPC_INITIATIVE_RECEIPT_READ_INVALID: %',v_read;
   END IF;
+
+  -- Real S-02 player receipts are collected for the same immutable encounter.
+  INSERT INTO auth.users(id) VALUES
+    ('71000000-0000-4000-8000-000000000001'),
+    ('71000000-0000-4000-8000-000000000002');
+  INSERT INTO gm_s02.bindings(
+    room_id,member_id,user_id,approved_sheet,revision,approved_revision
+  ) VALUES
+    (v_room,'16400000-0000-4000-8000-000000000001','71000000-0000-4000-8000-000000000001',
+     '{"level":1,"abilityScores":{"str":10,"dex":16,"con":10,"int":10,"wis":10,"cha":10},"s02SkillRanks":{}}'::jsonb,1,1),
+    (v_room,'16400000-0000-4000-8000-000000000002','71000000-0000-4000-8000-000000000002',
+     '{"level":1,"abilityScores":{"str":10,"dex":18,"con":10,"int":10,"wis":10,"cha":10},"s02SkillRanks":{}}'::jsonb,1,1);
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES (
+    v_room,0,NULL,'gm',
+    'İnisiyatif isteği' || E'\\n' ||
+    '[[INISIYATIF_ISTEGI:16400000-0000-4000-8000-000000000001]]' || E'\\n' ||
+    '[[INISIYATIF_ISTEGI:16400000-0000-4000-8000-000000000002]]',
+    'party'
+  );
+  PERFORM set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000001',true);
+  v_player_one:=public.s02_roll_gm_request(
+    'GME2E16','fixture-invite-16','dex','initiative',NULL
+  );
+  PERFORM set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000002',true);
+  v_player_two:=public.s02_roll_gm_request(
+    'GME2E16','fixture-invite-16','dex','initiative',NULL
+  );
+  v_player_read:=public.s02_get_gm_initiative_receipts_v1(v_room);
+  IF v_player_read->>'status'<>'ready'
+     OR (v_player_read->>'expected_count')::integer<>2
+     OR (v_player_read->>'received_count')::integer<>2 THEN
+    RAISE EXCEPTION 'V5_COMBINED_INITIATIVE_PLAYER_RECEIPTS_NOT_READY: %',v_player_read;
+  END IF;
+
+  -- The server-side order request is built only from the verified S-02 player
+  -- read and the separately verified S-02 NPC receipt table.
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+      'actor_id',q.actor_id,'actor_type',q.actor_type,'display_name',q.display_name,
+      'natural',q.natural,'dex_score',q.dex_score,'dex_modifier',q.dex_modifier,
+      'initiative_total',q.initiative_total,'receipt_id',q.receipt_id
+    ) ORDER BY q.initiative_total DESC,q.dex_score DESC),'[]'::jsonb)
+    INTO v_order
+    FROM (
+      SELECT r.value->>'member_id' AS actor_id,'player'::text AS actor_type,
+             p.display_name,
+             (r.value->>'natural')::integer AS natural,
+             (r.value->>'dex_score')::integer AS dex_score,
+             (r.value->>'dex_modifier')::integer AS dex_modifier,
+             (r.value->>'initiative_total')::integer AS initiative_total,
+             (r.value->>'receipt_id')::uuid AS receipt_id
+        FROM jsonb_array_elements(v_player_read->'results') r(value)
+        JOIN public.dnd_players p ON p.id::text=r.value->>'member_id' AND p.room_id=v_room
+      UNION ALL
+      SELECT n.actor_id,'npc'::text,
+             coalesce(s.value->>'display_name',n.actor_id),
+             n.natural_roll,n.dex_score,n.dex_modifier,n.initiative_total,n.receipt_id
+        FROM gm_combat.npc_initiative_receipts n
+        JOIN LATERAL jsonb_array_elements(
+          (SELECT roster_snapshot->'npcs' FROM gm_combat.encounters WHERE encounter_id=v_encounter)
+        ) s(value) ON s.value->>'actor_id'=n.actor_id
+       WHERE n.encounter_id=v_encounter AND n.room_id=v_room
+    ) q;
+
+  IF jsonb_array_length(v_order)<>4 THEN
+    RAISE EXCEPTION 'V5_COMBINED_INITIATIVE_ORDER_ASSEMBLY_INVALID: %',v_order;
+  END IF;
+  v_commit:=public.gm_v5_commit_initiative_v1(
+    v_room,v_encounter,1,v_gm,
+    '52000000-0000-4000-8000-000000000001',
+    '53000000-0000-4000-8000-000000000001',
+    '54000000-0000-4000-8000-000000000001',
+    'initiative-commit:'||v_encounter::text,
+    'sha256:'||repeat('c',64),v_order
+  );
+  IF v_commit->>'status'<>'committed'
+     OR v_commit->'initiative_state'->>'status'<>'active'
+     OR jsonb_array_length(v_commit->'initiative_state'->'order')<>4 THEN
+    RAISE EXCEPTION 'V5_COMBINED_INITIATIVE_ATOMIC_COMMIT_FAILED: %',v_commit;
+  END IF;
+  IF NOT EXISTS(
+    SELECT 1 FROM gm_combat.encounters
+     WHERE encounter_id=v_encounter AND status='active'
+       AND initiative_state->>'status'='active'
+       AND revision=2
+  ) THEN
+    RAISE EXCEPTION 'V5_ENCOUNTER_NOT_ACTIVATED_WITH_INITIATIVE';
+  END IF;
+
+  v_duplicate_commit:=public.gm_v5_commit_initiative_v1(
+    v_room,v_encounter,1,v_gm,
+    '52000000-0000-4000-8000-000000000001',
+    '53000000-0000-4000-8000-000000000001',
+    '54000000-0000-4000-8000-000000000001',
+    'initiative-commit:'||v_encounter::text,
+    'sha256:'||repeat('c',64),v_order
+  );
+  IF v_duplicate_commit->>'status'<>'duplicate'
+     OR v_duplicate_commit->>'result_id'<>v_commit->>'result_id' THEN
+    RAISE EXCEPTION 'V5_INITIATIVE_COMMIT_DUPLICATE_NOT_IDEMPOTENT: %',v_duplicate_commit;
+  END IF;
+
 END;
 $npc_dice$;
