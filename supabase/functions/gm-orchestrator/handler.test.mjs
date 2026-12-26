@@ -67,6 +67,23 @@ function setup({ interactionsReplies = [], runtimeReplies = [], gateway = fixtur
             players: [{ id: userId, display_name: "Test Player" }],
           });
         }
+        if (next === undefined && name === "dnd_get_gm_inventory_delta_v4") {
+          return response({
+            batch_id: "30000000-0000-4000-8000-000000000001",
+            from_seq: 0,
+            through_seq: 44,
+            is_handoff_snapshot: false,
+            events: [{
+              event_seq: 44,
+              player_id: userId,
+              player_name: "Test Player",
+              event_type: "initial_snapshot",
+              item_instance_id: null,
+              event_payload: { items: [], currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 } },
+            }],
+            event_count: 1,
+          });
+        }
         if (next === undefined) throw new Error(`missing_rpc_fixture_${name}`);
         return next instanceof Response ? next : response(next);
       }      if (String(url).includes("generativelanguage.googleapis.com/v1beta/interactions")) {
@@ -153,6 +170,8 @@ test("Interactions API function-call round trip returns real-shaped archive resu
   assert.match(first.system_instruction, /70 veya daha fazla karakterse 500 karakterden kısa bir tur özeti gönderme/i);
   assert.doesNotMatch(first.system_instruction, /ANLATI YÖNETMENİ V1|450–900 Türkçe karakter|mutlak üst sınır/);
   assert.match(first.system_instruction, /submit_gm_update_v4 bulunuyorsa kalıcı yazma yapabilirsin/);
+  assert.match(first.system_instruction, /memory_patch\.upsert\.quests/);
+  assert.match(first.system_instruction, /journal_updates/);
   assert.equal(first.tools.length, 5);
   assert.ok(first.tools.every(item => item.type === "function" && item.parameters && item.parametersJsonSchema === undefined));
   assert.equal(first.tools.find(item => item.name === "search_story_archive").parameters.additionalProperties, false);
