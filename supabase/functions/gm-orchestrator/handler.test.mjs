@@ -1615,7 +1615,7 @@ test("uncertain search attempts cannot be persisted until a verified player's In
 
   assert.equal(response.status, 200);
   assert.equal(body.ok, true);
-  assert.equal(body.text, expandedWithoutMarker + "\n\n" + rollMarker);
+  assert.equal(body.text, expandedWithoutMarker + "\n\n" + rollMarker + "\n\n" + withRollArgs.scene_bridge.player_hook);
   const interactions = calls.filter(x => x.url.includes("/v1beta/interactions"));
   assert.equal(interactions.length, 4);
   const retryInput = JSON.stringify(JSON.parse(interactions[1].init.body).input);
