@@ -81,7 +81,11 @@ function makeCommand() {
 
 async function makeOwnerHandler(
   publicJwk: JsonWebKey,
-  handlers: { create?: (args: Record<string, unknown>) => unknown; query?: (args: Record<string, unknown>) => unknown } = {},
+  handlers: {
+    create?: (args: Record<string, unknown>) => unknown;
+    query?: (args: Record<string, unknown>) => unknown;
+    active?: (args: Record<string, unknown>) => unknown;
+  } = {},
 ) {
   const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
   const handler = createCombatOwnerHandler({
@@ -132,6 +136,18 @@ async function makeOwnerHandler(
           command_id: args.p_command_id,
           request_digest: args.p_request_digest,
           receipt_state: "absent_at_locked_lookup",
+        });
+      }
+      if (url.includes("/rest/v1/rpc/gm_v5_get_active_encounter_v1")) {
+        const args = JSON.parse(String(init?.body || "{}"));
+        calls.push({ name: "get_active_encounter", args });
+        return json(handlers.active ? handlers.active(args) : {
+          contract_version: "GM_OWNER_RESULT_V1",
+          status: "not_found",
+          room_id: args.p_room_id,
+          world_id: args.p_world_id,
+          campaign_id: args.p_campaign_id,
+          encounter: null,
         });
       }
       throw new Error("Unexpected Combat Owner dependency request: " + url);
@@ -318,5 +334,100 @@ Deno.test("A definitive Combat Owner rejection is stored as rejected, not left p
       !rpcCalls.some((call) => call.name === "finish_operation") ||
       rpcCalls.some((call) => call.name === "query_operation" || call.name === "query_result")) {
     throw new Error("Definitive Owner rejection did not terminate root operation safely: " + JSON.stringify(body));
+  }
+});
+
+
+Deno.test("GM Game Runtime returns a signed read-only active encounter projection", async () => {
+  const pair = await makeSigningPair();
+  const activeEncounter = {
+    encounter_id: ENCOUNTER_ID,
+    status: "collecting_initiative",
+    revision: 1,
+    roster_snapshot: {
+      players: [{ actor_id: "a1000000-0000-4000-8000-000000000001", display_name: "Raziel", actor_type: "player" }],
+      npcs: [],
+      source: "dnd_players.id",
+    },
+    source_scene_revision: null,
+    created_by: USER_ID,
+    created_at: "2026-12-26T10:00:00Z",
+    updated_at: "2026-12-26T10:00:00Z",
+  };
+  const owner = await makeOwnerHandler(pair.publicJwk, {
+    active: (args) => ({
+      contract_version: "GM_OWNER_RESULT_V1",
+      status: "found",
+      room_id: args.p_room_id,
+      world_id: args.p_world_id,
+      campaign_id: args.p_campaign_id,
+      encounter: activeEncounter,
+    }),
+  });
+
+  const fetch: typeof globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (url.endsWith("/auth/v1/user")) {
+      return json({ id: USER_ID, is_anonymous: false });
+    }
+    if (url.endsWith("/rest/v1/rpc/dnd_get_gm_player_roster_v1")) {
+      return json({
+        room_id: ROOM_ID,
+        players: [{ id: "a1000000-0000-4000-8000-000000000001", display_name: "Raziel" }],
+      });
+    }
+    if (url.endsWith("/rest/v1/rpc/gm_v5_ensure_room_scope_v1")) {
+      return json({ room_id: ROOM_ID, world_id: WORLD_ID, campaign_id: CAMPAIGN_ID });
+    }
+    if (url.endsWith("/rest/v1/rpc/gm_v5_get_runtime_verification_key_v1")) {
+      return json({
+        status: "active",
+        key_id: "runtime-key-01",
+        algorithm: "ES256",
+        public_jwk: pair.publicJwk,
+        not_before_ms: NOW - 60_000,
+        not_after_ms: null,
+      });
+    }
+    if (url.endsWith("/functions/v1/gm-v5-combat-owner")) {
+      return await owner.handler(new Request(url,{
+        method:init?.method,
+        headers:init?.headers,
+        body:init?.body,
+      }));
+    }
+    throw new Error("Active read-only query must not create a root operation or write: " + url);
+  };
+
+  const handler = createRuntimeHandler({
+    env: runtimeEnv(pair.privateJwk),
+    fetch,
+    now: () => NOW,
+    randomUUID: () => "b0000000-0000-4000-8000-000000000001",
+  });
+  const response = await handler(new Request("https://edge.example/functions/v1/gm-v5-runtime",{
+    method:"POST",
+    headers:{
+      Origin:"https://game.example",
+      Authorization:"Bearer permanent-user-token",
+      "Content-Type":"application/json",
+    },
+    body:JSON.stringify({
+      protocol:"GM_GAME_COMMAND_V1",
+      action:"query_active_encounter",
+      request_id:REQUEST_ID,
+      operation_id:OPERATION_ID,
+      room_auth:{room_code:"ROOM01",gm_key:"g".repeat(32)},
+    }),
+  }));
+  const body = await response.json();
+  if(response.status!==200 || body.status!=="found" ||
+     body.encounter?.encounter_id!==ENCOUNTER_ID ||
+     body.encounter?.status!=="collecting_initiative" ||
+     body.encounter?.roster_snapshot?.players?.[0]?.display_name!=="Raziel") {
+    throw new Error("Runtime active encounter projection was invalid: "+JSON.stringify(body));
+  }
+  if(owner.calls.length!==1 || owner.calls[0].name!=="get_active_encounter") {
+    throw new Error("Active encounter read did not use the dedicated read-only owner RPC.");
   }
 });
