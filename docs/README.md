@@ -20,6 +20,8 @@ V5 PC/NPC savaş durumu ilk Owner dilimi, GM karşılaşma paneli ve atomik hasa
 
 S-02 GM işaretli silah saldırısı/hasar zar makbuzu ve oyuncu saldırı kartı da PostgreSQL 17 + UI/Runtime kabulinden geçti: [CI #51970293106](https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/51970293106). Makbuz hasarı henüz Combat Owner üzerinden HP'ye uygulamaz; bu sınır teknik denetimde kayıtlıdır.
 
+S-02 saldırı makbuzunun oyuncu JWT'siyle V5 Runtime → Combat Owner zincirinden geçip HP'ye tam bir kez uygulanması, retry ve ikinci tüketim reddiyle birlikte PostgreSQL 17 kabulinden geçti: [CI #51972601173 — 64/64](https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/51972601173). Ayrıntılar teknik denetimin 12. bölümünde.
+
 **[V5 özel Runtime/Combat RLS sertleştirme migration'ı](../supabase/migrations/20261226190000_v5_private_owner_rls_hardening.sql)** — CI kabulinden sonra canlıya ayrıca planlanacaktır.
 
 Mekanik test kanıtları 2026-12-26 tarihinde A16.16/Spell Engine birleşik CI #51958470314, S-02 kabul CI #51957854592, GM savaş prototipi CI #51958201752 ve Death Saves PostgreSQL 17 kabulü CI #51962828589 ile kaydedildi. Test kapsamlarının geçmesi tüm mekanik motorların V5'e entegre edildiği anlamına gelmez; açık entegrasyon işleri ve tekrar koşulları mekanik durum belgesindedir.
