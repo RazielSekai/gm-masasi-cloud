@@ -612,6 +612,7 @@ export function validateDndActionResolutionContract(
   value: unknown,
   narrative: unknown,
   playerRoster: unknown,
+  userMessage?: unknown,
 ): { code: string; guidance: string } | null {
   const failCheck = (code: string, guidance: string) => ({ code, guidance });
   if (!Array.isArray(value) || value.length < 1 || value.length > 16) {
@@ -744,6 +745,23 @@ export function validateDndActionResolutionContract(
     const first = rows[0];
     if (rows.some((row) => row.ability !== first.ability || row.skill !== first.skill || row.dc !== first.dc)) {
       return failCheck("dnd_action_resolution_group_mismatch", "Aynı grup kontrolündeki oyuncular aynı yetenek/beceri ve DC'yi kullanmalı.");
+    }
+  }
+
+  if (typeof userMessage === "string") {
+    const uncertainAttemptPatterns = [
+      /\\b(?:bulmaya\\s+çalış|anlamaya\\s+çalış|tespit\\s+etmeye\\s+çalış|çözmeye\\s+çalış|öğrenmeye\\s+çalış|keşfetmeye\\s+çalış)\\b/iu,
+      /\\b(?:araştır|iz\\s+sür|izini\\s+bul|izlerin\\s+peşine\\s+düş|ipuçlarını?\\s+(?:ara|çöz|birleştir))\\w*/iu,
+      /\\b(?:ikna\\s+et|inandır|güven(?:ini)?\\s+kazan|güvenmesini\\s+iste|razı\\s+et|pazarlık\\s+yap|kabul\\s+ettir)\\w*/iu,
+      /\\b(?:gizlen|saklan|sızmaya\\s+çalış|kilidi\\s+açmaya\\s+çalış|tırmanmaya\\s+çalış|atlamaya\\s+çalış)\\w*/iu,
+    ];
+    for (const raw of value) {
+      if (isRecord(raw) && raw.result_kind === "no_roll" &&
+          typeof raw.action_summary === "string" &&
+          uncertainAttemptPatterns.some((pattern) => pattern.test(raw.action_summary))) {
+        return failCheck("dnd_action_resolution_roll_required",
+          "Bu action_summary belirsiz ve başarısızlığı anlamlı olabilecek bir deneme anlatıyor; no_roll kullanma. Eylemin niteliğine uygun D&D 5e 2014 yetenek kontrolü/beceri, kurtarma, silah saldırısı veya inisiyatif kaydı üret; doğru oyuncu UUID'sini, beceriyi, DC'yi ve kanonik marker'ı belirt. Sonucu zar gelmeden başarı/başarısızlık olarak anlatma.");
+      }
     }
   }
 
@@ -2003,9 +2021,12 @@ export function createHandler(deps: Dependencies) {
                 submission?.action_resolution,
                 submission?.narrative,
                 playerRoster,
+                parsed.user_message,
               ));
             })()) {
-              const actionIssue = validateDndActionResolutionContract(call.arguments?.action_resolution, call.arguments?.narrative, playerRoster)!;
+              const actionIssue = validateDndActionResolutionContract(
+                call.arguments?.action_resolution, call.arguments?.narrative, playerRoster, parsed.user_message,
+              )!;
               if (actionResolutionRetryCount >= MAX_ACTION_RESOLUTION_RETRIES) {
                 console.warn("[gm-orchestrator] D&D action resolution contract was not satisfied", {
                   request_id: parsed.request_id,
