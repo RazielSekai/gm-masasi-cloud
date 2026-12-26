@@ -159,6 +159,8 @@ jobs:
 
       - name: Apply GM-approved NPC combat profile and S-02 NPC dice receipt migration
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226018001_v5_npc_combat_profiles_and_initiative_receipts.sql
+      - name: Apply authoritative mixed player/NPC initiative commit migration
+        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226019000_v5_authoritative_initiative_commit.sql
 
       - name: Runtime public-key registry lifecycle acceptance
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/key-registry.sql
