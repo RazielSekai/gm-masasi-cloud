@@ -480,10 +480,11 @@ export function createHandler(deps: HandlerDeps = {}) {
     }
 
     const supabaseUrl = (env("SUPABASE_URL") ?? "").replace(/\/+$/, "");
-    const apiKey = env("SUPABASE_ANON_KEY") ?? env("SUPABASE_PUBLISHABLE_KEY") ?? "";
+    let apiKey = env("SUPABASE_ANON_KEY") ?? env("SUPABASE_PUBLISHABLE_KEY") ?? "";
+    const serviceRoleKey = env("SUPABASE_SERVICE_ROLE_KEY") ?? "";
     if (!supabaseUrl || !apiKey) return errorResponse(new GatewayError(503, "GATEWAY_NOT_CONFIGURED", "The context gateway is not configured."), headers);
 
-    const authHeader = request.headers.get("Authorization");
+    let authHeader = request.headers.get("Authorization");
     let bodyText = "";
     try {
       bodyText = await readLimitedBody(request, MAX_BODY_BYTES);
@@ -497,20 +498,39 @@ export function createHandler(deps: HandlerDeps = {}) {
     if (input === null) return errorResponse(new GatewayError(400, "INVALID_JSON", "Request body must be valid JSON."), headers);
 
     let parsed: ReturnType<typeof validateContextRequest>;
-    try {
-      parsed = validateContextRequest(input, randomUUID);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Request validation failed.";
-      return errorResponse(new GatewayError(400, "INVALID_CONTEXT_REQUEST", message), headers);
+    let user: { id: string };
+    const isRuntimeContext = !!input && typeof input === "object" && !Array.isArray(input) &&
+      (input as Record<string, unknown>).protocol === "GM_CONTEXT_RUNTIME_V1";
+    if (isRuntimeContext) {
+      try {
+        const bridge = await authorizeRuntimeContext(
+          input, authHeader, supabaseUrl, apiKey, serviceRoleKey,
+        );
+        parsed = bridge.parsed;
+        user = { id: bridge.userId };
+        authHeader = bridge.authHeader;
+        apiKey = bridge.apiKey;
+      } catch (error) {
+        return errorResponse(
+          error instanceof GatewayError ? error : new GatewayError(403, "RUNTIME_CONTEXT_REJECTED", "The signed Runtime context request was rejected."),
+          headers,
+        );
+      }
+    } else {
+      try {
+        parsed = validateContextRequest(input, randomUUID);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Request validation failed.";
+        return errorResponse(new GatewayError(400, "INVALID_CONTEXT_REQUEST", message), headers);
+      }
+      try {
+        user = await authenticate(authHeader, supabaseUrl, apiKey);
+      } catch (error) {
+        return errorResponse(error instanceof GatewayError ? error : statusForFetchError(error), headers, parsed.request_id);
+      }
     }
 
     const started = now();
-    let user: { id: string };
-    try {
-      user = await authenticate(authHeader, supabaseUrl, apiKey);
-    } catch (error) {
-      return errorResponse(error instanceof GatewayError ? error : statusForFetchError(error), headers, parsed.request_id);
-    }
     if (!allowRequest(user.id)) return errorResponse(new GatewayError(429, "RATE_LIMITED", "This account has reached the context request limit."), headers, parsed.request_id);
 
     const deadline = started + REQUEST_TIMEOUT_MS;
