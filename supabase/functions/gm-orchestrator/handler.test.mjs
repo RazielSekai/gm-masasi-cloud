@@ -1361,11 +1361,14 @@ test("substantive player actions cannot be committed as a short recap; narrator 
     },
   }));
   const body = await response.json();
-  assert.equal(response.status, 502);
-  assert.equal(body.error.code, "v4_write_not_submitted");
+  assert.equal(response.status, 422);
+  assert.equal(body.error.code, "narrative_scene_quality_rejected");
 
   const interactions = calls.filter(x => x.url.includes("/v1beta/interactions"));
   assert.equal(interactions.length, 2);
+  const firstRequest = JSON.parse(interactions[0].init.body);
+  const submitTool = firstRequest.tools.find(tool => tool.name === "submit_gm_update_v4");
+  assert.equal(submitTool.parameters.properties.narrative.minLength, 500);
   const retryInput = JSON.stringify(JSON.parse(interactions[1].init.body).input);
   assert.match(retryInput, /narrative_scene_too_thin/);
   assert.match(retryInput, /minimum_characters/);
