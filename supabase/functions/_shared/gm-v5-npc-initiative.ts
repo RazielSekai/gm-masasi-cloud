@@ -1,43 +1,37 @@
-// Canonical A16.16 combatant -> V5 NPC initiative subject adapter.
-// This module validates stat provenance only. It NEVER rolls dice, creates receipts,
-// chooses order, or authorizes a GM action. The combatant SQL package remains
-// PROPOSED / NOT DEPLOYABLE until its room/GM DB contract is verified.
+// V5 adapter from the immutable encounter NPC roster to the GM-approved
+// A16.16 combat profile. It creates a roll PLAN only; dice and receipts belong
+// to the S-02 Dice Owner and are deliberately not implemented here.
+import { buildNpcInitiativePlanV1 } from "./npc-combat-profile.v1.ts";
 
 export interface NpcInitiativeSubject {
   actor_id: string;
   display_name: string;
   encounter_id: string;
   encounter_revision: number;
-  combatant_revision: number;
+  profile_revision: number;
+  profile_digest: string;
   dex_score: number;
   dex_modifier: number;
-  stat_source: "a16.16.combatant.v1";
+  formula: "1d20 + DEX";
+  dice_authority: "S02_DICE_OWNER";
 }
 
 export type NpcInitiativeSubjectResult =
   | { status: "ready"; subject: NpcInitiativeSubject }
-  | { status: "blocked"; error_code: string };
+  | { status: "blocked"; error_code: string; details?: string[] };
 
-function record(value: unknown): Record<string, unknown> | null {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null;
-}
-
-function integer(value: unknown, min: number, max: number): value is number {
-  return typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
-}
-
-export function buildNpcInitiativeSubject(input: {
+export async function buildNpcInitiativeSubject(input: {
   encounterId: unknown;
   encounterRevision: unknown;
+  roomId: unknown;
   rosterActorIds: unknown;
   actorId: unknown;
-  combatant: unknown;
-}): NpcInitiativeSubjectResult {
+  profile: unknown;
+}): Promise<NpcInitiativeSubjectResult> {
   if (typeof input.encounterId !== "string" ||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.encounterId) ||
-      !integer(input.encounterRevision, 1, 2147483647)) {
+      typeof input.roomId !== "string" ||
+      !Number.isInteger(input.encounterRevision) ||
+      Number(input.encounterRevision) < 1) {
     return { status: "blocked", error_code: "NPC_INITIATIVE_ENCOUNTER_REVISION_INVALID" };
   }
   if (!Array.isArray(input.rosterActorIds) ||
@@ -52,34 +46,36 @@ export function buildNpcInitiativeSubject(input: {
     return { status: "blocked", error_code: "NPC_INITIATIVE_ACTOR_NOT_IN_ENCOUNTER" };
   }
 
-  const combatant = record(input.combatant);
-  if (!combatant || combatant.schemaVersion !== 1 || combatant.actorId !== input.actorId ||
-      !integer(combatant.revision, 0, 2147483647) ||
-      !["npc", "monster", "summon"].includes(String(combatant.entityKind))) {
-    return { status: "blocked", error_code: "NPC_COMBATANT_RECORD_INVALID" };
+  const planned = await buildNpcInitiativePlanV1(input.profile, {
+    encounterId: input.encounterId,
+    roomId: input.roomId,
+    revision: Number(input.encounterRevision),
+  });
+  if (!planned.ok) {
+    return {
+      status: "blocked",
+      error_code: "NPC_INITIATIVE_PROFILE_NOT_APPROVED",
+      details: planned.errors,
+    };
   }
-  const lifecycle = record(combatant.lifecycle);
-  if (!lifecycle || lifecycle.state !== "active") {
-    return { status: "blocked", error_code: "NPC_COMBATANT_NOT_ACTIVE" };
-  }
-  const statBlock = record(combatant.statBlock);
-  const abilityScores = statBlock && record(statBlock.abilityScores);
-  const dex = abilityScores?.dex;
-  if (!integer(dex, 1, 30)) {
-    return { status: "blocked", error_code: "NPC_DEX_STAT_MISSING_OR_INVALID" };
+  if (planned.plan.actorId !== input.actorId) {
+    return { status: "blocked", error_code: "NPC_INITIATIVE_PROFILE_ACTOR_MISMATCH" };
   }
 
+  const profile = input.profile as Record<string, unknown>;
   return {
     status: "ready",
     subject: {
-      actor_id: input.actorId,
-      display_name: typeof combatant.name === "string" ? combatant.name.slice(0, 100) : input.actorId,
-      encounter_id: input.encounterId,
-      encounter_revision: input.encounterRevision,
-      combatant_revision: combatant.revision,
-      dex_score: dex,
-      dex_modifier: Math.floor((dex - 10) / 2),
-      stat_source: "a16.16.combatant.v1",
+      actor_id: planned.plan.actorId,
+      display_name: typeof profile.name === "string" ? profile.name : planned.plan.actorId,
+      encounter_id: planned.plan.encounterId,
+      encounter_revision: Number(input.encounterRevision),
+      profile_revision: planned.plan.profileRevision,
+      profile_digest: planned.plan.profileDigest,
+      dex_score: planned.plan.dexScore,
+      dex_modifier: planned.plan.dexModifier,
+      formula: planned.plan.formula,
+      dice_authority: planned.plan.diceAuthority,
     },
   };
 }
