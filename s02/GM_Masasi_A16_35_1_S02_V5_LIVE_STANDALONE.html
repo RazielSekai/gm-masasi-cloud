@@ -12588,11 +12588,26 @@ GÖRSEL YÖNERGE
             p_room_code:session.code,p_invite_key:session.inviteKey,p_member_id:session.memberId,
             p_character:abilitySaveDiagnostic.serverPayload
           },{timeoutMs:12000});
-          console.error('Salt okunur Supabase yetenek hesabı tanısı:',serverDiagnosis);
           const rows=Array.isArray(serverDiagnosis?.perAbility)?serverDiagnosis.perAbility:[];
+          const labels={str:'Kuvvet',dex:'Çeviklik',con:'Dayanıklılık',int:'Zekâ',wis:'Bilgelik',cha:'Karizma'};
           const different=rows.filter(row=>Number(row.server_expected)!==Number(row.client_sent));
-          const detail=different.map(row=>`${({str:'Kuvvet',dex:'Çeviklik',con:'Dayanıklılık',int:'Zekâ',wis:'Bilgelik',cha:'Karizma'})[row.key]||row.key}: sunucu ${row.server_expected}, karakter ${row.client_sent}`).join(' · ');
-          toast(detail?`Sunucu hesap farkı bulundu: ${detail}. Seçimlerine dokunmadım; tanı ayrıntısı geliştirici konsolunda.`:'Sunucu hesabı ile gönderilen puanlar bu tanı çağrısında eşleşiyor. Asıl kaydetme fonksiyonu farklı bir sürüm kullanıyor olabilir; tanı ayrıntısı geliştirici konsolunda.');
+          const detail=different.map(row=>`${labels[row.key]||row.key}: sunucu ${row.server_expected}, karakter ${row.client_sent}`).join(' · ');
+          const scoreDetails=rows.map(row=>`${labels[row.key]||row.key}: temel ${row.base}, ırk +${row.racial}, ASI +${row.asi}, sınıf +${row.class} → sunucu ${row.server_expected} / karakter ${row.client_sent}`).join('\\n');
+          const visibleDiagnosis=[
+            `Irk / alt ırk: ${serverDiagnosis.race||'—'} / ${serverDiagnosis.raceVariant||'—'}`,
+            `Irk bonusu seçimleri: ${serverDiagnosis.racialBonus1||'—'}, ${serverDiagnosis.racialBonus2||'—'}`,
+            `Sınıf / sunucu seviyesi: ${serverDiagnosis.class||'—'} / ${serverDiagnosis.server_level??'—'}`,
+            '',
+            scoreDetails,
+            '',
+            `Sunucu ırk bonusları: ${JSON.stringify(serverDiagnosis.serverRacialBonuses||{})}`,
+            `Sunucu ASI seçimleri: ${JSON.stringify(serverDiagnosis.asiChoices||[])}`,
+            `Sunucu sınıf bonusları: ${JSON.stringify(serverDiagnosis.serverClassFeatureBonuses||{})}`,
+            '',
+            `Fark: ${detail||'Yetenek puanlarında fark görünmüyor.'}`
+          ].join('\\n');
+          window.alert(`Salt okunur karakter puanı tanısı\\n\\n${visibleDiagnosis}\\n\\nHiçbir karakter seçimi değiştirilmedi.`);
+          toast(detail?`Sunucu hesap farkı bulundu: ${detail}. Ayrıntı penceresini görüntüle.`:'Tanı sonucu açıldı. Ayrıntı penceresini görüntüle.');
         }catch(diagnosticError){
           console.error('Salt okunur Supabase tanısı alınamadı. İstemci tanısı:',abilitySaveDiagnostic,'Tanı hatası:',diagnosticError);
           toast(`${message} Sunucu tanı yordamı henüz kurulu değil veya çağrılamadı. Seçimlerini değiştirme; tanı SQL dosyasını kurduktan sonra tekrar kontrol edeceğiz.`);
