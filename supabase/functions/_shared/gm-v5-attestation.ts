@@ -206,7 +206,7 @@ export async function signRuntimeAttestation(
   const signature = await cryptoProvider.subtle.sign(
     signingParameters(algorithm),
     privateKey,
-    canonicalClaimsBytes(claims),
+    canonicalClaimsBytes(claims) as unknown as BufferSource,
   );
 
   return {
@@ -302,8 +302,8 @@ export async function verifyRuntimeAttestation(
   const valid = await cryptoProvider.subtle.verify(
     signingParameters(entry.algorithm),
     publicKey,
-    signatureBytes,
-    canonicalClaimsBytes(claims),
+    signatureBytes as unknown as BufferSource,
+    canonicalClaimsBytes(claims) as unknown as BufferSource,
   );
   if (!valid) throw new AttestationError("ATTESTATION_SIGNATURE_INVALID");
   return claims;
