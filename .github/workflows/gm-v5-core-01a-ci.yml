@@ -26,6 +26,7 @@ on:
       - 'supabase/migrations/20261226130000_s02_v5_narrative_runtime_bridge.sql'
       - 'tests/gm-v5-core-01a/s02-runtime-narrative-bridge.sql'
       - 's02/v5-encounter.js'
+      - 'gm_scene/**'
       - 's02/GM_Masasi_A16_35_1_S02.html'
       - 'tests/gm-v5-core-01a/ui-contract.test.mjs'
   pull_request:
@@ -97,6 +98,9 @@ jobs:
         run: |
           node --check s02/v5-encounter.js
           node --test tests/gm-v5-core-01a/ui-contract.test.mjs
+
+      - name: Deterministic Scene and Map Engine regression suite
+        run: node gm_scene/gm_scene_tests.js
 
       - uses: denoland/setup-deno@v2
         with:
