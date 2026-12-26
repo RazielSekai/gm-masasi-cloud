@@ -47,7 +47,7 @@ function canonicalizeValue(value: unknown, path: string, seen: Set<object>): str
         throw new TypeError(path + " contains symbol properties.");
       }
       const ownKeys = Object.keys(value);
-      if (ownKeys.length !== value.length || ownKeys.some((key) => !/^(0|[1-9]\\d*)$/.test(key) || Number(key) >= value.length)) {
+      if (ownKeys.length !== value.length || ownKeys.some((key) => !/^(0|[1-9]\d*)$/.test(key) || Number(key) >= value.length)) {
         throw new TypeError(path + " must be a dense JSON array without extra properties.");
       }
       const entries: string[] = [];
