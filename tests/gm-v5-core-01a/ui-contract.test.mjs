@@ -7,7 +7,9 @@ const overlay = await readFile(new URL("../../s02/v5-encounter.js", import.meta.
 
 test("Canonical A16.35.1 interface loads the V5 encounter control", () => {
   assert.equal((html.match(/src="\.\/v5-encounter\.js"/g) || []).length, 1);
-  assert.ok(html.indexOf('src="./v5-encounter.js"') < html.toLowerCase().lastIndexOf("</body>"));
+  const bodyEnd = html.indexOf("\\n</body>\\n</html>");
+  assert.ok(bodyEnd > 0);
+  assert.ok(html.indexOf('src="./v5-encounter.js"') < bodyEnd);
 });
 
 test("V5 encounter control is embedded after the existing GM identity panel", () => {
