@@ -158,3 +158,18 @@ Deno.test("Official 2014 source provenance requires a source page and rejects 20
   result=await validateNpcCombatProfileV1({...changed,contentDigest:digest});
   if(result.valid) throw new Error("2024 NPC stat block entered the 2014 profile.");
 });
+
+
+Deno.test("NPC combat profile JSON Schema references the canonical A16.16 statBlock definition",async()=>{
+  const schemaText=await Deno.readTextFile(new URL("./NPC_COMBAT_PROFILE_V1.schema.json",import.meta.url));
+  const schema=JSON.parse(schemaText);
+  if(schema.$id!=="https://gm-masasi.invalid/schemas/npc-combat-profile.v1.schema.json" ||
+     schema.properties.statBlock.$ref!=="combatant.v1.schema.json#/$defs/statBlock" ||
+     schema.properties.ruleset.const!=="dnd5e-2014") {
+    throw new Error("NPC combat profile schema drifted from A16.16 statBlock/2014 contract.");
+  }
+  const approval=schema.properties.approval;
+  if(!approval.properties.approvedDigest || !schema.properties.contentDigest) {
+    throw new Error("NPC profile approval is not content-digest bound.");
+  }
+});
