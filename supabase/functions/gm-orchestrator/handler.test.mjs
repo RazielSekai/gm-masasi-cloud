@@ -148,7 +148,7 @@ test("Interactions API function-call round trip returns real-shaped archive resu
   assert.match(first.system_instruction, /D&D 5e 2014/);
   assert.match(first.system_instruction, /OYUN İÇİ SAHNE ANLATICISI/);
   assert.match(first.system_instruction, /olay özeti, tur raporu veya karakter tanıtım özeti değil/i);
-  assert.match(first.system_instruction, /ayrı yerlerdeki karakterleri birleştirme/i);
+  assert.match(first.system_instruction, /Farklı yerlerdeki karakterleri birleştirme/i);
   assert.match(first.system_instruction, /karakter veya kelime kotası yok/i);
   assert.doesNotMatch(first.system_instruction, /ANLATI YÖNETMENİ V1|450–900 Türkçe karakter|mutlak üst sınır/);
   assert.match(first.system_instruction, /submit_gm_update_v4 bulunuyorsa kalıcı yazma yapabilirsin/);
@@ -579,7 +579,7 @@ test("private NPC planner uses a validated stable personality profile but player
   assert.equal(plannerInput.includes(privateMarker), false);
 
   const narratorRequest = JSON.parse(interactions[1].init.body);
-  assert.match(narratorRequest.system_instruction, /ANLATI YÖNETMENİ V1/);
+  assert.match(narratorRequest.system_instruction, /OYUN İÇİ SAHNE ANLATICISI/);
   const narratorInput = JSON.stringify(narratorRequest.input);
   assert.match(narratorInput, /temkinli bir tavırla konuyu başka yöne çeker/);
   assert.equal(narratorInput.includes("personality_profile"), false);
