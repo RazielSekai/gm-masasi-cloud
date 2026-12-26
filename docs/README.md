@@ -22,6 +22,8 @@ S-02 GM işaretli silah saldırısı/hasar zar makbuzu ve oyuncu saldırı kart�
 
 S-02 saldırı makbuzunun oyuncu JWT'siyle V5 Runtime → Combat Owner zincirinden geçip HP'ye tam bir kez uygulanması, retry ve ikinci tüketim reddiyle birlikte PostgreSQL 17 kabulinden geçti: [CI #51972601173 — 64/64](https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/51972601173). Ayrıntılar teknik denetimin 12. bölümünde.
 
+V5 temel Attack Action bütçesi ve GM kontrollü tur devri de imzalı Runtime → Combat Owner hattı, aynı turda ikinci saldırının reddi, yeni tur haklarının resetlenmesi ve idempotent sıra devriyle PostgreSQL 17 kabulinden geçti: [CI #51975276932 — 64/64](https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/51975276932). Ayrıntılar teknik denetimin 13. bölümünde. Extra Attack, bonus action/off-hand, reaction, movement ve Spell Owner entegrasyonu hâlâ açık; canlıya deploy edilmedi.
+
 **[V5 özel Runtime/Combat RLS sertleştirme migration'ı](../supabase/migrations/20261226190000_v5_private_owner_rls_hardening.sql)** — CI kabulinden sonra canlıya ayrıca planlanacaktır.
 
 Mekanik test kanıtları 2026-12-26 tarihinde A16.16/Spell Engine birleşik CI #51958470314, S-02 kabul CI #51957854592, GM savaş prototipi CI #51958201752 ve Death Saves PostgreSQL 17 kabulü CI #51962828589 ile kaydedildi. Test kapsamlarının geçmesi tüm mekanik motorların V5'e entegre edildiği anlamına gelmez; açık entegrasyon işleri ve tekrar koşulları mekanik durum belgesindedir.
