@@ -170,6 +170,11 @@ test("Interactions API function-call round trip returns real-shaped archive resu
   assert.match(first.system_instruction, /70 veya daha fazla karakterse 500 karakterden kısa bir tur özeti gönderme/i);
   assert.doesNotMatch(first.system_instruction, /ANLATI YÖNETMENİ V1|450–900 Türkçe karakter|mutlak üst sınır/);
   assert.match(first.system_instruction, /submit_gm_update_v4 bulunuyorsa kalıcı yazma yapabilirsin/);
+  assert.match(first.system_instruction, /EYLEM ÇÖZÜMLEME VE SAHNE KÖPRÜSÜ/);
+  assert.match(first.system_instruction, /KONTROLÜN BEKLEME NOKTASI/);
+  assert.match(first.system_instruction, /hancı silah vermeden önce güvence bekliyorsa/i);
+  assert.match(first.system_instruction, /kayıp kızın izini bulmak için çevreyi araştırıyor/i);
+  assert.match(first.system_instruction, /SONUÇTAN SONRA SAHNE KÖPRÜSÜ/);
   assert.match(first.system_instruction, /memory_patch\.upsert\.quests/);
   assert.match(first.system_instruction, /journal_updates/);
   assert.equal(first.tools.length, 5);
@@ -1471,4 +1476,85 @@ test("substantive player actions cannot be committed as a short recap; narrator 
   assert.equal(writes.length, 0, "the short recap must never reach the V4 write RPC");
   const memoryReads = calls.filter(x => x.url.includes("/rpc/dnd_get_gm_memory_v1"));
   assert.equal(memoryReads.length, 0, "the rejected narrative must not start the persistence pipeline");
+});
+
+
+test("uncertain search attempts cannot be persisted until a verified player's Investigation or related check is requested", async () => {
+  const memory = {
+    version: 1, revision: 3, last_checkpoint_turn: 0, last_checkpoint_revision: 0,
+    checkpoint: null, campaign: "Razielin İntikamı", scene: "Orman patikası",
+    game_time_seconds: 0, combat_clock_round: 0, npcs: [], quests: [], clues: [],
+    decisions: [], open_threads: [], character_facts: [], combat: null,
+  };
+  const rpcReplies = {
+    dnd_get_gm_memory_v1: {
+      room_id: roomId, room_code: "TESTROOM", turn_no: 13, memory_revision: 3, gm_memory: memory,
+    },
+    dnd_get_gm_player_roster_v1: {
+      room_id: roomId, players: [{ id: userId, display_name: "Test Player" }],
+    },
+    dnd_get_narrative_context_read_v1: { session: { active_hooks: [] } },
+    dnd_record_memory_shadow_v1: {
+      saved: true, run_id: "40000000-0000-4000-8000-000000000001", status: "previewed",
+    },
+    dnd_apply_gm_update_v4: {
+      ok: true, mechanical_status: "applied", narrative_status: "applied",
+      narrative_digest: "b".repeat(32),
+    },
+    dnd_record_narrative_audit_event_v1: "50000000-0000-4000-8000-000000000001",
+  };
+  const userMessage = "Nero, kayıp kızın izini bulmak için yağmurun sildiği patika kenarındaki çalılıkları araştırır; kumaş parçasını inceler ve kızın hangi yöne ilerlediğini anlamaya çalışır.";
+  const scene = Array(8).fill("Nero çalılıkların arasındaki kumaş parçasını dikkatle inceler. Yağmurun izleri dağıttığı çamurlu zeminde, kumaşın lifleri ve çevredeki dallar arasında anlamı henüz kesinleşmemiş ayrıntılar vardır. Raziel birkaç adım geride beklerken ormanın sessizliği sürer.").join(" ");
+  const noRollArgs = {
+    narrative: scene,
+    memory_patch: { set: {}, upsert: {}, remove: {} },
+    journal_updates: [],
+    inventory_ops: [],
+    currency_ops: [],
+  };
+  const rollNarrative = scene + "\n\nNero'nun kumaşın izini sürmesi için Intelligence (Investigation) kontrolü gerekiyor. DC 13.\n" +
+    `[[ZAR_ISTEGI:${userId}:int:13:kontrol:investigation]]`;
+  const withRollArgs = { ...noRollArgs, narrative: rollNarrative };
+  const { handler, calls } = setup({
+    env: { GM_V4_WRITE_ENABLED: "true", SUPABASE_SERVICE_ROLE_KEY: "TEST_SERVICE_ROLE" },
+    rpcReplies,
+    interactionsReplies: [
+      {
+        status: "requires_action",
+        steps: [{
+          type: "function_call", id: "call-investigation-without-roll", name: "submit_gm_update_v4",
+          arguments: noRollArgs, status: "waiting",
+        }],
+      },
+      {
+        status: "requires_action",
+        steps: [{
+          type: "function_call", id: "call-investigation-with-roll", name: "submit_gm_update_v4",
+          arguments: withRollArgs, status: "waiting",
+        }],
+      },
+      {
+        status: "completed",
+        steps: [{ type: "model_output", content: [{ type: "text", text: "Zar isteği kaydedildi." }] }],
+      },
+    ],
+  });
+
+  const response = await handler(req({ body: {
+    protocol: "GM_ORCHESTRATOR_V1", schema_version: 1,
+    room_code: "TESTROOM", gm_key: gmKey, user_message: userMessage,
+  } }));
+  const body = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(body.ok, true);
+  assert.equal(body.text, rollNarrative);
+  const interactions = calls.filter(x => x.url.includes("/v1beta/interactions"));
+  assert.equal(interactions.length, 3);
+  const retryInput = JSON.stringify(JSON.parse(interactions[1].init.body).input);
+  assert.match(retryInput, /dnd_action_check_request_missing/);
+  assert.match(retryInput, /Intelligence \(Investigation\)/);
+  const applyCalls = calls.filter(x => x.url.includes("/rpc/dnd_apply_gm_update_v4"));
+  assert.equal(applyCalls.length, 1, "the unrolled search attempt must not be committed");
+  assert.equal(JSON.parse(applyCalls[0].init.body).p_update.narrative, rollNarrative);
 });
