@@ -344,7 +344,7 @@ test("write path refuses to run without the private audit secret", async () => {
 test("model tool schema does not accept arbitrary V4 mechanics or client-owned identifiers", () => {
   assert.equal(V4_SUBMIT_TOOL.name, "submit_gm_update_v4");
   assert.equal(V4_SUBMIT_TOOL.parameters.additionalProperties, false);
-  assert.ok(["journal_updates", "inventory_ops", "currency_ops"].every((key) => V4_SUBMIT_TOOL.parameters.required.includes(key)));
+  assert.ok(["journal_updates", "inventory_ops", "currency_ops", "action_resolution"].every((key) => V4_SUBMIT_TOOL.parameters.required.includes(key)));
   assert.match(V4_SUBMIT_TOOL.description, /aynı çağrıda inventory_ops\.add zorunludur/);
   assert.ok(!Object.hasOwn(V4_SUBMIT_TOOL.parameters.properties, "request_id"));
   assert.ok(!Object.hasOwn(V4_SUBMIT_TOOL.parameters.properties, "turn"));
