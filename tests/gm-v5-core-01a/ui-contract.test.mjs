@@ -70,6 +70,8 @@ test("V5 combat UI reads owner combatant state and exposes only GM-authorized ef
   assert.match(overlay, /data-v5-combatant-list/);
   assert.match(overlay, /data-v5-effect-target/);
   assert.match(overlay, /data-v5-effect-type/);
+  assert.match(overlay, /data-v5-effect-magical/);
+  assert.match(overlay, /effect\.magical=effectMagical\.checked===true/);
   assert.match(overlay, /data-v5-apply-effect/);
   assert.match(overlay, /combat\.effect\.apply/);
   assert.match(overlay, /expected_revisions = \{ combat: operation\.expected_revision \}/);
