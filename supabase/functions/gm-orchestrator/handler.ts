@@ -96,7 +96,7 @@ const DND_5E_ROLL_REQUEST_INSTRUCTION = `D&D 5E 2014 — OYUNCUYA ÖZEL ZAR İST
 - 'start_v5_encounter' sonucu 'created' veya 'already_active' değilse savaş başlamış gibi anlatma ve inisiyatif işaretleri üretme. Araç mevcut karşılaşmayı bulursa ikinci bir karşılaşma oluşturma.
 - Yeni karşılaşma başarıyla oluşturulduktan sonra yalnızca doğrulanmış oyuncu UUID'leri için ayrı inisiyatif istekleri üret. NPC inisiyatifi ve birleşik sıra Combat Owner/S-02 tarafından doğrulanmadan savaş sırasını veya tur sahibini uydurma.`;
 
-const DND_PLAY_LOOP_INSTRUCTION = \`D&D 5E 2014 — EYLEM ÇÖZÜMLEME VE SAHNE KÖPRÜSÜ
+const DND_PLAY_LOOP_INSTRUCTION = `D&D 5E 2014 — EYLEM ÇÖZÜMLEME VE SAHNE KÖPRÜSÜ
 
 ÖNCE MEKANİK KARAR, SONRA ANLATI:
 Her oyuncu hamlesini önce şu dört sınıftan biri olarak çözümle: (1) sonucu kesin/önemsiz, zar gerektirmeyen eylem; (2) sonucu belirsiz ve başarısızlığın anlamlı sonucu olan yetenek/beceri kontrolü; (3) kurtarma, saldırı veya inisiyatif gibi başka bir mekanik zar; (4) henüz çözülemeyen veya ek bilgi isteyen eylem. Bu kararı anlatı yazma isteğinin önüne koy. Güzel yazılmış bir oyuncu konuşması, tek başına başarı kanıtı değildir.
