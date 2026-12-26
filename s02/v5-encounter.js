@@ -190,33 +190,52 @@
   function attachPanel() {
     const context = getContext();
     const identityPanel = document.getElementById("gmIdentityPanel");
-    if (!context || !identityPanel || document.getElementById(PANEL_ID)) return;
+    const existing = document.getElementById(PANEL_ID);
+    if (!context || !identityPanel) {
+      existing?.remove();
+      return;
+    }
+    if (existing?.dataset.roomCode === context.roomCode) return;
+    existing?.remove();
+
     const panel = createPanel();
+    panel.dataset.roomCode = context.roomCode;
     identityPanel.insertAdjacentElement("afterend", panel);
 
     const createButton = panel.querySelector("[data-v5-create]");
-    const readPending = () => readJson(pendingKey(context.roomCode), null);
-    const writePending = (value) => localStorage.setItem(pendingKey(context.roomCode), JSON.stringify(value));
-    const clearPending = () => localStorage.removeItem(pendingKey(context.roomCode));
+    const readPending = (roomCode) => readJson(pendingKey(roomCode), null);
+    const writePending = (roomCode, value) => localStorage.setItem(pendingKey(roomCode), JSON.stringify(value));
+    const clearPending = (roomCode) => localStorage.removeItem(pendingKey(roomCode));
 
     const refreshButton = () => {
-      const pending = readPending();
+      const activeContext = getContext();
+      if (!activeContext) {
+        createButton.disabled = true;
+        return;
+      }
+      const pending = readPending(activeContext.roomCode);
       createButton.textContent = pending ? "Aynı karşılaşma işlemini sürdür" : "Karşılaşmayı başlat";
     };
 
     const submit = async () => {
       createButton.disabled = true;
       try {
-        let operation = readPending();
+        const activeContext = getContext();
+        if (!activeContext) throw new Error("Etkin GM oda oturumu bulunamadı.");
+        if (activeContext.roomCode !== panel.dataset.roomCode) {
+          attachPanel();
+          throw new Error("Oda değişti. Yeni oda panelini kullan.");
+        }
+        let operation = readPending(activeContext.roomCode);
         if (!operation) {
-          operation = newOperation(context.roomCode);
-          writePending(operation);
+          operation = newOperation(activeContext.roomCode);
+          writePending(activeContext.roomCode, operation);
         }
         showStatus(panel, "GM hesabı ve oda yetkisi sunucuda doğrulanıyor; karşılaşma kaydediliyor…");
-        const body = await callRuntime(context, operation);
+        const body = await callRuntime(activeContext, operation);
         const outcome = describeResult(body);
         showStatus(panel, outcome.text, outcome.kind);
-        if (outcome.terminal) clearPending();
+        if (outcome.terminal) clearPending(activeContext.roomCode);
       } catch (error) {
         showStatus(panel, String(error?.message || error), "error");
       } finally {
@@ -227,7 +246,7 @@
 
     createButton.addEventListener("click", submit);
     refreshButton();
-    if (readPending()) {
+    if (readPending(context.roomCode)) {
       showStatus(panel, "Önceki karşılaşma işlemi terminal sonuca ulaşmamış. Aynı işlem kimliğiyle güvenli kontrol yapılabilir.", "pending");
     }
   }
@@ -235,9 +254,11 @@
   function boot() {
     attachPanel();
     const app = document.getElementById("app");
-    if (!app) return;
-    const observer = new MutationObserver(() => attachPanel());
-    observer.observe(app, { childList: true, subtree: true });
+    if (app) {
+      const observer = new MutationObserver(() => attachPanel());
+      observer.observe(app, { childList: true, subtree: true });
+    }
+    window.setInterval(attachPanel, 1000);
   }
 
   if (document.readyState === "loading") {
