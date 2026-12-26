@@ -143,7 +143,7 @@ Deno.test("Owner verifier rejects expired attestations and invalid signature byt
 
   let tampered = false;
   try {
-    await verifyRuntimeAttestation({ ...attestation, signature: attestation.signature.slice(0, -2) + "AA" }, [key], expected(), { nowMs });
+    await verifyRuntimeAttestation({ ...attestation, signature: (attestation.signature[0] === "A" ? "B" : "A") + attestation.signature.slice(1) }, [key], expected(), { nowMs });
   } catch (error) {
     tampered = error instanceof AttestationError;
   }
