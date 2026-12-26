@@ -793,6 +793,21 @@ async function signOwnerRequest(
   }, { nowMs: now() });
 }
 
+function throwNarrativeOrchestratorFailure(response: Response, body: unknown): void {
+  if (response.ok) return;
+  const envelope = body !== null && typeof body === "object" && !Array.isArray(body)
+    ? body as Record<string, unknown>
+    : {};
+  const nestedError = envelope.error !== null && typeof envelope.error === "object" && !Array.isArray(envelope.error)
+    ? envelope.error as Record<string, unknown>
+    : {};
+  const candidate = nestedError.code ?? envelope.error_code ?? envelope.code;
+  if (typeof candidate === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(candidate)) {
+    throw new Error("NARRATIVE_ORCHESTRATOR_" + candidate);
+  }
+  throw new Error("NARRATIVE_ORCHESTRATOR_HTTP_" + response.status);
+}
+
 async function callNarrativeOrchestrator(
   fetchImpl: Fetcher,
   supabaseUrl: string,
@@ -814,7 +829,7 @@ async function callNarrativeOrchestrator(
       cache: "no-store",
     }, NARRATIVE_TIMEOUT_MS);
   const body = parseJsonText(await response.text());
-  if (!response.ok) throw new Error("NARRATIVE_ORCHESTRATOR_HTTP_" + response.status);
+  throwNarrativeOrchestratorFailure(response, body);
   return asRecord(body, "NARRATIVE_ORCHESTRATOR_RESULT_INVALID");
 }
 
@@ -838,7 +853,7 @@ async function callGmNarrativeOrchestrator(
       cache: "no-store",
     }, NARRATIVE_TIMEOUT_MS);
   const body = parseJsonText(await response.text());
-  if (!response.ok) throw new Error("NARRATIVE_ORCHESTRATOR_HTTP_" + response.status);
+  throwNarrativeOrchestratorFailure(response, body);
   return asRecord(body, "NARRATIVE_ORCHESTRATOR_RESULT_INVALID");
 }
 
@@ -1471,6 +1486,7 @@ export function createHandler(deps: Dependencies = {}) {
         message.startsWith("GM_ROSTER") || message === "PLAYER_ROSTER_LIMIT" ? 403 :
         message.startsWith("ATTESTATION") || message.startsWith("ROOT_") ? 503 :
         message.startsWith("RPC_") ? 503 :
+        message.startsWith("NARRATIVE_ORCHESTRATOR_") ? 502 :
         400;
       return errorResponse(status, message.toUpperCase().replace(/[^A-Z0-9_]/g, "_").slice(0, 80));
     }
