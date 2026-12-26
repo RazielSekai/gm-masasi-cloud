@@ -1,4 +1,4 @@
--- Correct the JSONB set-returning-function column reference in S-02 scene save validation.
+-- Correct the JSONB array column reference in S-02 scene save validation.
 CREATE OR REPLACE FUNCTION public.s02_scene_save_v1(
   p_code text,
   p_invite text,
@@ -67,97 +67,7 @@ BEGIN
   SELECT count(*) INTO v_entity_count
     FROM jsonb_array_elements(p_scene->'entities') AS entity(value)
    WHERE jsonb_typeof(value) IS DISTINCT FROM 'object'
-      OR coalesce(value->>'id','') !~ '^[A-Za-z0-9_-]{1,64}
-  IF v_entity_count > 0 THEN
-    RAISE EXCEPTION 'S02_SCENE_ENTITY_SCHEMA_INVALID';
-  END IF;
-
-  v_room := gm_s02.room(p_code);
-  IF v_room.invite_key IS DISTINCT FROM btrim(coalesce(p_invite,'')) THEN
-    RAISE EXCEPTION 'S02_SCENE_ROOM_INVITE_INVALID';
-  END IF;
-  v_member := gm_s02.member(v_room.id);
-  IF v_room.gm_key IS DISTINCT FROM btrim(coalesce(p_gm_key,'')) THEN
-    RAISE EXCEPTION 'S02_SCENE_GM_PERMISSION_REQUIRED';
-  END IF;
-
-  v_scene_digest := encode(sha256(convert_to(p_scene::text,'UTF8')),'hex');
-  v_request_digest := encode(sha256(convert_to(
-    jsonb_build_object(
-      'room_id',v_room.id,
-      'expected_revision',p_expected_revision,
-      'scene',p_scene
-    )::text,'UTF8'
-  )),'hex');
-
-  PERFORM pg_advisory_xact_lock(hashtextextended(v_room.id::text||':gm-scene',0));
-
-  SELECT request_digest,result
-    INTO v_existing_digest,v_existing_result
-    FROM gm_scene.scene_write_receipts
-   WHERE room_id=v_room.id
-     AND member_id=v_member
-     AND request_id=p_request_id
-   FOR UPDATE;
-  IF FOUND THEN
-    IF v_existing_digest IS DISTINCT FROM v_request_digest THEN
-      RAISE EXCEPTION 'S02_SCENE_REQUEST_DIGEST_CONFLICT';
-    END IF;
-    RETURN v_existing_result||jsonb_build_object('idempotent_replay',true);
-  END IF;
-
-  SELECT revision INTO v_current_revision
-    FROM gm_scene.room_scenes
-   WHERE room_id=v_room.id
-   FOR UPDATE;
-  v_current_revision := coalesce(v_current_revision,0);
-
-  IF p_expected_revision <> v_current_revision THEN
-    RETURN jsonb_build_object(
-      'status','conflict',
-      'room_id',v_room.id,
-      'expected_revision',p_expected_revision,
-      'current_revision',v_current_revision,
-      'retryable',true
-    );
-  END IF;
-
-  v_next_revision := v_current_revision + 1;
-
-  INSERT INTO gm_scene.room_scenes(
-    room_id,revision,scene_json,scene_digest,updated_by,updated_at
-  ) VALUES (
-    v_room.id,v_next_revision,p_scene,v_scene_digest,v_member,clock_timestamp()
-  )
-  ON CONFLICT(room_id) DO UPDATE SET
-    revision=EXCLUDED.revision,
-    scene_json=EXCLUDED.scene_json,
-    scene_digest=EXCLUDED.scene_digest,
-    updated_by=EXCLUDED.updated_by,
-    updated_at=EXCLUDED.updated_at;
-
-  INSERT INTO gm_scene.scene_revision_events(
-    room_id,revision,request_id,member_id,scene_digest
-  ) VALUES(v_room.id,v_next_revision,p_request_id,v_member,v_scene_digest);
-
-  v_result := jsonb_build_object(
-    'status','saved',
-    'room_id',v_room.id,
-    'member_id',v_member,
-    'request_id',p_request_id,
-    'revision',v_next_revision,
-    'digest',v_scene_digest,
-    'updated_at',clock_timestamp(),
-    'idempotent_replay',false
-  );
-
-  INSERT INTO gm_scene.scene_write_receipts(
-    room_id,member_id,request_id,request_digest,result
-  ) VALUES(v_room.id,v_member,p_request_id,v_request_digest,v_result);
-
-  RETURN v_result;
-END;
-$function$;
+      OR coalesce(value->>'id','') !~ '^[A-Za-z0-9_-]{1,64}$'
       OR coalesce(value->>'kind','') NOT IN ('pc','ally','neutral','enemy','object')
       OR jsonb_typeof(value->'x') IS DISTINCT FROM 'number'
       OR jsonb_typeof(value->'y') IS DISTINCT FROM 'number';
