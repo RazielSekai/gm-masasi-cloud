@@ -555,7 +555,8 @@ function detectRequiredPlayerActionChecks(userMessage: string): PlayerActionChec
   if (/(ikna|inandır|razı\s+et|pazarlık|güvenini\s+kazan|tehdit|gözdağı|blöf|yalan\s+söyle|kandır|söz\s+ver|yemin\s+et|güvence\s+ver|bana\s+güven)/u.test(source)) {
     required.push("social_influence");
   }
-  if (/(araştır|incele|iz\s+sür|iz.{0,18}ara|izleri?\s+takip|ipucu.{0,24}bul|bul.{0,24}ipucu|yönünü\s+bul|yolunu\s+bul|etraf[ıa]\s+(?:ara|bak)|çevreyi\s+(?:ara|incele)|kumaş.{0,80}(?:kız|kıyafet|hangi\s+yön))/u.test(source)) {
+  const clueSearch = /(?:iz.{0,160}(?:araştır|incele|bak|bul|takip)|ipucu.{0,60}(?:araştır|incele|bak|bul|çıkar)|(?:araştır|incele|bak|iz\s+sür|takip\s+et).{0,80}(?:kayıp|kız|iz|ipucu|kumaş|patika|yön|delil|çevre|etraf)|(?:kumaş|bez|işaret|belge).{0,80}(?:incele|araştır|bak|anlamaya\s+çalış)|yönünü\s+bul|yolunu\s+bul|etraf[ıa]\s+(?:ara|bak))/u.test(source);
+  if (clueSearch) {
     required.push("search_or_investigation");
   }
   return required;
