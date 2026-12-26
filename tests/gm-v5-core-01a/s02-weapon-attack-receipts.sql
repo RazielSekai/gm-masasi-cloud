@@ -197,7 +197,7 @@ BEGIN
     '65000000-0000-4000-8000-000000000001',
     '66000000-0000-4000-8000-000000000001',
     '67000000-0000-4000-8000-000000000001',
-    'weapon-attack:'||v_result->>'receipt_id',
+    'weapon-attack:'||(v_result->>'receipt_id'),
     'sha256:'||repeat('e',64),(v_result->>'receipt_id')::uuid
   );
   IF v_apply_duplicate->>'status'<>'duplicate' THEN
