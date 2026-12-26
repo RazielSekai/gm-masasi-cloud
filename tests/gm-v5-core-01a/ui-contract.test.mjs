@@ -36,12 +36,19 @@ test("GM panel can query and render the server-side active encounter", () => {
 
 test("UI sends server-derived GM encounter command and never calls V4 write RPC", () => {
   assert.match(overlay, /GM_GAME_COMMAND_V1/);
-  assert.match(overlay, /command_type:\s*"encounter\.create"/);
-  assert.match(overlay, /expected_revisions:\s*\{\s*combat:\s*null\s*\}/);
-  assert.match(overlay, /payload:\s*\{\s*npc_ids:\s*\[\]\s*\}/);
+  assert.match(overlay, /body\.command_type = "encounter\.create"/);
+  assert.match(overlay, /body\.expected_revisions = \{ combat: null \}/);
+  assert.match(overlay, /body\.payload = \{ npc_ids: \[\] \}/);
   assert.match(overlay, /functions\/v1\/gm-v5-runtime/);
   assert.doesNotMatch(overlay, /dnd_apply_gm_update_v4/);
   assert.doesNotMatch(overlay, /SUPABASE_SERVICE_ROLE_KEY/);
+});
+
+test("Active encounter refresh uses a separate signed read command", () => {
+  assert.match(overlay, /callRuntime\(activeContext,queryOperation,"query_active_encounter"\)/);
+  assert.match(overlay, /if \(action === "execute"\)/);
+  assert.match(overlay, /renderEncounter\(body\.encounter \|\| owner\.encounter\)/);
+  assert.match(overlay, /hasActiveEncounter/);
 });
 
 test("UI persists the same operation and idempotency key while the result is pending", () => {
