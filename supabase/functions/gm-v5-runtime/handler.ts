@@ -45,7 +45,7 @@ type RuntimeCommand = {
   request_id: string;
   operation_id: string;
   idempotency_key?: string;
-  command_type?: "encounter.create" | "narrative.turn" | "narrative.gm_turn";
+  command_type?: "encounter.create" | "combat.effect.apply" | "narrative.turn" | "narrative.gm_turn";
   expected_revisions?: { combat: number | null };
   payload?: {
     npc_ids?: string[];
