@@ -1,6 +1,6 @@
 -- Real PostgreSQL acceptance for V3/V4 + A16.32 + A16.34.7 + NE V2 scene projection.
 -- This file is run only against an ephemeral PostgreSQL 17 CI service.
-\\ir ../../supabase/migrations/20261226100000_ne_v2_atomic_scene_projection_v1.sql
+\ir ../../supabase/migrations/20261226100000_ne_v2_atomic_scene_projection_v1.sql
 DO $accept$
 DECLARE
   v_room_id uuid := '10000000-0000-4000-8000-000000000001';
