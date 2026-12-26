@@ -2,7 +2,7 @@ name: GM Masası V5 CORE-01A CI
 
 on:
   push:
-    branches: [feature/core-01a]
+    branches: [feature/core-01a, feature/v5-narrative-bridge-20261226]
     paths:
       - '.github/workflows/gm-v5-core-01a-ci.yml'
       - 'supabase/migrations/20261226010000_v5_core_01a_encounter_shell.sql'
@@ -17,6 +17,13 @@ on:
       - 'GM_MASASI_A16_16_ORTAK_SAVASCI_MOTORU/schemas/combatant.v1.schema.json'
       - 'supabase/functions/gm-v5-runtime/**'
       - 'supabase/functions/gm-v5-combat-owner/**'
+      - 'supabase/functions/gm-orchestrator/**'
+      - 'supabase/functions/gm-context/**'
+      - 'supabase/functions/_shared/gm-v5-narrative-bridge.ts'
+      - 'supabase/migrations/20261226100000_ne_v2_atomic_scene_projection_v1.sql'
+      - 'supabase/migrations/20261226120000_gm_v4_receipt_safe_readback_v1.sql'
+      - 'supabase/migrations/20261226130000_s02_v5_narrative_runtime_bridge.sql'
+      - 'tests/gm-v5-core-01a/s02-runtime-narrative-bridge.sql'
       - 's02/v5-encounter.js'
       - 's02/GM_Masasi_A16_35_1_S02.html'
       - 'tests/gm-v5-core-01a/ui-contract.test.mjs'
@@ -34,6 +41,13 @@ on:
       - 'GM_MASASI_A16_16_ORTAK_SAVASCI_MOTORU/schemas/combatant.v1.schema.json'
       - 'supabase/functions/gm-v5-runtime/**'
       - 'supabase/functions/gm-v5-combat-owner/**'
+      - 'supabase/functions/gm-orchestrator/**'
+      - 'supabase/functions/gm-context/**'
+      - 'supabase/functions/_shared/gm-v5-narrative-bridge.ts'
+      - 'supabase/migrations/20261226100000_ne_v2_atomic_scene_projection_v1.sql'
+      - 'supabase/migrations/20261226120000_gm_v4_receipt_safe_readback_v1.sql'
+      - 'supabase/migrations/20261226130000_s02_v5_narrative_runtime_bridge.sql'
+      - 'tests/gm-v5-core-01a/s02-runtime-narrative-bridge.sql'
       - 's02/v5-encounter.js'
       - 's02/GM_Masasi_A16_35_1_S02.html'
       - 'tests/gm-v5-core-01a/ui-contract.test.mjs'
@@ -102,6 +116,12 @@ jobs:
 
       - name: V5 Edge feature-flag and service-role guard tests
         run: deno test supabase/functions/_shared/gm-v5-edge-guards.test.ts
+
+      - name: Type-check signed S-02 narrative bridge, Orchestrator and GM Context
+        run: deno check supabase/functions/gm-v5-runtime/handler.ts supabase/functions/gm-orchestrator/handler.ts supabase/functions/gm-context/handler.ts supabase/functions/_shared/gm-v5-narrative-bridge.ts
+
+      - name: Run existing GM Context, Orchestrator and V4 adapter suites
+        run: node --experimental-strip-types --test supabase/functions/gm-context/handler.test.mjs supabase/functions/gm-orchestrator/handler.test.mjs tests/gm-v4-orchestrator/v4-adapter.test.mjs
 
       - name: Type-check V5 Runtime, Combat Owner and NPC profile
         run: deno check supabase/functions/gm-v5-runtime/handler.ts supabase/functions/gm-v5-combat-owner/handler.ts supabase/functions/_shared/npc-combat-profile.v1.ts
@@ -182,6 +202,17 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226018001_v5_npc_combat_profiles_and_initiative_receipts.sql
       - name: Apply authoritative mixed player/NPC initiative commit migration
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226019000_v5_authoritative_initiative_commit.sql
+
+      - name: Apply verified NE V2 and V4 receipt support
+        run: |
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226100000_ne_v2_atomic_scene_projection_v1.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226120000_gm_v4_receipt_safe_readback_v1.sql
+
+      - name: Apply S-02 signed narrative Runtime bridge and narrow GM RPC grants
+        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226130000_s02_v5_narrative_runtime_bridge.sql
+
+      - name: Prove player-bound S-02 narrative bridge and service-role security boundary
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-runtime-narrative-bridge.sql
 
       - name: Runtime public-key registry lifecycle acceptance
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/key-registry.sql
