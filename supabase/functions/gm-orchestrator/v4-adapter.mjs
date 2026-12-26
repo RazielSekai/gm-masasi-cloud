@@ -592,9 +592,79 @@ function validateCurrencyOps(raw) {
   });
 }
 
+const ACTION_RESOLUTION_KINDS = new Set(["no_roll", "ability_check", "saving_throw", "weapon_attack", "initiative"]);
+const ACTION_RESOLUTION_SKILLS = new Set([
+  "acrobatics", "animal_handling", "arcana", "athletics", "deception", "history",
+  "insight", "intimidation", "investigation", "medicine", "nature", "perception",
+  "performance", "persuasion", "religion", "sleight_of_hand", "stealth", "survival",
+]);
+
+function validateActionResolution(value) {
+  if (!Array.isArray(value) || value.length < 1 || value.length > 16) fail("v4_action_resolution_required");
+  const allowed = new Set([
+    "player_id", "action_summary", "result_kind", "ability", "skill", "dc",
+    "check_mode", "check_group_id", "target_actor_id", "weapon_instance_id",
+    "advantage", "marker", "rationale",
+  ]);
+  const seen = new Set();
+  return value.map((item) => {
+    if (!isObject(item) || Object.keys(item).some((key) => !allowed.has(key))) fail("v4_action_resolution_record_invalid");
+    if (!UUID_RE.test(String(item.player_id || ""))) fail("v4_action_resolution_player_invalid");
+    const actionSummary = safeText(item.action_summary, 180, "v4_action_resolution_action_invalid");
+    const rationale = safeText(item.rationale, 240, "v4_action_resolution_rationale_invalid");
+    if (!ACTION_RESOLUTION_KINDS.has(item.result_kind)) fail("v4_action_resolution_kind_invalid");
+    if (typeof item.marker !== "string" || item.marker.length > 240) fail("v4_action_resolution_marker_invalid");
+    const mode = item.check_mode ?? "individual";
+    if (!["individual", "group", "contested"].includes(mode)) fail("v4_action_resolution_mode_invalid");
+    const row = {
+      player_id: item.player_id,
+      action_summary: actionSummary,
+      result_kind: item.result_kind,
+      check_mode: mode,
+      marker: item.marker,
+      rationale,
+    };
+    if (item.check_group_id !== undefined) {
+      row.check_group_id = safeText(item.check_group_id, 80, "v4_action_resolution_group_invalid");
+    }
+    if (item.result_kind === "ability_check" || item.result_kind === "saving_throw") {
+      if (!["str", "dex", "con", "int", "wis", "cha"].includes(item.ability)) fail("v4_action_resolution_ability_invalid");
+      if (!Number.isInteger(item.dc) || item.dc < 1 || item.dc > 30) fail("v4_action_resolution_dc_invalid");
+      row.ability = item.ability;
+      row.dc = item.dc;
+      if (item.result_kind === "ability_check") {
+        if (item.skill !== undefined && !ACTION_RESOLUTION_SKILLS.has(item.skill)) fail("v4_action_resolution_skill_invalid");
+        if (item.skill !== undefined) row.skill = item.skill;
+      } else if (item.skill !== undefined) {
+        fail("v4_action_resolution_saving_throw_skill_forbidden");
+      }
+    } else if (item.result_kind === "weapon_attack") {
+      if (typeof item.target_actor_id !== "string" || !item.target_actor_id.trim() || item.target_actor_id.length > 100) fail("v4_action_resolution_target_invalid");
+      if (typeof item.weapon_instance_id !== "string" || !item.weapon_instance_id.trim() || item.weapon_instance_id.length > 110) fail("v4_action_resolution_weapon_invalid");
+      const advantage = item.advantage ?? "normal";
+      if (!["normal", "advantage", "disadvantage"].includes(advantage)) fail("v4_action_resolution_advantage_invalid");
+      row.target_actor_id = item.target_actor_id;
+      row.weapon_instance_id = item.weapon_instance_id;
+      row.advantage = advantage;
+    } else if (item.result_kind === "initiative") {
+      if (item.ability !== undefined || item.skill !== undefined || item.dc !== undefined) fail("v4_action_resolution_initiative_fields_forbidden");
+    } else {
+      if (item.ability !== undefined || item.skill !== undefined || item.dc !== undefined ||
+          item.target_actor_id !== undefined || item.weapon_instance_id !== undefined) {
+        fail("v4_action_resolution_no_roll_fields_forbidden");
+      }
+      if (item.marker !== "") fail("v4_action_resolution_no_roll_marker_forbidden");
+    }
+    const identity = item.player_id.toLowerCase() + "|" + item.result_kind + "|" + actionSummary.toLocaleLowerCase("tr-TR");
+    if (seen.has(identity)) fail("v4_action_resolution_duplicate");
+    seen.add(identity);
+    return row;
+  });
+}
+
 function validateSubmission(args) {
   if (!isObject(args)) fail("v4_submission_not_object");
-  const allowed = new Set(["narrative", "memory_patch", "ne", "checkpoint", "atlas_updates", "journal_updates", "inventory_ops", "currency_ops"]);
+  const allowed = new Set(["narrative", "memory_patch", "ne", "checkpoint", "atlas_updates", "journal_updates", "inventory_ops", "currency_ops", "action_resolution"]);
   for (const key of Object.keys(args)) if (!allowed.has(key)) fail(`v4_submission_unknown_field_${key}`);
   const narrative = safeText(args.narrative, 6000, "v4_narrative_invalid");
   if (Array.from(narrative).length < 1) fail("v4_narrative_empty");
@@ -613,7 +683,7 @@ function validateSubmission(args) {
   }
   const inventory_ops = validateInventoryOps(args.inventory_ops);
   const currency_ops = validateCurrencyOps(args.currency_ops);
-  return { narrative, memory_patch: clone(args.memory_patch), ne: args.ne, checkpoint: args.checkpoint, atlas_updates: clone(atlas), journal_updates: clone(journal), inventory_ops, currency_ops };
+  return { narrative, memory_patch: clone(args.memory_patch), ne: args.ne, checkpoint: args.checkpoint, atlas_updates: clone(atlas), journal_updates: clone(journal), inventory_ops, currency_ops, action_resolution: args.action_resolution === undefined ? [] : validateActionResolution(args.action_resolution) };
 }
 
 async function callRpc(fetcher, supabaseUrl, apiKey, authHeader, name, args, timeoutMs = 15_000) {
@@ -1014,7 +1084,7 @@ export async function applyGmUpdateV4(args, options) {
 export const V4_SUBMIT_TOOL = {
   type: "function",
   name: "submit_gm_update_v4",
-  description: "Bu tur için GM_UPDATE_V4 yazma önerisini sunucuya teslim eder. Anlatı, hafıza farkları, Günlük/Külliyat kayıtları ile doğrulanmış envanter ve para işlemlerini gönder. NPC bir eşyayı gerçekten teslim ettiyse aynı çağrıda inventory_ops.add zorunludur; teslim gerçekleşti diye anlatıp envanteri boş bırakma. Her turda journal_updates, inventory_ops ve currency_ops dizilerini açıkça gönder; değişiklik yoksa boş dizi kullan. Eşya/para yalnızca ENVANTER OLAY BATCH'i ve oyuncu hamleleriyle doğrulanıyorsa değiştir. Sunucu işlem kimliklerini, tur/revizyon ve batch makbuzlarını doğrular. HP/XP/hasar, savaş, büyü, harita ve motor olaylarını değiştirme. Her turda yalnızca bir kez çağır.",
+  description: "Bu tur için GM_UPDATE_V4 yazma önerisini sunucuya teslim eder. Anlatı, hafıza farkları, Günlük/Külliyat kayıtları ile doğrulanmış envanter ve para işlemlerini gönder. NPC bir eşyayı gerçekten teslim ettiyse aynı çağrıda inventory_ops.add zorunludur; teslim gerçekleşti diye anlatıp envanteri boş bırakma. Her turda action_resolution, journal_updates, inventory_ops ve currency_ops dizilerini açıkça gönder. action_resolution her oyuncu hamlesi için tek kayıt içermeli; tüm 18 beceriyi doğru yetenekle eşleştir, zar gerekmeyen eylemleri no_roll olarak gerekçelendir ve gereken her zar/saldırı/inisiyatif işaretini ekle. Değişiklik olmayan journal_updates, inventory_ops ve currency_ops için boş dizi kullan. Eşya/para yalnızca ENVANTER OLAY BATCH'i ve oyuncu hamleleriyle doğrulanıyorsa değiştir. Sunucu işlem kimliklerini, tur/revizyon ve batch makbuzlarını doğrular. HP/XP/hasar, savaş, büyü, harita ve motor olaylarını değiştirme. Her turda yalnızca bir kez çağır.",
   parameters: {
     type: "object",
     properties: {
@@ -1028,6 +1098,32 @@ export const V4_SUBMIT_TOOL = {
         },
         required: ["set", "upsert", "remove"],
         additionalProperties: false,
+      },
+      action_resolution: {
+        type: "array",
+        minItems: 1,
+        maxItems: 16,
+        description: "Mevcut turdaki her oyuncu eylemini mekanik olarak sınıflandır. no_roll için marker boş; her zar türü için doğru ve tam işaret gerekir.",
+        items: {
+          type: "object",
+          properties: {
+            player_id: { type: "string", format: "uuid" },
+            action_summary: { type: "string", minLength: 3, maxLength: 180 },
+            result_kind: { type: "string", enum: ["no_roll", "ability_check", "saving_throw", "weapon_attack", "initiative"] },
+            ability: { type: "string", enum: ["str", "dex", "con", "int", "wis", "cha"] },
+            skill: { type: "string", enum: ["acrobatics", "animal_handling", "arcana", "athletics", "deception", "history", "insight", "intimidation", "investigation", "medicine", "nature", "perception", "performance", "persuasion", "religion", "sleight_of_hand", "stealth", "survival"] },
+            dc: { type: "integer", minimum: 1, maximum: 30 },
+            check_mode: { type: "string", enum: ["individual", "group", "contested"] },
+            check_group_id: { type: "string", maxLength: 80 },
+            target_actor_id: { type: "string", maxLength: 100 },
+            weapon_instance_id: { type: "string", maxLength: 110 },
+            advantage: { type: "string", enum: ["normal", "advantage", "disadvantage"] },
+            marker: { type: "string", maxLength: 240 },
+            rationale: { type: "string", minLength: 5, maxLength: 240 },
+          },
+          required: ["player_id", "action_summary", "result_kind", "check_mode", "marker", "rationale"],
+          additionalProperties: false,
+        },
       },
       ne: { type: "object" },
       checkpoint: { type: "object" },
@@ -1085,7 +1181,7 @@ export const V4_SUBMIT_TOOL = {
         },
       },
     },
-    required: ["narrative", "memory_patch", "journal_updates", "inventory_ops", "currency_ops"],
+    required: ["narrative", "memory_patch", "journal_updates", "inventory_ops", "currency_ops", "action_resolution"],
     additionalProperties: false,
   },
 };
