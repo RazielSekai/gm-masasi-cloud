@@ -472,8 +472,15 @@ export function buildMemoryShadow(before, after, narrative, turnNo) {
   };
 }
 
-function normalizeNe(raw, turnNo, activeHooks) {
+function normalizeNe(raw, turnNo, activeHooks, activeSceneNpcIds = []) {
+  if (!Array.isArray(activeSceneNpcIds) || activeSceneNpcIds.length > 8 ||
+      activeSceneNpcIds.some((id) => typeof id !== "string" || !NPC_ID_RE.test(id)) ||
+      new Set(activeSceneNpcIds).size !== activeSceneNpcIds.length) {
+    fail("v4_scene_npc_ids_invalid");
+  }
+  const sceneNpcIds = [...activeSceneNpcIds];
   const fallback = {
+    active_scene_npc_ids: sceneNpcIds,
     v: 2,
     turn_id: `tur-${turnNo}`,
     tone: "matter_of_fact",
@@ -500,8 +507,8 @@ function normalizeNe(raw, turnNo, activeHooks) {
     if (telemetry[key] !== undefined && (!Number.isInteger(telemetry[key]) || telemetry[key] < min || telemetry[key] > max)) fail(`v4_ne_${key}_invalid`);
   }
   const state = raw.state_updates;
-  if (!isObject(state) || !Array.isArray(state.relationship_deltas) || state.relationship_deltas.length > 4 || !Array.isArray(state.npc_knowledge_updates) || state.npc_knowledge_updates.length > 12) fail("v4_ne_state_updates_invalid");
-  return clone(raw);
+  if (!isObject(state) || !Array.isArray(state.relationship_deltas) || state.relationship_deltas.length > 4 || !Array.isArray(state.npc_knowledge_updates) || state.npc_knowledge_updates.length > 2) fail("v4_ne_state_updates_invalid");
+  return { ...clone(raw), active_scene_npc_ids: sceneNpcIds };
 }
 
 function validateSubmission(args) {
@@ -649,11 +656,46 @@ export async function applyGmUpdateV4(args, options) {
     gmKey,
     uuid = () => crypto.randomUUID(),
     timeoutMs = 15_000,
+    requestId: suppliedRequestId = null,
     activeHooks = [],
+    activeSceneNpcIds = [],
     createNpcPersonalityProfile = null,
   } = options || {};
   if (!supabaseUrl || !apiKey || !authHeader || !roomCode || !gmKey) fail("v4_write_context_missing");
   if (!serviceRoleKey) fail("v4_audit_secret_missing_write_disabled");
+  const requestId = suppliedRequestId ?? uuid();
+  if (typeof requestId !== "string" || !UUID_RE.test(requestId)) fail("v4_write_request_id_invalid_uuid");
+  if (!Array.isArray(activeSceneNpcIds) || activeSceneNpcIds.length > 8 ||
+      activeSceneNpcIds.some((id) => typeof id !== "string" || !NPC_ID_RE.test(id)) ||
+      new Set(activeSceneNpcIds).size !== activeSceneNpcIds.length) {
+    fail("v4_scene_npc_ids_invalid");
+  }
+
+  // A committed V4 receipt is the authoritative replay boundary. Read only
+  // the player-facing narrative and status; never repeat shadow or V4 writes.
+  const priorReceipt = await callRpc(fetcher, supabaseUrl, apiKey, authHeader, "dnd_get_gm_update_v4_receipt_status_v1", {
+    p_room_code: roomCode,
+    p_gm_key: gmKey,
+    p_request_id: requestId,
+  }, timeoutMs);
+  if (!isObject(priorReceipt) || typeof priorReceipt.found !== "boolean") fail("v4_write_receipt_status_invalid");
+  if (priorReceipt.found) {
+    if (priorReceipt.replayable !== true || typeof priorReceipt.narrative !== "string" || !priorReceipt.narrative.trim()) {
+      fail("v4_write_existing_receipt_not_replayable");
+    }
+    return {
+      ok: true,
+      narrative: priorReceipt.narrative,
+      mechanical_status: "replayed",
+      narrative_status: priorReceipt.narrative_status === "applied" ? "applied" : "not_recorded",
+      request_id: requestId,
+      turn: Number.isInteger(priorReceipt.turn) ? priorReceipt.turn : null,
+      memory_revision: Number.isInteger(priorReceipt.memory_revision) ? priorReceipt.memory_revision : null,
+      replayed: true,
+      audit: { attempted: false, ok: true, code: "committed_receipt_replayed" },
+      shadow: { status: "receipt_replay", unverified_operations: 0 },
+    };
+  }
 
   const read = await callRpc(fetcher, supabaseUrl, apiKey, authHeader, "dnd_get_gm_memory_v1", {
     p_room_code: roomCode,
@@ -732,8 +774,6 @@ export async function applyGmUpdateV4(args, options) {
     p_gm_key: gmKey,
   }, timeoutMs);
   if (!isObject(batch) || batch.batch_kind !== "narrative" || !UUID_RE.test(String(batch.batch_id || "")) || !Number.isSafeInteger(Number(batch.through_seq)) || Number(batch.through_seq) < 0) fail("v4_write_narrative_batch_invalid");
-  const requestId = uuid();
-  if (!UUID_V4_RE.test(requestId)) fail("v4_write_request_id_invalid_uuidv4");
   const shadow = buildMemoryShadow(before, after, submission.narrative, turnNo);
   const shadowResult = await callRpc(fetcher, supabaseUrl, apiKey, authHeader, "dnd_record_memory_shadow_v1", {
     p_room_code: roomCode,
@@ -752,7 +792,7 @@ export async function applyGmUpdateV4(args, options) {
   }, timeoutMs);
   if (!isObject(shadowResult) || shadowResult.saved !== true || shadowResult.status !== "previewed") fail("v4_write_shadow_preview_not_saved");
 
-  const currentNe = normalizeNe(submission.ne, turnNo, storedHooks);
+  const currentNe = normalizeNe(submission.ne, turnNo, storedHooks, activeSceneNpcIds);
   currentNe.telemetry_summary.ended_with_question = /\?\s*[”"')\]]*$/u.test(submission.narrative);
   const payload = {
     protocol: "GM_UPDATE_V4",
