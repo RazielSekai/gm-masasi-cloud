@@ -924,6 +924,7 @@ export function createHandler(deps: Dependencies) {
       const seenFunctionCallIds = new Set<string>();
       const seenModelStepKeys = new Set<string>();
       let functionCalls = 0;
+      const activeSceneNpcIds = new Set<string>(parsed.npc_ids);
       let v4WriteAttempted = false;
       let npcProfileGenerationCount = 0;
       let committedNarrative: string | null = null;
@@ -1033,10 +1034,12 @@ export function createHandler(deps: Dependencies) {
                   serviceRoleKey,
                   roomCode: parsed.room_code,
                   gmKey: parsed.gm_key,
+                  requestId: parsed.request_id,
                   uuid,
                   timeoutMs,
                   activeHooks: Array.isArray((initial.privateNarrativeContext as AnyRecord | undefined)?.session?.active_hooks)
                     ? (initial.privateNarrativeContext as AnyRecord).session.active_hooks : [],
+                  activeSceneNpcIds: [...activeSceneNpcIds],
                 createNpcPersonalityProfile: async (npc: AnyRecord, context: AnyRecord) => {
                   if (!shouldCreateNpcPersonalityProfile(npc)) return null;
 
@@ -1104,11 +1107,33 @@ export function createHandler(deps: Dependencies) {
               }
             }
           } else {
-            result = await executeTool({
-              id: call.id,
-              name: call.name,
-              args: call.arguments,
-            }, parsed, authHeader, supabaseUrl, apiKey);
+            if (call.name === "get_npc_context") {
+              const selected = validateToolCall(call.name, call.arguments).npc_ids as string[];
+              const combined = new Set<string>([...activeSceneNpcIds, ...selected]);
+              if (combined.size > 8) {
+                result = {
+                  name: "get_npc_context",
+                  id: call.id,
+                  response: { ok: false, error: { code: "active_scene_npc_limit" } },
+                  elapsed_ms: 0,
+                };
+              } else {
+                result = await executeTool({
+                  id: call.id,
+                  name: call.name,
+                  args: call.arguments,
+                }, parsed, authHeader, supabaseUrl, apiKey);
+                if (result.response.ok === true) {
+                  for (const npcId of selected) activeSceneNpcIds.add(npcId);
+                }
+              }
+            } else {
+              result = await executeTool({
+                id: call.id,
+                name: call.name,
+                args: call.arguments,
+              }, parsed, authHeader, supabaseUrl, apiKey);
+            }
           }
           trace.push({
             name: result.name,

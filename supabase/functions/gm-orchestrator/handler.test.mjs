@@ -43,6 +43,9 @@ function setup({ interactionsReplies = [], gateway = fixtureGateway(), auth = re
       if (String(url).includes("/rpc/")) {
         const name = String(url).split("/rpc/")[1];
         const next = rpcReplies[name];
+        if (next === undefined && name === "dnd_get_gm_update_v4_receipt_status_v1") {
+          return response({ found: false });
+        }
         if (next === undefined && name === "dnd_get_gm_player_roster_v1") {
           return response({
             room_id: "10000000-0000-4000-8000-000000000001",
@@ -797,6 +800,18 @@ test("Gemini-created consequential NPC receives its private profile in the same 
     rpcReplies,
     interactionsReplies: [
       {
+        id: "interaction-scene-npc-context",
+        status: "requires_action",
+        steps: [{
+          type: "function_call",
+          id: "call-scene-npc-context",
+          name: "get_npc_context",
+          arguments: { npc_ids: ["npc:deneme-muhafiz"] },
+          status: "waiting",
+        }],
+        usage: { total_input_tokens: 20, total_output_tokens: 5, total_tokens: 25 },
+      },
+      {
         id: "interaction-narrator-submit",
         status: "requires_action",
         steps: [{
@@ -847,22 +862,39 @@ test("Gemini-created consequential NPC receives its private profile in the same 
     ],
   });
 
-  const result = await handler(req());
+  const result = await handler(req({ body: {
+    protocol: "GM_ORCHESTRATOR_V1",
+    schema_version: 1,
+    room_code: "TESTROOM",
+    gm_key: gmKey,
+    user_message: "Muhafızın sahnedeki davranışını ve geçmişini değerlendir.",
+    npc_ids: ["npc:arven"],
+  } }));
   const body = await result.json();
 
   assert.equal(result.status, 200);
   assert.equal(body.ok, true);
-  assert.equal(body.function_calls, 1);
+  assert.equal(body.function_calls, 2);
 
   const interactions = calls.filter((call) =>
     call.url.includes("/v1beta/interactions")
   );
 
-  assert.equal(interactions.length, 3);
+  assert.equal(interactions.length, 4);
 
-  const narratorSubmit = JSON.parse(interactions[0].init.body);
-  const profileRequest = JSON.parse(interactions[1].init.body);
-  const narratorFinal = JSON.parse(interactions[2].init.body);
+  const narratorFirst = JSON.parse(interactions[0].init.body);
+  const narratorSubmit = JSON.parse(interactions[1].init.body);
+  const profileRequest = JSON.parse(interactions[2].init.body);
+  const narratorFinal = JSON.parse(interactions[3].init.body);
+
+  const npcGatewayCalls = calls.filter(call => call.url.includes("/functions/v1/gm-context"));
+  assert.equal(npcGatewayCalls.length, 2);
+  assert.deepEqual(JSON.parse(npcGatewayCalls[0].init.body).npc_ids, ["npc:arven"]);
+  assert.deepEqual(
+    JSON.parse(npcGatewayCalls[1].init.body).tool_calls[0].arguments.npc_ids,
+    ["npc:deneme-muhafiz"]
+  );
+  assert.ok(Array.isArray(narratorFirst.tools));
 
   // The profile generator is a separate stateless, tool-less GM-private call.
   assert.equal(profileRequest.store, false);
@@ -922,6 +954,14 @@ test("Gemini-created consequential NPC receives its private profile in the same 
 
   assert.equal(appliedMemory.revision, 9);
   assert.equal(applyPayload.p_update.base_revision, 8);
+  assert.equal(applyPayload.p_update.request_id, "12345678-1234-4234-8234-123456789abe");
+  const receiptLookup = calls.find(call => call.url.includes("/rpc/dnd_get_gm_update_v4_receipt_status_v1"));
+  assert.ok(receiptLookup);
+  assert.equal(JSON.parse(receiptLookup.init.body).p_request_id, applyPayload.p_update.request_id);
+  assert.deepEqual(applyPayload.p_update.ne.active_scene_npc_ids, [
+    "npc:arven",
+    "npc:deneme-muhafiz",
+  ]);
 
   assert.doesNotMatch(body.text, /primary_drive|Deneme Muhafızı/);
 });
