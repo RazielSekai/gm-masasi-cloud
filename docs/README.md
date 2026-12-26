@@ -28,6 +28,8 @@ V5 temel Attack Action bütçesi ve GM kontrollü tur devri de imzalı Runtime �
 
 Mekanik test kanıtları 2026-12-26 tarihinde A16.16/Spell Engine birleşik CI #51958470314, S-02 kabul CI #51957854592, GM savaş prototipi CI #51958201752 ve Death Saves PostgreSQL 17 kabulü CI #51962828589 ile kaydedildi. Test kapsamlarının geçmesi tüm mekanik motorların V5'e entegre edildiği anlamına gelmez; açık entegrasyon işleri ve tekrar koşulları mekanik durum belgesindedir.
 
+Canlı Supabase ile ana dal arasındaki son dağıtım farkları, eksik migration/Edge Function listesi ve güvenli release sırası için: [V5 Production Playability Gate](V5_PRODUCTION_PLAYABILITY_GATE_2026-12-26.md).
+
 Kaynak dalı: `feature/v5-full-integration-20261226`
 
 Canlı Supabase projesine bağlanır. HTML yalnızca publishable key içerir; private signer, service-role veya Gemini secret içermez.
