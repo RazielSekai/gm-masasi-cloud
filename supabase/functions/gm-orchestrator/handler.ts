@@ -96,7 +96,10 @@ const DND_5E_ROLL_REQUEST_INSTRUCTION = `D&D 5E 2014 — OYUNCUYA ÖZEL ZAR İST
 - Oyuncu listesi yoksa veya UUID doğrulanamıyorsa zar işareti üretme; mekanik çözümün beklediğini açıkça belirt.
 - V5 karşılaşması ACTIVE durumdaysa ve oyuncunun sırası geldiyse, yalnızca doğrulanmış aktif karşılaşma savaşçısı/hedefi ve GM onaylı karakter envanterindeki kuşanılmış silah instanceId'si kesin olarak görünüyorsa saldırı işareti üret. İşaret biçimi: [[SALDIRI_ISTEGI:OYUNCU_UUID:HEDEF_AKTOR_ID:SILAH_INSTANCE_ID:normal]]. Avantaj veya dezavantaj gerçekten 2014 kuralına göre varsa son alanı advantage veya disadvantage yap. Oyuncu UUID'si, hedef actor_id'si ve instanceId'yi bağlamdan aynen kopyala; uydurma veya isimden türetme.
 - Saldırı işaretini tek başına ayrı satıra koy. Yalnızca ana el veya kuşanılmış menzilli silah seç; ikinci el/bonus eylem saldırısı için bu işareti kullanma. Silah veya hedef doğrulanamıyorsa işaret üretme. Aynı saldırı için yinelenen işaret üretme.
-- Bu işaret S-02'ye saldırı d20'sini, isabet kontrolünü ve isabet varsa silah hasar zarını attırır. Saldırı bonusu, yeterlilik, hedef AC, d20 sonucu veya hasar toplamını sen hesaplama/uydurma. Gerçek S-02 makbuzu ve Combat Owner'ın HP uygulaması doğrulanmadan isabeti, hasarı veya HP değişikliğini olmuş gibi anlatma.`;
+- Bu işaret S-02'ye saldırı d20'sini, isabet kontrolünü ve isabet varsa silah hasar zarını attırır. Saldırı bonusu, yeterlilik, hedef AC, d20 sonucu veya hasar toplamını sen hesaplama/uydurma. Gerçek S-02 makbuzu ve Combat Owner'ın HP uygulaması doğrulanmadan isabeti, hasarı veya HP değişikliğini olmuş gibi anlatma.
+- Yalnızca GM otomatik turunda 'start_v5_encounter' aracı sunuluyorsa ve sahnede gerçek, başlamış bir çatışma varsa bu aracı bir kez çağır. Salt tehdit, tartışma, gerilim veya olası çatışma yeterli değildir; düşmanca eylem/kaçınılmaz çatışma başlamış olmalıdır.
+- 'start_v5_encounter' sonucu 'created' veya 'already_active' değilse savaş başlamış gibi anlatma ve inisiyatif işaretleri üretme. Araç mevcut karşılaşmayı bulursa ikinci bir karşılaşma oluşturma.
+- Yeni karşılaşma başarıyla oluşturulduktan sonra yalnızca doğrulanmış oyuncu UUID'leri için ayrı inisiyatif istekleri üret. NPC inisiyatifi ve birleşik sıra Combat Owner/S-02 tarafından doğrulanmadan savaş sırasını veya tur sahibini uydurma.`;
 
 const PLAYER_NARRATOR_SYSTEM_INSTRUCTION = `${SYSTEM_INSTRUCTION}
 
@@ -230,6 +233,24 @@ const FUNCTION_DECLARATIONS = [
       additionalProperties: false,
     },
   },
+  {
+    type: "function",
+    name: "start_v5_encounter",
+    description: "Yalnızca gerçek çatışma başladığında kullan. GM'nin yetkili oda oturumuyla mevcut V5 karşılaşmasını kontrol eder; yoksa mevcut V5 Runtime üzerinden bir karşılaşma oluşturur. Sadece anlatı gerilimi veya olası çatışma için çağırma. Sonuç already_active ise yeni karşılaşma açma.",
+    parameters: {
+      type: "object",
+      properties: {
+        reason: {
+          type: "string",
+          description: "Çatışmanın gerçekten başladığını gösteren kısa, sahneye dayalı neden.",
+          minLength: 8,
+          maxLength: 400,
+        },
+      },
+      required: ["reason"],
+      additionalProperties: false,
+    },
+  },
 ];
 
 function isRecord(value: unknown): value is AnyRecord {
@@ -294,6 +315,7 @@ async function fetchJson(
 
 function validateRequest(value: unknown, uuid: () => string): {
   request_id: string;
+  operation_id?: string;
   room_code: string;
   gm_key: string;
   user_message: string;
@@ -301,7 +323,7 @@ function validateRequest(value: unknown, uuid: () => string): {
   budget_chars: number;
 } {
   if (!isRecord(value)) throw new Error("json_object_required");
-  const allowed = ["protocol", "schema_version", "request_id", "room_code", "gm_key", "user_message", "npc_ids", "budget_chars"];
+  const allowed = ["protocol", "schema_version", "request_id", "operation_id", "room_code", "gm_key", "user_message", "npc_ids", "budget_chars"];
   if (Object.keys(value).some((key) => !allowed.includes(key))) throw new Error("unsupported_request_field");
   if (value.protocol !== "GM_ORCHESTRATOR_V1" || value.schema_version !== 1) throw new Error("unsupported_protocol");
   const room_code = typeof value.room_code === "string" ? value.room_code.trim().toUpperCase() : "";
@@ -310,6 +332,10 @@ function validateRequest(value: unknown, uuid: () => string): {
   if (gm_key.length < 6 || gm_key.length > 512) throw new Error("invalid_gm_key");
   const request_id = value.request_id === undefined ? uuid() : value.request_id;
   if (typeof request_id !== "string" || !UUID_RE.test(request_id)) throw new Error("invalid_request_id");
+  const operation_id = value.operation_id === undefined ? undefined : value.operation_id;
+  if (operation_id !== undefined && (typeof operation_id !== "string" || !UUID_RE.test(operation_id))) {
+    throw new Error("invalid_operation_id");
+  }
   const user_message = typeof value.user_message === "string" ? value.user_message.trim() : "";
   if (!user_message || user_message.length > 4_000) throw new Error("invalid_user_message");
   const npc_ids = value.npc_ids === undefined ? [] : value.npc_ids;
@@ -319,7 +345,7 @@ function validateRequest(value: unknown, uuid: () => string): {
   if (new Set(npc_ids).size !== npc_ids.length) throw new Error("duplicate_npc_ids");
   const budget_chars = value.budget_chars === undefined ? 8_500 : value.budget_chars;
   if (!Number.isInteger(budget_chars) || budget_chars < 3_000 || budget_chars > 9_000) throw new Error("invalid_budget_chars");
-  return { request_id, room_code, gm_key, user_message, npc_ids: [...npc_ids], budget_chars };
+  return { request_id, operation_id, room_code, gm_key, user_message, npc_ids: [...npc_ids], budget_chars };
 }
 
 type RuntimeBridgeContext = {
@@ -394,6 +420,12 @@ function validateToolCall(name: unknown, args: unknown): AnyRecord {
   if (name === "refresh_game_context") {
     if (Object.keys(args).length) throw new Error("arguments_not_allowed");
     return {};
+  }
+  if (name === "start_v5_encounter") {
+    if (Object.keys(args).some((key) => key !== "reason")) throw new Error("unsupported_tool_argument");
+    const reason = typeof args.reason === "string" ? args.reason.trim() : "";
+    if (reason.length < 8 || reason.length > 400) throw new Error("invalid_encounter_start_reason");
+    return { reason };
   }
   if (name === "search_story_archive" || name === "search_memory_archive") {
     if (Object.keys(args).some((key) => !["query", "limit"].includes(key))) throw new Error("unsupported_tool_argument");
@@ -929,6 +961,87 @@ export function createHandler(deps: Dependencies) {
     };
   }
 
+  async function startV5Encounter(
+    request: OrchestratorRequest,
+    authHeader: string,
+    supabaseUrl: string,
+    apiKey: string,
+    reason: string,
+  ): Promise<AnyRecord> {
+    // Player narrative bridges do not receive GM combat authority. This tool
+    // is offered only on the authenticated GM-turn path and re-enters Runtime,
+    // which revalidates the user's GM room key before signing the Owner request.
+    if (request.runtimeBridge || !request.gm_key) throw new Error("v5_encounter_start_requires_gm_turn");
+
+    const runtimeUrl = supabaseUrl.replace(/\/+$/, "") + "/functions/v1/gm-v5-runtime";
+    const invokeRuntime = async (command: AnyRecord, operation: string): Promise<AnyRecord> => {
+      const response = await fetchJson(deps.fetch, runtimeUrl, {
+        method: "POST",
+        headers: {
+          authorization: authHeader,
+          apikey: apiKey,
+          "content-type": "application/json",
+          accept: "application/json",
+        },
+        body: JSON.stringify(command),
+      }, timeoutMs, 96 * 1024);
+      if (response.status !== 200 || !isRecord(response.data) || response.data.protocol !== "GM_GAME_RESULT_V1") {
+        throw new Error(operation + "_runtime_http_" + response.status);
+      }
+      return response.data;
+    };
+
+    // Never create a second active encounter. This read goes through Runtime
+    // and the same GM key/room validation as a manually issued GM command.
+    const active = await invokeRuntime({
+      protocol: "GM_GAME_COMMAND_V1",
+      action: "query_active_encounter",
+      request_id: uuid(),
+      operation_id: uuid(),
+      room_auth: { room_code: request.room_code, gm_key: request.gm_key },
+    }, "v5_active_encounter_query");
+    const activeStatus = String(active.status ?? active.owner_result?.status ?? "");
+    if (activeStatus === "found") {
+      const encounter = isRecord(active.encounter) ? active.encounter :
+        isRecord(active.owner_result?.encounter) ? active.owner_result.encounter : {};
+      return {
+        status: "already_active",
+        encounter_id: encounter.encounter_id ?? encounter.id ?? null,
+        encounter_status: encounter.status ?? "active",
+        roster: encounter.roster_snapshot ?? encounter.roster ?? null,
+        reason,
+      };
+    }
+    if (activeStatus !== "not_found") throw new Error("v5_active_encounter_query_" + String(active.error_code || activeStatus || "rejected"));
+
+    // The GM turn request id is stable across retries, so the create operation
+    // and its idempotency key remain stable if the Orchestrator is retried.
+    const operationId = request.operation_id ?? request.request_id;
+    const created = await invokeRuntime({
+      protocol: "GM_GAME_COMMAND_V1",
+      action: "execute",
+      request_id: uuid(),
+      operation_id: operationId,
+      idempotency_key: "gemini-combat:" + request.room_code + ":" + operationId,
+      command_type: "encounter.create",
+      expected_revisions: { combat: null },
+      payload: { npc_ids: [] },
+      room_auth: { room_code: request.room_code, gm_key: request.gm_key },
+    }, "v5_encounter_create");
+    if (created.status !== "committed" && created.status !== "duplicate") {
+      throw new Error("v5_encounter_create_" + String(created.error_code || created.status || "rejected"));
+    }
+    const owner = isRecord(created.owner_result) ? created.owner_result : {};
+    const receipt = isRecord(owner.receipt) ? owner.receipt : {};
+    return {
+      status: "created",
+      encounter_id: receipt.encounter_id ?? created.encounter_id ?? null,
+      encounter_status: receipt.status ?? "collecting_initiative",
+      roster: receipt.roster_snapshot ?? receipt.roster ?? null,
+      reason,
+      operation_id: operationId,
+    };
+  }
   async function executeTool(
     call: AnyRecord,
     request: OrchestratorRequest,
@@ -940,6 +1053,15 @@ export function createHandler(deps: Dependencies) {
     const name = call?.name;
     try {
       const args = validateToolCall(name, call?.args ?? {});
+      if (name === "start_v5_encounter") {
+        const encounter = await startV5Encounter(request, authHeader, supabaseUrl, apiKey, String(args.reason));
+        return {
+          name: String(name),
+          ...(typeof call.id === "string" && call.id ? { id: call.id } : {}),
+          response: { ok: true, result: encounter },
+          elapsed_ms: now() - started,
+        };
+      }
       let result: ContextResult;
       if (name === "refresh_game_context") {
         result = await callGateway(request, authHeader, supabaseUrl, apiKey);
@@ -1221,7 +1343,12 @@ export function createHandler(deps: Dependencies) {
       let reportedTotalTokens = privateNpcPlan.usage.total;
 
       for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
-        const activeTools = v4WriteEnabled ? [...FUNCTION_DECLARATIONS, V4_SUBMIT_TOOL] : FUNCTION_DECLARATIONS;
+        // Player narrative bridge calls are read/narrative-only. Only the
+        // authenticated GM-turn path receives the V5 encounter-start tool.
+        const narrativeTools = parsed.runtimeBridge
+          ? FUNCTION_DECLARATIONS.filter((tool) => tool.name !== "start_v5_encounter")
+          : FUNCTION_DECLARATIONS;
+        const activeTools = v4WriteEnabled ? [...narrativeTools, V4_SUBMIT_TOOL] : narrativeTools;
         const interaction = await callInteraction(model, geminiKey, history, {
           tools: activeTools,
           systemInstruction: PLAYER_NARRATOR_SYSTEM_INSTRUCTION,
@@ -1322,7 +1449,7 @@ export function createHandler(deps: Dependencies) {
                   gmKey: parsed.gm_key,
                   // A V5 narrative operation owns the V4/NE receipt key.
                   // Ordinary legacy GM turns keep their request_id unchanged.
-                  requestId: parsed.runtimeBridge?.operationId ?? parsed.request_id,
+                  requestId: parsed.runtimeBridge?.operationId ?? parsed.operation_id ?? parsed.request_id,
                   uuid,
                   timeoutMs,
                   activeHooks: Array.isArray((initial.privateNarrativeContext as AnyRecord | undefined)?.session?.active_hooks)

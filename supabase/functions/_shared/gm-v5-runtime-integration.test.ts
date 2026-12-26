@@ -1934,6 +1934,7 @@ Deno.test("Authenticated automatic GM turn is roster-authorized and routed throu
   if (orchestratorBody.protocol !== "GM_ORCHESTRATOR_V1" ||
       orchestratorBody.schema_version !== 1 ||
       orchestratorBody.request_id !== operationId ||
+      orchestratorBody.operation_id !== operationId ||
       orchestratorBody.room_code !== "ROOM01" ||
       orchestratorBody.gm_key !== gmKey ||
       orchestratorBody.user_message !== "Oyuncular handaki tüccarla konuştu." ||
