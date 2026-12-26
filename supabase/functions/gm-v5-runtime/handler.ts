@@ -56,6 +56,28 @@ function onlyKeys(value: AnyRecord, allowed: string[]): boolean {
   return Object.keys(value).every((key) => allowed.includes(key));
 }
 
+function corsHeaders(origin: string | null): HeadersInit {
+  const headers: Record<string, string> = {
+    "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Max-Age": "600",
+    "Vary": "Origin",
+  };
+  if (origin) headers["Access-Control-Allow-Origin"] = origin;
+  return headers;
+}
+
+function withCors(response: Response, origin: string | null): Response {
+  const headers = new Headers(response.headers);
+  const additions = new Headers(corsHeaders(origin));
+  additions.forEach((value, key) => headers.set(key, value));
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -410,8 +432,14 @@ export function createHandler(deps: Dependencies = {}) {
   const fetchImpl = deps.fetch ?? fetch;
   const now = deps.now ?? (() => Date.now());
   const randomUUID = deps.randomUUID ?? (() => crypto.randomUUID());
+  const allowedOrigins = new Set(
+    (env("GM_V5_RUNTIME_ALLOWED_ORIGINS") ?? "")
+      .split(",")
+      .map((value) => value.trim())
+      .filter(Boolean),
+  );
 
-  return async function handle(httpRequest: Request): Promise<Response> {
+  const handleInternal = async function handleInternal(httpRequest: Request): Promise<Response> {
     if (httpRequest.method !== "POST") return errorResponse(405, "METHOD_NOT_ALLOWED");
     if (env("GM_V5_CORE_01A_ENABLED") !== "true") {
       return errorResponse(403, "V5_FEATURE_DISABLED");
@@ -637,5 +665,16 @@ export function createHandler(deps: Dependencies = {}) {
         400;
       return errorResponse(status, message.replace(/[^A-Z0-9_]/g, "_").slice(0, 80));
     }
+  };
+
+  return async function handle(httpRequest: Request): Promise<Response> {
+    const origin = httpRequest.headers.get("Origin");
+    if (origin && !allowedOrigins.has(origin)) {
+      return errorResponse(403, "ORIGIN_NOT_ALLOWED");
+    }
+    if (httpRequest.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: corsHeaders(origin) });
+    }
+    return withCors(await handleInternal(httpRequest), origin);
   };
 }
