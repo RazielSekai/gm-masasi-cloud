@@ -269,7 +269,7 @@ BEGIN
      AND session_user NOT IN ('postgres','supabase_admin') THEN
     RAISE EXCEPTION 'V5_RUNTIME_SERVICE_REQUIRED';
   END IF;
-  IF p_owner_request_digest !~ '^[0-9a-f]{64}$' THEN
+  IF p_owner_request_digest IS NULL OR p_owner_request_digest !~ '^sha256:[0-9a-f]{64}$' THEN
     RAISE EXCEPTION 'V5_OWNER_DIGEST_INVALID';
   END IF;
 
@@ -441,6 +441,7 @@ BEGIN
       RETURN jsonb_build_object('status','conflict','error_code','IDEMPOTENCY_KEY_REUSE');
     END IF;
     RETURN jsonb_build_object(
+      'contract_version','GM_OWNER_RESULT_V1',
       'status','duplicate',
       'request_id',p_request_id,
       'original_request_id',v_existing.request_id,
@@ -609,6 +610,7 @@ BEGIN
     -- A missing receipt is not, by itself, proof that a command was never
     -- dispatched or is not still in flight. Keep the root operation pending.
     RETURN jsonb_build_object(
+      'contract_version','GM_OWNER_RESULT_V1',
       'status','pending',
       'command_id',p_command_id,
       'request_digest',p_request_digest,
