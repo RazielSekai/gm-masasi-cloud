@@ -20,6 +20,11 @@ DECLARE
   v_root jsonb;
   v_root_duplicate jsonb;
   v_root_conflict jsonb;
+  v_scope jsonb;
+  v_world_id uuid;
+  v_campaign_id uuid;
+  v_root_digest text := 'sha256:' || repeat('a',64);
+  v_owner_digest text := 'sha256:' || repeat('b',64);
 BEGIN
   IF to_regprocedure('gm_runtime.begin_operation_v1(uuid,uuid,uuid,text,text,text,uuid)') IS NULL
      OR to_regprocedure('gm_runtime.query_operation_v1(uuid,uuid)') IS NULL
@@ -28,26 +33,35 @@ BEGIN
     RAISE EXCEPTION 'V5_CORE_01A_FUNCTIONS_MISSING';
   END IF;
 
+  -- A room is given stable V5 world/campaign scope IDs, separate from its room ID.
+  v_scope := gm_runtime.ensure_room_scope_v1(v_room_id);
+  v_world_id := (v_scope->>'world_id')::uuid;
+  v_campaign_id := (v_scope->>'campaign_id')::uuid;
+  IF gm_runtime.ensure_room_scope_v1(v_room_id)->>'world_id' <> v_world_id::text
+     OR gm_runtime.ensure_room_scope_v1(v_room_id)->>'campaign_id' <> v_campaign_id::text THEN
+    RAISE EXCEPTION 'V5_ROOM_SCOPE_BOOTSTRAP_NOT_STABLE';
+  END IF;
+
   -- Root Runtime ledger is separate from Combat owner data.
   v_root := gm_runtime.begin_operation_v1(
-    v_operation,v_room_id,v_actor_user,'encounter.create',
-    'v5-root-idem-0001',v_digest,v_command
+    v_operation,v_room_id,v_world_id,v_campaign_id,v_actor_user,'encounter.create',
+    'v5-root-idem-0001',v_root_digest,v_command
   );
   IF v_root->>'status' <> 'accepted' THEN
     RAISE EXCEPTION 'V5_ROOT_BEGIN_FAILED: %',v_root;
   END IF;
 
   v_root_duplicate := gm_runtime.begin_operation_v1(
-    v_operation,v_room_id,v_actor_user,'encounter.create',
-    'v5-root-idem-0001',v_digest,v_command
+    v_operation,v_room_id,v_world_id,v_campaign_id,v_actor_user,'encounter.create',
+    'v5-root-idem-0001',v_root_digest,v_command
   );
   IF v_root_duplicate->>'status' <> 'duplicate' THEN
     RAISE EXCEPTION 'V5_ROOT_DUPLICATE_NOT_REPLAYED: %',v_root_duplicate;
   END IF;
 
   v_root_conflict := gm_runtime.begin_operation_v1(
-    v_operation,v_room_id,v_actor_user,'encounter.create',
-    'v5-root-idem-0001',repeat('b',64),v_command
+    v_operation,v_room_id,v_world_id,v_campaign_id,v_actor_user,'encounter.create',
+    'v5-root-idem-0001','sha256:' || repeat('c',64),v_command
   );
   IF v_root_conflict->>'status' <> 'conflict' THEN
     RAISE EXCEPTION 'V5_ROOT_DIGEST_CONFLICT_NOT_REJECTED: %',v_root_conflict;
@@ -55,8 +69,8 @@ BEGIN
 
   -- Combat owner commits its aggregate, event, outbox and receipt atomically.
   v_result := gm_combat.create_encounter_v1(
-    v_room_id,v_actor_user,v_command,v_operation,v_request,
-    'v5-owner-idem-0001',v_digest,0,ARRAY[]::text[]
+    v_room_id,v_world_id,v_campaign_id,v_actor_user,v_command,v_operation,v_request,
+    'v5-owner-idem-0001',v_owner_digest,NULL,ARRAY[]::text[]
   );
   IF v_result->>'status' <> 'committed' THEN
     RAISE EXCEPTION 'V5_ENCOUNTER_CREATE_FAILED: %',v_result;
@@ -77,8 +91,8 @@ BEGIN
 
   -- Same command + key + digest returns the original receipt without another write.
   v_duplicate := gm_combat.create_encounter_v1(
-    v_room_id,v_actor_user,v_command,v_operation,'73000000-0000-4000-8000-000000000002',
-    'v5-owner-idem-0001',v_digest,0,ARRAY[]::text[]
+    v_room_id,v_world_id,v_campaign_id,v_actor_user,v_command,v_operation,'73000000-0000-4000-8000-000000000002',
+    'v5-owner-idem-0001',v_owner_digest,NULL,ARRAY[]::text[]
   );
   IF v_duplicate->>'status' <> 'duplicate'
      OR v_duplicate->>'result_id' <> v_result->>'result_id'
@@ -87,9 +101,9 @@ BEGIN
   END IF;
 
   v_conflict := gm_combat.create_encounter_v1(
-    v_room_id,v_actor_user,'72000000-0000-4000-8000-000000000002',v_operation,
+    v_room_id,v_world_id,v_campaign_id,v_actor_user,'72000000-0000-4000-8000-000000000002',v_operation,
     '73000000-0000-4000-8000-000000000003',
-    'v5-owner-idem-0001',repeat('c',64),0,ARRAY[]::text[]
+    'v5-owner-idem-0001','sha256:' || repeat('c',64),NULL,ARRAY[]::text[]
   );
   IF v_conflict->>'status' <> 'conflict' THEN
     RAISE EXCEPTION 'V5_OWNER_DIGEST_CONFLICT_NOT_REJECTED: %',v_conflict;
@@ -97,10 +111,10 @@ BEGIN
 
   -- Same room may not receive a second active encounter in CORE-01A.
   v_conflict := gm_combat.create_encounter_v1(
-    v_room_id,v_actor_user,'72000000-0000-4000-8000-000000000003',
+    v_room_id,v_world_id,v_campaign_id,v_actor_user,'72000000-0000-4000-8000-000000000003',
     '71000000-0000-4000-8000-000000000002',
     '73000000-0000-4000-8000-000000000004',
-    'v5-owner-idem-active-conflict',repeat('d',64),0,ARRAY[]::text[]
+    'v5-owner-idem-active-conflict','sha256:' || repeat('d',64),NULL,ARRAY[]::text[]
   );
   IF v_conflict->>'status' <> 'conflict'
      OR v_conflict->>'error_code' <> 'ACTIVE_ENCOUNTER_EXISTS' THEN
@@ -111,10 +125,10 @@ BEGIN
   v_caught := false;
   BEGIN
     PERFORM gm_combat.create_encounter_v1(
-      v_room_id,v_actor_user,'72000000-0000-4000-8000-000000000004',
+      v_room_id,v_world_id,v_campaign_id,v_actor_user,'72000000-0000-4000-8000-000000000004',
       '71000000-0000-4000-8000-000000000003',
       '73000000-0000-4000-8000-000000000005',
-      'v5-owner-idem-npc-blocked',repeat('e',64),0,ARRAY['npc:not-authorized']::text[]
+      'v5-owner-idem-npc-blocked','sha256:' || repeat('e',64),NULL,ARRAY['npc:not-authorized']::text[]
     );
   EXCEPTION WHEN OTHERS THEN
     v_caught := SQLERRM = 'NPC_SELECTION_SOURCE_NOT_READY';
@@ -130,7 +144,7 @@ BEGIN
     'outbox',(SELECT count(*) FROM gm_combat.transactional_outbox)
   ) INTO v_before;
 
-  v_query := gm_combat.query_result_v1(v_room_id,v_command,'v5-owner-idem-0001',v_digest);
+  v_query := gm_combat.query_result_v1(v_room_id,v_command,'v5-owner-idem-0001',v_owner_digest);
   IF v_query->>'status' <> 'committed'
      OR v_query->>'result_id' <> v_result->>'result_id' THEN
     RAISE EXCEPTION 'V5_OWNER_QUERY_RESULT_FAILED: %',v_query;
@@ -138,7 +152,7 @@ BEGIN
 
   v_missing := gm_combat.query_result_v1(
     v_room_id,'72000000-0000-4000-8000-000000000099',
-    'v5-owner-idem-absent',repeat('f',64)
+    'v5-owner-idem-absent','sha256:' || repeat('f',64)
   );
   IF v_missing->>'status' <> 'pending'
      OR v_missing->>'receipt_state' <> 'absent_at_locked_lookup'
@@ -155,7 +169,7 @@ BEGIN
   IF v_before <> v_after THEN RAISE EXCEPTION 'V5_QUERY_RESULT_WROTE_DATA'; END IF;
 
   -- Runtime observes owner receipt; no owner tables are written by Runtime.
-  PERFORM gm_runtime.mark_owner_dispatched_v1(v_operation,v_digest);
+  PERFORM gm_runtime.mark_owner_dispatched_v1(v_operation,v_owner_digest);
   v_root := gm_runtime.finish_operation_v1(
     v_operation,
     jsonb_build_object('status','committed','result_id',v_result->>'result_id'),
@@ -174,10 +188,11 @@ BEGIN
   -- Empty player roster is rejected.
   INSERT INTO public.dnd_rooms(id,room_code,invite_key,gm_key,room_name)
   VALUES ('10000000-0000-4000-8000-000000000009','GME2E00','fixture-invite-0','fixture-gm-0','V5 empty roster room');
+  v_scope := gm_runtime.ensure_room_scope_v1('10000000-0000-4000-8000-000000000009');
   v_result := gm_combat.create_encounter_v1(
-    '10000000-0000-4000-8000-000000000009',v_actor_user,
+    '10000000-0000-4000-8000-000000000009',(v_scope->>'world_id')::uuid,(v_scope->>'campaign_id')::uuid,v_actor_user,
     '72000000-0000-4000-8000-000000000009','71000000-0000-4000-8000-000000000009',
-    '73000000-0000-4000-8000-000000000009','v5-owner-empty-roster',repeat('1',64),0,ARRAY[]::text[]
+    '73000000-0000-4000-8000-000000000009','v5-owner-empty-roster','sha256:' || repeat('1',64),NULL,ARRAY[]::text[]
   );
   IF v_result->>'status' <> 'rejected' OR v_result->>'error_code' <> 'PLAYER_ROSTER_LIMIT' THEN
     RAISE EXCEPTION 'V5_EMPTY_ROSTER_NOT_REJECTED: %',v_result;
@@ -190,10 +205,11 @@ BEGIN
   SELECT '10000000-0000-4000-8000-000000000010',
          'V5 Overflow Player ' || n,'player'
     FROM generate_series(1,9) AS n;
+  v_scope := gm_runtime.ensure_room_scope_v1('10000000-0000-4000-8000-000000000010');
   v_result := gm_combat.create_encounter_v1(
-    '10000000-0000-4000-8000-000000000010',v_actor_user,
+    '10000000-0000-4000-8000-000000000010',(v_scope->>'world_id')::uuid,(v_scope->>'campaign_id')::uuid,v_actor_user,
     '72000000-0000-4000-8000-000000000010','71000000-0000-4000-8000-000000000010',
-    '73000000-0000-4000-8000-000000000010','v5-owner-nine-players',repeat('2',64),0,ARRAY[]::text[]
+    '73000000-0000-4000-8000-000000000010','v5-owner-nine-players','sha256:' || repeat('2',64),NULL,ARRAY[]::text[]
   );
   IF v_result->>'status' <> 'rejected' OR v_result->>'error_code' <> 'PLAYER_ROSTER_LIMIT'
      OR (v_result->>'player_count')::integer <> 9 THEN
@@ -241,9 +257,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM gm_combat.encounters WHERE room_id=v_room_id)
      OR EXISTS (SELECT 1 FROM gm_combat.owner_command_receipts WHERE operation_id=v_operation)
      OR EXISTS (SELECT 1 FROM gm_combat.domain_events WHERE operation_id=v_operation)
-     OR EXISTS (SELECT 1 FROM gm_combat.transactional_outbox WHERE aggregate_id IN (
-       SELECT encounter_id FROM gm_combat.encounters WHERE room_id=v_room_id
-     )) THEN
+     OR EXISTS (SELECT 1 FROM gm_combat.transactional_outbox WHERE payload->>'operation_id'=v_operation::text) THEN
     RAISE EXCEPTION 'V5_ATOMICITY_PARTIAL_COMMIT_DETECTED';
   END IF;
 END;
