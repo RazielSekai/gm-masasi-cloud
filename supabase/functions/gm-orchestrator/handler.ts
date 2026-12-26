@@ -1676,6 +1676,8 @@ export function createHandler(deps: Dependencies) {
       let functionCalls = 0;
       const activeSceneNpcIds = new Set<string>(parsed.npc_ids);
       let v4WriteAttempted = false;
+      let v4SubmitRetryAttempted = false;
+      let v4SubmitRetryPending = false;
       let npcProfileGenerationCount = 0;
       let narrativeQualityRetryCount = 0;
       let actionResolutionRetryCount = 0;
@@ -1694,12 +1696,27 @@ export function createHandler(deps: Dependencies) {
         const narrativeTools = parsed.runtimeBridge
           ? FUNCTION_DECLARATIONS.filter((tool) => tool.name !== "start_v5_encounter")
           : FUNCTION_DECLARATIONS;
-        const activeTools = v4WriteEnabled ? [...narrativeTools, narrativeSubmitTool(parsed.user_message)] : narrativeTools;
-        executionStage = "gemini_narrative_turn";
+        const forceV4Submit = v4SubmitRetryPending;
+        v4SubmitRetryPending = false;
+        const activeTools = forceV4Submit
+          ? [narrativeSubmitTool(parsed.user_message)]
+          : v4WriteEnabled ? [...narrativeTools, narrativeSubmitTool(parsed.user_message)] : narrativeTools;
+        executionStage = forceV4Submit ? "v4_submit_forced_retry" : "gemini_narrative_turn";
         const interaction = await callInteraction(model, geminiKey, history, {
           tools: activeTools,
           systemInstruction: PLAYER_NARRATOR_SYSTEM_INSTRUCTION,
-          generationConfig: { temperature: 0.65, max_output_tokens: 2_200 },
+          generationConfig: forceV4Submit
+            ? {
+                temperature: 0.1,
+                max_output_tokens: 2_200,
+                tool_choice: {
+                  allowed_tools: {
+                    mode: "any",
+                    tools: ["submit_gm_update_v4"],
+                  },
+                },
+              }
+            : { temperature: 0.65, max_output_tokens: 2_200 },
         });
         const usage = isRecord(interaction.usage) ? interaction.usage : {};
         // Interactions API reports cumulative usage as total_input_tokens /
@@ -1754,6 +1771,33 @@ export function createHandler(deps: Dependencies) {
               });
               return fail(422, "narrative_scene_quality_rejected");
             }
+            if (!v4SubmitRetryAttempted) {
+              v4SubmitRetryAttempted = true;
+              v4SubmitRetryPending = true;
+              history.push({
+                type: "user_input",
+                content: [{
+                  type: "text",
+                  text: [
+                    "ZORUNLU V4 KAYIT ADIMI — ÖNCEKİ METİN KALICI OLARAK KAYDEDİLMEDİ.",
+                    "Aynı GM turunu tamamlamak için şimdi submit_gm_update_v4 aracını tam bir kez çağır.",
+                    "Önceki model anlatısını, bu turdaki doğrulanmış oyuncu eylemlerini ve sahne köprüsünü koru.",
+                    "Araç girdisinde üst düzey narrative, her oyuncu için action_resolution, scene_bridge, memory_patch, journal_updates, inventory_ops ve currency_ops alanlarını eksiksiz gönder.",
+                    "Yalnızca doğrulanmış kanıta dayalı değişiklikleri kaydet; veri yoksa uygun boş nesne/dizileri kullan.",
+                    "Düz metin yanıtı verme; bu adımda yalnızca submit_gm_update_v4 aracını çağır."
+                  ].join("\n"),
+                }],
+              });
+              console.warn("[gm-orchestrator] Gemini completed without submitting the V4 write; issuing one forced submit retry", {
+                request_id: parsed.request_id,
+                retry_count: 1,
+              });
+              continue;
+            }
+            console.error("[gm-orchestrator] V4 submit was not called after the forced retry", {
+              request_id: parsed.request_id,
+              stage: "v4_submit_forced_retry",
+            });
             return fail(502, "v4_write_not_submitted");
           }
           const finalText = committedNarrative ?? (text || (typeof interaction.output_text === "string" ? interaction.output_text.trim() : ""));
