@@ -430,8 +430,8 @@ BEGIN
       'status','collecting_initiative',
       'revision',1,
       'player_actor_ids',coalesce((
-        SELECT jsonb_agg((x->>'actor_id') ORDER BY x->>'actor_id')
-          FROM jsonb_array_elements(v_players) x
+        SELECT jsonb_agg((x.value->>'actor_id') ORDER BY x.value->>'actor_id')
+          FROM jsonb_array_elements(v_players) AS x(value)
       ),'[]'::jsonb),
       'npc_actor_ids','[]'::jsonb
     ),
@@ -519,12 +519,13 @@ BEGIN
    WHERE room_id = p_room_id AND idempotency_key = p_idempotency_key;
 
   IF NOT FOUND THEN
+    -- A missing receipt is not, by itself, proof that a command was never
+    -- dispatched or is not still in flight. Keep the root operation pending.
     RETURN jsonb_build_object(
-      'status','not_found',
+      'status','pending',
       'command_id',p_command_id,
       'request_digest',p_request_digest,
-      'non_execution_proven_at',clock_timestamp(),
-      'same_command_only',true,
+      'receipt_state','absent_at_locked_lookup',
       'retry_policy',jsonb_build_object(
         'retryable',false,'same_command_only',true,'action','query_result','retry_after_ms',0
       )
