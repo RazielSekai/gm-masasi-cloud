@@ -38,6 +38,16 @@ Aşağıdakiler canlı migration listesinde bulunmuyor:
 
 Bu beş migration sırası değiştirilmeden, uygulamadan önce canlı şema bağımlılıkları yeniden doğrulanarak uygulanmalıdır. Özellikle `20261226210000` S-02 tablolarına; `20261226200000` encounter/initiative ve mevcut owner tablolarına; `20261226220000` hem S-02 receipt hem de PC/NPC combat-state owner'ına; `20261226230000` S-02 receipt ve combat owner'a dayanır.
 
+## Canlı veri envanteri (salt okunur kontrol)
+
+- Oda: 4
+- Oyuncu karakter kaydı: 6
+- V5 encounter toplamı: 0
+- Aktif encounter: 0
+- İnisiyatifi aktif encounter: 0
+
+Bu nedenle ilk combat-state migration'ı öncesinde mevcut V5 encounter'larından state backfill gerekmiyor. Bununla birlikte dört mevcut oda ve altı oyuncu kaydı bulunduğundan migration ve Edge dağıtımı yine de canlı uyumluluk kontrolüyle yapılmalıdır; mevcut odaların V4/S-02 yazma yolları etkilenmemelidir.
+
 ## Dağıtım sırası
 
 ### 0. Ön koşul kontrolü
