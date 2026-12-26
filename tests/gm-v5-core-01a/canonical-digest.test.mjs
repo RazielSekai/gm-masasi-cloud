@@ -116,7 +116,7 @@ test("Owner semantic digest excludes proof bytes but binds semantic authorizatio
   assert.equal("expires_at" in (semantic.authorization_context), false);
   assert.equal("attestation" in (semantic.authorization_context), false);
   assert.deepEqual(
-    (semantic.authorization_context as { capabilities: string[] }).capabilities,
+    semantic.authorization_context.capabilities,
     ["combat.encounter.create", "combat.encounter.query"],
   );
 });
