@@ -73,7 +73,7 @@ test("V5 combat UI reads owner combatant state and exposes only GM-authorized ef
   assert.match(overlay, /data-v5-apply-effect/);
   assert.match(overlay, /combat\.effect\.apply/);
   assert.match(overlay, /expected_revisions = \{ combat: operation\.expected_revision \}/);
-  assert.match(overlay, /Same command identity/);
+  assert.match(overlay, /npcInitiativePendingKey\(activeContext\.roomCode\)\+"::combat-effect"/);
   assert.match(overlay, /S-02 saldırı\/hasar zarı yerine geçmez/);
 });
 
