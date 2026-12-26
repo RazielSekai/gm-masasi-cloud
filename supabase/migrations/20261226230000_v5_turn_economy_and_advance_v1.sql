@@ -121,8 +121,7 @@ BEGIN
   END IF;
   v_encounter_id:=(NEW.result->>'encounter_id')::uuid;
 
-  SELECT actor_id,round_no,turn_index,action_used
-    INTO v_turn.actor_id,v_turn.round_no,v_turn.turn_index,v_turn.action_used
+  SELECT * INTO v_turn
     FROM gm_combat.turn_economy
    WHERE encounter_id=v_encounter_id AND room_id=NEW.room_id
    FOR UPDATE;
