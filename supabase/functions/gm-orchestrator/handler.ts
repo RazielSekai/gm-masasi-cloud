@@ -1040,7 +1040,7 @@ export function createHandler(deps: Dependencies) {
     if (!(req.headers.get("content-type") ?? "").toLowerCase().includes("application/json")) return fail(415, "json_required");
     const declaredLength = req.headers.get("content-length");
     if (declaredLength && (!/^\d+$/.test(declaredLength) || Number(declaredLength) > MAX_BODY_BYTES)) return fail(413, "body_too_large");
-    const authHeader = req.headers.get("authorization") ?? "";
+    let authHeader = req.headers.get("authorization") ?? "";
     if (!/^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/i.test(authHeader)) return fail(401, "user_jwt_required");
 
     let rawBody: string;
@@ -1049,25 +1049,44 @@ export function createHandler(deps: Dependencies) {
     const input = safeJson(rawBody);
     if (input === null) return fail(400, "invalid_json");
 
-    let parsed: ReturnType<typeof validateRequest>;
-    try { parsed = validateRequest(input, uuid); }
-    catch (error) { return fail(400, error instanceof Error ? error.message : "invalid_request"); }
-
     const supabaseUrl = (deps.env("SUPABASE_URL") ?? "").replace(/\/+$/, "");
     const apiKey = deps.env("SUPABASE_ANON_KEY") ?? deps.env("SUPABASE_PUBLISHABLE_KEY") ?? "";
     const geminiKey = deps.env("GEMINI_API_KEY");
     const model = deps.env("GEMINI_MODEL") || DEFAULT_MODEL;
     const v4WriteEnabled = deps.env("GM_V4_WRITE_ENABLED") === "true";
     const serviceRoleKey = deps.env("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-    if (v4WriteEnabled && !serviceRoleKey) return fail(503, "v4_write_audit_secret_missing");
+    const isNarrativeBridge = isRecord(input) && input.protocol === NARRATIVE_BRIDGE_PROTOCOL;
+    if ((v4WriteEnabled || isNarrativeBridge) && !serviceRoleKey) return fail(503, "v4_write_audit_secret_missing");
     if (!supabaseUrl || !apiKey || !geminiKey || !/^gemini-[a-z0-9][a-z0-9.-]{0,70}$/.test(model)) {
       return fail(503, "orchestrator_not_configured");
     }
+
+    let parsed: OrchestratorRequest;
     let userId = "";
-    try { userId = await authenticate(authHeader, supabaseUrl, apiKey); }
-    catch (error) {
-      const code = error instanceof Error ? error.message : "auth_failed";
-      return fail(code === "anonymous_user_blocked" ? 403 : code === "user_not_allowed" ? 403 : 401, code);
+    if (isNarrativeBridge) {
+      if (!v4WriteEnabled) return fail(503, "narrative_bridge_requires_v4_write");
+      try {
+        const verified = await authorizeNarrativeBridge(
+          input, authHeader, supabaseUrl, apiKey, serviceRoleKey,
+        );
+        parsed = verified.parsed;
+        userId = verified.userId;
+        authHeader = verified.authHeader;
+      } catch (error) {
+        const code = error instanceof Error ? error.message : "narrative_bridge_rejected";
+        const status = code.includes("disabled") ? 403 :
+          code.includes("membership") || code.includes("claims") || code.includes("service_role") ? 403 :
+          code.includes("ATTESTATION") ? 403 : 401;
+        return fail(status, code);
+      }
+    } else {
+      try { parsed = validateRequest(input, uuid); }
+      catch (error) { return fail(400, error instanceof Error ? error.message : "invalid_request"); }
+      try { userId = await authenticate(authHeader, supabaseUrl, apiKey); }
+      catch (error) {
+        const code = error instanceof Error ? error.message : "auth_failed";
+        return fail(code === "anonymous_user_blocked" ? 403 : code === "user_not_allowed" ? 403 : 401, code);
+      }
     }
     const time = now();
     for (const [id, entry] of attempts) if (time - entry.start >= 60_000) attempts.delete(id);
