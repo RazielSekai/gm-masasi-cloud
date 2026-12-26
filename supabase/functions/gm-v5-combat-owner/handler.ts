@@ -627,7 +627,7 @@ async function resolveInitiativeOperation(
       if(built.status!=="ready"){
         return {status:"rejected",error_code:built.error_code,details:built.details??[]};
       }
-      profile=built.profile;
+      profile=built.profile as unknown as AnyRecord;
     }
 
     const subject=await buildNpcInitiativeSubject({
@@ -754,6 +754,11 @@ async function resolveInitiativeOperation(
       p_order:order,
     });
   if(!isRecord(committed)) return {status:"failure",error_code:"INITIATIVE_COMMIT_RESULT_INVALID"};
+  const committedState=isRecord(committed.initiative_state)
+    ? committed.initiative_state
+    : isRecord(committed.receipt) && isRecord(committed.receipt.initiative_state)
+    ? committed.receipt.initiative_state
+    : null;
   if(committed.status==="awaiting_tiebreak"){
     return {
       status:"awaiting_tiebreak",encounter,
@@ -770,7 +775,7 @@ async function resolveInitiativeOperation(
       ...encounter,
       status:committed.status==="committed"?"active":encounter.status,
       revision:committed.resulting_revision??encounter.revision,
-      initiative_state:committed.initiative_state??committed.receipt?.initiative_state??null,
+      initiative_state:committedState,
     },
     initiative_status:{
       status:committed.status==="committed"?"ready":committed.status,
