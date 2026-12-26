@@ -10,6 +10,8 @@ import {
   type RuntimeAttestation,
   type TrustedRuntimeKey,
 } from "../_shared/gm-v5-attestation.ts";
+import { buildNpcInitiativeSubject, createApprovedNpcCombatProfile } from "../_shared/gm-v5-npc-initiative.ts";
+import { resolveVerifiedInitiative } from "../_shared/gm-v5-initiative-resolver.ts";
 
 type AnyRecord = Record<string, unknown>;
 type Fetcher = typeof fetch;
@@ -20,6 +22,7 @@ const IDEM_RE = /^[A-Za-z0-9:._-]{8,180}$/;
 const MAX_BODY_BYTES = 48 * 1024;
 const AUDIENCE = "owner-api:combat";
 const CAPABILITIES = ["combat.encounter.create", "combat.encounter.query"];
+const INITIATIVE_CAPABILITIES = ["combat.encounter.create", "combat.encounter.query", "combat.initiative.resolve"];
 
 type OwnerRequest = OwnerDigestInput & {
   request_id: string;
@@ -27,7 +30,7 @@ type OwnerRequest = OwnerDigestInput & {
 };
 
 type OwnerEnvelope = {
-  action: "execute" | "query_result" | "query_encounter";
+  action: "execute" | "query_result" | "query_encounter" | "resolve_initiative";
   request: OwnerRequest;
   attestation: RuntimeAttestation;
 };
@@ -104,6 +107,10 @@ function validateOwnerRequest(value: unknown, action: OwnerEnvelope["action"]): 
   if (!onlyKeys(value, allowed)) throw new Error("OWNER_REQUEST_FIELDS_INVALID");
   const expectedCommandType = action === "query_encounter"
     ? "combat.query_active_encounter"
+    : action === "resolve_initiative"
+    ? "combat.initiative.resolve"
+    : action === "query_result"
+    ? "combat.encounter.query"
     : "combat.create_encounter";
   if (value.contract_version !== "GM_OWNER_API_V1" ||
       value.source_engine !== "runtime" ||
@@ -133,9 +140,25 @@ function validateOwnerRequest(value: unknown, action: OwnerEnvelope["action"]): 
       value.causation_id !== null) {
     throw new Error("OWNER_CREATE_REVISION_OR_CAUSATION_INVALID");
   }
-  if (action === "query_encounter") {
+  if (action === "query_encounter" || action === "query_result") {
     if (!isRecord(value.payload) || Object.keys(value.payload).length !== 0) {
       throw new Error("OWNER_ACTIVE_ENCOUNTER_QUERY_PAYLOAD_INVALID");
+    }
+  } else if (action === "resolve_initiative") {
+    if (!isRecord(value.payload) || !onlyKeys(value.payload, ["npc_profiles"]) ||
+        !Array.isArray(value.payload.npc_profiles) || value.payload.npc_profiles.length > 8) {
+      throw new Error("OWNER_INITIATIVE_PROFILE_PAYLOAD_INVALID");
+    }
+    const seen = new Set<string>();
+    for (const raw of value.payload.npc_profiles) {
+      if (!isRecord(raw) || !onlyKeys(raw, ["actorId", "name", "entityKind", "statBlock"]) ||
+          typeof raw.actorId !== "string" || !/^npc:[a-z0-9][a-z0-9_-]{1,78}$/.test(raw.actorId) ||
+          seen.has(raw.actorId) || typeof raw.name !== "string" ||
+          !["npc", "monster", "summon"].includes(String(raw.entityKind)) ||
+          !isRecord(raw.statBlock)) {
+        throw new Error("OWNER_INITIATIVE_PROFILE_DRAFT_INVALID");
+      }
+      seen.add(raw.actorId);
     }
   } else if (!isRecord(value.payload) || !onlyKeys(value.payload, ["npc_ids"]) ||
       !Array.isArray(value.payload.npc_ids) || value.payload.npc_ids.length !== 0) {
@@ -155,7 +178,9 @@ function validateOwnerRequest(value: unknown, action: OwnerEnvelope["action"]): 
       auth.audience !== AUDIENCE ||
       typeof auth.scope_digest !== "string" || !DIGEST_RE.test(auth.scope_digest) ||
       !Array.isArray(auth.capabilities) ||
-      JSON.stringify(auth.capabilities) !== JSON.stringify(CAPABILITIES)) {
+      JSON.stringify(auth.capabilities) !== JSON.stringify(
+        action === "resolve_initiative" ? INITIATIVE_CAPABILITIES : CAPABILITIES
+      )) {
     throw new Error("OWNER_AUTH_CONTEXT_INVALID");
   }
 
@@ -167,7 +192,7 @@ function validateEnvelope(value: unknown): OwnerEnvelope {
     throw new Error("OWNER_ENVELOPE_INVALID");
   }
   if (value.action !== "execute" && value.action !== "query_result" &&
-      value.action !== "query_encounter") {
+      value.action !== "query_encounter" && value.action !== "resolve_initiative") {
     throw new Error("OWNER_ACTION_INVALID");
   }
   const ownerRequest = validateOwnerRequest(value.request, value.action);
