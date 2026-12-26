@@ -1104,9 +1104,12 @@ export function createHandler(deps: Dependencies) {
     const apiKey = deps.env("SUPABASE_ANON_KEY") ?? deps.env("SUPABASE_PUBLISHABLE_KEY") ?? "";
     const geminiKey = deps.env("GEMINI_API_KEY");
     const model = deps.env("GEMINI_MODEL") || DEFAULT_MODEL;
-    const v4WriteEnabled = deps.env("GM_V4_WRITE_ENABLED") !== "false";
-    const serviceRoleKey = deps.env("SUPABASE_SERVICE_ROLE_KEY") ?? "";
     const isNarrativeBridge = isRecord(input) && input.protocol === NARRATIVE_BRIDGE_PROTOCOL;
+    // V5's signed narrative bridge is enabled by default unless explicitly disabled.
+    // Legacy, unsigned Orchestrator callers retain the old opt-in V4 write default.
+    const v4WriteEnabled = deps.env("GM_V4_WRITE_ENABLED") === "true" ||
+      (isNarrativeBridge && deps.env("GM_V4_WRITE_ENABLED") !== "false");
+    const serviceRoleKey = deps.env("SUPABASE_SERVICE_ROLE_KEY") ?? "";
     if ((v4WriteEnabled || isNarrativeBridge) && !serviceRoleKey) return fail(503, "v4_write_audit_secret_missing");
     if (!supabaseUrl || !apiKey || !geminiKey || !/^gemini-[a-z0-9][a-z0-9.-]{0,70}$/.test(model)) {
       return fail(503, "orchestrator_not_configured");
