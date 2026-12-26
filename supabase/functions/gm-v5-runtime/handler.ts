@@ -530,8 +530,17 @@ export function createHandler(deps: Dependencies = {}) {
         });
       const roster = validateRoster(rosterData);
 
+      const scopeRpc = command.action === "execute"
+        ? "gm_v5_ensure_room_scope_v1"
+        : "gm_v5_get_room_scope_v1";
       const scopeData = asRecord(await rpc(fetchImpl, supabaseUrl, serviceKey,
-        "Bearer " + serviceKey, "gm_v5_ensure_room_scope_v1", { p_room_id: roster.roomId }), "V5_SCOPE_INVALID");
+        "Bearer " + serviceKey, scopeRpc, { p_room_id: roster.roomId }), "V5_SCOPE_INVALID");
+      if (command.action !== "execute" && scopeData.status === "not_found") {
+        return result("not_found",command.operation_id,{
+          owner_result:{status:"not_found",room_id:roster.roomId},
+          retry:{retryable:false,same_command_only:true,action:command.action,retry_after_ms:0},
+        });
+      }
       if (scopeData.room_id !== roster.roomId ||
           typeof scopeData.world_id !== "string" || !UUID_RE.test(scopeData.world_id) ||
           typeof scopeData.campaign_id !== "string" || !UUID_RE.test(scopeData.campaign_id)) {
