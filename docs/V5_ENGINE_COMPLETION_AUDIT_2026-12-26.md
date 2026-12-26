@@ -143,3 +143,33 @@ Daha önce başarılı #51962828589, #51958470314, #51956195228, #51957854592 ve
 - Bu değişiklik **yalnız GitHub dalında ve izole PostgreSQL 17 CI'da doğrulandı**. Canlı Supabase migration listesine uygulanmadı ve canlı veriye yazılmadı.
 
 Bu ilk güvenlik sertleştirmesi, tam Combat Owner / Spell Owner entegrasyonunun yerine geçmez.
+
+
+## 10. PC/NPC savaş durumunun ilk V5 Owner dilimi tamamlandı (izole kabul)
+
+**Yeni kaynaklar**
+- `supabase/migrations/20261226200000_v5_authoritative_combat_state_v1.sql`
+- `tests/gm-v5-core-01a/combat-state-acceptance.sql`
+- `supabase/functions/gm-v5-runtime/handler.ts`: imzalı `combat.effect.apply` Runtime komutu.
+- `supabase/functions/gm-v5-combat-owner/handler.ts`: doğrulanmış etki komutunun atomik Owner RPC'sine yönlendirilmesi ve aktif encounter'da GM'ye özel savaşçı durum projeksiyonu.
+- `s02/v5-encounter.js`: var olan GM karşılaşma panelinde PC/NPC HP/AC/durum görünümü ile hasar, iyileştirme, geçici can ve durum ekle/kaldır kontrolleri.
+
+**Kapanan kurallar ve güvenceler**
+- İnisiyatif commit'i encounter'ı active yaptığında PC'ler yalnız güncel S-02 GM-onaylı karakter revizyonundan, NPC'ler yalnız GM-onaylı A16.16 profilinden seed edilir.
+- PC/NPC savaşçıları aynı Encounter aggregate içinde tutulur; PC'ler NPC karakter şemasına dönüştürülmez.
+- Hasar çözümünde bağışıklık/direnç/kırılganlık, geçici canın önce tüketilmesi; iyileştirmenin maksimum canı aşmaması; geçici canın yalnız daha yüksek değerle değişmesi; durum ekleme/kaldırma desteklenir.
+- PC HP/temp HP/conditions hem savaş durumu hem `dnd_players.character` hem güncel S-02 onaylı sheet ile aynı transaction içinde senkronlanır.
+- Etkin V5 Encounter sırasında eski doğrudan HP/condition yazma yolu DB trigger'ı ile reddedilir.
+- Her işlem encounter revision, GM sahipliği, room/world/campaign scope, idempotency ve digest ile korunur; event/outbox/Owner receipt tek transaction içinde yazılır.
+- GM state read RPC yalnız Owner/service-role üzerinden çalışır; yanlış GM için `not_found` döndürür; sheet'in özel alanlarını oyuncu paneline sızdırmaz.
+- GM panelinde hasar varsayılanı büyülü değildir; büyülü hasar ayrıca işaretlenir.
+
+**Kabul**
+- [V5 CORE-01A CI #51968199677](https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/51968199677) — 63/63 başarılı: ilk PC/NPC seed + atomik etki kabulü.
+- [V5 CORE-01A CI #51968241089](https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/51968241089) — 63/63 başarılı: son getter/UI ve migration değişiklikleriyle.
+- Bu iki çalışma yalnız izole PostgreSQL 17 ve otomatik UI/TypeScript sözleşme testidir; canlı migration/deploy veya gerçek çok oyunculu tarayıcı kabulü değildir.
+
+**Bu dilimin bilinçli sınırı**
+- GM paneli şu an doğrulanmış/GM adjudicated etki miktarını yazar. Genel S-02 silah saldırısı ve hasar makbuzu, otomatik d20/hasar zarı, tam 5e tur/aksiyon/tepki yönetimi, büyü kaynağı ve büyü etkilerinin atomik commit'i, ölüm kurtarmaları bu dilimin parçası değildir.
+- Bu nedenle bu commit "tam D&D savaşı hazır" anlamına gelmez; ancak PC/NPC kalıcı HP/koşul durumunun tek savaş Owner'ına taşınması için ilk kabul edilmiş gerçek entegrasyondur.
+- Canlı Supabase'e bu migration veya kod deploy edilmemiştir.
