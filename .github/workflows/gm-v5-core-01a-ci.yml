@@ -210,7 +210,8 @@ jobs:
             20261226016000_v5_core_01a_active_scene_npc_roster.sql \
             20261226018001_v5_npc_combat_profiles_and_initiative_receipts.sql \
             20261226019000_v5_authoritative_initiative_commit.sql \
-            20261226200000_v5_authoritative_combat_state_v1.sql; do
+            20261226200000_v5_authoritative_combat_state_v1.sql \
+            20261226210000_s02_gm_weapon_attack_receipts_v1.sql; do
             echo "Installing $migration into mixed V4 + S-02 fixture"
             PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f "supabase/migrations/$migration"
           done
@@ -228,6 +229,9 @@ jobs:
 
       - name: Prove authoritative PC/NPC state seeding and atomic combat effect commits
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/combat-state-acceptance.sql
+
+      - name: Prove GM-marked S-02 weapon attack and damage receipts
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-weapon-attack-receipts.sql
 
       - name: Apply additive CORE-01A migration to disposable PostgreSQL 17 only
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226010000_v5_core_01a_encounter_shell.sql
@@ -254,6 +258,9 @@ jobs:
 
       - name: Apply authoritative PC/NPC combat state and effect owner migration
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226200000_v5_authoritative_combat_state_v1.sql
+
+      - name: Apply GM-marked S-02 weapon attack receipt migration
+        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226210000_s02_gm_weapon_attack_receipts_v1.sql
 
       - name: Harden private Runtime and Combat owner tables
         run: |
