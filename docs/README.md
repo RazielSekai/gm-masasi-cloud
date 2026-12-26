@@ -1,9 +1,11 @@
-# GM Masası V5 · Hikâye Testi
+# GM Masası V5 — Entegre Test Arayüzü
 
-A16.35.1 ana arayüzünün hikâye odaklı test sürümü. Savaş/karşılaşma paneli bu test kopyasına yüklenmez.
+Bu test kopyası A16.35.1 ana arayüzünü, S-02 oyuncu sohbetini ve V5 karşılaşma/inisiyatif panelini birlikte içerir.
 
-**[GM Masası V5 hikâye testini aç](https://cdn.jsdelivr.net/gh/RazielSekai/gm-masasi-cloud@v5-story-test/docs/s02/GM_Masasi_A16_35_1_V5_Test.html)**
+**[GM Masası V5 test arayüzünü aç](https://cdn.jsdelivr.net/gh/RazielSekai/gm-masasi-cloud@feature/v5-full-integration-20261226/docs/s02/GM_Masasi_A16_35_1_V5_Test.html)**
 
-Bu dosya ana Supabase projesine bağlanacak şekilde yapılandırılmıştır ve yalnızca publishable anahtarı içerir. `service_role`, Gemini veya imza anahtarı içermez.
+Kaynak dalı: `feature/v5-full-integration-20261226`
 
-Not: V5 gerçek anlatı turu için Edge Function Secrets içinde Gemini API anahtarı ve Runtime imza yapılandırması bulunmalıdır. Henüz bu secret'lar kaydedilmediyse arayüz açılır ancak anlatı turu tamamlanamaz.
+Test sürümü ana Supabase projesine bağlanır. HTML içinde yalnızca browser'da kullanılabilen publishable key bulunur; private signing key, service-role ve Gemini API key bulunmaz.
+
+CI kaynak/şema/iniyatif entegrasyonunu doğrular. Gerçek Gemini yanıtı için ana Supabase Edge Function Secrets içinde `GEMINI_API_KEY` gereklidir. Canlı Gemini ve çok oyunculu tarayıcı kabulü bu koşul olmadan PASS sayılmaz.
