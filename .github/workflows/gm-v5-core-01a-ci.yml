@@ -9,12 +9,18 @@ on:
       - 'tests/gm-v5-core-01a/**'
       - 'tests/gm-update-v4-postgres/**'
       - 'supabase/migrations/**'
+      - 'supabase/functions/_shared/gm-v5-*.ts'
+      - 'supabase/functions/gm-v5-runtime/**'
+      - 'supabase/functions/gm-v5-combat-owner/**'
   pull_request:
     branches: [main]
     paths:
       - '.github/workflows/gm-v5-core-01a-ci.yml'
       - 'supabase/migrations/20261226010000_v5_core_01a_encounter_shell.sql'
       - 'tests/gm-v5-core-01a/**'
+      - 'supabase/functions/_shared/gm-v5-*.ts'
+      - 'supabase/functions/gm-v5-runtime/**'
+      - 'supabase/functions/gm-v5-combat-owner/**'
   workflow_dispatch:
 
 permissions:
@@ -62,6 +68,9 @@ jobs:
 
       - name: Runtime signer and owner verifier candidate tests (Deno 2 CI only)
         run: deno test supabase/functions/_shared/gm-v5-attestation.test.ts
+
+      - name: Type-check V5 Runtime and Combat Owner Edge handlers
+        run: deno check supabase/functions/gm-v5-runtime/handler.ts supabase/functions/gm-v5-combat-owner/handler.ts
 
       - name: Create isolated Supabase-compatible roles and independent acceptance databases
         run: |
