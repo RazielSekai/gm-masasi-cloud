@@ -7,21 +7,19 @@ import path from "node:path";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const source = await readFile(path.join(here, "handler.ts"), "utf8");
 
-test("Anlatı Yönetmeni V1 yalnızca oyuncuya dönük anlatıcı çağrısına bağlanır", () => {
-  assert.match(source, /const NARRATIVE_DIRECTOR_V1_INSTRUCTION = `ANLATI YÖNETMENİ V1/);
-  assert.match(source, /const PLAYER_NARRATOR_SYSTEM_INSTRUCTION = `\$\{SYSTEM_INSTRUCTION\}[\s\S]*?\$\{NARRATIVE_DIRECTOR_V1_INSTRUCTION\}[\s\S]*?\$\{DND_5E_ROLL_REQUEST_INSTRUCTION\}`;/);
-  assert.match(source, /callInteraction\(model, geminiKey, history, \{\s*tools: activeTools,\s*systemInstruction: PLAYER_NARRATOR_SYSTEM_INSTRUCTION,[\s\S]*?\}\)/);
-  assert.match(source, /sahnenin işlevini ve oyuncu hamleleri arasındaki neden-sonuç ilişkisini/i);
-  assert.match(source, /Çözülmemiş seçimleri oyuncuya bırak/i);
-  const directorStart = source.indexOf("const NARRATIVE_DIRECTOR_V1_INSTRUCTION = `");
-  const playerStart = source.indexOf("const PLAYER_NARRATOR_SYSTEM_INSTRUCTION =", directorStart);
-  assert.ok(playerStart > directorStart, "player narrator instruction must follow the director literal");
-  const rollInstructionStart = source.indexOf("const DND_5E_ROLL_REQUEST_INSTRUCTION =", directorStart);
-  const directorBlock = source.slice(directorStart, rollInstructionStart > directorStart ? rollInstructionStart : playerStart);
-  assert.equal((directorBlock.match(/`/g) ?? []).length, 2, "director template literal must not contain unescaped backticks");
+test("Oyuncu anlatıcısı tur özeti değil, mevcut hamlenin sahnesini üretmeye yönlendirilir", () => {
+  assert.match(source, /const PLAYER_NARRATION_INSTRUCTION = `OYUN İÇİ SAHNE ANLATICISI/);
+  assert.match(source, /bir olay özeti, tur raporu veya karakter tanıtım özeti değil/);
+  assert.match(source, /Karakter geçmişi, önceki tur anlatısı veya arka plan bilgisi mevcut eylem değildir/);
+  assert.match(source, /Farklı yerlerdeki karakterleri birleştirme/);
+  assert.match(source, /Küçük ve sıradan eylemleri de yaşat/);
+  assert.match(source, /Uzunluk için karakter veya kelime kotası yok/);
+  assert.doesNotMatch(source, /NARRATIVE_DIRECTOR_V1_INSTRUCTION|ANLATI YÖNETMENİ V1|450–900 Türkçe karakter|mutlak üst sınır/);
+  assert.match(source, /const PLAYER_NARRATOR_SYSTEM_INSTRUCTION = `\$\{SYSTEM_INSTRUCTION\}[\s\S]*?\$\{PLAYER_NARRATION_INSTRUCTION\}[\s\S]*?\$\{DND_5E_ROLL_REQUEST_INSTRUCTION\}`;/);
+  assert.match(source, /callInteraction\(model, geminiKey, history, \{\s*tools: activeTools,\s*systemInstruction: PLAYER_NARRATOR_SYSTEM_INSTRUCTION,/);
 });
 
-test("GM narrator uses the verified S-02 weapon attack marker, never an invented attack result", () => {
+test("GM anlatıcısı doğrulanmış S-02 silah saldırısı işaretini kullanır, saldırı sonucu uydurmaz", () => {
   assert.match(source, /const DND_5E_ROLL_REQUEST_INSTRUCTION/);
   assert.match(source, /SALDIRI_ISTEGI:OYUNCU_UUID:HEDEF_AKTOR_ID:SILAH_INSTANCE_ID/);
   assert.match(source, /kuşanılmış silah instanceId/i);
@@ -36,7 +34,7 @@ test("GM-özel NPC planlayıcısı ayrı system instruction kullanmaya devam ede
   const end = source.indexOf("`;", start);
   assert.ok(end > start, "private planner instruction terminator missing");
   const plannerPrompt = source.slice(start, end + 2);
-  assert.doesNotMatch(plannerPrompt, /ANLATI YÖNETMENİ V1/);
+  assert.doesNotMatch(plannerPrompt, /OYUN İÇİ SAHNE ANLATICISI/);
   assert.match(source, /systemInstruction:\s*PRIVATE_NPC_PLANNER_INSTRUCTION/);
 });
 
@@ -51,7 +49,7 @@ test("GM-özel NPC bağlamı ana anlatıcı paketinden ayrıdır ve cue doğrula
   assert.match(source, /Object\.hasOwn\(NPC_MANNER_TEXT, manner\)/);
 });
 
-test("V4 submit contract and one-write-per-turn guard are preserved", () => {
+test("V4 submit sözleşmesi ve tur başına tek yazma koruması korunur", () => {
   assert.match(source, /import \{ applyGmUpdateV4, V4_SUBMIT_TOOL \} from "\.\/v4-adapter\.mjs"/);
   assert.match(source, /GM_V4_WRITE_ENABLED/);
   assert.match(source, /const narrativeTools = parsed\.runtimeBridge[\s\S]*?FUNCTION_DECLARATIONS\.filter\(\(tool\) => tool\.name !== "start_v5_encounter"\)/);
