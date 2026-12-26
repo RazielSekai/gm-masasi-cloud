@@ -12,6 +12,9 @@ on:
       - 'supabase/functions/_shared/gm-v5-*.ts'
       - 'supabase/functions/gm-v5-runtime/**'
       - 'supabase/functions/gm-v5-combat-owner/**'
+      - 's02/v5-encounter.js'
+      - 's02/GM_Masasi_A16_35_1_S02.html'
+      - 'tests/gm-v5-core-01a/ui-contract.test.mjs'
   pull_request:
     branches: [main]
     paths:
@@ -21,6 +24,9 @@ on:
       - 'supabase/functions/_shared/gm-v5-*.ts'
       - 'supabase/functions/gm-v5-runtime/**'
       - 'supabase/functions/gm-v5-combat-owner/**'
+      - 's02/v5-encounter.js'
+      - 's02/GM_Masasi_A16_35_1_S02.html'
+      - 'tests/gm-v5-core-01a/ui-contract.test.mjs'
   workflow_dispatch:
 
 permissions:
@@ -61,6 +67,11 @@ jobs:
 
       - name: JCS root and owner digest contract tests
         run: node --experimental-strip-types --test tests/gm-v5-core-01a/canonical-digest.test.mjs
+
+      - name: Existing GM UI integration contract tests
+        run: |
+          node --check s02/v5-encounter.js
+          node --test tests/gm-v5-core-01a/ui-contract.test.mjs
 
       - uses: denoland/setup-deno@v2
         with:
