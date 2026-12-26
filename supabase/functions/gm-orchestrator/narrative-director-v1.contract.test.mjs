@@ -110,7 +110,7 @@ test("her oyuncu eylemi tüm D&D 5e 2014 zar türleriyle sınıflandırılır", 
   assert.ok(gate >= 0 && write > gate, "structured D&D action resolution must precede the durable write");
   assert.match(source, /dnd_action_resolution_required/);
   const bridgeGate = source.indexOf("validateSceneBridgeContract(call.arguments?.scene_bridge");
-  const write = source.indexOf("v4WriteAttempted = true;", bridgeGate);
-  assert.ok(bridgeGate >= 0 && write > bridgeGate, "scene bridge must be validated before durable write");
+  const writeBridge = source.indexOf("v4WriteAttempted = true;", bridgeGate);
+  assert.ok(bridgeGate >= 0 && writeBridge > bridgeGate, "scene bridge must be validated before durable write");
   assert.match(source, /sceneBridgeRetryCount/);
 });
