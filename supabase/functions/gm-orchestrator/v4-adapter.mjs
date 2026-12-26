@@ -1027,6 +1027,14 @@ export async function applyGmUpdateV4(args, options) {
   if (!isObject(shadowResult) || shadowResult.saved !== true || shadowResult.status !== "previewed") fail("v4_write_shadow_preview_not_saved");
 
   const currentNe = normalizeNe(submission.ne, turnNo, storedHooks, activeSceneNpcIds);
+  const resolvedHookSet = new Set(submission.scene_bridge.resolved_hooks);
+  currentNe.active_hooks = [
+    submission.scene_bridge.active_hook,
+    ...currentNe.active_hooks.filter((hook) => hook !== submission.scene_bridge.active_hook && !resolvedHookSet.has(hook)),
+  ].slice(0, 3);
+  currentNe.resolved_hooks = [
+    ...new Set([...currentNe.resolved_hooks, ...submission.scene_bridge.resolved_hooks]),
+  ].slice(-2);
   currentNe.telemetry_summary.ended_with_question = /\?\s*[”"')\]]*$/u.test(submission.narrative);
   const inventoryOps = submission.inventory_ops.map((op) => ({ ...op, op_id: op.op_id || uuid() }));
   const currencyOps = submission.currency_ops.map((op) => ({ ...op, op_id: op.op_id || uuid() }));
