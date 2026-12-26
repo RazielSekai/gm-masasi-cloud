@@ -49,21 +49,34 @@ BEGIN
     RAISE EXCEPTION 'S02_RUNTIME_USER_REQUIRED';
   END IF;
 
-  SELECT r,b.member_id
-    INTO v_room,v_member
+  SELECT r
+    INTO v_room
     FROM public.dnd_rooms r
-    JOIN gm_s02.bindings b
-      ON b.room_id=r.id
-     AND b.user_id=p_user_id
-    JOIN public.dnd_players p
-      ON p.id=b.member_id
-     AND p.room_id=r.id
-     AND p.role='player'
-   WHERE r.room_code=upper(btrim(coalesce(p_code,'')));
+   WHERE r.room_code=upper(btrim(coalesce(p_code,'')))
+     AND EXISTS(
+       SELECT 1
+         FROM gm_s02.bindings b
+         JOIN public.dnd_players p
+           ON p.id=b.member_id
+          AND p.room_id=r.id
+          AND p.role='player'
+        WHERE b.room_id=r.id
+          AND b.user_id=p_user_id
+     );
 
-  IF v_room.id IS NULL OR v_member IS NULL THEN
+  IF v_room.id IS NULL THEN
     RETURN jsonb_build_object('status','not_a_room_member');
   END IF;
+
+  SELECT b.member_id
+    INTO v_member
+    FROM gm_s02.bindings b
+    JOIN public.dnd_players p
+      ON p.id=b.member_id
+     AND p.room_id=b.room_id
+     AND p.role='player'
+   WHERE b.room_id=v_room.id
+     AND b.user_id=p_user_id;
 
   RETURN jsonb_build_object(
     'status','ok',
