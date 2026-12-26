@@ -1393,7 +1393,7 @@ test("short player-turn draft is expanded in a dedicated pass before the single 
         status: "requires_action",
         steps: [{
           type: "function_call", id: "call-short-draft", name: "submit_gm_update_v4",
-          arguments: { narrative: shortNarrative, memory_patch: { set: {}, upsert: {}, remove: {} } },
+          arguments: { narrative: shortNarrative, action_resolution: noRollResolution("Raziel hana girer ve Nero sessizce izler."), memory_patch: { set: {}, upsert: {}, remove: {} } },
           status: "waiting",
         }],
       },
@@ -1444,6 +1444,7 @@ test("substantive player actions cannot be committed as a short recap; narrator 
           name: "submit_gm_update_v4",
           arguments: {
             narrative: shortNarrative,
+            action_resolution: noRollResolution("Raziel hana girer; Nero oturup bira içer."),
             memory_patch: { set: {}, upsert: {}, remove: {} },
           },
           status: "waiting",
