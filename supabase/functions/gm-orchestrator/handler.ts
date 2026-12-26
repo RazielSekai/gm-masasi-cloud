@@ -1034,6 +1034,7 @@ export function createHandler(deps: Dependencies) {
                   serviceRoleKey,
                   roomCode: parsed.room_code,
                   gmKey: parsed.gm_key,
+                  requestId: parsed.request_id,
                   uuid,
                   timeoutMs,
                   activeHooks: Array.isArray((initial.privateNarrativeContext as AnyRecord | undefined)?.session?.active_hooks)
