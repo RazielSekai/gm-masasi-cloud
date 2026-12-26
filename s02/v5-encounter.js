@@ -262,17 +262,30 @@
         const results = Array.isArray(initiative.results) ? initiative.results : [];
         const expected = Number(initiative.expected_count || 0);
         const received = Number(initiative.received_count || results.length);
-        const lines = results.map((entry) =>
+        const preview = Array.isArray(initiative.order_preview) ? initiative.order_preview : results;
+        const lines = preview.map((entry) =>
+          (Number.isInteger(Number(entry.rank)) ? Number(entry.rank) + ". " : "") +
           playerName(entry.member_id) + ": " + Number(entry.initiative_total) +
           " (d20 " + Number(entry.natural) +
           ", DEX " + (Number(entry.dex_modifier) >= 0 ? "+" : "") +
-          Number(entry.dex_modifier) + ")"
+          Number(entry.dex_modifier) + ", skor " + Number(entry.dex_score) + ")"
         );
         const missing = Array.isArray(initiative.missing_member_ids) ? initiative.missing_member_ids : [];
         if (initiative.status === "ready") {
+          const ties = Array.isArray(initiative.tie_groups) ? initiative.tie_groups : [];
+          const tieText = ties.map((group) =>
+            "Beraberlik · " + group.display_names.join(" / ") +
+            " (toplam " + Number(group.initiative_total) +
+            ", DEX " + Number(group.dex_score) + ")"
+          );
+          const resolutionText = initiative.resolution_status === "gm_tie_break_required"
+            ? "\nGM kararı gerekiyor; eşitlik otomatik çözülmedi."
+            : "\nBeraberlik yok; GM onayı bekleniyor.";
           encounterInitiative.textContent = "S-02 makbuzları doğrulandı · " + received + "/" + expected +
             " oyuncu\n" + lines.join("\n") +
-            "\nBu sonuçlar henüz Combat tur sırasına uygulanmadı.";
+            (tieText.length ? "\n" + tieText.join("\n") : "") +
+            resolutionText +
+            "\nHenüz Combat tur sırasına yazılmadı.";
         } else {
           encounterInitiative.textContent = "İnisiyatif zarları bekleniyor · " + received + "/" + expected +
             " oyuncu\n" + lines.join("\n") +
