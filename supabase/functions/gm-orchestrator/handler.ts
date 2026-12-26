@@ -1236,11 +1236,15 @@ export function createHandler(deps: Dependencies) {
     const model = deps.env("GEMINI_MODEL") || DEFAULT_MODEL;
     const isNarrativeBridge = isRecord(input) && input.protocol === NARRATIVE_BRIDGE_PROTOCOL;
     const isV5GmTurn = isRecord(input) && input.protocol === "GM_ORCHESTRATOR_V1" && input.v5_gm_turn === true;
-    // V5 GM turns are only marked by Runtime after it authenticates the GM and
-    // verifies the room's GM key through the minimal player-roster RPC.
-    // Keep legacy unsigned Orchestrator writes opt-in; explicitly false still disables V5 writes.
-    const v4WriteEnabled = deps.env("GM_V4_WRITE_ENABLED") === "true" ||
-      ((isNarrativeBridge || isV5GmTurn) && deps.env("GM_V4_WRITE_ENABLED") !== "false");
+    // Legacy unsigned Orchestrator writes remain controlled by GM_V4_WRITE_ENABLED.
+    // Signed player bridge writes retain their existing switch.
+    // Authenticated V5 GM turns use a dedicated kill switch so a stale legacy
+    // V4 setting cannot silently disable the required V5 narrative receipt.
+    const v4WriteEnabled = isNarrativeBridge
+      ? deps.env("GM_V4_WRITE_ENABLED") !== "false"
+      : isV5GmTurn
+        ? deps.env("GM_V5_GM_TURN_WRITE_ENABLED") !== "false"
+        : deps.env("GM_V4_WRITE_ENABLED") === "true";
     const serviceRoleKey = deps.env("SUPABASE_SERVICE_ROLE_KEY") ?? "";
     if ((v4WriteEnabled || isNarrativeBridge) && !serviceRoleKey) return fail(503, "v4_write_audit_secret_missing");
     if (!supabaseUrl || !apiKey || !geminiKey || !/^gemini-[a-z0-9][a-z0-9.-]{0,70}$/.test(model)) {
