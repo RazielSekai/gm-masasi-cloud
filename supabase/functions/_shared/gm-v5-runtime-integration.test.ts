@@ -1937,6 +1937,7 @@ Deno.test("Authenticated automatic GM turn is roster-authorized and routed throu
       orchestratorBody.operation_id !== operationId ||
       orchestratorBody.room_code !== "ROOM01" ||
       orchestratorBody.gm_key !== gmKey ||
+      orchestratorBody.v5_gm_turn !== true ||
       orchestratorBody.user_message !== "Oyuncular handaki tüccarla konuştu." ||
       JSON.stringify(orchestratorBody.npc_ids) !== JSON.stringify(["npc:deneme-tuccari"]) ||
       orchestratorBody.budget_chars !== 8_500) {
