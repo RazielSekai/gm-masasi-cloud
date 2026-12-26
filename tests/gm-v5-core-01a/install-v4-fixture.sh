@@ -12,6 +12,7 @@ psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/gm_update_v4_co
 psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261224011000_npc_personality_write_guard_v1.sql
 psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/A16_32_narrative_wrapper.sql
 psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261222200000_gm_context_readonly_v1.sql
+psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261223013000_gm_memory_read_compat_v1.sql
 psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261224010000_npc_personality_context_v1.sql
 psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/A16_34_7_memory_shadow.sql
 psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261225110000_gm_narrative_inventory_batch_isolation_v1.sql
