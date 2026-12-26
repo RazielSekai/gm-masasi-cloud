@@ -43,13 +43,13 @@ function abilityCheckResolution({ actionSummary, ability, skill, dc, marker, che
   }];
 }
 
-function withSceneBridge(submission) {
+function withSceneBridge(submission, playerHookOverride) {
   const markers = (Array.isArray(submission.action_resolution) ? submission.action_resolution : [])
     .map((item) => item?.marker).filter((marker) => typeof marker === "string" && marker.length > 0);
   const prose = String(submission.narrative || "")
     .replace(/\[\[(?:ZAR_ISTEGI|SALDIRI_ISTEGI|INISIYATIF_ISTEGI):[^\]\r\n]+\]\]/gu, "")
     .trim();
-  const playerHook = prose.slice(-Math.min(80, prose.length));
+  const playerHook = playerHookOverride || prose.slice(-Math.min(80, prose.length));
   return {
     ...submission,
     scene_bridge: {
@@ -1375,7 +1375,8 @@ test("V5 narrative bridge fails closed when the room is not bound to the atteste
 
 
 test("short player-turn draft is expanded in a dedicated pass before the single V4 write", async () => {
-  const shortNarrative = "Raziel hana girer. Nero onu sessizce izler.";
+  const shortHook = "Hancı yanındaki boş sandalyeyi gösterir; orada oturup konuşmak mı, yoksa önce kalabalığı gözlemek mi istersiniz?";
+  const shortNarrative = "Raziel hana girer. Nero onu sessizce izler. Hancı yanındaki boş sandalyeyi gösterir. " + shortHook;
   const longAction = "Raziel yağmur altında hana girer, aç ve bitap halde hancıya doğru yürür; Nero sessizce onu izleyerek ıslak ve nefes nefese oluşunu fark eder.";
   const expandedNarrative = [
     "Yağmurun sesi hanın ağır kapısı kapanınca geride boğuk bir uğultuya dönüşür. Raziel'in üzerinden süzülen damlalar tahta zemine düşerken, ıslak pelerini omuzlarına yapışmıştır.",
@@ -1416,7 +1417,7 @@ test("short player-turn draft is expanded in a dedicated pass before the single 
         status: "requires_action",
         steps: [{
           type: "function_call", id: "call-short-draft", name: "submit_gm_update_v4",
-          arguments: withSceneBridge({ narrative: shortNarrative, action_resolution: noRollResolution("Raziel hana girer ve Nero sessizce izler."), memory_patch: { set: {}, upsert: {}, remove: {} } }),
+          arguments: withSceneBridge({ narrative: shortNarrative, action_resolution: noRollResolution("Raziel hana girer ve Nero sessizce izler."), memory_patch: { set: {}, upsert: {}, remove: {} } }, shortHook),
           status: "waiting",
         }],
       },
@@ -1438,7 +1439,7 @@ test("short player-turn draft is expanded in a dedicated pass before the single 
   const body = await response.json();
   assert.equal(response.status, 200);
   assert.equal(body.ok, true);
-  assert.equal(body.text, expandedNarrative);
+  assert.equal(body.text, expandedNarrative + "\n\n" + shortHook);
   const interactions = calls.filter(x => x.url.includes("/v1beta/interactions"));
   assert.equal(interactions.length, 3);
   const repairRequest = JSON.parse(interactions[1].init.body);
@@ -1447,7 +1448,7 @@ test("short player-turn draft is expanded in a dedicated pass before the single 
   assert.match(repairRequest.input[0].content[0].text, /550–900 Türkçe karakter/);
   const applyCall = calls.find(x => x.url.includes("/rpc/dnd_apply_gm_update_v4"));
   assert.ok(applyCall, "expanded scene must use the normal V4 write path");
-  assert.equal(JSON.parse(applyCall.init.body).p_update.narrative, expandedNarrative);
+  assert.equal(JSON.parse(applyCall.init.body).p_update.narrative, expandedNarrative + "\n\n" + shortHook);
 });
 
 test("substantive player actions cannot be committed as a short recap; narrator receives a rewrite request", async () => {
