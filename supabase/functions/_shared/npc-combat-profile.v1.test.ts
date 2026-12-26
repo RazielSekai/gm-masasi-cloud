@@ -163,10 +163,18 @@ Deno.test("Official 2014 source provenance requires a source page and rejects 20
 Deno.test("NPC combat profile JSON Schema references the canonical A16.16 statBlock definition",async()=>{
   const schemaText=await Deno.readTextFile(new URL("./NPC_COMBAT_PROFILE_V1.schema.json",import.meta.url));
   const schema=JSON.parse(schemaText);
+  const combatantSchemaText=await Deno.readTextFile(new URL(
+    "../../../GM_MASASI_A16_16_ORTAK_SAVASCI_MOTORU/schemas/combatant.v1.schema.json",
+    import.meta.url
+  ));
+  const combatantSchema=JSON.parse(combatantSchemaText);
   if(schema.$id!=="https://gm-masasi.invalid/schemas/npc-combat-profile.v1.schema.json" ||
      schema.properties.statBlock.$ref!=="combatant.v1.schema.json#/$defs/statBlock" ||
-     schema.properties.ruleset.const!=="dnd5e-2014") {
-    throw new Error("NPC combat profile schema drifted from A16.16 statBlock/2014 contract.");
+     schema.properties.ruleset.const!=="dnd5e-2014" ||
+     combatantSchema.$id!=="https://gm-masasi.invalid/schemas/combatant.v1.schema.json" ||
+     !combatantSchema.$defs?.statBlock ||
+     !combatantSchema.$defs.statBlock.properties?.abilityScores) {
+    throw new Error("NPC combat profile schema drifted from the canonical A16.16 statBlock/2014 contract.");
   }
   const approval=schema.properties.approval;
   if(!approval.properties.approvedDigest || !schema.properties.contentDigest) {
