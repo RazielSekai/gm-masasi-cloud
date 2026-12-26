@@ -70,7 +70,8 @@ function ownerEnv() {
 
 async function makeOwnerEnvelope(
   pair: { privateJwk: JsonWebKey; publicJwk: JsonWebKey },
-  action: "execute" | "query_result" | "query_encounter",
+  action: "execute" | "query_result" | "query_encounter" | "resolve_initiative",
+  payload?: Record<string, unknown>,
 ): Promise<Request> {
   const scope = {
     scope_type: "room" as const,
@@ -83,6 +84,8 @@ async function makeOwnerEnvelope(
     ? "combat.query_active_encounter"
     : action === "query_result"
     ? "combat.encounter.query"
+    : action === "resolve_initiative"
+    ? "combat.initiative.resolve"
     : "combat.create_encounter";
   const digestInput: OwnerDigestInput = {
     contract_version: "GM_OWNER_API_V1",
@@ -100,15 +103,21 @@ async function makeOwnerEnvelope(
     consumer_id: null,
     idempotency_key: action === "query_encounter"
       ? "combat-query:" + ROOM_ID + ":" + OPERATION_ID
+      : action === "resolve_initiative"
+      ? "initiative:" + ROOM_ID + ":" + OPERATION_ID
       : OWNER_IDEM,
     expected_revision: null,
     correlation_id: OPERATION_ID,
     causation_id: null,
-    payload: action === "query_encounter" ? {} : { npc_ids: [] },
+    payload: action === "query_encounter" ? {} : action === "resolve_initiative"
+      ? { npc_profiles: payload?.npc_profiles ?? [] }
+      : { npc_ids: [] },
     authorization_context: {
       issuer: "gm-v5-runtime",
       subject: "user:" + USER_ID,
-      capabilities: ["combat.encounter.create", "combat.encounter.query"],
+      capabilities: action === "resolve_initiative"
+        ? ["combat.encounter.create", "combat.encounter.query", "combat.initiative.resolve"]
+        : ["combat.encounter.create", "combat.encounter.query"],
       policy_version: "core-01a-v1",
       scope_digest: scopeDigest,
       audience: "owner-api:combat",
@@ -168,6 +177,11 @@ async function makeOwnerHandler(
     query?: (args: Record<string, unknown>) => unknown;
     active?: (args: Record<string, unknown>) => unknown;
     initiative?: (args: Record<string, unknown>) => unknown;
+    npcRead?: (args: Record<string, unknown>) => unknown;
+    profileRevision?: (args: Record<string, unknown>) => unknown;
+    profileSave?: (args: Record<string, unknown>) => unknown;
+    npcRoll?: (args: Record<string, unknown>) => unknown;
+    initiativeCommit?: (args: Record<string, unknown>) => unknown;
   } = {},
 ) {
   const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
@@ -243,6 +257,36 @@ async function makeOwnerHandler(
           received_count: 0,
           results: [],
         });
+      }
+      if (url.includes("/rest/v1/rpc/s02_get_npc_initiative_receipts_v1")) {
+        const args = JSON.parse(String(init?.body || "{}"));
+        calls.push({ name: "s02_npc_initiative_receipts", args });
+        return json(handlers.npcRead ? handlers.npcRead(args) : {
+          status:"pending",expected_count:0,received_count:0,
+          missing_actor_ids:[],results:[],
+        });
+      }
+      if (url.includes("/rest/v1/rpc/gm_v5_get_npc_combat_profile_revision_v1")) {
+        const args = JSON.parse(String(init?.body || "{}"));
+        calls.push({ name:"npc_profile_revision",args });
+        return json(handlers.profileRevision ? handlers.profileRevision(args) : {
+          status:"ready",actor_id:args.p_actor_id,next_revision:1,
+        });
+      }
+      if (url.includes("/rest/v1/rpc/gm_v5_put_npc_combat_profile_v1")) {
+        const args = JSON.parse(String(init?.body || "{}"));
+        calls.push({ name:"npc_profile_save",args });
+        return json(handlers.profileSave ? handlers.profileSave(args) : {status:"committed"});
+      }
+      if (url.includes("/rest/v1/rpc/s02_roll_npc_initiative_v1")) {
+        const args = JSON.parse(String(init?.body || "{}"));
+        calls.push({ name:"s02_npc_roll",args });
+        return json(handlers.npcRoll ? handlers.npcRoll(args) : {status:"ready"});
+      }
+      if (url.includes("/rest/v1/rpc/gm_v5_commit_initiative_v1")) {
+        const args = JSON.parse(String(init?.body || "{}"));
+        calls.push({ name:"initiative_commit",args });
+        return json(handlers.initiativeCommit ? handlers.initiativeCommit(args) : {status:"committed"});
       }
       throw new Error("Unexpected Combat Owner dependency request: " + url);
     },
@@ -985,5 +1029,125 @@ Deno.test("Combat Owner rejects malformed or duplicate NPC identities in persist
      body.initiative_status?.error_code!=="ENCOUNTER_NPC_ROSTER_INVALID" ||
      body.initiative_status?.order_preview) {
     throw new Error("Malformed persisted NPC roster was allowed into initiative: "+JSON.stringify(body));
+  }
+});
+
+
+Deno.test("Combat Owner connects GM-approved A16.16 NPC profile, S-02 NPC d20 receipt and player receipts into one atomic initiative commit", async () => {
+  const pair = await makeSigningPair();
+  const npcId = "npc:goblin-scout";
+  const npcReceiptId = "a2000000-0000-4000-8000-000000000001";
+  const playerReceiptId = "a2000000-0000-4000-8000-000000000002";
+  let npcReadCount = 0;
+  const npcProfile = {
+    actorId:npcId,
+    name:"Goblin İzci",
+    entityKind:"monster",
+    statBlock:{
+      size:"small",
+      creatureType:"humanoid (goblinoid)",
+      armorClass:15,
+      hitPoints:{current:7,maximum:7,temporary:0},
+      hitDice:"2d6",
+      abilityScores:{str:8,dex:14,con:10,int:10,wis:8,cha:8},
+      savingThrowBonuses:{},
+      skillBonuses:{stealth:6},
+      proficiencyBonus:2,
+      speed:{walk:30},
+      senses:{darkvision:60},
+      challengeRating:"1/4",
+      passivePerception:9,
+      traits:[],
+      actions:[],
+    },
+  };
+  const initiativeState = {
+    status:"active",round:1,turn_index:0,
+    current_actor_id:npcId,
+    order:[
+      {actor_id:npcId,actor_type:"npc",display_name:"Goblin İzci",natural:17,dex_score:14,dex_modifier:2,initiative_total:19,receipt_id:npcReceiptId},
+      {actor_id:"a1000000-0000-4000-8000-000000000001",actor_type:"player",display_name:"Raziel",natural:10,dex_score:18,dex_modifier:4,initiative_total:14,receipt_id:playerReceiptId},
+    ],
+  };
+  const owner=await makeOwnerHandler(pair.publicJwk,{
+    active:args=>({
+      contract_version:"GM_OWNER_RESULT_V1",
+      status:"found",
+      room_id:args.p_room_id,
+      world_id:args.p_world_id,
+      campaign_id:args.p_campaign_id,
+      encounter:{
+        encounter_id:ENCOUNTER_ID,
+        room_id:ROOM_ID,
+        created_by:USER_ID,
+        status:"collecting_initiative",
+        revision:1,
+        roster_snapshot:{
+          players:[{actor_id:"a1000000-0000-4000-8000-000000000001",display_name:"Raziel"}],
+          npcs:[{actor_id:npcId,display_name:"Goblin İzci",actor_type:"npc"}],
+        },
+      },
+    }),
+    initiative:()=>({
+      status:"ready",expected_count:1,received_count:1,
+      expected_member_ids:["a1000000-0000-4000-8000-000000000001"],
+      missing_member_ids:[],
+      results:[{
+        member_id:"a1000000-0000-4000-8000-000000000001",
+        initiative_total:14,natural:10,dex_score:18,dex_modifier:4,
+        receipt_id:playerReceiptId,
+      }],
+    }),
+    npcRead:()=> {
+      npcReadCount+=1;
+      return npcReadCount===1
+        ? {status:"pending",expected_count:1,received_count:0,
+            missing_actor_ids:[npcId],results:[]}
+        : {status:"ready",expected_count:1,received_count:1,
+            missing_actor_ids:[],results:[{
+              actor_id:npcId,receipt_id:npcReceiptId,
+              dex_score:14,dex_modifier:2,natural:17,initiative_total:19,
+            }]};
+    },
+    profileRevision:args=>({status:"ready",actor_id:args.p_actor_id,next_revision:1}),
+    profileSave:args=>({
+      status:args.p_profile?.approval?.approvedBy===USER_ID &&
+        args.p_profile?.approval?.status==="approved" &&
+        args.p_profile?.statBlock?.abilityScores?.dex===14 ? "committed" : "rejected",
+    }),
+    npcRoll:args=>({
+      status:args.p_actor_id===npcId && args.p_profile_revision===1 &&
+        args.p_encounter_revision===1 ? "ready" : "rejected",
+    }),
+    initiativeCommit:args=>({
+      status:args.p_order?.length===2 &&
+        args.p_order?.[0]?.actor_id===npcId &&
+        args.p_order?.[0]?.initiative_total===19
+          ? "committed" : "rejected",
+      result_id:RESULT_ID,
+      resulting_revision:2,
+      initiative_state:initiativeState,
+      receipt:{initiative_state:initiativeState},
+    }),
+  });
+  const response=await owner.handler(await makeOwnerEnvelope(pair,"resolve_initiative",{
+    npc_profiles:[npcProfile],
+  }));
+  const body=await response.json();
+  if(response.status!==200 || body.status!=="committed" ||
+     body.initiative_status?.resolution_status!=="active" ||
+     body.initiative_status?.initiative_state?.order?.length!==2) {
+    throw new Error("GM initiative did not reach atomic combined commit: "+JSON.stringify(body));
+  }
+  const names=owner.calls.map(call=>call.name);
+  for(const expected of [
+    "npc_profile_revision","npc_profile_save","s02_npc_roll",
+    "s02_npc_initiative_receipts","s02_initiative_receipts","initiative_commit",
+  ]) {
+    if(!names.includes(expected)) throw new Error("Missing initiative integration dependency: "+expected+" / "+names.join(","));
+  }
+  const committed=owner.calls.find(call=>call.name==="initiative_commit");
+  if((committed?.args.p_order as Array<Record<string,unknown>>)?.length!==2) {
+    throw new Error("Combat Owner did not pass the complete verified player/NPC roster to atomic commit");
   }
 });
