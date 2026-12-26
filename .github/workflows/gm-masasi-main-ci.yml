@@ -53,8 +53,10 @@ jobs:
       - name: Edge Function type checks
         run: |
           deno check supabase/functions/gm-orchestrator/index.ts
+          deno check supabase/functions/gm-v5-runtime/index.ts
           deno check supabase/functions/gm-context/index.ts
           deno check supabase/functions/gm-narrator/index.ts
+          deno test supabase/functions/_shared/gm-v5-runtime-integration.test.ts
 
       - name: Death saves adapter tests
         run: |
