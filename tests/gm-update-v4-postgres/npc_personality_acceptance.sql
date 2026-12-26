@@ -317,7 +317,7 @@ BEGIN
      OR v_safe_receipt_status->>'mechanical_status'<>'replayed'
      OR v_safe_receipt_status->>'narrative_status'<>'applied'
      OR (v_safe_receipt_status ?| ARRAY['mechanical_payload','memory','gm_memory','npcs']) THEN
-    RAISE EXCEPTION 'V4_SAFE_RECEIPT_REPLAY_INVALID: %',v_receipt_status;
+    RAISE EXCEPTION 'V4_SAFE_RECEIPT_REPLAY_INVALID: %',v_safe_receipt_status;
   END IF;
   BEGIN
     PERFORM public.dnd_get_gm_update_v4_receipt_status_v1(
