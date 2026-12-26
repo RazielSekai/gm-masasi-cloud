@@ -69,6 +69,7 @@ function args(profile: unknown, overrides: Record<string, unknown> = {}) {
     encounterId: ENCOUNTER,
     encounterRevision: 3,
     roomId: ROOM,
+    gmUserId: GM,
     rosterActorIds: [ACTOR],
     actorId: ACTOR,
     profile,
@@ -115,6 +116,12 @@ Deno.test("NPC initiative subject rejects unapproved, retired, cross-room and di
   for (const profile of [draft, retired, crossRoom, mutated]) {
     const result = await buildNpcInitiativeSubject(args(profile));
     if (result.status !== "blocked") throw new Error("Unapproved or mutated profile was accepted");
+  }
+  const wrongApprover = structuredClone(approved);
+  wrongApprover.approval.approvedBy = "90000000-0000-4000-8000-000000000009";
+  const approvalResult = await buildNpcInitiativeSubject(args(wrongApprover));
+  if (approvalResult.status !== "blocked" || approvalResult.error_code !== "NPC_INITIATIVE_PROFILE_GM_APPROVAL_MISMATCH") {
+    throw new Error("Profile approved by another principal was accepted");
   }
 });
 
