@@ -164,7 +164,8 @@ BEGIN
   -- Real S-02 player receipts are collected for the same immutable encounter.
   INSERT INTO auth.users(id) VALUES
     ('71000000-0000-4000-8000-000000000001'),
-    ('71000000-0000-4000-8000-000000000002');
+    ('71000000-0000-4000-8000-000000000002')
+  ON CONFLICT (id) DO NOTHING;
   INSERT INTO gm_s02.bindings(
     room_id,member_id,user_id,approved_sheet,revision,approved_revision
   ) VALUES
