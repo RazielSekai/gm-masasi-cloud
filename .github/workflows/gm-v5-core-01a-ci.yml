@@ -80,6 +80,9 @@ jobs:
       - name: Runtime signer and owner verifier candidate tests (Deno 2 CI only)
         run: deno test supabase/functions/_shared/gm-v5-attestation.test.ts
 
+      - name: Runtime to Combat Owner signed integration tests
+        run: deno test supabase/functions/_shared/gm-v5-runtime-integration.test.ts
+
       - name: V5 Edge feature-flag and service-role guard tests
         run: deno test supabase/functions/_shared/gm-v5-edge-guards.test.ts
 
