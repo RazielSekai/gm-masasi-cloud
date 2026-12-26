@@ -1782,3 +1782,313 @@ Deno.test("actual Runtime + Orchestrator + Gemini + V4/NE narrative integration 
   }
   console.log("PASS: player JWT → S-02 membership → Runtime signature → actual Orchestrator → Gemini tool call → V4/NE write, all sharing one operation id.");
 });
+
+
+function makeGmNarrativeCommand(input: {
+  requestId: string;
+  operationId: string;
+  gmKey?: string;
+  userMessage?: string;
+}) {
+  return {
+    protocol: "GM_GAME_COMMAND_V1",
+    action: "narrative.gm_turn",
+    request_id: input.requestId,
+    operation_id: input.operationId,
+    idempotency_key: "narrative-gm:ROOM01:" + input.operationId,
+    command_type: "narrative.gm_turn",
+    room_auth: {
+      room_code: "room01",
+      gm_key: input.gmKey ?? "server-only-room-gm-key-for-runtime-test",
+    },
+    payload: {
+      user_message: input.userMessage ?? "Oyuncular handaki tüccarla konuştu.",
+      npc_ids: ["npc:deneme-tuccari"],
+    },
+  };
+}
+
+function makeGmNarrativeRequest(command: ReturnType<typeof makeGmNarrativeCommand>, token: string) {
+  return new Request("https://edge.example/functions/v1/gm-v5-runtime", {
+    method: "POST",
+    headers: {
+      Origin: "https://game.example",
+      Authorization: "Bearer " + token,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(command),
+  });
+}
+
+Deno.test("Authenticated automatic GM turn is roster-authorized and routed through V5 Runtime", async () => {
+  const requestId = "b1000000-0000-4000-8000-000000000001";
+  const operationId = requestId;
+  const gmToken = "permanent-gm-access-token";
+  const gmKey = "server-only-room-gm-key-for-runtime-test";
+  const expectedNarrative = "Tüccar bakır jetonu sessizce tezgâha bırakır.";
+  const rpcCalls: Array<{ name: string; args: Record<string, unknown>; authorization: string }> = [];
+  const orchestratorCalls: Array<{ authorization: string; body: Record<string, unknown> }> = [];
+  const runtime = createRuntimeHandler({
+    env: runtimeEnv({} as JsonWebKey),
+    now: () => NOW,
+    fetch: async (input, init = {}) => {
+      const url = String(input);
+      const headers = new Headers(init.headers);
+      const authorization = headers.get("authorization") ?? "";
+      const rawBody = typeof init.body === "string" ? init.body : "";
+      const body = rawBody ? JSON.parse(rawBody) as Record<string, unknown> : {};
+      if (url.endsWith("/auth/v1/user")) {
+        if (authorization !== "Bearer " + gmToken) throw new Error("GM session JWT was not forwarded to Auth");
+        return json({ id: USER_ID, is_anonymous: false });
+      }
+      if (url.endsWith("/rest/v1/rpc/dnd_get_gm_player_roster_v1")) {
+        if (authorization !== "Bearer " + gmToken ||
+            body.p_room_code !== "ROOM01" || body.p_gm_key !== gmKey) {
+          throw new Error("GM roster authorization did not bind the submitted room and GM key");
+        }
+        rpcCalls.push({ name: "dnd_get_gm_player_roster_v1", args: body, authorization });
+        return json({
+          room_id: ROOM_ID,
+          players: [
+            { id: "a2000000-0000-4000-8000-000000000001", display_name: "Raziel" },
+            { id: "a2000000-0000-4000-8000-000000000002", display_name: "Nero" },
+          ],
+        });
+      }
+      if (url.endsWith("/functions/v1/gm-orchestrator")) {
+        if (authorization !== "Bearer " + gmToken) {
+          throw new Error("Runtime changed the authenticated GM identity before Orchestrator");
+        }
+        orchestratorCalls.push({ authorization, body });
+        return json({
+          protocol: "GM_ORCHESTRATOR_V1",
+          ok: true,
+          request_id: requestId,
+          text: expectedNarrative,
+          write_result: {
+            ok: true,
+            mechanical_status: "applied",
+            narrative_status: "applied",
+            request_id: operationId,
+            memory_revision: 8,
+          },
+          context: { scene: "Külkapanı Hanı" },
+          provider_state: "stateless",
+        });
+      }
+      throw new Error("Unexpected Runtime dependency: " + url);
+    },
+  });
+
+  const response = await runtime(makeGmNarrativeRequest(
+    makeGmNarrativeCommand({ requestId, operationId, gmKey }),
+    gmToken,
+  ));
+  const result = await response.json();
+
+  if (response.status !== 200 ||
+      result.protocol !== "GM_GAME_RESULT_V1" ||
+      result.status !== "committed" ||
+      result.operation_id !== operationId ||
+      result.request_id !== requestId ||
+      result.narrative !== expectedNarrative ||
+      result.write_result?.ok !== true ||
+      result.write_result?.request_id !== operationId ||
+      rpcCalls.length !== 1 ||
+      orchestratorCalls.length !== 1) {
+    throw new Error("Automatic GM narrative turn did not commit through V5 Runtime: " + JSON.stringify(result));
+  }
+
+  const orchestratorBody = orchestratorCalls[0].body;
+  if (orchestratorBody.protocol !== "GM_ORCHESTRATOR_V1" ||
+      orchestratorBody.schema_version !== 1 ||
+      orchestratorBody.request_id !== operationId ||
+      orchestratorBody.room_code !== "ROOM01" ||
+      orchestratorBody.gm_key !== gmKey ||
+      orchestratorBody.user_message !== "Oyuncular handaki tüccarla konuştu." ||
+      JSON.stringify(orchestratorBody.npc_ids) !== JSON.stringify(["npc:deneme-tuccari"]) ||
+      orchestratorBody.budget_chars !== 8_500) {
+    throw new Error("V5 Runtime did not preserve the GM narrative command for Orchestrator");
+  }
+
+  if (rpcCalls[0].authorization !== "Bearer " + gmToken ||
+      orchestratorCalls[0].authorization !== "Bearer " + gmToken) {
+    throw new Error("The GM session identity changed during the Runtime-to-Orchestrator route");
+  }
+});
+
+Deno.test("Automatic GM narrative turn rejects anonymous sessions before roster or Orchestrator access", async () => {
+  let rosterCalls = 0;
+  let orchestratorCalls = 0;
+  const runtime = createRuntimeHandler({
+    env: runtimeEnv({} as JsonWebKey),
+    fetch: async (input) => {
+      const url = String(input);
+      if (url.endsWith("/auth/v1/user")) return json({ id: USER_ID, is_anonymous: true });
+      if (url.endsWith("/rest/v1/rpc/dnd_get_gm_player_roster_v1")) rosterCalls += 1;
+      if (url.endsWith("/functions/v1/gm-orchestrator")) orchestratorCalls += 1;
+      throw new Error("Anonymous GM request reached a protected dependency: " + url);
+    },
+  });
+  const response = await runtime(makeGmNarrativeRequest(
+    makeGmNarrativeCommand({
+      requestId: "b2000000-0000-4000-8000-000000000001",
+      operationId: "b2000000-0000-4000-8000-000000000001",
+    }),
+    "anonymous-gm-token",
+  ));
+  const body = await response.json();
+  if (response.status !== 403 || body.error_code !== "ANONYMOUS_USER_BLOCKED" ||
+      rosterCalls !== 0 || orchestratorCalls !== 0) {
+    throw new Error("Anonymous session was not rejected before GM narrative access: " + JSON.stringify(body));
+  }
+});
+
+Deno.test("Automatic GM narrative turn rejects a room/GM key that cannot produce a verified roster", async () => {
+  const gmToken = "permanent-gm-access-token";
+  let orchestratorCalls = 0;
+  const runtime = createRuntimeHandler({
+    env: runtimeEnv({} as JsonWebKey),
+    fetch: async (input, init = {}) => {
+      const url = String(input);
+      if (url.endsWith("/auth/v1/user")) return json({ id: USER_ID, is_anonymous: false });
+      if (url.endsWith("/rest/v1/rpc/dnd_get_gm_player_roster_v1")) {
+        const headers = new Headers(init.headers);
+        const args = JSON.parse(String(init.body)) as Record<string, unknown>;
+        if (headers.get("authorization") !== "Bearer " + gmToken ||
+            args.p_room_code !== "ROOM01" ||
+            args.p_gm_key !== "invalid-gm-key-from-client") {
+          throw new Error("Runtime did not ask the room-scoped roster RPC to verify GM access");
+        }
+        return json({ room_id: ROOM_ID, players: [] });
+      }
+      if (url.endsWith("/functions/v1/gm-orchestrator")) orchestratorCalls += 1;
+      throw new Error("Unexpected invalid-GM-key dependency: " + url);
+    },
+  });
+  const response = await runtime(makeGmNarrativeRequest(
+    makeGmNarrativeCommand({
+      requestId: "b3000000-0000-4000-8000-000000000001",
+      operationId: "b3000000-0000-4000-8000-000000000001",
+      gmKey: "invalid-gm-key-from-client",
+    }),
+    gmToken,
+  ));
+  const body = await response.json();
+  if (response.status !== 403 || body.error_code !== "GM_ROSTER_INVALID" || orchestratorCalls !== 0) {
+    throw new Error("A room without a verified GM roster reached Orchestrator: " + JSON.stringify(body));
+  }
+});
+
+Deno.test("Automatic GM narrative turn requires request and V4 receipt operation ids to match", async () => {
+  let dependencyCalls = 0;
+  const runtime = createRuntimeHandler({
+    env: runtimeEnv({} as JsonWebKey),
+    fetch: async () => {
+      dependencyCalls += 1;
+      throw new Error("Mismatched receipt ids must be rejected before Auth or RPC");
+    },
+  });
+  const response = await runtime(makeGmNarrativeRequest(
+    makeGmNarrativeCommand({
+      requestId: "b4000000-0000-4000-8000-000000000001",
+      operationId: "b5000000-0000-4000-8000-000000000001",
+    }),
+    "permanent-gm-access-token",
+  ));
+  const body = await response.json();
+  if (response.status !== 400 ||
+      body.error_code !== "NARRATIVE_GM_TURN_OPERATION_ID_MISMATCH" ||
+      dependencyCalls !== 0) {
+    throw new Error("Runtime accepted a GM request whose V4 receipt id was not operation-scoped: " + JSON.stringify(body));
+  }
+});
+
+Deno.test("Automatic GM narrative turn never reports commit when the V4 write was rejected", async () => {
+  const requestId = "b6000000-0000-4000-8000-000000000001";
+  const gmToken = "permanent-gm-access-token";
+  const runtime = createRuntimeHandler({
+    env: runtimeEnv({} as JsonWebKey),
+    fetch: async (input, init = {}) => {
+      const url = String(input);
+      if (url.endsWith("/auth/v1/user")) return json({ id: USER_ID, is_anonymous: false });
+      if (url.endsWith("/rest/v1/rpc/dnd_get_gm_player_roster_v1")) {
+        return json({
+          room_id: ROOM_ID,
+          players: [{ id: "a2000000-0000-4000-8000-000000000001", display_name: "Raziel" }],
+        });
+      }
+      if (url.endsWith("/functions/v1/gm-orchestrator")) {
+        const headers = new Headers(init.headers);
+        if (headers.get("authorization") !== "Bearer " + gmToken) {
+          throw new Error("GM JWT changed before Orchestrator");
+        }
+        return json({
+          protocol: "GM_ORCHESTRATOR_V1",
+          ok: true,
+          request_id: requestId,
+          text: "Bu metin henüz kaydedilmedi.",
+          write_result: {
+            ok: false,
+            code: "v4_write_not_applied",
+            request_id: requestId,
+          },
+        });
+      }
+      throw new Error("Unexpected V4 rejection dependency: " + url);
+    },
+  });
+  const response = await runtime(makeGmNarrativeRequest(
+    makeGmNarrativeCommand({ requestId, operationId: requestId }),
+    gmToken,
+  ));
+  const body = await response.json();
+  if (response.status !== 400 ||
+      body.protocol !== "GM_GAME_RESULT_V1" ||
+      body.status !== "rejected" ||
+      body.operation_id !== requestId ||
+      body.error_code !== "NARRATIVE_GM_TURN_NOT_COMMITTED") {
+    throw new Error("Runtime marked an uncommitted V4 narrative as committed: " + JSON.stringify(body));
+  }
+});
+
+Deno.test("Automatic GM narrative turn rejects a V4 receipt that belongs to a different operation", async () => {
+  const requestId = "b7000000-0000-4000-8000-000000000001";
+  const gmToken = "permanent-gm-access-token";
+  const runtime = createRuntimeHandler({
+    env: runtimeEnv({} as JsonWebKey),
+    fetch: async (input) => {
+      const url = String(input);
+      if (url.endsWith("/auth/v1/user")) return json({ id: USER_ID, is_anonymous: false });
+      if (url.endsWith("/rest/v1/rpc/dnd_get_gm_player_roster_v1")) {
+        return json({
+          room_id: ROOM_ID,
+          players: [{ id: "a2000000-0000-4000-8000-000000000001", display_name: "Raziel" }],
+        });
+      }
+      if (url.endsWith("/functions/v1/gm-orchestrator")) {
+        return json({
+          protocol: "GM_ORCHESTRATOR_V1",
+          ok: true,
+          request_id: requestId,
+          text: "Başka bir makbuzun metni.",
+          write_result: {
+            ok: true,
+            request_id: "b8000000-0000-4000-8000-000000000001",
+          },
+        });
+      }
+      throw new Error("Unexpected mismatched-receipt dependency: " + url);
+    },
+  });
+  const response = await runtime(makeGmNarrativeRequest(
+    makeGmNarrativeCommand({ requestId, operationId: requestId }),
+    gmToken,
+  ));
+  const body = await response.json();
+  if (response.status !== 400 ||
+      body.status !== "rejected" ||
+      body.error_code !== "NARRATIVE_GM_TURN_RECEIPT_ID_MISMATCH") {
+    throw new Error("Runtime accepted a V4 receipt from a different operation: " + JSON.stringify(body));
+  }
+});
