@@ -127,6 +127,9 @@ jobs:
       - name: Apply read-only active encounter projection
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226013000_v5_core_01a_active_encounter_read.sql
 
+      - name: Apply read-only room scope lookup
+        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226014000_v5_core_01a_read_only_room_scope.sql
+
       - name: Runtime public-key registry lifecycle acceptance
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/key-registry.sql
 
