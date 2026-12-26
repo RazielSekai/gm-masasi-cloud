@@ -4,6 +4,18 @@ import { readFile } from "node:fs/promises";
 
 const html = await readFile(new URL("../../s02/GM_Masasi_A16_35_1_S02.html", import.meta.url), "utf8");
 const overlay = await readFile(new URL("../../s02/v5-encounter.js", import.meta.url), "utf8");
+const deathPanel = (await readFile(new URL("../../death2014/html-integration.js", import.meta.url), "utf8")).trimEnd();
+const hostedHtml = await readFile(new URL("../../docs/s02/GM_Masasi_A16_35_1_V5_Test.html", import.meta.url), "utf8");
+
+test("Death Saves 2014 panel is embedded once in both V5 and canonical S-02 interfaces", () => {
+  assert.equal(html.split(deathPanel).length - 1, 1);
+  assert.equal(hostedHtml, html);
+  assert.match(html, /Ölüm kurtulmaları · 2014/);
+  for (const marker of ["death2014_enroll", "death2014_gm_status", "death2014_gm_event",
+    "death2014_turn_result", "s02_authorize", "s02_roll_v2"]) assert.ok(deathPanel.includes(marker), marker);
+  assert.match(deathPanel, /p_revision:current\\.revision/);
+  assert.match(deathPanel, /p_event:uuid\\(\\)/);
+});
 
 test("Canonical A16.35.1 interface loads the V5 encounter control", () => {
   assert.equal((html.match(/src="\.\/v5-encounter\.js"/g) || []).length, 1);

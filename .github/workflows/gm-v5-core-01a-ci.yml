@@ -30,6 +30,7 @@ on:
       - 's02/v5-encounter.js'
       - 'gm_scene/**'
       - 's02/GM_Masasi_A16_35_1_S02.html'
+      - 'death2014/**'
       - 'tests/gm-v5-core-01a/ui-contract.test.mjs'
   pull_request:
     branches: [main]
@@ -54,6 +55,7 @@ on:
       - 'tests/gm-v5-core-01a/s02-runtime-narrative-bridge.sql'
       - 's02/v5-encounter.js'
       - 's02/GM_Masasi_A16_35_1_S02.html'
+      - 'death2014/**'
       - 'tests/gm-v5-core-01a/ui-contract.test.mjs'
   workflow_dispatch:
 
@@ -100,6 +102,9 @@ jobs:
         run: |
           node --check s02/v5-encounter.js
           node --test tests/gm-v5-core-01a/ui-contract.test.mjs
+
+      - name: Death Saves 2014 embedded UI and host contract check
+        run: node death2014/html-check.cjs
 
       - name: Deterministic Scene and Map Engine regression suite
         run: node gm_scene/gm_scene_tests.js

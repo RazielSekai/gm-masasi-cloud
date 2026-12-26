@@ -60,7 +60,9 @@ Main CI #51762468123 içinde:
 - İzole PostgreSQL 17 üzerinde ölüm kurtarması geçişleri, kısıtlar, GM/oyuncu yetkisi, iyileştirme/dengeye gelme, ilaç kontrolü ve aynı tur için tek zar davranışı kabul testinden geçti.
 - Sekiz eşzamanlı istekten tek ölüm kurtarması üretilmesi concurrency testi geçti.
 
-**Sınır:** Bu kayıt, Death Saves SQL/bridge testlerini kapatır; tüm eski HP yazma yollarının V5 savaş akışına yönlendirildiğini veya V5 arayüzünde gerçek çok oyunculu kabulün yapıldığını kanıtlamaz. V5 entegrasyon/oyun kabulü ayrıca beklemededir.
+**Arayüz entegrasyonu (26 Aralık):** `death2014/html-integration.js` hem kanonik S-02 HTML'sine hem V5 test kopyasına gömüldü. CI, tam kaynak bloğunun her iki arayüzde birebir bulunduğunu ve JavaScript sözdizimini doğrular. GM etkinleştirme/hasar/iyileştirme/denge/Tıp paneli ile oyuncunun durum görüntülemesi aynı uygulamaya bağlandı.
+
+**Sınır:** Eski HP yazma yollarının tümü henüz ölüm olaylarına yönlendirilmedi. V5 Combat Owner henüz yetkili tur ilerletme eylemi üretmediğinden otomatik ölüm kurtarması tetikleyicisi yeni V5 encounter turuna bağlı değil. Canlı Supabase migration uygulanmadı; V5 gerçek tarayıcı/çok oyunculu kabulü bekliyor.
 
 Kanıt: [Main CI #51762468123](https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/51762468123)
 

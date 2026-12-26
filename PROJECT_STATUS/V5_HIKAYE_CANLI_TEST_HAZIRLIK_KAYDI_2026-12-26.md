@@ -103,10 +103,10 @@ GitHub Pages otomatik açma denemesi GitHub App site oluşturma yetkisi olmadı�
 
 - **Gemini gerçek turu:** Orchestrator `GEMINI_API_KEY` gerektirir. Edge Function Secrets içinde mevcut olup olmadığı bu bağlantının yetkileriyle okunamıyor. Anahtarın tarayıcıya/GitHub dosyasına/sohbete konulması yasaktır; Supabase Dashboard > Edge Functions > Secrets tarafında bulunmalıdır. Bu anahtar doğrulanmadan gerçek Gemini turu PASS sayılamaz.
 - **Gerçek çok oyunculu tarayıcı kabulü:** İki ayrı oyuncu oturumu ve GM ile canlı test henüz yapılmadı. CI mock/provider testleri bunun yerine geçmez.
-- **Tam Combat çözümü:** Karşılaşma ve initiative katmanı var. Saldırı, hasar, HP, hareket, koşul, reaction, konsantrasyon ve death-save işlemlerinin tamamı Combat/Map Owner akışında henüz doğrulanmış değil.
+- **Tam Combat çözümü:** Karşılaşma ve initiative katmanı var. Saldırı, hasar, HP, hareket, koşul, reaction ve konsantrasyon işlemlerinin tamamı Combat/Map Owner akışında henüz doğrulanmış değil. Death Saves paneli eklendi; V5 tur-olay tetikleyicisi ve bütün HP yazma yolları entegrasyonu bekliyor.
 - **Spell Engine:** Kanonik 2014 büyü kataloğu/araştırması var; V5 Spell Owner/Runtime resolver ve UI/receipt bağlantısı bu bütünleşik dalda tamamlanmış değil.
 - **Lore Weaver, LoreMap ve Loom:** Tamamlanmış motor kaynakları bulunmadığından entegre edilmediler.
-- **Death Saves:** 2014 ölüm kurtarmaları için ayrı kaynak/test paketi hazır ve kabul edilmiş bir V5 modülü olarak bu dala henüz bağlanmadı.
+- **Death Saves 2014 paneli:** `death2014/html-integration.js` kaynağı hem kanonik S-02 arayüzüne hem V5 test kopyasına gömüldü; GM etkinleştirme/hasar/iyileştirme/denge/Tıp ve oyuncu durum görünümü aynı uygulamada. CI panelin gerçek HTML içinde bulunduğunu doğrular. **Tam V5 entegrasyonu hâlâ açık:** eski HP yazma yollarının tümü henüz yönlendirilmedi ve V5 Combat Owner tur ilerletmediği için otomatik death-save tur tetikleyicisi yeni V5 encounter turuna bağlanmış değil. Canlı migration uygulanmadı.
 
 ## 8. Sonraki kabul kapıları
 

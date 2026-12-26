@@ -14,7 +14,7 @@ Bu öneri S-02 kimlik, onaylı zar ve oyuncu görünürlüğü katmanlarının �
 
 ## Bağlantı
 
-S-02 HTML dosyasına ölüm paneli eklendi. Panel GM'ye etkinleştirme, hasar, iyileştirme, dengeleme ve Tıp izni işlemlerini sunar. Oyuncu kendi durumunu ve tur sonucunu görebilir. Panelin kaynak kodu `html-integration.js` içindedir. `bridge.cjs` bağımsız RPC adaptörüdür. Örnek çağrı düzeni aşağıdadır.
+Ölüm paneli `html-integration.js` kaynağından hem `s02/GM_Masasi_A16_35_1_S02.html` hem de `docs/s02/GM_Masasi_A16_35_1_V5_Test.html` ana uygulama IIFE kapsamına gömülüdür. Panel GM'ye etkinleştirme, çözümlenmiş hasar/iyileştirme, dengeleme ve Tıp izni işlemlerini sunar. Oyuncu kendi durumunu ve ölüm kurtarması sonucunu görebilir. CI, panelin gerçek HTML içinde tam bir kez bulunduğunu ve gömülü script'in sözdizimini doğrular. `bridge.cjs` bağımsız RPC adaptörüdür. Örnek çağrı düzeni aşağıdadır.
 
 ```js
 const death = createDeathBridge((name, args) => supabase.rpc(name, args), roomCode);
@@ -30,7 +30,7 @@ GM önce `enroll` ile oyuncuyu etkinleştirir. Yönetilen oyuncuların HP ve ge�
 
 ## Kapsam ve dağıtım
 
-Mevcut HTML'nin eski hasar, iyileştirme ve GM önizleme yolları henüz ölüm olaylarına yönlendirilmedi. Yeni panel üzerinden çözümlenmiş miktarlar girilir. Yönetilen oyuncularda eski HP yazıları güvenlik amacıyla reddedilir. Panelde ağ hatası alan istek aynı olay kimliğiyle yeniden gönderilebilir. Sayfa yenilenirse bekleyen istek belleği kaybolur ve durum kontrol edilmelidir. Bu yollar bağlanmadan toplu etkinleştirme yapılmamalıdır. GM güncellemesinde karakterin eski kopyasının tekrar yazılmaması gerekir.
+Ölüm paneli arayüze bağlandı; ancak eski hasar, iyileştirme ve GM önizleme yolları henüz ölüm olaylarına yönlendirilmedi. Yeni panel üzerinden çözümlenmiş miktarlar girilir. V5 Combat Owner henüz authoritative tur ilerletme/saldırı/hasar eylem sahibi olmadığından panelin otomatik ölüm zarı tetikleyicisi V5 encounter turuna bağlı kabul edilmez. Yönetilen oyuncularda eski HP yazıları güvenlik amacıyla reddedilir. Panelde ağ hatası alan istek aynı olay kimliğiyle yeniden gönderilebilir. Sayfa yenilenirse bekleyen istek belleği kaybolur ve durum kontrol edilmelidir. Bu yollar bağlanmadan toplu etkinleştirme yapılmamalıdır. GM güncellemesinde karakterin eski kopyasının tekrar yazılmaması gerekir.
 
 S-02 karakter değişince zar onayını geçersiz kılar. HP ve durum güncellemelerinden sonra yeni beceri zarları için GM onayı gerekebilir. Bu davranış korunmuştur. Karakterin diğer kaynaklardan gelen bilinçsiz durumları iyileşince silinmez. Canlandırma büyüleri ve NPC yaşam döngüsü bu paketin kapsamı dışındadır. Çoğu canavar için 2014 kurallarındaki 0 HP'de ölüm davranışı mevcut sistemde kalır.
 
