@@ -308,6 +308,7 @@ test('handler derives explicitly present NPC ids from active GM memory before ro
   assert.deepEqual(npcCall.body.p_npc_ids, ['npc:watcher']);
   assert.deepEqual(data.request_scope.npc_ids_used, ['npc:watcher']);
   assert.equal(data.bundle.narrative_context.npc_context[0].npc_id, 'npc:watcher');
+  assert.ok(!data.manifest.warnings.some((warning) => warning.includes('migration_not_applied')));
 });
 
 test('missing, invalid and anonymous sessions are rejected', async () => {
