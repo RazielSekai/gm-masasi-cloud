@@ -65,5 +65,6 @@ test("UI makes NPC selection and turn-order application scope explicit", () => {
   assert.match(overlay, /Combat tur sırasına yazılmadı/);
   assert.match(overlay, /Beraberlik/);
   assert.match(overlay, /initiative\.order_preview/);
-  assert.match(overlay, /gm_tie_break_required/);
+  assert.match(overlay, /players_choose_order/);
+  assert.match(overlay, /Eşit oyuncular kendi aralarında sıra belirlemeli/);
 });
