@@ -278,9 +278,9 @@
             " (toplam " + Number(group.initiative_total) +
             ", DEX " + Number(group.dex_score) + ")"
           );
-          const resolutionText = initiative.resolution_status === "gm_tie_break_required"
-            ? "\nGM kararı gerekiyor; eşitlik otomatik çözülmedi."
-            : "\nBeraberlik yok; GM onayı bekleniyor.";
+          const resolutionText = initiative.resolution_status === "players_choose_order"
+            ? "\nEşit oyuncular kendi aralarında sıra belirlemeli; henüz Combat tur sırasına yazılmadı."
+            : "\nBeraberlik yok; GM onayı ve Combat tur sırası kaydı bekleniyor.";
           encounterInitiative.textContent = "S-02 makbuzları doğrulandı · " + received + "/" + expected +
             " oyuncu\n" + lines.join("\n") +
             (tieText.length ? "\n" + tieText.join("\n") : "") +
