@@ -9,7 +9,7 @@
 - Test yayını dalı: `release/v5-story-test-20261226`
 - Kod kaynağı: `feature/v5-narrative-bridge-20261226` (başarılı CI #51939340857; 49/49 CI adımı, hikâye test grubu 87/87)
 - Ana dalın dondurulmuş baseline'ı değiştirilmedi: `af221315ac5b46b9033eeb142b75cf189801c6f8`
-- GitHub Pages yayını `docs/` klasöründen yapılır. Hikâye test HTML'i A16.35.1'dir; yalnızca `v5-encounter.js` yükleyicisi çıkarılmıştır. Diğer ana arayüz ve S-02 sohbet kodu korunur.
+- GitHub Pages otomatik etkinleştirme denemesi GitHub Actions App token'ının Pages site oluşturma izni olmadığı için başarısız oldu; Pages iş akışı kaldırıldı. Bunun yerine açık depodaki dosya jsDelivr üzerinden sunulur. Sabit dal: `v5-story-test`. Test adresi: `https://cdn.jsdelivr.net/gh/RazielSekai/gm-masasi-cloud@v5-story-test/docs/s02/GM_Masasi_A16_35_1_V5_Test.html`. Hikâye test HTML'i A16.35.1'dir; yalnızca `v5-encounter.js` yükleyicisi çıkarılmıştır. Diğer ana arayüz ve S-02 sohbet kodu korunur.
 
 ## 2. Ana Supabase üzerinde uygulanan migration'lar
 
@@ -58,7 +58,12 @@ Bu değerler tanımlanmadan test arayüzü açılabilir fakat V5 anlatı Runtime
 
 Savaş eylemleri, inisiyatif, büyü çözümü ve geliştirilmekte olan dünya/harita motorları test kapsamı dışındadır.
 
-## 6. Geri dönüş yaklaşımı
+## 6. Yayın erişimi
+
+- GitHub Pages gerekli repository ayarına bu bağlantıdan izin veremedi; bu nedenle Pages URL'si henüz yoktur.
+- jsDelivr bağlantısı doğrudan HTML dosyasını tarayıcıda sunmak için kullanılır. Depo public olduğundan docs altındaki dosyalar herkese açıktır; hiçbir secret bu klasöre konulmaz.
+
+## 7. Geri dönüş yaklaşımı
 
 - GitHub Pages yayını yalnızca `release/v5-story-test-20261226` dalını kullanır; ana dal değişmez.
 - Edge Function kodu yalnızca üç hikâye/bağlam fonksiyonuyla sınırlıdır.
