@@ -183,4 +183,7 @@ GRANT EXECUTE ON FUNCTION public.gm_v5_register_runtime_verification_key_v1(text
 GRANT EXECUTE ON FUNCTION public.gm_v5_set_runtime_verification_key_status_v1(text,text,timestamptz) TO service_role;
 GRANT EXECUTE ON FUNCTION public.gm_v5_get_runtime_verification_key_v1(text) TO service_role;
 
+-- Notify PostgREST after commit so the public RPC bridge functions enter its schema cache.
+NOTIFY pgrst, 'reload schema';
+
 COMMIT;
