@@ -1030,7 +1030,7 @@ test("Gemini-created consequential NPC receives its private profile in the same 
     schema_version: 1,
     v5_gm_turn: true,
     room_code: "TESTROOM",
-    gm_key: gmKey,
+    gm_key: "ROOM_GM_SECRET_LONG_ENOUGH",
     operation_id: gmOperationId,
     user_message: "Muhafızın sahnedeki davranışını ve geçmişini değerlendir.",
     npc_ids: ["npc:arven"],
