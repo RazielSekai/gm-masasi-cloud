@@ -137,11 +137,17 @@ jobs:
       - name: Apply read-only room scope lookup
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226014000_v5_core_01a_read_only_room_scope.sql
 
+      - name: Apply authoritative active-scene NPC roster migration
+        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226016000_v5_core_01a_active_scene_npc_roster.sql
+
       - name: Runtime public-key registry lifecycle acceptance
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/key-registry.sql
 
       - name: CORE-01A transaction, idempotency, roster and query acceptance
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/acceptance.sql
+
+      - name: CORE-01A authoritative active-scene NPC roster acceptance
+        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/npc-roster.sql
 
       - name: CORE-01A active encounter reconnect read acceptance
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/active-encounter-read.sql
