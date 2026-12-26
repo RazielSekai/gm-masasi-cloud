@@ -1709,12 +1709,7 @@ export function createHandler(deps: Dependencies) {
             ? {
                 temperature: 0.1,
                 max_output_tokens: 2_200,
-                tool_choice: {
-                  allowed_tools: {
-                    mode: "any",
-                    tools: ["submit_gm_update_v4"],
-                  },
-                },
+                tool_choice: "any",
               }
             : { temperature: 0.65, max_output_tokens: 2_200 },
         });
