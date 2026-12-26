@@ -132,7 +132,7 @@ BEGIN
            JOIN gm_s02.bindings b
              ON b.room_id = r.room_id
             AND b.member_id = r.member_id
-          WHERE r.id = nullif(rr.rpc_result->>'receipt_id','')::uuid
+          WHERE r.permit_id = rr.permit_id AND rr.rpc_result->>'receipt_id' = r.id::text
             AND r.permit_id = rr.permit_id
             AND r.room_id = rr.room_id
             AND r.member_id = rr.member_id
@@ -195,7 +195,7 @@ BEGIN
     INTO v_results,v_received_count
     FROM gm_s02.roll_requests rr
     JOIN gm_s02.receipts r
-      ON r.id = nullif(rr.rpc_result->>'receipt_id','')::uuid
+      ON r.permit_id = rr.permit_id AND rr.rpc_result->>'receipt_id' = r.id::text
      AND r.permit_id = rr.permit_id
      AND r.room_id = rr.room_id
      AND r.member_id = rr.member_id
@@ -236,7 +236,7 @@ BEGIN
      SELECT 1
        FROM gm_s02.roll_requests rr
        JOIN gm_s02.receipts r
-         ON r.id = nullif(rr.rpc_result->>'receipt_id','')::uuid
+         ON r.permit_id = rr.permit_id AND rr.rpc_result->>'receipt_id' = r.id::text
         AND r.permit_id = rr.permit_id
        JOIN gm_s02.permits p ON p.id = r.permit_id
        JOIN gm_s02.bindings b ON b.room_id=r.room_id AND b.member_id=r.member_id
