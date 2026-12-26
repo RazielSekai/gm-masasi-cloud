@@ -2164,7 +2164,12 @@
   function stopPolling(){ if(poller){clearInterval(poller);poller=null;} }
   function connect(){
     if(!config?.url || !config?.key) return false;
-    try { supabase = window.supabase.createClient(config.url.replace(/\/$/,''), config.key); return true; }
+    try {
+      supabase = window.supabase.createClient(config.url.replace(/\/$/,''), config.key);
+      // V5 encounter overlay shares this same Auth client; no second refresh-token owner is created.
+      window.__GM_MASASI_SUPABASE__ = supabase;
+      return true;
+    }
     catch(e){ console.error(e); return false; }
   }
   // S-02. This code runs inside the standalone A16.35 application closure.
