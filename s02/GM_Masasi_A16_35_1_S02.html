@@ -1654,6 +1654,7 @@
   let consumedStoryRollRequestsSessionKey='';
   let requestedRollInFlightKey='';
   let initiativeRollInFlightKey='';
+  let weaponAttackRollInFlightKey='';
   let flexibleCastingBusy = false;
   let lastRenderedSnapshotFingerprint = '';
   // Keep the expensive adventure DOM alive while the host visits the GM transfer tab.
@@ -2028,6 +2029,78 @@
     if(initiativeRollInFlightKey){toast('İnisiyatif zarın gönderiliyor.');return;}initiativeRollInFlightKey=String(key||'');
     try{const roll=await s02Call('s02_roll_gm_request',{p_code:session.code,p_invite:session.inviteKey,p_ability:'dex',p_request_kind:'initiative'});const result=roll?.result||{};const keys=new Set(readJson(initiativeRequestStorageKey(),[]));keys.add(String(key));saveJson(initiativeRequestStorageKey(),[...keys]);saveJson(initiativeRequestResultKey(key),{total:Number(result.total)||0,roll:Number(result.natural??result.roll??result.die??result.d20??0)||null});await loadSnapshot(true);toast(`İnisiyatif zarın kaydedildi: ${result.total??'—'}.`);}catch(err){toast(err?.message||'İnisiyatif zarı kaydedilemedi.');}finally{initiativeRollInFlightKey='';}
   }
+  function weaponAttackStorageKey(){return storyRollRequestStorageKey()+':weapon-attacks';}
+  function getStoredWeaponAttackResult(key){
+    const all=readJson(weaponAttackStorageKey(),{});
+    return all&&typeof all==='object'?all[String(key||'')]||null:null;
+  }
+  function pendingStoryWeaponAttackRequests(){
+    const messages=Array.isArray(snapshot?.messages)?snapshot.messages:[];
+    const message=[...messages].reverse().find(item=>item?.kind==='gm');
+    if(!message)return [];
+    const content=String(message.content||'');
+    const re=/\[\[SALDIRI_ISTEGI:([0-9a-f-]{36}):((?:npc:[a-z0-9][a-z0-9_-]{1,78})|[0-9a-f-]{36}):([^:\]]{1,110}):(normal|advantage|disadvantage)\]\]/gi;
+    const requests=[];let match;let markerIndex=0;
+    while((match=re.exec(content))!==null){
+      const index=markerIndex++;
+      if(String(match[1])!==String(session?.memberId||''))continue;
+      const key=String(message.id||message.turn_no||'gm')+':'+index+':'+match[0];
+      if(getStoredWeaponAttackResult(key))continue;
+      requests.push({key,markerIndex:index,messageId:String(message.id||''),
+        targetActorId:match[2],weaponInstanceId:match[3],mode:match[4].toLowerCase(),marker:match[0]});
+    }
+    return requests;
+  }
+  function renderWeaponAttackRequestCard(request,result=null){
+    const attack=result?.result||result||null;
+    const completed=!!attack&&attack.roll_kind==='weapon_attack';
+    const dice=Array.isArray(attack?.dice)?attack.dice.map(Number).join(', '):'';
+    const damageDice=Array.isArray(attack?.damage_dice)?attack.damage_dice.map(Number).join(', '):'';
+    const modifier=Number(attack?.modifier)||0;
+    const bonus=(modifier>=0?'+':'−')+Math.abs(modifier);
+    const outcome=attack?.hit?'İSABET':'ISKA';
+    const detail=completed
+      ? 'D20 ['+dice+'] '+bonus+' = '+Number(attack.total)+' · Hedef AC '+Number(attack.target_ac)+' · '+outcome+
+        (attack.hit?' · Hasar ['+damageDice+'] '+Number(attack.damage_total)+' '+esc(attack.damage_type):'')
+      : 'GM’nin belirlediği hedefe '+(request.mode==='advantage'?'avantajla':request.mode==='disadvantage'?'dezavantajla':'normal')+
+        ' saldırı. Silah ve bonuslar onaylı karakterinden hesaplanır.';
+    return '<section class="roll-request-card weapon-attack-request-card'+(completed?' is-complete':'')+'" role="note">'+
+      '<div class="roll-request-die" aria-hidden="true"><svg viewBox="0 0 80 80"><polygon points="40,5 67,20 67,56 40,74 13,56 13,20"/><path d="M13 20 40 36 67 20M40 36V74M13 56 40 36 67 56"/><text class="roll-request-number" x="40" y="49">'+(completed?Number(attack.total):'D20')+'</text><text class="roll-request-zs" x="40" y="60">'+(completed?'SONUÇ':'SALDIRI')+'</text></svg></div>'+
+      '<div class="roll-request-copy"><span class="roll-request-type">'+(completed?outcome:'SİLAH SALDIRISI')+'</span><strong class="roll-request-ability">'+
+      (completed?esc(attack.weapon_name||'Silah'):'GM saldırı isteği')+'</strong><span class="roll-request-hint">'+detail+'</span></div>'+
+      (completed?'<span class="roll-request-done-mark" aria-hidden="true">✓</span>':
+      '<button type="button" class="btn btn-gold" data-roll-weapon-attack="'+esc(request.key)+'">Saldırı Zarını At</button>')+
+      '</section>';
+  }
+  async function rollWeaponAttackRequest(request){
+    if(!request?.key||weaponAttackRollInFlightKey){toast('Saldırı zarın zaten gönderiliyor.');return;}
+    weaponAttackRollInFlightKey=request.key;
+    document.querySelectorAll('[data-roll-weapon-attack]').forEach(button=>button.disabled=true);
+    try{
+      const roll=await s02Call('s02_roll_gm_weapon_attack_v1',{
+        p_code:session.code,p_invite:session.inviteKey,p_marker_index:request.markerIndex
+      });
+      if(!roll?.receipt_id||roll?.result?.roll_kind!=='weapon_attack')
+        throw new Error('S-02 saldırı makbuzu doğrulanamadı.');
+      const all=readJson(weaponAttackStorageKey(),{});
+      all[request.key]=roll;
+      const keys=Object.keys(all);
+      for(const oldKey of keys.slice(0,Math.max(0,keys.length-120)))delete all[oldKey];
+      saveJson(weaponAttackStorageKey(),all);
+      s02Show(roll.result);
+      await loadSnapshot(true);
+      const outcome=roll.result.hit?'isabet':'ıskalama';
+      toast('Saldırı makbuzu kaydedildi: '+roll.result.total+' · '+outcome+
+        (roll.result.hit?' · Hasar '+roll.result.damage_total:'')+'.');
+    }catch(error){
+      // Belirsiz ağ yanıtında yerel tüketim işaretlenmez. S-02 aynı marker için aynı receipt'i döndürür.
+      toast(error?.message||'Saldırı makbuzu kaydedilemedi. Aynı isteği yeniden deneyebilirsin.');
+    }finally{
+      weaponAttackRollInFlightKey='';
+      document.querySelectorAll('[data-roll-weapon-attack]').forEach(button=>button.disabled=false);
+    }
+  }
+
   function renderRollRequestCard(abilityKey,targetNumber,rollKind,completed=false,result=null){
     const key=String(abilityKey||'').toLowerCase();const dc=Number(targetNumber);const kind=String(rollKind||'').toLowerCase();const label=ROLL_REQUEST_ABILITIES[key];
     if(!label||!Number.isInteger(dc)||dc<1||dc>99||!['kurtarma','kontrol'].includes(kind))return '';
@@ -2058,12 +2131,14 @@
     const profile=storyNpcCharacterForSpeaker(speakerName)||{race:'Human',gender:'Belirtilmedi'};return `<span class="story-dialogue-avatar-wrap">${avatarMarkup('', 'story-dialogue-avatar-image', `${speakerName} silüeti`, profile)}</span>`;
   }
   function formatGMStory(text,messageRef=null,viewerId=session?.memberId||''){
-    const normalizedStory=String(text??'').replace(/\r\n?/g,'\n').replace(/\s*(\[\[(?:ZAR_ISTEGI:(?:[0-9a-f-]{36}:)?(?:str|dex|con|int|wis|cha):\d{1,2}:(?:kurtarma|kontrol)(?::(?:acrobatics|animal_handling|arcana|athletics|deception|history|insight|intimidation|investigation|medicine|nature|perception|performance|persuasion|religion|sleight_of_hand|stealth|survival))?|INISIYATIF_ISTEGI:[0-9a-f-]{36})\]\])\s*/gi,'\n\n$1\n\n');
+    const normalizedStory=String(text??'').replace(/\r\n?/g,'\n').replace(/\s*(\[\[(?:ZAR_ISTEGI:(?:[0-9a-f-]{36}:)?(?:str|dex|con|int|wis|cha):\d{1,2}:(?:kurtarma|kontrol)(?::(?:acrobatics|animal_handling|arcana|athletics|deception|history|insight|intimidation|investigation|medicine|nature|perception|performance|persuasion|religion|sleight_of_hand|stealth|survival))?|INISIYATIF_ISTEGI:[0-9a-f-]{36}|SALDIRI_ISTEGI:[^\]]+)\]\])\s*/gi,'\n\n$1\n\n');
     const lines=normalizedStory.split('\n');
     const messageKey=typeof messageRef==='object'&&messageRef?String(messageRef.id||messageRef.turn_no||'gm'):String(messageRef||'gm');
     ensureConsumedStoryRollRequestsLoaded();
     const firstPendingRollRequest=pendingStoryRollRequests()[0]||null;
-    let markerIndex=0;let rollRequestIndex=0;
+    const pendingWeaponAttacks=pendingStoryWeaponAttackRequests();
+    const firstPendingWeaponAttack=pendingWeaponAttacks[0]||null;
+    let markerIndex=0;let rollRequestIndex=0;let weaponAttackIndex=0;
     const blocks=[];let paragraph=[];let listItems=[];let listType='';
     const flushParagraph=()=>{if(paragraph.length){blocks.push(`<p>${paragraph.map(storyInlineMarkdown).join('<br>')}</p>`);paragraph=[];}};
     const flushList=()=>{if(listItems.length){blocks.push(`<${listType}>${listItems.map(x=>`<li>${storyInlineMarkdown(x)}</li>`).join('')}</${listType}>`);listItems=[];listType='';}};
@@ -2071,6 +2146,20 @@
       const raw=lines[lineIndex];
       const line=raw.trim();
       if(!line){flushParagraph();flushList();continue;}
+      const weaponAttackRequest=line.match(/^\[\[SALDIRI_ISTEGI:([0-9a-f-]{36}):((?:npc:[a-z0-9][a-z0-9_-]{1,78})|[0-9a-f-]{36}):([^:\]]{1,110}):(normal|advantage|disadvantage)\]\]$/i);
+      if(weaponAttackRequest){
+        flushParagraph();flushList();
+        const requestIndex=weaponAttackIndex++;
+        const targetId=weaponAttackRequest[1];
+        if(targetId!==String(viewerId||''))continue;
+        const requestKey=messageKey+':'+requestIndex+':'+weaponAttackRequest[0];
+        const request={key:requestKey,markerIndex:requestIndex,messageId:messageKey,
+          targetActorId:weaponAttackRequest[2],weaponInstanceId:weaponAttackRequest[3],mode:weaponAttackRequest[4].toLowerCase()};
+        const stored=getStoredWeaponAttackResult(requestKey);
+        if(stored)blocks.push(renderWeaponAttackRequestCard(request,stored));
+        else if(firstPendingWeaponAttack?.key===requestKey)blocks.push(renderWeaponAttackRequestCard(request));
+        continue;
+      }
       const initiativeRequest=line.match(/^\[\[INISIYATIF_ISTEGI:([0-9a-f-]{36})\]\]$/i);
       if(initiativeRequest){flushParagraph();flushList();const targetId=initiativeRequest[1];markerIndex++;if(targetId===String(viewerId||'')){const key=`${messageKey}:initiative:${targetId}`;blocks.push(renderInitiativeRequestCard(key));}continue;}
       const rollRequest=line.match(/^\[\[ZAR_ISTEGI:(?:([0-9a-f-]{36}):)?(str|dex|con|int|wis|cha):(\d{1,2}):(kurtarma|kontrol)(?::(acrobatics|animal_handling|arcana|athletics|deception|history|insight|intimidation|investigation|medicine|nature|perception|performance|persuasion|religion|sleight_of_hand|stealth|survival))?\]\]$/i);
@@ -2116,6 +2205,13 @@
   if(!document.documentElement.dataset.storyFeedDelegatesBound){
     document.documentElement.dataset.storyFeedDelegatesBound='1';
     document.addEventListener('click',event=>{
+      const attackButton=event.target?.closest?.('[data-roll-weapon-attack]');
+      if(attackButton){
+        const key=String(attackButton.getAttribute('data-roll-weapon-attack')||'');
+        const request=pendingStoryWeaponAttackRequests().find(item=>item.key===key);
+        if(request)rollWeaponAttackRequest(request);
+        return;
+      }
       const button=event.target?.closest?.('[data-story-return-new]');
       if(!button)return;
       const feed=button.closest('#messageFeed');
