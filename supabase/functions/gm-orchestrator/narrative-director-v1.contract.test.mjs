@@ -64,6 +64,7 @@ test("V4 submit sözleşmesi ve tur başına tek yazma koruması korunur", () =>
   assert.match(source, /narrative_scene_quality_rejected/);
   assert.match(source, /memory_patch\.upsert\.quests/);
   assert.match(source, /journal_updates/);
+  assert.match(source, /item_added\/item_removed.*ASLA yeniden oynatma/);
 });
 
 
