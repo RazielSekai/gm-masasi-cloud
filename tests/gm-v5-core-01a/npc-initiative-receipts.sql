@@ -161,6 +161,20 @@ BEGIN
     RAISE EXCEPTION 'V5_NPC_INITIATIVE_RECEIPT_READ_INVALID: %',v_read;
   END IF;
 
+  -- Keep the disposable V4 character snapshot aligned with the GM-approved S-02 sheet.
+  UPDATE public.dnd_players
+     SET character=jsonb_set(
+       jsonb_set(character,'{abilityScores}',
+         '{"str":10,"dex":16,"con":10,"int":10,"wis":10,"cha":10}'::jsonb,true),
+       '{ac}','10'::jsonb,true)
+   WHERE id='16400000-0000-4000-8000-000000000001' AND room_id=v_room;
+  UPDATE public.dnd_players
+     SET character=jsonb_set(
+       jsonb_set(character,'{abilityScores}',
+         '{"str":10,"dex":18,"con":10,"int":10,"wis":10,"cha":10}'::jsonb,true),
+       '{ac}','10'::jsonb,true)
+   WHERE id='16400000-0000-4000-8000-000000000002' AND room_id=v_room;
+
   -- Real S-02 player receipts are collected for the same immutable encounter.
   INSERT INTO auth.users(id) VALUES
     ('71000000-0000-4000-8000-000000000001'),
