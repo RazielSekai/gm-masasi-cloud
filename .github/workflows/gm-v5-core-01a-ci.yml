@@ -211,7 +211,8 @@ jobs:
             20261226018001_v5_npc_combat_profiles_and_initiative_receipts.sql \
             20261226019000_v5_authoritative_initiative_commit.sql \
             20261226200000_v5_authoritative_combat_state_v1.sql \
-            20261226210000_s02_gm_weapon_attack_receipts_v1.sql; do
+            20261226210000_s02_gm_weapon_attack_receipts_v1.sql \
+            20261226220000_v5_apply_s02_weapon_attack_receipts_v1.sql; do
             echo "Installing $migration into mixed V4 + S-02 fixture"
             PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f "supabase/migrations/$migration"
           done
