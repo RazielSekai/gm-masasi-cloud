@@ -48,6 +48,18 @@ type Dependencies = {
   randomUUID?: () => string;
 };
 
+class OwnerHttpError extends Error {
+  readonly status: number;
+  readonly payload: AnyRecord;
+
+  constructor(status: number, payload: AnyRecord) {
+    super("OWNER_HTTP_" + status);
+    this.name = "OwnerHttpError";
+    this.status = status;
+    this.payload = payload;
+  }
+}
+
 function isRecord(value: unknown): value is AnyRecord {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
@@ -408,7 +420,12 @@ async function callOwner(
     cache: "no-store",
   }, OWNER_TIMEOUT_MS);
   const body = parseJsonText(await response.text());
-  if (!response.ok) throw new Error("OWNER_HTTP_" + response.status);
+  if (!response.ok) {
+    throw new OwnerHttpError(
+      response.status,
+      isRecord(body) ? body : { status: "rejected", error_code: "OWNER_HTTP_" + response.status },
+    );
+  }
   return asRecord(body, "OWNER_RESULT_INVALID");
 }
 
@@ -618,7 +635,32 @@ export function createHandler(deps: Dependencies = {}) {
             p_root_result: root,
           }), "ROOT_FINISH_INVALID");
         return result(String(finish.status ?? root.status), command.operation_id, root);
-      } catch {
+      } catch (executeError) {
+        // A definitive Owner 4xx response is a pre-commit rejection. Persist it
+        // at the root; only transport/timeout/5xx ambiguity goes through query_result.
+        if (executeError instanceof OwnerHttpError &&
+            executeError.status >= 400 && executeError.status < 500 &&
+            executeError.status !== 408 && executeError.status !== 429) {
+          const ownerResult = executeError.payload;
+          const root = rootResult(
+            ownerResult.status === "conflict" ? "conflict" : "rejected",
+            command.operation_id,
+            rootDigest,
+            {
+              owner_result: ownerResult,
+              error_code: ownerResult.error_code ?? "OWNER_COMMAND_REJECTED",
+              retry: { retryable: false, same_command_only: true, action: "do_not_retry", retry_after_ms: null },
+            },
+          );
+          const finish = asRecord(await rpc(fetchImpl, supabaseUrl, serviceKey,
+            "Bearer " + serviceKey, "gm_v5_finish_operation_v1", {
+              p_operation_id: command.operation_id,
+              p_owner_result: ownerResult,
+              p_root_result: root,
+            }), "ROOT_FINISH_INVALID");
+          return result(String(finish.status ?? root.status), command.operation_id, root);
+        }
+
         // The owner may have committed before the transport failed. Query only;
         // absence or ambiguity remains pending and is never re-executed here.
         try {
