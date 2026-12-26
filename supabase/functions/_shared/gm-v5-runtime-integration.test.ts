@@ -34,7 +34,7 @@ const ROOT_IDEM = "encounter:ROOM01:" + OPERATION_ID;
 const OWNER_IDEM = "combat:" + ROOM_ID + ":" + OPERATION_ID;
 const REQUEST_DIGEST = "sha256:" + "2".repeat(64);
 const SCOPE_DIGEST = "sha256:" + "1".repeat(64);
-const serviceRoleToken = "header." + btoa(JSON.stringify({ role: "service_role" })) + ".signature";
+const serviceRoleToken = "header." + btoa(JSON.stringify({ role: "service_role" })).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "") + ".signature";
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
