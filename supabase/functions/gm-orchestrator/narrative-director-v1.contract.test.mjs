@@ -65,7 +65,7 @@ test("V4 submit sözleşmesi ve tur başına tek yazma koruması korunur", () =>
   assert.match(source, /const narrativeTools = parsed\.runtimeBridge[\s\S]*?FUNCTION_DECLARATIONS\.filter\(\(tool\) => tool\.name !== "start_v5_encounter"\)/);
   assert.match(source, /function narrativeSubmitTool\(userMessage: string\)/);
   assert.match(source, /narrative: \{ \.\.\.narrative, minLength: minimum \}/);
-  assert.match(source, /const activeTools = v4WriteEnabled \? \[\.\.\.narrativeTools, narrativeSubmitTool\(parsed\.user_message\)\] : narrativeTools/);
+  assert.match(source, /const activeTools = forceV4Submit[\\s\\S]*?v4WriteEnabled \? \[\.\.\.narrativeTools, narrativeSubmitTool\(parsed\.user_message\)\] : narrativeTools/);
   assert.match(source, /v4WriteAttempted\s*\|\|\s*calls\.length\s*!==\s*1/);
   assert.match(source, /applyGmUpdateV4\(call\.arguments/);
   assert.match(source, /narrative_scene_quality_rejected/);
