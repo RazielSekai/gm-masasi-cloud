@@ -62,7 +62,7 @@ Main CI #51762468123 içinde:
 
 **Arayüz entegrasyonu (26 Aralık):** `death2014/html-integration.js` hem kanonik S-02 HTML'sine hem V5 test kopyasına gömüldü. CI, tam kaynak bloğunun her iki arayüzde birebir bulunduğunu ve JavaScript sözdizimini doğrular. GM etkinleştirme/hasar/iyileştirme/denge/Tıp paneli ile oyuncunun durum görüntülemesi aynı uygulamaya bağlandı.
 
-**Sınır:** Eski HP yazma yollarının tümü henüz ölüm olaylarına yönlendirilmedi. V5 Combat Owner henüz yetkili tur ilerletme eylemi üretmediğinden otomatik ölüm kurtarması tetikleyicisi yeni V5 encounter turuna bağlı değil. Canlı Supabase migration uygulanmadı; V5 gerçek tarayıcı/çok oyunculu kabulü bekliyor.
+**Sınır:** Eski HP yazma yollarının tümü henüz ölüm olaylarına yönlendirilmedi. V5 Combat Owner henüz yetkili tur ilerletme eylemi üretmediğinden otomatik ölüm kurtarması tetikleyicisi yeni V5 encounter turuna bağlı değil. Migration ayrıca `supabase/migrations/20261226180000_death_saves_2014.sql` olarak V5 migration ağacına taşındı; CI aynı V4+S-02 fikstüründe death-save geçişi, HP yazma koruması, S-02 Tıp makbuzu ve concurrency testlerini çalıştırır. Canlı Supabase migration uygulanmadı; V5 gerçek tarayıcı/çok oyunculu kabulü bekliyor.
 
 Kanıt: [Main CI #51762468123](https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/51762468123)
 

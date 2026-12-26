@@ -1,6 +1,6 @@
 # D&D 5e 2014 ölüm kurtulmaları
 
-Bu öneri S-02 kimlik, onaylı zar ve oyuncu görünürlüğü katmanlarının üzerine kurulur. Önce ilgili üç S-02 migration, ardından bu dizindeki migration uygulanır. Canlı ortama otomatik dağıtım yoktur.
+Bu motor S-02 kimlik, onaylı zar ve oyuncu görünürlüğü katmanlarının üzerine kurulur. Kanonik V5 migration kopyası `supabase/migrations/20261226180000_death_saves_2014.sql` yolundadır; önce S-02 kimlik/izin/görünürlük zinciri kurulmalıdır. Bu geliştirme commit'i canlı Supabase'e migration uygulamaz.
 
 ## Mimari
 
@@ -30,7 +30,7 @@ GM önce `enroll` ile oyuncuyu etkinleştirir. Yönetilen oyuncuların HP ve ge�
 
 ## Kapsam ve dağıtım
 
-Ölüm paneli arayüze bağlandı; ancak eski hasar, iyileştirme ve GM önizleme yolları henüz ölüm olaylarına yönlendirilmedi. Yeni panel üzerinden çözümlenmiş miktarlar girilir. V5 Combat Owner henüz authoritative tur ilerletme/saldırı/hasar eylem sahibi olmadığından panelin otomatik ölüm zarı tetikleyicisi V5 encounter turuna bağlı kabul edilmez. Yönetilen oyuncularda eski HP yazıları güvenlik amacıyla reddedilir. Panelde ağ hatası alan istek aynı olay kimliğiyle yeniden gönderilebilir. Sayfa yenilenirse bekleyen istek belleği kaybolur ve durum kontrol edilmelidir. Bu yollar bağlanmadan toplu etkinleştirme yapılmamalıdır. GM güncellemesinde karakterin eski kopyasının tekrar yazılmaması gerekir.
+Ölüm paneli arayüze bağlandı; ancak eski hasar, iyileştirme ve GM önizleme yolları henüz ölüm olaylarına yönlendirilmedi. Yeni panel üzerinden çözümlenmiş miktarlar girilir. V5 Combat Owner henüz authoritative tur ilerletme/saldırı/hasar eylem sahibi olmadığından panelin otomatik ölüm zarı tetikleyicisi V5 encounter turuna bağlı kabul edilmez. Yönetilen oyuncularda eski HP yazıları güvenlik amacıyla reddedilir. Panelde ağ hatası alan istek aynı olay kimliğiyle yeniden gönderilebilir. Sayfa yenilenirse bekleyen istek belleği kaybolur ve durum kontrol edilmelidir. Bu yollar bağlanmadan toplu etkinleştirme yapılmamalıdır. V5 dalındaki PostgreSQL 17 CI, bu migration'ı aynı V4 + S-02 fixture üzerinde ayrıca uygular ve ölüm geçişi, koruma, makbuz ve concurrency testlerini çalıştırır; bu test production deployment değildir. GM güncellemesinde karakterin eski kopyasının tekrar yazılmaması gerekir.
 
 S-02 karakter değişince zar onayını geçersiz kılar. HP ve durum güncellemelerinden sonra yeni beceri zarları için GM onayı gerekebilir. Bu davranış korunmuştur. Karakterin diğer kaynaklardan gelen bilinçsiz durumları iyileşince silinmez. Canlandırma büyüleri ve NPC yaşam döngüsü bu paketin kapsamı dışındadır. Çoğu canavar için 2014 kurallarındaki 0 HP'de ölüm davranışı mevcut sistemde kalır.
 

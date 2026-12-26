@@ -161,6 +161,7 @@ jobs:
           createdb -O postgres gm_v4_npc_acceptance
           createdb -O postgres gm_v4_inventory_acceptance
           createdb -O postgres gm_v5_s02_initiative
+          createdb -O postgres gm_v5_death_saves
 
       - name: Install a fresh frozen V4 fixture for each independent acceptance suite
         run: |
@@ -180,6 +181,18 @@ jobs:
 
       - name: Install canonical V4 + S-02 initiative fixture in isolation
         run: PGDATABASE=gm_v5_s02_initiative bash tests/gm-v5-core-01a/install-s02-fixture.sh
+
+      - name: Install canonical V4 + S-02 fixture for Death Saves acceptance
+        run: PGDATABASE=gm_v5_death_saves bash tests/gm-v5-core-01a/install-s02-fixture.sh
+
+      - name: Apply Death Saves 2014 migration to disposable V5 fixture
+        run: PGDATABASE=gm_v5_death_saves psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226180000_death_saves_2014.sql
+
+      - name: Verify Death Saves transitions and HP protections against V5 fixture
+        run: PGDATABASE=gm_v5_death_saves psql -v ON_ERROR_STOP=1 -X -f death2014/tests.sql
+
+      - name: Verify concurrent Death Saves requests remain idempotent
+        run: LOCAL_DB_URL=postgresql://postgres:postgres@127.0.0.1:5432/gm_v5_death_saves node death2014/concurrency.cjs
 
       - name: Verify real multi-player S-02 initiative receipts
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-initiative-receipts.sql
