@@ -1,0 +1,632 @@
+import {
+  canonicalizeJcs,
+  digestJcs,
+  ownerRequestDigest,
+  parseJsonStrict,
+  rootRequestDigest,
+  type OwnerDigestInput,
+  type RootCommandDigestInput,
+} from "../_shared/gm-v5-canonical.ts";
+import {
+  AttestationError,
+  signRuntimeAttestation,
+  type RuntimeAttestation,
+} from "../_shared/gm-v5-attestation.ts";
+
+type AnyRecord = Record<string, unknown>;
+type Fetcher = typeof fetch;
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const ROOM_RE = /^[A-Z0-9][A-Z0-9_-]{2,31}$/;
+const IDEM_RE = /^[A-Za-z0-9:._-]{8,180}$/;
+const MAX_BODY_BYTES = 24 * 1024;
+const AUTH_TIMEOUT_MS = 5_000;
+const RPC_TIMEOUT_MS = 8_000;
+const OWNER_TIMEOUT_MS = 12_000;
+const AUDIENCE = "owner-api:combat";
+const ISSUER = "gm-v5-runtime";
+const POLICY_VERSION = "core-01a-v1";
+const CAPABILITIES = ["combat.encounter.create", "combat.encounter.query"];
+
+type RuntimeCommand = {
+  protocol: "GM_GAME_COMMAND_V1";
+  action: "execute" | "query_operation";
+  request_id: string;
+  operation_id: string;
+  idempotency_key?: string;
+  command_type?: "encounter.create";
+  expected_revisions?: { combat: null };
+  payload?: { npc_ids: [] };
+  room_auth: { room_code: string; gm_key: string };
+  trace_id?: string;
+};
+
+type Dependencies = {
+  env?: (name: string) => string | undefined;
+  fetch?: Fetcher;
+  now?: () => number;
+  randomUUID?: () => string;
+};
+
+function isRecord(value: unknown): value is AnyRecord {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function onlyKeys(value: AnyRecord, allowed: string[]): boolean {
+  return Object.keys(value).every((key) => allowed.includes(key));
+}
+
+function jsonResponse(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+    },
+  });
+}
+
+function result(
+  status: string,
+  operationId: string | null,
+  extra: AnyRecord = {},
+): Response {
+  return jsonResponse(status === "rejected" || status === "failure" ? 400 : 200, {
+    protocol: "GM_GAME_RESULT_V1",
+    status,
+    operation_id: operationId,
+    ...extra,
+  });
+}
+
+function errorResponse(status: number, code: string): Response {
+  return jsonResponse(status, {
+    protocol: "GM_GAME_RESULT_V1",
+    status: status >= 500 ? "failure" : "rejected",
+    error_code: code,
+    retry: {
+      retryable: false,
+      same_command_only: true,
+      action: "do_not_retry",
+      retry_after_ms: null,
+    },
+  });
+}
+
+async function readBody(request: Request): Promise<unknown> {
+  if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
+    throw new Error("JSON_REQUIRED");
+  }
+  const text = await request.text();
+  if (new TextEncoder().encode(text).byteLength > MAX_BODY_BYTES) throw new Error("BODY_TOO_LARGE");
+  return parseJsonStrict(text);
+}
+
+async function timedFetch(
+  fetchImpl: Fetcher,
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+): Promise<Response> {
+  const controller = new AbortController();
+  const upstream = init.signal;
+  const abort = () => controller.abort(upstream?.reason);
+  if (upstream) {
+    if (upstream.aborted) abort();
+    else upstream.addEventListener("abort", abort, { once: true });
+  }
+  const timer = setTimeout(() => controller.abort(new DOMException("Timed out", "TimeoutError")), timeoutMs);
+  try {
+    return await fetchImpl(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+    upstream?.removeEventListener("abort", abort);
+  }
+}
+
+function parseJsonText(text: string): unknown {
+  try {
+    return text ? JSON.parse(text) : null;
+  } catch {
+    throw new Error("UPSTREAM_INVALID_JSON");
+  }
+}
+
+async function rpc(
+  fetchImpl: Fetcher,
+  url: string,
+  apiKey: string,
+  authorization: string,
+  name: string,
+  args: AnyRecord,
+  timeoutMs = RPC_TIMEOUT_MS,
+): Promise<unknown> {
+  const response = await timedFetch(fetchImpl, url.replace(/\/+$/, "") + "/rest/v1/rpc/" + name, {
+    method: "POST",
+    headers: {
+      apikey: apiKey,
+      Authorization: authorization,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify(args),
+    cache: "no-store",
+  }, timeoutMs);
+  const body = await response.text();
+  if (!response.ok) throw new Error("RPC_" + name.toUpperCase() + "_" + response.status);
+  return parseJsonText(body);
+}
+
+async function authenticateUser(
+  fetchImpl: Fetcher,
+  supabaseUrl: string,
+  apiKey: string,
+  authorization: string | null,
+): Promise<{ userId: string }> {
+  if (!authorization || !/^Bearer\s+\S+$/i.test(authorization)) throw new Error("AUTH_REQUIRED");
+  const response = await timedFetch(fetchImpl, supabaseUrl.replace(/\/+$/, "") + "/auth/v1/user", {
+    method: "GET",
+    headers: { apikey: apiKey, Authorization: authorization, Accept: "application/json" },
+    cache: "no-store",
+  }, AUTH_TIMEOUT_MS);
+  if (!response.ok) throw new Error("AUTH_INVALID");
+  const user = await response.json().catch(() => null);
+  if (!isRecord(user) || typeof user.id !== "string" || !UUID_RE.test(user.id)) {
+    throw new Error("AUTH_INVALID");
+  }
+  if (user.is_anonymous !== false) throw new Error("ANONYMOUS_USER_BLOCKED");
+  return { userId: user.id };
+}
+
+function validateCommand(value: unknown): RuntimeCommand {
+  if (!isRecord(value)) throw new Error("COMMAND_INVALID");
+  const allowed = [
+    "protocol", "action", "request_id", "operation_id", "idempotency_key",
+    "command_type", "expected_revisions", "payload", "room_auth", "trace_id",
+  ];
+  if (!onlyKeys(value, allowed) || value.protocol !== "GM_GAME_COMMAND_V1") {
+    throw new Error("COMMAND_PROTOCOL_INVALID");
+  }
+  if (value.action !== undefined && value.action !== "execute" && value.action !== "query_operation") {
+    throw new Error("COMMAND_ACTION_INVALID");
+  }
+  const action = (value.action ?? "execute") as "execute" | "query_operation";
+  if (typeof value.request_id !== "string" || !UUID_RE.test(value.request_id) ||
+      typeof value.operation_id !== "string" || !UUID_RE.test(value.operation_id)) {
+    throw new Error("COMMAND_ID_INVALID");
+  }
+  if (!isRecord(value.room_auth) ||
+      !onlyKeys(value.room_auth, ["room_code", "gm_key"]) ||
+      typeof value.room_auth.room_code !== "string" ||
+      !ROOM_RE.test(value.room_auth.room_code) ||
+      typeof value.room_auth.gm_key !== "string" ||
+      value.room_auth.gm_key.length < 16 || value.room_auth.gm_key.length > 256) {
+    throw new Error("ROOM_AUTH_INVALID");
+  }
+
+  if (action === "execute") {
+    if (typeof value.idempotency_key !== "string" || !IDEM_RE.test(value.idempotency_key) ||
+        value.command_type !== "encounter.create" ||
+        !isRecord(value.expected_revisions) ||
+        !onlyKeys(value.expected_revisions, ["combat"]) ||
+        value.expected_revisions.combat !== null ||
+        !isRecord(value.payload) ||
+        !onlyKeys(value.payload, ["npc_ids"]) ||
+        !Array.isArray(value.payload.npc_ids) ||
+        value.payload.npc_ids.length !== 0) {
+      throw new Error("ENCOUNTER_CREATE_COMMAND_INVALID");
+    }
+  }
+
+  return {
+    protocol: "GM_GAME_COMMAND_V1",
+    action,
+    request_id: value.request_id,
+    operation_id: value.operation_id,
+    ...(typeof value.idempotency_key === "string" ? { idempotency_key: value.idempotency_key } : {}),
+    ...(value.command_type === "encounter.create" ? { command_type: "encounter.create" as const } : {}),
+    ...(isRecord(value.expected_revisions) ? { expected_revisions: value.expected_revisions as { combat: null } } : {}),
+    ...(isRecord(value.payload) ? { payload: value.payload as { npc_ids: [] } } : {}),
+    room_auth: {
+      room_code: value.room_auth.room_code,
+      gm_key: value.room_auth.gm_key,
+    },
+    ...(typeof value.trace_id === "string" ? { trace_id: value.trace_id.slice(0, 120) } : {}),
+  };
+}
+
+function validateRoster(value: unknown): { roomId: string; players: Array<{ id: string; displayName: string }> } {
+  if (!isRecord(value) || typeof value.room_id !== "string" || !UUID_RE.test(value.room_id) ||
+      !Array.isArray(value.players)) {
+    throw new Error("GM_ROSTER_INVALID");
+  }
+  if (value.players.length < 1 || value.players.length > 8) throw new Error("PLAYER_ROSTER_LIMIT");
+  const seen = new Set<string>();
+  const players = value.players.map((raw) => {
+    if (!isRecord(raw) || typeof raw.id !== "string" || !UUID_RE.test(raw.id) ||
+        typeof raw.display_name !== "string") throw new Error("GM_ROSTER_INVALID");
+    if (seen.has(raw.id)) throw new Error("GM_ROSTER_DUPLICATE_PLAYER");
+    seen.add(raw.id);
+    return { id: raw.id, displayName: raw.display_name };
+  });
+  return { roomId: value.room_id, players };
+}
+
+function asRecord(value: unknown, code: string): AnyRecord {
+  if (!isRecord(value)) throw new Error(code);
+  return value;
+}
+
+async function readSigningKey(
+  fetchImpl: Fetcher,
+  supabaseUrl: string,
+  serviceKey: string,
+  env: (name: string) => string | undefined,
+): Promise<{ algorithm: string; keyId: string; privateJwk: JsonWebKey }> {
+  const algorithm = env("GM_V5_ATTESTATION_ALGORITHM");
+  const keyId = env("GM_V5_RUNTIME_SIGNING_KEY_ID");
+  const rawJwk = env("GM_V5_RUNTIME_PRIVATE_JWK");
+  if ((algorithm !== "EdDSA" && algorithm !== "ES256") || !keyId || !rawJwk) {
+    throw new Error("ATTESTATION_SIGNER_NOT_CONFIGURED");
+  }
+  const parsed = parseJsonStrict(rawJwk);
+  if (!isRecord(parsed) || typeof parsed.d !== "string") throw new Error("ATTESTATION_PRIVATE_KEY_INVALID");
+  const privateJwk = parsed as JsonWebKey;
+  const publicJwk = { ...parsed };
+  delete publicJwk.d;
+  const key = asRecord(await rpc(fetchImpl, supabaseUrl, serviceKey,
+    "Bearer " + serviceKey, "get_runtime_verification_key_v1", { p_key_id: keyId }), "ATTESTATION_KEY_REGISTRY_INVALID");
+  if (key.status !== "active" && key.status !== "overlap") throw new Error("ATTESTATION_KEY_NOT_ACTIVE");
+  if (key.key_id !== keyId || key.algorithm !== algorithm || !isRecord(key.public_jwk) ||
+      canonicalizeJcs(key.public_jwk) !== canonicalizeJcs(publicJwk)) {
+    throw new Error("ATTESTATION_KEY_MISMATCH");
+  }
+  return { algorithm, keyId, privateJwk };
+}
+
+async function buildOwnerRequest(
+  command: RuntimeCommand,
+  userId: string,
+  scope: { worldId: string; campaignId: string; roomId: string },
+  ownerCommandId: string,
+  now: () => number,
+): Promise<{ request: OwnerDigestInput & { request_id: string; request_digest: string }; scopeDigest: string }> {
+  const actorId = "gm:" + userId;
+  const ownerIdempotencyKey = "combat:" + scope.roomId + ":" + command.operation_id;
+  const scopeDigest = await digestJcs({
+    scope_type: "room",
+    world_id: scope.worldId,
+    campaign_id: scope.campaignId,
+    room_id: scope.roomId,
+  });
+  const authContext = {
+    issuer: ISSUER,
+    subject: "user:" + userId,
+    capabilities: CAPABILITIES,
+    policy_version: POLICY_VERSION,
+    scope_digest: scopeDigest,
+    audience: AUDIENCE,
+  };
+
+  const digestInput: OwnerDigestInput = {
+    contract_version: "GM_OWNER_API_V1",
+    command_id: ownerCommandId,
+    operation_id: command.operation_id,
+    source_engine: "runtime",
+    target_engine: "combat",
+    command_type: "combat.create_encounter",
+    scope_type: "room",
+    world_id: scope.worldId,
+    campaign_id: scope.campaignId,
+    room_id: scope.roomId,
+    actor_id: actorId,
+    event_id: null,
+    consumer_id: null,
+    idempotency_key: ownerIdempotencyKey,
+    expected_revision: null,
+    correlation_id: command.operation_id,
+    causation_id: null,
+    payload: { npc_ids: [] },
+    authorization_context: authContext,
+  };
+  const requestDigest = await ownerRequestDigest(digestInput);
+  return {
+    scopeDigest,
+    request: {
+      ...digestInput,
+      request_id: command.request_id,
+      request_digest: requestDigest,
+    },
+  };
+}
+
+async function signOwnerRequest(
+  request: OwnerDigestInput & { request_id: string; request_digest: string },
+  scopeDigest: string,
+  signer: { algorithm: string; keyId: string; privateJwk: JsonWebKey },
+  now: () => number,
+): Promise<RuntimeAttestation> {
+  return await signRuntimeAttestation({
+    algorithm: signer.algorithm,
+    keyId: signer.keyId,
+    privateJwk: signer.privateJwk,
+    issuer: request.authorization_context.issuer,
+    subject: request.authorization_context.subject,
+    audience: request.authorization_context.audience,
+    policyVersion: request.authorization_context.policy_version,
+    capabilities: request.authorization_context.capabilities,
+    scopeDigest,
+    commandId: request.command_id,
+    operationId: request.operation_id,
+    requestDigest: request.request_digest,
+    actorId: request.actor_id,
+    commandType: request.command_type,
+    ttlSeconds: 60,
+  }, { nowMs: now() });
+}
+
+async function callOwner(
+  fetchImpl: Fetcher,
+  supabaseUrl: string,
+  serviceKey: string,
+  action: "execute" | "query_result",
+  request: OwnerDigestInput & { request_id: string; request_digest: string },
+  attestation: RuntimeAttestation,
+): Promise<AnyRecord> {
+  const response = await timedFetch(fetchImpl, supabaseUrl.replace(/\/+$/, "") + "/functions/v1/gm-v5-combat-owner", {
+    method: "POST",
+    headers: {
+      apikey: serviceKey,
+      Authorization: "Bearer " + serviceKey,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({ action, request, attestation }),
+    cache: "no-store",
+  }, OWNER_TIMEOUT_MS);
+  const body = parseJsonText(await response.text());
+  if (!response.ok) throw new Error("OWNER_HTTP_" + response.status);
+  return asRecord(body, "OWNER_RESULT_INVALID");
+}
+
+function rootResult(
+  status: string,
+  operationId: string,
+  rootDigest: string,
+  extra: AnyRecord = {},
+): AnyRecord {
+  return {
+    protocol: "GM_GAME_RESULT_V1",
+    status,
+    operation_id: operationId,
+    root_request_digest: rootDigest,
+    ...extra,
+  };
+}
+
+export function createHandler(deps: Dependencies = {}) {
+  const env = deps.env ?? ((name: string) => Deno.env.get(name));
+  const fetchImpl = deps.fetch ?? fetch;
+  const now = deps.now ?? (() => Date.now());
+  const randomUUID = deps.randomUUID ?? (() => crypto.randomUUID());
+
+  return async function handle(httpRequest: Request): Promise<Response> {
+    if (httpRequest.method !== "POST") return errorResponse(405, "METHOD_NOT_ALLOWED");
+    if (env("GM_V5_CORE_01A_ENABLED") !== "true") {
+      return errorResponse(403, "V5_FEATURE_DISABLED");
+    }
+
+    const supabaseUrl = (env("SUPABASE_URL") ?? "").replace(/\/+$/, "");
+    const apiKey = env("SUPABASE_ANON_KEY") ?? env("SUPABASE_PUBLISHABLE_KEY") ?? "";
+    const serviceKey = env("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    if (!supabaseUrl || !apiKey || !serviceKey) return errorResponse(503, "RUNTIME_CONFIGURATION_MISSING");
+
+    try {
+      const command = validateCommand(await readBody(httpRequest));
+      const { userId } = await authenticateUser(fetchImpl, supabaseUrl, apiKey, httpRequest.headers.get("authorization"));
+
+      const rosterData = await rpc(fetchImpl, supabaseUrl, apiKey,
+        httpRequest.headers.get("authorization") ?? "", "dnd_get_gm_player_roster_v1", {
+          p_room_code: command.room_auth.room_code,
+          p_gm_key: command.room_auth.gm_key,
+        });
+      const roster = validateRoster(rosterData);
+
+      const scopeData = asRecord(await rpc(fetchImpl, supabaseUrl, serviceKey,
+        "Bearer " + serviceKey, "ensure_room_scope_v1", { p_room_id: roster.roomId }), "V5_SCOPE_INVALID");
+      if (scopeData.room_id !== roster.roomId ||
+          typeof scopeData.world_id !== "string" || !UUID_RE.test(scopeData.world_id) ||
+          typeof scopeData.campaign_id !== "string" || !UUID_RE.test(scopeData.campaign_id)) {
+        throw new Error("V5_SCOPE_INVALID");
+      }
+      const scope = { roomId: roster.roomId, worldId: scopeData.world_id, campaignId: scopeData.campaign_id };
+
+      if (command.action === "query_operation") {
+        const status = asRecord(await rpc(fetchImpl, supabaseUrl, serviceKey,
+          "Bearer " + serviceKey, "query_operation_v1", {
+            p_operation_id: command.operation_id,
+            p_room_id: scope.roomId,
+          }), "ROOT_QUERY_INVALID");
+        return result(String(status.status ?? "failure"), command.operation_id, {
+          root_request_digest: status.root_request_digest ?? null,
+          owner_result: status.owner_result ?? null,
+          root_result: status.root_result ?? null,
+          owner_dispatched: status.owner_dispatched === true,
+          retry: {
+            retryable: false,
+            same_command_only: true,
+            action: "query_operation",
+            retry_after_ms: 0,
+          },
+        });
+      }
+
+      const digestInput: RootCommandDigestInput = {
+        protocol: "GM_GAME_COMMAND_V1",
+        operation_id: command.operation_id,
+        idempotency_key: command.idempotency_key!,
+        principal: { user_id: userId, role: "gm" },
+        scope: {
+          scope_type: "room",
+          world_id: scope.worldId,
+          campaign_id: scope.campaignId,
+          room_id: scope.roomId,
+        },
+        actor_id: "gm:" + userId,
+        command_type: "encounter.create",
+        expected_revisions: { combat: null },
+        payload: { npc_ids: [] },
+      };
+      const rootDigest = await rootRequestDigest(digestInput);
+      const proposedOwnerCommandId = randomUUID();
+
+      const begin = asRecord(await rpc(fetchImpl, supabaseUrl, serviceKey,
+        "Bearer " + serviceKey, "begin_operation_v1", {
+          p_operation_id: command.operation_id,
+          p_room_id: scope.roomId,
+          p_world_id: scope.worldId,
+          p_campaign_id: scope.campaignId,
+          p_principal_user_id: userId,
+          p_command_type: "encounter.create",
+          p_idempotency_key: command.idempotency_key,
+          p_root_request_digest: rootDigest,
+          p_owner_command_id: proposedOwnerCommandId,
+        }), "ROOT_BEGIN_INVALID");
+
+      if (begin.status === "conflict") {
+        return result("conflict", command.operation_id, {
+          root_request_digest: rootDigest,
+          error_code: begin.error_code ?? "ROOT_IDEMPOTENCY_CONFLICT",
+        });
+      }
+      if (begin.status !== "accepted" && begin.status !== "duplicate") {
+        throw new Error("ROOT_BEGIN_INVALID");
+      }
+
+      const ownerCommandId = typeof begin.owner_command_id === "string"
+        ? begin.owner_command_id
+        : proposedOwnerCommandId;
+      if (!UUID_RE.test(ownerCommandId)) throw new Error("ROOT_OWNER_COMMAND_ID_INVALID");
+
+      const operationState = begin.status === "accepted"
+        ? { status: "accepted", owner_dispatched: false, owner_request_digest: null, root_result: null, owner_result: null }
+        : asRecord(await rpc(fetchImpl, supabaseUrl, serviceKey,
+            "Bearer " + serviceKey, "query_operation_v1", {
+              p_operation_id: command.operation_id,
+              p_room_id: scope.roomId,
+            }), "ROOT_QUERY_INVALID");
+
+      if (operationState.status === "committed" && isRecord(operationState.root_result)) {
+        return result("duplicate", command.operation_id, {
+          ...operationState.root_result,
+          root_request_digest: rootDigest,
+          retry: { retryable: false, same_command_only: true, action: "query_operation", retry_after_ms: 0 },
+        });
+      }
+
+      const signer = await readSigningKey(fetchImpl, supabaseUrl, serviceKey, env);
+      const built = await buildOwnerRequest(command, userId, scope, ownerCommandId, now);
+      if (typeof operationState.owner_request_digest === "string" &&
+          operationState.owner_request_digest !== built.request.request_digest) {
+        throw new Error("ROOT_OWNER_DIGEST_MISMATCH");
+      }
+
+      if (operationState.owner_dispatched === true) {
+        const queryAttestation = await signOwnerRequest(built.request, built.scopeDigest, signer, now);
+        const ownerResult = await callOwner(fetchImpl, supabaseUrl, serviceKey,
+          "query_result", built.request, queryAttestation);
+        if (ownerResult.status === "pending") {
+          return result("pending", command.operation_id, {
+            root_request_digest: rootDigest,
+            owner_result: ownerResult,
+            retry: { retryable: false, same_command_only: true, action: "query_operation", retry_after_ms: 0 },
+          });
+        }
+        const root = rootResult(ownerResult.status === "duplicate" ? "duplicate" : String(ownerResult.status),
+          command.operation_id, rootDigest, {
+            receipt_id: ownerResult.result_id ?? null,
+            owner_result: ownerResult,
+            visibility: "room",
+            retry: { retryable: false, same_command_only: true, action: "query_operation", retry_after_ms: 0 },
+          });
+        const finish = asRecord(await rpc(fetchImpl, supabaseUrl, serviceKey,
+          "Bearer " + serviceKey, "finish_operation_v1", {
+            p_operation_id: command.operation_id,
+            p_owner_result: ownerResult,
+            p_root_result: root,
+          }), "ROOT_FINISH_INVALID");
+        return result(String(finish.status ?? root.status), command.operation_id, root);
+      }
+
+      await rpc(fetchImpl, supabaseUrl, serviceKey, "Bearer " + serviceKey,
+        "mark_owner_dispatched_v1", {
+          p_operation_id: command.operation_id,
+          p_owner_request_digest: built.request.request_digest,
+        });
+
+      try {
+        const attestation = await signOwnerRequest(built.request, built.scopeDigest, signer, now);
+        const ownerResult = await callOwner(fetchImpl, supabaseUrl, serviceKey, "execute", built.request, attestation);
+        const root = rootResult(ownerResult.status === "duplicate" ? "duplicate" : String(ownerResult.status),
+          command.operation_id, rootDigest, {
+            receipt_id: ownerResult.result_id ?? null,
+            owner_result: ownerResult,
+            visibility: "room",
+            retry: { retryable: false, same_command_only: true, action: "query_operation", retry_after_ms: 0 },
+          });
+        const finish = asRecord(await rpc(fetchImpl, supabaseUrl, serviceKey,
+          "Bearer " + serviceKey, "finish_operation_v1", {
+            p_operation_id: command.operation_id,
+            p_owner_result: ownerResult,
+            p_root_result: root,
+          }), "ROOT_FINISH_INVALID");
+        return result(String(finish.status ?? root.status), command.operation_id, root);
+      } catch {
+        // The owner may have committed before the transport failed. Query only;
+        // absence or ambiguity remains pending and is never re-executed here.
+        try {
+          const attestation = await signOwnerRequest(built.request, built.scopeDigest, signer, now);
+          const ownerResult = await callOwner(fetchImpl, supabaseUrl, serviceKey,
+            "query_result", built.request, attestation);
+          if (ownerResult.status !== "pending") {
+            const root = rootResult(ownerResult.status === "duplicate" ? "duplicate" : String(ownerResult.status),
+              command.operation_id, rootDigest, {
+                receipt_id: ownerResult.result_id ?? null,
+                owner_result: ownerResult,
+                visibility: "room",
+                retry: { retryable: false, same_command_only: true, action: "query_operation", retry_after_ms: 0 },
+              });
+            const finish = asRecord(await rpc(fetchImpl, supabaseUrl, serviceKey,
+              "Bearer " + serviceKey, "finish_operation_v1", {
+                p_operation_id: command.operation_id,
+                p_owner_result: ownerResult,
+                p_root_result: root,
+              }), "ROOT_FINISH_INVALID");
+            return result(String(finish.status ?? root.status), command.operation_id, root);
+          }
+          return result("pending", command.operation_id, {
+            root_request_digest: rootDigest,
+            owner_result: ownerResult,
+            retry: { retryable: false, same_command_only: true, action: "query_operation", retry_after_ms: 0 },
+          });
+        } catch {
+          return result("pending", command.operation_id, {
+            root_request_digest: rootDigest,
+            retry: { retryable: false, same_command_only: true, action: "query_operation", retry_after_ms: 0 },
+          });
+        }
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "RUNTIME_REQUEST_FAILED";
+      const status = message === "BODY_TOO_LARGE" ? 413 :
+        message === "JSON_REQUIRED" ? 415 :
+        message.startsWith("AUTH") ? 401 :
+        message === "ANONYMOUS_USER_BLOCKED" ? 403 :
+        message.startsWith("GM_ROSTER") || message === "PLAYER_ROSTER_LIMIT" ? 403 :
+        message.startsWith("ATTESTATION") || message.startsWith("ROOT_") ? 503 :
+        message.startsWith("RPC_") ? 503 :
+        400;
+      return errorResponse(status, message.replace(/[^A-Z0-9_]/g, "_").slice(0, 80));
+    }
+  };
+}
