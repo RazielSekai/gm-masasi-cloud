@@ -1,0 +1,105 @@
+name: GM Masası V5 CORE-01A CI
+
+on:
+  push:
+    branches: [feature/core-01a]
+    paths:
+      - '.github/workflows/gm-v5-core-01a-ci.yml'
+      - 'supabase/migrations/20261226010000_v5_core_01a_encounter_shell.sql'
+      - 'tests/gm-v5-core-01a/**'
+      - 'tests/gm-update-v4-postgres/**'
+      - 'supabase/migrations/**'
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/gm-v5-core-01a-ci.yml'
+      - 'supabase/migrations/20261226010000_v5_core_01a_encounter_shell.sql'
+      - 'tests/gm-v5-core-01a/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-17-v4-baseline-and-core-01a:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: gm_v5_core_01a
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d gm_v5_core_01a"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: gm_v5_core_01a
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y postgresql-client
+
+      - name: Create isolated Supabase-compatible roles
+        run: |
+          psql -v ON_ERROR_STOP=1 -X <<'SQL'
+          DO $roles$ BEGIN CREATE ROLE anon NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $roles$;
+          DO $roles$ BEGIN CREATE ROLE authenticated NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $roles$;
+          DO $roles$ BEGIN CREATE ROLE service_role NOLOGIN BYPASSRLS; EXCEPTION WHEN duplicate_object THEN NULL; END $roles$;
+          SQL
+
+      - name: Install the frozen V4 baseline fixture from the agreed source SHA
+        run: |
+          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/gm_masasi_schema.sql
+          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/08_3_P0.sql
+          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/08_4_level_progression.sql
+          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/08_4_2_warlock_lock.sql
+          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/A16_inventory_v3.sql
+          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/gm_update_v4_core.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261224011000_npc_personality_write_guard_v1.sql
+          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/A16_32_narrative_wrapper.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261222200000_gm_context_readonly_v1.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261224010000_npc_personality_context_v1.sql
+          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/A16_34_7_memory_shadow.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261225110000_gm_narrative_inventory_batch_isolation_v1.sql
+
+      - name: Seed synthetic room and characters only
+        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/fixture_seed.sql
+
+      - name: Prove existing V4 baseline before V5 migration
+        run: |
+          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/acceptance.sql
+          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/npc_personality_acceptance.sql
+          psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/narrative_inventory_batch_isolation_acceptance.sql
+
+      - name: Apply additive CORE-01A migration to disposable PostgreSQL 17 only
+        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226010000_v5_core_01a_encounter_shell.sql
+
+      - name: CORE-01A transaction, idempotency, roster and query acceptance
+        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/acceptance.sql
+
+      - name: CORE-01A concurrent encounter creation
+        run: bash tests/gm-v5-core-01a/concurrency.sh
+
+      - name: Confirm V4 RPC surface remains installed and unchanged
+        run: |
+          psql -v ON_ERROR_STOP=1 -X -c "
+            DO \$verify\$
+            BEGIN
+              IF to_regprocedure('public.dnd_apply_gm_update_v4(text,text,text,jsonb,text)') IS NULL
+                 OR to_regprocedure('public.dnd_get_gm_player_roster_v1(text,text)') IS NULL THEN
+                RAISE EXCEPTION 'V4_RPC_SURFACE_MISSING_AFTER_CORE_01A';
+              END IF;
+            END
+            \$verify\$;
+          "
+
