@@ -244,8 +244,10 @@ function validateCommand(value: unknown): RuntimeCommand {
       typeof value.operation_id !== "string" || !UUID_RE.test(value.operation_id)) {
     throw new Error("COMMAND_ID_INVALID");
   }
-  if (!isRecord(value.room_auth) || typeof value.room_auth.room_code !== "string" ||
-      !ROOM_RE.test(value.room_auth.room_code)) {
+  const normalizedRoomCode = isRecord(value.room_auth) && typeof value.room_auth.room_code === "string"
+    ? value.room_auth.room_code.trim().toUpperCase()
+    : "";
+  if (!isRecord(value.room_auth) || !ROOM_RE.test(normalizedRoomCode)) {
     throw new Error("ROOM_AUTH_INVALID");
   }
   if (action === "narrative.turn") {
@@ -314,7 +316,7 @@ function validateCommand(value: unknown): RuntimeCommand {
     ...(isRecord(value.expected_revisions) ? { expected_revisions: value.expected_revisions as { combat: null } } : {}),
     ...(isRecord(value.payload) ? { payload: value.payload as RuntimeCommand["payload"] } : {}),
     room_auth: {
-      room_code: value.room_auth.room_code.toUpperCase(),
+      room_code: normalizedRoomCode,
       ...(typeof value.room_auth.gm_key === "string" ? { gm_key: value.room_auth.gm_key } : {}),
     },
     ...(typeof value.trace_id === "string" ? { trace_id: value.trace_id.slice(0, 120) } : {}),
