@@ -518,6 +518,24 @@ function narrativeNeedsExpansion(userMessage: string, narrative: unknown): boole
     : 0;
   return outputLength < NARRATIVE_QUALITY_MIN_OUTPUT_CHARS;
 }
+
+function narrativeSubmitTool(userMessage: string): AnyRecord {
+  const tool = V4_SUBMIT_TOOL as AnyRecord;
+  const narrative = tool.parameters?.properties?.narrative;
+  const minimum = Array.from(userMessage.trim()).length >= NARRATIVE_QUALITY_INPUT_CHARS
+    ? NARRATIVE_QUALITY_MIN_OUTPUT_CHARS
+    : 1;
+  return {
+    ...tool,
+    parameters: {
+      ...tool.parameters,
+      properties: {
+        ...tool.parameters.properties,
+        narrative: { ...narrative, minLength: minimum },
+      },
+    },
+  };
+}
 function safeNpcDisplayName(value: unknown, fallback: string): string {
   if (typeof value !== "string") return fallback;
   const safe = value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
@@ -1350,7 +1368,7 @@ export function createHandler(deps: Dependencies) {
         const narrativeTools = parsed.runtimeBridge
           ? FUNCTION_DECLARATIONS.filter((tool) => tool.name !== "start_v5_encounter")
           : FUNCTION_DECLARATIONS;
-        const activeTools = v4WriteEnabled ? [...narrativeTools, V4_SUBMIT_TOOL] : narrativeTools;
+        const activeTools = v4WriteEnabled ? [...narrativeTools, narrativeSubmitTool(parsed.user_message)] : narrativeTools;
         const interaction = await callInteraction(model, geminiKey, history, {
           tools: activeTools,
           systemInstruction: PLAYER_NARRATOR_SYSTEM_INSTRUCTION,
@@ -1400,7 +1418,17 @@ export function createHandler(deps: Dependencies) {
             .map((part: AnyRecord) => part.text)
             .join("\n")
             .trim();
-          if (v4WriteEnabled && !v4WriteAttempted) return fail(502, "v4_write_not_submitted");
+          if (v4WriteEnabled && !v4WriteAttempted) {
+            if (narrativeQualityRetryCount > 0) {
+              console.warn("[gm-orchestrator] narrative quality retry ended without a commit", {
+                request_id: parsed.request_id,
+                retry_count: narrativeQualityRetryCount,
+                minimum_characters: NARRATIVE_QUALITY_MIN_OUTPUT_CHARS,
+              });
+              return fail(422, "narrative_scene_quality_rejected");
+            }
+            return fail(502, "v4_write_not_submitted");
+          }
           const finalText = committedNarrative ?? (text || (typeof interaction.output_text === "string" ? interaction.output_text.trim() : ""));
           if (!finalText) throw new Error("gemini_final_text_missing");
           return reply(200, {
@@ -1440,7 +1468,16 @@ export function createHandler(deps: Dependencies) {
               result = { name: "submit_gm_update_v4", id: call.id, response: { ok: false, error: { code: "v4_write_must_be_single_and_once_per_turn" } }, elapsed_ms: now() - started };
             } else if (narrativeNeedsExpansion(parsed.user_message, call.arguments?.narrative)) {
               if (narrativeQualityRetryCount >= MAX_NARRATIVE_QUALITY_RETRIES) {
-                return fail(502, "narrative_scene_quality_rejected");
+                console.warn("[gm-orchestrator] narrative quality gate rejected the turn", {
+                  request_id: parsed.request_id,
+                  input_characters: Array.from(parsed.user_message.trim()).length,
+                  output_characters: typeof call.arguments?.narrative === "string"
+                    ? Array.from(call.arguments.narrative.trim()).length
+                    : 0,
+                  retry_count: narrativeQualityRetryCount,
+                  minimum_characters: NARRATIVE_QUALITY_MIN_OUTPUT_CHARS,
+                });
+                return fail(422, "narrative_scene_quality_rejected");
               }
               narrativeQualityRetryCount++;
               result = {
