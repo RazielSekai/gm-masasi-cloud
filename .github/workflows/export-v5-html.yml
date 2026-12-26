@@ -1,0 +1,20 @@
+name: Export GM Masasi V5 HTML
+on:
+  push:
+    branches:
+      - tmp/export-v5-html-20261226
+permissions:
+  contents: read
+jobs:
+  export-html:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Upload standalone HTML
+        uses: actions/upload-artifact@v4
+        with:
+          name: gm-masasi-v5-html
+          path: s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html
+          if-no-files-found: error
+          retention-days: 1
