@@ -31,7 +31,7 @@ function fixtureGateway() {
   };
 }
 
-function setup({ interactionsReplies = [], gateway = fixtureGateway(), auth = response({ id: userId, is_anonymous: false }), env = {}, rpcReplies = {} } = {}) {
+function setup({ interactionsReplies = [], runtimeReplies = [], gateway = fixtureGateway(), auth = response({ id: userId, is_anonymous: false }), env = {}, rpcReplies = {} } = {}) {
   const calls = [];
   const handler = createHandler({
     env: name => ({
@@ -49,6 +49,11 @@ function setup({ interactionsReplies = [], gateway = fixtureGateway(), auth = re
       calls.push({ url: String(url), init });
       if (String(url).includes("/auth/v1/user")) return auth;
       if (String(url).includes("/functions/v1/gm-context")) return response(gateway);
+      if (String(url).includes("/functions/v1/gm-v5-runtime")) {
+        const next = runtimeReplies.shift();
+        if (next === undefined) throw new Error("missing_runtime_fixture");
+        return next instanceof Response ? next : response(next);
+      }
       if (String(url).includes("/rpc/")) {
         const name = String(url).split("/rpc/")[1];
         const next = rpcReplies[name];
@@ -145,9 +150,12 @@ test("Interactions API function-call round trip returns real-shaped archive resu
   assert.match(first.system_instruction, /oyuncu karakterlerinin duygu, düşünce, niyet veya kararlarını onların yerine belirleme/i);
   assert.match(first.system_instruction, /submit_gm_update_v4 bulunuyorsa kalıcı yazma yapabilirsin/);
   assert.match(first.system_instruction, /GM_UPDATE_V4 yazma sözleşmesinin yerine geçmez/);
-  assert.equal(first.tools.length, 4);
+  assert.equal(first.tools.length, 5);
   assert.ok(first.tools.every(item => item.type === "function" && item.parameters && item.parametersJsonSchema === undefined));
-  assert.equal(first.tools.find(item => item.name === "search_story_archive").parameters.additionalProperties, false);
+  assert.equal(first.tools.find(item => item.name === "search_story_archive").parameters.additionalProperties, false);  const encounterTool = first.tools.find(item => item.name === "start_v5_encounter");
+  assert.ok(encounterTool);
+  assert.deepEqual(encounterTool.parameters.required, ["reason"]);
+  assert.equal(encounterTool.parameters.additionalProperties, false);
   assert.equal(JSON.stringify(first).includes(gmKey), false);
 
   const second = JSON.parse(interactionCalls[1].init.body);
@@ -173,6 +181,140 @@ test("Interactions API function-call round trip returns real-shaped archive resu
     quests: [{ id: "quest-1", title: "Kuzey izi" }],
   });
   assert.equal(JSON.stringify(body).includes(gmKey), false);
+});
+
+
+test("Gemini GM starts a V5 encounter through the authenticated Runtime only after the active-encounter check", async () => {
+  const encounterId = "a0000000-0000-4000-8000-000000000001";
+  const { handler, calls } = setup({
+    runtimeReplies: [
+      {
+        protocol: "GM_GAME_RESULT_V1",
+        status: "not_found",
+        owner_result: { status: "not_found" },
+      },
+      {
+        protocol: "GM_GAME_RESULT_V1",
+        status: "committed",
+        owner_result: {
+          status: "committed",
+          receipt: {
+            encounter_id: encounterId,
+            status: "collecting_initiative",
+            roster: { players: [{ actor_id: userId, display_name: "Test Player" }], npcs: [] },
+          },
+        },
+      },
+    ],
+    interactionsReplies: [
+      {
+        status: "requires_action",
+        steps: [{
+          type: "function_call",
+          id: "call-v5-start-1",
+          name: "start_v5_encounter",
+          arguments: { reason: "Kervan muhafızları silah çekerek ilk saldırıyı yaptı." },
+        }],
+        usage: { total_input_tokens: 100, total_output_tokens: 20, total_tokens: 120 },
+      },
+      {
+        status: "completed",
+        steps: [
+          {
+            type: "function_result",
+            call_id: "call-v5-start-1",
+            name: "start_v5_encounter",
+            result: [{ type: "text", text: "{\\"ok\\":true}" }],
+          },
+          {
+            type: "model_output",
+            content: [{ type: "text", text: "Çatışma başladı; inisiyatif zarları bekleniyor." }],
+          },
+        ],
+        usage: { total_input_tokens: 120, total_output_tokens: 25, total_tokens: 145 },
+      },
+    ],
+  });
+
+  const result = await handler(req());
+  const body = await result.json();
+  assert.equal(result.status, 200);
+  assert.equal(body.ok, true);
+  assert.match(body.text, /Çatışma başladı/);
+  assert.equal(body.function_calls, 1);
+
+  const runtimeCalls = calls.filter(call => call.url.includes("/functions/v1/gm-v5-runtime"));
+  assert.equal(runtimeCalls.length, 2);
+  const query = JSON.parse(runtimeCalls[0].init.body);
+  const create = JSON.parse(runtimeCalls[1].init.body);
+  assert.equal(query.action, "query_active_encounter");
+  assert.equal(create.action, "execute");
+  assert.equal(create.command_type, "encounter.create");
+  assert.equal(create.payload.npc_ids.length, 0);
+  assert.equal(create.room_auth.room_code, "TESTROOM");
+  assert.equal(create.room_auth.gm_key, gmKey);
+  assert.equal(runtimeCalls[0].init.headers.authorization, userJwt);
+  assert.equal(runtimeCalls[1].init.headers.authorization, userJwt);
+  assert.equal(create.operation_id, "12345678-1234-4234-8234-123456789abe");
+  assert.equal(create.idempotency_key, "gemini-combat:TESTROOM:" + create.operation_id);
+
+  const interactions = calls.filter(call => call.url.includes("generativelanguage.googleapis.com/v1beta/interactions"));
+  const first = JSON.parse(interactions[0].init.body);
+  assert.ok(first.tools.some(tool => tool.name === "start_v5_encounter"));
+  const second = JSON.parse(interactions[1].init.body);
+  const toolResult = second.input.find(step => step.type === "function_result" && step.name === "start_v5_encounter");
+  assert.ok(toolResult);
+  const toolPayload = JSON.parse(toolResult.result[0].text);
+  assert.equal(toolPayload.ok, true);
+  assert.equal(toolPayload.result.status, "created");
+  assert.equal(toolPayload.result.encounter_id, encounterId);
+});
+
+test("Gemini does not create a duplicate V5 encounter when Runtime reports one is already active", async () => {
+  const encounterId = "a0000000-0000-4000-8000-000000000002";
+  const { handler, calls } = setup({
+    runtimeReplies: [{
+      protocol: "GM_GAME_RESULT_V1",
+      status: "found",
+      encounter: {
+        encounter_id: encounterId,
+        status: "active",
+        roster: { players: [], npcs: [] },
+      },
+      owner_result: { status: "found" },
+    }],
+    interactionsReplies: [
+      {
+        status: "requires_action",
+        steps: [{
+          type: "function_call",
+          id: "call-v5-start-existing",
+          name: "start_v5_encounter",
+          arguments: { reason: "Muhafız saldırısı başladı." },
+        }],
+      },
+      {
+        status: "completed",
+        steps: [
+          {
+            type: "function_result",
+            call_id: "call-v5-start-existing",
+            name: "start_v5_encounter",
+            result: [{ type: "text", text: "{\\"ok\\":true}" }],
+          },
+          { type: "model_output", content: [{ type: "text", text: "Mevcut çatışma sürüyor." }] },
+        ],
+      },
+    ],
+  });
+  const result = await handler(req());
+  assert.equal(result.status, 200);
+  assert.equal(calls.filter(call => call.url.includes("/functions/v1/gm-v5-runtime")).length, 1);
+  const interactions = calls.filter(call => call.url.includes("generativelanguage.googleapis.com/v1beta/interactions"));
+  const toolResult = JSON.parse(interactions[1].init.body).input.find(step => step.type === "function_result");
+  const payload = JSON.parse(toolResult.result[0].text);
+  assert.equal(payload.result.status, "already_active");
+  assert.equal(payload.result.encounter_id, encounterId);
 });
 
 test("private NPC planner sees GM-only context while player narrator and tool results receive only validated observable cues", async () => {
@@ -297,7 +439,7 @@ test("private NPC planner sees GM-only context while player narrator and tool re
   const playerFirst = JSON.parse(interactions[1].init.body);
   const playerFirstInput = JSON.stringify(playerFirst.input);
   assert.equal(playerFirst.response_format, undefined);
-  assert.equal(playerFirst.tools.length, 4);
+  assert.equal(playerFirst.tools.length, 5);
   assert.equal(playerFirstInput.includes(privateMarker), false);
   assert.equal(playerFirstInput.includes("GM_PRIVATE_KNOWN_FACT"), false);
   assert.equal(playerFirstInput.includes("GM_PRIVATE_UNAWARE_FACT"), false);
