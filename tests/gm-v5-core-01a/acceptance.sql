@@ -7,7 +7,6 @@ DECLARE
   v_operation uuid := '71000000-0000-4000-8000-000000000001';
   v_command uuid := '72000000-0000-4000-8000-000000000001';
   v_request uuid := '73000000-0000-4000-8000-000000000001';
-  v_digest text := repeat('a',64);
   v_result jsonb;
   v_duplicate jsonb;
   v_conflict jsonb;
@@ -26,9 +25,9 @@ DECLARE
   v_root_digest text := 'sha256:' || repeat('a',64);
   v_owner_digest text := 'sha256:' || repeat('b',64);
 BEGIN
-  IF to_regprocedure('gm_runtime.begin_operation_v1(uuid,uuid,uuid,text,text,text,uuid)') IS NULL
+  IF to_regprocedure('gm_runtime.begin_operation_v1(uuid,uuid,uuid,uuid,uuid,text,text,text,uuid)') IS NULL
      OR to_regprocedure('gm_runtime.query_operation_v1(uuid,uuid)') IS NULL
-     OR to_regprocedure('gm_combat.create_encounter_v1(uuid,uuid,uuid,uuid,uuid,text,text,integer,text[])') IS NULL
+     OR to_regprocedure('gm_combat.create_encounter_v1(uuid,uuid,uuid,uuid,uuid,uuid,uuid,text,text,bigint,text[])') IS NULL
      OR to_regprocedure('gm_combat.query_result_v1(uuid,uuid,text,text)') IS NULL THEN
     RAISE EXCEPTION 'V5_CORE_01A_FUNCTIONS_MISSING';
   END IF;
@@ -85,8 +84,17 @@ BEGIN
   IF (SELECT count(*) FROM gm_combat.encounters WHERE room_id=v_room_id) <> 1
      OR (SELECT count(*) FROM gm_combat.owner_command_receipts WHERE operation_id=v_operation) <> 1
      OR (SELECT count(*) FROM gm_combat.domain_events WHERE operation_id=v_operation) <> 1
-     OR (SELECT count(*) FROM gm_combat.transactional_outbox WHERE aggregate_id=(v_result->'receipt'->>'encounter_id')::uuid) <> 1 THEN
-    RAISE EXCEPTION 'V5_ATOMIC_COMMIT_ROWS_MISSING';
+     OR (SELECT count(*) FROM gm_combat.transactional_outbox WHERE aggregate_id=(v_result->'receipt'->>'encounter_id')::uuid) <> 1
+     OR NOT EXISTS (SELECT 1 FROM gm_combat.encounters
+                     WHERE room_id=v_room_id AND world_id=v_world_id AND campaign_id=v_campaign_id)
+     OR NOT EXISTS (SELECT 1 FROM gm_combat.domain_events
+                     WHERE operation_id=v_operation AND world_id=v_world_id AND campaign_id=v_campaign_id)
+     OR NOT EXISTS (SELECT 1 FROM gm_combat.transactional_outbox
+                     WHERE aggregate_id=(v_result->'receipt'->>'encounter_id')::uuid
+                       AND world_id=v_world_id AND campaign_id=v_campaign_id)
+     OR NOT EXISTS (SELECT 1 FROM gm_combat.owner_command_receipts
+                     WHERE operation_id=v_operation AND world_id=v_world_id AND campaign_id=v_campaign_id) THEN
+    RAISE EXCEPTION 'V5_ATOMIC_COMMIT_ROWS_MISSING_OR_SCOPE_MISMATCH';
   END IF;
 
   -- Same command + key + digest returns the original receipt without another write.
@@ -169,6 +177,10 @@ BEGIN
   IF v_before <> v_after THEN RAISE EXCEPTION 'V5_QUERY_RESULT_WROTE_DATA'; END IF;
 
   -- Runtime observes owner receipt; no owner tables are written by Runtime.
+  v_root := gm_runtime.query_operation_v1(v_operation,v_room_id);
+  IF v_root->>'world_id' <> v_world_id::text OR v_root->>'campaign_id' <> v_campaign_id::text THEN
+    RAISE EXCEPTION 'V5_ROOT_SCOPE_NOT_PERSISTED: %',v_root;
+  END IF;
   PERFORM gm_runtime.mark_owner_dispatched_v1(v_operation,v_owner_digest);
   v_root := gm_runtime.finish_operation_v1(
     v_operation,
@@ -236,17 +248,20 @@ DECLARE
   v_operation uuid := '71000000-0000-4000-8000-000000000011';
   v_command uuid := '72000000-0000-4000-8000-000000000011';
   v_caught boolean := false;
+  v_scope jsonb;
 BEGIN
   INSERT INTO public.dnd_rooms(id,room_code,invite_key,gm_key,room_name)
   VALUES (v_room_id,'GME2E11','fixture-invite-11','fixture-gm-11','V5 atomic rollback room');
   INSERT INTO public.dnd_players(room_id,display_name,role)
   VALUES (v_room_id,'V5 Atomicity Player','player');
 
+  v_scope := gm_runtime.ensure_room_scope_v1(v_room_id);
   BEGIN
     PERFORM gm_combat.create_encounter_v1(
-      v_room_id,'70000000-0000-4000-8000-000000000001',
+      v_room_id,(v_scope->>'world_id')::uuid,(v_scope->>'campaign_id')::uuid,
+      '70000000-0000-4000-8000-000000000001',
       v_command,v_operation,'73000000-0000-4000-8000-000000000011',
-      'v5-owner-atomic-fail',repeat('3',64),0,ARRAY[]::text[]
+      'v5-owner-atomic-fail','sha256:' || repeat('3',64),NULL,ARRAY[]::text[]
     );
   EXCEPTION WHEN OTHERS THEN
     v_caught := SQLERRM = 'V5_TEST_FORCED_OUTBOX_FAILURE';
