@@ -911,6 +911,13 @@ async function resolveInitiativeOperation(
             order_preview: Array.isArray(initiativeState.order) ? initiativeState.order : [],
             initiative_state: initiativeState,
           };
+          const combatState=await rpc(fetchImpl,supabaseUrl,serviceKey,
+            "gm_v5_get_combatant_states_v1",{
+              p_room_id:request.room_id,
+              p_encounter_id:encounter.encounter_id,
+              p_gm_user_id:auth.subject.slice(5),
+            });
+          if(isRecord(combatState)) result.combat_state=combatState;
         } else {
           try {
             const initiative = await rpc(
