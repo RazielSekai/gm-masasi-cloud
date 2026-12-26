@@ -1851,3 +1851,14 @@ test("skill ability mismatches require a situational DM justification and marker
   invalid[0].skill_ability_override_reason = "Bu özel durumda fiziksel hareketle tarihî bir işareti tanıması isteniyor.";
   assert.equal(validateDndActionResolutionContract(invalid, marker, roster), null);
 });
+
+test("D&D action-resolution validation distinguishes missing narrative from invalid player context", () => {
+  const roster = { players: [{ id: userId, display_name: "Test Oyuncusu" }] };
+  const resolution = noRollResolution("Raziel hanın içini gözlemliyor.");
+  const missingNarrative = validateDndActionResolutionContract(resolution, undefined, roster);
+  assert.equal(missingNarrative.code, "dnd_action_resolution_narrative_invalid");
+  assert.match(missingNarrative.guidance, /üst düzey narrative metin alanı/);
+
+  const missingRoster = validateDndActionResolutionContract(resolution, "Raziel hanın içini gözlemliyor.", null);
+  assert.equal(missingRoster.code, "dnd_action_resolution_context_invalid");
+});
