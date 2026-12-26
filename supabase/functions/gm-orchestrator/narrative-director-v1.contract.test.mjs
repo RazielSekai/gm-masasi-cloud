@@ -87,7 +87,7 @@ test("substantive narration is checked before persistence and can be regenerated
 });
 
 test("zar ve savaş işaretleri genişletme sırasında sunucu tarafından aynen korunur", () => {
-  assert.match(source, /function preserveMechanicMarkers\(sourceNarrative: unknown, expandedNarrative: string\)/);
+  assert.match(source, /function preserveMechanicMarkers\(\s*sourceNarrative: unknown,\s*expandedNarrative: string,\s*sourcePlayerHook\?: unknown/);
   assert.match(source, /ZAR_ISTEGI\|SALDIRI_ISTEGI\|INISIYATIF_ISTEGI/);
   assert.match(source, /preserveMechanicMarkers\(sourceNarrative, expandedNarrative, call\.arguments\?\.scene_bridge\?\.player_hook\)/);
 });
