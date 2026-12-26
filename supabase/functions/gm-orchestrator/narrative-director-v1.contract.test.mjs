@@ -54,7 +54,8 @@ test("GM-özel NPC bağlamı ana anlatıcı paketinden ayrıdır ve cue doğrula
 test("V4 submit contract and one-write-per-turn guard are preserved", () => {
   assert.match(source, /import \{ applyGmUpdateV4, V4_SUBMIT_TOOL \} from "\.\/v4-adapter\.mjs"/);
   assert.match(source, /GM_V4_WRITE_ENABLED/);
-  assert.match(source, /const activeTools = v4WriteEnabled \? \[\.\.\.FUNCTION_DECLARATIONS, V4_SUBMIT_TOOL\]/);
+  assert.match(source, /const narrativeTools = parsed\.runtimeBridge[\s\S]*?FUNCTION_DECLARATIONS\.filter\(\(tool\) => tool\.name !== "start_v5_encounter"\)/);
+  assert.match(source, /const activeTools = v4WriteEnabled \? \[\.\.\.narrativeTools, V4_SUBMIT_TOOL\] : narrativeTools/);
   assert.match(source, /v4WriteAttempted\s*\|\|\s*calls\.length\s*!==\s*1/);
   assert.match(source, /applyGmUpdateV4\(call\.arguments/);
   assert.match(source, /if \(v4WriteEnabled && !v4WriteAttempted\) return fail\(502, "v4_write_not_submitted"\)/);
