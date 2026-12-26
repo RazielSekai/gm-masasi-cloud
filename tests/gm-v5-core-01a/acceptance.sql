@@ -97,8 +97,31 @@ BEGIN
     RAISE EXCEPTION 'V5_ENCOUNTER_NOT_COLLECTING_INITIATIVE: %',v_result;
   END IF;
   IF jsonb_array_length(v_result->'receipt'->'roster'->'players') <> 2
-     OR jsonb_array_length(v_result->'receipt'->'roster'->'npcs') <> 0 THEN
-    RAISE EXCEPTION 'V5_ENCOUNTER_ROSTER_SNAPSHOT_INVALID: %',v_result->'receipt'->'roster';
+     OR jsonb_array_length(v_result->'receipt'->'roster'->'npcs') <> 1
+     OR v_result->'receipt'->'roster'->'npcs'->0->>'actor_id' <> 'npc:deneme-tuccari'
+     OR v_result->'receipt'->'source_memory_revision' IS DISTINCT FROM (
+          SELECT gm_memory->>'revision' FROM public.dnd_rooms WHERE id=v_room_id
+        ) THEN
+    RAISE EXCEPTION 'V5_ENCOUNTER_ROSTER_SNAPSHOT_INVALID: %',v_result->'receipt';
+  END IF;
+
+  IF NOT EXISTS (
+       SELECT 1 FROM gm_combat.domain_events
+        WHERE operation_id=v_operation
+          AND payload->'npc_actor_ids' = jsonb_build_array('npc:deneme-tuccari')
+          AND payload->>'source_memory_revision' = (
+            SELECT gm_memory->>'revision' FROM public.dnd_rooms WHERE id=v_room_id
+          )
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM gm_combat.transactional_outbox
+        WHERE aggregate_id=(v_result->'receipt'->>'encounter_id')::uuid
+          AND payload->'npc_actor_ids' = jsonb_build_array('npc:deneme-tuccari')
+          AND payload->>'source_memory_revision' = (
+            SELECT gm_memory->>'revision' FROM public.dnd_rooms WHERE id=v_room_id
+          )
+     ) THEN
+    RAISE EXCEPTION 'V5_ACTIVE_NPC_EVENT_OUTBOX_SNAPSHOT_MISMATCH';
   END IF;
   IF (SELECT count(*) FROM gm_combat.encounters WHERE room_id=v_room_id) <> 1
      OR (SELECT count(*) FROM gm_combat.owner_command_receipts WHERE operation_id=v_operation) <> 1
@@ -148,7 +171,7 @@ BEGIN
     RAISE EXCEPTION 'V5_SECOND_ACTIVE_ENCOUNTER_NOT_REJECTED: %',v_conflict;
   END IF;
 
-  -- Until the authoritative GM selector + active-scene revision exist, NPC input fails closed.
+  -- Client-provided NPC identities always fail closed; the owner derives active NPCs from GM memory.
   v_caught := false;
   BEGIN
     PERFORM public.gm_v5_create_encounter_v1(
@@ -158,7 +181,7 @@ BEGIN
       'v5-owner-idem-npc-blocked','sha256:' || repeat('e',64),NULL,ARRAY['npc:not-authorized']::text[]
     );
   EXCEPTION WHEN OTHERS THEN
-    v_caught := SQLERRM = 'NPC_SELECTION_SOURCE_NOT_READY';
+    v_caught := SQLERRM = 'CLIENT_NPC_SELECTION_NOT_ALLOWED';
     IF NOT v_caught THEN RAISE; END IF;
   END;
   IF NOT v_caught THEN RAISE EXCEPTION 'V5_UNVERIFIED_NPC_ROSTER_WAS_ACCEPTED'; END IF;
