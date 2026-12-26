@@ -93,7 +93,10 @@ const DND_5E_ROLL_REQUEST_INSTRUCTION = `D&D 5E 2014 — OYUNCUYA ÖZEL ZAR İST
 - Zorluk numarasını sahnenin kanıtlarına göre belirle; yaklaşık ölçek: 5 çok kolay, 10 kolay, 15 orta, 20 zor, 25 çok zor, 30 neredeyse imkânsız. Oyuncuya açıklanan DC ile işaretteki DC aynı olmalı.
 - Gerçek çatışma başladığında ve inisiyatif kuralları gereği tüm farkında olan tarafların sırası belirlenecekse her oyuncu için [[INISIYATIF_ISTEGI:OYUNCU_UUID]] işaretini ayrı satırda kullan. Bilinçsiz/çatışmadan habersiz karaktere inisiyatif isteme.
 - Bu zar akışı normal d20 atışını destekler; avantaj/dezavantaj gerekiyorsa bunu normal atışmış gibi gizlice çözme veya zar sonucu uydurma.
-- Oyuncu listesi yoksa veya UUID doğrulanamıyorsa zar işareti üretme; mekanik çözümün beklediğini açıkça belirt.`;
+- Oyuncu listesi yoksa veya UUID doğrulanamıyorsa zar işareti üretme; mekanik çözümün beklediğini açıkça belirt.
+- V5 karşılaşması ACTIVE durumdaysa ve oyuncunun sırası geldiyse, yalnızca doğrulanmış aktif karşılaşma savaşçısı/hedefi ve GM onaylı karakter envanterindeki kuşanılmış silah instanceId'si kesin olarak görünüyorsa saldırı işareti üret. İşaret biçimi: [[SALDIRI_ISTEGI:OYUNCU_UUID:HEDEF_AKTOR_ID:SILAH_INSTANCE_ID:normal]]. Avantaj veya dezavantaj gerçekten 2014 kuralına göre varsa son alanı advantage veya disadvantage yap. Oyuncu UUID'si, hedef actor_id'si ve instanceId'yi bağlamdan aynen kopyala; uydurma veya isimden türetme.
+- Saldırı işaretini tek başına ayrı satıra koy. Yalnızca ana el veya kuşanılmış menzilli silah seç; ikinci el/bonus eylem saldırısı için bu işareti kullanma. Silah veya hedef doğrulanamıyorsa işaret üretme. Aynı saldırı için yinelenen işaret üretme.
+- Bu işaret S-02'ye saldırı d20'sini, isabet kontrolünü ve isabet varsa silah hasar zarını attırır. Saldırı bonusu, yeterlilik, hedef AC, d20 sonucu veya hasar toplamını sen hesaplama/uydurma. Gerçek S-02 makbuzu ve Combat Owner'ın HP uygulaması doğrulanmadan isabeti, hasarı veya HP değişikliğini olmuş gibi anlatma.`;
 
 const PLAYER_NARRATOR_SYSTEM_INSTRUCTION = `${SYSTEM_INSTRUCTION}
 
