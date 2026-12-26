@@ -170,3 +170,27 @@ test("A16.35.1 chat composer uses V5 narrative submission and preserves pending 
   assert.match(composer, /aynı işlem kimliğiyle devam edilecek/i);
   assert.match(html, /Önce bekleyen anlatı işlemini aynı metinle/);
 });
+
+
+test("V5 Sahne tab uses the canonical deterministic engine inside A16.35.1", () => {
+  assert.match(html, /<script src="\.\.\/gm_scene\/gm_scene_engine\.js"><\/script>/);
+  assert.match(html, /data-tab="scene"/);
+  assert.match(html, /renderV5ScenePage\(room,players\)/);
+  assert.match(html, /Ortak Sahne Haritası/);
+  assert.match(html, /window\.GMSceneEngine\.generateScene/);
+  assert.match(html, /window\.GMSceneEngine\.renderToString/);
+  assert.match(html, /window\.GMSceneEngine\.addEntity/);
+  assert.match(html, /window\.GMSceneEngine\.moveEntity/);
+  assert.match(html, /window\.GMSceneEngine\.removeEntity/);
+});
+
+test("V5 Sahne persistence uses S-02 membership, GM key and optimistic revisions", () => {
+  assert.match(html, /s02_scene_read_v1/);
+  assert.match(html, /s02_scene_save_v1/);
+  assert.match(html, /p_gm_key:session\.gmKey/);
+  assert.match(html, /p_expected_revision:v5SceneState\.revision/);
+  assert.match(html, /p_request_id:v5SceneState\.requestId/);
+  assert.match(html, /status==='conflict'/);
+  assert.match(html, /Kaydedilmemiş sahne değişiklikleri var/);
+  assert.doesNotMatch(html, /SUPABASE_SERVICE_ROLE_KEY/);
+});
