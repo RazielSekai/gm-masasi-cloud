@@ -1,0 +1,62 @@
+name: Validate pinned Kanguen spell import
+
+on:
+  push:
+    branches:
+      - feature/v5-full-integration-20261226
+    paths:
+      - "SPELLS/tools/spell_batch_builder.py"
+      - "SPELLS/tools/test_spell_batch_builder.py"
+      - "SPELLS/tools/compose_batch_effects.py"
+      - "SPELLS/tools/test_compose_batch_effects.py"
+      - "SPELLS/inventory/catalogue-inventory-2014-kanguen-1.44.0.json"
+      - ".github/workflows/validate-spell-kanguen-import.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-kanguen-import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout V5 integration branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test helper unit suite
+        run: python SPELLS/tools/test_spell_batch_builder.py
+      - name: Download and verify pinned Kanguen snapshots
+        run: python SPELLS/tools/spell_batch_builder.py fetch-kanguen
+      - name: Audit all 460 Kanguen records against inventory
+        run: python SPELLS/tools/spell_batch_builder.py audit-kanguen
+      - name: Audit field hydration coverage across all 460 spells
+        run: python SPELLS/tools/spell_batch_builder.py audit-hydration
+      - name: Prepare a cross-source level-1 sample
+        run: python SPELLS/tools/spell_batch_builder.py prepare --level 1 --batch-id batch-900-level-1 --ids magic_missile snare --size 2
+      - name: Hydrate the cross-source sample from pinned Kanguen JSON
+        run: python SPELLS/tools/spell_batch_builder.py hydrate --input SPELLS/workpacks/drafts/batch-900-level-1.draft-batch.json --output SPELLS/workpacks/drafts/batch-900-level-1.kanguen-seeded.json
+      - name: Assert sample hydration stays review-gated
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("SPELLS/workpacks/drafts/batch-900-level-1.kanguen-seeded.json")
+          batch = json.loads(path.read_text(encoding="utf-8"))
+          assert batch["record_count"] == 2
+          assert {x["id"] for x in batch["spells"]} == {"magic_missile", "snare"}
+          for spell in batch["spells"]:
+              assert spell["status"] == "needs_review"
+              roles = [source["role"] for source in spell["sources"]]
+              assert roles == ["primary_rule", "translation_reference", "errata"]
+              assert spell["sources"][1]["verified"] is True
+              assert spell["sources"][1]["blob_sha"]
+              assert spell["sources"][0]["verified"] is False
+              assert spell["sources"][2]["verified"] is False
+              assert spell["effects"] == [] and spell["automation"] == []
+              status = next(n["values"] for n in spell["notes"] if n["kind"] == "field_status_map")
+              assert status["effects"] == "unknown"
+          print("Pinned Kanguen hydration sample: 2/2 PASS; primary/errata remain unverified.")
+          PY
