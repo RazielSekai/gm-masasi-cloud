@@ -724,6 +724,25 @@ function validateSceneBridge(value, narrative, actionResolution) {
   };
 }
 
+export function validateSceneBridgeContract(value, narrative, actionResolution) {
+  try {
+    validateSceneBridge(value, narrative, Array.isArray(actionResolution) ? actionResolution : []);
+    return null;
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "v4_scene_bridge_invalid";
+    const guidanceByCode = {
+      v4_scene_bridge_required: "scene_bridge zorunlu. Mevcut aşama, bu turda çözülen olay, bir sonraki somut adım, player_hook ve active_hook alanlarını gönder.",
+      v4_scene_bridge_player_hook_not_in_narrative: "scene_bridge.player_hook cümlesini anlatının sonuna aynen ekle; oyuncuya mevcut sahneden sonraki somut adımı veya kararı göstermeli.",
+      v4_scene_bridge_pending_marker_mismatch: "scene_bridge.pending_markers alanını action_resolution içindeki bütün boş olmayan marker değerleriyle birebir eşleştir. Zar varsa transition=await_roll olmalı.",
+      v4_scene_bridge_roll_transition_without_roll: "Bekleyen zar işareti yoksa transition=await_roll kullanma; await_player veya advance seç.",
+      v4_scene_bridge_advance_before_roll: "Bir zar/saldırı/inisiyatif sonucu bekleniyorsa advance veya await_player kullanma; await_roll seç ve karakterleri sonraki aşamaya taşıma.",
+      v4_scene_bridge_advance_without_next_stage: "advance seçtiğinde current_stage'den farklı, kanıtla açılmış sonraki aşamayı next_step alanında belirt.",
+      v4_scene_bridge_generic_player_hook: "player_hook genel Ne yaparsınız? sorusu olamaz; sahnedeki gerçek nesne, kişi, ipucu veya karar eşiğine bağlı somut bir cümle yaz.",
+    };
+    return { code, guidance: guidanceByCode[code] || "scene_bridge alanlarını şemaya göre düzelt ve anlatıya somut bir sonraki adım köprüsü ekle." };
+  }
+}
+
 function validateSubmission(args) {
   if (!isObject(args)) fail("v4_submission_not_object");
   const allowed = new Set(["narrative", "memory_patch", "ne", "checkpoint", "atlas_updates", "journal_updates", "inventory_ops", "currency_ops", "action_resolution", "scene_bridge"]);
