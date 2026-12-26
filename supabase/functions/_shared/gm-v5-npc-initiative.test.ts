@@ -170,10 +170,11 @@ Deno.test("GM approval creates a digest-bound A16.16 NPC profile without inventi
     draft,
   });
   if (built.status !== "ready") throw new Error(JSON.stringify(built));
+  const approvedScores = built.profile.statBlock.abilityScores as Record<string, unknown>;
   if (built.profile.approval.status !== "approved" ||
       built.profile.approval.approvedBy !== GM ||
       built.profile.approval.approvedDigest !== built.profile.contentDigest ||
-      built.profile.statBlock.abilityScores.dex !== 14) {
+      approvedScores.dex !== 14) {
     throw new Error("GM approval was not bound to the exact A16.16 profile digest");
   }
   const subject = await buildNpcInitiativeSubject(args(built.profile));
