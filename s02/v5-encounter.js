@@ -164,7 +164,7 @@
       <h3 class="section-title">V5 · Karşılaşma</h3>
       <p class="section-intro">Odayı V5 Encounter motorunda aç. Sunucu GM kimliğini, oda yetkisini ve 1–8 kişilik oyuncu listesini doğrular.</p>
       <div class="notice" data-v5-status role="status" aria-live="polite">
-        Oyuncular oda üyelerinden, NPC'ler yalnızca GM belleğinde sahnede/mevcut işaretli kayıtlardan sunucuda alınır. NPC inisiyatifi ayrıca GM kararı bekler.
+        Oyuncular oda üyelerinden alınır. NPC'ler yalnızca GM'nin doğruladığı aktif sahne NPC listesinden karşılaşmaya katılır; odadaki diğer NPC'ler otomatik eklenmez. NPC inisiyatifi ayrıca GM kararı bekler.
       </div>
       <div class="notice" data-v5-encounter hidden style="margin-top:10px">
         <strong data-v5-encounter-title></strong>
