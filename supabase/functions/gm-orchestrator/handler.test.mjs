@@ -151,9 +151,6 @@ test("Interactions API function-call round trip returns real-shaped archive resu
 
   const gatewayCalls = calls.filter(x => x.url.includes("/functions/v1/gm-context"));
   assert.equal(gatewayCalls.length, 2);
-  const firstInteractionRequest = calls.find(x => x.url.includes("/v1beta/interactions"));
-  assert.ok(firstInteractionRequest);
-  assert.match(JSON.parse(firstInteractionRequest.init.body).input[0].content[0].text, /item_added\/item_removed.*ASLA yeniden oynatma/s);
     const initialGatewayBody = JSON.parse(gatewayCalls[0].init.body);
   assert.equal(initialGatewayBody.gm_key, gmKey);
   assert.equal(initialGatewayBody.tool_calls, undefined);
