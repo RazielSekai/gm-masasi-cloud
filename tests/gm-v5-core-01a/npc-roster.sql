@@ -119,10 +119,14 @@ BEGIN
   IF v_event IS NULL OR v_outbox IS NULL THEN
     RAISE EXCEPTION 'V5_ACTIVE_SCENE_NPC_EVENT_OR_OUTBOX_MISSING';
   END IF;
-  IF v_event->'npc_actor_ids' IS DISTINCT FROM to_jsonb(v_npc_ids)
+  IF v_event->'npc_actor_ids' IS DISTINCT FROM jsonb_build_array('npc:goblin-scout','npc:bandit')
      OR v_event->>'source_memory_revision' <> '42'
-     OR v_outbox->'npc_actor_ids' IS DISTINCT FROM to_jsonb(v_npc_ids)
-     OR v_outbox->>'source_memory_revision' <> '42' THEN
+     OR v_outbox->'npc_actor_ids' IS DISTINCT FROM jsonb_build_array('npc:goblin-scout','npc:bandit')
+     OR v_outbox->>'source_memory_revision' <> '42'
+     OR v_event->>'source_npc_selection_updated_at'
+          IS DISTINCT FROM v_outbox->>'source_npc_selection_updated_at'
+     OR v_event->>'source_npc_selection_updated_at'
+          IS DISTINCT FROM v_result->'receipt'->>'source_npc_selection_updated_at' THEN
     RAISE EXCEPTION 'V5_ACTIVE_SCENE_NPC_EVENT_OUTBOX_MISMATCH: event=% outbox=%',v_event,v_outbox;
   END IF;
 
