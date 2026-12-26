@@ -225,7 +225,7 @@ test("Gemini GM starts a V5 encounter through the authenticated Runtime only aft
             type: "function_result",
             call_id: "call-v5-start-1",
             name: "start_v5_encounter",
-            result: [{ type: "text", text: "{\\"ok\\":true}" }],
+            result: [{ type: "text", text: "{\"ok\":true}" }],
           },
           {
             type: "model_output",
@@ -301,7 +301,7 @@ test("Gemini does not create a duplicate V5 encounter when Runtime reports one i
             type: "function_result",
             call_id: "call-v5-start-existing",
             name: "start_v5_encounter",
-            result: [{ type: "text", text: "{\\"ok\\":true}" }],
+            result: [{ type: "text", text: "{\"ok\":true}" }],
           },
           { type: "model_output", content: [{ type: "text", text: "Mevcut çatışma sürüyor." }] },
         ],
