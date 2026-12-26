@@ -693,7 +693,7 @@ export async function applyGmUpdateV4(args, options) {
       memory_revision: Number.isInteger(priorReceipt.memory_revision) ? priorReceipt.memory_revision : null,
       replayed: true,
       audit: { attempted: false, ok: true, code: "committed_receipt_replayed" },
-      shadow: { status: "applied", unverified_operations: 0 },
+      shadow: { status: "receipt_replay", unverified_operations: 0 },
     };
   }
 
