@@ -43,6 +43,9 @@ function setup({ interactionsReplies = [], gateway = fixtureGateway(), auth = re
       if (String(url).includes("/rpc/")) {
         const name = String(url).split("/rpc/")[1];
         const next = rpcReplies[name];
+        if (next === undefined && name === "dnd_get_gm_update_v4_receipt_status_v1") {
+          return response({ found: false });
+        }
         if (next === undefined && name === "dnd_get_gm_player_roster_v1") {
           return response({
             room_id: "10000000-0000-4000-8000-000000000001",
@@ -951,6 +954,10 @@ test("Gemini-created consequential NPC receives its private profile in the same 
 
   assert.equal(appliedMemory.revision, 9);
   assert.equal(applyPayload.p_update.base_revision, 8);
+  assert.equal(applyPayload.p_update.request_id, "12345678-1234-4234-8234-123456789abe");
+  const receiptLookup = calls.find(call => call.url.includes("/rpc/dnd_get_gm_update_v4_receipt_status_v1"));
+  assert.ok(receiptLookup);
+  assert.equal(JSON.parse(receiptLookup.init.body).p_request_id, applyPayload.p_update.request_id);
   assert.deepEqual(applyPayload.p_update.ne.active_scene_npc_ids, [
     "npc:arven",
     "npc:deneme-muhafiz",
