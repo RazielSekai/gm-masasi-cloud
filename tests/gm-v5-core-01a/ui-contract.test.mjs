@@ -13,8 +13,8 @@ test("Death Saves 2014 panel is embedded once in both V5 and canonical S-02 inte
   assert.match(html, /Ölüm kurtulmaları · 2014/);
   for (const marker of ["death2014_enroll", "death2014_gm_status", "death2014_gm_event",
     "death2014_turn_result", "s02_authorize", "s02_roll_v2"]) assert.ok(deathPanel.includes(marker), marker);
-  assert.match(deathPanel, /p_revision:current\\.revision/);
-  assert.match(deathPanel, /p_event:uuid\\(\\)/);
+  assert.ok(deathPanel.includes('p_revision: current.revision'));
+  assert.ok(deathPanel.includes('p_event: uuid()'));
 });
 
 test("Canonical A16.35.1 interface loads the V5 encounter control", () => {
