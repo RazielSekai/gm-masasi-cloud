@@ -521,10 +521,22 @@ Deno.test("Combat Owner joins the active encounter with authoritative S-02 initi
     gm_message_id:"1001",
     expected_count:2,
     received_count:2,
+    expected_member_ids:[
+      "a1000000-0000-4000-8000-000000000001",
+      "a1000000-0000-4000-8000-000000000002",
+    ],
     missing_member_ids:[],
     results:[
-      { member_id:"a1000000-0000-4000-8000-000000000001",initiative_total:17,natural:11,dex_modifier:6,marker_index:0 },
-      { member_id:"a1000000-0000-4000-8000-000000000002",initiative_total:14,natural:8,dex_modifier:6,marker_index:1 },
+      {
+        member_id:"a1000000-0000-4000-8000-000000000001",
+        initiative_total:10,natural:8,dex_modifier:2,dex_score:14,
+        receipt_id:"a2000000-0000-4000-8000-000000000001",marker_index:0,
+      },
+      {
+        member_id:"a1000000-0000-4000-8000-000000000002",
+        initiative_total:10,natural:8,dex_modifier:2,dex_score:14,
+        receipt_id:"a2000000-0000-4000-8000-000000000002",marker_index:1,
+      },
     ],
   };
   const owner = await makeOwnerHandler(pair.publicJwk,{
@@ -557,9 +569,11 @@ Deno.test("Combat Owner joins the active encounter with authoritative S-02 initi
   const body = await response.json();
   if(response.status!==200 || body.status!=="found" ||
      body.initiative_status?.status!=="ready" ||
-     body.initiative_status?.results?.[0]?.initiative_total!==17 ||
-     body.initiative_status?.results?.[1]?.initiative_total!==14) {
-    throw new Error("Combat Owner did not attach canonical S-02 receipts: "+JSON.stringify(body));
+     body.initiative_status?.resolution_status!=="gm_tie_break_required" ||
+     body.initiative_status?.tie_groups?.length!==1 ||
+     body.initiative_status?.order_preview?.[0]?.rank!==1 ||
+     body.initiative_status?.order_preview?.[1]?.rank!==1) {
+    throw new Error("Combat Owner did not preserve DEX tie for GM resolution: "+JSON.stringify(body));
   }
   const receiptCalls=owner.calls.filter(call=>call.name==="s02_initiative_receipts");
   if(receiptCalls.length!==1 || receiptCalls[0].args.p_room_id!==ROOM_ID) {
