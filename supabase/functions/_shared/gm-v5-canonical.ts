@@ -112,9 +112,10 @@ export function parseJsonStrict(source: string): unknown {
         } catch {
           fail("Invalid JSON string");
         }
-        if (typeof parsed !== "string") fail("Invalid JSON string");
-        assertValidUnicode(parsed, "JSON string");
-        return parsed;
+        if (typeof parsed !== "string") return fail("Invalid JSON string");
+        const parsedString = parsed as string;
+        assertValidUnicode(parsedString, "JSON string");
+        return parsedString;
       }
       if (char === "\\") {
         cursor += 1;
@@ -133,14 +134,15 @@ export function parseJsonStrict(source: string): unknown {
       if (char.charCodeAt(0) < 0x20) fail("Unescaped control character");
       cursor += 1;
     }
-    fail("Unterminated JSON string");
+    return fail("Unterminated JSON string");
   };
 
   const parseNumber = (): number => {
     const match = text.slice(cursor).match(/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/);
-    if (!match) fail("Invalid JSON number");
-    cursor += match[0].length;
-    const value = Number(match[0]);
+    if (!match) return fail("Invalid JSON number");
+    const token = (match as RegExpMatchArray)[0];
+    cursor += token.length;
+    const value = Number(token);
     if (!Number.isFinite(value)) fail("JSON number is outside the finite IEEE-754 range");
     return value;
   };
@@ -215,7 +217,7 @@ export function parseJsonStrict(source: string): unknown {
       cursor += 4;
       return null;
     }
-    fail("Expected a JSON value");
+    return fail("Expected a JSON value");
   };
 
   const parsed = parseValue();
@@ -225,7 +227,8 @@ export function parseJsonStrict(source: string): unknown {
 }
 
 export async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  const stableBytes = Uint8Array.from(bytes);
+  const digest = await crypto.subtle.digest("SHA-256", stableBytes as unknown as BufferSource);
   return Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");
 }
 
