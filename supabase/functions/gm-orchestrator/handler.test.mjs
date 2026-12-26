@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHandler, validateDndActionResolutionContract } from "./handler.ts";
+import { createHandler, validateDndActionResolutionContract, canonicalizeActionResolutionMarkers } from "./handler.ts";
 import { signRuntimeAttestation } from "../_shared/gm-v5-attestation.ts";
 import {
   NARRATIVE_BRIDGE_AUDIENCE,
@@ -1727,7 +1727,7 @@ test("a doubtful NPC's social bargain cannot be persisted without a verified Per
   const interactions = calls.filter(x => x.url.includes("/v1beta/interactions"));
   assert.equal(interactions.length, 4);
   const retryInput = JSON.stringify(JSON.parse(interactions[1].init.body).input);
-  assert.match(retryInput, /dnd_action_resolution_marker_mismatch/);
+  assert.match(retryInput, /v4_scene_bridge_player_hook_not_in_narrative/);
   assert.match(retryInput, /persuasion/i);
   const inventoryRetryInput = JSON.stringify(JSON.parse(interactions[2].init.body).input);
   assert.match(inventoryRetryInput, /dnd_pending_check_inventory_add_blocked/);
