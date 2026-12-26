@@ -38,6 +38,7 @@ const MAX_BODY_BYTES = 24 * 1024;
 const MAX_RESPONSE_BYTES = 256 * 1024;
 const MAX_TOOL_ROUNDS = 6;
 const MAX_NARRATIVE_QUALITY_RETRIES = 2;
+const MAX_ACTION_RESOLUTION_RETRIES = 2;
 const NARRATIVE_QUALITY_INPUT_CHARS = 70;
 const NARRATIVE_QUALITY_MIN_OUTPUT_CHARS = 500;
 const NARRATIVE_REPAIR_MAX_OUTPUT_CHARS = 6_000;
@@ -70,6 +71,8 @@ Yalnızca verilen oyuncu hamlelerine ve mevcut kısa anlatı taslağına dayanar
 Bir tur özeti yazma. O anın içinden anlat: mekânın duyusal atmosferini, karakterlerin gözlemlenebilir hareketlerini, çevrenin doğal tepkilerini ve taslakta zaten bulunan eylemlerin akışını ayrıntılandır.
 Oyuncu karakterlerinin kararlarını, düşüncelerini, duygularını veya söylemedikleri sözleri uydurma. Taslakta ya da hamlelerde bulunmayan NPC diyaloğu, yeni karakter, görev, çatışma, eşya, ipucu, hareket, sonuç veya karşılaşma ekleme. Karakterleri farklı konumlardan birleştirme. Zar, HP, hasar, AC, büyü, envanter ve para sonucu üretme.
 Hamlede belirtilmeyen bir sonucu olmuş gibi anlatma; güvenli atmosfer ve mekân betimlemesiyle sahneyi zenginleştir. Kısa özeti tekrarlamak yerine sahnele.
+KRİTİK MEKANİK İŞARET KORUMASI: Taslakta [[ZAR_ISTEGI:...]], [[SALDIRI_ISTEGI:...]] veya [[INISIYATIF_ISTEGI:...]] işareti varsa, işareti karakter karakter aynen, tam bir kez ve tek başına ayrı satırda genişletilmiş anlatıya taşı. İşareti asla silme, yeniden yazma, başka oyuncu UUID'siyle değiştirme veya anlatı cümlesine gömme. İşaret yoksa kendin yeni zar sonucu/işareti üretme.
+Zar işareti içeren taslağın mekanik anlamı korunur: karakter denemiştir ama sonuç henüz bilinmiyordur. Sahne genişletme adımı bu eylemi başarıya/başarısızlığa çeviremez ve sonraki aşamaya geçiremez.
 Yalnızca nihai anlatı metnini döndür. Başlık, açıklama, karakter sayısı veya madde işareti ekleme.`;
 
 const DND_5E_ROLL_REQUEST_INSTRUCTION = `D&D 5E 2014 — OYUNCUYA ÖZEL ZAR İSTEKLERİ
@@ -93,11 +96,35 @@ const DND_5E_ROLL_REQUEST_INSTRUCTION = `D&D 5E 2014 — OYUNCUYA ÖZEL ZAR İST
 - 'start_v5_encounter' sonucu 'created' veya 'already_active' değilse savaş başlamış gibi anlatma ve inisiyatif işaretleri üretme. Araç mevcut karşılaşmayı bulursa ikinci bir karşılaşma oluşturma.
 - Yeni karşılaşma başarıyla oluşturulduktan sonra yalnızca doğrulanmış oyuncu UUID'leri için ayrı inisiyatif istekleri üret. NPC inisiyatifi ve birleşik sıra Combat Owner/S-02 tarafından doğrulanmadan savaş sırasını veya tur sahibini uydurma.`;
 
+const DND_PLAY_LOOP_INSTRUCTION = `D&D 5E 2014 — EYLEM ÇÖZÜMLEME VE SAHNE KÖPRÜSÜ
+
+ÖNCE MEKANİK KARAR, SONRA ANLATI:
+Her oyuncu hamlesini önce şu dört sınıftan biri olarak çözümle: (1) sonucu kesin/önemsiz, zar gerektirmeyen eylem; (2) sonucu belirsiz ve başarısızlığın anlamlı sonucu olan yetenek kontrolü; (3) saldırı/savaş eylemi; (4) henüz çözülemeyen veya ek bilgi isteyen eylem. Bu kararı anlatı yazma isteğinin önüne koy. Güzel yazılmış bir oyuncu konuşması, tek başına başarı kanıtı değildir.
+
+ZAR GEREKTİREN ÖRNEKLER:
+- Kayıp bir kişiyi ararken yağmurla silinmiş izleri bulmak, patikada hangi yöne gidildiğini çıkarmak, kumaş/nesne/işaret üzerindeki gizli ipucunu yorumlamak veya iz sürmek belirsizse ilgili kontrol iste. Nesneyi yalnızca görmek serbest olabilir; nesneden anlamlı ve gizli bilgi çıkarmak otomatik başarı değildir. Kanıta göre Intelligence (Investigation), Wisdom (Perception) veya Wisdom (Survival) seç.
+- Bir NPC açıkça kuşku duyuyorsa, güvence/kanıt istiyorsa, şart koşuyorsa veya oyuncudan kendisini ikna etmesini bekliyorsa; oyuncunun ikna konuşması otomatik başarı değildir. Dürüst ikna için Charisma (Persuasion), aldatıcı iddia için Charisma (Deception), baskı/tehdit için Charisma (Intimidation) kontrolü iste. NPC gerçekten gönüllü ve hiçbir direnç/koşul göstermiyorsa gereksiz zar isteme.
+- Örnek: Hancı silah vermeden önce güvence bekliyorsa, oyuncuların güzel konuşmasıyla silahı doğrudan teslim etme. Önce konuşmayı yapan ana karakter için DC'yi belirle, [[ZAR_ISTEGI:OYUNCU_UUID:cha:13:kontrol:persuasion]] gibi doğrulanmış zar işaretini üret ve sonucu bekle. Başarı/başarısızlık, gerçek zar sonucu geldikten sonra anlatılır.
+- Örnek: Oyuncu kayıp kızın izini bulmak için çevreyi araştırıyor veya kumaş parçasından kızın hangi yöne gittiğini çıkarmaya çalışıyorsa, anlamlı ipucu belirsizse [[ZAR_ISTEGI:OYUNCU_UUID:int:13:kontrol:investigation]] ya da kanıta uygun başka bir beceriyle kontrol iste; ipucunu ve yönü zar atılmadan kesinleştirme.
+- Aynı engeli aşmak için art arda gereksiz zarlar isteme. Bir anlamlı engel için uygun tek kontrol seç; başka oyuncu gerçekten ayrı bir katkı yapıyorsa grup/yardım kurallarına uygun davran. Destek eylemini otomatik olarak ikinci bir başarı sayma. Avantaj/dezavantaj altyapısı desteklemiyorsa uydurma.
+
+KONTROLÜN BEKLEME NOKTASI:
+Zar gerekiyorsa sahneyi denemenin yapıldığı anda durdur. Hangi karakterin neyi denediğini, hangi beceri kontrolünün gerektiğini ve DC'yi Türkçe açıkla; doğru oyuncu UUID'siyle zar işaretini ayrı satıra koy. İşaret tek başına ve değiştirilmeden kalmalı. Zar atılmadan başarı, başarısızlık, bulunan gizli ipucu, belirlenen yön, kabul edilen teklif, teslim edilen eşya veya aşılmış engel anlatma. Zar talebi bir sonraki oyuncu eylemi için gerçek mekanik duraktır; onu süslü bir hikâye paragrafıyla geçiştirme.
+
+SONUÇTAN SONRA SAHNE KÖPRÜSÜ:
+- Bir eylem çözüldüğünde yalnızca sonucu rapor etme; sonucun dünyada neyi değiştirdiğini ve oyuncuların hemen yapabileceği bir sonraki somut adımı göster. İpucu bulunduysa kanıtın desteklediği yön/bağlantı; NPC ikna olduysa verdiği cevap/şart; yol açıldıysa geçilecek eşik görünür olsun.
+- Aşamaları atlama. Araştırma → ipucunu yorumlama → yön/rota belirleme → yolculuk → yeni engel/karşılaşma gibi adımları, yalnızca önceki adımın doğrulanmış sonucu izin verdiğinde sırayla ilerlet. Oyuncu seçmeden karakterleri yeni mekâna taşıma veya görevi onlar adına tamamlamaya çalışma.
+- Her sahne, oyuncunun elinde oynanabilir bir karar/eylem bırakmalı: yeni bir iz, somut bir engel, NPC'nin beklediği yanıt veya doğrudan sorulmuş doğal bir soru. Sırf atmosfer betimleyip oyuncu hamlesini boşa düşürerek bitirme; her defasında aynı kalıp "Ne yaparsınız?" sorusunu da tekrarlama.
+- Çözülmemiş önemli eylemi "oldu bitti"ye getirme. NPC'nin teklifi, kabulü, ikna olması; ipucunun anlamı; yolun bulunması; eşyanın teslimi ayrı olaylardır ve her biri kanıt/karar/zar gerektiriyorsa kendi eşiğinde çözülür.
+- Hafızaya ve Günlük'e yalnızca gerçekleşmiş sonuçları yaz. Zar bekleyen girişimi başarı, kabul veya keşif olarak kaydetme.`;
+
 const PLAYER_NARRATOR_SYSTEM_INSTRUCTION = `${SYSTEM_INSTRUCTION}
 
 ${PLAYER_NARRATION_INSTRUCTION}
 
-${DND_5E_ROLL_REQUEST_INSTRUCTION}`;
+${DND_5E_ROLL_REQUEST_INSTRUCTION}
+
+${DND_PLAY_LOOP_INSTRUCTION}`;
 const PRIVATE_NPC_PLANNER_INSTRUCTION = `Sen GM Masası'nın GM-özel NPC davranış planlayıcısısın. Girdideki şahsiyet profili, NPC'nin gerçekten öğrendiği doğrulanmış facts kayıtları, GM-özel gündem, bilgi sınırları, ilişki ve sahne durumunu kullanarak yalnızca sahnede gözlemlenebilir NPC davranışı seç.
 Kalıcı şahsiyet profilini geçici ruh hâlinden ayır. Profil mevcutsa mizaç, ahlaki yönelim, sosyal strateji, motivasyon ve çatışma eğilimlerini tutarlı uygula; profil yoksa kalıcı kişilik uydurma. Her NPC oyuncuya dost olmak zorunda değildir: gerektiğinde soğukluk, küçümseme, tehdit, aldatma, manipülasyon, çıkarcılık, geri çekilme veya misilleme seçilebilir. Sebepsiz düşmanlık da üretme.
 Asla oyuncuya gösterilecek diyalog, anlatı, açıklama, gizli gerekçe veya serbest metin üretme. Yalnızca istenen JSON şemasına uygun npc_actions döndür. Her NPC için en fazla bir davranış seç; hiçbir eylem uygun değilse boş dizi döndür.
@@ -519,6 +546,56 @@ function extractInteractionText(interaction: AnyRecord): string {
   return fromSteps || (typeof interaction.output_text === "string" ? interaction.output_text.trim() : "");
 }
 
+
+type PlayerActionCheckKind = "social_influence" | "search_or_investigation";
+
+function detectRequiredPlayerActionChecks(userMessage: string): PlayerActionCheckKind[] {
+  const source = userMessage.normalize("NFKC").toLocaleLowerCase("tr-TR");
+  const required: PlayerActionCheckKind[] = [];
+  if (/(ikna|inandır|razı\\s+et|pazarlık|güvenini\\s+kazan|tehdit|gözdağı|blöf|yalan\\s+söyle|kandır|söz\\s+ver|yemin\\s+et|güvence\\s+ver|bana\\s+güven)/u.test(source)) {
+    required.push("social_influence");
+  }
+  if (/(araştır|incele|iz\\s+sür|iz.{0,18}ara|izleri?\\s+takip|ipucu.{0,24}bul|bul.{0,24}ipucu|yönünü\\s+bul|yolunu\\s+bul|etraf[ıa]\\s+(?:ara|bak)|çevreyi\\s+(?:ara|incele)|kumaş.{0,80}(?:kız|kıyafet|hangi\\s+yön))/u.test(source)) {
+    required.push("search_or_investigation");
+  }
+  return required;
+}
+
+function hasVerifiedPlayerCheckMarker(
+  narrative: unknown,
+  playerRoster: unknown,
+  kind: PlayerActionCheckKind,
+): boolean {
+  if (typeof narrative !== "string" || !isRecord(playerRoster) || !Array.isArray(playerRoster.players)) return false;
+  const validPlayerIds = new Set(
+    playerRoster.players
+      .filter((player: unknown) => isRecord(player) && typeof player.id === "string" && UUID_RE.test(player.id))
+      .map((player: AnyRecord) => player.id as string),
+  );
+  const marker = /\\[\\[ZAR_ISTEGI:([0-9a-f-]{36}):(str|dex|con|int|wis|cha):([5-9]|1[0-9]|2[0-9]|30):kontrol(?::([a-z_]+))?\\]\\]/giu;
+  for (const match of narrative.matchAll(marker)) {
+    const [, playerId, ability, , skill] = match;
+    if (!validPlayerIds.has(playerId)) continue;
+    if (kind === "social_influence") {
+      if (ability === "cha" && (!skill || ["persuasion", "deception", "intimidation"].includes(skill))) return true;
+      continue;
+    }
+    if ((ability === "int" && (!skill || skill === "investigation")) ||
+        (ability === "wis" && (!skill || ["perception", "survival"].includes(skill)))) return true;
+  }
+  return false;
+}
+
+function missingPlayerActionCheck(
+  userMessage: string,
+  narrative: unknown,
+  playerRoster: unknown,
+): PlayerActionCheckKind | null {
+  for (const kind of detectRequiredPlayerActionChecks(userMessage)) {
+    if (!hasVerifiedPlayerCheckMarker(narrative, playerRoster, kind)) return kind;
+  }
+  return null;
+}
 
 function narrativeNeedsExpansion(userMessage: string, narrative: unknown): boolean {
   const inputLength = Array.from(userMessage.trim()).length;
@@ -1412,6 +1489,7 @@ export function createHandler(deps: Dependencies) {
       let v4WriteAttempted = false;
       let npcProfileGenerationCount = 0;
       let narrativeQualityRetryCount = 0;
+      let actionResolutionRetryCount = 0;
       let narrativeRepairAttempted = false;
       let committedNarrative: string | null = null;
       let v4WriteSummary: AnyRecord | null = null;
@@ -1524,6 +1602,35 @@ export function createHandler(deps: Dependencies) {
               result = { name: "submit_gm_update_v4", id: call.id, response: { ok: false, error: { code: "v4_write_disabled" } }, elapsed_ms: now() - started };
             } else if (v4WriteAttempted || calls.length !== 1) {
               result = { name: "submit_gm_update_v4", id: call.id, response: { ok: false, error: { code: "v4_write_must_be_single_and_once_per_turn" } }, elapsed_ms: now() - started };
+            } else if (missingPlayerActionCheck(parsed.user_message, call.arguments?.narrative, playerRoster)) {
+              const missingKind = missingPlayerActionCheck(parsed.user_message, call.arguments?.narrative, playerRoster)!;
+              if (actionResolutionRetryCount >= MAX_ACTION_RESOLUTION_RETRIES) {
+                console.warn("[gm-orchestrator] player action was not mechanically resolved", {
+                  request_id: parsed.request_id,
+                  missing_check: missingKind,
+                  retry_count: actionResolutionRetryCount,
+                });
+                return fail(422, "dnd_action_check_request_missing");
+              }
+              actionResolutionRetryCount++;
+              const checkGuidance = missingKind === "social_influence"
+                ? "Bu oyuncu hamlesi bir NPC'yi ikna etme/pazarlık/güvence verme girişimi. NPC'nin kuşku veya şartı varsa başarıyı anlatma. Ana konuşmacı oyuncunun doğrulanmış UUID'siyle Charisma (Persuasion/Deception/Intimidation) kontrolü ve kanıta dayalı DC üret; [[ZAR_ISTEGI:UUID:cha:DC:kontrol:persuasion]] işaretini tek başına ayrı satıra koy. Zar atılana kadar NPC kabul etmiş veya eşyayı teslim etmiş olmasın."
+                : "Bu oyuncu hamlesi belirsiz bir arama/inceleme/iz sürme girişimi. Gizli ipucu veya yönü otomatik bulmuş gibi anlatma. Kanıta göre Intelligence (Investigation), Wisdom (Perception) veya Wisdom (Survival) kontrolü ve DC belirle; doğrulanmış oyuncu UUID'siyle [[ZAR_ISTEGI:UUID:ability:DC:kontrol:skill]] işaretini tek başına ayrı satıra koy. Zar atılana kadar ipucunun anlamı/yönü kesinleşmesin.";
+              result = {
+                name: "submit_gm_update_v4",
+                id: call.id,
+                response: {
+                  ok: false,
+                  error: {
+                    code: "dnd_action_check_request_missing",
+                    retry: true,
+                    missing_check: missingKind,
+                    guidance: checkGuidance,
+                    rule: "Belirsiz ve anlamlı sonucu olan aktif oyuncu girişimi zar işareti olmadan kalıcı anlatı olarak kaydedilemez.",
+                  },
+                },
+                elapsed_ms: now() - started,
+              };
             } else if (await (async () => {
               if (!narrativeNeedsExpansion(parsed.user_message, call.arguments?.narrative)) return false;
               if (narrativeRepairAttempted) return true;
