@@ -99,7 +99,7 @@ BEGIN
   IF jsonb_array_length(v_result->'receipt'->'roster'->'players') <> 2
      OR jsonb_array_length(v_result->'receipt'->'roster'->'npcs') <> 1
      OR v_result->'receipt'->'roster'->'npcs'->0->>'actor_id' <> 'npc:deneme-tuccari'
-     OR v_result->'receipt'->'source_memory_revision' IS DISTINCT FROM (
+     OR v_result->'receipt'->>'source_memory_revision' IS DISTINCT FROM (
           SELECT gm_memory->>'revision' FROM public.dnd_rooms WHERE id=v_room_id
         ) THEN
     RAISE EXCEPTION 'V5_ENCOUNTER_ROSTER_SNAPSHOT_INVALID: %',v_result->'receipt';
