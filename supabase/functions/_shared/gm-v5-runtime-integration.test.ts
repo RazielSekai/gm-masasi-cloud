@@ -376,8 +376,8 @@ Deno.test("GM Game Runtime returns a signed read-only active encounter projectio
         players: [{ id: "a1000000-0000-4000-8000-000000000001", display_name: "Raziel" }],
       });
     }
-    if (url.endsWith("/rest/v1/rpc/gm_v5_ensure_room_scope_v1")) {
-      return json({ room_id: ROOM_ID, world_id: WORLD_ID, campaign_id: CAMPAIGN_ID });
+    if (url.endsWith("/rest/v1/rpc/gm_v5_get_room_scope_v1")) {
+      return json({ status:"found",room_id:ROOM_ID,world_id:WORLD_ID,campaign_id:CAMPAIGN_ID });
     }
     if (url.endsWith("/rest/v1/rpc/gm_v5_get_runtime_verification_key_v1")) {
       return json({
