@@ -500,7 +500,7 @@ function normalizeNe(raw, turnNo, activeHooks) {
     if (telemetry[key] !== undefined && (!Number.isInteger(telemetry[key]) || telemetry[key] < min || telemetry[key] > max)) fail(`v4_ne_${key}_invalid`);
   }
   const state = raw.state_updates;
-  if (!isObject(state) || !Array.isArray(state.relationship_deltas) || state.relationship_deltas.length > 4 || !Array.isArray(state.npc_knowledge_updates) || state.npc_knowledge_updates.length > 12) fail("v4_ne_state_updates_invalid");
+  if (!isObject(state) || !Array.isArray(state.relationship_deltas) || state.relationship_deltas.length > 4 || !Array.isArray(state.npc_knowledge_updates) || state.npc_knowledge_updates.length > 2) fail("v4_ne_state_updates_invalid");
   return clone(raw);
 }
 
