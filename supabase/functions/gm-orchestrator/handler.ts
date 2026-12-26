@@ -75,6 +75,15 @@ KRİTİK MEKANİK VE SAHNE KÖPRÜSÜ KORUMASI: Taslakta [[ZAR_ISTEGI:...]], [[S
 Zar işareti içeren taslağın mekanik anlamı korunur: karakter denemiştir ama sonuç henüz bilinmiyordur. Sahne genişletme adımı bu eylemi başarıya/başarısızlığa çeviremez ve sonraki aşamaya geçiremez.
 Yalnızca nihai anlatı metnini döndür. Başlık, açıklama, karakter sayısı veya madde işareti ekleme.`;
 
+const NARRATIVE_MISSING_OUTPUT_INSTRUCTION = `GM MASASI — EKSİK ANLATI ALANINI GÜVENLİ ŞEKİLDE ÜRET
+Yalnızca verilen doğrulanmış oyuncu hamlesi, mevcut GM bağlamı, action_resolution ve scene_bridge verileriyle Türkçe bir sahne anlatısı yaz.
+Yeni NPC, görev, eşya, ipucu, olay, karar, yolculuk, çatışma veya sonuç uydurma. Oyuncu karakterlerinin düşüncelerini, duygularını veya söylemedikleri sözleri yazma. Ayrı konumlardaki karakterleri bir araya getirme.
+action_resolution içinde pending_mechanical_result=true olan eylemler henüz çözülmemiştir: başarı/başarısızlık, bulunan ipucu, kabul edilen teklif, teslim edilen eşya veya aşılmış engel anlatma. Zar sonucu bekleniyorsa sahneyi denemenin yapıldığı anda durdur. Zar, saldırı, hasar, HP, AC, büyü, envanter veya para sonucu üretme.
+scene_bridge.transition=await_roll ise sonraki aşamaya geçme; await_player ise mevcut sahnede oyuncunun kararını bekle; advance ise yalnızca scene_bridge.resolved_beat ile doğrulanan aşama geçişini anlat.
+Oyuncunun o anda yaşadığı sahneyi anlat; rapor veya tur özeti yazma. Oyuncu hamlesi 70 veya daha fazla karakterse 550–900 Türkçe karakter hedefle; daha kısa hamlede sahne ihtiyacı kadar yaz.
+scene_bridge.player_hook metnini anlatının gövdesinde tekrar etme; sunucu bu cümleyi anlatının sonuna aynen ekleyecek. [[ZAR_ISTEGI:...]], [[SALDIRI_ISTEGI:...]] veya [[INISIYATIF_ISTEGI:...]] işaretlerini kendin yazma; sunucu doğrulanmış işaretleri ekleyecek.
+Yalnızca nihai Türkçe sahne metnini döndür. Başlık, açıklama, JSON veya madde işareti ekleme.`;
+
 const DND_5E_ROLL_REQUEST_INSTRUCTION = `D&D 5E 2014 — OYUNCUYA ÖZEL ZAR İSTEKLERİ
 
 - Yalnızca bir eylemin sonucu gerçekten belirsizse ve başarısızlığın anlamlı sonucu varsa zar iste. Otomatik/önemsiz eylemlerde zar isteme. Oyuncunun niyetini zar atmadan başarılı olmuş gibi sonuçlandırma.
@@ -609,8 +618,11 @@ export function validateDndActionResolutionContract(
     return failCheck("dnd_action_resolution_required",
       "action_resolution zorunludur. Bu turdaki her oyuncu eylemi için ayrı kayıt yaz: zar gerekmeyen sıradan eylemde result_kind=no_roll; belirsiz ve anlamlı sonucu olan denemede uygun yetenek/beceri kontrolü, kurtarma, silah saldırısı veya inisiyatif seç. Her kaydı oyuncunun doğrulanmış UUID'sine bağla.");
   }
-  if (typeof narrative !== "string" || !isRecord(playerRoster) || !Array.isArray(playerRoster.players)) {
-    return failCheck("dnd_action_resolution_context_invalid", "Oyuncu listesi veya anlatı doğrulanamadı; zar işareti üretme ve turu kaydetme.");
+  if (!isRecord(playerRoster) || !Array.isArray(playerRoster.players)) {
+    return failCheck("dnd_action_resolution_context_invalid", "Sunucunun doğruladığı oyuncu listesi eksik; zar işareti üretme ve turu kaydetme.");
+  }
+  if (typeof narrative !== "string" || !narrative.trim()) {
+    return failCheck("dnd_action_resolution_narrative_invalid", "submit_gm_update_v4 çağrısındaki narrative alanı zorunlu bir düz metin olmalı. Anlatıyı JSON nesnesi/alt alan olarak değil, üst düzey narrative metin alanı olarak ekle; sahne köprüsünü ve doğrulanmış zar işaretlerini koru.");
   }
   const validPlayerIds = new Set(
     playerRoster.players
@@ -1776,7 +1788,97 @@ export function createHandler(deps: Dependencies) {
               result = { name: "submit_gm_update_v4", id: call.id, response: { ok: false, error: { code: "v4_write_disabled" } }, elapsed_ms: now() - started };
             } else if (v4WriteAttempted || calls.length !== 1) {
               result = { name: "submit_gm_update_v4", id: call.id, response: { ok: false, error: { code: "v4_write_must_be_single_and_once_per_turn" } }, elapsed_ms: now() - started };
-            } else if (validateDndActionResolutionContract(call.arguments?.action_resolution, call.arguments?.narrative, playerRoster)) {
+            } else if (await (async () => {
+              const submission = isRecord(call.arguments) ? call.arguments : null;
+              const bridge = submission && isRecord(submission.scene_bridge) ? submission.scene_bridge : null;
+              const playerHook = bridge && typeof bridge.player_hook === "string" ? bridge.player_hook.trim() : "";
+              if (submission &&
+                  (typeof submission.narrative !== "string" || !submission.narrative.trim()) &&
+                  Array.isArray(submission.action_resolution) && playerHook) {
+                const markerLines = submission.action_resolution
+                  .filter((entry: unknown) => isRecord(entry) && typeof entry.marker === "string" && entry.marker.trim())
+                  .map((entry: AnyRecord) => entry.marker.trim());
+                const markerSeed = [...markerLines, playerHook].join("\\n");
+                const narrativeInSameTurn = modelSteps
+                  .filter((step: AnyRecord) => step.type === "model_output" && Array.isArray(step.content))
+                  .flatMap((step: AnyRecord) => step.content)
+                  .filter((part: AnyRecord) => part?.type === "text" && typeof part.text === "string")
+                  .map((part: AnyRecord) => part.text)
+                  .join("\\n")
+                  .trim();
+                let recoveredDraft = narrativeInSameTurn;
+                if (!recoveredDraft) {
+                  const narrativeActions = submission.action_resolution.map((entry: AnyRecord) => ({
+                    action_summary: entry?.action_summary,
+                    result_kind: entry?.result_kind,
+                    ability: entry?.ability,
+                    skill: entry?.skill,
+                    dc: entry?.dc,
+                    pending_mechanical_result: typeof entry?.marker === "string" && Boolean(entry.marker.trim()),
+                  }));
+                  const recoveryPrompt = [
+                    "AYNI TURUN DOĞRULANMIŞ OYUNCU HAMLESİ VE GM BAĞLAMI:",
+                    firstPrompt,
+                    "",
+                    "YAPILANDIRILMIŞ EYLEM ÇÖZÜMLERİ:",
+                    JSON.stringify(narrativeActions),
+                    "",
+                    "ZORUNLU SAHNE KÖPRÜSÜ:",
+                    JSON.stringify({
+                      current_stage: bridge?.current_stage,
+                      resolved_beat: bridge?.resolved_beat,
+                      transition: bridge?.transition,
+                      next_step: bridge?.next_step,
+                      player_hook: playerHook,
+                    }),
+                    "",
+                    "GÖREV: Yalnızca eksik narrative alanını dolduracak nihai Türkçe sahne metnini yaz. Eylem sonuçları, oyuncu hamlesi ve mevcut sahne dışına çıkma."
+                  ].join("\\n");
+                  const recoveryInteraction = await callInteraction(model, geminiKey, [{
+                    type: "user_input",
+                    content: [{ type: "text", text: recoveryPrompt }],
+                  }], {
+                    systemInstruction: NARRATIVE_MISSING_OUTPUT_INSTRUCTION,
+                    tools: null,
+                    generationConfig: { temperature: 0.45, max_output_tokens: 1_200 },
+                  });
+                  const recoveryUsage = isRecord(recoveryInteraction.usage) ? recoveryInteraction.usage : {};
+                  const recoveryInput = Number.isSafeInteger(recoveryUsage.total_input_tokens)
+                    ? recoveryUsage.total_input_tokens
+                    : Number.isSafeInteger(recoveryUsage.input_tokens) ? recoveryUsage.input_tokens : 0;
+                  const recoveryOutput = Number.isSafeInteger(recoveryUsage.total_output_tokens)
+                    ? recoveryUsage.total_output_tokens
+                    : Number.isSafeInteger(recoveryUsage.output_tokens) ? recoveryUsage.output_tokens : 0;
+                  const recoveryThought = Number.isSafeInteger(recoveryUsage.total_thought_tokens)
+                    ? recoveryUsage.total_thought_tokens
+                    : Number.isSafeInteger(recoveryUsage.thought_tokens) ? recoveryUsage.thought_tokens : 0;
+                  inputTokens += recoveryInput;
+                  outputTokens += recoveryOutput;
+                  thoughtTokens += recoveryThought;
+                  if (Number.isSafeInteger(recoveryUsage.total_tokens)) reportedTotalTokens += recoveryUsage.total_tokens;
+                  recoveredDraft = extractInteractionText(recoveryInteraction);
+                }
+                if (recoveredDraft && Array.from(recoveredDraft.trim()).length <= NARRATIVE_REPAIR_MAX_OUTPUT_CHARS) {
+                  submission.narrative = preserveMechanicMarkers(markerSeed, recoveredDraft, playerHook);
+                  console.info("[gm-orchestrator] recovered an omitted narrative field before validation", {
+                    request_id: parsed.request_id,
+                    source: narrativeInSameTurn ? "same_interaction_model_output" : "dedicated_narrative_recovery",
+                    narrative_characters: Array.from(submission.narrative).length,
+                    preserved_markers: markerLines.length,
+                  });
+                } else {
+                  console.warn("[gm-orchestrator] narrative recovery produced no usable text", {
+                    request_id: parsed.request_id,
+                    source: narrativeInSameTurn ? "same_interaction_model_output" : "dedicated_narrative_recovery",
+                  });
+                }
+              }
+              return Boolean(validateDndActionResolutionContract(
+                submission?.action_resolution,
+                submission?.narrative,
+                playerRoster,
+              ));
+            })()) {
               const actionIssue = validateDndActionResolutionContract(call.arguments?.action_resolution, call.arguments?.narrative, playerRoster)!;
               if (actionResolutionRetryCount >= MAX_ACTION_RESOLUTION_RETRIES) {
                 console.warn("[gm-orchestrator] D&D action resolution contract was not satisfied", {
