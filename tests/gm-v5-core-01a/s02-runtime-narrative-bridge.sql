@@ -16,11 +16,17 @@ DECLARE
   v_membership_rejected boolean := false;
   v_server_call_rejected boolean := false;
   v_allowed boolean;
+  v_missing text[];
 BEGIN
-  IF to_regprocedure('public.s02_get_runtime_membership_v1(text)') IS NULL
-     OR to_regprocedure('public.s02_get_runtime_room_context_v1(text,uuid)') IS NULL
-     OR to_regprocedure('public.dnd_get_gm_update_v4_receipt_status_v1(text,text,uuid)') IS NULL THEN
-    RAISE EXCEPTION 'S02_V5_NARRATIVE_BRIDGE_RPC_MISSING';
+  SELECT array_agg(signature) INTO v_missing
+    FROM (VALUES
+      ('public.s02_get_runtime_membership_v1(text)'),
+      ('public.s02_get_runtime_room_context_v1(text,uuid)'),
+      ('public.dnd_get_gm_update_v4_receipt_status_v1(text,text,uuid)')
+    ) AS expected(signature)
+   WHERE to_regprocedure(expected.signature) IS NULL;
+  IF coalesce(cardinality(v_missing),0)>0 THEN
+    RAISE EXCEPTION 'S02_V5_NARRATIVE_BRIDGE_RPC_MISSING: %',array_to_string(v_missing,', ');
   END IF;
 
   INSERT INTO auth.users(id)
