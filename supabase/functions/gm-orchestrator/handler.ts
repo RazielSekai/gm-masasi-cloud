@@ -113,7 +113,7 @@ Her oyuncu hamlesini önce şu dört sınıftan biri olarak çözümle: (1) sonu
 HER OYUNCU EYLEMİNİ action_resolution İLE KAYDA GEÇİR:
 submit_gm_update_v4 içinde zorunlu action_resolution dizisine mevcut turdaki her oyuncu eylemi için ayrı kayıt koy. Kayıtta player_id, action_summary, result_kind, check_mode, marker ve rationale bulunmalı.
 - Sonucu otomatik ve güvenli olan sıradan eylem: result_kind=no_roll, marker boş metin; neden zar gerekmediğini rationale içinde belirt.
-- Belirsiz ve başarısızlığın anlamlı bedeli olan deneme: result_kind=ability_check; doğru ability, gerekirse skill, kanıta dayalı dc ve aynı oyuncuya ait tam zar marker'ı yaz.
+- Belirsiz ve başarısızlığın anlamlı bedeli olan deneme: result_kind=ability_check; doğru ability, gerekirse skill ve kanıta dayalı dc yaz. marker alanını boş bırakabilirsin; sunucu kanonik işareti player_id/ability/dc/skill alanlarından oluşturup narrative sonuna ekler.
 - Etki bir kurtarma atışı gerektiriyorsa result_kind=saving_throw; altı yetenekten doğru olanı, DC'yi ve kurtarma marker'ını yaz. Kurtarmayı beceri kontrolü gibi sınıflandırma.
 - S-02 ile çözülen kuşanılmış silah saldırısı: result_kind=weapon_attack; doğrulanmış hedef ve silah instanceId ile saldırı marker'ı yaz.
 - Gerçek çatışma başladıysa ve sıra belirlenmesi gerekiyorsa result_kind=initiative; farkında olan her oyuncu için ayrı inisiyatif marker'ı yaz.
@@ -724,9 +724,14 @@ export function validateDndActionResolutionContract(
     }
 
     if (kind !== "no_roll") {
-      if (raw.marker !== expectedMarker || !markerIsStandaloneExactlyOnce(narrative, expectedMarker)) {
+      const suppliedMarker = typeof raw.marker === "string" ? raw.marker.trim() : "";
+      if (suppliedMarker && suppliedMarker !== expectedMarker) {
         return failCheck("dnd_action_resolution_marker_mismatch",
-          "action_resolution seçimiyle anlatıdaki zar işareti birebir uyuşmuyor. Beklenen tam işaret tek başına ayrı satırda bir kez bulunmalı: " + expectedMarker);
+          "action_resolution.marker boş bırakılmalı veya sunucunun beklediği kanonik işaretle eşleşmeli. Beklenen: " + expectedMarker);
+      }
+      if (!markerIsStandaloneExactlyOnce(narrative, expectedMarker)) {
+        return failCheck("dnd_action_resolution_marker_mismatch",
+          "Kanonik zar işareti sunucunun oluşturduğu biçimde anlatıda tek başına bir kez bulunmalı: " + expectedMarker);
       }
       declaredMarkers.push(expectedMarker);
     }
@@ -750,6 +755,38 @@ export function validateDndActionResolutionContract(
       "Anlatıdaki her zar/saldırı/inisiyatif işareti action_resolution içinde aynı oyuncu ve aynı türle tam bir kez tanımlanmalı; gereksiz veya sahipsiz işaret bırakma.");
   }
   return null;
+}
+
+function canonicalizeActionResolutionMarkers(
+  narrative: unknown,
+  actionResolution: unknown,
+): { narrative: string; action_resolution: AnyRecord[] } | null {
+  if (typeof narrative !== "string" || !Array.isArray(actionResolution)) return null;
+  const markerPattern = /\[\[(?:ZAR_ISTEGI|SALDIRI_ISTEGI|INISIYATIF_ISTEGI):[^\]\r\n]+\]\]/gu;
+  // If Gemini already included any mechanical marker, keep it untouched and
+  // let the strict validator compare it with the structured action record.
+  if ((narrative.match(markerPattern) ?? []).length > 0) return null;
+  const rows = actionResolution.map((entry) => {
+    if (!isRecord(entry)) return entry;
+    const row: AnyRecord = { ...entry };
+    const playerId = typeof row.player_id === "string" ? row.player_id.toLowerCase() : "";
+    if (row.result_kind === "ability_check" && typeof row.ability === "string" && Number.isInteger(row.dc)) {
+      row.marker = "[[ZAR_ISTEGI:" + playerId + ":" + row.ability + ":" + row.dc + ":kontrol" +
+        (typeof row.skill === "string" ? ":" + row.skill : "") + "]]";
+    } else if (row.result_kind === "saving_throw" && typeof row.ability === "string" && Number.isInteger(row.dc)) {
+      row.marker = "[[ZAR_ISTEGI:" + playerId + ":" + row.ability + ":" + row.dc + ":kurtarma]]";
+    } else if (row.result_kind === "initiative") {
+      row.marker = "[[INISIYATIF_ISTEGI:" + playerId + "]]";
+    } else if (row.result_kind === "weapon_attack" && typeof row.target_actor_id === "string" && typeof row.weapon_instance_id === "string") {
+      row.marker = "[[SALDIRI_ISTEGI:" + playerId + ":" + row.target_actor_id + ":" + row.weapon_instance_id + ":" + (row.advantage ?? "normal") + "]]";
+    }
+    return row;
+  });
+  const markers = rows.map(row => isRecord(row) && typeof row.marker === "string" && row.marker ? row.marker : "").filter(Boolean);
+  return {
+    narrative: narrative.trimEnd() + (markers.length ? "\n\n" + markers.join("\n\n") : ""),
+    action_resolution: rows as AnyRecord[],
+  };
 }
 
 function preserveMechanicMarkers(
@@ -1916,6 +1953,20 @@ export function createHandler(deps: Dependencies) {
                   console.warn("[gm-orchestrator] narrative recovery produced no usable text", {
                     request_id: parsed.request_id,
                     source: narrativeInSameTurn ? "same_interaction_model_output" : "dedicated_narrative_recovery",
+                  });
+                }
+              }
+              if (submission &&
+                  typeof submission.narrative === "string" &&
+                  Array.isArray(submission.action_resolution) &&
+                  submission.action_resolution.some((entry: unknown) => isRecord(entry) && entry.result_kind !== "no_roll")) {
+                const normalized = canonicalizeActionResolutionMarkers(submission.narrative, submission.action_resolution);
+                if (normalized) {
+                  submission.narrative = normalized.narrative;
+                  submission.action_resolution = normalized.action_resolution;
+                  console.info("[gm-orchestrator] canonicalized roll markers from structured action records", {
+                    request_id: parsed.request_id,
+                    marker_count: normalized.action_resolution.filter(row => row.marker).length,
                   });
                 }
               }
