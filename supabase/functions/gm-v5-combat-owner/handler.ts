@@ -237,6 +237,32 @@ function buildInitiativePreview(
   const players = rosterSnapshot && Array.isArray(rosterSnapshot.players)
     ? rosterSnapshot.players.filter(isRecord)
     : [];
+  const npcs = rosterSnapshot && Array.isArray(rosterSnapshot.npcs)
+    ? rosterSnapshot.npcs.filter(isRecord)
+    : [];
+  const npcActorIds = npcs.map((npc) => typeof npc.actor_id === "string" ? npc.actor_id : "");
+  if (npcActorIds.some((id) => !/^npc:[a-z0-9]+(-[a-z0-9]+)*$/.test(id)) ||
+      new Set(npcActorIds).size !== npcActorIds.length || npcActorIds.length > 8) {
+    return {
+      ...initiative,
+      status:"rejected",
+      error_code:"ENCOUNTER_NPC_ROSTER_INVALID",
+      resolution_status:"blocked",
+    };
+  }
+  const npcNames = npcs.map((npc) => ({
+    actor_id:String(npc.actor_id),
+    display_name:String(npc.display_name || npc.name || npc.actor_id || "NPC"),
+  }));
+  const npcInitiativeStatus = npcNames.length
+    ? {
+        status:"awaiting_gm_initiative",
+        expected_count:npcNames.length,
+        received_count:0,
+        pending_actor_ids:npcNames.map((npc) => npc.actor_id),
+        pending_display_names:npcNames.map((npc) => npc.display_name),
+      }
+    : { status:"not_required",expected_count:0,received_count:0,pending_actor_ids:[] };
   const rosterIds = players
     .map((player) => typeof player.actor_id === "string" ? player.actor_id : "")
     .filter(Boolean);
@@ -305,7 +331,11 @@ function buildInitiativePreview(
     return {
       ...initiative,
       results:normalized,
-      resolution_status:"waiting_for_s02_receipts",
+      npc_initiative_status:npcInitiativeStatus,
+      resolution_status:npcNames.length
+        ? "awaiting_gm_npc_initiative"
+        : "waiting_for_s02_receipts",
+      player_resolution_status:"waiting_for_s02_receipts",
     };
   }
 
@@ -362,9 +392,16 @@ function buildInitiativePreview(
     // rule, tied player characters decide their relative order themselves.
     // GM-controlled creatures are not in this roster yet and will use a
     // separate GM-resolution path when NPC encounter selection is implemented.
-    resolution_status:tieGroups.length
+    npc_initiative_status:npcInitiativeStatus,
+    player_resolution_status:tieGroups.length
       ? "players_choose_order"
       : "ready_for_gm_confirmation",
+    // NPCs are controlled by the GM and do not have player S-02 receipts.
+    // Keep the combined turn order blocked until a separate GM initiative
+    // decision/receipt path has been implemented and validated.
+    resolution_status:npcNames.length
+      ? "awaiting_gm_npc_initiative"
+      : tieGroups.length ? "players_choose_order" : "ready_for_gm_confirmation",
   };
 }
 
