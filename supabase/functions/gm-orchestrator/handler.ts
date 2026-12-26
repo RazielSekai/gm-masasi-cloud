@@ -748,20 +748,29 @@ export function validateDndActionResolutionContract(
     }
   }
 
-  if (typeof userMessage === "string") {
-    const uncertainAttemptPatterns = [
-      /(?:bulmaya\s+çalış|anlamaya\s+çalış|tespit\s+etmeye\s+çalış|çözmeye\s+çalış|öğrenmeye\s+çalış|keşfetmeye\s+çalış)/iu,
-      /(?:araştır|iz\s+sür|izini\s+bul|izlerin\s+peşine\s+düş|ipuçlarını?\s+(?:ara|çöz|birleştir))/iu,
-      /(?:ikna\s+et|inandır|güven(?:ini)?\s+kazan|güvenmesini\s+iste|razı\s+et|pazarlık\s+yap|kabul\s+ettir)/iu,
-      /(?:gizlen|saklan|sızmaya\s+çalış|kilidi\s+açmaya\s+çalış|tırmanmaya\s+çalış|atlamaya\s+çalış)/iu,
-    ];
-    for (const raw of value) {
-      if (isRecord(raw) && raw.result_kind === "no_roll" &&
-          typeof raw.action_summary === "string" &&
-          uncertainAttemptPatterns.some((pattern) => pattern.test(raw.action_summary))) {
-        return failCheck("dnd_action_resolution_roll_required",
-          "Bu action_summary belirsiz ve başarısızlığı anlamlı olabilecek bir deneme anlatıyor; no_roll kullanma. Eylemin niteliğine uygun D&D 5e 2014 yetenek kontrolü/beceri, kurtarma, silah saldırısı veya inisiyatif kaydı üret; doğru oyuncu UUID'sini, beceriyi, DC'yi ve kanonik marker'ı belirt. Sonucu zar gelmeden başarı/başarısızlık olarak anlatma.");
-      }
+  const uncertainAttemptPatterns = [
+    /(?:bulmaya\s+çalış|anlamaya\s+çalış|tespit\s+etmeye\s+çalış|çözmeye\s+çalış|öğrenmeye\s+çalış|keşfetmeye\s+çalış)/iu,
+    /(?:araştır|iz\s+sür|izini\s+bul|izlerin\s+peşine\s+düş|ipuçlarını?\s+(?:ara|çöz|birleştir))/iu,
+    /(?:ikna\s+et|inandır|güven(?:ini)?\s+kazan|güvenmesini\s+iste|razı\s+et|pazarlık\s+yap|kabul\s+ettir)/iu,
+    /(?:gizlen|saklan|sızmaya\s+çalış|kilidi\s+açmaya\s+çalış|tırmanmaya\s+çalış|atlamaya\s+çalış)/iu,
+  ];
+  const noRollRows = Array.isArray(value)
+    ? value.filter((raw) => isRecord(raw) && raw.result_kind === "no_roll" && typeof raw.action_summary === "string")
+    : [];
+  if (noRollRows.length > 0) {
+    const summaryMatches = noRollRows.filter((raw) =>
+      uncertainAttemptPatterns.some((pattern) => pattern.test(raw.action_summary as string))).length;
+    const messageMatches = typeof userMessage === "string" &&
+      uncertainAttemptPatterns.some((pattern) => pattern.test(userMessage));
+    console.info("[gm-orchestrator] no-roll intent validation", {
+      user_message_present: typeof userMessage === "string" && userMessage.length > 0,
+      no_roll_count: noRollRows.length,
+      summary_match_count: summaryMatches,
+      user_message_match: messageMatches,
+    });
+    if (summaryMatches > 0 || messageMatches) {
+      return failCheck("dnd_action_resolution_roll_required",
+        "Bu action_summary veya oyuncu hamlesi belirsiz ve başarısızlığı anlamlı olabilecek bir deneme anlatıyor; no_roll kullanma. Eylemin niteliğine uygun D&D 5e 2014 yetenek kontrolü/beceri, kurtarma, silah saldırısı veya inisiyatif kaydı üret; doğru oyuncu UUID'sini, beceriyi, DC'yi ve kanonik marker'ı belirt. Sonucu zar gelmeden başarı/başarısızlık olarak anlatma.");
     }
   }
 
