@@ -797,6 +797,18 @@ test("Gemini-created consequential NPC receives its private profile in the same 
     rpcReplies,
     interactionsReplies: [
       {
+        id: "interaction-scene-npc-context",
+        status: "requires_action",
+        steps: [{
+          type: "function_call",
+          id: "call-scene-npc-context",
+          name: "get_npc_context",
+          arguments: { npc_ids: ["npc:deneme-muhafiz"] },
+          status: "waiting",
+        }],
+        usage: { total_input_tokens: 20, total_output_tokens: 5, total_tokens: 25 },
+      },
+      {
         id: "interaction-narrator-submit",
         status: "requires_action",
         steps: [{
@@ -847,22 +859,32 @@ test("Gemini-created consequential NPC receives its private profile in the same 
     ],
   });
 
-  const result = await handler(req());
+  const result = await handler(req({ body: {
+    protocol: "GM_ORCHESTRATOR_V1",
+    schema_version: 1,
+    room_code: "TESTROOM",
+    gm_key: gmKey,
+    user_message: "Muhafızın sahnedeki davranışını ve geçmişini değerlendir.",
+    npc_ids: ["npc:arven"],
+  } }));
   const body = await result.json();
 
   assert.equal(result.status, 200);
   assert.equal(body.ok, true);
-  assert.equal(body.function_calls, 1);
+  assert.equal(body.function_calls, 2);
 
   const interactions = calls.filter((call) =>
     call.url.includes("/v1beta/interactions")
   );
 
-  assert.equal(interactions.length, 3);
+  assert.equal(interactions.length, 4);
 
-  const narratorSubmit = JSON.parse(interactions[0].init.body);
-  const profileRequest = JSON.parse(interactions[1].init.body);
-  const narratorFinal = JSON.parse(interactions[2].init.body);
+  const sceneNpcToolRequest = JSON.parse(interactions[0].init.body);
+  const narratorSubmit = JSON.parse(interactions[1].init.body);
+  const profileRequest = JSON.parse(interactions[2].init.body);
+  const narratorFinal = JSON.parse(interactions[3].init.body);
+
+  assert.equal(sceneNpcToolRequest.input.some(step => step.type === "function_call" && step.name === "get_npc_context"), true);
 
   // The profile generator is a separate stateless, tool-less GM-private call.
   assert.equal(profileRequest.store, false);
@@ -922,6 +944,10 @@ test("Gemini-created consequential NPC receives its private profile in the same 
 
   assert.equal(appliedMemory.revision, 9);
   assert.equal(applyPayload.p_update.base_revision, 8);
+  assert.deepEqual(applyPayload.p_update.ne.active_scene_npc_ids, [
+    "npc:arven",
+    "npc:deneme-muhafiz",
+  ]);
 
   assert.doesNotMatch(body.text, /primary_drive|Deneme Muhafızı/);
 });
