@@ -113,8 +113,8 @@ CREATE OR REPLACE FUNCTION public.gm_v5_register_runtime_verification_key_v1(
   p_key_id text,
   p_algorithm text,
   p_public_jwk jsonb,
-  p_not_before timestamptz,
-  p_not_after timestamptz
+  p_not_before timestamptz DEFAULT clock_timestamp(),
+  p_not_after timestamptz DEFAULT NULL
 ) RETURNS jsonb
 LANGUAGE sql
 SECURITY DEFINER
@@ -128,7 +128,7 @@ $function$;
 CREATE OR REPLACE FUNCTION public.gm_v5_set_runtime_verification_key_status_v1(
   p_key_id text,
   p_status text,
-  p_not_after timestamptz
+  p_not_after timestamptz DEFAULT NULL
 ) RETURNS jsonb
 LANGUAGE sql
 SECURITY DEFINER
