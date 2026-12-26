@@ -131,3 +131,15 @@ Aynı anda canlı yetki sorgusu, `anon` ve `authenticated` için bu şemalarda `
 Daha önce başarılı #51962828589, #51958470314, #51956195228, #51957854592 ve #51958201752 çalışmaları geçerli taban çizgisidir. Kaynak değişmedikçe bu testler tekrarlanmamalı. P0/P1 uygulamalarında ilgili testler ve CI yeni kod üzerinde yeniden çalıştırılmalıdır. İzole test başarısı canlı oyuncu kabulü yerine geçmez.
 
 **Durum:** Bu belge kod entegrasyonu değildir; test edilmiş parçalar ile üretim entegrasyonu arasındaki gerçek sınırı ve yapılacak teknik işleri kilitler. Canlı Supabase'e değişiklik yapılmamıştır.
+
+
+## 9. İlk güvenlik düzeltmesi tamamlandı (kod dalı, canlı değil)
+
+- Eklendi: `supabase/migrations/20261226190000_v5_private_owner_rls_hardening.sql`.
+- Eklendi: `tests/gm-v5-core-01a/private-owner-rls.sql`.
+- `gm-v5-core-01a-ci.yml` hem ana V5 fikstürüne hem V4+S-02 karma fikstürüne migration'ı kurup RLS/yetki sözleşmesini doğrulayacak şekilde güncellendi.
+- Kabul: [CI #51966162054](https://github.com/RazielSekai/gm-masasi-cloud/actions/runs/51966162054) — **61/61 adım başarılı**. RLS sertleştirmesi sonrası encounter Owner akışı, NPC roster, idempotency ve eşzamanlı encounter kabulü de geçti.
+- Migration tüm `gm_runtime` ve `gm_combat` iç tablolarında RLS'yi açar; client policy üretmez; anon/authenticated ve service_role için doğrudan tablo yetkisini kapalı tutar. Runtime/Combat fonksiyonlarının `postgres` sahipli SECURITY DEFINER zinciri korunur; FORCE RLS kullanılmaz.
+- Bu değişiklik **yalnız GitHub dalında ve izole PostgreSQL 17 CI'da doğrulandı**. Canlı Supabase migration listesine uygulanmadı ve canlı veriye yazılmadı.
+
+Bu ilk güvenlik sertleştirmesi, tam Combat Owner / Spell Owner entegrasyonunun yerine geçmez.
