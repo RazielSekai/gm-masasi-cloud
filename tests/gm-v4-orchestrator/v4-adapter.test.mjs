@@ -37,8 +37,19 @@ const patch = {
   upsert: { npcs: [{ id: "npc:arven", name: "Arven", status: "departed", facts: ["Bakır jetonun izini gösterdi."] }] },
   remove: {},
 };
+const playerHook = "Arven'in gösterdiği işareti mi incelemek istersiniz, yoksa kuzey kervan yolunu mu takip edersiniz?";
 const baseArgs = {
-  narrative: "Arven bakır jetonun üzerindeki işareti gösterip kuzey kervan yolunu işaret eder.",
+  narrative: "Arven bakır jetonun üzerindeki işareti gösterip kuzey kervan yolunu işaret eder. " + playerHook,
+  scene_bridge: {
+    current_stage: "Bakır jetonun işaretini çözme",
+    resolved_beat: "Arven jeton üzerindeki işareti ve kuzey kervan yolunu gösterdi.",
+    transition: "await_player",
+    next_step: "Oyuncular işaretin anlamını Arven'e sorabilir veya kuzey kervan yolunu araştırabilir.",
+    player_hook: playerHook,
+    active_hook: "Bakır jeton işaretinin anlamı ve kuzey kervan yoluyla bağlantısı takip edilecek.",
+    pending_markers: [],
+    resolved_hooks: ["hook:server-authoritative"],
+  },
   memory_patch: patch,
   atlas_updates: [],
   journal_updates: [],
@@ -335,6 +346,50 @@ test("V4 RPC rejects missing or unknown success status", async () => {
     );
   }
 });
+test("scene bridge is required, must appear in the narrative and must match pending roll markers", async () => {
+  const { fetcher, calls } = makeFetch();
+  const missingHook = {
+    ...baseArgs,
+    narrative: "Arven bakır jetonun üzerindeki işareti gösterir.",
+  };
+  await assert.rejects(() => applyGmUpdateV4(missingHook, options(fetcher)), /v4_scene_bridge_player_hook_not_in_narrative/);
+  assert.equal(calls.length, 0);
+
+  const unresolvedMarker = "[[ZAR_ISTEGI:" + PLAYER_1 + ":int:13:kontrol:history]]";
+  const waitingArgs = {
+    ...baseArgs,
+    narrative: baseArgs.narrative + "\\n" + unresolvedMarker,
+    action_resolution: [{
+      player_id: PLAYER_1,
+      action_summary: "Arven'in işareti tarihî bir simge mi diye inceler",
+      result_kind: "ability_check",
+      check_mode: "individual",
+      ability: "int",
+      skill: "history",
+      dc: 13,
+      marker: unresolvedMarker,
+      rationale: "Tarihî simgenin anlamı kesin değil ve yanlış yorumlamanın sonucu var.",
+    }],
+    scene_bridge: {
+      ...baseArgs.scene_bridge,
+      transition: "await_roll",
+      next_step: "History zarının sonucuna göre simgenin hangi kervana ait olduğu belirlenecek.",
+      pending_markers: [],
+    },
+  };
+  await assert.rejects(() => applyGmUpdateV4(waitingArgs, options(fetcher)), /v4_scene_bridge_pending_marker_mismatch/);
+  assert.equal(calls.length, 0);
+});
+
+test("scene bridge continuity hook is written into NE V2 and resolved hooks are closed", async () => {
+  const { fetcher, calls } = makeFetch();
+  await applyGmUpdateV4(baseArgs, options(fetcher));
+  const update = calls.find((x) => x.name === "dnd_apply_gm_update_v4").body.p_update;
+  assert.equal(update.ne.active_hooks[0], baseArgs.scene_bridge.active_hook);
+  assert.equal(update.ne.active_hooks.includes("hook:server-authoritative"), false);
+  assert.equal(update.ne.resolved_hooks.includes("hook:server-authoritative"), true);
+});
+
 test("write path refuses to run without the private audit secret", async () => {
   const { fetcher, calls } = makeFetch();
   await assert.rejects(() => applyGmUpdateV4(baseArgs, { ...options(fetcher), serviceRoleKey: "" }), /audit_secret_missing_write_disabled/);
@@ -344,8 +399,10 @@ test("write path refuses to run without the private audit secret", async () => {
 test("model tool schema does not accept arbitrary V4 mechanics or client-owned identifiers", () => {
   assert.equal(V4_SUBMIT_TOOL.name, "submit_gm_update_v4");
   assert.equal(V4_SUBMIT_TOOL.parameters.additionalProperties, false);
-  assert.ok(["journal_updates", "inventory_ops", "currency_ops", "action_resolution"].every((key) => V4_SUBMIT_TOOL.parameters.required.includes(key)));
+  assert.ok(["journal_updates", "inventory_ops", "currency_ops", "action_resolution", "scene_bridge"].every((key) => V4_SUBMIT_TOOL.parameters.required.includes(key)));
   assert.match(V4_SUBMIT_TOOL.description, /aynı çağrıda inventory_ops\.add zorunludur/);
+  assert.match(V4_SUBMIT_TOOL.description, /scene_bridge/);
+  assert.ok(V4_SUBMIT_TOOL.parameters.properties.scene_bridge.properties.player_hook);
   assert.ok(!Object.hasOwn(V4_SUBMIT_TOOL.parameters.properties, "request_id"));
   assert.ok(!Object.hasOwn(V4_SUBMIT_TOOL.parameters.properties, "turn"));
   assert.ok(!Object.hasOwn(V4_SUBMIT_TOOL.parameters.properties, "updates"));
