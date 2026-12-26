@@ -12,6 +12,15 @@ import {
   signRuntimeAttestation,
   type RuntimeAttestation,
 } from "../_shared/gm-v5-attestation.ts";
+import {
+  NARRATIVE_BRIDGE_AUDIENCE,
+  NARRATIVE_BRIDGE_CAPABILITIES,
+  NARRATIVE_BRIDGE_COMMAND_TYPE,
+  NARRATIVE_BRIDGE_POLICY_VERSION,
+  NARRATIVE_BRIDGE_PROTOCOL,
+  narrativeBridgeRequestDigest,
+  narrativeBridgeScopeDigest,
+} from "../_shared/gm-v5-narrative-bridge.ts";
 
 type AnyRecord = Record<string, unknown>;
 type Fetcher = typeof fetch;
@@ -23,6 +32,7 @@ const MAX_BODY_BYTES = 24 * 1024;
 const AUTH_TIMEOUT_MS = 5_000;
 const RPC_TIMEOUT_MS = 8_000;
 const OWNER_TIMEOUT_MS = 12_000;
+const NARRATIVE_TIMEOUT_MS = 45_000;
 const AUDIENCE = "owner-api:combat";
 const ISSUER = "gm-v5-runtime";
 const POLICY_VERSION = "core-01a-v1";
@@ -30,14 +40,18 @@ const CAPABILITIES = ["combat.encounter.create", "combat.encounter.query"];
 
 type RuntimeCommand = {
   protocol: "GM_GAME_COMMAND_V1";
-  action: "execute" | "query_operation" | "query_active_encounter" | "resolve_initiative";
+  action: "execute" | "query_operation" | "query_active_encounter" | "resolve_initiative" | "narrative.turn";
   request_id: string;
   operation_id: string;
   idempotency_key?: string;
-  command_type?: "encounter.create";
+  command_type?: "encounter.create" | "narrative.turn";
   expected_revisions?: { combat: null };
-  payload?: { npc_ids?: []; npc_profiles?: Array<Record<string, unknown>> };
-  room_auth: { room_code: string; gm_key: string };
+  payload?: {
+    npc_ids?: string[];
+    npc_profiles?: Array<Record<string, unknown>>;
+    user_message?: string;
+  };
+  room_auth: { room_code: string; gm_key?: string };
   trace_id?: string;
 };
 
@@ -196,7 +210,7 @@ async function authenticateUser(
   supabaseUrl: string,
   apiKey: string,
   authorization: string | null,
-): Promise<{ userId: string }> {
+): Promise<{ userId: string; isAnonymous: boolean }> {
   if (!authorization || !/^Bearer\s+\S+$/i.test(authorization)) throw new Error("AUTH_REQUIRED");
   const response = await timedFetch(fetchImpl, supabaseUrl.replace(/\/+$/, "") + "/auth/v1/user", {
     method: "GET",
@@ -208,8 +222,7 @@ async function authenticateUser(
   if (!isRecord(user) || typeof user.id !== "string" || !UUID_RE.test(user.id)) {
     throw new Error("AUTH_INVALID");
   }
-  if (user.is_anonymous !== false) throw new Error("ANONYMOUS_USER_BLOCKED");
-  return { userId: user.id };
+  return { userId: user.id, isAnonymous: user.is_anonymous !== false };
 }
 
 function validateCommand(value: unknown): RuntimeCommand {
@@ -223,7 +236,7 @@ function validateCommand(value: unknown): RuntimeCommand {
   }
   if (value.action !== undefined && value.action !== "execute" &&
       value.action !== "query_operation" && value.action !== "query_active_encounter" &&
-      value.action !== "resolve_initiative") {
+      value.action !== "resolve_initiative" && value.action !== "narrative.turn") {
     throw new Error("COMMAND_ACTION_INVALID");
   }
   const action = (value.action ?? "execute") as RuntimeCommand["action"];
@@ -231,13 +244,31 @@ function validateCommand(value: unknown): RuntimeCommand {
       typeof value.operation_id !== "string" || !UUID_RE.test(value.operation_id)) {
     throw new Error("COMMAND_ID_INVALID");
   }
-  if (!isRecord(value.room_auth) ||
-      !onlyKeys(value.room_auth, ["room_code", "gm_key"]) ||
-      typeof value.room_auth.room_code !== "string" ||
-      !ROOM_RE.test(value.room_auth.room_code) ||
-      typeof value.room_auth.gm_key !== "string" ||
-      value.room_auth.gm_key.length < 16 || value.room_auth.gm_key.length > 256) {
+  if (!isRecord(value.room_auth) || typeof value.room_auth.room_code !== "string" ||
+      !ROOM_RE.test(value.room_auth.room_code)) {
     throw new Error("ROOM_AUTH_INVALID");
+  }
+  if (action === "narrative.turn") {
+    if (!onlyKeys(value.room_auth, ["room_code"]) ||
+        typeof value.idempotency_key !== "string" || !IDEM_RE.test(value.idempotency_key) ||
+        value.command_type !== "narrative.turn" ||
+        !isRecord(value.payload) || !onlyKeys(value.payload, ["user_message", "npc_ids"]) ||
+        typeof value.payload.user_message !== "string" ||
+        !value.payload.user_message.trim() || value.payload.user_message.length > 4_000) {
+      throw new Error("NARRATIVE_TURN_COMMAND_INVALID");
+    }
+    const npcIds = value.payload.npc_ids === undefined ? [] : value.payload.npc_ids;
+    if (!Array.isArray(npcIds) || npcIds.length > 8 ||
+        npcIds.some((id) => typeof id !== "string" || !/^npc:[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) ||
+        new Set(npcIds).size !== npcIds.length) {
+      throw new Error("NARRATIVE_TURN_NPC_IDS_INVALID");
+    }
+  } else {
+    if (!onlyKeys(value.room_auth, ["room_code", "gm_key"]) ||
+        typeof value.room_auth.gm_key !== "string" ||
+        value.room_auth.gm_key.length < 16 || value.room_auth.gm_key.length > 256) {
+      throw new Error("ROOM_AUTH_INVALID");
+    }
   }
 
   if (action === "execute") {
@@ -278,12 +309,13 @@ function validateCommand(value: unknown): RuntimeCommand {
     request_id: value.request_id,
     operation_id: value.operation_id,
     ...(typeof value.idempotency_key === "string" ? { idempotency_key: value.idempotency_key } : {}),
-    ...(value.command_type === "encounter.create" ? { command_type: "encounter.create" as const } : {}),
+    ...(value.command_type === "encounter.create" || value.command_type === "narrative.turn"
+      ? { command_type: value.command_type as "encounter.create" | "narrative.turn" } : {}),
     ...(isRecord(value.expected_revisions) ? { expected_revisions: value.expected_revisions as { combat: null } } : {}),
     ...(isRecord(value.payload) ? { payload: value.payload as RuntimeCommand["payload"] } : {}),
     room_auth: {
       room_code: value.room_auth.room_code,
-      gm_key: value.room_auth.gm_key,
+      ...(typeof value.room_auth.gm_key === "string" ? { gm_key: value.room_auth.gm_key } : {}),
     },
     ...(typeof value.trace_id === "string" ? { trace_id: value.trace_id.slice(0, 120) } : {}),
   };
@@ -522,6 +554,31 @@ async function signOwnerRequest(
   }, { nowMs: now() });
 }
 
+async function callNarrativeOrchestrator(
+  fetchImpl: Fetcher,
+  supabaseUrl: string,
+  apiKey: string,
+  serviceKey: string,
+  request: AnyRecord,
+  attestation: RuntimeAttestation,
+): Promise<AnyRecord> {
+  const response = await timedFetch(fetchImpl,
+    supabaseUrl.replace(/\/+$/, "") + "/functions/v1/gm-orchestrator", {
+      method: "POST",
+      headers: {
+        apikey: apiKey,
+        Authorization: "Bearer " + serviceKey,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({ ...request, attestation }),
+      cache: "no-store",
+    }, NARRATIVE_TIMEOUT_MS);
+  const body = parseJsonText(await response.text());
+  if (!response.ok) throw new Error("NARRATIVE_ORCHESTRATOR_HTTP_" + response.status);
+  return asRecord(body, "NARRATIVE_ORCHESTRATOR_RESULT_INVALID");
+}
+
 async function callOwner(
   fetchImpl: Fetcher,
   supabaseUrl: string,
@@ -591,7 +648,98 @@ export function createHandler(deps: Dependencies = {}) {
 
     try {
       const command = validateCommand(await readBody(httpRequest));
-      const { userId } = await authenticateUser(fetchImpl, supabaseUrl, apiKey, httpRequest.headers.get("authorization"));
+      const authorization = httpRequest.headers.get("authorization");
+      const { userId, isAnonymous } = await authenticateUser(fetchImpl, supabaseUrl, apiKey, authorization);
+
+      if (command.action === "narrative.turn") {
+        if (env("GM_V5_NARRATIVE_BRIDGE_ENABLED") !== "true") {
+          return errorResponse(403, "NARRATIVE_BRIDGE_DISABLED");
+        }
+        const membership = asRecord(await rpc(fetchImpl, supabaseUrl, apiKey,
+          authorization ?? "", "s02_get_runtime_membership_v1", {
+            p_code: command.room_auth.room_code,
+          }), "S02_RUNTIME_MEMBERSHIP_INVALID");
+        if (membership.status === "not_a_room_member" ||
+            typeof membership.room_id !== "string" || !UUID_RE.test(membership.room_id) ||
+            typeof membership.member_id !== "string" || !UUID_RE.test(membership.member_id) ||
+            membership.room_code !== command.room_auth.room_code ||
+            membership.role !== "player") {
+          throw new Error("S02_RUNTIME_MEMBERSHIP_REQUIRED");
+        }
+
+        const identity = {
+          request_id: command.request_id,
+          operation_id: command.operation_id,
+          room_code: command.room_auth.room_code,
+          room_id: membership.room_id,
+          user_id: userId,
+          member_id: membership.member_id,
+          user_message: command.payload?.user_message ?? "",
+          npc_ids: command.payload?.npc_ids ?? [],
+        };
+        const scopeDigest = await narrativeBridgeScopeDigest(identity);
+        const requestDigest = await narrativeBridgeRequestDigest(identity);
+        const signer = await readSigningKey(fetchImpl, supabaseUrl, serviceKey, env);
+        const attestation = await signRuntimeAttestation({
+          algorithm: signer.algorithm,
+          keyId: signer.keyId,
+          privateJwk: signer.privateJwk,
+          issuer: "gm-v5-runtime",
+          subject: "user:" + userId,
+          audience: NARRATIVE_BRIDGE_AUDIENCE,
+          policyVersion: NARRATIVE_BRIDGE_POLICY_VERSION,
+          capabilities: [...NARRATIVE_BRIDGE_CAPABILITIES],
+          scopeDigest,
+          commandId: command.request_id,
+          operationId: command.operation_id,
+          requestDigest,
+          actorId: "player:" + membership.member_id,
+          commandType: NARRATIVE_BRIDGE_COMMAND_TYPE,
+          ttlSeconds: 60,
+        }, { nowMs: now(), randomUUID });
+
+        const bridgeRequest = {
+          protocol: NARRATIVE_BRIDGE_PROTOCOL,
+          schema_version: 1,
+          request_id: command.request_id,
+          operation_id: command.operation_id,
+          room_code: command.room_auth.room_code,
+          user_id: userId,
+          member_id: membership.member_id,
+          user_message: command.payload?.user_message ?? "",
+          npc_ids: command.payload?.npc_ids ?? [],
+        };
+        const narrative = await callNarrativeOrchestrator(
+          fetchImpl, supabaseUrl, apiKey, serviceKey, bridgeRequest, attestation
+        );
+        if (narrative.protocol !== "GM_ORCHESTRATOR_V1" ||
+            narrative.ok !== true || typeof narrative.text !== "string" ||
+            !isRecord(narrative.write_result) || narrative.write_result.ok !== true) {
+          return result("rejected", command.operation_id, {
+            error_code: "NARRATIVE_TURN_NOT_COMMITTED",
+            request_id: command.request_id,
+            orchestrator_result: {
+              protocol: narrative.protocol ?? null,
+              ok: narrative.ok ?? false,
+              error: narrative.error ?? null,
+              write_result: narrative.write_result ?? null,
+            },
+            retry: { retryable: false, same_command_only: true, action: "query_operation", retry_after_ms: 0 },
+          });
+        }
+        return result("committed", command.operation_id, {
+          request_id: command.request_id,
+          member_id: membership.member_id,
+          narrative: narrative.text,
+          write_result: narrative.write_result,
+          context: narrative.context ?? null,
+          usage: narrative.usage ?? null,
+          provider_state: "stateless",
+          retry: { retryable: false, same_command_only: true, action: "query_operation", retry_after_ms: 0 },
+        });
+      }
+
+      if (isAnonymous) throw new Error("ANONYMOUS_USER_BLOCKED");
 
       const rosterData = await rpc(fetchImpl, supabaseUrl, apiKey,
         httpRequest.headers.get("authorization") ?? "", "dnd_get_gm_player_roster_v1", {
