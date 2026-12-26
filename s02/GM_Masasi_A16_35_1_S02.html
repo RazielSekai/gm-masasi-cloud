@@ -3458,8 +3458,8 @@
       .filter(id=>/^npc:[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)).slice(0,8);
     const makeNarrativeId=()=>typeof crypto!=='undefined'&&typeof crypto.randomUUID==='function'?crypto.randomUUID():null;
     const requestId=forceRetry&&/^[0-9a-f-]{36}$/i.test(String(previous?.request_id||''))?previous.request_id:makeNarrativeId();
-    const operationId=forceRetry&&/^[0-9a-f-]{36}$/i.test(String(previous?.operation_id||''))?previous.operation_id:makeNarrativeId();
-    if(!requestId||!operationId)throw new Error('Bu tarayıcı güvenli işlem kimliği üretemiyor; Gemini isteği gönderilmedi.');
+    const operationId=requestId;
+    if(!requestId)throw new Error('Bu tarayıcı güvenli işlem kimliği üretemiyor; Gemini isteği gönderilmedi.');
     const startState={status:'running',turn_no:turnNo,memory_revision:Number(snapshot.room.memory_revision||0),started_at:Date.now(),request_id:requestId,operation_id:operationId};
     writeGeminiAutoGmStateV1(storeKey,startState);
     geminiAutoGmBusyV1=true;
