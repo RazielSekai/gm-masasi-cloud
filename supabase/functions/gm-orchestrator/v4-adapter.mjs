@@ -663,9 +663,70 @@ function validateActionResolution(value) {
   });
 }
 
+function validateSceneBridge(value, narrative, actionResolution) {
+  if (!isObject(value)) fail("v4_scene_bridge_required");
+  const allowed = new Set([
+    "current_stage", "resolved_beat", "transition", "next_step",
+    "player_hook", "active_hook", "pending_markers", "resolved_hooks",
+  ]);
+  for (const key of Object.keys(value)) if (!allowed.has(key)) fail("v4_scene_bridge_unknown_field_" + key);
+  const currentStage = safeText(value.current_stage, 120, "v4_scene_bridge_current_stage_invalid");
+  const resolvedBeat = safeText(value.resolved_beat, 220, "v4_scene_bridge_resolved_beat_invalid");
+  const nextStep = safeText(value.next_step, 180, "v4_scene_bridge_next_step_invalid");
+  const playerHook = safeText(value.player_hook, 200, "v4_scene_bridge_player_hook_invalid");
+  const activeHook = safeText(value.active_hook, 200, "v4_scene_bridge_active_hook_invalid");
+  if (Array.from(playerHook).length < 18 || Array.from(activeHook).length < 12) {
+    fail("v4_scene_bridge_hook_too_short");
+  }
+  if (!["await_roll", "await_player", "advance"].includes(value.transition)) {
+    fail("v4_scene_bridge_transition_invalid");
+  }
+  if (narrative.split(playerHook).length - 1 !== 1) {
+    fail("v4_scene_bridge_player_hook_not_in_narrative");
+  }
+  if (!Array.isArray(value.pending_markers) || value.pending_markers.length > 6 ||
+      value.pending_markers.some((marker) => typeof marker !== "string" || !marker.trim() || marker.length > 240)) {
+    fail("v4_scene_bridge_pending_markers_invalid");
+  }
+  const expectedMarkers = actionResolution.map((item) => item.marker).filter(Boolean);
+  const pendingMarkers = [...value.pending_markers];
+  if (pendingMarkers.length !== expectedMarkers.length ||
+      expectedMarkers.some((marker) => pendingMarkers.filter((candidate) => candidate === marker).length !== 1) ||
+      pendingMarkers.some((marker) => expectedMarkers.filter((candidate) => candidate === marker).length !== 1)) {
+    fail("v4_scene_bridge_pending_marker_mismatch");
+  }
+  if (value.transition === "await_roll" && pendingMarkers.length === 0) {
+    fail("v4_scene_bridge_roll_transition_without_roll");
+  }
+  if (value.transition !== "await_roll" && pendingMarkers.length > 0) {
+    fail("v4_scene_bridge_advance_before_roll");
+  }
+  if (value.transition === "advance" && currentStage.toLocaleLowerCase("tr-TR") === nextStep.toLocaleLowerCase("tr-TR")) {
+    fail("v4_scene_bridge_advance_without_next_stage");
+  }
+  if (/^(ne yaparsınız|ne yapmak istersiniz)\??$/iu.test(playerHook.trim())) {
+    fail("v4_scene_bridge_generic_player_hook");
+  }
+  const resolvedHooks = value.resolved_hooks ?? [];
+  if (!Array.isArray(resolvedHooks) || resolvedHooks.length > 2 ||
+      resolvedHooks.some((hook) => typeof hook !== "string" || !hook.trim() || Array.from(hook).length > 200)) {
+    fail("v4_scene_bridge_resolved_hooks_invalid");
+  }
+  return {
+    current_stage: currentStage,
+    resolved_beat: resolvedBeat,
+    transition: value.transition,
+    next_step: nextStep,
+    player_hook: playerHook,
+    active_hook: activeHook,
+    pending_markers: pendingMarkers,
+    resolved_hooks: [...new Set(resolvedHooks.map((hook) => hook.trim()))],
+  };
+}
+
 function validateSubmission(args) {
   if (!isObject(args)) fail("v4_submission_not_object");
-  const allowed = new Set(["narrative", "memory_patch", "ne", "checkpoint", "atlas_updates", "journal_updates", "inventory_ops", "currency_ops", "action_resolution"]);
+  const allowed = new Set(["narrative", "memory_patch", "ne", "checkpoint", "atlas_updates", "journal_updates", "inventory_ops", "currency_ops", "action_resolution", "scene_bridge"]);
   for (const key of Object.keys(args)) if (!allowed.has(key)) fail(`v4_submission_unknown_field_${key}`);
   const narrative = safeText(args.narrative, 6000, "v4_narrative_invalid");
   if (Array.from(narrative).length < 1) fail("v4_narrative_empty");
@@ -684,7 +745,9 @@ function validateSubmission(args) {
   }
   const inventory_ops = validateInventoryOps(args.inventory_ops);
   const currency_ops = validateCurrencyOps(args.currency_ops);
-  return { narrative, memory_patch: clone(args.memory_patch), ne: args.ne, checkpoint: args.checkpoint, atlas_updates: clone(atlas), journal_updates: clone(journal), inventory_ops, currency_ops, action_resolution: args.action_resolution === undefined ? [] : validateActionResolution(args.action_resolution) };
+  const action_resolution = args.action_resolution === undefined ? [] : validateActionResolution(args.action_resolution);
+  const scene_bridge = validateSceneBridge(args.scene_bridge, narrative, action_resolution);
+  return { narrative, memory_patch: clone(args.memory_patch), ne: args.ne, checkpoint: args.checkpoint, atlas_updates: clone(atlas), journal_updates: clone(journal), inventory_ops, currency_ops, action_resolution, scene_bridge };
 }
 
 async function callRpc(fetcher, supabaseUrl, apiKey, authHeader, name, args, timeoutMs = 15_000) {
@@ -1085,7 +1148,7 @@ export async function applyGmUpdateV4(args, options) {
 export const V4_SUBMIT_TOOL = {
   type: "function",
   name: "submit_gm_update_v4",
-  description: "Bu tur için GM_UPDATE_V4 yazma önerisini sunucuya teslim eder. Anlatı, hafıza farkları, Günlük/Külliyat kayıtları ile doğrulanmış envanter ve para işlemlerini gönder. NPC bir eşyayı gerçekten teslim ettiyse aynı çağrıda inventory_ops.add zorunludur; teslim gerçekleşti diye anlatıp envanteri boş bırakma. Her turda action_resolution, journal_updates, inventory_ops ve currency_ops dizilerini açıkça gönder. action_resolution her oyuncu hamlesi için tek kayıt içermeli; tüm 18 beceriyi doğru yetenekle eşleştir, zar gerekmeyen eylemleri no_roll olarak gerekçelendir ve gereken her zar/saldırı/inisiyatif işaretini ekle. Değişiklik olmayan journal_updates, inventory_ops ve currency_ops için boş dizi kullan. Eşya/para yalnızca ENVANTER OLAY BATCH'i ve oyuncu hamleleriyle doğrulanıyorsa değiştir. Sunucu işlem kimliklerini, tur/revizyon ve batch makbuzlarını doğrular. HP/XP/hasar, savaş, büyü, harita ve motor olaylarını değiştirme. Her turda yalnızca bir kez çağır.",
+  description: "Bu tur için GM_UPDATE_V4 yazma önerisini sunucuya teslim eder. Anlatı, hafıza farkları, Günlük/Külliyat kayıtları ile doğrulanmış envanter ve para işlemlerini gönder. NPC bir eşyayı gerçekten teslim ettiyse aynı çağrıda inventory_ops.add zorunludur; teslim gerçekleşti diye anlatıp envanteri boş bırakma. Her turda action_resolution, scene_bridge, journal_updates, inventory_ops ve currency_ops dizilerini açıkça gönder. action_resolution her oyuncu hamlesini sınıflandırmalı; scene_bridge ise sahnenin mevcut aşamasını, çözülen olayı, bir sonraki somut adımı ve oyuncuya gösterilecek köprü cümlesini bildirmeli. player_hook anlatıda aynen bir kez yer almalı; active_hook sonraki turun NE V2 active_hooks kaydına taşınır. Bekleyen zar varsa transition=await_roll ve pending_markers bütün zar işaretleriyle eşleşmeli. action_resolution her oyuncu hamlesi için tek kayıt içermeli; tüm 18 beceriyi doğru yetenekle eşleştir. Değişiklik olmayan journal_updates, inventory_ops ve currency_ops için boş dizi kullan. Eşya/para yalnızca ENVANTER OLAY BATCH'i ve oyuncu hamleleriyle doğrulanıyorsa değiştir. Sunucu işlem kimliklerini, tur/revizyon ve batch makbuzlarını doğrular. HP/XP/hasar, savaş, büyü, harita ve motor olaylarını değiştirme. Her turda yalnızca bir kez çağır.",
   parameters: {
     type: "object",
     properties: {
@@ -1126,6 +1189,21 @@ export const V4_SUBMIT_TOOL = {
           required: ["player_id", "action_summary", "result_kind", "check_mode", "marker", "rationale"],
           additionalProperties: false,
         },
+      },
+      scene_bridge: {
+        type: "object",
+        properties: {
+          current_stage: { type: "string", minLength: 5, maxLength: 120 },
+          resolved_beat: { type: "string", minLength: 8, maxLength: 220 },
+          transition: { type: "string", enum: ["await_roll", "await_player", "advance"] },
+          next_step: { type: "string", minLength: 8, maxLength: 180 },
+          player_hook: { type: "string", minLength: 18, maxLength: 200 },
+          active_hook: { type: "string", minLength: 12, maxLength: 200 },
+          pending_markers: { type: "array", maxItems: 6, items: { type: "string", maxLength: 240 } },
+          resolved_hooks: { type: "array", maxItems: 2, items: { type: "string", maxLength: 200 } },
+        },
+        required: ["current_stage", "resolved_beat", "transition", "next_step", "player_hook", "active_hook", "pending_markers", "resolved_hooks"],
+        additionalProperties: false,
       },
       ne: { type: "object" },
       checkpoint: { type: "object" },
@@ -1183,7 +1261,7 @@ export const V4_SUBMIT_TOOL = {
         },
       },
     },
-    required: ["narrative", "memory_patch", "journal_updates", "inventory_ops", "currency_ops", "action_resolution"],
+    required: ["narrative", "memory_patch", "journal_updates", "inventory_ops", "currency_ops", "action_resolution", "scene_bridge"],
     additionalProperties: false,
   },
 };
