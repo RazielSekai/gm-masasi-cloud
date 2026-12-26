@@ -641,6 +641,7 @@ export function createHandler(deps: Dependencies = {}) {
   const allowedOrigins = new Set(
     [
       "https://cdn.jsdelivr.net",
+      "null",
       ...(env("GM_V5_RUNTIME_ALLOWED_ORIGINS") ?? "")
         .split(",")
         .map((value) => value.trim())
