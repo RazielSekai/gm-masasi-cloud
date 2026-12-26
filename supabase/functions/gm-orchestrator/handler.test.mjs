@@ -1533,17 +1533,28 @@ test("uncertain search attempts cannot be persisted until a verified player's In
   };
   const userMessage = "Nero, kayıp kızın izini bulmak için yağmurun sildiği patika kenarındaki çalılıkları araştırır; kumaş parçasını inceler ve kızın hangi yöne ilerlediğini anlamaya çalışır.";
   const scene = Array(8).fill("Nero çalılıkların arasındaki kumaş parçasını dikkatle inceler. Yağmurun izleri dağıttığı çamurlu zeminde, kumaşın lifleri ve çevredeki dallar arasında anlamı henüz kesinleşmemiş ayrıntılar vardır. Raziel birkaç adım geride beklerken ormanın sessizliği sürer.").join(" ");
+  const rollMarker = "[[ZAR_ISTEGI:" + userId + ":int:13:kontrol:investigation]]";
   const noRollArgs = {
     narrative: scene,
+    action_resolution: abilityCheckResolution({
+      actionSummary: "Nero kumaşı inceler ve kayıp kızın yönünü bulmaya çalışır",
+      ability: "int", skill: "investigation", dc: 13, marker: "",
+    }),
     memory_patch: { set: {}, upsert: {}, remove: {} },
     journal_updates: [],
     inventory_ops: [],
     currency_ops: [],
   };
-  const rollMarker = "[[ZAR_ISTEGI:" + userId + ":int:13:kontrol:investigation]]";
   const shortRollNarrative = "Nero kumaş parçasını dikkatle inceler; yönü çıkarabilmek için Intelligence (Investigation) kontrolü gerekiyor. DC 13.\n" + rollMarker;
   const expandedWithoutMarker = "Nero, çalılıkların arasında sıkışıp kalmış kumaş parçasını dikkatle inceler. Yağmur, patika boyunca uzanan eski izlerin çoğunu dağıtmıştır; çamurun üzerinde birbirine karışmış basık otlar ve kırılmış ince dallar görülür. Kumaşın kenarındaki lifler hâlâ nemlidir; dikiş yerlerinde çamur ve küçük yaprak parçaları birikmiştir. Yakındaki çalıların ince dalları yağmurdan ağırlaşmış, bazıları patikaya doğru eğilmiştir. Raziel birkaç adım ötede çevreyi gözlerken, ormanın sessizliği yalnızca dallardan damlayan suyla bozulur. Nero henüz kumaşın kime ait olduğunu veya kızın hangi yöne gittiğini kesinleştiremez; bulgular, kendi başına kesin bir yön göstermemektedir.";
-  const withRollArgs = { ...noRollArgs, narrative: shortRollNarrative };
+  const withRollArgs = {
+    ...noRollArgs,
+    narrative: shortRollNarrative,
+    action_resolution: abilityCheckResolution({
+      actionSummary: "Nero kumaşı inceler ve kayıp kızın yönünü bulmaya çalışır",
+      ability: "int", skill: "investigation", dc: 13, marker: rollMarker,
+    }),
+  };
   const { handler, calls } = setup({
     env: { GM_V4_WRITE_ENABLED: "true", SUPABASE_SERVICE_ROLE_KEY: "TEST_SERVICE_ROLE" },
     rpcReplies,
@@ -1585,7 +1596,7 @@ test("uncertain search attempts cannot be persisted until a verified player's In
   const interactions = calls.filter(x => x.url.includes("/v1beta/interactions"));
   assert.equal(interactions.length, 4);
   const retryInput = JSON.stringify(JSON.parse(interactions[1].init.body).input);
-  assert.match(retryInput, /dnd_action_check_request_missing/);
+  assert.match(retryInput, /dnd_action_resolution_marker_mismatch/);
   assert.match(retryInput, /Intelligence \(Investigation\)/);
   const repairInstruction = JSON.parse(interactions[2].init.body).system_instruction;
   assert.match(repairInstruction, /KRİTİK MEKANİK İŞARET KORUMASI/);
@@ -1682,7 +1693,7 @@ test("a doubtful NPC's social bargain cannot be persisted without a verified Per
   const interactions = calls.filter(x => x.url.includes("/v1beta/interactions"));
   assert.equal(interactions.length, 4);
   const retryInput = JSON.stringify(JSON.parse(interactions[1].init.body).input);
-  assert.match(retryInput, /dnd_action_check_request_missing/);
+  assert.match(retryInput, /dnd_action_resolution_marker_mismatch/);
   assert.match(retryInput, /Charisma \(Persuasion\/Deception\/Intimidation\)/);
   const inventoryRetryInput = JSON.stringify(JSON.parse(interactions[2].init.body).input);
   assert.match(inventoryRetryInput, /dnd_pending_check_inventory_add_blocked/);
