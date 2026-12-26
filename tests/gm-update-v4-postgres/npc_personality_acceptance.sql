@@ -112,10 +112,10 @@ BEGIN
     'subject_key','campaign',
     'change_type','updated',
     'label','Synthetic campaign',
-    'claim','Campaign summary updated for the isolated V4 fixture.',
+    'claim','Kampanya özeti güncellendi.',
     'basis','gm_narrative',
     'proof_present',true,
-    'source_excerpt','campaign fixture updated'
+    'source_excerpt','Kampanya özeti güncellendi.'
   ));
 
   v_batch := public.dnd_get_gm_inventory_delta_v4('GME2E01','fixture-gm-key-not-a-secret',true);
