@@ -30,44 +30,26 @@
     return { config, session, roomCode, gmKey };
   }
 
-  function authStorageKey(config) {
-    try {
-      const projectRef = new URL(config.url).hostname.split(".")[0];
-      return "sb-" + projectRef + "-auth-token";
-    } catch {
-      return null;
+  async function getAuthSession() {
+    const client = window.__GM_MASASI_SUPABASE__;
+    if (!client?.auth?.getSession) {
+      throw new Error("Ana GM Masası Supabase oturumu henüz hazır değil. Sayfayı yenile ve GM hesabını doğrula.");
     }
-  }
+    const current = await client.auth.getSession();
+    if (current.error) throw current.error;
+    let session = current.data?.session || null;
+    if (!session) throw new Error("Etkin Supabase oturumu bulunamadı. Mevcut GM hesabını yeniden doğrula.");
 
-  async function getAuthSession(config) {
-    const key = authStorageKey(config);
-    if (!key) throw new Error("Supabase proje adresi geçersiz.");
-    let stored = readJson(key, null);
-    if (stored?.currentSession) stored = stored.currentSession;
-    if (!stored?.access_token) {
-      throw new Error("Etkin Supabase oturumu bulunamadı. Mevcut GM hesabını yeniden doğrula.");
-    }
-
-    const expiresAt = Number(stored.expires_at || 0) * 1000;
-    if (stored.refresh_token && expiresAt && expiresAt < Date.now() + 45_000) {
-      const response = await fetch(config.url.replace(/\/+$/, "") + "/auth/v1/token?grant_type=refresh_token", {
-        method: "POST",
-        headers: {
-          apikey: config.key,
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({ refresh_token: stored.refresh_token }),
-        cache: "no-store",
-      });
-      const refreshed = await response.json().catch(() => null);
-      if (!response.ok || !refreshed?.access_token) {
+    const expiresAt = Number(session.expires_at || 0);
+    if (expiresAt && expiresAt < Date.now() / 1000 + 45 && client.auth.refreshSession) {
+      const refreshed = await client.auth.refreshSession();
+      if (refreshed.error || !refreshed.data?.session) {
         throw new Error("Supabase oturumu yenilenemedi. GM hesabını yeniden doğrula.");
       }
-      stored = refreshed;
-      localStorage.setItem(key, JSON.stringify(stored));
+      session = refreshed.data.session;
     }
-    return stored;
+    if (!session.access_token) throw new Error("Supabase erişim anahtarı bulunamadı.");
+    return session;
   }
 
   function newOperation(roomCode) {
@@ -135,7 +117,7 @@
   }
 
   async function callRuntime(context, operation) {
-    const auth = await getAuthSession(context.config);
+    const auth = await getAuthSession();
     const body = {
       protocol: "GM_GAME_COMMAND_V1",
       action: "execute",
