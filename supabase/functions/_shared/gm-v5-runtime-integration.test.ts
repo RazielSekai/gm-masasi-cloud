@@ -194,6 +194,7 @@ async function makeOwnerHandler(
     profileSave?: (args: Record<string, unknown>) => unknown;
     npcRoll?: (args: Record<string, unknown>) => unknown;
     initiativeCommit?: (args: Record<string, unknown>) => unknown;
+    attackReceipt?: (args: Record<string, unknown>) => unknown;
   } = {},
 ) {
   const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
@@ -299,6 +300,18 @@ async function makeOwnerHandler(
         const args = JSON.parse(String(init?.body || "{}"));
         calls.push({ name:"initiative_commit",args });
         return json(handlers.initiativeCommit ? handlers.initiativeCommit(args) : {status:"committed"});
+      }
+      if (url.includes("/rest/v1/rpc/gm_v5_apply_s02_weapon_attack_receipt_v1")) {
+        const args = JSON.parse(String(init?.body || "{}"));
+        calls.push({ name:"attack_receipt_apply",args });
+        return json(handlers.attackReceipt ? handlers.attackReceipt(args) : {
+          contract_version:"GM_OWNER_RESULT_V1",
+          status:"committed",
+          receipt_id:args.p_receipt_id,
+          attack_outcome:"hit",
+          resulting_revision:8,
+          combat_result:{status:"committed",resulting_revision:8},
+        });
       }
       throw new Error("Unexpected Combat Owner dependency request: " + url);
     },
@@ -2090,5 +2103,118 @@ Deno.test("Automatic GM narrative turn rejects a V4 receipt that belongs to a di
       body.status !== "rejected" ||
       body.error_code !== "NARRATIVE_GM_TURN_RECEIPT_ID_MISMATCH") {
     throw new Error("Runtime accepted a V4 receipt from a different operation: " + JSON.stringify(body));
+  }
+});
+
+Deno.test("Player S-02 weapon receipt is signed to Combat Owner and bound to the authenticated room member", async () => {
+  const pair=await makeSigningPair();
+  const owner=await makeOwnerHandler(pair.publicJwk);
+  const playerMemberId="a2000000-0000-4000-8000-000000000001";
+  const receiptId="a3000000-0000-4000-8000-000000000001";
+  const requestId="a4000000-0000-4000-8000-000000000001";
+  const operationId="a5000000-0000-4000-8000-000000000001";
+  const encounterRevision=7;
+  const runtime=createRuntimeHandler({
+    env:runtimeEnv(pair.privateJwk),
+    now:()=>NOW,
+    randomUUID:()=>"a6000000-0000-4000-8000-000000000001",
+    fetch:async(input,init)=>{
+      const url=String(input);
+      if(url.endsWith("/auth/v1/user")) return json({id:USER_ID,is_anonymous:false});
+      if(url.endsWith("/rest/v1/rpc/s02_get_runtime_membership_v1")){
+        const args=JSON.parse(String(init?.body||"{}"));
+        if(args.p_code!=="ROOM01") throw new Error("Runtime membership used a different room code.");
+        return json({status:"member",room_id:ROOM_ID,member_id:playerMemberId,room_code:"ROOM01",role:"player"});
+      }
+      if(url.endsWith("/rest/v1/rpc/gm_v5_get_room_scope_v1")){
+        const args=JSON.parse(String(init?.body||"{}"));
+        if(args.p_room_id!==ROOM_ID) throw new Error("Runtime scope lookup used a different room.");
+        return json({status:"found",room_id:ROOM_ID,world_id:WORLD_ID,campaign_id:CAMPAIGN_ID});
+      }
+      if(url.endsWith("/rest/v1/rpc/gm_v5_get_active_encounter_v1")){
+        return json({status:"found",encounter:{encounter_id:ENCOUNTER_ID,status:"active",revision:encounterRevision}});
+      }
+      if(url.endsWith("/rest/v1/rpc/gm_v5_get_runtime_verification_key_v1")){
+        return json({
+          status:"active",key_id:"runtime-key-01",algorithm:"ES256",
+          public_jwk:pair.publicJwk,not_before_ms:NOW-60_000,not_after_ms:null,
+        });
+      }
+      if(url.endsWith("/functions/v1/gm-v5-combat-owner")){
+        return await owner.handler(new Request(url,{
+          method:init?.method,headers:init?.headers,body:init?.body,
+        }));
+      }
+      throw new Error("Unexpected Runtime attack-receipt dependency: "+url);
+    },
+  });
+  const command={
+    protocol:"GM_GAME_COMMAND_V1",
+    action:"apply_attack_receipt",
+    request_id:requestId,
+    operation_id:operationId,
+    idempotency_key:"weapon-attack:"+receiptId,
+    command_type:"combat.attack.receipt.apply",
+    expected_revisions:{combat:encounterRevision},
+    payload:{encounter_id:ENCOUNTER_ID,expected_revision:encounterRevision,receipt_id:receiptId},
+    room_auth:{room_code:"ROOM01"},
+  };
+  const response=await runtime(new Request("https://edge.example/functions/v1/gm-v5-runtime",{
+    method:"POST",
+    headers:{
+      Origin:"https://game.example",
+      Authorization:"Bearer permanent-player-token",
+      "Content-Type":"application/json",
+    },
+    body:JSON.stringify(command),
+  }));
+  const body=await response.json();
+  if(response.status!==200||body.protocol!=="GM_GAME_RESULT_V1"||body.status!=="committed"||
+     body.receipt_id!==receiptId||body.attack_outcome!=="hit"){
+    throw new Error("Player attack receipt did not reach Combat Owner: "+JSON.stringify(body));
+  }
+  const applied=owner.calls.filter(call=>call.name==="attack_receipt_apply");
+  if(applied.length!==1) throw new Error("Combat Owner did not consume exactly one S-02 attack receipt.");
+  const args=applied[0].args;
+  if(args.p_room_id!==ROOM_ID||args.p_world_id!==WORLD_ID||args.p_campaign_id!==CAMPAIGN_ID||
+     args.p_encounter_id!==ENCOUNTER_ID||args.p_expected_revision!==encounterRevision||
+     args.p_user_id!==USER_ID||args.p_member_id!==playerMemberId||
+     args.p_receipt_id!==receiptId||args.p_operation_id!==operationId||
+     args.p_idempotency_key!=="weapon-attack:"+receiptId){
+    throw new Error("Combat Owner received a forged/incorrect player receipt binding: "+JSON.stringify(args));
+  }
+  const ownerRequest=JSON.parse(String(owner.calls.length?JSON.stringify(owner.calls[0]):"{}"));
+  if(ownerRequest.p_effects!==undefined||ownerRequest.p_damage_total!==undefined){
+    throw new Error("Runtime forwarded a client-supplied damage amount instead of the S-02 receipt id.");
+  }
+});
+
+Deno.test("Player attack receipt Runtime command rejects client-supplied damage fields before Auth", async () => {
+  let calls=0;
+  const runtime=createRuntimeHandler({
+    env:runtimeEnv({} as JsonWebKey),
+    fetch:async()=>{calls+=1;throw new Error("Invalid command must be rejected before dependencies.");},
+  });
+  const response=await runtime(new Request("https://edge.example/functions/v1/gm-v5-runtime",{
+    method:"POST",
+    headers:{Origin:"https://game.example",Authorization:"Bearer permanent-player-token","Content-Type":"application/json"},
+    body:JSON.stringify({
+      protocol:"GM_GAME_COMMAND_V1",action:"apply_attack_receipt",
+      request_id:"a7000000-0000-4000-8000-000000000001",
+      operation_id:"a8000000-0000-4000-8000-000000000001",
+      idempotency_key:"weapon-attack:tamper",
+      command_type:"combat.attack.receipt.apply",
+      expected_revisions:{combat:7},
+      room_auth:{room_code:"ROOM01"},
+      payload:{
+        encounter_id:ENCOUNTER_ID,expected_revision:7,
+        receipt_id:"a9000000-0000-4000-8000-000000000001",
+        damage_total:9999,
+      },
+    }),
+  }));
+  const body=await response.json();
+  if(response.status!==400||body.error_code!=="COMBAT_ATTACK_RECEIPT_COMMAND_INVALID"||calls!==0){
+    throw new Error("Runtime accepted client damage fields in an S-02 receipt command: "+JSON.stringify(body));
   }
 });
