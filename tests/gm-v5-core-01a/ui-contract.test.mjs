@@ -204,6 +204,32 @@ test("Automatic GM turn enters V5 Runtime and keeps one V4 receipt identity acro
 
 
 
+
+test("S-02 GM ability checks use targeted, receipt-backed check requests", () => {
+  const pending = sourceBlock(
+    html,
+    "function pendingStoryRollRequests()",
+    "function storyRollRequestResultsStorageKey()",
+    "pending player GM roll requests"
+  );
+  assert.ok(pending.includes("const markerIndex=index++"));
+  assert.ok(pending.includes("targetPlayerId!==String(session?.memberId||'')"));
+  assert.ok(pending.includes("roomPlayerCount!==1"));
+  assert.ok(pending.includes("markerIndex,ability:"));
+
+  const roll = sourceBlock(
+    html,
+    "async function s02Ability(ability,request=null)",
+    "function s02Show(value)",
+    "S-02 GM-authorized ability check"
+  );
+  assert.ok(roll.includes("s02Call('s02_roll_gm_request'"));
+  assert.ok(roll.includes("p_request_kind:'check'"));
+  assert.ok(roll.includes("p_marker_index:request.markerIndex"));
+  assert.ok(!roll.includes("dnd_roll_dice"));
+});
+
+
 test("V5 Sahne tab uses the canonical deterministic engine inside A16.35.1", () => {
   assert.match(html, /<script src="\.\.\/gm_scene\/gm_scene_engine\.js"><\/script>/);
   assert.match(html, /data-tab="scene"/);

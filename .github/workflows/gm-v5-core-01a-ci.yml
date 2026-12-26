@@ -173,6 +173,8 @@ jobs:
 
       - name: Verify real multi-player S-02 initiative receipts
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-initiative-receipts.sql
+      - name: Verify targeted multi-player S-02 checks and saving-throw receipts
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-check-roll-requests.sql
 
       - name: Install V5 Combat migrations alongside canonical S-02 in isolated mixed fixture
         run: |
