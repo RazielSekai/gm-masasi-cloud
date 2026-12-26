@@ -178,7 +178,7 @@ test("V5 Sahne tab uses the canonical deterministic engine inside A16.35.1", () 
   assert.match(html, /renderV5ScenePage\(room,players\)/);
   assert.match(html, /Ortak Sahne Haritası/);
   assert.match(html, /window\.GMSceneEngine\.generateScene/);
-  assert.match(html, /window\.GMSceneEngine\.renderToString/);
+  assert.match(html, /engine\.renderToString/);
   assert.match(html, /window\.GMSceneEngine\.addEntity/);
   assert.match(html, /window\.GMSceneEngine\.moveEntity/);
   assert.match(html, /window\.GMSceneEngine\.removeEntity/);
