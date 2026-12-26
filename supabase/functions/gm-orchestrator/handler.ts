@@ -1117,12 +1117,14 @@ export function createHandler(deps: Dependencies) {
                   elapsed_ms: 0,
                 };
               } else {
-                for (const npcId of selected) activeSceneNpcIds.add(npcId);
                 result = await executeTool({
                   id: call.id,
                   name: call.name,
                   args: call.arguments,
                 }, parsed, authHeader, supabaseUrl, apiKey);
+                if (result.response.ok === true) {
+                  for (const npcId of selected) activeSceneNpcIds.add(npcId);
+                }
               }
             } else {
               result = await executeTool({
