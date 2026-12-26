@@ -878,3 +878,110 @@ Deno.test("Combat Owner rejects an initiative total that is not natural d20 plus
     throw new Error("Invalid S-02 initiative total was accepted: "+JSON.stringify(body));
   }
 });
+
+
+Deno.test("Player S-02 initiative cannot stand in for GM-controlled NPC initiative", async () => {
+  const pair = await makeSigningPair();
+  const initiative = {
+    status:"ready",
+    expected_count:2,
+    received_count:2,
+    expected_member_ids:[
+      "a1000000-0000-4000-8000-000000000001",
+      "a1000000-0000-4000-8000-000000000002",
+    ],
+    missing_member_ids:[],
+    results:[
+      {
+        member_id:"a1000000-0000-4000-8000-000000000001",
+        initiative_total:15,natural:13,dex_modifier:2,dex_score:14,
+        receipt_id:"a2000000-0000-4000-8000-000000000001",
+      },
+      {
+        member_id:"a1000000-0000-4000-8000-000000000002",
+        initiative_total:12,natural:8,dex_modifier:4,dex_score:18,
+        receipt_id:"a2000000-0000-4000-8000-000000000002",
+      },
+    ],
+  };
+  const owner=await makeOwnerHandler(pair.publicJwk,{
+    active:args=>({
+      contract_version:"GM_OWNER_RESULT_V1",
+      status:"found",
+      room_id:args.p_room_id,
+      world_id:args.p_world_id,
+      campaign_id:args.p_campaign_id,
+      encounter:{
+        encounter_id:ENCOUNTER_ID,
+        status:"collecting_initiative",
+        revision:1,
+        roster_snapshot:{
+          players:[
+            {actor_id:"a1000000-0000-4000-8000-000000000001",display_name:"Raziel"},
+            {actor_id:"a1000000-0000-4000-8000-000000000002",display_name:"Nero"},
+          ],
+          npcs:[
+            {actor_id:"npc:goblin-scout",display_name:"Goblin Scout",actor_type:"npc"},
+          ],
+          source:"dnd_players.id+gm_memory.active_presence",
+          source_memory_revision:42,
+        },
+      },
+    }),
+    initiative:()=>initiative,
+  });
+  const response=await owner.handler(await makeOwnerEnvelope(pair,"query_encounter"));
+  const body=await response.json();
+  const result=body.initiative_status;
+  if(response.status!==200 ||
+     result?.status!=="ready" ||
+     result?.resolution_status!=="awaiting_gm_npc_initiative" ||
+     result?.player_resolution_status!=="ready_for_gm_confirmation" ||
+     result?.npc_initiative_status?.status!=="awaiting_gm_initiative" ||
+     result?.npc_initiative_status?.expected_count!==1 ||
+     result?.npc_initiative_status?.pending_actor_ids?.[0]!=="npc:goblin-scout" ||
+     result?.order_preview?.length!==2) {
+    throw new Error("Player receipts incorrectly completed NPC/combined initiative: "+JSON.stringify(body));
+  }
+});
+
+Deno.test("Combat Owner rejects malformed or duplicate NPC identities in persisted encounter snapshots", async () => {
+  const pair = await makeSigningPair();
+  const initiative = {
+    status:"ready",
+    expected_count:1,
+    received_count:1,
+    expected_member_ids:["a1000000-0000-4000-8000-000000000001"],
+    missing_member_ids:[],
+    results:[{
+      member_id:"a1000000-0000-4000-8000-000000000001",
+      initiative_total:12,natural:10,dex_modifier:2,dex_score:14,
+      receipt_id:"a2000000-0000-4000-8000-000000000001",
+    }],
+  };
+  const owner=await makeOwnerHandler(pair.publicJwk,{
+    active:args=>({
+      contract_version:"GM_OWNER_RESULT_V1",status:"found",
+      room_id:args.p_room_id,world_id:args.p_world_id,campaign_id:args.p_campaign_id,
+      encounter:{
+        encounter_id:ENCOUNTER_ID,status:"collecting_initiative",revision:1,
+        roster_snapshot:{
+          players:[{actor_id:"a1000000-0000-4000-8000-000000000001",display_name:"Raziel"}],
+          npcs:[
+            {actor_id:"npc:goblin-scout",display_name:"Scout"},
+            {actor_id:"npc:goblin-scout",display_name:"Duplicate"},
+          ],
+        },
+      },
+    }),
+    initiative:()=>initiative,
+  });
+  const response=await owner.handler(await makeOwnerEnvelope(pair,"query_encounter"));
+  const body=await response.json();
+  if(response.status!==200 ||
+     body.initiative_status?.status!=="rejected" ||
+     body.initiative_status?.error_code!=="ENCOUNTER_NPC_ROSTER_INVALID" ||
+     body.initiative_status?.order_preview) {
+    throw new Error("Malformed persisted NPC roster was allowed into initiative: "+JSON.stringify(body));
+  }
+});
