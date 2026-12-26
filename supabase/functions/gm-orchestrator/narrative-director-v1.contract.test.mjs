@@ -50,7 +50,10 @@ test("GM-özel NPC bağlamı ana anlatıcı paketinden ayrıdır ve cue doğrula
 });
 
 test("V4 submit sözleşmesi ve tur başına tek yazma koruması korunur", () => {
-  assert.match(source, /import \{ applyGmUpdateV4, V4_SUBMIT_TOOL \} from "\.\/v4-adapter\.mjs"/);
+  assert.match(source, /import \{ applyGmUpdateV4, readGmInventoryDeltaV4, V4_SUBMIT_TOOL \} from "\.\/v4-adapter\.mjs"/);
+  assert.match(source, /readGmInventoryDeltaV4\(\{/);
+  assert.match(source, /ENVANTER OLAY BATCH/);
+  assert.match(source, /inventoryBatch,/);
   assert.match(source, /GM_V4_WRITE_ENABLED/);
   assert.match(source, /const narrativeTools = parsed\.runtimeBridge[\s\S]*?FUNCTION_DECLARATIONS\.filter\(\(tool\) => tool\.name !== "start_v5_encounter"\)/);
   assert.match(source, /function narrativeSubmitTool\(userMessage: string\)/);
@@ -59,6 +62,8 @@ test("V4 submit sözleşmesi ve tur başına tek yazma koruması korunur", () =>
   assert.match(source, /v4WriteAttempted\s*\|\|\s*calls\.length\s*!==\s*1/);
   assert.match(source, /applyGmUpdateV4\(call\.arguments/);
   assert.match(source, /narrative_scene_quality_rejected/);
+  assert.match(source, /memory_patch\.upsert\.quests/);
+  assert.match(source, /journal_updates/);
 });
 
 
