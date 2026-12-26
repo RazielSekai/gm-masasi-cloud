@@ -1663,16 +1663,13 @@ test("a doubtful NPC's social bargain cannot be persisted without a verified Per
   const rollMarker = "[[ZAR_ISTEGI:" + userId + ":cha:13:kontrol:persuasion]]";
   const noRollArgs = withSceneBridge({
     narrative: scene,
-    action_resolution: abilityCheckResolution({
-      actionSummary: "Raziel hancıyı ikna etmeye ve silahı emanet almaya çalışır",
-      ability: "cha", skill: "persuasion", dc: 13, marker: "",
-    }),
+    action_resolution: noRollResolution("Raziel Barnabas'a ödeme sözü vererek güven kazanmaya çalışır; sonuç henüz kesin değildir."),
     memory_patch: { set: {}, upsert: {}, remove: {} },
     journal_updates: [],
     inventory_ops: [],
     currency_ops: [],
   }, socialHook);
-  const rollNarrative = scene + "\n\nRaziel'in güvencesi için Charisma (Persuasion) kontrolü gerekiyor. DC 13.\n" + rollMarker + "\n\n" + socialHook;
+  const rollNarrative = scene.replace(socialHook, "").trimEnd() + "\n\nRaziel'in güvencesi için Charisma (Persuasion) kontrolü gerekiyor. DC 13.\n" + rollMarker + "\n\n" + socialHook;
   const prematureWeaponAdd = {
     player_id: userId, action: "add", item_id: "phb:rapier", name: "Rapier", quantity: 1,
   };
