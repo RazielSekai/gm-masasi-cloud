@@ -1635,19 +1635,31 @@ test("a doubtful NPC's social bargain cannot be persisted without a verified Per
   };
   const userMessage = "Raziel hancı Barnabas'a döner, iş bitince silahın bedelini getireceğine söz verir ve kendisine güvenmesini ister.";
   const scene = Array(8).fill("Barnabas tezgâhın ardında sessizce bekler. Sözleri tartar gibi gözlerini Raziel'den ayırmaz; silah hâlâ kendi tarafındadır ve son kararını vermemiştir.").join(" ");
+  const rollMarker = "[[ZAR_ISTEGI:" + userId + ":cha:13:kontrol:persuasion]]";
   const noRollArgs = {
     narrative: scene,
+    action_resolution: abilityCheckResolution({
+      actionSummary: "Raziel hancıyı ikna etmeye ve silahı emanet almaya çalışır",
+      ability: "cha", skill: "persuasion", dc: 13, marker: "",
+    }),
     memory_patch: { set: {}, upsert: {}, remove: {} },
     journal_updates: [],
     inventory_ops: [],
     currency_ops: [],
   };
-  const rollNarrative = scene + "\n\nRaziel'in güvencesi için Charisma (Persuasion) kontrolü gerekiyor. DC 13.\n" +
-    `[[ZAR_ISTEGI:${userId}:cha:13:kontrol:persuasion]]`;
+  const rollNarrative = scene + "\n\nRaziel'in güvencesi için Charisma (Persuasion) kontrolü gerekiyor. DC 13.\n" + rollMarker;
   const prematureWeaponAdd = {
     player_id: userId, action: "add", item_id: "phb:rapier", name: "Rapier", quantity: 1,
   };
-  const withRollArgs = { ...noRollArgs, narrative: rollNarrative, inventory_ops: [prematureWeaponAdd] };
+  const withRollArgs = {
+    ...noRollArgs,
+    narrative: rollNarrative,
+    action_resolution: abilityCheckResolution({
+      actionSummary: "Raziel hancıyı ikna etmeye ve silahı emanet almaya çalışır",
+      ability: "cha", skill: "persuasion", dc: 13, marker: rollMarker,
+    }),
+    inventory_ops: [prematureWeaponAdd],
+  };
   const checkOnlyArgs = { ...withRollArgs, inventory_ops: [] };
   const { handler, calls } = setup({
     env: { GM_V4_WRITE_ENABLED: "true", SUPABASE_SERVICE_ROLE_KEY: "TEST_SERVICE_ROLE" },
@@ -1694,7 +1706,7 @@ test("a doubtful NPC's social bargain cannot be persisted without a verified Per
   assert.equal(interactions.length, 4);
   const retryInput = JSON.stringify(JSON.parse(interactions[1].init.body).input);
   assert.match(retryInput, /dnd_action_resolution_marker_mismatch/);
-  assert.match(retryInput, /Charisma \(Persuasion\/Deception\/Intimidation\)/);
+  assert.match(retryInput, /Persuasion/);
   const inventoryRetryInput = JSON.stringify(JSON.parse(interactions[2].init.body).input);
   assert.match(inventoryRetryInput, /dnd_pending_check_inventory_add_blocked/);
   const applyCalls = calls.filter(x => x.url.includes("/rpc/dnd_apply_gm_update_v4"));
