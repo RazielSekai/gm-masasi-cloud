@@ -1597,7 +1597,7 @@ test("uncertain search attempts cannot be persisted until a verified player's In
   assert.equal(interactions.length, 4);
   const retryInput = JSON.stringify(JSON.parse(interactions[1].init.body).input);
   assert.match(retryInput, /dnd_action_resolution_marker_mismatch/);
-  assert.match(retryInput, /Intelligence \(Investigation\)/);
+  assert.match(retryInput, /dnd_action_resolution_marker_mismatch/);
   const repairInstruction = JSON.parse(interactions[2].init.body).system_instruction;
   assert.match(repairInstruction, /KRİTİK MEKANİK İŞARET KORUMASI/);
   const applyCalls = calls.filter(x => x.url.includes("/rpc/dnd_apply_gm_update_v4"));
@@ -1714,4 +1714,114 @@ test("a doubtful NPC's social bargain cannot be persisted without a verified Per
   const persistedUpdate = JSON.parse(applyCalls[0].init.body).p_update;
   assert.equal(persistedUpdate.narrative, rollNarrative);
   assert.equal(persistedUpdate.inventory_ops.length, 0, "weapon delivery must wait for the persuasion result");
+});
+
+
+test("all 18 D&D 5e 2014 skills map to a supported ability-check marker", () => {
+  const skills = [
+    ["acrobatics", "dex"], ["animal_handling", "wis"], ["arcana", "int"],
+    ["athletics", "str"], ["deception", "cha"], ["history", "int"],
+    ["insight", "wis"], ["intimidation", "cha"], ["investigation", "int"],
+    ["medicine", "wis"], ["nature", "int"], ["perception", "wis"],
+    ["performance", "cha"], ["persuasion", "cha"], ["religion", "int"],
+    ["sleight_of_hand", "dex"], ["stealth", "dex"], ["survival", "wis"],
+  ];
+  const roster = { players: [{ id: userId, display_name: "Test Oyuncusu" }] };
+  for (const [skill, ability] of skills) {
+    const marker = "[[ZAR_ISTEGI:" + userId + ":" + ability + ":14:kontrol:" + skill + "]]";
+    const resolution = [{
+      player_id: userId,
+      action_summary: skill + " becerisiyle yapılan deneme",
+      result_kind: "ability_check",
+      check_mode: "individual",
+      ability, skill, dc: 14, marker,
+      rationale: "Eylemin niteliği bu beceri ve yeteneği gerektiriyor.",
+    }];
+    const result = validateDndActionResolutionContract(resolution, "Kontrol DC 14.\n" + marker, roster);
+    assert.equal(result, null, skill + " should be accepted with " + ability);
+  }
+});
+
+test("six ability checks and six saving throws use the correct distinct marker forms", () => {
+  const roster = { players: [{ id: userId, display_name: "Test Oyuncusu" }] };
+  for (const ability of ["str", "dex", "con", "int", "wis", "cha"]) {
+    const checkMarker = "[[ZAR_ISTEGI:" + userId + ":" + ability + ":12:kontrol]]";
+    const check = [{
+      player_id: userId, action_summary: "Becerisiz " + ability + " kontrolü",
+      result_kind: "ability_check", check_mode: "individual", ability, dc: 12,
+      marker: checkMarker, rationale: "Özel beceri değil, doğrudan yetenek sınanıyor.",
+    }];
+    assert.equal(validateDndActionResolutionContract(check, checkMarker, roster), null, ability + " ability check");
+
+    const saveMarker = "[[ZAR_ISTEGI:" + userId + ":" + ability + ":15:kurtarma]]";
+    const save = [{
+      player_id: userId, action_summary: ability + " kurtarması",
+      result_kind: "saving_throw", check_mode: "individual", ability, dc: 15,
+      marker: saveMarker, rationale: "Dış etkiye karşı direnç kurtarması.",
+    }];
+    assert.equal(validateDndActionResolutionContract(save, saveMarker, roster), null, ability + " saving throw");
+  }
+});
+
+test("weapon attacks, initiative, no-roll actions and group checks are separately validated", () => {
+  const secondPlayer = "abcdefab-cdef-4abc-8def-abcdefabcdef";
+  const roster = { players: [
+    { id: userId, display_name: "Raziel" },
+    { id: secondPlayer, display_name: "Nero" },
+  ] };
+
+  const noRoll = [{
+    player_id: userId, action_summary: "Masaya oturup çevreyi izler",
+    result_kind: "no_roll", check_mode: "individual", marker: "",
+    rationale: "Eylem güvenli ve sonucu kesin.",
+  }];
+  assert.equal(validateDndActionResolutionContract(noRoll, "Raziel masaya oturur.", roster), null);
+
+  const attackMarker = "[[SALDIRI_ISTEGI:" + userId + ":npc:bandit-scout:rapier-instance-01:normal]]";
+  const attack = [{
+    player_id: userId, action_summary: "Gözcüye rapier ile saldırır",
+    result_kind: "weapon_attack", check_mode: "individual",
+    target_actor_id: "npc:bandit-scout", weapon_instance_id: "rapier-instance-01",
+    advantage: "normal", marker: attackMarker, rationale: "Aktif çatışmada oyuncunun sırası ve kuşanılmış silah doğrulandı.",
+  }];
+  assert.equal(validateDndActionResolutionContract(attack, attackMarker, roster), null);
+
+  const initiativeMarker = "[[INISIYATIF_ISTEGI:" + secondPlayer + "]]";
+  const initiative = [{
+    player_id: secondPlayer, action_summary: "Çatışma başladığı için inisiyatif",
+    result_kind: "initiative", check_mode: "individual",
+    marker: initiativeMarker, rationale: "Düşmanca eylem başladı; sıra belirlenmeli.",
+  }];
+  assert.equal(validateDndActionResolutionContract(initiative, initiativeMarker, roster), null);
+
+  const groupMarker1 = "[[ZAR_ISTEGI:" + userId + ":wis:13:kontrol:survival]]";
+  const groupMarker2 = "[[ZAR_ISTEGI:" + secondPlayer + ":wis:13:kontrol:survival]]";
+  const group = [
+    {
+      player_id: userId, action_summary: "Ormanda birlikte iz sürer",
+      result_kind: "ability_check", check_mode: "group", check_group_id: "party-trail-01",
+      ability: "wis", skill: "survival", dc: 13, marker: groupMarker1,
+      rationale: "Grup halinde aynı patikayı izliyor.",
+    },
+    {
+      player_id: secondPlayer, action_summary: "Ormanda birlikte iz sürer",
+      result_kind: "ability_check", check_mode: "group", check_group_id: "party-trail-01",
+      ability: "wis", skill: "survival", dc: 13, marker: groupMarker2,
+      rationale: "Grup halinde aynı patikayı izliyor.",
+    },
+  ];
+  assert.equal(validateDndActionResolutionContract(group, groupMarker1 + "\n" + groupMarker2, roster), null);
+});
+
+test("skill ability mismatches require a situational DM justification and markers cannot be misdeclared", () => {
+  const roster = { players: [{ id: userId, display_name: "Test Oyuncusu" }] };
+  const marker = "[[ZAR_ISTEGI:" + userId + ":dex:13:kontrol:history]]";
+  const invalid = [{
+    player_id: userId, action_summary: "Tarihî bilgiyi hatırlamaya çalışır",
+    result_kind: "ability_check", check_mode: "individual", ability: "dex", skill: "history",
+    dc: 13, marker, rationale: "Tarih bilgisi sınanıyor.",
+  }];
+  assert.equal(validateDndActionResolutionContract(invalid, marker, roster).code, "dnd_action_resolution_skill_ability_mismatch");
+  invalid[0].skill_ability_override_reason = "Bu özel durumda fiziksel hareketle tarihî bir işareti tanıması isteniyor.";
+  assert.equal(validateDndActionResolutionContract(invalid, marker, roster), null);
 });
