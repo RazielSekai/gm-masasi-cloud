@@ -121,7 +121,14 @@ jobs:
         run: deno check supabase/functions/gm-v5-runtime/handler.ts supabase/functions/gm-orchestrator/handler.ts supabase/functions/gm-context/handler.ts supabase/functions/_shared/gm-v5-narrative-bridge.ts
 
       - name: Run existing GM Context, Orchestrator and V4 adapter suites
-        run: node --experimental-strip-types --test supabase/functions/gm-context/handler.test.mjs supabase/functions/gm-orchestrator/handler.test.mjs tests/gm-v4-orchestrator/v4-adapter.test.mjs
+        run: >
+          node --experimental-strip-types --test
+          supabase/functions/_shared/npc-personality.test.mjs
+          supabase/functions/gm-context/handler.test.mjs
+          supabase/functions/gm-narrator/handler.test.mjs
+          supabase/functions/gm-orchestrator/handler.test.mjs
+          supabase/functions/gm-orchestrator/narrative-director-v1.contract.test.mjs
+          tests/gm-v4-orchestrator/v4-adapter.test.mjs
 
       - name: Type-check V5 Runtime, Combat Owner and NPC profile
         run: deno check supabase/functions/gm-v5-runtime/handler.ts supabase/functions/gm-v5-combat-owner/handler.ts supabase/functions/_shared/npc-combat-profile.v1.ts
