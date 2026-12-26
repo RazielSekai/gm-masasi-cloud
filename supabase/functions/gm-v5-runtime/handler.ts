@@ -783,7 +783,7 @@ export function createHandler(deps: Dependencies = {}) {
         message.startsWith("ATTESTATION") || message.startsWith("ROOT_") ? 503 :
         message.startsWith("RPC_") ? 503 :
         400;
-      return errorResponse(status, message.replace(/[^A-Z0-9_]/g, "_").slice(0, 80));
+      return errorResponse(status, message.toUpperCase().replace(/[^A-Z0-9_]/g, "_").slice(0, 80));
     }
   };
 
