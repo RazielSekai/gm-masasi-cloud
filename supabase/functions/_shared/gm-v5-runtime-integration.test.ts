@@ -269,7 +269,7 @@ Deno.test("A definitive Combat Owner rejection is stored as rejected, not left p
         status: "active",
         key_id: "runtime-key-01",
         algorithm: "ES256",
-        public_jwk: await crypto.subtle.exportKey("jwk", (await makeSigningPair()).publicJwk as CryptoKey).catch(() => ({})),
+        public_jwk: pair.publicJwk,
       });
     }
     if (url.endsWith("/rest/v1/rpc/gm_v5_begin_operation_v1")) {
@@ -299,7 +299,7 @@ Deno.test("A definitive Combat Owner rejection is stored as rejected, not left p
   };
 
   const handler = createRuntimeHandler({
-    env: runtimeEnv((await makeSigningPair()).privateJwk),
+    env: runtimeEnv(pair.privateJwk),
     fetch,
     now: () => NOW,
     randomUUID: () => "b0000000-0000-4000-8000-000000000001",
