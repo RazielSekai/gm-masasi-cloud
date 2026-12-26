@@ -454,6 +454,97 @@
       }
     };
 
+    const submitNpcInitiative = async () => {
+      resolveInitiativeButton.disabled = true;
+      try {
+        const activeContext = getContext();
+        if (!activeContext || activeContext.roomCode !== panel.dataset.roomCode) {
+          throw new Error("Etkin GM oda oturumu bulunamadı veya oda değişti.");
+        }
+
+        let operation = readJson(npcInitiativePendingKey(activeContext.roomCode), null);
+        if (!operation) {
+          const rows = [...npcEditor.querySelectorAll("[data-v5-npc-profile-row]")];
+          const npcProfiles = rows.map((row) => {
+            const read = (field) => row.querySelector(`[data-field="${field}"]`);
+            const integer = (field, label, min, max) => {
+              const input = read(field);
+              const value = Number(input?.value);
+              if (!input || input.value.trim() === "" || !Number.isInteger(value) || value < min || value > max) {
+                throw new Error(`${row.dataset.npcId} için ${label} ${min}–${max} arasında tam sayı olmalı.`);
+              }
+              return value;
+            };
+            const armorClass = integer("armorClass","Zırh Sınıfı",0,40);
+            const hpCurrent = integer("hpCurrent","Mevcut Can",0,99999);
+            const hpMaximum = integer("hpMaximum","Maksimum Can",1,99999);
+            if (hpCurrent > hpMaximum) {
+              throw new Error(`${row.dataset.npcId} için Mevcut Can, Maksimum Can değerini aşamaz.`);
+            }
+            const speedWalk = integer("speedWalk","Yürüme hızı",0,1000);
+            const abilityScores = {
+              str:integer("str","Güç",1,30),
+              dex:integer("dex","Çeviklik",1,30),
+              con:integer("con","Dayanıklılık",1,30),
+              int:integer("int","Zekâ",1,30),
+              wis:integer("wis","Bilgelik",1,30),
+              cha:integer("cha","Karizma",1,30),
+            };
+            const entityKind = read("entityKind")?.value;
+            if (!["npc","monster","summon"].includes(entityKind)) {
+              throw new Error(`${row.dataset.npcId} için savaşçı türü seçilmedi.`);
+            }
+            const rosterEntry = npcs.find((item) => item.actor_id === row.dataset.npcId);
+            const name = String(rosterEntry?.display_name || rosterEntry?.name || row.dataset.npcId);
+            return {
+              actorId:row.dataset.npcId,
+              name,
+              entityKind,
+              statBlock:{
+                armorClass,
+                hitPoints:{current:hpCurrent,maximum:hpMaximum,temporary:0},
+                abilityScores,
+                savingThrowBonuses:{},
+                speed:{walk:speedWalk},
+              },
+            };
+          });
+
+          if (npcs.length && npcProfiles.length !== npcs.length) {
+            throw new Error("Aktif sahnedeki her NPC için ayrı savaş profili gerekli.");
+          }
+          const next = newOperation(activeContext.roomCode);
+          operation = {
+            ...next,
+            idempotency_key:"initiative:" + activeContext.roomCode + ":" + next.operation_id,
+            npc_profiles:npcProfiles,
+          };
+          localStorage.setItem(npcInitiativePendingKey(activeContext.roomCode),JSON.stringify(operation));
+        }
+
+        showStatus(panel,"GM onaylı profiller A16.16 ile doğrulanıyor; S-02 NPC zarları ve oyuncu makbuzları birleştiriliyor…");
+        const body = await callRuntime(activeContext,operation,"resolve_initiative");
+        const outcome = describeResult(body);
+        showStatus(panel,outcome.text,outcome.kind);
+        if (body.status === "committed" || body.status === "duplicate") {
+          localStorage.removeItem(npcInitiativePendingKey(activeContext.roomCode));
+          const owner = body.owner_result || {};
+          renderEncounter(body.encounter || owner.encounter || null,null,
+            body.initiative_status || owner.initiative_status || null);
+          await refreshActive();
+        } else if (body.status === "awaiting_tiebreak") {
+          showStatus(panel,"Zarlar doğrulandı fakat 5e beraberliği var. Sıra kaydedilmedi; yeniden zar atılmadı.", "warning");
+        } else if (outcome.terminal) {
+          localStorage.removeItem(npcInitiativePendingKey(activeContext.roomCode));
+        }
+      } catch (error) {
+        showStatus(panel,String(error?.message || error),"error");
+      } finally {
+        resolveInitiativeButton.disabled = false;
+        refreshButton();
+      }
+    };
+
     const submit = async () => {
       createButton.disabled = true;
       try {
@@ -485,6 +576,7 @@
     };
 
     createButton.addEventListener("click", submit);
+    resolveInitiativeButton.addEventListener("click",submitNpcInitiative);
     refreshButtonElement.addEventListener("click",refreshActive);
     refreshButton();
     if (readPending(context.roomCode)) {
