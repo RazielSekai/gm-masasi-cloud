@@ -106,7 +106,7 @@ test("her oyuncu eylemi tüm D&D 5e 2014 zar türleriyle sınıflandırılır", 
   assert.match(source, /SALDIRI_ISTEGI/);
   assert.match(source, /INISIYATIF_ISTEGI/);
   assert.match(source, /no_roll/);
-  const gate = source.indexOf("validateDndActionResolutionContract(call.arguments?.action_resolution");
+  const gate = source.indexOf("return Boolean(validateDndActionResolutionContract(");
   const write = source.indexOf("v4WriteAttempted = true;", gate);
   assert.ok(gate >= 0 && write > gate, "structured D&D action resolution must precede the durable write");
   assert.match(source, /dnd_action_resolution_required/);
