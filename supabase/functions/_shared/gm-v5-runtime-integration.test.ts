@@ -1465,7 +1465,7 @@ Deno.test("actual Runtime + Orchestrator + Gemini + V4/NE narrative integration 
   const commandRequestId = "a3000000-0000-4000-8000-000000000001";
   const operationId = "a4000000-0000-4000-8000-000000000001";
   const chatMessage = "Raziel tüccarın bakır jetonunu soruyor.";
-  const committedNarrative = "Tüccar bakır jetonu avucunda çevirir. Hanın gürültüsü bir anlığına uzaklaşır.";
+  const committedNarrative = "Tüccar bakır jetonu avucunda çevirir. Hanın gürültüsü bir anlığına uzaklaşır. Tüccarın işaretin anlamını mı, yoksa jetonun geldiği yeri mi açıklamasını istersiniz?";
   const playerToken = "anonymous-player-access-token-for-full-integration";
   const gmKey = "server-only-room-gm-key-never-for-player-or-model";
   const roomContext = {
@@ -1505,6 +1505,16 @@ Deno.test("actual Runtime + Orchestrator + Gemini + V4/NE narrative integration 
       marker: "",
       rationale: "Bu basit bir bilgi sorusu; tek başına başarısızlık riski veya mekanik engel yok.",
     }],
+    scene_bridge: {
+      current_stage: "Tüccarın bakır jetonu tanımlaması",
+      resolved_beat: "Tüccar jetonu inceledi ve üzerindeki işarete dikkat çekti.",
+      transition: "await_player",
+      next_step: "Oyuncular işaretin anlamını veya jetonun geldiği yeri tüccara sorabilir.",
+      player_hook: "Tüccarın işaretin anlamını mı, yoksa jetonun geldiği yeri mi açıklamasını istersiniz?",
+      active_hook: "Tüccarın bakır jetondaki işaretin anlamı ve kökeni araştırılacak.",
+      pending_markers: [],
+      resolved_hooks: [],
+    },
     memory_patch: {
       set: { scene: "Külkapanı Hanı — tüccar bakır jetonu inceliyor." },
       upsert: { npcs: [], quests: [], clues: [], decisions: [], open_threads: [] },
