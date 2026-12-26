@@ -157,6 +157,9 @@ jobs:
       - name: Apply authoritative active-scene NPC roster migration
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226016000_v5_core_01a_active_scene_npc_roster.sql
 
+      - name: Apply GM-approved NPC combat profile and S-02 NPC dice receipt migration
+        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226018000_v5_npc_combat_profiles_and_initiative_receipts.sql
+
       - name: Runtime public-key registry lifecycle acceptance
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/key-registry.sql
 
@@ -165,6 +168,9 @@ jobs:
 
       - name: CORE-01A authoritative active-scene NPC roster acceptance
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/npc-roster.sql
+
+      - name: V5 GM-approved NPC profiles and S-02 initiative receipt acceptance
+        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/npc-initiative-receipts.sql
 
       - name: CORE-01A active encounter reconnect read acceptance
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/active-encounter-read.sql
