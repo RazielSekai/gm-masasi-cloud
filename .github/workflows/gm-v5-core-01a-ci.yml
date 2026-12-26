@@ -69,6 +69,9 @@ jobs:
       - name: Runtime signer and owner verifier candidate tests (Deno 2 CI only)
         run: deno test supabase/functions/_shared/gm-v5-attestation.test.ts
 
+      - name: V5 Edge feature-flag and service-role guard tests
+        run: deno test supabase/functions/_shared/gm-v5-edge-guards.test.ts
+
       - name: Type-check V5 Runtime and Combat Owner Edge handlers
         run: deno check supabase/functions/gm-v5-runtime/handler.ts supabase/functions/gm-v5-combat-owner/handler.ts
 
