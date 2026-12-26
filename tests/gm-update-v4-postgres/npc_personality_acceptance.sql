@@ -36,7 +36,7 @@ DECLARE
   v_session_state public.narrative_session_state%ROWTYPE;
   v_knowledge jsonb;
   v_relationship public.narrative_relationships%ROWTYPE;
-  v_receipt_status jsonb;
+  v_safe_receipt_status jsonb;
   v_wrong_key_rejected boolean := false;
   v_turn_no integer;
   v_reply text := 'Deneme Tüccarı Kayıp Mühür bilgisini öğrendi. Kampanya özeti güncellendi.';
@@ -308,15 +308,15 @@ BEGIN
 
   -- A repeated Orchestrator operation returns only the original player-facing
   -- narrative; it does not expose memory/mechanical payload or private NPC context.
-  v_receipt_status:=public.dnd_get_gm_update_v4_receipt_status_v1(
+  v_safe_receipt_status:=public.dnd_get_gm_update_v4_receipt_status_v1(
     'GME2E01','fixture-gm-key-not-a-secret',v_request_one
   );
-  IF v_receipt_status->>'found'<>'true'
-     OR v_receipt_status->>'replayable'<>'true'
-     OR v_receipt_status->>'narrative' IS DISTINCT FROM v_reply
-     OR v_receipt_status->>'mechanical_status'<>'replayed'
-     OR v_receipt_status->>'narrative_status'<>'applied'
-     OR (v_receipt_status ?| ARRAY['mechanical_payload','memory','gm_memory','npcs']) THEN
+  IF v_safe_receipt_status->>'found'<>'true'
+     OR v_safe_receipt_status->>'replayable'<>'true'
+     OR v_safe_receipt_status->>'narrative' IS DISTINCT FROM v_reply
+     OR v_safe_receipt_status->>'mechanical_status'<>'replayed'
+     OR v_safe_receipt_status->>'narrative_status'<>'applied'
+     OR (v_safe_receipt_status ?| ARRAY['mechanical_payload','memory','gm_memory','npcs']) THEN
     RAISE EXCEPTION 'V4_SAFE_RECEIPT_REPLAY_INVALID: %',v_receipt_status;
   END IF;
   BEGIN
