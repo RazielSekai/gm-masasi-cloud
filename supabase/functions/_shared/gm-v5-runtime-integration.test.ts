@@ -1624,11 +1624,14 @@ Deno.test("actual Runtime + Orchestrator + Gemini + V4/NE narrative integration 
         if (name === "dnd_get_narrative_context_read_v1") {
           return json({ session: { active_hooks: [] } });
         }
-        if (name === "dnd_get_gm_narrative_batch_v4") {
+        if (name === "dnd_get_gm_inventory_delta_v4") {
           return json({
-            batch_kind: "narrative",
             batch_id: "a6000000-0000-4000-8000-000000000001",
+            from_seq: 0,
             through_seq: 0,
+            is_handoff_snapshot: false,
+            events: [],
+            event_count: 0,
           });
         }
         if (name === "dnd_record_memory_shadow_v1") {
@@ -1647,13 +1650,13 @@ Deno.test("actual Runtime + Orchestrator + Gemini + V4/NE narrative integration 
           const update = body.p_update as Record<string, unknown>;
           if (body.p_gm_key !== gmKey ||
               update.request_id !== operationId ||
-              update.inventory_mode !== "narrative_only" ||
+              update.inventory_mode !== "standard" ||
               update.turn !== 7 ||
               update.base_revision !== 3 ||
               JSON.stringify(update.inventory_ops) !== "[]" ||
               JSON.stringify(update.currency_ops) !== "[]" ||
               JSON.stringify(update.engine_events) !== JSON.stringify({ combat: [], map: [] })) {
-            throw new Error("V4 write payload lost its operation id or narrative-only write boundary");
+            throw new Error("V4 write payload lost its operation id or standard inventory batch boundary");
           }
           return json({
             ok: true,
