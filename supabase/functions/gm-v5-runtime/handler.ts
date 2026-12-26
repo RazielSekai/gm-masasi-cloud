@@ -40,11 +40,11 @@ const CAPABILITIES = ["combat.encounter.create", "combat.encounter.query"];
 
 type RuntimeCommand = {
   protocol: "GM_GAME_COMMAND_V1";
-  action: "execute" | "query_operation" | "query_active_encounter" | "resolve_initiative" | "narrative.turn";
+  action: "execute" | "query_operation" | "query_active_encounter" | "resolve_initiative" | "narrative.turn" | "narrative.gm_turn";
   request_id: string;
   operation_id: string;
   idempotency_key?: string;
-  command_type?: "encounter.create" | "narrative.turn";
+  command_type?: "encounter.create" | "narrative.turn" | "narrative.gm_turn";
   expected_revisions?: { combat: null };
   payload?: {
     npc_ids?: string[];
@@ -236,7 +236,8 @@ function validateCommand(value: unknown): RuntimeCommand {
   }
   if (value.action !== undefined && value.action !== "execute" &&
       value.action !== "query_operation" && value.action !== "query_active_encounter" &&
-      value.action !== "resolve_initiative" && value.action !== "narrative.turn") {
+      value.action !== "resolve_initiative" && value.action !== "narrative.turn" &&
+      value.action !== "narrative.gm_turn") {
     throw new Error("COMMAND_ACTION_INVALID");
   }
   const action = (value.action ?? "execute") as RuntimeCommand["action"];
@@ -250,14 +251,17 @@ function validateCommand(value: unknown): RuntimeCommand {
   if (!isRecord(value.room_auth) || !ROOM_RE.test(normalizedRoomCode)) {
     throw new Error("ROOM_AUTH_INVALID");
   }
-  if (action === "narrative.turn") {
-    if (!onlyKeys(value.room_auth, ["room_code"]) ||
+  if (action === "narrative.turn" || action === "narrative.gm_turn") {
+    const isGmTurn = action === "narrative.gm_turn";
+    if (!onlyKeys(value.room_auth, isGmTurn ? ["room_code", "gm_key"] : ["room_code"]) ||
+        (isGmTurn && (typeof value.room_auth.gm_key !== "string" ||
+          value.room_auth.gm_key.length < 16 || value.room_auth.gm_key.length > 256)) ||
         typeof value.idempotency_key !== "string" || !IDEM_RE.test(value.idempotency_key) ||
-        value.command_type !== "narrative.turn" ||
+        value.command_type !== action ||
         !isRecord(value.payload) || !onlyKeys(value.payload, ["user_message", "npc_ids"]) ||
         typeof value.payload.user_message !== "string" ||
         !value.payload.user_message.trim() || value.payload.user_message.length > 4_000) {
-      throw new Error("NARRATIVE_TURN_COMMAND_INVALID");
+      throw new Error(isGmTurn ? "NARRATIVE_GM_TURN_COMMAND_INVALID" : "NARRATIVE_TURN_COMMAND_INVALID");
     }
     const npcIds = value.payload.npc_ids === undefined ? [] : value.payload.npc_ids;
     if (!Array.isArray(npcIds) || npcIds.length > 8 ||
@@ -311,8 +315,8 @@ function validateCommand(value: unknown): RuntimeCommand {
     request_id: value.request_id,
     operation_id: value.operation_id,
     ...(typeof value.idempotency_key === "string" ? { idempotency_key: value.idempotency_key } : {}),
-    ...(value.command_type === "encounter.create" || value.command_type === "narrative.turn"
-      ? { command_type: value.command_type as "encounter.create" | "narrative.turn" } : {}),
+    ...(value.command_type === "encounter.create" || value.command_type === "narrative.turn" || value.command_type === "narrative.gm_turn"
+      ? { command_type: value.command_type as "encounter.create" | "narrative.turn" | "narrative.gm_turn" } : {}),
     ...(isRecord(value.expected_revisions) ? { expected_revisions: value.expected_revisions as { combat: null } } : {}),
     ...(isRecord(value.payload) ? { payload: value.payload as RuntimeCommand["payload"] } : {}),
     room_auth: {
@@ -589,6 +593,30 @@ async function callNarrativeOrchestrator(
   return asRecord(body, "NARRATIVE_ORCHESTRATOR_RESULT_INVALID");
 }
 
+async function callGmNarrativeOrchestrator(
+  fetchImpl: Fetcher,
+  supabaseUrl: string,
+  apiKey: string,
+  authorization: string,
+  request: AnyRecord,
+): Promise<AnyRecord> {
+  const response = await timedFetch(fetchImpl,
+    supabaseUrl.replace(/\\/+$/, "") + "/functions/v1/gm-orchestrator", {
+      method: "POST",
+      headers: {
+        apikey: apiKey,
+        Authorization: authorization,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(request),
+      cache: "no-store",
+    }, NARRATIVE_TIMEOUT_MS);
+  const body = parseJsonText(await response.text());
+  if (!response.ok) throw new Error("NARRATIVE_ORCHESTRATOR_HTTP_" + response.status);
+  return asRecord(body, "NARRATIVE_ORCHESTRATOR_RESULT_INVALID");
+}
+
 async function callOwner(
   fetchImpl: Fetcher,
   supabaseUrl: string,
@@ -664,6 +692,61 @@ export function createHandler(deps: Dependencies = {}) {
       const command = validateCommand(await readBody(httpRequest));
       const authorization = httpRequest.headers.get("authorization");
       const { userId, isAnonymous } = await authenticateUser(fetchImpl, supabaseUrl, apiKey, authorization);
+
+      if (command.action === "narrative.gm_turn") {
+        if (isAnonymous) throw new Error("ANONYMOUS_USER_BLOCKED");
+        if (env("GM_V5_NARRATIVE_BRIDGE_ENABLED") === "false") {
+          return errorResponse(403, "NARRATIVE_BRIDGE_DISABLED");
+        }
+        const rosterData = await rpc(fetchImpl, supabaseUrl, apiKey,
+          authorization ?? "", "dnd_get_gm_player_roster_v1", {
+            p_room_code: command.room_auth.room_code,
+            p_gm_key: command.room_auth.gm_key,
+          });
+        const roster = validateRoster(rosterData, false);
+        if (roster.players.length < 1 || roster.players.length > 12) {
+          throw new Error("GM_ROSTER_INVALID");
+        }
+
+        const narrative = await callGmNarrativeOrchestrator(
+          fetchImpl, supabaseUrl, apiKey, authorization ?? "", {
+            protocol: "GM_ORCHESTRATOR_V1",
+            schema_version: 1,
+            request_id: command.request_id,
+            room_code: command.room_auth.room_code,
+            gm_key: command.room_auth.gm_key,
+            user_message: (command.payload?.user_message ?? "").trim(),
+            npc_ids: command.payload?.npc_ids ?? [],
+            budget_chars: 8_500,
+          },
+        );
+        if (narrative.protocol !== "GM_ORCHESTRATOR_V1" ||
+            narrative.ok !== true || typeof narrative.text !== "string" ||
+            !narrative.text.trim() ||
+            !isRecord(narrative.write_result) || narrative.write_result.ok !== true) {
+          return result("rejected", command.operation_id, {
+            error_code: "NARRATIVE_GM_TURN_NOT_COMMITTED",
+            request_id: command.request_id,
+            orchestrator_result: {
+              protocol: narrative.protocol ?? null,
+              ok: narrative.ok ?? false,
+              error: narrative.error ?? null,
+              write_result: narrative.write_result ?? null,
+            },
+            retry: { retryable: false, same_command_only: true, action: "narrative.gm_turn", retry_after_ms: 0 },
+          });
+        }
+        return result("committed", command.operation_id, {
+          request_id: command.request_id,
+          room_id: roster.roomId,
+          narrative: narrative.text,
+          write_result: narrative.write_result,
+          context: narrative.context ?? null,
+          usage: narrative.usage ?? null,
+          provider_state: narrative.provider_state ?? "stateless",
+          retry: { retryable: false, same_command_only: true, action: "narrative.gm_turn", retry_after_ms: 0 },
+        });
+      }
 
       if (command.action === "narrative.turn") {
         if (env("GM_V5_NARRATIVE_BRIDGE_ENABLED") === "false") {
