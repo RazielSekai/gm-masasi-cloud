@@ -327,6 +327,34 @@ export function createHandler(deps: Dependencies = {}) {
           });
 
       if (!isRecord(result)) return errorResponse(502, "OWNER_RESULT_INVALID");
+
+      // S-02 remains the owner of dice, permits and receipts. Combat only reads
+      // its current verified initiative projection; it never trusts browser storage.
+      if (envelope.action === "query_encounter" && result.status === "found") {
+        try {
+          const initiative = await rpc(
+            fetchImpl,
+            supabaseUrl,
+            serviceKey,
+            "s02_get_gm_initiative_receipts_v1",
+            { p_room_id: request.room_id },
+          );
+          result.initiative_status = isRecord(initiative)
+            ? initiative
+            : { status: "unavailable", reason: "S02_RECEIPT_RESULT_INVALID" };
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "";
+          if (message === "OWNER_DATABASE_404") {
+            result.initiative_status = {
+              status: "unavailable",
+              reason: "S02_RECEIPT_API_NOT_INSTALLED",
+            };
+          } else {
+            throw error;
+          }
+        }
+      }
+
       return jsonResponse(200, {
         contract_version: "GM_OWNER_RESULT_V1",
         ...result,
