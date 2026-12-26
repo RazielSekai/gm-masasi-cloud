@@ -270,12 +270,17 @@ function validateCommand(value: unknown): RuntimeCommand {
   };
 }
 
-function validateRoster(value: unknown): { roomId: string; players: Array<{ id: string; displayName: string }> } {
+function validateRoster(
+  value: unknown,
+  enforceEncounterPlayerLimit = true,
+): { roomId: string; players: Array<{ id: string; displayName: string }> } {
   if (!isRecord(value) || typeof value.room_id !== "string" || !UUID_RE.test(value.room_id) ||
       !Array.isArray(value.players)) {
     throw new Error("GM_ROSTER_INVALID");
   }
-  if (value.players.length < 1 || value.players.length > 8) throw new Error("PLAYER_ROSTER_LIMIT");
+  if (enforceEncounterPlayerLimit && (value.players.length < 1 || value.players.length > 8)) {
+    throw new Error("PLAYER_ROSTER_LIMIT");
+  }
   const seen = new Set<string>();
   const players = value.players.map((raw) => {
     if (!isRecord(raw) || typeof raw.id !== "string" || !UUID_RE.test(raw.id) ||
@@ -528,7 +533,7 @@ export function createHandler(deps: Dependencies = {}) {
           p_room_code: command.room_auth.room_code,
           p_gm_key: command.room_auth.gm_key,
         });
-      const roster = validateRoster(rosterData);
+      const roster = validateRoster(rosterData,command.action === "execute");
 
       const scopeRpc = command.action === "execute"
         ? "gm_v5_ensure_room_scope_v1"
