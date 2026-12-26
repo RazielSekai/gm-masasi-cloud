@@ -234,6 +234,8 @@
     const encounterTitle = panel.querySelector("[data-v5-encounter-title]");
     const encounterRoster = panel.querySelector("[data-v5-encounter-roster]");
     const encounterInitiative = panel.querySelector("[data-v5-initiative]");
+    const npcEditor = panel.querySelector("[data-v5-npc-editor]");
+    const resolveInitiativeButton = panel.querySelector("[data-v5-resolve-initiative]");
     let hasActiveEncounter = false;
     const readPending = (roomCode) => readJson(pendingKey(roomCode), null);
     const writePending = (roomCode, value) => localStorage.setItem(pendingKey(roomCode), JSON.stringify(value));
@@ -286,6 +288,15 @@
           ? String(player.display_name || player.name || player.actor_id || "Oyuncu")
           : "Bilinmeyen oyuncu";
       };
+      const actorName = (entry) => {
+        const id = String(entry.actor_id || entry.member_id || "");
+        if (entry.actor_type === "npc" || id.startsWith("npc:")) {
+          const npc = npcs.find((item) => String(item.actor_id || "") === id);
+          return String(npc?.display_name || npc?.name || entry.display_name || id || "NPC");
+        }
+        const known = playerName(id);
+        return known === "Bilinmeyen oyuncu" ? String(entry.display_name || id || "Oyuncu") : known;
+      };
       const npcGateText = (initiativeValue) => {
         const gate = initiativeValue?.npc_initiative_status;
         if (gate?.status !== "awaiting_gm_initiative") return "";
@@ -294,6 +305,54 @@
           ". Oyuncu S-02 zarları NPC inisiyatifinin yerine geçmez.";
       };
       const initiative = initiativeStatus || source.initiative_status || null;
+      const committedState = initiative?.initiative_state || source?.initiative_state ||
+        (source?.initiative_state?.status === "active" ? source.initiative_state : null);
+      const isCommitted = initiative?.resolution_status === "active" || committedState?.status === "active";
+      const waitingForTie = initiative?.resolution_status === "awaiting_tiebreak";
+      if (status === "collecting_initiative" && !isCommitted && !waitingForTie) {
+        npcEditor.hidden = npcs.length === 0;
+        const numberField = (key,label,min,max) =>
+          `<label style="display:block;font-size:12px;color:#d8d1c3">${label}
+            <input type="number" data-field="${key}" min="${min}" max="${max}" step="1" required
+              style="display:block;width:100%;min-width:0;margin-top:4px"></label>`;
+        npcEditor.innerHTML = npcs.map((npc) => {
+          const id = String(npc.actor_id || "");
+          const name = String(npc.display_name || npc.name || id);
+          return `
+            <section data-v5-npc-profile-row data-npc-id="${escapeHtml(id)}"
+              style="border:1px solid #66533a;border-radius:10px;padding:10px;margin:8px 0">
+              <strong>${escapeHtml(name)}</strong>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
+                <label style="font-size:12px">Savaşçı türü
+                  <select data-field="entityKind" style="display:block;width:100%;margin-top:4px">
+                    <option value="npc">NPC</option><option value="monster">Canavar</option><option value="summon">Çağrılmış varlık</option>
+                  </select>
+                </label>
+                ${numberField("armorClass","Zırh Sınıfı",0,40)}
+                ${numberField("hpCurrent","Mevcut Can",0,99999)}
+                ${numberField("hpMaximum","Maksimum Can",1,99999)}
+                ${numberField("speedWalk","Yürüme hızı (ft.)",0,1000)}
+              </div>
+              <p style="font-size:12px;margin:10px 0 6px;color:#d8d1c3">Yetenek değerleri</p>
+              <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+                ${numberField("str","Güç",1,30)}
+                ${numberField("dex","Çeviklik",1,30)}
+                ${numberField("con","Dayanıklılık",1,30)}
+                ${numberField("int","Zekâ",1,30)}
+                ${numberField("wis","Bilgelik",1,30)}
+                ${numberField("cha","Karizma",1,30)}
+              </div>
+            </section>`;
+        }).join("");
+        resolveInitiativeButton.hidden = false;
+        resolveInitiativeButton.textContent = npcs.length
+          ? "GM onayıyla NPC zarlarını at ve birleşik sırayı kaydet"
+          : "S-02 makbuzlarını doğrula ve savaşı başlat";
+      } else {
+        npcEditor.hidden = true;
+        resolveInitiativeButton.hidden = true;
+        npcEditor.innerHTML = "";
+      }
       if (!initiative) {
         encounterInitiative.textContent = "İnisiyatif makbuzları henüz okunmadı. Sunucudan yenileyebilirsin.";
       } else if (initiative.status === "unavailable") {
@@ -310,30 +369,45 @@
         const expected = Number(initiative.expected_count || 0);
         const received = Number(initiative.received_count || results.length);
         const preview = Array.isArray(initiative.order_preview) ? initiative.order_preview : results;
-        const lines = preview.map((entry) =>
-          (Number.isInteger(Number(entry.rank)) ? Number(entry.rank) + ". " : "") +
-          playerName(entry.member_id) + ": " + Number(entry.initiative_total) +
+        const lines = preview.map((entry,index) =>
+          (Number.isInteger(Number(entry.rank)) ? Number(entry.rank) + ". " : (index+1) + ". ") +
+          actorName(entry) + ": " + Number(entry.initiative_total) +
           " (d20 " + Number(entry.natural) +
           ", DEX " + (Number(entry.dex_modifier) >= 0 ? "+" : "") +
           Number(entry.dex_modifier) + ", skor " + Number(entry.dex_score) + ")"
         );
         const missing = Array.isArray(initiative.missing_member_ids) ? initiative.missing_member_ids : [];
         if (initiative.status === "ready") {
-          const ties = Array.isArray(initiative.tie_groups) ? initiative.tie_groups : [];
-          const tieText = ties.map((group) =>
-            "Beraberlik · " + group.display_names.join(" / ") +
-            " (toplam " + Number(group.initiative_total) +
-            ", DEX " + Number(group.dex_score) + ")"
-          );
-          const playerResolution = initiative.player_resolution_status || initiative.resolution_status;
-          const resolutionText = playerResolution === "players_choose_order"
-            ? "\nEşit oyuncular kendi aralarında sıra belirlemeli."
-            : "\nOyuncu inisiyatifi hazır; GM onayı bekleniyor.";
-          encounterInitiative.textContent = "S-02 makbuzları doğrulandı · " + received + "/" + expected +
-            " oyuncu\n" + lines.join("\n") +
-            (tieText.length ? "\n" + tieText.join("\n") : "") +
-            resolutionText + npcGateText(initiative) +
-            "\nBirleşik sıra henüz Combat tur sırasına yazılmadı.";
+          if (initiative.resolution_status === "active" || initiative.initiative_state?.status === "active") {
+            encounterInitiative.textContent = "S-02 oyuncu makbuzları ve GM onaylı NPC makbuzları doğrulandı. Birleşik sıra atomik olarak kaydedildi; savaş başladı.\\n" +
+              lines.join("\\n");
+            resolveInitiativeButton.hidden = true;
+            npcEditor.hidden = true;
+          } else if (initiative.resolution_status === "awaiting_tiebreak") {
+            const ties = Array.isArray(initiative.unresolved_ties) ? initiative.unresolved_ties : [];
+            encounterInitiative.textContent = "İnisiyatif zarları tamamlandı ancak beraberlik çözülmeli. Sıra kaydedilmedi.\\n" +
+              lines.join("\\n") + (ties.length ? "\\nBeraberlik: " + ties.map(group =>
+                group.entries.map(entry => actorName(entry)).join(" / ") +
+                " (toplam " + group.initiative_total + ", DEX " + group.dex_score + ")"
+              ).join("; ") : "");
+            resolveInitiativeButton.hidden = true;
+          } else {
+            const ties = Array.isArray(initiative.tie_groups) ? initiative.tie_groups : [];
+            const tieText = ties.map((group) =>
+              "Beraberlik · " + group.display_names.join(" / ") +
+              " (toplam " + Number(group.initiative_total) +
+              ", DEX " + Number(group.dex_score) + ")"
+            );
+            const playerResolution = initiative.player_resolution_status || initiative.resolution_status;
+            const resolutionText = playerResolution === "players_choose_order"
+              ? "\\nEşit oyuncular kendi aralarında sıra belirlemeli."
+              : "\\nOyuncu inisiyatifi hazır; GM onayı bekleniyor.";
+            encounterInitiative.textContent = "S-02 makbuzları doğrulandı · " + received + "/" + expected +
+              " oyuncu\\n" + lines.join("\\n") +
+              (tieText.length ? "\\n" + tieText.join("\\n") : "") +
+              resolutionText + npcGateText(initiative) +
+              "\\nBirleşik sıra henüz Combat tur sırasına yazılmadı.";
+          }
         } else {
           encounterInitiative.textContent = "İnisiyatif zarları bekleniyor · " + received + "/" + expected +
             " oyuncu\n" + lines.join("\n") +
