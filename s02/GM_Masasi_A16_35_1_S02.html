@@ -2194,6 +2194,106 @@
     if(response.error) throw new Error(response.error.message);
     return response.data;
   }
+
+  // One browser-stored operation id links the S-02 player message and the V4/NE narrative turn.
+  const V5_NARRATIVE_PENDING_PREFIX='gm_masasi_v5_narrative_pending_v1';
+  function v5NarrativePendingStorageKey(){
+    if(!session?.code||!session?.memberId)return '';
+    return `${V5_NARRATIVE_PENDING_PREFIX}:${String(session.code).toUpperCase()}:${String(session.memberId)}`;
+  }
+  function readV5NarrativePending(){
+    const key=v5NarrativePendingStorageKey();if(!key)return null;
+    try{
+      const pending=JSON.parse(localStorage.getItem(key)||'null');
+      if(!pending||pending.version!==1||pending.roomCode!==String(session.code).toUpperCase()||
+         pending.memberId!==String(session.memberId)||typeof pending.content!=='string'||
+         !/^[0-9a-f-]{36}$/i.test(String(pending.requestId||''))||
+         !/^[0-9a-f-]{36}$/i.test(String(pending.operationId||'')))return null;
+      return pending;
+    }catch{return null;}
+  }
+  function saveV5NarrativePending(pending){
+    const key=v5NarrativePendingStorageKey();
+    if(!key)throw new Error('Anlatı işlemi için oda ve oyuncu oturumu bulunamadı.');
+    try{localStorage.setItem(key,JSON.stringify(pending));}
+    catch{throw new Error('Bekleyen anlatı işlemi tarayıcıya kaydedilemedi. Depolama alanını kontrol et; mesaj gönderilmedi.');}
+  }
+  function clearV5NarrativePending(){
+    const key=v5NarrativePendingStorageKey();if(!key)return;
+    try{localStorage.removeItem(key);}catch(e){console.warn('V5 anlatı makbuzu tarayıcıdan temizlenemedi:',e);}
+  }
+  function getV5NarrativePending(content,source='chat'){
+    const stableContent=String(content||'').trim();
+    let pending=readV5NarrativePending();
+    if(pending){
+      if(pending.content!==stableContent||pending.source!==source){
+        throw new Error('Önce bekleyen anlatı işlemini aynı metinle tamamlamalısın. Önceki metin tekrar gönderilmeden yeni metin başlatılamaz.');
+      }
+      return pending;
+    }
+    pending={
+      version:1,
+      roomCode:String(session.code).toUpperCase(),
+      memberId:String(session.memberId),
+      source,
+      content:stableContent,
+      requestId:crypto.randomUUID(),
+      operationId:crypto.randomUUID(),
+      createdAt:new Date().toISOString(),
+      chatSaved:false
+    };
+    saveV5NarrativePending(pending);
+    return pending;
+  }
+  async function callV5NarrativeRuntime(pending){
+    await s02Ready();
+    if(!config?.url||!config?.key)throw new Error('V5 Runtime için Supabase bağlantı ayarı bulunamadı.');
+    const auth=await supabase.auth.getSession();
+    if(auth.error||!auth.data?.session?.access_token)throw new Error(auth.error?.message||'Oyuncu oturumu doğrulanamadı.');
+    const response=await fetch(config.url.replace(/\\/$/,'')+'/functions/v1/gm-v5-runtime',{
+      method:'POST',
+      headers:{
+        apikey:config.key,
+        Authorization:'Bearer '+auth.data.session.access_token,
+        'Content-Type':'application/json',
+        Accept:'application/json'
+      },
+      cache:'no-store',
+      body:JSON.stringify({
+        protocol:'GM_GAME_COMMAND_V1',
+        action:'narrative.turn',
+        request_id:pending.requestId,
+        operation_id:pending.operationId,
+        idempotency_key:`narrative:${String(session.code).toUpperCase()}:${pending.operationId}`,
+        command_type:'narrative.turn',
+        room_auth:{room_code:String(session.code).toUpperCase()},
+        payload:{user_message:pending.content,npc_ids:[]}
+      })
+    });
+    const body=await response.json().catch(()=>null);
+    if(!response.ok||!body||body.protocol!=='GM_GAME_RESULT_V1'||body.status!=='committed'){
+      const code=body?.error_code||body?.orchestrator_result?.error?.code||body?.orchestrator_result?.error||'V5_NARRATIVE_NOT_COMMITTED';
+      throw new Error(String(code));
+    }
+    return body;
+  }
+  async function submitV5NarrativeChat(content){
+    const pending=getV5NarrativePending(content,'chat');
+    if(!pending.chatSaved){
+      const saved=await s02Call('s02_chat_v2',{
+        p_code:session.code,
+        p_invite:session.inviteKey,
+        p_request_id:pending.requestId,
+        p_content:pending.content
+      });
+      if(saved?.ok!==true)throw new Error('Oyuncu konuşması S-02 tarafından kaydedildiği doğrulanamadı.');
+      pending.chatSaved=true;
+      saveV5NarrativePending(pending);
+    }
+    const result=await callV5NarrativeRuntime(pending);
+    clearV5NarrativePending();
+    return result;
+  }
   // Exact legacy dnd_* functions intentionally retained by the S-02 SQL grants.
   // All other legacy dnd_* endpoints fail closed in the client as well.
   const S02_ALLOWED_LEGACY_DND_RPCS=new Set([
@@ -11399,8 +11499,15 @@ GÖRSEL YÖNERGE
   }
   async function submitChatMessage(e){
     e?.preventDefault?.();const form=$('#actionForm');const field=form?.elements.namedItem('action');const content=String(field?.value||'').trim();if(!content){toast('Önce konuşma metnini yazmalısın.');return;}if(content.length>1800){toast('Serbest konuşma en fazla 1.800 karakter olabilir.');return;}const button=form?.querySelector('[data-composer-submit]');if(button)button.disabled=true;
-    try{await rpc('dnd_submit_chat',{p_room_code:session.code,p_invite_key:session.inviteKey,p_member_id:session.memberId,p_content:content});if(field)field.value='';const chatDraft=captureActionDraftState();if(chatDraft){chatDraft.actionText='';saveActionComposerDraft(chatDraft);}await loadSnapshot(true);toast('Konuşman masaya gönderildi. Eylem hakkın değişmedi.');}
-    catch(err){toast(err?.message||'Konuşma gönderilemedi. Konuşma için Supabase SQL geçişini kurmalısın.');}finally{if(button?.isConnected)button.disabled=false;}
+    try{
+      const result=await submitV5NarrativeChat(content);
+      if(field)field.value='';
+      const chatDraft=captureActionDraftState();if(chatDraft){chatDraft.actionText='';saveActionComposerDraft(chatDraft);}
+      await loadSnapshot(true);
+      toast(result.narrative||'Konuşman ve Oyun Yöneticisi anlatısı masaya kaydedildi. Eylem hakkın değişmedi.');
+    }catch(err){
+      toast((err?.message||'Konuşma gönderilemedi.')+' Konuşma kaydı oluştuysa aynı metni tekrar gönder; aynı işlem kimliğiyle devam edilecek.');
+    }finally{if(button?.isConnected)button.disabled=false;}
   }
   async function submitAction(e){
     e.preventDefault();if(flexibleCastingBusy){toast('Esnek Büyü dönüşümü kaydediliyor. Kaydetme bitince hamleni gönderebilirsin.');return;}const form=e.currentTarget;setBusy(form,true);let spellRollback=null;let turnEconomyRollbackCharacter=null;let turnEconomyNext=null;let turnEconomyChanged=false;let turnEconomyPersisted=false;
