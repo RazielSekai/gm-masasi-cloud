@@ -334,7 +334,7 @@ test("invalid active scene NPC selections are rejected before V4 apply", async (
       () => applyGmUpdateV4(baseArgs, { ...options(fetcher), activeSceneNpcIds }),
       /v4_scene_npc_ids_invalid/
     );
-    assert.equal(calls.some((x) => x.name === "dnd_apply_gm_update_v4"), false);
+    assert.equal(calls.length, 0);
   }
 });
 
