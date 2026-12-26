@@ -158,7 +158,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226016000_v5_core_01a_active_scene_npc_roster.sql
 
       - name: Apply GM-approved NPC combat profile and S-02 NPC dice receipt migration
-        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226018000_v5_npc_combat_profiles_and_initiative_receipts.sql
+        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226018001_v5_npc_combat_profiles_and_initiative_receipts.sql
 
       - name: Runtime public-key registry lifecycle acceptance
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/key-registry.sql
