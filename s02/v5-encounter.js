@@ -174,6 +174,14 @@
         expected_revision: operation.expected_revision,
         effects: [operation.effect],
       };
+    } else if (action === "advance_turn") {
+      body.idempotency_key = operation.idempotency_key;
+      body.command_type = "combat.turn.advance";
+      body.expected_revisions = { combat: operation.expected_revision };
+      body.payload = {
+        encounter_id: operation.encounter_id,
+        expected_revision: operation.expected_revision,
+      };
     }
 
     const response = await fetch(context.config.url.replace(/\/+$/, "") + "/functions/v1/gm-v5-runtime", {
@@ -208,6 +216,9 @@
         <strong data-v5-encounter-title></strong>
         <p data-v5-encounter-roster style="margin:5px 0 0"></p>
         <p data-v5-initiative style="margin:8px 0 0;white-space:pre-line"></p>
+        <button type="button" class="btn btn-gold" data-v5-advance-turn hidden style="margin-top:10px">
+          Sıradaki Tura Geç
+        </button>
         <div data-v5-combat-tools hidden style="margin-top:14px;border-top:1px solid #66533a;padding-top:12px">
           <strong>Sunucu otoriteli savaş durumu</strong>
           <p data-v5-combat-state-summary style="font-size:12px;margin:6px 0 10px"></p>
@@ -309,6 +320,7 @@
     const applyEffectButton = panel.querySelector("[data-v5-apply-effect]");
     const npcEditor = panel.querySelector("[data-v5-npc-editor]");
     const resolveInitiativeButton = panel.querySelector("[data-v5-resolve-initiative]");
+    const advanceTurnButton = panel.querySelector("[data-v5-advance-turn]");
     let hasActiveEncounter = false;
     const readPending = (roomCode) => readJson(pendingKey(roomCode), null);
     const writePending = (roomCode, value) => localStorage.setItem(pendingKey(roomCode), JSON.stringify(value));
@@ -340,6 +352,8 @@
         hasActiveEncounter = false;
         encounterCard.hidden = true;
         combatTools.hidden = true;
+        advanceTurnButton.hidden = true;
+        advanceTurnButton.disabled = true;
         createButton.disabled = false;
         encounterInitiative.textContent = "";
         return;
@@ -383,6 +397,20 @@
         (source?.initiative_state?.status === "active" ? source.initiative_state : null);
       const isCommitted = initiative?.resolution_status === "active" || committedState?.status === "active";
       const resolvedCombatState = combatState || source.combat_state || null;
+      if (isCommitted && Array.isArray(committedState?.order) && committedState.order.length) {
+        const currentId=String(committedState.current_actor_id||"");
+        const currentEntry=committedState.order.find(entry=>String(entry.actor_id||"")===currentId);
+        const currentName=String(currentEntry?.display_name||currentEntry?.name||currentId||"Bilinmeyen savaşçı");
+        const expectedRevision=Number(source.revision??resolvedCombatState?.encounter_revision);
+        advanceTurnButton.hidden=false;
+        advanceTurnButton.disabled=!UUID.test(encounterId)||!Number.isSafeInteger(expectedRevision)||expectedRevision<1;
+        advanceTurnButton.dataset.encounterId=encounterId;
+        advanceTurnButton.dataset.expectedRevision=String(expectedRevision);
+        advanceTurnButton.textContent="Sıradaki Tura Geç · Tur "+Number(committedState.round||1)+" · "+currentName;
+      } else {
+        advanceTurnButton.hidden=true;
+        advanceTurnButton.disabled=true;
+      }
       renderCombatState(resolvedCombatState);
       const waitingForTie = initiative?.resolution_status === "awaiting_tiebreak";
       if (status === "collecting_initiative" && !isCommitted && !waitingForTie) {
@@ -597,6 +625,53 @@
       }
     };
     applyEffectButton.addEventListener("click",submitCombatEffect);
+
+    const submitAdvanceTurn = async () => {
+      if(advanceTurnButton.disabled)return;
+      advanceTurnButton.disabled=true;
+      try{
+        const activeContext=getContext();
+        if(!activeContext||activeContext.roomCode!==panel.dataset.roomCode){
+          throw new Error("Etkin GM oda oturumu bulunamadı veya oda değişti.");
+        }
+        const encounterId=String(advanceTurnButton.dataset.encounterId||"");
+        const expectedRevision=Number(advanceTurnButton.dataset.expectedRevision);
+        if(!UUID.test(encounterId)||!Number.isSafeInteger(expectedRevision)||expectedRevision<1){
+          throw new Error("Güncel karşılaşma revizyonu yok; önce karşılaşmayı yenile.");
+        }
+        const pendingKeyValue=npcInitiativePendingKey(activeContext.roomCode)+"::advance-turn";
+        let operation=readJson(pendingKeyValue,null);
+        if(!operation||operation.encounter_id!==encounterId||
+           operation.expected_revision!==expectedRevision){
+          const next=newOperation(activeContext.roomCode);
+          operation={
+            ...next,
+            idempotency_key:"advance-turn:"+activeContext.roomCode+":"+next.operation_id,
+            encounter_id:encounterId,
+            expected_revision:expectedRevision,
+          };
+          localStorage.setItem(pendingKeyValue,JSON.stringify(operation));
+        }
+        showStatus(panel,"GM imzalı komutla tur V5 Combat Owner'a devrediliyor…");
+        const body=await callRuntime(activeContext,operation,"advance_turn");
+        const outcome=describeResult(body);
+        if(body.status==="committed"||body.status==="duplicate"){
+          localStorage.removeItem(pendingKeyValue);
+          const turn=body.turn||body.owner_result?.receipt||{};
+          showStatus(panel,"Tur devredildi · Tur "+Number(turn.round||1)+" · "+String(turn.current_actor_id||"yeni savaşçı"),"success");
+          await refreshActive();
+        }else{
+          if(outcome.terminal)localStorage.removeItem(pendingKeyValue);
+          showStatus(panel,outcome.text,outcome.kind);
+          if(body.status==="conflict")await refreshActive();
+        }
+      }catch(error){
+        showStatus(panel,String(error?.message||error),"error");
+      }finally{
+        advanceTurnButton.disabled=false;
+      }
+    };
+    advanceTurnButton.addEventListener("click",submitAdvanceTurn);
 
     const refreshActive = async () => {
       refreshButtonElement.disabled = true;
