@@ -56,10 +56,12 @@ BEGIN
      OR v_result->'encounter'->>'status' <> 'collecting_initiative'
      OR (v_result->'encounter'->>'revision')::bigint <> 1
      OR jsonb_array_length(v_result->'encounter'->'roster_snapshot'->'players') <> 2
-     OR jsonb_array_length(v_result->'encounter'->'roster_snapshot'->'npcs') <> 0
+     OR jsonb_array_length(v_result->'encounter'->'roster_snapshot'->'npcs') <> 1
+     OR v_result->'encounter'->'roster_snapshot'->'npcs'->0->>'actor_id' <> 'npc:deneme-tuccari'
      OR v_result->'encounter'->>'source_memory_revision' IS DISTINCT FROM (
           SELECT gm_memory->>'revision' FROM public.dnd_rooms WHERE id=v_room_id
-        ) THEN
+        )
+     OR v_result->'encounter'->>'source_npc_selection_updated_at' IS NULL THEN
     RAISE EXCEPTION 'V5_ACTIVE_ENCOUNTER_READ_RESULT_INVALID: %',v_result;
   END IF;
 
