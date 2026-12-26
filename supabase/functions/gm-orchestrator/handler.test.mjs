@@ -1299,6 +1299,82 @@ test("V5 narrative bridge fails closed when the room is not bound to the atteste
 });
 
 
+test("short player-turn draft is expanded in a dedicated pass before the single V4 write", async () => {
+  const shortNarrative = "Raziel hana girer. Nero onu sessizce izler.";
+  const longAction = "Raziel yağmur altında hana girer, aç ve bitap halde hancıya doğru yürür; Nero sessizce onu izleyerek ıslak ve nefes nefese oluşunu fark eder.";
+  const expandedNarrative = [
+    "Yağmurun sesi hanın ağır kapısı kapanınca geride boğuk bir uğultuya dönüşür. Raziel'in üzerinden süzülen damlalar tahta zemine düşerken, ıslak pelerini omuzlarına yapışmıştır.",
+    "Açlığın ve yol yorgunluğunun ağırlığı adımlarına sinmiştir; kalabalığın arasından geçip hancının bulunduğu tezgâha yönelir. İçeride kızaran odunun kokusu, bira ve ıslak yün kokusuna karışır.",
+    "Yakınlarda oturan Nero, sessizliğini bozmadan Raziel'i takip eder. Dışarıdaki yağmurdan hana taşınan serinlik, kapı çevresindeki havada hâlâ hissedilir. Masalardan yükselen konuşmalar ve kupaların hafif tokuşması, ikisinin de bulunduğu anı sıradan bir han akşamının içine yerleştirir."
+  ].join(" ");
+  const memory = {
+    version: 1, revision: 8, last_checkpoint_turn: 0, last_checkpoint_revision: 0,
+    checkpoint: null, campaign: "Razielin İntikamı", scene: "Beowyn Hanı",
+    game_time_seconds: 0, combat_clock_round: 0, npcs: [], quests: [], clues: [],
+    decisions: [], open_threads: [], character_facts: [], combat: null,
+  };
+  const rpcReplies = {
+    dnd_get_gm_memory_v1: {
+      room_id: roomId, room_code: "TESTROOM", turn_no: 3, memory_revision: 8, gm_memory: memory,
+    },
+    dnd_get_gm_player_roster_v1: {
+      room_id: roomId, players: [{ id: userId, display_name: "Test Oyuncusu" }],
+    },
+    dnd_get_narrative_context_read_v1: { session: { active_hooks: [] } },
+    dnd_get_gm_narrative_batch_v4: {
+      batch_kind: "narrative", batch_id: "30000000-0000-4000-8000-000000000001",
+      through_seq: 0, event_count: 0, events: [],
+    },
+    dnd_record_memory_shadow_v1: {
+      saved: true, run_id: "40000000-0000-4000-8000-000000000001", status: "previewed",
+    },
+    dnd_apply_gm_update_v4: {
+      ok: true, mechanical_status: "applied", narrative_status: "applied",
+      narrative_digest: "a".repeat(32),
+    },
+  };
+  const { handler, calls } = setup({
+    env: { GM_V4_WRITE_ENABLED: "true", SUPABASE_SERVICE_ROLE_KEY: "TEST_SERVICE_ROLE" },
+    rpcReplies,
+    interactionsReplies: [
+      {
+        status: "requires_action",
+        steps: [{
+          type: "function_call", id: "call-short-draft", name: "submit_gm_update_v4",
+          arguments: { narrative: shortNarrative, memory_patch: { set: {}, upsert: {}, remove: {} } },
+          status: "waiting",
+        }],
+      },
+      {
+        status: "completed",
+        steps: [{ type: "model_output", content: [{ type: "text", text: expandedNarrative }] }],
+        usage: { total_input_tokens: 80, total_output_tokens: 120, total_tokens: 200 },
+      },
+      {
+        status: "completed",
+        steps: [{ type: "model_output", content: [{ type: "text", text: "Sahne kaydı tamamlandı." }] }],
+      },
+    ],
+  });
+  const response = await handler(req({ body: {
+    protocol: "GM_ORCHESTRATOR_V1", schema_version: 1,
+    room_code: "TESTROOM", gm_key: gmKey, user_message: longAction,
+  } }));
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.ok, true);
+  assert.equal(body.text, expandedNarrative);
+  const interactions = calls.filter(x => x.url.includes("/v1beta/interactions"));
+  assert.equal(interactions.length, 3);
+  const repairRequest = JSON.parse(interactions[1].init.body);
+  assert.equal(repairRequest.tools, undefined, "the expansion pass cannot call write or mechanics tools");
+  assert.match(repairRequest.system_instruction, /SAHNE GENİŞLETİCİSİ/);
+  assert.match(repairRequest.input[0].content[0].text, /550–900 Türkçe karakter/);
+  const applyCall = calls.find(x => x.url.includes("/rpc/dnd_apply_gm_update_v4"));
+  assert.ok(applyCall, "expanded scene must use the normal V4 write path");
+  assert.equal(JSON.parse(applyCall.init.body).p_update.narrative, expandedNarrative);
+});
+
 test("substantive player actions cannot be committed as a short recap; narrator receives a rewrite request", async () => {
   const shortNarrative = "Raziel hana girer. Nero aynı handa oturur ve birasını içer.";
   const longAction = "Raziel yağmur altında sokaklardan hızla geçip ilk hana sığınır; Nero aynı handa bira içerken gökyüzünü izler ve çevresini gözlemler.";
