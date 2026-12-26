@@ -1,4 +1,5 @@
 import {
+  digestJcs,
   ownerRequestDigest,
   parseJsonStrict,
   type OwnerDigestInput,
@@ -239,10 +240,7 @@ export function createHandler(deps: Dependencies = {}) {
         return errorResponse(403, "OWNER_REQUEST_DIGEST_MISMATCH");
       }
 
-      const recomputedScopeDigest = await (async () => {
-        const { digestJcs } = await import("../_shared/gm-v5-canonical.ts");
-        return digestJcs(scopeDigestInput(request));
-      })();
+      const recomputedScopeDigest = await digestJcs(scopeDigestInput(request));
       if (recomputedScopeDigest !== request.authorization_context.scope_digest) {
         return errorResponse(403, "OWNER_SCOPE_DIGEST_MISMATCH");
       }
