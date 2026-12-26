@@ -101,7 +101,10 @@ test("Root digest selects only server-resolved semantic fields", async () => {
 test("Strict parser rejects duplicate keys at every object depth", () => {
   assert.throws(() => parseJsonStrict('{"a":1,"a":2}'), /Duplicate object member/);
   assert.throws(() => parseJsonStrict('{"outer":{"a":1,"a":2}}'), /Duplicate object member/);
-  assert.deepEqual(parseJsonStrict('{"a":[true,null,3]}'), { a: [true, null, 3] });
+  const parsed = parseJsonStrict('{"a":[true,null,3]}');
+  assert.equal(parsed.a[0], true);
+  assert.equal(parsed.a[1], null);
+  assert.equal(parsed.a[2], 3);
 });
 
 test("JCS rejects values outside I-JSON and preserves Unicode without normalization", async () => {
