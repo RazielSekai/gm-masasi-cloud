@@ -4,6 +4,9 @@ import {
 import {
   createHandler as createCombatOwnerHandler,
 } from "../gm-v5-combat-owner/handler.ts";
+import {
+  createHandler as createOrchestratorHandler,
+} from "../gm-orchestrator/handler.ts";
 
 import { digestJcs, ownerRequestDigest, type OwnerDigestInput } from "./gm-v5-canonical.ts";
 import { signRuntimeAttestation, verifyRuntimeAttestation } from "./gm-v5-attestation.ts";
@@ -1421,4 +1424,361 @@ Deno.test("An anonymous S-02 player without a room binding cannot invoke the Orc
       body.protocol !== "GM_GAME_RESULT_V1") {
     throw new Error("Unbound anonymous user reached GM Orchestrator: " + JSON.stringify(body));
   }
+});
+
+
+Deno.test("actual Runtime + Orchestrator + Gemini + V4/NE narrative integration commits one operation-scoped receipt", async () => {
+  const pair = await makeSigningPair();
+  const memberId = "a2000000-0000-4000-8000-000000000001";
+  const secondMemberId = "a2000000-0000-4000-8000-000000000002";
+  const commandRequestId = "a3000000-0000-4000-8000-000000000001";
+  const operationId = "a4000000-0000-4000-8000-000000000001";
+  const chatMessage = "Raziel tüccarın bakır jetonunu soruyor.";
+  const committedNarrative = "Tüccar bakır jetonu avucunda çevirir. Hanın gürültüsü bir anlığına uzaklaşır.";
+  const playerToken = "anonymous-player-access-token-for-full-integration";
+  const gmKey = "server-only-room-gm-key-never-for-player-or-model";
+  const roomContext = {
+    status: "ok",
+    room_id: ROOM_ID,
+    room_code: "ROOM01",
+    user_id: USER_ID,
+    member_id: memberId,
+    gm_key: gmKey,
+    turn_no: 7,
+  };
+  const publicMemory = {
+    version: 1,
+    revision: 3,
+    last_checkpoint_turn: 0,
+    last_checkpoint_revision: 0,
+    checkpoint: null,
+    campaign: "Razielin İntikamı",
+    scene: "Külkapanı Hanı",
+    game_time_seconds: 0,
+    combat_clock_round: 0,
+    npcs: [],
+    quests: [],
+    clues: [],
+    decisions: [],
+    open_threads: [],
+    character_facts: [],
+    combat: null,
+  };
+  const v4Submission = {
+    narrative: committedNarrative,
+    memory_patch: {
+      set: { scene: "Külkapanı Hanı — tüccar bakır jetonu inceliyor." },
+      upsert: { npcs: [], quests: [], clues: [], decisions: [], open_threads: [] },
+      remove: { npcs: [], quests: [], clues: [], decisions: [], open_threads: [] },
+    },
+    atlas_updates: [],
+    journal_updates: [],
+  };
+  const interactionReplies: Record<string, unknown>[] = [
+    {
+      status: "requires_action",
+      steps: [
+        { type: "thought", signature: "OPAQUE_GEMINI_STEP_SIGNATURE" },
+        {
+          type: "function_call",
+          id: "call-v4-write-01",
+          name: "submit_gm_update_v4",
+          arguments: v4Submission,
+          status: "waiting",
+        },
+      ],
+      usage: { total_input_tokens: 240, total_output_tokens: 80, total_thought_tokens: 16, total_tokens: 336 },
+    },
+    {
+      status: "completed",
+      steps: [{
+        type: "model_output",
+        status: "done",
+        content: [{ type: "text", text: "Sahne kaydedildi; anlatı sonucu V4 makbuzundan alınmalıdır." }],
+      }],
+      usage: { total_input_tokens: 300, total_output_tokens: 48, total_thought_tokens: 8, total_tokens: 356 },
+    },
+  ];
+  const interactionRequests: Record<string, unknown>[] = [];
+  const orchestratorCalls: Array<{ url: string; authorization: string; body: Record<string, unknown> }> = [];
+  const rpcCalls: Array<{ name: string; args: Record<string, unknown>; authorization: string }> = [];
+  let v4ApplyCount = 0;
+  let shadowCount = 0;
+
+  const orchestratorEnvValues: Record<string, string> = {
+    SUPABASE_URL: "https://project.example.supabase.co",
+    SUPABASE_ANON_KEY: "public-test-key",
+    SUPABASE_SERVICE_ROLE_KEY: serviceRoleToken,
+    GEMINI_API_KEY: "TEST_GEMINI_SECRET",
+    GEMINI_MODEL: "gemini-3.1-flash-lite",
+    GM_V4_WRITE_ENABLED: "true",
+    GM_V5_NARRATIVE_BRIDGE_ENABLED: "true",
+    GM_CONTEXT_ALLOWED_ORIGINS: "https://game.example",
+  };
+  const orchestrator = createOrchestratorHandler({
+    env: (name) => orchestratorEnvValues[name],
+    now: () => NOW,
+    uuid: () => "a5000000-0000-4000-8000-000000000001",
+    timeoutMs: 5_000,
+    fetch: async (input, init = {}) => {
+      const url = String(input);
+      const headers = new Headers(init.headers);
+      const authorization = headers.get("authorization") ?? "";
+      const rawBody = typeof init.body === "string" ? init.body : "";
+      const body = rawBody ? JSON.parse(rawBody) as Record<string, unknown> : {};
+      if (url.endsWith("/functions/v1/gm-context")) {
+        if (authorization !== "Bearer " + serviceRoleToken) {
+          throw new Error("Orchestrator did not use its server credential for GM Context");
+        }
+        if (body.protocol !== "GM_CONTEXT_RUNTIME_V1" ||
+            body.user_id !== USER_ID ||
+            body.member_id !== memberId ||
+            body.operation_id !== operationId ||
+            body.room_code !== "ROOM01" ||
+            "gm_key" in body ||
+            JSON.stringify(body).includes(gmKey)) {
+          throw new Error("Orchestrator sent an invalid or privileged Runtime Context envelope");
+        }
+        return json({
+          protocol: "GM_CONTEXT_V1",
+          bundle: {
+            active_state: { scene: "Külkapanı Hanı", campaign: "Razielin İntikamı" },
+          },
+          manifest: { included: ["scene", "campaign"], excluded: ["private_npc_agendas"] },
+          warnings: [],
+          tool_execution: [],
+          metrics: { duration_ms: 4 },
+        });
+      }
+      if (url.includes("/rest/v1/rpc/")) {
+        const name = url.split("/rest/v1/rpc/")[1];
+        rpcCalls.push({ name, args: body, authorization });
+        if (name === "s02_get_runtime_room_context_v1") {
+          if (authorization !== "Bearer " + serviceRoleToken ||
+              body.p_code !== "ROOM01" || body.p_user_id !== USER_ID) {
+            throw new Error("Orchestrator requested a room context outside the Runtime identity");
+          }
+          return json(roomContext);
+        }
+        if (name === "gm_v5_get_runtime_verification_key_v1") {
+          return json({
+            status: "active",
+            key_id: "runtime-key-01",
+            algorithm: "ES256",
+            public_jwk: pair.publicJwk,
+            not_before_ms: NOW - 60_000,
+            not_after_ms: null,
+          });
+        }
+        if (name === "dnd_get_gm_update_v4_receipt_status_v1") {
+          return json({ found: false });
+        }
+        if (name === "dnd_get_gm_player_roster_v1") {
+          return json({
+            room_id: ROOM_ID,
+            players: [
+              { id: memberId, display_name: "Raziel" },
+              { id: secondMemberId, display_name: "Nero" },
+            ],
+          });
+        }
+        if (name === "dnd_get_gm_memory_v1") {
+          return json({
+            room_id: ROOM_ID,
+            turn_no: 7,
+            memory_revision: 3,
+            gm_memory: publicMemory,
+          });
+        }
+        if (name === "dnd_get_narrative_context_read_v1") {
+          return json({ session: { active_hooks: [] } });
+        }
+        if (name === "dnd_get_gm_narrative_batch_v4") {
+          return json({
+            batch_kind: "narrative",
+            batch_id: "a6000000-0000-4000-8000-000000000001",
+            through_seq: 0,
+          });
+        }
+        if (name === "dnd_record_memory_shadow_v1") {
+          shadowCount += 1;
+          if (body.p_request_id !== operationId) {
+            throw new Error("Memory shadow did not use the V5 operation id");
+          }
+          return json({
+            saved: true,
+            status: "previewed",
+            run_id: "a7000000-0000-4000-8000-000000000001",
+          });
+        }
+        if (name === "dnd_apply_gm_update_v4") {
+          v4ApplyCount += 1;
+          const update = body.p_update as Record<string, unknown>;
+          if (body.p_gm_key !== gmKey ||
+              update.request_id !== operationId ||
+              update.inventory_mode !== "narrative_only" ||
+              update.turn !== 7 ||
+              update.base_revision !== 3 ||
+              JSON.stringify(update.inventory_ops) !== "[]" ||
+              JSON.stringify(update.currency_ops) !== "[]" ||
+              JSON.stringify(update.engine_events) !== JSON.stringify({ combat: [], map: [] })) {
+            throw new Error("V4 write payload lost its operation id or narrative-only write boundary");
+          }
+          return json({
+            ok: true,
+            mechanical_status: "applied",
+            narrative_status: "applied",
+            narrative_code: null,
+            mechanical_digest: "0123456789abcdef0123456789abcdef",
+            narrative_digest: "abcdef0123456789abcdef0123456789",
+          });
+        }
+        throw new Error("Unexpected Orchestrator RPC dependency: " + name);
+      }
+      if (url.includes("generativelanguage.googleapis.com/v1beta/interactions")) {
+        if (headers.get("x-goog-api-key") !== "TEST_GEMINI_SECRET") {
+          throw new Error("Gemini API credential was not attached to the provider request");
+        }
+        const payload = JSON.parse(rawBody) as Record<string, unknown>;
+        interactionRequests.push(payload);
+        if (payload.model !== "gemini-3.1-flash-lite" || payload.store !== false) {
+          throw new Error("Gemini request was not stateless or did not use the configured model");
+        }
+        const serialized = JSON.stringify(payload);
+        for (const secret of [serviceRoleToken, gmKey, playerToken, "TEST_GEMINI_SECRET"]) {
+          if (serialized.includes(secret)) {
+            throw new Error("A server credential was included in Gemini model input");
+          }
+        }
+        const next = interactionReplies.shift();
+        if (!next) throw new Error("Unexpected additional Gemini Interaction request");
+        return json(next);
+      }
+      throw new Error("Unexpected Orchestrator fetch target: " + url);
+    },
+  });
+
+  const runtimeEnvBase = runtimeEnv(pair.privateJwk);
+  const runtimeEnv = (name: string) => name === "GM_V5_NARRATIVE_BRIDGE_ENABLED"
+    ? "true"
+    : runtimeEnvBase(name);
+  const runtime = createRuntimeHandler({
+    env: runtimeEnv,
+    now: () => NOW,
+    randomUUID: () => "a8000000-0000-4000-8000-000000000001",
+    fetch: async (input, init = {}) => {
+      const url = String(input);
+      const headers = new Headers(init.headers);
+      if (url.endsWith("/auth/v1/user")) {
+        if (headers.get("authorization") !== "Bearer " + playerToken) {
+          throw new Error("Runtime authentication did not use the player's session JWT");
+        }
+        return json({ id: USER_ID, is_anonymous: true });
+      }
+      if (url.endsWith("/rest/v1/rpc/s02_get_runtime_membership_v1")) {
+        if (headers.get("authorization") !== "Bearer " + playerToken) {
+          throw new Error("Runtime membership lookup did not use the player's session JWT");
+        }
+        const requestBody = typeof init.body === "string" ? JSON.parse(init.body) : {};
+        if (requestBody.p_code !== "ROOM01") return json({ status: "not_a_room_member" }, 403);
+        return json({
+          room_id: ROOM_ID,
+          room_code: "ROOM01",
+          member_id: memberId,
+          role: "player",
+        });
+      }
+      if (url.endsWith("/rest/v1/rpc/gm_v5_get_runtime_verification_key_v1")) {
+        return json({
+          status: "active",
+          key_id: "runtime-key-01",
+          algorithm: "ES256",
+          public_jwk: pair.publicJwk,
+          not_before_ms: NOW - 60_000,
+          not_after_ms: null,
+        });
+      }
+      if (url.endsWith("/functions/v1/gm-orchestrator")) {
+        const authorization = headers.get("authorization") ?? "";
+        if (authorization !== "Bearer " + serviceRoleToken) {
+          throw new Error("Runtime did not authenticate the internal Orchestrator call with service role");
+        }
+        const rawBody = typeof init.body === "string" ? init.body : "";
+        const bridgeBody = JSON.parse(rawBody) as Record<string, unknown>;
+        orchestratorCalls.push({ url, authorization, body: bridgeBody });
+        const orchestratorResponse = await orchestrator(new Request(url, {
+          method: "POST",
+          headers: init.headers,
+          body: rawBody,
+        }));
+        return orchestratorResponse;
+      }
+      throw new Error("Unexpected Runtime fetch target: " + url);
+    },
+  });
+
+  const response = await runtime(new Request("https://edge.example/functions/v1/gm-v5-runtime", {
+    method: "POST",
+    headers: {
+      Origin: "https://game.example",
+      Authorization: "Bearer " + playerToken,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      protocol: "GM_GAME_COMMAND_V1",
+      action: "narrative.turn",
+      request_id: commandRequestId,
+      operation_id: operationId,
+      idempotency_key: "narrative:ROOM01:" + operationId,
+      command_type: "narrative.turn",
+      room_auth: { room_code: "ROOM01" },
+      payload: { user_message: chatMessage, npc_ids: [] },
+    }),
+  }));
+  const result = await response.json();
+  if (response.status !== 200 ||
+      result.protocol !== "GM_GAME_RESULT_V1" ||
+      result.status !== "committed" ||
+      result.operation_id !== operationId ||
+      result.request_id !== commandRequestId ||
+      result.member_id !== memberId ||
+      result.narrative !== committedNarrative ||
+      result.write_result?.ok !== true ||
+      result.write_result?.mechanical_status !== "applied" ||
+      result.write_result?.narrative_status !== "applied" ||
+      result.write_result?.request_id !== operationId) {
+    throw new Error("Full Runtime → Orchestrator → Gemini → V4/NE narrative chain did not commit: " + JSON.stringify(result));
+  }
+
+  if (orchestratorCalls.length !== 1 ||
+      orchestratorCalls[0].body.protocol !== "GM_NARRATIVE_BRIDGE_V1" ||
+      orchestratorCalls[0].body.request_id !== commandRequestId ||
+      orchestratorCalls[0].body.operation_id !== operationId ||
+      "gm_key" in orchestratorCalls[0].body ||
+      JSON.stringify(orchestratorCalls[0].body).includes(gmKey)) {
+    throw new Error("Runtime-to-Orchestrator bridge did not preserve the signed player scope");
+  }
+  if (interactionRequests.length !== 2 ||
+      interactionReplies.length !== 0 ||
+      v4ApplyCount !== 1 ||
+      shadowCount !== 1) {
+    throw new Error("Expected exactly two Gemini rounds, one memory shadow and one V4/NE commit");
+  }
+
+  const receiptLookups = rpcCalls.filter((call) => call.name === "dnd_get_gm_update_v4_receipt_status_v1");
+  const shadowWrite = rpcCalls.find((call) => call.name === "dnd_record_memory_shadow_v1");
+  const v4Write = rpcCalls.find((call) => call.name === "dnd_apply_gm_update_v4");
+  if (receiptLookups.length !== 2 ||
+      receiptLookups.some((call) => call.args.p_request_id !== operationId) ||
+      !shadowWrite || shadowWrite.args.p_request_id !== operationId ||
+      !v4Write || (v4Write.args.p_update as Record<string, unknown>).request_id !== operationId) {
+    throw new Error("V4 receipt lookup, shadow and apply did not share the same operation id");
+  }
+
+  const contextCall = rpcCalls.find((call) => call.name === "s02_get_runtime_room_context_v1");
+  if (!contextCall || contextCall.authorization !== "Bearer " + serviceRoleToken ||
+      contextCall.args.p_user_id !== USER_ID || contextCall.args.p_code !== "ROOM01") {
+    throw new Error("Orchestrator did not rebind the Runtime attestation to the S-02 user and room");
+  }
+  console.log("PASS: player JWT → S-02 membership → Runtime signature → actual Orchestrator → Gemini tool call → V4/NE write, all sharing one operation id.");
 });
