@@ -91,6 +91,8 @@ jobs:
         run: deno test supabase/functions/_shared/gm-v5-attestation.test.ts
       - name: Canonical NPC initiative stat adapter tests
         run: deno test supabase/functions/_shared/gm-v5-npc-initiative.test.ts
+      - name: Verified mixed player/NPC initiative resolver tests
+        run: deno test supabase/functions/_shared/gm-v5-initiative-resolver.test.ts
 
       - name: Runtime to Combat Owner signed integration tests
         run: deno test supabase/functions/_shared/gm-v5-runtime-integration.test.ts
