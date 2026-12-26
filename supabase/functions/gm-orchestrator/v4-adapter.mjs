@@ -664,7 +664,7 @@ export async function applyGmUpdateV4(args, options) {
   if (!supabaseUrl || !apiKey || !authHeader || !roomCode || !gmKey) fail("v4_write_context_missing");
   if (!serviceRoleKey) fail("v4_audit_secret_missing_write_disabled");
   const requestId = suppliedRequestId ?? uuid();
-  if (typeof requestId !== "string" || !UUID_V4_RE.test(requestId)) fail("v4_write_request_id_invalid_uuidv4");
+  if (typeof requestId !== "string" || !UUID_RE.test(requestId)) fail("v4_write_request_id_invalid_uuid");
   if (!Array.isArray(activeSceneNpcIds) || activeSceneNpcIds.length > 8 ||
       activeSceneNpcIds.some((id) => typeof id !== "string" || !NPC_ID_RE.test(id)) ||
       new Set(activeSceneNpcIds).size !== activeSceneNpcIds.length) {
