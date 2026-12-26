@@ -623,7 +623,7 @@ async function buildCombatEffectsOwnerRequest(
     actor_id: "gm:" + userId,
     event_id: null,
     consumer_id: null,
-    idempotency_key: "combat-effects:" + scope.roomId + ":" + command.operation_id,
+    idempotency_key: command.idempotency_key!,
     expected_revision: null,
     correlation_id: command.operation_id,
     causation_id: null,
