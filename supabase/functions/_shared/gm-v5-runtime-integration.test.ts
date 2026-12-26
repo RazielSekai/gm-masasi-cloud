@@ -1140,8 +1140,56 @@ Deno.test("Combat Owner connects GM-approved A16.16 NPC profile, S-02 NPC d20 re
       };
     },
   });
-  const response=await owner.handler(await makeOwnerEnvelope(pair,"resolve_initiative",{
-    npc_profiles:[npcProfile],
+  const runtime=createRuntimeHandler({
+    env:runtimeEnv(pair.privateJwk),
+    now:()=>NOW,
+    randomUUID:()=>"b0000000-0000-4000-8000-000000000001",
+    fetch:async(input,init)=>{
+      const url=String(input);
+      if(url.endsWith("/auth/v1/user")) {
+        return json({id:USER_ID,is_anonymous:false});
+      }
+      if(url.endsWith("/rest/v1/rpc/dnd_get_gm_player_roster_v1")) {
+        return json({
+          room_id:ROOM_ID,
+          players:[{id:"a1000000-0000-4000-8000-000000000001",display_name:"Raziel"}],
+        });
+      }
+      if(url.endsWith("/rest/v1/rpc/gm_v5_get_room_scope_v1")) {
+        return json({room_id:ROOM_ID,world_id:WORLD_ID,campaign_id:CAMPAIGN_ID});
+      }
+      if(url.endsWith("/rest/v1/rpc/gm_v5_get_runtime_verification_key_v1")) {
+        return json({
+          status:"active",key_id:"runtime-key-01",algorithm:"ES256",
+          public_jwk:pair.publicJwk,not_before_ms:NOW-60_000,not_after_ms:null,
+        });
+      }
+      if(url.endsWith("/functions/v1/gm-v5-combat-owner")) {
+        return await owner.handler(new Request(url,{
+          method:init?.method,
+          headers:init?.headers,
+          body:init?.body,
+        }));
+      }
+      throw new Error("Unexpected Runtime initiative dependency: "+url);
+    },
+  });
+  const response=await runtime(new Request("https://edge.example/functions/v1/gm-v5-runtime",{
+    method:"POST",
+    headers:{
+      Origin:"https://game.example",
+      Authorization:"Bearer permanent-user-token",
+      "Content-Type":"application/json",
+    },
+    body:JSON.stringify({
+      protocol:"GM_GAME_COMMAND_V1",
+      action:"resolve_initiative",
+      request_id:REQUEST_ID,
+      operation_id:OPERATION_ID,
+      idempotency_key:"initiative:"+ROOM_ID+":"+OPERATION_ID,
+      payload:{npc_profiles:[npcProfile]},
+      room_auth:{room_code:"ROOM01",gm_key:"g".repeat(32)},
+    }),
   }));
   const body=await response.json();
   if(response.status!==200 || body.status!=="committed" ||
