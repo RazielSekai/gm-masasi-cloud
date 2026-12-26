@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+: "\${PGDATABASE:?Set PGDATABASE to a disposable PostgreSQL 17 database}"
+
+bash tests/gm-v5-core-01a/install-v4-fixture.sh
+
+# Supabase Auth table stub for this disposable database only.
+psql -v ON_ERROR_STOP=1 -X <<'SQL'
+CREATE SCHEMA IF NOT EXISTS auth;
+CREATE TABLE IF NOT EXISTS auth.users (
+  id uuid PRIMARY KEY
+);
+SQL
+
+# Apply the same S-02 identity, approval-receipt, visibility and GM roll pipeline
+# used by the canonical app, against the disposable V4 contract fixture.
+psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261223015000_s01_snapshot_compat_for_s02.sql
+psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261223015001_s02_identity.sql
+psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261223015003_s02_approval_receipts.sql
+psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261223015004_s02_player_visibility_v1.sql
+psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261225090000_s02_multi_player_gm_roll_requests_v1.sql
+psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261225091500_s02_roll_request_log_format_fix_v1.sql
+
+# S-02's permission-tightening migration revokes unlisted legacy RPC grants.
+# Reinstall the explicit V4 room-scoped Runtime roster RPC after it.
+psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261223010000_gm_v4_orchestrator_roster.sql
+
+# Server-only S-02 receipt read contract consumed by V5 Combat Owner.
+psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226015000_s02_gm_initiative_receipt_read_v1.sql
+
+echo "Installed V4 + canonical S-02 initiative receipt pipeline in \${PGDATABASE}"
