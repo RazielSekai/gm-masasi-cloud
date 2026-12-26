@@ -57,6 +57,10 @@ test("UI persists the same operation and idempotency key while the result is pen
   assert.match(overlay, /Aynı karşılaşma işlemini sürdür/);
 });
 
-test("UI makes its incomplete NPC and initiative scope explicit", () => {
+test("UI makes NPC selection and turn-order application scope explicit", () => {
   assert.match(overlay, /NPC seçimi, inisiyatif ve tur yönetimi henüz bu aşamaya dahil değildir/);
+  assert.match(overlay, /initiative_status/);
+  assert.match(overlay, /S-02 makbuzları doğrulandı/);
+  assert.match(overlay, /İnisiyatif zarları bekleniyor/);
+  assert.match(overlay, /Combat tur sırasına uygulanmadı/);
 });
