@@ -1,0 +1,88 @@
+-- S-02 to V5 Narrative Runtime bridge.
+-- Public RPC reveals only the caller's own room/member binding.
+-- Privileged RPC returns the room GM key only to trusted server-role Edge Functions.
+BEGIN;
+
+CREATE OR REPLACE FUNCTION public.s02_get_runtime_membership_v1(
+  p_code text
+) RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'pg_catalog'
+AS $function$
+DECLARE
+  v_room public.dnd_rooms;
+  v_member uuid;
+BEGIN
+  v_room := gm_s02.room(p_code);
+  v_member := gm_s02.member(v_room.id);
+
+  RETURN jsonb_build_object(
+    'room_id',v_room.id,
+    'room_code',v_room.room_code,
+    'member_id',v_member,
+    'role','player'
+  );
+END;
+$function$;
+
+ALTER FUNCTION public.s02_get_runtime_membership_v1(text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.s02_get_runtime_membership_v1(text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.s02_get_runtime_membership_v1(text) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.s02_get_runtime_room_context_v1(
+  p_code text,
+  p_user_id uuid
+) RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'pg_catalog'
+AS $function$
+DECLARE
+  v_room public.dnd_rooms;
+  v_member uuid;
+BEGIN
+  IF auth.role() IS DISTINCT FROM 'service_role' THEN
+    RAISE EXCEPTION 'S02_RUNTIME_SERVER_ROLE_REQUIRED';
+  END IF;
+  IF p_user_id IS NULL THEN
+    RAISE EXCEPTION 'S02_RUNTIME_USER_REQUIRED';
+  END IF;
+
+  SELECT r.*,b.member_id
+    INTO v_room,v_member
+    FROM public.dnd_rooms r
+    JOIN gm_s02.bindings b
+      ON b.room_id=r.id
+     AND b.user_id=p_user_id
+    JOIN public.dnd_players p
+      ON p.id=b.member_id
+     AND p.room_id=r.id
+     AND p.role='player'
+   WHERE r.room_code=upper(btrim(coalesce(p_code,'')));
+
+  IF v_room.id IS NULL OR v_member IS NULL THEN
+    RETURN jsonb_build_object('status','not_a_room_member');
+  END IF;
+
+  RETURN jsonb_build_object(
+    'status','ok',
+    'room_id',v_room.id,
+    'room_code',v_room.room_code,
+    'member_id',v_member,
+    'user_id',p_user_id,
+    'gm_key',v_room.gm_key,
+    'turn_no',v_room.turn_no
+  );
+END;
+$function$;
+
+ALTER FUNCTION public.s02_get_runtime_room_context_v1(text,uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.s02_get_runtime_room_context_v1(text,uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.s02_get_runtime_room_context_v1(text,uuid) TO service_role;
+
+-- The internal Runtime/Orchestrator uses the receipt lookup with service_role;
+-- direct clients still cannot read the receipt table or mechanical payload.
+GRANT EXECUTE ON FUNCTION public.dnd_get_gm_update_v4_receipt_status_v1(text,text,uuid) TO service_role;
+
+COMMIT;
