@@ -885,6 +885,7 @@ export function createHandler(deps: Dependencies) {
       query: options.query ?? "",
       targets,
       budget_chars: request.budget_chars,
+      tool_calls: [],
     } : {
       protocol: "GM_CONTEXT_V1",
       schema_version: 1,
