@@ -10,6 +10,11 @@ on:
       - 'tests/gm-update-v4-postgres/**'
       - 'supabase/migrations/**'
       - 'supabase/functions/_shared/gm-v5-*.ts'
+      - 'supabase/functions/_shared/npc-combat-profile.v1.ts'
+      - 'supabase/functions/_shared/npc-combat-profile.v1.test.ts'
+      - 'supabase/functions/_shared/NPC_COMBAT_PROFILE_V1.schema.json'
+      - 'GM_MASASI_A16_16_ORTAK_SAVASCI_MOTORU/src/combatant-engine.v1.js'
+      - 'GM_MASASI_A16_16_ORTAK_SAVASCI_MOTORU/schemas/combatant.v1.schema.json'
       - 'supabase/functions/gm-v5-runtime/**'
       - 'supabase/functions/gm-v5-combat-owner/**'
       - 's02/v5-encounter.js'
@@ -22,6 +27,11 @@ on:
       - 'supabase/migrations/20261226010000_v5_core_01a_encounter_shell.sql'
       - 'tests/gm-v5-core-01a/**'
       - 'supabase/functions/_shared/gm-v5-*.ts'
+      - 'supabase/functions/_shared/npc-combat-profile.v1.ts'
+      - 'supabase/functions/_shared/npc-combat-profile.v1.test.ts'
+      - 'supabase/functions/_shared/NPC_COMBAT_PROFILE_V1.schema.json'
+      - 'GM_MASASI_A16_16_ORTAK_SAVASCI_MOTORU/src/combatant-engine.v1.js'
+      - 'GM_MASASI_A16_16_ORTAK_SAVASCI_MOTORU/schemas/combatant.v1.schema.json'
       - 'supabase/functions/gm-v5-runtime/**'
       - 'supabase/functions/gm-v5-combat-owner/**'
       - 's02/v5-encounter.js'
@@ -85,11 +95,14 @@ jobs:
       - name: Runtime to Combat Owner signed integration tests
         run: deno test supabase/functions/_shared/gm-v5-runtime-integration.test.ts
 
+      - name: Validate GM-approved NPC combat profile and initiative plan
+        run: deno test supabase/functions/_shared/npc-combat-profile.v1.test.ts
+
       - name: V5 Edge feature-flag and service-role guard tests
         run: deno test supabase/functions/_shared/gm-v5-edge-guards.test.ts
 
-      - name: Type-check V5 Runtime and Combat Owner Edge handlers
-        run: deno check supabase/functions/gm-v5-runtime/handler.ts supabase/functions/gm-v5-combat-owner/handler.ts
+      - name: Type-check V5 Runtime, Combat Owner and NPC profile
+        run: deno check supabase/functions/gm-v5-runtime/handler.ts supabase/functions/gm-v5-combat-owner/handler.ts supabase/functions/_shared/npc-combat-profile.v1.ts
 
       - name: Create isolated Supabase-compatible roles and independent acceptance databases
         run: |
