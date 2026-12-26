@@ -97,6 +97,9 @@ test("S-02 player UI renders retry-safe GM-marked weapon attack receipts", () =>
   assert.match(html, /combat\\.attack\\.receipt\\.apply/);
   assert.match(html, /data-apply-weapon-attack/);
   assert.match(html, /Hasarı V5’e Uygula/);
+  assert.match(html, /Authorization:'Bearer '\+auth\.data\.session\.access_token/);
+  assert.match(html, /receipt_id:current\.receipt_id/);
+  assert.match(html, /expected_revisions:\{combat:Number\(attack\.encounter_revision\)\}/);
   assert.match(html, /damage_total/);
 });
 
