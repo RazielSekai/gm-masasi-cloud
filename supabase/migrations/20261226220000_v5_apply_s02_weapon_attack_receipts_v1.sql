@@ -87,6 +87,7 @@ BEGIN
       'status','duplicate',
       'receipt_id',p_receipt_id,
       'original_operation_id',v_receipt.v5_combat_operation_id,
+      'attack_outcome',CASE WHEN coalesce(v_receipt.result->>'hit','false')='true' THEN 'hit' ELSE 'miss' END,
       'attack_result',v_receipt.result,
       'combat_result',v_receipt.v5_combat_apply_result,
       'resulting_revision',v_receipt.v5_combat_apply_result->>'resulting_revision',
