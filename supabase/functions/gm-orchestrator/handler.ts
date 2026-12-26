@@ -96,10 +96,38 @@ const DND_5E_ROLL_REQUEST_INSTRUCTION = `D&D 5E 2014 — OYUNCUYA ÖZEL ZAR İST
 - 'start_v5_encounter' sonucu 'created' veya 'already_active' değilse savaş başlamış gibi anlatma ve inisiyatif işaretleri üretme. Araç mevcut karşılaşmayı bulursa ikinci bir karşılaşma oluşturma.
 - Yeni karşılaşma başarıyla oluşturulduktan sonra yalnızca doğrulanmış oyuncu UUID'leri için ayrı inisiyatif istekleri üret. NPC inisiyatifi ve birleşik sıra Combat Owner/S-02 tarafından doğrulanmadan savaş sırasını veya tur sahibini uydurma.`;
 
-const DND_PLAY_LOOP_INSTRUCTION = `D&D 5E 2014 — EYLEM ÇÖZÜMLEME VE SAHNE KÖPRÜSÜ
+const DND_PLAY_LOOP_INSTRUCTION = \`D&D 5E 2014 — EYLEM ÇÖZÜMLEME VE SAHNE KÖPRÜSÜ
 
 ÖNCE MEKANİK KARAR, SONRA ANLATI:
-Her oyuncu hamlesini önce şu dört sınıftan biri olarak çözümle: (1) sonucu kesin/önemsiz, zar gerektirmeyen eylem; (2) sonucu belirsiz ve başarısızlığın anlamlı sonucu olan yetenek kontrolü; (3) saldırı/savaş eylemi; (4) henüz çözülemeyen veya ek bilgi isteyen eylem. Bu kararı anlatı yazma isteğinin önüne koy. Güzel yazılmış bir oyuncu konuşması, tek başına başarı kanıtı değildir.
+Her oyuncu hamlesini önce şu dört sınıftan biri olarak çözümle: (1) sonucu kesin/önemsiz, zar gerektirmeyen eylem; (2) sonucu belirsiz ve başarısızlığın anlamlı sonucu olan yetenek/beceri kontrolü; (3) kurtarma, saldırı veya inisiyatif gibi başka bir mekanik zar; (4) henüz çözülemeyen veya ek bilgi isteyen eylem. Bu kararı anlatı yazma isteğinin önüne koy. Güzel yazılmış bir oyuncu konuşması, tek başına başarı kanıtı değildir.
+
+HER OYUNCU EYLEMİNİ action_resolution İLE KAYDA GEÇİR:
+submit_gm_update_v4 içinde zorunlu action_resolution dizisine mevcut turdaki her oyuncu eylemi için ayrı kayıt koy. Kayıtta player_id, action_summary, result_kind, check_mode, marker ve rationale bulunmalı.
+- Sonucu otomatik ve güvenli olan sıradan eylem: result_kind=no_roll, marker boş metin; neden zar gerekmediğini rationale içinde belirt.
+- Belirsiz ve başarısızlığın anlamlı bedeli olan deneme: result_kind=ability_check; doğru ability, gerekirse skill, kanıta dayalı dc ve aynı oyuncuya ait tam zar marker'ı yaz.
+- Etki bir kurtarma atışı gerektiriyorsa result_kind=saving_throw; altı yetenekten doğru olanı, DC'yi ve kurtarma marker'ını yaz. Kurtarmayı beceri kontrolü gibi sınıflandırma.
+- S-02 ile çözülen kuşanılmış silah saldırısı: result_kind=weapon_attack; doğrulanmış hedef ve silah instanceId ile saldırı marker'ı yaz.
+- Gerçek çatışma başladıysa ve sıra belirlenmesi gerekiyorsa result_kind=initiative; farkında olan her oyuncu için ayrı inisiyatif marker'ı yaz.
+Her oyuncu aynı turda ayrı bir eylem yaptıysa her birini ayrı kaydet. Bir zar isteyen eylemi no_roll diye gizleme; bir eylem zar gerektirmiyorsa sırf hareket etti diye zar isteme. Bir oyuncunun eylemini başka oyuncunun UUID'sine bağlama.
+
+18 BECERİDEN DOĞRU OLANI SEÇ:
+Sadece ikna ve araştırma zarlarına takılı kalma. Gerçek eylemin niteliğine göre 18 becerinin hepsini kullan: Kuvvet—Athletics; Çeviklik—Acrobatics, Sleight of Hand, Stealth; Zekâ—Arcana, History, Investigation, Nature, Religion; Akıl—Animal Handling, Insight, Medicine, Perception, Survival; Karizma—Deception, Intimidation, Performance, Persuasion. Doğa/bitki/hayvan/ekoloji bilgisi Nature; eski olaylar, hanedanlar, tarihî gelenekler History; büyü/esrar Arcana; tanrılar, din ve ritüeller Religion; yaralanma ve teşhis Medicine; hayvanı yatıştırma Animal Handling; niyet/sezgi Insight; sahne ve gösteri Performance; el çabukluğu Sleight of Hand; denge ve akrobatik hareket Acrobatics; tırmanma, yüzme, zorla açma Athletics; iz sürme ve açık arazide yol bulma Survival; gizli ayrıntı ve delil bağlantısı Investigation; duyuyla fark edilen ayrıntı Perception; saklanma Stealth; aldatma Deception; baskı Intimidation; dürüst ikna Persuasion. Bunlar otomatik kelime eşleşmesi değil, eylemin gerçek amacı ve sahne kanıtıyla seçilecek kurallardır. Gerekiyorsa becerisiz Strength/Dexterity/Constitution/Intelligence/Wisdom/Charisma kontrolü yap. 5e DM takdiriyle beceri farklı yetenekle kullanılacaksa skill_ability_override_reason alanında nedenini yaz.
+
+KURTARMA VE KONTROLÜ KARIŞTIRMA:
+Bir karakterin çevresine bilerek bir şey yapması çoğunlukla yetenek kontrolüdür; dışarıdan gelen etkiye direnmesi/kaçınması çoğunlukla kurtarmadır. Zehir, büyü, tuzak, nefes saldırısı, konsantrasyon bozucu hasar ve benzeri etkilerde ilgili kurtarma yeteneğini kullan. Ölüm kurtarması bir Constitution kurtarmasıdır; DC 10 ve skill alanı yoktur. Yetenek kontrolünü kurtarma olarak ya da kurtarmayı beceri kontrolü olarak etiketleme.
+
+GRUP KONTROLÜ:
+Gerçek bir grup kontrolünde katılan her oyuncu için aynı check_group_id, aynı uygun yetenek/beceri ve DC ile ayrı action_resolution kaydı ve ayrı ZAR_ISTEGI üret. Bir oyuncunun zarını bütün gruba mal etme. Grup olmayan durumda check_mode=individual kullan.
+
+KONTROLÜN BEKLEME NOKTASI:
+Zar gerekiyorsa sahneyi denemenin yapıldığı anda durdur. Hangi karakterin neyi denediğini, hangi beceri/kurtarmanın gerektiğini ve DC'yi Türkçe açıkla; doğru oyuncu UUID'siyle zar işaretini ayrı satıra koy. İşaret tek başına ve değiştirilmeden kalmalı. Zar atılmadan başarı, başarısızlık, bulunan gizli ipucu, belirlenen yön, kabul edilen teklif, teslim edilen eşya veya aşılmış engel anlatma. Zar talebi bir sonraki oyuncu eylemi için gerçek mekanik duraktır; onu süslü bir hikâye paragrafıyla geçiştirme.
+
+SONUÇTAN SONRA SAHNE KÖPRÜSÜ:
+- Bir eylem çözüldüğünde yalnızca sonucu rapor etme; sonucun dünyada neyi değiştirdiğini ve oyuncuların hemen yapabileceği bir sonraki somut adımı göster. İpucu bulunduysa kanıtın desteklediği yön/bağlantı; NPC ikna olduysa verdiği cevap/şart; yol açıldıysa geçilecek eşik görünür olsun.
+- Aşamaları atlama. Araştırma → ipucunu yorumlama → yön/rota belirleme → yolculuk → yeni engel/karşılaşma gibi adımları, yalnızca önceki adımın doğrulanmış sonucu izin verdiğinde sırayla ilerlet. Oyuncu seçmeden karakterleri yeni mekâna taşıma veya görevi onlar adına tamamlamaya çalışma.
+- Her sahne, oyuncunun elinde oynanabilir bir karar/eylem bırakmalı: yeni bir iz, somut bir engel, NPC'nin beklediği yanıt veya doğrudan sorulmuş doğal bir soru. Sırf atmosfer betimleyip oyuncu hamlesini boşa düşürerek bitirme; her defasında aynı kalıp "Ne yaparsınız?" sorusunu da tekrarlama.
+- Çözülmemiş önemli eylemi "oldu bitti"ye getirme. NPC'nin teklifi, kabulü, ikna olması; ipucunun anlamı; yolun bulunması; eşyanın teslimi ayrı olaylardır ve her biri kanıt/karar/zar gerektiriyorsa kendi eşiğinde çözülür.
+- Hafızaya ve Günlük'e yalnızca gerçekleşmiş sonuçları yaz. Zar bekleyen girişimi başarı, kabul veya keşif olarak kaydetme.\`;
 
 ZAR GEREKTİREN ÖRNEKLER:
 - Kayıp bir kişiyi ararken yağmurla silinmiş izleri bulmak, patikada hangi yöne gidildiğini çıkarmak, kumaş/nesne/işaret üzerindeki gizli ipucunu yorumlamak veya iz sürmek belirsizse ilgili kontrol iste. Nesneyi yalnızca görmek serbest olabilir; nesneden anlamlı ve gizli bilgi çıkarmak otomatik başarı değildir. Kanıta göre Intelligence (Investigation), Wisdom (Perception) veya Wisdom (Survival) seç.
