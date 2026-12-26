@@ -1614,7 +1614,10 @@ test("uncertain search attempts cannot be persisted until a verified player's In
 
   assert.equal(response.status, 200);
   assert.equal(body.ok, true);
-  assert.ok(body.text.includes(rollMarker), "the verified Investigation marker must survive narrative expansion");
+  const searchApplyCall = calls.find(x => x.url.includes("/rpc/dnd_apply_gm_update_v4"));
+  const searchPersisted = JSON.parse(searchApplyCall.init.body).p_update;
+  assert.ok(searchPersisted.narrative.includes(rollMarker), "the verified Investigation marker must be persisted");
+  assert.equal(searchPersisted.action_resolution[0].marker, rollMarker);
   assert.ok(body.text.trimEnd().endsWith(searchHook), "the concrete player-facing scene bridge must close the recovered narrative");
   const interactions = calls.filter(x => x.url.includes("/v1beta/interactions"));
   assert.equal(interactions.length, 4);
@@ -1726,7 +1729,11 @@ test("a doubtful NPC's social bargain cannot be persisted without a verified Per
   assert.equal(response.status, 200);
   assert.equal(body.ok, true);
   assert.equal(body.text.endsWith(socialHook), true);
-  assert.ok(body.text.includes(rollMarker));
+  const applyCalls = calls.filter(x => x.url.includes("/rpc/dnd_apply_gm_update_v4"));
+  assert.equal(applyCalls.length, 1, "only the verified Persuasion check may commit the turn");
+  const socialPersisted = JSON.parse(applyCalls[0].init.body).p_update;
+  assert.ok(socialPersisted.narrative.includes(rollMarker), "the verified Persuasion marker must be persisted");
+  assert.equal(socialPersisted.action_resolution[0].marker, rollMarker);
   const interactions = calls.filter(x => x.url.includes("/v1beta/interactions"));
   assert.equal(interactions.length, 4);
   const retryInput = JSON.stringify(JSON.parse(interactions[1].init.body).input);
