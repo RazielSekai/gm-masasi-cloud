@@ -1,9 +1,9 @@
 import {
   createHandler as createRuntimeHandler,
-} from "../../supabase/functions/gm-v5-runtime/handler.ts";
+} from "../gm-v5-runtime/handler.ts";
 import {
   createHandler as createCombatOwnerHandler,
-} from "../../supabase/functions/gm-v5-combat-owner/handler.ts";
+} from "../gm-v5-combat-owner/handler.ts";
 
 function base64Url(value: string): string {
   return btoa(value).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
