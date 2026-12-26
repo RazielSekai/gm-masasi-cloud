@@ -598,15 +598,16 @@ function missingPlayerActionCheck(
 }
 
 function preserveMechanicMarkers(sourceNarrative: unknown, expandedNarrative: string): string {
-  if (typeof sourceNarrative !== "string") return expandedNarrative;
-  const markers = [...new Set(
-    sourceNarrative.match(/\[\[(?:ZAR_ISTEGI|SALDIRI_ISTEGI|INISIYATIF_ISTEGI):[^\]\r\n]+\]\]/gu) ?? [],
-  )];
-  let preserved = expandedNarrative.trim();
-  for (const marker of markers) {
-    if (!preserved.includes(marker)) preserved += "\n\n" + marker;
+  const markerPattern = /\[\[(?:ZAR_ISTEGI|SALDIRI_ISTEGI|INISIYATIF_ISTEGI):[^\]\r\n]+\]\]/gu;
+  if (typeof sourceNarrative !== "string") {
+    return expandedNarrative.replace(markerPattern, "").trim();
   }
-  return preserved;
+  const markers = [...new Set(sourceNarrative.match(markerPattern) ?? [])];
+  // The expansion model is not an owner of dice/attack/initiative requests.
+  // Strip any marker it invented or altered, then restore each source marker
+  // exactly once so the roll UI receives the authoritative request unchanged.
+  const prose = expandedNarrative.replace(markerPattern, "").trim();
+  return markers.length ? prose + "\n\n" + markers.join("\n") : prose;
 }
 
 function narrativeNeedsExpansion(userMessage: string, narrative: unknown): boolean {
