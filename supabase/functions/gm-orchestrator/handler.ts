@@ -1,5 +1,20 @@
 import { applyGmUpdateV4, V4_SUBMIT_TOOL } from "./v4-adapter.mjs";
 import {
+  verifyRuntimeAttestation,
+  type RuntimeAttestation,
+} from "../_shared/gm-v5-attestation.ts";
+import { digestJcs } from "../_shared/gm-v5-canonical.ts";
+import {
+  NARRATIVE_BRIDGE_AUDIENCE,
+  NARRATIVE_BRIDGE_CAPABILITIES,
+  NARRATIVE_BRIDGE_COMMAND_TYPE,
+  NARRATIVE_BRIDGE_PROTOCOL,
+  NARRATIVE_BRIDGE_POLICY_VERSION,
+  narrativeBridgeExpectation,
+  narrativeBridgeRequestDigest,
+  narrativeBridgeScopeDigest,
+} from "../_shared/gm-v5-narrative-bridge.ts";
+import {
   buildNpcPersonalityDraftInput,
   buildNpcPersonalityGenerationSchema,
   getNpcPersonalityProfile,
@@ -303,6 +318,16 @@ function validateRequest(value: unknown, uuid: () => string): {
   if (!Number.isInteger(budget_chars) || budget_chars < 3_000 || budget_chars > 9_000) throw new Error("invalid_budget_chars");
   return { request_id, room_code, gm_key, user_message, npc_ids: [...npc_ids], budget_chars };
 }
+
+type RuntimeBridgeContext = {
+  userId: string;
+  memberId: string;
+  operationId: string;
+  attestation: RuntimeAttestation;
+};
+type OrchestratorRequest = ReturnType<typeof validateRequest> & {
+  runtimeBridge?: RuntimeBridgeContext;
+};
 
 function validateToolCall(name: unknown, args: unknown): AnyRecord {
   if (typeof name !== "string" || !isRecord(args)) throw new Error("invalid_function_call");
@@ -625,21 +650,36 @@ export function createHandler(deps: Dependencies) {
   }
 
   async function callGateway(
-    request: ReturnType<typeof validateRequest>,
+    request: OrchestratorRequest,
     authHeader: string,
     supabaseUrl: string,
     apiKey: string,
     options: { query?: string; targets?: string[]; toolCall?: { name: string; arguments: AnyRecord } } = {},
   ): Promise<ContextResult> {
-    const gatewayRequest: AnyRecord = {
+    const targets = options.targets ?? ["scene", "npc", "quests", "clues", "decisions", "hooks", "past_events", "combat"];
+    const gatewayRequest: AnyRecord = request.runtimeBridge ? {
+      protocol: "GM_CONTEXT_RUNTIME_V1",
+      schema_version: 1,
+      request_id: request.request_id,
+      operation_id: request.runtimeBridge.operationId,
+      room_code: request.room_code,
+      user_id: request.runtimeBridge.userId,
+      member_id: request.runtimeBridge.memberId,
+      user_message: request.user_message,
+      npc_ids: request.npc_ids,
+      runtime_attestation: request.runtimeBridge.attestation,
+      query: options.query ?? "",
+      targets,
+      budget_chars: request.budget_chars,
+    } : {
       protocol: "GM_CONTEXT_V1",
       schema_version: 1,
       request_id: uuid(),
       room_code: request.room_code,
       gm_key: request.gm_key,
       query: options.query ?? "",
-      npc_ids: options.targets?.includes("npc") ? request.npc_ids : [],
-      targets: options.targets ?? ["scene", "npc", "quests", "clues", "decisions", "hooks", "past_events", "combat"],
+      npc_ids: targets.includes("npc") ? request.npc_ids : [],
+      targets,
       budget_chars: request.budget_chars,
     };
     if (options.toolCall) gatewayRequest.tool_calls = [options.toolCall];
@@ -672,7 +712,7 @@ export function createHandler(deps: Dependencies) {
 
   async function executeTool(
     call: AnyRecord,
-    request: ReturnType<typeof validateRequest>,
+    request: OrchestratorRequest,
     authHeader: string,
     supabaseUrl: string,
     apiKey: string,
