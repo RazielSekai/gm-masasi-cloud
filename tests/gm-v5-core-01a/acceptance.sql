@@ -26,10 +26,29 @@ DECLARE
   v_owner_digest text := 'sha256:' || repeat('b',64);
 BEGIN
   IF to_regprocedure('public.gm_v5_begin_operation_v1(uuid,uuid,uuid,uuid,uuid,text,text,text,uuid)') IS NULL
+     OR to_regprocedure('public.gm_v5_ensure_room_scope_v1(uuid)') IS NULL
+     OR to_regprocedure('public.gm_v5_mark_owner_dispatched_v1(uuid,text)') IS NULL
+     OR to_regprocedure('public.gm_v5_finish_operation_v1(uuid,jsonb,jsonb)') IS NULL
      OR to_regprocedure('public.gm_v5_query_operation_v1(uuid,uuid)') IS NULL
      OR to_regprocedure('public.gm_v5_create_encounter_v1(uuid,uuid,uuid,uuid,uuid,uuid,uuid,text,text,bigint,text[])') IS NULL
      OR to_regprocedure('public.gm_v5_query_result_v1(uuid,uuid,text,text)') IS NULL THEN
-    RAISE EXCEPTION 'V5_CORE_01A_FUNCTIONS_MISSING';
+    RAISE EXCEPTION 'V5_CORE_01A_PUBLIC_RPC_BRIDGES_MISSING';
+  END IF;
+
+  IF NOT has_function_privilege(
+       'service_role',
+       'public.gm_v5_create_encounter_v1(uuid,uuid,uuid,uuid,uuid,uuid,uuid,text,text,bigint,text[])',
+       'EXECUTE'
+     )
+     OR has_function_privilege(
+       'anon',
+       'public.gm_v5_create_encounter_v1(uuid,uuid,uuid,uuid,uuid,uuid,uuid,text,text,bigint,text[])',
+       'EXECUTE'
+     )
+     OR has_table_privilege('anon','gm_combat.encounters','SELECT')
+     OR has_table_privilege('service_role','gm_combat.encounters','SELECT')
+     OR has_schema_privilege('anon','gm_combat','USAGE') THEN
+    RAISE EXCEPTION 'V5_PUBLIC_RPC_PRIVILEGE_BOUNDARY_INVALID';
   END IF;
 
   -- A room is given stable V5 world/campaign scope IDs, separate from its room ID.
