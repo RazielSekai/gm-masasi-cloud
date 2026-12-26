@@ -338,6 +338,75 @@ Deno.test("A definitive Combat Owner rejection is stored as rejected, not left p
 });
 
 
+Deno.test("Active encounter read remains available when the current player roster is empty", async () => {
+  const pair = await makeSigningPair();
+  const activeEncounter = {
+    encounter_id: ENCOUNTER_ID,
+    status: "collecting_initiative",
+    revision: 1,
+    roster_snapshot: {
+      players: [{ actor_id: "a1000000-0000-4000-8000-000000000001", display_name: "Raziel", actor_type: "player" }],
+      npcs: [],
+      source: "dnd_players.id",
+    },
+  };
+  const owner = await makeOwnerHandler(pair.publicJwk, {
+    active: () => ({
+      contract_version: "GM_OWNER_RESULT_V1",
+      status: "found",
+      room_id: ROOM_ID,
+      world_id: WORLD_ID,
+      campaign_id: CAMPAIGN_ID,
+      encounter: activeEncounter,
+    }),
+  });
+  const fetch: typeof globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (url.endsWith("/auth/v1/user")) return json({ id: USER_ID, is_anonymous: false });
+    if (url.endsWith("/rest/v1/rpc/dnd_get_gm_player_roster_v1")) {
+      return json({ room_id: ROOM_ID, players: [] });
+    }
+    if (url.endsWith("/rest/v1/rpc/gm_v5_get_room_scope_v1")) {
+      return json({ status:"found",room_id:ROOM_ID,world_id:WORLD_ID,campaign_id:CAMPAIGN_ID });
+    }
+    if (url.endsWith("/rest/v1/rpc/gm_v5_get_runtime_verification_key_v1")) {
+      return json({
+        status:"active",key_id:"runtime-key-01",algorithm:"ES256",
+        public_jwk:pair.publicJwk,not_before_ms:NOW-60_000,not_after_ms:null,
+      });
+    }
+    if (url.endsWith("/functions/v1/gm-v5-combat-owner")) {
+      return await owner.handler(new Request(url,{
+        method:init?.method,headers:init?.headers,body:init?.body,
+      }));
+    }
+    throw new Error("Unexpected active encounter read dependency: "+url);
+  };
+  const handler = createRuntimeHandler({
+    env:runtimeEnv(pair.privateJwk),fetch,now:()=>NOW,
+    randomUUID:()=>"b0000000-0000-4000-8000-000000000001",
+  });
+  const response=await handler(new Request("https://edge.example/functions/v1/gm-v5-runtime",{
+    method:"POST",
+    headers:{
+      Origin:"https://game.example",
+      Authorization:"Bearer permanent-user-token",
+      "Content-Type":"application/json",
+    },
+    body:JSON.stringify({
+      protocol:"GM_GAME_COMMAND_V1",
+      action:"query_active_encounter",
+      request_id:REQUEST_ID,
+      operation_id:OPERATION_ID,
+      room_auth:{room_code:"ROOM01",gm_key:"g".repeat(32)},
+    }),
+  }));
+  const body=await response.json();
+  if(response.status!==200 || body.status!=="found" || body.encounter?.encounter_id!==ENCOUNTER_ID) {
+    throw new Error("Empty current roster blocked active encounter read: "+JSON.stringify(body));
+  }
+});
+
 Deno.test("GM Game Runtime returns a signed read-only active encounter projection", async () => {
   const pair = await makeSigningPair();
   const activeEncounter = {
