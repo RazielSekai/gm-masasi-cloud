@@ -356,11 +356,19 @@ async function readSigningKey(
   serviceKey: string,
   env: (name: string) => string | undefined,
 ): Promise<{ algorithm: string; keyId: string; privateJwk: JsonWebKey }> {
-  const algorithm = env("GM_V5_ATTESTATION_ALGORITHM");
-  const keyId = env("GM_V5_RUNTIME_SIGNING_KEY_ID");
-  const rawJwk = env("GM_V5_RUNTIME_PRIVATE_JWK");
-  if ((algorithm !== "EdDSA" && algorithm !== "ES256") || !keyId || !rawJwk) {
-    throw new Error("ATTESTATION_SIGNER_NOT_CONFIGURED");
+  const algorithm = env("GM_V5_ATTESTATION_ALGORITHM") ?? "EdDSA";
+  const keyId = env("GM_V5_RUNTIME_SIGNING_KEY_ID") ?? "gm-v5-runtime-ed25519-20261226";
+  let rawJwk = env("GM_V5_RUNTIME_PRIVATE_JWK");
+  if (algorithm !== "EdDSA" && algorithm !== "ES256") {
+    throw new Error("ATTESTATION_ALGORITHM_UNSUPPORTED");
+  }
+  if (!rawJwk) {
+    const vaultValue = await rpc(fetchImpl, supabaseUrl, serviceKey,
+      "Bearer " + serviceKey, "gm_v5_read_runtime_private_jwk_v1", {});
+    if (typeof vaultValue !== "string" || !vaultValue) {
+      throw new Error("ATTESTATION_SIGNING_SECRET_NOT_CONFIGURED");
+    }
+    rawJwk = vaultValue;
   }
   const parsed = parseJsonStrict(rawJwk);
   if (!isRecord(parsed) || typeof parsed.d !== "string") throw new Error("ATTESTATION_PRIVATE_KEY_INVALID");
