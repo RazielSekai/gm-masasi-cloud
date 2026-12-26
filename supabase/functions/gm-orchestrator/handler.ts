@@ -757,7 +757,7 @@ export function validateDndActionResolutionContract(
   return null;
 }
 
-function canonicalizeActionResolutionMarkers(
+export function canonicalizeActionResolutionMarkers(
   narrative: unknown,
   actionResolution: unknown,
 ): { narrative: string; action_resolution: AnyRecord[] } | null {
