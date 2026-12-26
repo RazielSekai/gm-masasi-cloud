@@ -1706,7 +1706,7 @@ test("a doubtful NPC's social bargain cannot be persisted without a verified Per
   assert.equal(interactions.length, 4);
   const retryInput = JSON.stringify(JSON.parse(interactions[1].init.body).input);
   assert.match(retryInput, /dnd_action_resolution_marker_mismatch/);
-  assert.match(retryInput, /Persuasion/);
+  assert.match(retryInput, /persuasion/i);
   const inventoryRetryInput = JSON.stringify(JSON.parse(interactions[2].init.body).input);
   assert.match(inventoryRetryInput, /dnd_pending_check_inventory_add_blocked/);
   const applyCalls = calls.filter(x => x.url.includes("/rpc/dnd_apply_gm_update_v4"));
