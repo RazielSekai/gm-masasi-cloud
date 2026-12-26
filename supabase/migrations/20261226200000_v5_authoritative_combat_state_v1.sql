@@ -223,6 +223,70 @@ BEFORE UPDATE OF character ON public.dnd_players
 FOR EACH ROW
 EXECUTE FUNCTION gm_combat.guard_player_hp_write_v1();
 
+CREATE OR REPLACE FUNCTION public.gm_v5_get_combatant_states_v1(
+  p_room_id uuid,
+  p_encounter_id uuid,
+  p_gm_user_id uuid
+) RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path=pg_catalog,public,gm_combat
+AS $fn$
+DECLARE
+  v_encounter gm_combat.encounters%ROWTYPE;
+  v_states jsonb;
+  v_count integer;
+BEGIN
+  IF current_setting('request.jwt.claim.role',true) IS DISTINCT FROM 'service_role'
+     AND session_user NOT IN ('postgres','supabase_admin') THEN
+    RAISE EXCEPTION 'V5_COMBATANT_STATE_READ_SERVICE_REQUIRED';
+  END IF;
+  IF p_room_id IS NULL OR p_encounter_id IS NULL OR p_gm_user_id IS NULL THEN
+    RAISE EXCEPTION 'V5_COMBATANT_STATE_READ_INPUT_INVALID';
+  END IF;
+  SELECT * INTO v_encounter FROM gm_combat.encounters
+   WHERE room_id=p_room_id AND encounter_id=p_encounter_id
+   FOR SHARE;
+  IF NOT FOUND OR v_encounter.created_by IS DISTINCT FROM p_gm_user_id
+     OR v_encounter.status NOT IN ('active','paused') THEN
+    RETURN jsonb_build_object('status','not_found');
+  END IF;
+
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+      'actor_id',s.actor_id,
+      'actor_type',s.actor_type,
+      'display_name',s.display_name,
+      'hit_points',s.hit_points,
+      'maximum_hit_points',s.maximum_hit_points,
+      'temporary_hit_points',s.temporary_hit_points,
+      'armor_class',s.armor_class,
+      'ability_scores',s.ability_scores,
+      'conditions',s.conditions,
+      'source_revision',s.source_revision,
+      'state_revision',s.state_revision
+    ) ORDER BY s.actor_type,s.actor_id),'[]'::jsonb),
+    count(*)::integer
+    INTO v_states,v_count
+    FROM gm_combat.combatant_states s
+   WHERE s.room_id=p_room_id AND s.encounter_id=p_encounter_id;
+
+  RETURN jsonb_build_object(
+    'status',CASE WHEN v_count=jsonb_array_length(v_encounter.roster_snapshot->'players')
+                         +jsonb_array_length(v_encounter.roster_snapshot->'npcs')
+                  THEN 'found' ELSE 'incomplete' END,
+    'encounter_id',p_encounter_id,
+    'encounter_revision',v_encounter.revision,
+    'combatants',v_states,
+    'combatant_count',v_count
+  );
+END;
+$fn$;
+
+ALTER FUNCTION public.gm_v5_get_combatant_states_v1(uuid,uuid,uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.gm_v5_get_combatant_states_v1(uuid,uuid,uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.gm_v5_get_combatant_states_v1(uuid,uuid,uuid) TO service_role;
+
 CREATE OR REPLACE FUNCTION public.gm_v5_apply_combat_effects_v1(
   p_room_id uuid,
   p_world_id uuid,
@@ -529,6 +593,7 @@ $fn$;
 
 ALTER FUNCTION gm_combat.seed_encounter_combatants_v1() OWNER TO postgres;
 ALTER FUNCTION gm_combat.guard_player_hp_write_v1() OWNER TO postgres;
+ALTER FUNCTION public.gm_v5_get_combatant_states_v1(uuid,uuid,uuid) OWNER TO postgres;
 ALTER FUNCTION public.gm_v5_apply_combat_effects_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,uuid,uuid,text,text,jsonb) OWNER TO postgres;
 
 REVOKE ALL ON FUNCTION public.gm_v5_apply_combat_effects_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,uuid,uuid,text,text,jsonb) FROM PUBLIC,anon,authenticated;
