@@ -40,6 +40,7 @@ const MAX_TOOL_ROUNDS = 6;
 const MAX_NARRATIVE_QUALITY_RETRIES = 2;
 const NARRATIVE_QUALITY_INPUT_CHARS = 70;
 const NARRATIVE_QUALITY_MIN_OUTPUT_CHARS = 500;
+const NARRATIVE_REPAIR_MAX_OUTPUT_CHARS = 6_000;
 const MAX_TOOL_CALLS = 6;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ROOM_CODE_RE = /^[A-Z0-9][A-Z0-9_-]{2,31}$/;
@@ -61,6 +62,13 @@ Oyuncuya görünen yanıtın bir olay özeti, tur raporu veya karakter tanıtım
 - Zar veya motor sonucu gerektiren belirsiz bir eylemi olmuş gibi sonuçlandırma; gerekiyorsa uygun zar isteğini üretip sahneyi çözüm anında bırak. Zar gerektirmeyen, güvenli ve sıradan eylemleri gereksiz yere askıya alma.
 - Uzunluk için genel bir üst hedef koyma; sahnenin ihtiyacı kadar anlat. Ancak oyuncu hamlesi 70 veya daha fazla karakterse 500 karakterden kısa bir tur özeti gönderme: eylemi, mekânın canlı tepkisini ve anlamlı ayrıntıları sahnele. İlk taslak kısa kaldıysa kayıt aracını çağırmadan önce genişlet.
 - Türkçe doğal, somut ve akıcı olsun. Yapay edebi süslemeler, sürekli aforizmalar ve aynı bilgiyi farklı kelimelerle tekrarlamaktan kaçın.`;
+
+const NARRATIVE_SCENE_EXPANSION_INSTRUCTION = `TÜRKÇE D&D 5E 2014 SAHNE GENİŞLETİCİSİ
+Yalnızca verilen oyuncu hamlelerine ve mevcut kısa anlatı taslağına dayanarak, aynı sahneyi 550–900 Türkçe karakterlik canlı bir oyun anlatısına dönüştür.
+Bir tur özeti yazma. O anın içinden anlat: mekânın duyusal atmosferini, karakterlerin gözlemlenebilir hareketlerini, çevrenin doğal tepkilerini ve taslakta zaten bulunan eylemlerin akışını ayrıntılandır.
+Oyuncu karakterlerinin kararlarını, düşüncelerini, duygularını veya söylemedikleri sözleri uydurma. Taslakta ya da hamlelerde bulunmayan NPC diyaloğu, yeni karakter, görev, çatışma, eşya, ipucu, hareket, sonuç veya karşılaşma ekleme. Karakterleri farklı konumlardan birleştirme. Zar, HP, hasar, AC, büyü, envanter ve para sonucu üretme.
+Hamlede belirtilmeyen bir sonucu olmuş gibi anlatma; güvenli atmosfer ve mekân betimlemesiyle sahneyi zenginleştir. Kısa özeti tekrarlamak yerine sahnele.
+Yalnızca nihai anlatı metnini döndür. Başlık, açıklama, karakter sayısı veya madde işareti ekleme.`;
 
 const DND_5E_ROLL_REQUEST_INSTRUCTION = `D&D 5E 2014 — OYUNCUYA ÖZEL ZAR İSTEKLERİ
 
@@ -1355,6 +1363,7 @@ export function createHandler(deps: Dependencies) {
       let v4WriteAttempted = false;
       let npcProfileGenerationCount = 0;
       let narrativeQualityRetryCount = 0;
+      let narrativeRepairAttempted = false;
       let committedNarrative: string | null = null;
       let v4WriteSummary: AnyRecord | null = null;
       let inputTokens = privateNpcPlan.usage.input;
@@ -1466,7 +1475,73 @@ export function createHandler(deps: Dependencies) {
               result = { name: "submit_gm_update_v4", id: call.id, response: { ok: false, error: { code: "v4_write_disabled" } }, elapsed_ms: now() - started };
             } else if (v4WriteAttempted || calls.length !== 1) {
               result = { name: "submit_gm_update_v4", id: call.id, response: { ok: false, error: { code: "v4_write_must_be_single_and_once_per_turn" } }, elapsed_ms: now() - started };
-            } else if (narrativeNeedsExpansion(parsed.user_message, call.arguments?.narrative)) {
+            } else if (await (async () => {
+              if (!narrativeNeedsExpansion(parsed.user_message, call.arguments?.narrative)) return false;
+              if (narrativeRepairAttempted) return true;
+              narrativeRepairAttempted = true;
+              const sourceNarrative = typeof call.arguments?.narrative === "string"
+                ? call.arguments.narrative.trim()
+                : "";
+              try {
+                const repairPrompt = [
+                  "OYUNCU HAMLELERİ:",
+                  parsed.user_message,
+                  "",
+                  "GEMINI'NİN KISA TASLAĞI:",
+                  sourceNarrative || "(boş taslak)",
+                  "",
+                  "GÖREV:",
+                  "Taslağı, yukarıdaki oyuncu hamlelerinin dışına çıkmadan gerçek bir sahne olarak genişlet. 550–900 Türkçe karakter yaz. Yeni olay veya sonuç ekleme. Yalnızca sahnenin atmosferini, gözlemlenebilir hareketleri ve mevcut eylemlerin akışını ayrıntılandır.",
+                ].join("\n");
+                const repairInteraction = await callInteraction(model, geminiKey, [{
+                  type: "user_input",
+                  content: [{ type: "text", text: repairPrompt }],
+                }], {
+                  systemInstruction: NARRATIVE_SCENE_EXPANSION_INSTRUCTION,
+                  tools: null,
+                  generationConfig: { temperature: 0.55, max_output_tokens: 1_200 },
+                });
+                const repairUsage = isRecord(repairInteraction.usage) ? repairInteraction.usage : {};
+                const repairInput = Number.isSafeInteger(repairUsage.total_input_tokens)
+                  ? repairUsage.total_input_tokens
+                  : Number.isSafeInteger(repairUsage.input_tokens) ? repairUsage.input_tokens : 0;
+                const repairOutput = Number.isSafeInteger(repairUsage.total_output_tokens)
+                  ? repairUsage.total_output_tokens
+                  : Number.isSafeInteger(repairUsage.output_tokens) ? repairUsage.output_tokens : 0;
+                const repairThought = Number.isSafeInteger(repairUsage.total_thought_tokens)
+                  ? repairUsage.total_thought_tokens
+                  : Number.isSafeInteger(repairUsage.thought_tokens) ? repairUsage.thought_tokens : 0;
+                inputTokens += repairInput;
+                outputTokens += repairOutput;
+                thoughtTokens += repairThought;
+                if (Number.isSafeInteger(repairUsage.total_tokens)) reportedTotalTokens += repairUsage.total_tokens;
+
+                const expandedNarrative = extractInteractionText(repairInteraction);
+                const expandedLength = Array.from(expandedNarrative.trim()).length;
+                if (expandedLength >= NARRATIVE_QUALITY_MIN_OUTPUT_CHARS &&
+                    expandedLength <= NARRATIVE_REPAIR_MAX_OUTPUT_CHARS) {
+                  call.arguments.narrative = expandedNarrative.trim();
+                  console.info("[gm-orchestrator] expanded a short narrative before persistence", {
+                    request_id: parsed.request_id,
+                    source_characters: Array.from(sourceNarrative).length,
+                    expanded_characters: expandedLength,
+                  });
+                  return false;
+                }
+                console.warn("[gm-orchestrator] narrative expansion did not meet the minimum", {
+                  request_id: parsed.request_id,
+                  source_characters: Array.from(sourceNarrative).length,
+                  expanded_characters: expandedLength,
+                  minimum_characters: NARRATIVE_QUALITY_MIN_OUTPUT_CHARS,
+                });
+              } catch (repairError) {
+                console.warn("[gm-orchestrator] narrative expansion request failed", {
+                  request_id: parsed.request_id,
+                  code: repairError instanceof Error ? repairError.message : "narrative_expansion_failed",
+                });
+              }
+              return true;
+            })()) {
               if (narrativeQualityRetryCount >= MAX_NARRATIVE_QUALITY_RETRIES) {
                 console.warn("[gm-orchestrator] narrative quality gate rejected the turn", {
                   request_id: parsed.request_id,
