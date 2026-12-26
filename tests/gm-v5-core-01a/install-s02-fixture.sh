@@ -17,6 +17,7 @@ SQL
 # used by the canonical app, against the disposable V4 contract fixture.
 psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261223015000_s01_snapshot_compat_for_s02.sql
 psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261223015001_s02_identity.sql
+psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261223015002_s01_character_library_0860.sql
 psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261223015003_s02_approval_receipts.sql
 psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261223015004_s02_player_visibility_v1.sql
 psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261225090000_s02_multi_player_gm_roll_requests_v1.sql
