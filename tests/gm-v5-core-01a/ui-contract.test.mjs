@@ -113,7 +113,7 @@ test("S-02 player chat stores one stable room/member-scoped operation for safe r
     "async function callV5NarrativeRuntime(pending)",
     "V5 narrative pending operation"
   );
-  assert.match(html, /function v5NarrativePendingStorageKey\\(\\)/);
+  assert.match(html, /function v5NarrativePendingStorageKey\(\)/);
   assert.match(pending, /roomCode:String\(session\.code\)\.toUpperCase\(\)/);
   assert.match(pending, /memberId:String\(session\.memberId\)/);
   assert.match(pending, /requestId:crypto\.randomUUID\(\)/);
