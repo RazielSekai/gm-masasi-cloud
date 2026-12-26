@@ -1110,7 +1110,7 @@ test("V5 internal narrative protocol rejects a player bearer token before any RP
   });
   const result = await handler(req({ body: bridge.body, token: userJwt }));
   assert.equal(result.status, 403);
-  assert.equal((await result.json()).error, "narrative_bridge_service_role_required");
+  assert.equal((await result.json()).error.code, "narrative_bridge_service_role_required");
   assert.equal(calls.filter(call => call.url.includes("/rpc/")).length, 0);
 });
 
@@ -1131,6 +1131,6 @@ test("V5 narrative bridge fails closed when the room is not bound to the atteste
     body: bridge.body,
   }));
   assert.equal(result.status, 403);
-  assert.equal((await result.json()).error, "narrative_bridge_room_membership_rejected");
+  assert.equal((await result.json()).error.code, "narrative_bridge_room_membership_rejected");
   assert.equal(calls.some(call => call.url.includes("generativelanguage.googleapis.com")), false);
 });
