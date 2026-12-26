@@ -96,7 +96,7 @@ jobs:
         run: deno test supabase/functions/_shared/gm-v5-runtime-integration.test.ts
 
       - name: Validate GM-approved NPC combat profile and initiative plan
-        run: deno test supabase/functions/_shared/npc-combat-profile.v1.test.ts
+        run: deno test --allow-read=supabase/functions/_shared/NPC_COMBAT_PROFILE_V1.schema.json,GM_MASASI_A16_16_ORTAK_SAVASCI_MOTORU/schemas/combatant.v1.schema.json supabase/functions/_shared/npc-combat-profile.v1.test.ts
 
       - name: V5 Edge feature-flag and service-role guard tests
         run: deno test supabase/functions/_shared/gm-v5-edge-guards.test.ts
