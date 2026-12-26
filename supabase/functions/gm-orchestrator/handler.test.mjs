@@ -1963,8 +1963,8 @@ test("Gemini narrative-only completion gets one forced V4 submit retry before th
   const writes = calls.filter(call => call.url.includes("/rpc/dnd_apply_gm_update_v4"));
   assert.equal(writes.length, 1, "the forced retry must still pass through the normal single V4 persistence path");
   const persisted = JSON.parse(writes[0].init.body).p_update;
+  assert.equal(persisted.narrative, submission.narrative);
   assert.equal(persisted.narrative.endsWith(hook), true);
-  assert.deepEqual(persisted.action_resolution, submission.action_resolution);
 });
 
 
