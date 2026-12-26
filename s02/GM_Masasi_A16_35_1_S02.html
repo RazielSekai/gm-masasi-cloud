@@ -2045,15 +2045,18 @@
       const index=markerIndex++;
       if(String(match[1])!==String(session?.memberId||''))continue;
       const key=String(message.id||message.turn_no||'gm')+':'+index+':'+match[0];
-      if(getStoredWeaponAttackResult(key))continue;
       requests.push({key,markerIndex:index,messageId:String(message.id||''),
-        targetActorId:match[2],weaponInstanceId:match[3],mode:match[4].toLowerCase(),marker:match[0]});
+        targetActorId:match[2],weaponInstanceId:match[3],mode:match[4].toLowerCase(),
+        marker:match[0],stored:getStoredWeaponAttackResult(key)});
     }
     return requests;
   }
   function renderWeaponAttackRequestCard(request,result=null){
     const attack=result?.result||result||null;
     const completed=!!attack&&attack.roll_kind==='weapon_attack';
+    const apply=result?.combatApplyResult||null;
+    const applied=!!apply&&(apply.status==='committed'||apply.status==='duplicate');
+    const failed=!!apply&&(apply.status==='conflict'||apply.status==='rejected');
     const dice=Array.isArray(attack?.dice)?attack.dice.map(Number).join(', '):'';
     const damageDice=Array.isArray(attack?.damage_dice)?attack.damage_dice.map(Number).join(', '):'';
     const modifier=Number(attack?.modifier)||0;
@@ -2064,40 +2067,133 @@
         (attack.hit?' · Hasar ['+damageDice+'] '+Number(attack.damage_total)+' '+esc(attack.damage_type):'')
       : 'GM’nin belirlediği hedefe '+(request.mode==='advantage'?'avantajla':request.mode==='disadvantage'?'dezavantajla':'normal')+
         ' saldırı. Silah ve bonuslar onaylı karakterinden hesaplanır.';
-    return '<section class="roll-request-card weapon-attack-request-card'+(completed?' is-complete':'')+'" role="note">'+
+    const applyText=applied
+      ? (attack.hit?'Hasar V5 Savaş Motoru tarafından uygulandı.':'Iska V5 Savaş Motoruna kaydedildi.')
+      : failed
+      ? 'Karşılaşma veya sıra değişti; bu saldırı makbuzu uygulanmadı ('+esc(apply.error_code||apply.status)+').'
+      : (completed?'Saldırı makbuzu hazır; sonucu V5 Savaş Motoruna aktar.':'');
+    const button=completed&&!applied&&!failed
+      ? '<button type="button" class="btn btn-gold" data-apply-weapon-attack="'+esc(request.key)+'">'+(attack.hit?'Hasarı V5’e Uygula':'Iskayı V5’e Kaydet')+'</button>'
+      : !completed
+      ? '<button type="button" class="btn btn-gold" data-roll-weapon-attack="'+esc(request.key)+'">Saldırı Zarını At</button>'
+      : applied?'<span class="roll-request-done-mark" aria-hidden="true">✓</span>':'';
+    return '<section class="roll-request-card weapon-attack-request-card'+(completed?' is-complete':'')+(applied?' is-success':'')+'" role="note">'+
       '<div class="roll-request-die" aria-hidden="true"><svg viewBox="0 0 80 80"><polygon points="40,5 67,20 67,56 40,74 13,56 13,20"/><path d="M13 20 40 36 67 20M40 36V74M13 56 40 36 67 56"/><text class="roll-request-number" x="40" y="49">'+(completed?Number(attack.total):'D20')+'</text><text class="roll-request-zs" x="40" y="60">'+(completed?'SONUÇ':'SALDIRI')+'</text></svg></div>'+
       '<div class="roll-request-copy"><span class="roll-request-type">'+(completed?outcome:'SİLAH SALDIRISI')+'</span><strong class="roll-request-ability">'+
-      (completed?esc(attack.weapon_name||'Silah'):'GM saldırı isteği')+'</strong><span class="roll-request-hint">'+detail+'</span></div>'+
-      (completed?'<span class="roll-request-done-mark" aria-hidden="true">✓</span>':
-      '<button type="button" class="btn btn-gold" data-roll-weapon-attack="'+esc(request.key)+'">Saldırı Zarını At</button>')+
-      '</section>';
+      (completed?esc(attack.weapon_name||'Silah'):'GM saldırı isteği')+'</strong><span class="roll-request-hint">'+detail+(applyText?' · '+applyText:'')+'</span></div>'+
+      button+'</section>';
   }
-  async function rollWeaponAttackRequest(request){
-    if(!request?.key||weaponAttackRollInFlightKey){toast('Saldırı zarın zaten gönderiliyor.');return;}
-    weaponAttackRollInFlightKey=request.key;
-    document.querySelectorAll('[data-roll-weapon-attack]').forEach(button=>button.disabled=true);
-    try{
-      const roll=await s02Call('s02_roll_gm_weapon_attack_v1',{
-        p_code:session.code,p_invite:session.inviteKey,p_marker_index:request.markerIndex
-      });
-      if(!roll?.receipt_id||roll?.result?.roll_kind!=='weapon_attack')
-        throw new Error('S-02 saldırı makbuzu doğrulanamadı.');
-      const all=readJson(weaponAttackStorageKey(),{});
-      all[request.key]=roll;
-      const keys=Object.keys(all);
-      for(const oldKey of keys.slice(0,Math.max(0,keys.length-120)))delete all[oldKey];
+
+  async function applyWeaponAttackReceipt(request,stored){
+    const attack=stored?.result;
+    if(!request?.key||!stored?.receipt_id||attack?.roll_kind!=='weapon_attack')
+      throw new Error('Uygulanacak geçerli S-02 saldırı makbuzu bulunamadı.');
+    const previous=stored.combatApplyResult;
+    if(previous?.status==='committed'||previous?.status==='duplicate')return previous;
+    if(previous?.status==='conflict'||previous?.status==='rejected')
+      throw new Error('Bu saldırı makbuzu uygulanmadı: '+String(previous.error_code||previous.status));
+    await s02Ready();
+    if(!config?.url||!config?.key)throw new Error('V5 Runtime için Supabase bağlantı ayarı bulunamadı.');
+    const auth=await supabase.auth.getSession();
+    if(auth.error||!auth.data?.session?.access_token)
+      throw new Error(auth.error?.message||'Oyuncu oturumu doğrulanamadı.');
+    const all=readJson(weaponAttackStorageKey(),{});
+    const current=all[request.key]||stored;
+    if(!current.combatApplyCommand){
+      current.combatApplyCommand={
+        request_id:makeProtocolUuid(),
+        operation_id:makeProtocolUuid(),
+        idempotency_key:'weapon-attack:'+String(current.receipt_id),
+      };
+      all[request.key]=current;
       saveJson(weaponAttackStorageKey(),all);
-      s02Show(roll.result);
+    }
+    const command=current.combatApplyCommand;
+    const response=await fetch(config.url.replace(/\/$/,'')+'/functions/v1/gm-v5-runtime',{
+      method:'POST',
+      headers:{
+        apikey:config.key,
+        Authorization:'Bearer '+auth.data.session.access_token,
+        'Content-Type':'application/json',
+        Accept:'application/json',
+      },
+      cache:'no-store',
+      body:JSON.stringify({
+        protocol:'GM_GAME_COMMAND_V1',
+        action:'apply_attack_receipt',
+        request_id:command.request_id,
+        operation_id:command.operation_id,
+        idempotency_key:command.idempotency_key,
+        command_type:'combat.attack.receipt.apply',
+        expected_revisions:{combat:Number(attack.encounter_revision)},
+        room_auth:{room_code:String(session.code).toUpperCase()},
+        payload:{
+          encounter_id:attack.encounter_id,
+          expected_revision:Number(attack.encounter_revision),
+          receipt_id:current.receipt_id,
+        },
+      }),
+    });
+    const body=await response.json().catch(()=>null);
+    if(!response.ok||!body||body.protocol!=='GM_GAME_RESULT_V1'||
+       !['committed','duplicate'].includes(String(body.status))){
+      const code=body?.error_code||body?.owner_result?.error_code||'V5_ATTACK_RECEIPT_NOT_APPLIED';
+      if(body&&body.protocol==='GM_GAME_RESULT_V1'&&
+         ['conflict','rejected'].includes(String(body.status))){
+        current.combatApplyResult={status:body.status,error_code:String(code)};
+        all[request.key]=current;saveJson(weaponAttackStorageKey(),all);
+      }
+      throw new Error(String(code));
+    }
+    current.combatApplyResult={
+      status:body.status,
+      attack_outcome:body.attack_outcome||null,
+      resulting_revision:body.resulting_revision??null,
+      combat_result:body.combat_result??null,
+      owner_result:body.owner_result??null,
+    };
+    all[request.key]=current;saveJson(weaponAttackStorageKey(),all);
+    return current.combatApplyResult;
+  }
+
+  async function rollWeaponAttackRequest(request){
+    if(!request?.key||weaponAttackRollInFlightKey){toast('Saldırı işlemin zaten gönderiliyor.');return;}
+    weaponAttackRollInFlightKey=request.key;
+    document.querySelectorAll('[data-roll-weapon-attack],[data-apply-weapon-attack]').forEach(button=>button.disabled=true);
+    try{
+      const all=readJson(weaponAttackStorageKey(),{});
+      let stored=all[request.key]||null;
+      if(!stored){
+        const roll=await s02Call('s02_roll_gm_weapon_attack_v1',{
+          p_code:session.code,p_invite:session.inviteKey,p_marker_index:request.markerIndex
+        });
+        if(!roll?.receipt_id||roll?.result?.roll_kind!=='weapon_attack')
+          throw new Error('S-02 saldırı makbuzu doğrulanamadı.');
+        stored=roll;all[request.key]=stored;
+        const keys=Object.keys(all);
+        for(const oldKey of keys.slice(0,Math.max(0,keys.length-120)))delete all[oldKey];
+        saveJson(weaponAttackStorageKey(),all);
+        s02Show(roll.result);
+      }
+      if(stored.combatApplyResult?.status!=='committed'&&stored.combatApplyResult?.status!=='duplicate'){
+        try{
+          const apply=await applyWeaponAttackReceipt(request,stored);
+          toast(apply.attack_outcome==='hit'
+            ? 'Saldırı isabet etti; hasar V5 Savaş Motoruna bir kez uygulandı.'
+            : 'Saldırı ıskaladı; sonuç V5 Savaş Motoruna kaydedildi.');
+        }catch(error){
+          await loadSnapshot(true);
+          throw error;
+        }
+      }else{
+        toast('Bu saldırı daha önce V5 Savaş Motoruna kaydedilmiş.');
+      }
       await loadSnapshot(true);
-      const outcome=roll.result.hit?'isabet':'ıskalama';
-      toast('Saldırı makbuzu kaydedildi: '+roll.result.total+' · '+outcome+
-        (roll.result.hit?' · Hasar '+roll.result.damage_total:'')+'.');
     }catch(error){
-      // Belirsiz ağ yanıtında yerel tüketim işaretlenmez. S-02 aynı marker için aynı receipt'i döndürür.
-      toast(error?.message||'Saldırı makbuzu kaydedilemedi. Aynı isteği yeniden deneyebilirsin.');
+      toast(error?.message||'Saldırı işlemi tamamlanamadı. Aynı makbuzla yeniden deneyebilirsin.');
     }finally{
       weaponAttackRollInFlightKey='';
-      document.querySelectorAll('[data-roll-weapon-attack]').forEach(button=>button.disabled=false);
+      document.querySelectorAll('[data-roll-weapon-attack],[data-apply-weapon-attack]').forEach(button=>button.disabled=false);
     }
   }
 
@@ -2205,9 +2301,10 @@
   if(!document.documentElement.dataset.storyFeedDelegatesBound){
     document.documentElement.dataset.storyFeedDelegatesBound='1';
     document.addEventListener('click',event=>{
-      const attackButton=event.target?.closest?.('[data-roll-weapon-attack]');
+      const attackButton=event.target?.closest?.('[data-roll-weapon-attack],[data-apply-weapon-attack]');
       if(attackButton){
-        const key=String(attackButton.getAttribute('data-roll-weapon-attack')||'');
+        const key=String(attackButton.getAttribute('data-roll-weapon-attack')||
+          attackButton.getAttribute('data-apply-weapon-attack')||'');
         const request=pendingStoryWeaponAttackRequests().find(item=>item.key===key);
         if(request)rollWeaponAttackRequest(request);
         return;
