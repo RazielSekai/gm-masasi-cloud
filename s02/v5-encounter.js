@@ -66,6 +66,16 @@
     return "gm_masasi_v5_pending_encounter_v1:" + roomCode;
   }
 
+  function npcInitiativePendingKey(roomCode) {
+    return "gm_masasi_v5_pending_npc_initiative_v1:" + roomCode;
+  }
+
+  function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+      "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;",
+    })[char]);
+  }
+
   function showStatus(panel, message, kind = "info") {
     const node = panel.querySelector("[data-v5-status]");
     if (!node) return;
@@ -77,13 +87,25 @@
     const status = String(body?.status || "failure");
     const code = String(body?.error_code || body?.owner_result?.error_code || "");
     if (status === "committed" || status === "duplicate") {
-      const encounterId = body?.receipt_id || body?.owner_result?.receipt?.encounter_id ||
-        body?.owner_result?.receipt_id || "";
+      const initiativeState = body?.initiative_status?.initiative_state ||
+        body?.owner_result?.initiative_status?.initiative_state;
+      const encounterId = body?.encounter?.encounter_id || body?.owner_result?.receipt?.encounter_id ||
+        body?.receipt_id || "";
       return {
         terminal: true,
         kind: "success",
-        text: "Karşılaşma kaydedildi. Durum: İnisiyatif kayıt aşamasında." +
-          (encounterId ? " Karşılaşma kimliği: " + encounterId : ""),
+        text: initiativeState
+          ? "S-02 oyuncu ve NPC zarları doğrulandı. Birleşik inisiyatif sırası atomik kaydedildi; savaş başladı." +
+            (encounterId ? " Karşılaşma: " + encounterId : "")
+          : "Karşılaşma kaydedildi. Oyuncu ve NPC inisiyatifleri bekleniyor." +
+            (encounterId ? " Karşılaşma kimliği: " + encounterId : ""),
+      };
+    }
+    if (status === "awaiting_tiebreak") {
+      return {
+        terminal: false,
+        kind: "pending",
+        text: "İnisiyatif zarları tamamlandı ancak aynı toplam ve Çeviklik değerinde beraberlik var. Sıra, D&D 5e 2014 beraberlik kuralı çözülmeden kaydedilmedi.",
       };
     }
     if (status === "pending" || status === "accepted") {
@@ -110,6 +132,10 @@
       ORIGIN_NOT_ALLOWED: "Bu arayüz adresi Runtime CORS izin listesinde değil.",
       OWNER_HTTP_403: "Combat Owner imza doğrulamasını veya yetki kontrolünü reddetti.",
       OWNER_HTTP_503: "Combat Owner şu anda kullanılamıyor. İşlemi aynı kimlikle tekrar kontrol et.",
+      NPC_PROFILE_A16_16_VALIDATION_FAILED: "NPC savaş profili A16.16 doğrulamasından geçmedi. Eksik veya geçersiz savaş değerlerini kontrol et.",
+      INITIATIVE_NPC_PROFILE_ROSTER_MISMATCH: "Her aktif sahne NPC'si için tam bir GM onaylı savaş profili gerekli.",
+      S02_NPC_INITIATIVE_ROLL_FAILED: "S-02 NPC inisiyatif zarı reddedildi; yeni zar uydurulmadı.",
+      S02_PLAYER_INITIATIVE_RECEIPTS_INCOMPLETE: "Oyuncu inisiyatif zarları henüz tamamlanmadı.",
     };
     return {
       terminal: status === "conflict" || status === "rejected",
@@ -136,6 +162,9 @@
       body.command_type = "encounter.create";
       body.expected_revisions = { combat: null };
       body.payload = { npc_ids: [] };
+    } else if (action === "resolve_initiative") {
+      body.idempotency_key = operation.idempotency_key;
+      body.payload = { npc_profiles: operation.npc_profiles || [] };
     }
 
     const response = await fetch(context.config.url.replace(/\/+$/, "") + "/functions/v1/gm-v5-runtime", {
@@ -170,6 +199,10 @@
         <strong data-v5-encounter-title></strong>
         <p data-v5-encounter-roster style="margin:5px 0 0"></p>
         <p data-v5-initiative style="margin:8px 0 0;white-space:pre-line"></p>
+        <div data-v5-npc-editor hidden style="margin-top:12px"></div>
+        <button type="button" class="btn btn-gold" data-v5-resolve-initiative hidden style="margin-top:10px">
+          GM onayıyla NPC zarlarını at ve birleşik sırayı kaydet
+        </button>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
         <button type="button" class="btn btn-gold" data-v5-create>Karşılaşmayı başlat</button>
