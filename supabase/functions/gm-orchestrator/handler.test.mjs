@@ -1938,7 +1938,7 @@ test("Gemini narrative-only completion gets one forced V4 submit retry before th
   } }));
   const body = await response.json();
 
-  assert.equal(response.status, 200);
+  assert.equal(response.status, 200, JSON.stringify(body));
   assert.equal(body.ok, true);
   assert.match(body.text, /Sahne kaydedildi/);
 
@@ -1949,9 +1949,9 @@ test("Gemini narrative-only completion gets one forced V4 submit retry before th
 
   const forcedRequest = JSON.parse(interactions[1].init.body);
   assert.deepEqual(forcedRequest.tools.map(tool => tool.name), ["submit_gm_update_v4"]);
-  assert.deepEqual(forcedRequest.generation_config.tool_choice, {
-    allowed_tools: { mode: "any", tools: ["submit_gm_update_v4"] },
-  });
+  assert.equal(forcedRequest.generation_config.tool_choice, "any");
+  assert.equal(forcedRequest.tools.length, 1);
+  assert.equal(forcedRequest.tools[0].name, "submit_gm_update_v4");
   assert.ok(forcedRequest.input.some(step =>
     step.type === "model_output" &&
     step.content?.some(part => part.text === narrative)
