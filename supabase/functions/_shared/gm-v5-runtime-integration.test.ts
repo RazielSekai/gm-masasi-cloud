@@ -1497,6 +1497,14 @@ Deno.test("actual Runtime + Orchestrator + Gemini + V4/NE narrative integration 
   };
   const v4Submission = {
     narrative: committedNarrative,
+    action_resolution: [{
+      player_id: memberId,
+      action_summary: "Raziel tüccara bakır jetonun ne olduğunu sorar",
+      result_kind: "no_roll",
+      check_mode: "individual",
+      marker: "",
+      rationale: "Bu basit bir bilgi sorusu; tek başına başarısızlık riski veya mekanik engel yok.",
+    }],
     memory_patch: {
       set: { scene: "Külkapanı Hanı — tüccar bakır jetonu inceliyor." },
       upsert: { npcs: [], quests: [], clues: [], decisions: [], open_threads: [] },
@@ -1504,6 +1512,8 @@ Deno.test("actual Runtime + Orchestrator + Gemini + V4/NE narrative integration 
     },
     atlas_updates: [],
     journal_updates: [],
+    inventory_ops: [],
+    currency_ops: [],
   };
   const interactionReplies: Record<string, unknown>[] = [
     {
