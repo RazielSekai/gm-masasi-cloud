@@ -1,0 +1,133 @@
+# GM Masası V5 — Motor Tamamlama Teknik Denetimi
+
+**Tarih:** 2026-12-26  
+**Repo:** `RazielSekai/gm-masasi-cloud`  
+**Dal:** `feature/v5-full-integration-20261226`  
+**Denetim tabanı:** `7f817b48538f75c5a95d31bf4c8ad09c4f558e19` öncesi kod/dokümantasyon çizgisi.  
+**Canlı DB:** `bfngnzjgozrlpaavlhjk`, PostgreSQL 17.12.
+
+Bu kayıt, “motorlar tamam mı?” sorusuna kaynak kod ve canlı katalog üzerinden yanıt vermek ve sonraki geliştirmeyi yanlış bir hazır olma varsayımıyla başlatmamak için oluşturulmuştur. Bu denetimde canlı DB'ye yazılmamış, migration uygulanmamış ve Edge Function deploy edilmemiştir.
+
+## 1. Sonuç
+
+- **Hikâye hattı:** V5 Runtime → mevcut Orchestrator → GM Context / Anlatı Yönetmeni / NPC Personality / V4 anlatı adaptörü zinciri otomatik ve izole kabul testlerinden geçmiştir. Gerçek Gemini sağlayıcı çağrısı ve iki ayrı gerçek oyuncu oturumuyla tarayıcı kabulü henüz kanıtlanmamıştır.
+- **Mekanik hattı:** Encounter oluşturma, oda kapsamı, NPC profili ve S-02 inisiyatif alımı/commit'i vardır. Fakat saldırıdan HP/koşul değişikliğine kadar tam oyun aksiyonu V5 Combat Owner tarafından yürütülmez. Spell Engine planlama/çözümleme kütüphanesi düzeyindedir; Spell Owner ve kaynaklarla savaş olaylarını birlikte commit eden işlem yoktur.
+- **Dolayısıyla ürün, tam D&D 5e 2014 savaş/büyü oynanışı için tamamlanmış değildir.**
+
+## 2. Kaynakta doğrulanan mekanik boşluklar
+
+### 2.1 V5 Combat Owner'ın bugünkü komut yüzeyi dar
+
+- `supabase/functions/gm-v5-runtime/handler.ts`: `execute`, `query_operation`, `query_active_encounter`, `resolve_initiative`, `narrative.turn`, `narrative.gm_turn` komutlarını kabul eder.
+- `supabase/functions/gm-v5-combat-owner/handler.ts`: `execute` (encounter create), `query_result`, `query_encounter`, `resolve_initiative` eylemlerini kabul eder.
+- `supabase/migrations/20261226010000_v5_core_01a_encounter_shell.sql`: encounter roster'ındaki oyuncu satırı şu an yalnızca `actor_id`, `display_name`, `actor_type=player` içerir; onaylı karakterin mekanik profili ve S-02 sheet revision'ı combatant otoritesine aktarılmaz.
+- `gm_combat.encounters.initiative_state` sıralama verisidir; tek başına 5e aksiyon/bonus/tepki/hareket/koşul state makinesi değildir.
+- Canlı RPC kataloğunda encounter oluşturma/okuma, NPC profili, inisiyatif commit ve S-02 zar uçları vardır; genel saldırı, hasar, iyileştirme, aksiyon ekonomisi, koşul ve tur commit uçları yoktur.
+
+### 2.2 Oyuncu karakteri, NPC motoruyla aynı veri modeli değildir
+
+- `GM_MASASI_A16_16_ORTAK_SAVASCI_MOTORU/src/combatant-engine.v1.js` ve Edge kopyası NPC/canavar/summon kimlikleri (`npc:<slug>`) için yazılmıştır. Oyuncu karakterini bu motorun NPC şemasına dönüştürmek doğru değildir.
+- Oyuncu karakterinin kanonik kaydı `public.dnd_players.character`; S-02'nin zar hesabında kullandığı GM onaylı kopya `gm_s02.bindings.approved_sheet` ve `revision/approved_revision` alanlarıdır.
+- Karakter şemasında `hp`, `maxHp`, `tempHp`, `ac`, `speed`, `abilityScores`, `inventoryState`, `spellcasting`, `conditions` bulunur. Bu alanların bir kısmı mevcut uygulamanın normalizasyon/ekipman hesaplayıcılarında hesaplanır; mekanik otorite bunları istemci metninden kabul etmemelidir.
+
+### 2.3 Mevcut UI savaş ekonomisini ve büyü kaynağını sunucu komutundan önce kaydediyor
+
+`s02/GM_Masasi_A16_35_1_S02.html` içindeki `submitAction`:
+- Eylem/bonus/tepki kullanımlarını `turnEconomy` olarak karakter kaydına yazar.
+- Büyü yuvası, büyü puanı, Arcanum ve konsantrasyon değişikliklerini `persistCharacterRecord` ile kaydeder.
+- Ardından `dnd_submit_action` ile oyuncu metnini yollar.
+- Eylem metni kaydedilemezse istemci rollback deniyor; fakat eylem metni kaydedildikten sonra büyünün mekanik sonucu daha sonra reddedilirse kaynak iadesini yöneten atomik Spell Owner yoktur.
+
+Bu nedenle `character.turnEconomy` ve oyuncu kaynak tüketimi henüz V5'in imzalı, sunucu-otoriteli combat operation/receipt/atomic commit zincirine bağlı değildir. İstemci tarafı hesaplama gelecekteki owner'ın yerine kullanılamaz.
+
+### 2.4 S-02 zar makbuzları saldırı ve hasar zarlarını kapsamıyor
+
+`supabase/migrations/20261225090000_s02_multi_player_gm_roll_requests_v1.sql`:
+- `request_kind` yalnızca `check` ve `initiative`.
+- `s02_roll_gm_request` yalnızca yetenek kontrolü/kurtarma ve inisiyatif işaretlerini ayrıştırır.
+- Silah saldırısı, silah hasar zarı, büyü saldırısı, büyü hasarı, eşya saldırısı için yetkili makbuz sözleşmesi henüz yoktur.
+
+Bu uçlar eklenirken oyuncunun istemci tarafından gönderdiği saldırı bonusu/zar sonucu kabul edilmemeli; onaylı karakter/eşya snapshot'ı, hedef profili, S-02 izin/receipt ve idempotency aynı sunucu işleminin parçası olmalıdır.
+
+### 2.5 Bağımsız GM Savaş Motoru 0 üretim sahibi değil
+
+`GM_MASASI_A16_16_ORTAK_SAVASCI_MOTORU/GM_SAVAS_MOTORU_0/combat-turn-engine.js` ve 12/12 testi, in-memory prototip doğrulamasıdır. PostgreSQL revision, V5 Runtime attestation, S-02 makbuzları, PC/NPC ayrı state kaynakları ve atomik kalıcı commit'e bağlı değildir. Üretime doğrudan bağlanmamalıdır. Kuralları ve davranışları V5 Combat Owner gereksinimlerine göre taşınmalı/karşılaştırılmalı, prototipin tamamı körlemesine alınmamalıdır.
+
+## 3. Spell Engine V1'nin tamamlanması için gerekenler
+
+Mevcut modüller:
+- `spell-engine.v1.js`: büyü erişimi, kaynak/slot planı, upcast, ritüel ve aksiyon ekonomisi planı hazırlar; kaynak tüketmez.
+- `spell-operation.v1.js`: operation kimliği, tekrar güvenliği, receipt ve terminal durum sözleşmesi.
+- `spell-resolver.v1.js`: yalnızca `attack` ve `damage` efekt reçetelerini çözer; diğer efekt türleri fail-closed.
+- `spell-battle-adapter.v1.js`: A16.16 üzerinde typed event dry-run yapar; atomic commit bağımlılığı yoksa `ATOMIC_COMMIT_UNAVAILABLE` ile durur.
+
+Gerekli kapatma işleri:
+1. Runtime'dan ayrı bir Spell Owner komutu/endpoint'i ve dar capability listesi.
+2. Oyuncunun güncel, GM onaylı karakter revizyonu ve büyü erişim snapshot'ının sunucuda doğrulanması.
+3. S-02 makbuzlarıyla bağlanmış saldırı/kurtarma/hasar zar planları; oyuncu tarafından zar sonucu veya bonus override gönderimini reddetme.
+4. Spell slot, pact slot, sorcery point, arcanum, item charge, bonus/action/reaction ve concentration güncellemelerini Combat Owner event'leriyle **tek transaction** içinde commit etme.
+5. Attack/damage dışındaki efektler için typed handler registry (iyileştirme, koşul, alan/konum, hareket, çağırma, görünürlük, konsantrasyon vb.); desteklenmeyen efektler açıkça reddedilmeli.
+6. Başarısız/tekrar/çakışan operation testleri ve V4 karakter/spell state için veri kayıpsız geçiş.
+
+## 4. Ölüm Kurtarmaları 2014
+
+- Panel iki HTML dosyasına gömülmüş; izole PostgreSQL 17 kabulü #51962828589 içinde geçti.
+- Canlı migration listesinde `20261226180000_death_saves_2014` yok; canlıda `gm_death2014` şeması ve RPC'leri yok.
+- `death2014/README.tr.md` açıkça eski HP/iyileştirme yollarının tamamının ölüm olaylarına yönlendirilmediğini ve V5 encounter turunun ölüm zarı tetikleyicisi olarak bağlanmadığını söyler.
+- Bu yüzden canlı migration henüz güvenle uygulanamaz. Önce V5 Combat Owner tüm HP değişikliklerini yönetmeli ve ölüm olayları aynı operation transaction'ında yürütülmelidir. Sonra geriye uyum/rollback ve canlı kabul yapılmalıdır.
+
+## 5. Hikâye motorunda kalan dış kabul
+
+- Canlı `gm-orchestrator` v3 Edge Function kodu Google Gemini Interactions API'ye `https://generativelanguage.googleapis.com/v1beta/interactions` üzerinden `GEMINI_API_KEY` başlığıyla çağrı yapacak şekilde yapılandırılmıştır; varsayılan model `gemini-3.1-flash-lite`, `store:false`.
+- Edge Function ACTIVE; gerçek sağlayıcı anahtarının mevcut olduğu veya gerçek sağlayıcı çağrısının başarıyla tamamlandığı bu incelemede doğrulanmadı. Secret değeri okunmadı.
+- Gerçek iki oyuncu tarayıcı oturumu, oturum yenileme, eşzamanlı mesaj/GM turu ve gerçek Gemini çağrısı ile çok oyunculu kabul testi henüz yapılmadı.
+- Otomatik hikâye/Runtime CI kanıtları önceki test kapanış kaydında yer alır; bunlar canlı sağlayıcı testi olarak sunulmamalıdır.
+
+## 6. Canlı güvenlik kontrolü
+
+Supabase tablo kontrolü, aşağıdaki 8 iç tablonun RLS ayarının kapalı olduğunu bildirdi:
+- `gm_combat.trusted_runtime_keys`
+- `gm_runtime.room_scopes`
+- `gm_runtime.operations`
+- `gm_runtime.outbox_delivery_ledger`
+- `gm_combat.encounters`
+- `gm_combat.owner_command_receipts`
+- `gm_combat.domain_events`
+- `gm_combat.transactional_outbox`
+
+Aynı anda canlı yetki sorgusu, `anon` ve `authenticated` için bu şemalarda `USAGE` izni ve bu tablolarda SELECT/INSERT izinlerinin olmadığını doğruladı. Bu nedenle RLS kapalı uyarısı gerçek bir savunma-derinliği eksikliğidir; bu sorgular doğrudan istemci erişiminin açık olduğunu kanıtlamaz. Güvenlik danışmanı uyarısı kapanmalı; ancak RLS enable politikası service-role/SECURITY DEFINER Owner işlevleriyle test edilmeden production'a uygulanmamalıdır.
+
+## 7. Uygulama sırası ve kabul kapıları
+
+### P0 — Combat Owner ve PC/NPC combat state
+- PC combat profile projection: yalnız güncel S-02 onaylı sheet revision'ından; PC kimlikleri NPC motoruna dönüştürülmeden.
+- Encounter içinde server-authoritative actor/turn/action/bonus/reaction/movement state.
+- Weapon/equipment snapshot doğrulama ve D&D 5e 2014 weapon attack/damage resolver.
+- S-02 typed attack/save/damage receipts ve idempotent operation.
+- PC HP ile NPC state event'lerini ve encounter revision'ını tek atomik commit'te yaz.
+- UI yalnız Runtime komutu gönderir; turn economy/HP/damage/attack hesabını istemci kalıcılaştırmaz.
+
+**Kabul:** çok oyunculu 4 PC + NPC encounter; aynı komut tekrarında tek sonuç; eski revision çatışması; oyuncu başka oyuncunun aktörünü/roll receipt'ini kullanamaz; saldırı/hasar/HP/aksiyon state'i tek commit; 2014 kurallarıyla fixture senaryoları.
+
+### P1 — Spell Owner
+- Yukarıdaki Spell Engine şartlarını Combat Owner event'lerine bağla.
+- Slot ve savaş etkileri birlikte atomik commit.
+- Tüm efekt tipleri typed handler ve canonical spell records ile.
+
+**Kabul:** büyü atımı başarılı/başarısız/iptal/tekrar/çatışma; kaynak ve combat state tutarlılığı; konsantrasyon ve alan/koşul süreleri; V4 karakter verisi round-trip.
+
+### P2 — Ölüm Kurtarmaları
+- Tüm HP yazma yollarını tek owner'a yönlendir.
+- V5 tur başlangıcı ve oyun saatiyle ölüm kurtarması.
+- Sonra migration ve güvenli canlı aktivasyon.
+
+### P3 — Hikâye ve ürün kabulü
+- Gerçek Gemini çağrısı; sağlayıcı hatası, timeout ve retry.
+- İki veya daha fazla ayrı oyuncu hesabıyla davet linki, eşzamanlı sohbet, GM turu ve yeniden bağlanma.
+- Narrator'ın kullanılmayan inventory event batch'ini tüketmediği regresyon testi.
+
+## 8. Test tekrar politikası
+
+Daha önce başarılı #51962828589, #51958470314, #51956195228, #51957854592 ve #51958201752 çalışmaları geçerli taban çizgisidir. Kaynak değişmedikçe bu testler tekrarlanmamalı. P0/P1 uygulamalarında ilgili testler ve CI yeni kod üzerinde yeniden çalıştırılmalıdır. İzole test başarısı canlı oyuncu kabulü yerine geçmez.
+
+**Durum:** Bu belge kod entegrasyonu değildir; test edilmiş parçalar ile üretim entegrasyonu arasındaki gerçek sınırı ve yapılacak teknik işleri kilitler. Canlı Supabase'e değişiklik yapılmamıştır.
