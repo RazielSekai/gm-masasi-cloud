@@ -1,13 +1,18 @@
--- CORE-01A: derive encounter NPCs only from active GM-memory presence.
--- The roster is snapshotted in the Combat Owner transaction with its source memory revision.
+-- CORE-01A: encounter NPCs come only from the GM-validated active-scene selection.
+-- The selection row is locked and snapshotted atomically with the encounter.
 BEGIN;
-ALTER TABLE gm_combat.encounters ADD COLUMN IF NOT EXISTS source_memory_revision bigint;
+
+ALTER TABLE gm_combat.encounters
+  ADD COLUMN IF NOT EXISTS source_memory_revision bigint;
+ALTER TABLE gm_combat.encounters
+  ADD COLUMN IF NOT EXISTS source_npc_selection_updated_at timestamptz;
 
 DO $precheck$
 BEGIN
-  IF to_regprocedure('public.dnd_npc_key_from_name_a1632(text)') IS NULL
-     OR to_regclass('public.dnd_atlas_entries') IS NULL THEN
-    RAISE EXCEPTION 'V5_ACTIVE_SCENE_NPC_SOURCE_MISSING';
+  IF to_regclass('public.narrative_session_state') IS NULL
+     OR to_regclass('public.dnd_atlas_entries') IS NULL
+     OR to_regprocedure('public.dnd_npc_key_from_name_a1632(text)') IS NULL THEN
+    RAISE EXCEPTION 'V5_ACTIVE_SCENE_NPC_SELECTION_SOURCE_MISSING';
   END IF;
 END;
 $precheck$;
@@ -32,16 +37,16 @@ AS $function$
 DECLARE
   v_existing gm_combat.owner_command_receipts%ROWTYPE;
   v_room public.dnd_rooms%ROWTYPE;
+  v_scene public.narrative_session_state%ROWTYPE;
   v_player_count integer;
   v_players jsonb;
   v_npcs jsonb := '[]'::jsonb;
   v_npc_ids text[] := ARRAY[]::text[];
-  v_npc_record record;
-  v_raw_npc_id text;
+  v_npc_record jsonb;
   v_npc_id text;
   v_npc_name text;
-  v_npc_present boolean;
   v_memory_revision bigint;
+  v_npc_selection_updated_at timestamptz;
   v_encounter_id uuid;
   v_event_id uuid;
   v_result_id uuid;
@@ -65,8 +70,8 @@ BEGIN
   ) THEN
     RETURN jsonb_build_object('status','rejected','error_code','SCOPE_MISMATCH');
   END IF;
-  -- The client cannot submit NPC identities; Combat derives them from the
-  -- locked, room-scoped GM-memory snapshot.
+  -- Client-supplied NPC actor IDs are never authoritative. Combat reads the
+  -- GM-validated narrative_session_state.active_scene_npc_ids snapshot below.
   IF coalesce(array_length(p_npc_ids,1),0) > 0 THEN
     RAISE EXCEPTION 'CLIENT_NPC_SELECTION_NOT_ALLOWED';
   END IF;
@@ -118,6 +123,79 @@ BEGIN
     v_memory_revision := (v_room.gm_memory->>'revision')::bigint;
   END IF;
 
+  -- Lock the GM-selected active scene list. No NPC is inferred from mere presence.
+  SELECT * INTO v_scene
+    FROM public.narrative_session_state
+   WHERE room_id=p_room_id
+   FOR SHARE;
+  IF FOUND THEN
+    v_npc_selection_updated_at := v_scene.updated_at;
+    IF jsonb_typeof(v_scene.active_scene_npc_ids) IS DISTINCT FROM 'array'
+       OR jsonb_array_length(v_scene.active_scene_npc_ids)>8 THEN
+      RAISE EXCEPTION 'ACTIVE_SCENE_NPC_SELECTION_INVALID';
+    END IF;
+
+    FOR v_npc_record IN
+      SELECT value FROM jsonb_array_elements(v_scene.active_scene_npc_ids)
+    LOOP
+      IF jsonb_typeof(v_npc_record) IS DISTINCT FROM 'string' THEN
+        RAISE EXCEPTION 'ACTIVE_SCENE_NPC_ID_INVALID';
+      END IF;
+      v_npc_id := v_npc_record #>> '{}';
+      IF v_npc_id !~ '^npc:[a-z0-9]+(-[a-z0-9]+)*$' THEN
+        RAISE EXCEPTION 'ACTIVE_SCENE_NPC_ID_INVALID';
+      END IF;
+      IF v_npc_id=ANY(v_npc_ids) THEN
+        RAISE EXCEPTION 'ACTIVE_SCENE_NPC_DUPLICATE';
+      END IF;
+
+      IF NOT EXISTS (
+        SELECT 1 FROM public.dnd_atlas_entries a
+         WHERE a.room_id=p_room_id AND a.entry_type='npc' AND a.entry_key=v_npc_id
+      ) AND NOT EXISTS (
+        SELECT 1
+          FROM jsonb_array_elements(
+            CASE WHEN jsonb_typeof(v_room.gm_memory->'npcs')='array'
+                 THEN v_room.gm_memory->'npcs' ELSE '[]'::jsonb END
+          ) AS n(value)
+         WHERE coalesce(
+           nullif(n.value->>'key',''),
+           CASE WHEN n.value->>'id' LIKE 'npc:%' THEN n.value->>'id' END,
+           CASE WHEN n.value->>'npc_id' LIKE 'npc:%' THEN n.value->>'npc_id' END,
+           public.dnd_npc_key_from_name_a1632(n.value->>'name')
+         )=v_npc_id
+      ) THEN
+        RAISE EXCEPTION 'ACTIVE_SCENE_NPC_OUTSIDE_ROOM';
+      END IF;
+
+      SELECT coalesce(
+        (SELECT a.name FROM public.dnd_atlas_entries a
+          WHERE a.room_id=p_room_id AND a.entry_type='npc' AND a.entry_key=v_npc_id LIMIT 1),
+        (SELECT n.value->>'name'
+           FROM jsonb_array_elements(
+             CASE WHEN jsonb_typeof(v_room.gm_memory->'npcs')='array'
+                  THEN v_room.gm_memory->'npcs' ELSE '[]'::jsonb END
+           ) AS n(value)
+          WHERE coalesce(
+            nullif(n.value->>'key',''),
+            CASE WHEN n.value->>'id' LIKE 'npc:%' THEN n.value->>'id' END,
+            CASE WHEN n.value->>'npc_id' LIKE 'npc:%' THEN n.value->>'npc_id' END,
+            public.dnd_npc_key_from_name_a1632(n.value->>'name')
+          )=v_npc_id
+          LIMIT 1),
+        v_npc_id
+      ) INTO v_npc_name;
+
+      v_npc_ids := array_append(v_npc_ids,v_npc_id);
+      v_npcs := v_npcs || jsonb_build_array(jsonb_build_object(
+        'actor_id',v_npc_id,
+        'display_name',left(btrim(coalesce(v_npc_name,v_npc_id)),80),
+        'actor_type','npc',
+        'source','narrative_session_state.active_scene_npc_ids'
+      ));
+    END LOOP;
+  END IF;
+
   SELECT count(*),
          coalesce(jsonb_agg(
            jsonb_build_object(
@@ -135,72 +213,6 @@ BEGIN
       'player_count',v_player_count,'allowed_min',1,'allowed_max',8);
   END IF;
 
-  -- Match the Context Compiler's scene rule: only explicitly present NPCs join.
-  -- The entire room Atlas is never automatically enrolled.
-  FOR v_npc_record IN
-    SELECT n.value
-      FROM jsonb_array_elements(
-        CASE WHEN jsonb_typeof(v_room.gm_memory->'npcs')='array'
-             THEN v_room.gm_memory->'npcs' ELSE '[]'::jsonb END
-      ) AS n(value)
-  LOOP
-    v_npc_present :=
-      v_npc_record.value->'in_scene'='true'::jsonb OR
-      v_npc_record.value->'is_present'='true'::jsonb OR
-      v_npc_record.value->'present'='true'::jsonb OR
-      lower(coalesce(v_npc_record.value->>'scene_presence',''))='present';
-
-    IF v_npc_present THEN
-      v_raw_npc_id := coalesce(
-        nullif(v_npc_record.value->>'key',''),
-        nullif(v_npc_record.value->>'id',''),
-        nullif(v_npc_record.value->>'npc_id','')
-      );
-      IF v_raw_npc_id IS NOT NULL THEN
-        IF v_raw_npc_id !~ '^npc:[a-z0-9]+(-[a-z0-9]+)*$' THEN
-          RAISE EXCEPTION 'ACTIVE_SCENE_NPC_ID_INVALID';
-        END IF;
-        v_npc_id := v_raw_npc_id;
-      ELSE
-        v_npc_name := nullif(btrim(v_npc_record.value->>'name'),'');
-        IF v_npc_name IS NULL THEN
-          RAISE EXCEPTION 'ACTIVE_SCENE_NPC_ID_MISSING';
-        END IF;
-        v_npc_id := public.dnd_npc_key_from_name_a1632(v_npc_name);
-      END IF;
-
-      IF v_npc_id=ANY(v_npc_ids) THEN RAISE EXCEPTION 'ACTIVE_SCENE_NPC_DUPLICATE'; END IF;
-      IF coalesce(array_length(v_npc_ids,1),0)>=8 THEN RAISE EXCEPTION 'ACTIVE_SCENE_NPC_LIMIT'; END IF;
-
-      IF NOT EXISTS (
-        SELECT 1 FROM public.dnd_atlas_entries a
-         WHERE a.room_id=p_room_id AND a.entry_type='npc' AND a.entry_key=v_npc_id
-      ) AND NOT EXISTS (
-        SELECT 1
-          FROM jsonb_array_elements(
-            CASE WHEN jsonb_typeof(v_room.gm_memory->'npcs')='array'
-                 THEN v_room.gm_memory->'npcs' ELSE '[]'::jsonb END
-          ) AS n(value)
-         WHERE coalesce(
-           nullif(n.value->>'key',''),
-           nullif(n.value->>'id',''),
-           nullif(n.value->>'npc_id',''),
-           CASE WHEN nullif(btrim(n.value->>'name'),'') IS NOT NULL
-             THEN public.dnd_npc_key_from_name_a1632(n.value->>'name') END
-         )=v_npc_id
-      ) THEN RAISE EXCEPTION 'ACTIVE_SCENE_NPC_OUTSIDE_ROOM'; END IF;
-
-      v_npc_ids := array_append(v_npc_ids,v_npc_id);
-      v_npcs := v_npcs || jsonb_build_array(jsonb_build_object(
-        'actor_id',v_npc_id,
-        'display_name',left(btrim(coalesce(nullif(v_npc_record.value->>'name',''),v_npc_id)),80),
-        'actor_type','npc',
-        'source','gm_memory.active_presence'
-      ));
-    END IF;
-  END LOOP;
-
-
   IF EXISTS (
     SELECT 1 FROM gm_combat.encounters
      WHERE room_id = p_room_id AND status IN ('collecting_initiative','active','paused')
@@ -214,13 +226,16 @@ BEGIN
 
   INSERT INTO gm_combat.encounters(
     encounter_id,room_id,world_id,campaign_id,status,revision,roster_snapshot,
-    source_scene_revision,source_memory_revision,created_by
+    source_scene_revision,source_memory_revision,source_npc_selection_updated_at,created_by
   ) VALUES (
     v_encounter_id,p_room_id,p_world_id,p_campaign_id,'collecting_initiative',1,
-    jsonb_build_object('players',v_players,'npcs',v_npcs,
-      'source','dnd_players.id+gm_memory.active_presence',
-      'source_memory_revision',v_memory_revision),
-    NULL,v_memory_revision,p_actor_user_id
+    jsonb_build_object(
+      'players',v_players,'npcs',v_npcs,
+      'source','dnd_players.id+narrative_session_state.active_scene_npc_ids',
+      'source_memory_revision',v_memory_revision,
+      'source_npc_selection_updated_at',v_npc_selection_updated_at
+    ),
+    NULL,v_memory_revision,v_npc_selection_updated_at,p_actor_user_id
   );
 
   INSERT INTO gm_combat.domain_events(
@@ -240,11 +255,9 @@ BEGIN
         SELECT jsonb_agg((x.value->>'actor_id') ORDER BY x.value->>'actor_id')
           FROM jsonb_array_elements(v_players) AS x(value)
       ),'[]'::jsonb),
-      'npc_actor_ids',coalesce((
-        SELECT jsonb_agg(x.value->>'actor_id' ORDER BY x.value->>'actor_id')
-          FROM jsonb_array_elements(v_npcs) AS x(value)
-      ),'[]'::jsonb),
-      'source_memory_revision',v_memory_revision
+      'npc_actor_ids',to_jsonb(v_npc_ids),
+      'source_memory_revision',v_memory_revision,
+      'source_npc_selection_updated_at',v_npc_selection_updated_at
     ),
     'room'
   );
@@ -257,11 +270,9 @@ BEGIN
       'world_id',p_world_id,'campaign_id',p_campaign_id,'room_id',p_room_id,
       'operation_id',p_operation_id,'aggregate_revision',1,
       'event_type','combat.encounter_created',
-      'npc_actor_ids',coalesce((
-        SELECT jsonb_agg(x.value->>'actor_id' ORDER BY x.value->>'actor_id')
-          FROM jsonb_array_elements(v_npcs) AS x(value)
-      ),'[]'::jsonb),
-      'source_memory_revision',v_memory_revision),
+      'npc_actor_ids',to_jsonb(v_npc_ids),
+      'source_memory_revision',v_memory_revision,
+      'source_npc_selection_updated_at',v_npc_selection_updated_at),
     'pending'
   );
 
@@ -274,7 +285,8 @@ BEGIN
     'revision',1,
     'roster',jsonb_build_object('players',v_players,'npcs',v_npcs),
     'source_scene_revision',NULL,
-    'source_memory_revision',v_memory_revision
+    'source_memory_revision',v_memory_revision,
+    'source_npc_selection_updated_at',v_npc_selection_updated_at
   );
 
   INSERT INTO gm_combat.owner_command_receipts(
@@ -379,7 +391,7 @@ BEGIN
       'revision',v_row.revision,
       'roster_snapshot',v_row.roster_snapshot,
       'source_scene_revision',v_row.source_scene_revision,
-      'source_memory_revision',v_row.source_memory_revision,
+      'source_npc_selection_updated_at',v_row.source_npc_selection_updated_at,
       'created_by',v_row.created_by,
       'created_at',v_row.created_at,
       'updated_at',v_row.updated_at
