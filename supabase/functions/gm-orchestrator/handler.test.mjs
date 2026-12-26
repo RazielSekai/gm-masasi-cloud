@@ -1559,8 +1559,8 @@ test("uncertain search attempts cannot be persisted until a verified player's In
   const retryInput = JSON.stringify(JSON.parse(interactions[1].init.body).input);
   assert.match(retryInput, /dnd_action_check_request_missing/);
   assert.match(retryInput, /Intelligence \(Investigation\)/);
-  const repairInput = JSON.stringify(JSON.parse(interactions[2].init.body).input);
-  assert.match(repairInput, /KRİTİK MEKANİK İŞARET KORUMASI/);
+  const repairInstruction = JSON.parse(interactions[2].init.body).system_instruction;
+  assert.match(repairInstruction, /KRİTİK MEKANİK İŞARET KORUMASI/);
   const applyCalls = calls.filter(x => x.url.includes("/rpc/dnd_apply_gm_update_v4"));
   assert.equal(applyCalls.length, 1, "the unrolled search attempt must not be committed");
   const persistedNarrative = JSON.parse(applyCalls[0].init.body).p_update.narrative;
