@@ -15,6 +15,7 @@ DECLARE
   v_room_row public.dnd_rooms%ROWTYPE;
   v_hit boolean := false;
   v_attempt integer;
+  v_target_hp_before integer;
 BEGIN
   IF to_regprocedure('public.s02_roll_gm_weapon_attack_v1(text,text,integer)') IS NULL
      OR NOT has_function_privilege('authenticated',
@@ -111,6 +112,11 @@ BEGIN
          revision=revision+1,updated_at=clock_timestamp()
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
 
+  SELECT hit_points INTO v_target_hp_before
+    FROM gm_combat.combatant_states
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_goblin;
+  IF v_target_hp_before IS NULL THEN RAISE EXCEPTION 'S02_WEAPON_ATTACK_TARGET_HP_MISSING'; END IF;
+
   -- Attack with advantage against the low fixture AC. Repeat only with a new GM
   -- message if the two random dice both show natural 1; no dice value is injectable.
   FOR v_attempt IN 1..8 LOOP
@@ -172,8 +178,11 @@ BEGIN
   -- S-02 produces an attack/damage receipt; V5 Combat Owner is still the only
   -- component allowed to apply that damage to the target's HP.
   IF (SELECT hit_points FROM gm_combat.combatant_states
-       WHERE encounter_id=v_encounter.encounter_id AND actor_id=v_goblin)<>7 THEN
-    RAISE EXCEPTION 'S02_WEAPON_ATTACK_ROLL_MUTATED_TARGET_HP';
+       WHERE encounter_id=v_encounter.encounter_id AND actor_id=v_goblin)<>v_target_hp_before THEN
+    RAISE EXCEPTION 'S02_WEAPON_ATTACK_ROLL_MUTATED_TARGET_HP: before=% after=%',
+      v_target_hp_before,
+      (SELECT hit_points FROM gm_combat.combatant_states
+        WHERE encounter_id=v_encounter.encounter_id AND actor_id=v_goblin);
   END IF;
 END;
 $weapon_attack$;
