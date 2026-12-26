@@ -203,13 +203,13 @@ jobs:
       - name: Apply authoritative mixed player/NPC initiative commit migration
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226019000_v5_authoritative_initiative_commit.sql
 
-      - name: Apply verified NE V2 and V4 receipt support
+      - name: Apply verified NE V2 and V4 receipt support to the mixed V4 + S-02 fixture
         run: |
-          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226100000_ne_v2_atomic_scene_projection_v1.sql
-          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226120000_gm_v4_receipt_safe_readback_v1.sql
+          PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226100000_ne_v2_atomic_scene_projection_v1.sql
+          PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226120000_gm_v4_receipt_safe_readback_v1.sql
 
       - name: Apply S-02 signed narrative Runtime bridge and narrow GM RPC grants
-        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226130000_s02_v5_narrative_runtime_bridge.sql
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226130000_s02_v5_narrative_runtime_bridge.sql
 
       - name: Prove player-bound S-02 narrative bridge and service-role security boundary
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-runtime-narrative-bridge.sql
