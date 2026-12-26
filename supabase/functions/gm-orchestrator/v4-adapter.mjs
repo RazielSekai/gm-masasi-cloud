@@ -662,6 +662,11 @@ export async function applyGmUpdateV4(args, options) {
   } = options || {};
   if (!supabaseUrl || !apiKey || !authHeader || !roomCode || !gmKey) fail("v4_write_context_missing");
   if (!serviceRoleKey) fail("v4_audit_secret_missing_write_disabled");
+  if (!Array.isArray(activeSceneNpcIds) || activeSceneNpcIds.length > 8 ||
+      activeSceneNpcIds.some((id) => typeof id !== "string" || !NPC_ID_RE.test(id)) ||
+      new Set(activeSceneNpcIds).size !== activeSceneNpcIds.length) {
+    fail("v4_scene_npc_ids_invalid");
+  }
 
   const read = await callRpc(fetcher, supabaseUrl, apiKey, authHeader, "dnd_get_gm_memory_v1", {
     p_room_code: roomCode,
