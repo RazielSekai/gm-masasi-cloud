@@ -7,7 +7,7 @@ const overlay = await readFile(new URL("../../s02/v5-encounter.js", import.meta.
 
 test("Canonical A16.35.1 interface loads the V5 encounter control", () => {
   assert.equal((html.match(/src="\.\/v5-encounter\.js"/g) || []).length, 1);
-  const bodyEnd = html.indexOf("\\n</body>\\n</html>");
+  const bodyEnd = html.indexOf("\n</body>\n</html>");
   assert.ok(bodyEnd > 0);
   assert.ok(html.indexOf('src="./v5-encounter.js"') < bodyEnd);
 });
@@ -18,6 +18,12 @@ test("V5 encounter control is embedded after the existing GM identity panel", ()
   assert.match(overlay, /gm_masasi_session_v1/);
   assert.match(overlay, /session\.gmKey/);
   assert.match(overlay, /gm_masasi_config_v1/);
+});
+
+test("V5 overlay shares the existing Supabase Auth client", () => {
+  assert.match(html, /window\\.__GM_MASASI_SUPABASE__\\s*=\\s*supabase/);
+  assert.match(overlay, /window\\.__GM_MASASI_SUPABASE__/);
+  assert.doesNotMatch(overlay, /authStorageKey/);
 });
 
 test("UI sends server-derived GM encounter command and never calls V4 write RPC", () => {
