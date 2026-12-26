@@ -107,7 +107,7 @@ BEGIN
   IF NOT EXISTS (
        SELECT 1 FROM gm_combat.domain_events
         WHERE operation_id=v_operation
-          AND payload->'npc_actor_ids' = jsonb_build_array('npc:deneme-tuccari')
+          AND payload->'npc_actor_ids' = '[]'::jsonb
           AND payload->>'source_memory_revision' = (
             SELECT gm_memory->>'revision' FROM public.dnd_rooms WHERE id=v_room_id
           )
@@ -115,12 +115,12 @@ BEGIN
      OR NOT EXISTS (
        SELECT 1 FROM gm_combat.transactional_outbox
         WHERE aggregate_id=(v_result->'receipt'->>'encounter_id')::uuid
-          AND payload->'npc_actor_ids' = jsonb_build_array('npc:deneme-tuccari')
+          AND payload->'npc_actor_ids' = '[]'::jsonb
           AND payload->>'source_memory_revision' = (
             SELECT gm_memory->>'revision' FROM public.dnd_rooms WHERE id=v_room_id
           )
      ) THEN
-    RAISE EXCEPTION 'V5_ACTIVE_NPC_EVENT_OUTBOX_SNAPSHOT_MISMATCH';
+    RAISE EXCEPTION 'V5_UNSELECTED_NPC_EVENT_OUTBOX_SNAPSHOT_MISMATCH';
   END IF;
   IF (SELECT count(*) FROM gm_combat.encounters WHERE room_id=v_room_id) <> 1
      OR (SELECT count(*) FROM gm_combat.owner_command_receipts WHERE operation_id=v_operation) <> 1
