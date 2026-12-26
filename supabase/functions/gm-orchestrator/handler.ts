@@ -597,6 +597,18 @@ function missingPlayerActionCheck(
   return null;
 }
 
+function preserveMechanicMarkers(sourceNarrative: unknown, expandedNarrative: string): string {
+  if (typeof sourceNarrative !== "string") return expandedNarrative;
+  const markers = [...new Set(
+    sourceNarrative.match(/\\[\\[(?:ZAR_ISTEGI|SALDIRI_ISTEGI|INISIYATIF_ISTEGI):[^\\]\\r\\n]+\\]\\]/gu) ?? [],
+  )];
+  let preserved = expandedNarrative.trim();
+  for (const marker of markers) {
+    if (!preserved.includes(marker)) preserved += "\\n\\n" + marker;
+  }
+  return preserved;
+}
+
 function narrativeNeedsExpansion(userMessage: string, narrative: unknown): boolean {
   const inputLength = Array.from(userMessage.trim()).length;
   if (inputLength < NARRATIVE_QUALITY_INPUT_CHARS) return false;
@@ -1676,7 +1688,7 @@ export function createHandler(deps: Dependencies) {
                 const expandedLength = Array.from(expandedNarrative.trim()).length;
                 if (expandedLength >= NARRATIVE_QUALITY_MIN_OUTPUT_CHARS &&
                     expandedLength <= NARRATIVE_REPAIR_MAX_OUTPUT_CHARS) {
-                  call.arguments.narrative = expandedNarrative.trim();
+                  call.arguments.narrative = preserveMechanicMarkers(sourceNarrative, expandedNarrative);
                   console.info("[gm-orchestrator] expanded a short narrative before persistence", {
                     request_id: parsed.request_id,
                     source_characters: Array.from(sourceNarrative).length,
