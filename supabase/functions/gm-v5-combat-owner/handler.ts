@@ -536,6 +536,8 @@ export function createHandler(deps: Dependencies = {}) {
         ? "combat.initiative.resolve"
         : envelope.action === "apply_effects"
         ? "combat.effect.apply"
+        : envelope.action === "apply_attack_receipt"
+        ? "combat.attack.receipt.apply"
         : "combat.encounter.query";
       const verifiedClaims = await verifyRuntimeAttestation(
         envelope.attestation,
