@@ -116,22 +116,24 @@
     };
   }
 
-  async function callRuntime(context, operation) {
+  async function callRuntime(context, operation, action = "execute") {
     const auth = await getAuthSession();
     const body = {
       protocol: "GM_GAME_COMMAND_V1",
-      action: "execute",
+      action,
       request_id: operation.request_id,
       operation_id: operation.operation_id,
-      idempotency_key: operation.idempotency_key,
-      command_type: "encounter.create",
-      expected_revisions: { combat: null },
-      payload: { npc_ids: [] },
       room_auth: {
         room_code: context.roomCode,
         gm_key: context.gmKey,
       },
     };
+    if (action === "execute") {
+      body.idempotency_key = operation.idempotency_key;
+      body.command_type = "encounter.create";
+      body.expected_revisions = { combat: null };
+      body.payload = { npc_ids: [] };
+    }
 
     const response = await fetch(context.config.url.replace(/\/+$/, "") + "/functions/v1/gm-v5-runtime", {
       method: "POST",
@@ -161,8 +163,13 @@
       <div class="notice" data-v5-status role="status" aria-live="polite">
         Bu ilk dilim yalnızca oyuncu roster'ını kaydeder. NPC seçimi, inisiyatif ve tur yönetimi henüz bu aşamaya dahil değildir.
       </div>
+      <div class="notice" data-v5-encounter hidden style="margin-top:10px">
+        <strong data-v5-encounter-title></strong>
+        <p data-v5-encounter-roster style="margin:5px 0 0"></p>
+      </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
         <button type="button" class="btn btn-gold" data-v5-create>Karşılaşmayı başlat</button>
+        <button type="button" class="btn btn-ghost" data-v5-refresh>Aktif karşılaşmayı yenile</button>
       </div>
       <p class="hint" style="margin-top:9px">V5 kapalıysa komut reddedilir. V4'e sessiz geçiş yapılmaz. Aynı işlem tekrar gönderildiğinde idempotency koruması devrededir.</p>
     `;
@@ -185,6 +192,10 @@
     identityPanel.insertAdjacentElement("afterend", panel);
 
     const createButton = panel.querySelector("[data-v5-create]");
+    const refreshButtonElement = panel.querySelector("[data-v5-refresh]");
+    const encounterCard = panel.querySelector("[data-v5-encounter]");
+    const encounterTitle = panel.querySelector("[data-v5-encounter-title]");
+    const encounterRoster = panel.querySelector("[data-v5-encounter-roster]");
     const readPending = (roomCode) => readJson(pendingKey(roomCode), null);
     const writePending = (roomCode, value) => localStorage.setItem(pendingKey(roomCode), JSON.stringify(value));
     const clearPending = (roomCode) => localStorage.removeItem(pendingKey(roomCode));
@@ -193,10 +204,68 @@
       const activeContext = getContext();
       if (!activeContext) {
         createButton.disabled = true;
+        refreshButtonElement.disabled = true;
         return;
       }
       const pending = readPending(activeContext.roomCode);
-      createButton.textContent = pending ? "Aynı karşılaşma işlemini sürdür" : "Karşılaşmayı başlat";
+      if (!createButton.disabled) {
+        createButton.textContent = pending ? "Aynı karşılaşma işlemini sürdür" : "Karşılaşmayı başlat";
+      }
+      refreshButtonElement.disabled = false;
+    };
+
+    const renderEncounter = (encounter, receipt = null) => {
+      const source = encounter || receipt || null;
+      const roster = source?.roster_snapshot || source?.roster || null;
+      const players = Array.isArray(roster?.players) ? roster.players : [];
+      const encounterId = source?.encounter_id || source?.id || "";
+      const status = source?.status || "collecting_initiative";
+      if (!source) {
+        encounterCard.hidden = true;
+        createButton.disabled = false;
+        return;
+      }
+      encounterCard.hidden = false;
+      encounterTitle.textContent = "Aktif karşılaşma · " + (encounterId || "kimlik bilgisi yok");
+      encounterRoster.textContent = "Durum: " +
+        (status === "collecting_initiative" ? "İnisiyatif kayıt aşamasında" : status) +
+        " · Oyuncular: " + (players.length
+          ? players.map((player) => String(player.display_name || player.name || player.actor_id || "Oyuncu")).join(", ")
+          : "Roster bilgisi bulunamadı");
+      createButton.disabled = true;
+      createButton.textContent = "Bu odada açık karşılaşma var";
+    };
+
+    const refreshActive = async () => {
+      refreshButtonElement.disabled = true;
+      try {
+        const activeContext = getContext();
+        if (!activeContext || activeContext.roomCode !== panel.dataset.roomCode) {
+          throw new Error("Etkin GM oda oturumu bulunamadı.");
+        }
+        showStatus(panel,"Sunucudaki aktif karşılaşma kontrol ediliyor…");
+        const queryOperation = {
+          operation_id: crypto.randomUUID(),
+          request_id: crypto.randomUUID(),
+        };
+        const body = await callRuntime(activeContext,queryOperation,"query_active_encounter");
+        const owner = body.owner_result || {};
+        if (body.status === "found" || owner.status === "found") {
+          renderEncounter(body.encounter || owner.encounter);
+          clearPending(activeContext.roomCode);
+          showStatus(panel,"Bu oda için kayıtlı aktif karşılaşma bulundu.","success");
+        } else if (body.status === "not_found" || owner.status === "not_found") {
+          renderEncounter(null);
+          showStatus(panel,"Bu odada aktif karşılaşma yok. Yeni bir karşılaşma başlatabilirsin.","info");
+        } else {
+          showStatus(panel,describeResult(body).text,describeResult(body).kind);
+        }
+      } catch (error) {
+        showStatus(panel,String(error?.message || error),"error");
+      } finally {
+        refreshButtonElement.disabled = false;
+        refreshButton();
+      }
     };
 
     const submit = async () => {
@@ -217,6 +286,10 @@
         const body = await callRuntime(activeContext, operation);
         const outcome = describeResult(body);
         showStatus(panel, outcome.text, outcome.kind);
+        if (body.status === "committed" || body.status === "duplicate") {
+          const owner = body.owner_result || {};
+          renderEncounter(null,owner.receipt || null);
+        }
         if (outcome.terminal) clearPending(activeContext.roomCode);
       } catch (error) {
         showStatus(panel, String(error?.message || error), "error");
@@ -227,10 +300,12 @@
     };
 
     createButton.addEventListener("click", submit);
+    refreshButtonElement.addEventListener("click",refreshActive);
     refreshButton();
     if (readPending(context.roomCode)) {
       showStatus(panel, "Önceki karşılaşma işlemi terminal sonuca ulaşmamış. Aynı işlem kimliğiyle güvenli kontrol yapılabilir.", "pending");
     }
+    void refreshActive();
   }
 
   function boot() {
