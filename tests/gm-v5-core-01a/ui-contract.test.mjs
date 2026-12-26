@@ -93,7 +93,7 @@ test("GM can approve explicit A16.16 NPC stats and submit one signed initiative 
 
 test("GM UI never fabricates missing NPC abilities and preserves unresolved ties", () => {
   assert.match(overlay, /Mevcut Can, Maksimum Can değerini aşamaz/);
-  assert.match(overlay, /Her aktif sahne NPC'si için ayrı savaş profili gerekli/);
+  assert.match(overlay, /Aktif sahnedeki her NPC için ayrı savaş profili gerekli/);
   assert.match(overlay, /awaiting_tiebreak/);
   assert.match(overlay, /Sıra kaydedilmedi/);
 });
