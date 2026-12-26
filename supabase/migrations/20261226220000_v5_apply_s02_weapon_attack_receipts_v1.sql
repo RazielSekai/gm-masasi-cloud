@@ -65,9 +65,8 @@ BEGIN
      AND world_id=p_world_id AND campaign_id=p_campaign_id
    FOR UPDATE;
   IF NOT FOUND OR v_encounter.status<>'active'
-     OR v_encounter.revision IS DISTINCT FROM p_expected_revision
      OR v_encounter.created_by IS NULL THEN
-    RETURN jsonb_build_object('status','conflict','error_code','V5_S02_ATTACK_ENCOUNTER_REVISION_MISMATCH');
+    RETURN jsonb_build_object('status','conflict','error_code','V5_S02_ATTACK_ENCOUNTER_NOT_ACTIVE');
   END IF;
 
   SELECT * INTO v_receipt
@@ -94,6 +93,10 @@ BEGIN
       'retry_policy',jsonb_build_object('retryable',false,'same_command_only',true,
         'action','do_not_retry','retry_after_ms',null)
     );
+  END IF;
+
+  IF v_encounter.revision IS DISTINCT FROM p_expected_revision THEN
+    RETURN jsonb_build_object('status','conflict','error_code','V5_S02_ATTACK_ENCOUNTER_REVISION_MISMATCH');
   END IF;
 
   SELECT user_id,approved_sheet,revision,approved_revision
