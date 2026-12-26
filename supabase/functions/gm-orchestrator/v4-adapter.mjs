@@ -603,8 +603,8 @@ function validateActionResolution(value) {
   if (!Array.isArray(value) || value.length < 1 || value.length > 16) fail("v4_action_resolution_required");
   const allowed = new Set([
     "player_id", "action_summary", "result_kind", "ability", "skill", "dc",
-    "check_mode", "check_group_id", "target_actor_id", "weapon_instance_id",
-    "advantage", "marker", "rationale",
+    "check_mode", "check_group_id", "target_actor_id", "weapon_instance_id", "advantage", "skill_ability_override_reason",
+    "marker", "rationale",
   ]);
   const seen = new Set();
   return value.map((item) => {
@@ -615,7 +615,7 @@ function validateActionResolution(value) {
     if (!ACTION_RESOLUTION_KINDS.has(item.result_kind)) fail("v4_action_resolution_kind_invalid");
     if (typeof item.marker !== "string" || item.marker.length > 240) fail("v4_action_resolution_marker_invalid");
     const mode = item.check_mode ?? "individual";
-    if (!["individual", "group", "contested"].includes(mode)) fail("v4_action_resolution_mode_invalid");
+    if (!["individual", "group"].includes(mode)) fail("v4_action_resolution_mode_invalid");
     const row = {
       player_id: item.player_id,
       action_summary: actionSummary,
@@ -635,6 +635,7 @@ function validateActionResolution(value) {
       if (item.result_kind === "ability_check") {
         if (item.skill !== undefined && !ACTION_RESOLUTION_SKILLS.has(item.skill)) fail("v4_action_resolution_skill_invalid");
         if (item.skill !== undefined) row.skill = item.skill;
+      if (item.skill_ability_override_reason !== undefined) row.skill_ability_override_reason = safeText(item.skill_ability_override_reason, 160, "v4_action_resolution_skill_override_invalid");
       } else if (item.skill !== undefined) {
         fail("v4_action_resolution_saving_throw_skill_forbidden");
       }
@@ -1112,8 +1113,9 @@ export const V4_SUBMIT_TOOL = {
             result_kind: { type: "string", enum: ["no_roll", "ability_check", "saving_throw", "weapon_attack", "initiative"] },
             ability: { type: "string", enum: ["str", "dex", "con", "int", "wis", "cha"] },
             skill: { type: "string", enum: ["acrobatics", "animal_handling", "arcana", "athletics", "deception", "history", "insight", "intimidation", "investigation", "medicine", "nature", "perception", "performance", "persuasion", "religion", "sleight_of_hand", "stealth", "survival"] },
+            skill_ability_override_reason: { type: "string", maxLength: 160 },
             dc: { type: "integer", minimum: 1, maximum: 30 },
-            check_mode: { type: "string", enum: ["individual", "group", "contested"] },
+            check_mode: { type: "string", enum: ["individual", "group"] },
             check_group_id: { type: "string", maxLength: 80 },
             target_actor_id: { type: "string", maxLength: 100 },
             weapon_instance_id: { type: "string", maxLength: 110 },
