@@ -92,7 +92,7 @@ test("S-02 player UI renders retry-safe GM-marked weapon attack receipts", () =>
   assert.match(html, /renderWeaponAttackRequestCard/);
   assert.match(html, /data-roll-weapon-attack/);
   assert.match(html, /rollWeaponAttackRequest/);
-  assert.match(html, /same marker/);
+  assert.match(html, /aynı marker/);
   assert.match(html, /damage_total/);
   assert.doesNotMatch(html, /dnd_roll_dice/);
 });
