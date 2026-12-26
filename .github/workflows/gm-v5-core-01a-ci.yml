@@ -124,11 +124,17 @@ jobs:
       - name: Apply service-only PostgREST RPC bridges
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226012000_v5_core_01a_public_rpc_bridge.sql
 
+      - name: Apply read-only active encounter projection
+        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226013000_v5_core_01a_active_encounter_read.sql
+
       - name: Runtime public-key registry lifecycle acceptance
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/key-registry.sql
 
       - name: CORE-01A transaction, idempotency, roster and query acceptance
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/acceptance.sql
+
+      - name: CORE-01A active encounter reconnect read acceptance
+        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/active-encounter-read.sql
 
       - name: CORE-01A concurrent encounter creation
         run: bash tests/gm-v5-core-01a/concurrency.sh
