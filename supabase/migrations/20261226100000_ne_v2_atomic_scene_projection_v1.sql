@@ -100,28 +100,32 @@ BEGIN
     SELECT coalesce(jsonb_agg(to_jsonb(scene.npc_id) ORDER BY scene.ordinality),'[]'::jsonb)
       INTO v_scene_npc_ids
       FROM (
-        SELECT resolved.npc_id,min(resolved.ordinality) AS ordinality
+        SELECT candidate.npc_id,min(candidate.ordinality) AS ordinality
           FROM (
-            SELECT coalesce(
-              CASE WHEN jsonb_typeof(n.value->'key')='string'
-                         AND n.value->>'key' ~ ('^npc:[a-z0-9]+(-[a-z0-9]+)*' || chr(36)) THEN n.value->>'key' END,
-              CASE WHEN jsonb_typeof(n.value->'id')='string'
-                         AND n.value->>'id' ~ ('^npc:[a-z0-9]+(-[a-z0-9]+)*' || chr(36)) THEN n.value->>'id' END,
-              CASE WHEN jsonb_typeof(n.value->'npc_id')='string'
-                         AND n.value->>'npc_id' ~ ('^npc:[a-z0-9]+(-[a-z0-9]+)*' || chr(36)) THEN n.value->>'npc_id' END
-            ) AS npc_id,
-            n.ordinality
-            FROM jsonb_array_elements(
-              CASE WHEN jsonb_typeof(v_memory->'npcs')='array' THEN v_memory->'npcs' ELSE '[]'::jsonb END
-            ) WITH ORDINALITY AS n(value,ordinality)
-            WHERE n.value->'in_scene'='true'::jsonb
-               OR n.value->'is_present'='true'::jsonb
-               OR n.value->'present'='true'::jsonb
-               OR lower(coalesce(n.value->>'scene_presence',''))='present'
-          ) resolved
-         WHERE resolved.npc_id IS NOT NULL
-         GROUP BY resolved.npc_id
-         ORDER BY min(resolved.ordinality)
+            SELECT n.ordinality,
+                   (
+                     SELECT ids.candidate
+                       FROM (VALUES
+                         (n.value->>'key',1),
+                         (n.value->>'id',2),
+                         (n.value->>'npc_id',3)
+                       ) AS ids(candidate,priority)
+                      WHERE left(ids.candidate,4)='npc:'
+                        AND regexp_replace(ids.candidate,'^npc:[a-z0-9]+(-[a-z0-9]+)*','')=''
+                      ORDER BY ids.priority
+                      LIMIT 1
+                   ) AS npc_id
+              FROM jsonb_array_elements(
+                CASE WHEN jsonb_typeof(v_memory->'npcs')='array' THEN v_memory->'npcs' ELSE '[]'::jsonb END
+              ) WITH ORDINALITY AS n(value,ordinality)
+             WHERE n.value->'in_scene'='true'::jsonb
+                OR n.value->'is_present'='true'::jsonb
+                OR n.value->'present'='true'::jsonb
+                OR lower(coalesce(n.value->>'scene_presence',''))='present'
+          ) candidate
+         WHERE candidate.npc_id IS NOT NULL
+         GROUP BY candidate.npc_id
+         ORDER BY min(candidate.ordinality)
          LIMIT 8
       ) scene;
 
