@@ -1556,7 +1556,8 @@ test("uncertain search attempts cannot be persisted until a verified player's In
     dnd_record_narrative_audit_event_v1: "50000000-0000-4000-8000-000000000001",
   };
   const userMessage = "Nero, kayıp kızın izini bulmak için yağmurun sildiği patika kenarındaki çalılıkları araştırır; kumaş parçasını inceler ve kızın hangi yöne ilerlediğini anlamaya çalışır.";
-  const scene = Array(8).fill("Nero çalılıkların arasındaki kumaş parçasını dikkatle inceler. Yağmurun izleri dağıttığı çamurlu zeminde, kumaşın lifleri ve çevredeki dallar arasında anlamı henüz kesinleşmemiş ayrıntılar vardır. Raziel birkaç adım geride beklerken ormanın sessizliği sürer.").join(" ");
+  const searchHook = "Kumaşın nemli kenarı patikadaki kırık dallara uzanıyor; Nero izlerin devamını mı araştıracak, yoksa parçanın üzerindeki dikiş işaretini mi inceleyecek?";
+  const scene = Array(8).fill("Nero çalılıkların arasındaki kumaş parçasını dikkatle inceler. Yağmurun izleri dağıttığı çamurlu zeminde, kumaşın lifleri ve çevredeki dallar arasında anlamı henüz kesinleşmemiş ayrıntılar vardır. Raziel birkaç adım geride beklerken ormanın sessizliği sürer.").join(" ") + " " + searchHook;
   const rollMarker = "[[ZAR_ISTEGI:" + userId + ":int:13:kontrol:investigation]]";
   const noRollArgs = withSceneBridge({
     narrative: scene,
@@ -1568,8 +1569,8 @@ test("uncertain search attempts cannot be persisted until a verified player's In
     journal_updates: [],
     inventory_ops: [],
     currency_ops: [],
-  });
-  const shortRollNarrative = "Nero kumaş parçasını dikkatle inceler; yönü çıkarabilmek için Intelligence (Investigation) kontrolü gerekiyor. DC 13.\n" + rollMarker;
+  }, searchHook);
+  const shortRollNarrative = "Nero kumaş parçasını dikkatle inceler; yönü çıkarabilmek için Intelligence (Investigation) kontrolü gerekiyor. DC 13.\n" + rollMarker + "\n\n" + searchHook;
   const expandedWithoutMarker = "Nero, çalılıkların arasında sıkışıp kalmış kumaş parçasını dikkatle inceler. Yağmur, patika boyunca uzanan eski izlerin çoğunu dağıtmıştır; çamurun üzerinde birbirine karışmış basık otlar ve kırılmış ince dallar görülür. Kumaşın kenarındaki lifler hâlâ nemlidir; dikiş yerlerinde çamur ve küçük yaprak parçaları birikmiştir. Yakındaki çalıların ince dalları yağmurdan ağırlaşmış, bazıları patikaya doğru eğilmiştir. Raziel birkaç adım ötede çevreyi gözlerken, ormanın sessizliği yalnızca dallardan damlayan suyla bozulur. Nero henüz kumaşın kime ait olduğunu veya kızın hangi yöne gittiğini kesinleştiremez; bulgular, kendi başına kesin bir yön göstermemektedir.";
   const withRollArgs = withSceneBridge({
     ...noRollArgs,
@@ -1623,7 +1624,7 @@ test("uncertain search attempts cannot be persisted until a verified player's In
   assert.match(retryInput, /dnd_action_resolution_marker_mismatch/);
   assert.match(retryInput, /dnd_action_resolution_marker_mismatch/);
   const repairInstruction = JSON.parse(interactions[2].init.body).system_instruction;
-  assert.match(repairInstruction, /KRİTİK MEKANİK İŞARET KORUMASI/);
+  assert.match(repairInstruction, /KRİTİK MEKANİK VE SAHNE KÖPRÜSÜ KORUMASI/);
   const applyCalls = calls.filter(x => x.url.includes("/rpc/dnd_apply_gm_update_v4"));
   assert.equal(applyCalls.length, 1, "the unrolled search attempt must not be committed");
   const persistedNarrative = JSON.parse(applyCalls[0].init.body).p_update.narrative;
@@ -1658,7 +1659,8 @@ test("a doubtful NPC's social bargain cannot be persisted without a verified Per
     dnd_record_narrative_audit_event_v1: "50000000-0000-4000-8000-000000000001",
   };
   const userMessage = "Raziel hancı Barnabas'a döner, iş bitince silahın bedelini getireceğine söz verir ve kendisine güvenmesini ister.";
-  const scene = Array(8).fill("Barnabas tezgâhın ardında sessizce bekler. Sözleri tartar gibi gözlerini Raziel'den ayırmaz; silah hâlâ kendi tarafındadır ve son kararını vermemiştir.").join(" ");
+  const socialHook = "Barnabas elini hâlâ rapierin üzerinde tutuyor; Raziel ona nasıl güvence verecek veya başka bir şart mı önerecek?";
+  const scene = Array(8).fill("Barnabas tezgâhın ardında sessizce bekler. Sözleri tartar gibi gözlerini Raziel'den ayırmaz; silah hâlâ kendi tarafındadır ve son kararını vermemiştir.").join(" ") + " " + socialHook;
   const rollMarker = "[[ZAR_ISTEGI:" + userId + ":cha:13:kontrol:persuasion]]";
   const noRollArgs = withSceneBridge({
     narrative: scene,
@@ -1670,8 +1672,8 @@ test("a doubtful NPC's social bargain cannot be persisted without a verified Per
     journal_updates: [],
     inventory_ops: [],
     currency_ops: [],
-  });
-  const rollNarrative = scene + "\n\nRaziel'in güvencesi için Charisma (Persuasion) kontrolü gerekiyor. DC 13.\n" + rollMarker;
+  }, socialHook);
+  const rollNarrative = scene + "\n\nRaziel'in güvencesi için Charisma (Persuasion) kontrolü gerekiyor. DC 13.\n" + rollMarker + "\n\n" + socialHook;
   const prematureWeaponAdd = {
     player_id: userId, action: "add", item_id: "phb:rapier", name: "Rapier", quantity: 1,
   };
