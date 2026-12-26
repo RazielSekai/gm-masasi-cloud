@@ -1862,3 +1862,83 @@ test("D&D action-resolution validation distinguishes missing narrative from inva
   const missingRoster = validateDndActionResolutionContract(resolution, "Raziel hanın içini gözlemliyor.", null);
   assert.equal(missingRoster.code, "dnd_action_resolution_context_invalid");
 });
+
+test("missing Gemini narrative is recovered from the same verified turn before V4 persistence", async () => {
+  const memory = {
+    version: 1, revision: 3, last_checkpoint_turn: 0, last_checkpoint_revision: 0,
+    checkpoint: null, campaign: "Razielin İntikamı", scene: "Külkapanı Hanı",
+    game_time_seconds: 0, combat_clock_round: 0, npcs: [], quests: [], clues: [],
+    decisions: [], open_threads: [], character_facts: [], combat: null,
+  };
+  const rpcReplies = {
+    dnd_get_gm_memory_v1: {
+      room_id: roomId, room_code: "TESTROOM", turn_no: 14, memory_revision: 3, gm_memory: memory,
+    },
+    dnd_get_gm_player_roster_v1: {
+      room_id: roomId, players: [{ id: userId, display_name: "Test Player" }],
+    },
+    dnd_get_narrative_context_read_v1: { session: { active_hooks: [] } },
+    dnd_record_memory_shadow_v1: {
+      saved: true, run_id: "40000000-0000-4000-8000-000000000001", status: "previewed",
+    },
+    dnd_apply_gm_update_v4: {
+      ok: true, mechanical_status: "applied", narrative_status: "applied",
+      narrative_digest: "c".repeat(32),
+    },
+    dnd_record_narrative_audit_event_v1: "50000000-0000-4000-8000-000000000001",
+  };
+  const hook = "Hancı tezgâhın ardında seni bekler; ona yaklaşarak konuşmayı sürdürebilirsin.";
+  const submission = withSceneBridge({
+    action_resolution: noRollResolution("Nero handa sessizce oturur ve çevreyi gözlemler."),
+    memory_patch: { set: {}, upsert: {}, remove: {} },
+    journal_updates: [],
+    inventory_ops: [],
+    currency_ops: [],
+  }, hook);
+  const recoveredNarrative = "Külkapanı Hanı'nın salonunda ateş ağır ağır çıtırdar. Masalardan yükselen konuşmalar ve bardak sesleri ahşap kirişlerin altında birbirine karışır. Nero sessizce otururken hanın günlük telaşı sürer; tezgâhın arkasındaki hancı işine devam eder. Ortamda olağan dışı bir hareket ya da yeni bir olay yaşanmaz.";
+  const { handler, calls } = setup({
+    env: { GM_V4_WRITE_ENABLED: "true", SUPABASE_SERVICE_ROLE_KEY: "TEST_SERVICE_ROLE" },
+    rpcReplies,
+    interactionsReplies: [
+      {
+        status: "requires_action",
+        steps: [{
+          type: "function_call",
+          id: "call-submit-without-narrative",
+          name: "submit_gm_update_v4",
+          arguments: submission,
+          status: "waiting",
+        }],
+      },
+      {
+        status: "completed",
+        steps: [{ type: "model_output", content: [{ type: "text", text: recoveredNarrative }] }],
+        usage: { total_input_tokens: 50, total_output_tokens: 40, total_tokens: 90 },
+      },
+      {
+        status: "completed",
+        steps: [{ type: "model_output", content: [{ type: "text", text: "Sahne kaydedildi." }] }],
+      },
+    ],
+  });
+
+  const result = await handler(req({ body: {
+    protocol: "GM_ORCHESTRATOR_V1", schema_version: 1,
+    room_code: "TESTROOM", gm_key: gmKey, user_message: "Nero handa sessizce oturur.",
+  } }));
+  const body = await result.json();
+
+  assert.equal(result.status, 200);
+  assert.equal(body.ok, true);
+  const interactions = calls.filter(call => call.url.includes("/v1beta/interactions"));
+  assert.equal(interactions.length, 3);
+  const recoveryRequest = JSON.parse(interactions[1].init.body);
+  assert.equal(recoveryRequest.tools, undefined);
+  assert.match(recoveryRequest.system_instruction, /EKSİK ANLATI ALANINI GÜVENLİ ŞEKİLDE ÜRET/);
+  assert.equal(recoveryRequest.input[0].content[0].text.includes(hook), true);
+  const writes = calls.filter(call => call.url.includes("/rpc/dnd_apply_gm_update_v4"));
+  assert.equal(writes.length, 1, "the recovered narrative must pass the normal single-write path");
+  const persistedNarrative = JSON.parse(writes[0].init.body).p_update.narrative;
+  assert.equal(persistedNarrative.endsWith(hook), true);
+  assert.equal(persistedNarrative.split(hook).length - 1, 1);
+});
