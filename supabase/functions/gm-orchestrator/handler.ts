@@ -1064,6 +1064,7 @@ export function createHandler(deps: Dependencies) {
     const origin = req.headers.get("origin");
     const allowedOrigins = new Set([
       "https://cdn.jsdelivr.net",
+      "null",
       ...(deps.env("GM_CONTEXT_ALLOWED_ORIGINS") ?? "")
         .split(",").map((value) => value.trim()).filter(Boolean),
     ]);
