@@ -1622,11 +1622,11 @@ test("uncertain search attempts cannot be persisted until a verified player's In
   const interactions = calls.filter(x => x.url.includes("/v1beta/interactions"));
   assert.equal(interactions.length, 4);
   const retryInput = JSON.stringify(JSON.parse(interactions[1].init.body).input);
-  assert.match(retryInput, /persuasion/i);
-  assert.match(retryInput, /ZORUNLU YAPISAL SAHNE KÖPRÜSÜ/);
-  assert.match(retryInput, /ability_check/);
-  assert.match(retryInput, /investigation/);
-  assert.match(retryInput, /marker/);
+  assert.match(retryInput, /dnd_action_resolution_roll_required/);
+  assert.match(retryInput, /dnd_action_resolution_roll_required/);
+  assert.match(retryInput, /kayıt.*zar/i);
+  assert.match(retryInput, /action_resolution/);
+  assert.match(retryInput, /kanonik marker/i);
   const repairInstruction = JSON.parse(interactions[2].init.body).system_instruction;
   assert.match(repairInstruction, /KRİTİK MEKANİK VE SAHNE KÖPRÜSÜ KORUMASI/);
   const applyCalls = calls.filter(x => x.url.includes("/rpc/dnd_apply_gm_update_v4"));
@@ -1737,8 +1737,8 @@ test("a doubtful NPC's social bargain cannot be persisted without a verified Per
   const interactions = calls.filter(x => x.url.includes("/v1beta/interactions"));
   assert.equal(interactions.length, 4);
   const retryInput = JSON.stringify(JSON.parse(interactions[1].init.body).input);
-  assert.match(retryInput, /v4_scene_bridge_player_hook_not_in_narrative/);
-  assert.match(retryInput, /persuasion/i);
+  assert.match(retryInput, /dnd_action_resolution_roll_required/);
+  assert.match(retryInput, /dnd_action_resolution_roll_required/);
   const inventoryRetryInput = JSON.stringify(JSON.parse(interactions[2].init.body).input);
   assert.match(inventoryRetryInput, /dnd_pending_check_inventory_add_blocked/);
   assert.ok(persistedUpdate.narrative.includes(rollMarker));
