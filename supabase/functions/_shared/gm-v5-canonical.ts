@@ -283,7 +283,23 @@ export interface OwnerDigestInput {
   };
 }
 
+function assertCanonicalCapabilities(capabilities: string[]): string[] {
+  if (!Array.isArray(capabilities)) throw new TypeError("authorization_context.capabilities must be an array.");
+  let previous: string | undefined;
+  for (const capability of capabilities) {
+    if (typeof capability !== "string" || !capability.length || /[^\x20-\x7e]/.test(capability)) {
+      throw new TypeError("Capabilities must be non-empty printable ASCII strings.");
+    }
+    if (previous !== undefined && previous >= capability) {
+      throw new TypeError("Capabilities must be unique and ASCII-ordinal ascending.");
+    }
+    previous = capability;
+  }
+  return capabilities;
+}
+
 export function ownerDigestSemantic(input: OwnerDigestInput): Record<string, unknown> {
+  const capabilities = assertCanonicalCapabilities(input.authorization_context.capabilities);
   return {
     contract_version: input.contract_version,
     command_id: input.command_id,
@@ -306,7 +322,7 @@ export function ownerDigestSemantic(input: OwnerDigestInput): Record<string, unk
     authorization_context: {
       issuer: input.authorization_context.issuer,
       subject: input.authorization_context.subject,
-      capabilities: [...input.authorization_context.capabilities].sort(),
+      capabilities,
       policy_version: input.authorization_context.policy_version,
       scope_digest: input.authorization_context.scope_digest,
       audience: input.authorization_context.audience,
