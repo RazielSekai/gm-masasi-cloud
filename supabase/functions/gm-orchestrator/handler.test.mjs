@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHandler } from "./handler.ts";
+import { createHandler, validateDndActionResolutionContract } from "./handler.ts";
 import { signRuntimeAttestation } from "../_shared/gm-v5-attestation.ts";
 import {
   NARRATIVE_BRIDGE_AUDIENCE,
@@ -17,6 +17,32 @@ const userJwt = "Bearer aaa.bbb.ccc";
 const geminiKey = "TEST_GEMINI_SECRET";
 const gmKey = "ROOM_GM_SECRET";
 const response = (body, status = 200) => new Response(JSON.stringify(body), { status });
+function noRollResolution(actionSummary) {
+  return [{
+    player_id: userId,
+    action_summary: actionSummary,
+    result_kind: "no_roll",
+    check_mode: "individual",
+    marker: "",
+    rationale: "Bu sıradan hareketin sonucu otomatik ve güvenli; başarısızlığın anlamlı bir sonucu yok.",
+  }];
+}
+
+function abilityCheckResolution({ actionSummary, ability, skill, dc, marker, checkMode = "individual", groupId }) {
+  return [{
+    player_id: userId,
+    action_summary: actionSummary,
+    result_kind: "ability_check",
+    check_mode: checkMode,
+    ...(groupId ? { check_group_id: groupId } : {}),
+    ability,
+    ...(skill ? { skill } : {}),
+    dc,
+    marker,
+    rationale: "Eylemin sonucu belirsiz ve başarısızlığın anlamlı bir sonucu var; seçilen beceri eylemin niteliğine uygun.",
+  }];
+}
+
 
 function fixtureGateway() {
   return {
