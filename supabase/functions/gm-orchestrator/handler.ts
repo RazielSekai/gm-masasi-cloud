@@ -767,7 +767,8 @@ export function createHandler(deps: Dependencies) {
     const receipt = await rpc("dnd_get_gm_update_v4_receipt_status_v1", {
       p_room_code: bridge.room_code,
       p_gm_key: roomContext.gm_key,
-      p_request_id: bridge.request_id,
+      // V4/NE receipts use the stable end-to-end operation id as their key.
+      p_request_id: bridge.operation_id,
     });
     if (!isRecord(receipt) || typeof receipt.found !== "boolean") {
       throw new Error("narrative_bridge_receipt_lookup_invalid");
@@ -795,7 +796,7 @@ export function createHandler(deps: Dependencies) {
           narrative: receipt.narrative,
           mechanical_status: "replayed",
           narrative_status: "applied",
-          request_id: bridge.request_id,
+          request_id: bridge.operation_id,
           turn: receipt.turn ?? null,
           memory_revision: receipt.memory_revision ?? null,
           replayed: true,
@@ -1309,7 +1310,9 @@ export function createHandler(deps: Dependencies) {
                   serviceRoleKey,
                   roomCode: parsed.room_code,
                   gmKey: parsed.gm_key,
-                  requestId: parsed.request_id,
+                  // A V5 narrative operation owns the V4/NE receipt key.
+                  // Ordinary legacy GM turns keep their request_id unchanged.
+                  requestId: parsed.runtimeBridge?.operationId ?? parsed.request_id,
                   uuid,
                   timeoutMs,
                   activeHooks: Array.isArray((initial.privateNarrativeContext as AnyRecord | undefined)?.session?.active_hooks)
