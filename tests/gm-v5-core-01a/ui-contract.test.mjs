@@ -85,6 +85,18 @@ test("UI persists the same operation and idempotency key while the result is pen
   assert.match(overlay, /Aynı karşılaşma işlemini sürdür/);
 });
 
+test("S-02 player UI renders retry-safe GM-marked weapon attack receipts", () => {
+  assert.match(html, /SALDIRI_ISTEGI/);
+  assert.match(html, /s02_roll_gm_weapon_attack_v1/);
+  assert.match(html, /pendingStoryWeaponAttackRequests/);
+  assert.match(html, /renderWeaponAttackRequestCard/);
+  assert.match(html, /data-roll-weapon-attack/);
+  assert.match(html, /rollWeaponAttackRequest/);
+  assert.match(html, /same marker/);
+  assert.match(html, /damage_total/);
+  assert.doesNotMatch(html, /dnd_roll_dice/);
+});
+
 test("UI makes NPC selection and turn-order application scope explicit", () => {
   assert.match(overlay, /GM'nin doğruladığı aktif sahne NPC listesinden karşılaşmaya katılır/);
   assert.match(overlay, /odadaki diğer NPC'ler otomatik eklenmez/);
