@@ -1738,11 +1738,11 @@ test("a doubtful NPC's social bargain cannot be persisted without a verified Per
   assert.equal(interactions.length, 4);
   const retryInput = JSON.stringify(JSON.parse(interactions[1].init.body).input);
   assert.match(retryInput, /dnd_action_resolution_roll_required/);
-  assert.match(retryInput, /dnd_action_resolution_roll_required/);
   const inventoryRetryInput = JSON.stringify(JSON.parse(interactions[2].init.body).input);
   assert.match(inventoryRetryInput, /dnd_pending_check_inventory_add_blocked/);
-  assert.ok(persistedUpdate.narrative.includes(rollMarker));
-  assert.equal(persistedUpdate.inventory_ops.length, 0, "weapon delivery must wait for the persuasion result");
+  assert.match(inventoryRetryInput, /persuasion/i);
+  assert.ok(socialPersisted.narrative.includes(rollMarker));
+  assert.equal(socialPersisted.inventory_ops.length, 0, "weapon delivery must wait for the persuasion result");
 });
 
 
