@@ -125,6 +125,8 @@ BEGIN
      OR v_final_read->'results'->1->>'member_id' <> v_player_two::text
      OR v_final_read->'results'->0->>'initiative_total' <> v_expected_total_one::text
      OR v_final_read->'results'->1->>'initiative_total' <> v_expected_total_two::text
+     OR v_final_read->'results'->0->>'dex_score' <> '14'
+     OR v_final_read->'results'->1->>'dex_score' <> '18'
      OR v_final_read->'missing_member_ids' <> '[]'::jsonb THEN
     RAISE EXCEPTION 'S02_COMPLETE_INITIATIVE_READ_INVALID: %',v_final_read;
   END IF;
