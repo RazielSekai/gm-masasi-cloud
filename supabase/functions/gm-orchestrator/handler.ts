@@ -1732,7 +1732,6 @@ export function createHandler(deps: Dependencies) {
         if (Number.isSafeInteger(usage.total_tokens)) reportedTotalTokens += usage.total_tokens;
 
         const steps = interaction.steps as AnyRecord[];
-        const priorFunctionCallIds = forceV4Submit ? [...seenFunctionCallIds] : [];
         const modelSteps: AnyRecord[] = [];
         for (const step of steps) {
           if (!isRecord(step) || ["user_input", "function_result"].includes(String(step.type))) continue;
@@ -1750,18 +1749,6 @@ export function createHandler(deps: Dependencies) {
         history.push(...modelSteps);
 
         const calls = modelSteps.filter((step) => step.type === "function_call");
-        if (forceV4Submit) {
-          console.warn("[gm-orchestrator] forced V4 submit step deduplication", {
-            request_id: parsed.request_id,
-            prior_function_call_ids: priorFunctionCallIds,
-            returned_function_call_ids: steps
-              .filter((step: AnyRecord) => step?.type === "function_call")
-              .map((step: AnyRecord) => typeof step.id === "string" ? step.id : null),
-            accepted_function_call_ids: calls
-              .map((step: AnyRecord) => typeof step.id === "string" ? step.id : null),
-            model_step_count: modelSteps.length,
-          });
-        }
         if (!calls.length) {
           const text = modelSteps
             .filter((step) => step.type === "model_output" && Array.isArray(step.content))
