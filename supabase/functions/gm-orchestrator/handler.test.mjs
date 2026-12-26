@@ -1,6 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHandler } from "./handler.ts";
+import { signRuntimeAttestation } from "../_shared/gm-v5-attestation.ts";
+import {
+  NARRATIVE_BRIDGE_AUDIENCE,
+  NARRATIVE_BRIDGE_CAPABILITIES,
+  NARRATIVE_BRIDGE_COMMAND_TYPE,
+  NARRATIVE_BRIDGE_POLICY_VERSION,
+  narrativeBridgeRequestDigest,
+  narrativeBridgeScopeDigest,
+} from "../_shared/gm-v5-narrative-bridge.ts";
 
 const userId = "12345678-1234-4234-8234-123456789abc";
 const userJwt = "Bearer aaa.bbb.ccc";
@@ -964,4 +973,164 @@ test("Gemini-created consequential NPC receives its private profile in the same 
   ]);
 
   assert.doesNotMatch(body.text, /primary_drive|Deneme Muhafızı/);
+});
+
+const runtimeServiceRoleKey = "header." + Buffer.from(JSON.stringify({ role: "service_role" })).toString("base64url") + ".signature";
+
+async function makeNarrativeBridgeRequest() {
+  const requestId = "81000000-0000-4000-8000-000000000001";
+  const operationId = "82000000-0000-4000-8000-000000000001";
+  const memberId = "83000000-0000-4000-8000-000000000001";
+  const roomId = "84000000-0000-4000-8000-000000000001";
+  const userMessage = "Raziel tüccarın bakır jetonunu soruyor.";
+  const pair = await crypto.subtle.generateKey(
+    { name: "ECDSA", namedCurve: "P-256" },
+    true,
+    ["sign", "verify"],
+  );
+  const privateJwk = await crypto.subtle.exportKey("jwk", pair.privateKey);
+  const exportedPublic = await crypto.subtle.exportKey("jwk", pair.publicKey);
+  const publicJwk = { ...exportedPublic, key_ops: ["verify"] };
+  const identity = {
+    request_id: requestId,
+    operation_id: operationId,
+    room_code: "TESTROOM",
+    room_id: roomId,
+    user_id: userId,
+    member_id: memberId,
+    user_message: userMessage,
+    npc_ids: ["npc:arven"],
+  };
+  const scopeDigest = await narrativeBridgeScopeDigest(identity);
+  const requestDigest = await narrativeBridgeRequestDigest(identity);
+  const attestation = await signRuntimeAttestation({
+    algorithm: "ES256",
+    keyId: "runtime-key-01",
+    privateJwk,
+    issuer: "gm-v5-runtime",
+    subject: "user:" + userId,
+    audience: NARRATIVE_BRIDGE_AUDIENCE,
+    policyVersion: NARRATIVE_BRIDGE_POLICY_VERSION,
+    capabilities: [...NARRATIVE_BRIDGE_CAPABILITIES],
+    scopeDigest,
+    commandId: requestId,
+    operationId,
+    requestDigest,
+    actorId: "player:" + memberId,
+    commandType: NARRATIVE_BRIDGE_COMMAND_TYPE,
+    ttlSeconds: 60,
+  });
+  return {
+    requestId,
+    operationId,
+    memberId,
+    roomId,
+    publicJwk,
+    body: {
+      protocol: "GM_NARRATIVE_BRIDGE_V1",
+      schema_version: 1,
+      request_id: requestId,
+      operation_id: operationId,
+      room_code: "TESTROOM",
+      user_id: userId,
+      member_id: memberId,
+      user_message: userMessage,
+      npc_ids: ["npc:arven"],
+      attestation,
+    },
+  };
+}
+
+test("V5 signed narrative bridge replays an applied V4/NE receipt before Gateway or Gemini", async () => {
+  const bridge = await makeNarrativeBridgeRequest();
+  const storedNarrative = "Daha önce kaydedilmiş tüccar sahnesi.";
+  const { handler, calls } = setup({
+    env: {
+      SUPABASE_SERVICE_ROLE_KEY: runtimeServiceRoleKey,
+      GM_V5_NARRATIVE_BRIDGE_ENABLED: "true",
+      GM_V4_WRITE_ENABLED: "true",
+    },
+    rpcReplies: {
+      s02_get_runtime_room_context_v1: {
+        status: "ok",
+        room_id: bridge.roomId,
+        room_code: "TESTROOM",
+        user_id: userId,
+        member_id: bridge.memberId,
+        gm_key: "server-only-gm-key-for-test",
+      },
+      gm_v5_get_runtime_verification_key_v1: {
+        status: "active",
+        key_id: "runtime-key-01",
+        algorithm: "ES256",
+        public_jwk: bridge.publicJwk,
+        not_before_ms: null,
+        not_after_ms: null,
+      },
+      dnd_get_gm_update_v4_receipt_status_v1: {
+        found: true,
+        replayable: true,
+        request_id: bridge.requestId,
+        narrative: storedNarrative,
+        mechanical_status: "replayed",
+        narrative_status: "applied",
+        turn: 12,
+        memory_revision: 9,
+      },
+    },
+  });
+  const result = await handler(req({
+    token: "Bearer " + runtimeServiceRoleKey,
+    body: bridge.body,
+  }));
+  const body = await result.json();
+  assert.equal(result.status, 200);
+  assert.equal(body.protocol, "GM_ORCHESTRATOR_V1");
+  assert.equal(body.ok, true);
+  assert.equal(body.text, storedNarrative);
+  assert.equal(body.write_result.mechanical_status, "replayed");
+  assert.equal(body.write_result.narrative_status, "applied");
+  assert.equal(body.write_result.replayed, true);
+  assert.equal(calls.some(call => call.url.includes("/functions/v1/gm-context")), false);
+  assert.equal(calls.some(call => call.url.includes("generativelanguage.googleapis.com")), false);
+  const receiptLookup = calls.find(call => call.url.endsWith("/rpc/dnd_get_gm_update_v4_receipt_status_v1"));
+  assert.ok(receiptLookup);
+  assert.equal(JSON.parse(receiptLookup.init.body).p_request_id, bridge.requestId);
+  assert.equal(JSON.stringify(body).includes("server-only-gm-key-for-test"), false);
+});
+
+test("V5 internal narrative protocol rejects a player bearer token before any RPC", async () => {
+  const bridge = await makeNarrativeBridgeRequest();
+  const { handler, calls } = setup({
+    env: {
+      SUPABASE_SERVICE_ROLE_KEY: runtimeServiceRoleKey,
+      GM_V5_NARRATIVE_BRIDGE_ENABLED: "true",
+      GM_V4_WRITE_ENABLED: "true",
+    },
+  });
+  const result = await handler(req({ body: bridge.body, token: userJwt }));
+  assert.equal(result.status, 403);
+  assert.equal((await result.json()).error, "narrative_bridge_service_role_required");
+  assert.equal(calls.filter(call => call.url.includes("/rpc/")).length, 0);
+});
+
+test("V5 narrative bridge fails closed when the room is not bound to the attested S-02 member", async () => {
+  const bridge = await makeNarrativeBridgeRequest();
+  const { handler, calls } = setup({
+    env: {
+      SUPABASE_SERVICE_ROLE_KEY: runtimeServiceRoleKey,
+      GM_V5_NARRATIVE_BRIDGE_ENABLED: "true",
+      GM_V4_WRITE_ENABLED: "true",
+    },
+    rpcReplies: {
+      s02_get_runtime_room_context_v1: { status: "not_a_room_member" },
+    },
+  });
+  const result = await handler(req({
+    token: "Bearer " + runtimeServiceRoleKey,
+    body: bridge.body,
+  }));
+  assert.equal(result.status, 403);
+  assert.equal((await result.json()).error, "narrative_bridge_room_membership_rejected");
+  assert.equal(calls.some(call => call.url.includes("generativelanguage.googleapis.com")), false);
 });
