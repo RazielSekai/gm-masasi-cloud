@@ -321,7 +321,7 @@ function validateRequest(value: unknown, uuid: () => string): {
   user_message: string;
   npc_ids: string[];
   budget_chars: number;
-  v5_gm_turn: boolean;
+  v5_gm_turn?: boolean;
 } {
   if (!isRecord(value)) throw new Error("json_object_required");
   const allowed = ["protocol", "schema_version", "request_id", "operation_id", "room_code", "gm_key", "user_message", "npc_ids", "budget_chars", "v5_gm_turn"];
