@@ -250,6 +250,19 @@ BEGIN
        AND action_used=true
   ) THEN RAISE EXCEPTION 'V5_ATTACK_ACTION_NOT_CONSUMED'; END IF;
 
+  -- A new GM marker cannot grant a second Attack action before the turn advances.
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room,v_room_row.turn_no-1,NULL,'gm',
+    'Aynı turda ikinci saldırıyı dene. '||v_marker,'party');
+  v_caught:=false;
+  BEGIN
+    PERFORM public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
+  EXCEPTION WHEN OTHERS THEN
+    v_caught:=SQLERRM='S02_ATTACK_ACTION_ALREADY_USED';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught THEN RAISE EXCEPTION 'V5_ATTACK_ACTION_ALLOWED_SECOND_ATTACK_ROLL'; END IF;
+
   -- GM ends the current actor's turn. The next initiative actor receives a
   -- fresh action/bonus/reaction budget; round increments only on wraparound.
   v_next_actor:=v_encounter.initiative_state->'order'->((v_turn_index+1) %
