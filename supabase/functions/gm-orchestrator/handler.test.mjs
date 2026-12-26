@@ -1742,6 +1742,35 @@ test("a doubtful NPC's social bargain cannot be persisted without a verified Per
 });
 
 
+test("server derives a canonical Investigation roll marker from action_resolution when narrative omits it", () => {
+  const resolution = [{
+    player_id: userId, action_summary: "Nero kumaşın dikiş işaretini inceler",
+    result_kind: "ability_check", check_mode: "individual",
+    ability: "int", skill: "investigation", dc: 13, marker: "",
+    rationale: "Gizli işaretin anlamı belirsiz ve yanlış yorumlamanın sonucu var.",
+  }];
+  const normalized = canonicalizeActionResolutionMarkers("Nero kumaşı dikkatle inceler.", resolution);
+  const marker = "[[ZAR_ISTEGI:" + userId + ":int:13:kontrol:investigation]]";
+  assert.equal(normalized.narrative, "Nero kumaşı dikkatle inceler.\n\n" + marker);
+  assert.equal(normalized.action_resolution[0].marker, marker);
+  assert.equal(validateDndActionResolutionContract(normalized.action_resolution, normalized.narrative, {
+    players: [{ id: userId, display_name: "Test Oyuncusu" }],
+  }), null);
+});
+
+test("server derives saving throw, attack and initiative markers from structured action records", () => {
+  const cases = [
+    [{ player_id: userId, result_kind: "saving_throw", ability: "wis", dc: 12, marker: "" }, "[[ZAR_ISTEGI:" + userId + ":wis:12:kurtarma]]"],
+    [{ player_id: userId, result_kind: "initiative", marker: "" }, "[[INISIYATIF_ISTEGI:" + userId + "]]"],
+    [{ player_id: userId, result_kind: "weapon_attack", target_actor_id: "npc:bandit", weapon_instance_id: "rapier-01", advantage: "normal", marker: "" }, "[[SALDIRI_ISTEGI:" + userId + ":npc:bandit:rapier-01:normal]]"],
+  ];
+  for (const [record, marker] of cases) {
+    const normalized = canonicalizeActionResolutionMarkers("Eylem çözümleniyor.", [record]);
+    assert.equal(normalized.action_resolution[0].marker, marker);
+    assert.ok(normalized.narrative.endsWith(marker));
+  }
+});
+
 test("all 18 D&D 5e 2014 skills map to a supported ability-check marker", () => {
   const skills = [
     ["acrobatics", "dex"], ["animal_handling", "wis"], ["arcana", "int"],
