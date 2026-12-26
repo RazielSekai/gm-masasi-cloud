@@ -1512,9 +1512,11 @@ test("uncertain search attempts cannot be persisted until a verified player's In
     inventory_ops: [],
     currency_ops: [],
   };
-  const rollNarrative = scene + "\n\nNero'nun kumaşın izini sürmesi için Intelligence (Investigation) kontrolü gerekiyor. DC 13.\n" +
-    `[[ZAR_ISTEGI:${userId}:int:13:kontrol:investigation]]`;
-  const withRollArgs = { ...noRollArgs, narrative: rollNarrative };
+  const shortRollNarrative = "Nero kumaş parçasını dikkatle inceler; yönü çıkarabilmek için Intelligence (Investigation) kontrolü gerekiyor. DC 13.\n" +
+    \`[[ZAR_ISTEGI:\${userId}:int:13:kontrol:investigation]]\`;
+  const expandedWithoutMarker = "Nero, çalılıkların arasında sıkışıp kalmış kumaş parçasını dikkatle inceler. Yağmur, patika boyunca uzanan eski izlerin çoğunu dağıtmıştır; çamurun üzerinde birbirine karışmış basık otlar ve kırılmış ince dallar görülür. Kumaşın kenarındaki lifler hâlâ nemlidir. Raziel birkaç adım ötede çevreyi gözlerken, ormanın sessizliği yalnızca dallardan damlayan suyla bozulur. Henüz kumaşın kime ait olduğu veya kızın hangi yöne gittiği kesinleşmiş değildir.";
+  const rollMarker = \`[[ZAR_ISTEGI:\${userId}:int:13:kontrol:investigation]]\`;
+  const withRollArgs = { ...noRollArgs, narrative: shortRollNarrative };
   const { handler, calls } = setup({
     env: { GM_V4_WRITE_ENABLED: "true", SUPABASE_SERVICE_ROLE_KEY: "TEST_SERVICE_ROLE" },
     rpcReplies,
@@ -1535,6 +1537,10 @@ test("uncertain search attempts cannot be persisted until a verified player's In
       },
       {
         status: "completed",
+        steps: [{ type: "model_output", content: [{ type: "text", text: expandedWithoutMarker }] }],
+      },
+      {
+        status: "completed",
         steps: [{ type: "model_output", content: [{ type: "text", text: "Zar isteği kaydedildi." }] }],
       },
     ],
@@ -1548,15 +1554,20 @@ test("uncertain search attempts cannot be persisted until a verified player's In
 
   assert.equal(response.status, 200);
   assert.equal(body.ok, true);
-  assert.equal(body.text, rollNarrative);
+  assert.equal(body.text, "Zar isteği kaydedildi.");
   const interactions = calls.filter(x => x.url.includes("/v1beta/interactions"));
-  assert.equal(interactions.length, 3);
+  assert.equal(interactions.length, 4);
   const retryInput = JSON.stringify(JSON.parse(interactions[1].init.body).input);
   assert.match(retryInput, /dnd_action_check_request_missing/);
   assert.match(retryInput, /Intelligence \(Investigation\)/);
+  const repairInput = JSON.stringify(JSON.parse(interactions[2].init.body).input);
+  assert.match(repairInput, /KRİTİK MEKANİK İŞARET KORUMASI/);
   const applyCalls = calls.filter(x => x.url.includes("/rpc/dnd_apply_gm_update_v4"));
   assert.equal(applyCalls.length, 1, "the unrolled search attempt must not be committed");
-  assert.equal(JSON.parse(applyCalls[0].init.body).p_update.narrative, rollNarrative);
+  const persistedNarrative = JSON.parse(applyCalls[0].init.body).p_update.narrative;
+  assert.equal(persistedNarrative.includes(rollMarker), true, "the original roll marker must survive server-side expansion");
+  assert.equal((persistedNarrative.match(/\[\[ZAR_ISTEGI:/g) ?? []).length, 1, "the roll request is persisted exactly once");
+  assert.equal(persistedNarrative.startsWith(expandedWithoutMarker), true);
 });
 
 
