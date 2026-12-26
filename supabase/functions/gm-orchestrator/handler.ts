@@ -1596,12 +1596,16 @@ export function createHandler(deps: Dependencies) {
     rate.count++;
     attempts.set(userId, rate);
 
+    let executionStage = "gm_context";
     try {
+      executionStage = "gm_context";
       const initial = await callGateway(parsed, authHeader, supabaseUrl, apiKey, {
         query: parsed.user_message.slice(0, 1_000),
         targets: ["scene", "npc", "quests", "clues", "decisions", "hooks", "past_events", "combat"],
       });
+      executionStage = "verified_player_roster";
       const playerRoster = await fetchVerifiedPlayerRoster(parsed, authHeader, supabaseUrl, apiKey);
+      executionStage = "inventory_batch";
       const inventoryBatch = v4WriteEnabled
         ? await readGmInventoryDeltaV4({
           fetcher: deps.fetch,
@@ -1691,6 +1695,7 @@ export function createHandler(deps: Dependencies) {
           ? FUNCTION_DECLARATIONS.filter((tool) => tool.name !== "start_v5_encounter")
           : FUNCTION_DECLARATIONS;
         const activeTools = v4WriteEnabled ? [...narrativeTools, narrativeSubmitTool(parsed.user_message)] : narrativeTools;
+        executionStage = "gemini_narrative_turn";
         const interaction = await callInteraction(model, geminiKey, history, {
           tools: activeTools,
           systemInstruction: PLAYER_NARRATOR_SYSTEM_INSTRUCTION,
@@ -1783,6 +1788,7 @@ export function createHandler(deps: Dependencies) {
           if (typeof call.id !== "string" || !call.id) throw new Error("function_call_id_missing");
           let result: { name: string; id?: string; response: AnyRecord; elapsed_ms: number };
           if (call.name === "submit_gm_update_v4") {
+            executionStage = "submit_gm_update_v4_validation";
             const started = now();
             if (!v4WriteEnabled) {
               result = { name: "submit_gm_update_v4", id: call.id, response: { ok: false, error: { code: "v4_write_disabled" } }, elapsed_ms: now() - started };
@@ -1834,6 +1840,7 @@ export function createHandler(deps: Dependencies) {
                     "",
                     "GÖREV: Yalnızca eksik narrative alanını dolduracak nihai Türkçe sahne metnini yaz. Eylem sonuçları, oyuncu hamlesi ve mevcut sahne dışına çıkma."
                   ].join("\n");
+                  executionStage = "narrative_missing_field_recovery";
                   const recoveryInteraction = await callInteraction(model, geminiKey, [{
                     type: "user_input",
                     content: [{ type: "text", text: recoveryPrompt }],
@@ -1965,6 +1972,7 @@ export function createHandler(deps: Dependencies) {
                   "GÖREV:",
                   "Taslağı, yukarıdaki oyuncu hamlelerinin dışına çıkmadan gerçek bir sahne olarak genişlet. 550–900 Türkçe karakter yaz. Yeni olay veya sonuç ekleme. Yalnızca sahnenin atmosferini, gözlemlenebilir hareketleri ve mevcut eylemlerin akışını ayrıntılandır.",
                 ].join("\n");
+                executionStage = "narrative_scene_expansion";
                 const repairInteraction = await callInteraction(model, geminiKey, [{
                   type: "user_input",
                   content: [{ type: "text", text: repairPrompt }],
@@ -2043,6 +2051,7 @@ export function createHandler(deps: Dependencies) {
               };
             } else {
               v4WriteAttempted = true;
+              executionStage = "v4_persistence";
               try {
                 const applied = await applyGmUpdateV4(call.arguments, {
                   fetcher: deps.fetch,
@@ -2173,6 +2182,12 @@ export function createHandler(deps: Dependencies) {
       return fail(502, "tool_loop_limit");
     } catch (error) {
       const code = error instanceof Error ? error.message : "orchestration_failed";
+      console.error("[gm-orchestrator] request failed", {
+        request_id: parsed.request_id,
+        stage: executionStage,
+        code,
+        error_name: error instanceof Error ? error.name : "unknown",
+      });
       return fail(code === "upstream_timeout" ? 504 : 502, code);
     }
   };
