@@ -944,6 +944,7 @@ export function createHandler(deps: Dependencies = {}) {
             user_message: (command.payload?.user_message ?? "").trim(),
             npc_ids: command.payload?.npc_ids ?? [],
             budget_chars: 8_500,
+            v5_gm_turn: true,
           },
         );
         if (isRecord(narrative.write_result) &&
