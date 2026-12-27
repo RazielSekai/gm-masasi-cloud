@@ -1065,6 +1065,54 @@ function validatePendingRolls(submission, pendingRollOutcomes) {
   }
 }
 
+function isPlayerDirectedClosingQuestion(value) {
+  const question = String(value ?? "").trim();
+  if (!question.endsWith("?") || /["“”„«»]/u.test(question)) return false;
+  return /[\\p{L}]+(?:sın|sin|sun|sün)\\?$/iu.test(question) ||
+    /(?:ister misin|ister miydin|yapar mısın|dener misin|seçer misin|arayacak mısın|deneyecek misin)\\?$/iu.test(question);
+}
+
+function normalizePlayerFacingNarrative(value, playerHook) {
+  if (typeof value !== "string") return value;
+  const withoutMechanicalLines = value
+    .replace(/\\r\\n?/gu, "\\n")
+    .split("\\n")
+    .filter((line) => !/^\\s*(?:\\*\\*|__)?\\s*(?:resm[iî]\\s+zar\\s+sonucu|zar\\s+sonucu)\\s*[:：][^\\n]*$/iu.test(line))
+    .filter((line) => !/^\\s*(?:GM\\s+zar\\s+isteği|D20\\s*\\[[^\\]]+\\])[^\\n]*$/iu.test(line))
+    .join("\\n");
+
+  const seenParagraphs = new Set();
+  const paragraphs = withoutMechanicalLines
+    .split(/\\n\\s*\\n+/u)
+    .map((paragraph) => paragraph.trim())
+    .filter((paragraph) => {
+      if (!paragraph) return false;
+      const key = paragraph.normalize("NFKC")
+        .toLocaleLowerCase("tr-TR")
+        .replace(/[^\\p{L}\\p{N}]+/gu, " ")
+        .trim();
+      if (seenParagraphs.has(key)) return false;
+      seenParagraphs.add(key);
+      return true;
+    });
+
+  let narrative = paragraphs.join("\\n\\n").trim();
+  const hook = typeof playerHook === "string" ? playerHook.trim() : "";
+  if (!hook) return narrative;
+
+  // The hook is the only player-facing closing prompt. Remove any model copy
+  // from the body, then append the canonical hook exactly once.
+  narrative = narrative.split(hook).join("").trimEnd();
+  if (hook.endsWith("?") && narrative) {
+    const finalQuestion = narrative.match(/([^.!?\\n]*\\?)\\s*$/u)?.[1]?.trim();
+    if (finalQuestion && isPlayerDirectedClosingQuestion(finalQuestion)) {
+      const questionStart = narrative.lastIndexOf(finalQuestion);
+      narrative = narrative.slice(0, questionStart).trimEnd();
+    }
+  }
+  return narrative ? `${narrative}\\n\\n${hook}` : hook;
+}
+
 export function normalizePendingRollSubmission(args, pendingRollOutcomes = []) {
   if (!isObject(args) || !Array.isArray(pendingRollOutcomes)) return args;
 
@@ -1072,6 +1120,14 @@ export function normalizePendingRollSubmission(args, pendingRollOutcomes = []) {
   // The server's pending-outcome list is authoritative even when it is empty.
   // Never retain receipt IDs proposed by the model when no receipt is pending.
   normalized.resolved_roll_receipt_ids = pendingRollOutcomes.map((outcome) => outcome?.receipt_id);
+  if (isObject(normalized.scene_bridge)) {
+    normalized.narrative = normalizePlayerFacingNarrative(
+      normalized.narrative,
+      normalized.scene_bridge.player_hook,
+    );
+  } else if (typeof normalized.narrative === "string") {
+    normalized.narrative = normalizePlayerFacingNarrative(normalized.narrative, "");
+  }
   if (!Array.isArray(normalized.action_resolution)) return normalized;
 
   const matchedMarkers = new Set();
@@ -1118,37 +1174,22 @@ export function normalizePendingRollSubmission(args, pendingRollOutcomes = []) {
     }
   }
 
-  // Receipt IDs and roll outcomes are server-owned: the read-only pending-outcome
-  // RPC is authoritative for which consumed checks must be acknowledged. Ensure
-  // the player-facing narration and durable scene beat explicitly state the
-  // verified result before that acknowledgment can be committed.
+  // Roll receipts are authoritative, but their numeric result belongs to the
+  // dedicated roll log, never to player-facing story text. The scene bridge
+  // records only the verified outcome word so narrative continuity is retained.
   for (const outcome of pendingRollOutcomes) {
     const result = outcome?.result;
-    if (!isObject(result) || !Number.isInteger(result.total) || !Number.isInteger(result.dc) ||
-        typeof result.success !== "boolean") continue;
+    if (!isObject(result) || typeof result.success !== "boolean") continue;
     const successPattern = /(başarılı|başardı|aştı|geçti|başarıyla)/iu;
     const failurePattern = /(başarısız|başaramadı|aşamadı|bulamadı|başarısızlık|olmadı)/iu;
     const pattern = result.success ? successPattern : failurePattern;
-    const outcomeWord = result.success ? "başarılı" : "başarısız";
-    const sentence = `Resmî zar sonucu: ${result.total}/${result.dc}; kontrol ${outcomeWord}.`;
-
     if (isObject(normalized.scene_bridge) &&
         !pattern.test(String(normalized.scene_bridge.resolved_beat || ""))) {
       const existing = String(normalized.scene_bridge.resolved_beat || "").trim();
-      const suffix = " " + sentence;
-      normalized.scene_bridge.resolved_beat = (existing.slice(0, Math.max(0, 220 - suffix.length)) + suffix).trim();
-    }
-    if (typeof normalized.narrative === "string" && !pattern.test(normalized.narrative) &&
-        isObject(normalized.scene_bridge) &&
-        typeof normalized.scene_bridge.player_hook === "string") {
-      const hook = normalized.scene_bridge.player_hook;
-      const trimmed = normalized.narrative.trimEnd();
-      if (hook && trimmed.endsWith(hook)) {
-        const prefix = trimmed.slice(0, -hook.length).trimEnd();
-        const available = Math.max(0, 6000 - sentence.length - hook.length - 4);
-        const safePrefix = prefix.slice(0, available);
-        normalized.narrative = `${safePrefix}${safePrefix ? "\n\n" : ""}${sentence}\n\n${hook}`;
-      }
+      const outcomeSentence = result.success ? "Kontrol başarılı." : "Kontrol başarısız.";
+      normalized.scene_bridge.resolved_beat = `${existing ? existing + " " : ""}${outcomeSentence}`
+        .slice(0, 220)
+        .trim();
     }
   }
 
