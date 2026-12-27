@@ -2349,3 +2349,19 @@ test("a different DC is not rewritten as the already consumed S-02 check", () =>
   assert.deepEqual(normalized.scene_bridge.pending_markers, [marker]);
   assert.deepEqual(normalized.resolved_roll_receipt_ids, [receiptId]);
 });
+
+test("an empty authoritative pending-roll list clears stale model-proposed receipt acknowledgements", () => {
+  const staleReceiptId = "30000000-0000-4000-8000-000000000031";
+  const submission = {
+    narrative: "Raziel karaltıyı yakından inceler.",
+    action_resolution: noRollResolution("Karaltıyı yakından inceler."),
+    resolved_roll_receipt_ids: [staleReceiptId],
+    scene_bridge: { pending_markers: [], transition: "await_player" },
+  };
+
+  const normalized = normalizePendingRollSubmission(submission, []);
+
+  assert.deepEqual(normalized.resolved_roll_receipt_ids, []);
+  assert.deepEqual(submission.resolved_roll_receipt_ids, [staleReceiptId]);
+});
+
