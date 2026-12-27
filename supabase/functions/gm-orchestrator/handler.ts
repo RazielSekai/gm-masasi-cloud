@@ -2368,6 +2368,12 @@ export function createHandler(deps: Dependencies) {
                 result = { name: "submit_gm_update_v4", id: call.id, response: { ok: applied.ok === true, result: applied }, elapsed_ms: now() - started };
               } catch (error) {
                 const code = error instanceof Error ? error.message : "v4_write_failed";
+                console.error("[gm-orchestrator] V4 durable write failed", {
+                  request_id: parsed.request_id,
+                  operation_id: parsed.runtimeBridge?.operationId ?? parsed.operation_id ?? null,
+                  stage: executionStage,
+                  code,
+                });
                 v4WriteSummary = { ok: false, code, ...(isRecord((error as AnyRecord)?.audit) ? { audit: (error as AnyRecord).audit } : {}) };
                 result = { name: "submit_gm_update_v4", id: call.id, response: { ok: false, error: { code } }, elapsed_ms: now() - started };
               }
