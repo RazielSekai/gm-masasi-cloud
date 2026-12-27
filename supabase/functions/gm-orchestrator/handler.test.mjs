@@ -2247,7 +2247,7 @@ test("latest S-02 receipt is injected as structured GM context for the narrator"
   assert.equal(result.status, 200);
   const interactions = calls.filter((call) => call.url.includes("/v1beta/interactions"));
   assert.equal(interactions.length, 1);
-  const firstPrompt = JSON.stringify(JSON.parse(interactions[0].init.body).input);
+  const firstPrompt = JSON.parse(interactions[0].init.body).input[0].content[0].text;
   assert.match(firstPrompt, /ÖNCEKİ S-02 ZAR SONUÇLARI/);
   assert.match(firstPrompt, new RegExp(receiptId));
   assert.match(firstPrompt, /"ability":"wis"/);
