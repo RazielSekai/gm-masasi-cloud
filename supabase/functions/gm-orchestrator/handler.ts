@@ -629,6 +629,37 @@ const DND_2014_SKILL_ABILITY: Record<string, string> = {
   stealth: "dex", survival: "wis",
 };
 
+const DND_2014_ABILITY_ALIASES: Record<string, string> = {
+  str: "str", strength: "str", kuvvet: "str",
+  dex: "dex", dexterity: "dex", ceviklik: "dex",
+  con: "con", constitution: "con", dayaniklilik: "con",
+  int: "int", intelligence: "int", zeka: "int",
+  wis: "wis", wisdom: "wis", bilgelik: "wis",
+  cha: "cha", charisma: "cha", karizma: "cha",
+};
+
+function normalizeDndAbility(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  // Support model variants such as "CHA", "Charisma" and Turkish ability labels.
+  // Fold Turkish dotless ı and circumflex a so uppercase and lowercase labels match.
+  const key = value.trim().normalize("NFKC").toLocaleLowerCase("tr-TR")
+    .replace(/ı/gu, "i")
+    .replace(/â/gu, "a")
+    .replace(/ç/gu, "c")
+    .replace(/ğ/gu, "g")
+    .replace(/ö/gu, "o")
+    .replace(/ş/gu, "s")
+    .replace(/ü/gu, "u")
+    .replace(/[\s_-]+/gu, " ");
+  return DND_2014_ABILITY_ALIASES[key] ?? null;
+}
+
+function normalizeDndSkill(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const key = value.trim().normalize("NFKC").toLowerCase().replace(/[\s-]+/gu, "_");
+  return Object.prototype.hasOwnProperty.call(DND_2014_SKILL_ABILITY, key) ? key : null;
+}
+
 function markerIsStandaloneExactlyOnce(narrative: string, marker: string): boolean {
   return narrative.split(/\r?\n/u).filter((line) => line.trim() === marker).length === 1 &&
     narrative.split(marker).length - 1 === 1;
@@ -886,13 +917,42 @@ export function normalizeNullableNoRollFields(value: unknown): unknown[] {
     "ability", "skill", "dc", "target_actor_id", "weapon_instance_id",
   ] as const;
   return value.map((entry) => {
-    if (!isRecord(entry) || entry.result_kind !== "no_roll") return entry;
+    if (!isRecord(entry)) return entry;
     const normalized: AnyRecord = { ...entry };
-    // Gemini structured output may encode an omitted optional property as null.
-    // For no_roll, null has the same meaning as omitted; non-null declarations
-    // remain untouched and are still rejected by the strict contract validator.
-    for (const field of forbiddenOptionalFields) {
-      if (normalized[field] === null) delete normalized[field];
+
+    if (normalized.result_kind === "no_roll") {
+      // Gemini structured output may encode omitted optional fields as null.
+      // For no_roll, null has the same meaning as omitted; non-null declarations
+      // remain untouched and are still rejected by the strict contract validator.
+      for (const field of forbiddenOptionalFields) {
+        if (normalized[field] === null) delete normalized[field];
+      }
+      return normalized;
+    }
+
+    if (normalized.result_kind === "ability_check" || normalized.result_kind === "saving_throw") {
+      const canonicalAbility = normalizeDndAbility(normalized.ability);
+      if (canonicalAbility) {
+        normalized.ability = canonicalAbility;
+      } else if (
+        normalized.result_kind === "ability_check" &&
+        (normalized.ability === undefined || normalized.ability === null ||
+          (typeof normalized.ability === "string" && !normalized.ability.trim()))
+      ) {
+        // A missing ability may be inferred only from a recognized 2014 skill.
+        // Unknown non-empty ability values and valid-but-conflicting abilities
+        // are deliberately left untouched for the strict validator to reject.
+        const canonicalSkill = normalizeDndSkill(normalized.skill);
+        if (canonicalSkill) {
+          normalized.skill = canonicalSkill;
+          normalized.ability = DND_2014_SKILL_ABILITY[canonicalSkill];
+        }
+      }
+
+      // Normalize case/spacing only for a recognized skill code; invalid skills
+      // remain unchanged and fail the canonical skill validator.
+      const canonicalSkill = normalizeDndSkill(normalized.skill);
+      if (canonicalSkill) normalized.skill = canonicalSkill;
     }
     return normalized;
   });
@@ -2281,6 +2341,19 @@ export function createHandler(deps: Dependencies) {
                           typeof row.dc === "number" ? row.dc : row.dc == null ? null : "other",
                         dc_is_integer: Number.isInteger(row.dc),
                         dc_in_range: Number.isInteger(row.dc) && row.dc >= 1 && row.dc <= 30,
+                      }))
+                    : []),
+                  ability_diagnostics: (Array.isArray(call.arguments?.action_resolution)
+                    ? call.arguments.action_resolution.filter((row: unknown) => isRecord(row) &&
+                      ["ability_check", "saving_throw"].includes(row.result_kind)).map((row: AnyRecord) => ({
+                        result_kind: row.result_kind,
+                        ability_type: typeof row.ability,
+                        ability_alias_recognized: normalizeDndAbility(row.ability) !== null,
+                        ability_missing: row.ability === undefined || row.ability === null ||
+                          (typeof row.ability === "string" && !row.ability.trim()),
+                        skill_alias_recognized: normalizeDndSkill(row.skill) !== null,
+                        skill_can_supply_ability: row.result_kind === "ability_check" &&
+                          normalizeDndSkill(row.skill) !== null,
                       }))
                     : []),
                   rationale_diagnostics: (Array.isArray(call.arguments?.action_resolution)
