@@ -1795,7 +1795,7 @@ test("uncertain search and NPC influence attempts cannot be persisted as no-roll
       actionSummary: "Raziel ışık hüzmesini yakından inceler.",
       ability: "int", skill: "investigation", dc: 15, marker: simpleObservationMarker,
     }),
-    "Raziel ışık hüzmesini inceler.\\n" + simpleObservationMarker,
+    "Raziel ışık hüzmesini inceler.\n" + simpleObservationMarker,
     roster,
     "Işığı incelemek istiyorum.",
   );
@@ -1806,7 +1806,7 @@ test("uncertain search and NPC influence attempts cannot be persisted as no-roll
       actionSummary: "Nero karmaşık bir ipucunu çözmeye çalışır.",
       ability: "int", skill: "investigation", dc: 15, marker: simpleObservationMarker,
     }),
-    "Nero ipucunu çözmeye çalışır.\\n" + simpleObservationMarker,
+    "Nero ipucunu çözmeye çalışır.\n" + simpleObservationMarker,
     roster,
     "Nero karmaşık ipucunu çözmeye çalışıyor.",
   );
@@ -1824,7 +1824,7 @@ test("uncertain search and NPC influence attempts cannot be persisted as no-roll
     rationale: "Engel: tuzaklı mekanizmanın çok katmanlı kilit düzeni; Başarısızlık bedeli: alarm çalar ve nöbetçiler gelir.",
   }];
   assert.equal(validateDndActionResolutionContract(
-    justifiedDc15, "Nero mekanizmayı çözer.\\n" + simpleObservationMarker, roster,
+    justifiedDc15, "Nero mekanizmayı çözer.\n" + simpleObservationMarker, roster,
   ), null, "DC 15 requires a named obstacle and meaningful failure cost");
 
 
