@@ -1977,7 +1977,7 @@ test("server replaces a mismatched roll marker and synchronizes the scene bridge
     resolved_hooks: [],
   };
   const normalized = canonicalizeActionResolutionMarkers(
-    "Nero kumaşın dikiş işaretini dikkatle inceler.\n\n" + wrongMarker + "\n\n" + hook,
+    "Nero kumaşın dikiş işaretini dikkatle inceler.\\n\\n" + wrongMarker + "\\n\\n" + hook,
     resolution,
     bridge,
   );
@@ -2201,7 +2201,7 @@ test("Gemini narrative-only completion gets one forced V4 submit retry before th
     dnd_record_narrative_audit_event_v1: "50000000-0000-4000-8000-000000000011",
   };
   const hook = "Hancı tezgâhın ardından Nero'ya kısa bir bakış atar; Nero isterse konuşmayı başlatabilir.";
-  const narrative = "Külkapanı Hanı'nda akşamın sakin uğultusu sürer. Ocaktaki közler çıtırdarken birkaç masadan alçak sesli konuşmalar yükselir. Nero sessizce oturur; hanın müşterileri kendi sohbetlerine dalmış, hancı da tezgâhın arkasında günlük işlerini sürdürmektedir. Ortamda olağan dışı bir hareket yaşanmaz.\n\n" + hook;
+  const narrative = "Külkapanı Hanı'nda akşamın sakin uğultusu sürer. Ocaktaki közler çıtırdarken birkaç masadan alçak sesli konuşmalar yükselir. Nero sessizce oturur; hanın müşterileri kendi sohbetlerine dalmış, hancı da tezgâhın arkasında günlük işlerini sürdürmektedir. Ortamda olağan dışı bir hareket yaşanmaz.\\n\\n" + hook;
   const submission = withSceneBridge({
     narrative,
     action_resolution: noRollResolution("Nero handa sessizce oturur ve çevreyi gözlemler."),
@@ -2431,7 +2431,7 @@ test("a pending S-02 check receipt suppresses a duplicate marker and becomes the
     },
   }];
   const submission = {
-    narrative: "Sis yeniden çöker. " + marker + "\n\nRaziel yoluna devam eder.",
+    narrative: "Sis yeniden çöker. " + marker + "\\n\\nRaziel yoluna devam eder.",
     memory_patch: { set: {}, upsert: {}, remove: {} },
     action_resolution: [{
       player_id: userId,
