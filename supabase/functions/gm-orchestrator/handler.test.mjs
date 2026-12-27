@@ -1804,21 +1804,21 @@ test("uncertain search attempts cannot be persisted until a verified player's In
   assert.equal((searchPersisted.narrative.match(/\[\[ZAR_ISTEGI:/g) ?? []).length, 1, "the verified Investigation marker must be persisted exactly once");
   assert.ok(body.text.trimEnd().endsWith(searchHook), "the concrete player-facing scene bridge must close the recovered narrative");
   const interactions = calls.filter(x => x.url.includes("/v1beta/interactions"));
-  assert.equal(interactions.length, 4);
+  assert.equal(interactions.length, 3, "a complete roll request should not trigger a 500-character expansion pass");
   const retryInput = JSON.stringify(JSON.parse(interactions[1].init.body).input);
   assert.match(retryInput, /dnd_action_resolution_roll_required/);
   assert.match(retryInput, /dnd_action_resolution_roll_required/);
   assert.match(retryInput, /kayıt.*zar/i);
   assert.match(retryInput, /action_resolution/);
   assert.match(retryInput, /rationale içinde somut engeli ve başarısızlık sonucunu/i);
-  const repairInstruction = JSON.parse(interactions[2].init.body).system_instruction;
-  assert.match(repairInstruction, /KRİTİK MEKANİK VE SAHNE KÖPRÜSÜ KORUMASI/);
+  const finalNarratorInstruction = JSON.parse(interactions[2].init.body).system_instruction;
+  assert.match(finalNarratorInstruction, /OYUN İÇİ SAHNE ANLATICISI/);
   const applyCalls = calls.filter(x => x.url.includes("/rpc/dnd_apply_gm_update_v4"));
   assert.equal(applyCalls.length, 1, "the unrolled search attempt must not be committed");
   const persistedNarrative = JSON.parse(applyCalls[0].init.body).p_update.narrative;
   assert.equal(persistedNarrative.includes(rollMarker), true, "the original roll marker must survive server-side expansion");
   assert.equal((persistedNarrative.match(/\[\[ZAR_ISTEGI:/g) ?? []).length, 1, "the roll request is persisted exactly once");
-  assert.equal(persistedNarrative.startsWith(expandedWithoutMarker), true);
+  assert.equal(persistedNarrative.startsWith("Nero kumaş parçasını dikkatle inceler; yönü çıkarabilmek için Intelligence (Investigation) kontrolü gerekiyor."), true);
 });
 
 
