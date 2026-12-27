@@ -23,6 +23,7 @@ psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261223015004_s02_player_visi
 psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261225090000_s02_multi_player_gm_roll_requests_v1.sql
 psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261225091500_s02_roll_request_log_format_fix_v1.sql
 psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226233216_s02_character_approval_runtime_state_v1.sql
+psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261227054759_s02_roll_request_format_placeholders_v2.sql
 
 # S-02's permission-tightening migration revokes unlisted legacy RPC grants.
 # Reinstall the explicit V4 room-scoped Runtime roster RPC after it.
