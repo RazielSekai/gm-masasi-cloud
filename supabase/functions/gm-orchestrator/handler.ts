@@ -118,7 +118,7 @@ const DND_PLAY_LOOP_INSTRUCTION = `D&D 5E 2014 — EYLEM ÇÖZÜMLEME VE SAHNE K
 Her oyuncu hamlesini önce şu dört sınıftan biri olarak çözümle: (1) sonucu kesin/önemsiz, zar gerektirmeyen eylem; (2) sonucu belirsiz VE başarısızlığın anlamlı sonucu olan yetenek/beceri kontrolü; (3) kurtarma, saldırı veya inisiyatif gibi başka bir mekanik zar; (4) henüz çözülemeyen veya ek bilgi isteyen eylem. Bu kararı anlatı yazma isteğinin önüne koy. Belirsizlik tek başına yeterli değildir; başarısızlık oyuncuya anlamlı bir bedel, gecikme, tehlike veya farklı sonuç doğurmuyorsa zar isteme. Güzel yazılmış bir oyuncu konuşması, tek başına başarı kanıtı değildir.
 
 HER OYUNCU EYLEMİNİ action_resolution İLE KAYDA GEÇİR:
-submit_gm_update_v4 içinde zorunlu action_resolution dizisine mevcut turdaki her oyuncu eylemi için ayrı kayıt koy. Kayıtta player_id, action_summary, result_kind, check_mode, marker ve rationale bulunmalı.
+submit_gm_update_v4 içinde zorunlu action_resolution dizisine mevcut turdaki her oyuncu eylemi için ayrı kayıt koy. Kayıtta player_id, action_summary, result_kind, check_mode, marker ve rationale bulunmalı. rationale her satırda zorunlu, düz metin ve 1–240 karakter olmalı; boş bırakma, nesne/dizi gönderme veya 240 karakteri aşma. no_roll için neden zar gerekmediğini; kontrol/kurtarma için somut engeli ve başarısızlığın anlamlı bedelini tek kısa cümlede açıkla.
 - Sonucu otomatik ve güvenli olan sıradan eylem: result_kind=no_roll, marker boş metin; neden zar gerekmediğini rationale içinde belirt. Yürümek, oturmak, hana girmek, güvenli yerde dinlenmek, görünen nesneye bakmak/dokunmak ve olağan konuşma varsayılan olarak no_roll'dur; yalnızca saklı bir bilgi, gerçek direnç veya anlamlı risk eylemi ayrıca zorlaştırıyorsa kontrol düşün.
 - Belirsiz ve başarısızlığın anlamlı bedeli olan deneme: result_kind=ability_check; doğru ability, gerekirse skill ve kanıta dayalı dc yaz. marker alanını boş bırakabilirsin; sunucu kanonik işareti player_id/ability/dc/skill alanlarından oluşturup narrative sonuna ekler.
 - Etki bir kurtarma atışı gerektiriyorsa result_kind=saving_throw; altı yetenekten doğru olanı, DC'yi ve kurtarma marker'ını yaz. Kurtarmayı beceri kontrolü gibi sınıflandırma.
@@ -845,6 +845,39 @@ function normalizeDcNumber(value: unknown): number | null {
   return Number(text);
 }
 
+function normalizeActionResolutionRationale(row: AnyRecord): string {
+  const supplied = typeof row.rationale === "string" ? row.rationale.trim() : "";
+  if (supplied && Array.from(supplied).length <= 240) return supplied;
+
+  const action = typeof row.action_summary === "string"
+    ? row.action_summary.trim().replace(/\\s+/gu, " ").slice(0, 150)
+    : "Eylem";
+  let fallback: string;
+  switch (row.result_kind) {
+    case "no_roll":
+      fallback = `Eylem: ${action}. Rutin/güvenli; anlamlı belirsizlik veya başarısızlık bedeli yok, zar gerekmez.`;
+      break;
+    case "ability_check": {
+      const check = typeof row.skill === "string" ? row.skill : String(row.ability ?? "yetenek");
+      fallback = `Eylem: ${action}. ${check} kontrolü, bu denemenin belirsiz sonucunu ve sahnedeki somut engeli ölçer.`;
+      break;
+    }
+    case "saving_throw":
+      fallback = `Eylem: ${action}. Karakterin maruz kaldığı etkiye karşı ${String(row.ability ?? "yetenek")} kurtarışı gerekir.`;
+      break;
+    case "weapon_attack":
+      fallback = `Eylem: ${action}. Doğrudan saldırı; doğrulanmış hedef ve kuşanılmış silahla çözülür.`;
+      break;
+    case "initiative":
+      fallback = `Eylem: ${action}. Çatışma başladığı için savaş sırası belirlenmelidir.`;
+      break;
+    default:
+      fallback = `Eylem: ${action}. Gerekçe alanı eksik olduğu için eylem özetiyle güvenli biçimde tamamlandı.`;
+      break;
+  }
+  return Array.from(fallback).slice(0, 240).join("");
+}
+
 export function canonicalizeActionResolutionMarkers(
   narrative: unknown,
   actionResolution: unknown,
@@ -855,6 +888,7 @@ export function canonicalizeActionResolutionMarkers(
   const rows = actionResolution.map((entry) => {
     if (!isRecord(entry)) return entry;
     const row: AnyRecord = { ...entry };
+    row.rationale = normalizeActionResolutionRationale(row);
     const playerId = typeof row.player_id === "string" ? row.player_id.toLowerCase() : "";
     if (row.result_kind === "ability_check" || row.result_kind === "saving_throw") {
       const normalizedDc = normalizeDcNumber(row.dc);
@@ -2130,19 +2164,25 @@ export function createHandler(deps: Dependencies) {
                   });
                 }
               }
-              if (submission &&
-                  typeof submission.narrative === "string" &&
-                  Array.isArray(submission.action_resolution) &&
-                  submission.action_resolution.some((entry: unknown) => isRecord(entry) && entry.result_kind !== "no_roll")) {
-                const normalized = canonicalizeActionResolutionMarkers(submission.narrative, submission.action_resolution, submission.scene_bridge);
-                if (normalized) {
-                  submission.narrative = normalized.narrative;
-                  submission.action_resolution = normalized.action_resolution;
-                  if (normalized.scene_bridge) submission.scene_bridge = normalized.scene_bridge;
-                  console.info("[gm-orchestrator] canonicalized roll markers from structured action records", {
-                    request_id: parsed.request_id,
-                    marker_count: normalized.action_resolution.filter(row => row.marker).length,
-                  });
+              if (submission && Array.isArray(submission.action_resolution)) {
+                // Rationale normalization applies to every action, including all-no-roll turns.
+                submission.action_resolution = submission.action_resolution.map((entry: unknown) =>
+                  isRecord(entry) ? { ...entry, rationale: normalizeActionResolutionRationale(entry) } : entry
+                );
+                // Marker canonicalization is only needed when the turn contains a roll,
+                // attack or initiative. Keep an all-no-roll narrative byte-for-byte stable.
+                if (typeof submission.narrative === "string" &&
+                    submission.action_resolution.some((entry: unknown) => isRecord(entry) && entry.result_kind !== "no_roll")) {
+                  const normalized = canonicalizeActionResolutionMarkers(submission.narrative, submission.action_resolution, submission.scene_bridge);
+                  if (normalized) {
+                    submission.narrative = normalized.narrative;
+                    submission.action_resolution = normalized.action_resolution;
+                    if (normalized.scene_bridge) submission.scene_bridge = normalized.scene_bridge;
+                    console.info("[gm-orchestrator] canonicalized roll markers from structured action records", {
+                      request_id: parsed.request_id,
+                      marker_count: normalized.action_resolution.filter(row => row.marker).length,
+                    });
+                  }
                 }
               }
               return Boolean(validateDndActionResolutionContract(
@@ -2170,6 +2210,13 @@ export function createHandler(deps: Dependencies) {
                           typeof row.dc === "number" ? row.dc : row.dc == null ? null : "other",
                         dc_is_integer: Number.isInteger(row.dc),
                         dc_in_range: Number.isInteger(row.dc) && row.dc >= 1 && row.dc <= 30,
+                      }))
+                    : []),
+                  rationale_diagnostics: (Array.isArray(call.arguments?.action_resolution)
+                    ? call.arguments.action_resolution.filter((row: unknown) => isRecord(row)).map((row: AnyRecord) => ({
+                        result_kind: row.result_kind ?? null,
+                        rationale_type: typeof row.rationale,
+                        rationale_length: typeof row.rationale === "string" ? Array.from(row.rationale).length : null,
                       }))
                     : []),
                 });
