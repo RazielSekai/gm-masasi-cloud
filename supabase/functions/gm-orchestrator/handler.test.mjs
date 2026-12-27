@@ -2592,7 +2592,7 @@ test("normalizes story output to one player hook, removes official roll lines, a
       "Resmî zar sonucu: 6/10; kontrol başarısız.",
       "Sisin içinde başka bir yöntem mi denersin?",
       hook,
-    ].join("\\n\\n"),
+    ].join("\n\n"),
     action_resolution: [],
     scene_bridge: { player_hook: hook },
   };
@@ -2600,8 +2600,8 @@ test("normalizes story output to one player hook, removes official roll lines, a
   const normalized = normalizePendingRollSubmission(submission, []);
   assert.equal(normalized.narrative.split(hook).length - 1, 1);
   assert.equal(normalized.narrative.split(repeated).length - 1, 1);
-  assert.doesNotMatch(normalized.narrative, /Resm[iî] zar sonucu|6\\/10/iu);
-  assert.doesNotMatch(normalized.narrative, /başka bir yöntem mi denersin\\?/iu);
+  assert.doesNotMatch(normalized.narrative, /Resm[iî] zar sonucu|6\/10/iu);
+  assert.doesNotMatch(normalized.narrative, /başka bir yöntem mi denersin\?/iu);
   assert.equal(normalized.narrative.trimEnd().endsWith(hook), true);
 });
 
