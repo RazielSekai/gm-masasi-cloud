@@ -1,5 +1,5 @@
--- Regression acceptance for S-02: routine play-state writes preserve approval,
--- while real character-build and equipped-inventory changes still invalidate it.
+-- Regression acceptance for S-02: routine play-state writes preserve approval;
+-- build/equipment changes mark the last approved snapshot stale without deleting it.
 BEGIN;
 
 DO $approval_state$
@@ -163,8 +163,8 @@ BEGIN
     FROM gm_s02.bindings
    WHERE room_id = v_room_id AND member_id = v_player_one;
 
-  IF v_revision <> 5 OR v_approved_revision IS NOT NULL OR v_approved THEN
-    RAISE EXCEPTION 'S02_MECHANICAL_ABILITY_EDIT_DID_NOT_INVALIDATE_APPROVAL';
+  IF v_revision <> 5 OR v_approved_revision <> 4 OR NOT v_approved THEN
+    RAISE EXCEPTION 'S02_MECHANICAL_ABILITY_EDIT_DID_NOT_MARK_SNAPSHOT_STALE';
   END IF;
 
   SELECT revoked_at INTO v_revoked_at
@@ -203,8 +203,8 @@ BEGIN
     FROM gm_s02.bindings
    WHERE room_id = v_room_id AND member_id = v_player_one;
 
-  IF v_revision <> 6 OR v_approved_revision IS NOT NULL OR v_approved THEN
-    RAISE EXCEPTION 'S02_EQUIPMENT_CHANGE_DID_NOT_INVALIDATE_APPROVAL';
+  IF v_revision <> 6 OR v_approved_revision <> 5 OR NOT v_approved THEN
+    RAISE EXCEPTION 'S02_EQUIPMENT_CHANGE_DID_NOT_MARK_SNAPSHOT_STALE';
   END IF;
 
   -- Level and ability progression are still approval-sensitive.
@@ -217,11 +217,11 @@ BEGIN
     FROM gm_s02.bindings
    WHERE room_id = v_room_id AND member_id = v_player_two;
 
-  IF v_revision <> 5 OR v_approved_revision IS NOT NULL OR v_approved THEN
-    RAISE EXCEPTION 'S02_LEVEL_CHANGE_DID_NOT_INVALIDATE_APPROVAL';
+  IF v_revision <> 5 OR v_approved_revision <> 4 OR NOT v_approved THEN
+    RAISE EXCEPTION 'S02_LEVEL_CHANGE_DID_NOT_MARK_SNAPSHOT_STALE';
   END IF;
 
-  RAISE NOTICE 'PASS: normal HP/XP/condition/story/resource writes preserve approvals; currency/display-inventory changes are signature-neutral; ability, level and equipment changes still invalidate and revoke permits.';
+  RAISE NOTICE 'PASS: routine game state preserves approvals; ability, level and equipment changes retain a stale snapshot, advance the revision and revoke permits.';
 END;
 $approval_state$;
 
