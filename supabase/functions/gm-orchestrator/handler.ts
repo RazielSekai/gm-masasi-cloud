@@ -1325,6 +1325,54 @@ export function createHandler(deps: Dependencies) {
     return { room_id: roomId, players };
   }
 
+  async function fetchPendingRollOutcomes(
+    request: ReturnType<typeof validateRequest>,
+    expectedRoomId: string,
+    authHeader: string,
+    supabaseUrl: string,
+    apiKey: string,
+  ): Promise<{ room_id: string; turn_no: number; outcomes: AnyRecord[] }> {
+    const response = await fetchJson(deps.fetch,
+      supabaseUrl.replace(/\/$/, "") + "/rest/v1/rpc/dnd_get_gm_pending_roll_outcomes_v1",
+      {
+        method: "POST",
+        headers: { authorization: authHeader, apikey: apiKey, "content-type": "application/json" },
+        body: JSON.stringify({ p_room_code: request.room_code, p_gm_key: request.gm_key, p_limit: 8 }),
+      },
+      timeoutMs,
+      48 * 1024,
+    );
+    if (response.status !== 200 || !isRecord(response.data) ||
+        response.data.room_id !== expectedRoomId ||
+        !Number.isInteger(response.data.turn_no) ||
+        !Array.isArray(response.data.outcomes) || response.data.outcomes.length > 8) {
+      throw new Error("pending_roll_outcomes_invalid");
+    }
+    const seen = new Set<string>();
+    const outcomes = response.data.outcomes.map((raw: unknown) => {
+      if (!isRecord(raw) || typeof raw.receipt_id !== "string" || !UUID_RE.test(raw.receipt_id) ||
+          typeof raw.player_id !== "string" || !UUID_RE.test(raw.player_id) ||
+          !Number.isInteger(raw.turn_no) || !isRecord(raw.result) ||
+          !Number.isInteger(raw.result.dc) || !Number.isInteger(raw.result.total) ||
+          typeof raw.result.ability !== "string" || typeof raw.result.success !== "boolean" ||
+          seen.has(raw.receipt_id)) {
+        throw new Error("pending_roll_outcomes_record_invalid");
+      }
+      seen.add(raw.receipt_id);
+      return {
+        receipt_id: raw.receipt_id,
+        player_id: raw.player_id,
+        turn_no: raw.turn_no,
+        request_kind: typeof raw.request_kind === "string" ? raw.request_kind : "check",
+        gm_message_id: Number.isSafeInteger(raw.gm_message_id) ? raw.gm_message_id : null,
+        marker_index: Number.isSafeInteger(raw.marker_index) ? raw.marker_index : 0,
+        result: raw.result,
+        gm_prompt: typeof raw.gm_prompt === "string" ? raw.gm_prompt.slice(0, 4_000) : "",
+      };
+    });
+    return { room_id: expectedRoomId, turn_no: response.data.turn_no, outcomes };
+  }
+
   async function callGateway(
     request: OrchestratorRequest,
     authHeader: string,
@@ -1717,6 +1765,9 @@ export function createHandler(deps: Dependencies) {
       });
       executionStage = "verified_player_roster";
       const playerRoster = await fetchVerifiedPlayerRoster(parsed, authHeader, supabaseUrl, apiKey);
+      executionStage = "pending_roll_outcomes";
+      const pendingRollState = await fetchPendingRollOutcomes(parsed, playerRoster.room_id, authHeader, supabaseUrl, apiKey);
+      const pendingRollOutcomes = pendingRollState.outcomes;
       executionStage = "inventory_batch";
       const inventoryBatch = v4WriteEnabled
         ? await readGmInventoryDeltaV4({
@@ -1754,6 +1805,9 @@ export function createHandler(deps: Dependencies) {
         JSON.stringify(initial.bundle),
         "DOĞRULANMIŞ OYUNCU LİSTESİ (ZAR VE ENVANTER İŞLEMLERİNDE YALNIZCA BU UUID'LERİ AYNEN KULLAN):",
         JSON.stringify(playerRoster),
+        "ÖNCEKİ S-02 ZAR SONUÇLARI — SUNUCU MAKBUZLARI (oyun mekaniği açısından yetkili ve yapılandırılmış kayıttır):",
+        JSON.stringify(pendingRollOutcomes),
+        "Bu listede sonuç varsa her makbuzu bu turda mutlaka çözümle: toplamı/DC ile başarı veya başarısızlığı açıkça belirt; başarısızlıkta aynı engeli tekrar aynı kontrolle sordurma, sahnede somut bir sonuç/bedel/alternatif yol üret ve oyuncunun yeni hamlesini uygula. Makbuzları görmezden gelme, sonucu yeniden zar isteğine çevirme. submit_gm_update_v4 içindeki resolved_roll_receipt_ids alanına listedeki receipt_id değerlerinin TAMAMINI ve yalnızca bunları koy. Sonuç çözülmeden aynı oyuncuya aynı sahne engeli için aynı yetenek/beceri kontrolünü yeniden isteme.",
         ...(compactInventoryBatch ? [
           "",
           "ENVANTER OLAY BATCH'İ (sunucu RPC'sinden alınmıştır; mevcut envanterin tek güvenilir kaynağıdır):",
@@ -2251,6 +2305,7 @@ export function createHandler(deps: Dependencies) {
                     ? (initial.privateNarrativeContext as AnyRecord).session.active_hooks : [],
                   activeSceneNpcIds: [...activeSceneNpcIds],
                   inventoryBatch,
+                  pendingRollOutcomes,
                 createNpcPersonalityProfile: async (npc: AnyRecord, context: AnyRecord) => {
                   if (!shouldCreateNpcPersonalityProfile(npc)) return null;
 

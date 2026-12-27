@@ -237,6 +237,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-initiative-receipts.sql
       - name: S-02 multi-player ability check and saving throw acceptance
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-check-roll-requests.sql
+      - name: S-02 pending roll outcome acknowledgement acceptance
+        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-pending-roll-outcomes.sql
 
   postgres-death-saves:
     runs-on: ubuntu-latest

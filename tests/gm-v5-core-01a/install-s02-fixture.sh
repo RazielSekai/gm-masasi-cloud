@@ -32,5 +32,6 @@ psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261223010000_gm_v4_orchestra
 
 # Server-only S-02 receipt read contract consumed by V5 Combat Owner.
 psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226015000_s02_gm_initiative_receipt_read_v1.sql
+psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261227100000_gm_s02_pending_roll_outcomes_v1.sql
 
 echo "Installed V4 + canonical S-02 initiative receipt pipeline in \${PGDATABASE}"

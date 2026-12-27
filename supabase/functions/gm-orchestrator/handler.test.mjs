@@ -110,6 +110,13 @@ function setup({ interactionsReplies = [], runtimeReplies = [], gateway = fixtur
         if (next === undefined && name === "dnd_get_gm_update_v4_receipt_status_v1") {
           return response({ found: false });
         }
+        if (next === undefined && name === "dnd_get_gm_pending_roll_outcomes_v1") {
+          const rosterFixture = rpcReplies.dnd_get_gm_player_roster_v1;
+          const roomId = rosterFixture && typeof rosterFixture.room_id === "string"
+            ? rosterFixture.room_id
+            : "10000000-0000-4000-8000-000000000001";
+          return response({ room_id: roomId, turn_no: 12, outcomes: [] });
+        }
         if (next === undefined && name === "dnd_get_gm_player_roster_v1") {
           return response({
             room_id: "10000000-0000-4000-8000-000000000001",
