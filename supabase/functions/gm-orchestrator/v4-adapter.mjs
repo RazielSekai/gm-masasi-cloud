@@ -745,7 +745,7 @@ export function validateSceneBridgeContract(value, narrative, actionResolution) 
 
 function validateSubmission(args) {
   if (!isObject(args)) fail("v4_submission_not_object");
-  const allowed = new Set(["narrative", "memory_patch", "ne", "checkpoint", "atlas_updates", "journal_updates", "inventory_ops", "currency_ops", "action_resolution", "scene_bridge"]);
+  const allowed = new Set(["narrative", "memory_patch", "ne", "checkpoint", "atlas_updates", "journal_updates", "inventory_ops", "currency_ops", "action_resolution", "scene_bridge", "resolved_roll_receipt_ids"]);
   for (const key of Object.keys(args)) if (!allowed.has(key)) fail(`v4_submission_unknown_field_${key}`);
   const narrative = safeText(args.narrative, 6000, "v4_narrative_invalid");
   if (Array.from(narrative).length < 1) fail("v4_narrative_empty");
@@ -766,7 +766,13 @@ function validateSubmission(args) {
   const currency_ops = validateCurrencyOps(args.currency_ops);
   const action_resolution = args.action_resolution === undefined ? [] : validateActionResolution(args.action_resolution);
   const scene_bridge = validateSceneBridge(args.scene_bridge, narrative, action_resolution);
-  return { narrative, memory_patch: clone(args.memory_patch), ne: args.ne, checkpoint: args.checkpoint, atlas_updates: clone(atlas), journal_updates: clone(journal), inventory_ops, currency_ops, action_resolution, scene_bridge };
+  const resolved_roll_receipt_ids = args.resolved_roll_receipt_ids ?? [];
+  if (!Array.isArray(resolved_roll_receipt_ids) || resolved_roll_receipt_ids.length > 8 ||
+      resolved_roll_receipt_ids.some((id) => typeof id !== "string" || !UUID_RE.test(id)) ||
+      new Set(resolved_roll_receipt_ids).size !== resolved_roll_receipt_ids.length) {
+    fail("v4_resolved_roll_receipt_ids_invalid");
+  }
+  return { narrative, memory_patch: clone(args.memory_patch), ne: args.ne, checkpoint: args.checkpoint, atlas_updates: clone(atlas), journal_updates: clone(journal), inventory_ops, currency_ops, action_resolution, scene_bridge, resolved_roll_receipt_ids };
 }
 
 async function callRpc(fetcher, supabaseUrl, apiKey, authHeader, name, args, timeoutMs = 15_000) {
@@ -896,6 +902,45 @@ export async function readGmInventoryDeltaV4(options) {
   return { ...batch, batch_kind: "standard" };
 }
 
+function normalizedStageTokens(value) {
+  if (typeof value !== "string") return new Set();
+  const normalized = value.toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[\u0300-\u036f]/gu, "");
+  const stop = new Set(["bir", "ve", "ile", "icin", "icin", "da", "de", "bu", "su", "o", "mi", "mu", "mu", "the", "of"]);
+  return new Set(normalized.split(/[^a-z0-9]+/u).filter((word) => word.length > 2 && !stop.has(word)));
+}
+function sameNarrativeStage(left, right) {
+  const a = normalizedStageTokens(left);
+  const b = normalizedStageTokens(right);
+  if (!a.size || !b.size) return false;
+  let common = 0;
+  for (const token of a) if (b.has(token)) common++;
+  return common >= Math.min(3, Math.min(a.size, b.size)) &&
+    common / Math.min(a.size, b.size) >= 0.55;
+}
+function validatePendingRolls(submission, pendingRollOutcomes) {
+  const pending = Array.isArray(pendingRollOutcomes) ? pendingRollOutcomes : [];
+  const expected = pending.map((row) => row?.receipt_id).sort();
+  const actual = [...submission.resolved_roll_receipt_ids].sort();
+  if (expected.length !== actual.length || expected.some((id, i) => id !== actual[i])) {
+    fail("v4_pending_roll_receipts_must_all_be_resolved");
+  }
+  for (const outcome of pending) {
+    const result = outcome?.result;
+    if (!UUID_RE.test(String(outcome?.receipt_id || "")) ||
+        !UUID_RE.test(String(outcome?.player_id || "")) ||
+        !isObject(result) || !Number.isInteger(result.dc) ||
+        !Number.isInteger(result.total) || typeof result.success !== "boolean") {
+      fail("v4_pending_roll_outcome_invalid");
+    }
+    if (result.success && !/(başarılı|başardı|aştı|geçti|başarıyla)/iu.test(submission.scene_bridge.resolved_beat)) {
+      fail("v4_pending_roll_success_not_resolved_in_scene");
+    }
+    if (!result.success && !/(başarısız|başaramadı|aşamadı|bulamadı|başarısızlık|olmadı)/iu.test(submission.scene_bridge.resolved_beat)) {
+      fail("v4_pending_roll_failure_not_resolved_in_scene");
+    }
+  }
+}
+
 export async function applyGmUpdateV4(args, options) {
   const submission = validateSubmission(args);
   const {
@@ -912,6 +957,7 @@ export async function applyGmUpdateV4(args, options) {
     activeHooks = [],
     activeSceneNpcIds = [],
     inventoryBatch: suppliedInventoryBatch = null,
+    pendingRollOutcomes: suppliedPendingRollOutcomes = [],
     createNpcPersonalityProfile = null,
   } = options || {};
   if (!supabaseUrl || !apiKey || !authHeader || !roomCode || !gmKey) fail("v4_write_context_missing");
@@ -923,6 +969,10 @@ export async function applyGmUpdateV4(args, options) {
       new Set(activeSceneNpcIds).size !== activeSceneNpcIds.length) {
     fail("v4_scene_npc_ids_invalid");
   }
+  if (!Array.isArray(suppliedPendingRollOutcomes) || suppliedPendingRollOutcomes.length > 8) {
+    fail("v4_pending_roll_outcomes_invalid");
+  }
+  validatePendingRolls(submission, suppliedPendingRollOutcomes);
 
   // A committed V4 receipt is the authoritative replay boundary. Read only
   // the player-facing narrative and status; never repeat shadow or V4 writes.
@@ -997,6 +1047,66 @@ export async function applyGmUpdateV4(args, options) {
     checkpoint: submission.checkpoint,
   });
   if (before.revision !== baseRevision) fail("v4_write_memory_revision_mismatch");
+
+  const currentStage = submission.scene_bridge.current_stage;
+  for (const row of submission.action_resolution) {
+    if (row.result_kind !== "ability_check" && row.result_kind !== "saving_throw") continue;
+    const samePending = suppliedPendingRollOutcomes.some((outcome) =>
+      outcome.player_id === row.player_id && outcome.result?.ability === row.ability &&
+      outcome.result?.dc === row.dc);
+    if (samePending) fail("v4_action_resolution_repeat_pending_roll");
+    const previousSameChallenge = before.decisions.some((decision) =>
+      decision?.kind === "s02_roll_resolution" &&
+      decision.player_id === row.player_id &&
+      decision.ability === row.ability &&
+      Number.isInteger(decision.turn_no) && turnNo - decision.turn_no >= 0 &&
+      turnNo - decision.turn_no <= 3 &&
+      sameNarrativeStage(decision.current_stage, currentStage));
+    if (previousSameChallenge) fail("v4_action_resolution_repeat_same_scene_check");
+  }
+
+  // Keep the current story stage and its immediate next step in durable V4 memory.
+  after.scene = [
+    currentStage,
+    submission.scene_bridge.resolved_beat,
+    "Sonraki adım: " + submission.scene_bridge.next_step,
+  ].join(" — ").slice(0, 800);
+
+  // The roll receipt is acknowledged only inside the same GM_UPDATE_V4 memory
+  // transaction that persists the narrative. An interrupted write cannot lose it.
+  for (const outcome of suppliedPendingRollOutcomes) {
+    const result = outcome.result;
+    const decisionId = "s02-roll-" + outcome.receipt_id;
+    const success = result.success === true;
+    const record = {
+      id: decisionId,
+      kind: "s02_roll_resolution",
+      receipt_id: outcome.receipt_id,
+      player_id: outcome.player_id,
+      turn_no: turnNo,
+      source_turn_no: outcome.turn_no,
+      request_kind: outcome.request_kind || "check",
+      ability: result.ability,
+      skill: result.skill ?? null,
+      dc: result.dc,
+      natural: result.natural ?? null,
+      modifier: result.modifier ?? null,
+      total: result.total,
+      success,
+      current_stage: currentStage,
+      title: (success ? "Başarılı kontrol" : "Başarısız kontrol") + " · " + String(result.ability).toUpperCase(),
+      summary: (success ? "Kontrol başarılı" : "Kontrol başarısız") + ": " +
+        String(result.total) + "/" + String(result.dc) + "; sahne sonucu V4 anlatısında işlendi.",
+    };
+    after.decisions = after.decisions.filter((item) => item?.receipt_id !== outcome.receipt_id);
+    after.decisions.push(record);
+  }
+  while (after.decisions.length > COLLECTION_LIMITS.decisions) {
+    const oldestRoll = after.decisions.findIndex((item) => item?.kind === "s02_roll_resolution");
+    if (oldestRoll < 0) fail("v4_roll_resolution_memory_capacity");
+    after.decisions.splice(oldestRoll, 1);
+  }
+
   if (typeof createNpcPersonalityProfile === "function" && submittedNpcIds.size > 0) {
     for (const npc of after.npcs) {
       if (!submittedNpcIds.has(String(npc.id)) || npc.personality_profile_v1 != null) continue;
@@ -1047,12 +1157,20 @@ export async function applyGmUpdateV4(args, options) {
 
   const currentNe = normalizeNe(submission.ne, turnNo, storedHooks, activeSceneNpcIds);
   const resolvedHookSet = new Set(submission.scene_bridge.resolved_hooks);
+  const priorHooks = [...new Set([...storedHooks, ...currentNe.active_hooks])];
+  const supersededHooks = priorHooks.filter((hook) =>
+    hook !== submission.scene_bridge.active_hook &&
+    !resolvedHookSet.has(hook) &&
+    sameNarrativeStage(hook, submission.scene_bridge.active_hook));
   currentNe.active_hooks = [
     submission.scene_bridge.active_hook,
-    ...currentNe.active_hooks.filter((hook) => hook !== submission.scene_bridge.active_hook && !resolvedHookSet.has(hook)),
+    ...priorHooks.filter((hook) =>
+      hook !== submission.scene_bridge.active_hook &&
+      !resolvedHookSet.has(hook) &&
+      !supersededHooks.includes(hook)),
   ].slice(0, 3);
   currentNe.resolved_hooks = [
-    ...new Set([...currentNe.resolved_hooks, ...submission.scene_bridge.resolved_hooks]),
+    ...new Set([...currentNe.resolved_hooks, ...submission.scene_bridge.resolved_hooks, ...supersededHooks]),
   ].slice(-2);
   currentNe.telemetry_summary.ended_with_question = /\?\s*[”"')\]]*$/u.test(submission.narrative);
   const inventoryOps = submission.inventory_ops.map((op) => ({ ...op, op_id: op.op_id || uuid() }));
@@ -1175,7 +1293,7 @@ export async function applyGmUpdateV4(args, options) {
 export const V4_SUBMIT_TOOL = {
   type: "function",
   name: "submit_gm_update_v4",
-  description: "Bu tur için GM_UPDATE_V4 yazma önerisini sunucuya teslim eder. Anlatı, hafıza farkları, Günlük/Külliyat kayıtları ile doğrulanmış envanter ve para işlemlerini gönder. NPC bir eşyayı gerçekten teslim ettiyse aynı çağrıda inventory_ops.add zorunludur; teslim gerçekleşti diye anlatıp envanteri boş bırakma. Her turda action_resolution, scene_bridge, journal_updates, inventory_ops ve currency_ops dizilerini açıkça gönder. action_resolution her oyuncu hamlesini sınıflandırmalı; scene_bridge ise sahnenin mevcut aşamasını, çözülen olayı, bir sonraki somut adımı ve oyuncuya gösterilecek köprü cümlesini bildirmeli. player_hook anlatıda aynen bir kez yer almalı; active_hook sonraki turun NE V2 active_hooks kaydına taşınır. Bekleyen zar varsa transition=await_roll ve pending_markers bütün zar işaretleriyle eşleşmeli. action_resolution her oyuncu hamlesi için tek kayıt içermeli; tüm 18 beceriyi doğru yetenekle eşleştir. Değişiklik olmayan journal_updates, inventory_ops ve currency_ops için boş dizi kullan. Eşya/para yalnızca ENVANTER OLAY BATCH'i ve oyuncu hamleleriyle doğrulanıyorsa değiştir. Sunucu işlem kimliklerini, tur/revizyon ve batch makbuzlarını doğrular. HP/XP/hasar, savaş, büyü, harita ve motor olaylarını değiştirme. Her turda yalnızca bir kez çağır.",
+  description: "Bu tur için GM_UPDATE_V4 yazma önerisini sunucuya teslim eder. Anlatı, hafıza farkları, Günlük/Külliyat kayıtları ile doğrulanmış envanter ve para işlemlerini gönder. NPC bir eşyayı gerçekten teslim ettiyse aynı çağrıda inventory_ops.add zorunludur; teslim gerçekleşti diye anlatıp envanteri boş bırakma. Her turda action_resolution, scene_bridge, journal_updates, inventory_ops ve currency_ops dizilerini açıkça gönder. action_resolution her oyuncu hamlesini sınıflandırmalı; scene_bridge ise sahnenin mevcut aşamasını, çözülen olayı, bir sonraki somut adımı ve oyuncuya gösterilecek köprü cümlesini bildirmeli. player_hook anlatıda aynen bir kez yer almalı; active_hook sonraki turun NE V2 active_hooks kaydına taşınır. Sunucu önceki S-02 makbuzlarını verdiyse resolved_roll_receipt_ids içinde hepsini bildir ve zar sonucunu resolved_beat/narrative içinde çözümle; aynı sahne engeli için aynı kontrolü tekrarlama. Bekleyen zar varsa transition=await_roll ve pending_markers bütün zar işaretleriyle eşleşmeli. action_resolution her oyuncu hamlesi için tek kayıt içermeli; tüm 18 beceriyi doğru yetenekle eşleştir. Değişiklik olmayan journal_updates, inventory_ops ve currency_ops için boş dizi kullan. Eşya/para yalnızca ENVANTER OLAY BATCH'i ve oyuncu hamleleriyle doğrulanıyorsa değiştir. Sunucu işlem kimliklerini, tur/revizyon ve batch makbuzlarını doğrular. HP/XP/hasar, savaş, büyü, harita ve motor olaylarını değiştirme. Her turda yalnızca bir kez çağır.",
   parameters: {
     type: "object",
     properties: {
@@ -1216,6 +1334,12 @@ export const V4_SUBMIT_TOOL = {
           required: ["player_id", "action_summary", "result_kind", "check_mode", "marker", "rationale"],
           additionalProperties: false,
         },
+      },
+      resolved_roll_receipt_ids: {
+        type: "array",
+        maxItems: 8,
+        description: "Bu turda çözümlenip anlatıya açıkça yansıtılan sunucu S-02 makbuzlarının receipt_id listesi. Sunucunun verdiği tüm makbuzları aynen dahil et; sonuç yoksa boş dizi.",
+        items: { type: "string", format: "uuid" },
       },
       scene_bridge: {
         type: "object",
@@ -1288,7 +1412,7 @@ export const V4_SUBMIT_TOOL = {
         },
       },
     },
-    required: ["narrative", "memory_patch", "journal_updates", "inventory_ops", "currency_ops", "action_resolution", "scene_bridge"],
+    required: ["narrative", "memory_patch", "journal_updates", "inventory_ops", "currency_ops", "action_resolution", "scene_bridge", "resolved_roll_receipt_ids"],
     additionalProperties: false,
   },
 };
