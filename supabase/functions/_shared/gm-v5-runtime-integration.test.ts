@@ -1873,7 +1873,7 @@ Deno.test("actual Runtime + Orchestrator + Gemini + V4/NE narrative integration 
   }
 
   const contextCall = rpcCalls.find((call) => call.name === "s02_get_runtime_room_context_v1");
-  if (!contextCall || contextCall.(authorization !== "" || headers.get("apikey") !== serviceApiKey) ||
+  if (!contextCall || contextCall.authorization !== "" || contextCall.apiKey !== serviceApiKey ||
       contextCall.args.p_user_id !== USER_ID || contextCall.args.p_code !== "ROOM01") {
     throw new Error("Orchestrator did not rebind the Runtime attestation to the S-02 user and room");
   }
