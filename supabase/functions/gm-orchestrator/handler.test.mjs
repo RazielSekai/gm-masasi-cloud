@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHandler, validateDndActionResolutionContract, canonicalizeActionResolutionMarkers } from "./handler.ts";
-import { normalizePendingRollSubmission, normalizeJournalUpdates, V4_SUBMIT_TOOL } from "./v4-adapter.mjs";
+import { normalizePendingRollSubmission, normalizeJournalUpdates, normalizeMemoryPatch, V4_SUBMIT_TOOL } from "./v4-adapter.mjs";
 import { signRuntimeAttestation } from "../_shared/gm-v5-attestation.ts";
 import {
   NARRATIVE_BRIDGE_AUDIENCE,
@@ -90,6 +90,55 @@ test("journal keys are normalized to the exact legacy database slug contract", (
     title: "Başlık",
     summary: "Özet",
   }]), [], "a chapter key beyond the database limit cannot reach the V2 RPC");
+});
+
+test("misplaced memory collection arrays are preserved and canonicalized under upsert", () => {
+  const legacyNpc = { id: "npc:hanci", name: "Hancı", role: "Han sahibi" };
+  const canonicalNpc = { id: "npc:kasap", name: "Kasap", role: "Esnaf" };
+  const quest = { id: "quest-kervan-izi", title: "Kervan izini bul" };
+
+  assert.deepEqual(normalizeMemoryPatch({ npcs: [legacyNpc] }), {
+    set: {},
+    upsert: { npcs: [legacyNpc] },
+    remove: {},
+  });
+
+  assert.deepEqual(normalizeMemoryPatch({
+    set: { scene: "Külkapanı Hanı" },
+    upsert: { npcs: [canonicalNpc] },
+    remove: {},
+    npcs: [legacyNpc],
+    quests: [quest],
+  }), {
+    set: { scene: "Külkapanı Hanı" },
+    upsert: { npcs: [canonicalNpc, legacyNpc], quests: [quest] },
+    remove: {},
+  });
+});
+
+test("memory patch normalization still rejects unknown roots and malformed legacy collections", () => {
+  assert.throws(
+    () => normalizeMemoryPatch({ unknown_collection: [] }),
+    /v4_memory_patch_unknown_root_unknown_collection/,
+  );
+  assert.throws(
+    () => normalizeMemoryPatch({ npcs: { id: "npc:hanci", name: "Hancı" } }),
+    /v4_memory_patch_legacy_root_npcs_not_array/,
+  );
+  assert.throws(
+    () => normalizeMemoryPatch({ upsert: { npcs: "not-an-array" }, npcs: [] }),
+    /v4_memory_patch_npcs_upsert_invalid/,
+  );
+});
+
+test("V4 submit tool defines the canonical memory patch collections", () => {
+  const memoryPatch = V4_SUBMIT_TOOL.parameters.properties.memory_patch;
+  assert.deepEqual(memoryPatch.required, ["set", "upsert", "remove"]);
+  assert.equal(memoryPatch.additionalProperties, false);
+  assert.equal(memoryPatch.properties.upsert.properties.npcs.type, "array");
+  assert.equal(memoryPatch.properties.upsert.properties.quests.type, "array");
+  assert.equal(memoryPatch.properties.remove.properties.npcs.type, "array");
+  assert.match(memoryPatch.description, /yalnızca set, upsert ve remove/);
 });
 
 test("V4 submit tool publishes a typed journal record schema", () => {
