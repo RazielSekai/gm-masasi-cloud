@@ -1635,7 +1635,7 @@ test("uncertain search attempts cannot be persisted until a verified player's In
   assert.match(retryInput, /dnd_action_resolution_roll_required/);
   assert.match(retryInput, /kayıt.*zar/i);
   assert.match(retryInput, /action_resolution/);
-  assert.match(retryInput, /kanonik marker/i);
+  assert.match(retryInput, /rationale içinde somut engeli ve başarısızlık sonucunu/i);
   const repairInstruction = JSON.parse(interactions[2].init.body).system_instruction;
   assert.match(repairInstruction, /KRİTİK MEKANİK VE SAHNE KÖPRÜSÜ KORUMASI/);
   const applyCalls = calls.filter(x => x.url.includes("/rpc/dnd_apply_gm_update_v4"));
