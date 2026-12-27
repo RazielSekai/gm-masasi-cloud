@@ -813,6 +813,15 @@ export function validateDndActionResolutionContract(
   const noRollRows = Array.isArray(value)
     ? value.filter((raw) => isRecord(raw) && raw.result_kind === "no_roll" && typeof raw.action_summary === "string")
     : [];
+  // A threat still requires a check only when there is a real, reachable target.
+  // "Unresponsive" alone is not proof of incapacity; explicit no-agency or no-perception evidence is.
+  const noInfluenceTargetPatterns = [
+    /(?:hedef|yansıma|varlık|npc|dahaka).{0,60}(?:duyamaz|algılayamaz|mesajı alamaz|haberdar olamaz|iradesi yok|iradesiz|bilinçsiz|cansız|yalnızca (?:bir )?(?:yansıma|görüntü|yankı)|sadece (?:bir )?(?:yansıma|görüntü|yankı)|muhatap değil)/iu,
+    /(?:duyamaz|algılayamaz|mesajı alamaz|haberdar değil|iradesi yok|iradesiz|bilinçsiz|cansız|sadece bir yankı|yalnızca bir yankı)/iu,
+  ];
+  const noInfluenceEvidence = noInfluenceTargetPatterns.some((pattern) => pattern.test(userText)) ||
+    noRollRows.some((raw) => noInfluenceTargetPatterns.some((pattern) =>
+      pattern.test(String(raw.action_summary || "") + " " + String(raw.rationale || ""))));
   if (noRollRows.length > 0) {
     const summaryMatches = noRollRows.filter((raw) => {
       if (simpleVisibleObservation) return false;
@@ -820,17 +829,19 @@ export function validateDndActionResolutionContract(
       return uncertainAttemptPatterns.some((pattern) => pattern.test(combined)) &&
         meaningfulFailurePatterns.some((pattern) => pattern.test(combined));
     }).length;
-    const messageMatches = !simpleVisibleObservation && typeof userMessage === "string" &&
+    const messageMatches = !simpleVisibleObservation && !noInfluenceEvidence && typeof userMessage === "string" &&
       uncertainAttemptPatterns.some((pattern) => pattern.test(userMessage)) &&
       meaningfulFailurePatterns.some((pattern) => pattern.test(userMessage));
+    const effectiveSummaryMatches = noInfluenceEvidence ? 0 : summaryMatches;
     console.info("[gm-orchestrator] no-roll intent validation", {
       user_message_present: userText.length > 0,
       simple_visible_observation: simpleVisibleObservation,
       no_roll_count: noRollRows.length,
-      summary_match_count: summaryMatches,
+      summary_match_count: effectiveSummaryMatches,
       user_message_match: messageMatches,
+      explicit_no_influence_evidence: noInfluenceEvidence,
     });
-    if (summaryMatches > 0 || messageMatches) {
+    if (effectiveSummaryMatches > 0 || messageMatches) {
       return failCheck("dnd_action_resolution_roll_required",
         "Bu hamlede hem belirsizlik hem de açık bir başarısızlık bedeli var. Tehdit/gözdağı/ultimatomla bir hedefin kararını değiştirmeye çalışılıyorsa ve hedefin algılayıp etkilenmesi mümkünse Charisma (Intimidation) kontrolünü seç; bunu sıradan konuşma veya no_roll olarak sınıflandırma. Diğer eylemlerde rationale içinde somut engeli ve başarısızlık sonucunu doğal Türkçeyle açıkla. Bu iki koşul birlikte yoksa no_roll kullan.");
     }
