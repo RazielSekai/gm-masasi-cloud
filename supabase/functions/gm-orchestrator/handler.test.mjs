@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHandler, validateDndActionResolutionContract, canonicalizeActionResolutionMarkers } from "./handler.ts";
-import { normalizePendingRollSubmission } from "./v4-adapter.mjs";
+import { normalizePendingRollSubmission, normalizeJournalUpdates, V4_SUBMIT_TOOL } from "./v4-adapter.mjs";
 import { signRuntimeAttestation } from "../_shared/gm-v5-attestation.ts";
 import {
   NARRATIVE_BRIDGE_AUDIENCE,
@@ -17,6 +17,50 @@ const roomId = "87654321-4321-4321-8321-cba987654321";
 const userJwt = "Bearer aaa.bbb.ccc";
 const geminiKey = "TEST_GEMINI_SECRET";
 const gmKey = "ROOM_GM_SECRET";
+
+test("malformed optional journal rows are discarded without blocking valid journal data", () => {
+  const valid = {
+    event_key: "test-room-t17-development",
+    chapter_key: "kulkapaninin-kuzey-kervanlari",
+    chapter_title: "Kuzey Kervanlarının İzinde",
+    kind: "development",
+    title: "Kervan izleri yeniden belirdi",
+    summary: "Nero, kervanın geçtiği yöne dair yeni bir işaret fark eder.",
+    details: "Yağmurun dağıttığı izlerin arasında kumaş lifi görülür.",
+  };
+  assert.deepEqual(normalizeJournalUpdates([valid]), [valid]);
+  assert.deepEqual(normalizeJournalUpdates([{
+    event_key: "bad-event",
+    chapter_key: "chapter",
+    chapter_title: null,
+    kind: "discovery",
+    title: "Başlık",
+    summary: "Özet",
+  }]), []);
+  assert.deepEqual(normalizeJournalUpdates([{
+    event_key: "bad-kind",
+    chapter_key: "chapter",
+    chapter_title: "Bölüm",
+    kind: "unlisted_kind",
+    title: "Başlık",
+    summary: "Özet",
+  }]), []);
+  assert.deepEqual(normalizeJournalUpdates("not-an-array"), []);
+});
+
+test("V4 submit tool publishes a typed journal record schema", () => {
+  const journal = V4_SUBMIT_TOOL.parameters.properties.journal_updates;
+  assert.equal(journal.type, "array");
+  assert.equal(journal.maxItems, 1);
+  assert.equal(journal.items.properties.event_key.type, "string");
+  assert.equal(journal.items.properties.kind.enum.includes("discovery"), true);
+  assert.deepEqual(journal.items.required, [
+    "event_key", "chapter_key", "chapter_title", "kind", "title", "summary",
+  ]);
+  assert.equal(journal.items.additionalProperties, false);
+});
+
+
 const response = (body, status = 200) => new Response(JSON.stringify(body), { status });
 function noRollResolution(actionSummary) {
   return [{
