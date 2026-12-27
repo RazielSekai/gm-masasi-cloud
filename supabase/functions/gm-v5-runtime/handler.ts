@@ -820,8 +820,7 @@ async function callNarrativeOrchestrator(
     supabaseUrl.replace(/\/+$/, "") + "/functions/v1/gm-orchestrator", {
       method: "POST",
       headers: {
-        apikey: apiKey,
-        Authorization: "Bearer " + serviceKey,
+        apikey: serviceKey,
         "Content-Type": "application/json",
         Accept: "application/json",
       },
