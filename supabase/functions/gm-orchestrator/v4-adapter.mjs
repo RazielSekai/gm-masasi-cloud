@@ -762,7 +762,7 @@ function normalizeJournalSlug(value) {
       "ç": "c", "ğ": "g", "ı": "i", "ö": "o", "ş": "s", "ü": "u",
     })[character])
     .normalize("NFKD")
-    .replace(/\\p{M}/gu, "")
+    .replace(/\p{M}/gu, "")
     .replace(/[^a-z0-9]+/gu, "-")
     .replace(/-+/gu, "-")
     .replace(/^-|-$/gu, "");
@@ -1566,8 +1566,8 @@ export const V4_SUBMIT_TOOL = {
         items: {
           type: "object",
           properties: {
-            event_key: { type: "string", minLength: 1, maxLength: 120, description: "Oda ve tur için benzersiz olay anahtarı." },
-            chapter_key: { type: "string", minLength: 1, maxLength: 120, description: "Bölüm boyunca sabit anahtar." },
+            event_key: { type: "string", minLength: 1, maxLength: 100, description: "Sunucu kısa küçük-harfli slug biçimine getirir; oda ve tur için benzersiz olay anahtarı." },
+            chapter_key: { type: "string", minLength: 1, maxLength: 80, description: "Sunucu kısa küçük-harfli slug biçimine getirir; bölüm boyunca sabit anahtar." },
             chapter_title: { type: "string", minLength: 1, maxLength: 100 },
             kind: { type: "string", enum: ["battle", "conversation", "discovery", "decision", "development", "other"] },
             title: { type: "string", minLength: 1, maxLength: 90 },
