@@ -15,7 +15,7 @@ BEGIN
 
   PERFORM set_config('request.jwt.claims','{"role":"authenticated","is_anonymous":false}',true);
   v_result := public.dnd_get_gm_pending_roll_outcomes_v1(
-    'GME2E01','fixture-invite-key-not-a-secret',8
+    'GME2E01','fixture-gm-key-not-a-secret',8
   );
   IF v_result->>'room_id' <> v_room_id::text
      OR jsonb_typeof(v_result->'outcomes') <> 'array' THEN
@@ -49,7 +49,7 @@ BEGIN
    WHERE id=v_room_id;
 
   v_after_ack := public.dnd_get_gm_pending_roll_outcomes_v1(
-    'GME2E01','fixture-invite-key-not-a-secret',8
+    'GME2E01','fixture-gm-key-not-a-secret',8
   );
   IF jsonb_array_length(v_after_ack->'outcomes') <> 2
      OR EXISTS (
@@ -62,7 +62,7 @@ BEGIN
   PERFORM set_config('request.jwt.claims','{"role":"anon","is_anonymous":false}',true);
   BEGIN
     PERFORM public.dnd_get_gm_pending_roll_outcomes_v1(
-      'GME2E01','fixture-invite-key-not-a-secret',8
+      'GME2E01','fixture-gm-key-not-a-secret',8
     );
   EXCEPTION WHEN OTHERS THEN
     v_caught := SQLERRM='GM_ROLL_CONTEXT_AUTH_REQUIRED';
