@@ -34,7 +34,7 @@ const ROOT_IDEM = "encounter:ROOM01:" + OPERATION_ID;
 const OWNER_IDEM = "combat:" + ROOM_ID + ":" + OPERATION_ID;
 const REQUEST_DIGEST = "sha256:" + "2".repeat(64);
 const SCOPE_DIGEST = "sha256:" + "1".repeat(64);
-const serviceRoleToken = "header." + btoa(JSON.stringify({ role: "service_role" })).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "") + ".signature";
+const serviceApiKey = "header." + btoa(JSON.stringify({ role: "service_role" })).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "") + ".signature";
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -66,7 +66,7 @@ function runtimeEnv(privateJwk: JsonWebKey) {
     GM_V5_RUNTIME_PRIVATE_JWK: JSON.stringify(privateJwk),
     SUPABASE_URL: "https://project.example.supabase.co",
     SUPABASE_ANON_KEY: "public-test-key",
-    SUPABASE_SERVICE_ROLE_KEY: serviceRoleToken,
+    SUPABASE_SERVICE_ROLE_KEY: serviceApiKey,
   };
   return (name: string) => values[name];
 }
@@ -75,7 +75,7 @@ function ownerEnv() {
   const values: Record<string, string> = {
     GM_V5_CORE_01A_ENABLED: "true",
     SUPABASE_URL: "https://project.example.supabase.co",
-    SUPABASE_SERVICE_ROLE_KEY: serviceRoleToken,
+    SUPABASE_SERVICE_ROLE_KEY: serviceApiKey,
   };
   return (name: string) => values[name];
 }
@@ -161,12 +161,38 @@ async function makeOwnerEnvelope(
   return new Request("https://owner.example/functions/v1/gm-v5-combat-owner", {
     method: "POST",
     headers: {
-      Authorization: "Bearer " + serviceRoleToken,
+      apikey: serviceApiKey,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({ action, request, attestation }),
   });
 }
+
+Deno.test("Combat Owner rejects a mismatched service API key before database access", async () => {
+  let dependencyCalls = 0;
+  const handler = createCombatOwnerHandler({
+    env: ownerEnv(),
+    now: () => NOW,
+    fetch: async () => {
+      dependencyCalls += 1;
+      throw new Error("Unauthorized request reached the database dependency.");
+    },
+  });
+  const response = await handler(new Request("https://owner.example/functions/v1/gm-v5-combat-owner", {
+    method: "POST",
+    headers: {
+      apikey: "sb_secret_wrong-key",
+      "Content-Type": "application/json",
+    },
+    body: "{}",
+  }));
+  const body = await response.json();
+  if (response.status !== 401 ||
+      body.error_code !== "SERVICE_CREDENTIAL_REQUIRED" ||
+      dependencyCalls !== 0) {
+    throw new Error("Combat Owner did not reject an untrusted service key: " + JSON.stringify(body));
+  }
+});
 
 function makeCommand() {
   return {
@@ -203,6 +229,10 @@ async function makeOwnerHandler(
     env: ownerEnv(),
     now: () => NOW,
     fetch: async (input, init) => {
+      const headers = new Headers(init?.headers);
+      if (headers.get("apikey") !== serviceApiKey || headers.has("authorization")) {
+        throw new Error("Combat Owner database RPC must use the configured secret key on apikey only.");
+      }
       const url = String(input);
       if (url.includes("/rest/v1/rpc/gm_v5_get_runtime_verification_key_v1")) {
         return json({
@@ -1310,7 +1340,7 @@ Deno.test("Anonymous S-02 player sends a signed narrative turn through Runtime w
       if (url.endsWith("/functions/v1/gm-orchestrator")) {
         orchestratorCalls += 1;
         const headers = init?.headers as Record<string, string>;
-        if (headers.Authorization !== "Bearer " + serviceRoleToken) {
+        if (headers.Authorization !== "Bearer " + serviceApiKey) {
           throw new Error("Runtime did not call the Orchestrator with the server role");
         }
         if (body?.protocol !== "GM_NARRATIVE_BRIDGE_V1" ||
@@ -1559,7 +1589,7 @@ Deno.test("actual Runtime + Orchestrator + Gemini + V4/NE narrative integration 
   const orchestratorEnvValues: Record<string, string> = {
     SUPABASE_URL: "https://project.example.supabase.co",
     SUPABASE_ANON_KEY: "public-test-key",
-    SUPABASE_SERVICE_ROLE_KEY: serviceRoleToken,
+    SUPABASE_SERVICE_ROLE_KEY: serviceApiKey,
     GEMINI_API_KEY: "TEST_GEMINI_SECRET",
     GEMINI_MODEL: "gemini-3.1-flash-lite",
     GM_V4_WRITE_ENABLED: "true",
@@ -1578,7 +1608,7 @@ Deno.test("actual Runtime + Orchestrator + Gemini + V4/NE narrative integration 
       const rawBody = typeof init.body === "string" ? init.body : "";
       const body = rawBody ? JSON.parse(rawBody) as Record<string, unknown> : {};
       if (url.endsWith("/functions/v1/gm-context")) {
-        if (authorization !== "Bearer " + serviceRoleToken) {
+        if (authorization !== "Bearer " + serviceApiKey) {
           throw new Error("Orchestrator did not use its server credential for GM Context");
         }
         if (body.protocol !== "GM_CONTEXT_RUNTIME_V1" ||
@@ -1605,7 +1635,7 @@ Deno.test("actual Runtime + Orchestrator + Gemini + V4/NE narrative integration 
         const name = url.split("/rest/v1/rpc/")[1];
         rpcCalls.push({ name, args: body, authorization });
         if (name === "s02_get_runtime_room_context_v1") {
-          if (authorization !== "Bearer " + serviceRoleToken ||
+          if (authorization !== "Bearer " + serviceApiKey ||
               body.p_code !== "ROOM01" || body.p_user_id !== USER_ID) {
             throw new Error("Orchestrator requested a room context outside the Runtime identity");
           }
@@ -1634,7 +1664,7 @@ Deno.test("actual Runtime + Orchestrator + Gemini + V4/NE narrative integration 
           });
         }
         if (name === "dnd_get_gm_pending_roll_outcomes_v1") {
-          if (authorization !== "Bearer " + serviceRoleToken ||
+          if (authorization !== "Bearer " + serviceApiKey ||
               body.p_gm_key !== gmKey || body.p_room_code !== "ROOM01" || body.p_limit !== 8) {
             throw new Error("Pending S-02 roll projection was not scoped to the authenticated GM room");
           }
@@ -1706,7 +1736,7 @@ Deno.test("actual Runtime + Orchestrator + Gemini + V4/NE narrative integration 
           throw new Error("Gemini request was not stateless or did not use the configured model");
         }
         const serialized = JSON.stringify(payload);
-        for (const secret of [serviceRoleToken, gmKey, playerToken, "TEST_GEMINI_SECRET"]) {
+        for (const secret of [serviceApiKey, gmKey, playerToken, "TEST_GEMINI_SECRET"]) {
           if (serialized.includes(secret)) {
             throw new Error("A server credential was included in Gemini model input");
           }
@@ -1761,7 +1791,7 @@ Deno.test("actual Runtime + Orchestrator + Gemini + V4/NE narrative integration 
       }
       if (url.endsWith("/functions/v1/gm-orchestrator")) {
         const authorization = headers.get("authorization") ?? "";
-        if (authorization !== "Bearer " + serviceRoleToken) {
+        if (authorization !== "Bearer " + serviceApiKey) {
           throw new Error("Runtime did not authenticate the internal Orchestrator call with service role");
         }
         const rawBody = typeof init.body === "string" ? init.body : "";
@@ -1843,7 +1873,7 @@ Deno.test("actual Runtime + Orchestrator + Gemini + V4/NE narrative integration 
   }
 
   const contextCall = rpcCalls.find((call) => call.name === "s02_get_runtime_room_context_v1");
-  if (!contextCall || contextCall.authorization !== "Bearer " + serviceRoleToken ||
+  if (!contextCall || contextCall.authorization !== "Bearer " + serviceApiKey ||
       contextCall.args.p_user_id !== USER_ID || contextCall.args.p_code !== "ROOM01") {
     throw new Error("Orchestrator did not rebind the Runtime attestation to the S-02 user and room");
   }
