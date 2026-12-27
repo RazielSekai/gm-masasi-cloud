@@ -645,13 +645,13 @@ function normalizeDndAbility(value: unknown): string | null {
   const key = value.trim().normalize("NFKC").toLocaleLowerCase("tr-TR")
     .replace(/ı/gu, "i")
     .replace(/â/gu, "a")
-    .replace(/[\\s_-]+/gu, " ");
+    .replace(/[\s_-]+/gu, " ");
   return DND_2014_ABILITY_ALIASES[key] ?? null;
 }
 
 function normalizeDndSkill(value: unknown): string | null {
   if (typeof value !== "string") return null;
-  const key = value.trim().normalize("NFKC").toLowerCase().replace(/[\\s-]+/gu, "_");
+  const key = value.trim().normalize("NFKC").toLowerCase().replace(/[\s-]+/gu, "_");
   return Object.prototype.hasOwnProperty.call(DND_2014_SKILL_ABILITY, key) ? key : null;
 }
 
