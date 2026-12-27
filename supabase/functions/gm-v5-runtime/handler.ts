@@ -32,7 +32,9 @@ const MAX_BODY_BYTES = 24 * 1024;
 const AUTH_TIMEOUT_MS = 5_000;
 const RPC_TIMEOUT_MS = 8_000;
 const OWNER_TIMEOUT_MS = 12_000;
-const NARRATIVE_TIMEOUT_MS = 45_000;
+// The orchestrator may perform multiple bounded Gemini interactions and one durable V4 write.
+// Keep the end-to-end Runtime wait below Supabase's 150s request idle limit.
+export const NARRATIVE_TIMEOUT_MS = 120_000;
 const AUDIENCE = "owner-api:combat";
 const ISSUER = "gm-v5-runtime";
 const POLICY_VERSION = "core-01a-v1";
