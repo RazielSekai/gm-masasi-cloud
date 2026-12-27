@@ -650,6 +650,17 @@ export function validateDndActionResolutionContract(
   const observationVerbPattern = /(?:\bincele\w*|\bbak\w*|\bgözlemle\w*|\bseyret\w*|\bizle\w*|\boku\w*)/iu;
   const explicitInterpretationPattern = /(?:ne\s+olduğunu|anlamını|büyü|sihir|şifre|gizli|tespit\s+et|doğasını\s+çöz|işaretin\s+anlamı)/iu;
   const userText = typeof userMessage === "string" ? userMessage : "";
+  const meaningfulFailurePatterns = [
+    /(?:zaman\s+baskısı|vakit\s+dar|zaman\s+azal|gecik|yağmur.{0,30}iz.{0,20}sil|iz.{0,20}kaybol)/iu,
+    /(?:yakalan|fark\s+edil|alarm|tehlike|tuzak|zehir|hasar|zarar|çökme|düşme)/iu,
+    /(?:redded|diren|kuşk|şüphe|şart\s+koş|kanıt\s+iste|silahı\s+verm|kapıyı\s+kilitle)/iu,
+    /(?:başarısızlık\s+bedeli|başarısız\s+olursa|başaramazsa|başaramadığı\s+takdirde)/iu,
+  ];
+
+  const simpleVisibleObservation = observationVerbPattern.test(userText) &&
+    !explicitInterpretationPattern.test(userText) &&
+    !meaningfulFailurePatterns.some((pattern) => pattern.test(userText));
+
 
 
   for (const raw of value) {
@@ -788,15 +799,6 @@ export function validateDndActionResolutionContract(
     /(?:ikna\s+et|inandır|güven(?:ini)?\s+kazan|güvenmesini\s+iste|razı\s+et|pazarlık\s+yap|kabul\s+ettir)/iu,
     /(?:gizlen|saklan|sızmaya\s+çalış|kilidi\s+açmaya\s+çalış|tırmanmaya\s+çalış|atlamaya\s+çalış)/iu,
   ];
-  const meaningfulFailurePatterns = [
-    /(?:zaman\s+baskısı|vakit\s+dar|zaman\s+azal|gecik|yağmur.{0,30}iz.{0,20}sil|iz.{0,20}kaybol)/iu,
-    /(?:yakalan|fark\s+edil|alarm|tehlike|tuzak|zehir|hasar|zarar|çökme|düşme)/iu,
-    /(?:redded|diren|kuşk|şüphe|şart\s+koş|kanıt\s+iste|silahı\s+verm|kapıyı\s+kilitle)/iu,
-    /(?:başarısızlık\s+bedeli|başarısız\s+olursa|başaramazsa|başaramadığı\s+takdirde)/iu,
-  ];
-  const simpleVisibleObservation = observationVerbPattern.test(userText) &&
-    !explicitInterpretationPattern.test(userText) &&
-    !meaningfulFailurePatterns.some((pattern) => pattern.test(userText));
   const noRollRows = Array.isArray(value)
     ? value.filter((raw) => isRecord(raw) && raw.result_kind === "no_roll" && typeof raw.action_summary === "string")
     : [];
