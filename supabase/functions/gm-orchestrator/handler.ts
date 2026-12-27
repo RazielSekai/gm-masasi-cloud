@@ -376,7 +376,7 @@ async function fetchJson(
   init: RequestInit,
   timeoutMs: number,
   maxBytes = MAX_RESPONSE_BYTES,
-): Promise<{ status: number; data: unknown }> {
+): Promise<{ status: number; data: unknown; errorText?: string }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
