@@ -108,7 +108,7 @@ const DND_5E_ROLL_REQUEST_INSTRUCTION = `D&D 5E 2014 — OYUNCUYA ÖZEL ZAR İST
 - Aynı oyuncunun aynı eylem/aynı çözüm için yinelenen işaretini üretme. Aynı oyuncunun aynı turda birbirinden bağımsız birden fazla kontrolü gerekiyorsa her biri için ayrı işaret koy; oyuncu arayüzü bunları sırayla sunar.
 - İşareti tek başına ayrı bir satıra koy. Şu özellik kodlarını kullan: str, dex, con, int, wis, cha. Tür yalnızca kontrol veya kurtarma olabilir.
 - D&D 5e 2014'teki 18 becerinin tamamını kullan; yalnızca Investigation/Persuasion/Perception'a indirgeme: Kuvvet—athletics; Çeviklik—acrobatics, sleight_of_hand, stealth; Zekâ—arcana, history, investigation, nature, religion; Akıl—animal_handling, insight, medicine, perception, survival; Karizma—deception, intimidation, performance, persuasion. Tehdit, gözdağı veya ultimatomla karşı tarafı korkutarak davranışını değiştirme → Charisma (Intimidation); gerekçe sunma, pazarlık ve ikna → Charisma (Persuasion). Önceki ikna girişiminden sonra oyuncu açıkça tehdit yöntemine geçerse bu farklı bir yaklaşımdır; uygun belirsizlik ve anlamlı başarısızlık bedeli varsa Intimidation kullan. Doğa bilgisi/bitki-canlı/ekoloji → çoğunlukla Intelligence (Nature); tarih, hanedan, eski olay/yer bilgisi → Intelligence (History); büyü ve esrar → Intelligence (Arcana); dinî ritüel/tanrı/sembol → Intelligence (Religion); yaralanma/tedavi → Wisdom (Medicine); hayvanı yatıştırma/eğitme → Wisdom (Animal Handling); niyet okuma/yalan sezme → Wisdom (Insight); sahne/şarkı/oyunculuk → Charisma (Performance); el çabukluğu/cepçilik → Dexterity (Sleight of Hand); tırmanma/yüzme/zorla açma → Strength (Athletics); denge/sıçrama/akrobatik hareket → Dexterity (Acrobatics). Bunlar örnektir; gerçek eylemin niteliğine göre 18 becerinin herhangi birini veya becerisiz altı yetenek kontrolünü seç. PHB 2014'te DM takdiriyle beceri farklı bir yetenekle kullanılabilir; böyle yapıyorsan kısa gerekçeyi action_resolution.skill_ability_override_reason alanına yaz. Beceri kodu yoksa biçim örneği [[ZAR_ISTEGI:UUID:wis:10:kontrol]] olur; buradaki 10 da varsayılan DC değildir. Kurtarma işaretlerinde beceri kodu kullanma.
-- DC'yi ancak zar gerektiğine karar verdikten sonra seç ve sahnenin desteklediği EN DÜŞÜK makul değerde tut. Ölçek: 5 çok kolay, 10 kolay, 15 orta, 20 zor, 25 çok zor, 30 neredeyse imkânsız. DC 10, hafif/olağan bir engel ve sınırlı risk içeren kontroller için normal ve sık kullanılacak değerdir; 10 ile 15 arasında kararsızsan 10'u seç. DC 15 varsayılan değildir ve daha seyrek kullanılmalıdır: yalnızca gerçekten orta zorlukta, somut bir engel VE anlamlı başarısızlık bedeli birlikte varsa seç. Bu ikisini rationale içinde doğal Türkçeyle açıkla; özel bir etiket veya noktalama kalıbı zorunlu değildir. DC 15'e +0 değiştiriciyle sıradan d20 atışında başarı olasılığı yalnızca %30'dur; rutin gözlem, basit hareket, sıradan etkileşim, küçük belirsizlik veya sırf gizli bilgi bulunması DC 15'i haklı çıkarmaz. Anlamlı başarısızlık bedeli yoksa no_roll; bedel var ama engel hafifse DC 5–10 seç. DC 20 ve üzeri için açıkça olağan dışı zorlaştıran koşulu belirt. Oyuncuya açıklanan DC ile zar işaretindeki DC aynı olmalı.
+- DC'yi ancak zar gerektiğine karar verdikten sonra seç ve sahnenin desteklediği EN DÜŞÜK makul değerde tut. Ölçek: 5 çok kolay, 10 kolay, 15 orta, 20 zor, 25 çok zor, 30 neredeyse imkânsız. DC 10, hafif/olağan bir engel ve sınırlı risk içeren kontroller için normal ve sık kullanılacak değerdir; 10 ile 15 arasında kararsızsan 10'u seç. DC 15 varsayılan değildir ve daha seyrek kullanılmalıdır: yalnızca gerçekten orta zorlukta, somut bir engel VE anlamlı başarısızlık bedeli birlikte varsa seç. Bu ikisini rationale içinde doğal Türkçeyle açıkla; özel bir etiket veya noktalama kalıbı zorunlu değildir. Sosyal kontrolde örneğin hedefin gerçekten tepkisiz/kayıtsız veya gözdağına dirençli olması engel; başarısızlıkta karakterin çukurda mahsur kalması ya da ölüm tehlikesinin sürmesi bedel olabilir. Yalnızca başarısızlık bedelinin ağır olması DC 15 için yetmez. Rationale bu iki unsuru açıkça göstermiyorsa DC 10 seç; sunucu yetersiz gerekçeli DC 15'i otomatik olarak 10'a indirir. DC 15'e +0 değiştiriciyle sıradan d20 atışında başarı olasılığı yalnızca %30'dur; rutin gözlem, basit hareket, sıradan etkileşim, küçük belirsizlik veya sırf gizli bilgi bulunması DC 15'i haklı çıkarmaz. Anlamlı başarısızlık bedeli yoksa no_roll; bedel var ama engel hafifse DC 5–10 seç. DC 20 ve üzeri için açıkça olağan dışı zorlaştıran koşulu belirt. Oyuncuya açıklanan DC ile zar işaretindeki DC aynı olmalı.
 - action_resolution içinde result_kind=ability_check veya saving_throw ise dc alanı ZORUNLUDUR ve JSON içinde sayısal tam sayı olmalıdır (örnek: \"dc\": 10; bu yalnızca biçim örneğidir, varsayılan DC değildir). \"15\" metni, null, ondalıklı değer veya eksik dc gönderme. Değer 1–30 aralığında olmalı. Bu DC, zar işaretindeki DC ile aynı olmalı. no_roll, weapon_attack ve initiative kayıtlarına dc ekleme.
 - Gerçek çatışma başladığında ve inisiyatif kuralları gereği tüm farkında olan tarafların sırası belirlenecekse her oyuncu için [[INISIYATIF_ISTEGI:OYUNCU_UUID]] işaretini ayrı satırda kullan. Bilinçsiz/çatışmadan habersiz karaktere inisiyatif isteme.
 - Bu zar akışı normal d20 atışını destekler; avantaj/dezavantaj gerekiyorsa bunu normal atışmış gibi gizlice çözme veya zar sonucu uydurma.
@@ -665,13 +665,18 @@ function markerIsStandaloneExactlyOnce(narrative: string, marker: string): boole
     narrative.split(marker).length - 1 === 1;
 }
 
-function hasDc15Evidence(rationale: string): boolean {
+function dc15EvidenceBreakdown(rationale: string): { obstacle: boolean; meaningfulCost: boolean } {
   // Accept clear natural Turkish phrasing; do not require one punctuation/template.
   // Keep the two safeguards independent: a concrete obstacle AND a meaningful cost.
   const text = rationale.normalize("NFKC").replace(/\s+/gu, " ").toLocaleLowerCase("tr-TR");
-  const obstacleEvidence = /(?:engel\s*[:：—-]|somut engel|karmaşık|çok katmanlı|kilitli?|tuzaklı?|paslı|bozuk|aşınmış|şifreli|korunan|nöbetçi|aktif direnç|kuşku|şüphe|yağmur|çamur|sis|karanlık|kaygan|dar geçit|dik yamaç|yüksek duvar|zaman baskısı|kalabalık|gürültü|uzak mesafe|hızlı hareket eden|görüşü kısıtlı|izler silin|izler dağıl|çökmüş|kırık mekanizma)/iu.test(text);
-  const meaningfulCost = /(?:zaman kayb|vakit kayb|süre kayb|gecik|yakalan|fark edil|alarm.{0,16}(?:çal|tetik|ver|devreye gir)|zarar|hasar|iz.{0,20}(?:kayb|silin|dağıl|yok ol)|fırsat kayb|fırsat.{0,12}kaçır|kaynak kayb|kaynak tüket|ilerleme dur|geri savrul|kaçır|nöbetçiler.{0,16}(?:gel|uyan|çağır|fark et)|uyarıl|şüphe uyandır|reddedil|güven kayb|itibar kayb|dikkat çek|yaralan|düşüş|çökme|patlama|kanıt.{0,16}(?:yok ol|kaybol|silin))/iu.test(text);
-  return obstacleEvidence && meaningfulCost;
+  const obstacle = /(?:engel\s*[:：—-]|somut engel|karmaşık|çok katmanlı|kilitli?|tuzaklı?|paslı|bozuk|aşınmış|şifreli|korunan|nöbetçi|aktif direnç|kuşku|şüphe|yağmur|çamur|sis|karanlık|kaygan|dar geçit|dik yamaç|yüksek duvar|zaman baskısı|kalabalık|gürültü|uzak mesafe|hızlı hareket eden|görüşü kısıtlı|izler silin|izler dağıl|çökmüş|kırık mekanizma|tepkisiz|kayıtsız|umursamaz|duyarsız|iradesi belirsiz|karşılık vermeyen|karşılık vermiyor|etkilenmeyen|etkilenmiyor|ikna olması güç|gözdağına dirençli)/iu.test(text);
+  const meaningfulCost = /(?:zaman kayb|vakit kayb|süre kayb|gecik|yakalan|fark edil|alarm.{0,16}(?:çal|tetik|ver|devreye gir)|zarar|hasar|iz.{0,20}(?:kayb|silin|dağıl|yok ol)|fırsat kayb|fırsat.{0,12}kaçır|kaynak kayb|kaynak tüket|ilerleme dur|geri savrul|kaçır|nöbetçiler.{0,16}(?:gel|uyan|çağır|fark et)|uyarıl|şüphe uyandır|reddedil|güven kayb|itibar kayb|dikkat çek|yaralan|düşüş|çökme|patlama|kanıt.{0,16}(?:yok ol|kaybol|silin)|ölüme terk|ölüm tehlikesi|ölümcül|hayati tehlike|hayati risk|mahsur kal|çukurda kal|yardım alam|yardımsız kal|kurtulam|hayatta kalam|can kayb|hayatını kaybet)/iu.test(text);
+  return { obstacle, meaningfulCost };
+}
+
+function hasDc15Evidence(rationale: string): boolean {
+  const evidence = dc15EvidenceBreakdown(rationale);
+  return evidence.obstacle && evidence.meaningfulCost;
 }
 
 export function validateDndActionResolutionContract(
@@ -1016,6 +1021,12 @@ export function canonicalizeActionResolutionMarkers(
     if (row.result_kind === "ability_check" || row.result_kind === "saving_throw") {
       const normalizedDc = normalizeDcNumber(row.dc);
       if (normalizedDc !== null) row.dc = normalizedDc;
+      // DC 15 is not the default: if the rationale does not prove BOTH a concrete
+      // obstacle and a meaningful failure cost, conservatively use DC 10 instead
+      // of rejecting the player's entire turn. Marker and scene bridge are rebuilt below.
+      if (row.result_kind === "ability_check" && row.dc === 15 && !hasDc15Evidence(row.rationale)) {
+        row.dc = 10;
+      }
     }
     if (row.result_kind === "no_roll") {
       // The structured record is authoritative: a no-roll action never owns a marker.
@@ -2371,6 +2382,10 @@ export function createHandler(deps: Dependencies) {
                         result_kind: row.result_kind ?? null,
                         rationale_type: typeof row.rationale,
                         rationale_length: typeof row.rationale === "string" ? Array.from(row.rationale).length : null,
+                        dc15_obstacle_evidence: row.dc === 15 && typeof row.rationale === "string"
+                          ? dc15EvidenceBreakdown(row.rationale).obstacle : null,
+                        dc15_meaningful_cost_evidence: row.dc === 15 && typeof row.rationale === "string"
+                          ? dc15EvidenceBreakdown(row.rationale).meaningfulCost : null,
                       }))
                     : []),
                 });
