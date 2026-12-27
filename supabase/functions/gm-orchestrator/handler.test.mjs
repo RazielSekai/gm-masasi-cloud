@@ -2148,6 +2148,39 @@ test("uncertain search and NPC influence attempts cannot be persisted as no-roll
     naturalDc15, "Nero mekanizmayı çözer.\n" + simpleObservationMarker, roster,
   ), null, "natural Turkish phrasing with a concrete obstacle and real cost should pass without template labels");
 
+  const socialDc15Marker = "[[ZAR_ISTEGI:" + userId + ":cha:15:kontrol:intimidation]]";
+  const socialDc15 = [{
+    ...justifiedDc15[0],
+    action_summary: "Raziel enerji yansımasının kararını değiştirmek için ultimatom verir.",
+    ability: "cha",
+    skill: "intimidation",
+    marker: socialDc15Marker,
+    rationale: "Karşısındaki enerji yansımasının tepkisiz ve iradesi belirsiz görünümü gözdağını zorlaştırıyor; başarısız olursa Raziel çukurda mahsur kalacak ve ölüm tehlikesi sürecek.",
+  }];
+  assert.equal(validateDndActionResolutionContract(
+    socialDc15, "Raziel yansımaya ultimatom verir.\\n" + socialDc15Marker, roster,
+  ), null, "social resistance and the risk of remaining trapped should justify DC 15 when both are explicit");
+
+  const unsupportedDc15Marker = "[[ZAR_ISTEGI:" + userId + ":int:15:kontrol:investigation]]";
+  const unsupportedDc15 = [{
+    ...justifiedDc15[0],
+    marker: unsupportedDc15Marker,
+    rationale: "Eylemin sonucu belirsiz; seçilen kontrol bu belirsizliği çözer.",
+  }];
+  const loweredDc15 = canonicalizeActionResolutionMarkers(
+    "Nero mekanizmayı dener.\\n" + unsupportedDc15Marker + "\\n\\nNero sonucu bekler.",
+    unsupportedDc15,
+    { player_hook: "Nero sonucu bekler.", pending_markers: [unsupportedDc15Marker], transition: "await_roll" },
+  );
+  assert.ok(loweredDc15);
+  assert.equal(loweredDc15.action_resolution[0].dc, 10, "unsupported DC 15 should conservatively become DC 10");
+  const loweredMarker = "[[ZAR_ISTEGI:" + userId + ":int:10:kontrol:investigation]]";
+  assert.equal(loweredDc15.action_resolution[0].marker, loweredMarker);
+  assert.equal(loweredDc15.narrative.includes(unsupportedDc15Marker), false);
+  assert.equal(loweredDc15.narrative.includes(loweredMarker), true);
+  assert.deepEqual(loweredDc15.scene_bridge.pending_markers, [loweredMarker]);
+  assert.equal(loweredDc15.scene_bridge.transition, "await_roll");
+
   const rainAndLostTrailDc15 = [{
     ...justifiedDc15[0],
     action_summary: "Nero yağmur altında silinmekte olan ayak izlerini takip eder.",
