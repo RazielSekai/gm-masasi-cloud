@@ -1849,6 +1849,50 @@ test("server derives saving throw, attack and initiative markers from structured
   }
 });
 
+test("numeric-string DCs are normalized without weakening the 1–30 integer guard", () => {
+  const roster = { players: [{ id: userId, display_name: "Test Oyuncusu" }] };
+  for (const kind of ["ability_check", "saving_throw"]) {
+    const valid = [{
+      player_id: userId,
+      action_summary: kind === "ability_check" ? "Bir izi dikkatle inceler" : "Büyü etkisine direnmeye çalışır",
+      result_kind: kind,
+      check_mode: "individual",
+      ability: "wis",
+      ...(kind === "ability_check" ? { skill: "perception" } : {}),
+      dc: " 15 ",
+      marker: "",
+      rationale: "Sonuç belirsiz ve ilgili mekanik atış gerekli.",
+    }];
+    const normalized = canonicalizeActionResolutionMarkers("Deneme sonucu bekleniyor.", valid);
+    assert.equal(normalized.action_resolution[0].dc, 15);
+    assert.equal(typeof normalized.action_resolution[0].dc, "number");
+    assert.equal(validateDndActionResolutionContract(
+      normalized.action_resolution, normalized.narrative, roster,
+    ), null, kind + " string DC should normalize to a numeric integer");
+
+    for (const invalidDc of ["15.5", "0", "31", null, undefined]) {
+      const invalid = [{ ...valid[0], dc: invalidDc, marker: "" }];
+      const candidate = canonicalizeActionResolutionMarkers("Deneme sonucu bekleniyor.", invalid);
+      const issue = validateDndActionResolutionContract(
+        candidate.action_resolution, candidate.narrative, roster,
+      );
+      assert.equal(
+        issue.code,
+        kind === "ability_check" ? "dnd_action_resolution_dc_invalid" : "dnd_action_resolution_save_dc_invalid",
+        kind + " must reject invalid DC " + String(invalidDc),
+      );
+    }
+
+    for (const dc of [1, 30]) {
+      const boundary = [{ ...valid[0], dc, marker: "" }];
+      const candidate = canonicalizeActionResolutionMarkers("Deneme sonucu bekleniyor.", boundary);
+      assert.equal(validateDndActionResolutionContract(
+        candidate.action_resolution, candidate.narrative, roster,
+      ), null, kind + " should accept boundary DC " + dc);
+    }
+  }
+});
+
 test("all 18 D&D 5e 2014 skills map to a supported ability-check marker", () => {
   const skills = [
     ["acrobatics", "dex"], ["animal_handling", "wis"], ["arcana", "int"],
