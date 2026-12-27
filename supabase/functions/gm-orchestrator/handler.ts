@@ -1707,8 +1707,8 @@ export function createHandler(deps: Dependencies) {
         ? parsedError.error.message
         : typeof result.errorText === "string" ? result.errorText : "no_provider_detail";
       const safeProviderMessage = providerMessage
-        .replace(/[\\u0000-\\u001f\\u007f]/gu, " ")
-        .replace(/\\s+/gu, " ")
+        .replace(/[\u0000-\u001f\u007f]/gu, " ")
+        .replace(/\s+/gu, " ")
         .trim()
         .slice(0, 240) || "no_provider_detail";
       throw new Error(`gemini_provider_http_${result.status}:${safeProviderMessage}`);
