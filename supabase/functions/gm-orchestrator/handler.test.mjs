@@ -1042,8 +1042,9 @@ test("Gemini-created consequential NPC receives its private profile in the same 
 
   const { handler, calls } = setup({
     env: {
-      // A stale V4 legacy kill switch must not disable the explicit V5 GM-turn path.
+      // Neither legacy nor V5 write flags may silently disable the required V5 GM-turn receipt.
       GM_V4_WRITE_ENABLED: "false",
+      GM_V5_GM_TURN_WRITE_ENABLED: "false",
       SUPABASE_SERVICE_ROLE_KEY: "TEST_SERVICE_ROLE_SECRET",
     },
     rpcReplies,
