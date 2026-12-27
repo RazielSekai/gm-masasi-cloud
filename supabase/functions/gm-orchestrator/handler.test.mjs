@@ -1627,7 +1627,7 @@ test("short player-turn draft is expanded in a dedicated pass before the single 
   assert.equal(repairRequest.tools, undefined, "the expansion pass cannot call write or mechanics tools");
   assert.match(repairRequest.system_instruction, /SAHNE GENİŞLETİCİSİ/);
   assert.match(repairRequest.system_instruction, /180–350 Türkçe karakter/);
-  assert.match(repairRequest.input[0].content[0].text, /550–900 Türkçe karakter/);
+  assert.match(repairRequest.input[0].content[0].text, /180–350 Türkçe karakter/);
   const applyCall = calls.find(x => x.url.includes("/rpc/dnd_apply_gm_update_v4"));
   assert.ok(applyCall, "expanded scene must use the normal V4 write path");
   assert.equal(JSON.parse(applyCall.init.body).p_update.narrative, expandedNarrative + "\n\n" + shortHook);
