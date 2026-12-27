@@ -1339,9 +1339,9 @@ Deno.test("Anonymous S-02 player sends a signed narrative turn through Runtime w
       }
       if (url.endsWith("/functions/v1/gm-orchestrator")) {
         orchestratorCalls += 1;
-        const headers = init?.headers as Record<string, string>;
-        if (headers.Authorization !== "Bearer " + serviceApiKey) {
-          throw new Error("Runtime did not call the Orchestrator with the server role");
+        const headers = new Headers(init?.headers);
+        if (headers.has("authorization") || headers.get("apikey") !== serviceApiKey) {
+          throw new Error("Runtime did not call the Orchestrator with apikey-only server authentication");
         }
         if (body?.protocol !== "GM_NARRATIVE_BRIDGE_V1" ||
             body?.user_id !== USER_ID ||
