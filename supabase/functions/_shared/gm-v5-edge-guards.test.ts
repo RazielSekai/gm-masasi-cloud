@@ -60,7 +60,7 @@ Deno.test("Runtime V5 is enabled by default but remains explicitly disableable",
   }
 });
 
-Deno.test("Combat Owner rejects non-service JWTs before database access", async () => {
+Deno.test("Combat Owner rejects non-service credentials before database access", async () => {
   let fetchCount = 0;
   const handler = createCombatOwnerHandler({
     env: () => "true",
@@ -78,7 +78,7 @@ Deno.test("Combat Owner rejects non-service JWTs before database access", async 
     body: "{}",
   }));
   const body = await response.json();
-  if (response.status !== 401 || body.error_code !== "SERVICE_ROLE_REQUIRED" || fetchCount !== 0) {
+  if (response.status !== 401 || body.error_code !== "SERVICE_CREDENTIAL_REQUIRED" || fetchCount !== 0) {
     throw new Error("Combat Owner accepted a non-service JWT");
   }
 });
