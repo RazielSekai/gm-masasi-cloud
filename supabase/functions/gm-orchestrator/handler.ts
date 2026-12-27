@@ -100,6 +100,7 @@ const DND_5E_ROLL_REQUEST_INSTRUCTION = `D&D 5E 2014 — OYUNCUYA ÖZEL ZAR İST
 - İşareti tek başına ayrı bir satıra koy. Şu özellik kodlarını kullan: str, dex, con, int, wis, cha. Tür yalnızca kontrol veya kurtarma olabilir.
 - D&D 5e 2014'teki 18 becerinin tamamını kullan; yalnızca Investigation/Persuasion/Perception'a indirgeme: Kuvvet—athletics; Çeviklik—acrobatics, sleight_of_hand, stealth; Zekâ—arcana, history, investigation, nature, religion; Akıl—animal_handling, insight, medicine, perception, survival; Karizma—deception, intimidation, performance, persuasion. Doğa bilgisi/bitki-canlı/ekoloji → çoğunlukla Intelligence (Nature); tarih, hanedan, eski olay/yer bilgisi → Intelligence (History); büyü ve esrar → Intelligence (Arcana); dinî ritüel/tanrı/sembol → Intelligence (Religion); yaralanma/tedavi → Wisdom (Medicine); hayvanı yatıştırma/eğitme → Wisdom (Animal Handling); niyet okuma/yalan sezme → Wisdom (Insight); sahne/şarkı/oyunculuk → Charisma (Performance); el çabukluğu/cepçilik → Dexterity (Sleight of Hand); tırmanma/yüzme/zorla açma → Strength (Athletics); denge/sıçrama/akrobatik hareket → Dexterity (Acrobatics). Bunlar örnektir; gerçek eylemin niteliğine göre 18 becerinin herhangi birini veya becerisiz altı yetenek kontrolünü seç. PHB 2014'te DM takdiriyle beceri farklı bir yetenekle kullanılabilir; böyle yapıyorsan kısa gerekçeyi action_resolution.skill_ability_override_reason alanına yaz. Beceri kodu yoksa işaret biçimi [[ZAR_ISTEGI:UUID:wis:15:kontrol]] olur. Kurtarma işaretlerinde beceri kodu kullanma.
 - Zorluk numarasını sahnenin kanıtlarına göre belirle; yaklaşık ölçek: 5 çok kolay, 10 kolay, 15 orta, 20 zor, 25 çok zor, 30 neredeyse imkânsız. Oyuncuya açıklanan DC ile işaretteki DC aynı olmalı.
+- action_resolution içinde result_kind=ability_check veya saving_throw ise dc alanı ZORUNLUDUR ve JSON içinde sayısal tam sayı olmalıdır (örnek: \"dc\": 15). \"15\" metni, null, ondalıklı değer veya eksik dc gönderme. Değer 1–30 aralığında olmalı. Bu DC, zar işaretindeki DC ile aynı olmalı. no_roll, weapon_attack ve initiative kayıtlarına dc ekleme.
 - Gerçek çatışma başladığında ve inisiyatif kuralları gereği tüm farkında olan tarafların sırası belirlenecekse her oyuncu için [[INISIYATIF_ISTEGI:OYUNCU_UUID]] işaretini ayrı satırda kullan. Bilinçsiz/çatışmadan habersiz karaktere inisiyatif isteme.
 - Bu zar akışı normal d20 atışını destekler; avantaj/dezavantaj gerekiyorsa bunu normal atışmış gibi gizlice çözme veya zar sonucu uydurma.
 - Oyuncu listesi yoksa veya UUID doğrulanamıyorsa zar işareti üretme; mekanik çözümün beklediğini açıkça belirt.
@@ -679,7 +680,7 @@ export function validateDndActionResolutionContract(
         return failCheck("dnd_action_resolution_ability_invalid", "Yetenek kontrolünde str, dex, con, int, wis veya cha seç.");
       }
       if (!Number.isInteger(raw.dc) || raw.dc < 1 || raw.dc > 30) {
-        return failCheck("dnd_action_resolution_dc_invalid", "Yetenek kontrolü için kanıta dayalı DC 1–30 arasında olmalı.");
+        return failCheck("dnd_action_resolution_dc_invalid", "Yetenek kontrolünde dc alanı zorunludur: JSON sayısı olarak 1–30 arasında tam sayı gönder (ör. \"dc\": 15); metin, null, ondalık veya eksik değer geçersizdir. DC'yi sahne kanıtlarına göre belirle.");
       }
       if (skill !== undefined) {
         const expectedAbility = DND_2014_SKILL_ABILITY[skill];
@@ -708,7 +709,7 @@ export function validateDndActionResolutionContract(
         return failCheck("dnd_action_resolution_save_skill_forbidden", "Kurtarma atışında beceri kodu kullanılmaz.");
       }
       if (!Number.isInteger(raw.dc) || raw.dc < 1 || raw.dc > 30) {
-        return failCheck("dnd_action_resolution_save_dc_invalid", "Kurtarma ZN/DC değeri 1–30 arasında olmalı.");
+        return failCheck("dnd_action_resolution_save_dc_invalid", "Kurtarma için dc alanı zorunludur: JSON sayısı olarak 1–30 arasında tam sayı gönder (ör. \"dc\": 15); metin, null, ondalık veya eksik değer geçersizdir.");
       }
       expectedMarker = "[[ZAR_ISTEGI:" + playerId + ":" + ability + ":" + raw.dc + ":kurtarma]]";
     } else if (kind === "weapon_attack") {
@@ -789,6 +790,16 @@ export function validateDndActionResolutionContract(
   return null;
 }
 
+function normalizeDcNumber(value: unknown): number | null {
+  if (Number.isInteger(value)) return value as number;
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  // Gemini can occasionally serialize an integer as a JSON string. Accept only
+  // an unambiguous digit-only integer; all range checks remain authoritative.
+  if (!/^\\d{1,2}$/u.test(text)) return null;
+  return Number(text);
+}
+
 export function canonicalizeActionResolutionMarkers(
   narrative: unknown,
   actionResolution: unknown,
@@ -800,6 +811,10 @@ export function canonicalizeActionResolutionMarkers(
     if (!isRecord(entry)) return entry;
     const row: AnyRecord = { ...entry };
     const playerId = typeof row.player_id === "string" ? row.player_id.toLowerCase() : "";
+    if (row.result_kind === "ability_check" || row.result_kind === "saving_throw") {
+      const normalizedDc = normalizeDcNumber(row.dc);
+      if (normalizedDc !== null) row.dc = normalizedDc;
+    }
     if (row.result_kind === "no_roll") {
       // The structured record is authoritative: a no-roll action never owns a marker.
       row.marker = "";
@@ -2046,6 +2061,18 @@ export function createHandler(deps: Dependencies) {
                   request_id: parsed.request_id,
                   code: actionIssue.code,
                   retry_count: actionResolutionRetryCount,
+                  dc_diagnostics: (Array.isArray(call.arguments?.action_resolution)
+                    ? call.arguments.action_resolution
+                      .filter((row: unknown) => isRecord(row) && ["ability_check", "saving_throw"].includes(row.result_kind))
+                      .map((row: AnyRecord) => ({
+                        result_kind: row.result_kind,
+                        dc_type: typeof row.dc,
+                        dc_value: typeof row.dc === "string" ? row.dc.slice(0, 8) :
+                          typeof row.dc === "number" ? row.dc : row.dc == null ? null : "other",
+                        dc_is_integer: Number.isInteger(row.dc),
+                        dc_in_range: Number.isInteger(row.dc) && row.dc >= 1 && row.dc <= 30,
+                      }))
+                    : []),
                 });
                 return fail(422, actionIssue.code);
               }
