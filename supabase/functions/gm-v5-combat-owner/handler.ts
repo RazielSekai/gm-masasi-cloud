@@ -99,6 +99,15 @@ function jwtRole(authorization: string | null): string | null {
   }
 }
 
+function constantTimeEqual(left: string, right: string): boolean {
+  if (left.length !== right.length) return false;
+  let difference = 0;
+  for (let index = 0; index < left.length; index += 1) {
+    difference |= left.charCodeAt(index) ^ right.charCodeAt(index);
+  }
+  return difference === 0;
+}
+
 function validateOwnerRequest(value: unknown, action: OwnerEnvelope["action"]): OwnerRequest {
   if (!isRecord(value)) throw new Error("OWNER_REQUEST_INVALID");
   const allowed = [
@@ -290,7 +299,6 @@ async function rpc(
     method: "POST",
     headers: {
       apikey: serviceKey,
-      Authorization: "Bearer " + serviceKey,
       "Content-Type": "application/json",
       Accept: "application/json",
     },
@@ -506,9 +514,6 @@ export function createHandler(deps: Dependencies = {}) {
 
   return async function handle(httpRequest: Request): Promise<Response> {
     if (httpRequest.method !== "POST") return errorResponse(405, "METHOD_NOT_ALLOWED");
-    if (jwtRole(httpRequest.headers.get("authorization")) !== "service_role") {
-      return errorResponse(401, "SERVICE_ROLE_REQUIRED");
-    }
 
     const enabled = env("GM_V5_CORE_01A_ENABLED") !== "false";
     if (!enabled) return errorResponse(403, "V5_FEATURE_DISABLED");
@@ -516,6 +521,15 @@ export function createHandler(deps: Dependencies = {}) {
     const supabaseUrl = env("SUPABASE_URL") ?? "";
     const serviceKey = env("SUPABASE_SERVICE_ROLE_KEY") ?? "";
     if (!supabaseUrl || !serviceKey) return errorResponse(503, "OWNER_CONFIGURATION_MISSING");
+
+    // New-format sb_secret_* keys are API keys, not JWTs. Internal Runtime calls
+    // authenticate with the exact secret key in the apikey header; legacy
+    // service_role JWTs remain accepted during migration.
+    const suppliedApiKey = httpRequest.headers.get("apikey") ?? "";
+    const legacyServiceRole = jwtRole(httpRequest.headers.get("authorization")) === "service_role";
+    if (!legacyServiceRole && !constantTimeEqual(suppliedApiKey, serviceKey)) {
+      return errorResponse(401, "SERVICE_CREDENTIAL_REQUIRED");
+    }
 
     try {
       const raw = await readBody(httpRequest);
