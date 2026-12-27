@@ -88,6 +88,33 @@ function normalizedBaseMemory(raw) {
   return base;
 }
 
+export function normalizeMemoryPatch(patch) {
+  if (!isObject(patch)) fail("v4_memory_patch_required");
+
+  const normalized = { set: {}, upsert: {}, remove: {} };
+  for (const section of ["set", "upsert", "remove"]) {
+    const value = patch[section];
+    if (value === undefined) continue;
+    if (!isObject(value)) fail("v4_memory_patch_sections_invalid");
+    normalized[section] = clone(value);
+  }
+
+  // Gemini bazen koleksiyonları yanlışlıkla memory_patch köküne koyabiliyor.
+  // Yalnızca bilinen koleksiyon dizilerini upsert altına taşı; veriyi düşürme.
+  // Bilinmeyen kökleri ve dizi olmayan değerleri reddetmeye devam et.
+  for (const [key, value] of Object.entries(patch)) {
+    if (["set", "upsert", "remove"].includes(key)) continue;
+    if (!Object.hasOwn(COLLECTION_LIMITS, key)) fail(`v4_memory_patch_unknown_root_${key}`);
+    if (!Array.isArray(value)) fail(`v4_memory_patch_legacy_root_${key}_not_array`);
+
+    const existing = normalized.upsert[key] ?? [];
+    if (!Array.isArray(existing)) fail(`v4_memory_patch_${key}_upsert_invalid`);
+    normalized.upsert[key] = [...existing, ...clone(value)];
+  }
+
+  return normalized;
+}
+
 function assertNoPrivateOrMechanicalFields(item, collection) {
   const forbidden = new Set([
     "characterfacts", "inventory", "inventorystate", "currency", "gold",
@@ -293,13 +320,8 @@ function validateCheckpoint(raw, roomCode, turnNo, nextRevision, previous) {
 
 export function applyMemoryPatch(baseRaw, patch, players, { roomCode, turnNo, checkpoint } = {}) {
   const before = normalizedBaseMemory(baseRaw);
-  if (!isObject(patch)) fail("v4_memory_patch_required");
-  const allowedPatchKeys = new Set(["set", "upsert", "remove"]);
-  for (const key of Object.keys(patch)) if (!allowedPatchKeys.has(key)) fail(`v4_memory_patch_unknown_root_${key}`);
-  const set = patch.set ?? {};
-  const upsert = patch.upsert ?? {};
-  const remove = patch.remove ?? {};
-  if (!isObject(set) || !isObject(upsert) || !isObject(remove)) fail("v4_memory_patch_sections_invalid");
+  const normalizedPatch = normalizeMemoryPatch(patch);
+  const { set, upsert, remove } = normalizedPatch;
 
   const memory = clone(before);
   for (const key of Object.keys(set)) {
@@ -874,7 +896,7 @@ function validateSubmission(args) {
       new Set(resolved_roll_receipt_ids).size !== resolved_roll_receipt_ids.length) {
     fail("v4_resolved_roll_receipt_ids_invalid");
   }
-  return { narrative, memory_patch: clone(args.memory_patch), ne: args.ne, checkpoint: args.checkpoint, atlas_updates: clone(atlas), journal_updates: clone(journal), inventory_ops, currency_ops, action_resolution, scene_bridge, resolved_roll_receipt_ids };
+  return { narrative, memory_patch: normalizeMemoryPatch(args.memory_patch), ne: args.ne, checkpoint: args.checkpoint, atlas_updates: clone(atlas), journal_updates: clone(journal), inventory_ops, currency_ops, action_resolution, scene_bridge, resolved_roll_receipt_ids };
 }
 
 async function callRpc(fetcher, supabaseUrl, apiKey, authHeader, name, args, timeoutMs = 15_000) {
@@ -1500,10 +1522,42 @@ export const V4_SUBMIT_TOOL = {
       narrative: { type: "string", minLength: 1, maxLength: 6000 },
       memory_patch: {
         type: "object",
+        description: "Hafıza farkı yalnızca set, upsert ve remove köklerini kullanır. NPC/görev/ipucu/karar/açık konu koleksiyonları doğrudan memory_patch köküne değil, upsert veya remove altına yazılır. Değişiklik yoksa üç alanı da boş nesne gönder.",
         properties: {
-          set: { type: "object" },
-          upsert: { type: "object" },
-          remove: { type: "object" },
+          set: {
+            type: "object",
+            description: "Yalnızca kampanya, sahne ve oyun zamanı gibi tekil alanları güncelle.",
+            properties: {
+              campaign: { type: "string", maxLength: 800 },
+              scene: { type: "string", maxLength: 800 },
+              game_time_seconds: { type: "integer", minimum: 0 },
+            },
+            additionalProperties: false,
+          },
+          upsert: {
+            type: "object",
+            description: "Yeni veya güncellenen kayıtlar koleksiyon dizileri olarak yalnızca burada bulunur.",
+            properties: {
+              npcs: { type: "array", maxItems: 16, items: { type: "object" } },
+              quests: { type: "array", maxItems: 10, items: { type: "object" } },
+              clues: { type: "array", maxItems: 14, items: { type: "object" } },
+              decisions: { type: "array", maxItems: 12, items: { type: "object" } },
+              open_threads: { type: "array", maxItems: 12, items: { type: "object" } },
+            },
+            additionalProperties: false,
+          },
+          remove: {
+            type: "object",
+            description: "Silinecek kayıtların kararlı kimlikleri; her değer dizi olmalıdır.",
+            properties: {
+              npcs: { type: "array", maxItems: 16, items: { type: "string" } },
+              quests: { type: "array", maxItems: 10, items: { type: "string" } },
+              clues: { type: "array", maxItems: 14, items: { type: "string" } },
+              decisions: { type: "array", maxItems: 12, items: { type: "string" } },
+              open_threads: { type: "array", maxItems: 12, items: { type: "string" } },
+            },
+            additionalProperties: false,
+          },
         },
         required: ["set", "upsert", "remove"],
         additionalProperties: false,
