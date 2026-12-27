@@ -31,9 +31,13 @@ type Dependencies = {
   now?: () => number;
   uuid?: () => string;
   timeoutMs?: number;
+  geminiTimeoutMs?: number;
 };
 
 const DEFAULT_MODEL = "gemini-3.1-flash-lite";
+// Gemini generation is a slower external dependency than the local Supabase RPCs.
+// Keep the RPC/auth timeout short; allow model responses up to 35s.
+export const DEFAULT_GEMINI_TIMEOUT_MS = 35_000;
 const MAX_BODY_BYTES = 24 * 1024;
 const MAX_RESPONSE_BYTES = 256 * 1024;
 const MAX_TOOL_ROUNDS = 6;
@@ -1240,6 +1244,7 @@ export function createHandler(deps: Dependencies) {
   const now = deps.now ?? Date.now;
   const uuid = deps.uuid ?? (() => crypto.randomUUID());
   const timeoutMs = deps.timeoutMs ?? 15_000;
+  const geminiTimeoutMs = deps.geminiTimeoutMs ?? DEFAULT_GEMINI_TIMEOUT_MS;
   const attempts = new Map<string, { start: number; count: number }>();
 
   async function authenticate(authHeader: string, supabaseUrl: string, apiKey: string): Promise<string> {
@@ -1734,7 +1739,7 @@ export function createHandler(deps: Dependencies) {
           headers: { "content-type": "application/json", "x-goog-api-key": key },
           body: JSON.stringify(requestBody),
         },
-        timeoutMs,
+        geminiTimeoutMs,
         MAX_RESPONSE_BYTES,
       );
     } catch (error) {
