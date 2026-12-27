@@ -796,7 +796,7 @@ function normalizeDcNumber(value: unknown): number | null {
   const text = value.trim();
   // Gemini can occasionally serialize an integer as a JSON string. Accept only
   // an unambiguous digit-only integer; all range checks remain authoritative.
-  if (!/^\\d{1,2}$/u.test(text)) return null;
+  if (!/^\d{1,2}$/u.test(text)) return null;
   return Number(text);
 }
 
