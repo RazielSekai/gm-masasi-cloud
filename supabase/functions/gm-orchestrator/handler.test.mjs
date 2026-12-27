@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHandler, validateDndActionResolutionContract, canonicalizeActionResolutionMarkers } from "./handler.ts";
+import { createHandler, validateDndActionResolutionContract, canonicalizeActionResolutionMarkers, normalizeNullableNoRollFields } from "./handler.ts";
 import { normalizePendingRollSubmission, normalizeJournalUpdates, normalizeMemoryPatch, V4_SUBMIT_TOOL } from "./v4-adapter.mjs";
 import { signRuntimeAttestation } from "../_shared/gm-v5-attestation.ts";
 import {
@@ -2648,6 +2648,41 @@ test("an empty authoritative pending-roll list clears stale model-proposed recei
 
   assert.deepEqual(normalized.resolved_roll_receipt_ids, []);
   assert.deepEqual(submission.resolved_roll_receipt_ids, [staleReceiptId]);
+});
+
+test("null optional D&D fields on no-roll actions are treated as omitted, while real values stay invalid", () => {
+  const row = {
+    ...noRollResolution("Raziel hana girer ve boş bir sandalyeye oturur.")[0],
+    ability: null,
+    skill: null,
+    dc: null,
+    target_actor_id: null,
+    weapon_instance_id: null,
+  };
+  const [normalized] = normalizeNullableNoRollFields([row]);
+  for (const field of ["ability", "skill", "dc", "target_actor_id", "weapon_instance_id"]) {
+    assert.equal(normalized[field], undefined, field + " null should be omitted for no_roll");
+  }
+  assert.equal(
+    validateDndActionResolutionContract(
+      [normalized],
+      "Raziel hana girer ve boş bir sandalyeye oturur.",
+      { players: [{ id: userId }] },
+      "Raziel hana girer ve boş bir sandalyeye oturur.",
+    ),
+    null,
+  );
+
+  const genuinelyInvalid = normalizeNullableNoRollFields([{ ...row, ability: "wis" }]);
+  assert.equal(
+    validateDndActionResolutionContract(
+      genuinelyInvalid,
+      "Raziel hana girer ve boş bir sandalyeye oturur.",
+      { players: [{ id: userId }] },
+      "Raziel hana girer ve boş bir sandalyeye oturur.",
+    )?.code,
+    "dnd_action_resolution_no_roll_invalid",
+  );
 });
 
 test("canonicalizer fills an omitted rationale for no-roll actions before contract validation", () => {
