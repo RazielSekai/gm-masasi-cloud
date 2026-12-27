@@ -647,6 +647,10 @@ export function validateDndActionResolutionContract(
   const declaredMarkers: string[] = [];
   const actionIdentities = new Set<string>();
   const groupRecords = new Map<string, AnyRecord[]>();
+  const observationVerbPattern = /(?:\bincele\w*|\bbak\w*|\bgözlemle\w*|\bseyret\w*|\bizle\w*|\boku\w*)/iu;
+  const explicitInterpretationPattern = /(?:ne\s+olduğunu|anlamını|büyü|sihir|şifre|gizli|tespit\s+et|doğasını\s+çöz|işaretin\s+anlamı)/iu;
+  const userText = typeof userMessage === "string" ? userMessage : "";
+
 
   for (const raw of value) {
     if (!isRecord(raw)) return failCheck("dnd_action_resolution_record_invalid", "Her action_resolution kaydı geçerli bir nesne olmalı.");
@@ -689,6 +693,10 @@ export function validateDndActionResolutionContract(
       }
       if (!Number.isInteger(raw.dc) || raw.dc < 1 || raw.dc > 30) {
         return failCheck("dnd_action_resolution_dc_invalid", "Yetenek kontrolünde dc alanı zorunludur: JSON sayısı olarak 1–30 arasında tam sayı gönder (ör. \"dc\": 10); metin, null, ondalık veya eksik değer geçersizdir. DC'yi sahne kanıtlarına göre belirle.");
+      }
+      if (simpleVisibleObservation) {
+        return failCheck("dnd_action_resolution_visible_observation_no_roll",
+          "Oyuncu yalnızca görünen bir nesneye/ışığa bakmak veya onu incelemek istiyor. Bu hamle için yetenek kontrolü ve zar işareti üretme; result_kind=no_roll kullan, görülebilen renk/şekil/hareket gibi ayrıntıları ücretsiz anlat. Gizli anlamı çözme, büyüyü tanımlama veya saklı ipucu çıkarma oyuncu tarafından ayrıca istenirse ve başarısızlığın anlamlı bedeli varsa yeni bir kontrol değerlendir.");
       }
       if (raw.dc === 15) {
         const mediumEvidence = raw.rationale.match(
@@ -786,17 +794,9 @@ export function validateDndActionResolutionContract(
     /(?:redded|diren|kuşk|şüphe|şart\s+koş|kanıt\s+iste|silahı\s+verm|kapıyı\s+kilitle)/iu,
     /(?:başarısızlık\s+bedeli|başarısız\s+olursa|başaramazsa|başaramadığı\s+takdirde)/iu,
   ];
-  const observationVerbPattern = /(?:\bincele\w*|\bbak\w*|\bgözlemle\w*|\bseyret\w*|\bizle\w*|\boku\w*)/iu;
-  const explicitInterpretationPattern = /(?:ne\s+olduğunu|anlamını|büyü|sihir|şifre|gizli|tespit\s+et|doğasını\s+çöz|işaretin\s+anlamı)/iu;
-  const userText = typeof userMessage === "string" ? userMessage : "";
   const simpleVisibleObservation = observationVerbPattern.test(userText) &&
     !explicitInterpretationPattern.test(userText) &&
     !meaningfulFailurePatterns.some((pattern) => pattern.test(userText));
-  if (simpleVisibleObservation && Array.isArray(value) &&
-      value.some((raw) => isRecord(raw) && raw.result_kind === "ability_check")) {
-    return failCheck("dnd_action_resolution_visible_observation_no_roll",
-      "Oyuncu yalnızca görünen bir nesneye/ışığa bakmak veya onu incelemek istiyor. Bu hamle için yetenek kontrolü ve zar işareti üretme; result_kind=no_roll kullan, görülebilen renk/şekil/hareket gibi ayrıntıları ücretsiz anlat. Gizli anlamı çözme, büyüyü tanımlama veya saklı ipucu çıkarma oyuncu tarafından ayrıca istenirse ve başarısızlığın anlamlı bedeli varsa yeni bir kontrol değerlendir.");
-  }
   const noRollRows = Array.isArray(value)
     ? value.filter((raw) => isRecord(raw) && raw.result_kind === "no_roll" && typeof raw.action_summary === "string")
     : [];
