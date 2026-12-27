@@ -17,6 +17,10 @@ DECLARE
   v_check_rows integer;
   v_receipts integer;
   v_caught boolean;
+  v_stale_roll jsonb;
+  v_stale_revision bigint;
+  v_stale_approved_revision bigint;
+  v_stale_sheet jsonb;
 BEGIN
   IF to_regprocedure('public.s02_roll_gm_request(text,text,text,text,integer)') IS NULL THEN
     RAISE EXCEPTION 'S02_GM_CHECK_REQUEST_FUNCTION_MISSING';
@@ -178,6 +182,87 @@ BEGIN
    WHERE room_id=v_room_id AND request_kind='check';
   IF v_check_rows<>2 THEN
     RAISE EXCEPTION 'S02_INVALID_CHECK_ATTEMPTS_WROTE_RECEIPTS: %',v_check_rows;
+  END IF;
+
+  -- A change to AC/loadout marks the full sheet stale but retains the last
+  -- approved snapshot. Ability checks and saving throws still work when the
+  -- actual roll inputs (level and ability scores) are unchanged.
+  UPDATE public.dnd_players
+     SET character = jsonb_set(
+       jsonb_set(
+         jsonb_set(character,'{ac}','13'::jsonb,true),
+         '{acSource}','"Deri Zırh"'::jsonb,true
+       ),
+       '{inventoryState,items}',
+       '[{"instanceId":"s02-loadout-test","catalogId":"phb:leather-armor","name":"Deri Zırh","quantity":1,"equippedSlot":"armor","snapshot":{"id":"phb:leather-armor","name":"Deri Zırh"}}]'::jsonb,
+       true
+     )
+   WHERE id=v_player_one;
+
+  SELECT revision,approved_revision,approved_sheet
+    INTO v_stale_revision,v_stale_approved_revision,v_stale_sheet
+    FROM gm_s02.bindings
+   WHERE room_id=v_room_id AND member_id=v_player_one;
+  IF v_stale_sheet IS NULL OR v_stale_revision IS NOT DISTINCT FROM v_stale_approved_revision THEN
+    RAISE EXCEPTION 'S02_LOADOUT_CHANGE_DID_NOT_PRESERVE_STALE_APPROVAL_SNAPSHOT';
+  END IF;
+
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES (
+    v_room_id,0,NULL,'gm',
+    'Loadout changed; a Wisdom check remains available.' || E'\\n' ||
+    '[[ZAR_ISTEGI:' || v_player_one::text || ':wis:11:kontrol]]',
+    'party'
+  );
+  PERFORM set_config('request.jwt.claim.sub',v_user_one::text,true);
+  v_stale_roll := public.s02_roll_gm_request(
+    'GME2E01','fixture-invite-key-not-a-secret','wis','check',NULL
+  );
+  IF v_stale_roll->'result'->>'ability'<>'wis'
+     OR v_stale_roll->'result'->>'dc'<>'11'
+     OR v_stale_roll->>'receipt_id' IS NULL THEN
+    RAISE EXCEPTION 'S02_LOADOUT_CHANGE_BLOCKED_CORE_ROLL: %',v_stale_roll;
+  END IF;
+
+  SELECT count(*)::integer INTO v_check_rows
+    FROM gm_s02.roll_requests
+   WHERE room_id=v_room_id AND request_kind='check';
+  IF v_check_rows<>3 THEN
+    RAISE EXCEPTION 'S02_LOADOUT_CHANGE_DID_NOT_CREATE_EXACTLY_ONE_CHECK_RECEIPT: %',v_check_rows;
+  END IF;
+
+  -- Actual roll inputs remain protected: an unreviewed ability-score change
+  -- must still block the check rather than silently using stale values.
+  UPDATE public.dnd_players
+     SET character = jsonb_set(character,'{abilityScores,wis}','12'::jsonb,true)
+   WHERE id=v_player_one;
+
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES (
+    v_room_id,0,NULL,'gm',
+    'Ability score changed; review is required.' || E'\\n' ||
+    '[[ZAR_ISTEGI:' || v_player_one::text || ':wis:12:kontrol]]',
+    'party'
+  );
+
+  v_caught := false;
+  BEGIN
+    PERFORM public.s02_roll_gm_request(
+      'GME2E01','fixture-invite-key-not-a-secret','wis','check',NULL
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_caught := SQLERRM='Karakter için güncel Oyun Yöneticisi onayı gerekli';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught THEN
+    RAISE EXCEPTION 'S02_UNREVIEWED_ABILITY_SCORE_CHANGE_WAS_ALLOWED_TO_ROLL';
+  END IF;
+
+  SELECT count(*)::integer INTO v_check_rows
+    FROM gm_s02.roll_requests
+   WHERE room_id=v_room_id AND request_kind='check';
+  IF v_check_rows<>3 THEN
+    RAISE EXCEPTION 'S02_BLOCKED_CORE_ROLL_CREATED_A_RECEIPT: %',v_check_rows;
   END IF;
 END;
 $check_requests$;
