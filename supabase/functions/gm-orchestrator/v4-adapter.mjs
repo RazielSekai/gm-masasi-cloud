@@ -1522,42 +1522,11 @@ export const V4_SUBMIT_TOOL = {
       narrative: { type: "string", minLength: 1, maxLength: 6000 },
       memory_patch: {
         type: "object",
-        description: "Hafıza farkı yalnızca set, upsert ve remove köklerini kullanır. NPC/görev/ipucu/karar/açık konu koleksiyonları doğrudan memory_patch köküne değil, upsert veya remove altına yazılır. Değişiklik yoksa üç alanı da boş nesne gönder.",
+        description: "Kanonik biçim: yalnızca set, upsert ve remove köklerini kullan. NPC/görev/ipucu/karar/açık konu koleksiyon dizilerini doğrudan köke değil memory_patch.upsert altına koy; kaldırma kimliklerini memory_patch.remove altında gönder. Değişiklik yoksa üç alanı da boş nesne gönder.",
         properties: {
-          set: {
-            type: "object",
-            description: "Yalnızca kampanya, sahne ve oyun zamanı gibi tekil alanları güncelle.",
-            properties: {
-              campaign: { type: "string", maxLength: 800 },
-              scene: { type: "string", maxLength: 800 },
-              game_time_seconds: { type: "integer", minimum: 0 },
-            },
-            additionalProperties: false,
-          },
-          upsert: {
-            type: "object",
-            description: "Yeni veya güncellenen kayıtlar koleksiyon dizileri olarak yalnızca burada bulunur.",
-            properties: {
-              npcs: { type: "array", maxItems: 16, items: { type: "object" } },
-              quests: { type: "array", maxItems: 10, items: { type: "object" } },
-              clues: { type: "array", maxItems: 14, items: { type: "object" } },
-              decisions: { type: "array", maxItems: 12, items: { type: "object" } },
-              open_threads: { type: "array", maxItems: 12, items: { type: "object" } },
-            },
-            additionalProperties: false,
-          },
-          remove: {
-            type: "object",
-            description: "Silinecek kayıtların kararlı kimlikleri; her değer dizi olmalıdır.",
-            properties: {
-              npcs: { type: "array", maxItems: 16, items: { type: "string" } },
-              quests: { type: "array", maxItems: 10, items: { type: "string" } },
-              clues: { type: "array", maxItems: 14, items: { type: "string" } },
-              decisions: { type: "array", maxItems: 12, items: { type: "string" } },
-              open_threads: { type: "array", maxItems: 12, items: { type: "string" } },
-            },
-            additionalProperties: false,
-          },
+          set: { type: "object" },
+          upsert: { type: "object" },
+          remove: { type: "object" },
         },
         required: ["set", "upsert", "remove"],
         additionalProperties: false,

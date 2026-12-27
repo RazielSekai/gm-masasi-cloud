@@ -131,14 +131,16 @@ test("memory patch normalization still rejects unknown roots and malformed legac
   );
 });
 
-test("V4 submit tool defines the canonical memory patch collections", () => {
+test("V4 submit tool keeps a Gemini-compatible shallow memory patch schema", () => {
   const memoryPatch = V4_SUBMIT_TOOL.parameters.properties.memory_patch;
   assert.deepEqual(memoryPatch.required, ["set", "upsert", "remove"]);
   assert.equal(memoryPatch.additionalProperties, false);
-  assert.equal(memoryPatch.properties.upsert.properties.npcs.type, "array");
-  assert.equal(memoryPatch.properties.upsert.properties.quests.type, "array");
-  assert.equal(memoryPatch.properties.remove.properties.npcs.type, "array");
-  assert.match(memoryPatch.description, /yalnızca set, upsert ve remove/);
+  assert.deepEqual(Object.keys(memoryPatch.properties), ["set", "upsert", "remove"]);
+  assert.equal(memoryPatch.properties.set.type, "object");
+  assert.equal(memoryPatch.properties.upsert.type, "object");
+  assert.equal(memoryPatch.properties.remove.type, "object");
+  assert.match(memoryPatch.description, /NPC.*upsert/);
+  assert.match(memoryPatch.description, /koleksiyon dizilerini doğrudan köke değil/);
 });
 
 test("V4 submit tool publishes a typed journal record schema", () => {
