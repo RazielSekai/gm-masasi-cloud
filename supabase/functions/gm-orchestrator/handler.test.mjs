@@ -2158,7 +2158,7 @@ test("uncertain search and NPC influence attempts cannot be persisted as no-roll
     rationale: "Karşısındaki enerji yansımasının tepkisiz ve iradesi belirsiz görünümü gözdağını zorlaştırıyor; başarısız olursa Raziel çukurda mahsur kalacak ve ölüm tehlikesi sürecek.",
   }];
   assert.equal(validateDndActionResolutionContract(
-    socialDc15, "Raziel yansımaya ultimatom verir.\\n" + socialDc15Marker, roster,
+    socialDc15, "Raziel yansımaya ultimatom verir.\n" + socialDc15Marker, roster,
   ), null, "social resistance and the risk of remaining trapped should justify DC 15 when both are explicit");
 
   const unsupportedDc15Marker = "[[ZAR_ISTEGI:" + userId + ":int:15:kontrol:investigation]]";
@@ -2168,7 +2168,7 @@ test("uncertain search and NPC influence attempts cannot be persisted as no-roll
     rationale: "Eylemin sonucu belirsiz; seçilen kontrol bu belirsizliği çözer.",
   }];
   const loweredDc15 = canonicalizeActionResolutionMarkers(
-    "Nero mekanizmayı dener.\\n" + unsupportedDc15Marker + "\\n\\nNero sonucu bekler.",
+    "Nero mekanizmayı dener.\n" + unsupportedDc15Marker + "\n\nNero sonucu bekler.",
     unsupportedDc15,
     { player_hook: "Nero sonucu bekler.", pending_markers: [unsupportedDc15Marker], transition: "await_roll" },
   );
