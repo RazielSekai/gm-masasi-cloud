@@ -1957,7 +1957,7 @@ test("Gemini ability labels are canonicalized and missing abilities are inferred
   assert.equal(aliasRecord[0].skill, "intimidation");
   assert.equal(validateDndActionResolutionContract(
     aliasRecord,
-    "Raziel sesini yükseltip Dahaka'ya gözdağı verir.\\n" + marker,
+    "Raziel sesini yükseltip Dahaka'ya gözdağı verir.\n" + marker,
     roster,
     "Ya yardım et ya da ikimizin de sonu gelecek diye haykırırım.",
   ), null, "Karizma/Charisma and case-varied skill labels must pass after canonicalization");
@@ -1966,7 +1966,7 @@ test("Gemini ability labels are canonicalized and missing abilities are inferred
   assert.equal(inferredRecord[0].ability, "cha", "missing ability is derived from the canonical Intimidation skill");
   assert.equal(validateDndActionResolutionContract(
     inferredRecord,
-    "Raziel sesini yükseltip Dahaka'ya gözdağı verir.\\n" + marker,
+    "Raziel sesini yükseltip Dahaka'ya gözdağı verir.\n" + marker,
     roster,
     "Ya yardım et ya da ikimizin de sonu gelecek diye haykırırım.",
   ), null, "a missing ability may be safely inferred from an unambiguous 2014 skill mapping");
@@ -1975,7 +1975,7 @@ test("Gemini ability labels are canonicalized and missing abilities are inferred
   assert.equal(unknownValue[0].ability, "presence", "unknown non-empty ability values are not silently replaced");
   assert.equal(validateDndActionResolutionContract(
     unknownValue,
-    "Raziel sesini yükseltip Dahaka'ya gözdağı verir.\\n" + marker,
+    "Raziel sesini yükseltip Dahaka'ya gözdağı verir.\n" + marker,
     roster,
     "Ya yardım et ya da ikimizin de sonu gelecek diye haykırırım.",
   ).code, "dnd_action_resolution_ability_invalid");
@@ -1984,7 +1984,7 @@ test("Gemini ability labels are canonicalized and missing abilities are inferred
   assert.equal(conflictingValue[0].ability, "str", "a valid but conflicting ability is not overwritten");
   assert.equal(validateDndActionResolutionContract(
     conflictingValue,
-    "Raziel sesini yükseltip Dahaka'ya gözdağı verir.\\n" + marker,
+    "Raziel sesini yükseltip Dahaka'ya gözdağı verir.\n" + marker,
     roster,
     "Ya yardım et ya da ikimizin de sonu gelecek diye haykırırım.",
   ).code, "dnd_action_resolution_skill_ability_mismatch");
@@ -2145,7 +2145,7 @@ test("uncertain search and NPC influence attempts cannot be persisted as no-roll
     rationale: "Nero'nun önündeki tuzaklı ve çok katmanlı mekanizma oldukça karmaşıktır.",
   }];
   assert.equal(validateDndActionResolutionContract(
-    trapWithoutConsequenceDc15, "Nero mekanizmayı inceler.\\n" + simpleObservationMarker, roster,
+    trapWithoutConsequenceDc15, "Nero mekanizmayı inceler.\n" + simpleObservationMarker, roster,
   ).code, "dnd_action_resolution_dc15_evidence_required", "a trap mentioned as an obstacle is not itself a failure consequence");
 
   const dc10Marker = "[[ZAR_ISTEGI:" + userId + ":int:10:kontrol:investigation]]";
@@ -2220,7 +2220,7 @@ test("server replaces a mismatched roll marker and synchronizes the scene bridge
     resolved_hooks: [],
   };
   const normalized = canonicalizeActionResolutionMarkers(
-    "Nero kumaşın dikiş işaretini dikkatle inceler.\\n\\n" + wrongMarker + "\\n\\n" + hook,
+    "Nero kumaşın dikiş işaretini dikkatle inceler.\n\n" + wrongMarker + "\n\n" + hook,
     resolution,
     bridge,
   );
@@ -2444,7 +2444,7 @@ test("Gemini narrative-only completion gets one forced V4 submit retry before th
     dnd_record_narrative_audit_event_v1: "50000000-0000-4000-8000-000000000011",
   };
   const hook = "Hancı tezgâhın ardından Nero'ya kısa bir bakış atar; Nero isterse konuşmayı başlatabilir.";
-  const narrative = "Külkapanı Hanı'nda akşamın sakin uğultusu sürer. Ocaktaki közler çıtırdarken birkaç masadan alçak sesli konuşmalar yükselir. Nero sessizce oturur; hanın müşterileri kendi sohbetlerine dalmış, hancı da tezgâhın arkasında günlük işlerini sürdürmektedir. Ortamda olağan dışı bir hareket yaşanmaz.\\n\\n" + hook;
+  const narrative = "Külkapanı Hanı'nda akşamın sakin uğultusu sürer. Ocaktaki közler çıtırdarken birkaç masadan alçak sesli konuşmalar yükselir. Nero sessizce oturur; hanın müşterileri kendi sohbetlerine dalmış, hancı da tezgâhın arkasında günlük işlerini sürdürmektedir. Ortamda olağan dışı bir hareket yaşanmaz.\n\n" + hook;
   const submission = withSceneBridge({
     narrative,
     action_resolution: noRollResolution("Nero handa sessizce oturur ve çevreyi gözlemler."),
@@ -2674,7 +2674,7 @@ test("a pending S-02 check receipt suppresses a duplicate marker and becomes the
     },
   }];
   const submission = {
-    narrative: "Sis yeniden çöker. " + marker + "\\n\\nRaziel yoluna devam eder.",
+    narrative: "Sis yeniden çöker. " + marker + "\n\nRaziel yoluna devam eder.",
     memory_patch: { set: {}, upsert: {}, remove: {} },
     action_resolution: [{
       player_id: userId,
