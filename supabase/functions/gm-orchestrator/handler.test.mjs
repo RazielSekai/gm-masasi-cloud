@@ -2575,8 +2575,34 @@ test("a pending S-02 check receipt suppresses a duplicate marker and becomes the
   assert.deepEqual(normalized.scene_bridge.pending_markers, []);
   assert.equal(normalized.scene_bridge.transition, "await_player");
   assert.match(normalized.scene_bridge.resolved_beat, /başarısız/);
-  assert.match(normalized.narrative, /Resmî zar sonucu: 6\/15; kontrol başarısız\./);
+  assert.doesNotMatch(normalized.narrative, /Resm[iî] zar sonucu|6\/15|D20\s*\[/iu);
+  assert.doesNotMatch(normalized.scene_bridge.resolved_beat, /6\/15|DC\s*15/iu);
+  assert.match(normalized.scene_bridge.resolved_beat, /başarısız/);
   assert.equal(normalized.narrative.trimEnd().endsWith(normalized.scene_bridge.player_hook), true);
+});
+
+test("normalizes story output to one player hook, removes official roll lines, and collapses duplicate paragraphs", () => {
+  const hook = "Yansımanın tepkisizliği karşısında başka bir yol deneyecek misin?";
+  const repeated = "Sis yoğunlaşıyor ve yansıma cevap vermiyor.";
+  const submission = {
+    narrative: [
+      "Raziel elini ışığa uzatır.",
+      repeated,
+      repeated,
+      "Resmî zar sonucu: 6/10; kontrol başarısız.",
+      "Sisin içinde başka bir yöntem mi denersin?",
+      hook,
+    ].join("\n\n"),
+    action_resolution: [],
+    scene_bridge: { player_hook: hook },
+  };
+
+  const normalized = normalizePendingRollSubmission(submission, []);
+  assert.equal(normalized.narrative.split(hook).length - 1, 1);
+  assert.equal(normalized.narrative.split(repeated).length - 1, 1);
+  assert.doesNotMatch(normalized.narrative, /Resm[iî] zar sonucu|6\/10/iu);
+  assert.doesNotMatch(normalized.narrative, /başka bir yöntem mi denersin\?/iu);
+  assert.equal(normalized.narrative.trimEnd().endsWith(hook), true);
 });
 
 test("a different DC is not rewritten as the already consumed S-02 check", () => {
