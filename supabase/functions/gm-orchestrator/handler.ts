@@ -720,7 +720,7 @@ export function validateDndActionResolutionContract(
       }
       if (raw.dc === 15 && !hasDc15Evidence(raw.rationale)) {
         return failCheck("dnd_action_resolution_dc15_evidence_required",
-          "DC 15 yalnızca somut bir orta-zorluktaki engel VE anlamlı başarısızlık bedeli birlikte varsa uygundur. Gerekçeyi doğal Türkçeyle yazabilirsin; özel etiket veya noktalama kalıbı zorunlu değildir. İki kanıtı da açıkça belirt. Engel ya da anlamlı bedel yoksa DC 10 veya daha düşük seç; başarısızlık bedeli yoksa no_roll kullan.");
+          "DC 15 yalnızca somut bir orta-zorluktaki engel VE anlamlı başarısızlık bedeli birlikte varsa uygundur. rationale içinde somut engeli ve başarısızlık sonucunu doğal Türkçeyle açıkla; özel etiket veya noktalama kalıbı zorunlu değildir. Engel ya da anlamlı bedel yoksa DC 10 veya daha düşük seç; başarısızlık bedeli yoksa no_roll kullan.");
       }
       if (skill !== undefined) {
         const expectedAbility = DND_2014_SKILL_ABILITY[skill];
