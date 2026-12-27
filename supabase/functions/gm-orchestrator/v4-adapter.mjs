@@ -942,11 +942,12 @@ function validatePendingRolls(submission, pendingRollOutcomes) {
 }
 
 export function normalizePendingRollSubmission(args, pendingRollOutcomes = []) {
-  if (!isObject(args) || !Array.isArray(pendingRollOutcomes) || pendingRollOutcomes.length === 0) {
-    return args;
-  }
+  if (!isObject(args) || !Array.isArray(pendingRollOutcomes)) return args;
 
   const normalized = clone(args);
+  // The server's pending-outcome list is authoritative even when it is empty.
+  // Never retain receipt IDs proposed by the model when no receipt is pending.
+  normalized.resolved_roll_receipt_ids = pendingRollOutcomes.map((outcome) => outcome?.receipt_id);
   if (!Array.isArray(normalized.action_resolution)) return normalized;
 
   const matchedMarkers = new Set();
@@ -1026,8 +1027,6 @@ export function normalizePendingRollSubmission(args, pendingRollOutcomes = []) {
       }
     }
   }
-
-  normalized.resolved_roll_receipt_ids = pendingRollOutcomes.map((outcome) => outcome?.receipt_id);
 
   return normalized;
 }
