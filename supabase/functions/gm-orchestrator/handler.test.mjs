@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHandler, validateDndActionResolutionContract, canonicalizeActionResolutionMarkers, normalizeNullableNoRollFields } from "./handler.ts";
+import { createHandler, validateDndActionResolutionContract, canonicalizeActionResolutionMarkers, normalizeNullableNoRollFields, buildSceneFailureProgressionDirective } from "./handler.ts";
 import { normalizePendingRollSubmission, normalizeJournalUpdates, normalizeMemoryPatch, V4_SUBMIT_TOOL } from "./v4-adapter.mjs";
 import { signRuntimeAttestation } from "../_shared/gm-v5-attestation.ts";
 import {
@@ -2670,6 +2670,62 @@ test("missing Gemini narrative is recovered from the same verified turn before V
   assert.equal(persistedNarrative.split(hook).length - 1, 1);
 });
 
+
+test("a failed check in the active scene activates fail-forward guidance", () => {
+  const bundle = {
+    scene: "Sisin içindeki tekinsiz boşluk - Dahaka'nın yansıması ile yüzleşme sonrası inceleme",
+    decisions: [
+      { id: "roll-a", receipt_id: "a0000000-0000-4000-8000-000000000001", kind: "s02_roll_resolution", current_stage: "Sisin içindeki tekinsiz boşluk - İlk temas", success: false, turn_no: 19 },
+    ],
+  };
+  const result = buildSceneFailureProgressionDirective(bundle, [{
+    receipt_id: "a0000000-0000-4000-8000-000000000002",
+    request_kind: "check",
+    result: { ability: "int", dc: 15, total: 4, success: false },
+  }]);
+  assert.equal(result.failed_count, 2);
+  assert.equal(result.loop_break_mode, true);
+  assert.match(result.instruction, /ÇIKMAZ KIRMA KİPİ ETKİN/);
+  assert.match(result.instruction, /yeni zar İSTEME/);
+  assert.match(result.instruction, /zar gerektirmeyen seçenek/);
+  assert.match(result.instruction, /scene_bridge\.resolved_beat/);
+});
+
+test("successful and unrelated-scene checks do not inflate the active scene failure count", () => {
+  const bundle = {
+    scene: "Külkapanı Hanı - Kuzey kervanlarının izi",
+    decisions: [
+      { id: "roll-old", kind: "s02_roll_resolution", current_stage: "Sisin içindeki tekinsiz boşluk - Dahaka", success: false, turn_no: 19 },
+      { id: "roll-success", kind: "s02_roll_resolution", current_stage: "Külkapanı Hanı - Kuzey kervanlarının izi", success: true, turn_no: 20 },
+      { id: "roll-fail", kind: "s02_roll_resolution", current_stage: "Külkapanı Hanı - Kuzey kervanlarının izi", success: false, turn_no: 21 },
+    ],
+  };
+  const result = buildSceneFailureProgressionDirective(bundle, []);
+  assert.equal(result.failed_count, 1);
+  assert.equal(result.loop_break_mode, false);
+  assert.match(result.instruction, /BAŞARISIZLIK SONRASI İLERLEME KURALI/);
+});
+
+test("duplicate pending receipt already stored in decisions is counted once", () => {
+  const receiptId = "a0000000-0000-4000-8000-000000000003";
+  const bundle = {
+    scene: "Sisin içindeki tekinsiz boşluk",
+    decisions: [{
+      id: "roll-a",
+      receipt_id: receiptId,
+      kind: "s02_roll_resolution",
+      current_stage: "Sisin içindeki tekinsiz boşluk - Yansıma",
+      success: false,
+      turn_no: 22,
+    }],
+  };
+  const result = buildSceneFailureProgressionDirective(bundle, [{
+    receipt_id: receiptId,
+    request_kind: "check",
+    result: { ability: "cha", dc: 10, total: 6, success: false },
+  }]);
+  assert.equal(result.failed_count, 1);
+});
 
 test("latest S-02 receipt is injected as structured GM context for the narrator", async () => {
   const receiptId = "30000000-0000-4000-8000-000000000011";
