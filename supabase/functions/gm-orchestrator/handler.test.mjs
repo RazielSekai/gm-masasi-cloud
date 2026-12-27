@@ -1360,7 +1360,7 @@ test("Gemini-created consequential NPC receives its private profile in the same 
   assert.doesNotMatch(body.text, /primary_drive|Deneme Muhafızı/);
 });
 
-const runtimeServiceRoleKey = "header." + Buffer.from(JSON.stringify({ role: "service_role" })).toString("base64url") + ".signature";
+const runtimeServiceRoleKey = "sb_secret_test-orchestrator-bridge-key";
 
 async function makeNarrativeBridgeRequest() {
   const requestId = "81000000-0000-4000-8000-000000000001";
@@ -1465,7 +1465,8 @@ test("V5 signed narrative bridge replays an applied V4/NE receipt before Gateway
     },
   });
   const result = await handler(req({
-    token: "Bearer " + runtimeServiceRoleKey,
+    token: null,
+    headers: { apikey: runtimeServiceRoleKey },
     body: bridge.body,
   }));
   const body = await result.json();
@@ -1481,10 +1482,35 @@ test("V5 signed narrative bridge replays an applied V4/NE receipt before Gateway
   assert.equal(body.write_result.request_id, bridge.operationId, "The committed V4/NE receipt is keyed by the end-to-end operation id.");
   assert.equal(calls.some(call => call.url.includes("/functions/v1/gm-context")), false);
   assert.equal(calls.some(call => call.url.includes("generativelanguage.googleapis.com")), false);
+  const bridgeRpcCalls = calls.filter(call => call.url.includes("/rpc/"));
+  assert.ok(bridgeRpcCalls.length >= 3);
+  for (const call of bridgeRpcCalls) {
+    assert.equal(call.init.headers.apikey, runtimeServiceRoleKey);
+    assert.equal(call.init.headers.Authorization, undefined);
+  }
   const receiptLookup = calls.find(call => call.url.endsWith("/rpc/dnd_get_gm_update_v4_receipt_status_v1"));
   assert.ok(receiptLookup);
   assert.equal(JSON.parse(receiptLookup.init.body).p_request_id, bridge.operationId);
   assert.equal(JSON.stringify(body).includes("server-only-gm-key-for-test"), false);
+});
+
+test("V5 narrative bridge rejects an incorrect service apikey before any RPC", async () => {
+  const bridge = await makeNarrativeBridgeRequest();
+  const { handler, calls } = setup({
+    env: {
+      SUPABASE_SERVICE_ROLE_KEY: runtimeServiceRoleKey,
+      GM_V5_NARRATIVE_BRIDGE_ENABLED: "true",
+      GM_V4_WRITE_ENABLED: "true",
+    },
+  });
+  const result = await handler(req({
+    token: null,
+    headers: { apikey: "sb_secret_wrong-key" },
+    body: bridge.body,
+  }));
+  assert.equal(result.status, 403);
+  assert.equal((await result.json()).error.code, "narrative_bridge_service_role_required");
+  assert.equal(calls.filter(call => call.url.includes("/rpc/")).length, 0);
 });
 
 test("V5 internal narrative protocol rejects a player bearer token before any RPC", async () => {
@@ -1496,7 +1522,11 @@ test("V5 internal narrative protocol rejects a player bearer token before any RP
       GM_V4_WRITE_ENABLED: "true",
     },
   });
-  const result = await handler(req({ body: bridge.body, token: userJwt }));
+  const result = await handler(req({
+    body: bridge.body,
+    token: userJwt,
+    headers: { apikey: runtimeServiceRoleKey },
+  }));
   assert.equal(result.status, 403);
   assert.equal((await result.json()).error.code, "narrative_bridge_service_role_required");
   assert.equal(calls.filter(call => call.url.includes("/rpc/")).length, 0);
@@ -1515,7 +1545,8 @@ test("V5 narrative bridge fails closed when the room is not bound to the atteste
     },
   });
   const result = await handler(req({
-    token: "Bearer " + runtimeServiceRoleKey,
+    token: null,
+    headers: { apikey: runtimeServiceRoleKey },
     body: bridge.body,
   }));
   assert.equal(result.status, 403);
