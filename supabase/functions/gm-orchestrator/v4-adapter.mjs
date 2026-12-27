@@ -746,13 +746,27 @@ export function validateSceneBridgeContract(value, narrative, actionResolution) 
 const JOURNAL_UPDATE_KINDS = new Set(["battle", "conversation", "discovery", "decision", "development", "other"]);
 const JOURNAL_UPDATE_REQUIRED_FIELDS = ["event_key", "chapter_key", "chapter_title", "kind", "title", "summary"];
 const JOURNAL_UPDATE_FIELD_LIMITS = Object.freeze({
-  event_key: 120,
-  chapter_key: 120,
+  event_key: 100,
+  chapter_key: 80,
   chapter_title: 100,
   title: 90,
   summary: 220,
   details: 500,
 });
+
+function normalizeJournalSlug(value) {
+  return String(value ?? "")
+    .trim()
+    .toLocaleLowerCase("tr-TR")
+    .replace(/[çğıöşü]/gu, (character) => ({
+      "ç": "c", "ğ": "g", "ı": "i", "ö": "o", "ş": "s", "ü": "u",
+    })[character])
+    .normalize("NFKD")
+    .replace(/\\p{M}/gu, "")
+    .replace(/[^a-z0-9]+/gu, "-")
+    .replace(/-+/gu, "-")
+    .replace(/^-|-$/gu, "");
+}
 
 /**
  * Journal entries are supplementary narrative metadata. A malformed optional
@@ -793,7 +807,14 @@ export function normalizeJournalUpdates(value) {
       fieldTypes.details = typeof row.details;
       issues.push("not_string_details");
     }
-    for (const [field, limit] of Object.entries(JOURNAL_UPDATE_FIELD_LIMITS)) {
+    const eventKey = typeof row.event_key === "string" ? normalizeJournalSlug(row.event_key) : "";
+    const chapterKey = typeof row.chapter_key === "string" ? normalizeJournalSlug(row.chapter_key) : "";
+    if (!eventKey) issues.push("invalid_event_key_slug");
+    if (!chapterKey) issues.push("invalid_chapter_key_slug");
+    if (eventKey.length > JOURNAL_UPDATE_FIELD_LIMITS.event_key) issues.push("too_long_event_key");
+    if (chapterKey.length > JOURNAL_UPDATE_FIELD_LIMITS.chapter_key) issues.push("too_long_chapter_key");
+    for (const field of ["chapter_title", "title", "summary", "details"]) {
+      const limit = JOURNAL_UPDATE_FIELD_LIMITS[field];
       if (typeof row[field] === "string" && Array.from(row[field]).length > limit) {
         issues.push("too_long_" + field);
       }
@@ -805,6 +826,8 @@ export function normalizeJournalUpdates(value) {
 
     const record = {};
     for (const field of JOURNAL_UPDATE_REQUIRED_FIELDS) record[field] = row[field].trim();
+    record.event_key = eventKey;
+    record.chapter_key = chapterKey;
     if (typeof row.details === "string" && row.details.trim()) record.details = row.details.trim();
     accepted.push(record);
   }
@@ -1372,7 +1395,7 @@ export async function applyGmUpdateV4(args, options) {
       quest.target_location ? "Hedef: " + quest.target_location : "",
       quest.status ? "Durum: " + quest.status : "",
     ].filter(Boolean).join(". ").slice(0, 500);
-    const slug = String(quest.id || quest.key || "gorev").toLowerCase().replace(/[^a-z0-9_-]+/g, "-").slice(0, 40);
+    const slug = normalizeJournalSlug(quest.id || quest.key || "gorev").slice(0, 40) || "gorev";
     journalUpdates.push({
       event_key: "gm-tur-" + turnNo + "-" + slug + "-" + status,
       chapter_key: "ana-hikaye",
