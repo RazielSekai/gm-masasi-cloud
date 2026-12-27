@@ -1998,40 +1998,102 @@ if(typeof module==='object'&&module.exports)module.exports=api;else g.GMSceneEng
       const current=getCharacterBeingEdited(player?.character||{});
       const fields=[];
       form.querySelectorAll('[name]').forEach(el=>{
-        const name=String(el.name||'');if(!isCharacterProgressField(name)||el.type==='file')return;
-        fields.push({name,type:el.type||el.tagName.toLowerCase(),value:String(el.value??''),checked:el.type==='checkbox'||el.type==='radio'?!!el.checked:null});
+        const name=String(el.name||'');const type=String(el.type||el.tagName||'').toLowerCase();
+        if(!name||type==='file'||type==='button'||type==='submit'||type==='reset'||type==='image'||type==='password')return;
+        const isChoice=type==='checkbox'||type==='radio';
+        const value=el.tagName==='SELECT'&&el.multiple
+          ?Array.from(el.selectedOptions||[]).map(option=>String(option.value))
+          :String(el.value??'');
+        fields.push({name,type,value,checked:isChoice?!!el.checked:null});
       });
-      if(!fields.length)return;
-      localStorage.setItem(characterProgressDraftKey(),JSON.stringify({version:1,identity:characterProgressIdentity(current),fields,savedAt:Date.now()}));
-    }catch(err){console.warn('Karakter gelişim taslağı saklanamadı:',err);}
+      if(!fields.length&&!avatarDraftChanged)return;
+      localStorage.setItem(characterProgressDraftKey(),JSON.stringify({
+        version:2,
+        identity:characterProgressIdentity(current),
+        fields,
+        avatar:avatarDraftChanged?{changed:true,dataUrl:String(avatarDraftData||'')}:{changed:false},
+        savedAt:Date.now()
+      }));
+    }catch(err){console.warn('Karakter yaratım taslağı saklanamadı:',err);}
   }
   function clearCharacterProgressDraft(){try{localStorage.removeItem(characterProgressDraftKey());}catch{}}
   function restoreCharacterProgressDraft(form,character={}){
     if(!form||form.id!=='characterForm'||!session?.memberId)return false;
     let draft;try{draft=JSON.parse(localStorage.getItem(characterProgressDraftKey())||'null');}catch{return false;}
-    if(!draft||draft.version!==1||draft.identity!==characterProgressIdentity(character))return false;
+    if(!draft||![1,2].includes(Number(draft.version))||draft.identity!==characterProgressIdentity(character))return false;
+    const restoreAll=Number(draft.version)>=2;
+    const fields=Array.isArray(draft.fields)?draft.fields:[];
     const applyFields=()=>{
-      for(const item of draft.fields||[]){
-        if(!isCharacterProgressField(item.name))continue;
-        const nodes=form.querySelectorAll(`[name="${CSS.escape(item.name)}"]`);
+      const radioGroups=new Set();
+      for(const item of fields){
+        if(!item?.name||(!restoreAll&&!isCharacterProgressField(item.name)))continue;
+        const selector=`[name="${CSS.escape(String(item.name))}"]`;
+        const nodes=Array.from(form.querySelectorAll(selector));
         if(!nodes.length)continue;
+        const type=String(item.type||'').toLowerCase();
+        if(type==='radio'){
+          if(radioGroups.has(item.name))continue;
+          radioGroups.add(item.name);
+          const group=fields.filter(x=>x?.name===item.name&&String(x.type||'').toLowerCase()==='radio');
+          const selected=group.find(x=>x.checked===true);
+          nodes.forEach(el=>{el.checked=!!selected&&String(el.value)===String(selected.value);});
+          continue;
+        }
+        if(type==='checkbox'){
+          nodes.forEach(el=>{if(String(el.value)===String(item.value))el.checked=item.checked===true;});
+          continue;
+        }
         nodes.forEach(el=>{
-          if(el.type==='checkbox'||el.type==='radio')el.checked=!!item.checked&&String(el.value)===String(item.value);
-          else if(Array.from(el.options||[]).some(o=>o.value===String(item.value))||!el.options)el.value=String(item.value);
+          if(el.tagName==='SELECT'&&el.multiple){
+            const values=new Set(Array.isArray(item.value)?item.value.map(String):[]);
+            Array.from(el.options||[]).forEach(option=>{option.selected=values.has(String(option.value));});
+          }else{
+            const value=String(item.value??'');
+            if(el.tagName!=='SELECT'||Array.from(el.options||[]).some(option=>String(option.value)===value))el.value=value;
+          }
         });
       }
     };
-    // First pass restores feat IDs. A chosen feat is itself an unambiguous declaration
-    // that this ASI step uses the feat path, even if an older draft missed asi_mode.
+    // Restore the primary selectors first, then rebuild dependent fields and apply
+    // the complete draft again so switching away from this page never loses choices.
     applyFields();
+    const race=form.elements.namedItem('race');
+    if(race&&race.value){updateCharacterPreview({target:{name:'race'}});applyFields();}
+    const background=form.elements.namedItem('background');
+    if(background&&background.value){updateBackgroundFields(form);applyFields();}
+    const classField=form.elements.namedItem('class');
+    if(classField&&classField.value){updateCharacterPreview({target:{name:'class'}});applyFields();}
     for(const el of form.querySelectorAll('select[name^="asi_feat_"]')){
       const match=el.name.match(/^asi_feat_(\d+)$/);if(!match)continue;
-      if(String(el.value||'').trim()){const mode=form.elements.namedItem(`asi_mode_${match[1]}`);if(mode)mode.value='feat';}
+      if(String(el.value||'').trim()){
+        const mode=form.elements.namedItem(`asi_mode_${match[1]}`);if(mode)mode.value='feat';
+      }
       updateFeatChoicePanel(form,Number(match[1]));
     }
-    // Second pass restores the dynamically rendered choices (e.g. Prodigy, Ritual Caster).
+    // The second pass restores controls created by class, background and feat panels.
     applyFields();
+    const subclass=form.elements.namedItem('subclass');
+    if(subclass){
+      const custom=subclass.value==='custom';
+      $('#customSubclassField',form)?.classList.toggle('hidden',!custom);
+      const customField=form.elements.namedItem('subclassCustom');
+      if(customField)customField.readOnly=false;
+    }
+    if(String(classField?.value||'')==='Warlock'){
+      refreshWarlockInvocationOptions(form);
+      updateWarlockInvocationPreviews(form);
+    }
+    if(draft.avatar?.changed===true){
+      avatarDraftData=String(draft.avatar.dataUrl||'');
+      avatarDraftChanged=true;
+      const preview=$('#characterAvatarPreview',form);
+      if(preview)preview.innerHTML=avatarDraftData
+        ?avatarMarkup(avatarDraftData,'',String(form.elements.namedItem('name')?.value||character.name||'Karakter portresi'),character)
+        :silhouetteMarkup();
+    }
     updateCharacterPreview();
+    // updateCharacterPreview can rebuild the spell panel; reapply selected spell controls.
+    applyFields();
     return true;
   }
 
@@ -10435,11 +10497,17 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
   function updateBackgroundFields(form){
     if(!form)return;
     const id=String(form.elements.namedItem('background')?.value||'');
+    const choices={};
+    form.querySelectorAll('[name^="backgroundChoice_"]').forEach(el=>{
+      const key=String(el.name||'').slice('backgroundChoice_'.length);
+      if(key&&String(el.value||''))choices[key]=String(el.value);
+    });
     const fields=$('#backgroundChoiceFields',form);
-    if(fields)fields.innerHTML=backgroundChoiceFieldsHtml(id,{});
+    if(fields)fields.innerHTML=backgroundChoiceFieldsHtml(id,choices);
     const preview=$('#backgroundPreview',form);
-    if(preview)preview.innerHTML=backgroundPreviewHtml(id,{});
-    const cards=$('#backgroundPickerCards',form);if(cards)cards.innerHTML=`<div class="background-picker-intro">Bir geçmiş seçmeden önce kartlardan kazandırdığı becerileri ve özel özelliği inceleyebilirsin.</div><div class="background-picker-grid">${backgroundPickerCardsHtml(id)}</div>`;
+    if(preview)preview.innerHTML=backgroundPreviewHtml(id,choices);
+    const cards=$('#backgroundPickerCards',form);
+    if(cards)cards.innerHTML=`<div class="background-picker-intro">Bir geçmiş seçmeden önce kartlardan kazandırdığı becerileri ve özel özelliği inceleyebilirsin.</div><div class="background-picker-grid">${backgroundPickerCardsHtml(id)}</div>`;
   }
   function updateCharacterPreview(e){
     const form=$('#characterForm');if(!form)return;
