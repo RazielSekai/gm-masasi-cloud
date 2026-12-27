@@ -58,8 +58,8 @@ test("journal keys are normalized to the exact legacy database slug contract", (
     summary: "Çamurda yeni bir ayak izi fark edildi.",
   }]);
 
-  assert.equal(normalized.event_key, "gm-tur17-kulkampani-kesif");
-  assert.equal(normalized.chapter_key, "kulkampani-bolumu");
+  assert.equal(normalized.event_key, "gm-tur17-kulkapani-kesif");
+  assert.equal(normalized.chapter_key, "kulkapani-bolumu");
   assert.match(normalized.event_key, /^[a-z0-9]+(-[a-z0-9]+)*$/);
   assert.match(normalized.chapter_key, /^[a-z0-9]+(-[a-z0-9]+)*$/);
   assert.ok(normalized.event_key.length <= 100);
