@@ -1564,7 +1564,7 @@ test("uncertain search attempts cannot be persisted until a verified player's In
     },
     dnd_record_narrative_audit_event_v1: "50000000-0000-4000-8000-000000000001",
   };
-  const userMessage = "Nero, kayıp kızın izini bulmak için yağmurun sildiği patika kenarındaki çalılıkları araştırır; kumaş parçasını inceler ve kızın hangi yöne ilerlediğini anlamaya çalışır.";
+  const userMessage = "Nero kayıp kızın izini bulmak için çalılıkları araştırır; yağmur izleri siliyor ve vakit daralıyor. Kumaş parçasındaki yönü anlamaya çalışır.";
   const searchHook = "Kumaşın nemli kenarı patikadaki kırık dallara uzanıyor; Nero izlerin devamını mı araştıracak, yoksa parçanın üzerindeki dikiş işaretini mi inceleyecek?";
   const scene = Array(8).fill("Nero çalılıkların arasındaki kumaş parçasını dikkatle inceler. Yağmurun izleri dağıttığı çamurlu zeminde, kumaşın lifleri ve çevredeki dallar arasında anlamı henüz kesinleşmemiş ayrıntılar vardır. Raziel birkaç adım geride beklerken ormanın sessizliği sürer.").join(" ") + " " + searchHook;
   const rollMarker = "[[ZAR_ISTEGI:" + userId + ":int:13:kontrol:investigation]]";
@@ -1635,7 +1635,7 @@ test("uncertain search attempts cannot be persisted until a verified player's In
   assert.match(retryInput, /dnd_action_resolution_roll_required/);
   assert.match(retryInput, /kayıt.*zar/i);
   assert.match(retryInput, /action_resolution/);
-  assert.match(retryInput, /kanonik marker/i);
+  assert.match(retryInput, /rationale içinde somut engeli ve başarısızlık sonucunu/i);
   const repairInstruction = JSON.parse(interactions[2].init.body).system_instruction;
   assert.match(repairInstruction, /KRİTİK MEKANİK VE SAHNE KÖPRÜSÜ KORUMASI/);
   const applyCalls = calls.filter(x => x.url.includes("/rpc/dnd_apply_gm_update_v4"));
@@ -1671,13 +1671,13 @@ test("a doubtful NPC's social bargain cannot be persisted without a verified Per
     },
     dnd_record_narrative_audit_event_v1: "50000000-0000-4000-8000-000000000001",
   };
-  const userMessage = "Raziel hancı Barnabas'a döner, iş bitince silahın bedelini getireceğine söz verir ve kendisine güvenmesini ister.";
+  const userMessage = "Raziel hancı Barnabas'a ödeme sözüyle güvenini kazanmaya çalışır; Barnabas kuşkuyla direniyor ve başarısızlıkta rapieri vermeyi reddediyor.";
   const socialHook = "Barnabas elini hâlâ rapierin üzerinde tutuyor; Raziel ona nasıl güvence verecek veya başka bir şart mı önerecek?";
   const scene = Array(8).fill("Barnabas tezgâhın ardında sessizce bekler. Sözleri tartar gibi gözlerini Raziel'den ayırmaz; silah hâlâ kendi tarafındadır ve son kararını vermemiştir.").join(" ") + " " + socialHook;
   const rollMarker = "[[ZAR_ISTEGI:" + userId + ":cha:13:kontrol:persuasion]]";
   const noRollArgs = withSceneBridge({
     narrative: scene,
-    action_resolution: noRollResolution("Raziel Barnabas'a ödeme sözü vererek güven kazanmaya çalışır; sonuç henüz kesin değildir."),
+    action_resolution: noRollResolution("Raziel ödeme sözüyle güven kazanmaya çalışır; Barnabas kuşkuyla direniyor ve başarısızlıkta rapieri vermeyi reddediyor."),
     memory_patch: { set: {}, upsert: {}, remove: {} },
     journal_updates: [],
     inventory_ops: [],
@@ -1758,18 +1758,18 @@ test("a doubtful NPC's social bargain cannot be persisted without a verified Per
 test("uncertain search and NPC influence attempts cannot be persisted as no-roll actions", () => {
   const roster = { players: [{ id: userId, display_name: "Test Oyuncusu" }] };
   const searchIssue = validateDndActionResolutionContract(
-    noRollResolution("Nero kumaşı inceler ve kayıp kızın yönünü bulmaya çalışır."),
-    "Nero kumaşı dikkatle inceler.",
+    noRollResolution("Nero kayıp kızın izini bulmaya çalışır; yağmur izleri siliyor ve vakit daralıyor."),
+    "Nero çalılıkları dikkatle araştırır.",
     roster,
-    "Nero, kayıp kızın izini bulmak için çalılıkları araştırır ve yönünü anlamaya çalışır.",
+    "Nero, kayıp kızın izini bulmaya çalışır; yağmur izleri siliyor ve vakit daralıyor.",
   );
   assert.equal(searchIssue.code, "dnd_action_resolution_roll_required");
 
   const socialIssue = validateDndActionResolutionContract(
-    noRollResolution("Raziel hancıyı ikna etmeye ve silahı emanet almaya çalışır."),
-    "Barnabas tezgâhın ardında bekler.",
+    noRollResolution("Raziel hancıyı ikna etmeye çalışır; hancı kuşkuyla direniyor ve başarısızlıkta silahı vermeyi reddediyor."),
+    "Barnabas tezgâhın ardında kuşkuyla bekler.",
     roster,
-    "Raziel hancıya ödeme sözü vererek kendisine güvenmesini ister.",
+    "Raziel hancıyı ikna etmeye çalışır; hancı kuşkuyla direniyor ve başarısızlıkta silahı vermeyi reddediyor.",
   );
   assert.equal(socialIssue.code, "dnd_action_resolution_roll_required");
 
@@ -1780,6 +1780,53 @@ test("uncertain search and NPC influence attempts cannot be persisted as no-roll
     "Nero hana girer ve boş bir masaya oturur.",
   );
   assert.equal(ordinaryAction, null, "ordinary automatic actions may remain no-roll");
+
+  const visibleObservation = validateDndActionResolutionContract(
+    noRollResolution("Raziel ışık hüzmesini inceler ve görünen renklerini tarif eder."),
+    "Raziel ışığın görünen yüzeyini inceler.",
+    roster,
+    "Işığı incelemek istiyorum.",
+  );
+  assert.equal(visibleObservation, null, "visible observation remains no-roll even when the scene is mysterious");
+
+  const simpleObservationMarker = "[[ZAR_ISTEGI:" + userId + ":int:15:kontrol:investigation]]";
+  const forcedObservationRoll = validateDndActionResolutionContract(
+    abilityCheckResolution({
+      actionSummary: "Raziel ışık hüzmesini yakından inceler.",
+      ability: "int", skill: "investigation", dc: 15, marker: simpleObservationMarker,
+    }),
+    "Raziel ışık hüzmesini inceler.\n" + simpleObservationMarker,
+    roster,
+    "Işığı incelemek istiyorum.",
+  );
+  assert.equal(forcedObservationRoll.code, "dnd_action_resolution_visible_observation_no_roll");
+
+  const weakDc15 = validateDndActionResolutionContract(
+    abilityCheckResolution({
+      actionSummary: "Nero karmaşık bir ipucunu çözmeye çalışır.",
+      ability: "int", skill: "investigation", dc: 15, marker: simpleObservationMarker,
+    }),
+    "Nero ipucunu çözmeye çalışır.\n" + simpleObservationMarker,
+    roster,
+    "Nero karmaşık ipucunu çözmeye çalışıyor.",
+  );
+  assert.equal(weakDc15.code, "dnd_action_resolution_dc15_evidence_required");
+
+  const justifiedDc15 = [{
+    player_id: userId,
+    action_summary: "Nero karmaşık bir mekanizmayı zaman baskısı altında çözer.",
+    result_kind: "ability_check",
+    check_mode: "individual",
+    ability: "int",
+    skill: "investigation",
+    dc: 15,
+    marker: simpleObservationMarker,
+    rationale: "Engel: tuzaklı mekanizmanın çok katmanlı kilit düzeni; Başarısızlık bedeli: alarm çalar ve nöbetçiler gelir.",
+  }];
+  assert.equal(validateDndActionResolutionContract(
+    justifiedDc15, "Nero mekanizmayı çözer.\n" + simpleObservationMarker, roster,
+  ), null, "DC 15 requires a named obstacle and meaningful failure cost");
+
 
   const routineLook = validateDndActionResolutionContract(
     noRollResolution("Nero masadaki açık haritaya bakar."),
@@ -1886,7 +1933,9 @@ test("numeric-string DCs are normalized without weakening the 1–30 integer gua
       ...(kind === "ability_check" ? { skill: "perception" } : {}),
       dc: " 15 ",
       marker: "",
-      rationale: "Sonuç belirsiz ve ilgili mekanik atış gerekli.",
+      rationale: kind === "ability_check"
+        ? "Engel: yağmurla silinmiş karmaşık izlerin birbirine karışması; Başarısızlık bedeli: gecikme yüzünden izler tamamen kaybolabilir."
+        : "Dışarıdan gelen etkiye direnmek için bu kurtarma atışı gerekli.",
     }];
     const normalized = canonicalizeActionResolutionMarkers("Deneme sonucu bekleniyor.", valid);
     assert.equal(normalized.action_resolution[0].dc, 15);
@@ -2304,7 +2353,7 @@ test("a pending S-02 check receipt suppresses a duplicate marker and becomes the
       dc: 15,
       check_mode: "individual",
       marker,
-      rationale: "Bu kontrol gerekir çünkü sahne engeli belirsizdir.",
+      rationale: "Engel: sisle örülü aktif zihinsel bariyerin karmaşık yapısı; Başarısızlık bedeli: zihinsel sarsıntı ve ilerlemenin gecikmesi.",
     }],
     resolved_roll_receipt_ids: [],
     scene_bridge: {

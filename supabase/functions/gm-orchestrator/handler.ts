@@ -129,7 +129,7 @@ Her oyuncu aynı turda ayrı bir eylem yaptıysa her birini ayrı kaydet. Bir za
 DC KALİBRASYONU — 15'İ OTOMATİK SEÇME:
 - Önce no_roll mu, zar mı gerektiğini kesinleştir; no_roll seçildiyse DC üretme.
 - DC, anlatının ne kadar önemli olduğunu değil, karşıdaki somut engelin zorluğunu ölçer. Her kontrolde sahnenin somut engelini ve başarısızlığın sonucunu rationale içinde kısaca belirt.
-- 5 çok kolay, 10 kolay, 15 orta, 20 zor, 25 çok zor, 30 neredeyse imkânsızdır. Bu ölçek bir varsayılan seçim listesi değildir: DC 5–10 kolay ama sonucu gerçekten belirsiz/riskli denemelerde; DC 15 yalnızca gerçek bir orta zorluktaki engelde kullanılmalı. DC 15, +0 değiştirici için avantaj/dezavantaj olmadan yalnızca %30 başarı şansı verir; sıradan veya düşük riskli hamleleri cezalandırmak için kullanma.
+- 5 çok kolay, 10 kolay, 15 orta, 20 zor, 25 çok zor, 30 neredeyse imkânsızdır. Bu ölçek bir varsayılan seçim listesi değildir: DC 5–10 kolay ama sonucu gerçekten belirsiz/riskli denemelerde; DC 15 yalnızca gerçek bir orta zorluktaki engelde kullanılmalı; action_resolution.rationale içinde 'Engel: ...; Başarısızlık bedeli: ...' biçiminde somut gerekçe yoksa sunucu DC 15'i reddeder. DC 15, +0 değiştirici için avantaj/dezavantaj olmadan yalnızca %30 başarı şansı verir; sıradan veya düşük riskli hamleleri cezalandırmak için kullanma.
 - DC 15'i, her araştırma/inceleme/konuşma/temas eylemine yapıştırma. Görünen bir nesneye bakmak no_roll olabilir; saklı ayrıntıyı bulmak gerekiyorsa önce başarısızlığın bedelini ve kanıtı belirle, ardından en düşük savunulabilir DC'yi seç. DC 20+ için gerçekten olağan dışı zorlayıcı koşul göster.
 
 18 BECERİDEN DOĞRU OLANI SEÇ:
@@ -647,6 +647,21 @@ export function validateDndActionResolutionContract(
   const declaredMarkers: string[] = [];
   const actionIdentities = new Set<string>();
   const groupRecords = new Map<string, AnyRecord[]>();
+  const observationVerbPattern = /(?:\bincele\w*|\bbak\w*|\bgözlemle\w*|\bseyret\w*|\bizle\w*|\boku\w*)/iu;
+  const explicitInterpretationPattern = /(?:ne\s+olduğunu|anlamını|büyü|sihir|şifre|gizli|tespit\s+et|doğasını\s+çöz|işaretin\s+anlamı)/iu;
+  const userText = typeof userMessage === "string" ? userMessage : "";
+  const meaningfulFailurePatterns = [
+    /(?:zaman\s+baskısı|vakit\s+dar|zaman\s+azal|gecik|yağmur.{0,30}iz.{0,20}sil|iz.{0,20}kaybol)/iu,
+    /(?:yakalan|fark\s+edil|alarm|tehlike|tuzak|zehir|hasar|zarar|çökme|düşme)/iu,
+    /(?:redded|diren|kuşk|şüphe|şart\s+koş|kanıt\s+iste|silahı\s+verm|kapıyı\s+kilitle)/iu,
+    /(?:başarısızlık\s+bedeli|başarısız\s+olursa|başaramazsa|başaramadığı\s+takdirde)/iu,
+  ];
+
+  const simpleVisibleObservation = observationVerbPattern.test(userText) &&
+    !explicitInterpretationPattern.test(userText) &&
+    !meaningfulFailurePatterns.some((pattern) => pattern.test(userText));
+
+
 
   for (const raw of value) {
     if (!isRecord(raw)) return failCheck("dnd_action_resolution_record_invalid", "Her action_resolution kaydı geçerli bir nesne olmalı.");
@@ -688,7 +703,23 @@ export function validateDndActionResolutionContract(
         return failCheck("dnd_action_resolution_ability_invalid", "Yetenek kontrolünde str, dex, con, int, wis veya cha seç.");
       }
       if (!Number.isInteger(raw.dc) || raw.dc < 1 || raw.dc > 30) {
-        return failCheck("dnd_action_resolution_dc_invalid", "Yetenek kontrolünde dc alanı zorunludur: JSON sayısı olarak 1–30 arasında tam sayı gönder (ör. \"dc\": 15); metin, null, ondalık veya eksik değer geçersizdir. DC'yi sahne kanıtlarına göre belirle.");
+        return failCheck("dnd_action_resolution_dc_invalid", "Yetenek kontrolünde dc alanı zorunludur: JSON sayısı olarak 1–30 arasında tam sayı gönder (ör. \"dc\": 10); metin, null, ondalık veya eksik değer geçersizdir. DC'yi sahne kanıtlarına göre belirle.");
+      }
+      if (simpleVisibleObservation) {
+        return failCheck("dnd_action_resolution_visible_observation_no_roll",
+          "Oyuncu yalnızca görünen bir nesneye/ışığa bakmak veya onu incelemek istiyor. Bu hamle için yetenek kontrolü ve zar işareti üretme; result_kind=no_roll kullan, görülebilen renk/şekil/hareket gibi ayrıntıları ücretsiz anlat. Gizli anlamı çözme, büyüyü tanımlama veya saklı ipucu çıkarma oyuncu tarafından ayrıca istenirse ve başarısızlığın anlamlı bedeli varsa yeni bir kontrol değerlendir.");
+      }
+      if (raw.dc === 15) {
+        const mediumEvidence = raw.rationale.match(
+          /engel\s*:\s*([^;]{10,});\s*başarısızlık bedeli\s*:\s*(.{12,})/iu,
+        );
+        const meaningfulCost = mediumEvidence &&
+          /(?:zaman|gecik|yakalan|fark edil|alarm|tehlike|tuzak|zarar|hasar|kaybol|iz kayb|fırsat|kaynak|sarsıntı|ilerleme dur|geri savrul)/iu
+            .test(mediumEvidence[2]);
+        if (!mediumEvidence || !meaningfulCost) {
+          return failCheck("dnd_action_resolution_dc15_evidence_required",
+            "DC 15 varsayılan değildir. Yalnızca gerçekten orta zorlukta somut bir engel ve anlamlı başarısızlık bedeli varsa kullan. Bu ikisini rationale içinde tam olarak 'Engel: [somut engel]; Başarısızlık bedeli: [zaman kaybı, tehlike, yakalanma, alarm, hasar, iz/fırsat kaybı gibi somut sonuç]' biçiminde açıkla. Bunu dürüstçe açıklayamıyorsan DC 10 veya daha düşük seç; başarısızlığın anlamlı bedeli yoksa no_roll kullan.");
+        }
       }
       if (skill !== undefined) {
         const expectedAbility = DND_2014_SKILL_ABILITY[skill];
@@ -717,7 +748,7 @@ export function validateDndActionResolutionContract(
         return failCheck("dnd_action_resolution_save_skill_forbidden", "Kurtarma atışında beceri kodu kullanılmaz.");
       }
       if (!Number.isInteger(raw.dc) || raw.dc < 1 || raw.dc > 30) {
-        return failCheck("dnd_action_resolution_save_dc_invalid", "Kurtarma için dc alanı zorunludur: JSON sayısı olarak 1–30 arasında tam sayı gönder (ör. \"dc\": 15); metin, null, ondalık veya eksik değer geçersizdir.");
+        return failCheck("dnd_action_resolution_save_dc_invalid", "Kurtarma için dc alanı zorunludur: JSON sayısı olarak 1–30 arasında tam sayı gönder (ör. \"dc\": 10); metin, null, ondalık veya eksik değer geçersizdir.");
       }
       expectedMarker = "[[ZAR_ISTEGI:" + playerId + ":" + ability + ":" + raw.dc + ":kurtarma]]";
     } else if (kind === "weapon_attack") {
@@ -772,19 +803,25 @@ export function validateDndActionResolutionContract(
     ? value.filter((raw) => isRecord(raw) && raw.result_kind === "no_roll" && typeof raw.action_summary === "string")
     : [];
   if (noRollRows.length > 0) {
-    const summaryMatches = noRollRows.filter((raw) =>
-      uncertainAttemptPatterns.some((pattern) => pattern.test(raw.action_summary as string))).length;
-    const messageMatches = typeof userMessage === "string" &&
-      uncertainAttemptPatterns.some((pattern) => pattern.test(userMessage));
+    const summaryMatches = noRollRows.filter((raw) => {
+      if (simpleVisibleObservation) return false;
+      const combined = String(raw.action_summary || "") + " " + String(raw.rationale || "");
+      return uncertainAttemptPatterns.some((pattern) => pattern.test(combined)) &&
+        meaningfulFailurePatterns.some((pattern) => pattern.test(combined));
+    }).length;
+    const messageMatches = !simpleVisibleObservation && typeof userMessage === "string" &&
+      uncertainAttemptPatterns.some((pattern) => pattern.test(userMessage)) &&
+      meaningfulFailurePatterns.some((pattern) => pattern.test(userMessage));
     console.info("[gm-orchestrator] no-roll intent validation", {
-      user_message_present: typeof userMessage === "string" && userMessage.length > 0,
+      user_message_present: userText.length > 0,
+      simple_visible_observation: simpleVisibleObservation,
       no_roll_count: noRollRows.length,
       summary_match_count: summaryMatches,
       user_message_match: messageMatches,
     });
     if (summaryMatches > 0 || messageMatches) {
       return failCheck("dnd_action_resolution_roll_required",
-        "Bu action_summary veya oyuncu hamlesi belirsiz ve başarısızlığı anlamlı olabilecek bir deneme anlatıyor; no_roll kullanma. Eylemin niteliğine uygun D&D 5e 2014 yetenek kontrolü/beceri, kurtarma, silah saldırısı veya inisiyatif kaydı üret; doğru oyuncu UUID'sini, beceriyi, DC'yi ve kanonik marker'ı belirt. Sonucu zar gelmeden başarı/başarısızlık olarak anlatma.");
+        "Bu hamlede hem belirsizlik hem de açık bir başarısızlık bedeli var. Yalnızca eylem fiili 'araştır', 'ikna et' veya 'anlamaya çalış' diye zar isteme; rationale içinde somut engeli ve başarısızlık sonucunu belirterek uygun D&D 5e 2014 kontrolünü seç. Bu iki koşul birlikte yoksa no_roll kullan.");
     }
   }
 
