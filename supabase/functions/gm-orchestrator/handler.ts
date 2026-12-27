@@ -825,13 +825,15 @@ export function validateDndActionResolutionContract(
   const noInfluenceOnSingleThreat =
     noRollRows.length === 1 &&
     threatAttemptPattern.test(userText) &&
+    threatAttemptPattern.test(String(noRollRows[0].action_summary || "") + " " + String(noRollRows[0].rationale || "")) &&
     hasNoInfluenceEvidence(userText);
   if (noRollRows.length > 0) {
     const summaryMatches = noRollRows.filter((raw) => {
       if (simpleVisibleObservation) return false;
       const combined = String(raw.action_summary || "") + " " + String(raw.rationale || "");
-      const explicitlyUninfluenceable = hasNoInfluenceEvidence(combined) ||
-        (noRollRows.length === 1 && threatAttemptPattern.test(combined) && hasNoInfluenceEvidence(userText));
+      const explicitlyUninfluenceable = threatAttemptPattern.test(combined) &&
+        (hasNoInfluenceEvidence(combined) ||
+          (noRollRows.length === 1 && hasNoInfluenceEvidence(userText)));
       return !explicitlyUninfluenceable &&
         uncertainAttemptPatterns.some((pattern) => pattern.test(combined)) &&
         meaningfulFailurePatterns.some((pattern) => pattern.test(combined));
