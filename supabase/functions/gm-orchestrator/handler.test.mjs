@@ -1958,6 +1958,18 @@ test("uncertain search and NPC influence attempts cannot be persisted as no-roll
     "a consequential ultimatum must not be silently persisted as no-roll",
   );
 
+  const explicitlyInertTarget = validateDndActionResolutionContract(
+    noRollResolution("Raziel seslenir; hedef yalnızca yankı olan cansız bir görüntüdür, iradesi yoktur ve onu duyamaz."),
+    "Ses sisin içinde kaybolur; karşıda karar verebilecek bir muhatap bulunmaz.",
+    roster,
+    intimidationMessage + "; fakat karşıdaki yansıma yalnızca bir yankı, iradesi yok ve Raziel'i duyamaz.",
+  );
+  assert.equal(
+    explicitlyInertTarget,
+    null,
+    "no-roll remains valid when the scene explicitly establishes that no perceiving, willing target exists",
+  );
+
   const intimidationMarker = "[[ZAR_ISTEGI:" + userId + ":cha:10:kontrol:intimidation]]";
   const correctIntimidation = abilityCheckResolution({
     actionSummary: "Raziel Dahaka'ya ultimatom vererek iradesini etkilemeye çalışır.",
