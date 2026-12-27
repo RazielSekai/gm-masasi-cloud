@@ -1959,7 +1959,7 @@ test("uncertain search and NPC influence attempts cannot be persisted as no-roll
   );
 
   const explicitlyInertTarget = validateDndActionResolutionContract(
-    noRollResolution("Raziel seslenir; hedef yalnızca yankı olan cansız bir görüntüdür, iradesi yoktur ve onu duyamaz."),
+    noRollResolution("Raziel Dahaka'ya ultimatom verir; hedef yalnızca yankı olan cansız bir görüntüdür, iradesi yoktur ve onu duyamaz."),
     "Ses sisin içinde kaybolur; karşıda karar verebilecek bir muhatap bulunmaz.",
     roster,
     intimidationMessage + "; fakat karşıdaki yansıma yalnızca bir yankı, iradesi yok ve Raziel'i duyamaz.",
