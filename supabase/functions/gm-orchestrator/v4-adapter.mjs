@@ -1022,7 +1022,7 @@ export function normalizePendingRollSubmission(args, pendingRollOutcomes = []) {
         const prefix = trimmed.slice(0, -hook.length).trimEnd();
         const available = Math.max(0, 6000 - sentence.length - hook.length - 4);
         const safePrefix = prefix.slice(0, available);
-        normalized.narrative = `${safePrefix}${safePrefix ? "\\n\\n" : ""}${sentence}\\n\\n${hook}`;
+        normalized.narrative = `${safePrefix}${safePrefix ? "\n\n" : ""}${sentence}\n\n${hook}`;
       }
     }
   }
