@@ -851,7 +851,7 @@ function normalizeActionResolutionRationale(row: AnyRecord): string {
   if (supplied && Array.from(supplied).length <= 240) return supplied;
 
   const action = typeof row.action_summary === "string"
-    ? row.action_summary.trim().replace(/\s+/gu, " ").slice(0, 150)
+    ? row.action_summary.trim().replace(/\\s+/gu, " ").slice(0, 150)
     : "Eylem";
   let fallback: string;
   switch (row.result_kind) {
