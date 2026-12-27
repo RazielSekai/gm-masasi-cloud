@@ -1626,6 +1626,7 @@ test("short player-turn draft is expanded in a dedicated pass before the single 
   const repairRequest = JSON.parse(interactions[1].init.body);
   assert.equal(repairRequest.tools, undefined, "the expansion pass cannot call write or mechanics tools");
   assert.match(repairRequest.system_instruction, /SAHNE GENİŞLETİCİSİ/);
+  assert.match(repairRequest.system_instruction, /180–350 Türkçe karakter/);
   assert.match(repairRequest.input[0].content[0].text, /550–900 Türkçe karakter/);
   const applyCall = calls.find(x => x.url.includes("/rpc/dnd_apply_gm_update_v4"));
   assert.ok(applyCall, "expanded scene must use the normal V4 write path");
@@ -1697,7 +1698,9 @@ test("substantive player actions cannot be committed as a short recap; narrator 
   assert.equal(interactions.length, 4);
   const firstRequest = JSON.parse(interactions[0].init.body);
   const submitTool = firstRequest.tools.find(tool => tool.name === "submit_gm_update_v4");
-  assert.equal(submitTool.parameters.properties.narrative.minLength, 500);
+  assert.equal(submitTool.parameters.properties.narrative.minLength, 180);
+  assert.match(firstRequest.system_instruction, /KISA VE OYNANABİLİR TUR/);
+  assert.match(firstRequest.system_instruction, /DOĞRUDAN HAMLEYE YANIT/);
   const repairRequest = JSON.parse(interactions[1].init.body);
   assert.equal(repairRequest.tools, undefined);
   assert.match(repairRequest.system_instruction, /SAHNE GENİŞLETİCİSİ/);
