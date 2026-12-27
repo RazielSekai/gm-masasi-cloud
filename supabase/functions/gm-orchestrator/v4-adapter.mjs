@@ -941,9 +941,100 @@ function validatePendingRolls(submission, pendingRollOutcomes) {
   }
 }
 
+export function normalizePendingRollSubmission(args, pendingRollOutcomes = []) {
+  if (!isObject(args) || !Array.isArray(pendingRollOutcomes) || pendingRollOutcomes.length === 0) {
+    return args;
+  }
+
+  const normalized = clone(args);
+  if (!Array.isArray(normalized.action_resolution)) return normalized;
+
+  const matchedMarkers = new Set();
+
+  for (const row of normalized.action_resolution) {
+    if (!isObject(row) || !["ability_check", "saving_throw"].includes(row.result_kind)) continue;
+    const matchedReceipt = pendingRollOutcomes.find((outcome) =>
+      outcome?.player_id === row.player_id &&
+      outcome?.result?.ability === row.ability &&
+      outcome?.result?.dc === row.dc
+    );
+    if (!matchedReceipt) continue;
+
+    // This player/ability/DC already has an authoritative consumed S-02 receipt.
+    // Treat a model-generated repeat marker as the existing check being resolved,
+    // not as a fresh check request. The receipt outcome is narrated and committed
+    // below in the same atomic GM_UPDATE_V4 write.
+    if (typeof row.marker === "string" && row.marker.trim()) matchedMarkers.add(row.marker);
+    row.result_kind = "no_roll";
+    row.marker = "";
+    row.rationale = "Bu eylemin kontrolü için sunucuda zaten tüketilmiş S-02 makbuzu var; mevcut sonuç bu turda çözümleniyor, yeni zar istenmiyor.";
+    delete row.ability;
+    delete row.skill;
+    delete row.dc;
+    delete row.skill_ability_override_reason;
+    delete row.check_group_id;
+    delete row.advantage;
+  }
+
+  if (matchedMarkers.size > 0) {
+    if (typeof normalized.narrative === "string") {
+      for (const marker of matchedMarkers) normalized.narrative = normalized.narrative.split(marker).join("");
+      normalized.narrative = normalized.narrative.replace(/[ \\t]+([,.;:!?])/gu, "$1").trim();
+    }
+    if (isObject(normalized.scene_bridge)) {
+      const current = Array.isArray(normalized.scene_bridge.pending_markers)
+        ? normalized.scene_bridge.pending_markers
+        : [];
+      normalized.scene_bridge.pending_markers = current.filter((marker) => !matchedMarkers.has(marker));
+      if (normalized.scene_bridge.pending_markers.length === 0 &&
+          normalized.scene_bridge.transition === "await_roll") {
+        normalized.scene_bridge.transition = "await_player";
+      }
+    }
+  }
+
+  // Receipt IDs and roll outcomes are server-owned: the read-only pending-outcome
+  // RPC is authoritative for which consumed checks must be acknowledged. Ensure
+  // the player-facing narration and durable scene beat explicitly state the
+  // verified result before that acknowledgment can be committed.
+  for (const outcome of pendingRollOutcomes) {
+    const result = outcome?.result;
+    if (!isObject(result) || !Number.isInteger(result.total) || !Number.isInteger(result.dc) ||
+        typeof result.success !== "boolean") continue;
+    const successPattern = /(başarılı|başardı|aştı|geçti|başarıyla)/iu;
+    const failurePattern = /(başarısız|başaramadı|aşamadı|bulamadı|başarısızlık|olmadı)/iu;
+    const pattern = result.success ? successPattern : failurePattern;
+    const outcomeWord = result.success ? "başarılı" : "başarısız";
+    const sentence = `Resmî zar sonucu: ${result.total}/${result.dc}; kontrol ${outcomeWord}.`;
+
+    if (isObject(normalized.scene_bridge) &&
+        !pattern.test(String(normalized.scene_bridge.resolved_beat || ""))) {
+      const existing = String(normalized.scene_bridge.resolved_beat || "").trim();
+      const suffix = " " + sentence;
+      normalized.scene_bridge.resolved_beat = (existing.slice(0, Math.max(0, 220 - suffix.length)) + suffix).trim();
+    }
+    if (typeof normalized.narrative === "string" && !pattern.test(normalized.narrative) &&
+        isObject(normalized.scene_bridge) &&
+        typeof normalized.scene_bridge.player_hook === "string") {
+      const hook = normalized.scene_bridge.player_hook;
+      const trimmed = normalized.narrative.trimEnd();
+      if (hook && trimmed.endsWith(hook)) {
+        const prefix = trimmed.slice(0, -hook.length).trimEnd();
+        const available = Math.max(0, 6000 - sentence.length - hook.length - 4);
+        const safePrefix = prefix.slice(0, available);
+        normalized.narrative = `${safePrefix}${safePrefix ? "\n\n" : ""}${sentence}\n\n${hook}`;
+      }
+    }
+  }
+
+  normalized.resolved_roll_receipt_ids = pendingRollOutcomes.map((outcome) => outcome?.receipt_id);
+
+  return normalized;
+}
+
 export async function applyGmUpdateV4(args, options) {
-  const submission = validateSubmission(args);
   const {
+
     fetcher = fetch,
     supabaseUrl,
     apiKey,
@@ -960,6 +1051,8 @@ export async function applyGmUpdateV4(args, options) {
     pendingRollOutcomes: suppliedPendingRollOutcomes = [],
     createNpcPersonalityProfile = null,
   } = options || {};
+  const normalizedArgs = normalizePendingRollSubmission(args, suppliedPendingRollOutcomes);
+  const submission = validateSubmission(normalizedArgs);
   if (!supabaseUrl || !apiKey || !authHeader || !roomCode || !gmKey) fail("v4_write_context_missing");
   if (!serviceRoleKey) fail("v4_audit_secret_missing_write_disabled");
   const requestId = suppliedRequestId ?? uuid();

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHandler, validateDndActionResolutionContract, canonicalizeActionResolutionMarkers } from "./handler.ts";
+import { normalizePendingRollSubmission } from "./v4-adapter.mjs";
 import { signRuntimeAttestation } from "../_shared/gm-v5-attestation.ts";
 import {
   NARRATIVE_BRIDGE_AUDIENCE,
@@ -2254,4 +2255,97 @@ test("latest S-02 receipt is injected as structured GM context for the narrator"
   assert.match(firstPrompt, /"ability":"wis"/);
   assert.match(firstPrompt, /"success":false/);
   assert.match(firstPrompt, /"total":6/);
+});
+
+
+test("a pending S-02 check receipt suppresses a duplicate marker and becomes the authoritative receipt acknowledgement", () => {
+  const receiptId = "30000000-0000-4000-8000-000000000021";
+  const marker = "[[ZAR_ISTEGI:Bilgelik:İçgörü:15]]";
+  const pending = [{
+    receipt_id: receiptId,
+    player_id: userId,
+    turn_no: 11,
+    request_kind: "check",
+    result: {
+      ability: "wis",
+      skill: "insight",
+      dc: 15,
+      natural: 6,
+      modifier: 0,
+      total: 6,
+      success: false,
+    },
+  }];
+  const submission = {
+    narrative: "Sis yeniden çöker. " + marker + "\\n\\nRaziel yoluna devam eder.",
+    memory_patch: { set: {}, upsert: {}, remove: {} },
+    action_resolution: [{
+      player_id: userId,
+      action_summary: "Aynı zihinsel sis engelini yeniden aşmaya çalışır.",
+      result_kind: "ability_check",
+      ability: "wis",
+      skill: "insight",
+      dc: 15,
+      check_mode: "individual",
+      marker,
+      rationale: "Bu kontrol gerekir çünkü sahne engeli belirsizdir.",
+    }],
+    resolved_roll_receipt_ids: [],
+    scene_bridge: {
+      current_stage: "Dahaka'nın zihinsel sis perdesi",
+      resolved_beat: "Önceki Bilgelik kontrolü başarısız oldu; sis dağılmadı.",
+      transition: "await_roll",
+      next_step: "Raziel sisin içinden başka bir yol arayabilir.",
+      player_hook: "Raziel yoluna devam eder.",
+      active_hook: "Sis perdesinin etkisi ve yeni yol arayışı izlenecek.",
+      pending_markers: [marker],
+      resolved_hooks: [],
+    },
+    journal_updates: [],
+    inventory_ops: [],
+    currency_ops: [],
+  };
+
+  const normalized = normalizePendingRollSubmission(submission, pending);
+  assert.equal(normalized.action_resolution[0].result_kind, "no_roll");
+  assert.equal(normalized.action_resolution[0].marker, "");
+  assert.equal(normalized.action_resolution[0].ability, undefined);
+  assert.equal(normalized.action_resolution[0].dc, undefined);
+  assert.deepEqual(normalized.resolved_roll_receipt_ids, [receiptId]);
+  assert.equal(normalized.narrative.includes(marker), false);
+  assert.deepEqual(normalized.scene_bridge.pending_markers, []);
+  assert.equal(normalized.scene_bridge.transition, "await_player");
+  assert.match(normalized.scene_bridge.resolved_beat, /başarısız/);
+  assert.match(normalized.narrative, /Resmî zar sonucu: 6\/15; kontrol başarısız\./);
+  assert.equal(normalized.narrative.trimEnd().endsWith(normalized.scene_bridge.player_hook), true);
+});
+
+test("a different DC is not rewritten as the already consumed S-02 check", () => {
+  const receiptId = "30000000-0000-4000-8000-000000000022";
+  const marker = "[[ZAR_ISTEGI:Bilgelik:15]]";
+  const pending = [{
+    receipt_id: receiptId,
+    player_id: userId,
+    result: { ability: "wis", dc: 15, total: 6, success: false },
+  }];
+  const submission = {
+    narrative: "Yeni ve farklı bir eşik belirir. " + marker,
+    action_resolution: [{
+      player_id: userId,
+      action_summary: "Yeni ve farklı bir tehlikeyi değerlendirir.",
+      result_kind: "ability_check",
+      ability: "wis",
+      dc: 18,
+      check_mode: "individual",
+      marker,
+      rationale: "Yeni tehlike farklı ve ayrı bir belirsizlik doğurur.",
+    }],
+    scene_bridge: { pending_markers: [marker], transition: "await_roll" },
+  };
+  const normalized = normalizePendingRollSubmission(submission, pending);
+  assert.equal(normalized.action_resolution[0].result_kind, "ability_check");
+  assert.equal(normalized.action_resolution[0].dc, 18);
+  assert.equal(normalized.action_resolution[0].marker, marker);
+  assert.deepEqual(normalized.scene_bridge.pending_markers, [marker]);
+  assert.deepEqual(normalized.resolved_roll_receipt_ids, [receiptId]);
 });
