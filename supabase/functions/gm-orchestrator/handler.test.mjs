@@ -2575,8 +2575,8 @@ test("a pending S-02 check receipt suppresses a duplicate marker and becomes the
   assert.deepEqual(normalized.scene_bridge.pending_markers, []);
   assert.equal(normalized.scene_bridge.transition, "await_player");
   assert.match(normalized.scene_bridge.resolved_beat, /başarısız/);
-  assert.doesNotMatch(normalized.narrative, /Resm[iî] zar sonucu|6\\/15|D20\\s*\\[/iu);
-  assert.doesNotMatch(normalized.scene_bridge.resolved_beat, /6\\/15|DC\\s*15/iu);
+  assert.doesNotMatch(normalized.narrative, /Resm[iî] zar sonucu|6\/15|D20\s*\[/iu);
+  assert.doesNotMatch(normalized.scene_bridge.resolved_beat, /6\/15|DC\s*15/iu);
   assert.match(normalized.scene_bridge.resolved_beat, /başarısız/);
   assert.equal(normalized.narrative.trimEnd().endsWith(normalized.scene_bridge.player_hook), true);
 });
