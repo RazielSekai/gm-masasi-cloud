@@ -1557,14 +1557,10 @@ test("V5 narrative bridge fails closed when the room is not bound to the atteste
 
 
 test("short player-turn draft is expanded in a dedicated pass before the single V4 write", async () => {
-  const shortHook = "Hancı yanındaki boş sandalyeyi gösterir; orada oturup konuşmak mı, yoksa önce kalabalığı gözlemek mi istersiniz?";
+  const shortHook = "Hancı boş sandalyeyi gösterir; yanına mı oturacaksın?";
   const shortNarrative = "Raziel hana girer. Nero onu sessizce izler. Hancı yanındaki boş sandalyeyi gösterir. " + shortHook;
   const longAction = "Raziel yağmur altında hana girer, aç ve bitap halde hancıya doğru yürür; Nero sessizce onu izleyerek ıslak ve nefes nefese oluşunu fark eder.";
-  const expandedNarrative = [
-    "Yağmurun sesi hanın ağır kapısı kapanınca geride boğuk bir uğultuya dönüşür. Raziel'in üzerinden süzülen damlalar tahta zemine düşerken, ıslak pelerini omuzlarına yapışmıştır.",
-    "Açlığın ve yol yorgunluğunun ağırlığı adımlarına sinmiştir; kalabalığın arasından geçip hancının bulunduğu tezgâha yönelir. İçeride kızaran odunun kokusu, bira ve ıslak yün kokusuna karışır.",
-    "Yakınlarda oturan Nero, sessizliğini bozmadan Raziel'i takip eder. Dışarıdaki yağmurdan hana taşınan serinlik, kapı çevresindeki havada hâlâ hissedilir. Masalardan yükselen konuşmalar ve kupaların hafif tokuşması, ikisinin de bulunduğu anı sıradan bir han akşamının içine yerleştirir."
-  ].join(" ");
+  const expandedNarrative = "Raziel ıslak peleriniyle hancının tezgâhına yaklaşır. Hancı, yanındaki boş sandalyeyi göstererek ona yer açar; sözünü kesmeden bekler. Masalardan gelen konuşmalar ve kupaların sesi hanın uğultusuna karışırken Nero, Raziel'i sessizce izlemeyi sürdürür.";
   const memory = {
     version: 1, revision: 8, last_checkpoint_turn: 0, last_checkpoint_revision: 0,
     checkpoint: null, campaign: "Razielin İntikamı", scene: "Beowyn Hanı",
