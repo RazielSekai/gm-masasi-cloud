@@ -191,7 +191,7 @@ async function rpc(
   fetchImpl: Fetcher,
   url: string,
   apiKey: string,
-  authorization: string,
+  authorization: string | null,
   name: string,
   args: AnyRecord,
   timeoutMs = RPC_TIMEOUT_MS,
@@ -200,7 +200,7 @@ async function rpc(
     method: "POST",
     headers: {
       apikey: apiKey,
-      Authorization: authorization,
+      ...(authorization ? { Authorization: authorization } : {}),
       "Content-Type": "application/json",
       Accept: "application/json",
     },
@@ -869,7 +869,6 @@ async function callOwner(
     method: "POST",
     headers: {
       apikey: serviceKey,
-      Authorization: "Bearer " + serviceKey,
       "Content-Type": "application/json",
       Accept: "application/json",
     },
