@@ -57,12 +57,11 @@ type RuntimeContextInput = {
   tool_calls: Array<{ name: string; arguments: Record<string, unknown> }>;
 };
 
-function isExactServiceRoleAuthorization(authHeader: string | null, serviceRoleKey: string): boolean {
-  const expected = "Bearer " + serviceRoleKey;
-  if (!serviceRoleKey || !authHeader || authHeader.length !== expected.length) return false;
+function isExactServiceRoleApiKey(suppliedApiKey: string, serviceRoleKey: string): boolean {
+  if (!serviceRoleKey || suppliedApiKey.length !== serviceRoleKey.length) return false;
   let difference = 0;
-  for (let index = 0; index < expected.length; index++) {
-    difference |= authHeader.charCodeAt(index) ^ expected.charCodeAt(index);
+  for (let index = 0; index < serviceRoleKey.length; index++) {
+    difference |= suppliedApiKey.charCodeAt(index) ^ serviceRoleKey.charCodeAt(index);
   }
   return difference === 0;
 }
@@ -269,18 +268,17 @@ export function createHandler(deps: HandlerDeps = {}) {
   async function authorizeRuntimeContext(
     input: unknown,
     authorization: string | null,
+    suppliedApiKey: string,
     supabaseUrl: string,
-    publicApiKey: string,
     serviceRoleKey: string,
   ): Promise<{ parsed: ReturnType<typeof validateContextRequest>; userId: string; authHeader: string; apiKey: string }> {
     if (env("GM_V5_NARRATIVE_BRIDGE_ENABLED") === "false") {
       throw new GatewayError(403, "RUNTIME_CONTEXT_DISABLED", "The V5 narrative context bridge is disabled.");
     }
-    if (!isExactServiceRoleAuthorization(authorization, serviceRoleKey)) {
+    if ((authorization ?? "").trim() !== "" || !isExactServiceRoleApiKey(suppliedApiKey, serviceRoleKey)) {
       throw new GatewayError(401, "RUNTIME_SERVICE_ROLE_REQUIRED", "A trusted server role is required for Runtime context.");
     }
     const bridge = validateRuntimeContextInput(input);
-    const serverAuthorization = "Bearer " + serviceRoleKey;
     const callServerRpc = async (name: string, args: Record<string, unknown>): Promise<unknown> => {
       let response: Response;
       try {
@@ -288,7 +286,6 @@ export function createHandler(deps: HandlerDeps = {}) {
           method: "POST",
           headers: {
             apikey: serviceRoleKey,
-            Authorization: serverAuthorization,
             "Content-Type": "application/json",
             Accept: "application/json",
           },
@@ -389,7 +386,7 @@ export function createHandler(deps: HandlerDeps = {}) {
       budget_chars: bridge.budget_chars,
       tool_calls: bridge.tool_calls,
     }, randomUUID);
-    return { parsed, userId: bridge.user_id, authHeader: serverAuthorization, apiKey: serviceRoleKey };
+    return { parsed, userId: bridge.user_id, authHeader: "", apiKey: serviceRoleKey };
   }
 
   async function callRpc(
@@ -406,7 +403,7 @@ export function createHandler(deps: HandlerDeps = {}) {
         method: "POST",
         headers: {
           apikey: apiKey,
-          Authorization: authHeader,
+          ...(authHeader ? { Authorization: authHeader } : {}),
           "Content-Type": "application/json",
           Accept: "application/json",
         },
@@ -511,7 +508,7 @@ export function createHandler(deps: HandlerDeps = {}) {
     if (isRuntimeContext) {
       try {
         const bridge = await authorizeRuntimeContext(
-          input, authHeader, supabaseUrl, apiKey, serviceRoleKey,
+          input, authHeader, request.headers.get("apikey") ?? "", supabaseUrl, serviceRoleKey,
         );
         parsed = bridge.parsed;
         user = { id: bridge.userId };

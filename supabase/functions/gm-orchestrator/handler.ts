@@ -497,12 +497,11 @@ function validateNarrativeBridgeInput(value: unknown): NarrativeBridgeInput {
   };
 }
 
-function isExactServiceRoleAuthorization(authHeader: string, serviceRoleKey: string): boolean {
-  const expected = "Bearer " + serviceRoleKey;
-  if (!serviceRoleKey || authHeader.length !== expected.length) return false;
+function isExactServiceRoleApiKey(suppliedApiKey: string, serviceRoleKey: string): boolean {
+  if (!serviceRoleKey || suppliedApiKey.length !== serviceRoleKey.length) return false;
   let difference = 0;
-  for (let index = 0; index < expected.length; index++) {
-    difference |= authHeader.charCodeAt(index) ^ expected.charCodeAt(index);
+  for (let index = 0; index < serviceRoleKey.length; index++) {
+    difference |= suppliedApiKey.charCodeAt(index) ^ serviceRoleKey.charCodeAt(index);
   }
   return difference === 0;
 }
@@ -1239,25 +1238,23 @@ export function createHandler(deps: Dependencies) {
   async function authorizeNarrativeBridge(
     input: unknown,
     authorization: string,
+    suppliedApiKey: string,
     supabaseUrl: string,
-    apiKey: string,
     serviceRoleKey: string,
-  ): Promise<{ parsed: OrchestratorRequest; userId: string; authHeader: string; replay?: AnyRecord }> {
+  ): Promise<{ parsed: OrchestratorRequest; userId: string; authHeader: string; apiKey: string; replay?: AnyRecord }> {
     if (deps.env("GM_V5_NARRATIVE_BRIDGE_ENABLED") === "false") {
       throw new Error("narrative_bridge_disabled");
     }
-    if (!isExactServiceRoleAuthorization(authorization, serviceRoleKey)) {
+    if (authorization.trim() !== "" || !isExactServiceRoleApiKey(suppliedApiKey, serviceRoleKey)) {
       throw new Error("narrative_bridge_service_role_required");
     }
     const bridge = validateNarrativeBridgeInput(input);
-    const serverAuthorization = "Bearer " + serviceRoleKey;
     const rpc = async (name: string, args: AnyRecord) => {
       const response = await fetchJson(deps.fetch,
         supabaseUrl.replace(/\/$/, "") + "/rest/v1/rpc/" + name,
         {
           method: "POST",
           headers: {
-            authorization: serverAuthorization,
             apikey: serviceRoleKey,
             "content-type": "application/json",
             accept: "application/json",
@@ -1375,7 +1372,8 @@ export function createHandler(deps: Dependencies) {
 
     return {
       userId: bridge.user_id,
-      authHeader: serverAuthorization,
+      authHeader: "",
+      apiKey: serviceRoleKey,
       ...(replay ? { replay } : {}),
       parsed: {
         request_id: bridge.request_id,
@@ -1404,7 +1402,7 @@ export function createHandler(deps: Dependencies) {
       supabaseUrl.replace(/\/$/, "") + "/rest/v1/rpc/dnd_get_gm_player_roster_v1",
       {
         method: "POST",
-        headers: { authorization: authHeader, apikey: apiKey, "content-type": "application/json" },
+        headers: { ...(authHeader ? { authorization: authHeader } : {}), apikey: apiKey, "content-type": "application/json" },
         body: JSON.stringify({ p_room_code: request.room_code, p_gm_key: request.gm_key }),
       },
       timeoutMs,
@@ -1441,7 +1439,7 @@ export function createHandler(deps: Dependencies) {
       supabaseUrl.replace(/\/$/, "") + "/rest/v1/rpc/dnd_get_gm_pending_roll_outcomes_v1",
       {
         method: "POST",
-        headers: { authorization: authHeader, apikey: apiKey, "content-type": "application/json" },
+        headers: { ...(authHeader ? { authorization: authHeader } : {}), apikey: apiKey, "content-type": "application/json" },
         body: JSON.stringify({ p_room_code: request.room_code, p_gm_key: request.gm_key, p_limit: 8 }),
       },
       timeoutMs,
@@ -1517,7 +1515,7 @@ export function createHandler(deps: Dependencies) {
       supabaseUrl.replace(/\/$/, "") + "/functions/v1/gm-context",
       {
         method: "POST",
-        headers: { authorization: authHeader, apikey: apiKey, "content-type": "application/json" },
+        headers: { ...(authHeader ? { authorization: authHeader } : {}), apikey: apiKey, "content-type": "application/json" },
         body: JSON.stringify(gatewayRequest),
       },
       timeoutMs,
@@ -1557,7 +1555,7 @@ export function createHandler(deps: Dependencies) {
       const response = await fetchJson(deps.fetch, runtimeUrl, {
         method: "POST",
         headers: {
-          authorization: authHeader,
+          ...(authHeader ? { authorization: authHeader } : {}),
           apikey: apiKey,
           "content-type": "application/json",
           accept: "application/json",
@@ -1813,8 +1811,6 @@ export function createHandler(deps: Dependencies) {
     const declaredLength = req.headers.get("content-length");
     if (declaredLength && (!/^\d+$/.test(declaredLength) || Number(declaredLength) > MAX_BODY_BYTES)) return fail(413, "body_too_large");
     let authHeader = req.headers.get("authorization") ?? "";
-    if (!/^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/i.test(authHeader)) return fail(401, "user_jwt_required");
-
     let rawBody: string;
     try { rawBody = await readLimited(req.body, MAX_BODY_BYTES); }
     catch { return fail(413, "body_too_large"); }
@@ -1822,10 +1818,13 @@ export function createHandler(deps: Dependencies) {
     if (input === null) return fail(400, "invalid_json");
 
     const supabaseUrl = (deps.env("SUPABASE_URL") ?? "").replace(/\/+$/, "");
-    const apiKey = deps.env("SUPABASE_ANON_KEY") ?? deps.env("SUPABASE_PUBLISHABLE_KEY") ?? "";
+    let apiKey = deps.env("SUPABASE_ANON_KEY") ?? deps.env("SUPABASE_PUBLISHABLE_KEY") ?? "";
     const geminiKey = deps.env("GEMINI_API_KEY");
     const model = deps.env("GEMINI_MODEL") || DEFAULT_MODEL;
     const isNarrativeBridge = isRecord(input) && input.protocol === NARRATIVE_BRIDGE_PROTOCOL;
+    if (!isNarrativeBridge && !/^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/i.test(authHeader)) {
+      return fail(401, "user_jwt_required");
+    }
     const isV5GmTurn = isRecord(input) && input.protocol === "GM_ORCHESTRATOR_V1" && input.v5_gm_turn === true;
     // Legacy unsigned Orchestrator writes remain controlled by GM_V4_WRITE_ENABLED.
     // Signed player bridge writes retain their existing switch.
@@ -1848,11 +1847,12 @@ export function createHandler(deps: Dependencies) {
       if (!v4WriteEnabled) return fail(503, "narrative_bridge_requires_v4_write");
       try {
         const verified = await authorizeNarrativeBridge(
-          input, authHeader, supabaseUrl, apiKey, serviceRoleKey,
+          input, authHeader, req.headers.get("apikey") ?? "", supabaseUrl, serviceRoleKey,
         );
         parsed = verified.parsed;
         userId = verified.userId;
         authHeader = verified.authHeader;
+        apiKey = verified.apiKey;
         if (verified.replay) return reply(200, verified.replay);
       } catch (error) {
         const code = error instanceof Error ? error.message : "narrative_bridge_rejected";

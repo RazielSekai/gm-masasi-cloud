@@ -555,7 +555,7 @@ test('NPC archive and active memory strip private personality profiles from publ
   }
 });
 
-const runtimeServiceRoleToken = 'header.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.signature';
+const runtimeServiceRoleToken = 'sb_secret_test-runtime-context-key';
 
 async function makeRuntimeContextBody({
   userMessage = 'Raziel bakır jetonu soruyor.',
@@ -656,7 +656,8 @@ test('signed V5 Runtime context is verified server-side and uses only service-ro
     },
     dnd_get_gm_memory_v1: async ({ body, init }) => {
       assert.equal(body.p_gm_key, 'server-only-gm-key');
-      assert.equal(init.headers.Authorization, 'Bearer ' + serviceRoleKey);
+      assert.equal(init.headers.Authorization, undefined);
+      assert.equal(init.headers.apikey, serviceRoleKey);
       return new Response(JSON.stringify(ROOM_MEMORY), { status: 200 });
     },
   };
@@ -669,7 +670,8 @@ test('signed V5 Runtime context is verified server-side and uses only service-ro
     fetch: fetchImpl,
   });
   const response = await handler(request(bridge.body, {
-    Authorization: 'Bearer ' + serviceRoleKey,
+    apikey: serviceRoleKey,
+    Authorization: '',
   }));
   assert.equal(response.status, 200);
   const data = await response.json();
@@ -682,7 +684,7 @@ test('signed V5 Runtime context is verified server-side and uses only service-ro
   const rpcCalls = calls.filter((x) => x.url.includes('/rest/v1/rpc/'));
   assert.ok(rpcCalls.length >= 3);
   for (const call of rpcCalls) {
-    assert.equal(call.init.headers.Authorization, 'Bearer ' + serviceRoleKey);
+    assert.equal(call.init.headers.Authorization, undefined);
     assert.equal(call.init.headers.apikey, serviceRoleKey);
   }
 });
@@ -717,11 +719,31 @@ test('signed Runtime context rejects a changed player message before loading GM 
     fetch: fetchImpl,
   });
   const response = await handler(request(bridge.body, {
-    Authorization: 'Bearer ' + serviceRoleKey,
+    apikey: serviceRoleKey,
+    Authorization: '',
   }));
   assert.equal(response.status, 403);
   assert.equal((await response.json()).error.code, 'RUNTIME_ATTESTATION_INVALID');
   assert.equal(calls.some((x) => x.url.endsWith('/rest/v1/rpc/dnd_get_gm_memory_v1')), false);
+});
+
+test('signed Runtime context rejects a player JWT even when a valid service apikey is also present', async () => {
+  const bridge = await makeRuntimeContextBody();
+  const { fetchImpl, calls } = makeFetch();
+  const handler = createHandler({
+    env: (name) => createTestEnv({
+      SUPABASE_SERVICE_ROLE_KEY: runtimeServiceRoleToken,
+      GM_V5_NARRATIVE_BRIDGE_ENABLED: 'true',
+    })[name],
+    fetch: fetchImpl,
+  });
+  const response = await handler(request(bridge.body, {
+    apikey: runtimeServiceRoleToken,
+    Authorization: 'Bearer user-access-token',
+  }));
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).error.code, 'RUNTIME_SERVICE_ROLE_REQUIRED');
+  assert.equal(calls.filter((x) => x.url.includes('/rest/v1/rpc/')).length, 0);
 });
 
 test('Runtime Context protocol cannot be invoked with a user JWT or without its feature flag', async () => {

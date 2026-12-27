@@ -323,7 +323,8 @@ test("NE schema fail-open is audited with mechanical state marked applied", asyn
   assert.equal(audit.body.p_raw_reason_code, "NE_SCHEMA_INVALID");
   assert.equal(audit.body.p_mechanical_outcome, "applied");
   assert.equal(audit.body.p_mechanical_fail_open_applied, true);
-  assert.match(audit.init.headers.Authorization, /^Bearer TEST_SERVICE_ROLE_SECRET$/);
+  assert.equal(audit.init.headers.Authorization, undefined);
+  assert.equal(audit.init.headers.apikey, "TEST_SERVICE_ROLE_SECRET");
 });
 
 test("V4 RPC rejects missing or unknown success status", async () => {

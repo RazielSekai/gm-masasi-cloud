@@ -905,7 +905,7 @@ async function callRpc(fetcher, supabaseUrl, apiKey, authHeader, name, args, tim
   try {
     const response = await fetcher(`${supabaseUrl.replace(/\/+$/, "")}/rest/v1/rpc/${name}`, {
       method: "POST",
-      headers: { apikey: apiKey, Authorization: authHeader, "Content-Type": "application/json", Accept: "application/json" },
+      headers: { apikey: apiKey, ...(authHeader ? { Authorization: authHeader } : {}), "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify(args),
       signal: controller.signal,
       cache: "no-store",
@@ -998,7 +998,7 @@ async function writeAudit({ fetcher, supabaseUrl, serviceRoleKey, requestId, roo
   try {
     const response = await fetcher(`${supabaseUrl.replace(/\/+$/, "")}/rest/v1/rpc/dnd_record_narrative_audit_event_v1`, {
       method: "POST",
-      headers: { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}`, "Content-Type": "application/json", Accept: "application/json" },
+      headers: { apikey: serviceRoleKey, "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify(params),
       cache: "no-store",
       redirect: "error",
@@ -1014,7 +1014,7 @@ export async function readGmInventoryDeltaV4(options) {
   const {
     fetcher = fetch, supabaseUrl, apiKey, authHeader, roomCode, gmKey, timeoutMs = 15_000,
   } = options || {};
-  if (!supabaseUrl || !apiKey || !authHeader || !roomCode || !gmKey) fail("v4_inventory_read_context_missing");
+  if (!supabaseUrl || !apiKey || !roomCode || !gmKey) fail("v4_inventory_read_context_missing");
   const batch = await callRpc(fetcher, supabaseUrl, apiKey, authHeader, "dnd_get_gm_inventory_delta_v4", {
     p_room_code: roomCode,
     p_gm_key: gmKey,
@@ -1238,7 +1238,7 @@ export async function applyGmUpdateV4(args, options) {
       }
     : pendingNormalizedArgs;
   const submission = validateSubmission(normalizedArgs);
-  if (!supabaseUrl || !apiKey || !authHeader || !roomCode || !gmKey) fail("v4_write_context_missing");
+  if (!supabaseUrl || !apiKey || !roomCode || !gmKey) fail("v4_write_context_missing");
   if (!serviceRoleKey) fail("v4_audit_secret_missing_write_disabled");
   const requestId = suppliedRequestId ?? uuid();
   if (typeof requestId !== "string" || !UUID_RE.test(requestId)) fail("v4_write_request_id_invalid_uuid");
