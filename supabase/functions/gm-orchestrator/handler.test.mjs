@@ -365,7 +365,8 @@ test("Interactions API function-call round trip returns real-shaped archive resu
   assert.match(first.system_instruction, /OYUN İÇİ SAHNE ANLATICISI/);
   assert.match(first.system_instruction, /olay özeti, tur raporu veya karakter tanıtım özeti değil/i);
   assert.match(first.system_instruction, /Farklı yerlerdeki karakterleri birleştirme/i);
-  assert.match(first.system_instruction, /70 veya daha fazla karakterse 500 karakterden kısa bir tur özeti gönderme/i);
+  assert.match(first.system_instruction, /KISA VE OYNANABİLİR TUR/i);
+  assert.match(first.system_instruction, /DOĞRUDAN HAMLEYE YANIT/i);
   assert.doesNotMatch(first.system_instruction, /ANLATI YÖNETMENİ V1|450–900 Türkçe karakter|mutlak üst sınır/);
   assert.match(first.system_instruction, /submit_gm_update_v4 bulunuyorsa kalıcı yazma yapabilirsin/);
   assert.match(first.system_instruction, /EYLEM ÇÖZÜMLEME VE SAHNE KÖPRÜSÜ/);
@@ -1556,14 +1557,10 @@ test("V5 narrative bridge fails closed when the room is not bound to the atteste
 
 
 test("short player-turn draft is expanded in a dedicated pass before the single V4 write", async () => {
-  const shortHook = "Hancı yanındaki boş sandalyeyi gösterir; orada oturup konuşmak mı, yoksa önce kalabalığı gözlemek mi istersiniz?";
+  const shortHook = "Hancı boş sandalyeyi gösterir; yanına mı oturacaksın?";
   const shortNarrative = "Raziel hana girer. Nero onu sessizce izler. Hancı yanındaki boş sandalyeyi gösterir. " + shortHook;
   const longAction = "Raziel yağmur altında hana girer, aç ve bitap halde hancıya doğru yürür; Nero sessizce onu izleyerek ıslak ve nefes nefese oluşunu fark eder.";
-  const expandedNarrative = [
-    "Yağmurun sesi hanın ağır kapısı kapanınca geride boğuk bir uğultuya dönüşür. Raziel'in üzerinden süzülen damlalar tahta zemine düşerken, ıslak pelerini omuzlarına yapışmıştır.",
-    "Açlığın ve yol yorgunluğunun ağırlığı adımlarına sinmiştir; kalabalığın arasından geçip hancının bulunduğu tezgâha yönelir. İçeride kızaran odunun kokusu, bira ve ıslak yün kokusuna karışır.",
-    "Yakınlarda oturan Nero, sessizliğini bozmadan Raziel'i takip eder. Dışarıdaki yağmurdan hana taşınan serinlik, kapı çevresindeki havada hâlâ hissedilir. Masalardan yükselen konuşmalar ve kupaların hafif tokuşması, ikisinin de bulunduğu anı sıradan bir han akşamının içine yerleştirir."
-  ].join(" ");
+  const expandedNarrative = "Raziel ıslak peleriniyle hancının tezgâhına yaklaşır. Hancı, yanındaki boş sandalyeyi göstererek ona yer açar; sözünü kesmeden bekler. Masalardan gelen konuşmalar ve kupaların sesi hanın uğultusuna karışırken Nero, Raziel'i sessizce izlemeyi sürdürür.";
   const memory = {
     version: 1, revision: 8, last_checkpoint_turn: 0, last_checkpoint_revision: 0,
     checkpoint: null, campaign: "Razielin İntikamı", scene: "Beowyn Hanı",
@@ -1626,7 +1623,8 @@ test("short player-turn draft is expanded in a dedicated pass before the single 
   const repairRequest = JSON.parse(interactions[1].init.body);
   assert.equal(repairRequest.tools, undefined, "the expansion pass cannot call write or mechanics tools");
   assert.match(repairRequest.system_instruction, /SAHNE GENİŞLETİCİSİ/);
-  assert.match(repairRequest.input[0].content[0].text, /550–900 Türkçe karakter/);
+  assert.match(repairRequest.system_instruction, /180–350 Türkçe karakter/);
+  assert.match(repairRequest.input[0].content[0].text, /180–350 Türkçe karakter/);
   const applyCall = calls.find(x => x.url.includes("/rpc/dnd_apply_gm_update_v4"));
   assert.ok(applyCall, "expanded scene must use the normal V4 write path");
   assert.equal(JSON.parse(applyCall.init.body).p_update.narrative, expandedNarrative + "\n\n" + shortHook);
@@ -1697,7 +1695,9 @@ test("substantive player actions cannot be committed as a short recap; narrator 
   assert.equal(interactions.length, 4);
   const firstRequest = JSON.parse(interactions[0].init.body);
   const submitTool = firstRequest.tools.find(tool => tool.name === "submit_gm_update_v4");
-  assert.equal(submitTool.parameters.properties.narrative.minLength, 500);
+  assert.equal(submitTool.parameters.properties.narrative.minLength, 180);
+  assert.match(firstRequest.system_instruction, /KISA VE OYNANABİLİR TUR/);
+  assert.match(firstRequest.system_instruction, /DOĞRUDAN HAMLEYE YANIT/);
   const repairRequest = JSON.parse(interactions[1].init.body);
   assert.equal(repairRequest.tools, undefined);
   assert.match(repairRequest.system_instruction, /SAHNE GENİŞLETİCİSİ/);
@@ -1801,21 +1801,21 @@ test("uncertain search attempts cannot be persisted until a verified player's In
   assert.equal((searchPersisted.narrative.match(/\[\[ZAR_ISTEGI:/g) ?? []).length, 1, "the verified Investigation marker must be persisted exactly once");
   assert.ok(body.text.trimEnd().endsWith(searchHook), "the concrete player-facing scene bridge must close the recovered narrative");
   const interactions = calls.filter(x => x.url.includes("/v1beta/interactions"));
-  assert.equal(interactions.length, 4);
+  assert.equal(interactions.length, 3, "a complete roll request should not trigger a 500-character expansion pass");
   const retryInput = JSON.stringify(JSON.parse(interactions[1].init.body).input);
   assert.match(retryInput, /dnd_action_resolution_roll_required/);
   assert.match(retryInput, /dnd_action_resolution_roll_required/);
   assert.match(retryInput, /kayıt.*zar/i);
   assert.match(retryInput, /action_resolution/);
   assert.match(retryInput, /rationale içinde somut engeli ve başarısızlık sonucunu/i);
-  const repairInstruction = JSON.parse(interactions[2].init.body).system_instruction;
-  assert.match(repairInstruction, /KRİTİK MEKANİK VE SAHNE KÖPRÜSÜ KORUMASI/);
+  const finalNarratorInstruction = JSON.parse(interactions[2].init.body).system_instruction;
+  assert.match(finalNarratorInstruction, /OYUN İÇİ SAHNE ANLATICISI/);
   const applyCalls = calls.filter(x => x.url.includes("/rpc/dnd_apply_gm_update_v4"));
   assert.equal(applyCalls.length, 1, "the unrolled search attempt must not be committed");
   const persistedNarrative = JSON.parse(applyCalls[0].init.body).p_update.narrative;
   assert.equal(persistedNarrative.includes(rollMarker), true, "the original roll marker must survive server-side expansion");
   assert.equal((persistedNarrative.match(/\[\[ZAR_ISTEGI:/g) ?? []).length, 1, "the roll request is persisted exactly once");
-  assert.equal(persistedNarrative.startsWith(expandedWithoutMarker), true);
+  assert.equal(persistedNarrative.startsWith("Nero kumaş parçasını dikkatle inceler; yönü çıkarabilmek için Intelligence (Investigation) kontrolü gerekiyor."), true);
 });
 
 

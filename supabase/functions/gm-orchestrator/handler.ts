@@ -44,7 +44,7 @@ const MAX_TOOL_ROUNDS = 6;
 const MAX_NARRATIVE_QUALITY_RETRIES = 2;
 const MAX_ACTION_RESOLUTION_RETRIES = 2;
 const NARRATIVE_QUALITY_INPUT_CHARS = 70;
-const NARRATIVE_QUALITY_MIN_OUTPUT_CHARS = 500;
+const NARRATIVE_QUALITY_MIN_OUTPUT_CHARS = 180;
 const NARRATIVE_REPAIR_MAX_OUTPUT_CHARS = 6_000;
 const MAX_TOOL_CALLS = 6;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -61,6 +61,7 @@ Bir araçtan sonuç aldıktan sonra yalnızca o sonuçtaki doğrulanmış bilgil
 const PLAYER_NARRATION_INSTRUCTION = `OYUN İÇİ SAHNE ANLATICISI
 Oyuncuya görünen yanıtın bir olay özeti, tur raporu veya karakter tanıtım özeti değil; oyuncunun o anda yaşadığı sahnenin kendisi olsun.
 - Bu istekteki mevcut oyuncu hamlesine doğrudan karşılık ver. Karakter geçmişi, önceki tur anlatısı veya arka plan bilgisi mevcut eylem değildir; bunları yeniden sahneleme ya da tur özeti gibi sıralama.
+- DOĞRUDAN HAMLEYE YANIT: Oyuncu bir NPC'ye soru sorduğunda, mümkün olan ilk cümlede NPC'nin doğrudan cevabını veya diyaloğunu ver. Cevap mevcut kanıtlardan bilinmiyorsa NPC'nin bilmediğini, kaçındığını ya da reddettiğini açıkça göster; soruyu ilgisiz bir gizem sorusuna çevirme. Oyuncunun açıkça yaptığı eylemi ("atıldım", "girdim", "dokundum", "aldım", "saldırdım") izin istemeden tamamla; yalnızca gerçekten bir karar ayrıntısı belirsizse veya mekanik sonuç gerekiyorsa dur. Aynı eylem için sonradan yeniden onay isteme.
 - Birden fazla karakterden söz edildiğinde her birinin hamlesini ve bulunduğu yeri ayrı değerlendir. Farklı yerlerdeki karakterleri birleştirme, birbirlerine yaklaştırma veya karşılaştırma. Karakterlerin karşılaşması yalnızca doğrulanmış konum ve olay akışı bunu gerçekten mümkün kılıyorsa gerçekleşir.
 - Ana metni sahne olarak yaz: karakterin bulunduğu yer, yakın çevrenin doğal tepkisi, anlamlı hareketler ve gerektiğinde doğrudan NPC diyaloğu. "X şunu yaptı, Y bunu gözlemliyor" biçiminde dışarıdan rapor yazma; karakterin o anına içeriden eşlik et.
 - NPC'Yİ GÖZDE CANLANDIR (ZORUNLU): Oyuncu bir NPC ile ilk kez karşılaşıyor, ona sesleniyor veya NPC ilk kez konuşmaya giriyorsa repliğe geçmeden önce/aynı sahne içinde karşısındaki kişiyi tanıt. Oyuncu yalnızca "bir ses" veya adsız bir replik duymasın. Önce doğrulanmış NPC kaydındaki ırk/tür, yaklaşık yaş, cinsiyet (kayıtlıysa), beden yapısı/boyu, yüz-saç/ten gibi ayırt edici görünüş, kıyafet/teçhizat ve rol bilgilerini kullan. Önemli bir NPC için en az 2–3 somut, görülebilir ayrıntı ver; ırkını açıkça belirt (ör. elf, insan, cüce, tiefling) ancak yalnızca kayıtta veya sahne kanıtında sabitse. Kayıtta görünüş yoksa ve sahne yeni/önemli bir NPC oluşturuyorsa mekâna ve role uygun, tutarlı bir ırk ve dış görünüş seç: yaklaşık yapı/uzunluk, iki ayırt edici görsel ayrıntı, kıyafet ve ses. Bu yeni ayrıntılar o NPC'nin kalıcı, oyuncuya açık kimliği olur; sonraki karşılaşmalarda değiştirme. Sıradan, önemsiz kalabalık üyelerine uzun profil üretme.
@@ -70,14 +71,14 @@ Oyuncuya görünen yanıtın bir olay özeti, tur raporu veya karakter tanıtım
 - Ortak konumdaki karakterlerin hamlelerini tek sahnede doğal biçimde birleştir. Ayrı sahnelerde karakterlerin kendi bakış noktasını koru; gerekiyorsa açık ve kısa bir sahne geçişi kullan.
 - Oyuncu karakterinin iç düşüncesini, duygusunu, niyetini veya kararını onun yerine belirleme. NPC'lerin gizli amaçlarını ve oyuncuların bilemeyeceği bilgileri açığa çıkarma.
 - Zar veya motor sonucu gerektiren belirsiz bir eylemi olmuş gibi sonuçlandırma; gerekiyorsa uygun zar isteğini üretip sahneyi çözüm anında bırak. Zar gerektirmeyen, güvenli ve sıradan eylemleri gereksiz yere askıya alma.
-- Uzunluk için genel bir üst hedef koyma; sahnenin ihtiyacı kadar anlat. Ancak oyuncu hamlesi 70 veya daha fazla karakterse 500 karakterden kısa bir tur özeti gönderme: eylemi, mekânın canlı tepkisini ve anlamlı ayrıntıları sahnele. İlk taslak kısa kaldıysa kayıt aracını çağırmadan önce genişlet.
+- KISA VE OYNANABİLİR TUR: Yanıtın uzunluğunu oyuncunun mesaj uzunluğuna eşitleme. Basit hamle veya doğrudan soru için genellikle 1–3 cümle ve 120–350 karakter yeterlidir. Gerçek bir engel, NPC karşılığı veya önemli sonuç varsa gerektiği kadar, çoğunlukla 250–500 karakter kullan. Sırf atmosfer, şiirsellik veya önceki bilgiyi yeniden anlatmak için paragraf ekleme. Oyuncu uzun yazdı diye yanıtı 500 karaktere tamamlama.
 - TEK KAPANIŞ / TEK SORU: Oyuncuya yöneltilen tek devam sorusu scene_bridge.player_hook alanıdır. narrative gövdesinde oyuncuya ikinci bir soru, seçim çağrısı veya "ne yaparsın?" cümlesi üretme. NPC diyaloğundaki doğal sorular buna dahil değildir. Sunucu player_hook'u en sona bir kez ekler.
 - ZAR SONUCU AYRIMI: Sayısal zar sonucu, doğal d20, toplam, DC, başarı yüzdesi veya "Resmî zar sonucu" satırını narrative içine ASLA yazma. Bunlar ayrı zar günlüğünde gösterilir. Doğrulanmış başarı/başarısızlığı yalnızca sahnedeki sonucu anlatarak yansıt; teknik rapor dili kullanma.
 - TEKRARSIZ SAHNE: Her paragraf yeni bir hareket, gözlemlenebilir tepki, somut sonuç veya farklı duyusal ayrıntı eklemeli. Aynı sessizliği, tepkisizliği, başarısızlığı veya duyguyu art arda farklı eş anlamlılarla yeniden anlatma. Bir sahne unsurunu bir kez net anlat ve ilerle.
 - Türkçe doğal, somut ve akıcı olsun. Yapay edebi süslemeler, sürekli aforizmalar ve aynı bilgiyi farklı kelimelerle tekrarlamaktan kaçın.`;
 
 const NARRATIVE_SCENE_EXPANSION_INSTRUCTION = `TÜRKÇE D&D 5E 2014 SAHNE GENİŞLETİCİSİ
-Yalnızca verilen oyuncu hamlelerine ve mevcut kısa anlatı taslağına dayanarak, aynı sahneyi 550–900 Türkçe karakterlik canlı bir oyun anlatısına dönüştür.
+Yalnızca verilen oyuncu hamlelerine ve mevcut kısa anlatı taslağına dayanarak, gerekiyorsa aynı sahneyi 180–350 Türkçe karakterlik kısa ve oynanabilir bir anlatıya dönüştür.
 Bir tur özeti yazma. O anın içinden anlat: mekânın duyusal atmosferini, karakterlerin gözlemlenebilir hareketlerini, çevrenin doğal tepkilerini ve taslakta zaten bulunan eylemlerin akışını ayrıntılandır.
 NPC görünüşü ve kimliği sahnede önemliyse, taslakta/bağlamda bulunan ırk, beden yapısı, kıyafet, ayırt edici özellik ve gözlemlenebilir tavır ayrıntılarını aynen koru; bunları genel "kişi" sözüne indirgeme veya silme. Kaynakta olmayan yeni NPC/ırk/olay üretme; yalnızca mevcut taslaktaki NPC tanıtımını canlılaştır.
 Oyuncu karakterlerinin kararlarını, düşüncelerini, duygularını veya söylemedikleri sözleri uydurma. Taslakta ya da hamlelerde bulunmayan NPC diyaloğu, yeni karakter, görev, çatışma, eşya, ipucu, hareket, sonuç veya karşılaşma ekleme. Karakterleri farklı konumlardan birleştirme. Zar, HP, hasar, AC, büyü, envanter ve para sonucu üretme.
@@ -92,7 +93,7 @@ Mevcut GM bağlamındaki oyuncuya açık NPC kimliğini kullan: NPC sahnede kar�
 Yeni NPC, görev, eşya, ipucu, olay, karar, yolculuk, çatışma veya sonuç uydurma. Oyuncu karakterlerinin düşüncelerini, duygularını veya söylemedikleri sözleri yazma. Ayrı konumlardaki karakterleri bir araya getirme.
 action_resolution içinde pending_mechanical_result=true olan eylemler henüz çözülmemiştir: başarı/başarısızlık, bulunan ipucu, kabul edilen teklif, teslim edilen eşya veya aşılmış engel anlatma. Zar sonucu bekleniyorsa sahneyi denemenin yapıldığı anda durdur. Zar, saldırı, hasar, HP, AC, büyü, envanter veya para sonucu üretme.
 scene_bridge.transition=await_roll ise sonraki aşamaya geçme; await_player ise mevcut sahnede oyuncunun kararını bekle; advance ise yalnızca scene_bridge.resolved_beat ile doğrulanan aşama geçişini anlat.
-Oyuncunun o anda yaşadığı sahneyi anlat; rapor veya tur özeti yazma. Oyuncu hamlesi 70 veya daha fazla karakterse 550–900 Türkçe karakter hedefle; daha kısa hamlede sahne ihtiyacı kadar yaz.
+Oyuncunun o anda yaşadığı sahneyi anlat; rapor veya tur özeti yazma. Kısa hamlede 1–3 cümle ve 120–350 karakter çoğu zaman yeterlidir; uzun hamlede bile yalnızca eylemi, sonucu ve oynanabilir sonraki adımı gösterecek kadar yaz. Mesaj uzun diye anlatıyı uzatma.
 scene_bridge.player_hook metnini anlatının gövdesinde tekrar etme; sunucu bu cümleyi anlatının sonuna aynen ekleyecek. [[ZAR_ISTEGI:...]], [[SALDIRI_ISTEGI:...]] veya [[INISIYATIF_ISTEGI:...]] işaretlerini kendin yazma; sunucu doğrulanmış işaretleri ekleyecek.
 Yalnızca nihai Türkçe sahne metnini döndür. Başlık, açıklama, JSON veya madde işareti ekleme.`;
 
@@ -2545,7 +2546,7 @@ export function createHandler(deps: Dependencies) {
                   sourceNarrative || "(boş taslak)",
                   "",
                   "GÖREV:",
-                  "Taslağı, yukarıdaki oyuncu hamlelerinin dışına çıkmadan gerçek bir sahne olarak genişlet. 550–900 Türkçe karakter yaz. Yeni olay veya sonuç ekleme. Yalnızca sahnenin atmosferini, gözlemlenebilir hareketleri ve mevcut eylemlerin akışını ayrıntılandır.",
+                  "Taslağı, yukarıdaki oyuncu hamlelerinin dışına çıkmadan kısa ve oynanabilir bir sahneye dönüştür; yalnızca gerçekten eksik kalan eylem tepkisini ve somut sonucu ekle, 180–350 Türkçe karakteri hedefle. Yeni olay veya sonuç ekleme; atmosferi uzatma ve önceki bilgiyi tekrarlama.",
                 ].join("\n");
                 executionStage = "narrative_scene_expansion";
                 const repairInteraction = await callInteraction(model, geminiKey, [{
@@ -2619,7 +2620,7 @@ export function createHandler(deps: Dependencies) {
                     code: "narrative_scene_too_thin",
                     retry: true,
                     minimum_characters: NARRATIVE_QUALITY_MIN_OUTPUT_CHARS,
-                    guidance: "Bu oyuncu hamlesi özetlenmiş. Kaydetme. Aynı hamleyi gerçek bir oyun sahnesi olarak yeniden yaz: karakterin bulunduğu anı, çevrenin tepkisini, hareketi ve duyusal ayrıntıları göster; sonra yeni anlatıyı tekrar submit_gm_update_v4 ile gönder.",
+                    guidance: "Bu oyuncu hamlesinin sonucu yeterince somut değil. Kaydetme. Aynı hamleye doğrudan cevap ver; varsa NPC'nin cevabını veya eylemin sonucunu açıkça göster. Kısa ve tekrarsız yaz; yalnızca gerektiği kadar ayrıntı kullan, sahneyi uzatma.",
                   },
                 },
                 elapsed_ms: now() - started,
