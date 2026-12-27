@@ -236,7 +236,10 @@ test('private personality profiles remain in GM-only NPC context and are removed
         ...ROOM_MEMORY.gm_memory,
         npcs: [{
           id: 'npc:watcher', name: 'Watcher', in_scene: true,
-          personality: 'Soğukkanlı', personality_profile_v1: profile,
+          race: 'Elf', age: 'orta yaşlı', gender: 'Kadın',
+          appearance: 'Uzun gümüş saçlı, ince yapılı; koyu yeşil nöbetçi pelerini giyer.',
+          role: 'Nöbetçi', personality: 'Soğukkanlı',
+          personality_profile_v1: profile,
         }],
       },
     },
@@ -253,6 +256,11 @@ test('private personality profiles remain in GM-only NPC context and are removed
   });
 
   assert.equal(result.bundle.collections.npcs[0].personality, 'Soğukkanlı');
+  assert.equal(result.bundle.collections.npcs[0].race, 'Elf');
+  assert.equal(result.bundle.collections.npcs[0].age, 'orta yaşlı');
+  assert.equal(result.bundle.collections.npcs[0].gender, 'Kadın');
+  assert.equal(result.bundle.collections.npcs[0].role, 'Nöbetçi');
+  assert.match(result.bundle.collections.npcs[0].appearance, /gümüş saçlı/);
   assert.equal(result.bundle.collections.npcs[0].personality_profile_v1, undefined);
   assert.deepEqual(result.bundle.narrative_context.npc_context[0].profile.memory_profile.personality_profile_v1, profile);
   assert.equal(JSON.stringify(result.bundle.collections.npcs).includes('Denetimi ve kazancı'), false);
