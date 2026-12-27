@@ -2058,11 +2058,22 @@ if(typeof module==='object'&&module.exports)module.exports=api;else g.GMSceneEng
     // the complete draft again so switching away from this page never loses choices.
     applyFields();
     const race=form.elements.namedItem('race');
-    if(race&&race.value){updateCharacterPreview({target:{name:'race'}});applyFields();}
+    const variantSelect=form.elements.namedItem('raceVariant');
+    if(race&&race.value&&variantSelect){
+      const selectedVariant=String(variantSelect.value||'');
+      variantSelect.innerHTML=raceVariantOptionsHtml(String(race.value),selectedVariant);
+      applyFields();
+    }
     const background=form.elements.namedItem('background');
     if(background&&background.value){updateBackgroundFields(form);applyFields();}
     const classField=form.elements.namedItem('class');
-    if(classField&&classField.value){updateCharacterPreview({target:{name:'class'}});applyFields();}
+    if(classField&&classField.value){
+      const base=normalizeCharacter(character||{});
+      const level=Number(form.dataset.level||base.level||1);
+      const classPanel=$('#classProgressionPanel',form);
+      if(classPanel)classPanel.innerHTML=renderClassProgressionPanel({...base,class:String(classField.value),level,subclass:'',subclassName:'',asiChoices:[],asiBonuses:{}});
+      applyFields();
+    }
     for(const el of form.querySelectorAll('select[name^="asi_feat_"]')){
       const match=el.name.match(/^asi_feat_(\d+)$/);if(!match)continue;
       if(String(el.value||'').trim()){
@@ -2087,9 +2098,10 @@ if(typeof module==='object'&&module.exports)module.exports=api;else g.GMSceneEng
       avatarDraftData=String(draft.avatar.dataUrl||'');
       avatarDraftChanged=true;
       const preview=$('#characterAvatarPreview',form);
+      const previewCharacter={...character,race:String(race?.value||character.race||''),gender:String(form.elements.namedItem('gender')?.value||character.gender||'')};
       if(preview)preview.innerHTML=avatarDraftData
-        ?avatarMarkup(avatarDraftData,'',String(form.elements.namedItem('name')?.value||character.name||'Karakter portresi'),character)
-        :silhouetteMarkup();
+        ?avatarMarkup(avatarDraftData,'',String(form.elements.namedItem('name')?.value||character.name||'Karakter portresi'),previewCharacter)
+        :silhouetteMarkup(previewCharacter);
     }
     updateCharacterPreview();
     // updateCharacterPreview can rebuild the spell panel; reapply selected spell controls.
