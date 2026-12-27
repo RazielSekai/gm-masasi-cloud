@@ -24,6 +24,8 @@ test("Oyuncu anlatıcısı tur özeti değil, mevcut hamlenin sahnesini üretmey
   assert.doesNotMatch(source, /NARRATIVE_DIRECTOR_V1_INSTRUCTION|ANLATI YÖNETMENİ V1|450–900 Türkçe karakter|mutlak üst sınır/);
   assert.match(source, /const PLAYER_NARRATOR_SYSTEM_INSTRUCTION = `\$\{SYSTEM_INSTRUCTION\}[\s\S]*?\$\{PLAYER_NARRATION_INSTRUCTION\}[\s\S]*?\$\{DND_5E_ROLL_REQUEST_INSTRUCTION\}[\s\S]*?\$\{DND_PLAY_LOOP_INSTRUCTION\}`;/);
   assert.match(source, /const DND_PLAY_LOOP_INSTRUCTION = `D&D 5E 2014 — EYLEM ÇÖZÜMLEME VE SAHNE KÖPRÜSÜ/);
+  assert.match(source, /dc alanı ZORUNLUDUR ve JSON içinde sayısal tam sayı olmalıdır/);
+  assert.match(source, /JSON sayısı olarak 1–30 arasında tam sayı gönder/);
   assert.match(source, /HER OYUNCU EYLEMİNİ action_resolution İLE KAYDA GEÇİR/);
   assert.match(source, /KONTROLÜN BEKLEME NOKTASI/);
   assert.match(source, /SONUÇTAN SONRA SAHNE KÖPRÜSÜ/);
