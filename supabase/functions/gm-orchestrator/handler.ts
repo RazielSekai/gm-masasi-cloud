@@ -627,7 +627,7 @@ function hasDc15Evidence(rationale: string): boolean {
   // Keep the two safeguards independent: a concrete obstacle AND a meaningful cost.
   const text = rationale.normalize("NFKC").replace(/\s+/gu, " ").toLocaleLowerCase("tr-TR");
   const obstacleEvidence = /(?:engel\s*[:：—-]|somut engel|karmaşık|çok katmanlı|kilitli?|tuzaklı?|paslı|bozuk|aşınmış|şifreli|korunan|nöbetçi|aktif direnç|kuşku|şüphe|yağmur|çamur|sis|karanlık|kaygan|dar geçit|dik yamaç|yüksek duvar|zaman baskısı|kalabalık|gürültü|uzak mesafe|hızlı hareket eden|görüşü kısıtlı|izler silin|izler dağıl|çökmüş|kırık mekanizma)/iu.test(text);
-  const meaningfulCost = /(?:zaman kayb|vakit kayb|süre kayb|gecik|yakalan|fark edil|alarm|tehlike|tuzak|zarar|hasar|kaybol|iz.{0,20}(?:kayb|silin|dağıl|yok ol)|fırsat kayb|fırsat.{0,12}kaçır|kaynak kayb|kaynak tüket|ilerleme dur|geri savrul|kaçır|nöbetçiler|nöbetçi.{0,16}(?:gel|uyan|çağır)|uyarıl|şüphe uyandır|reddedil|güven kayb|itibar kayb|dikkat çek|yaralan|düşüş|çökme|patlama|kanıt.{0,16}(?:yok ol|kaybol|silin))/iu.test(text);
+  const meaningfulCost = /(?:zaman kayb|vakit kayb|süre kayb|gecik|yakalan|fark edil|alarm.{0,16}(?:çal|tetik|ver|devreye gir)|zarar|hasar|iz.{0,20}(?:kayb|silin|dağıl|yok ol)|fırsat kayb|fırsat.{0,12}kaçır|kaynak kayb|kaynak tüket|ilerleme dur|geri savrul|kaçır|nöbetçiler.{0,16}(?:gel|uyan|çağır|fark et)|uyarıl|şüphe uyandır|reddedil|güven kayb|itibar kayb|dikkat çek|yaralan|düşüş|çökme|patlama|kanıt.{0,16}(?:yok ol|kaybol|silin))/iu.test(text);
   return obstacleEvidence && meaningfulCost;
 }
 
