@@ -1711,7 +1711,11 @@ export function createHandler(deps: Dependencies) {
         .replace(/\s+/gu, " ")
         .trim()
         .slice(0, 240) || "no_provider_detail";
-      throw new Error(`gemini_provider_http_${result.status}:${safeProviderMessage}`);
+      console.error("[gm-orchestrator] Gemini provider rejected Interactions request", {
+        status: result.status,
+        provider_message: safeProviderMessage,
+      });
+      throw new Error(`gemini_provider_http_${result.status}`);
     }
     // Stateless Interactions (store:false) does not require a persisted interaction ID.
     // The orchestrator owns and resubmits the complete step history on every round.
