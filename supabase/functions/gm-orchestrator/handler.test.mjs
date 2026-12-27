@@ -2021,6 +2021,39 @@ test("uncertain search and NPC influence attempts cannot be persisted as no-roll
     "a consequential ultimatum must not be silently persisted as no-roll",
   );
 
+  const naturalUltimatum = "bunu kabul edemezdim beni çukurdan çıkartıp burada ölüme terk edemezdi bana ihtiyacı olmalıydı son kez var gücümle bağırdım YA YARDIM ET YA DA İKİMİZİNDE SONU GELECEK";
+  const naturalUltimatumNoRoll = validateDndActionResolutionContract(
+    noRollResolution("Raziel Dahaka'ya seslenir; ya yardım etmesini ya da ikisinin de sonunun gelmesini söyler."),
+    "Sözleri sisin içinde yankılanır; enerji yansıması tepkisiz kalır.",
+    roster,
+    naturalUltimatum,
+  );
+  assert.equal(
+    naturalUltimatumNoRoll.code,
+    "dnd_action_resolution_roll_required",
+    "a natural-language demand + catastrophic consequence must not bypass Intimidation just because the player did not say 'threat' or 'ultimatum'",
+  );
+
+  const explicitlyInertUltimatum = validateDndActionResolutionContract(
+    noRollResolution("Raziel Dahaka'ya ultimatom verir: ya yardım et ya da ikimizin de sonu gelecek."),
+    "Ses boşlukta kaybolur; karşıda karar verebilecek bir muhatap yoktur.",
+    roster,
+    naturalUltimatum + "; ancak karşıdaki yansıma yalnızca cansız bir görüntü, iradesi yok ve beni duyamaz.",
+  );
+  assert.equal(
+    explicitlyInertUltimatum,
+    null,
+    "a natural-language ultimatum remains no-roll when the user message explicitly establishes no will and no perception",
+  );
+
+  const harmlessChoice = validateDndActionResolutionContract(
+    noRollResolution("Raziel sağa ya da sola gitmeyi seçer."),
+    "Raziel yol ayrımında durur.",
+    roster,
+    "Ya sağa gideceğim ya da sola; ikisi de güvenli.",
+  );
+  assert.equal(harmlessChoice, null, "ordinary binary choices are not misclassified as coercive ultimatums");
+
   const explicitlyInertTarget = validateDndActionResolutionContract(
     noRollResolution("Raziel Dahaka'ya ultimatom verir; hedef yalnızca yankı olan cansız bir görüntüdür, iradesi yoktur ve onu duyamaz."),
     "Ses sisin içinde kaybolur; karşıda karar verebilecek bir muhatap bulunmaz.",

@@ -124,7 +124,7 @@ const DND_PLAY_LOOP_INSTRUCTION = `D&D 5E 2014 — EYLEM ÇÖZÜMLEME VE SAHNE K
 
 ÖNCE MEKANİK KARAR, SONRA ANLATI:
 Her oyuncu hamlesini önce şu dört sınıftan biri olarak çözümle: (1) sonucu kesin/önemsiz, zar gerektirmeyen eylem; (2) sonucu belirsiz VE başarısızlığın anlamlı sonucu olan yetenek/beceri kontrolü; (3) kurtarma, saldırı veya inisiyatif gibi başka bir mekanik zar; (4) henüz çözülemeyen veya ek bilgi isteyen eylem. Bu kararı anlatı yazma isteğinin önüne koy. Belirsizlik tek başına yeterli değildir; başarısızlık oyuncuya anlamlı bir bedel, gecikme, tehlike veya farklı sonuç doğurmuyorsa zar isteme. Güzel yazılmış bir oyuncu konuşması, tek başına başarı kanıtı değildir.
-SOSYAL BASKI KONTROLÜ: Bir oyuncu bir NPC'yi veya irade sahibi olabilecek bir varlığı tehdit, gözdağı, korkutma, sindirme ya da ultimatomla davranışını değiştirmeye zorluyorsa; hedefin bunu algılaması ve etkilenmesi mümkün, sonuç belirsiz ve ret/karşı tehdit/ilişki kaybı/zaman kaybı gibi anlamlı bir sonuç varsa Charisma (Intimidation) kontrolünü seç. Bunu Persuasion veya no_roll olarak sınıflandırma. Önceki ikna denemesinin başarısızlığı, açıkça farklı bir tehdit yaklaşımını engellemez. Hedefin kesinlikle algılayamadığı, iradesi olmayan ya da mesajın ulaşamayacağı kanıtlanmışsa no_roll seçilebilir; sırf önceki anlatıda "tepkisiz" denmesi yeterli kanıt değildir.
+SOSYAL BASKI KONTROLÜ: Bir oyuncu bir NPC'yi veya irade sahibi olabilecek bir varlığı tehdit, gözdağı, korkutma, sindirme ya da ultimatomla davranışını değiştirmeye zorluyorsa; hedefin bunu algılaması ve etkilenmesi mümkün, sonuç belirsiz ve ret/karşı tehdit/ilişki kaybı/zaman kaybı gibi anlamlı bir sonuç varsa Charisma (Intimidation) kontrolünü seç. Doğal dildeki ultimatomları da tanı: "Ya yardım et ya da ikimizin de sonu gelecek", "bana yardım et, yoksa ikimiz de öleceğiz" gibi talep + açık felaket/ölüm sonucu içeren ifadeler, oyuncu bunlara tehdit/ultimatom adını vermese bile gözdağı girişimidir. Bunu Persuasion veya no_roll olarak sınıflandırma. Önceki ikna denemesinin başarısızlığı, açıkça farklı bir tehdit yaklaşımını engellemez. Hedefin kesinlikle algılayamadığı, iradesi olmayan ya da mesajın ulaşamayacağı kanıtlanmışsa no_roll seçilebilir; sırf önceki anlatıda "tepkisiz" denmesi yeterli kanıt değildir.
 
 HER OYUNCU EYLEMİNİ action_resolution İLE KAYDA GEÇİR:
 submit_gm_update_v4 içinde zorunlu action_resolution dizisine mevcut turdaki her oyuncu eylemi için ayrı kayıt koy. Kayıtta player_id, action_summary, result_kind, check_mode, marker ve rationale bulunmalı. rationale her satırda zorunlu, düz metin ve 1–240 karakter olmalı; boş bırakma, nesne/dizi gönderme veya 240 karakteri aşma. no_roll için neden zar gerekmediğini; kontrol/kurtarma için somut engeli ve başarısızlığın anlamlı bedelini tek kısa cümlede açıkla.
@@ -839,6 +839,12 @@ export function validateDndActionResolutionContract(
   }
 
   const threatAttemptPattern = /(?:tehdit\w*|gözdağı|ultimatom\w*|korkut\w*|sindirm\w*|boyun\s+eğdir\w*|şantaj|baskı\s+kur\w*|hizmetk[âa]r(?:ın)?\s+olmayacak|hizmet\s+etmeyi\s+bırak\w*|desteğimi\s+çek\w*|bağımı\s+kopar\w*)/iu;
+  // Detect demand + catastrophic consequence phrased as a natural ultimatum,
+  // even when the player never says "threat", "intimidation" or "ultimatum".
+  // Example: "Ya yardım et ya da ikimizin de sonu gelecek."
+  const consequentialUltimatumPattern = /(?:\bya\s+.{1,120}?\s+ya\s+da\s+.{0,100}(?:sonu\s+gel\w*|öl\w*|mahvol\w*|yok\s+ol\w*|helak\w*|felaket\w*))|(?:\b(?:yardım\s+et|bana\s+yardım\s+et|geri\s+çekil|teslim\s+ol|bırak)\b.{0,100}\b(?:yoksa|aksi\s+halde)\b.{0,100}(?:sonu\s+gel\w*|öl\w*|mahvol\w*|yok\s+ol\w*|helak\w*|felaket\w*))/iu;
+  const isCoerciveThreatAttempt = (text: string) =>
+    threatAttemptPattern.test(text) || consequentialUltimatumPattern.test(text);
   const uncertainAttemptPatterns = [
     /(?:bulmaya\s+çalış|anlamaya\s+çalış|tespit\s+etmeye\s+çalış|çözmeye\s+çalış|öğrenmeye\s+çalış|keşfetmeye\s+çalış)/iu,
     /(?:araştır|iz\s+sür|izini\s+bul|izlerin\s+peşine\s+düş|ipuçlarını?\s+(?:ara|çöz|birleştir))/iu,
@@ -859,23 +865,26 @@ export function validateDndActionResolutionContract(
     noInfluenceTargetPatterns.some((pattern) => pattern.test(text));
   const noInfluenceOnSingleThreat =
     noRollRows.length === 1 &&
-    threatAttemptPattern.test(userText) &&
-    threatAttemptPattern.test(String(noRollRows[0].action_summary || "") + " " + String(noRollRows[0].rationale || "")) &&
+    isCoerciveThreatAttempt(userText) &&
+    isCoerciveThreatAttempt(String(noRollRows[0].action_summary || "") + " " + String(noRollRows[0].rationale || "")) &&
     hasNoInfluenceEvidence(userText);
   if (noRollRows.length > 0) {
     const summaryMatches = noRollRows.filter((raw) => {
       if (simpleVisibleObservation) return false;
       const combined = String(raw.action_summary || "") + " " + String(raw.rationale || "");
-      const explicitlyUninfluenceable = threatAttemptPattern.test(combined) &&
+      const explicitlyUninfluenceable = isCoerciveThreatAttempt(combined) &&
         (hasNoInfluenceEvidence(combined) ||
           (noRollRows.length === 1 && hasNoInfluenceEvidence(userText)));
       return !explicitlyUninfluenceable &&
         uncertainAttemptPatterns.some((pattern) => pattern.test(combined)) &&
         meaningfulFailurePatterns.some((pattern) => pattern.test(combined));
     }).length;
+    const explicitUltimatumMatch = typeof userMessage === "string" &&
+      consequentialUltimatumPattern.test(userMessage);
     const messageMatches = !simpleVisibleObservation && !noInfluenceOnSingleThreat && typeof userMessage === "string" &&
-      uncertainAttemptPatterns.some((pattern) => pattern.test(userMessage)) &&
-      meaningfulFailurePatterns.some((pattern) => pattern.test(userMessage));
+      (explicitUltimatumMatch ||
+        (uncertainAttemptPatterns.some((pattern) => pattern.test(userMessage)) &&
+          meaningfulFailurePatterns.some((pattern) => pattern.test(userMessage))));
     const effectiveSummaryMatches = summaryMatches;
     console.info("[gm-orchestrator] no-roll intent validation", {
       user_message_present: userText.length > 0,
@@ -883,6 +892,7 @@ export function validateDndActionResolutionContract(
       no_roll_count: noRollRows.length,
       summary_match_count: effectiveSummaryMatches,
       user_message_match: messageMatches,
+      explicit_ultimatum_match: explicitUltimatumMatch,
       explicit_no_influence_evidence: noInfluenceOnSingleThreat,
     });
     if (effectiveSummaryMatches > 0 || messageMatches) {
