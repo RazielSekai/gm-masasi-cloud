@@ -2164,18 +2164,25 @@ export function createHandler(deps: Dependencies) {
                   });
                 }
               }
-              if (submission &&
-                  typeof submission.narrative === "string" &&
-                  Array.isArray(submission.action_resolution)) {
-                const normalized = canonicalizeActionResolutionMarkers(submission.narrative, submission.action_resolution, submission.scene_bridge);
-                if (normalized) {
-                  submission.narrative = normalized.narrative;
-                  submission.action_resolution = normalized.action_resolution;
-                  if (normalized.scene_bridge) submission.scene_bridge = normalized.scene_bridge;
-                  console.info("[gm-orchestrator] canonicalized roll markers from structured action records", {
-                    request_id: parsed.request_id,
-                    marker_count: normalized.action_resolution.filter(row => row.marker).length,
-                  });
+              if (submission && Array.isArray(submission.action_resolution)) {
+                // Rationale normalization applies to every action, including all-no-roll turns.
+                submission.action_resolution = submission.action_resolution.map((entry: unknown) =>
+                  isRecord(entry) ? { ...entry, rationale: normalizeActionResolutionRationale(entry) } : entry
+                );
+                // Marker canonicalization is only needed when the turn contains a roll,
+                // attack or initiative. Keep an all-no-roll narrative byte-for-byte stable.
+                if (typeof submission.narrative === "string" &&
+                    submission.action_resolution.some((entry: unknown) => isRecord(entry) && entry.result_kind !== "no_roll")) {
+                  const normalized = canonicalizeActionResolutionMarkers(submission.narrative, submission.action_resolution, submission.scene_bridge);
+                  if (normalized) {
+                    submission.narrative = normalized.narrative;
+                    submission.action_resolution = normalized.action_resolution;
+                    if (normalized.scene_bridge) submission.scene_bridge = normalized.scene_bridge;
+                    console.info("[gm-orchestrator] canonicalized roll markers from structured action records", {
+                      request_id: parsed.request_id,
+                      marker_count: normalized.action_resolution.filter(row => row.marker).length,
+                    });
+                  }
                 }
               }
               return Boolean(validateDndActionResolutionContract(
