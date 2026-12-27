@@ -625,8 +625,8 @@ function markerIsStandaloneExactlyOnce(narrative: string, marker: string): boole
 function hasDc15Evidence(rationale: string): boolean {
   // Accept clear natural Turkish phrasing; do not require one punctuation/template.
   // Keep the two safeguards independent: a concrete obstacle AND a meaningful cost.
-  const text = rationale.normalize("NFKC").replace(/\\s+/gu, " ").toLocaleLowerCase("tr-TR");
-  const obstacleEvidence = /(?:engel\\s*[:：—-]|somut engel|karmaşık|çok katmanlı|kilitli?|tuzaklı?|paslı|bozuk|aşınmış|şifreli|korunan|nöbetçi|aktif direnç|kuşku|şüphe|yağmur|çamur|sis|karanlık|kaygan|dar geçit|dik yamaç|yüksek duvar|zaman baskısı|kalabalık|gürültü|uzak mesafe|hızlı hareket eden|görüşü kısıtlı|izler silin|izler dağıl|çökmüş|kırık mekanizma)/iu.test(text);
+  const text = rationale.normalize("NFKC").replace(/\s+/gu, " ").toLocaleLowerCase("tr-TR");
+  const obstacleEvidence = /(?:engel\s*[:：—-]|somut engel|karmaşık|çok katmanlı|kilitli?|tuzaklı?|paslı|bozuk|aşınmış|şifreli|korunan|nöbetçi|aktif direnç|kuşku|şüphe|yağmur|çamur|sis|karanlık|kaygan|dar geçit|dik yamaç|yüksek duvar|zaman baskısı|kalabalık|gürültü|uzak mesafe|hızlı hareket eden|görüşü kısıtlı|izler silin|izler dağıl|çökmüş|kırık mekanizma)/iu.test(text);
   const meaningfulCost = /(?:zaman kayb|vakit kayb|süre kayb|gecik|yakalan|fark edil|alarm|tehlike|tuzak|zarar|hasar|kaybol|iz.{0,20}(?:kayb|silin|dağıl|yok ol)|fırsat kayb|fırsat.{0,12}kaçır|kaynak kayb|kaynak tüket|ilerleme dur|geri savrul|kaçır|nöbetçiler|nöbetçi.{0,16}(?:gel|uyan|çağır)|uyarıl|şüphe uyandır|reddedil|güven kayb|itibar kayb|dikkat çek|yaralan|düşüş|çökme|patlama|kanıt.{0,16}(?:yok ol|kaybol|silin))/iu.test(text);
   return obstacleEvidence && meaningfulCost;
 }
@@ -851,7 +851,7 @@ function normalizeActionResolutionRationale(row: AnyRecord): string {
   if (supplied && Array.from(supplied).length <= 240) return supplied;
 
   const action = typeof row.action_summary === "string"
-    ? row.action_summary.trim().replace(/\\s+/gu, " ").slice(0, 150)
+    ? row.action_summary.trim().replace(/\s+/gu, " ").slice(0, 150)
     : "Eylem";
   let fallback: string;
   switch (row.result_kind) {
