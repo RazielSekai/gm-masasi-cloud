@@ -1872,6 +1872,59 @@ test("uncertain search and NPC influence attempts cannot be persisted as no-roll
   ), null, "DC 15 requires a named obstacle and meaningful failure cost");
 
 
+  const naturalDc15 = [{
+    ...justifiedDc15[0],
+    rationale: "Nero'nun önündeki paslı, çok katmanlı kilit düzeneği her denemede takılıyor; yanlış hamlede alarm çalar ve nöbetçiler gelir.",
+  }];
+  assert.equal(validateDndActionResolutionContract(
+    naturalDc15, "Nero mekanizmayı çözer.\n" + simpleObservationMarker, roster,
+  ), null, "natural Turkish phrasing with a concrete obstacle and real cost should pass without template labels");
+
+  const rainAndLostTrailDc15 = [{
+    ...justifiedDc15[0],
+    action_summary: "Nero yağmur altında silinmekte olan ayak izlerini takip eder.",
+    rationale: "Yağmur çamurdaki ayak izlerini siliyor; gecikirse Nero'nun takip ettiği iz tamamen kaybolacak.",
+  }];
+  assert.equal(validateDndActionResolutionContract(
+    rainAndLostTrailDc15, "Nero izleri takip eder.\n" + simpleObservationMarker, roster,
+  ), null, "inflected Turkish time and lost-trail consequences should count as meaningful cost");
+
+  const noObstacleDc15 = [{
+    ...justifiedDc15[0],
+    rationale: "Başaramazsa birkaç dakika kaybeder ve izleri kaçırabilir.",
+  }];
+  assert.equal(validateDndActionResolutionContract(
+    noObstacleDc15, "Nero araştırır.\n" + simpleObservationMarker, roster,
+  ).code, "dnd_action_resolution_dc15_evidence_required", "a cost without a concrete obstacle is insufficient");
+
+  const noCostDc15 = [{
+    ...justifiedDc15[0],
+    rationale: "Nero'nun önündeki çok katmanlı, paslı kilit düzeneği oldukça karmaşıktır.",
+  }];
+  assert.equal(validateDndActionResolutionContract(
+    noCostDc15, "Nero mekanizmayı inceler.\n" + simpleObservationMarker, roster,
+  ).code, "dnd_action_resolution_dc15_evidence_required", "an obstacle without meaningful failure cost is insufficient");
+
+  const trapWithoutConsequenceDc15 = [{
+    ...justifiedDc15[0],
+    rationale: "Nero'nun önündeki tuzaklı ve çok katmanlı mekanizma oldukça karmaşıktır.",
+  }];
+  assert.equal(validateDndActionResolutionContract(
+    trapWithoutConsequenceDc15, "Nero mekanizmayı inceler.\\n" + simpleObservationMarker, roster,
+  ).code, "dnd_action_resolution_dc15_evidence_required", "a trap mentioned as an obstacle is not itself a failure consequence");
+
+  const dc10Marker = "[[ZAR_ISTEGI:" + userId + ":int:10:kontrol:investigation]]";
+  const reasonableDc10 = [{
+    ...justifiedDc15[0],
+    action_summary: "Nero basit bir işaretin anlamını araştırır.",
+    dc: 10,
+    marker: dc10Marker,
+    rationale: "İpucu belirsiz ancak belirgin bir engel veya ağır bir başarısızlık bedeli yok.",
+  }];
+  assert.equal(validateDndActionResolutionContract(
+    reasonableDc10, "Nero işareti araştırır.\n" + dc10Marker, roster,
+  ), null, "DC 10 must not require the special DC 15 evidence gate");
+
   const routineLook = validateDndActionResolutionContract(
     noRollResolution("Nero masadaki açık haritaya bakar."),
     "Nero masadaki açık haritaya bakar.",
