@@ -671,6 +671,7 @@ test('signed V5 Runtime context is verified server-side and uses only service-ro
   });
   const response = await handler(request(bridge.body, {
     apikey: serviceRoleKey,
+    Authorization: '',
   }));
   assert.equal(response.status, 200);
   const data = await response.json();
