@@ -845,6 +845,39 @@ function normalizeDcNumber(value: unknown): number | null {
   return Number(text);
 }
 
+function normalizeActionResolutionRationale(row: AnyRecord): string {
+  const supplied = typeof row.rationale === "string" ? row.rationale.trim() : "";
+  if (supplied && Array.from(supplied).length <= 240) return supplied;
+
+  const action = typeof row.action_summary === "string"
+    ? row.action_summary.trim().replace(/\\s+/gu, " ").slice(0, 150)
+    : "Eylem";
+  let fallback: string;
+  switch (row.result_kind) {
+    case "no_roll":
+      fallback = `Eylem: ${action}. Rutin/güvenli; anlamlı belirsizlik veya başarısızlık bedeli yok, zar gerekmez.`;
+      break;
+    case "ability_check": {
+      const check = typeof row.skill === "string" ? row.skill : String(row.ability ?? "yetenek");
+      fallback = `Eylem: ${action}. ${check} kontrolü, bu denemenin belirsiz sonucunu ve sahnedeki somut engeli ölçer.`;
+      break;
+    }
+    case "saving_throw":
+      fallback = `Eylem: ${action}. Karakterin maruz kaldığı etkiye karşı ${String(row.ability ?? "yetenek")} kurtarışı gerekir.`;
+      break;
+    case "weapon_attack":
+      fallback = `Eylem: ${action}. Doğrudan saldırı; doğrulanmış hedef ve kuşanılmış silahla çözülür.`;
+      break;
+    case "initiative":
+      fallback = `Eylem: ${action}. Çatışma başladığı için savaş sırası belirlenmelidir.`;
+      break;
+    default:
+      fallback = `Eylem: ${action}. Gerekçe alanı eksik olduğu için eylem özetiyle güvenli biçimde tamamlandı.`;
+      break;
+  }
+  return Array.from(fallback).slice(0, 240).join("");
+}
+
 export function canonicalizeActionResolutionMarkers(
   narrative: unknown,
   actionResolution: unknown,
@@ -855,6 +888,7 @@ export function canonicalizeActionResolutionMarkers(
   const rows = actionResolution.map((entry) => {
     if (!isRecord(entry)) return entry;
     const row: AnyRecord = { ...entry };
+    row.rationale = normalizeActionResolutionRationale(row);
     const playerId = typeof row.player_id === "string" ? row.player_id.toLowerCase() : "";
     if (row.result_kind === "ability_check" || row.result_kind === "saving_throw") {
       const normalizedDc = normalizeDcNumber(row.dc);
@@ -2132,8 +2166,7 @@ export function createHandler(deps: Dependencies) {
               }
               if (submission &&
                   typeof submission.narrative === "string" &&
-                  Array.isArray(submission.action_resolution) &&
-                  submission.action_resolution.some((entry: unknown) => isRecord(entry) && entry.result_kind !== "no_roll")) {
+                  Array.isArray(submission.action_resolution)) {
                 const normalized = canonicalizeActionResolutionMarkers(submission.narrative, submission.action_resolution, submission.scene_bridge);
                 if (normalized) {
                   submission.narrative = normalized.narrative;
@@ -2170,6 +2203,13 @@ export function createHandler(deps: Dependencies) {
                           typeof row.dc === "number" ? row.dc : row.dc == null ? null : "other",
                         dc_is_integer: Number.isInteger(row.dc),
                         dc_in_range: Number.isInteger(row.dc) && row.dc >= 1 && row.dc <= 30,
+                      }))
+                    : []),
+                  rationale_diagnostics: (Array.isArray(call.arguments?.action_resolution)
+                    ? call.arguments.action_resolution.filter((row: unknown) => isRecord(row)).map((row: AnyRecord) => ({
+                        result_kind: row.result_kind ?? null,
+                        rationale_type: typeof row.rationale,
+                        rationale_length: typeof row.rationale === "string" ? Array.from(row.rationale).length : null,
                       }))
                     : []),
                 });
