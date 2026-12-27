@@ -853,6 +853,24 @@ function normalizeDcNumber(value: unknown): number | null {
   return Number(text);
 }
 
+export function normalizeNullableNoRollFields(value: unknown): unknown[] {
+  if (!Array.isArray(value)) return [];
+  const forbiddenOptionalFields = [
+    "ability", "skill", "dc", "target_actor_id", "weapon_instance_id",
+  ] as const;
+  return value.map((entry) => {
+    if (!isRecord(entry) || entry.result_kind !== "no_roll") return entry;
+    const normalized: AnyRecord = { ...entry };
+    // Gemini structured output may encode an omitted optional property as null.
+    // For no_roll, null has the same meaning as omitted; non-null declarations
+    // remain untouched and are still rejected by the strict contract validator.
+    for (const field of forbiddenOptionalFields) {
+      if (normalized[field] === null) delete normalized[field];
+    }
+    return normalized;
+  });
+}
+
 function normalizeActionResolutionRationale(row: AnyRecord): string {
   const supplied = typeof row.rationale === "string" ? row.rationale.trim() : "";
   if (supplied && Array.from(supplied).length <= 240) return supplied;
@@ -2190,7 +2208,7 @@ export function createHandler(deps: Dependencies) {
               }
               if (submission && Array.isArray(submission.action_resolution)) {
                 // Rationale normalization applies to every action, including all-no-roll turns.
-                submission.action_resolution = submission.action_resolution.map((entry: unknown) =>
+                submission.action_resolution = normalizeNullableNoRollFields(submission.action_resolution).map((entry: unknown) =>
                   isRecord(entry) ? { ...entry, rationale: normalizeActionResolutionRationale(entry) } : entry
                 );
                 // Marker canonicalization is only needed when the turn contains a roll,
