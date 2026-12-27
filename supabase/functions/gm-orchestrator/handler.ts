@@ -832,7 +832,7 @@ export function validateDndActionResolutionContract(
     });
     if (summaryMatches > 0 || messageMatches) {
       return failCheck("dnd_action_resolution_roll_required",
-        "Bu hamlede hem belirsizlik hem de açık bir başarısızlık bedeli var. Tehdit/gözdağı/ultimatomla bir hedefin kararını değiştirmeye çalışılıyorsa ve hedefin algılayıp etkilenmesi mümkünse Charisma (Intimidation) kontrolünü seç; gerekçeli bir engel olmadan no_roll kullanma. Diğer eylemlerde de somut engeli ve başarısızlık sonucunu rationale içinde belirt. Bu iki koşul birlikte yoksa no_roll kullan.");
+        "Bu hamlede hem belirsizlik hem de açık bir başarısızlık bedeli var. Tehdit/gözdağı/ultimatomla bir hedefin kararını değiştirmeye çalışılıyorsa ve hedefin algılayıp etkilenmesi mümkünse Charisma (Intimidation) kontrolünü seç; bunu sıradan konuşma veya no_roll olarak sınıflandırma. Diğer eylemlerde rationale içinde somut engeli ve başarısızlık sonucunu doğal Türkçeyle açıkla. Bu iki koşul birlikte yoksa no_roll kullan.");
     }
   }
 
