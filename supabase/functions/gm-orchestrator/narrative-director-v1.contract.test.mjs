@@ -13,6 +13,13 @@ test("Oyuncu anlatıcısı tur özeti değil, mevcut hamlenin sahnesini üretmey
   assert.match(source, /Karakter geçmişi, önceki tur anlatısı veya arka plan bilgisi mevcut eylem değildir/);
   assert.match(source, /Farklı yerlerdeki karakterleri birleştirme/);
   assert.match(source, /Küçük ve sıradan eylemleri de yaşat/);
+  assert.match(source, /NPC'Yİ GÖZDE CANLANDIR \(ZORUNLU\)/);
+  assert.match(source, /ırkını açıkça belirt/);
+  assert.match(source, /en az 2–3 somut, görülebilir ayrıntı/);
+  assert.match(source, /gözlemlenebilir NPC davranış yönergelerini/);
+  assert.match(source, /memory_patch\.upsert\.npcs/);
+  assert.match(source, /NPC görünüşü ve kimliği sahnede önemliyse/);
+  assert.match(source, /oyuncuya açık NPC kimliğini kullan/);
   assert.match(source, /70 veya daha fazla karakterse 500 karakterden kısa bir tur özeti gönderme/);
   assert.doesNotMatch(source, /NARRATIVE_DIRECTOR_V1_INSTRUCTION|ANLATI YÖNETMENİ V1|450–900 Türkçe karakter|mutlak üst sınır/);
   assert.match(source, /const PLAYER_NARRATOR_SYSTEM_INSTRUCTION = `\$\{SYSTEM_INSTRUCTION\}[\s\S]*?\$\{PLAYER_NARRATION_INSTRUCTION\}[\s\S]*?\$\{DND_5E_ROLL_REQUEST_INSTRUCTION\}[\s\S]*?\$\{DND_PLAY_LOOP_INSTRUCTION\}`;/);
