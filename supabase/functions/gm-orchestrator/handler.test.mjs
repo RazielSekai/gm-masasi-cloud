@@ -1945,6 +1945,50 @@ test("uncertain search and NPC influence attempts cannot be persisted as no-roll
   );
   assert.equal(socialIssue.code, "dnd_action_resolution_roll_required");
 
+  const intimidationMessage = "vakit kalmadı DAHAKA buradan çıkamazsan artık bir hizmetkarın olmayacak diye haykırırım";
+  const threatWithoutRoll = validateDndActionResolutionContract(
+    noRollResolution("Raziel Dahaka'ya bir ultimatom verir ve artık hizmetkârı olmayacağını söyler."),
+    "Raziel'in haykırışı sisin içinde yankılanır; yansıma karşılık vermez.",
+    roster,
+    intimidationMessage,
+  );
+  assert.equal(
+    threatWithoutRoll.code,
+    "dnd_action_resolution_roll_required",
+    "a consequential ultimatum must not be silently persisted as no-roll",
+  );
+
+  const explicitlyInertTarget = validateDndActionResolutionContract(
+    noRollResolution("Raziel Dahaka'ya ultimatom verir; hedef yalnızca yankı olan cansız bir görüntüdür, iradesi yoktur ve onu duyamaz."),
+    "Ses sisin içinde kaybolur; karşıda karar verebilecek bir muhatap bulunmaz.",
+    roster,
+    intimidationMessage + "; fakat karşıdaki yansıma yalnızca bir yankı, iradesi yok ve Raziel'i duyamaz.",
+  );
+  assert.equal(
+    explicitlyInertTarget,
+    null,
+    "no-roll remains valid when the scene explicitly establishes that no perceiving, willing target exists",
+  );
+
+  const intimidationMarker = "[[ZAR_ISTEGI:" + userId + ":cha:10:kontrol:intimidation]]";
+  const correctIntimidation = abilityCheckResolution({
+    actionSummary: "Raziel Dahaka'ya ultimatom vererek iradesini etkilemeye çalışır.",
+    ability: "cha",
+    skill: "intimidation",
+    dc: 10,
+    marker: intimidationMarker,
+  });
+  assert.equal(
+    validateDndActionResolutionContract(
+      correctIntimidation,
+      "Raziel sesini yükseltir ve Dahaka'ya gözdağı verir.\n" + intimidationMarker,
+      roster,
+      intimidationMessage,
+    ),
+    null,
+    "a valid Charisma (Intimidation) check must pass the social pressure guard",
+  );
+
   const ordinaryAction = validateDndActionResolutionContract(
     noRollResolution("Nero hana girer ve boş bir masaya oturur."),
     "Nero hana girer.",

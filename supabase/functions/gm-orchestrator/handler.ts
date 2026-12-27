@@ -96,6 +96,7 @@ const DND_5E_ROLL_REQUEST_INSTRUCTION = `D&D 5E 2014 — OYUNCUYA ÖZEL ZAR İST
 
 - Yalnızca eylemin sonucu gerçekten belirsizse VE başarısızlığın anlamlı bir bedeli varsa zar iste; bu iki koşul birlikte bulunmalı. Sonucu pratikte kesin veya başarısızlığı bedelsiz olan eylemi otomatik çöz.
 - RUTİN EYLEMLERDE ZAR YOK: Güvenli zeminde yürümek, hana girmek, oturmak, dinlenmek, görünen bir nesneye bakmak, nesneye dokunmak, açıkça görünen bir şeyi okumak veya direnç göstermeyen biriyle olağan konuşmak için sırf sahneyi ilerletmek adına zar isteme. Görünen şeyi fark etmek ücretsizdir; ondan saklı bir anlam/iz çıkarmak ayrı bir eylemdir ve ancak belirsizlik ile anlamlı başarısızlık bedeli varsa kontrol gerektirir. Yalnızca atmosferik belirsizlik, sisli hava veya gerilim kendi başına zar sebebi değildir.
+- SOSYAL BASKI VE GÖZDAĞI: Oyuncu bir kişiye/irade sahibi olabilecek varlığa doğrudan tehdit, gözdağı, korkutma, sindirme veya ultimatom yönelterek onun kararını değiştirmeye çalışıyorsa bunu sıradan konuşma ya da yalnızca ses yükseltme olarak sınıflandırma. Hedefin mesajı algılayabildiği ve etkilenmesinin mümkün olduğu sahnelerde, karşı tarafın boyun eğmesi, reddetmesi, karşı tehditte bulunması veya ilişkinin bozulması belirsiz ve anlamlı sonuç taşıyorsa Charisma (Intimidation) kontrolü iste. Önceki Persuasion başarısızlığı yeni bir Intimidation yaklaşımını otomatik olarak geçersiz kılmaz. No-roll yalnızca hedefin bu mesajı algılayamadığı, iradesi/karar verme yetisi olmadığı veya eylemin hedefe ulaşamayacağı sahne kanıtıyla açıkça sabitse uygundur; yalnızca "tepkisiz" görünmesi, girişimin sonucunu zar atmadan başarısız saymak için yeterli değildir.
 - Zar sonucunu, doğal d20 değerini, toplamı veya başarı/başarısızlığı ASLA kendin üretme. Sadece istek işaretini yaz; gerçek zar oyuncunun normal arayüzünden, sunucu tarafından atılır.
 - Doğrulanmış oyuncu listesinde bulunan gerçek UUID'leri aynen kullan. İsimden UUID türetme, başka oyuncuya ait UUID kullanma, olmayan oyuncu uydurma.
 - Çok oyunculu odada her zar isteği mutlaka tek bir hedef oyuncuya ait olmalı. İşaret biçimi örneği: [[ZAR_ISTEGI:OYUNCU_UUID:dex:10:kontrol:stealth]]. Bu yalnızca biçim örneğidir; DC 10 da varsayılan değildir. Tek oyuncu dışındaki odalarda UUID'siz zar işareti kullanma.
@@ -119,6 +120,7 @@ const DND_PLAY_LOOP_INSTRUCTION = `D&D 5E 2014 — EYLEM ÇÖZÜMLEME VE SAHNE K
 
 ÖNCE MEKANİK KARAR, SONRA ANLATI:
 Her oyuncu hamlesini önce şu dört sınıftan biri olarak çözümle: (1) sonucu kesin/önemsiz, zar gerektirmeyen eylem; (2) sonucu belirsiz VE başarısızlığın anlamlı sonucu olan yetenek/beceri kontrolü; (3) kurtarma, saldırı veya inisiyatif gibi başka bir mekanik zar; (4) henüz çözülemeyen veya ek bilgi isteyen eylem. Bu kararı anlatı yazma isteğinin önüne koy. Belirsizlik tek başına yeterli değildir; başarısızlık oyuncuya anlamlı bir bedel, gecikme, tehlike veya farklı sonuç doğurmuyorsa zar isteme. Güzel yazılmış bir oyuncu konuşması, tek başına başarı kanıtı değildir.
+SOSYAL BASKI KONTROLÜ: Bir oyuncu bir NPC'yi veya irade sahibi olabilecek bir varlığı tehdit, gözdağı, korkutma, sindirme ya da ultimatomla davranışını değiştirmeye zorluyorsa; hedefin bunu algılaması ve etkilenmesi mümkün, sonuç belirsiz ve ret/karşı tehdit/ilişki kaybı/zaman kaybı gibi anlamlı bir sonuç varsa Charisma (Intimidation) kontrolünü seç. Bunu Persuasion veya no_roll olarak sınıflandırma. Önceki ikna denemesinin başarısızlığı, açıkça farklı bir tehdit yaklaşımını engellemez. Hedefin kesinlikle algılayamadığı, iradesi olmayan ya da mesajın ulaşamayacağı kanıtlanmışsa no_roll seçilebilir; sırf önceki anlatıda "tepkisiz" denmesi yeterli kanıt değildir.
 
 HER OYUNCU EYLEMİNİ action_resolution İLE KAYDA GEÇİR:
 submit_gm_update_v4 içinde zorunlu action_resolution dizisine mevcut turdaki her oyuncu eylemi için ayrı kayıt koy. Kayıtta player_id, action_summary, result_kind, check_mode, marker ve rationale bulunmalı. rationale her satırda zorunlu, düz metin ve 1–240 karakter olmalı; boş bırakma, nesne/dizi gönderme veya 240 karakteri aşma. no_roll için neden zar gerekmediğini; kontrol/kurtarma için somut engeli ve başarısızlığın anlamlı bedelini tek kısa cümlede açıkla.
@@ -666,9 +668,10 @@ export function validateDndActionResolutionContract(
   const explicitInterpretationPattern = /(?:ne\s+olduğunu|anlamını|büyü|sihir|şifre|gizli|tespit\s+et|doğasını\s+çöz|işaretin\s+anlamı)/iu;
   const userText = typeof userMessage === "string" ? userMessage : "";
   const meaningfulFailurePatterns = [
-    /(?:zaman\s+baskısı|vakit\s+dar|zaman\s+azal|gecik|yağmur.{0,30}iz.{0,20}sil|iz.{0,20}kaybol)/iu,
+    /(?:zaman\s+baskısı|vakit\s+dar|vakit\s+kalmad[ıi]|zaman\s+azal|zaman\s+doldu|zaman\s+kalmad[ıi]|son\s+şans|aksi\s+takdirde|yoksa|gecik|yağmur.{0,30}iz.{0,20}sil|iz.{0,20}kaybol)/iu,
     /(?:yakalan|fark\s+edil|alarm|tehlike|tuzak|zehir|hasar|zarar|çökme|düşme)/iu,
     /(?:redded|diren|kuşk|şüphe|şart\s+koş|kanıt\s+iste|silahı\s+verm|kapıyı\s+kilitle)/iu,
+    /(?:artık.{0,60}(?:hizmetk[âa]r|hizmet\s+etmeyeceğim|yardım\s+etmeyeceğim|desteğimi\s+çek|bağımı\s+kopar|seni\s+terk|emrine\s+uymayacağım)|hizmetk[âa]rın\s+olmayacak)/iu,
     /(?:başarısızlık\s+bedeli|başarısız\s+olursa|başaramazsa|başaramadığı\s+takdirde)/iu,
   ];
 
@@ -800,35 +803,56 @@ export function validateDndActionResolutionContract(
     }
   }
 
+  const threatAttemptPattern = /(?:tehdit\w*|gözdağı|ultimatom\w*|korkut\w*|sindirm\w*|boyun\s+eğdir\w*|şantaj|baskı\s+kur\w*|hizmetk[âa]r(?:ın)?\s+olmayacak|hizmet\s+etmeyi\s+bırak\w*|desteğimi\s+çek\w*|bağımı\s+kopar\w*)/iu;
   const uncertainAttemptPatterns = [
     /(?:bulmaya\s+çalış|anlamaya\s+çalış|tespit\s+etmeye\s+çalış|çözmeye\s+çalış|öğrenmeye\s+çalış|keşfetmeye\s+çalış)/iu,
     /(?:araştır|iz\s+sür|izini\s+bul|izlerin\s+peşine\s+düş|ipuçlarını?\s+(?:ara|çöz|birleştir))/iu,
     /(?:ikna\s+et|inandır|güven(?:ini)?\s+kazan|güvenmesini\s+iste|razı\s+et|pazarlık\s+yap|kabul\s+ettir)/iu,
+    threatAttemptPattern,
     /(?:gizlen|saklan|sızmaya\s+çalış|kilidi\s+açmaya\s+çalış|tırmanmaya\s+çalış|atlamaya\s+çalış)/iu,
   ];
   const noRollRows = Array.isArray(value)
     ? value.filter((raw) => isRecord(raw) && raw.result_kind === "no_roll" && typeof raw.action_summary === "string")
     : [];
+  // A threat still requires a check only when there is a real, reachable target.
+  // "Unresponsive" alone is not proof of incapacity; explicit no-agency or no-perception evidence is.
+  const noInfluenceTargetPatterns = [
+    /(?:hedef|yansıma|varlık|npc|dahaka).{0,60}(?:duyamaz|algılayamaz|mesajı alamaz|haberdar olamaz|iradesi yok|iradesiz|bilinçsiz|cansız|yalnızca (?:bir )?(?:yansıma|görüntü|yankı)|sadece (?:bir )?(?:yansıma|görüntü|yankı)|muhatap değil)/iu,
+    /(?:duyamaz|algılayamaz|mesajı alamaz|haberdar değil|iradesi yok|iradesiz|bilinçsiz|cansız|sadece bir yankı|yalnızca bir yankı)/iu,
+  ];
+  const hasNoInfluenceEvidence = (text: string) =>
+    noInfluenceTargetPatterns.some((pattern) => pattern.test(text));
+  const noInfluenceOnSingleThreat =
+    noRollRows.length === 1 &&
+    threatAttemptPattern.test(userText) &&
+    threatAttemptPattern.test(String(noRollRows[0].action_summary || "") + " " + String(noRollRows[0].rationale || "")) &&
+    hasNoInfluenceEvidence(userText);
   if (noRollRows.length > 0) {
     const summaryMatches = noRollRows.filter((raw) => {
       if (simpleVisibleObservation) return false;
       const combined = String(raw.action_summary || "") + " " + String(raw.rationale || "");
-      return uncertainAttemptPatterns.some((pattern) => pattern.test(combined)) &&
+      const explicitlyUninfluenceable = threatAttemptPattern.test(combined) &&
+        (hasNoInfluenceEvidence(combined) ||
+          (noRollRows.length === 1 && hasNoInfluenceEvidence(userText)));
+      return !explicitlyUninfluenceable &&
+        uncertainAttemptPatterns.some((pattern) => pattern.test(combined)) &&
         meaningfulFailurePatterns.some((pattern) => pattern.test(combined));
     }).length;
-    const messageMatches = !simpleVisibleObservation && typeof userMessage === "string" &&
+    const messageMatches = !simpleVisibleObservation && !noInfluenceOnSingleThreat && typeof userMessage === "string" &&
       uncertainAttemptPatterns.some((pattern) => pattern.test(userMessage)) &&
       meaningfulFailurePatterns.some((pattern) => pattern.test(userMessage));
+    const effectiveSummaryMatches = summaryMatches;
     console.info("[gm-orchestrator] no-roll intent validation", {
       user_message_present: userText.length > 0,
       simple_visible_observation: simpleVisibleObservation,
       no_roll_count: noRollRows.length,
-      summary_match_count: summaryMatches,
+      summary_match_count: effectiveSummaryMatches,
       user_message_match: messageMatches,
+      explicit_no_influence_evidence: noInfluenceOnSingleThreat,
     });
-    if (summaryMatches > 0 || messageMatches) {
+    if (effectiveSummaryMatches > 0 || messageMatches) {
       return failCheck("dnd_action_resolution_roll_required",
-        "Bu hamlede hem belirsizlik hem de açık bir başarısızlık bedeli var. Yalnızca eylem fiili 'araştır', 'ikna et' veya 'anlamaya çalış' diye zar isteme; rationale içinde somut engeli ve başarısızlık sonucunu belirterek uygun D&D 5e 2014 kontrolünü seç. Bu iki koşul birlikte yoksa no_roll kullan.");
+        "Bu hamlede hem belirsizlik hem de açık bir başarısızlık bedeli var. Tehdit/gözdağı/ultimatomla bir hedefin kararını değiştirmeye çalışılıyorsa ve hedefin algılayıp etkilenmesi mümkünse Charisma (Intimidation) kontrolünü seç; bunu sıradan konuşma veya no_roll olarak sınıflandırma. Diğer eylemlerde rationale içinde somut engeli ve başarısızlık sonucunu doğal Türkçeyle açıkla. Bu iki koşul birlikte yoksa no_roll kullan.");
     }
   }
 
