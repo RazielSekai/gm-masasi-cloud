@@ -676,8 +676,12 @@ export function buildSceneFailureProgressionDirective(
   pendingRollOutcomes: unknown,
 ): { failed_count: number; loop_break_mode: boolean; instruction: string } {
   const bundle = isRecord(contextBundle) ? contextBundle : {};
-  const activeStage = sceneStageAnchor(bundle.scene);
-  const decisions = Array.isArray(bundle.decisions) ? bundle.decisions : [];
+  // GM Context wraps canonical memory under active_state and collections.
+  // Accept the wrapper as well as a flat fixture so production and focused tests share one policy.
+  const activeState = isRecord(bundle.active_state) ? bundle.active_state : bundle;
+  const collections = isRecord(bundle.collections) ? bundle.collections : bundle;
+  const activeStage = sceneStageAnchor(activeState.scene);
+  const decisions = Array.isArray(collections.decisions) ? collections.decisions : [];
   const seen = new Set<string>();
   let failedCount = 0;
 
