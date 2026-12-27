@@ -950,7 +950,6 @@ export function normalizePendingRollSubmission(args, pendingRollOutcomes = []) {
   if (!Array.isArray(normalized.action_resolution)) return normalized;
 
   const matchedMarkers = new Set();
-  let duplicateChecksSuppressed = 0;
 
   for (const row of normalized.action_resolution) {
     if (!isObject(row) || !["ability_check", "saving_throw"].includes(row.result_kind)) continue;
@@ -975,7 +974,6 @@ export function normalizePendingRollSubmission(args, pendingRollOutcomes = []) {
     delete row.skill_ability_override_reason;
     delete row.check_group_id;
     delete row.advantage;
-    duplicateChecksSuppressed++;
   }
 
   if (matchedMarkers.size > 0) {
