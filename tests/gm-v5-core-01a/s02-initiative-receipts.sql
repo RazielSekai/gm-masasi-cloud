@@ -41,6 +41,16 @@ BEGIN
 
   INSERT INTO auth.users(id) VALUES (v_user_one),(v_user_two);
 
+  -- The live character rows must match the GM-approved initiative snapshots.
+  -- The roll RPC now validates current DEX against the reviewed sheet before
+  -- issuing an initiative permit.
+  UPDATE public.dnd_players
+     SET character = jsonb_set(character,'{abilityScores,dex}','14'::jsonb,true)
+   WHERE id=v_player_one AND room_id=v_room_id;
+  UPDATE public.dnd_players
+     SET character = jsonb_set(character,'{abilityScores,dex}','18'::jsonb,true)
+   WHERE id=v_player_two AND room_id=v_room_id;
+
   INSERT INTO gm_s02.bindings(
     room_id,member_id,user_id,approved_sheet,revision,approved_revision
   ) VALUES
