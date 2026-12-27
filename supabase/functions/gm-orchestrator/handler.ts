@@ -383,8 +383,12 @@ async function fetchJson(
       redirect: "error",
       cache: "no-store",
     });
-    const text = response.ok ? await readLimited(response.body, maxBytes) : "";
-    return { status: response.status, data: response.ok ? safeJson(text) : null };
+    const text = await readLimited(response.body, response.ok ? maxBytes : Math.min(maxBytes, 8 * 1024));
+    return {
+      status: response.status,
+      data: response.ok ? safeJson(text) : null,
+      ...(response.ok ? {} : { errorText: text.slice(0, 8 * 1024) }),
+    };
   } catch (error) {
     if (controller.signal.aborted) throw new Error("upstream_timeout");
     if (error instanceof Error && error.message === "response_too_large") throw error;
@@ -1696,7 +1700,19 @@ export function createHandler(deps: Dependencies) {
       if (code === "response_too_large") throw new Error("gemini_response_too_large");
       throw new Error("gemini_network_unavailable");
     }
-    if (result.status !== 200) throw new Error(`gemini_provider_http_${result.status}`);
+    if (result.status !== 200) {
+      const parsedError = typeof result.errorText === "string" ? safeJson(result.errorText) : null;
+      const providerMessage = isRecord(parsedError) && isRecord(parsedError.error) &&
+          typeof parsedError.error.message === "string"
+        ? parsedError.error.message
+        : typeof result.errorText === "string" ? result.errorText : "no_provider_detail";
+      const safeProviderMessage = providerMessage
+        .replace(/[\\u0000-\\u001f\\u007f]/gu, " ")
+        .replace(/\\s+/gu, " ")
+        .trim()
+        .slice(0, 240) || "no_provider_detail";
+      throw new Error(`gemini_provider_http_${result.status}:${safeProviderMessage}`);
+    }
     // Stateless Interactions (store:false) does not require a persisted interaction ID.
     // The orchestrator owns and resubmits the complete step history on every round.
     if (!isRecord(result.data) || !Array.isArray(result.data.steps)) {
