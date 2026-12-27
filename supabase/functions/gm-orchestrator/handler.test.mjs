@@ -1564,7 +1564,7 @@ test("uncertain search attempts cannot be persisted until a verified player's In
     },
     dnd_record_narrative_audit_event_v1: "50000000-0000-4000-8000-000000000001",
   };
-  const userMessage = "Nero, kayıp kızın izini bulmak için yağmurun sildiği patika kenarındaki çalılıkları araştırır; kumaş parçasını inceler ve kızın hangi yöne ilerlediğini anlamaya çalışır.";
+  const userMessage = "Nero kayıp kızın izini bulmak için çalılıkları araştırır; yağmur izleri siliyor ve vakit daralıyor. Kumaş parçasındaki yönü anlamaya çalışır.";
   const searchHook = "Kumaşın nemli kenarı patikadaki kırık dallara uzanıyor; Nero izlerin devamını mı araştıracak, yoksa parçanın üzerindeki dikiş işaretini mi inceleyecek?";
   const scene = Array(8).fill("Nero çalılıkların arasındaki kumaş parçasını dikkatle inceler. Yağmurun izleri dağıttığı çamurlu zeminde, kumaşın lifleri ve çevredeki dallar arasında anlamı henüz kesinleşmemiş ayrıntılar vardır. Raziel birkaç adım geride beklerken ormanın sessizliği sürer.").join(" ") + " " + searchHook;
   const rollMarker = "[[ZAR_ISTEGI:" + userId + ":int:13:kontrol:investigation]]";
@@ -1671,13 +1671,13 @@ test("a doubtful NPC's social bargain cannot be persisted without a verified Per
     },
     dnd_record_narrative_audit_event_v1: "50000000-0000-4000-8000-000000000001",
   };
-  const userMessage = "Raziel hancı Barnabas'a döner, iş bitince silahın bedelini getireceğine söz verir ve kendisine güvenmesini ister.";
+  const userMessage = "Raziel hancı Barnabas'a ödeme sözüyle güvenini kazanmaya çalışır; Barnabas kuşkuyla direniyor ve başarısızlıkta rapieri vermeyi reddediyor.";
   const socialHook = "Barnabas elini hâlâ rapierin üzerinde tutuyor; Raziel ona nasıl güvence verecek veya başka bir şart mı önerecek?";
   const scene = Array(8).fill("Barnabas tezgâhın ardında sessizce bekler. Sözleri tartar gibi gözlerini Raziel'den ayırmaz; silah hâlâ kendi tarafındadır ve son kararını vermemiştir.").join(" ") + " " + socialHook;
   const rollMarker = "[[ZAR_ISTEGI:" + userId + ":cha:13:kontrol:persuasion]]";
   const noRollArgs = withSceneBridge({
     narrative: scene,
-    action_resolution: noRollResolution("Raziel Barnabas'a ödeme sözü vererek güven kazanmaya çalışır; sonuç henüz kesin değildir."),
+    action_resolution: noRollResolution("Raziel ödeme sözüyle güven kazanmaya çalışır; Barnabas kuşkuyla direniyor ve başarısızlıkta rapieri vermeyi reddediyor."),
     memory_patch: { set: {}, upsert: {}, remove: {} },
     journal_updates: [],
     inventory_ops: [],
@@ -1933,7 +1933,9 @@ test("numeric-string DCs are normalized without weakening the 1–30 integer gua
       ...(kind === "ability_check" ? { skill: "perception" } : {}),
       dc: " 15 ",
       marker: "",
-      rationale: "Sonuç belirsiz ve ilgili mekanik atış gerekli.",
+      rationale: kind === "ability_check"
+        ? "Engel: yağmurla silinmiş karmaşık izlerin birbirine karışması; Başarısızlık bedeli: gecikme yüzünden izler tamamen kaybolabilir."
+        : "Dışarıdan gelen etkiye direnmek için bu kurtarma atışı gerekli.",
     }];
     const normalized = canonicalizeActionResolutionMarkers("Deneme sonucu bekleniyor.", valid);
     assert.equal(normalized.action_resolution[0].dc, 15);
