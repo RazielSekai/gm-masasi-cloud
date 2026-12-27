@@ -743,6 +743,85 @@ export function validateSceneBridgeContract(value, narrative, actionResolution) 
   }
 }
 
+const JOURNAL_UPDATE_KINDS = new Set(["battle", "conversation", "discovery", "decision", "development", "other"]);
+const JOURNAL_UPDATE_REQUIRED_FIELDS = ["event_key", "chapter_key", "chapter_title", "kind", "title", "summary"];
+const JOURNAL_UPDATE_FIELD_LIMITS = Object.freeze({
+  event_key: 120,
+  chapter_key: 120,
+  chapter_title: 100,
+  title: 90,
+  summary: 220,
+  details: 500,
+});
+
+/**
+ * Journal entries are supplementary narrative metadata. A malformed optional
+ * row must never block the authoritative GM turn, memory, inventory or currency
+ * write. Keep valid rows unchanged (apart from trimming boundary whitespace),
+ * discard invalid rows, and log only shape diagnostics—not story content.
+ */
+export function normalizeJournalUpdates(value) {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) {
+    console.warn("[gm-orchestrator] discarded malformed journal_updates", {
+      reason: "not_array",
+      value_type: Array.isArray(value) ? "array" : typeof value,
+    });
+    return [];
+  }
+
+  const accepted = [];
+  const rejected = [];
+  for (let index = 0; index < value.length; index += 1) {
+    const row = value[index];
+    const issues = [];
+    const fieldTypes = {};
+    if (!isObject(row)) {
+      rejected.push({ index, issues: ["not_object"], field_types: {} });
+      continue;
+    }
+
+    for (const field of JOURNAL_UPDATE_REQUIRED_FIELDS) {
+      fieldTypes[field] = typeof row[field];
+      if (typeof row[field] !== "string") issues.push("not_string_" + field);
+      else if (!row[field].trim()) issues.push("empty_" + field);
+    }
+    if (typeof row.kind === "string" && !JOURNAL_UPDATE_KINDS.has(row.kind.trim())) {
+      issues.push("invalid_kind");
+    }
+    if (row.details !== undefined && row.details !== null && typeof row.details !== "string") {
+      fieldTypes.details = typeof row.details;
+      issues.push("not_string_details");
+    }
+    for (const [field, limit] of Object.entries(JOURNAL_UPDATE_FIELD_LIMITS)) {
+      if (typeof row[field] === "string" && Array.from(row[field]).length > limit) {
+        issues.push("too_long_" + field);
+      }
+    }
+    if (issues.length) {
+      rejected.push({ index, issues, field_types: fieldTypes });
+      continue;
+    }
+
+    const record = {};
+    for (const field of JOURNAL_UPDATE_REQUIRED_FIELDS) record[field] = row[field].trim();
+    if (typeof row.details === "string" && row.details.trim()) record.details = row.details.trim();
+    accepted.push(record);
+  }
+
+  const selected = accepted.slice(0, 1);
+  if (rejected.length || accepted.length > selected.length) {
+    console.warn("[gm-orchestrator] normalized optional journal_updates", {
+      input_count: value.length,
+      accepted_count: selected.length,
+      discarded_count: value.length - selected.length,
+      rejected,
+      extra_valid_records_discarded: Math.max(0, accepted.length - selected.length),
+    });
+  }
+  return selected;
+}
+
 function validateSubmission(args) {
   if (!isObject(args)) fail("v4_submission_not_object");
   const allowed = new Set(["narrative", "memory_patch", "ne", "checkpoint", "atlas_updates", "journal_updates", "inventory_ops", "currency_ops", "action_resolution", "scene_bridge", "resolved_roll_receipt_ids"]);
@@ -1050,7 +1129,13 @@ export async function applyGmUpdateV4(args, options) {
     pendingRollOutcomes: suppliedPendingRollOutcomes = [],
     createNpcPersonalityProfile = null,
   } = options || {};
-  const normalizedArgs = normalizePendingRollSubmission(args, suppliedPendingRollOutcomes);
+  const pendingNormalizedArgs = normalizePendingRollSubmission(args, suppliedPendingRollOutcomes);
+  const normalizedArgs = isObject(pendingNormalizedArgs)
+    ? {
+        ...pendingNormalizedArgs,
+        journal_updates: normalizeJournalUpdates(pendingNormalizedArgs.journal_updates),
+      }
+    : pendingNormalizedArgs;
   const submission = validateSubmission(normalizedArgs);
   if (!supabaseUrl || !apiKey || !authHeader || !roomCode || !gmKey) fail("v4_write_context_missing");
   if (!serviceRoleKey) fail("v4_audit_secret_missing_write_disabled");
@@ -1451,7 +1536,25 @@ export const V4_SUBMIT_TOOL = {
       ne: { type: "object" },
       checkpoint: { type: "object" },
       atlas_updates: { type: "array", maxItems: 8 },
-      journal_updates: { type: "array", maxItems: 1 },
+      journal_updates: {
+        type: "array",
+        maxItems: 1,
+        description: "Değişiklik yoksa boş dizi. Varsa tek bir günlük olayı gönder; tüm zorunlu alanlar düz metin olmalı.",
+        items: {
+          type: "object",
+          properties: {
+            event_key: { type: "string", minLength: 1, maxLength: 120, description: "Oda ve tur için benzersiz olay anahtarı." },
+            chapter_key: { type: "string", minLength: 1, maxLength: 120, description: "Bölüm boyunca sabit anahtar." },
+            chapter_title: { type: "string", minLength: 1, maxLength: 100 },
+            kind: { type: "string", enum: ["battle", "conversation", "discovery", "decision", "development", "other"] },
+            title: { type: "string", minLength: 1, maxLength: 90 },
+            summary: { type: "string", minLength: 1, maxLength: 220 },
+            details: { type: "string", maxLength: 500 },
+          },
+          required: ["event_key", "chapter_key", "chapter_title", "kind", "title", "summary"],
+          additionalProperties: false,
+        },
+      },
       inventory_ops: {
         type: "array",
         maxItems: 30,
