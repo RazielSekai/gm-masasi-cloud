@@ -34,7 +34,7 @@ const ROOT_IDEM = "encounter:ROOM01:" + OPERATION_ID;
 const OWNER_IDEM = "combat:" + ROOM_ID + ":" + OPERATION_ID;
 const REQUEST_DIGEST = "sha256:" + "2".repeat(64);
 const SCOPE_DIGEST = "sha256:" + "1".repeat(64);
-const serviceApiKey = "header." + btoa(JSON.stringify({ role: "service_role" })).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "") + ".signature";
+const serviceApiKey = "sb_secret_test-full-runtime-bridge-key";
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -1581,8 +1581,8 @@ Deno.test("actual Runtime + Orchestrator + Gemini + V4/NE narrative integration 
     },
   ];
   const interactionRequests: Record<string, unknown>[] = [];
-  const orchestratorCalls: Array<{ url: string; authorization: string; body: Record<string, unknown> }> = [];
-  const rpcCalls: Array<{ name: string; args: Record<string, unknown>; authorization: string }> = [];
+  const orchestratorCalls: Array<{ url: string; authorization: string; apiKey: string; body: Record<string, unknown> }> = [];
+  const rpcCalls: Array<{ name: string; args: Record<string, unknown>; authorization: string; apiKey: string }> = [];
   let v4ApplyCount = 0;
   let shadowCount = 0;
 
@@ -1608,8 +1608,8 @@ Deno.test("actual Runtime + Orchestrator + Gemini + V4/NE narrative integration 
       const rawBody = typeof init.body === "string" ? init.body : "";
       const body = rawBody ? JSON.parse(rawBody) as Record<string, unknown> : {};
       if (url.endsWith("/functions/v1/gm-context")) {
-        if (authorization !== "Bearer " + serviceApiKey) {
-          throw new Error("Orchestrator did not use its server credential for GM Context");
+        if ((authorization !== "" || headers.get("apikey") !== serviceApiKey)) {
+          throw new Error("Orchestrator did not use apikey-only service authentication for GM Context");
         }
         if (body.protocol !== "GM_CONTEXT_RUNTIME_V1" ||
             body.user_id !== USER_ID ||
@@ -1633,9 +1633,9 @@ Deno.test("actual Runtime + Orchestrator + Gemini + V4/NE narrative integration 
       }
       if (url.includes("/rest/v1/rpc/")) {
         const name = url.split("/rest/v1/rpc/")[1];
-        rpcCalls.push({ name, args: body, authorization });
+        rpcCalls.push({ name, args: body, authorization, apiKey: headers.get("apikey") ?? "" });
         if (name === "s02_get_runtime_room_context_v1") {
-          if (authorization !== "Bearer " + serviceApiKey ||
+          if ((authorization !== "" || headers.get("apikey") !== serviceApiKey) ||
               body.p_code !== "ROOM01" || body.p_user_id !== USER_ID) {
             throw new Error("Orchestrator requested a room context outside the Runtime identity");
           }
@@ -1664,7 +1664,7 @@ Deno.test("actual Runtime + Orchestrator + Gemini + V4/NE narrative integration 
           });
         }
         if (name === "dnd_get_gm_pending_roll_outcomes_v1") {
-          if (authorization !== "Bearer " + serviceApiKey ||
+          if ((authorization !== "" || headers.get("apikey") !== serviceApiKey) ||
               body.p_gm_key !== gmKey || body.p_room_code !== "ROOM01" || body.p_limit !== 8) {
             throw new Error("Pending S-02 roll projection was not scoped to the authenticated GM room");
           }
@@ -1791,12 +1791,12 @@ Deno.test("actual Runtime + Orchestrator + Gemini + V4/NE narrative integration 
       }
       if (url.endsWith("/functions/v1/gm-orchestrator")) {
         const authorization = headers.get("authorization") ?? "";
-        if (authorization !== "Bearer " + serviceApiKey) {
-          throw new Error("Runtime did not authenticate the internal Orchestrator call with service role");
+        if ((authorization !== "" || headers.get("apikey") !== serviceApiKey)) {
+          throw new Error("Runtime did not authenticate the internal Orchestrator call with apikey-only service credentials");
         }
         const rawBody = typeof init.body === "string" ? init.body : "";
         const bridgeBody = JSON.parse(rawBody) as Record<string, unknown>;
-        orchestratorCalls.push({ url, authorization, body: bridgeBody });
+        orchestratorCalls.push({ url, authorization, apiKey: headers.get("apikey") ?? "", body: bridgeBody });
         const orchestratorResponse = await orchestrator(new Request(url, {
           method: "POST",
           headers: init.headers,
@@ -1873,7 +1873,7 @@ Deno.test("actual Runtime + Orchestrator + Gemini + V4/NE narrative integration 
   }
 
   const contextCall = rpcCalls.find((call) => call.name === "s02_get_runtime_room_context_v1");
-  if (!contextCall || contextCall.authorization !== "Bearer " + serviceApiKey ||
+  if (!contextCall || contextCall.(authorization !== "" || headers.get("apikey") !== serviceApiKey) ||
       contextCall.args.p_user_id !== USER_ID || contextCall.args.p_code !== "ROOM01") {
     throw new Error("Orchestrator did not rebind the Runtime attestation to the S-02 user and room");
   }
