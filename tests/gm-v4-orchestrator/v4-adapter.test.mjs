@@ -663,3 +663,50 @@ test("V4 write rejects the same check again in the same recently resolved scene"
     memory.decisions = previousDecisions;
   }
 });
+ 
+test("V4 write allows a distinct skill approach after a recent same-scene check", async () => {
+  const previousDecisions = memory.decisions;
+  memory.decisions = [...previousDecisions, {
+    id: "s02-roll-previous-persuasion",
+    kind: "s02_roll_resolution",
+    receipt_id: "30000000-0000-4000-8000-000000000004",
+    player_id: PLAYER_1,
+    turn_no: 11,
+    ability: "cha",
+    skill: "persuasion",
+    dc: 10,
+    current_stage: baseArgs.scene_bridge.current_stage,
+  }];
+  const marker = "[[ZAR_ISTEGI:" + PLAYER_1 + ":cha:10:kontrol:intimidation]]";
+  const args = {
+    ...baseArgs,
+    narrative: baseArgs.narrative.replace(
+      baseArgs.scene_bridge.player_hook,
+      marker + "\\n\\n" + baseArgs.scene_bridge.player_hook,
+    ),
+    action_resolution: [{
+      player_id: PLAYER_1,
+      action_summary: "Raziel Dahaka'ya açıkça tehdit ederek gözdağı verir.",
+      result_kind: "ability_check",
+      check_mode: "individual",
+      ability: "cha",
+      skill: "intimidation",
+      dc: 10,
+      marker,
+      rationale: "Önceki ikna girişiminden farklı olarak açık tehdit kullanır; sonucun belirsizliği ve başarısızlığın bedeli vardır.",
+    }],
+    scene_bridge: {
+      ...baseArgs.scene_bridge,
+      transition: "await_roll",
+      pending_markers: [marker],
+    },
+  };
+  const { fetcher, calls } = makeFetch();
+  try {
+    const result = await applyGmUpdateV4(args, options(fetcher));
+    assert.equal(result.ok, true);
+    assert.ok(calls.some((call) => call.name === "dnd_apply_gm_update_v4"));
+  } finally {
+    memory.decisions = previousDecisions;
+  }
+});
