@@ -1,11 +1,13 @@
 import {
   createHandler as createRuntimeHandler,
+  NARRATIVE_TIMEOUT_MS,
 } from "../gm-v5-runtime/handler.ts";
 import {
   createHandler as createCombatOwnerHandler,
 } from "../gm-v5-combat-owner/handler.ts";
 import {
   createHandler as createOrchestratorHandler,
+  DEFAULT_GEMINI_TIMEOUT_MS,
 } from "../gm-orchestrator/handler.ts";
 
 import { digestJcs, ownerRequestDigest, type OwnerDigestInput } from "./gm-v5-canonical.ts";
@@ -35,6 +37,19 @@ const OWNER_IDEM = "combat:" + ROOM_ID + ":" + OPERATION_ID;
 const REQUEST_DIGEST = "sha256:" + "2".repeat(64);
 const SCOPE_DIGEST = "sha256:" + "1".repeat(64);
 const serviceApiKey = "sb_secret_test-full-runtime-bridge-key";
+
+Deno.test("Gemini and Runtime narrative timeout budgets leave room for a durable V4 commit", () => {
+  if (DEFAULT_GEMINI_TIMEOUT_MS !== 35_000) {
+    throw new Error("Gemini Interaction API must have its own 35s upstream timeout");
+  }
+  if (NARRATIVE_TIMEOUT_MS !== 120_000) {
+    throw new Error("Runtime must allow bounded model retries plus the durable write");
+  }
+  if (NARRATIVE_TIMEOUT_MS <= DEFAULT_GEMINI_TIMEOUT_MS * 2 ||
+      NARRATIVE_TIMEOUT_MS >= 150_000) {
+    throw new Error("Runtime budget must cover multiple model calls but remain below the 150s platform request limit");
+  }
+});
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
