@@ -660,6 +660,71 @@ function normalizeDndSkill(value: unknown): string | null {
   return Object.prototype.hasOwnProperty.call(DND_2014_SKILL_ABILITY, key) ? key : null;
 }
 
+function sceneStageAnchor(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const primary = value.trim().split(/\s+(?:—|–|-)\s+/u, 1)[0];
+  return primary.normalize("NFKD").toLocaleLowerCase("tr-TR")
+    .replace(/ı/gu, "i")
+    .replace(/[\u0300-\u036f]/gu, "")
+    .replace(/[^a-z0-9\s]/gu, " ")
+    .replace(/\s+/gu, " ")
+    .trim();
+}
+
+export function buildSceneFailureProgressionDirective(
+  contextBundle: unknown,
+  pendingRollOutcomes: unknown,
+): { failed_count: number; loop_break_mode: boolean; instruction: string } {
+  const bundle = isRecord(contextBundle) ? contextBundle : {};
+  const activeStage = sceneStageAnchor(bundle.scene);
+  const decisions = Array.isArray(bundle.decisions) ? bundle.decisions : [];
+  const seen = new Set<string>();
+  let failedCount = 0;
+
+  const addFailedReceipt = (receipt: AnyRecord, isPending: boolean) => {
+    const result = isRecord(receipt.result) ? receipt.result : receipt;
+    const rollKind = receipt.kind === "s02_roll_resolution" ||
+      receipt.request_kind === "check" ||
+      receipt.request_kind === "saving_throw" ||
+      receipt.request_kind === "initiative" ||
+      isPending;
+    if (!rollKind || result.success !== false) return;
+    const stage = sceneStageAnchor(receipt.current_stage ?? receipt.stage ?? "");
+    if (!isPending && activeStage && stage && stage !== activeStage) return;
+    const id = typeof receipt.receipt_id === "string" ? receipt.receipt_id
+      : typeof receipt.id === "string" ? receipt.id
+      : [receipt.turn_no ?? "?", receipt.player_id ?? "?", result.ability ?? "?"].join("|");
+    if (seen.has(id)) return;
+    seen.add(id);
+    failedCount++;
+  };
+
+  for (const item of decisions) if (isRecord(item)) addFailedReceipt(item, false);
+  if (Array.isArray(pendingRollOutcomes)) {
+    for (const item of pendingRollOutcomes) if (isRecord(item)) addFailedReceipt(item, true);
+  }
+
+  if (failedCount === 0) {
+    return { failed_count: 0, loop_break_mode: false, instruction: "Bu sahnede kayıtlı başarısız kontrol yok; normal 5e 2014 eylem çözümleme kurallarını uygula." };
+  }
+
+  const loopBreak = failedCount >= 2;
+  const instruction = loopBreak
+    ? [
+        "ÇIKMAZ KIRMA KİPİ ETKİN — bu aktif sahnede oyuncu aynı genel engel/amaç çevresinde birden fazla başarısız kontrol yaşadı.",
+        "Her başarısız zarın sonucunu koru; sonucu geriye dönük başarıya çevirme. Ancak aynı sahnede çevreyi yeniden inceleme, aynı çıkışı yeniden arama, aynı yansımaya tekrar seslenme/tehdit etme veya aynı amacı başka bir beceri adıyla yeniden deneme için yeni zar İSTEME.",
+        "Bu turda son başarısızlığın somut etkisini anlat ve sahnenin durumunu gerçekten değiştir: yeni bir iz/tehlike/reaksiyon ortaya çıkar veya hedefe ulaşan, anlaşılır bir alternatif yol aç. Oyuncuya en az bir uygulanabilir, sırf sahne ilerlesin diye zar gerektirmeyen seçenek sun; istenirse alternatifin bedelini zaman, konum, kaynak veya ilişki gibi kurallara uygun bir sonuçla yansıt. Kaynağı doğrulanmamış HP, eşya, para veya mekanik durum uydurma.",
+        "Aynı engeli 'başka yol ara' diye oyuncuya geri atma. Belirsizlik ve anlamlı başarısızlık bedeli taşımayan yeni hareketlerde no_roll kullan. Yeni zar ancak oyuncu gerçekten farklı bir hedef/yöntem seçtiğinde ve yeni, somut bir engel ile anlamlı başarısızlık bedeli varsa mümkündür.",
+        "scene_bridge.resolved_beat içinde önceki başarısızlığın çözüldüğünü ve neyin değiştiğini belirt; scene_bridge.next_step ve player_hook yeni seçeneği açıkça göstermeli. Tekrar aynı genel soruyu sorma.",
+      ].join("\n")
+    : [
+        "BAŞARISIZLIK SONRASI İLERLEME KURALI: Bu sahnede en az bir başarısız kontrol var. Başarısızlığı gerçek tut ama oyuncuyu aynı kontrolü tekrarlamaya yönlendirme.",
+        "Başarısızlığın somut bir sonucu/bedeli olsun ve yeni bir ipucu, tepki veya alternatif yöntemle sahne değişsin. Oyuncudan aynı engeli başka beceri adıyla yeniden denemesini isteme.",
+        "scene_bridge.resolved_beat başarısız sonucu açıklamalı; next_step ve player_hook yeni ve uygulanabilir bir adım göstermeli.",
+      ].join("\n");
+  return { failed_count: failedCount, loop_break_mode: loopBreak, instruction };
+}
+
 function markerIsStandaloneExactlyOnce(narrative: string, marker: string): boolean {
   return narrative.split(/\r?\n/u).filter((line) => line.trim() === marker).length === 1 &&
     narrative.split(marker).length - 1 === 1;
@@ -2028,6 +2093,14 @@ export function createHandler(deps: Dependencies) {
         }
       }
 
+      const sceneFailureProgression = buildSceneFailureProgressionDirective(initial.bundle, pendingRollOutcomes);
+      if (sceneFailureProgression.failed_count > 0) {
+        console.info("[gm-orchestrator] scene fail-forward policy", {
+          failed_checks_in_active_scene: sceneFailureProgression.failed_count,
+          loop_break_mode: sceneFailureProgression.loop_break_mode,
+        });
+      }
+
       const firstPrompt = [
         "OYUNCU / GM İLETİSİ:",
         parsed.user_message,
@@ -2039,6 +2112,8 @@ export function createHandler(deps: Dependencies) {
         "ÖNCEKİ S-02 ZAR SONUÇLARI — SUNUCU MAKBUZLARI (oyun mekaniği açısından yetkili ve yapılandırılmış kayıttır):",
         JSON.stringify(pendingRollOutcomes),
         "Bu listede sonuç varsa her makbuzu bu turda mutlaka çözümle. Doğrulanmış başarı/başarısızlığı scene_bridge.resolved_beat içinde belirt ve sahnedeki gerçek etkisini narrative içinde doğal biçimde anlat. Sayısal toplamı, doğal d20 değerini, DC'yi veya 'Resmî zar sonucu' ifadesini narrative içine koyma; sayısal sonuç yalnızca ayrı zar günlüğünde gösterilir. Başarısızlıkta aynı sahne engelini farklı beceri adıyla da olsa tekrar aynı yetenek kontrolüyle sordurma; sahnede somut sonuç/bedel/alternatif yol üret ve oyuncunun yeni hamlesini uygula. Aynı engel sürüyorsa current_stage adını sabit tut; yalnızca gerçekten yeni aşama açıldıysa değiştir. Makbuzları görmezden gelme, sonucu yeniden zar isteğine çevirme. submit_gm_update_v4 içindeki resolved_roll_receipt_ids alanına listedeki receipt_id değerlerinin TAMAMINI ve yalnızca bunları koy. Sonuç çözülmeden aynı oyuncuya aynı sahne engeli için aynı yetenek/beceri kontrolünü yeniden isteme.",
+        "AKTİF SAHNE BAŞARISIZLIK / ÇIKMAZ KIRICI KURALI:",
+        sceneFailureProgression.instruction,
         ...(compactInventoryBatch ? [
           "",
           "ENVANTER OLAY BATCH'İ (sunucu RPC'sinden alınmıştır; mevcut envanterin tek güvenilir kaynağıdır):",
