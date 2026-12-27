@@ -645,6 +645,11 @@ function normalizeDndAbility(value: unknown): string | null {
   const key = value.trim().normalize("NFKC").toLocaleLowerCase("tr-TR")
     .replace(/ı/gu, "i")
     .replace(/â/gu, "a")
+    .replace(/ç/gu, "c")
+    .replace(/ğ/gu, "g")
+    .replace(/ö/gu, "o")
+    .replace(/ş/gu, "s")
+    .replace(/ü/gu, "u")
     .replace(/[\s_-]+/gu, " ");
   return DND_2014_ABILITY_ALIASES[key] ?? null;
 }
