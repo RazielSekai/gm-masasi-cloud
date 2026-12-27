@@ -48,11 +48,57 @@ test("malformed optional journal rows are discarded without blocking valid journ
   assert.deepEqual(normalizeJournalUpdates("not-an-array"), []);
 });
 
+test("journal keys are normalized to the exact legacy database slug contract", () => {
+  const [normalized] = normalizeJournalUpdates([{
+    event_key: "GM_Tur17_Külkapanı/Keşif",
+    chapter_key: "Külkapanı_Bölümü",
+    chapter_title: "Kuzey Kervanlarının İzinde",
+    kind: "discovery",
+    title: "Yeni iz bulundu",
+    summary: "Çamurda yeni bir ayak izi fark edildi.",
+  }]);
+
+  assert.equal(normalized.event_key, "gm-tur17-kulkampani-kesif");
+  assert.equal(normalized.chapter_key, "kulkampani-bolumu");
+  assert.match(normalized.event_key, /^[a-z0-9]+(-[a-z0-9]+)*$/);
+  assert.match(normalized.chapter_key, /^[a-z0-9]+(-[a-z0-9]+)*$/);
+  assert.ok(normalized.event_key.length <= 100);
+  assert.ok(normalized.chapter_key.length <= 80);
+
+  assert.deepEqual(normalizeJournalUpdates([{
+    event_key: "!!!",
+    chapter_key: "chapter",
+    chapter_title: "Bölüm",
+    kind: "discovery",
+    title: "Başlık",
+    summary: "Özet",
+  }]), [], "keys that cannot become a non-empty slug are dropped as optional metadata");
+
+  assert.deepEqual(normalizeJournalUpdates([{
+    event_key: "a".repeat(101),
+    chapter_key: "chapter",
+    chapter_title: "Bölüm",
+    kind: "discovery",
+    title: "Başlık",
+    summary: "Özet",
+  }]), [], "an event key beyond the database limit cannot reach the V2 RPC");
+  assert.deepEqual(normalizeJournalUpdates([{
+    event_key: "event",
+    chapter_key: "a".repeat(81),
+    chapter_title: "Bölüm",
+    kind: "discovery",
+    title: "Başlık",
+    summary: "Özet",
+  }]), [], "a chapter key beyond the database limit cannot reach the V2 RPC");
+});
+
 test("V4 submit tool publishes a typed journal record schema", () => {
   const journal = V4_SUBMIT_TOOL.parameters.properties.journal_updates;
   assert.equal(journal.type, "array");
   assert.equal(journal.maxItems, 1);
   assert.equal(journal.items.properties.event_key.type, "string");
+  assert.equal(journal.items.properties.event_key.maxLength, 100);
+  assert.equal(journal.items.properties.chapter_key.maxLength, 80);
   assert.equal(journal.items.properties.kind.enum.includes("discovery"), true);
   assert.deepEqual(journal.items.required, [
     "event_key", "chapter_key", "chapter_title", "kind", "title", "summary",
