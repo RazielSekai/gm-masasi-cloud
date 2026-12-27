@@ -993,8 +993,40 @@ export function normalizePendingRollSubmission(args, pendingRollOutcomes = []) {
     }
   }
 
-  // Receipt IDs are server-owned: the read-only pending-outcome RPC is the
-  // authority for which consumed checks must be acknowledged by this write.
+  // Receipt IDs and roll outcomes are server-owned: the read-only pending-outcome
+  // RPC is authoritative for which consumed checks must be acknowledged. Ensure
+  // the player-facing narration and durable scene beat explicitly state the
+  // verified result before that acknowledgment can be committed.
+  for (const outcome of pendingRollOutcomes) {
+    const result = outcome?.result;
+    if (!isObject(result) || !Number.isInteger(result.total) || !Number.isInteger(result.dc) ||
+        typeof result.success !== "boolean") continue;
+    const successPattern = /(başarılı|başardı|aştı|geçti|başarıyla)/iu;
+    const failurePattern = /(başarısız|başaramadı|aşamadı|bulamadı|başarısızlık|olmadı)/iu;
+    const pattern = result.success ? successPattern : failurePattern;
+    const outcomeWord = result.success ? "başarılı" : "başarısız";
+    const sentence = `Resmî zar sonucu: ${result.total}/${result.dc}; kontrol ${outcomeWord}.`;
+
+    if (isObject(normalized.scene_bridge) &&
+        !pattern.test(String(normalized.scene_bridge.resolved_beat || ""))) {
+      const existing = String(normalized.scene_bridge.resolved_beat || "").trim();
+      const suffix = " " + sentence;
+      normalized.scene_bridge.resolved_beat = (existing.slice(0, Math.max(0, 220 - suffix.length)) + suffix).trim();
+    }
+    if (typeof normalized.narrative === "string" && !pattern.test(normalized.narrative) &&
+        isObject(normalized.scene_bridge) &&
+        typeof normalized.scene_bridge.player_hook === "string") {
+      const hook = normalized.scene_bridge.player_hook;
+      const trimmed = normalized.narrative.trimEnd();
+      if (hook && trimmed.endsWith(hook)) {
+        const prefix = trimmed.slice(0, -hook.length).trimEnd();
+        const available = Math.max(0, 6000 - sentence.length - hook.length - 4);
+        const safePrefix = prefix.slice(0, available);
+        normalized.narrative = `${safePrefix}${safePrefix ? "\\n\\n" : ""}${sentence}\\n\\n${hook}`;
+      }
+    }
+  }
+
   normalized.resolved_roll_receipt_ids = pendingRollOutcomes.map((outcome) => outcome?.receipt_id);
 
   return normalized;
