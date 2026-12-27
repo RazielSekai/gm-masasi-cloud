@@ -811,7 +811,6 @@ function throwNarrativeOrchestratorFailure(response: Response, body: unknown): v
 async function callNarrativeOrchestrator(
   fetchImpl: Fetcher,
   supabaseUrl: string,
-  apiKey: string,
   serviceKey: string,
   request: AnyRecord,
   attestation: RuntimeAttestation,
@@ -1063,7 +1062,7 @@ export function createHandler(deps: Dependencies = {}) {
           npc_ids: command.payload?.npc_ids ?? [],
         };
         const narrative = await callNarrativeOrchestrator(
-          fetchImpl, supabaseUrl, apiKey, serviceKey, bridgeRequest, attestation
+          fetchImpl, supabaseUrl, serviceKey, bridgeRequest, attestation
         );
         if (narrative.protocol !== "GM_ORCHESTRATOR_V1" ||
             narrative.ok !== true || typeof narrative.text !== "string" ||
