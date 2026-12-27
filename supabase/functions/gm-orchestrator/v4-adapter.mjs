@@ -1059,7 +1059,6 @@ export async function applyGmUpdateV4(args, options) {
       decision?.kind === "s02_roll_resolution" &&
       decision.player_id === row.player_id &&
       decision.ability === row.ability &&
-      (decision.skill ?? null) === (row.skill ?? null) &&
       Number.isInteger(decision.turn_no) && turnNo - decision.turn_no >= 0 &&
       turnNo - decision.turn_no <= 3 &&
       sameNarrativeStage(decision.current_stage, currentStage));
