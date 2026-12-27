@@ -2316,6 +2316,8 @@ test("a pending S-02 check receipt suppresses a duplicate marker and becomes the
   assert.deepEqual(normalized.scene_bridge.pending_markers, []);
   assert.equal(normalized.scene_bridge.transition, "await_player");
   assert.match(normalized.scene_bridge.resolved_beat, /başarısız/);
+  assert.match(normalized.narrative, /Resmî zar sonucu: 6\/15; kontrol başarısız\./);
+  assert.equal(normalized.narrative.trimEnd().endsWith(normalized.scene_bridge.player_hook), true);
 });
 
 test("a different DC is not rewritten as the already consumed S-02 check", () => {
