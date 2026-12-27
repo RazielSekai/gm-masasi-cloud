@@ -1068,35 +1068,35 @@ function validatePendingRolls(submission, pendingRollOutcomes) {
 function isPlayerDirectedClosingQuestion(value) {
   const question = String(value ?? "").trim();
   if (!question.endsWith("?") || /["“”„«»]/u.test(question)) return false;
-  return /[\\p{L}]+(?:sın|sin|sun|sün)\\?$/iu.test(question) ||
-    /(?:ister misin|ister miydin|yapar mısın|dener misin|seçer misin|arayacak mısın|deneyecek misin)\\?$/iu.test(question);
+  return /[\p{L}]+(?:sın|sin|sun|sün)\?$/iu.test(question) ||
+    /(?:ister misin|ister miydin|yapar mısın|dener misin|seçer misin|arayacak mısın|deneyecek misin)\?$/iu.test(question);
 }
 
 function normalizePlayerFacingNarrative(value, playerHook) {
   if (typeof value !== "string") return value;
   const withoutMechanicalLines = value
-    .replace(/\\r\\n?/gu, "\\n")
-    .split("\\n")
-    .filter((line) => !/^\\s*(?:\\*\\*|__)?\\s*(?:resm[iî]\\s+zar\\s+sonucu|zar\\s+sonucu)\\s*[:：][^\\n]*$/iu.test(line))
-    .filter((line) => !/^\\s*(?:GM\\s+zar\\s+isteği|D20\\s*\\[[^\\]]+\\])[^\\n]*$/iu.test(line))
-    .join("\\n");
+    .replace(/\r\n?/gu, "\n")
+    .split("\n")
+    .filter((line) => !/^\s*(?:\*\*|__)?\s*(?:resm[iî]\s+zar\s+sonucu|zar\s+sonucu)\s*[:：][^\n]*$/iu.test(line))
+    .filter((line) => !/^\s*(?:GM\s+zar\s+isteği|D20\s*\[[^\]]+\])[^\n]*$/iu.test(line))
+    .join("\n");
 
   const seenParagraphs = new Set();
   const paragraphs = withoutMechanicalLines
-    .split(/\\n\\s*\\n+/u)
+    .split(/\n\s*\n+/u)
     .map((paragraph) => paragraph.trim())
     .filter((paragraph) => {
       if (!paragraph) return false;
       const key = paragraph.normalize("NFKC")
         .toLocaleLowerCase("tr-TR")
-        .replace(/[^\\p{L}\\p{N}]+/gu, " ")
+        .replace(/[^\p{L}\p{N}]+/gu, " ")
         .trim();
       if (seenParagraphs.has(key)) return false;
       seenParagraphs.add(key);
       return true;
     });
 
-  let narrative = paragraphs.join("\\n\\n").trim();
+  let narrative = paragraphs.join("\n\n").trim();
   const hook = typeof playerHook === "string" ? playerHook.trim() : "";
   if (!hook) return narrative;
 
@@ -1104,13 +1104,13 @@ function normalizePlayerFacingNarrative(value, playerHook) {
   // from the body, then append the canonical hook exactly once.
   narrative = narrative.split(hook).join("").trimEnd();
   if (hook.endsWith("?") && narrative) {
-    const finalQuestion = narrative.match(/([^.!?\\n]*\\?)\\s*$/u)?.[1]?.trim();
+    const finalQuestion = narrative.match(/([^.!?\n]*\?)\s*$/u)?.[1]?.trim();
     if (finalQuestion && isPlayerDirectedClosingQuestion(finalQuestion)) {
       const questionStart = narrative.lastIndexOf(finalQuestion);
       narrative = narrative.slice(0, questionStart).trimEnd();
     }
   }
-  return narrative ? `${narrative}\\n\\n${hook}` : hook;
+  return narrative ? `${narrative}\n\n${hook}` : hook;
 }
 
 export function normalizePendingRollSubmission(args, pendingRollOutcomes = []) {
