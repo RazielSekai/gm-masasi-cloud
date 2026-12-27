@@ -1905,6 +1905,14 @@ test("uncertain search and NPC influence attempts cannot be persisted as no-roll
     noCostDc15, "Nero mekanizmayı inceler.\n" + simpleObservationMarker, roster,
   ).code, "dnd_action_resolution_dc15_evidence_required", "an obstacle without meaningful failure cost is insufficient");
 
+  const trapWithoutConsequenceDc15 = [{
+    ...justifiedDc15[0],
+    rationale: "Nero'nun önündeki tuzaklı ve çok katmanlı mekanizma oldukça karmaşıktır.",
+  }];
+  assert.equal(validateDndActionResolutionContract(
+    trapWithoutConsequenceDc15, "Nero mekanizmayı inceler.\\n" + simpleObservationMarker, roster,
+  ).code, "dnd_action_resolution_dc15_evidence_required", "a trap mentioned as an obstacle is not itself a failure consequence");
+
   const dc10Marker = "[[ZAR_ISTEGI:" + userId + ":int:10:kontrol:investigation]]";
   const reasonableDc10 = [{
     ...justifiedDc15[0],
