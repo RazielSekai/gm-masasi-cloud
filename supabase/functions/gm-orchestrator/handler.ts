@@ -1685,7 +1685,7 @@ export function createHandler(deps: Dependencies) {
     if (options.tools !== null) requestBody.tools = options.tools ?? FUNCTION_DECLARATIONS;
     if (options.responseFormat) requestBody.response_format = options.responseFormat;
 
-    let result: { status: number; data: unknown };
+    let result: { status: number; data: unknown; errorText?: string };
     try {
       result = await fetchJson(deps.fetch,
         "https://generativelanguage.googleapis.com/v1beta/interactions",
