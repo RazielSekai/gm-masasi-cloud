@@ -803,11 +803,12 @@ export function validateDndActionResolutionContract(
     }
   }
 
+  const threatAttemptPattern = /(?:tehdit\w*|gözdağı|ultimatom\w*|korkut\w*|sindirm\w*|boyun\s+eğdir\w*|şantaj|baskı\s+kur\w*|hizmetk[âa]r(?:ın)?\s+olmayacak|hizmet\s+etmeyi\s+bırak\w*|desteğimi\s+çek\w*|bağımı\s+kopar\w*)/iu;
   const uncertainAttemptPatterns = [
     /(?:bulmaya\s+çalış|anlamaya\s+çalış|tespit\s+etmeye\s+çalış|çözmeye\s+çalış|öğrenmeye\s+çalış|keşfetmeye\s+çalış)/iu,
     /(?:araştır|iz\s+sür|izini\s+bul|izlerin\s+peşine\s+düş|ipuçlarını?\s+(?:ara|çöz|birleştir))/iu,
     /(?:ikna\s+et|inandır|güven(?:ini)?\s+kazan|güvenmesini\s+iste|razı\s+et|pazarlık\s+yap|kabul\s+ettir)/iu,
-    /(?:tehdit\w*|gözdağı|ultimatom\w*|korkut\w*|sindirm\w*|boyun\s+eğdir\w*|şantaj|baskı\s+kur\w*|hizmetk[âa]r(?:ın)?\s+olmayacak|hizmet\s+etmeyi\s+bırak\w*|desteğimi\s+çek\w*|bağımı\s+kopar\w*)/iu,
+    threatAttemptPattern,
     /(?:gizlen|saklan|sızmaya\s+çalış|kilidi\s+açmaya\s+çalış|tırmanmaya\s+çalış|atlamaya\s+çalış)/iu,
   ];
   const noRollRows = Array.isArray(value)
@@ -819,27 +820,33 @@ export function validateDndActionResolutionContract(
     /(?:hedef|yansıma|varlık|npc|dahaka).{0,60}(?:duyamaz|algılayamaz|mesajı alamaz|haberdar olamaz|iradesi yok|iradesiz|bilinçsiz|cansız|yalnızca (?:bir )?(?:yansıma|görüntü|yankı)|sadece (?:bir )?(?:yansıma|görüntü|yankı)|muhatap değil)/iu,
     /(?:duyamaz|algılayamaz|mesajı alamaz|haberdar değil|iradesi yok|iradesiz|bilinçsiz|cansız|sadece bir yankı|yalnızca bir yankı)/iu,
   ];
-  const noInfluenceEvidence = noInfluenceTargetPatterns.some((pattern) => pattern.test(userText)) ||
-    noRollRows.some((raw) => noInfluenceTargetPatterns.some((pattern) =>
-      pattern.test(String(raw.action_summary || "") + " " + String(raw.rationale || ""))));
+  const hasNoInfluenceEvidence = (text: string) =>
+    noInfluenceTargetPatterns.some((pattern) => pattern.test(text));
+  const noInfluenceOnSingleThreat =
+    noRollRows.length === 1 &&
+    threatAttemptPattern.test(userText) &&
+    hasNoInfluenceEvidence(userText);
   if (noRollRows.length > 0) {
     const summaryMatches = noRollRows.filter((raw) => {
       if (simpleVisibleObservation) return false;
       const combined = String(raw.action_summary || "") + " " + String(raw.rationale || "");
-      return uncertainAttemptPatterns.some((pattern) => pattern.test(combined)) &&
+      const explicitlyUninfluenceable = hasNoInfluenceEvidence(combined) ||
+        (noRollRows.length === 1 && threatAttemptPattern.test(combined) && hasNoInfluenceEvidence(userText));
+      return !explicitlyUninfluenceable &&
+        uncertainAttemptPatterns.some((pattern) => pattern.test(combined)) &&
         meaningfulFailurePatterns.some((pattern) => pattern.test(combined));
     }).length;
-    const messageMatches = !simpleVisibleObservation && !noInfluenceEvidence && typeof userMessage === "string" &&
+    const messageMatches = !simpleVisibleObservation && !noInfluenceOnSingleThreat && typeof userMessage === "string" &&
       uncertainAttemptPatterns.some((pattern) => pattern.test(userMessage)) &&
       meaningfulFailurePatterns.some((pattern) => pattern.test(userMessage));
-    const effectiveSummaryMatches = noInfluenceEvidence ? 0 : summaryMatches;
+    const effectiveSummaryMatches = summaryMatches;
     console.info("[gm-orchestrator] no-roll intent validation", {
       user_message_present: userText.length > 0,
       simple_visible_observation: simpleVisibleObservation,
       no_roll_count: noRollRows.length,
       summary_match_count: effectiveSummaryMatches,
       user_message_match: messageMatches,
-      explicit_no_influence_evidence: noInfluenceEvidence,
+      explicit_no_influence_evidence: noInfluenceOnSingleThreat,
     });
     if (effectiveSummaryMatches > 0 || messageMatches) {
       return failCheck("dnd_action_resolution_roll_required",
