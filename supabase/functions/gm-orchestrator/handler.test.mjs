@@ -2430,3 +2430,37 @@ test("an empty authoritative pending-roll list clears stale model-proposed recei
   assert.deepEqual(submission.resolved_roll_receipt_ids, [staleReceiptId]);
 });
 
+test("canonicalizer fills an omitted rationale for no-roll actions before contract validation", () => {
+  const rows = noRollResolution("Raziel hana girer ve boş bir sandalyeye oturur.");
+  rows[0].rationale = "";
+  const normalized = canonicalizeActionResolutionMarkers(
+    "Raziel hana girer ve boş bir sandalyeye oturur.",
+    rows,
+  );
+  assert.ok(normalized);
+  assert.ok(normalized.action_resolution[0].rationale.length > 0);
+  assert.ok(normalized.action_resolution[0].rationale.length <= 240);
+  assert.equal(
+    validateDndActionResolutionContract(
+      normalized.action_resolution,
+      normalized.narrative,
+      { players: [{ id: userId }] },
+      "Raziel hana girer ve boş bir sandalyeye oturur.",
+    ),
+    null,
+  );
+});
+
+test("canonicalizer replaces an oversized rationale with a concise action-specific reason", () => {
+  const rows = noRollResolution("Nero masadaki açık haritayı inceler.");
+  rows[0].rationale = "Gerekçe ".repeat(80);
+  const normalized = canonicalizeActionResolutionMarkers(
+    "Nero masadaki açık haritayı inceler.",
+    rows,
+  );
+  assert.ok(normalized);
+  assert.ok(normalized.action_resolution[0].rationale.length > 0);
+  assert.ok(normalized.action_resolution[0].rationale.length <= 240);
+  assert.match(normalized.action_resolution[0].rationale, /zar gerekmez/);
+});
+
