@@ -1075,15 +1075,15 @@ function isPlayerDirectedClosingQuestion(value) {
 function normalizePlayerFacingNarrative(value, playerHook) {
   if (typeof value !== "string") return value;
   const withoutMechanicalLines = value
-    .replace(/\\r\\n?/gu, "\\n")
-    .split("\\n")
-    .filter((line) => !/^\\s*(?:\\*\\*|__)?\\s*(?:resm[iî]\\s+zar\\s+sonucu|zar\\s+sonucu)\\s*[:：][^\\n]*$/iu.test(line))
-    .filter((line) => !/^\\s*(?:GM\\s+zar\\s+isteği|D20\\s*\\[[^\\]]+\\])[^\\n]*$/iu.test(line))
-    .join("\\n");
+    .replace(/\r\n?/gu, "\n")
+    .split("\n")
+    .filter((line) => !/^\s*(?:\*\*|__)?\s*(?:resm[iî]\s+zar\s+sonucu|zar\s+sonucu)\s*[:：][^\n]*$/iu.test(line))
+    .filter((line) => !/^\s*(?:GM\s+zar\s+isteği|D20\s*\[[^\]]+\])[^\n]*$/iu.test(line))
+    .join("\n");
   let changed = withoutMechanicalLines !== value;
   let narrative = withoutMechanicalLines;
 
-  const rawParagraphs = narrative.split(/\\n\\s*\\n+/u);
+  const rawParagraphs = narrative.split(/\n\s*\n+/u);
   const seenParagraphs = new Set();
   const uniqueParagraphs = rawParagraphs
     .map((paragraph) => paragraph.trim())
@@ -1091,7 +1091,7 @@ function normalizePlayerFacingNarrative(value, playerHook) {
       if (!paragraph) return false;
       const key = paragraph.normalize("NFKC")
         .toLocaleLowerCase("tr-TR")
-        .replace(/[^\\p{L}\\p{N}]+/gu, " ")
+        .replace(/[^\p{L}\p{N}]+/gu, " ")
         .trim();
       if (seenParagraphs.has(key)) {
         changed = true;
@@ -1100,7 +1100,7 @@ function normalizePlayerFacingNarrative(value, playerHook) {
       seenParagraphs.add(key);
       return true;
     });
-  if (changed && uniqueParagraphs.length) narrative = uniqueParagraphs.join("\\n\\n");
+  if (changed && uniqueParagraphs.length) narrative = uniqueParagraphs.join("\n\n");
 
   const hook = typeof playerHook === "string" ? playerHook.trim() : "";
   const trimmed = narrative.trimEnd();
@@ -1116,7 +1116,7 @@ function normalizePlayerFacingNarrative(value, playerHook) {
   // If the model already asked the player to choose an action, remove that
   // redundant closing question; the canonical player_hook supplies the prompt.
   if (hook.endsWith("?") && body) {
-    const finalQuestion = body.match(/([^.!?\\n]*\\?)\\s*$/u)?.[1]?.trim();
+    const finalQuestion = body.match(/([^.!?\n]*\?)\s*$/u)?.[1]?.trim();
     if (finalQuestion && isPlayerDirectedClosingQuestion(finalQuestion)) {
       const questionStart = body.lastIndexOf(finalQuestion);
       body = body.slice(0, questionStart).trimEnd();
@@ -1125,7 +1125,7 @@ function normalizePlayerFacingNarrative(value, playerHook) {
   }
 
   if (!changed) return narrative;
-  return body ? `${body}\\n\\n${hook}` : hook;
+  return body ? `${body}\n\n${hook}` : hook;
 }
 
 export function normalizePendingRollSubmission(args, pendingRollOutcomes = []) {
