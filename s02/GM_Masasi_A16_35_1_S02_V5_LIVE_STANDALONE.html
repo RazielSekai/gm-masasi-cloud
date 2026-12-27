@@ -7856,7 +7856,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     });
     $('#characterForm')?.addEventListener('change',e=>{if(e.target?.name==='background')updateBackgroundFields(e.currentTarget);if(e.target?.name==='subclass'){const custom=e.currentTarget.elements.namedItem('subclassCustom');const isCustom=e.target.value==='custom';$('#customSubclassField',e.currentTarget)?.classList.toggle('hidden',!isCustom);if(custom){custom.readOnly=false;if(isCustom&&!String(custom.value||'').trim())custom.focus();}}if(/^asi_feat_\d+$/.test(e.target?.name||'')){const m=e.target.name.match(/^asi_feat_(\d+)$/);if(m)updateFeatChoicePanel(e.currentTarget,Number(m[1]));}if(/^asi_feat_choice_/.test(e.target?.name||'')){const m=e.target.name.match(/^asi_feat_choice_(\d+)_/);if(m)updateFeatChoicePanel(e.currentTarget,Number(m[1]));}if(e.target?.name==='warlock_pact_boon'||e.target?.name==='warlock_eldritch_blast_known'||e.target?.name==='spell_cantrips')refreshWarlockInvocationOptions(e.currentTarget);if(/^warlock_invocation_\d+$/.test(e.target?.name||''))updateWarlockInvocationPreviews(e.currentTarget);if(/^spell_(cantrips|raceCantrip|known|magicalSecrets|prepared|spellbook)$/.test(e.target?.name||'')){const group=e.target.closest('[data-spell-group]');const max=Number(group?.dataset.spellLimit||0);const selected=group?.querySelectorAll('input:checked').length||0;if(e.target.checked&&max&&selected>max){e.target.checked=false;toast(`Bu bölümde en fazla ${max} seçim yapabilirsin.`);}}updateCharacterPreview(e);});
     $('#avatarFile')?.addEventListener('change',handleAvatarFile);
-    $('#removeAvatar')?.addEventListener('click',()=>{avatarDraftData='';avatarDraftChanged=true;const preview=$('#characterAvatarPreview');if(preview)preview.innerHTML=silhouetteMarkup();const file=$('#avatarFile');if(file)file.value='';toast('Avatar kaldırıldı. Karakteri kaydetmeyi unutma.');});
+    $('#removeAvatar')?.addEventListener('click',()=>{avatarDraftData='';avatarDraftChanged=true;saveCharacterProgressDraft($('#characterForm'));const preview=$('#characterAvatarPreview');if(preview)preview.innerHTML=silhouetteMarkup();const file=$('#avatarFile');if(file)file.value='';toast('Avatar kaldırıldı. Karakteri kaydetmeyi unutma.');});
     app.querySelectorAll('[data-stat-step]').forEach(btn=>btn.addEventListener('click',()=>adjustAbilityScore(btn.dataset.statStep,Number(btn.dataset.direction))));
     app.querySelectorAll('[data-roll-ability]').forEach(btn=>btn.addEventListener('click',()=>rollAbilityCheck(btn.dataset.rollAbility)));
     // Contextual info buttons are handled by the shared viewport-level guide popover.
@@ -11981,6 +11981,7 @@ GÖRSEL YÖNERGE
     if(direction>0&&nextUsed>27){toast('Bu artış için yeterli puanın kalmadı.');return;}
     input.value=String(next);
     updateCharacterPreview({target:input});
+    saveCharacterProgressDraft(form);
   }
   async function runSharedRoll(sides,count,modifier,context,successLabel){
     const form=$('#actionForm');if(!form)return;
@@ -12423,7 +12424,7 @@ GÖRSEL YÖNERGE
     if(!file.type.startsWith('image/')){toast('Lütfen bir görsel dosyası seç.');e.target.value='';return;}
     if(file.size>12*1024*1024){toast('Görsel 12 MB sınırını aşamaz.');e.target.value='';return;}
     try{
-      const data=await compressAvatar(file);avatarDraftData=data;avatarDraftChanged=true;
+      const data=await compressAvatar(file);avatarDraftData=data;avatarDraftChanged=true;saveCharacterProgressDraft($('#characterForm'));
       const preview=$('#characterAvatarPreview');if(preview)preview.innerHTML=avatarMarkup(data,'','Karakter portresi');
       toast('Avatar hazır. Kalıcı olması için karakterini kaydet.');
     }catch(err){console.warn(err);toast(err.message||'Görsel işlenemedi.');e.target.value='';}
