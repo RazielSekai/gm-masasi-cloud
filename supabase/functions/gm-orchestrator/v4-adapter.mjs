@@ -771,8 +771,8 @@ function normalizeJournalSlug(value) {
 /**
  * Journal entries are supplementary narrative metadata. A malformed optional
  * row must never block the authoritative GM turn, memory, inventory or currency
- * write. Keep valid rows unchanged (apart from trimming boundary whitespace),
- * discard invalid rows, and log only shape diagnostics—not story content.
+ * write. Canonicalize event/chapter keys to the legacy database slug contract,
+ * discard invalid or over-limit optional rows, and log only shape diagnostics.
  */
 export function normalizeJournalUpdates(value) {
   if (value === undefined || value === null) return [];
@@ -1397,7 +1397,7 @@ export async function applyGmUpdateV4(args, options) {
     ].filter(Boolean).join(". ").slice(0, 500);
     const slug = normalizeJournalSlug(quest.id || quest.key || "gorev").slice(0, 40) || "gorev";
     journalUpdates.push({
-      event_key: "gm-tur-" + turnNo + "-" + slug + "-" + status,
+      event_key: normalizeJournalSlug("gm-tur-" + turnNo + "-" + slug + "-" + status),
       chapter_key: "ana-hikaye",
       chapter_title: String(after.campaign || "Ana Hikâye").slice(0, 100),
       kind: "development",
