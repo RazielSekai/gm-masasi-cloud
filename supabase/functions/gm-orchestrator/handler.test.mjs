@@ -1927,6 +1927,69 @@ test("a doubtful NPC's social bargain cannot be persisted without a verified Per
 });
 
 
+test("Gemini ability labels are canonicalized and missing abilities are inferred only from a recognized 2014 skill", () => {
+  const roster = { players: [{ id: userId, display_name: "Test Oyuncusu" }] };
+  const normalizedAliases = normalizeNullableNoRollFields([
+    { result_kind: "ability_check", ability: "CHA" },
+    { result_kind: "ability_check", ability: "Charisma" },
+    { result_kind: "ability_check", ability: "Karizma" },
+    { result_kind: "ability_check", ability: "INTELLIGENCE" },
+    { result_kind: "ability_check", ability: "Çeviklik" },
+    { result_kind: "saving_throw", ability: "Wisdom" },
+  ]);
+  assert.deepEqual(normalizedAliases.map(row => row.ability), [
+    "cha", "cha", "cha", "int", "dex", "wis",
+  ], "English codes/names and supported Turkish names map to the six canonical ability codes");
+
+  const marker = "[[ZAR_ISTEGI:" + userId + ":cha:10:kontrol:intimidation]]";
+  const baseRecord = {
+    player_id: userId,
+    action_summary: "Raziel Dahaka'ya ultimatom verir.",
+    result_kind: "ability_check",
+    check_mode: "individual",
+    skill: "Intimidation",
+    dc: 10,
+    marker,
+    rationale: "Dahaka'nın kararını değiştirmeye çalışıyor; reddetmesi veya karşılık vermesi anlamlı sonuç doğurabilir.",
+  };
+  const aliasRecord = normalizeNullableNoRollFields([{ ...baseRecord, ability: "Karizma" }]);
+  assert.equal(aliasRecord[0].ability, "cha");
+  assert.equal(aliasRecord[0].skill, "intimidation");
+  assert.equal(validateDndActionResolutionContract(
+    aliasRecord,
+    "Raziel sesini yükseltip Dahaka'ya gözdağı verir.\\n" + marker,
+    roster,
+    "Ya yardım et ya da ikimizin de sonu gelecek diye haykırırım.",
+  ), null, "Karizma/Charisma and case-varied skill labels must pass after canonicalization");
+
+  const inferredRecord = normalizeNullableNoRollFields([{ ...baseRecord, ability: null }]);
+  assert.equal(inferredRecord[0].ability, "cha", "missing ability is derived from the canonical Intimidation skill");
+  assert.equal(validateDndActionResolutionContract(
+    inferredRecord,
+    "Raziel sesini yükseltip Dahaka'ya gözdağı verir.\\n" + marker,
+    roster,
+    "Ya yardım et ya da ikimizin de sonu gelecek diye haykırırım.",
+  ), null, "a missing ability may be safely inferred from an unambiguous 2014 skill mapping");
+
+  const unknownValue = normalizeNullableNoRollFields([{ ...baseRecord, ability: "presence" }]);
+  assert.equal(unknownValue[0].ability, "presence", "unknown non-empty ability values are not silently replaced");
+  assert.equal(validateDndActionResolutionContract(
+    unknownValue,
+    "Raziel sesini yükseltip Dahaka'ya gözdağı verir.\\n" + marker,
+    roster,
+    "Ya yardım et ya da ikimizin de sonu gelecek diye haykırırım.",
+  ).code, "dnd_action_resolution_ability_invalid");
+
+  const conflictingValue = normalizeNullableNoRollFields([{ ...baseRecord, ability: "str" }]);
+  assert.equal(conflictingValue[0].ability, "str", "a valid but conflicting ability is not overwritten");
+  assert.equal(validateDndActionResolutionContract(
+    conflictingValue,
+    "Raziel sesini yükseltip Dahaka'ya gözdağı verir.\\n" + marker,
+    roster,
+    "Ya yardım et ya da ikimizin de sonu gelecek diye haykırırım.",
+  ).code, "dnd_action_resolution_skill_ability_mismatch");
+});
+
 test("uncertain search and NPC influence attempts cannot be persisted as no-roll actions", () => {
   const roster = { players: [{ id: userId, display_name: "Test Oyuncusu" }] };
   const searchIssue = validateDndActionResolutionContract(
