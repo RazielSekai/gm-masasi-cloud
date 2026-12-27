@@ -2464,3 +2464,28 @@ test("canonicalizer replaces an oversized rationale with a concise action-specif
   assert.match(normalized.action_resolution[0].rationale, /zar gerekmez/);
 });
 
+test("canonicalizer repairs an omitted rationale for a real ability check before contract validation", () => {
+  const userMessage = "Nero tuzaklı kasanın mekanizmasını çözmeye çalışıyor; başarısızlıkta alarm çalacak.";
+  const rows = abilityCheckResolution({
+    actionSummary: "Nero tuzaklı kasanın mekanizmasını çözmeye çalışır.",
+    ability: "int",
+    skill: "investigation",
+    dc: 10,
+    marker: "",
+  });
+  rows[0].rationale = null;
+  const normalized = canonicalizeActionResolutionMarkers(userMessage, rows);
+  assert.ok(normalized);
+  assert.ok(normalized.action_resolution[0].rationale.length > 0);
+  assert.ok(normalized.action_resolution[0].rationale.length <= 240);
+  assert.equal(
+    validateDndActionResolutionContract(
+      normalized.action_resolution,
+      normalized.narrative,
+      { players: [{ id: userId }] },
+      userMessage,
+    ),
+    null,
+  );
+});
+
