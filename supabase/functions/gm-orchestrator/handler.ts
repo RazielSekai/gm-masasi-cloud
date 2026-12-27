@@ -1708,12 +1708,12 @@ export function createHandler(deps: Dependencies) {
     const isV5GmTurn = isRecord(input) && input.protocol === "GM_ORCHESTRATOR_V1" && input.v5_gm_turn === true;
     // Legacy unsigned Orchestrator writes remain controlled by GM_V4_WRITE_ENABLED.
     // Signed player bridge writes retain their existing switch.
-    // Authenticated V5 GM turns use a dedicated kill switch so a stale legacy
-    // V4 setting cannot silently disable the required V5 narrative receipt.
+    // A V5 GM-turn command is accepted by Runtime only with a durable V4/NE
+    // receipt, so this protocol must never silently return an uncommitted turn.
     const v4WriteEnabled = isNarrativeBridge
       ? deps.env("GM_V4_WRITE_ENABLED") !== "false"
       : isV5GmTurn
-        ? deps.env("GM_V5_GM_TURN_WRITE_ENABLED") !== "false"
+        ? true
         : deps.env("GM_V4_WRITE_ENABLED") === "true";
     const serviceRoleKey = deps.env("SUPABASE_SERVICE_ROLE_KEY") ?? "";
     if ((v4WriteEnabled || isNarrativeBridge) && !serviceRoleKey) return fail(503, "v4_write_audit_secret_missing");
