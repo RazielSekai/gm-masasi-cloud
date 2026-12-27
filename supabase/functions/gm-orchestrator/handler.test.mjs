@@ -365,7 +365,8 @@ test("Interactions API function-call round trip returns real-shaped archive resu
   assert.match(first.system_instruction, /OYUN İÇİ SAHNE ANLATICISI/);
   assert.match(first.system_instruction, /olay özeti, tur raporu veya karakter tanıtım özeti değil/i);
   assert.match(first.system_instruction, /Farklı yerlerdeki karakterleri birleştirme/i);
-  assert.match(first.system_instruction, /70 veya daha fazla karakterse 500 karakterden kısa bir tur özeti gönderme/i);
+  assert.match(first.system_instruction, /KISA VE OYNANABİLİR TUR/i);
+  assert.match(first.system_instruction, /DOĞRUDAN HAMLEYE YANIT/i);
   assert.doesNotMatch(first.system_instruction, /ANLATI YÖNETMENİ V1|450–900 Türkçe karakter|mutlak üst sınır/);
   assert.match(first.system_instruction, /submit_gm_update_v4 bulunuyorsa kalıcı yazma yapabilirsin/);
   assert.match(first.system_instruction, /EYLEM ÇÖZÜMLEME VE SAHNE KÖPRÜSÜ/);
