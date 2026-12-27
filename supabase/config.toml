@@ -13,7 +13,7 @@ verify_jwt = true
 verify_jwt = true
 
 [functions.gm-v5-combat-owner]
-verify_jwt = true
+verify_jwt = false
 
 [experimental]
 stack = true
