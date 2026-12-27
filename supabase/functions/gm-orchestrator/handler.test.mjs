@@ -1780,6 +1780,22 @@ test("uncertain search and NPC influence attempts cannot be persisted as no-roll
     "Nero hana girer ve boş bir masaya oturur.",
   );
   assert.equal(ordinaryAction, null, "ordinary automatic actions may remain no-roll");
+
+  const routineLook = validateDndActionResolutionContract(
+    noRollResolution("Nero masadaki açık haritaya bakar."),
+    "Nero masadaki açık haritaya bakar.",
+    roster,
+    "Nero masadaki açık haritaya bakar.",
+  );
+  assert.equal(routineLook, null, "looking at visible, ordinary information should not be forced into a check");
+
+  const routineMovement = validateDndActionResolutionContract(
+    noRollResolution("Raziel hana girer ve boş bir sandalyeye oturur."),
+    "Raziel hana girer ve boş bir sandalyeye oturur.",
+    roster,
+    "Raziel hana girer ve boş bir sandalyeye oturur.",
+  );
+  assert.equal(routineMovement, null, "safe routine movement should remain no-roll");
 });
 
 
