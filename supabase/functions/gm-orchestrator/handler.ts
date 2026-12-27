@@ -692,7 +692,7 @@ export function validateDndActionResolutionContract(
       }
       if (raw.dc === 15) {
         const mediumEvidence = raw.rationale.match(
-          /engel\\s*:\\s*([^;]{10,});\\s*başarısızlık bedeli\\s*:\\s*(.{12,})/iu,
+          /engel\s*:\s*([^;]{10,});\s*başarısızlık bedeli\s*:\s*(.{12,})/iu,
         );
         const meaningfulCost = mediumEvidence &&
           /(?:zaman|gecik|yakalan|fark edil|alarm|tehlike|tuzak|zarar|hasar|kaybol|iz kayb|fırsat|kaynak|sarsıntı|ilerleme dur|geri savrul)/iu
@@ -775,19 +775,19 @@ export function validateDndActionResolutionContract(
   }
 
   const uncertainAttemptPatterns = [
-    /(?:bulmaya\\s+çalış|anlamaya\\s+çalış|tespit\\s+etmeye\\s+çalış|çözmeye\\s+çalış|öğrenmeye\\s+çalış|keşfetmeye\\s+çalış)/iu,
-    /(?:araştır|iz\\s+sür|izini\\s+bul|izlerin\\s+peşine\\s+düş|ipuçlarını?\\s+(?:ara|çöz|birleştir))/iu,
-    /(?:ikna\\s+et|inandır|güven(?:ini)?\\s+kazan|güvenmesini\\s+iste|razı\\s+et|pazarlık\\s+yap|kabul\\s+ettir)/iu,
-    /(?:gizlen|saklan|sızmaya\\s+çalış|kilidi\\s+açmaya\\s+çalış|tırmanmaya\\s+çalış|atlamaya\\s+çalış)/iu,
+    /(?:bulmaya\s+çalış|anlamaya\s+çalış|tespit\s+etmeye\s+çalış|çözmeye\s+çalış|öğrenmeye\s+çalış|keşfetmeye\s+çalış)/iu,
+    /(?:araştır|iz\s+sür|izini\s+bul|izlerin\s+peşine\s+düş|ipuçlarını?\s+(?:ara|çöz|birleştir))/iu,
+    /(?:ikna\s+et|inandır|güven(?:ini)?\s+kazan|güvenmesini\s+iste|razı\s+et|pazarlık\s+yap|kabul\s+ettir)/iu,
+    /(?:gizlen|saklan|sızmaya\s+çalış|kilidi\s+açmaya\s+çalış|tırmanmaya\s+çalış|atlamaya\s+çalış)/iu,
   ];
   const meaningfulFailurePatterns = [
-    /(?:zaman\\s+baskısı|vakit\\s+dar|zaman\\s+azal|gecik|yağmur.{0,30}iz.{0,20}sil|iz.{0,20}kaybol)/iu,
-    /(?:yakalan|fark\\s+edil|alarm|tehlike|tuzak|zehir|hasar|zarar|çökme|düşme)/iu,
-    /(?:redded|diren|kuşk|şüphe|şart\\s+koş|kanıt\\s+iste|silahı\\s+verm|kapıyı\\s+kilitle)/iu,
-    /(?:başarısızlık\\s+bedeli|başarısız\\s+olursa|başaramazsa|başaramadığı\\s+takdirde)/iu,
+    /(?:zaman\s+baskısı|vakit\s+dar|zaman\s+azal|gecik|yağmur.{0,30}iz.{0,20}sil|iz.{0,20}kaybol)/iu,
+    /(?:yakalan|fark\s+edil|alarm|tehlike|tuzak|zehir|hasar|zarar|çökme|düşme)/iu,
+    /(?:redded|diren|kuşk|şüphe|şart\s+koş|kanıt\s+iste|silahı\s+verm|kapıyı\s+kilitle)/iu,
+    /(?:başarısızlık\s+bedeli|başarısız\s+olursa|başaramazsa|başaramadığı\s+takdirde)/iu,
   ];
-  const observationVerbPattern = /(?:\\bincele\\w*|\\bbak\\w*|\\bgözlemle\\w*|\\bseyret\\w*|\\bizle\\w*|\\boku\\w*)/iu;
-  const explicitInterpretationPattern = /(?:ne\\s+olduğunu|anlamını|büyü|sihir|şifre|gizli|tespit\\s+et|doğasını\\s+çöz|işaretin\\s+anlamı)/iu;
+  const observationVerbPattern = /(?:\bincele\w*|\bbak\w*|\bgözlemle\w*|\bseyret\w*|\bizle\w*|\boku\w*)/iu;
+  const explicitInterpretationPattern = /(?:ne\s+olduğunu|anlamını|büyü|sihir|şifre|gizli|tespit\s+et|doğasını\s+çöz|işaretin\s+anlamı)/iu;
   const userText = typeof userMessage === "string" ? userMessage : "";
   const simpleVisibleObservation = observationVerbPattern.test(userText) &&
     !explicitInterpretationPattern.test(userText) &&
