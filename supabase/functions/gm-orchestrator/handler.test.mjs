@@ -2204,3 +2204,53 @@ test("missing Gemini narrative is recovered from the same verified turn before V
   assert.equal(persistedNarrative.endsWith(hook), true);
   assert.equal(persistedNarrative.split(hook).length - 1, 1);
 });
+
+
+test("latest S-02 receipt is injected as structured GM context for the narrator", async () => {
+  const receiptId = "30000000-0000-4000-8000-000000000011";
+  const roomIdForFixture = "10000000-0000-4000-8000-000000000001";
+  const { handler, calls } = setup({
+    rpcReplies: {
+      dnd_get_gm_player_roster_v1: {
+        room_id: roomIdForFixture,
+        players: [{ id: userId, display_name: "Test Player" }],
+      },
+      dnd_get_gm_pending_roll_outcomes_v1: {
+        room_id: roomIdForFixture,
+        turn_no: 11,
+        outcomes: [{
+          receipt_id: receiptId,
+          player_id: userId,
+          turn_no: 11,
+          request_kind: "check",
+          gm_message_id: 486,
+          marker_index: 0,
+          result: {
+            ability: "wis", skill: "insight", dc: 15,
+            natural: 6, modifier: 0, total: 6, success: false,
+            roll_message: "D20 [6] +0 = 6 · ZN 15 · BAŞARISIZ",
+          },
+          gm_prompt: "Dahaka'nın zihnindeki sis perdesini aşmaya çalış.",
+        }],
+      },
+    },
+    interactionsReplies: [{
+      status: "completed",
+      steps: [{ type: "model_output", content: [{ type: "text", text: "Raziel yürümeye devam eder; sisin içinde başka bir yön arar." }] }],
+    }],
+  });
+  const result = await handler(req({ body: {
+    protocol: "GM_ORCHESTRATOR_V1", schema_version: 1,
+    room_code: "TESTROOM", gm_key: gmKey,
+    user_message: "Yürümeye devam ettim.",
+  } }));
+  assert.equal(result.status, 200);
+  const interactions = calls.filter((call) => call.url.includes("/v1beta/interactions"));
+  assert.equal(interactions.length, 1);
+  const firstPrompt = JSON.stringify(JSON.parse(interactions[0].init.body).input);
+  assert.match(firstPrompt, /ÖNCEKİ S-02 ZAR SONUÇLARI/);
+  assert.match(firstPrompt, new RegExp(receiptId));
+  assert.match(firstPrompt, /"ability":"wis"/);
+  assert.match(firstPrompt, /"success":false/);
+  assert.match(firstPrompt, /"total":6/);
+});

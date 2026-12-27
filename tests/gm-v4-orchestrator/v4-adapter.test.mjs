@@ -401,7 +401,7 @@ test("write path refuses to run without the private audit secret", async () => {
 test("model tool schema does not accept arbitrary V4 mechanics or client-owned identifiers", () => {
   assert.equal(V4_SUBMIT_TOOL.name, "submit_gm_update_v4");
   assert.equal(V4_SUBMIT_TOOL.parameters.additionalProperties, false);
-  assert.ok(["journal_updates", "inventory_ops", "currency_ops", "action_resolution", "scene_bridge"].every((key) => V4_SUBMIT_TOOL.parameters.required.includes(key)));
+  assert.ok(["journal_updates", "inventory_ops", "currency_ops", "action_resolution", "scene_bridge", "resolved_roll_receipt_ids"].every((key) => V4_SUBMIT_TOOL.parameters.required.includes(key)));
   assert.match(V4_SUBMIT_TOOL.description, /aynı çağrıda inventory_ops\.add zorunludur/);
   assert.match(V4_SUBMIT_TOOL.description, /scene_bridge/);
   assert.ok(V4_SUBMIT_TOOL.parameters.properties.scene_bridge.properties.player_hook);
@@ -445,7 +445,8 @@ test("server-generated NPC profile is included in the same shadow and single V4 
     createNpcPersonalityProfile: async (npc, context) => {
       callbackCalls++;
       assert.equal(npc.id, "npc:arven");
-      assert.equal(context.scene, "Kuzey kervan yolu");
+      assert.match(context.scene, /Bakır jetonun işaretini çözme/);
+      assert.match(context.scene, /Sonraki adım:/);
       return generatedArvenProfile;
     },
   });
@@ -576,4 +577,88 @@ test("model-supplied personality profile is rejected as server-owned", async () 
   );
 
   assert.equal(calls.some((x) => x.name === "dnd_apply_gm_update_v4"), false);
+});
+
+test("V4 write atomically acknowledges structured S-02 roll outcomes and persists the current scene stage", async () => {
+  const receiptId = "30000000-0000-4000-8000-000000000002";
+  const pending = [{
+    receipt_id: receiptId,
+    player_id: PLAYER_1,
+    turn_no: 11,
+    request_kind: "check",
+    result: { ability: "wis", skill: "insight", dc: 15, natural: 6, modifier: 0, total: 6, success: false },
+    gm_prompt: "Dahaka'nın zihnindeki sis perdesini aşmak için odaklan.",
+  }];
+  const args = {
+    ...baseArgs,
+    resolved_roll_receipt_ids: [receiptId],
+    scene_bridge: {
+      ...baseArgs.scene_bridge,
+      resolved_beat: "Raziel'in Bilgelik (İçgörü) kontrolü başarısız oldu: 6, ZN 15. Sis dağılmadı ve yürümek için başka bir yol arıyor.",
+    },
+  };
+  const { fetcher, calls } = makeFetch();
+  const result = await applyGmUpdateV4(args, {
+    ...options(fetcher),
+    pendingRollOutcomes: pending,
+  });
+  assert.equal(result.ok, true);
+  const apply = calls.find((x) => x.name === "dnd_apply_gm_update_v4");
+  assert.ok(apply);
+  const savedMemory = apply.body.p_update.memory;
+  const acknowledgement = savedMemory.decisions.find((row) => row.receipt_id === receiptId);
+  assert.ok(acknowledgement);
+  assert.equal(acknowledgement.kind, "s02_roll_resolution");
+  assert.equal(acknowledgement.success, false);
+  assert.equal(acknowledgement.total, 6);
+  assert.match(savedMemory.scene, /Bakır jetonun işaretini çözme/);
+  assert.match(savedMemory.scene, /Sonraki adım:/);
+});
+
+test("V4 write rejects the same check again in the same recently resolved scene", async () => {
+  const previousDecisions = memory.decisions;
+  memory.decisions = [...previousDecisions, {
+    id: "s02-roll-previous",
+    kind: "s02_roll_resolution",
+    receipt_id: "30000000-0000-4000-8000-000000000003",
+    player_id: PLAYER_1,
+    turn_no: 11,
+    ability: "wis",
+    skill: "insight",
+    dc: 15,
+    current_stage: baseArgs.scene_bridge.current_stage,
+  }];
+  const marker = "[[ZAR_ISTEGI:" + PLAYER_1 + ":wis:15:kontrol:insight]]";
+  const args = {
+    ...baseArgs,
+    narrative: baseArgs.narrative.replace(
+      baseArgs.scene_bridge.player_hook,
+      marker + "\n\n" + baseArgs.scene_bridge.player_hook,
+    ),
+    action_resolution: [{
+      player_id: PLAYER_1,
+      action_summary: "Raziel aynı sis perdesini yeniden anlamaya çalışır.",
+      result_kind: "ability_check",
+      check_mode: "individual",
+      ability: "wis",
+      skill: "insight",
+      dc: 15,
+      marker,
+      rationale: "Aynı sahne engeli için aynı kontrol yeniden deneniyor.",
+    }],
+    scene_bridge: {
+      ...baseArgs.scene_bridge,
+      transition: "await_roll",
+      pending_markers: [marker],
+    },
+  };
+  const { fetcher } = makeFetch();
+  try {
+    await assert.rejects(
+      () => applyGmUpdateV4(args, options(fetcher)),
+      /v4_action_resolution_repeat_same_scene_check/,
+    );
+  } finally {
+    memory.decisions = previousDecisions;
+  }
 });
