@@ -720,6 +720,7 @@ test('signed Runtime context rejects a changed player message before loading GM 
   });
   const response = await handler(request(bridge.body, {
     apikey: serviceRoleKey,
+    Authorization: '',
   }));
   assert.equal(response.status, 403);
   assert.equal((await response.json()).error.code, 'RUNTIME_ATTESTATION_INVALID');
