@@ -1098,10 +1098,10 @@ function normalizePlayerFacingNarrative(value, playerHook) {
 
   let narrative = paragraphs.join("\n\n").trim();
   const hook = typeof playerHook === "string" ? playerHook.trim() : "";
-  if (!hook) return narrative;
+  if (!hook || !narrative.trimEnd().endsWith(hook)) return narrative;
 
-  // The hook is the only player-facing closing prompt. Remove any model copy
-  // from the body, then append the canonical hook exactly once.
+  // The hook is the only player-facing closing prompt. The V4 contract still
+  // rejects a missing/misplaced hook; when correctly supplied, keep one copy.
   narrative = narrative.split(hook).join("").trimEnd();
   if (hook.endsWith("?") && narrative) {
     const finalQuestion = narrative.match(/([^.!?\n]*\?)\s*$/u)?.[1]?.trim();
