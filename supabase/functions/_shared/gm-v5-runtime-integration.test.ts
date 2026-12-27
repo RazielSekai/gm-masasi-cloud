@@ -1633,6 +1633,13 @@ Deno.test("actual Runtime + Orchestrator + Gemini + V4/NE narrative integration 
             ],
           });
         }
+        if (name === "dnd_get_gm_pending_roll_outcomes_v1") {
+          if (authorization !== "Bearer " + serviceRoleToken ||
+              body.p_gm_key !== gmKey || body.p_room_code !== "ROOM01" || body.p_limit !== 8) {
+            throw new Error("Pending S-02 roll projection was not scoped to the authenticated GM room");
+          }
+          return json({ room_id: ROOM_ID, turn_no: 7, outcomes: [] });
+        }
         if (name === "dnd_get_gm_memory_v1") {
           return json({
             room_id: ROOM_ID,
