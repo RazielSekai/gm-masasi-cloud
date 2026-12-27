@@ -2673,10 +2673,14 @@ test("missing Gemini narrative is recovered from the same verified turn before V
 
 test("a failed check in the active scene activates fail-forward guidance", () => {
   const bundle = {
-    scene: "Sisin içindeki tekinsiz boşluk - Dahaka'nın yansıması ile yüzleşme sonrası inceleme",
-    decisions: [
-      { id: "roll-a", receipt_id: "a0000000-0000-4000-8000-000000000001", kind: "s02_roll_resolution", current_stage: "Sisin içindeki tekinsiz boşluk - İlk temas", success: false, turn_no: 19 },
-    ],
+    active_state: {
+      scene: "Sisin içindeki tekinsiz boşluk - Dahaka'nın yansıması ile yüzleşme sonrası inceleme",
+    },
+    collections: {
+      decisions: [
+        { id: "roll-a", receipt_id: "a0000000-0000-4000-8000-000000000001", kind: "s02_roll_resolution", current_stage: "Sisin içindeki tekinsiz boşluk - İlk temas", success: false, turn_no: 19 },
+      ],
+    },
   };
   const result = buildSceneFailureProgressionDirective(bundle, [{
     receipt_id: "a0000000-0000-4000-8000-000000000002",
