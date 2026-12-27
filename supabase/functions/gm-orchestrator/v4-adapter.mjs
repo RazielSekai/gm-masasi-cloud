@@ -1204,7 +1204,7 @@ export const V4_SUBMIT_TOOL = {
             ability: { type: "string", enum: ["str", "dex", "con", "int", "wis", "cha"] },
             skill: { type: "string", enum: ["acrobatics", "animal_handling", "arcana", "athletics", "deception", "history", "insight", "intimidation", "investigation", "medicine", "nature", "perception", "performance", "persuasion", "religion", "sleight_of_hand", "stealth", "survival"] },
             skill_ability_override_reason: { type: "string", maxLength: 160 },
-            dc: { type: "integer", minimum: 1, maximum: 30 },
+            dc: { type: "integer", minimum: 1, maximum: 30, description: "ZORUNLU for ability_check and saving_throw: provide a JSON integer number from 1 to 30 (not a string). Omit for no_roll, weapon_attack and initiative." },
             check_mode: { type: "string", enum: ["individual", "group"] },
             check_group_id: { type: "string", maxLength: 80 },
             target_actor_id: { type: "string", maxLength: 100 },
