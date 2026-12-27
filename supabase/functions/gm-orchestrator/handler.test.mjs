@@ -1877,7 +1877,7 @@ test("uncertain search and NPC influence attempts cannot be persisted as no-roll
     rationale: "Nero'nun önündeki paslı, çok katmanlı kilit düzeneği her denemede takılıyor; yanlış hamlede alarm çalar ve nöbetçiler gelir.",
   }];
   assert.equal(validateDndActionResolutionContract(
-    naturalDc15, "Nero mekanizmayı çözer.\\n" + simpleObservationMarker, roster,
+    naturalDc15, "Nero mekanizmayı çözer.\n" + simpleObservationMarker, roster,
   ), null, "natural Turkish phrasing with a concrete obstacle and real cost should pass without template labels");
 
   const rainAndLostTrailDc15 = [{
@@ -1886,7 +1886,7 @@ test("uncertain search and NPC influence attempts cannot be persisted as no-roll
     rationale: "Yağmur çamurdaki ayak izlerini siliyor; gecikirse Nero'nun takip ettiği iz tamamen kaybolacak.",
   }];
   assert.equal(validateDndActionResolutionContract(
-    rainAndLostTrailDc15, "Nero izleri takip eder.\\n" + simpleObservationMarker, roster,
+    rainAndLostTrailDc15, "Nero izleri takip eder.\n" + simpleObservationMarker, roster,
   ), null, "inflected Turkish time and lost-trail consequences should count as meaningful cost");
 
   const noObstacleDc15 = [{
@@ -1894,7 +1894,7 @@ test("uncertain search and NPC influence attempts cannot be persisted as no-roll
     rationale: "Başaramazsa birkaç dakika kaybeder ve izleri kaçırabilir.",
   }];
   assert.equal(validateDndActionResolutionContract(
-    noObstacleDc15, "Nero araştırır.\\n" + simpleObservationMarker, roster,
+    noObstacleDc15, "Nero araştırır.\n" + simpleObservationMarker, roster,
   ).code, "dnd_action_resolution_dc15_evidence_required", "a cost without a concrete obstacle is insufficient");
 
   const noCostDc15 = [{
@@ -1902,7 +1902,7 @@ test("uncertain search and NPC influence attempts cannot be persisted as no-roll
     rationale: "Nero'nun önündeki çok katmanlı, paslı kilit düzeneği oldukça karmaşıktır.",
   }];
   assert.equal(validateDndActionResolutionContract(
-    noCostDc15, "Nero mekanizmayı inceler.\\n" + simpleObservationMarker, roster,
+    noCostDc15, "Nero mekanizmayı inceler.\n" + simpleObservationMarker, roster,
   ).code, "dnd_action_resolution_dc15_evidence_required", "an obstacle without meaningful failure cost is insufficient");
 
   const dc10Marker = "[[ZAR_ISTEGI:" + userId + ":int:10:kontrol:investigation]]";
@@ -1914,7 +1914,7 @@ test("uncertain search and NPC influence attempts cannot be persisted as no-roll
     rationale: "İpucu belirsiz ancak belirgin bir engel veya ağır bir başarısızlık bedeli yok.",
   }];
   assert.equal(validateDndActionResolutionContract(
-    reasonableDc10, "Nero işareti araştırır.\\n" + dc10Marker, roster,
+    reasonableDc10, "Nero işareti araştırır.\n" + dc10Marker, roster,
   ), null, "DC 10 must not require the special DC 15 evidence gate");
 
   const routineLook = validateDndActionResolutionContract(
@@ -1977,7 +1977,7 @@ test("server replaces a mismatched roll marker and synchronizes the scene bridge
     resolved_hooks: [],
   };
   const normalized = canonicalizeActionResolutionMarkers(
-    "Nero kumaşın dikiş işaretini dikkatle inceler.\\n\\n" + wrongMarker + "\\n\\n" + hook,
+    "Nero kumaşın dikiş işaretini dikkatle inceler.\n\n" + wrongMarker + "\n\n" + hook,
     resolution,
     bridge,
   );
@@ -2201,7 +2201,7 @@ test("Gemini narrative-only completion gets one forced V4 submit retry before th
     dnd_record_narrative_audit_event_v1: "50000000-0000-4000-8000-000000000011",
   };
   const hook = "Hancı tezgâhın ardından Nero'ya kısa bir bakış atar; Nero isterse konuşmayı başlatabilir.";
-  const narrative = "Külkapanı Hanı'nda akşamın sakin uğultusu sürer. Ocaktaki közler çıtırdarken birkaç masadan alçak sesli konuşmalar yükselir. Nero sessizce oturur; hanın müşterileri kendi sohbetlerine dalmış, hancı da tezgâhın arkasında günlük işlerini sürdürmektedir. Ortamda olağan dışı bir hareket yaşanmaz.\\n\\n" + hook;
+  const narrative = "Külkapanı Hanı'nda akşamın sakin uğultusu sürer. Ocaktaki közler çıtırdarken birkaç masadan alçak sesli konuşmalar yükselir. Nero sessizce oturur; hanın müşterileri kendi sohbetlerine dalmış, hancı da tezgâhın arkasında günlük işlerini sürdürmektedir. Ortamda olağan dışı bir hareket yaşanmaz.\n\n" + hook;
   const submission = withSceneBridge({
     narrative,
     action_resolution: noRollResolution("Nero handa sessizce oturur ve çevreyi gözlemler."),
@@ -2431,7 +2431,7 @@ test("a pending S-02 check receipt suppresses a duplicate marker and becomes the
     },
   }];
   const submission = {
-    narrative: "Sis yeniden çöker. " + marker + "\\n\\nRaziel yoluna devam eder.",
+    narrative: "Sis yeniden çöker. " + marker + "\n\nRaziel yoluna devam eder.",
     memory_patch: { set: {}, upsert: {}, remove: {} },
     action_resolution: [{
       player_id: userId,
