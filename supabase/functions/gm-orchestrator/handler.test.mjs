@@ -1969,7 +1969,7 @@ test("uncertain search and NPC influence attempts cannot be persisted as no-roll
   assert.equal(
     validateDndActionResolutionContract(
       correctIntimidation,
-      "Raziel sesini yükseltir ve Dahaka'ya gözdağı verir.\\n" + intimidationMarker,
+      "Raziel sesini yükseltir ve Dahaka'ya gözdağı verir.\n" + intimidationMarker,
       roster,
       intimidationMessage,
     ),
