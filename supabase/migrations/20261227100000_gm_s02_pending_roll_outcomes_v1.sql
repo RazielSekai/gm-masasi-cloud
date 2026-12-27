@@ -74,6 +74,20 @@ BEGIN
       WHERE rr.room_id=v_room_id
         AND rr.request_kind='check'
         AND r.consumed_at IS NOT NULL
+        -- Only the latest consumed check turn per player can be pending. Older
+        -- receipts belong to completed narrative turns and must not replay.
+        AND r.turn_no = (
+          SELECT max(r_latest.turn_no)
+            FROM gm_s02.roll_requests rr_latest
+            JOIN gm_s02.receipts r_latest
+              ON r_latest.permit_id=rr_latest.permit_id
+             AND r_latest.room_id=rr_latest.room_id
+             AND r_latest.member_id=rr_latest.member_id
+           WHERE rr_latest.room_id=rr.room_id
+             AND rr_latest.member_id=rr.member_id
+             AND rr_latest.request_kind='check'
+             AND r_latest.consumed_at IS NOT NULL
+        )
         AND jsonb_typeof(x.result)='object'
         AND coalesce(x.result->>'ability','') IN ('str','dex','con','int','wis','cha')
         AND coalesce(x.result->>'dc','') ~ '^[0-9]+$'
