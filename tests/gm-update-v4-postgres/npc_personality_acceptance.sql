@@ -4,6 +4,7 @@
 \ir ../../supabase/migrations/20261226120000_gm_v4_receipt_safe_readback_v1.sql
 \ir ../../supabase/migrations/20261228100000_ne_v2_npc_private_agenda_seed_v1.sql
 \ir ../../supabase/migrations/20261228193000_gm_narrative_recent_resolved_hooks_v1.sql
+\ir ../../supabase/migrations/20261228194000_gm_narrative_scene_roster_read_v1.sql
 DO $accept$
 DECLARE
   v_room_id uuid := '10000000-0000-4000-8000-000000000001';
@@ -442,8 +443,8 @@ BEGIN
   -- Memory presence is intentionally false here: the explicit Orchestrator
   -- selection, not a stale in_scene flag, defines the active narrative roster.
   IF v_personality_read #>> '{npc_context,0,current_state,in_scene}' IS DISTINCT FROM 'false'
-     OR NOT (v_personality_read #> '{session,stored_active_scene_npc_ids}'
-       @> '["npc:deneme-tuccari"]'::jsonb)
+     OR v_personality_read #> '{session,stored_active_scene_npc_ids}'
+       IS DISTINCT FROM '["npc:deneme-tuccari"]'::jsonb
      OR v_personality_read #>> '{context_limits,active_scene_npc_count}' IS DISTINCT FROM '1' THEN
     RAISE EXCEPTION 'V4_NPC_SCENE_SELECTION_READBACK_FAILED: %',v_personality_read;
   END IF;
