@@ -65,6 +65,8 @@ BEGIN
     'Kıyıdaki izleri araştır.' || E'\n' ||
     '[[ZAR_ISTEGI:' || v_player_two::text || ':dex:15:kontrol:stealth]]' || E'\n' ||
     '[[ZAR_ISTEGI:' || v_player_two::text || ':str:15:kontrol:athletics]]' || E'\n' ||
+    '[[ZAR_ISTEGI:' || v_player_two::text || ':dex:15:kurtarma]]' || E'\n' ||
+    '[[ZAR_ISTEGI:' || v_player_two::text || ':str:15:kurtarma]]' || E'\n' ||
     '[[ZAR_ISTEGI:' || v_player_two::text || ':con:15:kurtarma]]' || E'\n' ||
     '[[ZAR_ISTEGI:' || v_player_two::text || ':wis:15:kontrol:perception]]',
     'party'
@@ -90,7 +92,23 @@ BEGIN
   END IF;
 
   v_roll := public.s02_roll_gm_request(
-    'GME2E01','fixture-invite-key-not-a-secret','con','check',2
+    'GME2E01','fixture-invite-key-not-a-secret','dex','check',2
+  );
+  IF v_roll->'result'->>'armor_rule_disadvantage'<>'true'
+     OR jsonb_array_length(v_roll->'result'->'dice')<>2 THEN
+    RAISE EXCEPTION 'S02_UNTRAINED_ARMOR_DEX_SAVING_THROW_NOT_DISADVANTAGED: %',v_roll;
+  END IF;
+
+  v_roll := public.s02_roll_gm_request(
+    'GME2E01','fixture-invite-key-not-a-secret','str','check',3
+  );
+  IF v_roll->'result'->>'armor_rule_disadvantage'<>'true'
+     OR jsonb_array_length(v_roll->'result'->'dice')<>2 THEN
+    RAISE EXCEPTION 'S02_UNTRAINED_ARMOR_STR_SAVING_THROW_NOT_DISADVANTAGED: %',v_roll;
+  END IF;
+
+  v_roll := public.s02_roll_gm_request(
+    'GME2E01','fixture-invite-key-not-a-secret','con','check',4
   );
   IF v_roll->'result'->>'armor_rule_disadvantage'<>'false'
      OR jsonb_array_length(v_roll->'result'->'dice')<>1 THEN
