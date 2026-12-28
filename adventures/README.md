@@ -1,6 +1,6 @@
 # GM Masası Macera Paketi — Sözleşme V1
 
-Bu klasör, sürümlü macera paketlerinin içerik sınırıdır. İlk artırım statik paket doğrulaması ve gözcü önerisi doğrulamasını içerir.
+Bu klasör, sürümlü macera paketleri için bağımsız ve saf doğrulama sözleşmesidir. Paket, kanıt gözcüsü, kanıt resolver'ı, tamamlanma politikası ve kanonik oda durumu doğrulaması birbirinden ayrı katmanlardır. Hiçbiri kendi başına canlı oyun akışını değiştirmez.
 
 ## Paket sözleşmesi
 
@@ -10,6 +10,7 @@ Bu klasör, sürümlü macera paketlerinin içerik sınırıdır. İlk artırım
 - NPC, ipucu ve sır referansları ayrı kimlik önekleri kullanır.
 - Geçiş hedefleri aynı paket içindeki düğümlere bağlanır.
 - Bilinmeyen alanlar, yinelenen kimlikler, hatalı referanslar, kopuk geçişler ve aşırı büyük paketler reddedilir.
+- Geçişte isteğe bağlı `completion_policy` bulunabilir. Eski `completion_conditions` metinleri açıklayıcı kalır; çalıştırılabilir kural sayılmaz.
 
 ## Olay ve kanıt sözleşmesi
 
@@ -20,64 +21,73 @@ Desteklenen kanıt referansları mevcut kaynaklarla sınırlıdır:
 | Kaynak | Referans kimliği | Tek başına neyi gösterir? |
 | --- | --- | --- |
 | Oyuncu mesajı | `dnd_messages.id` (BIGINT metni) | Eylem/mesaj denendi veya yazıldı |
-| GM_UPDATE_V4 makbuzu | `request_id` UUID | GM turunun kanonik kayda ulaştığı |
-| Memory shadow olayı | `run_id + operation_id` | Hafıza farkı ve sunucunun kaydettiği kanıt sınıfı |
-| S-02 yetenek kontrolü makbuzu | `receipt_id` UUID | Salt-okunur bekleyen kontrol sonucunun sunucu tarafından üretildiği |
+| GM_UPDATE_V4 makbuzu | `request_id` UUID | GM turu/anlatı kaydının makbuz durumu |
+| Memory Shadow olayı | `run_id + operation_id` | Uygulanmış hafıza farkı ve sunucunun kaydettiği kanıt sınıfı |
+| S-02 yetenek kontrolü makbuzu | `receipt_id` UUID | Sunucu tarafından üretilen yetenek kontrolü sonucu |
 
-Bu sürüm yalnızca GM'nin mevcut salt-okunur bekleyen yetenek kontrolü projeksiyonunu kanıt kaynağı olarak tanır. S-02 silah saldırısı makbuzu ve inisiyatif sonucu için Gözcüye uygun, oda kapsamlı okuma projeksiyonu henüz yoktur; bu sonuçlar V1'de olay kanıtı olarak kabul edilmez. Model `proof_status`, sonuç toplamı, isabet/hasar uygulaması, kaynak snapshot'ı, oda kimliği, tur numarası veya V4 request kimliği seçemez. Oda/tur/request bağlamı sunucunun güvenilir girdisinden gelir.
+Bu sürüm yalnızca mevcut salt-okunur S-02 yetenek kontrolü projeksiyonunu kanıt kaynağı olarak tanır. S-02 silah saldırısı ve inisiyatif sonuçları bu Gözcü sözleşmesinde kabul edilmez. Model `proof_status`, sonuç toplamı, kaynak snapshot'ı, oda kimliği, tur numarası veya V4 request kimliği seçemez. Oda ve tur bağlamı sunucunun güvenilir girdisinden gelir.
 
-**Bir referansın yazım biçiminin geçerli olması, kaynağın gerçekten var olduğunu veya bu olayı kanıtladığını göstermez.** Resolver kaynakları aynı oda ve tur için sunucu tarafında okunmuş projeksiyonlardan alır; beklenen oda kimliği bu kaynak paketinin içinden değil, bağımsız ve güvenilir çağıran bağlamından verilir. Memory shadow olayı için `run status=applied` ve `proof_status=source_confirmed` gerekli ilk eşiklerdir; ancak tek başlarına yeterli değildir. Resolver ayrıca `event_kind`, `collection`, `change_type`, `claim` ve `evidence_snapshot` alanlarının önerilen olay türünü gerçekten destekleyip desteklemediğini denetlemelidir. Örneğin oyuncu mesajının kaydı eylemin denendiğini gösterebilir, fakat keşfin veya görevin başarıyla tamamlandığını tek başına kanıtlamaz. `gm_authored`, `historical_reference`, `unverified`, `missing`, `orphan` veya `stale` tek başına macera ilerlemesi kanıtı sayılmamalıdır. GM_UPDATE_V4 makbuzu yalnızca turun kaydedildiğini gösterir; anlatıdaki dünya iddiasının nesnel doğruluğunu değil. Oyuncu mesajı yalnızca girişimi gösterir; başarıyı değil.
+**Bir referansın yazım biçiminin geçerli olması, kaynağın gerçekten var olduğunu veya bu olayı kanıtladığını göstermez.** Resolver kaynakları aynı oda ve tur için sunucu tarafında okunmuş projeksiyonlardan alır; beklenen oda kimliği bu kaynak paketinin içinden değil, bağımsız ve güvenilir çağıran bağlamından verilir. Memory Shadow olayı için run'ın `applied` ve olayın `source_confirmed` olması ilk eşiklerdir; claim, event kind, collection, change type, subject ve evidence snapshot da eşleşmelidir. Oyuncu mesajı yalnızca girişimi gösterir. GM_UPDATE_V4 makbuzu tek başına anlatıdaki dünya iddiasını doğrulamaz.
 
 ## Kanıt Resolver V1
 
-`supabase/functions/_shared/adventure-evidence-resolver.v1.ts` öneriyi ve paket sözleşmesini yeniden doğrular; ardından kaynak referanslarını aynı oda ve tur için sunulmuş kayıtlarla eşleştirir. Kaynak paketi en fazla 200 kayıt içerebilir ve bilinmeyen alan, yinelenen kaynak kimliği veya oda uyuşmazlığında bütün çözümleme durur. Oda kimliği, Resolver çağrısına kaynak paketinden bağımsız olarak verilmelidir.
+`supabase/functions/_shared/adventure-evidence-resolver.v1.ts` öneriyi ve paketi yeniden doğrular; sonra referansları aynı oda ve tur için sunulmuş kaynak kayıtlarıyla eşleştirir. Kaynak paketi en fazla 200 kayıt içerebilir. Bilinmeyen alan, yinelenen kaynak kimliği veya oda uyuşmazlığı bütün çözümlemeyi durdurur. Oda UUID'si Resolver'a bağımsız ve güvenilir çağıran bağlamından verilmelidir.
 
-Resolver kaynak seviyelerini birbirine karıştırmaz: oyuncu mesajı `attempt_only`, S-02 kontrol makbuzu `mechanical_result`, V4 makbuzu `durable_turn_commit`, doğrulanmış Memory Shadow kaydı ise `source_confirmed_provenance` üretir. Hiçbir seviye kendi başına dünya gerçeğini doğrulamaz. Resolver'ın ürettiği her olayda `truth_confirmed=false` ve `advancement_eligible=false` sabittir. Memory Shadow için run'ın `applied`, olayın `source_confirmed` olması yanında iddia, event kind, collection, change type, subject ve snapshot da eşleşmelidir. NPC kayıtları mevcut V4 adaptörünün kullandığı `npc_record` olay türüyle doğrulanır.
+Kaynak seviyeleri:
+- Oyuncu mesajı: `attempt_only`
+- S-02 kontrol makbuzu: `mechanical_result`
+- V4 makbuzu: `durable_turn_commit`
+- Doğrulanmış Memory Shadow kaydı: `source_confirmed_provenance`
 
-V1, S-02 silah saldırısı ve inisiyatif makbuzları için okuma projeksiyonu kullanmaz. `node_reached` olayı da mevcut hafıza adaptöründe düğüm kimlikli kanonik bir olay olarak üretilmediği için Resolver tarafından doğrulanmaz.
-
-Geçiş adayları yalnızca sunucu tarafından verilen aktif düğümün paket içindeki geçişlerine bağlanabilir ve aynı önerideki olay operation_id'lerine referans vermelidir. Bütün kanıtlar çözümlense bile geçiş, türlenmiş bir tamamlanma politikası tanımlanana kadar `blocked` kalır. Bu doğrulama **geçişi kabul etmez ve aktif düğümü ilerletmez**.
-
+Bu kaynak seviyeleri birbirinin yerine geçmez. Her çözümlenmiş olayda `truth_confirmed=false` ve `advancement_eligible=false` sabittir. V1, S-02 silah saldırısı ve inisiyatif makbuzlarını kabul etmez. `node_reached` de mevcut hafıza adaptöründe düğüm kimlikli kanonik olay olarak üretilmediğinden doğrulanmaz.
 
 ## Türlenmiş Tamamlanma Politikası V1
 
-Geçişte isteğe bağlı `completion_policy` tanımlanabilir. Bu alan, eski `completion_conditions` metinlerinin yerine geçmez; onlar açıklayıcı metin olarak kalır. Politika sürüm 1'de koşullar örtük olarak **ALL / hepsi** mantığıyla değerlendirilir:
+Geçişin `completion_policy` alanı, serbest metin ifadeleri değil sınırlı ve bildirime dayalı kurallar içerir. Politika sürüm 1'de koşullar örtük olarak **ALL / hepsi** mantığıyla değerlendirilir ve 1–12 koşul taşıyabilir.
 
-```json
-{
-  "completion_policy": {
-    "policy_version": 1,
-    "requirements": [
-      {
-        "requirement_id": "requirement:kervan-izi",
-        "event_type": "clue_discovered",
-        "source_kind": "memory_shadow_event",
-        "subject_ref": "clue:kervan-izi",
-        "memory_change_type": "added"
-      }
-    ]
-  }
-}
-```
+### Olay/kanıt tabanlı koşullar
 
-Desteklenen koşul türleri:
+- `clue_discovered`, `npc_fact_learned`, `quest_changed`, `decision_recorded`, `open_thread_changed`: Tam eşleşen özne ve desteklenen Memory Shadow `change_type` gerekir.
+- `roll_resolved`: S-02 makbuzundaki yetenek ve `success/failure` sonucu eşleşmelidir.
 
-- `clue_discovered`, `npc_fact_learned`, `quest_changed`, `decision_recorded`, `open_thread_changed`: Tam eşleşen türlenmiş özne ve desteklenen `Memory Shadow change_type` gerekir. Kaynak, Resolver'dan geçmiş `source_confirmed_provenance` olmalıdır.
-- `roll_resolved`: S-02 makbuzundaki yetenek ve `success/failure` sonucu koşulla eşleşmelidir; kaynak `mechanical_result` olmalıdır.
+Her olay tabanlı koşul ayrı bir çözülmüş olay kaydı kullanır. Oyuncu mesajı, GM anlatısı veya V4 makbuzu tek başına tamamlanma şartı değildir.
 
-Bir politikada 1–12 koşul bulunabilir. Koşulların her biri ayrı bir çözülmüş olay kaydıyla karşılanmalıdır; tek olay kaydı iki koşul için yeniden kullanılamaz. Oyuncu mesajı, anlatı kaydı, GM_UPDATE_V4 makbuzu ve desteklenmeyen olay türleri tamamlanma koşulu değildir.
+### Kanonik oda durumu tabanlı koşullar
 
-Politika değerlendirmesi yalnızca kanıtların tanımlı koşullarla eşleşip eşleşmediğini raporlar. Bütün koşullar eşleştiğinde bile sonuç `status=blocked`, `reason=truth_authority_missing` olur. `truth_confirmed=false` ve `advancement_eligible=false` değişmez. Oda kapsamlı, yetkili macera/dünya durumu projeksiyonu eklenmeden geçiş kabulü veya düğüm ilerletme yapılmaz.
+`supabase/functions/_shared/adventure-state.v1.ts`, mevcut `dnd_get_gm_memory_v1` salt-okunur RPC'sinin döndürdüğü oda kapsamlı şekli doğrular. Kaynağın sözleşme alanları `room_id`, `turn_no`, `memory_revision` ve `gm_memory` şeklindedir. Bu RPC ana daldaki mevcut migration'da tanımlıdır; bu araştırma dalı yeni RPC veya migration eklemez ve canlı RPC'yi çağırmaz.
+
+Kanonik durum kaynağının kuralları:
+- `expectedRoomId` bağımsız, doğrulanmış sunucu bağlamından verilir; snapshot içindeki `room_id` ile eşleşmelidir.
+- RPC `memory_revision` değeri, `gm_memory.revision` ile aynı olmalıdır.
+- `quests`, `clues`, `decisions`, `open_threads` koleksiyonları mevcutsa dizi ve kararlı kimlikler içermelidir.
+- Eksik koleksiyon `null/unknown` olarak kalır; boş diziyle karıştırılmaz.
+- Yinelenen veya paket kimliğine dönüştürülemeyen kayıt kimlikleri reddedilir.
+
+Durum tabanlı politika türleri:
+- `quest_status_is`: `quest_ref` ve V4'te tanımlı görev durumlarından biri: `offered`, `accepted`, `in_progress`, `ready_to_turn_in`, `completed`, `failed`.
+- `clue_present`: İpucunun kanonik `gm_memory.clues` koleksiyonunda var olması.
+- `decision_present`: Kararın kanonik `gm_memory.decisions` koleksiyonunda var olması.
+- `open_thread_present`: Açık konunun kanonik `gm_memory.open_threads` koleksiyonunda var olması.
+
+İpucu, karar ve açık konu için bu sürüm yalnızca kayıt varlığını tanır; serbest metin içeriği veya enum olmayan durum alanlarından anlam çıkarmaya çalışmaz. NPC fact tamamlanması da V1'in kanonik durum koşulu değildir; NPC kayıtlarında hangi alanın yetkili olacağı ayrıca tanımlanmalıdır.
+
+Kanonik durum, oda hafızasına kaydedilmiş mevcut oyun durumudur; tarihsel olay iddiası veya oyuncu mesajıyla aynı şey değildir. Ancak durum koşullarının eşleşmesi dahi tek başına geçiş işlemini yetkilendirmez.
+
+## Geçiş kararı ve güvenlik sınırı
+
+Her geçiş adayı aktif düğümün tanımlı geçişi ve aynı turda çözümlenmiş operation_id referanslarıyla eşleşmelidir. Politika koşulları değerlendirilir ve eksiklerin nedenleri raporlanır.
+
+Tüm koşullar karşılansa bile sonuç `status=blocked`, `reason=transition_commit_authority_missing` olur. Kanonik durum projeksiyonu bir sonraki düğümü yazmaz; aktif düğümü değiştirmez. Geçiş kabulü için ayrıca oda kapsamlı, sürüm kontrollü ve atomik bir macera ilerleme yazma protokolü gerekir. Bu protokol V1 kapsamına dahil değildir.
 
 ## Bilinçli olarak kapsam dışı
 
-- Aktif oda/kampanya ilerleme durumu ve olay defteri yoktur.
-- Kanıt gücü değerlendirmesi, geçiş kabulü veya dal ilerletme yoktur.
-- Gemini / Macera Gözcüsü çağrısı yoktur.
-- GM Orchestrator veya GM Context bağlantısı yoktur.
-- Supabase tablo, RPC veya migration yoktur.
-- Mevcut oyun mekanikleri, hafıza, NPC, görev, envanter, savaş veya sahne motorlarında değişiklik yoktur.
-- Canlı veritabanına erişim veya deployment yoktur.
+- Aktif macera düğümünü tutan yetkili oda durumu ve olay defteri.
+- Geçiş kabulü, durum yazımı veya dal ilerletme.
+- Gemini / Macera Gözcüsü çağrısı.
+- GM Orchestrator veya GM Context bağlantısı.
+- Yeni Supabase tablo, RPC veya migration.
+- Mevcut oyun mekanikleri, hafıza, NPC, görev, envanter, savaş veya sahne motorlarında değişiklik.
+- Canlı veritabanına erişim veya deployment.
 
 `entry_conditions` ve `completion_conditions` paket sözleşmesinde yalnızca açıklayıcı metin dizileridir; çalıştırılabilir koşul değildir.
 
@@ -86,9 +96,10 @@ Politika değerlendirmesi yalnızca kanıtların tanımlı koşullarla eşleşip
 ```sh
 node --experimental-strip-types --test \
   supabase/functions/_shared/adventure-package.v1.test.mjs \
+  supabase/functions/_shared/adventure-state.v1.test.mjs \
   supabase/functions/_shared/adventure-completion-policy.v1.test.mjs \
   supabase/functions/_shared/adventure-evidence.v1.test.mjs \
   supabase/functions/_shared/adventure-evidence-resolver.v1.test.mjs
 ```
 
-Paket ve Gözcü doğrulayıcıları giriş nesnelerini değiştirmez. Resolver da saf ve salt-okunurdur; başarısız olayları ayrı listeler, bütün öneri çözümlenmediyse `ok=false` döndürür. Hiçbir dosya canlı akış tarafından çağrılmaz.
+Tüm modüller saf doğrulama/değerlendirme kodudur. Hiçbir dosya canlı akış tarafından çağrılmaz.
