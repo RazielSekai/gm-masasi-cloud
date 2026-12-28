@@ -29,7 +29,7 @@ Motorun hedefi modele daha uzun biyografi veya her tur daha fazla bağlam gönde
 
 ## Oluşturma kuralı
 
-Profil yalnızca adı ve kararlı npc_id kimliği bulunan, hikâye açısından anlamlı NPC'ler için oluşturulur: açıkça önemli/tekrar eden kişiler, düşmanlar/canavarlar veya sahnede bulunup doğrulanmış rol, fact ya da sözü olan kişiler. İsimsiz kalabalık ve tek kullanımlık dekoratif kişiler profil üretimine girmez.
+Profil, adı ve kararlı npc_id kimliği bulunan sahne NPC'leri için ilk karşılaşma/kayıt sırasında otomatik oluşturulur; kullanıcı veya macera yazarı önceden kişilik, motivasyon, hedef, korku, zaaf, rol, fact ya da replik girmek zorunda değildir. İsimsiz kalabalık ve açıkça genel etiket taşıyan tek kullanımlık dekoratif kişiler profil üretimine girmez. Atlas/Külliyat bağlamında bulunup henüz GM hafızasında NPC kaydı olmayan aktif sahne karakteri, V4 yazımı sırasında yalnızca güvenli kimlik/görünüş/fact alanlarıyla GM hafızasına alınabilir ve aynı işlemde profili üretilebilir.
 
 İlk profil status provisional olur. established ancak zaman içinde birden fazla tutarlı kanıt biriktiğinde kullanılabilir. Var olan profil tekrar oluşturulmaz; günlük ruh hâli değişikliği şahsiyet değişikliği sayılmaz. Profil değişikliği ayrı, kanıtlı revizyon gerektirir.
 
@@ -53,13 +53,13 @@ supabase/functions/_shared/NPC_PERSONALITY_PROFILE_V1.schema.json normatif JSON 
 - S-02'nin kullandığı dnd_get_narrative_context_v1 GM-özel RPC'si, NPC'nin kayıtlı GM hafızasını profile.memory_profile ve güncel facts/status alanlarını döndürür. Bu değişiklik için supabase/migrations/20261224010000_npc_personality_context_v1.sql eklendi.
 - S-02'nin normal, sıkıştırılmış ve ultra-sıkıştırılmış anlatı paketleri yapılandırılmış şahsiyet profilini korur. Anlatı yönetmeni kalıcı profili davranışa uygulamayı, gözlem/çıkarım/bilinmeyen ayrımını ve karakteri oyuncu memnuniyeti için yumuşatmama ilkesini açıkça tarif eder.
 - Aynı prompt bütçelerinin üçünde de NPC DAVRANIŞ MOTORU V1 bulunur: NPC'nin bilgisi, güdüsü, oyuncu hamlesine yorumu, gözlenebilir tepki seçimi ve sınırı anlatıdan önce tutarlı biçimde değerlendirilir; iç değerlendirme oyuncuya açıklanmaz.
-- Ayrı Gateway/Orchestrator kodunda profil, GM-özel kaynaktan doğrulanıp davranış planlayıcısına verilir; oyuncuya dönük narrator girdisine ham profil veya gizli gündem aktarılmaz.
+- Orchestrator'ın önceki tasarımında profil ve gizli gündem yalnızca dar davranış planlayıcısına veriliyor, ana anlatıcıya aktarılmıyordu. PR #68 bu kopukluğu giderir: doğrulanmış profil, özel gündem, NPC'nin kendi facts kayıtları, known/unaware fact referansları ve ilişkiler ayrı GM-özel rol yapma bağlamı olarak anlatıcıya iletilir. Anlatıcı bunları simülasyonda kullanır; oyuncuya ham veriyi otomatik açıklamaz.
 - V4 PostgreSQL kabul testi artık V4 hafızasına profil yazıp S-02'nin GM-özel RPC'sinden aynı profili ve NPC facts kaydını geri okur.
 
 ## Henüz tamamlanmayanlar / dağıtım sınırı
 
 - V4 veritabanı yazma sınırında NPC şahsiyet profili doğrulaması ve değişmezlik koruması artık `supabase/migrations/20261224011000_npc_personality_write_guard_v1.sql` ile bulunuyor. Trigger yeni/yenilenen profillerde şema, kimlik, enum, uzunluk ve toplam boyutu doğrular; profilli NPC kaydının silinmesini veya profilin kaldırılmasını engeller; revizyonu tam bir artırma, iki yeni gözlem ve kalıcı özellikte anlamlı değişim koşullarına bağlar.
-- S-02 ekranı backend gm-orchestrator Edge Function'ını otomatik çağırmıyor. Mevcut oyun düzeninde profil, GM'nin kopyalayıp anlatıcıya gönderdiği S-02 bağlam paketine giriyor. Ayrı GM-özel davranış planlayıcısı/Orchestrator hâlâ taslak, yalnızca izole testlerle doğrulanmış bir backend parçası.
+- S-02 manuel anlatı akışı, mevcut NPC Personality V1 profilini kullanmaya devam eder. Orchestrator entegrasyonundaki özel bilgi aktarımı ve sahnedeki Atlas NPC'sini ilk kez GM hafızasına alma değişiklikleri PR #68 kapsamındadır; merge ve canlı Edge Function dağıtımı yapılmadan üretimde etkin sayılmaz.
 - PostgreSQL 17 kabul testi, V4 hafızasına profil yazma ve legacy GM-özel RPC üzerinden geri okumayı; veritabanı seviyesinde izinsiz değişiklik/silme reddini ve kanıtlı revizyon kabulünü doğruluyor. S-02 izole SQL testinin PostgreSQL işi de geçti; izole Supabase Auth/tarayıcı işi son kontrolde servis başlangıcında çalışıyordu. Gerçek Gemini sağlayıcı çağrısı henüz yapılmadı.
 - Arşivlenmiş gerçek oyun durumlarıyla aynı girdide kör A/B karakter tutarlılığı ve anlatı kalitesi testi henüz yapılmadı.
 
