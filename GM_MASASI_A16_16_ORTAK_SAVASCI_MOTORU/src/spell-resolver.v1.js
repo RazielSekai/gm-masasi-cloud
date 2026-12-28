@@ -240,6 +240,20 @@
     return !!(source && source.kind === 'attack' && isSpellCastEffect(source));
   }
 
+  function isSupportedAttackResolvedDamageChildEffect(effect, effects) {
+    var trigger = effect && effect.trigger;
+    var target = effect && effect.target;
+    var damage = effect && effect.damage;
+    return effect && effect.kind === 'damage' &&
+      isSupportedAttackResolvedChildEffect(effect, effects) &&
+      trigger.activation === 'automatic' && trigger.actor_role === 'attacker' &&
+      trigger.conditions.attack_outcome === 'hit' && trigger.consume_on_trigger === true &&
+      obj(target) && target.entity_type === 'creature' && target.role === 'original_target' &&
+      target.count === null && target.range === null && target.area === null &&
+      obj(damage) && typeof damage.dice === 'string' && typeof damage.type === 'string' &&
+      !obj(effect.save) && (!obj(effect.details) || Object.keys(effect.details).length === 0);
+  }
+
   function isSharedDamageEffect(effect) {
     if (!obj(effect) || effect.kind !== 'damage' || !obj(effect.target) ||
         !obj(effect.trigger) || effect.trigger.event_type !== 'spell_cast' ||
@@ -411,11 +425,17 @@
         ? plan.attack_instances.find(function (instance) { return instance.attack_instance_id === candidate.attack_instance_id; })
         : null;
       if (receiptScope === 'attack_instance') {
-        if (!attackInstance || attackInstance.effect_id !== candidate.effect_id ||
-            attackInstance.target_id !== candidate.target_id || ['attack', 'damage'].indexOf(candidate.kind) < 0 ||
-            receiptEffect.kind !== 'attack') {
+        var primaryAttackEffectReceipt = !!(attackInstance && attackInstance.effect_id === candidate.effect_id &&
+          receiptEffect.kind === 'attack');
+        var followupDamageReceipt = !!(attackInstance && candidate.kind === 'damage' && receiptEffect.kind === 'damage' &&
+          isSupportedAttackResolvedDamageChildEffect(receiptEffect, spell.effects) &&
+          receiptEffect.trigger.armed_by_effect_id === attackInstance.effect_id);
+        var validAttackInstanceReceipt = candidate.kind === 'attack'
+          ? primaryAttackEffectReceipt
+          : candidate.kind === 'damage' && (primaryAttackEffectReceipt || followupDamageReceipt);
+        if (!attackInstance || attackInstance.target_id !== candidate.target_id || !validAttackInstanceReceipt) {
           return out('rejected', 'ROLL_RECEIPT_ATTACK_INSTANCE_INVALID',
-            'Saldırı/hasar makbuzu gerçek saldırı örneği ve onun hedefiyle eşleşmeli.');
+            'Saldırı/hasar makbuzu gerçek saldırı örneğiyle veya ona bağlı doğrudan takip hasarıyla eşleşmeli.');
         }
       } else if (candidate.kind === 'attack' || (receiptEffect.kind === 'attack' && candidate.kind === 'damage')) {
         return out('rejected', 'ROLL_RECEIPT_SCOPE_INVALID',
@@ -614,15 +634,21 @@
     }
 
     var matchedTriggers = [];
-    spell.effects.forEach(function (effect) {
-      if (isSpellCastEffect(effect)) return;
-      var trigger = effect.trigger;
+    for (var triggerIndex = 0; triggerIndex < spell.effects.length; triggerIndex++) {
+      var triggerEffect = spell.effects[triggerIndex];
+      if (isSpellCastEffect(triggerEffect)) continue;
+      var trigger = triggerEffect.trigger;
       var expectedOutcome = trigger.conditions.attack_outcome;
-      attackResults.forEach(function (attackResult) {
-        if (attackResult.effect_id !== trigger.armed_by_effect_id || attackResult.outcome !== expectedOutcome) return;
-        matchedTriggers.push({
-          effect_id: effect.effect_id,
-          effect_kind: effect.kind,
+      var matchingAttacks = attackResults.filter(function (attackResult) {
+        return attackResult.effect_id === trigger.armed_by_effect_id && attackResult.outcome === expectedOutcome;
+      });
+      if (trigger.consume_on_trigger === true) matchingAttacks = matchingAttacks.slice(0, 1);
+
+      for (var matchIndex = 0; matchIndex < matchingAttacks.length; matchIndex++) {
+        var attackResult = matchingAttacks[matchIndex];
+        var matchedTrigger = {
+          effect_id: triggerEffect.effect_id,
+          effect_kind: triggerEffect.kind,
           trigger_event: 'attack_resolved',
           actor_role: trigger.actor_role,
           activation: trigger.activation,
@@ -633,11 +659,49 @@
           source_target_id: attackResult.target_id,
           source_attack_instance_id: attackResult.attack_instance_id,
           source_attack: cloneJson(attackResult),
-          effect_recipe: cloneJson(effect),
+          effect_recipe: cloneJson(triggerEffect),
           execution_status: 'matched_pending_handler'
-        });
-      });
-    });
+        };
+
+        // Only the narrow, single-target, no-save damage contract is executed here.
+        // More complex damage children remain matched for their dedicated handler.
+        if (isSupportedAttackResolvedDamageChildEffect(triggerEffect, spell.effects)) {
+          var followupDice = damageExpression(triggerEffect, spell, plan.slot_level, x.caster_level);
+          var followupCritical = attackResult.critical === true;
+          var expectedFollowupDice = followupCritical && followupDice ? criticalDice(followupDice) : followupDice;
+          if (expectedFollowupDice) {
+            var followupDamage = getReceipt(triggerEffect.effect_id, attackResult.target_id, 'damage',
+              expectedFollowupDice, 'attack_instance', attackResult.attack_instance_id);
+            if (followupDamage.missing) {
+              required.push(followupDamage.need);
+              matchedTrigger.execution_status = 'awaiting_damage_receipt';
+            } else if (followupDamage.invalid) {
+              return out('rejected', 'DAMAGE_RECEIPT_INVALID',
+                'Takip hasarı makbuzundaki zar ifadesi büyü yuvası/karakter seviyesi ve kritik sonucuyla eşleşmiyor.');
+            } else {
+              if (followupDamage.value.critical !== followupCritical) return out('rejected', 'DAMAGE_RECEIPT_INVALID',
+                'Takip hasarı makbuzundaki kritik işareti kaynak saldırı sonucuyla tutarsız.');
+              usedReceiptIds.add(followupDamage.value.receipt_id);
+              drafts.push({ effectId: triggerEffect.effect_id, targetActorId: attackResult.target_id, eventType: 'damage',
+                source: { actorId: operation.caster_id, name: spell.name_tr || spell.id },
+                payload: { amount: followupDamage.value.total, damageType: triggerEffect.damage.type,
+                  magical: true, sourceKind: 'spell' } });
+              targetResults.push({ effect_id: triggerEffect.effect_id, target_id: attackResult.target_id,
+                attack_instance_id: attackResult.attack_instance_id, outcome: 'triggered',
+                damage: followupDamage.value.total, damage_type: triggerEffect.damage.type,
+                saving_throw: null, critical: followupCritical, damage_applied: true,
+                damage_roll_scope: 'attack_instance', damage_receipt_id: followupDamage.value.receipt_id });
+              matchedTrigger.execution_status = 'event_draft_created';
+              matchedTrigger.damage = followupDamage.value.total;
+              matchedTrigger.damage_type = triggerEffect.damage.type;
+              matchedTrigger.critical = followupCritical;
+              matchedTrigger.damage_receipt_id = followupDamage.value.receipt_id;
+            }
+          }
+        }
+        matchedTriggers.push(matchedTrigger);
+      }
+    }
 
     var unused = receipts.filter(function (receipt) { return !usedReceiptIds.has(receipt.receipt_id); });
     if (unused.length) return out('rejected', 'ROLL_RECEIPT_UNEXPECTED',
