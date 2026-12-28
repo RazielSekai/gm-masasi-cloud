@@ -33,7 +33,7 @@ REVOKE ALL ON TABLE gm_s02.lay_on_hands_receipts FROM PUBLIC,anon,authenticated,
 CREATE OR REPLACE FUNCTION gm_s02.scene_grid_distance_internal_2014(
   p_room_id uuid,p_encounter_id uuid,p_from_actor_id text,p_to_actor_id text
 ) RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path=pg_catalog,gm_scene,gm_combat,gm_s02
 AS $function$
 DECLARE
@@ -57,7 +57,7 @@ BEGIN
       'measurement','self_touch','obstacles_checked',false);
   END IF;
 
-  SELECT * INTO v_scene FROM gm_scene.room_scenes WHERE room_id=p_room_id;
+  SELECT * INTO v_scene FROM gm_scene.room_scenes WHERE room_id=p_room_id FOR SHARE;
   IF NOT FOUND THEN RETURN jsonb_build_object('status','no_scene'); END IF;
   IF v_scene.scene_json #>> '{settings,grid}' IS DISTINCT FROM 'true' THEN
     RETURN jsonb_build_object('status','grid_disabled','scene_revision',v_scene.revision);
