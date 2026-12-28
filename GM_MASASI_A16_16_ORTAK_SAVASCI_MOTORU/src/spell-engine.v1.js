@@ -105,8 +105,8 @@
   }
 
   function attackInstanceCount(effect, caster, slotLevel) {
-    if (!isObject(effect.attack) || effect.attack.type === 'none') return { ok: true, count: 0 };
-    var count = Number.isInteger(effect.attack.attacks_per_cast) ? effect.attack.attacks_per_cast : 1;
+    if (effect.kind !== 'attack' || (isObject(effect.attack) && effect.attack.type === 'none')) return { ok: true, count: 0 };
+    var count = isObject(effect.attack) && Number.isInteger(effect.attack.attacks_per_cast) ? effect.attack.attacks_per_cast : 1;
     if (count < 1 || count > 100) return { ok: false, code: 'ATTACK_COUNT_INVALID' };
     var scales = (Array.isArray(effect.scaling) ? effect.scaling : []).filter(function (scale) {
       return isObject(scale) && ['beam_count', 'ray_count', 'attack_count'].indexOf(scale.property) >= 0;
@@ -170,11 +170,22 @@
     return { ok: true, instances: Object.freeze(instances) };
   }
 
-  function castInputRequirements(spell) {
+  function castInputRequirements(spell, attackInstances) {
     var required = [];
     spell.effects.forEach(function (effect) {
-      if (effect.kind === 'attack') required.push({ kind: 'authorized_attack_roll', effect_id: effect.effect_id });
-      if (effect.damage && typeof effect.damage.dice === 'string') required.push({ kind: 'authorized_damage_roll', effect_id: effect.effect_id, dice: effect.damage.dice });
+      if (effect.kind === 'attack') {
+        (attackInstances || []).filter(function (instance) { return instance.effect_id === effect.effect_id; })
+          .forEach(function (instance) {
+            required.push({ kind: 'authorized_attack_roll', effect_id: effect.effect_id,
+              attack_instance_id: instance.attack_instance_id, target_id: instance.target_id });
+            if (effect.damage && typeof effect.damage.dice === 'string') {
+              required.push({ kind: 'authorized_damage_roll', effect_id: effect.effect_id,
+                attack_instance_id: instance.attack_instance_id, target_id: instance.target_id, dice: effect.damage.dice });
+            }
+          });
+      } else if (effect.damage && typeof effect.damage.dice === 'string') {
+        required.push({ kind: 'authorized_damage_roll', effect_id: effect.effect_id, dice: effect.damage.dice });
+      }
       if (effect.save && ABILITIES.indexOf(effect.save.ability) >= 0) required.push({ kind: 'authorized_saving_throw', effect_id: effect.effect_id, ability: effect.save.ability });
       if (effect.kind === 'special' || effect.kind === 'utility' || effect.kind === 'summon' || effect.kind === 'teleport') {
         required.push({ kind: 'special_handler', effect_id: effect.effect_id });
@@ -280,7 +291,7 @@
     });
     if (reaction && request.reaction_window_valid !== true) return rejected('REACTION_WINDOW_INVALID', 'Tepki penceresi güncel ve karaktere ait değil.');
 
-    var requirements = castInputRequirements(spell);
+    var requirements = castInputRequirements(spell, attackPlan.instances);
     var material = isObject(spell.material) && spell.material.required === true;
     if (material && request.component_check !== 'valid') requirements.push({ kind: 'component_validation', component: 'material' });
     if (spell.components && spell.components.somatic && request.component_check !== 'valid') requirements.push({ kind: 'component_validation', component: 'somatic' });
