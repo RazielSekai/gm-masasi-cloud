@@ -1817,7 +1817,8 @@ test("uncertain search attempts cannot be persisted until a verified player's In
   assert.equal(persistedNarrative.includes(rollMarker), true, "the original roll marker must survive server-side expansion");
   assert.equal((persistedNarrative.match(/\[\[ZAR_ISTEGI:/g) ?? []).length, 1, "the roll request is persisted exactly once");
   assert.equal(persistedNarrative.startsWith("Nero kumaş parçasını dikkatle inceler; çamurda karışan izlerin yönü henüz belli değildir."), true);
-  assert.doesNotMatch(persistedNarrative, /Investigation|DC\s*13|yetenek kontrolü/i);
+  const playerFacingNarrative = persistedNarrative.replace(rollMarker, "").replace(searchHook, "");
+  assert.doesNotMatch(playerFacingNarrative, /Investigation|DC\s*13|yetenek kontrolü/i);
 });
 
 
