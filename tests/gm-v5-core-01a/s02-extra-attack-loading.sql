@@ -20,6 +20,7 @@ DECLARE
   v_caught boolean;
   v_count integer;
   v_remaining integer;
+  v_loading_ids text[];
   v_ammo_count integer;
 BEGIN
   IF to_regprocedure('gm_s02.attack_action_attack_count_2014(jsonb)') IS NULL
