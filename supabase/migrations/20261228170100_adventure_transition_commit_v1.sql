@@ -224,7 +224,7 @@ GRANT EXECUTE ON FUNCTION public.gm_adventure_get_transition_receipt_v1(uuid,uui
 -- all source rows are selected from that room by this function.
 CREATE OR REPLACE FUNCTION public.gm_adventure_get_transition_context_v1(
   p_room_id uuid,
-  p_evidence_turn_no integer
+  p_evidence_turn_no integer DEFAULT NULL
 ) RETURNS jsonb
 LANGUAGE plpgsql
 STABLE
@@ -233,6 +233,7 @@ SET search_path=''
 AS $function$
 DECLARE
   v_room public.dnd_rooms%ROWTYPE;
+  v_evidence_turn_no integer;
   v_memory_revision integer := 0;
   v_player_messages jsonb := '[]'::jsonb;
   v_check_receipts jsonb := '[]'::jsonb;
@@ -243,7 +244,7 @@ BEGIN
      AND session_user NOT IN ('postgres','supabase_admin') THEN
     RAISE EXCEPTION 'GM_ADVENTURE_SERVICE_ROLE_REQUIRED';
   END IF;
-  IF p_room_id IS NULL OR p_evidence_turn_no IS NULL OR p_evidence_turn_no<0 THEN
+  IF p_room_id IS NULL OR (p_evidence_turn_no IS NOT NULL AND p_evidence_turn_no<0) THEN
     RETURN pg_catalog.jsonb_build_object('status','rejected','error_code','ADVENTURE_CONTEXT_INPUT_INVALID');
   END IF;
 
@@ -253,7 +254,8 @@ BEGIN
   IF NOT FOUND THEN
     RETURN pg_catalog.jsonb_build_object('status','not_found','error_code','ADVENTURE_CONTEXT_ROOM_NOT_FOUND');
   END IF;
-  IF p_evidence_turn_no>=v_room.turn_no THEN
+  v_evidence_turn_no := coalesce(v_evidence_turn_no,v_room.turn_no-1);
+  IF v_evidence_turn_no<0 OR v_evidence_turn_no>=v_room.turn_no THEN
     RETURN pg_catalog.jsonb_build_object('status','rejected','error_code','ADVENTURE_CONTEXT_EVIDENCE_TURN_NOT_COMMITTED');
   END IF;
 
@@ -277,7 +279,7 @@ BEGIN
       JOIN public.dnd_players p
         ON p.id=m.player_id AND p.room_id=m.room_id AND p.role='player'
       WHERE m.room_id=p_room_id
-        AND m.turn_no=p_evidence_turn_no
+        AND m.turn_no=v_evidence_turn_no
         AND m.kind IN ('action','chat')
         AND m.player_id IS NOT NULL
       ORDER BY m.id
@@ -315,7 +317,7 @@ BEGIN
        AND r.member_id=rr.member_id
       WHERE rr.room_id=p_room_id
         AND rr.request_kind='check'
-        AND r.turn_no=p_evidence_turn_no
+        AND r.turn_no=v_evidence_turn_no
         AND r.consumed_at IS NOT NULL
         AND pg_catalog.jsonb_typeof(rr.rpc_result #> '{result}')='object'
         AND coalesce(rr.rpc_result #>> '{result,ability}','') IN ('str','dex','con','int','wis','cha')
@@ -361,7 +363,7 @@ BEGIN
         ) AS item
       FROM public.dnd_memory_shadow_runs r
       WHERE r.room_id=p_room_id
-        AND r.turn_no=p_evidence_turn_no
+        AND r.turn_no=v_evidence_turn_no
         AND r.status='applied'
       ORDER BY r.created_at DESC
       LIMIT 201
@@ -393,7 +395,7 @@ BEGIN
        AND nr.accepted_turn_no=r.accepted_turn_no
        AND nr.status='applied'
       WHERE r.room_id=p_room_id
-        AND r.accepted_turn_no=p_evidence_turn_no
+        AND r.accepted_turn_no=v_evidence_turn_no
         AND pg_catalog.jsonb_typeof(r.mechanical_payload)='object'
         AND coalesce(r.mechanical_payload->>'narrative','')<>''
         AND coalesce(r.mechanical_payload->>'base_revision','') ~ '^[0-9]+$'
@@ -404,7 +406,7 @@ BEGIN
   RETURN pg_catalog.jsonb_build_object(
     'status','found',
     'room_id',p_room_id,
-    'evidence_turn_no',p_evidence_turn_no,
+    'evidence_turn_no',v_evidence_turn_no,
     'canonical_snapshot',pg_catalog.jsonb_build_object(
       'room_id',v_room.id,
       'room_code',v_room.room_code,
