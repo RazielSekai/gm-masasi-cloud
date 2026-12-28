@@ -54,6 +54,7 @@ jobs:
         run: |
           deno check supabase/functions/gm-orchestrator/index.ts
           deno check supabase/functions/gm-v5-runtime/index.ts
+          deno check supabase/functions/gm-character-save/index.ts
           deno check supabase/functions/gm-context/index.ts
           deno check supabase/functions/gm-narrator/index.ts
           deno test supabase/functions/_shared/gm-v5-runtime-integration.test.ts
@@ -63,6 +64,12 @@ jobs:
 
       - name: D&D 5e 2014 character and class progression tests
         run: node --test character2014/tests/progression-engine.v1.test.mjs
+
+      - name: D&D 5e 2014 Edge progression bundle parity
+        run: node --test character2014/tests/edge-bundle-parity.test.mjs
+
+      - name: JWT-verified character progression save Edge Function tests
+        run: deno test supabase/functions/gm-character-save/handler.test.ts
 
       - name: Death saves adapter tests
         run: |

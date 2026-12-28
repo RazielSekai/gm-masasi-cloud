@@ -38,7 +38,9 @@ Ana CI bu komutu çalıştırır.
 
 Bu sürüm bir ilerleme ve durum projeksiyonu/doğrulama çekirdeğidir. Katalogdaki tüm özellik metinlerini karaktere kazandırır ve tanımlanmış sınıf kaynaklarını hesaplar; fakat her bir özelliğin savaş sırasında tüm yan etkilerini (örneğin tüm alt sınıf manevraları, aura hedefleme, dönüşüm, büyü bileşenleri veya her invocation etkisi) tek başına otomatikleştirdiği anlamına gelmez.
 
-Bu modül henüz dnd_save_character_v4, GM_UPDATE_V4 veya S-02 Combat Owner'a canlı yazma yapmaz. Kalıcı entegrasyon; sunucu tarafı transaction, revision/idempotency denetimi, eski kayıt uyumluluğu ve karakter onay akışını koruyan ayrı bir entegrasyon adımıdır. Bu yüzden doğrudan canlı karakter verisi değiştirilmez.
+S-02 karakter kaydı artık JWT doğrulamalı `gm-character-save` Edge Function üzerinden bu motoru çalıştırır. Edge Function, oyuncunun S-02 üyeliğine bağlı karakter bağlamını ve revizyon özetini alır; XP/seviyeyi kayıtlı sunucu verisinden türetir; mevcut sınıf kaynak bakiyelerini eski karakterden korur; sınıf ilerlemesini yeniden projekte eder. `gm_s02_save_character_progression_v1` service-role-only RPC'si revizyonu kilit altında yeniden doğrular, mevcut V4→V3→V2 karakter doğrulamasını çalıştırır ve türetilmiş `classProgressionV1` / `classResources` alanlarını aynı transaction içinde yazar.
+
+Bu ilk kayıt entegrasyonu bilinçli olarak tek sınıfla sınırlıdır; SQL'in eski doğrulayıcısı çoklu sınıfı henüz desteklemez. HP ve Hit Dice hesaplarında mevcut V4 doğrulayıcısı otorite olmaya devam eder; bu PR motorun HP projeksiyonunu top-level HP'ye yazmaz. Sınıf kaynak bakiyeleri saklanır ve onay imzasında dinamik oyun durumu olarak dışlanır; her sınıf özelliğinin savaşta tüketim/etki handler'ı tamamlanmış değildir. Bu değişiklik migration ve test kodunu hazırlar; canlı Supabase'e migration uygulamaz ve mevcut karakter kayıtlarını topluca değiştirmez.
 
 ## Kaynak
 

@@ -87,6 +87,7 @@ BEGIN
        'hp', 7,
        'maxHp', 12,
        'tempHp', 2,
+       'classResources', jsonb_build_object('fighter.second_wind', jsonb_build_object('max', 1, 'current', 0)),
        'xp', 75,
        'conditions', jsonb_build_array('poisoned'),
        'backstory', 'Updated campaign memory.',

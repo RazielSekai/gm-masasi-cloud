@@ -1,0 +1,181 @@
+import { createHandler } from "./handler.ts";
+
+const USER_ID = "71000000-0000-4000-8000-000000000001";
+const MEMBER_ID = "20000000-0000-4000-8000-000000000001";
+
+function assert(condition: unknown, message: string): asserts condition {
+  if (!condition) throw new Error(message);
+}
+function response(value: unknown, status = 200): Response {
+  return new Response(JSON.stringify(value), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+function character(overrides: Record<string, unknown> = {}) {
+  return {
+    name: "Test Savaşçı",
+    class: "Fighter",
+    race: "Human",
+    raceVariant: "standard",
+    background: "Soldier",
+    abilityMethod: "pointbuy",
+    baseAbilityScores: { str: 15, dex: 15, con: 15, int: 8, wis: 8, cha: 8 },
+    racialBonuses: { str: 1, dex: 1, con: 1, int: 1, wis: 1, cha: 1 },
+    asiBonuses: { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 },
+    abilityScores: { str: 16, dex: 16, con: 16, int: 9, wis: 9, cha: 9 },
+    classFeatureBonuses: { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 },
+    asiChoices: [],
+    featChoices: [],
+    subclass: "",
+    subclassName: "",
+    ...overrides,
+  };
+}
+function makeRequest(payload: Record<string, unknown>) {
+  return new Request("https://example.test/functions/v1/gm-character-save", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer test-user-jwt",
+      "Content-Type": "application/json",
+      "Content-Length": String(JSON.stringify(payload).length),
+    },
+    body: JSON.stringify(payload),
+  });
+}
+function setup(existingOverrides: Record<string, unknown> = {}) {
+  const existing = {
+    class: "Fighter",
+    race: "Human",
+    raceVariant: "standard",
+    level: 1,
+    xp: 0,
+    hp: 10,
+    maxHp: 10,
+    hitDie: 10,
+    inventoryState: { version: 1, items: [], appliedOps: [], currency: { cp: 0, sp: 0, ep: 0, gp: 5, pp: 0 } },
+    classResources: {
+      "fighter.second_wind": { max: 1, current: 0, recharge: "short_or_long_rest" },
+    },
+    ...existingOverrides,
+  };
+  const calls: Array<{ url: string; args?: Record<string, unknown> }> = [];
+  const fetcher: typeof fetch = async (input, init) => {
+    const url = String(input);
+    if (url.endsWith("/auth/v1/user")) {
+      return response({ id: USER_ID, is_anonymous: true });
+    }
+    if (url.endsWith("/rest/v1/rpc/s02_character_save_context_v1")) {
+      calls.push({ url });
+      return response({
+        member_id: MEMBER_ID,
+        character: existing,
+        character_digest: "a".repeat(32),
+      });
+    }
+    if (url.endsWith("/rest/v1/rpc/gm_s02_save_character_progression_v1")) {
+      calls.push({ url, args: JSON.parse(String(init?.body ?? "{}")) });
+      return response({ status: "committed", member_id: MEMBER_ID, class: "fighter", level: 1 });
+    }
+    throw new Error("Unexpected request: " + url);
+  };
+  const handler = createHandler({
+    env: (name) => ({
+      SUPABASE_URL: "https://project.supabase.co",
+      SUPABASE_ANON_KEY: "anon-test-key",
+      SUPABASE_SERVICE_ROLE_KEY: "service-role-test-key",
+    } as Record<string, string>)[name],
+    fetch: fetcher,
+  });
+  return { handler, calls };
+}
+
+Deno.test("character save derives XP and resource balances from persisted S-02 state", async () => {
+  const { handler, calls } = setup();
+  const request = makeRequest({
+    p_room_code: "GME2E01",
+    p_invite_key: "fixture-invite",
+    p_character: character({
+      xp: 65000,
+      level: 10,
+      classLevels: { fighter: 10 },
+      classOrder: ["fighter"],
+      classResources: {
+        "fighter.second_wind": { max: 1, current: 1, recharge: "short_or_long_rest" },
+      },
+      classProgressionV1: { forged: true },
+      hitDice: { d12: 10 },
+      hp: 999,
+      maxHp: 999,
+    }),
+  });
+
+  const result = await handler(request);
+  const body = await result.json();
+  assert(result.status === 200 && body.status === "committed", "save should commit");
+  assert(calls.length === 2, "auth context and writer RPC should be called");
+  const saveCall = calls.find(call => call.url.endsWith("gm_s02_save_character_progression_v1"));
+  assert(saveCall?.args, "service-role writer should be called");
+  const savedPayload = saveCall.args.p_character as Record<string, unknown>;
+  const envelope = saveCall.args.p_progression as Record<string, unknown>;
+  const sheet = envelope.sheet as Record<string, unknown>;
+  const resources = envelope.resources as Record<string, Record<string, unknown>>;
+
+  assert(savedPayload.xp === 0 && savedPayload.level === 1, "client XP/level must be ignored");
+  assert(savedPayload.hp === 10 && savedPayload.maxHp === 10, "client HP values must be ignored");
+  assert(!("classProgressionV1" in savedPayload), "client progression metadata must be stripped");
+  assert(JSON.stringify(savedPayload.classLevels) === JSON.stringify({ fighter: 1 }), "class level must be server-derived");
+  assert(sheet.totalLevel === 1 && sheet.primaryClass === "fighter", "projection should use persisted XP level");
+  assert(resources["fighter.second_wind"].current === 0, "spent resource balance must be preserved");
+  assert(saveCall.args.p_user_id === USER_ID && saveCall.args.p_member_id === MEMBER_ID, "S-02 identity must be bound");
+});
+
+Deno.test("character save rejects multiclass until the database validator supports it", async () => {
+  const { handler, calls } = setup();
+  const result = await handler(makeRequest({
+    p_room_code: "GME2E01",
+    p_invite_key: "fixture-invite",
+    p_character: character({ classLevels: { fighter: 1, rogue: 1 }, classOrder: ["fighter", "rogue"] }),
+  }));
+  const body = await result.json();
+  assert(result.status === 409 && body.error_code === "MULTICLASS_SAVE_NOT_YET_SUPPORTED", "multiclass should fail closed");
+  assert(!calls.some(call => call.url.endsWith("gm_s02_save_character_progression_v1")), "rejected multiclass must not write");
+});
+
+Deno.test("character save accepts anonymous S-02 Auth users after member binding", async () => {
+  const { handler, calls } = setup();
+  const result = await handler(makeRequest({
+    p_room_code: "GME2E01",
+    p_invite_key: "fixture-invite",
+    p_character: character(),
+  }));
+  assert(result.status === 200, "S-02 anonymous player accounts are supported");
+  assert(calls.some(call => call.url.endsWith("s02_character_save_context_v1")), "member-bound context should be loaded");
+});
+
+Deno.test("character save blocks level acknowledgement while that level has pending ASI choices", async () => {
+  const { handler, calls } = setup({
+    level: 4,
+    xp: 2700,
+    classResources: {},
+  });
+  const result = await handler(makeRequest({
+    p_room_code: "GME2E01",
+    p_invite_key: "fixture-invite",
+    p_character: character({ levelUpAcknowledgeLevel: "4" }),
+  }));
+  const body = await result.json();
+  assert(result.status === 422 && body.error_code === "LEVEL_UP_CHOICES_PENDING", "pending ASI should block acknowledgement");
+  assert(!calls.some(call => call.url.endsWith("gm_s02_save_character_progression_v1")), "unresolved level-up must not write");
+});
+
+Deno.test("character save requires an authenticated S-02 session", async () => {
+  const { handler } = setup();
+  const result = await handler(new Request("https://example.test/functions/v1/gm-character-save", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ p_room_code: "GME2E01", p_invite_key: "x", p_character: character() }),
+  }));
+  const body = await result.json();
+  assert(result.status === 401 && body.error_code === "AUTH_REQUIRED", "missing JWT should be rejected");
+});

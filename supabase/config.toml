@@ -15,6 +15,9 @@ verify_jwt = true
 [functions.gm-v5-combat-owner]
 verify_jwt = false
 
+[functions.gm-character-save]
+verify_jwt = true
+
 [experimental]
 stack = true
 
