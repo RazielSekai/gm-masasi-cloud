@@ -3008,6 +3008,8 @@ export function createHandler(deps: Dependencies) {
                   activeHooks: Array.isArray((initial.privateNarrativeContext as AnyRecord | undefined)?.session?.active_hooks)
                     ? (initial.privateNarrativeContext as AnyRecord).session.active_hooks : [],
                   activeSceneNpcIds: [...activeSceneNpcIds],
+                  activeSceneNpcRecords: Array.isArray((initial.privateNarrativeContext as AnyRecord | undefined)?.npc_context)
+                    ? (initial.privateNarrativeContext as AnyRecord).npc_context : [],
                   inventoryBatch,
                   pendingRollOutcomes,
                 createNpcPersonalityProfile: async (npc: AnyRecord, context: AnyRecord) => {
