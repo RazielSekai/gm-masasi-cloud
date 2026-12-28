@@ -1503,32 +1503,56 @@ export async function applyGmUpdateV4(args, options) {
     after.npcs.push(validateNpc(candidate));
   }
 
+  const privateAgendaSeeds = [];
   if (typeof createNpcPersonalityProfile === "function" && (submittedNpcIds.size > 0 || activeSceneNpcIds.length > 0)) {
     const activeNpcIdSet = new Set(activeSceneNpcIds);
+    const sceneRecordsById = new Map(activeSceneNpcRecords.map((record) => [
+      String(record?.npc_id || record?.id || record?.key || ""), record,
+    ]));
     for (const npc of after.npcs) {
       const npcId = String(npc.id || npc.key || npc.npc_id || "");
       const isActiveSceneNpc = activeNpcIdSet.has(npcId);
-      if ((!submittedNpcIds.has(npcId) && !isActiveSceneNpc) || npc.personality_profile_v1 != null) continue;
+      const submitted = submittedNpcIds.has(npcId);
+      if (!submitted && !isActiveSceneNpc) continue;
+      const sceneRecord = sceneRecordsById.get(npcId);
+      const existingAgenda = typeof sceneRecord?.private_agenda === "string"
+        ? sceneRecord.private_agenda.trim().slice(0, 4_000) : "";
+      const hasProfile = npc.personality_profile_v1 != null;
+      const needsProfile = !hasProfile;
+      const needsAgenda = !existingAgenda;
+      if (!needsProfile && (!isActiveSceneNpc || !needsAgenda)) continue;
 
       try {
         const generationInput = {
           ...clone(npc),
           in_scene: npc.in_scene === true || isActiveSceneNpc,
+          existing_private_agenda: existingAgenda,
         };
         const generated = await createNpcPersonalityProfile(generationInput, {
           scene: typeof after.scene === "string" ? after.scene : "",
           turnNo,
+          needsProfile,
+          needsAgenda,
         });
         if (generated == null) continue;
 
-        const validated = validateNpcPersonalityProfileV1(generated, npc);
-        const candidate = { ...npc, personality_profile_v1: validated };
+        const envelope = isObject(generated) && (Object.hasOwn(generated, "profile") || Object.hasOwn(generated, "private_agenda"));
+        const generatedProfile = envelope ? generated.profile : generated;
+        if (needsProfile && generatedProfile != null) {
+          const validated = validateNpcPersonalityProfileV1(generatedProfile, npc);
+          const candidate = { ...npc, personality_profile_v1: validated };
+          mergeNpcPersonalityProfileV1({}, candidate);
+          npc.personality_profile_v1 = validated;
+        }
 
-        mergeNpcPersonalityProfileV1({}, candidate);
-        npc.personality_profile_v1 = validated;
+        const privateAgenda = envelope && typeof generated.private_agenda === "string"
+          ? generated.private_agenda.trim() : "";
+        if (needsAgenda && privateAgenda.length >= 24 && privateAgenda.length <= 1_200) {
+          privateAgendaSeeds.push({ npc_id: npcId, private_agenda: privateAgenda });
+        }
       } catch {
-        // Profile generation is optional: preserve the normal NPC write.
-        // Invalid or failed profiles are never attached to memory.
+        // Personality/agenda creation is optional: preserve the normal NPC write.
+        // Invalid profiles and empty agenda seeds are never attached to durable memory.
       }
     }
   }
@@ -1634,12 +1658,16 @@ export async function applyGmUpdateV4(args, options) {
 
   let result;
   try {
-    result = await callRpc(fetcher, supabaseUrl, apiKey, authHeader, "dnd_apply_gm_update_v4", {
+    const applyRpc = privateAgendaSeeds.length > 0
+      ? "dnd_apply_gm_update_v4_with_npc_agendas"
+      : "dnd_apply_gm_update_v4";
+    result = await callRpc(fetcher, supabaseUrl, apiKey, authHeader, applyRpc, {
       p_room_code: roomCode,
       p_gm_key: gmKey,
       p_reply: submission.narrative,
       p_update: payload,
       p_world_state: typeof after.scene === "string" ? after.scene : null,
+      ...(privateAgendaSeeds.length > 0 ? { p_private_agenda_seeds: privateAgendaSeeds } : {}),
     }, timeoutMs);
   } catch (error) {
     const safeCode = error?.safeCode || "NE_STORAGE_ERROR";
