@@ -30,11 +30,12 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["requirement_id", "evidence_type", "selector", "source_capability", "mandatory"],
+        "required": ["requirement_id", "evidence_type", "selector", "selector_status", "source_capability", "mandatory"],
         "properties": {
           "requirement_id": { "type": "string", "minLength": 3, "maxLength": 220 },
           "evidence_type": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,79}$" },
           "selector": { "type": "object" },
+          "selector_status": { "enum": ["draft", "resolved"] },
           "source_capability": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,79}$" },
           "mandatory": { "type": "boolean" }
         }
