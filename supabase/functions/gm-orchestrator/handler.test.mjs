@@ -1294,7 +1294,18 @@ test("Gemini-created consequential NPC receives its private profile in the same 
     },
   };
 
+  const initialGatewayFixture = fixtureGateway();
   const { handler, calls } = setup({
+    gateway: {
+      ...initialGatewayFixture,
+      bundle: {
+        ...initialGatewayFixture.bundle,
+        narrative_context: {
+          session: { stored_active_scene_npc_ids: ["npc:arven"] },
+          npc_context: [],
+        },
+      },
+    },
     env: {
       // Neither legacy nor V5 write flags may silently disable the required V5 GM-turn receipt.
       GM_V4_WRITE_ENABLED: "false",
