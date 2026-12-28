@@ -1667,6 +1667,48 @@ export function buildActiveSceneNpcIds(
   return [...ids];
 }
 
+/**
+ * New NPCs become scene members only when this same accepted GM update
+ * explicitly marks them in_scene and the player-facing narrative names them.
+ * Existing IDs remain sourced exclusively from the server session projection.
+ */
+export function mergeCurrentTurnNpcSceneUpserts(
+  serverActiveSceneNpcIds: unknown,
+  submission: unknown,
+): string[] {
+  const ids = new Set<string>(
+    Array.isArray(serverActiveSceneNpcIds)
+      ? serverActiveSceneNpcIds.filter((id): id is string => typeof id === "string" && NPC_ID_RE.test(id)).slice(0, 8)
+      : [],
+  );
+  if (!isRecord(submission)) return [...ids];
+
+  const memoryPatch = isRecord(submission.memory_patch) ? submission.memory_patch : {};
+  const upsert = isRecord(memoryPatch.upsert) ? memoryPatch.upsert : {};
+  const npcRows = Array.isArray(upsert.npcs) ? upsert.npcs : [];
+  const bridge = isRecord(submission.scene_bridge) ? submission.scene_bridge : {};
+  const turnText = [
+    typeof submission.narrative === "string" ? submission.narrative : "",
+    typeof bridge.resolved_beat === "string" ? bridge.resolved_beat : "",
+  ].join(" ");
+  const turnTokens = new Set(
+    [...turnText.matchAll(/[\p{L}][\p{L}\p{M}-]*/gu)].map((match) => normalizeNpcNameMatch(match[0])),
+  );
+
+  for (const npc of npcRows) {
+    if (!isRecord(npc) || npc.in_scene !== true) continue;
+    const id = String(npc.id || npc.key || npc.npc_id || "");
+    if (!NPC_ID_RE.test(id) || ids.has(id) || ids.size >= 8) continue;
+    const nameTokens = typeof npc.name === "string"
+      ? npc.name.split(/[\s-]+/u).map(normalizeNpcNameMatch).filter((token) => token.length >= 3)
+      : [];
+    if (!nameTokens.length || !nameTokens.every((token) => turnTokens.has(token))) continue;
+    ids.add(id);
+  }
+
+  return [...ids];
+}
+
 function safeNpcDisplayName(value: unknown, fallback: string): string {
   if (typeof value !== "string") return fallback;
   const safe = value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
@@ -3302,6 +3344,12 @@ export function createHandler(deps: Dependencies) {
                 elapsed_ms: now() - started,
               };
             } else {
+              // Merge only same-turn GM-authored NPC upserts that are explicitly marked
+              // in_scene and whose full name appears in the current narrative/scene beat.
+              // Merely reading an NPC or receiving a client-requested ID never promotes it.
+              for (const npcId of mergeCurrentTurnNpcSceneUpserts([...activeSceneNpcIds], call.arguments)) {
+                activeSceneNpcIds.add(npcId);
+              }
               v4WriteAttempted = true;
               executionStage = "v4_persistence";
               try {
@@ -3459,9 +3507,9 @@ export function createHandler(deps: Dependencies) {
                   name: call.name,
                   args: call.arguments,
                 }, parsed, authHeader, supabaseUrl, apiKey);
-                if (result.response.ok === true) {
-                  for (const npcId of selected) activeSceneNpcIds.add(npcId);
-                }
+                // A read-only NPC context lookup is not evidence of physical scene presence.
+                // Only the persisted server roster or a newly accepted, explicitly in-scene
+                // NPC upsert may change activeSceneNpcIds.
               }
             } else {
               result = await executeTool({

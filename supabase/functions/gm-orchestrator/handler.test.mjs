@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHandler, validateDndActionResolutionContract, canonicalizeActionResolutionMarkers, normalizeNullableNoRollFields, buildSceneFailureProgressionDirective, isMetaClarificationQuestion, validateSuccessfulDiscoveryOutcome, buildQuestionLoopDirective, validateNarrativeQuestionLoop, validateNarrativePlayerFacingContract, narrativeMaxOutputCharacters, narrativeNeedsCompaction, resolveDirectAddressedSceneNpcCandidates, buildActiveSceneNpcIds, buildNarrativeContinuityContext } from "./handler.ts";
+import { createHandler, validateDndActionResolutionContract, canonicalizeActionResolutionMarkers, normalizeNullableNoRollFields, buildSceneFailureProgressionDirective, isMetaClarificationQuestion, validateSuccessfulDiscoveryOutcome, buildQuestionLoopDirective, validateNarrativeQuestionLoop, validateNarrativePlayerFacingContract, narrativeMaxOutputCharacters, narrativeNeedsCompaction, resolveDirectAddressedSceneNpcCandidates, buildActiveSceneNpcIds, mergeCurrentTurnNpcSceneUpserts, buildNarrativeContinuityContext } from "./handler.ts";
 import { normalizePendingRollSubmission, normalizeJournalUpdates, normalizeMemoryPatch, V4_SUBMIT_TOOL } from "./v4-adapter.mjs";
 import { signRuntimeAttestation } from "../_shared/gm-v5-attestation.ts";
 import {
@@ -26,6 +26,29 @@ test("scene roster comes from the server projection, not requested NPC ids or st
   assert.equal(ids.includes("npc:requested-but-off-scene"), false);
   assert.equal(ids.includes("npc:remote-patron"), false);
   assert.equal(ids.includes("npc:unknown-location"), false);
+});
+
+test("only newly upserted in-scene NPCs named in this turn's narration join the active roster", () => {
+  const ids = mergeCurrentTurnNpcSceneUpserts(
+    ["npc:arven"],
+    {
+      narrative: "Deneme Muhafızı belgeleri inceler ve geçiş için bekler.",
+      scene_bridge: { resolved_beat: "Muhafızın denetimi sürüyor." },
+      memory_patch: {
+        set: {},
+        upsert: {
+          npcs: [
+            { id: "npc:deneme-muhafiz", name: "Deneme Muhafızı", in_scene: true },
+            { id: "npc:uzak-patron", name: "Uzak Patron", in_scene: true },
+            { id: "npc:stale-flag", name: "Eski Muhafız", in_scene: true },
+            { id: "npc:offscene-ally", name: "Uzak Müttefik", in_scene: false },
+          ],
+        },
+        remove: {},
+      },
+    },
+  );
+  assert.deepEqual(ids, ["npc:arven", "npc:deneme-muhafiz"]);
 });
 
 test("narrative continuity uses bounded recent resolutions, not the cumulative resolved-hook archive", () => {
@@ -597,6 +620,7 @@ test("GM-private NPC knowledge reaches internal roleplay calls but never player-
       narrative_context: {
         session: {
           tension: 10,
+          stored_active_scene_npc_ids: ["npc:deneme-kervancisi"],
           npc_reactions: ["Deneme Kervancısı önce bakır jeton hakkında kaçamak cevap verdi."],
           active_hooks: ["Kervancının bakır jetonla ilgili sakladığı bilgi hâlâ açık."],
           last_resolved_hooks: ["LAST_TURN_RESOLVED_KERVAN_BORCU"],
@@ -791,6 +815,7 @@ test("GM narrator receives private NPC personality, agenda, and knowledge bounda
       ...base.bundle,
       active_state: { scene: "Külkapanı Hanı" },
       narrative_context: {
+        session: { stored_active_scene_npc_ids: ["npc:deneme-tuccari"] },
         npc_context: [{
           npc_id: "npc:deneme-tuccari",
           name: "Deneme Tüccarı",
@@ -881,6 +906,7 @@ test("invalid private NPC plan fails closed without exposing agenda to player na
       ...base.bundle,
       active_state: { scene: "Deneme Geçidi" },
       narrative_context: {
+        session: { stored_active_scene_npc_ids: ["npc:deneme-kervancisi"] },
         npc_context: [{
           npc_id: "npc:deneme-kervancisi",
           name: "Deneme Kervancısı",
@@ -1213,7 +1239,7 @@ test("Gemini-created consequential NPC receives its private profile in the same 
   };
 
   const autoSubmissionFixture = withSceneBridge({
-    narrative: "Muhafız belgeleri inceler ve geçiş için bekler.",
+    narrative: "Deneme Muhafızı belgeleri inceler ve geçiş için bekler.",
     action_resolution: noRollResolution("Muhafızın gözlemlenebilir davranışını değerlendirir."),
     memory_patch: {
       set: {
@@ -1244,6 +1270,7 @@ test("Gemini-created consequential NPC receives its private profile in the same 
     dnd_get_narrative_context_read_v1: {
       session: {
         active_hooks: [],
+        stored_active_scene_npc_ids: ["npc:arven"],
       },
     },
     dnd_get_gm_narrative_batch_v4: {
@@ -1283,7 +1310,7 @@ test("Gemini-created consequential NPC receives its private profile in the same 
           type: "function_call",
           id: "call-scene-npc-context",
           name: "get_npc_context",
-          arguments: { npc_ids: ["npc:deneme-muhafiz"] },
+          arguments: { npc_ids: ["npc:deneme-muhafiz", "npc:remote-patron"] },
           status: "waiting",
         }],
         usage: { total_input_tokens: 20, total_output_tokens: 5, total_tokens: 25 },
@@ -1371,7 +1398,7 @@ test("Gemini-created consequential NPC receives its private profile in the same 
   assert.deepEqual(JSON.parse(npcGatewayCalls[0].init.body).npc_ids, ["npc:arven"]);
   assert.deepEqual(
     JSON.parse(npcGatewayCalls[1].init.body).tool_calls[0].arguments.npc_ids,
-    ["npc:deneme-muhafiz"]
+    ["npc:deneme-muhafiz", "npc:remote-patron"]
   );
   assert.ok(Array.isArray(narratorFirst.tools));
 
