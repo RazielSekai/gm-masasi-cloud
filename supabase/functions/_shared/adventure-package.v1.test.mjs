@@ -192,3 +192,34 @@ test("eski paketlerde completion_policy zorunlu değildir", () => {
   assert.equal(result.ok, true);
 });
 
+
+test("kalıcı GM hafızası görev koşulu geçiş tanımında doğrulanır", () => {
+  const input = validPackage();
+  input.chapters[0].nodes[0].transitions[0].completion_policy = {
+    policy_version: 1,
+    requirements: [{
+      requirement_id: "requirement:north-road-complete",
+      event_type: "quest_status_is",
+      source_kind: "persisted_gm_memory",
+      quest_ref: "quest:north-road",
+      status: "completed"
+    }]
+  };
+  assert.equal(validateAdventurePackage(input).ok, true);
+});
+
+test("kanonik durum referansı yanlış türdeyse macera paketi reddedilir", () => {
+  const input = validPackage();
+  input.chapters[0].nodes[0].transitions[0].completion_policy = {
+    policy_version: 1,
+    requirements: [{
+      requirement_id: "requirement:clue",
+      event_type: "clue_present",
+      source_kind: "persisted_gm_memory",
+      clue_ref: "quest:north-road"
+    }]
+  };
+  const result = validateAdventurePackage(input);
+  assert.equal(result.ok, false);
+  assert.ok(result.issues.some((x) => x.code === "completion_state_ref_invalid"));
+});
