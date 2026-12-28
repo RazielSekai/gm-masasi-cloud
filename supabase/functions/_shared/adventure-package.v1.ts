@@ -20,8 +20,13 @@ const ID = {
   node: /^node:[a-z0-9]+(?:-[a-z0-9]+)*$/,
   transition: /^transition:[a-z0-9]+(?:-[a-z0-9]+)*$/,
   npc: /^npc:[a-z0-9]+(?:-[a-z0-9]+)*$/,
+  location: /^location:[a-z0-9]+(?:-[a-z0-9]+)*$/,
+  region: /^region:[a-z0-9]+(?:-[a-z0-9]+)*$/,
+  faction: /^faction:[a-z0-9]+(?:-[a-z0-9]+)*$/,
   clue: /^clue:[a-z0-9]+(?:-[a-z0-9]+)*$/,
   secret: /^secret:[a-z0-9]+(?:-[a-z0-9]+)*$/,
+  lore: /^lore:[a-z0-9]+(?:-[a-z0-9]+)*$/,
+  item: /^item:[a-z0-9]+(?:-[a-z0-9]+)*$/,
 } as const;
 
 const LIMIT = {
@@ -156,7 +161,7 @@ export function validateAdventurePackage(value: unknown): Result {
       nodeCount += 1;
       const np = cp + ".nodes[" + ni + "]";
       if (!isRecord(node)) { add(out, "invalid_type", np, "Düğüm nesne olmalı."); return; }
-      onlyKeys(node, ["node_id", "title", "description", "entry_conditions", "objectives", "npc_refs", "clue_refs", "secret_refs", "completion_conditions", "transitions"], np, out);
+      onlyKeys(node, ["node_id", "title", "description", "entry_conditions", "objectives", "npc_refs", "location_refs", "region_refs", "faction_refs", "clue_refs", "secret_refs", "lore_refs", "item_refs", "completion_conditions", "transitions"], np, out);
       const nodeId = text(node.node_id, np + ".node_id", 120, out);
       if (nodeId) {
         if (!ID.node.test(nodeId)) add(out, "invalid_id", np + ".node_id", "Kimlik node:<slug> biçiminde olmalı.");
@@ -170,6 +175,11 @@ export function validateAdventurePackage(value: unknown): Result {
       refList(node.npc_refs, np + ".npc_refs", ID.npc, out);
       refList(node.clue_refs, np + ".clue_refs", ID.clue, out);
       refList(node.secret_refs, np + ".secret_refs", ID.secret, out);
+      if (node.location_refs !== undefined) refList(node.location_refs, np + ".location_refs", ID.location, out);
+      if (node.region_refs !== undefined) refList(node.region_refs, np + ".region_refs", ID.region, out);
+      if (node.faction_refs !== undefined) refList(node.faction_refs, np + ".faction_refs", ID.faction, out);
+      if (node.lore_refs !== undefined) refList(node.lore_refs, np + ".lore_refs", ID.lore, out);
+      if (node.item_refs !== undefined) refList(node.item_refs, np + ".item_refs", ID.item, out);
       stringList(node.completion_conditions, np + ".completion_conditions", LIMIT.conditions, LIMIT.condition, out);
 
       if (!Array.isArray(node.transitions)) { add(out, "invalid_type", np + ".transitions", "transitions bir dizi olmalı."); return; }
