@@ -710,7 +710,7 @@ test("private NPC planner sees GM-only context while player narrator and tool re
   assert.ok(toolPayload.result.warnings.includes("private_character_data_excluded"));
 });
 
-test("private NPC planner uses a validated stable personality profile but player narration receives only the observable cue", async () => {
+test("GM narrator receives private NPC personality, agenda, and knowledge boundaries without leaking them in player text", async () => {
   const privateMarker = "NPC_STABLE_PROFILE_EVIDENCE_MUST_STAY_PRIVATE";
   const profile = {
     version: 1,
@@ -751,9 +751,9 @@ test("private NPC planner uses a validated stable personality profile but player
             memory_profile: { personality_profile_v1: profile },
           },
           private_agenda: "Oyuncuların rotasını öğrenmek",
-          known_fact_refs: [],
-          unaware_fact_refs: [],
-          current_state: { status: "active", location: "Külkapanı Hanı", in_scene: true, facts: ["Hesabı peşin istedi."] },
+          known_fact_refs: ["clue:known-kervan-route"],
+          unaware_fact_refs: ["clue:unseen-player-meeting"],
+          current_state: { status: "active", location: "Külkapanı Hanı", in_scene: true, facts: ["Hesabı peşin istedi.", "Kuzey kervanlarının eski güzergâhını biliyor."] },
           relationships: [],
         }],
       },
@@ -806,12 +806,17 @@ test("private NPC planner uses a validated stable personality profile but player
   assert.match(narratorRequest.system_instruction, /OYUN İÇİ SAHNE ANLATICISI/);
   const narratorInput = JSON.stringify(narratorRequest.input);
   assert.match(narratorInput, /temkinli bir tavırla konuyu başka yöne çeker/);
-  assert.equal(narratorInput.includes("personality_profile"), false);
-  assert.equal(narratorInput.includes("Servet ve etki alanını büyütmek"), false);
-  assert.equal(narratorInput.includes(privateMarker), false);
-  assert.equal(narratorInput.includes("Oyuncuların rotasını öğrenmek"), false);
+  assert.match(narratorInput, /GM-ÖZEL NPC ROL YAPMA BAĞLAMI/);
+  assert.match(narratorInput, /Servet ve etki alanını büyütmek/);
+  assert.match(narratorInput, /Denetimi kaybetmek/);
+  assert.match(narratorInput, /Oyuncuların rotasını öğrenmek/);
+  assert.match(narratorInput, /clue:known-kervan-route/);
+  assert.match(narratorInput, /clue:unseen-player-meeting/);
+  assert.match(narratorInput, /Hesabı peşin istedi\\./);
+  assert.match(narratorInput, /Kuzey kervanlarının eski güzergâhını biliyor/);
+  assert.match(narratorInput, /NPC oyuncuların yaptığı ama görmediği\\/duymadığı/);
+  assert.equal(narratorInput.includes(privateMarker), false, "private evidence notes stay server-side");
   assert.match(narratorInput, /Diyaloglarında resmî ve küçümseyici bir üslup; kısa ve öz, ölçülü bir konuşma ritmi kullan/);
-  assert.equal(narratorInput.includes("Hesabı peşin istedi."), false);
   assert.equal(narratorInput.includes("VOICE_INJECTION_CANARY"), false);
 });
 
