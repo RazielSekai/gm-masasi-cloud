@@ -32,4 +32,4 @@ Bu çıktı oyuncuya doğrudan verilmemelidir. Oyuncu projeksiyonu, referans kay
 
 ### V1 sınırı
 
-Bu saf bağlam oluşturucu henüz Orchestrator'a, oda imlecine veya canlı Supabase yükleyicisine bağlanmamıştır. Dünya paketinin payload sözleşmesi henüz yoktur; V1 şimdilik dünya paketinin yalnızca manifestodaki kimlik/sürüm/digest bilgisini döndürür. Sahneye özel harita/görsel varlıkları ve dinamik NPC bilgi güncellemeleri de henüz bu bağlama dahil değildir.
+Bu saf bağlam oluşturucu henüz Orchestrator'a, oda imlecine veya canlı Supabase yükleyicisine bağlanmamıştır. Dünya Paketi V1 sözleşmesi artık vardır; builder dünya özetini ve manifestodaki kimlik/sürüm/digest eşleşmesini doğrular. Dünya veya kampanya referans paketlerinden yalnızca aktif düğümün doğrudan kullandıkları bağlama eklenir. Sahneye özel harita/görsel varlıkları ve dinamik NPC bilgi güncellemeleri henüz bu bağlama dahil değildir.
