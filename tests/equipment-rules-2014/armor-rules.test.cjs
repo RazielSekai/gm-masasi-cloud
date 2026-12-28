@@ -398,3 +398,99 @@ test('bir kap envanterden kaldırılırsa içindeki eşyalar kaybolmadan serbest
   const html = fs.readFileSync(standalonePath, 'utf8');
   assert.match(html, /for\(const child of state\.items\)if\(child\.containerInstanceId===instanceId\)child\.containerInstanceId=''/);
 });
+
+
+test('Cephane özelliği yalnızca A kodlu silahlarda mühimmat gerektirir', () => {
+  assert.equal(rules.weaponAmmunitionFamily({ properties: ['A'], weaponSourceName: 'Shortbow' }), 'arrow');
+  assert.equal(rules.weaponAmmunitionFamily({ properties: ['T'], weaponSourceName: 'Dart', weaponKindCode: 'R' }), '');
+  assert.equal(rules.weaponAmmunitionFamily({ properties: ['T'], weaponSourceName: 'Dagger' }), '');
+});
+
+test('Kanguen silah aileleri doğru PHB mühimmat ailesini ister', () => {
+  assert.equal(rules.weaponAmmunitionFamily({ properties: ['A'], weaponSourceName: 'Longbow' }), 'arrow');
+  assert.equal(rules.weaponAmmunitionFamily({ properties: ['A'], weaponSourceName: 'Light Crossbow' }), 'crossbow_bolt');
+  assert.equal(rules.weaponAmmunitionFamily({ properties: ['A'], weaponSourceName: 'Blowgun' }), 'blowgun_needle');
+  assert.equal(rules.weaponAmmunitionFamily({ properties: ['A'], weaponSourceName: 'Sling' }), 'sling_bullet');
+});
+
+test('silahın Cephane ailesi tanınmıyorsa sistem başka mühimmatı gelişigüzel seçmez', () => {
+  const result = rules.findMatchingWeaponAmmunition([
+    { category: 'ammunition', name: 'Ok (20)', quantity: 20 }
+  ], { properties: ['A'], weaponSourceName: 'Custom Launcher' });
+  assert.equal(result.required, true);
+  assert.equal(result.ammunition, null);
+  assert.equal(result.reason, 'unsupported_weapon_family');
+});
+
+test('yay yalnız ok; arbalet yalnız arbalet oku; üflemeli tüfek yalnız iğne; sapan yalnız mermi kullanır', () => {
+  const items = [
+    { category: 'ammunition', name: 'Ok (20)', quantity: 20 },
+    { category: 'ammunition', name: 'Arbalet oku (20)', weaponSourceName: 'Crossbow Bolts (20)', quantity: 20 },
+    { category: 'ammunition', name: 'Üflemeli Tüfek İğnesi (50)', weaponSourceName: 'Blowgun Needles (50)', quantity: 50 },
+    { category: 'ammunition', name: 'Sapan Mermisi (20)', weaponSourceName: 'Sling Bullets (20)', quantity: 20 }
+  ];
+  for (const [weaponSourceName, expectedAmmoName] of [
+    ['Longbow', 'Ok (20)'],
+    ['Heavy Crossbow', 'Arbalet oku (20)'],
+    ['Blowgun', 'Üflemeli Tüfek İğnesi (50)'],
+    ['Sling', 'Sapan Mermisi (20)']
+  ]) {
+    const found = rules.findMatchingWeaponAmmunition(items, { category: 'weapon', properties: ['A'], weaponSourceName });
+    assert.equal(found.ammunition?.name, expectedAmmoName, weaponSourceName);
+  }
+});
+
+test('mühimmat eksikse veya aile uyuşmuyorsa saldırı için geçerli eşleşme üretilmez', () => {
+  const weapon = { category: 'weapon', properties: ['A'], weaponSourceName: 'Shortbow' };
+  const missing = rules.findMatchingWeaponAmmunition([], weapon);
+  assert.equal(missing.reason, 'missing_ammunition');
+  const mismatch = rules.findMatchingWeaponAmmunition([
+    { category: 'ammunition', name: 'Arbalet oku (20)', weaponSourceName: 'Crossbow Bolts (20)', quantity: 20 }
+  ], weapon);
+  assert.equal(mismatch.reason, 'incompatible_ammunition');
+  assert.equal(mismatch.ammunition, null);
+});
+
+test('miktarı tükenmiş mühimmat kullanılamaz; başka aileye sessizce düşülmez', () => {
+  const result = rules.findMatchingWeaponAmmunition([
+    { category: 'ammunition', name: 'Ok (20)', weaponSourceName: 'Arrows (20)', quantity: 0 },
+    { category: 'ammunition', name: 'Arbalet oku (20)', weaponSourceName: 'Crossbow Bolts (20)', quantity: 10 }
+  ], { category: 'weapon', properties: ['A'], weaponSourceName: 'Longbow' });
+  assert.equal(result.ammunition, null);
+  assert.equal(result.reason, 'incompatible_ammunition');
+});
+
+test('Small karakter Ağır silahla dezavantaj alır; Orta ve üzeri boyutlar almaz', () => {
+  const weapon = { category: 'weapon', properties: ['H'], weaponSourceName: 'Greatsword' };
+  assert.equal(rules.hasHeavyWeaponSmallWielderDisadvantage({ weapon, wielderSize: 'Küçük' }), true);
+  assert.equal(rules.hasHeavyWeaponSmallWielderDisadvantage({ weapon, wielderSize: 'Orta' }), false);
+  assert.equal(rules.hasHeavyWeaponSmallWielderDisadvantage({ weapon, wielderSize: 'Büyük' }), false);
+});
+
+test('Hafif ve Ağır olmayan silahlar Small wielder cezasını almaz', () => {
+  assert.equal(rules.hasHeavyWeaponSmallWielderDisadvantage({
+    weapon: { category: 'weapon', properties: ['L'], name: 'Shortsword' }, wielderSize: 'Small'
+  }), false);
+});
+
+test('GM avantajı ile zırh veya Heavy weapon dezavantajı birbirini iptal eder', () => {
+  assert.equal(rules.combineAttackRollMode('advantage', [true]), 'normal');
+  assert.equal(rules.combineAttackRollMode('advantage', [false, true]), 'normal');
+  assert.equal(rules.combineAttackRollMode('normal', [true]), 'disadvantage');
+  assert.equal(rules.combineAttackRollMode('disadvantage', [true]), 'disadvantage');
+  assert.equal(rules.combineAttackRollMode('advantage', [false, false]), 'advantage');
+});
+
+test('zırh ve Heavy weapon dezavantajı birlikte varken tek dezavantaj olarak çözülür', () => {
+  assert.equal(rules.combineAttackRollMode('advantage', [true, true]), 'normal');
+  assert.equal(rules.combineAttackRollMode('normal', [true, true]), 'disadvantage');
+});
+
+test('üretim saldırı hesaplayıcısı mühimmat ve Heavy weapon kural durumunu taşır', () => {
+  const html = fs.readFileSync(standalonePath, 'utf8');
+  assert.match(html, /findMatchingWeaponAmmunition/);
+  assert.match(html, /ammoRequired/);
+  assert.match(html, /ammoFailure/);
+  assert.match(html, /hasHeavyWeaponSmallWielderDisadvantage/);
+  assert.match(html, /weaponRuleDisadvantage/);
+});
