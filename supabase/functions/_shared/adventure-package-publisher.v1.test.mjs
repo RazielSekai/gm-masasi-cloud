@@ -47,9 +47,11 @@ function packageValue(kind) {
     chapters: [{
       chapter_id: "chapter:first",
       title: "İlk Bölüm",
+      description: "İlk bölümün açıklaması.",
       nodes: [{
         node_id: "node:start",
         title: "Başlangıç",
+        description: "Başlangıç sahnesinin açıklaması.",
         entry_conditions: [],
         objectives: [],
         npc_refs: ["npc:aldrin"],
