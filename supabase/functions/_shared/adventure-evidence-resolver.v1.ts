@@ -1,13 +1,15 @@
 import { validateAdventurePackage } from "./adventure-package.v1.ts";
 import { validateAdventureWatchProposal } from "./adventure-evidence.v1.ts";
 import { evaluateAdventureCompletionPolicy } from "./adventure-completion-policy.v1.ts";
+import { validateCanonicalAdventureState, type CanonicalAdventureState } from "./adventure-state.v1.ts";
 
 type Row = Record<string, unknown>;
 type Issue = { code: string; path: string; message: string };
 type ProofLevel = "attempt_only" | "mechanical_result" | "durable_turn_commit" | "source_confirmed_provenance";
 type ResolvedSource = { source_kind: string; source_id: string; proof_level: ProofLevel; turn_no: number; details?: Row };
 type ResolvedEvent = { operation_id: number; event_type: string; subject_ref?: string; claim: string; sources: ResolvedSource[]; truth_confirmed: false; advancement_eligible: false };
-type TransitionAssessment = { transition_id: string; target_node_id: string; status: "blocked"; reason: "unresolved_evidence" | "typed_completion_policy_missing" | "completion_requirements_not_met" | "truth_authority_missing"; resolved_operation_ids: number[]; satisfied_requirement_ids: string[]; missing_requirements: Array<{ requirement_id: string; reason: "matching_event_missing" | "matching_source_missing" }> };
+type CompletionMissingReason = "matching_event_missing" | "matching_source_missing" | "canonical_state_missing" | "canonical_collection_missing" | "canonical_record_missing" | "canonical_value_mismatch";
+type TransitionAssessment = { transition_id: string; target_node_id: string; status: "blocked"; reason: "unresolved_evidence" | "typed_completion_policy_missing" | "completion_requirements_not_met" | CompletionMissingReason | "transition_commit_authority_missing"; resolved_operation_ids: number[]; satisfied_requirement_ids: string[]; missing_requirements: Array<{ requirement_id: string; reason: CompletionMissingReason }>; matched_canonical_refs: string[] };
 type SourceBundle = { room_id: string; player_messages: unknown[]; check_receipts: unknown[]; memory_shadow_runs: unknown[]; gm_update_receipts: unknown[] };
 type ReferenceResolution = { source: ResolvedSource; issue?: never } | { issue: Issue; source?: never };
 type ResolveResult = {
@@ -209,7 +211,7 @@ function resolveRef(ref: Row, event: Row, bundle: SourceBundle, turnNo: number):
  */
 export function resolveAdventureEvidence(
   proposal: unknown, packageValue: unknown, activeNodeId: string,
-  expectedRoomId: string, evidenceTurnNo: number, sourceValue: unknown
+  expectedRoomId: string, evidenceTurnNo: number, sourceValue: unknown, canonicalStateValue?: unknown
 ): ResolveResult {
   const result: ResolveResult = {
     ok: false, room_id: expectedRoomId, evidence_turn_no: evidenceTurnNo,
@@ -227,6 +229,15 @@ export function resolveAdventureEvidence(
   if (!observedEvents || !transitionCandidates) {
     result.issues.push(err("invalid_proposal_arrays", "proposal", "Olay ve geçiş listeleri doğrulanmış diziler olmalı."));
     return result;
+  }
+  let canonicalState: CanonicalAdventureState | null = null;
+  if (canonicalStateValue !== undefined && canonicalStateValue !== null) {
+    const canonical = validateCanonicalAdventureState(canonicalStateValue, expectedRoomId);
+    if (!canonical.ok) {
+      result.issues.push(...canonical.issues.map(issue => ({ ...issue, path: "canonical_state." + issue.path })));
+      return result;
+    }
+    canonicalState = canonical.state;
   }
   const shaped = sourceBundle(sourceValue, expectedRoomId);
   if (!shaped.bundle) { result.issues.push(...shaped.issues); return result; }
@@ -285,7 +296,7 @@ export function resolveAdventureEvidence(
     if (!allResolved) {
       result.transition_assessments.push({
         ...base, reason: "unresolved_evidence",
-        satisfied_requirement_ids: [], missing_requirements: []
+        satisfied_requirement_ids: [], missing_requirements: [], matched_canonical_refs: []
       });
       continue;
     }
@@ -293,17 +304,19 @@ export function resolveAdventureEvidence(
     if (!declared || declared.completion_policy === undefined) {
       result.transition_assessments.push({
         ...base, reason: "typed_completion_policy_missing",
-        satisfied_requirement_ids: [], missing_requirements: []
+        satisfied_requirement_ids: [], missing_requirements: [], matched_canonical_refs: []
       });
       continue;
     }
     const scopedEvents = resolvedIds.map(id => byOperation.get(id)).filter((event): event is ResolvedEvent => Boolean(event));
-    const evaluation = evaluateAdventureCompletionPolicy(declared.completion_policy, scopedEvents);
+    const evaluation = evaluateAdventureCompletionPolicy(declared.completion_policy, scopedEvents, canonicalState);
     result.transition_assessments.push({
       ...base,
-      reason: evaluation.satisfied ? "truth_authority_missing" : "completion_requirements_not_met",
+      reason: evaluation.satisfied ? "transition_commit_authority_missing" :
+        (evaluation.missing_requirements.find(item => item.reason.startsWith("canonical_"))?.reason ?? "completion_requirements_not_met"),
       satisfied_requirement_ids: evaluation.satisfied_requirement_ids,
-      missing_requirements: evaluation.missing_requirements
+      missing_requirements: evaluation.missing_requirements,
+      matched_canonical_refs: evaluation.matched_canonical_refs
     });
   }
   result.ok = result.issues.length === 0 && result.rejected_events.length === 0;
