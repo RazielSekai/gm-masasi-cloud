@@ -5,9 +5,6 @@
  * derived from the validated package's own kind, identity and exact version.
  * Upload uses x-upsert=false so published package versions cannot be replaced.
  */
-import {
-  validateAdventureCampaignManifestV1,
-} from "./adventure-campaign-manifest.v1.ts";
 import { validateAdventureWorldPackageV1 } from "./adventure-world-package.v1.ts";
 import { validateAdventurePackage } from "./adventure-package.v1.ts";
 import { validateAdventureReferencePackV1 } from "./adventure-reference-pack.v1.ts";
@@ -15,11 +12,6 @@ import { ADVENTURE_PRIVATE_PACKAGE_BUCKET_V1 } from "./adventure-package-storage
 
 type Dict = Record<string, unknown>;
 type PackageKind = "world" | "adventure" | "reference";
-type ValidPackage =
-  | { package_kind: "world"; value: Dict }
-  | { package_kind: "adventure"; value: Dict }
-  | { package_kind: "reference"; value: Dict };
-
 export type AdventurePackagePublishOptionsV1 = {
   supabaseUrl: string;
   serviceRoleKey: string;
