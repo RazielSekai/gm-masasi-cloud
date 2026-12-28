@@ -3292,6 +3292,28 @@ test("directly addressed named scene entities receive NPC context even when camp
     [],
     "asking about Dahaka must not be treated as speaking to him",
   );
+  for (const message of ["Dahaka gelirse kapıyı açarım", "Dahaka yardım edebilir"]) {
+    assert.deepEqual(
+      resolveDirectAddressedSceneNpcCandidates(
+        message,
+        gateway.bundle,
+        { players: [{ id: userId, display_name: "Raziel" }] },
+        [{ npc_id: "npc:dahaka", name: "Dahaka", current_state: { in_scene: true } }],
+      ),
+      [],
+      "incidental action words must not trigger a direct NPC reply: " + message,
+    );
+  }
+  assert.equal(
+    resolveDirectAddressedSceneNpcCandidates(
+      "Dahaka, yardım et",
+      gateway.bundle,
+      { players: [{ id: userId, display_name: "Raziel" }] },
+      [],
+    ).length,
+    1,
+    "explicit vocative punctuation still starts dialogue",
+  );
   const direct = resolveDirectAddressedSceneNpcCandidates(
     "Dahaka konuş benimle",
     gateway.bundle,

@@ -1557,7 +1557,7 @@ export function resolveDirectAddressedSceneNpcCandidates(
   const messageTokenKeys = messageTokens.map(normalizeNpcNameMatch);
   const directSpeechIntentTokens = new Set([
     "konus", "anlat", "soyle", "cevap", "yanit", "dinle", "acikla",
-    "seslen", "cagir", "hitap", "yardim", "gel",
+    "seslen", "cagir", "hitap",
   ]);
   const hasVocativePunctuation = /^\s*(?:hey\s+)?[\p{L}][\p{L}\p{M}'’-]*\s*[,!:]/iu.test(userMessage);
   const matches: AnyRecord[] = [];

@@ -129,6 +129,21 @@ test('NPC auto-selection trusts scene flags and resolves direct addresses from r
     'a question about an NPC is not a direct address',
   );
   assert.deepEqual(
+    deriveSceneNpcIds(memory, [], 'Mentioned gelirse kapıyı açarım', true),
+    ['npc:watcher', 'npc:guest'],
+    'a conditional mention of an NPC is not a direct address',
+  );
+  assert.deepEqual(
+    deriveSceneNpcIds(memory, [], 'Mentioned yardım edebilir', true),
+    ['npc:watcher', 'npc:guest'],
+    'a statement about an NPC offering help is not a direct address',
+  );
+  assert.deepEqual(
+    deriveSceneNpcIds(memory, [], 'Mentioned, yardım et', true),
+    ['npc:watcher', 'npc:guest', 'npc:mentioned-only'],
+    'an explicit vocative remains a direct address even without a nearby action token',
+  );
+  assert.deepEqual(
     deriveSceneNpcIds(memory, [], 'Mentioned, konuş benimle', true),
     ['npc:watcher', 'npc:guest', 'npc:mentioned-only'],
     'a vocative or nearby speech command is a direct address',
