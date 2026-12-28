@@ -162,13 +162,15 @@ BEGIN
   END IF;
 
   -- S-02 initiative and V5 weapon tests share the same immutable,
-  -- pre-encounter snapshot: a Wizard proficient with the test longsword but
-  -- not proficient with padded armor. The DEX initiative must be disadvantaged.
+  -- pre-encounter snapshot: a Small Halfling Wizard proficient with a Greatsword,
+  -- but not proficient with padded armor. The DEX initiative is disadvantaged;
+  -- the Heavy weapon size penalty is exercised by the attack-receipt acceptance.
   UPDATE public.dnd_players
      SET character=character||jsonb_build_object(
        'class','Wizard','level',1,
+       'race','Halfling','raceVariant','lightfoot','size','Küçük',
        'abilityScores',jsonb_build_object('str',10,'dex',16,'con',10,'int',10,'wis',10,'cha',10),
-       'weaponProficiencies',jsonb_build_array('Uzun Kılıç','Longsword'),
+       'weaponProficiencies',jsonb_build_array('Büyük Kılıç','Greatsword'),
        'classWeaponProficiencies','[]'::jsonb,
        'armorProficiencies','[]'::jsonb,
        'classArmorProficiencies','[]'::jsonb,
@@ -177,19 +179,19 @@ BEGIN
          'version',1,'weaponMode','melee',
          'items',jsonb_build_array(
            jsonb_build_object(
-             'instanceId','weapon-long-sword-001',
-             'catalogId','phb:longsword',
-             'name','Uzun Kılıç',
+             'instanceId','weapon-greatsword-001',
+             'catalogId','phb:greatsword',
+             'name','Büyük Kılıç',
              'quantity',1,
              'equippedSlot','mainHand',
              'attuned',false,
-             'twoHanded',false,
+             'twoHanded',true,
              'snapshot',jsonb_build_object(
-               'id','phb:longsword','name','Uzun Kılıç',
+               'id','phb:greatsword','name','Büyük Kılıç','weaponSourceName','Greatsword',
                'category','weapon','weaponCategory','Askeri','weaponKindCode','M',
-               'damage','1d8','damageType','S',
-               'properties',jsonb_build_array('V'),
-               'versatileDamage','1d10','magical',false,'effects',jsonb_build_object()
+               'damage','2d6','damageType','S',
+               'properties',jsonb_build_array('H','2H'),
+               'magical',false,'effects',jsonb_build_object()
              ),
              'appliedEffects',jsonb_build_object()
            ),

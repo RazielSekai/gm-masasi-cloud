@@ -35,19 +35,47 @@ BEGIN
        'public.s02_roll_gm_weapon_attack_v1(text,text,integer)','EXECUTE') THEN
     RAISE EXCEPTION 'S02_WEAPON_ATTACK_RPC_PRIVILEGE_BOUNDARY_INVALID';
   END IF;
+
+  -- The rule helper recognizes canonical 2014 Small lineages and Heavy property,
+  -- while unknown custom sizes are not guessed from arbitrary race names.
+  IF gm_s02.character_size_category(jsonb_build_object('race','Halfling'))<>'small'
+     OR gm_s02.character_size_category(jsonb_build_object('race','Gnome'))<>'small'
+     OR gm_s02.character_size_category(jsonb_build_object('race','Human'))<>'unknown' THEN
+    RAISE EXCEPTION 'S02_HEAVY_WEAPON_SIZE_CATEGORY_RESOLUTION_INVALID';
+  END IF;
+  IF NOT gm_s02.heavy_weapon_size_disadvantage(
+       jsonb_build_object('race','Halfling'),
+       jsonb_build_object('snapshot',jsonb_build_object('properties',jsonb_build_array('H','2H')))
+     )
+     OR gm_s02.heavy_weapon_size_disadvantage(
+       jsonb_build_object('race','Human'),
+       jsonb_build_object('snapshot',jsonb_build_object('properties',jsonb_build_array('H','2H')))
+     )
+     OR gm_s02.heavy_weapon_size_disadvantage(
+       jsonb_build_object('race','Halfling'),
+       jsonb_build_object('snapshot',jsonb_build_object('properties',jsonb_build_array('V')))
+     ) THEN
+    RAISE EXCEPTION 'S02_HEAVY_WEAPON_SIZE_RULE_HELPER_INVALID';
+  END IF;
+  IF gm_s02.resolve_attack_roll_mode('advantage',true)<>'normal'
+     OR gm_s02.resolve_attack_roll_mode('normal',true)<>'disadvantage'
+     OR gm_s02.resolve_attack_roll_mode('disadvantage',true)<>'disadvantage'
+     OR gm_s02.resolve_attack_roll_mode('advantage',false)<>'advantage' THEN
+    RAISE EXCEPTION 'S02_ATTACK_ADVANTAGE_DISADVANTAGE_COMPOSITION_INVALID';
+  END IF;
   SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
   SELECT * INTO v_encounter FROM gm_combat.encounters WHERE room_id=v_room AND status='active';
   IF NOT FOUND THEN RAISE EXCEPTION 'S02_WEAPON_ATTACK_ACTIVE_ENCOUNTER_FIXTURE_MISSING'; END IF;
 
   -- The approved sheet was created before the encounter in npc-initiative-receipts.sql.
-  -- Do not mutate it here: Combat Owner must see the exact character revision captured
-  -- when the encounter was seeded.
+  -- It is a Small Halfling wearing nonproficient light armor and wielding a Heavy
+  -- Greatsword. Do not mutate it here: Combat Owner sees the exact seeded revision.
   SELECT approved_sheet INTO v_approved_sheet
     FROM gm_s02.bindings
    WHERE room_id=v_room AND member_id=v_pc_one;
   IF v_approved_sheet IS NULL
      OR v_approved_sheet->>'class'<>'Wizard'
-     OR NOT (v_approved_sheet->'weaponProficiencies' @> '["Uzun Kılıç"]'::jsonb)
+     OR NOT (v_approved_sheet->'weaponProficiencies' @> '["Greatsword"]'::jsonb)
      OR NOT EXISTS (
        SELECT 1
          FROM jsonb_array_elements(coalesce(v_approved_sheet #> '{inventoryState,items}','[]'::jsonb)) item(value)
@@ -69,10 +97,10 @@ BEGIN
   SELECT * INTO v_encounter FROM gm_combat.encounters WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
 
   v_marker:=format('[[SALDIRI_ISTEGI:%s:%s:%s:advantage]]',
-    v_pc_one::text,v_goblin,'weapon-long-sword-001');
+    v_pc_one::text,v_goblin,'weapon-greatsword-001');
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   VALUES(v_room,v_room_row.turn_no-1,NULL,'gm',
-    'Uzun Kılıç ile gobline saldır. '||v_marker,'party')
+    'Büyük Kılıç ile gobline saldır. '||v_marker,'party')
   RETURNING id INTO v_gm_message_id;
 
   -- A different room member cannot consume another player's attack marker.
@@ -128,8 +156,9 @@ BEGIN
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_goblin;
   IF v_target_hp_before IS NULL THEN RAISE EXCEPTION 'S02_WEAPON_ATTACK_TARGET_HP_MISSING'; END IF;
 
-  -- Attack with advantage against the low fixture AC. Repeat only with a new GM
-  -- message if the two random dice both show natural 1; no dice value is injectable.
+  -- Request advantage against low fixture AC. The server derives Heavy-weapon
+  -- disadvantage from the Small Halfling sheet, so the two modes cancel to normal.
+  -- Repeat only if the single random die is a natural 1; no dice value is injectable.
   FOR v_attempt IN 1..8 LOOP
     IF v_attempt>1 THEN
       INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
@@ -139,12 +168,14 @@ BEGIN
     END IF;
     v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
     IF v_result->'result'->>'armor_rule_disadvantage'<>'true'
+       OR v_result->'result'->>'heavy_weapon_rule_disadvantage'<>'true'
+       OR v_result->'result'->>'creature_size'<>'small'
        OR v_result->'result'->>'mode'<>'normal'
        OR jsonb_array_length(v_result->'result'->'dice')<>1 THEN
-      RAISE EXCEPTION 'S02_NONPROFICIENT_ARMOR_DID_NOT_CANCEL_ATTACK_ADVANTAGE: %',v_result;
+      RAISE EXCEPTION 'S02_ARMOR_AND_HEAVY_WEAPON_DISADVANTAGE_DID_NOT_CANCEL_ATTACK_ADVANTAGE: %',v_result;
     END IF;
     IF v_result->'result'->>'roll_kind'<>'weapon_attack'
-       OR v_result->'result'->>'weapon_instance_id'<>'weapon-long-sword-001'
+       OR v_result->'result'->>'weapon_instance_id'<>'weapon-greatsword-001'
        OR v_result->'result'->>'target_actor_id'<>v_goblin
        OR (v_result->'result'->>'natural')::integer NOT BETWEEN 1 AND 20
        OR (v_result->'result'->>'target_ac')::integer<>1
@@ -160,16 +191,16 @@ BEGIN
   END LOOP;
   IF NOT v_hit THEN RAISE EXCEPTION 'S02_WEAPON_ATTACK_FIXTURE_NEVER_HIT'; END IF;
 
-  IF (v_result->'result'->>'damage_total')::integer NOT BETWEEN 1 AND 16
-     OR (v_result->'result'->>'damage_dice_total')::integer NOT BETWEEN 1 AND 16
-     OR jsonb_array_length(v_result->'result'->'damage_dice') NOT IN (1,2)
+  IF (v_result->'result'->>'damage_total')::integer NOT BETWEEN 2 AND 48
+     OR (v_result->'result'->>'damage_dice_total')::integer NOT BETWEEN 2 AND 48
+     OR jsonb_array_length(v_result->'result'->'damage_dice') NOT IN (2,4)
      OR v_result->'result'->>'damage_type'<>'slashing'
      OR v_result->'result'->>'damage_applied'<>'false'
      OR v_result->>'request_kind'<>'attack' THEN
     RAISE EXCEPTION 'S02_WEAPON_DAMAGE_ROLL_RECEIPT_INVALID: %',v_result;
   END IF;
   IF (v_result->'result'->>'critical')='true'
-     AND jsonb_array_length(v_result->'result'->'damage_dice')<>2 THEN
+     AND jsonb_array_length(v_result->'result'->'damage_dice')<>4 THEN
     RAISE EXCEPTION 'S02_WEAPON_CRITICAL_DAMAGE_DICE_NOT_DOUBLED';
   END IF;
 

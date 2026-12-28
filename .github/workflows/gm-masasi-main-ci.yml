@@ -59,7 +59,7 @@ jobs:
           deno test supabase/functions/_shared/gm-v5-runtime-integration.test.ts
 
       - name: D&D 5e 2014 equipment rules tests
-        run: node --test tests/equipment-rules-2014/armor-rules.test.cjs
+        run: node --test tests/equipment-rules-2014/armor-rules.test.cjs tests/equipment-rules-2014/weapon-rules.test.cjs
 
       - name: Death saves adapter tests
         run: |
