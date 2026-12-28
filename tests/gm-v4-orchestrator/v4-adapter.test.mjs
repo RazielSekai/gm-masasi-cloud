@@ -507,7 +507,7 @@ test("active Atlas NPC is materialized and receives a stable personality profile
       npc_id: "npc:dahaka",
       name: "Dahaka",
       profile: { summary: "Kadim iblis", details: "Karanlık ve heybetli bir varlık." },
-      private_agenda: "Bu alan ayrı GM-özel tabloda kalır.",
+      private_agenda: "",
       known_fact_refs: ["clue:dahaka-secret"],
       unaware_fact_refs: ["clue:unseen-meeting"],
       current_state: { in_scene: true, status: "present", location: "Zihinsel alan", facts: ["Dahaka kendi geçmişini hatırlıyor."] },
