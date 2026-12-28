@@ -8235,6 +8235,11 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     $('#retryGMRender')?.addEventListener('click',async()=>{activeTab='gm';try{await loadSnapshot(true);}catch(err){toast(err?.message||'GM hafızası yeniden yüklenemedi.');}renderRoom();});
     $('#gmIdentityForm')?.addEventListener('submit',linkCurrentGmIdentity);
     $('#checkGmIdentity')?.addEventListener('click',checkCurrentGmIdentity);
+    $('#loadGMAdventureCampaigns')?.addEventListener('click',loadGMAdventureCampaignDirectory);
+    $('#gmCampaignDirectory')?.addEventListener('click',event=>{
+      const button=event.target?.closest?.('[data-adventure-campaign-assign]');
+      if(button)assignGMAdventureCampaign(button);
+    });
     $('#loadMemoryShadowHistory')?.addEventListener('click',loadMemoryShadowHistoryV1);
     app.querySelectorAll('[data-open-levelup]').forEach(btn=>btn.addEventListener('click',openFirstPendingDevelopment));
     app.querySelectorAll('[data-codex-filter]').forEach(btn=>btn.addEventListener('click',()=>{codexFilter=btn.dataset.codexFilter==='places'?'places':'characters';renderRoom();}));
@@ -11222,6 +11227,114 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     }catch(error){status.textContent='Doğrulama kontrolü başarısız: '+String(error?.message||error||'Bilinmeyen hata');}
     finally{if(button&&button.isConnected)button.disabled=false;}
   }
+  async function callGMAdventureAdmin(action,extra={}) {
+    if(!session?.code||!session?.gmKey)throw new Error('Bu oda için GM yetkisi bulunamadı.');
+    await s02Ready();
+    if(!config?.url||!config?.key)throw new Error('Supabase bağlantı ayarı bulunamadı.');
+    const user=await supabase.auth.getUser();
+    if(user.error)throw user.error;
+    if(!user.data?.user||user.data.user.is_anonymous!==false){
+      throw new Error('Kampanya yönetimi için önce yukarıdaki bölümden GM hesabını kalıcı hesaba dönüştür ve e-posta doğrulamasını tamamla.');
+    }
+    const current=await supabase.auth.getSession();
+    if(current.error||!current.data?.session?.access_token)throw new Error('Kalıcı GM oturumu alınamadı.');
+    const response=await fetch(config.url.replace(/\/+$/,'')+'/functions/v1/gm-adventure-admin',{
+      method:'POST',
+      headers:{
+        apikey:config.key,
+        Authorization:'Bearer '+current.data.session.access_token,
+        'Content-Type':'application/json',
+        Accept:'application/json'
+      },
+      body:JSON.stringify({
+        protocol:'GM_ADVENTURE_ADMIN_V1',
+        action,
+        room_code:String(session.code).toUpperCase(),
+        gm_key:String(session.gmKey),
+        ...extra
+      }),
+      cache:'no-store'
+    });
+    const body=await response.json().catch(()=>null);
+    if(!response.ok||!body||body.protocol!=='GM_ADVENTURE_ADMIN_V1'||body.ok!==true){
+      const code=body?.error?.code||'adventure_admin_request_failed';
+      throw new Error(code==='permanent_user_required'
+        ? 'Kampanya yönetimi için kalıcı GM hesabı ve e-posta doğrulaması gerekli.'
+        : code==='gm_room_authorization_rejected'
+          ? 'Oda GM anahtarı doğrulanamadı. Odayı yeniden açıp tekrar dene.'
+          : code==='campaign_not_registered'
+            ? 'Bu kampanya sürümü özel kayıt deposunda bulunamadı.'
+            : code);
+    }
+    return body;
+  }
+
+  async function loadGMAdventureCampaignDirectory() {
+    const status=$('#gmCampaignDirectoryStatus');
+    const list=$('#gmCampaignDirectory');
+    const button=$('#loadGMAdventureCampaigns');
+    if(!status||!list)return;
+    if(button)button.disabled=true;
+    status.textContent='Kayıtlı kampanyalar güvenli sunucudan yükleniyor…';
+    list.innerHTML='';
+    try{
+      const result=await callGMAdventureAdmin('list_campaigns');
+      const campaigns=Array.isArray(result.campaigns)?result.campaigns:[];
+      if(!campaigns.length){
+        status.textContent='Henüz özel kayıt deposuna yayınlanmış kampanya yok.';
+        list.innerHTML='<div class="empty">Kampanya paketleri sunucu tarafında doğrulanıp kaydedildiğinde burada görünecek.</div>';
+        return;
+      }
+      list.innerHTML=campaigns.map(item=>{
+        return '<article class="panel" style="margin-top:9px;padding:12px">' +
+          '<div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap">' +
+          '<div style="min-width:200px;flex:1">' +
+          '<strong>'+esc(item.title||item.campaign_id)+'</strong>' +
+          '<div class="gm-protocol-help">'+esc(item.campaign_id)+' · v'+esc(item.campaign_version)+'</div>' +
+          '<div class="gm-protocol-help">Dünya: '+esc(item.world_package_id)+' v'+esc(item.world_package_version)+'</div>' +
+          '<div class="gm-protocol-help">Başlangıç modülü: '+esc(item.start_adventure_id)+'</div>' +
+          '</div><button type="button" class="btn btn-ghost" data-adventure-campaign-assign="'+esc(item.campaign_id)+'" data-adventure-campaign-version="'+esc(item.campaign_version)+'">Bu odaya ata</button>' +
+          '</div></article>';
+      }).join('');
+      status.textContent=campaigns.length+' kayıtlı kampanya bulundu. Birini seçerek bu odaya atayabilirsin.';
+    }catch(error){
+      status.textContent='Kampanya listesi alınamadı: '+String(error?.message||error||'Bilinmeyen hata');
+      list.innerHTML='<div class="empty">Sunucu oda GM yetkisini veya kalıcı hesap oturumunu doğrulayamamış olabilir. Canlı kurulumda gm-adventure-admin ve kampanya registry migration’ları etkin olmalı.</div>';
+    }finally{
+      if(button&&button.isConnected)button.disabled=false;
+    }
+  }
+
+  async function assignGMAdventureCampaign(button) {
+    const campaignId=String(button?.dataset?.adventureCampaignAssign||'');
+    const campaignVersion=String(button?.dataset?.adventureCampaignVersion||'');
+    if(!campaignId||!campaignVersion)return;
+    if(!window.confirm(campaignId+' v'+campaignVersion+' bu odaya atanacak ve macera başlangıç sahnesi kurulacak. Oda başka bir kampanyaya atanmışsa işlem reddedilir. Devam edilsin mi?'))return;
+    const status=$('#gmCampaignDirectoryStatus');
+    button.disabled=true;
+    if(status)status.textContent='Kampanya paketleri ve oda yetkisi doğrulanıyor; başlangıç sahnesi kuruluyor…';
+    try{
+      const result=await callGMAdventureAdmin('assign_campaign',{
+        campaign_id:campaignId,
+        campaign_version:campaignVersion
+      });
+      const assignment=result.assignment||{};
+      let sceneTitle=String(assignment.active_node_id||'');
+      try{
+        const current=await callGMAdventureAdmin('get_context');
+        if(current.status==='context_ready'&&current.context?.active_scene?.node_title){
+          sceneTitle=String(current.context.active_scene.node_title);
+        }
+      }catch{/* Assignment committed; context refresh can be retried from the campaign panel. */}
+      if(status)status.textContent=(result.status==='already_assigned'?'Bu kampanya zaten atanmış. ':'Kampanya atandı. ')+
+        'Aktif başlangıç: '+sceneTitle+' · imleç revizyonu '+String(assignment.cursor_revision??0)+'.';
+      await loadGMAdventureCampaignDirectory();
+    }catch(error){
+      if(status)status.textContent='Kampanya atanamadı: '+String(error?.message||error||'Bilinmeyen hata');
+      button.disabled=false;
+    }
+  }
+
   function renderGM(room,players,messages,actions){
     const privateMemory=getCurrentGmMemory(room);
     if(!privateMemory){
@@ -11234,7 +11347,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     const breakdown=sections.map(x=>`<div class="statline"><span>${esc(x.label)}</span><strong>${x.text.length.toLocaleString('tr-TR')}</strong></div>`).join('');
     const checkpoint=gmMemory.checkpoint?.status==='pending'&&gmMemory.checkpoint?.recommended?gmMemory.checkpoint:null;
     const checkpointNotice=checkpoint?`<section class="panel" style="border:1px solid #c49a5e;background:linear-gradient(120deg,rgba(196,154,94,.16),rgba(24,20,34,.92));margin-bottom:12px"><div class="section-kicker">✦ GM KONTROL NOKTASI</div><h2 class="section-title">Yeni GM konuşması öneriliyor</h2><p class="section-intro"><b>${esc(checkpoint.type==='story_break'?'Hikâye bölümü tamamlandı':checkpoint.type==='context_pressure'?'Konuşma bağlamı yenilenmeli':'Hikâye ve bağlam için uygun devir noktası')}</b></p><p>${esc(checkpoint.reason||'GM yeni konuşmaya geçiş önerdi.')}</p><div class="gm-protocol-help">Devir özeti: ${esc(checkpoint.handoff_summary||'Tam başlangıç paketi uygulamanın mevcut hafızasından üretilecek.')}</div><button type="button" id="copyGMStartPacketCheckpoint" class="btn btn-gold full" style="margin-top:10px">Kontrol noktası paketini kopyala · ${esc(checkpoint.id||'')}</button><div class="gm-protocol-help" style="margin-top:7px">Bu paketi yeni ChatGPT konuşmasına gönder. Yeni GM, ilk güncellemesinde kontrol noktası kimliğini onaylayacak. Uygulama kendiliğinden ChatGPT'de yeni sohbet açamaz; sohbeti sen açarsın.</div></section>`:'';
-    return `<div class="stack"><section class="panel" id="gmIdentityPanel"><h3>Gemini Oyun Yöneticisi hesabı</h3><p class="section-intro">Oda kurarken açılan geçici oyuncu oturumunu aynı kullanıcı kimliğiyle kalıcı hesaba dönüştür. Böylece oda sahipliği ve karakter bağlantısı korunur. Yalnızca e-posta doğrulaması tamamlanmış GM hesabı Gemini turu başlatabilir.</p><form id="gmIdentityForm" class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:10px"><div class="field"><label for="gmIdentityEmail">E-posta adresin</label><input id="gmIdentityEmail" name="email" type="email" autocomplete="email" maxlength="254" placeholder="sen@ornek.com" required></div><div class="field"><label for="gmIdentityPassword">Yeni hesap parolası</label><input id="gmIdentityPassword" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="En az 8 karakter" required></div><div style="grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-gold" type="submit">GM hesabımı doğrulamaya gönder</button><button class="btn btn-ghost" type="button" id="checkGmIdentity">E-posta doğrulamasını kontrol et</button></div></form><div id="gmIdentityStatus" class="notice" role="status" aria-live="polite">Hesabın henüz kontrol edilmedi. Bu işlem mevcut kullanıcı kimliğini korur.</div></section><div class="notice" id="geminiAutoGMState" style="border-color:${geminiAutoGmUiStatusV1.isError?'#b87948':''};color:${geminiAutoGmUiStatusV1.isError?'#f0d5a1':''}">${esc(geminiAutoGmUiStatusV1.message)}</div><button type="button" class="btn btn-ghost" id="retryGeminiAutoGM" ${geminiAutoGmUiStatusV1.showRetry?'':'hidden'}>Gemini turunu yeniden dene</button>
+    return `<div class="stack"><section class="panel" id="gmIdentityPanel"><h3>Gemini Oyun Yöneticisi hesabı</h3><p class="section-intro">Oda kurarken açılan geçici oyuncu oturumunu aynı kullanıcı kimliğiyle kalıcı hesaba dönüştür. Böylece oda sahipliği ve karakter bağlantısı korunur. Yalnızca e-posta doğrulaması tamamlanmış GM hesabı Gemini turu başlatabilir.</p><form id="gmIdentityForm" class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:10px"><div class="field"><label for="gmIdentityEmail">E-posta adresin</label><input id="gmIdentityEmail" name="email" type="email" autocomplete="email" maxlength="254" placeholder="sen@ornek.com" required></div><div class="field"><label for="gmIdentityPassword">Yeni hesap parolası</label><input id="gmIdentityPassword" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="En az 8 karakter" required></div><div style="grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-gold" type="submit">GM hesabımı doğrulamaya gönder</button><button class="btn btn-ghost" type="button" id="checkGmIdentity">E-posta doğrulamasını kontrol et</button></div></form><div id="gmIdentityStatus" class="notice" role="status" aria-live="polite">Hesabın henüz kontrol edilmedi. Bu işlem mevcut kullanıcı kimliğini korur.</div></section><section class="panel" id="gmCampaignPanel"><h3>Kayıtlı Kampanyalar</h3><p class="section-intro">Doğrulanmış özel kampanya paketlerinden birini bu odaya ata. Bu işlem ilk macera sahnesini kurar; mevcut bir oda başka bir kampanyaya geçirilemez.</p><button type="button" id="loadGMAdventureCampaigns" class="btn btn-ghost">Kampanyaları yükle</button><div id="gmCampaignDirectoryStatus" class="notice" role="status" aria-live="polite" style="margin-top:10px">Kampanyaları görmek için listeyi yükle. Kalıcı GM hesabı ve oda GM anahtarı doğrulaması gerekir.</div><div id="gmCampaignDirectory"></div><p class="gm-protocol-help" style="margin-top:8px">Kampanya listesi boşsa paket henüz özel sunucu deposuna yayınlanmamıştır. Oyuncular bu seçim ekranını görmez.</p></section><div class="notice" id="geminiAutoGMState" style="border-color:${geminiAutoGmUiStatusV1.isError?'#b87948':''};color:${geminiAutoGmUiStatusV1.isError?'#f0d5a1':''}">${esc(geminiAutoGmUiStatusV1.message)}</div><button type="button" class="btn btn-ghost" id="retryGeminiAutoGM" ${geminiAutoGmUiStatusV1.showRetry?'':'hidden'}>Gemini turunu yeniden dene</button>
       ${checkpointNotice}
       ${memoryReady?'':'<div class="notice" style="border-color:#b87948;color:#f0d5a1">Kalıcılık hafızası henüz veritabanına eklenmemiş. V2 hafıza SQL güncellemesi olmadan V3 aktarımını kullanma.</div>'}
       ${atlasReady&&Array.isArray(snapshot?.journal)?'':'<div class="notice" style="border-color:#b87948;color:#f0d5a1">Günlük/Külliyat veritabanı güncellemesi henüz tamamlanmamış. Günlük ve Külliyat kayıtları kalıcı olmayabilir.</div>'}
