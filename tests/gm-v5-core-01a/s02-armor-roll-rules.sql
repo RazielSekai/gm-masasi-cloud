@@ -1,5 +1,7 @@
 -- Server-authoritative D&D 5e 2014 armor roll restrictions.
 -- Runs only in the disposable PostgreSQL 17 S-02 fixture.
+BEGIN;
+
 DO $armor_rolls$
 DECLARE
   v_room_id uuid := '10000000-0000-4000-8000-000000000001';
@@ -166,5 +168,28 @@ BEGIN
   END IF;
 
   RAISE NOTICE 'PASS: S-02 derives armor/shield proficiency penalties, Stealth disadvantage, Mithral exception and spellcasting block from persisted equipment.';
+
+  -- Unknown armor classification must fail closed for spell and roll safety.
+  UPDATE public.dnd_players
+     SET character = character || jsonb_build_object(
+       'inventoryState',jsonb_build_object(
+         'version',1,
+         'items',jsonb_build_array(jsonb_build_object(
+           'instanceId','armor-rule-test-unknown','name','Bilinmeyen Zırh',
+           'quantity',1,'equippedSlot','armor',
+           'snapshot',jsonb_build_object('category','armor','armorType','özel')
+         ))
+       )
+     )
+   WHERE id=v_player_two AND room_id=v_room_id;
+  SELECT character INTO v_character
+    FROM public.dnd_players WHERE id=v_player_two AND room_id=v_room_id;
+  v_state := gm_s02.character_armor_rule_state(v_character);
+  IF v_state->>'untrained_armor'<>'true'
+     OR v_state->>'spellcasting_blocked'<>'true' THEN
+    RAISE EXCEPTION 'S02_UNKNOWN_ARMOR_DID_NOT_FAIL_CLOSED: %',v_state;
+  END IF;
 END;
 $armor_rolls$;
+
+ROLLBACK;
