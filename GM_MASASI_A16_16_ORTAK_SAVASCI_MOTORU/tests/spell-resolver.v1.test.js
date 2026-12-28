@@ -101,6 +101,7 @@ test('Fireball area damage uses one effect-scoped damage roll and separate saves
   const effect = {
     effect_id: 'fireball',
     kind: 'damage',
+    trigger: { event_type: 'spell_cast', actor_role: 'caster', activation: 'automatic' },
     target: {
       entity_type: 'creature',
       role: 'all_eligible_creatures',
@@ -145,10 +146,78 @@ test('Fireball area damage uses one effect-scoped damage roll and separate saves
   assert.equal(result.mechanical_result.roll_receipt_ids.filter((id) => id === sharedDamage.receipt_id).length, 1);
 });
 
+test('Acid Splash style simultaneous selected targets share one damage roll', () => {
+  const effect = {
+    effect_id: 'acid_splash',
+    kind: 'damage',
+    trigger: { event_type: 'spell_cast', actor_role: 'caster', activation: 'automatic' },
+    target: {
+      entity_type: 'creature',
+      role: 'selected_target',
+      count: { minimum: 1, maximum: 2, unit: 'creatures' },
+      range: { kind: 'point', distance: 60, unit: 'feet', shape: null, area_size: null, special_text: null },
+      area: null,
+      display_text: 'Birbirine en fazla 5 fit uzaklıkta iki yaratık.',
+    },
+    damage: { dice: '1d6', type: 'acid' },
+    save: { ability: 'dexterity', success: 'none', failure: 'full' },
+  };
+  const sharedDamage = receipt('acid_splash', null, 'damage', {
+    scope: 'effect', dice_expression: '1d6', total: 5, critical: false,
+  });
+  const result = Resolver.resolve(base(effect, {
+    plan: { ...base(effect).plan, target_ids: ['npc-1', 'npc-2'] },
+    target_validation_receipt: { ...binding(), target_ids: ['npc-1', 'npc-2'] },
+    target_snapshots: {
+      'npc-1': { actorId: 'npc-1', armorClass: 13 },
+      'npc-2': { actorId: 'npc-2', armorClass: 12 },
+    },
+    roll_receipts: [
+      sharedDamage,
+      receipt('acid_splash', 'npc-1', 'saving_throw', { total: 18, ability: 'dexterity' }),
+      receipt('acid_splash', 'npc-2', 'saving_throw', { total: 8, ability: 'dexterity' }),
+    ],
+  }));
+  assert.equal(result.status, 'resolved');
+  assert.deepEqual(result.event_drafts.map((x) => x.payload.amount), [0, 5]);
+  assert.ok(result.mechanical_result.targets.every((x) => x.damage_roll_scope === 'effect'));
+  assert.ok(result.mechanical_result.targets.every((x) => x.damage_receipt_id === sharedDamage.receipt_id));
+});
+
+test('multi-target selected damage is not shared when effects resolve on separate triggers', () => {
+  const effect = {
+    effect_id: 'later_damage',
+    kind: 'damage',
+    trigger: { event_type: 'creature_entered_area', actor_role: 'target', activation: 'automatic' },
+    target: {
+      entity_type: 'creature',
+      role: 'selected_target',
+      count: { minimum: 1, maximum: 2, unit: 'creatures' },
+      range: null,
+      area: null,
+      display_text: 'Ayrı ayrı tetiklenen yaratıklar.',
+    },
+    damage: { dice: '1d6', type: 'acid' },
+  };
+  const result = Resolver.resolve(base(effect, {
+    plan: { ...base(effect).plan, target_ids: ['npc-1', 'npc-2'] },
+    target_validation_receipt: { ...binding(), target_ids: ['npc-1', 'npc-2'] },
+    target_snapshots: {
+      'npc-1': { actorId: 'npc-1', armorClass: 13 },
+      'npc-2': { actorId: 'npc-2', armorClass: 12 },
+    },
+    roll_receipts: [
+      receipt('later_damage', null, 'damage', { scope: 'effect', dice_expression: '1d6', total: 5 }),
+    ],
+  }));
+  assert.equal(result.code, 'ROLL_RECEIPT_SCOPE_INVALID');
+});
+
 test('missing Fireball damage requests one shared roll while saves remain target-scoped', () => {
   const effect = {
     effect_id: 'fireball',
     kind: 'damage',
+    trigger: { event_type: 'spell_cast', actor_role: 'caster', activation: 'automatic' },
     target: {
       entity_type: 'creature',
       role: 'all_eligible_creatures',
@@ -183,6 +252,7 @@ test('area-wide damage rejects per-target damage receipts', () => {
   const effect = {
     effect_id: 'fireball',
     kind: 'damage',
+    trigger: { event_type: 'spell_cast', actor_role: 'caster', activation: 'automatic' },
     target: {
       entity_type: 'creature',
       role: 'all_eligible_creatures',
@@ -221,6 +291,7 @@ test('duplicate shared area damage receipts are rejected', () => {
   const effect = {
     effect_id: 'fireball',
     kind: 'damage',
+    trigger: { event_type: 'spell_cast', actor_role: 'caster', activation: 'automatic' },
     target: {
       entity_type: 'creature',
       role: 'all_eligible_creatures',
