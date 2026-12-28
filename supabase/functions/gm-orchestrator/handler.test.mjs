@@ -65,6 +65,28 @@ test("only newly upserted in-scene NPCs named in this turn's narration join the 
   assert.deepEqual(ids, ["npc:arven", "npc:deneme-muhafiz"]);
 });
 
+test("explicitly narrated NPC departures leave the server-owned scene roster", () => {
+  const ids = mergeCurrentTurnNpcSceneUpserts(
+    ["npc:arven", "npc:leaving-guard", "npc:unmentioned-ally", "npc:removed-npc"],
+    {
+      narrative: "Giden Muhafız avludan ayrılırken Yeni Nöbetçi kapının yanında yerini aldı.",
+      scene_bridge: { resolved_beat: "Giden Muhafız artık sahnede değil." },
+      memory_patch: {
+        set: {},
+        upsert: {
+          npcs: [
+            { id: "npc:leaving-guard", name: "Giden Muhafız", in_scene: false },
+            { id: "npc:new-watch", name: "Yeni Nöbetçi", in_scene: true },
+            { id: "npc:unmentioned-ally", name: "Gizli Müttefik", in_scene: false },
+          ],
+        },
+        remove: { npcs: ["npc:removed-npc"] },
+      },
+    },
+  );
+  assert.deepEqual(ids, ["npc:arven", "npc:unmentioned-ally", "npc:new-watch"]);
+});
+
 test("narrative continuity uses bounded recent resolutions, not the cumulative resolved-hook archive", () => {
   const context = buildNarrativeContinuityContext({
     npc_reactions: [" tepki-1 ", "tepki-2", "tepki-3"],
