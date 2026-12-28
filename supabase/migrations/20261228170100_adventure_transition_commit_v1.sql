@@ -92,8 +92,25 @@ CREATE TABLE gm_adventure.transition_receipts (
 CREATE INDEX gm_adventure_receipts_room_turn_idx
   ON gm_adventure.transition_receipts(room_id,evidence_turn_no DESC);
 
+CREATE TABLE gm_adventure.packages (
+  package_id text NOT NULL CHECK (package_id ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
+  package_version text NOT NULL CHECK (package_version ~ '^[0-9]+\\.[0-9]+\\.[0-9]+([-+][0-9A-Za-z.-]+)?$'),
+  package_payload jsonb NOT NULL CHECK (
+    pg_catalog.jsonb_typeof(package_payload)='object'
+    AND package_payload->>'protocol'='GM_ADVENTURE_PACKAGE_V1'
+    AND package_payload->'schema_version'='1'::jsonb
+    AND package_payload->>'package_id'=package_id
+    AND package_payload->>'package_version'=package_version
+    AND pg_catalog.jsonb_typeof(package_payload->'chapters')='array'
+    AND pg_catalog.octet_length(package_payload::text)<=256000
+  ),
+  registered_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY(package_id,package_version)
+);
+
 ALTER TABLE gm_adventure.cursors ENABLE ROW LEVEL SECURITY;
 ALTER TABLE gm_adventure.transition_receipts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE gm_adventure.packages ENABLE ROW LEVEL SECURITY;
 
 REVOKE ALL ON ALL TABLES IN SCHEMA gm_adventure FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA gm_adventure FROM PUBLIC, anon, authenticated, service_role;
