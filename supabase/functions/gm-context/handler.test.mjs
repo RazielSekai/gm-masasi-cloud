@@ -813,7 +813,10 @@ test('signed Runtime first contact resolves an NPC from the full signed message,
             npc_id: 'npc:smuggler',
             name: 'Smuggler',
             private_agenda: 'Denetimden önce yükü elden çıkarmak.',
-            profile: { summary: 'Hesapçı ve temkinli bir kaçakçı.' },
+            profile: {
+              summary: 'Hesapçı ve temkinli bir kaçakçı.',
+              memory_profile: { personality_profile_v1: { temperament: ['hesapçı'] } },
+            },
             known_fact_refs: [],
             unaware_fact_refs: [],
             relationships: [],
@@ -837,7 +840,13 @@ test('signed Runtime first contact resolves an NPC from the full signed message,
   const data = await response.json();
   const npcCall = calls.find((x) => x.url.endsWith('/rpc/dnd_get_narrative_context_read_v1'));
   assert.deepEqual(npcCall.body.p_npc_ids, ['npc:watcher', 'npc:smuggler']);
+  assert.equal(calls.some((x) => x.url.endsWith('/rpc/dnd_search_gm_memory_archive_v1')), false);
+  assert.equal(calls.some((x) => x.url.endsWith('/rpc/dnd_search_gm_story_archive_v1')), false);
   assert.ok(data.bundle.narrative_context.npc_context.some((npc) => npc.npc_id === 'npc:smuggler'));
+  assert.deepEqual(
+    data.bundle.narrative_context.npc_context.find((npc) => npc.npc_id === 'npc:smuggler').profile.memory_profile.personality_profile_v1.temperament,
+    ['hesapçı'],
+  );
   assert.equal(
     data.bundle.narrative_context.npc_context.find((npc) => npc.npc_id === 'npc:smuggler').private_agenda,
     'Denetimden önce yükü elden çıkarmak.',
