@@ -593,7 +593,7 @@ BEGIN
     '66000000-0000-4000-8000-000000000023',
     '67000000-0000-4000-8000-000000000023',
     'crossbow-expert-loading-second:'||(v_result->>'receipt_id'),
-    'sha256:'||repeat('g',64),(v_result->>'receipt_id')::uuid
+    'sha256:'||repeat('8',64),(v_result->>'receipt_id')::uuid
   );
   IF v_apply->>'status'<>'committed'
      OR v_apply->'ammunition_consumed'->>'instance_id'<>'ammo-crossbow-bolts-extra-attack'
