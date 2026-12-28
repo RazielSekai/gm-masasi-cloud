@@ -13,6 +13,62 @@ function response(body, status = 200) {
     headers: { "content-type": "application/json" },
   });
 }
+function validPackage() {
+  return {
+    protocol: "GM_ADVENTURE_PACKAGE_V1",
+    schema_version: 1,
+    package_id: "kulkapaninin-kuzey-yolu",
+    package_version: "1.0.0",
+    title: "Kuzey Yolu",
+    start_node_id: "node:han",
+    chapters: [{
+      chapter_id: "chapter:ilk",
+      title: "İlk",
+      description: "Başlangıç",
+      nodes: [
+        {
+          node_id: "node:han",
+          title: "Han",
+          description: "Başlangıç",
+          entry_conditions: [],
+          objectives: [],
+          npc_refs: [],
+          clue_refs: [],
+          secret_refs: [],
+          completion_conditions: [],
+          transitions: [{
+            transition_id: "transition:kuzey",
+            target_node_id: "node:kuzey",
+            description: "Kuzeye ilerle",
+            completion_policy: {
+              policy_version: 1,
+              requirements: [{
+                requirement_id: "requirement:dex-check",
+                event_type: "roll_resolved",
+                source_kind: "s02_check_receipt",
+                ability: "dex",
+                check_outcome: "success",
+              }],
+            },
+          }],
+        },
+        {
+          node_id: "node:kuzey",
+          title: "Kuzey",
+          description: "Yol",
+          entry_conditions: [],
+          objectives: [],
+          npc_refs: [],
+          clue_refs: [],
+          secret_refs: [],
+          completion_conditions: [],
+          transitions: [],
+        },
+      ],
+    }],
+  };
+}
+
 function make(fetchImpl) {
   const loaded = [];
   const deps = createAdventureTransitionSupabaseDependenciesV1({
@@ -82,6 +138,72 @@ test("trusted package loader yalnızca dep injection üzerinden korunur", async 
   assert.deepEqual(result, { packageId: "campaign-a", packageVersion: "2.1.0" });
   assert.deepEqual(loaded, [["campaign-a", "2.1.0"]]);
 });
+
+test("paket registry varsayılan okuyucusu sabit service-only RPC ile sürümlü paketi yükler", async () => {
+  const calls = [];
+  const packageValue = validPackage();
+  const deps = createAdventureTransitionSupabaseDependenciesV1({
+    supabaseUrl: URL,
+    serviceRoleKey: KEY,
+    fetchImpl: async (url, init) => {
+      calls.push({ url: String(url), init });
+      return response({ status: "found", package: packageValue });
+    },
+  });
+  const loaded = await deps.loadPackage(packageValue.package_id, packageValue.package_version);
+  assert.deepEqual(loaded, packageValue);
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0].url.endsWith("/gm_adventure_get_package_v1"));
+  assert.deepEqual(JSON.parse(calls[0].init.body), {
+    p_package_id: packageValue.package_id,
+    p_package_version: packageValue.package_version,
+  });
+});
+test("paket registry okuyucusu bulunmayan sürümü sessizce kabul etmez", async () => {
+  const deps = createAdventureTransitionSupabaseDependenciesV1({
+    supabaseUrl: URL,
+    serviceRoleKey: KEY,
+    fetchImpl: async () => response({ status: "not_found" }),
+  });
+  await assert.rejects(
+    () => deps.loadPackage("missing-package", "1.0.0"),
+    /ADVENTURE_PACKAGE_NOT_FOUND/,
+  );
+});
+test("paket registry yazıcısı önce kanonik TypeScript paket doğrulamasını çalıştırır", async () => {
+  const calls = [];
+  const packageValue = validPackage();
+  const deps = createAdventureTransitionSupabaseDependenciesV1({
+    supabaseUrl: URL,
+    serviceRoleKey: KEY,
+    fetchImpl: async (url, init) => {
+      calls.push({ url: String(url), init });
+      return response({ status: "registered_or_existing", package_id: packageValue.package_id });
+    },
+  });
+  const result = await deps.registerPackage(packageValue);
+  assert.equal(result.status, "registered_or_existing");
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0].url.endsWith("/gm_adventure_register_package_v1"));
+  assert.deepEqual(JSON.parse(calls[0].init.body), { p_package: packageValue });
+});
+test("geçersiz paket veritabanına gönderilmeden reddedilir", async () => {
+  let calls = 0;
+  const deps = createAdventureTransitionSupabaseDependenciesV1({
+    supabaseUrl: URL,
+    serviceRoleKey: KEY,
+    fetchImpl: async () => {
+      calls++;
+      return response({ status: "registered_or_existing" });
+    },
+  });
+  await assert.rejects(
+    () => deps.registerPackage({ protocol: "wrong", schema_version: 1 }),
+    /ADVENTURE_PACKAGE_REGISTRATION_VALIDATION_FAILED/,
+  );
+  assert.equal(calls, 0);
+});
+
 test("servis rolü HTTP hataları SQL içeriğini veya anahtarı sızdırmaz", async () => {
   const { deps } = make(async () => new Response("secret SQL detail " + KEY, { status: 403 }));
   await assert.rejects(
