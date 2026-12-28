@@ -6359,11 +6359,11 @@ if(typeof module==='object'&&module.exports)module.exports=api;else g.GMSceneEng
     return (pa.includes('L')&&pb.includes('L'))||inventoryHasDualWielder(c);
   }
   function inventoryMatchingAmmunition(state,weaponDefinition){
-    const d=weaponDefinition||{};const props=Array.isArray(d.properties)?d.properties:[];if(!(props.includes('A')||String(d.weaponKindCode||'')==='R'))return null;
-    const weaponName=normalizeFeatSearch(d.name||'');const candidates=(state?.items||[]).filter(x=>x.quantity>0&&inventoryDefinition(x).category==='ammunition');if(!candidates.length)return null;
-    let pattern=null;if(/arbalet|crossbow/.test(weaponName))pattern=/(arbalet|kisa ok|bolt|civata)/;else if(/yay|bow/.test(weaponName))pattern=/(ok|arrow)/;else if(/sapan|sling/.test(weaponName))pattern=/(sapan|tas|mermi|bullet)/;
-    const matching=pattern?candidates.find(x=>pattern.test(normalizeFeatSearch(inventoryDefinition(x).name||x.name||''))):null;
-    return matching||(candidates.length===1?candidates[0]:null);
+    const match=GM_MASASI_EQUIPMENT_RULES_V1.findMatchingWeaponAmmunition(
+      (state?.items||[]).map(item=>({...inventoryDefinition(item),...item,category:inventoryDefinition(item).category})),
+      weaponDefinition
+    );
+    return match.ammunition||null;
   }
   function inventoryWeaponAttack(c,instance){
     const item=inventoryDefinition(instance);const props=item.properties||[];const finesse=props.includes('F')||props.includes('finesse');const isRanged=(item.category==='weapon'&&((props.includes('A')||props.includes('ammunition')||item.weaponKindCode==='R')||['Ranged','Menzilli'].includes(item.weaponCategory)));
@@ -6376,7 +6376,7 @@ if(typeof module==='object'&&module.exports)module.exports=api;else g.GMSceneEng
     const offhand=instance?.equippedSlot==='offHand';const abilityDamage=offhand&&!inventoryHasTwoWeaponStyle(c)?Math.min(0,mod):mod;const mainHand=state.items.find(x=>x.equippedSlot==='mainHand');const mainDef=mainHand?inventoryDefinition(mainHand):null;const isOneHanded=mainDef?.category==='weapon'&&!(mainDef.properties||[]).includes('2H')&&!mainHand.twoHanded;const duelingBonus=instance?.equippedSlot==='mainHand'&&!isRanged&&inventoryHasDuelingStyle(c)&&isOneHanded&&!state.items.some(x=>x.equippedSlot==='offHand')?2:0;const totalDamageBonus=abilityDamage+damageBonus+duelingBonus;
     const dice=versatile&&item.versatileDamage?item.versatileDamage:item.damage||'—';const damageSuffix=totalDamageBonus===0?'':`${totalDamageBonus>0?'+':''}${totalDamageBonus}`;
     const extraText=extras.map(x=>`${x.dice} ${x.type==='same'?'silah hasarı':INVENTORY_DAMAGE_LABELS[x.type]||x.type}`).join(' + ');
-    const styleAttackBonus=isRanged&&inventoryHasArcheryStyle(c)?2:0;const attackBonusD4=inventoryActiveBonuses(state).bonusAttackD4;const effectSources=[...attackItems,instance,...(ammoInstance?[ammoInstance]:[])].map(inventoryItemEffects);for(const activeEffect of (state.activeEffects||[]))effectSources.push(activeEffect.effects||{});const conditionalBonusDamage=effectSources.flatMap(e=>e.conditionalBonusDamage||[]);const conditionalRules=effectSources.flatMap(e=>e.conditionalRules||[]);const criticalRuleNotes=effectSources.flatMap(e=>e.criticalRuleNotes||[]);const criticalBonusDamage=effectSources.flatMap(e=>e.criticalBonusDamage||[]);const criticalFlatBonusDamage=effectSources.flatMap(e=>e.criticalFlatBonusDamage||[]);const criticalTempHp=effectSources.reduce((n,e)=>Math.max(n,Number(e.criticalTempHp)||0),0);const criticalDamageBonus=effectSources.reduce((n,e)=>n+(Number(e.criticalDamageBonus)||0),0);const criticalDamageType=effectSources.find(e=>e.criticalDamageType)?.criticalDamageType||'';const specialRules=effectSources.flatMap(e=>e.specialRules||[]);return {ability,attack:mod+prof+magicAttack+styleAttackBonus,attackBonusD4,proficient:prof>0,damage:`${dice}${damageSuffix}${extraText?' + '+extraText:''}`,baseDamageDice:String(dice||''),damageFlatBonus:totalDamageBonus,bonusDamage:extras,conditionalBonusDamage,conditionalRules,criticalRuleNotes,criticalBonusDamage,criticalFlatBonusDamage,criticalTempHp,criticalDamageBonus,criticalDamageType,specialRules,ammoInstanceId:ammoInstance?.instanceId||'',ammoName:ammoInstance?.name||'',ammoMagicOnHit:!!ammoInstance?.appliedEffects?.consumesMagicOnHit,weaponDamageReductionDice:reductionDice,range:item.range||'',properties:(item.propertyLabels||props.map(x=>INVENTORY_PROPERTY_LABELS[x]||x)).join(', '),damageType:item.damageType||'',offhand,bonusAction:offhand&&inventoryTwoWeaponEligible(c,state),abilityDamage,duelingBonus,styleAttackBonus,versatile,versatileDamage:item.versatileDamage||''};
+    const styleAttackBonus=isRanged&&inventoryHasArcheryStyle(c)?2:0;const attackBonusD4=inventoryActiveBonuses(state).bonusAttackD4;const effectSources=[...attackItems,instance,...(ammoInstance?[ammoInstance]:[])].map(inventoryItemEffects);for(const activeEffect of (state.activeEffects||[]))effectSources.push(activeEffect.effects||{});const conditionalBonusDamage=effectSources.flatMap(e=>e.conditionalBonusDamage||[]);const conditionalRules=effectSources.flatMap(e=>e.conditionalRules||[]);const criticalRuleNotes=effectSources.flatMap(e=>e.criticalRuleNotes||[]);const criticalBonusDamage=effectSources.flatMap(e=>e.criticalBonusDamage||[]);const criticalFlatBonusDamage=effectSources.flatMap(e=>e.criticalFlatBonusDamage||[]);const criticalTempHp=effectSources.reduce((n,e)=>Math.max(n,Number(e.criticalTempHp)||0),0);const criticalDamageBonus=effectSources.reduce((n,e)=>n+(Number(e.criticalDamageBonus)||0),0);const criticalDamageType=effectSources.find(e=>e.criticalDamageType)?.criticalDamageType||'';const specialRules=effectSources.flatMap(e=>e.specialRules||[]);const ammoMatch=GM_MASASI_EQUIPMENT_RULES_V1.findMatchingWeaponAmmunition(state.items.map(x=>({...inventoryDefinition(x),...x,category:inventoryDefinition(x).category})),item);const wielderSize=String(c.size||raceDef(c.race,c.raceVariant).size||'Orta');const weaponRuleDisadvantage=GM_MASASI_EQUIPMENT_RULES_V1.hasHeavyWeaponSmallWielderDisadvantage({weapon:item,wielderSize});return {ability,attack:mod+prof+magicAttack+styleAttackBonus,attackBonusD4,proficient:prof>0,ammoRequired:ammoMatch.required,ammoAvailable:!!ammoMatch.ammunition,ammoFailure:ammoMatch.reason,weaponRuleDisadvantage,wielderSize,damage:`${dice}${damageSuffix}${extraText?' + '+extraText:''}`,baseDamageDice:String(dice||''),damageFlatBonus:totalDamageBonus,bonusDamage:extras,conditionalBonusDamage,conditionalRules,criticalRuleNotes,criticalBonusDamage,criticalFlatBonusDamage,criticalTempHp,criticalDamageBonus,criticalDamageType,specialRules,ammoInstanceId:ammoInstance?.instanceId||'',ammoName:ammoInstance?.name||'',ammoMagicOnHit:!!ammoInstance?.appliedEffects?.consumesMagicOnHit,weaponDamageReductionDice:reductionDice,range:item.range||'',properties:(item.propertyLabels||props.map(x=>INVENTORY_PROPERTY_LABELS[x]||x)).join(', '),damageType:item.damageType||'',offhand,bonusAction:offhand&&inventoryTwoWeaponEligible(c,state),abilityDamage,duelingBonus,styleAttackBonus,versatile,versatileDamage:item.versatileDamage||''};
   }
   function inventoryWeight(state){const items=(state?.items||[]).map(x=>({...inventoryDefinition(x),quantity:x.quantity}));return GM_MASASI_EQUIPMENT_RULES_V1.equipmentCarryWeight(items,state?.currency||{});}
   function inventoryCarryProfile(c,stateOverride=null){
@@ -7444,6 +7444,101 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
       && (normalizedAbility === 'str' || normalizedAbility === 'dex');
   }
 
+
+  function normalizedEquipmentName(value) {
+    return String(value ?? '')
+      .toLocaleLowerCase('tr-TR')
+      .normalize('NFD')
+      .replace(/[\\u0300-\\u036f]/g, '')
+      .replace(/ı/g, 'i')
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+  }
+
+  function itemCategory(item) {
+    return String(item?.category || item?.snapshot?.category || '').toLocaleLowerCase('tr-TR');
+  }
+
+  function hasWeaponProperty(weapon, code, label = '') {
+    const properties = Array.isArray(weapon?.properties) ? weapon.properties
+      : Array.isArray(weapon?.snapshot?.properties) ? weapon.snapshot.properties : [];
+    const labels = Array.isArray(weapon?.propertyLabels) ? weapon.propertyLabels
+      : Array.isArray(weapon?.snapshot?.propertyLabels) ? weapon.snapshot.propertyLabels : [];
+    return properties.map(String).includes(code)
+      || labels.some(value => normalizedEquipmentName(value) === normalizedEquipmentName(label));
+  }
+
+  /** Family required by the 2014 Ammunition weapon property; thrown weapons do not require ammo. */
+  function weaponAmmunitionFamily(weapon) {
+    if (!hasWeaponProperty(weapon, 'A', 'Cephane')) return '';
+    const source = normalizedEquipmentName([
+      weapon?.weaponSourceName,
+      weapon?.snapshot?.weaponSourceName,
+      weapon?.name,
+      weapon?.snapshot?.name,
+      weapon?.catalogId,
+      weapon?.id
+    ].filter(Boolean).join(' '));
+    if (/blowgun|ufleme tufegi|igne tufegi/.test(source)) return 'blowgun_needle';
+    if (/crossbow|arbalet|civata/.test(source)) return 'crossbow_bolt';
+    if (/longbow|shortbow|(^| )bow($| )|yay/.test(source)) return 'arrow';
+    if (/sling|sapan/.test(source)) return 'sling_bullet';
+    return 'unknown';
+  }
+
+  function ammunitionFamily(ammunition) {
+    if (itemCategory(ammunition) !== 'ammunition') return '';
+    const source = normalizedEquipmentName([
+      ammunition?.weaponSourceName,
+      ammunition?.snapshot?.weaponSourceName,
+      ammunition?.name,
+      ammunition?.snapshot?.name,
+      ammunition?.catalogId,
+      ammunition?.id
+    ].filter(Boolean).join(' '));
+    if (/blowgun needle|needle|ufleme igne|igne tufegi/.test(source)) return 'blowgun_needle';
+    if (/crossbow bolt|arbalet oku|arbalet civata|civata/.test(source)) return 'crossbow_bolt';
+    if (/sling bullet|sapan tasi|sapan mermi/.test(source)) return 'sling_bullet';
+    if (/(^| )arrow(s)?( |$)|(^| )ok(lar)?( |$)/.test(source)) return 'arrow';
+    return '';
+  }
+
+  function findMatchingWeaponAmmunition(items, weapon) {
+    const family = weaponAmmunitionFamily(weapon);
+    if (!family) return Object.freeze({ required: false, family: '', ammunition: null, reason: '' });
+    if (family === 'unknown') return Object.freeze({ required: true, family, ammunition: null, reason: 'unsupported_weapon_family' });
+    const available = (Array.isArray(items) ? items : [])
+      .filter(item => itemCategory(item) === 'ammunition'
+        && finiteNumber(item?.quantity, 0) > 0);
+    const ammunition = available.find(item => ammunitionFamily(item) === family) || null;
+    if (ammunition) return Object.freeze({ required: true, family, ammunition, reason: '' });
+    return Object.freeze({
+      required: true,
+      family,
+      ammunition: null,
+      reason: available.length ? 'incompatible_ammunition' : 'missing_ammunition'
+    });
+  }
+
+  /** Small creatures have disadvantage with Heavy weapons under the 2014 PHB. */
+  function hasHeavyWeaponSmallWielderDisadvantage({ weapon, wielderSize } = {}) {
+    if (!hasWeaponProperty(weapon, 'H', 'Ağır')) return false;
+    return normalizeSizeCategory(wielderSize) === 'small';
+  }
+
+  /** 2014 advantage/disadvantage never stacks: any one of each cancels all sources. */
+  function combineAttackRollMode(requestedMode = 'normal', disadvantages = []) {
+    const requested = ['normal', 'advantage', 'disadvantage'].includes(String(requestedMode))
+      ? String(requestedMode) : 'normal';
+    const hasDisadvantage = Array.isArray(disadvantages)
+      ? disadvantages.some(Boolean)
+      : disadvantages === true;
+    const hasAdvantage = requested === 'advantage';
+    if (hasAdvantage && hasDisadvantage) return 'normal';
+    if (hasDisadvantage) return 'disadvantage';
+    return requested;
+  }
+
   return Object.freeze({
     version: 1,
     normalizeArmorType,
@@ -7461,7 +7556,14 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     containerWeightLimitLb,
     knownItemWeightLb,
     validateContainerAssignments,
-    containerStorageEligibility
+    containerStorageEligibility,
+    normalizedEquipmentName,
+    hasWeaponProperty,
+    weaponAmmunitionFamily,
+    ammunitionFamily,
+    findMatchingWeaponAmmunition,
+    hasHeavyWeaponSmallWielderDisadvantage,
+    combineAttackRollMode
   });
 });
   // END EQUIPMENT_RULES_V1_SOURCE
