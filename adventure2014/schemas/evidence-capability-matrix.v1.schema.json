@@ -7,6 +7,10 @@
   "required": ["schema_version", "policy_engine", "capabilities"],
   "properties": {
     "schema_version": { "const": 1 },
+    "ruleset": { "type": "string" },
+    "package_id": { "type": "string" },
+    "package_version": { "type": "string" },
+    "notes": { "type": "array", "items": { "type": "string" } },
     "policy_engine": {
       "type": "object",
       "additionalProperties": false,
