@@ -75,9 +75,8 @@ export function createAdventureTransitionSupabaseDependenciesV1(
     if (!/^[a-z][a-z0-9_]{2,80}$/.test(name)) throw new Error("ADVENTURE_SUPABASE_RPC_NAME_INVALID");
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), config.timeoutMs);
-    let response: Response;
     try {
-      response = await config.fetchImpl(config.baseUrl + RPC_PATH + name, {
+      const response = await config.fetchImpl(config.baseUrl + RPC_PATH + name, {
         method: "POST",
         headers: {
           apikey: config.key,
@@ -88,30 +87,53 @@ export function createAdventureTransitionSupabaseDependenciesV1(
         body: JSON.stringify(args),
         signal: controller.signal,
       });
+
+      if (!response.ok) {
+        try { await response.body?.cancel(); } catch { /* best-effort cancellation */ }
+        throw new Error("ADVENTURE_SUPABASE_RPC_HTTP_" + response.status);
+      }
+      if (!response.body) throw new Error("ADVENTURE_SUPABASE_RPC_BODY_UNAVAILABLE");
+
+      const reader = response.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let totalBytes = 0;
+      while (true) {
+        const part = await reader.read();
+        if (part.done) break;
+        totalBytes += part.value.byteLength;
+        if (totalBytes > config.maxResponseBytes) {
+          try { await reader.cancel(); } catch { /* best-effort cancellation */ }
+          throw new Error("ADVENTURE_SUPABASE_RPC_RESPONSE_TOO_LARGE");
+        }
+        chunks.push(part.value);
+      }
+
+      const bytes = new Uint8Array(totalBytes);
+      let offset = 0;
+      for (const chunk of chunks) {
+        bytes.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+
+      let text: string;
+      try {
+        text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      } catch {
+        throw new Error("ADVENTURE_SUPABASE_RPC_JSON_INVALID");
+      }
+      try {
+        return JSON.parse(text);
+      } catch {
+        throw new Error("ADVENTURE_SUPABASE_RPC_JSON_INVALID");
+      }
     } catch (error) {
       if (controller.signal.aborted) throw new Error("ADVENTURE_SUPABASE_RPC_TIMEOUT");
+      if (error instanceof Error && /^ADVENTURE_SUPABASE_RPC_(HTTP_[0-9]{3}|RESPONSE_TOO_LARGE|BODY_UNAVAILABLE|JSON_INVALID)$/.test(error.message)) {
+        throw error;
+      }
       throw new Error("ADVENTURE_SUPABASE_RPC_NETWORK_ERROR");
     } finally {
       clearTimeout(timer);
-    }
-
-    let text: string;
-    try {
-      text = await response.text();
-    } catch {
-      throw new Error("ADVENTURE_SUPABASE_RPC_BODY_UNAVAILABLE");
-    }
-    if (new TextEncoder().encode(text).byteLength > config.maxResponseBytes) {
-      throw new Error("ADVENTURE_SUPABASE_RPC_RESPONSE_TOO_LARGE");
-    }
-    if (!response.ok) {
-      // Do not leak Postgres messages, SQL values or service credentials upstream.
-      throw new Error("ADVENTURE_SUPABASE_RPC_HTTP_" + response.status);
-    }
-    try {
-      return JSON.parse(text);
-    } catch {
-      throw new Error("ADVENTURE_SUPABASE_RPC_JSON_INVALID");
     }
   }
 
