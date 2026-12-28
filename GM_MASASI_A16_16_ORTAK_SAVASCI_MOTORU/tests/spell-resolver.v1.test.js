@@ -141,8 +141,9 @@ test('Eldritch Blast resolves each beam as an independent attack and damage rece
   };
   const result = Resolver.resolve(base(effect, {
     total_character_level: 11,
+    caster_level: 5,
     operation_context_receipt: { ...binding(), current_snapshot_revisions: { ...revisions },
-      caster_level: 11, total_character_level: 11 },
+      caster_level: 5, total_character_level: 11 },
     plan,
     target_validation_receipt: { ...binding(), target_ids: plan.target_ids, attack_instances: plan.attack_instances },
     target_snapshots: snapshots,
