@@ -181,6 +181,21 @@ BEGIN
     FROM gm_combat.combatant_states
    WHERE room_id=v_room AND encounter_id=v_encounter AND actor_id=v_player_one::text;
   IF v_hp<>8 THEN RAISE EXCEPTION 'V5_LAY_ON_HANDS_TARGET_HP_NOT_HEALED: %',v_hp; END IF;
+  IF EXISTS (
+    SELECT 1 FROM gm_combat.combatant_states state,
+      LATERAL jsonb_array_elements(state.conditions) condition(value)
+     WHERE state.room_id=v_room AND state.encounter_id=v_encounter
+       AND state.actor_id=v_player_one::text
+       AND lower(coalesce(condition.value->>'condition_id',
+         condition.value->>'conditionId',condition.value #>> '{}'))='unconscious'
+  ) THEN RAISE EXCEPTION 'V5_LAY_ON_HANDS_UNCONSCIOUS_CONDITION_NOT_REMOVED'; END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.dnd_players player,
+      LATERAL jsonb_array_elements(coalesce(player.character->'conditions','[]'::jsonb)) condition(value)
+     WHERE player.id=v_player_one
+       AND lower(coalesce(condition.value->>'condition_id',
+         condition.value->>'conditionId',condition.value #>> '{}'))='unconscious'
+  ) THEN RAISE EXCEPTION 'V5_LAY_ON_HANDS_CHARACTER_UNCONSCIOUS_NOT_SYNCED'; END IF;
   IF (SELECT (character->>'hp')::integer FROM public.dnd_players WHERE id=v_player_one)<>v_hp THEN
     RAISE EXCEPTION 'V5_LAY_ON_HANDS_TARGET_CHARACTER_HP_NOT_SYNCED';
   END IF;
