@@ -360,23 +360,7 @@ BEGIN
     RAISE EXCEPTION 'GM_ADVENTURE_SERVICE_ROLE_REQUIRED';
   END IF;
   IF coalesce(p_campaign_id,'') !~ '^[a-z0-9]+(-[a-z0-9]+)*$'
-     OR coalesce(p_campaign_version,'') !~ '^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9]*)(-((0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)([.](0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*))?([+]([0-9A-Za-z-]+([.][0-9A-Za-z-]+)*))?
-    RETURN pg_catalog.jsonb_build_object('status','rejected','error_code','ADVENTURE_CAMPAIGN_LOOKUP_INVALID');
-  END IF;
-  SELECT manifest_payload INTO v_manifest
-    FROM gm_adventure.campaign_manifests
-   WHERE campaign_id=p_campaign_id AND campaign_version=p_campaign_version;
-  IF NOT FOUND THEN RETURN pg_catalog.jsonb_build_object('status','not_found'); END IF;
-  RETURN pg_catalog.jsonb_build_object('status','found','manifest',v_manifest);
-END;
-$function$;
-ALTER FUNCTION public.gm_adventure_get_campaign_manifest_v1(text,text) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.gm_adventure_get_campaign_manifest_v1(text,text) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.gm_adventure_get_campaign_manifest_v1(text,text) TO service_role;
-
-NOTIFY pgrst, 'reload schema';
-COMMIT;
- THEN
+     OR coalesce(p_campaign_version,'') !~ '^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9]*)(-((0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)([.](0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*))?([+]([0-9A-Za-z-]+([.][0-9A-Za-z-]+)*))?$' THEN
     RETURN pg_catalog.jsonb_build_object('status','rejected','error_code','ADVENTURE_CAMPAIGN_LOOKUP_INVALID');
   END IF;
   SELECT manifest_payload INTO v_manifest
