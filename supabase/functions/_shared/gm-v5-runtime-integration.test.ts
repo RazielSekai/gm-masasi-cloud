@@ -2346,7 +2346,7 @@ Deno.test("GM Runtime signs one atomic spell cast command through Combat Owner",
       signedRequest.command_type !== "combat.spell.cast" ||
       JSON.stringify(Object.keys(signedPayload).sort()) !== JSON.stringify([
         "attack_results","caster_member_id","components_validated","effects","encounter_id",
-        "expected_character_revision","expected_revision","expected_turn_revision","slot_level","spell_id",
+        "expected_character_revision","expected_revision","expected_turn_revision","s02_receipt_id","slot_level","spell_id",
       ]) ||
       JSON.stringify(auth.capabilities) !== JSON.stringify(["combat.encounter.query","combat.spell.cast"])) {
     throw new Error("Runtime signed an invalid or over-broad spell cast Owner payload: " + JSON.stringify(envelope));
