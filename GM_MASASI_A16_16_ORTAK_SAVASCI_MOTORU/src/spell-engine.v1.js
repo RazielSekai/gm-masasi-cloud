@@ -105,7 +105,8 @@
   }
 
   function attackInstanceCount(effect, caster, slotLevel) {
-    if (effect.kind !== 'attack' || (isObject(effect.attack) && effect.attack.type === 'none')) return { ok: true, count: 0 };
+    if (effect.kind !== 'attack') return { ok: true, count: 0 };
+    if (isObject(effect.attack) && effect.attack.type === 'none') return { ok: false, code: 'ATTACK_TYPE_INVALID' };
     var count = isObject(effect.attack) && Number.isInteger(effect.attack.attacks_per_cast) ? effect.attack.attacks_per_cast : 1;
     if (count < 1 || count > 100) return { ok: false, code: 'ATTACK_COUNT_INVALID' };
     var scales = (Array.isArray(effect.scaling) ? effect.scaling : []).filter(function (scale) {
