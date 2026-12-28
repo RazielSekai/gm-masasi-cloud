@@ -2044,7 +2044,7 @@
       "catalogGroup": "mount_gear",
       "subgroup": "",
       "valueText": "×4",
-      "weightLb": 2,
+      "weightLb": null,
       "weightText": "×2",
       "weightMultiplier": "×2",
       "source": "PHB",
@@ -2168,11 +2168,11 @@
       "rulesSummary": "Askeri bir eyer biniciyi kavrar, savaşta aktif bir bineğin üzerinde kalabilmene yardımcı olur. Binek üzerinde kalabilmek için attığın tüm zarlara avantaj verir. Herhangi bir uçan veya yüzen binek için egzotik eyer gereklidir."
     },
     {
-      "id": "phb:mountgear-eyer-heybe",
-      "name": "Eyer (Heybe)",
+      "id": "phb:mountgear-heybe",
+      "name": "Heybe",
       "category": "gear",
       "catalogGroup": "mount_gear",
-      "subgroup": "Eyer",
+      "subgroup": "",
       "valueText": "4 gp",
       "weightLb": 8,
       "weightText": "8 lb.",
@@ -2182,11 +2182,11 @@
       "rulesSummary": "Askeri bir eyer biniciyi kavrar, savaşta aktif bir bineğin üzerinde kalabilmene yardımcı olur. Binek üzerinde kalabilmek için attığın tüm zarlara avantaj verir. Herhangi bir uçan veya yüzen binek için egzotik eyer gereklidir."
     },
     {
-      "id": "phb:mountgear-eyer-kizak",
-      "name": "Eyer (Kızak)",
+      "id": "phb:mountgear-kizak",
+      "name": "Kızak",
       "category": "gear",
       "catalogGroup": "mount_gear",
-      "subgroup": "Eyer",
+      "subgroup": "",
       "valueText": "20 gp",
       "weightLb": 300,
       "weightText": "300 lb.",
@@ -2196,11 +2196,11 @@
       "rulesSummary": "Askeri bir eyer biniciyi kavrar, savaşta aktif bir bineğin üzerinde kalabilmene yardımcı olur. Binek üzerinde kalabilmek için attığın tüm zarlara avantaj verir. Herhangi bir uçan veya yüzen binek için egzotik eyer gereklidir."
     },
     {
-      "id": "phb:mountgear-eyer-ahirlama-gunluk",
-      "name": "Eyer (Ahırlama (günlük))",
+      "id": "phb:mountgear-ahirlama-gunluk",
+      "name": "Ahırlama (günlük)",
       "category": "gear",
       "catalogGroup": "mount_gear",
-      "subgroup": "Eyer",
+      "subgroup": "",
       "valueText": "5 sp",
       "weightLb": null,
       "weightText": "—",
@@ -2208,11 +2208,11 @@
       "source": "PHB"
     },
     {
-      "id": "phb:mountgear-eyer-vagon",
-      "name": "Eyer (Vagon)",
+      "id": "phb:mountgear-vagon",
+      "name": "Vagon",
       "category": "gear",
       "catalogGroup": "mount_gear",
-      "subgroup": "Eyer",
+      "subgroup": "",
       "valueText": "35 gp",
       "weightLb": 400,
       "weightText": "400 lb.",
