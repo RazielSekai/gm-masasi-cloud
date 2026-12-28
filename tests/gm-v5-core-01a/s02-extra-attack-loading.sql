@@ -28,6 +28,7 @@ DECLARE
 BEGIN
   IF to_regprocedure('gm_s02.attack_action_attack_count_2014(jsonb)') IS NULL
      OR to_regprocedure('gm_s02.weapon_has_loading_property(jsonb)') IS NULL
+     OR to_regprocedure('gm_s02.character_ignores_crossbow_loading_2014(jsonb,jsonb,boolean)') IS NULL
      OR to_regprocedure('public.s02_roll_gm_weapon_attack_v1(text,text,integer)') IS NULL THEN
     RAISE EXCEPTION 'S02_EXTRA_ATTACK_LOADING_MIGRATION_MISSING';
   END IF;
@@ -73,6 +74,43 @@ BEGIN
        'snapshot',jsonb_build_object('properties',jsonb_build_array('A','H','2H'))
      )) THEN
     RAISE EXCEPTION 'S02_LOADING_WEAPON_PROPERTY_RESOLUTION_INVALID';
+  END IF;
+
+  v_crossbow_snapshot:=jsonb_build_object(
+    'category','weapon','weaponSourceName','Heavy Crossbow',
+    'properties',jsonb_build_array('A','LD','2H')
+  );
+  IF NOT gm_s02.character_ignores_crossbow_loading_2014(
+       jsonb_build_object('featChoices',jsonb_build_array(jsonb_build_object(
+         'featId','feat_phb_2014_crossbow_expert','featName','Arbalet Uzmanı'
+       ))),
+       jsonb_build_object('name','Ağır Arbalet','snapshot',v_crossbow_snapshot),true
+     )
+     OR NOT gm_s02.character_ignores_crossbow_loading_2014(
+       jsonb_build_object('asiChoices',jsonb_build_array(jsonb_build_object(
+         'type','feat','featName','Arbalet Uzmanı'
+       ))),
+       jsonb_build_object('name','Heavy Crossbow','snapshot',v_crossbow_snapshot),true
+     )
+     OR NOT gm_s02.character_ignores_crossbow_loading_2014(
+       jsonb_build_object('race','Human','raceVariant','variant','humanFeat','feat_phb_2014_crossbow_expert'),
+       jsonb_build_object('name','Heavy Crossbow','snapshot',v_crossbow_snapshot),true
+     )
+     OR gm_s02.character_ignores_crossbow_loading_2014(
+       jsonb_build_object('featChoices',jsonb_build_array(jsonb_build_object(
+         'featId','feat_phb_2014_crossbow_expert'
+       ))),
+       jsonb_build_object('name','Heavy Crossbow','snapshot',v_crossbow_snapshot),false
+     )
+     OR gm_s02.character_ignores_crossbow_loading_2014(
+       jsonb_build_object('featChoices',jsonb_build_array(jsonb_build_object(
+         'featId','feat_phb_2014_crossbow_expert'
+       ))),
+       jsonb_build_object('name','Blowgun','snapshot',jsonb_build_object(
+         'category','weapon','weaponSourceName','Blowgun'
+       )),true
+     ) THEN
+    RAISE EXCEPTION 'S02_2014_CROSSBOW_EXPERT_LOADING_EXEMPTION_INVALID';
   END IF;
 
   SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
@@ -456,6 +494,250 @@ BEGIN
          jsonb_array_elements(p.character #> '{inventoryState,items}') item(value)
    WHERE p.id=v_pc_two AND item.value->>'instanceId'='ammo-crossbow-bolts-extra-attack';
   IF v_ammo_count IS DISTINCT FROM 19 THEN RAISE EXCEPTION 'V5_LOADING_REJECTION_CONSUMED_EXTRA_AMMO: %',v_ammo_count; END IF;
+
+  -- PHB 2014 Crossbow Expert ignores Loading on a proficient crossbow.
+  -- It does not waive ammunition consumption: each committed shot still spends one bolt.
+  SELECT character INTO v_pc_sheet
+    FROM public.dnd_players
+   WHERE id=v_pc_two AND room_id=v_room AND role='player'
+   FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_CROSSBOW_EXPERT_PLAYER_MISSING'; END IF;
+  v_pc_sheet:=jsonb_set(v_pc_sheet,'{featChoices}',jsonb_build_array(jsonb_build_object(
+    'featId','feat_phb_2014_crossbow_expert','featName','Arbalet Uzmanı'
+  )),true);
+
+  UPDATE public.dnd_players SET character=v_pc_sheet
+   WHERE id=v_pc_two AND room_id=v_room;
+  UPDATE gm_s02.bindings
+     SET approved_sheet=v_pc_sheet,approved_revision=revision
+   WHERE room_id=v_room AND member_id=v_pc_two;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_CROSSBOW_EXPERT_APPROVAL_FAILED'; END IF;
+
+  UPDATE gm_combat.combatant_states
+     SET sheet_snapshot=v_pc_sheet,
+         resource_snapshot=jsonb_build_object(
+           'spellcasting',coalesce(v_pc_sheet->'spellcasting','{}'::jsonb),
+           'inventoryState',v_pc_sheet->'inventoryState',
+           'turnEconomy',coalesce(v_pc_sheet->'turnEconomy','{}'::jsonb)
+         ),
+         source_revision=(SELECT revision FROM gm_s02.bindings WHERE room_id=v_room AND member_id=v_pc_two),
+         state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_two::text;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_CROSSBOW_EXPERT_COMBATANT_SYNC_FAILED'; END IF;
+
+  -- Reset this test actor's turn budget to isolate the feat-specific second action.
+  UPDATE gm_combat.turn_economy
+     SET action_used=false,bonus_action_used=false,reaction_used=false,
+         two_weapon_attack_eligible=false,attack_action_weapon_instance_id=NULL,
+         attack_action_attacks_total=1,attack_action_attacks_remaining=0,
+         attack_action_loading_weapon_ids=ARRAY[]::text[],
+         attack_action_weapon_instance_ids=ARRAY[]::text[],
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_two::text;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_CROSSBOW_EXPERT_TURN_RESET_FAILED'; END IF;
+
+  SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
+  v_marker:=format('[[SALDIRI_ISTEGI:%s:%s:%s:normal]]',
+    v_pc_two::text,v_goblin,'weapon-heavy-crossbow-extra-attack');
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Arbalet Uzmanı ilk Ağır Arbalet atışı. '||v_marker,'party');
+  v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
+  IF v_result->'result'->>'attack_action_attacks_total'<>'2'
+     OR v_result->'result'->>'weapon_loading'<>'false' THEN
+    RAISE EXCEPTION 'S02_CROSSBOW_EXPERT_FIRST_ATTACK_RECEIPT_INVALID: %',v_result;
+  END IF;
+
+  SELECT * INTO v_encounter FROM gm_combat.encounters
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  v_apply:=public.gm_v5_apply_s02_weapon_attack_receipt_v1(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter.revision,'71000000-0000-4000-8000-000000000002',v_pc_two,
+    '65000000-0000-4000-8000-000000000022',
+    '66000000-0000-4000-8000-000000000022',
+    '67000000-0000-4000-8000-000000000022',
+    'crossbow-expert-loading-first:'||(v_result->>'receipt_id'),
+    'sha256:'||repeat('f',64),(v_result->>'receipt_id')::uuid
+  );
+  IF v_apply->>'status'<>'committed'
+     OR v_apply->'ammunition_consumed'->>'instance_id'<>'ammo-crossbow-bolts-extra-attack'
+     OR (v_apply->'ammunition_consumed'->>'quantity_consumed')::integer<>1 THEN
+    RAISE EXCEPTION 'V5_CROSSBOW_EXPERT_FIRST_ATTACK_OR_AMMO_COMMIT_FAILED: %',v_apply;
+  END IF;
+
+  SELECT attack_action_attacks_remaining,attack_action_loading_weapon_ids
+    INTO v_remaining,v_loading_ids
+    FROM gm_combat.turn_economy
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_two::text;
+  IF v_remaining<>1 OR cardinality(v_loading_ids)<>0 THEN
+    RAISE EXCEPTION 'V5_CROSSBOW_EXPERT_FIRST_ATTACK_BUDGET_INVALID: remaining=% loading=%',
+      v_remaining,v_loading_ids;
+  END IF;
+
+  SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
+  v_marker:=format('[[SALDIRI_ISTEGI:%s:%s:%s:normal]]',
+    v_pc_two::text,v_goblin,'weapon-heavy-crossbow-extra-attack');
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Arbalet Uzmanı aynı Ağır Arbalet ile ikinci atışı yapar. '||v_marker,'party');
+  v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
+  IF v_result->'result'->>'attack_action_attacks_total'<>'2'
+     OR v_result->'result'->>'weapon_loading'<>'false' THEN
+    RAISE EXCEPTION 'S02_CROSSBOW_EXPERT_SECOND_ATTACK_RECEIPT_INVALID: %',v_result;
+  END IF;
+
+  SELECT * INTO v_encounter FROM gm_combat.encounters
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  v_apply:=public.gm_v5_apply_s02_weapon_attack_receipt_v1(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter.revision,'71000000-0000-4000-8000-000000000002',v_pc_two,
+    '65000000-0000-4000-8000-000000000023',
+    '66000000-0000-4000-8000-000000000023',
+    '67000000-0000-4000-8000-000000000023',
+    'crossbow-expert-loading-second:'||(v_result->>'receipt_id'),
+    'sha256:'||repeat('8',64),(v_result->>'receipt_id')::uuid
+  );
+  IF v_apply->>'status'<>'committed'
+     OR v_apply->'ammunition_consumed'->>'instance_id'<>'ammo-crossbow-bolts-extra-attack'
+     OR (v_apply->'ammunition_consumed'->>'quantity_consumed')::integer<>1 THEN
+    RAISE EXCEPTION 'V5_CROSSBOW_EXPERT_SECOND_ATTACK_OR_AMMO_COMMIT_FAILED: %',v_apply;
+  END IF;
+
+  SELECT (item.value->>'quantity')::integer INTO v_ammo_count
+    FROM public.dnd_players p,
+         jsonb_array_elements(p.character #> '{inventoryState,items}') item(value)
+   WHERE p.id=v_pc_two AND item.value->>'instanceId'='ammo-crossbow-bolts-extra-attack';
+  IF v_ammo_count IS DISTINCT FROM 17 THEN
+    RAISE EXCEPTION 'V5_CROSSBOW_EXPERT_PLAYER_AMMO_NOT_CONSUMED_PER_SHOT: %',v_ammo_count;
+  END IF;
+  SELECT (item.value->>'quantity')::integer INTO v_ammo_count
+    FROM gm_s02.bindings b,
+         jsonb_array_elements(b.approved_sheet #> '{inventoryState,items}') item(value)
+   WHERE b.room_id=v_room AND b.member_id=v_pc_two
+     AND item.value->>'instanceId'='ammo-crossbow-bolts-extra-attack';
+  IF v_ammo_count IS DISTINCT FROM 17 THEN
+    RAISE EXCEPTION 'V5_CROSSBOW_EXPERT_APPROVED_AMMO_NOT_SYNCED: %',v_ammo_count;
+  END IF;
+
+  SELECT attack_action_attacks_total,attack_action_attacks_remaining,attack_action_loading_weapon_ids
+    INTO v_count,v_remaining,v_loading_ids
+    FROM gm_combat.turn_economy
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_two::text;
+  IF v_count<>2 OR v_remaining<>0 OR cardinality(v_loading_ids)<>0 THEN
+    RAISE EXCEPTION 'V5_CROSSBOW_EXPERT_ATTACK_BUDGET_INVALID: total=% remaining=% loading=%',
+      v_count,v_remaining,v_loading_ids;
+  END IF;
+
+  -- Crossbow Expert does not grant crossbow proficiency. A Valor Bard has
+  -- Extra Attack but is not proficient with a Heavy Crossbow; Loading must still
+  -- stop the second shot even though the feat itself is present.
+  SELECT character INTO v_pc_sheet
+    FROM public.dnd_players
+   WHERE id=v_pc_two AND room_id=v_room AND role='player'
+   FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_CROSSBOW_EXPERT_NONPROFICIENT_PLAYER_MISSING'; END IF;
+  v_pc_sheet:=jsonb_set(v_pc_sheet,'{class}',to_jsonb('Bard'::text),true);
+  v_pc_sheet:=jsonb_set(v_pc_sheet,'{level}',to_jsonb(6),true);
+  v_pc_sheet:=jsonb_set(v_pc_sheet,'{subclass}',to_jsonb('valor'::text),true);
+  v_pc_sheet:=jsonb_set(v_pc_sheet,'{subclassName}',to_jsonb('College of Valor'::text),true);
+  v_pc_sheet:=jsonb_set(v_pc_sheet,'{fightingStyle}',to_jsonb(''::text),true);
+  v_pc_sheet:=jsonb_set(v_pc_sheet,'{weaponProficiencies}','[]'::jsonb,true);
+  v_pc_sheet:=jsonb_set(v_pc_sheet,'{classWeaponProficiencies}','[]'::jsonb,true);
+
+  UPDATE public.dnd_players SET character=v_pc_sheet
+   WHERE id=v_pc_two AND room_id=v_room;
+  UPDATE gm_s02.bindings
+     SET approved_sheet=v_pc_sheet,approved_revision=revision
+   WHERE room_id=v_room AND member_id=v_pc_two;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_CROSSBOW_EXPERT_NONPROFICIENT_APPROVAL_FAILED'; END IF;
+
+  UPDATE gm_combat.combatant_states
+     SET sheet_snapshot=v_pc_sheet,
+         resource_snapshot=jsonb_build_object(
+           'spellcasting',coalesce(v_pc_sheet->'spellcasting','{}'::jsonb),
+           'inventoryState',v_pc_sheet->'inventoryState',
+           'turnEconomy',coalesce(v_pc_sheet->'turnEconomy','{}'::jsonb)
+         ),
+         source_revision=(SELECT revision FROM gm_s02.bindings WHERE room_id=v_room AND member_id=v_pc_two),
+         state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_two::text;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_CROSSBOW_EXPERT_NONPROFICIENT_COMBATANT_SYNC_FAILED'; END IF;
+
+  UPDATE gm_combat.turn_economy
+     SET action_used=false,bonus_action_used=false,reaction_used=false,
+         two_weapon_attack_eligible=false,attack_action_weapon_instance_id=NULL,
+         attack_action_attacks_total=1,attack_action_attacks_remaining=0,
+         attack_action_loading_weapon_ids=ARRAY[]::text[],
+         attack_action_weapon_instance_ids=ARRAY[]::text[],
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_two::text;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_CROSSBOW_EXPERT_NONPROFICIENT_TURN_RESET_FAILED'; END IF;
+
+  SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
+  v_marker:=format('[[SALDIRI_ISTEGI:%s:%s:%s:normal]]',
+    v_pc_two::text,v_goblin,'weapon-heavy-crossbow-extra-attack');
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Uzmanlığı olmayan Yiğitlik Ozanı ilk Ağır Arbalet atışını yapar. '||v_marker,'party');
+  v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
+  IF v_result->'result'->>'attack_action_attacks_total'<>'2'
+     OR v_result->'result'->>'weapon_loading'<>'true' THEN
+    RAISE EXCEPTION 'S02_CROSSBOW_EXPERT_NONPROFICIENT_FIRST_ATTACK_INVALID: %',v_result;
+  END IF;
+
+  SELECT * INTO v_encounter FROM gm_combat.encounters
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  v_apply:=public.gm_v5_apply_s02_weapon_attack_receipt_v1(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter.revision,'71000000-0000-4000-8000-000000000002',v_pc_two,
+    '65000000-0000-4000-8000-000000000024',
+    '66000000-0000-4000-8000-000000000024',
+    '67000000-0000-4000-8000-000000000024',
+    'crossbow-expert-nonproficient-first:'||(v_result->>'receipt_id'),
+    'sha256:'||repeat('9',64),(v_result->>'receipt_id')::uuid
+  );
+  IF v_apply->>'status'<>'committed'
+     OR v_apply->'ammunition_consumed'->>'instance_id'<>'ammo-crossbow-bolts-extra-attack'
+     OR (v_apply->'ammunition_consumed'->>'quantity_consumed')::integer<>1 THEN
+    RAISE EXCEPTION 'V5_CROSSBOW_EXPERT_NONPROFICIENT_FIRST_ATTACK_COMMIT_FAILED: %',v_apply;
+  END IF;
+
+  SELECT count(*) INTO v_count
+    FROM gm_s02.receipts
+   WHERE room_id=v_room AND member_id=v_pc_two
+     AND result->>'encounter_id'=v_encounter.encounter_id::text
+     AND result->>'weapon_instance_id'='weapon-heavy-crossbow-extra-attack';
+
+  SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
+  v_marker:=format('[[SALDIRI_ISTEGI:%s:%s:%s:normal]]',
+    v_pc_two::text,v_goblin,'weapon-heavy-crossbow-extra-attack');
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Uzmanlığı olmayan Arbalet Uzmanı ikinci atışı deniyor. '||v_marker,'party');
+  v_caught:=false;
+  BEGIN
+    PERFORM public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
+  EXCEPTION WHEN OTHERS THEN
+    v_caught:=SQLERRM='S02_ATTACK_LOADING_PROPERTY_LIMIT_REACHED';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught THEN
+    RAISE EXCEPTION 'S02_CROSSBOW_EXPERT_WRONGLY_IGNORED_LOADING_WITHOUT_PROFICIENCY';
+  END IF;
+
+  SELECT count(*) INTO v_remaining
+    FROM gm_s02.receipts
+   WHERE room_id=v_room AND member_id=v_pc_two
+     AND result->>'encounter_id'=v_encounter.encounter_id::text
+     AND result->>'weapon_instance_id'='weapon-heavy-crossbow-extra-attack';
+  IF v_remaining<>v_count THEN
+    RAISE EXCEPTION 'S02_CROSSBOW_EXPERT_REJECTED_ATTACK_CREATED_RECEIPT: before=% after=%',
+      v_count,v_remaining;
+  END IF;
+
+  SELECT (item.value->>'quantity')::integer INTO v_ammo_count
+    FROM public.dnd_players p,
+         jsonb_array_elements(p.character #> '{inventoryState,items}') item(value)
+   WHERE p.id=v_pc_two AND item.value->>'instanceId'='ammo-crossbow-bolts-extra-attack';
+  IF v_ammo_count IS DISTINCT FROM 16 THEN
+    RAISE EXCEPTION 'V5_CROSSBOW_EXPERT_REJECTED_ATTACK_CONSUMED_AMMO: %',v_ammo_count;
+  END IF;
 
   -- GM turn advance must clear every Attack-action and Loading marker, not merely
   -- reset the generic action_used boolean.
