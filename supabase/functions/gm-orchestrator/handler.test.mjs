@@ -2103,6 +2103,10 @@ test("player-facing narration never leaks D&D mechanics terminology", () => {
     "Gizem kontrolün başarılı; DC 10 engelini aştın.",
   )?.code, "narrative_mechanics_language_leak");
   assert.equal(validateNarrativePlayerFacingContract(
+    "İşaretin üzerindeki simgeleri Arcana yeteneğinle çözersin.",
+  )?.code, "narrative_mechanics_language_leak",
+    "Turkish case suffixes must not bypass the technical-skill language guard");
+  assert.equal(validateNarrativePlayerFacingContract(
     "Büyücü, \"Arcana kontrolünde başarısız oldun\" diye alay eder.",
   ), null, "quoted NPC dialogue remains character speech");
   assert.equal(validateNarrativePlayerFacingContract(
