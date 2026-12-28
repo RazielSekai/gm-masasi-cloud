@@ -73,6 +73,10 @@ function makeFetch({ applyResult = { ok: true, mechanical_status: "applied", nar
       if (failAt === name) return rpcResponse({ message: "synthetic shadow rejected" }, 400);
       return rpcResponse({ saved: true, run_id: "40000000-0000-4000-8000-000000000001", status: "previewed" });
     }
+    if (name === "dnd_apply_gm_update_v4_with_npc_agendas") {
+      if (failAt === name) return rpcResponse({ message: "NE_AUTH_REQUIRED" }, 401);
+      return rpcResponse(applyResult);
+    }
     if (name === "dnd_apply_gm_update_v4") {
       if (failAt === name) return rpcResponse({ message: "NE_AUTH_REQUIRED" }, 401);
       return rpcResponse(applyResult);
@@ -490,6 +494,75 @@ test("server-generated NPC profile is included in the same shadow and single V4 
 
   assert.deepEqual(shadowProfile, generatedArvenProfile);
   assert.deepEqual(appliedProfile, generatedArvenProfile);
+});
+
+test("active Atlas NPC is materialized and receives a stable personality profile on the V4 write", async () => {
+  const { fetcher, calls } = makeFetch();
+  const profile = { ...generatedArvenProfile, npc_id: "npc:dahaka" };
+  const args = { ...baseArgs, memory_patch: { set: { scene: "Dahaka ile ilk karşılaşma" }, upsert: {}, remove: {} } };
+  const result = await applyGmUpdateV4(args, {
+    ...options(fetcher),
+    activeSceneNpcIds: ["npc:dahaka"],
+    activeSceneNpcRecords: [{
+      npc_id: "npc:dahaka",
+      name: "Dahaka",
+      profile: { summary: "Kadim iblis", details: "Karanlık ve heybetli bir varlık." },
+      private_agenda: "",
+      known_fact_refs: ["clue:dahaka-secret"],
+      unaware_fact_refs: ["clue:unseen-meeting"],
+      current_state: { in_scene: true, status: "present", location: "Zihinsel alan", facts: ["Dahaka kendi geçmişini hatırlıyor."] },
+    }],
+    createNpcPersonalityProfile: async (npc) => {
+      assert.equal(npc.id, "npc:dahaka");
+      assert.equal(npc.in_scene, true);
+      assert.equal(npc.role, "Kadim iblis");
+      assert.deepEqual(npc.facts, ["Dahaka kendi geçmişini hatırlıyor."]);
+      assert.equal(npc.private_agenda, undefined);
+      assert.equal(npc.known_fact_refs, undefined);
+      return {
+        profile,
+        private_agenda: "Dahaka, kendi gücünü yeniden toplamak için Raziel'in yardımını ölçüp biçiyor; önce onun kararlılığını sınayacak, asıl amacını hemen açıklamayacak.",
+      };
+    },
+  });
+  assert.equal(result.ok, true);
+  const shadow = calls.find((x) => x.name === "dnd_record_memory_shadow_v1");
+  const apply = calls.find((x) => x.name === "dnd_apply_gm_update_v4_with_npc_agendas");
+  const shadowNpc = shadow.body.p_memory_after.npcs.find((npc) => npc.id === "npc:dahaka");
+  const appliedNpc = apply.body.p_update.memory.npcs.find((npc) => npc.id === "npc:dahaka");
+  assert.deepEqual(shadowNpc.personality_profile_v1, profile);
+  assert.deepEqual(appliedNpc.personality_profile_v1, profile);
+  assert.equal(shadowNpc.private_agenda, undefined);
+  assert.equal(shadowNpc.known_fact_refs, undefined);
+  assert.deepEqual(apply.body.p_private_agenda_seeds, [{
+    npc_id: "npc:dahaka",
+    private_agenda: "Dahaka, kendi gücünü yeniden toplamak için Raziel'in yardımını ölçüp biçiyor; önce onun kararlılığını sınayacak, asıl amacını hemen açıklamayacak.",
+  }]);
+});
+
+test("active scene NPC already in GM memory receives its initial personality without a new NPC upsert", async () => {
+  const { fetcher, calls } = makeFetch();
+  let generatedFor = null;
+  const args = {
+    ...baseArgs,
+    memory_patch: { set: { scene: "Kuzey kervan yolu" }, upsert: {}, remove: {} },
+  };
+  const result = await applyGmUpdateV4(args, {
+    ...options(fetcher),
+    createNpcPersonalityProfile: async (npc, context) => {
+      generatedFor = npc;
+      assert.equal(context.turnNo, 12);
+      return generatedArvenProfile;
+    },
+  });
+  assert.equal(result.ok, true);
+  assert.equal(generatedFor.id, "npc:arven");
+  assert.equal(generatedFor.in_scene, true, "active scene roster marks the existing NPC present for first-profile generation");
+  const shadow = calls.find((x) => x.name === "dnd_record_memory_shadow_v1");
+  const apply = calls.find((x) => x.name === "dnd_apply_gm_update_v4");
+  assert.ok(shadow);
+  assert.deepEqual(shadow.body.p_memory_after.npcs.find((npc) => npc.id === "npc:arven").personality_profile_v1, generatedArvenProfile);
+  assert.deepEqual(apply.body.p_update.memory.npcs.find((npc) => npc.id === "npc:arven").personality_profile_v1, generatedArvenProfile);
 });
 
 test("NPC write continues when the optional personality generator fails", async () => {

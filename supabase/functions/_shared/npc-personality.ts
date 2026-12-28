@@ -165,7 +165,10 @@ export function shouldCreateNpcPersonalityProfile(npc: unknown) {
   const explicitlyImportant = ["important", "recurring", "major", "critical"].includes(
     String(npc.importance ?? npc.story_role ?? "").toLowerCase(),
   );
-  return explicitlyImportant || hostile || (present && (Boolean(role) || facts.length > 0 || quotes.length > 0));
+  // Do not create persistent profiles for anonymous crowd placeholders, but do create
+  // one for a named present character even when no author supplied personality/facts.
+  const genericCrowdLabel = /^(bir|isimsiz|rastgele)\s+(nöbetçi|muhafız|asker|yolcu|köylü|kişi|adam|kadın|kalabalık)\b/iu.test(name);
+  return explicitlyImportant || hostile || (present && !genericCrowdLabel);
 }
 
 /** Small, evidence-bounded input for a one-time profile draft. */
@@ -192,7 +195,7 @@ export function buildNpcPersonalityDraftInput(npc: unknown, sceneContext = "") {
     scene_context: shortText(sceneContext, 600, true) ?? "",
     observed_facts: cleanItems(facts, 4, 120),
     verified_quotes: cleanItems(quotes, 3, 120),
-    instruction: "Yalnız bu kanıtlardan kalıcı eğilim çıkar. Gözlem ile yorumu ayır; kanıtsız geçmiş veya sır üretme. Bilinmeyen boyutları boş/unknown bırak.",
+    instruction: "Verilen kimlik, rol ve sahne bağlamına dayanarak oynanabilir, tutarlı bir başlangıç kişiliği tasarla. Motivasyon, hedef, korku, zaaf, sosyal yaklaşım ve konuşma tarzı mutlaka belirle; bilinmeyen psikolojik boyutları makul yaratıcı çıkarımla doldur. Bu çıkarımları kalıcı başlangıç profili olarak koru ve her tur değiştirme. Yeni tarihsel olay, gizli sır veya dünya kanonu gerçeği uydurma; gözlem ile yaratıcı çıkarımı evidence alanında ayır.",
   };
 }
 
