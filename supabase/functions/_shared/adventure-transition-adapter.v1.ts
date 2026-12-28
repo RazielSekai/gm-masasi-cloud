@@ -25,7 +25,7 @@ export type AdventureTransitionAdapterDependencies = {
   getReceipt: (roomId: string, commitId: string) => Promise<unknown>;
   commit: (roomId: string, plan: Dict) => Promise<unknown>;
   loadPackage: (packageId: string, packageVersion: string) => Promise<unknown>;
-  deriveCommitId?: (roomId: string, operationId: string, transitionId: string, evidenceTurnNo: number) => Promise<string>;
+  deriveCommitId?: (roomId: string, operationId: string, transitionId: string) => Promise<string>;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -61,16 +61,14 @@ export async function deriveAdventureCommitIdV1(
   roomId: string,
   operationId: string,
   transitionId: string,
-  evidenceTurnNo: number,
-): Promise<string> {
-  if (!UUID.test(roomId) || !UUID.test(operationId) || !TRANSITION_ID.test(transitionId) ||
-      !Number.isSafeInteger(evidenceTurnNo) || evidenceTurnNo < 0) {
+ ): Promise<string> {
+  if (!UUID.test(roomId) || !UUID.test(operationId) || !TRANSITION_ID.test(transitionId)) {
     throw new Error("ADVENTURE_COMMIT_IDENTITY_INVALID");
   }
   const namespace = uuidBytes(UUID_V5_NAMESPACE);
   const name = new TextEncoder().encode(
     "GM_ADVENTURE_TRANSITION_COMMIT_V1|" + roomId.toLowerCase() + "|" +
-    operationId.toLowerCase() + "|" + transitionId + "|" + evidenceTurnNo,
+    operationId.toLowerCase() + "|" + transitionId,
   );
   const input = new Uint8Array(namespace.length + name.length);
   input.set(namespace, 0);
@@ -189,23 +187,13 @@ export async function runAdventureTransitionAdapterV1(
     return rejected("trusted_package_identity_mismatch");
   }
 
-  let contextReply: unknown;
-  try {
-    contextReply = await deps.getContext(roomId);
-  } catch (error) {
-    return blocked("transition_context_unavailable", error instanceof Error ? error.message : undefined);
-  }
-  const context = unwrapContext(contextReply);
-  if (!context || context.room_id.toLowerCase() !== roomId.toLowerCase() ||
-      !isRecord(context.sources) || context.sources.room_id !== roomId) {
-    return blocked("transition_context_invalid", contextReply);
-  }
-
   let commitId: string;
   try {
+    // Stable across retries and later room turns: a verified runtime operation
+    // can create at most one transition intent for this room/transition pair.
     commitId = deps.deriveCommitId
-      ? await deps.deriveCommitId(roomId, operationId, input.transitionId, context.evidence_turn_no)
-      : await deriveAdventureCommitIdV1(roomId, operationId, input.transitionId, context.evidence_turn_no);
+      ? await deps.deriveCommitId(roomId, operationId, input.transitionId)
+      : await deriveAdventureCommitIdV1(roomId, operationId, input.transitionId);
   } catch (error) {
     return rejected("commit_id_derivation_failed", error instanceof Error ? error.message : undefined);
   }
@@ -222,6 +210,46 @@ export async function runAdventureTransitionAdapterV1(
     return blocked("transition_receipt_read_invalid", receiptReply);
   }
 
+  // A replay is resolved from the immutable receipt without reading the latest
+  // room snapshot. The room may have moved forward since the original commit.
+  if (receipt.status === "found") {
+    const prior = receipt.receipt;
+    const priorTurn = isRecord(prior) && Number.isSafeInteger(prior.evidence_turn_no)
+      ? prior.evidence_turn_no as number
+      : 0;
+    const replay = prepareAdventureTransitionCommitV1({
+      expectedRoomId: roomId,
+      cursorValue: cursorEnvelope.cursor,
+      packageValue,
+      proposalValue: input.proposalValue,
+      transitionId: input.transitionId,
+      evidenceTurnNo: priorTurn,
+      sourceValue: { room_id: roomId },
+      canonicalStateValue: { room_id: roomId },
+      commitId,
+      priorReceiptValue: prior,
+    });
+    if (replay.status === "idempotent_replay") {
+      return { status: "idempotent_replay", commit_id: commitId, result: replay.receipt, issues: [] };
+    }
+    if (replay.status === "rejected") {
+      return rejected("transition_replay_rejected", replay.reason, replay.issues);
+    }
+    return blocked("transition_replay_unexpected_state", replay);
+  }
+
+  let contextReply: unknown;
+  try {
+    contextReply = await deps.getContext(roomId);
+  } catch (error) {
+    return blocked("transition_context_unavailable", error instanceof Error ? error.message : undefined);
+  }
+  const context = unwrapContext(contextReply);
+  if (!context || context.room_id.toLowerCase() !== roomId.toLowerCase() ||
+      !isRecord(context.sources) || context.sources.room_id !== roomId) {
+    return blocked("transition_context_invalid", contextReply);
+  }
+
   const prepared = prepareAdventureTransitionCommitV1({
     expectedRoomId: roomId,
     cursorValue: cursorEnvelope.cursor,
@@ -232,7 +260,7 @@ export async function runAdventureTransitionAdapterV1(
     sourceValue: context.sources,
     canonicalStateValue: context.canonical_snapshot,
     commitId,
-    priorReceiptValue: receipt.status === "found" ? receipt.receipt : null,
+    priorReceiptValue: null,
   });
 
   if (prepared.status === "rejected") {
