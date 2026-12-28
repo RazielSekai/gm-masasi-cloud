@@ -69,6 +69,7 @@ type RuntimeCommand = {
     attack_results?: Array<Record<string, unknown>>;
     s02_receipt_id?: string | null;
     receipt_id?: string;
+    feature_key?: "second_wind" | "lay_on_hands";
   };
   room_auth: { room_code: string; gm_key?: string };
   trace_id?: string;
@@ -364,9 +365,10 @@ function validateCommand(value: unknown): RuntimeCommand {
         !isRecord(value.expected_revisions) || !onlyKeys(value.expected_revisions, ["combat"]) ||
         !Number.isSafeInteger(value.expected_revisions.combat) || Number(value.expected_revisions.combat) < 1 ||
         !isRecord(value.payload) ||
-        !onlyKeys(value.payload, ["encounter_id", "expected_revision", "receipt_id"]) ||
+        !onlyKeys(value.payload, ["encounter_id", "expected_revision", "receipt_id", "feature_key"]) ||
         typeof value.payload.encounter_id !== "string" || !UUID_RE.test(value.payload.encounter_id) ||
         typeof value.payload.receipt_id !== "string" || !UUID_RE.test(value.payload.receipt_id) ||
+        (value.payload.feature_key !== undefined && !["second_wind", "lay_on_hands"].includes(String(value.payload.feature_key))) ||
         !Number.isSafeInteger(value.payload.expected_revision) ||
         Number(value.payload.expected_revision) !== Number(value.expected_revisions.combat)) {
       throw new Error("COMBAT_CLASS_FEATURE_RECEIPT_COMMAND_INVALID");
@@ -843,6 +845,7 @@ async function buildAttackReceiptOwnerRequest(
       encounter_id: payload.encounter_id!,
       expected_revision: payload.expected_revision!,
       receipt_id: payload.receipt_id!,
+      ...(payload.feature_key ? { feature_key: payload.feature_key } : {}),
     },
     authorization_context: {
       issuer: ISSUER,
