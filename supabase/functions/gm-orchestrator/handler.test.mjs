@@ -1312,7 +1312,9 @@ test("Gemini-created consequential NPC receives its private profile in the same 
   const profileInput = JSON.stringify(profileRequest.input);
   assert.match(profileInput, /Deneme Muhafızı/);
   assert.match(profileInput, /belgeleri inceledi/);
-  assert.doesNotMatch(profileInput, /private_agenda|system_instruction/i);
+  assert.doesNotMatch(profileInput, /system_instruction/i);
+  assert.match(profileInput, /private_agenda_instruction/);
+  assert.match(profileInput, /existing_private_agenda/);
 
   assert.equal(profileRequest.response_format[0].mime_type, "application/json");
   assert.equal(profileRequest.response_format[0].schema.additionalProperties, false);
