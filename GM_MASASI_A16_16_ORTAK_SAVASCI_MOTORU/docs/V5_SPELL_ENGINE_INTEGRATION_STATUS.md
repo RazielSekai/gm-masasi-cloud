@@ -20,6 +20,24 @@ The existing V1 modules are kept together under `src/`:
 
 Spell V1 regression tests live in `tests/spell-*.test.js` and have a dedicated GitHub Actions workflow.
 
+## Atomic Spell Cast Owner V1 — implementation in progress
+
+The additive migration `20261228190000_v5_atomic_spell_cast_owner_v1.sql` adds a verified 2014 spell catalog, 2014 single-class spell-slot progression, and `gm_v5_cast_spell_v1`. Runtime exposes a signed `GM_GAME_COMMAND_V1` `cast_spell` action and Combat Owner verifies the Runtime attestation before calling that RPC.
+
+The database function is designed as one PostgreSQL transaction. It locks the active encounter, player character, S-02 approval binding and turn-economy row; validates the spell, casting time, known/prepared access, slot level, current slot count, current actor, action/bonus-action restrictions, target AC and spell attack modifier; updates the character's `usedSlots` and concentration marker; updates turn action markers; applies typed damage by calling the existing `gm_v5_apply_combat_effects_v1` inside the same transaction; then writes the `combat.spell.cast` domain event, transactional outbox row and owner operation receipt. A child damage/outbox failure raises an exception and rolls back the parent spell slot, concentration, action and all combat writes.
+
+The initial handler is intentionally narrow:
+- Verified PHB/XGE/SCAG catalogue entries from the current schema-1.2.0 batches are installed; only action/bonus-action spells with directly supported attack/damage recipes may commit.
+- One selected creature and one attack instance per attack recipe are supported. Direct damage and hit-triggered damage to the original target are supported.
+- Reactions, rituals, timed/special casting times, area/save effects, multi-target, scaled multi-beam attacks, condition/advantage/speed/forced-movement effects, consumed material components, multiclass slot calculation and Mystic Arcanum fail closed.
+- Character spellcasting state remains on `dnd_players.character.spellcasting`; it is not copied into the S-02 approved mechanical signature. The current S-02 binding revision is checked and locked.
+- Spell attack totals, component validation and damage totals are currently GM-attested inputs to the signed Runtime command. The Owner independently recomputes spell attack ability/proficiency and hit/miss against current AC, but this revision does not add a dedicated S-02 spell attack/damage receipt protocol or independently recompute damage dice totals.
+- Concentration marker replacement is atomic. Removing an old concentration spell's ongoing typed effects and requesting Constitution saves after damage are not implemented by this bounded cast handler; those need follow-up effect/lifecycle handlers.
+
+The matching PostgreSQL acceptance test covers slot progression, the two first-level Wizard slots, action economy, the 2014 bonus-action spell restriction, concentration marker replacement, duplicate operation replay, empty-slot rejection and rollback when the nested combat outbox insert fails.
+
+This source implementation and its CI do not deploy migrations or Edge Functions to production. The real Supabase Edge Runtime signing-key smoke test and production deployment gates in `README.tr.md` remain separate.
+
 ## Still required before claiming live V5 combat/spell completion
 
 1. Combat Owner must own authoritative attack/action execution and call the shared A16.16 reducer for each NPC/monster target. It must commit all affected combatant projections, events, revision checks, receipt and outbox in one transaction.
