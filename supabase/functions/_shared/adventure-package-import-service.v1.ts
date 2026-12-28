@@ -149,10 +149,6 @@ export function createAdventurePackageImportServiceV1(
       return registry.listCampaignManifests();
     },
 
-    listCampaignManifests() {
-      return registry.listCampaignManifests();
-    },
-
     getPackageMetadata(
       kind: PackageKind,
       packageId: string,
