@@ -77,19 +77,30 @@ Bu projeksiyondaki “kanonik” sözcüğü, sunucuda saklanan oda hafızasın�
 
 ## Geçiş kararı ve güvenlik sınırı
 
-Her geçiş adayı aktif düğümün tanımlı geçişi ve aynı turda çözümlenmiş operation_id referanslarıyla eşleşmelidir. Politika koşulları değerlendirilir ve eksiklerin nedenleri raporlanır.
+Resolver hâlâ doğrudan geçiş kabul etmez: şartlar karşılansa bile değerlendirme `blocked / transition_commit_authority_missing` olarak kalır. Aktif düğüm yalnızca aşağıdaki ayrı CAS hazırlama katmanından bir plan üretilebilir.
 
-Tüm koşullar karşılansa bile sonuç `status=blocked`, `reason=transition_commit_authority_missing` olur. Kanonik durum projeksiyonu bir sonraki düğümü yazmaz; aktif düğümü değiştirmez. Geçiş kabulü için ayrıca oda kapsamlı, sürüm kontrollü ve atomik bir macera ilerleme yazma protokolü gerekir. Bu protokol V1 kapsamına dahil değildir.
+## Transition Commit V1 — CAS hazırlama sözleşmesi
+
+`supabase/functions/_shared/adventure-transition-commit.v1.ts` şu işlemleri yapar:
+
+- İlk oda/paket imlecini paket başlangıç düğümünde revision 0 olarak hazırlar.
+- Oda, paket kimliği/sürümü, aktif düğüm ve cursor revision değerlerini doğrular.
+- Modelin geçiş hedefini paket tanımına karşı kontrol eder.
+- Ham öneriyi ve oda kapsamlı kaynakları mevcut Resolver'dan yeniden geçirir.
+- Bütün tamamlanma koşullarının sağlandığını ve aynı tur V4 makbuzunun snapshot hafıza revizyonuyla bağlandığını zorunlu tutar.
+- Sunucunun ürettiği commit UUID'siyle idempotency uygular; aynı makbuz aynı niyetle tekrar gelirse `idempotent_replay`, farklı niyetle gelirse `idempotency_conflict` verir.
+- Başarılı durumda yalnızca CAS planı üretir: beklenen aktif düğüm/revizyon ve hedef düğüm/yeni revizyon.
+
+**Bu henüz veritabanına commit değildir.** Plan hazırlama fonksiyonu saf kod olarak çalışır; tablo, RPC, Edge Function veya canlı yazma eklenmemiştir. Gelecekteki DB işlemi oda satırını ve cursor satırını transaction içinde kilitlemeli, V4 makbuzunu tekrar doğrulamalı, cursor güncellemesi ile değiştirilemez commit makbuzunu aynı transaction içinde yazmalıdır. Ayrıntılı sözleşme: `adventures/TRANSITION_COMMIT_V1.md`.
 
 ## Bilinçli olarak kapsam dışı
 
-- Aktif macera düğümünü tutan yetkili oda durumu ve olay defteri.
-- Geçiş kabulü, durum yazımı veya dal ilerletme.
-- Gemini / Macera Gözcüsü çağrısı.
-- GM Orchestrator veya GM Context bağlantısı.
-- Yeni Supabase tablo, RPC veya migration.
+- Macera cursor ve commit receipt tabloları.
+- SQL migration, RPC, RLS politikaları veya izinler.
+- PostgreSQL transaction veya herhangi bir canlı yazma.
+- Gemini / Macera Gözcüsü çağrısı ve GM Orchestrator / GM Context bağlantısı.
 - Mevcut oyun mekanikleri, hafıza, NPC, görev, envanter, savaş veya sahne motorlarında değişiklik.
-- Canlı veritabanına erişim veya deployment.
+- Deployment veya canlı veritabanına erişim.
 
 `entry_conditions` ve `completion_conditions` paket sözleşmesinde yalnızca açıklayıcı metin dizileridir; çalıştırılabilir koşul değildir.
 
@@ -101,7 +112,8 @@ node --experimental-strip-types --test \
   supabase/functions/_shared/adventure-state.v1.test.mjs \
   supabase/functions/_shared/adventure-completion-policy.v1.test.mjs \
   supabase/functions/_shared/adventure-evidence.v1.test.mjs \
-  supabase/functions/_shared/adventure-evidence-resolver.v1.test.mjs
+  supabase/functions/_shared/adventure-evidence-resolver.v1.test.mjs \\
+  supabase/functions/_shared/adventure-transition-commit.v1.test.mjs
 ```
 
 Tüm modüller saf doğrulama/değerlendirme kodudur. Hiçbir dosya canlı akış tarafından çağrılmaz.
