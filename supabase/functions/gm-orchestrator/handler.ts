@@ -1511,7 +1511,7 @@ export function resolveDirectAddressedSceneNpcCandidates(
   const loadedNpcRecords = Array.isArray(existingNpcRecords)
     ? existingNpcRecords.filter((row: unknown) => isRecord(row) && typeof row.name === "string")
     : [];
-  const names = new Map<string, { name: string; record?: AnyRecord; evidenceCount: number; inSceneEvidence?: boolean }>();
+  const names = new Map<string, { name: string; record?: AnyRecord; evidenceCount: number }>();
   for (const npc of loadedNpcRecords as AnyRecord[]) {
     const id = String(npc.npc_id || npc.id || npc.key || "");
     if (!NPC_ID_RE.test(id)) continue;
@@ -1524,16 +1524,11 @@ export function resolveDirectAddressedSceneNpcCandidates(
   // Only repeated, visibly named words are derived from free scene/clue text.
   // This avoids promoting ordinary sentence-initial words such as "Sis" or "Kapı".
   const capitalizedWords = new Map<string, string>();
-  const sceneEvidenceNames = new Set<string>();
   for (const textValue of evidenceTexts) {
     for (const match of textValue.matchAll(/(?:^|[^\p{L}])([\p{Lu}][\p{L}\p{M}-]{2,})(?=$|[^\p{L}])/gu)) {
       const displayName = match[1];
       const key = normalizeNpcNameMatch(displayName);
-      if (!key) continue;
-      if (!capitalizedWords.has(key)) capitalizedWords.set(key, displayName);
-      // A clue/archive mention can identify an entity, but cannot establish
-      // that it is physically present in the current scene.
-      if (textValue === scene) sceneEvidenceNames.add(key);
+      if (key && !capitalizedWords.has(key)) capitalizedWords.set(key, displayName);
     }
   }
   const evidenceTokenKeys = [...evidence.matchAll(/[\p{L}]+/gu)]
@@ -1543,13 +1538,8 @@ export function resolveDirectAddressedSceneNpcCandidates(
       names.set(key, {
         name: displayName,
         evidenceCount: evidenceTokenKeys.filter((token) => token === key).length,
-        inSceneEvidence: sceneEvidenceNames.has(key),
       });
     }
-  }
-  for (const key of sceneEvidenceNames) {
-    const existing = names.get(key);
-    if (existing) existing.inSceneEvidence = true;
   }
 
   const messageTokens = [...userMessage.matchAll(/[\p{L}][\p{L}\p{M}-]*/gu)]
@@ -1590,10 +1580,7 @@ export function resolveDirectAddressedSceneNpcCandidates(
     seen.add(npcId);
 
     if (record) {
-      matches.push({
-        ...record,
-        scene_presence_evidence: candidate.inSceneEvidence === true,
-      });
+      matches.push(record);
       continue;
     }
 
@@ -1620,10 +1607,9 @@ export function resolveDirectAddressedSceneNpcCandidates(
       },
       current_state: {
         status: "Oyuncu tarafından doğrudan konuşmaya çağrıldı.",
-        in_scene: candidate.inSceneEvidence === true,
+        in_scene: false,
         facts: relatedFacts,
       },
-      scene_presence_evidence: candidate.inSceneEvidence === true,
       known_fact_refs: [],
       unaware_fact_refs: [],
       relationships: [],
@@ -1645,36 +1631,17 @@ export function isNpcConfirmedInScene(
   if (!isRecord(npc)) return false;
   const id = String(npc.npc_id || npc.id || npc.key || "");
   if (!NPC_ID_RE.test(id)) return false;
-  if (Array.isArray(serverActiveSceneNpcIds) && serverActiveSceneNpcIds.includes(id)) return true;
-  return isRecord(npc.current_state) &&
-    npc.current_state.in_scene === true &&
-    npc.scene_presence_evidence === true;
+  return Array.isArray(serverActiveSceneNpcIds) && serverActiveSceneNpcIds.includes(id);
 }
 
-export function buildActiveSceneNpcIds(
-  serverActiveSceneNpcIds: unknown,
-  directAddressedNpcRecords: unknown,
-): string[] {
-  // The session projection is server-owned. Player-supplied context IDs are
-  // never allowed to become scene membership merely because they were read.
-  const ids = new Set<string>(
-    Array.isArray(serverActiveSceneNpcIds)
-      ? serverActiveSceneNpcIds.filter((id): id is string => typeof id === "string" && NPC_ID_RE.test(id))
-      : [],
-  );
-  if (!Array.isArray(directAddressedNpcRecords)) return [...ids].slice(0, 8);
-
-  for (const npc of directAddressedNpcRecords) {
-    if (!isNpcConfirmedInScene(npc, serverActiveSceneNpcIds)) continue;
-    const id = typeof npc.npc_id === "string" ? npc.npc_id
-      : typeof npc.id === "string" ? npc.id
-      : typeof npc.key === "string" ? npc.key
-      : "";
-    if (!NPC_ID_RE.test(id) || ids.has(id)) continue;
-    if (ids.size >= 8) break;
-    ids.add(id);
-  }
-  return [...ids];
+export function buildActiveSceneNpcIds(serverActiveSceneNpcIds: unknown): string[] {
+  // Only the server-owned session projection establishes physical scene presence.
+  // Memory flags, clue mentions, direct addresses and read-only lookups do not.
+  return Array.isArray(serverActiveSceneNpcIds)
+    ? [...new Set(serverActiveSceneNpcIds.filter(
+        (id): id is string => typeof id === "string" && NPC_ID_RE.test(id),
+      ))].slice(0, 8)
+    : [];
 }
 
 /**
@@ -2685,7 +2652,16 @@ export function createHandler(deps: Dependencies) {
             serverActiveSceneNpcIdSet.has(npcId) &&
             !directAddressedNpcIdSet.has(npcId);
         }),
-      ].slice(0, 8);
+      ].slice(0, 8).map((npc: AnyRecord) => {
+        const currentState = isRecord(npc.current_state) ? npc.current_state : {};
+        return {
+          ...npc,
+          current_state: {
+            ...currentState,
+            in_scene: isNpcConfirmedInScene(npc, serverActiveSceneNpcIds),
+          },
+        };
+      });
       const privateNarrativeContextForTurn: AnyRecord = {
         ...(isRecord(initial.privateNarrativeContext) ? initial.privateNarrativeContext : {}),
         npc_context: privateNpcRecordsForTurn,
@@ -2695,7 +2671,7 @@ export function createHandler(deps: Dependencies) {
       // roleplay context for this turn, but only persist scene membership
       // when canonical NPC state already says in_scene=true.
       const activeSceneNpcIds = new Set<string>(
-        buildActiveSceneNpcIds(serverActiveSceneNpcIds, directAddressedNpcRecords),
+        buildActiveSceneNpcIds(serverActiveSceneNpcIds),
       );
       const activeSceneNpcRecords = privateNpcRecordsForTurn;
       let privateNpcPlan = { cues: [] as string[], usage: { input: 0, output: 0, thought: 0, total: 0 } };

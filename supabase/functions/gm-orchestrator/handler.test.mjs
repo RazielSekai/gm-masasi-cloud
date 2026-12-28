@@ -12,20 +12,9 @@ import {
   narrativeBridgeScopeDigest,
 } from "../_shared/gm-v5-narrative-bridge.ts";
 
-test("scene roster comes from the server projection, not requested NPC ids or stale presence flags", () => {
-  const ids = buildActiveSceneNpcIds(
-    ["npc:already-active"],
-    [
-      { npc_id: "npc:requested-but-off-scene", current_state: { in_scene: true }, scene_presence_evidence: false },
-      { npc_id: "npc:remote-patron", current_state: { in_scene: false, location: "uzak bir âlem" }, scene_presence_evidence: false },
-      { npc_id: "npc:present-merchant", current_state: { in_scene: true, location: "han" }, scene_presence_evidence: true },
-      { npc_id: "npc:unknown-location", current_state: { location: "kuzey yolu" }, scene_presence_evidence: true },
-    ],
-  );
-  assert.deepEqual(ids, ["npc:already-active", "npc:present-merchant"]);
-  assert.equal(ids.includes("npc:requested-but-off-scene"), false);
-  assert.equal(ids.includes("npc:remote-patron"), false);
-  assert.equal(ids.includes("npc:unknown-location"), false);
+test("only the server session roster establishes active scene membership", () => {
+  const ids = buildActiveSceneNpcIds(["npc:already-active", "npc:already-active", "not-an-npc-id"]);
+  assert.deepEqual(ids, ["npc:already-active"]);
 });
 
 test("server scene roster overrides stale NPC in_scene flags for narrator prompts", () => {
@@ -45,10 +34,11 @@ test("server scene roster overrides stale NPC in_scene flags for narrator prompt
   );
   assert.equal(
     isNpcConfirmedInScene(
-      { npc_id: "npc:current-scene", current_state: { in_scene: true }, scene_presence_evidence: true },
+      { npc_id: "npc:mentioned-in-scene-text", current_state: { in_scene: true }, scene_presence_evidence: true },
       [],
     ),
-    true,
+    false,
+    "a name mention and a legacy in_scene flag do not establish current physical presence",
   );
 });
 
@@ -3342,7 +3332,10 @@ test("directly addressed named scene entities receive NPC context even when camp
           },
         ],
       },
-      narrative_context: { session: { q_streak: 0 }, npc_context: [] },
+      narrative_context: {
+        session: { q_streak: 0, stored_active_scene_npc_ids: ["npc:dahaka"] },
+        npc_context: [],
+      },
     },
   };
   assert.deepEqual(
@@ -3386,7 +3379,7 @@ test("directly addressed named scene entities receive NPC context even when camp
   assert.equal(direct.length, 1);
   assert.equal(direct[0].npc_id, "npc:dahaka");
   assert.equal(direct[0].name, "Dahaka");
-  assert.equal(direct[0].current_state.in_scene, true);
+  assert.equal(direct[0].current_state.in_scene, false, "address resolution alone cannot assert physical presence");
 
   const plannerJson = JSON.stringify({
     npc_actions: [{ npc_id: "npc:dahaka", behavior: "signal_attention", manner: "urgent" }],
