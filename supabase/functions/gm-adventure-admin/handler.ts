@@ -148,7 +148,7 @@ export function createHandler(deps: Dependencies) {
     if (req.method === "OPTIONS") {
       if (!origin || !allowedOrigins.has(origin)) return fail(403, "origin_required_or_denied");
       headers["access-control-allow-methods"] = "POST, OPTIONS";
-      headers["access-control-allow-headers"] = "authorization, apikey, content-type";
+      headers["access-control-allow-headers"] = "authorization, apikey, content-type, x-client-info";
       return new Response(null, { status: 204, headers });
     }
     if (req.method !== "POST") return fail(405, "method_not_allowed");
@@ -271,6 +271,22 @@ export function createHandler(deps: Dependencies) {
         if (assigned.data.status !== "assigned" && assigned.data.status !== "already_assigned") {
           return fail(503, "campaign_assignment_response_invalid");
         }
+        const currentCursor = await fetchJson(deps.fetch, supabaseUrl + "/rest/v1/rpc/gm_adventure_get_cursor_v1", {
+          method: "POST",
+          headers: {
+            apikey: serviceRoleKey,
+            authorization: "Bearer " + serviceRoleKey,
+            "content-type": "application/json",
+            accept: "application/json",
+          },
+          body: JSON.stringify({ p_room_id: roomId }),
+        }, timeoutMs, 32 * 1024);
+        if (currentCursor.status !== 200 || !isRecord(currentCursor.data) ||
+            currentCursor.data.status !== "found" || !isRecord(currentCursor.data.cursor) ||
+            typeof currentCursor.data.cursor.active_node_id !== "string" ||
+            !Number.isSafeInteger(currentCursor.data.cursor.revision)) {
+          return fail(503, "campaign_assignment_cursor_unavailable");
+        }
         return reply(200, {
           protocol: "GM_ADVENTURE_ADMIN_V1",
           ok: true,
@@ -278,10 +294,10 @@ export function createHandler(deps: Dependencies) {
           assignment: {
             campaign_id: manifest.campaign_id,
             campaign_version: manifest.campaign_version,
-            adventure_package_id: startAdventure.package_id,
-            adventure_package_version: startAdventure.package_version,
-            active_node_id: startAdventure.start_node_id,
-            cursor_revision: 0,
+            adventure_package_id: currentCursor.data.cursor.package_id,
+            adventure_package_version: currentCursor.data.cursor.package_version,
+            active_node_id: currentCursor.data.cursor.active_node_id,
+            cursor_revision: currentCursor.data.cursor.revision,
           },
         });
       }
