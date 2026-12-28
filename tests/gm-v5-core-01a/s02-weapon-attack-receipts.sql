@@ -54,6 +54,8 @@ BEGIN
                '{weaponProficiencies}',
                '["Uzun Kılıç","Longsword"]'::jsonb,true
              ),
+             '{classWeaponProficiencies}','[]'::jsonb,true
+           ),
              '{armorProficiencies}','[]'::jsonb,true
            ),
            '{classArmorProficiencies}','[]'::jsonb,true
