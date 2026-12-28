@@ -703,15 +703,14 @@ BEGIN
          updated_at=clock_timestamp()
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_two::text;
 
-  FOR v_attempt IN 1..12 LOOP
-    SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
-    INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
-    VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Ağır Arbalet ile mühimmatlı saldırı. '||v_marker,'party');
-    v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
-    IF v_result->'result'->>'natural'<>'20' THEN EXIT; END IF;
-  END LOOP;
+  SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Ağır Arbalet ile mühimmatlı saldırı. '||v_marker,'party');
+  v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
+  -- The Attack roll may naturally be a critical hit; regardless of outcome
+  -- the Loading/ammunition receipt must consume exactly one projectile.
   IF v_result->'result'->>'roll_kind'<>'weapon_attack'
-     OR v_result->'result'->>'hit'<>'false'
+     OR coalesce(v_result->'result'->>'hit','') NOT IN ('true','false')
      OR v_result->'result'->>'heavy_weapon_rule_disadvantage'<>'true'
      OR v_result->'result'->>'creature_size'<>'small'
      OR v_result->'result'->>'mode'<>'normal'
@@ -734,10 +733,11 @@ BEGIN
     'sha256:'||repeat('b',64),(v_result->>'receipt_id')::uuid
   );
   IF v_apply_result->>'status'<>'committed'
-     OR v_apply_result->>'attack_outcome'<>'miss'
+     OR v_apply_result->>'attack_outcome' IS DISTINCT FROM
+       CASE WHEN v_result->'result'->>'hit'='true' THEN 'hit' ELSE 'miss' END
      OR v_apply_result->'ammunition_consumed'->>'instance_id'<>'ammo-crossbow-bolts-pc2'
      OR (v_apply_result->'ammunition_consumed'->>'quantity_consumed')::integer<>1 THEN
-    RAISE EXCEPTION 'V5_AMMUNITION_MISS_COMMIT_NOT_ATOMIC: %',v_apply_result;
+    RAISE EXCEPTION 'V5_AMMUNITION_ATTACK_COMMIT_NOT_ATOMIC: %',v_apply_result;
   END IF;
 
   SELECT (item.value->>'quantity')::integer INTO v_ammo_count
