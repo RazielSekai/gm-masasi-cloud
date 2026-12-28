@@ -1,0 +1,81 @@
+name: GM Masası Adventure Contract V1 CI
+
+on:
+  push:
+    branches:
+      - research/adventure-package-contract-v1
+    paths:
+      - ".github/workflows/adventure-contract-v1-ci.yml"
+      - "adventures/**"
+      - "scripts/check-standalone-inline-js.mjs"
+      - "s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html"
+      - "supabase/functions/gm-adventure-admin/**"
+      - "supabase/functions/gm-orchestrator/handler.ts"
+      - "supabase/functions/gm-orchestrator/handler.test.mjs"
+      - "supabase/functions/_shared/adventure-*.v1.ts"
+      - "supabase/functions/_shared/adventure-*.v1.test.mjs"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/adventure-contract-v1-ci.yml"
+      - "adventures/**"
+      - "scripts/check-standalone-inline-js.mjs"
+      - "s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html"
+      - "supabase/functions/gm-adventure-admin/**"
+      - "supabase/functions/gm-orchestrator/handler.ts"
+      - "supabase/functions/gm-orchestrator/handler.test.mjs"
+      - "supabase/functions/_shared/adventure-*.v1.ts"
+      - "supabase/functions/_shared/adventure-*.v1.test.mjs"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  adventure-contract-regression:
+    name: Adventure package, state, evidence and resolver tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout isolated branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check standalone production UI inline JavaScript syntax
+        run: node scripts/check-standalone-inline-js.mjs
+
+      - name: Run all adventure contract regression tests
+        run: |
+          node --version
+          node --experimental-strip-types --test supabase/functions/_shared/adventure-*.v1.test.mjs
+          node --experimental-strip-types --test supabase/functions/gm-adventure-admin/*.test.mjs
+          node --experimental-strip-types --test supabase/functions/gm-orchestrator/handler.test.mjs
+
+      - name: Set up Deno for TypeScript checks
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type-check adventure package and content contracts
+        run: |
+          deno check supabase/functions/_shared/adventure-package.v1.ts
+          deno check supabase/functions/_shared/adventure-reference-pack.v1.ts
+          deno check supabase/functions/_shared/adventure-campaign-manifest.v1.ts
+          deno check supabase/functions/_shared/adventure-world-package.v1.ts
+          deno check supabase/functions/_shared/adventure-context-builder.v1.ts
+          deno check supabase/functions/_shared/adventure-package-loader.v1.ts
+          deno check supabase/functions/_shared/adventure-package-storage.v1.ts
+          deno check supabase/functions/_shared/adventure-package-publisher.v1.ts
+          deno check supabase/functions/_shared/adventure-package-registry-supabase.v1.ts
+          deno check supabase/functions/_shared/adventure-package-import-service.v1.ts
+          deno check supabase/functions/gm-adventure-admin/handler.ts
+          deno check supabase/functions/gm-adventure-admin/index.ts
+          deno check supabase/functions/gm-orchestrator/handler.ts
+          deno check supabase/functions/_shared/adventure-evidence-context-projection.v1.ts
+          deno check supabase/functions/_shared/adventure-transition-supabase.v1.ts
+          deno check supabase/functions/_shared/adventure-catalog-source.v1.ts
