@@ -276,6 +276,24 @@ test("V4 adapter applies validated inventory and currency operations and auto-jo
       name: "Hançer",
       quantity: 1,
       item_snapshot: { category: "weapon", weaponType: "simple_melee" },
+    }, {
+      player_id: PLAYER_1,
+      action: "add",
+      item_id: "phb:gear-sirt-cantasi",
+      name: "Sırt çantası",
+      quantity: 1,
+      item_snapshot: {
+        category: "gear",
+        slot: "bag",
+        catalogGroup: "Macera Tertibatı",
+        sourceSection: "Macera Tertibatı",
+        weight: 5,
+        weightKnown: true,
+        weightDescription: "5 lb.",
+        value: "2 gp",
+        containerCapacityDescription: "1 fitlik küp/30 pound eşya",
+        rulesSummary: "Kap kapasitesi: 1 fitlik küp/30 pound eşya.",
+      },
     }],
     currency_ops: [{
       player_id: PLAYER_1,
@@ -289,9 +307,22 @@ test("V4 adapter applies validated inventory and currency operations and auto-jo
   assert.equal(result.ok, true);
   const payload = calls.find((x) => x.name === "dnd_apply_gm_update_v4").body.p_update;
   assert.equal(payload.inventory_mode, "standard");
-  assert.equal(payload.inventory_ops.length, 2);
+  assert.equal(payload.inventory_ops.length, 3);
   assert.ok(payload.inventory_ops.every((x) => /^[0-9a-f-]{36}$/i.test(x.op_id)));
   assert.equal(payload.inventory_ops[0].item_id, "phb:rapier");
+  assert.equal(payload.inventory_ops[2].item_id, "phb:gear-sirt-cantasi");
+  assert.deepEqual(payload.inventory_ops[2].item_snapshot, {
+    category: "gear",
+    slot: "bag",
+    catalogGroup: "Macera Tertibatı",
+    sourceSection: "Macera Tertibatı",
+    weight: 5,
+    weightKnown: true,
+    weightDescription: "5 lb.",
+    value: "2 gp",
+    containerCapacityDescription: "1 fitlik küp/30 pound eşya",
+    rulesSummary: "Kap kapasitesi: 1 fitlik küp/30 pound eşya.",
+  });
   assert.equal(payload.currency_ops.length, 1);
   assert.ok(/^[0-9a-f-]{36}$/i.test(payload.currency_ops[0].op_id));
   assert.equal(payload.currency_ops[0].reason_code, "quest_reward");
