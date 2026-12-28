@@ -845,7 +845,6 @@ async function buildAttackReceiptOwnerRequest(
       encounter_id: payload.encounter_id!,
       expected_revision: payload.expected_revision!,
       receipt_id: payload.receipt_id!,
-      ...(payload.feature_key ? { feature_key: payload.feature_key } : {}),
     },
     authorization_context: {
       issuer: ISSUER,
