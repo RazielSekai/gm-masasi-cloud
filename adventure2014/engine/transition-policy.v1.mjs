@@ -11,6 +11,10 @@ export function validateTransitionPolicyShape(policy) {
     "schema_version", "policy_id", "transition_id", "from_node_id", "target_node_id",
     "policy_kind", "evaluation_mode", "requirements", "evaluation_status", "blockers",
   ];
+  const allowed = new Set(required);
+  if (Object.keys(policy).some((key) => !allowed.has(key))) {
+    return fail("POLICY_FIELD_UNKNOWN", "Geçiş politikasında bilinmeyen alan var.");
+  }
   for (const key of required) {
     if (!(key in policy)) return fail("POLICY_FIELD_MISSING", "Zorunlu politika alanı eksik.", { field: key });
   }
@@ -34,6 +38,10 @@ export function validateTransitionPolicyShape(policy) {
     const requirement = policy.requirements[index];
     if (!isRecord(requirement)) {
       return fail("POLICY_REQUIREMENT_INVALID", "Kanıt gereksinimi nesne olmalı.", { index });
+    }
+    const requirementAllowed = new Set(["requirement_id", "evidence_type", "selector", "source_capability", "mandatory"]);
+    if (Object.keys(requirement).some((key) => !requirementAllowed.has(key))) {
+      return fail("POLICY_REQUIREMENT_FIELD_UNKNOWN", "Kanıt gereksiniminde bilinmeyen alan var.", { index });
     }
     for (const key of ["requirement_id", "evidence_type", "source_capability"]) {
       if (typeof requirement[key] !== "string" || !ID_RE.test(requirement[key])) {
