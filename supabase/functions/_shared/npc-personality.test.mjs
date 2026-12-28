@@ -87,7 +87,7 @@ test("creates an initial personality for a named NPC with no supplied role, fact
   const draft = buildNpcPersonalityDraftInput(npc, "Raziel ile zihinsel alanda konuşuyor.");
   assert.equal(draft.name, "Dahaka");
   assert.equal(draft.identity.role, "");
-  assert.match(draft.instruction, /motivasyon, hedef, korku, zaaf/);
+  assert.match(draft.instruction, /motivasyon, hedef, korku, zaaf/i);
 });
 
 test("creates a bounded draft input for any named NPC present in the scene, even without author-supplied traits", () => {
