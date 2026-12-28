@@ -211,7 +211,7 @@ test("aynı commit kimliğine ait bozuk önceki makbuz fail-closed reddedilir",(
  assert.equal(result.status,"rejected");
  assert.equal(result.reason,"prior_receipt_invalid");
 });
-test("commit kimliği başka odaya ait önceki makbuzla replay edilemez",()=>{
+test("başka odaya ait önceki makbuz aynı commit kimliğiyle replay edilemez",()=>{
  const bad=receiptFromPlan(prepareAdventureTransitionCommitV1(input()).plan);
  bad.room_id=OTHER;
  const result=prepareAdventureTransitionCommitV1(input({priorReceiptValue:bad}));
