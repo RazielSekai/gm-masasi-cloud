@@ -120,6 +120,24 @@ BEGIN
 
   PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
 
+  -- A dead creature is not a valid Lay on Hands target, even at 0 HP.
+  UPDATE gm_combat.combatant_states
+     SET conditions=jsonb_build_array(jsonb_build_object('condition_id','dead'))
+   WHERE room_id=v_room AND encounter_id=v_encounter AND actor_id=v_player_one::text;
+  v_caught:=false;
+  BEGIN
+    PERFORM public.s02_request_gm_lay_on_hands_v1(
+      'GME2E16','fixture-invite-16',v_player_one::text,5
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_caught:=SQLERRM='S02_LAY_ON_HANDS_TARGET_DEAD';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught THEN RAISE EXCEPTION 'S02_LAY_ON_HANDS_DEAD_TARGET_ACCEPTED'; END IF;
+  UPDATE gm_combat.combatant_states
+     SET conditions=jsonb_build_array(jsonb_build_object('condition_id','unconscious'))
+   WHERE room_id=v_room AND encounter_id=v_encounter AND actor_id=v_player_one::text;
+
   -- Spending the main action blocks a receipt before the resource is touched.
   UPDATE gm_combat.turn_economy SET action_used=true
    WHERE encounter_id=v_encounter AND room_id=v_room AND actor_id=v_player_two::text;
