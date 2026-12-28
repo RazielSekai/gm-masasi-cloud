@@ -38,12 +38,14 @@ The matching PostgreSQL acceptance test covers slot progression, the two first-l
 
 This source implementation and its CI do not deploy migrations or Edge Functions to production. The real Supabase Edge Runtime signing-key smoke test and production deployment gates in `README.tr.md` remain separate.
 
-## Still required before claiming live V5 combat/spell completion
+## Remaining gates before broader live V5 spell support
 
-1. Combat Owner must own authoritative attack/action execution and call the shared A16.16 reducer for each NPC/monster target. It must commit all affected combatant projections, events, revision checks, receipt and outbox in one transaction.
-2. Player characters require a deliberate adapter to their authoritative character records and resources. Do not coerce PC IDs into the current `npc:<slug>` schema or duplicate the authoritative character HP/resource store.
-3. Runtime/Combat Owner must expose signed, capability-checked action commands; dice must be backed by S-02 receipts, not client-provided totals.
-4. Spell Owner/Runtime routing and the atomic spell commit transaction must bind the Spell Operation, current character revision, resource reservation, concentration/action economy, all A16.16 event drafts, owner receipt and outbox in one commit.
-5. Spell effects outside attack/damage currently require typed handlers and A16.16 event mappings before they can be enabled. No silent fallback to narrative-only mechanics.
+The first atomic cast path and signed Runtime/Combat Owner route are now implemented and covered by CI. This does not mean every 2014 spell is live-ready.
 
-No live Supabase migrations or Edge Functions are deployed by adding these source files. No production data is touched by the CI workflow.
+1. **Independent spell dice receipts:** this first Owner route accepts GM-attested attack totals and damage totals in the signed command. The Owner rechecks the spell attack modifier, current target AC, natural 1/20 and hit/miss; a dedicated S-02 spell attack/damage receipt contract is still required to independently verify roll provenance and damage dice totals.
+2. **Concentration lifecycle:** the cast transaction atomically replaces the character's concentration marker. It does not yet expire the previous spell's persistent typed effects or request Constitution saving throws when the concentrating caster takes damage.
+3. **More effect handlers:** area and saving-throw spells, secondary/multiple targets, scaled multi-beam attacks, conditions, advantage/disadvantage, speed, forced movement, later-turn triggers, reactions, rituals, consumed material components, multiclass slot calculation and Mystic Arcanum remain fail-closed until their typed handlers and event contracts exist.
+4. **Browser table wiring:** this PR exposes a signed Runtime `cast_spell` command and Owner route. The production table UI still needs to prepare the authoritative request, present the required GM roll/component confirmations, call the Runtime route, and refresh the committed projections.
+5. **Production rollout:** the migration and Edge Functions are not deployed by CI. The target Supabase project's signing-key smoke test, migration apply, Edge Function deploy and a room-scoped end-to-end smoke test remain explicit rollout steps. The V5 feature flag must remain disabled until those gates pass.
+
+The disposable PostgreSQL tests do not touch production data.
