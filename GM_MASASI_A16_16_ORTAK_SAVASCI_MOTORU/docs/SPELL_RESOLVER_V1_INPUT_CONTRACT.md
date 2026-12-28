@@ -19,7 +19,7 @@ The resolver requires three verifier callbacks supplied by the server-side owner
 
 The operation context receipt binds `operation_id`, `request_digest`, `room_code`, `member_id`, `caster_id`, `spell_id`, `snapshot_revisions`, `current_snapshot_revisions`, and `caster_level`. It also carries `spell_save_dc` when relevant. Current revisions must exactly match the revisions captured by the operation. The context verifier must also verify that the operation digest represents the cast request embodied by the prepared plan, including its slot level and other request choices.
 
-The target validation receipt binds the same operation identity and revision map plus the exact ordered `target_ids` from the plan.
+The target validation receipt binds the same operation identity and revision map plus the exact ordered `target_ids` and `attack_instances` from the plan. Each attack instance has a stable `attack_instance_id`, `effect_id`, one-based index, and selected `target_id`; repeated targets are allowed across distinct instances.
 
 Each roll receipt binds `receipt_id`, operation identity/digest, room/member/caster/spell, snapshot revisions, `effect_id`, `scope`, roll `kind`, and its actual result.
 
@@ -43,3 +43,11 @@ For the damage handler, Resolver currently automates only normalized typed outco
 Missing authoritative inputs return a `needs_input` result. Missing verifier capabilities return `unsupported`. A mismatched digest, identity, revision, target, duplicate receipt, reused receipt ID, or unused/extra receipt is rejected. No client-provided roll total, target selection, revision, or save DC is trusted without the corresponding verifier.
 
 The resolver only emits event drafts; it never mutates character resources or combat state. Spell Owner / Combat Owner remain responsible for atomic commit.
+
+## Multiple attack instances
+
+For `attack` recipes, the prepared plan contains an `attack_instances` array. The Spell Engine derives the expected count from `attack.attacks_per_cast`, or from typed scaling properties `beam_count`, `ray_count`, or `attack_count` when the scaling dimension is `character_level` or `spell_slot_level`. Character-level scaling requires an authoritative `total_character_level` in the operation context receipt. Each instance gets a stable ID of the form `<effect_id>:attack:<index>`.
+
+The request may provide `attack_target_ids[effect_id]` to assign a target to each attack instance. When a multi-instance attack has exactly one selected target and no explicit assignment, every instance is assigned to that target. Otherwise an exact per-instance assignment is required. The unique `target_ids` remain the target snapshot set; repeated beam targets are represented by distinct attack instances, not duplicate target IDs.
+
+Resolver requires a unique attack receipt and, on hit, a separate damage receipt for every attack instance. Misses do not require damage receipts. The target-validation verifier receives and validates the exact ordered attack-instance assignment list.
