@@ -693,7 +693,7 @@ test("GM-private NPC knowledge reaches internal roleplay calls but never player-
   assert.match(playerFirstInput, /temkinli bir tavırla konuyu başka yöne çeker/);
   assert.match(playerFirst.system_instruction, /Konuşma akışında aynı konu tekrara düşüyorsa/);
   assert.match(playerFirst.system_instruction, /her tur soru olmak zorunda değildir/);
-  assert.match(playerFirst.system_instruction, /bağlayıcı eylem listesi değildir/);
+  assert.match(playerFirstInput, /bağlayıcı eylem listesi değildir/);
   assert.doesNotMatch(playerFirst.system_instruction, /iki veya üç somut seçeneği göster/);
 
   const playerFollowUp = JSON.parse(interactions[2].init.body);
@@ -3286,7 +3286,7 @@ test("directly addressed named scene entities receive NPC context even when camp
 
   const narratorRequest = JSON.parse(interactions[1].init.body);
   assert.match(narratorRequest.system_instruction, /DOĞRUDAN ÇAĞRI VE KONUŞMA İSTEĞİ/);
-  assert.match(narratorRequest.system_instruction, /tırnak içinde gerçek bir sözlü repliği/);
+  assert.match(narratorRequest.system_instruction, /tırnak içinde gerçek bir sözlü replik ilk cümlede veya hemen ardından/);
   const narratorInput = JSON.stringify(narratorRequest.input);
   assert.match(narratorInput, /DOĞRUDAN MUHATAP ALINAN SAHNE VARLIĞI/);
   assert.match(narratorInput, /Dahaka/);
