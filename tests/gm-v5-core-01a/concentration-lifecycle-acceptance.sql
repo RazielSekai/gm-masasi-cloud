@@ -152,7 +152,7 @@ BEGIN
       'concentrationStartedAt',clock_timestamp()::text,
       'concentrationDurationMultiplier',1);
   v_character:=v_player.character
-    || jsonb_build_object('class','Barbarian','level',20,
+    || jsonb_build_object('class','Wizard','level',20,
       'abilityScores',jsonb_build_object('str',10,'dex',10,'con',30,'int',10,'wis',10,'cha',10),
       'featChoices',jsonb_build_array(
         jsonb_build_object('featId','feat_phb_2014_war_caster'),
@@ -209,6 +209,7 @@ BEGIN
   v_result:=public.s02_roll_concentration_save_v1(v_room.room_code,v_room.invite_key,v_save_id);
   IF v_result->>'status'<>'resolved'
      OR NOT coalesce((v_result->>'success')::boolean,false)
+     OR v_result->>'dc'<>'10'
      OR NOT coalesce((v_result->>'proficient')::boolean,false)
      OR NOT coalesce((v_result->>'war_caster_advantage')::boolean,false)
      OR jsonb_array_length(v_result->'dice')<>2 THEN
