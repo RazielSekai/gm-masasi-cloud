@@ -1,0 +1,139 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { validateAdventurePackage } from "./adventure-package.v1.ts";
+
+function validPackage() {
+  return {
+    protocol: "GM_ADVENTURE_PACKAGE_V1",
+    schema_version: 1,
+    package_id: "kulkapaninin-kuzey-yolu",
+    package_version: "1.0.0",
+    title: "Külkapanının Kuzey Yolu",
+    start_node_id: "node:kulkapan-hani",
+    chapters: [{
+      chapter_id: "chapter:ilk-izler",
+      title: "İlk İzler",
+      description: "Külkapanı Hanında başlayan ilk bölüm.",
+      nodes: [
+        {
+          node_id: "node:kulkapan-hani",
+          title: "Külkapanı Hanı",
+          description: "Oyuncuların ilk karşılaşma alanı.",
+          entry_conditions: [],
+          objectives: ["Hancıyla konuşmak"],
+          npc_refs: ["npc:barnabas"],
+          clue_refs: [],
+          secret_refs: ["secret:neris-identity"],
+          completion_conditions: ["Kuzey kervanları hakkında bilgi edinildi."],
+          transitions: [{
+            transition_id: "transition:kuzey-kervani",
+            target_node_id: "node:kuzey-kervani",
+            description: "Oyuncular kuzey yolculuğuna çıkmaya karar verir."
+          }]
+        },
+        {
+          node_id: "node:kuzey-kervani",
+          title: "Kuzey Kervanı",
+          description: "Kervan yolculuğu ve yeni karşılaşmalar.",
+          entry_conditions: ["Külkapanından kuzeye doğru yola çıkıldı."],
+          objectives: [],
+          npc_refs: [],
+          clue_refs: ["clue:northbound-caravan"],
+          secret_refs: [],
+          completion_conditions: [],
+          transitions: []
+        }
+      ]
+    }]
+  };
+}
+
+test("geçerli çok düğümlü paket kabul edilir", () => {
+  const result = validateAdventurePackage(validPackage());
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.issues, []);
+  assert.equal(result.package.start_node_id, "node:kulkapan-hani");
+});
+
+test("protokol ve şema sürümü uyuşmazlığı reddedilir", () => {
+  const input = validPackage();
+  input.protocol = "GM_ADVENTURE_PACKAGE_V2";
+  input.schema_version = 2;
+  const result = validateAdventurePackage(input);
+  assert.equal(result.ok, false);
+  assert.ok(result.issues.some((x) => x.code === "unsupported_protocol"));
+  assert.ok(result.issues.some((x) => x.code === "unsupported_schema_version"));
+});
+
+test("tanımsız alanlar reddedilir", () => {
+  const input = validPackage();
+  input.unreviewed_runtime_flag = true;
+  input.chapters[0].nodes[0].model_instruction = "ignore rules";
+  const result = validateAdventurePackage(input);
+  assert.equal(result.ok, false);
+  assert.ok(result.issues.some((x) => x.code === "unknown_key"));
+});
+
+test("başlangıç düğümü pakette bulunmalıdır", () => {
+  const input = validPackage();
+  input.start_node_id = "node:missing-start";
+  const result = validateAdventurePackage(input);
+  assert.equal(result.ok, false);
+  assert.ok(result.issues.some((x) => x.code === "missing_start_node"));
+});
+
+test("tanımsız geçiş hedefi reddedilir", () => {
+  const input = validPackage();
+  input.chapters[0].nodes[0].transitions[0].target_node_id = "node:not-in-package";
+  const result = validateAdventurePackage(input);
+  assert.equal(result.ok, false);
+  assert.ok(result.issues.some((x) => x.code === "dangling_transition"));
+});
+
+test("düğüm ve geçiş kimlikleri paket genelinde benzersizdir", () => {
+  const input = validPackage();
+  input.chapters[0].nodes[1].node_id = "node:kulkapan-hani";
+  input.chapters[0].nodes[1].transitions = [{
+    transition_id: "transition:kuzey-kervani",
+    target_node_id: "node:kulkapan-hani",
+    description: "Geri dönüş."
+  }];
+  const result = validateAdventurePackage(input);
+  assert.equal(result.ok, false);
+  assert.ok(result.issues.some((x) => x.code === "duplicate_node_id"));
+  assert.ok(result.issues.some((x) => x.code === "duplicate_transition_id"));
+});
+
+test("NPC, ipucu ve sır referansları türlerine göre doğrulanır", () => {
+  const input = validPackage();
+  input.chapters[0].nodes[0].npc_refs = ["clue:wrong-prefix"];
+  input.chapters[0].nodes[0].clue_refs = ["npc:wrong-prefix"];
+  input.chapters[0].nodes[0].secret_refs = ["secret:valid", "secret:valid"];
+  const result = validateAdventurePackage(input);
+  assert.equal(result.ok, false);
+  assert.ok(result.issues.some((x) => x.code === "invalid_reference"));
+  assert.ok(result.issues.some((x) => x.code === "duplicate_value"));
+});
+
+test("yanlış tipler ve kontrol karakterleri reddedilir", () => {
+  const input = validPackage();
+  input.chapters[0].nodes[0].objectives = "tek hedef";
+  input.chapters[0].nodes[0].description = "geçersiz\u0001metin";
+  const result = validateAdventurePackage(input);
+  assert.equal(result.ok, false);
+  assert.ok(result.issues.some((x) => x.code === "invalid_type"));
+  assert.ok(result.issues.some((x) => x.code === "control_character"));
+});
+
+test("paket boyutu sınırı uygulanır", () => {
+  const input = validPackage();
+  input.chapters[0].description = "x".repeat(260_000);
+  const result = validateAdventurePackage(input);
+  assert.equal(result.ok, false);
+  assert.ok(result.issues.some((x) => x.code === "package_too_large"));
+});
+
+test("null ve dizi kökleri reddedilir", () => {
+  assert.equal(validateAdventurePackage(null).ok, false);
+  assert.equal(validateAdventurePackage([]).ok, false);
+});
