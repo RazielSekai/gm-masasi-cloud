@@ -110,3 +110,9 @@ test('üretim kataloğu Kanguen strength ve stealth alanlarını kaybetmez', { s
   assert.match(html, /stealthDisadvantage:\s*x\.stealth\s*===\s*true/);
   assert.match(html, /stealthDisadvantage:\s*!!def\.stealthDisadvantage/);
 });
+
+test('spell selection and action submission recheck the armor proficiency gate', () => {
+  const html = fs.readFileSync(standalonePath, 'utf8');
+  assert.match(html, /inventoryArmorRuleState\(caster\)\.spellcastingBlocked/);
+  assert.match(html, /pendingSpellId&&inventoryArmorRuleState\(current\)\.spellcastingBlocked/);
+});
