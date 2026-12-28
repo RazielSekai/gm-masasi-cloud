@@ -34,7 +34,7 @@ GRANT USAGE ON SCHEMA auth TO anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION auth.role() TO anon, authenticated, service_role;
 
 CREATE TABLE public.dnd_rooms (
-  id uuid PRIMARY KEY,
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   room_code text NOT NULL,
   gm_key text NOT NULL DEFAULT 'disposable-gm-key',
   room_name text NOT NULL DEFAULT 'Disposable room',
