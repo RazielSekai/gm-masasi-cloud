@@ -235,6 +235,7 @@ test('envanter taşıma profili standart kapasiteyi etkin kullanır, opsiyonel y
   assert.match(html, /function inventoryCarryProfile\(/);
   assert.match(html, /variantEncumbrance:false/);
   assert.match(html, /pushDragLiftCapacityLb/);
+  assert.match(html, /GM_MASASI_EQUIPMENT_RULES_V1\.equipmentCarryWeight/);
   assert.match(html, /TAŞIMA KAPASİTESİ/);
 });
 
@@ -243,6 +244,7 @@ test('GM_UPDATE envanter snapshotı kapasite ve katalog grup metaverisini taşı
   assert.match(html, /catalogGroup:def\.catalogGroup\|\|''/);
   assert.match(html, /containerCapacity:def\.containerCapacity\|\|null/);
   assert.match(html, /carryingCapacityLb:def\.carryingCapacityLb\?\?null/);
+  assert.match(html, /carryWeightMode:def\.carryWeightMode\|\|''/);
 });
 
 test('Kanguen ekipman kuralları fiyatı, ağırlığı ve kaynağı korur; bilinmeyen ağırlık null olarak kalır', () => {
