@@ -817,7 +817,8 @@ test("GM narrator receives private NPC personality, agenda, and knowledge bounda
   assert.match(narratorInput, /NPC oyuncuların yaptığı ama görmediği\\/duymadığı/);
   assert.equal(narratorInput.includes(privateMarker), false, "private evidence notes stay server-side");
   assert.match(narratorInput, /Diyaloglarında resmî ve küçümseyici bir üslup; kısa ve öz, ölçülü bir konuşma ritmi kullan/);
-  assert.equal(narratorInput.includes("VOICE_INJECTION_CANARY"), false);
+  assert.equal(narratorInput.includes("VOICE_INJECTION_CANARY"), false, "untrusted voice text is reduced to a safe style cue");
+  assert.match(narratorInput, /voice_style/);
 });
 
 test("invalid private NPC plan fails closed without exposing agenda to player narration", async () => {
