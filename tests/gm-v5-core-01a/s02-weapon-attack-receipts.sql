@@ -501,6 +501,7 @@ BEGIN
   UPDATE gm_combat.combatant_states
      SET sheet_snapshot=v_pc_two_sheet,
          resource_snapshot=jsonb_set(resource_snapshot,'{inventoryState}',v_pc_two_inventory,true),
+         source_revision=(SELECT revision FROM gm_s02.bindings WHERE room_id=v_room AND member_id=v_pc_two),
          updated_at=clock_timestamp()
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_two::text;
   SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
@@ -538,6 +539,7 @@ BEGIN
   UPDATE gm_combat.combatant_states
      SET sheet_snapshot=v_pc_two_sheet,
          resource_snapshot=jsonb_set(resource_snapshot,'{inventoryState}',v_pc_two_inventory,true),
+         source_revision=(SELECT revision FROM gm_s02.bindings WHERE room_id=v_room AND member_id=v_pc_two),
          updated_at=clock_timestamp()
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_two::text;
 
