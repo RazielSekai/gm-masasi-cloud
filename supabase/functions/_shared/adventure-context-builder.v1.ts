@@ -8,6 +8,7 @@
 import { validateAdventurePackage } from "./adventure-package.v1.ts";
 import { validateAdventureReferencePackV1 } from "./adventure-reference-pack.v1.ts";
 import { validateAdventureCampaignManifestV1 } from "./adventure-campaign-manifest.v1.ts";
+import { validateAdventureWorldPackageV1 } from "./adventure-world-package.v1.ts";
 
 type Dict = Record<string, unknown>;
 type Issue = { code: string; path: string; message: string };
@@ -48,6 +49,8 @@ export type LoadedAdventureReferencePackV1 = {
 
 export type BuildAdventureGmContextInputV1 = {
   manifestValue: unknown;
+  worldPackageValue: unknown;
+  worldContentSha256: string;
   adventurePackageValue: unknown;
   adventureContentSha256: string;
   referencePackages: LoadedAdventureReferencePackV1[];
@@ -70,6 +73,23 @@ export function buildAdventureGmContextV1(
     })) };
   }
   const manifest = manifestResult.manifest;
+
+  const worldResult = validateAdventureWorldPackageV1(input.worldPackageValue);
+  if (!worldResult.ok) {
+    return { ok: false, context: null, issues: worldResult.issues.map((issue) => ({
+      ...issue, path: "world." + issue.path,
+    })) };
+  }
+  const world = worldResult.world;
+  const worldPin = manifest.world as Dict;
+  if (world.package_id !== worldPin.package_id || world.package_version !== worldPin.package_version) {
+    add(out, "world_identity_mismatch", "world", "Yüklenen dünya paketi manifestodaki kimlik ve sürümle eşleşmiyor.");
+  }
+  if (typeof input.worldContentSha256 !== "string" || !SHA256.test(input.worldContentSha256)) {
+    add(out, "invalid_world_digest", "world.content_sha256", "Sunucu tarafından doğrulanmış dünya SHA-256 özeti gerekli.");
+  } else if (input.worldContentSha256 !== worldPin.content_sha256) {
+    add(out, "world_digest_mismatch", "world.content_sha256", "Yüklenen dünya paketi özeti manifestodaki digest ile eşleşmiyor.");
+  }
 
   const adventureResult = validateAdventurePackage(input.adventurePackageValue);
   if (!adventureResult.ok) {
@@ -112,6 +132,16 @@ export function buildAdventureGmContextV1(
   }
 
   const manifestPins = manifest.reference_packs as Dict[];
+  const worldPins = world.reference_packs as Dict[];
+  const authorizedPins = new Map<string, Dict>();
+  for (const pin of [...worldPins, ...manifestPins]) {
+    const existing = authorizedPins.get(String(pin.package_id));
+    if (existing && (existing.package_version !== pin.package_version || existing.content_sha256 !== pin.content_sha256)) {
+      add(out, "conflicting_reference_pin", "reference_packs." + pin.package_id, "Dünya ve kampanya aynı referans paketi kimliğini farklı sürüm veya digest ile pinleyemez.");
+    } else {
+      authorizedPins.set(String(pin.package_id), pin);
+    }
+  }
   const loadedPackageKeys = new Set<string>();
   const referenceIndex = new Map<string, Dict>();
   const loadedReferencePackageKeys = new Set<string>();
@@ -130,9 +160,11 @@ export function buildAdventureGmContextV1(
       }
       loadedPackageKeys.add(key);
 
-      const pin = manifestPins.find((item) =>
-        item.package_id === loaded.package_id && item.package_version === loaded.package_version
-      );
+      const pin = authorizedPins.get(String(loaded.package_id));
+      if (pin && pin.package_version !== loaded.package_version) {
+        add(out, "reference_package_version_not_pinned", path, "Yüklenen referans paketi dünya/kampanya tarafından pinlenen sürümle eşleşmiyor.");
+        return;
+      }
       if (!pin) {
         add(out, "reference_package_not_pinned", path, "Yüklenen referans paketi kampanya manifestosunda pinlenmemiş.");
         return;
@@ -208,7 +240,13 @@ export function buildAdventureGmContextV1(
         campaign_version: manifest.campaign_version,
         title: manifest.title,
       },
-      world_pin: manifest.world,
+      world: {
+        package_id: world.package_id,
+        package_version: world.package_version,
+        title: world.title,
+        summary: world.summary,
+        content_sha256: worldPin.content_sha256,
+      },
       adventure: {
         package_id: adventure.package_id,
         package_version: adventure.package_version,
