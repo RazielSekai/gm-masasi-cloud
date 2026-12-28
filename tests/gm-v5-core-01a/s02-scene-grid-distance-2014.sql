@@ -43,6 +43,17 @@ BEGIN
     RAISE EXCEPTION 'S02_SCENE_GRID_NPC_FIXTURE_INVALID: %, %',v_npc_one,v_npc_two;
   END IF;
 
+  -- Size-category parsing is explicit. Tiny uses sub-square space and is
+  -- intentionally unsupported by this first whole-square grid metric.
+  IF gm_s02.scene_grid_footprint_cells_2014('player',jsonb_build_object('size','Orta'))<>1
+     OR gm_s02.scene_grid_footprint_cells_2014('player',jsonb_build_object('size','Small'))<>1
+     OR gm_s02.scene_grid_footprint_cells_2014('npc',jsonb_build_object('statBlock',jsonb_build_object('size','Large')))<>2
+     OR gm_s02.scene_grid_footprint_cells_2014('npc',jsonb_build_object('statBlock',jsonb_build_object('size','Huge')))<>3
+     OR gm_s02.scene_grid_footprint_cells_2014('npc',jsonb_build_object('statBlock',jsonb_build_object('size','Gargantuan')))<>4
+     OR gm_s02.scene_grid_footprint_cells_2014('npc',jsonb_build_object('statBlock',jsonb_build_object('size','Tiny'))) IS NOT NULL THEN
+    RAISE EXCEPTION 'S02_SCENE_GRID_2014_SIZE_CATEGORY_MAPPING_INVALID';
+  END IF;
+
   -- Deterministic fixture sizes live in the authoritative combatant snapshots.
   UPDATE gm_combat.combatant_states
      SET sheet_snapshot=jsonb_set(sheet_snapshot,'{size}',to_jsonb('Medium'::text),true)
