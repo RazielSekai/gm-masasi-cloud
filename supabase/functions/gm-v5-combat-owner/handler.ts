@@ -199,7 +199,7 @@ function validateOwnerRequest(value: unknown, action: OwnerEnvelope["action"]): 
     if (!isRecord(value.payload) ||
         !onlyKeys(value.payload, ["encounter_id", "expected_revision", "caster_member_id",
           "expected_character_revision", "expected_turn_revision", "spell_id", "slot_level",
-          "components_validated", "attack_results", "effects"]) ||
+          "components_validated", "attack_results", "effects", "s02_receipt_id"]) ||
         typeof value.payload.encounter_id !== "string" || !UUID_RE.test(value.payload.encounter_id) ||
         typeof value.payload.caster_member_id !== "string" || !UUID_RE.test(value.payload.caster_member_id) ||
         !Number.isSafeInteger(value.payload.expected_revision) || Number(value.payload.expected_revision)<1 ||
@@ -209,7 +209,10 @@ function validateOwnerRequest(value: unknown, action: OwnerEnvelope["action"]): 
         !Number.isInteger(value.payload.slot_level) || Number(value.payload.slot_level)<0 || Number(value.payload.slot_level)>9 ||
         value.payload.components_validated !== true ||
         !Array.isArray(value.payload.attack_results) || value.payload.attack_results.length>20 ||
-        !Array.isArray(value.payload.effects) || value.payload.effects.length>8) {
+        !Array.isArray(value.payload.effects) || value.payload.effects.length>8 ||
+        (value.payload.s02_receipt_id !== undefined && value.payload.s02_receipt_id !== null &&
+          (typeof value.payload.s02_receipt_id !== "string" || !UUID_RE.test(value.payload.s02_receipt_id) ||
+            value.payload.attack_results.length !== 0 || value.payload.effects.length !== 0))) {
       throw new Error("OWNER_SPELL_CAST_PAYLOAD_INVALID");
     }
     for (const raw of value.payload.attack_results) {
@@ -978,7 +981,7 @@ async function resolveInitiativeOperation(
       if (envelope.action === "cast_spell") {
         const payload=request.payload as AnyRecord;
         const spellResult=await rpc(fetchImpl,supabaseUrl,serviceKey,
-          "gm_v5_cast_spell_v1",{
+          "gm_v5_cast_spell_owner_v1",{
             p_room_id:request.room_id,
             p_world_id:request.world_id,
             p_campaign_id:request.campaign_id,
@@ -998,6 +1001,7 @@ async function resolveInitiativeOperation(
             p_components_validated:payload.components_validated,
             p_attack_results:payload.attack_results,
             p_effects:payload.effects,
+            p_s02_receipt_id:payload.s02_receipt_id ?? null,
           });
         if (!isRecord(spellResult)) return errorResponse(502,"COMBAT_SPELL_CAST_RESULT_INVALID");
         return jsonResponse(200,{contract_version:"GM_OWNER_RESULT_V1",...spellResult});

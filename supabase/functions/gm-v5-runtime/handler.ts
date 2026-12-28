@@ -66,6 +66,7 @@ type RuntimeCommand = {
     slot_level?: number;
     components_validated?: boolean;
     attack_results?: Array<Record<string, unknown>>;
+    s02_receipt_id?: string | null;
     receipt_id?: string;
   };
   room_auth: { room_code: string; gm_key?: string };
@@ -301,7 +302,7 @@ function validateCommand(value: unknown): RuntimeCommand {
         !isRecord(value.payload) ||
         !onlyKeys(value.payload, ["encounter_id", "expected_revision", "caster_member_id",
           "expected_character_revision", "expected_turn_revision", "spell_id", "slot_level",
-          "components_validated", "attack_results", "effects"]) ||
+          "components_validated", "attack_results", "effects", "s02_receipt_id"]) ||
         typeof value.payload.encounter_id !== "string" || !UUID_RE.test(value.payload.encounter_id) ||
         typeof value.payload.caster_member_id !== "string" || !UUID_RE.test(value.payload.caster_member_id) ||
         !Number.isSafeInteger(value.payload.expected_revision) || Number(value.payload.expected_revision) < 1 ||
@@ -312,7 +313,10 @@ function validateCommand(value: unknown): RuntimeCommand {
         !Number.isInteger(value.payload.slot_level) || Number(value.payload.slot_level) < 0 || Number(value.payload.slot_level) > 9 ||
         value.payload.components_validated !== true ||
         !Array.isArray(value.payload.attack_results) || value.payload.attack_results.length > 20 ||
-        !Array.isArray(value.payload.effects) || value.payload.effects.length > 8) {
+        !Array.isArray(value.payload.effects) || value.payload.effects.length > 8 ||
+        (value.payload.s02_receipt_id !== undefined && value.payload.s02_receipt_id !== null &&
+          (typeof value.payload.s02_receipt_id !== "string" || !UUID_RE.test(value.payload.s02_receipt_id) ||
+            value.payload.attack_results.length !== 0 || value.payload.effects.length !== 0))) {
       throw new Error("SPELL_CAST_COMMAND_INVALID");
     }
     for (const raw of value.payload.attack_results) {
@@ -776,6 +780,7 @@ async function buildSpellCastOwnerRequest(
       components_validated: payload.components_validated!,
       attack_results: payload.attack_results!,
       effects: payload.effects!,
+      s02_receipt_id: payload.s02_receipt_id ?? null,
     },
     authorization_context: {
       issuer: ISSUER,

@@ -360,7 +360,7 @@ async function makeOwnerHandler(
           combat_result:{status:"committed",resulting_revision:8},
         });
       }
-      if (url.includes("/rest/v1/rpc/gm_v5_cast_spell_v1")) {
+      if (url.includes("/rest/v1/rpc/gm_v5_cast_spell_owner_v1")) {
         const args = JSON.parse(String(init?.body || "{}"));
         calls.push({ name:"spell_cast",args });
         return json(handlers.spellCast ? handlers.spellCast(args) : {
@@ -2303,20 +2303,9 @@ Deno.test("GM Runtime signs one atomic spell cast command through Combat Owner",
       spell_id: "inflict_wounds",
       slot_level: 1,
       components_validated: true,
-      attack_results: [{
-        effect_id: "inflict_wounds_attack",
-        attack_instance_id: "inflict_wounds_attack:attack:1",
-        target_actor_id: "npc:bandit",
-        natural: 13,
-        total: 15,
-      }],
-      effects: [{
-        effect_id: "inflict_wounds_damage",
-        target_actor_id: "npc:bandit",
-        amount: 18,
-        damage_type: "necrotic",
-        attack_instance_id: "inflict_wounds_attack:attack:1",
-      }],
+      attack_results: [],
+      effects: [],
+      s02_receipt_id: "b7000000-0000-4000-8000-000000000071",
     },
   };
   const response = await runtime(new Request("https://edge.example/functions/v1/gm-v5-runtime", {
@@ -2343,7 +2332,9 @@ Deno.test("GM Runtime signs one atomic spell cast command through Combat Owner",
       args.p_gm_user_id !== USER_ID || args.p_caster_member_id !== casterMemberId ||
       args.p_command_id !== commandId || args.p_operation_id !== operationId ||
       args.p_request_id !== requestId || args.p_spell_id !== "inflict_wounds" ||
-      args.p_slot_level !== 1 || args.p_components_validated !== true) {
+      args.p_slot_level !== 1 || args.p_components_validated !== true ||
+      args.p_s02_receipt_id !== "b7000000-0000-4000-8000-000000000071" ||
+      JSON.stringify(args.p_attack_results) !== "[]" || JSON.stringify(args.p_effects) !== "[]") {
     throw new Error("Combat Owner received incorrect spell cast revision/source binding: " + JSON.stringify(args));
   }
   const envelope = ownerEnvelopeCapture.value || {};
@@ -2355,7 +2346,7 @@ Deno.test("GM Runtime signs one atomic spell cast command through Combat Owner",
       signedRequest.command_type !== "combat.spell.cast" ||
       JSON.stringify(Object.keys(signedPayload).sort()) !== JSON.stringify([
         "attack_results","caster_member_id","components_validated","effects","encounter_id",
-        "expected_character_revision","expected_revision","expected_turn_revision","slot_level","spell_id",
+        "expected_character_revision","expected_revision","expected_turn_revision","s02_receipt_id","slot_level","spell_id",
       ]) ||
       JSON.stringify(auth.capabilities) !== JSON.stringify(["combat.encounter.query","combat.spell.cast"])) {
     throw new Error("Runtime signed an invalid or over-broad spell cast Owner payload: " + JSON.stringify(envelope));
@@ -2391,6 +2382,7 @@ Deno.test("Spell cast Runtime rejects client-provided damage extensions and mism
       components_validated: true,
       attack_results: [],
       effects: [],
+      s02_receipt_id: null,
     },
   };
   const invalidPayload = structuredClone(base);
@@ -2418,6 +2410,23 @@ Deno.test("Spell cast Runtime rejects client-provided damage extensions and mism
   const mismatchBody = await mismatch.json();
   if (mismatch.status !== 400 || mismatchBody.error_code !== "SPELL_CAST_COMMAND_INVALID" || dependencyCalls !== 0) {
     throw new Error("Runtime accepted a mismatched encounter revision on spell cast: " + JSON.stringify(mismatchBody));
+  }
+
+  const receiptWithClientTotals = structuredClone(base);
+  const receiptPayload = receiptWithClientTotals.payload as Record<string, unknown>;
+  receiptPayload.s02_receipt_id = "b7000000-0000-4000-8000-000000000072";
+  receiptPayload.attack_results = [{
+    effect_id: "inflict_wounds_attack", attack_instance_id: "inflict_wounds_attack:attack:1",
+    target_actor_id: "npc:bandit", natural: 20, total: 999,
+  }];
+  const receiptTotalsResponse = await runtime(new Request("https://edge.example/functions/v1/gm-v5-runtime", {
+    method: "POST",
+    headers: { Origin: "https://game.example", Authorization: "Bearer permanent-gm-access-token", "Content-Type": "application/json" },
+    body: JSON.stringify(receiptWithClientTotals),
+  }));
+  const receiptTotalsBody = await receiptTotalsResponse.json();
+  if (receiptTotalsResponse.status !== 400 || receiptTotalsBody.error_code !== "SPELL_CAST_COMMAND_INVALID" || dependencyCalls !== 0) {
+    throw new Error("Runtime allowed client attack totals alongside an S-02 spell receipt: " + JSON.stringify(receiptTotalsBody));
   }
 });
 
