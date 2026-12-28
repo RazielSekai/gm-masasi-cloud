@@ -167,7 +167,7 @@ BEGIN
     'untrained_shield',v_shield IS NOT NULL AND NOT v_shield_proficient,
     'stealth_disadvantage',v_stealth_disadvantage,
     'spellcasting_blocked',
-      (v_armor IS NOT NULL AND v_armor_type <> '' AND NOT v_armor_proficient)
+      (v_armor IS NOT NULL AND NOT v_armor_proficient)
       OR (v_shield IS NOT NULL AND NOT v_shield_proficient)
   );
 END;
