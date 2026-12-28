@@ -976,10 +976,6 @@ export function validateDndActionResolutionContract(
         return failCheck("dnd_action_resolution_visible_observation_no_roll",
           "Oyuncu yalnızca görünen bir nesneye/ışığa bakmak veya onu incelemek istiyor. Bu hamle için yetenek kontrolü ve zar işareti üretme; result_kind=no_roll kullan, görülebilen renk/şekil/hareket gibi ayrıntıları ücretsiz anlat. Gizli anlamı çözme, büyüyü tanımlama veya saklı ipucu çıkarma oyuncu tarafından ayrıca istenirse ve başarısızlığın anlamlı bedeli varsa yeni bir kontrol değerlendir.");
       }
-      if (!dc15EvidenceBreakdown(raw.rationale).meaningfulCost) {
-        return failCheck("dnd_action_resolution_failure_cost_required",
-          "Yetenek kontrolünde başarısızlığın sahnede neye mal olacağı açıkça belirtilmeli. Rationale içinde somut başarısızlık bedelini yaz (ör. izlerin kaybolması, alarmın çalması, hedefin güvenini kaybetmek veya tehlikenin sürmesi). Başarısızlık bedelsizse zar isteme; result_kind=no_roll kullan.");
-      }
       if (raw.dc === 15 && !hasDc15Evidence(raw.rationale)) {
         return failCheck("dnd_action_resolution_dc15_evidence_required",
           "DC 15 yalnızca somut bir orta-zorluktaki engel VE anlamlı başarısızlık bedeli birlikte varsa uygundur. rationale içinde somut engeli ve başarısızlık sonucunu doğal Türkçeyle açıkla; özel etiket veya noktalama kalıbı zorunlu değildir. Engel ya da anlamlı bedel yoksa DC 10 veya daha düşük seç; başarısızlık bedeli yoksa no_roll kullan.");
@@ -992,6 +988,10 @@ export function validateDndActionResolutionContract(
         }
       } else if (raw.skill_ability_override_reason !== undefined) {
         return failCheck("dnd_action_resolution_skill_override_invalid", "Beceri seçilmediyse skill_ability_override_reason kullanma.");
+      }
+      if (!dc15EvidenceBreakdown(raw.rationale).meaningfulCost) {
+        return failCheck("dnd_action_resolution_failure_cost_required",
+          "Yetenek kontrolünde başarısızlığın sahnede neye mal olacağı açıkça belirtilmeli. Rationale içinde somut başarısızlık bedelini yaz (ör. izlerin kaybolması, alarmın çalması, hedefin güvenini kaybetmek veya tehlikenin sürmesi). Başarısızlık bedelsizse zar isteme; result_kind=no_roll kullan.");
       }
       expectedMarker = "[[ZAR_ISTEGI:" + playerId + ":" + ability + ":" + raw.dc + ":kontrol" + (skill ? ":" + skill : "") + "]]";
       if (mode === "group") {
