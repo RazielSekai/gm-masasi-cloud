@@ -53,6 +53,153 @@ test('operation identity, digest, spell, and character/combat revisions are requ
     snapshot_revisions: { character: 3 } } })).code, 'OPERATION_SNAPSHOT_REVISIONS_INVALID');
 });
 
+test('Eldritch Blast creates an independent attack instance for each beam at total character levels 1, 5, 11 and 17', () => {
+  const spell = record({
+    id: 'eldritch_blast', level: 0,
+    effects: [{
+      effect_id: 'beam_attack_and_damage', kind: 'attack',
+      trigger: { event_type: 'spell_cast' },
+      target: { entity_type: 'creature', role: 'selected_target', count: { minimum: 1, maximum: 4, unit: 'creatures' } },
+      attack: { type: 'ranged_spell_attack', range: 120, range_unit: 'feet', uses_spell_attack_modifier: true,
+        ability_override: null, attacks_per_cast: null },
+      damage: { dice: '1d10', type: 'force', per_slot_level: null, per_character_level: [], on_hit: true },
+      scaling: [
+        { by: 'character_level', at_level: 5, property: 'beam_count', value: 2 },
+        { by: 'character_level', at_level: 11, property: 'beam_count', value: 3 },
+        { by: 'character_level', at_level: 17, property: 'beam_count', value: 4 },
+      ],
+    }],
+  });
+  for (const [level, count] of [[1, 1], [5, 2], [11, 3], [17, 4]]) {
+    const targets = Array.from({ length: count }, () => 'npc:target-1');
+    const result = SpellEngine.prepareCast(input(spell, {
+      caster: { total_character_level: level, spellcasting: { known: ['eldritch_blast'] } },
+      resources: null, slot_level: 0, target_ids: ['npc:target-1'],
+      attack_target_ids: { beam_attack_and_damage: targets },
+    }));
+    assert.equal(result.mechanical_plan.attack_instances.length, count);
+    assert.deepEqual(result.mechanical_plan.attack_instances.map((x) => x.attack_instance_index),
+      Array.from({ length: count }, (_, i) => i + 1));
+    assert.ok(result.mechanical_plan.attack_instances.every((x) => x.target_id === 'npc:target-1'));
+  }
+});
+
+test('attack-only recipes request an attack roll without a damage roll', () => {
+  const spell = record({
+    id: 'grasping_strike', level: 0,
+    effects: [{
+      effect_id: 'grasp',
+      kind: 'attack',
+      trigger: { event_type: 'spell_cast' },
+      target: { entity_type: 'creature', role: 'selected_target', count: { minimum: 1, maximum: 1 } },
+      attack: { type: 'melee_spell_attack', attacks_per_cast: 1 },
+    }],
+  });
+  const result = SpellEngine.prepareCast(input(spell, { resources: null, slot_level: 0 }));
+  assert.equal(result.status, 'needs_input');
+  const attackNeeds = result.required_inputs.filter((item) => item.kind === 'authorized_attack_roll');
+  const damageNeeds = result.required_inputs.filter((item) => item.kind === 'authorized_damage_roll');
+  assert.equal(attackNeeds.length, 1);
+  assert.equal(attackNeeds[0].effect_id, 'grasp');
+  assert.equal(damageNeeds.length, 0);
+});
+
+test('same-cast attack outcome children are deferred from initial targets and roll requests', () => {
+  const spell = record({
+    id: 'guiding_bolt',
+    level: 1,
+    effects: [
+      {
+        effect_id: 'guiding_bolt_attack',
+        kind: 'attack',
+        trigger: { event_type: 'spell_cast' },
+        target: { entity_type: 'creature', role: 'selected_target',
+          count: { minimum: 1, maximum: 1, unit: 'creatures' }, area: null },
+        attack: { type: 'ranged_spell_attack', attacks_per_cast: 1 },
+      },
+      {
+        effect_id: 'guiding_bolt_damage',
+        kind: 'damage',
+        trigger: { event_type: 'attack_resolved', actor_role: 'attacker', activation: 'automatic',
+          conditions: { attack_outcome: 'hit', saving_throw_outcome: null, movement: null, area: null,
+            resource: null, check_kind: null, use_count: null },
+          armed_by_effect_id: 'guiding_bolt_attack', expires_on: null, consume_on_trigger: true },
+        target: { entity_type: 'creature', role: 'all_eligible_creatures',
+          count: null, area: { kind: 'point', distance: null, unit: null, shape: 'sphere',
+            area_size: { radius: 5, unit: 'feet' }, special_text: null } },
+        damage: { dice: '4d6', type: 'radiant', per_slot_level: null, per_character_level: [], on_hit: null },
+      },
+      {
+        effect_id: 'guiding_bolt_chain',
+        kind: 'attack',
+        trigger: { event_type: 'attack_resolved', actor_role: 'attacker', activation: 'automatic',
+          conditions: { attack_outcome: 'hit', saving_throw_outcome: null, movement: null, area: null,
+            resource: null, check_kind: null, use_count: null },
+          armed_by_effect_id: 'guiding_bolt_attack', expires_on: null, consume_on_trigger: false },
+        target: { entity_type: 'creature', role: 'selected_target',
+          count: { minimum: 1, maximum: 100, unit: 'creatures' }, area: null },
+        attack: { type: 'ranged_spell_attack', attacks_per_cast: 1 },
+      },
+    ],
+  });
+  const result = SpellEngine.prepareCast(input(spell, {
+    target_ids: ['npc:target-1'],
+    target_validation: 'valid',
+    component_check: 'valid',
+  }));
+  assert.equal(result.status, 'needs_input');
+  assert.deepEqual(SpellEngine.targetBounds(spell), { minimum: 1, maximum: 1, self: false, area: false });
+  assert.deepEqual(result.mechanical_plan.attack_instances.map((x) => x.effect_id), ['guiding_bolt_attack']);
+  const attackNeeds = result.required_inputs.filter((item) => item.kind === 'authorized_attack_roll');
+  const damageNeeds = result.required_inputs.filter((item) => item.kind === 'authorized_damage_roll');
+  assert.equal(attackNeeds.length, 1);
+  assert.equal(attackNeeds[0].effect_id, 'guiding_bolt_attack');
+  assert.equal(damageNeeds.length, 0);
+});
+
+test('multiple attack instances may be assigned to the same or different unique targets', () => {
+  const spell = record({
+    id: 'eldritch_blast', level: 0,
+    effects: [{
+      effect_id: 'beam_attack_and_damage', kind: 'attack', trigger: { event_type: 'spell_cast' },
+      target: { entity_type: 'creature', role: 'selected_target', count: { minimum: 1, maximum: 4, unit: 'creatures' } },
+      attack: { type: 'ranged_spell_attack', range: 120, range_unit: 'feet', uses_spell_attack_modifier: true,
+        ability_override: null, attacks_per_cast: null },
+      damage: { dice: '1d10', type: 'force', per_slot_level: null, per_character_level: [], on_hit: true },
+      scaling: [{ by: 'character_level', at_level: 5, property: 'beam_count', value: 2 }],
+    }],
+  });
+  const result = SpellEngine.prepareCast(input(spell, {
+    caster: { total_character_level: 5, spellcasting: { known: ['eldritch_blast'] } },
+    resources: null, slot_level: 0, target_ids: ['npc:a', 'npc:b'],
+    attack_target_ids: { beam_attack_and_damage: ['npc:a', 'npc:b'] },
+  }));
+  assert.deepEqual(result.mechanical_plan.attack_instances.map((x) => x.target_id), ['npc:a', 'npc:b']);
+});
+
+test('multi-attack planning fails closed when total level or exact target assignment is absent', () => {
+  const spell = record({
+    id: 'eldritch_blast', level: 0,
+    effects: [{
+      effect_id: 'beam_attack_and_damage', kind: 'attack', trigger: { event_type: 'spell_cast' },
+      target: { entity_type: 'creature', role: 'selected_target', count: { minimum: 1, maximum: 4, unit: 'creatures' } },
+      attack: { type: 'ranged_spell_attack', range: 120, range_unit: 'feet', uses_spell_attack_modifier: true,
+        ability_override: null, attacks_per_cast: null },
+      damage: { dice: '1d10', type: 'force', per_slot_level: null, per_character_level: [], on_hit: true },
+      scaling: [{ by: 'character_level', at_level: 5, property: 'beam_count', value: 2 }],
+    }],
+  });
+  const missingLevel = SpellEngine.prepareCast(input(spell, {
+    caster: { spellcasting: { known: ['eldritch_blast'] } }, resources: null, slot_level: 0,
+  }));
+  assert.equal(missingLevel.code, 'TOTAL_CHARACTER_LEVEL_REQUIRED');
+  const missingTargets = SpellEngine.prepareCast(input(spell, {
+    caster: { total_character_level: 5, spellcasting: { known: ['eldritch_blast'] } },
+    resources: null, slot_level: 0, target_ids: ['npc:a', 'npc:b'],
+  }));
+  assert.equal(missingTargets.code, 'ATTACK_TARGETS_REQUIRED');
+});
+
 test('preparation returns an immutable event/roll request and does not consume character state', () => {
   const spell = record({ level: 0, id: 'ray_of_frost' });
   const spellcasting = { cantrips: ['ray_of_frost'], usedSlots: {} };
