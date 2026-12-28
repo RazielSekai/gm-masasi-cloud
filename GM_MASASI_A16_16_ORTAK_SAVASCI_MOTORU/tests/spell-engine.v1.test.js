@@ -84,6 +84,26 @@ test('Eldritch Blast creates an independent attack instance for each beam at tot
   }
 });
 
+test('attack-only recipes request an attack roll without a damage roll', () => {
+  const spell = record({
+    id: 'grasping_strike', level: 0,
+    effects: [{
+      effect_id: 'grasp',
+      kind: 'attack',
+      trigger: { event_type: 'spell_cast' },
+      target: { entity_type: 'creature', role: 'selected_target', count: { minimum: 1, maximum: 1 } },
+      attack: { type: 'melee_spell_attack', attacks_per_cast: 1 },
+    }],
+  });
+  const result = SpellEngine.prepareCast(input(spell, { resources: null, slot_level: 0 }));
+  assert.equal(result.status, 'needs_input');
+  const attackNeeds = result.required_inputs.filter((item) => item.kind === 'authorized_attack_roll');
+  const damageNeeds = result.required_inputs.filter((item) => item.kind === 'authorized_damage_roll');
+  assert.equal(attackNeeds.length, 1);
+  assert.equal(attackNeeds[0].effect_id, 'grasp');
+  assert.equal(damageNeeds.length, 0);
+});
+
 test('multiple attack instances may be assigned to the same or different unique targets', () => {
   const spell = record({
     id: 'eldritch_blast', level: 0,

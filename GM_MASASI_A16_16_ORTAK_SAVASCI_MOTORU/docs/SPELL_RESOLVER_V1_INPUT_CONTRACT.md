@@ -44,6 +44,12 @@ Missing authoritative inputs return a `needs_input` result. Missing verifier cap
 
 The resolver only emits event drafts; it never mutates character resources or combat state. Spell Owner / Combat Owner remain responsible for atomic commit.
 
+## Attack outcomes independent from damage
+
+An `attack` recipe may describe an attack roll without a `damage` object. Spell Engine requests only one authorized attack receipt per planned attack instance in that case. Resolver verifies the receipt against the current target AC and returns a separate `mechanical_result.attacks` entry with the attack instance, target, total, natural d20, AC, critical flag, and `hit`/`miss` outcome. A hit without damage is a complete result: it emits no damage event draft and does not request a damage receipt. The corresponding target result explicitly reports `damage_applied: false`.
+
+When an attack recipe does include a damage object, the existing on-hit flow remains in force: a hit requires its own attack-instance-scoped damage receipt; a miss does not. Attack outcomes are returned separately from damage-bearing target outcomes so an owner/typed handler can use hit, miss, or critical as a trigger input without treating those values as damage. This change does not guess or execute unregistered condition/special effect kinds; those continue to fail closed until a typed handler owns their event contract.
+
 ## Multiple attack instances
 
 For `attack` recipes, the prepared plan contains an `attack_instances` array. The Spell Engine derives the expected count from `attack.attacks_per_cast`, or from typed scaling properties `beam_count`, `ray_count`, or `attack_count` when the scaling dimension is `character_level` or `spell_slot_level`. Character-level scaling requires an authoritative `total_character_level` in the operation context receipt. Each instance gets a stable ID of the form `<effect_id>:attack:<index>`.
