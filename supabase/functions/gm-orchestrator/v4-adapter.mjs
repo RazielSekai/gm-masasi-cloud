@@ -433,8 +433,8 @@ const EVIDENCE_STOP_WORDS = new Set([
 
 function evidenceTokens(value) {
   return new Set((String(value || "").normalize("NFKD").toLocaleLowerCase("tr-TR")
-    .replace(/[\\u0300-\\u036f]/gu, "")
-    .match(/[\\p{L}\\p{N}]{3,}/gu) ?? [])
+    .replace(/[\u0300-\u036f]/gu, "")
+    .match(/[\p{L}\p{N}]{3,}/gu) ?? [])
     .filter((token) => !EVIDENCE_STOP_WORDS.has(token)));
 }
 
@@ -442,10 +442,10 @@ function findNarrativeEvidenceExcerpt(claim, narrative) {
   const claimTokens = evidenceTokens(claim);
   if (claimTokens.size === 0 || typeof narrative !== "string" || !narrative.trim()) return null;
   const cleanNarrative = narrative
-    .replace(/\\[\\[(?:ZAR_ISTEGI|SALDIRI_ISTEGI|INISIYATIF_ISTEGI):[^\\]\\r\\n]+\\]\\]/gu, " ")
-    .replace(/\\s+/gu, " ")
+    .replace(/\[\[(?:ZAR_ISTEGI|SALDIRI_ISTEGI|INISIYATIF_ISTEGI):[^\]\r\n]+\]\]/gu, " ")
+    .replace(/\s+/gu, " ")
     .trim();
-  const sentences = cleanNarrative.split(/(?<=[.!?])\\s+|\\n+/u).map((x) => x.trim()).filter((x) => x.length >= 8);
+  const sentences = cleanNarrative.split(/(?<=[.!?])\s+|\n+/u).map((x) => x.trim()).filter((x) => x.length >= 8);
   const requiredMatches = claimTokens.size <= 3 ? 1 : claimTokens.size <= 7 ? 2 : 3;
   let best = null;
   let bestScore = 0;
@@ -464,6 +464,7 @@ function findNarrativeEvidenceExcerpt(claim, narrative) {
   }
   return best;
 }
+
 function collectionDiff(collection, beforeList, afterList, events, operations) {
   const idFor = (item) => identifier(item, collection)[0] ?? "";
   const before = new Map(beforeList.map((item) => [idFor(item), item]));
