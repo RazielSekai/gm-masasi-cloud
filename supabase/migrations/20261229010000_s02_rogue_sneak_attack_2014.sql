@@ -22,9 +22,20 @@ DECLARE
   v_scene gm_scene.room_scenes%ROWTYPE;
   v_target_token jsonb;
   v_target_token_count integer;
+  v_target_state gm_combat.combatant_states%ROWTYPE;
   v_target_kind text;
+  v_target_size integer;
+  v_target_x integer;
+  v_target_y integer;
+  v_width integer;
+  v_height integer;
   v_candidate record;
-  v_distance jsonb;
+  v_candidate_size integer;
+  v_candidate_x integer;
+  v_candidate_y integer;
+  v_gap_x integer;
+  v_gap_y integer;
+  v_distance_cells integer;
   v_incapacitated boolean;
 BEGIN
   IF p_room_id IS NULL OR p_encounter_id IS NULL
@@ -41,9 +52,13 @@ BEGIN
   IF NOT FOUND
      OR v_scene.scene_json #>> '{settings,grid}' IS DISTINCT FROM 'true'
      OR v_scene.scene_json #>> '{meta,combatEncounterId}' IS DISTINCT FROM p_encounter_id::text
-     OR jsonb_typeof(v_scene.scene_json->'entities') IS DISTINCT FROM 'array' THEN
+     OR jsonb_typeof(v_scene.scene_json->'entities') IS DISTINCT FROM 'array'
+     OR coalesce(v_scene.scene_json->>'width','') !~ '^[0-9]+$'
+     OR coalesce(v_scene.scene_json->>'height','') !~ '^[0-9]+$' THEN
     RETURN false;
   END IF;
+  v_width:=(v_scene.scene_json->>'width')::integer;
+  v_height:=(v_scene.scene_json->>'height')::integer;
 
   SELECT count(*) INTO v_target_token_count
     FROM jsonb_array_elements(v_scene.scene_json->'entities') e(value)
@@ -57,10 +72,36 @@ BEGIN
 
   -- The current scene taxonomy distinguishes party-side tokens (pc/ally)
   -- from hostile tokens (enemy). Neutral tokens do not establish allegiance.
-  IF v_target_kind NOT IN ('pc','ally','enemy') THEN RETURN false; END IF;
+  IF v_target_kind NOT IN ('pc','ally','enemy')
+     OR coalesce(v_target_token->>'x','') !~ '^[0-9]+$'
+     OR coalesce(v_target_token->>'y','') !~ '^[0-9]+$' THEN
+    RETURN false;
+  END IF;
+
+  SELECT * INTO v_target_state
+    FROM gm_combat.combatant_states
+   WHERE room_id=p_room_id AND encounter_id=p_encounter_id
+     AND actor_id=p_target_actor_id;
+  IF NOT FOUND
+     OR (v_target_state.actor_type='player' AND v_target_kind<>'pc')
+     OR (v_target_state.actor_type='npc' AND v_target_kind='pc') THEN
+    RETURN false;
+  END IF;
+
+  v_target_size:=gm_s02.scene_grid_footprint_cells_2014(
+    v_target_state.actor_type,v_target_state.sheet_snapshot
+  );
+  IF v_target_size IS NULL THEN RETURN false; END IF;
+  v_target_x:=(v_target_token->>'x')::integer;
+  v_target_y:=(v_target_token->>'y')::integer;
+  IF v_target_x<0 OR v_target_y<0
+     OR v_target_x+v_target_size>v_width
+     OR v_target_y+v_target_size>v_height THEN
+    RETURN false;
+  END IF;
 
   FOR v_candidate IN
-    SELECT c.actor_id,c.conditions,e.value AS token
+    SELECT c.actor_id,c.actor_type,c.conditions,c.sheet_snapshot,e.value AS token
       FROM gm_combat.combatant_states c
       CROSS JOIN LATERAL jsonb_array_elements(v_scene.scene_json->'entities') e(value)
      WHERE c.room_id=p_room_id
@@ -73,6 +114,13 @@ BEGIN
          (v_target_kind IN ('pc','ally') AND lower(coalesce(e.value->>'kind',''))='enemy')
        )
   LOOP
+    IF (v_candidate.actor_type='player' AND v_candidate.token->>'kind'<>'pc')
+       OR (v_candidate.actor_type='npc' AND v_candidate.token->>'kind'='pc')
+       OR coalesce(v_candidate.token->>'x','') !~ '^[0-9]+$'
+       OR coalesce(v_candidate.token->>'y','') !~ '^[0-9]+$' THEN
+      CONTINUE;
+    END IF;
+
     -- These conditions all include the Incapacitated condition in 2014 rules.
     IF jsonb_typeof(v_candidate.conditions) IS DISTINCT FROM 'array' THEN
       CONTINUE;
@@ -88,13 +136,30 @@ BEGIN
     ) INTO v_incapacitated;
     IF v_incapacitated THEN CONTINUE; END IF;
 
-    v_distance:=gm_s02.scene_grid_distance_internal_2014(
-      p_room_id,p_encounter_id,p_target_actor_id,v_candidate.actor_id
+    v_candidate_size:=gm_s02.scene_grid_footprint_cells_2014(
+      v_candidate.actor_type,v_candidate.sheet_snapshot
     );
-    IF v_distance->>'status'='ok'
-       AND coalesce((v_distance->>'distance_feet')::integer,2147483647)<=5 THEN
-      RETURN true;
+    IF v_candidate_size IS NULL THEN CONTINUE; END IF;
+    v_candidate_x:=(v_candidate.token->>'x')::integer;
+    v_candidate_y:=(v_candidate.token->>'y')::integer;
+    IF v_candidate_x<0 OR v_candidate_y<0
+       OR v_candidate_x+v_candidate_size>v_width
+       OR v_candidate_y+v_candidate_size>v_height THEN
+      CONTINUE;
     END IF;
+
+    v_gap_x:=greatest(
+      0,
+      v_target_x-(v_candidate_x+v_candidate_size-1),
+      v_candidate_x-(v_target_x+v_target_size-1)
+    );
+    v_gap_y:=greatest(
+      0,
+      v_target_y-(v_candidate_y+v_candidate_size-1),
+      v_candidate_y-(v_target_y+v_target_size-1)
+    );
+    v_distance_cells:=greatest(v_gap_x,v_gap_y);
+    IF v_distance_cells*5<=5 THEN RETURN true; END IF;
   END LOOP;
 
   RETURN false;
