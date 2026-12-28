@@ -143,3 +143,11 @@ test("kanonik durum verilmezse veya görev statusu farklıysa politika karşıla
  const mismatch=evaluateAdventureCompletionPolicy(p,[],state);
  assert.equal(mismatch.missing_requirements[0].reason,"canonical_value_mismatch");
 });
+
+test("Memory Shadow tamamlanma koşulu tam ve türe uygun özne kimliği ister",()=>{
+ const p={policy_version:1,requirements:[{
+  requirement_id:"requirement:clue",event_type:"clue_discovered",
+  source_kind:"memory_shadow_event",subject_ref:"clue:",memory_change_type:"added"
+ }]};
+ assert.ok(validateAdventureCompletionPolicy(p).issues.some(x=>x.code==="completion_subject_invalid"));
+});
