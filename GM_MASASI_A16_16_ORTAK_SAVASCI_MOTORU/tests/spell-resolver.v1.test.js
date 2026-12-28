@@ -158,6 +158,38 @@ test('Eldritch Blast resolves each beam as an independent attack and damage rece
   assert.equal(result.mechanical_result.targets[2].critical, true);
 });
 
+test('attack-only hit resolves independently and emits no damage event or damage receipt requirement', () => {
+  const effect = {
+    effect_id: 'grasp',
+    kind: 'attack',
+    trigger: { event_type: 'spell_cast', actor_role: 'caster', activation: 'automatic' },
+    target: { entity_type: 'creature', role: 'selected_target',
+      count: { minimum: 1, maximum: 1, unit: 'creatures' }, range: null, area: null },
+    attack: { type: 'melee_spell_attack', attacks_per_cast: 1 },
+  };
+  const attack = receipt('grasp', 'npc-1', 'attack', {
+    scope: 'attack_instance', attack_instance_id: 'grasp:attack:1',
+    total: 23, natural: 20,
+  });
+  const result = Resolver.resolve(base(effect, { roll_receipts: [attack] }));
+  assert.equal(result.status, 'resolved');
+  assert.deepEqual(result.event_drafts, []);
+  assert.deepEqual(result.mechanical_result.attacks, [{
+    effect_id: 'grasp',
+    target_id: 'npc-1',
+    attack_instance_id: 'grasp:attack:1',
+    outcome: 'hit',
+    total: 23,
+    natural: 20,
+    target_ac: 13,
+    critical: true,
+  }]);
+  assert.equal(result.mechanical_result.targets[0].outcome, 'hit');
+  assert.equal(result.mechanical_result.targets[0].damage_applied, false);
+  assert.equal(result.mechanical_result.targets[0].damage, null);
+  assert.deepEqual(result.mechanical_result.roll_receipt_ids, [attack.receipt_id]);
+});
+
 test('attack instance receipt cannot be reassigned to another beam or target', () => {
   const effect = { effect_id: 'beam', kind: 'attack', attack: { attacks_per_cast: 2 },
     damage: { dice: '1d10', type: 'force' } };
