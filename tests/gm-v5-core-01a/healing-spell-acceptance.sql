@@ -187,6 +187,9 @@ BEGIN
     RAISE EXCEPTION 'S02_CURE_WOUNDS_UPCAST_RECEIPT_INVALID: %',v_roll;
   END IF;
   v_receipt:=(v_roll->>'receipt_id')::uuid;
+  IF position(v_receipt::text in coalesce(v_roll->>'roll_message',''))=0 THEN
+    RAISE EXCEPTION 'S02_CURE_WOUNDS_GM_CANNOT_READ_RECEIPT_ID';
+  END IF;
   v_duplicate:=public.s02_roll_gm_spell_healing_v1(v_room_row.room_code,v_room_row.invite_key,0);
   IF v_duplicate->>'receipt_id' IS DISTINCT FROM v_receipt::text
      OR v_duplicate->'result' IS DISTINCT FROM v_roll->'result' THEN

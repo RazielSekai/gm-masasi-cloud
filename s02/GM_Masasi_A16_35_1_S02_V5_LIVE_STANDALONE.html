@@ -2349,6 +2349,64 @@ if(typeof module==='object'&&module.exports)module.exports=api;else g.GMSceneEng
   };
   function storyRollRequestStorageKey(){return `${CONSUMED_STORY_ROLL_REQUESTS_KEY}:${String(session?.code||'').toUpperCase()}:${String(session?.memberId||'')}`;}
   function ensureConsumedStoryRollRequestsLoaded(){const key=storyRollRequestStorageKey();if(key!==consumedStoryRollRequestsSessionKey){consumedStoryRollRequestKeys=new Set(readJson(key,[]));consumedStoryRollRequestsSessionKey=key;}}
+  const completedStoryHealingRequestKeys=new Set();
+  const processingStoryHealingRequestKeys=new Set();
+  const notifiedStoryHealingErrorKeys=new Set();
+  async function processPendingStoryHealingRolls(nextSnapshot){
+    const roomCode=String(session?.code||'');
+    const inviteKey=String(session?.inviteKey||'');
+    const memberId=String(session?.memberId||'').toLowerCase();
+    if(!roomCode||!inviteKey||!memberId||session?.gmKey)return false;
+    const messages=Array.isArray(nextSnapshot?.messages)?nextSnapshot.messages:[];
+    const message=[...messages].reverse().find(item=>item?.kind==='gm');
+    if(!message||Number(message.turn_no)!==Number(nextSnapshot?.room?.turn_no)-1)return false;
+    const content=String(message.content||'');
+    const markerPattern=/\[\[BUYU_HEAL:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}):((?:npc:[a-z0-9][a-z0-9_-]{1,78})|(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})):([a-z0-9_]{1,100}):([a-z0-9_]{1,120}):([0-9]):(0|1)\]\]/gi;
+    const supportedEffects={cure_wounds:'cure_wounds_touch_healing',healing_word:'healing_word_heal'};
+    let match,markerIndex=0,created=false;
+    while((match=markerPattern.exec(content))!==null){
+      const currentIndex=markerIndex++;
+      const casterId=String(match[1]||'').toLowerCase();
+      const spellId=String(match[3]||'').toLowerCase();
+      const effectId=String(match[4]||'').toLowerCase();
+      if(casterId!==memberId||match[6]!=='1'||supportedEffects[spellId]!==effectId)continue;
+      const messageId=String(message.id||message.turn_no||'gm');
+      const key=[roomCode.toUpperCase(),memberId,messageId,currentIndex].join(':');
+      if(completedStoryHealingRequestKeys.has(key)||processingStoryHealingRequestKeys.has(key))continue;
+      processingStoryHealingRequestKeys.add(key);
+      try{
+        if(!session||String(session.code||'')!==roomCode||String(session.inviteKey||'')!==inviteKey||String(session.memberId||'').toLowerCase()!==memberId)return created;
+        const result=await s02Call('s02_roll_gm_spell_healing_v1',{
+          p_code:roomCode,p_invite:inviteKey,p_marker_index:currentIndex
+        });
+        const receiptId=String(result?.receipt_id||'');
+        if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(receiptId)||
+           result?.result?.roll_kind!=='spell_healing'||String(result?.result?.spell_id||'')!==spellId||
+           String(result?.result?.effect_id||'')!==effectId||
+           String(result?.result?.target_actor_id||'')!==String(match[2]||'')||
+           Number(result?.result?.slot_level)!==Number(match[5])){
+          throw new Error('Sunucudan doğrulanmış şifa makbuzu alınamadı.');
+        }
+        completedStoryHealingRequestKeys.add(key);
+        created=true;
+        const note=String(result.roll_message||'Şifa büyüsü için S-02 makbuzu oluşturuldu.');
+        toast(note);
+      }catch(error){
+        const errorKey=key+':'+String(error?.message||error||'error');
+        if(!notifiedStoryHealingErrorKeys.has(errorKey)){
+          notifiedStoryHealingErrorKeys.add(errorKey);
+          toast('Şifa büyüsü atışı tamamlanamadı: '+String(error?.message||error||'Bilinmeyen hata'));
+        }
+        // A definitive rule/turn rejection belongs to this exact GM message; a new GM
+        // message can issue a corrected marker. Transient transport errors may retry.
+        if(!/fetch|network|timeout|503|429|temporar/i.test(String(error?.message||error||'')))completedStoryHealingRequestKeys.add(key);
+      }finally{
+        processingStoryHealingRequestKeys.delete(key);
+      }
+    }
+    return created;
+  }
+
   function pendingStoryRollRequests(){
     ensureConsumedStoryRollRequestsLoaded();
     const messages=Array.isArray(snapshot?.messages)?snapshot.messages:[];const requests=[];
@@ -4092,6 +4150,15 @@ function secondWindStorageKey(){return storyRollRequestStorageKey()+':second-win
       await processConcentrationSnapshot(previousSnapshot,data,newestGM);
       await processInventoryCharacterEventsSnapshot(previousSnapshot,data,newestGM);
       await processInventoryEffectClockSnapshot(previousSnapshot,data,newestGM);
+      // A GM-authored 2014 healing marker is rolled by the owning player through S-02.
+      // The GM receipt id is returned in the public roll message for the signed V5 Runtime cast.
+      const healingReceiptCreated=await processPendingStoryHealingRolls(data);
+      if(healingReceiptCreated){
+        try{
+          const refreshed=await rpc('dnd_get_player_snapshot_v1',{p_room_code:requestedSession.code,p_invite_key:requestedSession.inviteKey},rpcOptions);
+          if(refreshed?.room?.id===data.room.id&&Array.isArray(refreshed.messages))data.messages=refreshed.messages;
+        }catch(refreshError){console.warn('Şifa makbuzu oluşturuldu ancak sohbet görünümü yenilenemedi:',refreshError);}
+      }
       if(inventoryModalWasOpen&&!forceRender){refreshOpenAdventureInventoryFromSnapshot(previousSnapshot,data);return;}
       const focused=document.activeElement;
       const editing=focused && (focused.tagName==='INPUT'||focused.tagName==='TEXTAREA'||focused.tagName==='SELECT');

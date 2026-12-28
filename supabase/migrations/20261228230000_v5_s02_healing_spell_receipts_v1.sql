@@ -195,9 +195,9 @@ BEGIN
    'scene_revision',v_scene_rev,'visible',true,'visibility','gm_attested'));
  INSERT INTO gm_s02.receipts(id,permit_id,room_id,member_id,action_id,turn_no,result,expires_at,consumed_at)
  VALUES(v_receipt,v_permit,v_room.id,v_member,v_action,v_room.turn_no,v_result->'result',now()+interval '1 year',now());
- v_text:=format('Şifa büyüsü · %s · Zarlar [%s] + %s = %s HP',v_spell.name_tr,
+ v_text:=format('Şifa büyüsü · %s · Zarlar [%s] + %s = %s HP · S-02 makbuzu: %s',v_spell.name_tr,
   array_to_string(ARRAY(SELECT jsonb_array_elements_text(v_dice)),', '),
-  CASE WHEN v_mod>=0 THEN '+' ELSE '−' END||abs(v_mod),v_total);
+  CASE WHEN v_mod>=0 THEN '+' ELSE '−' END||abs(v_mod),v_total,v_receipt::text);
  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
  VALUES(v_room.id,v_room.turn_no,v_member,'roll',v_text,'party');
  v_output:=v_result||jsonb_build_object('request_kind','spell_healing','gm_message_id',v_msg.id,
