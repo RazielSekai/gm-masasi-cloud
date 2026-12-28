@@ -86,12 +86,24 @@ BEGIN
             CASE WHEN jsonb_typeof(p_character->'armorProficiencies') = 'array'
               THEN p_character->'armorProficiencies' ELSE '[]'::jsonb END
           ) p(value)
-         WHERE lower(p.value) IN ('all','tüm zırhlar','tum zirhlar','tüm','tum','light armor','medium armor','heavy armor','hafif zırh','orta zırh','ağır zırh','agir zirh')
+         WHERE lower(p.value) IN ('all','tüm zırhlar','tum zirhlar','tüm','tum')
             OR lower(p.value) = v_armor_type
+            OR lower(p.value) = CASE v_armor_type
+              WHEN 'light' THEN 'light armor'
+              WHEN 'medium' THEN 'medium armor'
+              WHEN 'heavy' THEN 'heavy armor'
+              ELSE ''
+            END
             OR lower(p.value) = CASE v_armor_type
               WHEN 'light' THEN 'hafif'
               WHEN 'medium' THEN 'orta'
               WHEN 'heavy' THEN 'ağır'
+              ELSE ''
+            END
+            OR lower(p.value) = CASE v_armor_type
+              WHEN 'light' THEN 'hafif zırh'
+              WHEN 'medium' THEN 'orta zırh'
+              WHEN 'heavy' THEN 'ağır zırh'
               ELSE ''
             END
       )
@@ -101,12 +113,24 @@ BEGIN
             CASE WHEN jsonb_typeof(p_character->'classArmorProficiencies') = 'array'
               THEN p_character->'classArmorProficiencies' ELSE '[]'::jsonb END
           ) p(value)
-         WHERE lower(p.value) IN ('all','tüm zırhlar','tum zirhlar','tüm','tum','light armor','medium armor','heavy armor','hafif zırh','orta zırh','ağır zırh','agir zirh')
+         WHERE lower(p.value) IN ('all','tüm zırhlar','tum zirhlar','tüm','tum')
             OR lower(p.value) = v_armor_type
+            OR lower(p.value) = CASE v_armor_type
+              WHEN 'light' THEN 'light armor'
+              WHEN 'medium' THEN 'medium armor'
+              WHEN 'heavy' THEN 'heavy armor'
+              ELSE ''
+            END
             OR lower(p.value) = CASE v_armor_type
               WHEN 'light' THEN 'hafif'
               WHEN 'medium' THEN 'orta'
               WHEN 'heavy' THEN 'ağır'
+              ELSE ''
+            END
+            OR lower(p.value) = CASE v_armor_type
+              WHEN 'light' THEN 'hafif zırh'
+              WHEN 'medium' THEN 'orta zırh'
+              WHEN 'heavy' THEN 'ağır zırh'
               ELSE ''
             END
       );
