@@ -162,3 +162,8 @@ Manifesto ve resolver saf doğrulama kodudur; henüz ham paket baytlarını yük
 `buildAdventureGmContextV1`, manifesto ile sabitlenmiş macera modülünü ve gerekli referans paketlerini doğrular; yalnızca aktif düğümü ve o düğümün doğrudan referans verdiği kayıtları GM bağlamına ekler. İleri sahneler ve ilgisiz referanslar bağlama taşınmaz. Girdi digest'leri güvenilir sunucu yükleyicisi tarafından ham baytlardan hesaplanmış olmalıdır. Ayrıntılar için [GM_CONTEXT_BUILDER_V1.md](./GM_CONTEXT_BUILDER_V1.md) belgesine bakın.
 
 Bu yardımcı henüz Orchestrator'a veya canlı oda imlecine bağlanmış değildir; GM bağlamıdır, oyuncu görünümü olarak kullanılamaz.
+
+
+## Dünya paketi V1
+
+Dünya paketi, dünya özetini ve dünya genelinde kullanılan referans paketlerinin tam sürüm/digest sabitlemelerini taşır. Birden fazla kampanya aynı dünya paketini kullanabilir; kampanya manifestosu bunun üzerine macera modüllerini ve yerel referansları ekler. Ayrıntılar için [WORLD_PACKAGE_V1.md](./WORLD_PACKAGE_V1.md) belgesine bakın.
