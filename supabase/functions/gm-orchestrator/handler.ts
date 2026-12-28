@@ -39,6 +39,8 @@ const DEFAULT_MODEL = "gemini-3.1-flash-lite";
 // Keep the RPC/auth timeout short; allow model responses up to 35s.
 export const DEFAULT_GEMINI_TIMEOUT_MS = 35_000;
 const MAX_BODY_BYTES = 24 * 1024;
+// Short bounded retry window for transient Gemini service-capacity 503 responses.
+const GEMINI_503_RETRY_DELAYS_MS = [200, 600] as const;
 const MAX_RESPONSE_BYTES = 256 * 1024;
 const MAX_TOOL_ROUNDS = 6;
 const MAX_NARRATIVE_QUALITY_RETRIES = 2;
@@ -2306,16 +2308,26 @@ export function createHandler(deps: Dependencies) {
 
     let result: { status: number; data: unknown; errorText?: string };
     try {
-      result = await fetchJson(deps.fetch,
-        "https://generativelanguage.googleapis.com/v1beta/interactions",
-        {
-          method: "POST",
-          headers: { "content-type": "application/json", "x-goog-api-key": key },
-          body: JSON.stringify(requestBody),
-        },
-        geminiTimeoutMs,
-        MAX_RESPONSE_BYTES,
-      );
+      for (let attempt = 0; ; attempt++) {
+        result = await fetchJson(deps.fetch,
+          "https://generativelanguage.googleapis.com/v1beta/interactions",
+          {
+            method: "POST",
+            headers: { "content-type": "application/json", "x-goog-api-key": key },
+            body: JSON.stringify(requestBody),
+          },
+          geminiTimeoutMs,
+          MAX_RESPONSE_BYTES,
+        );
+        if (result.status !== 503 || attempt >= GEMINI_503_RETRY_DELAYS_MS.length) break;
+        const delayMs = GEMINI_503_RETRY_DELAYS_MS[attempt];
+        console.warn("[gm-orchestrator] Gemini returned transient HTTP 503; retrying", {
+          attempt: attempt + 1,
+          max_retries: GEMINI_503_RETRY_DELAYS_MS.length,
+          delay_ms: delayMs,
+        });
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
     } catch (error) {
       const code = error instanceof Error ? error.message : "unknown";
       if (code === "upstream_timeout") throw new Error("gemini_request_timeout");
