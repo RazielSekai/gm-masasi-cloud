@@ -150,8 +150,8 @@ BEGIN
  v_target_kind:=lower(coalesce(v_target.sheet_snapshot #>> '{statBlock,creatureType}',
   v_target.sheet_snapshot->>'creatureType',v_target.sheet_snapshot->>'type',
   v_target.resource_snapshot->>'creatureType',v_target.resource_snapshot->>'type',''));
- IF v_spell_id='healing_word' AND v_target_kind ~ '(undead|construct)' THEN
-  RAISE EXCEPTION 'S02_HEALING_WORD_TARGET_IMMUNE_TYPE';
+ IF v_spell_id IN ('healing_word','cure_wounds') AND v_target_kind ~ '(undead|construct)' THEN
+  RAISE EXCEPTION 'S02_SPELL_HEALING_TARGET_IMMUNE_TYPE';
  END IF;
  IF v_target_id=v_member::text THEN
   v_feet:=0; v_scene_rev:=NULL;
@@ -243,10 +243,10 @@ DECLARE v_def text; v_start integer; v_stop integer; v_loop text := '  FOR v_eff
       IF NOT FOUND OR v_target_state.actor_type NOT IN (''player'',''npc'') THEN
         RETURN jsonb_build_object(''contract_version'',''GM_OWNER_RESULT_V1'',''status'',''rejected'',''error_code'',''SPELL_HEALING_TARGET_NOT_IN_ENCOUNTER'');
       END IF;
-      IF p_spell_id=''healing_word'' AND lower(coalesce(v_target_state.sheet_snapshot #>> ''{statBlock,creatureType}'',
+      IF p_spell_id IN (''healing_word'',''cure_wounds'') AND lower(coalesce(v_target_state.sheet_snapshot #>> ''{statBlock,creatureType}'',
          v_target_state.sheet_snapshot->>''creatureType'',v_target_state.sheet_snapshot->>''type'',
          v_target_state.resource_snapshot->>''creatureType'',v_target_state.resource_snapshot->>''type'','''')) ~ ''(undead|construct)'' THEN
-        RETURN jsonb_build_object(''contract_version'',''GM_OWNER_RESULT_V1'',''status'',''rejected'',''error_code'',''HEALING_WORD_TARGET_IMMUNE_TYPE'');
+        RETURN jsonb_build_object(''contract_version'',''GM_OWNER_RESULT_V1'',''status'',''rejected'',''error_code'',''S02_SPELL_HEALING_TARGET_IMMUNE_TYPE'');
       END IF;
       v_seen_effect_ids:=array_append(v_seen_effect_ids,v_effect_id);
       v_child_effects:=v_child_effects||jsonb_build_array(jsonb_build_object(
@@ -401,8 +401,8 @@ DECLARE v_def text; v_start integer; v_stop integer; v_owner text := '  IF v_rol
     v_target_kind:=lower(coalesce(v_target_state.sheet_snapshot #>> ''{statBlock,creatureType}'',
       v_target_state.sheet_snapshot->>''creatureType'',v_target_state.sheet_snapshot->>''type'',
       v_target_state.resource_snapshot->>''creatureType'',v_target_state.resource_snapshot->>''type'',''''));
-    IF p_spell_id=''healing_word'' AND v_target_kind ~ ''(undead|construct)'' THEN
-      RETURN jsonb_build_object(''contract_version'',''GM_OWNER_RESULT_V1'',''status'',''rejected'',''error_code'',''HEALING_WORD_TARGET_IMMUNE_TYPE'');
+    IF p_spell_id IN (''healing_word'',''cure_wounds'') AND v_target_kind ~ ''(undead|construct)'' THEN
+      RETURN jsonb_build_object(''contract_version'',''GM_OWNER_RESULT_V1'',''status'',''rejected'',''error_code'',''S02_SPELL_HEALING_TARGET_IMMUNE_TYPE'');
     END IF;
     IF coalesce(v_roll->>''distance_feet'','''') !~ ''^[0-9]{1,4}$'' THEN
       RETURN jsonb_build_object(''contract_version'',''GM_OWNER_RESULT_V1'',''status'',''rejected'',''error_code'',''S02_SPELL_HEALING_DISTANCE_INVALID'');

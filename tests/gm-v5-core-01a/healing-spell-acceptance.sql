@@ -338,9 +338,40 @@ BEGIN
   BEGIN
     PERFORM public.s02_roll_gm_spell_healing_v1(v_room_row.room_code,v_room_row.invite_key,0);
   EXCEPTION WHEN OTHERS THEN
-    IF SQLERRM='S02_HEALING_WORD_TARGET_IMMUNE_TYPE' THEN v_caught:=true; ELSE RAISE; END IF;
+    IF SQLERRM='S02_SPELL_HEALING_TARGET_IMMUNE_TYPE' THEN v_caught:=true; ELSE RAISE; END IF;
   END;
   IF NOT v_caught THEN RAISE EXCEPTION 'S02_HEALING_WORD_DID_NOT_REJECT_UNDEAD_TARGET'; END IF;
+
+  -- Cure Wounds also has no effect on constructs under the 2014 PHB rule.
+  UPDATE gm_combat.combatant_states
+     SET sheet_snapshot=jsonb_set(
+       coalesce(sheet_snapshot,'{}'::jsonb),'{statBlock}',
+       coalesce(sheet_snapshot->'statBlock','{}'::jsonb)||jsonb_build_object('creatureType','Construct'),true),
+       state_revision=state_revision+1
+   WHERE room_id=v_room AND encounter_id=v_enc.encounter_id AND actor_id='npc:bandit';
+  v_turn_id:=gen_random_uuid();
+  UPDATE gm_combat.encounters
+     SET initiative_state=jsonb_set(initiative_state,'{turn_id}',to_jsonb(v_turn_id::text),true),
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_enc.encounter_id
+   RETURNING * INTO v_enc;
+  UPDATE gm_combat.turn_economy
+     SET turn_id=v_turn_id,action_used=false,bonus_action_used=false,reaction_used=false,
+         action_spell_cast=false,bonus_action_spell_cast=false,leveled_spell_cast=false,
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_enc.encounter_id AND actor_id=v_pc::text;
+  SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
+  v_marker:=format('[[BUYU_HEAL:%s:%s:%s:%s:1:1]]',
+    v_pc::text,'npc:bandit','cure_wounds','cure_wounds_heal');
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Yaraları İyileştir (yapı bağışıklığı testi). '||v_marker,'party');
+  v_caught:=false;
+  BEGIN
+    PERFORM public.s02_roll_gm_spell_healing_v1(v_room_row.room_code,v_room_row.invite_key,0);
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM='S02_SPELL_HEALING_TARGET_IMMUNE_TYPE' THEN v_caught:=true; ELSE RAISE; END IF;
+  END;
+  IF NOT v_caught THEN RAISE EXCEPTION 'S02_CURE_WOUNDS_DID_NOT_REJECT_CONSTRUCT_TARGET'; END IF;
 
   -- A grid 100 ft away is rejected before any healing receipt is minted.
   v_scene:=jsonb_set(v_scene,'{entities,1,x}','30'::jsonb,true);
