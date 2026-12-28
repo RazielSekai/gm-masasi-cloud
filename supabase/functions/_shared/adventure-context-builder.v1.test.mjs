@@ -106,6 +106,18 @@ function referencePack() {
   };
 }
 
+function worldPackage() {
+  return {
+    protocol: "GM_ADVENTURE_WORLD_PACKAGE_V1",
+    schema_version: 1,
+    package_id: "test-world",
+    package_version: "1.0.0",
+    title: "Test Dünyası",
+    summary: "Kampanyanın geçtiği test dünyası.",
+    reference_packs: []
+  };
+}
+
 function manifest() {
   return {
     protocol: "GM_ADVENTURE_CAMPAIGN_MANIFEST_V1",
@@ -135,6 +147,8 @@ function manifest() {
 function input() {
   return {
     manifestValue: manifest(),
+    worldPackageValue: worldPackage(),
+    worldContentSha256: "a".repeat(64),
     adventurePackageValue: adventurePackage(),
     adventureContentSha256: "b".repeat(64),
     referencePackages: [{
@@ -244,6 +258,64 @@ test("yinelenen referans paketi yükleri reddedilir", () => {
 test("geçersiz referans paketinin içeriği bağlama alınmaz", () => {
   const value = input();
   value.referencePackages[0].package_value.records[0].gm_notes = "";
+  const result = buildAdventureGmContextV1(value);
+  assert.equal(result.ok, false);
+  assert.ok(result.issues.some((x) => x.code === "required"));
+});
+
+
+test("manifesto tarafından pinlenen dünya paketi bağlama eklenir", () => {
+  const result = buildAdventureGmContextV1(input());
+  assert.equal(result.ok, true);
+  assert.equal(result.context.world.package_id, "test-world");
+  assert.equal(result.context.world.title, "Test Dünyası");
+  assert.ok(JSON.stringify(result.context).includes("Kampanyanın geçtiği test dünyası"));
+});
+
+test("dünya paketinin kimlik ve sürüm uyuşmazlığı reddedilir", () => {
+  const value = input();
+  value.worldPackageValue.package_version = "2.0.0";
+  const result = buildAdventureGmContextV1(value);
+  assert.equal(result.ok, false);
+  assert.ok(result.issues.some((x) => x.code === "world_identity_mismatch"));
+});
+
+test("dünya paketinin digest uyuşmazlığı reddedilir", () => {
+  const value = input();
+  value.worldContentSha256 = "f".repeat(64);
+  const result = buildAdventureGmContextV1(value);
+  assert.equal(result.ok, false);
+  assert.ok(result.issues.some((x) => x.code === "world_digest_mismatch"));
+});
+
+test("dünya paketi kendi dünya referans paketlerini de yetkilendirebilir", () => {
+  const value = input();
+  value.manifestValue.reference_packs = [];
+  value.worldPackageValue.reference_packs = [{
+    package_id: "test-reference",
+    package_version: "1.0.0",
+    content_sha256: "c".repeat(64)
+  }];
+  const result = buildAdventureGmContextV1(value);
+  assert.equal(result.ok, true);
+  assert.equal(result.context.references.length, 2);
+});
+
+test("dünya ve kampanya aynı referans paketini farklı sürümlerle pinleyemez", () => {
+  const value = input();
+  value.worldPackageValue.reference_packs = [{
+    package_id: "test-reference",
+    package_version: "2.0.0",
+    content_sha256: "c".repeat(64)
+  }];
+  const result = buildAdventureGmContextV1(value);
+  assert.equal(result.ok, false);
+  assert.ok(result.issues.some((x) => x.code === "conflicting_reference_pin"));
+});
+
+test("geçersiz dünya paketi bağlam oluşturulmadan reddedilir", () => {
+  const value = input();
+  value.worldPackageValue.summary = "";
   const result = buildAdventureGmContextV1(value);
   assert.equal(result.ok, false);
   assert.ok(result.issues.some((x) => x.code === "required"));
