@@ -86,7 +86,7 @@ BEGIN
             CASE WHEN jsonb_typeof(p_character->'armorProficiencies') = 'array'
               THEN p_character->'armorProficiencies' ELSE '[]'::jsonb END
           ) p(value)
-         WHERE lower(p.value) IN ('all','tüm zırhlar','tum zirhlar','tüm','tum')
+         WHERE lower(p.value) IN ('all','tüm zırhlar','tum zirhlar','tüm','tum','light armor','medium armor','heavy armor','hafif zırh','orta zırh','ağır zırh','agir zirh')
             OR lower(p.value) = v_armor_type
             OR lower(p.value) = CASE v_armor_type
               WHEN 'light' THEN 'hafif'
@@ -101,7 +101,7 @@ BEGIN
             CASE WHEN jsonb_typeof(p_character->'classArmorProficiencies') = 'array'
               THEN p_character->'classArmorProficiencies' ELSE '[]'::jsonb END
           ) p(value)
-         WHERE lower(p.value) IN ('all','tüm zırhlar','tum zirhlar','tüm','tum')
+         WHERE lower(p.value) IN ('all','tüm zırhlar','tum zirhlar','tüm','tum','light armor','medium armor','heavy armor','hafif zırh','orta zırh','ağır zırh','agir zirh')
             OR lower(p.value) = v_armor_type
             OR lower(p.value) = CASE v_armor_type
               WHEN 'light' THEN 'hafif'
@@ -152,8 +152,9 @@ BEGIN
     v_shield_proficient := v_class_shield OR v_explicit_shield;
   END IF;
 
-  IF v_armor IS NOT NULL AND v_armor_type <> '' THEN
-    v_armor_proficient := v_class_armor OR v_explicit_armor;
+  IF v_armor IS NOT NULL THEN
+    -- Unknown armor snapshots fail closed unless the character has an explicit grant.
+    v_armor_proficient := v_explicit_armor OR (v_armor_type <> '' AND v_class_armor);
   ELSE
     v_armor_proficient := true;
   END IF;
@@ -162,7 +163,7 @@ BEGIN
   RETURN jsonb_build_object(
     'armor_proficient',v_armor_proficient,
     'shield_proficient',v_shield_proficient,
-    'untrained_armor',v_armor IS NOT NULL AND v_armor_type <> '' AND NOT v_armor_proficient,
+    'untrained_armor',v_armor IS NOT NULL AND NOT v_armor_proficient,
     'untrained_shield',v_shield IS NOT NULL AND NOT v_shield_proficient,
     'stealth_disadvantage',v_stealth_disadvantage,
     'spellcasting_blocked',
