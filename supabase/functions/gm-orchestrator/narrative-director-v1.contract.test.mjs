@@ -25,6 +25,9 @@ test("Oyuncu anlatıcısı tur özeti değil, mevcut hamlenin sahnesini üretmey
   assert.match(source, /META SORU \/ OYUNCUYA YOL GÖSTERME/);
   assert.match(source, /BAŞARILI BİLGİ\/KEŞİF KONTROLÜ/);
   assert.match(source, /muhatap NPC kaydında bulunmasa da konuşan bir irade\/varlık olarak değerlendir/);
+  assert.match(source, /OYUN MEKANİĞİNİ ANLATIDAN UZAK TUT/);
+  assert.match(source, /KANITSIZ GİZEM\/GEÇİT ÜRETME/);
+  assert.match(source, /SOMUT VE OYNANABİLİR DEVAM/);
   assert.doesNotMatch(source, /NARRATIVE_DIRECTOR_V1_INSTRUCTION|ANLATI YÖNETMENİ V1|450–900 Türkçe karakter|mutlak üst sınır/);
   assert.match(source, /const PLAYER_NARRATOR_SYSTEM_INSTRUCTION = `\$\{SYSTEM_INSTRUCTION\}[\s\S]*?\$\{PLAYER_NARRATION_INSTRUCTION\}[\s\S]*?\$\{DND_5E_ROLL_REQUEST_INSTRUCTION\}[\s\S]*?\$\{DND_PLAY_LOOP_INSTRUCTION\}`;/);
   assert.match(source, /const DND_PLAY_LOOP_INSTRUCTION = `D&D 5E 2014 — EYLEM ÇÖZÜMLEME VE SAHNE KÖPRÜSÜ/);
@@ -83,6 +86,12 @@ test("V4 submit sözleşmesi ve tur başına tek yazma koruması korunur", () =>
   assert.match(source, /v4WriteAttempted\s*\|\|\s*calls\.length\s*!==\s*1/);
   assert.match(source, /applyGmUpdateV4\(call\.arguments/);
   assert.match(source, /narrative_scene_quality_rejected/);
+  assert.match(source, /NARRATIVE_MAX_OUTPUT_CHARS = 1_400/);
+  assert.doesNotMatch(source, /NARRATIVE_MAX_MULTI_CHARACTER_OUTPUT_CHARS|mentionsMultipleCharacters/);
+  assert.match(source, /narrative_mechanics_language_leak/);
+  assert.match(source, /narrative_player_question_in_body/);
+  assert.match(source, /function narrativeMaxOutputCharacters\(_userMessage\?: unknown\)/);
+  assert.match(source, /return NARRATIVE_MAX_OUTPUT_CHARS/);
   assert.match(source, /memory_patch\.upsert\.quests/);
   assert.match(source, /journal_updates/);
   assert.match(source, /item_added\/item_removed.*ASLA yeniden oynatma/);
@@ -98,6 +107,18 @@ test("substantive narration is checked before persistence and can be regenerated
   assert.ok(guard >= 0 && write > guard, "quality gate must run before the durable write");
   assert.match(source, /narrative_scene_too_thin/);
   assert.match(source, /narrative_scene_quality_rejected/);
+});
+
+test("whole-narrative and player-facing style guards run before V4 persistence", () => {
+  const mechanics = source.lastIndexOf("} else if (validateNarrativePlayerFacingContract(call.arguments?.narrative))");
+  const question = source.lastIndexOf("} else if (validateNarrativeQuestionLoop(");
+  const write = source.indexOf("v4WriteAttempted = true;", question);
+  assert.ok(mechanics >= 0 && question > mechanics && write > question,
+    "mechanics-language and whole-narrative question contracts must run before the durable write");
+  assert.match(source, /narrativePresentationRetryCount/);
+  assert.match(source, /narrative_mechanics_language_leak/);
+  assert.match(source, /narrative_question_loop_active/);
+  assert.match(source, /narrative_player_question_in_body/);
 });
 
 test("zar ve savaş işaretleri genişletme sırasında sunucu tarafından aynen korunur", () => {

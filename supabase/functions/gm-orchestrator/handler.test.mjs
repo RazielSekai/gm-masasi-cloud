@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHandler, validateDndActionResolutionContract, canonicalizeActionResolutionMarkers, normalizeNullableNoRollFields, buildSceneFailureProgressionDirective, isMetaClarificationQuestion, validateSuccessfulDiscoveryOutcome, buildQuestionLoopDirective, validateNarrativeQuestionLoop, narrativeMaxOutputCharacters, narrativeNeedsCompaction } from "./handler.ts";
+import { createHandler, validateDndActionResolutionContract, canonicalizeActionResolutionMarkers, normalizeNullableNoRollFields, buildSceneFailureProgressionDirective, isMetaClarificationQuestion, validateSuccessfulDiscoveryOutcome, buildQuestionLoopDirective, validateNarrativeQuestionLoop, validateNarrativePlayerFacingContract, narrativeMaxOutputCharacters, narrativeNeedsCompaction } from "./handler.ts";
 import { normalizePendingRollSubmission, normalizeJournalUpdates, normalizeMemoryPatch, V4_SUBMIT_TOOL } from "./v4-adapter.mjs";
 import { signRuntimeAttestation } from "../_shared/gm-v5-attestation.ts";
 import {
@@ -1749,7 +1749,7 @@ test("uncertain search attempts cannot be persisted until a verified player's In
     inventory_ops: [],
     currency_ops: [],
   }, searchHook);
-  const shortRollNarrative = "Nero kumaş parçasını dikkatle inceler; yönü çıkarabilmek için Intelligence (Investigation) kontrolü gerekiyor. DC 13.\n" + rollMarker + "\n\n" + searchHook;
+  const shortRollNarrative = "Nero kumaş parçasını dikkatle inceler; çamurda karışan izlerin yönü henüz belli değildir.\n" + rollMarker + "\n\n" + searchHook;
   const expandedWithoutMarker = "Nero, çalılıkların arasında sıkışıp kalmış kumaş parçasını dikkatle inceler. Yağmur, patika boyunca uzanan eski izlerin çoğunu dağıtmıştır; çamurun üzerinde birbirine karışmış basık otlar ve kırılmış ince dallar görülür. Kumaşın kenarındaki lifler hâlâ nemlidir; dikiş yerlerinde çamur ve küçük yaprak parçaları birikmiştir. Yakındaki çalıların ince dalları yağmurdan ağırlaşmış, bazıları patikaya doğru eğilmiştir. Raziel birkaç adım ötede çevreyi gözlerken, ormanın sessizliği yalnızca dallardan damlayan suyla bozulur. Nero henüz kumaşın kime ait olduğunu veya kızın hangi yöne gittiğini kesinleştiremez; bulgular, kendi başına kesin bir yön göstermemektedir.";
   const withRollArgs = withSceneBridge({
     ...noRollArgs,
@@ -1816,7 +1816,9 @@ test("uncertain search attempts cannot be persisted until a verified player's In
   const persistedNarrative = JSON.parse(applyCalls[0].init.body).p_update.narrative;
   assert.equal(persistedNarrative.includes(rollMarker), true, "the original roll marker must survive server-side expansion");
   assert.equal((persistedNarrative.match(/\[\[ZAR_ISTEGI:/g) ?? []).length, 1, "the roll request is persisted exactly once");
-  assert.equal(persistedNarrative.startsWith("Nero kumaş parçasını dikkatle inceler; yönü çıkarabilmek için Intelligence (Investigation) kontrolü gerekiyor."), true);
+  assert.equal(persistedNarrative.startsWith("Nero kumaş parçasını dikkatle inceler; çamurda karışan izlerin yönü henüz belli değildir."), true);
+  const playerFacingNarrative = persistedNarrative.replace(rollMarker, "").replace(searchHook, "");
+  assert.doesNotMatch(playerFacingNarrative, /Investigation|DC\s*13|yetenek kontrolü/i);
 });
 
 
@@ -1857,7 +1859,7 @@ test("a doubtful NPC's social bargain cannot be persisted without a verified Per
     inventory_ops: [],
     currency_ops: [],
   }, socialHook);
-  const rollNarrative = scene.replace(socialHook, "").trimEnd() + "\n\nRaziel'in güvencesi için Charisma (Persuasion) kontrolü gerekiyor. DC 13.\n" + rollMarker + "\n\n" + socialHook;
+  const rollNarrative = scene.replace(socialHook, "").trimEnd() + "\n\nBarnabas’ın kuşkusu sürüyor; Raziel’in güvencesinin karşılığını bekliyor.\n" + rollMarker + "\n\n" + socialHook;
   const prematureWeaponAdd = {
     player_id: userId, action: "add", item_id: "phb:rapier", name: "Rapier", quantity: 1,
   };
@@ -2074,19 +2076,52 @@ test("successful knowledge checks require a concrete, player-visible and persist
   assert.equal(validateSuccessfulDiscoveryOutcome(specific, [receipt], "nasıl birleştiriyorum?"), null);
 });
 
-test("question-loop guard removes repeated closing questions after three consecutive question turns", () => {
+test("question-loop guard checks the whole player-facing narrative, not only the separate hook", () => {
   assert.match(buildQuestionLoopDirective(11), /SORU DÖNGÜSÜ KIRMA KİPİ ETKİN/);
-  assert.equal(validateNarrativeQuestionLoop({ player_hook: "Nasıl yorumluyorsun?" }, 11)?.code,
-    "narrative_question_loop_active");
-  assert.equal(validateNarrativeQuestionLoop({ player_hook: "Dahaka'nın yansıması cevap bekliyor." }, 11), null);
-  assert.equal(validateNarrativeQuestionLoop({ player_hook: "Nasıl yorumluyorsun?" }, 2), null);
+  const generatedNarrative = "Birleşen izler taş duvardaki eski işareti ortaya çıkarır. Bu işareti çözmek için nereye bakarsın?";
+  const declarativeHook = "Duvarın önünde işareti okuyabilir veya koridoru gözlemleyebilirsin.";
+  assert.equal(validateNarrativeQuestionLoop(
+    generatedNarrative, { player_hook: declarativeHook }, 11,
+  )?.code, "narrative_question_loop_active");
+  assert.equal(validateNarrativeQuestionLoop(
+    "Muhafız, \"Buradan geçemezsiniz!\" diye bağırır.", { player_hook: declarativeHook }, 11,
+  ), null, "quoted NPC dialogue must not be mistaken for a question directed at the player");
+  assert.equal(validateNarrativeQuestionLoop(
+    "Muhafız sana bakar.", { player_hook: "Duvar işaretini okuyabilir veya koridoru gözlemleyebilirsin." }, 11,
+  ), null);
+  assert.equal(validateNarrativeQuestionLoop(
+    generatedNarrative, { player_hook: declarativeHook }, 2,
+  )?.code, "narrative_player_question_in_body");
+  assert.equal(validateNarrativeQuestionLoop(
+    "Muhafız sana bakar.", { player_hook: "Nasıl yorumluyorsun?" }, 2,
+  ), null, "one specific player hook is allowed before a question loop forms");
 });
 
-test("narrative output has a hard server-side character limit", () => {
-  assert.equal(narrativeMaxOutputCharacters("Raziel sorar."), 900);
+test("player-facing narration never leaks D&D mechanics terminology", () => {
+  assert.equal(validateNarrativePlayerFacingContract(
+    "Arcana yeteneğinle yaptığın odaklanma sisin dağılmasını sağlar.",
+  )?.code, "narrative_mechanics_language_leak");
+  assert.equal(validateNarrativePlayerFacingContract(
+    "Gizem kontrolün başarılı; DC 10 engelini aştın.",
+  )?.code, "narrative_mechanics_language_leak");
+  assert.equal(validateNarrativePlayerFacingContract(
+    "İşaretin üzerindeki simgeleri Arcana yeteneğinle çözersin.",
+  )?.code, "narrative_mechanics_language_leak",
+    "Turkish case suffixes must not bypass the technical-skill language guard");
+  assert.equal(validateNarrativePlayerFacingContract(
+    "Büyücü, \"Arcana kontrolünde başarısız oldun\" diye alay eder.",
+  ), null, "quoted NPC dialogue remains character speech");
+  assert.equal(validateNarrativePlayerFacingContract(
+    "Duvarın üzerindeki oyma yazıdaki üç simgeyi seçebiliyorsun; soldaki simge kuzeyi gösteriyor.",
+  ), null);
+});
+
+test("narrative output has one universal character limit independent of room or character names", () => {
+  assert.equal(narrativeMaxOutputCharacters("A player asks a question."), 1_400);
+  assert.equal(narrativeMaxOutputCharacters("Raziel sorar."), 1_400);
   assert.equal(narrativeMaxOutputCharacters("Raziel ve Nero birlikte hareket eder."), 1_400);
-  assert.equal(narrativeNeedsCompaction("Raziel sorar.", "x".repeat(901)), true);
-  assert.equal(narrativeNeedsCompaction("Raziel sorar.", "x".repeat(900)), false);
+  assert.equal(narrativeNeedsCompaction("A player asks a question.", "x".repeat(1_401)), true);
+  assert.equal(narrativeNeedsCompaction("A player asks a question.", "x".repeat(1_400)), false);
 });
 
 test("uncertain search and NPC influence attempts cannot be persisted as no-roll actions", () => {
