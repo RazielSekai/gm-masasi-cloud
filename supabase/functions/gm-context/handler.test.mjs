@@ -149,6 +149,21 @@ test('NPC auto-selection trusts scene flags and resolves direct addresses from r
     'a vocative or nearby speech command is a direct address',
   );
   assert.deepEqual(
+    deriveSceneNpcIds(memory, [], 'Mentioned yardım et', true),
+    ['npc:watcher', 'npc:guest', 'npc:mentioned-only'],
+    'an unpunctuated imperative still counts as direct address',
+  );
+  assert.deepEqual(
+    deriveSceneNpcIds(memory, [], 'Mentioned cevap ver', true),
+    ['npc:watcher', 'npc:guest', 'npc:mentioned-only'],
+    'a direct answer request still counts as dialogue',
+  );
+  assert.deepEqual(
+    deriveSceneNpcIds(memory, [], 'Mentioned cevap verir mi?', true),
+    ['npc:watcher', 'npc:guest'],
+    'asking whether an NPC will answer is not addressing the NPC',
+  );
+  assert.deepEqual(
     deriveSceneNpcIds(memory, [], 'Mentioned konuş benimle'),
     ['npc:watcher', 'npc:guest'],
     'without the explicit server-side resolution opt-in, the original scoped behavior remains',

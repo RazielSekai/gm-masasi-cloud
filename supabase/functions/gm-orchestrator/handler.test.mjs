@@ -3370,6 +3370,28 @@ test("directly addressed named scene entities receive NPC context even when camp
     1,
     "explicit vocative punctuation still starts dialogue",
   );
+  for (const message of ["Dahaka yardım et", "Dahaka gel", "Dahaka cevap ver"]) {
+    assert.equal(
+      resolveDirectAddressedSceneNpcCandidates(
+        message,
+        gateway.bundle,
+        { players: [{ id: userId, display_name: "Raziel" }] },
+        [],
+      ).length,
+      1,
+      "a natural unpunctuated Turkish imperative starts dialogue: " + message,
+    );
+  }
+  assert.deepEqual(
+    resolveDirectAddressedSceneNpcCandidates(
+      "Dahaka cevap verir mi?",
+      gateway.bundle,
+      { players: [{ id: userId, display_name: "Raziel" }] },
+      [{ npc_id: "npc:dahaka", name: "Dahaka", current_state: { in_scene: true } }],
+    ),
+    [],
+    "asking whether Dahaka will answer is not addressing him",
+  );
   const direct = resolveDirectAddressedSceneNpcCandidates(
     "Dahaka konuş benimle",
     gateway.bundle,

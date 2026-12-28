@@ -1546,9 +1546,16 @@ export function resolveDirectAddressedSceneNpcCandidates(
     .map((match) => match[0]);
   const messageTokenKeys = messageTokens.map(normalizeNpcNameMatch);
   const directSpeechIntentTokens = new Set([
-    "konus", "anlat", "soyle", "cevap", "yanit", "dinle", "acikla",
-    "seslen", "cagir", "hitap",
+    "konus", "anlat", "soyle", "yanit", "dinle", "acikla",
+    "seslen", "cagir", "hitap", "gel",
   ]);
+  const isDirectSpeechAction = (tokens: string[], index: number): boolean => {
+    const token = tokens[index];
+    const next = tokens[index + 1] ?? "";
+    if (token === "yardim") return ["et", "edin", "etsene"].includes(next);
+    if (token === "cevap") return ["ver", "verin", "versene"].includes(next);
+    return directSpeechIntentTokens.has(token);
+  };
   const hasVocativePunctuation = /^\s*(?:hey\s+)?[\p{L}][\p{L}\p{M}'’-]*\s*[,!:]/iu.test(userMessage);
   const matches: AnyRecord[] = [];
   const seen = new Set<string>();
@@ -1559,7 +1566,7 @@ export function resolveDirectAddressedSceneNpcCandidates(
       .map((token, index) => token === key ? index : -1)
       .filter((index) => index >= 0);
     const actionNearName = messageTokenKeys.some((token, index) =>
-      directSpeechIntentTokens.has(token) && nameIndexes.some((nameIndex) => Math.abs(index - nameIndex) <= 2));
+      isDirectSpeechAction(messageTokenKeys, index) && nameIndexes.some((nameIndex) => Math.abs(index - nameIndex) <= 2));
     const nameAtStart = messageTokenKeys[0] === key ||
       (messageTokenKeys[0] === "hey" && messageTokenKeys[1] === key);
     const explicitCallAtStart = nameAtStart && (
@@ -1567,7 +1574,7 @@ export function resolveDirectAddressedSceneNpcCandidates(
       messageTokenKeys.length === 1 ||
       (messageTokenKeys[0] === "hey" && messageTokenKeys.length === 2) ||
       messageTokenKeys.slice(messageTokenKeys[0] === "hey" ? 2 : 1, messageTokenKeys[0] === "hey" ? 4 : 3)
-        .some((token) => directSpeechIntentTokens.has(token))
+        .some((_token, offset) => isDirectSpeechAction(messageTokenKeys, (messageTokenKeys[0] === "hey" ? 2 : 1) + offset))
     );
     if (!candidate.record && candidate.evidenceCount < 2) continue;
     if (!actionNearName && !explicitCallAtStart) continue;
