@@ -51,5 +51,6 @@ jobs:
           deno check supabase/functions/_shared/adventure-package.v1.ts
           deno check supabase/functions/_shared/adventure-reference-pack.v1.ts
           deno check supabase/functions/_shared/adventure-campaign-manifest.v1.ts
+          deno check supabase/functions/_shared/adventure-context-builder.v1.ts
           deno check supabase/functions/_shared/adventure-transition-supabase.v1.ts
           deno check supabase/functions/_shared/adventure-catalog-source.v1.ts
