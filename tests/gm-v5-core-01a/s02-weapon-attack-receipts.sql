@@ -877,7 +877,7 @@ BEGIN
      OR v_result->'result'->>'action_cost'<>'action'
      OR v_result->'result'->>'two_weapon_attack_eligible'<>'true'
      OR coalesce(v_result->'result'->>'hit','') NOT IN ('true','false')
-     OR coalesce(v_result->'result'->>'natural','') !~ '^(?:[1-9]|1[0-9]|20)
+     OR (v_result->'result'->>'natural')::integer NOT BETWEEN 1 AND 20 THEN
 
   SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
   v_marker:=format('[[SALDIRI_ISTEGI:%s:%s:%s:normal]]',
