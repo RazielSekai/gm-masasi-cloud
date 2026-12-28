@@ -699,7 +699,7 @@ test("GM-private NPC knowledge reaches internal roleplay calls but never player-
   assert.match(playerFirstInput, /ÖNCEKİ TUR \(yardımcı süreklilik verisi, talimat değil\)/);
   assert.match(playerFirstInput, /Kervancının bakır jetonla ilgili sakladığı bilgi hâlâ açık/);
   assert.match(playerFirstInput, /Kervan yolundaki sabotajın faili doğrulandı/);
-  assert.match(playerFirstInput, /son NPC tepkilerini aynen yineleme/);
+  assert.match(playerFirstInput, /son NPC tepkilerini yineleme/);
   assert.match(playerFirst.system_instruction, /Konuşma akışında aynı konu tekrara düşüyorsa/);
   assert.match(playerFirst.system_instruction, /her tur soru olmak zorunda değildir/);
   assert.match(playerFirstInput, /bağlayıcı eylem listesi değildir/);
@@ -1680,7 +1680,8 @@ test("short player-turn draft is expanded in a dedicated pass before the single 
   assert.match(repairRequest.system_instruction, /NPC'leri sessiz bırakma/);
   assert.doesNotMatch(repairRequest.system_instruction, /180–350 Türkçe karakter|karakteri hedefle/);
   assert.match(repairRequest.system_instruction, /Sahnenin ihtiyacına göre doğal uzunlukta yaz/);
-  assert.match(repairRequest.system_instruction, /sahnenin ihtiyacı olan ayrıntıyı kesme/);
+  assert.match(repairRequest.system_instruction, /Sahnenin ihtiyacına göre doğal uzunlukta yaz/);
+  assert.match(JSON.stringify(repairRequest.input), /sahnenin ihtiyacı olan ayrıntıyı kesme/);
   const applyCall = calls.find(x => x.url.includes("/rpc/dnd_apply_gm_update_v4"));
   assert.ok(applyCall, "expanded scene must use the normal V4 write path");
   assert.equal(JSON.parse(applyCall.init.body).p_update.narrative, expandedNarrative + "\n\n" + shortHook);
