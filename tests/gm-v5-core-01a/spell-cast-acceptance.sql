@@ -281,6 +281,8 @@ BEGIN
   IF v_result->>'status'<>'committed' THEN
     RAISE EXCEPTION 'V5_BONUS_ACTION_CANTRIP_COMMIT_FAILED: %',v_result;
   END IF;
+  SELECT * INTO v_encounter FROM gm_combat.encounters
+   WHERE room_id=v_room AND status='active';
   SELECT * INTO v_turn FROM gm_combat.turn_economy
    WHERE encounter_id=v_encounter.encounter_id AND room_id=v_room;
   IF v_turn.action_used OR NOT v_turn.bonus_action_used
