@@ -2647,6 +2647,151 @@ function secondWindStorageKey(){return storyRollRequestStorageKey()+':second-win
     }
   }
 
+function layOnHandsStorageKey(){return storyRollRequestStorageKey()+':lay-on-hands-v1';}
+  async function applyLayOnHandsReceipt(stored){
+    const feature=stored?.result;
+    if(!stored?.receipt_id||feature?.roll_kind!=='class_feature'||feature?.feature_key!=='lay_on_hands')
+      throw new Error('Uygulanacak geçerli Ellerin Üzerine Koyma makbuzu bulunamadı.');
+    const previous=stored.combatApplyResult;
+    if(previous?.status==='committed'||previous?.status==='duplicate')return previous;
+    if(previous?.status==='conflict'||previous?.status==='rejected')
+      throw new Error('Ellerin Üzerine Koyma uygulanmadı: '+String(previous.error_code||previous.status));
+    await s02Ready();
+    if(!config?.url||!config?.key)throw new Error('V5 Runtime için Supabase bağlantı ayarı bulunamadı.');
+    const auth=await supabase.auth.getSession();
+    if(auth.error||!auth.data?.session?.access_token)
+      throw new Error(auth.error?.message||'Oyuncu oturumu doğrulanamadı.');
+    const all=readJson(layOnHandsStorageKey(),{});
+    const current=all.current||stored;
+    if(!current.combatApplyCommand){
+      current.combatApplyCommand={
+        request_id:makeProtocolUuid(),
+        operation_id:makeProtocolUuid(),
+        idempotency_key:'lay-on-hands:'+String(current.receipt_id),
+      };
+      all.current=current;saveJson(layOnHandsStorageKey(),all);
+    }
+    const command=current.combatApplyCommand;
+    const response=await fetch(config.url.replace(/\/$/,'')+'/functions/v1/gm-v5-runtime',{
+      method:'POST',
+      headers:{
+        apikey:config.key,
+        Authorization:'Bearer '+auth.data.session.access_token,
+        'Content-Type':'application/json',
+        Accept:'application/json',
+      },
+      cache:'no-store',
+      body:JSON.stringify({
+        protocol:'GM_GAME_COMMAND_V1',
+        action:'apply_class_feature_receipt',
+        request_id:command.request_id,
+        operation_id:command.operation_id,
+        idempotency_key:command.idempotency_key,
+        command_type:'combat.class_feature.receipt.apply',
+        expected_revisions:{combat:Number(feature.encounter_revision)},
+        room_auth:{room_code:String(session.code).toUpperCase()},
+        payload:{
+          encounter_id:feature.encounter_id,
+          expected_revision:Number(feature.encounter_revision),
+          receipt_id:current.receipt_id,
+          feature_key:'lay_on_hands',
+        },
+      }),
+    });
+    const body=await response.json().catch(()=>null);
+    if(!response.ok||!body||body.protocol!=='GM_GAME_RESULT_V1'||
+       !['committed','duplicate'].includes(String(body.status))){
+      const code=body?.error_code||body?.owner_result?.error_code||'V5_LAY_ON_HANDS_NOT_APPLIED';
+      if(body&&body.protocol==='GM_GAME_RESULT_V1'&&
+         ['conflict','rejected'].includes(String(body.status))){
+        current.combatApplyResult={status:body.status,error_code:String(code)};
+        all.current=current;saveJson(layOnHandsStorageKey(),all);
+      }
+      throw new Error(String(code));
+    }
+    current.combatApplyResult={
+      status:body.status,
+      feature_outcome:body.feature_outcome||'healing',
+      healing_amount:Number(body.healing_amount)||0,
+      healed_amount:Number(body.healed_amount)||0,
+      points_spent:Number(body.points_spent)||0,
+      points_remaining:Number(body.points_remaining)||0,
+      target_actor_id:body.target_actor_id||feature.target_actor_id||null,
+      resulting_revision:body.resulting_revision??null,
+      owner_result:body.owner_result??null,
+    };
+    all.current=current;saveJson(layOnHandsStorageKey(),all);
+    return current.combatApplyResult;
+  }
+  let layOnHandsRollInFlight=false;
+  async function rollLayOnHandsRequest(button){
+    if(layOnHandsRollInFlight)return;
+    layOnHandsRollInFlight=true;
+    document.querySelectorAll('[data-class-feature="lay_on_hands"]').forEach(item=>item.disabled=true);
+    try{
+      const maxPool=Math.max(0,Math.floor(Number(button?.dataset?.poolCurrent)||0));
+      if(maxPool<1)throw new Error('Ellerin Üzerine Koyma şifa havuzunda kullanılabilir puan kalmadı.');
+      const battle=currentRoomCombatState();
+      if(!battle.active||battle.currentActorId!==String(session.memberId))
+        throw new Error('Ellerin Üzerine Koyma yalnızca kendi etkin savaş turunda kullanılabilir.');
+      const targets=battle.order.filter(actor=>actor.actorId&&actor.actorName);
+      if(!targets.length)throw new Error('Savaş alanında seçilebilir bir hedef bulunamadı.');
+      const targetList=targets.map((actor,index)=>(index+1)+'. '+actor.actorName+(actor.actorId===String(session.memberId)?' (kendin)':'')).join('\n');
+      const targetChoice=window.prompt('Ellerin Üzerine Koyma · Hedefi seç\n'+targetList+'\n\nHedef numarası:','1');
+      if(targetChoice===null)return;
+      const targetIndex=Number(targetChoice)-1;
+      if(!Number.isInteger(targetIndex)||targetIndex<0||targetIndex>=targets.length)
+        throw new Error('Geçerli bir hedef numarası seçilmedi.');
+      const target=targets[targetIndex];
+      const pointsInput=window.prompt('Şifa havuzundan en fazla kaç puan harcayacaksın? (Kullanılabilir: '+maxPool+')',String(maxPool));
+      if(pointsInput===null)return;
+      const pointsRequested=Number(pointsInput);
+      if(!Number.isInteger(pointsRequested)||pointsRequested<1||pointsRequested>maxPool)
+        throw new Error('Harcanacak puan 1 ile mevcut şifa havuzu arasında olmalı.');
+      const store=readJson(layOnHandsStorageKey(),{});
+      let stored=store.current||null;
+      if(!stored||['committed','duplicate','conflict','rejected'].includes(String(stored.combatApplyResult?.status||''))){
+        const previousReceiptId=stored?.receipt_id||null;
+        const receipt=await s02Call('s02_request_gm_lay_on_hands_v1',{
+          p_code:session.code,p_invite:session.inviteKey,
+          p_target_actor_id:String(target.actorId),p_points_requested:pointsRequested,
+        });
+        if(!receipt?.receipt_id||receipt?.result?.roll_kind!=='class_feature'||
+           receipt?.result?.feature_key!=='lay_on_hands')
+          throw new Error('S-02 Ellerin Üzerine Koyma makbuzu doğrulanamadı.');
+        const sameReceipt=previousReceiptId===String(receipt.receipt_id);
+        stored={...receipt,combatApplyCommand:sameReceipt?(stored?.combatApplyCommand||null):null};
+        if(receipt.status==='duplicate'&&receipt.apply_result?.status==='committed'){
+          stored.combatApplyResult={
+            status:'duplicate',
+            feature_outcome:'healing',
+            healing_amount:Number(receipt.result?.healing_amount)||0,
+            healed_amount:Number(receipt.apply_result?.receipt?.effects?.[0]?.healed)||0,
+            points_spent:Number(receipt.result?.points_spent)||0,
+            points_remaining:null,
+            target_actor_id:receipt.result?.target_actor_id||null,
+            resulting_revision:receipt.apply_result.resulting_revision??null,
+          };
+        }
+        store.current=stored;saveJson(layOnHandsStorageKey(),store);
+        s02Show(receipt.result);
+      }
+      if(!['committed','duplicate'].includes(String(stored.combatApplyResult?.status||''))){
+        const applied=await applyLayOnHandsReceipt(stored);
+        toast('Ellerin Üzerine Koyma kullanıldı: '+applied.healed_amount+' Can yenilendi; '+applied.points_spent+' puan harcandı. Ana eylem ve havuz sunucuda tüketildi.');
+      }else{
+        toast('Ellerin Üzerine Koyma bu makbuz için zaten uygulanmış.');
+      }
+      await loadSnapshot(true);
+    }catch(error){
+      toast(error?.message||'Ellerin Üzerine Koyma kullanılamadı. Aynı makbuz güvenle yeniden denenebilir.');
+      try{await loadSnapshot(true);}catch(_){}
+    }finally{
+      layOnHandsRollInFlight=false;
+      document.querySelectorAll('[data-class-feature="lay_on_hands"]').forEach(item=>item.disabled=false);
+    }
+  }
+
   async function rollWeaponAttackRequest(request){
     if(!request?.key||weaponAttackRollInFlightKey){toast('Saldırı işlemin zaten gönderiliyor.');return;}
     weaponAttackRollInFlightKey=request.key;
@@ -5232,6 +5377,10 @@ function secondWindStorageKey(){return storyRollRequestStorageKey()+':second-win
       if(['cunning_action','patient_defense','step_wind','flurry','sneak_attack'].includes(a.id))return '';
 
       const resource=classActionTurnResource(a.id);const battle=currentRoomCombatState(room);const economy=turnEconomyForPlayer(c,battle,playerId,room?.turn_no);const disabled=(resource==='action'&&!economy.actionAvailable)||(resource==='bonus'&&!economy.bonusActionAvailable)||((resource==='action'||resource==='bonus')&&!economy.activeTurn);
+      if(a.id==='lay_hands'){
+        const pool=Number(c.classResources?.['paladin.lay_on_hands']?.current??c.level*5)||0;
+        return `<button type="button" class="tool-chip" data-class-feature="lay_on_hands" data-pool-current="${pool}" data-turn-resource="action" data-turn-label="${esc(a.label)}" ${disabled?'disabled':''}><strong>${esc(a.label)}</strong><small>${esc(a.detail)} · Havuz: ${pool}/${Number(c.level||1)*5}</small><span class="turn-action-badges">${classActionCostBadge(a.id,resource)}</span></button>`;
+      }
       if(a.id==='second_wind')return `<button type="button" class="tool-chip" data-class-feature="second_wind" data-turn-resource="bonus" data-turn-label="${esc(a.label)}" ${disabled?'disabled':''}><strong>${esc(a.label)}</strong><small>${esc(a.detail)}</small><span class="turn-action-badges">${classActionCostBadge(a.id,resource)}</span></button>`;
       return `<button type="button" class="tool-chip" data-quick-action="${esc(a.prompt)}" data-turn-resource="${resource}" data-turn-label="${esc(a.label)}" ${disabled?'disabled':''}><strong>${esc(a.label)}</strong><small>${esc(a.detail)}</small><span class="turn-action-badges">${classActionCostBadge(a.id,resource)}</span></button>`;
     }).join('');
@@ -8371,6 +8520,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     app.querySelector('[data-undo-action]')?.addEventListener('click',undoActionDraft);
     app.querySelectorAll('[data-quick-action],[data-turn-queue]').forEach(btn=>btn.addEventListener('click',()=>queueTurnComposerUse(btn)));
     app.querySelectorAll('[data-class-feature="second_wind"]').forEach(btn=>btn.addEventListener('click',()=>rollSecondWindRequest()));
+    app.querySelectorAll('[data-class-feature="lay_on_hands"]').forEach(btn=>btn.addEventListener('click',()=>rollLayOnHandsRequest(btn)));
     app.querySelectorAll('[data-weapon-mode-attack]').forEach(btn=>btn.addEventListener('click',()=>queueWeaponModeAttack(btn)));
     app.querySelectorAll('[data-combat-weapon-swap]').forEach(btn=>btn.addEventListener('click',()=>swapCombatWeapon(btn)));
     app.querySelectorAll('[data-offhand-attack]').forEach(btn=>btn.addEventListener('click',()=>queueOffhandWeaponAttack(btn)));
