@@ -76,7 +76,8 @@ function hasCatalogSubclass(key: string, selection: unknown): boolean {
 function stripCustomSubclass(character: Obj, key: string): string | null {
   const selection = subclassSelection(character, key);
   if (!selection) return null;
-  const scoped = isObj(character.classChoices?.[key]) ? character.classChoices[key] as Obj : {};
+  const classChoices = isObj(character.classChoices) ? character.classChoices : {};
+  const scoped = isObj(classChoices[key]) ? classChoices[key] as Obj : {};
   const custom = norm(selection) === "custom" || norm(character.subclass) === "custom" ||
     norm((isObj(character.subclasses) ? character.subclasses[key] : null)) === "custom" ||
     norm(scoped.subclass) === "custom";
