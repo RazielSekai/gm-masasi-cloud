@@ -173,6 +173,22 @@ test('a save receipt for a different ability cannot satisfy the spell save', () 
   assert.equal(result.code, 'SAVE_RECEIPT_INVALID');
 });
 
+test('target authority verifier receives the exact snapshots used by the resolver', () => {
+  const effect = { effect_id: 'cold', kind: 'damage', damage: { dice: '1d8', type: 'cold' } };
+  const snapshots = { 'npc-1': { actorId: 'npc-1', armorClass: 13 } };
+  let verifiedSnapshots = null;
+  const input = base(effect, {
+    target_snapshots: snapshots,
+    roll_receipts: [receipt('cold', 'npc-1', 'damage')],
+    verifyTargetValidation: (validation, currentOperation, currentPlan, verified) => {
+      verifiedSnapshots = verified;
+      return true;
+    },
+  });
+  assert.equal(Resolver.resolve(input).status, 'resolved');
+  assert.equal(verifiedSnapshots, snapshots);
+});
+
 test('missing or invalid authority verifiers fail closed', () => {
   const effect = { effect_id: 'cold', kind: 'damage', damage: { dice: '1d8', type: 'cold' } };
   assert.equal(Resolver.resolve(base(effect, { verifyOperationContext: undefined })).code, 'OPERATION_CONTEXT_VERIFIER_REQUIRED');
