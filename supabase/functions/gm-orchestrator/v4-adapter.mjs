@@ -576,6 +576,9 @@ function normalizeNe(raw, turnNo, activeHooks, activeSceneNpcIds = []) {
       new Set(activeSceneNpcIds).size !== activeSceneNpcIds.length) {
     fail("v4_scene_npc_ids_invalid");
   }
+  if (!Array.isArray(activeSceneNpcRecords) || activeSceneNpcRecords.length > 8) {
+    fail("v4_scene_npc_records_invalid");
+  }
   const sceneNpcIds = [...activeSceneNpcIds];
   const fallback = {
     active_scene_npc_ids: sceneNpcIds,
@@ -1302,6 +1305,7 @@ export async function applyGmUpdateV4(args, options) {
     requestId: suppliedRequestId = null,
     activeHooks = [],
     activeSceneNpcIds = [],
+    activeSceneNpcRecords = [],
     inventoryBatch: suppliedInventoryBatch = null,
     pendingRollOutcomes: suppliedPendingRollOutcomes = [],
     createNpcPersonalityProfile = null,
@@ -1460,6 +1464,43 @@ export async function applyGmUpdateV4(args, options) {
     const oldestRoll = after.decisions.findIndex((item) => item?.kind === "s02_roll_resolution");
     if (oldestRoll < 0) fail("v4_roll_resolution_memory_capacity");
     after.decisions.splice(oldestRoll, 1);
+  }
+
+  // NPCs selected from the GM-only Atlas/context RPC may not yet have a gm_memory row.
+  // Materialize only their safe identity/public descriptors; private agenda and knowledge
+  // remain in narrative_npc_memory and are never copied into player-facing memory.
+  const activeNpcIdSet = new Set(activeSceneNpcIds);
+  for (const source of activeSceneNpcRecords) {
+    if (!isObject(source)) continue;
+    const id = String(source.npc_id || source.id || source.key || "").trim();
+    if (!activeNpcIdSet.has(id) || !NPC_ID_RE.test(id)) continue;
+    if (after.npcs.some((npc) => String(npc.id || npc.key || npc.npc_id || "") === id)) continue;
+    const sourceProfile = isObject(source.profile) ? source.profile : {};
+    const memoryProfile = isObject(sourceProfile.memory_profile) ? sourceProfile.memory_profile : {};
+    const current = isObject(source.current_state) ? source.current_state : {};
+    const facts = Array.isArray(current.facts) ? current.facts.filter((x) => typeof x === "string").slice(0, 12) : [];
+    const quotes = Array.isArray(sourceProfile.quotes) ? sourceProfile.quotes.filter((x) => typeof x === "string").slice(0, 4) : [];
+    const candidate = {
+      id,
+      name: typeof source.name === "string" ? source.name.slice(0, 100) : id,
+      ...(typeof memoryProfile.role === "string" ? { role: memoryProfile.role.slice(0, 240) } :
+        typeof memoryProfile.occupation === "string" ? { role: memoryProfile.occupation.slice(0, 240) } :
+        typeof sourceProfile.summary === "string" ? { role: sourceProfile.summary.slice(0, 240) } : {}),
+      ...(typeof memoryProfile.race === "string" ? { race: memoryProfile.race.slice(0, 240) } : {}),
+      ...(typeof memoryProfile.age === "string" || Number.isInteger(memoryProfile.age) ? { age: memoryProfile.age } : {}),
+      ...(typeof memoryProfile.gender === "string" ? { gender: memoryProfile.gender.slice(0, 240) } : {}),
+      ...(typeof memoryProfile.appearance === "string" ? { appearance: memoryProfile.appearance.slice(0, 500) } :
+        typeof sourceProfile.details === "string" ? { appearance: sourceProfile.details.slice(0, 500) } : {}),
+      ...(typeof memoryProfile.personality === "string" ? { personality: memoryProfile.personality.slice(0, 500) } : {}),
+      ...(typeof memoryProfile.disposition === "string" ? { disposition: memoryProfile.disposition.slice(0, 240) } : {}),
+      ...(typeof current.status === "string" ? { status: current.status.slice(0, 240) } : {}),
+      ...(typeof current.location === "string" ? { location: current.location.slice(0, 240) } : {}),
+      facts,
+      quotes,
+      in_scene: true,
+      updated_turn: turnNo,
+    };
+    after.npcs.push(validateNpc(candidate));
   }
 
   if (typeof createNpcPersonalityProfile === "function" && (submittedNpcIds.size > 0 || activeSceneNpcIds.length > 0)) {
