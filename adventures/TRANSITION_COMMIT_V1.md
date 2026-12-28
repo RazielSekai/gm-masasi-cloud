@@ -4,7 +4,7 @@
 
 The \`adventure-transition-commit.v1.ts\` module prepares a compare-and-swap (CAS) command for one declared transition. It reruns package validation and evidence resolution using trusted, room-scoped source projections.
 
-The PostgreSQL storage adapter now exists as branch-only source in \`supabase/migrations/20261228170100_adventure_transition_commit_v1.sql\`. It is **not applied to any live database**. The adapter adds private cursor and receipt tables plus service-role-only RPCs. The dependency-injected shared server adapter now exists at `supabase/functions/_shared/adventure-transition-adapter.v1.ts`. It coordinates the planner and the RPC contract, but its concrete Supabase REST dependencies, trusted package loader and authenticated Orchestrator invocation are not wired yet.
+The PostgreSQL storage adapter now exists as branch-only source in \`supabase/migrations/20261228170100_adventure_transition_commit_v1.sql\`. It is **not applied to any live database**. The adapter adds private cursor and receipt tables plus service-role-only RPCs. The dependency-injected shared server adapter now exists at `supabase/functions/_shared/adventure-transition-adapter.v1.ts`, alongside the concrete server-only PostgREST provider at `supabase/functions/_shared/adventure-transition-supabase.v1.ts`. Neither is yet invoked by an authenticated Edge Function/Orchestrator, and the trusted package loader is not implemented.
 
 No merge to main, deployment, or live database write has been performed.
 
@@ -119,6 +119,8 @@ The stored plan is compared as JSONB on retry, so all plan fields must match, no
 - Checks a durable receipt before reading the latest evidence snapshot. Exact retries return `idempotent_replay` without calling the write RPC or requiring old room state to remain current.
 - Re-runs the pure planner before any write. It sends only a `prepared` plan to the commit dependency; all rejected, ambiguous, stale or unavailable states fail closed.
 
+The PostgREST dependency provider is `supabase/functions/_shared/adventure-transition-supabase.v1.ts`. It sends only fixed RPC names and argument shapes to the project REST endpoint, keeps the service-role key in server memory, enforces timeout and response-size limits, and maps errors to sanitized codes. Its fetch implementation and package loader are injected for tests; it has not been given any live project credentials.
+
 This is a shared server-side adapter module, not yet an active Edge Function or a live Orchestrator integration. The dependencies are deliberately injected so the production caller and its authority can be tested separately.
 
 ## Disposable PostgreSQL acceptance
@@ -134,8 +136,8 @@ This is an isolated integration fixture, not a separate product runtime. It vali
 
 ## Remaining integration work
 
-- Implement concrete Supabase REST dependencies for `adventure-transition-adapter.v1.ts` and an immutable trusted package loader. The current adapter is dependency-injected: it requires `authenticatedRoomId` and `authenticatedOperationId` from a caller that has already completed the existing GM room authorization and signed runtime-attestation verification; the adapter itself is not an HTTP endpoint and does not authenticate requests.
-- Wire the adapter from the GM Orchestrator only after existing room authorization and signed runtime-operation checks. The model proposal remains untrusted input; room ID, operation ID, cursor/package identity, evidence turn and source projections remain server-sourced.
+- Add an immutable trusted package loader and connect it to the server adapter. Existing cursors select package ID/version; the model cannot choose or replace that identity.
+- Invoke `createAdventureTransitionSupabaseDependenciesV1` and `runAdventureTransitionAdapterV1` from the GM Orchestrator only after existing room authorization and signed runtime-operation verification. The dependency provider must receive the service-role key only from server environment; the key must never enter model/browser input or responses.
 - Add a full frozen V4/S-02/Memory Shadow fixture acceptance that installs actual production migrations before the adventure migration. The focused PostgreSQL fixture validates source projection shapes and the V4 receipt contract but is still a minimal disposable schema.
 - Only after review and explicit authorization should a later stage consider live migration, orchestrator wiring, or merge.
 
