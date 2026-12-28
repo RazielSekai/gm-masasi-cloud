@@ -23,6 +23,6 @@ assert.match(html, /cure_wounds_touch_healing/,
   'Cure Wounds must use the canonical verified 2014 effect id.');
 assert.match(html, /healing_word_heal/,
   'Healing Word must use the canonical verified 2014 effect id.');
-assert.match(html, /result\\.roll_message/,
+assert.ok(html.includes('result.roll_message'),
   'Player UI must show the server-generated roll message containing the S-02 receipt id.');
 console.log('V5 healing spell UI syntax and S-02 receipt integration verified (' + compiled + ' inline scripts).');
