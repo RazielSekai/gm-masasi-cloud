@@ -88,14 +88,14 @@ BEGIN
     LOOP
       v_npc_id := v_item->>'npc_id';
       v_agenda := btrim(v_item->>'private_agenda');
-      INSERT INTO public.narrative_npc_memory(
+      INSERT INTO public.narrative_npc_memory AS existing_agenda(
         room_id,npc_id,private_agenda,known_fact_refs,unaware_fact_refs
       )
       VALUES(v_room_id,v_npc_id,v_agenda,'[]'::jsonb,'[]'::jsonb)
       ON CONFLICT(room_id,npc_id) DO UPDATE
         SET private_agenda=EXCLUDED.private_agenda,
             updated_at=now()
-        WHERE coalesce(btrim(public.narrative_npc_memory.private_agenda),'')='';
+        WHERE coalesce(btrim(existing_agenda.private_agenda),'')='';
       GET DIAGNOSTICS v_rows = ROW_COUNT;
       v_seeded := v_seeded + v_rows;
     END LOOP;
