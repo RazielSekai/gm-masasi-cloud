@@ -557,7 +557,9 @@ export function createHandler(deps: HandlerDeps = {}) {
 
     const effectiveRequest = {
       ...parsed,
-      npc_ids: deriveSceneNpcIds((memoryData as any).gm_memory, parsed.npc_ids),
+      // The request message is authenticated (and Runtime- attested on player turns).
+      // Resolve a mentioned NPC only against this room's authoritative GM-memory records.
+      npc_ids: deriveSceneNpcIds((memoryData as any).gm_memory, parsed.npc_ids, parsed.query, true),
     };
     const automaticPlan = buildAutomaticToolPlan(effectiveRequest);
     const plan = automaticPlan;

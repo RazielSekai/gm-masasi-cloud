@@ -165,21 +165,60 @@ export function validateToolArguments(name: string, args: Record<string, unknown
   fail("Tool is not registered.");
 }
 
-export function deriveSceneNpcIds(memory: unknown, explicitIds: string[] = []): string[] {
-  if (explicitIds.length) return [...explicitIds];
-  if (!isPlainObject(memory) || !Array.isArray(memory.npcs)) return [];
-  const ids: string[] = [];
+export function deriveSceneNpcIds(
+  memory: unknown,
+  explicitIds: string[] = [],
+  query = "",
+  allowDirectAddressResolution = false,
+): string[] {
+  if (!isPlainObject(memory) || !Array.isArray(memory.npcs)) return [...explicitIds];
+
+  // Explicit ids keep their existing priority. Only requests that opt into
+  // server-side name resolution may add further ids from this room's GM memory.
+  const ids = [...explicitIds];
+  if (!explicitIds.length) {
+    for (const npc of memory.npcs) {
+      if (!isPlainObject(npc)) continue;
+      const idCandidates = [npc.key, npc.id, npc.npc_id].filter(
+        (value): value is string => typeof value === "string" && NPC_ID_RE.test(value),
+      );
+      const id = idCandidates[0];
+      const explicitlyPresent = npc.in_scene === true || npc.is_present === true || npc.present === true ||
+        String(npc.scene_presence ?? "").toLowerCase() === "present";
+      if (id && explicitlyPresent && !ids.includes(id)) ids.push(id);
+      if (ids.length >= 8) break;
+    }
+  }
+
+  if (!allowDirectAddressResolution || !query.trim() || ids.length >= 8) return ids.slice(0, 8);
+
+  // Resolve only an NPC name already present in this room's authoritative
+  // memory, and only when the signed/authenticated player message addresses it.
+  // The caller never gets to supply an extra arbitrary NPC id through this path.
+  const queryTokens = normalizeSearchText(query).split(/\\s+/u).filter(Boolean);
+  const firstAddressToken = queryTokens[0] === "hey" ? queryTokens[1] : queryTokens[0];
+  const directSpeechIntent = query.includes("?") || query.includes("？") ||
+    queryTokens.some((token) => new Set([
+      "konus", "anlat", "soyle", "cevap", "yanit", "dinle", "acikla",
+      "benimle", "bana", "sana", "seninle",
+    ]).has(token));
+
   for (const npc of memory.npcs) {
     if (!isPlainObject(npc)) continue;
     const idCandidates = [npc.key, npc.id, npc.npc_id].filter(
       (value): value is string => typeof value === "string" && NPC_ID_RE.test(value),
     );
     const id = idCandidates[0];
-    const explicitlyPresent = npc.in_scene === true || npc.is_present === true || npc.present === true ||
-      String(npc.scene_presence ?? "").toLowerCase() === "present";
-    if (id && explicitlyPresent && !ids.includes(id)) ids.push(id);
+    if (!id || ids.includes(id)) continue;
+    const name = typeof npc.name === "string" ? normalizeSearchText(npc.name) : "";
+    const nameTokens = name.split(/\\s+/u).filter((token) => token.length >= 3);
+    if (!nameTokens.length || !nameTokens.some((token) => queryTokens.includes(token))) continue;
+    const addressedByName = directSpeechIntent || nameTokens.includes(firstAddressToken);
+    if (!addressedByName) continue;
+    ids.push(id);
     if (ids.length >= 8) break;
   }
+
   return ids;
 }
 

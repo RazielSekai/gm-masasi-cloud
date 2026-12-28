@@ -106,7 +106,7 @@ function baseBody(overrides = {}) {
   };
 }
 
-test('NPC auto-selection only trusts explicit scene-presence flags', () => {
+test('NPC auto-selection trusts scene flags and resolves direct addresses from room memory only', () => {
   const memory = { npcs: [
     { id: 'npc:watcher', name: 'Watcher', in_scene: true },
     { id: 'npc:mentioned-only', name: 'Mentioned', location: 'Old mill' },
@@ -114,6 +114,20 @@ test('NPC auto-selection only trusts explicit scene-presence flags', () => {
   ] };
   assert.deepEqual(deriveSceneNpcIds(memory), ['npc:watcher', 'npc:guest']);
   assert.deepEqual(deriveSceneNpcIds(memory, ['npc:mentioned-only']), ['npc:mentioned-only']);
+  assert.deepEqual(
+    deriveSceneNpcIds(memory, [], 'Mentioned konuş benimle', true),
+    ['npc:watcher', 'npc:guest', 'npc:mentioned-only'],
+  );
+  assert.deepEqual(
+    deriveSceneNpcIds(memory, [], 'Bir zamanlar Mentioned ile karşılaşmıştım.', true),
+    ['npc:watcher', 'npc:guest'],
+    'an incidental mention must not load private NPC context',
+  );
+  assert.deepEqual(
+    deriveSceneNpcIds(memory, [], 'Mentioned konuş benimle'),
+    ['npc:watcher', 'npc:guest'],
+    'without the explicit server-side resolution opt-in, the original scoped behavior remains',
+  );
 });
 
 test('request validation rejects unknown root fields and invalid NPC ids', () => {
@@ -327,6 +341,52 @@ test('handler derives explicitly present NPC ids from active GM memory before ro
   assert.deepEqual(data.request_scope.npc_ids_used, ['npc:watcher']);
   assert.equal(data.bundle.narrative_context.npc_context[0].npc_id, 'npc:watcher');
   assert.ok(!data.manifest.warnings.some((warning) => warning.includes('migration_not_applied')));
+});
+
+test('first direct address loads a not-yet-present NPC personality from the same room memory', async () => {
+  const memory = {
+    ...ROOM_MEMORY,
+    gm_memory: {
+      ...ROOM_MEMORY.gm_memory,
+      npcs: [
+        ...ROOM_MEMORY.gm_memory.npcs,
+        { id: 'npc:smuggler', name: 'Smuggler', status: 'unknown', location: 'Old mill' },
+      ],
+    },
+  };
+  const { fetchImpl, calls } = makeFetch({
+    rpcOverrides: {
+      dnd_get_gm_memory_v1: async () =>
+        new Response(JSON.stringify(memory), { status: 200, headers: { 'Content-Type': 'application/json' } }),
+      dnd_get_narrative_context_read_v1: async ({ body }) =>
+        new Response(JSON.stringify({
+          room_turn_no: 7,
+          session: { q_streak: 0, tension: 3, active_hooks: [], resolved_hooks: [] },
+          npc_context: body.p_npc_ids.includes('npc:smuggler') ? [{
+            npc_id: 'npc:smuggler',
+            name: 'Smuggler',
+            profile: {
+              summary: 'Kârını herkesten önce düşünen, temkinli bir kaçakçı.',
+              memory_profile: { personality_profile_v1: { temperament: ['hesapçı'] } },
+            },
+            private_agenda: 'Yükü denetimden önce gizlice elden çıkarmak.',
+            known_fact_refs: [],
+            unaware_fact_refs: [],
+            relationships: [],
+          }] : [],
+          context_limits: { side_effects: false },
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } }),
+    },
+  });
+  const handler = createHandler({ env: (name) => createTestEnv()[name], fetch: fetchImpl });
+  const response = await handler(request(baseBody({ query: 'Smuggler konuş benimle' })));
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  const npcCall = calls.find((x) => x.url.endsWith('/rpc/dnd_get_narrative_context_read_v1'));
+  assert.deepEqual(npcCall.body.p_npc_ids, ['npc:watcher', 'npc:smuggler']);
+  assert.ok(data.request_scope.npc_ids_used.includes('npc:smuggler'));
+  assert.equal(data.bundle.narrative_context.npc_context[0].npc_id, 'npc:smuggler');
+  assert.match(data.bundle.narrative_context.npc_context[0].private_agenda, /Yükü denetimden önce/);
 });
 
 test('missing, invalid and anonymous sessions are rejected', async () => {
