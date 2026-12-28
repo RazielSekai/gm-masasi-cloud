@@ -1955,6 +1955,7 @@ if(typeof module==='object'&&module.exports)module.exports=api;else g.GMSceneEng
   let requestedRollInFlightKey='';
   let initiativeRollInFlightKey='';
   let weaponAttackRollInFlightKey='';
+  let secondWindRollInFlight=false;
   let flexibleCastingBusy = false;
   let lastRenderedSnapshotFingerprint = '';
   // Keep the expensive adventure DOM alive while the host visits the GM transfer tab.
@@ -2528,6 +2529,122 @@ if(typeof module==='object'&&module.exports)module.exports=api;else g.GMSceneEng
     };
     all[request.key]=current;saveJson(weaponAttackStorageKey(),all);
     return current.combatApplyResult;
+  }
+
+function secondWindStorageKey(){return storyRollRequestStorageKey()+':second-wind-v1';}
+  async function applySecondWindReceipt(stored){
+    const feature=stored?.result;
+    if(!stored?.receipt_id||feature?.roll_kind!=='class_feature'||feature?.feature_key!=='second_wind')
+      throw new Error('Uygulanacak geçerli İkinci Rüzgâr makbuzu bulunamadı.');
+    const previous=stored.combatApplyResult;
+    if(previous?.status==='committed'||previous?.status==='duplicate')return previous;
+    if(previous?.status==='conflict'||previous?.status==='rejected')
+      throw new Error('İkinci Rüzgâr uygulanmadı: '+String(previous.error_code||previous.status));
+    await s02Ready();
+    if(!config?.url||!config?.key)throw new Error('V5 Runtime için Supabase bağlantı ayarı bulunamadı.');
+    const auth=await supabase.auth.getSession();
+    if(auth.error||!auth.data?.session?.access_token)
+      throw new Error(auth.error?.message||'Oyuncu oturumu doğrulanamadı.');
+    const all=readJson(secondWindStorageKey(),{});
+    const current=all.current||stored;
+    if(!current.combatApplyCommand){
+      current.combatApplyCommand={
+        request_id:makeProtocolUuid(),
+        operation_id:makeProtocolUuid(),
+        idempotency_key:'second-wind:'+String(current.receipt_id),
+      };
+      all.current=current;saveJson(secondWindStorageKey(),all);
+    }
+    const command=current.combatApplyCommand;
+    const response=await fetch(config.url.replace(/\/$/,'')+'/functions/v1/gm-v5-runtime',{
+      method:'POST',
+      headers:{
+        apikey:config.key,
+        Authorization:'Bearer '+auth.data.session.access_token,
+        'Content-Type':'application/json',
+        Accept:'application/json',
+      },
+      cache:'no-store',
+      body:JSON.stringify({
+        protocol:'GM_GAME_COMMAND_V1',
+        action:'apply_class_feature_receipt',
+        request_id:command.request_id,
+        operation_id:command.operation_id,
+        idempotency_key:command.idempotency_key,
+        command_type:'combat.class_feature.receipt.apply',
+        expected_revisions:{combat:Number(feature.encounter_revision)},
+        room_auth:{room_code:String(session.code).toUpperCase()},
+        payload:{
+          encounter_id:feature.encounter_id,
+          expected_revision:Number(feature.encounter_revision),
+          receipt_id:current.receipt_id,
+        },
+      }),
+    });
+    const body=await response.json().catch(()=>null);
+    if(!response.ok||!body||body.protocol!=='GM_GAME_RESULT_V1'||
+       !['committed','duplicate'].includes(String(body.status))){
+      const code=body?.error_code||body?.owner_result?.error_code||'V5_SECOND_WIND_NOT_APPLIED';
+      if(body&&body.protocol==='GM_GAME_RESULT_V1'&&
+         ['conflict','rejected'].includes(String(body.status))){
+        current.combatApplyResult={status:body.status,error_code:String(code)};
+        all.current=current;saveJson(secondWindStorageKey(),all);
+      }
+      throw new Error(String(code));
+    }
+    current.combatApplyResult={
+      status:body.status,
+      feature_outcome:body.feature_outcome||'healing',
+      healing_amount:Number(body.healing_amount)||0,
+      healed_amount:Number(body.healed_amount)||0,
+      resulting_revision:body.resulting_revision??null,
+      owner_result:body.owner_result??null,
+    };
+    all.current=current;saveJson(secondWindStorageKey(),all);
+    return current.combatApplyResult;
+  }
+  async function rollSecondWindRequest(){
+    if(secondWindRollInFlight)return;
+    secondWindRollInFlight=true;
+    document.querySelectorAll('[data-class-feature="second_wind"]').forEach(button=>button.disabled=true);
+    try{
+      const store=readJson(secondWindStorageKey(),{});
+      let stored=store.current||null;
+      if(!stored||['committed','duplicate','conflict','rejected'].includes(String(stored.combatApplyResult?.status||''))){
+        const previousReceiptId=stored?.receipt_id||null;
+        const roll=await s02Call('s02_roll_gm_second_wind_v1',{
+          p_code:session.code,p_invite:session.inviteKey
+        });
+        if(!roll?.receipt_id||roll?.result?.roll_kind!=='class_feature'||roll?.result?.feature_key!=='second_wind')
+          throw new Error('S-02 İkinci Rüzgâr makbuzu doğrulanamadı.');
+        const sameReceipt=previousReceiptId===String(roll.receipt_id);
+        stored={...roll,combatApplyCommand:sameReceipt?(stored?.combatApplyCommand||null):null};
+        if(roll.status==='duplicate'&&roll.apply_result?.status==='committed'){
+          stored.combatApplyResult={
+            status:'duplicate',
+            feature_outcome:'healing',
+            healing_amount:Number(roll.result?.healing_amount)||0,
+            healed_amount:Number(roll.apply_result?.receipt?.effects?.[0]?.healed)||0,
+            resulting_revision:roll.apply_result.resulting_revision??null,
+          };
+        }
+        store.current=stored;saveJson(secondWindStorageKey(),store);
+        s02Show(roll.result);
+      }
+      if(!['committed','duplicate'].includes(String(stored.combatApplyResult?.status||''))){
+        const applied=await applySecondWindReceipt(stored);
+        toast('İkinci Rüzgâr kullanıldı: '+applied.healed_amount+' Can yenilendi. Bonus eylem ve kullanım sunucuda tüketildi.');
+      }else{
+        toast('İkinci Rüzgâr bu işlem için zaten uygulanmış.');
+      }
+      await loadSnapshot(true);
+    }catch(error){
+      toast(error?.message||'İkinci Rüzgâr kullanılamadı. Aynı makbuz güvenle yeniden denenebilir.');
+      try{await loadSnapshot(true);}catch(_){}
+    }finally{
+      secondWindRollInFlight=false;
+      document.querySelectorAll('[data-class-feature="second_wind"]').forEach(button=>button.disabled=false);
+    }
   }
 
   async function rollWeaponAttackRequest(request){
@@ -5115,6 +5232,7 @@ if(typeof module==='object'&&module.exports)module.exports=api;else g.GMSceneEng
       if(['cunning_action','patient_defense','step_wind','flurry','sneak_attack'].includes(a.id))return '';
 
       const resource=classActionTurnResource(a.id);const battle=currentRoomCombatState(room);const economy=turnEconomyForPlayer(c,battle,playerId,room?.turn_no);const disabled=(resource==='action'&&!economy.actionAvailable)||(resource==='bonus'&&!economy.bonusActionAvailable)||((resource==='action'||resource==='bonus')&&!economy.activeTurn);
+      if(a.id==='second_wind')return `<button type="button" class="tool-chip" data-class-feature="second_wind" data-turn-resource="bonus" data-turn-label="${esc(a.label)}" ${disabled?'disabled':''}><strong>${esc(a.label)}</strong><small>${esc(a.detail)}</small><span class="turn-action-badges">${classActionCostBadge(a.id,resource)}</span></button>`;
       return `<button type="button" class="tool-chip" data-quick-action="${esc(a.prompt)}" data-turn-resource="${resource}" data-turn-label="${esc(a.label)}" ${disabled?'disabled':''}><strong>${esc(a.label)}</strong><small>${esc(a.detail)}</small><span class="turn-action-badges">${classActionCostBadge(a.id,resource)}</span></button>`;
     }).join('');
     const warlockLines=c.class==='Warlock'?warlockMechanicalLines(c):[];const sorcererLines=c.class==='Sorcerer'?sorcererMetamagicLines(c):[];
@@ -8252,6 +8370,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     app.querySelectorAll('[data-roll-initiative]').forEach(btn=>btn.addEventListener('click',()=>rollInitiativeRequest(btn.dataset.rollInitiative)));
     app.querySelector('[data-undo-action]')?.addEventListener('click',undoActionDraft);
     app.querySelectorAll('[data-quick-action],[data-turn-queue]').forEach(btn=>btn.addEventListener('click',()=>queueTurnComposerUse(btn)));
+    app.querySelectorAll('[data-class-feature="second_wind"]').forEach(btn=>btn.addEventListener('click',()=>rollSecondWindRequest()));
     app.querySelectorAll('[data-weapon-mode-attack]').forEach(btn=>btn.addEventListener('click',()=>queueWeaponModeAttack(btn)));
     app.querySelectorAll('[data-combat-weapon-swap]').forEach(btn=>btn.addEventListener('click',()=>swapCombatWeapon(btn)));
     app.querySelectorAll('[data-offhand-attack]').forEach(btn=>btn.addEventListener('click',()=>queueOffhandWeaponAttack(btn)));
@@ -10095,7 +10214,22 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     }
     return {active:null,events,completed:lastCompleted};
   }
-  async function submitPartyRestEvent(event){await rpc('dnd_submit_chat',{p_room_code:session.code,p_invite_key:session.inviteKey,p_member_id:session.memberId,p_content:partyRestProtocolContent(event)});await loadSnapshot(true);}
+  async function submitPartyRestEvent(event){
+    await rpc('dnd_submit_chat',{p_room_code:session.code,p_invite_key:session.inviteKey,p_member_id:session.memberId,p_content:partyRestProtocolContent(event)});
+    if(event?.action==='applied'){
+      try{
+        const reset=await s02Call('s02_apply_class_feature_rest_v1',{
+          p_code:session.code,p_invite:session.inviteKey,p_request_id:String(event.requestId||'')
+        });
+        if(reset?.status==='committed')toast('Sınıf kaynakların dinlenmeyle yenilendi.');
+        else if(!['duplicate','committed','ignored'].includes(String(reset?.status||'')))
+          toast('Dinlenme kaydedildi ancak sınıf kaynağı yenilenemedi: '+String(reset?.error_code||reset?.status||'bilinmeyen yanıt'));
+      }catch(error){
+        toast('Dinlenme kaydedildi ancak sınıf kaynağı yenilenemedi: '+String(error?.message||error));
+      }
+    }
+    await loadSnapshot(true);
+  }
   async function requestPartyRest(kind){
     if(!['short','long'].includes(kind))return;if(getPartyRestState().active){toast('Önce mevcut dinlenme isteği sonuçlanmalı veya iptal edilmeli.');return;}
     const players=(snapshot?.players||[]).filter(p=>p.role==='player');if(!players.some(p=>String(p.id)===String(session.memberId))){toast('Dinlenme isteği yalnızca macera oyuncuları tarafından başlatılabilir.');return;}
