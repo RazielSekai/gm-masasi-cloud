@@ -588,7 +588,15 @@ BEGIN$new$);
      OR v_request->>'request_kind'<>'spell_attack'$old$,
   $new$  IF v_request IS NULL
      OR v_request->>'request_kind'<>(CASE WHEN v_roll->>'roll_kind'='spell_healing' THEN 'spell_healing' ELSE 'spell_attack' END)$new$);
- v_def:=replace(v_def,$old$'S02_SPELL_ATTACK_RECEIPT_REQUIRED'$old$,$new$'S02_SPELL_RECEIPT_REQUIRED'$new$);
+ v_def:=replace(v_def,
+  $old$        'error_code','S02_SPELL_ATTACK_RECEIPT_REQUIRED');$old$,
+  $new$        'error_code',CASE
+          WHEN EXISTS (
+            SELECT 1 FROM jsonb_array_elements(v_spell.effect_recipes) recipe(value)
+             WHERE value->>'kind'='healing' AND value->'trigger'->>'event_type'='spell_cast'
+          ) THEN 'S02_SPELL_HEALING_RECEIPT_REQUIRED'
+          ELSE 'S02_SPELL_ATTACK_RECEIPT_REQUIRED'
+        END);$new$);
  v_start:=position('  SELECT value INTO v_attack_recipe' in v_def);
  v_stop:=position('  v_result:=public.gm_v5_cast_spell_v1(' in v_def);
  IF v_start=0 OR v_stop=0 OR v_stop<=v_start THEN RAISE EXCEPTION 'HEALING_OWNER_BLOCK_MARKER_MISSING'; END IF;

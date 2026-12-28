@@ -140,7 +140,7 @@ BEGIN
     'sha256:'||repeat('1',64),
     'cure_wounds',2,true,'[]'::jsonb,'[]'::jsonb,NULL
   );
-  IF v_result->>'status'<>'rejected' OR v_result->>'error_code'<>'S02_SPELL_RECEIPT_REQUIRED' THEN
+  IF v_result->>'status'<>'rejected' OR v_result->>'error_code'<>'S02_SPELL_HEALING_RECEIPT_REQUIRED' THEN
     RAISE EXCEPTION 'V5_HEALING_SPELL_BYPASSED_S02_RECEIPT: %',v_result;
   END IF;
 
