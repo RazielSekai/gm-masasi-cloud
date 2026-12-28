@@ -104,10 +104,7 @@ test("adventure package must bind policy ids to source and target nodes", () => 
   });
   const cap = matrix();
   cap.policy_engine.status = "not_implemented";
-  p.blockers = [
-    "EVIDENCE_EVALUATOR_NOT_IMPLEMENTED:currency_ledger_receipt",
-    "TRANSITION_EVALUATOR_NOT_IMPLEMENTED",
-  ];
+  p.blockers = ["TRANSITION_EVALUATOR_NOT_IMPLEMENTED"];
   const pkg = {
     chapters: [{
       nodes: [
