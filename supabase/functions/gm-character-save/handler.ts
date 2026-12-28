@@ -57,7 +57,8 @@ function orderKeys(value: unknown): string[] {
   return Array.isArray(value) ? [...new Set(value.map(classKey).filter((x): x is string => Boolean(x)))] : [];
 }
 function subclassSelection(character: Obj, key: string): unknown {
-  const scoped = isObj(character.classChoices?.[key]) ? character.classChoices[key] as Obj : {};
+  const choices = isObj(character.classChoices) ? character.classChoices : {};
+  const scoped = isObj(choices[key]) ? choices[key] as Obj : {};
   const subclasses = isObj(character.subclasses) ? character.subclasses : {};
   return subclasses[key] ?? scoped.subclass ?? scoped.subclassName ?? scoped.subclassId ??
     character.subclass ?? character.subclassName ?? null;
