@@ -1360,9 +1360,13 @@ export function createHandler(deps: Dependencies = {}) {
         return result(String(ownerResult.status??"failure"),command.operation_id,{
           request_id:command.request_id,member_id:membership.member_id,
           owner_result:ownerResult,receipt_id:ownerResult.receipt_id??command.payload?.receipt_id,
+          feature_key:ownerResult.feature_key??command.payload?.feature_key??"second_wind",
           feature_outcome:ownerResult.feature_outcome??null,
           healing_amount:ownerResult.healing_amount??null,
           healed_amount:ownerResult.healed_amount??null,
+          points_spent:ownerResult.points_spent??null,
+          points_remaining:ownerResult.points_remaining??null,
+          target_actor_id:ownerResult.target_actor_id??null,
           resulting_revision:ownerResult.resulting_revision??null,
           combat_result:ownerResult.combat_result??null,
           scope:{room_id:scope.roomId,world_id:scope.worldId,campaign_id:scope.campaignId},
