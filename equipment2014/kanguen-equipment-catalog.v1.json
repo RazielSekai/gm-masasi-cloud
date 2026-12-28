@@ -9,10 +9,10 @@
     "git_blob_sha": "584120bf97003eccf2f4bf5a515a34873b3b87f0"
   },
   "counts": {
-    "items": 177,
+    "items": 178,
     "containers": 13,
     "groups": {
-      "gear": 100,
+      "gear": 101,
       "tool": 36,
       "trade_good": 13,
       "mount": 8,
@@ -540,7 +540,15 @@
       "weightLb": 1,
       "weightText": "1 lb.",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "",
+      "containerCapacity": {
+        "text": "yarım litre sıvı",
+        "volumeFt3": null,
+        "maxWeightLb": null,
+        "liquidGallons": null,
+        "liquidLiters": null,
+        "liquidMl": null
+      }
     },
     {
       "id": "phb:gear-cengel",
@@ -2278,6 +2286,26 @@
       "speedText": "2½ mph",
       "source": "PHB",
       "rulesSummary": "Su aracı hızı mil/saat cinsindendir; Kanguen 5eTürkçe Su Araçları tablosundan."
+    },
+    {
+      "id": "phb:gear-buyuk-sise",
+      "name": "Büyük Şişe",
+      "category": "gear",
+      "catalogGroup": "gear",
+      "subgroup": "Kaplar",
+      "valueText": "",
+      "weightLb": null,
+      "weightText": "",
+      "source": "PHB",
+      "rulesFull": "",
+      "containerCapacity": {
+        "text": "750 ml sıvı",
+        "volumeFt3": null,
+        "maxWeightLb": null,
+        "liquidGallons": null,
+        "liquidLiters": null,
+        "liquidMl": 750
+      }
     }
   ],
   "containers": [
