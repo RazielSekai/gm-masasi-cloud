@@ -62,7 +62,7 @@ REVOKE ALL ON TABLE gm_combat.pending_concentration_saves FROM PUBLIC,anon,authe
 -- current character JSON. The S-02 invalidation trigger bumps the revision, after
 -- which this trusted owner function restores the exact updated approved snapshot.
 CREATE OR REPLACE FUNCTION gm_combat.end_character_concentration_v1(
-  p_room_id uuid,p_member_id uuid,p_expected_spell_id text,p_reason text
+  p_room_id uuid,p_encounter_id uuid,p_member_id uuid,p_expected_spell_id text,p_reason text
 ) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path=pg_catalog,public,gm_combat,gm_s02
@@ -90,8 +90,8 @@ BEGIN
   SELECT * INTO v_binding FROM gm_s02.bindings
    WHERE room_id=p_room_id AND member_id=p_member_id FOR UPDATE;
   SELECT * INTO v_state FROM gm_combat.combatant_states
-   WHERE room_id=p_room_id AND actor_id=p_member_id::text
-   ORDER BY updated_at DESC LIMIT 1 FOR UPDATE;
+   WHERE room_id=p_room_id AND encounter_id=p_encounter_id AND actor_id=p_member_id::text
+   FOR UPDATE;
 
   v_skill_ranks:=coalesce(v_binding.approved_sheet->'s02SkillRanks',
     v_state.sheet_snapshot->'s02SkillRanks','{}'::jsonb);
@@ -101,6 +101,18 @@ BEGIN
     'updatedAt',clock_timestamp()::text
   );
   v_character:=jsonb_set(v_player.character,'{spellcasting}',v_spellcasting,true);
+
+  -- Close the relational session before updating the character marker; the
+  -- generic character-sync trigger must not overwrite "broken" with "ended".
+  UPDATE gm_combat.concentration_sessions
+     SET status=CASE WHEN p_reason='concentration_save_failed' THEN 'broken' ELSE 'ended' END,
+         ended_at=clock_timestamp(),end_reason=p_reason
+   WHERE room_id=p_room_id AND encounter_id=p_encounter_id
+     AND caster_member_id=p_member_id AND spell_id=p_expected_spell_id AND status='active';
+  UPDATE gm_combat.pending_concentration_saves
+     SET status='superseded',resolved_at=clock_timestamp()
+   WHERE room_id=p_room_id AND encounter_id=p_encounter_id
+     AND caster_member_id=p_member_id AND spell_id=p_expected_spell_id AND status='pending';
 
   PERFORM set_config('gm_combat.hp_write_authorized','on',true);
   UPDATE public.dnd_players SET character=v_character
@@ -125,20 +137,11 @@ BEGIN
      WHERE room_id=p_room_id AND actor_id=p_member_id::text;
   END IF;
 
-  UPDATE gm_combat.concentration_sessions
-     SET status=CASE WHEN p_reason='concentration_save_failed' THEN 'broken' ELSE 'ended' END,
-         ended_at=clock_timestamp(),end_reason=p_reason
-   WHERE room_id=p_room_id AND caster_member_id=p_member_id
-     AND spell_id=p_expected_spell_id AND status='active';
-  UPDATE gm_combat.pending_concentration_saves
-     SET status='superseded',resolved_at=clock_timestamp()
-   WHERE room_id=p_room_id AND caster_member_id=p_member_id
-     AND spell_id=p_expected_spell_id AND status='pending';
   RETURN true;
 END;
 $fn$;
-ALTER FUNCTION gm_combat.end_character_concentration_v1(uuid,uuid,text,text) OWNER TO postgres;
-REVOKE ALL ON FUNCTION gm_combat.end_character_concentration_v1(uuid,uuid,text,text)
+ALTER FUNCTION gm_combat.end_character_concentration_v1(uuid,uuid,uuid,text,text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION gm_combat.end_character_concentration_v1(uuid,uuid,uuid,text,text)
   FROM PUBLIC,anon,authenticated,service_role;
 
 -- Keep the relational session projection synchronized with manual/owner character
@@ -268,7 +271,7 @@ BEGIN
     );
   IF v_incapacitated THEN
     PERFORM gm_combat.end_character_concentration_v1(
-      NEW.room_id,v_caster,v_spell_id,
+      NEW.room_id,NEW.aggregate_id,v_caster,v_spell_id,
       CASE WHEN v_state.hit_points<=0 THEN 'caster_dropped_to_zero_hp' ELSE 'caster_incapacitated' END
     );
     RETURN NEW;
@@ -502,7 +505,7 @@ BEGIN
 
   IF NOT v_success THEN
     PERFORM gm_combat.end_character_concentration_v1(
-      v_room.id,v_member,v_pending.spell_id,'concentration_save_failed'
+      v_room.id,v_pending.encounter_id,v_member,v_pending.spell_id,'concentration_save_failed'
     );
   END IF;
   SELECT * INTO v_binding FROM gm_s02.bindings
