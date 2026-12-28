@@ -128,18 +128,39 @@ test("personal quest owner cannot be changed and foreign player IDs are rejected
   }, players, { roomCode: ROOM_CODE, turnNo: 12 }), /owner_not_in_room/);
 });
 
-test("shadow preview emits one explicit unverified event per memory operation", () => {
+test("shadow preview marks narrative-supported changes as GM-authored, never source-confirmed", () => {
   const { before, after } = applyMemoryPatch(memory, patch, players, { roomCode: ROOM_CODE, turnNo: 12 });
   const shadow = buildMemoryShadow(before, after, baseArgs.narrative, 12);
   assert.equal(shadow.memory_diff.version, 1);
   assert.equal(shadow.events.length, shadow.memory_diff.operations.length);
   assert.ok(shadow.events.length >= 1);
+  assert.ok(shadow.events.some((event) => event.basis === "gm_narrative" && event.proof_present === true));
   for (const event of shadow.events) {
-    assert.equal(event.basis, "unknown");
-    assert.equal(event.proof_present, false);
     assert.deepEqual(event.evidence_message_ids, []);
     assert.deepEqual(event.inventory_event_seqs, []);
+    if (event.basis === "gm_narrative") {
+      assert.equal(event.proof_present, true);
+      assert.ok(event.source_excerpt.length >= 8);
+      assert.ok(baseArgs.narrative.includes(event.source_excerpt));
+    } else {
+      assert.equal(event.basis, "unknown");
+      assert.equal(event.proof_present, false);
+    }
   }
+  assert.equal(shadow.findings.gm_authored_operation_count, shadow.events.filter((event) => event.basis === "gm_narrative").length);
+});
+
+test("a memory claim absent from the player-facing narrative remains unverified", () => {
+  const before = { ...memory, clues: [] };
+  const after = {
+    ...memory,
+    clues: [{ id: "clue-unseen-vault", info: "The northern vault contains the lost crown beneath the black altar." }],
+  };
+  const shadow = buildMemoryShadow(before, after, "The guard waits beside the market gate.", 12);
+  const event = shadow.events.find((row) => row.collection === "clues");
+  assert.equal(event.basis, "unknown");
+  assert.equal(event.proof_present, false);
+  assert.equal(event.source_excerpt, undefined);
 });
 
 test("V4 operation replay returns the committed narrative without repeating reads or writes", async () => {
