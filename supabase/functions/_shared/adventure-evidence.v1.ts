@@ -18,7 +18,6 @@ const SUBJECT_RE = /^(?:npc|clue|quest|decision|thread|node|actor):[a-z0-9]+(?:-
 const EVENT_TYPES = new Set([
   "action_attempted",
   "roll_resolved",
-  "attack_resolved",
   "clue_discovered",
   "npc_fact_learned",
   "quest_changed",
@@ -29,8 +28,7 @@ const EVENT_TYPES = new Set([
 ]);
 const REQUIRED_SOURCE: Record<string, string> = Object.freeze({
   action_attempted: "player_message",
-  roll_resolved: "s02_roll_receipt",
-  attack_resolved: "s02_weapon_attack_receipt",
+  roll_resolved: "s02_check_receipt",
   clue_discovered: "memory_shadow_event",
   npc_fact_learned: "memory_shadow_event",
   quest_changed: "memory_shadow_event",
@@ -143,11 +141,10 @@ function validateEvidenceRef(value: unknown, path: string, out: Issue[]): string
       if (operationId === null) return null;
       return "memory_shadow_event:" + value.run_id.toLowerCase() + ":" + operationId;
     }
-    case "s02_roll_receipt":
-    case "s02_weapon_attack_receipt": {
+    case "s02_check_receipt": {
       onlyKeys(value, ["source_kind", "receipt_id"], path, out);
       if (typeof value.receipt_id !== "string" || !UUID_RE.test(value.receipt_id)) {
-        add(out, "invalid_source_id", path + ".receipt_id", "S-02 receipt_id UUID olmalı.");
+        add(out, "invalid_source_id", path + ".receipt_id", "S-02 kontrol makbuzu receipt_id UUID olmalı.");
         return null;
       }
       return value.source_kind + ":" + value.receipt_id.toLowerCase();
