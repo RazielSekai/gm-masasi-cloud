@@ -3280,6 +3280,16 @@ test("directly addressed named scene entities receive NPC context even when camp
       narrative_context: { session: { q_streak: 0 }, npc_context: [] },
     },
   };
+  assert.deepEqual(
+    resolveDirectAddressedSceneNpcCandidates(
+      "Dahaka ne yapıyor?",
+      gateway.bundle,
+      { players: [{ id: userId, display_name: "Raziel" }] },
+      [{ npc_id: "npc:dahaka", name: "Dahaka", current_state: { in_scene: true } }],
+    ),
+    [],
+    "asking about Dahaka must not be treated as speaking to him",
+  );
   const direct = resolveDirectAddressedSceneNpcCandidates(
     "Dahaka konuş benimle",
     gateway.bundle,

@@ -1545,16 +1545,32 @@ export function resolveDirectAddressedSceneNpcCandidates(
   const messageTokens = [...userMessage.matchAll(/[\p{L}][\p{L}\p{M}-]*/gu)]
     .map((match) => match[0]);
   const messageTokenKeys = messageTokens.map(normalizeNpcNameMatch);
-  const directSpeechIntent = /[?？]|\b(?:konuş|konus|anlat|söyle|soyle|cevap|yanıt|yanit|dinle|açıkla|acikla|benimle|bana|sana|seninle)\b/iu.test(userMessage);
+  const directSpeechIntentTokens = new Set([
+    "konus", "anlat", "soyle", "cevap", "yanit", "dinle", "acikla",
+    "seslen", "cagir", "hitap", "yardim", "gel",
+  ]);
+  const hasVocativePunctuation = /^\s*(?:hey\s+)?[\p{L}][\p{L}\p{M}'’-]*\s*[,!:]/iu.test(userMessage);
   const matches: AnyRecord[] = [];
   const seen = new Set<string>();
 
   for (const [key, candidate] of names) {
     if (!messageTokenKeys.includes(key) || playerNameParts.has(key)) continue;
-    const isAddressedAtStart = messageTokenKeys[0] === key ||
+    const nameIndexes = messageTokenKeys
+      .map((token, index) => token === key ? index : -1)
+      .filter((index) => index >= 0);
+    const actionNearName = messageTokenKeys.some((token, index) =>
+      directSpeechIntentTokens.has(token) && nameIndexes.some((nameIndex) => Math.abs(index - nameIndex) <= 2));
+    const nameAtStart = messageTokenKeys[0] === key ||
       (messageTokenKeys[0] === "hey" && messageTokenKeys[1] === key);
+    const explicitCallAtStart = nameAtStart && (
+      hasVocativePunctuation ||
+      messageTokenKeys.length === 1 ||
+      (messageTokenKeys[0] === "hey" && messageTokenKeys.length === 2) ||
+      messageTokenKeys.slice(messageTokenKeys[0] === "hey" ? 2 : 1, messageTokenKeys[0] === "hey" ? 4 : 3)
+        .some((token) => directSpeechIntentTokens.has(token))
+    );
     if (!candidate.record && candidate.evidenceCount < 2) continue;
-    if (!directSpeechIntent && !isAddressedAtStart) continue;
+    if (!actionNearName && !explicitCallAtStart) continue;
 
     const record = candidate.record;
     const npcId = record

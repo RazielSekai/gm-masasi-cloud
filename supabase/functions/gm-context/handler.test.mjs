@@ -124,6 +124,16 @@ test('NPC auto-selection trusts scene flags and resolves direct addresses from r
     'an incidental mention must not load private NPC context',
   );
   assert.deepEqual(
+    deriveSceneNpcIds(memory, [], 'Mentioned ne yapıyor?', true),
+    ['npc:watcher', 'npc:guest'],
+    'a question about an NPC is not a direct address',
+  );
+  assert.deepEqual(
+    deriveSceneNpcIds(memory, [], 'Mentioned, konuş benimle', true),
+    ['npc:watcher', 'npc:guest', 'npc:mentioned-only'],
+    'a vocative or nearby speech command is a direct address',
+  );
+  assert.deepEqual(
     deriveSceneNpcIds(memory, [], 'Mentioned konuş benimle'),
     ['npc:watcher', 'npc:guest'],
     'without the explicit server-side resolution opt-in, the original scoped behavior remains',
