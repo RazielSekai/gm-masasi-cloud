@@ -20,7 +20,7 @@ function sources(){return {room_id:R,
  memory_shadow_runs:[{room_id:R,run_id:RUN,turn_no:8,status:"applied",events:[{operation_id:4,event_kind:"clue",collection:"clues",subject_key:"kervan-izi",change_type:"added",claim:"Kervan izi bulundu.",basis:"direct_message",proof_status:"source_confirmed",evidence_message_ids:[101],inventory_event_seqs:[],evidence_snapshot:{messages:[{id:101,turn_no:8,kind:"action",player_role:"player"}]}}]}],
  gm_update_receipts:[{room_id:R,request_id:REQ,found:true,replayable:true,mechanical_status:"replayed",narrative_status:"applied",turn:8,memory_revision:3}]
  };}
-function run(p=proposal(),s=sources(),room=R,turn=8){return resolveAdventureEvidence(p,pkg(),"node:han",room,turn,s);}
+function run(p=proposal(),s=sources(),room=R,turn=8,packageValue=pkg()){return resolveAdventureEvidence(p,packageValue,"node:han",room,turn,s);}
 
 test("oyuncu mesajı yalnızca girişim kanıtıdır",()=>{const r=run();assert.equal(r.ok,true);assert.equal(r.resolved_events[0].sources[0].proof_level,"attempt_only");assert.equal(r.resolved_events[0].truth_confirmed,false);assert.equal(r.resolved_events[0].advancement_eligible,false);});
 test("başka oda veya turdan mesaj reddedilir",()=>{const s=sources();s.player_messages[0].room_id=O;assert.equal(run(proposal(),s).ok,false);const t=sources();t.player_messages[0].turn_no=7;assert.equal(run(proposal(),t).ok,false);});
@@ -33,3 +33,61 @@ test("V4 makbuzu yalnızca kaydedilmiş turu kanıtlar, dünya gerçeğini deği
 test("kanıtları çözülen geçiş dahi typed completion policy olmadan bloke kalır",()=>{const p=proposal();p.transition_candidates=[{transition_id:"transition:kuzey",target_node_id:"node:kuzey",reason:"İlerleme değerlendirilsin.",evidence_operation_ids:[1]}];const r=run(p);assert.equal(r.ok,true);assert.equal(r.transition_assessments[0].status,"blocked");assert.equal(r.transition_assessments[0].reason,"typed_completion_policy_missing");});
 test("beklenen oda kimliği kaynak paketinden bağımsızdır",()=>{const r=run(proposal(),sources(),O);assert.equal(r.ok,false);assert.ok(r.issues.some(x=>x.code==="source_bundle_room_mismatch"));});
 test("hatalı tur, bilinmeyen kaynak alanı ve yinelenen kayıt fail-closed reddedilir",()=>{assert.equal(run(proposal(),sources(),R,-1).ok,false);const s=sources();s.admin_override=true;assert.equal(run(proposal(),s).ok,false);const d=sources();d.player_messages.push({...d.player_messages[0]});assert.equal(run(proposal(),d).ok,false);});
+
+test("politika koşulları eşleşse bile geçiş yalnızca GM incelemesine açılır",()=>{
+ const p=proposal("clue_discovered");
+ p.transition_candidates=[{transition_id:"transition:kuzey",target_node_id:"node:kuzey",reason:"İnceleme",evidence_operation_ids:[1]}];
+ const k=pkg();
+ k.chapters[0].nodes[0].transitions[0].completion_policy={policy_version:1,requirements:[{
+  requirement_id:"requirement:kervan-izi",event_type:"clue_discovered",
+  source_kind:"memory_shadow_event",subject_ref:"clue:kervan-izi",memory_change_type:"added"
+ }]};
+ const r=run(p,sources(),R,8,k);
+ assert.equal(r.ok,true);
+ assert.equal(r.transition_assessments[0].status,"blocked");
+ assert.equal(r.transition_assessments[0].reason,"truth_authority_missing");
+ assert.deepEqual(r.transition_assessments[0].satisfied_requirement_ids,["requirement:kervan-izi"]);
+ assert.equal(r.resolved_events[0].advancement_eligible,false);
+ assert.equal(r.resolved_events[0].truth_confirmed,false);
+});
+
+test("olay öznesi politika koşuluyla eşleşmezse geçiş bloke kalır",()=>{
+ const p=proposal("clue_discovered");
+ p.transition_candidates=[{transition_id:"transition:kuzey",target_node_id:"node:kuzey",reason:"İnceleme",evidence_operation_ids:[1]}];
+ const k=pkg();
+ k.chapters[0].nodes[0].transitions[0].completion_policy={policy_version:1,requirements:[{
+  requirement_id:"requirement:diger-ipucu",event_type:"clue_discovered",
+  source_kind:"memory_shadow_event",subject_ref:"clue:diger-ipucu",memory_change_type:"added"
+ }]};
+ const r=run(p,sources(),R,8,k);
+ assert.equal(r.ok,true);
+ assert.equal(r.transition_assessments[0].reason,"completion_requirements_not_met");
+ assert.equal(r.transition_assessments[0].missing_requirements[0].reason,"matching_event_missing");
+});
+
+test("başarılı S-02 koşulu doğru yetenek ve sonuç ile eşleşir ancak geçişi kabul etmez",()=>{
+ const p=proposal("roll_resolved");
+ p.transition_candidates=[{transition_id:"transition:kuzey",target_node_id:"node:kuzey",reason:"İnceleme",evidence_operation_ids:[1]}];
+ const k=pkg();
+ k.chapters[0].nodes[0].transitions[0].completion_policy={policy_version:1,requirements:[{
+  requirement_id:"requirement:dex-check",event_type:"roll_resolved",
+  source_kind:"s02_check_receipt",ability:"dex",check_outcome:"success"
+ }]};
+ const r=run(p,sources(),R,8,k);
+ assert.equal(r.transition_assessments[0].reason,"truth_authority_missing");
+ assert.equal(r.transition_assessments[0].status,"blocked");
+});
+
+test("S-02 sonucu politika koşuluyla uyuşmazsa geçiş bloke kalır",()=>{
+ const p=proposal("roll_resolved");
+ p.transition_candidates=[{transition_id:"transition:kuzey",target_node_id:"node:kuzey",reason:"İnceleme",evidence_operation_ids:[1]}];
+ const k=pkg();
+ k.chapters[0].nodes[0].transitions[0].completion_policy={policy_version:1,requirements:[{
+  requirement_id:"requirement:failed-dex-check",event_type:"roll_resolved",
+  source_kind:"s02_check_receipt",ability:"dex",check_outcome:"failure"
+ }]};
+ const r=run(p,sources(),R,8,k);
+ assert.equal(r.transition_assessments[0].reason,"completion_requirements_not_met");
+ assert.equal(r.transition_assessments[0].missing_requirements[0].reason,"matching_source_missing");
+});
+
