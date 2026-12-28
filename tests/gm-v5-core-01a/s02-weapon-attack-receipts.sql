@@ -32,6 +32,10 @@ DECLARE
   v_pc_two_weapon_snapshot jsonb;
   v_ammo_stack jsonb;
   v_ammo_count integer;
+  v_hand_state jsonb;
+  v_test_weapon jsonb;
+  v_test_inventory jsonb;
+  v_test_offhand jsonb;
 BEGIN
   IF to_regprocedure('public.s02_roll_gm_weapon_attack_v1(text,text,integer)') IS NULL
      OR NOT has_function_privilege('authenticated',
@@ -68,6 +72,61 @@ BEGIN
      OR gm_s02.resolve_attack_roll_mode('advantage',false)<>'advantage' THEN
     RAISE EXCEPTION 'S02_ATTACK_ADVANTAGE_DISADVANTAGE_COMPOSITION_INVALID';
   END IF;
+
+  -- Versatile grip is selected explicitly; fixed Two-Handed weapons always need both hands.
+  v_test_weapon:=jsonb_build_object(
+    'instanceId','weapon-versatile-test','twoHanded',true,
+    'snapshot',jsonb_build_object(
+      'category','weapon','properties',jsonb_build_array('V'),
+      'damage','1d6','versatileDamage','1d8'
+    )
+  );
+  v_test_inventory:=jsonb_build_object('items',jsonb_build_array(v_test_weapon));
+  v_hand_state:=gm_s02.resolve_weapon_hand_usage(v_test_inventory,v_test_weapon);
+  IF v_hand_state->>'uses_two_hands'<>'true'
+     OR v_hand_state->>'versatile_grip'<>'true' THEN
+    RAISE EXCEPTION 'S02_VERSATILE_TWO_HAND_GRIP_NOT_RESOLVED: %',v_hand_state;
+  END IF;
+  v_test_weapon:=jsonb_set(v_test_weapon,'{twoHanded}','false'::jsonb,true);
+  v_test_inventory:=jsonb_build_object('items',jsonb_build_array(v_test_weapon));
+  v_hand_state:=gm_s02.resolve_weapon_hand_usage(v_test_inventory,v_test_weapon);
+  IF v_hand_state->>'uses_two_hands'<>'false'
+     OR v_hand_state->>'versatile_grip'<>'false' THEN
+    RAISE EXCEPTION 'S02_VERSATILE_ONE_HAND_GRIP_NOT_RESOLVED: %',v_hand_state;
+  END IF;
+
+  v_test_weapon:=jsonb_build_object(
+    'instanceId','weapon-nonversatile-test','twoHanded',true,
+    'snapshot',jsonb_build_object('category','weapon','properties',jsonb_build_array('L'))
+  );
+  v_test_inventory:=jsonb_build_object('items',jsonb_build_array(v_test_weapon));
+  v_caught:=false;
+  BEGIN
+    PERFORM gm_s02.resolve_weapon_hand_usage(v_test_inventory,v_test_weapon);
+  EXCEPTION WHEN OTHERS THEN
+    v_caught:=SQLERRM='S02_ATTACK_VERSATILE_GRIP_NOT_SUPPORTED';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught THEN RAISE EXCEPTION 'S02_NONVERSATILE_WEAPON_ACCEPTED_INVALID_TWO_HAND_GRIP'; END IF;
+
+  v_test_weapon:=jsonb_build_object(
+    'instanceId','weapon-two-handed-test','twoHanded',true,
+    'snapshot',jsonb_build_object('category','weapon','properties',jsonb_build_array('2H'))
+  );
+  v_test_offhand:=jsonb_build_object(
+    'instanceId','weapon-offhand-test','quantity',1,'equippedSlot','offHand',
+    'snapshot',jsonb_build_object('category','weapon','properties',jsonb_build_array('L'))
+  );
+  v_test_inventory:=jsonb_build_object('items',jsonb_build_array(v_test_weapon,v_test_offhand));
+  v_caught:=false;
+  BEGIN
+    PERFORM gm_s02.resolve_weapon_hand_usage(v_test_inventory,v_test_weapon);
+  EXCEPTION WHEN OTHERS THEN
+    v_caught:=SQLERRM='S02_ATTACK_TWO_HANDS_OCCUPIED';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught THEN RAISE EXCEPTION 'S02_TWO_HANDED_WEAPON_ACCEPTED_OCCUPIED_OFFHAND'; END IF;
+
   SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
   SELECT * INTO v_encounter FROM gm_combat.encounters WHERE room_id=v_room AND status='active';
   IF NOT FOUND THEN RAISE EXCEPTION 'S02_WEAPON_ATTACK_ACTIVE_ENCOUNTER_FIXTURE_MISSING'; END IF;
@@ -156,6 +215,62 @@ BEGIN
     FROM gm_combat.encounters
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
 
+  -- The authoritative attack RPC must reject a fixed Two-Handed weapon when the
+  -- approved sheet also has an occupied off hand. Restore the exact sheet after
+  -- this rejected request; it must not create a roll request or spend the action.
+  v_test_offhand:=jsonb_build_object(
+    'instanceId','temporary-offhand-grip-test','catalogId','phb:dagger',
+    'name','Hançer','quantity',1,'equippedSlot','offHand','twoHanded',false,
+    'snapshot',jsonb_build_object(
+      'id','phb:dagger','name','Hançer','category','weapon',
+      'weaponKindCode','M','damage','1d4','damageType','P',
+      'properties',jsonb_build_array('F','L')
+    )
+  );
+  v_pc_two_inventory:=jsonb_set(
+    v_approved_sheet #> '{inventoryState}',
+    '{items}',
+    (v_approved_sheet #> '{inventoryState,items}')||jsonb_build_array(v_test_offhand),
+    true
+  );
+  v_pc_two_sheet:=jsonb_set(v_approved_sheet,'{inventoryState}',v_pc_two_inventory,true);
+  UPDATE gm_s02.bindings SET approved_sheet=v_pc_two_sheet
+   WHERE room_id=v_room AND member_id=v_pc_one;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_WEAPON_HAND_USAGE_TEMP_SHEET_WRITE_FAILED'; END IF;
+
+  v_marker:=format('[[SALDIRI_ISTEGI:%s:%s:%s:normal]]',
+    v_pc_one::text,v_goblin,'weapon-greatsword-001');
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room,v_room_row.turn_no-1,NULL,'gm',
+    'İki elli silahı dolu ikinci elle kullanmayı dene. '||v_marker,'party')
+  RETURNING id INTO v_gm_message_id;
+  v_caught:=false;
+  BEGIN
+    PERFORM public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
+  EXCEPTION WHEN OTHERS THEN
+    v_caught:=SQLERRM='S02_ATTACK_TWO_HANDS_OCCUPIED';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught THEN RAISE EXCEPTION 'S02_ATTACK_RPC_ACCEPTED_TWO_HANDED_WEAPON_WITH_OFFHAND'; END IF;
+  IF EXISTS (
+    SELECT 1 FROM gm_s02.roll_requests
+     WHERE room_id=v_room AND member_id=v_pc_one
+       AND gm_message_id=v_gm_message_id AND request_kind='attack'
+  ) THEN
+    RAISE EXCEPTION 'S02_REJECTED_HAND_USAGE_CREATED_ATTACK_REQUEST';
+  END IF;
+  UPDATE gm_s02.bindings SET approved_sheet=v_approved_sheet
+   WHERE room_id=v_room AND member_id=v_pc_one;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_WEAPON_HAND_USAGE_SHEET_RESTORE_FAILED'; END IF;
+
+  -- Restore the normal test marker after the rejected server-side attempt.
+  v_marker:=format('[[SALDIRI_ISTEGI:%s:%s:%s:advantage]]',
+    v_pc_one::text,v_goblin,'weapon-greatsword-001');
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room,v_room_row.turn_no-1,NULL,'gm',
+    'Büyük Kılıç ile gobline saldır. '||v_marker,'party')
+  RETURNING id INTO v_gm_message_id;
+
   SELECT hit_points INTO v_target_hp_before
     FROM gm_combat.combatant_states
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_goblin;
@@ -186,7 +301,9 @@ BEGIN
        OR (v_result->'result'->>'target_ac')::integer<>1
        OR (v_result->'result'->>'modifier')::integer<>2
        OR (v_result->'result'->>'proficiency_bonus')::integer<>2
-       OR v_result->'result'->>'ability'<>'str' THEN
+       OR v_result->'result'->>'ability'<>'str'
+       OR v_result->'result'->>'uses_two_hands'<>'true'
+       OR v_result->'result'->>'versatile_grip'<>'false' THEN
       RAISE EXCEPTION 'S02_WEAPON_ATTACK_RECEIPT_INVALID: %',v_result;
     END IF;
     IF v_result->'result'->>'hit'='true' THEN
