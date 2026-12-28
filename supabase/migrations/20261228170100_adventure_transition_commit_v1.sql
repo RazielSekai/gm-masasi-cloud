@@ -32,6 +32,15 @@ BEGIN
   IF to_regprocedure('auth.role()') IS NULL THEN
     RAISE EXCEPTION 'ADVENTURE_COMMIT_AUTH_ROLE_HELPER_MISSING';
   END IF;
+  IF to_regclass('public.dnd_messages') IS NULL
+     OR to_regclass('public.dnd_players') IS NULL
+     OR to_regclass('public.dnd_memory_shadow_runs') IS NULL
+     OR to_regclass('public.dnd_memory_evidence_events') IS NULL
+     OR to_regclass('public.narrative_receipts') IS NULL
+     OR to_regclass('gm_s02.roll_requests') IS NULL
+     OR to_regclass('gm_s02.receipts') IS NULL THEN
+    RAISE EXCEPTION 'ADVENTURE_CONTEXT_SOURCE_TABLES_MISSING';
+  END IF;
 END;
 $preflight$;
 
@@ -209,6 +218,214 @@ $function$;
 ALTER FUNCTION public.gm_adventure_get_transition_receipt_v1(uuid,uuid) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.gm_adventure_get_transition_receipt_v1(uuid,uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.gm_adventure_get_transition_receipt_v1(uuid,uuid) TO service_role;
+
+-- Server-only, read-only evidence and canonical-state projection.
+-- The caller supplies only an authenticated room UUID and evidence turn;
+-- all source rows are selected from that room by this function.
+CREATE OR REPLACE FUNCTION public.gm_adventure_get_transition_context_v1(
+  p_room_id uuid,
+  p_evidence_turn_no integer
+) RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path=''
+AS $function$
+DECLARE
+  v_room public.dnd_rooms%ROWTYPE;
+  v_memory_revision integer := 0;
+  v_player_messages jsonb := '[]'::jsonb;
+  v_check_receipts jsonb := '[]'::jsonb;
+  v_memory_shadow_runs jsonb := '[]'::jsonb;
+  v_gm_update_receipts jsonb := '[]'::jsonb;
+BEGIN
+  IF coalesce(auth.role(),'') IS DISTINCT FROM 'service_role'
+     AND session_user NOT IN ('postgres','supabase_admin') THEN
+    RAISE EXCEPTION 'GM_ADVENTURE_SERVICE_ROLE_REQUIRED';
+  END IF;
+  IF p_room_id IS NULL OR p_evidence_turn_no IS NULL OR p_evidence_turn_no<0 THEN
+    RETURN pg_catalog.jsonb_build_object('status','rejected','error_code','ADVENTURE_CONTEXT_INPUT_INVALID');
+  END IF;
+
+  SELECT * INTO v_room
+    FROM public.dnd_rooms
+   WHERE id=p_room_id;
+  IF NOT FOUND THEN
+    RETURN pg_catalog.jsonb_build_object('status','not_found','error_code','ADVENTURE_CONTEXT_ROOM_NOT_FOUND');
+  END IF;
+  IF p_evidence_turn_no>=v_room.turn_no THEN
+    RETURN pg_catalog.jsonb_build_object('status','rejected','error_code','ADVENTURE_CONTEXT_EVIDENCE_TURN_NOT_COMMITTED');
+  END IF;
+
+  IF coalesce(v_room.gm_memory->>'revision','') ~ '^[0-9]+$' THEN
+    v_memory_revision := (v_room.gm_memory->>'revision')::integer;
+  END IF;
+
+  SELECT coalesce(pg_catalog.jsonb_agg(q.item ORDER BY q.id),'[]'::jsonb)
+    INTO v_player_messages
+    FROM (
+      SELECT m.id,
+        pg_catalog.jsonb_build_object(
+          'id',m.id,
+          'room_id',m.room_id,
+          'turn_no',m.turn_no,
+          'player_id',m.player_id,
+          'player_role',p.role,
+          'kind',m.kind
+        ) AS item
+      FROM public.dnd_messages m
+      JOIN public.dnd_players p
+        ON p.id=m.player_id AND p.room_id=m.room_id AND p.role='player'
+      WHERE m.room_id=p_room_id
+        AND m.turn_no=p_evidence_turn_no
+        AND m.kind IN ('action','chat')
+        AND m.player_id IS NOT NULL
+      ORDER BY m.id
+      LIMIT 201
+    ) q;
+
+  SELECT coalesce(pg_catalog.jsonb_agg(q.item ORDER BY q.consumed_at DESC),'[]'::jsonb)
+    INTO v_check_receipts
+    FROM (
+      SELECT r.consumed_at,
+        pg_catalog.jsonb_build_object(
+          'receipt_id',r.id,
+          'room_id',r.room_id,
+          'player_id',r.member_id,
+          'turn_no',r.turn_no,
+          'request_kind',rr.request_kind,
+          'gm_message_id',rr.gm_message_id,
+          'result',pg_catalog.jsonb_build_object(
+            'ability',rr.rpc_result #>> '{result,ability}',
+            'skill',rr.rpc_result #> '{result,skill}',
+            'dc',(rr.rpc_result #>> '{result,dc}')::integer,
+            'total',(rr.rpc_result #>> '{result,total}')::integer,
+            'success',(rr.rpc_result #>> '{result,total}')::integer >=
+                      (rr.rpc_result #>> '{result,dc}')::integer,
+            'natural',CASE
+              WHEN coalesce(rr.rpc_result #>> '{result,natural}','') ~ '^-?[0-9]+$'
+                THEN (rr.rpc_result #>> '{result,natural}')::integer
+              ELSE NULL END
+          )
+        ) AS item
+      FROM gm_s02.roll_requests rr
+      JOIN gm_s02.receipts r
+        ON r.permit_id=rr.permit_id
+       AND r.room_id=rr.room_id
+       AND r.member_id=rr.member_id
+      WHERE rr.room_id=p_room_id
+        AND rr.request_kind='check'
+        AND r.turn_no=p_evidence_turn_no
+        AND r.consumed_at IS NOT NULL
+        AND pg_catalog.jsonb_typeof(rr.rpc_result #> '{result}')='object'
+        AND coalesce(rr.rpc_result #>> '{result,ability}','') IN ('str','dex','con','int','wis','cha')
+        AND coalesce(rr.rpc_result #>> '{result,dc}','') ~ '^[0-9]+$'
+        AND coalesce(rr.rpc_result #>> '{result,total}','') ~ '^-?[0-9]+$'
+        AND (rr.rpc_result #>> '{result,dc}')::integer BETWEEN 1 AND 30
+      ORDER BY r.consumed_at DESC
+      LIMIT 201
+    ) q;
+
+  SELECT coalesce(pg_catalog.jsonb_agg(q.item ORDER BY q.created_at DESC),'[]'::jsonb)
+    INTO v_memory_shadow_runs
+    FROM (
+      SELECT r.created_at,
+        pg_catalog.jsonb_build_object(
+          'run_id',r.id,
+          'room_id',r.room_id,
+          'turn_no',r.turn_no,
+          'status',r.status,
+          'events',coalesce((
+            SELECT pg_catalog.jsonb_agg(e.item ORDER BY e.event_index)
+            FROM (
+              SELECT ev.event_index,
+                pg_catalog.jsonb_build_object(
+                  'operation_id',ev.operation_id,
+                  'event_kind',ev.event_kind,
+                  'collection',ev.collection_name,
+                  'subject_key',ev.subject_key,
+                  'change_type',ev.change_type,
+                  'label',ev.label,
+                  'claim',ev.claim,
+                  'basis',ev.basis,
+                  'proof_status',ev.proof_status,
+                  'evidence_message_ids',pg_catalog.to_jsonb(ev.evidence_message_ids),
+                  'inventory_event_seqs',pg_catalog.to_jsonb(ev.inventory_event_seqs),
+                  'evidence_snapshot',ev.evidence_snapshot
+                ) AS item
+              FROM public.dnd_memory_evidence_events ev
+              WHERE ev.shadow_run_id=r.id
+              ORDER BY ev.event_index
+            ) e
+          ),'[]'::jsonb)
+        ) AS item
+      FROM public.dnd_memory_shadow_runs r
+      WHERE r.room_id=p_room_id
+        AND r.turn_no=p_evidence_turn_no
+        AND r.status='applied'
+      ORDER BY r.created_at DESC
+      LIMIT 201
+    ) q;
+
+  SELECT coalesce(pg_catalog.jsonb_agg(q.item ORDER BY q.request_id),'[]'::jsonb)
+    INTO v_gm_update_receipts
+    FROM (
+      SELECT r.request_id,
+        pg_catalog.jsonb_build_object(
+          'request_id',r.request_id,
+          'room_id',r.room_id,
+          'found',true,
+          'replayable',true,
+          'mechanical_status','replayed',
+          'narrative_status','applied',
+          'turn',r.accepted_turn_no,
+          'memory_revision',
+            CASE
+              WHEN coalesce(r.mechanical_payload->>'base_revision','') ~ '^[0-9]+$'
+                THEN (r.mechanical_payload->>'base_revision')::integer+1
+              ELSE NULL
+            END
+        ) AS item
+      FROM public.dnd_gm_update_v4_receipts r
+      JOIN public.narrative_receipts nr
+        ON nr.room_id=r.room_id
+       AND nr.request_id=r.request_id
+       AND nr.accepted_turn_no=r.accepted_turn_no
+       AND nr.status='applied'
+      WHERE r.room_id=p_room_id
+        AND r.accepted_turn_no=p_evidence_turn_no
+        AND pg_catalog.jsonb_typeof(r.mechanical_payload)='object'
+        AND coalesce(r.mechanical_payload->>'narrative','')<>''
+        AND coalesce(r.mechanical_payload->>'base_revision','') ~ '^[0-9]+$'
+      ORDER BY r.request_id
+      LIMIT 201
+    ) q;
+
+  RETURN pg_catalog.jsonb_build_object(
+    'status','found',
+    'room_id',p_room_id,
+    'evidence_turn_no',p_evidence_turn_no,
+    'canonical_snapshot',pg_catalog.jsonb_build_object(
+      'room_id',v_room.id,
+      'room_code',v_room.room_code,
+      'turn_no',v_room.turn_no,
+      'memory_revision',v_memory_revision,
+      'world_state',v_room.world_state,
+      'gm_memory',coalesce(v_room.gm_memory,'{}'::jsonb)
+    ),
+    'sources',pg_catalog.jsonb_build_object(
+      'room_id',p_room_id,
+      'player_messages',v_player_messages,
+      'check_receipts',v_check_receipts,
+      'memory_shadow_runs',v_memory_shadow_runs,
+      'gm_update_receipts',v_gm_update_receipts
+    )
+  );
+END;
+$function$;
+ALTER FUNCTION public.gm_adventure_get_transition_context_v1(uuid,integer) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.gm_adventure_get_transition_context_v1(uuid,integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.gm_adventure_get_transition_context_v1(uuid,integer) TO service_role;
 
 CREATE OR REPLACE FUNCTION public.gm_adventure_initialize_cursor_v1(
   p_room_id uuid,
