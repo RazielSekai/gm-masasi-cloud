@@ -73,6 +73,10 @@ function makeFetch({ applyResult = { ok: true, mechanical_status: "applied", nar
       if (failAt === name) return rpcResponse({ message: "synthetic shadow rejected" }, 400);
       return rpcResponse({ saved: true, run_id: "40000000-0000-4000-8000-000000000001", status: "previewed" });
     }
+    if (name === "dnd_apply_gm_update_v4_with_npc_agendas") {
+      if (failAt === name) return rpcResponse({ message: "NE_AUTH_REQUIRED" }, 401);
+      return rpcResponse(applyResult);
+    }
     if (name === "dnd_apply_gm_update_v4") {
       if (failAt === name) return rpcResponse({ message: "NE_AUTH_REQUIRED" }, 401);
       return rpcResponse(applyResult);
@@ -515,18 +519,25 @@ test("active Atlas NPC is materialized and receives a stable personality profile
       assert.deepEqual(npc.facts, ["Dahaka kendi geçmişini hatırlıyor."]);
       assert.equal(npc.private_agenda, undefined);
       assert.equal(npc.known_fact_refs, undefined);
-      return profile;
+      return {
+        profile,
+        private_agenda: "Dahaka, kendi gücünü yeniden toplamak için Raziel'in yardımını ölçüp biçiyor; önce onun kararlılığını sınayacak, asıl amacını hemen açıklamayacak.",
+      };
     },
   });
   assert.equal(result.ok, true);
   const shadow = calls.find((x) => x.name === "dnd_record_memory_shadow_v1");
-  const apply = calls.find((x) => x.name === "dnd_apply_gm_update_v4");
+  const apply = calls.find((x) => x.name === "dnd_apply_gm_update_v4_with_npc_agendas");
   const shadowNpc = shadow.body.p_memory_after.npcs.find((npc) => npc.id === "npc:dahaka");
   const appliedNpc = apply.body.p_update.memory.npcs.find((npc) => npc.id === "npc:dahaka");
   assert.deepEqual(shadowNpc.personality_profile_v1, profile);
   assert.deepEqual(appliedNpc.personality_profile_v1, profile);
   assert.equal(shadowNpc.private_agenda, undefined);
   assert.equal(shadowNpc.known_fact_refs, undefined);
+  assert.deepEqual(apply.body.p_private_agenda_seeds, [{
+    npc_id: "npc:dahaka",
+    private_agenda: "Dahaka, kendi gücünü yeniden toplamak için Raziel'in yardımını ölçüp biçiyor; önce onun kararlılığını sınayacak, asıl amacını hemen açıklamayacak.",
+  }]);
 });
 
 test("active scene NPC already in GM memory receives its initial personality without a new NPC upsert", async () => {
