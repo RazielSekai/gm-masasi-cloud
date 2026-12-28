@@ -44,7 +44,7 @@
       case 'dnd_roll_ability_check':
         try{return {data:await s02Ability(a.p_ability),error:null};}
         catch(e){return {data:null,error:{message:e.message}};}
-      case 'dnd_save_character_v4': n='s02_save';p={p_code:code,p_invite:invite,p_character:a.p_character};break;
+      case 'dnd_save_character_v4': return await supabase.functions.invoke('gm-character-save',{body:{p_room_code:code,p_invite_key:invite,p_character:a.p_character}});
       case 'dnd_submit_chat': n='s02_chat';p={p_code:code,p_invite:invite,p_content:a.p_content};break;
       case 'dnd_update_quick_stats': n='s02_quick_stats';p={p_code:code,p_invite:invite,p_hp:a.p_hp,p_xp:a.p_xp};break;
       case 'dnd_get_journal_archive': n='s02_journal';p={p_code:code,p_invite:invite,p_source:a.p_source_message_id};break;

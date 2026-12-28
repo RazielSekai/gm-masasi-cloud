@@ -2,14 +2,14 @@
 
 **Denetim tarihi:** 28 Aralık 2026  
 **Ana dal denetim tabanı:** `ce76e5ee9731b3a6656ceb33c3029f2baa5153a6`  
-**İlerleme motoru PR:** #86 — saf ilerleme/projeksiyon çekirdeği
+**İlerleme motoru:** PR #86 ana dala alındı; `gm-character-save` Edge Function üzerinden S-02 karakter kaydına bağlandı. Tek sınıf kayıt desteklenir; çoklu sınıf yazımı eski V4 doğrulayıcı genişletilene kadar kapalıdır.
 
 Bu belge, bir sınıf özelliğinin katalogda veya arayüzde görünmesini tamamlanmış mekanik saymaz. Durum; kayıt doğrulaması, kullanım izni, kaynak/aksiyon tüketimi ve savaş sonucuna etkisi ayrı ayrı değerlendirilerek verilir.
 
 ## Durum anahtarı
 
 - **Katalog:** 2014 kural metni ve seviye bilgisi mevcut.
-- **Projeksiyon (#86):** Saf JavaScript motoru ilgili kaynak, zar, formül veya özellik bilgisini hesaplıyor. Tek başına kayıt yazmaz veya savaş eylemi gerçekleştirmez.
+- **Projeksiyon / kayıt:** Kanguen tabanlı motor sunucu tarafında sınıf ilerlemesini hesaplar; `classProgressionV1` ve `classResources` S-02 kayıt transaction'ında saklanır. Bu kayıt, savaşta sınıf özelliğinin tüketilip etkisinin uygulandığını tek başına kanıtlamaz.
 - **UI → GM:** Ana arayüz oyuncuya bir özellik komutu/prompt'u sunuyor. Bu, sunucuda kaynak tüketildiğini veya etkinin uygulandığını kanıtlamaz.
 - **S-02 sunucu:** Sunucu tarafı izin/receipt/aksiyon-kaynağı kontrolü var.
 - **Savaş etkisi:** Özellik sonucu HP, hasar, durum, hareket veya savaş eylem ekonomisine otoritatif olarak uygulanıyor.

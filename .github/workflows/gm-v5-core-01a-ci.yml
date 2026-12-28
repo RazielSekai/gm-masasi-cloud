@@ -4,6 +4,11 @@ on:
   push:
     branches: [feature/core-01a, feature/v5-narrative-bridge-20261226, feature/v5-full-integration-20261226, feature/2014-extra-attack-loading, feature/scene-combatant-token-bindings, feature/2014-scene-grid-distance]
     paths:
+      - 'supabase/functions/gm-character-save/**'
+      - 'supabase/functions/_shared/character-progression/**'
+      - 'supabase/config.toml'
+      - 'character2014/tests/edge-bundle-parity.test.mjs'
+      - 'tests/gm-v5-core-01a/s02-character-progression-save.sql'
       - '.github/workflows/gm-v5-core-01a-ci.yml'
       - 'supabase/migrations/20261226010000_v5_core_01a_encounter_shell.sql'
       - 'tests/gm-v5-core-01a/**'
@@ -47,6 +52,11 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - 'supabase/functions/gm-character-save/**'
+      - 'supabase/functions/_shared/character-progression/**'
+      - 'supabase/config.toml'
+      - 'character2014/tests/edge-bundle-parity.test.mjs'
+      - 'tests/gm-v5-core-01a/s02-character-progression-save.sql'
       - '.github/workflows/gm-v5-core-01a-ci.yml'
       - 'supabase/migrations/20261226010000_v5_core_01a_encounter_shell.sql'
       - 'tests/gm-v5-core-01a/**'
@@ -158,6 +168,12 @@ jobs:
 
       - name: V5 Edge feature-flag and service-role guard tests
         run: deno test supabase/functions/_shared/gm-v5-edge-guards.test.ts
+
+      - name: Type-check and test JWT-verified character progression save Edge Function
+        run: |
+          deno check supabase/functions/gm-character-save/index.ts supabase/functions/gm-character-save/handler.test.ts
+          deno test supabase/functions/gm-character-save/handler.test.ts
+          node --test character2014/tests/edge-bundle-parity.test.mjs
 
       - name: Type-check signed S-02 narrative bridge, Orchestrator and GM Context
         run: deno check supabase/functions/gm-v5-runtime/handler.ts supabase/functions/gm-orchestrator/handler.ts supabase/functions/gm-context/handler.ts supabase/functions/_shared/gm-v5-narrative-bridge.ts

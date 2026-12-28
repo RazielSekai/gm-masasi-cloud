@@ -37,5 +37,6 @@ psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261223010000_gm_v4_orchestra
 psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226015000_s02_gm_initiative_receipt_read_v1.sql
 psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261227071610_gm_s02_pending_roll_outcomes_v1.sql
 psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228012000_s02_initiative_disadvantage_receipt_read_v1.sql
+psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228200000_s02_character_progression_save_v1.sql
 
 echo "Installed V4 + canonical S-02 initiative receipt pipeline in \${PGDATABASE}"
