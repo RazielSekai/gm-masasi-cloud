@@ -54,7 +54,7 @@ Her olay tabanlı koşul ayrı bir çözülmüş olay kaydı kullanır. Oyuncu m
 
 ### Kanonik oda durumu tabanlı koşullar
 
-`supabase/functions/_shared/adventure-state.v1.ts`, mevcut `dnd_get_gm_memory_v1` salt-okunur RPC'sinin döndürdüğü oda kapsamlı şekli doğrular. Kaynağın sözleşme alanları `room_id`, `turn_no`, `memory_revision` ve `gm_memory` şeklindedir. Bu RPC ana daldaki mevcut migration'da tanımlıdır; bu araştırma dalı yeni RPC veya migration eklemez ve canlı RPC'yi çağırmaz.
+`supabase/functions/_shared/adventure-state.v1.ts`, mevcut `dnd_get_gm_memory_v1` salt-okunur RPC'sinin döndürdüğü oda kapsamlı şekli doğrular. Kaynağın sözleşme alanları `room_id`, `turn_no`, `memory_revision` ve `gm_memory` şeklindedir. Bu okuma RPC'si ana daldaki mevcut migration'da tanımlıdır. Macera geçişi için eklenen özel cursor/makbuz tabloları ve yazma/okuma köprü RPC'leri ise yalnızca bu araştırma dalındaki migration dosyasında bulunur; canlı veritabanına uygulanmamıştır.
 
 Kanonik durum kaynağının kuralları:
 - `expectedRoomId` bağımsız, doğrulanmış sunucu bağlamından verilir; snapshot içindeki `room_id` ile eşleşmelidir.
@@ -91,18 +91,17 @@ Resolver hâlâ doğrudan geçiş kabul etmez: şartlar karşılansa bile değer
 - Sunucunun ürettiği commit UUID'siyle idempotency uygular; aynı makbuz aynı niyetle tekrar gelirse `idempotent_replay`, farklı niyetle gelirse `idempotency_conflict` verir.
 - Başarılı durumda yalnızca CAS planı üretir: beklenen aktif düğüm/revizyon ve hedef düğüm/yeni revizyon.
 
-**Bu henüz veritabanına commit değildir.** Plan hazırlama fonksiyonu saf kod olarak çalışır; tablo, RPC, Edge Function veya canlı yazma eklenmemiştir. Gelecekteki DB işlemi oda satırını ve cursor satırını transaction içinde kilitlemeli, V4 makbuzunu tekrar doğrulamalı, cursor güncellemesi ile değiştirilemez commit makbuzunu aynı transaction içinde yazmalıdır. Ayrıntılı sözleşme: `adventures/TRANSITION_COMMIT_V1.md`.
+**TypeScript hazırlama fonksiyonu hâlâ saf koddur; tek başına veritabanına commit etmez.** Buna ek olarak, `supabase/migrations/20261228170100_adventure_transition_commit_v1.sql` dosyasında branch-only PostgreSQL storage adapter'ı vardır: özel cursor ve değiştirilemez makbuz tabloları, servis rolüyle sınırlı cursor/receipt okuma, ilk cursor oluşturma ve atomik geçiş commit RPC'leri. Migration yalnızca disposable PostgreSQL 17 CI veritabanında uygulanıp test edilmiştir; Supabase canlı veritabanına uygulanmamış, Edge Function/Orchestrator üzerinden çağrılmamıştır. Dolayısıyla mevcut oyun odaları bu motora bağlı değildir. Ayrıntılı transaction ve kalan entegrasyon sözleşmesi: `adventures/TRANSITION_COMMIT_V1.md`.
 
 ## Bilinçli olarak kapsam dışı
 
-- Macera cursor ve commit receipt tabloları.
-- SQL migration, RPC, RLS politikaları veya izinler.
-- PostgreSQL transaction veya herhangi bir canlı yazma.
-- Gemini / Macera Gözcüsü çağrısı ve GM Orchestrator / GM Context bağlantısı.
+- Branch'teki PostgreSQL migration'ının Supabase canlı veritabanına uygulanması.
+- Trusted Edge Function / sunucu adapter'ı ve GM Orchestrator / GM Context entegrasyonu.
+- Gemini / Macera Gözcüsü çağrısı ve tarayıcı/oyuncu arayüzü entegrasyonu.
 - Mevcut oyun mekanikleri, hafıza, NPC, görev, envanter, savaş veya sahne motorlarında değişiklik.
-- Deployment veya canlı veritabanına erişim.
+- Deployment, PR açılması veya main'e merge.
 
-`entry_conditions` ve `completion_conditions` paket sözleşmesinde yalnızca açıklayıcı metin dizileridir; çalıştırılabilir koşul değildir.
+Branch'te bulunan SQL adapter'ı kendi başına güvenilir kanıt üretmez. Ona yalnızca TypeScript hazırlayıcısının doğruladığı planı, doğrulanmış oda kapsamıyla gönderecek trusted sunucu katmanı henüz yoktur. `entry_conditions` ve `completion_conditions` paket sözleşmesinde yalnızca açıklayıcı metin dizileridir; çalıştırılabilir koşul değildir.
 
 ## Testler
 
@@ -116,4 +115,4 @@ node --experimental-strip-types --test \
   supabase/functions/_shared/adventure-transition-commit.v1.test.mjs
 ```
 
-Tüm modüller saf doğrulama/değerlendirme kodudur. Hiçbir dosya canlı akış tarafından çağrılmaz.
+TypeScript doğrulama ve plan hazırlama modülleri saf kod olarak kalır; SQL adapter'ı PostgreSQL 17 disposable CI fixture'ında ayrıca doğrulanır. Hiçbiri şu anda canlı oyun akışı veya Orchestrator tarafından çağrılmaz.
