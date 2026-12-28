@@ -54,14 +54,44 @@ BEGIN
      SET actor_id=v_player_two::text,action_used=false
    WHERE encounter_id=v_encounter AND room_id=v_room;
 
+  PERFORM set_config('gm_combat.hp_write_authorized','on',true);
   UPDATE public.dnd_players
      SET character=jsonb_set(
        jsonb_set(
          jsonb_set(
-           coalesce(character,'{}'::jsonb),
-           '{class}','"Paladin"'::jsonb,true
+           jsonb_set(
+             jsonb_set(
+               coalesce(character,'{}'::jsonb),
+               '{class}','"Rogue"'::jsonb,true
+             ),
+             '{level}','1'::jsonb,true
+           ),
+           '{hp}','0'::jsonb,true
          ),
-         '{level}','3'::jsonb,true
+         '{maxHp}','10'::jsonb,true
+       ),
+       '{conditions}',jsonb_build_array(jsonb_build_object('condition_id','unconscious')),true
+     )
+   WHERE id=v_player_one AND room_id=v_room;
+
+  -- The Paladin is conscious and able to act; only the ally target is unconscious.
+  UPDATE public.dnd_players
+     SET character=jsonb_set(
+       jsonb_set(
+         jsonb_set(
+           jsonb_set(
+             jsonb_set(
+               jsonb_set(
+                 coalesce(character,'{}'::jsonb),
+                 '{class}','"Paladin"'::jsonb,true
+               ),
+               '{level}','3'::jsonb,true
+             ),
+             '{hp}','10'::jsonb,true
+           ),
+           '{maxHp}','20'::jsonb,true
+         ),
+         '{conditions}','[]'::jsonb,true
        ),
        '{classResources}',
        coalesce(character->'classResources','{}'::jsonb) ||
@@ -70,49 +100,32 @@ BEGIN
        true
      )
    WHERE id=v_player_two AND room_id=v_room;
-  UPDATE gm_s02.bindings
-     SET approved_sheet=jsonb_set(
-       jsonb_set(approved_sheet,'{class}','"Paladin"'::jsonb,true),
-       '{level}','3'::jsonb,true
-     )
-   WHERE room_id=v_room AND member_id=v_player_two;
-  UPDATE gm_s02.bindings
-     SET approved_sheet=jsonb_set(approved_sheet,'{class}','"Rogue"'::jsonb,true)
-   WHERE room_id=v_room AND member_id=v_player_one;
+  PERFORM set_config('gm_combat.hp_write_authorized','off',true);
 
-  PERFORM set_config('gm_combat.hp_write_authorized','on',true);
-  UPDATE public.dnd_players
-     SET character=jsonb_set(
-       jsonb_set(coalesce(character,'{}'::jsonb),'{hp}','0'::jsonb,true),
-       '{maxHp}','10'::jsonb,true
-     )
-   WHERE id=v_player_one AND room_id=v_room;
-  -- The Paladin is conscious and able to act; only the ally target is unconscious.
-  UPDATE public.dnd_players
-     SET character=jsonb_set(
-       jsonb_set(
-         jsonb_set(coalesce(character,'{}'::jsonb),'{hp}','10'::jsonb,true),
-         '{maxHp}','20'::jsonb,true
-       ),
-       '{conditions}','[]'::jsonb,true
-     )
-   WHERE id=v_player_two AND room_id=v_room;
+  -- Reapprove after all test-only character mutations so binding and Combatant
+  -- snapshot revision are identical; a stale approval must block the real RPC.
+  UPDATE gm_s02.bindings AS binding
+     SET approved_sheet=player.character ||
+       jsonb_build_object('s02SkillRanks',coalesce(player.character->'s02SkillRanks','{}'::jsonb))
+    FROM public.dnd_players AS player
+   WHERE binding.room_id=v_room AND binding.member_id=player.id
+     AND binding.member_id IN (v_player_one,v_player_two)
+     AND player.room_id=v_room AND player.role='player';
+
+  -- Keep both combatant projections on the same approved S-02 sheet revision.
   UPDATE gm_combat.combatant_states AS state
-     SET hit_points=10,maximum_hit_points=20,conditions='[]'::jsonb,
+     SET hit_points=CASE WHEN state.actor_id=v_player_two::text THEN 10 ELSE 0 END,
+         maximum_hit_points=CASE WHEN state.actor_id=v_player_two::text THEN 20 ELSE 10 END,
+         conditions=CASE WHEN state.actor_id=v_player_two::text THEN '[]'::jsonb
+           ELSE jsonb_build_array(jsonb_build_object('condition_id','unconscious')) END,
          source_revision=binding.revision,
          sheet_snapshot=binding.approved_sheet
     FROM gm_s02.bindings AS binding
    WHERE state.room_id=v_room AND state.encounter_id=v_encounter
-     AND state.actor_id=v_player_two::text
-     AND binding.room_id=v_room AND binding.member_id=v_player_two
+     AND state.actor_id IN (v_player_one::text,v_player_two::text)
+     AND binding.room_id=v_room AND binding.member_id=state.actor_id::uuid
      AND binding.approved_sheet IS NOT NULL
      AND binding.approved_revision=binding.revision;
-
-  PERFORM set_config('gm_combat.hp_write_authorized','off',true);
-  UPDATE gm_combat.combatant_states
-     SET hit_points=0,maximum_hit_points=10,
-         conditions=jsonb_build_array(jsonb_build_object('condition_id','unconscious'))
-   WHERE room_id=v_room AND encounter_id=v_encounter AND actor_id=v_player_one::text;
 
   SELECT revision INTO v_sheet_revision
     FROM gm_s02.bindings
