@@ -35,6 +35,34 @@ BEGIN
        'public.s02_roll_gm_weapon_attack_v1(text,text,integer)','EXECUTE') THEN
     RAISE EXCEPTION 'S02_WEAPON_ATTACK_RPC_PRIVILEGE_BOUNDARY_INVALID';
   END IF;
+
+  -- The rule helper recognizes canonical 2014 Small lineages and Heavy property,
+  -- while unknown custom sizes are not guessed from arbitrary race names.
+  IF gm_s02.character_size_category(jsonb_build_object('race','Halfling'))<>'small'
+     OR gm_s02.character_size_category(jsonb_build_object('race','Gnome'))<>'small'
+     OR gm_s02.character_size_category(jsonb_build_object('race','Human'))<>'unknown' THEN
+    RAISE EXCEPTION 'S02_HEAVY_WEAPON_SIZE_CATEGORY_RESOLUTION_INVALID';
+  END IF;
+  IF NOT gm_s02.heavy_weapon_size_disadvantage(
+       jsonb_build_object('race','Halfling'),
+       jsonb_build_object('snapshot',jsonb_build_object('properties',jsonb_build_array('H','2H')))
+     )
+     OR gm_s02.heavy_weapon_size_disadvantage(
+       jsonb_build_object('race','Human'),
+       jsonb_build_object('snapshot',jsonb_build_object('properties',jsonb_build_array('H','2H')))
+     )
+     OR gm_s02.heavy_weapon_size_disadvantage(
+       jsonb_build_object('race','Halfling'),
+       jsonb_build_object('snapshot',jsonb_build_object('properties',jsonb_build_array('V')))
+     ) THEN
+    RAISE EXCEPTION 'S02_HEAVY_WEAPON_SIZE_RULE_HELPER_INVALID';
+  END IF;
+  IF gm_s02.resolve_attack_roll_mode('advantage',true)<>'normal'
+     OR gm_s02.resolve_attack_roll_mode('normal',true)<>'disadvantage'
+     OR gm_s02.resolve_attack_roll_mode('disadvantage',true)<>'disadvantage'
+     OR gm_s02.resolve_attack_roll_mode('advantage',false)<>'advantage' THEN
+    RAISE EXCEPTION 'S02_ATTACK_ADVANTAGE_DISADVANTAGE_COMPOSITION_INVALID';
+  END IF;
   SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
   SELECT * INTO v_encounter FROM gm_combat.encounters WHERE room_id=v_room AND status='active';
   IF NOT FOUND THEN RAISE EXCEPTION 'S02_WEAPON_ATTACK_ACTIVE_ENCOUNTER_FIXTURE_MISSING'; END IF;
