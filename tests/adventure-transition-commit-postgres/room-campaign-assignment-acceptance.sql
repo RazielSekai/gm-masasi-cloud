@@ -81,8 +81,8 @@ BEGIN
     RAISE EXCEPTION 'ASSIGNMENT_MANIFEST_REGISTRATION_FAILED: %',v_result;
   END IF;
 
-  INSERT INTO public.dnd_rooms(room_code,invite_key,gm_key,room_name)
-  VALUES('ASG001','invite-assignment-00000001','gm-assignment-secret-00000001','Assignment Test Room')
+  INSERT INTO public.dnd_rooms(room_code,gm_key,room_name)
+  VALUES('ASG001','gm-assignment-secret-00000001','Assignment Test Room')
   RETURNING id INTO v_room_id;
 
   v_result := public.gm_adventure_assign_campaign_v1(
@@ -140,8 +140,8 @@ BEGIN
     RAISE EXCEPTION 'ROOM_CAMPAIGN_ALREADY_ASSIGNED_MUST_REMAIN_IMMUTABLE: %',v_result;
   END IF;
 
-  INSERT INTO public.dnd_rooms(room_code,invite_key,gm_key,room_name)
-  VALUES('ASG002','invite-assignment-00000002','gm-assignment-secret-00000002','Preinitialized Cursor Room')
+  INSERT INTO public.dnd_rooms(room_code,gm_key,room_name)
+  VALUES('ASG002','gm-assignment-secret-00000002','Preinitialized Cursor Room')
   RETURNING id INTO v_preinitialized_room_id;
   INSERT INTO gm_adventure.cursors(room_id,package_id,package_version,active_node_id,revision)
   VALUES(v_preinitialized_room_id,'assignment-adventure','1.0.0','node:opening',0);
