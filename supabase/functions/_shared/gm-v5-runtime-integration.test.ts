@@ -2413,8 +2413,9 @@ Deno.test("Spell cast Runtime rejects client-provided damage extensions and mism
   }
 
   const receiptWithClientTotals = structuredClone(base);
-  receiptWithClientTotals.payload.s02_receipt_id = "b7000000-0000-4000-8000-000000000072";
-  receiptWithClientTotals.payload.attack_results = [{
+  const receiptPayload = receiptWithClientTotals.payload as Record<string, unknown>;
+  receiptPayload.s02_receipt_id = "b7000000-0000-4000-8000-000000000072";
+  receiptPayload.attack_results = [{
     effect_id: "inflict_wounds_attack", attack_instance_id: "inflict_wounds_attack:attack:1",
     target_actor_id: "npc:bandit", natural: 20, total: 999,
   }];
