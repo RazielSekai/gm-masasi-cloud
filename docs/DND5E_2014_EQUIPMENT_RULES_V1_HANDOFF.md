@@ -22,6 +22,7 @@
    - Zırhın Gizlenme dezavantajını ve Mithral istisnasını DEX/Gizlenme zarına bağlar.
    - Kural sonucu sunucuda hesaplanır; istemciden gelen avantaj/dezavantaj talebine güvenilmez.
 6. S-02 silah saldırısı makbuzu için ayrı migration eklendi. Bu migration V5 S-02 weapon-attack RPC kurulduktan sonra çalıştırılır. Zırh yeterliliği kaynaklı dezavantaj, saldırı için önceden verilmiş avantajı normal zar durumuna indirir; aksi durumda dezavantaj uygular.
+7. S-02 inisiyatif makbuzu okuyucusu için ek migration eklendi. `normal`, `advantage` ve `disadvantage` kipleri yalnızca D20 sayısı ve seçilmiş doğal değer matematiksel olarak doğrulanırsa kabul edilir. Dezavantajda en düşük, avantajda en yüksek doğal zarın seçildiği doğrulanır; böylece zırh kaynaklı dezavantajlı inisiyatif V5 karışık PC/NPC savaş başlatma zincirine girebilir.
 7. Standalone büyü seçimi ve hamle gönderimi, zırh/kalkan yeterliliği yoksa büyü taslağını reddeder ve gönderimde tekrar kontrol eder.
 
 ## Test ve kabul kanıtları
@@ -39,11 +40,13 @@
 - `noStealthDisadvantage` Mithral etkisi Gizlenme dezavantajını kaldırır.
 - Yalnızca yeterliliği olmayan kalkan da ceza ve büyü engeli üretir.
 - Sınıflandırması bilinmeyen zırh fail-closed davranır.
+- D20 makbuz doğrulayıcısı normal/avantaj/dezavantaj kiplerinde zar sayısını ve seçilen doğal sonucu doğrular; yanlış seçilmiş doğal zar veya eksik zar dizisini reddeder.
+- Zırh yeterliliği olmayan Sihirbazın DEX inisiyatif zarında iki D20 atılır ve en düşük sonuç seçilir; V5 inisiyatif makbuzu okuyucusu bu sunucu makbuzunu `ready` olarak kabul eder.
 - Test kendi transaction'ını `ROLLBACK` ile kapatır; daha sonraki makbuz testlerine yapay zar veya karakter değişikliği bırakmaz.
 
 ### V5 silah saldırısı kabul testi
 
-`tests/gm-v5-core-01a/s02-weapon-attack-receipts.sql`, zırh yeterliliği olmayan Sihirbazın saldırı işaretçisi avantaj verse dahi sunucu tarafından normal (tek D20) saldırı zarı atıldığını, makbuzda `armor_rule_disadvantage=true` döndüğünü ve silahın açıkça tanımlanmış ayrı yeterliliğinin korunduğunu doğrular.
+`tests/gm-v5-core-01a/s02-weapon-attack-receipts.sql`, zırh yeterliliği olmayan Sihirbazın saldırı işaretçisi avantaj verse dahi sunucu tarafından normal (tek D20) saldırı zarı atıldığını, makbuzda `armor_rule_disadvantage=true` döndüğünü ve silahın açıkça tanımlanmış ayrı yeterliliğinin korunduğunu doğrular. Karakterin onaylı snapshot'ı savaş kurulmadan önce hazırlanır; Combat Owner revision kontrolü test uğruna gevşetilmez.
 
 ## Bilinçli sınırlar
 
@@ -54,7 +57,7 @@
 
 ## Güvenlik ve geçiş
 
-- Migration'lar yalnızca repository'ye eklendi ve izole CI PostgreSQL fixture'larında deneniyor; canlı Supabase'e uygulanmadı.
+- Migration'lar yalnızca repository'ye eklendi ve izole CI PostgreSQL fixture'larında deneniyor; canlı Supabase'e uygulanmadı. S-02 initiative receipt read patch'i `20261226015000` ve pending roll projection migration'ından sonra fixture'a yüklenir. S-02 silah saldırısı patch'i ise V5 attack RPC kurulduktan sonra V5 mixed fixture'ında çalıştırılır.
 - Canlı oda, karakter veya envanter verisi değiştirilmedi.
 - V4/V5 kayıt şeması kaldırılmadı; migration mevcut JSONB envanter snapshot'ını okur.
 - Üretim standalone HTML branch içinde güncellendi; `main` dalına henüz birleştirilmedi.
