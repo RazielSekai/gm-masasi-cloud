@@ -134,7 +134,7 @@ BEGIN
              '{spellcasting}',v_spellcasting,true),
            state_revision=state_revision+1,
            updated_at=clock_timestamp()
-     WHERE room_id=p_room_id AND actor_id=p_member_id::text;
+     WHERE room_id=p_room_id AND encounter_id=p_encounter_id AND actor_id=p_member_id::text;
   END IF;
 
   RETURN true;
