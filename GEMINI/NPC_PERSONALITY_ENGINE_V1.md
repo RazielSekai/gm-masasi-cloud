@@ -45,6 +45,10 @@ Profil, adı ve kararlı npc_id kimliği bulunan sahne NPC'leri için ilk karş�
 
 `known_fact_refs` / `unaware_fact_refs` sistemi oyuncu eylemlerini NPC belleğine otomatik kopyalamaz; yeni bir fact için NPC'nin adı, fact başlığı ve anlatıda öğrenme/duyma/görme/açıklama fiili aranır. **Ancak mevcut NE V2 kontrolü görüş/işitme geometrisi veya harita menzili doğrulaması değildir.** Bu nedenle uygulama katmanında doğrudan tanıklık/açık anlatım kuralı zorunlu tutulur; gerçek görüş hattı, ses erişimi ve mekânsal tanıklık için ayrı sunucu kanıtı gerektiği henüz tamamlanmamıştır. NPC'nin kişisel geçmişi ve private agenda'sı bu clue-tanıklık filtresinden ayrı GM-özel veridir.
 
+## NPC tanıklık sınırı — mevcut NE V2 kanıt düzeyi
+
+`known_fact_refs` ve `unaware_fact_refs` alanları NPC belleğini oyuncu bilgisinden ayrı tutar. Mevcut NE V2 veritabanı doğrulaması, bir bilginin öğrenilmesi için NPC'nin etkin sahne listesinde olmasını, NPC adını ve fact başlığını anlatıda bulmayı ve bir öğrenme/görme/duyma/açıklama fiilini arar. **Bu kontrol görüş hattı, sesin ulaşma mesafesi veya harita geometrisi hesaplamaz.** Bu nedenle anlatıcıya NPC'nin sahnede bulunmasının tek başına tanıklık olmadığı açıkça söylenir; gerçek görüş/işitme geometrisi ayrı bir sunucu kanıt motoru gerektirir ve burada tamamlanmış sayılmaz. NPC'nin kendi geçmişi ve GM-özel `private_agenda` bilgileri bu clue-tanıklık filtresinden ayrıdır.
+
 ## Veri sözleşmesi
 
 supabase/functions/_shared/NPC_PERSONALITY_PROFILE_V1.schema.json normatif JSON Schema'dır. Şema serbest biyografi yerine kısa enum kümeleri ve sınırlı metin alanları kullanır. Toplam kayıt küçük kalacak şekilde her alanın öğe ve karakter sınırları vardır.
