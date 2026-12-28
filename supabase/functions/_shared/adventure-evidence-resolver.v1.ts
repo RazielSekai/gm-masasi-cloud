@@ -1,0 +1,267 @@
+import { validateAdventurePackage } from "./adventure-package.v1.ts";
+import { validateAdventureWatchProposal } from "./adventure-evidence.v1.ts";
+
+type Row = Record<string, unknown>;
+type Issue = { code: string; path: string; message: string };
+type ProofLevel = "attempt_only" | "mechanical_result" | "durable_turn_commit" | "source_confirmed_provenance";
+type ResolvedSource = { source_kind: string; source_id: string; proof_level: ProofLevel; turn_no: number; details?: Row };
+type ResolvedEvent = { operation_id: number; event_type: string; subject_ref?: string; claim: string; sources: ResolvedSource[]; truth_confirmed: false; advancement_eligible: false };
+type TransitionAssessment = { transition_id: string; target_node_id: string; status: "blocked"; reason: "unresolved_evidence" | "typed_completion_policy_missing"; resolved_operation_ids: number[] };
+type SourceBundle = { room_id: string; player_messages: unknown[]; check_receipts: unknown[]; memory_shadow_runs: unknown[]; gm_update_receipts: unknown[] };
+type ResolveResult = {
+  ok: boolean; room_id: string; evidence_turn_no: number;
+  resolved_events: ResolvedEvent[];
+  rejected_events: Array<{ operation_id: number | null; issues: Issue[] }>;
+  transition_assessments: TransitionAssessment[];
+  issues: Issue[];
+};
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const DECIMAL = /^[1-9][0-9]{0,18}$/;
+const MAX_ROWS = 200;
+const MEMORY_POLICY: Record<string, { kind: string; collection: string; changes: readonly string[]; prefix: string }> = Object.freeze({
+  clue_discovered: { kind: "clue", collection: "clues", changes: ["added"], prefix: "clue:" },
+  npc_fact_learned: { kind: "npc_fact", collection: "npcs", changes: ["added", "updated"], prefix: "npc:" },
+  quest_changed: { kind: "quest", collection: "quests", changes: ["added", "updated", "removed", "resolved"], prefix: "quest:" },
+  decision_recorded: { kind: "decision", collection: "decisions", changes: ["added", "updated", "removed", "resolved"], prefix: "decision:" },
+  open_thread_changed: { kind: "open_thread", collection: "open_threads", changes: ["added", "updated", "removed", "resolved"], prefix: "thread:" },
+  node_reached: { kind: "scene", collection: "scene", changes: ["added", "updated"], prefix: "node:" },
+});
+
+function record(value: unknown): value is Row {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+function err(code: string, path: string, message: string): Issue { return { code, path, message }; }
+function sameId(a: unknown, b: unknown): boolean {
+  return typeof a === "string" && typeof b === "string" && a.toLowerCase() === b.toLowerCase();
+}
+function decimalId(value: unknown): string | null {
+  if (typeof value === "string" && DECIMAL.test(value)) {
+    try { return BigInt(value) <= 9223372036854775807n ? value : null; } catch { return null; }
+  }
+  return Number.isSafeInteger(value) && (value as number) > 0 ? String(value) : null;
+}
+function rows(value: unknown, path: string, issues: Issue[]): value is unknown[] {
+  if (!Array.isArray(value)) { issues.push(err("invalid_source_bundle", path, "Kaynak projeksiyonu dizi olmalı.")); return false; }
+  if (value.length > MAX_ROWS) issues.push(err("source_bundle_too_large", path, "Kaynak projeksiyonu en fazla 200 kayıt içerebilir."));
+  return true;
+}
+function sourceBundle(value: unknown, expectedRoomId: string): { bundle: SourceBundle | null; issues: Issue[] } {
+  const issues: Issue[] = [];
+  if (!record(value)) return { bundle: null, issues: [err("invalid_source_bundle", "sources", "Güvenilir kaynak paketi nesne olmalı.")] };
+  const allowed = ["room_id", "player_messages", "check_receipts", "memory_shadow_runs", "gm_update_receipts"];
+  for (const key of Object.keys(value)) if (!allowed.includes(key)) issues.push(err("unknown_source_bundle_key", "sources." + key, "Kaynak paketinde bu alana izin verilmiyor."));
+  if (!sameId(value.room_id, expectedRoomId)) issues.push(err("source_bundle_room_mismatch", "sources.room_id", "Kaynak paketi beklenen oda kimliğiyle eşleşmiyor."));
+  for (const key of ["player_messages", "check_receipts", "memory_shadow_runs", "gm_update_receipts"]) rows(value[key], "sources." + key, issues);
+  return issues.length ? { bundle: null, issues } : { bundle: value as SourceBundle, issues: [] };
+}
+function indexRows(input: unknown[], path: string, field: string, normalize: (v: unknown) => string | null): { map: Map<string, Row>; issues: Issue[] } {
+  const map = new Map<string, Row>(), issues: Issue[] = [];
+  input.forEach((value, i) => {
+    const p = path + "[" + i + "]";
+    if (!record(value)) { issues.push(err("invalid_source_record", p, "Kaynak kaydı nesne olmalı.")); return; }
+    const key = normalize(value[field]);
+    if (!key) { issues.push(err("invalid_source_id", p + "." + field, "Kaynak kimliği geçersiz.")); return; }
+    if (map.has(key)) issues.push(err("duplicate_source_record", p + "." + field, "Aynı kaynak kimliği iki kez sunulamaz."));
+    else map.set(key, value);
+  });
+  return { map, issues };
+}
+function snapshotMatches(event: Row, turnNo: number): boolean {
+  const snap = record(event.evidence_snapshot) ? event.evidence_snapshot : null;
+  if (!snap) return false;
+  if (event.basis === "direct_message" || event.basis === "roll_result") {
+    const rawIds = Array.isArray(event.evidence_message_ids) ? event.evidence_message_ids.map(decimalId) : null;
+    const messages = Array.isArray(snap.messages) ? snap.messages : null;
+    if (!rawIds || rawIds.length < 1 || rawIds.some(x => x === null) || !messages || messages.length !== rawIds.length) return false;
+    const expected = new Set(rawIds as string[]);
+    for (const item of messages) {
+      if (!record(item)) return false;
+      const id = decimalId(item.id);
+      if (!id || !expected.has(id) || item.turn_no !== turnNo || item.player_role !== "player") return false;
+      if (event.basis === "direct_message" && !["action", "chat"].includes(String(item.kind))) return false;
+      if (event.basis === "roll_result" && item.kind !== "roll") return false;
+      expected.delete(id);
+    }
+    return expected.size === 0;
+  }
+  if (event.basis === "server_event") {
+    const rawSeqs = Array.isArray(event.inventory_event_seqs) ? event.inventory_event_seqs.map(decimalId) : null;
+    const entries = Array.isArray(snap.inventory_events) ? snap.inventory_events : null;
+    if (!rawSeqs || rawSeqs.length < 1 || rawSeqs.some(x => x === null) || !entries || entries.length !== rawSeqs.length) return false;
+    const expected = new Set(rawSeqs as string[]);
+    for (const item of entries) {
+      if (!record(item)) return false;
+      const seq = decimalId(item.event_seq);
+      if (!seq || !expected.has(seq) || typeof item.player_id !== "string" || !UUID.test(item.player_id) || item.event_type === "handoff_snapshot") return false;
+      expected.delete(seq);
+    }
+    return expected.size === 0;
+  }
+  return false;
+}
+function subjectMatches(ref: unknown, key: unknown, prefix: string): boolean {
+  if (typeof ref !== "string" || typeof key !== "string" || !ref.startsWith(prefix)) return false;
+  const suffix = ref.slice(prefix.length);
+  return suffix.length > 0 && (key === suffix || key === ref);
+}
+
+function resolvePlayerMessage(ref: Row, bundle: SourceBundle, turnNo: number) {
+  const id = typeof ref.message_id === "string" ? ref.message_id : "";
+  const row = bundle.player_messages.find(x => record(x) && decimalId(x.id) === id);
+  if (!record(row)) return { issue: err("player_message_not_found", "evidence_refs", "Oyuncu mesajı aynı oda için sunulan kaynaklarda bulunamadı.") };
+  if (!sameId(row.room_id, bundle.room_id)) return { issue: err("player_message_room_mismatch", "evidence_refs", "Mesaj başka bir odaya ait.") };
+  if (row.turn_no !== turnNo) return { issue: err("player_message_turn_mismatch", "evidence_refs", "Mesaj kanıt turuyla eşleşmiyor.") };
+  if (!UUID.test(String(row.player_id ?? "")) || row.player_role !== "player" || !["action", "chat"].includes(String(row.kind))) {
+    return { issue: err("player_message_not_player_action", "evidence_refs", "Mesaj doğrulanmış oyuncu eylemi/sohbeti değil.") };
+  }
+  return { source: { source_kind: "player_message", source_id: id, proof_level: "attempt_only" as const, turn_no: turnNo } };
+}
+function resolveCheckReceipt(ref: Row, bundle: SourceBundle, turnNo: number) {
+  const id = typeof ref.receipt_id === "string" ? ref.receipt_id.toLowerCase() : "";
+  const row = bundle.check_receipts.find(x => record(x) && sameId(x.receipt_id, id));
+  if (!record(row)) return { issue: err("check_receipt_not_found", "evidence_refs", "S-02 kontrol makbuzu kaynak projeksiyonunda bulunamadı.") };
+  if (!UUID.test(id) || !UUID.test(String(row.player_id ?? "")) || row.request_kind !== "check") return { issue: err("check_receipt_identity_invalid", "evidence_refs", "S-02 kaydı doğrulanmış yetenek kontrolü makbuzu değil.") };
+  if (!sameId(row.room_id, bundle.room_id)) return { issue: err("check_receipt_room_mismatch", "evidence_refs", "S-02 makbuzu başka bir odaya ait.") };
+  if (row.turn_no !== turnNo) return { issue: err("check_receipt_turn_mismatch", "evidence_refs", "Zar makbuzu kanıt turuyla eşleşmiyor.") };
+  if (!record(row.result)) return { issue: err("check_receipt_result_invalid", "evidence_refs", "S-02 sonuç nesnesi eksik.") };
+  const r = row.result, abilities = ["str", "dex", "con", "int", "wis", "cha"];
+  if (typeof r.ability !== "string" || !abilities.includes(r.ability) ||
+      typeof r.dc !== "number" || !Number.isInteger(r.dc) || r.dc < 1 || r.dc > 30 ||
+      typeof r.total !== "number" || !Number.isInteger(r.total) || r.total < -100 || r.total > 200 ||
+      typeof r.success !== "boolean" || r.success !== (r.total >= r.dc)) {
+    return { issue: err("check_receipt_result_invalid", "evidence_refs", "S-02 sonucu yetenek, DC, toplam veya başarı hesabıyla tutarsız.") };
+  }
+  if (r.natural != null && (typeof r.natural !== "number" || !Number.isInteger(r.natural) || r.natural < 1 || r.natural > 20)) {
+    return { issue: err("check_receipt_natural_invalid", "evidence_refs", "Doğal d20 sonucu 1–20 aralığında değil.") };
+  }
+  if (row.gm_message_id != null && !decimalId(String(row.gm_message_id))) return { issue: err("check_receipt_gm_message_invalid", "evidence_refs", "GM mesaj referansı geçersiz.") };
+  return { source: {
+    source_kind: "s02_check_receipt", source_id: id, proof_level: "mechanical_result" as const, turn_no: turnNo,
+    details: { ability: r.ability, skill: typeof r.skill === "string" ? r.skill : null, dc: r.dc, total: r.total, success: r.success, natural: Number.isInteger(r.natural) ? r.natural : null }
+  } };
+}
+function resolveMemoryEvent(ref: Row, proposalEvent: Row, bundle: SourceBundle, turnNo: number) {
+  const runId = typeof ref.run_id === "string" ? ref.run_id.toLowerCase() : "";
+  const run = bundle.memory_shadow_runs.find(x => record(x) && sameId(x.run_id, runId));
+  if (!record(run)) return { issue: err("memory_shadow_run_not_found", "evidence_refs", "Memory Shadow kaydı aynı oda kaynaklarında bulunamadı.") };
+  if (!UUID.test(runId) || !sameId(run.room_id, bundle.room_id)) return { issue: err("memory_shadow_room_mismatch", "evidence_refs", "Memory Shadow başka bir odaya ait.") };
+  if (run.status !== "applied") return { issue: err("memory_shadow_not_applied", "evidence_refs", "Memory Shadow uygulanmış değil; preview/stale kayıt kanıt sayılmaz.") };
+  if (run.turn_no !== turnNo) return { issue: err("memory_shadow_turn_mismatch", "evidence_refs", "Memory Shadow kaydı kanıt turuyla eşleşmiyor.") };
+  if (!Array.isArray(run.events)) return { issue: err("memory_shadow_events_missing", "evidence_refs", "Memory Shadow olay listesi eksik.") };
+  const ev = run.events.find(x => record(x) && x.operation_id === ref.operation_id);
+  if (!record(ev)) return { issue: err("memory_shadow_event_not_found", "evidence_refs", "Memory Shadow operation_id bulunamadı.") };
+  if (ev.proof_status !== "source_confirmed") return { issue: err("memory_shadow_proof_not_confirmed", "evidence_refs", "Kaynak sınıfı source_confirmed değil.") };
+  if (ev.claim !== proposalEvent.claim) return { issue: err("memory_shadow_claim_mismatch", "claim", "Gözcü iddiası kanonik Memory Shadow iddiasıyla birebir eşleşmiyor.") };
+  const policy = MEMORY_POLICY[String(proposalEvent.event_type)];
+  if (!policy || ev.event_kind !== policy.kind || ev.collection !== policy.collection ||
+      !policy.changes.includes(String(ev.change_type)) ||
+      !subjectMatches(proposalEvent.subject_ref, ev.subject_key, policy.prefix)) {
+    return { issue: err("memory_shadow_semantics_mismatch", "evidence_refs", "Kaynak olayın türü, koleksiyonu, değişikliği veya öznesi önerilen macera olayıyla uyuşmuyor.") };
+  }
+  if (!snapshotMatches(ev, turnNo)) return { issue: err("memory_shadow_snapshot_invalid", "evidence_refs", "Memory Shadow kanıt snapshot'ı kaynak kimlikleriyle ve turla eşleşmiyor.") };
+  return { source: { source_kind: "memory_shadow_event", source_id: runId + ":" + String(ref.operation_id), proof_level: "source_confirmed_provenance" as const, turn_no: turnNo } };
+}
+function resolveV4Receipt(ref: Row, bundle: SourceBundle, turnNo: number) {
+  const id = typeof ref.request_id === "string" ? ref.request_id.toLowerCase() : "";
+  const row = bundle.gm_update_receipts.find(x => record(x) && sameId(x.request_id, id));
+  if (!record(row)) return { issue: err("gm_update_receipt_not_found", "evidence_refs", "GM_UPDATE_V4 makbuzu kaynak projeksiyonunda bulunamadı.") };
+  if (!UUID.test(id) || !sameId(row.room_id, bundle.room_id)) return { issue: err("gm_update_receipt_room_mismatch", "evidence_refs", "V4 makbuzu doğrulanmış odaya ait değil.") };
+  if (row.found !== true || row.replayable !== true || row.mechanical_status !== "replayed" || row.narrative_status !== "applied") {
+    return { issue: err("gm_update_receipt_not_committed", "evidence_refs", "V4 makbuzu anlatının kaydedildiğini doğrulamıyor.") };
+  }
+  if (row.turn !== turnNo) return { issue: err("gm_update_receipt_turn_mismatch", "evidence_refs", "V4 makbuzu kanıt turuyla eşleşmiyor.") };
+  if (typeof row.memory_revision !== "number" || !Number.isSafeInteger(row.memory_revision) || row.memory_revision < 1) {
+    return { issue: err("gm_update_receipt_revision_invalid", "evidence_refs", "V4 makbuzunda geçerli bellek sürümü yok.") };
+  }
+  return { source: { source_kind: "gm_update_v4_receipt", source_id: id, proof_level: "durable_turn_commit" as const, turn_no: turnNo, details: { memory_revision: row.memory_revision } } };
+}
+function resolveRef(ref: Row, event: Row, bundle: SourceBundle, turnNo: number) {
+  switch (ref.source_kind) {
+    case "player_message": return resolvePlayerMessage(ref, bundle, turnNo);
+    case "s02_check_receipt": return resolveCheckReceipt(ref, bundle, turnNo);
+    case "memory_shadow_event": return resolveMemoryEvent(ref, event, bundle, turnNo);
+    case "gm_update_v4_receipt": return resolveV4Receipt(ref, bundle, turnNo);
+    default: return { issue: err("unsupported_evidence_source", "evidence_refs", "Bu kanıt kaynağı Resolver tarafından desteklenmiyor.") };
+  }
+}
+
+/**
+ * Resolves a model proposal against trusted, room-scoped source projections.
+ * expectedRoomId MUST come from independently authenticated server context.
+ * This pure function never writes state, accepts transitions or advances nodes.
+ */
+export function resolveAdventureEvidence(
+  proposal: unknown, packageValue: unknown, activeNodeId: string,
+  expectedRoomId: string, evidenceTurnNo: number, sourceValue: unknown
+): ResolveResult {
+  const result: ResolveResult = {
+    ok: false, room_id: expectedRoomId, evidence_turn_no: evidenceTurnNo,
+    resolved_events: [], rejected_events: [], transition_assessments: [], issues: []
+  };
+  if (!UUID.test(expectedRoomId)) { result.issues.push(err("invalid_room_id", "expectedRoomId", "Sunucudan gelen beklenen oda UUID'si geçerli olmalı.")); return result; }
+  if (!Number.isSafeInteger(evidenceTurnNo) || evidenceTurnNo < 0) { result.issues.push(err("invalid_evidence_turn", "evidenceTurnNo", "Kanıt turu sıfır veya daha büyük tam sayı olmalı.")); return result; }
+  const pkg = validateAdventurePackage(packageValue);
+  if (!pkg.ok) { result.issues.push(err("package_invalid", "package", "Geçerli macera paketi gerekli.")); return result; }
+  const proposalCheck = validateAdventureWatchProposal(proposal, packageValue, activeNodeId);
+  if (!proposalCheck.ok || !record(proposal)) { result.issues.push(...proposalCheck.issues); return result; }
+  const shaped = sourceBundle(sourceValue, expectedRoomId);
+  if (!shaped.bundle) { result.issues.push(...shaped.issues); return result; }
+  const bundle = shaped.bundle;
+  const indexes = [
+    indexRows(bundle.player_messages, "player_messages", "id", decimalId),
+    indexRows(bundle.check_receipts, "check_receipts", "receipt_id", v => typeof v === "string" && UUID.test(v) ? v.toLowerCase() : null),
+    indexRows(bundle.memory_shadow_runs, "memory_shadow_runs", "run_id", v => typeof v === "string" && UUID.test(v) ? v.toLowerCase() : null),
+    indexRows(bundle.gm_update_receipts, "gm_update_receipts", "request_id", v => typeof v === "string" && UUID.test(v) ? v.toLowerCase() : null)
+  ];
+  for (const entry of indexes) result.issues.push(...entry.issues);
+  if (result.issues.length) return result;
+
+  const byOperation = new Map<number, ResolvedEvent>();
+  for (let index = 0; index < proposal.observed_events.length; index++) {
+    const event = proposal.observed_events[index];
+    const operationId = record(event) && Number.isSafeInteger(event.operation_id) ? event.operation_id as number : null;
+    if (!record(event) || !Array.isArray(event.evidence_refs)) {
+      result.rejected_events.push({ operation_id: operationId, issues: [err("invalid_event", "observed_events[" + index + "]", "Olay önerisi veya kanıt listesi geçersiz.")] });
+      continue;
+    }
+    const resolvedSources: ResolvedSource[] = [], eventIssues: Issue[] = [];
+    for (let j = 0; j < event.evidence_refs.length; j++) {
+      const ref = event.evidence_refs[j];
+      if (!record(ref)) { eventIssues.push(err("invalid_evidence_ref", "observed_events[" + index + "].evidence_refs[" + j + "]", "Kanıt referansı nesne olmalı.")); continue; }
+      const resolved = resolveRef(ref, event, bundle, evidenceTurnNo);
+      if (resolved.issue) eventIssues.push({ ...resolved.issue, path: "observed_events[" + index + "].evidence_refs[" + j + "]" + (resolved.issue.path === "evidence_refs" ? "" : "." + resolved.issue.path) });
+      else if (resolved.source) resolvedSources.push(resolved.source);
+    }
+    if (eventIssues.length || resolvedSources.length !== event.evidence_refs.length) {
+      result.rejected_events.push({ operation_id: operationId, issues: eventIssues.length ? eventIssues : [err("evidence_incomplete", "observed_events[" + index + "].evidence_refs", "Bütün kanıt referansları çözümlenemedi.")] });
+      continue;
+    }
+    const resolvedEvent: ResolvedEvent = {
+      operation_id: operationId as number,
+      event_type: String(event.event_type),
+      ...(typeof event.subject_ref === "string" ? { subject_ref: event.subject_ref } : {}),
+      claim: String(event.claim), sources: resolvedSources,
+      truth_confirmed: false, advancement_eligible: false
+    };
+    result.resolved_events.push(resolvedEvent);
+    byOperation.set(resolvedEvent.operation_id, resolvedEvent);
+  }
+
+  for (const candidate of proposal.transition_candidates) {
+    if (!record(candidate)) continue;
+    const evidenceIds = Array.isArray(candidate.evidence_operation_ids) ? candidate.evidence_operation_ids.filter((x): x is number => Number.isSafeInteger(x)) : [];
+    const allResolved = evidenceIds.length > 0 && evidenceIds.every(id => byOperation.has(id));
+    result.transition_assessments.push({
+      transition_id: String(candidate.transition_id),
+      target_node_id: String(candidate.target_node_id),
+      status: "blocked",
+      reason: allResolved ? "typed_completion_policy_missing" : "unresolved_evidence",
+      resolved_operation_ids: evidenceIds.filter(id => byOperation.has(id))
+    });
+  }
+  result.ok = result.issues.length === 0;
+  return result;
+}
