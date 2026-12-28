@@ -17,15 +17,18 @@
 
 Supabase'in private bucket dosyaları public URL ile değil, authenticated endpoint veya süreli imzalı URL ile erişime açılır. Bu motor imzalı URL üretmez; dosyayı yalnızca server-side adapter ile okur. Bucket public yapılmamalı ve oyuncu/anon rollerine nesne okuma izni veren geniş bir Storage policy eklenmemelidir.
 
-### Nesne yayınlama şartları
+### Nesne yayınlama
 
-Bu adapter yalnızca okur. İlerideki import/publish servisi dosyayı aynı sabit yola yüklerken:
-- `application/json` içerik türünü kullanmalı.
-- Aynı paket kimliği+sürümü için mevcut nesnenin üzerine yazmamalı.
-- Önce tam runtime paket doğrulamasını, sonra SHA-256'yı hesaplamalı.
-- Manifestoya yazılan digest'i tam olarak yüklenen UTF-8 JSON baytlarının digest'i olarak kaydetmeli.
-- Yeni içerik için yeni sürüm ve yeni manifest yayınlamalı.
+`createAdventurePackagePublisherV1`, özel depoya sunucu taraflı paket yayını yapar:
+- Ham UTF-8 JSON baytlarını boyut sınırı içinde alır.
+- JSON parse ve ilgili world/adventure/reference strict schema validation işlemini upload öncesinde yapar.
+- Aynı ham baytlar üzerinde SHA-256 hesaplar.
+- Dosyayı `application/json` ile sabit yola `POST` eder.
+- `x-upsert: false` kullanır; aynı paket kimliği+sürümü için mevcut nesne asla üzerine yazılmaz.
+- Sonuç olarak manifestoda saklanması gereken digest'i ve tam paket kimliğini döndürür.
+
+Yeni içerik için yeni paket sürümü ve yeni kampanya manifestosu yayınlanmalıdır. Publisher kampanya manifestosu kaydetmez veya odaya atama yapmaz.
 
 ### Henüz yapılmamış olanlar
 
-Bucket'ın projede oluşturulması/özelliklerinin doğrulanması, private upload/publish adapter'ı, immutable kampanya manifestosu kayıt deposu, oda-kampanya atama RPC'si ve Orchestrator bağlantısı bu teslimatın dışında. Bu adapter gerçek bir depoda smoke-test edilmedi; yalnızca sahte HTTP yanıtlarıyla test edilir. Canlı projede bucket veya nesne oluşturulmadı.
+Bucket'ın projede oluşturulması/özelliklerinin doğrulanması, immutable kampanya manifestosu kayıt deposu, oda-kampanya atama RPC'si ve Orchestrator bağlantısı hâlâ eksiktir. Okuma ve yayın adapter'ları gerçek bir depoda smoke-test edilmedi; yalnızca sahte HTTP yanıtlarıyla test edilir. Canlı projede bucket veya nesne oluşturulmadı.
