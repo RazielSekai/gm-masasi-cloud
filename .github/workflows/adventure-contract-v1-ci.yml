@@ -1,0 +1,47 @@
+name: GM Masası Adventure Contract V1 CI
+
+on:
+  push:
+    branches:
+      - research/adventure-package-contract-v1
+    paths:
+      - ".github/workflows/adventure-contract-v1-ci.yml"
+      - "adventures/**"
+      - "supabase/functions/_shared/adventure-*.v1.ts"
+      - "supabase/functions/_shared/adventure-*.v1.test.mjs"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/adventure-contract-v1-ci.yml"
+      - "adventures/**"
+      - "supabase/functions/_shared/adventure-*.v1.ts"
+      - "supabase/functions/_shared/adventure-*.v1.test.mjs"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  adventure-contract-regression:
+    name: Adventure package, state, evidence and resolver tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout isolated branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run all adventure contract regression tests
+        run: |
+          node --version
+          node --experimental-strip-types --test \
+            supabase/functions/_shared/adventure-package.v1.test.mjs \
+            supabase/functions/_shared/adventure-state.v1.test.mjs \
+            supabase/functions/_shared/adventure-completion-policy.v1.test.mjs \
+            supabase/functions/_shared/adventure-evidence.v1.test.mjs \
+            supabase/functions/_shared/adventure-evidence-resolver.v1.test.mjs
