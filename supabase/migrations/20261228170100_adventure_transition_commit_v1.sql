@@ -55,7 +55,7 @@ CREATE TABLE gm_adventure.cursors (
     CHECK (protocol='GM_ADVENTURE_CURSOR_V1'),
   schema_version smallint NOT NULL DEFAULT 1 CHECK (schema_version=1),
   package_id text NOT NULL CHECK (package_id ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
-  package_version text NOT NULL CHECK (package_version ~ '^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$'),
+  package_version text NOT NULL CHECK (package_version ~ '^[0-9]+[.][0-9]+[.][0-9]+([-+][0-9A-Za-z.-]+)?$'),
   active_node_id text NOT NULL CHECK (active_node_id ~ '^node:[a-z0-9]+(-[a-z0-9]+)*$'),
   revision bigint NOT NULL DEFAULT 0 CHECK (revision >= 0 AND revision <= 9007199254740991),
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -94,7 +94,7 @@ CREATE INDEX gm_adventure_receipts_room_turn_idx
 
 CREATE TABLE gm_adventure.packages (
   package_id text NOT NULL CHECK (package_id ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
-  package_version text NOT NULL CHECK (package_version ~ '^[0-9]+\\.[0-9]+\\.[0-9]+([-+][0-9A-Za-z.-]+)?$'),
+  package_version text NOT NULL CHECK (package_version ~ '^[0-9]+\[.][0-9]+\[.][0-9]+([-+][0-9A-Za-z.-]+)?$'),
   package_payload jsonb NOT NULL CHECK (
     pg_catalog.jsonb_typeof(package_payload)='object'
     AND package_payload->>'protocol'='GM_ADVENTURE_PACKAGE_V1'
@@ -465,7 +465,7 @@ BEGIN
   END IF;
   IF p_room_id IS NULL
      OR p_package_id IS NULL OR p_package_id !~ '^[a-z0-9]+(-[a-z0-9]+)*$'
-     OR p_package_version IS NULL OR p_package_version !~ '^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$'
+     OR p_package_version IS NULL OR p_package_version !~ '^[0-9]+[.][0-9]+[.][0-9]+([-+][0-9A-Za-z.-]+)?$'
      OR p_start_node_id IS NULL OR p_start_node_id !~ '^node:[a-z0-9]+(-[a-z0-9]+)*$' THEN
     RETURN pg_catalog.jsonb_build_object('status','rejected','error_code','ADVENTURE_CURSOR_INIT_INPUT_INVALID');
   END IF;
@@ -570,7 +570,7 @@ BEGIN
      OR pg_catalog.jsonb_typeof(p_plan->'package_id') IS DISTINCT FROM 'string'
      OR coalesce(p_plan->>'package_id','') !~ '^[a-z0-9]+(-[a-z0-9]+)*$'
      OR pg_catalog.jsonb_typeof(p_plan->'package_version') IS DISTINCT FROM 'string'
-     OR coalesce(p_plan->>'package_version','') !~ '^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$'
+     OR coalesce(p_plan->>'package_version','') !~ '^[0-9]+[.][0-9]+[.][0-9]+([-+][0-9A-Za-z.-]+)?$'
      OR pg_catalog.jsonb_typeof(p_plan->'transition_id') IS DISTINCT FROM 'string'
      OR coalesce(p_plan->>'transition_id','') !~ '^transition:[a-z0-9]+(-[a-z0-9]+)*$'
      OR pg_catalog.jsonb_typeof(p_plan->'from_node_id') IS DISTINCT FROM 'string'
@@ -869,7 +869,7 @@ BEGIN
   END IF;
   IF p_package_id IS NULL OR p_package_id !~ '^[a-z0-9]+(-[a-z0-9]+)*$'
      OR p_package_version IS NULL
-     OR p_package_version !~ '^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$' THEN
+     OR p_package_version !~ '^[0-9]+[.][0-9]+[.][0-9]+([-+][0-9A-Za-z.-]+)?$' THEN
     RETURN pg_catalog.jsonb_build_object('status','rejected','error_code','ADVENTURE_PACKAGE_LOOKUP_KEYS_INVALID');
   END IF;
 
@@ -921,7 +921,7 @@ BEGIN
   v_package_id := p_package->>'package_id';
   v_package_version := p_package->>'package_version';
   IF coalesce(v_package_id,'') !~ '^[a-z0-9]+(-[a-z0-9]+)*$'
-     OR coalesce(v_package_version,'') !~ '^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$' THEN
+     OR coalesce(v_package_version,'') !~ '^[0-9]+[.][0-9]+[.][0-9]+([-+][0-9A-Za-z.-]+)?$' THEN
     RETURN pg_catalog.jsonb_build_object('status','rejected','error_code','ADVENTURE_PACKAGE_IDENTITY_INVALID');
   END IF;
 
