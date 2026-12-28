@@ -1710,6 +1710,20 @@ export function mergeCurrentTurnNpcSceneUpserts(
   return [...ids];
 }
 
+/**
+ * Apply the reconciled roster to the live set used by the V4 persistence call.
+ * Replacing the contents is essential: appending the returned IDs would leave
+ * departed NPCs in the old set and silently undo the departure reconciliation.
+ */
+export function reconcileActiveSceneNpcIdSet(
+  activeSceneNpcIds: Set<string>,
+  submission: unknown,
+): void {
+  const reconciled = mergeCurrentTurnNpcSceneUpserts([...activeSceneNpcIds], submission);
+  activeSceneNpcIds.clear();
+  for (const id of reconciled) activeSceneNpcIds.add(id);
+}
+
 function safeNpcDisplayName(value: unknown, fallback: string): string {
   if (typeof value !== "string") return fallback;
   const safe = value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
@@ -3357,9 +3371,7 @@ export function createHandler(deps: Dependencies) {
               // Reconcile same-turn GM-authored NPC arrivals/departures only when
               // in_scene is explicit and the full NPC name appears in the current scene beat.
               // Merely reading an NPC or receiving a client-requested ID never changes membership.
-              for (const npcId of mergeCurrentTurnNpcSceneUpserts([...activeSceneNpcIds], call.arguments)) {
-                activeSceneNpcIds.add(npcId);
-              }
+              reconcileActiveSceneNpcIdSet(activeSceneNpcIds, call.arguments);
               v4WriteAttempted = true;
               executionStage = "v4_persistence";
               try {
