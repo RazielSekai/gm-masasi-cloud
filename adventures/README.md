@@ -99,6 +99,10 @@ Resolver hâlâ doğrudan geçiş kabul etmez: şartlar karşılansa bile değer
 
 Adaptör bir HTTP endpoint değildir ve tek başına kimlik doğrulamaz. `adventure-transition-supabase.v1.ts` servis rolüyle sabit PostgREST RPC bağımlılıklarını sağlar. Migration içindeki `gm_adventure.packages` deposu paketleri kimlik/sürümle saklar; doğrudan tablo erişimi kapalıdır, kayıtlı paket güncellenemez/silinemez ve aynı sürüme farklı içerik kaydı çakışma döndürür. Sağlayıcının `loadPackage` işlevi paketi imleçteki kimlik/sürümle bu depodan okur; `registerPackage` ise paketi önce tam TypeScript sözleşmesinden geçirip servis RPC'sine gönderir. İlk paketin içeriği yine yalnızca güvenilir sunucu kodunun verdiği `initialPackageValue` üzerinden kaydedilebilir; model paket atayamaz. GM Orchestrator henüz bu adaptörü çağırmıyor.
 
+## Kaynak gizliliği
+
+**Bu depo herkese açıktır.** GitHub kaynak yükleyicisinin okuduğu paket dosyaları da herkese açıktır. `gm_reference`, `secret_refs` veya GM notları bir gizlilik/erişim kontrolü değildir. Tam GM sırları içeren kampanyaları bu depoda yayımlama. Bu akış yalnızca açıkça kamuya açık olmasında sakınca olmayan veya sırlardan arındırılmış paketleri içindir. Özel kampanyalar güvenilir sunucu tarafında özel depoya kaydedilmelidir; özel kaynak seed/registration akışı tamamlanmadan oda ataması yapılmamalıdır. Ayrıntı: `adventures/packages/README.md`.
+
 ## Katalog ve kaynak yükleyicisi V1
 
 `adventures/catalog.v1.json`, sürümlü kaynakların allow-list kataloğudur. Her girdi tam `package_id`, `package_version`, `status` (`draft`, `published`, `retired`) ve kimlik/sürümden türetilen sabit `path` taşır. Katalog boş olabilir; boş katalog hiçbir paketin atanabilir olmadığı anlamına gelir. `adventures/packages/README.md` dosya düzenini ve yayınlama kurallarını açıklar.
