@@ -423,7 +423,7 @@ BEGIN
   UPDATE public.dnd_players SET character=v_pc_two_sheet
    WHERE id=v_pc_two AND room_id=v_room;
   UPDATE gm_s02.bindings SET approved_sheet=v_pc_two_sheet
-   WHERE room_id=v_room AND member_id=v_pc_two AND approved_revision=revision;
+   WHERE room_id=v_room AND member_id=v_pc_two;
   IF NOT FOUND THEN RAISE EXCEPTION 'S02_AMMUNITION_SECOND_PLAYER_APPROVAL_FAILED'; END IF;
 
   SELECT (entry.ordinality-1)::integer INTO v_turn_index
@@ -497,7 +497,7 @@ BEGIN
   v_pc_two_sheet:=jsonb_set(v_pc_two_sheet,'{inventoryState}',v_pc_two_inventory,true);
   UPDATE public.dnd_players SET character=v_pc_two_sheet WHERE id=v_pc_two AND room_id=v_room;
   UPDATE gm_s02.bindings SET approved_sheet=v_pc_two_sheet
-   WHERE room_id=v_room AND member_id=v_pc_two AND approved_revision=revision;
+   WHERE room_id=v_room AND member_id=v_pc_two;
   UPDATE gm_combat.combatant_states
      SET sheet_snapshot=v_pc_two_sheet,
          resource_snapshot=jsonb_set(resource_snapshot,'{inventoryState}',v_pc_two_inventory,true),
@@ -534,7 +534,7 @@ BEGIN
   v_pc_two_sheet:=jsonb_set(v_pc_two_sheet,'{inventoryState}',v_pc_two_inventory,true);
   UPDATE public.dnd_players SET character=v_pc_two_sheet WHERE id=v_pc_two AND room_id=v_room;
   UPDATE gm_s02.bindings SET approved_sheet=v_pc_two_sheet
-   WHERE room_id=v_room AND member_id=v_pc_two AND approved_revision=revision;
+   WHERE room_id=v_room AND member_id=v_pc_two;
   UPDATE gm_combat.combatant_states
      SET sheet_snapshot=v_pc_two_sheet,
          resource_snapshot=jsonb_set(resource_snapshot,'{inventoryState}',v_pc_two_inventory,true),
