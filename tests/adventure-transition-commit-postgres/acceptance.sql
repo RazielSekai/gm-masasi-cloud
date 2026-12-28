@@ -100,7 +100,8 @@ BEGIN
     '{"total":18}'::jsonb,now()
   );
 
-  v_context := public.gm_adventure_get_transition_context_v1(v_room_id,4);
+  -- NULL makes the server derive evidence_turn_no from room.turn_no - 1.
+  v_context := public.gm_adventure_get_transition_context_v1(v_room_id,NULL);
   IF v_context->>'status'<>'found'
      OR v_context->'canonical_snapshot'->>'turn_no'<>'5'
      OR v_context->'canonical_snapshot'->>'memory_revision'<>'1'
