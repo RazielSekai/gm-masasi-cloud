@@ -60,6 +60,7 @@ Kanonik durum kaynağının kuralları:
 - `expectedRoomId` bağımsız, doğrulanmış sunucu bağlamından verilir; snapshot içindeki `room_id` ile eşleşmelidir.
 - RPC `memory_revision` değeri, `gm_memory.revision` ile aynı olmalıdır.
 - Snapshot `turn_no`, çözümlenen kanıt turunun tam olarak bir sonraki turu olmalıdır. Mevcut V4 kayıt yolu GM turunu aynı işlemde `turn_no + 1` yapar; eski veya daha ileri bir snapshot reddedilir.
+- Durum tabanlı bir politika için aynı turdaki `durable_turn_commit` V4 makbuzu da zorunludur; makbuzun `memory_revision` değeri kanonik snapshot revizyonuyla eşleşmelidir.
 - `quests`, `clues`, `decisions`, `open_threads` koleksiyonları mevcutsa dizi ve kararlı kimlikler içermelidir.
 - Eksik koleksiyon `null/unknown` olarak kalır; boş diziyle karıştırılmaz.
 - Yinelenen veya paket kimliğine dönüştürülemeyen kayıt kimlikleri reddedilir.
