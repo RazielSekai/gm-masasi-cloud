@@ -4,7 +4,8 @@ BEGIN;
 -- approval and V5 encounter projections. No client quantity is trusted.
 CREATE OR REPLACE FUNCTION gm_s02.consume_inventory_ammunition(
   p_inventory jsonb,
-  p_instance_id text
+  p_instance_id text,
+  p_expected_family text
 ) RETURNS jsonb
 LANGUAGE plpgsql
 IMMUTABLE
@@ -35,6 +36,9 @@ BEGIN
   IF coalesce(v_item #>> '{snapshot,category}',v_item->>'category','')<>'ammunition' THEN
     RAISE EXCEPTION 'V5_AMMUNITION_INSTANCE_CATEGORY_INVALID';
   END IF;
+  IF p_expected_family IS NULL OR gm_s02.ammunition_family(v_item) IS DISTINCT FROM p_expected_family THEN
+    RAISE EXCEPTION 'V5_AMMUNITION_FAMILY_CHANGED_AFTER_ROLL';
+  END IF;
   IF coalesce(v_item->>'quantity','') !~ '^[0-9]+$' THEN
     RAISE EXCEPTION 'V5_AMMUNITION_QUANTITY_INVALID';
   END IF;
@@ -58,8 +62,8 @@ BEGIN
 END;
 $fn$;
 
-ALTER FUNCTION gm_s02.consume_inventory_ammunition(jsonb,text) OWNER TO postgres;
-REVOKE ALL ON FUNCTION gm_s02.consume_inventory_ammunition(jsonb,text) FROM PUBLIC,anon,authenticated,service_role;
+ALTER FUNCTION gm_s02.consume_inventory_ammunition(jsonb,text,text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION gm_s02.consume_inventory_ammunition(jsonb,text,text) FROM PUBLIC,anon,authenticated,service_role;
 
 -- Ammunition is expended on every attempted attack, hit or miss. Consume it
 -- only in the same transaction that successfully applies the signed V5
@@ -81,7 +85,7 @@ BEGIN
   );
 
   v_old:=E'  v_idem text;';
-  v_new:=v_old||E'\n  v_ammunition_instance_id text;\n  v_player_character jsonb;\n  v_approved_sheet jsonb;\n  v_updated_inventory jsonb;\n  v_ammunition_consumed jsonb;';
+  v_new:=v_old||E'\n  v_ammunition_instance_id text;\n  v_ammunition_family text;\n  v_player_character jsonb;\n  v_approved_sheet jsonb;\n  v_updated_inventory jsonb;\n  v_ammunition_consumed jsonb;';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'V5_AMMUNITION_VARIABLE_ANCHOR_NOT_FOUND';
   END IF;
@@ -92,7 +96,8 @@ BEGIN
     ||E'  END IF;';
   v_new:=v_old||E'\n\n'
     ||E'  v_ammunition_instance_id:=nullif(v_attack->>''ammunition_instance_id'','''');\n'
-    ||E'  IF coalesce((v_attack->>''ammunition_required'')::boolean,false) AND v_ammunition_instance_id IS NULL THEN\n'
+    ||E'  v_ammunition_family:=nullif(v_attack->>''ammunition_family'','''');\n'
+    ||E'  IF coalesce((v_attack->>''ammunition_required'')::boolean,false) AND (v_ammunition_instance_id IS NULL OR v_ammunition_family IS NULL) THEN\n'
     ||E'    RAISE EXCEPTION ''V5_S02_AMMUNITION_REQUIRED_IN_ATTACK_RECEIPT'';\n'
     ||E'  END IF;\n'
     ||E'  IF v_ammunition_instance_id IS NOT NULL THEN\n'
@@ -103,7 +108,7 @@ BEGIN
     ||E'    IF NOT FOUND OR jsonb_typeof(v_player_character->''inventoryState'') IS DISTINCT FROM ''object'' THEN\n'
     ||E'      RAISE EXCEPTION ''V5_S02_AMMUNITION_PLAYER_INVENTORY_MISSING'';\n'
     ||E'    END IF;\n'
-    ||E'    v_updated_inventory:=gm_s02.consume_inventory_ammunition(v_player_character->''inventoryState'',v_ammunition_instance_id);\n'
+    ||E'    v_updated_inventory:=gm_s02.consume_inventory_ammunition(v_player_character->''inventoryState'',v_ammunition_instance_id,v_ammunition_family);\n'
     ||E'    v_player_character:=jsonb_set(v_player_character,''{inventoryState}'',v_updated_inventory,true);\n'
     ||E'    UPDATE public.dnd_players SET character=v_player_character\n'
     ||E'     WHERE id=p_member_id AND room_id=p_room_id AND role=''player'';\n'
@@ -116,7 +121,7 @@ BEGIN
     ||E'    IF NOT FOUND OR jsonb_typeof(v_approved_sheet->''inventoryState'') IS DISTINCT FROM ''object'' THEN\n'
     ||E'      RAISE EXCEPTION ''V5_S02_AMMUNITION_APPROVED_SHEET_MISSING'';\n'
     ||E'    END IF;\n'
-    ||E'    v_updated_inventory:=gm_s02.consume_inventory_ammunition(v_approved_sheet->''inventoryState'',v_ammunition_instance_id);\n'
+    ||E'    v_updated_inventory:=gm_s02.consume_inventory_ammunition(v_approved_sheet->''inventoryState'',v_ammunition_instance_id,v_ammunition_family);\n'
     ||E'    v_approved_sheet:=jsonb_set(v_approved_sheet,''{inventoryState}'',v_updated_inventory,true);\n'
     ||E'    UPDATE gm_s02.bindings SET approved_sheet=v_approved_sheet\n'
     ||E'     WHERE room_id=p_room_id AND member_id=p_member_id\n'
@@ -126,10 +131,10 @@ BEGIN
     ||E'    UPDATE gm_combat.combatant_states\n'
     ||E'       SET sheet_snapshot=jsonb_set(\n'
     ||E'             sheet_snapshot,''{inventoryState}'',\n'
-    ||E'             gm_s02.consume_inventory_ammunition(sheet_snapshot->''inventoryState'',v_ammunition_instance_id),true),\n'
+    ||E'             gm_s02.consume_inventory_ammunition(sheet_snapshot->''inventoryState'',v_ammunition_instance_id,v_ammunition_family),true),\n'
     ||E'           resource_snapshot=jsonb_set(\n'
     ||E'             resource_snapshot,''{inventoryState}'',\n'
-    ||E'             gm_s02.consume_inventory_ammunition(resource_snapshot->''inventoryState'',v_ammunition_instance_id),true),\n'
+    ||E'             gm_s02.consume_inventory_ammunition(resource_snapshot->''inventoryState'',v_ammunition_instance_id,v_ammunition_family),true),\n'
     ||E'           updated_at=clock_timestamp()\n'
     ||E'     WHERE room_id=p_room_id AND encounter_id=p_encounter_id AND actor_id=p_member_id::text;\n'
     ||E'    IF NOT FOUND THEN RAISE EXCEPTION ''V5_S02_AMMUNITION_COMBATANT_WRITE_FAILED''; END IF;\n'
