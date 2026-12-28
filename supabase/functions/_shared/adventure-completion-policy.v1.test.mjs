@@ -1,0 +1,107 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  validateAdventureCompletionPolicy,
+  evaluateAdventureCompletionPolicy
+} from "./adventure-completion-policy.v1.ts";
+
+function cluePolicy(){
+  return {policy_version:1,requirements:[{
+    requirement_id:"requirement:caravan-clue",
+    event_type:"clue_discovered",
+    source_kind:"memory_shadow_event",
+    subject_ref:"clue:northbound-caravan",
+    memory_change_type:"added"
+  }]};
+}
+function clueEvent(overrides={}){
+  return {operation_id:1,event_type:"clue_discovered",subject_ref:"clue:northbound-caravan",sources:[{
+    source_kind:"memory_shadow_event",proof_level:"source_confirmed_provenance",
+    details:{change_type:"added"}
+  }],...overrides};
+}
+
+test("geçerli, türlenmiş ipucu koşulu kabul edilir",()=>{
+  const r=validateAdventureCompletionPolicy(cluePolicy());
+  assert.equal(r.ok,true);
+  assert.equal(r.policy.requirements[0].subject_ref,"clue:northbound-caravan");
+});
+test("politika sürümü ve boş/çok büyük koşul listesi reddedilir",()=>{
+  const a=cluePolicy();a.policy_version=2;
+  assert.equal(validateAdventureCompletionPolicy(a).ok,false);
+  const b={policy_version:1,requirements:[]};
+  assert.ok(validateAdventureCompletionPolicy(b).issues.some(x=>x.code==="requirement_count_invalid"));
+});
+test("bilinmeyen alanlar, yinelenen kimlik ve aynı koşul reddedilir",()=>{
+  const a=cluePolicy();a.requirements[0].model_instruction="advance";
+  assert.ok(validateAdventureCompletionPolicy(a).issues.some(x=>x.code==="unknown_key"));
+  const b=cluePolicy();b.requirements.push({...b.requirements[0]});
+  const r=validateAdventureCompletionPolicy(b);
+  assert.ok(r.issues.some(x=>x.code==="duplicate_requirement_id"));
+  assert.ok(r.issues.some(x=>x.code==="duplicate_completion_requirement"));
+});
+test("oyuncu eylemi veya anlatı makbuzu tamamlanma koşulu olamaz",()=>{
+  const p=cluePolicy();p.requirements[0].event_type="action_attempted";
+  assert.ok(validateAdventureCompletionPolicy(p).issues.some(x=>x.code==="unsupported_completion_event"));
+  const q=cluePolicy();q.requirements[0].source_kind="gm_update_v4_receipt";
+  assert.ok(validateAdventureCompletionPolicy(q).issues.some(x=>x.code==="completion_source_mismatch"));
+});
+test("Memory Shadow koşulu doğru özne öneki ve olay değişimini ister",()=>{
+  const a=cluePolicy();a.requirements[0].subject_ref="npc:wrong";
+  assert.ok(validateAdventureCompletionPolicy(a).issues.some(x=>x.code==="completion_subject_invalid"));
+  const b=cluePolicy();b.requirements[0].memory_change_type="resolved";
+  assert.ok(validateAdventureCompletionPolicy(b).issues.some(x=>x.code==="completion_change_type_invalid"));
+});
+test("roll koşulu S-02 yeteneği ve sonucu ile tanımlanır",()=>{
+  const p={policy_version:1,requirements:[{
+    requirement_id:"requirement:successful-stealth",
+    event_type:"roll_resolved",source_kind:"s02_check_receipt",
+    ability:"dex",check_outcome:"success"
+  }]};
+  assert.equal(validateAdventureCompletionPolicy(p).ok,true);
+  p.requirements[0].ability="luck";
+  assert.ok(validateAdventureCompletionPolicy(p).issues.some(x=>x.code==="completion_ability_invalid"));
+});
+test("eşleşen kanıt politikayı yalnızca incelemeye hazır kılar",()=>{
+  const r=evaluateAdventureCompletionPolicy(cluePolicy(),[clueEvent()]);
+  assert.equal(r.satisfied,true);
+  assert.deepEqual(r.satisfied_requirement_ids,["requirement:caravan-clue"]);
+  assert.deepEqual(r.matched_operation_ids,[1]);
+});
+test("yanlış özne veya olay türü koşulu karşılamaz",()=>{
+  const a=clueEvent({subject_ref:"clue:other"});
+  const r=evaluateAdventureCompletionPolicy(cluePolicy(),[a]);
+  assert.equal(r.satisfied,false);
+  assert.equal(r.missing_requirements[0].reason,"matching_event_missing");
+});
+test("GM-authored veya yalnızca girişim düzeyindeki kaynaklar yeterli değildir",()=>{
+  const a=clueEvent({sources:[{source_kind:"memory_shadow_event",proof_level:"attempt_only",details:{change_type:"added"}}]});
+  const b=clueEvent({sources:[{source_kind:"memory_shadow_event",proof_level:"source_confirmed_provenance",details:{change_type:"added"}}]});
+  b.sources[0].proof_level="source_confirmed_provenance";
+  const r=evaluateAdventureCompletionPolicy(cluePolicy(),[a]);
+  assert.equal(r.satisfied,false);
+  assert.equal(r.missing_requirements[0].reason,"matching_source_missing");
+});
+test("farklı Memory Shadow change_type koşulu karşılamaz",()=>{
+  const e=clueEvent({sources:[{source_kind:"memory_shadow_event",proof_level:"source_confirmed_provenance",details:{change_type:"updated"}}]});
+  assert.equal(evaluateAdventureCompletionPolicy(cluePolicy(),[e]).satisfied,false);
+});
+test("S-02 sonucu yetenek ve başarı durumu ile eşleşir",()=>{
+  const p={policy_version:1,requirements:[{requirement_id:"requirement:stealth",event_type:"roll_resolved",source_kind:"s02_check_receipt",ability:"dex",check_outcome:"success"}]};
+  const e={operation_id:2,event_type:"roll_resolved",sources:[{source_kind:"s02_check_receipt",proof_level:"mechanical_result",details:{ability:"dex",success:true}}]};
+  assert.equal(evaluateAdventureCompletionPolicy(p,[e]).satisfied,true);
+  e.sources[0].details.success=false;
+  assert.equal(evaluateAdventureCompletionPolicy(p,[e]).satisfied,false);
+});
+test("tek bir olay birden fazla zorunlu koşulu karşılamak için tekrar kullanılamaz",()=>{
+  const p=cluePolicy();p.requirements.push({...p.requirements[0],requirement_id:"requirement:second-clue"});
+  const r=evaluateAdventureCompletionPolicy(p,[clueEvent()]);
+  assert.equal(r.satisfied,false);
+  assert.equal(r.satisfied_requirement_ids.length,1);
+  assert.equal(r.missing_requirements.length,1);
+});
+test("geçersiz politika fail-closed sonuç verir",()=>{
+  const r=evaluateAdventureCompletionPolicy({policy_version:1,requirements:[]},[clueEvent()]);
+  assert.equal(r.satisfied,false);
+  assert.deepEqual(r.matched_operation_ids,[]);
+});
