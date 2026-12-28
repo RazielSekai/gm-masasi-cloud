@@ -1547,6 +1547,10 @@ export function resolveDirectAddressedSceneNpcCandidates(
       });
     }
   }
+  for (const key of sceneEvidenceNames) {
+    const existing = names.get(key);
+    if (existing) existing.inSceneEvidence = true;
+  }
 
   const messageTokens = [...userMessage.matchAll(/[\p{L}][\p{L}\p{M}-]*/gu)]
     .map((match) => match[0]);
@@ -1586,7 +1590,10 @@ export function resolveDirectAddressedSceneNpcCandidates(
     seen.add(npcId);
 
     if (record) {
-      matches.push(record);
+      matches.push({
+        ...record,
+        scene_presence_evidence: candidate.inSceneEvidence === true,
+      });
       continue;
     }
 
@@ -1616,6 +1623,7 @@ export function resolveDirectAddressedSceneNpcCandidates(
         in_scene: candidate.inSceneEvidence === true,
         facts: relatedFacts,
       },
+      scene_presence_evidence: candidate.inSceneEvidence === true,
       known_fact_refs: [],
       unaware_fact_refs: [],
       relationships: [],
@@ -1631,18 +1639,23 @@ export function resolveDirectAddressedSceneNpcCandidates(
  * membership. V4 materializes every id in this list as in_scene=true.
  */
 export function buildActiveSceneNpcIds(
-  explicitNpcIds: unknown,
+  serverActiveSceneNpcIds: unknown,
   directAddressedNpcRecords: unknown,
 ): string[] {
+  // The session projection is server-owned. Player-supplied context IDs are
+  // never allowed to become scene membership merely because they were read.
   const ids = new Set<string>(
-    Array.isArray(explicitNpcIds)
-      ? explicitNpcIds.filter((id): id is string => typeof id === "string" && NPC_ID_RE.test(id))
+    Array.isArray(serverActiveSceneNpcIds)
+      ? serverActiveSceneNpcIds.filter((id): id is string => typeof id === "string" && NPC_ID_RE.test(id))
       : [],
   );
   if (!Array.isArray(directAddressedNpcRecords)) return [...ids].slice(0, 8);
 
   for (const npc of directAddressedNpcRecords) {
-    if (!isRecord(npc) || !isRecord(npc.current_state) || npc.current_state.in_scene !== true) continue;
+    if (!isRecord(npc) ||
+        !isRecord(npc.current_state) ||
+        npc.current_state.in_scene !== true ||
+        npc.scene_presence_evidence !== true) continue;
     const id = typeof npc.npc_id === "string" ? npc.npc_id
       : typeof npc.id === "string" ? npc.id
       : typeof npc.key === "string" ? npc.key
@@ -2598,10 +2611,28 @@ export function createHandler(deps: Dependencies) {
           location: typeof currentState.location === "string" ? currentState.location.slice(0, 160) : null,
         };
       });
+      const narrativeSessionSnapshot = isRecord(initial.privateNarrativeContext) &&
+        isRecord(initial.privateNarrativeContext.session)
+        ? initial.privateNarrativeContext.session
+        : {};
+      const serverActiveSceneNpcIds = Array.isArray(narrativeSessionSnapshot.stored_active_scene_npc_ids)
+        ? narrativeSessionSnapshot.stored_active_scene_npc_ids
+        : [];
+      const serverActiveSceneNpcIdSet = new Set(
+        serverActiveSceneNpcIds.filter((id: unknown) => typeof id === "string" && NPC_ID_RE.test(id)),
+      );
+      const directAddressedNpcIdSet = new Set(
+        directAddressedNpcRecords.map((npc) => npc.npc_id || npc.id || npc.key).filter((id): id is string =>
+          typeof id === "string" && NPC_ID_RE.test(id)),
+      );
       const privateNpcRecordsForTurn = [
         ...directAddressedNpcRecords,
-        ...existingPrivateNpcRecords.filter((npc: AnyRecord) =>
-          !directAddressedNpcRecords.some((directNpc) => directNpc.npc_id === (npc.npc_id || npc.id || npc.key))),
+        ...existingPrivateNpcRecords.filter((npc: AnyRecord) => {
+          const npcId = npc.npc_id || npc.id || npc.key;
+          return typeof npcId === "string" &&
+            serverActiveSceneNpcIdSet.has(npcId) &&
+            !directAddressedNpcIdSet.has(npcId);
+        }),
       ].slice(0, 8);
       const privateNarrativeContextForTurn: AnyRecord = {
         ...(isRecord(initial.privateNarrativeContext) ? initial.privateNarrativeContext : {}),
@@ -2612,7 +2643,7 @@ export function createHandler(deps: Dependencies) {
       // roleplay context for this turn, but only persist scene membership
       // when canonical NPC state already says in_scene=true.
       const activeSceneNpcIds = new Set<string>(
-        buildActiveSceneNpcIds(parsed.npc_ids, directAddressedNpcRecords),
+        buildActiveSceneNpcIds(serverActiveSceneNpcIds, directAddressedNpcRecords),
       );
       const activeSceneNpcRecords = privateNpcRecordsForTurn;
       let privateNpcPlan = { cues: [] as string[], usage: { input: 0, output: 0, thought: 0, total: 0 } };

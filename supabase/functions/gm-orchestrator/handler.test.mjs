@@ -12,16 +12,18 @@ import {
   narrativeBridgeScopeDigest,
 } from "../_shared/gm-v5-narrative-bridge.ts";
 
-test("directly addressed off-scene NPCs get roleplay context without being promoted into scene membership", () => {
+test("scene roster comes from the server projection, not requested NPC ids or stale presence flags", () => {
   const ids = buildActiveSceneNpcIds(
     ["npc:already-active"],
     [
-      { npc_id: "npc:remote-patron", current_state: { in_scene: false, location: "uzak bir âlem" } },
-      { npc_id: "npc:present-merchant", current_state: { in_scene: true, location: "han" } },
-      { npc_id: "npc:unknown-location", current_state: { location: "kuzey yolu" } },
+      { npc_id: "npc:requested-but-off-scene", current_state: { in_scene: true }, scene_presence_evidence: false },
+      { npc_id: "npc:remote-patron", current_state: { in_scene: false, location: "uzak bir âlem" }, scene_presence_evidence: false },
+      { npc_id: "npc:present-merchant", current_state: { in_scene: true, location: "han" }, scene_presence_evidence: true },
+      { npc_id: "npc:unknown-location", current_state: { location: "kuzey yolu" }, scene_presence_evidence: true },
     ],
   );
   assert.deepEqual(ids, ["npc:already-active", "npc:present-merchant"]);
+  assert.equal(ids.includes("npc:requested-but-off-scene"), false);
   assert.equal(ids.includes("npc:remote-patron"), false);
   assert.equal(ids.includes("npc:unknown-location"), false);
 });
