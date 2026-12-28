@@ -102,6 +102,19 @@ BEGIN
     RAISE EXCEPTION 'S02_CROSSBOW_EXPERT_LOADING_ANCHOR_NOT_FOUND';
   END IF;
 
+  -- The pre-roll guard must honor the same exemption as the committed receipt.
+  v_old:=E'      IF gm_s02.weapon_has_loading_property(v_weapon)\\n'
+    ||E'         AND v_weapon_id=ANY(coalesce(v_turn_attack_action_loading_weapon_ids,ARRAY[]::text[])) THEN';
+  v_new:=E'      IF gm_s02.weapon_has_loading_property(v_weapon)\\n'
+    ||E'         AND NOT gm_s02.character_ignores_crossbow_loading_2014(v_sheet,v_weapon,v_proficient)\\n'
+    ||E'         AND v_weapon_id=ANY(coalesce(v_turn_attack_action_loading_weapon_ids,ARRAY[]::text[])) THEN';
+
+  IF position(v_old IN v_definition)>0 THEN
+    v_definition:=replace(v_definition,v_old,v_new);
+  ELSIF position('NOT gm_s02.character_ignores_crossbow_loading_2014(v_sheet,v_weapon,v_proficient)' IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_CROSSBOW_EXPERT_LOADING_GUARD_ANCHOR_NOT_FOUND';
+  END IF;
+
   EXECUTE v_definition;
 END;
 $patch_s02_crossbow_expert_loading$;
