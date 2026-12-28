@@ -133,7 +133,7 @@ AS $fn$
 DECLARE
   v_slots integer[];
   v_caster_level integer;
-  v_pact_counts integer[]:=ARRAY[1,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,3,4,4,4];
+  v_pact_counts integer[]:=ARRAY[1,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4];
   v_pact_levels integer[]:=ARRAY[1,1,2,2,3,3,4,4,5,5,5,5,5,5,5,5,5,5,5,5];
   v_total integer:=0;
 BEGIN
