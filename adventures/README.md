@@ -112,7 +112,7 @@ node --experimental-strip-types --test \
   supabase/functions/_shared/adventure-state.v1.test.mjs \
   supabase/functions/_shared/adventure-completion-policy.v1.test.mjs \
   supabase/functions/_shared/adventure-evidence.v1.test.mjs \
-  supabase/functions/_shared/adventure-evidence-resolver.v1.test.mjs \\
+  supabase/functions/_shared/adventure-evidence-resolver.v1.test.mjs \
   supabase/functions/_shared/adventure-transition-commit.v1.test.mjs
 ```
 
