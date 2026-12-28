@@ -19,6 +19,7 @@ const policy = (overrides = {}) => ({
     requirement_id: "requirement:test:1",
     evidence_type: "currency_ledger_receipt",
     selector: { action: "credit", reason_code: "quest_reward" },
+    selector_status: "resolved",
     source_capability: "currency_ledger_receipt",
     mandatory: true,
   }],
@@ -67,6 +68,7 @@ test("missing evidence capability fails closed", () => {
       requirement_id: "requirement:test:1",
       evidence_type: "npc_item_delivery_receipt",
       selector: { recipient_ref: "npc:keeper" },
+      selector_status: "resolved",
       source_capability: "npc_item_delivery_receipt",
       mandatory: true,
     }],
@@ -140,4 +142,18 @@ test("untrusted client evidence cannot be smuggled into policy fields", () => {
     client_evidence: [{ evidence_type: "currency_ledger_receipt", receipt_id: "invented" }],
   });
   assert.equal(validateTransitionPolicyShape(p).code, "POLICY_FIELD_UNKNOWN");
+});
+
+test("unresolved selector mapping blocks even when every evidence source is available", () => {
+  const p = policy({
+    requirements: [{
+      requirement_id: "requirement:test:1", evidence_type: "currency_ledger_receipt",
+      selector: { action: "credit", reason_code: "quest_reward" }, selector_status: "draft",
+      source_capability: "currency_ledger_receipt", mandatory: true,
+    }],
+    evaluation_status: "blocked", blockers: ["POLICY_SELECTOR_NOT_RESOLVED:requirement:test:1"],
+  });
+  const result = assessTransitionPolicyReadiness(p, matrix());
+  assert.equal(result.status, "blocked");
+  assert.deepEqual(result.blockers, ["POLICY_SELECTOR_NOT_RESOLVED:requirement:test:1"]);
 });
