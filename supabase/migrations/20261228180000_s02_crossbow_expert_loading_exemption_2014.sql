@@ -103,11 +103,11 @@ BEGIN
   END IF;
 
   -- The pre-roll guard must honor the same exemption as the committed receipt.
-  v_old:=E'      IF gm_s02.weapon_has_loading_property(v_weapon)\\n'
-    ||E'         AND v_weapon_id=ANY(coalesce(v_turn_attack_action_loading_weapon_ids,ARRAY[]::text[])) THEN';
-  v_new:=E'      IF gm_s02.weapon_has_loading_property(v_weapon)\\n'
-    ||E'         AND NOT gm_s02.character_ignores_crossbow_loading_2014(v_sheet,v_weapon,v_proficient)\\n'
-    ||E'         AND v_weapon_id=ANY(coalesce(v_turn_attack_action_loading_weapon_ids,ARRAY[]::text[])) THEN';
+  v_old:='      IF gm_s02.weapon_has_loading_property(v_weapon)'||chr(10)
+    ||'         AND v_weapon_id=ANY(coalesce(v_turn_attack_action_loading_weapon_ids,ARRAY[]::text[])) THEN';
+  v_new:='      IF gm_s02.weapon_has_loading_property(v_weapon)'||chr(10)
+    ||'         AND NOT gm_s02.character_ignores_crossbow_loading_2014(v_sheet,v_weapon,v_proficient)'||chr(10)
+    ||'         AND v_weapon_id=ANY(coalesce(v_turn_attack_action_loading_weapon_ids,ARRAY[]::text[])) THEN';
 
   IF position(v_old IN v_definition)>0 THEN
     v_definition:=replace(v_definition,v_old,v_new);
