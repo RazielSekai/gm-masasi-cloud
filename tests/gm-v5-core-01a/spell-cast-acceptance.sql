@@ -38,6 +38,9 @@ BEGIN
   IF gm_combat.spell_slot_total_v1('Wizard',NULL,1,1,'{}'::jsonb)<>2
      OR gm_combat.spell_slot_total_v1('Paladin',NULL,2,1,'{}'::jsonb)<>2
      OR gm_combat.spell_slot_total_v1('Fighter','eldritch_knight',3,1,'{}'::jsonb)<>2
+     OR gm_combat.spell_slot_total_v1('Fighter','eldritch_knight',19,4,'{}'::jsonb)<>2
+     OR gm_combat.spell_slot_total_v1('Fighter','eldritch_knight',19,3,'{}'::jsonb)<>3
+     OR gm_combat.spell_slot_total_v1('Rogue','arcane_trickster',16,4,'{}'::jsonb)<>1
      OR gm_combat.spell_slot_total_v1('Rogue','arcane_trickster',2,1,'{}'::jsonb)<>0
      OR gm_combat.spell_slot_total_v1('Warlock',NULL,17,5,'{}'::jsonb)<>4
      OR gm_combat.spell_slot_total_v1('Warlock',NULL,17,4,'{}'::jsonb)<>0 THEN
@@ -430,6 +433,35 @@ BEGIN
     FROM public.dnd_players WHERE id=v_pc AND room_id=v_room;
   IF v_spellcasting->>'concentration'<>'test_concentration_cantrip_2' THEN
     RAISE EXCEPTION 'V5_CONCENTRATION_REPLACEMENT_MARKER_INVALID';
+  END IF;
+
+  -- A bonus-action spell is prohibited after any spell with an action casting
+  -- time, including an action cantrip. A non-spell action does not set this flag.
+  SELECT * INTO v_encounter FROM gm_combat.encounters
+   WHERE room_id=v_room AND status='active';
+  SELECT * INTO v_turn FROM gm_combat.turn_economy
+   WHERE encounter_id=v_encounter.encounter_id AND room_id=v_room;
+  v_attacks:=jsonb_build_array(jsonb_build_object(
+    'effect_id','test_bonus_attack','attack_instance_id','test_bonus_attack:attack:1',
+    'target_actor_id','npc:bandit','natural',13,'total',15
+  ));
+  v_effects:=jsonb_build_array(jsonb_build_object(
+    'effect_id','test_bonus_damage','target_actor_id','npc:bandit','amount',1,
+    'damage_type','acid','attack_instance_id','test_bonus_attack:attack:1'
+  ));
+  v_result:=public.gm_v5_cast_spell_v1(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter.revision,v_binding.revision,v_turn.revision,
+    v_gm,v_pc,
+    '62000000-0000-4000-8000-000000000109',
+    '63000000-0000-4000-8000-000000000109',
+    '64000000-0000-4000-8000-000000000109',
+    'spell-cast:bonus-after-action-spell',
+    'sha256:'||repeat('9',64),
+    'test_bonus_cantrip',0,true,v_attacks,v_effects
+  );
+  IF v_result->>'error_code'<>'BONUS_ACTION_SPELL_RESTRICTION' THEN
+    RAISE EXCEPTION 'V5_ACTION_SPELL_THEN_BONUS_ACTION_SPELL_NOT_REJECTED: %',v_result;
   END IF;
 
   -- Transaction rollback: fail the nested combat outbox insert after resources,
