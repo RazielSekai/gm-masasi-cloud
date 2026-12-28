@@ -394,9 +394,8 @@ BEGIN
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
-  v_old:=E'      IF v_weapon->>''equippedSlot'' NOT IN (''mainHand'',''rangedWeapon'',''offHand'') THEN';
-  v_new:=E'      IF v_weapon->>''equippedSlot'' NOT IN (''mainHand'',''rangedWeapon'',''offHand'') THEN';
-  -- Verify that the Two-Weapon Fighting patch remains in the expected pipeline.
+  v_old:=E'     OR coalesce(v_weapon->>''equippedSlot'','''') NOT IN (''mainHand'',''rangedWeapon'',''offHand'') THEN';
+  -- Verify that the preceding two-weapon migration already exposes the off-hand slot.
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_EXTRA_ATTACK_SLOT_PIPELINE_NOT_FOUND';
   END IF;
