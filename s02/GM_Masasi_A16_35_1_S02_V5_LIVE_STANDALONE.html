@@ -6403,7 +6403,7 @@ if(typeof module==='object'&&module.exports)module.exports=api;else g.GMSceneEng
     return lines.join('; ')||'Yapılandırılmış envanter boş.';
   }
   function inventoryCatalogSearchHtml(query=''){
-    const q=String(query||'').toLocaleLowerCase('tr-TR').trim();const items=INVENTORY_CATALOG.filter(x=>!q||`${x.name} ${x.category} ${x.rarity||''} ${x.weaponCategory||''}`.toLocaleLowerCase('tr-TR').includes(q)).slice(0,18);
+    const q=String(query||'').toLocaleLowerCase('tr-TR').trim();const items=INVENTORY_CATALOG.filter(x=>!q||`${x.name} ${x.category} ${x.rarity||''} ${x.weaponCategory||''} ${x.catalogGroup||''} ${x.sourceSection||''} ${x.value||''} ${x.rulesSummary||''} ${x.toolProficiencyType||''}`.toLocaleLowerCase('tr-TR').includes(q)).slice(0,18);
     if(!items.length)return '<div class="inventory-empty">Eşleşme bulunamadı. Özel eşya adını aşağıya yazabilirsin.</div>';
     return items.map(x=>{const assessment=inventoryAutomationAssessment(x);const weight= x.weightKnown===true?`${Number(x.weight)||0} lb`:(x.weightDescription?`${esc(x.weightDescription)} · kaynak ağırlığı`:'' );const meta=[x.catalogGroup||INVENTORY_CATEGORY_LABELS[x.category]||'Eşya',x.value?`Fiyat ${x.value}`:'',weight,x.containerCapacityDescription?`Kapasite ${x.containerCapacityDescription}`:'',x.toolProficiencyType?`Uzmanlık ${x.toolProficiencyType}`:'',x.damage?`${x.damage} ${x.damageType||''}`:'',x.ac?`ZS ${x.ac}`:'',(x.attunementRequired||x.effects?.requiresAttunement)?'Uyum gerektirir':'',x.variant?'Kuşanılmış eşyaya uygulanır':'',`Mekanik: ${assessment.label}`].filter(Boolean).join(' · ');return `<div class="inventory-catalog-row"><div class="inventory-catalog-copy"><strong>${esc(x.name)}</strong><small>${esc(meta)}</small>${x.rulesSummary?`<small>${esc(compactText(x.rulesSummary,190))}</small>`:''}</div><button type="button" class="btn btn-ghost inventory-small-btn" data-inventory-action="${x.variant?'apply-variant':'add'}" data-catalog-id="${esc(x.id)}">${x.variant?'Ekipmana uygula':'Ekle'}</button></div>`;}).join('');
   }
@@ -11802,7 +11802,7 @@ ${GM_NARRATIVE_DIRECTOR_V1_1_1}`
     }
     const catalogId=String(item.catalogId||item.item_id||'');
     const hasCustomMechanics=Object.keys(mechanics).length>0;
-    if(hasCustomMechanics&&(catalogId.startsWith('custom:')||snap.magic===true||snap.effects&&Object.keys(snap.effects).length||snap.rulesSummary&&String(snap.rulesSummary).trim()!==cosmeticRule))extra.m=mechanics;
+    if(hasCustomMechanics&&(catalogId.startsWith('custom:')||snap.magic===true||snap.effects&&Object.keys(snap.effects).length||snap.rulesSummary&&String(snap.rulesSummary).trim()!==cosmeticRule||snap.catalogGroup||snap.sourceSection||snap.toolProficiencyType||snap.containerCapacityDescription||snap.value||snap.weightDescription))extra.m=mechanics;
     const tuple=[catalogId,String(item.name||''),Math.max(1,Number(item.quantity)||1),String(item.equippedSlot||item.equipped_slot||'')];
     if(Object.keys(extra).length)tuple.push(extra);
     return tuple;
