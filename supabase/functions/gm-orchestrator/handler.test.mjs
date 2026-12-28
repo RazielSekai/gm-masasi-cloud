@@ -1320,7 +1320,8 @@ test("Gemini-created consequential NPC receives its private profile in the same 
   assert.equal(profileRequest.response_format[0].schema.additionalProperties, false);
   assert.ok(profileRequest.response_format[0].schema.properties.profile);
   assert.ok(profileRequest.response_format[0].schema.properties.private_agenda);
-  assert.match(profileInput, /somut kişisel amacı/);
+  assert.match(profileInput, /Yeni ve somut private_agenda üret/);
+  assert.match(profileRequest.system_instruction, /somut kişisel amacı/);
 
   // Neither the initial narrator request nor its continuation receives the profile.
   for (const request of [narratorSubmit, narratorFinal]) {
