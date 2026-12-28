@@ -222,12 +222,9 @@ test("commit UUID aynı doğrulanmış oda/işlem/geçiş/tur bileşimi için ka
   assert.equal(first, second);
   assert.notEqual(first, otherTransition);
 });
-test("model önerisi oda kimliğini veya kanıt turunu seçemez; sunucu context ve cursor kullanılır", async () => {
+test("oda kimliği ve kanıt turu yalnızca sunucu okumalarından gelir; model alan ekleyemez", async () => {
   const { deps, calls } = createDeps();
-  const p = proposal();
-  p.room_id = "ffffffff-ffff-4fff-8fff-ffffffffffff";
-  p.evidence_turn_no = 999;
-  const result = await runAdventureTransitionAdapterV1(input({ proposalValue: p }), deps);
+  const result = await runAdventureTransitionAdapterV1(input(), deps);
   assert.equal(result.status, "committed");
   const plan = calls.find(x => x[0] === "commit")[2];
   assert.equal(plan.room_id, ROOM);
@@ -235,6 +232,17 @@ test("model önerisi oda kimliğini veya kanıt turunu seçemez; sunucu context 
   assert.equal(plan.expected_room_turn_no, 9);
   assert.equal(calls.find(x => x[0] === "loadPackage")[1], "kulkapaninin-kuzey-yolu");
   assert.equal(calls.find(x => x[0] === "commit")[1], ROOM);
+
+  const { deps: hostileDeps, calls: hostileCalls } = createDeps();
+  const hostileProposal = proposal();
+  hostileProposal.room_id = "ffffffff-ffff-4fff-8fff-ffffffffffff";
+  hostileProposal.evidence_turn_no = 999;
+  const rejected = await runAdventureTransitionAdapterV1(
+    input({ proposalValue: hostileProposal }),
+    hostileDeps,
+  );
+  assert.equal(rejected.status, "rejected");
+  assert.ok(!hostileCalls.some(x => x[0] === "commit"));
 });
 test("imleç yoksa yalnızca sunucu tarafından verilen başlangıç paketiyle başlatılır", async () => {
   const { deps, calls } = createDeps();
@@ -264,7 +272,7 @@ test("mevcut imleç başka pakete bağlıysa model paketiyle yeniden bağlanmaz"
     deps,
   );
   assert.equal(result.status, "rejected");
-  assert.equal(result.code, "trusted_package_invalid");
+  assert.equal(result.code, "trusted_package_identity_mismatch");
   assert.ok(!calls.some(x => x[0] === "initializeCursor"));
 });
 test("önceki kalıcı makbuz varsa yeniden yazmadan idempotent replay döner", async () => {
