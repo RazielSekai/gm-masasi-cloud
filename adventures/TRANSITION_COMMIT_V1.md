@@ -67,6 +67,7 @@ The migration creates:
 - RLS on both private tables, no client policies, and no direct table grants to anon, authenticated or service_role.
 - Public RPC bridge functions with execution granted only to service_role:
   - \`gm_adventure_get_cursor_v1(room_id)\`
+  - `gm_adventure_get_transition_context_v1(room_id, evidence_turn_no)` — returns canonical room state and room-scoped player, S-02 check, applied Memory Shadow and V4/narrative receipt sources.
   - \`gm_adventure_get_transition_receipt_v1(room_id, commit_id)` — returns the exact persisted receipt shape required by the TypeScript replay validator.
   - \`gm_adventure_initialize_cursor_v1(room_id, package_id, package_version, start_node_id)\`
   - \`gm_adventure_commit_transition_v1(expected_room_id, plan)\`
@@ -120,9 +121,9 @@ This is an isolated integration fixture, not a separate product runtime. It vali
 
 ## Remaining integration work
 
-- Build a trusted server-side adapter/Edge Function that independently authenticates room scope, reads cursor/package/proposal/evidence/V4 snapshot, generates the commit UUID, calls \`prepareAdventureTransitionCommitV1\`, and passes only a \`prepared\` plan into the service-role RPC.
+- Build a trusted server-side adapter/Edge Function that independently authenticates room scope, reads cursor and this server-only transition context, loads an immutable trusted package version, accepts the model proposal only as untrusted input, generates the commit UUID, calls \`prepareAdventureTransitionCommitV1\`, and passes only a \`prepared\` plan into the service-role RPC.
 - Add an adapter-level test proving the room ID and source reads cannot be selected by model/browser input.
-- Add a full frozen V4 fixture acceptance that installs the actual production V4 migrations before the adventure migration. The focused fixture currently checks the exact V4 receipt contract columns and behavior used by this RPC.
+- Add a full frozen V4 fixture acceptance that installs the actual production V4 migrations before the adventure migration. The focused PostgreSQL fixture now exercises source projection shapes and the V4 receipt contract, but it remains a minimal disposable schema rather than the full production migration chain.
 - Only after review and explicit authorization should a later stage consider live migration, orchestrator wiring, or merge.
 
 ## Concurrency and failure behavior
