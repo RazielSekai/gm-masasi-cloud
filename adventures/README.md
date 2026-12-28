@@ -120,16 +120,8 @@ Branch'te SQL storage adapter'ı, değiştirilemez sürümlü paket deposu, GitH
 
 ## Testler
 
-\`\`\`sh
-node --experimental-strip-types --test \
-  supabase/functions/_shared/adventure-package.v1.test.mjs \
-  supabase/functions/_shared/adventure-state.v1.test.mjs \
-  supabase/functions/_shared/adventure-completion-policy.v1.test.mjs \
-  supabase/functions/_shared/adventure-evidence.v1.test.mjs \
-  supabase/functions/_shared/adventure-evidence-resolver.v1.test.mjs \
-  supabase/functions/_shared/adventure-transition-commit.v1.test.mjs \
-  supabase/functions/_shared/adventure-transition-adapter.v1.test.mjs \
-  supabase/functions/_shared/adventure-transition-supabase.v1.test.mjs \\\n  supabase/functions/_shared/adventure-catalog.v1.test.mjs \\\n  supabase/functions/_shared/adventure-catalog-source.v1.test.mjs
-\`\`\`
+```sh
+node --experimental-strip-types --test supabase/functions/_shared/adventure-*.v1.test.mjs
+```
 
 TypeScript doğrulama/plan modülleri saf kod olarak kalır; katalog kaynak yükleyicisi, sunucu adaptörü ve PostgREST sağlayıcısı dependency-injected testlerle; SQL adapter'ı PostgreSQL 17 disposable CI fixture'ında doğrulanır. CI ayrıca katalog kaynak yükleyicisi ve PostgREST sağlayıcısı için Deno type-check çalıştırır. Hiçbiri şu anda canlı oyun akışı veya Orchestrator tarafından çağrılmaz.
