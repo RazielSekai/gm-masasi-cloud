@@ -1462,12 +1462,19 @@ export async function applyGmUpdateV4(args, options) {
     after.decisions.splice(oldestRoll, 1);
   }
 
-  if (typeof createNpcPersonalityProfile === "function" && submittedNpcIds.size > 0) {
+  if (typeof createNpcPersonalityProfile === "function" && (submittedNpcIds.size > 0 || activeSceneNpcIds.length > 0)) {
+    const activeNpcIdSet = new Set(activeSceneNpcIds);
     for (const npc of after.npcs) {
-      if (!submittedNpcIds.has(String(npc.id)) || npc.personality_profile_v1 != null) continue;
+      const npcId = String(npc.id || npc.key || npc.npc_id || "");
+      const isActiveSceneNpc = activeNpcIdSet.has(npcId);
+      if ((!submittedNpcIds.has(npcId) && !isActiveSceneNpc) || npc.personality_profile_v1 != null) continue;
 
       try {
-        const generated = await createNpcPersonalityProfile(clone(npc), {
+        const generationInput = {
+          ...clone(npc),
+          in_scene: npc.in_scene === true || isActiveSceneNpc,
+        };
+        const generated = await createNpcPersonalityProfile(generationInput, {
           scene: typeof after.scene === "string" ? after.scene : "",
           turnNo,
         });
