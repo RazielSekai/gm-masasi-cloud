@@ -39,7 +39,7 @@ export function validateTransitionPolicyShape(policy) {
     if (!isRecord(requirement)) {
       return fail("POLICY_REQUIREMENT_INVALID", "Kanıt gereksinimi nesne olmalı.", { index });
     }
-    const requirementAllowed = new Set(["requirement_id", "evidence_type", "selector", "source_capability", "mandatory"]);
+    const requirementAllowed = new Set(["requirement_id", "evidence_type", "selector", "selector_status", "source_capability", "mandatory"]);
     if (Object.keys(requirement).some((key) => !requirementAllowed.has(key))) {
       return fail("POLICY_REQUIREMENT_FIELD_UNKNOWN", "Kanıt gereksiniminde bilinmeyen alan var.", { index });
     }
@@ -52,7 +52,7 @@ export function validateTransitionPolicyShape(policy) {
       return fail("POLICY_REQUIREMENT_ID_DUPLICATE", "Politika içinde yinelenen requirement_id var.", { requirement_id: requirement.requirement_id });
     }
     requirementIds.add(requirement.requirement_id);
-    if (!isRecord(requirement.selector) || typeof requirement.mandatory !== "boolean") {
+    if (!isRecord(requirement.selector) || !["draft", "resolved"].includes(requirement.selector_status) || typeof requirement.mandatory !== "boolean") {
       return fail("POLICY_REQUIREMENT_SELECTOR_INVALID", "selector nesne ve mandatory boolean olmalı.", { index });
     }
   }
@@ -91,6 +91,9 @@ export function assessTransitionPolicyReadiness(policy, capabilityMatrix) {
   }
 
   for (const requirement of policy.requirements) {
+    if (requirement.selector_status !== "resolved") {
+      blockers.add("POLICY_SELECTOR_NOT_RESOLVED:" + requirement.requirement_id);
+    }
     if (requirement.source_capability !== requirement.evidence_type) {
       blockers.add("EVIDENCE_CAPABILITY_ALIAS_MISMATCH:" + requirement.requirement_id);
       continue;
