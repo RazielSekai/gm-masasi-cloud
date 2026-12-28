@@ -22,8 +22,8 @@ test("Death Saves 2014 panel is embedded once in both V5 and canonical S-02 inte
 
 test("All supported S-02 standalone interfaces route character saves through the JWT-verified progression Edge Function", () => {
   for (const [label, source] of [["A16.35.0", legacyHtml], ["A16.35.1", html], ["hosted V5 test", hostedHtml], ["V5 live", liveHtml]]) {
-    assert.match(source, /supabase\\.functions\\.invoke\\('gm-character-save'/, label);
-    assert.doesNotMatch(source, /case ['"]dnd_save_character_v4['"]:\\s*n=['"]s02_save['"]/, label);
+    assert.match(source, /supabase\.functions\.invoke\('gm-character-save'/, label);
+    assert.doesNotMatch(source, /case ['"]dnd_save_character_v4['"]:\s*n=['"]s02_save['"]/, label);
   }
 });
 
