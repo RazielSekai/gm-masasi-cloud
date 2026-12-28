@@ -140,9 +140,9 @@ BEGIN
   END IF;
   IF v_race IN (
     'human','insan','dwarf','cuce','elf','highelf','woodelf','darkelf',
-    'yarield','halfelf','halforc','yar iork','tiefling','dragonborn','ejderdogan',
+    'yarield','halfelf','halforc','yariork','tiefling','dragonborn','ejderdogan',
     'aasimar','genasi','goliath','aarakocra','kenku','lizardfolk','yuan ti',
-    'triton','tortle','firbolg','bugbear','hobgoblin','orc','tabaxi','satyr',
+    'triton','tortle','firbolg','bugbear','hobgoblin','orc','tabaxi','satyr','yuanti',
     'shifter','warforged','changeling','kalashtar','harengon','owlin'
   ) THEN
     RETURN 'medium';
