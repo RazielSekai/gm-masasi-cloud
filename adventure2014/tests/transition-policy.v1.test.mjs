@@ -138,7 +138,9 @@ test("missing policy blocks the whole package", () => {
   assert.equal(result.issues[0].code, "TRANSITION_POLICY_MISSING");
 });
 
-test("client-provided narrative text is not accepted as evidence input", () => {
-  assert.equal(assessTransitionPolicyReadiness.length, 2);
-  assert.equal(assertTransitionExecutable.length, 2);
+test("untrusted client evidence cannot be smuggled into policy fields", () => {
+  const p = policy({
+    client_evidence: [{ evidence_type: "currency_ledger_receipt", receipt_id: "invented" }],
+  });
+  assert.equal(validateTransitionPolicyShape(p).code, "POLICY_FIELD_UNKNOWN");
 });
