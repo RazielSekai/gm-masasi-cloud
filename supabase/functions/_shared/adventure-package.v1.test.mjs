@@ -153,3 +153,42 @@ test("null ve dizi kökleri reddedilir", () => {
   assert.equal(validateAdventurePackage(null).ok, false);
   assert.equal(validateAdventurePackage([]).ok, false);
 });
+
+test("geçişte türlenmiş tamamlanma politikası paketin parçası olarak doğrulanır", () => {
+  const input = validPackage();
+  input.chapters[0].nodes[0].transitions[0].completion_policy = {
+    policy_version: 1,
+    requirements: [{
+      requirement_id: "requirement:caravan-clue",
+      event_type: "clue_discovered",
+      source_kind: "memory_shadow_event",
+      subject_ref: "clue:northbound-caravan",
+      memory_change_type: "added"
+    }]
+  };
+  const result = validateAdventurePackage(input);
+  assert.equal(result.ok, true);
+});
+
+test("bozuk türlenmiş tamamlanma politikası reddedilir", () => {
+  const input = validPackage();
+  input.chapters[0].nodes[0].transitions[0].completion_policy = {
+    policy_version: 1,
+    requirements: [{
+      requirement_id: "requirement:wrong-source",
+      event_type: "clue_discovered",
+      source_kind: "player_message",
+      subject_ref: "clue:northbound-caravan",
+      memory_change_type: "added"
+    }]
+  };
+  const result = validateAdventurePackage(input);
+  assert.equal(result.ok, false);
+  assert.ok(result.issues.some((x) => x.code === "completion_source_mismatch"));
+});
+
+test("eski paketlerde completion_policy zorunlu değildir", () => {
+  const result = validateAdventurePackage(validPackage());
+  assert.equal(result.ok, true);
+});
+
