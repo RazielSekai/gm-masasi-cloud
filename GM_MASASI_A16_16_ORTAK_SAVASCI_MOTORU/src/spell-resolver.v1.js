@@ -180,10 +180,14 @@
       sameStrings(receipt.target_ids, plan.target_ids);
   }
 
-  function isSharedAreaDamage(effect) {
-    return obj(effect) && effect.kind === 'damage' && obj(effect.target) &&
-      effect.target.entity_type === 'creature' && effect.target.role === 'all_eligible_creatures' &&
-      obj(effect.target.area);
+  function isSharedDamageEffect(effect) {
+    if (!obj(effect) || effect.kind !== 'damage' || !obj(effect.target) ||
+        !obj(effect.trigger) || effect.trigger.event_type !== 'spell_cast' ||
+        effect.target.entity_type !== 'creature') return false;
+    if (effect.target.role === 'all_eligible_creatures') return obj(effect.target.area);
+    var count = effect.target.count;
+    return effect.target.role === 'selected_target' && obj(count) &&
+      count.unit === 'creatures' && integer(count.maximum, 2, MAX_TARGETS);
   }
 
   function receiptKey(effectId, targetId, kind, scope) {
@@ -283,13 +287,13 @@
         return out('rejected', 'ROLL_RECEIPT_SCOPE_INVALID', 'Zar makbuzunun kapsamı target veya effect olmalı.');
       }
       if (receiptScope === 'effect') {
-        if (candidate.kind !== 'damage' || candidate.target_id !== null || !isSharedAreaDamage(receiptEffect)) {
+        if (candidate.kind !== 'damage' || candidate.target_id !== null || !isSharedDamageEffect(receiptEffect)) {
           return out('rejected', 'ROLL_RECEIPT_SCOPE_INVALID',
-            'Effect kapsamlı zar yalnız alan içindeki bütün yaratıklara uygulanan ortak hasar zarı olabilir.');
+            'Effect kapsamlı zar yalnız aynı büyü atımında birden fazla yaratığa uygulanan ortak hasar zarı olabilir.');
         }
-      } else if (candidate.kind === 'damage' && isSharedAreaDamage(receiptEffect)) {
+      } else if (candidate.kind === 'damage' && isSharedDamageEffect(receiptEffect)) {
         return out('rejected', 'ROLL_RECEIPT_SCOPE_INVALID',
-          'Alan içindeki tüm yaratıklar için hedef başına hasar makbuzu değil, tek ortak effect makbuzu kullanılmalı.');
+          'Aynı anda birden fazla yaratığa hasar veren efekt için hedef başına hasar makbuzu değil, tek ortak effect makbuzu kullanılmalı.');
       } else if (!validToken(candidate.target_id, 180) || !targetSet.has(candidate.target_id)) {
         return out('rejected', 'ROLL_RECEIPT_TARGET_INVALID', 'Hedef kapsamlı zar makbuzu planın hedeflerinden birine bağlanmalı.');
       }
@@ -339,7 +343,7 @@
     var usedReceiptIds = new Set();
     for (var eIndex = 0; eIndex < spell.effects.length; eIndex++) {
       var effect = spell.effects[eIndex];
-      var sharedAreaDamage = isSharedAreaDamage(effect);
+      var sharedAreaDamage = isSharedDamageEffect(effect);
       var sharedDamageReceipt = null;
       var sharedDamageMissing = false;
 
