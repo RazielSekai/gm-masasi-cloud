@@ -69,6 +69,10 @@ test('tools and trade goods remain distinct ordinary inventory records', () => {
   assert.equal(trade.length, 13);
   assert.equal(itemNamed('Zar seti').catalogGroup, 'Oyun Setleri');
   assert.equal(itemNamed('Gayda').catalogGroup, 'Müzik Enstrümanı');
+  assert.match(itemNamed('Kristal').rulesSummary, /büyü yapma odağı olarak kullanabilir/);
+  assert.match(itemNamed('Ökseotu filizi').rulesSummary, /druid/i);
+  assert.match(itemNamed('Röliker').rulesSummary, /rahip ya da paladin/i);
+  assert.ok(itemNamed('Zar seti').rulesSummary);
   assert.equal(itemNamed('1 lb. altın').value, '50 gp');
   assert.match(itemNamed('1 lb. altın').rulesSummary, /GM onayıyla/);
 });
