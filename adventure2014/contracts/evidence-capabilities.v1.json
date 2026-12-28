@@ -2,8 +2,8 @@
   "schema_version": 1,
   "ruleset": "D&D 5e 2014",
   "policy_engine": {
-    "status": "not_implemented",
-    "reason": "This repository has no server-side campaign transition evaluator or idempotent transition-decision receipt."
+    "status": "implemented",
+    "reason": "The integration branch contains a server-side room/turn-scoped evidence resolver and an immutable compare-and-swap transition commit (adventure-evidence-resolver.v1.ts, adventure-transition-adapter.v1.ts, adventure-transition-commit.v1.ts and gm_adventure_commit_transition_v1). The adventure2014 module remains a readiness validator, not the runtime executor."
   },
   "capabilities": [
     {
@@ -46,9 +46,9 @@
         "public.dnd_inventory_events"
       ],
       "writer": "public.dnd_apply_gm_update_v4 / dnd_apply_gm_update_v3",
-      "read_projection": "GM inventory delta batch",
-      "transition_evaluator": "missing",
-      "limitation_tr": "Player inventory add/remove can be recorded; NPC ownership and player-to-NPC delivery cannot."
+      "read_projection": "gm_adventure_get_transition_context_v1 -> projectAdventureTransitionEvidenceContextV1; same-turn V4 request IDs and item operation metadata",
+      "transition_evaluator": "implemented",
+      "limitation_tr": "The resolver verifies same-room/same-turn V4 add/remove request, item_id and quantity. The projection does not yet bind a policy requirement to a specific recipient actor, and NPC ownership/player-to-NPC delivery is not supported; readiness must remain blocked."
     },
     {
       "evidence_type": "npc_item_delivery_receipt",
@@ -61,15 +61,15 @@
     },
     {
       "evidence_type": "currency_ledger_receipt",
-      "source_state": "stored",
+      "source_state": "partial",
       "source_objects": [
         "public.dnd_currency_ledger",
         "public.dnd_gm_update_v4_receipts"
       ],
       "writer": "public.dnd_apply_gm_update_v4 (currency_ops)",
-      "read_projection": "No transition-specific projection",
-      "transition_evaluator": "missing",
-      "limitation_tr": "Currency movements are recorded, but no transition evaluator binds the entry to a specific story requirement and player set."
+      "read_projection": "gm_adventure_get_transition_context_v1 -> projectAdventureTransitionEvidenceContextV1; same-turn V4 request IDs and ledger metadata",
+      "transition_evaluator": "implemented",
+      "limitation_tr": "The resolver accepts only an exact same-turn V4 quest_reward credit and exact coin denominations. The projection does not yet bind a reward requirement to a specific recipient actor; other currency movements are not story proof."
     },
     {
       "evidence_type": "combat_effect_receipt",
@@ -162,6 +162,58 @@
       "read_projection": "No typed campaign transition projection",
       "transition_evaluator": "missing",
       "limitation_tr": "NPC memory/evidence exists, but no transition-scoped signed agreement/acceptance receipt exists."
+    },
+    {
+      "evidence_type": "player_action_receipt",
+      "label_tr": "Aynı turdaki oyuncu eylemi",
+      "source_state": "stored",
+      "source_objects": [
+        "public.dnd_messages",
+        "public.dnd_players"
+      ],
+      "writer": "Player action/chat message",
+      "read_projection": "gm_adventure_get_transition_context_v1 -> projectAdventureTransitionEvidenceContextV1",
+      "transition_evaluator": "implemented",
+      "limitation_tr": "Only proves that a player attempted an action or sent chat in the same room and turn. It does not prove a successful mechanical outcome."
+    },
+    {
+      "evidence_type": "s02_check_receipt",
+      "label_tr": "S-02 yetenek kontrolü makbuzu",
+      "source_state": "stored",
+      "source_objects": [
+        "gm_s02.roll_requests",
+        "gm_s02.receipts"
+      ],
+      "writer": "S-02 roll/check receipt flow",
+      "read_projection": "gm_adventure_get_transition_context_v1 -> projectAdventureTransitionEvidenceContextV1",
+      "transition_evaluator": "implemented",
+      "limitation_tr": "The resolver currently accepts consumed, same-room/same-turn ability check receipts of request_kind=check and verifies ability, DC, total and success. This is not a general saving-throw or combat outcome receipt."
+    },
+    {
+      "evidence_type": "memory_shadow_event_receipt",
+      "label_tr": "Kaynakla doğrulanmış hafıza olayı",
+      "source_state": "stored",
+      "source_objects": [
+        "public.dnd_memory_shadow_runs",
+        "public.dnd_memory_evidence_events"
+      ],
+      "writer": "Applied Memory Shadow run",
+      "read_projection": "gm_adventure_get_transition_context_v1 -> projectAdventureTransitionEvidenceContextV1",
+      "transition_evaluator": "implemented",
+      "limitation_tr": "Only applied same-room/same-turn source_confirmed events with matching event semantics, source IDs and evidence snapshot are accepted. GM-authored, inferred, missing or historical events do not satisfy source-confirmed requirements."
+    },
+    {
+      "evidence_type": "gm_update_v4_narrative_receipt",
+      "label_tr": "Başarıyla kaydedilmiş GM_UPDATE_V4 turu",
+      "source_state": "stored",
+      "source_objects": [
+        "public.dnd_gm_update_v4_receipts",
+        "public.narrative_receipts"
+      ],
+      "writer": "public.dnd_apply_gm_update_v4 and applied narrative receipt",
+      "read_projection": "gm_adventure_get_transition_context_v1",
+      "transition_evaluator": "implemented",
+      "limitation_tr": "Proves that a same-room/same-turn V4 narrative write was applied. A generic V4 receipt does not prove a specific story fact, NPC agreement, delivery or combat outcome."
     }
   ]
 }
