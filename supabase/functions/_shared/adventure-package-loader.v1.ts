@@ -1,10 +1,9 @@
 /**
  * Trusted, dependency-injected campaign package loader.
  *
- * The injected byte source must be server-only (for example a private Storage
- * bucket or service-role registry). This module verifies exact raw bytes,
- * hashes before parsing, validates every package schema and checks all
- * adventure-to-reference links. It has no network or database side effects.
+ * The injected byte source must be server-only (for example private Storage
+ * or a service-role registry). Raw bytes are hashed before parsing. Package
+ * schemas and adventure-to-reference links are then validated.
  */
 import { validateAdventureCampaignManifestV1 } from "./adventure-campaign-manifest.v1.ts";
 import { validateAdventureWorldPackageV1 } from "./adventure-world-package.v1.ts";
@@ -46,18 +45,20 @@ const REFERENCE_FIELDS = [
   ["lore_refs", "lore"],
   ["item_refs", "item"],
 ] as const;
-const LIMIT = { packageBytes: 256_000, dependencies: 200 } as const;
+const LIMIT = {
+  packageBytes: 256_000,
+  totalBytes: 8 * 1024 * 1024,
+  dependencies: 200,
+} as const;
 
 export type AdventurePackageByteRequestV1 = {
   package_kind: PackageKind;
   package_id: string;
   package_version: string;
 };
-
 export type AdventurePackageByteSourceV1 = (
   request: AdventurePackageByteRequestV1,
 ) => Promise<Uint8Array | ArrayBuffer | null>;
-
 export type LoadAdventureCampaignPackagesInputV1 = {
   manifestValue: unknown;
   fetchPackageBytes: AdventurePackageByteSourceV1;
@@ -93,54 +94,70 @@ function validatePackage(kind: PackageKind, value: unknown) {
   if (kind === "adventure") return validateAdventurePackage(value);
   return validateAdventureReferencePackV1(value);
 }
-function collectPins(manifest: Dict, out: Issue[]): PackagePin[] {
+function validatedPackageValue(
+  kind: PackageKind,
+  result: ReturnType<typeof validatePackage>,
+): Dict | null {
+  if (!result.ok) return null;
+  if (kind === "world" && "world" in result) return result.world;
+  if (kind === "adventure" && "package" in result) return result.package;
+  if (kind === "reference" && "pack" in result) return result.pack;
+  return null;
+}
+function manifestBasePins(manifest: Dict): {
+  worldPin: PackagePin;
+  adventurePins: PackagePin[];
+  campaignReferencePins: PackagePin[];
+} {
   const world = manifest.world as Dict;
-  const pins: PackagePin[] = [{
+  const worldPin: PackagePin = {
     package_kind: "world",
     package_id: String(world.package_id),
     package_version: String(world.package_version),
     content_sha256: String(world.content_sha256),
-  }];
-  for (const pin of manifest.adventure_modules as Dict[]) {
-    pins.push({
-      package_kind: "adventure",
-      package_id: String(pin.package_id),
-      package_version: String(pin.package_version),
-      content_sha256: String(pin.content_sha256),
-    });
-  }
-
-  const worldPins = (world as Dict & { reference_packs?: Dict[] }).reference_packs ?? [];
-  const campaignPins = manifest.reference_packs as Dict[];
-  const refs = new Map<string, PackagePin>();
+  };
+  const adventurePins = (manifest.adventure_modules as Dict[]).map((pin) => ({
+    package_kind: "adventure" as const,
+    package_id: String(pin.package_id),
+    package_version: String(pin.package_version),
+    content_sha256: String(pin.content_sha256),
+  }));
+  const campaignReferencePins = (manifest.reference_packs as Dict[]).map((pin) => ({
+    package_kind: "reference" as const,
+    package_id: String(pin.package_id),
+    package_version: String(pin.package_version),
+    content_sha256: String(pin.content_sha256),
+  }));
+  return { worldPin, adventurePins, campaignReferencePins };
+}
+function mergeReferencePins(
+  worldPinsValue: unknown,
+  campaignPins: PackagePin[],
+  out: Issue[],
+): PackagePin[] {
+  const worldPins = Array.isArray(worldPinsValue) ? worldPinsValue : [];
+  const byId = new Map<string, PackagePin>();
   for (const raw of [...worldPins, ...campaignPins]) {
+    if (!isRecord(raw)) {
+      add(out, "reference_pin_invalid", "reference_packs", "Dünya referans paketi sabitlemesi geçersiz.");
+      continue;
+    }
     const pin: PackagePin = {
       package_kind: "reference",
       package_id: String(raw.package_id),
       package_version: String(raw.package_version),
       content_sha256: String(raw.content_sha256),
     };
-    const existing = refs.get(pin.package_id);
+    const existing = byId.get(pin.package_id);
     if (existing && (existing.package_version !== pin.package_version ||
         existing.content_sha256 !== pin.content_sha256)) {
       add(out, "conflicting_reference_pin", "reference_packs." + pin.package_id,
-        "Dünya ve kampanya aynı referans paketini farklı sürüm veya digest ile pinleyemez.");
+        "Dünya ve kampanya aynı referans paketi kimliğini farklı sürüm veya digest ile pinleyemez.");
       continue;
     }
-    refs.set(pin.package_id, pin);
+    byId.set(pin.package_id, pin);
   }
-  pins.push(...refs.values());
-
-  if (pins.length > LIMIT.dependencies) {
-    add(out, "dependency_limit_exceeded", "manifest", "Kampanya en fazla 200 ayrı paket bağımlılığı yükleyebilir.");
-  }
-  const keys = new Set<string>();
-  for (const pin of pins) {
-    const key = packageKey(pin.package_kind, pin.package_id, pin.package_version);
-    if (keys.has(key)) add(out, "duplicate_dependency", "manifest", "Paket bağımlılığı yinelenmiş: " + key);
-    keys.add(key);
-  }
-  return pins;
+  return [...byId.values()];
 }
 
 function resolveAdventureReferences(
@@ -200,8 +217,9 @@ function resolveAdventureReferences(
 /**
  * Fetch and validate every exact dependency for a campaign.
  *
- * The manifest must come from a trusted immutable campaign registry. The byte
- * source must never be exposed to browser/player/model code.
+ * First loads the world package, then discovers its reference-pack pins and
+ * merges them with campaign-local pins. The manifest and byte source must be
+ * trusted server-side inputs, never client/model-selected values.
  */
 export async function loadAdventureCampaignPackagesV1(
   input: LoadAdventureCampaignPackagesInputV1,
@@ -222,11 +240,15 @@ export async function loadAdventureCampaignPackagesV1(
     };
   }
   const manifest = manifestResult.manifest;
-  const pins = collectPins(manifest, out);
-  if (out.length) return { ok: false, campaign: null, loaded_packages: [], issues: out };
+  const { worldPin, adventurePins, campaignReferencePins } = manifestBasePins(manifest);
+  if (1 + adventurePins.length + campaignReferencePins.length > LIMIT.dependencies) {
+    add(out, "dependency_limit_exceeded", "manifest", "Kampanya en fazla 200 ayrı paket bağımlılığı yükleyebilir.");
+    return { ok: false, campaign: null, loaded_packages: [], issues: out };
+  }
 
   const loaded: LoadedPackage[] = [];
-  for (const pin of pins) {
+  let totalBytes = 0;
+  const loadOne = async (pin: PackagePin): Promise<LoadedPackage | null> => {
     const path = packageKey(pin.package_kind, pin.package_id, pin.package_version);
     let raw: Uint8Array | ArrayBuffer | null;
     try {
@@ -237,22 +259,28 @@ export async function loadAdventureCampaignPackagesV1(
       });
     } catch {
       add(out, "package_fetch_failed", path, "Pinlenmiş paket güvenilir depodan alınamadı.");
-      continue;
+      return null;
     }
     if (raw === null) {
       add(out, "package_not_found", path, "Pinlenmiş paket güvenilir depoda bulunamadı.");
-      continue;
+      return null;
     }
     if (!(raw instanceof Uint8Array) && !(raw instanceof ArrayBuffer)) {
       add(out, "package_bytes_invalid", path, "Depo yalnızca ham Uint8Array veya ArrayBuffer döndürmeli.");
-      continue;
+      return null;
     }
 
     const bytes = toBytes(raw);
     if (bytes.byteLength < 1 || bytes.byteLength > LIMIT.packageBytes) {
       add(out, "package_byte_limit", path, "Paket ham içerik boyutu 1–256.000 bayt arasında olmalı.");
-      continue;
+      return null;
     }
+    totalBytes += bytes.byteLength;
+    if (totalBytes > LIMIT.totalBytes) {
+      add(out, "campaign_byte_limit", "campaign", "Kampanyanın toplam yüklenen paket baytı 8 MiB sınırını aşıyor.");
+      return null;
+    }
+
     let digest: string | null;
     try {
       digest = await sha256(bytes);
@@ -261,11 +289,11 @@ export async function loadAdventureCampaignPackagesV1(
     }
     if (digest === null) {
       add(out, "sha256_unavailable", path, "Güvenilir SHA-256 hesaplaması yapılamadı.");
-      continue;
+      return null;
     }
     if (!SHA256.test(pin.content_sha256) || digest !== pin.content_sha256) {
       add(out, "package_digest_mismatch", path, "Paketin gerçek ham bayt SHA-256 özeti manifestodaki digest ile eşleşmiyor.");
-      continue;
+      return null;
     }
 
     let parsed: unknown;
@@ -274,7 +302,7 @@ export async function loadAdventureCampaignPackagesV1(
       parsed = JSON.parse(json);
     } catch {
       add(out, "package_json_invalid", path, "Paket UTF-8 JSON olarak çözümlenemedi.");
-      continue;
+      return null;
     }
 
     const validation = validatePackage(pin.package_kind, parsed);
@@ -283,51 +311,44 @@ export async function loadAdventureCampaignPackagesV1(
         ...issue,
         path: path + "." + issue.path,
       })));
-      continue;
+      return null;
     }
-    const packageValue = pin.package_kind === "world"
-      ? ("world" in validation ? validation.world : null)
-      : pin.package_kind === "adventure"
-        ? ("package" in validation ? validation.package : null)
-        : ("pack" in validation ? validation.pack : null);
+    const packageValue = validatedPackageValue(pin.package_kind, validation);
     if (!isRecord(packageValue) || !identityMatches(packageValue, pin)) {
       add(out, "package_identity_mismatch", path, "Paket içindeki kimlik ve sürüm manifestodaki pin ile eşleşmiyor.");
-      continue;
+      return null;
     }
-    loaded.push({
-      ...pin,
-      package_value: packageValue,
-    });
-  }
+    return { ...pin, package_value: packageValue };
+  };
 
+  // Load world first: its own exact reference dependencies live inside the
+  // validated world package, not in the campaign manifest.
+  const worldLoaded = await loadOne(worldPin);
+  if (!worldLoaded) return { ok: false, campaign: null, loaded_packages: [], issues: out };
+  loaded.push(worldLoaded);
+
+  const referencePins = mergeReferencePins(
+    worldLoaded.package_value.reference_packs,
+    campaignReferencePins,
+    out,
+  );
   if (out.length) return { ok: false, campaign: null, loaded_packages: [], issues: out };
-
-  const worldLoaded = loaded.find((item) => item.package_kind === "world");
-  if (!worldLoaded) {
-    add(out, "world_package_missing", "world", "Dünya paketi yüklenemedi.");
+  if (loaded.length + adventurePins.length + referencePins.length > LIMIT.dependencies) {
+    add(out, "dependency_limit_exceeded", "manifest", "Dünya bağımlılıkları dahil kampanya en fazla 200 ayrı paket yükleyebilir.");
     return { ok: false, campaign: null, loaded_packages: [], issues: out };
   }
+
+  for (const pin of [...adventurePins, ...referencePins]) {
+    const item = await loadOne(pin);
+    if (item) loaded.push(item);
+  }
+  if (out.length) return { ok: false, campaign: null, loaded_packages: [], issues: out };
+
   const adventureLoaded = loaded.filter((item) => item.package_kind === "adventure");
   const referenceLoaded = loaded.filter((item) => item.package_kind === "reference");
   const expectedStart = String(manifest.start_adventure_id);
   if (!adventureLoaded.some((item) => item.package_id === expectedStart)) {
     add(out, "start_adventure_package_missing", "start_adventure_id", "Başlangıç macera paketi yüklenemedi.");
-  }
-
-  const world = worldLoaded.package_value;
-  const worldReferencePins = world.reference_packs as Dict[];
-  const allReferencePins = [
-    ...worldReferencePins,
-    ...(manifest.reference_packs as Dict[]),
-  ];
-  const loadedReferenceByKey = new Set(referenceLoaded.map((item) =>
-    item.package_id + "@" + item.package_version + ":" + item.content_sha256
-  ));
-  for (const pin of allReferencePins) {
-    const key = String(pin.package_id) + "@" + String(pin.package_version) + ":" + String(pin.content_sha256);
-    if (!loadedReferenceByKey.has(key)) {
-      add(out, "reference_package_load_missing", "reference_packs", "Pinlenmiş referans paketi yüklenemedi: " + key);
-    }
   }
 
   resolveAdventureReferences(
@@ -341,7 +362,7 @@ export async function loadAdventureCampaignPackagesV1(
     ok: true,
     campaign: {
       manifest,
-      world,
+      world: worldLoaded.package_value,
       adventure_modules: adventureLoaded.map((item) => item.package_value),
       reference_packs: referenceLoaded.map((item) => item.package_value),
     },
