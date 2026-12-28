@@ -473,11 +473,11 @@ test('Acid Splash style simultaneous selected targets share one damage roll', ()
   assert.ok(result.mechanical_result.targets.every((x) => x.damage_receipt_id === sharedDamage.receipt_id));
 });
 
-test('multi-target selected damage is not shared when effects resolve on separate triggers', () => {
+test('area-entered delayed damage remains fail-closed instead of using a shared cast-time roll', () => {
   const effect = {
     effect_id: 'later_damage',
     kind: 'damage',
-    trigger: { event_type: 'creature_entered_area', actor_role: 'target', activation: 'automatic' },
+    trigger: { event_type: 'area_entered', actor_role: 'target', activation: 'automatic' },
     target: {
       entity_type: 'creature',
       role: 'selected_target',
@@ -499,7 +499,7 @@ test('multi-target selected damage is not shared when effects resolve on separat
       receipt('later_damage', null, 'damage', { scope: 'effect', dice_expression: '1d6', total: 5 }),
     ],
   }));
-  assert.equal(result.code, 'ROLL_RECEIPT_SCOPE_INVALID');
+  assert.equal(result.code, 'TRIGGER_RECIPE_UNSUPPORTED');
 });
 
 test('missing Fireball damage requests one shared roll while saves remain target-scoped', () => {
