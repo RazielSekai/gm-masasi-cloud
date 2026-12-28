@@ -22,6 +22,32 @@
   function unsupported(code, message) { return result('unsupported', code, message); }
   function rejected(code, message) { return result('rejected', code, message); }
 
+  function validSnapshotRevisions(value) {
+    if (!isObject(value) || !Number.isInteger(value.character) || value.character < 0 ||
+        !Number.isInteger(value.combat) || value.combat < 0) return false;
+    return Object.keys(value).every(function (key) {
+      return !!key && Number.isInteger(value[key]) && value[key] >= 0;
+    });
+  }
+
+  function validateOperationBinding(operation, actionRunId, spellId) {
+    if (!isObject(operation)) return { ok: false, code: 'SPELL_OPERATION_REQUIRED',
+      message: 'Büyü planı için oluşturulmuş yetkili Spell Operation gerekli.' };
+    if (cleanId(operation.operation_id) !== actionRunId) return { ok: false, code: 'OPERATION_ID_MISMATCH',
+      message: 'action_run_id ile Spell Operation kimliği eşleşmiyor.' };
+    if (!cleanId(operation.request_digest) || operation.request_digest.length > 180) return { ok: false, code: 'REQUEST_DIGEST_REQUIRED',
+      message: 'Spell Operation için kararlı request_digest gerekli.' };
+    if (!cleanId(operation.room_code) || !cleanId(operation.member_id) || !cleanId(operation.caster_id)) {
+      return { ok: false, code: 'OPERATION_IDENTITY_INCOMPLETE',
+        message: 'Spell Operation oda, üye ve büyücü kimliğini taşımalı.' };
+    }
+    if (cleanId(operation.spell_id) !== spellId) return { ok: false, code: 'OPERATION_SPELL_MISMATCH',
+      message: 'Spell Operation kimliği seçilen büyüyle eşleşmiyor.' };
+    if (!validSnapshotRevisions(operation.snapshot_revisions)) return { ok: false, code: 'OPERATION_SNAPSHOT_REVISIONS_INVALID',
+      message: 'Spell Operation güncel karakter ve savaş revizyonlarını taşımalı.' };
+    return { ok: true };
+  }
+
   function selectedSpellIds(spellcasting) {
     var sc = isObject(spellcasting) ? spellcasting : {};
     var direct = [].concat(sc.cantrips || [], sc.raceCantrip ? [sc.raceCantrip] : [], sc.known || [], sc.prepared || [],
@@ -112,6 +138,9 @@
     var spell = request.spell;
     var definition = validateDefinition(spell);
     if (!definition.ok) return unsupported(definition.code, definition.message);
+    var operation = request.operation;
+    var operationCheck = validateOperationBinding(operation, actionRunId, spell && spell.id);
+    if (!operationCheck.ok) return rejected(operationCheck.code, operationCheck.message);
 
     var caster = isObject(request.caster) ? request.caster : {};
     var spellcasting = isObject(caster.spellcasting) ? caster.spellcasting : null;
@@ -179,7 +208,16 @@
     if (spell.components && spell.components.somatic && request.component_check !== 'valid') requirements.push({ kind: 'component_validation', component: 'somatic' });
     if (spell.components && spell.components.verbal && request.component_check !== 'valid') requirements.push({ kind: 'component_validation', component: 'verbal' });
 
-    var plan = Object.freeze({ cast_id: actionRunId, spell_id: spell.id, slot_level: slotLevel,
+    var operationBinding = Object.freeze({
+      operation_id: operation.operation_id,
+      request_digest: operation.request_digest,
+      room_code: operation.room_code,
+      member_id: operation.member_id,
+      caster_id: operation.caster_id,
+      spell_id: operation.spell_id,
+      snapshot_revisions: Object.freeze(Object.assign({}, operation.snapshot_revisions))
+    });
+    var plan = Object.freeze({ cast_id: actionRunId, spell_id: spell.id, operation_binding: operationBinding, slot_level: slotLevel,
       ritual: ritualCast, target_ids: targetIds, concentration: spell.concentration === true,
       replaces_concentration: spell.concentration === true ? cleanId(spellcasting.concentration) || null : null,
       effects: spell.effects.map(function (effect) { return { effect_id: effect.effect_id, kind: effect.kind, trigger: effect.trigger, target: effect.target }; }),
