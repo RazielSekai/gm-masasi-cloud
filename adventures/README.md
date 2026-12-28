@@ -99,16 +99,24 @@ Resolver hâlâ doğrudan geçiş kabul etmez: şartlar karşılansa bile değer
 
 Adaptör bir HTTP endpoint değildir ve tek başına kimlik doğrulamaz. `adventure-transition-supabase.v1.ts` servis rolüyle sabit PostgREST RPC bağımlılıklarını sağlar. Migration içindeki `gm_adventure.packages` deposu paketleri kimlik/sürümle saklar; doğrudan tablo erişimi kapalıdır, kayıtlı paket güncellenemez/silinemez ve aynı sürüme farklı içerik kaydı çakışma döndürür. Sağlayıcının `loadPackage` işlevi paketi imleçteki kimlik/sürümle bu depodan okur; `registerPackage` ise paketi önce tam TypeScript sözleşmesinden geçirip servis RPC'sine gönderir. İlk paketin içeriği yine yalnızca güvenilir sunucu kodunun verdiği `initialPackageValue` üzerinden kaydedilebilir; model paket atayamaz. GM Orchestrator henüz bu adaptörü çağırmıyor.
 
+## Katalog ve kaynak yükleyicisi V1
+
+`adventures/catalog.v1.json`, sürümlü kaynakların allow-list kataloğudur. Her girdi tam `package_id`, `package_version`, `status` (`draft`, `published`, `retired`) ve kimlik/sürümden türetilen sabit `path` taşır. Katalog boş olabilir; boş katalog hiçbir paketin atanabilir olmadığı anlamına gelir. `adventures/packages/README.md` dosya düzenini ve yayınlama kurallarını açıklar.
+
+`supabase/functions/_shared/adventure-catalog.v1.ts`, katalog şemasını doğrular ve yalnızca tam kimlik+sürüm eşleşen `published` girdiyi çözümler. `adventure-catalog-source.v1.ts` GitHub `raw` kaynağını yalnızca 40 karakterlik commit SHA üzerinden okur; dal/etiket kullanmaz, katalog yolunu sabit tutar, dosya yolunu katalogdan gelen kanonik biçimde sınırlar, JSON boyutunu sınırlar ve paketi mevcut `adventure-package.v1.ts` doğrulayıcısından tekrar geçirir. Paket kimliği ve sürümünün hem katalog hem dosya içeriğinde eşleşmesi zorunludur.
+
+Yükleyici yalnızca kaynak okur; paket kaydetmez, odaya atama yapmaz ve veritabanına yazmaz. Çağıran güvenilir sunucu akışı exact paket kimliği/sürümünü sağlamalıdır. Katalog şu anda bilerek boştur; gerçek macera içeriği henüz eklenmemiş veya yayımlanmamıştır.
+
 ## Bilinçli olarak kapsam dışı
 
 - Branch'teki PostgreSQL migration'ının Supabase canlı veritabanına uygulanması.
-- İlk paket için GitHub'daki sürümlü JSON katalog dosyası ve bu dosyayı seçip `initialPackageValue` olarak sağlayacak sunucu tarafı kayıt akışı.
+- Gerçek kampanya paket JSON dosyalarının yazılması ve güvenilir oda/kampanya seçiminden `initialPackageValue` sağlayacak Orchestrator akışı.
 - GM Orchestrator / Edge entegrasyonu ve Gemini / Macera Gözcüsü çağrısı.
 - Tarayıcı/oyuncu arayüzü entegrasyonu.
 - Mevcut oyun mekanikleri, hafıza, NPC, görev, envanter, savaş veya sahne motorlarında değişiklik.
 - Deployment, PR açılması veya main'e merge.
 
-Branch'te SQL storage adapter'ı, değiştirilemez sürümlü paket deposu, veritabanından paket okuyan/kaydeden PostgREST sağlayıcısı ve dependency-injected sunucu geçiş yardımcısı bulunur. Henüz GitHub JSON katalog dosyası ve ilk paketi güvenilir biçimde seçip kaydeden Orchestrator akışı yoktur; ayrıca Orchestrator adaptörü çağırmadığından hiçbir mevcut oyun odası bu akışı kullanmaz. `entry_conditions` ve `completion_conditions` paket sözleşmesinde yalnızca açıklayıcı metin dizileridir; çalıştırılabilir koşul değildir.
+Branch'te SQL storage adapter'ı, değiştirilemez sürümlü paket deposu, GitHub sürümlü JSON katalog iskeleti/kaynak yükleyicisi, veritabanından paket okuyan/kaydeden PostgREST sağlayıcısı ve dependency-injected sunucu geçiş yardımcısı bulunur. Katalog henüz boştur; gerçek paket JSON dosyası ve ilk paketi güvenilir biçimde seçip kaydeden Orchestrator akışı yoktur. Orchestrator adaptörü çağırmadığından hiçbir mevcut oyun odası bu akışı kullanmaz. `entry_conditions` ve `completion_conditions` paket sözleşmesinde yalnızca açıklayıcı metin dizileridir; çalıştırılabilir koşul değildir.
 
 ## Testler
 
@@ -121,7 +129,7 @@ node --experimental-strip-types --test \
   supabase/functions/_shared/adventure-evidence-resolver.v1.test.mjs \
   supabase/functions/_shared/adventure-transition-commit.v1.test.mjs \
   supabase/functions/_shared/adventure-transition-adapter.v1.test.mjs \
-  supabase/functions/_shared/adventure-transition-supabase.v1.test.mjs
+  supabase/functions/_shared/adventure-transition-supabase.v1.test.mjs \\\n  supabase/functions/_shared/adventure-catalog.v1.test.mjs \\\n  supabase/functions/_shared/adventure-catalog-source.v1.test.mjs
 \`\`\`
 
-TypeScript doğrulama/plan modülleri saf kod olarak kalır; sunucu adaptörü ve PostgREST sağlayıcısı dependency-injected testlerle; SQL adapter'ı PostgreSQL 17 disposable CI fixture'ında doğrulanır. Hiçbiri şu anda canlı oyun akışı veya Orchestrator tarafından çağrılmaz.
+TypeScript doğrulama/plan modülleri saf kod olarak kalır; katalog kaynak yükleyicisi, sunucu adaptörü ve PostgREST sağlayıcısı dependency-injected testlerle; SQL adapter'ı PostgreSQL 17 disposable CI fixture'ında doğrulanır. CI ayrıca katalog kaynak yükleyicisi ve PostgREST sağlayıcısı için Deno type-check çalıştırır. Hiçbiri şu anda canlı oyun akışı veya Orchestrator tarafından çağrılmaz.
