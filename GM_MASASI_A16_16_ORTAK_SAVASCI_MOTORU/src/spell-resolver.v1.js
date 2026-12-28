@@ -144,6 +144,8 @@
       return { ok: false, code: 'PLAN_EFFECT_SET_MISMATCH',
         message: 'Hazırlanmış planın efekt kimlikleri kanonik büyü tarifleriyle eşleşmiyor.' };
     }
+    if (!Array.isArray(plan.target_ids)) return { ok: false, code: 'PLAN_TARGET_SET_INVALID',
+      message: 'Plan hedefleri bir dizi olmalı.' };
     if (!Array.isArray(plan.attack_instances) || plan.attack_instances.length > MAX_RECEIPTS) {
       return { ok: false, code: 'PLAN_ATTACK_INSTANCES_INVALID',
         message: 'Plan saldırı örneklerini dizi olarak taşımalı.' };
@@ -402,7 +404,7 @@
           candidate.ability !== receiptEffect.save.ability || ABILITIES.indexOf(candidate.ability) < 0)) {
         return out('rejected', 'SAVE_RECEIPT_INVALID', 'Kurtulma zarı makbuzundaki yetenek büyünün kurtulma tarifiyle eşleşmiyor.');
       }
-      if (candidate.kind === 'attack' && (receiptScope !== 'target' ||
+      if (candidate.kind === 'attack' && (receiptScope !== 'attack_instance' ||
           !integer(candidate.total, 0, 10000) || !integer(candidate.natural, 1, 20))) {
         return out('rejected', 'ATTACK_RECEIPT_INVALID', 'Saldırı makbuzunda hedef kapsamı, geçerli toplam ve doğal d20 sonucu bulunmalı.');
       }
