@@ -1999,6 +1999,17 @@ test("meta clarification questions cannot create a D&D roll, while an in-world q
   }
   assert.equal(isMetaClarificationQuestion("beni neden kurtardın?"), false);
   assert.equal(isMetaClarificationQuestion("Dahaka'ya gözdağı veriyorum."), false);
+  assert.equal(isMetaClarificationQuestion("nasıl yorumluyorum"), true, "question mark is optional");
+  assert.equal(
+    isMetaClarificationQuestion("nasıl yorumluyorum\n" + "sahne bağlamı ".repeat(40)),
+    true,
+    "transport context appended after the player sentence must not disable the meta-question guard",
+  );
+  assert.equal(
+    isMetaClarificationQuestion("Oyuncu hamlesi: nasıl yorumluyorum?\n" + "ek bağlam ".repeat(40)),
+    true,
+    "known transport labels and long appended context must still classify the player question",
+  );
 
   const roster = { players: [{ id: userId, display_name: "Test Oyuncusu" }] };
   const marker = "[[ZAR_ISTEGI:" + userId + ":int:10:kontrol:arcana]]";

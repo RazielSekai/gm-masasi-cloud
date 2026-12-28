@@ -759,12 +759,21 @@ export function isMetaClarificationQuestion(value: unknown): boolean {
   const text = value.trim().normalize("NFKC").toLocaleLowerCase("tr-TR")
     .replace(/[“”„«»"'’]/gu, "")
     .replace(/\s+/gu, " ");
-  if (!text || text.length > 240) return false;
+  if (!text || text.length > 4_000) return false;
+
+  // V5 callers may append scene/context text to the original player input.
+  // Classify the leading player sentence instead of rejecting the whole
+  // request merely because the transport envelope made it longer than 240.
+  const candidates = [
+    text,
+    text.split(/[\r\n]/u, 1)[0].trim(),
+    text.replace(/^(?:oyuncu(?:\s+hamlesi)?|karakter\s+hamlesi|hamle|mesaj|player(?:\s+message)?|user(?:\s+message)?)\s*[:：>-]\s*/iu, "").trim(),
+  ].filter(Boolean);
   const clarificationPatterns = [
-    /^(?:peki\s+|yani\s+)?nasıl\s+(?:yorum\p{L}*|yorumla\p{L}*|birleştir\p{L}*|anlamlandır\p{L}*|çözümle\p{L}*|ilerle\p{L}*|devam\s+et\p{L}*|hareket\s+et\p{L}*|yap\p{L}*|başla\p{L}*|seç\p{L}*)\s*[?!.]*$/u,
-    /^(?:peki\s+|yani\s+)?(?:ne\s+demek|nasıl\s+yani|ne\s+yapmalıyım|ne\s+yapabilirim|nasıl\s+yapacağım|nasıl\s+ilerlemeliyim|hangi\s+seçeneklerim\s+var|ne\s+görmem\s+gerekiyor|bunu\s+açıklar\s+mısın|açıklar\s+mısın|anlamadım)\s*[?!.]*$/u,
+    /^(?:peki\s+|yani\s+)?nasıl\s+(?:yorum\p{L}*|yorumla\p{L}*|birleştir\p{L}*|anlamlandır\p{L}*|çözümle\p{L}*|ilerle\p{L}*|devam\s+et\p{L}*|hareket\s+et\p{L}*|yap\p{L}*|başla\p{L}*|seç\p{L}*)\s*[?!.]*(?:\s|$)/u,
+    /^(?:peki\s+|yani\s+)?(?:ne\s+demek|nasıl\s+yani|ne\s+yapmalıyım|ne\s+yapabilirim|nasıl\s+yapacağım|nasıl\s+ilerlemeliyim|hangi\s+seçeneklerim\s+var|ne\s+görmem\s+gerekiyor|bunu\s+açıklar\s+mısın|açıklar\s+mısın|anlamadım)\s*[?!.]*(?:\s|$)/u,
   ];
-  return clarificationPatterns.some((pattern) => pattern.test(text));
+  return candidates.some((candidate) => clarificationPatterns.some((pattern) => pattern.test(candidate)));
 }
 
 const KNOWLEDGE_DISCOVERY_SKILLS = new Set([
@@ -2590,6 +2599,8 @@ export function createHandler(deps: Dependencies) {
                   request_id: parsed.request_id,
                   code: actionIssue.code,
                   retry_count: actionResolutionRetryCount,
+                  meta_question_detected: isMetaClarificationQuestion(parsed.user_message),
+                  user_message_character_count: parsed.user_message.length,
                   dc_diagnostics: (Array.isArray(call.arguments?.action_resolution)
                     ? call.arguments.action_resolution
                       .filter((row: unknown) => isRecord(row) && ["ability_check", "saving_throw"].includes(row.result_kind))
