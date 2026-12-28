@@ -199,3 +199,5 @@ Kampanya kaydı öncesinde import servisi ayrıca dünya paketinin içinden gele
 ## GM Orchestrator aktif macera bağlamı
 
 Orchestrator, `GM_ADVENTURE_CONTEXT_ENABLED=true` olduğunda admin endpoint'inden doğrulanmış aktif sahneyi alır ve yalnızca GM'nin model prompt'una ekler. Varsayılan kapalıdır. Oyuncu cevabına veya oyuncu tarafındaki context gateway'e eklenmez. Admin function, üç migration ve Private Storage bucket canlıya alınmadan bu değişken açılmamalıdır. Bu entegrasyon yalnızca aktif sahne bağlamını getirir; macera geçişlerini otomatik commit etmez. Mevcut 30 geçişin typed completion policy eksikliği devam ediyor.
+
+Kayıtlı kampanyalar için `action: "list_campaigns"` eklendi. Liste yalnızca küçük seçim metadata'sı döndürür (campaign ID/version, title, world ve start adventure); tam manifestoyu veya GM sırlarını içermez. RPC service-role-only'dir ve Edge Function bunu oda GM yetkisini doğruladıktan sonra çağırır.
