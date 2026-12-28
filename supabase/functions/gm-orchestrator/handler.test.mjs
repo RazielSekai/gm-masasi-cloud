@@ -2010,6 +2010,22 @@ test("meta clarification questions cannot create a D&D roll, while an in-world q
     true,
     "known transport labels and long appended context must still classify the player question",
   );
+  const autoGmEnvelope = [
+    "GM MASASI — OTOMATİK OYUN YÖNETİCİSİ TURU",
+    "Oda: Razielin İntikamı · Tur: 30",
+    "Tüm oyuncular bu tur için hamle gönderdi. Aşağıdaki hamleleri tek bir sahne akışı olarak değerlendir.",
+    "OYUNCU: Raziel (Kaan)",
+    "HAMLE: nasıl yorumluyorum",
+    "D&D 5e 2014 kurallarını ve sunucudan gelen güncel bağlamı esas al. " + "bağlam ".repeat(80),
+  ].join("\n\n");
+  assert.equal(isMetaClarificationQuestion(autoGmEnvelope), true,
+    "the actual auto-GM envelope must classify the content after HAMLE, not the envelope header");
+  const mixedPartyEnvelope = [
+    "OYUNCU: Raziel (Kaan)", "HAMLE: nasıl yorumluyorum",
+    "", "OYUNCU: Nero (Efe)", "HAMLE: masanın altına saklanıyorum",
+  ].join("\n");
+  assert.equal(isMetaClarificationQuestion(mixedPartyEnvelope), false,
+    "a guidance question from one player must not downgrade another player's real action");
 
   const roster = { players: [{ id: userId, display_name: "Test Oyuncusu" }] };
   const marker = "[[ZAR_ISTEGI:" + userId + ":int:10:kontrol:arcana]]";
