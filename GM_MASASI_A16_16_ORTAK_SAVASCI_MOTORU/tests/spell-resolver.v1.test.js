@@ -4,26 +4,80 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const Resolver = require('../src/spell-resolver.v1.js');
 
-const operation = { state: 'resolving', operation_id: 'cast-1', caster_id: 'player-1' };
-function base(effect, overrides = {}) {
-  const spell = { id: 'sample', name_tr: 'Örnek', level: 1, status: 'verified',
-    sources: [{ role: 'primary_rule', verified: true, book: "Player's Handbook (2014)" }], effects: [effect] };
-  return { operation, spell, plan: { cast_id: 'cast-1', spell_id: 'sample', slot_level: 1, target_ids: ['npc-1'] },
-    target_validation_receipt: { operation_id: 'cast-1', spell_id: 'sample', target_ids: ['npc-1'] },
-    verifyTargetValidation: () => true, caster_level: 5, target_snapshots: { 'npc-1': { actorId: 'npc-1', armorClass: 13 } },
-    verifyReceipt: () => true, ...overrides };
-}
-function receipt(effectId, targetId, kind, extra = {}) {
-  return { receipt_id: `${kind}-${targetId}`, operation_id: 'cast-1', effect_id: effectId, target_id: targetId, kind, ...extra };
+const operation = {
+  state: 'resolving',
+  operation_id: 'cast-1',
+  request_digest: 'sha256:request-1',
+  room_code: 'ROOM',
+  member_id: 'member-1',
+  caster_id: 'player-1',
+  spell_id: 'sample',
+  snapshot_revisions: { character: 3, combat: 8 },
+};
+const revisions = { character: 3, combat: 8 };
+
+function binding() {
+  return {
+    operation_id: operation.operation_id,
+    request_digest: operation.request_digest,
+    room_code: operation.room_code,
+    member_id: operation.member_id,
+    caster_id: operation.caster_id,
+    spell_id: operation.spell_id,
+    snapshot_revisions: { ...revisions },
+  };
 }
 
-test('damage effect resolves only from an authorized receipt and emits a typed event draft', () => {
+function base(effect, overrides = {}) {
+  const spell = { id: 'sample', name_tr: 'Örnek', level: 1, status: 'verified', concentration: false,
+    sources: [{ role: 'primary_rule', verified: true, book: "Player's Handbook (2014)" }], effects: [effect] };
+  const plan = { cast_id: 'cast-1', spell_id: 'sample', operation_binding: binding(), slot_level: 1,
+    concentration: false, effects: [{ effect_id: effect.effect_id, kind: effect.kind }], target_ids: ['npc-1'] };
+  return {
+    operation,
+    spell,
+    plan,
+    operation_context_receipt: { ...binding(), current_snapshot_revisions: { ...revisions }, caster_level: 5, spell_save_dc: 15 },
+    verifyOperationContext: () => true,
+    target_validation_receipt: { ...binding(), target_ids: ['npc-1'] },
+    verifyTargetValidation: () => true,
+    caster_level: 5,
+    save_dc: 15,
+    target_snapshots: { 'npc-1': { actorId: 'npc-1', armorClass: 13 } },
+    verifyReceipt: () => true,
+    ...overrides,
+  };
+}
+
+function receipt(effectId, targetId, kind, extra = {}) {
+  const baseFields = {
+    receipt_id: effectId + '-' + kind + '-' + targetId,
+    operation_id: operation.operation_id,
+    request_digest: operation.request_digest,
+    room_code: operation.room_code,
+    member_id: operation.member_id,
+    caster_id: operation.caster_id,
+    spell_id: operation.spell_id,
+    snapshot_revisions: { ...revisions },
+    effect_id: effectId,
+    target_id: targetId,
+    kind,
+  };
+  if (kind === 'damage') Object.assign(baseFields, { dice_expression: '1d8', total: 6, critical: false });
+  if (kind === 'attack') Object.assign(baseFields, { total: 23, natural: 17 });
+  if (kind === 'saving_throw') Object.assign(baseFields, { total: 12, ability: 'dexterity' });
+  return { ...baseFields, ...extra };
+}
+
+test('damage effect resolves only from an operation-bound authorized receipt and emits a typed event draft', () => {
   const effect = { effect_id: 'cold', kind: 'damage', damage: { dice: '1d8', type: 'cold' } };
-  const result = Resolver.resolve(base(effect, { roll_receipts: [receipt('cold', 'npc-1', 'damage', { dice_expression: '1d8', total: 6 })] }));
+  const result = Resolver.resolve(base(effect, { roll_receipts: [receipt('cold', 'npc-1', 'damage')] }));
   assert.equal(result.status, 'resolved');
   assert.equal(result.event_drafts[0].eventType, 'damage');
   assert.deepEqual(result.event_drafts[0].payload, { amount: 6, damageType: 'cold', magical: true, sourceKind: 'spell' });
+  assert.equal(result.mechanical_result.request_digest, operation.request_digest);
 });
+
 test('attack roll hit and critical outcome are checked against current AC; critical doubles dice, not modifiers', () => {
   const effect = { effect_id: 'ray', kind: 'attack', damage: { dice: '1d8+3', type: 'cold' } };
   const attack = receipt('ray', 'npc-1', 'attack', { total: 23, natural: 20 });
@@ -33,28 +87,100 @@ test('attack roll hit and critical outcome are checked against current AC; criti
   assert.equal(result.mechanical_result.targets[0].critical, true);
   assert.equal(Resolver.criticalDice('1d8+3'), '2d8+3');
 });
+
 test('misses do not request or apply a damage roll', () => {
   const effect = { effect_id: 'ray', kind: 'attack', damage: { dice: '1d8', type: 'cold' } };
-  const result = Resolver.resolve(base(effect, { roll_receipts: [receipt('ray', 'npc-1', 'attack', { total: 5, natural: 2 })] }));
+  const attack = receipt('ray', 'npc-1', 'attack', { total: 5, natural: 2 });
+  const result = Resolver.resolve(base(effect, { roll_receipts: [attack] }));
   assert.equal(result.status, 'resolved');
   assert.deepEqual(result.event_drafts, []);
   assert.equal(result.mechanical_result.targets[0].outcome, 'miss');
 });
-test('saving throw success applies the typed half-damage rule for each target', () => {
+
+test('saving throw receipt is bound to the effect ability and successful save applies half damage', () => {
   const effect = { effect_id: 'fireball', kind: 'damage', damage: { dice: '8d6', type: 'fire' },
-    save: { ability: 'dexterity', success: 'half' } };
-  const input = base(effect, { save_dc: 15, plan: { cast_id: 'cast-1', spell_id: 'sample', slot_level: 3, target_ids: ['npc-1', 'npc-2'] },
-    target_validation_receipt: { operation_id: 'cast-1', spell_id: 'sample', target_ids: ['npc-1', 'npc-2'] },
+    save: { ability: 'dexterity', success: 'half', failure: 'full' } };
+  const input = base(effect, {
+    save_dc: 15,
+    operation_context_receipt: { ...binding(), current_snapshot_revisions: { ...revisions }, caster_level: 5, spell_save_dc: 15 },
+    plan: { ...base(effect).plan, slot_level: 3, target_ids: ['npc-1', 'npc-2'] },
+    target_validation_receipt: { ...binding(), target_ids: ['npc-1', 'npc-2'] },
     target_snapshots: { 'npc-1': { actorId: 'npc-1', armorClass: 13 }, 'npc-2': { actorId: 'npc-2', armorClass: 12 } },
-    roll_receipts: [receipt('fireball', 'npc-1', 'damage', { dice_expression: '8d6', total: 25 }),
-      receipt('fireball', 'npc-1', 'saving_throw', { total: 17 }),
+    roll_receipts: [
+      receipt('fireball', 'npc-1', 'damage', { dice_expression: '8d6', total: 25 }),
+      receipt('fireball', 'npc-1', 'saving_throw', { total: 17, ability: 'dexterity' }),
       receipt('fireball', 'npc-2', 'damage', { dice_expression: '8d6', total: 25 }),
-      receipt('fireball', 'npc-2', 'saving_throw', { total: 10 })] });
+      receipt('fireball', 'npc-2', 'saving_throw', { total: 10, ability: 'dexterity' }),
+    ],
+  });
   const result = Resolver.resolve(input);
   assert.equal(result.status, 'resolved');
   assert.deepEqual(result.event_drafts.map((x) => x.payload.amount), [12, 25]);
 });
-test('unverified spells, unsupported effect kinds, and invalid receipts fail closed', () => {
+
+test('a digest mismatch between operation and prepared plan is rejected', () => {
+  const effect = { effect_id: 'cold', kind: 'damage', damage: { dice: '1d8', type: 'cold' } };
+  const initial = base(effect);
+  const input = base(effect, { plan: { ...initial.plan,
+    operation_binding: { ...binding(), request_digest: 'sha256:other' } } });
+  assert.equal(Resolver.resolve(input).code, 'PLAN_OPERATION_BINDING_MISMATCH');
+});
+
+test('a stale authoritative character or combat revision is rejected before rolling', () => {
+  const effect = { effect_id: 'cold', kind: 'damage', damage: { dice: '1d8', type: 'cold' } };
+  const input = base(effect, { operation_context_receipt: { ...binding(),
+    current_snapshot_revisions: { character: 4, combat: 8 }, caster_level: 5, spell_save_dc: 15 } });
+  assert.equal(Resolver.resolve(input).code, 'OPERATION_CONTEXT_REQUIRED');
+});
+
+test('target validation must match the operation digest, snapshots, and exact plan targets', () => {
+  const effect = { effect_id: 'cold', kind: 'damage', damage: { dice: '1d8', type: 'cold' } };
+  const input = base(effect, { target_validation_receipt: { ...binding(), request_digest: 'sha256:other', target_ids: ['npc-1'] } });
+  assert.equal(Resolver.resolve(input).code, 'TARGET_VALIDATION_REQUIRED');
+});
+
+test('duplicate target IDs in a tampered plan are rejected', () => {
+  const effect = { effect_id: 'cold', kind: 'damage', damage: { dice: '1d8', type: 'cold' } };
+  const initial = base(effect);
+  const input = base(effect, { plan: { ...initial.plan, target_ids: ['npc-1', 'npc-1'] } });
+  assert.equal(Resolver.resolve(input).code, 'PLAN_TARGET_SET_INVALID');
+});
+
+test('duplicate semantic receipts are rejected rather than reported as missing', () => {
+  const effect = { effect_id: 'cold', kind: 'damage', damage: { dice: '1d8', type: 'cold' } };
+  const one = receipt('cold', 'npc-1', 'damage');
+  const two = receipt('cold', 'npc-1', 'damage', { receipt_id: 'duplicate-2' });
+  const result = Resolver.resolve(base(effect, { roll_receipts: [one, two] }));
+  assert.equal(result.code, 'ROLL_RECEIPT_DUPLICATE');
+});
+
+test('reused receipt IDs and unrelated extra receipts are rejected', () => {
+  const effect = { effect_id: 'cold', kind: 'damage', damage: { dice: '1d8', type: 'cold' } };
+  const duplicateId = receipt('cold', 'npc-1', 'damage');
+  const reusedId = receipt('cold', 'npc-1', 'attack', { receipt_id: duplicateId.receipt_id, total: 15, natural: 12 });
+  assert.equal(Resolver.resolve(base(effect, { roll_receipts: [duplicateId, reusedId] })).code, 'ROLL_RECEIPT_INVALID');
+  const extra = receipt('cold', 'other-target', 'damage');
+  assert.equal(Resolver.resolve(base(effect, { roll_receipts: [receipt('cold', 'npc-1', 'damage'), extra] })).code, 'ROLL_RECEIPT_INVALID');
+});
+
+test('a save receipt for a different ability cannot satisfy the spell save', () => {
+  const effect = { effect_id: 'fireball', kind: 'damage', damage: { dice: '8d6', type: 'fire' },
+    save: { ability: 'dexterity', success: 'half', failure: 'full' } };
+  const result = Resolver.resolve(base(effect, { roll_receipts: [
+    receipt('fireball', 'npc-1', 'damage', { dice_expression: '8d6', total: 20 }),
+    receipt('fireball', 'npc-1', 'saving_throw', { ability: 'wisdom', total: 18 }),
+  ] }));
+  assert.equal(result.code, 'SAVE_RECEIPT_INVALID');
+});
+
+test('missing or invalid authority verifiers fail closed', () => {
+  const effect = { effect_id: 'cold', kind: 'damage', damage: { dice: '1d8', type: 'cold' } };
+  assert.equal(Resolver.resolve(base(effect, { verifyOperationContext: undefined })).code, 'OPERATION_CONTEXT_VERIFIER_REQUIRED');
+  assert.equal(Resolver.resolve(base(effect, { verifyOperationContext: () => false })).code, 'OPERATION_CONTEXT_INVALID');
+  assert.equal(Resolver.resolve(base(effect, { target_validation_receipt: null })).code, 'TARGET_VALIDATION_REQUIRED');
+});
+
+test('unverified spells and unsupported effect kinds continue to fail closed', () => {
   const effect = { effect_id: 'hex', kind: 'condition', condition: 'hexed' };
   assert.equal(Resolver.resolve(base(effect)).code, 'EFFECT_RECIPE_UNSUPPORTED');
   assert.equal(Resolver.resolve(base({ effect_id: 'x', kind: 'damage', damage: { dice: '1d8', type: 'cold' } },
@@ -63,10 +189,9 @@ test('unverified spells, unsupported effect kinds, and invalid receipts fail clo
   assert.equal(Resolver.resolve(base({ effect_id: 'x', kind: 'damage', damage: { dice: '1d8', type: 'cold' } },
     { roll_receipts: [invalid], verifyReceipt: () => false })).code, 'ROLL_RECEIPT_INVALID');
 });
-test('missing or mismatched provenance and target-validation receipts fail closed', () => {
+
+test('missing provenance fails closed', () => {
   const effect = { effect_id: 'cold', kind: 'damage', damage: { dice: '1d8', type: 'cold' } };
-  const unproven = base(effect, { spell: { id: 'sample', status: 'verified', sources: [], effects: [effect] } });
+  const unproven = base(effect, { spell: { id: 'sample', status: 'verified', concentration: false, sources: [], effects: [effect] } });
   assert.equal(Resolver.resolve(unproven).code, 'PRIMARY_SOURCE_UNVERIFIED');
-  const unvalidated = base(effect, { target_validation_receipt: null });
-  assert.equal(Resolver.resolve(unvalidated).code, 'TARGET_VALIDATION_REQUIRED');
 });
