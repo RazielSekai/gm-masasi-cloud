@@ -82,7 +82,7 @@ BEGIN
     '50000000-0000-4000-8000-000000000101',1,11,'clue','clues',
     'sealed-letter','added','Mühürlü mektup','Raziel mektubun mührünü fark etti.',
     'direct_message','source_confirmed',ARRAY[41]::bigint[],
-    '{"turn_no":4,"message_ids":[41]}'::jsonb
+    '{"turn_no":4,"messages":[{"id":41,"turn_no":4,"player_role":"player","kind":"action"}]}'::jsonb
   );
 
   INSERT INTO gm_s02.roll_requests(
