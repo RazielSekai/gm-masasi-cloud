@@ -85,9 +85,15 @@
     return { ok: true };
   }
 
+  function isSpellCastEffect(effect) {
+    // Legacy records without trigger metadata are treated as immediate.
+    return !isObject(effect && effect.trigger) || effect.trigger.event_type === 'spell_cast';
+  }
+
   function targetBounds(spell) {
     var min = 0, max = 0, self = false, area = false;
     spell.effects.forEach(function (effect) {
+      if (!isSpellCastEffect(effect)) return;
       var target = effect.target || {};
       if (target.role === 'caster' || target.entity_type === 'self') self = true;
       if (target.area) area = true;
@@ -141,7 +147,7 @@
     var instances = [];
     for (var i = 0; i < spell.effects.length; i++) {
       var effect = spell.effects[i];
-      if (effect.kind !== 'attack') continue;
+      if (effect.kind !== 'attack' || !isSpellCastEffect(effect)) continue;
       knownEffects.add(effect.effect_id);
       var count = attackInstanceCount(effect, caster, slotLevel);
       if (count.needsInput) return { needsInput: true, code: count.code, kind: count.kind, effect_id: effect.effect_id };
@@ -174,6 +180,7 @@
   function castInputRequirements(spell, attackInstances) {
     var required = [];
     spell.effects.forEach(function (effect) {
+      if (!isSpellCastEffect(effect)) return;
       if (effect.kind === 'attack') {
         (attackInstances || []).filter(function (instance) { return instance.effect_id === effect.effect_id; })
           .forEach(function (instance) {
