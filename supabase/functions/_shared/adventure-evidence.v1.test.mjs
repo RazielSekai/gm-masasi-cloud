@@ -6,7 +6,6 @@ const UUID = "11111111-1111-4111-8111-111111111111";
 const RUN = "22222222-2222-4222-8222-222222222222";
 const REQUEST = "33333333-3333-4333-8333-333333333333";
 const ROLL = "44444444-4444-4444-8444-444444444444";
-const ATTACK = "55555555-5555-4555-8555-555555555555";
 
 function packageFixture() {
   return {
@@ -64,7 +63,7 @@ function validProposal() {
       claim: "Oyuncular kuzey kervanlarının kaybolduğuna dair ipucunu keşfetti.",
       evidence_refs: [
         { source_kind: "memory_shadow_event", run_id: RUN, operation_id: 4 },
-        { source_kind: "s02_roll_receipt", receipt_id: ROLL }
+        { source_kind: "s02_check_receipt", receipt_id: ROLL }
       ]
     }, {
       operation_id: 2,
@@ -122,17 +121,26 @@ test("oyuncu mesajı eylemin yapıldığını değil yalnızca denendiğini kan�
   assert.ok(result.issues.some((x) => x.code === "required_evidence_source_missing"));
 });
 
-test("zar ve saldırı sonuçları doğru S-02 makbuz türüne bağlanır", () => {
+test("yetenek kontrolü sonucu yalnızca mevcut S-02 kontrol makbuzuna bağlanır", () => {
   const proposal = validProposal();
   proposal.observed_events[0].event_type = "roll_resolved";
   proposal.observed_events[0].subject_ref = undefined;
-  proposal.observed_events[0].evidence_refs = [{ source_kind: "s02_weapon_attack_receipt", receipt_id: ATTACK }];
+  proposal.observed_events[0].evidence_refs = [{ source_kind: "memory_shadow_event", run_id: RUN, operation_id: 8 }];
   const result = validateAdventureWatchProposal(proposal, packageFixture(), "node:kulkapan-hani");
   assert.equal(result.ok, false);
   assert.ok(result.issues.some((x) => x.code === "required_evidence_source_missing"));
 
-  proposal.observed_events[0].evidence_refs = [{ source_kind: "s02_roll_receipt", receipt_id: ROLL }];
+  proposal.observed_events[0].evidence_refs = [{ source_kind: "s02_check_receipt", receipt_id: ROLL }];
   assert.equal(validateAdventureWatchProposal(proposal, packageFixture(), "node:kulkapan-hani").ok, true);
+});
+
+
+test("saldırı sonucu, salt-okunur makbuz projeksiyonu gelene kadar desteklenmez", () => {
+  const proposal = validProposal();
+  proposal.observed_events[0].event_type = "attack_resolved";
+  const result = validateAdventureWatchProposal(proposal, packageFixture(), "node:kulkapan-hani");
+  assert.equal(result.ok, false);
+  assert.ok(result.issues.some((x) => x.code === "unsupported_event_type"));
 });
 
 test("clue, NPC, quest ve düğüm olguları memory shadow kanıtına bağlanır", () => {
