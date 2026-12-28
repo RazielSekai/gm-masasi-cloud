@@ -62,6 +62,9 @@ jobs:
       - name: D&D 5e 2014 equipment rules tests
         run: node --test tests/equipment-rules-2014/armor-rules.test.cjs tests/equipment-rules-2014/weapon-rules.test.cjs
 
+      - name: Adventure transition policy fail-closed tests
+        run: node --test adventure2014/tests/transition-policy.v1.test.mjs
+
       - name: D&D 5e 2014 character and class progression tests
         run: node --test character2014/tests/progression-engine.v1.test.mjs
 
