@@ -20,7 +20,7 @@ function sources(){return {room_id:R,
  memory_shadow_runs:[{room_id:R,run_id:RUN,turn_no:8,status:"applied",events:[{operation_id:4,event_kind:"clue",collection:"clues",subject_key:"kervan-izi",change_type:"added",claim:"Kervan izi bulundu.",basis:"direct_message",proof_status:"source_confirmed",evidence_message_ids:[101],inventory_event_seqs:[],evidence_snapshot:{messages:[{id:101,turn_no:8,kind:"action",player_role:"player"}]}}]}],
  gm_update_receipts:[{room_id:R,request_id:REQ,found:true,replayable:true,mechanical_status:"replayed",narrative_status:"applied",turn:8,memory_revision:3}]
  };}
-function run(p=proposal(),s=sources(),room=R,turn=8,packageValue=pkg()){return resolveAdventureEvidence(p,packageValue,"node:han",room,turn,s);}
+function run(p=proposal(),s=sources(),room=R,turn=8,packageValue=pkg(),stateValue){return resolveAdventureEvidence(p,packageValue,"node:han",room,turn,s,stateValue);}
 
 test("oyuncu mesajı yalnızca girişim kanıtıdır",()=>{const r=run();assert.equal(r.ok,true);assert.equal(r.resolved_events[0].sources[0].proof_level,"attempt_only");assert.equal(r.resolved_events[0].truth_confirmed,false);assert.equal(r.resolved_events[0].advancement_eligible,false);});
 test("başka oda veya turdan mesaj reddedilir",()=>{const s=sources();s.player_messages[0].room_id=O;assert.equal(run(proposal(),s).ok,false);const t=sources();t.player_messages[0].turn_no=7;assert.equal(run(proposal(),t).ok,false);});
@@ -45,7 +45,7 @@ test("politika koşulları eşleşse bile geçiş yalnızca GM incelemesine aç�
  const r=run(p,sources(),R,8,k);
  assert.equal(r.ok,true);
  assert.equal(r.transition_assessments[0].status,"blocked");
- assert.equal(r.transition_assessments[0].reason,"truth_authority_missing");
+ assert.equal(r.transition_assessments[0].reason,"transition_commit_authority_missing");
  assert.deepEqual(r.transition_assessments[0].satisfied_requirement_ids,["requirement:kervan-izi"]);
  assert.equal(r.resolved_events[0].advancement_eligible,false);
  assert.equal(r.resolved_events[0].truth_confirmed,false);
@@ -74,7 +74,7 @@ test("başarılı S-02 koşulu doğru yetenek ve sonuç ile eşleşir ancak geç
   source_kind:"s02_check_receipt",ability:"dex",check_outcome:"success"
  }]};
  const r=run(p,sources(),R,8,k);
- assert.equal(r.transition_assessments[0].reason,"truth_authority_missing");
+ assert.equal(r.transition_assessments[0].reason,"transition_commit_authority_missing");
  assert.equal(r.transition_assessments[0].status,"blocked");
 });
 
@@ -91,3 +91,55 @@ test("S-02 sonucu politika koşuluyla uyuşmazsa geçiş bloke kalır",()=>{
  assert.equal(r.transition_assessments[0].missing_requirements[0].reason,"matching_source_missing");
 });
 
+
+function canonicalState(status="completed"){
+ return {room_id:R,room_code:"TEST01",turn_no:8,memory_revision:3,world_state:"Kuzey yolu",
+  gm_memory:{revision:3,quests:[{id:"north-road",title:"Kuzey Yolu",status}],
+   clues:[],decisions:[],open_threads:[]}};
+}
+function questPolicyPackage(){
+ const k=pkg();
+ k.chapters[0].nodes[0].transitions[0].completion_policy={policy_version:1,requirements:[{
+  requirement_id:"requirement:north-road-complete",event_type:"quest_status_is",
+  source_kind:"persisted_gm_memory",quest_ref:"quest:north-road",status:"completed"
+ }]};
+ return k;
+}
+test("kalıcı görev durumu tamamlanma şartını karşılar ama geçiş commit yetkisi olmadığı için bloke kalır",()=>{
+ const p=proposal();
+ p.transition_candidates=[{transition_id:"transition:kuzey",target_node_id:"node:kuzey",reason:"Görev tamamlandı.",evidence_operation_ids:[1]}];
+ const r=run(p,sources(),R,8,questPolicyPackage(),canonicalState());
+ assert.equal(r.ok,true);
+ assert.equal(r.transition_assessments[0].reason,"transition_commit_authority_missing");
+ assert.deepEqual(r.transition_assessments[0].matched_canonical_refs,["quest:north-road"]);
+ assert.equal(r.resolved_events[0].advancement_eligible,false);
+});
+test("kalıcı görev durumu yoksa resolver eksik canonical state kaynağını bildirir",()=>{
+ const p=proposal();
+ p.transition_candidates=[{transition_id:"transition:kuzey",target_node_id:"node:kuzey",reason:"Görev tamamlandı.",evidence_operation_ids:[1]}];
+ const r=run(p,sources(),R,8,questPolicyPackage());
+ assert.equal(r.transition_assessments[0].reason,"canonical_state_missing");
+ assert.equal(r.transition_assessments[0].missing_requirements[0].reason,"canonical_state_missing");
+});
+test("başka odaya ait kanonik durum tüm çözümlemeyi reddeder",()=>{
+ const s=canonicalState();s.room_id=O;
+ const r=run(proposal(),sources(),R,8,pkg(),s);
+ assert.equal(r.ok,false);
+ assert.ok(r.issues.some(x=>x.code==="canonical_room_mismatch"));
+});
+test("görev tamamlanmadıysa geçiş canonical statü uyuşmazlığıyla bloke kalır",()=>{
+ const p=proposal();
+ p.transition_candidates=[{transition_id:"transition:kuzey",target_node_id:"node:kuzey",reason:"Görev tamamlandı.",evidence_operation_ids:[1]}];
+ const r=run(p,sources(),R,8,questPolicyPackage(),canonicalState("in_progress"));
+ assert.equal(r.transition_assessments[0].reason,"canonical_value_mismatch");
+});
+test("eksik kanonik koleksiyon boş kabul edilmez",()=>{
+ const p=proposal();
+ p.transition_candidates=[{transition_id:"transition:kuzey",target_node_id:"node:kuzey",reason:"İpucu bulundu.",evidence_operation_ids:[1]}];
+ const k=pkg();k.chapters[0].nodes[0].transitions[0].completion_policy={policy_version:1,requirements:[{
+  requirement_id:"requirement:clue",event_type:"clue_present",source_kind:"persisted_gm_memory",clue_ref:"clue:caravan-mark"
+ }]};
+ const state=canonicalState();delete state.gm_memory.clues;
+ const r=run(p,sources(),R,8,k,state);
+ assert.equal(r.transition_assessments[0].reason,"canonical_collection_missing");
+});
