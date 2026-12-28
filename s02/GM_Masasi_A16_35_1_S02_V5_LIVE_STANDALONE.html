@@ -2847,11 +2847,15 @@ if(typeof module==='object'&&module.exports)module.exports=api;else g.GMSceneEng
     v5SceneState.loading=true;
     const workspace=$('#v5SceneWorkspace');if(workspace)workspace.innerHTML=renderV5SceneWorkspace();
     v5SceneState.promise=(async()=>{
-      const data=await s02Call('s02_scene_read_v1',{p_code:session.code,p_invite:session.inviteKey});
+      const gmSceneAccess=hasHostAccess();
+      const sceneReadRpc=gmSceneAccess?'s02_scene_read_gm_v1':'s02_scene_read_v1';
+      const sceneReadArgs={p_code:session.code,p_invite:session.inviteKey};
+      if(gmSceneAccess)sceneReadArgs.p_gm_key=session.gmKey;
+      const data=await s02Call(sceneReadRpc,sceneReadArgs);
       v5SceneState.revision=Number(data?.revision)||0;
       v5SceneState.scene=data?.status==='ok'&&data.scene?window.GMSceneEngine.deserializeScene(JSON.stringify(data.scene)):null;
       v5SceneState.actorRoster={status:'no_active_encounter',actors:[],encounter_id:null};
-      if(hasHostAccess()){
+      if(gmSceneAccess){
         try{
           const roster=await s02Call('s02_scene_actor_roster_v1',{p_code:session.code,p_invite:session.inviteKey,p_gm_key:session.gmKey});
           v5SceneState.actorRoster={
