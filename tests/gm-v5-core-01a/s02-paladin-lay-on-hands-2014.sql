@@ -100,6 +100,9 @@ BEGIN
        true
      )
    WHERE id=v_player_two AND room_id=v_room;
+  UPDATE public.dnd_players
+     SET character=jsonb_set(coalesce(character,'{}'::jsonb),'{size}','"Medium"'::jsonb,true)
+   WHERE room_id=v_room AND id IN (v_player_one,v_player_two);
   PERFORM set_config('gm_combat.hp_write_authorized','off',true);
 
   -- Reapprove after all test-only character mutations so binding and Combatant
