@@ -796,13 +796,17 @@ BEGIN
     v_new_spellcasting:=jsonb_set(v_new_spellcasting,'{concentrationDurationMultiplier}','1'::jsonb,true);
   END IF;
   v_new_spellcasting:=jsonb_set(v_new_spellcasting,'{updatedAt}',to_jsonb(v_now::text),true);
-  -- The table guard covers every character-column write. This signed,
-  -- SECURITY DEFINER owner only patches spellcasting on the locked row; use the
-  -- same transaction-local authorization marker as the existing Combat Owner.
+  -- The player row remains locked FOR UPDATE from the start of this operation.
+  -- Preserve its complete verified JSON document, patching only spellcasting;
+  -- the table guard is bypassed only by this transaction-local owner marker.
+  v_character:=jsonb_set(v_character,'{spellcasting}',v_new_spellcasting,true);
+  IF jsonb_typeof(v_character) IS DISTINCT FROM 'object' THEN
+    RAISE EXCEPTION 'V5_SPELL_CAST_CHARACTER_PATCH_INVALID';
+  END IF;
   PERFORM set_config('gm_combat.hp_write_authorized','on',true);
-  UPDATE public.dnd_players AS dp
-     SET character=jsonb_set(dp.character,'{spellcasting}',v_new_spellcasting,true)
-   WHERE dp.id=p_caster_member_id AND dp.room_id=p_room_id;
+  UPDATE public.dnd_players
+     SET character=v_character
+   WHERE id=p_caster_member_id AND room_id=p_room_id;
 
   UPDATE gm_combat.turn_economy
      SET action_used=CASE WHEN v_turn_action THEN true ELSE action_used END,
