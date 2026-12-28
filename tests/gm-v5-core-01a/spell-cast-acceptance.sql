@@ -254,7 +254,7 @@ BEGIN
     '62000000-0000-4000-8000-000000000108',
     '63000000-0000-4000-8000-000000000108',
     '64000000-0000-4000-8000-000000000108',
-    'spell-cast:inflict-wounds:no-slot',
+    'spell-cast:inflict-wounds:second-slot',
     'sha256:'||repeat('8',64),
     'inflict_wounds',1,true,v_attacks,v_effects
   );
