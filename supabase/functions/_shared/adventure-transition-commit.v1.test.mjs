@@ -216,7 +216,7 @@ test("başka odaya ait önceki makbuz aynı commit kimliğiyle replay edilemez",
  bad.room_id=OTHER;
  const result=prepareAdventureTransitionCommitV1(input({priorReceiptValue:bad}));
  assert.equal(result.status,"rejected");
- assert.equal(result.reason,"prior_receipt_invalid");
+ assert.equal(result.reason,"idempotency_conflict");
 });
 test("paket içindeki durum politikası kanonik görev kaydını ve aynı V4 makbuzunu ister",()=>{
  const p=pkg();
