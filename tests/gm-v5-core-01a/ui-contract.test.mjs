@@ -310,6 +310,14 @@ test("V5 Sahne persistence uses S-02 membership, GM key and optimistic revisions
   assert.doesNotMatch(html, /SUPABASE_SERVICE_ROLE_KEY/);
 });
 
+test("V5 Sahne varlıkları aktif karşılaşma savaşçılarına GM tarafından bağlanır", () => {
+  assert.match(html, /s02_scene_actor_roster_v1/);
+  assert.match(html, /data-v5-scene-actor/);
+  assert.match(html, /window\\.GMSceneEngine\\.bindEntity/);
+  assert.match(html, /p_gm_key:session\\.gmKey/);
+  assert.match(html, /combatEncounterId/);
+  assert.match(html, /Bir savaşçıyı yalnızca bir harita varlığına bağlayabilirsin/);
+});
 test("S-02 exposes a distinct off-hand bonus attack only for eligible two-weapon loadouts", () => {
   assert.match(html, /inventoryTwoWeaponEligible\(c,state\)/);
   assert.match(html, /data-offhand-attack/);
