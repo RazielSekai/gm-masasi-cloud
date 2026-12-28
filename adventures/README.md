@@ -139,3 +139,12 @@ node --experimental-strip-types --test supabase/functions/_shared/adventure-*.v1
 ```
 
 TypeScript doğrulama/plan modülleri saf kod olarak kalır; katalog kaynak yükleyicisi, sunucu adaptörü ve PostgREST sağlayıcısı dependency-injected testlerle; SQL adapter'ı PostgreSQL 17 disposable CI fixture'ında doğrulanır. CI ayrıca katalog kaynak yükleyicisi ve PostgREST sağlayıcısı için Deno type-check çalıştırır. Hiçbiri şu anda canlı oyun akışı veya Orchestrator tarafından çağrılmaz.
+
+
+## Yeniden kullanılabilir referans paketleri V1
+
+NPC, konum, bölge, grup, ipucu, sır, dünya bilgisi ve eşya kayıtları artık macera düğümlerinden bağımsız, sürümlü referans paketleri olarak tanımlanabilir. Referans paketi şeması, görünürlük kuralları ve GM/oyuncu projeksiyon sınırları için [REFERENCE_PACK_V1.md](./REFERENCE_PACK_V1.md) belgesine bakın.
+
+Macera düğümleri `location_refs`, `region_refs`, `faction_refs`, `lore_refs` ve `item_refs` alanlarını da opsiyonel olarak destekler. Bu alanlar mevcut `npc_refs`, `clue_refs` ve `secret_refs` alanlarını genişletir; eski V1 macera paketleri geriye dönük uyumludur.
+
+Bu doğrulama, referansın başka bir pakette gerçekten bulunduğunu veya doğru sürüme bağlandığını henüz kanıtlamaz. Kesin sürüm pinleme ve çapraz paket çözümlemesi kampanya manifestosu katmanında yapılacaktır.
