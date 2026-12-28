@@ -42,14 +42,15 @@ const CAPABILITIES = ["combat.encounter.create", "combat.encounter.query"];
 const EFFECT_CAPABILITIES = ["combat.encounter.query", "combat.effect.apply"];
 const ATTACK_RECEIPT_CAPABILITIES = ["combat.attack.receipt.apply"];
 const TURN_ADVANCE_CAPABILITIES = ["combat.encounter.query", "combat.turn.advance"];
+const SPELL_CAST_CAPABILITIES = ["combat.encounter.query", "combat.spell.cast"];
 
 type RuntimeCommand = {
   protocol: "GM_GAME_COMMAND_V1";
-  action: "execute" | "query_operation" | "query_active_encounter" | "resolve_initiative" | "apply_effects" | "apply_attack_receipt" | "advance_turn" | "narrative.turn" | "narrative.gm_turn";
+  action: "execute" | "query_operation" | "query_active_encounter" | "resolve_initiative" | "apply_effects" | "cast_spell" | "apply_attack_receipt" | "advance_turn" | "narrative.turn" | "narrative.gm_turn";
   request_id: string;
   operation_id: string;
   idempotency_key?: string;
-  command_type?: "encounter.create" | "combat.effect.apply" | "combat.attack.receipt.apply" | "combat.turn.advance" | "narrative.turn" | "narrative.gm_turn";
+  command_type?: "encounter.create" | "combat.effect.apply" | "combat.spell.cast" | "combat.attack.receipt.apply" | "combat.turn.advance" | "narrative.turn" | "narrative.gm_turn";
   expected_revisions?: { combat: number | null };
   payload?: {
     npc_ids?: string[];
@@ -58,6 +59,13 @@ type RuntimeCommand = {
     encounter_id?: string;
     expected_revision?: number;
     effects?: Array<Record<string, unknown>>;
+    caster_member_id?: string;
+    expected_character_revision?: number;
+    expected_turn_revision?: number;
+    spell_id?: string;
+    slot_level?: number;
+    components_validated?: boolean;
+    attack_results?: Array<Record<string, unknown>>;
     receipt_id?: string;
   };
   room_auth: { room_code: string; gm_key?: string };
@@ -246,7 +254,7 @@ function validateCommand(value: unknown): RuntimeCommand {
   if (value.action !== undefined && value.action !== "execute" &&
       value.action !== "query_operation" && value.action !== "query_active_encounter" &&
       value.action !== "resolve_initiative" && value.action !== "apply_effects" &&
-      value.action !== "apply_attack_receipt" && value.action !== "advance_turn" && value.action !== "narrative.turn" &&
+      value.action !== "cast_spell" && value.action !== "apply_attack_receipt" && value.action !== "advance_turn" && value.action !== "narrative.turn" &&
       value.action !== "narrative.gm_turn") {
     throw new Error("COMMAND_ACTION_INVALID");
   }
@@ -281,6 +289,51 @@ function validateCommand(value: unknown): RuntimeCommand {
         npcIds.some((id) => typeof id !== "string" || !/^npc:[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) ||
         new Set(npcIds).size !== npcIds.length) {
       throw new Error("NARRATIVE_TURN_NPC_IDS_INVALID");
+    }
+  } else if (action === "cast_spell") {
+    if (!onlyKeys(value.room_auth, ["room_code", "gm_key"]) ||
+        typeof value.room_auth.gm_key !== "string" ||
+        value.room_auth.gm_key.length < 16 || value.room_auth.gm_key.length > 256 ||
+        typeof value.idempotency_key !== "string" || !IDEM_RE.test(value.idempotency_key) ||
+        value.command_type !== "combat.spell.cast" ||
+        !isRecord(value.payload) ||
+        !onlyKeys(value.payload, ["encounter_id", "expected_revision", "caster_member_id",
+          "expected_character_revision", "expected_turn_revision", "spell_id", "slot_level",
+          "components_validated", "attack_results", "effects"]) ||
+        typeof value.payload.encounter_id !== "string" || !UUID_RE.test(value.payload.encounter_id) ||
+        typeof value.payload.caster_member_id !== "string" || !UUID_RE.test(value.payload.caster_member_id) ||
+        !Number.isSafeInteger(value.payload.expected_revision) || Number(value.payload.expected_revision) < 1 ||
+        !Number.isSafeInteger(value.payload.expected_character_revision) || Number(value.payload.expected_character_revision) < 1 ||
+        !Number.isSafeInteger(value.payload.expected_turn_revision) || Number(value.payload.expected_turn_revision) < 1 ||
+        typeof value.payload.spell_id !== "string" || !/^[a-z0-9]+(?:_[a-z0-9]+)*$/.test(value.payload.spell_id) ||
+        !Number.isInteger(value.payload.slot_level) || Number(value.payload.slot_level) < 0 || Number(value.payload.slot_level) > 9 ||
+        value.payload.components_validated !== true ||
+        !Array.isArray(value.payload.attack_results) || value.payload.attack_results.length > 20 ||
+        !Array.isArray(value.payload.effects) || value.payload.effects.length > 8) {
+      throw new Error("SPELL_CAST_COMMAND_INVALID");
+    }
+    for (const raw of value.payload.attack_results) {
+      if (!isRecord(raw) || !onlyKeys(raw, ["effect_id", "attack_instance_id", "target_actor_id", "natural", "total"]) ||
+          typeof raw.effect_id !== "string" || !/^[a-z0-9_]{1,120}$/.test(raw.effect_id) ||
+          typeof raw.attack_instance_id !== "string" || !new RegExp("^" + raw.effect_id + ":attack:[1-9][0-9]*$").test(raw.attack_instance_id) ||
+          typeof raw.target_actor_id !== "string" || raw.target_actor_id.length < 1 || raw.target_actor_id.length > 100 ||
+          !Number.isInteger(raw.natural) || Number(raw.natural) < 1 || Number(raw.natural) > 20 ||
+          !Number.isInteger(raw.total) || Number(raw.total) < 0 || Number(raw.total) > 10000) {
+        throw new Error("SPELL_CAST_ATTACK_RESULT_INVALID");
+      }
+    }
+    const damageTypes = new Set(["acid", "bludgeoning", "cold", "fire", "force", "lightning",
+      "necrotic", "piercing", "poison", "psychic", "radiant", "slashing", "thunder"]);
+    for (const raw of value.payload.effects) {
+      if (!isRecord(raw) || !onlyKeys(raw, ["effect_id", "target_actor_id", "amount", "damage_type", "attack_instance_id"]) ||
+          typeof raw.effect_id !== "string" || !/^[a-z0-9_]{1,120}$/.test(raw.effect_id) ||
+          typeof raw.target_actor_id !== "string" || raw.target_actor_id.length < 1 || raw.target_actor_id.length > 100 ||
+          !Number.isSafeInteger(raw.amount) || Number(raw.amount) < 0 || Number(raw.amount) > 99999 ||
+          typeof raw.damage_type !== "string" || !damageTypes.has(raw.damage_type.toLowerCase()) ||
+          (raw.attack_instance_id !== undefined &&
+            (typeof raw.attack_instance_id !== "string" || !/^[a-z0-9_]+:attack:[1-9][0-9]*$/.test(raw.attack_instance_id)))) {
+        throw new Error("SPELL_CAST_EFFECT_DRAFT_INVALID");
+      }
     }
   } else if (action === "apply_attack_receipt") {
     if (!onlyKeys(value.room_auth, ["room_code"]) ||
@@ -682,6 +735,58 @@ async function buildCombatEffectsOwnerRequest(
   };
 }
 
+async function buildSpellCastOwnerRequest(
+  command: RuntimeCommand,
+  userId: string,
+  scope: { worldId: string; campaignId: string; roomId: string },
+): Promise<{ request: OwnerDigestInput & { request_id: string; request_digest: string }; scopeDigest: string }> {
+  const scopeDigest = await digestJcs({
+    scope_type: "room", world_id: scope.worldId, campaign_id: scope.campaignId, room_id: scope.roomId,
+  });
+  const payload = command.payload!;
+  const digestInput: OwnerDigestInput = {
+    contract_version: "GM_OWNER_API_V1",
+    command_id: command.operation_id,
+    operation_id: command.operation_id,
+    source_engine: "runtime",
+    target_engine: "combat",
+    command_type: "combat.spell.cast",
+    scope_type: "room",
+    world_id: scope.worldId,
+    campaign_id: scope.campaignId,
+    room_id: scope.roomId,
+    actor_id: "gm:" + userId,
+    event_id: null,
+    consumer_id: null,
+    idempotency_key: command.idempotency_key!,
+    expected_revision: null,
+    correlation_id: command.operation_id,
+    causation_id: null,
+    payload: {
+      encounter_id: payload.encounter_id!,
+      expected_revision: payload.expected_revision!,
+      caster_member_id: payload.caster_member_id!,
+      expected_character_revision: payload.expected_character_revision!,
+      expected_turn_revision: payload.expected_turn_revision!,
+      spell_id: payload.spell_id!,
+      slot_level: payload.slot_level!,
+      components_validated: payload.components_validated!,
+      attack_results: payload.attack_results!,
+      effects: payload.effects!,
+    },
+    authorization_context: {
+      issuer: ISSUER,
+      subject: "user:" + userId,
+      capabilities: SPELL_CAST_CAPABILITIES,
+      policy_version: POLICY_VERSION,
+      scope_digest: scopeDigest,
+      audience: AUDIENCE,
+    },
+  };
+  const requestDigest = await ownerRequestDigest(digestInput);
+  return { scopeDigest, request: { ...digestInput, request_id: command.request_id, request_digest: requestDigest } };
+}
+
 async function buildAttackReceiptOwnerRequest(
   command: RuntimeCommand,
   userId: string,
@@ -861,7 +966,7 @@ async function callOwner(
   fetchImpl: Fetcher,
   supabaseUrl: string,
   serviceKey: string,
-  action: "execute" | "query_result" | "query_encounter" | "resolve_initiative" | "apply_effects" | "apply_attack_receipt" | "advance_turn",
+  action: "execute" | "query_result" | "query_encounter" | "resolve_initiative" | "apply_effects" | "cast_spell" | "apply_attack_receipt" | "advance_turn",
   request: OwnerDigestInput & { request_id: string; request_digest: string },
   attestation: RuntimeAttestation,
 ): Promise<AnyRecord> {
@@ -1232,6 +1337,26 @@ export function createHandler(deps: Dependencies = {}) {
           resulting_revision:ownerResult.resulting_revision??null,
           effects:ownerResult.receipt && isRecord(ownerResult.receipt)
             ? ownerResult.receipt.effects ?? null : null,
+          scope:{room_id:scope.roomId,world_id:scope.worldId,campaign_id:scope.campaignId},
+          retry:{retryable:false,same_command_only:true,action:"query_operation",retry_after_ms:0},
+        });
+      }
+
+      if (command.action === "cast_spell") {
+        const signer = await readSigningKey(fetchImpl,supabaseUrl,serviceKey,env);
+        const built = await buildSpellCastOwnerRequest(command,userId,scope);
+        const attestation = await signOwnerRequest(built.request,built.scopeDigest,signer,now);
+        const ownerResult = await callOwner(
+          fetchImpl,supabaseUrl,serviceKey,"cast_spell",built.request,attestation
+        );
+        return result(String(ownerResult.status ?? "failure"),command.operation_id,{
+          request_id:command.request_id,
+          owner_result:ownerResult,
+          encounter_id:command.payload?.encounter_id ?? null,
+          spell_id:command.payload?.spell_id ?? null,
+          slot_level:command.payload?.slot_level ?? null,
+          resulting_revision:ownerResult.resulting_revision ?? null,
+          committed_event_ids:ownerResult.committed_event_ids ?? [],
           scope:{room_id:scope.roomId,world_id:scope.worldId,campaign_id:scope.campaignId},
           retry:{retryable:false,same_command_only:true,action:"query_operation",retry_after_ms:0},
         });
