@@ -3,6 +3,7 @@ BEGIN;
 DO $concentration_test$
 DECLARE
   v_room public.dnd_rooms%ROWTYPE;
+  v_room_id uuid:='16000000-0000-4000-8000-000000000001';
   v_pc uuid:='16400000-0000-4000-8000-000000000001';
   v_user uuid:='71000000-0000-4000-8000-000000000001';
   v_encounter gm_combat.encounters%ROWTYPE;
@@ -23,7 +24,7 @@ DECLARE
   v_revision bigint;
   v_old_hp integer;
 BEGIN
-  SELECT * INTO v_room FROM public.dnd_rooms WHERE room_code='ROOM01';
+  SELECT * INTO v_room FROM public.dnd_rooms WHERE id=v_room_id;
   IF v_room.id IS NULL THEN RAISE EXCEPTION 'CONCENTRATION_TEST_ROOM_NOT_FOUND'; END IF;
   PERFORM set_config('request.jwt.claim.sub',v_user::text,true);
 
