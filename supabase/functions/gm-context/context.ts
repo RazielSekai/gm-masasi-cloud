@@ -73,7 +73,7 @@ export type ContextRequest = {
   budget_chars: number;
   tool_calls: Array<{ name: string; arguments: Record<string, unknown> }>;
   explicit_tool_plan: boolean;
-  /** Full, signature-verified player message; archive query may be truncated separately. */
+  /** Full player message; Runtime populates this from its attested envelope. */
   npc_address_query?: string;
 };
 
@@ -82,7 +82,7 @@ export function validateContextRequest(
   requestIdFactory: () => string = () => crypto.randomUUID(),
 ): ContextRequest {
   if (!isPlainObject(input)) fail("Request body must be a JSON object.");
-  const allowedTop = ["protocol", "schema_version", "request_id", "room_code", "gm_key", "query", "npc_ids", "targets", "budget_chars", "tool_calls"];
+  const allowedTop = ["protocol", "schema_version", "request_id", "room_code", "gm_key", "query", "npc_address_query", "npc_ids", "targets", "budget_chars", "tool_calls"];
   if (!onlyKeys(input, allowedTop)) fail("Request contains unsupported top-level fields.");
   if (input.protocol !== "GM_CONTEXT_V1" || input.schema_version !== 1) fail("Unsupported context protocol or schema version.");
 
@@ -97,6 +97,12 @@ export function validateContextRequest(
 
   const query = input.query === undefined ? "" : (typeof input.query === "string" ? input.query.trim() : fail("query must be a string."));
   if (query.length > 1_000) fail("query exceeds 1000 characters.");
+  const npcAddressQuery = input.npc_address_query === undefined
+    ? undefined
+    : (typeof input.npc_address_query === "string" ? input.npc_address_query.trim() : fail("npc_address_query must be a string."));
+  if (npcAddressQuery !== undefined && npcAddressQuery.length > 4_000) {
+    fail("npc_address_query exceeds 4000 characters.");
+  }
 
   const npcIds = input.npc_ids === undefined ? [] : input.npc_ids;
   if (!Array.isArray(npcIds) || npcIds.length > 8 || npcIds.some((id) => typeof id !== "string" || !NPC_ID_RE.test(id))) {
@@ -142,6 +148,7 @@ export function validateContextRequest(
     budget_chars: budgetChars as number,
     tool_calls: toolCalls,
     explicit_tool_plan: explicitToolPlan,
+    ...(npcAddressQuery !== undefined ? { npc_address_query: npcAddressQuery } : {}),
   };
 }
 

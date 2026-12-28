@@ -2124,6 +2124,7 @@ export function createHandler(deps: Dependencies) {
       room_code: request.room_code,
       gm_key: request.gm_key,
       query: options.query ?? "",
+      npc_address_query: request.user_message,
       npc_ids: targets.includes("npc") ? request.npc_ids : [],
       targets,
       budget_chars: request.budget_chars,

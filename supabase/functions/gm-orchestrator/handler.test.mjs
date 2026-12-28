@@ -824,6 +824,9 @@ test("GM narrator receives private NPC personality, agenda, and knowledge bounda
 
   const interactions = calls.filter((call) => call.url.includes("/v1beta/interactions"));
   assert.equal(interactions.length, 2);
+  const contextCalls = calls.filter((call) => call.url.includes("/functions/v1/gm-context"));
+  assert.equal(contextCalls.length, 1);
+  assert.equal(JSON.parse(contextCalls[0].init.body).npc_address_query, "Dahaka konuş benimle");
   const plannerRequest = JSON.parse(interactions[0].init.body);
   assert.doesNotMatch(plannerRequest.system_instruction, /ANLATI YÖNETMENİ V1/);
   const plannerInput = JSON.stringify(plannerRequest.input);

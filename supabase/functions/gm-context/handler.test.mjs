@@ -134,6 +134,7 @@ test('request validation rejects unknown root fields and invalid NPC ids', () =>
   assert.throws(() => validateContextRequest(baseBody({ service_role: 'nope' })), /unsupported top-level/);
   assert.throws(() => validateContextRequest(baseBody({ npc_ids: ['npc:Watcher'] })), /valid npc/);
   assert.throws(() => validateContextRequest(baseBody({ budget_chars: 20_000 })), /budget_chars/);
+  assert.throws(() => validateContextRequest(baseBody({ npc_address_query: 'x'.repeat(4_001) })), /npc_address_query/);
 });
 
 test('automatic plan is read-only and bounded', () => {
@@ -379,7 +380,11 @@ test('first direct address loads a not-yet-present NPC personality from the same
     },
   });
   const handler = createHandler({ env: (name) => createTestEnv()[name], fetch: fetchImpl });
-  const response = await handler(request(baseBody({ query: 'Smuggler konuş benimle' })));
+  const userMessage = 'x'.repeat(1_100) + ' Smuggler konuş benimle';
+  const response = await handler(request(baseBody({
+    query: userMessage.slice(0, 1_000),
+    npc_address_query: userMessage,
+  })));
   assert.equal(response.status, 200);
   const data = await response.json();
   const npcCall = calls.find((x) => x.url.endsWith('/rpc/dnd_get_narrative_context_read_v1'));
