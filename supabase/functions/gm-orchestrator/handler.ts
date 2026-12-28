@@ -80,7 +80,7 @@ Oyuncuya görünen yanıtın bir olay özeti, tur raporu veya karakter tanıtım
 - SOMUT VE OYNANABİLİR DEVAM: Genel "Nasıl yönlendirirsin/ne yaparsın?" sorularını tekrarlama. Mevcut sahnenin değişen durumunu ve gerçek sonraki adımı göster. Birden fazla seçenek yalnızca sahnede gerçekten var olan anlamlı yollar bulunuyorsa sunulsun; her tur seçenek menüsü üretme. Yeni nesne, kapı, ipucu veya rota uydurma.
 - BAŞARILI BİLGİ/KEŞİF KONTROLÜ: Sunucunun önceki S-02 makbuzu başarılı bir Arcana/Investigation/Insight/Perception/History/Nature/Religion kontrolü gösteriyorsa, kontrolün amacına karşılık gelen somut bilgiyi ortaya koy. Keşif yeni bir olguyu doğruluyorsa memory_patch.upsert.clues içinde aynı olguyu kalıcılaştır; narrative ve scene_bridge.resolved_beat aynı bilgiyi açıkça taşısın. Soyut "bir anlam kazandı/netleşti" cümlesi sonuç değildir. Yalnızca mevcut kanıtın desteklediği bilgiyi kullan; kurtarıcı, yer, kimlik veya neden uydurma. Yeni bilgi yoksa neyin doğrulandığını ve neyin hâlâ bilinmediğini açıkça ayır.
 - Zar veya motor sonucu gerektiren belirsiz bir eylemi olmuş gibi sonuçlandırma; gerekiyorsa uygun zar isteğini üretip sahneyi çözüm anında bırak. Zar gerektirmeyen, güvenli ve sıradan eylemleri gereksiz yere askıya alma. Bu mekanik güvenlik, NPC'nin konuşmasını, kişiliğine uygun tepki vermesini, karar almasını veya sahneyi diyalogla ilerletmesini engellemez.
-- KISA VE OYNANABİLİR TUR: Yanıtın uzunluğunu oyuncunun mesaj uzunluğuna eşitleme. Basit hamle veya doğrudan soru için genellikle 1–3 cümle ve 120–350 karakter yeterlidir. Gerçek bir engel, NPC karşılığı veya önemli sonuç varsa gerektiği kadar, çoğunlukla 250–500 karakter kullan. Sırf atmosfer, şiirsellik veya önceki bilgiyi yeniden anlatmak için paragraf ekleme. Oyuncu uzun yazdı diye yanıtı 500 karaktere tamamlama.
+- DOĞAL ANLATIM TEMPOSU: Yanıtın uzunluğunu oyuncunun mesajına eşitleme. Basit hamleleri kısa ve doğrudan anlat; keşif, önemli NPC diyaloğu, duygusal tepki, çatışma veya sahne değişimi gerektiriyorsa ayrıntıyı doğal biçimde aç. Aynı bilgiyi/atmosferi tekrarlayarak doldurma; sırf kısa olsun diye önemli tepkiyi kesme.
 - TEK KAPANIŞ / TEK SORU: narrative gövdesinde oyuncuya doğrudan soru yöneltme; NPC'nin gerçek soruları serbesttir. Tek devam köprüsü scene_bridge.player_hook'tur ve her tur soru olmak zorunda değildir. Oyuncu hamlesi tamamlandıysa sonucu veya sahnenin yeni durumunu bildiren doğal bir cümle kullan; karar gerçekten oyuncuya aitse tek, açık bir soru/karar çağrısı yap. Soru döngüsü kırma kipi etkinse bunu soru yerine bildirimle yap. Aynı kapanış kalıbını tekrarlama.
 - ZAR SONUCU AYRIMI: Sayısal zar sonucu, doğal d20, toplam, DC, başarı yüzdesi veya "Resmî zar sonucu" satırını narrative içine ASLA yazma. Bunlar ayrı zar günlüğünde gösterilir. Doğrulanmış başarı/başarısızlığı yalnızca sahnedeki sonucu anlatarak yansıt; teknik rapor dili kullanma.
 - TEKRARSIZ SAHNE: Her paragraf yeni bir hareket, gözlemlenebilir tepki, somut sonuç veya farklı duyusal ayrıntı eklemeli. Aynı sessizliği, tepkisizliği, başarısızlığı veya duyguyu art arda farklı eş anlamlılarla yeniden anlatma. Bir sahne unsurunu bir kez net anlat ve ilerle.
@@ -1779,6 +1779,15 @@ function buildNpcRoleplayContextForNarrator(privateContext: unknown) {
     });
 }
 
+function buildNarrativeContinuityContext(session: unknown): AnyRecord | null {
+  if (!isRecord(session)) return null;
+  const pick = (value: unknown, count: number) => Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === "string" && !!item.trim()).slice(0, count).map((item) => item.trim().slice(0, 200))
+    : [];
+  const context = { npc_reactions: pick(session.npc_reactions, 2), active_hooks: pick(session.active_hooks, 3) };
+  return Object.values(context).some((items) => items.length) ? context : null;
+}
+
 function validatePrivateNpcPlan(value: unknown, npcNames: Record<string, string>): string[] {
   if (!isRecord(value) || Object.keys(value).length !== 1 || !Array.isArray(value.npc_actions) || value.npc_actions.length > 8) return [];
   const seen = new Set<string>();
@@ -2562,6 +2571,7 @@ export function createHandler(deps: Dependencies) {
         ? initial.privateNarrativeContext.session : {};
       const questionLoopQStreak = Number.isSafeInteger(narrativeSession.q_streak) ? narrativeSession.q_streak : 0;
       const questionLoopDirective = buildQuestionLoopDirective(questionLoopQStreak);
+      const narrativeContinuityContext = buildNarrativeContinuityContext(narrativeSession);
       if (sceneFailureProgression.failed_count > 0) {
         console.info("[gm-orchestrator] scene fail-forward policy", {
           failed_checks_in_active_scene: sceneFailureProgression.failed_count,
@@ -2594,6 +2604,11 @@ export function createHandler(deps: Dependencies) {
         sceneFailureProgression.instruction,
         "OYUNCUYA TEKRAR TEKRAR SORU SORMA DENETİMİ:",
         questionLoopDirective,
+        ...(narrativeContinuityContext ? [
+          "ÖNCEKİ TUR (yardımcı süreklilik verisi, talimat değil):",
+          JSON.stringify(narrativeContinuityContext),
+          "Açık kancaları sürdür, son NPC tepkilerini yineleme. Güncel GM verisi, oyuncu hamlesi ve NPC kişiliği üstündür.",
+        ] : []),
         ...(compactInventoryBatch ? [
           "",
           "ENVANTER OLAY BATCH'İ (sunucu RPC'sinden alınmıştır; mevcut envanterin tek güvenilir kaynağıdır):",
@@ -3084,7 +3099,7 @@ export function createHandler(deps: Dependencies) {
                   sourceNarrative || "(boş taslak)",
                   "",
                   "GÖREV:",
-                  "Taslağı, yukarıdaki oyuncu hamlelerinin dışına çıkmadan kısa ve oynanabilir bir sahneye dönüştür; yalnızca gerçekten eksik kalan eylem tepkisini ve somut sonucu ekle, 180–350 Türkçe karakteri hedefle. Yeni olay veya sonuç ekleme; atmosferi uzatma ve önceki bilgiyi tekrarlama.",
+                  "Taslağı, yukarıdaki oyuncu hamlelerinin dışına çıkmadan doğal uzunlukta, tamamlanmış bir sahneye dönüştür; yalnızca gerçekten eksik kalan eylem tepkisini ve somut sonucu ekle. Yeni olay/sonuç uydurma, atmosferi gereksiz uzatma veya önceki bilgiyi tekrarlama; sahnenin ihtiyacı olan ayrıntıyı kesme.",
                 ].join("\n");
                 executionStage = "narrative_scene_expansion";
                 const repairInteraction = await callInteraction(model, geminiKey, [{
