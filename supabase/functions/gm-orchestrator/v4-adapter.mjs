@@ -423,6 +423,26 @@ function claimFor(record, fallback) {
   return (cleaned || fallback).slice(0, 360);
 }
 
+function claimForOperation(operation) {
+  const record = operation.after ?? operation.before;
+  if (typeof record === "string" || !isObject(record)) {
+    return claimFor(record, \`\${operation.collection} kaydı \${operation.change}.\`);
+  }
+  const previous = isObject(operation.before) ? operation.before : null;
+  const fields = ["summary", "description", "details", "info", "fact", "text", "facts", "status", "location",
+    "last_location", "role", "name", "title", "disposition", "appearance"];
+  const parts = [];
+  for (const key of fields) {
+    const value = record[key];
+    if (value === undefined || value === null || value === "") continue;
+    if (operation.change === "updated" && previous &&
+        JSON.stringify(previous[key] ?? null) === JSON.stringify(value)) continue;
+    const text = Array.isArray(value) ? value.filter((x) => typeof x === "string").join("; ") : String(value);
+    if (text.trim()) parts.push(\`\${key}: \${text.trim()}\`);
+  }
+  return (parts.join(" — ") || claimFor(record, \`\${operation.collection} kaydı \${operation.change}.\`)).slice(0, 360);
+}
+
 const EVIDENCE_STOP_WORDS = new Set([
   "acaba","ancak","artık","bile","bir","biri","bu","bunun","çok","da","de","daha","diye",
   "dolayı","eden","eder","etti","gibi","göre","hala","hem","her","hangi","için","ile","ise",
@@ -446,7 +466,7 @@ function findNarrativeEvidenceExcerpt(claim, narrative) {
     .replace(/\s+/gu, " ")
     .trim();
   const sentences = cleanNarrative.split(/(?<=[.!?])\s+|\n+/u).map((x) => x.trim()).filter((x) => x.length >= 8);
-  const requiredMatches = claimTokens.size <= 3 ? 1 : claimTokens.size <= 7 ? 2 : 3;
+  const requiredMatches = claimTokens.size === 1 ? 1 : Math.max(2, Math.ceil(Math.min(claimTokens.size, 8) * 0.5));
   let best = null;
   let bestScore = 0;
   for (const sentence of sentences) {
@@ -457,7 +477,7 @@ function findNarrativeEvidenceExcerpt(claim, narrative) {
           (candidate.startsWith(token) || token.startsWith(candidate)))));
     const score = shared.length;
     if (score > bestScore && score >= requiredMatches &&
-        score / Math.max(1, Math.min(claimTokens.size, 8)) >= 0.25) {
+        score / Math.max(1, Math.min(claimTokens.size, 8)) >= 0.55) {
       best = sentence.slice(0, 240);
       bestScore = score;
     }
@@ -515,7 +535,7 @@ export function buildMemoryShadow(before, after, narrative, turnNo) {
   let gmAuthoredOperationCount = 0;
   const events = operations.map((op) => {
     const record = op.after ?? op.before;
-    const claim = claimFor(record, `${op.collection} kaydı ${op.change}.`);
+    const claim = claimForOperation(op);
     // The submitted narrative is an authorship source, not independent proof.
     // It is stored as gm_authored only when the changed memory claim is visibly
     // represented in the player-facing narrative; otherwise it remains missing.
