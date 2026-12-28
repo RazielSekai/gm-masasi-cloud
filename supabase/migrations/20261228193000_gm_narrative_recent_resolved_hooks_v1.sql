@@ -47,6 +47,72 @@ BEGIN
 END;
 $writer$;
 
+-- The late narrative retry re-enters V4 after the mechanical receipt was stored.
+-- Write the per-turn snapshot only when this retry actually applies NE. A stale replay
+-- must never roll a newer turn's snapshot backwards.
+CREATE OR REPLACE FUNCTION public.dnd_apply_gm_update_v4_narrative_retry_v1(
+  p_room_code text,
+  p_gm_key text,
+  p_request_id uuid,
+  p_narrative text,
+  p_ne jsonb
+) RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public','pg_temp'
+AS $function$
+DECLARE
+  v_room_id uuid;
+  v_mechanical_payload jsonb;
+  v_stored_narrative text;
+  v_update jsonb;
+  v_result jsonb;
+BEGIN
+  SELECT id INTO v_room_id
+    FROM public.dnd_rooms
+   WHERE room_code=upper(trim(p_room_code)) AND gm_key=trim(p_gm_key)
+   FOR UPDATE;
+  IF v_room_id IS NULL THEN
+    RAISE EXCEPTION 'NE_AUTH_REQUIRED: Oda veya GM anahtarı doğrulanamadı.';
+  END IF;
+
+  SELECT mechanical_payload INTO v_mechanical_payload
+    FROM public.dnd_gm_update_v4_receipts
+   WHERE room_id=v_room_id AND request_id=p_request_id
+   FOR UPDATE;
+  IF NOT FOUND OR v_mechanical_payload IS NULL THEN
+    RAISE EXCEPTION 'Anlatı yeniden denemesi için saklanmış mekanik receipt bulunamadı.';
+  END IF;
+
+  v_stored_narrative:=v_mechanical_payload->>'narrative';
+  IF public.dnd_strip_auto_roll_markers_a1632(v_stored_narrative)
+       IS DISTINCT FROM btrim(coalesce(p_narrative,'')) THEN
+    RAISE EXCEPTION 'Anlatı metni ilk mekanik istekteki metinle aynı değil; yalnızca ne düzeltmesi yeniden denenebilir.';
+  END IF;
+
+  v_update:=v_mechanical_payload || jsonb_build_object('ne',p_ne);
+  v_result:=public.dnd_apply_gm_update_v4(
+    p_room_code,
+    p_gm_key,
+    public.dnd_strip_auto_roll_markers_a1632(v_stored_narrative),
+    v_update,
+    NULL
+  );
+
+  IF v_result->>'narrative_status'='applied' THEN
+    UPDATE public.narrative_session_state
+       SET last_resolved_hooks=coalesce(p_ne->'resolved_hooks','[]'::jsonb)
+     WHERE room_id=v_room_id;
+  END IF;
+
+  RETURN v_result;
+END;
+$function$;
+
+ALTER FUNCTION public.dnd_apply_gm_update_v4_narrative_retry_v1(text,text,uuid,text,jsonb) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.dnd_apply_gm_update_v4_narrative_retry_v1(text,text,uuid,text,jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.dnd_apply_gm_update_v4_narrative_retry_v1(text,text,uuid,text,jsonb) TO anon,authenticated;
+
 -- Preserve the read-only GM Context contract and expose the per-turn snapshot.
 DO $reader$
 DECLARE

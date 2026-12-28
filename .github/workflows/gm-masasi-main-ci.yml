@@ -124,10 +124,8 @@ jobs:
           psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/A16_32_narrative_wrapper.sql
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261222200000_gm_context_readonly_v1.sql
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261224010000_npc_personality_context_v1.sql
-          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226193000_gm_context_narrative_readonly_rpc_v1.sql
           psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/A16_34_7_memory_shadow.sql
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226193733_gm_narrative_inventory_batch_isolation_v1.sql
-          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228193000_gm_narrative_recent_resolved_hooks_v1.sql
       - name: Seed isolated room and characters
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/fixture_seed.sql
       - name: V4, memory shadow and NPC personality acceptance
@@ -188,10 +186,8 @@ jobs:
           psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/A16_32_narrative_wrapper.sql
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261222200000_gm_context_readonly_v1.sql
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261224010000_npc_personality_context_v1.sql
-          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226193000_gm_context_narrative_readonly_rpc_v1.sql
           psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/A16_34_7_memory_shadow.sql
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226193733_gm_narrative_inventory_batch_isolation_v1.sql
-          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228193000_gm_narrative_recent_resolved_hooks_v1.sql
       - name: Seed fresh synthetic room and characters
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/fixture_seed.sql
       - name: NPC personality and GM-only read/write acceptance

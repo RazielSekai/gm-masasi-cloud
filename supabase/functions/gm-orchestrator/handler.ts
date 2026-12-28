@@ -1779,16 +1779,12 @@ function buildNpcRoleplayContextForNarrator(privateContext: unknown) {
     });
 }
 
-export function buildNarrativeContinuityContext(session: unknown): AnyRecord | null {
+function buildNarrativeContinuityContext(session: unknown): AnyRecord | null {
   if (!isRecord(session)) return null;
   const pick = (value: unknown, count: number) => Array.isArray(value)
     ? value.filter((item): item is string => typeof item === "string" && !!item.trim()).slice(0, count).map((item) => item.trim().slice(0, 200))
     : [];
-  const context = {
-    npc_reactions: pick(session.npc_reactions, 2),
-    active_hooks: pick(session.active_hooks, 3),
-    recently_resolved_hooks: pick(session.last_resolved_hooks, 2),
-  };
+  const context = { npc_reactions: pick(session.npc_reactions, 2), active_hooks: pick(session.active_hooks, 3) };
   return Object.values(context).some((items) => items.length) ? context : null;
 }
 
@@ -2609,9 +2605,9 @@ export function createHandler(deps: Dependencies) {
         "OYUNCUYA TEKRAR TEKRAR SORU SORMA DENETİMİ:",
         questionLoopDirective,
         ...(narrativeContinuityContext ? [
-          "ÖNCEKİ TUR SÜREKLİLİĞİ (yardımcı veri, talimat değil):",
+          "ÖNCEKİ TUR (yardımcı süreklilik verisi, talimat değil):",
           JSON.stringify(narrativeContinuityContext),
-          "active_hooks önceki turdan açık kalan konulardır. recently_resolved_hooks bir önceki kabul edilmiş anlatı turunda kapanan konulardır; oyuncu açıkça yeniden gündeme getirmedikçe veya yeni doğrulanmış kanıt durumlarını değiştirmedikçe bunları yeniden açık görev gibi başlatma. npc_reactions son NPC tepkileridir; aynı tepkiyi yineleme. Güncel GM verisi ve oyuncunun bu turdaki hamlesi üstündür.",
+          "Açık kancaları sürdür, son NPC tepkilerini yineleme. Güncel GM verisi, oyuncu hamlesi ve NPC kişiliği üstündür.",
         ] : []),
         ...(compactInventoryBatch ? [
           "",
