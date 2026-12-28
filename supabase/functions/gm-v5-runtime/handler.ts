@@ -296,6 +296,8 @@ function validateCommand(value: unknown): RuntimeCommand {
         value.room_auth.gm_key.length < 16 || value.room_auth.gm_key.length > 256 ||
         typeof value.idempotency_key !== "string" || !IDEM_RE.test(value.idempotency_key) ||
         value.command_type !== "combat.spell.cast" ||
+        !isRecord(value.expected_revisions) || !onlyKeys(value.expected_revisions, ["combat"]) ||
+        !Number.isSafeInteger(value.expected_revisions.combat) || Number(value.expected_revisions.combat) < 1 ||
         !isRecord(value.payload) ||
         !onlyKeys(value.payload, ["encounter_id", "expected_revision", "caster_member_id",
           "expected_character_revision", "expected_turn_revision", "spell_id", "slot_level",
@@ -303,6 +305,7 @@ function validateCommand(value: unknown): RuntimeCommand {
         typeof value.payload.encounter_id !== "string" || !UUID_RE.test(value.payload.encounter_id) ||
         typeof value.payload.caster_member_id !== "string" || !UUID_RE.test(value.payload.caster_member_id) ||
         !Number.isSafeInteger(value.payload.expected_revision) || Number(value.payload.expected_revision) < 1 ||
+        Number(value.expected_revisions.combat) !== Number(value.payload.expected_revision) ||
         !Number.isSafeInteger(value.payload.expected_character_revision) || Number(value.payload.expected_character_revision) < 1 ||
         !Number.isSafeInteger(value.payload.expected_turn_revision) || Number(value.payload.expected_turn_revision) < 1 ||
         typeof value.payload.spell_id !== "string" || !/^[a-z0-9]+(?:_[a-z0-9]+)*$/.test(value.payload.spell_id) ||
