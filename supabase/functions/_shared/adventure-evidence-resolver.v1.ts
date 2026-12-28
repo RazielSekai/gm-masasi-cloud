@@ -1,12 +1,13 @@
 import { validateAdventurePackage } from "./adventure-package.v1.ts";
 import { validateAdventureWatchProposal } from "./adventure-evidence.v1.ts";
+import { evaluateAdventureCompletionPolicy } from "./adventure-completion-policy.v1.ts";
 
 type Row = Record<string, unknown>;
 type Issue = { code: string; path: string; message: string };
 type ProofLevel = "attempt_only" | "mechanical_result" | "durable_turn_commit" | "source_confirmed_provenance";
 type ResolvedSource = { source_kind: string; source_id: string; proof_level: ProofLevel; turn_no: number; details?: Row };
 type ResolvedEvent = { operation_id: number; event_type: string; subject_ref?: string; claim: string; sources: ResolvedSource[]; truth_confirmed: false; advancement_eligible: false };
-type TransitionAssessment = { transition_id: string; target_node_id: string; status: "blocked"; reason: "unresolved_evidence" | "typed_completion_policy_missing"; resolved_operation_ids: number[] };
+type TransitionAssessment = { transition_id: string; target_node_id: string; status: "blocked"; reason: "unresolved_evidence" | "typed_completion_policy_missing" | "completion_requirements_not_met" | "truth_authority_missing"; resolved_operation_ids: number[]; satisfied_requirement_ids: string[]; missing_requirements: Array<{ requirement_id: string; reason: "matching_event_missing" | "matching_source_missing" }> };
 type SourceBundle = { room_id: string; player_messages: unknown[]; check_receipts: unknown[]; memory_shadow_runs: unknown[]; gm_update_receipts: unknown[] };
 type ReferenceResolution = { source: ResolvedSource; issue?: never } | { issue: Issue; source?: never };
 type ResolveResult = {
@@ -108,7 +109,20 @@ function subjectMatches(ref: unknown, key: unknown, prefix: string): boolean {
   return suffix.length > 0 && (key === suffix || key === ref);
 }
 
-function resolvePlayerMessage(ref: Row, bundle: SourceBundle, turnNo: number): ReferenceResolution {
+
+function declaredTransition(packageValue: Row, activeNodeId: string, transitionId: string): Row | null {
+  if (!Array.isArray(packageValue.chapters)) return null;
+  for (const chapter of packageValue.chapters) {
+    if (!record(chapter) || !Array.isArray(chapter.nodes)) continue;
+    for (const node of chapter.nodes) {
+      if (!record(node) || node.node_id !== activeNodeId || !Array.isArray(node.transitions)) continue;
+      const found = node.transitions.find(item => record(item) && item.transition_id === transitionId);
+      return record(found) ? found : null;
+    }
+  }
+  return null;
+}
+\nfunction resolvePlayerMessage(ref: Row, bundle: SourceBundle, turnNo: number): ReferenceResolution {
   const id = typeof ref.message_id === "string" ? ref.message_id : "";
   const row = bundle.player_messages.find(x => record(x) && decimalId(x.id) === id);
   if (!record(row)) return { issue: err("player_message_not_found", "evidence_refs", "Oyuncu mesajı aynı oda için sunulan kaynaklarda bulunamadı.") };
@@ -162,7 +176,7 @@ function resolveMemoryEvent(ref: Row, proposalEvent: Row, bundle: SourceBundle, 
     return { issue: err("memory_shadow_semantics_mismatch", "evidence_refs", "Kaynak olayın türü, koleksiyonu, değişikliği veya öznesi önerilen macera olayıyla uyuşmuyor.") };
   }
   if (!snapshotMatches(ev, turnNo)) return { issue: err("memory_shadow_snapshot_invalid", "evidence_refs", "Memory Shadow kanıt snapshot'ı kaynak kimlikleriyle ve turla eşleşmiyor.") };
-  return { source: { source_kind: "memory_shadow_event", source_id: runId + ":" + String(ref.operation_id), proof_level: "source_confirmed_provenance" as const, turn_no: turnNo } };
+  return { source: { source_kind: "memory_shadow_event", source_id: runId + ":" + String(ref.operation_id), proof_level: "source_confirmed_provenance" as const, turn_no: turnNo, details: { event_kind: ev.event_kind, collection: ev.collection, change_type: ev.change_type, subject_key: ev.subject_key } } };
 }
 function resolveV4Receipt(ref: Row, bundle: SourceBundle, turnNo: number): ReferenceResolution {
   const id = typeof ref.request_id === "string" ? ref.request_id.toLowerCase() : "";
@@ -260,13 +274,36 @@ export function resolveAdventureEvidence(
   for (const candidate of transitionCandidates) {
     if (!record(candidate)) continue;
     const evidenceIds = Array.isArray(candidate.evidence_operation_ids) ? candidate.evidence_operation_ids.filter((x): x is number => Number.isSafeInteger(x)) : [];
-    const allResolved = evidenceIds.length > 0 && evidenceIds.every(id => byOperation.has(id));
-    result.transition_assessments.push({
+    const resolvedIds = evidenceIds.filter(id => byOperation.has(id));
+    const allResolved = evidenceIds.length > 0 && resolvedIds.length === evidenceIds.length;
+    const base = {
       transition_id: String(candidate.transition_id),
       target_node_id: String(candidate.target_node_id),
-      status: "blocked",
-      reason: allResolved ? "typed_completion_policy_missing" : "unresolved_evidence",
-      resolved_operation_ids: evidenceIds.filter(id => byOperation.has(id))
+      status: "blocked" as const,
+      resolved_operation_ids: resolvedIds
+    };
+    if (!allResolved) {
+      result.transition_assessments.push({
+        ...base, reason: "unresolved_evidence",
+        satisfied_requirement_ids: [], missing_requirements: []
+      });
+      continue;
+    }
+    const declared = declaredTransition(pkg.package, activeNodeId, String(candidate.transition_id));
+    if (!declared || declared.completion_policy === undefined) {
+      result.transition_assessments.push({
+        ...base, reason: "typed_completion_policy_missing",
+        satisfied_requirement_ids: [], missing_requirements: []
+      });
+      continue;
+    }
+    const scopedEvents = resolvedIds.map(id => byOperation.get(id)).filter((event): event is ResolvedEvent => Boolean(event));
+    const evaluation = evaluateAdventureCompletionPolicy(declared.completion_policy, scopedEvents);
+    result.transition_assessments.push({
+      ...base,
+      reason: evaluation.satisfied ? "truth_authority_missing" : "completion_requirements_not_met",
+      satisfied_requirement_ids: evaluation.satisfied_requirement_ids,
+      missing_requirements: evaluation.missing_requirements
     });
   }
   result.ok = result.issues.length === 0 && result.rejected_events.length === 0;
