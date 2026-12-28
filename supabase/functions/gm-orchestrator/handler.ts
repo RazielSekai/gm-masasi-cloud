@@ -946,7 +946,7 @@ export function validateNarrativePlayerFacingContract(narrative: unknown): { cod
     /\b(?:yetenek|beceri)\s+kontrol(?:ü|u|ünü|unu|leri)?\b/iu,
     /\b(?:DC|HP|AC|XP)\s*\d*\b/iu,
     /\b(?:saving\s+throw|attack\s+roll|spell\s+slot|proficiency\s+bonus|ability\s+check)\b/iu,
-  ];  ];
+  ];
   if (mechanicsLeakPatterns.some((pattern) => pattern.test(playerFacing))) {
     return {
       code: "narrative_mechanics_language_leak",
