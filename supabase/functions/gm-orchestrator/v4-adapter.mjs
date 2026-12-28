@@ -415,10 +415,54 @@ function labelFor(record, fallback) {
   return String(record.title || record.name || record.id || record.key || record.summary || fallback).slice(0, 180);
 }
 function claimFor(record, fallback) {
+  if (typeof record === "string") return record.replace(/\s+/g, " ").trim().slice(0, 360) || fallback;
   if (!isObject(record)) return fallback;
-  const value = record.summary || record.description || record.details || record.name || record.title || record.status || "";
+  const value = record.summary || record.description || record.details || record.info ||
+    record.fact || record.text || record.name || record.title || record.status || "";
   const cleaned = String(value).replace(/\s+/g, " ").trim();
   return (cleaned || fallback).slice(0, 360);
+}
+
+const EVIDENCE_STOP_WORDS = new Set([
+  "acaba","ancak","artık","bile","bir","biri","bu","bunun","çok","da","de","daha","diye",
+  "dolayı","eden","eder","etti","gibi","göre","hala","hem","her","hangi","için","ile","ise",
+  "kadar","karşı","ki","kendi","mi","mı","mu","mü","nasıl","ne","neden","olan","olarak",
+  "oldu","olur","onu","orada","sonra","şey","şu","tarafından","ve","veya","ya","yani","yeni",
+  "yok","zaten",
+]);
+
+function evidenceTokens(value) {
+  return new Set((String(value || "").normalize("NFKD").toLocaleLowerCase("tr-TR")
+    .replace(/[\\u0300-\\u036f]/gu, "")
+    .match(/[\\p{L}\\p{N}]{3,}/gu) ?? [])
+    .filter((token) => !EVIDENCE_STOP_WORDS.has(token)));
+}
+
+function findNarrativeEvidenceExcerpt(claim, narrative) {
+  const claimTokens = evidenceTokens(claim);
+  if (claimTokens.size === 0 || typeof narrative !== "string" || !narrative.trim()) return null;
+  const cleanNarrative = narrative
+    .replace(/\\[\\[(?:ZAR_ISTEGI|SALDIRI_ISTEGI|INISIYATIF_ISTEGI):[^\\]\\r\\n]+\\]\\]/gu, " ")
+    .replace(/\\s+/gu, " ")
+    .trim();
+  const sentences = cleanNarrative.split(/(?<=[.!?])\\s+|\\n+/u).map((x) => x.trim()).filter((x) => x.length >= 8);
+  const requiredMatches = claimTokens.size <= 3 ? 1 : claimTokens.size <= 7 ? 2 : 3;
+  let best = null;
+  let bestScore = 0;
+  for (const sentence of sentences) {
+    const sentenceTokens = evidenceTokens(sentence);
+    const shared = [...claimTokens].filter((token) =>
+      [...sentenceTokens].some((candidate) =>
+        candidate === token || (Math.min(candidate.length, token.length) >= 5 &&
+          (candidate.startsWith(token) || token.startsWith(candidate)))));
+    const score = shared.length;
+    if (score > bestScore && score >= requiredMatches &&
+        score / Math.max(1, Math.min(claimTokens.size, 8)) >= 0.25) {
+      best = sentence.slice(0, 240);
+      bestScore = score;
+    }
+  }
+  return best;
 }
 function collectionDiff(collection, beforeList, afterList, events, operations) {
   const idFor = (item) => identifier(item, collection)[0] ?? "";
@@ -467,8 +511,16 @@ export function buildMemoryShadow(before, after, narrative, turnNo) {
     }
   }
   if (operations.length > 100) fail("v4_shadow_operation_limit");
+  let gmAuthoredOperationCount = 0;
   const events = operations.map((op) => {
     const record = op.after ?? op.before;
+    const claim = claimFor(record, `${op.collection} kaydı ${op.change}.`);
+    // The submitted narrative is an authorship source, not independent proof.
+    // It is stored as gm_authored only when the changed memory claim is visibly
+    // represented in the player-facing narrative; otherwise it remains missing.
+    const sourceExcerpt = findNarrativeEvidenceExcerpt(claim, narrative);
+    const gmAuthored = Boolean(sourceExcerpt);
+    if (gmAuthored) gmAuthoredOperationCount++;
     return {
       operation_id: op.operation_id,
       event_kind: EVENT_KIND[op.collection] || "other",
@@ -476,9 +528,10 @@ export function buildMemoryShadow(before, after, narrative, turnNo) {
       subject_key: op.subject_key,
       change_type: op.change,
       label: labelFor(record, op.subject_key),
-      claim: claimFor(record, `${op.collection} kaydı ${op.change}.`),
-      basis: "unknown",
-      proof_present: false,
+      claim,
+      basis: gmAuthored ? "gm_narrative" : "unknown",
+      proof_present: gmAuthored,
+      ...(gmAuthored ? { source_excerpt: sourceExcerpt } : {}),
       evidence_message_ids: [],
       inventory_event_seqs: [],
     };
@@ -487,8 +540,9 @@ export function buildMemoryShadow(before, after, narrative, turnNo) {
     memory_diff: { version: 1, operations },
     findings: {
       schema_version: 1,
-      evidence_state: "not_supplied_by_model",
-      unverified_operation_count: operations.length,
+      evidence_state: gmAuthoredOperationCount > 0 ? "partially_gm_authored" : "not_supplied_by_model",
+      gm_authored_operation_count: gmAuthoredOperationCount,
+      unverified_operation_count: operations.length - gmAuthoredOperationCount,
     },
     events,
   };
