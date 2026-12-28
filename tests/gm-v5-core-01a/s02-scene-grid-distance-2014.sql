@@ -135,7 +135,7 @@ BEGIN
     'GME2E16','fixture-invite-16','fixture-gm-16',v_npc_one,v_pc_one::text
   );
   IF v_result->>'status'<>'ok'
-     OR (v_result->>'from_position'->>'size_cells')::integer<>2
+     OR (v_result->'from_position'->>'size_cells')::integer<>2
      OR (v_result->>'distance_cells')::integer<>1
      OR (v_result->>'distance_feet')::integer<>5 THEN
     RAISE EXCEPTION 'S02_SCENE_GRID_LARGE_FOOTPRINT_DISTANCE_INVALID: %',v_result;
