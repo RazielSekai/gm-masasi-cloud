@@ -42,7 +42,8 @@ Sahnenin `meta.combatEncounterId` alanı bu bağlantıların hangi etkin karşı
 - Oyuncu savaşçıları yalnızca `pc`; NPC savaşçıları `ally`, `neutral` veya `enemy` türüne bağlanabilir. Nesneler savaşçıya bağlanamaz.
 - Aynı savaşçı aynı sahnede iki tokena bağlanamaz.
 - Sahne başka bir karşılaşma için hazırlanmışsa eski `combatEncounterId` kabul edilmez.
-- Savaşçı bağlantıları GM'ye görünür; oyuncu görünümünde ham UUID/NPC kimlikleri gösterilmez.
+- Ortak `s02_scene_read_v1` oyuncu projeksiyonu `actorId` ve `meta.combatEncounterId` alanlarını sunucu tarafında ayıklar; bunlar doğrudan RPC yanıtında da yer almaz.
+- GM editörü bağlantıları yalnızca GM anahtarı doğrulayan `s02_scene_read_gm_v1` üzerinden okur; savaşçı listesi de `s02_scene_actor_roster_v1` ile GM'ye özeldir.
 
 ## Bu aşamanın kapsamı
 
