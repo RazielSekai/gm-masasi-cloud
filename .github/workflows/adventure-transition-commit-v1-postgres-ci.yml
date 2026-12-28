@@ -1,0 +1,65 @@
+name: GM Masası Adventure Transition Commit V1 PostgreSQL CI
+
+on:
+  push:
+    branches:
+      - research/adventure-package-contract-v1
+    paths:
+      - ".github/workflows/adventure-transition-commit-v1-postgres-ci.yml"
+      - "supabase/migrations/20261228170000_adventure_transition_commit_v1.sql"
+      - "tests/adventure-transition-commit-postgres/**"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/adventure-transition-commit-v1-postgres-ci.yml"
+      - "supabase/migrations/20261228170000_adventure_transition_commit_v1.sql"
+      - "tests/adventure-transition-commit-postgres/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-17-adventure-transition:
+    name: Atomic adventure transition acceptance
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: adventure_transition_v1
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d adventure_transition_v1"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: adventure_transition_v1
+    steps:
+      - name: Checkout research branch
+        uses: actions/checkout@v4
+
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y postgresql-client
+
+      - name: Install minimal V4-compatible disposable fixture
+        run: psql -X -v ON_ERROR_STOP=1 -f tests/adventure-transition-commit-postgres/fixture.sql
+
+      - name: Install adventure cursor, private receipt store and service-only RPCs
+        run: psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261228170000_adventure_transition_commit_v1.sql
+
+      - name: Verify grants, cursor initialization, V4 binding, atomic CAS and idempotency
+        run: psql -X -v ON_ERROR_STOP=1 -f tests/adventure-transition-commit-postgres/acceptance.sql
+
+      - name: Race two commits against the same cursor revision
+        run: bash tests/adventure-transition-commit-postgres/concurrency.sh
