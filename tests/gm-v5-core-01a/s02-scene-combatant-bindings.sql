@@ -8,6 +8,7 @@ DECLARE
   v_pc_one uuid := '16400000-0000-4000-8000-000000000001';
   v_pc_two uuid := '16400000-0000-4000-8000-000000000002';
   v_gm_user uuid := '71000000-0000-4000-8000-000000000001';
+  v_player_user uuid := '71000000-0000-4000-8000-000000000002';
   v_encounter gm_combat.encounters%ROWTYPE;
   v_npc_one text;
   v_npc_two text;
@@ -15,9 +16,11 @@ DECLARE
   v_scene jsonb;
   v_saved jsonb;
   v_read jsonb;
+  v_player_read jsonb;
   v_caught boolean;
 BEGIN
   IF to_regprocedure('public.s02_scene_actor_roster_v1(text,text,text)') IS NULL
+     OR to_regprocedure('public.s02_scene_read_gm_v1(text,text,text)') IS NULL
      OR to_regprocedure('public.s02_scene_save_v1(text,text,text,uuid,bigint,jsonb)') IS NULL
      OR to_regclass('gm_combat.combatant_states') IS NULL THEN
     RAISE EXCEPTION 'S02_SCENE_COMBATANT_BINDING_SURFACE_MISSING';
@@ -25,9 +28,9 @@ BEGIN
 
   -- S-02 room membership is auth-user -> dnd_players member, even for a GM
   -- who is also a player in this shared room.
-  INSERT INTO auth.users(id) VALUES(v_gm_user) ON CONFLICT(id) DO NOTHING;
+  INSERT INTO auth.users(id) VALUES(v_gm_user),(v_player_user) ON CONFLICT(id) DO NOTHING;
   INSERT INTO gm_s02.bindings(room_id,member_id,user_id)
-  VALUES(v_room,v_pc_one,v_gm_user)
+  VALUES(v_room,v_pc_one,v_gm_user),(v_room,v_pc_two,v_player_user)
   ON CONFLICT(member_id) DO UPDATE SET
     room_id=EXCLUDED.room_id,user_id=EXCLUDED.user_id;
 
@@ -111,13 +114,38 @@ BEGIN
     RAISE EXCEPTION 'S02_SCENE_COMBATANT_BOUND_SAVE_FAILED: %',v_saved;
   END IF;
 
-  v_read:=public.s02_scene_read_v1('GME2E16','fixture-invite-16');
+  v_read:=public.s02_scene_read_gm_v1('GME2E16','fixture-invite-16','fixture-gm-16');
   IF v_read->>'status'<>'ok'
      OR v_read->'scene'->'meta'->>'combatEncounterId'<>v_encounter.encounter_id::text
      OR v_read->'scene'->'entities'->0->>'actorId'<>v_pc_one::text
      OR v_read->'scene'->'entities'->2->>'actorId'<>v_npc_one THEN
     RAISE EXCEPTION 'S02_SCENE_COMBATANT_BINDING_READBACK_INVALID: %',v_read;
   END IF;
+
+  -- The shared player projection must not reveal internal actor or encounter IDs.
+  PERFORM set_config('request.jwt.claim.sub',v_player_user::text,true);
+  v_player_read:=public.s02_scene_read_v1('GME2E16','fixture-invite-16');
+  IF v_player_read->>'status'<>'ok'
+     OR (v_player_read->'scene'->'meta') ? 'combatEncounterId'
+     OR EXISTS (
+       SELECT 1
+         FROM jsonb_array_elements(v_player_read->'scene'->'entities') entity(value)
+        WHERE entity.value ? 'actorId'
+     ) THEN
+    RAISE EXCEPTION 'S02_SCENE_PLAYER_READ_EXPOSED_COMBATANT_IDS: %',v_player_read;
+  END IF;
+
+  v_caught:=false;
+  BEGIN
+    PERFORM public.s02_scene_read_gm_v1(
+      'GME2E16','fixture-invite-16','wrong-gm-key'
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_caught:=SQLERRM='S02_SCENE_GM_PERMISSION_REQUIRED';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught THEN RAISE EXCEPTION 'S02_SCENE_GM_READ_ACCEPTED_INVALID_KEY'; END IF;
+  PERFORM set_config('request.jwt.claim.sub',v_gm_user::text,true);
 
   -- A player or NPC can have only one map token in the same scene.
   v_caught:=false;
