@@ -3094,25 +3094,28 @@ test("an empty authoritative pending-roll list clears stale model-proposed recei
   assert.deepEqual(submission.resolved_roll_receipt_ids, [staleReceiptId]);
 });
 
-test("null optional D&D fields on no-roll actions are treated as omitted, while real values stay invalid", () => {
+test("null and blank D&D fields plus stale markers on no-roll actions are normalized, while real values stay invalid", () => {
+  const actionText = "Raziel hana girer ve boş bir sandalyeye oturur.";
   const row = {
-    ...noRollResolution("Raziel hana girer ve boş bir sandalyeye oturur.")[0],
+    ...noRollResolution(actionText)[0],
+    marker: "[[ZAR_ISTEGI:" + userId + ":wis:10:kontrol]]",
     ability: null,
-    skill: null,
-    dc: null,
+    skill: "   ",
+    dc: "",
     target_actor_id: null,
-    weapon_instance_id: null,
+    weapon_instance_id: "\\t",
   };
   const [normalized] = normalizeNullableNoRollFields([row]);
   for (const field of ["ability", "skill", "dc", "target_actor_id", "weapon_instance_id"]) {
-    assert.equal(normalized[field], undefined, field + " null should be omitted for no_roll");
+    assert.equal(normalized[field], undefined, field + " null/blank should be omitted for no_roll");
   }
+  assert.equal(normalized.marker, "", "no_roll must never retain a stale or placeholder marker");
   assert.equal(
     validateDndActionResolutionContract(
       [normalized],
-      "Raziel hana girer ve boş bir sandalyeye oturur.",
+      actionText,
       { players: [{ id: userId }] },
-      "Raziel hana girer ve boş bir sandalyeye oturur.",
+      actionText,
     ),
     null,
   );
@@ -3121,9 +3124,9 @@ test("null optional D&D fields on no-roll actions are treated as omitted, while 
   assert.equal(
     validateDndActionResolutionContract(
       genuinelyInvalid,
-      "Raziel hana girer ve boş bir sandalyeye oturur.",
+      actionText,
       { players: [{ id: userId }] },
-      "Raziel hana girer ve boş bir sandalyeye oturur.",
+      actionText,
     )?.code,
     "dnd_action_resolution_no_roll_invalid",
   );
