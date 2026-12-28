@@ -127,6 +127,25 @@ BEGIN
      AND binding.approved_sheet IS NOT NULL
      AND binding.approved_revision=binding.revision;
 
+
+  -- The Paladin starts 15 ft from the target; range is checked from the server-owned scene.
+  INSERT INTO gm_scene.room_scenes(room_id,revision,scene_json,scene_digest,updated_by)
+  VALUES (
+    v_room,1,
+    jsonb_build_object(
+      'schemaVersion','1','generatorVersion','1.0.0','type','zindan',
+      'seed','paladin-touch-range-fixture','width',24,'height',18,
+      'settings',jsonb_build_object('grid',true),
+      'meta',jsonb_build_object('combatEncounterId',v_encounter::text),
+      'geometry',jsonb_build_object('grid','[]'::jsonb),
+      'entities',jsonb_build_array(
+        jsonb_build_object('id','paladin-token','kind','pc','x',0,'y',0,'actorId',v_player_two::text),
+        jsonb_build_object('id','target-token','kind','pc','x',3,'y',0,'actorId',v_player_one::text)
+      )
+    ),
+    repeat('a',64),v_user_two
+  );
+
   SELECT revision INTO v_sheet_revision
     FROM gm_s02.bindings
    WHERE room_id=v_room AND member_id=v_player_two
@@ -153,6 +172,26 @@ BEGIN
   IF NOT v_caught THEN RAISE EXCEPTION 'S02_LAY_ON_HANDS_NON_PALADIN_ACCEPTED'; END IF;
 
   PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
+
+
+  -- Lay on Hands is touch range: 15 ft must fail closed before creating a receipt.
+  v_caught:=false;
+  BEGIN
+    PERFORM public.s02_request_gm_lay_on_hands_v1(
+      'GME2E16','fixture-invite-16',v_player_one::text,5
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_caught:=SQLERRM='S02_LAY_ON_HANDS_TARGET_OUT_OF_REACH';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught THEN RAISE EXCEPTION 'S02_LAY_ON_HANDS_ACCEPTED_TARGET_OUTSIDE_TOUCH_RANGE'; END IF;
+
+  -- Move the target to one 5-foot square away for the subsequent valid receipt.
+  UPDATE gm_scene.room_scenes
+     SET revision=revision+1,
+         scene_json=jsonb_set(scene_json,'{entities,1,x}','1'::jsonb,true),
+         scene_digest=repeat('b',64),updated_at=clock_timestamp()
+   WHERE room_id=v_room;
 
   -- A dead creature is not a valid Lay on Hands target, even at 0 HP.
   UPDATE gm_combat.combatant_states
