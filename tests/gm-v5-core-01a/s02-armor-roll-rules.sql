@@ -12,6 +12,9 @@ DECLARE
   v_roll jsonb;
   v_message_id bigint;
   v_caught boolean;
+  v_read jsonb;
+  v_dice jsonb;
+  v_natural integer;
 BEGIN
   IF to_regprocedure('gm_s02.character_armor_rule_state(jsonb)') IS NULL
      OR to_regprocedure('gm_s02.character_armor_roll_disadvantage(jsonb,text,text)') IS NULL THEN
@@ -244,6 +247,97 @@ BEGIN
   IF v_state->>'armor_proficient'<>'true'
      OR v_state->>'spellcasting_blocked'<>'false' THEN
     RAISE EXCEPTION 'S02_LIGHT_PROFICIENCY_DID_NOT_GRANT_LIGHT_ARMOR: %',v_state;
+  END IF;
+
+  -- The receipt validator accepts only mathematically valid D20 modes.
+  IF NOT gm_s02.valid_d20_roll_result(
+       jsonb_build_object(
+         'dice',jsonb_build_array(4,17),'natural',4,'natural_20',false,
+         'natural_1',false,'modifier',2,'total',6,'mode','disadvantage'
+       ),'disadvantage'
+     )
+     OR NOT gm_s02.valid_d20_roll_result(
+       jsonb_build_object(
+         'dice',jsonb_build_array(4,17),'natural',17,'natural_20',false,
+         'natural_1',false,'modifier',2,'total',19,'mode','advantage'
+       ),'advantage'
+     )
+     OR NOT gm_s02.valid_d20_roll_result(
+       jsonb_build_object(
+         'dice',jsonb_build_array(4),'natural',4,'natural_20',false,
+         'natural_1',false,'modifier',2,'total',6,'mode','normal'
+       ),'normal'
+     )
+     OR gm_s02.valid_d20_roll_result(
+       jsonb_build_object(
+         'dice',jsonb_build_array(4,17),'natural',17,'natural_20',false,
+         'natural_1',false,'modifier',2,'total',19,'mode','disadvantage'
+       ),'disadvantage'
+     )
+     OR gm_s02.valid_d20_roll_result(
+       jsonb_build_object(
+         'dice',jsonb_build_array(4),'natural',4,'natural_20',false,
+         'natural_1',false,'modifier',2,'total',6,'mode','disadvantage'
+       ),'disadvantage'
+     ) THEN
+    RAISE EXCEPTION 'S02_D20_MODE_RECEIPT_VALIDATION_INVALID';
+  END IF;
+
+  -- End-to-end: a Wizard with only light-armor proficiency wears medium armor.
+  -- S-02 must disadvantage the initiative roll, and the V5 receipt reader must
+  -- accept the server-generated two-die disadvantage receipt.
+  UPDATE public.dnd_players
+     SET character=character||jsonb_build_object(
+       'class','Wizard',
+       'armorProficiencies',jsonb_build_array('light armor'),
+       'classArmorProficiencies','[]'::jsonb,
+       'inventoryState',jsonb_build_object(
+         'version',1,
+         'items',jsonb_build_array(jsonb_build_object(
+           'instanceId','armor-rule-test-initiative-medium',
+           'catalogId','phb:chest-armor',
+           'name','Göğüs Zırhı','quantity',1,'equippedSlot','armor',
+           'snapshot',jsonb_build_object(
+             'id','phb:gogus-zirhi','name','Göğüs Zırhı','category','armor',
+             'armorType','Orta','stealthDisadvantage',false
+           )
+         ))
+       )
+     )
+   WHERE id=v_player_two AND room_id=v_room_id;
+
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  SELECT v_room_id,r.turn_no-1,NULL,'gm',
+         'Savaşa hazırlan. ' || '[[INISIYATIF_ISTEGI:' || v_player_two::text || ']]',
+         'party'
+    FROM public.dnd_rooms r
+   WHERE r.id=v_room_id
+   RETURNING id INTO v_message_id;
+
+  PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
+  v_roll := public.s02_roll_gm_request(
+    'GME2E01','fixture-invite-key-not-a-secret','dex','initiative',NULL
+  );
+  IF v_roll->'result'->>'armor_rule_disadvantage'<>'true'
+     OR v_roll->'result'->>'mode'<>'disadvantage'
+     OR jsonb_array_length(v_roll->'result'->'dice')<>2 THEN
+    RAISE EXCEPTION 'S02_INITIATIVE_ARMOR_DISADVANTAGE_ROLL_INVALID: %',v_roll;
+  END IF;
+
+  v_dice:=v_roll->'result'->'dice';
+  v_natural:=least((v_dice->>0)::integer,(v_dice->>1)::integer);
+  IF (v_roll->'result'->>'natural')::integer<>v_natural THEN
+    RAISE EXCEPTION 'S02_INITIATIVE_DISADVANTAGE_DID_NOT_KEEP_LOWER_DIE: %',v_roll;
+  END IF;
+
+  v_read:=public.s02_get_gm_initiative_receipts_v1(v_room_id);
+  IF v_read->>'status'<>'ready'
+     OR (v_read->>'expected_count')::integer<>1
+     OR (v_read->>'received_count')::integer<>1
+     OR jsonb_array_length(v_read->'results')<>1
+     OR jsonb_array_length(v_read->'results'->0->'dice')<>2
+     OR (v_read->'results'->0->>'natural')::integer<>v_natural THEN
+    RAISE EXCEPTION 'S02_INITIATIVE_DISADVANTAGE_RECEIPT_READ_REJECTED: %',v_read;
   END IF;
 END;
 $armor_rolls$;
