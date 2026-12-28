@@ -1,4 +1,4 @@
--- Run after fixture.sql and 20261228170000_adventure_transition_commit_v1.sql.
+-- Run after fixture.sql and 20261228170100_adventure_transition_commit_v1.sql.
 BEGIN;
 SET LOCAL request.jwt.claim.role='service_role';
 
@@ -16,6 +16,10 @@ DECLARE
   v_cursor jsonb;
   v_read_receipt jsonb;
   v_context jsonb;
+  v_package jsonb;
+  v_package_result jsonb;
+  v_package_read jsonb;
+  v_package_conflict jsonb;
   v_caught boolean := false;
 BEGIN
   IF NOT has_schema_privilege('anon','gm_adventure','USAGE')
@@ -32,6 +36,12 @@ BEGIN
      AND NOT has_table_privilege('service_role','gm_adventure.cursors','INSERT')
      AND NOT has_table_privilege('service_role','gm_adventure.transition_receipts','SELECT')
      AND NOT has_table_privilege('service_role','gm_adventure.transition_receipts','INSERT')
+     AND NOT has_table_privilege('anon','gm_adventure.packages','SELECT')
+     AND NOT has_table_privilege('authenticated','gm_adventure.packages','SELECT')
+     AND NOT has_table_privilege('service_role','gm_adventure.packages','SELECT')
+     AND NOT has_table_privilege('service_role','gm_adventure.packages','INSERT')
+     AND has_function_privilege('service_role','public.gm_adventure_get_package_v1(text,text)','EXECUTE')
+     AND has_function_privilege('service_role','public.gm_adventure_register_package_v1(jsonb)','EXECUTE')
      AND has_function_privilege('service_role','public.gm_adventure_get_cursor_v1(uuid)','EXECUTE')
      AND has_function_privilege('service_role','public.gm_adventure_get_transition_context_v1(uuid,integer)','EXECUTE')
      AND has_function_privilege('service_role','public.gm_adventure_get_transition_receipt_v1(uuid,uuid)','EXECUTE')
@@ -40,15 +50,68 @@ BEGIN
      AND NOT has_function_privilege('anon','public.gm_adventure_commit_transition_v1(uuid,jsonb)','EXECUTE')
      AND NOT has_function_privilege('authenticated','public.gm_adventure_commit_transition_v1(uuid,jsonb)','EXECUTE')
      AND NOT has_function_privilege('anon','public.gm_adventure_get_transition_context_v1(uuid,integer)','EXECUTE')
-     AND NOT has_function_privilege('authenticated','public.gm_adventure_get_transition_context_v1(uuid,integer)','EXECUTE') THEN
+     AND NOT has_function_privilege('authenticated','public.gm_adventure_get_transition_context_v1(uuid,integer)','EXECUTE')
+     AND NOT has_function_privilege('anon','public.gm_adventure_get_package_v1(text,text)','EXECUTE')
+     AND NOT has_function_privilege('authenticated','public.gm_adventure_get_package_v1(text,text)','EXECUTE')
+     AND NOT has_function_privilege('anon','public.gm_adventure_register_package_v1(jsonb)','EXECUTE')
+     AND NOT has_function_privilege('authenticated','public.gm_adventure_register_package_v1(jsonb)','EXECUTE') THEN
     NULL;
   ELSE
     RAISE EXCEPTION 'ADVENTURE_RPC_OR_TABLE_PRIVILEGE_BOUNDARY_INVALID';
   END IF;
 
   IF (SELECT relrowsecurity FROM pg_class WHERE oid='gm_adventure.cursors'::regclass) IS NOT TRUE
-     OR (SELECT relrowsecurity FROM pg_class WHERE oid='gm_adventure.transition_receipts'::regclass) IS NOT TRUE THEN
+     OR (SELECT relrowsecurity FROM pg_class WHERE oid='gm_adventure.transition_receipts'::regclass) IS NOT TRUE
+     OR (SELECT relrowsecurity FROM pg_class WHERE oid='gm_adventure.packages'::regclass) IS NOT TRUE THEN
     RAISE EXCEPTION 'ADVENTURE_PRIVATE_TABLE_RLS_DISABLED';
+  END IF;
+
+  v_package := jsonb_build_object(
+    'protocol','GM_ADVENTURE_PACKAGE_V1',
+    'schema_version',1,
+    'package_id','registry-contract',
+    'package_version','1.0.0',
+    'title','Registry Contract',
+    'start_node_id','node:start',
+    'chapters',jsonb_build_array(
+      jsonb_build_object(
+        'chapter_id','chapter:first',
+        'title','First Chapter',
+        'nodes',jsonb_build_array(
+          jsonb_build_object('node_id','node:start','title','Start')
+        )
+      )
+    )
+  );
+
+  v_package_result := public.gm_adventure_register_package_v1(v_package);
+  IF v_package_result->>'status'<>'registered_or_existing'
+     OR v_package_result->>'package_id'<>'registry-contract' THEN
+    RAISE EXCEPTION 'ADVENTURE_PACKAGE_REGISTER_FAILED: %',v_package_result;
+  END IF;
+
+  v_package_read := public.gm_adventure_get_package_v1('registry-contract','1.0.0');
+  IF v_package_read->>'status'<>'found'
+     OR v_package_read->'package' IS DISTINCT FROM v_package THEN
+    RAISE EXCEPTION 'ADVENTURE_PACKAGE_READBACK_FAILED: %',v_package_read;
+  END IF;
+
+  v_package_result := public.gm_adventure_register_package_v1(v_package);
+  IF v_package_result->>'status'<>'registered_or_existing' THEN
+    RAISE EXCEPTION 'ADVENTURE_PACKAGE_EXACT_REGISTER_REPLAY_FAILED: %',v_package_result;
+  END IF;
+
+  v_package_conflict := public.gm_adventure_register_package_v1(
+    jsonb_set(v_package,'{title}',to_jsonb('Changed Title'::text))
+  );
+  IF v_package_conflict->>'status'<>'conflict'
+     OR v_package_conflict->>'error_code'<>'ADVENTURE_PACKAGE_VERSION_ALREADY_REGISTERED' THEN
+    RAISE EXCEPTION 'ADVENTURE_PACKAGE_VERSION_MUTATION_NOT_REJECTED: %',v_package_conflict;
+  END IF;
+
+  v_package_conflict := public.gm_adventure_register_package_v1('{"not_a_package":true}'::jsonb);
+  IF v_package_conflict->>'status'<>'rejected' THEN
+    RAISE EXCEPTION 'ADVENTURE_PACKAGE_INVALID_ENVELOPE_NOT_REJECTED: %',v_package_conflict;
   END IF;
 
   INSERT INTO public.dnd_rooms(id,room_code,world_state,turn_no,gm_memory)
@@ -270,6 +333,39 @@ BEGIN
   END;
   IF NOT v_caught THEN
     RAISE EXCEPTION 'ADVENTURE_RECEIPT_DELETE_WAS_NOT_BLOCKED';
+  END IF;
+
+  v_caught := false;
+  BEGIN
+    UPDATE gm_adventure.packages
+       SET package_payload=jsonb_set(package_payload,'{title}',to_jsonb('tampered'::text))
+     WHERE package_id='registry-contract' AND package_version='1.0.0';
+  EXCEPTION WHEN OTHERS THEN
+    v_caught := SQLERRM='GM_ADVENTURE_PACKAGE_IMMUTABLE';
+  END;
+  IF NOT v_caught THEN
+    RAISE EXCEPTION 'ADVENTURE_PACKAGE_UPDATE_WAS_NOT_BLOCKED';
+  END IF;
+
+  v_caught := false;
+  BEGIN
+    DELETE FROM gm_adventure.packages
+     WHERE package_id='registry-contract' AND package_version='1.0.0';
+  EXCEPTION WHEN OTHERS THEN
+    v_caught := SQLERRM='GM_ADVENTURE_PACKAGE_IMMUTABLE';
+  END;
+  IF NOT v_caught THEN
+    RAISE EXCEPTION 'ADVENTURE_PACKAGE_DELETE_WAS_NOT_BLOCKED';
+  END IF;
+
+  v_caught := false;
+  BEGIN
+    TRUNCATE gm_adventure.packages;
+  EXCEPTION WHEN OTHERS THEN
+    v_caught := SQLERRM='GM_ADVENTURE_PACKAGE_TRUNCATE_FORBIDDEN';
+  END;
+  IF NOT v_caught THEN
+    RAISE EXCEPTION 'ADVENTURE_PACKAGE_TRUNCATE_WAS_NOT_BLOCKED';
   END IF;
 
   RAISE NOTICE 'ADVENTURE_TRANSITION_COMMIT_ACCEPTANCE_PASS';
