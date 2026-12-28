@@ -214,7 +214,7 @@ BEGIN
   v_result:=jsonb_build_object(
     'roll_kind','class_feature',
     'feature_key','lay_on_hands',
-    'feature_name','Ellerin Üzerine Koyma',
+    'feature_name','Kutsal Dokunuş',
     'class_level',v_level,
     'points_requested',p_points_requested,
     'points_spent',v_healing,
@@ -238,7 +238,7 @@ BEGIN
   );
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   VALUES (v_room.id,v_room.turn_no,v_member,'roll',
-    format('Ellerin Üzerine Koyma · %s Can iyileştirme · Havuzdan %s puan',
+    format('Kutsal Dokunuş · %s Can iyileştirme · Havuzdan %s puan',
       v_healing,v_healing),'party');
   RETURN jsonb_build_object('status','ready','receipt_id',v_receipt_id,'result',v_result);
 END;
