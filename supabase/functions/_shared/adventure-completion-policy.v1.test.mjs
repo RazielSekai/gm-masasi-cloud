@@ -105,3 +105,41 @@ test("geçersiz politika fail-closed sonuç verir",()=>{
   assert.equal(r.satisfied,false);
   assert.deepEqual(r.matched_operation_ids,[]);
 });
+
+test("kalıcı görev durumu politikası GM hafızasındaki tamamlanmış statüsünü ister",()=>{
+ const p={policy_version:1,requirements:[{
+  requirement_id:"requirement:north-road-done",event_type:"quest_status_is",
+  source_kind:"persisted_gm_memory",quest_ref:"quest:north-road",status:"completed"
+ }]};
+ assert.equal(validateAdventureCompletionPolicy(p).ok,true);
+});
+test("kalıcı durum koşulları sadece desteklenen koleksiyon ve referans türlerini kabul eder",()=>{
+ const a={policy_version:1,requirements:[{requirement_id:"requirement:bad-clue",event_type:"clue_present",source_kind:"persisted_gm_memory",clue_ref:"quest:wrong"}]};
+ assert.ok(validateAdventureCompletionPolicy(a).issues.some(x=>x.code==="completion_state_ref_invalid"));
+ const b={policy_version:1,requirements:[{requirement_id:"requirement:bad-status",event_type:"quest_status_is",source_kind:"persisted_gm_memory",quest_ref:"quest:north-road",status:"done"}]};
+ assert.ok(validateAdventureCompletionPolicy(b).issues.some(x=>x.code==="completion_quest_status_invalid"));
+});
+test("durum koşulu source olarak Memory Shadow veya GM anlatı makbuzu kullanamaz",()=>{
+ const p={policy_version:1,requirements:[{requirement_id:"requirement:quest",event_type:"quest_status_is",source_kind:"memory_shadow_event",quest_ref:"quest:north-road",status:"completed"}]};
+ assert.ok(validateAdventureCompletionPolicy(p).issues.some(x=>x.code==="completion_source_mismatch"));
+});
+test("durum koşulu yalnızca doğrulanmış kanonik snapshot üzerinden karşılanır",()=>{
+ const p={policy_version:1,requirements:[{requirement_id:"requirement:quest",event_type:"quest_status_is",source_kind:"persisted_gm_memory",quest_ref:"quest:north-road",status:"completed"}]};
+ const state={source:"dnd_get_gm_memory_v1",room_id:"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",turn_no:12,memory_revision:7,collections:{
+  quests:[{ref:"quest:north-road",status:"completed"}],clues:[],decisions:[],open_threads:[]
+ }};
+ const result=evaluateAdventureCompletionPolicy(p,[],state);
+ assert.equal(result.satisfied,true);
+ assert.deepEqual(result.matched_canonical_refs,["quest:north-road"]);
+ assert.deepEqual(result.matched_operation_ids,[]);
+});
+test("kanonik durum verilmezse veya görev statusu farklıysa politika karşılanmaz",()=>{
+ const p={policy_version:1,requirements:[{requirement_id:"requirement:quest",event_type:"quest_status_is",source_kind:"persisted_gm_memory",quest_ref:"quest:north-road",status:"completed"}]};
+ const missing=evaluateAdventureCompletionPolicy(p,[]);
+ assert.equal(missing.missing_requirements[0].reason,"canonical_state_missing");
+ const state={source:"dnd_get_gm_memory_v1",room_id:"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",turn_no:12,memory_revision:7,collections:{
+  quests:[{ref:"quest:north-road",status:"in_progress"}],clues:[],decisions:[],open_threads:[]
+ }};
+ const mismatch=evaluateAdventureCompletionPolicy(p,[],state);
+ assert.equal(mismatch.missing_requirements[0].reason,"canonical_value_mismatch");
+});
