@@ -24,12 +24,14 @@ test('2014 Barbarian Rage UI shows level-based uses, benefits and heavy-armor li
   assert.match(html, /lv>=20\?null:lv>=17\?6:lv>=12\?5:lv>=6\?4:lv>=3\?3:2/);
   assert.match(html, /lv>=16\?4:lv>=9\?3:2/);
   assert.match(html, /normalizeArmorType\(inventoryDefinition\(item\)\.armorType\)==='heavy'/);
-  assert.match(html, /Ağır zırh: temel Öfke faydaları uygulanmaz/);
+  assert.match(html, /const rageBenefits=heavyArmorWorn/);
+  assert.match(html, /Ağır zırh nedeniyle Kuvvet avantajı, ek hasar ve ezici\/delici\/kesici direnci yok/);
+  assert.match(html, /Kuvvet kontrolleri\/kurtarmaları avantajlı · Güç tabanlı yakın dövüş hasarı/);
   assert.doesNotMatch(html, /disabled\|\|cannotStart/);
   assert.match(html, /Öfkeyi Bitir/);
   assert.match(html, /const noUses= !rageActive && rageMax!==null && currentUses===0/);
   assert.match(html, /Güç tabanlı yakın dövüş hasarı/);
-  assert.match(html, /Güç kontrolleri\/kurtarmaları avantajlı/);
+  assert.match(html, /Kuvvet kontrolleri\/kurtarmaları avantajlı/);
   assert.match(html, /Ezici\/delici\/kesici direnci/);
   assert.match(html, /Büyü yapabiliyorsam Öfkeliyken büyü yapamam veya onlara konsantre olamam/);
   assert.match(html, /15\. seviye Kalıcı Öfke/);
