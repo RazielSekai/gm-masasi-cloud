@@ -796,8 +796,10 @@ BEGIN
     v_new_spellcasting:=jsonb_set(v_new_spellcasting,'{concentrationDurationMultiplier}','1'::jsonb,true);
   END IF;
   v_new_spellcasting:=jsonb_set(v_new_spellcasting,'{updatedAt}',to_jsonb(v_now::text),true);
-  v_character:=jsonb_set(v_character,'{spellcasting}',v_new_spellcasting,true);
-  UPDATE public.dnd_players SET character=v_character
+  -- Patch only the spellcasting JSON path on the locked live row. Do not write
+  -- a stale whole-character snapshot or touch the guarded HP/conditions fields.
+  UPDATE public.dnd_players
+     SET character=jsonb_set(character,'{spellcasting}',v_new_spellcasting,true)
    WHERE id=p_caster_member_id AND room_id=p_room_id;
 
   UPDATE gm_combat.turn_economy
