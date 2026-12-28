@@ -237,6 +237,7 @@ async function makeOwnerHandler(
     initiativeCommit?: (args: Record<string, unknown>) => unknown;
     attackReceipt?: (args: Record<string, unknown>) => unknown;
     turnAdvance?: (args: Record<string, unknown>) => unknown;
+    spellCast?: (args: Record<string, unknown>) => unknown;
   } = {},
 ) {
   const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
@@ -357,6 +358,21 @@ async function makeOwnerHandler(
           attack_outcome:"hit",
           resulting_revision:8,
           combat_result:{status:"committed",resulting_revision:8},
+        });
+      }
+      if (url.includes("/rest/v1/rpc/gm_v5_cast_spell_v1")) {
+        const args = JSON.parse(String(init?.body || "{}"));
+        calls.push({ name:"spell_cast",args });
+        return json(handlers.spellCast ? handlers.spellCast(args) : {
+          contract_version:"GM_OWNER_RESULT_V1",
+          status:"committed",
+          operation_id:args.p_operation_id,
+          request_digest:args.p_request_digest,
+          spell_id:args.p_spell_id,
+          slot_level:args.p_slot_level,
+          resulting_revision:9,
+          committed_event_ids:["a9000000-0000-4000-8000-000000000001"],
+          receipt:{status:"committed",spell_id:args.p_spell_id,slot_level:args.p_slot_level},
         });
       }
       if (url.includes("/rest/v1/rpc/gm_v5_advance_turn_v1")) {
@@ -2204,6 +2220,204 @@ Deno.test("Automatic GM narrative turn rejects a V4 receipt that belongs to a di
       body.status !== "rejected" ||
       body.error_code !== "NARRATIVE_GM_TURN_RECEIPT_ID_MISMATCH") {
     throw new Error("Runtime accepted a V4 receipt from a different operation: " + JSON.stringify(body));
+  }
+});
+
+Deno.test("GM Runtime signs one atomic spell cast command through Combat Owner", async () => {
+  const pair = await makeSigningPair();
+  const casterMemberId = "a1000000-0000-4000-8000-000000000001";
+  const requestId = "b1000000-0000-4000-8000-000000000071";
+  const operationId = "b2000000-0000-4000-8000-000000000071";
+  const encounterId = "b3000000-0000-4000-8000-000000000071";
+  const commandId = operationId;
+  const ownerEnvelopeCapture: { value: Record<string, unknown> | null } = { value: null };
+  const owner = await makeOwnerHandler(pair.publicJwk, {
+    spellCast: (args) => ({
+      contract_version: "GM_OWNER_RESULT_V1",
+      status: "committed",
+      operation_id: args.p_operation_id,
+      request_digest: args.p_request_digest,
+      spell_id: args.p_spell_id,
+      slot_level: args.p_slot_level,
+      resulting_revision: 9,
+      committed_event_ids: ["a9000000-0000-4000-8000-000000000071"],
+      receipt: { status: "committed", spell_id: args.p_spell_id, slot_level: args.p_slot_level },
+    }),
+  });
+  const gmToken = "permanent-gm-access-token-for-spell-cast";
+  const gmKey = "room-gm-key-for-spell-cast-acceptance";
+  const runtime = createRuntimeHandler({
+    env: runtimeEnv(pair.privateJwk),
+    now: () => NOW,
+    randomUUID: () => "b4000000-0000-4000-8000-000000000071",
+    fetch: async (input, init = {}) => {
+      const url = String(input);
+      const headers = new Headers(init.headers);
+      if (url.endsWith("/auth/v1/user")) return json({ id: USER_ID, is_anonymous: false });
+      if (url.endsWith("/rest/v1/rpc/dnd_get_gm_player_roster_v1")) {
+        const args = JSON.parse(String(init.body || "{}")) as Record<string, unknown>;
+        if (headers.get("authorization") !== "Bearer " + gmToken ||
+            args.p_room_code !== "ROOM01" || args.p_gm_key !== gmKey) {
+          throw new Error("Runtime did not validate GM room authority for spell cast.");
+        }
+        return json({
+          room_id: ROOM_ID,
+          players: [{ id: casterMemberId, display_name: "Raziel" }],
+        });
+      }
+      if (url.endsWith("/rest/v1/rpc/gm_v5_get_room_scope_v1")) {
+        return json({ status: "found", room_id: ROOM_ID, world_id: WORLD_ID, campaign_id: CAMPAIGN_ID });
+      }
+      if (url.endsWith("/rest/v1/rpc/gm_v5_get_runtime_verification_key_v1")) {
+        return json({
+          status: "active", key_id: "runtime-key-01", algorithm: "ES256",
+          public_jwk: pair.publicJwk, not_before_ms: NOW - 60_000, not_after_ms: null,
+        });
+      }
+      if (url.endsWith("/functions/v1/gm-v5-combat-owner")) {
+        ownerEnvelopeCapture.value = JSON.parse(String(init.body || "{}"));
+        return await owner.handler(new Request(url, {
+          method: init.method,
+          headers: init.headers,
+          body: init.body,
+        }));
+      }
+      throw new Error("Unexpected Runtime dependency in spell-cast test: " + url);
+    },
+  });
+  const command = {
+    protocol: "GM_GAME_COMMAND_V1",
+    action: "cast_spell",
+    request_id: requestId,
+    operation_id: operationId,
+    idempotency_key: "spell-cast:" + operationId,
+    command_type: "combat.spell.cast",
+    expected_revisions: { combat: 7 },
+    room_auth: { room_code: "ROOM01", gm_key: gmKey },
+    payload: {
+      encounter_id: encounterId,
+      expected_revision: 7,
+      caster_member_id: casterMemberId,
+      expected_character_revision: 4,
+      expected_turn_revision: 3,
+      spell_id: "inflict_wounds",
+      slot_level: 1,
+      components_validated: true,
+      attack_results: [{
+        effect_id: "inflict_wounds_attack",
+        attack_instance_id: "inflict_wounds_attack:attack:1",
+        target_actor_id: "npc:bandit",
+        natural: 13,
+        total: 15,
+      }],
+      effects: [{
+        effect_id: "inflict_wounds_damage",
+        target_actor_id: "npc:bandit",
+        amount: 18,
+        damage_type: "necrotic",
+        attack_instance_id: "inflict_wounds_attack:attack:1",
+      }],
+    },
+  };
+  const response = await runtime(new Request("https://edge.example/functions/v1/gm-v5-runtime", {
+    method: "POST",
+    headers: {
+      Origin: "https://game.example",
+      Authorization: "Bearer " + gmToken,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(command),
+  }));
+  const body = await response.json();
+  if (response.status !== 200 || body.protocol !== "GM_GAME_RESULT_V1" ||
+      body.status !== "committed" || body.operation_id !== operationId ||
+      body.spell_id !== "inflict_wounds" || body.resulting_revision !== 9) {
+    throw new Error("Atomic spell cast did not return the committed Owner result: " + JSON.stringify(body));
+  }
+  const castCalls = owner.calls.filter(call => call.name === "spell_cast");
+  if (castCalls.length !== 1) throw new Error("Combat Owner did not execute exactly one spell cast RPC.");
+  const args = castCalls[0].args;
+  if (args.p_room_id !== ROOM_ID || args.p_world_id !== WORLD_ID || args.p_campaign_id !== CAMPAIGN_ID ||
+      args.p_encounter_id !== encounterId || args.p_expected_revision !== 7 ||
+      args.p_expected_character_revision !== 4 || args.p_expected_turn_revision !== 3 ||
+      args.p_gm_user_id !== USER_ID || args.p_caster_member_id !== casterMemberId ||
+      args.p_command_id !== commandId || args.p_operation_id !== operationId ||
+      args.p_request_id !== requestId || args.p_spell_id !== "inflict_wounds" ||
+      args.p_slot_level !== 1 || args.p_components_validated !== true) {
+    throw new Error("Combat Owner received incorrect spell cast revision/source binding: " + JSON.stringify(args));
+  }
+  const envelope = ownerEnvelopeCapture.value || {};
+  const signedRequest = (envelope.request || {}) as Record<string, unknown>;
+  const signedPayload = (signedRequest.payload || {}) as Record<string, unknown>;
+  const auth = (signedRequest.authorization_context || {}) as Record<string, unknown>;
+  if (envelope.action !== "cast_spell" ||
+      signedRequest.actor_id !== "gm:" + USER_ID ||
+      signedRequest.command_type !== "combat.spell.cast" ||
+      JSON.stringify(Object.keys(signedPayload).sort()) !== JSON.stringify([
+        "attack_results","caster_member_id","components_validated","effects","encounter_id",
+        "expected_character_revision","expected_revision","expected_turn_revision","slot_level","spell_id",
+      ]) ||
+      JSON.stringify(auth.capabilities) !== JSON.stringify(["combat.encounter.query","combat.spell.cast"])) {
+    throw new Error("Runtime signed an invalid or over-broad spell cast Owner payload: " + JSON.stringify(envelope));
+  }
+});
+
+Deno.test("Spell cast Runtime rejects client-provided damage extensions and mismatched revisions before Auth", async () => {
+  let dependencyCalls = 0;
+  const runtime = createRuntimeHandler({
+    env: runtimeEnv({} as JsonWebKey),
+    fetch: async () => {
+      dependencyCalls += 1;
+      throw new Error("An invalid spell cast must be rejected before dependencies.");
+    },
+  });
+  const base = {
+    protocol: "GM_GAME_COMMAND_V1",
+    action: "cast_spell",
+    request_id: "b5000000-0000-4000-8000-000000000071",
+    operation_id: "b6000000-0000-4000-8000-000000000071",
+    idempotency_key: "spell-cast:invalid-test",
+    command_type: "combat.spell.cast",
+    expected_revisions: { combat: 7 },
+    room_auth: { room_code: "ROOM01", gm_key: "room-gm-key-for-spell-cast-acceptance" },
+    payload: {
+      encounter_id: ENCOUNTER_ID,
+      expected_revision: 7,
+      caster_member_id: "a1000000-0000-4000-8000-000000000001",
+      expected_character_revision: 4,
+      expected_turn_revision: 3,
+      spell_id: "inflict_wounds",
+      slot_level: 1,
+      components_validated: true,
+      attack_results: [],
+      effects: [],
+    },
+  };
+  const invalidPayload = structuredClone(base);
+  (invalidPayload.payload.effects as Array<Record<string, unknown>>).push({
+    effect_id: "inflict_wounds_damage", target_actor_id: "npc:bandit",
+    amount: 99999, damage_type: "necrotic", client_authorized: true,
+  });
+  const invalid = await runtime(new Request("https://edge.example/functions/v1/gm-v5-runtime", {
+    method: "POST",
+    headers: { Origin: "https://game.example", Authorization: "Bearer permanent-gm-access-token", "Content-Type": "application/json" },
+    body: JSON.stringify(invalidPayload),
+  }));
+  const invalidBody = await invalid.json();
+  if (invalid.status !== 400 || invalidBody.error_code !== "SPELL_CAST_EFFECT_DRAFT_INVALID" || dependencyCalls !== 0) {
+    throw new Error("Runtime accepted an extended client damage draft: " + JSON.stringify(invalidBody));
+  }
+
+  const mismatchedRevision = structuredClone(base);
+  mismatchedRevision.payload.expected_revision = 8;
+  const mismatch = await runtime(new Request("https://edge.example/functions/v1/gm-v5-runtime", {
+    method: "POST",
+    headers: { Origin: "https://game.example", Authorization: "Bearer permanent-gm-access-token", "Content-Type": "application/json" },
+    body: JSON.stringify(mismatchedRevision),
+  }));
+  const mismatchBody = await mismatch.json();
+  if (mismatch.status !== 400 || mismatchBody.error_code !== "SPELL_CAST_COMMAND_INVALID" || dependencyCalls !== 0) {
+    throw new Error("Runtime accepted a mismatched encounter revision on spell cast: " + JSON.stringify(mismatchBody));
   }
 });
 
