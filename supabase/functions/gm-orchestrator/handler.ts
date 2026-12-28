@@ -940,7 +940,8 @@ export function validateNarrativeQuestionLoop(
 
 export function validateNarrativePlayerFacingContract(narrative: unknown): { code: string; guidance: string } | null {
   if (typeof narrative !== "string" || !narrative.trim()) return null;
-  const playerFacing = stripQuotedDialogue(narrative);
+  const playerFacing = stripQuotedDialogue(narrative)
+    .replace(/\[\[(?:ZAR_ISTEGI|SALDIRI_ISTEGI|INISIYATIF_ISTEGI):[^\]\r\n]+\]\]/gu, " ");
   const mechanicsLeakPatterns = [
     /\b(?:arcana|gizem|investigation|inceleme|insight|içgörü|perception|algı|history|tarih|nature|doğa|religion|din|persuasion|ikna|intimidation|gözdağı|deception|aldatma|stealth|gizlenme|athletics|atletizm|acrobatics|akrobasi|survival|hayatta\s+kalma|medicine|şifa|animal\s+handling|hayvan\s+idaresi|sleight\s+of\s+hand|el\s+çabukluğu)\b[^.!?]{0,60}\b(?:yeten(?:ek|eğ)\p{L}*|beceri\p{L}*|kontrol\p{L}*|atış\p{L}*|zar\p{L}*|bonus\p{L}*|check\p{L}*)/iu,
     /\b(?:yetenek|beceri)\s+kontrol(?:ü|u|ünü|unu|leri)?\b/iu,
