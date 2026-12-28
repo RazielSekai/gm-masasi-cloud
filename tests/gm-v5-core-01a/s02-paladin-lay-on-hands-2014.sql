@@ -253,6 +253,33 @@ BEGIN
     RAISE EXCEPTION 'S02_LAY_ON_HANDS_REQUEST_REPLAY_CHANGED_RECEIPT';
   END IF;
 
+  -- Recheck touch range at commit time: moving the target after the S-02 receipt
+  -- must block healing and preserve the pool/action until the same receipt is retried in reach.
+  UPDATE gm_scene.room_scenes
+     SET revision=revision+1,
+         scene_json=jsonb_set(scene_json,'{entities,1,x}','3'::jsonb,true),
+         scene_digest=repeat('c',64),updated_at=clock_timestamp()
+   WHERE room_id=v_room;
+  v_apply:=public.gm_v5_apply_s02_lay_on_hands_receipt_v1(
+    v_room,v_world,v_campaign,v_encounter,v_revision,
+    v_user_two,v_player_two,
+    'a1000000-0000-4000-8000-000000000011',
+    'a2000000-0000-4000-8000-000000000011',
+    'a3000000-0000-4000-8000-000000000011',
+    'lay-on-hands-apply:'||v_receipt_id::text,
+    'sha256:'||repeat('d',64),
+    v_receipt_id
+  );
+  IF v_apply->>'status'<>'rejected'
+     OR v_apply->>'error_code'<>'V5_S02_LAY_ON_HANDS_TARGET_OUT_OF_REACH' THEN
+    RAISE EXCEPTION 'V5_LAY_ON_HANDS_COMMIT_DID_NOT_RECHECK_TOUCH_RANGE: %',v_apply;
+  END IF;
+  UPDATE gm_scene.room_scenes
+     SET revision=revision+1,
+         scene_json=jsonb_set(scene_json,'{entities,1,x}','1'::jsonb,true),
+         scene_digest=repeat('d',64),updated_at=clock_timestamp()
+   WHERE room_id=v_room;
+
   v_apply:=public.gm_v5_apply_s02_lay_on_hands_receipt_v1(
     v_room,v_world,v_campaign,v_encounter,v_revision,
     v_user_two,v_player_two,
