@@ -691,12 +691,9 @@ test("GM-private NPC knowledge reaches internal roleplay calls but never player-
   assert.match(playerFirstInput, /npc_context_unavailable/);
   assert.match(playerFirstInput, /additional_context_warning/);
   assert.match(playerFirstInput, /temkinli bir tavırla konuyu başka yöne çeker/);
-  assert.match(playerFirstInput, /Konuşma akışında aynı konu tekrara düşüyorsa/);
-  assert.match(playerFirstInput, /her tur soru olmak zorunda değildir/);
-  assert.doesNotMatch(playerFirstInput, /mevcut sahnede gerçekten var olan iki veya üç somut seçeneği göster/);
-  assert.match(playerFirstInput, /Konuşma akışında aynı konu tekrara düşüyorsa/);
-  assert.match(playerFirstInput, /her tur soru olmak zorunda değildir/);
-  assert.doesNotMatch(playerFirstInput, /iki veya üç somut seçeneği göster/);
+  assert.match(playerFirst.system_instruction, /Konuşma akışında aynı konu tekrara düşüyorsa/);
+  assert.match(playerFirst.system_instruction, /her tur soru olmak zorunda değildir/);
+  assert.doesNotMatch(playerFirst.system_instruction, /iki veya üç somut seçeneği göster/);
 
   const playerFollowUp = JSON.parse(interactions[2].init.body);
   const playerFollowUpInput = JSON.stringify(playerFollowUp.input);
