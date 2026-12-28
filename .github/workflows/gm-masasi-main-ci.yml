@@ -124,8 +124,10 @@ jobs:
           psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/A16_32_narrative_wrapper.sql
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261222200000_gm_context_readonly_v1.sql
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261224010000_npc_personality_context_v1.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226193000_gm_context_narrative_readonly_rpc_v1.sql
           psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/A16_34_7_memory_shadow.sql
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226193733_gm_narrative_inventory_batch_isolation_v1.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228193000_gm_narrative_recent_resolved_hooks_v1.sql
       - name: Seed isolated room and characters
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/fixture_seed.sql
       - name: V4, memory shadow and NPC personality acceptance
@@ -173,6 +175,19 @@ jobs:
           DO $roles$ BEGIN CREATE ROLE anon NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $roles$;
           DO $roles$ BEGIN CREATE ROLE authenticated NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $roles$;
           DO $roles$ BEGIN CREATE ROLE service_role NOLOGIN BYPASSRLS; EXCEPTION WHEN duplicate_object THEN NULL; END $roles$;
+          CREATE SCHEMA IF NOT EXISTS auth;
+          CREATE OR REPLACE FUNCTION auth.jwt()
+          RETURNS jsonb
+          LANGUAGE sql
+          STABLE
+          AS $jwt$
+            SELECT coalesce(
+              nullif(current_setting('request.jwt.claims', true), '')::jsonb,
+              '{"role":"service_role","is_anonymous":false}'::jsonb
+            );
+          $jwt$;
+          GRANT USAGE ON SCHEMA auth TO anon,authenticated,service_role;
+          GRANT EXECUTE ON FUNCTION auth.jwt() TO anon,authenticated,service_role;
           SQL
       - name: Install canonical V4 fixture and migrations
         run: |
@@ -186,8 +201,10 @@ jobs:
           psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/A16_32_narrative_wrapper.sql
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261222200000_gm_context_readonly_v1.sql
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261224010000_npc_personality_context_v1.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226193000_gm_context_narrative_readonly_rpc_v1.sql
           psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/A16_34_7_memory_shadow.sql
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226193733_gm_narrative_inventory_batch_isolation_v1.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228193000_gm_narrative_recent_resolved_hooks_v1.sql
       - name: Seed fresh synthetic room and characters
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/fixture_seed.sql
       - name: NPC personality and GM-only read/write acceptance

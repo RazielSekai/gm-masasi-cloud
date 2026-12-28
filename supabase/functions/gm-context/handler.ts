@@ -386,7 +386,12 @@ export function createHandler(deps: HandlerDeps = {}) {
       budget_chars: bridge.budget_chars,
       tool_calls: bridge.tool_calls,
     }, randomUUID);
-    return { parsed, userId: bridge.user_id, authHeader: "", apiKey: serviceRoleKey };
+    return {
+      parsed: { ...parsed, npc_address_query: bridge.user_message },
+      userId: bridge.user_id,
+      authHeader: "",
+      apiKey: serviceRoleKey,
+    };
   }
 
   async function callRpc(
@@ -557,10 +562,28 @@ export function createHandler(deps: HandlerDeps = {}) {
 
     const effectiveRequest = {
       ...parsed,
-      npc_ids: deriveSceneNpcIds((memoryData as any).gm_memory, parsed.npc_ids),
+      // The request message is authenticated (and Runtime- attested on player turns).
+      // Resolve a mentioned NPC only against this room's authoritative GM-memory records.
+      npc_ids: deriveSceneNpcIds(
+        (memoryData as any).gm_memory,
+        parsed.npc_ids,
+        parsed.npc_address_query ?? parsed.query,
+        true,
+      ),
     };
     const automaticPlan = buildAutomaticToolPlan(effectiveRequest);
-    const plan = automaticPlan;
+    // Runtime deliberately supplies an empty tool plan so the player cannot choose
+    // context tools. The trusted gateway may still perform this one bounded,
+    // read-only NPC lookup for GM-memory-derived ids; it does not enable archive
+    // searches or any mutating operation.
+    const runtimeNpcReadPlan = isRuntimeContext &&
+      parsed.explicit_tool_plan &&
+      parsed.tool_calls.length === 0 &&
+      effectiveRequest.npc_ids.length > 0 &&
+      (parsed.targets.includes("npc") || parsed.targets.includes("relationships"))
+      ? [{ name: "get_npc_context_readonly", arguments: { npc_ids: effectiveRequest.npc_ids } }]
+      : [];
+    const plan = runtimeNpcReadPlan.length ? runtimeNpcReadPlan : automaticPlan;
     if (plan.length + 1 > MAX_TOOL_CALLS) {
       return errorResponse(new GatewayError(400, "TOOL_CALL_LIMIT", "The request exceeds the maximum tool-call count."), headers, parsed.request_id);
     }

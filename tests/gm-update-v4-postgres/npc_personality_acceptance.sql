@@ -3,6 +3,7 @@
 \ir ../../supabase/migrations/20261226100000_ne_v2_atomic_scene_projection_v1.sql
 \ir ../../supabase/migrations/20261226120000_gm_v4_receipt_safe_readback_v1.sql
 \ir ../../supabase/migrations/20261228100000_ne_v2_npc_private_agenda_seed_v1.sql
+\ir ../../supabase/migrations/20261228193000_gm_narrative_recent_resolved_hooks_v1.sql
 DO $accept$
 DECLARE
   v_room_id uuid := '10000000-0000-4000-8000-000000000001';
@@ -289,6 +290,7 @@ BEGIN
      OR v_session_state.tension<>7
      OR v_session_state.active_hooks IS DISTINCT FROM '["Mühürün izini sür"]'::jsonb
      OR v_session_state.resolved_hooks IS DISTINCT FROM '["Eski borç"]'::jsonb
+     OR v_session_state.last_resolved_hooks IS DISTINCT FROM '["Eski borç"]'::jsonb
      OR v_session_state.last_npc_reactions IS DISTINCT FROM '["Deneme Tüccarı sesini alçalttı."]'::jsonb
      OR v_session_state.last_travel_days_elapsed<>0 THEN
     RAISE EXCEPTION 'NE_V2_SESSION_STATE_NOT_PERSISTED: %',v_session_state;
@@ -428,6 +430,10 @@ BEGIN
   IF v_personality_read #>> '{npc_context,0,profile,memory_profile,personality_profile_v1,primary_drive}'
        IS DISTINCT FROM 'Servet ve etki alanını büyütmek' THEN
     RAISE EXCEPTION 'V4_NPC_PERSONALITY_PROFILE_READBACK_FAILED: %',v_personality_read;
+  END IF;
+  IF v_personality_read #> '{session,last_resolved_hooks}'
+       IS DISTINCT FROM '["Eski borç"]'::jsonb THEN
+    RAISE EXCEPTION 'NE_V2_RECENT_RESOLVED_HOOKS_READBACK_FAILED: %',v_personality_read;
   END IF;
   IF v_personality_read #>> '{npc_context,0,current_state,facts,0}'
        IS DISTINCT FROM 'Hesabı peşin istedi.' THEN
@@ -675,7 +681,22 @@ BEGIN
     )),
     'character_ops','[]'::jsonb,'spell_ops','[]'::jsonb,
     'engine_events',jsonb_build_object('combat','[]'::jsonb,'map','[]'::jsonb),
-    'atlas_updates','[]'::jsonb,'journal_updates','[]'::jsonb
+    'atlas_updates','[]'::jsonb,'journal_updates','[]'::jsonb,
+    'ne',jsonb_build_object(
+      'v',2,'turn_id','tur-2','tone','matter_of_fact',
+      'active_scene_npc_ids',jsonb_build_array('npc:deneme-tuccari'),
+      'active_hooks',jsonb_build_array('Kervan yükünün teslimi izlenecek'),
+      'resolved_hooks',jsonb_build_array('Mühür teslim edildi'),
+      'telemetry_summary',jsonb_build_object(
+        'ended_with_question',false,
+        'npc_reactions',jsonb_build_array('Deneme Tüccarı konuşmayı noktaladı.'),
+        'tension_delta',-1,'travel_days_elapsed',0
+      ),
+      'state_updates',jsonb_build_object(
+        'relationship_deltas','[]'::jsonb,
+        'npc_knowledge_updates','[]'::jsonb
+      )
+    )
   );
 
   v_caught := false;
@@ -688,6 +709,12 @@ BEGIN
     v_caught := true;
   END;
   IF NOT v_caught THEN RAISE EXCEPTION 'V4_INSUFFICIENT_BALANCE_NOT_REJECTED'; END IF;
+
+  SELECT * INTO v_session_state
+    FROM public.narrative_session_state WHERE room_id=v_room_id;
+  IF v_session_state.last_resolved_hooks IS DISTINCT FROM '["Eski borç"]'::jsonb THEN
+    RAISE EXCEPTION 'NE_V2_FAILED_MECHANICAL_TURN_CHANGED_RECENT_RESOLUTIONS: %',v_session_state;
+  END IF;
 
   SELECT gm_memory->>'revision',turn_no
     INTO v_revision,v_turn_no
@@ -727,6 +754,23 @@ BEGIN
   SELECT (character #>> '{inventoryState,currency,gp}')::bigint
     INTO v_gp FROM public.dnd_players WHERE id=v_player_two;
   IF v_gp<>5 THEN RAISE EXCEPTION 'V4_SECOND_PLAYER_CURRENCY_ISOLATION_FAILED'; END IF;
+
+  SELECT * INTO v_session_state
+    FROM public.narrative_session_state WHERE room_id=v_room_id;
+  IF v_session_state.last_resolved_hooks IS DISTINCT FROM '["Mühür teslim edildi"]'::jsonb
+     OR jsonb_array_length(v_session_state.resolved_hooks)<>2
+     OR NOT (v_session_state.resolved_hooks @> '["Eski borç"]'::jsonb)
+     OR NOT (v_session_state.resolved_hooks @> '["Mühür teslim edildi"]'::jsonb) THEN
+    RAISE EXCEPTION 'NE_V2_LATEST_AND_CUMULATIVE_RESOLUTIONS_DIVERGED: %',v_session_state;
+  END IF;
+
+  v_personality_read:=public.dnd_get_narrative_context_read_v1(
+    'GME2E01','fixture-gm-key-not-a-secret',ARRAY['npc:deneme-tuccari']::text[]
+  );
+  IF v_personality_read #> '{session,last_resolved_hooks}'
+       IS DISTINCT FROM '["Mühür teslim edildi"]'::jsonb THEN
+    RAISE EXCEPTION 'NE_V2_SECOND_TURN_RECENT_RESOLVED_RPC_READBACK_FAILED: %',v_personality_read;
+  END IF;
 
   v_replay := public.dnd_apply_gm_update_v4(
     'GME2E01','fixture-gm-key-not-a-secret',v_reply_two,v_update,
