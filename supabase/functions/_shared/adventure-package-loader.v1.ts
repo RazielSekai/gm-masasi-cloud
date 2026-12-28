@@ -80,7 +80,10 @@ function hex(bytes: Uint8Array): string {
 }
 async function sha256(bytes: Uint8Array): Promise<string | null> {
   if (!globalThis.crypto?.subtle) return null;
-  const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+  // Use an owned ArrayBuffer so WebCrypto receives a non-shared BufferSource.
+  const ownedBuffer = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(ownedBuffer).set(bytes);
+  const digest = await globalThis.crypto.subtle.digest("SHA-256", ownedBuffer);
   return hex(new Uint8Array(digest));
 }
 function toBytes(value: Uint8Array | ArrayBuffer): Uint8Array {
