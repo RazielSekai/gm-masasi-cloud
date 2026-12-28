@@ -16,8 +16,8 @@ Motorun hedefi modele daha uzun biyografi veya her tur daha fazla bağlam gönde
 2. **Doğrulama:** npc-personality.ts, sürümü, NPC kimliğini, enum değerlerini, uzunlukları, alanları ve kanıt listesini denetler. Hatalı veya başka NPC'ye ait profil davranış planlayıcısına verilmez.
 3. **Kalıcı kayıt:** personality_profile_v1, NPC'nin memory.npcs[] kaydında GM-özel alan olarak tutulur. Mevcut V4 upsert birleştirmesi bilinmeyen NPC alanlarını korur; facts artımlı birleştirmesi değişmeden kalır.
 4. **Gizlilik:** Gateway'in oyuncuya dönük collections.npcs projeksiyonu personality_profile_v1 alanını doğrudan ve iç içe memory_profile yollarından çıkarır. GM-özel narrative_context.profile.memory_profile içinde kalır. S-02'nin mevcut manuel GM aktarımında bu veri, GM'nin kullandığı anlatıcı bağlamının parçasıdır; oyuncuya açık karakter koleksiyonuna yazılmaz.
-5. **Davranış:** Kalıcı profil, NPC'nin kendi belleği/facts kayıtları, known_fact_refs, unaware_fact_refs, private_agenda ve ilişkileri GM-özel RPC ile okunur. Anlatıcı bu özel bağlamı NPC'yi simüle etmek için kullanır; oyuncuya ham bağlamı dökmez. NPC oyuncuların görmediği eylemleri bilmez; buna karşılık kendi geçmişini, kişisel hedeflerini ve oyuncuların bilmediği olayları bilebilir.
-6. **Anlatı:** S-02 manuel akışındaki profil paketi korunur. Orchestrator yolunda davranış planlayıcısı yardımcı cue üretir; ancak kalıcı kişilik, NPC'nin kendi bildiği facts, özel gündem ve ilişki verileri narrator'a ayrıca GM-özel rol yapma bağlamı olarak verilir. Böylece cue, NPC'nin tüm diyalog ve davranışlarını sınırlamaz; gizli bilgiler oyuncuya otomatik açıklanmaz.
+5. **Davranış:** Kalıcı profil Gemini tarafından ilk karşılaşmada bir kez oluşturulur. Ayrı `private_agenda` alanı NPC'nin o kampanyada peşinde olduğu somut kişisel amacı, nedeni, yakın planı ve sakladığı niyeti tutar. Gemini bu gündemi ilk profille birlikte üretir; V4/NE yazımı ile aynı PostgreSQL transaction içinde, yalnızca boş alana bir kez kaydedilir. GM'nin elle yazdığı mevcut gündem otomatik üretimle ezilmez. `known_fact_refs` ve `unaware_fact_refs` ayrı olarak korunur. Anlatıcı bu GM-özel bağlamı NPC'yi simüle etmek için kullanır; oyuncuya ham veriyi dökmez.
+6. **Anlatı:** S-02 manuel akışındaki profil paketi korunur. Orchestrator yolunda davranış planlayıcısı yardımcı cue üretir; ancak kalıcı kişilik, NPC'nin kendi bildiği facts, özel gündem ve ilişkiler narrator'a ayrıca GM-özel rol yapma bağlamı olarak verilir. NPC kendi geçmişini ve oyuncuların bilmediği kişisel olayları bilebilir; oyuncuların görmediği/duymadığı eylemleri otomatik olarak bilemez. Böylece cue, NPC'nin diyalog ve davranışlarını sınırlamaz; gizli bilgiler oyuncuya otomatik açıklanmaz.
 
 ## Profilin sınırları
 
@@ -25,7 +25,7 @@ Motorun hedefi modele daha uzun biyografi veya her tur daha fazla bağlam gönde
 - **Geçici durum:** anlık duygu, stres, sahne hedefi, mevcut baskı ve o turdaki tepki current_state / sahne bağlamında kalır.
 - **İlişki:** güven, romantizm ve kıskançlık mevcut ilişki modelinde kalır; şahsiyet profilinin içine gömülmez.
 - **Gizli gündem ve bilgiler:** private_agenda, known_fact_refs, unaware_fact_refs ayrı özel bağlamda kalır.
-- **Kanıt:** evidence.observed doğrudan sahne/fact/quote gözlemlerini, evidence.inferred geçici çıkarımları, evidence.unknown bilinmeyen boyutları taşır. İlk karşılaşmada arka plan, geçmiş, yönelim, bağlılık veya gizli sır uydurulmaz.
+- **Kanıt:** evidence.observed doğrudan sahne/fact/quote gözlemlerini, evidence.inferred kişilik tasarımındaki makul çıkarımları, evidence.unknown bilinmeyen kampanya kanonunu taşır. Kişilik motoru, NPC'nin kendi kişisel geçmişi ve özel gündemi için tutarlı yaratıcı başlangıç ayrıntıları üretebilir; bunlar GM-özel kalır ve oyuncuların bildiği facts sayılmaz.
 
 ## Oluşturma kuralı
 
@@ -40,6 +40,10 @@ Profil, adı ve kararlı npc_id kimliği bulunan sahne NPC'leri için ilk karş�
 - Aynı profile sahip NPC'ler bile mevcut hedef, ilişki, bilgi, risk ve sahne koşulları nedeniyle farklı tepki verebilir.
 - Profil davranışı tek başına zorunlu kılmaz. Bir NPC'nin yalan söyleme eğilimi, her repliğinin yalan olması demek değildir.
 - Oyuncu karakterinin duygu, karar, rıza veya eylemi NPC profili tarafından belirlenmez.
+
+## NPC bilgi sınırı — mevcut kanıt kapsamı
+
+`known_fact_refs` / `unaware_fact_refs` sistemi oyuncu eylemlerini NPC belleğine otomatik kopyalamaz; yeni bir fact için NPC'nin adı, fact başlığı ve anlatıda öğrenme/duyma/görme/açıklama fiili aranır. **Ancak mevcut NE V2 kontrolü görüş/işitme geometrisi veya harita menzili doğrulaması değildir.** Bu nedenle uygulama katmanında doğrudan tanıklık/açık anlatım kuralı zorunlu tutulur; gerçek görüş hattı, ses erişimi ve mekânsal tanıklık için ayrı sunucu kanıtı gerektiği henüz tamamlanmamıştır. NPC'nin kişisel geçmişi ve private agenda'sı bu clue-tanıklık filtresinden ayrı GM-özel veridir.
 
 ## Veri sözleşmesi
 
