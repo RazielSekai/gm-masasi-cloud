@@ -54,7 +54,7 @@ Her olay tabanlı koşul ayrı bir çözülmüş olay kaydı kullanır. Oyuncu m
 
 ### Kanonik oda durumu tabanlı koşullar
 
-`supabase/functions/_shared/adventure-state.v1.ts`, mevcut `dnd_get_gm_memory_v1` salt-okunur RPC'sinin döndürdüğü oda kapsamlı şekli doğrular. Kaynağın sözleşme alanları `room_id`, `turn_no`, `memory_revision` ve `gm_memory` şeklindedir. Bu okuma RPC'si ana daldaki mevcut migration'da tanımlıdır. Macera geçişi için eklenen özel cursor/makbuz tabloları ve yazma/okuma köprü RPC'leri ise yalnızca bu araştırma dalındaki migration dosyasında bulunur; canlı veritabanına uygulanmamıştır.
+`supabase/functions/_shared/adventure-state.v1.ts`, mevcut `dnd_get_gm_memory_v1` salt-okunur RPC'sinin döndürdüğü oda kapsamlı şekli doğrular. Kaynağın sözleşme alanları `room_id`, `turn_no`, `memory_revision` ve `gm_memory` şeklindedir. Bu okuma RPC'si ana daldaki mevcut migration'da tanımlıdır. Macera geçişi için eklenen özel cursor/makbuz tabloları ve servis rolüne özel RPC'ler yalnızca bu araştırma dalındaki migration dosyasında bulunur; canlı veritabanına uygulanmamıştır. `gm_adventure_get_transition_context_v1` aynı güvenilir oda kimliğini kullanarak snapshot ve oyuncu eylemi, S-02 kontrol makbuzu, uygulanmış Memory Shadow olayı ve V4+narrative receipt projeksiyonlarını tek çağrıda döndürür; istemci rolleri bu RPC'yi çağıramaz.
 
 Kanonik durum kaynağının kuralları:
 - `expectedRoomId` bağımsız, doğrulanmış sunucu bağlamından verilir; snapshot içindeki `room_id` ile eşleşmelidir.
