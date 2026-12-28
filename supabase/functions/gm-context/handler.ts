@@ -572,7 +572,18 @@ export function createHandler(deps: HandlerDeps = {}) {
       ),
     };
     const automaticPlan = buildAutomaticToolPlan(effectiveRequest);
-    const plan = automaticPlan;
+    // Runtime deliberately supplies an empty tool plan so the player cannot choose
+    // context tools. The trusted gateway may still perform this one bounded,
+    // read-only NPC lookup for GM-memory-derived ids; it does not enable archive
+    // searches or any mutating operation.
+    const runtimeNpcReadPlan = isRuntimeContext &&
+      parsed.explicit_tool_plan &&
+      parsed.tool_calls.length === 0 &&
+      effectiveRequest.npc_ids.length > 0 &&
+      (parsed.targets.includes("npc") || parsed.targets.includes("relationships"))
+      ? [{ name: "get_npc_context_readonly", arguments: { npc_ids: effectiveRequest.npc_ids } }]
+      : [];
+    const plan = runtimeNpcReadPlan.length ? runtimeNpcReadPlan : automaticPlan;
     if (plan.length + 1 > MAX_TOOL_CALLS) {
       return errorResponse(new GatewayError(400, "TOOL_CALL_LIMIT", "The request exceeds the maximum tool-call count."), headers, parsed.request_id);
     }
