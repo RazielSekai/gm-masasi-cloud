@@ -2774,7 +2774,7 @@ function layOnHandsStorageKey(){return storyRollRequestStorageKey()+':lay-on-han
           };
         }
         store.current=stored;saveJson(layOnHandsStorageKey(),store);
-        s02Show(receipt.result);
+        s02Show(`Kutsal Dokunuş · ${Number(receipt.result.healing_amount)||0} Can iyileştirme · Havuzdan ${Number(receipt.result.points_spent)||0} puan harcandı.`);
       }
       if(!['committed','duplicate'].includes(String(stored.combatApplyResult?.status||''))){
         const applied=await applyLayOnHandsReceipt(stored);
