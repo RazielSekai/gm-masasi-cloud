@@ -48,7 +48,7 @@
       "source": "PHB 2014 · 5eTürkçe",
       "sourceSection": "Macera Tertibatı",
       "containerCapacityDescription": "",
-      "rulesSummary": "",
+      "rulesSummary": "Eylem olarak, bu şişenin içeriğini 5 fit yakınındaki bir varlığın üzerine serpebilirsin ya da 20 fite kadar fırlatabilirsin, darbe anında parçalanır. Her şekilde, bir varlık ya da nesneye karşı menzilli silah saldırısı yap, asidi doğaçlama silah olarak varsay. Vurursa, hedef 2d6 asit hasarı alır.",
       "effects": {},
       "magic": false,
       "automationLevel": "gm"
@@ -67,7 +67,7 @@
       "source": "PHB 2014 · 5eTürkçe",
       "sourceSection": "Macera Tertibatı",
       "containerCapacityDescription": "",
-      "rulesSummary": "",
+      "rulesSummary": "Bu yapışkan sıvı havayle etkileşime geçince ateş alır. Eylem olarak, bu şişeyi 20 fite kadar fırlatabilirsin, darbe anında parçalanır. Bir varlık ya da nesneye karşı menzilli silah saldırısı yap, simyacı ateşini doğaçlama silah olarak varsay. Vurursa, hedef her sırasının başında 1d4 ateş hasarı alır. Bir varlık eylemini kullanıp DC 10 Çeviklik zarı atarak ateşleri söndürebilir.",
       "effects": {},
       "magic": false,
       "automationLevel": "gm"
@@ -86,7 +86,7 @@
       "source": "PHB 2014 · 5eTürkçe",
       "sourceSection": "Macera Tertibatı",
       "containerCapacityDescription": "",
-      "rulesSummary": "",
+      "rulesSummary": "Bu şişedeki sıvıyı içen bir varlık zehre karşı kurtulma zarlarında bir saatliğine avantajlı olur. Yaşayan ölü ya da yapılara bir fayda etmez.",
       "effects": {},
       "magic": false,
       "automationLevel": "gm"
@@ -105,7 +105,7 @@
       "source": "PHB 2014 · 5eTürkçe",
       "sourceSection": "Macera Tertibatı",
       "containerCapacityDescription": "",
-      "rulesSummary": "",
+      "rulesSummary": "Bir arcane odak özel bir eşyadır, küre, kristal, çubuk, özel yapım değnek, asa benzeri bir odun parçası, veya benzeri bir arcane büyülerin gücünü yoğunlaştırmak için tasarlanmış eşya olabilir. Bir sorcerer, warlock, veya büyücü bu tip bir eşyayı büyü yapma odağı olarak kullanabilir.",
       "effects": {},
       "magic": false,
       "automationLevel": "gm"
@@ -124,7 +124,7 @@
       "source": "PHB 2014 · 5eTürkçe",
       "sourceSection": "Macera Tertibatı",
       "containerCapacityDescription": "",
-      "rulesSummary": "",
+      "rulesSummary": "Bir arcane odak özel bir eşyadır, küre, kristal, çubuk, özel yapım değnek, asa benzeri bir odun parçası, veya benzeri bir arcane büyülerin gücünü yoğunlaştırmak için tasarlanmış eşya olabilir. Bir sorcerer, warlock, veya büyücü bu tip bir eşyayı büyü yapma odağı olarak kullanabilir.",
       "effects": {},
       "magic": false,
       "automationLevel": "gm"
@@ -143,7 +143,7 @@
       "source": "PHB 2014 · 5eTürkçe",
       "sourceSection": "Macera Tertibatı",
       "containerCapacityDescription": "",
-      "rulesSummary": "",
+      "rulesSummary": "Bir arcane odak özel bir eşyadır, küre, kristal, çubuk, özel yapım değnek, asa benzeri bir odun parçası, veya benzeri bir arcane büyülerin gücünü yoğunlaştırmak için tasarlanmış eşya olabilir. Bir sorcerer, warlock, veya büyücü bu tip bir eşyayı büyü yapma odağı olarak kullanabilir.",
       "effects": {},
       "magic": false,
       "automationLevel": "gm"
@@ -162,7 +162,7 @@
       "source": "PHB 2014 · 5eTürkçe",
       "sourceSection": "Macera Tertibatı",
       "containerCapacityDescription": "",
-      "rulesSummary": "",
+      "rulesSummary": "Bir arcane odak özel bir eşyadır, küre, kristal, çubuk, özel yapım değnek, asa benzeri bir odun parçası, veya benzeri bir arcane büyülerin gücünü yoğunlaştırmak için tasarlanmış eşya olabilir. Bir sorcerer, warlock, veya büyücü bu tip bir eşyayı büyü yapma odağı olarak kullanabilir.",
       "effects": {},
       "magic": false,
       "automationLevel": "gm"
@@ -181,7 +181,7 @@
       "source": "PHB 2014 · 5eTürkçe",
       "sourceSection": "Macera Tertibatı",
       "containerCapacityDescription": "",
-      "rulesSummary": "",
+      "rulesSummary": "Bir arcane odak özel bir eşyadır, küre, kristal, çubuk, özel yapım değnek, asa benzeri bir odun parçası, veya benzeri bir arcane büyülerin gücünü yoğunlaştırmak için tasarlanmış eşya olabilir. Bir sorcerer, warlock, veya büyücü bu tip bir eşyayı büyü yapma odağı olarak kullanabilir.",
       "effects": {},
       "magic": false,
       "automationLevel": "gm"
@@ -485,7 +485,7 @@
       "source": "PHB 2014 · 5eTürkçe",
       "sourceSection": "Macera Tertibatı",
       "containerCapacityDescription": "",
-      "rulesSummary": "",
+      "rulesSummary": "Bir zincir 10 HP'ye sahiptir. Başarılı bir DC 20 Kuvvet zarı ile kırılabilir.",
       "effects": {},
       "magic": false,
       "automationLevel": "gm"
@@ -656,7 +656,7 @@
       "source": "PHB 2014 · 5eTürkçe",
       "sourceSection": "Macera Tertibatı",
       "containerCapacityDescription": "",
-      "rulesSummary": "",
+      "rulesSummary": "Bir druidic odak ökseotu filizi, porsuk ağacından ya da başka özel bir odundan bir asa ya da baston, canlı bir ağaçtan bütünüyle alınma bir değnek, veya kutsal bir hayvandan alınma tüyler, kürk, kemik, veya diş içeren bir totem nesnesi olabilir. Bir druid bu nesneyi büyü yapma odağı olarak kullanabilir.",
       "effects": {},
       "magic": false,
       "automationLevel": "gm"
@@ -675,7 +675,7 @@
       "source": "PHB 2014 · 5eTürkçe",
       "sourceSection": "Macera Tertibatı",
       "containerCapacityDescription": "",
-      "rulesSummary": "",
+      "rulesSummary": "Bir druidic odak ökseotu filizi, porsuk ağacından ya da başka özel bir odundan bir asa ya da baston, canlı bir ağaçtan bütünüyle alınma bir değnek, veya kutsal bir hayvandan alınma tüyler, kürk, kemik, veya diş içeren bir totem nesnesi olabilir. Bir druid bu nesneyi büyü yapma odağı olarak kullanabilir.",
       "effects": {},
       "magic": false,
       "automationLevel": "gm"
@@ -694,7 +694,7 @@
       "source": "PHB 2014 · 5eTürkçe",
       "sourceSection": "Macera Tertibatı",
       "containerCapacityDescription": "",
-      "rulesSummary": "",
+      "rulesSummary": "Bir druidic odak ökseotu filizi, porsuk ağacından ya da başka özel bir odundan bir asa ya da baston, canlı bir ağaçtan bütünüyle alınma bir değnek, veya kutsal bir hayvandan alınma tüyler, kürk, kemik, veya diş içeren bir totem nesnesi olabilir. Bir druid bu nesneyi büyü yapma odağı olarak kullanabilir.",
       "effects": {},
       "magic": false,
       "automationLevel": "gm"
@@ -713,7 +713,7 @@
       "source": "PHB 2014 · 5eTürkçe",
       "sourceSection": "Macera Tertibatı",
       "containerCapacityDescription": "",
-      "rulesSummary": "",
+      "rulesSummary": "Bir druidic odak ökseotu filizi, porsuk ağacından ya da başka özel bir odundan bir asa ya da baston, canlı bir ağaçtan bütünüyle alınma bir değnek, veya kutsal bir hayvandan alınma tüyler, kürk, kemik, veya diş içeren bir totem nesnesi olabilir. Bir druid bu nesneyi büyü yapma odağı olarak kullanabilir.",
       "effects": {},
       "magic": false,
       "automationLevel": "gm"
@@ -846,7 +846,7 @@
       "source": "PHB 2014 · 5eTürkçe",
       "sourceSection": "Macera Tertibatı",
       "containerCapacityDescription": "",
-      "rulesSummary": "",
+      "rulesSummary": "Bir kutsal sembol bir tanrının ya da pantheonun sembolü simgesi olabilir. Bir tanrıyı simgeleyen bir kolye, aynı sembol bir kalkana oyulmuş ya da işlenmiş, veya kutsal bir ayinden bir patça taşıyan küçük bir kutu olabilir. Bir rahip ya da paladin bir kutsal sembolü büyü yapma odağı olarak kullanabilir, bunun detayı Büyü Kuralları kısmında verilecektir. Sembolü bu şekilde kullanabilmek için, kullanıcı ya bunu elinde tutmalı, görünür bir şekilde taşımalı, ya da kalkanında taşımalıdır.",
       "effects": {},
       "magic": false,
       "automationLevel": "gm"
@@ -865,7 +865,7 @@
       "source": "PHB 2014 · 5eTürkçe",
       "sourceSection": "Macera Tertibatı",
       "containerCapacityDescription": "",
-      "rulesSummary": "",
+      "rulesSummary": "Bir kutsal sembol bir tanrının ya da pantheonun sembolü simgesi olabilir. Bir tanrıyı simgeleyen bir kolye, aynı sembol bir kalkana oyulmuş ya da işlenmiş, veya kutsal bir ayinden bir patça taşıyan küçük bir kutu olabilir. Bir rahip ya da paladin bir kutsal sembolü büyü yapma odağı olarak kullanabilir, bunun detayı Büyü Kuralları kısmında verilecektir. Sembolü bu şekilde kullanabilmek için, kullanıcı ya bunu elinde tutmalı, görünür bir şekilde taşımalı, ya da kalkanında taşımalıdır.",
       "effects": {},
       "magic": false,
       "automationLevel": "gm"
@@ -884,7 +884,7 @@
       "source": "PHB 2014 · 5eTürkçe",
       "sourceSection": "Macera Tertibatı",
       "containerCapacityDescription": "",
-      "rulesSummary": "",
+      "rulesSummary": "Bir kutsal sembol bir tanrının ya da pantheonun sembolü simgesi olabilir. Bir tanrıyı simgeleyen bir kolye, aynı sembol bir kalkana oyulmuş ya da işlenmiş, veya kutsal bir ayinden bir patça taşıyan küçük bir kutu olabilir. Bir rahip ya da paladin bir kutsal sembolü büyü yapma odağı olarak kullanabilir, bunun detayı Büyü Kuralları kısmında verilecektir. Sembolü bu şekilde kullanabilmek için, kullanıcı ya bunu elinde tutmalı, görünür bir şekilde taşımalı, ya da kalkanında taşımalıdır.",
       "effects": {},
       "magic": false,
       "automationLevel": "gm"
@@ -903,7 +903,7 @@
       "source": "PHB 2014 · 5eTürkçe",
       "sourceSection": "Macera Tertibatı",
       "containerCapacityDescription": "",
-      "rulesSummary": "",
+      "rulesSummary": "Eylem olarak, bu mataranın içeriğini 5 fit yakınındaki bir varlığın üzerine serpebilir ya da 20 fit uzağa fırlatabilirsin, darbe anında parçalanır. Her durumda, hedef varlığa karşı menzilli saldırı zarı at, kutsal suyu doğaçlama silah varsayarsın. Eğer hedef bir zebani ya da yaşayan ölüyse, 2d6 radyant hasar alır. Bir rahip ya da paladin özel bir ritüel gerçekleştirerek kutsal su yaratabilir. Bu ritüelin gerçekleştirilmesi 1 saat alır, ve 25 gp değerinde gümüş tozu gerektirir, bunun yanında kullanıcının 1. seviye bir büyü yuvası harcaması gerekir.",
       "effects": {},
       "magic": false,
       "automationLevel": "gm"
@@ -1306,7 +1306,7 @@
       "source": "PHB 2014 · 5eTürkçe",
       "sourceSection": "Macera Tertibatı",
       "containerCapacityDescription": "",
-      "rulesSummary": "",
+      "rulesSummary": "Gazyağı genellikle yarım litre alan bir kil matarada bulunur. Eylem olarak, bu gazyağını 5 fit yakınındaki bir varlığın üzerine serpebilir ya da 20 fite kadar fırlatabilirsin, darbe anında parçalanır. Hedef nesne ya da varlığa karşı bir menzilli saldırı zarı atar, gazyağını doğaçlama bir silah varsayarsın. Vurursa, hedef gazyağıyla kaplanır. Gazyağı kurumadan önce (1 dakika içinde) hedef ateş hasarı alırsa, hedef yanan gazyağından fazladan 5 ateş hasarı alır. Bir matara gazyağını yere döküp 5 fit karelik bir alanı da kaplayabilirsin, yüzeyin eğimsiz olduğu varsayılır. Eğer yakılırsa, gazyağı 2 round boyunca yanar ve alanına giren ya da sırasını alanda bitiren her varlığa 5 ateş hasarı verir. Bir varlık bu hasarı her sırasında sadece bir kere alabilir.",
       "effects": {},
       "magic": false,
       "automationLevel": "gm"
@@ -1420,7 +1420,7 @@
       "source": "PHB 2014 · 5eTürkçe",
       "sourceSection": "Macera Tertibatı",
       "containerCapacityDescription": "",
-      "rulesSummary": "",
+      "rulesSummary": "Bu şişedeki zehri kullanıp bir kesici ya da delici silahı veya 3 taneye kadar misili kaplayabilirsin. Zehri uygulama bir eylem alır. Zehirli silah ya da misil ile vurulan bir varlık DC 10 Dayanıklılık kurtulma zarı atar ya da 1d4 zehir hasarı alır. Uygulandığında, 1 dakika boyunca kuruyana kadar zehir etkisini korur.",
       "effects": {},
       "magic": false,
       "automationLevel": "gm"
@@ -1553,7 +1553,7 @@
       "source": "PHB 2014 · 5eTürkçe",
       "sourceSection": "Macera Tertibatı",
       "containerCapacityDescription": "",
-      "rulesSummary": "",
+      "rulesSummary": "Erzaklar uzun yolculuklara dayanabilecek kuru yiyeceklerden oluşur, kurutulmuş et, meyve, peksimet ve kuruyemiş gibi.",
       "effects": {},
       "magic": false,
       "automationLevel": "gm"
