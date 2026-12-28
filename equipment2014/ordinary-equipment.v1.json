@@ -6,7 +6,8 @@
     "name": "Kanguen 5eTürkçe Quick Reference",
     "url": "https://kanguen.github.io/quickreference.html#quickreference,0",
     "dataUrl": "https://github.com/kanguen/kanguen.github.io/blob/master/data/quickreference.json",
-    "gitBlobSha": "584120bf97003eccf2f4bf5a515a34873b3b87f0"
+    "gitBlobSha": "584120bf97003eccf2f4bf5a515a34873b3b87f0",
+    "detailTextBlobSha": "584120bf97003eccf2f4bf5a515a34873b3b87f0"
   },
   "exclusions": [
     "Mühimmat paketleri mevcut typed ammunition kataloğuna bırakıldı.",
@@ -2256,7 +2257,7 @@
       "rarity": "Sıradan",
       "source": "PHB 2014 · 5eTürkçe",
       "sourceSection": "Aletler",
-      "rulesSummary": "",
+      "rulesSummary": "Bu eşya zar ve oyun kartları (Üç-Ejder Bopu gibi oyunlar için) gibi geniş bir oyun parçaları yelpazesini kapsar. Birkaç yaygın örneği Aletler tablosunda görülür, ama diğer tip oyun setleri de vardır. Eğer bir oyun seti ile uzmanlığın varsa, bu set ile oynadığın oyunlar için atacağın tüm yetenek zarlarına uzmanlık bonusunu ekleyebilirsin. Her tip oyun seti ayrı bir uzmanlık gerektirir.",
       "effects": {},
       "magic": false,
       "automationLevel": "gm"
@@ -2275,7 +2276,7 @@
       "rarity": "Sıradan",
       "source": "PHB 2014 · 5eTürkçe",
       "sourceSection": "Aletler",
-      "rulesSummary": "",
+      "rulesSummary": "Bu eşya zar ve oyun kartları (Üç-Ejder Bopu gibi oyunlar için) gibi geniş bir oyun parçaları yelpazesini kapsar. Birkaç yaygın örneği Aletler tablosunda görülür, ama diğer tip oyun setleri de vardır. Eğer bir oyun seti ile uzmanlığın varsa, bu set ile oynadığın oyunlar için atacağın tüm yetenek zarlarına uzmanlık bonusunu ekleyebilirsin. Her tip oyun seti ayrı bir uzmanlık gerektirir.",
       "effects": {},
       "magic": false,
       "automationLevel": "gm"
