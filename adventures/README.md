@@ -155,3 +155,10 @@ Bu doğrulama, referansın başka bir pakette gerçekten bulunduğunu veya doğr
 Kampanya manifestosu bir dünya paketini, bir veya daha fazla macera modülünü ve referans paketlerini tam paket kimliği, SemVer sürümü ve SHA-256 digest ile sabitler. Başlangıç macerası manifestoda açıkça seçilir. Metadata bağımlılık çözümleyicisi eksik, yanlış türde veya digest'i uyuşmayan paketleri reddeder. Ayrıntılar için [CAMPAIGN_MANIFEST_V1.md](./CAMPAIGN_MANIFEST_V1.md) belgesine bakın.
 
 Manifesto ve resolver saf doğrulama kodudur; henüz ham paket baytlarını yüklemez, digest hesaplamaz, özel paket kaydetmez veya odaya kampanya atamaz.
+
+
+## Aktif sahne GM bağlamı V1
+
+`buildAdventureGmContextV1`, manifesto ile sabitlenmiş macera modülünü ve gerekli referans paketlerini doğrular; yalnızca aktif düğümü ve o düğümün doğrudan referans verdiği kayıtları GM bağlamına ekler. İleri sahneler ve ilgisiz referanslar bağlama taşınmaz. Girdi digest'leri güvenilir sunucu yükleyicisi tarafından ham baytlardan hesaplanmış olmalıdır. Ayrıntılar için [GM_CONTEXT_BUILDER_V1.md](./GM_CONTEXT_BUILDER_V1.md) belgesine bakın.
+
+Bu yardımcı henüz Orchestrator'a veya canlı oda imlecine bağlanmış değildir; GM bağlamıdır, oyuncu görünümü olarak kullanılamaz.
