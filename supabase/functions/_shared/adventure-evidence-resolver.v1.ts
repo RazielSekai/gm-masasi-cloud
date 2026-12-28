@@ -8,6 +8,7 @@ type ResolvedSource = { source_kind: string; source_id: string; proof_level: Pro
 type ResolvedEvent = { operation_id: number; event_type: string; subject_ref?: string; claim: string; sources: ResolvedSource[]; truth_confirmed: false; advancement_eligible: false };
 type TransitionAssessment = { transition_id: string; target_node_id: string; status: "blocked"; reason: "unresolved_evidence" | "typed_completion_policy_missing"; resolved_operation_ids: number[] };
 type SourceBundle = { room_id: string; player_messages: unknown[]; check_receipts: unknown[]; memory_shadow_runs: unknown[]; gm_update_receipts: unknown[] };
+type ReferenceResolution = { source: ResolvedSource; issue?: never } | { issue: Issue; source?: never };
 type ResolveResult = {
   ok: boolean; room_id: string; evidence_turn_no: number;
   resolved_events: ResolvedEvent[];
@@ -107,7 +108,7 @@ function subjectMatches(ref: unknown, key: unknown, prefix: string): boolean {
   return suffix.length > 0 && (key === suffix || key === ref);
 }
 
-function resolvePlayerMessage(ref: Row, bundle: SourceBundle, turnNo: number) {
+function resolvePlayerMessage(ref: Row, bundle: SourceBundle, turnNo: number): ReferenceResolution {
   const id = typeof ref.message_id === "string" ? ref.message_id : "";
   const row = bundle.player_messages.find(x => record(x) && decimalId(x.id) === id);
   if (!record(row)) return { issue: err("player_message_not_found", "evidence_refs", "Oyuncu mesajı aynı oda için sunulan kaynaklarda bulunamadı.") };
@@ -118,7 +119,7 @@ function resolvePlayerMessage(ref: Row, bundle: SourceBundle, turnNo: number) {
   }
   return { source: { source_kind: "player_message", source_id: id, proof_level: "attempt_only" as const, turn_no: turnNo } };
 }
-function resolveCheckReceipt(ref: Row, bundle: SourceBundle, turnNo: number) {
+function resolveCheckReceipt(ref: Row, bundle: SourceBundle, turnNo: number): ReferenceResolution {
   const id = typeof ref.receipt_id === "string" ? ref.receipt_id.toLowerCase() : "";
   const row = bundle.check_receipts.find(x => record(x) && sameId(x.receipt_id, id));
   if (!record(row)) return { issue: err("check_receipt_not_found", "evidence_refs", "S-02 kontrol makbuzu kaynak projeksiyonunda bulunamadı.") };
@@ -142,7 +143,7 @@ function resolveCheckReceipt(ref: Row, bundle: SourceBundle, turnNo: number) {
     details: { ability: r.ability, skill: typeof r.skill === "string" ? r.skill : null, dc: r.dc, total: r.total, success: r.success, natural: Number.isInteger(r.natural) ? r.natural : null }
   } };
 }
-function resolveMemoryEvent(ref: Row, proposalEvent: Row, bundle: SourceBundle, turnNo: number) {
+function resolveMemoryEvent(ref: Row, proposalEvent: Row, bundle: SourceBundle, turnNo: number): ReferenceResolution {
   const runId = typeof ref.run_id === "string" ? ref.run_id.toLowerCase() : "";
   const run = bundle.memory_shadow_runs.find(x => record(x) && sameId(x.run_id, runId));
   if (!record(run)) return { issue: err("memory_shadow_run_not_found", "evidence_refs", "Memory Shadow kaydı aynı oda kaynaklarında bulunamadı.") };
@@ -163,7 +164,7 @@ function resolveMemoryEvent(ref: Row, proposalEvent: Row, bundle: SourceBundle, 
   if (!snapshotMatches(ev, turnNo)) return { issue: err("memory_shadow_snapshot_invalid", "evidence_refs", "Memory Shadow kanıt snapshot'ı kaynak kimlikleriyle ve turla eşleşmiyor.") };
   return { source: { source_kind: "memory_shadow_event", source_id: runId + ":" + String(ref.operation_id), proof_level: "source_confirmed_provenance" as const, turn_no: turnNo } };
 }
-function resolveV4Receipt(ref: Row, bundle: SourceBundle, turnNo: number) {
+function resolveV4Receipt(ref: Row, bundle: SourceBundle, turnNo: number): ReferenceResolution {
   const id = typeof ref.request_id === "string" ? ref.request_id.toLowerCase() : "";
   const row = bundle.gm_update_receipts.find(x => record(x) && sameId(x.request_id, id));
   if (!record(row)) return { issue: err("gm_update_receipt_not_found", "evidence_refs", "GM_UPDATE_V4 makbuzu kaynak projeksiyonunda bulunamadı.") };
@@ -177,7 +178,7 @@ function resolveV4Receipt(ref: Row, bundle: SourceBundle, turnNo: number) {
   }
   return { source: { source_kind: "gm_update_v4_receipt", source_id: id, proof_level: "durable_turn_commit" as const, turn_no: turnNo, details: { memory_revision: row.memory_revision } } };
 }
-function resolveRef(ref: Row, event: Row, bundle: SourceBundle, turnNo: number) {
+function resolveRef(ref: Row, event: Row, bundle: SourceBundle, turnNo: number): ReferenceResolution {
   switch (ref.source_kind) {
     case "player_message": return resolvePlayerMessage(ref, bundle, turnNo);
     case "s02_check_receipt": return resolveCheckReceipt(ref, bundle, turnNo);
