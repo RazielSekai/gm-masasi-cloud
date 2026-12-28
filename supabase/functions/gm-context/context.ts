@@ -195,13 +195,14 @@ export function deriveSceneNpcIds(
   // Resolve only an NPC name already present in this room's authoritative
   // memory, and only when the signed/authenticated player message addresses it.
   // The caller never gets to supply an extra arbitrary NPC id through this path.
-  const queryTokens = normalizeSearchText(query).split(/\\s+/u).filter(Boolean);
+  const queryTokens = normalizeSearchText(query).split(/\s+/u).filter(Boolean);
   const firstAddressToken = queryTokens[0] === "hey" ? queryTokens[1] : queryTokens[0];
+  const directSpeechIntentTokens = new Set([
+    "konuş", "konus", "anlat", "söyle", "soyle", "cevap", "yanıt", "yanit",
+    "dinle", "açıkla", "acikla", "benimle", "bana", "sana", "seninle",
+  ]);
   const directSpeechIntent = query.includes("?") || query.includes("？") ||
-    queryTokens.some((token) => new Set([
-      "konus", "anlat", "soyle", "cevap", "yanit", "dinle", "acikla",
-      "benimle", "bana", "sana", "seninle",
-    ]).has(token));
+    queryTokens.some((token) => directSpeechIntentTokens.has(token));
 
   for (const npc of memory.npcs) {
     if (!isPlainObject(npc)) continue;
@@ -211,7 +212,7 @@ export function deriveSceneNpcIds(
     const id = idCandidates[0];
     if (!id || ids.includes(id)) continue;
     const name = typeof npc.name === "string" ? normalizeSearchText(npc.name) : "";
-    const nameTokens = name.split(/\\s+/u).filter((token) => token.length >= 3);
+    const nameTokens = name.split(/\s+/u).filter((token) => token.length >= 3);
     if (!nameTokens.length || !nameTokens.some((token) => queryTokens.includes(token))) continue;
     const addressedByName = directSpeechIntent || nameTokens.includes(firstAddressToken);
     if (!addressedByName) continue;
