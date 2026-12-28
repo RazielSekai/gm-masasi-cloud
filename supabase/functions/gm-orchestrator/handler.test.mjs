@@ -1678,7 +1678,9 @@ test("short player-turn draft is expanded in a dedicated pass before the single 
   assert.equal(repairRequest.tools, undefined, "the expansion pass cannot call write or mechanics tools");
   assert.match(repairRequest.system_instruction, /SAHNE ANLATICISI VE GENİŞLETİCİSİ/);
   assert.match(repairRequest.system_instruction, /NPC'leri sessiz bırakma/);
-  assert.doesNotMatch(repairRequest.system_instruction, /180–350 Türkçe karakter/);
+  assert.doesNotMatch(repairRequest.system_instruction, /180–350 Türkçe karakter|karakteri hedefle/);
+  assert.match(repairRequest.system_instruction, /doğal uzunlukta, tamamlanmış bir sahneye dönüştür/);
+  assert.match(repairRequest.system_instruction, /sahnenin ihtiyacı olan ayrıntıyı kesme/);
   const applyCall = calls.find(x => x.url.includes("/rpc/dnd_apply_gm_update_v4"));
   assert.ok(applyCall, "expanded scene must use the normal V4 write path");
   assert.equal(JSON.parse(applyCall.init.body).p_update.narrative, expandedNarrative + "\n\n" + shortHook);
@@ -1751,7 +1753,8 @@ test("substantive player actions cannot be committed as a short recap; narrator 
   const submitTool = firstRequest.tools.find(tool => tool.name === "submit_gm_update_v4");
   assert.equal(submitTool.parameters.properties.narrative.minLength, 180);
   assert.equal(submitTool.parameters.properties.narrative.maxLength, 1_400);
-  assert.match(firstRequest.system_instruction, /KISA VE OYNANABİLİR TUR/);
+  assert.match(firstRequest.system_instruction, /DOĞAL ANLATIM TEMPOSU/);
+  assert.doesNotMatch(firstRequest.system_instruction, /120–350 karakter|250–500 karakter/);
   assert.match(firstRequest.system_instruction, /DOĞRUDAN HAMLEYE YANIT/);
   const repairRequest = JSON.parse(interactions[1].init.body);
   assert.equal(repairRequest.tools, undefined);
