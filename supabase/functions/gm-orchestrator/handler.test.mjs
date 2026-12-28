@@ -814,7 +814,7 @@ test("GM narrator receives private NPC personality, agenda, and knowledge bounda
   assert.match(narratorInput, /clue:unseen-player-meeting/);
   assert.match(narratorInput, /Hesabı peşin istedi\\./);
   assert.match(narratorInput, /Kuzey kervanlarının eski güzergâhını biliyor/);
-  assert.match(narratorInput, /NPC oyuncuların yaptığı ama görmediği\\/duymadığı/);
+  assert.ok(narratorInput.includes("NPC oyuncuların yaptığı ama görmediği/duymadığı"), "knowledge boundary reaches the internal narrator context");
   assert.equal(narratorInput.includes(privateMarker), false, "private evidence notes stay server-side");
   assert.match(narratorInput, /Diyaloglarında resmî ve küçümseyici bir üslup; kısa ve öz, ölçülü bir konuşma ritmi kullan/);
   assert.equal(narratorInput.includes("VOICE_INJECTION_CANARY"), false, "untrusted voice text is reduced to a safe style cue");
