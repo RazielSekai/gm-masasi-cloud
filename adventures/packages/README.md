@@ -53,3 +53,15 @@ Henüz gerçek ve gözden geçirilmiş bir macera paketi bu dala eklenmedi. Bu n
 Katalog yalnızca izin verilen paket/sürüm eşleşmesini ve kaynak yolunu tanımlar; oda seçimi yapmaz. İlk oda ataması için güvenilir sunucu akışı açık `package_id` ve `package_version` sağlamalıdır. Model, oyuncu tarayıcısı veya istemci katalog yolu, commit SHA, paket içeriği ya da oda paketi seçemez.
 
 Kaynak yükleyicisi yalnızca `published` girdileri kabul eder, tam sürümü arar, sabit commit SHA'dan okur ve JSON içeriğini mevcut paket sözleşmesinden tekrar geçirir. Yüklenen içerik henüz veritabanına kaydedilmez; kayıt işlemi ayrı ve yetkili sunucu adımıdır.
+
+## Gizlilik ve kaynak deposu sınırı
+
+Bu GitHub deposu herkese açıktır. Buraya eklenen her paket JSON'u, dalı ve commit geçmişiyle birlikte herkes tarafından okunabilir. `gm_reference`, `secret_refs` veya "yalnızca GM" açıklaması bir erişim kontrolü değildir.
+
+Bu nedenle:
+- Bu katalog/kaynak yükleyicisi yalnızca kamuya açık olmasında sakınca olmayan veya GM sırları çıkarılmış paketler için kullanılmalıdır.
+- GM sırları, gizli NPC niyetleri, çözülmemiş olaylar ve sürprizler içeren tam kampanya paketleri açık depoya yüklenmemelidir.
+- GM'ye özel paketler, yalnızca güvenilir sunucu erişimi olan özel depoda tutulmalıdır. İstemciye veya modelin serbest metin çıktısına tam paket verilmemelidir.
+- Özel paketi ilk kez `gm_adventure.packages` deposuna aktaran seed/registration akışı güvenilir sunucu bağlamında kurulmadan oda ataması yapılmamalıdır.
+
+Kaynak paketin `gm_reference` alanı yalnızca veri kaybını önlemek için vardır; gizlilik garantisi vermez.
