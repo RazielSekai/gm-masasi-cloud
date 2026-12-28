@@ -758,22 +758,47 @@ export function isMetaClarificationQuestion(value: unknown): boolean {
   if (typeof value !== "string") return false;
   const text = value.trim().normalize("NFKC").toLocaleLowerCase("tr-TR")
     .replace(/[“”„«»"'’]/gu, "")
-    .replace(/\s+/gu, " ");
+    .replace(/[\t ]+/gu, " ");
   if (!text || text.length > 4_000) return false;
 
-  // V5 callers may append scene/context text to the original player input.
-  // Classify the leading player sentence instead of rejecting the whole
-  // request merely because the transport envelope made it longer than 240.
-  const candidates = [
-    text,
-    text.split(/[\r\n]/u, 1)[0].trim(),
-    text.replace(/^(?:oyuncu(?:\s+hamlesi)?|karakter\s+hamlesi|hamle|mesaj|player(?:\s+message)?|user(?:\s+message)?)\s*[:：>-]\s*/iu, "").trim(),
-  ].filter(Boolean);
   const clarificationPatterns = [
     /^(?:peki\s+|yani\s+)?nasıl\s+(?:yorum\p{L}*|yorumla\p{L}*|birleştir\p{L}*|anlamlandır\p{L}*|çözümle\p{L}*|ilerle\p{L}*|devam\s+et\p{L}*|hareket\s+et\p{L}*|yap\p{L}*|başla\p{L}*|seç\p{L}*)\s*[?!.]*(?:\s|$)/u,
     /^(?:peki\s+|yani\s+)?(?:ne\s+demek|nasıl\s+yani|ne\s+yapmalıyım|ne\s+yapabilirim|nasıl\s+yapacağım|nasıl\s+ilerlemeliyim|hangi\s+seçeneklerim\s+var|ne\s+görmem\s+gerekiyor|bunu\s+açıklar\s+mısın|açıklar\s+mısın|anlamadım)\s*[?!.]*(?:\s|$)/u,
   ];
-  return candidates.some((candidate) => clarificationPatterns.some((pattern) => pattern.test(candidate)));
+  const isClarification = (candidate: string) => {
+    const normalizedCandidate = candidate.replace(/\s+/gu, " ").trim();
+    return clarificationPatterns.some((pattern) => pattern.test(normalizedCandidate));
+  };
+
+  // Auto-GM V5 envelopes contain several sections. The real player action is
+  // not the first line of the envelope; it is the text after each "HAMLE:"
+  // label in blocks such as "OYUNCU: Raziel (...)\nHAMLE: ...".
+  const lines = text.split(/\r?\n/u);
+  const playerActions: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const action = lines[i].match(/^\s*hamle\s*:\s*(.*)$/iu);
+    if (!action) continue;
+    const parts = [action[1].trim()];
+    for (let j = i + 1; j < lines.length; j++) {
+      const line = lines[j].trim();
+      if (!line) break;
+      if (/^(?:oyuncu\s*:|zar\s+sonuçları\s*:|bu\s+turun\s+konuşmaları\s*:)/iu.test(line)) break;
+      parts.push(line);
+    }
+    playerActions.push(parts.filter(Boolean).join(" ").trim());
+  }
+  if (playerActions.length > 0) {
+    // Never downgrade a mixed party turn because one player asked for guidance.
+    // This global guard applies only when every listed action is a clarification.
+    return playerActions.every(isClarification);
+  }
+
+  const candidates = [
+    text,
+    text.split(/\r?\n/u, 1)[0].trim(),
+    text.replace(/^(?:oyuncu(?:\s+hamlesi)?|karakter\s+hamlesi|hamle|mesaj|player(?:\s+message)?|user(?:\s+message)?)\s*[:：>-]\s*/iu, "").trim(),
+  ].filter(Boolean);
+  return candidates.some(isClarification);
 }
 
 const KNOWLEDGE_DISCOVERY_SKILLS = new Set([
