@@ -583,6 +583,14 @@
     .tool-section:first-of-type{border-top:0;margin-top:0;padding-top:0}
     .tool-section h4{font-size:11px;color:#f0d5a1;letter-spacing:.07em;margin:0 0 7px;text-transform:uppercase}
     .tool-chip-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+    .tool-chip-grid>.class-feature-action-card{grid-column:1/-1;min-width:0}
+    .class-feature-action-card{border:1px solid #8b704b80;border-radius:10px;background:linear-gradient(145deg,#1c2635,#121a26);padding:10px}
+    .class-feature-action-card .turn-action-variants{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
+    .class-feature-action-card .turn-action-variant{min-width:0;border:1px solid #a9824d88;border-radius:8px;background:#302719;color:#f5dfbd;padding:8px;text-align:left;font-size:10px;line-height:1.3}
+    .class-feature-action-card .turn-action-variant strong{display:block;color:#f0d5a1;font-size:11px}
+    .class-feature-action-card .turn-action-variant small{display:block;color:#d6c09c;font-size:9px;margin-top:4px}
+    .class-feature-action-card .turn-action-variant:disabled{opacity:.42;filter:grayscale(.7);cursor:not-allowed}
+    @media(max-width:430px){.class-feature-action-card .turn-action-variants{grid-template-columns:1fr}}
     .tool-chip{width:100%;text-align:left;border:1px solid #354258;border-radius:9px;background:#131c28;color:#e5ebf4;padding:8px;font-size:11px;line-height:1.3;min-width:0}
     .tool-chip:hover,.tool-chip:focus-visible{border-color:#b8905a;background:#28251f;outline:none}
     .tool-chip strong{display:block;color:#f0d5a1;font-size:11px}
@@ -5353,7 +5361,7 @@ function layOnHandsStorageKey(){return storyRollRequestStorageKey()+':lay-on-han
         if(ranged)choices.push(`<button type="button" class="tool-chip weapon-mode-choice ${state.weaponMode==='ranged'?'active':''}" data-weapon-mode-attack="ranged" data-turn-resource="action" data-turn-label="Menzilli saldırı" ${disabled?'disabled':''}><strong>Menzilli</strong><small>${esc(state.items.find(x=>x.equippedSlot==='rangedWeapon')?.name||'Menzilli silah')}</small><span class="turn-action-badges">${turnCostBadgeHtml('action','Saldırı eylemi')}</span></button>`);
         main=choices.length?`<div class="combat-weapon-mode-choices">${choices.join('')}</div>`:`<div class="turn-action-turn-note">Saldırmak için ana ele veya menzilli yuvaya bir silah kuşan.</div>`;
       }else main=`<button type="button" class="tool-chip" data-quick-action="${esc(prompt)}" data-turn-resource="action" data-turn-label="${esc(label)}" data-base-action="${id}" ${disabled?'disabled':''}><strong>${esc(label)}</strong><small>${esc(detail)}</small><span class="turn-action-badges">${turnCostBadgeHtml('action','Ana eylem')}</span></button>`;
-      const bonus=variants.map(v=>{const bonusDisabled=!economy.activeTurn||!economy.bonusActionAvailable;return `<button type="button" class="turn-action-variant" data-quick-action="${esc(v.prompt)}" data-turn-resource="bonus" data-turn-label="${esc(v.label)}" data-turn-option-id="${esc(v.id)}" data-base-action="${id}" ${bonusDisabled?'disabled':''}>${esc(v.label)}<small>${esc(v.source)} · Bonus eylem</small></button>`;}).join('');
+      const bonus=variants.filter(v=>!v.id.startsWith('cunning_')).map(v=>{const bonusDisabled=!economy.activeTurn||!economy.bonusActionAvailable;return `<button type="button" class="turn-action-variant" data-quick-action="${esc(v.prompt)}" data-turn-resource="bonus" data-turn-label="${esc(v.label)}" data-turn-option-id="${esc(v.id)}" data-base-action="${id}" ${bonusDisabled?'disabled':''}>${esc(v.label)}<small>${esc(v.source)} · Bonus eylem</small></button>`;}).join('');
       const offhandBonus=id==='attack'&&state.weaponMode==='melee'&&inventoryTwoWeaponEligible(c,state)?`<button type="button" class="turn-action-variant" data-offhand-attack data-turn-resource="bonus" data-turn-label="İkinci el saldırısı" ${!economy.activeTurn||!economy.bonusActionAvailable?'disabled':''}>İkinci el saldırısı<small>${esc(state.items.find(x=>x.equippedSlot==='offHand')?.name||'İkinci el silahı')} · Bonus eylem</small></button>`:'';
       return `<div class="turn-action-choice">${main}${bonus}${offhandBonus}</div>`;
     }).join('');
@@ -5374,9 +5382,37 @@ function layOnHandsStorageKey(){return storyRollRequestStorageKey()+':lay-on-han
     const unpreparedGroups=Array.from({length:9},(_,i)=>i+1).map(level=>({level,ids:bookUnprepared.filter(id=>SPELL_BY_ID[id]?.level===level)})).filter(group=>group.ids.length);
     const unprepared=unpreparedGroups.map(group=>`<section class="spell-level-section"><div class="spell-level-heading"><h5>${group.level}. seviye · Hazırlanmamış</h5><span class="spell-count">${group.ids.length} büyü</span></div><div class="spellbook-list spellbook-scroll-panel spell-level-scroll" data-scroll-key="unprepared-level-${group.level}">${group.ids.map(id=>{const spell=SPELL_BY_ID[id];return spell?`<article class="spellbook-item"><div class="spellbook-item-main">${spellSchoolVisual(spell)}<div><strong>${esc(spell.name)}</strong><div class="turn-action-badges">${spellTurnCostBadge(spell)}</div><small>Büyü kitabında · Hazırlanmadı${spell.ritual?' · Ritüel olarak yapılabilir':''}</small>${spellDetailsHtml(spell)}</div></div>${c.class==='Wizard'&&spell.ritual?`<button type="button" class="btn btn-ghost" data-cast-ritual="${esc(spell.id)}">Ritüel yap</button>`:'<span class="tag">Hazır değil</span>'}</article>`:''}).join('')}</div></section>`).join('');
     const classActions=activeClassActions(c).map(a=>{
-      if(['cunning_action','patient_defense','step_wind','flurry','sneak_attack'].includes(a.id))return '';
+      if(['patient_defense','step_wind','flurry','sneak_attack'].includes(a.id))return '';
 
       const resource=classActionTurnResource(a.id);const battle=currentRoomCombatState(room);const economy=turnEconomyForPlayer(c,battle,playerId,room?.turn_no);const disabled=(resource==='action'&&!economy.actionAvailable)||(resource==='bonus'&&!economy.bonusActionAvailable)||((resource==='action'||resource==='bonus')&&!economy.activeTurn);
+      if(a.id==='cunning_action'){
+        const options=[
+          {id:'cunning_dash',label:'Atıl',detail:'Hareket hızın kadar ek hareket kazan',prompt:'KURNAZ EYLEM — ATIL: Bonus eylemimle Atıl eylemini gerçekleştiriyorum. Hareket hızım kadar ek hareket kazanırım; bu ek hareket yalnızca bu tur için geçerlidir.'},
+          {id:'cunning_disengage',label:'Çekil',detail:'Bu turun geri kalanında hareketin fırsat saldırılarını tetiklemez',prompt:'KURNAZ EYLEM — ÇEKİL: Bonus eylemimle Çekil eylemini gerçekleştiriyorum. Bu turun geri kalanında hareketim fırsat saldırılarını tetiklemez.'},
+          {id:'cunning_hide',label:'Gizlen',detail:'Uygun örtü/görüş koşullarında Gizlilik kontrolü yap',prompt:'KURNAZ EYLEM — GİZLEN: Bonus eylemimle Gizlen eylemini gerçekleştiriyorum. Gizlenmeye uygun örtü ve görüş koşullarını doğrula; ardından Gizlilik kontrolümü hedeflerin pasif Algı değerleriyle karşılaştır.'}
+        ];
+        const choices=options.map(option=>`<button type="button" class="turn-action-variant" data-quick-action="${esc(option.prompt)}" data-turn-resource="bonus" data-turn-label="Kurnaz Eylem · ${esc(option.label)}" data-turn-option-id="${option.id}" data-base-action="cunning_action" ${disabled?'disabled':''}><strong>${esc(option.label)}</strong><small>${esc(option.detail)} · Bonus eylem</small></button>`).join('');
+        return `<section class="level-choice-card class-feature-action-card"><div class="level-choice-head"><strong>${esc(a.label)}</strong><span class="tag">Düzenbaz · Seviye 2</span></div><p class="sheet-note">Her tur bu üç seçenekten yalnızca birini bonus eylemle kullanabilirsin.</p><div class="turn-action-variants">${choices}</div></section>`;
+      }
+      if(a.id==='rage'){
+        const lv=Number(c.level||1);
+        const rageMax=lv>=20?null:lv>=17?6:lv>=12?5:lv>=6?4:lv>=3?3:2;
+        const rageBonus=lv>=16?4:lv>=9?3:2;
+        const resourceState=c.classResources?.['barbarian.rage'];
+        const rawUses=resourceState?.current;
+        const currentUses=rageMax===null?null:(rawUses!==null&&rawUses!==undefined&&rawUses!==''&&Number.isInteger(Number(rawUses))?Math.max(0,Number(rawUses)):null);
+        const usageLabel=rageMax===null?'Sınırsız kullanım':currentUses===null?`${rageMax} kullanım / uzun dinlenme`:`${currentUses}/${rageMax} kullanım / uzun dinlenme`;
+        const rageActive=resourceState?.active===true;
+        const equipped=inventoryStateNormalize(c.inventoryState);
+        const heavyArmorWorn=equipped.items.some(item=>item.equippedSlot==='armor'&&normalizeArmorType(inventoryDefinition(item).armorType)==='heavy');
+        const inactivityEndsRage=lv<15;
+        const prompt=rageActive
+          ?'ÖFKEYİ BİTİR: Bonus eylemimle sürmekte olan Öfkemi erken sona erdiriyorum.'
+          :`ÖFKE: Bonus eylemimle Öfke durumuna giriyorum. Kullanım hakkım bulunduğunu doğrula ve hakkımı tüket. Ağır zırh giymiyorsam 1 dakika süresince Kuvvet yetenek kontrolleri ve kurtulma zarlarında avantaj, Kuvvet kullanarak yaptığım yakın dövüş silah saldırılarında +${rageBonus} hasar, ezici/delici/kesici hasara direnç kazanırım. Ağır zırh giyiyorsam bu üç temel faydayı kazanmam. Büyü yapabiliyorsam Öfkeliyken büyü yapamam veya onlara konsantre olamam. ${inactivityEndsRage?'Bir önceki sıramdan beri düşman bir varlığa saldırmadıysam ve hiç hasar almadıysam turumun sonunda Öfke biter.':'15. seviye Kalıcı Öfke nedeniyle saldırmama/hasar almama süresi Öfkeyi bitirmez.'} Bilincimi kaybedersem Öfke sona erer.`;
+        const noUses= !rageActive && rageMax!==null && currentUses===0;
+        const rageDetail=rageActive?'Bonus eylem · Öfkeyi erken bitir':heavyArmorWorn?'Ağır zırh: temel Öfke faydaları uygulanmaz':usageLabel;
+        return `<button type="button" class="tool-chip class-feature-rage ${rageActive?'is-active':''}" data-quick-action="${esc(prompt)}" data-turn-resource="bonus" data-turn-label="${rageActive?'Öfkeyi Bitir':'Öfke'}" ${disabled||noUses?'disabled':''}><strong>${rageActive?'Öfkeyi Bitir':'Öfke'} ${rageActive?'· Etkin':''}</strong><small>${esc(rageDetail)} · Güç kontrolleri/kurtarmaları avantajlı · Güç tabanlı yakın dövüş hasarı +${rageBonus} · Ezici/delici/kesici direnci · Büyü varsa: büyü/konsantrasyon yok</small><span class="turn-action-badges">${classActionCostBadge(a.id,resource)}</span></button>`;
+      }
       if(a.id==='lay_hands'){
         const pool=Number(c.classResources?.['paladin.lay_on_hands']?.current??c.level*5)||0;
         return `<button type="button" class="tool-chip" data-class-feature="lay_on_hands" data-pool-current="${pool}" data-turn-resource="action" data-turn-label="${esc(a.label)}" ${disabled?'disabled':''}><strong>${esc(a.label)}</strong><small>${esc(a.detail)} · Havuz: ${pool}/${Number(c.level||1)*5}</small><span class="turn-action-badges">${classActionCostBadge(a.id,resource)}</span></button>`;
