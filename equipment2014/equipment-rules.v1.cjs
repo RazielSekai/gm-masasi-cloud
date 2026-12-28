@@ -175,6 +175,46 @@
     return 8;
   }
 
+  const COIN_COPPER_VALUES = Object.freeze({ cp: 1, sp: 10, ep: 50, gp: 100, pp: 1000 });
+
+  /** Calculate value in copper without mutating or exchanging the stored denominations. */
+  function coinValueInCopper(coins = {}) {
+    if (!coins || typeof coins !== 'object' || Array.isArray(coins)) throw new TypeError('Coins must be an object.');
+    let total = 0;
+    for (const [denomination, rawAmount] of Object.entries(coins)) {
+      if (!Object.prototype.hasOwnProperty.call(COIN_COPPER_VALUES, denomination)) throw new RangeError(`Unknown coin denomination: ${denomination}`);
+      const amount = Number(rawAmount);
+      if (!Number.isSafeInteger(amount) || amount < 0) throw new RangeError(`Invalid coin count for ${denomination}`);
+      total += amount * COIN_COPPER_VALUES[denomination];
+      if (!Number.isSafeInteger(total)) throw new RangeError('Coin value exceeds safe integer range.');
+    }
+    return total;
+  }
+
+  /** Parse a single Kanguen price label such as '2 gp' or '5cp'; missing prices stay null. */
+  function parseCoinPriceToCopper(value) {
+    const text = String(value ?? '').trim();
+    if (!text || text === '-' || text === '—') return null;
+    const match = text.match(/^(\d+)\s*(cp|sp|ep|gp|pp)$/i);
+    if (!match) return null;
+    const amount = Number(match[1]);
+    if (!Number.isSafeInteger(amount)) return null;
+    return amount * COIN_COPPER_VALUES[match[2].toLowerCase()];
+  }
+
+  /** Produce a display-only denomination breakdown; it does not change a character's balance. */
+  function formatCopperValue(copper) {
+    const value = Number(copper);
+    if (!Number.isSafeInteger(value) || value < 0) throw new RangeError('Copper value must be a non-negative safe integer.');
+    let remaining = value;
+    const result = {};
+    for (const denomination of ['pp', 'gp', 'ep', 'sp', 'cp']) {
+      const amount = Math.floor(remaining / COIN_COPPER_VALUES[denomination]);
+      result[denomination] = amount;
+      remaining -= amount * COIN_COPPER_VALUES[denomination];
+    }
+    return Object.freeze(result);
+  }
   /** Standard D&D 5e (2014) coin weight: 50 coins weigh 1 lb. */
   function currencyWeightLb(currency = {}) {
     const totalCoins = Object.values(currency && typeof currency === 'object' ? currency : {})
@@ -385,6 +425,10 @@
     resolveAttackRollMode,
     sizeCarryMultiplier,
     calculateCarryCapacity,
+    coinCopperValues: COIN_COPPER_VALUES,
+    coinValueInCopper,
+    parseCoinPriceToCopper,
+    formatCopperValue,
     currencyWeightLb,
     equipmentCarryWeight,
     containerWeightLimitLb,
