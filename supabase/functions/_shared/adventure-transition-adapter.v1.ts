@@ -242,7 +242,8 @@ export async function runAdventureTransitionAdapterV1(
     if (replay.status === "idempotent_replay") {
       return { status: "idempotent_replay", commit_id: commitId, result: replay.receipt, issues: [] };
     }
-    if (replay.status === "rejected" && replay.reason === "idempotency_conflict") {
+    if (replay.status === "rejected" &&
+        ["idempotency_conflict", "replay_proposal_invalid"].includes(replay.reason)) {
       return {
         status: "conflict",
         code: "ADVENTURE_COMMIT_IDEMPOTENCY_KEY_REUSE",
