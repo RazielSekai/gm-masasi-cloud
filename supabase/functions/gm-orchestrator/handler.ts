@@ -1511,7 +1511,7 @@ export function resolveDirectAddressedSceneNpcCandidates(
   const loadedNpcRecords = Array.isArray(existingNpcRecords)
     ? existingNpcRecords.filter((row: unknown) => isRecord(row) && typeof row.name === "string")
     : [];
-  const names = new Map<string, { name: string; record?: AnyRecord; evidenceCount: number }>();
+  const names = new Map<string, { name: string; record?: AnyRecord; evidenceCount: number; inSceneEvidence?: boolean }>();
   for (const npc of loadedNpcRecords as AnyRecord[]) {
     const id = String(npc.npc_id || npc.id || npc.key || "");
     if (!NPC_ID_RE.test(id)) continue;
