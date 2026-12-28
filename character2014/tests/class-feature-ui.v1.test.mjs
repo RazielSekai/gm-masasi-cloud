@@ -18,17 +18,19 @@ test('2014 Rogue Cunning Action is exposed as one class feature card', () => {
   assert.match(html, /class-feature-action-card \.turn-action-variants/);
 });
 
-test('2014 Barbarian Rage UI shows level-based uses and damage and blocks heavy armor starts', () => {
+test('2014 Barbarian Rage UI shows level-based uses, benefits and heavy-armor limitation', () => {
   assert.match(html, /if\(c\.class==='Barbarian'&&lv>=1\)add\('rage'/);
   assert.match(html, /if\(a\.id==='rage'\)/);
   assert.match(html, /lv>=20\?null:lv>=17\?6:lv>=12\?5:lv>=6\?4:lv>=3\?3:2/);
   assert.match(html, /lv>=16\?4:lv>=9\?3:2/);
   assert.match(html, /normalizeArmorType\(inventoryDefinition\(item\)\.armorType\)==='heavy'/);
+  assert.match(html, /Ağır zırh: temel Öfke faydaları uygulanmaz/);
+  assert.doesNotMatch(html, /disabled\|\|cannotStart/);
   assert.match(html, /Öfkeyi Bitir/);
   assert.match(html, /Güç tabanlı yakın dövüş hasarı/);
   assert.match(html, /Güç kontrolleri\/kurtarmaları avantajlı/);
   assert.match(html, /Ezici\/delici\/kesici direnci/);
-  assert.match(html, /büyü yapamam ve büyüye konsantre olamam/);
+  assert.match(html, /Büyü yapabiliyorsam Öfkeliyken büyü yapamam veya onlara konsantre olamam/);
   assert.match(html, /15\. seviye Kalıcı Öfke/);
 });
 
