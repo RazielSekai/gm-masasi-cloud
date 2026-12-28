@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHandler, validateDndActionResolutionContract, canonicalizeActionResolutionMarkers, normalizeNullableNoRollFields, buildSceneFailureProgressionDirective } from "./handler.ts";
+import { createHandler, validateDndActionResolutionContract, canonicalizeActionResolutionMarkers, normalizeNullableNoRollFields, buildSceneFailureProgressionDirective, isMetaClarificationQuestion, validateSuccessfulDiscoveryOutcome, buildQuestionLoopDirective, validateNarrativeQuestionLoop, narrativeMaxOutputCharacters, narrativeNeedsCompaction } from "./handler.ts";
 import { normalizePendingRollSubmission, normalizeJournalUpdates, normalizeMemoryPatch, V4_SUBMIT_TOOL } from "./v4-adapter.mjs";
 import { signRuntimeAttestation } from "../_shared/gm-v5-attestation.ts";
 import {
@@ -181,7 +181,7 @@ function abilityCheckResolution({ actionSummary, ability, skill, dc, marker, che
     ...(skill ? { skill } : {}),
     dc,
     marker,
-    rationale: "Eylemin sonucu belirsiz ve başarısızlığın anlamlı bir sonucu var; seçilen beceri eylemin niteliğine uygun.",
+    rationale: "Bu eylem başarısız olursa zaman kaybedilir ve mevcut fırsat kaçabilir; seçilen beceri eylemin niteliğine uygun.",
   }];
 }
 
@@ -1696,6 +1696,7 @@ test("substantive player actions cannot be committed as a short recap; narrator 
   const firstRequest = JSON.parse(interactions[0].init.body);
   const submitTool = firstRequest.tools.find(tool => tool.name === "submit_gm_update_v4");
   assert.equal(submitTool.parameters.properties.narrative.minLength, 180);
+  assert.equal(submitTool.parameters.properties.narrative.maxLength, 1_400);
   assert.match(firstRequest.system_instruction, /KISA VE OYNANABİLİR TUR/);
   assert.match(firstRequest.system_instruction, /DOĞRUDAN HAMLEYE YANIT/);
   const repairRequest = JSON.parse(interactions[1].init.body);
@@ -1845,7 +1846,8 @@ test("a doubtful NPC's social bargain cannot be persisted without a verified Per
   };
   const userMessage = "Raziel hancı Barnabas'a ödeme sözüyle güvenini kazanmaya çalışır; Barnabas kuşkuyla direniyor ve başarısızlıkta rapieri vermeyi reddediyor.";
   const socialHook = "Barnabas elini hâlâ rapierin üzerinde tutuyor; Raziel ona nasıl güvence verecek veya başka bir şart mı önerecek?";
-  const scene = Array(8).fill("Barnabas tezgâhın ardında sessizce bekler. Sözleri tartar gibi gözlerini Raziel'den ayırmaz; silah hâlâ kendi tarafındadır ve son kararını vermemiştir.").join(" ") + " " + socialHook;
+  const scene = Array(4).fill("Barnabas tezgâhın ardında sessizce bekler. Sözleri tartar gibi gözlerini Raziel'den ayırmaz; silah hâlâ kendi tarafındadır ve son kararını vermemiştir.").join(" ") + " " + socialHook;
+  assert.ok(Array.from(scene).length < 900, "the social scene fixture must honor the single-character-turn output cap");
   const rollMarker = "[[ZAR_ISTEGI:" + userId + ":cha:13:kontrol:persuasion]]";
   const noRollArgs = withSceneBridge({
     narrative: scene,
@@ -1868,6 +1870,7 @@ test("a doubtful NPC's social bargain cannot be persisted without a verified Per
     }),
     inventory_ops: [prematureWeaponAdd],
   }, socialHook);
+  withRollArgs.action_resolution[0].rationale = "Engel: Barnabas'ın belirgin kuşkusu; başarısızlık bedeli: rapieri vermeyi reddeder ve Raziel'e güveni azalır.";
   const checkOnlyArgs = { ...withRollArgs, inventory_ops: [] };
   const { handler, calls } = setup({
     env: { GM_V4_WRITE_ENABLED: "true", SUPABASE_SERVICE_ROLE_KEY: "TEST_SERVICE_ROLE" },
@@ -1988,6 +1991,75 @@ test("Gemini ability labels are canonicalized and missing abilities are inferred
     roster,
     "Ya yardım et ya da ikimizin de sonu gelecek diye haykırırım.",
   ).code, "dnd_action_resolution_skill_ability_mismatch");
+});
+
+test("meta clarification questions cannot create a D&D roll, while an in-world question remains a dialogue question", () => {
+  for (const message of ["nasıl yorumluyorum?", "nasıl birleştiriyorum?", "ne demek?", "nasıl yapacağım?", "hangi seçeneklerim var?"]) {
+    assert.equal(isMetaClarificationQuestion(message), true, message);
+  }
+  assert.equal(isMetaClarificationQuestion("beni neden kurtardın?"), false);
+  assert.equal(isMetaClarificationQuestion("Dahaka'ya gözdağı veriyorum."), false);
+
+  const roster = { players: [{ id: userId, display_name: "Test Oyuncusu" }] };
+  const marker = "[[ZAR_ISTEGI:" + userId + ":int:10:kontrol:arcana]]";
+  const issue = validateDndActionResolutionContract(
+    abilityCheckResolution({ actionSummary: "Raziel anı kırıntılarını anlamlandırmaya çalışır.", ability: "int", skill: "arcana", dc: 10, marker }),
+    "Raziel zihnini anı kırıntılarına odaklar.\n" + marker,
+    roster,
+    "nasıl birleştiriyorum?",
+  );
+  assert.equal(issue?.code, "dnd_action_resolution_meta_question_no_roll");
+  assert.equal(validateDndActionResolutionContract(
+    noRollResolution("Raziel Dahaka'ya neden kurtardığını sorar."),
+    "Dahaka'nın yansıması doğrudan cevap verir.",
+    roster,
+    "beni neden kurtardın?",
+  ), null);
+});
+
+test("successful knowledge checks require a concrete, player-visible and persistent clue", () => {
+  const receipt = {
+    request_kind: "check",
+    gm_prompt: "Dahaka'nın yansımasından gelen anı kırıntılarını Arcana ile çözümle.",
+    result: { success: true, ability: "int", skill: "arcana", total: 14, dc: 10 },
+  };
+  const generic = {
+    narrative: "Anı kırıntıları birleşir ve her şey bir anlam kazanır.",
+    memory_patch: { set: {}, upsert: { clues: [{ id: "clue-dahaka-yansimasi", summary: "Anı kırıntıları birleşti ve bir anlam kazandı." }] }, remove: {} },
+    scene_bridge: { resolved_beat: "Kontrol başarılı; anı kırıntıları birleşti ve bir anlam kazandı.", player_hook: "Yansıma bekler." },
+  };
+  assert.equal(validateSuccessfulDiscoveryOutcome(generic, [receipt], "nasıl birleştiriyorum?")?.code,
+    "dnd_successful_discovery_clue_required");
+
+  const specific = {
+    narrative: "Parçalar birleşince, yansımanın Dahaka'ya ait zihinsel bir iz olduğu ve kurtarılma anına ait görüntü taşıdığı belirginleşir.",
+    memory_patch: { set: {}, upsert: { clues: [{
+      id: "clue-dahaka-yansimasi",
+      title: "Dahaka'nın zihinsel izi",
+      summary: "Yansıma Dahaka'ya ait zihinsel bir izdir ve kurtarılma anına ait görüntü taşır.",
+      details: "Bu görüntü müdahalenin zamanını doğrular; Dahaka'nın Raziel'i neden kurtardığını tek başına açıklamaz.",
+    }] }, remove: {} },
+    scene_bridge: {
+      resolved_beat: "Başarılı çözümleme yansımanın Dahaka'ya ait zihinsel bir iz olduğunu ve görüntünün kurtarılma anını taşıdığını doğrular.",
+      player_hook: "Yansıma bekler.",
+    },
+  };
+  assert.equal(validateSuccessfulDiscoveryOutcome(specific, [receipt], "nasıl birleştiriyorum?"), null);
+});
+
+test("question-loop guard removes repeated closing questions after three consecutive question turns", () => {
+  assert.match(buildQuestionLoopDirective(11), /SORU DÖNGÜSÜ KIRMA KİPİ ETKİN/);
+  assert.equal(validateNarrativeQuestionLoop({ player_hook: "Nasıl yorumluyorsun?" }, 11)?.code,
+    "narrative_question_loop_active");
+  assert.equal(validateNarrativeQuestionLoop({ player_hook: "Dahaka'nın yansıması cevap bekliyor." }, 11), null);
+  assert.equal(validateNarrativeQuestionLoop({ player_hook: "Nasıl yorumluyorsun?" }, 2), null);
+});
+
+test("narrative output has a hard server-side character limit", () => {
+  assert.equal(narrativeMaxOutputCharacters("Raziel sorar."), 900);
+  assert.equal(narrativeMaxOutputCharacters("Raziel ve Nero birlikte hareket eder."), 1_400);
+  assert.equal(narrativeNeedsCompaction("Raziel sorar.", "x".repeat(901)), true);
+  assert.equal(narrativeNeedsCompaction("Raziel sorar.", "x".repeat(900)), false);
 });
 
 test("uncertain search and NPC influence attempts cannot be persisted as no-roll actions", () => {
@@ -2220,11 +2292,15 @@ test("uncertain search and NPC influence attempts cannot be persisted as no-roll
     action_summary: "Nero basit bir işaretin anlamını araştırır.",
     dc: 10,
     marker: dc10Marker,
-    rationale: "İpucu belirsiz ancak belirgin bir engel veya ağır bir başarısızlık bedeli yok.",
+    rationale: "İpucu belirsiz; başarısızlıkta vakit kaybedilir ve yağmur işareti silebilir.",
   }];
   assert.equal(validateDndActionResolutionContract(
     reasonableDc10, "Nero işareti araştırır.\n" + dc10Marker, roster,
-  ), null, "DC 10 must not require the special DC 15 evidence gate");
+  ), null, "DC 10 still needs a meaningful failure cost, but not the full DC 15 obstacle evidence");
+  const costlessDc10 = [{ ...reasonableDc10[0], rationale: "İpucu belirsiz; belirgin bir başarısızlık bedeli yok." }];
+  assert.equal(validateDndActionResolutionContract(
+    costlessDc10, "Nero işareti araştırır.\n" + dc10Marker, roster,
+  )?.code, "dnd_action_resolution_failure_cost_required");
 
   const routineLook = validateDndActionResolutionContract(
     noRollResolution("Nero masadaki açık haritaya bakar."),
@@ -2249,7 +2325,7 @@ test("server derives a canonical Investigation roll marker from action_resolutio
     player_id: userId, action_summary: "Nero kumaşın dikiş işaretini inceler",
     result_kind: "ability_check", check_mode: "individual",
     ability: "int", skill: "investigation", dc: 13, marker: "",
-    rationale: "Gizli işaretin anlamı belirsiz ve yanlış yorumlamanın sonucu var.",
+    rationale: "Gizli işaretin anlamı belirsiz; başarısızlıkta vakit kaybedilir ve yağmur işareti silebilir.",
   }];
   const normalized = canonicalizeActionResolutionMarkers("Nero kumaşı dikkatle inceler.", resolution);
   const marker = "[[ZAR_ISTEGI:" + userId + ":int:13:kontrol:investigation]]";
@@ -2273,7 +2349,7 @@ test("server replaces a mismatched roll marker and synchronizes the scene bridge
     skill: "investigation",
     dc: 13,
     marker: wrongMarker,
-    rationale: "İşaretin anlamı belirsiz ve başarısızlığın anlamlı sonucu var.",
+    rationale: "İşaretin anlamı belirsiz; başarısızlıkta kumaşın izi kaybolabilir ve Nero takip fırsatını kaçırabilir.",
   }];
   const bridge = {
     current_stage: "Kumaş işaretini araştırma",
@@ -2383,7 +2459,7 @@ test("all 18 D&D 5e 2014 skills map to a supported ability-check marker", () => 
       result_kind: "ability_check",
       check_mode: "individual",
       ability, skill, dc: 14, marker,
-      rationale: "Eylemin niteliği bu beceri ve yeteneği gerektiriyor.",
+      rationale: "Başarısız olursa vakit kaybedilir ve fırsat kaçabilir; eylemin niteliği bu beceri ve yeteneği gerektiriyor.",
     }];
     const result = validateDndActionResolutionContract(resolution, "Kontrol DC 14.\n" + marker, roster);
     assert.equal(result, null, skill + " should be accepted with " + ability);
@@ -2397,7 +2473,7 @@ test("six ability checks and six saving throws use the correct distinct marker f
     const check = [{
       player_id: userId, action_summary: "Becerisiz " + ability + " kontrolü",
       result_kind: "ability_check", check_mode: "individual", ability, dc: 12,
-      marker: checkMarker, rationale: "Özel beceri değil, doğrudan yetenek sınanıyor.",
+      marker: checkMarker, rationale: "Başarısız olursa zaman kaybedilir ve fırsat kaçabilir; doğrudan yetenek sınanıyor.",
     }];
     assert.equal(validateDndActionResolutionContract(check, checkMarker, roster), null, ability + " ability check");
 
@@ -2449,13 +2525,13 @@ test("weapon attacks, initiative, no-roll actions and group checks are separatel
       player_id: userId, action_summary: "Ormanda birlikte iz sürer",
       result_kind: "ability_check", check_mode: "group", check_group_id: "party-trail-01",
       ability: "wis", skill: "survival", dc: 13, marker: groupMarker1,
-      rationale: "Grup halinde aynı patikayı izliyor.",
+      rationale: "Grup kontrolü başarısız olursa izler kaybolabilir ve takip fırsatı kaçabilir.",
     },
     {
       player_id: secondPlayer, action_summary: "Ormanda birlikte iz sürer",
       result_kind: "ability_check", check_mode: "group", check_group_id: "party-trail-01",
       ability: "wis", skill: "survival", dc: 13, marker: groupMarker2,
-      rationale: "Grup halinde aynı patikayı izliyor.",
+      rationale: "Grup kontrolü başarısız olursa izler kaybolabilir ve takip fırsatı kaçabilir.",
     },
   ];
   assert.equal(validateDndActionResolutionContract(group, groupMarker1 + "\n" + groupMarker2, roster), null);
@@ -2467,10 +2543,11 @@ test("skill ability mismatches require a situational DM justification and marker
   const invalid = [{
     player_id: userId, action_summary: "Tarihî bilgiyi hatırlamaya çalışır",
     result_kind: "ability_check", check_mode: "individual", ability: "dex", skill: "history",
-    dc: 13, marker, rationale: "Tarih bilgisi sınanıyor.",
+    dc: 13, marker, rationale: "Tarih bilgisi sınanıyor; başarısızlıkta önemli bir fırsat kaçabilir.",
   }];
   assert.equal(validateDndActionResolutionContract(invalid, marker, roster).code, "dnd_action_resolution_skill_ability_mismatch");
   invalid[0].skill_ability_override_reason = "Bu özel durumda fiziksel hareketle tarihî bir işareti tanıması isteniyor.";
+  invalid[0].rationale = "Başarısızlıkta işaret yanlış yorumlanır ve fırsat kaybı olur.";
   assert.equal(validateDndActionResolutionContract(invalid, marker, roster), null);
 });
 
@@ -3003,8 +3080,9 @@ test("canonicalizer repairs an omitted rationale for a real ability check before
       normalized.narrative,
       { players: [{ id: userId }] },
       userMessage,
-    ),
-    null,
+    )?.code,
+    "dnd_action_resolution_failure_cost_required",
+    "the fallback rationale must not invent a consequential failure cost that the action never supplied",
   );
 });
 
