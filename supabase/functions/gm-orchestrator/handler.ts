@@ -906,7 +906,7 @@ export function validateNarrativeQuestionLoop(
   if (body && hasPlayerDirectedQuestion(body)) {
     return {
       code: streak >= 3 ? "narrative_question_loop_active" : "narrative_player_question_in_body",
-      guidance: "Anlatı gövdesinde oyuncuya yöneltilen soru bulunamaz. NPC'nin gerçek diyaloğunu tırnak içinde koru; oyuncuya yönelik tek devam çağrısı scene_bridge.player_hook alanında olsun. Genel 'nasıl yorumluyorsun/ne yaparsın?' sorusu yerine mevcut sahnede görülen somut sonucu ve uygulanabilir sonraki seçenekleri bildir.",
+      guidance: "Anlatı gövdesinde oyuncuya yöneltilen soru bulunamaz. NPC'nin gerçek diyaloğunu tırnak içinde koru; oyuncuya yönelik tek devam çağrısı scene_bridge.player_hook alanında olsun. Genel 'nasıl yorumluyorsun/ne yaparsın?' sorusu yerine mevcut sahnenin somut sonucunu ve doğal sonraki adımı bildir; seçenek listesi üretme.",
     };
   }
   if (streak >= 3 && hook.endsWith("?")) {
