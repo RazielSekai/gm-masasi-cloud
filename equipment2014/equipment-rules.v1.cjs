@@ -133,6 +133,12 @@
     return 8;
   }
 
+  /** Standard D&D 5e (2014) coin weight: 50 coins weigh 1 lb. */
+  function currencyWeightLb(currency = {}) {
+    const totalCoins = Object.values(currency && typeof currency === 'object' ? currency : {})
+      .reduce((sum, value) => sum + Math.max(0, finiteNumber(value, 0)), 0);
+    return totalCoins / 50;
+  }
   /**
    * D&D 5e (2014) standard carrying limits.
    * Optional variant encumbrance is reported separately and never enabled implicitly.
@@ -198,6 +204,7 @@
     armorDisadvantageForRoll,
     normalizeSizeCategory,
     sizeCarryMultiplier,
-    calculateCarryCapacity
+    calculateCarryCapacity,
+    currencyWeightLb
   });
 });
