@@ -3093,11 +3093,12 @@ export function createHandler(deps: Dependencies) {
                     reportedTotalTokens += profileUsage.total_tokens;
                   }
 
-                  const generated = safeJson(extractInteractionText(profileInteraction));
-                  const privateAgenda = !hasExistingAgenda && typeof generated?.private_agenda === "string"
+                  const generatedValue = safeJson(extractInteractionText(profileInteraction));
+                  const generated: AnyRecord = isRecord(generatedValue) ? generatedValue : {};
+                  const privateAgenda = !hasExistingAgenda && typeof generated.private_agenda === "string"
                     ? generated.private_agenda.trim().slice(0, 1_200) : "";
                   const profile = needsProfile
-                    ? normalizeNpcPersonalityProfile(generated?.profile, expectedNpcId)
+                    ? normalizeNpcPersonalityProfile(generated.profile, expectedNpcId)
                     : existingProfile;
 
                   if (needsProfile && (
