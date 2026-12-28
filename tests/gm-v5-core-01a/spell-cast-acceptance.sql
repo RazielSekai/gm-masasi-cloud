@@ -33,6 +33,8 @@ DECLARE
 BEGIN
   IF to_regclass('gm_combat.spell_catalog_v1') IS NULL
      OR to_regprocedure('public.gm_v5_cast_spell_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,jsonb,jsonb)') IS NULL
+     OR to_regprocedure('public.gm_v5_cast_spell_owner_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,jsonb,jsonb,uuid)') IS NULL
+     OR to_regprocedure('public.s02_roll_gm_spell_attack_v1(text,text,integer)') IS NULL
      OR to_regprocedure('gm_combat.spell_slot_total_v1(text,text,integer,integer,jsonb)') IS NULL THEN
     RAISE EXCEPTION 'V5_SPELL_CAST_RPC_SURFACE_MISSING';
   END IF;
@@ -181,6 +183,32 @@ BEGIN
   END IF;
   v_spell_receipt_id:=(v_s02_result->>'receipt_id')::uuid;
 
+  -- The old GM-attested route must not bypass S-02 for an immediate spell attack.
+  v_result:=public.gm_v5_cast_spell_owner_v1(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter.revision,v_binding.revision,v_turn.revision,
+    v_gm,v_pc,
+    '62000000-0000-4000-8000-000000000109',
+    '63000000-0000-4000-8000-000000000109',
+    '64000000-0000-4000-8000-000000000109',
+    'spell-cast:raw-attack-without-receipt',
+    'sha256:'||repeat('9',64),
+    'inflict_wounds',1,true,
+    jsonb_build_array(jsonb_build_object(
+      'effect_id','inflict_wounds_attack','attack_instance_id','inflict_wounds_attack:attack:1',
+      'target_actor_id','npc:bandit','natural',20,'total',999
+    )),
+    jsonb_build_array(jsonb_build_object(
+      'effect_id','inflict_wounds_damage','target_actor_id','npc:bandit',
+      'amount',999,'damage_type','necrotic','attack_instance_id','inflict_wounds_attack:attack:1'
+    )),
+    NULL
+  );
+  IF v_result->>'status'<>'rejected'
+     OR v_result->>'error_code'<>'S02_SPELL_ATTACK_RECEIPT_REQUIRED' THEN
+    RAISE EXCEPTION 'V5_RAW_SPELL_ATTACK_TOTALS_BYPASSED_S02: %',v_result;
+  END IF;
+
   -- Same message/marker returns the same receipt; it does not roll again.
   v_duplicate:=public.s02_roll_gm_spell_attack_v1(v_room_code,v_room_invite,0);
   IF v_duplicate->>'receipt_id' IS DISTINCT FROM v_s02_result->>'receipt_id'
@@ -257,15 +285,32 @@ BEGIN
     'spell-cast:inflict-wounds:acceptance-01',
     'sha256:'||repeat('a',64),
     'inflict_wounds',1,true,'[]'::jsonb,'[]'::jsonb,v_spell_receipt_id
-  );  IF v_duplicate->>'status'<>'duplicate'
+  );
+  IF v_duplicate->>'status'<>'duplicate'
      OR v_duplicate->>'result_id' IS DISTINCT FROM v_result->>'result_id' THEN
     RAISE EXCEPTION 'V5_SPELL_CAST_IDEMPOTENT_REPLAY_INVALID: %',v_duplicate;
+  END IF;
+  v_duplicate:=public.gm_v5_cast_spell_owner_v1(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter.revision,v_binding.revision,v_turn.revision,
+    v_gm,v_pc,
+    '62000000-0000-4000-8000-000000000110',
+    '63000000-0000-4000-8000-000000000110',
+    '65000000-0000-4000-8000-000000000110',
+    'spell-cast:reuse-spell-receipt',
+    'sha256:'||repeat('b',64),
+    'inflict_wounds',1,true,'[]'::jsonb,'[]'::jsonb,v_spell_receipt_id
+  );
+  IF v_duplicate->>'status'<>'conflict'
+     OR v_duplicate->>'error_code'<>'S02_SPELL_ATTACK_RECEIPT_ALREADY_CONSUMED' THEN
+    RAISE EXCEPTION 'V5_SPELL_RECEIPT_REUSED_BY_DIFFERENT_OPERATION: %',v_duplicate;
   END IF;
   SELECT character->'spellcasting' INTO v_spellcasting
     FROM public.dnd_players WHERE id=v_pc AND room_id=v_room;
   SELECT * INTO v_state FROM gm_combat.combatant_states
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id='npc:bandit';
-  IF (v_spellcasting->'usedSlots'->>'1')::integer<>1 OR v_state.hit_points<>v_before_hp-8 THEN
+  IF (v_spellcasting->'usedSlots'->>'1')::integer<>1
+     OR v_state.hit_points<>v_before_hp-(v_s02_result->'result'->>'damage_total')::integer THEN
     RAISE EXCEPTION 'V5_SPELL_CAST_IDEMPOTENT_REPLAY_DOUBLE_APPLIED';
   END IF;
 
