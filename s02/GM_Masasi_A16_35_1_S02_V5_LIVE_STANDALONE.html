@@ -6009,13 +6009,13 @@ if(typeof module==='object'&&module.exports)module.exports=api;else g.GMSceneEng
     const rarity=String(x.rarity||'Hiç');const name=inventoryName(String(x.name||'Eşya'));
     const id='phb:'+inventorySlug(String(x.name||name));
     const properties=(x.property||[]).map(v=>String(v));const armorType=type==='LA'?'Hafif':type==='MA'?'Orta':type==='HA'?'Ağır':'';
-    const definition={id,name,category,weaponCategory:x.weaponCategory||armorType,weaponKindCode:type,weaponSourceName:String(x.name||''),damage:x.dmg1||'',versatileDamage:x.dmg2||'',damageType:INVENTORY_DAMAGE_LABELS[x.dmgType]||x.dmgType||'',damageTypeCode:String(x.dmgType||''),properties,propertyLabels:properties.map(v=>INVENTORY_PROPERTY_LABELS[v]||v),range:x.range||'',ac:Number.isFinite(Number(x.ac))?Number(x.ac):null,armorType,weight:Number.parseFloat(x.weight)||0,value:x.value||'',rarity,source:x.source||'PHB',page:x.page||null,slot:inventorySlotFor({category,name,weaponKindCode:type,properties}),strengthRequirement:({'Örme Zırh':13,'Lamelli Zırh':15,'Plaka Zırh':15}[name]||0),effects:{},attunementRequired:false};definition.effectSchemaVersion=INVENTORY_EFFECT_SCHEMA_VERSION;definition.mechanics=inventoryMechanicsFromLegacyEffects(definition.effects);definition.automationLevel='automatic';return definition;
+    const definition={id,name,category,weaponCategory:x.weaponCategory||armorType,weaponKindCode:type,weaponSourceName:String(x.name||''),damage:x.dmg1||'',versatileDamage:x.dmg2||'',damageType:INVENTORY_DAMAGE_LABELS[x.dmgType]||x.dmgType||'',damageTypeCode:String(x.dmgType||''),properties,propertyLabels:properties.map(v=>INVENTORY_PROPERTY_LABELS[v]||v),range:x.range||'',ac:Number.isFinite(Number(x.ac))?Number(x.ac):null,armorType,weight:Number.parseFloat(x.weight)||0,value:x.value||'',rarity,source:x.source||'PHB',page:x.page||null,slot:inventorySlotFor({category,name,weaponKindCode:type,properties}),strengthRequirement:Number(x.strength)||({'Örme Zırh':13,'Lamelli Zırh':15,'Plaka Zırh':15}[name]||0),stealthDisadvantage:x.stealth===true,effects:{},attunementRequired:false};definition.effectSchemaVersion=INVENTORY_EFFECT_SCHEMA_VERSION;definition.mechanics=inventoryMechanicsFromLegacyEffects(definition.effects);definition.automationLevel='automatic';return definition;
   }
   function mapMagicInventoryItem(x){
     const code=String(x.type||'');const category=x.weapon||x.dmg1||['M','R'].includes(code)?'weapon':x.armor||['LA','MA','HA'].includes(code)?'armor':code==='S'?'shield':code==='P'?'potion':code==='RG'?'ring':code==='WD'?'wand':code==='RD'?'rod':code==='SC'?'scroll':x.wondrous?'wondrous':'gear';
     const name=String(x.name||'Bilinmeyen Eşya');const id='dmg:'+inventorySlug(name);
     const props=Array.isArray(x.property)?x.property.map(String):[];const effects=inventoryEffectsFromSource(x);const itemText=inventorySourceFullText(x.entries);const chargeMatch=itemText.match(/(\d+)\s+yük(?:ü|leri)?\s+vardır/i)||itemText.match(/has \(?([0-9]+) charges?/i);const maxCharges=x.charges!==undefined&&x.charges!==null&&Number.isFinite(Number(x.charges))?Number(x.charges):(chargeMatch?Number(chargeMatch[1]):null);const rechargeSpec=inventoryParseChargeRecharge(itemText,maxCharges);effects.actions=inventoryBuildSpecialChargeActions(name,itemText,effects.actions||[]);for(const action of (Array.isArray(effects.actions)?effects.actions:[])){const actionText=String(action.description||'');const costMatches=[...actionText.matchAll(/\((\d+)\s*yük\)|(?:harcar|spends?)\s+(\d+)\s+(?:yük|charges?)|(\d+)\s+yük(?:ü)?\s+harca/gi)];if(costMatches.length===1&&action.chargeCost===undefined)action.chargeCost=Number(costMatches[0][1]||costMatches[0][2]||costMatches[0][3]);}
-    const definition={id,name,category,weaponCategory:x.weaponCategory||(['M','R'].includes(code)?'Askeri':''),weaponKindCode:code,weaponSourceName:String(x.name||''),damage:x.dmg1||'',versatileDamage:x.dmg2||'',damageType:INVENTORY_DAMAGE_LABELS[x.dmgType]||x.dmgType||'',damageTypeCode:String(x.dmgType||''),properties:props,propertyLabels:props.map(v=>INVENTORY_PROPERTY_LABELS[v]||v),range:x.range||'',ac:Number.isFinite(Number(x.ac))?Number(x.ac):null,armorType:['LA','MA','HA'].includes(code)?({'LA':'Hafif','MA':'Orta','HA':'Ağır'})[code]:'',weight:Number.parseFloat(x.weight)||0,value:x.value||'',rarity:x.rarity||'Bilinmiyor',source:x.source||'DMG',page:x.page||null,slot:inventorySlotFor({category,name,weaponKindCode:code,properties:props,entries:x.entries}),attunementRequired:inventoryAttunementRequired(x),effects,magic:true,requires:x.reqAttune||'',charges:maxCharges,chargesReset:rechargeSpec.reset,chargeRecharge:rechargeSpec.formula,rulesSummary:inventorySourceSummary(x.entries),rulesFull:compactText(itemText,2600)};definition.effectSchemaVersion=INVENTORY_EFFECT_SCHEMA_VERSION;definition.mechanics=inventoryMechanicsFromLegacyEffects(effects);const assessment=inventoryAutomationAssessment(definition);definition.automationLevel=assessment.level;definition.automationReason=assessment.reason;return definition;
+    const definition={id,name,category,weaponCategory:x.weaponCategory||(['M','R'].includes(code)?'Askeri':''),weaponKindCode:code,weaponSourceName:String(x.name||''),damage:x.dmg1||'',versatileDamage:x.dmg2||'',damageType:INVENTORY_DAMAGE_LABELS[x.dmgType]||x.dmgType||'',damageTypeCode:String(x.dmgType||''),properties:props,propertyLabels:props.map(v=>INVENTORY_PROPERTY_LABELS[v]||v),range:x.range||'',ac:Number.isFinite(Number(x.ac))?Number(x.ac):null,armorType:['LA','MA','HA'].includes(code)?({'LA':'Hafif','MA':'Orta','HA':'Ağır'})[code]:'',strengthRequirement:Number(x.strength)||0,stealthDisadvantage:x.stealth===true,weight:Number.parseFloat(x.weight)||0,value:x.value||'',rarity:x.rarity||'Bilinmiyor',source:x.source||'DMG',page:x.page||null,slot:inventorySlotFor({category,name,weaponKindCode:code,properties:props,entries:x.entries}),attunementRequired:inventoryAttunementRequired(x),effects,magic:true,requires:x.reqAttune||'',charges:maxCharges,chargesReset:rechargeSpec.reset,chargeRecharge:rechargeSpec.formula,rulesSummary:inventorySourceSummary(x.entries),rulesFull:compactText(itemText,2600)};definition.effectSchemaVersion=INVENTORY_EFFECT_SCHEMA_VERSION;definition.mechanics=inventoryMechanicsFromLegacyEffects(effects);const assessment=inventoryAutomationAssessment(definition);definition.automationLevel=assessment.level;definition.automationReason=assessment.reason;return definition;
   }
   function inventoryMapMagicVariant(v){
     const name=String(v?.name||'Varyant');const n=normalizeFeatSearch(name);const req=v?.requires||{};const rules=inventorySourceFullText(v?.entries||'');const mods=(v?.inherits?.modifier||[]).map(m=>String(m?.__text||'')).join(' ');const all=`${rules} ${mods}`;const plus=Number((name.match(/\+(\d+)/)||[])[1]||0);const effects={};const actions=[];const specialRules=[];
@@ -6377,7 +6377,7 @@ if(typeof module==='object'&&module.exports)module.exports=api;else g.GMSceneEng
     const bagItems=items.filter(x=>!x.equippedSlot);const bag=bagItems.map(x=>`${x.name} ×${x.quantity} [item_id:${x.catalogId}]${x.notes?` not:${compactText(x.notes,70)}`:''}`).slice(0,18);if(bag.length)lines.push(`Çanta: ${bag.join(', ')}`);
     for(const x of bagItems.filter(y=>inventoryDefinition(y).magic&&inventoryDefinition(y).rulesSummary).slice(0,4)){const d=inventoryDefinition(x);lines.push(`ÇANTADAKİ BÜYÜLÜ EŞYA KURALI ${x.name}: ${compactText(d.rulesSummary,220)}`);}
     const coins=['pp','gp','ep','sp','cp'].filter(k=>state.currency[k]).map(k=>`${state.currency[k]} ${k}`).join(' ');if(coins)lines.push(`Para: ${coins}`);
-    const wornArmor=equipped.find(x=>x.equippedSlot==='armor');const wornArmorDef=wornArmor?inventoryDefinition(wornArmor):null;const wornShield=equipped.find(x=>x.equippedSlot==='shield');if(wornArmor&&wornArmorDef?.armorType&&!inventoryArmorProficient(c,wornArmorDef.armorType))lines.push('ZIRH YETERLİLİĞİ YOK: Güç/Çeviklik temelli yetenek kontrolleri, kurtarma atışları ve saldırı zarları dezavantajlı; büyü kullanılamaz.');if(wornShield&&!inventoryShieldProficient(c))lines.push('KALKAN YETERLİLİĞİ YOK: Güç/Çeviklik temelli yetenek kontrolleri, kurtarma atışları ve saldırı zarları dezavantajlı; büyü kullanılamaz.');const itemBonuses=inventoryActiveBonuses(state);if(itemBonuses.ac||itemBonuses.save||itemBonuses.attack||itemBonuses.damage)lines.push(`ETKİN EŞYA BONUSLARI ZS +${itemBonuses.ac}, kurtarma +${itemBonuses.save}, saldırı +${itemBonuses.attack}, hasar +${itemBonuses.damage}`);if(itemBonuses.resistances.length)lines.push(`EŞYA DİRENÇLERİ ${[...new Set(itemBonuses.resistances)].join(', ')}`);if(itemBonuses.immunities.length)lines.push(`EŞYA BAĞIŞIKLIKLARI ${[...new Set(itemBonuses.immunities)].join(', ')}`);if(itemBonuses.vulnerabilities.length)lines.push(`EŞYA ZAAFİYETLERİ ${[...new Set(itemBonuses.vulnerabilities)].join(', ')}`);if(itemBonuses.allDamageResistance)lines.push('ETKİN EŞYA ETKİSİ: Tüm hasar türlerine direnç; süreyi kampanya saati otomatik bitirir, hasar azaltımını uygulama yapar.');if(itemBonuses.bonusSaveD4)lines.push('ETKİN EŞYA ETKİSİ: Kurtarma atışlarına +1d4 (uygulama zar düğmesinde otomatik ekler).');if(itemBonuses.bonusAttackD4)lines.push('ETKİN EŞYA ETKİSİ: Silah saldırı zarlarına +1d4; uygulamadaki silah saldırısı hesaplayıcısı otomatik ekler.');if(itemBonuses.advantageSkills.length)lines.push(`BECERİ AVANTAJI: ${[...new Set(itemBonuses.advantageSkills)].join(', ')}`);if(itemBonuses.advantageSaves.length)lines.push(`KURTARMA AVANTAJI: ${[...new Set(itemBonuses.advantageSaves)].join(', ')}`);if(itemBonuses.speedMultiplier>1)lines.push(`HIZ ÇARPANI: ×${itemBonuses.speedMultiplier}`);if(itemBonuses.swimSpeed)lines.push(`YÜZME HIZI: ${itemBonuses.swimSpeed==='walk'?'yürüme hızına eşit':itemBonuses.swimSpeed+' fit'}`);if(itemBonuses.ignoreDifficultTerrain)lines.push('ZOR ARAZİ: Hareket maliyeti artmaz.');if(itemBonuses.autoEscapeGrapple)lines.push('BOĞUŞMA: Boğuşmadan otomatik kurtulma eylemi kullanılabilir.');if(itemBonuses.waterBreathing)lines.push('SU ALTINDA SOLUNUM: Etki süresince su altında nefes alabilir.');if(itemBonuses.autoEscapeGrapple)lines.push('BOĞUŞMADAN KURTULMA: Boğuşma etkisini hareket harcamadan sona erdirebilirsin.');if(itemBonuses.gaseousForm)lines.push('GAZ FORMU: Saldırı kapalı; gaz formu hareket/hasar/nesne kuralları GM sahnesi için etkin.');if(itemBonuses.sizeChange)lines.push(`BOYUT DEĞİŞİMİ: ${itemBonuses.sizeChange==='small'?'bir kategori küçük':'bir kategori büyük'}.`);if(itemBonuses.acRanged)lines.push(`MENZİLLİ SALDIRILARA KARŞI EK ZS +${itemBonuses.acRanged}`);if(itemBonuses.activeEffects.length)lines.push(`KULLANILAN TÜKETİLEBİLİR EŞYA ETKİLERİ ${itemBonuses.activeEffects.map(e=>`${e.name} (${e.duration}): ${compactText(e.description,450)}`).join(' | ')}`);if(itemBonuses.actions.length)lines.push(`KULLANILABİLİR EŞYA EYLEMLERİ ${itemBonuses.actions.map(a=>{const actionLabel=a.actionType==='bonus'?'bonus eylem':a.actionType==='reaction'?'tepki':'eylem';const resetLabels={dawn:'şafakta',shortRest:'kısa dinlenmede',longRest:'uzun dinlenmede',none:'yenilenmez'};const useText=a.useState?`${a.useState.used}/${a.useState.max} kullanıldı, ${resetLabels[a.useState.reset]||'yenilenme koşulu belirtilmiş'}`:a.uses?.max?`${a.uses.max} kullanım, ${resetLabels[a.uses.reset]||'yenilenme koşulu belirtilmiş'}`:'sınırsız veya yük sayacıyla sınırlı';return `${a.itemName}: ${a.name} (${actionLabel}; ${useText})${a.description?`: ${compactText(a.description,800)}`:''}`;}).join(' | ')}`);const activated=equipped.filter(x=>x.activated).map(x=>x.name);if(activated.length)lines.push(`ETKİNLEŞTİRİLMİŞ EŞYA ETKİLERİ ${activated.join(', ')}`);if(c.inventory)lines.push(`Eski envanter notu: ${compactText(c.inventory,120)}`);
+    const wornArmor=equipped.find(x=>x.equippedSlot==='armor');const wornArmorDef=wornArmor?inventoryDefinition(wornArmor):null;const wornShield=equipped.find(x=>x.equippedSlot==='shield');const armorEffects=wornArmor?inventoryItemEffects(wornArmor):{};const armorRules=GM_MASASI_EQUIPMENT_RULES_V1.resolveArmorRuleState({armor:wornArmorDef,armorProficient:!wornArmorDef?.armorType||inventoryArmorProficient(c,wornArmorDef.armorType),shield:wornShield,shieldProficient:!wornShield||inventoryShieldProficient(c),armorEffects,strength:Number(deriveInventoryAbilityScores(c.abilityScores||{},c.inventoryState).str)||10,speedIgnoresHeavyArmor:!!raceDef(c.race,c.raceVariant).speedIgnoresHeavyArmor});if(armorRules.untrainedArmor)lines.push('ZIRH YETERLİLİĞİ YOK: Güç/Çeviklik temelli yetenek kontrolleri, kurtarma atışları ve saldırı zarları dezavantajlı; büyü kullanılamaz.');if(armorRules.untrainedShield)lines.push('KALKAN YETERLİLİĞİ YOK: Güç/Çeviklik temelli yetenek kontrolleri, kurtarma atışları ve saldırı zarları dezavantajlı; büyü kullanılamaz.');if(armorRules.stealthDisadvantage)lines.push('ZIRH GİZLENME KURALI: Gizlenme kontrolleri dezavantajlı.');if(armorRules.strengthRequirementPenalty)lines.push('AĞIR ZIRH KUVVET GEREKSİNİMİ: Yürüme hızı 10 fit azalır.');const itemBonuses=inventoryActiveBonuses(state);if(itemBonuses.ac||itemBonuses.save||itemBonuses.attack||itemBonuses.damage)lines.push(`ETKİN EŞYA BONUSLARI ZS +${itemBonuses.ac}, kurtarma +${itemBonuses.save}, saldırı +${itemBonuses.attack}, hasar +${itemBonuses.damage}`);if(itemBonuses.resistances.length)lines.push(`EŞYA DİRENÇLERİ ${[...new Set(itemBonuses.resistances)].join(', ')}`);if(itemBonuses.immunities.length)lines.push(`EŞYA BAĞIŞIKLIKLARI ${[...new Set(itemBonuses.immunities)].join(', ')}`);if(itemBonuses.vulnerabilities.length)lines.push(`EŞYA ZAAFİYETLERİ ${[...new Set(itemBonuses.vulnerabilities)].join(', ')}`);if(itemBonuses.allDamageResistance)lines.push('ETKİN EŞYA ETKİSİ: Tüm hasar türlerine direnç; süreyi kampanya saati otomatik bitirir, hasar azaltımını uygulama yapar.');if(itemBonuses.bonusSaveD4)lines.push('ETKİN EŞYA ETKİSİ: Kurtarma atışlarına +1d4 (uygulama zar düğmesinde otomatik ekler).');if(itemBonuses.bonusAttackD4)lines.push('ETKİN EŞYA ETKİSİ: Silah saldırı zarlarına +1d4; uygulamadaki silah saldırısı hesaplayıcısı otomatik ekler.');if(itemBonuses.advantageSkills.length)lines.push(`BECERİ AVANTAJI: ${[...new Set(itemBonuses.advantageSkills)].join(', ')}`);if(itemBonuses.advantageSaves.length)lines.push(`KURTARMA AVANTAJI: ${[...new Set(itemBonuses.advantageSaves)].join(', ')}`);if(itemBonuses.speedMultiplier>1)lines.push(`HIZ ÇARPANI: ×${itemBonuses.speedMultiplier}`);if(itemBonuses.swimSpeed)lines.push(`YÜZME HIZI: ${itemBonuses.swimSpeed==='walk'?'yürüme hızına eşit':itemBonuses.swimSpeed+' fit'}`);if(itemBonuses.ignoreDifficultTerrain)lines.push('ZOR ARAZİ: Hareket maliyeti artmaz.');if(itemBonuses.autoEscapeGrapple)lines.push('BOĞUŞMA: Boğuşmadan otomatik kurtulma eylemi kullanılabilir.');if(itemBonuses.waterBreathing)lines.push('SU ALTINDA SOLUNUM: Etki süresince su altında nefes alabilir.');if(itemBonuses.autoEscapeGrapple)lines.push('BOĞUŞMADAN KURTULMA: Boğuşma etkisini hareket harcamadan sona erdirebilirsin.');if(itemBonuses.gaseousForm)lines.push('GAZ FORMU: Saldırı kapalı; gaz formu hareket/hasar/nesne kuralları GM sahnesi için etkin.');if(itemBonuses.sizeChange)lines.push(`BOYUT DEĞİŞİMİ: ${itemBonuses.sizeChange==='small'?'bir kategori küçük':'bir kategori büyük'}.`);if(itemBonuses.acRanged)lines.push(`MENZİLLİ SALDIRILARA KARŞI EK ZS +${itemBonuses.acRanged}`);if(itemBonuses.activeEffects.length)lines.push(`KULLANILAN TÜKETİLEBİLİR EŞYA ETKİLERİ ${itemBonuses.activeEffects.map(e=>`${e.name} (${e.duration}): ${compactText(e.description,450)}`).join(' | ')}`);if(itemBonuses.actions.length)lines.push(`KULLANILABİLİR EŞYA EYLEMLERİ ${itemBonuses.actions.map(a=>{const actionLabel=a.actionType==='bonus'?'bonus eylem':a.actionType==='reaction'?'tepki':'eylem';const resetLabels={dawn:'şafakta',shortRest:'kısa dinlenmede',longRest:'uzun dinlenmede',none:'yenilenmez'};const useText=a.useState?`${a.useState.used}/${a.useState.max} kullanıldı, ${resetLabels[a.useState.reset]||'yenilenme koşulu belirtilmiş'}`:a.uses?.max?`${a.uses.max} kullanım, ${resetLabels[a.uses.reset]||'yenilenme koşulu belirtilmiş'}`:'sınırsız veya yük sayacıyla sınırlı';return `${a.itemName}: ${a.name} (${actionLabel}; ${useText})${a.description?`: ${compactText(a.description,800)}`:''}`;}).join(' | ')}`);const activated=equipped.filter(x=>x.activated).map(x=>x.name);if(activated.length)lines.push(`ETKİNLEŞTİRİLMİŞ EŞYA ETKİLERİ ${activated.join(', ')}`);if(c.inventory)lines.push(`Eski envanter notu: ${compactText(c.inventory,120)}`);
     return lines.join('; ')||'Yapılandırılmış envanter boş.';
   }
   function inventoryCatalogSearchHtml(query=''){
@@ -7121,13 +7121,147 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
       if(event.target.id==='inventoryCatalogCategory'){const q=form.querySelector('#inventoryCatalogSearch')?.value||'';const cat=event.target.value;const results=form.querySelector('#inventoryCatalogResults');if(results){const items=INVENTORY_CATALOG.filter(x=>(cat==='all'||x.category===cat)&&(!q||`${x.name} ${x.rarity||''}`.toLocaleLowerCase('tr-TR').includes(q.toLocaleLowerCase('tr-TR')))).slice(0,18);results.innerHTML=items.map(x=>`<div class="inventory-catalog-row"><div class="inventory-catalog-copy"><strong>${esc(x.name)}</strong><small>${esc(INVENTORY_CATEGORY_LABELS[x.category]||'Eşya')} · ${esc(x.rarity||'Sıradan')}${x.damage?` · ${esc(x.damage)} ${esc(x.damageType||'')}`:''}${x.ac?` · ZS ${esc(x.ac)}`:''}</small></div><button type="button" class="btn btn-ghost inventory-small-btn" data-inventory-action="${x.variant?'apply-variant':'add'}" data-catalog-id="${esc(x.id)}">${x.variant?'Ekipmana uygula':'Ekle'}</button></div>`).join('')||'<div class="inventory-empty">Eşleşme bulunamadı.</div>';}}
     });
   }
+  // BEGIN EQUIPMENT_RULES_V1_SOURCE
+(function attachEquipmentRules(root, factory) {
+  'use strict';
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  if (root) root.GM_MASASI_EQUIPMENT_RULES_V1 = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function createEquipmentRules() {
+  'use strict';
+
+  const ABILITY_ALIASES = Object.freeze({
+    str: 'str', strength: 'str', kuvvet: 'str',
+    dex: 'dex', dexterity: 'dex', çeviklik: 'dex', ceviklik: 'dex'
+  });
+  const ROLL_TYPES = new Set(['ability-check', 'saving-throw', 'attack-roll']);
+
+  function finiteNumber(value, fallback = 0) {
+    const number = Number(value);
+    return Number.isFinite(number) ? number : fallback;
+  }
+
+  function normalizeArmorType(value) {
+    const type = String(value ?? '').trim().toLocaleLowerCase('tr-TR');
+    if (['hafif', 'light'].includes(type)) return 'light';
+    if (['orta', 'medium'].includes(type)) return 'medium';
+    if (['ağır', 'agir', 'heavy'].includes(type)) return 'heavy';
+    return '';
+  }
+
+  /** D&D 5e (2014) armor base AC calculation, before shields and other bonuses. */
+  function armorClassFromArmor({ baseAC = 10, armorType, dexModifier = 0 } = {}) {
+    const base = finiteNumber(baseAC, 10);
+    const dex = finiteNumber(dexModifier, 0);
+    const type = normalizeArmorType(armorType);
+    let appliedDex = 0;
+    if (type === 'light') appliedDex = dex;
+    else if (type === 'medium') appliedDex = Math.min(dex, 2);
+    // Heavy armor does not add or subtract the Dexterity modifier.
+    return Object.freeze({
+      baseAC: base,
+      armorType: type || 'unknown',
+      dexModifierApplied: appliedDex,
+      value: base + appliedDex
+    });
+  }
+
+  /** Heavy armor's Strength speed penalty; Mithral and lineage exceptions are honored. */
+  function hasStrengthRequirementPenalty({
+    armorType,
+    requiredStrength = 0,
+    strength = 10,
+    effects = {},
+    speedIgnoresHeavyArmor = false
+  } = {}) {
+    const required = Math.max(0, finiteNumber(requiredStrength, 0));
+    const score = finiteNumber(strength, 10);
+    return normalizeArmorType(armorType) === 'heavy'
+      && required > 0
+      && score < required
+      && speedIgnoresHeavyArmor !== true
+      && effects?.ignoreStrengthRequirement !== true;
+  }
+
+  /** Whether the worn armor imposes Stealth disadvantage (Mithral exception included). */
+  function hasStealthDisadvantage({ armor, effects = {} } = {}) {
+    if (!armor || (armor.stealthDisadvantage !== true && armor.stealth !== true)) return false;
+    return effects?.noStealthDisadvantage !== true;
+  }
+
+  /** Shared armor/shield proficiency consequences from the 2014 PHB. */
+  function resolveArmorProficiency({
+    armorType = '',
+    armorProficient = true,
+    hasShield = false,
+    shieldProficient = true
+  } = {}) {
+    const untrainedArmor = !!normalizeArmorType(armorType) && armorProficient !== true;
+    const untrainedShield = hasShield === true && shieldProficient !== true;
+    const nonProficient = untrainedArmor || untrainedShield;
+    return Object.freeze({
+      untrainedArmor,
+      untrainedShield,
+      nonProficient,
+      spellcastingBlocked: nonProficient
+    });
+  }
+
+  function resolveArmorRuleState({
+    armor = null,
+    armorProficient = true,
+    shield = null,
+    shieldProficient = true,
+    armorEffects = {},
+    strength = 10,
+    speedIgnoresHeavyArmor = false
+  } = {}) {
+    const proficiency = resolveArmorProficiency({
+      armorType: armor?.armorType || '',
+      armorProficient,
+      hasShield: !!shield,
+      shieldProficient
+    });
+    return Object.freeze({
+      ...proficiency,
+      stealthDisadvantage: hasStealthDisadvantage({ armor, effects: armorEffects }),
+      strengthRequirementPenalty: hasStrengthRequirementPenalty({
+        armorType: armor?.armorType,
+        requiredStrength: armor?.strengthRequirement,
+        strength,
+        effects: armorEffects,
+        speedIgnoresHeavyArmor
+      })
+    });
+  }
+
+  /** True when the non-proficiency rule affects this particular d20 roll. */
+  function armorDisadvantageForRoll({ nonProficient = false, ability, rollType } = {}) {
+    const normalizedAbility = ABILITY_ALIASES[String(ability ?? '').trim().toLocaleLowerCase('tr-TR')];
+    return nonProficient === true
+      && ROLL_TYPES.has(String(rollType ?? '').trim())
+      && (normalizedAbility === 'str' || normalizedAbility === 'dex');
+  }
+
+  return Object.freeze({
+    version: 1,
+    normalizeArmorType,
+    armorClassFromArmor,
+    hasStrengthRequirementPenalty,
+    hasStealthDisadvantage,
+    resolveArmorProficiency,
+    resolveArmorRuleState,
+    armorDisadvantageForRoll
+  });
+});
+  // END EQUIPMENT_RULES_V1_SOURCE
   function calculateMovement(c){
     const d=raceDef(c.race,c.raceVariant);const move={walk:Number(d.speed?.walk||30),fly:Number(d.speed?.fly||0),climb:Number(d.speed?.climb||0),swim:Number(d.speed?.swim||0),flightRestriction:d.flightRestriction||'',speedIgnoresHeavyArmor:!!d.speedIgnoresHeavyArmor};
     const level=Number(c.level||1);const cls=CLASS_ALIASES[c.class]||c.class;const state=inventoryStateNormalize(c.inventoryState);const armor=state.items.find(x=>x.equippedSlot==='armor');
     if(cls==='Barbarian'&&level>=5&&!armor)move.walk+=10;
     if(cls==='Monk'&&level>=2&&!armor&&!state.items.some(x=>x.equippedSlot==='shield')){const bonus=level>=18?30:level>=14?25:level>=10?20:level>=6?15:10;move.walk+=bonus;}
     if(featHas(c,'feat_phb_2014_mobile'))move.walk+=10;if(featHas(c,'feat_xge_2014_squat_nimbleness'))move.walk+=5;
-    if(armor){const def=inventoryDefinition(armor);const required=Number(def.strengthRequirement)||0;const strength=Number(deriveInventoryAbilityScores(c.abilityScores||{},c.inventoryState).str)||10;if(def.armorType==='Ağır'&&required&&strength<required&&!move.speedIgnoresHeavyArmor)move.walk=Math.max(0,move.walk-10);}
+    if(armor){const def=inventoryDefinition(armor);const required=Number(def.strengthRequirement)||0;const strength=Number(deriveInventoryAbilityScores(c.abilityScores||{},c.inventoryState).str)||10;if(GM_MASASI_EQUIPMENT_RULES_V1.hasStrengthRequirementPenalty({armorType:def.armorType,requiredStrength:required,strength,effects:inventoryItemEffects(armor),speedIgnoresHeavyArmor:move.speedIgnoresHeavyArmor}))move.walk=Math.max(0,move.walk-10);}
     const itemEffects=inventoryActiveBonuses(state);move.walk=itemEffects.speedOverride>0?Number(itemEffects.speedOverride):Math.round(move.walk*(Number(itemEffects.speedMultiplier)||1));if(itemEffects.flySpeed==='walk')move.fly=Math.max(move.fly,move.walk);else if(Number(itemEffects.flySpeed)>0)move.fly=Math.max(move.fly,Number(itemEffects.flySpeed));if(itemEffects.climbSpeed==='walk')move.climb=Math.max(move.climb,move.walk);else if(Number(itemEffects.climbSpeed)>0)move.climb=Math.max(move.climb,Number(itemEffects.climbSpeed));if(itemEffects.swimSpeed==='walk')move.swim=Math.max(move.swim,move.walk);else if(Number(itemEffects.swimSpeed)>0)move.swim=Math.max(move.swim,Number(itemEffects.swimSpeed));
     return move;
   }
@@ -7135,7 +7269,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     const scores=deriveInventoryAbilityScores(c.abilityScores||{},c.inventoryState);const dex=abilityMod(scores.dex??10),con=abilityMod(scores.con??10),wis=abilityMod(scores.wis??10);const state=inventoryStateNormalize(c.inventoryState);
     const armorItem=state.items.find(x=>x.equippedSlot==='armor');const shieldItem=state.items.find(x=>x.equippedSlot==='shield');const active=inventoryActiveItems(state);const bonus=inventoryActiveBonuses(state);
     const candidates=[];const cls=CLASS_ALIASES[c.class]||c.class;
-    if(armorItem){const d=inventoryDefinition(armorItem);const base=Number(d.ac)||10;let dexPart=0;if(d.armorType==='Hafif')dexPart=dex;else if(d.armorType==='Orta')dexPart=Math.min(dex,2);candidates.push({value:base+dexPart,source:`${armorItem.name}${d.armorType==='Orta'?' (Çeviklik en fazla +2)':''}`});}
+    if(armorItem){const d=inventoryDefinition(armorItem);const armorAC=GM_MASASI_EQUIPMENT_RULES_V1.armorClassFromArmor({baseAC:Number(d.ac)||10,armorType:d.armorType,dexModifier:dex});candidates.push({value:armorAC.value,source:`${armorItem.name}${d.armorType==='Orta'?' (Çeviklik en fazla +2)':''}`});}
     else{
       candidates.push({value:10+dex,source:'Zırhsız temel savunma'});
       if(cls==='Barbarian')candidates.push({value:10+dex+con,source:'Barbar Zırhsız Savunma'});
@@ -13106,7 +13240,7 @@ GÖRSEL YÖNERGE
     if(seen.size!==players.length)throw new Error('Her oyuncu için bir güncelleme satırı bulunmalı. Değişiklik yoksa deltaları 0 ve listeleri [] bırak.');
     const rawInventoryOps=payload.inventory_ops??[];if(version>=3&&(!Array.isArray(rawInventoryOps)||rawInventoryOps.length>30))throw new Error('inventory_ops 0–30 arası işlemden oluşmalı.');if(version<3&&Array.isArray(rawInventoryOps)&&rawInventoryOps.length)throw new Error('Yapılandırılmış eşya işlemleri yalnızca GM_UPDATE_V3 ile gönderilebilir.');
     if(version===4&&rawInventoryOps.some(op=>!op||typeof op.op_id!=='string'||!op.op_id.trim()))throw new Error('V4 inventory_ops içindeki her işlem benzersiz op_id taşımalı.');
-    const inventoryOps=(Array.isArray(rawInventoryOps)?rawInventoryOps:[]).map((op,index)=>{if(!op||typeof op!=='object'||Array.isArray(op))throw new Error(`Envanter işlemi ${index+1} nesne olmalı.`);const playerId=String(op.player_id||'');if(!byId.has(playerId))throw new Error(`Envanter işlemi ${index+1}: oyuncu kimliği bu odada bulunamadı.`);const action=String(op.action||'');if(!['add','remove'].includes(action))throw new Error(`Envanter işlemi ${index+1}: action add veya remove olmalı.`);const itemName=fitProtocolText(op.name||'',100);const resolvedItem=resolveInventoryCatalogEntry(op.item_id||op.catalog_id,itemName);const itemId=resolvedItem.itemId;const def=resolvedItem.def;if(!/^(phb|dmg|custom):[a-z0-9-]{1,64}$/.test(itemId))throw new Error(`Envanter işlemi ${index+1}: item_id phb:, dmg: veya custom: olmalı. Katalog eşyalarında tam Türkçe ad yeterlidir. Katalog dışı sıradan giyilebilir özel eşya eklerken item_id custom:slug ve item_snapshot {category:'wondrous',slot:'head|neck|cloak|belt|arms|hands|feet'} veya yüzük için {category:'ring',slot:'ring'}; menzilli özel silah için {category:'weapon',slot:'rangedWeapon',weaponKindCode:'R'} ver; bu eşyalar varsayılan olarak bonus sağlamaz. Varyant kayıtlarını doğrudan eşya ödülü olarak değil, kuşanılmış silaha uygula.`);const name=def?.name||itemName;if(action==='add'&&!name)throw new Error(`Envanter işlemi ${index+1}: eşya adı gerekli.`);const quantity=op.quantity??1;if(!Number.isInteger(quantity)||quantity<1||quantity>99)throw new Error(`Envanter işlemi ${index+1}: quantity 1–99 arası tam sayı olmalı.`);const opId=String(op.op_id||`turn-${payload.turn}-item-${index+1}-${playerId.slice(0,8)}`).toLowerCase();if(!/^[a-z0-9_-]{1,100}$/.test(opId))throw new Error(`Envanter işlemi ${index+1}: op_id geçersiz.`);let itemSnapshot;if(def){itemSnapshot={id:def.id,name:def.name,category:def.category,weaponCategory:def.weaponCategory||'',weaponKindCode:def.weaponKindCode||'',weaponSourceName:def.weaponSourceName||'',damage:def.damage||'',versatileDamage:def.versatileDamage||'',damageType:def.damageType||'',properties:def.properties||[],propertyLabels:def.propertyLabels||[],range:def.range||'',ac:def.ac??null,armorType:def.armorType||'',weight:def.weight||0,rarity:def.rarity||'',source:def.source||'',page:def.page??null,slot:def.slot||'bag',strengthRequirement:def.strengthRequirement||0,charges:def.charges??null,attunementRequired:!!def.attunementRequired,effects:def.effects||{},magic:!!def.magic,rulesSummary:def.rulesSummary||'',variant:!!def.variant,requires:def.requires||{},appliesTo:def.appliesTo||''};}else if(action==='add'&&itemId.startsWith('custom:')&&op.item_snapshot&&typeof op.item_snapshot==='object'&&!Array.isArray(op.item_snapshot)){const raw=op.item_snapshot;const category=String(raw.category||'');const slot=String(raw.slot||'');const validSlots=['head','neck','cloak','belt','hands','arms','feet','wondrous','ring','mainHand','rangedWeapon'];const validWearable=(category==='wondrous'&&validSlots.includes(slot)&&slot!=='ring'&&slot!=='mainHand')||(category==='ring'&&slot==='ring')||(category==='weapon'&&(slot==='mainHand'||slot==='rangedWeapon'));if(!validWearable)throw new Error(`Özel eşya ${index+1}: giyilebilir yuva veya ana el silahı tanımı geçersiz.`);itemSnapshot={id:itemId,name,category,slot,weaponCategory:String(raw.weaponCategory||''),weaponKindCode:String(raw.weaponKindCode||''),weaponSourceName:String(raw.weaponSourceName||name),damage:String(raw.damage||''),versatileDamage:String(raw.versatileDamage||''),damageType:String(raw.damageType||''),properties:Array.isArray(raw.properties)?raw.properties.map(String):[],propertyLabels:Array.isArray(raw.propertyLabels)?raw.propertyLabels.map(String):[],range:String(raw.range||''),weight:Math.max(0,Number(raw.weight)||0),rarity:String(raw.rarity||'Yaygın').slice(0,40),source:'GM başlangıç seti',page:null,ac:raw.ac??null,armorType:String(raw.armorType||''),strengthRequirement:0,attunementRequired:false,effects:{},magic:false,rulesSummary:String(raw.rulesSummary||'Sıradan kozmetik ekipman; savaş ve yetenek bonusu sağlamaz.').slice(0,280)};}else itemSnapshot={id:itemId,name,category:'gear',slot:'bag',effects:{}};return {op_id:opId,player_id:playerId,action,item_id:itemId,name,quantity,bundle_id:String(op.bundle_id||''),item_snapshot:itemSnapshot};});
+    const inventoryOps=(Array.isArray(rawInventoryOps)?rawInventoryOps:[]).map((op,index)=>{if(!op||typeof op!=='object'||Array.isArray(op))throw new Error(`Envanter işlemi ${index+1} nesne olmalı.`);const playerId=String(op.player_id||'');if(!byId.has(playerId))throw new Error(`Envanter işlemi ${index+1}: oyuncu kimliği bu odada bulunamadı.`);const action=String(op.action||'');if(!['add','remove'].includes(action))throw new Error(`Envanter işlemi ${index+1}: action add veya remove olmalı.`);const itemName=fitProtocolText(op.name||'',100);const resolvedItem=resolveInventoryCatalogEntry(op.item_id||op.catalog_id,itemName);const itemId=resolvedItem.itemId;const def=resolvedItem.def;if(!/^(phb|dmg|custom):[a-z0-9-]{1,64}$/.test(itemId))throw new Error(`Envanter işlemi ${index+1}: item_id phb:, dmg: veya custom: olmalı. Katalog eşyalarında tam Türkçe ad yeterlidir. Katalog dışı sıradan giyilebilir özel eşya eklerken item_id custom:slug ve item_snapshot {category:'wondrous',slot:'head|neck|cloak|belt|arms|hands|feet'} veya yüzük için {category:'ring',slot:'ring'}; menzilli özel silah için {category:'weapon',slot:'rangedWeapon',weaponKindCode:'R'} ver; bu eşyalar varsayılan olarak bonus sağlamaz. Varyant kayıtlarını doğrudan eşya ödülü olarak değil, kuşanılmış silaha uygula.`);const name=def?.name||itemName;if(action==='add'&&!name)throw new Error(`Envanter işlemi ${index+1}: eşya adı gerekli.`);const quantity=op.quantity??1;if(!Number.isInteger(quantity)||quantity<1||quantity>99)throw new Error(`Envanter işlemi ${index+1}: quantity 1–99 arası tam sayı olmalı.`);const opId=String(op.op_id||`turn-${payload.turn}-item-${index+1}-${playerId.slice(0,8)}`).toLowerCase();if(!/^[a-z0-9_-]{1,100}$/.test(opId))throw new Error(`Envanter işlemi ${index+1}: op_id geçersiz.`);let itemSnapshot;if(def){itemSnapshot={id:def.id,name:def.name,category:def.category,weaponCategory:def.weaponCategory||'',weaponKindCode:def.weaponKindCode||'',weaponSourceName:def.weaponSourceName||'',damage:def.damage||'',versatileDamage:def.versatileDamage||'',damageType:def.damageType||'',properties:def.properties||[],propertyLabels:def.propertyLabels||[],range:def.range||'',ac:def.ac??null,armorType:def.armorType||'',weight:def.weight||0,rarity:def.rarity||'',source:def.source||'',page:def.page??null,slot:def.slot||'bag',strengthRequirement:def.strengthRequirement||0,stealthDisadvantage:!!def.stealthDisadvantage,charges:def.charges??null,attunementRequired:!!def.attunementRequired,effects:def.effects||{},magic:!!def.magic,rulesSummary:def.rulesSummary||'',variant:!!def.variant,requires:def.requires||{},appliesTo:def.appliesTo||''};}else if(action==='add'&&itemId.startsWith('custom:')&&op.item_snapshot&&typeof op.item_snapshot==='object'&&!Array.isArray(op.item_snapshot)){const raw=op.item_snapshot;const category=String(raw.category||'');const slot=String(raw.slot||'');const validSlots=['head','neck','cloak','belt','hands','arms','feet','wondrous','ring','mainHand','rangedWeapon'];const validWearable=(category==='wondrous'&&validSlots.includes(slot)&&slot!=='ring'&&slot!=='mainHand')||(category==='ring'&&slot==='ring')||(category==='weapon'&&(slot==='mainHand'||slot==='rangedWeapon'));if(!validWearable)throw new Error(`Özel eşya ${index+1}: giyilebilir yuva veya ana el silahı tanımı geçersiz.`);itemSnapshot={id:itemId,name,category,slot,weaponCategory:String(raw.weaponCategory||''),weaponKindCode:String(raw.weaponKindCode||''),weaponSourceName:String(raw.weaponSourceName||name),damage:String(raw.damage||''),versatileDamage:String(raw.versatileDamage||''),damageType:String(raw.damageType||''),properties:Array.isArray(raw.properties)?raw.properties.map(String):[],propertyLabels:Array.isArray(raw.propertyLabels)?raw.propertyLabels.map(String):[],range:String(raw.range||''),weight:Math.max(0,Number(raw.weight)||0),rarity:String(raw.rarity||'Yaygın').slice(0,40),source:'GM başlangıç seti',page:null,ac:raw.ac??null,armorType:String(raw.armorType||''),strengthRequirement:0,attunementRequired:false,effects:{},magic:false,rulesSummary:String(raw.rulesSummary||'Sıradan kozmetik ekipman; savaş ve yetenek bonusu sağlamaz.').slice(0,280)};}else itemSnapshot={id:itemId,name,category:'gear',slot:'bag',effects:{}};return {op_id:opId,player_id:playerId,action,item_id:itemId,name,quantity,bundle_id:String(op.bundle_id||''),item_snapshot:itemSnapshot};});
     const manualWorld=String(fd.get('world')||'').trim();
     if(version>=2&&memory&&manualWorld)memory.scene=manualWorld;
     // Typed damage automatically creates one concentration save request per separate damage instance.
