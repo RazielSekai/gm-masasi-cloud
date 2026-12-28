@@ -1,0 +1,110 @@
+BEGIN;
+
+-- PHB 2014 Crossbow Expert ignores the Loading property of crossbows.
+-- The exemption is derived from the GM-approved sheet and server-computed proficiency.
+CREATE OR REPLACE FUNCTION gm_s02.character_ignores_crossbow_loading_2014(
+  p_character jsonb,
+  p_weapon jsonb,
+  p_weapon_proficient boolean
+) RETURNS boolean
+LANGUAGE sql
+IMMUTABLE
+SET search_path='pg_catalog'
+AS $function$
+  SELECT coalesce(p_weapon_proficient,false)
+     AND coalesce(p_weapon #>> '{snapshot,category}',p_weapon->>'category','')='weapon'
+     AND (
+       translate(lower(concat_ws(' ',
+         coalesce(p_weapon->>'name',''),
+         coalesce(p_weapon->>'catalogId',''),
+         coalesce(p_weapon->>'id',''),
+         coalesce(p_weapon #>> '{snapshot,name}',''),
+         coalesce(p_weapon #>> '{snapshot,weaponSourceName}',''),
+         coalesce(p_weapon #>> '{snapshot,id}','')
+       )),'çğıöşü','cgiosu') LIKE '%crossbow%'
+       OR translate(lower(concat_ws(' ',
+         coalesce(p_weapon->>'name',''),
+         coalesce(p_weapon->>'catalogId',''),
+         coalesce(p_weapon->>'id',''),
+         coalesce(p_weapon #>> '{snapshot,name}',''),
+         coalesce(p_weapon #>> '{snapshot,weaponSourceName}',''),
+         coalesce(p_weapon #>> '{snapshot,id}','')
+       )),'çğıöşü','cgiosu') LIKE '%arbalet%'
+     )
+     AND (
+       EXISTS (
+         SELECT 1
+           FROM jsonb_array_elements(
+             CASE WHEN jsonb_typeof(p_character->'featChoices')='array'
+               THEN p_character->'featChoices' ELSE '[]'::jsonb END
+           ) feat(value)
+          WHERE coalesce(feat.value->>'featId','')='feat_phb_2014_crossbow_expert'
+             OR coalesce(feat.value->>'id','')='feat_phb_2014_crossbow_expert'
+             OR coalesce(feat.value->>'legacyId','')='crossbow_expert'
+             OR translate(lower(coalesce(feat.value->>'featName',feat.value->>'name','')),
+                  'çğıöşü','cgiosu') IN ('crossbow expert','arbalet uzmani')
+       )
+       OR EXISTS (
+         SELECT 1
+           FROM jsonb_array_elements(
+             CASE WHEN jsonb_typeof(p_character->'asiChoices')='array'
+               THEN p_character->'asiChoices' ELSE '[]'::jsonb END
+           ) feat(value)
+          WHERE coalesce(feat.value->>'type','')='feat'
+            AND (
+              coalesce(feat.value->>'featId','')='feat_phb_2014_crossbow_expert'
+              OR coalesce(feat.value->>'id','')='feat_phb_2014_crossbow_expert'
+              OR coalesce(feat.value->>'legacyId','')='crossbow_expert'
+              OR translate(lower(coalesce(feat.value->>'featName',feat.value->>'name','')),
+                   'çğıöşü','cgiosu') IN ('crossbow expert','arbalet uzmani')
+            )
+       )
+       OR (
+         lower(coalesce(p_character->>'race',''))='human'
+         AND lower(coalesce(p_character->>'raceVariant',''))='variant'
+         AND (
+           coalesce(p_character->>'humanFeat','')='feat_phb_2014_crossbow_expert'
+           OR coalesce(p_character->>'humanFeat','')='crossbow_expert'
+           OR translate(lower(coalesce(p_character->>'humanFeat','')),
+                'çğıöşü','cgiosu') IN ('crossbow expert','arbalet uzmani')
+         )
+       )
+     );
+$function$;
+
+ALTER FUNCTION gm_s02.character_ignores_crossbow_loading_2014(jsonb,jsonb,boolean) OWNER TO postgres;
+REVOKE ALL ON FUNCTION gm_s02.character_ignores_crossbow_loading_2014(jsonb,jsonb,boolean)
+  FROM PUBLIC,anon,authenticated,service_role;
+
+-- Replace the server-derived Loading evidence without changing the attack receipt contract.
+DO $patch_s02_crossbow_expert_loading$
+DECLARE
+  v_definition text;
+  v_old text;
+  v_new text;
+BEGIN
+  IF to_regprocedure('public.s02_roll_gm_weapon_attack_v1(text,text,integer)') IS NULL THEN
+    RAISE EXCEPTION 'S02_CROSSBOW_EXPERT_ATTACK_RPC_REQUIRED';
+  END IF;
+
+  v_definition:=replace(
+    pg_get_functiondef('public.s02_roll_gm_weapon_attack_v1(text,text,integer)'::regprocedure),
+    E'\r',''
+  );
+
+  v_old:=E'    v_weapon_loading:=gm_s02.weapon_has_loading_property(v_weapon);';
+  v_new:=E'    v_weapon_loading:=gm_s02.weapon_has_loading_property(v_weapon)\n'
+    ||E'      AND NOT gm_s02.character_ignores_crossbow_loading_2014(v_sheet,v_weapon,v_proficient);';
+
+  IF position(v_old IN v_definition)>0 THEN
+    v_definition:=replace(v_definition,v_old,v_new);
+  ELSIF position('character_ignores_crossbow_loading_2014(v_sheet,v_weapon,v_proficient)' IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_CROSSBOW_EXPERT_LOADING_ANCHOR_NOT_FOUND';
+  END IF;
+
+  EXECUTE v_definition;
+END;
+$patch_s02_crossbow_expert_loading$;
+
+NOTIFY pgrst,'reload schema';
+COMMIT;
