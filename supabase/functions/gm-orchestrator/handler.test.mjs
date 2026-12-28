@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHandler, validateDndActionResolutionContract, canonicalizeActionResolutionMarkers, normalizeNullableNoRollFields, buildSceneFailureProgressionDirective, isMetaClarificationQuestion, validateSuccessfulDiscoveryOutcome, buildQuestionLoopDirective, validateNarrativeQuestionLoop, validateNarrativePlayerFacingContract, narrativeMaxOutputCharacters, narrativeNeedsCompaction } from "./handler.ts";
+import { createHandler, validateDndActionResolutionContract, canonicalizeActionResolutionMarkers, normalizeNullableNoRollFields, buildSceneFailureProgressionDirective, isMetaClarificationQuestion, validateSuccessfulDiscoveryOutcome, buildQuestionLoopDirective, validateNarrativeQuestionLoop, validateNarrativePlayerFacingContract, narrativeMaxOutputCharacters, narrativeNeedsCompaction, resolveDirectAddressedSceneNpcCandidates } from "./handler.ts";
 import { normalizePendingRollSubmission, normalizeJournalUpdates, normalizeMemoryPatch, V4_SUBMIT_TOOL } from "./v4-adapter.mjs";
 import { signRuntimeAttestation } from "../_shared/gm-v5-attestation.ts";
 import {
@@ -3165,3 +3165,110 @@ test("canonicalizer repairs an omitted rationale for a real ability check before
   );
 });
 
+
+
+test("directly addressed named scene entities receive NPC context even when campaign NPC memory is empty", async () => {
+  const gateway = {
+    ...fixtureGateway(),
+    bundle: {
+      active_state: {
+        scene: "Dahaka'nın zihinsel alanında sis ağır ağır çekilir. Raziel'in çağrısı üzerine Dahaka'nın yansıması belirginleşir; bu kez onunla doğrudan konuşmak mümkündür.",
+      },
+      collections: {
+        clues: [
+          {
+            id: "clue-dahaka-yansimasi",
+            title: "Dahaka yansıması",
+            info: "Sisin içindeki enerji yansıması Dahaka'ya ait bir zihinsel izdir.",
+          },
+          {
+            id: "clue-ani-yorumu-dahaka",
+            title: "Dahaka'nın arşivi",
+            info: "Birleşen anı kırıntıları, Dahaka'nın zihninin saklanmış bir arşiv olduğunu gösterir.",
+          },
+        ],
+      },
+      narrative_context: { session: { q_streak: 0 }, npc_context: [] },
+    },
+  };
+  const direct = resolveDirectAddressedSceneNpcCandidates(
+    "Dahaka konuş benimle",
+    gateway.bundle,
+    { players: [{ id: userId, display_name: "Raziel" }] },
+    [],
+  );
+  assert.equal(direct.length, 1);
+  assert.equal(direct[0].npc_id, "npc:dahaka");
+  assert.equal(direct[0].name, "Dahaka");
+  assert.equal(direct[0].current_state.in_scene, true);
+
+  const plannerJson = JSON.stringify({
+    npc_actions: [{ npc_id: "npc:dahaka", behavior: "signal_attention", manner: "urgent" }],
+  });
+  const narratorText = "Dahaka'nın sesi sisin içinden, bu kez açık ve buyurgan bir tonda yükselir: “Buradayım, Raziel. Beni sonunda doğrudan çağırdın. Söyle; neyi öğrenmek istiyorsun?” Yansımanın hatları ağır ağır belirginleşir; bu kez uğultu değil, sana yöneltilmiş canlı bir irade vardır.";
+  const { handler, calls } = setup({
+    gateway,
+    interactionsReplies: [
+      {
+        status: "completed",
+        steps: [{ type: "model_output", content: [{ type: "text", text: plannerJson }] }],
+        usage: { total_input_tokens: 60, total_output_tokens: 18, total_tokens: 78 },
+      },
+      {
+        status: "completed",
+        steps: [{ type: "model_output", content: [{ type: "text", text: narratorText }] }],
+        usage: { total_input_tokens: 140, total_output_tokens: 58, total_tokens: 198 },
+      },
+    ],
+  });
+
+  const result = await handler(req({
+    body: {
+      protocol: "GM_ORCHESTRATOR_V1",
+      schema_version: 1,
+      room_code: "TESTROOM",
+      gm_key: gmKey,
+      user_message: "Dahaka konuş benimle",
+    },
+  }));
+  const body = await result.json();
+  assert.equal(result.status, 200);
+  assert.equal(body.ok, true);
+  assert.match(body.text, /Buradayım, Raziel/);
+
+  const interactions = calls.filter((call) => call.url.includes("/v1beta/interactions"));
+  assert.equal(interactions.length, 2);
+  const plannerRequest = JSON.parse(interactions[0].init.body);
+  const plannerInput = JSON.stringify(plannerRequest.input);
+  assert.match(plannerInput, /npc:dahaka/);
+  assert.match(plannerInput, /doğrudan konuşmaya çağrıldı/);
+
+  const narratorRequest = JSON.parse(interactions[1].init.body);
+  assert.match(narratorRequest.system_instruction, /DOĞRUDAN ÇAĞRI VE KONUŞMA İSTEĞİ/);
+  assert.match(narratorRequest.system_instruction, /tırnak içinde gerçek bir sözlü repliği/);
+  const narratorInput = JSON.stringify(narratorRequest.input);
+  assert.match(narratorInput, /DOĞRUDAN MUHATAP ALINAN SAHNE VARLIĞI/);
+  assert.match(narratorInput, /Dahaka/);
+  assert.match(narratorInput, /GM-ÖZEL NPC ROL YAPMA BAĞLAMI/);
+  assert.match(narratorInput, /yalnızca yankı, titreşim, uğultu/);
+});
+
+test("direct scene NPC resolver ignores ordinary narration and verified player characters", () => {
+  const bundle = {
+    active_state: { scene: "Dahaka'nın zihinsel alanında Dahaka'nın yansıması Raziel'i bekler." },
+    collections: { clues: [{ id: "clue-dahaka-echo", info: "Dahaka'ya ait zihinsel bir iz." }] },
+  };
+  assert.deepEqual(
+    resolveDirectAddressedSceneNpcCandidates("Sislerin içinde ilerliyorum", bundle, [], []),
+    [],
+  );
+  assert.deepEqual(
+    resolveDirectAddressedSceneNpcCandidates(
+      "Raziel, konuş benimle",
+      bundle,
+      { players: [{ id: userId, display_name: "Raziel" }] },
+      [],
+    ),
+    [],
+  );
+});
