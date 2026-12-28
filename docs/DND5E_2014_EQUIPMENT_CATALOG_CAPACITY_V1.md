@@ -55,7 +55,7 @@ Kişisel yük hesabından binek varlığının kendisi, su/çekili araçlar ve b
 
 `tests/equipment-rules-2014/armor-rules.test.cjs` zırh kuralları testlerine ek olarak taşıma, boyut, para ağırlığı, binek/araç hariç tutma, katalog sayıları, kaynak SHA, kap kapasitesi, binek hızı/taşıma kapasitesi, su aracı hızı ve snapshot entegrasyonu testlerini içerir.
 
-Bu kayıt henüz GitHub Actions sonucunu içermez; CI PR açıldıktan sonra kontrol edilmelidir.
+PR #65 üzerinde `GM Masası Main CI` ve `S-02 isolated SQL tests` iş akışlarının tüm işleri başarılı tamamlandı. Katalog/taşıma testleri ile standalone HTML sözdizimi, S-02 izole SQL, yetkilendirme/makbuz ve tarayıcı kimlik doğrulama kontrolleri yeşil geçti. PR 28 Aralık 2026 tarihinde `main` dalına birleştirildi; merge commit: `f6b98932c155636dd4235b3500759954ce3f0c86`.
 
 ## Bilinçli sınırlar
 
