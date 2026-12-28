@@ -69,6 +69,9 @@ BEGIN
    FOR SHARE;
   IF v_room.id IS NULL THEN RAISE EXCEPTION 'S02_ROOM_OR_INVITE_INVALID'; END IF;
 
+  -- Serialize receipt preparation with all authoritative V5 combat writes.
+  PERFORM pg_advisory_xact_lock(hashtextextended('gm_combat:room:'||v_room.id::text,0));
+
   v_user:=gm_s02.uid();
   v_member:=gm_s02.member(v_room.id);
   SELECT * INTO v_binding
@@ -200,6 +203,15 @@ BEGIN
   END IF;
   IF v_target.actor_type='npc' AND v_target_type='' THEN
     RAISE EXCEPTION 'S02_LAY_ON_HANDS_TARGET_TYPE_UNKNOWN';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM jsonb_array_elements(
+      CASE WHEN jsonb_typeof(v_target.conditions)='array' THEN v_target.conditions ELSE '[]'::jsonb END
+    ) condition(value)
+    WHERE lower(coalesce(condition.value->>'condition_id',
+      condition.value->>'conditionId',condition.value #>> '{}'))='dead'
+  ) THEN
+    RAISE EXCEPTION 'S02_LAY_ON_HANDS_TARGET_DEAD';
   END IF;
   IF v_target.hit_points>=v_target.maximum_hit_points THEN
     RAISE EXCEPTION 'S02_LAY_ON_HANDS_TARGET_FULL_HP';
@@ -555,6 +567,9 @@ BEGIN
     RETURN jsonb_build_object('status','ignored');
   END IF;
   v_level:=(v_binding.approved_sheet->>'level')::integer;
+  IF v_level NOT BETWEEN 1 AND 20 THEN
+    RAISE EXCEPTION 'S02_CLASS_FEATURE_REST_LEVEL_INVALID';
+  END IF;
 
   -- The request itself is found separately because the stream contains vote and
   -- applied events. Bind it to the authenticated requester's player message.
