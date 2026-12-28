@@ -173,7 +173,7 @@ Dünya paketi, dünya özetini ve dünya genelinde kullanılan referans paketler
 
 `loadAdventureCampaignPackagesV1`, dünya/macera/referans paketlerini güvenilir sunucu byte-source adapter'ından alır; parse işleminden önce ham bayt SHA-256'sını doğrular, her paketin strict şemasını kontrol eder ve bütün macera düğümlerinin referanslarını çözer. Ayrıntılar için [PACKAGE_LOADER_V1.md](./PACKAGE_LOADER_V1.md) belgesine bakın.
 
-Yükleyici saf ve dependency-injected bir modüldür. Henüz özel Storage/DB adapter'ı, kampanya atama RPC'si veya Orchestrator bağlantısı yoktur.
+Yükleyici saf ve dependency-injected bir modüldür. Supabase Private Storage byte-source adapter'ı ve paket/manifest kayıt RPC adapter'ı artık mevcut; ikisi de test edilmiş kod olarak duruyor. Ancak private bucket provision edilmedi, trusted import servisi, room-to-campaign assignment ve Orchestrator bağlantısı yok.
 
 
 ## Supabase Private Storage byte source V1
@@ -181,3 +181,8 @@ Yükleyici saf ve dependency-injected bir modüldür. Henüz özel Storage/DB ad
 `createAdventurePackageStorageByteSourceV1`, paket yükleyicisini sabit `gm-adventure-private` bucket'ına ve doğrulanmış paket kimliğinden türetilen nesne yoluna bağlar. Ham baytları streaming boyut sınırı ve timeout ile okur; URL/path istemci girdisi kabul etmez. Adapter yalnızca okur; bucket provisioning ve upload/publish akışı henüz yapılmadı. Ayrıntılar için [PRIVATE_STORAGE_ADAPTER_V1.md](./PRIVATE_STORAGE_ADAPTER_V1.md) belgesine bakın.
 
 Paket yayınlama tarafında `createAdventurePackagePublisherV1`, world/adventure/reference JSON baytlarını şema doğrulaması ve SHA-256 sonrasında `x-upsert=false` ile aynı private bucket'a kaydeder. Aynı paket sürümünün üzerine yazmaya izin vermez. Publisher manifestoyu kaydetmez veya odaya kampanya atamaz.
+
+
+## Paket ve kampanya kayıt RPC adapter'ı V1
+
+`createAdventurePackageRegistrySupabaseV1`, publisher'ın döndürdüğü metadata'yı sabit service-role RPC'siyle kayıt eder; paket metadata'sını okur; kampanya manifestosunu kayıt öncesi ve okuma sonrasında strict doğrular. Doğrudan tablo erişimi yapmaz ve yalnızca sabit RPC adlarını çağırır. Araştırma dalındaki `20261228170200_adventure_package_registry_v1.sql` migration'ının disposable PostgreSQL 17 testi başarılıdır; migration canlı projeye uygulanmamıştır.
