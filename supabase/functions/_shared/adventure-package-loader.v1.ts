@@ -285,7 +285,11 @@ export async function loadAdventureCampaignPackagesV1(
       })));
       continue;
     }
-    const packageValue = validation.world ?? validation.package ?? validation.pack;
+    const packageValue = pin.package_kind === "world"
+      ? ("world" in validation ? validation.world : null)
+      : pin.package_kind === "adventure"
+        ? ("package" in validation ? validation.package : null)
+        : ("pack" in validation ? validation.pack : null);
     if (!isRecord(packageValue) || !identityMatches(packageValue, pin)) {
       add(out, "package_identity_mismatch", path, "Paket içindeki kimlik ve sürüm manifestodaki pin ile eşleşmiyor.");
       continue;
