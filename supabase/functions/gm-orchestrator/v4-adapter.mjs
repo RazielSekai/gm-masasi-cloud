@@ -576,9 +576,6 @@ function normalizeNe(raw, turnNo, activeHooks, activeSceneNpcIds = []) {
       new Set(activeSceneNpcIds).size !== activeSceneNpcIds.length) {
     fail("v4_scene_npc_ids_invalid");
   }
-  if (!Array.isArray(activeSceneNpcRecords) || activeSceneNpcRecords.length > 8) {
-    fail("v4_scene_npc_records_invalid");
-  }
   const sceneNpcIds = [...activeSceneNpcIds];
   const fallback = {
     active_scene_npc_ids: sceneNpcIds,
@@ -1326,6 +1323,9 @@ export async function applyGmUpdateV4(args, options) {
       activeSceneNpcIds.some((id) => typeof id !== "string" || !NPC_ID_RE.test(id)) ||
       new Set(activeSceneNpcIds).size !== activeSceneNpcIds.length) {
     fail("v4_scene_npc_ids_invalid");
+  }
+  if (!Array.isArray(activeSceneNpcRecords) || activeSceneNpcRecords.length > 8) {
+    fail("v4_scene_npc_records_invalid");
   }
   if (!Array.isArray(suppliedPendingRollOutcomes) || suppliedPendingRollOutcomes.length > 8) {
     fail("v4_pending_roll_outcomes_invalid");
