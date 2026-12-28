@@ -97,6 +97,10 @@ function canonicalState(status="completed"){
   gm_memory:{revision:3,quests:[{id:"north-road",title:"Kuzey Yolu",status}],
    clues:[],decisions:[],open_threads:[]}};
 }
+function withV4Commit(p){
+ p.observed_events.push({operation_id:2,event_type:"narrative_committed",claim:"GM turu kaydedildi.",evidence_refs:[{source_kind:"gm_update_v4_receipt",request_id:REQ}]});
+ return p;
+}
 function questPolicyPackage(){
  const k=pkg();
  k.chapters[0].nodes[0].transitions[0].completion_policy={policy_version:1,requirements:[{
@@ -106,8 +110,8 @@ function questPolicyPackage(){
  return k;
 }
 test("kalıcı görev durumu tamamlanma şartını karşılar ama geçiş commit yetkisi olmadığı için bloke kalır",()=>{
- const p=proposal();
- p.transition_candidates=[{transition_id:"transition:kuzey",target_node_id:"node:kuzey",reason:"Görev tamamlandı.",evidence_operation_ids:[1]}];
+ const p=withV4Commit(proposal());
+ p.transition_candidates=[{transition_id:"transition:kuzey",target_node_id:"node:kuzey",reason:"Görev tamamlandı.",evidence_operation_ids:[1,2]}];
  const r=run(p,sources(),R,8,questPolicyPackage(),canonicalState());
  assert.equal(r.ok,true);
  assert.equal(r.transition_assessments[0].reason,"transition_commit_authority_missing");
@@ -128,14 +132,14 @@ test("başka odaya ait kanonik durum tüm çözümlemeyi reddeder",()=>{
  assert.ok(r.issues.some(x=>x.code==="canonical_room_mismatch"));
 });
 test("görev tamamlanmadıysa geçiş canonical statü uyuşmazlığıyla bloke kalır",()=>{
- const p=proposal();
- p.transition_candidates=[{transition_id:"transition:kuzey",target_node_id:"node:kuzey",reason:"Görev tamamlandı.",evidence_operation_ids:[1]}];
+ const p=withV4Commit(proposal());
+ p.transition_candidates=[{transition_id:"transition:kuzey",target_node_id:"node:kuzey",reason:"Görev tamamlandı.",evidence_operation_ids:[1,2]}];
  const r=run(p,sources(),R,8,questPolicyPackage(),canonicalState("in_progress"));
  assert.equal(r.transition_assessments[0].reason,"canonical_value_mismatch");
 });
 test("eksik kanonik koleksiyon boş kabul edilmez",()=>{
- const p=proposal();
- p.transition_candidates=[{transition_id:"transition:kuzey",target_node_id:"node:kuzey",reason:"İpucu bulundu.",evidence_operation_ids:[1]}];
+ const p=withV4Commit(proposal());
+ p.transition_candidates=[{transition_id:"transition:kuzey",target_node_id:"node:kuzey",reason:"İpucu bulundu.",evidence_operation_ids:[1,2]}];
  const k=pkg();k.chapters[0].nodes[0].transitions[0].completion_policy={policy_version:1,requirements:[{
   requirement_id:"requirement:clue",event_type:"clue_present",source_kind:"persisted_gm_memory",clue_ref:"clue:caravan-mark"
  }]};
@@ -151,4 +155,19 @@ test("kanonik durum snapshot'ı kanıt turunun post-commit sonraki turu olmalı"
  const r=run(p,sources(),R,8,questPolicyPackage(),state);
  assert.equal(r.ok,false);
  assert.ok(r.issues.some(x=>x.code==="canonical_turn_mismatch"));
+});
+
+test("kanonik durum revisionu aynı GM_UPDATE_V4 makbuzuyla bağlanmıyorsa geçiş bloke kalır",()=>{
+ const p=withV4Commit(proposal());
+ p.transition_candidates=[{transition_id:"transition:kuzey",target_node_id:"node:kuzey",reason:"Görev tamamlandı.",evidence_operation_ids:[1,2]}];
+ const s=sources();s.gm_update_receipts[0].memory_revision=2;
+ const r=run(p,s,R,8,questPolicyPackage(),canonicalState());
+ assert.equal(r.transition_assessments[0].reason,"canonical_commit_unbound");
+ assert.equal(r.transition_assessments[0].missing_requirements[0].reason,"canonical_commit_unbound");
+});
+test("aynı tur için V4 durable commit makbuzu sunulmazsa kanonik durum bağlanamaz",()=>{
+ const p=proposal();
+ p.transition_candidates=[{transition_id:"transition:kuzey",target_node_id:"node:kuzey",reason:"Görev tamamlandı.",evidence_operation_ids:[1]}];
+ const r=run(p,sources(),R,8,questPolicyPackage(),canonicalState());
+ assert.equal(r.transition_assessments[0].reason,"canonical_commit_unbound");
 });
