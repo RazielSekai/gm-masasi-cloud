@@ -448,7 +448,7 @@ BEGIN
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
   IF NOT FOUND THEN RAISE EXCEPTION 'S02_WEAPON_PROPERTY_SECOND_PLAYER_TURN_BUDGET_MISSING'; END IF;
   UPDATE gm_combat.combatant_states
-     SET armor_class=1,hit_points=100,maximum_hit_points=100,
+     SET armor_class=40,hit_points=100,maximum_hit_points=100,
          state_revision=state_revision+1,updated_at=clock_timestamp()
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_goblin;
 
@@ -550,9 +550,10 @@ BEGIN
     VALUES(v_room,v_room_row.turn_no-1,NULL,'gm',
       'Ağır Arbalet ile geçerli saldırı. '||v_marker,'party');
     v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
-    IF v_result->'result'->>'natural'<>'1' THEN EXIT; END IF;
+    IF v_result->'result'->>'natural'<>'20' THEN EXIT; END IF;
   END LOOP;
   IF v_result->'result'->>'roll_kind'<>'weapon_attack'
+     OR v_result->'result'->>'hit'<>'false'
      OR v_result->'result'->>'weapon_rule_disadvantage'<>'true'
      OR v_result->'result'->>'wielder_size'<>'small'
      OR v_result->'result'->>'mode'<>'normal'
@@ -574,6 +575,7 @@ BEGIN
     'sha256:'||repeat('b',64),(v_result->>'receipt_id')::uuid
   );
   IF v_apply_result->>'status'<>'committed'
+     OR v_apply_result->>'attack_outcome'<>'miss'
      OR v_apply_result->'ammunition_consumed'->>'instance_id'<>'ammo-crossbow-bolts-pc2'
      OR (v_apply_result->'ammunition_consumed'->>'quantity_consumed')::integer<>1 THEN
     RAISE EXCEPTION 'V5_AMMUNITION_COMMIT_NOT_ATOMIC: %',v_apply_result;
@@ -583,25 +585,25 @@ BEGIN
     FROM public.dnd_players p,
          jsonb_array_elements(p.character #> '{inventoryState,items}') item(value)
    WHERE p.id=v_pc_two AND item.value->>'instanceId'='ammo-crossbow-bolts-pc2';
-  IF v_ammo_count<>19 THEN RAISE EXCEPTION 'V5_PLAYER_AMMO_NOT_DECREMENTED_ONCE: %',v_ammo_count; END IF;
+  IF v_ammo_count IS DISTINCT FROM 19 THEN RAISE EXCEPTION 'V5_PLAYER_AMMO_NOT_DECREMENTED_ONCE: %',v_ammo_count; END IF;
   SELECT (item.value->>'quantity')::integer INTO v_ammo_count
     FROM gm_s02.bindings b,
          jsonb_array_elements(b.approved_sheet #> '{inventoryState,items}') item(value)
    WHERE b.room_id=v_room AND b.member_id=v_pc_two
      AND item.value->>'instanceId'='ammo-crossbow-bolts-pc2';
-  IF v_ammo_count<>19 THEN RAISE EXCEPTION 'V5_APPROVED_SHEET_AMMO_NOT_DECREMENTED_ONCE: %',v_ammo_count; END IF;
+  IF v_ammo_count IS DISTINCT FROM 19 THEN RAISE EXCEPTION 'V5_APPROVED_SHEET_AMMO_NOT_DECREMENTED_ONCE: %',v_ammo_count; END IF;
   SELECT (item.value->>'quantity')::integer INTO v_ammo_count
     FROM gm_combat.combatant_states c,
          jsonb_array_elements(c.sheet_snapshot #> '{inventoryState,items}') item(value)
    WHERE c.room_id=v_room AND c.encounter_id=v_encounter.encounter_id
      AND c.actor_id=v_pc_two::text AND item.value->>'instanceId'='ammo-crossbow-bolts-pc2';
-  IF v_ammo_count<>19 THEN RAISE EXCEPTION 'V5_COMBAT_SHEET_AMMO_NOT_DECREMENTED_ONCE: %',v_ammo_count; END IF;
+  IF v_ammo_count IS DISTINCT FROM 19 THEN RAISE EXCEPTION 'V5_COMBAT_SHEET_AMMO_NOT_DECREMENTED_ONCE: %',v_ammo_count; END IF;
   SELECT (item.value->>'quantity')::integer INTO v_ammo_count
     FROM gm_combat.combatant_states c,
          jsonb_array_elements(c.resource_snapshot #> '{inventoryState,items}') item(value)
    WHERE c.room_id=v_room AND c.encounter_id=v_encounter.encounter_id
      AND c.actor_id=v_pc_two::text AND item.value->>'instanceId'='ammo-crossbow-bolts-pc2';
-  IF v_ammo_count<>19 THEN RAISE EXCEPTION 'V5_RESOURCE_SNAPSHOT_AMMO_NOT_DECREMENTED_ONCE: %',v_ammo_count; END IF;
+  IF v_ammo_count IS DISTINCT FROM 19 THEN RAISE EXCEPTION 'V5_RESOURCE_SNAPSHOT_AMMO_NOT_DECREMENTED_ONCE: %',v_ammo_count; END IF;
 
   v_apply_duplicate:=public.gm_v5_apply_s02_weapon_attack_receipt_v1(
     v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
@@ -619,6 +621,6 @@ BEGIN
     FROM public.dnd_players p,
          jsonb_array_elements(p.character #> '{inventoryState,items}') item(value)
    WHERE p.id=v_pc_two AND item.value->>'instanceId'='ammo-crossbow-bolts-pc2';
-  IF v_ammo_count<>19 THEN RAISE EXCEPTION 'V5_DUPLICATE_ATTACK_CONSUMED_AMMO_TWICE: %',v_ammo_count; END IF;
+  IF v_ammo_count IS DISTINCT FROM 19 THEN RAISE EXCEPTION 'V5_DUPLICATE_ATTACK_CONSUMED_AMMO_TWICE: %',v_ammo_count; END IF;
 END;
 $weapon_attack$;
