@@ -199,7 +199,7 @@ function validateOwnerRequest(value: unknown, action: OwnerEnvelope["action"]): 
     if (!isRecord(value.payload) ||
         !onlyKeys(value.payload, ["encounter_id", "expected_revision", "caster_member_id",
           "expected_character_revision", "expected_turn_revision", "spell_id", "slot_level",
-          "components_validated", "attack_results", "effects"]) ||
+          "components_validated", "attack_results", "effects", "s02_receipt_id"]) ||
         typeof value.payload.encounter_id !== "string" || !UUID_RE.test(value.payload.encounter_id) ||
         typeof value.payload.caster_member_id !== "string" || !UUID_RE.test(value.payload.caster_member_id) ||
         !Number.isSafeInteger(value.payload.expected_revision) || Number(value.payload.expected_revision)<1 ||
@@ -978,7 +978,7 @@ async function resolveInitiativeOperation(
       if (envelope.action === "cast_spell") {
         const payload=request.payload as AnyRecord;
         const spellResult=await rpc(fetchImpl,supabaseUrl,serviceKey,
-          "gm_v5_cast_spell_v1",{
+          "gm_v5_cast_spell_owner_v1",{
             p_room_id:request.room_id,
             p_world_id:request.world_id,
             p_campaign_id:request.campaign_id,
