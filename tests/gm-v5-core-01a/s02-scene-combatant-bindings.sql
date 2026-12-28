@@ -104,7 +104,7 @@ BEGIN
   );
 
   v_saved:=public.s02_scene_save_v1(
-    'GME2E16','fixture-invite-16','fixture-gm-key-not-a-secret',
+    'GME2E16','fixture-invite-16','fixture-gm-16',
     '75000000-0000-4000-8000-000000000001',0,v_scene
   );
   IF v_saved->>'status'<>'saved' OR (v_saved->>'revision')::integer<>1 THEN
@@ -124,7 +124,7 @@ BEGIN
   BEGIN
     v_scene:=jsonb_set(v_scene,'{entities,1,actorId}',to_jsonb(v_pc_one::text),true);
     PERFORM public.s02_scene_save_v1(
-      'GME2E16','fixture-invite-16','fixture-gm-key-not-a-secret',
+      'GME2E16','fixture-invite-16','fixture-gm-16',
       '75000000-0000-4000-8000-000000000002',1,v_scene
     );
   EXCEPTION WHEN OTHERS THEN
@@ -154,7 +154,7 @@ BEGIN
   v_caught:=false;
   BEGIN
     PERFORM public.s02_scene_save_v1(
-      'GME2E16','fixture-invite-16','fixture-gm-key-not-a-secret',
+      'GME2E16','fixture-invite-16','fixture-gm-16',
       '75000000-0000-4000-8000-000000000003',1,v_scene
     );
   EXCEPTION WHEN OTHERS THEN
@@ -183,7 +183,7 @@ BEGIN
   v_caught:=false;
   BEGIN
     PERFORM public.s02_scene_save_v1(
-      'GME2E16','fixture-invite-16','fixture-gm-key-not-a-secret',
+      'GME2E16','fixture-invite-16','fixture-gm-16',
       '75000000-0000-4000-8000-000000000004',1,v_scene
     );
   EXCEPTION WHEN OTHERS THEN
