@@ -19,6 +19,9 @@ function record(overrides = {}) {
 }
 function input(spell, overrides = {}) {
   return {
+    operation: { operation_id: 'cast-001', request_digest: 'sha256:request-001', room_code: 'ROOM',
+      member_id: 'member-1', caster_id: 'character-1', spell_id: spell.id,
+      snapshot_revisions: { character: 3, combat: 8 } },
     spell, action_run_id: 'cast-001', slot_level: spell.level,
     caster: { spellcasting: { known: [spell.id], cantrips: [], prepared: [] } },
     resources: { pools: [
@@ -30,6 +33,25 @@ function input(spell, overrides = {}) {
     ...overrides,
   };
 }
+
+test('prepared plan is bound to the operation digest, caster identity, and source revisions', () => {
+  const spell = record();
+  const operation = input(spell).operation;
+  const result = SpellEngine.prepareCast(input(spell));
+  assert.equal(result.mechanical_plan.operation_binding.operation_id, operation.operation_id);
+  assert.equal(result.mechanical_plan.operation_binding.request_digest, operation.request_digest);
+  assert.deepEqual(result.mechanical_plan.operation_binding.snapshot_revisions, operation.snapshot_revisions);
+});
+
+test('operation identity, digest, spell, and character/combat revisions are required before planning', () => {
+  const spell = record();
+  assert.equal(SpellEngine.prepareCast(input(spell, { operation: null })).code, 'SPELL_OPERATION_REQUIRED');
+  assert.equal(SpellEngine.prepareCast(input(spell, { operation: { ...input(spell).operation, request_digest: '' } })).code, 'REQUEST_DIGEST_REQUIRED');
+  assert.equal(SpellEngine.prepareCast(input(spell, { operation: { ...input(spell).operation, operation_id: 'different' } })).code, 'OPERATION_ID_MISMATCH');
+  assert.equal(SpellEngine.prepareCast(input(spell, { operation: { ...input(spell).operation, spell_id: 'other' } })).code, 'OPERATION_SPELL_MISMATCH');
+  assert.equal(SpellEngine.prepareCast(input(spell, { operation: { ...input(spell).operation,
+    snapshot_revisions: { character: 3 } } })).code, 'OPERATION_SNAPSHOT_REVISIONS_INVALID');
+});
 
 test('preparation returns an immutable event/roll request and does not consume character state', () => {
   const spell = record({ level: 0, id: 'ray_of_frost' });
