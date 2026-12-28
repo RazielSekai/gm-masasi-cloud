@@ -47,6 +47,7 @@ BEGIN
          jsonb_set(
            jsonb_set(
              jsonb_set(
+             jsonb_set(
                jsonb_set(
                  coalesce(approved_sheet,'{}'::jsonb),
                  '{class}',to_jsonb('Wizard'::text),true
