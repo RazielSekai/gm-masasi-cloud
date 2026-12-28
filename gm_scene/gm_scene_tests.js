@@ -27,4 +27,36 @@ T('16. Ayrıntı artışı ölçülebilir (eleman, çizim verisi, renk)',()=>{co
 T('17. Detay katmanı geometriyi ve varlıkları değiştirmiyor',()=>{for(const t of TY){const s=G(t,'X-9');E.addEntity(s,{kind:'pc',name:'A',x:3,y:3});const before=J(s);E.renderToString(s,{zoom:true});E.renderToString(s,{zoom:false});A.strictEqual(J(s),before)}return'çizim sahne verisini değiştirmedi'});
 T('18. Performans: 20 sahne, SVG boyutları',()=>{const t0=Date.now();let mx=0,sz={};for(let i=0;i<20;i++){const t=TY[i%4],s=G(t,'PERF-'+i),svg=E.renderToString(s,{zoom:true});mx=Math.max(mx,svg.length);sz[t]=Math.max(sz[t]||0,svg.length)}const ms=Date.now()-t0;A.ok(ms<8000&&mx<1.2e6);return`${ms} ms; en büyük SVG (KB): `+TY.map(t=>t+' '+Math.round(sz[t]/1024)).join(', ')});
 T('19. Yakınlaştırma katmanı ve tıklanabilirlik yapısı',()=>{for(const t of TY){const a=E.renderToString(G(t,'L-1')),b=E.renderToString(G(t,'L-1'),{zoom:true});A.ok(!/<svg[^>]*class="zoom"/.test(a)&&/<svg[^>]*class="zoom"/.test(b));A.ok(/class="fine"/.test(b));const i=b.indexOf('<g pointer-events="none">'),j=b.indexOf('<g id="entities">');A.ok(i>0&&j>i)}return'zoom sınıfı, .fine katmanı ve pointer-events="none" sahne grubu var'});
+T('20. Savaşçı bağlantıları JSON içinde korunur ve güvenle kaldırılır',()=>{
+ const scene=G('han','ACTOR-BIND-1'),pc=E.addEntity(scene,{kind:'pc',name:'Raziel',x:4,y:5});
+ const npc=E.addEntity(scene,{kind:'enemy',name:'Goblin',x:8,y:9});
+ const encounter='30000000-0000-4000-8000-000000000001';
+ const player='20000000-0000-4000-8000-000000000001',enemy='npc:goblin-scout';
+ E.bindEntity(scene,pc.id,player,encounter);E.bindEntity(scene,npc.id,enemy,encounter);
+ A.strictEqual(scene.meta.combatEncounterId,encounter);
+ const roundTrip=E.deserializeScene(E.serializeScene(scene));
+ A.deepStrictEqual(roundTrip.entities.map(e=>e.actorId),[player,enemy]);
+ A.strictEqual(roundTrip.meta.combatEncounterId,encounter);
+ A.throws(()=>E.bindEntity(scene,npc.id,player,encounter),/zaten haritada bağlı/);
+ E.bindEntity(scene,pc.id,'',encounter);
+ A.strictEqual(scene.entities[0].actorId,undefined);
+ A.strictEqual(scene.meta.combatEncounterId,encounter);
+ E.bindEntity(scene,npc.id,'',encounter);
+ A.strictEqual(scene.meta.combatEncounterId,undefined);
+ const single=E.addEntity(scene,{kind:'enemy',name:'Tek harf NPC',x:10,y:10});
+ E.bindEntity(scene,single.id,'npc:x',encounter);
+ A.strictEqual(E.deserializeScene(E.serializeScene(scene)).entities.find(e=>e.id===single.id).actorId,'npc:x');
+ return'oyuncu/NPC actorId korunur; tekil bağ, tek karakterli NPC kimliği ve temizleme doğrulandı'
+});
+T('21. Nesneye savaşçı bağlanamaz; bozuk bağlantılar JSON yüklemesinde reddedilir',()=>{
+ const scene=G('han','ACTOR-BIND-2'),obj=E.addEntity(scene,{kind:'object',type:'chest',name:'Sandık',x:4,y:5});
+ A.throws(()=>E.bindEntity(scene,obj.id,'npc:goblin-scout','30000000-0000-4000-8000-000000000002'),/Nesne savaşçıya bağlanamaz/);
+ const base=E.generateScene({type:'han',seed:'ACTOR-BIND-3'});
+ const a=E.addEntity(base,{kind:'pc',name:'A',x:4,y:5});
+ const b=E.addEntity(base,{kind:'pc',name:'B',x:5,y:5});
+ E.bindEntity(base,a.id,'20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000003');
+ const raw=JSON.parse(E.serializeScene(base));raw.entities.find(x=>x.id===b.id).actorId=a.actorId;
+ A.throws(()=>E.deserializeScene(JSON.stringify(raw)),/birden fazla harita varlığına bağlanmış/);
+ return'nesne bağlama ve yinelenen savaşçı tokenı reddedildi'
+});
 for(const r of R)console.log(r[0].padEnd(6),r[1],r[2]?'→ '+r[2]:'');console.log('\nSonuç:',R.filter(r=>r[0]==='GEÇTİ').length+'/'+R.length,'geçti');process.exit(R.some(r=>r[0]==='KALDI')?1:0);
