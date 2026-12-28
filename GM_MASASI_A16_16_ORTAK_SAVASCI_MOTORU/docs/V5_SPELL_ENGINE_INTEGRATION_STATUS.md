@@ -20,12 +20,32 @@ The existing V1 modules are kept together under `src/`:
 
 Spell V1 regression tests live in `tests/spell-*.test.js` and have a dedicated GitHub Actions workflow.
 
-## Still required before claiming live V5 combat/spell completion
+## Atomic Spell Cast Owner V1 — implementation in progress
 
-1. Combat Owner must own authoritative attack/action execution and call the shared A16.16 reducer for each NPC/monster target. It must commit all affected combatant projections, events, revision checks, receipt and outbox in one transaction.
-2. Player characters require a deliberate adapter to their authoritative character records and resources. Do not coerce PC IDs into the current `npc:<slug>` schema or duplicate the authoritative character HP/resource store.
-3. Runtime/Combat Owner must expose signed, capability-checked action commands; dice must be backed by S-02 receipts, not client-provided totals.
-4. Spell Owner/Runtime routing and the atomic spell commit transaction must bind the Spell Operation, current character revision, resource reservation, concentration/action economy, all A16.16 event drafts, owner receipt and outbox in one commit.
-5. Spell effects outside attack/damage currently require typed handlers and A16.16 event mappings before they can be enabled. No silent fallback to narrative-only mechanics.
+The additive migration `20261228190000_v5_atomic_spell_cast_owner_v1.sql` adds a verified 2014 spell catalog, 2014 single-class spell-slot progression, and `gm_v5_cast_spell_v1`. Runtime exposes a signed `GM_GAME_COMMAND_V1` `cast_spell` action and Combat Owner verifies the Runtime attestation before calling that RPC.
 
-No live Supabase migrations or Edge Functions are deployed by adding these source files. No production data is touched by the CI workflow.
+The database function is designed as one PostgreSQL transaction. It locks the active encounter, player character, S-02 approval binding and turn-economy row; validates the spell, casting time, known/prepared access, slot level, current slot count, current actor, action/bonus-action restrictions, target AC and spell attack modifier; updates the character's `usedSlots` and concentration marker; updates turn action markers; applies typed damage by calling the existing `gm_v5_apply_combat_effects_v1` inside the same transaction; then writes the `combat.spell.cast` domain event, transactional outbox row and owner operation receipt. A child damage/outbox failure raises an exception and rolls back the parent spell slot, concentration, action and all combat writes.
+
+The initial handler is intentionally narrow:
+- Verified PHB/XGE/SCAG catalogue entries from the current schema-1.2.0 batches are installed; only action/bonus-action spells with directly supported attack/damage recipes may commit.
+- One selected creature and one attack instance per attack recipe are supported. Direct damage and hit-triggered damage to the original target are supported.
+- Reactions, rituals, timed/special casting times, area/save effects, multi-target, scaled multi-beam attacks, condition/advantage/speed/forced-movement effects, consumed material components, multiclass slot calculation and Mystic Arcanum fail closed.
+- Character spellcasting state remains on `dnd_players.character.spellcasting`; it is not copied into the S-02 approved mechanical signature. The current S-02 binding revision is checked and locked.
+- Spell attack totals, component validation and damage totals are currently GM-attested inputs to the signed Runtime command. The Owner independently recomputes spell attack ability/proficiency and hit/miss against current AC, but this revision does not add a dedicated S-02 spell attack/damage receipt protocol or independently recompute damage dice totals.
+- Concentration marker replacement is atomic. Removing an old concentration spell's ongoing typed effects and requesting Constitution saves after damage are not implemented by this bounded cast handler; those need follow-up effect/lifecycle handlers.
+
+The matching PostgreSQL acceptance test covers slot progression, the two first-level Wizard slots, action economy, the 2014 bonus-action spell restriction, concentration marker replacement, duplicate operation replay, empty-slot rejection and rollback when the nested combat outbox insert fails.
+
+This source implementation and its CI do not deploy migrations or Edge Functions to production. The real Supabase Edge Runtime signing-key smoke test and production deployment gates in `README.tr.md` remain separate.
+
+## Remaining gates before broader live V5 spell support
+
+The first atomic cast path and signed Runtime/Combat Owner route are now implemented and covered by CI. This does not mean every 2014 spell is live-ready.
+
+1. **Independent spell dice receipts:** this first Owner route accepts GM-attested attack totals and damage totals in the signed command. The Owner rechecks the spell attack modifier, current target AC, natural 1/20 and hit/miss; a dedicated S-02 spell attack/damage receipt contract is still required to independently verify roll provenance and damage dice totals.
+2. **Concentration lifecycle:** the cast transaction atomically replaces the character's concentration marker. It does not yet expire the previous spell's persistent typed effects or request Constitution saving throws when the concentrating caster takes damage.
+3. **More effect handlers:** area and saving-throw spells, secondary/multiple targets, scaled multi-beam attacks, conditions, advantage/disadvantage, speed, forced movement, later-turn triggers, reactions, rituals, consumed material components, multiclass slot calculation and Mystic Arcanum remain fail-closed until their typed handlers and event contracts exist.
+4. **Browser table wiring:** this PR exposes a signed Runtime `cast_spell` command and Owner route. The production table UI still needs to prepare the authoritative request, present the required GM roll/component confirmations, call the Runtime route, and refresh the committed projections.
+5. **Production rollout:** the migration and Edge Functions are not deployed by CI. The target Supabase project's signing-key smoke test, migration apply, Edge Function deploy and a room-scoped end-to-end smoke test remain explicit rollout steps. The V5 feature flag must remain disabled until those gates pass.
+
+The disposable PostgreSQL tests do not touch production data.

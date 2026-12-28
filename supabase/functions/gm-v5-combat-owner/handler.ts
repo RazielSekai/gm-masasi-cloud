@@ -26,6 +26,7 @@ const INITIATIVE_CAPABILITIES = ["combat.encounter.create", "combat.encounter.qu
 const EFFECT_CAPABILITIES = ["combat.encounter.query", "combat.effect.apply"];
 const ATTACK_RECEIPT_CAPABILITIES = ["combat.attack.receipt.apply"];
 const TURN_ADVANCE_CAPABILITIES = ["combat.encounter.query", "combat.turn.advance"];
+const SPELL_CAST_CAPABILITIES = ["combat.encounter.query", "combat.spell.cast"];
 
 type OwnerRequest = OwnerDigestInput & {
   request_id: string;
@@ -33,7 +34,7 @@ type OwnerRequest = OwnerDigestInput & {
 };
 
 type OwnerEnvelope = {
-  action: "execute" | "query_result" | "query_encounter" | "resolve_initiative" | "apply_effects" | "apply_attack_receipt" | "advance_turn";
+  action: "execute" | "query_result" | "query_encounter" | "resolve_initiative" | "apply_effects" | "cast_spell" | "apply_attack_receipt" | "advance_turn";
   request: OwnerRequest;
   attestation: RuntimeAttestation;
 };
@@ -123,6 +124,8 @@ function validateOwnerRequest(value: unknown, action: OwnerEnvelope["action"]): 
     ? "combat.initiative.resolve"
     : action === "apply_effects"
     ? "combat.effect.apply"
+    : action === "cast_spell"
+    ? "combat.spell.cast"
     : action === "apply_attack_receipt"
     ? "combat.attack.receipt.apply"
     : action === "advance_turn"
@@ -192,6 +195,47 @@ function validateOwnerRequest(value: unknown, action: OwnerEnvelope["action"]): 
         !Number.isSafeInteger(value.payload.expected_revision) || Number(value.payload.expected_revision) < 1) {
       throw new Error("OWNER_ATTACK_RECEIPT_PAYLOAD_INVALID");
     }
+  } else if (action === "cast_spell") {
+    if (!isRecord(value.payload) ||
+        !onlyKeys(value.payload, ["encounter_id", "expected_revision", "caster_member_id",
+          "expected_character_revision", "expected_turn_revision", "spell_id", "slot_level",
+          "components_validated", "attack_results", "effects"]) ||
+        typeof value.payload.encounter_id !== "string" || !UUID_RE.test(value.payload.encounter_id) ||
+        typeof value.payload.caster_member_id !== "string" || !UUID_RE.test(value.payload.caster_member_id) ||
+        !Number.isSafeInteger(value.payload.expected_revision) || Number(value.payload.expected_revision)<1 ||
+        !Number.isSafeInteger(value.payload.expected_character_revision) || Number(value.payload.expected_character_revision)<1 ||
+        !Number.isSafeInteger(value.payload.expected_turn_revision) || Number(value.payload.expected_turn_revision)<1 ||
+        typeof value.payload.spell_id !== "string" || !/^[a-z0-9]+(?:_[a-z0-9]+)*$/.test(value.payload.spell_id) ||
+        !Number.isInteger(value.payload.slot_level) || Number(value.payload.slot_level)<0 || Number(value.payload.slot_level)>9 ||
+        value.payload.components_validated !== true ||
+        !Array.isArray(value.payload.attack_results) || value.payload.attack_results.length>20 ||
+        !Array.isArray(value.payload.effects) || value.payload.effects.length>8) {
+      throw new Error("OWNER_SPELL_CAST_PAYLOAD_INVALID");
+    }
+    for (const raw of value.payload.attack_results) {
+      if (!isRecord(raw) || !onlyKeys(raw, ["effect_id", "attack_instance_id", "target_actor_id", "natural", "total"]) ||
+          typeof raw.effect_id !== "string" || !/^[a-z0-9_]{1,120}$/.test(raw.effect_id) ||
+          typeof raw.attack_instance_id !== "string" ||
+          !new RegExp("^"+raw.effect_id+":attack:[1-9][0-9]*$").test(raw.attack_instance_id) ||
+          typeof raw.target_actor_id !== "string" || raw.target_actor_id.length<1 || raw.target_actor_id.length>100 ||
+          !Number.isInteger(raw.natural) || Number(raw.natural)<1 || Number(raw.natural)>20 ||
+          !Number.isInteger(raw.total) || Number(raw.total)<0 || Number(raw.total)>10000) {
+        throw new Error("OWNER_SPELL_ATTACK_RESULT_INVALID");
+      }
+    }
+    const damageTypes = new Set(["acid","bludgeoning","cold","fire","force","lightning",
+      "necrotic","piercing","poison","psychic","radiant","slashing","thunder"]);
+    for (const raw of value.payload.effects) {
+      if (!isRecord(raw) || !onlyKeys(raw, ["effect_id","target_actor_id","amount","damage_type","attack_instance_id"]) ||
+          typeof raw.effect_id !== "string" || !/^[a-z0-9_]{1,120}$/.test(raw.effect_id) ||
+          typeof raw.target_actor_id !== "string" || raw.target_actor_id.length<1 || raw.target_actor_id.length>100 ||
+          !Number.isSafeInteger(raw.amount) || Number(raw.amount)<0 || Number(raw.amount)>99999 ||
+          typeof raw.damage_type !== "string" || !damageTypes.has(raw.damage_type.toLowerCase()) ||
+          (raw.attack_instance_id !== undefined &&
+            (typeof raw.attack_instance_id !== "string" || !/^[a-z0-9_]+:attack:[1-9][0-9]*$/.test(raw.attack_instance_id)))) {
+        throw new Error("OWNER_SPELL_EFFECT_DRAFT_INVALID");
+      }
+    }
   } else if (action === "apply_effects") {
     if (!isRecord(value.payload) ||
         !onlyKeys(value.payload, ["encounter_id", "expected_revision", "effects"]) ||
@@ -255,6 +299,7 @@ function validateOwnerRequest(value: unknown, action: OwnerEnvelope["action"]): 
       JSON.stringify(auth.capabilities) !== JSON.stringify(
         action === "resolve_initiative" ? INITIATIVE_CAPABILITIES :
           action === "apply_effects" ? EFFECT_CAPABILITIES :
+          action === "cast_spell" ? SPELL_CAST_CAPABILITIES :
           action === "apply_attack_receipt" ? ATTACK_RECEIPT_CAPABILITIES :
           action === "advance_turn" ? TURN_ADVANCE_CAPABILITIES : CAPABILITIES
       )) {
@@ -270,8 +315,8 @@ function validateEnvelope(value: unknown): OwnerEnvelope {
   }
   if (value.action !== "execute" && value.action !== "query_result" &&
       value.action !== "query_encounter" && value.action !== "resolve_initiative" &&
-      value.action !== "apply_effects" && value.action !== "apply_attack_receipt" &&
-      value.action !== "advance_turn") {
+      value.action !== "apply_effects" && value.action !== "cast_spell" &&
+      value.action !== "apply_attack_receipt" && value.action !== "advance_turn") {
     throw new Error("OWNER_ACTION_INVALID");
   }
   const ownerRequest = validateOwnerRequest(value.request, value.action);
@@ -928,6 +973,34 @@ async function resolveInitiativeOperation(
           });
         if (!isRecord(receiptResult)) return errorResponse(502,"COMBAT_ATTACK_RECEIPT_RESULT_INVALID");
         return jsonResponse(200,{contract_version:"GM_OWNER_RESULT_V1",...receiptResult});
+      }
+
+      if (envelope.action === "cast_spell") {
+        const payload=request.payload as AnyRecord;
+        const spellResult=await rpc(fetchImpl,supabaseUrl,serviceKey,
+          "gm_v5_cast_spell_v1",{
+            p_room_id:request.room_id,
+            p_world_id:request.world_id,
+            p_campaign_id:request.campaign_id,
+            p_encounter_id:payload.encounter_id,
+            p_expected_revision:payload.expected_revision,
+            p_expected_character_revision:payload.expected_character_revision,
+            p_expected_turn_revision:payload.expected_turn_revision,
+            p_gm_user_id:auth.subject.slice(5),
+            p_caster_member_id:payload.caster_member_id,
+            p_command_id:request.command_id,
+            p_operation_id:request.operation_id,
+            p_request_id:request.request_id,
+            p_idempotency_key:request.idempotency_key,
+            p_request_digest:request.request_digest,
+            p_spell_id:payload.spell_id,
+            p_slot_level:payload.slot_level,
+            p_components_validated:payload.components_validated,
+            p_attack_results:payload.attack_results,
+            p_effects:payload.effects,
+          });
+        if (!isRecord(spellResult)) return errorResponse(502,"COMBAT_SPELL_CAST_RESULT_INVALID");
+        return jsonResponse(200,{contract_version:"GM_OWNER_RESULT_V1",...spellResult});
       }
 
       if (envelope.action === "apply_effects") {
