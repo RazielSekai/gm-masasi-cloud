@@ -28,7 +28,7 @@ The cursor is deliberately small. It contains no quest, clue, NPC or player stat
 
 ## Commit request and compare-and-swap plan
 
-The server derives a stable UUIDv5 `commit_id` from the authenticated room ID, verified runtime `operation_id` and declared transition ID. This makes retries stable across later room turns. The model and browser never choose this key; `operation_id` is accepted only after the existing runtime-attestation verification. The request also names the transition being considered, but the package remains authoritative for its source node and target node.
+The server derives a stable UUIDv5 `commit_id` from the authenticated room ID and verified runtime `operation_id` only. The transition ID is deliberately excluded: a changed model proposal for the same signed operation must collide with the original receipt and return an idempotency conflict, not create a second key. This makes retries stable across later room turns. The model and browser never choose this key; `operation_id` is accepted only after the existing runtime-attestation verification. The request also names the transition being considered, but the package remains authoritative for its source node and target node.
 
 The planner requires all of the following:
 
@@ -118,7 +118,7 @@ The stored plan is compared as JSONB on retry, so all plan fields must match, no
 - Requires an internally supplied authenticated room UUID and verified runtime operation UUID; it does not expose an HTTP route or treat model/browser fields as authentication.
 - Loads an existing package only by package ID/version from the persisted room cursor. A first cursor can be initialized only from a trusted `initialPackageValue` passed by server code.
 - Reads the cursor and package from server dependencies, then the trusted room context RPC. The context RPC returns the latest committed evidence turn itself when called with a null turn argument.
-- Derives a stable UUIDv5 commit idempotency key from room + attested operation + transition, so a retried operation finds the original receipt even after the room has advanced to a later turn.
+- Derives a stable UUIDv5 commit idempotency key from room + attested operation only (not the model-selected transition), so a changed proposal for the same signed operation collides with the original receipt and an exact retry finds it even after later room turns.
 - Checks a durable receipt before reading the latest evidence snapshot. Exact retries return `idempotent_replay` without calling the write RPC or requiring old room state to remain current.
 - Re-runs the pure planner before any write. It sends only a `prepared` plan to the commit dependency; all rejected, ambiguous, stale or unavailable states fail closed.
 
