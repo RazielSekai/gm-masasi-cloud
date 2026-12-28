@@ -796,8 +796,10 @@ BEGIN
     v_new_spellcasting:=jsonb_set(v_new_spellcasting,'{concentrationDurationMultiplier}','1'::jsonb,true);
   END IF;
   v_new_spellcasting:=jsonb_set(v_new_spellcasting,'{updatedAt}',to_jsonb(v_now::text),true);
-  -- Patch only the spellcasting JSON path on the locked live row. Do not write
-  -- a stale whole-character snapshot or touch the guarded HP/conditions fields.
+  -- The table guard covers every character-column write. This signed,
+  -- SECURITY DEFINER owner only patches spellcasting on the locked row; use the
+  -- same transaction-local authorization marker as the existing Combat Owner.
+  PERFORM set_config('gm_combat.hp_write_authorized','on',true);
   UPDATE public.dnd_players
      SET character=jsonb_set(character,'{spellcasting}',v_new_spellcasting,true)
    WHERE id=p_caster_member_id AND room_id=p_room_id;
