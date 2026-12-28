@@ -163,7 +163,7 @@ BEGIN
             CASE WHEN jsonb_typeof(p_character->'armorProficiencies') = 'array'
               THEN p_character->'armorProficiencies' ELSE '[]'::jsonb END
           ) p(value)
-         WHERE lower(p.value) IN ('shield','kalkan','all','tüm zırhlar','tum zirhlar','tüm','tum')
+         WHERE lower(p.value) IN ('shield','kalkan','all','tüm zırh ve kalkanlar','tum zirh ve kalkanlar','tüm zırhlar ve kalkanlar','tum zirhlar ve kalkanlar')
       )
       OR EXISTS (
         SELECT 1
@@ -171,7 +171,7 @@ BEGIN
             CASE WHEN jsonb_typeof(p_character->'classArmorProficiencies') = 'array'
               THEN p_character->'classArmorProficiencies' ELSE '[]'::jsonb END
           ) p(value)
-         WHERE lower(p.value) IN ('shield','kalkan','all','tüm zırhlar','tum zirhlar','tüm','tum')
+         WHERE lower(p.value) IN ('shield','kalkan','all','tüm zırh ve kalkanlar','tum zirh ve kalkanlar','tüm zırhlar ve kalkanlar','tum zirhlar ve kalkanlar')
       );
     v_shield_proficient := v_class_shield OR v_explicit_shield;
   END IF;
