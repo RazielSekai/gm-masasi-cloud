@@ -2,56 +2,66 @@
 
 **Tarih:** 2026-12-28  
 **Dal:** `feature/equipment-rules-v1-armor`  
-**Kapsam:** İlk zırh kuralı dilimi (EQ-ARM-001–005'in uygulanabilir bölümü)  
-**Kanonik kural kaynağı:** D&D 5e 2014 / Kanguen 5eTürkçe
+**Kapsam:** EQ-ARM-001–005'in ilk uçtan uca zırh dilimi  
+**Kanonik kurallar:** D&D 5e 2014 / Kanguen 5eTürkçe  
+**PR:** https://github.com/RazielSekai/gm-masasi-cloud/pull/63
 
 ## Yapılan değişiklikler
 
-1. `equipment2014/equipment-rules.v1.cjs` altında saf ve deterministik bir kural çekirdeği eklendi. Aynı dosyanın içeriği üretim standalone HTML dosyasına işaretli bir blok olarak gömülüdür; regresyon testi iki kopyanın birebir aynı kalmasını denetler.
-2. Üretim HTML'sindeki zırh AC hesabı bu çekirdeğe bağlandı:
-   - Hafif zırh: tam Çeviklik değiştiricisi.
-   - Orta zırh: en fazla +2; negatif Çeviklik değiştiricisi korunur.
-   - Ağır zırh: Çeviklik değiştiricisi uygulanmaz.
-3. Ağır zırhın Kuvvet gereksinimi hareket cezası kural çekirdeğine taşındı. Kuvvet yetersizse yürüme hızı 10 fit azalır; Mithral'in `ignoreStrengthRequirement` etkisi ve mevcut ırksal hız istisnası bu cezayı kaldırır.
-4. Kanguen `basicitems.json` kayıtlarındaki `strength` ve `stealth` alanları temel ekipman tanımına aktarılır. Aynı alanlar GM_UPDATE envanter snapshot'ında da korunur. Böylece sunucuya gönderilen eşya örneği bu kural metaverisini kaybetmez.
-5. Zırhın Gizlenme dezavantajı ve Mithral'in `noStealthDisadvantage` istisnası GM ekipman özetine yansıtılır.
-6. Zırh/kalkan yeterliliği, ilgili Kuvvet/Çeviklik zarlarında dezavantaj ve büyü yapma engeli için ortak kural çözümleyicisi eklendi.
+1. `equipment2014/equipment-rules.v1.cjs` saf/deterministik kural çekirdeği eklendi. Üretim standalone HTML içinde aynı kaynak işaretli blokla gömülü; test, kopyaların birebir eşitliğini doğrular.
+2. Standalone zırh AC'si çekirdeğe bağlı:
+   - Hafif: tam Çeviklik değiştiricisi.
+   - Orta: en fazla +2; negatif Çeviklik değiştiricisi korunur.
+   - Ağır: Çeviklik değiştiricisi uygulanmaz.
+3. Ağır zırh Kuvvet gereksinimi cezası (10 fit yürüme hızı) ortak kural çekirdeğine bağlı. Mithral `ignoreStrengthRequirement` ve ırksal ağır zırh hız istisnası dikkate alınır.
+4. Kanguen temel katalog `strength` ve `stealth` alanları item tanımına, envanter snapshot'ına ve GM_UPDATE aktarımına taşınır.
+5. S-02 için sunucu taraflı migration eklendi:
+   - Güncel kayıtlı envanterden kuşanılmış zırh/kalkanı okur.
+   - Sınıf ve açık yeterliliklerle uyumu belirler.
+   - Yeterliliği olmayan zırh/kalkanın Kuvvet/Çeviklik kontrolleri, kurtarmaları ve saldırı zarları için dezavantaj üretir.
+   - Zırhın Gizlenme dezavantajını ve Mithral istisnasını DEX/Gizlenme zarına bağlar.
+   - Kural sonucu sunucuda hesaplanır; istemciden gelen avantaj/dezavantaj talebine güvenilmez.
+6. S-02 silah saldırısı makbuzu için ayrı migration eklendi. Bu migration V5 S-02 weapon-attack RPC kurulduktan sonra çalıştırılır. Zırh yeterliliği kaynaklı dezavantaj, saldırı için önceden verilmiş avantajı normal zar durumuna indirir; aksi durumda dezavantaj uygular.
+7. Standalone büyü seçimi ve hamle gönderimi, zırh/kalkan yeterliliği yoksa büyü taslağını reddeder ve gönderimde tekrar kontrol eder.
 
-## Testler
+## Test ve kabul kanıtları
 
-`tests/equipment-rules-2014/armor-rules.test.cjs` şu davranışları kapsar:
+### Node / standalone testleri
 
-- Hafif, orta ve ağır zırh AC formülleri.
-- Orta zırhta negatif Çeviklik değiştiricisi.
-- Ağır zırh Kuvvet gereksinimi ve 10 fit ceza.
-- Mithral ve ırksal hız istisnaları.
-- Zırh Gizlenme dezavantajı ve Mithral istisnası.
-- Zırh/kalkan yeterliliği, STR/DEX d20 dezavantaj kapsamı ve büyü engeli.
-- Üretim HTML'si ile kaynak kural çekirdeğinin birebir eşleşmesi.
-- Kanguen zırh metaverisinin dönüştürücü ve snapshot içinde korunması.
+`tests/equipment-rules-2014/armor-rules.test.cjs` temel AC, Mithral, Kuvvet cezası, zırh yeterliliği, Stealth ve standalone parity testlerini içerir. Ayrıca büyü hazırlama ve hamle gönderiminde iki ayrı yeterlilik kontrolünün mevcut olduğunu doğrular.
 
-Yerel kaynak çekirdeği testleri 14/14 geçti. HTML sözleşme testleri GitHub CI çalışma alanında tam standalone dosyası mevcut olduğunda ayrıca çalışır.
+### S-02 PostgreSQL kabul testi
 
-## Bilinçli olarak tamamlanmamış işler
+`tests/gm-v5-core-01a/s02-armor-roll-rules.sql` şu durumları gerçek S-02 GM zar RPC'si üzerinden doğrular:
 
-Bu dal, zırh kurallarının tamamının uçtan uca uygulandığı anlamına gelmez.
+- Yeterliliği olmayan Sihirbaz + hafif zırh/kalkan: STR/DEX iki zar ile, CON tek zar.
+- Yeterliğe sahip Düzenbaz + Dolgu Zırh: zırh yeterlilik cezası yok; Gizlenme dezavantajı var.
+- `noStealthDisadvantage` Mithral etkisi Gizlenme dezavantajını kaldırır.
+- Yalnızca yeterliliği olmayan kalkan da ceza ve büyü engeli üretir.
+- Sınıflandırması bilinmeyen zırh fail-closed davranır.
+- Test kendi transaction'ını `ROLLBACK` ile kapatır; daha sonraki makbuz testlerine yapay zar veya karakter değişikliği bırakmaz.
 
-- `armorDisadvantageForRoll` saf kural API'si hazır; ancak S-02 yetenek kontrolü, kurtarma zarı ve saldırı makbuzu yollarına henüz bağlanmadı.
-- Yeterliliği olmayan zırh/kalkan için büyü engeli API'de tanımlı; büyü kullanma/atma giriş noktasında henüz zorlanmıyor.
-- Gizlenme dezavantajı GM ekipman özetinde görünür; otomatik Gizlenme zarına henüz eklenmiyor.
-- Zırh giyme/çıkarma süreleri ve kampanya zamanı bağlantısı bu dilimde ele alınmadı.
-- Bu değişiklikler silah saldırısı, HP yazımı, S-02 makbuzları veya V5 canlı oynanabilirlik kapısını değiştirmez.
+### V5 silah saldırısı kabul testi
+
+`tests/gm-v5-core-01a/s02-weapon-attack-receipts.sql`, zırh yeterliliği olmayan Sihirbazın saldırı işaretçisi avantaj verse dahi sunucu tarafından normal (tek D20) saldırı zarı atıldığını, makbuzda `armor_rule_disadvantage=true` döndüğünü ve silahın açıkça tanımlanmış ayrı yeterliliğinin korunduğunu doğrular.
+
+## Bilinçli sınırlar
+
+- Büyü engeli karakter arayüzündeki büyü seçimi ve hamle gönderimi noktasında çift kontrol edilir. Bu dalda tam sunucu taraflı büyü çözümleyici/atış sahibi henüz bulunmadığı için, oyuncunun büyü panelini kullanmadan sohbet alanına elle büyü metni yazması ayrı bir sunucu tarafından reddedilmiş büyü işlemi sayılmaz. Gerçek büyü motoru/Combat Owner bağlantısı tamamlandığında bu kural aynı sunucu kural çekirdeğine bağlanmalıdır.
+- Zırh giyme/çıkarma süreleri ve kampanya zamanı bağlantısı henüz uygulanmadı.
+- Bu değişiklik, weapon attack receipt -> Combat Owner -> HP işleminin V5 üretim kapısının tamamını kanıtlamaz; mevcut savaş testleri yalnızca kendi test fixture'ında doğrulama sağlar.
+- Zırh kurallarının bütün karakter sınıfları/alt sınıfları, özel eğitimler ve homebrew yeterlilikleri için kapsamı ayrı kabul testleriyle genişletilmelidir.
 
 ## Güvenlik ve geçiş
 
-- Supabase migration, Edge Function, canlı veritabanı, oda veya karakter verisi değiştirilmedi.
-- V4/V5 veri şeması ve mevcut envanter alanları kaldırılmadı.
-- Üretim HTML dosyası güncellendi; main dalına henüz birleştirilmedi.
-- Ana CI, bu kural test dosyasını PR akışında çalıştıracak şekilde genişletildi.
+- Migration'lar yalnızca repository'ye eklendi ve izole CI PostgreSQL fixture'larında deneniyor; canlı Supabase'e uygulanmadı.
+- Canlı oda, karakter veya envanter verisi değiştirilmedi.
+- V4/V5 kayıt şeması kaldırılmadı; migration mevcut JSONB envanter snapshot'ını okur.
+- Üretim standalone HTML branch içinde güncellendi; `main` dalına henüz birleştirilmedi.
 
 ## Kaynak izi
 
 - Kanguen Quick Reference: https://kanguen.github.io/quickreference.html#quickreference,0
 - Temel ekipman JSON: https://github.com/kanguen/kanguen.github.io/blob/master/data/basicitems.json
-- Denetim sırasında okunan temel ekipman Git blob SHA: `89792673abd8e1eee95d1790e88023820765940e`
+- Denetlenen temel ekipman Git blob SHA: `89792673abd8e1eee95d1790e88023820765940e`
 - Ön denetim: [DND5E_2014_EQUIPMENT_RULE_AUDIT_V1.md](DND5E_2014_EQUIPMENT_RULE_AUDIT_V1.md)
