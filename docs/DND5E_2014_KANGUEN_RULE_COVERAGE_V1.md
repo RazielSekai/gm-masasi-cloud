@@ -38,7 +38,7 @@ Bu dosya Kanguen sol menüsündeki beş kural bölümünün eksiksiz kapsam list
 | Aletler — Zanaatkar Aletleri, Kılık Değiştirme Kiti, Sahtecilik Kiti, Oyun Seti, Otacılık Kiti, Müzik Enstrümanı, Rotacılık Aletleri, Zehircilik Kiti, Hırsızlık Aletleri | KATALOG | Alet türü ve ilgili beceri/uzmanlık verileri envanterde tutulabilir; alet kullanımına özel eylem, DC ve sonuç kuralları ayrı iş kalemi. |
 | Ticari Mallar | KATALOG | 2014 ticari mal tablosu katalog verisi olarak bulunur; alış/satış fiyatı ve ekonomi ledger işlemleri ayrıca test edilmeli. |
 | Servet — Para Sistemi, Standart Takas Oranları, Hazine Satma, Silahlar/Zırhlar/Diğer Ekipmanlar, Büyülü Eşyalar, Değerli Taşlar/Mücevherler/Sanat Nesneleri | KISMİ | Para birimi ağırlığı ve kupür değerleme yardımcıları/ekonomi referansı vardır. Gerçek bakiye değişimi istemci tarafından doğrudan yapılamaz; satın alma, satış, takas ve ganimet V4 ledger üzerinden atomik olmalıdır. |
-| Silahlar — 41 satırlı Silahlar tablosu, Silah Uzmanlığı, Silah Özellikleri, Cephane, Beceri, Ağır, Hafif, Kurmalı, Menzil, Erişim, Özel, Fırlatma, Çift El, Değişken, Doğaçlama Silahlar, Gümüş Kaplı Silahlar, Süvari Mızrağı, Ağ | KISMİ | Ağır silah/Küçük boy dezavantajı ve uyumlu cephane ailesi kontrolü ile atomik cephane tüketimi ana dala alınmıştır. Finesse ve bazı temel silah saldırısı bonusları da mevcut saldırı RPC'sindedir. Loading, Light/iki silahla dövüşme, reach, thrown, two-handed/versatile, yakın dövüş mesafesinde menzilli saldırı, improvised, silvered ve lance/net istisnaları tam saldırı/eşya motoruna bağlanmamıştır. |
+| Silahlar — 41 satırlı Silahlar tablosu, Silah Uzmanlığı, Silah Özellikleri, Cephane, Beceri, Ağır, Hafif, Kurmalı, Menzil, Erişim, Özel, Fırlatma, Çift El, Değişken, Doğaçlama Silahlar, Gümüş Kaplı Silahlar, Süvari Mızrağı, Ağ | KISMİ | Ağır silah/Küçük boy dezavantajı ve uyumlu cephane ailesi kontrolü ile atomik cephane tüketimi ana dala alınmıştır. S-02 saldırı makbuzu ayrıca sabit İki El özelliğini, Çok Yönlü silahın seçilmiş iki-el tutuşunu, ikinci el/kalkan çakışmasını ve bu tutuşta Çok Yönlü hasar zarını sunucu tarafında doğrular; iki-el tutuşunda Düello bonusu uygulanmaz. Loading, Light/iki silahla dövüşme, reach, thrown, yakın dövüş mesafesinde menzilli saldırı, improvised, silvered ve lance/net istisnaları tam saldırı/eşya motoruna bağlanmamıştır. |
 
 ## 3. Oyunu Oynama
 
@@ -100,7 +100,7 @@ Quick Reference'ın beş kural bölümüne ek olarak Kanguen ana sayfasında **S
 ## Öncelikli uygulama sırası
 
 1. Ekonomi referansı ve kupür hesabı — PR #72.
-2. Silah özelliklerinin geri kalanı: Loading, Light/two-weapon, Reach, Thrown, Two-Handed/Versatile, menzilli saldırı dezavantajı, özel/improvised/silvered silahlar.
+2. Silah özelliklerinin geri kalanı: Loading, Light/two-weapon, Reach, Thrown, menzilli saldırı dezavantajı, özel/improvised/silvered silahlar.
 3. Zırh giyme/çıkarma süresi ve ağır zırh Kuvvet şartının hareket hızı zinciri.
 4. Grapple, shove, opportunity attack, cover, movement, mounted combat ve turn action economy.
 5. HP/hasar/direnç/iyileştirme/temporary HP/death save uçtan uca Combat Owner kabulü.
