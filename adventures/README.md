@@ -97,17 +97,17 @@ Resolver hâlâ doğrudan geçiş kabul etmez: şartlar karşılansa bile değer
 
 `supabase/functions/_shared/adventure-transition-adapter.v1.ts`, mevcut doğrulayıcıları ve SQL RPC'lerini dependency-injected bir sunucu akışında birleştirir. Oda UUID'sini ve runtime `operation_id` değerini yalnızca GM Orchestrator'ın önceden doğruladığı iç bağlamdan almalıdır. Commit UUID'si bu iki kimlik ve geçiş ID'sinden sunucu tarafında kararlı UUIDv5 olarak türetilir; aynı imzalı işlem tekrarlandığında yeni oda turu veya kanıt snapshot'ı gerekmeden kalıcı makbuzdan replay yapılabilir.
 
-Adaptör bir HTTP endpoint değildir ve tek başına kimlik doğrulamaz. `adventure-transition-supabase.v1.ts` servis rolüyle sabit PostgREST RPC bağımlılıklarını sağlar; ancak bu bağımlılıklar henüz Orchestrator tarafından çağrılmıyor. Değiştirilemez paket yükleyicisi ve mevcut GM Orchestrator bağlantısı hâlâ gerekli. İlk cursor kurulumu da yalnızca güvenilir sunucu kodunun verdiği başlangıç paketiyle yapılabilir; model paket atayamaz.
+Adaptör bir HTTP endpoint değildir ve tek başına kimlik doğrulamaz. `adventure-transition-supabase.v1.ts` servis rolüyle sabit PostgREST RPC bağımlılıklarını sağlar. Migration içinde `gm_adventure.packages` sürümlü, değiştirilemez özel paket deposu bulunur; servis RPC'leri paketi tam kimlik/sürümle okur ve aynı sürüme farklı içerik kaydını reddeder. İlk paket kaydı yine yalnızca güvenilir sunucu kodunun verdiği, TypeScript validator'dan geçmiş paketle yapılabilir; model paket atayamaz. GM Orchestrator henüz bu adaptörü çağırmıyor.
 
 ## Bilinçli olarak kapsam dışı
 
 - Branch'teki PostgreSQL migration'ının Supabase canlı veritabanına uygulanması.
-- Değiştirilemez paket yükleyicisi ve GM Orchestrator / Edge entegrasyonu.
+- Güvenilir ilk paket içeriği kaynağı ve GM Orchestrator / Edge entegrasyonu.
 - Gemini / Macera Gözcüsü çağrısı ve tarayıcı/oyuncu arayüzü entegrasyonu.
 - Mevcut oyun mekanikleri, hafıza, NPC, görev, envanter, savaş veya sahne motorlarında değişiklik.
 - Deployment, PR açılması veya main'e merge.
 
-Branch'te SQL storage adapter'ı, dependency-injected sunucu geçiş yardımcısı ve servis rolüyle çalışan PostgREST bağımlılık sağlayıcısı bulunur; ancak değiştirilemez paket yükleyicisi ve bunu yalnızca oda/runtime yetkilendirmesinden sonra çağıran Orchestrator entegrasyonu henüz yoktur. Bu nedenle hiçbir mevcut oyun odası bu akışı kullanmaz. `entry_conditions` ve `completion_conditions` paket sözleşmesinde yalnızca açıklayıcı metin dizileridir; çalıştırılabilir koşul değildir.
+Branch'te SQL storage adapter'ı, değiştirilemez sürümlü paket deposu, dependency-injected sunucu geçiş yardımcısı ve servis rolüyle çalışan PostgREST paket/transition bağımlılık sağlayıcısı bulunur; ancak ilk paketlerin güvenilir kaynaktan alınması ve bunu yalnızca oda/runtime yetkilendirmesinden sonra çağıran Orchestrator entegrasyonu henüz yoktur. Bu nedenle hiçbir mevcut oyun odası bu akışı kullanmaz. `entry_conditions` ve `completion_conditions` paket sözleşmesinde yalnızca açıklayıcı metin dizileridir; çalıştırılabilir koşul değildir.
 
 ## Testler
 
