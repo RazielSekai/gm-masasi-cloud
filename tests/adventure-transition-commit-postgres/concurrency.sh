@@ -5,8 +5,8 @@ room_id="10000000-0000-4000-8000-000000000102"
 v4_receipt_id="30000000-0000-4000-8000-000000000102"
 
 psql -X -v ON_ERROR_STOP=1 <<SQL
-INSERT INTO public.dnd_rooms(id,turn_no,gm_memory)
-VALUES ('$room_id',8,'{"revision":1,"quests":[],"clues":[],"decisions":[],"open_threads":[]}'::jsonb);
+INSERT INTO public.dnd_rooms(id,room_code,world_state,turn_no,gm_memory)
+VALUES ('$room_id','R102','',8,'{"revision":1,"quests":[],"clues":[],"decisions":[],"open_threads":[]}'::jsonb);
 INSERT INTO public.dnd_gm_update_v4_receipts(room_id,request_id,accepted_turn_no,mechanical_payload)
 VALUES ('$room_id','$v4_receipt_id',7,'{"turn":7,"base_revision":0}'::jsonb);
 SELECT public.gm_adventure_initialize_cursor_v1(
