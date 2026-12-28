@@ -745,7 +745,7 @@ function dc15EvidenceBreakdown(rationale: string): { obstacle: boolean; meaningf
   // Keep the two safeguards independent: a concrete obstacle AND a meaningful cost.
   const text = rationale.normalize("NFKC").replace(/\s+/gu, " ").toLocaleLowerCase("tr-TR");
   const obstacle = /(?:engel\s*[:：—-]|somut engel|karmaşık|çok katmanlı|kilitli?|tuzaklı?|paslı|bozuk|aşınmış|şifreli|korunan|nöbetçi|aktif direnç|kuşku|şüphe|yağmur|çamur|sis|karanlık|kaygan|dar geçit|dik yamaç|yüksek duvar|zaman baskısı|kalabalık|gürültü|uzak mesafe|hızlı hareket eden|görüşü kısıtlı|izler silin|izler dağıl|çökmüş|kırık mekanizma|tepkisiz|kayıtsız|umursamaz|duyarsız|iradesi belirsiz|karşılık vermeyen|karşılık vermiyor|etkilenmeyen|etkilenmiyor|ikna olması güç|gözdağına dirençli)/iu.test(text);
-  const meaningfulCost = /(?:zaman kayb|vakit kayb|süre kayb|gecik|yakalan|fark edil|alarm.{0,16}(?:çal|tetik|ver|devreye gir)|zarar|hasar|iz.{0,20}(?:kayb|silin|dağıl|yok ol)|fırsat kayb|fırsat.{0,12}kaçır|kaynak kayb|kaynak tüket|ilerleme dur|geri savrul|kaçır|nöbetçiler.{0,16}(?:gel|uyan|çağır|fark et)|uyarıl|şüphe uyandır|reddedil|güven kayb|itibar kayb|dikkat çek|yaralan|düşüş|çökme|patlama|kanıt.{0,16}(?:yok ol|kaybol|silin)|ölüme terk|ölüm tehlikesi|ölümcül|hayati tehlike|hayati risk|mahsur kal|çukurda kal|yardım alam|yardımsız kal|kurtulam|hayatta kalam|can kayb|hayatını kaybet)/iu.test(text);
+  const meaningfulCost = /(?:zaman kayb|vakit kayb|süre kayb|gecik|yakalan|fark edil|alarm.{0,16}(?:çal|tetik|ver|devreye gir)|zarar|hasar|iz.{0,20}(?:kayb|silin|dağıl|yok ol)|fırsat kayb|fırsat.{0,12}kaçır|kaynak kayb|kaynak tüket|ilerleme dur|geri savrul|kaçır|nöbetçiler.{0,16}(?:gel|uyan|çağır|fark et)|uyarıl|şüphe uyandır|reddedil|güven kayb|itibar kayb|dikkat çek|yaralan|düşüş|çökme|patlama|kanıt.{0,16}(?:yok ol|kaybol|silin)|reddet\w*|karşılık verm\w*|desteğini çek\w*|güven kayb|ilişki.{0,16}bozul|ölüme terk|ölüm tehlikesi|ölümcül|hayati tehlike|hayati risk|mahsur kal|çukurda kal|yardım alam|yardımsız kal|kurtulam|hayatta kalam|can kayb|hayatını kaybet)/iu.test(text);
   return { obstacle, meaningfulCost };
 }
 
@@ -798,7 +798,7 @@ export function validateSuccessfulDiscoveryOutcome(
   const narrative = typeof submission.narrative === "string" ? submission.narrative : "";
   const bridge = isRecord(submission.scene_bridge) ? submission.scene_bridge : {};
   const hook = typeof bridge.player_hook === "string" ? bridge.player_hook : "";
-  const playerFacingBody = narrative.split(hook).join("")
+  const playerFacingBody = (hook ? narrative.split(hook).join("") : narrative)
     .replace(/\[\[(?:ZAR_ISTEGI|SALDIRI_ISTEGI|INISIYATIF_ISTEGI):[^\]\r\n]+\]\]/gu, "")
     .trim();
   const resolvedBeat = typeof bridge.resolved_beat === "string" ? bridge.resolved_beat : "";
@@ -975,6 +975,10 @@ export function validateDndActionResolutionContract(
       if (simpleVisibleObservation) {
         return failCheck("dnd_action_resolution_visible_observation_no_roll",
           "Oyuncu yalnızca görünen bir nesneye/ışığa bakmak veya onu incelemek istiyor. Bu hamle için yetenek kontrolü ve zar işareti üretme; result_kind=no_roll kullan, görülebilen renk/şekil/hareket gibi ayrıntıları ücretsiz anlat. Gizli anlamı çözme, büyüyü tanımlama veya saklı ipucu çıkarma oyuncu tarafından ayrıca istenirse ve başarısızlığın anlamlı bedeli varsa yeni bir kontrol değerlendir.");
+      }
+      if (!dc15EvidenceBreakdown(raw.rationale).meaningfulCost) {
+        return failCheck("dnd_action_resolution_failure_cost_required",
+          "Yetenek kontrolünde başarısızlığın sahnede neye mal olacağı açıkça belirtilmeli. Rationale içinde somut başarısızlık bedelini yaz (ör. izlerin kaybolması, alarmın çalması, hedefin güvenini kaybetmek veya tehlikenin sürmesi). Başarısızlık bedelsizse zar isteme; result_kind=no_roll kullan.");
       }
       if (raw.dc === 15 && !hasDc15Evidence(raw.rationale)) {
         return failCheck("dnd_action_resolution_dc15_evidence_required",
