@@ -1,0 +1,418 @@
+-- D&D 5e 2014 Extra Attack + Loading acceptance.
+-- Requires the canonical V4/S-02/V5 mixed fixture and weapon attack receipt workflow.
+DO $extra_attack_loading$
+DECLARE
+  v_room uuid := '16000000-0000-4000-8000-000000000001';
+  v_pc_one uuid := '16400000-0000-4000-8000-000000000001';
+  v_pc_two uuid := '16400000-0000-4000-8000-000000000002';
+  v_goblin text := 'npc:goblin-scout';
+  v_room_row public.dnd_rooms%ROWTYPE;
+  v_encounter gm_combat.encounters%ROWTYPE;
+  v_pc_sheet jsonb;
+  v_inventory jsonb;
+  v_crossbow_snapshot jsonb;
+  v_ammo_stack jsonb;
+  v_turn_index integer;
+  v_marker text;
+  v_gm_message_id bigint;
+  v_result jsonb;
+  v_apply jsonb;
+  v_caught boolean;
+  v_count integer;
+  v_remaining integer;
+  v_ammo_count integer;
+BEGIN
+  IF to_regprocedure('gm_s02.attack_action_attack_count_2014(jsonb)') IS NULL
+     OR to_regprocedure('gm_s02.weapon_has_loading_property(jsonb)') IS NULL
+     OR to_regprocedure('public.s02_roll_gm_weapon_attack_v1(text,text,integer)') IS NULL THEN
+    RAISE EXCEPTION 'S02_EXTRA_ATTACK_LOADING_MIGRATION_MISSING';
+  END IF;
+
+  -- 2014 PHB class and subclass progression; no 2024 or unverified multiclass inference.
+  IF gm_s02.attack_action_attack_count_2014(jsonb_build_object('class','Fighter','level',4))<>1
+     OR gm_s02.attack_action_attack_count_2014(jsonb_build_object('class','Fighter','level',5))<>2
+     OR gm_s02.attack_action_attack_count_2014(jsonb_build_object('class','Fighter','level',11))<>3
+     OR gm_s02.attack_action_attack_count_2014(jsonb_build_object('class','Fighter','level',20))<>4
+     OR gm_s02.attack_action_attack_count_2014(jsonb_build_object('class','Barbarian','level',5))<>2
+     OR gm_s02.attack_action_attack_count_2014(jsonb_build_object('class','Monk','level',5))<>2
+     OR gm_s02.attack_action_attack_count_2014(jsonb_build_object('class','Paladin','level',5))<>2
+     OR gm_s02.attack_action_attack_count_2014(jsonb_build_object('class','Ranger','level',5))<>2
+     OR gm_s02.attack_action_attack_count_2014(jsonb_build_object('class','Rogue','level',20))<>1 THEN
+    RAISE EXCEPTION 'S02_2014_EXTRA_ATTACK_CLASS_LEVEL_PROGRESSION_INVALID';
+  END IF;
+  IF gm_s02.attack_action_attack_count_2014(jsonb_build_object(
+       'class','Bard','level',6,'subclass','valor'
+     ))<>2
+     OR gm_s02.attack_action_attack_count_2014(jsonb_build_object(
+       'class','Bard','level',6,'subclass','lore'
+     ))<>1 THEN
+    RAISE EXCEPTION 'S02_2014_VALOR_BARD_EXTRA_ATTACK_INVALID';
+  END IF;
+  IF gm_s02.attack_action_attack_count_2014(jsonb_build_object(
+       'class','Warlock','level',5,
+       'classChoices',jsonb_build_object('warlock',jsonb_build_object(
+         'pactBoon','blade','invocations',jsonb_build_array('thirsting_blade')
+       ))
+     ))<>2
+     OR gm_s02.attack_action_attack_count_2014(jsonb_build_object(
+       'class','Warlock','level',5,
+       'classChoices',jsonb_build_object('warlock',jsonb_build_object(
+         'pactBoon','chain','invocations',jsonb_build_array('thirsting_blade')
+       ))
+     ))<>1 THEN
+    RAISE EXCEPTION 'S02_2014_THIRSTING_BLADE_PACT_PREREQUISITE_INVALID';
+  END IF;
+  IF NOT gm_s02.weapon_has_loading_property(jsonb_build_object(
+       'snapshot',jsonb_build_object('properties',jsonb_build_array('A','LD','2H'))
+     ))
+     OR gm_s02.weapon_has_loading_property(jsonb_build_object(
+       'snapshot',jsonb_build_object('properties',jsonb_build_array('A','H','2H'))
+     )) THEN
+    RAISE EXCEPTION 'S02_LOADING_WEAPON_PROPERTY_RESOLUTION_INVALID';
+  END IF;
+
+  SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
+  SELECT * INTO v_encounter FROM gm_combat.encounters
+   WHERE room_id=v_room AND status='active';
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_EXTRA_ATTACK_ACTIVE_ENCOUNTER_MISSING'; END IF;
+
+  -- Integration: Fighter 11 gets three separately committed greatsword attacks.
+  SELECT character INTO v_pc_sheet
+    FROM public.dnd_players
+   WHERE id=v_pc_one AND room_id=v_room AND role='player'
+   FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_EXTRA_ATTACK_PLAYER_ONE_MISSING'; END IF;
+
+  v_inventory:=jsonb_build_object(
+    'version',1,'weaponMode','melee',
+    'currency',jsonb_build_object('cp',0,'sp',0,'ep',0,'gp',0,'pp',0),
+    'items',jsonb_build_array(
+      jsonb_build_object(
+        'instanceId','weapon-greatsword-fighter11','catalogId','phb:greatsword',
+        'name','Büyük Kılıç','quantity',1,'equippedSlot','mainHand','twoHanded',true,
+        'attuned',false,
+        'snapshot',jsonb_build_object(
+          'id','phb:greatsword','name','Büyük Kılıç','weaponSourceName','Greatsword',
+          'category','weapon','weaponCategory','Martial','weaponKindCode','M',
+          'damage','2d6','damageType','S','properties',jsonb_build_array('H','2H'),
+          'effects',jsonb_build_object()
+        )
+      )
+    )
+  );
+  v_pc_sheet:=v_pc_sheet||jsonb_build_object(
+    'class','Fighter','level',11,'race','Human','size','Orta',
+    'abilityScores',jsonb_build_object('str',16,'dex',14,'con',14,'int',10,'wis',10,'cha',10),
+    'weaponProficiencies',jsonb_build_array('Greatsword','Büyük Kılıç'),
+    'classWeaponProficiencies','[]'::jsonb,
+    'armorProficiencies',jsonb_build_array('light','medium','heavy','shield'),
+    'classArmorProficiencies','[]'::jsonb,
+    'fightingStyle','',
+    'featChoices','[]'::jsonb,
+    'inventoryState',v_inventory
+  );
+  UPDATE public.dnd_players SET character=v_pc_sheet
+   WHERE id=v_pc_one AND room_id=v_room;
+  UPDATE gm_s02.bindings SET approved_sheet=v_pc_sheet,approved_revision=revision
+   WHERE room_id=v_room AND member_id=v_pc_one;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_EXTRA_ATTACK_PLAYER_ONE_APPROVAL_FAILED'; END IF;
+
+  SELECT (entry.ordinality-1)::integer INTO v_turn_index
+    FROM gm_combat.encounters e,
+         jsonb_array_elements(e.initiative_state->'order') WITH ORDINALITY entry(value,ordinality)
+   WHERE e.room_id=v_room AND e.encounter_id=v_encounter.encounter_id
+     AND entry.value->>'actor_id'=v_pc_one::text;
+  IF v_turn_index IS NULL THEN RAISE EXCEPTION 'S02_EXTRA_ATTACK_PLAYER_ONE_NOT_IN_ORDER'; END IF;
+
+  UPDATE gm_combat.encounters
+     SET initiative_state=jsonb_set(
+       jsonb_set(initiative_state,'{current_actor_id}',to_jsonb(v_pc_one::text),true),
+       '{turn_index}',to_jsonb(v_turn_index),true
+     ),
+     revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  UPDATE gm_combat.turn_economy
+     SET actor_id=v_pc_one::text,turn_index=v_turn_index,
+         action_used=false,bonus_action_used=false,reaction_used=false,
+         two_weapon_attack_eligible=false,attack_action_weapon_instance_id=NULL,
+         attack_action_attacks_total=1,attack_action_attacks_remaining=0,
+         attack_action_loading_weapon_ids=ARRAY[]::text[],
+         attack_action_weapon_instance_ids=ARRAY[]::text[],
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_EXTRA_ATTACK_PLAYER_ONE_TURN_RESET_FAILED'; END IF;
+
+  UPDATE gm_combat.combatant_states
+     SET sheet_snapshot=v_pc_sheet,
+         resource_snapshot=jsonb_build_object(
+           'spellcasting',coalesce(v_pc_sheet->'spellcasting','{}'::jsonb),
+           'inventoryState',v_inventory,
+           'turnEconomy',coalesce(v_pc_sheet->'turnEconomy','{}'::jsonb)
+         ),
+         source_revision=(SELECT revision FROM gm_s02.bindings WHERE room_id=v_room AND member_id=v_pc_one),
+         state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_one::text;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_EXTRA_ATTACK_PLAYER_ONE_COMBATANT_MISSING'; END IF;
+  UPDATE gm_combat.combatant_states
+     SET armor_class=1,hit_points=100,maximum_hit_points=100,conditions='[]'::jsonb,
+         state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_goblin;
+
+  PERFORM set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000001',true);
+
+  -- Attack 1: the signed receipt reports the canonical three-attacks action budget.
+  SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
+  v_marker:=format('[[SALDIRI_ISTEGI:%s:%s:%s:normal]]',
+    v_pc_one::text,v_goblin,'weapon-greatsword-fighter11');
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Savaşçı ilk Büyük Kılıç saldırısı. '||v_marker,'party');
+  v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
+  IF v_result->'result'->>'attack_action_attacks_total'<>'3'
+     OR v_result->'result'->>'weapon_loading'<>'false'
+     OR v_result->'result'->>'bonus_action_attack'<>'false' THEN
+    RAISE EXCEPTION 'S02_FIGHTER11_FIRST_ATTACK_RECEIPT_INVALID: %',v_result;
+  END IF;
+
+  SELECT * INTO v_encounter FROM gm_combat.encounters
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  v_apply:=public.gm_v5_apply_s02_weapon_attack_receipt_v1(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter.revision,'71000000-0000-4000-8000-000000000001',v_pc_one,
+    '65000000-0000-4000-8000-000000000011',
+    '66000000-0000-4000-8000-000000000011',
+    '67000000-0000-4000-8000-000000000011',
+    'fighter11-extra-attack-1:'||(v_result->>'receipt_id'),
+    'sha256:'||repeat('a',64),(v_result->>'receipt_id')::uuid
+  );
+  IF v_apply->>'status'<>'committed' THEN
+    RAISE EXCEPTION 'V5_FIGHTER11_ATTACK_ONE_NOT_COMMITTED: %',v_apply;
+  END IF;
+  SELECT attack_action_attacks_total,attack_action_attacks_remaining
+    INTO v_count,v_remaining
+    FROM gm_combat.turn_economy
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_one::text;
+  IF v_count<>3 OR v_remaining<>2 THEN
+    RAISE EXCEPTION 'V5_FIGHTER11_ATTACK_COUNT_AFTER_FIRST_INVALID: total=% remaining=%',v_count,v_remaining;
+  END IF;
+
+  -- Attack 2: the same non-Loading weapon remains available within this action.
+  SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
+  v_marker:=format('[[SALDIRI_ISTEGI:%s:%s:%s:normal]]',
+    v_pc_one::text,v_goblin,'weapon-greatsword-fighter11');
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Savaşçı ikinci Büyük Kılıç saldırısı. '||v_marker,'party');
+  v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
+  IF v_result->'result'->>'attack_action_attacks_total'<>'3' THEN
+    RAISE EXCEPTION 'S02_FIGHTER11_SECOND_ATTACK_RECEIPT_INVALID: %',v_result;
+  END IF;
+  SELECT * INTO v_encounter FROM gm_combat.encounters
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  v_apply:=public.gm_v5_apply_s02_weapon_attack_receipt_v1(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter.revision,'71000000-0000-4000-8000-000000000001',v_pc_one,
+    '65000000-0000-4000-8000-000000000012',
+    '66000000-0000-4000-8000-000000000012',
+    '67000000-0000-4000-8000-000000000012',
+    'fighter11-extra-attack-2:'||(v_result->>'receipt_id'),
+    'sha256:'||repeat('b',64),(v_result->>'receipt_id')::uuid
+  );
+  IF v_apply->>'status'<>'committed' THEN
+    RAISE EXCEPTION 'V5_FIGHTER11_ATTACK_TWO_NOT_COMMITTED: %',v_apply;
+  END IF;
+  SELECT attack_action_attacks_remaining INTO v_remaining
+    FROM gm_combat.turn_economy
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_one::text;
+  IF v_remaining<>1 THEN RAISE EXCEPTION 'V5_FIGHTER11_ATTACK_TWO_REMAINING_INVALID: %',v_remaining; END IF;
+
+  -- Attack 3: the final granted attack is available, then the budget reaches zero.
+  SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
+  v_marker:=format('[[SALDIRI_ISTEGI:%s:%s:%s:normal]]',
+    v_pc_one::text,v_goblin,'weapon-greatsword-fighter11');
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Savaşçı üçüncü Büyük Kılıç saldırısı. '||v_marker,'party');
+  v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
+  SELECT * INTO v_encounter FROM gm_combat.encounters
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  v_apply:=public.gm_v5_apply_s02_weapon_attack_receipt_v1(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter.revision,'71000000-0000-4000-8000-000000000001',v_pc_one,
+    '65000000-0000-4000-8000-000000000013',
+    '66000000-0000-4000-8000-000000000013',
+    '67000000-0000-4000-8000-000000000013',
+    'fighter11-extra-attack-3:'||(v_result->>'receipt_id'),
+    'sha256:'||repeat('c',64),(v_result->>'receipt_id')::uuid
+  );
+  IF v_apply->>'status'<>'committed' THEN
+    RAISE EXCEPTION 'V5_FIGHTER11_ATTACK_THREE_NOT_COMMITTED: %',v_apply;
+  END IF;
+  SELECT attack_action_attacks_remaining INTO v_remaining
+    FROM gm_combat.turn_economy
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_one::text;
+  IF v_remaining<>0 THEN RAISE EXCEPTION 'V5_FIGHTER11_ATTACK_THREE_REMAINING_INVALID: %',v_remaining; END IF;
+
+  -- Attack 4: the same Attack action cannot exceed the Fighter 11 three-attack budget.
+  SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
+  v_marker:=format('[[SALDIRI_ISTEGI:%s:%s:%s:normal]]',
+    v_pc_one::text,v_goblin,'weapon-greatsword-fighter11');
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Savaşçı dördüncü Büyük Kılıç saldırısını deniyor. '||v_marker,'party');
+  v_caught:=false;
+  BEGIN
+    PERFORM public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
+  EXCEPTION WHEN OTHERS THEN
+    v_caught:=SQLERRM='S02_ATTACK_ACTION_ALREADY_USED';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught THEN RAISE EXCEPTION 'S02_FIGHTER11_FOURTH_ATTACK_ACCEPTED'; END IF;
+
+  -- Separate turn: a Fighter 5 may make two Attack-action attacks, but the same
+  -- Loading crossbow can fire only one bolt in that action.
+  SELECT character INTO v_pc_sheet
+    FROM public.dnd_players
+   WHERE id=v_pc_two AND room_id=v_room AND role='player'
+   FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_LOADING_PLAYER_TWO_MISSING'; END IF;
+
+  v_crossbow_snapshot:=jsonb_build_object(
+    'id','phb:heavy-crossbow','name','Ağır Arbalet','weaponSourceName','Heavy Crossbow',
+    'category','weapon','weaponCategory','Martial','weaponKindCode','R',
+    'damage','1d10','damageType','P','properties',jsonb_build_array('A','H','LD','2H'),
+    'effects',jsonb_build_object()
+  );
+  v_ammo_stack:=jsonb_build_object(
+    'instanceId','ammo-crossbow-bolts-extra-attack','catalogId','phb:crossbow-bolts-20',
+    'name','Arbalet Oku (20)','quantity',20,'equippedSlot','',
+    'snapshot',jsonb_build_object(
+      'id','phb:crossbow-bolts-20','name','Arbalet Oku (20)',
+      'category','ammunition','weaponSourceName','Crossbow Bolts (20)',
+      'weight',1,'effects',jsonb_build_object()
+    )
+  );
+  v_inventory:=jsonb_build_object(
+    'version',1,'weaponMode','ranged',
+    'currency',jsonb_build_object('cp',0,'sp',0,'ep',0,'gp',0,'pp',0),
+    'items',jsonb_build_array(
+      jsonb_build_object(
+        'instanceId','weapon-heavy-crossbow-extra-attack','catalogId','phb:heavy-crossbow',
+        'name','Ağır Arbalet','quantity',1,'equippedSlot','rangedWeapon','twoHanded',false,
+        'attuned',false,'snapshot',v_crossbow_snapshot
+      ),
+      v_ammo_stack
+    )
+  );
+  v_pc_sheet:=v_pc_sheet||jsonb_build_object(
+    'class','Fighter','level',5,'race','Human','size','Orta',
+    'abilityScores',jsonb_build_object('str',12,'dex',16,'con',14,'int',10,'wis',12,'cha',10),
+    'weaponProficiencies',jsonb_build_array('Heavy Crossbow','Ağır Arbalet'),
+    'classWeaponProficiencies','[]'::jsonb,
+    'armorProficiencies',jsonb_build_array('light','medium','heavy','shield'),
+    'classArmorProficiencies','[]'::jsonb,
+    'fightingStyle','Archery',
+    'featChoices','[]'::jsonb,
+    'inventoryState',v_inventory
+  );
+  UPDATE public.dnd_players SET character=v_pc_sheet
+   WHERE id=v_pc_two AND room_id=v_room;
+  UPDATE gm_s02.bindings SET approved_sheet=v_pc_sheet,approved_revision=revision
+   WHERE room_id=v_room AND member_id=v_pc_two;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_LOADING_PLAYER_TWO_APPROVAL_FAILED'; END IF;
+
+  SELECT (entry.ordinality-1)::integer INTO v_turn_index
+    FROM gm_combat.encounters e,
+         jsonb_array_elements(e.initiative_state->'order') WITH ORDINALITY entry(value,ordinality)
+   WHERE e.room_id=v_room AND e.encounter_id=v_encounter.encounter_id
+     AND entry.value->>'actor_id'=v_pc_two::text;
+  IF v_turn_index IS NULL THEN RAISE EXCEPTION 'S02_LOADING_PLAYER_TWO_NOT_IN_ORDER'; END IF;
+  UPDATE gm_combat.encounters
+     SET initiative_state=jsonb_set(
+       jsonb_set(initiative_state,'{current_actor_id}',to_jsonb(v_pc_two::text),true),
+       '{turn_index}',to_jsonb(v_turn_index),true
+     ),
+     revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  UPDATE gm_combat.turn_economy
+     SET actor_id=v_pc_two::text,turn_index=v_turn_index,
+         action_used=false,bonus_action_used=false,reaction_used=false,
+         two_weapon_attack_eligible=false,attack_action_weapon_instance_id=NULL,
+         attack_action_attacks_total=1,attack_action_attacks_remaining=0,
+         attack_action_loading_weapon_ids=ARRAY[]::text[],
+         attack_action_weapon_instance_ids=ARRAY[]::text[],
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_LOADING_PLAYER_TWO_TURN_RESET_FAILED'; END IF;
+  UPDATE gm_combat.combatant_states
+     SET sheet_snapshot=v_pc_sheet,
+         resource_snapshot=jsonb_build_object(
+           'spellcasting',coalesce(v_pc_sheet->'spellcasting','{}'::jsonb),
+           'inventoryState',v_inventory,
+           'turnEconomy',coalesce(v_pc_sheet->'turnEconomy','{}'::jsonb)
+         ),
+         source_revision=(SELECT revision FROM gm_s02.bindings WHERE room_id=v_room AND member_id=v_pc_two),
+         state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_two::text;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_LOADING_PLAYER_TWO_COMBATANT_MISSING'; END IF;
+  UPDATE gm_combat.combatant_states
+     SET armor_class=1,hit_points=100,maximum_hit_points=100,conditions='[]'::jsonb,
+         state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_goblin;
+
+  PERFORM set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000002',true);
+  SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
+  v_marker:=format('[[SALDIRI_ISTEGI:%s:%s:%s:normal]]',
+    v_pc_two::text,v_goblin,'weapon-heavy-crossbow-extra-attack');
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Ağır Arbalet ile Ekstra Saldırı testi. '||v_marker,'party');
+  v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
+  IF v_result->'result'->>'attack_action_attacks_total'<>'2'
+     OR v_result->'result'->>'weapon_loading'<>'true' THEN
+    RAISE EXCEPTION 'S02_FIGHTER5_LOADING_ATTACK_RECEIPT_INVALID: %',v_result;
+  END IF;
+  SELECT * INTO v_encounter FROM gm_combat.encounters
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  v_apply:=public.gm_v5_apply_s02_weapon_attack_receipt_v1(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter.revision,'71000000-0000-4000-8000-000000000002',v_pc_two,
+    '65000000-0000-4000-8000-000000000021',
+    '66000000-0000-4000-8000-000000000021',
+    '67000000-0000-4000-8000-000000000021',
+    'fighter5-loading-crossbow:'||(v_result->>'receipt_id'),
+    'sha256:'||repeat('d',64),(v_result->>'receipt_id')::uuid
+  );
+  IF v_apply->>'status'<>'committed' THEN
+    RAISE EXCEPTION 'V5_FIGHTER5_LOADING_ATTACK_NOT_COMMITTED: %',v_apply;
+  END IF;
+  SELECT attack_action_attacks_total,attack_action_attacks_remaining,
+         attack_action_loading_weapon_ids
+    INTO v_count,v_remaining,v_loading_ids
+    FROM gm_combat.turn_economy
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_two::text;
+  IF v_count<>2 OR v_remaining<>1
+     OR NOT ('weapon-heavy-crossbow-extra-attack'=ANY(v_loading_ids)) THEN
+    RAISE EXCEPTION 'V5_LOADING_ATTACK_BUDGET_OR_WEAPON_EVIDENCE_INVALID: total=% remaining=% loading=%',
+      v_count,v_remaining,v_loading_ids;
+  END IF;
+
+  SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
+  v_marker:=format('[[SALDIRI_ISTEGI:%s:%s:%s:normal]]',
+    v_pc_two::text,v_goblin,'weapon-heavy-crossbow-extra-attack');
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Aynı Ağır Arbalet ile ikinci saldırı denemesi. '||v_marker,'party');
+  v_caught:=false;
+  BEGIN
+    PERFORM public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
+  EXCEPTION WHEN OTHERS THEN
+    v_caught:=SQLERRM='S02_ATTACK_LOADING_PROPERTY_LIMIT_REACHED';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught THEN RAISE EXCEPTION 'S02_LOADING_CROSSBOW_FIRED_TWICE_IN_ONE_ATTACK_ACTION'; END IF;
+
+  SELECT attack_action_attacks_remaining,attack_action_loading_weapon_ids
+    INTO v_remaining,v_loading_ids
+    FROM gm_combat.turn_economy
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_two::text;
+  IF v_remaining<>1 OR cardinality(v_loading_ids)<>1 THEN
+    RAISE EXCEPTION 'S02_LOADING_REJECTION_SPENT_EXTRA_ATTACK: remaining=% loading=%',
+      v_remaining,v_loading_ids;
+  END IF;
+END;
+$extra_attack_loading$;
