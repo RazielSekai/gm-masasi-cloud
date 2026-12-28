@@ -180,8 +180,16 @@
       sameStrings(receipt.target_ids, plan.target_ids);
   }
 
-  function receiptKey(effectId, targetId, kind) {
-    return effectId + '\u0000' + targetId + '\u0000' + kind;
+  function isSharedAreaDamage(effect) {
+    return obj(effect) && effect.kind === 'damage' && obj(effect.target) &&
+      effect.target.entity_type === 'creature' && effect.target.role === 'all_eligible_creatures' &&
+      obj(effect.target.area);
+  }
+
+  function receiptKey(effectId, targetId, kind, scope) {
+    var normalizedScope = scope || 'target';
+    var normalizedTarget = normalizedScope === 'effect' ? '*' : String(targetId);
+    return effectId + '\u0000' + normalizedScope + '\u0000' + normalizedTarget + '\u0000' + kind;
   }
 
   function resolve(input) {
@@ -197,6 +205,11 @@
       if (!obj(effectDefinition) || !str(effectDefinition.effect_id) || !str(effectDefinition.kind) ||
           definitionIds.has(effectDefinition.effect_id)) {
         return out('rejected', 'EFFECT_DEFINITION_INVALID', 'Büyü efekt kimliği veya tarifi geçersiz/tekrarlı.');
+      }
+      if (obj(effectDefinition.target) && effectDefinition.target.role === 'all_eligible_creatures' &&
+          (effectDefinition.target.entity_type !== 'creature' || !obj(effectDefinition.target.area))) {
+        return out('rejected', 'EFFECT_TARGET_INVALID',
+          'Alan içindeki tüm yaratıkları hedefleyen efekt, yaratık türü ve typed alan tanımını taşımalı.');
       }
       definitionIds.add(effectDefinition.effect_id);
     }
@@ -260,21 +273,39 @@
           candidate.caster_id !== operation.caster_id || candidate.spell_id !== operation.spell_id ||
           !sameRevisionMap(candidate.snapshot_revisions, operation.snapshot_revisions) ||
           !validToken(candidate.effect_id, 120) || !effectById.has(candidate.effect_id) ||
-          !validToken(candidate.target_id, 180) || !targetSet.has(candidate.target_id) ||
           ['attack', 'damage', 'saving_throw'].indexOf(candidate.kind) < 0) {
-        return out('rejected', 'ROLL_RECEIPT_INVALID', 'Zar makbuzu işlem, büyü, efekt, hedef veya revizyon bağlamıyla eşleşmiyor.');
+        return out('rejected', 'ROLL_RECEIPT_INVALID', 'Zar makbuzu işlem, büyü, efekt veya revizyon bağlamıyla eşleşmiyor.');
       }
+
       var receiptEffect = effectById.get(candidate.effect_id);
-      if (candidate.kind === 'saving_throw' && (!obj(receiptEffect.save) ||
+      var receiptScope = candidate.scope === undefined ? 'target' : candidate.scope;
+      if (receiptScope !== 'target' && receiptScope !== 'effect') {
+        return out('rejected', 'ROLL_RECEIPT_SCOPE_INVALID', 'Zar makbuzunun kapsamı target veya effect olmalı.');
+      }
+      if (receiptScope === 'effect') {
+        if (candidate.kind !== 'damage' || candidate.target_id !== null || !isSharedAreaDamage(receiptEffect)) {
+          return out('rejected', 'ROLL_RECEIPT_SCOPE_INVALID',
+            'Effect kapsamlı zar yalnız alan içindeki bütün yaratıklara uygulanan ortak hasar zarı olabilir.');
+        }
+      } else if (candidate.kind === 'damage' && isSharedAreaDamage(receiptEffect)) {
+        return out('rejected', 'ROLL_RECEIPT_SCOPE_INVALID',
+          'Alan içindeki tüm yaratıklar için hedef başına hasar makbuzu değil, tek ortak effect makbuzu kullanılmalı.');
+      } else if (!validToken(candidate.target_id, 180) || !targetSet.has(candidate.target_id)) {
+        return out('rejected', 'ROLL_RECEIPT_TARGET_INVALID', 'Hedef kapsamlı zar makbuzu planın hedeflerinden birine bağlanmalı.');
+      }
+
+      if (candidate.kind === 'saving_throw' && (receiptScope !== 'target' || !obj(receiptEffect.save) ||
           candidate.ability !== receiptEffect.save.ability || ABILITIES.indexOf(candidate.ability) < 0)) {
         return out('rejected', 'SAVE_RECEIPT_INVALID', 'Kurtulma zarı makbuzundaki yetenek büyünün kurtulma tarifiyle eşleşmiyor.');
       }
-      if (candidate.kind === 'attack' && (!integer(candidate.total, 0, 10000) || !integer(candidate.natural, 1, 20))) {
-        return out('rejected', 'ATTACK_RECEIPT_INVALID', 'Saldırı makbuzunda geçerli toplam ve doğal d20 sonucu bulunmalı.');
+      if (candidate.kind === 'attack' && (receiptScope !== 'target' ||
+          !integer(candidate.total, 0, 10000) || !integer(candidate.natural, 1, 20))) {
+        return out('rejected', 'ATTACK_RECEIPT_INVALID', 'Saldırı makbuzunda hedef kapsamı, geçerli toplam ve doğal d20 sonucu bulunmalı.');
       }
       if (candidate.kind === 'damage' && (!integer(candidate.total, 0, 100000) ||
-          !str(candidate.dice_expression) || typeof candidate.critical !== 'boolean')) {
-        return out('rejected', 'DAMAGE_RECEIPT_INVALID', 'Hasar makbuzunda geçerli toplam, zar ifadesi ve kritik işareti bulunmalı.');
+          !str(candidate.dice_expression) || typeof candidate.critical !== 'boolean' ||
+          (receiptScope === 'effect' && candidate.critical !== false))) {
+        return out('rejected', 'DAMAGE_RECEIPT_INVALID', 'Hasar makbuzunda geçerli toplam, zar ifadesi ve tutarlı kritik işareti bulunmalı.');
       }
       if (candidate.kind === 'saving_throw' && !integer(candidate.total, 0, 10000)) {
         return out('rejected', 'SAVE_RECEIPT_INVALID', 'Kurtulma zarı makbuzunda geçerli toplam bulunmalı.');
@@ -282,17 +313,22 @@
       var receiptVerified = false;
       try { receiptVerified = x.verifyReceipt(candidate, operation, plan) === true; } catch (err) { receiptVerified = false; }
       if (!receiptVerified) return out('rejected', 'ROLL_RECEIPT_INVALID', 'Zar makbuzu yetkili doğrulayıcı tarafından onaylanmadı.');
-      var key = receiptKey(candidate.effect_id, candidate.target_id, candidate.kind);
+
+      var key = receiptKey(candidate.effect_id, receiptScope === 'effect' ? null : candidate.target_id,
+        candidate.kind, receiptScope);
       if (receiptByKey.has(key)) return out('rejected', 'ROLL_RECEIPT_DUPLICATE',
-        'Aynı efekt/hedef/zar türü için birden fazla makbuz gönderildi.');
+        'Aynı efekt/kapsam/hedef/zar türü için birden fazla makbuz gönderildi.');
       receiptIds.add(candidate.receipt_id);
       receiptByKey.set(key, candidate);
     }
 
-    function getReceipt(effectId, targetId, kind, expectedDice) {
-      var value = receiptByKey.get(receiptKey(effectId, targetId, kind));
-      if (!value) return { missing: true, need: { kind: 'authorized_roll_receipt', effect_id: effectId,
-        target_id: targetId, roll_kind: kind, dice_expression: expectedDice || null } };
+    function getReceipt(effectId, targetId, kind, expectedDice, scope) {
+      var normalizedScope = scope || 'target';
+      var value = receiptByKey.get(receiptKey(effectId, targetId, kind, normalizedScope));
+      if (!value) return { missing: true, need: { kind: 'authorized_roll_receipt',
+        scope: normalizedScope, effect_id: effectId,
+        target_id: normalizedScope === 'effect' ? null : targetId,
+        roll_kind: kind, dice_expression: expectedDice || null } };
       if (expectedDice && value.dice_expression !== expectedDice) return { invalid: true };
       return { value: value };
     }
@@ -303,12 +339,35 @@
     var usedReceiptIds = new Set();
     for (var eIndex = 0; eIndex < spell.effects.length; eIndex++) {
       var effect = spell.effects[eIndex];
+      var sharedAreaDamage = isSharedAreaDamage(effect);
+      var sharedDamageReceipt = null;
+      var sharedDamageMissing = false;
+
+      // An area-wide damage recipe has one damage roll for the whole effect, not one roll per creature.
+      if (sharedAreaDamage) {
+        var sharedDice = damageExpression(effect, spell, plan.slot_level, x.caster_level);
+        if (!sharedDice) return out('unsupported', 'DAMAGE_SCALING_UNSUPPORTED',
+          'Alan hasarı tarifi güvenli zar ifadesine çözümlenemedi.');
+        var sharedDamage = getReceipt(effect.effect_id, null, 'damage', sharedDice, 'effect');
+        if (sharedDamage.missing) {
+          required.push(sharedDamage.need);
+          sharedDamageMissing = true;
+        } else if (sharedDamage.invalid) {
+          return out('rejected', 'DAMAGE_RECEIPT_INVALID',
+            'Ortak alan hasarı makbuzundaki zar ifadesi büyü tarifiyle eşleşmiyor.');
+        } else {
+          sharedDamageReceipt = sharedDamage.value;
+          usedReceiptIds.add(sharedDamageReceipt.receipt_id);
+        }
+      }
+
       for (var tIndex = 0; tIndex < targets.length; tIndex++) {
         var targetId = targets[tIndex];
         var target = x.target_snapshots[targetId];
         if (!obj(target) || target.actorId !== targetId) {
           return out('rejected', 'TARGET_SNAPSHOT_INVALID', 'Hedef snapshot kimliği eşleşmiyor: ' + targetId);
         }
+
         var hit = true;
         var attackResult = null;
         if (effect.kind === 'attack') {
@@ -325,42 +384,62 @@
           targetResults.push({ effect_id: effect.effect_id, target_id: targetId, outcome: 'miss' });
           continue;
         }
-        var dice = damageExpression(effect, spell, plan.slot_level, x.caster_level);
-        if (!dice) return out('unsupported', 'DAMAGE_SCALING_UNSUPPORTED',
-          'Hasar tarifi güvenli zar ifadesine çözümlenemedi.');
+
+        var amount = null;
+        var damageReceiptId = null;
         var critical = effect.kind === 'attack' && attackResult.natural === 20;
-        var expectedDamageDice = critical ? criticalDice(dice) : dice;
-        var damage = getReceipt(effect.effect_id, targetId, 'damage', expectedDamageDice);
-        if (damage.missing) { required.push(damage.need); continue; }
-        if (damage.invalid) return out('rejected', 'DAMAGE_RECEIPT_INVALID',
-          'Hasar makbuzundaki zar ifadesi büyü tarifiyle eşleşmiyor.');
-        if (damage.value.critical !== critical) return out('rejected', 'DAMAGE_RECEIPT_INVALID',
-          'Hasar makbuzundaki kritik işareti saldırı sonucuyla tutarsız.');
-        usedReceiptIds.add(damage.value.receipt_id);
-        var amount = damage.value.total;
+        if (sharedAreaDamage) {
+          if (sharedDamageReceipt) {
+            amount = sharedDamageReceipt.total;
+            damageReceiptId = sharedDamageReceipt.receipt_id;
+          }
+        } else {
+          var dice = damageExpression(effect, spell, plan.slot_level, x.caster_level);
+          if (!dice) return out('unsupported', 'DAMAGE_SCALING_UNSUPPORTED',
+            'Hasar tarifi güvenli zar ifadesine çözümlenemedi.');
+          var expectedDamageDice = critical ? criticalDice(dice) : dice;
+          var damage = getReceipt(effect.effect_id, targetId, 'damage', expectedDamageDice, 'target');
+          if (damage.missing) { required.push(damage.need); continue; }
+          if (damage.invalid) return out('rejected', 'DAMAGE_RECEIPT_INVALID',
+            'Hasar makbuzundaki zar ifadesi büyü tarifiyle eşleşmiyor.');
+          if (damage.value.critical !== critical) return out('rejected', 'DAMAGE_RECEIPT_INVALID',
+            'Hasar makbuzundaki kritik işareti saldırı sonucuyla tutarsız.');
+          amount = damage.value.total;
+          damageReceiptId = damage.value.receipt_id;
+          usedReceiptIds.add(damageReceiptId);
+        }
+
         var save = effect.save;
         var saveOutcome = null;
         if (obj(save)) {
-          if (ABILITIES.indexOf(save.ability) < 0 || ['half', 'none'].indexOf(save.success) < 0) {
+          if (ABILITIES.indexOf(save.ability) < 0 || ['half', 'none'].indexOf(save.success) < 0 ||
+              save.failure !== 'full') {
             return out('unsupported', 'SAVE_OUTCOME_UNSUPPORTED',
               'Hasar büyüsünün kurtulma yeteneği veya başarılı kurtulma sonucu desteklenmiyor.');
           }
           if (!integer(x.save_dc, 1, 40)) return out('needs_input', 'SAVE_DC_REQUIRED',
             'Güncel ve yetkili büyü kurtarma DC’si gerekli.', { required_inputs: [{ kind: 'spell_save_dc' }] });
-          var savingThrow = getReceipt(effect.effect_id, targetId, 'saving_throw');
+          var savingThrow = getReceipt(effect.effect_id, targetId, 'saving_throw', null, 'target');
           if (savingThrow.missing) { required.push(savingThrow.need); continue; }
           if (savingThrow.invalid) return out('rejected', 'SAVE_RECEIPT_INVALID', 'Kurtulma zarı makbuzu geçersiz.');
           usedReceiptIds.add(savingThrow.value.receipt_id);
           var success = savingThrow.value.total >= x.save_dc;
           saveOutcome = success ? 'success' : 'failure';
-          if (success && save.success === 'half') amount = Math.floor(amount / 2);
-          else if (success && save.success === 'none') amount = 0;
+          if (amount !== null && success && save.success === 'half') amount = Math.floor(amount / 2);
+          else if (amount !== null && success && save.success === 'none') amount = 0;
         }
+
+        // The save results can be collected while the one shared area-damage receipt is still missing.
+        if (sharedAreaDamage && sharedDamageMissing) continue;
+        if (amount === null) return out('rejected', 'DAMAGE_RESULT_MISSING',
+          'Hedef için doğrulanmış hasar sonucu bulunamadı.');
+
         drafts.push({ effectId: effect.effect_id, targetActorId: targetId, eventType: 'damage',
           source: { actorId: operation.caster_id, name: spell.name_tr || spell.id },
           payload: { amount: amount, damageType: effect.damage.type, magical: true, sourceKind: 'spell' } });
         targetResults.push({ effect_id: effect.effect_id, target_id: targetId, outcome: 'hit',
-          damage: amount, damage_type: effect.damage.type, saving_throw: saveOutcome, critical: critical });
+          damage: amount, damage_type: effect.damage.type, saving_throw: saveOutcome, critical: critical,
+          damage_roll_scope: sharedAreaDamage ? 'effect' : 'target', damage_receipt_id: damageReceiptId });
       }
     }
 
