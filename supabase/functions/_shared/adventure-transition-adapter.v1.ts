@@ -25,6 +25,7 @@ export type AdventureTransitionAdapterDependencies = {
   getReceipt: (roomId: string, commitId: string) => Promise<unknown>;
   commit: (roomId: string, plan: Dict) => Promise<unknown>;
   loadPackage: (packageId: string, packageVersion: string) => Promise<unknown>;
+  registerPackage?: (packageValue: unknown) => Promise<unknown>;
   deriveCommitId?: (roomId: string, operationId: string, transitionId: string) => Promise<string>;
 };
 
@@ -140,6 +141,16 @@ export async function runAdventureTransitionAdapterV1(
     if (input.initialPackageValue === undefined) return blocked("adventure_not_initialized");
     const initial = validateAdventurePackage(input.initialPackageValue);
     if (!initial.ok) return rejected("initial_package_invalid", undefined, initial.issues);
+    if (deps.registerPackage) {
+      try {
+        const registered = await deps.registerPackage(initial.package);
+        if (!isRecord(registered) || !["registered_or_existing", "registered", "already_registered"].includes(String(registered.status))) {
+          return blocked("trusted_package_registration_rejected", registered);
+        }
+      } catch (error) {
+        return blocked("trusted_package_registration_unavailable", error instanceof Error ? error.message : undefined);
+      }
+    }
     try {
       const initialized = await deps.initializeCursor(
         roomId,
