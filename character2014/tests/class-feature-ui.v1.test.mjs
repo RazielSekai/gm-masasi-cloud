@@ -27,6 +27,7 @@ test('2014 Barbarian Rage UI shows level-based uses, benefits and heavy-armor li
   assert.match(html, /Ağır zırh: temel Öfke faydaları uygulanmaz/);
   assert.doesNotMatch(html, /disabled\|\|cannotStart/);
   assert.match(html, /Öfkeyi Bitir/);
+  assert.match(html, /const noUses= !rageActive && rageMax!==null && currentUses===0/);
   assert.match(html, /Güç tabanlı yakın dövüş hasarı/);
   assert.match(html, /Güç kontrolleri\/kurtarmaları avantajlı/);
   assert.match(html, /Ezici\/delici\/kesici direnci/);
