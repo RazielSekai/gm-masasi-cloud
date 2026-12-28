@@ -31,15 +31,19 @@ function binding() {
 function base(effect, overrides = {}) {
   const spell = { id: 'sample', name_tr: 'Örnek', level: 1, status: 'verified', concentration: false,
     sources: [{ role: 'primary_rule', verified: true, book: "Player's Handbook (2014)" }], effects: [effect] };
+  const attackInstances = effect.kind === 'attack'
+    ? [{ attack_instance_id: effect.effect_id + ':attack:1', effect_id: effect.effect_id,
+        attack_instance_index: 1, target_id: 'npc-1' }] : [];
   const plan = { cast_id: 'cast-1', spell_id: 'sample', operation_binding: binding(), slot_level: 1,
-    concentration: false, effects: [{ effect_id: effect.effect_id, kind: effect.kind }], target_ids: ['npc-1'] };
+    concentration: false, effects: [{ effect_id: effect.effect_id, kind: effect.kind }], target_ids: ['npc-1'],
+    attack_instances: attackInstances };
   return {
     operation,
     spell,
     plan,
     operation_context_receipt: { ...binding(), current_snapshot_revisions: { ...revisions }, caster_level: 5, spell_save_dc: 15 },
     verifyOperationContext: () => true,
-    target_validation_receipt: { ...binding(), target_ids: ['npc-1'] },
+    target_validation_receipt: { ...binding(), target_ids: ['npc-1'], attack_instances: attackInstances },
     verifyTargetValidation: () => true,
     caster_level: 5,
     save_dc: 15,
@@ -65,6 +69,7 @@ function receipt(effectId, targetId, kind, extra = {}) {
   };
   if (kind === 'damage') Object.assign(baseFields, { dice_expression: '1d8', total: 6, critical: false });
   if (kind === 'attack') Object.assign(baseFields, { total: 23, natural: 17 });
+  if (extra.attack_instance_id) baseFields.attack_instance_id = extra.attack_instance_id;
   if (kind === 'saving_throw') Object.assign(baseFields, { total: 12, ability: 'dexterity' });
   return { ...baseFields, ...extra };
 }
@@ -80,17 +85,122 @@ test('damage effect resolves only from an operation-bound authorized receipt and
 
 test('attack roll hit and critical outcome are checked against current AC; critical doubles dice, not modifiers', () => {
   const effect = { effect_id: 'ray', kind: 'attack', damage: { dice: '1d8+3', type: 'cold' } };
-  const attack = receipt('ray', 'npc-1', 'attack', { total: 23, natural: 20 });
-  const damage = receipt('ray', 'npc-1', 'damage', { dice_expression: '2d8+3', total: 13, critical: true });
+  const attack = receipt('ray', 'npc-1', 'attack', {
+    scope: 'attack_instance', attack_instance_id: 'ray:attack:1', total: 23, natural: 20,
+  });
+  const damage = receipt('ray', 'npc-1', 'damage', {
+    scope: 'attack_instance', attack_instance_id: 'ray:attack:1', dice_expression: '2d8+3', total: 13, critical: true,
+  });
   const result = Resolver.resolve(base(effect, { roll_receipts: [attack, damage] }));
   assert.equal(result.status, 'resolved');
   assert.equal(result.mechanical_result.targets[0].critical, true);
   assert.equal(Resolver.criticalDice('1d8+3'), '2d8+3');
 });
 
+test('Eldritch Blast resolves each beam as an independent attack and damage receipt, including repeated targets', () => {
+  const effect = {
+    effect_id: 'beam_attack_and_damage',
+    kind: 'attack',
+    trigger: { event_type: 'spell_cast', actor_role: 'caster', activation: 'automatic' },
+    target: { entity_type: 'creature', role: 'selected_target',
+      count: { minimum: 1, maximum: 4, unit: 'creatures' },
+      range: { kind: 'point', distance: 120, unit: 'feet', shape: null, area_size: null, special_text: null },
+      area: null, display_text: 'Her ışın için ayrı hedef seçilebilir.' },
+    attack: { type: 'ranged_spell_attack', range: 120, range_unit: 'feet', uses_spell_attack_modifier: true,
+      ability_override: null, attacks_per_cast: null },
+    damage: { dice: '1d10', type: 'force', per_slot_level: null, per_character_level: [], on_hit: true },
+    scaling: [
+      { by: 'character_level', at_level: 5, property: 'beam_count', value: 2 },
+      { by: 'character_level', at_level: 11, property: 'beam_count', value: 3 },
+      { by: 'character_level', at_level: 17, property: 'beam_count', value: 4 },
+    ],
+  };
+  const initial = base(effect);
+  const plan = { ...initial.plan, attack_instances: [
+    { attack_instance_id: 'beam_attack_and_damage:attack:1', effect_id: effect.effect_id, attack_instance_index: 1, target_id: 'npc-1' },
+    { attack_instance_id: 'beam_attack_and_damage:attack:2', effect_id: effect.effect_id, attack_instance_index: 2, target_id: 'npc-1' },
+    { attack_instance_id: 'beam_attack_and_damage:attack:3', effect_id: effect.effect_id, attack_instance_index: 3, target_id: 'npc-2' },
+  ], target_ids: ['npc-1', 'npc-2'] };
+  const attacks = [
+    receipt(effect.effect_id, 'npc-1', 'attack', { scope: 'attack_instance',
+      attack_instance_id: 'beam_attack_and_damage:attack:1', total: 19, natural: 12 }),
+    receipt(effect.effect_id, 'npc-1', 'attack', { scope: 'attack_instance',
+      attack_instance_id: 'beam_attack_and_damage:attack:2', total: 4, natural: 2 }),
+    receipt(effect.effect_id, 'npc-2', 'attack', { scope: 'attack_instance',
+      attack_instance_id: 'beam_attack_and_damage:attack:3', total: 25, natural: 20 }),
+  ];
+  const damages = [
+    receipt(effect.effect_id, 'npc-1', 'damage', { scope: 'attack_instance',
+      attack_instance_id: 'beam_attack_and_damage:attack:1', dice_expression: '1d10', total: 7, critical: false }),
+    receipt(effect.effect_id, 'npc-2', 'damage', { scope: 'attack_instance',
+      attack_instance_id: 'beam_attack_and_damage:attack:3', dice_expression: '2d10', total: 12, critical: true }),
+  ];
+  const snapshots = {
+    'npc-1': { actorId: 'npc-1', armorClass: 13 },
+    'npc-2': { actorId: 'npc-2', armorClass: 15 },
+  };
+  const result = Resolver.resolve(base(effect, {
+    total_character_level: 11,
+    operation_context_receipt: { ...binding(), current_snapshot_revisions: { ...revisions },
+      caster_level: 11, total_character_level: 11 },
+    plan,
+    target_validation_receipt: { ...binding(), target_ids: plan.target_ids, attack_instances: plan.attack_instances },
+    target_snapshots: snapshots,
+    roll_receipts: [...attacks, ...damages],
+  }));
+  assert.equal(result.status, 'resolved');
+  assert.deepEqual(result.event_drafts.map((x) => [x.targetActorId, x.payload.amount]), [['npc-1', 7], ['npc-2', 12]]);
+  assert.deepEqual(result.mechanical_result.targets.map((x) => x.attack_instance_id), [
+    'beam_attack_and_damage:attack:1', 'beam_attack_and_damage:attack:2', 'beam_attack_and_damage:attack:3',
+  ]);
+  assert.deepEqual(result.mechanical_result.targets.map((x) => x.outcome), ['hit', 'miss', 'hit']);
+  assert.equal(result.mechanical_result.targets[2].critical, true);
+});
+
+test('attack instance receipt cannot be reassigned to another beam or target', () => {
+  const effect = { effect_id: 'beam', kind: 'attack', attack: { attacks_per_cast: 2 },
+    damage: { dice: '1d10', type: 'force' } };
+  const initial = base(effect);
+  const plan = { ...initial.plan, target_ids: ['npc-1', 'npc-2'], attack_instances: [
+    { attack_instance_id: 'beam:attack:1', effect_id: 'beam', attack_instance_index: 1, target_id: 'npc-1' },
+    { attack_instance_id: 'beam:attack:2', effect_id: 'beam', attack_instance_index: 2, target_id: 'npc-2' },
+  ] };
+  const bad = receipt('beam', 'npc-2', 'attack', {
+    scope: 'attack_instance', attack_instance_id: 'beam:attack:1', total: 20, natural: 15,
+  });
+  const result = Resolver.resolve(base(effect, {
+    plan,
+    target_validation_receipt: { ...binding(), target_ids: plan.target_ids, attack_instances: plan.attack_instances },
+    target_snapshots: { 'npc-1': { actorId: 'npc-1', armorClass: 12 }, 'npc-2': { actorId: 'npc-2', armorClass: 12 } },
+    roll_receipts: [bad],
+  }));
+  assert.equal(result.code, 'ROLL_RECEIPT_ATTACK_INSTANCE_INVALID');
+});
+
+test('the operation authority receipt must bind total character level used for beam scaling', () => {
+  const effect = { effect_id: 'beam', kind: 'attack', attack: { attacks_per_cast: null },
+    scaling: [{ by: 'character_level', at_level: 5, property: 'beam_count', value: 2 }],
+    damage: { dice: '1d10', type: 'force' } };
+  const initial = base(effect);
+  const plan = { ...initial.plan, attack_instances: [
+    { attack_instance_id: 'beam:attack:1', effect_id: 'beam', attack_instance_index: 1, target_id: 'npc-1' },
+    { attack_instance_id: 'beam:attack:2', effect_id: 'beam', attack_instance_index: 2, target_id: 'npc-1' },
+  ] };
+  const result = Resolver.resolve(base(effect, {
+    total_character_level: 5,
+    operation_context_receipt: { ...binding(), current_snapshot_revisions: { ...revisions },
+      caster_level: 5, total_character_level: 4 },
+    plan,
+    target_validation_receipt: { ...binding(), target_ids: ['npc-1'], attack_instances: plan.attack_instances },
+  }));
+  assert.equal(result.code, 'OPERATION_CONTEXT_REQUIRED');
+});
+
 test('misses do not request or apply a damage roll', () => {
   const effect = { effect_id: 'ray', kind: 'attack', damage: { dice: '1d8', type: 'cold' } };
-  const attack = receipt('ray', 'npc-1', 'attack', { total: 5, natural: 2 });
+  const attack = receipt('ray', 'npc-1', 'attack', {
+    scope: 'attack_instance', attack_instance_id: 'ray:attack:1', total: 5, natural: 2,
+  });
   const result = Resolver.resolve(base(effect, { roll_receipts: [attack] }));
   assert.equal(result.status, 'resolved');
   assert.deepEqual(result.event_drafts, []);
