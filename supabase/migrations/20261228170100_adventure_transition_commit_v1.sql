@@ -94,7 +94,7 @@ CREATE INDEX gm_adventure_receipts_room_turn_idx
 
 CREATE TABLE gm_adventure.packages (
   package_id text NOT NULL CHECK (package_id ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
-  package_version text NOT NULL CHECK (package_version ~ '^[0-9]+\[.][0-9]+\[.][0-9]+([-+][0-9A-Za-z.-]+)?$'),
+  package_version text NOT NULL CHECK (package_version ~ '^[0-9]+[.][0-9]+[.][0-9]+([-+][0-9A-Za-z.-]+)?$'),
   package_payload jsonb NOT NULL CHECK (
     pg_catalog.jsonb_typeof(package_payload)='object'
     AND package_payload->>'protocol'='GM_ADVENTURE_PACKAGE_V1'
