@@ -59,9 +59,14 @@ jobs:
 
       - name: Verify the adventure migration version is unique and the colliding path is gone
         run: |
+          scene_version="20261228170000"
           version="20261228170100"
+          scene_matches="$(find supabase/migrations -maxdepth 1 -type f -name "${scene_version}_*.sql" | wc -l | tr -d ' ')"
           matches="$(find supabase/migrations -maxdepth 1 -type f -name "${version}_*.sql" | wc -l | tr -d ' ')"
+          test "${scene_matches}" = "1"
           test "${matches}" = "1"
+          test "${scene_version}" -lt "${version}"
+          test -f supabase/migrations/20261228170000_s02_scene_grid_distance_2014_v1.sql
           test -f supabase/migrations/20261228170100_adventure_transition_commit_v1.sql
           test ! -e supabase/migrations/20261228170000_adventure_transition_commit_v1.sql
 
