@@ -187,29 +187,29 @@ BEGIN
     END;
   ELSIF (p_class='Fighter' AND p_subclass='eldritch_knight')
      OR (p_class='Rogue' AND p_subclass='arcane_trickster') THEN
-    v_caster_level:=floor(p_level::numeric/3)::integer;
-    IF v_caster_level<1 THEN RETURN 0; END IF;
-    v_slots:=CASE v_caster_level
-      WHEN 1 THEN ARRAY[2,0,0,0,0,0,0,0,0]::integer[]
-      WHEN 2 THEN ARRAY[3,0,0,0,0,0,0,0,0]::integer[]
-      WHEN 3 THEN ARRAY[4,2,0,0,0,0,0,0,0]::integer[]
-      WHEN 4 THEN ARRAY[4,3,0,0,0,0,0,0,0]::integer[]
-      WHEN 5 THEN ARRAY[4,3,2,0,0,0,0,0,0]::integer[]
-      WHEN 6 THEN ARRAY[4,3,3,0,0,0,0,0,0]::integer[]
-      WHEN 7 THEN ARRAY[4,3,3,1,0,0,0,0,0]::integer[]
-      WHEN 8 THEN ARRAY[4,3,3,2,0,0,0,0,0]::integer[]
-      WHEN 9 THEN ARRAY[4,3,3,3,1,0,0,0,0]::integer[]
-      WHEN 10 THEN ARRAY[4,3,3,3,2,0,0,0,0]::integer[]
-      WHEN 11 THEN ARRAY[4,3,3,3,2,1,0,0,0]::integer[]
-      WHEN 12 THEN ARRAY[4,3,3,3,2,1,0,0,0]::integer[]
-      WHEN 13 THEN ARRAY[4,3,3,3,2,1,1,0,0]::integer[]
-      WHEN 14 THEN ARRAY[4,3,3,3,2,1,1,0,0]::integer[]
-      WHEN 15 THEN ARRAY[4,3,3,3,2,1,1,1,0]::integer[]
-      WHEN 16 THEN ARRAY[4,3,3,3,2,1,1,1,0]::integer[]
-      WHEN 17 THEN ARRAY[4,3,3,3,2,1,1,1,1]::integer[]
-      WHEN 18 THEN ARRAY[4,3,3,3,3,1,1,1,1]::integer[]
-      WHEN 19 THEN ARRAY[4,3,3,3,3,2,1,1,1]::integer[]
-      WHEN 20 THEN ARRAY[4,3,3,3,3,2,2,1,1]::integer[]
+    -- 2014 Eldritch Knight / Arcane Trickster use their own one-third
+    -- progression table; this is not floor(character_level/3) full-caster slots.
+    v_slots:=CASE p_level
+      WHEN 1 THEN ARRAY[0,0,0,0,0,0,0,0,0]::integer[]
+      WHEN 2 THEN ARRAY[0,0,0,0,0,0,0,0,0]::integer[]
+      WHEN 3 THEN ARRAY[2,0,0,0,0,0,0,0,0]::integer[]
+      WHEN 4 THEN ARRAY[3,0,0,0,0,0,0,0,0]::integer[]
+      WHEN 5 THEN ARRAY[3,0,0,0,0,0,0,0,0]::integer[]
+      WHEN 6 THEN ARRAY[3,0,0,0,0,0,0,0,0]::integer[]
+      WHEN 7 THEN ARRAY[4,2,0,0,0,0,0,0,0]::integer[]
+      WHEN 8 THEN ARRAY[4,2,0,0,0,0,0,0,0]::integer[]
+      WHEN 9 THEN ARRAY[4,2,0,0,0,0,0,0,0]::integer[]
+      WHEN 10 THEN ARRAY[4,3,0,0,0,0,0,0,0]::integer[]
+      WHEN 11 THEN ARRAY[4,3,0,0,0,0,0,0,0]::integer[]
+      WHEN 12 THEN ARRAY[4,3,0,0,0,0,0,0,0]::integer[]
+      WHEN 13 THEN ARRAY[4,3,2,0,0,0,0,0,0]::integer[]
+      WHEN 14 THEN ARRAY[4,3,2,0,0,0,0,0,0]::integer[]
+      WHEN 15 THEN ARRAY[4,3,2,0,0,0,0,0,0]::integer[]
+      WHEN 16 THEN ARRAY[4,3,3,1,0,0,0,0,0]::integer[]
+      WHEN 17 THEN ARRAY[4,3,3,1,0,0,0,0,0]::integer[]
+      WHEN 18 THEN ARRAY[4,3,3,1,0,0,0,0,0]::integer[]
+      WHEN 19 THEN ARRAY[4,3,3,2,0,0,0,0,0]::integer[]
+      WHEN 20 THEN ARRAY[4,3,3,2,0,0,0,0,0]::integer[]
     END;
   ELSIF p_class='Warlock' THEN
     IF p_slot_level=v_pact_levels[p_level] THEN RETURN v_pact_counts[p_level]; END IF;
@@ -230,7 +230,8 @@ REVOKE ALL ON FUNCTION gm_combat.spell_slot_total_v1(text,text,integer,integer,j
 
 ALTER TABLE gm_combat.turn_economy
   ADD COLUMN IF NOT EXISTS bonus_action_spell_cast boolean NOT NULL DEFAULT false,
-  ADD COLUMN IF NOT EXISTS leveled_spell_cast boolean NOT NULL DEFAULT false;
+  ADD COLUMN IF NOT EXISTS leveled_spell_cast boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS action_spell_cast boolean NOT NULL DEFAULT false;
 
 CREATE OR REPLACE FUNCTION gm_combat.reset_spell_economy_on_turn_change_v1()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
@@ -240,6 +241,7 @@ BEGIN
   IF NEW.turn_id IS DISTINCT FROM OLD.turn_id THEN
     NEW.bonus_action_spell_cast:=false;
     NEW.leveled_spell_cast:=false;
+    NEW.action_spell_cast:=false;
   END IF;
   RETURN NEW;
 END;
@@ -510,7 +512,7 @@ BEGIN
       RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','rejected',
         'error_code','SPELL_BONUS_ACTION_ALREADY_USED');
     END IF;
-    IF v_turn.leveled_spell_cast THEN
+    IF v_turn.action_spell_cast OR v_turn.leveled_spell_cast THEN
       RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','rejected',
         'error_code','BONUS_ACTION_SPELL_RESTRICTION');
     END IF;
@@ -816,6 +818,7 @@ BEGIN
          bonus_action_used=CASE WHEN v_turn_bonus THEN true ELSE bonus_action_used END,
          bonus_action_spell_cast=CASE WHEN v_turn_bonus THEN true ELSE bonus_action_spell_cast END,
          leveled_spell_cast=CASE WHEN v_spell_level>0 THEN true ELSE leveled_spell_cast END,
+         action_spell_cast=CASE WHEN v_turn_action THEN true ELSE action_spell_cast END,
          revision=revision+1,updated_at=v_now
    WHERE encounter_id=p_encounter_id AND room_id=p_room_id;
 
