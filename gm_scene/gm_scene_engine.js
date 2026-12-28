@@ -4,6 +4,8 @@ const SV=1,GV='1.0.0',TYPES={orman:'Orman',magara:'Mağara',han:'Han',zindan:'Zi
 const KINDS={pc:'Oyuncu',ally:'Dost NPC',neutral:'Tarafsız NPC',enemy:'Düşman',object:'Nesne'};
 const OBJ={chest:'Sandık',table:'Masa',door:'Kapı',tree:'Ağaç',rock:'Kaya',pillar:'Sütun',stairs:'Merdiven',altar:'Sunak',fireplace:'Şömine',barrel:'Fıçı'};
 const FC={pc:'#4aa3ff',ally:'#4fd06a',neutral:'#e6c84a',enemy:'#ef5b5b'},C=24,ID=/^[\w-]{1,64}$/;
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ACTOR_ID=/^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|npc:[a-z0-9][a-z0-9_-]{1,78})$/i;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function H(s){let h=1779033703^s.length;for(let i=0;i<s.length;i++){h=Math.imul(h^s.charCodeAt(i),3432918353);h=h<<13|h>>>19}h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);return(h^h>>>16)>>>0}
 function RNG(seed){let a=H(String(seed));const f=()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};f.i=(lo,hi)=>lo+Math.floor(f()*(hi-lo+1));f.p=a=>a[Math.floor(f()*a.length)];f.r=(lo,hi)=>lo+f()*(hi-lo);return f}
@@ -260,20 +262,35 @@ function bad(m){throw new Error('Geçersiz sahne dosyası: '+m)}
 function chk(v,d){if(d>8||v==null)return;if(typeof v==='number'){if(!Number.isFinite(v))bad('sayı değeri sonsuz veya geçersiz')}else if(typeof v==='string'){if(!/^[\w#.,\- ]{0,2000}$/.test(v))bad('izin verilmeyen karakter')}else if(Array.isArray(v)){if(v.length>3000)bad('liste çok büyük');v.forEach(x=>chk(x,d+1))}else if(typeof v==='object')Object.values(v).forEach(x=>chk(x,d+1))}
 const NEED={orman:['clearings','path','trees','bushes','rocks','stumps','flowers'],magara:['grid','rooms','stalagmites','crystals','pebbles','puddles','dark'],han:['building','hall','kitchen','store','walls','doors','windows','bar','stools','fireplace','oven','tables','rugs','stairs','barrels'],zindan:['grid','rooms','doors','pillars','traps','chests','altar','tints']};
 function normEnt(e,W,H){if(!e||typeof e!=='object')bad('varlık nesne olmalı');if(!ID.test(String(e.id||'')))bad('varlık kimliği geçersiz');if(!KINDS[e.kind])bad('varlık türü geçersiz');if(!Number.isFinite(e.x)||!Number.isFinite(e.y))bad('varlık konumu geçersiz');
- const o={id:String(e.id),kind:e.kind,name:String(e.name||'').slice(0,60),x:cl(Math.round(e.x),0,W-1),y:cl(Math.round(e.y),0,H-1)};if(e.kind==='object')o.type=OBJ[e.type]?e.type:'chest';
+ const actorId=e.actorId==null?'':String(e.actorId).trim();
+ if(actorId&&!ACTOR_ID.test(actorId))bad('savaşçı bağlantı kimliği geçersiz');
+ if(actorId&&e.kind==='object')bad('nesne savaşçıya bağlanamaz');
+ const o={id:String(e.id),kind:e.kind,name:String(e.name||'').slice(0,60),x:cl(Math.round(e.x),0,W-1),y:cl(Math.round(e.y),0,H-1)};
+ if(actorId)o.actorId=actorId.toLowerCase();
+ if(e.kind==='object')o.type=OBJ[e.type]?e.type:'chest';
  if(e.avatar){if(!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]{1,200000}$/.test(e.avatar))bad('avatar biçimi geçersiz');o.avatar=e.avatar}return o}
 function deserializeScene(j){if(typeof j!=='string'||j.length>4e6)bad('metin değil ya da çok büyük');let s;try{s=JSON.parse(j)}catch(e){bad('JSON okunamadı')}
  if(!s||typeof s!=='object')bad('kök nesne bekleniyor');if(s.schemaVersion!==SV)bad('desteklenmeyen şema sürümü: '+s.schemaVersion);if(!TYPES[s.type])bad('mekân türü bilinmiyor');
  if(typeof s.seed!=='string'||!s.seed||s.seed.length>64)bad('seed geçersiz');if(!Number.isInteger(s.width)||s.width<24||s.width>60||!Number.isInteger(s.height)||s.height<18||s.height>44)bad('harita boyutu geçersiz');
  const gm=s.geometry;if(!gm||typeof gm!=='object')bad('geometri yok');NEED[s.type].forEach(k=>{if(gm[k]==null)bad('geometri alanı eksik: '+k)});chk(gm,0);
  if(gm.grid&&(!Array.isArray(gm.grid)||gm.grid.length!==s.height||gm.grid.some(r=>typeof r!=='string'||r.length!==s.width||/[^#.,]/.test(r))))bad('ızgara boyutu haritayla uyuşmuyor');
- if(!Array.isArray(s.entities)||s.entities.length>500)bad('varlık listesi geçersiz');const seen=new Set(),ents=s.entities.map(e=>{const n=normEnt(e,s.width,s.height);if(seen.has(n.id))bad('yinelenen kimlik: '+n.id);seen.add(n.id);return n});
+ if(!Array.isArray(s.entities)||s.entities.length>500)bad('varlık listesi geçersiz');const seen=new Set(),actorSeen=new Set(),ents=s.entities.map(e=>{const n=normEnt(e,s.width,s.height);if(seen.has(n.id))bad('yinelenen kimlik: '+n.id);seen.add(n.id);if(n.actorId){if(actorSeen.has(n.actorId))bad('savaşçı birden fazla harita varlığına bağlanmış');actorSeen.add(n.actorId)}return n});
  const mx=ents.reduce((a,e)=>{const m=/^e-(\d+)$/.exec(e.id);return m?Math.max(a,+m[1]):a},0);
- return{schemaVersion:SV,generatorVersion:String(s.generatorVersion||'').slice(0,20),type:s.type,seed:s.seed,width:s.width,height:s.height,settings:Object.assign({grid:true,labels:true,vignette:true},s.settings&&typeof s.settings==='object'?{grid:!!s.settings.grid,labels:!!s.settings.labels,vignette:!!s.settings.vignette}:{}),geometry:gm,entities:ents,meta:{nextId:Math.max(mx+1,Number.isInteger(s.meta&&s.meta.nextId)?s.meta.nextId:1)}}}
-function addEntity(s,e){e=Object.assign({},e);if(!e.id)e.id='e-'+(s.meta.nextId++);const n=normEnt(e,s.width,s.height);if(s.entities.some(x=>x.id===n.id))throw new Error('Bu kimlik zaten kullanılıyor: '+n.id);s.entities.push(n);return n}
+ const meta={nextId:Math.max(mx+1,Number.isInteger(s.meta&&s.meta.nextId)?s.meta.nextId:1)};
+ if(s.meta&&s.meta.combatEncounterId!=null){if(typeof s.meta.combatEncounterId!=='string'||!UUID.test(s.meta.combatEncounterId))bad('karşılaşma bağlantı kimliği geçersiz');meta.combatEncounterId=s.meta.combatEncounterId.toLowerCase()}
+ if(actorSeen.size&&!meta.combatEncounterId)bad('bağlı savaşçılar için karşılaşma kimliği eksik');
+ return{schemaVersion:SV,generatorVersion:String(s.generatorVersion||'').slice(0,20),type:s.type,seed:s.seed,width:s.width,height:s.height,settings:Object.assign({grid:true,labels:true,vignette:true},s.settings&&typeof s.settings==='object'?{grid:!!s.settings.grid,labels:!!s.settings.labels,vignette:!!s.settings.vignette}:{}),geometry:gm,entities:ents,meta}}
+function addEntity(s,e){e=Object.assign({},e);if(!e.id)e.id='e-'+(s.meta.nextId++);const n=normEnt(e,s.width,s.height);if(s.entities.some(x=>x.id===n.id))throw new Error('Bu kimlik zaten kullanılıyor: '+n.id);if(n.actorId&&s.entities.some(x=>x.actorId===n.actorId))throw new Error('Bu savaşçı zaten haritada bağlı.');s.entities.push(n);return n}
 function find(s,id){const e=s.entities.find(x=>x.id===id);if(!e)throw new Error('Varlık bulunamadı: '+id);return e}
+function bindEntity(s,id,actorId,encounterId){const e=find(s,id),value=String(actorId||'').trim().toLowerCase();
+ if(!value){delete e.actorId;if(!s.entities.some(x=>x.actorId)){delete s.meta.combatEncounterId}return e}
+ if(!ACTOR_ID.test(value))throw new Error('Geçersiz savaşçı kimliği.');
+ if(e.kind==='object')throw new Error('Nesne savaşçıya bağlanamaz.');
+ if(!UUID.test(String(encounterId||'')))throw new Error('Aktif karşılaşma seçimi bulunamadı.');
+ if(s.entities.some(x=>x!==e&&x.actorId===value))throw new Error('Bu savaşçı zaten haritada bağlı.');
+ e.actorId=value;s.meta=s.meta||{};s.meta.combatEncounterId=String(encounterId).toLowerCase();return e}
 function moveEntity(s,id,p){const e=find(s,id);if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y))throw new Error('Geçersiz konum.');e.x=cl(Math.round(p.x),0,s.width-1);e.y=cl(Math.round(p.y),0,s.height-1);return e}
-function removeEntity(s,id){find(s,id);s.entities=s.entities.filter(x=>x.id!==id)}
+function removeEntity(s,id){find(s,id);s.entities=s.entities.filter(x=>x.id!==id);if(!s.entities.some(x=>x.actorId))delete s.meta.combatEncounterId}
 function renameEntity(s,id,name){const e=find(s,id);e.name=String(name||'').slice(0,60);return e}
-const api={generateScene,renderScene,renderToString,serializeScene,deserializeScene,addEntity,moveEntity,removeEntity,renameEntity,TYPES,KINDS,OBJECTS:OBJ,CELL:C,version:GV,rendererVersion:'1.1.0'};
+const api={generateScene,renderScene,renderToString,serializeScene,deserializeScene,addEntity,bindEntity,moveEntity,removeEntity,renameEntity,TYPES,KINDS,OBJECTS:OBJ,CELL:C,version:GV,rendererVersion:'1.1.0'};
 if(typeof module==='object'&&module.exports)module.exports=api;else g.GMSceneEngine=api})(typeof globalThis!=='undefined'?globalThis:this);
