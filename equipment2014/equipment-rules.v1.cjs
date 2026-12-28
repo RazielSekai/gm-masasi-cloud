@@ -184,7 +184,7 @@
       if (!parent) { errors.push({ code: 'missing_container', itemId, containerId: parentId, message: `${label}: yerleştirildiği kap envanterde bulunamadı.` }); continue; }
       if (parentId === itemId) { errors.push({ code: 'self_container', itemId, containerId: parentId, message: `${label}: bir eşya kendisinin içine yerleştirilemez.` }); continue; }
       if (item?.equippedSlot) { errors.push({ code: 'equipped_item', itemId, containerId: parentId, message: `${label}: kuşanılmış eşya kap içine yerleştirilemez.` }); continue; }
-      if (containerWeightLimitLb(item) !== null) { errors.push({ code: 'nested_container', itemId, containerId: parentId, message: `${label}: bu sürümde kaplar başka kapların içine yerleştirilemez.` }); continue; }
+      if (item?.containerCapacity || item?.snapshot?.containerCapacity) { errors.push({ code: 'nested_container', itemId, containerId: parentId, message: `${label}: bu sürümde kaplar başka kapların içine yerleştirilemez.` }); continue; }
       const limit = containerWeightLimitLb(parent);
       if (limit === null) { errors.push({ code: 'unsupported_container', itemId, containerId: parentId, message: `${label}: bu kabın kaynakta doğrulanabilir bir eşya ağırlık sınırı yok.` }); continue; }
       const weight = knownItemWeightLb(item);
@@ -208,7 +208,7 @@
     if (!containerId || itemId === containerId) return Object.freeze({ ok: false, reason: 'Bir kap kendisinin içine konamaz.' });
     if (item?.equippedSlot) return Object.freeze({ ok: false, reason: 'Kuşanılmış eşya kap içine konamaz.' });
     if (['mount', 'vehicle', 'mount_armor_multiplier'].includes(String(item?.carryWeightMode || ''))) return Object.freeze({ ok: false, reason: 'Binek, araç veya binek zırhı kişisel kap içine konamaz.' });
-    if (containerWeightLimitLb(item) !== null) return Object.freeze({ ok: false, reason: 'Bu sürümde iç içe kap desteklenmiyor.' });
+    if (item?.containerCapacity || item?.snapshot?.containerCapacity) return Object.freeze({ ok: false, reason: 'Bu sürümde iç içe kap desteklenmiyor.' });
     if (containerWeightLimitLb(container) === null) return Object.freeze({ ok: false, reason: 'Bu kabın doğrulanabilir bir pound sınırı yok.' });
     if (knownItemWeightLb(item) === null) return Object.freeze({ ok: false, reason: 'Eşyanın kaynak ağırlığı bilinmiyor; kapasite doğrulanamaz.' });
     return Object.freeze({ ok: true, reason: '' });
