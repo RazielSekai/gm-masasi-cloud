@@ -758,15 +758,17 @@ export function isMetaClarificationQuestion(value: unknown): boolean {
   if (typeof value !== "string") return false;
   const text = value.trim().normalize("NFKC").toLocaleLowerCase("tr-TR")
     .replace(/[“”„«»"'’]/gu, "")
-    .replace(/\s+/gu, " ");
+    .replace(/[\t ]+/gu, " ");
   if (!text || text.length > 4_000) return false;
 
   const clarificationPatterns = [
     /^(?:peki\s+|yani\s+)?nasıl\s+(?:yorum\p{L}*|yorumla\p{L}*|birleştir\p{L}*|anlamlandır\p{L}*|çözümle\p{L}*|ilerle\p{L}*|devam\s+et\p{L}*|hareket\s+et\p{L}*|yap\p{L}*|başla\p{L}*|seç\p{L}*)\s*[?!.]*(?:\s|$)/u,
     /^(?:peki\s+|yani\s+)?(?:ne\s+demek|nasıl\s+yani|ne\s+yapmalıyım|ne\s+yapabilirim|nasıl\s+yapacağım|nasıl\s+ilerlemeliyim|hangi\s+seçeneklerim\s+var|ne\s+görmem\s+gerekiyor|bunu\s+açıklar\s+mısın|açıklar\s+mısın|anlamadım)\s*[?!.]*(?:\s|$)/u,
   ];
-  const isClarification = (candidate: string) =>
-    clarificationPatterns.some((pattern) => pattern.test(candidate.trim()));
+  const isClarification = (candidate: string) => {
+    const normalizedCandidate = candidate.replace(/\s+/gu, " ").trim();
+    return clarificationPatterns.some((pattern) => pattern.test(normalizedCandidate));
+  };
 
   // Auto-GM V5 envelopes contain several sections. The real player action is
   // not the first line of the envelope; it is the text after each "HAMLE:"
