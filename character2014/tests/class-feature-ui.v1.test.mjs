@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const htmlPath = fileURLToPath(new URL('../../s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html', import.meta.url));
+const html = readFileSync(htmlPath, 'utf8');
+
+test('2014 Rogue Cunning Action is exposed as one class feature card', () => {
+  assert.match(html, /if\(c\.class==='Rogue'&&lv>=2\)add\('cunning_action'/);
+  assert.match(html, /if\(a\.id==='cunning_action'\)/);
+  assert.match(html, /id:'cunning_dash',label:'Atıl'/);
+  assert.match(html, /id:'cunning_disengage',label:'Çekil'/);
+  assert.match(html, /id:'cunning_hide',label:'Gizlen'/);
+  assert.match(html, /Her tur bu üç seçenekten yalnızca birini bonus eylemle kullanabilirsin/);
+  assert.match(html, /data-turn-resource="bonus"/);
+  assert.match(html, /variants\.filter\(v=>!v\.id\.startsWith\('cunning_'\)\)/);
+  assert.match(html, /class-feature-action-card \.turn-action-variants/);
+});
+
+test('2014 Barbarian Rage UI shows level-based uses and damage and blocks heavy armor starts', () => {
+  assert.match(html, /if\(c\.class==='Barbarian'&&lv>=1\)add\('rage'/);
+  assert.match(html, /if\(a\.id==='rage'\)/);
+  assert.match(html, /lv>=20\?null:lv>=17\?6:lv>=12\?5:lv>=6\?4:lv>=3\?3:2/);
+  assert.match(html, /lv>=16\?4:lv>=9\?3:2/);
+  assert.match(html, /normalizeArmorType\(inventoryDefinition\(item\)\.armorType\)==='heavy'/);
+  assert.match(html, /Öfkeyi Bitir/);
+  assert.match(html, /Güç tabanlı yakın dövüş hasarı/);
+  assert.match(html, /Ezici\/delici\/kesici hasara direnç/);
+});
+
+test('class feature controls render inside the visible character action panel', () => {
+  assert.match(html, /const classFeaturesHtml=\x60<div class="tool-section"><h4>Sınıfa özel kullanılabilir özellikler/);
+  assert.match(html, /<div class="tool-chip-grid">\$\{classActions\}/);
+});
