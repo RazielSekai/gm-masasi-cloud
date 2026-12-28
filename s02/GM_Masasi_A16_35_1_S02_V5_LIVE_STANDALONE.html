@@ -2815,7 +2815,7 @@ if(typeof module==='object'&&module.exports)module.exports=api;else g.GMSceneEng
       <label>Y <input type="number" min="0" max="${state.scene.height-1}" data-v5-scene-y value="${entity.y}"></label>
       <button type="button" class="btn btn-ghost" data-v5-scene-move="${esc(entity.id)}">Taşı</button>
       <button type="button" class="btn btn-ghost v5-scene-danger" data-v5-scene-remove="${esc(entity.id)}">Sil</button>
-    </div>`:`<div class="v5-scene-entity-readonly"><strong>${esc(entity.name||entity.id)}</strong><small>${esc(engine.KINDS[entity.kind]||entity.kind)} · X ${entity.x}, Y ${entity.y}${entity.actorId?' · '+esc(entity.actorId):''}</small></div>`).join('');
+    </div>`:`<div class="v5-scene-entity-readonly"><strong>${esc(entity.name||entity.id)}</strong><small>${esc(engine.KINDS[entity.kind]||entity.kind)} · X ${entity.x}, Y ${entity.y}</small></div>`).join('');
     const gmControls=isGM?`<div class="panel v5-scene-editor">
       <h3>Harita varlıkları</h3>
       <div class="v5-scene-create-row">
