@@ -215,12 +215,12 @@ function input(overrides = {}) {
 }
 
 test("commit UUID aynı doğrulanmış oda/işlem/geçiş/tur bileşimi için kararlıdır", async () => {
-  const first = await deriveAdventureCommitIdV1(ROOM, OPERATION, "transition:kuzey", 8);
-  const second = await deriveAdventureCommitIdV1(ROOM, OPERATION, "transition:kuzey", 8);
-  const otherTurn = await deriveAdventureCommitIdV1(ROOM, OPERATION, "transition:kuzey", 9);
+  const first = await deriveAdventureCommitIdV1(ROOM, OPERATION, "transition:kuzey");
+  const second = await deriveAdventureCommitIdV1(ROOM, OPERATION, "transition:kuzey");
+  const otherTransition = await deriveAdventureCommitIdV1(ROOM, OPERATION, "transition:finale");
   assert.match(first, /^[0-9a-f-]{36}$/i);
   assert.equal(first, second);
-  assert.notEqual(first, otherTurn);
+  assert.notEqual(first, otherTransition);
 });
 test("model önerisi oda kimliğini veya kanıt turunu seçemez; sunucu context ve cursor kullanılır", async () => {
   const { deps, calls } = createDeps();
@@ -273,10 +273,11 @@ test("önceki kalıcı makbuz varsa yeniden yazmadan idempotent replay döner", 
       return { status: "found", receipt: receipt() };
     },
   });
+  deps.getContext = async () => { throw new Error("latest snapshot is deliberately unavailable on replay"); };
   const result = await runAdventureTransitionAdapterV1(input(), deps);
   assert.equal(result.status, "idempotent_replay");
   assert.equal(result.commit_id, COMMIT);
-  assert.ok(!calls.some(x => x[0] === "commit"));
+  assert.ok(!calls.some(x => x[0] === "getContext" || x[0] === "commit"));
 });
 test("başka oda context kaynağı fail-closed engellenir", async () => {
   const { deps, calls } = createDeps();
