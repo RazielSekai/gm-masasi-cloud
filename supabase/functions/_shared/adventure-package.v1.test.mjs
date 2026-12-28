@@ -133,6 +133,22 @@ test("paket boyutu sınırı uygulanır", () => {
   assert.ok(result.issues.some((x) => x.code === "package_too_large"));
 });
 
+test("semver sayısal ön sürümde baştaki sıfırı reddeder", () => {
+  const input = validPackage();
+  input.package_version = "1.0.0-01";
+  const result = validateAdventurePackage(input);
+  assert.equal(result.ok, false);
+  assert.ok(result.issues.some((x) => x.code === "invalid_version"));
+});
+
+test("kimlik ve referanslarda çevresel boşluk kabul edilmez", () => {
+  const input = validPackage();
+  input.chapters[0].nodes[0].node_id = " node:kulkapan-hani ";
+  const result = validateAdventurePackage(input);
+  assert.equal(result.ok, false);
+  assert.ok(result.issues.some((x) => x.code === "invalid_id"));
+});
+
 test("null ve dizi kökleri reddedilir", () => {
   assert.equal(validateAdventurePackage(null).ok, false);
   assert.equal(validateAdventurePackage([]).ok, false);
