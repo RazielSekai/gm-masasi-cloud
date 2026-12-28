@@ -137,6 +137,9 @@ jobs:
           node --check s02/v5-encounter.js
           node --test tests/gm-v5-core-01a/ui-contract.test.mjs
 
+      - name: V5 healing spell embedded UI syntax and contract check
+        run: node tests/gm-v5-core-01a/healing-spell-ui-check.cjs
+
       - name: Death Saves 2014 embedded UI and host contract check
         run: node death2014/html-check.cjs
 
