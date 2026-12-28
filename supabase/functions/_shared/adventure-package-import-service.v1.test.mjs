@@ -181,6 +181,28 @@ test("kampanya kaydı ve geri okuma strict registry API üzerinden geçer", asyn
     storageFetch: campaignStorageFetch,
     registryFetch: async (url, init) => {
       calls.push({ url: String(url), body: JSON.parse(init.body) });
+      if (String(url).endsWith("/rpc/gm_adventure_get_package_metadata_v1")) {
+        const world = worldBytes();
+        const adventure = adventureBytes();
+        const kind = init.body && JSON.parse(init.body).p_package_kind;
+        const id = JSON.parse(init.body).p_package_id;
+        const version = JSON.parse(init.body).p_package_version;
+        const isWorld = kind === "world";
+        return new Response(JSON.stringify({
+          status: "found",
+          package: {
+            package_kind: kind,
+            package_id: id,
+            package_version: version,
+            content_sha256: isWorld ? sha256(world) : sha256(adventure),
+            byte_length: isWorld ? world.byteLength : adventure.byteLength,
+            bucket_id: ADVENTURE_PRIVATE_PACKAGE_BUCKET_V1,
+            object_path: isWorld
+              ? "packages/world/imported-world/1.0.0.json"
+              : "packages/adventure/imported-adventure/1.0.0.json"
+          }
+        }), { status: 200 });
+      }
       if (String(url).endsWith("/rpc/gm_adventure_register_campaign_manifest_v1")) {
         return new Response(JSON.stringify({ status: "registered_or_existing" }), { status: 200 });
       }
@@ -191,7 +213,8 @@ test("kampanya kaydı ve geri okuma strict registry API üzerinden geçer", asyn
   const loaded = await service.getCampaignManifest("imported-campaign", "1.0.0");
   assert.equal(registered.status, "registered_or_existing");
   assert.equal(loaded.campaign_id, "imported-campaign");
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 4);
+  assert.ok(calls.some((x) => x.url.endsWith("/rpc/gm_adventure_get_package_metadata_v1")));
 });
 
 test("campaign loader composable wrapper delegates to trusted raw-byte loader", async () => {
@@ -250,4 +273,40 @@ test("paket dosyası yoksa kampanya manifestosu registry'ye kaydedilmez", async 
   assert.equal(result.status, "rejected");
   assert.equal(result.error_code, "ADVENTURE_IMPORT_CAMPAIGN_PACKAGE_GRAPH_INVALID");
   assert.equal(registryCalls, 0);
+});
+
+
+test("metadata registry eksikse kampanya manifestosu kaydedilmez", async () => {
+  const calls = [];
+  const service = createService({
+    storageFetch: campaignStorageFetch,
+    registryFetch: async (url, init) => {
+      const path = String(url);
+      calls.push(path);
+      if (path.endsWith("/rpc/gm_adventure_get_package_metadata_v1")) {
+        const body = JSON.parse(init.body);
+        if (body.p_package_kind === "adventure") {
+          return new Response(JSON.stringify({ status: "not_found" }), { status: 200 });
+        }
+        const bytes = worldBytes();
+        return new Response(JSON.stringify({
+          status: "found",
+          package: {
+            package_kind: "world",
+            package_id: "imported-world",
+            package_version: "1.0.0",
+            content_sha256: sha256(bytes),
+            byte_length: bytes.byteLength,
+            bucket_id: ADVENTURE_PRIVATE_PACKAGE_BUCKET_V1,
+            object_path: "packages/world/imported-world/1.0.0.json"
+          }
+        }), { status: 200 });
+      }
+      throw new Error("Campaign manifest registration must not be reached");
+    }
+  });
+  const result = await service.registerCampaignManifest(manifest());
+  assert.equal(result.status, "rejected");
+  assert.equal(result.error_code, "ADVENTURE_IMPORT_PACKAGE_METADATA_NOT_REGISTERED");
+  assert.equal(calls.length, 2);
 });
