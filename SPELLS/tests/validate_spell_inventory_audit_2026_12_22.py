@@ -197,7 +197,7 @@ magic_attack_proficiency_gap = not any(
 
 print("Spell inventory: 460/460 unique IDs PASS")
 print("Canonical cantrips: 43/43; no duplicates or schema-shape defects PASS")
-print("Remaining 1st-9th level backlog: 417/417 inventory complement PASS")
-print("Backlog names, sources, pages and direct class lists: 417/417 parity PASS")
+print("Remaining 1st-9th level canonical backlog: 361/361 inventory complement PASS")
+print("Backlog names, sources, pages and direct class lists: 361/361 parity PASS")
 print("Batch 005: six spell records and typed core mechanics PASS")
 print(f"Tracked QA gaps: Control Flames timed effect duration {len(control_timed_effect_gap)}/2; Create Bonfire typed cube geometry {len(bonfire_area_geometry_gap)}/3; Magic Stone explicit attacker proficiency input {'MISSING' if magic_attack_proficiency_gap else 'PRESENT'}")
