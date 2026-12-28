@@ -330,6 +330,33 @@ BEGIN
     RAISE EXCEPTION 'S02_INITIATIVE_DISADVANTAGE_DID_NOT_KEEP_LOWER_DIE: %',v_roll;
   END IF;
 
+  SELECT jsonb_build_object(
+    'rpc_result',rr.rpc_result,
+    'permit_mode',p.mode,
+    'permit_ability',p.ability,
+    'permit_skill',p.skill,
+    'permit_sheet_revision',p.sheet_revision,
+    'binding_revision',b.revision,
+    'binding_approved_revision',b.approved_revision,
+    'binding_sheet_present',b.approved_sheet IS NOT NULL,
+    'receipt_mode',r.result->>'mode',
+    'receipt_dice',r.result->'dice',
+    'receipt_natural',r.result->>'natural',
+    'valid_d20',gm_s02.valid_d20_roll_result(r.result,p.mode),
+    'marker_index',rr.marker_index,
+    'message_id',rr.gm_message_id,
+    'room_turn',room.turn_no,
+    'receipt_turn',r.turn_no,
+    'consumed',r.consumed_at IS NOT NULL
+  ) INTO v_read
+  FROM gm_s02.roll_requests rr
+  JOIN gm_s02.receipts r ON r.permit_id=rr.permit_id
+  JOIN gm_s02.permits p ON p.id=rr.permit_id
+  JOIN gm_s02.bindings b ON b.room_id=rr.room_id AND b.member_id=rr.member_id
+  JOIN public.dnd_rooms room ON room.id=rr.room_id
+  WHERE rr.room_id=v_room_id AND rr.gm_message_id=v_message_id
+    AND rr.member_id=v_player_two AND rr.request_kind='initiative';
+  RAISE NOTICE 'S02_INITIATIVE_RECEIPT_DIAGNOSTIC: %',v_read;
   v_read:=public.s02_get_gm_initiative_receipts_v1(v_room_id);
   IF v_read->>'status'<>'ready'
      OR (v_read->>'expected_count')::integer<>1
