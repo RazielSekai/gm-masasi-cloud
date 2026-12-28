@@ -3,6 +3,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Resolver = require('../src/spell-resolver.v1.js');
+const CombatantEngine = require('../src/combatant-engine.v1.js');
+const BattleAdapter = require('../src/spell-battle-adapter.v1.js');
+const { ORC, clone } = require('./helpers/fixtures.js');
 
 const operation = {
   state: 'resolving',
@@ -272,6 +275,76 @@ test('attack-resolved direct damage waits for a source-bound receipt and then em
   assert.deepEqual(missOnly.event_drafts, []);
   const unusedDamage = Resolver.resolve(base(attackEffect, { ...context, roll_receipts: [miss, damage] }));
   assert.equal(unusedDamage.code, 'ROLL_RECEIPT_UNEXPECTED');
+});
+
+test('resolver follow-up damage draft is accepted by the A16.16 battle adapter dry run', async () => {
+  const targetId = 'npc:orc-raider-01';
+  const attackEffect = {
+    effect_id: 'inflict_wounds_attack',
+    kind: 'attack',
+    trigger: { event_type: 'spell_cast' },
+    target: { entity_type: 'creature', role: 'selected_target',
+      count: { minimum: 1, maximum: 1, unit: 'creatures' }, area: null },
+    attack: { type: 'melee_spell_attack', attacks_per_cast: 1 },
+  };
+  const followupDamage = {
+    effect_id: 'inflict_wounds_damage',
+    kind: 'damage',
+    trigger: { event_type: 'attack_resolved', actor_role: 'attacker', activation: 'automatic',
+      conditions: { attack_outcome: 'hit', saving_throw_outcome: null, movement: null, area: null,
+        resource: null, check_kind: null, use_count: null },
+      armed_by_effect_id: 'inflict_wounds_attack', expires_on: null, consume_on_trigger: true },
+    target: { entity_type: 'creature', role: 'original_target', count: null, range: null, area: null },
+    damage: { dice: '3d10', type: 'necrotic', per_slot_level: { dice: '1d10', type: 'necrotic' },
+      per_character_level: [], on_hit: null },
+  };
+  const initial = base(attackEffect);
+  const spell = { ...initial.spell, effects: [attackEffect, followupDamage] };
+  const instance = { attack_instance_id: 'inflict_wounds_attack:attack:1', effect_id: 'inflict_wounds_attack',
+    attack_instance_index: 1, target_id: targetId };
+  const plan = { ...initial.plan, target_ids: [targetId], attack_instances: [instance],
+    effects: spell.effects.map((effect) => ({ effect_id: effect.effect_id, kind: effect.kind,
+      trigger: effect.trigger, target: effect.target })) };
+  const attack = receipt('inflict_wounds_attack', targetId, 'attack', {
+    scope: 'attack_instance', attack_instance_id: instance.attack_instance_id,
+    total: 20, natural: 16,
+  });
+  const damage = receipt('inflict_wounds_damage', targetId, 'damage', {
+    scope: 'attack_instance', attack_instance_id: instance.attack_instance_id,
+    dice_expression: '3d10', total: 12, critical: false,
+  });
+  const resolved = Resolver.resolve(base(attackEffect, {
+    spell,
+    plan,
+    target_validation_receipt: { ...binding(), target_ids: [targetId], attack_instances: [instance] },
+    target_snapshots: { [targetId]: { actorId: targetId, armorClass: 13 } },
+    roll_receipts: [attack, damage],
+  }));
+  assert.equal(resolved.status, 'resolved');
+  assert.equal(resolved.event_drafts.length, 1);
+  assert.equal(resolved.event_drafts[0].effectId, 'inflict_wounds_damage');
+  assert.equal(resolved.event_drafts[0].targetActorId, targetId);
+  assert.deepEqual(resolved.event_drafts[0].payload, {
+    amount: 12, damageType: 'necrotic', magical: true, sourceKind: 'spell',
+  });
+
+  const originalHp = ORC.statBlock.hitPoints.current;
+  const adapter = BattleAdapter.createAdapter({
+    engine: CombatantEngine,
+    combatants: { listCombatants: async () => ({ roomCode: operation.room_code, combatants: [clone(ORC)] }) },
+  });
+  const prepared = await adapter.prepare({
+    operation,
+    context: { roomCode: operation.room_code, gameTimeSeconds: 420, turnId: 'round-2-turn-a', round: 2, combat: null },
+    events: resolved.event_drafts,
+  });
+  assert.equal(prepared.status, 'prepared');
+  assert.equal(prepared.events.length, 1);
+  assert.equal(prepared.events[0].eventType, 'damage');
+  assert.equal(prepared.results[0].status, 'applied');
+  assert.equal(prepared.projected_combatants[0].actorId, targetId);
+  assert.equal(prepared.projected_combatants[0].statBlock.hitPoints.current, originalHp - 12);
+  assert.equal(ORC.statBlock.hitPoints.current, originalHp);
 });
 
 test('attack-resolved child triggers match each attack instance outcome independently', () => {
