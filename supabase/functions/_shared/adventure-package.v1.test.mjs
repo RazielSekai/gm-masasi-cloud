@@ -269,3 +269,27 @@ test("GM kaynak referansı olmayan eski V1 paketleri geriye dönük uyumludur", 
   const result = validateAdventurePackage(validPackage());
   assert.equal(result.ok, true);
 });
+
+
+test("GM kaynak belgesi runtime paketinden ayrılabilir", () => {
+  const input = validPackage();
+  input.gm_reference = {
+    source_file: "01_MACERA_PAKETI.md",
+    source_version: "1.3-test",
+    source_sha256: "a".repeat(64),
+  };
+  const result = validateAdventurePackage(input);
+  assert.equal(result.ok, true);
+  assert.equal(result.package.gm_reference.source_document_markdown, undefined);
+});
+
+test("GM kaynak metni varsa opsiyonel arşiv alanı olarak doğrulanır", () => {
+  const input = validPackage();
+  input.gm_reference = {
+    source_file: "01_MACERA_PAKETI.md",
+    source_version: "1.3-test",
+    source_sha256: "a".repeat(64),
+    source_document_markdown: "# Kaynak belge",
+  };
+  assert.equal(validateAdventurePackage(input).ok, true);
+});
