@@ -1869,6 +1869,7 @@ test("a doubtful NPC's social bargain cannot be persisted without a verified Per
     }),
     inventory_ops: [prematureWeaponAdd],
   }, socialHook);
+  withRollArgs.action_resolution[0].rationale = "Engel: Barnabas'ın belirgin kuşkusu; başarısızlık bedeli: rapieri vermeyi reddeder ve Raziel'e güveni azalır.";
   const checkOnlyArgs = { ...withRollArgs, inventory_ops: [] };
   const { handler, calls } = setup({
     env: { GM_V4_WRITE_ENABLED: "true", SUPABASE_SERVICE_ROLE_KEY: "TEST_SERVICE_ROLE" },
@@ -2323,7 +2324,7 @@ test("server derives a canonical Investigation roll marker from action_resolutio
     player_id: userId, action_summary: "Nero kumaşın dikiş işaretini inceler",
     result_kind: "ability_check", check_mode: "individual",
     ability: "int", skill: "investigation", dc: 13, marker: "",
-    rationale: "Gizli işaretin anlamı belirsiz ve yanlış yorumlamanın sonucu var.",
+    rationale: "Gizli işaretin anlamı belirsiz; başarısızlıkta vakit kaybedilir ve yağmur işareti silebilir.",
   }];
   const normalized = canonicalizeActionResolutionMarkers("Nero kumaşı dikkatle inceler.", resolution);
   const marker = "[[ZAR_ISTEGI:" + userId + ":int:13:kontrol:investigation]]";
@@ -2347,7 +2348,7 @@ test("server replaces a mismatched roll marker and synchronizes the scene bridge
     skill: "investigation",
     dc: 13,
     marker: wrongMarker,
-    rationale: "İşaretin anlamı belirsiz ve başarısızlığın anlamlı sonucu var.",
+    rationale: "İşaretin anlamı belirsiz; başarısızlıkta kumaşın izi kaybolabilir ve Nero takip fırsatını kaçırabilir.",
   }];
   const bridge = {
     current_stage: "Kumaş işaretini araştırma",
@@ -2457,7 +2458,7 @@ test("all 18 D&D 5e 2014 skills map to a supported ability-check marker", () => 
       result_kind: "ability_check",
       check_mode: "individual",
       ability, skill, dc: 14, marker,
-      rationale: "Eylemin niteliği bu beceri ve yeteneği gerektiriyor.",
+      rationale: "Başarısız olursa vakit kaybedilir ve fırsat kaçabilir; eylemin niteliği bu beceri ve yeteneği gerektiriyor.",
     }];
     const result = validateDndActionResolutionContract(resolution, "Kontrol DC 14.\n" + marker, roster);
     assert.equal(result, null, skill + " should be accepted with " + ability);
@@ -2471,7 +2472,7 @@ test("six ability checks and six saving throws use the correct distinct marker f
     const check = [{
       player_id: userId, action_summary: "Becerisiz " + ability + " kontrolü",
       result_kind: "ability_check", check_mode: "individual", ability, dc: 12,
-      marker: checkMarker, rationale: "Özel beceri değil, doğrudan yetenek sınanıyor.",
+      marker: checkMarker, rationale: "Başarısız olursa zaman kaybedilir ve fırsat kaçabilir; doğrudan yetenek sınanıyor.",
     }];
     assert.equal(validateDndActionResolutionContract(check, checkMarker, roster), null, ability + " ability check");
 
@@ -2523,13 +2524,13 @@ test("weapon attacks, initiative, no-roll actions and group checks are separatel
       player_id: userId, action_summary: "Ormanda birlikte iz sürer",
       result_kind: "ability_check", check_mode: "group", check_group_id: "party-trail-01",
       ability: "wis", skill: "survival", dc: 13, marker: groupMarker1,
-      rationale: "Grup halinde aynı patikayı izliyor.",
+      rationale: "Grup kontrolü başarısız olursa izler kaybolabilir ve takip fırsatı kaçabilir.",
     },
     {
       player_id: secondPlayer, action_summary: "Ormanda birlikte iz sürer",
       result_kind: "ability_check", check_mode: "group", check_group_id: "party-trail-01",
       ability: "wis", skill: "survival", dc: 13, marker: groupMarker2,
-      rationale: "Grup halinde aynı patikayı izliyor.",
+      rationale: "Grup kontrolü başarısız olursa izler kaybolabilir ve takip fırsatı kaçabilir.",
     },
   ];
   assert.equal(validateDndActionResolutionContract(group, groupMarker1 + "\n" + groupMarker2, roster), null);
@@ -2541,7 +2542,7 @@ test("skill ability mismatches require a situational DM justification and marker
   const invalid = [{
     player_id: userId, action_summary: "Tarihî bilgiyi hatırlamaya çalışır",
     result_kind: "ability_check", check_mode: "individual", ability: "dex", skill: "history",
-    dc: 13, marker, rationale: "Tarih bilgisi sınanıyor.",
+    dc: 13, marker, rationale: "Tarih bilgisi sınanıyor; başarısızlıkta önemli bir fırsat kaçabilir.",
   }];
   assert.equal(validateDndActionResolutionContract(invalid, marker, roster).code, "dnd_action_resolution_skill_ability_mismatch");
   invalid[0].skill_ability_override_reason = "Bu özel durumda fiziksel hareketle tarihî bir işareti tanıması isteniyor.";
