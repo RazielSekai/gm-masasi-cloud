@@ -3353,7 +3353,7 @@ test("directly addressed named scene entities receive NPC context even when camp
   assert.match(narratorInput, /fiziksel olarak sahneye taşıma/);
   assert.match(narratorInput, /Dahaka/);
   assert.match(narratorInput, /GM-ÖZEL NPC ROL YAPMA BAĞLAMI/);
-  assert.match(narratorInput, /yalnızca yankı, titreşim, uğultu/);
+  assert.match(narratorInput, /yalnızca yankı, titreşim veya belirsiz atmosferle yanıtı geçiştirme/);
 });
 
 test("NPCs derived only from clue mentions remain off-scene until scene evidence establishes presence", () => {
