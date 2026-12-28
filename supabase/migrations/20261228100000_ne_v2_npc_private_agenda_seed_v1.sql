@@ -12,7 +12,7 @@ CREATE OR REPLACE FUNCTION public.dnd_apply_gm_update_v4_with_npc_agendas(
 ) RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path TO 'public','pg_temp'
+SET search_path = ''
 AS $function$
 DECLARE
   v_result jsonb;
