@@ -307,6 +307,35 @@ test('attack-resolved child triggers match each attack instance outcome independ
   assert.deepEqual(result.event_drafts, []);
 });
 
+test('unsupported delayed trigger events remain fail-closed', () => {
+  const attackEffect = {
+    effect_id: 'primary_attack',
+    kind: 'attack',
+    trigger: { event_type: 'spell_cast' },
+    target: { entity_type: 'creature', role: 'selected_target',
+      count: { minimum: 1, maximum: 1, unit: 'creatures' }, area: null },
+    attack: { type: 'melee_spell_attack', attacks_per_cast: 1 },
+  };
+  const delayed = {
+    effect_id: 'on_turn_start',
+    kind: 'condition',
+    trigger: { event_type: 'turn_started', actor_role: 'target', activation: 'automatic',
+      conditions: { attack_outcome: null, saving_throw_outcome: null, movement: null, area: null,
+        resource: null, check_kind: null, use_count: null },
+      armed_by_effect_id: 'primary_attack', expires_on: null, consume_on_trigger: false },
+    target: { entity_type: 'creature', role: 'original_target', count: null, range: null, area: null },
+    duration: { kind: 'timed', amount: 1, unit: 'round', ends_when: [], special_text: null },
+    details: { condition: 'prone' },
+  };
+  const initial = base(attackEffect);
+  const spell = { ...initial.spell, effects: [attackEffect, delayed] };
+  const plan = { ...initial.plan, effects: spell.effects.map((effect) => ({ effect_id: effect.effect_id, kind: effect.kind,
+    trigger: effect.trigger, target: effect.target })) };
+  const result = Resolver.resolve(base(attackEffect, { spell, plan }));
+  assert.equal(result.status, 'unsupported');
+  assert.equal(result.code, 'TRIGGER_RECIPE_UNSUPPORTED');
+});
+
 test('attack instance receipt cannot be reassigned to another beam or target', () => {
   const effect = { effect_id: 'beam', kind: 'attack', attack: { attacks_per_cast: 2 },
     damage: { dice: '1d10', type: 'force' } };
