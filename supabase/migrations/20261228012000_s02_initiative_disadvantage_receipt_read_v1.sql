@@ -102,6 +102,8 @@ DECLARE
   v_result_anchor text := 'AND coalesce(r.result->>''mode'',''normal'') = ''normal''';
   v_mode_count integer;
   v_result_count integer;
+  v_approval_anchor text := 'AND b.approved_revision = b.revision';
+  v_approval_count integer;
 BEGIN
   IF to_regprocedure('public.s02_get_gm_initiative_receipts_v1(uuid)') IS NULL THEN
     RAISE EXCEPTION 'S02_INITIATIVE_RECEIPT_READER_MISSING';
@@ -114,10 +116,11 @@ BEGIN
 
   v_mode_count := (length(v_definition)-length(replace(v_definition,v_mode_anchor,''))) / length(v_mode_anchor);
   v_result_count := (length(v_definition)-length(replace(v_definition,v_result_anchor,''))) / length(v_result_anchor);
+  v_approval_count := (length(v_definition)-length(replace(v_definition,v_approval_anchor,''))) / length(v_approval_anchor);
 
-  IF v_mode_count<>3 OR v_result_count<>3 THEN
-    RAISE EXCEPTION 'S02_INITIATIVE_RECEIPT_MODE_ANCHORS_CHANGED: permit=% result=%',
-      v_mode_count,v_result_count;
+  IF v_mode_count<>3 OR v_result_count<>3 OR v_approval_count<>3 THEN
+    RAISE EXCEPTION 'S02_INITIATIVE_RECEIPT_MODE_ANCHORS_CHANGED: permit=% result=% approval=%',
+      v_mode_count,v_result_count,v_approval_count;
   END IF;
 
   v_definition := replace(
@@ -130,6 +133,16 @@ BEGIN
     v_definition,
     v_result_anchor,
     'AND gm_s02.valid_d20_roll_result(r.result,p.mode)'
+  );
+
+  -- Match the S-02 roll policy: current ability scores and level must still
+  -- equal the GM-approved core signature; equipment-only revisions stay usable.
+  v_definition := replace(
+    v_definition,
+    v_approval_anchor,
+    'AND gm_s02.character_roll_signature(b.approved_sheet) IS NOT DISTINCT FROM '
+    || 'gm_s02.character_roll_signature((SELECT p_current.character FROM public.dnd_players p_current '
+    || 'WHERE p_current.id=b.member_id AND p_current.room_id=b.room_id))'
   );
 
   EXECUTE v_definition;
