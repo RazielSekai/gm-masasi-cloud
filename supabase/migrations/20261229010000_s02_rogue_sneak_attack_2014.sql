@@ -191,15 +191,15 @@ BEGIN
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
-  v_old:=E'       attack_action_attacks_remaining,attack_action_attacks_total,attack_action_loading_weapon_ids,attack_action_weapon_instance_ids\n';
-  v_new:=E'       attack_action_attacks_remaining,attack_action_attacks_total,attack_action_loading_weapon_ids,attack_action_weapon_instance_ids,sneak_attack_used\n';
+  v_old:=E'      attack_action_attacks_remaining,attack_action_attacks_total,attack_action_loading_weapon_ids,attack_action_weapon_instance_ids\n';
+  v_new:=E'      attack_action_attacks_remaining,attack_action_attacks_total,attack_action_loading_weapon_ids,attack_action_weapon_instance_ids,sneak_attack_used\n';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'ROGUE_SNEAK_ATTACK_TURN_SELECT_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
-  v_old:=E'       v_turn_attack_action_attacks_remaining,v_turn_attack_action_attacks_total,\n       v_turn_attack_action_loading_weapon_ids,v_turn_attack_action_weapon_instance_ids\n';
-  v_new:=E'       v_turn_attack_action_attacks_remaining,v_turn_attack_action_attacks_total,\n       v_turn_attack_action_loading_weapon_ids,v_turn_attack_action_weapon_instance_ids,v_sneak_attack_used\n';
+  v_old:=E'      v_turn_attack_action_attacks_remaining,v_turn_attack_action_attacks_total,\n      v_turn_attack_action_loading_weapon_ids,v_turn_attack_action_weapon_instance_ids\n';
+  v_new:=E'      v_turn_attack_action_attacks_remaining,v_turn_attack_action_attacks_total,\n      v_turn_attack_action_loading_weapon_ids,v_turn_attack_action_weapon_instance_ids,v_sneak_attack_used\n';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'ROGUE_SNEAK_ATTACK_TURN_INTO_ANCHOR_MISSING';
   END IF;
