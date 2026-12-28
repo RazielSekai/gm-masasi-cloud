@@ -2,6 +2,7 @@
 -- This file is run only against an ephemeral PostgreSQL 17 CI service.
 \ir ../../supabase/migrations/20261226100000_ne_v2_atomic_scene_projection_v1.sql
 \ir ../../supabase/migrations/20261226120000_gm_v4_receipt_safe_readback_v1.sql
+\ir ../../supabase/migrations/20261228100000_ne_v2_npc_private_agenda_seed_v1.sql
 DO $accept$
 DECLARE
   v_room_id uuid := '10000000-0000-4000-8000-000000000001';
@@ -35,6 +36,7 @@ DECLARE
   v_ne_valid jsonb;
   v_session_state public.narrative_session_state%ROWTYPE;
   v_knowledge jsonb;
+  v_private_agenda text;
   v_relationship public.narrative_relationships%ROWTYPE;
   v_safe_receipt_status jsonb;
   v_wrong_key_rejected boolean := false;
@@ -296,6 +298,50 @@ BEGIN
     'known',jsonb_build_array('clue:kayip-muhur'),'unaware','[]'::jsonb
   ) THEN
     RAISE EXCEPTION 'NE_V2_NPC_KNOWLEDGE_NOT_PERSISTED: %',v_knowledge;
+  END IF;
+
+  -- The agenda wrapper must seed a generated private agenda atomically with
+  -- an idempotent V4/NE replay, while preserving later GM-authored overrides.
+  v_update := v_update || jsonb_build_object('ne',v_ne_valid);
+  v_result := public.dnd_apply_gm_update_v4_with_npc_agendas(
+    'GME2E01','fixture-gm-key-not-a-secret',v_reply,v_update,
+    'Synthetic world state after first V4 acceptance.',
+    jsonb_build_array(jsonb_build_object(
+      'npc_id','npc:deneme-tuccari',
+      'private_agenda','Kuzey kervanlarının eski rotasını öğrenmek ve bu bilgiyi kendi ticaret ağını genişletmek için kullanmak istiyor. Önce Raziel ile güven kurup sorularını dolaylı yoldan soracak.'
+    ))
+  );
+  IF v_result->>'mechanical_status'<>'replayed'
+     OR v_result->>'narrative_status'<>'replayed'
+     OR v_result->>'npc_private_agendas_seeded'<>'1' THEN
+    RAISE EXCEPTION 'NE_V2_NPC_PRIVATE_AGENDA_NOT_SEEDED_ATOMICALLY: %',v_result;
+  END IF;
+  SELECT private_agenda INTO v_private_agenda
+    FROM public.narrative_npc_memory
+   WHERE room_id=v_room_id AND npc_id='npc:deneme-tuccari';
+  IF v_private_agenda NOT LIKE 'Kuzey kervanlarının eski rotasını öğrenmek%' THEN
+    RAISE EXCEPTION 'NE_V2_NPC_PRIVATE_AGENDA_NOT_PERSISTED: %',v_private_agenda;
+  END IF;
+  UPDATE public.narrative_npc_memory
+     SET private_agenda='GM tarafından elle belirlenmiş, otomatik olarak değişmemesi gereken gündem.'
+   WHERE room_id=v_room_id AND npc_id='npc:deneme-tuccari';
+  v_result := public.dnd_apply_gm_update_v4_with_npc_agendas(
+    'GME2E01','fixture-gm-key-not-a-secret',v_reply,v_update,
+    'Synthetic world state after first V4 acceptance.',
+    jsonb_build_array(jsonb_build_object(
+      'npc_id','npc:deneme-tuccari',
+      'private_agenda','Otomatik üretim bu GM gündemini ezmemeli.'
+    ))
+  );
+  IF v_result->>'mechanical_status'<>'replayed'
+     OR v_result->>'npc_private_agendas_seeded'<>'0' THEN
+    RAISE EXCEPTION 'NE_V2_NPC_PRIVATE_AGENDA_REPLAY_REWRITTEN: %',v_result;
+  END IF;
+  SELECT private_agenda INTO v_private_agenda
+    FROM public.narrative_npc_memory
+   WHERE room_id=v_room_id AND npc_id='npc:deneme-tuccari';
+  IF v_private_agenda<>'GM tarafından elle belirlenmiş, otomatik olarak değişmemesi gereken gündem.' THEN
+    RAISE EXCEPTION 'NE_V2_GM_PRIVATE_AGENDA_WAS_OVERWRITTEN: %',v_private_agenda;
   END IF;
 
   IF NOT EXISTS(
