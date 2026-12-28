@@ -144,7 +144,6 @@ export function buildAdventureGmContextV1(
   }
   const loadedPackageKeys = new Set<string>();
   const referenceIndex = new Map<string, Dict>();
-  const loadedReferencePackageKeys = new Set<string>();
 
   if (Array.isArray(input.referencePackages)) {
     input.referencePackages.forEach((loaded, index) => {
@@ -166,7 +165,7 @@ export function buildAdventureGmContextV1(
         return;
       }
       if (!pin) {
-        add(out, "reference_package_not_pinned", path, "Yüklenen referans paketi kampanya manifestosunda pinlenmemiş.");
+        add(out, "reference_package_not_pinned", path, "Yüklenen referans paketi dünya veya kampanya tarafından pinlenmemiş.");
         return;
       }
       if (typeof loaded.content_sha256 !== "string" || !SHA256.test(loaded.content_sha256)) {
@@ -185,7 +184,6 @@ export function buildAdventureGmContextV1(
         add(out, "loaded_reference_identity_mismatch", path + ".package_value", "Referans paketinin içerik kimliği yükleme zarfıyla eşleşmiyor.");
         return;
       }
-      loadedReferencePackageKeys.add(key);
 
       for (const record of pack.records as Dict[]) {
         const refId = String(record.ref_id);
