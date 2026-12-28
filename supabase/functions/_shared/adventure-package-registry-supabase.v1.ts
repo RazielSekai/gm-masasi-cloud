@@ -144,6 +144,7 @@ export function createAdventurePackageRegistrySupabaseV1(
       "gm_adventure_get_package_metadata_v1",
       "gm_adventure_register_campaign_manifest_v1",
       "gm_adventure_get_campaign_manifest_v1",
+      "gm_adventure_list_campaigns_v1",
     ].includes(name)) {
       throw new Error("ADVENTURE_REGISTRY_RPC_NOT_ALLOWED");
     }
@@ -265,6 +266,42 @@ export function createAdventurePackageRegistrySupabaseV1(
         throw new Error("ADVENTURE_REGISTRY_STORED_MANIFEST_INVALID");
       }
       return validation.manifest;
+    },
+
+    async listCampaignManifests(): Promise<Array<{
+      campaign_id: string;
+      campaign_version: string;
+      title: string;
+      world_package_id: string;
+      world_package_version: string;
+      start_adventure_id: string;
+      registered_at: string;
+    }>> {
+      const result = await rpc("gm_adventure_list_campaigns_v1", {});
+      if (result.status !== "found" || !Array.isArray(result.campaigns) || result.campaigns.length > 100) {
+        throw new Error("ADVENTURE_REGISTRY_CAMPAIGN_DIRECTORY_INVALID");
+      }
+      return result.campaigns.map((entry: unknown) => {
+        if (!isRecord(entry) ||
+            typeof entry.campaign_id !== "string" || !SLUG.test(entry.campaign_id) ||
+            typeof entry.campaign_version !== "string" || !SEMVER.test(entry.campaign_version) ||
+            typeof entry.title !== "string" || !entry.title.trim() || entry.title.length > 140 ||
+            typeof entry.world_package_id !== "string" || !SLUG.test(entry.world_package_id) ||
+            typeof entry.world_package_version !== "string" || !SEMVER.test(entry.world_package_version) ||
+            typeof entry.start_adventure_id !== "string" || !SLUG.test(entry.start_adventure_id) ||
+            typeof entry.registered_at !== "string" || !Number.isFinite(Date.parse(entry.registered_at))) {
+          throw new Error("ADVENTURE_REGISTRY_CAMPAIGN_DIRECTORY_ENTRY_INVALID");
+        }
+        return {
+          campaign_id: entry.campaign_id,
+          campaign_version: entry.campaign_version,
+          title: entry.title.trim(),
+          world_package_id: entry.world_package_id,
+          world_package_version: entry.world_package_version,
+          start_adventure_id: entry.start_adventure_id,
+          registered_at: entry.registered_at,
+        };
+      });
     },
   };
 }
