@@ -65,8 +65,8 @@ jobs:
       - name: Adventure transition policy fail-closed tests
         run: node --test adventure2014/tests/transition-policy.v1.test.mjs
 
-      - name: D&D 5e 2014 character and class progression tests
-        run: node --test character2014/tests/progression-engine.v1.test.mjs
+      - name: D&D 5e 2014 character progression and class feature UI tests
+        run: node --test character2014/tests/progression-engine.v1.test.mjs character2014/tests/class-feature-ui.v1.test.mjs
 
       - name: D&D 5e 2014 Edge progression bundle parity
         run: node --test character2014/tests/edge-bundle-parity.test.mjs
