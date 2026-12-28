@@ -47,7 +47,7 @@ const SPELL_CAST_CAPABILITIES = ["combat.encounter.query", "combat.spell.cast"];
 
 type RuntimeCommand = {
   protocol: "GM_GAME_COMMAND_V1";
-  action: "execute" | "query_operation" | "query_active_encounter" | "resolve_initiative" | "apply_effects" | "cast_spell" | "apply_attack_receipt" | "apply_class_feature_receipt" | "advance_turn | "narrative.turn" | "narrative.gm_turn";
+  action: "execute" | "query_operation" | "query_active_encounter" | "resolve_initiative" | "apply_effects" | "cast_spell" | "apply_attack_receipt" | "apply_class_feature_receipt" | "advance_turn" | "narrative.turn" | "narrative.gm_turn";
   request_id: string;
   operation_id: string;
   idempotency_key?: string;
