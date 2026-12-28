@@ -572,7 +572,7 @@ BEGIN
   FOR v_attack_input IN SELECT value FROM jsonb_array_elements(p_attack_results)
   LOOP
     IF jsonb_typeof(v_attack_input) IS DISTINCT FROM 'object'
-       OR jsonb_object_length(v_attack_input)<>5
+       OR (SELECT count(*) FROM jsonb_object_keys(v_attack_input))<>5
        OR NOT (v_attack_input ?& ARRAY['effect_id','attack_instance_id','target_actor_id','natural','total']) THEN
       RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','rejected',
         'error_code','SPELL_ATTACK_RESULT_INVALID');
@@ -656,7 +656,7 @@ BEGIN
   FOR v_effect_input IN SELECT value FROM jsonb_array_elements(p_effects)
   LOOP
     IF jsonb_typeof(v_effect_input) IS DISTINCT FROM 'object'
-       OR jsonb_object_length(v_effect_input) NOT BETWEEN 4 AND 5
+       OR (SELECT count(*) FROM jsonb_object_keys(v_effect_input)) NOT BETWEEN 4 AND 5
        OR NOT (v_effect_input ?& ARRAY['effect_id','target_actor_id','amount','damage_type'])
        OR coalesce(v_effect_input->>'amount','') !~ '^[0-9]{1,5}$'
        OR (v_effect_input->>'amount')::integer>99999
