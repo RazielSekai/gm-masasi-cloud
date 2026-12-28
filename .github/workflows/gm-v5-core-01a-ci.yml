@@ -365,6 +365,9 @@ jobs:
       - name: Prove D&D 5e 2014 scene grid distance and creature footprints
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-scene-grid-distance-2014.sql
 
+      - name: Prove S-02 Cure Wounds and Healing Word receipts, range, slot economy and Death Saves recovery
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/healing-spell-acceptance.sql
+
       - name: Runtime public-key registry lifecycle acceptance
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/key-registry.sql
 
