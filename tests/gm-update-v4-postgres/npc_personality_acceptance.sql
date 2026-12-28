@@ -37,6 +37,8 @@ DECLARE
   v_session_state public.narrative_session_state%ROWTYPE;
   v_knowledge jsonb;
   v_private_agenda text;
+  v_agenda_wrapper_definer boolean;
+  v_agenda_wrapper_config text[];
   v_relationship public.narrative_relationships%ROWTYPE;
   v_safe_receipt_status jsonb;
   v_wrong_key_rejected boolean := false;
@@ -46,6 +48,16 @@ DECLARE
   v_request_one uuid := '30000000-0000-4000-8000-000000000001';
   v_request_two uuid := '30000000-0000-4000-8000-000000000002';
 BEGIN
+  SELECT p.prosecdef,p.proconfig
+    INTO v_agenda_wrapper_definer,v_agenda_wrapper_config
+    FROM pg_proc p
+   WHERE p.oid=to_regprocedure('public.dnd_apply_gm_update_v4_with_npc_agendas(text,text,text,jsonb,text,jsonb)');
+  IF coalesce(v_agenda_wrapper_definer,false) IS NOT TRUE
+     OR NOT coalesce(v_agenda_wrapper_config,'{}'::text[]) @> ARRAY['search_path=""']::text[] THEN
+    RAISE EXCEPTION 'NPC_PRIVATE_AGENDA_WRAPPER_SECURITY_CONFIG_INVALID: definer=%, config=%',
+      v_agenda_wrapper_definer,v_agenda_wrapper_config;
+  END IF;
+
   IF to_regprocedure('public.dnd_apply_gm_update_v4(text,text,text,jsonb,text)') IS NULL
      OR to_regprocedure('public.dnd_save_character_v4(text,text,uuid,jsonb)') IS NULL
      OR to_regprocedure('public.dnd_record_memory_shadow_v1(text,text,uuid,integer,integer,uuid,bigint,jsonb,jsonb,jsonb,jsonb,jsonb,text)') IS NULL THEN
