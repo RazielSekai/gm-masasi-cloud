@@ -482,3 +482,66 @@ test('üretim saldırı hesaplayıcısı mühimmat ailesini zorunlu tutar ve Hea
   assert.match(html, /heavyWeaponSizeDisadvantage/);
   assert.match(html, /CEPHANE EKSİK/);
 });
+
+test('Kanguen Servet dönüşüm tablosu para kupürlerini bakır eşdeğerine çevirir', () => {
+  assert.equal(rules.coinValueInCopper({ cp: 1, sp: 1, ep: 1, gp: 1, pp: 1 }), 1161);
+  assert.deepEqual(rules.formatCopperValue(1161), { pp: 1, gp: 1, ep: 1, sp: 1, cp: 1 });
+  assert.equal(rules.parseCoinPriceToCopper('2 sp'), 20);
+  assert.equal(rules.parseCoinPriceToCopper('10gp'), 1000);
+});
+
+test('bilinmeyen ve negatif kupür sayıları geçersizdir; değer hesaplama bakiyeyi değiştirmez', () => {
+  assert.throws(() => rules.coinValueInCopper({ gp: -1 }), /Invalid coin count/);
+  assert.throws(() => rules.coinValueInCopper({ platinum: 1 }), /Unknown coin denomination/);
+  const stored = { gp: 2, sp: 5 };
+  assert.equal(rules.coinValueInCopper(stored), 250);
+  assert.deepEqual(stored, { gp: 2, sp: 5 });
+});
+
+test('kaynağı boş, oranlı veya minimum olarak tanımlanmış fiyatlar otomatik sabit fiyat sayılmaz', () => {
+  assert.equal(rules.parseCoinPriceToCopper(''), null);
+  assert.equal(rules.parseCoinPriceToCopper('—'), null);
+  assert.equal(rules.parseCoinPriceToCopper('10 gp minimum'), null);
+  assert.equal(rules.parseCoinPriceToCopper('mil başına 3 cp'), null);
+});
+
+test('Kanguen ekonomi kataloğu Servet, Masraflar ve sınıf başlangıç parasını kaynağıyla korur', () => {
+  const economy = JSON.parse(fs.readFileSync(path.join(__dirname, '../../equipment2014/kanguen-economy-catalog.v1.json'), 'utf8'));
+  assert.equal(economy.schema_version, 1);
+  assert.equal(economy.ruleset, 'D&D 5e 2014');
+  assert.equal(economy.source.git_blob_sha, '584120bf97003eccf2f4bf5a515a34873b3b87f0');
+  assert.deepEqual(economy.sections.map(x => x.title), ['Servet', 'Masraflar', 'Başlangıç Ekipmanı']);
+  const lifestyle = economy.sections.find(x => x.id === 'expenses').tables.find(x => x.caption === 'Yaşam Tarzı Masrafları');
+  assert.equal(lifestyle.rows.find(x => x.cells[0] === 'Mütevazı').cells[1], '1 gp');
+  const services = economy.sections.find(x => x.id === 'expenses').tables.find(x => x.caption === 'Hizmetler');
+  assert.equal(services.rows.find(x => x.cells[0] === 'Haberci').cells[1], 'mil başına 2 cp');
+  const starting = economy.sections.find(x => x.id === 'starting_wealth').tables[0];
+  assert.equal(starting.rows.find(x => x.cells[0] === 'Düzenbaz').cells[1], '4d4 × 10 gp');
+});
+
+test('ekonomi referansı uygulamada salt okunur gösterilir ve para bakiyesi currency_ops olmadan düzenlenemez', () => {
+  const html = fs.readFileSync(standalonePath, 'utf8');
+  assert.match(html, /kanguen-economy-catalog\.v1\.json/);
+  assert.match(html, /inventoryEconomyReferenceHtml/);
+  assert.match(html, /currency_ops/);
+  assert.match(html, /Bakiyeyi oyuncu değiştiremez/);
+  assert.match(html, /coinValueInCopper\(state\.currency\)/);
+  assert.match(html, /formatCopperValue\(coinCopper\)/);
+  assert.match(html, /Değer karşılığı/);
+  assert.equal((html.match(/data-inventory-currency/g) || []).length, 0);
+});
+
+test('ana V4 migrasyonu oyuncu karakter kaydından para bakiyesi değişikliğini reddeder', () => {
+  const sql = fs.readFileSync(path.join(__dirname, '../../supabase/migrations/20261223000006_gm_update_v4_core.sql'), 'utf8');
+  assert.match(sql, /dnd_currency_ledger/);
+  assert.match(sql, /REVOKE ALL ON TABLE public\.dnd_currency_ledger FROM PUBLIC, anon, authenticated/);
+  assert.match(sql, /public\.dnd_character_currency_v4\(OLD\.character\) IS DISTINCT FROM public\.dnd_character_currency_v4\(NEW\.character\)/);
+  assert.match(sql, /Para bakiyesi oyuncu karakter kaydı üzerinden değiştirilemez/);
+});
+
+test('V4 alışveriş ve satış para işlemlerini aynı eşya bundle kimliğine bağlar', () => {
+  const sql = fs.readFileSync(path.join(__dirname, '../../supabase/migrations/20261223000006_gm_update_v4_core.sql'), 'utf8');
+  assert.match(sql, /v_reason='purchase'[\s\S]*?bundle_id[\s\S]*?inventory_ops/);
+  assert.match(sql, /v_reason='sale'[\s\S]*?bundle_id[\s\S]*?inventory_ops/);
+  assert.match(sql, /v_new_amount<0 THEN RAISE EXCEPTION 'Para harcaması için/);
+});
