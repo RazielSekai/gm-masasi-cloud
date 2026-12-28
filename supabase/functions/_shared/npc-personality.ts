@@ -165,7 +165,9 @@ export function shouldCreateNpcPersonalityProfile(npc: unknown) {
   const explicitlyImportant = ["important", "recurring", "major", "critical"].includes(
     String(npc.importance ?? npc.story_role ?? "").toLowerCase(),
   );
-  return explicitlyImportant || hostile || (present && (Boolean(role) || facts.length > 0 || quotes.length > 0));
+  // A named NPC who is physically present is enough to deserve a provisional playable personality.
+  // Do not require the user/adventure author to pre-fill facts, role, or quotes.
+  return explicitlyImportant || hostile || present;
 }
 
 /** Small, evidence-bounded input for a one-time profile draft. */
@@ -192,7 +194,7 @@ export function buildNpcPersonalityDraftInput(npc: unknown, sceneContext = "") {
     scene_context: shortText(sceneContext, 600, true) ?? "",
     observed_facts: cleanItems(facts, 4, 120),
     verified_quotes: cleanItems(quotes, 3, 120),
-    instruction: "Yalnız bu kanıtlardan kalıcı eğilim çıkar. Gözlem ile yorumu ayır; kanıtsız geçmiş veya sır üretme. Bilinmeyen boyutları boş/unknown bırak.",
+    instruction: "Verilen kimlik, rol ve sahne bağlamına dayanarak oynanabilir, tutarlı bir başlangıç kişiliği tasarla. Motivasyon, hedef, korku, zaaf, sosyal yaklaşım ve konuşma tarzı mutlaka belirle; bilinmeyen psikolojik boyutları makul yaratıcı çıkarımla doldur. Bu çıkarımları kalıcı başlangıç profili olarak koru ve her tur değiştirme. Yeni tarihsel olay, gizli sır veya dünya kanonu gerçeği uydurma; gözlem ile yaratıcı çıkarımı evidence alanında ayır.",
   };
 }
 
