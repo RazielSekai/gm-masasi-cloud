@@ -179,3 +179,5 @@ Yükleyici saf ve dependency-injected bir modüldür. Henüz özel Storage/DB ad
 ## Supabase Private Storage byte source V1
 
 `createAdventurePackageStorageByteSourceV1`, paket yükleyicisini sabit `gm-adventure-private` bucket'ına ve doğrulanmış paket kimliğinden türetilen nesne yoluna bağlar. Ham baytları streaming boyut sınırı ve timeout ile okur; URL/path istemci girdisi kabul etmez. Adapter yalnızca okur; bucket provisioning ve upload/publish akışı henüz yapılmadı. Ayrıntılar için [PRIVATE_STORAGE_ADAPTER_V1.md](./PRIVATE_STORAGE_ADAPTER_V1.md) belgesine bakın.
+
+Paket yayınlama tarafında `createAdventurePackagePublisherV1`, world/adventure/reference JSON baytlarını şema doğrulaması ve SHA-256 sonrasında `x-upsert=false` ile aynı private bucket'a kaydeder. Aynı paket sürümünün üzerine yazmaya izin vermez. Publisher manifestoyu kaydetmez veya odaya kampanya atamaz.
