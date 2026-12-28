@@ -223,3 +223,56 @@ test("geçersiz URL, service key ve response sınırı reddedilir", () => {
     ...options, maxResponseBytes: 2_000_001
   }), /ADVENTURE_REGISTRY_RESPONSE_LIMIT_INVALID/);
 });
+
+
+test("campaign directory yalnızca kompakt ve doğrulanmış GM seçim metadata'sı döndürür", async () => {
+  const { client, calls } = create(async () => response({
+    status: "found",
+    campaigns: [{
+      campaign_id: "razielin-intikami",
+      campaign_version: "1.3.0",
+      title: "Raziel'in İntikamı",
+      world_package_id: "beowyn-world",
+      world_package_version: "2.1.0",
+      start_adventure_id: "birinci-bolum",
+      registered_at: "2026-12-28T12:00:00.000Z"
+    }]
+  }));
+  const campaigns = await client.listCampaignManifests();
+  assert.equal(campaigns.length, 1);
+  assert.equal(campaigns[0].title, "Raziel'in İntikamı");
+  assert.equal(campaigns[0].campaign_version, "1.3.0");
+  assert.equal(calls[0].url, "https://project.supabase.co/rest/v1/rpc/gm_adventure_list_campaigns_v1");
+  assert.deepEqual(calls[0].body, {});
+  assert.equal("manifest" in campaigns[0], false);
+});
+
+test("campaign directory bozuk metadata, aşırı kayıt veya yanlış response durumunda reddedilir", async () => {
+  const badEntry = create(async () => response({
+    status: "found",
+    campaigns: [{
+      campaign_id: "bad id",
+      campaign_version: "latest",
+      title: "",
+      world_package_id: "world",
+      world_package_version: "1.0.0",
+      start_adventure_id: "start",
+      registered_at: "yesterday"
+    }]
+  }));
+  await assert.rejects(badEntry.client.listCampaignManifests(), /ADVENTURE_REGISTRY_CAMPAIGN_DIRECTORY_ENTRY_INVALID/);
+
+  const tooMany = create(async () => response({
+    status: "found",
+    campaigns: Array.from({ length: 101 }, () => ({
+      campaign_id: "campaign",
+      campaign_version: "1.0.0",
+      title: "Campaign",
+      world_package_id: "world",
+      world_package_version: "1.0.0",
+      start_adventure_id: "start",
+      registered_at: "2026-12-28T12:00:00Z"
+    }))
+  }));
+  await assert.rejects(tooMany.client.listCampaignManifests(), /ADVENTURE_REGISTRY_CAMPAIGN_DIRECTORY_INVALID/);
+});
