@@ -36,7 +36,13 @@ BEGIN
      OR pg_catalog.has_function_privilege('authenticated',
        'public.gm_adventure_assign_campaign_v1(uuid,text,text,text,text,text)','EXECUTE')
      OR NOT pg_catalog.has_function_privilege('service_role',
-       'public.gm_adventure_assign_campaign_v1(uuid,text,text,text,text,text)','EXECUTE') THEN
+       'public.gm_adventure_assign_campaign_v1(uuid,text,text,text,text,text)','EXECUTE')
+     OR pg_catalog.has_function_privilege('anon',
+       'public.gm_adventure_list_campaigns_v1()','EXECUTE')
+     OR pg_catalog.has_function_privilege('authenticated',
+       'public.gm_adventure_list_campaigns_v1()','EXECUTE')
+     OR NOT pg_catalog.has_function_privilege('service_role',
+       'public.gm_adventure_list_campaigns_v1()','EXECUTE') THEN
     RAISE EXCEPTION 'ROOM_CAMPAIGN_ASSIGNMENT_GRANTS_INVALID';
   END IF;
 
@@ -79,6 +85,17 @@ BEGIN
   v_result := public.gm_adventure_register_campaign_manifest_v1(v_manifest);
   IF v_result->>'status' IS DISTINCT FROM 'registered_or_existing' THEN
     RAISE EXCEPTION 'ASSIGNMENT_MANIFEST_REGISTRATION_FAILED: %',v_result;
+  END IF;
+
+  v_result := public.gm_adventure_list_campaigns_v1();
+  IF v_result->>'status' IS DISTINCT FROM 'found'
+     OR pg_catalog.jsonb_array_length(v_result->'campaigns')<>1
+     OR v_result#>>'{campaigns,0,campaign_id}' IS DISTINCT FROM 'assignment-campaign'
+     OR v_result#>>'{campaigns,0,campaign_version}' IS DISTINCT FROM '1.0.0'
+     OR v_result#>>'{campaigns,0,title}' IS DISTINCT FROM 'Assignment Test Campaign'
+     OR v_result#>>'{campaigns,0,start_adventure_id}' IS DISTINCT FROM 'assignment-adventure'
+     OR (v_result->'campaigns'->0) ? 'manifest' THEN
+    RAISE EXCEPTION 'CAMPAIGN_DIRECTORY_LOOKUP_FAILED: %',v_result;
   END IF;
 
   INSERT INTO public.dnd_rooms(room_code,gm_key,room_name)
