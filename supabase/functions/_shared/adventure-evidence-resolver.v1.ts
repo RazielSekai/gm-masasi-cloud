@@ -237,6 +237,11 @@ export function resolveAdventureEvidence(
       result.issues.push(...canonical.issues.map(issue => ({ ...issue, path: "canonical_state." + issue.path })));
       return result;
     }
+    const expectedPostCommitTurn = evidenceTurnNo + 1;
+    if (!Number.isSafeInteger(expectedPostCommitTurn) || canonical.state.turn_no !== expectedPostCommitTurn) {
+      result.issues.push(err("canonical_turn_mismatch", "canonical_state.turn_no", "Kanonik oda snapshot'ı kanıt turunun V4 kayıt sonrası bir sonraki turu olmalı."));
+      return result;
+    }
     canonicalState = canonical.state;
   }
   const shaped = sourceBundle(sourceValue, expectedRoomId);
