@@ -382,9 +382,35 @@ BEGIN
     'fighter5-loading-crossbow:'||(v_result->>'receipt_id'),
     'sha256:'||repeat('d',64),(v_result->>'receipt_id')::uuid
   );
-  IF v_apply->>'status'<>'committed' THEN
-    RAISE EXCEPTION 'V5_FIGHTER5_LOADING_ATTACK_NOT_COMMITTED: %',v_apply;
+  IF v_apply->>'status'<>'committed'
+     OR v_apply->'ammunition_consumed'->>'instance_id'<>'ammo-crossbow-bolts-extra-attack'
+     OR (v_apply->'ammunition_consumed'->>'quantity_consumed')::integer<>1 THEN
+    RAISE EXCEPTION 'V5_FIGHTER5_LOADING_ATTACK_NOT_COMMITTED_OR_AMMO_NOT_CONSUMED: %',v_apply;
   END IF;
+  SELECT (item.value->>'quantity')::integer INTO v_ammo_count
+    FROM public.dnd_players p,
+         jsonb_array_elements(p.character #> '{inventoryState,items}') item(value)
+   WHERE p.id=v_pc_two AND item.value->>'instanceId'='ammo-crossbow-bolts-extra-attack';
+  IF v_ammo_count IS DISTINCT FROM 19 THEN RAISE EXCEPTION 'V5_LOADING_PLAYER_AMMO_NOT_CONSUMED: %',v_ammo_count; END IF;
+  SELECT (item.value->>'quantity')::integer INTO v_ammo_count
+    FROM gm_s02.bindings b,
+         jsonb_array_elements(b.approved_sheet #> '{inventoryState,items}') item(value)
+   WHERE b.room_id=v_room AND b.member_id=v_pc_two
+     AND item.value->>'instanceId'='ammo-crossbow-bolts-extra-attack';
+  IF v_ammo_count IS DISTINCT FROM 19 THEN RAISE EXCEPTION 'V5_LOADING_APPROVED_AMMO_NOT_CONSUMED: %',v_ammo_count; END IF;
+  SELECT (item.value->>'quantity')::integer INTO v_ammo_count
+    FROM gm_combat.combatant_states c,
+         jsonb_array_elements(c.sheet_snapshot #> '{inventoryState,items}') item(value)
+   WHERE c.room_id=v_room AND c.encounter_id=v_encounter.encounter_id
+     AND c.actor_id=v_pc_two::text AND item.value->>'instanceId'='ammo-crossbow-bolts-extra-attack';
+  IF v_ammo_count IS DISTINCT FROM 19 THEN RAISE EXCEPTION 'V5_LOADING_COMBAT_SHEET_AMMO_NOT_CONSUMED: %',v_ammo_count; END IF;
+  SELECT (item.value->>'quantity')::integer INTO v_ammo_count
+    FROM gm_combat.combatant_states c,
+         jsonb_array_elements(c.resource_snapshot #> '{inventoryState,items}') item(value)
+   WHERE c.room_id=v_room AND c.encounter_id=v_encounter.encounter_id
+     AND c.actor_id=v_pc_two::text AND item.value->>'instanceId'='ammo-crossbow-bolts-extra-attack';
+  IF v_ammo_count IS DISTINCT FROM 19 THEN RAISE EXCEPTION 'V5_LOADING_RESOURCE_AMMO_NOT_CONSUMED: %',v_ammo_count; END IF;
+
   SELECT attack_action_attacks_total,attack_action_attacks_remaining,
          attack_action_loading_weapon_ids
     INTO v_count,v_remaining,v_loading_ids
@@ -418,6 +444,18 @@ BEGIN
     RAISE EXCEPTION 'S02_LOADING_REJECTION_SPENT_EXTRA_ATTACK: remaining=% loading=%',
       v_remaining,v_loading_ids;
   END IF;
+  SELECT count(*) INTO v_count
+    FROM gm_s02.receipts
+   WHERE room_id=v_room AND member_id=v_pc_two
+     AND result->>'encounter_id'=v_encounter.encounter_id::text
+     AND result->>'roll_kind'='weapon_attack'
+     AND result->>'weapon_instance_id'='weapon-heavy-crossbow-extra-attack';
+  IF v_count<>1 THEN RAISE EXCEPTION 'S02_LOADING_REJECTION_CREATED_EXTRA_RECEIPT: %',v_count; END IF;
+  SELECT (item.value->>'quantity')::integer INTO v_ammo_count
+    FROM public.dnd_players p,
+         jsonb_array_elements(p.character #> '{inventoryState,items}') item(value)
+   WHERE p.id=v_pc_two AND item.value->>'instanceId'='ammo-crossbow-bolts-extra-attack';
+  IF v_ammo_count IS DISTINCT FROM 19 THEN RAISE EXCEPTION 'V5_LOADING_REJECTION_CONSUMED_EXTRA_AMMO: %',v_ammo_count; END IF;
 
   -- GM turn advance must clear every Attack-action and Loading marker, not merely
   -- reset the generic action_used boolean.
