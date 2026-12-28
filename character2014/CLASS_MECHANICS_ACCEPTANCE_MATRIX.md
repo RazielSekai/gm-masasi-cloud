@@ -1,7 +1,7 @@
 # D&D 5e 2014 — Sınıf Mekanikleri Kabul Matrisi
 
-**Denetim tarihi:** 28 Aralık 2026  
-**Ana dal denetim tabanı:** `ce76e5ee9731b3a6656ceb33c3029f2baa5153a6`  
+**Denetim tarihi:** 29 Aralık 2026  
+**Ana dal denetim tabanı:** `6931941dd97a23e2928186b34b29e2b81170ce78`  
 **İlerleme motoru:** PR #86 ana dala alındı; `gm-character-save` Edge Function üzerinden S-02 karakter kaydına bağlandı. Tek sınıf kayıt desteklenir; çoklu sınıf yazımı eski V4 doğrulayıcı genişletilene kadar kapalıdır.
 
 Bu belge, bir sınıf özelliğinin katalogda veya arayüzde görünmesini tamamlanmış mekanik saymaz. Durum; kayıt doğrulaması, kullanım izni, kaynak/aksiyon tüketimi ve savaş sonucuna etkisi ayrı ayrı değerlendirilerek verilir.
@@ -22,7 +22,7 @@ Bu belge, bir sınıf özelliğinin katalogda veya arayüzde görünmesini tamam
 | Ozan | Ozan Esini kullanım sayısı ve zar türü | Ozan Esini | Ozan Esini hedef receipt'i ve sunucu kaynak tüketimi doğrulanmadı | Hedef, menzil, zar ekleme, kullanım ve dinlenme yenilemesi |
 | Rahip | Rahip/Paladin ortak İlahi Kanal kullanım sayısı; kullanımlar yığılmaz | İlahi Kanal | Alan özelliğine göre sunucu handler'ı doğrulanmadı | Alan seçimi, her Kanal seçeneğinin hedef/zar/etki kuralları ve ortak havuz tüketimi |
 | Druid | Vahşi Biçim sayısı, CR sınırı ve uçuş seviyesi | Vahşi Biçim; Doğal Yenilenme (Doğa Bilgesi) | Yaratık biçimine geçişi ve stat bloğu dönüşümünü yapan sunucu akışı doğrulanmadı | Uygun yaratık kataloğu, biçim HP'si/istatistikleri, süre, konsantrasyon ve dönüş/yenileme |
-| Savaşçı | İkinci Rüzgâr, Eylem Patlaması, Yılmaz ve Savaş Ustası zar havuzu | İkinci Rüzgâr, Eylem Patlaması | **Ekstra Saldırı** ve Doldurma kısıtları S-02'de; diğer bu özelliklerin tüketim/etkileri doğrulanmadı | İkinci Rüzgâr iyileştirmesi; Eylem Patlaması ek eylem bütçesi; Yılmaz kurtulma yeniden atışı; manevralar |
+| Savaşçı | İkinci Rüzgâr, Eylem Patlaması, Yılmaz ve Savaş Ustası zar havuzu | İkinci Rüzgâr, Eylem Patlaması | **İkinci Rüzgâr**: S-02 makbuzu + Combat Owner, d10 + Savaşçı seviyesi, bonus eylem/kaynak/HP tek transaction, kısa/uzun dinlenme yenilemesi; **Ekstra Saldırı** ve Doldurma kısıtları da S-02'de | Eylem Patlaması ek eylem bütçesi; Yılmaz kurtulma yeniden atışı; Savaş Ustası manevraları |
 | Keşiş | İçsel Enerji havuzu, Dövüş Sanatları zarı, Zırhsız Savunma ve hareket artışı | Darbe Yağmuru, Savunmaya Geç, Rüzgâr Adımı | Bu özelliklerin İçsel Enerji tüketimi ve etkileri S-02'de doğrulanmadı | Tur/bonus eylem kapıları, kaynak tüketimi, silahsız saldırılar ve durum/konum etkileri |
 | Paladin | Kutsal Dokunuş havuzu ve İlahi Sezgi kullanımı | Kutsal Dokunuş, İlahi Sezgi, İlahi Vuruş | **Kutsal Dokunuş (iyileştirme)**: S-02 makbuzu, 5 fit sahne-ızgarası menzil doğrulaması, Combat Owner menzil tekrar kontrolü, HP + havuz + ana eylem atomik uygulaması ve uzun dinlenme yenilemesi; **Ekstra Saldırı** da S-02'de | Zehir/hastalık temizleme kolu, savaş dışı kullanım, harita engelleri/duvarlar üzerinden dokunma erişimi ve İlahi Vuruş'un isabet sonrası yuva tüketimi/hasarı |
 | Kolcu | Büyü erişimi/yuva projeksiyonu | `activeClassActions` içinde sınıfa özel bir Kolcu eylemi yok | **Ekstra Saldırı** S-02'de; Kolcu alt sınıf/özellik etkileri doğrulanmadı | Avcı/Canavar Avcısı ve diğer alt sınıf özellikleri; işaret/iz sürme ve seviye kaynakları |
@@ -34,6 +34,8 @@ Bu belge, bir sınıf özelliğinin katalogda veya arayüzde görünmesini tamam
 ### Ana dalda gerçekten sunucuya bağlanmış ortak mekanik
 
 `20261228210000_s02_paladin_lay_on_hands_2014.sql`, Paladin'in Kutsal Dokunuş iyileştirme kolunu sunucu otoriteli hâle getirir. Havuz Paladin seviyesi × 5'tir; sunucu gerçek eksik HP kadar puan harcar. İstek sırasında ve Combat Owner commit'inde hedefin bağlı sahne tokenları arasındaki 2014 kare-ızgarası mesafesi yeniden hesaplanır; hedef 5 fitten uzaktaysa, konumu/ızgarası doğrulanamıyorsa veya işlem sırasında uzaklaşmışsa HP, havuz ve eylem değiştirilmez. Başarılı iyileştirme, HP ve Bilinçsiz durumunu, havuz puanını ve ana eylemi tek transaction'da günceller. Kısa dinlenme havuzu yenilemez; uzun dinlenme Paladin seviyesi × 5'e tamamlar. Bu sürüm yalnızca iyileştirme koludur: zehir/hastalık temizliği ve savaş dışı kullanım yoktur. Mesafe hesabı duvar/engel görüş çizgisini otomatik çözmez; GM sahne engellerini ayrıca gözetmelidir. Harita ızgarası ve karakter tokenı yoksa uzak hedef kullanımına güvenli biçimde izin verilmez.
+
+`20261228190000_s02_second_wind_2014.sql`, Savaşçı'nın İkinci Rüzgârını S-02 ve V5 Combat Owner üzerinden canlıya bağlar. 1d10 + Savaşçı seviyesi iyileştirme zarını sunucu üretir; karakter sınıf/seviyesi, aktif tur, bonus eylem, kalan özellik kullanımı ve HP sonucu yeniden doğrulanır. Kaynak kullanımı, bonus eylem ve gerçek HP iyileştirmesi tek transaction'da uygulanır; tekrarlanan makbuz ikinci kez iyileştirme yapmaz. Kısa veya uzun dinlenme özelliğin tek kullanımını yeniler. Migration 29 Aralık 2026'da canlı projeye uygulanmıştır.
 
 `20261228140000_s02_extra_attack_loading_v1.sql` içindeki `gm_s02.attack_action_attack_count_2014`, desteklenen **tek sınıflı** kayıtlar için Savaşçı (5/11/20), Barbar, Keşiş, Paladin, Kolcu (5), Yiğitlik Ozanı (6) ve Kılıç Ahdi + Thirsting Blade Sehharı (5) Ekstra Saldırı sayılarını hesaplar. Saldırı eylemi bütçesi receipt uygulanırken tüketilir; Doldurma silah kısıtı da sunucu tarafında denetlenir. Bu V1 yardımcısı çoklu sınıf seviyesini hesaplamaz ve bir sınıf özelliği handler'ı değildir.
 
@@ -55,10 +57,12 @@ Bir özellik ancak aşağıdaki koşulların tamamı karşılandığında **meka
 
 ## Önerilen entegrasyon sırası
 
-1. **Ortak sınıf-özelliği işlem sözleşmesi:** Özellik kimliği, seviye/alt sınıf koşulu, eylem maliyeti, kaynak, hedef, zar/etki ve receipt alanlarını tanımlayan sunucu tarafı handler kaydı. #86 projeksiyon motoru yalnızca giriş verisi sağlar; S-02/Combat Owner tek otorite kalır.
-2. **İlk uçtan uca dikey dilim — Savaşçı / İkinci Rüzgâr:** Bonus eylem uygunluğu, kısa/uzun dinlenmede yenilenen tek kullanım, 1d10 + Savaşçı seviyesi iyileştirme ve Combatant Engine healing olayı aynı receipt içinde uygulanır. Bu, sonraki sınıf özellikleri için örnek işlem olacak.
-3. **Kaynak kullanan hareket/eylem özellikleri:** Keşiş İçsel Enerji, Barbar Öfkesi, Ozan Esini, Paladin şifa/İlahi Vuruş ve Druid Vahşi Biçim.
-4. **Tetikleyici ve isabet-sonrası özellikler:** Düzenbaz Gizli Saldırı, Yılmaz, manevralar ve alt sınıf tepkileri.
-5. **Büyü değiştiricileri ve karmaşık dönüşümler:** Metamagic, invocation etkileri, Arkanum ve Doğal Yenilenme.
+1. **Düzenbaz — Kurnaz Eylem ve Gizli Saldırı:** Bonus eylem kullanımı; avantaj/komşu müttefik ve dezavantaj koşulları; tur başına tek Gizli Saldırı; kritik vuruşta ek zarların ikiye katlanması; saldırı makbuzuyla atomik uygulama.
+2. **Barbar — Öfke:** Kullanım hakkı, bonus eylem, tur/hasar tetikleyicileri, fiziksel hasar direnci ve ek yakın dövüş hasarı.
+3. **Keşiş — İçsel Enerji:** Darbe Yağmuru, Savunmaya Geç ve Rüzgâr Adımı için bonus eylem/tepki, kaynak ve durum etkileri.
+4. **Ozan ve Rahip:** Ozan Esini hedef/zar makbuzu; İlahi Kanal seçenekleri ve ortak kullanım havuzu.
+5. **Druid, Savaşçı ve Paladin alt özellikleri:** Vahşi Biçim; Eylem Patlaması/Yılmaz/manevralar; İlahi Vuruş ve Kutsal Dokunuş'un zehir/hastalık temizleme kolu.
+6. **Karakter oluşturma ve ilerleme açıkları:** Irk/geçmiş, yetenek puanı satın alma, başlangıç ekipmanı, hüner/ASI doğrulaması ve çoklu sınıf kayıt/HP eşitliği.
+7. **Büyü sınıfı özellikleri:** Metamagic, invocation etkileri, Mistik Arkanum, Gizemli Yenilenme ve Doğal Yenilenme.
 
 **Kapsam sınırı:** Bu matris denetim ve kabul planıdır; yeni canlı RPC/migration, canlı oda verisi veya oyuncu karakteri değişikliği içermez. #86 motorunun ana dala alınmış veya canlı save/combat akışına bağlanmış olduğu anlamına gelmez.
