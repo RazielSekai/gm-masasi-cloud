@@ -196,7 +196,7 @@ test('tablo başlıkları eşya olarak içe aktarılmaz ve temel mühimmat kopya
 });
 
 test('kap kapasitesi tablosu sırt çantası ve diğer kaplar için hacim/ağırlık bilgisini korur', () => {
-  const backpack = catalog.containers.find(x => x.name === 'Sırt Çantası');
+  const backpack = catalog.containers.find(x => x.name.replace(/\*$/, '') === 'Sırt Çantası');
   assert.equal(backpack.volumeFt3, 1);
   assert.equal(backpack.maxWeightLb, 30);
   const barrel = catalog.containers.find(x => x.name === 'Varil');
