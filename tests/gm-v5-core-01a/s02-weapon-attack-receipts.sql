@@ -1041,6 +1041,10 @@ BEGIN
           defenses='{}'::jsonb,conditions='[]'::jsonb,
           state_revision=state_revision+1,updated_at=clock_timestamp()
     WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_goblin;
+   UPDATE gm_combat.combatant_states
+      SET sheet_snapshot=jsonb_set(coalesce(sheet_snapshot,'{}'::jsonb),'{statBlock,size}','"Small"'::jsonb,true),
+          state_revision=state_revision+1,updated_at=clock_timestamp()
+    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_goblin;
 
    INSERT INTO gm_scene.room_scenes(room_id,revision,scene_json,scene_digest,updated_by)
    VALUES (
