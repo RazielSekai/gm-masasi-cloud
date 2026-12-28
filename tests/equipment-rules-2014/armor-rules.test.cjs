@@ -83,6 +83,13 @@ test('yalnızca yeterliliği olmayan kalkan da ceza ve büyü engeli üretir', (
   assert.equal(rules.armorDisadvantageForRoll({ nonProficient: state.nonProficient, ability: 'dex', rollType: 'attack-roll' }), true);
 });
 
+test('sınıflandırılmamış özel zırh yeterlilik yoksa fail-closed davranır', () => {
+  const state = rules.resolveArmorRuleState({ armor: {}, armorProficient: false });
+  assert.equal(state.untrainedArmor, true);
+  assert.equal(state.spellcastingBlocked, true);
+  assert.equal(rules.armorDisadvantageForRoll({ nonProficient: state.nonProficient, ability: 'dex', rollType: 'saving-throw' }), true);
+});
+
 test('yeterlilikli zırh ve kalkan ceza üretmez', () => {
   const state = rules.resolveArmorRuleState({
     armor: { armorType: 'Ağır' }, armorProficient: true,
