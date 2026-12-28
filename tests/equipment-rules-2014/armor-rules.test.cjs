@@ -73,7 +73,8 @@ test('zırh yeterliliği cezası CON/INT/WIS/CHA zarlarına veya ilgisiz zar tü
   for (const ability of ['con', 'int', 'wis', 'cha']) {
     assert.equal(rules.armorDisadvantageForRoll({ nonProficient: true, ability, rollType: 'ability-check' }), false);
   }
-  assert.equal(rules.armorDisadvantageForRoll({ nonProficient: true, ability: 'dex', rollType: 'initiative' }), false);
+  assert.equal(rules.armorDisadvantageForRoll({ nonProficient: true, ability: 'dex', rollType: 'initiative' }), true);
+  assert.equal(rules.armorDisadvantageForRoll({ nonProficient: true, ability: 'str', rollType: 'initiative' }), true);
 });
 
 test('yalnızca yeterliliği olmayan kalkan da ceza ve büyü engeli üretir', () => {
