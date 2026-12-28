@@ -182,12 +182,15 @@ BEGIN
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
-  v_old:=$old$  v_dice_match:=regexp_match(v_damage_formula,'^([1-9][0-9]?)d([2-9][0-9]*)$'); $old$;
-  v_new:=$new$  v_dice_match:=regexp_match(v_damage_formula,'^([1-9][0-9]?)d([1-9][0-9]*)$'); $new$;
-  IF position(v_old IN v_definition)=0 THEN
+  -- Patch only the die-sides token. Matching the full PL/pgSQL statement
+  -- is brittle because pg_get_functiondef can preserve or normalize spacing.
+  v_old := 'd([2-9][0-9]*)';
+  v_new := 'd([1-9][0-9]*)';
+  IF position(v_old IN v_definition)>0 THEN
+    v_definition := replace(v_definition,v_old,v_new);
+  ELSIF position(v_new IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_D10_DAMAGE_FORMULA_ANCHOR_NOT_FOUND';
   END IF;
-  v_definition:=replace(v_definition,v_old,v_new);
 
   EXECUTE v_definition;
 END;
