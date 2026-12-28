@@ -1196,5 +1196,8 @@ BEGIN
      RAISE EXCEPTION 'V5_ROGUE_SNEAK_ATTACK_NOT_RESET_ON_TURN_ADVANCE';
    END IF;
 
+   -- Do not leak the temporary map fixture into the following scene-binding acceptance.
+   DELETE FROM gm_scene.room_scenes WHERE room_id=v_room;
+
 END;
 $weapon_attack$;
