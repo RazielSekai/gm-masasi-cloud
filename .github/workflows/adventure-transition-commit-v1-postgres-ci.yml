@@ -9,6 +9,8 @@ on:
       - "supabase/migrations/20261228170100_adventure_transition_commit_v1.sql"
       - "supabase/migrations/20261228170200_adventure_package_registry_v1.sql"
       - "tests/adventure-transition-commit-postgres/package-registry-acceptance.sql"
+      - "supabase/migrations/20261228170300_adventure_room_campaign_assignment_v1.sql"
+      - "tests/adventure-transition-commit-postgres/room-campaign-assignment-acceptance.sql"
       - "supabase/migrations/20261228170000_adventure_transition_commit_v1.sql"
       - "tests/adventure-transition-commit-postgres/**"
   pull_request:
@@ -19,6 +21,8 @@ on:
       - "supabase/migrations/20261228170100_adventure_transition_commit_v1.sql"
       - "supabase/migrations/20261228170200_adventure_package_registry_v1.sql"
       - "tests/adventure-transition-commit-postgres/package-registry-acceptance.sql"
+      - "supabase/migrations/20261228170300_adventure_room_campaign_assignment_v1.sql"
+      - "tests/adventure-transition-commit-postgres/room-campaign-assignment-acceptance.sql"
       - "supabase/migrations/20261228170000_adventure_transition_commit_v1.sql"
       - "tests/adventure-transition-commit-postgres/**"
   workflow_dispatch:
@@ -66,17 +70,22 @@ jobs:
           scene_version="20261228170000"
           version="20261228170100"
           registry_version="20261228170200"
+          assignment_version="20261228170300"
           scene_matches="$(find supabase/migrations -maxdepth 1 -type f -name "${scene_version}_*.sql" | wc -l | tr -d ' ')"
           matches="$(find supabase/migrations -maxdepth 1 -type f -name "${version}_*.sql" | wc -l | tr -d ' ')"
           registry_matches="$(find supabase/migrations -maxdepth 1 -type f -name "${registry_version}_*.sql" | wc -l | tr -d ' ')"
+          assignment_matches="$(find supabase/migrations -maxdepth 1 -type f -name "${assignment_version}_*.sql" | wc -l | tr -d ' ')"
           test "${scene_matches}" = "1"
           test "${matches}" = "1"
           test "${registry_matches}" = "1"
+          test "${assignment_matches}" = "1"
           test "${scene_version}" -lt "${version}"
           test "${version}" -lt "${registry_version}"
+          test "${registry_version}" -lt "${assignment_version}"
           test -f supabase/migrations/20261228170000_s02_scene_grid_distance_2014_v1.sql
           test -f supabase/migrations/20261228170100_adventure_transition_commit_v1.sql
           test -f supabase/migrations/20261228170200_adventure_package_registry_v1.sql
+          test -f supabase/migrations/20261228170300_adventure_room_campaign_assignment_v1.sql
           test ! -e supabase/migrations/20261228170000_adventure_transition_commit_v1.sql
 
       - name: Install adventure cursor, private receipt store and service-only RPCs
@@ -90,6 +99,12 @@ jobs:
 
       - name: Verify package registry, exact dependency pins, immutable versions and grants
         run: psql -X -v ON_ERROR_STOP=1 -f tests/adventure-transition-commit-postgres/package-registry-acceptance.sql
+
+      - name: Install room-to-campaign assignment and atomic cursor initialization
+        run: psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261228170300_adventure_room_campaign_assignment_v1.sql
+
+      - name: Verify assignment authorization boundary, idempotency and atomic start cursor
+        run: psql -X -v ON_ERROR_STOP=1 -f tests/adventure-transition-commit-postgres/room-campaign-assignment-acceptance.sql
 
       - name: Race two commits against the same cursor revision
         run: bash tests/adventure-transition-commit-postgres/concurrency.sh
