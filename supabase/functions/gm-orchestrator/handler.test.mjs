@@ -691,6 +691,9 @@ test("GM-private NPC knowledge reaches internal roleplay calls but never player-
   assert.match(playerFirstInput, /npc_context_unavailable/);
   assert.match(playerFirstInput, /additional_context_warning/);
   assert.match(playerFirstInput, /temkinli bir tavırla konuyu başka yöne çeker/);
+  assert.match(playerFirstInput, /Konuşma akışında aynı konu tekrara düşüyorsa/);
+  assert.match(playerFirstInput, /her tur soru olmak zorunda değildir/);
+  assert.doesNotMatch(playerFirstInput, /iki veya üç somut seçeneği göster/);
 
   const playerFollowUp = JSON.parse(interactions[2].init.body);
   const playerFollowUpInput = JSON.stringify(playerFollowUp.input);
@@ -2118,7 +2121,10 @@ test("successful knowledge checks require a concrete, player-visible and persist
 });
 
 test("question-loop guard checks the whole player-facing narrative, not only the separate hook", () => {
-  assert.match(buildQuestionLoopDirective(11), /SORU DÖNGÜSÜ KIRMA KİPİ ETKİN/);
+  const loopDirective = buildQuestionLoopDirective(11);
+  assert.match(loopDirective, /SORU DÖNGÜSÜ KIRMA KİPİ ETKİN/);
+  assert.match(loopDirective, /Seçenek menüsü üretme/);
+  assert.doesNotMatch(loopDirective, /en az iki somut|iki somut, uygulanabilir seçenek/i);
   const generatedNarrative = "Birleşen izler taş duvardaki eski işareti ortaya çıkarır. Bu işareti çözmek için nereye bakarsın?";
   const declarativeHook = "Duvarın önünde işareti okuyabilir veya koridoru gözlemleyebilirsin.";
   assert.equal(validateNarrativeQuestionLoop(
@@ -2136,6 +2142,12 @@ test("question-loop guard checks the whole player-facing narrative, not only the
   assert.equal(validateNarrativeQuestionLoop(
     "Muhafız sana bakar.", { player_hook: "Nasıl yorumluyorsun?" }, 2,
   ), null, "one specific player hook is allowed before a question loop forms");
+  assert.equal(validateNarrativeQuestionLoop(
+    "Dahaka kısa bir cevap verir.", { player_hook: "Dahaka'nın cevabı sahnedeki yeni durumu netleştiriyor." }, 3,
+  ), null, "a concise declarative hook is valid; no option menu is required");
+  assert.equal(validateNarrativeQuestionLoop(
+    "Dahaka kısa bir cevap verir.", { player_hook: "Bunu nasıl yorumluyorsun?" }, 3,
+  )?.code, "narrative_question_loop_active", "a repeated player-directed question is rejected");
 });
 
 test("player-facing narration never leaks D&D mechanics terminology", () => {
