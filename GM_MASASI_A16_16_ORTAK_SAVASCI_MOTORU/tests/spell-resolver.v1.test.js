@@ -190,7 +190,7 @@ test('attack-only hit resolves independently and emits no damage event or damage
   assert.deepEqual(result.mechanical_result.roll_receipt_ids, [attack.receipt_id]);
 });
 
-test('attack-resolved damage child is matched after hit but not rolled or applied during cast resolution', () => {
+test('attack-resolved direct damage waits for a source-bound receipt and then emits damage', () => {
   const attackEffect = {
     effect_id: 'guiding_bolt_attack',
     kind: 'attack',
@@ -207,7 +207,8 @@ test('attack-resolved damage child is matched after hit but not rolled or applie
         resource: null, check_kind: null, use_count: null },
       armed_by_effect_id: 'guiding_bolt_attack', expires_on: null, consume_on_trigger: true },
     target: { entity_type: 'creature', role: 'original_target', count: null, range: null, area: null },
-    damage: { dice: '4d6', type: 'radiant', per_slot_level: null, per_character_level: [], on_hit: null },
+    damage: { dice: '4d6', type: 'radiant', per_slot_level: { dice: '1d6', type: 'radiant' },
+      per_character_level: [], on_hit: null },
   };
   const initial = base(attackEffect);
   const spell = { ...initial.spell, effects: [attackEffect, followupDamage] };
@@ -215,44 +216,62 @@ test('attack-resolved damage child is matched after hit but not rolled or applie
     trigger: effect.trigger, target: effect.target })) };
   const attack = receipt('guiding_bolt_attack', 'npc-1', 'attack', {
     scope: 'attack_instance', attack_instance_id: 'guiding_bolt_attack:attack:1',
-    total: 23, natural: 17,
+    total: 23, natural: 20,
   });
-  const result = Resolver.resolve(base(attackEffect, {
+  const context = {
     spell,
     plan,
     target_validation_receipt: { ...binding(), target_ids: plan.target_ids, attack_instances: plan.attack_instances },
-    roll_receipts: [attack],
-  }));
-  assert.equal(result.status, 'resolved');
-  assert.deepEqual(result.event_drafts, []);
-  assert.deepEqual(result.mechanical_result.matched_triggers.map((item) => ({
-    effect_id: item.effect_id,
-    effect_kind: item.effect_kind,
-    attack_outcome: item.attack_outcome,
-    source_attack_instance_id: item.source_attack_instance_id,
-    source_target_id: item.source_target_id,
-    execution_status: item.execution_status,
-  })), [{
-    effect_id: 'guiding_bolt_damage',
-    effect_kind: 'damage',
-    attack_outcome: 'hit',
-    source_attack_instance_id: 'guiding_bolt_attack:attack:1',
-    source_target_id: 'npc-1',
-    execution_status: 'matched_pending_handler',
-  }]);
-  assert.equal(result.mechanical_result.targets[0].damage_applied, false);
-  assert.deepEqual(result.mechanical_result.roll_receipt_ids, [attack.receipt_id]);
+  };
 
-  const prematureDamage = receipt('guiding_bolt_damage', 'npc-1', 'damage', {
-    dice_expression: '4d6', total: 15, critical: false,
+  const awaiting = Resolver.resolve(base(attackEffect, { ...context, roll_receipts: [attack] }));
+  assert.equal(awaiting.status, 'needs_input');
+  assert.deepEqual(awaiting.required_inputs, [{
+    kind: 'authorized_roll_receipt',
+    scope: 'attack_instance',
+    effect_id: 'guiding_bolt_damage',
+    target_id: 'npc-1',
+    attack_instance_id: 'guiding_bolt_attack:attack:1',
+    roll_kind: 'damage',
+    dice_expression: '8d6',
+  }]);
+
+  const damage = receipt('guiding_bolt_damage', 'npc-1', 'damage', {
+    scope: 'attack_instance',
+    attack_instance_id: 'guiding_bolt_attack:attack:1',
+    dice_expression: '8d6',
+    total: 31,
+    critical: true,
   });
-  const rejected = Resolver.resolve(base(attackEffect, {
-    spell,
-    plan,
-    target_validation_receipt: { ...binding(), target_ids: plan.target_ids, attack_instances: plan.attack_instances },
-    roll_receipts: [attack, prematureDamage],
-  }));
-  assert.equal(rejected.code, 'ROLL_RECEIPT_UNEXPECTED');
+  const result = Resolver.resolve(base(attackEffect, { ...context, roll_receipts: [attack, damage] }));
+  assert.equal(result.status, 'resolved');
+  assert.deepEqual(result.event_drafts.map((draft) => ({
+    effectId: draft.effectId, targetActorId: draft.targetActorId,
+    eventType: draft.eventType, payload: draft.payload,
+  })), [{
+    effectId: 'guiding_bolt_damage',
+    targetActorId: 'npc-1',
+    eventType: 'damage',
+    payload: { amount: 31, damageType: 'radiant', magical: true, sourceKind: 'spell' },
+  }]);
+  const followupResult = result.mechanical_result.targets.find((item) => item.effect_id === 'guiding_bolt_damage');
+  assert.equal(followupResult.outcome, 'triggered');
+  assert.equal(followupResult.damage_applied, true);
+  assert.equal(followupResult.critical, true);
+  assert.equal(result.mechanical_result.matched_triggers[0].execution_status, 'event_draft_created');
+  assert.equal(result.mechanical_result.matched_triggers[0].damage_receipt_id, damage.receipt_id);
+  assert.deepEqual(result.mechanical_result.roll_receipt_ids, [attack.receipt_id, damage.receipt_id]);
+
+  const miss = receipt('guiding_bolt_attack', 'npc-1', 'attack', {
+    scope: 'attack_instance', attack_instance_id: 'guiding_bolt_attack:attack:1',
+    total: 1, natural: 1,
+  });
+  const missOnly = Resolver.resolve(base(attackEffect, { ...context, roll_receipts: [miss] }));
+  assert.equal(missOnly.status, 'resolved');
+  assert.deepEqual(missOnly.mechanical_result.matched_triggers, []);
+  assert.deepEqual(missOnly.event_drafts, []);
+  const unusedDamage = Resolver.resolve(base(attackEffect, { ...context, roll_receipts: [miss, damage] }));
+  assert.equal(unusedDamage.code, 'ROLL_RECEIPT_UNEXPECTED');
 });
 
 test('attack-resolved child triggers match each attack instance outcome independently', () => {
