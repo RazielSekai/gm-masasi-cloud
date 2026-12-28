@@ -267,6 +267,101 @@
       && (normalizedAbility === 'str' || normalizedAbility === 'dex');
   }
 
+
+  function normalizedEquipmentName(value) {
+    return String(value ?? '')
+      .toLocaleLowerCase('tr-TR')
+      .normalize('NFD')
+      .replace(/[\\u0300-\\u036f]/g, '')
+      .replace(/ı/g, 'i')
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+  }
+
+  function itemCategory(item) {
+    return String(item?.category || item?.snapshot?.category || '').toLocaleLowerCase('tr-TR');
+  }
+
+  function hasWeaponProperty(weapon, code, label = '') {
+    const properties = Array.isArray(weapon?.properties) ? weapon.properties
+      : Array.isArray(weapon?.snapshot?.properties) ? weapon.snapshot.properties : [];
+    const labels = Array.isArray(weapon?.propertyLabels) ? weapon.propertyLabels
+      : Array.isArray(weapon?.snapshot?.propertyLabels) ? weapon.snapshot.propertyLabels : [];
+    return properties.map(String).includes(code)
+      || labels.some(value => normalizedEquipmentName(value) === normalizedEquipmentName(label));
+  }
+
+  /** Family required by the 2014 Ammunition weapon property; thrown weapons do not require ammo. */
+  function weaponAmmunitionFamily(weapon) {
+    if (!hasWeaponProperty(weapon, 'A', 'Cephane')) return '';
+    const source = normalizedEquipmentName([
+      weapon?.weaponSourceName,
+      weapon?.snapshot?.weaponSourceName,
+      weapon?.name,
+      weapon?.snapshot?.name,
+      weapon?.catalogId,
+      weapon?.id
+    ].filter(Boolean).join(' '));
+    if (/blowgun|ufleme tufegi|igne tufegi/.test(source)) return 'blowgun_needle';
+    if (/crossbow|arbalet|civata/.test(source)) return 'crossbow_bolt';
+    if (/longbow|shortbow|(^| )bow($| )|yay/.test(source)) return 'arrow';
+    if (/sling|sapan/.test(source)) return 'sling_bullet';
+    return 'unknown';
+  }
+
+  function ammunitionFamily(ammunition) {
+    if (itemCategory(ammunition) !== 'ammunition') return '';
+    const source = normalizedEquipmentName([
+      ammunition?.weaponSourceName,
+      ammunition?.snapshot?.weaponSourceName,
+      ammunition?.name,
+      ammunition?.snapshot?.name,
+      ammunition?.catalogId,
+      ammunition?.id
+    ].filter(Boolean).join(' '));
+    if (/blowgun needle|needle|ufleme igne|igne tufegi/.test(source)) return 'blowgun_needle';
+    if (/crossbow bolt|arbalet oku|arbalet civata|civata/.test(source)) return 'crossbow_bolt';
+    if (/sling bullet|sapan tasi|sapan mermi/.test(source)) return 'sling_bullet';
+    if (/(^| )arrow(s)?( |$)|(^| )ok(lar)?( |$)/.test(source)) return 'arrow';
+    return '';
+  }
+
+  function findMatchingWeaponAmmunition(items, weapon) {
+    const family = weaponAmmunitionFamily(weapon);
+    if (!family) return Object.freeze({ required: false, family: '', ammunition: null, reason: '' });
+    if (family === 'unknown') return Object.freeze({ required: true, family, ammunition: null, reason: 'unsupported_weapon_family' });
+    const available = (Array.isArray(items) ? items : [])
+      .filter(item => itemCategory(item) === 'ammunition'
+        && finiteNumber(item?.quantity, 0) > 0);
+    const ammunition = available.find(item => ammunitionFamily(item) === family) || null;
+    if (ammunition) return Object.freeze({ required: true, family, ammunition, reason: '' });
+    return Object.freeze({
+      required: true,
+      family,
+      ammunition: null,
+      reason: available.length ? 'incompatible_ammunition' : 'missing_ammunition'
+    });
+  }
+
+  /** Small creatures have disadvantage with Heavy weapons under the 2014 PHB. */
+  function hasHeavyWeaponSmallWielderDisadvantage({ weapon, wielderSize } = {}) {
+    if (!hasWeaponProperty(weapon, 'H', 'Ağır')) return false;
+    return normalizeSizeCategory(wielderSize) === 'small';
+  }
+
+  /** 2014 advantage/disadvantage never stacks: any one of each cancels all sources. */
+  function combineAttackRollMode(requestedMode = 'normal', disadvantages = []) {
+    const requested = ['normal', 'advantage', 'disadvantage'].includes(String(requestedMode))
+      ? String(requestedMode) : 'normal';
+    const hasDisadvantage = Array.isArray(disadvantages)
+      ? disadvantages.some(Boolean)
+      : disadvantages === true;
+    const hasAdvantage = requested === 'advantage';
+    if (hasAdvantage && hasDisadvantage) return 'normal';
+    if (hasDisadvantage) return 'disadvantage';
+    return requested;
+  }
+
   return Object.freeze({
     version: 1,
     normalizeArmorType,
@@ -284,6 +379,13 @@
     containerWeightLimitLb,
     knownItemWeightLb,
     validateContainerAssignments,
-    containerStorageEligibility
+    containerStorageEligibility,
+    normalizedEquipmentName,
+    hasWeaponProperty,
+    weaponAmmunitionFamily,
+    ammunitionFamily,
+    findMatchingWeaponAmmunition,
+    hasHeavyWeaponSmallWielderDisadvantage,
+    combineAttackRollMode
   });
 });
