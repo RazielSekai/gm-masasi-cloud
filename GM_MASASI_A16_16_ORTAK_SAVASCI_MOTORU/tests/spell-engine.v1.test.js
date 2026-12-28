@@ -104,6 +104,59 @@ test('attack-only recipes request an attack roll without a damage roll', () => {
   assert.equal(damageNeeds.length, 0);
 });
 
+test('same-cast attack outcome children are deferred from initial targets and roll requests', () => {
+  const spell = record({
+    id: 'guiding_bolt',
+    level: 1,
+    effects: [
+      {
+        effect_id: 'guiding_bolt_attack',
+        kind: 'attack',
+        trigger: { event_type: 'spell_cast' },
+        target: { entity_type: 'creature', role: 'selected_target',
+          count: { minimum: 1, maximum: 1, unit: 'creatures' }, area: null },
+        attack: { type: 'ranged_spell_attack', attacks_per_cast: 1 },
+      },
+      {
+        effect_id: 'guiding_bolt_damage',
+        kind: 'damage',
+        trigger: { event_type: 'attack_resolved', actor_role: 'attacker', activation: 'automatic',
+          conditions: { attack_outcome: 'hit', saving_throw_outcome: null, movement: null, area: null,
+            resource: null, check_kind: null, use_count: null },
+          armed_by_effect_id: 'guiding_bolt_attack', expires_on: null, consume_on_trigger: true },
+        target: { entity_type: 'creature', role: 'all_eligible_creatures',
+          count: null, area: { kind: 'point', distance: null, unit: null, shape: 'sphere',
+            area_size: { radius: 5, unit: 'feet' }, special_text: null } },
+        damage: { dice: '4d6', type: 'radiant', per_slot_level: null, per_character_level: [], on_hit: null },
+      },
+      {
+        effect_id: 'guiding_bolt_chain',
+        kind: 'attack',
+        trigger: { event_type: 'attack_resolved', actor_role: 'attacker', activation: 'automatic',
+          conditions: { attack_outcome: 'hit', saving_throw_outcome: null, movement: null, area: null,
+            resource: null, check_kind: null, use_count: null },
+          armed_by_effect_id: 'guiding_bolt_attack', expires_on: null, consume_on_trigger: false },
+        target: { entity_type: 'creature', role: 'selected_target',
+          count: { minimum: 1, maximum: 100, unit: 'creatures' }, area: null },
+        attack: { type: 'ranged_spell_attack', attacks_per_cast: 1 },
+      },
+    ],
+  });
+  const result = SpellEngine.prepareCast(input(spell, {
+    target_ids: ['npc:target-1'],
+    target_validation: 'valid',
+    component_check: 'valid',
+  }));
+  assert.equal(result.status, 'needs_input');
+  assert.deepEqual(SpellEngine.targetBounds(spell), { minimum: 1, maximum: 1, self: false, area: false });
+  assert.deepEqual(result.mechanical_plan.attack_instances.map((x) => x.effect_id), ['guiding_bolt_attack']);
+  const attackNeeds = result.required_inputs.filter((item) => item.kind === 'authorized_attack_roll');
+  const damageNeeds = result.required_inputs.filter((item) => item.kind === 'authorized_damage_roll');
+  assert.equal(attackNeeds.length, 1);
+  assert.equal(attackNeeds[0].effect_id, 'guiding_bolt_attack');
+  assert.equal(damageNeeds.length, 0);
+});
+
 test('multiple attack instances may be assigned to the same or different unique targets', () => {
   const spell = record({
     id: 'eldritch_blast', level: 0,
