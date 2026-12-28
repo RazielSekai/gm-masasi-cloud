@@ -301,7 +301,39 @@ test('reused receipt IDs and unrelated extra receipts are rejected', () => {
   const reusedId = receipt('cold', 'npc-1', 'attack', { receipt_id: duplicateId.receipt_id, total: 15, natural: 12 });
   assert.equal(Resolver.resolve(base(effect, { roll_receipts: [duplicateId, reusedId] })).code, 'ROLL_RECEIPT_INVALID');
   const extra = receipt('cold', 'other-target', 'damage');
-  assert.equal(Resolver.resolve(base(effect, { roll_receipts: [receipt('cold', 'npc-1', 'damage'), extra] })).code, 'ROLL_RECEIPT_INVALID');
+  assert.equal(Resolver.resolve(base(effect, { roll_receipts: [receipt('cold', 'npc-1', 'damage'), extra] })).code, 'ROLL_RECEIPT_TARGET_INVALID');
+});
+
+test('damage saves require an explicit full-damage failure outcome', () => {
+  const effect = {
+    effect_id: 'save_damage',
+    kind: 'damage',
+    damage: { dice: '2d6', type: 'fire' },
+    save: { ability: 'dexterity', success: 'half', failure: 'none' },
+  };
+  const result = Resolver.resolve(base(effect, {
+    roll_receipts: [
+      receipt('save_damage', 'npc-1', 'damage', { dice_expression: '2d6', total: 7 }),
+      receipt('save_damage', 'npc-1', 'saving_throw', { total: 10, ability: 'dexterity' }),
+    ],
+  }));
+  assert.equal(result.code, 'SAVE_OUTCOME_UNSUPPORTED');
+});
+
+test('damage save outcome labels are not inferred from Turkish narrative prose', () => {
+  const effect = {
+    effect_id: 'save_damage',
+    kind: 'damage',
+    damage: { dice: '2d6', type: 'fire' },
+    save: { ability: 'dexterity', success: 'Başarıda yarım hasar.', failure: 'Başarısızlıkta tam hasar.' },
+  };
+  const result = Resolver.resolve(base(effect, {
+    roll_receipts: [
+      receipt('save_damage', 'npc-1', 'damage', { dice_expression: '2d6', total: 7 }),
+      receipt('save_damage', 'npc-1', 'saving_throw', { total: 10, ability: 'dexterity' }),
+    ],
+  }));
+  assert.equal(result.code, 'SAVE_OUTCOME_UNSUPPORTED');
 });
 
 test('a save receipt for a different ability cannot satisfy the spell save', () => {
