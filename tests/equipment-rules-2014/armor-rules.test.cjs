@@ -451,7 +451,7 @@ test('ana V4 migrasyonu oyuncu karakter kaydından para bakiyesi değişikliğin
   const sql = fs.readFileSync(path.join(__dirname, '../../supabase/migrations/20261223000006_gm_update_v4_core.sql'), 'utf8');
   assert.match(sql, /dnd_currency_ledger/);
   assert.match(sql, /REVOKE ALL ON TABLE public\.dnd_currency_ledger FROM PUBLIC, anon, authenticated/);
-  assert.match(sql, /dnd_character_currency_v4\(OLD\.character\) IS DISTINCT FROM dnd_character_currency_v4\(NEW\.character\)/);
+  assert.match(sql, /public\.dnd_character_currency_v4\(OLD\.character\) IS DISTINCT FROM public\.dnd_character_currency_v4\(NEW\.character\)/);
   assert.match(sql, /Para bakiyesi oyuncu karakter kaydı üzerinden değiştirilemez/);
 });
 
