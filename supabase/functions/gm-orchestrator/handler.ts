@@ -1222,12 +1222,21 @@ export function normalizeNullableNoRollFields(value: unknown): unknown[] {
     const normalized: AnyRecord = { ...entry };
 
     if (normalized.result_kind === "no_roll") {
-      // Gemini structured output may encode omitted optional fields as null.
-      // For no_roll, null has the same meaning as omitted; non-null declarations
-      // remain untouched and are still rejected by the strict contract validator.
+      // Gemini structured output may encode omitted optional fields as null or
+      // empty strings. Both mean "not supplied" for a no-roll action; concrete
+      // non-empty declarations remain untouched and are rejected by validation.
       for (const field of forbiddenOptionalFields) {
-        if (normalized[field] === null) delete normalized[field];
+        const fieldValue = normalized[field];
+        if (
+          fieldValue === null ||
+          (typeof fieldValue === "string" && !fieldValue.trim())
+        ) {
+          delete normalized[field];
+        }
       }
+      // A no-roll action never owns a marker. Structured result_kind is
+      // authoritative; clear stale/placeholder marker text from the model.
+      normalized.marker = "";
       return normalized;
     }
 
@@ -2952,6 +2961,16 @@ export function createHandler(deps: Dependencies) {
                           ? dc15EvidenceBreakdown(row.rationale).obstacle : null,
                         dc15_meaningful_cost_evidence: row.dc === 15 && typeof row.rationale === "string"
                           ? dc15EvidenceBreakdown(row.rationale).meaningfulCost : null,
+                      }))
+                    : []),
+                  no_roll_diagnostics: (Array.isArray(call.arguments?.action_resolution)
+                    ? call.arguments.action_resolution.filter((row: unknown) => isRecord(row) &&
+                      row.result_kind === "no_roll").map((row: AnyRecord) => ({
+                        marker_type: typeof row.marker,
+                        marker_nonempty: typeof row.marker === "string" && row.marker.trim().length > 0,
+                        forbidden_fields_present: ["ability", "skill", "dc", "target_actor_id", "weapon_instance_id"]
+                          .filter((field) => row[field] !== undefined && row[field] !== null &&
+                            !(typeof row[field] === "string" && !row[field].trim())),
                       }))
                     : []),
                 });
