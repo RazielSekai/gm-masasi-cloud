@@ -10,7 +10,7 @@
     str: 'str', strength: 'str', kuvvet: 'str',
     dex: 'dex', dexterity: 'dex', çeviklik: 'dex', ceviklik: 'dex'
   });
-  const ROLL_TYPES = new Set(['ability-check', 'saving-throw', 'attack-roll']);
+  const ROLL_TYPES = new Set(['ability-check', 'saving-throw', 'attack-roll', 'initiative']);
 
   function finiteNumber(value, fallback = 0) {
     const number = Number(value);
