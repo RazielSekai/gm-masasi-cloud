@@ -106,7 +106,7 @@ function baseBody(overrides = {}) {
   };
 }
 
-test('NPC auto-selection only trusts explicit scene-presence flags', () => {
+test('NPC auto-selection trusts scene flags and resolves direct addresses from room memory only', () => {
   const memory = { npcs: [
     { id: 'npc:watcher', name: 'Watcher', in_scene: true },
     { id: 'npc:mentioned-only', name: 'Mentioned', location: 'Old mill' },
@@ -114,12 +114,27 @@ test('NPC auto-selection only trusts explicit scene-presence flags', () => {
   ] };
   assert.deepEqual(deriveSceneNpcIds(memory), ['npc:watcher', 'npc:guest']);
   assert.deepEqual(deriveSceneNpcIds(memory, ['npc:mentioned-only']), ['npc:mentioned-only']);
+  assert.deepEqual(
+    deriveSceneNpcIds(memory, [], 'Mentioned konuş benimle', true),
+    ['npc:watcher', 'npc:guest', 'npc:mentioned-only'],
+  );
+  assert.deepEqual(
+    deriveSceneNpcIds(memory, [], 'Bir zamanlar Mentioned ile karşılaşmıştım.', true),
+    ['npc:watcher', 'npc:guest'],
+    'an incidental mention must not load private NPC context',
+  );
+  assert.deepEqual(
+    deriveSceneNpcIds(memory, [], 'Mentioned konuş benimle'),
+    ['npc:watcher', 'npc:guest'],
+    'without the explicit server-side resolution opt-in, the original scoped behavior remains',
+  );
 });
 
 test('request validation rejects unknown root fields and invalid NPC ids', () => {
   assert.throws(() => validateContextRequest(baseBody({ service_role: 'nope' })), /unsupported top-level/);
   assert.throws(() => validateContextRequest(baseBody({ npc_ids: ['npc:Watcher'] })), /valid npc/);
   assert.throws(() => validateContextRequest(baseBody({ budget_chars: 20_000 })), /budget_chars/);
+  assert.throws(() => validateContextRequest(baseBody({ npc_address_query: 'x'.repeat(4_001) })), /npc_address_query/);
 });
 
 test('automatic plan is read-only and bounded', () => {
@@ -193,7 +208,15 @@ test('bundle preserves current authoritative state and includes source manifest 
   const parsed = validateContextRequest(baseBody({ query: 'copper token', npc_ids: ['npc:watcher'] }));
   const { bundle, included, warnings } = buildContextBundle(parsed, {
     gmMemory: ROOM_MEMORY,
-    npcContext: { room_turn_no: 7, session: { tension: 3 }, npc_context: [{ npc_id: 'npc:watcher', private_agenda: 'Return the token' }] },
+    npcContext: {
+      room_turn_no: 7,
+      session: {
+        tension: 3,
+        last_resolved_hooks: ['The previous turn resolved the old promise'],
+        resolved_hooks: ['Historical resolved item'],
+      },
+      npc_context: [{ npc_id: 'npc:watcher', private_agenda: 'Return the token' }],
+    },
     memoryArchive: { records: [{ collection: 'clues', record_key: 'clue:token', record: { summary: 'Old clue' }, score: 0.5 }] },
     storyArchive: { records: [{ source_type: 'journal', record_key: 'event:token', source_turn: 4, snippet: 'Token trail' }] },
   });
@@ -202,6 +225,8 @@ test('bundle preserves current authoritative state and includes source manifest 
   assert.equal(bundle.collections.npcs[0].id, 'npc:watcher');
   assert.equal(bundle.collections.quests[0].id, 'quest:north-road');
   assert.equal(bundle.narrative_context.npc_context[0].private_agenda, 'Return the token');
+  assert.deepEqual(bundle.narrative_context.session.last_resolved_hooks, ['The previous turn resolved the old promise']);
+  assert.deepEqual(bundle.narrative_context.session.resolved_hooks, ['Historical resolved item']);
   assert.ok(included.some((x) => x.source_id === 'dnd_rooms.gm_memory'));
   assert.ok(warnings.some((x) => x.includes('game_time_seconds_is_authoritative')));
   assert.equal(JSON.stringify(bundle).includes('secret-room-gm-key'), false);
@@ -317,6 +342,57 @@ test('handler derives explicitly present NPC ids from active GM memory before ro
   assert.deepEqual(data.request_scope.npc_ids_used, ['npc:watcher']);
   assert.equal(data.bundle.narrative_context.npc_context[0].npc_id, 'npc:watcher');
   assert.ok(!data.manifest.warnings.some((warning) => warning.includes('migration_not_applied')));
+});
+
+test('first direct address loads a not-yet-present NPC personality from the same room memory', async () => {
+  const memory = {
+    ...ROOM_MEMORY,
+    gm_memory: {
+      ...ROOM_MEMORY.gm_memory,
+      npcs: [
+        ...ROOM_MEMORY.gm_memory.npcs,
+        { id: 'npc:smuggler', name: 'Smuggler', status: 'unknown', location: 'Old mill' },
+      ],
+    },
+  };
+  const { fetchImpl, calls } = makeFetch({
+    rpcOverrides: {
+      dnd_get_gm_memory_v1: async () =>
+        new Response(JSON.stringify(memory), { status: 200, headers: { 'Content-Type': 'application/json' } }),
+      dnd_get_narrative_context_read_v1: async ({ body }) =>
+        new Response(JSON.stringify({
+          room_turn_no: 7,
+          session: { q_streak: 0, tension: 3, active_hooks: [], resolved_hooks: [] },
+          npc_context: body.p_npc_ids.includes('npc:smuggler') ? [{
+            npc_id: 'npc:smuggler',
+            name: 'Smuggler',
+            profile: {
+              summary: 'Kârını herkesten önce düşünen, temkinli bir kaçakçı.',
+              memory_profile: { personality_profile_v1: { temperament: ['hesapçı'] } },
+            },
+            private_agenda: 'Yükü denetimden önce gizlice elden çıkarmak.',
+            known_fact_refs: [],
+            unaware_fact_refs: [],
+            relationships: [],
+          }] : [],
+          context_limits: { side_effects: false },
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } }),
+    },
+  });
+  const handler = createHandler({ env: (name) => createTestEnv()[name], fetch: fetchImpl });
+  const userMessage = 'x'.repeat(1_100) + ' Smuggler konuş benimle';
+  const response = await handler(request(baseBody({
+    query: userMessage.slice(0, 1_000),
+    npc_address_query: userMessage,
+  })));
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  const npcCall = calls.find((x) => x.url.endsWith('/rpc/dnd_get_narrative_context_read_v1'));
+  assert.ok(npcCall, 'the trusted Runtime path must execute the bounded read-only NPC context lookup');
+  assert.deepEqual(npcCall.body.p_npc_ids, ['npc:watcher', 'npc:smuggler']);
+  assert.ok(data.request_scope.npc_ids_used.includes('npc:smuggler'));
+  assert.equal(data.bundle.narrative_context.npc_context[0].npc_id, 'npc:smuggler');
+  assert.match(data.bundle.narrative_context.npc_context[0].private_agenda, /Yükü denetimden önce/);
 });
 
 test('missing, invalid and anonymous sessions are rejected', async () => {
@@ -683,10 +759,98 @@ test('signed V5 Runtime context is verified server-side and uses only service-ro
   assert.equal(calls.some((x) => x.url.endsWith('/auth/v1/user')), false);
   const rpcCalls = calls.filter((x) => x.url.includes('/rest/v1/rpc/'));
   assert.ok(rpcCalls.length >= 3);
+  const npcRead = rpcCalls.find((call) => call.url.endsWith('/rpc/dnd_get_narrative_context_read_v1'));
+  assert.ok(npcRead, 'empty Runtime tool plan must still permit the server-owned read-only NPC context lookup');
+  assert.deepEqual(npcRead.body.p_npc_ids, ['npc:watcher']);
   for (const call of rpcCalls) {
     assert.equal(call.init.headers.Authorization, undefined);
     assert.equal(call.init.headers.apikey, serviceRoleKey);
   }
+});
+
+test('signed Runtime first contact resolves an NPC from the full signed message, not the truncated archive query', async () => {
+  const userMessage = 'x'.repeat(1_100) + ' Smuggler konuş benimle';
+  const bridge = await makeRuntimeContextBody({ userMessage, npcIds: [] });
+  // This is how the Orchestrator bounds archive-search text while keeping the
+  // original player message intact in the signed Runtime envelope.
+  bridge.body.query = userMessage.slice(0, 1_000);
+  const memory = {
+    ...ROOM_MEMORY,
+    gm_memory: {
+      ...ROOM_MEMORY.gm_memory,
+      npcs: [
+        ...ROOM_MEMORY.gm_memory.npcs,
+        { id: 'npc:smuggler', name: 'Smuggler', status: 'unknown' },
+      ],
+    },
+  };
+  const serviceRoleKey = runtimeServiceRoleToken;
+  const { fetchImpl, calls } = makeFetch({
+    rpcOverrides: {
+      s02_get_runtime_room_context_v1: async () => new Response(JSON.stringify({
+        status: 'ok',
+        room_id: ROOM_MEMORY.room_id,
+        room_code: 'CTX001',
+        user_id: bridge.userId,
+        member_id: bridge.memberId,
+        gm_key: 'server-only-gm-key',
+      }), { status: 200 }),
+      gm_v5_get_runtime_verification_key_v1: async () => new Response(JSON.stringify({
+        status: 'active',
+        key_id: 'runtime-key-01',
+        algorithm: 'ES256',
+        public_jwk: bridge.publicJwk,
+        not_before_ms: null,
+        not_after_ms: null,
+      }), { status: 200 }),
+      dnd_get_gm_memory_v1: async () =>
+        new Response(JSON.stringify(memory), { status: 200 }),
+      dnd_get_narrative_context_read_v1: async ({ body }) =>
+        new Response(JSON.stringify({
+          room_turn_no: 7,
+          session: { q_streak: 0, tension: 3, active_hooks: [], resolved_hooks: [] },
+          npc_context: body.p_npc_ids.includes('npc:smuggler') ? [{
+            npc_id: 'npc:smuggler',
+            name: 'Smuggler',
+            private_agenda: 'Denetimden önce yükü elden çıkarmak.',
+            profile: {
+              summary: 'Hesapçı ve temkinli bir kaçakçı.',
+              memory_profile: { personality_profile_v1: { temperament: ['hesapçı'] } },
+            },
+            known_fact_refs: [],
+            unaware_fact_refs: [],
+            relationships: [],
+          }] : [],
+          context_limits: { side_effects: false },
+        }), { status: 200 }),
+    },
+  });
+  const handler = createHandler({
+    env: (name) => createTestEnv({
+      SUPABASE_SERVICE_ROLE_KEY: serviceRoleKey,
+      GM_V5_NARRATIVE_BRIDGE_ENABLED: 'true',
+    })[name],
+    fetch: fetchImpl,
+  });
+  const response = await handler(request(bridge.body, {
+    apikey: serviceRoleKey,
+    Authorization: '',
+  }));
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  const npcCall = calls.find((x) => x.url.endsWith('/rpc/dnd_get_narrative_context_read_v1'));
+  assert.deepEqual(npcCall.body.p_npc_ids, ['npc:watcher', 'npc:smuggler']);
+  assert.equal(calls.some((x) => x.url.endsWith('/rpc/dnd_search_gm_memory_archive_v1')), false);
+  assert.equal(calls.some((x) => x.url.endsWith('/rpc/dnd_search_gm_story_archive_v1')), false);
+  assert.ok(data.bundle.narrative_context.npc_context.some((npc) => npc.npc_id === 'npc:smuggler'));
+  assert.deepEqual(
+    data.bundle.narrative_context.npc_context.find((npc) => npc.npc_id === 'npc:smuggler').profile.memory_profile.personality_profile_v1.temperament,
+    ['hesapçı'],
+  );
+  assert.equal(
+    data.bundle.narrative_context.npc_context.find((npc) => npc.npc_id === 'npc:smuggler').private_agenda,
+    'Denetimden önce yükü elden çıkarmak.',
+  );
 });
 
 test('signed Runtime context rejects a changed player message before loading GM memory', async () => {

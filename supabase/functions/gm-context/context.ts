@@ -73,6 +73,8 @@ export type ContextRequest = {
   budget_chars: number;
   tool_calls: Array<{ name: string; arguments: Record<string, unknown> }>;
   explicit_tool_plan: boolean;
+  /** Full player message; Runtime populates this from its attested envelope. */
+  npc_address_query?: string;
 };
 
 export function validateContextRequest(
@@ -80,7 +82,7 @@ export function validateContextRequest(
   requestIdFactory: () => string = () => crypto.randomUUID(),
 ): ContextRequest {
   if (!isPlainObject(input)) fail("Request body must be a JSON object.");
-  const allowedTop = ["protocol", "schema_version", "request_id", "room_code", "gm_key", "query", "npc_ids", "targets", "budget_chars", "tool_calls"];
+  const allowedTop = ["protocol", "schema_version", "request_id", "room_code", "gm_key", "query", "npc_address_query", "npc_ids", "targets", "budget_chars", "tool_calls"];
   if (!onlyKeys(input, allowedTop)) fail("Request contains unsupported top-level fields.");
   if (input.protocol !== "GM_CONTEXT_V1" || input.schema_version !== 1) fail("Unsupported context protocol or schema version.");
 
@@ -95,6 +97,12 @@ export function validateContextRequest(
 
   const query = input.query === undefined ? "" : (typeof input.query === "string" ? input.query.trim() : fail("query must be a string."));
   if (query.length > 1_000) fail("query exceeds 1000 characters.");
+  const npcAddressQuery = input.npc_address_query === undefined
+    ? undefined
+    : (typeof input.npc_address_query === "string" ? input.npc_address_query.trim() : fail("npc_address_query must be a string."));
+  if (npcAddressQuery !== undefined && npcAddressQuery.length > 4_000) {
+    fail("npc_address_query exceeds 4000 characters.");
+  }
 
   const npcIds = input.npc_ids === undefined ? [] : input.npc_ids;
   if (!Array.isArray(npcIds) || npcIds.length > 8 || npcIds.some((id) => typeof id !== "string" || !NPC_ID_RE.test(id))) {
@@ -140,6 +148,7 @@ export function validateContextRequest(
     budget_chars: budgetChars as number,
     tool_calls: toolCalls,
     explicit_tool_plan: explicitToolPlan,
+    ...(npcAddressQuery !== undefined ? { npc_address_query: npcAddressQuery } : {}),
   };
 }
 
@@ -165,21 +174,61 @@ export function validateToolArguments(name: string, args: Record<string, unknown
   fail("Tool is not registered.");
 }
 
-export function deriveSceneNpcIds(memory: unknown, explicitIds: string[] = []): string[] {
-  if (explicitIds.length) return [...explicitIds];
-  if (!isPlainObject(memory) || !Array.isArray(memory.npcs)) return [];
-  const ids: string[] = [];
+export function deriveSceneNpcIds(
+  memory: unknown,
+  explicitIds: string[] = [],
+  query = "",
+  allowDirectAddressResolution = false,
+): string[] {
+  if (!isPlainObject(memory) || !Array.isArray(memory.npcs)) return [...explicitIds];
+
+  // Explicit ids keep their existing priority. Only requests that opt into
+  // server-side name resolution may add further ids from this room's GM memory.
+  const ids = [...explicitIds];
+  if (!explicitIds.length) {
+    for (const npc of memory.npcs) {
+      if (!isPlainObject(npc)) continue;
+      const idCandidates = [npc.key, npc.id, npc.npc_id].filter(
+        (value): value is string => typeof value === "string" && NPC_ID_RE.test(value),
+      );
+      const id = idCandidates[0];
+      const explicitlyPresent = npc.in_scene === true || npc.is_present === true || npc.present === true ||
+        String(npc.scene_presence ?? "").toLowerCase() === "present";
+      if (id && explicitlyPresent && !ids.includes(id)) ids.push(id);
+      if (ids.length >= 8) break;
+    }
+  }
+
+  if (!allowDirectAddressResolution || !query.trim() || ids.length >= 8) return ids.slice(0, 8);
+
+  // Resolve only an NPC name already present in this room's authoritative
+  // memory, and only when the signed/authenticated player message addresses it.
+  // The caller never gets to supply an extra arbitrary NPC id through this path.
+  const queryTokens = normalizeSearchText(query).split(/\s+/u).filter(Boolean);
+  const firstAddressToken = queryTokens[0] === "hey" ? queryTokens[1] : queryTokens[0];
+  const directSpeechIntentTokens = new Set([
+    "konuş", "konus", "anlat", "söyle", "soyle", "cevap", "yanıt", "yanit",
+    "dinle", "açıkla", "acikla", "benimle", "bana", "sana", "seninle",
+  ]);
+  const directSpeechIntent = query.includes("?") || query.includes("？") ||
+    queryTokens.some((token) => directSpeechIntentTokens.has(token));
+
   for (const npc of memory.npcs) {
     if (!isPlainObject(npc)) continue;
     const idCandidates = [npc.key, npc.id, npc.npc_id].filter(
       (value): value is string => typeof value === "string" && NPC_ID_RE.test(value),
     );
     const id = idCandidates[0];
-    const explicitlyPresent = npc.in_scene === true || npc.is_present === true || npc.present === true ||
-      String(npc.scene_presence ?? "").toLowerCase() === "present";
-    if (id && explicitlyPresent && !ids.includes(id)) ids.push(id);
+    if (!id || ids.includes(id)) continue;
+    const name = typeof npc.name === "string" ? normalizeSearchText(npc.name) : "";
+    const nameTokens = name.split(/\s+/u).filter((token) => token.length >= 3);
+    if (!nameTokens.length || !nameTokens.some((token) => queryTokens.includes(token))) continue;
+    const addressedByName = directSpeechIntent || nameTokens.includes(firstAddressToken);
+    if (!addressedByName) continue;
+    ids.push(id);
     if (ids.length >= 8) break;
   }
+
   return ids;
 }
 

@@ -28,7 +28,10 @@ $function$;
 CREATE OR REPLACE FUNCTION auth.jwt()
 RETURNS jsonb LANGUAGE sql STABLE
 AS $function$
-  SELECT coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb);
+  SELECT coalesce(
+    nullif(current_setting('request.jwt.claims', true), '')::jsonb,
+    '{"role":"service_role","is_anonymous":false}'::jsonb
+  );
 $function$;
 CREATE OR REPLACE FUNCTION auth.role()
 RETURNS text LANGUAGE sql STABLE
