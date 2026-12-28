@@ -3356,6 +3356,27 @@ test("directly addressed named scene entities receive NPC context even when camp
   assert.match(narratorInput, /yalnızca yankı, titreşim, uğultu/);
 });
 
+test("NPCs derived only from clue mentions remain off-scene until scene evidence establishes presence", () => {
+  const bundle = {
+    active_state: { scene: "Külkapanı'nda yağmur dinmiş, yolcular hanın avlusunda toplanmıştı." },
+    collections: {
+      clues: [
+        { id: "clue-dahaka-1", title: "Dahaka'nın eski arşivi", info: "Dahaka'nın zihninde saklanan ilk kayıt." },
+        { id: "clue-dahaka-2", title: "Dahaka'nın mührü", info: "Dahaka'ya ait olduğu doğrulanan eski mühür." },
+      ],
+    },
+  };
+  const [candidate] = resolveDirectAddressedSceneNpcCandidates(
+    "Dahaka konuş benimle",
+    bundle,
+    [],
+    [],
+  );
+  assert.ok(candidate);
+  assert.equal(candidate.npc_id, "npc:dahaka");
+  assert.equal(candidate.current_state.in_scene, false);
+});
+
 test("direct scene NPC resolver ignores ordinary narration and verified player characters", () => {
   const bundle = {
     active_state: { scene: "Dahaka'nın zihinsel alanında Dahaka'nın yansıması Raziel'i bekler." },

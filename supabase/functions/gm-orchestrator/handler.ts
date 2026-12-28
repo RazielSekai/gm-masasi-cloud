@@ -1524,11 +1524,16 @@ export function resolveDirectAddressedSceneNpcCandidates(
   // Only repeated, visibly named words are derived from free scene/clue text.
   // This avoids promoting ordinary sentence-initial words such as "Sis" or "Kapı".
   const capitalizedWords = new Map<string, string>();
+  const sceneEvidenceNames = new Set<string>();
   for (const textValue of evidenceTexts) {
     for (const match of textValue.matchAll(/(?:^|[^\p{L}])([\p{Lu}][\p{L}\p{M}-]{2,})(?=$|[^\p{L}])/gu)) {
       const displayName = match[1];
       const key = normalizeNpcNameMatch(displayName);
-      if (key && !capitalizedWords.has(key)) capitalizedWords.set(key, displayName);
+      if (!key) continue;
+      if (!capitalizedWords.has(key)) capitalizedWords.set(key, displayName);
+      // A clue/archive mention can identify an entity, but cannot establish
+      // that it is physically present in the current scene.
+      if (textValue === scene) sceneEvidenceNames.add(key);
     }
   }
   const evidenceTokenKeys = [...evidence.matchAll(/[\p{L}]+/gu)]
@@ -1538,6 +1543,7 @@ export function resolveDirectAddressedSceneNpcCandidates(
       names.set(key, {
         name: displayName,
         evidenceCount: evidenceTokenKeys.filter((token) => token === key).length,
+        inSceneEvidence: sceneEvidenceNames.has(key),
       });
     }
   }
@@ -1607,7 +1613,7 @@ export function resolveDirectAddressedSceneNpcCandidates(
       },
       current_state: {
         status: "Oyuncu tarafından doğrudan konuşmaya çağrıldı.",
-        in_scene: true,
+        in_scene: candidate.inSceneEvidence === true,
         facts: relatedFacts,
       },
       known_fact_refs: [],
