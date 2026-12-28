@@ -135,47 +135,47 @@ BEGIN
 
   v_definition:=replace(
     pg_get_functiondef('public.s02_roll_gm_weapon_attack_v1(text,text,integer)'::regprocedure),
-    E'\\r',''
+    E'\r',''
   );
 
   v_old:=E'  v_creature_size text := ''unknown'';';
-  v_new:=v_old||E'\\n  v_ammunition_family text := '''';\\n  v_ammunition jsonb;\\n  v_ammunition_instance_id text := '''';\\n  v_ammunition_name text := '''';\\n  v_ammunition_required boolean := false;';
+  v_new:=v_old||E'\n  v_ammunition_family text := '''';\n  v_ammunition jsonb;\n  v_ammunition_instance_id text := '''';\n  v_ammunition_name text := '''';\n  v_ammunition_required boolean := false;';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_AMMUNITION_VARIABLE_ANCHOR_NOT_FOUND';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
   v_old:=E'  IF jsonb_typeof(v_properties)<>''array'' THEN RAISE EXCEPTION ''S02_ATTACK_WEAPON_PROPERTIES_INVALID''; END IF;';
-  v_new:=v_old||E'\\n'
-    ||E'  v_ammunition_family:=gm_s02.weapon_ammunition_family(v_snapshot);\\n'
-    ||E'  IF v_ammunition_family=''unknown'' THEN RAISE EXCEPTION ''S02_ATTACK_AMMUNITION_FAMILY_UNSUPPORTED''; END IF;\\n'
-    ||E'  IF v_ammunition_family<>'''' THEN\\n'
-    ||E'    v_ammunition:=gm_s02.find_weapon_ammunition(v_inventory,v_snapshot);\\n'
-    ||E'    IF v_ammunition IS NULL THEN\\n'
-    ||E'      IF EXISTS (SELECT 1 FROM jsonb_array_elements(v_inventory->''items'') x(value)\\n'
-    ||E'          WHERE gm_s02.ammunition_family(x.value)<>''''\\n'
-    ||E'            AND coalesce(x.value->>''quantity'',''0'') ~ ''^[0-9]+$''\\n'
-    ||E'            AND (x.value->>''quantity'')::integer>0) THEN\\n'
-    ||E'        RAISE EXCEPTION ''S02_ATTACK_AMMUNITION_TYPE_MISMATCH'';\\n'
-    ||E'      END IF;\\n'
-    ||E'      RAISE EXCEPTION ''S02_ATTACK_AMMUNITION_REQUIRED'';\\n'
-    ||E'    END IF;\\n'
-    ||E'    v_ammunition_required:=true;\\n'
-    ||E'    v_ammunition_instance_id:=coalesce(v_ammunition->>''instanceId'',v_ammunition->>''instance_id'','''');\\n'
-    ||E'    v_ammunition_name:=left(coalesce(v_ammunition #>> ''{snapshot,name}'',v_ammunition->>''name'',''Mühimmat''),100);\\n'
+  v_new:=v_old||E'\n'
+    ||E'  v_ammunition_family:=gm_s02.weapon_ammunition_family(v_snapshot);\n'
+    ||E'  IF v_ammunition_family=''unknown'' THEN RAISE EXCEPTION ''S02_ATTACK_AMMUNITION_FAMILY_UNSUPPORTED''; END IF;\n'
+    ||E'  IF v_ammunition_family<>'''' THEN\n'
+    ||E'    v_ammunition:=gm_s02.find_weapon_ammunition(v_inventory,v_snapshot);\n'
+    ||E'    IF v_ammunition IS NULL THEN\n'
+    ||E'      IF EXISTS (SELECT 1 FROM jsonb_array_elements(v_inventory->''items'') x(value)\n'
+    ||E'          WHERE gm_s02.ammunition_family(x.value)<>''''\n'
+    ||E'            AND coalesce(x.value->>''quantity'',''0'') ~ ''^[0-9]+$''\n'
+    ||E'            AND (x.value->>''quantity'')::integer>0) THEN\n'
+    ||E'        RAISE EXCEPTION ''S02_ATTACK_AMMUNITION_TYPE_MISMATCH'';\n'
+    ||E'      END IF;\n'
+    ||E'      RAISE EXCEPTION ''S02_ATTACK_AMMUNITION_REQUIRED'';\n'
+    ||E'    END IF;\n'
+    ||E'    v_ammunition_required:=true;\n'
+    ||E'    v_ammunition_instance_id:=coalesce(v_ammunition->>''instanceId'',v_ammunition->>''instance_id'','''');\n'
+    ||E'    v_ammunition_name:=left(coalesce(v_ammunition #>> ''{snapshot,name}'',v_ammunition->>''name'',''Mühimmat''),100);\n'
     ||E'  END IF;';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_AMMUNITION_PROPERTY_ANCHOR_NOT_FOUND';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
-  v_old:=E'      ''creature_size'',v_creature_size,\\n'
+  v_old:=E'      ''creature_size'',v_creature_size,\n'
     ||E'      ''encounter_id'',v_encounter.encounter_id,';
-  v_new:=E'      ''creature_size'',v_creature_size,\\n'
-    ||E'      ''ammunition_required'',v_ammunition_required,\\n'
-    ||E'      ''ammunition_family'',nullif(v_ammunition_family,''unknown''),\\n'
-    ||E'      ''ammunition_instance_id'',nullif(v_ammunition_instance_id,''''),\\n'
-    ||E'      ''ammunition_name'',nullif(v_ammunition_name,''''),\\n'
+  v_new:=E'      ''creature_size'',v_creature_size,\n'
+    ||E'      ''ammunition_required'',v_ammunition_required,\n'
+    ||E'      ''ammunition_family'',nullif(v_ammunition_family,''unknown''),\n'
+    ||E'      ''ammunition_instance_id'',nullif(v_ammunition_instance_id,''''),\n'
+    ||E'      ''ammunition_name'',nullif(v_ammunition_name,''''),\n'
     ||E'      ''encounter_id'',v_encounter.encounter_id,';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_AMMUNITION_RECEIPT_ANCHOR_NOT_FOUND';
