@@ -111,16 +111,16 @@ Branch'te SQL storage adapter'ı, değiştirilemez sürümlü paket deposu, depe
 
 ## Testler
 
-```sh
+\`\`\`sh
 node --experimental-strip-types --test \
   supabase/functions/_shared/adventure-package.v1.test.mjs \
   supabase/functions/_shared/adventure-state.v1.test.mjs \
   supabase/functions/_shared/adventure-completion-policy.v1.test.mjs \
   supabase/functions/_shared/adventure-evidence.v1.test.mjs \
   supabase/functions/_shared/adventure-evidence-resolver.v1.test.mjs \
-  supabase/functions/_shared/adventure-transition-commit.v1.test.mjs \\
-  supabase/functions/_shared/adventure-transition-adapter.v1.test.mjs \\
+  supabase/functions/_shared/adventure-transition-commit.v1.test.mjs \
+  supabase/functions/_shared/adventure-transition-adapter.v1.test.mjs \
   supabase/functions/_shared/adventure-transition-supabase.v1.test.mjs
-```
+\`\`\`
 
 TypeScript doğrulama/plan modülleri saf kod olarak kalır; sunucu adaptörü ve PostgREST sağlayıcısı dependency-injected testlerle; SQL adapter'ı PostgreSQL 17 disposable CI fixture'ında doğrulanır. Hiçbiri şu anda canlı oyun akışı veya Orchestrator tarafından çağrılmaz.
