@@ -386,7 +386,12 @@ export function createHandler(deps: HandlerDeps = {}) {
       budget_chars: bridge.budget_chars,
       tool_calls: bridge.tool_calls,
     }, randomUUID);
-    return { parsed, userId: bridge.user_id, authHeader: "", apiKey: serviceRoleKey };
+    return {
+      parsed: { ...parsed, npc_address_query: bridge.user_message },
+      userId: bridge.user_id,
+      authHeader: "",
+      apiKey: serviceRoleKey,
+    };
   }
 
   async function callRpc(
@@ -559,7 +564,12 @@ export function createHandler(deps: HandlerDeps = {}) {
       ...parsed,
       // The request message is authenticated (and Runtime- attested on player turns).
       // Resolve a mentioned NPC only against this room's authoritative GM-memory records.
-      npc_ids: deriveSceneNpcIds((memoryData as any).gm_memory, parsed.npc_ids, parsed.query, true),
+      npc_ids: deriveSceneNpcIds(
+        (memoryData as any).gm_memory,
+        parsed.npc_ids,
+        parsed.npc_address_query ?? parsed.query,
+        true,
+      ),
     };
     const automaticPlan = buildAutomaticToolPlan(effectiveRequest);
     const plan = automaticPlan;

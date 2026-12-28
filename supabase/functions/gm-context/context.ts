@@ -73,6 +73,8 @@ export type ContextRequest = {
   budget_chars: number;
   tool_calls: Array<{ name: string; arguments: Record<string, unknown> }>;
   explicit_tool_plan: boolean;
+  /** Full, signature-verified player message; archive query may be truncated separately. */
+  npc_address_query?: string;
 };
 
 export function validateContextRequest(
