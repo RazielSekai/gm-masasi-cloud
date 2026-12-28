@@ -21,7 +21,7 @@ BEGIN
     translate(lower(concat_ws(' ',
       p_weapon->>'weaponSourceName',
       p_weapon->>'name'
-    )),'ıçöşğü','icossu'),
+    )),'ıçöşğü','icosgu'),
     '[^a-z0-9]+',' ','g'
   );
   IF v_name LIKE '%blowgun%' OR v_name LIKE '%uflemeli tufek%' THEN
@@ -62,7 +62,7 @@ BEGIN
       p_ammunition #>> '{snapshot,name}',
       p_ammunition->>'name',
       p_ammunition->>'catalogId'
-    )),'ıçöşğü','icossu'),
+    )),'ıçöşğü','icosgu'),
     '[^a-z0-9]+',' ','g'
   );
   IF v_name LIKE '%blowgun needle%' OR v_name LIKE '%needle%'
