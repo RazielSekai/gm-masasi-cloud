@@ -1306,7 +1306,7 @@ test("Gemini-created consequential NPC receives its private profile in the same 
   assert.equal(profileRequest.tools, undefined);
   assert.match(
     profileRequest.system_instruction,
-    /GM-özel NPC kişilik tasarımcısı/
+    /GM-özel NPC kişilik ve gündem tasarımcısı/
   );
 
   const profileInput = JSON.stringify(profileRequest.input);
