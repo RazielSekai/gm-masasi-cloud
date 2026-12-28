@@ -412,7 +412,8 @@
         var save = effect.save;
         var saveOutcome = null;
         if (obj(save)) {
-          if (ABILITIES.indexOf(save.ability) < 0 || ['half', 'none'].indexOf(save.success) < 0) {
+          if (ABILITIES.indexOf(save.ability) < 0 || ['half', 'none'].indexOf(save.success) < 0 ||
+              save.failure !== 'full') {
             return out('unsupported', 'SAVE_OUTCOME_UNSUPPORTED',
               'Hasar büyüsünün kurtulma yeteneği veya başarılı kurtulma sonucu desteklenmiyor.');
           }
