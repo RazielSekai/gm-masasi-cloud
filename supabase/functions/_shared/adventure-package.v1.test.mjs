@@ -293,3 +293,33 @@ test("GM kaynak metni varsa opsiyonel arşiv alanı olarak doğrulanır", () => 
   };
   assert.equal(validateAdventurePackage(input).ok, true);
 });
+
+
+test("macera düğümleri konum, bölge, grup, bilgi ve eşya referanslarını destekler", () => {
+  const input = validPackage();
+  const node = input.chapters[0].nodes[0];
+  node.location_refs = ["location:kulkapan-hani"];
+  node.region_refs = ["region:north-road"];
+  node.faction_refs = ["faction:ash-caravan"];
+  node.lore_refs = ["lore:ancient-pact"];
+  node.item_refs = ["item:sealed-ledger"];
+  const result = validateAdventurePackage(input);
+  assert.equal(result.ok, true);
+});
+
+test("genişletilmiş macera referanslarında yanlış tür önekleri reddedilir", () => {
+  const input = validPackage();
+  input.chapters[0].nodes[0].location_refs = ["npc:wrong-prefix"];
+  input.chapters[0].nodes[0].faction_refs = ["region:wrong-prefix"];
+  const result = validateAdventurePackage(input);
+  assert.equal(result.ok, false);
+  assert.ok(result.issues.some((x) => x.path.endsWith(".location_refs[0]") && x.code === "invalid_reference"));
+  assert.ok(result.issues.some((x) => x.path.endsWith(".faction_refs[0]") && x.code === "invalid_reference"));
+});
+
+test("yeni referans alanları olmayan eski V1 macera paketleri geriye dönük uyumludur", () => {
+  const input = validPackage();
+  const result = validateAdventurePackage(input);
+  assert.equal(result.ok, true);
+  assert.equal(input.chapters[0].nodes[0].location_refs, undefined);
+});
