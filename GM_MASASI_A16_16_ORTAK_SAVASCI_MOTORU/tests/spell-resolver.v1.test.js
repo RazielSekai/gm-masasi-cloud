@@ -55,7 +55,7 @@ function base(effect, overrides = {}) {
 
 function receipt(effectId, targetId, kind, extra = {}) {
   const baseFields = {
-    receipt_id: effectId + '-' + kind + '-' + targetId,
+    receipt_id: effectId + '-' + kind + '-' + (extra.attack_instance_id || targetId),
     operation_id: operation.operation_id,
     request_digest: operation.request_digest,
     room_code: operation.room_code,
