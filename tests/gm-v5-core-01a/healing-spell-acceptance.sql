@@ -368,6 +368,7 @@ BEGIN
        jsonb_set(coalesce(character,'{}'::jsonb),'{hp}','0'::jsonb,true),
        '{conditions}',jsonb_build_array('Bilinçsiz'),true)
    WHERE id=v_pc AND room_id=v_room;
+  PERFORM set_config('gm_combat.hp_write_authorized','off',true);
   SELECT character INTO v_char FROM public.dnd_players WHERE id=v_pc AND room_id=v_room;
   UPDATE gm_s02.bindings b
      SET approved_sheet=v_char||jsonb_build_object('s02SkillRanks',v_skill_ranks)
