@@ -1604,6 +1604,34 @@ export function resolveDirectAddressedSceneNpcCandidates(
   return matches;
 }
 
+/**
+ * Keep NPCs loaded only to answer a direct address separate from actual scene
+ * membership. V4 materializes every id in this list as in_scene=true.
+ */
+export function buildActiveSceneNpcIds(
+  explicitNpcIds: unknown,
+  directAddressedNpcRecords: unknown,
+): string[] {
+  const ids = new Set<string>(
+    Array.isArray(explicitNpcIds)
+      ? explicitNpcIds.filter((id): id is string => typeof id === "string" && NPC_ID_RE.test(id))
+      : [],
+  );
+  if (!Array.isArray(directAddressedNpcRecords)) return [...ids].slice(0, 8);
+
+  for (const npc of directAddressedNpcRecords) {
+    if (!isRecord(npc) || !isRecord(npc.current_state) || npc.current_state.in_scene !== true) continue;
+    const id = typeof npc.npc_id === "string" ? npc.npc_id
+      : typeof npc.id === "string" ? npc.id
+      : typeof npc.key === "string" ? npc.key
+      : "";
+    if (!NPC_ID_RE.test(id) || ids.has(id)) continue;
+    if (ids.size >= 8) break;
+    ids.add(id);
+  }
+  return [...ids];
+}
+
 function safeNpcDisplayName(value: unknown, fallback: string): string {
   if (typeof value !== "string") return fallback;
   const safe = value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
@@ -2550,10 +2578,13 @@ export function createHandler(deps: Dependencies) {
         ...(isRecord(initial.privateNarrativeContext) ? initial.privateNarrativeContext : {}),
         npc_context: privateNpcRecordsForTurn,
       };
-      const activeSceneNpcIds = new Set<string>(parsed.npc_ids);
-      for (const npc of directAddressedNpcRecords) {
-        if (activeSceneNpcIds.size < 8 && typeof npc.npc_id === "string") activeSceneNpcIds.add(npc.npc_id);
-      }
+      // A direct address may reach an NPC who is not physically present
+      // in this scene (for example, a remote patron). Keep their private
+      // roleplay context for this turn, but only persist scene membership
+      // when canonical NPC state already says in_scene=true.
+      const activeSceneNpcIds = new Set<string>(
+        buildActiveSceneNpcIds(parsed.npc_ids, directAddressedNpcRecords),
+      );
       const activeSceneNpcRecords = privateNpcRecordsForTurn;
       let privateNpcPlan = { cues: [] as string[], usage: { input: 0, output: 0, thought: 0, total: 0 } };
       if (privateNarrativeContextForTurn.npc_context.length > 0) {

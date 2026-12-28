@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHandler, validateDndActionResolutionContract, canonicalizeActionResolutionMarkers, normalizeNullableNoRollFields, buildSceneFailureProgressionDirective, isMetaClarificationQuestion, validateSuccessfulDiscoveryOutcome, buildQuestionLoopDirective, validateNarrativeQuestionLoop, validateNarrativePlayerFacingContract, narrativeMaxOutputCharacters, narrativeNeedsCompaction, resolveDirectAddressedSceneNpcCandidates, buildNarrativeContinuityContext } from "./handler.ts";
+import { createHandler, validateDndActionResolutionContract, canonicalizeActionResolutionMarkers, normalizeNullableNoRollFields, buildSceneFailureProgressionDirective, isMetaClarificationQuestion, validateSuccessfulDiscoveryOutcome, buildQuestionLoopDirective, validateNarrativeQuestionLoop, validateNarrativePlayerFacingContract, narrativeMaxOutputCharacters, narrativeNeedsCompaction, resolveDirectAddressedSceneNpcCandidates, buildActiveSceneNpcIds, buildNarrativeContinuityContext } from "./handler.ts";
 import { normalizePendingRollSubmission, normalizeJournalUpdates, normalizeMemoryPatch, V4_SUBMIT_TOOL } from "./v4-adapter.mjs";
 import { signRuntimeAttestation } from "../_shared/gm-v5-attestation.ts";
 import {
@@ -11,6 +11,20 @@ import {
   narrativeBridgeRequestDigest,
   narrativeBridgeScopeDigest,
 } from "../_shared/gm-v5-narrative-bridge.ts";
+
+test("directly addressed off-scene NPCs get roleplay context without being promoted into scene membership", () => {
+  const ids = buildActiveSceneNpcIds(
+    ["npc:already-active"],
+    [
+      { npc_id: "npc:remote-patron", current_state: { in_scene: false, location: "uzak bir âlem" } },
+      { npc_id: "npc:present-merchant", current_state: { in_scene: true, location: "han" } },
+      { npc_id: "npc:unknown-location", current_state: { location: "kuzey yolu" } },
+    ],
+  );
+  assert.deepEqual(ids, ["npc:already-active", "npc:present-merchant"]);
+  assert.equal(ids.includes("npc:remote-patron"), false);
+  assert.equal(ids.includes("npc:unknown-location"), false);
+});
 
 test("narrative continuity uses bounded recent resolutions, not the cumulative resolved-hook archive", () => {
   const context = buildNarrativeContinuityContext({
