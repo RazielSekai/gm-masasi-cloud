@@ -104,6 +104,72 @@
     return { minimum: min, maximum: max, self: self, area: area };
   }
 
+  function attackInstanceCount(effect, caster, slotLevel) {
+    if (!isObject(effect.attack) || effect.attack.type === 'none') return { ok: true, count: 0 };
+    var count = Number.isInteger(effect.attack.attacks_per_cast) ? effect.attack.attacks_per_cast : 1;
+    if (count < 1 || count > 100) return { ok: false, code: 'ATTACK_COUNT_INVALID' };
+    var scales = (Array.isArray(effect.scaling) ? effect.scaling : []).filter(function (scale) {
+      return isObject(scale) && ['beam_count', 'ray_count', 'attack_count'].indexOf(scale.property) >= 0;
+    });
+    if (!scales.length) return { ok: true, count: count };
+    var dimensions = new Set(scales.map(function (scale) { return scale.by; }));
+    if (dimensions.size !== 1 || ['character_level', 'spell_slot_level'].indexOf(scales[0].by) < 0) {
+      return { ok: false, code: 'ATTACK_SCALING_UNSUPPORTED' };
+    }
+    var dimension = scales[0].by;
+    var level = dimension === 'character_level' ? caster.total_character_level : slotLevel;
+    if (!Number.isInteger(level) || level < 1 || level > 20) {
+      return { needsInput: true, code: dimension === 'character_level' ? 'TOTAL_CHARACTER_LEVEL_REQUIRED' : 'SLOT_LEVEL_REQUIRED',
+        kind: dimension === 'character_level' ? 'total_character_level' : 'slot_level' };
+    }
+    var seen = new Set();
+    var applicable = scales.filter(function (scale) {
+      if (!Number.isInteger(scale.at_level) || scale.at_level < 1 || scale.at_level > 20 ||
+          !Number.isInteger(scale.value) || scale.value < 1 || scale.value > 100 || seen.has(scale.at_level)) return false;
+      seen.add(scale.at_level);
+      return scale.at_level <= level;
+    }).sort(function (a, b) { return b.at_level - a.at_level; })[0];
+    if (seen.size !== scales.length) return { ok: false, code: 'ATTACK_SCALING_INVALID' };
+    if (applicable) count = applicable.value;
+    return { ok: true, count: count };
+  }
+
+  function buildAttackInstances(spell, caster, slotLevel, targetIds, assignments) {
+    if (assignments !== undefined && !isObject(assignments)) return { ok: false, code: 'ATTACK_TARGET_ASSIGNMENTS_INVALID' };
+    var knownEffects = new Set();
+    var instances = [];
+    for (var i = 0; i < spell.effects.length; i++) {
+      var effect = spell.effects[i];
+      if (effect.kind !== 'attack') continue;
+      knownEffects.add(effect.effect_id);
+      var count = attackInstanceCount(effect, caster, slotLevel);
+      if (count.needsInput) return { needsInput: true, code: count.code, kind: count.kind, effect_id: effect.effect_id };
+      if (!count.ok) return { ok: false, code: count.code || 'ATTACK_SCALING_UNSUPPORTED' };
+      var selected = assignments && Object.prototype.hasOwnProperty.call(assignments, effect.effect_id)
+        ? assignments[effect.effect_id] : null;
+      if (selected === null && targetIds.length === 1) {
+        selected = Array.from({ length: count.count }, function () { return targetIds[0]; });
+      }
+      if (!Array.isArray(selected)) return { needsInput: true, code: 'ATTACK_TARGETS_REQUIRED',
+        effect_id: effect.effect_id, count: count.count };
+      if (selected.length !== count.count || selected.some(function (id) {
+        return !validToken(id, 180) || targetIds.indexOf(id) < 0;
+      })) return { ok: false, code: 'ATTACK_TARGET_ASSIGNMENT_MISMATCH', effect_id: effect.effect_id };
+      selected.forEach(function (targetId, index) {
+        instances.push(Object.freeze({
+          attack_instance_id: effect.effect_id + ':attack:' + String(index + 1),
+          effect_id: effect.effect_id,
+          attack_instance_index: index + 1,
+          target_id: targetId
+        }));
+      });
+    }
+    if (assignments && Object.keys(assignments).some(function (key) { return !knownEffects.has(key); })) {
+      return { ok: false, code: 'ATTACK_TARGET_ASSIGNMENT_UNKNOWN_EFFECT' };
+    }
+    return { ok: true, instances: Object.freeze(instances) };
+  }
+
   function castInputRequirements(spell) {
     var required = [];
     spell.effects.forEach(function (effect) {
@@ -194,6 +260,13 @@
       required_inputs: [{ kind: 'authoritative_target_validation', target_ids: targetIds }]
     });
 
+    var attackPlan = buildAttackInstances(spell, caster, slotLevel, targetIds, request.attack_target_ids);
+    if (attackPlan.needsInput) return result('needs_target', attackPlan.code,
+      'Her saldırı örneği için geçerli hedef ataması veya yetkili karakter seviyesi gerekli.', {
+        required_inputs: [{ kind: attackPlan.kind || 'attack_target_ids', effect_id: attackPlan.effect_id,
+          attack_count: attackPlan.count || null }]
+      });
+    if (!attackPlan.ok) return rejected(attackPlan.code, 'Saldırı örneklerinin hedef ataması veya ölçeklemesi geçersiz.');
     var timing = spell.casting_time || {};
     var reaction = timing.kind === 'reaction';
     var actionKey = timing.kind === 'bonus_action' ? 'bonus' : (reaction ? 'reaction' : (timing.kind === 'action' ? 'action' : null));
@@ -223,7 +296,8 @@
       snapshot_revisions: Object.freeze(Object.assign({}, operation.snapshot_revisions))
     });
     var plan = Object.freeze({ cast_id: actionRunId, spell_id: spell.id, operation_binding: operationBinding, slot_level: slotLevel,
-      ritual: ritualCast, target_ids: targetIds, concentration: spell.concentration === true,
+      ritual: ritualCast, target_ids: targetIds, attack_instances: attackPlan.instances,
+      concentration: spell.concentration === true,
       replaces_concentration: spell.concentration === true ? cleanId(spellcasting.concentration) || null : null,
       effects: spell.effects.map(function (effect) { return { effect_id: effect.effect_id, kind: effect.kind, trigger: effect.trigger, target: effect.target }; }),
       resource_reservation: selectedPool ? { kind: selectedPool.kind, pool_id: selectedPool.pool_id, level: selectedPool.slot_level,
