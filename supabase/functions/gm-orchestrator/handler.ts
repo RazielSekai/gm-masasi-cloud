@@ -65,7 +65,7 @@ const PLAYER_NARRATION_INSTRUCTION = `OYUN İÇİ SAHNE ANLATICISI
 Oyuncuya görünen yanıtın bir olay özeti, tur raporu veya karakter tanıtım özeti değil; oyuncunun o anda yaşadığı sahnenin kendisi olsun.
 - Bu istekteki mevcut oyuncu hamlesine doğrudan karşılık ver. Karakter geçmişi, önceki tur anlatısı veya arka plan bilgisi mevcut eylem değildir; bunları yeniden sahneleme ya da tur özeti gibi sıralama.
 - DOĞRUDAN HAMLEYE YANIT: Oyuncu bir NPC'ye veya sahnede konuşan bir ses/yansıma/varlığa soru sorduğunda, mümkün olan ilk cümlede muhatabın doğrudan cevabını veya diyaloğunu ver; muhatap NPC kaydında bulunmasa da konuşan bir irade/varlık olarak değerlendir. Cevap mevcut kanıtlardan bilinmiyorsa bunu açıkça söyle, bilinmeyen nedeni uydurma ve soruyu "sen ne düşünüyorsun?" diye oyuncuya geri çevirme.
-- DOĞRUDAN ÇAĞRI VE KONUŞMA İSTEĞİ: Oyuncu adıyla bir sahne varlığına sesleniyor, "konuş benimle", "bana cevap ver", "anlat", "beni dinle" gibi bir çağrı yapıyor veya doğrudan muhataba soru yöneltiyorsa, bu bir diyalog başlatma eylemidir. Muhatabın kendi ağzından, tırnak içinde gerçek bir sözlü replik ilk cümlede veya hemen ardından yer almalıdır; cevabı gereksiz atmosferle geciktirme. Yalnızca enerji titreşimi, uğultu, yankı, bakış, jest veya soyut atmosfer tasviriyle cevap vermiş gibi yapma. Bir yansıma/ruh/zihinsel iz olduğu için konuşamayacağını varsayma; konuşma yeteneğinin bulunmadığı doğrulanmışsa bunu açıkça belirt. Atmosfer tasviri repliğin önüne geçemez. Oyuncunun açıkça yaptığı eylemi ("atıldım", "girdim", "dokundum", "aldım", "saldırdım") izin istemeden tamamla; yalnızca gerçekten bir karar ayrıntısı belirsizse veya mekanik sonuç gerekiyorsa dur. Aynı eylem için sonradan yeniden onay isteme.
+- DOĞRUDAN ÇAĞRI VE KONUŞMA İSTEĞİ: Oyuncu adıyla bir sahne varlığına sesleniyor veya "konuş benimle", "bana cevap ver", "anlat", "beni dinle" gibi açık bir çağrı yapıyorsa, bunu diyalog başlatma eylemi olarak ele al. Varlığın GM bağlamındaki current_state.in_scene değeri true ise mevcut sahnede cevap ver. Sahnede değilse yalnızca GM bağlamında açıkça kurulmuş bir iletişim kanalı (ör. doğrulanmış telepatik bağ, etkin yansıma veya mesaj) varsa o kanal üzerinden cevap ver; fiziksel olarak sahneye taşıma ve kurulmamış bir iletişim kanalı uydurma. Konuşma mümkünse muhatabın kendi ağzından, tırnak içinde gerçek bir sözlü replik ilk cümlede veya hemen ardından yer almalıdır; cevabı gereksiz atmosferle geciktirme. Yalnızca yankı, titreşim, uğultu, bakış, jest veya soyut atmosfer tasviriyle cevap vermiş gibi yapma. Bir yansıma/ruh/zihinsel iz olduğu için konuşamayacağını varsayma; konuşma yeteneğinin bulunmadığı veya iletişim kanalının kurulmadığı doğrulanmışsa bunu açıkça belirt. Atmosfer tasviri repliğin önüne geçemez. Oyuncunun açıkça yaptığı eylemi ("atıldım", "girdim", "dokundum", "aldım", "saldırdım") izin istemeden tamamla; yalnızca gerçekten bir karar ayrıntısı belirsizse veya mekanik sonuç gerekiyorsa dur. Aynı eylem için sonradan yeniden onay isteme.
 - Birden fazla karakterden söz edildiğinde her birinin hamlesini ve bulunduğu yeri ayrı değerlendir. Farklı yerlerdeki karakterleri birleştirme, birbirlerine yaklaştırma veya karşılaştırma. Karakterlerin karşılaşması yalnızca doğrulanmış konum ve olay akışı bunu gerçekten mümkün kılıyorsa gerçekleşir.
 - Ana metni sahne olarak yaz: karakterin bulunduğu yer, yakın çevrenin doğal tepkisi, anlamlı hareketler ve gerektiğinde doğrudan NPC diyaloğu. "X şunu yaptı, Y bunu gözlemliyor" biçiminde dışarıdan rapor yazma; karakterin o anına içeriden eşlik et.
 - NPC'Yİ GÖZDE CANLANDIR (ZORUNLU): Oyuncu bir NPC ile ilk kez karşılaşıyor, ona sesleniyor veya NPC ilk kez konuşmaya giriyorsa repliğe geçmeden önce/aynı sahne içinde karşısındaki kişiyi tanıt. Oyuncu yalnızca "bir ses" veya adsız bir replik duymasın. Önce doğrulanmış NPC kaydındaki ırk/tür, yaklaşık yaş, cinsiyet (kayıtlıysa), beden yapısı/boyu, yüz-saç/ten gibi ayırt edici görünüş, kıyafet/teçhizat ve rol bilgilerini kullan. Önemli bir NPC için en az 2–3 somut, görülebilir ayrıntı ver; ırkını açıkça belirt (ör. elf, insan, cüce, tiefling) ancak yalnızca kayıtta veya sahne kanıtında sabitse. Kayıtta görünüş yoksa ve sahne yeni/önemli bir NPC oluşturuyorsa mekâna ve role uygun, tutarlı bir ırk ve dış görünüş seç: yaklaşık yapı/uzunluk, iki ayırt edici görsel ayrıntı, kıyafet ve ses. Bu yeni ayrıntılar o NPC'nin kalıcı, oyuncuya açık kimliği olur; sonraki karşılaşmalarda değiştirme. Sıradan, önemsiz kalabalık üyelerine uzun profil üretme.
@@ -1511,7 +1511,7 @@ export function resolveDirectAddressedSceneNpcCandidates(
   const loadedNpcRecords = Array.isArray(existingNpcRecords)
     ? existingNpcRecords.filter((row: unknown) => isRecord(row) && typeof row.name === "string")
     : [];
-  const names = new Map<string, { name: string; record?: AnyRecord; evidenceCount: number }>();
+  const names = new Map<string, { name: string; record?: AnyRecord; evidenceCount: number; inSceneEvidence?: boolean }>();
   for (const npc of loadedNpcRecords as AnyRecord[]) {
     const id = String(npc.npc_id || npc.id || npc.key || "");
     if (!NPC_ID_RE.test(id)) continue;
@@ -1524,11 +1524,16 @@ export function resolveDirectAddressedSceneNpcCandidates(
   // Only repeated, visibly named words are derived from free scene/clue text.
   // This avoids promoting ordinary sentence-initial words such as "Sis" or "Kapı".
   const capitalizedWords = new Map<string, string>();
+  const sceneEvidenceNames = new Set<string>();
   for (const textValue of evidenceTexts) {
     for (const match of textValue.matchAll(/(?:^|[^\p{L}])([\p{Lu}][\p{L}\p{M}-]{2,})(?=$|[^\p{L}])/gu)) {
       const displayName = match[1];
       const key = normalizeNpcNameMatch(displayName);
-      if (key && !capitalizedWords.has(key)) capitalizedWords.set(key, displayName);
+      if (!key) continue;
+      if (!capitalizedWords.has(key)) capitalizedWords.set(key, displayName);
+      // A clue/archive mention can identify an entity, but cannot establish
+      // that it is physically present in the current scene.
+      if (textValue === scene) sceneEvidenceNames.add(key);
     }
   }
   const evidenceTokenKeys = [...evidence.matchAll(/[\p{L}]+/gu)]
@@ -1538,23 +1543,44 @@ export function resolveDirectAddressedSceneNpcCandidates(
       names.set(key, {
         name: displayName,
         evidenceCount: evidenceTokenKeys.filter((token) => token === key).length,
+        inSceneEvidence: sceneEvidenceNames.has(key),
       });
     }
+  }
+  for (const key of sceneEvidenceNames) {
+    const existing = names.get(key);
+    if (existing) existing.inSceneEvidence = true;
   }
 
   const messageTokens = [...userMessage.matchAll(/[\p{L}][\p{L}\p{M}-]*/gu)]
     .map((match) => match[0]);
   const messageTokenKeys = messageTokens.map(normalizeNpcNameMatch);
-  const directSpeechIntent = /[?？]|\b(?:konuş|konus|anlat|söyle|soyle|cevap|yanıt|yanit|dinle|açıkla|acikla|benimle|bana|sana|seninle)\b/iu.test(userMessage);
+  const directSpeechIntentTokens = new Set([
+    "konus", "anlat", "soyle", "cevap", "yanit", "dinle", "acikla",
+    "seslen", "cagir", "hitap",
+  ]);
+  const hasVocativePunctuation = /^\s*(?:hey\s+)?[\p{L}][\p{L}\p{M}'’-]*\s*[,!:]/iu.test(userMessage);
   const matches: AnyRecord[] = [];
   const seen = new Set<string>();
 
   for (const [key, candidate] of names) {
     if (!messageTokenKeys.includes(key) || playerNameParts.has(key)) continue;
-    const isAddressedAtStart = messageTokenKeys[0] === key ||
+    const nameIndexes = messageTokenKeys
+      .map((token, index) => token === key ? index : -1)
+      .filter((index) => index >= 0);
+    const actionNearName = messageTokenKeys.some((token, index) =>
+      directSpeechIntentTokens.has(token) && nameIndexes.some((nameIndex) => Math.abs(index - nameIndex) <= 2));
+    const nameAtStart = messageTokenKeys[0] === key ||
       (messageTokenKeys[0] === "hey" && messageTokenKeys[1] === key);
+    const explicitCallAtStart = nameAtStart && (
+      hasVocativePunctuation ||
+      messageTokenKeys.length === 1 ||
+      (messageTokenKeys[0] === "hey" && messageTokenKeys.length === 2) ||
+      messageTokenKeys.slice(messageTokenKeys[0] === "hey" ? 2 : 1, messageTokenKeys[0] === "hey" ? 4 : 3)
+        .some((token) => directSpeechIntentTokens.has(token))
+    );
     if (!candidate.record && candidate.evidenceCount < 2) continue;
-    if (!directSpeechIntent && !isAddressedAtStart) continue;
+    if (!actionNearName && !explicitCallAtStart) continue;
 
     const record = candidate.record;
     const npcId = record
@@ -1564,7 +1590,10 @@ export function resolveDirectAddressedSceneNpcCandidates(
     seen.add(npcId);
 
     if (record) {
-      matches.push(record);
+      matches.push({
+        ...record,
+        scene_presence_evidence: candidate.inSceneEvidence === true,
+      });
       continue;
     }
 
@@ -1591,9 +1620,10 @@ export function resolveDirectAddressedSceneNpcCandidates(
       },
       current_state: {
         status: "Oyuncu tarafından doğrudan konuşmaya çağrıldı.",
-        in_scene: true,
+        in_scene: candidate.inSceneEvidence === true,
         facts: relatedFacts,
       },
+      scene_presence_evidence: candidate.inSceneEvidence === true,
       known_fact_refs: [],
       unaware_fact_refs: [],
       relationships: [],
@@ -1602,6 +1632,91 @@ export function resolveDirectAddressedSceneNpcCandidates(
     if (matches.length >= 4) break;
   }
   return matches;
+}
+
+/**
+ * Keep NPCs loaded only to answer a direct address separate from actual scene
+ * membership. V4 materializes every id in this list as in_scene=true.
+ */
+export function isNpcConfirmedInScene(
+  npc: unknown,
+  serverActiveSceneNpcIds: unknown,
+): boolean {
+  if (!isRecord(npc)) return false;
+  const id = String(npc.npc_id || npc.id || npc.key || "");
+  if (!NPC_ID_RE.test(id)) return false;
+  if (Array.isArray(serverActiveSceneNpcIds) && serverActiveSceneNpcIds.includes(id)) return true;
+  return isRecord(npc.current_state) &&
+    npc.current_state.in_scene === true &&
+    npc.scene_presence_evidence === true;
+}
+
+export function buildActiveSceneNpcIds(
+  serverActiveSceneNpcIds: unknown,
+  directAddressedNpcRecords: unknown,
+): string[] {
+  // The session projection is server-owned. Player-supplied context IDs are
+  // never allowed to become scene membership merely because they were read.
+  const ids = new Set<string>(
+    Array.isArray(serverActiveSceneNpcIds)
+      ? serverActiveSceneNpcIds.filter((id): id is string => typeof id === "string" && NPC_ID_RE.test(id))
+      : [],
+  );
+  if (!Array.isArray(directAddressedNpcRecords)) return [...ids].slice(0, 8);
+
+  for (const npc of directAddressedNpcRecords) {
+    if (!isNpcConfirmedInScene(npc, serverActiveSceneNpcIds)) continue;
+    const id = typeof npc.npc_id === "string" ? npc.npc_id
+      : typeof npc.id === "string" ? npc.id
+      : typeof npc.key === "string" ? npc.key
+      : "";
+    if (!NPC_ID_RE.test(id) || ids.has(id)) continue;
+    if (ids.size >= 8) break;
+    ids.add(id);
+  }
+  return [...ids];
+}
+
+/**
+ * New NPCs become scene members only when this same accepted GM update
+ * explicitly marks them in_scene and the player-facing narrative names them.
+ * Existing IDs remain sourced exclusively from the server session projection.
+ */
+export function mergeCurrentTurnNpcSceneUpserts(
+  serverActiveSceneNpcIds: unknown,
+  submission: unknown,
+): string[] {
+  const ids = new Set<string>(
+    Array.isArray(serverActiveSceneNpcIds)
+      ? serverActiveSceneNpcIds.filter((id): id is string => typeof id === "string" && NPC_ID_RE.test(id)).slice(0, 8)
+      : [],
+  );
+  if (!isRecord(submission)) return [...ids];
+
+  const memoryPatch = isRecord(submission.memory_patch) ? submission.memory_patch : {};
+  const upsert = isRecord(memoryPatch.upsert) ? memoryPatch.upsert : {};
+  const npcRows = Array.isArray(upsert.npcs) ? upsert.npcs : [];
+  const bridge = isRecord(submission.scene_bridge) ? submission.scene_bridge : {};
+  const turnText = [
+    typeof submission.narrative === "string" ? submission.narrative : "",
+    typeof bridge.resolved_beat === "string" ? bridge.resolved_beat : "",
+  ].join(" ");
+  const turnTokens = new Set(
+    [...turnText.matchAll(/[\p{L}][\p{L}\p{M}-]*/gu)].map((match) => normalizeNpcNameMatch(match[0])),
+  );
+
+  for (const npc of npcRows) {
+    if (!isRecord(npc) || npc.in_scene !== true) continue;
+    const id = String(npc.id || npc.key || npc.npc_id || "");
+    if (!NPC_ID_RE.test(id) || ids.has(id) || ids.size >= 8) continue;
+    const nameTokens = typeof npc.name === "string"
+      ? npc.name.split(/[\s-]+/u).map(normalizeNpcNameMatch).filter((token) => token.length >= 3)
+      : [];
+    if (!nameTokens.length || !nameTokens.every((token) => turnTokens.has(token))) continue;
+    ids.add(id);
+  }
+
+  return [...ids];
 }
 
 function safeNpcDisplayName(value: unknown, fallback: string): string {
@@ -2540,20 +2655,48 @@ export function createHandler(deps: Dependencies) {
         playerRoster,
         existingPrivateNpcRecords,
       );
-      const directAddressedNpcNames = directAddressedNpcRecords.map((npc) => safeNpcDisplayName(npc.name, npc.npc_id));
+      const narrativeSessionSnapshot = isRecord(initial.privateNarrativeContext) &&
+        isRecord(initial.privateNarrativeContext.session)
+        ? initial.privateNarrativeContext.session
+        : {};
+      const serverActiveSceneNpcIds = Array.isArray(narrativeSessionSnapshot.stored_active_scene_npc_ids)
+        ? narrativeSessionSnapshot.stored_active_scene_npc_ids
+        : [];
+      const serverActiveSceneNpcIdSet = new Set(
+        serverActiveSceneNpcIds.filter((id: unknown) => typeof id === "string" && NPC_ID_RE.test(id)),
+      );
+      const directAddressedNpcContext = directAddressedNpcRecords.map((npc) => {
+        const currentState = isRecord(npc.current_state) ? npc.current_state : {};
+        return {
+          name: safeNpcDisplayName(npc.name, npc.npc_id),
+          in_scene: isNpcConfirmedInScene(npc, serverActiveSceneNpcIds),
+          location: typeof currentState.location === "string" ? currentState.location.slice(0, 160) : null,
+        };
+      });
+      const directAddressedNpcIdSet = new Set(
+        directAddressedNpcRecords.map((npc) => npc.npc_id || npc.id || npc.key).filter((id): id is string =>
+          typeof id === "string" && NPC_ID_RE.test(id)),
+      );
       const privateNpcRecordsForTurn = [
         ...directAddressedNpcRecords,
-        ...existingPrivateNpcRecords.filter((npc: AnyRecord) =>
-          !directAddressedNpcRecords.some((directNpc) => directNpc.npc_id === (npc.npc_id || npc.id || npc.key))),
+        ...existingPrivateNpcRecords.filter((npc: AnyRecord) => {
+          const npcId = npc.npc_id || npc.id || npc.key;
+          return typeof npcId === "string" &&
+            serverActiveSceneNpcIdSet.has(npcId) &&
+            !directAddressedNpcIdSet.has(npcId);
+        }),
       ].slice(0, 8);
       const privateNarrativeContextForTurn: AnyRecord = {
         ...(isRecord(initial.privateNarrativeContext) ? initial.privateNarrativeContext : {}),
         npc_context: privateNpcRecordsForTurn,
       };
-      const activeSceneNpcIds = new Set<string>(parsed.npc_ids);
-      for (const npc of directAddressedNpcRecords) {
-        if (activeSceneNpcIds.size < 8 && typeof npc.npc_id === "string") activeSceneNpcIds.add(npc.npc_id);
-      }
+      // A direct address may reach an NPC who is not physically present
+      // in this scene (for example, a remote patron). Keep their private
+      // roleplay context for this turn, but only persist scene membership
+      // when canonical NPC state already says in_scene=true.
+      const activeSceneNpcIds = new Set<string>(
+        buildActiveSceneNpcIds(serverActiveSceneNpcIds, directAddressedNpcRecords),
+      );
       const activeSceneNpcRecords = privateNpcRecordsForTurn;
       let privateNpcPlan = { cues: [] as string[], usage: { input: 0, output: 0, thought: 0, total: 0 } };
       if (privateNarrativeContextForTurn.npc_context.length > 0) {
@@ -2592,10 +2735,10 @@ export function createHandler(deps: Dependencies) {
         JSON.stringify(initial.bundle),
         "DOĞRULANMIŞ OYUNCU LİSTESİ (ZAR VE ENVANTER İŞLEMLERİNDE YALNIZCA BU UUID'LERİ AYNEN KULLAN):",
         JSON.stringify(playerRoster),
-        ...(directAddressedNpcNames.length ? [
-          "DOĞRUDAN MUHATAP ALINAN SAHNE VARLIĞI (ismi aktif sahne/ipucu kaydından doğrulandı):",
-          JSON.stringify(directAddressedNpcNames),
-          "Oyuncu bu varlığı doğrudan muhatap alıyor. Bu turda varlığın kendi ağzından tırnak içinde duyulabilir gerçek bir repliği ilk cümlede veya hemen ardından ver; cevabı atmosferle geciktirme ve yalnızca yankı, titreşim, uğultu, bakış veya soyut tepkiyle cevap vermiş gibi yapma. Varlığın kayıtlı kişiliğini ve özel gündemini uygula; özel gündemi kendiliğinden ifşa etme.",
+        ...(directAddressedNpcContext.length ? [
+          "DOĞRUDAN MUHATAP ALINAN NPC/VARLIK (kimliği GM hafızası ve bağlam kayıtlarıyla doğrulandı; sahnede bulunma bilgisi ayrıca verilir):",
+          JSON.stringify(directAddressedNpcContext),
+          "Oyuncu bu varlığa doğrudan hitap ediyor. in_scene=true ise mevcut sahnede cevap ver. in_scene=false veya bilinmiyorsa varlığı fiziksel olarak sahneye taşıma; yalnızca GM bağlamında açıkça kurulmuş bir iletişim kanalı varsa onun üzerinden cevap ver, aksi hâlde erişilemediğini/yanıt alınamadığını doğal biçimde anlat. Konuşma mümkünse gerçek bir sözlü replik ver; yalnızca yankı, titreşim veya belirsiz atmosferle yanıtı geçiştirme. Kayıtlı kişiliği uygula, özel gündemi kendiliğinden ifşa etme.",
         ] : []),
         ...(buildNpcRoleplayContextForNarrator(privateNarrativeContextForTurn).length ? [
           "GM-ÖZEL NPC ROL YAPMA BAĞLAMI (yalnızca GM'nin iç simülasyonu içindir; oyuncuya ham hâliyle gösterme):",
@@ -3211,6 +3354,12 @@ export function createHandler(deps: Dependencies) {
                 elapsed_ms: now() - started,
               };
             } else {
+              // Merge only same-turn GM-authored NPC upserts that are explicitly marked
+              // in_scene and whose full name appears in the current narrative/scene beat.
+              // Merely reading an NPC or receiving a client-requested ID never promotes it.
+              for (const npcId of mergeCurrentTurnNpcSceneUpserts([...activeSceneNpcIds], call.arguments)) {
+                activeSceneNpcIds.add(npcId);
+              }
               v4WriteAttempted = true;
               executionStage = "v4_persistence";
               try {
@@ -3368,9 +3517,9 @@ export function createHandler(deps: Dependencies) {
                   name: call.name,
                   args: call.arguments,
                 }, parsed, authHeader, supabaseUrl, apiKey);
-                if (result.response.ok === true) {
-                  for (const npcId of selected) activeSceneNpcIds.add(npcId);
-                }
+                // A read-only NPC context lookup is not evidence of physical scene presence.
+                // Only the persisted server roster or a newly accepted, explicitly in-scene
+                // NPC upsert may change activeSceneNpcIds.
               }
             } else {
               result = await executeTool({

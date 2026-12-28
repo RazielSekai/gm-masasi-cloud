@@ -205,13 +205,11 @@ export function deriveSceneNpcIds(
   // memory, and only when the signed/authenticated player message addresses it.
   // The caller never gets to supply an extra arbitrary NPC id through this path.
   const queryTokens = normalizeSearchText(query).split(/\s+/u).filter(Boolean);
-  const firstAddressToken = queryTokens[0] === "hey" ? queryTokens[1] : queryTokens[0];
   const directSpeechIntentTokens = new Set([
-    "konuş", "konus", "anlat", "söyle", "soyle", "cevap", "yanıt", "yanit",
-    "dinle", "açıkla", "acikla", "benimle", "bana", "sana", "seninle",
+    "konus", "anlat", "soyle", "cevap", "yanit", "dinle", "acikla",
+    "seslen", "cagir", "hitap",
   ]);
-  const directSpeechIntent = query.includes("?") || query.includes("？") ||
-    queryTokens.some((token) => directSpeechIntentTokens.has(token));
+  const hasVocativePunctuation = /^\s*(?:hey\s+)?[\p{L}][\p{L}\p{M}'’-]*\s*[,!:]/iu.test(query);
 
   for (const npc of memory.npcs) {
     if (!isPlainObject(npc)) continue;
@@ -222,9 +220,22 @@ export function deriveSceneNpcIds(
     if (!id || ids.includes(id)) continue;
     const name = typeof npc.name === "string" ? normalizeSearchText(npc.name) : "";
     const nameTokens = name.split(/\s+/u).filter((token) => token.length >= 3);
-    if (!nameTokens.length || !nameTokens.some((token) => queryTokens.includes(token))) continue;
-    const addressedByName = directSpeechIntent || nameTokens.includes(firstAddressToken);
-    if (!addressedByName) continue;
+    const nameIndexes = queryTokens
+      .map((token, index) => nameTokens.includes(token) ? index : -1)
+      .filter((index) => index >= 0);
+    if (!nameIndexes.length) continue;
+    const actionNearName = queryTokens.some((token, index) =>
+      directSpeechIntentTokens.has(token) && nameIndexes.some((nameIndex) => Math.abs(index - nameIndex) <= 2));
+    const nameAtStart = nameTokens.includes(queryTokens[0]) ||
+      (queryTokens[0] === "hey" && nameTokens.includes(queryTokens[1]));
+    const explicitCallAtStart = nameAtStart && (
+      hasVocativePunctuation ||
+      queryTokens.length === 1 ||
+      (queryTokens[0] === "hey" && queryTokens.length === 2) ||
+      queryTokens.slice(queryTokens[0] === "hey" ? 2 : 1, queryTokens[0] === "hey" ? 4 : 3)
+        .some((token) => directSpeechIntentTokens.has(token))
+    );
+    if (!actionNearName && !explicitCallAtStart) continue;
     ids.push(id);
     if (ids.length >= 8) break;
   }

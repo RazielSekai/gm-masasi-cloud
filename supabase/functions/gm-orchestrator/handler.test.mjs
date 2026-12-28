@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHandler, validateDndActionResolutionContract, canonicalizeActionResolutionMarkers, normalizeNullableNoRollFields, buildSceneFailureProgressionDirective, isMetaClarificationQuestion, validateSuccessfulDiscoveryOutcome, buildQuestionLoopDirective, validateNarrativeQuestionLoop, validateNarrativePlayerFacingContract, narrativeMaxOutputCharacters, narrativeNeedsCompaction, resolveDirectAddressedSceneNpcCandidates, buildNarrativeContinuityContext } from "./handler.ts";
+import { createHandler, validateDndActionResolutionContract, canonicalizeActionResolutionMarkers, normalizeNullableNoRollFields, buildSceneFailureProgressionDirective, isMetaClarificationQuestion, validateSuccessfulDiscoveryOutcome, buildQuestionLoopDirective, validateNarrativeQuestionLoop, validateNarrativePlayerFacingContract, narrativeMaxOutputCharacters, narrativeNeedsCompaction, resolveDirectAddressedSceneNpcCandidates, buildActiveSceneNpcIds, isNpcConfirmedInScene, mergeCurrentTurnNpcSceneUpserts, buildNarrativeContinuityContext } from "./handler.ts";
 import { normalizePendingRollSubmission, normalizeJournalUpdates, normalizeMemoryPatch, V4_SUBMIT_TOOL } from "./v4-adapter.mjs";
 import { signRuntimeAttestation } from "../_shared/gm-v5-attestation.ts";
 import {
@@ -11,6 +11,69 @@ import {
   narrativeBridgeRequestDigest,
   narrativeBridgeScopeDigest,
 } from "../_shared/gm-v5-narrative-bridge.ts";
+
+test("scene roster comes from the server projection, not requested NPC ids or stale presence flags", () => {
+  const ids = buildActiveSceneNpcIds(
+    ["npc:already-active"],
+    [
+      { npc_id: "npc:requested-but-off-scene", current_state: { in_scene: true }, scene_presence_evidence: false },
+      { npc_id: "npc:remote-patron", current_state: { in_scene: false, location: "uzak bir âlem" }, scene_presence_evidence: false },
+      { npc_id: "npc:present-merchant", current_state: { in_scene: true, location: "han" }, scene_presence_evidence: true },
+      { npc_id: "npc:unknown-location", current_state: { location: "kuzey yolu" }, scene_presence_evidence: true },
+    ],
+  );
+  assert.deepEqual(ids, ["npc:already-active", "npc:present-merchant"]);
+  assert.equal(ids.includes("npc:requested-but-off-scene"), false);
+  assert.equal(ids.includes("npc:remote-patron"), false);
+  assert.equal(ids.includes("npc:unknown-location"), false);
+});
+
+test("server scene roster overrides stale NPC in_scene flags for narrator prompts", () => {
+  assert.equal(
+    isNpcConfirmedInScene(
+      { npc_id: "npc:old-flag", current_state: { in_scene: false }, scene_presence_evidence: false },
+      ["npc:old-flag"],
+    ),
+    true,
+  );
+  assert.equal(
+    isNpcConfirmedInScene(
+      { npc_id: "npc:stale-flag", current_state: { in_scene: true }, scene_presence_evidence: false },
+      ["npc:arven"],
+    ),
+    false,
+  );
+  assert.equal(
+    isNpcConfirmedInScene(
+      { npc_id: "npc:current-scene", current_state: { in_scene: true }, scene_presence_evidence: true },
+      [],
+    ),
+    true,
+  );
+});
+
+test("only newly upserted in-scene NPCs named in this turn's narration join the active roster", () => {
+  const ids = mergeCurrentTurnNpcSceneUpserts(
+    ["npc:arven"],
+    {
+      narrative: "Deneme Muhafızı belgeleri inceler ve geçiş için bekler.",
+      scene_bridge: { resolved_beat: "Muhafızın denetimi sürüyor." },
+      memory_patch: {
+        set: {},
+        upsert: {
+          npcs: [
+            { id: "npc:deneme-muhafiz", name: "Deneme Muhafızı", in_scene: true },
+            { id: "npc:uzak-patron", name: "Uzak Patron", in_scene: true },
+            { id: "npc:stale-flag", name: "Eski Muhafız", in_scene: true },
+            { id: "npc:offscene-ally", name: "Uzak Müttefik", in_scene: false },
+          ],
+        },
+        remove: {},
+      },
+    },
+  );
+  assert.deepEqual(ids, ["npc:arven", "npc:deneme-muhafiz"]);
+});
 
 test("narrative continuity uses bounded recent resolutions, not the cumulative resolved-hook archive", () => {
   const context = buildNarrativeContinuityContext({
@@ -581,6 +644,7 @@ test("GM-private NPC knowledge reaches internal roleplay calls but never player-
       narrative_context: {
         session: {
           tension: 10,
+          stored_active_scene_npc_ids: ["npc:deneme-kervancisi"],
           npc_reactions: ["Deneme Kervancısı önce bakır jeton hakkında kaçamak cevap verdi."],
           active_hooks: ["Kervancının bakır jetonla ilgili sakladığı bilgi hâlâ açık."],
           last_resolved_hooks: ["LAST_TURN_RESOLVED_KERVAN_BORCU"],
@@ -775,6 +839,7 @@ test("GM narrator receives private NPC personality, agenda, and knowledge bounda
       ...base.bundle,
       active_state: { scene: "Külkapanı Hanı" },
       narrative_context: {
+        session: { stored_active_scene_npc_ids: ["npc:deneme-tuccari"] },
         npc_context: [{
           npc_id: "npc:deneme-tuccari",
           name: "Deneme Tüccarı",
@@ -865,6 +930,7 @@ test("invalid private NPC plan fails closed without exposing agenda to player na
       ...base.bundle,
       active_state: { scene: "Deneme Geçidi" },
       narrative_context: {
+        session: { stored_active_scene_npc_ids: ["npc:deneme-kervancisi"] },
         npc_context: [{
           npc_id: "npc:deneme-kervancisi",
           name: "Deneme Kervancısı",
@@ -1197,7 +1263,7 @@ test("Gemini-created consequential NPC receives its private profile in the same 
   };
 
   const autoSubmissionFixture = withSceneBridge({
-    narrative: "Muhafız belgeleri inceler ve geçiş için bekler.",
+    narrative: "Deneme Muhafızı belgeleri inceler ve geçiş için bekler.",
     action_resolution: noRollResolution("Muhafızın gözlemlenebilir davranışını değerlendirir."),
     memory_patch: {
       set: {
@@ -1228,6 +1294,7 @@ test("Gemini-created consequential NPC receives its private profile in the same 
     dnd_get_narrative_context_read_v1: {
       session: {
         active_hooks: [],
+        stored_active_scene_npc_ids: ["npc:arven"],
       },
     },
     dnd_get_gm_narrative_batch_v4: {
@@ -1251,7 +1318,18 @@ test("Gemini-created consequential NPC receives its private profile in the same 
     },
   };
 
+  const initialGatewayFixture = fixtureGateway();
   const { handler, calls } = setup({
+    gateway: {
+      ...initialGatewayFixture,
+      bundle: {
+        ...initialGatewayFixture.bundle,
+        narrative_context: {
+          session: { stored_active_scene_npc_ids: ["npc:arven"] },
+          npc_context: [],
+        },
+      },
+    },
     env: {
       // Neither legacy nor V5 write flags may silently disable the required V5 GM-turn receipt.
       GM_V4_WRITE_ENABLED: "false",
@@ -1267,7 +1345,7 @@ test("Gemini-created consequential NPC receives its private profile in the same 
           type: "function_call",
           id: "call-scene-npc-context",
           name: "get_npc_context",
-          arguments: { npc_ids: ["npc:deneme-muhafiz"] },
+          arguments: { npc_ids: ["npc:deneme-muhafiz", "npc:remote-patron"] },
           status: "waiting",
         }],
         usage: { total_input_tokens: 20, total_output_tokens: 5, total_tokens: 25 },
@@ -1355,7 +1433,7 @@ test("Gemini-created consequential NPC receives its private profile in the same 
   assert.deepEqual(JSON.parse(npcGatewayCalls[0].init.body).npc_ids, ["npc:arven"]);
   assert.deepEqual(
     JSON.parse(npcGatewayCalls[1].init.body).tool_calls[0].arguments.npc_ids,
-    ["npc:deneme-muhafiz"]
+    ["npc:deneme-muhafiz", "npc:remote-patron"]
   );
   assert.ok(Array.isArray(narratorFirst.tools));
 
@@ -1433,7 +1511,8 @@ test("Gemini-created consequential NPC receives its private profile in the same 
     "npc:deneme-muhafiz",
   ]);
 
-  assert.doesNotMatch(body.text, /primary_drive|Deneme Muhafızı/);
+  assert.match(body.text, /Deneme Muhafızı/);
+  assert.doesNotMatch(body.text, /primary_drive|Yetkisini ve nüfuzunu korumak/);
 });
 
 const runtimeServiceRoleKey = "sb_secret_test-orchestrator-bridge-key";
@@ -3266,6 +3345,38 @@ test("directly addressed named scene entities receive NPC context even when camp
       narrative_context: { session: { q_streak: 0 }, npc_context: [] },
     },
   };
+  assert.deepEqual(
+    resolveDirectAddressedSceneNpcCandidates(
+      "Dahaka ne yapıyor?",
+      gateway.bundle,
+      { players: [{ id: userId, display_name: "Raziel" }] },
+      [{ npc_id: "npc:dahaka", name: "Dahaka", current_state: { in_scene: true } }],
+    ),
+    [],
+    "asking about Dahaka must not be treated as speaking to him",
+  );
+  for (const message of ["Dahaka gelirse kapıyı açarım", "Dahaka yardım edebilir"]) {
+    assert.deepEqual(
+      resolveDirectAddressedSceneNpcCandidates(
+        message,
+        gateway.bundle,
+        { players: [{ id: userId, display_name: "Raziel" }] },
+        [{ npc_id: "npc:dahaka", name: "Dahaka", current_state: { in_scene: true } }],
+      ),
+      [],
+      "incidental action words must not trigger a direct NPC reply: " + message,
+    );
+  }
+  assert.equal(
+    resolveDirectAddressedSceneNpcCandidates(
+      "Dahaka, yardım et",
+      gateway.bundle,
+      { players: [{ id: userId, display_name: "Raziel" }] },
+      [],
+    ).length,
+    1,
+    "explicit vocative punctuation still starts dialogue",
+  );
   const direct = resolveDirectAddressedSceneNpcCandidates(
     "Dahaka konuş benimle",
     gateway.bundle,
@@ -3321,11 +3432,36 @@ test("directly addressed named scene entities receive NPC context even when camp
   const narratorRequest = JSON.parse(interactions[1].init.body);
   assert.match(narratorRequest.system_instruction, /DOĞRUDAN ÇAĞRI VE KONUŞMA İSTEĞİ/);
   assert.match(narratorRequest.system_instruction, /tırnak içinde gerçek bir sözlü replik ilk cümlede veya hemen ardından/);
+  assert.match(narratorRequest.system_instruction, /fiziksel olarak sahneye taşıma/);
+  assert.match(narratorRequest.system_instruction, /iletişim kanalı/);
   const narratorInput = JSON.stringify(narratorRequest.input);
-  assert.match(narratorInput, /DOĞRUDAN MUHATAP ALINAN SAHNE VARLIĞI/);
+  assert.match(narratorInput, /DOĞRUDAN MUHATAP ALINAN NPC\/VARLIK/);
+  assert.match(narratorInput, /in_scene/);
+  assert.match(narratorInput, /fiziksel olarak sahneye taşıma/);
   assert.match(narratorInput, /Dahaka/);
   assert.match(narratorInput, /GM-ÖZEL NPC ROL YAPMA BAĞLAMI/);
-  assert.match(narratorInput, /yalnızca yankı, titreşim, uğultu/);
+  assert.match(narratorInput, /yalnızca yankı, titreşim veya belirsiz atmosferle yanıtı geçiştirme/);
+});
+
+test("NPCs derived only from clue mentions remain off-scene until scene evidence establishes presence", () => {
+  const bundle = {
+    active_state: { scene: "Külkapanı'nda yağmur dinmiş, yolcular hanın avlusunda toplanmıştı." },
+    collections: {
+      clues: [
+        { id: "clue-dahaka-1", title: "Dahaka'nın eski arşivi", info: "Dahaka'nın zihninde saklanan ilk kayıt." },
+        { id: "clue-dahaka-2", title: "Dahaka'nın mührü", info: "Dahaka'ya ait olduğu doğrulanan eski mühür." },
+      ],
+    },
+  };
+  const [candidate] = resolveDirectAddressedSceneNpcCandidates(
+    "Dahaka konuş benimle",
+    bundle,
+    [],
+    [],
+  );
+  assert.ok(candidate);
+  assert.equal(candidate.npc_id, "npc:dahaka");
+  assert.equal(candidate.current_state.in_scene, false);
 });
 
 test("direct scene NPC resolver ignores ordinary narration and verified player characters", () => {
