@@ -94,6 +94,7 @@ BEGIN
      OR v_result#>>'{campaigns,0,campaign_version}' IS DISTINCT FROM '1.0.0'
      OR v_result#>>'{campaigns,0,title}' IS DISTINCT FROM 'Assignment Test Campaign'
      OR v_result#>>'{campaigns,0,start_adventure_id}' IS DISTINCT FROM 'assignment-adventure'
+     OR coalesce(v_result#>>'{campaigns,0,registered_at}','') !~ '^20[0-9]{2}-[0-9]{2}-[0-9]{2}T'
      OR (v_result->'campaigns'->0) ? 'manifest' THEN
     RAISE EXCEPTION 'CAMPAIGN_DIRECTORY_LOOKUP_FAILED: %',v_result;
   END IF;
