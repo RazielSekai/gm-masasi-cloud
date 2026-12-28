@@ -192,6 +192,25 @@ BEGIN
   END;
   IF NOT v_caught THEN RAISE EXCEPTION 'S02_SCENE_COMBATANT_KIND_MISMATCH_ACCEPTED'; END IF;
 
+  -- A scene bound to a previous encounter cannot be silently reused by a
+  -- different active encounter, even when actor IDs happen to overlap.
+  v_scene:=v_read->'scene';
+  v_scene:=jsonb_set(
+    v_scene,'{meta,combatEncounterId}',
+    to_jsonb('30000000-0000-4000-8000-000000000099'::text),true
+  );
+  v_caught:=false;
+  BEGIN
+    PERFORM public.s02_scene_save_v1(
+      'GME2E16','fixture-invite-16','fixture-gm-16',
+      '75000000-0000-4000-8000-000000000005',1,v_scene
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_caught:=SQLERRM='S02_SCENE_ACTOR_BINDING_ENCOUNTER_MISMATCH';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught THEN RAISE EXCEPTION 'S02_SCENE_STALE_ENCOUNTER_BINDING_ACCEPTED'; END IF;
+
   -- The roster is deliberately GM-only; a wrong GM key never receives IDs.
   v_caught:=false;
   BEGIN
