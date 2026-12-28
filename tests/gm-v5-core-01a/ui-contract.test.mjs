@@ -6,6 +6,7 @@ const html = await readFile(new URL("../../s02/GM_Masasi_A16_35_1_S02.html", imp
 const overlay = await readFile(new URL("../../s02/v5-encounter.js", import.meta.url), "utf8");
 const deathPanel = (await readFile(new URL("../../death2014/html-integration.js", import.meta.url), "utf8")).trimEnd();
 const hostedHtml = await readFile(new URL("../../docs/s02/GM_Masasi_A16_35_1_V5_Test.html", import.meta.url), "utf8");
+const sceneEngine = await readFile(new URL("../../gm_scene/gm_scene_engine.js", import.meta.url), "utf8");
 
 test("Death Saves 2014 panel is embedded once in both V5 and canonical S-02 interfaces", () => {
   assert.equal(html.split(deathPanel).length - 1, 1);
@@ -313,9 +314,10 @@ test("V5 Sahne persistence uses S-02 membership, GM key and optimistic revisions
 test("V5 Sahne varlıkları aktif karşılaşma savaşçılarına GM tarafından bağlanır", () => {
   assert.match(html, /s02_scene_actor_roster_v1/);
   assert.match(html, /data-v5-scene-actor/);
-  assert.match(html, /window\\.GMSceneEngine\\.bindEntity/);
-  assert.match(html, /p_gm_key:session\\.gmKey/);
-  assert.match(html, /combatEncounterId/);
+  assert.match(html, /window\.GMSceneEngine\.bindEntity/);
+  assert.match(html, /p_gm_key:session\.gmKey/);
+  assert.match(sceneEngine, /combatEncounterId/);
+  assert.match(sceneEngine, /function bindEntity\(/);
   assert.match(html, /Bir savaşçıyı yalnızca bir harita varlığına bağlayabilirsin/);
 });
 test("S-02 exposes a distinct off-hand bonus attack only for eligible two-weapon loadouts", () => {
