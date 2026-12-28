@@ -2546,6 +2546,7 @@ test("skill ability mismatches require a situational DM justification and marker
   }];
   assert.equal(validateDndActionResolutionContract(invalid, marker, roster).code, "dnd_action_resolution_skill_ability_mismatch");
   invalid[0].skill_ability_override_reason = "Bu özel durumda fiziksel hareketle tarihî bir işareti tanıması isteniyor.";
+  invalid[0].rationale = "Başarısızlıkta işaret yanlış yorumlanır ve fırsat kaybı olur.";
   assert.equal(validateDndActionResolutionContract(invalid, marker, roster), null);
 });
 
