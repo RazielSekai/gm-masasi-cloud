@@ -272,7 +272,7 @@
     return String(value ?? '')
       .toLocaleLowerCase('tr-TR')
       .normalize('NFD')
-      .replace(/[\\u0300-\\u036f]/g, '')
+      .replace(/[\u0300-\u036f]/g, '')
       .replace(/ı/g, 'i')
       .replace(/[^a-z0-9]+/g, ' ')
       .trim();
