@@ -150,6 +150,69 @@
     }, 0);
     return itemWeight + currencyWeightLb(currency);
   }
+  function containerWeightLimitLb(container) {
+    const capacity = container?.containerCapacity && typeof container.containerCapacity === 'object'
+      ? container.containerCapacity
+      : container?.snapshot?.containerCapacity;
+    const limit = Number(capacity?.maxWeightLb);
+    return Number.isFinite(limit) && limit > 0 ? limit : null;
+  }
+
+  function knownItemWeightLb(item) {
+    if (item?.weightKnown === false) return null;
+    const weight = Number(item?.weight);
+    if (!Number.isFinite(weight) || weight < 0) return null;
+    if (item?.weightKnown !== true && weight === 0) return null;
+    return weight;
+  }
+
+  /**
+   * Validate simple, non-nested item storage in containers with a source-defined
+   * weight limit. Unknown item weights are rejected instead of guessed.
+   */
+  function validateContainerAssignments(items = []) {
+    const list = Array.isArray(items) ? items : [];
+    const byId = new Map(list.map(item => [String(item?.instanceId || ''), item]));
+    const grouped = new Map();
+    const errors = [];
+    for (const item of list) {
+      const parentId = String(item?.containerInstanceId || '');
+      if (!parentId) continue;
+      const itemId = String(item?.instanceId || '');
+      const parent = byId.get(parentId);
+      const label = String(item?.name || itemId || 'Eşya');
+      if (!parent) { errors.push({ code: 'missing_container', itemId, containerId: parentId, message: `${label}: yerleştirildiği kap envanterde bulunamadı.` }); continue; }
+      if (parentId === itemId) { errors.push({ code: 'self_container', itemId, containerId: parentId, message: `${label}: bir eşya kendisinin içine yerleştirilemez.` }); continue; }
+      if (item?.equippedSlot) { errors.push({ code: 'equipped_item', itemId, containerId: parentId, message: `${label}: kuşanılmış eşya kap içine yerleştirilemez.` }); continue; }
+      if (item?.containerCapacity || item?.snapshot?.containerCapacity) { errors.push({ code: 'nested_container', itemId, containerId: parentId, message: `${label}: bu sürümde kaplar başka kapların içine yerleştirilemez.` }); continue; }
+      const limit = containerWeightLimitLb(parent);
+      if (limit === null) { errors.push({ code: 'unsupported_container', itemId, containerId: parentId, message: `${label}: bu kabın kaynakta doğrulanabilir bir eşya ağırlık sınırı yok.` }); continue; }
+      const weight = knownItemWeightLb(item);
+      if (weight === null) { errors.push({ code: 'unknown_item_weight', itemId, containerId: parentId, message: `${label}: ağırlığı kaynakta belirtilmediği için kap sınırı doğrulanamıyor.` }); continue; }
+      const group = grouped.get(parentId) || { containerId: parentId, containerName: String(parent?.name || 'Kap'), weightLb: 0, limitLb: limit, itemCount: 0 };
+      group.weightLb += weight * Math.max(0, finiteNumber(item?.quantity, 1));
+      group.itemCount += 1;
+      grouped.set(parentId, group);
+    }
+    for (const summary of grouped.values()) {
+      if (summary.weightLb > summary.limitLb) {
+        errors.push({ code: 'container_over_capacity', itemId: '', containerId: summary.containerId, message: `${summary.containerName}: içindeki eşyalar ${summary.weightLb} lb; kaynak sınırı ${summary.limitLb} lb.` });
+      }
+    }
+    return Object.freeze({ valid: errors.length === 0, errors, containers: [...grouped.values()].map(x => Object.freeze({ ...x, remainingLb: Math.max(0, x.limitLb - x.weightLb), overCapacity: x.weightLb > x.limitLb })) });
+  }
+
+  function containerStorageEligibility(item, container) {
+    const itemId = String(item?.instanceId || '');
+    const containerId = String(container?.instanceId || '');
+    if (!containerId || itemId === containerId) return Object.freeze({ ok: false, reason: 'Bir kap kendisinin içine konamaz.' });
+    if (item?.equippedSlot) return Object.freeze({ ok: false, reason: 'Kuşanılmış eşya kap içine konamaz.' });
+    if (['mount', 'vehicle', 'mount_armor_multiplier'].includes(String(item?.carryWeightMode || ''))) return Object.freeze({ ok: false, reason: 'Binek, araç veya binek zırhı kişisel kap içine konamaz.' });
+    if (item?.containerCapacity || item?.snapshot?.containerCapacity) return Object.freeze({ ok: false, reason: 'Bu sürümde iç içe kap desteklenmiyor.' });
+    if (containerWeightLimitLb(container) === null) return Object.freeze({ ok: false, reason: 'Bu kabın doğrulanabilir bir pound sınırı yok.' });
+    if (knownItemWeightLb(item) === null) return Object.freeze({ ok: false, reason: 'Eşyanın kaynak ağırlığı bilinmiyor; kapasite doğrulanamaz.' });
+    return Object.freeze({ ok: true, reason: '' });
+  }
   /**
    * D&D 5e (2014) standard carrying limits.
    * Optional variant encumbrance is reported separately and never enabled implicitly.
@@ -217,6 +280,10 @@
     sizeCarryMultiplier,
     calculateCarryCapacity,
     currencyWeightLb,
-    equipmentCarryWeight
+    equipmentCarryWeight,
+    containerWeightLimitLb,
+    knownItemWeightLb,
+    validateContainerAssignments,
+    containerStorageEligibility
   });
 });
