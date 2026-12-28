@@ -28,7 +28,7 @@ The cursor is deliberately small. It contains no quest, clue, NPC or player stat
 
 ## Commit request and compare-and-swap plan
 
-The server generates a UUID \`commit_id\` as the idempotency key. The model and browser must never choose it. The request also names the transition being considered, but the package remains authoritative for its source node and target node.
+The server derives a stable UUIDv5 \`commit_id\` from the authenticated room ID, verified runtime \`operation_id\` and declared transition ID. This makes retries stable across later room turns. The model and browser never choose this key; \`operation_id\` is accepted only after the existing runtime-attestation verification. The request also names the transition being considered, but the package remains authoritative for its source node and target node.
 
 The planner requires all of the following:
 
@@ -134,9 +134,9 @@ This is an isolated integration fixture, not a separate product runtime. It vali
 
 ## Remaining integration work
 
-- Build a trusted server-side adapter/Edge Function that independently authenticates room scope, reads cursor and this server-only transition context, loads an immutable trusted package version, accepts the model proposal only as untrusted input, generates the commit UUID, calls \`prepareAdventureTransitionCommitV1\`, and passes only a \`prepared\` plan into the service-role RPC.
-- Add a full frozen V4 fixture acceptance that installs the actual production V4 migrations before the adventure migration. The focused PostgreSQL fixture now exercises source projection shapes and the V4 receipt contract, but it remains a minimal disposable schema rather than the full production migration chain.
-- Add a full frozen V4 fixture acceptance that installs the actual production V4 migrations before the adventure migration. The focused PostgreSQL fixture now exercises source projection shapes and the V4 receipt contract, but it remains a minimal disposable schema rather than the full production migration chain.
+- Implement concrete Supabase REST dependencies for `adventure-transition-adapter.v1.ts` and an immutable trusted package loader. The current adapter is dependency-injected: it requires `authenticatedRoomId` and `authenticatedOperationId` from a caller that has already completed the existing GM room authorization and signed runtime-attestation verification; the adapter itself is not an HTTP endpoint and does not authenticate requests.
+- Wire the adapter from the GM Orchestrator only after existing room authorization and signed runtime-operation checks. The model proposal remains untrusted input; room ID, operation ID, cursor/package identity, evidence turn and source projections remain server-sourced.
+- Add a full frozen V4/S-02/Memory Shadow fixture acceptance that installs actual production migrations before the adventure migration. The focused PostgreSQL fixture validates source projection shapes and the V4 receipt contract but is still a minimal disposable schema.
 - Only after review and explicit authorization should a later stage consider live migration, orchestrator wiring, or merge.
 
 ## Concurrency and failure behavior
