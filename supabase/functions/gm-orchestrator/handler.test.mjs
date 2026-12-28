@@ -181,7 +181,7 @@ function abilityCheckResolution({ actionSummary, ability, skill, dc, marker, che
     ...(skill ? { skill } : {}),
     dc,
     marker,
-    rationale: "Eylemin sonucu belirsiz ve başarısızlığın anlamlı bir sonucu var; seçilen beceri eylemin niteliğine uygun.",
+    rationale: "Bu eylem başarısız olursa zaman kaybedilir ve mevcut fırsat kaçabilir; seçilen beceri eylemin niteliğine uygun.",
   }];
 }
 
@@ -3077,8 +3077,8 @@ test("canonicalizer repairs an omitted rationale for a real ability check before
       normalized.narrative,
       { players: [{ id: userId }] },
       userMessage,
-    ),
-    null,
-  );
+    )?.code,
+    "dnd_action_resolution_failure_cost_required",
+    "the fallback rationale must not invent a consequential failure cost that the action never supplied",
 });
 
