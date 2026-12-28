@@ -942,7 +942,7 @@ export function validateNarrativePlayerFacingContract(narrative: unknown): { cod
   if (typeof narrative !== "string" || !narrative.trim()) return null;
   const playerFacing = stripQuotedDialogue(narrative);
   const mechanicsLeakPatterns = [
-    /\b(?:arcana|gizem|investigation|inceleme|insight|içgörü|perception|algı|history|tarih|nature|doğa|religion|din|persuasion|ikna|intimidation|gözdağı|deception|aldatma|stealth|gizlenme|athletics|atletizm|acrobatics|akrobasi|survival|hayatta\s+kalma|medicine|şifa|animal\s+handling|hayvan\s+idaresi|sleight\s+of\s+hand|el\s+çabukluğu)\b[^.!?]{0,60}\b(?:yetenek|beceri|kontrol|atış|zar|bonus|check)\p{L}*/iu,
+    /\b(?:arcana|gizem|investigation|inceleme|insight|içgörü|perception|algı|history|tarih|nature|doğa|religion|din|persuasion|ikna|intimidation|gözdağı|deception|aldatma|stealth|gizlenme|athletics|atletizm|acrobatics|akrobasi|survival|hayatta\s+kalma|medicine|şifa|animal\s+handling|hayvan\s+idaresi|sleight\s+of\s+hand|el\s+çabukluğu)\b[^.!?]{0,60}\b(?:yeten(?:ek|eğ)\p{L}*|beceri\p{L}*|kontrol\p{L}*|atış\p{L}*|zar\p{L}*|bonus\p{L}*|check\p{L}*)/iu,
     /\b(?:yetenek|beceri)\s+kontrol(?:ü|u|ünü|unu|leri)?\b/iu,
     /\b(?:DC|HP|AC|XP)\s*\d*\b/iu,
     /\b(?:saving\s+throw|attack\s+roll|spell\s+slot|proficiency\s+bonus|ability\s+check)\b/iu,
