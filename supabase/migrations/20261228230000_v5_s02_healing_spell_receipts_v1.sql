@@ -367,8 +367,6 @@ BEGIN
  v_stop:=position('  -- Every effect must have an implemented handler;' in v_def);
  IF v_start=0 OR v_stop=0 OR v_stop<=v_start THEN RAISE EXCEPTION 'HEALING_CAST_EFFECT_LOOP_MARKER_MISSING'; END IF;
  v_def:=substring(v_def from 1 for v_start-1)||v_loop||substring(v_def from v_stop);
- v_def:=pg_temp.gm_v5_healing_replace_expected(v_def,$old$IF coalesce(v_recipe->>'kind','') NOT IN ('attack','damage') THEN$old$,
-  $new$IF coalesce(v_recipe->>'kind','') NOT IN ('attack','damage','healing') THEN$new$);
  v_def:=pg_temp.gm_v5_healing_replace_expected(v_def,
   $old$    IF v_recipe->>'kind'='damage' AND v_recipe->'trigger'->>'event_type'='spell_cast'
        AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements(v_effect_results) x(value)
