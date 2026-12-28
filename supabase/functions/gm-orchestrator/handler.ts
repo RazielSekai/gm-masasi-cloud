@@ -761,7 +761,7 @@ export function isMetaClarificationQuestion(value: unknown): boolean {
     .replace(/\s+/gu, " ");
   if (!text || text.length > 240) return false;
   const clarificationPatterns = [
-    /^(?:peki\s+|yani\s+)?nasıl\s+(?:yorumla\p{L}*|birleştir\p{L}*|anlamlandır\p{L}*|çözümle\p{L}*|ilerle\p{L}*|devam\s+et\p{L}*|hareket\s+et\p{L}*|yap\p{L}*|başla\p{L}*|seç\p{L}*)\s*[?!.]*$/u,
+    /^(?:peki\s+|yani\s+)?nasıl\s+(?:yorum\p{L}*|yorumla\p{L}*|birleştir\p{L}*|anlamlandır\p{L}*|çözümle\p{L}*|ilerle\p{L}*|devam\s+et\p{L}*|hareket\s+et\p{L}*|yap\p{L}*|başla\p{L}*|seç\p{L}*)\s*[?!.]*$/u,
     /^(?:peki\s+|yani\s+)?(?:ne\s+demek|nasıl\s+yani|ne\s+yapmalıyım|ne\s+yapabilirim|nasıl\s+yapacağım|nasıl\s+ilerlemeliyim|hangi\s+seçeneklerim\s+var|ne\s+görmem\s+gerekiyor|bunu\s+açıklar\s+mısın|açıklar\s+mısın|anlamadım)\s*[?!.]*$/u,
   ];
   return clarificationPatterns.some((pattern) => pattern.test(text));
