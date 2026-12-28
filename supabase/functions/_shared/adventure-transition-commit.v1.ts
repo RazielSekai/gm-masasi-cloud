@@ -181,6 +181,9 @@ function validateReceipt(value: unknown, expectedCommitId: string): { receipt: A
   if (Number.isSafeInteger(value.expected_revision) && value.committed_revision !== (value.expected_revision as number) + 1) {
     issues.push({ code: "receipt_revision_invalid", path: "prior_receipt.committed_revision", message: "Makbuz imleç revizyonunu tam bir artırmış olmalı." });
   }
+  if (Number.isSafeInteger(value.memory_revision) && (value.memory_revision as number) < 1) {
+    issues.push({ code: "receipt_memory_revision_invalid", path: "prior_receipt.memory_revision", message: "V4 makbuzu pozitif hafıza revizyonu taşımalı." });
+  }
   if (!Array.isArray(value.evidence_operation_ids) || value.evidence_operation_ids.length < 1 ||
       value.evidence_operation_ids.some(x => !Number.isSafeInteger(x) || (x as number) < 1) ||
       new Set(value.evidence_operation_ids).size !== value.evidence_operation_ids.length) {
