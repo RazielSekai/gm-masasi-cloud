@@ -831,6 +831,18 @@ $trigger$;
 ALTER FUNCTION gm_adventure.prevent_package_mutation_v1() OWNER TO postgres;
 REVOKE ALL ON FUNCTION gm_adventure.prevent_package_mutation_v1() FROM PUBLIC, anon, authenticated, service_role;
 
+CREATE OR REPLACE FUNCTION gm_adventure.prevent_package_truncate_v1()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path=''
+AS $trigger$
+BEGIN
+  RAISE EXCEPTION 'GM_ADVENTURE_PACKAGE_TRUNCATE_FORBIDDEN';
+END;
+$trigger$;
+ALTER FUNCTION gm_adventure.prevent_package_truncate_v1() OWNER TO postgres;
+REVOKE ALL ON FUNCTION gm_adventure.prevent_package_truncate_v1() FROM PUBLIC, anon, authenticated, service_role;
+
 CREATE TRIGGER gm_adventure_packages_immutable
 BEFORE UPDATE OR DELETE ON gm_adventure.packages
 FOR EACH ROW EXECUTE FUNCTION gm_adventure.prevent_package_mutation_v1();
