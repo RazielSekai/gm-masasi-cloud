@@ -60,6 +60,13 @@ const SUBJECT_PREFIX: Record<MemoryCompletionEventType, string> = {
   clue_discovered: "clue:", npc_fact_learned: "npc:", quest_changed: "quest:",
   decision_recorded: "decision:", open_thread_changed: "thread:"
 };
+const SUBJECT_PATTERNS: Record<MemoryCompletionEventType, RegExp> = {
+  clue_discovered: /^clue:[a-z0-9]+(?:-[a-z0-9]+)*$/,
+  npc_fact_learned: /^npc:[a-z0-9]+(?:-[a-z0-9]+)*$/,
+  quest_changed: /^quest:[a-z0-9]+(?:-[a-z0-9]+)*$/,
+  decision_recorded: /^decision:[a-z0-9]+(?:-[a-z0-9]+)*$/,
+  open_thread_changed: /^thread:[a-z0-9]+(?:-[a-z0-9]+)*$/
+};
 const MEMORY_CHANGES: Record<MemoryCompletionEventType, readonly string[]> = {
   clue_discovered: ["added"],
   npc_fact_learned: ["added", "updated"],
@@ -157,8 +164,7 @@ export function validateAdventureCompletionPolicy(value: unknown): ValidationRes
       }
       const prefix = SUBJECT_PREFIX[eventType as MemoryCompletionEventType];
       const changes = MEMORY_CHANGES[eventType as MemoryCompletionEventType];
-      if (!cleanText(item.subject_ref) || !String(item.subject_ref).startsWith(prefix) ||
-          !new RegExp("^" + prefix.replace(":", "\\:") + "[a-z0-9]+(?:-[a-z0-9]+)*$").test(String(item.subject_ref))) {
+      if (!cleanText(item.subject_ref) || !SUBJECT_PATTERNS[eventType as MemoryCompletionEventType].test(String(item.subject_ref))) {
         add(issues, "completion_subject_invalid", path + ".subject_ref", "Koşul olay türüne uygun tam subject_ref taşımalı.");
       }
       if (typeof item.memory_change_type !== "string" || !changes.includes(item.memory_change_type)) {
