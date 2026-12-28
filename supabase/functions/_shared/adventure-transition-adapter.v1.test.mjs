@@ -196,8 +196,8 @@ function createDeps(overrides = {}) {
       calls.push(["loadPackage", packageId, packageVersion]);
       return structuredClone(pkg);
     },
-    async deriveCommitId() {
-      calls.push(["deriveCommitId"]);
+    async deriveCommitId(roomId, operationId) {
+      calls.push(["deriveCommitId", roomId, operationId]);
       return COMMIT;
     },
     ...overrides,
@@ -215,12 +215,10 @@ function input(overrides = {}) {
 }
 
 test("commit UUID aynı doğrulanmış oda/işlem/geçiş/tur bileşimi için kararlıdır", async () => {
-  const first = await deriveAdventureCommitIdV1(ROOM, OPERATION, "transition:kuzey");
-  const second = await deriveAdventureCommitIdV1(ROOM, OPERATION, "transition:kuzey");
-  const otherTransition = await deriveAdventureCommitIdV1(ROOM, OPERATION, "transition:finale");
+  const first = await deriveAdventureCommitIdV1(ROOM, OPERATION);
+  const second = await deriveAdventureCommitIdV1(ROOM, OPERATION);
   assert.match(first, /^[0-9a-f-]{36}$/i);
   assert.equal(first, second);
-  assert.notEqual(first, otherTransition);
 });
 test("oda kimliği ve kanıt turu yalnızca sunucu okumalarından gelir; model alan ekleyemez", async () => {
   const { deps, calls } = createDeps();
@@ -287,6 +285,26 @@ test("önceki kalıcı makbuz varsa yeniden yazmadan idempotent replay döner", 
   assert.equal(result.commit_id, COMMIT);
   assert.ok(!calls.some(x => x[0] === "getContext" || x[0] === "commit"));
 });
+test("aynı imzalı işlem farklı geçiş önerisiyle tekrarlandığında aynı makbuz anahtarında conflict döner", async () => {
+  const { deps, calls } = createDeps({
+    async getReceipt() {
+      return { status: "found", receipt: receipt() };
+    },
+  });
+  deps.getContext = async () => {
+    throw new Error("replay must not depend on current context");
+  };
+  const changed = proposal();
+  changed.transition_candidates[0].target_node_id = "node:finale";
+  const result = await runAdventureTransitionAdapterV1(
+    input({ proposalValue: changed }),
+    deps,
+  );
+  assert.equal(result.status, "conflict");
+  assert.equal(result.code, "ADVENTURE_COMMIT_IDEMPOTENCY_KEY_REUSE");
+  assert.ok(!calls.some(x => x[0] === "getContext" || x[0] === "commit"));
+});
+
 test("başka oda context kaynağı fail-closed engellenir", async () => {
   const { deps, calls } = createDeps();
   deps.getContext = async () => ({
