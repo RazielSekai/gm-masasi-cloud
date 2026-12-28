@@ -5399,7 +5399,8 @@ function layOnHandsStorageKey(){return storyRollRequestStorageKey()+':lay-on-han
         const rageMax=lv>=20?null:lv>=17?6:lv>=12?5:lv>=6?4:lv>=3?3:2;
         const rageBonus=lv>=16?4:lv>=9?3:2;
         const resourceState=c.classResources?.['barbarian.rage'];
-        const currentUses=rageMax===null?null:(Number.isInteger(Number(resourceState?.current))?Math.max(0,Number(resourceState.current)):null);
+        const rawUses=resourceState?.current;
+        const currentUses=rageMax===null?null:(rawUses!==null&&rawUses!==undefined&&rawUses!==''&&Number.isInteger(Number(rawUses))?Math.max(0,Number(rawUses)):null);
         const usageLabel=rageMax===null?'Sınırsız kullanım':currentUses===null?`${rageMax} kullanım / uzun dinlenme`:`${currentUses}/${rageMax} kullanım / uzun dinlenme`;
         const rageActive=resourceState?.active===true;
         const equipped=inventoryStateNormalize(c.inventoryState);
