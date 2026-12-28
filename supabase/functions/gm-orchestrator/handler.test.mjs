@@ -3345,8 +3345,12 @@ test("directly addressed named scene entities receive NPC context even when camp
   const narratorRequest = JSON.parse(interactions[1].init.body);
   assert.match(narratorRequest.system_instruction, /DOĞRUDAN ÇAĞRI VE KONUŞMA İSTEĞİ/);
   assert.match(narratorRequest.system_instruction, /tırnak içinde gerçek bir sözlü replik ilk cümlede veya hemen ardından/);
+  assert.match(narratorRequest.system_instruction, /fiziksel olarak sahneye taşıma/);
+  assert.match(narratorRequest.system_instruction, /iletişim kanalı/);
   const narratorInput = JSON.stringify(narratorRequest.input);
-  assert.match(narratorInput, /DOĞRUDAN MUHATAP ALINAN SAHNE VARLIĞI/);
+  assert.match(narratorInput, /DOĞRUDAN MUHATAP ALINAN NPC\/VARLIK/);
+  assert.match(narratorInput, /in_scene/);
+  assert.match(narratorInput, /fiziksel olarak sahneye taşıma/);
   assert.match(narratorInput, /Dahaka/);
   assert.match(narratorInput, /GM-ÖZEL NPC ROL YAPMA BAĞLAMI/);
   assert.match(narratorInput, /yalnızca yankı, titreşim, uğultu/);

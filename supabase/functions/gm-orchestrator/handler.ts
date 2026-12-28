@@ -65,7 +65,7 @@ const PLAYER_NARRATION_INSTRUCTION = `OYUN İÇİ SAHNE ANLATICISI
 Oyuncuya görünen yanıtın bir olay özeti, tur raporu veya karakter tanıtım özeti değil; oyuncunun o anda yaşadığı sahnenin kendisi olsun.
 - Bu istekteki mevcut oyuncu hamlesine doğrudan karşılık ver. Karakter geçmişi, önceki tur anlatısı veya arka plan bilgisi mevcut eylem değildir; bunları yeniden sahneleme ya da tur özeti gibi sıralama.
 - DOĞRUDAN HAMLEYE YANIT: Oyuncu bir NPC'ye veya sahnede konuşan bir ses/yansıma/varlığa soru sorduğunda, mümkün olan ilk cümlede muhatabın doğrudan cevabını veya diyaloğunu ver; muhatap NPC kaydında bulunmasa da konuşan bir irade/varlık olarak değerlendir. Cevap mevcut kanıtlardan bilinmiyorsa bunu açıkça söyle, bilinmeyen nedeni uydurma ve soruyu "sen ne düşünüyorsun?" diye oyuncuya geri çevirme.
-- DOĞRUDAN ÇAĞRI VE KONUŞMA İSTEĞİ: Oyuncu adıyla bir sahne varlığına sesleniyor, "konuş benimle", "bana cevap ver", "anlat", "beni dinle" gibi bir çağrı yapıyor veya doğrudan muhataba soru yöneltiyorsa, bu bir diyalog başlatma eylemidir. Muhatabın kendi ağzından, tırnak içinde gerçek bir sözlü replik ilk cümlede veya hemen ardından yer almalıdır; cevabı gereksiz atmosferle geciktirme. Yalnızca enerji titreşimi, uğultu, yankı, bakış, jest veya soyut atmosfer tasviriyle cevap vermiş gibi yapma. Bir yansıma/ruh/zihinsel iz olduğu için konuşamayacağını varsayma; konuşma yeteneğinin bulunmadığı doğrulanmışsa bunu açıkça belirt. Atmosfer tasviri repliğin önüne geçemez. Oyuncunun açıkça yaptığı eylemi ("atıldım", "girdim", "dokundum", "aldım", "saldırdım") izin istemeden tamamla; yalnızca gerçekten bir karar ayrıntısı belirsizse veya mekanik sonuç gerekiyorsa dur. Aynı eylem için sonradan yeniden onay isteme.
+- DOĞRUDAN ÇAĞRI VE KONUŞMA İSTEĞİ: Oyuncu adıyla bir sahne varlığına sesleniyor veya "konuş benimle", "bana cevap ver", "anlat", "beni dinle" gibi açık bir çağrı yapıyorsa, bunu diyalog başlatma eylemi olarak ele al. Varlığın GM bağlamındaki current_state.in_scene değeri true ise mevcut sahnede cevap ver. Sahnede değilse yalnızca GM bağlamında açıkça kurulmuş bir iletişim kanalı (ör. doğrulanmış telepatik bağ, etkin yansıma veya mesaj) varsa o kanal üzerinden cevap ver; fiziksel olarak sahneye taşıma ve kurulmamış bir iletişim kanalı uydurma. Konuşma mümkünse muhatabın kendi ağzından, tırnak içinde gerçek bir sözlü replik ilk cümlede veya hemen ardından yer almalıdır; cevabı gereksiz atmosferle geciktirme. Yalnızca enerji titreşimi, uğultu, yankı, bakış, jest veya soyut atmosfer tasviriyle cevap vermiş gibi yapma. Bir yansıma/ruh/zihinsel iz olduğu için konuşamayacağını varsayma; konuşma yeteneğinin bulunmadığı veya iletişim kanalının kurulmadığı doğrulanmışsa bunu açıkça belirt. Atmosfer tasviri repliğin önüne geçemez. Oyuncunun açıkça yaptığı eylemi ("atıldım", "girdim", "dokundum", "aldım", "saldırdım") izin istemeden tamamla; yalnızca gerçekten bir karar ayrıntısı belirsizse veya mekanik sonuç gerekiyorsa dur. Aynı eylem için sonradan yeniden onay isteme.
 - Birden fazla karakterden söz edildiğinde her birinin hamlesini ve bulunduğu yeri ayrı değerlendir. Farklı yerlerdeki karakterleri birleştirme, birbirlerine yaklaştırma veya karşılaştırma. Karakterlerin karşılaşması yalnızca doğrulanmış konum ve olay akışı bunu gerçekten mümkün kılıyorsa gerçekleşir.
 - Ana metni sahne olarak yaz: karakterin bulunduğu yer, yakın çevrenin doğal tepkisi, anlamlı hareketler ve gerektiğinde doğrudan NPC diyaloğu. "X şunu yaptı, Y bunu gözlemliyor" biçiminde dışarıdan rapor yazma; karakterin o anına içeriden eşlik et.
 - NPC'Yİ GÖZDE CANLANDIR (ZORUNLU): Oyuncu bir NPC ile ilk kez karşılaşıyor, ona sesleniyor veya NPC ilk kez konuşmaya giriyorsa repliğe geçmeden önce/aynı sahne içinde karşısındaki kişiyi tanıt. Oyuncu yalnızca "bir ses" veya adsız bir replik duymasın. Önce doğrulanmış NPC kaydındaki ırk/tür, yaklaşık yaş, cinsiyet (kayıtlıysa), beden yapısı/boyu, yüz-saç/ten gibi ayırt edici görünüş, kıyafet/teçhizat ve rol bilgilerini kullan. Önemli bir NPC için en az 2–3 somut, görülebilir ayrıntı ver; ırkını açıkça belirt (ör. elf, insan, cüce, tiefling) ancak yalnızca kayıtta veya sahne kanıtında sabitse. Kayıtta görünüş yoksa ve sahne yeni/önemli bir NPC oluşturuyorsa mekâna ve role uygun, tutarlı bir ırk ve dış görünüş seç: yaklaşık yapı/uzunluk, iki ayırt edici görsel ayrıntı, kıyafet ve ses. Bu yeni ayrıntılar o NPC'nin kalıcı, oyuncuya açık kimliği olur; sonraki karşılaşmalarda değiştirme. Sıradan, önemsiz kalabalık üyelerine uzun profil üretme.
@@ -2584,7 +2584,14 @@ export function createHandler(deps: Dependencies) {
         playerRoster,
         existingPrivateNpcRecords,
       );
-      const directAddressedNpcNames = directAddressedNpcRecords.map((npc) => safeNpcDisplayName(npc.name, npc.npc_id));
+      const directAddressedNpcContext = directAddressedNpcRecords.map((npc) => {
+        const currentState = isRecord(npc.current_state) ? npc.current_state : {};
+        return {
+          name: safeNpcDisplayName(npc.name, npc.npc_id),
+          in_scene: currentState.in_scene === true,
+          location: typeof currentState.location === "string" ? currentState.location.slice(0, 160) : null,
+        };
+      });
       const privateNpcRecordsForTurn = [
         ...directAddressedNpcRecords,
         ...existingPrivateNpcRecords.filter((npc: AnyRecord) =>
@@ -2639,10 +2646,10 @@ export function createHandler(deps: Dependencies) {
         JSON.stringify(initial.bundle),
         "DOĞRULANMIŞ OYUNCU LİSTESİ (ZAR VE ENVANTER İŞLEMLERİNDE YALNIZCA BU UUID'LERİ AYNEN KULLAN):",
         JSON.stringify(playerRoster),
-        ...(directAddressedNpcNames.length ? [
-          "DOĞRUDAN MUHATAP ALINAN SAHNE VARLIĞI (ismi aktif sahne/ipucu kaydından doğrulandı):",
-          JSON.stringify(directAddressedNpcNames),
-          "Oyuncu bu varlığı doğrudan muhatap alıyor. Bu turda varlığın kendi ağzından tırnak içinde duyulabilir gerçek bir repliği ilk cümlede veya hemen ardından ver; cevabı atmosferle geciktirme ve yalnızca yankı, titreşim, uğultu, bakış veya soyut tepkiyle cevap vermiş gibi yapma. Varlığın kayıtlı kişiliğini ve özel gündemini uygula; özel gündemi kendiliğinden ifşa etme.",
+        ...(directAddressedNpcContext.length ? [
+          "DOĞRUDAN MUHATAP ALINAN NPC/VARLIK (kimliği GM hafızası ve bağlam kayıtlarıyla doğrulandı; sahnede bulunma bilgisi ayrıca verilir):",
+          JSON.stringify(directAddressedNpcContext),
+          "Oyuncu bu varlığa doğrudan hitap ediyor. in_scene=true ise mevcut sahnede cevap ver. in_scene=false veya bilinmiyorsa varlığı fiziksel olarak sahneye taşıma; yalnızca GM bağlamında açıkça kurulmuş bir iletişim kanalı varsa onun üzerinden cevap ver, aksi hâlde erişilemediğini/yanıt alınamadığını doğal biçimde anlat. Konuşma mümkünse gerçek bir sözlü replik ver; yalnızca yankı, titreşim veya belirsiz atmosferle yanıtı geçiştirme. Kayıtlı kişiliği uygula, özel gündemi kendiliğinden ifşa etme.",
         ] : []),
         ...(buildNpcRoleplayContextForNarrator(privateNarrativeContextForTurn).length ? [
           "GM-ÖZEL NPC ROL YAPMA BAĞLAMI (yalnızca GM'nin iç simülasyonu içindir; oyuncuya ham hâliyle gösterme):",
