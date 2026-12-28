@@ -148,3 +148,10 @@ NPC, konum, bölge, grup, ipucu, sır, dünya bilgisi ve eşya kayıtları artı
 Macera düğümleri `location_refs`, `region_refs`, `faction_refs`, `lore_refs` ve `item_refs` alanlarını da opsiyonel olarak destekler. Bu alanlar mevcut `npc_refs`, `clue_refs` ve `secret_refs` alanlarını genişletir; eski V1 macera paketleri geriye dönük uyumludur.
 
 Bu doğrulama, referansın başka bir pakette gerçekten bulunduğunu veya doğru sürüme bağlandığını henüz kanıtlamaz. Kesin sürüm pinleme ve çapraz paket çözümlemesi kampanya manifestosu katmanında yapılacaktır.
+
+
+## Kampanya manifestosu V1
+
+Kampanya manifestosu bir dünya paketini, bir veya daha fazla macera modülünü ve referans paketlerini tam paket kimliği, SemVer sürümü ve SHA-256 digest ile sabitler. Başlangıç macerası manifestoda açıkça seçilir. Metadata bağımlılık çözümleyicisi eksik, yanlış türde veya digest'i uyuşmayan paketleri reddeder. Ayrıntılar için [CAMPAIGN_MANIFEST_V1.md](./CAMPAIGN_MANIFEST_V1.md) belgesine bakın.
+
+Manifesto ve resolver saf doğrulama kodudur; henüz ham paket baytlarını yüklemez, digest hesaplamaz, özel paket kaydetmez veya odaya kampanya atamaz.
