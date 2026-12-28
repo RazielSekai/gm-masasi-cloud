@@ -8,7 +8,7 @@ type Issue = { code: string; path: string; message: string };
 type ProofLevel = "attempt_only" | "mechanical_result" | "durable_turn_commit" | "source_confirmed_provenance";
 type ResolvedSource = { source_kind: string; source_id: string; proof_level: ProofLevel; turn_no: number; details?: Row };
 type ResolvedEvent = { operation_id: number; event_type: string; subject_ref?: string; claim: string; sources: ResolvedSource[]; truth_confirmed: false; advancement_eligible: false };
-type CompletionMissingReason = "matching_event_missing" | "matching_source_missing" | "canonical_state_missing" | "canonical_collection_missing" | "canonical_record_missing" | "canonical_value_mismatch";
+type CompletionMissingReason = "matching_event_missing" | "matching_source_missing" | "canonical_state_missing" | "canonical_collection_missing" | "canonical_record_missing" | "canonical_value_mismatch" | "canonical_commit_unbound";
 type TransitionAssessment = { transition_id: string; target_node_id: string; status: "blocked"; reason: "unresolved_evidence" | "typed_completion_policy_missing" | "completion_requirements_not_met" | CompletionMissingReason | "transition_commit_authority_missing"; resolved_operation_ids: number[]; satisfied_requirement_ids: string[]; missing_requirements: Array<{ requirement_id: string; reason: CompletionMissingReason }>; matched_canonical_refs: string[] };
 type SourceBundle = { room_id: string; player_messages: unknown[]; check_receipts: unknown[]; memory_shadow_runs: unknown[]; gm_update_receipts: unknown[] };
 type ReferenceResolution = { source: ResolvedSource; issue?: never } | { issue: Issue; source?: never };
@@ -315,12 +315,29 @@ export function resolveAdventureEvidence(
     }
     const scopedEvents = resolvedIds.map(id => byOperation.get(id)).filter((event): event is ResolvedEvent => Boolean(event));
     const evaluation = evaluateAdventureCompletionPolicy(declared.completion_policy, scopedEvents, canonicalState);
+    const rawRequirements = record(declared.completion_policy) && Array.isArray(declared.completion_policy.requirements)
+      ? declared.completion_policy.requirements.filter(record) : [];
+    const stateRequirementIds = rawRequirements
+      .filter(requirement => requirement.source_kind === "persisted_gm_memory")
+      .map(requirement => String(requirement.requirement_id));
+    const canonicalCommitBound = canonicalState !== null && scopedEvents.some(event =>
+      event.sources.some(source =>
+        source.source_kind === "gm_update_v4_receipt" &&
+        source.proof_level === "durable_turn_commit" &&
+        source.turn_no === evidenceTurnNo &&
+        source.details?.memory_revision === canonicalState?.memory_revision
+      )
+    );
+    const commitUnbound = evaluation.satisfied && stateRequirementIds.length > 0 && !canonicalCommitBound;
     result.transition_assessments.push({
       ...base,
-      reason: evaluation.satisfied ? "transition_commit_authority_missing" :
+      reason: commitUnbound ? "canonical_commit_unbound" :
+        evaluation.satisfied ? "transition_commit_authority_missing" :
         (evaluation.missing_requirements.find(item => item.reason.startsWith("canonical_"))?.reason ?? "completion_requirements_not_met"),
       satisfied_requirement_ids: evaluation.satisfied_requirement_ids,
-      missing_requirements: evaluation.missing_requirements,
+      missing_requirements: commitUnbound
+        ? stateRequirementIds.map(requirement_id => ({ requirement_id, reason: "canonical_commit_unbound" as const }))
+        : evaluation.missing_requirements,
       matched_canonical_refs: evaluation.matched_canonical_refs
     });
   }
