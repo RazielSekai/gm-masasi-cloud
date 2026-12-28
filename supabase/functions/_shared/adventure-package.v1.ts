@@ -2,6 +2,8 @@
  * Static, pure validation for versioned GM Masası adventure packages.
  * No database, model, player-state, or deployment side effects.
  */
+import { validateAdventureCompletionPolicy } from "./adventure-completion-policy.v1.ts";
+
 export const ADVENTURE_PACKAGE_PROTOCOL = "GM_ADVENTURE_PACKAGE_V1" as const;
 export const ADVENTURE_PACKAGE_SCHEMA_VERSION = 1 as const;
 
@@ -151,7 +153,11 @@ export function validateAdventurePackage(value: unknown): Result {
       node.transitions.forEach((transition, ti) => {
         const tp = np + ".transitions[" + ti + "]";
         if (!isRecord(transition)) { add(out, "invalid_type", tp, "Geçiş nesne olmalı."); return; }
-        onlyKeys(transition, ["transition_id", "target_node_id", "description"], tp, out);
+        onlyKeys(transition, ["transition_id", "target_node_id", "description", "completion_policy"], tp, out);
+        if (transition.completion_policy !== undefined) {
+          const policyResult = validateAdventureCompletionPolicy(transition.completion_policy);
+          if (!policyResult.ok) out.push(...policyResult.issues.map(issue => ({ ...issue, path: tp + "." + issue.path })));
+        }
         const transitionId = text(transition.transition_id, tp + ".transition_id", 120, out);
         const target = text(transition.target_node_id, tp + ".target_node_id", 120, out);
         text(transition.description, tp + ".description", 600, out);
