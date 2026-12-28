@@ -230,6 +230,47 @@ BEGIN
     RAISE EXCEPTION 'V5_SPELL_CAST_IDEMPOTENT_REPLAY_DOUBLE_APPLIED';
   END IF;
 
+  -- Spend the Wizard's second level-1 slot on a new turn. The zero damage
+  -- amount keeps the bandit fixture stable while still testing resource commit.
+  v_turn_id:=gen_random_uuid();
+  UPDATE gm_combat.encounters
+     SET initiative_state=jsonb_set(initiative_state,'{turn_id}',to_jsonb(v_turn_id::text),true),
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE encounter_id=v_encounter.encounter_id AND room_id=v_room
+   RETURNING * INTO v_encounter;
+  UPDATE gm_combat.turn_economy
+     SET turn_id=v_turn_id,action_used=false,bonus_action_used=false,reaction_used=false,
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE encounter_id=v_encounter.encounter_id AND room_id=v_room
+   RETURNING * INTO v_turn;
+  v_effects:=jsonb_build_array(jsonb_build_object(
+    'effect_id','inflict_wounds_damage','target_actor_id','npc:bandit','amount',0,
+    'damage_type','necrotic','attack_instance_id','inflict_wounds_attack:attack:1'
+  ));
+  v_result:=public.gm_v5_cast_spell_v1(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter.revision,v_binding.revision,v_turn.revision,
+    v_gm,v_pc,
+    '62000000-0000-4000-8000-000000000108',
+    '63000000-0000-4000-8000-000000000108',
+    '64000000-0000-4000-8000-000000000108',
+    'spell-cast:inflict-wounds:no-slot',
+    'sha256:'||repeat('8',64),
+    'inflict_wounds',1,true,v_attacks,v_effects
+  );
+  IF v_result->>'status'<>'committed' THEN
+    RAISE EXCEPTION 'V5_SPELL_CAST_SECOND_SLOT_COMMIT_FAILED: %',v_result;
+  END IF;
+  SELECT * INTO v_encounter FROM gm_combat.encounters WHERE room_id=v_room AND status='active';
+  SELECT * INTO v_binding FROM gm_s02.bindings WHERE room_id=v_room AND member_id=v_pc;
+  SELECT * INTO v_turn FROM gm_combat.turn_economy
+   WHERE encounter_id=v_encounter.encounter_id AND room_id=v_room;
+  SELECT character->'spellcasting' INTO v_spellcasting
+    FROM public.dnd_players WHERE id=v_pc AND room_id=v_room;
+  IF (v_spellcasting->'usedSlots'->>'1')::integer<>2 THEN
+    RAISE EXCEPTION 'V5_WIZARD_LEVEL_ONE_SECOND_SLOT_NOT_CONSUMED: %',v_spellcasting;
+  END IF;
+
   -- No available first-level slot must fail closed before spending action or revision.
   v_result:=public.gm_v5_cast_spell_v1(
     v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
