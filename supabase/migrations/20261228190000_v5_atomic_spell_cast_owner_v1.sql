@@ -800,9 +800,9 @@ BEGIN
   -- SECURITY DEFINER owner only patches spellcasting on the locked row; use the
   -- same transaction-local authorization marker as the existing Combat Owner.
   PERFORM set_config('gm_combat.hp_write_authorized','on',true);
-  UPDATE public.dnd_players
-     SET character=jsonb_set(character,'{spellcasting}',v_new_spellcasting,true)
-   WHERE id=p_caster_member_id AND room_id=p_room_id;
+  UPDATE public.dnd_players AS dp
+     SET character=jsonb_set(dp.character,'{spellcasting}',v_new_spellcasting,true)
+   WHERE dp.id=p_caster_member_id AND dp.room_id=p_room_id;
 
   UPDATE gm_combat.turn_economy
      SET action_used=CASE WHEN v_turn_action THEN true ELSE action_used END,
