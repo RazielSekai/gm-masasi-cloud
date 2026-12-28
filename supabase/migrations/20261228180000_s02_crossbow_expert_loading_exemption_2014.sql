@@ -106,13 +106,29 @@ BEGIN
   v_old:='      IF gm_s02.weapon_has_loading_property(v_weapon)'||chr(10)
     ||'         AND v_weapon_id=ANY(coalesce(v_turn_attack_action_loading_weapon_ids,ARRAY[]::text[])) THEN';
   v_new:='      IF gm_s02.weapon_has_loading_property(v_weapon)'||chr(10)
-    ||'         AND NOT gm_s02.character_ignores_crossbow_loading_2014(v_sheet,v_weapon,v_proficient)'||chr(10)
+    ||'         AND NOT gm_s02.character_ignores_crossbow_loading_2014(v_sheet,v_weapon,true)'||chr(10)
     ||'         AND v_weapon_id=ANY(coalesce(v_turn_attack_action_loading_weapon_ids,ARRAY[]::text[])) THEN';
 
   IF position(v_old IN v_definition)>0 THEN
     v_definition:=replace(v_definition,v_old,v_new);
   ELSIF position('NOT gm_s02.character_ignores_crossbow_loading_2014(v_sheet,v_weapon,v_proficient)' IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_CROSSBOW_EXPERT_LOADING_GUARD_ANCHOR_NOT_FOUND';
+  END IF;
+
+  -- The early gate runs before v_proficient is calculated. It lets only the feat +
+  -- crossbow combination reach the later check; the real proficiency is enforced
+  -- immediately before dice are generated.
+  v_old:='  v_natural_a:=1+floor(random()*20)::integer;';
+  v_new:='  IF gm_s02.weapon_has_loading_property(v_weapon)'||chr(10)
+    ||'     AND v_weapon_id=ANY(coalesce(v_turn_attack_action_loading_weapon_ids,ARRAY[]::text[]))'||chr(10)
+    ||'     AND NOT gm_s02.character_ignores_crossbow_loading_2014(v_sheet,v_weapon,v_proficient) THEN'||chr(10)
+    ||'    RAISE EXCEPTION ''S02_ATTACK_LOADING_PROPERTY_LIMIT_REACHED'';'||chr(10)
+    ||'  END IF;'||chr(10)||v_old;
+
+  IF position(v_old IN v_definition)>0 THEN
+    v_definition:=replace(v_definition,v_old,v_new);
+  ELSIF position('AND NOT gm_s02.character_ignores_crossbow_loading_2014(v_sheet,v_weapon,v_proficient) THEN' IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_CROSSBOW_EXPERT_PROFICIENCY_GUARD_ANCHOR_NOT_FOUND';
   END IF;
 
   EXECUTE v_definition;
