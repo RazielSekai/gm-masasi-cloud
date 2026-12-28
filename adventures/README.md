@@ -203,3 +203,7 @@ Orchestrator, `GM_ADVENTURE_CONTEXT_ENABLED=true` olduğunda admin endpoint'inde
 Kayıtlı kampanyalar için `action: "list_campaigns"` eklendi. Liste yalnızca küçük seçim metadata'sı döndürür (campaign ID/version, title, world ve start adventure); tam manifestoyu veya GM sırlarını içermez. RPC service-role-only'dir ve Edge Function bunu oda GM yetkisini doğruladıktan sonra çağırır.
 
 Kampanya dizini migration'ı `20261228170400_adventure_campaign_directory_v1.sql` ile eklenmiştir. `gm_adventure_list_campaigns_v1()` yalnızca service-role tarafından çalıştırılır ve kayıtlı kampanyaların kompakt seçim metadata'sını döndürür; full manifestoları veya paketleri döndürmez.
+
+## Üretim arayüzünde GM kampanya seçicisi
+
+`s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html` içindeki GM paneline kayıtlı kampanyaları yükleyen ve seçilen sürümü mevcut odaya atayan bir kart eklendi. Bu kart kalıcı Supabase kullanıcı oturumu ve oda `gm_key` yetkisi olmadan çalışmaz; oyuncu davet anahtarını kullanmaz. Paket import/publish ekranı henüz yoktur. Arayüzdeki inline JavaScript blokları için `scripts/check-standalone-inline-js.mjs` CI sözdizimi denetimi eklendi.
