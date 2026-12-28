@@ -190,6 +190,42 @@ BEGIN
 
   RAISE NOTICE 'PASS: S-02 derives armor/shield proficiency penalties, Stealth disadvantage, Mithral exception and spellcasting block from persisted equipment.';
 
+  -- "All armor" proficiency does not silently grant shield proficiency.
+  UPDATE public.dnd_players
+     SET character = character || jsonb_build_object(
+       'class','Wizard',
+       'armorProficiencies',jsonb_build_array('tüm zırhlar'),
+       'classArmorProficiencies','[]'::jsonb,
+       'inventoryState',jsonb_build_object(
+         'version',1,
+         'items',jsonb_build_array(jsonb_build_object(
+           'instanceId','armor-rule-test-all-armor-not-shield',
+           'name','Kalkan','quantity',1,'equippedSlot','shield',
+           'snapshot',jsonb_build_object('category','shield','ac',2)
+         ))
+       )
+     )
+   WHERE id=v_player_two AND room_id=v_room_id;
+  SELECT character INTO v_character
+    FROM public.dnd_players WHERE id=v_player_two AND room_id=v_room_id;
+  v_state := gm_s02.character_armor_rule_state(v_character);
+  IF v_state->>'shield_proficient'<>'false'
+     OR v_state->>'spellcasting_blocked'<>'true' THEN
+    RAISE EXCEPTION 'S02_ALL_ARMOR_PROFICIENCY_GRANTED_SHIELD: %',v_state;
+  END IF;
+
+  -- An explicit shield proficiency is recognized independently.
+  UPDATE public.dnd_players
+     SET character = jsonb_set(character,'{armorProficiencies}','["kalkan"]'::jsonb,true)
+   WHERE id=v_player_two AND room_id=v_room_id;
+  SELECT character INTO v_character
+    FROM public.dnd_players WHERE id=v_player_two AND room_id=v_room_id;
+  v_state := gm_s02.character_armor_rule_state(v_character);
+  IF v_state->>'shield_proficient'<>'true'
+     OR v_state->>'spellcasting_blocked'<>'false' THEN
+    RAISE EXCEPTION 'S02_EXPLICIT_SHIELD_PROFICIENCY_NOT_RECOGNIZED: %',v_state;
+  END IF;
+
   -- Unknown armor classification must fail closed for spell and roll safety.
   UPDATE public.dnd_players
      SET character = character || jsonb_build_object(
