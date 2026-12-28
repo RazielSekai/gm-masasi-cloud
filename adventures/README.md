@@ -38,6 +38,37 @@ V1, S-02 silah saldırısı ve inisiyatif makbuzları için okuma projeksiyonu k
 
 Geçiş adayları yalnızca sunucu tarafından verilen aktif düğümün paket içindeki geçişlerine bağlanabilir ve aynı önerideki olay operation_id'lerine referans vermelidir. Bütün kanıtlar çözümlense bile geçiş, türlenmiş bir tamamlanma politikası tanımlanana kadar `blocked` kalır. Bu doğrulama **geçişi kabul etmez ve aktif düğümü ilerletmez**.
 
+
+## Türlenmiş Tamamlanma Politikası V1
+
+Geçişte isteğe bağlı `completion_policy` tanımlanabilir. Bu alan, eski `completion_conditions` metinlerinin yerine geçmez; onlar açıklayıcı metin olarak kalır. Politika sürüm 1'de koşullar örtük olarak **ALL / hepsi** mantığıyla değerlendirilir:
+
+```json
+{
+  "completion_policy": {
+    "policy_version": 1,
+    "requirements": [
+      {
+        "requirement_id": "requirement:kervan-izi",
+        "event_type": "clue_discovered",
+        "source_kind": "memory_shadow_event",
+        "subject_ref": "clue:kervan-izi",
+        "memory_change_type": "added"
+      }
+    ]
+  }
+}
+```
+
+Desteklenen koşul türleri:
+
+- `clue_discovered`, `npc_fact_learned`, `quest_changed`, `decision_recorded`, `open_thread_changed`: Tam eşleşen türlenmiş özne ve desteklenen `Memory Shadow change_type` gerekir. Kaynak, Resolver'dan geçmiş `source_confirmed_provenance` olmalıdır.
+- `roll_resolved`: S-02 makbuzundaki yetenek ve `success/failure` sonucu koşulla eşleşmelidir; kaynak `mechanical_result` olmalıdır.
+
+Bir politikada 1–12 koşul bulunabilir. Koşulların her biri ayrı bir çözülmüş olay kaydıyla karşılanmalıdır; tek olay kaydı iki koşul için yeniden kullanılamaz. Oyuncu mesajı, anlatı kaydı, GM_UPDATE_V4 makbuzu ve desteklenmeyen olay türleri tamamlanma koşulu değildir.
+
+Politika değerlendirmesi yalnızca kanıtların tanımlı koşullarla eşleşip eşleşmediğini raporlar. Bütün koşullar eşleştiğinde bile sonuç `status=blocked`, `reason=truth_authority_missing` olur. `truth_confirmed=false` ve `advancement_eligible=false` değişmez. Oda kapsamlı, yetkili macera/dünya durumu projeksiyonu eklenmeden geçiş kabulü veya düğüm ilerletme yapılmaz.
+
 ## Bilinçli olarak kapsam dışı
 
 - Aktif oda/kampanya ilerleme durumu ve olay defteri yoktur.
