@@ -441,5 +441,8 @@ test('ekonomi referansı uygulamada salt okunur gösterilir ve para bakiyesi cur
   assert.match(html, /inventoryEconomyReferenceHtml/);
   assert.match(html, /currency_ops/);
   assert.match(html, /Bakiyeyi oyuncu değiştiremez/);
+  assert.match(html, /coinValueInCopper\(state\.currency\)/);
+  assert.match(html, /formatCopperValue\(coinCopper\)/);
+  assert.match(html, /Değer karşılığı/);
   assert.equal((html.match(/data-inventory-currency/g) || []).length, 0);
 });
