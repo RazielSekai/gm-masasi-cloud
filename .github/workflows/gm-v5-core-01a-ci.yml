@@ -2,7 +2,7 @@ name: GM Masası V5 CORE-01A CI
 
 on:
   push:
-    branches: [feature/core-01a, feature/v5-narrative-bridge-20261226, feature/v5-full-integration-20261226, feature/2014-extra-attack-loading]
+    branches: [feature/core-01a, feature/v5-narrative-bridge-20261226, feature/v5-full-integration-20261226, feature/2014-extra-attack-loading, feature/scene-combatant-token-bindings]
     paths:
       - '.github/workflows/gm-v5-core-01a-ci.yml'
       - 'supabase/migrations/20261226010000_v5_core_01a_encounter_shell.sql'
@@ -28,6 +28,13 @@ on:
       - 'supabase/migrations/20261226130000_s02_v5_narrative_runtime_bridge.sql'
       - 'supabase/migrations/20261228130000_s02_two_weapon_bonus_action_v1.sql'
       - 'supabase/migrations/20261228140000_s02_extra_attack_loading_v1.sql'
+      - 'supabase/migrations/20261228150000_s02_scene_combatant_token_bindings_v1.sql'
+      - 'supabase/migrations/20261228160000_s02_scene_actor_binding_read_privacy_v1.sql'
+      - 'tests/gm-v5-core-01a/s02-scene-combatant-bindings.sql'
+      - 's02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html'
+      - 's02/GM_Masasi_A16_35_1_S02.html'
+      - 'docs/s02/GM_Masasi_A16_35_1_V5_Test.html'
+      - 'gm_scene/**'
       - 'tests/gm-v5-core-01a/s02-runtime-narrative-bridge.sql'
       - 's02/v5-encounter.js'
       - 'gm_scene/**'
@@ -56,6 +63,13 @@ on:
       - 'supabase/migrations/20261226130000_s02_v5_narrative_runtime_bridge.sql'
       - 'supabase/migrations/20261228130000_s02_two_weapon_bonus_action_v1.sql'
       - 'supabase/migrations/20261228140000_s02_extra_attack_loading_v1.sql'
+      - 'supabase/migrations/20261228150000_s02_scene_combatant_token_bindings_v1.sql'
+      - 'supabase/migrations/20261228160000_s02_scene_actor_binding_read_privacy_v1.sql'
+      - 'tests/gm-v5-core-01a/s02-scene-combatant-bindings.sql'
+      - 's02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html'
+      - 's02/GM_Masasi_A16_35_1_S02.html'
+      - 'docs/s02/GM_Masasi_A16_35_1_V5_Test.html'
+      - 'gm_scene/**'
       - 'tests/gm-v5-core-01a/s02-runtime-narrative-bridge.sql'
       - 's02/v5-encounter.js'
       - 's02/GM_Masasi_A16_35_1_S02.html'
@@ -299,12 +313,16 @@ jobs:
           PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226140000_s02_chat_request_idempotency_v1.sql
           PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226170000_s02_scene_engine_storage_v1.sql
           PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226171000_s02_scene_storage_entity_validation_fix.sql
+          PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228150000_s02_scene_combatant_token_bindings_v1.sql
+          PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228160000_s02_scene_actor_binding_read_privacy_v1.sql
 
       - name: Prove player-bound S-02 narrative bridge and idempotent chat writes
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-runtime-narrative-bridge.sql
 
       - name: Prove GM-only scene persistence, multiplayer reads, revision conflicts and retries
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-scene-storage.sql
+      - name: Prove scene tokens bind only to active authoritative combatants
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-scene-combatant-bindings.sql
 
       - name: Runtime public-key registry lifecycle acceptance
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/key-registry.sql

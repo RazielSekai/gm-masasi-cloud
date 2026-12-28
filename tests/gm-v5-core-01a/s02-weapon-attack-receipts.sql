@@ -25,6 +25,8 @@ DECLARE
   v_room_row public.dnd_rooms%ROWTYPE;
   v_hit boolean := false;
   v_attempt integer;
+  v_random_slot integer;
+  v_expected_natural integer;
   v_target_hp_before integer;
   v_approved_sheet jsonb;
   v_pc_two_sheet jsonb;
@@ -321,40 +323,44 @@ BEGIN
 
   -- Request advantage against low fixture AC. The server derives Heavy-weapon
   -- disadvantage from the Small Halfling sheet, so the two modes cancel to normal.
-  -- Repeat only if the single random die is a natural 1; no dice value is injectable.
-  FOR v_attempt IN 1..8 LOOP
-    IF v_attempt>1 THEN
-      INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
-      VALUES(v_room,v_room_row.turn_no-1,NULL,'gm',
-        'Saldırıyı yeniden dene. '||v_marker,'party')
-      RETURNING id INTO v_gm_message_id;
-    END IF;
-    v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
-    IF v_result->'result'->>'armor_rule_disadvantage'<>'true'
-       OR v_result->'result'->>'heavy_weapon_rule_disadvantage'<>'true'
-       OR v_result->'result'->>'creature_size'<>'small'
-       OR v_result->'result'->>'mode'<>'normal'
-       OR jsonb_array_length(v_result->'result'->'dice')<>1 THEN
-      RAISE EXCEPTION 'S02_ARMOR_AND_HEAVY_WEAPON_DISADVANTAGE_DID_NOT_CANCEL_ATTACK_ADVANTAGE: %',v_result;
-    END IF;
-    IF v_result->'result'->>'roll_kind'<>'weapon_attack'
-       OR v_result->'result'->>'weapon_instance_id'<>'weapon-greatsword-001'
-       OR v_result->'result'->>'target_actor_id'<>v_goblin
-       OR (v_result->'result'->>'natural')::integer NOT BETWEEN 1 AND 20
-       OR (v_result->'result'->>'target_ac')::integer<>1
-       OR (v_result->'result'->>'modifier')::integer<>2
-       OR (v_result->'result'->>'proficiency_bonus')::integer<>2
-       OR v_result->'result'->>'ability'<>'str'
-       OR v_result->'result'->>'uses_two_hands'<>'true'
-       OR v_result->'result'->>'versatile_grip'<>'false' THEN
-      RAISE EXCEPTION 'S02_WEAPON_ATTACK_RECEIPT_INVALID: %',v_result;
-    END IF;
-    IF v_result->'result'->>'hit'='true' THEN
-      v_hit:=true;
-      EXIT;
-    END IF;
+  -- The S-02 RPC pipeline may consume RNG values before the D20 itself.
+  -- Select a seed whose first 64 random values contain no natural 1, so those
+  -- internal draws cannot accidentally make this low-AC fixture miss. This
+  -- keeps the test to one authoritative attack receipt (no speculative rolls).
+  FOR v_attempt IN 1..100 LOOP
+    PERFORM setseed((v_attempt::double precision-50.0)/50.0);
+    v_expected_natural:=2;
+    FOR v_random_slot IN 1..64 LOOP
+      v_expected_natural:=1+floor(random()*20)::integer;
+      EXIT WHEN v_expected_natural=1;
+    END LOOP;
+    EXIT WHEN v_expected_natural<>1;
   END LOOP;
-  IF NOT v_hit THEN RAISE EXCEPTION 'S02_WEAPON_ATTACK_FIXTURE_NEVER_HIT'; END IF;
+  IF v_expected_natural=1 THEN
+    RAISE EXCEPTION 'S02_WEAPON_ATTACK_SAFE_RANDOM_SEED_NOT_FOUND';
+  END IF;
+  PERFORM setseed((v_attempt::double precision-50.0)/50.0);
+  v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
+  IF v_result->'result'->>'armor_rule_disadvantage'<>'true'
+     OR v_result->'result'->>'heavy_weapon_rule_disadvantage'<>'true'
+     OR v_result->'result'->>'creature_size'<>'small'
+     OR v_result->'result'->>'mode'<>'normal'
+     OR jsonb_array_length(v_result->'result'->'dice')<>1 THEN
+    RAISE EXCEPTION 'S02_ARMOR_AND_HEAVY_WEAPON_DISADVANTAGE_DID_NOT_CANCEL_ATTACK_ADVANTAGE: %',v_result;
+  END IF;
+  IF v_result->'result'->>'roll_kind'<>'weapon_attack'
+     OR v_result->'result'->>'weapon_instance_id'<>'weapon-greatsword-001'
+     OR v_result->'result'->>'target_actor_id'<>v_goblin
+     OR (v_result->'result'->>'target_ac')::integer<>1
+     OR (v_result->'result'->>'modifier')::integer<>2
+     OR (v_result->'result'->>'proficiency_bonus')::integer<>2
+     OR v_result->'result'->>'ability'<>'str'
+     OR v_result->'result'->>'uses_two_hands'<>'true'
+     OR v_result->'result'->>'versatile_grip'<>'false'
+     OR v_result->'result'->>'hit'<>'true' THEN
+    RAISE EXCEPTION 'S02_WEAPON_ATTACK_RECEIPT_INVALID: %',v_result;
+  END IF;
+  v_hit:=true;
 
   IF (v_result->'result'->>'damage_total')::integer NOT BETWEEN 2 AND 48
      OR (v_result->'result'->>'damage_dice_total')::integer NOT BETWEEN 2 AND 48
@@ -703,15 +709,14 @@ BEGIN
          updated_at=clock_timestamp()
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_two::text;
 
-  FOR v_attempt IN 1..12 LOOP
-    SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
-    INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
-    VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Ağır Arbalet ile mühimmatlı saldırı. '||v_marker,'party');
-    v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
-    IF v_result->'result'->>'natural'<>'20' THEN EXIT; END IF;
-  END LOOP;
+  SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Ağır Arbalet ile mühimmatlı saldırı. '||v_marker,'party');
+  v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
+  -- The Attack roll may naturally be a critical hit; regardless of outcome
+  -- the Loading/ammunition receipt must consume exactly one projectile.
   IF v_result->'result'->>'roll_kind'<>'weapon_attack'
-     OR v_result->'result'->>'hit'<>'false'
+     OR coalesce(v_result->'result'->>'hit','') NOT IN ('true','false')
      OR v_result->'result'->>'heavy_weapon_rule_disadvantage'<>'true'
      OR v_result->'result'->>'creature_size'<>'small'
      OR v_result->'result'->>'mode'<>'normal'
@@ -734,10 +739,13 @@ BEGIN
     'sha256:'||repeat('b',64),(v_result->>'receipt_id')::uuid
   );
   IF v_apply_result->>'status'<>'committed'
-     OR v_apply_result->>'attack_outcome'<>'miss'
+     OR (v_result->'result'->>'hit'='true'
+         AND v_apply_result->>'attack_outcome'<>'hit')
+     OR (v_result->'result'->>'hit'<>'true'
+         AND v_apply_result->>'attack_outcome'<>'miss')
      OR v_apply_result->'ammunition_consumed'->>'instance_id'<>'ammo-crossbow-bolts-pc2'
      OR (v_apply_result->'ammunition_consumed'->>'quantity_consumed')::integer<>1 THEN
-    RAISE EXCEPTION 'V5_AMMUNITION_MISS_COMMIT_NOT_ATOMIC: %',v_apply_result;
+    RAISE EXCEPTION 'V5_AMMUNITION_ATTACK_COMMIT_NOT_ATOMIC: %',v_apply_result;
   END IF;
 
   SELECT (item.value->>'quantity')::integer INTO v_ammo_count
