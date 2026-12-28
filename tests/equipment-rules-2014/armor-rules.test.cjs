@@ -266,3 +266,29 @@ test('13 kap kapasitesi satırı da envanter kataloğunda temsil edilir', () => 
   const waterskin = catalog.items.find(x => x.name === 'Matara veya maşrapa');
   assert.equal(waterskin.containerCapacity.liquidLiters, 0.5);
 });
+
+test('binekler, su araçları ve binek zırhı kişisel taşıma yüküne iki kez eklenmez', () => {
+  const weight = rules.equipmentCarryWeight([
+    { weight: 2, quantity: 3 },
+    { weight: 480, quantity: 1, carryWeightMode: 'mount' },
+    { weight: 600, quantity: 1, carryWeightMode: 'vehicle' },
+    { weight: 0, quantity: 1, carryWeightMode: 'mount_armor_multiplier' }
+  ], { gp: 50 });
+  assert.equal(weight, 7);
+});
+
+test('binek zırhı ağırlığı bir pound değeri değil, Kanguen çarpanı olarak saklanır', () => {
+  const barding = catalog.items.find(x => x.name === 'Binek Zırhı');
+  assert.equal(barding.weightLb, null);
+  assert.equal(barding.weightMultiplier, '×2');
+  assert.equal(barding.carryWeightMode, 'mount_armor_multiplier');
+  assert.equal(catalog.items.some(x => x.name === 'Eyer (Kızak)' || x.name === 'Eyer (Vagon)'), false);
+});
+
+test('Quick Reference katalog metin kurallarını aktarır; fiyat veya ağırlık uydurmaz', () => {
+  assert.ok(catalog.items.filter(x => x.rulesFull).length >= 40);
+  const largeBottle = catalog.items.find(x => x.name === 'Büyük Şişe');
+  assert.equal(largeBottle.valueText, '');
+  assert.equal(largeBottle.weightLb, null);
+  assert.equal(largeBottle.containerCapacity.liquidMl, 750);
+});
