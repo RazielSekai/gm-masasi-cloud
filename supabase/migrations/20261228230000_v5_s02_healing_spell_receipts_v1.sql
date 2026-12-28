@@ -1,6 +1,27 @@
 -- V5 2014 healing spells: S-02 server rolls, target proof and atomic HP/death-save lifecycle.
 -- Visibility is GM-attested; grid distance does not compute wall/line-of-sight obstruction.
 BEGIN;
+-- Function-body patches below are deliberately guarded: migration must fail closed
+-- if the upstream function source changed or an expected anchor is not unique.
+CREATE TEMP TABLE _gm_v5_healing_patch_session (id boolean) ON COMMIT DROP;
+CREATE OR REPLACE FUNCTION pg_temp.gm_v5_healing_replace_once(
+ p_source text,p_old text,p_new text
+) RETURNS text
+LANGUAGE plpgsql
+AS $guard$
+DECLARE v_count integer;
+BEGIN
+ IF p_old IS NULL OR p_old='' THEN
+   RAISE EXCEPTION 'V5_HEALING_PATCH_EMPTY_SOURCE_ANCHOR';
+ END IF;
+ v_count:=(length(p_source)-length(replace(p_source,p_old,''))) / length(p_old);
+ IF v_count<>1 THEN
+   RAISE EXCEPTION 'V5_HEALING_PATCH_SOURCE_ANCHOR_MISMATCH: expected exactly one occurrence, found %: %',
+     v_count,left(p_old,160);
+ END IF;
+ RETURN replace(p_source,p_old,p_new);
+END;
+$guard$;
 ALTER TABLE gm_s02.roll_requests DROP CONSTRAINT IF EXISTS roll_requests_request_kind_check;
 ALTER TABLE gm_s02.roll_requests ADD CONSTRAINT roll_requests_request_kind_check
  CHECK(request_kind IN ('check','initiative','attack','spell_attack','spell_healing'));
@@ -314,12 +335,12 @@ DECLARE v_def text; v_start integer; v_stop integer; v_loop text := '  FOR v_eff
 ';
 BEGIN
  v_def:=pg_get_functiondef('public.gm_v5_cast_spell_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,jsonb,jsonb)'::regprocedure);
- v_def:=replace(v_def,$old$IF coalesce(v_recipe->>'kind','') NOT IN ('attack','damage')$old$,$new$IF coalesce(v_recipe->>'kind','') NOT IN ('attack','damage','healing')$new$);
- v_def:=replace(v_def,$old$OR (v_recipe->'details' IS NOT NULL AND v_recipe->'details'<>'null'::jsonb
+ v_def:=pg_temp.gm_v5_healing_replace_once(v_def,$old$IF coalesce(v_recipe->>'kind','') NOT IN ('attack','damage')$old$,$new$IF coalesce(v_recipe->>'kind','') NOT IN ('attack','damage','healing')$new$);
+ v_def:=pg_temp.gm_v5_healing_replace_once(v_def,$old$OR (v_recipe->'details' IS NOT NULL AND v_recipe->'details'<>'null'::jsonb
           AND v_recipe->'details'<>'{}'::jsonb)$old$,
   $new$OR (v_recipe->>'kind'<>'healing' AND v_recipe->'details' IS NOT NULL
           AND v_recipe->'details'<>'null'::jsonb AND v_recipe->'details'<>'{}'::jsonb)$new$);
- v_def:=replace(v_def,
+ v_def:=pg_temp.gm_v5_healing_replace_once(v_def,
   $old$    IF v_recipe->>'kind'='damage' AND v_recipe->'trigger'->>'event_type' NOT IN ('spell_cast','attack_resolved') THEN
       RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','unsupported',
         'error_code','SPELL_DAMAGE_TRIGGER_UNSUPPORTED','effect_id',v_recipe->>'effect_id');
@@ -346,9 +367,9 @@ BEGIN
  v_stop:=position('  -- Every effect must have an implemented handler;' in v_def);
  IF v_start=0 OR v_stop=0 OR v_stop<=v_start THEN RAISE EXCEPTION 'HEALING_CAST_EFFECT_LOOP_MARKER_MISSING'; END IF;
  v_def:=substring(v_def from 1 for v_start-1)||v_loop||substring(v_def from v_stop);
- v_def:=replace(v_def,$old$IF coalesce(v_recipe->>'kind','') NOT IN ('attack','damage') THEN$old$,
+ v_def:=pg_temp.gm_v5_healing_replace_once(v_def,$old$IF coalesce(v_recipe->>'kind','') NOT IN ('attack','damage') THEN$old$,
   $new$IF coalesce(v_recipe->>'kind','') NOT IN ('attack','damage','healing') THEN$new$);
- v_def:=replace(v_def,
+ v_def:=pg_temp.gm_v5_healing_replace_once(v_def,
   $old$    IF v_recipe->>'kind'='damage' AND v_recipe->'trigger'->>'event_type'='spell_cast'
        AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements(v_effect_results) x(value)
          WHERE x.value->>'effect_id'=v_recipe->>'effect_id') THEN$old$,
@@ -558,10 +579,10 @@ SELECT value INTO v_attack_recipe
 ';
 BEGIN
  v_def:=pg_get_functiondef('public.gm_v5_cast_spell_owner_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,jsonb,jsonb,uuid)'::regprocedure);
- v_def:=replace(v_def,
+ v_def:=pg_temp.gm_v5_healing_replace_once(v_def,
   $old$       WHERE value->>'kind'='attack' AND value->'trigger'->>'event_type'='spell_cast'$old$,
   $new$       WHERE value->>'kind' IN ('attack','healing') AND value->'trigger'->>'event_type'='spell_cast'$new$);
- v_def:=replace(v_def,$old$  v_result jsonb;
+ v_def:=pg_temp.gm_v5_healing_replace_once(v_def,$old$  v_result jsonb;
 BEGIN$old$,
   $new$  v_result jsonb;
   v_healing_recipe jsonb; v_healing_sum integer; v_healing_amount integer;
@@ -571,24 +592,24 @@ BEGIN$old$,
   v_healing_dice_count integer; v_healing_dice_sides integer; v_healing_spellcasting jsonb;
   v_scene_revision bigint; v_target_state gm_combat.combatant_states%ROWTYPE; v_target_kind text;
 BEGIN$new$);
- v_def:=replace(v_def,
+ v_def:=pg_temp.gm_v5_healing_replace_once(v_def,
   $old$  IF v_roll->>'roll_kind'<>'spell_attack'
      OR v_roll->>'spell_id' IS DISTINCT FROM p_spell_id$old$,
   $new$  IF v_roll->>'roll_kind' NOT IN ('spell_attack','spell_healing')
      OR v_roll->>'spell_id' IS DISTINCT FROM p_spell_id$new$);
- v_def:=replace(v_def,
+ v_def:=pg_temp.gm_v5_healing_replace_once(v_def,
   $old$   WHERE room_id=p_room_id AND member_id=p_caster_member_id
      AND permit_id=v_receipt.permit_id AND request_kind='spell_attack'
    FOR UPDATE;$old$,
   $new$   WHERE room_id=p_room_id AND member_id=p_caster_member_id AND permit_id=v_receipt.permit_id
      AND request_kind=(CASE WHEN v_roll->>'roll_kind'='spell_healing' THEN 'spell_healing' ELSE 'spell_attack' END)
    FOR UPDATE;$new$);
- v_def:=replace(v_def,
+ v_def:=pg_temp.gm_v5_healing_replace_once(v_def,
   $old$  IF v_request IS NULL
      OR v_request->>'request_kind'<>'spell_attack'$old$,
   $new$  IF v_request IS NULL
      OR v_request->>'request_kind'<>(CASE WHEN v_roll->>'roll_kind'='spell_healing' THEN 'spell_healing' ELSE 'spell_attack' END)$new$);
- v_def:=replace(v_def,
+ v_def:=pg_temp.gm_v5_healing_replace_once(v_def,
   $old$        'error_code','S02_SPELL_ATTACK_RECEIPT_REQUIRED');$old$,
   $new$        'error_code',CASE
           WHEN EXISTS (
@@ -610,12 +631,12 @@ DO $death_healing_patch$
 DECLARE v_def text;
 BEGIN
  v_def:=pg_get_functiondef('public.gm_v5_apply_combat_effects_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,uuid,uuid,text,text,jsonb)'::regprocedure);
- v_def:=replace(v_def,$old$  v_skill_ranks jsonb;$old$,
+ v_def:=pg_temp.gm_v5_healing_replace_once(v_def,$old$  v_skill_ranks jsonb;$old$,
   $new$  v_skill_ranks jsonb;
   v_death_enrolled boolean := false;
   v_death_added_unconscious boolean := false;
   v_death_previous_apply text;$new$);
- v_def:=replace(v_def,
+ v_def:=pg_temp.gm_v5_healing_replace_once(v_def,
   $old$    ELSIF v_effect_type='healing' THEN
       v_hp:=least(v_max_hp,v_hp+v_amount);
       v_one:=v_one || jsonb_build_object('amount',v_amount,'healed',v_hp-v_state.hit_points);$old$,
@@ -635,7 +656,7 @@ BEGIN
       END IF;
       v_hp:=least(v_max_hp,v_hp+v_amount);
       v_one:=v_one || jsonb_build_object('amount',v_amount,'healed',v_hp-v_state.hit_points);$new$);
- v_def:=replace(v_def,
+ v_def:=pg_temp.gm_v5_healing_replace_once(v_def,
   $old$    IF v_state.actor_type='player' THEN
       PERFORM set_config('gm_combat.hp_write_authorized','on',true);$old$,
   $new$    IF v_state.actor_type='player' THEN
@@ -644,7 +665,7 @@ BEGIN
         PERFORM set_config('gm_death2014.applying','on',true);
       END IF;
       PERFORM set_config('gm_combat.hp_write_authorized','on',true);$new$);
- v_def:=replace(v_def,
+ v_def:=pg_temp.gm_v5_healing_replace_once(v_def,
   $old$      IF NOT FOUND THEN RAISE EXCEPTION 'V5_PC_S02_APPROVAL_SYNC_FAILED'; END IF;
       UPDATE gm_combat.combatant_states$old$,
   $new$      IF NOT FOUND THEN RAISE EXCEPTION 'V5_PC_S02_APPROVAL_SYNC_FAILED'; END IF;
@@ -657,7 +678,7 @@ BEGIN
         PERFORM set_config('gm_death2014.applying',coalesce(nullif(v_death_previous_apply,''),'off'),true);
       END IF;
       UPDATE gm_combat.combatant_states$new$);
- v_def:=replace(v_def,$old$    v_seq:=v_seq+1;$old$,
+ v_def:=pg_temp.gm_v5_healing_replace_once(v_def,$old$    v_seq:=v_seq+1;$old$,
   $new$    v_death_enrolled:=false;
     v_death_added_unconscious:=false;
     v_death_previous_apply:=NULL;
