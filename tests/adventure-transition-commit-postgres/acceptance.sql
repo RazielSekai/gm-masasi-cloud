@@ -15,6 +15,7 @@ DECLARE
   v_missing_v4 jsonb;
   v_cursor jsonb;
   v_read_receipt jsonb;
+  v_context jsonb;
   v_caught boolean := false;
 BEGIN
   IF NOT has_schema_privilege('anon','gm_adventure','USAGE')
@@ -32,11 +33,14 @@ BEGIN
      AND NOT has_table_privilege('service_role','gm_adventure.transition_receipts','SELECT')
      AND NOT has_table_privilege('service_role','gm_adventure.transition_receipts','INSERT')
      AND has_function_privilege('service_role','public.gm_adventure_get_cursor_v1(uuid)','EXECUTE')
+     AND has_function_privilege('service_role','public.gm_adventure_get_transition_context_v1(uuid,integer)','EXECUTE')
      AND has_function_privilege('service_role','public.gm_adventure_get_transition_receipt_v1(uuid,uuid)','EXECUTE')
      AND has_function_privilege('service_role','public.gm_adventure_initialize_cursor_v1(uuid,text,text,text)','EXECUTE')
      AND has_function_privilege('service_role','public.gm_adventure_commit_transition_v1(uuid,jsonb)','EXECUTE')
      AND NOT has_function_privilege('anon','public.gm_adventure_commit_transition_v1(uuid,jsonb)','EXECUTE')
-     AND NOT has_function_privilege('authenticated','public.gm_adventure_commit_transition_v1(uuid,jsonb)','EXECUTE') THEN
+     AND NOT has_function_privilege('authenticated','public.gm_adventure_commit_transition_v1(uuid,jsonb)','EXECUTE')
+     AND NOT has_function_privilege('anon','public.gm_adventure_get_transition_context_v1(uuid,integer)','EXECUTE')
+     AND NOT has_function_privilege('authenticated','public.gm_adventure_get_transition_context_v1(uuid,integer)','EXECUTE') THEN
     NULL;
   ELSE
     RAISE EXCEPTION 'ADVENTURE_RPC_OR_TABLE_PRIVILEGE_BOUNDARY_INVALID';
@@ -47,11 +51,77 @@ BEGIN
     RAISE EXCEPTION 'ADVENTURE_PRIVATE_TABLE_RLS_DISABLED';
   END IF;
 
-  INSERT INTO public.dnd_rooms(id,turn_no,gm_memory)
-  VALUES(v_room_id,5,'{"revision":1,"quests":[],"clues":[],"decisions":[],"open_threads":[]}'::jsonb);
+  INSERT INTO public.dnd_rooms(id,room_code,world_state,turn_no,gm_memory)
+  VALUES(v_room_id,'R101','Kervan yolu',5,'{"revision":1,"quests":[],"clues":[],"decisions":[],"open_threads":[]}'::jsonb);
+
+  INSERT INTO public.dnd_players(id,room_id,role)
+  VALUES('40000000-0000-4000-8000-000000000101',v_room_id,'player');
+
+  INSERT INTO public.dnd_messages(id,room_id,turn_no,player_id,kind,content)
+  VALUES
+    (41,v_room_id,4,'40000000-0000-4000-8000-000000000101','action','Mührü inceliyorum.'),
+    (39,v_room_id,3,'40000000-0000-4000-8000-000000000101','action','Eski tur eylemi.');
+
+  INSERT INTO public.narrative_receipts(room_id,request_id,accepted_turn_no,status)
+  VALUES(v_room_id,v_v4_receipt_id,4,'applied');
 
   INSERT INTO public.dnd_gm_update_v4_receipts(room_id,request_id,accepted_turn_no,mechanical_payload)
-  VALUES(v_room_id,v_v4_receipt_id,4,'{"turn":4,"base_revision":0}'::jsonb);
+  VALUES(v_room_id,v_v4_receipt_id,4,
+    '{"turn":4,"base_revision":0,"memory":{"revision":1,"quests":[],"clues":[],"decisions":[],"open_threads":[]},"narrative":"Kervan yolu."}'::jsonb);
+
+  INSERT INTO public.dnd_memory_shadow_runs(id,room_id,request_id,turn_no,status)
+  VALUES
+    ('50000000-0000-4000-8000-000000000101',v_room_id,v_v4_receipt_id,4,'applied'),
+    ('50000000-0000-4000-8000-000000000102',v_room_id,v_v4_receipt_id,4,'previewed');
+
+  INSERT INTO public.dnd_memory_evidence_events(
+    id,room_id,shadow_run_id,event_index,operation_id,event_kind,collection_name,
+    subject_key,change_type,label,claim,basis,proof_status,evidence_message_ids,evidence_snapshot
+  ) VALUES (
+    '60000000-0000-4000-8000-000000000101',v_room_id,
+    '50000000-0000-4000-8000-000000000101',1,11,'clue','clues',
+    'sealed-letter','added','Mühürlü mektup','Raziel mektubun mührünü fark etti.',
+    'direct_message','source_confirmed',ARRAY[41]::bigint[],
+    '{"turn_no":4,"message_ids":[41]}'::jsonb
+  );
+
+  INSERT INTO gm_s02.roll_requests(
+    room_id,member_id,gm_message_id,request_kind,marker_index,permit_id,rpc_result
+  ) VALUES (
+    v_room_id,'40000000-0000-4000-8000-000000000101',40,'check',0,
+    '70000000-0000-4000-8000-000000000101',
+    '{"result":{"ability":"wis","skill":null,"dc":15,"total":18,"natural":12}}'::jsonb
+  );
+  INSERT INTO gm_s02.receipts(id,permit_id,room_id,member_id,turn_no,result,consumed_at)
+  VALUES (
+    '80000000-0000-4000-8000-000000000101',
+    '70000000-0000-4000-8000-000000000101',
+    v_room_id,'40000000-0000-4000-8000-000000000101',4,
+    '{"total":18}'::jsonb,now()
+  );
+
+  v_context := public.gm_adventure_get_transition_context_v1(v_room_id,4);
+  IF v_context->>'status'<>'found'
+     OR v_context->'canonical_snapshot'->>'turn_no'<>'5'
+     OR v_context->'canonical_snapshot'->>'memory_revision'<>'1'
+     OR jsonb_array_length(v_context->'sources'->'player_messages')<>1
+     OR v_context->'sources'->'player_messages'->0->>'id'<>'41'
+     OR jsonb_array_length(v_context->'sources'->'check_receipts')<>1
+     OR v_context->'sources'->'check_receipts'->0->>'receipt_id'<>'80000000-0000-4000-8000-000000000101'
+     OR v_context->'sources'->'check_receipts'->0->'result'->>'success'<>'true'
+     OR jsonb_array_length(v_context->'sources'->'memory_shadow_runs')<>1
+     OR v_context->'sources'->'memory_shadow_runs'->0->>'status'<>'applied'
+     OR jsonb_array_length(v_context->'sources'->'memory_shadow_runs'->0->'events')<>1
+     OR jsonb_array_length(v_context->'sources'->'gm_update_receipts')<>1
+     OR v_context->'sources'->'gm_update_receipts'->0->>'narrative_status'<>'applied' THEN
+    RAISE EXCEPTION 'ADVENTURE_TRANSITION_CONTEXT_PROJECTION_FAILED: %',v_context;
+  END IF;
+
+  IF public.gm_adventure_get_transition_context_v1(v_room_id,5)->>'error_code'
+       <>'ADVENTURE_CONTEXT_EVIDENCE_TURN_NOT_COMMITTED' THEN
+    RAISE EXCEPTION 'ADVENTURE_FUTURE_EVIDENCE_TURN_NOT_REJECTED';
+  END IF;
+
 
   v_result := public.gm_adventure_initialize_cursor_v1(
     v_room_id,'raziel-revenge','1.0.0','node:prologue'
