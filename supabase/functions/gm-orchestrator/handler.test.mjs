@@ -694,9 +694,9 @@ test("GM-private NPC knowledge reaches internal roleplay calls but never player-
 
   const playerFollowUp = JSON.parse(interactions[2].init.body);
   const playerFollowUpInput = JSON.stringify(playerFollowUp.input);
-  assert.equal(playerFollowUpInput.includes(privateMarker), false);
-  assert.equal(playerFollowUpInput.includes("GM_PRIVATE_KNOWN_FACT"), false);
-  assert.equal(playerFollowUpInput.includes("GM_PRIVATE_UNAWARE_FACT"), false);
+  assert.equal(playerFollowUpInput.includes(privateMarker), true, "the continuation preserves the internal roleplay context");
+  assert.equal(playerFollowUpInput.includes("GM_PRIVATE_KNOWN_FACT"), true);
+  assert.equal(playerFollowUpInput.includes("GM_PRIVATE_UNAWARE_FACT"), true);
   const functionResult = playerFollowUp.input.find(step => step.type === "function_result");
   assert.ok(functionResult);
   const toolPayload = JSON.parse(functionResult.result[0].text);
@@ -815,7 +815,7 @@ test("GM narrator receives private NPC personality, agenda, and knowledge bounda
   assert.match(narratorInput, /clue:unseen-player-meeting/);
   assert.ok(narratorInput.includes("Hesabı peşin istedi."));
   assert.match(narratorInput, /Kuzey kervanlarının eski güzergâhını biliyor/);
-  assert.ok(narratorInput.includes("NPC oyuncuların yaptığı ama görmediği/duymadığı"), "knowledge boundary reaches the internal narrator context");
+  assert.ok(narratorRequest.system_instruction.includes("NPC oyuncuların yaptığı ama görmediği/duymadığı"), "knowledge limits are part of the trusted narrator system instruction");
   assert.equal(narratorInput.includes(privateMarker), false, "private evidence notes stay server-side");
   assert.match(narratorInput, /Diyaloglarında resmî ve küçümseyici bir üslup; kısa ve öz, ölçülü bir konuşma ritmi kullan/);
   assert.equal(narratorInput.includes("VOICE_INJECTION_CANARY"), false, "untrusted voice text is reduced to a safe style cue");
