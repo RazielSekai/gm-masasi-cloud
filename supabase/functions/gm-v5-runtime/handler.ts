@@ -1022,7 +1022,7 @@ async function callOwner(
   fetchImpl: Fetcher,
   supabaseUrl: string,
   serviceKey: string,
-  action: "execute" | "query_result" | "query_encounter" | "resolve_initiative" | "apply_effects" | "cast_spell" | "apply_attack_receipt" | "advance_turn",
+  action: "execute" | "query_result" | "query_encounter" | "resolve_initiative" | "apply_effects" | "cast_spell" | "apply_attack_receipt" | "apply_class_feature_receipt" | "advance_turn",
   request: OwnerDigestInput & { request_id: string; request_digest: string },
   attestation: RuntimeAttestation,
 ): Promise<AnyRecord> {
