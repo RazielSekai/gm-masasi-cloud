@@ -4,7 +4,7 @@
 
 Bir GM, kampanya manifestosunda kayıtlı ve bütün paketleri özel depoda doğrulanmış bir macerayı mevcut oyun odasına atayabilir. Atama, oda kaydından bağımsız bir idari işlem olarak çalışır; eski `dnd_create_room(p_room_name, p_player_name)` imzasını veya oyuncu davet akışını değiştirmez.
 
-Endpoint ayrıca atanmış odanın aktif sahne GM bağlamını döndürür. Bu çıktı oyuncu istemcisine veya genel `gm-context` gateway'ine yönlendirilmemelidir.
+Endpoint ayrıca (a) kayıtlı kampanyalar için kompakt bir seçim listesi ve (b) atanmış odanın aktif sahne GM bağlamını döndürür. Bu liste tam manifestoyu içermez; GM bağlamı oyuncu istemcisine veya genel `gm-context` gateway'ine yönlendirilmemelidir.
 
 ### Yetkilendirme sınırı
 
@@ -19,8 +19,20 @@ Yalnızca oyuncu `invite_key` değeri yeterli değildir. İstek gövdesindeki `r
 
 Endpoint: `POST /functions/v1/gm-adventure-admin`
 
-İki işlem aynı protokolü kullanır. Her iki işlemde de `room_code` ve `gm_key` zorunludur.
+Üç işlem aynı protokolü kullanır. Her işlemde `room_code` ve `gm_key` üç işlemde de zorunludur.
 
+#### Kayıtlı kampanyaları listeleme
+
+```json
+{
+  "protocol": "GM_ADVENTURE_ADMIN_V1",
+  "action": "list_campaigns",
+  "room_code": "ABC123",
+  "gm_key": "[GM oda anahtarı]"
+}
+```
+
+Sonuç, en fazla 100 kayıtlı kampanya için yalnızca `campaign_id`, `campaign_version`, `title`, dünya paketi kimliği/sürümü, başlangıç macera kimliği ve kayıt zamanını içerir. Full manifest payload, private object path veya GM sırları bu RPC sonucunda yer almaz. Listeleme de kalıcı kullanıcı + oda GM doğrulamasından sonra yapılır. Henüz kayıtlı kampanya yoksa boş liste döner.
 #### Kampanya atama
 
 ```json
@@ -79,6 +91,7 @@ Canlı ortamda, ayrı inceleme ve onaydan sonra şu migration'lar sırasıyla uy
 1. `20261228170100_adventure_transition_commit_v1.sql`
 2. `20261228170200_adventure_package_registry_v1.sql`
 3. `20261228170300_adventure_room_campaign_assignment_v1.sql`
+4. `20261228170400_adventure_campaign_directory_v1.sql`
 
 Her üçü bu araştırma dalında PostgreSQL 17 disposable acceptance testlerinden geçmiştir; henüz canlı Supabase projesine uygulanmamıştır.
 
@@ -92,7 +105,7 @@ Her üçü bu araştırma dalında PostgreSQL 17 disposable acceptance testlerin
 - Admin endpoint'in gerçek Storage okuması ve oda ataması smoke-test edilmeli.
 - Ancak bundan sonra `gm-orchestrator` için `GM_ADVENTURE_CONTEXT_ENABLED=true` açılmalı.
 
-Bu repoda publisher, registry, loader ve admin endpoint kodu vardır; fakat kullanıcıya açık paket import/publish ekranı ve kampanya seçme UI'sı henüz yoktur. Mevcut API, bilinen manifest kimliği/sürümü ile oda ataması yapabilir. Private bucket provision edilmediği ve canlı migration/deploy olmadığı için bugün canlı odalarda kullanıma hazır değildir.
+Bu repoda publisher, registry, loader ve admin endpoint kodu vardır; fakat kullanıcıya açık paket import/publish ekranı ve kampanya seçme UI'sı henüz yoktur. Mevcut API, kayıtlı kampanyaları listeler ve bilinen manifest kimliği/sürümü ile oda ataması yapabilir. Ancak kullanıcıya açık kampanya seçme ve paket import/publish ekranı henüz yoktur. Private bucket provision edilmediği ve canlı migration/deploy olmadığı için bugün canlı odalarda kullanıma hazır değildir.
 
 ### V1 sınırı ve önemli oyun kuralı
 
