@@ -22,6 +22,9 @@ test("Oyuncu anlatıcısı tur özeti değil, mevcut hamlenin sahnesini üretmey
   assert.match(source, /oyuncuya açık NPC kimliğini kullan/);
   assert.match(source, /KISA VE OYNANABİLİR TUR/);
   assert.match(source, /DOĞRUDAN HAMLEYE YANIT/);
+  assert.match(source, /META SORU \/ OYUNCUYA YOL GÖSTERME/);
+  assert.match(source, /BAŞARILI BİLGİ\/KEŞİF KONTROLÜ/);
+  assert.match(source, /muhatap NPC kaydında bulunmasa da konuşan bir irade\/varlık olarak değerlendir/);
   assert.doesNotMatch(source, /NARRATIVE_DIRECTOR_V1_INSTRUCTION|ANLATI YÖNETMENİ V1|450–900 Türkçe karakter|mutlak üst sınır/);
   assert.match(source, /const PLAYER_NARRATOR_SYSTEM_INSTRUCTION = `\$\{SYSTEM_INSTRUCTION\}[\s\S]*?\$\{PLAYER_NARRATION_INSTRUCTION\}[\s\S]*?\$\{DND_5E_ROLL_REQUEST_INSTRUCTION\}[\s\S]*?\$\{DND_PLAY_LOOP_INSTRUCTION\}`;/);
   assert.match(source, /const DND_PLAY_LOOP_INSTRUCTION = `D&D 5E 2014 — EYLEM ÇÖZÜMLEME VE SAHNE KÖPRÜSÜ/);
