@@ -62,7 +62,8 @@ Bir araçtan sonuç aldıktan sonra yalnızca o sonuçtaki doğrulanmış bilgil
 const PLAYER_NARRATION_INSTRUCTION = `OYUN İÇİ SAHNE ANLATICISI
 Oyuncuya görünen yanıtın bir olay özeti, tur raporu veya karakter tanıtım özeti değil; oyuncunun o anda yaşadığı sahnenin kendisi olsun.
 - Bu istekteki mevcut oyuncu hamlesine doğrudan karşılık ver. Karakter geçmişi, önceki tur anlatısı veya arka plan bilgisi mevcut eylem değildir; bunları yeniden sahneleme ya da tur özeti gibi sıralama.
-- DOĞRUDAN HAMLEYE YANIT: Oyuncu bir NPC'ye veya sahnede konuşan bir ses/yansıma/varlığa soru sorduğunda, mümkün olan ilk cümlede muhatabın doğrudan cevabını veya diyaloğunu ver; muhatap NPC kaydında bulunmasa da konuşan bir irade/varlık olarak değerlendir. Cevap mevcut kanıtlardan bilinmiyorsa bunu açıkça söyle, bilinmeyen nedeni uydurma ve soruyu "sen ne düşünüyorsun?" diye oyuncuya geri çevirme. Oyuncunun açıkça yaptığı eylemi ("atıldım", "girdim", "dokundum", "aldım", "saldırdım") izin istemeden tamamla; yalnızca gerçekten bir karar ayrıntısı belirsizse veya mekanik sonuç gerekiyorsa dur. Aynı eylem için sonradan yeniden onay isteme.
+- DOĞRUDAN HAMLEYE YANIT: Oyuncu bir NPC'ye veya sahnede konuşan bir ses/yansıma/varlığa soru sorduğunda, mümkün olan ilk cümlede muhatabın doğrudan cevabını veya diyaloğunu ver; muhatap NPC kaydında bulunmasa da konuşan bir irade/varlık olarak değerlendir. Cevap mevcut kanıtlardan bilinmiyorsa bunu açıkça söyle, bilinmeyen nedeni uydurma ve soruyu "sen ne düşünüyorsun?" diye oyuncuya geri çevirme.
+- DOĞRUDAN ÇAĞRI VE KONUŞMA İSTEĞİ: Oyuncu adıyla bir sahne varlığına sesleniyor, "konuş benimle", "bana cevap ver", "anlat", "beni dinle" gibi bir çağrı yapıyor veya doğrudan muhataba soru yöneltiyorsa, bu bir diyalog başlatma eylemidir. İlk anlatı cümlesi içinde muhatabın kendi ağzından, tırnak içinde gerçek bir sözlü repliği bulunmalıdır. Yalnızca enerji titreşimi, uğultu, yankı, bakış, jest veya soyut atmosfer tasviriyle cevap vermiş gibi yapma. Bir yansıma/ruh/zihinsel iz olduğu için konuşamayacağını varsayma; konuşma yeteneğinin bulunmadığı doğrulanmışsa bunu açıkça belirt. Atmosfer tasviri repliğin önüne geçemez. Oyuncunun açıkça yaptığı eylemi ("atıldım", "girdim", "dokundum", "aldım", "saldırdım") izin istemeden tamamla; yalnızca gerçekten bir karar ayrıntısı belirsizse veya mekanik sonuç gerekiyorsa dur. Aynı eylem için sonradan yeniden onay isteme.
 - Birden fazla karakterden söz edildiğinde her birinin hamlesini ve bulunduğu yeri ayrı değerlendir. Farklı yerlerdeki karakterleri birleştirme, birbirlerine yaklaştırma veya karşılaştırma. Karakterlerin karşılaşması yalnızca doğrulanmış konum ve olay akışı bunu gerçekten mümkün kılıyorsa gerçekleşir.
 - Ana metni sahne olarak yaz: karakterin bulunduğu yer, yakın çevrenin doğal tepkisi, anlamlı hareketler ve gerektiğinde doğrudan NPC diyaloğu. "X şunu yaptı, Y bunu gözlemliyor" biçiminde dışarıdan rapor yazma; karakterin o anına içeriden eşlik et.
 - NPC'Yİ GÖZDE CANLANDIR (ZORUNLU): Oyuncu bir NPC ile ilk kez karşılaşıyor, ona sesleniyor veya NPC ilk kez konuşmaya giriyorsa repliğe geçmeden önce/aynı sahne içinde karşısındaki kişiyi tanıt. Oyuncu yalnızca "bir ses" veya adsız bir replik duymasın. Önce doğrulanmış NPC kaydındaki ırk/tür, yaklaşık yaş, cinsiyet (kayıtlıysa), beden yapısı/boyu, yüz-saç/ten gibi ayırt edici görünüş, kıyafet/teçhizat ve rol bilgilerini kullan. Önemli bir NPC için en az 2–3 somut, görülebilir ayrıntı ver; ırkını açıkça belirt (ör. elf, insan, cüce, tiefling) ancak yalnızca kayıtta veya sahne kanıtında sabitse. Kayıtta görünüş yoksa ve sahne yeni/önemli bir NPC oluşturuyorsa mekâna ve role uygun, tutarlı bir ırk ve dış görünüş seç: yaklaşık yapı/uzunluk, iki ayırt edici görsel ayrıntı, kıyafet ve ses. Bu yeni ayrıntılar o NPC'nin kalıcı, oyuncuya açık kimliği olur; sonraki karşılaşmalarda değiştirme. Sıradan, önemsiz kalabalık üyelerine uzun profil üretme.
@@ -1445,6 +1446,162 @@ function compactGmInventoryBatch(batch: AnyRecord): AnyRecord {
   };
 }
 
+function normalizeNpcNameMatch(value: unknown): string {
+  if (typeof value !== "string") return "";
+  return value.normalize("NFKD")
+    .toLocaleLowerCase("tr-TR")
+    .replace(/ı/gu, "i")
+    .replace(/\p{M}/gu, "")
+    .replace(/[^a-z0-9]/gu, "");
+}
+
+function npcIdFromSceneName(name: string): string | null {
+  const slug = name.normalize("NFKD")
+    .toLocaleLowerCase("tr-TR")
+    .replace(/ı/gu, "i")
+    .replace(/\p{M}/gu, "")
+    .replace(/[^a-z0-9]+/gu, "-")
+    .replace(/^-+|-+$/gu, "")
+    .slice(0, 70);
+  return slug && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) ? "npc:" + slug : null;
+}
+
+/**
+ * Resolve a player-addressed named scene entity into NPC context even when
+ * campaign memory has not materialized an NPC row yet. Names are grounded
+ * in the active scene, current clues, or already-loaded private NPC context.
+ */
+export function resolveDirectAddressedSceneNpcCandidates(
+  userMessage: string,
+  publicBundle: unknown,
+  verifiedPlayerRoster: unknown = [],
+  existingNpcRecords: unknown = [],
+): AnyRecord[] {
+  if (typeof userMessage !== "string" || !userMessage.trim() || !isRecord(publicBundle)) return [];
+
+  const activeState = isRecord(publicBundle.active_state) ? publicBundle.active_state : publicBundle;
+  const collections = isRecord(publicBundle.collections) ? publicBundle.collections : publicBundle;
+  const scene = typeof activeState.scene === "string" ? activeState.scene.slice(0, 1_200) : "";
+  const clueRows = Array.isArray(collections.clues) ? collections.clues.slice(0, 24) : [];
+  const clueTexts = clueRows.map((row: unknown) => {
+    if (!isRecord(row)) return typeof row === "string" ? row.slice(0, 300) : "";
+    return [row.id, row.key, row.name, row.title, row.info, row.description, row.summary, row.text]
+      .filter((value) => typeof value === "string")
+      .map((value) => String(value).slice(0, 300))
+      .join(" ");
+  }).filter(Boolean);
+  const evidenceTexts = [scene, ...clueTexts].filter(Boolean);
+  const evidence = evidenceTexts.join("\n").slice(0, 8_000);
+  if (!evidence) return [];
+
+  const rosterPlayers = isRecord(verifiedPlayerRoster) && Array.isArray(verifiedPlayerRoster.players)
+    ? verifiedPlayerRoster.players
+    : Array.isArray(verifiedPlayerRoster) ? verifiedPlayerRoster : [];
+  const playerNameParts = new Set<string>();
+  for (const player of rosterPlayers) {
+    if (!isRecord(player) || typeof player.display_name !== "string") continue;
+    for (const part of player.display_name.split(/\s+/u)) {
+      const key = normalizeNpcNameMatch(part);
+      if (key) playerNameParts.add(key);
+    }
+  }
+
+  const loadedNpcRecords = Array.isArray(existingNpcRecords)
+    ? existingNpcRecords.filter((row: unknown) => isRecord(row) && typeof row.name === "string")
+    : [];
+  const names = new Map<string, { name: string; record?: AnyRecord; evidenceCount: number }>();
+  for (const npc of loadedNpcRecords as AnyRecord[]) {
+    const id = String(npc.npc_id || npc.id || npc.key || "");
+    if (!NPC_ID_RE.test(id)) continue;
+    for (const part of npc.name.split(/\s+/u)) {
+      const key = normalizeNpcNameMatch(part);
+      if (key && !names.has(key)) names.set(key, { name: part.slice(0, 80), record: npc, evidenceCount: 0 });
+    }
+  }
+
+  // Only repeated, visibly named words are derived from free scene/clue text.
+  // This avoids promoting ordinary sentence-initial words such as "Sis" or "Kapı".
+  const capitalizedWords = new Map<string, string>();
+  for (const textValue of evidenceTexts) {
+    for (const match of textValue.matchAll(/(?:^|[^\p{L}])([\p{Lu}][\p{L}\p{M}-]{2,})(?=$|[^\p{L}])/gu)) {
+      const displayName = match[1];
+      const key = normalizeNpcNameMatch(displayName);
+      if (key && !capitalizedWords.has(key)) capitalizedWords.set(key, displayName);
+    }
+  }
+  const evidenceTokenKeys = [...evidence.matchAll(/[\p{L}]+/gu)]
+    .map((match) => normalizeNpcNameMatch(match[0]));
+  for (const [key, displayName] of capitalizedWords) {
+    if (!names.has(key)) {
+      names.set(key, {
+        name: displayName,
+        evidenceCount: evidenceTokenKeys.filter((token) => token === key).length,
+      });
+    }
+  }
+
+  const messageTokens = [...userMessage.matchAll(/[\p{L}][\p{L}\p{M}-]*/gu)]
+    .map((match) => match[0]);
+  const messageTokenKeys = messageTokens.map(normalizeNpcNameMatch);
+  const directSpeechIntent = /[?？]|\b(?:konuş|konus|anlat|söyle|soyle|cevap|yanıt|yanit|dinle|açıkla|acikla|benimle|bana|sana|seninle)\b/iu.test(userMessage);
+  const matches: AnyRecord[] = [];
+  const seen = new Set<string>();
+
+  for (const [key, candidate] of names) {
+    if (!messageTokenKeys.includes(key) || playerNameParts.has(key)) continue;
+    const isAddressedAtStart = messageTokenKeys[0] === key ||
+      (messageTokenKeys[0] === "hey" && messageTokenKeys[1] === key);
+    if (!candidate.record && candidate.evidenceCount < 2) continue;
+    if (!directSpeechIntent && !isAddressedAtStart) continue;
+
+    const record = candidate.record;
+    const npcId = record
+      ? String(record.npc_id || record.id || record.key || "")
+      : npcIdFromSceneName(candidate.name);
+    if (!npcId || !NPC_ID_RE.test(npcId) || seen.has(npcId)) continue;
+    seen.add(npcId);
+
+    if (record) {
+      matches.push(record);
+      continue;
+    }
+
+    const relatedFacts = clueRows
+      .filter((row: unknown) => {
+        if (!isRecord(row)) return false;
+        const rowText = [row.id, row.key, row.name, row.title, row.info, row.description, row.summary, row.text]
+          .filter((value) => typeof value === "string").join(" ");
+        return normalizeNpcNameMatch(rowText).includes(key);
+      })
+      .map((row: AnyRecord) => [row.info, row.description, row.summary, row.text, row.title]
+        .find((value) => typeof value === "string" && value.trim()) as string)
+      .filter((value: string | undefined): value is string => !!value)
+      .map((value: string) => value.replace(/[\u0000-\u001f\u007f]/gu, " ").replace(/\s+/gu, " ").trim().slice(0, 180))
+      .filter(Boolean)
+      .slice(0, 4);
+
+    matches.push({
+      npc_id: npcId,
+      name: candidate.name,
+      profile: {
+        summary: "Aktif sahnede adı geçen ve oyuncu tarafından doğrudan muhatap alınan varlık.",
+        details: scene.slice(0, 320),
+      },
+      current_state: {
+        status: "Oyuncu tarafından doğrudan konuşmaya çağrıldı.",
+        in_scene: true,
+        facts: relatedFacts,
+      },
+      known_fact_refs: [],
+      unaware_fact_refs: [],
+      relationships: [],
+      private_agenda: "",
+    });
+    if (matches.length >= 4) break;
+  }
+  return matches;
+}
+
 function safeNpcDisplayName(value: unknown, fallback: string): string {
   if (typeof value !== "string") return fallback;
   const safe = value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
@@ -2348,13 +2505,37 @@ export function createHandler(deps: Dependencies) {
         })
         : null;
       const compactInventoryBatch = inventoryBatch ? compactGmInventoryBatch(inventoryBatch) : null;
+      const existingPrivateNpcRecords = isRecord(initial.privateNarrativeContext) && Array.isArray(initial.privateNarrativeContext.npc_context)
+        ? initial.privateNarrativeContext.npc_context.filter((npc: unknown) => isRecord(npc))
+        : [];
+      const directAddressedNpcRecords = resolveDirectAddressedSceneNpcCandidates(
+        parsed.user_message,
+        initial.bundle,
+        playerRoster,
+        existingPrivateNpcRecords,
+      );
+      const directAddressedNpcNames = directAddressedNpcRecords.map((npc) => safeNpcDisplayName(npc.name, npc.npc_id));
+      const privateNpcRecordsForTurn = [
+        ...directAddressedNpcRecords,
+        ...existingPrivateNpcRecords.filter((npc: AnyRecord) =>
+          !directAddressedNpcRecords.some((directNpc) => directNpc.npc_id === (npc.npc_id || npc.id || npc.key))),
+      ].slice(0, 8);
+      const privateNarrativeContextForTurn: AnyRecord = {
+        ...(isRecord(initial.privateNarrativeContext) ? initial.privateNarrativeContext : {}),
+        npc_context: privateNpcRecordsForTurn,
+      };
+      const activeSceneNpcIds = new Set<string>(parsed.npc_ids);
+      for (const npc of directAddressedNpcRecords) {
+        if (activeSceneNpcIds.size < 8 && typeof npc.npc_id === "string") activeSceneNpcIds.add(npc.npc_id);
+      }
+      const activeSceneNpcRecords = privateNpcRecordsForTurn;
       let privateNpcPlan = { cues: [] as string[], usage: { input: 0, output: 0, thought: 0, total: 0 } };
-      if (initial.privateNarrativeContext !== undefined) {
+      if (privateNarrativeContextForTurn.npc_context.length > 0) {
         try {
           privateNpcPlan = await planPrivateNpcBehavior(
             model,
             geminiKey,
-            initial.privateNarrativeContext,
+            privateNarrativeContextForTurn,
             parsed.user_message,
             initial.bundle,
           );
@@ -2384,9 +2565,14 @@ export function createHandler(deps: Dependencies) {
         JSON.stringify(initial.bundle),
         "DOĞRULANMIŞ OYUNCU LİSTESİ (ZAR VE ENVANTER İŞLEMLERİNDE YALNIZCA BU UUID'LERİ AYNEN KULLAN):",
         JSON.stringify(playerRoster),
-        ...(buildNpcRoleplayContextForNarrator(initial.privateNarrativeContext).length ? [
+        ...(directAddressedNpcNames.length ? [
+          "DOĞRUDAN MUHATAP ALINAN SAHNE VARLIĞI (ismi aktif sahne/ipucu kaydından doğrulandı):",
+          JSON.stringify(directAddressedNpcNames),
+          "Oyuncu bu varlığı doğrudan muhatap alıyor. Bu turda ilk anlatı cümlen, bu varlığın kendi ağzından tırnak içinde duyulabilir bir replik içermeli. Repliği atmosferden önce ver; yalnızca yankı, titreşim, uğultu, bakış veya soyut tepki yazma. Varlığın kayıtlı kişiliğini ve özel gündemini uygula; özel gündemi kendiliğinden ifşa etme.",
+        ] : []),
+        ...(buildNpcRoleplayContextForNarrator(privateNarrativeContextForTurn).length ? [
           "GM-ÖZEL NPC ROL YAPMA BAĞLAMI (yalnızca GM'nin iç simülasyonu içindir; oyuncuya ham hâliyle gösterme):",
-          JSON.stringify(buildNpcRoleplayContextForNarrator(initial.privateNarrativeContext)),
+          JSON.stringify(buildNpcRoleplayContextForNarrator(privateNarrativeContextForTurn)),
           "Bu veriler NPC'nin kalıcı kişiliğini, kendi motivasyonunu/hedefini, kişisel gündemini, ilişkilerini ve bildiği-bilmediği olayları belirler. NPC kendi geçmişi ve oyuncuların bilmediği özel olaylar hakkında bilgi sahibi olabilir. Ancak oyuncuların NPC'nin görmediği/duymadığı eylemlerini bildiğini varsayma. NPC'nin kendi hedeflerinden doğal diyalog, itiraz, teklif, karar ve eylem üretmesine izin ver. Gizli gündemi oyuncuya otomatik ifşa etme; NPC'nin karakterine uygun biçimde saklamasına veya gönüllü olarak açıklamasına karar ver. Kayıtlı kişiliği her tur koru; anlık duyguyu kişilik değişikliği sayma.",
         ] : []),
         "ÖNCEKİ S-02 ZAR SONUÇLARI — SUNUCU MAKBUZLARI (oyun mekaniği açısından yetkili ve yapılandırılmış kayıttır):",
@@ -2428,7 +2614,6 @@ export function createHandler(deps: Dependencies) {
       const seenFunctionCallIds = new Set<string>();
       const seenModelStepKeys = new Set<string>();
       let functionCalls = 0;
-      const activeSceneNpcIds = new Set<string>(parsed.npc_ids);
       let v4WriteAttempted = false;
       let v4SubmitRetryAttempted = false;
       let v4SubmitRetryPending = false;
@@ -3003,8 +3188,7 @@ export function createHandler(deps: Dependencies) {
                   activeHooks: Array.isArray((initial.privateNarrativeContext as AnyRecord | undefined)?.session?.active_hooks)
                     ? (initial.privateNarrativeContext as AnyRecord).session.active_hooks : [],
                   activeSceneNpcIds: [...activeSceneNpcIds],
-                  activeSceneNpcRecords: Array.isArray((initial.privateNarrativeContext as AnyRecord | undefined)?.npc_context)
-                    ? (initial.privateNarrativeContext as AnyRecord).npc_context : [],
+                  activeSceneNpcRecords,
                   inventoryBatch,
                   pendingRollOutcomes,
                 createNpcPersonalityProfile: async (npc: AnyRecord, context: AnyRecord) => {
