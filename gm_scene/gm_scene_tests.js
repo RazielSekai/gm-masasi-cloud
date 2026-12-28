@@ -43,7 +43,10 @@ T('20. Savaşçı bağlantıları JSON içinde korunur ve güvenle kaldırılır
  A.strictEqual(scene.meta.combatEncounterId,encounter);
  E.bindEntity(scene,npc.id,'',encounter);
  A.strictEqual(scene.meta.combatEncounterId,undefined);
- return'oyuncu/NPC actorId korunur; tekil bağ ve temizleme doğrulandı'
+ const single=E.addEntity(scene,{kind:'enemy',name:'Tek harf NPC',x:10,y:10});
+ E.bindEntity(scene,single.id,'npc:x',encounter);
+ A.strictEqual(E.deserializeScene(E.serializeScene(scene)).entities.find(e=>e.id===single.id).actorId,'npc:x');
+ return'oyuncu/NPC actorId korunur; tekil bağ, tek karakterli NPC kimliği ve temizleme doğrulandı'
 });
 T('21. Nesneye savaşçı bağlanamaz; bozuk bağlantılar JSON yüklemesinde reddedilir',()=>{
  const scene=G('han','ACTOR-BIND-2'),obj=E.addEntity(scene,{kind:'object',type:'chest',name:'Sandık',x:4,y:5});
