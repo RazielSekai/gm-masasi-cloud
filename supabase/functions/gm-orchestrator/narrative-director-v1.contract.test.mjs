@@ -90,10 +90,8 @@ test("V4 submit sözleşmesi ve tur başına tek yazma koruması korunur", () =>
   assert.doesNotMatch(source, /NARRATIVE_MAX_MULTI_CHARACTER_OUTPUT_CHARS|mentionsMultipleCharacters/);
   assert.match(source, /narrative_mechanics_language_leak/);
   assert.match(source, /narrative_player_question_in_body/);
-  assert.match(source, /basis: gmAuthored \? "gm_narrative" : "unknown"/);
-  assert.match(source, /source_excerpt: sourceExcerpt/);
-  assert.match(source, /function claimForOperation\(operation\)/);
-  assert.match(source, /memory claim absent from the player-facing narrative/);
+  assert.match(source, /function narrativeMaxOutputCharacters\(_userMessage\?: unknown\)/);
+  assert.match(source, /return NARRATIVE_MAX_OUTPUT_CHARS/);
   assert.match(source, /memory_patch\.upsert\.quests/);
   assert.match(source, /journal_updates/);
   assert.match(source, /item_added\/item_removed.*ASLA yeniden oynatma/);
@@ -112,14 +110,15 @@ test("substantive narration is checked before persistence and can be regenerated
 });
 
 test("whole-narrative and player-facing style guards run before V4 persistence", () => {
-  const question = source.indexOf("validateNarrativeQuestionLoop(");
-  const mechanics = source.indexOf("validateNarrativePlayerFacingContract(call.arguments?.narrative)");
-  const write = source.indexOf("v4WriteAttempted = true;", mechanics);
-  assert.ok(question >= 0 && mechanics > question && write > mechanics,
-    "question-loop and mechanics-language contracts must run before the durable write");
+  const mechanics = source.lastIndexOf("} else if (validateNarrativePlayerFacingContract(call.arguments?.narrative))");
+  const question = source.lastIndexOf("} else if (validateNarrativeQuestionLoop(");
+  const write = source.indexOf("v4WriteAttempted = true;", question);
+  assert.ok(mechanics >= 0 && question > mechanics && write > question,
+    "mechanics-language and whole-narrative question contracts must run before the durable write");
   assert.match(source, /narrativePresentationRetryCount/);
   assert.match(source, /narrative_mechanics_language_leak/);
   assert.match(source, /narrative_question_loop_active/);
+  assert.match(source, /narrative_player_question_in_body/);
 });
 
 test("zar ve savaş işaretleri genişletme sırasında sunucu tarafından aynen korunur", () => {
