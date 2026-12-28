@@ -19,7 +19,8 @@ test("Oyuncu anlatıcısı tur özeti değil, mevcut hamlenin sahnesini üretmey
   assert.match(source, /NPC'LERİ GERÇEKTEN OYNAT/);
   assert.match(source, /Sunucu davranış cue'ları yönlendiricidir/);
   assert.match(source, /memory_patch\.upsert\.npcs/);
-  assert.match(source, /NPC görünüşü ve kimliği sahnede önemliyse/);
+  assert.match(source, /NPC'Yİ GÖZDE CANLANDIR \(ZORUNLU\)/);
+  assert.match(source, /NPC'LERİ GERÇEKTEN OYNAT/);
   assert.match(source, /oyuncuya açık NPC kimliğini kullan/);
   assert.match(source, /KISA VE OYNANABİLİR TUR/);
   assert.match(source, /DOĞRUDAN HAMLEYE YANIT/);
