@@ -801,7 +801,10 @@ BEGIN
   -- the table guard is bypassed only by this transaction-local owner marker.
   v_character:=jsonb_set(v_character,'{spellcasting}',v_new_spellcasting,true);
   IF jsonb_typeof(v_character) IS DISTINCT FROM 'object' THEN
-    RAISE EXCEPTION 'V5_SPELL_CAST_CHARACTER_PATCH_INVALID';
+    RAISE EXCEPTION 'V5_SPELL_CAST_CHARACTER_PATCH_INVALID: base_type=%, next_spellcasting_type=%, computed_type=%, spellcasting_type=%, used_slots_type=%',
+      jsonb_typeof(v_player.character),jsonb_typeof(v_new_spellcasting),
+      jsonb_typeof(jsonb_set(v_player.character,'{spellcasting}',v_new_spellcasting,true)),
+      jsonb_typeof(v_spellcasting),jsonb_typeof(v_used_slots);
   END IF;
   PERFORM set_config('gm_combat.hp_write_authorized','on',true);
   UPDATE public.dnd_players
