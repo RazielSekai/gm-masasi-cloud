@@ -167,3 +167,10 @@ Bu yardımcı henüz Orchestrator'a veya canlı oda imlecine bağlanmış değil
 ## Dünya paketi V1
 
 Dünya paketi, dünya özetini ve dünya genelinde kullanılan referans paketlerinin tam sürüm/digest sabitlemelerini taşır. Birden fazla kampanya aynı dünya paketini kullanabilir; kampanya manifestosu bunun üzerine macera modüllerini ve yerel referansları ekler. Ayrıntılar için [WORLD_PACKAGE_V1.md](./WORLD_PACKAGE_V1.md) belgesine bakın.
+
+
+## Güvenilir kampanya paket yükleyicisi V1
+
+`loadAdventureCampaignPackagesV1`, dünya/macera/referans paketlerini güvenilir sunucu byte-source adapter'ından alır; parse işleminden önce ham bayt SHA-256'sını doğrular, her paketin strict şemasını kontrol eder ve bütün macera düğümlerinin referanslarını çözer. Ayrıntılar için [PACKAGE_LOADER_V1.md](./PACKAGE_LOADER_V1.md) belgesine bakın.
+
+Yükleyici saf ve dependency-injected bir modüldür. Henüz özel Storage/DB adapter'ı, kampanya atama RPC'si veya Orchestrator bağlantısı yoktur.
