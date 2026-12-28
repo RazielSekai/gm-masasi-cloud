@@ -302,6 +302,9 @@ test("V5 Sahne tab uses the canonical deterministic engine inside A16.35.1", () 
 
 test("V5 Sahne persistence uses S-02 membership, GM key and optimistic revisions", () => {
   assert.match(html, /s02_scene_read_v1/);
+  assert.match(html, /s02_scene_read_gm_v1/);
+  assert.match(html, /gmSceneAccess\?'s02_scene_read_gm_v1':'s02_scene_read_v1'/);
+  assert.match(html, /sceneReadArgs\.p_gm_key=session\.gmKey/);
   assert.match(html, /s02_scene_save_v1/);
   assert.match(html, /p_gm_key:session\.gmKey/);
   assert.match(html, /p_expected_revision:v5SceneState\.revision/);
