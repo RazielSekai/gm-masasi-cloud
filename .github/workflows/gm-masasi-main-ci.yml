@@ -81,6 +81,20 @@ jobs:
           python SPELLS/tools/test_spell_research_engine.py
           python SPELLS/tools/test_compose_batch_effects.py
 
+      - name: Validate canonical spell batches, research gates and inventory parity
+        run: |
+          python SPELLS/tests/validate_spell_batches_schema.py
+          python SPELLS/tests/validate_canonical_backlog_status.py
+          python SPELLS/tests/validate_spell_batch_001_semantics.py
+          python SPELLS/tests/validate_spell_batch_008_level1.py
+          python SPELLS/tests/validate_spell_batch_009_level1.py
+          python SPELLS/tests/validate_spell_batch_010_level1.py
+          python SPELLS/tests/validate_spell_batch_011_012_research_drafts.py
+          python SPELLS/tests/validate_spell_batch_013_level02_research_drafts.py
+          python SPELLS/tests/validate_spell_inventory_audit_2026_12_22.py
+          python SPELLS/tests/validate_spell_batch_001_level01_access_preflight.py
+          python SPELLS/tests/validate_srd51_crosswalk.py
+
   postgres-v4-acceptance:
     runs-on: ubuntu-latest
     timeout-minutes: 20
