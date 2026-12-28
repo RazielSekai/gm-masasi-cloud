@@ -35,8 +35,81 @@ GRANT EXECUTE ON FUNCTION auth.role() TO anon, authenticated, service_role;
 
 CREATE TABLE public.dnd_rooms (
   id uuid PRIMARY KEY,
+  room_code text NOT NULL,
+  world_state text NOT NULL DEFAULT '',
   turn_no integer NOT NULL DEFAULT 1,
   gm_memory jsonb NOT NULL DEFAULT '{}'::jsonb
+);
+
+CREATE TABLE public.dnd_players (
+  id uuid PRIMARY KEY,
+  room_id uuid NOT NULL REFERENCES public.dnd_rooms(id) ON DELETE CASCADE,
+  role text NOT NULL
+);
+
+CREATE TABLE public.dnd_messages (
+  id bigint PRIMARY KEY,
+  room_id uuid NOT NULL REFERENCES public.dnd_rooms(id) ON DELETE CASCADE,
+  turn_no integer NOT NULL,
+  player_id uuid,
+  kind text NOT NULL,
+  content text NOT NULL DEFAULT ''
+);
+
+CREATE TABLE public.narrative_receipts (
+  room_id uuid NOT NULL REFERENCES public.dnd_rooms(id) ON DELETE CASCADE,
+  request_id uuid NOT NULL,
+  accepted_turn_no integer NOT NULL,
+  status text NOT NULL DEFAULT 'applied',
+  PRIMARY KEY(room_id,request_id)
+);
+
+CREATE TABLE public.dnd_memory_shadow_runs (
+  id uuid PRIMARY KEY,
+  room_id uuid NOT NULL REFERENCES public.dnd_rooms(id) ON DELETE CASCADE,
+  request_id uuid NOT NULL,
+  turn_no integer NOT NULL,
+  status text NOT NULL
+);
+
+CREATE TABLE public.dnd_memory_evidence_events (
+  id uuid PRIMARY KEY,
+  room_id uuid NOT NULL REFERENCES public.dnd_rooms(id) ON DELETE CASCADE,
+  shadow_run_id uuid NOT NULL REFERENCES public.dnd_memory_shadow_runs(id) ON DELETE CASCADE,
+  event_index integer NOT NULL,
+  operation_id integer NOT NULL,
+  event_kind text NOT NULL,
+  collection_name text NOT NULL,
+  subject_key text NOT NULL,
+  change_type text NOT NULL,
+  label text NOT NULL DEFAULT '',
+  claim text NOT NULL,
+  basis text NOT NULL,
+  proof_status text NOT NULL,
+  evidence_message_ids bigint[] NOT NULL DEFAULT ARRAY[]::bigint[],
+  inventory_event_seqs bigint[] NOT NULL DEFAULT ARRAY[]::bigint[],
+  evidence_snapshot jsonb NOT NULL DEFAULT '{}'::jsonb
+);
+
+CREATE SCHEMA gm_s02;
+CREATE TABLE gm_s02.roll_requests (
+  room_id uuid NOT NULL,
+  member_id uuid NOT NULL,
+  gm_message_id bigint NOT NULL,
+  request_kind text NOT NULL,
+  marker_index integer NOT NULL,
+  permit_id uuid NOT NULL PRIMARY KEY,
+  rpc_result jsonb NOT NULL
+);
+CREATE TABLE gm_s02.receipts (
+  id uuid PRIMARY KEY,
+  permit_id uuid NOT NULL REFERENCES gm_s02.roll_requests(permit_id),
+  room_id uuid NOT NULL,
+  member_id uuid NOT NULL,
+  turn_no integer NOT NULL,
+  result jsonb NOT NULL,
+  expires_at timestamptz,
+  consumed_at timestamptz
 );
 
 CREATE TABLE public.dnd_gm_update_v4_receipts (
