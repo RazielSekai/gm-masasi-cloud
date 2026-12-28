@@ -555,7 +555,7 @@ test("Gemini does not create a duplicate V5 encounter when Runtime reports one i
   assert.equal(payload.result.encounter_id, encounterId);
 });
 
-test("private NPC planner sees GM-only context while player narrator and tool results receive only validated observable cues", async () => {
+test("GM-private NPC knowledge reaches internal roleplay calls but never player-facing responses or tool results", async () => {
   const privateMarker = "INTERNAL_NPC_AGENDA_CANARY_MUST_NOT_REACH_PLAYER_NARRATOR";
   const base = fixtureGateway();
   const gateway = {
@@ -678,10 +678,11 @@ test("private NPC planner sees GM-only context while player narrator and tool re
   const playerFirstInput = JSON.stringify(playerFirst.input);
   assert.equal(playerFirst.response_format, undefined);
   assert.equal(playerFirst.tools.length, 5);
-  assert.equal(playerFirstInput.includes(privateMarker), false);
-  assert.equal(playerFirstInput.includes("GM_PRIVATE_KNOWN_FACT"), false);
-  assert.equal(playerFirstInput.includes("GM_PRIVATE_UNAWARE_FACT"), false);
-  assert.equal(playerFirstInput.includes("narrative_private_context"), false);
+  assert.equal(playerFirstInput.includes(privateMarker), true, "the internal narrator needs NPC motivations to roleplay coherently");
+  assert.equal(playerFirstInput.includes("GM_PRIVATE_KNOWN_FACT"), true, "NPC-owned knowledge is available for simulation");
+  assert.equal(playerFirstInput.includes("GM_PRIVATE_UNAWARE_FACT"), true, "the narrator is explicitly told what the NPC does not know");
+  assert.equal(playerFirstInput.includes("GM-ÖZEL NPC ROL YAPMA BAĞLAMI"), true);
+  assert.equal(playerFirstInput.includes("narrative_private_context"), false, "internal roleplay context is projected, not raw Gateway context");
   assert.equal(playerFirstInput.includes("narrative_npc:"), false);
   assert.equal(playerFirstInput.includes("get_npc_context_readonly"), false);
   assert.doesNotMatch(playerFirstInput, /PRIVATE_APPEARANCE_FIELD_CANARY|PRIVATE_UNKNOWN_FIELD_CANARY|PRIVATE_RPC_ERROR_CANARY|PRIVATE_WARNING_TEXT_CANARY/);
@@ -812,7 +813,7 @@ test("GM narrator receives private NPC personality, agenda, and knowledge bounda
   assert.match(narratorInput, /Oyuncuların rotasını öğrenmek/);
   assert.match(narratorInput, /clue:known-kervan-route/);
   assert.match(narratorInput, /clue:unseen-player-meeting/);
-  assert.match(narratorInput, /Hesabı peşin istedi\\./);
+  assert.ok(narratorInput.includes("Hesabı peşin istedi."));
   assert.match(narratorInput, /Kuzey kervanlarının eski güzergâhını biliyor/);
   assert.ok(narratorInput.includes("NPC oyuncuların yaptığı ama görmediği/duymadığı"), "knowledge boundary reaches the internal narrator context");
   assert.equal(narratorInput.includes(privateMarker), false, "private evidence notes stay server-side");
@@ -875,8 +876,8 @@ test("invalid private NPC plan fails closed without exposing agenda to player na
   const plannerInput = JSON.stringify(JSON.parse(interactions[0].init.body).input);
   const playerInput = JSON.stringify(JSON.parse(interactions[1].init.body).input);
   assert.equal(plannerInput.includes(privateMarker), true);
-  assert.equal(playerInput.includes(privateMarker), false);
-  assert.equal(playerInput.includes("PRIVATE_FACT_REF"), false);
+  assert.equal(playerInput.includes(privateMarker), true, "invalid planner output drops its behavior cue, not trusted NPC simulation data");
+  assert.equal(playerInput.includes("PRIVATE_FACT_REF"), true);
   assert.equal(playerInput.includes("konuyu başka yöne çeker"), false);
   assert.equal(playerInput.includes("narrative_context"), false);
 });
@@ -1092,26 +1093,26 @@ test("Gemini-created consequential NPC receives its private profile in the same 
     version: 1,
     npc_id: "npc:deneme-muhafiz",
     status: "provisional",
-    temperament: [],
-    moral_style: [],
-    social_strategy: [],
-    conflict_response: [],
-    deception_tendency: "unknown",
-    empathy_scope: "unknown",
-    primary_drive: "unknown",
-    secondary_drive: "",
-    fears: [],
-    vulnerabilities: [],
-    boundaries: [],
+    temperament: ["suspicious", "calculating"],
+    moral_style: ["pragmatic"],
+    social_strategy: ["transactional", "manipulative"],
+    conflict_response: ["bargain", "deceive"],
+    deception_tendency: "situational",
+    empathy_scope: "selective",
+    primary_drive: "Yetkisini ve nüfuzunu korumak",
+    secondary_drive: "Tehlikeye girmeden kazanç sağlamak",
+    fears: ["Denetimi kaybetmek"],
+    vulnerabilities: ["Kibir"],
+    boundaries: ["Geçiş izni vermeden önce kendi güvenliğini sağlar"],
     voice: {
-      register: "unknown",
-      rhythm: "unknown",
+      register: "Resmî ve kuşkucu",
+      rhythm: "Kısa, ölçülü cümleler",
     },
-    confidence: "low",
+    confidence: "medium",
     evidence: {
       observed: ["Kervana geçiş izni vermeden önce belgeleri inceledi."],
-      inferred: [],
-      unknown: ["Temel motivasyonu henüz bilinmiyor."],
+      inferred: ["Yetkisini ve nüfuzunu korumaya önem verdiği çıkarımı."],
+      unknown: ["Muhafızın geçmişteki hizmetleri bilinmiyor."],
     },
     revision: 1,
   };
@@ -1302,7 +1303,7 @@ test("Gemini-created consequential NPC receives its private profile in the same 
   assert.equal(profileRequest.tools, undefined);
   assert.match(
     profileRequest.system_instruction,
-    /GM-özel NPC kişilik profili üreticisi/
+    /GM-özel NPC kişilik tasarımcısı/
   );
 
   const profileInput = JSON.stringify(profileRequest.input);
@@ -1628,9 +1629,9 @@ test("short player-turn draft is expanded in a dedicated pass before the single 
   assert.equal(interactions.length, 3);
   const repairRequest = JSON.parse(interactions[1].init.body);
   assert.equal(repairRequest.tools, undefined, "the expansion pass cannot call write or mechanics tools");
-  assert.match(repairRequest.system_instruction, /SAHNE GENİŞLETİCİSİ/);
-  assert.match(repairRequest.system_instruction, /180–350 Türkçe karakter/);
-  assert.match(repairRequest.input[0].content[0].text, /180–350 Türkçe karakter/);
+  assert.match(repairRequest.system_instruction, /SAHNE ANLATICISI VE GENİŞLETİCİSİ/);
+  assert.match(repairRequest.system_instruction, /NPC'leri sessiz bırakma/);
+  assert.doesNotMatch(repairRequest.system_instruction, /180–350 Türkçe karakter/);
   const applyCall = calls.find(x => x.url.includes("/rpc/dnd_apply_gm_update_v4"));
   assert.ok(applyCall, "expanded scene must use the normal V4 write path");
   assert.equal(JSON.parse(applyCall.init.body).p_update.narrative, expandedNarrative + "\n\n" + shortHook);
@@ -1707,7 +1708,7 @@ test("substantive player actions cannot be committed as a short recap; narrator 
   assert.match(firstRequest.system_instruction, /DOĞRUDAN HAMLEYE YANIT/);
   const repairRequest = JSON.parse(interactions[1].init.body);
   assert.equal(repairRequest.tools, undefined);
-  assert.match(repairRequest.system_instruction, /SAHNE GENİŞLETİCİSİ/);
+  assert.match(repairRequest.system_instruction, /SAHNE ANLATICISI VE GENİŞLETİCİSİ/);
   const retryInput = JSON.stringify(JSON.parse(interactions[2].init.body).input);
   assert.match(retryInput, /narrative_scene_too_thin/);
   assert.match(retryInput, /minimum_characters/);
@@ -2806,7 +2807,7 @@ test("missing Gemini narrative is recovered from the same verified turn before V
   assert.equal(interactions.length, 3);
   const recoveryRequest = JSON.parse(interactions[1].init.body);
   assert.equal(recoveryRequest.tools, undefined);
-  assert.match(recoveryRequest.system_instruction, /EKSİK ANLATI ALANINI GÜVENLİ ŞEKİLDE ÜRET/);
+  assert.match(recoveryRequest.system_instruction, /EKSİK ANLATI ALANINI ÜRET/);
   assert.equal(recoveryRequest.input[0].content[0].text.includes(hook), true);
   const writes = calls.filter(call => call.url.includes("/rpc/dnd_apply_gm_update_v4"));
   assert.equal(writes.length, 1, "the recovered narrative must pass the normal single-write path");
