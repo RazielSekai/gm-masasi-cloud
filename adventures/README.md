@@ -55,7 +55,8 @@ Geçiş adayları yalnızca sunucu tarafından verilen aktif düğümün paket i
 ```sh
 node --experimental-strip-types --test \
   supabase/functions/_shared/adventure-package.v1.test.mjs \
-  supabase/functions/_shared/adventure-evidence.v1.test.mjs
+  supabase/functions/_shared/adventure-evidence.v1.test.mjs \
+  supabase/functions/_shared/adventure-evidence-resolver.v1.test.mjs
 ```
 
 Paket ve Gözcü doğrulayıcıları giriş nesnelerini değiştirmez. Resolver da saf ve salt-okunurdur; başarısız olayları ayrı listeler, bütün öneri çözümlenmediyse `ok=false` döndürür. Hiçbir dosya canlı akış tarafından çağrılmaz.
