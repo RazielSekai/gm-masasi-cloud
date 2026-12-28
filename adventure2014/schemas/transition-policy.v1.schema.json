@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gm-masasi.invalid/schemas/transition-policy.v1.schema.json",
+  "title": "GM Masası Adventure Transition Policy V1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "policy_id",
+    "transition_id",
+    "from_node_id",
+    "target_node_id",
+    "policy_kind",
+    "evaluation_mode",
+    "requirements",
+    "evaluation_status",
+    "blockers"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "policy_id": { "type": "string", "minLength": 3, "maxLength": 180 },
+    "transition_id": { "type": "string", "minLength": 3, "maxLength": 180 },
+    "from_node_id": { "type": "string", "minLength": 3, "maxLength": 180 },
+    "target_node_id": { "type": "string", "minLength": 3, "maxLength": 180 },
+    "policy_kind": { "enum": ["node_completion", "branch_selection"] },
+    "evaluation_mode": { "enum": ["all", "any"] },
+    "requirements": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["requirement_id", "evidence_type", "selector", "selector_status", "source_capability", "mandatory"],
+        "properties": {
+          "requirement_id": { "type": "string", "minLength": 3, "maxLength": 220 },
+          "evidence_type": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,79}$" },
+          "selector": { "type": "object" },
+          "selector_status": { "enum": ["draft", "resolved"] },
+          "source_capability": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,79}$" },
+          "mandatory": { "type": "boolean" }
+        }
+      }
+    },
+    "evaluation_status": { "enum": ["blocked", "ready"] },
+    "blockers": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 3, "maxLength": 200 },
+      "uniqueItems": true
+    }
+  }
+}

@@ -1,0 +1,167 @@
+{
+  "schema_version": 1,
+  "ruleset": "D&D 5e 2014",
+  "policy_engine": {
+    "status": "not_implemented",
+    "reason": "This repository has no server-side campaign transition evaluator or idempotent transition-decision receipt."
+  },
+  "capabilities": [
+    {
+      "evidence_type": "branch_choice_receipt",
+      "source_state": "missing",
+      "source_objects": [],
+      "writer": "none",
+      "read_projection": "none",
+      "transition_evaluator": "missing",
+      "limitation_tr": "A selected branch is not durably bound to a transition_id."
+    },
+    {
+      "evidence_type": "gm_transition_attestation",
+      "source_state": "partial",
+      "source_objects": [
+        "public.dnd_gm_update_v4_receipts"
+      ],
+      "writer": "public.dnd_apply_gm_update_v4",
+      "read_projection": "generic GM_UPDATE_V4 result",
+      "transition_evaluator": "missing",
+      "limitation_tr": "A generic GM update receipt is not a transition-scoped approval or proof of a story fact."
+    },
+    {
+      "evidence_type": "scene_arrival_receipt",
+      "source_state": "missing",
+      "source_objects": [
+        "gm_scene.room_scenes",
+        "gm_scene.scene_revision_events"
+      ],
+      "writer": "public.s02_scene_save_v1 (scene document only)",
+      "read_projection": "public.s02_scene_read_v1 (scene document only)",
+      "transition_evaluator": "missing",
+      "limitation_tr": "Scene documents and entity coordinates are persisted, but player movement/arrival events are not."
+    },
+    {
+      "evidence_type": "player_inventory_operation_receipt",
+      "source_state": "partial",
+      "source_objects": [
+        "public.dnd_inventory_op_receipts",
+        "public.dnd_inventory_events"
+      ],
+      "writer": "public.dnd_apply_gm_update_v4 / dnd_apply_gm_update_v3",
+      "read_projection": "GM inventory delta batch",
+      "transition_evaluator": "missing",
+      "limitation_tr": "Player inventory add/remove can be recorded; NPC ownership and player-to-NPC delivery cannot."
+    },
+    {
+      "evidence_type": "npc_item_delivery_receipt",
+      "source_state": "missing",
+      "source_objects": [],
+      "writer": "none",
+      "read_projection": "none",
+      "transition_evaluator": "missing",
+      "limitation_tr": "No NPC inventory/ownership transfer receipt exists."
+    },
+    {
+      "evidence_type": "currency_ledger_receipt",
+      "source_state": "stored",
+      "source_objects": [
+        "public.dnd_currency_ledger",
+        "public.dnd_gm_update_v4_receipts"
+      ],
+      "writer": "public.dnd_apply_gm_update_v4 (currency_ops)",
+      "read_projection": "No transition-specific projection",
+      "transition_evaluator": "missing",
+      "limitation_tr": "Currency movements are recorded, but no transition evaluator binds the entry to a specific story requirement and player set."
+    },
+    {
+      "evidence_type": "combat_effect_receipt",
+      "source_state": "stored",
+      "source_objects": [
+        "gm_combat.domain_events",
+        "gm_combat.owner_command_receipts",
+        "gm_combat.combatant_states"
+      ],
+      "writer": "public.gm_v5_apply_combat_effects_v1 via Combat Owner",
+      "read_projection": "public.gm_v5_get_combatant_states_v1 (current state)",
+      "transition_evaluator": "missing",
+      "limitation_tr": "Damage/healing/condition events are recorded; story encounter defeat and transition completion are not."
+    },
+    {
+      "evidence_type": "encounter_terminal_receipt",
+      "source_state": "missing",
+      "source_objects": [
+        "gm_combat.encounters"
+      ],
+      "writer": "No verified terminal receipt path",
+      "read_projection": "Active encounter read",
+      "transition_evaluator": "missing",
+      "limitation_tr": "HP zero or an encounter row is not a Combat Owner terminal/defeat receipt."
+    },
+    {
+      "evidence_type": "condition_state_receipt",
+      "source_state": "partial",
+      "source_objects": [
+        "gm_combat.combatant_states.conditions",
+        "gm_combat.domain_events"
+      ],
+      "writer": "public.gm_v5_apply_combat_effects_v1 (condition add/remove)",
+      "read_projection": "public.gm_v5_get_combatant_states_v1 (current state)",
+      "transition_evaluator": "missing",
+      "limitation_tr": "Conditions can be stored/read, but no transition-scoped duration/target evaluator exists."
+    },
+    {
+      "evidence_type": "spell_cast_receipt",
+      "source_state": "stored",
+      "source_objects": [
+        "gm_combat.owner_command_receipts",
+        "gm_combat.domain_events"
+      ],
+      "writer": "public.gm_v5_cast_spell_v1 via V5 Runtime/Combat Owner",
+      "read_projection": "No transition-specific projection",
+      "transition_evaluator": "missing",
+      "limitation_tr": "A cast receipt does not prove a campaign ritual's full success or NPC/army outcomes."
+    },
+    {
+      "evidence_type": "material_consumption_receipt",
+      "source_state": "missing",
+      "source_objects": [
+        "gm_combat.spell_catalog_v1.material"
+      ],
+      "writer": "Blocked by SPELL_CONSUMED_MATERIAL_OWNER_REQUIRED",
+      "read_projection": "none",
+      "transition_evaluator": "missing",
+      "limitation_tr": "The catalog can mark consumed materials, but the spell owner explicitly blocks consumed-material casts pending an owner."
+    },
+    {
+      "evidence_type": "character_xp_award_receipt",
+      "source_state": "partial",
+      "source_objects": [
+        "public.dnd_players.character.xp",
+        "public.dnd_gm_update_v4_receipts",
+        "character.levelUpState"
+      ],
+      "writer": "GM_UPDATE_V4 -> V3/V2; 08.4 level-up wrapper",
+      "read_projection": "Current XP and level-up queue",
+      "transition_evaluator": "missing",
+      "limitation_tr": "Current XP is stored, but there is no immutable per-award ledger binding source quest, amount and player."
+    },
+    {
+      "evidence_type": "crafted_item_receipt",
+      "source_state": "missing",
+      "source_objects": [],
+      "writer": "none",
+      "read_projection": "none",
+      "transition_evaluator": "missing",
+      "limitation_tr": "No atomic crafting receipt binds input materials, recipe, output quantities and crafter approval."
+    },
+    {
+      "evidence_type": "npc_agreement_receipt",
+      "source_state": "partial",
+      "source_objects": [
+        "narrative memory/evidence records"
+      ],
+      "writer": "Narrative/GM memory paths",
+      "read_projection": "No typed campaign transition projection",
+      "transition_evaluator": "missing",
+      "limitation_tr": "NPC memory/evidence exists, but no transition-scoped signed agreement/acceptance receipt exists."
+    }
+  ]
+}
