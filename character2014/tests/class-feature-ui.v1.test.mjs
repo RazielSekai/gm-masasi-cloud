@@ -26,7 +26,10 @@ test('2014 Barbarian Rage UI shows level-based uses and damage and blocks heavy 
   assert.match(html, /normalizeArmorType\(inventoryDefinition\(item\)\.armorType\)==='heavy'/);
   assert.match(html, /Öfkeyi Bitir/);
   assert.match(html, /Güç tabanlı yakın dövüş hasarı/);
-  assert.match(html, /Ezici\/delici\/kesici hasara direnç/);
+  assert.match(html, /Güç kontrolleri\/kurtarmaları avantajlı/);
+  assert.match(html, /Ezici\/delici\/kesici direnci/);
+  assert.match(html, /büyü yapamam ve büyüye konsantre olamam/);
+  assert.match(html, /15\. seviye Kalıcı Öfke/);
 });
 
 test('class feature controls render inside the visible character action panel', () => {
