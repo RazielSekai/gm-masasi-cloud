@@ -218,6 +218,9 @@ jobs:
             PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f "supabase/migrations/$migration"
           done
 
+      - name: Apply 2014 armor proficiency to S-02 weapon attack receipts
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228011000_s02_weapon_attack_armor_penalty_v1.sql
+
       - name: Harden private Runtime and Combat owner tables in mixed fixture
         run: |
           PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226190000_v5_private_owner_rls_hardening.sql

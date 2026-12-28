@@ -58,6 +58,9 @@ jobs:
           deno check supabase/functions/gm-narrator/index.ts
           deno test supabase/functions/_shared/gm-v5-runtime-integration.test.ts
 
+      - name: D&D 5e 2014 equipment rules tests
+        run: node --test tests/equipment-rules-2014/armor-rules.test.cjs
+
       - name: Death saves adapter tests
         run: |
           node --test death2014/bridge.test.cjs
@@ -237,6 +240,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-initiative-receipts.sql
       - name: S-02 multi-player ability check and saving throw acceptance
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-check-roll-requests.sql
+      - name: S-02 2014 armor proficiency and Stealth roll rules
+        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-armor-roll-rules.sql
       - name: S-02 pending roll outcome acknowledgement acceptance
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-pending-roll-outcomes.sql
 

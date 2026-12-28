@@ -161,32 +161,53 @@ BEGIN
     RAISE EXCEPTION 'V5_NPC_INITIATIVE_RECEIPT_READ_INVALID: %',v_read;
   END IF;
 
-  -- Synthetic Fighter snapshots include the weapon before S-02 approval and
-  -- before V5 encounter state is seeded, so source_revision remains authoritative.
+  -- S-02 initiative and V5 weapon tests share the same immutable,
+  -- pre-encounter snapshot: a Wizard proficient with the test longsword but
+  -- not proficient with padded armor. The DEX initiative must be disadvantaged.
   UPDATE public.dnd_players
      SET character=character||jsonb_build_object(
-       'class','Fighter','level',1,
+       'class','Wizard','level',1,
        'abilityScores',jsonb_build_object('str',10,'dex',16,'con',10,'int',10,'wis',10,'cha',10),
+       'weaponProficiencies',jsonb_build_array('Uzun Kılıç','Longsword'),
+       'classWeaponProficiencies','[]'::jsonb,
+       'armorProficiencies','[]'::jsonb,
+       'classArmorProficiencies','[]'::jsonb,
        'ac',10,'hp',10,'maxHp',10,'tempHp',0,
        'inventoryState',jsonb_build_object(
-         'weaponMode','melee',
-         'items',jsonb_build_array(jsonb_build_object(
-           'instanceId','weapon-long-sword-001',
-           'catalogId','phb:longsword',
-           'name','Uzun Kılıç',
-           'quantity',1,
-           'equippedSlot','mainHand',
-           'attuned',false,
-           'twoHanded',false,
-           'snapshot',jsonb_build_object(
-             'id','phb:longsword','name','Uzun Kılıç',
-             'category','weapon','weaponCategory','Askeri','weaponKindCode','M',
-             'damage','1d8','damageType','S',
-             'properties',jsonb_build_array('V'),
-             'versatileDamage','1d10','magical',false,'effects',jsonb_build_object()
+         'version',1,'weaponMode','melee',
+         'items',jsonb_build_array(
+           jsonb_build_object(
+             'instanceId','weapon-long-sword-001',
+             'catalogId','phb:longsword',
+             'name','Uzun Kılıç',
+             'quantity',1,
+             'equippedSlot','mainHand',
+             'attuned',false,
+             'twoHanded',false,
+             'snapshot',jsonb_build_object(
+               'id','phb:longsword','name','Uzun Kılıç',
+               'category','weapon','weaponCategory','Askeri','weaponKindCode','M',
+               'damage','1d8','damageType','S',
+               'properties',jsonb_build_array('V'),
+               'versatileDamage','1d10','magical',false,'effects',jsonb_build_object()
+             ),
+             'appliedEffects',jsonb_build_object()
            ),
-           'appliedEffects',jsonb_build_object()
-         ))
+           jsonb_build_object(
+             'instanceId','armor-padded-001',
+             'catalogId','phb:dolgu-zirh',
+             'name','Dolgu Zırh',
+             'quantity',1,
+             'equippedSlot','armor',
+             'attuned',false,
+             'snapshot',jsonb_build_object(
+               'id','phb:dolgu-zirh','name','Dolgu Zırh','category','armor',
+               'armorType','Hafif','stealthDisadvantage',true,
+               'weight',8,'ac',11,'effects',jsonb_build_object()
+             ),
+             'appliedEffects',jsonb_build_object()
+           )
+         )
        )
      )
    WHERE id='16400000-0000-4000-8000-000000000001' AND room_id=v_room;
@@ -225,6 +246,10 @@ BEGIN
   v_player_one:=public.s02_roll_gm_request(
     'GME2E16','fixture-invite-16','dex','initiative',NULL
   );
+  IF v_player_one->'result'->>'armor_rule_disadvantage'<>'true'
+     OR jsonb_array_length(v_player_one->'result'->'dice')<>2 THEN
+    RAISE EXCEPTION 'V5_NONPROFICIENT_ARMOR_INITIATIVE_NOT_DISADVANTAGED: %',v_player_one;
+  END IF;
   PERFORM set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000002',true);
   v_player_two:=public.s02_roll_gm_request(
     'GME2E16','fixture-invite-16','dex','initiative',NULL

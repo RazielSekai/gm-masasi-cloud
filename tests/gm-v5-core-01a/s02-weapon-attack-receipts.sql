@@ -26,6 +26,7 @@ DECLARE
   v_hit boolean := false;
   v_attempt integer;
   v_target_hp_before integer;
+  v_approved_sheet jsonb;
 BEGIN
   IF to_regprocedure('public.s02_roll_gm_weapon_attack_v1(text,text,integer)') IS NULL
      OR NOT has_function_privilege('authenticated',
@@ -38,7 +39,24 @@ BEGIN
   SELECT * INTO v_encounter FROM gm_combat.encounters WHERE room_id=v_room AND status='active';
   IF NOT FOUND THEN RAISE EXCEPTION 'S02_WEAPON_ATTACK_ACTIVE_ENCOUNTER_FIXTURE_MISSING'; END IF;
 
-  -- Weapon and class data were part of the initial GM-approved sheet before encounter seeding.
+  -- The approved sheet was created before the encounter in npc-initiative-receipts.sql.
+  -- Do not mutate it here: Combat Owner must see the exact character revision captured
+  -- when the encounter was seeded.
+  SELECT approved_sheet INTO v_approved_sheet
+    FROM gm_s02.bindings
+   WHERE room_id=v_room AND member_id=v_pc_one;
+  IF v_approved_sheet IS NULL
+     OR v_approved_sheet->>'class'<>'Wizard'
+     OR NOT (v_approved_sheet->'weaponProficiencies' @> '["Uzun Kılıç"]'::jsonb)
+     OR NOT EXISTS (
+       SELECT 1
+         FROM jsonb_array_elements(coalesce(v_approved_sheet #> '{inventoryState,items}','[]'::jsonb)) item(value)
+        WHERE item.value->>'equippedSlot'='armor'
+          AND item.value->>'name'='Dolgu Zırh'
+          AND item.value #>> '{snapshot,armorType}'='Hafif'
+     ) THEN
+    RAISE EXCEPTION 'V5_ARMOR_ATTACK_APPROVED_SHEET_FIXTURE_INVALID: %',v_approved_sheet;
+  END IF;
 
   -- Make PC 1 the fixture's current actor. The encounter revision is advanced,
   -- so every later attack receipt binds to this exact combat revision.
@@ -120,6 +138,11 @@ BEGIN
       RETURNING id INTO v_gm_message_id;
     END IF;
     v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
+    IF v_result->'result'->>'armor_rule_disadvantage'<>'true'
+       OR v_result->'result'->>'mode'<>'normal'
+       OR jsonb_array_length(v_result->'result'->'dice')<>1 THEN
+      RAISE EXCEPTION 'S02_NONPROFICIENT_ARMOR_DID_NOT_CANCEL_ATTACK_ADVANTAGE: %',v_result;
+    END IF;
     IF v_result->'result'->>'roll_kind'<>'weapon_attack'
        OR v_result->'result'->>'weapon_instance_id'<>'weapon-long-sword-001'
        OR v_result->'result'->>'target_actor_id'<>v_goblin
