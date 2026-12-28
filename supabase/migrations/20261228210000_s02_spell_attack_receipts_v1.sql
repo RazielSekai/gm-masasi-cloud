@@ -444,9 +444,10 @@ BEGIN
       RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','conflict',
         'error_code','S02_SPELL_ATTACK_RECEIPT_ALREADY_CONSUMED');
     END IF;
-    RETURN coalesce(v_receipt.spell_cast_apply_result,
+    RETURN jsonb_set(coalesce(v_receipt.spell_cast_apply_result,
       jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','duplicate',
-        'receipt_id',p_s02_receipt_id));
+        'receipt_id',p_s02_receipt_id)),'{status}','"duplicate"'::jsonb,true)
+      || jsonb_build_object('s02_spell_receipt_id',p_s02_receipt_id,'roll_authority','s02_server');
   END IF;
 
   SELECT * INTO v_binding
