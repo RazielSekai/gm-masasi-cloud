@@ -1749,7 +1749,7 @@ test("uncertain search attempts cannot be persisted until a verified player's In
     inventory_ops: [],
     currency_ops: [],
   }, searchHook);
-  const shortRollNarrative = "Nero kumaş parçasını dikkatle inceler; yönü çıkarabilmek için Intelligence (Investigation) kontrolü gerekiyor. DC 13.\n" + rollMarker + "\n\n" + searchHook;
+  const shortRollNarrative = "Nero kumaş parçasını dikkatle inceler; çamurda karışan izlerin yönü henüz belli değildir.\n" + rollMarker + "\n\n" + searchHook;
   const expandedWithoutMarker = "Nero, çalılıkların arasında sıkışıp kalmış kumaş parçasını dikkatle inceler. Yağmur, patika boyunca uzanan eski izlerin çoğunu dağıtmıştır; çamurun üzerinde birbirine karışmış basık otlar ve kırılmış ince dallar görülür. Kumaşın kenarındaki lifler hâlâ nemlidir; dikiş yerlerinde çamur ve küçük yaprak parçaları birikmiştir. Yakındaki çalıların ince dalları yağmurdan ağırlaşmış, bazıları patikaya doğru eğilmiştir. Raziel birkaç adım ötede çevreyi gözlerken, ormanın sessizliği yalnızca dallardan damlayan suyla bozulur. Nero henüz kumaşın kime ait olduğunu veya kızın hangi yöne gittiğini kesinleştiremez; bulgular, kendi başına kesin bir yön göstermemektedir.";
   const withRollArgs = withSceneBridge({
     ...noRollArgs,
@@ -1816,7 +1816,8 @@ test("uncertain search attempts cannot be persisted until a verified player's In
   const persistedNarrative = JSON.parse(applyCalls[0].init.body).p_update.narrative;
   assert.equal(persistedNarrative.includes(rollMarker), true, "the original roll marker must survive server-side expansion");
   assert.equal((persistedNarrative.match(/\[\[ZAR_ISTEGI:/g) ?? []).length, 1, "the roll request is persisted exactly once");
-  assert.equal(persistedNarrative.startsWith("Nero kumaş parçasını dikkatle inceler; yönü çıkarabilmek için Intelligence (Investigation) kontrolü gerekiyor."), true);
+  assert.equal(persistedNarrative.startsWith("Nero kumaş parçasını dikkatle inceler; çamurda karışan izlerin yönü henüz belli değildir."), true);
+  assert.doesNotMatch(persistedNarrative, /Investigation|DC\s*13|yetenek kontrolü/i);
 });
 
 
@@ -1857,7 +1858,7 @@ test("a doubtful NPC's social bargain cannot be persisted without a verified Per
     inventory_ops: [],
     currency_ops: [],
   }, socialHook);
-  const rollNarrative = scene.replace(socialHook, "").trimEnd() + "\n\nRaziel'in güvencesi için Charisma (Persuasion) kontrolü gerekiyor. DC 13.\n" + rollMarker + "\n\n" + socialHook;
+  const rollNarrative = scene.replace(socialHook, "").trimEnd() + "\n\nBarnabas’ın kuşkusu sürüyor; Raziel’in güvencesinin karşılığını bekliyor.\n" + rollMarker + "\n\n" + socialHook;
   const prematureWeaponAdd = {
     player_id: userId, action: "add", item_id: "phb:rapier", name: "Rapier", quantity: 1,
   };
