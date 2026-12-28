@@ -360,6 +360,9 @@ BEGIN
   -- and removes unconsciousness only when the Death Saves engine introduced it.
   SELECT * INTO v_binding FROM gm_s02.bindings WHERE room_id=v_room AND member_id=v_pc;
   v_skill_ranks:=coalesce(v_binding.approved_sheet->'s02SkillRanks','{}'::jsonb);
+  -- Test-only fixture seeding uses the same transaction-scoped authorization flag
+  -- that the authoritative Combat Owner sets while projecting HP/conditions.
+  PERFORM set_config('gm_combat.hp_write_authorized','on',true);
   UPDATE public.dnd_players
      SET character=jsonb_set(
        jsonb_set(coalesce(character,'{}'::jsonb),'{hp}','0'::jsonb,true),
