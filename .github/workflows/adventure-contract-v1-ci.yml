@@ -39,15 +39,7 @@ jobs:
       - name: Run all adventure contract regression tests
         run: |
           node --version
-          node --experimental-strip-types --test \
-            supabase/functions/_shared/adventure-package.v1.test.mjs \
-            supabase/functions/_shared/adventure-state.v1.test.mjs \
-            supabase/functions/_shared/adventure-completion-policy.v1.test.mjs \
-            supabase/functions/_shared/adventure-evidence.v1.test.mjs \
-            supabase/functions/_shared/adventure-evidence-resolver.v1.test.mjs \
-            supabase/functions/_shared/adventure-transition-commit.v1.test.mjs \
-            supabase/functions/_shared/adventure-transition-adapter.v1.test.mjs \
-            supabase/functions/_shared/adventure-transition-supabase.v1.test.mjs \\\n            supabase/functions/_shared/adventure-catalog.v1.test.mjs \\\n            supabase/functions/_shared/adventure-catalog-source.v1.test.mjs
+          node --experimental-strip-types --test supabase/functions/_shared/adventure-*.v1.test.mjs
 
       - name: Set up Deno for TypeScript checks
         uses: denoland/setup-deno@v2
