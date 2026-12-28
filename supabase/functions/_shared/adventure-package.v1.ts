@@ -81,7 +81,7 @@ export function validateAdventurePackage(value: unknown): Result {
     add(out, "invalid_root", "$", "Macera paketi düz bir JSON nesnesi olmalı.");
     return { ok: false, package: null, issues: out };
   }
-  onlyKeys(value, ["protocol", "schema_version", "package_id", "package_version", "title", "start_node_id", "chapters"], "$", out);
+  onlyKeys(value, ["protocol", "schema_version", "package_id", "package_version", "title", "start_node_id", "chapters", "gm_reference"], "$", out);
   if (value.protocol !== ADVENTURE_PACKAGE_PROTOCOL) add(out, "unsupported_protocol", "protocol", "Desteklenmeyen paket protokolü.");
   if (value.schema_version !== ADVENTURE_PACKAGE_SCHEMA_VERSION) add(out, "unsupported_schema_version", "schema_version", "Desteklenmeyen şema sürümü.");
 
@@ -92,6 +92,28 @@ export function validateAdventurePackage(value: unknown): Result {
   text(value.title, "title", LIMIT.title, out);
   const start = text(value.start_node_id, "start_node_id", 120, out);
   if (start && !ID.node.test(start)) add(out, "invalid_id", "start_node_id", "Başlangıç kimliği node:<slug> biçiminde olmalı.");
+
+  // Optional source-preserving GM reference. This is server-side package data,
+  // not player-facing text; callers must project only the current node as needed.
+  if (value.gm_reference !== undefined) {
+    if (!isRecord(value.gm_reference)) {
+      add(out, "invalid_type", "gm_reference", "gm_reference bir nesne olmalı.");
+    } else {
+      onlyKeys(
+        value.gm_reference,
+        ["source_file", "source_version", "source_sha256", "source_document_markdown"],
+        "gm_reference",
+        out,
+      );
+      text(value.gm_reference.source_file, "gm_reference.source_file", 160, out);
+      text(value.gm_reference.source_version, "gm_reference.source_version", 64, out);
+      const sourceSha = text(value.gm_reference.source_sha256, "gm_reference.source_sha256", 64, out);
+      if (sourceSha && !/^[a-f0-9]{64}$/i.test(sourceSha)) {
+        add(out, "invalid_source_digest", "gm_reference.source_sha256", "Kaynak SHA-256 özeti 64 onaltılık karakter olmalı.");
+      }
+      text(value.gm_reference.source_document_markdown, "gm_reference.source_document_markdown", 60_000, out);
+    }
+  }
 
   let serialized: string;
   try { serialized = JSON.stringify(value); }
