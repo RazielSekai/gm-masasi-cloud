@@ -457,7 +457,7 @@ test('ana V4 migrasyonu oyuncu karakter kaydından para bakiyesi değişikliğin
 
 test('V4 alışveriş ve satış para işlemlerini aynı eşya bundle kimliğine bağlar', () => {
   const sql = fs.readFileSync(path.join(__dirname, '../../supabase/migrations/20261223000006_gm_update_v4_core.sql'), 'utf8');
-  assert.match(sql, /reason_code='purchase'[\s\S]*?bundle_id[\s\S]*?inventory_ops/);
-  assert.match(sql, /reason_code='sale'[\s\S]*?bundle_id[\s\S]*?inventory_ops/);
+  assert.match(sql, /v_reason='purchase'[\s\S]*?bundle_id[\s\S]*?inventory_ops/);
+  assert.match(sql, /v_reason='sale'[\s\S]*?bundle_id[\s\S]*?inventory_ops/);
   assert.match(sql, /v_new_amount<0 THEN RAISE EXCEPTION 'Para harcaması için/);
 });
