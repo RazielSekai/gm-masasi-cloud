@@ -446,3 +446,18 @@ test('ekonomi referansı uygulamada salt okunur gösterilir ve para bakiyesi cur
   assert.match(html, /Değer karşılığı/);
   assert.equal((html.match(/data-inventory-currency/g) || []).length, 0);
 });
+
+test('ana V4 migrasyonu oyuncu karakter kaydından para bakiyesi değişikliğini reddeder', () => {
+  const sql = fs.readFileSync(path.join(__dirname, '../../supabase/migrations/20261223000006_gm_update_v4_core.sql'), 'utf8');
+  assert.match(sql, /dnd_currency_ledger/);
+  assert.match(sql, /REVOKE ALL ON TABLE public\.dnd_currency_ledger FROM PUBLIC, anon, authenticated/);
+  assert.match(sql, /dnd_character_currency_v4\(OLD\.character\) IS DISTINCT FROM dnd_character_currency_v4\(NEW\.character\)/);
+  assert.match(sql, /Para bakiyesi oyuncu karakter kaydı üzerinden değiştirilemez/);
+});
+
+test('V4 alışveriş ve satış para işlemlerini aynı eşya bundle kimliğine bağlar', () => {
+  const sql = fs.readFileSync(path.join(__dirname, '../../supabase/migrations/20261223000006_gm_update_v4_core.sql'), 'utf8');
+  assert.match(sql, /reason_code='purchase'[\s\S]*?bundle_id[\s\S]*?inventory_ops/);
+  assert.match(sql, /reason_code='sale'[\s\S]*?bundle_id[\s\S]*?inventory_ops/);
+  assert.match(sql, /v_new_amount<0 THEN RAISE EXCEPTION 'Para harcaması için/);
+});
