@@ -287,6 +287,9 @@
           return out('rejected', 'ROLL_RECEIPT_SCOPE_INVALID',
             'Effect kapsamlı zar yalnız alan içindeki bütün yaratıklara uygulanan ortak hasar zarı olabilir.');
         }
+      } else if (candidate.kind === 'damage' && isSharedAreaDamage(receiptEffect)) {
+        return out('rejected', 'ROLL_RECEIPT_SCOPE_INVALID',
+          'Alan içindeki tüm yaratıklar için hedef başına hasar makbuzu değil, tek ortak effect makbuzu kullanılmalı.');
       } else if (!validToken(candidate.target_id, 180) || !targetSet.has(candidate.target_id)) {
         return out('rejected', 'ROLL_RECEIPT_TARGET_INVALID', 'Hedef kapsamlı zar makbuzu planın hedeflerinden birine bağlanmalı.');
       }
