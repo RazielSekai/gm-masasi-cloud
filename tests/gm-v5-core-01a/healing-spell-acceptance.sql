@@ -54,21 +54,19 @@ BEGIN
        jsonb_set(
          jsonb_set(
            jsonb_set(
-             jsonb_set(coalesce(character,'{}'::jsonb),'{level}','3'::jsonb,true),
-             '{abilityScores,int}','16'::jsonb,true
-           ),
-           '{hp}','5'::jsonb,true
-         ),
+             jsonb_set(
+               jsonb_set(coalesce(character,'{}'::jsonb),'{level}','3'::jsonb,true),
+               '{abilityScores,int}','16'::jsonb,true),
+             '{size}','"Medium"'::jsonb,true),
+           '{hp}','5'::jsonb,true),
          '{spellcasting}',
          coalesce(character->'spellcasting','{}'::jsonb)
            || jsonb_build_object(
              'known',jsonb_build_array('cure_wounds','healing_word'),
              'usedSlots','{}'::jsonb,
              'castingAbility','int'
-           ),true
-       ),
-       '{conditions}','[]'::jsonb,true
-     )
+           ),true),
+       '{conditions}','[]'::jsonb,true)
    WHERE id=v_pc AND room_id=v_room AND role='player';
   IF NOT FOUND THEN RAISE EXCEPTION 'V5_HEALING_SPELL_PLAYER_FIXTURE_MISSING'; END IF;
   SELECT character INTO v_char FROM public.dnd_players WHERE id=v_pc AND room_id=v_room;
@@ -78,12 +76,19 @@ BEGIN
   SELECT * INTO v_binding FROM gm_s02.bindings WHERE room_id=v_room AND member_id=v_pc;
   UPDATE gm_combat.combatant_states
      SET hit_points=5,
-         sheet_snapshot=v_binding.approved_sheet,
+         sheet_snapshot=jsonb_set(v_binding.approved_sheet,'{size}','"Medium"'::jsonb,true),
          source_revision=v_binding.revision,
          state_revision=state_revision+1,
          conditions='[]'::jsonb
    WHERE room_id=v_room AND encounter_id=v_enc.encounter_id AND actor_id=v_pc::text;
   IF NOT FOUND THEN RAISE EXCEPTION 'V5_HEALING_SPELL_PC_COMBATANT_MISSING'; END IF;
+  UPDATE gm_combat.combatant_states
+     SET sheet_snapshot=jsonb_set(coalesce(sheet_snapshot,'{}'::jsonb),'{size}','"Medium"'::jsonb,true)
+   WHERE room_id=v_room AND encounter_id=v_enc.encounter_id AND actor_id=v_pc::text;
+  UPDATE gm_combat.combatant_states
+     SET sheet_snapshot=jsonb_set(coalesce(sheet_snapshot,'{}'::jsonb),'{statBlock}',
+       coalesce(sheet_snapshot->'statBlock','{}'::jsonb)||jsonb_build_object('size','Medium'),true)
+   WHERE room_id=v_room AND encounter_id=v_enc.encounter_id AND actor_id='npc:bandit';
 
   -- Install a minimal, authoritative 5-foot grid: the caster is 25 feet
   -- from the bandit. Grid distance is measured by the existing S-02 scene RPC.
@@ -182,7 +187,7 @@ BEGIN
     'cure_wounds',2,true,'[]'::jsonb,'[]'::jsonb,v_receipt
   );
   IF v_result->>'status'<>'committed'
-     OR v_result->'receipt'->>'roll_authority'<>'s02_server'
+     OR v_result->>'roll_authority'<>'s02_server'
      OR v_result->>'s02_spell_receipt_id' IS DISTINCT FROM v_receipt::text THEN
     RAISE EXCEPTION 'V5_CURE_WOUNDS_ATOMIC_CAST_FAILED: %',v_result;
   END IF;
