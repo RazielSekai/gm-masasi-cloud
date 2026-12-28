@@ -932,9 +932,13 @@ test("rejects anonymous users before calling Gateway or Gemini", async () => {
   assert.equal(calls.some(x => x.url.includes("/v1beta/interactions")), false);
 });
 
-test("reports the actual Gemini HTTP status without exposing the provider error body", async () => {
-  const { handler } = setup({
-    interactionsReplies: [response({ error: { message: "provider diagnostic private marker" } }, 503)],
+test("retries transient Gemini 503 responses twice, then reports the final status safely", async () => {
+  const { handler, calls } = setup({
+    interactionsReplies: [
+      response({ error: { message: "provider diagnostic private marker" } }, 503),
+      response({ error: { message: "provider diagnostic private marker" } }, 503),
+      response({ error: { message: "provider diagnostic private marker" } }, 503),
+    ],
   });
   const result = await handler(req());
   assert.equal(result.status, 502);
@@ -942,6 +946,26 @@ test("reports the actual Gemini HTTP status without exposing the provider error 
   assert.equal(body.error.code, "gemini_provider_http_503");
   assert.equal(JSON.stringify(body).includes("provider diagnostic private marker"), false);
   assert.equal(JSON.stringify(body).includes(geminiKey), false);
+  assert.equal(calls.filter(call => call.url.includes("/v1beta/interactions")).length, 3);
+});
+
+test("recovers automatically when Gemini capacity 503 clears on retry", async () => {
+  const { handler, calls } = setup({
+    interactionsReplies: [
+      response({ error: { message: "model is currently experiencing high demand" } }, 503),
+      {
+        status: "completed",
+        steps: [{ type: "model_output", content: [{ type: "text", text: "Dahaka bu kez doğrudan konuşur: “Buradayım, Raziel.”" }] }],
+        usage: { total_input_tokens: 120, total_output_tokens: 18, total_tokens: 138 },
+      },
+    ],
+  });
+  const result = await handler(req());
+  const body = await result.json();
+  assert.equal(result.status, 200);
+  assert.equal(body.ok, true);
+  assert.match(body.text, /Buradayım, Raziel/);
+  assert.equal(calls.filter(call => call.url.includes("/v1beta/interactions")).length, 2);
 });
 
 test("uses room-scoped GM authorization rather than a global user allowlist and rejects missing credentials", async () => {
