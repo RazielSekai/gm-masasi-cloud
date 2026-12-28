@@ -7,6 +7,7 @@ on:
     paths:
       - ".github/workflows/adventure-transition-commit-v1-postgres-ci.yml"
       - "supabase/migrations/20261228170100_adventure_transition_commit_v1.sql"
+      - "supabase/migrations/20261228170000_adventure_transition_commit_v1.sql"
       - "tests/adventure-transition-commit-postgres/**"
   pull_request:
     branches:
@@ -14,6 +15,7 @@ on:
     paths:
       - ".github/workflows/adventure-transition-commit-v1-postgres-ci.yml"
       - "supabase/migrations/20261228170100_adventure_transition_commit_v1.sql"
+      - "supabase/migrations/20261228170000_adventure_transition_commit_v1.sql"
       - "tests/adventure-transition-commit-postgres/**"
   workflow_dispatch:
 
@@ -54,6 +56,14 @@ jobs:
 
       - name: Install minimal V4-compatible disposable fixture
         run: psql -X -v ON_ERROR_STOP=1 -f tests/adventure-transition-commit-postgres/fixture.sql
+
+      - name: Verify the adventure migration version is unique and the colliding path is gone
+        run: |
+          version="20261228170100"
+          matches="$(find supabase/migrations -maxdepth 1 -type f -name "${version}_*.sql" | wc -l | tr -d ' ')"
+          test "${matches}" = "1"
+          test -f supabase/migrations/20261228170100_adventure_transition_commit_v1.sql
+          test ! -e supabase/migrations/20261228170000_adventure_transition_commit_v1.sql
 
       - name: Install adventure cursor, private receipt store and service-only RPCs
         run: psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261228170100_adventure_transition_commit_v1.sql
