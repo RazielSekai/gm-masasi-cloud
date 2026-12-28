@@ -23,6 +23,14 @@ BEGIN
     RAISE EXCEPTION 'S02_SCENE_COMBATANT_BINDING_SURFACE_MISSING';
   END IF;
 
+  -- S-02 room membership is auth-user -> dnd_players member, even for a GM
+  -- who is also a player in this shared room.
+  INSERT INTO auth.users(id) VALUES(v_gm_user) ON CONFLICT(id) DO NOTHING;
+  INSERT INTO gm_s02.bindings(room_id,member_id,user_id)
+  VALUES(v_room,v_pc_one,v_gm_user)
+  ON CONFLICT(member_id) DO UPDATE SET
+    room_id=EXCLUDED.room_id,user_id=EXCLUDED.user_id;
+
   SELECT * INTO v_encounter
     FROM gm_combat.encounters
    WHERE room_id=v_room AND status='active';
@@ -41,9 +49,12 @@ BEGIN
 
   PERFORM set_config('request.jwt.claim.role','authenticated',true);
   PERFORM set_config('request.jwt.claim.sub',v_gm_user::text,true);
+  IF (SELECT count(*) FROM gm_s02.bindings WHERE room_id=v_room AND member_id=v_pc_one AND user_id=v_gm_user)<>1 THEN
+    RAISE EXCEPTION 'S02_SCENE_COMBATANT_GM_MEMBERSHIP_FIXTURE_INVALID';
+  END IF;
 
   v_roster:=public.s02_scene_actor_roster_v1(
-    'GME2E16','fixture-invite-16','fixture-gm-key-not-a-secret'
+    'GME2E16','fixture-invite-16','fixture-gm-16'
   );
   IF v_roster->>'status'<>'ok'
      OR (v_roster->>'encounter_id')::uuid<>v_encounter.encounter_id
