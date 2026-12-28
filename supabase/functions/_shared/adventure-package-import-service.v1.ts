@@ -16,6 +16,7 @@ import {
 } from "./adventure-package-registry-supabase.v1.ts";
 import type { AdventurePackageByteSourceV1 } from "./adventure-package-loader.v1.ts";
 import { loadAdventureCampaignPackagesV1 } from "./adventure-package-loader.v1.ts";
+import { createAdventurePackageStorageByteSourceV1 } from "./adventure-package-storage.v1.ts";
 
 type Dict = Record<string, unknown>;
 type PackageKind = "world" | "adventure" | "reference";
@@ -54,6 +55,13 @@ export function createAdventurePackageImportServiceV1(
 ) {
   const publish = createAdventurePackagePublisherV1(options.storage);
   const registry = createAdventurePackageRegistrySupabaseV1(options.registry);
+  const fetchStoredPackageBytes = createAdventurePackageStorageByteSourceV1({
+    supabaseUrl: options.storage.supabaseUrl,
+    serviceRoleKey: options.storage.serviceRoleKey,
+    fetchImpl: options.storage.fetchImpl,
+    timeoutMs: options.storage.timeoutMs,
+    maxObjectBytes: options.storage.maxPackageBytes ?? 256_000,
+  });
 
   return {
     /**
@@ -104,7 +112,20 @@ export function createAdventurePackageImportServiceV1(
      * Register a campaign only after all exact-pinned package metadata records
      * have been imported. The database RPC also checks the registered pins.
      */
-    registerCampaignManifest(manifestValue: unknown): Promise<Dict> {
+    async registerCampaignManifest(manifestValue: unknown): Promise<Dict> {
+      // Before pinning this manifest in the DB, verify every actual private
+      // object by raw bytes and resolve every world/adventure/reference link.
+      const loaded = await loadAdventureCampaignPackagesV1({
+        manifestValue,
+        fetchPackageBytes: fetchStoredPackageBytes,
+      });
+      if (!loaded.ok) {
+        return {
+          status: "rejected",
+          error_code: "ADVENTURE_IMPORT_CAMPAIGN_PACKAGE_GRAPH_INVALID",
+          issues: loaded.issues,
+        };
+      }
       return registry.registerCampaignManifest(manifestValue);
     },
 
