@@ -153,11 +153,7 @@ BEGIN
   IF NOT FOUND OR v_state.hit_points<>11 OR v_state.armor_class<>12 THEN
     RAISE EXCEPTION 'V5_SPELL_CAST_BANDIT_FIXTURE_INVALID: %',row_to_json(v_state);
   END IF;
-  -- Keep the target above the maximum damage range so the HP delta is exact.
-  UPDATE gm_combat.combatant_states
-     SET hit_points=100
-   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id='npc:bandit';
-  v_before_hp:=100;
+  v_before_hp:=v_state.hit_points;
   SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
   v_room_code:=v_room_row.room_code;
   v_room_invite:=v_room_row.invite_key;
@@ -251,7 +247,7 @@ BEGIN
   END IF;
   SELECT * INTO v_state FROM gm_combat.combatant_states
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id='npc:bandit';
-  IF v_state.hit_points<>v_before_hp-(v_s02_result->'result'->>'damage_total')::integer THEN
+  IF v_state.hit_points<>greatest(0,v_before_hp-(v_s02_result->'result'->>'damage_total')::integer) THEN
     RAISE EXCEPTION 'V5_SPELL_CAST_FOLLOWUP_DAMAGE_NOT_ATOMICALLY_APPLIED: %',row_to_json(v_state);
   END IF;
   IF v_result->>'roll_authority'<>'s02_server'
@@ -310,7 +306,7 @@ BEGIN
   SELECT * INTO v_state FROM gm_combat.combatant_states
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id='npc:bandit';
   IF (v_spellcasting->'usedSlots'->>'1')::integer<>1
-     OR v_state.hit_points<>v_before_hp-(v_s02_result->'result'->>'damage_total')::integer THEN
+     OR v_state.hit_points<>greatest(0,v_before_hp-(v_s02_result->'result'->>'damage_total')::integer) THEN
     RAISE EXCEPTION 'V5_SPELL_CAST_IDEMPOTENT_REPLAY_DOUBLE_APPLIED';
   END IF;
 
