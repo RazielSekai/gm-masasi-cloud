@@ -800,7 +800,7 @@ test("GM narrator receives private NPC personality, agenda, and knowledge bounda
   assert.match(plannerInput, /self_serving/);
   assert.match(plannerInput, /manipulative/);
   assert.match(plannerInput, /Hesabı peşin istedi\./);
-  assert.match(plannerInput, /VOICE_INJECTION_CANARY/);
+  assert.equal(plannerInput.includes("VOICE_INJECTION_CANARY"), false, "planner receives only allowlisted voice-style cues");
   assert.equal(plannerInput.includes(privateMarker), false);
 
   const narratorRequest = JSON.parse(interactions[1].init.body);
