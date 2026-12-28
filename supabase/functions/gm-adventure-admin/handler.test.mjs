@@ -366,7 +366,7 @@ test("GM aktif sahne bağlamı alabilir; endpoint yalnızca doğrulanmış curso
   assert.equal(data.status, "context_ready");
   assert.equal(data.context.active_scene.node_id, "node:market");
   assert.equal(data.context.adventure.package_id, ADVENTURE_ID);
-  assert.ok(JSON.stringify(data.context).includes("Dünya kanonu"));
+  assert.ok(JSON.stringify(data.context).includes("dünya kanonu"));
 });
 
 test("kampanya atanmamış oda GM bağlamı için açık not_assigned döndürür", async () => {
