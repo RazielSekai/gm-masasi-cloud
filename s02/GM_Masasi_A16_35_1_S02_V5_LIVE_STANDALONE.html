@@ -6464,6 +6464,25 @@ function inventoryBagUiFromModal(modal){
     return {query:modal?.dataset.bagQuery||'',category:modal?.dataset.bagCategory||'all',sort:modal?.dataset.bagSort||'name-asc',expanded:modal?.dataset.bagExpanded||'',activeSlot:modal?.dataset.activeSlot||'head',scrollTop:Number(modal?.dataset.bagScrollTop)||0};
   }
   function inventoryFormatItemWeight(def){const n=Number(def?.weight);return Number.isFinite(n)&&n>0?`${n.toLocaleString('tr-TR',{maximumFractionDigits:2})} lb`:'';}
+  function inventoryContainerStorageControlHtml(item,state){
+    const definition=inventoryDefinition(item);
+    if(item.equippedSlot||inventoryContainerLimit(item)!==null||['mount','vehicle','mount_armor_multiplier'].includes(definition.carryWeightMode))return '';
+    const containers=(state.items||[]).filter(x=>x.instanceId!==item.instanceId&&inventoryContainerLimit(x)!==null&&!x.equippedSlot);
+    if(!containers.length)return '';
+    const itemData={...definition,...item};
+    const options=containers.map(container=>{const containerData={...inventoryDefinition(container),...container};const check=GM_MASASI_EQUIPMENT_RULES_V1.containerStorageEligibility(itemData,containerData);const selected=String(item.containerInstanceId||'')===String(container.instanceId);return `<option value="${esc(container.instanceId)}" ${selected?'selected':''} ${check.ok?'':'disabled'}>${esc(container.name)} · ${inventoryContainerLimit(container)} lb${check.ok?'':` — ${esc(check.reason)}`}</option>`;}).join('');
+    const current=containers.find(x=>x.instanceId===String(item.containerInstanceId||''));
+    const currentLabel=current?`İçinde: ${current.name}`:'Kendi taşıdığın eşya';
+    const eligible=containers.some(container=>GM_MASASI_EQUIPMENT_RULES_V1.containerStorageEligibility(itemData,{...inventoryDefinition(container),...container}).ok);
+    return `<div class="inventory-storage-controls"><small>${esc(currentLabel)}</small><label>Kap seç <select data-inventory-container-select="${esc(item.instanceId)}"><option value="">Kendi taşıdığın eşya</option>${options}</select></label><button type="button" class="btn btn-ghost" data-inventory-store-item="${esc(item.instanceId)}" ${eligible?'':'disabled'}>Yerleştir</button><small>Ağırlık sınırı doğrulanır; hacim sınırı otomatik hesaplanmaz.</small></div>`;
+  }
+  function inventoryContainerCapacitySummaryHtml(state){
+    const containers=(state.items||[]).filter(x=>inventoryContainerLimit(x)!==null);if(!containers.length)return '';
+    const validation=inventoryContainerValidation(state);
+    const rows=containers.map(container=>{const limit=inventoryContainerLimit(container);const contents=state.items.filter(x=>String(x.containerInstanceId||'')===String(container.instanceId));const weight=contents.reduce((sum,item)=>{const known=GM_MASASI_EQUIPMENT_RULES_V1.knownItemWeightLb(inventoryDefinition(item));return sum+(known===null?0:known*Math.max(0,Number(item.quantity)||1));},0);const unknown=contents.filter(item=>GM_MASASI_EQUIPMENT_RULES_V1.knownItemWeightLb(inventoryDefinition(item))===null).length;return `<div class="inventory-container-capacity-row"><span><b>${esc(container.name)}</b><small>${contents.length} eşya · ${weight.toLocaleString('tr-TR',{maximumFractionDigits:2})} / ${limit} lb${unknown?` · ${unknown} ağırlığı bilinmeyen`:''}</small></span><span>${weight>limit?'Kapasite aşıldı':`${Math.max(0,limit-weight).toLocaleString('tr-TR')} lb boş`}</span></div>`;}).join('');
+    const errors=validation.errors.length?`<small>${validation.errors.map(x=>esc(x.message)).join(' · ')}</small>`:'';
+    return `<div class="inventory-container-capacity-list"><strong>Kapların içeriği</strong>${rows}${errors}</div>`;
+  }
   function inventoryBagRowsHtml(c,stateOverride=null,ui={}){
     const state=inventoryStateNormalize(stateOverride||c.inventoryState);const query=normalizeFeatSearch(ui.query||'');const category=String(ui.category||'all');const sort=String(ui.sort||'name-asc');const activeSlot=ui.activeSlot||'head';
     let items=[...state.items];
