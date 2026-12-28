@@ -266,12 +266,12 @@
     });
   }
 
-  function receiptKey(effectId, targetId, kind, scope) {
+  function receiptKey(effectId, targetId, kind, scope, attackInstanceId) {
     var normalizedScope = scope || 'target';
-    var normalizedTarget = normalizedScope === 'effect' ? '*' : String(targetId);
+    var normalizedTarget = normalizedScope === 'effect' ? '*' :
+      (normalizedScope === 'attack_instance' ? String(attackInstanceId) : String(targetId));
     return effectId + '\u0000' + normalizedScope + '\u0000' + normalizedTarget + '\u0000' + kind;
   }
-
   function resolve(input) {
     var x = obj(input) ? input : {};
     var operation = x.operation, spell = x.spell, plan = x.plan;
