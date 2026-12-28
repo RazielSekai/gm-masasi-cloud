@@ -31,11 +31,11 @@ export type CanonicalStateResult =
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const QUEST_STATUSES = new Set(["offered", "accepted", "in_progress", "ready_to_turn_in", "completed", "failed"]);
-const CONFIG: Record<CollectionName, { prefix: string; keys: readonly string[] }> = {
-  quests: { prefix: "quest:", keys: ["key", "id", "quest_id"] },
-  clues: { prefix: "clue:", keys: ["key", "id", "slug", "clue_id"] },
-  decisions: { prefix: "decision:", keys: ["key", "id", "slug", "decision_id"] },
-  open_threads: { prefix: "thread:", keys: ["key", "id", "slug"] },
+const CONFIG: Record<CollectionName, { prefix: string; keys: readonly string[]; max: number }> = {
+  quests: { prefix: "quest:", keys: ["key", "id", "quest_id"], max: 10 },
+  clues: { prefix: "clue:", keys: ["key", "id", "slug", "clue_id"], max: 14 },
+  decisions: { prefix: "decision:", keys: ["key", "id", "slug", "decision_id"], max: 12 },
+  open_threads: { prefix: "thread:", keys: ["key", "id", "slug"], max: 12 },
 };
 
 function isRecord(value: unknown): value is Dict {
@@ -60,6 +60,9 @@ function readCollection(
     return null;
   }
   const config = CONFIG[name];
+  if (value.length > config.max) {
+    add(issues, "canonical_collection_limit_exceeded", "gm_memory." + name, "Kanonik koleksiyon V4 kapasite sınırını aşıyor.");
+  }
   const seen = new Set<string>();
   const records: CanonicalRecord[] = [];
   value.forEach((item, index) => {
@@ -77,7 +80,7 @@ function readCollection(
     }
     const rawId = raw.trim().toLowerCase();
     const unprefixed = rawId.startsWith(config.prefix) ? rawId.slice(config.prefix.length) : rawId;
-    if (!SLUG.test(unprefixed)) {
+    if (unprefixed.length > 80 || !SLUG.test(unprefixed)) {
       add(issues, "canonical_identity_invalid", path, "Kayıt kimliği paket referansına dönüştürülebilir slug olmalı.");
       return;
     }
