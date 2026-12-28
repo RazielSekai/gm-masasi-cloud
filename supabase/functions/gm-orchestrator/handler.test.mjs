@@ -3080,5 +3080,6 @@ test("canonicalizer repairs an omitted rationale for a real ability check before
     )?.code,
     "dnd_action_resolution_failure_cost_required",
     "the fallback rationale must not invent a consequential failure cost that the action never supplied",
+  );
 });
 
