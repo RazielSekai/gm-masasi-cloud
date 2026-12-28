@@ -363,3 +363,27 @@ test('envanterdeki kap yerleşimi kaydedilir, legacy kayıtlar alan yoksa boş k
   assert.match(html, /inventoryContainerCapacitySummaryHtml/);
   assert.match(html, /item\.containerInstanceId=''/);
 });
+
+test('sıvı veya yalnız hacim kapasitesi olan kap başka kabın içine yerleştirilemez', () => {
+  const bottle = { instanceId: 'bottle', name: 'Matara', containerCapacity: { liquidLiters: 0.5 } };
+  const backpack = { instanceId: 'bag', name: 'Sırt Çantası', containerCapacity: { maxWeightLb: 30 } };
+  assert.equal(rules.containerStorageEligibility(bottle, backpack).ok, false);
+  const result = rules.validateContainerAssignments([backpack, { ...bottle, containerInstanceId: 'bag' }]);
+  assert.equal(result.errors[0].code, 'nested_container');
+});
+
+test('kap seçimi kaynağı bilinen ağırlık ve kişisel eşya gerektirir', () => {
+  const bag = { instanceId: 'bag', name: 'Sırt Çantası', containerCapacity: { maxWeightLb: 30 } };
+  const rope = { instanceId: 'rope', name: 'Halat', weight: 10, weightKnown: true };
+  const mystery = { instanceId: 'mystery', name: 'Bilinmeyen eşya', weight: 0, weightKnown: false };
+  const mount = { instanceId: 'horse', name: 'At', weight: 0, weightKnown: false, carryWeightMode: 'mount' };
+  assert.equal(rules.containerStorageEligibility(rope, bag).ok, true);
+  assert.equal(rules.containerStorageEligibility(mystery, bag).ok, false);
+  assert.equal(rules.containerStorageEligibility(mount, bag).ok, false);
+});
+
+test('envanter normalizasyonu bilinmeyen kap bağlantısını temizler ve eşyanın kendisini korur', () => {
+  const html = fs.readFileSync(standalonePath, 'utf8');
+  assert.match(html, /knownItemWeightLb\(itemDef\)===null\|\|parent\.instanceId===item\.instanceId/);
+  assert.match(html, /containerInstanceId:String\(x\.containerInstanceId\|\|x\.container_instance_id\|\|''\)/);
+});
