@@ -31,7 +31,7 @@ test('2014 Barbarian Rage UI shows level-based uses, benefits and heavy-armor li
   assert.match(html, /Öfkeyi Bitir/);
   assert.match(html, /const noUses= !rageActive && rageMax!==null && currentUses===0/);
   assert.match(html, /Güç tabanlı yakın dövüş hasarı/);
-  assert.match(html, /Güç kontrolleri\/kurtarmaları avantajlı/);
+  assert.match(html, /Kuvvet kontrolleri\/kurtarmaları avantajlı/);
   assert.match(html, /Ezici\/delici\/kesici direnci/);
   assert.match(html, /Büyü yapabiliyorsam Öfkeliyken büyü yapamam veya onlara konsantre olamam/);
   assert.match(html, /15\. seviye Kalıcı Öfke/);
