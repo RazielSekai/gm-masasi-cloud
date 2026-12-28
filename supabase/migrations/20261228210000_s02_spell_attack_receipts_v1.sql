@@ -61,6 +61,7 @@ DECLARE
   v_damage_dice_count integer := 0;
   v_natural_a integer;
   v_natural_b integer;
+  v_die_roll integer;
   v_natural integer;
   v_dice jsonb := '[]'::jsonb;
   v_damage_dice jsonb := '[]'::jsonb;
@@ -179,7 +180,7 @@ BEGIN
     RAISE EXCEPTION 'S02_SPELL_ATTACK_DAMAGE_TYPE_MISMATCH';
   END IF;
   IF v_recipe->'damage'->>'type' IS NULL
-     AND NOT coalesce(v_recipe->'details'->'damage_type_choice','[]'::jsonb) @> jsonb_build_array(v_selected_damage_type) THEN
+     AND NOT (coalesce(v_recipe->'details'->'damage_type_choice','[]'::jsonb) @> jsonb_build_array(v_selected_damage_type)) THEN
     RAISE EXCEPTION 'S02_SPELL_ATTACK_DAMAGE_TYPE_CHOICE_INVALID';
   END IF;
 
@@ -283,28 +284,17 @@ BEGIN
   v_attack_total:=v_natural+v_modifier+v_proficiency;
   v_critical:=v_natural=20;
   v_hit:=v_natural=20 OR (v_natural<>1 AND v_attack_total>=v_target_ac);
+  v_dice:=CASE WHEN v_natural_b IS NULL THEN jsonb_build_array(v_natural_a)
+    ELSE jsonb_build_array(v_natural_a,v_natural_b) END;
 
   IF v_hit THEN
     v_damage_dice_count:=v_dice_count*CASE WHEN v_critical THEN 2 ELSE 1 END;
     FOR v_ordinality IN 1..v_damage_dice_count LOOP
-      v_natural_a:=1+floor(random()*v_dice_sides)::integer;
-      v_damage_sum:=v_damage_sum+v_natural_a;
-      v_damage_dice:=v_damage_dice||jsonb_build_array(v_natural_a);
+      v_die_roll:=1+floor(random()*v_dice_sides)::integer;
+      v_damage_sum:=v_damage_sum+v_die_roll;
+      v_damage_dice:=v_damage_dice||jsonb_build_array(v_die_roll);
     END LOOP;
     v_damage_total:=v_damage_sum;
-  END IF;
-  v_dice:=CASE WHEN v_natural_b IS NULL THEN jsonb_build_array(v_natural_a)
-    ELSE jsonb_build_array(v_natural_a,v_natural_b) END;
-  -- Rebuild the d20 array from the actual two-roll variables; the chosen die is
-  -- v_natural, while the receipt preserves both dice when advantage is active.
-  IF v_mode='normal' THEN
-    v_dice:=jsonb_build_array(v_natural);
-  ELSE
-    v_dice:=jsonb_build_array(
-      CASE WHEN v_mode='advantage' THEN v_natural ELSE v_natural_a END,
-      CASE WHEN v_mode='advantage' THEN v_natural_a ELSE v_natural END
-    );
-    -- The exact pair is set below from the separate stored raw values.
   END IF;
 
   v_action_id:=gen_random_uuid();
@@ -557,15 +547,12 @@ BEGIN
   SELECT coalesce(sum(value::integer),0) INTO v_damage_sum
     FROM jsonb_array_elements_text(coalesce(v_roll->'damage_dice','[]'::jsonb)) dice(value);
   v_damage_total:=(v_roll->>'damage_total')::integer;
-  IF v_damage_sum<>(v_roll->>'damage_dice_total')::integer
-     OR (v_roll->>'hit')::boolean IS DISTINCT FROM (v_roll->>'natural')::integer<>1
-       AND (v_roll->>'natural')::integer=20 THEN
-    -- The hit outcome itself is rechecked by the underlying cast owner against live AC.
-    IF v_damage_sum<>(v_roll->>'damage_dice_total')::integer THEN
-      RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','rejected',
-        'error_code','S02_SPELL_ATTACK_DAMAGE_TOTAL_INVALID');
-    END IF;
+  IF v_damage_sum<>(v_roll->>'damage_dice_total')::integer THEN
+    RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','rejected',
+      'error_code','S02_SPELL_ATTACK_DAMAGE_TOTAL_INVALID');
   END IF;
+  -- Hit/miss and natural-1/20 are independently rechecked by the cast owner
+  -- against the same live AC and the approved spellcasting ability.
   IF (v_roll->>'hit')::boolean THEN
     IF v_damage_sum<>v_damage_total OR jsonb_array_length(v_roll->'damage_dice')=0 THEN
       RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','rejected',
