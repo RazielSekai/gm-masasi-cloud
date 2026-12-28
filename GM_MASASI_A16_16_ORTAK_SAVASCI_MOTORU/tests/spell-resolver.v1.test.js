@@ -97,26 +97,167 @@ test('misses do not request or apply a damage roll', () => {
   assert.equal(result.mechanical_result.targets[0].outcome, 'miss');
 });
 
-test('saving throw receipt is bound to the effect ability and successful save applies half damage', () => {
-  const effect = { effect_id: 'fireball', kind: 'damage', damage: { dice: '8d6', type: 'fire' },
-    save: { ability: 'dexterity', success: 'half', failure: 'full' } };
+test('Fireball area damage uses one effect-scoped damage roll and separate saves for each creature', () => {
+  const effect = {
+    effect_id: 'fireball',
+    kind: 'damage',
+    target: {
+      entity_type: 'creature',
+      role: 'all_eligible_creatures',
+      count: null,
+      range: null,
+      area: {
+        kind: 'point',
+        distance: null,
+        unit: null,
+        shape: 'sphere',
+        area_size: { radius: 20, unit: 'feet' },
+        special_text: null,
+      },
+      display_text: 'Seçilen noktadan yayılan küredeki tüm uygun yaratıklar.',
+    },
+    damage: { dice: '8d6', type: 'fire' },
+    save: { ability: 'dexterity', success: 'half', failure: 'full' },
+  };
+  const sharedDamage = receipt('fireball', null, 'damage', {
+    scope: 'effect', dice_expression: '8d6', total: 25, critical: false,
+  });
   const input = base(effect, {
     save_dc: 15,
     operation_context_receipt: { ...binding(), current_snapshot_revisions: { ...revisions }, caster_level: 5, spell_save_dc: 15 },
     plan: { ...base(effect).plan, slot_level: 3, target_ids: ['npc-1', 'npc-2'] },
     target_validation_receipt: { ...binding(), target_ids: ['npc-1', 'npc-2'] },
-    target_snapshots: { 'npc-1': { actorId: 'npc-1', armorClass: 13 }, 'npc-2': { actorId: 'npc-2', armorClass: 12 } },
+    target_snapshots: {
+      'npc-1': { actorId: 'npc-1', armorClass: 13 },
+      'npc-2': { actorId: 'npc-2', armorClass: 12 },
+    },
     roll_receipts: [
-      receipt('fireball', 'npc-1', 'damage', { dice_expression: '8d6', total: 25 }),
+      sharedDamage,
       receipt('fireball', 'npc-1', 'saving_throw', { total: 17, ability: 'dexterity' }),
-      receipt('fireball', 'npc-2', 'damage', { dice_expression: '8d6', total: 25 }),
       receipt('fireball', 'npc-2', 'saving_throw', { total: 10, ability: 'dexterity' }),
     ],
   });
   const result = Resolver.resolve(input);
   assert.equal(result.status, 'resolved');
   assert.deepEqual(result.event_drafts.map((x) => x.payload.amount), [12, 25]);
+  assert.deepEqual(result.mechanical_result.targets.map((x) => x.damage_roll_scope), ['effect', 'effect']);
+  assert.deepEqual(result.mechanical_result.targets.map((x) => x.damage_receipt_id), [sharedDamage.receipt_id, sharedDamage.receipt_id]);
+  assert.equal(result.mechanical_result.roll_receipt_ids.filter((id) => id === sharedDamage.receipt_id).length, 1);
 });
+
+test('missing Fireball damage requests one shared roll while saves remain target-scoped', () => {
+  const effect = {
+    effect_id: 'fireball',
+    kind: 'damage',
+    target: {
+      entity_type: 'creature',
+      role: 'all_eligible_creatures',
+      count: null,
+      range: null,
+      area: { kind: 'point', distance: null, unit: null, shape: 'sphere',
+        area_size: { radius: 20, unit: 'feet' }, special_text: null },
+      display_text: 'Alandaki tüm uygun yaratıklar.',
+    },
+    damage: { dice: '8d6', type: 'fire' },
+    save: { ability: 'dexterity', success: 'half', failure: 'full' },
+  };
+  const result = Resolver.resolve(base(effect, {
+    plan: { ...base(effect).plan, slot_level: 3, target_ids: ['npc-1', 'npc-2'] },
+    target_validation_receipt: { ...binding(), target_ids: ['npc-1', 'npc-2'] },
+    target_snapshots: {
+      'npc-1': { actorId: 'npc-1', armorClass: 13 },
+      'npc-2': { actorId: 'npc-2', armorClass: 12 },
+    },
+  }));
+  assert.equal(result.status, 'needs_input');
+  const damageNeeds = result.required_inputs.filter((item) => item.roll_kind === 'damage');
+  const saveNeeds = result.required_inputs.filter((item) => item.roll_kind === 'saving_throw');
+  assert.equal(damageNeeds.length, 1);
+  assert.equal(damageNeeds[0].scope, 'effect');
+  assert.equal(damageNeeds[0].target_id, null);
+  assert.equal(saveNeeds.length, 2);
+  assert.ok(saveNeeds.every((item) => item.scope === 'target' && item.target_id));
+});
+
+test('area-wide damage rejects per-target damage receipts', () => {
+  const effect = {
+    effect_id: 'fireball',
+    kind: 'damage',
+    target: {
+      entity_type: 'creature',
+      role: 'all_eligible_creatures',
+      count: null,
+      range: null,
+      area: { kind: 'point', distance: null, unit: null, shape: 'sphere',
+        area_size: { radius: 20, unit: 'feet' }, special_text: null },
+      display_text: 'Alandaki tüm uygun yaratıklar.',
+    },
+    damage: { dice: '8d6', type: 'fire' },
+  };
+  const result = Resolver.resolve(base(effect, {
+    plan: { ...base(effect).plan, slot_level: 3, target_ids: ['npc-1', 'npc-2'] },
+    target_validation_receipt: { ...binding(), target_ids: ['npc-1', 'npc-2'] },
+    target_snapshots: {
+      'npc-1': { actorId: 'npc-1', armorClass: 13 },
+      'npc-2': { actorId: 'npc-2', armorClass: 12 },
+    },
+    roll_receipts: [
+      receipt('fireball', 'npc-1', 'damage', { dice_expression: '8d6', total: 25 }),
+      receipt('fireball', 'npc-2', 'damage', { dice_expression: '8d6', total: 25 }),
+    ],
+  }));
+  assert.equal(result.code, 'ROLL_RECEIPT_SCOPE_INVALID');
+});
+
+test('effect-scoped damage receipts are rejected for non-area spell effects', () => {
+  const effect = { effect_id: 'cold', kind: 'damage', damage: { dice: '1d8', type: 'cold' } };
+  const result = Resolver.resolve(base(effect, {
+    roll_receipts: [receipt('cold', null, 'damage', { scope: 'effect' })],
+  }));
+  assert.equal(result.code, 'ROLL_RECEIPT_SCOPE_INVALID');
+});
+
+test('duplicate shared area damage receipts are rejected', () => {
+  const effect = {
+    effect_id: 'fireball',
+    kind: 'damage',
+    target: {
+      entity_type: 'creature',
+      role: 'all_eligible_creatures',
+      count: null,
+      range: null,
+      area: { kind: 'point', distance: null, unit: null, shape: 'sphere',
+        area_size: { radius: 20, unit: 'feet' }, special_text: null },
+      display_text: 'Alandaki tüm uygun yaratıklar.',
+    },
+    damage: { dice: '8d6', type: 'fire' },
+  };
+  const one = receipt('fireball', null, 'damage', { scope: 'effect', dice_expression: '8d6', total: 25 });
+  const two = receipt('fireball', null, 'damage', {
+    receipt_id: 'fireball-damage-shared-duplicate', scope: 'effect', dice_expression: '8d6', total: 24,
+  });
+  const result = Resolver.resolve(base(effect, {
+    plan: { ...base(effect).plan, slot_level: 3, target_ids: ['npc-1', 'npc-2'] },
+    target_validation_receipt: { ...binding(), target_ids: ['npc-1', 'npc-2'] },
+    target_snapshots: {
+      'npc-1': { actorId: 'npc-1', armorClass: 13 },
+      'npc-2': { actorId: 'npc-2', armorClass: 12 },
+    },
+    roll_receipts: [one, two],
+  }));
+  assert.equal(result.code, 'ROLL_RECEIPT_DUPLICATE');
+});
+
+test('all-eligible-creatures damage requires an explicit typed area definition', () => {
+  const effect = {
+    effect_id: 'fireball',
+    kind: 'damage',
+    target: { entity_type: 'creature', role: 'all_eligible_creatures', count: null, area: null },
+    damage: { dice: '8d6', type: 'fire' },
+  };
+  assert.equal(Resolver.resolve(base(effect)).code, 'EFFECT_TARGET_INVALID');
+});
+
 
 test('a digest mismatch between operation and prepared plan is rejected', () => {
   const effect = { effect_id: 'cold', kind: 'damage', damage: { dice: '1d8', type: 'cold' } };
