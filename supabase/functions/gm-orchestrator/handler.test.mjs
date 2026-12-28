@@ -2293,11 +2293,11 @@ test("uncertain search and NPC influence attempts cannot be persisted as no-roll
     rationale: "İpucu belirsiz; başarısızlıkta vakit kaybedilir ve yağmur işareti silebilir.",
   }];
   assert.equal(validateDndActionResolutionContract(
-    reasonableDc10, "Nero işareti araştırır.\\n" + dc10Marker, roster,
+    reasonableDc10, "Nero işareti araştırır.\n" + dc10Marker, roster,
   ), null, "DC 10 still needs a meaningful failure cost, but not the full DC 15 obstacle evidence");
   const costlessDc10 = [{ ...reasonableDc10[0], rationale: "İpucu belirsiz; belirgin bir başarısızlık bedeli yok." }];
   assert.equal(validateDndActionResolutionContract(
-    costlessDc10, "Nero işareti araştırır.\\n" + dc10Marker, roster,
+    costlessDc10, "Nero işareti araştırır.\n" + dc10Marker, roster,
   )?.code, "dnd_action_resolution_failure_cost_required");
 
   const routineLook = validateDndActionResolutionContract(
