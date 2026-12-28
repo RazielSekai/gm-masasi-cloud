@@ -182,6 +182,21 @@ BEGIN
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
+  v_old:=E'  v_dice_match:=regexp_match(v_damage_formula,''^([1-9][0-9]?)d([2-9][0-9]*)
+
+NOTIFY pgrst,'reload schema';
+COMMIT;
+');';
+  v_new:=E'  v_dice_match:=regexp_match(v_damage_formula,''^([1-9][0-9]?)d([1-9][0-9]*)
+
+NOTIFY pgrst,'reload schema';
+COMMIT;
+');';
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_D10_DAMAGE_FORMULA_ANCHOR_NOT_FOUND';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
   EXECUTE v_definition;
 END;
 $patch_s02_ammunition$;
