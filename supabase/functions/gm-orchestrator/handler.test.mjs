@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHandler, validateDndActionResolutionContract, canonicalizeActionResolutionMarkers, normalizeNullableNoRollFields, buildSceneFailureProgressionDirective, isMetaClarificationQuestion, validateSuccessfulDiscoveryOutcome, buildQuestionLoopDirective, validateNarrativeQuestionLoop, validateNarrativePlayerFacingContract, narrativeMaxOutputCharacters, narrativeNeedsCompaction, resolveDirectAddressedSceneNpcCandidates, buildActiveSceneNpcIds, mergeCurrentTurnNpcSceneUpserts, buildNarrativeContinuityContext } from "./handler.ts";
+import { createHandler, validateDndActionResolutionContract, canonicalizeActionResolutionMarkers, normalizeNullableNoRollFields, buildSceneFailureProgressionDirective, isMetaClarificationQuestion, validateSuccessfulDiscoveryOutcome, buildQuestionLoopDirective, validateNarrativeQuestionLoop, validateNarrativePlayerFacingContract, narrativeMaxOutputCharacters, narrativeNeedsCompaction, resolveDirectAddressedSceneNpcCandidates, buildActiveSceneNpcIds, isNpcConfirmedInScene, mergeCurrentTurnNpcSceneUpserts, buildNarrativeContinuityContext } from "./handler.ts";
 import { normalizePendingRollSubmission, normalizeJournalUpdates, normalizeMemoryPatch, V4_SUBMIT_TOOL } from "./v4-adapter.mjs";
 import { signRuntimeAttestation } from "../_shared/gm-v5-attestation.ts";
 import {
@@ -26,6 +26,30 @@ test("scene roster comes from the server projection, not requested NPC ids or st
   assert.equal(ids.includes("npc:requested-but-off-scene"), false);
   assert.equal(ids.includes("npc:remote-patron"), false);
   assert.equal(ids.includes("npc:unknown-location"), false);
+});
+
+test("server scene roster overrides stale NPC in_scene flags for narrator prompts", () => {
+  assert.equal(
+    isNpcConfirmedInScene(
+      { npc_id: "npc:old-flag", current_state: { in_scene: false }, scene_presence_evidence: false },
+      ["npc:old-flag"],
+    ),
+    true,
+  );
+  assert.equal(
+    isNpcConfirmedInScene(
+      { npc_id: "npc:stale-flag", current_state: { in_scene: true }, scene_presence_evidence: false },
+      ["npc:arven"],
+    ),
+    false,
+  );
+  assert.equal(
+    isNpcConfirmedInScene(
+      { npc_id: "npc:current-scene", current_state: { in_scene: true }, scene_presence_evidence: true },
+      [],
+    ),
+    true,
+  );
 });
 
 test("only newly upserted in-scene NPCs named in this turn's narration join the active roster", () => {

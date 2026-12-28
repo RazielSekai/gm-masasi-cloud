@@ -1638,6 +1638,19 @@ export function resolveDirectAddressedSceneNpcCandidates(
  * Keep NPCs loaded only to answer a direct address separate from actual scene
  * membership. V4 materializes every id in this list as in_scene=true.
  */
+export function isNpcConfirmedInScene(
+  npc: unknown,
+  serverActiveSceneNpcIds: unknown,
+): boolean {
+  if (!isRecord(npc)) return false;
+  const id = String(npc.npc_id || npc.id || npc.key || "");
+  if (!NPC_ID_RE.test(id)) return false;
+  if (Array.isArray(serverActiveSceneNpcIds) && serverActiveSceneNpcIds.includes(id)) return true;
+  return isRecord(npc.current_state) &&
+    npc.current_state.in_scene === true &&
+    npc.scene_presence_evidence === true;
+}
+
 export function buildActiveSceneNpcIds(
   serverActiveSceneNpcIds: unknown,
   directAddressedNpcRecords: unknown,
@@ -1652,10 +1665,7 @@ export function buildActiveSceneNpcIds(
   if (!Array.isArray(directAddressedNpcRecords)) return [...ids].slice(0, 8);
 
   for (const npc of directAddressedNpcRecords) {
-    if (!isRecord(npc) ||
-        !isRecord(npc.current_state) ||
-        npc.current_state.in_scene !== true ||
-        npc.scene_presence_evidence !== true) continue;
+    if (!isNpcConfirmedInScene(npc, serverActiveSceneNpcIds)) continue;
     const id = typeof npc.npc_id === "string" ? npc.npc_id
       : typeof npc.id === "string" ? npc.id
       : typeof npc.key === "string" ? npc.key
@@ -2645,14 +2655,6 @@ export function createHandler(deps: Dependencies) {
         playerRoster,
         existingPrivateNpcRecords,
       );
-      const directAddressedNpcContext = directAddressedNpcRecords.map((npc) => {
-        const currentState = isRecord(npc.current_state) ? npc.current_state : {};
-        return {
-          name: safeNpcDisplayName(npc.name, npc.npc_id),
-          in_scene: currentState.in_scene === true,
-          location: typeof currentState.location === "string" ? currentState.location.slice(0, 160) : null,
-        };
-      });
       const narrativeSessionSnapshot = isRecord(initial.privateNarrativeContext) &&
         isRecord(initial.privateNarrativeContext.session)
         ? initial.privateNarrativeContext.session
@@ -2663,6 +2665,14 @@ export function createHandler(deps: Dependencies) {
       const serverActiveSceneNpcIdSet = new Set(
         serverActiveSceneNpcIds.filter((id: unknown) => typeof id === "string" && NPC_ID_RE.test(id)),
       );
+      const directAddressedNpcContext = directAddressedNpcRecords.map((npc) => {
+        const currentState = isRecord(npc.current_state) ? npc.current_state : {};
+        return {
+          name: safeNpcDisplayName(npc.name, npc.npc_id),
+          in_scene: isNpcConfirmedInScene(npc, serverActiveSceneNpcIds),
+          location: typeof currentState.location === "string" ? currentState.location.slice(0, 160) : null,
+        };
+      });
       const directAddressedNpcIdSet = new Set(
         directAddressedNpcRecords.map((npc) => npc.npc_id || npc.id || npc.key).filter((id): id is string =>
           typeof id === "string" && NPC_ID_RE.test(id)),
