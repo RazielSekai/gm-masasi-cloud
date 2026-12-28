@@ -546,7 +546,7 @@
         "volumeFt3": null,
         "maxWeightLb": null,
         "liquidGallons": null,
-        "liquidLiters": null,
+        "liquidLiters": 0.5,
         "liquidMl": null
       }
     },
@@ -2389,7 +2389,7 @@
       "volumeFt3": null,
       "maxWeightLb": null,
       "liquidGallons": null,
-      "liquidLiters": null,
+      "liquidLiters": 0.5,
       "liquidMl": null
     },
     {
