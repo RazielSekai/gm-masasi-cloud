@@ -119,3 +119,17 @@ test("kanonik kimlik seçiminde V4 adapter key önceliği korunur",()=>{
  assert.equal(r.ok,true);
  assert.equal(r.state.collections.clues[0].ref,"clue:caravan-mark");
 });
+
+test("kanonik koleksiyonlar V4 kapasite sınırlarını aşamaz",()=>{
+ const s=snapshot();
+ s.gm_memory.clues=Array.from({length:15},(_,i)=>({id:"clue-"+i}));
+ const r=validateCanonicalAdventureState(s,ROOM);
+ assert.equal(r.ok,false);
+ assert.ok(r.issues.some(x=>x.code==="canonical_collection_limit_exceeded"));
+});
+test("referans slug uzunluğu V4 kayıt sınırıyla uyumlu olmalı",()=>{
+ const s=snapshot();s.gm_memory.quests[0].id="q".repeat(81);
+ const r=validateCanonicalAdventureState(s,ROOM);
+ assert.equal(r.ok,false);
+ assert.ok(r.issues.some(x=>x.code==="canonical_identity_invalid"));
+});
