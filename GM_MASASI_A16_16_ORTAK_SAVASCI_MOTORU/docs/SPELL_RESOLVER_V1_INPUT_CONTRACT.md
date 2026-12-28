@@ -21,7 +21,22 @@ The operation context receipt binds `operation_id`, `request_digest`, `room_code
 
 The target validation receipt binds the same operation identity and revision map plus the exact ordered `target_ids` from the plan.
 
-Each roll receipt binds `receipt_id`, operation identity/digest, room/member/caster/spell, snapshot revisions, `effect_id`, `target_id`, roll `kind`, and its actual result. Saving-throw receipts additionally identify the saving-throw ability. Damage receipts include the exact dice expression and an explicit critical boolean.
+Each roll receipt binds `receipt_id`, operation identity/digest, room/member/caster/spell, snapshot revisions, `effect_id`, `scope`, roll `kind`, and its actual result.
+
+- `scope: "target"` binds a target-specific attack, damage or saving-throw receipt to a non-empty `target_id`. Existing target-specific receipts that omit `scope` are interpreted as `target` for compatibility.
+- `scope: "effect"` is reserved for one shared damage roll on a simultaneous spell-cast effect that either targets all eligible creatures in a typed area or explicitly selects more than one creature (`target.count.maximum > 1`, `unit: "creatures"`). Such a receipt must set `target_id: null`. It is not accepted for attack rolls, saving throws, or ordinary single-target effects.
+- Saving-throw receipts always remain target-scoped and additionally identify the exact saving-throw ability.
+- Damage receipts include the exact dice expression and an explicit critical boolean. Shared area-damage receipts must have `critical: false`.
+
+## Area-wide damage
+
+For a simultaneous spell-cast damage effect that targets `all_eligible_creatures` in a typed area or selects multiple creatures in one cast, Resolver requests and verifies one effect-scoped damage receipt for the whole effect. It then requests one target-scoped saving-throw receipt per affected creature. The common damage total is adjusted independently for each creature according to that creature's saving-throw result, and Resolver emits one damage event draft per affected creature. The shared roll receipt ID appears once in the operation result; it is not duplicated or consumed once per creature.
+
+Target-specific damage effects and effects whose damage occurs on separate later triggers continue to use target-scoped damage receipts. The resolver rejects per-target damage receipts for a simultaneous multi-creature damage effect and rejects effect-scoped receipts for other effects. This behavior is driven by the typed target structure, not by spell-name checks or narrative text.
+
+## Damage saving-throw outcomes
+
+For the damage handler, Resolver currently automates only normalized typed outcomes: `save.success` must be `half` or `none`, and `save.failure` must explicitly be `full`. The resolver does not interpret Turkish narrative strings such as “Başarıda yarım hasar.” as mechanics. Existing catalogue records whose save fields contain display text therefore remain unsupported until a typed outcome is supplied through the canonical data contract; they are not guessed from prose.
 
 ## Failure behavior
 
