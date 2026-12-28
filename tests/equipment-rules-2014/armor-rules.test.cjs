@@ -387,3 +387,14 @@ test('envanter normalizasyonu bilinmeyen kap bağlantısını temizler ve eşyan
   assert.match(html, /knownItemWeightLb\(itemDef\)===null\|\|parent\.instanceId===item\.instanceId/);
   assert.match(html, /containerInstanceId:String\(x\.containerInstanceId\|\|x\.container_instance_id\|\|''\)/);
 });
+
+test('kap eşyası yığılamaz ve eşya kuşanınca kap bağlantısı temizlenir', () => {
+  const html = fs.readFileSync(standalonePath, 'utf8');
+  assert.match(html, /!def\.containerCapacity/);
+  assert.match(html, /item\.containerInstanceId='';item\.equippedSlot=slot/);
+});
+
+test('bir kap envanterden kaldırılırsa içindeki eşyalar kaybolmadan serbest envantere çıkar', () => {
+  const html = fs.readFileSync(standalonePath, 'utf8');
+  assert.match(html, /for\(const child of state\.items\)if\(child\.containerInstanceId===instanceId\)child\.containerInstanceId=''/);
+});
