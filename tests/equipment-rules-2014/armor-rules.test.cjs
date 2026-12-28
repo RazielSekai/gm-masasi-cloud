@@ -176,10 +176,10 @@ test('Kanguen 2014 ekipman kataloğu kaynağını, sayımlarını ve benzersiz k
   assert.equal(catalog.schema_version, 1);
   assert.equal(catalog.edition, 'D&D 5e 2014');
   assert.equal(catalog.source.git_blob_sha, '584120bf97003eccf2f4bf5a515a34873b3b87f0');
-  assert.equal(catalog.items.length, 177);
+  assert.equal(catalog.items.length, 178);
   assert.equal(catalog.containers.length, 13);
   assert.deepEqual(catalog.counts.groups, {
-    gear: 100, tool: 36, trade_good: 13, mount: 8, mount_gear: 14, watercraft: 6
+    gear: 101, tool: 36, trade_good: 13, mount: 8, mount_gear: 14, watercraft: 6
   });
   const ids = catalog.items.map(x => x.id);
   assert.equal(new Set(ids).size, ids.length);
@@ -252,4 +252,17 @@ test('Kanguen ekipman kuralları fiyatı, ağırlığı ve kaynağı korur; bili
   assert.equal(backpack.containerCapacity.maxWeightLb, 30);
   const itemWithoutWeight = catalog.items.find(x => x.catalogGroup === 'gear' && x.weightLb === null);
   assert.ok(itemWithoutWeight, 'Ağırlığı kaynakta verilmemiş bir eşya bulunmalı');
+});
+
+test('D&D 5e 2014 para ağırlığı 50 madeni parada 1 lb olarak hesaplanır', () => {
+  assert.equal(rules.currencyWeightLb({ cp: 20, sp: 20, ep: 5, gp: 5 }), 1);
+  assert.equal(rules.currencyWeightLb({ gp: 75 }), 1.5);
+  assert.equal(rules.currencyWeightLb({ gp: -10, cp: 25 }), 0.5);
+});
+
+test('13 kap kapasitesi satırı da envanter kataloğunda temsil edilir', () => {
+  const bigBottle = catalog.items.find(x => x.name === 'Büyük Şişe');
+  assert.equal(bigBottle.containerCapacity.liquidMl, 750);
+  const waterskin = catalog.items.find(x => x.name === 'Matara veya maşrapa');
+  assert.equal(waterskin.containerCapacity.liquidLiters, 0.5);
 });
