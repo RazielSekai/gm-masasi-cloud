@@ -4,7 +4,7 @@
 
 The \`adventure-transition-commit.v1.ts\` module prepares a compare-and-swap (CAS) command for one declared transition. It reruns package validation and evidence resolution using trusted, room-scoped source projections.
 
-The PostgreSQL storage adapter now exists as branch-only source in \`supabase/migrations/20261228170100_adventure_transition_commit_v1.sql\`. It is **not applied to any live database**. The adapter adds private cursor and receipt tables plus service-role-only RPCs. The orchestration/Edge Function that loads the trusted evidence, calls the TypeScript planner, and submits its plan to the SQL RPC is still not wired.
+The PostgreSQL storage adapter now exists as branch-only source in \`supabase/migrations/20261228170100_adventure_transition_commit_v1.sql\`. It is **not applied to any live database**. The adapter adds private cursor and receipt tables plus service-role-only RPCs. The dependency-injected shared server adapter now exists at `supabase/functions/_shared/adventure-transition-adapter.v1.ts`. It coordinates the planner and the RPC contract, but its concrete Supabase REST dependencies, trusted package loader and authenticated Orchestrator invocation are not wired yet.
 
 No merge to main, deployment, or live database write has been performed.
 
@@ -72,7 +72,7 @@ The migration creates:
   - \`gm_adventure_initialize_cursor_v1(room_id, package_id, package_version, start_node_id)\`
   - \`gm_adventure_commit_transition_v1(expected_room_id, plan)\`
 
-The RPCs are SECURITY DEFINER functions owned by postgres with an empty search_path and schema-qualified table references. Each independently checks the service_role claim (with postgres/supabase_admin allowed for local administrative SQL tests). The private tables are not exposed as a direct client API.
+The RPCs are SECURITY DEFINER functions owned by postgres with an empty search_path and schema-qualified table references. Each independently checks the service_role claim (with postgres/supabase_admin allowed for local administrative SQL tests). The private tables are not exposed as a direct client API. `gm_adventure_get_transition_context_v1(room_id, NULL)` derives the latest committed evidence turn as `dnd_rooms.turn_no - 1`; callers do not select that turn from a model proposal.
 
 The commit RPC validates the complete 20-key planner payload and its identifiers, number ranges and arrays. It then:
 
@@ -108,6 +108,19 @@ On retry:
 
 The stored plan is compared as JSONB on retry, so all plan fields must match, not only the transition's display fields.
 
+## Trusted server adapter
+
+`supabase/functions/_shared/adventure-transition-adapter.v1.ts` composes the existing package validator, evidence resolver, CAS planner and service-role RPC boundary through injected dependencies. Its current guarantees:
+
+- Requires an internally supplied authenticated room UUID and verified runtime operation UUID; it does not expose an HTTP route or treat model/browser fields as authentication.
+- Loads an existing package only by package ID/version from the persisted room cursor. A first cursor can be initialized only from a trusted `initialPackageValue` passed by server code.
+- Reads the cursor and package from server dependencies, then the trusted room context RPC. The context RPC returns the latest committed evidence turn itself when called with a null turn argument.
+- Derives a stable UUIDv5 commit idempotency key from room + attested operation + transition, so a retried operation finds the original receipt even after the room has advanced to a later turn.
+- Checks a durable receipt before reading the latest evidence snapshot. Exact retries return `idempotent_replay` without calling the write RPC or requiring old room state to remain current.
+- Re-runs the pure planner before any write. It sends only a `prepared` plan to the commit dependency; all rejected, ambiguous, stale or unavailable states fail closed.
+
+This is a shared server-side adapter module, not yet an active Edge Function or a live Orchestrator integration. The dependencies are deliberately injected so the production caller and its authority can be tested separately.
+
 ## Disposable PostgreSQL acceptance
 
 The branch adds a minimal V4-compatible fixture under \`tests/adventure-transition-commit-postgres/\` and a PostgreSQL 17 GitHub Actions workflow:
@@ -122,7 +135,7 @@ This is an isolated integration fixture, not a separate product runtime. It vali
 ## Remaining integration work
 
 - Build a trusted server-side adapter/Edge Function that independently authenticates room scope, reads cursor and this server-only transition context, loads an immutable trusted package version, accepts the model proposal only as untrusted input, generates the commit UUID, calls \`prepareAdventureTransitionCommitV1\`, and passes only a \`prepared\` plan into the service-role RPC.
-- Add an adapter-level test proving the room ID and source reads cannot be selected by model/browser input.
+- Add a full frozen V4 fixture acceptance that installs the actual production V4 migrations before the adventure migration. The focused PostgreSQL fixture now exercises source projection shapes and the V4 receipt contract, but it remains a minimal disposable schema rather than the full production migration chain.
 - Add a full frozen V4 fixture acceptance that installs the actual production V4 migrations before the adventure migration. The focused PostgreSQL fixture now exercises source projection shapes and the V4 receipt contract, but it remains a minimal disposable schema rather than the full production migration chain.
 - Only after review and explicit authorization should a later stage consider live migration, orchestrator wiring, or merge.
 
@@ -142,4 +155,4 @@ This is an isolated integration fixture, not a separate product runtime. It vali
 - Edge Function/orchestrator integration or browser integration.
 - Automatic transition acceptance in the evidence resolver.
 
-The current implementation ends at a prepared CAS plan plus a branch-only PostgreSQL commit adapter. The remaining server-side adapter is required before adventure progression is usable in a live room.
+The current branch contains a prepared CAS planner, branch-only PostgreSQL storage adapter and dependency-injected server orchestration helper. Adventure progression is not usable in a live room until the trusted package loader, REST dependencies and Orchestrator integration are implemented, reviewed and explicitly authorized.
