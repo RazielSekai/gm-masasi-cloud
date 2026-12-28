@@ -13,6 +13,7 @@ type CollectionState = CanonicalRecord[] | null;
 
 export type CanonicalAdventureState = {
   source: "dnd_get_gm_memory_v1";
+  authority: "persisted_gm_memory_only";
   room_id: string;
   turn_no: number;
   memory_revision: number;
@@ -152,6 +153,7 @@ export function validateCanonicalAdventureState(
     ok: true,
     state: {
       source: "dnd_get_gm_memory_v1",
+      authority: "persisted_gm_memory_only",
       room_id: expectedRoomId,
       turn_no: value.turn_no as number,
       memory_revision: value.memory_revision as number,
