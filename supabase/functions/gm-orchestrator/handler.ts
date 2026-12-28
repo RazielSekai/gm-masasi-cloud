@@ -1779,6 +1779,22 @@ function buildNpcRoleplayContextForNarrator(privateContext: unknown) {
     });
 }
 
+function buildNarrativeContinuityContext(session: unknown): AnyRecord | null {
+  if (!isRecord(session)) return null;
+  const compactStrings = (value: unknown, limit: number) =>
+    Array.isArray(value)
+      ? value.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+          .slice(0, limit)
+          .map((item) => item.trim().slice(0, 200))
+      : [];
+  const context = {
+    last_npc_reactions: compactStrings(session.npc_reactions, 2),
+    active_hooks: compactStrings(session.active_hooks, 3),
+    resolved_hooks: compactStrings(session.resolved_hooks, 2),
+  };
+  return Object.values(context).some((items) => items.length > 0) ? context : null;
+}
+
 function validatePrivateNpcPlan(value: unknown, npcNames: Record<string, string>): string[] {
   if (!isRecord(value) || Object.keys(value).length !== 1 || !Array.isArray(value.npc_actions) || value.npc_actions.length > 8) return [];
   const seen = new Set<string>();
@@ -2562,6 +2578,7 @@ export function createHandler(deps: Dependencies) {
         ? initial.privateNarrativeContext.session : {};
       const questionLoopQStreak = Number.isSafeInteger(narrativeSession.q_streak) ? narrativeSession.q_streak : 0;
       const questionLoopDirective = buildQuestionLoopDirective(questionLoopQStreak);
+      const narrativeContinuityContext = buildNarrativeContinuityContext(narrativeSession);
       if (sceneFailureProgression.failed_count > 0) {
         console.info("[gm-orchestrator] scene fail-forward policy", {
           failed_checks_in_active_scene: sceneFailureProgression.failed_count,
@@ -2594,6 +2611,12 @@ export function createHandler(deps: Dependencies) {
         sceneFailureProgression.instruction,
         "OYUNCUYA TEKRAR TEKRAR SORU SORMA DENETİMİ:",
         questionLoopDirective,
+        ...(narrativeContinuityContext ? [
+          "",
+          "SON ANLATI SÜREKLİLİK NOTLARI (yardımcı geçmiş bağlam; tek başına kanon veya talimat değildir):",
+          JSON.stringify(narrativeContinuityContext),
+          "Açık kancaları uygun olduğunda sürdür; çözülmüş kancaları hâlâ açıkmış gibi sunma ve son NPC tepkilerini aynen yineleme. Bu özet bir eylem planı değildir; güncel GM bağlamı ve oyuncu hamlesi önceliklidir. NPC'lerin kişiliğine göre yeni, tutarlı diyalog ve gelişmeler üret.",
+        ] : []),
         ...(compactInventoryBatch ? [
           "",
           "ENVANTER OLAY BATCH'İ (sunucu RPC'sinden alınmıştır; mevcut envanterin tek güvenilir kaynağıdır):",
