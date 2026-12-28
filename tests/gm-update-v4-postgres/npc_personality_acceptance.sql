@@ -3,6 +3,7 @@
 \ir ../../supabase/migrations/20261226100000_ne_v2_atomic_scene_projection_v1.sql
 \ir ../../supabase/migrations/20261226120000_gm_v4_receipt_safe_readback_v1.sql
 \ir ../../supabase/migrations/20261228100000_ne_v2_npc_private_agenda_seed_v1.sql
+\ir ../../supabase/migrations/20261228193000_gm_narrative_recent_resolved_hooks_v1.sql
 DO $accept$
 DECLARE
   v_room_id uuid := '10000000-0000-4000-8000-000000000001';
