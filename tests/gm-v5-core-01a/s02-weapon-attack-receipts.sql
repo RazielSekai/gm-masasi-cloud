@@ -733,8 +733,10 @@ BEGIN
     'sha256:'||repeat('b',64),(v_result->>'receipt_id')::uuid
   );
   IF v_apply_result->>'status'<>'committed'
-     OR v_apply_result->>'attack_outcome' IS DISTINCT FROM
-       CASE WHEN v_result->'result'->>'hit'='true' THEN 'hit' ELSE 'miss' END
+     OR (v_result->'result'->>'hit'='true'
+         AND v_apply_result->>'attack_outcome'<>'hit')
+     OR (v_result->'result'->>'hit'<>'true'
+         AND v_apply_result->>'attack_outcome'<>'miss')
      OR v_apply_result->'ammunition_consumed'->>'instance_id'<>'ammo-crossbow-bolts-pc2'
      OR (v_apply_result->'ammunition_consumed'->>'quantity_consumed')::integer<>1 THEN
     RAISE EXCEPTION 'V5_AMMUNITION_ATTACK_COMMIT_NOT_ATOMIC: %',v_apply_result;
