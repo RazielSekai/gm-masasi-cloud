@@ -523,7 +523,7 @@ BEGIN
   END IF;
   FOR v_recipe IN SELECT value FROM jsonb_array_elements(v_spell.effect_recipes)
   LOOP
-    IF v_recipe->>'kind' NOT IN ('attack','damage')
+    IF coalesce(v_recipe->>'kind','') NOT IN ('attack','damage')
        OR coalesce(v_recipe->'target'->>'entity_type','')<>'creature'
        OR coalesce(v_recipe->'target'->>'role','') NOT IN ('selected_target','original_target')
        OR (v_recipe->'target'->'area' IS NOT NULL AND v_recipe->'target'->'area'<>'null'::jsonb)
@@ -539,7 +539,13 @@ BEGIN
        AND (v_recipe->'trigger'->>'event_type'<>'spell_cast'
          OR v_recipe->'target'->>'role'<>'selected_target'
          OR coalesce(v_recipe->'target'->'count'->>'minimum','0')<>'1'
-         OR coalesce(v_recipe->'target'->'count'->>'maximum','0')<>'1') THEN
+         OR coalesce(v_recipe->'target'->'count'->>'maximum','0')<>'1'
+         OR jsonb_typeof(v_recipe->'attack') IS DISTINCT FROM 'object'
+         OR coalesce((v_recipe->'attack'->>'attacks_per_cast')::integer,1)<>1
+         OR (v_recipe->'scaling' IS NOT NULL AND v_recipe->'scaling'<>'null'::jsonb
+            AND jsonb_typeof(v_recipe->'scaling')<>'array')
+         OR coalesce(jsonb_array_length(CASE WHEN jsonb_typeof(v_recipe->'scaling')='array'
+             THEN v_recipe->'scaling' ELSE '[]'::jsonb END),0)>0) THEN
       RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','unsupported',
         'error_code','SPELL_ATTACK_RECIPE_UNSUPPORTED','effect_id',v_recipe->>'effect_id');
     END IF;
@@ -593,9 +599,10 @@ BEGIN
       RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','rejected',
         'error_code','SPELL_ATTACK_SOURCE_EFFECT_INVALID');
     END IF;
-    IF v_attack_instance_id !~ ('^'||v_effect_id||':attack:[1-9][0-9]*$')
+    IF v_attack_instance_id IS DISTINCT FROM v_effect_id||':attack:1'
        OR EXISTS(SELECT 1 FROM jsonb_array_elements(v_normalized_attacks) a(value)
-          WHERE a.value->>'attack_instance_id'=v_attack_instance_id) THEN
+          WHERE a.value->>'effect_id'=v_effect_id
+             OR a.value->>'attack_instance_id'=v_attack_instance_id) THEN
       RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','rejected',
         'error_code','SPELL_ATTACK_INSTANCE_ID_INVALID');
     END IF;
@@ -631,6 +638,19 @@ BEGIN
       'ability',v_spell_ability,'ability_modifier',v_ability_modifier,'proficiency_bonus',v_proficiency,
       'roll_authority','gm_attested'
     ));
+  END LOOP;
+
+  -- Every immediate attack recipe must have exactly one GM-attested first attack.
+  -- This v1 cast owner rejects scaled/multi-beam recipes rather than accepting
+  -- missing or extra attack results.
+  FOR v_recipe IN SELECT value FROM jsonb_array_elements(v_spell.effect_recipes)
+    WHERE value->>'kind'='attack' AND value->'trigger'->>'event_type'='spell_cast'
+  LOOP
+    IF (SELECT count(*) FROM jsonb_array_elements(v_normalized_attacks) a(value)
+         WHERE a.value->>'effect_id'=v_recipe->>'effect_id')<>1 THEN
+      RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','rejected',
+        'error_code','SPELL_ATTACK_RESULT_SET_INCOMPLETE','effect_id',v_recipe->>'effect_id');
+    END IF;
   END LOOP;
 
   FOR v_effect_input IN SELECT value FROM jsonb_array_elements(p_effects)
@@ -728,7 +748,7 @@ BEGIN
   -- child cannot be silently omitted from the committed cast.
   FOR v_recipe IN SELECT value FROM jsonb_array_elements(v_spell.effect_recipes)
   LOOP
-    IF v_recipe->>'kind' NOT IN ('attack','damage') THEN
+    IF coalesce(v_recipe->>'kind','') NOT IN ('attack','damage') THEN
       RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','unsupported',
         'error_code','SPELL_EFFECT_HANDLER_UNSUPPORTED','effect_id',v_recipe->>'effect_id',
         'effect_kind',v_recipe->>'kind');
