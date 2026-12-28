@@ -419,11 +419,11 @@ BEGIN
   END IF;
 
   IF v_room.turn_no IS DISTINCT FROM v_expected_turn
-     OR CASE
+     OR (CASE
           WHEN coalesce(v_room.gm_memory->>'revision','') ~ '^[0-9]+$'
             THEN (v_room.gm_memory->>'revision')::numeric
           ELSE NULL
-        END IS DISTINCT FROM v_memory_revision::numeric THEN
+        END) IS DISTINCT FROM v_memory_revision::numeric THEN
     RETURN pg_catalog.jsonb_build_object(
       'status','conflict','error_code','ADVENTURE_COMMIT_ROOM_SNAPSHOT_STALE',
       'current_turn_no',v_room.turn_no,
