@@ -9,6 +9,7 @@ DECLARE
   v_user uuid:='71000000-0000-4000-8000-000000000001';
   v_enc gm_combat.encounters%ROWTYPE;
   v_turn gm_combat.turn_economy%ROWTYPE;
+  v_order_index integer;
   v_binding gm_s02.bindings%ROWTYPE;
   v_state gm_combat.combatant_states%ROWTYPE;
   v_room_row public.dnd_rooms%ROWTYPE;
@@ -125,11 +126,32 @@ BEGIN
   END IF;
   v_scene_revision:=(v_saved->>'revision')::bigint;
 
-  -- S-02 is bound to the member's authenticated identity, not the player row UUID.
-  SELECT * INTO v_enc FROM gm_combat.encounters WHERE room_id=v_room AND status='active';
-  SELECT * INTO v_turn FROM gm_combat.turn_economy
-   WHERE room_id=v_room AND encounter_id=v_enc.encounter_id AND actor_id=v_pc::text;
-  IF NOT FOUND THEN RAISE EXCEPTION 'V5_HEALING_SPELL_TURN_ROW_MISSING'; END IF;
+  -- Make the test Wizard the authoritative current actor, following the
+  -- same per-encounter turn-economy fixture contract as spell-cast-acceptance.sql.
+  SELECT (entry.ordinality-1)::integer INTO v_order_index
+    FROM jsonb_array_elements(v_enc.initiative_state->'order')
+      WITH ORDINALITY AS entry(value,ordinality)
+   WHERE entry.value->>'actor_id'=v_pc::text;
+  IF v_order_index IS NULL THEN RAISE EXCEPTION 'V5_HEALING_SPELL_PC_MISSING_FROM_INITIATIVE'; END IF;
+  v_turn_id:=gen_random_uuid();
+  UPDATE gm_combat.encounters
+     SET initiative_state=jsonb_set(
+       jsonb_set(
+         jsonb_set(initiative_state,'{current_actor_id}',to_jsonb(v_pc::text),true),
+         '{turn_index}',to_jsonb(v_order_index),true
+       ),
+       '{turn_id}',to_jsonb(v_turn_id::text),true
+     ),
+     revision=revision+1,updated_at=clock_timestamp()
+   WHERE encounter_id=v_enc.encounter_id AND room_id=v_room
+   RETURNING * INTO v_enc;
+  UPDATE gm_combat.turn_economy
+     SET turn_id=v_turn_id,actor_id=v_pc::text,turn_index=v_order_index,
+         action_used=false,bonus_action_used=false,reaction_used=false,
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE encounter_id=v_enc.encounter_id AND room_id=v_room
+   RETURNING * INTO v_turn;
+  IF NOT FOUND THEN RAISE EXCEPTION 'V5_HEALING_SPELL_TURN_ECONOMY_FIXTURE_MISSING'; END IF;
 
   -- A healing spell cannot pass using a GM/client-authored amount without a receipt.
   v_result:=public.gm_v5_cast_spell_owner_v1(
