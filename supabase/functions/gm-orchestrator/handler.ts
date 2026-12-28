@@ -1652,9 +1652,9 @@ export function buildActiveSceneNpcIds(serverActiveSceneNpcIds: unknown): string
 }
 
 /**
- * New NPCs become scene members only when this same accepted GM update
- * explicitly marks them in_scene and the player-facing narrative names them.
- * Existing IDs remain sourced exclusively from the server session projection.
+ * Reconcile the server-owned scene roster only from explicit, same-turn GM
+ * NPC presence changes. Both arrival and departure require the NPC's full
+ * name in the accepted narrative/scene beat; read-only context is not evidence.
  */
 export function mergeCurrentTurnNpcSceneUpserts(
   serverActiveSceneNpcIds: unknown,
@@ -1670,24 +1670,40 @@ export function mergeCurrentTurnNpcSceneUpserts(
   const memoryPatch = isRecord(submission.memory_patch) ? submission.memory_patch : {};
   const upsert = isRecord(memoryPatch.upsert) ? memoryPatch.upsert : {};
   const npcRows = Array.isArray(upsert.npcs) ? upsert.npcs : [];
+  const remove = isRecord(memoryPatch.remove) ? memoryPatch.remove : {};
+  const removedNpcIds = Array.isArray(remove.npcs)
+    ? remove.npcs.filter((id: unknown): id is string => typeof id === "string" && NPC_ID_RE.test(id))
+    : [];
+  for (const id of removedNpcIds) ids.delete(id);
+
   const bridge = isRecord(submission.scene_bridge) ? submission.scene_bridge : {};
   const turnText = [
     typeof submission.narrative === "string" ? submission.narrative : "",
     typeof bridge.resolved_beat === "string" ? bridge.resolved_beat : "",
   ].join(" ");
   const turnTokens = new Set(
-    [...turnText.matchAll(/[\p{L}][\p{L}\p{M}-]*/gu)].map((match) => normalizeNpcNameMatch(match[0])),
+    [...turnText.matchAll(/[\\p{L}][\\p{L}\\p{M}-]*/gu)].map((match) => normalizeNpcNameMatch(match[0])),
   );
 
+  const presenceUpdates = new Map<string, boolean>();
   for (const npc of npcRows) {
-    if (!isRecord(npc) || npc.in_scene !== true) continue;
+    if (!isRecord(npc) || typeof npc.in_scene !== "boolean") continue;
     const id = String(npc.id || npc.key || npc.npc_id || "");
-    if (!NPC_ID_RE.test(id) || ids.has(id) || ids.size >= 8) continue;
+    if (!NPC_ID_RE.test(id)) continue;
     const nameTokens = typeof npc.name === "string"
-      ? npc.name.split(/[\s-]+/u).map(normalizeNpcNameMatch).filter((token) => token.length >= 3)
+      ? npc.name.split(/[\\s-]+/u).map(normalizeNpcNameMatch).filter((token) => token.length >= 3)
       : [];
     if (!nameTokens.length || !nameTokens.every((token) => turnTokens.has(token))) continue;
-    ids.add(id);
+    // Last explicit update for a given NPC wins, matching the memory upsert order.
+    presenceUpdates.set(id, npc.in_scene);
+  }
+
+  // Apply departures first so a same-turn arrival can use a freed roster slot.
+  for (const [id, inScene] of presenceUpdates) {
+    if (!inScene) ids.delete(id);
+  }
+  for (const [id, inScene] of presenceUpdates) {
+    if (inScene && !ids.has(id) && ids.size < 8) ids.add(id);
   }
 
   return [...ids];
@@ -2676,7 +2692,7 @@ export function createHandler(deps: Dependencies) {
       // A direct address may reach an NPC who is not physically present
       // in this scene (for example, a remote patron). Keep their private
       // roleplay context for this turn, but only persist scene membership
-      // when canonical NPC state already says in_scene=true.
+      // when the server-owned session roster already includes the NPC.
       const activeSceneNpcIds = new Set<string>(
         buildActiveSceneNpcIds(serverActiveSceneNpcIds),
       );
