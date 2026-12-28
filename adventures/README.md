@@ -99,6 +99,16 @@ Resolver hâlâ doğrudan geçiş kabul etmez: şartlar karşılansa bile değer
 
 Adaptör bir HTTP endpoint değildir ve tek başına kimlik doğrulamaz. `adventure-transition-supabase.v1.ts` servis rolüyle sabit PostgREST RPC bağımlılıklarını sağlar. Migration içindeki `gm_adventure.packages` deposu paketleri kimlik/sürümle saklar; doğrudan tablo erişimi kapalıdır, kayıtlı paket güncellenemez/silinemez ve aynı sürüme farklı içerik kaydı çakışma döndürür. Sağlayıcının `loadPackage` işlevi paketi imleçteki kimlik/sürümle bu depodan okur; `registerPackage` ise paketi önce tam TypeScript sözleşmesinden geçirip servis RPC'sine gönderir. İlk paketin içeriği yine yalnızca güvenilir sunucu kodunun verdiği `initialPackageValue` üzerinden kaydedilebilir; model paket atayamaz. GM Orchestrator henüz bu adaptörü çağırmıyor.
 
+## Dünya ve macera içerik katmanları
+
+Bu motorun 256.000 bayt sınırı **tek bir V1 macera paketi** içindir; dünya veya kampanya toplamı için değildir. Dünya kanonu, kampanya manifesti, oynanabilir macera modülleri ve NPC/yer/ipucu/sır referans paketleri ayrı sürümlü içerik birimleri olmalıdır. Oda ilerlemesi ise değiştirilebilir oda durumunda tutulur.
+
+Büyük tasarım kararı ve geçiş planı: `adventures/CONTENT_ARCHITECTURE_V1.md`.
+
+Birinci Bölümün özgün Markdown kaynağı, macera runtime JSON'undan ayrı tutulur. Runtime paketinde yalnızca kaynak dosyası, kaynak sürümü ve SHA-256 özeti bulunur. GM sırlarını içeren gerçek kampanya paketi kullanıcı Library'sinde özel tutulur; açık GitHub kataloğuna konmaz.
+
+Önemli: Mevcut 27 düğümlü Birinci Bölüm paketindeki 30 geçiş henüz türlenmiş `completion_policy` taşımıyor. Geçiş motoru bu politikaları zorunlu tuttuğu için bu geçişler şu anda commit edilemez. Metinsel `completion_conditions` otomatik kanıt değildir.
+
 ## Kaynak gizliliği
 
 **Bu depo herkese açıktır.** GitHub kaynak yükleyicisinin okuduğu paket dosyaları da herkese açıktır. `gm_reference`, `secret_refs` veya GM notları bir gizlilik/erişim kontrolü değildir. Tam GM sırları içeren kampanyaları bu depoda yayımlama. Bu akış yalnızca açıkça kamuya açık olmasında sakınca olmayan veya sırlardan arındırılmış paketleri içindir. Özel kampanyalar güvenilir sunucu tarafında özel depoya kaydedilmelidir; özel kaynak seed/registration akışı tamamlanmadan oda ataması yapılmamalıdır. Ayrıntı: `adventures/packages/README.md`.
