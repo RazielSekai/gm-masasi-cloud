@@ -2382,6 +2382,7 @@ Deno.test("Spell cast Runtime rejects client-provided damage extensions and mism
       components_validated: true,
       attack_results: [],
       effects: [],
+      s02_receipt_id: null,
     },
   };
   const invalidPayload = structuredClone(base);
