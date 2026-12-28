@@ -223,7 +223,7 @@ function fixtureGateway() {
   };
 }
 
-function setup({ interactionsReplies = [], runtimeReplies = [], gateway = fixtureGateway(), auth = response({ id: userId, is_anonymous: false }), env = {}, rpcReplies = {} } = {}) {
+function setup({ interactionsReplies = [], runtimeReplies = [], gateway = fixtureGateway(), auth = response({ id: userId, is_anonymous: false }), env = {}, rpcReplies = {}, adventureContext = null, adventureAdminResponse = null } = {}) {
   const calls = [];
   const handler = createHandler({
     env: name => ({
@@ -241,6 +241,11 @@ function setup({ interactionsReplies = [], runtimeReplies = [], gateway = fixtur
       calls.push({ url: String(url), init });
       if (String(url).includes("/auth/v1/user")) return auth;
       if (String(url).includes("/functions/v1/gm-context")) return response(gateway);
+      if (String(url).includes("/functions/v1/gm-adventure-admin")) {
+        return response(adventureAdminResponse ?? (adventureContext
+          ? { protocol: "GM_ADVENTURE_ADMIN_V1", ok: true, status: "context_ready", context: adventureContext }
+          : { protocol: "GM_ADVENTURE_ADMIN_V1", ok: true, status: "not_assigned", context: null }));
+      }
       if (String(url).includes("/functions/v1/gm-v5-runtime")) {
         const next = runtimeReplies.shift();
         if (next === undefined) throw new Error("missing_runtime_fixture");
@@ -3323,4 +3328,76 @@ test("direct scene NPC resolver ignores ordinary narration and verified player c
     ),
     [],
   );
+});
+
+
+test("GM macera bağlamı feature flag açıldığında doğrulanmış oda kimliğiyle alınır ve yalnızca GM istemine eklenir", async () => {
+  const adventureContext = {
+    protocol: "GM_ADVENTURE_GM_CONTEXT_V1",
+    schema_version: 1,
+    campaign: { campaign_id: "test-campaign", campaign_version: "1.0.0" },
+    adventure: { package_id: "test-adventure", package_version: "1.0.0" },
+    active_scene: {
+      node_id: "node:market",
+      node_title: "Pazar Yeri",
+      description: "Raziel ve Nero tüccarla konuşuyor.",
+      transitions: [],
+    },
+    references: [{
+      ref_id: "secret:merchant-agenda",
+      kind: "secret",
+      name: "Tüccarın gizli gündemi",
+      summary: "GM'nin bildiği gizli bilgi.",
+      player_visibility: "gm_only",
+    }],
+  };
+  const { handler, calls } = setup({
+    env: { GM_ADVENTURE_CONTEXT_ENABLED: "true" },
+    adventureContext,
+    interactionsReplies: [{
+      status: "completed",
+      steps: [{
+        type: "model_output",
+        content: [{ type: "text", text: "Raziel tezgâha yaklaştığında tüccar önce mallarını örtüp etrafına bakındı. Nero'nun yüzündeki gülümsemeyi fark edince sesini alçalttı. “Kuzey yoluyla ilgili sorularınız varsa, burada değil, arka depoda konuşalım.”" }],
+      }],
+      usage: { total_input_tokens: 120, total_output_tokens: 35, total_tokens: 155 },
+    }],
+  });
+
+  const result = await handler(req());
+  const body = await result.json();
+  assert.equal(result.status, 200);
+  assert.equal(body.ok, true);
+
+  const adminCall = calls.find((item) => item.url.includes("/functions/v1/gm-adventure-admin"));
+  assert.ok(adminCall);
+  const adminBody = JSON.parse(adminCall.init.body);
+  assert.equal(adminBody.protocol, "GM_ADVENTURE_ADMIN_V1");
+  assert.equal(adminBody.action, "get_context");
+  assert.equal(adminBody.room_code, "TESTROOM");
+  assert.equal(adminBody.gm_key, gmKey);
+  assert.equal(adminCall.init.headers.authorization, userJwt);
+
+  const interaction = JSON.parse(calls.find((item) => item.url.includes("/v1beta/interactions")).init.body);
+  const serialized = JSON.stringify(interaction);
+  assert.ok(serialized.includes("GM_ADVENTURE_GM_CONTEXT_V1"));
+  assert.ok(serialized.includes("node:market"));
+  assert.ok(serialized.includes("secret:merchant-agenda"));
+  assert.ok(serialized.includes("Geçişi anlatıda olmuş gibi kesinleştirme"));
+  assert.equal(body.text.includes("Tüccarın gizli gündemi"), false);
+});
+
+test("macera bağlamı feature flag kapalıyken ek HTTP çağrısı veya istem değişikliği olmaz", async () => {
+  const { handler, calls } = setup({
+    interactionsReplies: [{
+      status: "completed",
+      steps: [{ type: "model_output", content: [{ type: "text", text: "Dahaka bu kez doğrudan konuşur: “Buradayım, Raziel.”" }] }],
+      usage: { total_input_tokens: 80, total_output_tokens: 18, total_tokens: 98 },
+    }],
+  });
+  const result = await handler(req());
+  const body = await result.json();
+  assert.equal(result.status, 200);
+  assert.equal(body.ok, true);
+  assert.equal(calls.some((item) => item.url.includes("/functions/v1/gm-adventure-admin")), false);
 });
