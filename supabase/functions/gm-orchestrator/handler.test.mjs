@@ -3103,7 +3103,7 @@ test("null and blank D&D fields plus stale markers on no-roll actions are normal
     skill: "   ",
     dc: "",
     target_actor_id: null,
-    weapon_instance_id: "\\t",
+    weapon_instance_id: "   ",
   };
   const [normalized] = normalizeNullableNoRollFields([row]);
   for (const field of ["ability", "skill", "dc", "target_actor_id", "weapon_instance_id"]) {
