@@ -124,7 +124,8 @@ function declaredTransition(packageValue: Row, activeNodeId: string, transitionI
   }
   return null;
 }
-\nfunction resolvePlayerMessage(ref: Row, bundle: SourceBundle, turnNo: number): ReferenceResolution {
+
+function resolvePlayerMessage(ref: Row, bundle: SourceBundle, turnNo: number): ReferenceResolution {
   const id = typeof ref.message_id === "string" ? ref.message_id : "";
   const row = bundle.player_messages.find(x => record(x) && decimalId(x.id) === id);
   if (!record(row)) return { issue: err("player_message_not_found", "evidence_refs", "Oyuncu mesajı aynı oda için sunulan kaynaklarda bulunamadı.") };
