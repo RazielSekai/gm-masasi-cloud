@@ -223,3 +223,49 @@ test("kanonik durum referansı yanlış türdeyse macera paketi reddedilir", () 
   assert.equal(result.ok, false);
   assert.ok(result.issues.some((x) => x.code === "completion_state_ref_invalid"));
 });
+
+test("GM kaynak referansı kaynak dosyası, sürümü ve SHA-256 ile korunur", () => {
+  const input = validPackage();
+  input.gm_reference = {
+    source_file: "01_MACERA_PAKETI.md",
+    source_version: "1.3-test",
+    source_sha256: "a".repeat(64),
+    source_document_markdown: "# Kaynak\n\nTam macera metni.",
+  };
+  const result = validateAdventurePackage(input);
+  assert.equal(result.ok, true);
+  assert.equal(result.package.gm_reference.source_version, "1.3-test");
+});
+
+test("GM kaynak referansında bilinmeyen alan ve bozuk SHA-256 reddedilir", () => {
+  const input = validPackage();
+  input.gm_reference = {
+    source_file: "01_MACERA_PAKETI.md",
+    source_version: "1.3-test",
+    source_sha256: "not-a-digest",
+    source_document_markdown: "# Kaynak",
+    player_visible: true,
+  };
+  const result = validateAdventurePackage(input);
+  assert.equal(result.ok, false);
+  assert.ok(result.issues.some((x) => x.code === "unknown_key"));
+  assert.ok(result.issues.some((x) => x.code === "invalid_source_digest"));
+});
+
+test("GM kaynak metninin boyutu 60.000 karakterle sınırlandırılır", () => {
+  const input = validPackage();
+  input.gm_reference = {
+    source_file: "01_MACERA_PAKETI.md",
+    source_version: "1.3-test",
+    source_sha256: "a".repeat(64),
+    source_document_markdown: "x".repeat(60_001),
+  };
+  const result = validateAdventurePackage(input);
+  assert.equal(result.ok, false);
+  assert.ok(result.issues.some((x) => x.path === "gm_reference.source_document_markdown" && x.code === "limit_exceeded"));
+});
+
+test("GM kaynak referansı olmayan eski V1 paketleri geriye dönük uyumludur", () => {
+  const result = validateAdventurePackage(validPackage());
+  assert.equal(result.ok, true);
+});
