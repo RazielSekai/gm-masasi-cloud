@@ -2042,6 +2042,47 @@ export function createHandler(deps: Dependencies) {
     return { room_id: roomId, players };
   }
 
+  async function fetchVerifiedAdventureContext(
+    request: ReturnType<typeof validateRequest>,
+    authHeader: string,
+    supabaseUrl: string,
+    apiKey: string,
+  ): Promise<AnyRecord | null> {
+    const response = await fetchJson(deps.fetch,
+      supabaseUrl.replace(/\/$/, "") + "/functions/v1/gm-adventure-admin",
+      {
+        method: "POST",
+        headers: {
+          ...(authHeader ? { authorization: authHeader } : {}),
+          apikey: apiKey,
+          "content-type": "application/json",
+          accept: "application/json",
+        },
+        body: JSON.stringify({
+          protocol: "GM_ADVENTURE_ADMIN_V1",
+          action: "get_context",
+          room_code: request.room_code,
+          gm_key: request.gm_key,
+        }),
+      },
+      timeoutMs,
+      512 * 1024,
+    );
+    if (response.status !== 200 || !isRecord(response.data) ||
+        response.data.protocol !== "GM_ADVENTURE_ADMIN_V1" || response.data.ok !== true) {
+      throw new Error("adventure_context_unavailable");
+    }
+    if (response.data.status === "not_assigned") return null;
+    if (response.data.status !== "context_ready" || !isRecord(response.data.context) ||
+        response.data.context.protocol !== "GM_ADVENTURE_GM_CONTEXT_V1" ||
+        response.data.context.schema_version !== 1 ||
+        !isRecord(response.data.context.active_scene) ||
+        typeof response.data.context.active_scene.node_id !== "string") {
+      throw new Error("adventure_context_invalid");
+    }
+    return response.data.context;
+  }
+
   async function fetchPendingRollOutcomes(
     request: ReturnType<typeof validateRequest>,
     expectedRoomId: string,
@@ -2510,6 +2551,11 @@ export function createHandler(deps: Dependencies) {
       });
       executionStage = "verified_player_roster";
       const playerRoster = await fetchVerifiedPlayerRoster(parsed, authHeader, supabaseUrl, apiKey);
+      let adventureContext: AnyRecord | null = null;
+      if (deps.env("GM_ADVENTURE_CONTEXT_ENABLED") === "true") {
+        executionStage = "adventure_context";
+        adventureContext = await fetchVerifiedAdventureContext(parsed, authHeader, supabaseUrl, apiKey);
+      }
       executionStage = "pending_roll_outcomes";
       const pendingRollState = await fetchPendingRollOutcomes(parsed, playerRoster.room_id, authHeader, supabaseUrl, apiKey);
       const pendingRollOutcomes = pendingRollState.outcomes;
@@ -2585,6 +2631,12 @@ export function createHandler(deps: Dependencies) {
         "",
         "DOĞRULANMIŞ GM BAĞLAMI (JSON):",
         JSON.stringify(initial.bundle),
+        ...(adventureContext ? [
+          "",
+          "AKTİF KAMPANYA / MACERA MOTORU BAĞLAMI (sunucunun özel paketlerinden ve doğrulanmış oda imlecinden üretildi; yalnızca GM içindir):",
+          JSON.stringify(adventureContext),
+          "Bu bağlam, odanın seçilmiş kampanyasını, sabitlenmiş dünya/macera sürümlerini ve geçerli aktif sahneyi belirler. Yalnızca active_scene içeriğini mevcut sahne kabul et; diğer sahnelere kendiliğinden atlama. NPC, mekân, ipucu, sır ve lore kayıtlarının GM notları oyuncuya doğrudan açıklanacak bilgi değildir. completion_conditions veya geçiş açıklamaları tek başına gerçekleşmiş kanıt sayılmaz. Geçişi anlatıda olmuş gibi kesinleştirme; macera imleci yalnızca sunucunun kanıt motoru tarafından commit edildiğinde ilerler. Aktif düğümde doğrulanmış geçiş kanıtı yoksa mevcut sahnede kal.",
+        ] : []),
         "DOĞRULANMIŞ OYUNCU LİSTESİ (ZAR VE ENVANTER İŞLEMLERİNDE YALNIZCA BU UUID'LERİ AYNEN KULLAN):",
         JSON.stringify(playerRoster),
         ...(directAddressedNpcNames.length ? [
