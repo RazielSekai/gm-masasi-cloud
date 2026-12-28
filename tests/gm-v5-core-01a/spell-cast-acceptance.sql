@@ -157,7 +157,8 @@ BEGIN
   SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
   v_room_code:=v_room_row.room_code;
   v_room_invite:=v_room_row.invite_key;
-  PERFORM set_config('request.jwt.claim.sub',v_pc::text,true);
+  -- S-02 member() resolves auth.uid() through bindings.user_id, not player.id.
+  PERFORM set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000001',true);
 
   -- S-02 performs the d20 and damage rolls from the verified 2014 recipe.
   FOR v_attempt IN 1..10 LOOP
