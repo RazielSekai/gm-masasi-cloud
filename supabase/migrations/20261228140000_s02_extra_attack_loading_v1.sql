@@ -440,14 +440,11 @@ BEGIN
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
-  v_old:=E'      ''two_weapon_attack_fighting_style'',v_two_weapon_fighting_style\n'
+  -- Preserve the existing Two-Weapon Fighting receipt field and append
+  -- the canonical Attack-action count plus server-derived Loading evidence.
+  v_old:=E'      ''two_weapon_fighting_style'',v_two_weapon_fighting\n'
     ||E'    ),true);';
-  v_new:=E'      ''two_weapon_attack_fighting_style'',v_two_weapon_fighting_style\n'
-    ||E'    ),true);';
-  -- The stable pre-receipt result injection point is patched below.
-  v_old:=E'      ''two_weapon_fighting_style'',v_two_weapon_fighting_style\n'
-    ||E'    ),true);';
-  v_new:=E'      ''two_weapon_fighting_style'',v_two_weapon_fighting_style,\n'
+  v_new:=E'      ''two_weapon_fighting_style'',v_two_weapon_fighting,\n'
     ||E'      ''attack_action_attacks_total'',CASE WHEN v_bonus_action_attack THEN 0 ELSE v_attack_action_attacks_total END,\n'
     ||E'      ''weapon_loading'',CASE WHEN v_bonus_action_attack THEN false ELSE v_weapon_loading END\n'
     ||E'    ),true);';
