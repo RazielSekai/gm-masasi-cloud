@@ -77,7 +77,7 @@ test("V4 submit sözleşmesi ve tur başına tek yazma koruması korunur", () =>
   assert.match(source, /GM_V4_WRITE_ENABLED/);
   assert.match(source, /const narrativeTools = parsed\.runtimeBridge[\s\S]*?FUNCTION_DECLARATIONS\.filter\(\(tool\) => tool\.name !== "start_v5_encounter"\)/);
   assert.match(source, /function narrativeSubmitTool\(userMessage: string\)/);
-  assert.match(source, /narrative: \{ \.\.\.narrative, minLength: minimum \}/);
+  assert.match(source, /narrative: \{ \.\.\.narrative, minLength: minimum, maxLength: narrativeMaxOutputCharacters\(userMessage\) \}/);
   assert.ok(source.includes("const activeTools = forceV4Submit"), "forced submit tool branch must exist");
   assert.ok(source.includes(": v4WriteEnabled ? [...narrativeTools, narrativeSubmitTool(parsed.user_message)] : narrativeTools;"), "normal GM tool list remains intact");
   assert.match(source, /v4WriteAttempted\s*\|\|\s*calls\.length\s*!==\s*1/);
@@ -119,9 +119,9 @@ test("her oyuncu eylemi tüm D&D 5e 2014 zar türleriyle sınıflandırılır", 
   assert.match(source, /SALDIRI_ISTEGI/);
   assert.match(source, /INISIYATIF_ISTEGI/);
   assert.match(source, /no_roll/);
-  const gate = source.indexOf("return Boolean(validateDndActionResolutionContract(");
+  const gate = source.indexOf("actionResolutionIssue = validateDndActionResolutionContract(");
   const write = source.indexOf("v4WriteAttempted = true;", gate);
-  assert.ok(gate >= 0 && write > gate, "structured D&D action resolution must precede the durable write");
+  assert.ok(gate >= 0 && write > gate, "structured D&D action resolution and discovery outcome validation must precede the durable write");
   assert.match(source, /dnd_action_resolution_required/);
   const bridgeGate = source.indexOf("validateSceneBridgeContract(call.arguments?.scene_bridge");
   const writeBridge = source.indexOf("v4WriteAttempted = true;", bridgeGate);
