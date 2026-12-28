@@ -7057,7 +7057,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     const armorDefinition=armor?inventoryDefinition(armor):null;
     return GM_MASASI_EQUIPMENT_RULES_V1.resolveArmorRuleState({
       armor:armorDefinition?{...armorDefinition,stealthDisadvantage:!!armorDefinition.stealthDisadvantage}:null,
-      armorProficient:!armorDefinition?.armorType||inventoryArmorProficient(c,armorDefinition.armorType),
+      armorProficient:!armorDefinition|| (!!armorDefinition.armorType&&inventoryArmorProficient(c,armorDefinition.armorType)),
       shield,
       shieldProficient:!shield||inventoryShieldProficient(c),
       armorEffects:armor?inventoryItemEffects(armor):{},
@@ -7207,11 +7207,12 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
   /** Shared armor/shield proficiency consequences from the 2014 PHB. */
   function resolveArmorProficiency({
     armorType = '',
+    hasArmor = !!String(armorType ?? '').trim(),
     armorProficient = true,
     hasShield = false,
     shieldProficient = true
   } = {}) {
-    const untrainedArmor = !!normalizeArmorType(armorType) && armorProficient !== true;
+    const untrainedArmor = hasArmor === true && armorProficient !== true;
     const untrainedShield = hasShield === true && shieldProficient !== true;
     const nonProficient = untrainedArmor || untrainedShield;
     return Object.freeze({
@@ -7233,6 +7234,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
   } = {}) {
     const proficiency = resolveArmorProficiency({
       armorType: armor?.armorType || '',
+      hasArmor: !!armor,
       armorProficient,
       hasShield: !!shield,
       shieldProficient
