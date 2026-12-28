@@ -49,6 +49,8 @@ BEGIN
 
   -- Give this disposable Wizard a deterministic approved ability and the
   -- verified 2014 healing spells. Level 3 permits a real 2nd-level upcast.
+  -- This fixture write is scoped to setup; the flag is cleared immediately after it.
+  PERFORM set_config('gm_combat.hp_write_authorized','on',true);
   UPDATE public.dnd_players
      SET character=jsonb_set(
        jsonb_set(
@@ -68,6 +70,7 @@ BEGIN
            ),true),
        '{conditions}','[]'::jsonb,true)
    WHERE id=v_pc AND room_id=v_room AND role='player';
+  PERFORM set_config('gm_combat.hp_write_authorized','off',true);
   IF NOT FOUND THEN RAISE EXCEPTION 'V5_HEALING_SPELL_PLAYER_FIXTURE_MISSING'; END IF;
   SELECT character INTO v_char FROM public.dnd_players WHERE id=v_pc AND room_id=v_room;
   UPDATE gm_s02.bindings b
