@@ -14,6 +14,7 @@ DECLARE
   v_stale jsonb;
   v_missing_v4 jsonb;
   v_cursor jsonb;
+  v_read_receipt jsonb;
   v_caught boolean := false;
 BEGIN
   IF NOT has_schema_privilege('anon','gm_adventure','USAGE')
@@ -31,6 +32,7 @@ BEGIN
      AND NOT has_table_privilege('service_role','gm_adventure.transition_receipts','SELECT')
      AND NOT has_table_privilege('service_role','gm_adventure.transition_receipts','INSERT')
      AND has_function_privilege('service_role','public.gm_adventure_get_cursor_v1(uuid)','EXECUTE')
+     AND has_function_privilege('service_role','public.gm_adventure_get_transition_receipt_v1(uuid,uuid)','EXECUTE')
      AND has_function_privilege('service_role','public.gm_adventure_initialize_cursor_v1(uuid,text,text,text)','EXECUTE')
      AND has_function_privilege('service_role','public.gm_adventure_commit_transition_v1(uuid,jsonb)','EXECUTE')
      AND NOT has_function_privilege('anon','public.gm_adventure_commit_transition_v1(uuid,jsonb)','EXECUTE')
@@ -110,6 +112,15 @@ BEGIN
      OR (SELECT revision FROM gm_adventure.cursors WHERE room_id=v_room_id)<>1
      OR (SELECT active_node_id FROM gm_adventure.cursors WHERE room_id=v_room_id)<>'node:crossroads' THEN
     RAISE EXCEPTION 'ADVENTURE_TRANSITION_ATOMIC_STATE_INVALID';
+  END IF;
+
+  v_read_receipt := public.gm_adventure_get_transition_receipt_v1(v_room_id,v_commit_id);
+  IF v_read_receipt->>'status'<>'found'
+     OR v_read_receipt->'receipt'->>'commit_id'<>v_commit_id::text
+     OR v_read_receipt->'receipt'->>'protocol'<>'GM_ADVENTURE_TRANSITION_RECEIPT_V1'
+     OR v_read_receipt->'receipt'->>'expected_revision'<>'0'
+     OR v_read_receipt->'receipt'->>'committed_revision'<>'1' THEN
+    RAISE EXCEPTION 'ADVENTURE_TRANSITION_RECEIPT_READBACK_FAILED: %',v_read_receipt;
   END IF;
 
   -- The transition commit must not alter GM_UPDATE_V4 room turn or memory.
