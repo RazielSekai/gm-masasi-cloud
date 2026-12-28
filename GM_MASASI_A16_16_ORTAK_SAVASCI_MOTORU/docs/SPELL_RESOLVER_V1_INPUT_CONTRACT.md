@@ -14,10 +14,10 @@ The resulting `mechanical_plan.operation_binding` copies those identifiers and r
 The resolver requires three verifier callbacks supplied by the server-side owner/adapter:
 
 - `verifyOperationContext(receipt, operation, plan)` validates that the operation's original character/combat revisions are still current and that the caster level / spell save DC are authoritative.
-- `verifyTargetValidation(receipt, operation, plan)` validates range, line of sight, target eligibility, and exact target IDs in the same operation/revision scope.
+- `verifyTargetValidation(receipt, operation, plan, targetSnapshots)` validates range, line of sight, target eligibility, exact target IDs, and the exact target snapshots (including AC/defenses) that Resolver will use. It must compare those snapshots with authoritative encounter state or verify a digest carried by the receipt.
 - `verifyReceipt(receipt, operation, plan)` validates each S-02-authorized roll receipt.
 
-The operation context receipt binds `operation_id`, `request_digest`, `room_code`, `member_id`, `caster_id`, `spell_id`, `snapshot_revisions`, `current_snapshot_revisions`, and `caster_level`. It also carries `spell_save_dc` when relevant. Current revisions must exactly match the revisions captured by the operation.
+The operation context receipt binds `operation_id`, `request_digest`, `room_code`, `member_id`, `caster_id`, `spell_id`, `snapshot_revisions`, `current_snapshot_revisions`, and `caster_level`. It also carries `spell_save_dc` when relevant. Current revisions must exactly match the revisions captured by the operation. The context verifier must also verify that the operation digest represents the cast request embodied by the prepared plan, including its slot level and other request choices.
 
 The target validation receipt binds the same operation identity and revision map plus the exact ordered `target_ids` from the plan.
 
