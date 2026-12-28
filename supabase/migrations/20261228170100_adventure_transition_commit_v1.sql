@@ -819,5 +819,125 @@ COMMENT ON SCHEMA gm_adventure IS 'Private GM Masası adventure cursor and immut
 COMMENT ON TABLE gm_adventure.cursors IS 'One versioned active adventure cursor per room; independent from GM_UPDATE_V4 memory.';
 COMMENT ON TABLE gm_adventure.transition_receipts IS 'Append-only transition commit receipts, unique per room commit ID and committed cursor revision.';
 
+CREATE OR REPLACE FUNCTION gm_adventure.prevent_package_mutation_v1()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path=''
+AS $trigger$
+BEGIN
+  RAISE EXCEPTION 'GM_ADVENTURE_PACKAGE_IMMUTABLE';
+END;
+$trigger$;
+ALTER FUNCTION gm_adventure.prevent_package_mutation_v1() OWNER TO postgres;
+REVOKE ALL ON FUNCTION gm_adventure.prevent_package_mutation_v1() FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE TRIGGER gm_adventure_packages_immutable
+BEFORE UPDATE OR DELETE ON gm_adventure.packages
+FOR EACH ROW EXECUTE FUNCTION gm_adventure.prevent_package_mutation_v1();
+
+CREATE TRIGGER gm_adventure_packages_no_truncate
+BEFORE TRUNCATE ON gm_adventure.packages
+FOR EACH STATEMENT EXECUTE FUNCTION gm_adventure.prevent_package_truncate_v1();
+
+CREATE OR REPLACE FUNCTION public.gm_adventure_get_package_v1(
+  p_package_id text,
+  p_package_version text
+) RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path=''
+AS $function$
+DECLARE
+  v_package jsonb;
+BEGIN
+  IF coalesce(auth.role(),'') IS DISTINCT FROM 'service_role'
+     AND session_user NOT IN ('postgres','supabase_admin') THEN
+    RAISE EXCEPTION 'GM_ADVENTURE_SERVICE_ROLE_REQUIRED';
+  END IF;
+  IF p_package_id IS NULL OR p_package_id !~ '^[a-z0-9]+(-[a-z0-9]+)*$'
+     OR p_package_version IS NULL
+     OR p_package_version !~ '^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$' THEN
+    RETURN pg_catalog.jsonb_build_object('status','rejected','error_code','ADVENTURE_PACKAGE_LOOKUP_KEYS_INVALID');
+  END IF;
+
+  SELECT package_payload INTO v_package
+    FROM gm_adventure.packages
+   WHERE package_id=p_package_id AND package_version=p_package_version;
+
+  IF NOT FOUND THEN
+    RETURN pg_catalog.jsonb_build_object(
+      'status','not_found','package_id',p_package_id,'package_version',p_package_version
+    );
+  END IF;
+
+  RETURN pg_catalog.jsonb_build_object(
+    'status','found','package',v_package
+  );
+END;
+$function$;
+ALTER FUNCTION public.gm_adventure_get_package_v1(text,text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.gm_adventure_get_package_v1(text,text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.gm_adventure_get_package_v1(text,text) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.gm_adventure_register_package_v1(
+  p_package jsonb
+) RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path=''
+AS $function$
+DECLARE
+  v_package_id text;
+  v_package_version text;
+  v_existing jsonb;
+BEGIN
+  IF coalesce(auth.role(),'') IS DISTINCT FROM 'service_role'
+     AND session_user NOT IN ('postgres','supabase_admin') THEN
+    RAISE EXCEPTION 'GM_ADVENTURE_SERVICE_ROLE_REQUIRED';
+  END IF;
+  IF pg_catalog.jsonb_typeof(p_package) IS DISTINCT FROM 'object'
+     OR pg_catalog.jsonb_typeof(p_package->'schema_version') IS DISTINCT FROM 'number'
+     OR p_package->'schema_version' IS DISTINCT FROM '1'::jsonb
+     OR p_package->>'protocol' IS DISTINCT FROM 'GM_ADVENTURE_PACKAGE_V1'
+     OR pg_catalog.jsonb_typeof(p_package->'chapters') IS DISTINCT FROM 'array'
+     OR coalesce(p_package->>'start_node_id','') !~ '^node:[a-z0-9]+(-[a-z0-9]+)*$'
+     OR pg_catalog.octet_length(p_package::text)>256000 THEN
+    RETURN pg_catalog.jsonb_build_object('status','rejected','error_code','ADVENTURE_PACKAGE_ENVELOPE_INVALID');
+  END IF;
+
+  v_package_id := p_package->>'package_id';
+  v_package_version := p_package->>'package_version';
+  IF coalesce(v_package_id,'') !~ '^[a-z0-9]+(-[a-z0-9]+)*$'
+     OR coalesce(v_package_version,'') !~ '^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$' THEN
+    RETURN pg_catalog.jsonb_build_object('status','rejected','error_code','ADVENTURE_PACKAGE_IDENTITY_INVALID');
+  END IF;
+
+  INSERT INTO gm_adventure.packages(package_id,package_version,package_payload)
+  VALUES(v_package_id,v_package_version,p_package)
+  ON CONFLICT(package_id,package_version) DO NOTHING;
+
+  SELECT package_payload INTO v_existing
+    FROM gm_adventure.packages
+   WHERE package_id=v_package_id AND package_version=v_package_version;
+
+  IF v_existing IS DISTINCT FROM p_package THEN
+    RETURN pg_catalog.jsonb_build_object(
+      'status','conflict','error_code','ADVENTURE_PACKAGE_VERSION_ALREADY_REGISTERED',
+      'package_id',v_package_id,'package_version',v_package_version
+    );
+  END IF;
+
+  RETURN pg_catalog.jsonb_build_object(
+    'status','registered_or_existing',
+    'package_id',v_package_id,
+    'package_version',v_package_version
+  );
+END;
+$function$;
+ALTER FUNCTION public.gm_adventure_register_package_v1(jsonb) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.gm_adventure_register_package_v1(jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.gm_adventure_register_package_v1(jsonb) TO service_role;
+
 NOTIFY pgrst, 'reload schema';
 COMMIT;
