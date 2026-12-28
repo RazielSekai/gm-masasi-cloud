@@ -441,6 +441,7 @@
     }
 
     var drafts = [];
+    var attackResults = [];
     var targetResults = [];
     var required = [];
     var usedReceiptIds = new Set();
@@ -491,9 +492,31 @@
           attackResult = attack.value;
           usedReceiptIds.add(attackResult.receipt_id);
           hit = attackResult.natural !== 1 && (attackResult.natural === 20 || attackResult.total >= target.armorClass);
+          var attackCritical = attackResult.natural === 20;
+          attackResults.push({
+            effect_id: effect.effect_id,
+            target_id: targetId,
+            attack_instance_id: attackInstanceId,
+            outcome: hit ? 'hit' : 'miss',
+            total: attackResult.total,
+            natural: attackResult.natural,
+            target_ac: target.armorClass,
+            critical: attackCritical
+          });
         }
         if (!hit) {
-          targetResults.push({ effect_id: effect.effect_id, target_id: targetId, attack_instance_id: attackInstanceId, outcome: 'miss' });
+          targetResults.push({ effect_id: effect.effect_id, target_id: targetId, attack_instance_id: attackInstanceId,
+            outcome: 'miss', damage_applied: false, critical: false });
+          continue;
+        }
+
+        // An attack recipe may describe only the attack roll. A hit is still a complete
+        // mechanical outcome; it must not implicitly require a damage recipe or receipt.
+        if (effect.kind === 'attack' && (effect.damage === undefined || effect.damage === null)) {
+          targetResults.push({ effect_id: effect.effect_id, target_id: targetId, attack_instance_id: attackInstanceId,
+            outcome: 'hit', damage: null, damage_type: null, saving_throw: null,
+            critical: attackResult.natural === 20, damage_applied: false,
+            damage_roll_scope: null, damage_receipt_id: null });
           continue;
         }
 
@@ -552,7 +575,7 @@
           payload: { amount: amount, damageType: effect.damage.type, magical: true, sourceKind: 'spell' } });
         targetResults.push({ effect_id: effect.effect_id, target_id: targetId, attack_instance_id: attackInstanceId, outcome: 'hit',
           damage: amount, damage_type: effect.damage.type, saving_throw: saveOutcome, critical: critical,
-          damage_roll_scope: sharedAreaDamage ? 'effect' : 'target', damage_receipt_id: damageReceiptId });
+          damage_applied: true, damage_roll_scope: sharedAreaDamage ? 'effect' : 'target', damage_receipt_id: damageReceiptId });
       }
     }
 
@@ -567,7 +590,7 @@
     return out('resolved', null, null, { event_drafts: drafts,
       mechanical_result: { operation_id: operation.operation_id, request_digest: operation.request_digest,
         spell_id: spell.id, snapshot_revisions: operation.snapshot_revisions, slot_level: plan.slot_level,
-        targets: targetResults, roll_receipt_ids: Array.from(usedReceiptIds) },
+        attacks: attackResults, targets: targetResults, roll_receipt_ids: Array.from(usedReceiptIds) },
       narrative_handoff: { text: spell.name_tr + ' büyüsünün doğrulanmış mekanik sonucu hazır.' } });
   }
 
