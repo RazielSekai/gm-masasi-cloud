@@ -21,11 +21,10 @@ const DECIMAL = /^[1-9][0-9]{0,18}$/;
 const MAX_ROWS = 200;
 const MEMORY_POLICY: Record<string, { kind: string; collection: string; changes: readonly string[]; prefix: string }> = Object.freeze({
   clue_discovered: { kind: "clue", collection: "clues", changes: ["added"], prefix: "clue:" },
-  npc_fact_learned: { kind: "npc_fact", collection: "npcs", changes: ["added", "updated"], prefix: "npc:" },
+  npc_fact_learned: { kind: "npc_record", collection: "npcs", changes: ["added", "updated"], prefix: "npc:" },
   quest_changed: { kind: "quest", collection: "quests", changes: ["added", "updated", "removed", "resolved"], prefix: "quest:" },
   decision_recorded: { kind: "decision", collection: "decisions", changes: ["added", "updated", "removed", "resolved"], prefix: "decision:" },
   open_thread_changed: { kind: "open_thread", collection: "open_threads", changes: ["added", "updated", "removed", "resolved"], prefix: "thread:" },
-  node_reached: { kind: "scene", collection: "scene", changes: ["added", "updated"], prefix: "node:" },
 });
 
 function record(value: unknown): value is Row {
@@ -262,6 +261,6 @@ export function resolveAdventureEvidence(
       resolved_operation_ids: evidenceIds.filter(id => byOperation.has(id))
     });
   }
-  result.ok = result.issues.length === 0;
+  result.ok = result.issues.length === 0 && result.rejected_events.length === 0;
   return result;
 }
