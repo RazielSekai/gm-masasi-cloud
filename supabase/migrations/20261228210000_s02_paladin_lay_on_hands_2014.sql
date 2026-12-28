@@ -279,6 +279,8 @@ DECLARE
   v_healed integer;
   v_result jsonb;
   v_target_type text;
+  v_conditions jsonb;
+  v_target_previous_hp integer;
 BEGIN
   IF current_setting('request.jwt.claim.role',true) IS DISTINCT FROM 'service_role'
      AND session_user NOT IN ('postgres','supabase_admin') THEN
@@ -409,6 +411,15 @@ BEGIN
      (v_target_type LIKE '%undead%' OR v_target_type LIKE '%construct%' OR v_target_type='') THEN
     RETURN jsonb_build_object('status','rejected','error_code','V5_S02_LAY_ON_HANDS_TARGET_TYPE_INVALID');
   END IF;
+  IF EXISTS (
+    SELECT 1 FROM jsonb_array_elements(
+      CASE WHEN jsonb_typeof(v_target.conditions)='array' THEN v_target.conditions ELSE '[]'::jsonb END
+    ) condition(value)
+    WHERE lower(coalesce(condition.value->>'condition_id',condition.value->>'conditionId',condition.value #>> '{}'))='dead'
+  ) THEN
+    RETURN jsonb_build_object('status','rejected','error_code','V5_S02_LAY_ON_HANDS_TARGET_DEAD');
+  END IF;
+  v_target_previous_hp:=v_target.hit_points;
 
   SELECT * INTO v_turn
     FROM gm_combat.turn_economy
@@ -429,6 +440,36 @@ BEGIN
     ))
   );
   IF v_result->>'status' NOT IN ('committed','duplicate') THEN RETURN v_result; END IF;
+
+  -- A creature that regains HP from 0 is no longer unconscious.
+  -- Keep the combatant projection and the approved player sheet in sync.
+  IF v_target_previous_hp=0
+     AND coalesce((v_result #>> '{receipt,effects,0,healed}')::integer,0)>0 THEN
+    SELECT coalesce(jsonb_agg(condition.value),'[]'::jsonb)
+      INTO v_conditions
+      FROM jsonb_array_elements(
+        CASE WHEN jsonb_typeof(v_target.conditions)='array' THEN v_target.conditions ELSE '[]'::jsonb END
+      ) condition(value)
+     WHERE lower(coalesce(condition.value->>'condition_id',
+       condition.value->>'conditionId',condition.value #>> '{}'))<>'unconscious';
+    UPDATE gm_combat.combatant_states
+       SET conditions=v_conditions,state_revision=state_revision+1,updated_at=clock_timestamp()
+     WHERE room_id=p_room_id AND encounter_id=p_encounter_id
+       AND actor_id=v_receipt.target_actor_id;
+    IF v_target.actor_type='player' THEN
+      UPDATE public.dnd_players
+         SET character=jsonb_set(coalesce(character,'{}'::jsonb),'{conditions}',v_conditions,true)
+       WHERE id=v_receipt.target_actor_id::uuid AND room_id=p_room_id AND role='player';
+      UPDATE gm_s02.bindings
+         SET approved_sheet=jsonb_set(coalesce(approved_sheet,'{}'::jsonb),'{conditions}',v_conditions,true)
+       WHERE room_id=p_room_id AND member_id=v_receipt.target_actor_id::uuid;
+      UPDATE gm_combat.combatant_states
+         SET sheet_snapshot=(SELECT approved_sheet FROM gm_s02.bindings
+                              WHERE room_id=p_room_id AND member_id=v_receipt.target_actor_id::uuid)
+       WHERE room_id=p_room_id AND encounter_id=p_encounter_id
+         AND actor_id=v_receipt.target_actor_id;
+    END IF;
+  END IF;
 
   UPDATE gm_combat.turn_economy
      SET action_used=true,revision=revision+1,updated_at=clock_timestamp()
