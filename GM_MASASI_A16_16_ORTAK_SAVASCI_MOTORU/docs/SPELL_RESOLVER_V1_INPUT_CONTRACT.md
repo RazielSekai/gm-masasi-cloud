@@ -34,6 +34,10 @@ For an `all_eligible_creatures` damage effect, Resolver requests and verifies on
 
 Target-specific damage effects continue to use target-scoped damage receipts. The resolver rejects per-target damage receipts for an all-creatures area damage effect and rejects effect-scoped receipts for other effects. This behavior is driven by the typed target structure, not by spell-name checks or narrative text.
 
+## Damage saving-throw outcomes
+
+For the damage handler, Resolver currently automates only normalized typed outcomes: `save.success` must be `half` or `none`, and `save.failure` must explicitly be `full`. The resolver does not interpret Turkish narrative strings such as “Başarıda yarım hasar.” as mechanics. Existing catalogue records whose save fields contain display text therefore remain unsupported until a typed outcome is supplied through the canonical data contract; they are not guessed from prose.
+
 ## Failure behavior
 
 Missing authoritative inputs return a `needs_input` result. Missing verifier capabilities return `unsupported`. A mismatched digest, identity, revision, target, duplicate receipt, reused receipt ID, or unused/extra receipt is rejected. No client-provided roll total, target selection, revision, or save DC is trusted without the corresponding verifier.
