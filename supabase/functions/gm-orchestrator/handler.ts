@@ -46,6 +46,8 @@ const MAX_ACTION_RESOLUTION_RETRIES = 2;
 const NARRATIVE_QUALITY_INPUT_CHARS = 70;
 const NARRATIVE_QUALITY_MIN_OUTPUT_CHARS = 180;
 const NARRATIVE_REPAIR_MAX_OUTPUT_CHARS = 6_000;
+const NARRATIVE_MAX_OUTPUT_CHARS = 900;
+const NARRATIVE_MAX_MULTI_CHARACTER_OUTPUT_CHARS = 1_400;
 const MAX_TOOL_CALLS = 6;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ROOM_CODE_RE = /^[A-Z0-9][A-Z0-9_-]{2,31}$/;
@@ -61,7 +63,7 @@ Bir araçtan sonuç aldıktan sonra yalnızca o sonuçtaki doğrulanmış bilgil
 const PLAYER_NARRATION_INSTRUCTION = `OYUN İÇİ SAHNE ANLATICISI
 Oyuncuya görünen yanıtın bir olay özeti, tur raporu veya karakter tanıtım özeti değil; oyuncunun o anda yaşadığı sahnenin kendisi olsun.
 - Bu istekteki mevcut oyuncu hamlesine doğrudan karşılık ver. Karakter geçmişi, önceki tur anlatısı veya arka plan bilgisi mevcut eylem değildir; bunları yeniden sahneleme ya da tur özeti gibi sıralama.
-- DOĞRUDAN HAMLEYE YANIT: Oyuncu bir NPC'ye soru sorduğunda, mümkün olan ilk cümlede NPC'nin doğrudan cevabını veya diyaloğunu ver. Cevap mevcut kanıtlardan bilinmiyorsa NPC'nin bilmediğini, kaçındığını ya da reddettiğini açıkça göster; soruyu ilgisiz bir gizem sorusuna çevirme. Oyuncunun açıkça yaptığı eylemi ("atıldım", "girdim", "dokundum", "aldım", "saldırdım") izin istemeden tamamla; yalnızca gerçekten bir karar ayrıntısı belirsizse veya mekanik sonuç gerekiyorsa dur. Aynı eylem için sonradan yeniden onay isteme.
+- DOĞRUDAN HAMLEYE YANIT: Oyuncu bir NPC'ye veya sahnede konuşan bir ses/yansıma/varlığa soru sorduğunda, mümkün olan ilk cümlede muhatabın doğrudan cevabını veya diyaloğunu ver; muhatap NPC kaydında bulunmasa da konuşan bir irade/varlık olarak değerlendir. Cevap mevcut kanıtlardan bilinmiyorsa bunu açıkça söyle, bilinmeyen nedeni uydurma ve soruyu "sen ne düşünüyorsun?" diye oyuncuya geri çevirme. Oyuncunun açıkça yaptığı eylemi ("atıldım", "girdim", "dokundum", "aldım", "saldırdım") izin istemeden tamamla; yalnızca gerçekten bir karar ayrıntısı belirsizse veya mekanik sonuç gerekiyorsa dur. Aynı eylem için sonradan yeniden onay isteme.
 - Birden fazla karakterden söz edildiğinde her birinin hamlesini ve bulunduğu yeri ayrı değerlendir. Farklı yerlerdeki karakterleri birleştirme, birbirlerine yaklaştırma veya karşılaştırma. Karakterlerin karşılaşması yalnızca doğrulanmış konum ve olay akışı bunu gerçekten mümkün kılıyorsa gerçekleşir.
 - Ana metni sahne olarak yaz: karakterin bulunduğu yer, yakın çevrenin doğal tepkisi, anlamlı hareketler ve gerektiğinde doğrudan NPC diyaloğu. "X şunu yaptı, Y bunu gözlemliyor" biçiminde dışarıdan rapor yazma; karakterin o anına içeriden eşlik et.
 - NPC'Yİ GÖZDE CANLANDIR (ZORUNLU): Oyuncu bir NPC ile ilk kez karşılaşıyor, ona sesleniyor veya NPC ilk kez konuşmaya giriyorsa repliğe geçmeden önce/aynı sahne içinde karşısındaki kişiyi tanıt. Oyuncu yalnızca "bir ses" veya adsız bir replik duymasın. Önce doğrulanmış NPC kaydındaki ırk/tür, yaklaşık yaş, cinsiyet (kayıtlıysa), beden yapısı/boyu, yüz-saç/ten gibi ayırt edici görünüş, kıyafet/teçhizat ve rol bilgilerini kullan. Önemli bir NPC için en az 2–3 somut, görülebilir ayrıntı ver; ırkını açıkça belirt (ör. elf, insan, cüce, tiefling) ancak yalnızca kayıtta veya sahne kanıtında sabitse. Kayıtta görünüş yoksa ve sahne yeni/önemli bir NPC oluşturuyorsa mekâna ve role uygun, tutarlı bir ırk ve dış görünüş seç: yaklaşık yapı/uzunluk, iki ayırt edici görsel ayrıntı, kıyafet ve ses. Bu yeni ayrıntılar o NPC'nin kalıcı, oyuncuya açık kimliği olur; sonraki karşılaşmalarda değiştirme. Sıradan, önemsiz kalabalık üyelerine uzun profil üretme.
@@ -70,6 +72,8 @@ Oyuncuya görünen yanıtın bir olay özeti, tur raporu veya karakter tanıtım
 - Küçük ve sıradan eylemleri de yaşat. Bir tavernada sessizce oturmak, bira içmek veya dinlenmek; masanın, seslerin, kalabalığın ve yakındaki insanların doğal akışıyla kısa ama canlı bir sahne olabilir. Yeni görev arayan karakter için fırsatları organik biçimde görünür kıl; durduk yere görev, NPC karşılaşması veya sonuç uydurma.
 - Ortak konumdaki karakterlerin hamlelerini tek sahnede doğal biçimde birleştir. Ayrı sahnelerde karakterlerin kendi bakış noktasını koru; gerekiyorsa açık ve kısa bir sahne geçişi kullan.
 - Oyuncu karakterinin iç düşüncesini, duygusunu, niyetini veya kararını onun yerine belirleme. NPC'lerin gizli amaçlarını ve oyuncuların bilemeyeceği bilgileri açığa çıkarma.
+- META SORU / OYUNCUYA YOL GÖSTERME: "Nasıl yorumluyorum?", "Nasıl birleştiriyorum?", "Ne demek?", "Nasıl yapacağım?" gibi açıklama veya yönlendirme isteyen iletiler oyun içi eylem değildir. Bunlardan yetenek kontrolü, saldırı veya başka zar üretme. Önce mevcut sahnede görülebilen kanıtları açıkla ve karakterin neyi nasıl deneyebileceğini somut seçeneklerle belirt. Oyuncu bir eylemi açıkça seçmedikçe onun yerine eylem veya zar başlatma. "Beni neden kurtardın?" gibi sahnedeki konuşan muhataba yöneltilmiş sorular ise doğrudan diyalog sorusudur; cevap ver veya muhatabın neden cevap vermediğini göster.
+- BAŞARILI BİLGİ/KEŞİF KONTROLÜ: Sunucunun önceki S-02 makbuzu başarılı bir Arcana/Investigation/Insight/Perception/History/Nature/Religion kontrolü gösteriyorsa, kontrolün amacına karşılık gelen somut bilgiyi ortaya koy. Keşif yeni bir olguyu doğruluyorsa memory_patch.upsert.clues içinde aynı olguyu kalıcılaştır; narrative ve scene_bridge.resolved_beat aynı bilgiyi açıkça taşısın. Soyut "bir anlam kazandı/netleşti" cümlesi sonuç değildir. Yalnızca mevcut kanıtın desteklediği bilgiyi kullan; kurtarıcı, yer, kimlik veya neden uydurma. Yeni bilgi yoksa neyin doğrulandığını ve neyin hâlâ bilinmediğini açıkça ayır.
 - Zar veya motor sonucu gerektiren belirsiz bir eylemi olmuş gibi sonuçlandırma; gerekiyorsa uygun zar isteğini üretip sahneyi çözüm anında bırak. Zar gerektirmeyen, güvenli ve sıradan eylemleri gereksiz yere askıya alma.
 - KISA VE OYNANABİLİR TUR: Yanıtın uzunluğunu oyuncunun mesaj uzunluğuna eşitleme. Basit hamle veya doğrudan soru için genellikle 1–3 cümle ve 120–350 karakter yeterlidir. Gerçek bir engel, NPC karşılığı veya önemli sonuç varsa gerektiği kadar, çoğunlukla 250–500 karakter kullan. Sırf atmosfer, şiirsellik veya önceki bilgiyi yeniden anlatmak için paragraf ekleme. Oyuncu uzun yazdı diye yanıtı 500 karaktere tamamlama.
 - TEK KAPANIŞ / TEK SORU: Oyuncuya yöneltilen tek devam sorusu scene_bridge.player_hook alanıdır. narrative gövdesinde oyuncuya ikinci bir soru, seçim çağrısı veya "ne yaparsın?" cümlesi üretme. NPC diyaloğundaki doğal sorular buna dahil değildir. Sunucu player_hook'u en sona bir kez ekler.
@@ -99,7 +103,8 @@ Yalnızca nihai Türkçe sahne metnini döndür. Başlık, açıklama, JSON veya
 
 const DND_5E_ROLL_REQUEST_INSTRUCTION = `D&D 5E 2014 — OYUNCUYA ÖZEL ZAR İSTEKLERİ
 
-- Yalnızca eylemin sonucu gerçekten belirsizse VE başarısızlığın anlamlı bir bedeli varsa zar iste; bu iki koşul birlikte bulunmalı. Sonucu pratikte kesin veya başarısızlığı bedelsiz olan eylemi otomatik çöz.
+- Oyuncunun açıklama/rehberlik isteyen meta sorusu bir oyun içi girişim değildir. "Nasıl yorumluyorum?", "Nasıl birleştiriyorum?", "Ne demek?", "Nasıl yapacağım?" türü sorulardan zar isteği üretme; mevcut durumu açıkla ve seçenek sun.
+- Yalnızca oyuncunun gerçekten yaptığı veya açıkça yapmayı seçtiği oyun içi girişimin sonucu belirsizse VE başarısızlığın anlamlı bir bedeli varsa zar iste; bu iki koşul birlikte bulunmalı. Sonucu pratikte kesin veya başarısızlığı bedelsiz olan eylemi otomatik çöz.
 - RUTİN EYLEMLERDE ZAR YOK: Güvenli zeminde yürümek, hana girmek, oturmak, dinlenmek, görünen bir nesneye bakmak, nesneye dokunmak, açıkça görünen bir şeyi okumak veya direnç göstermeyen biriyle olağan konuşmak için sırf sahneyi ilerletmek adına zar isteme. Görünen şeyi fark etmek ücretsizdir; ondan saklı bir anlam/iz çıkarmak ayrı bir eylemdir ve ancak belirsizlik ile anlamlı başarısızlık bedeli varsa kontrol gerektirir. Yalnızca atmosferik belirsizlik, sisli hava veya gerilim kendi başına zar sebebi değildir.
 - SOSYAL BASKI VE GÖZDAĞI: Oyuncu bir kişiye/irade sahibi olabilecek varlığa doğrudan tehdit, gözdağı, korkutma, sindirme veya ultimatom yönelterek onun kararını değiştirmeye çalışıyorsa bunu sıradan konuşma ya da yalnızca ses yükseltme olarak sınıflandırma. Hedefin mesajı algılayabildiği ve etkilenmesinin mümkün olduğu sahnelerde, karşı tarafın boyun eğmesi, reddetmesi, karşı tehditte bulunması veya ilişkinin bozulması belirsiz ve anlamlı sonuç taşıyorsa Charisma (Intimidation) kontrolü iste. Önceki Persuasion başarısızlığı yeni bir Intimidation yaklaşımını otomatik olarak geçersiz kılmaz. No-roll yalnızca hedefin bu mesajı algılayamadığı, iradesi/karar verme yetisi olmadığı veya eylemin hedefe ulaşamayacağı sahne kanıtıyla açıkça sabitse uygundur; yalnızca "tepkisiz" görünmesi, girişimin sonucunu zar atmadan başarısız saymak için yeterli değildir.
 - Zar sonucunu, doğal d20 değerini, toplamı veya başarı/başarısızlığı ASLA kendin üretme. Sadece istek işaretini yaz; gerçek zar oyuncunun normal arayüzünden, sunucu tarafından atılır.
@@ -749,6 +754,136 @@ function hasDc15Evidence(rationale: string): boolean {
   return evidence.obstacle && evidence.meaningfulCost;
 }
 
+export function isMetaClarificationQuestion(value: unknown): boolean {
+  if (typeof value !== "string") return false;
+  const text = value.trim().normalize("NFKC").toLocaleLowerCase("tr-TR")
+    .replace(/[“”„«»"'’]/gu, "")
+    .replace(/\s+/gu, " ");
+  if (!text || text.length > 240) return false;
+  const clarificationPatterns = [
+    /^(?:peki\s+|yani\s+)?nasıl\s+(?:yorumla\p{L}*|birleştir\p{L}*|anlamlandır\p{L}*|çözümle\p{L}*|ilerle\p{L}*|devam\s+et\p{L}*|hareket\s+et\p{L}*|yap\p{L}*|başla\p{L}*|seç\p{L}*)\s*[?!.]*$/u,
+    /^(?:peki\s+|yani\s+)?(?:ne\s+demek|nasıl\s+yani|ne\s+yapmalıyım|ne\s+yapabilirim|nasıl\s+yapacağım|nasıl\s+ilerlemeliyim|hangi\s+seçeneklerim\s+var|ne\s+görmem\s+gerekiyor|bunu\s+açıklar\s+mısın|açıklar\s+mısın|anlamadım)\s*[?!.]*$/u,
+  ];
+  return clarificationPatterns.some((pattern) => pattern.test(text));
+}
+
+const KNOWLEDGE_DISCOVERY_SKILLS = new Set([
+  "arcana", "investigation", "insight", "perception", "history", "nature", "religion",
+]);
+const GENERIC_DISCOVERY_OUTCOME = /(?:bir\s+anlam\s+kazandı|anlam\s+kazandı|her\s+şey\s+netleşti|sır\s+netleşti|yeni\s+bir\s+gerçeklik|bir\s+ipucu\s+belirdi|parçalar\s+birleşti|durum\s+açıklığa\s+kavuştu|daha\s+iyi\s+anladı|daha\s+net\s+hale\s+geldi)/iu;
+const TURKISH_FACT_STOP_WORDS = new Set([
+  "acaba", "ancak", "artık", "bile", "bir", "biri", "birkaç", "bu", "bunun", "çok", "da", "de",
+  "daha", "diye", "dolayı", "eden", "eder", "etti", "gibi", "göre", "hala", "hem", "her", "hangi",
+  "için", "ile", "ise", "kadar", "karşı", "ki", "kendi", "mi", "mı", "mu", "mü", "nasıl", "ne",
+  "neden", "olan", "olarak", "oldu", "olur", "onu", "orada", "sonra", "şey", "şu", "tarafından",
+  "ve", "veya", "ya", "yani", "yeni", "yok", "zaten",
+]);
+
+function factTokens(value: string): Set<string> {
+  const tokens = value.normalize("NFKD").toLocaleLowerCase("tr-TR")
+    .replace(/[\u0300-\u036f]/gu, "")
+    .match(/[\p{L}\p{N}]{3,}/gu) ?? [];
+  return new Set(tokens.filter((token) => !TURKISH_FACT_STOP_WORDS.has(token)));
+}
+
+export function validateSuccessfulDiscoveryOutcome(
+  submission: unknown,
+  pendingRollOutcomes: unknown,
+  userMessage: unknown,
+): { code: string; guidance: string } | null {
+  if (!isRecord(submission) || !Array.isArray(pendingRollOutcomes)) return null;
+  const memoryPatch = isRecord(submission.memory_patch) ? submission.memory_patch : {};
+  const upsert = isRecord(memoryPatch.upsert) ? memoryPatch.upsert : {};
+  const clueRows = Array.isArray(upsert.clues) ? upsert.clues : [];
+  const narrative = typeof submission.narrative === "string" ? submission.narrative : "";
+  const bridge = isRecord(submission.scene_bridge) ? submission.scene_bridge : {};
+  const hook = typeof bridge.player_hook === "string" ? bridge.player_hook : "";
+  const playerFacingBody = narrative.split(hook).join("")
+    .replace(/\[\[(?:ZAR_ISTEGI|SALDIRI_ISTEGI|INISIYATIF_ISTEGI):[^\]\r\n]+\]\]/gu, "")
+    .trim();
+  const resolvedBeat = typeof bridge.resolved_beat === "string" ? bridge.resolved_beat : "";
+  const playerText = typeof userMessage === "string" ? userMessage : "";
+
+  for (const receipt of pendingRollOutcomes) {
+    if (!isRecord(receipt) || !isRecord(receipt.result) || receipt.result.success !== true) continue;
+    if (receipt.request_kind && receipt.request_kind !== "check") continue;
+    const skill = normalizeDndSkill(receipt.result.skill);
+    if (!skill || !KNOWLEDGE_DISCOVERY_SKILLS.has(skill)) continue;
+    const prompt = typeof receipt.gm_prompt === "string" ? receipt.gm_prompt : "";
+    const intentText = playerText + " " + prompt;
+    if (!/(?:ipucu|kanıt|iz|işaret|anı|yansıma|görüntü|ses|mesaj|sır|gizli|anlam|yorum|büyü|sihir|kaynak|köken|tespit|incele|araştır|çözümle|arcana|investigation)/iu.test(intentText)) continue;
+
+    const clue = clueRows.find((row: unknown) => {
+      if (!isRecord(row)) return false;
+      const detail = ["title", "name", "summary", "description", "details", "fact", "text", "evidence"]
+        .map((key) => typeof row[key] === "string" ? row[key] : "")
+        .filter(Boolean).join(" ").trim();
+      return detail.length >= 35 && !GENERIC_DISCOVERY_OUTCOME.test(detail) &&
+        factTokens(detail).size >= 5 && [...factTokens(detail)].some((token) => token.length >= 5);
+    });
+    if (!clue) {
+      return {
+        code: "dnd_successful_discovery_clue_required",
+        guidance: "Önceki S-02 bilgi/keşif kontrolü BAŞARILI. Bu başarıyı yalnızca 'bir anlam kazandı' diye geçiştirme. GM bağlamındaki mevcut kanıtlardan çıkarılabilen somut bilgiyi memory_patch.upsert.clues içine kararlı bir id ile ekle veya mevcut ipucunu güncelle; title/summary/details alanlarında neyin öğrenildiğini açıkça yaz. Aynı bilgiyi narrative ve scene_bridge.resolved_beat içinde doğal biçimde açıkla. Bağlamda doğrulanmayan kurtarıcı, yer, isim veya neden uydurma; doğrulananı ve hâlâ bilinmeyeni ayır.",
+      };
+    }
+    const clueText = ["title", "name", "summary", "description", "details", "fact", "text", "evidence"]
+      .map((key) => typeof clue[key] === "string" ? clue[key] : "")
+      .filter(Boolean).join(" ");
+    const clueTokens = factTokens(clueText);
+    const sharedNarrative = [...factTokens(playerFacingBody)].filter((token) => clueTokens.has(token));
+    const sharedBeat = [...factTokens(resolvedBeat)].filter((token) => clueTokens.has(token));
+    if (playerFacingBody.length < 65 || sharedNarrative.length < 2 || sharedBeat.length < 2 ||
+        (GENERIC_DISCOVERY_OUTCOME.test(playerFacingBody) && sharedNarrative.length < 3)) {
+      return {
+        code: "dnd_successful_discovery_outcome_not_narrated",
+        guidance: "Başarılı bilgi/keşif kontrolünün somut ipucu kaydı mevcut, ancak aynı bilgi oyuncuya gösterilen narrative ve scene_bridge.resolved_beat içinde açıkça yer almıyor. İpucundaki doğrulanmış olguyu kısa ve doğrudan anlat; yalnızca sisin dağılması/parçaların birleşmesi gibi soyut sonuçlarla yetinme. Yeni bilgi uydurma.",
+      };
+    }
+  }
+  return null;
+}
+
+export function buildQuestionLoopDirective(qStreak: unknown): string {
+  const streak = Number.isSafeInteger(qStreak) ? Number(qStreak) : 0;
+  if (streak < 3) return "Soru döngüsü eşiği aşılmadı; oyuncuya yalnızca gerçekten gerekli bir karar sorusu yönelt.";
+  return [
+    "SORU DÖNGÜSÜ KIRMA KİPİ ETKİN: GM son turlarda art arda oyuncuya soru yöneltti.",
+    "Bu tur oyuncunun doğrudan sorusunu veya hamlesini cevapla; aynı belirsizliği yeniden oyuncuya sorma.",
+    "scene_bridge.player_hook soru işaretiyle bitmesin. Bunun yerine sahnedeki somut sonraki durumu/erişilebilir seçeneği kısa, açık bir bildirimle göster.",
+    "Oyuncunun kararını onun yerine verme; fakat 'nasıl yorumluyorsun/ne yapıyorsun?' gibi genel sorularla anlatıyı ona geri yıkma.",
+  ].join("\n");
+}
+
+export function validateNarrativeQuestionLoop(
+  sceneBridge: unknown,
+  qStreak: unknown,
+): { code: string; guidance: string } | null {
+  const streak = Number.isSafeInteger(qStreak) ? Number(qStreak) : 0;
+  if (streak < 3 || !isRecord(sceneBridge)) return null;
+  const hook = typeof sceneBridge.player_hook === "string" ? sceneBridge.player_hook.trim() : "";
+  if (hook.endsWith("?")) {
+    return {
+      code: "narrative_question_loop_active",
+      guidance: "Soru döngüsü kırılmalı: scene_bridge.player_hook soru işaretiyle bitmesin. Oyuncuya belirsiz bir soru yöneltmek yerine mevcut sahnedeki somut sonraki durumu veya erişilebilir seçeneği bildirim cümlesiyle göster; oyuncunun kararını onun yerine verme.",
+    };
+  }
+  return null;
+}
+
+export function narrativeMaxOutputCharacters(userMessage: unknown): number {
+  const text = typeof userMessage === "string" ? userMessage : "";
+  const mentionsMultipleCharacters = /raziel/iu.test(text) && /nero/iu.test(text);
+  return mentionsMultipleCharacters
+    ? NARRATIVE_MAX_MULTI_CHARACTER_OUTPUT_CHARS
+    : NARRATIVE_MAX_OUTPUT_CHARS;
+}
+
+export function narrativeNeedsCompaction(userMessage: unknown, narrative: unknown): boolean {
+  if (typeof narrative !== "string") return false;
+  return Array.from(narrative.trim()).length > narrativeMaxOutputCharacters(userMessage);
+}
+
 export function validateDndActionResolutionContract(
   value: unknown,
   narrative: unknown,
@@ -808,6 +943,10 @@ export function validateDndActionResolutionContract(
     }
     const kind = raw.result_kind;
     const mode = raw.check_mode ?? "individual";
+    if (isMetaClarificationQuestion(userText) && kind !== "no_roll") {
+      return failCheck("dnd_action_resolution_meta_question_no_roll",
+        "Oyuncu oyun içi eylem değil, GM'den açıklama/yol gösterme istiyor. Bu iletiden zar, saldırı veya inisiyatif üretme. result_kind=no_roll kullan; sahnedeki mevcut kanıtları ve oyuncunun gerçekten yapabileceği somut seçenekleri kısa biçimde açıkla. Oyuncu bir girişimde bulunduğunu açıkça belirtirse sonraki turda kontrolü değerlendir.");
+    }
     if (!["no_roll", "ability_check", "saving_throw", "weapon_attack", "initiative"].includes(kind)) {
       return failCheck("dnd_action_resolution_kind_invalid", "result_kind no_roll, ability_check, saving_throw, weapon_attack veya initiative olmalı.");
     }
@@ -1198,7 +1337,7 @@ function narrativeSubmitTool(userMessage: string): AnyRecord {
       ...tool.parameters,
       properties: {
         ...tool.parameters.properties,
-        narrative: { ...narrative, minLength: minimum },
+        narrative: { ...narrative, minLength: minimum, maxLength: narrativeMaxOutputCharacters(userMessage) },
       },
     },
   };
@@ -2099,6 +2238,10 @@ export function createHandler(deps: Dependencies) {
       }
 
       const sceneFailureProgression = buildSceneFailureProgressionDirective(initial.bundle, pendingRollOutcomes);
+      const narrativeSession = isRecord(initial.privateNarrativeContext) && isRecord(initial.privateNarrativeContext.session)
+        ? initial.privateNarrativeContext.session : {};
+      const questionLoopQStreak = Number.isSafeInteger(narrativeSession.q_streak) ? narrativeSession.q_streak : 0;
+      const questionLoopDirective = buildQuestionLoopDirective(questionLoopQStreak);
       if (sceneFailureProgression.failed_count > 0) {
         console.info("[gm-orchestrator] scene fail-forward policy", {
           failed_checks_in_active_scene: sceneFailureProgression.failed_count,
@@ -2119,6 +2262,8 @@ export function createHandler(deps: Dependencies) {
         "Bu listede sonuç varsa her makbuzu bu turda mutlaka çözümle. Doğrulanmış başarı/başarısızlığı scene_bridge.resolved_beat içinde belirt ve sahnedeki gerçek etkisini narrative içinde doğal biçimde anlat. Sayısal toplamı, doğal d20 değerini, DC'yi veya 'Resmî zar sonucu' ifadesini narrative içine koyma; sayısal sonuç yalnızca ayrı zar günlüğünde gösterilir. Başarısızlıkta aynı sahne engelini farklı beceri adıyla da olsa tekrar aynı yetenek kontrolüyle sordurma; sahnede somut sonuç/bedel/alternatif yol üret ve oyuncunun yeni hamlesini uygula. Aynı engel sürüyorsa current_stage adını sabit tut; yalnızca gerçekten yeni aşama açıldıysa değiştir. Makbuzları görmezden gelme, sonucu yeniden zar isteğine çevirme. submit_gm_update_v4 içindeki resolved_roll_receipt_ids alanına listedeki receipt_id değerlerinin TAMAMINI ve yalnızca bunları koy. Sonuç çözülmeden aynı oyuncuya aynı sahne engeli için aynı yetenek/beceri kontrolünü yeniden isteme.",
         "AKTİF SAHNE BAŞARISIZLIK / ÇIKMAZ KIRICI KURALI:",
         sceneFailureProgression.instruction,
+        "OYUNCUYA TEKRAR TEKRAR SORU SORMA DENETİMİ:",
+        questionLoopDirective,
         ...(compactInventoryBatch ? [
           "",
           "ENVANTER OLAY BATCH'İ (sunucu RPC'sinden alınmıştır; mevcut envanterin tek güvenilir kaynağıdır):",
@@ -2159,6 +2304,8 @@ export function createHandler(deps: Dependencies) {
       let narrativeQualityRetryCount = 0;
       let actionResolutionRetryCount = 0;
       let sceneBridgeRetryCount = 0;
+      let questionLoopRetryCount = 0;
+      let narrativeLengthRetryCount = 0;
       let narrativeRepairAttempted = false;
       let committedNarrative: string | null = null;
       let v4WriteSummary: AnyRecord | null = null;
@@ -2304,6 +2451,8 @@ export function createHandler(deps: Dependencies) {
           if (typeof call.id !== "string" || !call.id) throw new Error("function_call_id_missing");
           let result: { name: string; id?: string; response: AnyRecord; elapsed_ms: number };
           if (call.name === "submit_gm_update_v4") {
+            let actionResolutionIssue: { code: string; guidance: string } | null = null;
+            let successfulOutcomeIssue: { code: string; guidance: string } | null = null;
             executionStage = "submit_gm_update_v4_validation";
             const started = now();
             if (!v4WriteEnabled) {
@@ -2417,16 +2566,21 @@ export function createHandler(deps: Dependencies) {
                   }
                 }
               }
-              return Boolean(validateDndActionResolutionContract(
+              actionResolutionIssue = validateDndActionResolutionContract(
                 submission?.action_resolution,
                 submission?.narrative,
                 playerRoster,
                 parsed.user_message,
-              ));
+              );
+              if (actionResolutionIssue) return true;
+              successfulOutcomeIssue = validateSuccessfulDiscoveryOutcome(
+                submission,
+                pendingRollOutcomes,
+                parsed.user_message,
+              );
+              return Boolean(successfulOutcomeIssue);
             })()) {
-              const actionIssue = validateDndActionResolutionContract(
-                call.arguments?.action_resolution, call.arguments?.narrative, playerRoster, parsed.user_message,
-              )!;
+              const actionIssue = actionResolutionIssue ?? successfulOutcomeIssue!;
               if (actionResolutionRetryCount >= MAX_ACTION_RESOLUTION_RETRIES) {
                 console.warn("[gm-orchestrator] D&D action resolution contract was not satisfied", {
                   request_id: parsed.request_id,
@@ -2507,6 +2661,26 @@ export function createHandler(deps: Dependencies) {
                     retry: true,
                     guidance: bridgeIssue.guidance,
                     rule: "Her tur, bir sonraki aşamaya bağlanan somut ve doğrulanabilir bir sahne köprüsüyle bitmelidir.",
+                  },
+                },
+                elapsed_ms: now() - started,
+              };
+            } else if (validateNarrativeQuestionLoop(
+              call.arguments?.scene_bridge,
+              questionLoopQStreak,
+            )) {
+              const questionIssue = validateNarrativeQuestionLoop(call.arguments?.scene_bridge, questionLoopQStreak)!;
+              if (questionLoopRetryCount >= 2) return fail(422, questionIssue.code);
+              questionLoopRetryCount++;
+              result = {
+                name: "submit_gm_update_v4",
+                id: call.id,
+                response: {
+                  ok: false,
+                  error: {
+                    code: questionIssue.code,
+                    retry: true,
+                    guidance: questionIssue.guidance,
                   },
                 },
                 elapsed_ms: now() - started,
@@ -2621,6 +2795,33 @@ export function createHandler(deps: Dependencies) {
                     retry: true,
                     minimum_characters: NARRATIVE_QUALITY_MIN_OUTPUT_CHARS,
                     guidance: "Bu oyuncu hamlesinin sonucu yeterince somut değil. Kaydetme. Aynı hamleye doğrudan cevap ver; varsa NPC'nin cevabını veya eylemin sonucunu açıkça göster. Kısa ve tekrarsız yaz; yalnızca gerektiği kadar ayrıntı kullan, sahneyi uzatma.",
+                  },
+                },
+                elapsed_ms: now() - started,
+              };
+            } else if (narrativeNeedsCompaction(parsed.user_message, call.arguments?.narrative)) {
+              const maxCharacters = narrativeMaxOutputCharacters(parsed.user_message);
+              const actualCharacters = typeof call.arguments?.narrative === "string"
+                ? Array.from(call.arguments.narrative.trim()).length : 0;
+              if (narrativeLengthRetryCount >= 2) {
+                console.warn("[gm-orchestrator] narrative output exceeded hard character limit", {
+                  request_id: parsed.request_id,
+                  actual_characters: actualCharacters,
+                  max_characters: maxCharacters,
+                });
+                return fail(422, "narrative_scene_too_long");
+              }
+              narrativeLengthRetryCount++;
+              result = {
+                name: "submit_gm_update_v4",
+                id: call.id,
+                response: {
+                  ok: false,
+                  error: {
+                    code: "narrative_scene_too_long",
+                    retry: true,
+                    max_characters: maxCharacters,
+                    guidance: "Anlatı " + maxCharacters + " karakterlik sunucu üst sınırını aşıyor. Yeni olay veya bilgi eklemeden, doğrudan cevabı ve somut sonucu koruyarak bu sınırın altına indir. Zar işaretlerini ve scene_bridge.player_hook metnini aynen koru; metni kesip atma. Oyuncuya ikinci bir soru ekleme.",
                   },
                 },
                 elapsed_ms: now() - started,
