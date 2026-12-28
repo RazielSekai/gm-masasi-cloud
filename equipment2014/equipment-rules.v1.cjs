@@ -124,6 +124,48 @@
     return 'medium';
   }
 
+
+  const HEAVY_WEAPON_PROPERTY_CODES = new Set(['H', 'HEAVY', 'AĞIR', 'AGIR']);
+
+  function normalizeWeaponProperties(properties = []) {
+    const values = Array.isArray(properties) ? properties : [];
+    return [...new Set(values.map(value =>
+      String(value ?? '').trim().toLocaleUpperCase('tr-TR')
+    ).filter(Boolean))];
+  }
+
+  function isHeavyWeapon(weaponOrProperties = []) {
+    const properties = Array.isArray(weaponOrProperties)
+      ? weaponOrProperties
+      : weaponOrProperties?.properties
+        || weaponOrProperties?.snapshot?.properties
+        || [];
+    return normalizeWeaponProperties(properties)
+      .some(property => HEAVY_WEAPON_PROPERTY_CODES.has(property));
+  }
+
+  /** 2014 PHB: Small creatures have disadvantage with Heavy weapons. */
+  function heavyWeaponSizeDisadvantage({ weaponProperties = [], size = '' } = {}) {
+    return isHeavyWeapon(weaponProperties) && normalizeSizeCategory(size) === 'small';
+  }
+
+  /**
+   * Resolve one d20 mode from the GM-requested mode and all rule-derived
+   * disadvantage sources. Multiple sources do not stack. One advantage and
+   * one or more disadvantages cancel to a normal roll.
+   */
+  function resolveAttackRollMode(requestedMode = 'normal', disadvantageSources = []) {
+    const base = String(requestedMode ?? 'normal').trim().toLocaleLowerCase('en-US');
+    if (!['normal', 'advantage', 'disadvantage'].includes(base)) {
+      throw new TypeError('requestedMode must be normal, advantage, or disadvantage');
+    }
+    const hasDisadvantage = Array.isArray(disadvantageSources)
+      ? disadvantageSources.some(Boolean)
+      : disadvantageSources === true;
+    if (!hasDisadvantage) return base;
+    return base === 'advantage' ? 'normal' : 'disadvantage';
+  }
+
   function sizeCarryMultiplier(sizeCategory) {
     const size = normalizeSizeCategory(sizeCategory);
     if (size === 'tiny') return 0.5;
@@ -277,6 +319,10 @@
     resolveArmorRuleState,
     armorDisadvantageForRoll,
     normalizeSizeCategory,
+    normalizeWeaponProperties,
+    isHeavyWeapon,
+    heavyWeaponSizeDisadvantage,
+    resolveAttackRollMode,
     sizeCarryMultiplier,
     calculateCarryCapacity,
     currencyWeightLb,
