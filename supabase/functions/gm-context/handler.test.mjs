@@ -835,6 +835,82 @@ test('signed Runtime first contact resolves an NPC from the full signed message,
   );
 });
 
+test('signed Runtime first contact resolves an NPC from the full signed message, not the truncated archive query', async () => {
+  const userMessage = 'x'.repeat(1_100) + ' Smuggler konuş benimle';
+  const bridge = await makeRuntimeContextBody({ userMessage, npcIds: [] });
+  // The Orchestrator bounds archive-search text separately; identity still signs
+  // the complete player message carried in the Runtime envelope.
+  bridge.body.query = userMessage.slice(0, 1_000);
+  const memory = {
+    ...ROOM_MEMORY,
+    gm_memory: {
+      ...ROOM_MEMORY.gm_memory,
+      npcs: [
+        ...ROOM_MEMORY.gm_memory.npcs,
+        { id: 'npc:smuggler', name: 'Smuggler', status: 'unknown' },
+      ],
+    },
+  };
+  const serviceRoleKey = runtimeServiceRoleToken;
+  const { fetchImpl, calls } = makeFetch({
+    rpcOverrides: {
+      s02_get_runtime_room_context_v1: async () => new Response(JSON.stringify({
+        status: 'ok',
+        room_id: ROOM_MEMORY.room_id,
+        room_code: 'CTX001',
+        user_id: bridge.userId,
+        member_id: bridge.memberId,
+        gm_key: 'server-only-gm-key',
+      }), { status: 200 }),
+      gm_v5_get_runtime_verification_key_v1: async () => new Response(JSON.stringify({
+        status: 'active',
+        key_id: 'runtime-key-01',
+        algorithm: 'ES256',
+        public_jwk: bridge.publicJwk,
+        not_before_ms: null,
+        not_after_ms: null,
+      }), { status: 200 }),
+      dnd_get_gm_memory_v1: async () =>
+        new Response(JSON.stringify(memory), { status: 200 }),
+      dnd_get_narrative_context_read_v1: async ({ body }) =>
+        new Response(JSON.stringify({
+          room_turn_no: 7,
+          session: { q_streak: 0, tension: 3, active_hooks: [], resolved_hooks: [] },
+          npc_context: body.p_npc_ids.includes('npc:smuggler') ? [{
+            npc_id: 'npc:smuggler',
+            name: 'Smuggler',
+            private_agenda: 'Denetimden önce yükü elden çıkarmak.',
+            profile: { summary: 'Hesapçı ve temkinli bir kaçakçı.' },
+            known_fact_refs: [],
+            unaware_fact_refs: [],
+            relationships: [],
+          }] : [],
+          context_limits: { side_effects: false },
+        }), { status: 200 }),
+    },
+  });
+  const handler = createHandler({
+    env: (name) => createTestEnv({
+      SUPABASE_SERVICE_ROLE_KEY: serviceRoleKey,
+      GM_V5_NARRATIVE_BRIDGE_ENABLED: 'true',
+    })[name],
+    fetch: fetchImpl,
+  });
+  const response = await handler(request(bridge.body, {
+    apikey: serviceRoleKey,
+    Authorization: '',
+  }));
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  const npcCall = calls.find((x) => x.url.endsWith('/rpc/dnd_get_narrative_context_read_v1'));
+  assert.deepEqual(npcCall.body.p_npc_ids, ['npc:watcher', 'npc:smuggler']);
+  assert.ok(data.bundle.narrative_context.npc_context.some((npc) => npc.npc_id === 'npc:smuggler'));
+  assert.equal(
+    data.bundle.narrative_context.npc_context.find((npc) => npc.npc_id === 'npc:smuggler').private_agenda,
+    'Denetimden önce yükü elden çıkarmak.',
+  );
+});
+
 test('signed Runtime context rejects a changed player message before loading GM memory', async () => {
   const bridge = await makeRuntimeContextBody();
   bridge.body.user_message = 'A different forged player message';
