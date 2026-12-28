@@ -492,6 +492,43 @@ test("server-generated NPC profile is included in the same shadow and single V4 
   assert.deepEqual(appliedProfile, generatedArvenProfile);
 });
 
+test("active Atlas NPC is materialized and receives a stable personality profile on the V4 write", async () => {
+  const { fetcher, calls } = makeFetch();
+  const profile = { ...generatedArvenProfile, npc_id: "npc:dahaka" };
+  const args = { ...baseArgs, memory_patch: { set: { scene: "Dahaka ile ilk karşılaşma" }, upsert: {}, remove: {} } };
+  const result = await applyGmUpdateV4(args, {
+    ...options(fetcher),
+    activeSceneNpcIds: ["npc:dahaka"],
+    activeSceneNpcRecords: [{
+      npc_id: "npc:dahaka",
+      name: "Dahaka",
+      profile: { summary: "Kadim iblis", details: "Karanlık ve heybetli bir varlık." },
+      private_agenda: "Bu alan ayrı GM-özel tabloda kalır.",
+      known_fact_refs: ["clue:dahaka-secret"],
+      unaware_fact_refs: ["clue:unseen-meeting"],
+      current_state: { in_scene: true, status: "present", location: "Zihinsel alan", facts: ["Dahaka kendi geçmişini hatırlıyor."] },
+    }],
+    createNpcPersonalityProfile: async (npc) => {
+      assert.equal(npc.id, "npc:dahaka");
+      assert.equal(npc.in_scene, true);
+      assert.equal(npc.role, "Kadim iblis");
+      assert.deepEqual(npc.facts, ["Dahaka kendi geçmişini hatırlıyor."]);
+      assert.equal(npc.private_agenda, undefined);
+      assert.equal(npc.known_fact_refs, undefined);
+      return profile;
+    },
+  });
+  assert.equal(result.ok, true);
+  const shadow = calls.find((x) => x.name === "dnd_record_memory_shadow_v1");
+  const apply = calls.find((x) => x.name === "dnd_apply_gm_update_v4");
+  const shadowNpc = shadow.body.p_memory_after.npcs.find((npc) => npc.id === "npc:dahaka");
+  const appliedNpc = apply.body.p_update.memory.npcs.find((npc) => npc.id === "npc:dahaka");
+  assert.deepEqual(shadowNpc.personality_profile_v1, profile);
+  assert.deepEqual(appliedNpc.personality_profile_v1, profile);
+  assert.equal(shadowNpc.private_agenda, undefined);
+  assert.equal(shadowNpc.known_fact_refs, undefined);
+});
+
 test("active scene NPC already in GM memory receives its initial personality without a new NPC upsert", async () => {
   const { fetcher, calls } = makeFetch();
   let generatedFor = null;
