@@ -23,6 +23,13 @@ DECLARE
   v_before_event_count integer;
   v_caught boolean;
   v_spellcasting jsonb;
+  v_room_row public.dnd_rooms%ROWTYPE;
+  v_s02_result jsonb;
+  v_marker text;
+  v_room_code text;
+  v_room_invite text;
+  v_spell_receipt_id uuid;
+  v_attempt integer;
 BEGIN
   IF to_regclass('gm_combat.spell_catalog_v1') IS NULL
      OR to_regprocedure('public.gm_v5_cast_spell_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,jsonb,jsonb)') IS NULL
