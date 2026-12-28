@@ -581,13 +581,13 @@ BEGIN$new$);
      AND permit_id=v_receipt.permit_id AND request_kind='spell_attack'
    FOR UPDATE;$old$,
   $new$   WHERE room_id=p_room_id AND member_id=p_caster_member_id AND permit_id=v_receipt.permit_id
-     AND request_kind=CASE WHEN v_roll->>'roll_kind'='spell_healing' THEN 'spell_healing' ELSE 'spell_attack' END
+     AND request_kind=(CASE WHEN v_roll->>'roll_kind'='spell_healing' THEN 'spell_healing' ELSE 'spell_attack' END)
    FOR UPDATE;$new$);
  v_def:=replace(v_def,
   $old$  IF v_request IS NULL
      OR v_request->>'request_kind'<>'spell_attack'$old$,
   $new$  IF v_request IS NULL
-     OR v_request->>'request_kind'<>CASE WHEN v_roll->>'roll_kind'='spell_healing' THEN 'spell_healing' ELSE 'spell_attack' END$new$);
+     OR v_request->>'request_kind'<>(CASE WHEN v_roll->>'roll_kind'='spell_healing' THEN 'spell_healing' ELSE 'spell_attack' END)$new$);
  v_def:=replace(v_def,$old$'S02_SPELL_ATTACK_RECEIPT_REQUIRED'$old$,$new$'S02_SPELL_RECEIPT_REQUIRED'$new$);
  v_start:=position('  SELECT value INTO v_attack_recipe' in v_def);
  v_stop:=position('  v_result:=public.gm_v5_cast_spell_v1(' in v_def);
