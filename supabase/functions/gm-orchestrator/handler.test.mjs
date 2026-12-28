@@ -1846,7 +1846,8 @@ test("a doubtful NPC's social bargain cannot be persisted without a verified Per
   };
   const userMessage = "Raziel hancı Barnabas'a ödeme sözüyle güvenini kazanmaya çalışır; Barnabas kuşkuyla direniyor ve başarısızlıkta rapieri vermeyi reddediyor.";
   const socialHook = "Barnabas elini hâlâ rapierin üzerinde tutuyor; Raziel ona nasıl güvence verecek veya başka bir şart mı önerecek?";
-  const scene = Array(8).fill("Barnabas tezgâhın ardında sessizce bekler. Sözleri tartar gibi gözlerini Raziel'den ayırmaz; silah hâlâ kendi tarafındadır ve son kararını vermemiştir.").join(" ") + " " + socialHook;
+  const scene = Array(4).fill("Barnabas tezgâhın ardında sessizce bekler. Sözleri tartar gibi gözlerini Raziel'den ayırmaz; silah hâlâ kendi tarafındadır ve son kararını vermemiştir.").join(" ") + " " + socialHook;
+  assert.ok(Array.from(scene).length < 900, "the social scene fixture must honor the single-character-turn output cap");
   const rollMarker = "[[ZAR_ISTEGI:" + userId + ":cha:13:kontrol:persuasion]]";
   const noRollArgs = withSceneBridge({
     narrative: scene,
