@@ -69,7 +69,8 @@ CREATE TABLE public.dnd_memory_shadow_runs (
   room_id uuid NOT NULL REFERENCES public.dnd_rooms(id) ON DELETE CASCADE,
   request_id uuid NOT NULL,
   turn_no integer NOT NULL,
-  status text NOT NULL
+  status text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE public.dnd_memory_evidence_events (
