@@ -1,6 +1,6 @@
 # NPC Şahsiyet Motoru V1
 
-**Durum:** S-02'nin mevcut manuel anlatı akışına profil yazma/okuma ve prompt aktarımı bağlandı; PR taslak, canlıya dağıtılmadı. 
+**Durum:** Kalıcı profil yazma/okuma ve GM-özel NPC rol yapma bağlamı Orchestrator entegrasyonuna bağlanıyor; üretim dağıtımı ve canlı oda testi ayrıca doğrulanmalıdır. 
 **Temel sözleşme:** NPC_PERSONALITY_PROFILE_V1  
 **Hedef entegrasyon:** GM_UPDATE_V4 → Külliyat/GM hafızası → GM Context Gateway → GM-özel NPC planlayıcısı → Gemini anlatıcı.
 
@@ -16,8 +16,8 @@ Motorun hedefi modele daha uzun biyografi veya her tur daha fazla bağlam gönde
 2. **Doğrulama:** npc-personality.ts, sürümü, NPC kimliğini, enum değerlerini, uzunlukları, alanları ve kanıt listesini denetler. Hatalı veya başka NPC'ye ait profil davranış planlayıcısına verilmez.
 3. **Kalıcı kayıt:** personality_profile_v1, NPC'nin memory.npcs[] kaydında GM-özel alan olarak tutulur. Mevcut V4 upsert birleştirmesi bilinmeyen NPC alanlarını korur; facts artımlı birleştirmesi değişmeden kalır.
 4. **Gizlilik:** Gateway'in oyuncuya dönük collections.npcs projeksiyonu personality_profile_v1 alanını doğrudan ve iç içe memory_profile yollarından çıkarır. GM-özel narrative_context.profile.memory_profile içinde kalır. S-02'nin mevcut manuel GM aktarımında bu veri, GM'nin kullandığı anlatıcı bağlamının parçasıdır; oyuncuya açık karakter koleksiyonuna yazılmaz.
-5. **Davranış:** S-02'nin manuel anlatı yöneticisi profil üzerinden her önemli NPC için bilgi → güdü → oyuncu hamlesini yorumlama → gözlenebilir tepki → sınır sırasını uygular. Ayrı Orchestrator yolunda Gateway profili doğrular ve kanıt notlarını atarak kısa projeksiyonu GM-özel davranış planlayıcısına verir; planlayıcı davranış ipucu üretir, ham profil/gizli gündemi narrator'a taşımaz.
-6. **Anlatı:** Şu an çalışan S-02 yolu kopyala-yapıştırdır ve yapılandırılmış profili anlatı paketine dahil eder. Orchestrator'a otomatik bağlı alternatif yol tamamlanınca anlatıcıya yalnızca seçilmiş davranış yönergesi verilmelidir. Her iki yolda da NPC'nin gizli gündemi oyuncuya açıklanmaz.
+5. **Davranış:** Kalıcı profil, NPC'nin kendi belleği/facts kayıtları, known_fact_refs, unaware_fact_refs, private_agenda ve ilişkileri GM-özel RPC ile okunur. Anlatıcı bu özel bağlamı NPC'yi simüle etmek için kullanır; oyuncuya ham bağlamı dökmez. NPC oyuncuların görmediği eylemleri bilmez; buna karşılık kendi geçmişini, kişisel hedeflerini ve oyuncuların bilmediği olayları bilebilir.
+6. **Anlatı:** S-02 manuel akışındaki profil paketi korunur. Orchestrator yolunda davranış planlayıcısı yardımcı cue üretir; ancak kalıcı kişilik, NPC'nin kendi bildiği facts, özel gündem ve ilişki verileri narrator'a ayrıca GM-özel rol yapma bağlamı olarak verilir. Böylece cue, NPC'nin tüm diyalog ve davranışlarını sınırlamaz; gizli bilgiler oyuncuya otomatik açıklanmaz.
 
 ## Profilin sınırları
 
