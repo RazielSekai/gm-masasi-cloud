@@ -12,20 +12,9 @@ import {
   narrativeBridgeScopeDigest,
 } from "../_shared/gm-v5-narrative-bridge.ts";
 
-test("scene roster comes from the server projection, not requested NPC ids or stale presence flags", () => {
-  const ids = buildActiveSceneNpcIds(
-    ["npc:already-active"],
-    [
-      { npc_id: "npc:requested-but-off-scene", current_state: { in_scene: true }, scene_presence_evidence: false },
-      { npc_id: "npc:remote-patron", current_state: { in_scene: false, location: "uzak bir âlem" }, scene_presence_evidence: false },
-      { npc_id: "npc:present-merchant", current_state: { in_scene: true, location: "han" }, scene_presence_evidence: true },
-      { npc_id: "npc:unknown-location", current_state: { location: "kuzey yolu" }, scene_presence_evidence: true },
-    ],
-  );
-  assert.deepEqual(ids, ["npc:already-active", "npc:present-merchant"]);
-  assert.equal(ids.includes("npc:requested-but-off-scene"), false);
-  assert.equal(ids.includes("npc:remote-patron"), false);
-  assert.equal(ids.includes("npc:unknown-location"), false);
+test("only the server session roster establishes active scene membership", () => {
+  const ids = buildActiveSceneNpcIds(["npc:already-active", "npc:already-active", "not-an-npc-id"]);
+  assert.deepEqual(ids, ["npc:already-active"]);
 });
 
 test("server scene roster overrides stale NPC in_scene flags for narrator prompts", () => {
@@ -45,10 +34,11 @@ test("server scene roster overrides stale NPC in_scene flags for narrator prompt
   );
   assert.equal(
     isNpcConfirmedInScene(
-      { npc_id: "npc:current-scene", current_state: { in_scene: true }, scene_presence_evidence: true },
+      { npc_id: "npc:mentioned-in-scene-text", current_state: { in_scene: true }, scene_presence_evidence: true },
       [],
     ),
-    true,
+    false,
+    "a name mention and a legacy in_scene flag do not establish current physical presence",
   );
 });
 
@@ -73,6 +63,28 @@ test("only newly upserted in-scene NPCs named in this turn's narration join the 
     },
   );
   assert.deepEqual(ids, ["npc:arven", "npc:deneme-muhafiz"]);
+});
+
+test("explicitly narrated NPC departures leave the server-owned scene roster", () => {
+  const ids = mergeCurrentTurnNpcSceneUpserts(
+    ["npc:arven", "npc:leaving-guard", "npc:unmentioned-ally", "npc:removed-npc"],
+    {
+      narrative: "Giden Muhafız avludan ayrılırken Yeni Nöbetçi kapının yanında yerini aldı.",
+      scene_bridge: { resolved_beat: "Giden Muhafız artık sahnede değil." },
+      memory_patch: {
+        set: {},
+        upsert: {
+          npcs: [
+            { id: "npc:leaving-guard", name: "Giden Muhafız", in_scene: false },
+            { id: "npc:new-watch", name: "Yeni Nöbetçi", in_scene: true },
+            { id: "npc:unmentioned-ally", name: "Gizli Müttefik", in_scene: false },
+          ],
+        },
+        remove: { npcs: ["npc:removed-npc"] },
+      },
+    },
+  );
+  assert.deepEqual(ids, ["npc:arven", "npc:unmentioned-ally", "npc:new-watch"]);
 });
 
 test("narrative continuity uses bounded recent resolutions, not the cumulative resolved-hook archive", () => {
@@ -3342,7 +3354,10 @@ test("directly addressed named scene entities receive NPC context even when camp
           },
         ],
       },
-      narrative_context: { session: { q_streak: 0 }, npc_context: [] },
+      narrative_context: {
+        session: { q_streak: 0, stored_active_scene_npc_ids: ["npc:dahaka"] },
+        npc_context: [],
+      },
     },
   };
   assert.deepEqual(
@@ -3377,6 +3392,28 @@ test("directly addressed named scene entities receive NPC context even when camp
     1,
     "explicit vocative punctuation still starts dialogue",
   );
+  for (const message of ["Dahaka yardım et", "Dahaka gel", "Dahaka cevap ver"]) {
+    assert.equal(
+      resolveDirectAddressedSceneNpcCandidates(
+        message,
+        gateway.bundle,
+        { players: [{ id: userId, display_name: "Raziel" }] },
+        [],
+      ).length,
+      1,
+      "a natural unpunctuated Turkish imperative starts dialogue: " + message,
+    );
+  }
+  assert.deepEqual(
+    resolveDirectAddressedSceneNpcCandidates(
+      "Dahaka cevap verir mi?",
+      gateway.bundle,
+      { players: [{ id: userId, display_name: "Raziel" }] },
+      [{ npc_id: "npc:dahaka", name: "Dahaka", current_state: { in_scene: true } }],
+    ),
+    [],
+    "asking whether Dahaka will answer is not addressing him",
+  );
   const direct = resolveDirectAddressedSceneNpcCandidates(
     "Dahaka konuş benimle",
     gateway.bundle,
@@ -3386,7 +3423,7 @@ test("directly addressed named scene entities receive NPC context even when camp
   assert.equal(direct.length, 1);
   assert.equal(direct[0].npc_id, "npc:dahaka");
   assert.equal(direct[0].name, "Dahaka");
-  assert.equal(direct[0].current_state.in_scene, true);
+  assert.equal(direct[0].current_state.in_scene, false, "address resolution alone cannot assert physical presence");
 
   const plannerJson = JSON.stringify({
     npc_actions: [{ npc_id: "npc:dahaka", behavior: "signal_attention", manner: "urgent" }],
@@ -3431,6 +3468,8 @@ test("directly addressed named scene entities receive NPC context even when camp
 
   const narratorRequest = JSON.parse(interactions[1].init.body);
   assert.match(narratorRequest.system_instruction, /DOĞRUDAN ÇAĞRI VE KONUŞMA İSTEĞİ/);
+  assert.match(narratorRequest.system_instruction, /NPC SAHNE ÜYELİĞİ/);
+  assert.match(narratorRequest.system_instruction, /NPC sahneden ayrıldığında/);
   assert.match(narratorRequest.system_instruction, /tırnak içinde gerçek bir sözlü replik ilk cümlede veya hemen ardından/);
   assert.match(narratorRequest.system_instruction, /fiziksel olarak sahneye taşıma/);
   assert.match(narratorRequest.system_instruction, /iletişim kanalı/);

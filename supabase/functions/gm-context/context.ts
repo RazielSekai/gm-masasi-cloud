@@ -206,9 +206,16 @@ export function deriveSceneNpcIds(
   // The caller never gets to supply an extra arbitrary NPC id through this path.
   const queryTokens = normalizeSearchText(query).split(/\s+/u).filter(Boolean);
   const directSpeechIntentTokens = new Set([
-    "konus", "anlat", "soyle", "cevap", "yanit", "dinle", "acikla",
-    "seslen", "cagir", "hitap",
+    "konus", "anlat", "soyle", "yanit", "dinle", "acikla",
+    "seslen", "cagir", "hitap", "gel",
   ]);
+  const isDirectSpeechAction = (tokens: string[], index: number): boolean => {
+    const token = tokens[index];
+    const next = tokens[index + 1] ?? "";
+    if (token === "yardim") return ["et", "edin", "etsene"].includes(next);
+    if (token === "cevap") return ["ver", "verin", "versene"].includes(next);
+    return directSpeechIntentTokens.has(token);
+  };
   const hasVocativePunctuation = /^\s*(?:hey\s+)?[\p{L}][\p{L}\p{M}'’-]*\s*[,!:]/iu.test(query);
 
   for (const npc of memory.npcs) {
@@ -225,7 +232,7 @@ export function deriveSceneNpcIds(
       .filter((index) => index >= 0);
     if (!nameIndexes.length) continue;
     const actionNearName = queryTokens.some((token, index) =>
-      directSpeechIntentTokens.has(token) && nameIndexes.some((nameIndex) => Math.abs(index - nameIndex) <= 2));
+      isDirectSpeechAction(queryTokens, index) && nameIndexes.some((nameIndex) => Math.abs(index - nameIndex) <= 2));
     const nameAtStart = nameTokens.includes(queryTokens[0]) ||
       (queryTokens[0] === "hey" && nameTokens.includes(queryTokens[1]));
     const explicitCallAtStart = nameAtStart && (
@@ -233,7 +240,7 @@ export function deriveSceneNpcIds(
       queryTokens.length === 1 ||
       (queryTokens[0] === "hey" && queryTokens.length === 2) ||
       queryTokens.slice(queryTokens[0] === "hey" ? 2 : 1, queryTokens[0] === "hey" ? 4 : 3)
-        .some((token) => directSpeechIntentTokens.has(token))
+        .some((_token, offset) => isDirectSpeechAction(queryTokens, (queryTokens[0] === "hey" ? 2 : 1) + offset))
     );
     if (!actionNearName && !explicitCallAtStart) continue;
     ids.push(id);
