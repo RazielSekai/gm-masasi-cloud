@@ -103,8 +103,8 @@ Adaptör bir HTTP endpoint değildir ve tek başına kimlik doğrulamaz. `advent
 
 - Branch'teki PostgreSQL migration'ının Supabase canlı veritabanına uygulanması.
 - İlk paket için GitHub'daki sürümlü JSON katalog dosyası ve bu dosyayı seçip `initialPackageValue` olarak sağlayacak sunucu tarafı kayıt akışı.
-- GM Orchestrator / Edge entegrasyonu ve Gemini Gözcü çağrısı.
-- Gemini / Macera Gözcüsü çağrısı ve tarayıcı/oyuncu arayüzü entegrasyonu.
+- GM Orchestrator / Edge entegrasyonu ve Gemini / Macera Gözcüsü çağrısı.
+- Tarayıcı/oyuncu arayüzü entegrasyonu.
 - Mevcut oyun mekanikleri, hafıza, NPC, görev, envanter, savaş veya sahne motorlarında değişiklik.
 - Deployment, PR açılması veya main'e merge.
 
