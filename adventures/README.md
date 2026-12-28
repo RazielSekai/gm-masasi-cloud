@@ -93,15 +93,21 @@ Resolver hâlâ doğrudan geçiş kabul etmez: şartlar karşılansa bile değer
 
 **TypeScript hazırlama fonksiyonu hâlâ saf koddur; tek başına veritabanına commit etmez.** Buna ek olarak, `supabase/migrations/20261228170100_adventure_transition_commit_v1.sql` dosyasında branch-only PostgreSQL storage adapter'ı vardır: özel cursor ve değiştirilemez makbuz tabloları, servis rolüyle sınırlı cursor/receipt okuma, ilk cursor oluşturma ve atomik geçiş commit RPC'leri. Migration yalnızca disposable PostgreSQL 17 CI veritabanında uygulanıp test edilmiştir; Supabase canlı veritabanına uygulanmamış, Edge Function/Orchestrator üzerinden çağrılmamıştır. Dolayısıyla mevcut oyun odaları bu motora bağlı değildir. Ayrıntılı transaction ve kalan entegrasyon sözleşmesi: `adventures/TRANSITION_COMMIT_V1.md`.
 
+## Sunucu Geçiş Adaptörü
+
+`supabase/functions/_shared/adventure-transition-adapter.v1.ts`, mevcut doğrulayıcıları ve SQL RPC'lerini dependency-injected bir sunucu akışında birleştirir. Oda UUID'sini ve runtime `operation_id` değerini yalnızca GM Orchestrator'ın önceden doğruladığı iç bağlamdan almalıdır. Commit UUID'si bu iki kimlik ve geçiş ID'sinden sunucu tarafında kararlı UUIDv5 olarak türetilir; aynı imzalı işlem tekrarlandığında yeni oda turu veya kanıt snapshot'ı gerekmeden kalıcı makbuzdan replay yapılabilir.
+
+Adaptör bir HTTP endpoint değildir ve tek başına kimlik doğrulamaz. Supabase REST bağımlılıkları, değiştirilemez paket yükleyicisi ve mevcut GM Orchestrator çağrısı henüz bağlanmadı. İlk cursor kurulumu da yalnızca güvenilir sunucu kodunun verdiği başlangıç paketiyle yapılabilir; model paket atayamaz.
+
 ## Bilinçli olarak kapsam dışı
 
 - Branch'teki PostgreSQL migration'ının Supabase canlı veritabanına uygulanması.
-- Trusted Edge Function / sunucu adapter'ı ve GM Orchestrator / GM Context entegrasyonu.
+- Supabase REST bağımlılıkları, değiştirilemez paket yükleyicisi ve GM Orchestrator / Edge entegrasyonu.
 - Gemini / Macera Gözcüsü çağrısı ve tarayıcı/oyuncu arayüzü entegrasyonu.
 - Mevcut oyun mekanikleri, hafıza, NPC, görev, envanter, savaş veya sahne motorlarında değişiklik.
 - Deployment, PR açılması veya main'e merge.
 
-Branch'te bulunan SQL adapter'ı kendi başına güvenilir kanıt üretmez. Ona yalnızca TypeScript hazırlayıcısının doğruladığı planı, doğrulanmış oda kapsamıyla gönderecek trusted sunucu katmanı henüz yoktur. `entry_conditions` ve `completion_conditions` paket sözleşmesinde yalnızca açıklayıcı metin dizileridir; çalıştırılabilir koşul değildir.
+Branch'te hem SQL storage adapter'ı hem dependency-injected sunucu geçiş yardımcısı bulunur; ancak somut Supabase REST bağımlılıkları ve bunu yalnızca oda/runtime yetkilendirmesinden sonra çağıran Orchestrator entegrasyonu henüz yoktur. Bu nedenle hiçbir mevcut oyun odası bu akışı kullanmaz. `entry_conditions` ve `completion_conditions` paket sözleşmesinde yalnızca açıklayıcı metin dizileridir; çalıştırılabilir koşul değildir.
 
 ## Testler
 
@@ -115,4 +121,4 @@ node --experimental-strip-types --test \
   supabase/functions/_shared/adventure-transition-commit.v1.test.mjs
 ```
 
-TypeScript doğrulama ve plan hazırlama modülleri saf kod olarak kalır; SQL adapter'ı PostgreSQL 17 disposable CI fixture'ında ayrıca doğrulanır. Hiçbiri şu anda canlı oyun akışı veya Orchestrator tarafından çağrılmaz.
+TypeScript doğrulama/plan modülleri saf kod olarak kalır; sunucu adaptörü dependency-injected şekilde test edilir; SQL adapter'ı PostgreSQL 17 disposable CI fixture'ında doğrulanır. Hiçbiri şu anda canlı oyun akışı veya Orchestrator tarafından çağrılmaz.
