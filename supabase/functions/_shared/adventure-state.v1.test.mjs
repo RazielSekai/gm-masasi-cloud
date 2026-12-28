@@ -112,3 +112,10 @@ test("geçersiz oda, tur ve revizyon değerleri reddedilir",()=>{
  const c=snapshot();c.memory_revision=1.5;
  assert.equal(validateCanonicalAdventureState(c,ROOM).ok,false);
 });
+
+test("kanonik kimlik seçiminde V4 adapter key önceliği korunur",()=>{
+ const s=snapshot();s.gm_memory.clues[0]={key:"caravan-mark",id:"secondary-alias"};
+ const r=validateCanonicalAdventureState(s,ROOM);
+ assert.equal(r.ok,true);
+ assert.equal(r.state.collections.clues[0].ref,"clue:caravan-mark");
+});
