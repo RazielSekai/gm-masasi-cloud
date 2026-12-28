@@ -14,7 +14,7 @@ type Result =
   | { ok: false; proposal: null; issues: Issue[] };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const SUBJECT_RE = /^(?:npc|clue|quest|decision|thread|node|actor):[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const SUBJECT_RE = /^(?:npc|clue|quest|decision|thread|node):[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const EVENT_TYPES = new Set([
   "action_attempted",
   "roll_resolved",
