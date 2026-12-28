@@ -11326,9 +11326,15 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
           sceneTitle=String(current.context.active_scene.node_title);
         }
       }catch{/* Assignment committed; context refresh can be retried from the campaign panel. */}
-      if(status)status.textContent=(result.status==='already_assigned'?'Bu kampanya zaten atanmış. ':'Kampanya atandı. ')+
+      const assignmentMessage=(result.status==='already_assigned'?'Bu kampanya zaten atanmış. ':'Kampanya atandı. ')+
         'Aktif başlangıç: '+sceneTitle+' · imleç revizyonu '+String(assignment.cursor_revision??0)+'.';
       await loadGMAdventureCampaignDirectory();
+      if(status){
+        const directoryStatus=String(status.textContent||'');
+        status.textContent=directoryStatus.startsWith('Kampanya listesi alınamadı')
+          ? assignmentMessage+' Listeyi yenilemek başarısız oldu: '+directoryStatus
+          : assignmentMessage;
+      }
     }catch(error){
       if(status)status.textContent='Kampanya atanamadı: '+String(error?.message||error||'Bilinmeyen hata');
       button.disabled=false;
