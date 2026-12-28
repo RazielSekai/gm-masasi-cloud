@@ -189,6 +189,44 @@ BEGIN
      OR v_state->>'spellcasting_blocked'<>'true' THEN
     RAISE EXCEPTION 'S02_UNKNOWN_ARMOR_DID_NOT_FAIL_CLOSED: %',v_state;
   END IF;
+
+  -- An explicit light-armor proficiency must not accidentally grant medium armor.
+  UPDATE public.dnd_players
+     SET character = character || jsonb_build_object(
+       'class','Wizard',
+       'armorProficiencies',jsonb_build_array('light armor'),
+       'classArmorProficiencies','[]'::jsonb,
+       'inventoryState',jsonb_build_object(
+         'version',1,
+         'items',jsonb_build_array(jsonb_build_object(
+           'instanceId','armor-rule-test-medium','name','Göğüs Zırhı',
+           'quantity',1,'equippedSlot','armor',
+           'snapshot',jsonb_build_object('category','armor','armorType','Orta')
+         ))
+       )
+     )
+   WHERE id=v_player_two AND room_id=v_room_id;
+  SELECT character INTO v_character
+    FROM public.dnd_players WHERE id=v_player_two AND room_id=v_room_id;
+  v_state := gm_s02.character_armor_rule_state(v_character);
+  IF v_state->>'armor_proficient'<>'false'
+     OR v_state->>'spellcasting_blocked'<>'true' THEN
+    RAISE EXCEPTION 'S02_LIGHT_PROFICIENCY_GRANTED_MEDIUM_ARMOR: %',v_state;
+  END IF;
+
+  -- The same explicit proficiency correctly grants light armor.
+  UPDATE public.dnd_players
+     SET character = jsonb_set(
+       character,'{inventoryState,items,0,snapshot,armorType}','"Hafif"'::jsonb,true
+     )
+   WHERE id=v_player_two AND room_id=v_room_id;
+  SELECT character INTO v_character
+    FROM public.dnd_players WHERE id=v_player_two AND room_id=v_room_id;
+  v_state := gm_s02.character_armor_rule_state(v_character);
+  IF v_state->>'armor_proficient'<>'true'
+     OR v_state->>'spellcasting_blocked'<>'false' THEN
+    RAISE EXCEPTION 'S02_LIGHT_PROFICIENCY_DID_NOT_GRANT_LIGHT_ARMOR: %',v_state;
+  END IF;
 END;
 $armor_rolls$;
 
