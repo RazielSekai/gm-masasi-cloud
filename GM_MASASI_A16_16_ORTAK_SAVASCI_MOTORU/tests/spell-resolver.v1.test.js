@@ -190,6 +190,123 @@ test('attack-only hit resolves independently and emits no damage event or damage
   assert.deepEqual(result.mechanical_result.roll_receipt_ids, [attack.receipt_id]);
 });
 
+test('attack-resolved damage child is matched after hit but not rolled or applied during cast resolution', () => {
+  const attackEffect = {
+    effect_id: 'guiding_bolt_attack',
+    kind: 'attack',
+    trigger: { event_type: 'spell_cast' },
+    target: { entity_type: 'creature', role: 'selected_target',
+      count: { minimum: 1, maximum: 1, unit: 'creatures' }, area: null },
+    attack: { type: 'ranged_spell_attack', attacks_per_cast: 1 },
+  };
+  const followupDamage = {
+    effect_id: 'guiding_bolt_damage',
+    kind: 'damage',
+    trigger: { event_type: 'attack_resolved', actor_role: 'attacker', activation: 'automatic',
+      conditions: { attack_outcome: 'hit', saving_throw_outcome: null, movement: null, area: null,
+        resource: null, check_kind: null, use_count: null },
+      armed_by_effect_id: 'guiding_bolt_attack', expires_on: null, consume_on_trigger: true },
+    target: { entity_type: 'creature', role: 'original_target', count: null, range: null, area: null },
+    damage: { dice: '4d6', type: 'radiant', per_slot_level: null, per_character_level: [], on_hit: null },
+  };
+  const initial = base(attackEffect);
+  const spell = { ...initial.spell, effects: [attackEffect, followupDamage] };
+  const plan = { ...initial.plan, effects: spell.effects.map((effect) => ({ effect_id: effect.effect_id, kind: effect.kind,
+    trigger: effect.trigger, target: effect.target })) };
+  const attack = receipt('guiding_bolt_attack', 'npc-1', 'attack', {
+    scope: 'attack_instance', attack_instance_id: 'guiding_bolt_attack:attack:1',
+    total: 23, natural: 17,
+  });
+  const result = Resolver.resolve(base(attackEffect, {
+    spell,
+    plan,
+    target_validation_receipt: { ...binding(), target_ids: plan.target_ids, attack_instances: plan.attack_instances },
+    roll_receipts: [attack],
+  }));
+  assert.equal(result.status, 'resolved');
+  assert.deepEqual(result.event_drafts, []);
+  assert.deepEqual(result.mechanical_result.matched_triggers.map((item) => ({
+    effect_id: item.effect_id,
+    effect_kind: item.effect_kind,
+    attack_outcome: item.attack_outcome,
+    source_attack_instance_id: item.source_attack_instance_id,
+    source_target_id: item.source_target_id,
+    execution_status: item.execution_status,
+  })), [{
+    effect_id: 'guiding_bolt_damage',
+    effect_kind: 'damage',
+    attack_outcome: 'hit',
+    source_attack_instance_id: 'guiding_bolt_attack:attack:1',
+    source_target_id: 'npc-1',
+    execution_status: 'matched_pending_handler',
+  }]);
+  assert.equal(result.mechanical_result.targets[0].damage_applied, false);
+  assert.deepEqual(result.mechanical_result.roll_receipt_ids, [attack.receipt_id]);
+
+  const prematureDamage = receipt('guiding_bolt_damage', 'npc-1', 'damage', {
+    dice_expression: '4d6', total: 15, critical: false,
+  });
+  const rejected = Resolver.resolve(base(attackEffect, {
+    spell,
+    plan,
+    target_validation_receipt: { ...binding(), target_ids: plan.target_ids, attack_instances: plan.attack_instances },
+    roll_receipts: [attack, prematureDamage],
+  }));
+  assert.equal(rejected.code, 'ROLL_RECEIPT_UNEXPECTED');
+});
+
+test('attack-resolved child triggers match each attack instance outcome independently', () => {
+  const attackEffect = {
+    effect_id: 'beam_attack',
+    kind: 'attack',
+    trigger: { event_type: 'spell_cast' },
+    target: { entity_type: 'creature', role: 'selected_target',
+      count: { minimum: 1, maximum: 1, unit: 'creatures' }, area: null },
+    attack: { type: 'ranged_spell_attack', attacks_per_cast: 2 },
+  };
+  function child(effectId, outcome) {
+    return {
+      effect_id: effectId,
+      kind: 'special',
+      trigger: { event_type: 'attack_resolved', actor_role: 'attacker', activation: 'automatic',
+        conditions: { attack_outcome: outcome, saving_throw_outcome: null, movement: null, area: null,
+          resource: null, check_kind: null, use_count: null },
+        armed_by_effect_id: 'beam_attack', expires_on: null, consume_on_trigger: false },
+      target: { entity_type: 'creature', role: 'original_target', count: null, range: null, area: null },
+      details: { marker: effectId },
+    };
+  }
+  const hitChild = child('on_hit_followup', 'hit');
+  const missChild = child('on_miss_followup', 'miss');
+  const initial = base(attackEffect);
+  const spell = { ...initial.spell, effects: [attackEffect, hitChild, missChild] };
+  const plan = { ...initial.plan, effects: spell.effects.map((effect) => ({ effect_id: effect.effect_id, kind: effect.kind,
+    trigger: effect.trigger, target: effect.target })), attack_instances: [
+      { attack_instance_id: 'beam_attack:attack:1', effect_id: 'beam_attack', attack_instance_index: 1, target_id: 'npc-1' },
+      { attack_instance_id: 'beam_attack:attack:2', effect_id: 'beam_attack', attack_instance_index: 2, target_id: 'npc-1' },
+    ] };
+  const attacks = [
+    receipt('beam_attack', 'npc-1', 'attack', { scope: 'attack_instance',
+      attack_instance_id: 'beam_attack:attack:1', total: 19, natural: 12 }),
+    receipt('beam_attack', 'npc-1', 'attack', { scope: 'attack_instance',
+      attack_instance_id: 'beam_attack:attack:2', total: 1, natural: 1 }),
+  ];
+  const result = Resolver.resolve(base(attackEffect, {
+    spell,
+    plan,
+    target_validation_receipt: { ...binding(), target_ids: plan.target_ids, attack_instances: plan.attack_instances },
+    roll_receipts: attacks,
+  }));
+  assert.equal(result.status, 'resolved');
+  assert.deepEqual(result.mechanical_result.matched_triggers.map((item) => [
+    item.effect_id, item.attack_outcome, item.source_attack_instance_id,
+  ]), [
+    ['on_hit_followup', 'hit', 'beam_attack:attack:1'],
+    ['on_miss_followup', 'miss', 'beam_attack:attack:2'],
+  ]);
+  assert.deepEqual(result.event_drafts, []);
+});
+
 test('attack instance receipt cannot be reassigned to another beam or target', () => {
   const effect = { effect_id: 'beam', kind: 'attack', attack: { attacks_per_cast: 2 },
     damage: { dice: '1d10', type: 'force' } };
