@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHandler, validateDndActionResolutionContract, canonicalizeActionResolutionMarkers, normalizeNullableNoRollFields, buildSceneFailureProgressionDirective, isMetaClarificationQuestion, validateSuccessfulDiscoveryOutcome, buildQuestionLoopDirective, validateNarrativeQuestionLoop, validateNarrativePlayerFacingContract, narrativeMaxOutputCharacters, narrativeNeedsCompaction, resolveDirectAddressedSceneNpcCandidates, buildActiveSceneNpcIds, isNpcConfirmedInScene, mergeCurrentTurnNpcSceneUpserts, buildNarrativeContinuityContext } from "./handler.ts";
+import { createHandler, validateDndActionResolutionContract, canonicalizeActionResolutionMarkers, normalizeNullableNoRollFields, buildSceneFailureProgressionDirective, isMetaClarificationQuestion, validateSuccessfulDiscoveryOutcome, buildQuestionLoopDirective, validateNarrativeQuestionLoop, validateNarrativePlayerFacingContract, narrativeMaxOutputCharacters, narrativeNeedsCompaction, resolveDirectAddressedSceneNpcCandidates, buildActiveSceneNpcIds, isNpcConfirmedInScene, mergeCurrentTurnNpcSceneUpserts, reconcileActiveSceneNpcIdSet, buildNarrativeContinuityContext } from "./handler.ts";
 import { normalizePendingRollSubmission, normalizeJournalUpdates, normalizeMemoryPatch, V4_SUBMIT_TOOL } from "./v4-adapter.mjs";
 import { signRuntimeAttestation } from "../_shared/gm-v5-attestation.ts";
 import {
@@ -85,6 +85,36 @@ test("explicitly narrated NPC departures leave the server-owned scene roster", (
     },
   );
   assert.deepEqual(ids, ["npc:arven", "npc:unmentioned-ally", "npc:new-watch"]);
+});
+
+test("accepted NPC departures replace the live scene roster Set instead of only appending", () => {
+  const activeSceneNpcIds = new Set([
+    "npc:arven",
+    "npc:leaving-guard",
+    "npc:unmentioned-ally",
+    "npc:removed-npc",
+  ]);
+  reconcileActiveSceneNpcIdSet(activeSceneNpcIds, {
+    narrative: "Giden Muhafız avludan ayrılırken Yeni Nöbetçi kapının yanında yerini aldı.",
+    scene_bridge: { resolved_beat: "Giden Muhafız artık sahnede değil." },
+    memory_patch: {
+      set: {},
+      upsert: {
+        npcs: [
+          { id: "npc:leaving-guard", name: "Giden Muhafız", in_scene: false },
+          { id: "npc:new-watch", name: "Yeni Nöbetçi", in_scene: true },
+          { id: "npc:unmentioned-ally", name: "Gizli Müttefik", in_scene: false },
+        ],
+      },
+      remove: { npcs: ["npc:removed-npc"] },
+    },
+  });
+  assert.deepEqual(
+    [...activeSceneNpcIds],
+    ["npc:arven", "npc:unmentioned-ally", "npc:new-watch"],
+  );
+  assert.equal(activeSceneNpcIds.has("npc:leaving-guard"), false);
+  assert.equal(activeSceneNpcIds.has("npc:removed-npc"), false);
 });
 
 test("narrative continuity uses bounded recent resolutions, not the cumulative resolved-hook archive", () => {
