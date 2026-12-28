@@ -97,14 +97,14 @@ async function fetchJson(
 }
 
 function validateRequest(value: unknown): {
-  action: "assign_campaign" | "get_context";
+  action: "assign_campaign" | "get_context" | "list_campaigns";
   roomCode: string;
   gmKey: string;
   campaignId?: string;
   campaignVersion?: string;
 } {
   if (!isRecord(value) || value.protocol !== "GM_ADVENTURE_ADMIN_V1" ||
-      (value.action !== "assign_campaign" && value.action !== "get_context")) {
+      (value.action !== "assign_campaign" && value.action !== "get_context" && value.action !== "list_campaigns")) {
     throw new Error("request_invalid");
   }
   const roomCode = typeof value.room_code === "string" ? value.room_code.trim().toUpperCase() : "";
@@ -112,7 +112,9 @@ function validateRequest(value: unknown): {
   if (!ROOM_CODE_RE.test(roomCode) || gmKey.length < 16 || gmKey.length > 512) {
     throw new Error("room_credentials_invalid");
   }
-  if (value.action === "get_context") return { action: value.action, roomCode, gmKey };
+  if (value.action === "get_context" || value.action === "list_campaigns") {
+    return { action: value.action, roomCode, gmKey };
+  }
 
   const campaignId = typeof value.campaign_id === "string" ? value.campaign_id.trim() : "";
   const campaignVersion = typeof value.campaign_version === "string" ? value.campaign_version.trim() : "";
@@ -221,6 +223,16 @@ export function createHandler(deps: Dependencies) {
         fetchImpl: deps.fetch,
         timeoutMs,
       });
+
+      if (command.action === "list_campaigns") {
+        const campaigns = await importService.listCampaignManifests();
+        return reply(200, {
+          protocol: "GM_ADVENTURE_ADMIN_V1",
+          ok: true,
+          status: "campaigns_ready",
+          campaigns,
+        });
+      }
 
       if (command.action === "assign_campaign") {
         const manifest = await importService.getCampaignManifest(command.campaignId!, command.campaignVersion!);
