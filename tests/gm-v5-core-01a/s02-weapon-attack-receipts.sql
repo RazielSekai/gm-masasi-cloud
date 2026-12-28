@@ -38,6 +38,47 @@ BEGIN
   SELECT * INTO v_encounter FROM gm_combat.encounters WHERE room_id=v_room AND status='active';
   IF NOT FOUND THEN RAISE EXCEPTION 'S02_WEAPON_ATTACK_ACTIVE_ENCOUNTER_FIXTURE_MISSING'; END IF;
 
+  -- Synthetic exception test: a Wizard with a valid explicit longsword grant
+  -- wears padded armor without proficiency. A GM attack marker grants advantage;
+  -- the armor rule must cancel it to a single normal d20 roll.
+  UPDATE gm_s02.bindings
+     SET approved_sheet =
+       jsonb_set(
+         jsonb_set(
+           jsonb_set(
+             jsonb_set(
+               jsonb_set(
+                 coalesce(approved_sheet,'{}'::jsonb),
+                 '{class}',to_jsonb('Wizard'::text),true
+               ),
+               '{weaponProficiencies}',
+               '["Uzun Kılıç","Longsword"]'::jsonb,true
+             ),
+             '{armorProficiencies}','[]'::jsonb,true
+           ),
+           '{classArmorProficiencies}','[]'::jsonb,true
+         ),
+         '{inventoryState}',
+         coalesce(approved_sheet->'inventoryState','{}'::jsonb)
+           || jsonb_build_object(
+             'items',
+             coalesce(approved_sheet #> '{inventoryState,items}','[]'::jsonb)
+               || jsonb_build_array(jsonb_build_object(
+                 'instanceId','weapon-armor-test-padded',
+                 'catalogId','phb:dolgu-zirh',
+                 'name','Dolgu Zırh','quantity',1,'equippedSlot','armor',
+                 'snapshot',jsonb_build_object(
+                   'id','phb:dolgu-zirh','name','Dolgu Zırh','category','armor',
+                   'armorType','Hafif','stealthDisadvantage',true
+                 )
+               ))
+           ),true
+       ),
+       revision=revision+1,
+       approved_revision=revision+1
+   WHERE room_id=v_room AND member_id=v_pc_one;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_WEAPON_ATTACK_ARMOR_BINDING_MISSING'; END IF;
+
   -- Weapon and class data were part of the initial GM-approved sheet before encounter seeding.
 
   -- Make PC 1 the fixture's current actor. The encounter revision is advanced,
@@ -120,6 +161,11 @@ BEGIN
       RETURNING id INTO v_gm_message_id;
     END IF;
     v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
+    IF v_result->'result'->>'armor_rule_disadvantage'<>'true'
+       OR v_result->'result'->>'mode'<>'normal'
+       OR jsonb_array_length(v_result->'result'->'dice')<>1 THEN
+      RAISE EXCEPTION 'S02_NONPROFICIENT_ARMOR_DID_NOT_CANCEL_ATTACK_ADVANTAGE: %',v_result;
+    END IF;
     IF v_result->'result'->>'roll_kind'<>'weapon_attack'
        OR v_result->'result'->>'weapon_instance_id'<>'weapon-long-sword-001'
        OR v_result->'result'->>'target_actor_id'<>v_goblin
