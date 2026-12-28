@@ -101,6 +101,18 @@ BEGIN
   v_resource:=v_player.character->'classResources'->'paladin.lay_on_hands';
   IF v_resource IS NULL THEN
     v_current_points:=v_max_points;
+    UPDATE public.dnd_players
+       SET character=jsonb_set(
+         coalesce(character,'{}'::jsonb),
+         '{classResources}',
+         coalesce(character->'classResources','{}'::jsonb) ||
+           jsonb_build_object(
+             'paladin.lay_on_hands',
+             jsonb_build_object('max',v_max_points,'current',v_max_points,'recharge','long_rest')
+           ),
+         true
+       )
+     WHERE id=v_member AND room_id=v_room.id AND role='player';
   ELSE
     IF coalesce(v_resource->>'max','') !~ '^[0-9]+$'
        OR coalesce(v_resource->>'current','') !~ '^[0-9]+$'
