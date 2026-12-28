@@ -1517,8 +1517,25 @@ function buildPrivateNpcPlannerInput(privateContext: unknown, userMessage: strin
       const name = safeNpcDisplayName(npc.name, npc.npc_id);
       const stableProfile = getNpcPersonalityProfile(npc);
       const plannerProfile = projectNpcPersonalityForPlanner(stableProfile, npc.npc_id);
-      const voiceCue = plannerProfile ? projectNpcVoiceCue(plannerProfile, name) : null;
-      if (voiceCue) voiceCues.push(voiceCue);
+      if (plannerProfile) {
+        const stableCue = [
+          name + ": KALICI NPC KİŞİLİĞİ — bu özellikleri sonraki sahnelerde koru; sebepsiz değiştirme.",
+          "Mizaç: " + plannerProfile.temperament.join(", "),
+          "Ahlaki yaklaşım: " + plannerProfile.moral_style.join(", "),
+          "Sosyal strateji: " + plannerProfile.social_strategy.join(", "),
+          "Çatışma tepkisi: " + plannerProfile.conflict_response.join(", "),
+          "Temel motivasyon: " + plannerProfile.primary_drive,
+          plannerProfile.secondary_drive ? "İkincil motivasyon: " + plannerProfile.secondary_drive : "",
+          "Korkular: " + plannerProfile.fears.join(", "),
+          "Zaaflar: " + plannerProfile.vulnerabilities.join(", "),
+          "Sınırlar: " + plannerProfile.boundaries.join(", "),
+          "Konuşma tarzı: " + plannerProfile.voice.register + "; " + plannerProfile.voice.rhythm,
+          "Bu profil NPC'nin diyalog, karar, jest ve davranışlarını canlandırmak içindir; ana anlatıcı NPC'yi doğal biçimde konuşturup oynatmalıdır.",
+        ].filter(Boolean).join(" ");
+        voiceCues.push(stableCue.slice(0, 1_500));
+        const voiceCue = projectNpcVoiceCue(plannerProfile, name);
+        if (voiceCue) voiceCues.push(voiceCue);
+      }
       return {
         npc_id: npc.npc_id,
         name,
