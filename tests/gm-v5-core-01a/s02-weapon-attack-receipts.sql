@@ -878,6 +878,8 @@ BEGIN
      OR v_result->'result'->>'two_weapon_attack_eligible'<>'true'
      OR coalesce(v_result->'result'->>'hit','') NOT IN ('true','false')
      OR (v_result->'result'->>'natural')::integer NOT BETWEEN 1 AND 20 THEN
+    RAISE EXCEPTION 'S02_TWO_WEAPON_MAIN_HAND_ATTACK_RECEIPT_INVALID: %',v_result;
+  END IF;
 
   SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
   v_marker:=format('[[SALDIRI_ISTEGI:%s:%s:%s:normal]]',
