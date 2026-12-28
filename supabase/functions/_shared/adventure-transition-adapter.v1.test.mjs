@@ -294,10 +294,8 @@ test("aynı imzalı işlem farklı geçiş önerisiyle tekrarlandığında aynı
   deps.getContext = async () => {
     throw new Error("replay must not depend on current context");
   };
-  const changed = proposal();
-  changed.transition_candidates[0].target_node_id = "node:finale";
   const result = await runAdventureTransitionAdapterV1(
-    input({ proposalValue: changed }),
+    input({ transitionId: "transition:another-proposal" }),
     deps,
   );
   assert.equal(result.status, "conflict");
