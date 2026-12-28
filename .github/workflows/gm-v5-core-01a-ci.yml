@@ -237,7 +237,8 @@ jobs:
             20261226200000_v5_authoritative_combat_state_v1.sql \
             20261226210000_s02_gm_weapon_attack_receipts_v1.sql \
             20261226220000_v5_apply_s02_weapon_attack_receipts_v1.sql \
-            20261226230000_v5_turn_economy_and_advance_v1.sql; do
+            20261226230000_v5_turn_economy_and_advance_v1.sql \
+            20261228190000_v5_atomic_spell_cast_owner_v1.sql; do
             echo "Installing $migration into mixed V4 + S-02 fixture"
             PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f "supabase/migrations/$migration"
           done
@@ -276,6 +277,9 @@ jobs:
 
       - name: Prove authoritative PC/NPC state seeding and atomic combat effect commits
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/combat-state-acceptance.sql
+
+      - name: Prove atomic 2014 spell casting, slot/action/concentration state and rollback
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/spell-cast-acceptance.sql
 
       - name: Prove GM-marked S-02 weapon attack and damage receipts
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-weapon-attack-receipts.sql
