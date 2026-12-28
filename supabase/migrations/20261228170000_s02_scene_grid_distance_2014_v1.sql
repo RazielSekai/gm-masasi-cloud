@@ -38,9 +38,6 @@ BEGIN
   );
 
   RETURN CASE v_size
-    WHEN 'tiny' THEN 1
-    WHEN 't' THEN 1
-    WHEN 'minik' THEN 1
     WHEN 'small' THEN 1
     WHEN 's' THEN 1
     WHEN 'kucuk' THEN 1
@@ -55,7 +52,7 @@ BEGIN
     WHEN 'devasa' THEN 3
     WHEN 'gargantuan' THEN 4
     WHEN 'g' THEN 4
-    WHEN 'muazzam' THEN 4
+    WHEN 'kocaman' THEN 4
     ELSE NULL
   END;
 END;
