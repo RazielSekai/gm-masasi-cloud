@@ -492,6 +492,31 @@ test("server-generated NPC profile is included in the same shadow and single V4 
   assert.deepEqual(appliedProfile, generatedArvenProfile);
 });
 
+test("active scene NPC already in GM memory receives its initial personality without a new NPC upsert", async () => {
+  const { fetcher, calls } = makeFetch();
+  let generatedFor = null;
+  const args = {
+    ...baseArgs,
+    memory_patch: { set: { scene: "Kuzey kervan yolu" }, upsert: {}, remove: {} },
+  };
+  const result = await applyGmUpdateV4(args, {
+    ...options(fetcher),
+    createNpcPersonalityProfile: async (npc, context) => {
+      generatedFor = npc;
+      assert.equal(context.turnNo, 12);
+      return generatedArvenProfile;
+    },
+  });
+  assert.equal(result.ok, true);
+  assert.equal(generatedFor.id, "npc:arven");
+  assert.equal(generatedFor.in_scene, true, "active scene roster marks the existing NPC present for first-profile generation");
+  const shadow = calls.find((x) => x.name === "dnd_record_memory_shadow_v1");
+  const apply = calls.find((x) => x.name === "dnd_apply_gm_update_v4");
+  assert.ok(shadow);
+  assert.deepEqual(shadow.body.p_memory_after.npcs.find((npc) => npc.id === "npc:arven").personality_profile_v1, generatedArvenProfile);
+  assert.deepEqual(apply.body.p_update.memory.npcs.find((npc) => npc.id === "npc:arven").personality_profile_v1, generatedArvenProfile);
+});
+
 test("NPC write continues when the optional personality generator fails", async () => {
   const { fetcher, calls } = makeFetch();
 
