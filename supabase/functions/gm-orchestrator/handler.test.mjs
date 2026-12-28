@@ -1487,7 +1487,8 @@ test("Gemini-created consequential NPC receives its private profile in the same 
     "npc:deneme-muhafiz",
   ]);
 
-  assert.doesNotMatch(body.text, /primary_drive|Deneme Muhafızı/);
+  assert.match(body.text, /Deneme Muhafızı/);
+  assert.doesNotMatch(body.text, /primary_drive|Yetkisini ve nüfuzunu korumak/);
 });
 
 const runtimeServiceRoleKey = "sb_secret_test-orchestrator-bridge-key";
