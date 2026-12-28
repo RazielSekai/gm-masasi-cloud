@@ -863,21 +863,138 @@ BEGIN
          state_revision=state_revision+1,updated_at=clock_timestamp()
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_goblin;
 
-  -- The initial main-hand receipt does not unlock the off-hand attack until
-  -- Combat Owner atomically applies it and consumes the Attack action.
-  FOR v_attempt IN 1..8 LOOP
-    SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
-    v_marker:=format('[[SALDIRI_ISTEGI:%s:%s:%s:advantage]]',
-      v_pc_two::text,v_goblin,'weapon-short-sword-pc2');
-    INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
-    VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Ana el kısa kılıç saldırısı. '||v_marker,'party');
-    v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
-    EXIT WHEN v_result->'result'->>'natural'<>'1';
-  END LOOP;
-  IF v_result->'result'->>'bonus_action_attack'<>'false'
+  -- A miss still consumes the Attack action and unlocks the off-hand
+  -- bonus attack under the 2014 rule. Commit this single receipt before
+  -- requesting another attack; do not leave a natural-1 receipt pending.
+  SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
+  v_marker:=format('[[SALDIRI_ISTEGI:%s:%s:%s:advantage]]',
+    v_pc_two::text,v_goblin,'weapon-short-sword-pc2');
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Ana el kısa kılıç saldırısı. '||v_marker,'party');
+  v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
+  IF v_result->'result'->>'roll_kind'<>'weapon_attack'
+     OR v_result->'result'->>'bonus_action_attack'<>'false'
      OR v_result->'result'->>'action_cost'<>'action'
      OR v_result->'result'->>'two_weapon_attack_eligible'<>'true'
-     OR v_result->'result'->>'hit'<>'true' THEN
+     OR coalesce(v_result->'result'->>'hit','') NOT IN ('true','false')
+     OR coalesce(v_result->'result'->>'natural','') !~ '^(?:[1-9]|1[0-9]|20)
+
+  SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
+  v_marker:=format('[[SALDIRI_ISTEGI:%s:%s:%s:normal]]',
+    v_pc_two::text,v_goblin,'weapon-dagger-pc2');
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Ana eylem uygulanmadan ikinci el saldırısı dene. '||v_marker,'party');
+  v_caught:=false;
+  BEGIN
+    PERFORM public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
+  EXCEPTION WHEN OTHERS THEN
+    v_caught:=SQLERRM='S02_ATTACK_BONUS_ACTION_REQUIRES_ATTACK_ACTION';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught THEN RAISE EXCEPTION 'S02_OFFHAND_ATTACK_ACCEPTED_BEFORE_ATTACK_ACTION_COMMIT'; END IF;
+
+  SELECT * INTO v_encounter FROM gm_combat.encounters
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  v_apply_result:=public.gm_v5_apply_s02_weapon_attack_receipt_v1(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter.revision,'71000000-0000-4000-8000-000000000002',v_pc_two,
+    '65000000-0000-4000-8000-000000000003',
+    '66000000-0000-4000-8000-000000000003',
+    '67000000-0000-4000-8000-000000000003',
+    'two-weapon-main:'||(v_result->>'receipt_id'),
+    'sha256:'||repeat('c',64),(v_result->>'receipt_id')::uuid
+  );
+  IF v_apply_result->>'status'<>'committed'
+     OR v_apply_result->'combat_result'->>'status'<>'committed' THEN
+    RAISE EXCEPTION 'V5_TWO_WEAPON_MAIN_HAND_ATTACK_NOT_COMMITTED: %',v_apply_result;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM gm_combat.turn_economy
+     WHERE encounter_id=v_encounter.encounter_id AND room_id=v_room
+       AND actor_id=v_pc_two::text AND action_used=true
+       AND bonus_action_used=false AND two_weapon_attack_eligible=true
+       AND attack_action_weapon_instance_id='weapon-short-sword-pc2'
+  ) THEN RAISE EXCEPTION 'V5_TWO_WEAPON_MAIN_ATTACK_DID_NOT_UNLOCK_BONUS'; END IF;
+
+  -- One different Light melee weapon can now be used as a bonus action.
+  SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
+  v_marker:=format('[[SALDIRI_ISTEGI:%s:%s:%s:advantage]]',
+    v_pc_two::text,v_goblin,'weapon-dagger-pc2');
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','İkinci el hançer bonus saldırısı. '||v_marker,'party');
+  v_duplicate:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
+  IF v_duplicate->'result'->>'bonus_action_attack'<>'true'
+     OR v_duplicate->'result'->>'action_cost'<>'bonus_action'
+     OR v_duplicate->'result'->>'two_weapon_attack_eligible'<>'false'
+     OR v_duplicate->'result'->>'two_weapon_fighting_style'<>'false'
+     OR v_duplicate->'result'->>'damage_flat_bonus'<>'0' THEN
+    RAISE EXCEPTION 'S02_TWO_WEAPON_OFFHAND_ATTACK_RECEIPT_INVALID: %',v_duplicate;
+  END IF;
+
+  SELECT * INTO v_encounter FROM gm_combat.encounters
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  v_apply_duplicate:=public.gm_v5_apply_s02_weapon_attack_receipt_v1(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter.revision,'71000000-0000-4000-8000-000000000002',v_pc_two,
+    '65000000-0000-4000-8000-000000000004',
+    '66000000-0000-4000-8000-000000000004',
+    '67000000-0000-4000-8000-000000000004',
+    'two-weapon-offhand:'||(v_duplicate->>'receipt_id'),
+    'sha256:'||repeat('d',64),(v_duplicate->>'receipt_id')::uuid
+  );
+  IF v_apply_duplicate->>'status'<>'committed' THEN
+    RAISE EXCEPTION 'V5_TWO_WEAPON_OFFHAND_COMMIT_FAILED: %',v_apply_duplicate;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM gm_combat.turn_economy
+     WHERE encounter_id=v_encounter.encounter_id AND room_id=v_room
+       AND actor_id=v_pc_two::text AND action_used=true AND bonus_action_used=true
+  ) THEN RAISE EXCEPTION 'V5_TWO_WEAPON_BONUS_ACTION_NOT_CONSUMED'; END IF;
+
+  -- Replaying the same bonus receipt is a duplicate, never a second damage/action spend.
+  v_apply_result:=public.gm_v5_apply_s02_weapon_attack_receipt_v1(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter.revision,'71000000-0000-4000-8000-000000000002',v_pc_two,
+    '65000000-0000-4000-8000-000000000004',
+    '66000000-0000-4000-8000-000000000004',
+    '67000000-0000-4000-8000-000000000004',
+    'two-weapon-offhand:'||(v_duplicate->>'receipt_id'),
+    'sha256:'||repeat('d',64),(v_duplicate->>'receipt_id')::uuid
+  );
+  IF v_apply_result->>'status'<>'duplicate' THEN
+    RAISE EXCEPTION 'V5_TWO_WEAPON_OFFHAND_REPLAY_NOT_IDEMPOTENT: %',v_apply_result;
+  END IF;
+
+  -- A second off-hand attack in the same turn is denied; the Attack action is spent too.
+  SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Aynı turda ikinci kez hançerle saldır. '||v_marker,'party');
+  v_caught:=false;
+  BEGIN
+    PERFORM public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
+  EXCEPTION WHEN OTHERS THEN
+    v_caught:=SQLERRM='S02_ATTACK_BONUS_ACTION_ALREADY_USED';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught THEN RAISE EXCEPTION 'S02_TWO_WEAPON_SECOND_BONUS_ATTACK_ACCEPTED'; END IF;
+
+  SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
+  v_marker:=format('[[SALDIRI_ISTEGI:%s:%s:%s:normal]]',
+    v_pc_two::text,v_goblin,'weapon-short-sword-pc2');
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Aynı turda ikinci ana saldırı. '||v_marker,'party');
+  v_caught:=false;
+  BEGIN
+    PERFORM public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
+  EXCEPTION WHEN OTHERS THEN
+    v_caught:=SQLERRM='S02_ATTACK_ACTION_ALREADY_USED';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught THEN RAISE EXCEPTION 'S02_TWO_WEAPON_SECOND_ATTACK_ACTION_ACCEPTED'; END IF;
+
+END;
+$weapon_attack$;
+ THEN
     RAISE EXCEPTION 'S02_TWO_WEAPON_MAIN_HAND_ATTACK_RECEIPT_INVALID: %',v_result;
   END IF;
 
