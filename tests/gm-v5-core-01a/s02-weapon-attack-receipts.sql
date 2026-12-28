@@ -863,21 +863,21 @@ BEGIN
          state_revision=state_revision+1,updated_at=clock_timestamp()
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_goblin;
 
-  -- The initial main-hand receipt does not unlock the off-hand attack until
-  -- Combat Owner atomically applies it and consumes the Attack action.
-  FOR v_attempt IN 1..8 LOOP
-    SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
-    v_marker:=format('[[SALDIRI_ISTEGI:%s:%s:%s:advantage]]',
-      v_pc_two::text,v_goblin,'weapon-short-sword-pc2');
-    INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
-    VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Ana el kısa kılıç saldırısı. '||v_marker,'party');
-    v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
-    EXIT WHEN v_result->'result'->>'natural'<>'1';
-  END LOOP;
-  IF v_result->'result'->>'bonus_action_attack'<>'false'
+  -- A miss still consumes the Attack action and unlocks the off-hand
+  -- bonus attack under the 2014 rule. Commit this single receipt before
+  -- requesting another attack; do not leave a natural-1 receipt pending.
+  SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
+  v_marker:=format('[[SALDIRI_ISTEGI:%s:%s:%s:advantage]]',
+    v_pc_two::text,v_goblin,'weapon-short-sword-pc2');
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Ana el kısa kılıç saldırısı. '||v_marker,'party');
+  v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
+  IF v_result->'result'->>'roll_kind'<>'weapon_attack'
+     OR v_result->'result'->>'bonus_action_attack'<>'false'
      OR v_result->'result'->>'action_cost'<>'action'
      OR v_result->'result'->>'two_weapon_attack_eligible'<>'true'
-     OR v_result->'result'->>'hit'<>'true' THEN
+     OR coalesce(v_result->'result'->>'hit','') NOT IN ('true','false')
+     OR (v_result->'result'->>'natural')::integer NOT BETWEEN 1 AND 20 THEN
     RAISE EXCEPTION 'S02_TWO_WEAPON_MAIN_HAND_ATTACK_RECEIPT_INVALID: %',v_result;
   END IF;
 
@@ -890,7 +890,7 @@ BEGIN
   BEGIN
     PERFORM public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
   EXCEPTION WHEN OTHERS THEN
-    v_caught:=SQLERRM='S02_ATTACK_BONUS_ACTION_REQUIRES_ATTACK_ACTION';
+    v_caught:=SQLERRM='S02_ATTACK_RECEIPT_PENDING';
     IF NOT v_caught THEN RAISE; END IF;
   END;
   IF NOT v_caught THEN RAISE EXCEPTION 'S02_OFFHAND_ATTACK_ACCEPTED_BEFORE_ATTACK_ACTION_COMMIT'; END IF;
