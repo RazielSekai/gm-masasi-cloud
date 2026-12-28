@@ -69,6 +69,7 @@ type RuntimeCommand = {
     attack_results?: Array<Record<string, unknown>>;
     s02_receipt_id?: string | null;
     receipt_id?: string;
+    feature_key?: "second_wind" | "lay_on_hands";
   };
   room_auth: { room_code: string; gm_key?: string };
   trace_id?: string;
@@ -364,9 +365,10 @@ function validateCommand(value: unknown): RuntimeCommand {
         !isRecord(value.expected_revisions) || !onlyKeys(value.expected_revisions, ["combat"]) ||
         !Number.isSafeInteger(value.expected_revisions.combat) || Number(value.expected_revisions.combat) < 1 ||
         !isRecord(value.payload) ||
-        !onlyKeys(value.payload, ["encounter_id", "expected_revision", "receipt_id"]) ||
+        !onlyKeys(value.payload, ["encounter_id", "expected_revision", "receipt_id", "feature_key"]) ||
         typeof value.payload.encounter_id !== "string" || !UUID_RE.test(value.payload.encounter_id) ||
         typeof value.payload.receipt_id !== "string" || !UUID_RE.test(value.payload.receipt_id) ||
+        (value.payload.feature_key !== undefined && !["second_wind", "lay_on_hands"].includes(String(value.payload.feature_key))) ||
         !Number.isSafeInteger(value.payload.expected_revision) ||
         Number(value.payload.expected_revision) !== Number(value.expected_revisions.combat)) {
       throw new Error("COMBAT_CLASS_FEATURE_RECEIPT_COMMAND_INVALID");
@@ -890,6 +892,7 @@ async function buildClassFeatureReceiptOwnerRequest(
       encounter_id: payload.encounter_id!,
       expected_revision: payload.expected_revision!,
       receipt_id: payload.receipt_id!,
+      ...(payload.feature_key ? { feature_key: payload.feature_key } : {}),
     },
     authorization_context: {
       issuer: ISSUER,
@@ -1357,9 +1360,13 @@ export function createHandler(deps: Dependencies = {}) {
         return result(String(ownerResult.status??"failure"),command.operation_id,{
           request_id:command.request_id,member_id:membership.member_id,
           owner_result:ownerResult,receipt_id:ownerResult.receipt_id??command.payload?.receipt_id,
+          feature_key:ownerResult.feature_key??command.payload?.feature_key??"second_wind",
           feature_outcome:ownerResult.feature_outcome??null,
           healing_amount:ownerResult.healing_amount??null,
           healed_amount:ownerResult.healed_amount??null,
+          points_spent:ownerResult.points_spent??null,
+          points_remaining:ownerResult.points_remaining??null,
+          target_actor_id:ownerResult.target_actor_id??null,
           resulting_revision:ownerResult.resulting_revision??null,
           combat_result:ownerResult.combat_result??null,
           scope:{room_id:scope.roomId,world_id:scope.worldId,campaign_id:scope.campaignId},
