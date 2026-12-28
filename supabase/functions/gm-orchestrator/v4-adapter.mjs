@@ -426,7 +426,7 @@ function claimFor(record, fallback) {
 function claimForOperation(operation) {
   const record = operation.after ?? operation.before;
   if (typeof record === "string" || !isObject(record)) {
-    return claimFor(record, \`\${operation.collection} kaydı \${operation.change}.\`);
+    return claimFor(record, \`${operation.collection} kaydı ${operation.change}.\`);
   }
   const previous = isObject(operation.before) ? operation.before : null;
   const fields = ["summary", "description", "details", "info", "fact", "text", "facts", "status", "location",
@@ -438,9 +438,9 @@ function claimForOperation(operation) {
     if (operation.change === "updated" && previous &&
         JSON.stringify(previous[key] ?? null) === JSON.stringify(value)) continue;
     const text = Array.isArray(value) ? value.filter((x) => typeof x === "string").join("; ") : String(value);
-    if (text.trim()) parts.push(\`\${key}: \${text.trim()}\`);
+    if (text.trim()) parts.push(\`${key}: ${text.trim()}\`);
   }
-  return (parts.join(" — ") || claimFor(record, \`\${operation.collection} kaydı \${operation.change}.\`)).slice(0, 360);
+  return (parts.join(" — ") || claimFor(record, \`${operation.collection} kaydı ${operation.change}.\`)).slice(0, 360);
 }
 
 const EVIDENCE_STOP_WORDS = new Set([
