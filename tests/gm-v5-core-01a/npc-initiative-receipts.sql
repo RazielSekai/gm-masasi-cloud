@@ -173,7 +173,7 @@ BEGIN
        'spellcasting',jsonb_build_object(
          'version',3,'castingAbility','int',
          'cantrips',jsonb_build_array('test_bonus_cantrip','test_concentration_cantrip','test_concentration_cantrip_2'),
-         'known','[]'::jsonb,'prepared',jsonb_build_array('inflict_wounds'),
+         'known','[]'::jsonb,'prepared',jsonb_build_array('inflict_wounds','test_rollback_spell'),
          'bonusPrepared','[]'::jsonb,'usedSlots','{}'::jsonb,'createdSlots','{}'::jsonb,
          'concentration','','concentrationStartedAt','',
          'concentrationDurationMultiplier',1
