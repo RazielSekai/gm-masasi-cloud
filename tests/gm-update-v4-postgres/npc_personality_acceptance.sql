@@ -312,6 +312,34 @@ BEGIN
     RAISE EXCEPTION 'NE_V2_NPC_KNOWLEDGE_NOT_PERSISTED: %',v_knowledge;
   END IF;
 
+  -- The public SECURITY DEFINER wrapper must not bypass the canonical GM-key gate.
+  v_wrong_key_rejected := false;
+  BEGIN
+    PERFORM public.dnd_apply_gm_update_v4_with_npc_agendas(
+      'GME2E01','definitely-wrong-gm-key',v_reply,v_update,
+      'Synthetic world state after first V4 acceptance.',
+      jsonb_build_array(jsonb_build_object(
+        'npc_id','npc:deneme-tuccari',
+        'private_agenda','Unauthorized caller must never persist this private agenda seed.'
+      ))
+    );
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM LIKE '%NE_AUTH_REQUIRED%' THEN
+      v_wrong_key_rejected := true;
+    ELSE
+      RAISE;
+    END IF;
+  END;
+  IF NOT v_wrong_key_rejected THEN
+    RAISE EXCEPTION 'NPC_PRIVATE_AGENDA_WRAPPER_ACCEPTED_WRONG_GM_KEY';
+  END IF;
+  SELECT private_agenda INTO v_private_agenda
+    FROM public.narrative_npc_memory
+   WHERE room_id=v_room_id AND npc_id='npc:deneme-tuccari';
+  IF coalesce(btrim(v_private_agenda),'')<>'' THEN
+    RAISE EXCEPTION 'NPC_PRIVATE_AGENDA_WRAPPER_WRONG_KEY_WROTE_DATA: %',v_private_agenda;
+  END IF;
+
   -- The agenda wrapper must seed a generated private agenda atomically with
   -- an idempotent V4/NE replay, while preserving later GM-authored overrides.
   v_update := v_update || jsonb_build_object('ne',v_ne_valid);
