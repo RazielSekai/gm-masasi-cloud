@@ -23,7 +23,7 @@
    - Kural sonucu sunucuda hesaplanır; istemciden gelen avantaj/dezavantaj talebine güvenilmez.
 6. S-02 silah saldırısı makbuzu için ayrı migration eklendi. Bu migration V5 S-02 weapon-attack RPC kurulduktan sonra çalıştırılır. Zırh yeterliliği kaynaklı dezavantaj, saldırı için önceden verilmiş avantajı normal zar durumuna indirir; aksi durumda dezavantaj uygular.
 7. S-02 inisiyatif makbuzu okuyucusu için ek migration eklendi. `normal`, `advantage` ve `disadvantage` kipleri yalnızca D20 sayısı ve seçilmiş doğal değer matematiksel olarak doğrulanırsa kabul edilir. Dezavantajda en düşük, avantajda en yüksek doğal zarın seçildiği doğrulanır; böylece zırh kaynaklı dezavantajlı inisiyatif V5 karışık PC/NPC savaş başlatma zincirine girebilir.
-7. Standalone büyü seçimi ve hamle gönderimi, zırh/kalkan yeterliliği yoksa büyü taslağını reddeder ve gönderimde tekrar kontrol eder.
+8. Standalone büyü seçimi ve hamle gönderimi, zırh/kalkan yeterliliği yoksa büyü taslağını reddeder ve gönderimde tekrar kontrol eder.
 
 ## Test ve kabul kanıtları
 
@@ -39,8 +39,10 @@
 - Yeterliğe sahip Düzenbaz + Dolgu Zırh: zırh yeterlilik cezası yok; Gizlenme dezavantajı var.
 - `noStealthDisadvantage` Mithral etkisi Gizlenme dezavantajını kaldırır.
 - Yalnızca yeterliliği olmayan kalkan da ceza ve büyü engeli üretir.
+- `tüm zırhlar` yeterliliği tek başına kalkan yeterliliği vermez; açık `kalkan` yeterliliği ayrı tanınır.
 - Sınıflandırması bilinmeyen zırh fail-closed davranır.
 - D20 makbuz doğrulayıcısı normal/avantaj/dezavantaj kiplerinde zar sayısını ve seçilen doğal sonucu doğrular; yanlış seçilmiş doğal zar veya eksik zar dizisini reddeder.
+- İnisiyatif okuyucusu, izin anındaki revision'ı korurken güncel karakterin GM-onaylı seviye/yetenek imzasını karşılaştırır; envanter değişikliği tek başına zar makbuzunu kilitlemez.
 - Zırh yeterliliği olmayan Sihirbazın DEX inisiyatif zarında iki D20 atılır ve en düşük sonuç seçilir; V5 inisiyatif makbuzu okuyucusu bu sunucu makbuzunu `ready` olarak kabul eder.
 - Test kendi transaction'ını `ROLLBACK` ile kapatır; daha sonraki makbuz testlerine yapay zar veya karakter değişikliği bırakmaz.
 
