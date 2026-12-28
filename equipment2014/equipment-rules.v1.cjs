@@ -139,6 +139,17 @@
       .reduce((sum, value) => sum + Math.max(0, finiteNumber(value, 0)), 0);
     return totalCoins / 50;
   }
+  /** Sum personal carried equipment and coins; exclude whole mounts, vehicles and mount-armor multipliers. */
+  function equipmentCarryWeight(items = [], currency = {}) {
+    const nonPersonalModes = new Set(['mount', 'vehicle', 'mount_armor_multiplier']);
+    const itemWeight = (Array.isArray(items) ? items : []).reduce((sum, item) => {
+      if (nonPersonalModes.has(String(item?.carryWeightMode || ''))) return sum;
+      const weight = item?.weightKnown === false ? 0 : Math.max(0, finiteNumber(item?.weight, 0));
+      const quantity = Math.max(0, finiteNumber(item?.quantity, 1));
+      return sum + weight * quantity;
+    }, 0);
+    return itemWeight + currencyWeightLb(currency);
+  }
   /**
    * D&D 5e (2014) standard carrying limits.
    * Optional variant encumbrance is reported separately and never enabled implicitly.
@@ -205,6 +216,7 @@
     normalizeSizeCategory,
     sizeCarryMultiplier,
     calculateCarryCapacity,
-    currencyWeightLb
+    currencyWeightLb,
+    equipmentCarryWeight
   });
 });
