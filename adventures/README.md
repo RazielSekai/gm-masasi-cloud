@@ -86,6 +86,7 @@ Politika değerlendirmesi yalnızca kanıtların tanımlı koşullarla eşleşip
 ```sh
 node --experimental-strip-types --test \
   supabase/functions/_shared/adventure-package.v1.test.mjs \
+  supabase/functions/_shared/adventure-completion-policy.v1.test.mjs \
   supabase/functions/_shared/adventure-evidence.v1.test.mjs \
   supabase/functions/_shared/adventure-evidence-resolver.v1.test.mjs
 ```
