@@ -186,3 +186,5 @@ Paket yayınlama tarafında `createAdventurePackagePublisherV1`, world/adventure
 ## Paket ve kampanya kayıt RPC adapter'ı V1
 
 `createAdventurePackageRegistrySupabaseV1`, publisher'ın döndürdüğü metadata'yı sabit service-role RPC'siyle kayıt eder; paket metadata'sını okur; kampanya manifestosunu kayıt öncesi ve okuma sonrasında strict doğrular. Doğrudan tablo erişimi yapmaz ve yalnızca sabit RPC adlarını çağırır. Araştırma dalındaki `20261228170200_adventure_package_registry_v1.sql` migration'ının disposable PostgreSQL 17 testi başarılıdır; migration canlı projeye uygulanmamıştır.
+
+`createAdventurePackageImportServiceV1`, paket yayınlama ve metadata kaydını sıralı bir akışta birleştirir. Kampanya manifestosu kayıt edilmeden önce özel Storage'daki gerçek ham paket baytlarını yeniden okur; SHA-256, her paket şeması ve tüm çapraz referanslar doğrulanmadan registry'ye yazmaz. Registry adımı başarısız olursa yüklenmiş fakat indekse kaydedilmemiş immutable nesneyi açıkça rapor eder; otomatik silme veya üzerine yazma yapmaz.
