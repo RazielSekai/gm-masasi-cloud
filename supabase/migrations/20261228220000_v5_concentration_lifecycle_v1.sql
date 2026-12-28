@@ -202,8 +202,7 @@ BEGIN
   IF NEW.event_type='combat.spell.cast' THEN
     v_caster:=nullif(NEW.payload->>'caster_member_id','')::uuid;
     v_spell_id:=NEW.payload->>'spell_id';
-    IF v_caster IS NULL OR coalesce((NEW.payload->>'concentration')::boolean,false) IS DISTINCT FROM true
-       OR v_spell_id IS NULL THEN
+    IF v_caster IS NULL OR v_spell_id IS NULL THEN
       RETURN NEW;
     END IF;
     SELECT * INTO v_spell FROM gm_combat.spell_catalog_v1
@@ -242,7 +241,7 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  IF NEW.event_type NOT IN ('combat.damage.applied','combat.condition_add.applied') THEN
+  IF NEW.event_type NOT IN ('combat.damage.applied','combat.condition_add.applied','combat.condition_added') THEN
     RETURN NEW;
   END IF;
   IF coalesce(NEW.payload->'effect'->>'target_actor_id','') !~
@@ -275,7 +274,7 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  IF NEW.event_type<>'combat.damage.applied' THEN RETURN NEW; END IF;
+  IF NEW.event_type NOT IN ('combat.damage.applied') THEN RETURN NEW; END IF;
   IF coalesce(NEW.payload->'effect'->>'final_damage','') !~ '^[1-9][0-9]{0,8}$' THEN
     RETURN NEW;
   END IF;
