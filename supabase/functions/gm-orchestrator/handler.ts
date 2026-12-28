@@ -897,8 +897,7 @@ function stripQuotedDialogue(value: string): string {
     .replace(/“[^”]*”/gu, " ")
     .replace(/„[^“]*“/gu, " ")
     .replace(/"[^"]*"/gu, " ")
-    .replace(/‘[^’]*’/gu, " ")
-    .replace(/'[^']*'/gu, " ");
+    .replace(/‘[^’]*’/gu, " ");
 }
 
 function narrativeBodyWithoutHook(narrative: string, hook: string): string {
