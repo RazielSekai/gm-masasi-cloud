@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gm-masasi.invalid/schemas/evidence-capability-matrix.v1.schema.json",
+  "title": "GM Masası Adventure Evidence Capability Matrix V1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "policy_engine", "capabilities"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "ruleset": { "type": "string" },
+    "package_id": { "type": "string" },
+    "package_version": { "type": "string" },
+    "notes": { "type": "array", "items": { "type": "string" } },
+    "policy_engine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": {
+        "status": { "enum": ["not_implemented", "implemented"] },
+        "reason": { "type": "string" }
+      }
+    },
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "evidence_type",
+          "source_state",
+          "source_objects",
+          "writer",
+          "read_projection",
+          "transition_evaluator",
+          "limitation_tr"
+        ],
+        "properties": {
+          "evidence_type": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,79}$" },
+          "label_tr": { "type": "string" },
+          "source_state": { "enum": ["stored", "partial", "missing"] },
+          "source_objects": { "type": "array", "items": { "type": "string" } },
+          "writer": { "type": "string" },
+          "read_projection": { "type": "string" },
+          "transition_evaluator": { "enum": ["missing", "implemented"] },
+          "limitation_tr": { "type": "string" }
+        }
+      }
+    }
+  }
+}
