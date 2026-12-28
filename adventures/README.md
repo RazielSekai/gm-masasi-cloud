@@ -190,3 +190,12 @@ Paket yayınlama tarafında `createAdventurePackagePublisherV1`, world/adventure
 `createAdventurePackageImportServiceV1`, paket yayınlama ve metadata kaydını sıralı bir akışta birleştirir. Kampanya manifestosu kayıt edilmeden önce özel Storage'daki gerçek ham paket baytlarını yeniden okur; SHA-256, her paket şeması ve tüm çapraz referanslar doğrulanmadan registry'ye yazmaz. Registry adımı başarısız olursa yüklenmiş fakat indekse kaydedilmemiş immutable nesneyi açıkça rapor eder; otomatik silme veya üzerine yazma yapmaz.
 
 Kampanya kaydı öncesinde import servisi ayrıca dünya paketinin içinden gelenler dahil bütün transitif paketlerin metadata registry'de tam sürüm ve aynı SHA-256 ile kayıtlı olduğunu kontrol eder. Herhangi biri eksik veya digest'i farklıysa manifestonun registry kaydı yapılmaz.
+
+
+## Oda-kampanya ataması V1
+
+`gm-adventure-admin` Edge Function, mevcut GM yetkisini koruyarak (kalıcı Supabase kullanıcı JWT'si + `room_code` + `gm_key`) bir kampanyayı mevcut odaya atar. Önce manifestoyu ve private Storage'daki bütün transitif paketleri gerçek ham bayt SHA-256, strict şema, metadata ve çapraz referans kontrollerinden geçirir. Ardından `gm_adventure_assign_campaign_v1` aynı veritabanı transaction'ında değiştirilemez oda-kampanya bağını ve ilk macera cursor'ını oluşturur. Aynı atama tekrarlandığında `already_assigned`, başka kampanya/başlangıç ile tekrarlandığında conflict döner. Ayrıntılar için [ROOM_CAMPAIGN_ASSIGNMENT_V1.md](./ROOM_CAMPAIGN_ASSIGNMENT_V1.md) belgesine bakın.
+
+## GM Orchestrator aktif macera bağlamı
+
+Orchestrator, `GM_ADVENTURE_CONTEXT_ENABLED=true` olduğunda admin endpoint'inden doğrulanmış aktif sahneyi alır ve yalnızca GM'nin model prompt'una ekler. Varsayılan kapalıdır. Oyuncu cevabına veya oyuncu tarafındaki context gateway'e eklenmez. Admin function, üç migration ve Private Storage bucket canlıya alınmadan bu değişken açılmamalıdır. Bu entegrasyon yalnızca aktif sahne bağlamını getirir; macera geçişlerini otomatik commit etmez. Mevcut 30 geçişin typed completion policy eksikliği devam ediyor.
