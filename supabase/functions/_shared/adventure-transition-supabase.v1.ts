@@ -6,11 +6,12 @@
  * browser, model tool or player request.
  */
 import type { AdventureTransitionAdapterDependencies } from "./adventure-transition-adapter.v1.ts";
+import { validateAdventurePackage } from "./adventure-package.v1.ts";
 
 export type AdventureTransitionSupabaseOptionsV1 = {
   supabaseUrl: string;
   serviceRoleKey: string;
-  loadPackage: (packageId: string, packageVersion: string) => Promise<unknown>;
+  loadPackage?: (packageId: string, packageVersion: string) => Promise<unknown>;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
   maxResponseBytes?: number;
@@ -44,7 +45,6 @@ function validateOptions(options: AdventureTransitionSupabaseOptionsV1): {
   if (typeof options.serviceRoleKey !== "string" || options.serviceRoleKey.trim().length < 20) {
     throw new Error("ADVENTURE_SUPABASE_SERVICE_ROLE_KEY_REQUIRED");
   }
-  if (typeof options.loadPackage !== "function") throw new Error("ADVENTURE_TRUSTED_PACKAGE_LOADER_REQUIRED");
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 500 || timeoutMs > 30_000) {
     throw new Error("ADVENTURE_SUPABASE_TIMEOUT_INVALID");
@@ -62,9 +62,13 @@ function validateOptions(options: AdventureTransitionSupabaseOptionsV1): {
   };
 }
 
+export type AdventureTransitionSupabaseDependenciesV1 = AdventureTransitionAdapterDependencies & {
+  registerPackage: (packageValue: unknown) => Promise<unknown>;
+};
+
 export function createAdventureTransitionSupabaseDependenciesV1(
   options: AdventureTransitionSupabaseOptionsV1,
-): AdventureTransitionAdapterDependencies {
+): AdventureTransitionSupabaseDependenciesV1 {
   const config = validateOptions(options);
 
   async function rpc(name: string, args: Record<string, unknown>): Promise<unknown> {
@@ -111,6 +115,27 @@ export function createAdventureTransitionSupabaseDependenciesV1(
     }
   }
 
+  const loadPackage = options.loadPackage ?? (async (packageId: string, packageVersion: string) => {
+    const reply = await rpc("gm_adventure_get_package_v1", {
+      p_package_id: packageId,
+      p_package_version: packageVersion,
+    });
+    if (!reply || typeof reply !== "object" || Array.isArray(reply) ||
+        (reply as Record<string, unknown>).status !== "found" ||
+        !("package" in reply)) {
+      throw new Error("ADVENTURE_PACKAGE_NOT_FOUND");
+    }
+    return (reply as Record<string, unknown>).package;
+  });
+
+  async function registerPackage(packageValue: unknown): Promise<unknown> {
+    const validated = validateAdventurePackage(packageValue);
+    if (!validated.ok) throw new Error("ADVENTURE_PACKAGE_REGISTRATION_VALIDATION_FAILED");
+    return rpc("gm_adventure_register_package_v1", {
+      p_package: validated.package,
+    });
+  }
+
   return {
     getCursor: (roomId) => rpc("gm_adventure_get_cursor_v1", { p_room_id: roomId }),
     initializeCursor: (roomId, packageId, packageVersion, startNodeId) =>
@@ -135,6 +160,7 @@ export function createAdventureTransitionSupabaseDependenciesV1(
         p_expected_room_id: roomId,
         p_plan: plan,
       }),
-    loadPackage: options.loadPackage,
+    loadPackage,
+    registerPackage,
   };
 }
