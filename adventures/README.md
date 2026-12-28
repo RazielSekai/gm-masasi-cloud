@@ -59,6 +59,7 @@ Her olay tabanlı koşul ayrı bir çözülmüş olay kaydı kullanır. Oyuncu m
 Kanonik durum kaynağının kuralları:
 - `expectedRoomId` bağımsız, doğrulanmış sunucu bağlamından verilir; snapshot içindeki `room_id` ile eşleşmelidir.
 - RPC `memory_revision` değeri, `gm_memory.revision` ile aynı olmalıdır.
+- Snapshot `turn_no`, çözümlenen kanıt turunun tam olarak bir sonraki turu olmalıdır. Mevcut V4 kayıt yolu GM turunu aynı işlemde `turn_no + 1` yapar; eski veya daha ileri bir snapshot reddedilir.
 - `quests`, `clues`, `decisions`, `open_threads` koleksiyonları mevcutsa dizi ve kararlı kimlikler içermelidir.
 - Eksik koleksiyon `null/unknown` olarak kalır; boş diziyle karıştırılmaz.
 - Yinelenen veya paket kimliğine dönüştürülemeyen kayıt kimlikleri reddedilir.
@@ -69,7 +70,7 @@ Durum tabanlı politika türleri:
 - `decision_present`: Kararın kanonik `gm_memory.decisions` koleksiyonunda var olması.
 - `open_thread_present`: Açık konunun kanonik `gm_memory.open_threads` koleksiyonunda var olması.
 
-İpucu, karar ve açık konu için bu sürüm yalnızca kayıt varlığını tanır; serbest metin içeriği veya enum olmayan durum alanlarından anlam çıkarmaya çalışmaz. NPC fact tamamlanması da V1'in kanonik durum koşulu değildir; NPC kayıtlarında hangi alanın yetkili olacağı ayrıca tanımlanmalıdır.
+İpucu, karar ve açık konu için bu sürüm yalnızca kayıt varlığını tanır; serbest metin içeriği veya enum olmayan durum alanlarından anlam çıkarmaya çalışmaz. `world_state` de serbest metin olduğu için hiçbir tamamlanma koşulunda değerlendirilmez. NPC fact tamamlanması da V1'in kanonik durum koşulu değildir; NPC kayıtlarında hangi alanın yetkili olacağı ayrıca tanımlanmalıdır.
 
 Kanonik durum, oda hafızasına kaydedilmiş mevcut oyun durumudur; tarihsel olay iddiası veya oyuncu mesajıyla aynı şey değildir. Ancak durum koşullarının eşleşmesi dahi tek başına geçiş işlemini yetkilendirmez.
 
