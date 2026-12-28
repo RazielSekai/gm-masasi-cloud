@@ -254,7 +254,7 @@ BEGIN
   IF NOT FOUND THEN
     RETURN pg_catalog.jsonb_build_object('status','not_found','error_code','ADVENTURE_CONTEXT_ROOM_NOT_FOUND');
   END IF;
-  v_evidence_turn_no := coalesce(v_evidence_turn_no,v_room.turn_no-1);
+  v_evidence_turn_no := coalesce(p_evidence_turn_no,v_room.turn_no-1);
   IF v_evidence_turn_no<0 OR v_evidence_turn_no>=v_room.turn_no THEN
     RETURN pg_catalog.jsonb_build_object('status','rejected','error_code','ADVENTURE_CONTEXT_EVIDENCE_TURN_NOT_COMMITTED');
   END IF;
