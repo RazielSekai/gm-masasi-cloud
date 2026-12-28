@@ -111,7 +111,9 @@ export function validateAdventurePackage(value: unknown): Result {
       if (sourceSha && !/^[a-f0-9]{64}$/i.test(sourceSha)) {
         add(out, "invalid_source_digest", "gm_reference.source_sha256", "Kaynak SHA-256 özeti 64 onaltılık karakter olmalı.");
       }
-      text(value.gm_reference.source_document_markdown, "gm_reference.source_document_markdown", 60_000, out);
+      if (value.gm_reference.source_document_markdown !== undefined) {
+        text(value.gm_reference.source_document_markdown, "gm_reference.source_document_markdown", 60_000, out);
+      }
     }
   }
 
