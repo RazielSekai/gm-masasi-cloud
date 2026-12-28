@@ -97,9 +97,16 @@ BEGIN
        '{conditions}','[]'::jsonb,true
      )
    WHERE id=v_player_two AND room_id=v_room;
-  UPDATE gm_combat.combatant_states
-     SET hit_points=10,maximum_hit_points=20,conditions='[]'::jsonb
-   WHERE room_id=v_room AND encounter_id=v_encounter AND actor_id=v_player_two::text;
+  UPDATE gm_combat.combatant_states AS state
+     SET hit_points=10,maximum_hit_points=20,conditions='[]'::jsonb,
+         source_revision=binding.revision,
+         sheet_snapshot=binding.approved_sheet
+    FROM gm_s02.bindings AS binding
+   WHERE state.room_id=v_room AND state.encounter_id=v_encounter
+     AND state.actor_id=v_player_two::text
+     AND binding.room_id=v_room AND binding.member_id=v_player_two
+     AND binding.approved_sheet IS NOT NULL
+     AND binding.approved_revision=binding.revision;
 
   PERFORM set_config('gm_combat.hp_write_authorized','off',true);
   UPDATE gm_combat.combatant_states
