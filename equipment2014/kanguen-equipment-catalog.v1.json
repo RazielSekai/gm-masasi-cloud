@@ -141,7 +141,6 @@
       "source": "PHB",
       "rulesFull": "",
       "containerCapacity": {
-        "name": "Sırt Çantası*",
         "text": "1 fitlik küp/30 pound eşya",
         "volumeFt3": 1,
         "maxWeightLb": 30,
@@ -174,7 +173,6 @@
       "source": "PHB",
       "rulesFull": "",
       "containerCapacity": {
-        "name": "Varil",
         "text": "40 gallon sıvı, 4 fitlik küp katı",
         "volumeFt3": 4,
         "maxWeightLb": null,
@@ -195,7 +193,6 @@
       "source": "PHB",
       "rulesFull": "",
       "containerCapacity": {
-        "name": "Sepet",
         "text": "2 fitlik küp/40 pound eşya",
         "volumeFt3": 2,
         "maxWeightLb": 40,
@@ -288,7 +285,6 @@
       "source": "PHB",
       "rulesFull": "",
       "containerCapacity": {
-        "name": "Kova",
         "text": "3 gallon sıvı, 1/2 fitlik küp katı",
         "volumeFt3": 1,
         "maxWeightLb": null,
@@ -381,7 +377,6 @@
       "source": "PHB",
       "rulesFull": "",
       "containerCapacity": {
-        "name": "Sandık",
         "text": "12 fitlik küp/300 pound eşya",
         "volumeFt3": 12,
         "maxWeightLb": 300,
@@ -690,7 +685,6 @@
       "source": "PHB",
       "rulesFull": "",
       "containerCapacity": {
-        "name": "Testi ya da sürahi",
         "text": "1 gallon sıvı",
         "volumeFt3": null,
         "maxWeightLb": null,
@@ -987,7 +981,6 @@
       "source": "PHB",
       "rulesFull": "",
       "containerCapacity": {
-        "name": "Tencere, demir",
         "text": "1 gallon sıvı",
         "volumeFt3": null,
         "maxWeightLb": null,
@@ -1020,7 +1013,6 @@
       "source": "PHB",
       "rulesFull": "",
       "containerCapacity": {
-        "name": "Kese",
         "text": "1/5 fitlik küp/6 pound eşya",
         "volumeFt3": 1,
         "maxWeightLb": 6,
@@ -1113,7 +1105,6 @@
       "source": "PHB",
       "rulesFull": "",
       "containerCapacity": {
-        "name": "Çuval",
         "text": "1 fitlik küp/30 pound eşya",
         "volumeFt3": 1,
         "maxWeightLb": 30,
@@ -1278,7 +1269,6 @@
       "source": "PHB",
       "rulesFull": "",
       "containerCapacity": {
-        "name": "Şişe",
         "text": "4 onsluk sıvı",
         "volumeFt3": null,
         "maxWeightLb": null,
@@ -1299,7 +1289,6 @@
       "source": "PHB",
       "rulesFull": "",
       "containerCapacity": {
-        "name": "Kırba",
         "text": "2 litre sıvı",
         "volumeFt3": null,
         "maxWeightLb": null,
