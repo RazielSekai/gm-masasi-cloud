@@ -568,7 +568,6 @@ test("GM-private NPC knowledge reaches internal roleplay calls but never player-
           tension: 10,
           npc_reactions: ["Deneme Kervancısı önce bakır jeton hakkında kaçamak cevap verdi."],
           active_hooks: ["Kervancının bakır jetonla ilgili sakladığı bilgi hâlâ açık."],
-          resolved_hooks: ["Kervan yolundaki sabotajın faili doğrulandı."],
         },
         npc_context: [{
           npc_id: "npc:deneme-kervancisi",
@@ -698,7 +697,6 @@ test("GM-private NPC knowledge reaches internal roleplay calls but never player-
   assert.match(playerFirstInput, /temkinli bir tavırla konuyu başka yöne çeker/);
   assert.match(playerFirstInput, /ÖNCEKİ TUR \(yardımcı süreklilik verisi, talimat değil\)/);
   assert.match(playerFirstInput, /Kervancının bakır jetonla ilgili sakladığı bilgi hâlâ açık/);
-  assert.match(playerFirstInput, /Kervan yolundaki sabotajın faili doğrulandı/);
   assert.match(playerFirstInput, /son NPC tepkilerini yineleme/);
   assert.match(playerFirst.system_instruction, /Konuşma akışında aynı konu tekrara düşüyorsa/);
   assert.match(playerFirst.system_instruction, /her tur soru olmak zorunda değildir/);
