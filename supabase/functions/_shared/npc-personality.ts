@@ -165,9 +165,10 @@ export function shouldCreateNpcPersonalityProfile(npc: unknown) {
   const explicitlyImportant = ["important", "recurring", "major", "critical"].includes(
     String(npc.importance ?? npc.story_role ?? "").toLowerCase(),
   );
-  // A named NPC who is physically present is enough to deserve a provisional playable personality.
-  // Do not require the user/adventure author to pre-fill facts, role, or quotes.
-  return explicitlyImportant || hostile || present;
+  // Do not create persistent profiles for anonymous crowd placeholders, but do create
+  // one for a named present character even when no author supplied personality/facts.
+  const genericCrowdLabel = /^(bir|isimsiz|rastgele)\s+(nöbetçi|muhafız|asker|yolcu|köylü|kişi|adam|kadın|kalabalık)\b/iu.test(name);
+  return explicitlyImportant || hostile || (present && !genericCrowdLabel);
 }
 
 /** Small, evidence-bounded input for a one-time profile draft. */
