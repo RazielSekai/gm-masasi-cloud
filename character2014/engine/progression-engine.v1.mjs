@@ -1,0 +1,908 @@
+/**
+ * D&D 5e 2014 — Character/Class Progression Engine V1
+ *
+ * Pure, deterministic projection and validation. It never writes a database row.
+ * Runtime must commit the returned projection with the character's revision guard.
+ */
+
+export const CLASS_KEYS = Object.freeze([
+  "barbarian", "bard", "cleric", "druid", "fighter", "monk",
+  "paladin", "ranger", "rogue", "sorcerer", "warlock", "wizard"
+]);
+
+const ABILITY_CODES = Object.freeze({
+  kuv: "strength", day: "constitution", çev: "dexterity",
+  zek: "intelligence", akı: "wisdom", kar: "charisma"
+});
+
+const CLASS_NAMES = Object.freeze({
+  barbarian: ["barbarian", "barbar", "barbar"],
+  bard: ["bard", "ozan"],
+  cleric: ["cleric", "rahip"],
+  druid: ["druid"],
+  fighter: ["fighter", "savaşçı", "savasci"],
+  monk: ["monk", "keşiş", "kes iş", "kesş"],
+  paladin: ["paladin"],
+  ranger: ["ranger", "kolcu"],
+  rogue: ["rogue", "düzenbaz", "duzenbaz"],
+  sorcerer: ["sorcerer", "büyücü aslı", "buyucu asli"],
+  warlock: ["warlock", "sehhar"],
+  wizard: ["wizard", "büyücü", "buyucu"]
+});
+
+const SPELLCASTING = Object.freeze({
+  bard: { ability: "charisma", cantrips: [0, 0], known: [0, 1], slots: 1, mode: "known" },
+  cleric: { ability: "wisdom", cantrips: [0, 0], slots: 1, mode: "prepared" },
+  druid: { ability: "wisdom", cantrips: [0, 0], slots: 1, mode: "prepared" },
+  fighter: { ability: "intelligence", cantrips: [0, 0], known: [0, 1], slots: 1, mode: "known", subclass: ["eldritch şövalyesi", "eldritch knight"] },
+  paladin: { ability: "charisma", slots: 0, mode: "prepared" },
+  ranger: { ability: "wisdom", known: [0, 0], slots: 1, mode: "known" },
+  rogue: { ability: "intelligence", cantrips: [1, 0], known: [1, 1], slots: 2, mode: "known", subclass: ["arcane hilekar", "arcane trickster"] },
+  sorcerer: { ability: "charisma", cantrips: [1, 0], known: [1, 1], slots: 2, mode: "known", points: [0, 0] },
+  warlock: { ability: "charisma", cantrips: [0, 0], known: [0, 1], pact: [0, 2, 3], mode: "known" },
+  wizard: { ability: "intelligence", cantrips: [0, 0], slots: 1, mode: "prepared" }
+});
+
+const MULTICLASS_CASTER = Object.freeze({
+  full: new Set(["bard", "cleric", "druid", "sorcerer", "wizard"]),
+  half: new Set(["paladin", "ranger"]),
+  third: new Set(["fighter", "rogue"])
+});
+
+const ASI_LEVELS = Object.freeze({
+  barbarian: [4, 8, 12, 16, 19],
+  bard: [4, 8, 12, 16, 19],
+  cleric: [4, 8, 12, 16, 19],
+  druid: [4, 8, 12, 16, 19],
+  fighter: [4, 6, 8, 12, 14, 16, 19],
+  monk: [4, 8, 12, 16, 19],
+  paladin: [4, 8, 12, 16, 19],
+  ranger: [4, 8, 12, 16, 19],
+  rogue: [4, 8, 10, 12, 16, 19],
+  sorcerer: [4, 8, 12, 16, 19],
+  warlock: [4, 8, 12, 16, 19],
+  wizard: [4, 8, 12, 16, 19]
+});
+
+const SUBCLASS_NAME_ALIASES = Object.freeze({
+  "eldritch şövalyesi": "eldritch knight",
+  "arcane hilekar": "arcane trickster",
+  "arcane hilekâr": "arcane trickster"
+});
+
+function requireObject(value, label) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new TypeError(label + " bir nesne olmalı.");
+  }
+  return value;
+}
+
+function normalizeText(value) {
+  return String(value ?? "")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("tr-TR")
+    .replace(/ı/g, "i")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function toInteger(value, fallback = 0) {
+  const number = Number(value);
+  return Number.isInteger(number) ? number : fallback;
+}
+
+function abilityModifier(score) {
+  return Math.floor((toInteger(score, 10) - 10) / 2);
+}
+
+function slug(value) {
+  return normalizeText(value).replace(/\s+/g, "_");
+}
+
+function abilityScoresOf(character) {
+  return character.abilityScores ?? character.baseAbilityScores ?? {};
+}
+
+function canonicalClassKey(value) {
+  const needle = normalizeText(value);
+  if (!needle) return null;
+  for (const key of CLASS_KEYS) {
+    if (normalizeText(key) === needle || CLASS_NAMES[key].some(name => normalizeText(name) === needle)) {
+      return key;
+    }
+  }
+  return null;
+}
+
+function readClassLevels(character) {
+  if (character.classLevels && typeof character.classLevels === "object" && !Array.isArray(character.classLevels)) {
+    const result = {};
+    for (const [rawKey, rawLevel] of Object.entries(character.classLevels)) {
+      const key = canonicalClassKey(rawKey);
+      const level = toInteger(rawLevel, -1);
+      if (!key || level < 0 || level > 20) {
+        throw new RangeError("classLevels içinde geçersiz sınıf veya seviye: " + rawKey);
+      }
+      if (level > 0) result[key] = level;
+    }
+    return result;
+  }
+  const mainClass = canonicalClassKey(character.class);
+  if (!mainClass) throw new RangeError("Karakterin geçerli bir 2014 sınıfı bulunmalı.");
+  const level = Math.max(1, Math.min(20, toInteger(character.level, 1)));
+  return { [mainClass]: level };
+}
+
+function classOrderOf(character, levels) {
+  const raw = Array.isArray(character.classOrder) ? character.classOrder : [];
+  const order = [];
+  for (const item of raw) {
+    const key = canonicalClassKey(item);
+    if (key && levels[key] && !order.includes(key)) order.push(key);
+  }
+  const primary = canonicalClassKey(character.class);
+  if (primary && levels[primary] && !order.includes(primary)) order.unshift(primary);
+  for (const key of Object.keys(levels)) if (!order.includes(key)) order.push(key);
+  return order;
+}
+
+function getClassDefinition(catalog, key) {
+  const definition = catalog.classes?.[key];
+  if (!definition) throw new RangeError("Katalogda sınıf bulunamadı: " + key);
+  return definition;
+}
+
+function getSubclassSelection(character, key, primaryKey) {
+  const classChoice = character.classChoices?.[key] ?? {};
+  const scoped = character.subclasses?.[key] ?? classChoice.subclass ?? classChoice.subclassName ?? classChoice.subclassId;
+  if (scoped) return scoped;
+  if (key === primaryKey) return character.subclass ?? character.subclassName ?? null;
+  return null;
+}
+
+function resolveSubclass(definition, selection) {
+  if (!selection) return null;
+  const rawSelection = typeof selection === "object" ? (selection.name ?? selection.id ?? selection.shortName) : selection;
+  const needle = normalizeText(rawSelection);
+  const canonicalNeedle = SUBCLASS_NAME_ALIASES[needle] ?? needle;
+  return (definition.subclasses ?? []).find(item => {
+    const names = [item.name, item.shortName, slug(item.name), slug(item.shortName)];
+    return names.some(name => {
+      const candidate = normalizeText(name);
+      return candidate === needle || candidate === canonicalNeedle || slug(candidate) === slug(canonicalNeedle);
+    });
+  }) ?? null;
+}
+
+function cleanColumnLabel(value) {
+  const raw = String(value ?? "");
+  const match = raw.match(/\{@filter\s+([^|}]+)/);
+  return normalizeText(match ? match[1] : raw.replace(/\{@[^}]*\}/g, ""));
+}
+
+function tableValue(definition, groupIndex, columnIndex, level) {
+  const row = definition.classTableGroups?.[groupIndex]?.rows?.[level - 1];
+  return Array.isArray(row) ? row[columnIndex] : null;
+}
+
+function findColumn(definition, groupIndex, matcher) {
+  const labels = definition.classTableGroups?.[groupIndex]?.colLabels ?? [];
+  return labels.findIndex(label => matcher.test(cleanColumnLabel(label)));
+}
+
+function numericTableValue(value) {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (value && typeof value === "object" && ["bonus", "bonusSpeed"].includes(value.type)) {
+    return numericTableValue(value.value);
+  }
+  const parsed = Number(String(value ?? "").replace(/,/g, "").trim());
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function diceTableValue(value) {
+  const roll = value?.toRoll?.[0];
+  if (value?.type !== "dice" || !roll) return null;
+  return { count: toInteger(roll.number, 0), die: toInteger(roll.faces, 0) };
+}
+
+function extractSlots(definition, groupIndex, level) {
+  const row = definition.classTableGroups?.[groupIndex]?.rows?.[level - 1];
+  if (!Array.isArray(row)) return [];
+  return row.map(value => numericTableValue(value) ?? 0);
+}
+
+function tableResource(definition, groupIndex, columnIndex, level, fallback = null) {
+  if (columnIndex < 0) return fallback;
+  return numericTableValue(tableValue(definition, groupIndex, columnIndex, level)) ?? fallback;
+}
+
+function buildClassResources(key, definition, level, abilityScores, subclass, proficiency = 2) {
+  const resources = {};
+  const add = (id, max, recharge, details = {}) => {
+    if (max === null || max === undefined || max <= 0) return;
+    resources[id] = { max, current: max, recharge, ...details };
+  };
+  const chaMod = abilityModifier(abilityScores.charisma);
+  const table = (group, column, fallback = null) => tableResource(definition, group, column, level, fallback);
+
+  if (key === "barbarian") {
+    const rawRageCount = tableValue(definition, 0, 0, level);
+    const rageDamage = table(0, 1, 2);
+    if (String(rawRageCount).toLocaleLowerCase("tr-TR") === "unlimited") {
+      resources.rage = { max: null, current: null, recharge: "long_rest", unlimited: true, damageBonus: rageDamage };
+    } else {
+      add("rage", numericTableValue(rawRageCount) ?? 2, "long_rest", { damageBonus: rageDamage });
+    }
+  }
+  if (key === "bard") {
+    add("bardic_inspiration", Math.max(1, chaMod), level >= 5 ? "short_or_long_rest" : "long_rest", {
+      die: level >= 15 ? "d12" : level >= 10 ? "d10" : level >= 5 ? "d8" : "d6"
+    });
+  }
+  if (key === "druid" && level >= 2) {
+    add("wild_shape", 2, "short_or_long_rest", {
+      maxChallengeRating: level >= 8 ? 1 : level >= 4 ? 0.5 : 0.25,
+      canFly: level >= 8
+    });
+  }
+  if (key === "fighter") {
+    add("second_wind", 1, "short_or_long_rest");
+    if (level >= 2) add("action_surge", level >= 17 ? 2 : 1, "short_or_long_rest");
+    if (level >= 9) add("indomitable", level >= 17 ? 3 : level >= 13 ? 2 : 1, "long_rest");
+    if (subclass && normalizeText(subclass.name).includes("savas ustadi")) {
+      add("superiority_dice", level >= 15 ? 6 : level >= 7 ? 5 : 4, "short_or_long_rest", {
+        die: level >= 18 ? "d12" : level >= 10 ? "d10" : "d8"
+      });
+    }
+  }
+  if (key === "monk" && level >= 2) {
+    add("ki", level, "short_or_long_rest", {
+      saveDc: 8 + proficiency + abilityModifier(abilityScores.wisdom)
+    });
+  }
+  if (key === "paladin") {
+    add("lay_on_hands", level * 5, "long_rest");
+    add("divine_sense", Math.max(1, 1 + chaMod), "long_rest");
+  }
+  if (key === "sorcerer") {
+    const points = table(0, 0, level);
+    add("sorcery_points", points, "long_rest");
+  }
+  if (key === "warlock") {
+    const count = table(0, 2, 1);
+    // Kanguen stores the slot level as a spell-filter link, not a number.
+    // 2014 Pact Magic reaches levels 1, 2, 3, 4, then 5 at Warlock levels 1, 3, 5, 7, 9.
+    const slotLevel = Math.min(5, Math.ceil(level / 2));
+    add("pact_slots", count, "short_or_long_rest", { slotLevel });
+  }
+  if (key === "wizard") add("arcane_recovery", 1, "long_rest", { spellLevelsRecoverable: Math.ceil(level / 2) });
+
+  return resources;
+}
+
+function spellSlotGroup(definition, config) {
+  if (config.pact) return null;
+  if (Number.isInteger(config.slots)) return config.slots;
+  return definition.classTableGroups?.findIndex(group => {
+    const title = normalizeText(group.title);
+    const labels = (group.colLabels ?? []).map(cleanColumnLabel);
+    return title.includes("buyu") && labels.length >= 4;
+  }) ?? -1;
+}
+
+function classSpellcasting(key, definition, level, subclass, abilityScores, proficiencyBonus) {
+  const config = SPELLCASTING[key];
+  if (!config) return null;
+  if (config.subclass && (!subclass || !config.subclass.some(name =>
+    normalizeText(name) === normalizeText(subclass.name) ||
+    normalizeText(name) === normalizeText(subclass.shortName)))) return null;
+
+  const readPair = pair => pair ? numericTableValue(tableValue(definition, pair[0], pair[1], level)) : null;
+  const cantripsKnown = readPair(config.cantrips);
+  const spellsKnown = readPair(config.known);
+  const abilityScore = toInteger(abilityScores[config.ability], 10);
+  const modifier = abilityModifier(abilityScore);
+  let slots = [];
+  let pactSlots = null;
+
+  if (config.pact) {
+    pactSlots = {
+      count: tableResource(definition, 0, 2, level, 1),
+      level: Math.min(5, Math.ceil(level / 2))
+    };
+  } else {
+    const group = spellSlotGroup(definition, config);
+    if (group !== null && group >= 0) slots = extractSlots(definition, group, level);
+  }
+
+  let preparedLimit = null;
+  if (config.mode === "prepared") {
+    if (key === "paladin") preparedLimit = Math.max(1, Math.floor(level / 2) + modifier);
+    else preparedLimit = Math.max(1, level + modifier);
+  }
+  const result = {
+    ability: config.ability,
+    abilityModifier: modifier,
+    spellSaveDc: 8 + proficiencyBonus + modifier,
+    spellAttackBonus: proficiencyBonus + modifier,
+    cantripsKnown,
+    spellsKnown,
+    preparedLimit,
+    slots,
+    pactSlots,
+    mode: config.mode
+  };
+  if (config.points) result.sorceryPoints = readPair(config.points);
+  return result;
+}
+
+function getClassFeatures(key, definition, level, subclass) {
+  const features = [];
+  for (let classLevel = 1; classLevel <= level; classLevel++) {
+    const classLevelEntry = definition.classFeatures?.[classLevel - 1] ?? [];
+    const atLevel = Array.isArray(classLevelEntry) ? classLevelEntry : (classLevelEntry.features ?? []);
+    for (const feature of atLevel) {
+      features.push({
+        id: key + ":" + classLevel + ":" + slug(feature.name),
+        classKey: key, classLevel, source: "class", name: feature.name,
+        data: feature
+      });
+    }
+    const subclassIndex = (definition.subclassFeatureLevels ?? []).indexOf(classLevel);
+    if (subclass && subclassIndex >= 0) {
+      const subclassEntries = subclass.subclassFeatures?.[subclassIndex] ?? [];
+      for (let index = 0; index < subclassEntries.length; index++) {
+        const feature = subclassEntries[index];
+        features.push({
+          id: key + ":" + classLevel + ":" + slug(subclass.name) + ":" + index,
+          classKey: key, classLevel, source: "subclass",
+          subclass: subclass.name, name: feature.name ?? null, data: feature
+        });
+      }
+    }
+  }
+  return features;
+}
+
+function deriveAsiBonuses(character) {
+  const stored = character.asiBonuses && typeof character.asiBonuses === "object" ? character.asiBonuses : null;
+  const choices = Array.isArray(character.asiChoices) ? character.asiChoices : [];
+  if (choices.length === 0) return stored ?? { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 };
+  const bonuses = { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 };
+  for (const choice of choices) {
+    if (choice.type === "feat") {
+      const featAbility = normalizeAbility(choice.featAbility);
+      if (featAbility) {
+        const short = ({ strength: "str", dexterity: "dex", constitution: "con", intelligence: "int", wisdom: "wis", charisma: "cha" })[featAbility];
+        bonuses[short] += 1;
+      }
+      continue;
+    }
+    if (choice.type !== "ability") continue;
+    const first = normalizeAbility(choice.abilityA ?? choice.ability);
+    const second = normalizeAbility(choice.abilityB);
+    if (!first) continue;
+    const shortFirst = ({ strength: "str", dexterity: "dex", constitution: "con", intelligence: "intelligence", wisdom: "wis", charisma: "cha" })[first];
+    const keyFirst = shortFirst === "intelligence" ? "int" : shortFirst;
+    if (choice.mode === "plus1two") {
+      bonuses[keyFirst] += 1;
+      if (second && second !== first) {
+        const shortSecond = ({ strength: "str", dexterity: "dex", constitution: "con", intelligence: "int", wisdom: "wis", charisma: "cha" })[second];
+        bonuses[shortSecond === "intelligence" ? "int" : shortSecond] += 1;
+      }
+    } else bonuses[keyFirst] += 2;
+  }
+  return bonuses;
+}
+
+function getAbilityBonuses(character, levels, order) {
+  const hasBaseScores = Boolean(character.baseAbilityScores);
+  const base = character.baseAbilityScores ?? character.abilityScores ?? {};
+  // Legacy records without baseAbilityScores already contain final scores.
+  // Do not add racial/ASI bonuses to them a second time.
+  const racial = hasBaseScores ? (character.racialBonuses ?? {}) : {};
+  const asi = hasBaseScores ? deriveAsiBonuses(character) : {};
+  const classBonuses = { strength: 0, dexterity: 0, constitution: 0, intelligence: 0, wisdom: 0, charisma: 0 };
+  if ((levels.barbarian ?? 0) >= 20) {
+    classBonuses.strength += 4;
+    classBonuses.constitution += 4;
+  }
+  const result = {};
+  for (const ability of Object.keys(classBonuses)) {
+    const short = ({ strength: "str", dexterity: "dex", constitution: "con", intelligence: "int", wisdom: "wis", charisma: "cha" })[ability];
+    result[ability] = toInteger(base[ability] ?? base[short], 10) +
+      toInteger(racial[ability] ?? racial[short], 0) +
+      toInteger(asi[ability] ?? asi[short], 0) +
+      classBonuses[ability];
+  }
+  return { scores: result, classBonuses };
+}
+
+function getHitDice(levels, order, catalog) {
+  const byDie = {};
+  for (const key of order) {
+    const faces = getClassDefinition(catalog, key).hitDie;
+    byDie[faces] = (byDie[faces] ?? 0) + levels[key];
+  }
+  return Object.fromEntries(Object.entries(byDie).sort((a, b) => Number(a[0]) - Number(b[0]))
+    .map(([die, count]) => ["d" + die, count]));
+}
+
+function calculateMaxHp(levels, order, abilityScores, character, context = {}) {
+  const effectiveScores = context.effectiveAbilityScores ?? {};
+  const constitutionScore = toInteger(
+    effectiveScores.constitution ?? effectiveScores.con,
+    abilityScores.constitution
+  );
+  const constitutionModifier = abilityModifier(constitutionScore);
+  const totalLevel = Object.values(levels).reduce((sum, value) => sum + value, 0);
+  let total = 0;
+  const gains = Array.isArray(character.hpGains) ? character.hpGains : [];
+  let classLevelOrdinal = 0;
+  for (const key of order) {
+    const definition = character._catalog.classes[key];
+    const die = definition.hitDie;
+    for (let classLevel = 1; classLevel <= levels[key]; classLevel++) {
+      classLevelOrdinal++;
+      let dieValue;
+      if (classLevelOrdinal === 1) {
+        dieValue = die;
+      } else {
+        const entry = gains.find(item => item.classKey === key && item.classLevel === classLevel);
+        if (entry && entry.mode === "roll") {
+          const roll = toInteger(entry.roll, -1);
+          if (roll < 1 || roll > die) throw new RangeError("Geçersiz HP zarı: " + key + " " + classLevel);
+          dieValue = roll;
+        } else {
+          dieValue = Math.floor(die / 2) + 1;
+        }
+      }
+      total += Math.max(1, dieValue + constitutionModifier);
+    }
+  }
+  const classHitPointTotal = total;
+  const race = normalizeText(character.race);
+  const variant = normalizeText(character.raceVariant ?? character.subrace);
+  const racialBonus = race === "hill dwarf" || (race === "dwarf" && (variant === "hill" || variant === "hill dwarf" || variant === ""))
+    ? totalLevel
+    : 0;
+  total += racialBonus;
+
+  const featChoices = [
+    ...(Array.isArray(character.featChoices) ? character.featChoices : []),
+    ...(Array.isArray(character.asiChoices) ? character.asiChoices.filter(choice => choice?.type === "feat") : [])
+  ];
+  const hasTough = featChoices.some(choice => {
+    const identifiers = [choice?.featId, choice?.id, choice?.legacyId, choice?.featName, choice?.name];
+    return identifiers.some(identifier => {
+      const normalized = normalizeText(identifier);
+      return normalized === "cetin" || normalized === "tough" || normalized === "feat phb 2014 tough";
+    });
+  });
+  const toughBonus = hasTough ? totalLevel * 2 : 0;
+  total += toughBonus;
+
+  const rawInventoryBonus = Number(context.inventoryActiveBonuses?.maxHpPerLevelBonus ?? 0);
+  const inventoryPerLevelBonus = Number.isFinite(rawInventoryBonus) ? Math.max(0, rawInventoryBonus) : 0;
+  const inventoryBonus = inventoryPerLevelBonus * totalLevel;
+  total += inventoryBonus;
+
+  return {
+    maxHp: Math.max(1, total),
+    constitutionScore,
+    constitutionModifier,
+    classHitPointTotal,
+    racialBonus,
+    toughBonus,
+    inventoryBonus,
+    totalLevel
+  };
+}
+
+function effectiveCasterLevel(levels, order, subclasses) {
+  let total = 0;
+  for (const key of order) {
+    const level = levels[key];
+    if (MULTICLASS_CASTER.full.has(key)) total += level;
+    else if (MULTICLASS_CASTER.half.has(key)) total += Math.floor(level / 2);
+    else if (MULTICLASS_CASTER.third.has(key)) {
+      const sub = subclasses[key];
+      const canCastThird = key === "fighter"
+        ? normalizeText(sub?.name).includes("eldritch") || normalizeText(sub?.shortName).includes("eldritch")
+        : normalizeText(sub?.name).includes("arcane hile") || normalizeText(sub?.shortName).includes("arcane trickster");
+      if (canCastThird) total += Math.floor(level / 3);
+    }
+  }
+  return Math.min(20, total);
+}
+
+function buildSpellcasting(levels, order, subclasses, abilityScores, proficiencyBonus, character, catalog) {
+  const byClass = {};
+  for (const key of order) {
+    const def = getClassDefinition(catalog, key);
+    const level = levels[key];
+    const projection = classSpellcasting(key, def, level, subclasses[key], abilityScores, proficiencyBonus);
+    if (projection) byClass[key] = projection;
+  }
+  const effectiveLevel = effectiveCasterLevel(levels, order, subclasses);
+  const multiclassSlots = order.length > 1 && effectiveLevel > 0
+    ? catalog.progression.multiclassSpellSlots[effectiveLevel - 1]?.slots ?? []
+    : null;
+  return {
+    byClass,
+    effectiveCasterLevel: order.length > 1 ? effectiveLevel : null,
+    multiclassSlots,
+    pactMagic: byClass.warlock?.pactSlots ?? null
+  };
+}
+
+function preserveResourceCurrent(resource, character, resourceId) {
+  if (resource.unlimited || resource.max === null) return resource;
+  const previous = character.classResources?.[resourceId] ?? character.resources?.[resourceId];
+  if (!previous || !Number.isFinite(Number(previous.current))) return resource;
+  return { ...resource, current: Math.max(0, Math.min(resource.max, Number(previous.current))) };
+}
+
+function expectedAsiChoices(levels, order) {
+  const expected = [];
+  for (const key of order) {
+    for (const classLevel of ASI_LEVELS[key]) {
+      if (classLevel <= levels[key]) expected.push({ classKey: key, classLevel });
+    }
+  }
+  return expected;
+}
+
+function readChoiceClass(choice, primary) {
+  return canonicalClassKey(choice.classKey ?? choice.class ?? primary);
+}
+
+function validateChoices(character, levels, order, subclasses, scores) {
+  const errors = [];
+  const pendingChoices = [];
+  const asiChoices = Array.isArray(character.asiChoices) ? character.asiChoices : [];
+  const seen = new Set();
+  const expected = expectedAsiChoices(levels, order);
+  for (const slot of expected) {
+    const choice = asiChoices.find(item =>
+      readChoiceClass(item, order[0]) === slot.classKey &&
+      toInteger(item.classLevel ?? item.level, -1) === slot.classLevel
+    );
+    if (!choice) {
+      pendingChoices.push({ type: "asi_or_feat", ...slot });
+      continue;
+    }
+    const id = slot.classKey + ":" + slot.classLevel;
+    if (seen.has(id)) errors.push("Aynı sınıf seviyesi için birden fazla ASI/hüner seçimi var: " + id);
+    seen.add(id);
+    if (choice.type === "ability") {
+      const mode = choice.mode ?? "plus2";
+      const a = normalizeAbility(choice.abilityA ?? choice.ability);
+      const b = normalizeAbility(choice.abilityB);
+      if (!a) errors.push("Yetenek artışı için geçersiz özellik: " + id);
+      else if (mode === "plus2") {
+        if ((scores[a] ?? 10) > (slot.classKey === "barbarian" && slot.classLevel === 20 && ["strength", "constitution"].includes(a) ? 22 : 18)) {
+          errors.push("Yetenek skoru ASI ile izin verilen üst sınırı aşabilir: " + a);
+        }
+      } else if (mode === "plus1two") {
+        if (!b || a === b) errors.push("İki +1 seçimi iki farklı yetenek gerektirir: " + id);
+      } else errors.push("ASI modu plus2 veya plus1two olmalı: " + id);
+    } else if (choice.type === "feat") {
+      if (!String(choice.featName ?? choice.feat ?? "").trim()) errors.push("Hüner seçiminin adı eksik: " + id);
+    } else errors.push("ASI/hüner seçimi type alanı ability veya feat olmalı: " + id);
+  }
+
+  for (const key of order) {
+    const def = getClassDefinition(character._catalog, key);
+    const level = levels[key];
+    const unlock = def.subclassFeatureLevels?.[0] ?? null;
+    const rawSubclass = getSubclassSelection(character, key, order[0]);
+    if (rawSubclass && !subclasses[key]) errors.push("Bu sınıf için geçersiz alt sınıf seçimi: " + key + " / " + rawSubclass);
+    if (unlock && level >= unlock && !subclasses[key]) {
+      pendingChoices.push({ type: "subclass", classKey: key, classLevel: unlock });
+    }
+
+    if (key === "sorcerer") {
+      const classChoices = character.classChoices?.sorcerer ?? {};
+      const metamagic = Array.isArray(classChoices.metamagic) ? classChoices.metamagic : [];
+      const expectedMetamagic = level >= 17 ? 4 : level >= 10 ? 3 : level >= 3 ? 2 : 0;
+      if (metamagic.length !== expectedMetamagic) {
+        if (expectedMetamagic > 0) pendingChoices.push({
+          type: "metamagic", classKey: key, classLevel: level,
+          expected: expectedMetamagic, selected: metamagic.length
+        });
+      }
+      if (new Set(metamagic).size !== metamagic.length) errors.push("Aynı Metabüyü seçeneği birden fazla kez seçilemez.");
+    }
+
+    if (key === "warlock") {
+      const classChoices = character.classChoices?.warlock ?? {};
+      if (level >= 3 && !classChoices.pactBoon) pendingChoices.push({ type: "pact_boon", classKey: key, classLevel: 3 });
+      const expectedInvocations = numericTableValue(tableValue(def, 0, 4, level)) ?? 0;
+      const invocations = Array.isArray(classChoices.invocations) ? classChoices.invocations : [];
+      if (invocations.length !== expectedInvocations) {
+        pendingChoices.push({ type: "eldritch_invocations", classKey: key, classLevel: level, expected: expectedInvocations, selected: invocations.length });
+      }
+      if (new Set(invocations).size !== invocations.length) errors.push("Aynı Esrarengiz Çağrı birden fazla kez seçilemez.");
+    }
+  }
+
+  return { errors, pendingChoices };
+}
+
+function normalizeAbility(value) {
+  const raw = normalizeText(value);
+  const map = {
+    str: "strength", kuvvet: "strength", strength: "strength",
+    dex: "dexterity", ceviklik: "dexterity", dexterity: "dexterity",
+    con: "constitution", dayaniklilik: "constitution", constitution: "constitution",
+    int: "intelligence", zeka: "intelligence", intelligence: "intelligence",
+    wis: "wisdom", akil: "wisdom", wisdom: "wisdom",
+    cha: "charisma", karizma: "charisma", charisma: "charisma"
+  };
+  return map[raw] ?? null;
+}
+
+export function xpLevelForXp(catalog, xp) {
+  const value = toInteger(xp, 0);
+  if (value < 0) throw new RangeError("XP negatif olamaz.");
+  const thresholds = catalog.progression.xpThresholds;
+  let level = 1;
+  for (let index = 0; index < thresholds.length; index++) {
+    if (value >= thresholds[index]) level = index + 1;
+    else break;
+  }
+  return Math.min(20, level);
+}
+
+export function proficiencyBonus(catalog, totalLevel) {
+  const level = toInteger(totalLevel, 0);
+  if (level < 1 || level > 20) throw new RangeError("Toplam karakter seviyesi 1–20 arasında olmalı.");
+  return catalog.progression.proficiencyBonuses[level - 1];
+}
+
+export function deriveCharacterProgression(catalog, inputCharacter, derivedContext = {}) {
+  requireObject(catalog, "Sınıf kataloğu");
+  const character = { ...requireObject(inputCharacter, "Karakter") };
+  const calculationContext = requireObject(derivedContext ?? {}, "Türetilmiş hesaplama bağlamı");
+  Object.defineProperty(character, "_catalog", { value: catalog, enumerable: false });
+  const levels = readClassLevels(character);
+  const order = classOrderOf(character, levels);
+  const totalLevel = order.reduce((sum, key) => sum + levels[key], 0);
+  if (totalLevel < 1 || totalLevel > 20) throw new RangeError("Sınıf seviyeleri toplamı 1–20 arasında olmalı.");
+
+  const xp = character.xp === undefined || character.xp === null ? null : toInteger(character.xp, -1);
+  const xpLevel = xp === null ? totalLevel : xpLevelForXp(catalog, xp);
+  const primary = order[0];
+  const ability = getAbilityBonuses(character, levels, order);
+  const pb = proficiencyBonus(catalog, totalLevel);
+  const subclasses = {};
+  const classes = {};
+  const allFeatures = [];
+
+  for (const key of order) {
+    const definition = getClassDefinition(catalog, key);
+    const selected = getSubclassSelection(character, key, primary);
+    subclasses[key] = resolveSubclass(definition, selected);
+    const level = levels[key];
+    const features = getClassFeatures(key, definition, level, subclasses[key]);
+    allFeatures.push(...features);
+    const resources = buildClassResources(key, definition, level, ability.scores, subclasses[key], pb);
+    for (const [resourceId, resource] of Object.entries(resources)) {
+      const fullId = key + "." + resourceId;
+      resources[resourceId] = preserveResourceCurrent(resource, character, fullId);
+    }
+    const derived = {};
+    if (key === "rogue") {
+      derived.sneakAttack = {
+        dice: diceTableValue(tableValue(definition, 0, 0, level)),
+        frequency: "once_per_turn",
+        weaponRequirement: "finesse_or_ranged",
+        qualifiesWithAdvantage: true,
+        qualifiesWithAdjacentAlly: true,
+        blockedByDisadvantage: true
+      };
+    }
+    if (key === "monk") {
+      derived.martialArts = { damageDie: diceTableValue(tableValue(definition, 0, 0, level)) };
+      derived.unarmoredMovementBonusFeet = numericTableValue(tableValue(definition, 0, 2, level)) ?? 0;
+      derived.unarmoredDefense = {
+        abilityFormula: ["dexterity", "wisdom"],
+        base: 10,
+        armorAllowed: false,
+        shieldAllowed: false
+      };
+    }
+    if (key === "barbarian") {
+      derived.unarmoredDefense = {
+        abilityFormula: ["dexterity", "constitution"],
+        base: 10,
+        armorAllowed: false,
+        shieldAllowed: true
+      };
+    }
+    if (key === "warlock") {
+      const invocationCount = tableResource(definition, 0, 4, level, 0);
+      derived.eldritchInvocationsKnown = invocationCount;
+      derived.mysticArcanum = {
+        sixth: level >= 11, seventh: level >= 13, eighth: level >= 15, ninth: level >= 17
+      };
+    }
+    classes[key] = {
+      classLevel: level,
+      name: definition.name,
+      hitDie: definition.hitDie,
+      savingThrows: key === primary ? (definition.savingThrows ?? []).map(code => ABILITY_CODES[code] ?? code) : [],
+      subclass: subclasses[key]?.name ?? null,
+      subclassSource: subclasses[key]?.source ?? null,
+      asiLevels: ASI_LEVELS[key].filter(value => value <= level),
+      features,
+      derived,
+      resources
+    };
+  }
+
+  const hitDice = getHitDice(levels, order, catalog);
+  const hitPointCalculation = calculateMaxHp(levels, order, ability.scores, character, calculationContext);
+  const maxHp = hitPointCalculation.maxHp;
+  const previousMaxHp = toInteger(character.maxHp, maxHp);
+  const previousHp = toInteger(character.hp, previousMaxHp);
+  const currentHp = Math.max(0, Math.min(maxHp, previousHp + (maxHp - previousMaxHp)));
+  const spellcasting = buildSpellcasting(levels, order, subclasses, ability.scores, pb, character, catalog);
+  const choiceValidation = validateChoices(character, levels, order, subclasses, ability.scores);
+
+  const resources = {};
+  for (const [key, state] of Object.entries(classes)) {
+    for (const [name, value] of Object.entries(state.resources)) resources[key + "." + name] = value;
+  }
+
+  // Channel Divinity uses do not stack between Cleric and Paladin in 2014 multiclassing.
+  const clericLevel = levels.cleric ?? 0;
+  const paladinLevel = levels.paladin ?? 0;
+  if (clericLevel >= 2 || paladinLevel >= 3) {
+    const clericUses = clericLevel >= 18 ? 3 : clericLevel >= 6 ? 2 : clericLevel >= 2 ? 1 : 0;
+    const paladinUses = paladinLevel >= 3 ? 1 : 0;
+    resources["shared.channel_divinity"] = preserveResourceCurrent({
+      max: Math.max(clericUses, paladinUses),
+      current: Math.max(clericUses, paladinUses),
+      recharge: "short_or_long_rest",
+      availableSources: [
+        ...(clericLevel >= 2 ? ["cleric"] : []),
+        ...(paladinLevel >= 3 ? ["paladin"] : [])
+      ]
+    }, character, "shared.channel_divinity");
+  }
+
+  const primaryDefinition = getClassDefinition(catalog, primary);
+  const savingThrowProficiencies = (primaryDefinition.savingThrows ?? [])
+    .map(code => ABILITY_CODES[code] ?? code);
+
+  const errors = [...choiceValidation.errors];
+  for (const [abilityName, score] of Object.entries(ability.scores)) {
+    const cap = (levels.barbarian ?? 0) >= 20 && ["strength", "constitution"].includes(abilityName) ? 24 : 20;
+    if (score > cap) errors.push(abilityName + " yetenek skoru " + cap + " üst sınırını aşıyor.");
+  }
+  if (xpLevel !== totalLevel) {
+    errors.push("XP " + xp + " toplam " + xpLevel + ". seviye gerektiriyor; classLevels toplamı " + totalLevel + ".");
+  }
+  for (const key of order) {
+    const subclassPrerequisites = catalog.progression.multiclassPrerequisites?.[key];
+    if (key !== primary && subclassPrerequisites) {
+      const valid = subclassPrerequisites.some(option =>
+        option.every(requirement => ability.scores[requirement.ability] >= requirement.minimum)
+      );
+      if (!valid) errors.push("Çoklu sınıf önkoşulları karşılanmıyor: " + key);
+    }
+  }
+
+  const featureIds = new Set(allFeatures.map(feature => feature.id));
+  return {
+    schemaVersion: 1,
+    ruleset: "D&D 5e 2014",
+    xp,
+    xpLevel,
+    totalLevel,
+    levelDelta: totalLevel - toInteger(character.level, totalLevel),
+    classOrder: order,
+    classLevels: levels,
+    primaryClass: primary,
+    proficiencyBonus: pb,
+    savingThrowProficiencies,
+    abilityScores: ability.scores,
+    classFeatureBonuses: ability.classBonuses,
+    hitDie: getClassDefinition(catalog, primary).hitDie,
+    hitDice,
+    maxHp,
+    hitPointCalculation,
+    hp: currentHp,
+    features: allFeatures,
+    featureCount: featureIds.size,
+    classes,
+    resources,
+    spellcasting,
+    pendingChoices: choiceValidation.pendingChoices,
+    errors,
+    valid: errors.length === 0,
+    readyToCommit: errors.length === 0 && choiceValidation.pendingChoices.length === 0
+  };
+}
+
+export function applyRestToProgression(progression, character, restType, hitDiceToRecover = {}) {
+  if (!["short", "long"].includes(restType)) throw new RangeError("Dinlenme türü short veya long olmalı.");
+  const result = structuredClone(progression);
+  if (restType === "long") result.hp = progression.maxHp;
+  for (const [resourceId, resource] of Object.entries(result.resources ?? {})) {
+    if (restType === "long" || resource.recharge === "short_rest" || resource.recharge === "short_or_long_rest") {
+      resource.current = resource.max;
+    }
+  }
+  if (restType === "long") {
+    const spent = character.hitDiceSpent ?? character.inventoryState?.hitDiceSpent ?? {};
+    const totalHitDice = Object.values(progression.hitDice ?? {}).reduce((sum, count) => sum + count, 0);
+    const recoveryBudget = Math.max(1, Math.floor(totalHitDice / 2));
+    const selected = Object.entries(hitDiceToRecover ?? {});
+    const selectedTotal = selected.reduce((sum, [, amount]) => sum + toInteger(amount, 0), 0);
+    if (selectedTotal > recoveryBudget) throw new RangeError("Uzun dinlenmede en fazla " + recoveryBudget + " Hit Die yenilenebilir.");
+    const spentNext = { ...spent };
+    for (const [die, amount] of selected) {
+      const recover = toInteger(amount, -1);
+      if (recover < 0 || recover > toInteger(spentNext[die], 0)) {
+        throw new RangeError("Harcanmamış veya bulunmayan Hit Die yenilenemez: " + die);
+      }
+      spentNext[die] = toInteger(spentNext[die], 0) - recover;
+    }
+    result.hitDiceSpent = spentNext;
+    result.hitDiceRecoveryBudget = recoveryBudget;
+  } else {
+    if (Object.keys(hitDiceToRecover ?? {}).length) throw new RangeError("Hit Die yalnızca uzun dinlenmede yenilenir.");
+    result.hitDiceSpent = { ...(character.hitDiceSpent ?? character.inventoryState?.hitDiceSpent ?? {}) };
+  }
+  result.restApplied = restType;
+  return result;
+}
+
+export function applyHitDieSpend(progression, character, die, roll) {
+  const dieKey = String(die).toLowerCase();
+  const faces = toInteger(dieKey.replace(/^d/, ""), 0);
+  if (![6, 8, 10, 12].includes(faces) || !progression.hitDice?.[dieKey]) {
+    throw new RangeError("Bu karakterde böyle bir Hit Die yok: " + die);
+  }
+  const rolled = toInteger(roll, -1);
+  if (rolled < 1 || rolled > faces) throw new RangeError("Hit Die sonucu 1 ile " + faces + " arasında olmalı.");
+  const spent = { ...(character.hitDiceSpent ?? character.inventoryState?.hitDiceSpent ?? {}) };
+  const alreadySpent = toInteger(spent[dieKey], 0);
+  if (alreadySpent >= progression.hitDice[dieKey]) throw new RangeError("Bu türden harcanmamış Hit Die kalmadı.");
+  const conModifier = Number.isInteger(progression.hitPointCalculation?.constitutionModifier)
+    ? progression.hitPointCalculation.constitutionModifier
+    : abilityModifier(progression.abilityScores.constitution);
+  const restored = Math.max(1, rolled + conModifier);
+  const currentHp = Math.max(0, Math.min(progression.maxHp, toInteger(progression.hp, progression.maxHp)));
+  const result = structuredClone(progression);
+  result.hitDiceSpent = { ...spent, [dieKey]: alreadySpent + 1 };
+  result.hp = Math.min(progression.maxHp, currentHp + restored);
+  result.hitDieHealing = { die: dieKey, roll: rolled, constitutionModifier: conModifier, restored: result.hp - currentHp };
+  return result;
+}
+
+export function applyResourceSpend(progression, resourceId, amount = 1) {
+  const spend = toInteger(amount, -1);
+  if (spend <= 0) throw new RangeError("Harcanacak kaynak miktarı pozitif tam sayı olmalı.");
+  const resource = progression.resources?.[resourceId];
+  if (!resource) throw new RangeError("Kaynak bulunamadı: " + resourceId);
+  if (resource.unlimited || resource.max === null) return structuredClone(progression);
+  if (resource.current < spend) throw new RangeError("Yeterli kaynak yok: " + resourceId);
+  const result = structuredClone(progression);
+  result.resources[resourceId].current -= spend;
+  return result;
+}
+
+export function validateCharacterProgression(catalog, inputCharacter) {
+  const projection = deriveCharacterProgression(catalog, inputCharacter);
+  return {
+    valid: projection.valid,
+    readyToCommit: projection.readyToCommit,
+    errors: projection.errors,
+    pendingChoices: projection.pendingChoices,
+    projection
+  };
+}
