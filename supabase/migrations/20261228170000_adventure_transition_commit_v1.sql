@@ -170,6 +170,46 @@ ALTER FUNCTION public.gm_adventure_get_cursor_v1(uuid) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.gm_adventure_get_cursor_v1(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.gm_adventure_get_cursor_v1(uuid) TO service_role;
 
+CREATE OR REPLACE FUNCTION public.gm_adventure_get_transition_receipt_v1(
+  p_room_id uuid,
+  p_commit_id uuid
+) RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path=''
+AS $function$
+DECLARE
+  v_receipt gm_adventure.transition_receipts%ROWTYPE;
+BEGIN
+  IF coalesce(auth.role(),'') IS DISTINCT FROM 'service_role'
+     AND session_user NOT IN ('postgres','supabase_admin') THEN
+    RAISE EXCEPTION 'GM_ADVENTURE_SERVICE_ROLE_REQUIRED';
+  END IF;
+  IF p_room_id IS NULL OR p_commit_id IS NULL THEN
+    RAISE EXCEPTION 'GM_ADVENTURE_RECEIPT_LOOKUP_KEYS_REQUIRED';
+  END IF;
+
+  SELECT * INTO v_receipt
+    FROM gm_adventure.transition_receipts
+   WHERE room_id=p_room_id AND commit_id=p_commit_id;
+
+  IF NOT FOUND THEN
+    RETURN pg_catalog.jsonb_build_object(
+      'status','not_found','room_id',p_room_id,'commit_id',p_commit_id
+    );
+  END IF;
+
+  RETURN pg_catalog.jsonb_build_object(
+    'status','found',
+    'receipt',v_receipt.result->'receipt'
+  );
+END;
+$function$;
+ALTER FUNCTION public.gm_adventure_get_transition_receipt_v1(uuid,uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.gm_adventure_get_transition_receipt_v1(uuid,uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.gm_adventure_get_transition_receipt_v1(uuid,uuid) TO service_role;
+
 CREATE OR REPLACE FUNCTION public.gm_adventure_initialize_cursor_v1(
   p_room_id uuid,
   p_package_id text,
