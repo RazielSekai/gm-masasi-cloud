@@ -488,7 +488,7 @@ BEGIN
       RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','rejected',
         'error_code','SPELL_SLOT_COUNTERS_INVALID');
     END IF;
-    v_slot_used:=(v_used_slots->>p_slot_level::text)::integer;
+    v_slot_used:=coalesce((v_used_slots->>p_slot_level::text)::integer,0);
     v_slot_total:=gm_combat.spell_slot_total_v1(v_class,v_subclass,v_character_level,p_slot_level,v_created_slots);
     IF v_slot_total<1 OR v_slot_used>=v_slot_total THEN
       RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','rejected',
