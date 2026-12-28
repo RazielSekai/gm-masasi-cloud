@@ -26,14 +26,21 @@ Desteklenen kanıt referansları mevcut kaynaklarla sınırlıdır:
 
 Bu sürüm yalnızca GM'nin mevcut salt-okunur bekleyen yetenek kontrolü projeksiyonunu kanıt kaynağı olarak tanır. S-02 silah saldırısı makbuzu ve inisiyatif sonucu için Gözcüye uygun, oda kapsamlı okuma projeksiyonu henüz yoktur; bu sonuçlar V1'de olay kanıtı olarak kabul edilmez. Model `proof_status`, sonuç toplamı, isabet/hasar uygulaması, kaynak snapshot'ı, oda kimliği, tur numarası veya V4 request kimliği seçemez. Oda/tur/request bağlamı sunucunun güvenilir girdisinden gelir.
 
-**Bir referansın yazım biçiminin geçerli olması, kaynağın gerçekten var olduğunu veya bu olayı kanıtladığını göstermez.** Sonraki resolver adımında kaynak aynı oda ve tur içinde yeniden okunmalıdır. Memory shadow olayı için `run status=applied` ve `proof_status=source_confirmed` gerekli ilk eşiklerdir; ancak tek başlarına yeterli değildir. Resolver ayrıca `event_kind`, `collection`, `change_type`, `claim` ve `evidence_snapshot` alanlarının önerilen olay türünü gerçekten destekleyip desteklemediğini denetlemelidir. Örneğin oyuncu mesajının kaydı eylemin denendiğini gösterebilir, fakat keşfin veya görevin başarıyla tamamlandığını tek başına kanıtlamaz. `gm_authored`, `historical_reference`, `unverified`, `missing`, `orphan` veya `stale` tek başına macera ilerlemesi kanıtı sayılmamalıdır. GM_UPDATE_V4 makbuzu yalnızca turun kaydedildiğini gösterir; anlatıdaki dünya iddiasının nesnel doğruluğunu değil. Oyuncu mesajı yalnızca girişimi gösterir; başarıyı değil.
+**Bir referansın yazım biçiminin geçerli olması, kaynağın gerçekten var olduğunu veya bu olayı kanıtladığını göstermez.** Resolver kaynakları aynı oda ve tur için sunucu tarafında okunmuş projeksiyonlardan alır; beklenen oda kimliği bu kaynak paketinin içinden değil, bağımsız ve güvenilir çağıran bağlamından verilir. Memory shadow olayı için `run status=applied` ve `proof_status=source_confirmed` gerekli ilk eşiklerdir; ancak tek başlarına yeterli değildir. Resolver ayrıca `event_kind`, `collection`, `change_type`, `claim` ve `evidence_snapshot` alanlarının önerilen olay türünü gerçekten destekleyip desteklemediğini denetlemelidir. Örneğin oyuncu mesajının kaydı eylemin denendiğini gösterebilir, fakat keşfin veya görevin başarıyla tamamlandığını tek başına kanıtlamaz. `gm_authored`, `historical_reference`, `unverified`, `missing`, `orphan` veya `stale` tek başına macera ilerlemesi kanıtı sayılmamalıdır. GM_UPDATE_V4 makbuzu yalnızca turun kaydedildiğini gösterir; anlatıdaki dünya iddiasının nesnel doğruluğunu değil. Oyuncu mesajı yalnızca girişimi gösterir; başarıyı değil.
 
-Geçiş adayları, yalnızca sunucu tarafından verilen aktif düğümün paket içindeki geçişlerine bağlanabilir ve aynı önerideki olay operation_id'lerine referans vermelidir. Bu doğrulama **geçişi kabul etmez ve aktif düğümü ilerletmez**.
+## Kanıt Resolver V1
+
+`supabase/functions/_shared/adventure-evidence-resolver.v1.ts` öneriyi ve paket sözleşmesini yeniden doğrular; ardından kaynak referanslarını aynı oda ve tur için sunulmuş kayıtlarla eşleştirir. Kaynak paketi en fazla 200 kayıt içerebilir ve bilinmeyen alan, yinelenen kaynak kimliği veya oda uyuşmazlığında bütün çözümleme durur. Oda kimliği, Resolver çağrısına kaynak paketinden bağımsız olarak verilmelidir.
+
+Resolver kaynak seviyelerini birbirine karıştırmaz: oyuncu mesajı `attempt_only`, S-02 kontrol makbuzu `mechanical_result`, V4 makbuzu `durable_turn_commit`, doğrulanmış Memory Shadow kaydı ise `source_confirmed_provenance` üretir. Hiçbir seviye kendi başına dünya gerçeğini doğrulamaz. Resolver'ın ürettiği her olayda `truth_confirmed=false` ve `advancement_eligible=false` sabittir. Memory Shadow için run'ın `applied`, olayın `source_confirmed` olması yanında iddia, event kind, collection, change type, subject ve snapshot da eşleşmelidir. NPC kayıtları mevcut V4 adaptörünün kullandığı `npc_record` olay türüyle doğrulanır.
+
+V1, S-02 silah saldırısı ve inisiyatif makbuzları için okuma projeksiyonu kullanmaz. `node_reached` olayı da mevcut hafıza adaptöründe düğüm kimlikli kanonik bir olay olarak üretilmediği için Resolver tarafından doğrulanmaz.
+
+Geçiş adayları yalnızca sunucu tarafından verilen aktif düğümün paket içindeki geçişlerine bağlanabilir ve aynı önerideki olay operation_id'lerine referans vermelidir. Bütün kanıtlar çözümlense bile geçiş, türlenmiş bir tamamlanma politikası tanımlanana kadar `blocked` kalır. Bu doğrulama **geçişi kabul etmez ve aktif düğümü ilerletmez**.
 
 ## Bilinçli olarak kapsam dışı
 
 - Aktif oda/kampanya ilerleme durumu ve olay defteri yoktur.
-- Kanıt referanslarının gerçek kaynaklara karşı çözülmesi yoktur.
 - Kanıt gücü değerlendirmesi, geçiş kabulü veya dal ilerletme yoktur.
 - Gemini / Macera Gözcüsü çağrısı yoktur.
 - GM Orchestrator veya GM Context bağlantısı yoktur.
@@ -51,4 +58,4 @@ node --experimental-strip-types --test \
   supabase/functions/_shared/adventure-evidence.v1.test.mjs
 ```
 
-İki doğrulayıcı da giriş nesnesini değiştirmez. Başarılı sonuç orijinal nesneyi; başarısız sonuç sabit issue kodları ve JSON yollarını döndürür.
+Paket ve Gözcü doğrulayıcıları giriş nesnelerini değiştirmez. Resolver da saf ve salt-okunurdur; başarısız olayları ayrı listeler, bütün öneri çözümlenmediyse `ok=false` döndürür. Hiçbir dosya canlı akış tarafından çağrılmaz.
