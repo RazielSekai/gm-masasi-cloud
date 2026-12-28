@@ -26,6 +26,7 @@ DECLARE
   v_hit boolean := false;
   v_attempt integer;
   v_target_hp_before integer;
+  v_approved_sheet jsonb;
 BEGIN
   IF to_regprocedure('public.s02_roll_gm_weapon_attack_v1(text,text,integer)') IS NULL
      OR NOT has_function_privilege('authenticated',
@@ -38,51 +39,24 @@ BEGIN
   SELECT * INTO v_encounter FROM gm_combat.encounters WHERE room_id=v_room AND status='active';
   IF NOT FOUND THEN RAISE EXCEPTION 'S02_WEAPON_ATTACK_ACTIVE_ENCOUNTER_FIXTURE_MISSING'; END IF;
 
-  -- Synthetic exception test: a Wizard with a valid explicit longsword grant
-  -- wears padded armor without proficiency. A GM attack marker grants advantage;
-  -- the armor rule must cancel it to a single normal d20 roll.
-  UPDATE gm_s02.bindings
-     SET approved_sheet =
-       jsonb_set(
-         jsonb_set(
-           jsonb_set(
-             jsonb_set(
-             jsonb_set(
-               jsonb_set(
-                 coalesce(approved_sheet,'{}'::jsonb),
-                 '{class}',to_jsonb('Wizard'::text),true
-               ),
-               '{weaponProficiencies}',
-               '["Uzun Kılıç","Longsword"]'::jsonb,true
-             ),
-             '{classWeaponProficiencies}','[]'::jsonb,true
-           ),
-             '{armorProficiencies}','[]'::jsonb,true
-           ),
-           '{classArmorProficiencies}','[]'::jsonb,true
-         ),
-         '{inventoryState}',
-         coalesce(approved_sheet->'inventoryState','{}'::jsonb)
-           || jsonb_build_object(
-             'items',
-             coalesce(approved_sheet #> '{inventoryState,items}','[]'::jsonb)
-               || jsonb_build_array(jsonb_build_object(
-                 'instanceId','weapon-armor-test-padded',
-                 'catalogId','phb:dolgu-zirh',
-                 'name','Dolgu Zırh','quantity',1,'equippedSlot','armor',
-                 'snapshot',jsonb_build_object(
-                   'id','phb:dolgu-zirh','name','Dolgu Zırh','category','armor',
-                   'armorType','Hafif','stealthDisadvantage',true
-                 )
-               ))
-           ),true
-       ),
-       revision=revision+1,
-       approved_revision=revision+1
+  -- The approved sheet was created before the encounter in npc-initiative-receipts.sql.
+  -- Do not mutate it here: Combat Owner must see the exact character revision captured
+  -- when the encounter was seeded.
+  SELECT approved_sheet INTO v_approved_sheet
+    FROM gm_s02.bindings
    WHERE room_id=v_room AND member_id=v_pc_one;
-  IF NOT FOUND THEN RAISE EXCEPTION 'S02_WEAPON_ATTACK_ARMOR_BINDING_MISSING'; END IF;
-
-  -- Weapon and class data were part of the initial GM-approved sheet before encounter seeding.
+  IF v_approved_sheet IS NULL
+     OR v_approved_sheet->>'class'<>'Wizard'
+     OR NOT (v_approved_sheet->'weaponProficiencies' @> '["Uzun Kılıç"]'::jsonb)
+     OR NOT EXISTS (
+       SELECT 1
+         FROM jsonb_array_elements(coalesce(v_approved_sheet #> '{inventoryState,items}','[]'::jsonb)) item(value)
+        WHERE item.value->>'equippedSlot'='armor'
+          AND item.value->>'name'='Dolgu Zırh'
+          AND item.value #>> '{snapshot,armorType}'='Hafif'
+     ) THEN
+    RAISE EXCEPTION 'V5_ARMOR_ATTACK_APPROVED_SHEET_FIXTURE_INVALID: %',v_approved_sheet;
+  END IF;
 
   -- Make PC 1 the fixture's current actor. The encounter revision is advanced,
   -- so every later attack receipt binds to this exact combat revision.
