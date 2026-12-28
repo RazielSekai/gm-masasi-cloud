@@ -1682,7 +1682,7 @@ export function mergeCurrentTurnNpcSceneUpserts(
     typeof bridge.resolved_beat === "string" ? bridge.resolved_beat : "",
   ].join(" ");
   const turnTokens = new Set(
-    [...turnText.matchAll(/[\\p{L}][\\p{L}\\p{M}-]*/gu)].map((match) => normalizeNpcNameMatch(match[0])),
+    [...turnText.matchAll(/[\p{L}][\p{L}\p{M}-]*/gu)].map((match) => normalizeNpcNameMatch(match[0])),
   );
 
   const presenceUpdates = new Map<string, boolean>();
@@ -1691,7 +1691,7 @@ export function mergeCurrentTurnNpcSceneUpserts(
     const id = String(npc.id || npc.key || npc.npc_id || "");
     if (!NPC_ID_RE.test(id)) continue;
     const nameTokens = typeof npc.name === "string"
-      ? npc.name.split(/[\\s-]+/u).map(normalizeNpcNameMatch).filter((token) => token.length >= 3)
+      ? npc.name.split(/[\s-]+/u).map(normalizeNpcNameMatch).filter((token) => token.length >= 3)
       : [];
     if (!nameTokens.length || !nameTokens.every((token) => turnTokens.has(token))) continue;
     // Last explicit update for a given NPC wins, matching the memory upsert order.
