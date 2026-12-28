@@ -1117,6 +1117,8 @@ test("Gemini-created consequential NPC receives its private profile in the same 
     revision: 1,
   };
 
+  const autoAgendaFixture = "Muhafız, geçitteki rüşvet ağını açığa çıkarmadan önce kervanlardan pay almaya devam etmek istiyor. Raziel'in güvenini kazanıp kimin hangi yükü taşıdığını öğrenerek bu bilgiyi kendi nüfuzunu artırmak için kullanmayı planlıyor.";
+
   const autoMemoryFixture = {
     version: 1,
     revision: 8,
@@ -1182,11 +1184,12 @@ test("Gemini-created consequential NPC receives its private profile in the same 
       run_id: "40000000-0000-4000-8000-000000000001",
       status: "previewed",
     },
-    dnd_apply_gm_update_v4: {
+    dnd_apply_gm_update_v4_with_npc_agendas: {
       ok: true,
       mechanical_status: "applied",
       narrative_status: "applied",
       narrative_digest: "a".repeat(32),
+      npc_private_agendas_seeded: 1,
     },
   };
 
@@ -1234,7 +1237,7 @@ test("Gemini-created consequential NPC receives its private profile in the same 
           type: "model_output",
           content: [{
             type: "text",
-            text: JSON.stringify(autoProfileFixture),
+            text: JSON.stringify({ profile: autoProfileFixture, private_agenda: autoAgendaFixture }),
           }],
         }],
         usage: {
@@ -1312,10 +1315,10 @@ test("Gemini-created consequential NPC receives its private profile in the same 
   assert.doesNotMatch(profileInput, /private_agenda|system_instruction/i);
 
   assert.equal(profileRequest.response_format[0].mime_type, "application/json");
-  assert.equal(
-    profileRequest.response_format[0].schema.additionalProperties,
-    false
-  );
+  assert.equal(profileRequest.response_format[0].schema.additionalProperties, false);
+  assert.ok(profileRequest.response_format[0].schema.properties.profile);
+  assert.ok(profileRequest.response_format[0].schema.properties.private_agenda);
+  assert.match(profileInput, /somut kişisel amacı/);
 
   // Neither the initial narrator request nor its continuation receives the profile.
   for (const request of [narratorSubmit, narratorFinal]) {
@@ -1353,6 +1356,10 @@ test("Gemini-created consequential NPC receives its private profile in the same 
   assert.ok(appliedNpc);
   assert.deepEqual(shadowNpc.personality_profile_v1, autoProfileFixture);
   assert.deepEqual(appliedNpc.personality_profile_v1, autoProfileFixture);
+  assert.deepEqual(applyPayload.p_private_agenda_seeds, [{
+    npc_id: autoNpcFixture.id,
+    private_agenda: autoAgendaFixture,
+  }]);
 
   assert.equal(appliedMemory.revision, 9);
   assert.equal(applyPayload.p_update.base_revision, 8);
