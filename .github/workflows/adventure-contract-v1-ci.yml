@@ -46,3 +46,11 @@ jobs:
             supabase/functions/_shared/adventure-evidence.v1.test.mjs \
             supabase/functions/_shared/adventure-evidence-resolver.v1.test.mjs \
             supabase/functions/_shared/adventure-transition-commit.v1.test.mjs
+
+      - name: Set up Deno for TypeScript checks
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type-check adventure transition commit and imports
+        run: deno check supabase/functions/_shared/adventure-transition-commit.v1.ts
