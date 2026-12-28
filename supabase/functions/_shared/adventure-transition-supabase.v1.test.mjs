@@ -244,3 +244,18 @@ test("ağ hatası ve RPC zaman aşımı standart hata kodlarına çevrilir", asy
   const network = make(async () => { throw new Error("connection details"); });
   await assert.rejects(() => network.deps.getCursor(ROOM), /ADVENTURE_SUPABASE_RPC_NETWORK_ERROR/);
 });
+
+test("yanıt gövdesi beklerken timeout uygulanır ve ayrıntı sızdırılmaz", async () => {
+  const deps = createAdventureTransitionSupabaseDependenciesV1({
+    supabaseUrl: URL,
+    serviceRoleKey: KEY,
+    timeoutMs: 500,
+    fetchImpl: async (_url, init) => await new Promise((_resolve, reject) => {
+      init.signal.addEventListener("abort", () => reject(new Error("private network detail")), { once: true });
+    }),
+  });
+  await assert.rejects(
+    () => deps.getCursor(ROOM),
+    error => error.message === "ADVENTURE_SUPABASE_RPC_TIMEOUT",
+  );
+});
