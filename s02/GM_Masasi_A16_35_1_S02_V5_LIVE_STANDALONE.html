@@ -6089,7 +6089,7 @@ if(typeof module==='object'&&module.exports)module.exports=api;else g.GMSceneEng
       return inventorySyncItemResources(item,INVENTORY_CATALOG_BY_ID.get(catalogId)||snapshot);
     }).filter(x=>x.quantity>0);
     for(const it of items){const def=INVENTORY_CATALOG_BY_ID.get(it.catalogId)||it.snapshot;if((it.equippedSlot==='mainHand'||it.equippedSlot==='offHand')&&inventoryIsRangedWeapon(def)){if(!items.some(other=>other!==it&&other.equippedSlot==='rangedWeapon'))it.equippedSlot='rangedWeapon';else it.equippedSlot='';}if(it.equippedSlot==='wondrous'){const inferred=inventorySlotFor(def);if(inferred==='ring')it.equippedSlot=!items.some(other=>other!==it&&other.equippedSlot==='ring1')?'ring1':!items.some(other=>other!==it&&other.equippedSlot==='ring2')?'ring2':'';else if(inferred==='bag'||inferred==='wondrous')it.equippedSlot='';else it.equippedSlot=items.some(other=>other!==it&&other.equippedSlot===inferred)?'':inferred;}}
-    for(const item of items){if(!item.containerInstanceId)continue;const parent=items.find(x=>x.instanceId===item.containerInstanceId);const parentDef=parent?inventoryDefinition(parent):null;const itemDef=inventoryDefinition(item);if(!parent||!parentDef?.containerCapacity?.maxWeightLb||item.equippedSlot||itemDef?.containerCapacity?.maxWeightLb||parent.instanceId===item.instanceId)item.containerInstanceId='';}
+    for(const item of items){if(!item.containerInstanceId)continue;const parent=items.find(x=>x.instanceId===item.containerInstanceId);const parentDef=parent?inventoryDefinition(parent):null;const itemDef=inventoryDefinition(item);if(!parent||!parentDef?.containerCapacity?.maxWeightLb||item.equippedSlot||itemDef?.containerCapacity||parent.instanceId===item.instanceId)item.containerInstanceId='';}
     const appliedOps=(Array.isArray(r.appliedOps)?r.appliedOps:[]).map(x=>String(x).slice(0,100)).slice(-100);
     const activeEffects=(Array.isArray(r.activeEffects)?r.activeEffects:[]).filter(x=>x&&typeof x==='object').slice(-60).map((x,i)=>{
       const effects=x.effects&&typeof x.effects==='object'?x.effects:{};
@@ -6467,7 +6467,7 @@ function inventoryBagUiFromModal(modal){
   function inventoryFormatItemWeight(def){const n=Number(def?.weight);return Number.isFinite(n)&&n>0?`${n.toLocaleString('tr-TR',{maximumFractionDigits:2})} lb`:'';}
   function inventoryContainerStorageControlHtml(item,state){
     const definition=inventoryDefinition(item);
-    if(item.equippedSlot||inventoryContainerLimit(item)!==null||['mount','vehicle','mount_armor_multiplier'].includes(definition.carryWeightMode))return '';
+    if(item.equippedSlot||definition.containerCapacity||['mount','vehicle','mount_armor_multiplier'].includes(definition.carryWeightMode))return '';
     const containers=(state.items||[]).filter(x=>x.instanceId!==item.instanceId&&inventoryContainerLimit(x)!==null&&!x.equippedSlot);
     if(!containers.length)return '';
     const itemData={...definition,...item};
@@ -7361,7 +7361,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
       if (!parent) { errors.push({ code: 'missing_container', itemId, containerId: parentId, message: `${label}: yerleştirildiği kap envanterde bulunamadı.` }); continue; }
       if (parentId === itemId) { errors.push({ code: 'self_container', itemId, containerId: parentId, message: `${label}: bir eşya kendisinin içine yerleştirilemez.` }); continue; }
       if (item?.equippedSlot) { errors.push({ code: 'equipped_item', itemId, containerId: parentId, message: `${label}: kuşanılmış eşya kap içine yerleştirilemez.` }); continue; }
-      if (containerWeightLimitLb(item) !== null) { errors.push({ code: 'nested_container', itemId, containerId: parentId, message: `${label}: bu sürümde kaplar başka kapların içine yerleştirilemez.` }); continue; }
+      if (item?.containerCapacity || item?.snapshot?.containerCapacity) { errors.push({ code: 'nested_container', itemId, containerId: parentId, message: `${label}: bu sürümde kaplar başka kapların içine yerleştirilemez.` }); continue; }
       const limit = containerWeightLimitLb(parent);
       if (limit === null) { errors.push({ code: 'unsupported_container', itemId, containerId: parentId, message: `${label}: bu kabın kaynakta doğrulanabilir bir eşya ağırlık sınırı yok.` }); continue; }
       const weight = knownItemWeightLb(item);
@@ -7385,7 +7385,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     if (!containerId || itemId === containerId) return Object.freeze({ ok: false, reason: 'Bir kap kendisinin içine konamaz.' });
     if (item?.equippedSlot) return Object.freeze({ ok: false, reason: 'Kuşanılmış eşya kap içine konamaz.' });
     if (['mount', 'vehicle', 'mount_armor_multiplier'].includes(String(item?.carryWeightMode || ''))) return Object.freeze({ ok: false, reason: 'Binek, araç veya binek zırhı kişisel kap içine konamaz.' });
-    if (containerWeightLimitLb(item) !== null) return Object.freeze({ ok: false, reason: 'Bu sürümde iç içe kap desteklenmiyor.' });
+    if (item?.containerCapacity || item?.snapshot?.containerCapacity) return Object.freeze({ ok: false, reason: 'Bu sürümde iç içe kap desteklenmiyor.' });
     if (containerWeightLimitLb(container) === null) return Object.freeze({ ok: false, reason: 'Bu kabın doğrulanabilir bir pound sınırı yok.' });
     if (knownItemWeightLb(item) === null) return Object.freeze({ ok: false, reason: 'Eşyanın kaynak ağırlığı bilinmiyor; kapasite doğrulanamaz.' });
     return Object.freeze({ ok: true, reason: '' });
