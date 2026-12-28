@@ -207,10 +207,11 @@ export function validateAdventureWatchProposal(
   if (value.package_id !== adventure.package_id) add(out, "package_mismatch", "package_id", "Gözcü çıktısı başka bir macera paketine ait.");
   if (value.package_version !== adventure.package_version) add(out, "package_version_mismatch", "package_version", "Gözcü çıktısı başka bir paket sürümüne ait.");
 
-  const activeNode = adventure.chapters
-    .flatMap((chapter: Dict) => Array.isArray(chapter.nodes) ? chapter.nodes : [])
+  const packageChapters = Array.isArray(adventure.chapters) ? adventure.chapters : [];
+  const activeNode = packageChapters
+    .flatMap((chapter: unknown) => isRecord(chapter) && Array.isArray(chapter.nodes) ? chapter.nodes : [])
     .find((node: unknown) => isRecord(node) && node.node_id === activeNodeId);
-  if (!activeNode || !isRecord(activeNode)) {
+  if (!isRecord(activeNode)) {
     add(out, "active_node_missing", "active_node_id", "Sunucunun sağladığı aktif düğüm paket içinde bulunmuyor.");
     return { ok: false, proposal: null, issues: out };
   }
