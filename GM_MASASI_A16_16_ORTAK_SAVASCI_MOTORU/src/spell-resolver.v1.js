@@ -16,6 +16,11 @@
   }
   function out(status, code, message, extra) { return Object.assign({ status: status, code: code || null, message: message || null,
     mechanical_result: null, event_drafts: [], required_inputs: [], narrative_handoff: null }, extra || {}); }
+  function cloneJson(value) { return JSON.parse(JSON.stringify(value)); }
+  function isSpellCastEffect(effect) {
+    // Legacy fixtures without trigger metadata are treated as immediate.
+    return !obj(effect && effect.trigger) || effect.trigger.event_type === 'spell_cast';
+  }
 
   function sameRevisionMap(a, b) {
     if (!obj(a) || !obj(b)) return false;
@@ -150,8 +155,9 @@
       return { ok: false, code: 'PLAN_ATTACK_INSTANCES_INVALID',
         message: 'Plan saldırı örneklerini dizi olarak taşımalı.' };
     }
-    var attackEffectIds = new Set(spell.effects.filter(function (effect) { return effect.kind === 'attack'; })
-      .map(function (effect) { return effect.effect_id; }));
+    var attackEffectIds = new Set(spell.effects.filter(function (effect) {
+      return effect.kind === 'attack' && isSpellCastEffect(effect);
+    }).map(function (effect) { return effect.effect_id; }));
     var instanceIds = new Set();
     var instanceIndexes = new Set();
     for (var ai = 0; ai < plan.attack_instances.length; ai++) {
@@ -195,13 +201,13 @@
     if (!integer(receipt.caster_level, 1, 20) || receipt.caster_level !== input.caster_level) return false;
     var hasSave = plan.effects.some(function (planned) {
       var source = input.spell.effects.find(function (candidate) { return candidate.effect_id === planned.effect_id; });
-      return source && obj(source.save);
+      return source && isSpellCastEffect(source) && obj(source.save);
     });
     if (hasSave && (!integer(input.save_dc, 1, 40) || receipt.spell_save_dc !== input.save_dc)) return false;
     if (!hasSave && receipt.spell_save_dc !== undefined && receipt.spell_save_dc !== null &&
         !integer(receipt.spell_save_dc, 1, 40)) return false;
     var hasCharacterLevelAttackScaling = input.spell.effects.some(function (effect) {
-      return effect.kind === 'attack' && Array.isArray(effect.scaling) &&
+      return effect.kind === 'attack' && isSpellCastEffect(effect) && Array.isArray(effect.scaling) &&
         effect.scaling.some(function (scale) { return obj(scale) && scale.by === 'character_level' &&
           ['beam_count', 'ray_count', 'attack_count'].indexOf(scale.property) >= 0; });
     });
@@ -218,6 +224,20 @@
       sameRevisionMap(receipt.snapshot_revisions, operation.snapshot_revisions) &&
       sameStrings(receipt.target_ids, plan.target_ids) &&
       sameAttackInstances(Array.isArray(receipt.attack_instances) ? receipt.attack_instances : [], plan.attack_instances);
+  }
+
+  function isSupportedAttackResolvedChildEffect(effect, effects) {
+    var trigger = effect && effect.trigger;
+    var conditions = obj(trigger) && obj(trigger.conditions) ? trigger.conditions : null;
+    if (!obj(trigger) || trigger.event_type !== 'attack_resolved' || !conditions ||
+        ['hit', 'miss'].indexOf(conditions.attack_outcome) < 0 ||
+        ['automatic', 'optional', 'on_demand'].indexOf(trigger.activation) < 0 ||
+        ['caster', 'attacker', 'target', 'affected_creature', 'any_creature', 'owner', 'other'].indexOf(trigger.actor_role) < 0 ||
+        !validToken(trigger.armed_by_effect_id, 120) || typeof trigger.consume_on_trigger !== 'boolean') return false;
+    var unsupportedConditions = ['saving_throw_outcome', 'movement', 'area', 'resource', 'check_kind', 'use_count'];
+    if (unsupportedConditions.some(function (key) { return conditions[key] !== null && conditions[key] !== undefined; })) return false;
+    var source = effects.find(function (candidate) { return candidate.effect_id === trigger.armed_by_effect_id; });
+    return !!(source && source.kind === 'attack' && isSpellCastEffect(source));
   }
 
   function isSharedDamageEffect(effect) {
@@ -314,7 +334,7 @@
 
     for (var attackEffectIndex = 0; attackEffectIndex < spell.effects.length; attackEffectIndex++) {
       var attackEffect = spell.effects[attackEffectIndex];
-      if (attackEffect.kind !== 'attack') continue;
+      if (attackEffect.kind !== 'attack' || !isSpellCastEffect(attackEffect)) continue;
       var expectedAttackCount = attackInstanceCount(attackEffect, operationContext.total_character_level, plan.slot_level);
       var actualAttackInstances = plan.attack_instances.filter(function (instance) { return instance.effect_id === attackEffect.effect_id; });
       if (!expectedAttackCount || actualAttackInstances.length !== expectedAttackCount ||
@@ -327,11 +347,24 @@
     if (typeof x.verifyReceipt !== 'function') return out('unsupported', 'ROLL_VERIFIER_REQUIRED',
       'Zar makbuzlarını doğrulayan yetkili adapter gerekli.');
 
-    var unsupportedEffects = spell.effects.filter(function (effect) { return ['attack', 'damage'].indexOf(effect.kind) < 0; });
+    var unsupportedEffects = spell.effects.filter(function (effect) {
+      return isSpellCastEffect(effect) && ['attack', 'damage'].indexOf(effect.kind) < 0;
+    });
     if (unsupportedEffects.length) return out('unsupported', 'EFFECT_RECIPE_UNSUPPORTED',
-      'Bu recipe mevcut ortak savaş event modeline güvenli biçimde çevrilemiyor.', {
+      'Büyü atımında hemen çözümlenmesi gereken efekt türü bu resolver sürümünde desteklenmiyor.', {
         required_inputs: unsupportedEffects.map(function (effect) {
           return { kind: 'special_handler', effect_id: effect.effect_id, effect_kind: effect.kind };
+        })
+      });
+    var unsupportedTriggers = spell.effects.filter(function (effect) {
+      return !isSpellCastEffect(effect) && !isSupportedAttackResolvedChildEffect(effect, spell.effects);
+    });
+    if (unsupportedTriggers.length) return out('unsupported', 'TRIGGER_RECIPE_UNSUPPORTED',
+      'Gecikmeli efekt yalnızca aynı büyü atımındaki saldırının doğrulanmış isabet/ıskalama sonucuna bağlıysa bu aşamada eşleştirilebilir.', {
+        required_inputs: unsupportedTriggers.map(function (effect) {
+          return { kind: 'typed_trigger_handler', effect_id: effect.effect_id,
+            event_type: obj(effect.trigger) ? effect.trigger.event_type || null : null,
+            armed_by_effect_id: obj(effect.trigger) ? effect.trigger.armed_by_effect_id || null : null };
         })
       });
 
@@ -447,6 +480,7 @@
     var usedReceiptIds = new Set();
     for (var eIndex = 0; eIndex < spell.effects.length; eIndex++) {
       var effect = spell.effects[eIndex];
+      if (!isSpellCastEffect(effect)) continue;
       var sharedAreaDamage = isSharedDamageEffect(effect);
       var sharedDamageReceipt = null;
       var sharedDamageMissing = false;
@@ -579,6 +613,32 @@
       }
     }
 
+    var matchedTriggers = [];
+    spell.effects.forEach(function (effect) {
+      if (isSpellCastEffect(effect)) return;
+      var trigger = effect.trigger;
+      var expectedOutcome = trigger.conditions.attack_outcome;
+      attackResults.forEach(function (attackResult) {
+        if (attackResult.effect_id !== trigger.armed_by_effect_id || attackResult.outcome !== expectedOutcome) return;
+        matchedTriggers.push({
+          effect_id: effect.effect_id,
+          effect_kind: effect.kind,
+          trigger_event: 'attack_resolved',
+          actor_role: trigger.actor_role,
+          activation: trigger.activation,
+          attack_outcome: expectedOutcome,
+          armed_by_effect_id: trigger.armed_by_effect_id,
+          consume_on_trigger: trigger.consume_on_trigger,
+          source_actor_id: operation.caster_id,
+          source_target_id: attackResult.target_id,
+          source_attack_instance_id: attackResult.attack_instance_id,
+          source_attack: cloneJson(attackResult),
+          effect_recipe: cloneJson(effect),
+          execution_status: 'matched_pending_handler'
+        });
+      });
+    });
+
     var unused = receipts.filter(function (receipt) { return !usedReceiptIds.has(receipt.receipt_id); });
     if (unused.length) return out('rejected', 'ROLL_RECEIPT_UNEXPECTED',
       'Çözümde kullanılmayan veya sonucu henüz oluşmamış bir zar makbuzu gönderildi.', {
@@ -590,7 +650,8 @@
     return out('resolved', null, null, { event_drafts: drafts,
       mechanical_result: { operation_id: operation.operation_id, request_digest: operation.request_digest,
         spell_id: spell.id, snapshot_revisions: operation.snapshot_revisions, slot_level: plan.slot_level,
-        attacks: attackResults, targets: targetResults, roll_receipt_ids: Array.from(usedReceiptIds) },
+        attacks: attackResults, targets: targetResults, matched_triggers: matchedTriggers,
+        roll_receipt_ids: Array.from(usedReceiptIds) },
       narrative_handoff: { text: spell.name_tr + ' büyüsünün doğrulanmış mekanik sonucu hazır.' } });
   }
 
