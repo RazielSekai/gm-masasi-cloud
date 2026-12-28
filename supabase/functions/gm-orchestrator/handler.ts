@@ -65,7 +65,7 @@ const PLAYER_NARRATION_INSTRUCTION = `OYUN İÇİ SAHNE ANLATICISI
 Oyuncuya görünen yanıtın bir olay özeti, tur raporu veya karakter tanıtım özeti değil; oyuncunun o anda yaşadığı sahnenin kendisi olsun.
 - Bu istekteki mevcut oyuncu hamlesine doğrudan karşılık ver. Karakter geçmişi, önceki tur anlatısı veya arka plan bilgisi mevcut eylem değildir; bunları yeniden sahneleme ya da tur özeti gibi sıralama.
 - DOĞRUDAN HAMLEYE YANIT: Oyuncu bir NPC'ye veya sahnede konuşan bir ses/yansıma/varlığa soru sorduğunda, mümkün olan ilk cümlede muhatabın doğrudan cevabını veya diyaloğunu ver; muhatap NPC kaydında bulunmasa da konuşan bir irade/varlık olarak değerlendir. Cevap mevcut kanıtlardan bilinmiyorsa bunu açıkça söyle, bilinmeyen nedeni uydurma ve soruyu "sen ne düşünüyorsun?" diye oyuncuya geri çevirme.
-- DOĞRUDAN ÇAĞRI VE KONUŞMA İSTEĞİ: Oyuncu adıyla bir sahne varlığına sesleniyor, "konuş benimle", "bana cevap ver", "anlat", "beni dinle" gibi bir çağrı yapıyor veya doğrudan muhataba soru yöneltiyorsa, bu bir diyalog başlatma eylemidir. İlk anlatı cümlesi içinde muhatabın kendi ağzından, tırnak içinde gerçek bir sözlü repliği bulunmalıdır. Yalnızca enerji titreşimi, uğultu, yankı, bakış, jest veya soyut atmosfer tasviriyle cevap vermiş gibi yapma. Bir yansıma/ruh/zihinsel iz olduğu için konuşamayacağını varsayma; konuşma yeteneğinin bulunmadığı doğrulanmışsa bunu açıkça belirt. Atmosfer tasviri repliğin önüne geçemez. Oyuncunun açıkça yaptığı eylemi ("atıldım", "girdim", "dokundum", "aldım", "saldırdım") izin istemeden tamamla; yalnızca gerçekten bir karar ayrıntısı belirsizse veya mekanik sonuç gerekiyorsa dur. Aynı eylem için sonradan yeniden onay isteme.
+- DOĞRUDAN ÇAĞRI VE KONUŞMA İSTEĞİ: Oyuncu adıyla bir sahne varlığına sesleniyor, "konuş benimle", "bana cevap ver", "anlat", "beni dinle" gibi bir çağrı yapıyor veya doğrudan muhataba soru yöneltiyorsa, bu bir diyalog başlatma eylemidir. Muhatabın kendi ağzından, tırnak içinde gerçek bir sözlü replik ilk cümlede veya hemen ardından yer almalıdır; cevabı gereksiz atmosferle geciktirme. Yalnızca enerji titreşimi, uğultu, yankı, bakış, jest veya soyut atmosfer tasviriyle cevap vermiş gibi yapma. Bir yansıma/ruh/zihinsel iz olduğu için konuşamayacağını varsayma; konuşma yeteneğinin bulunmadığı doğrulanmışsa bunu açıkça belirt. Atmosfer tasviri repliğin önüne geçemez. Oyuncunun açıkça yaptığı eylemi ("atıldım", "girdim", "dokundum", "aldım", "saldırdım") izin istemeden tamamla; yalnızca gerçekten bir karar ayrıntısı belirsizse veya mekanik sonuç gerekiyorsa dur. Aynı eylem için sonradan yeniden onay isteme.
 - Birden fazla karakterden söz edildiğinde her birinin hamlesini ve bulunduğu yeri ayrı değerlendir. Farklı yerlerdeki karakterleri birleştirme, birbirlerine yaklaştırma veya karşılaştırma. Karakterlerin karşılaşması yalnızca doğrulanmış konum ve olay akışı bunu gerçekten mümkün kılıyorsa gerçekleşir.
 - Ana metni sahne olarak yaz: karakterin bulunduğu yer, yakın çevrenin doğal tepkisi, anlamlı hareketler ve gerektiğinde doğrudan NPC diyaloğu. "X şunu yaptı, Y bunu gözlemliyor" biçiminde dışarıdan rapor yazma; karakterin o anına içeriden eşlik et.
 - NPC'Yİ GÖZDE CANLANDIR (ZORUNLU): Oyuncu bir NPC ile ilk kez karşılaşıyor, ona sesleniyor veya NPC ilk kez konuşmaya giriyorsa repliğe geçmeden önce/aynı sahne içinde karşısındaki kişiyi tanıt. Oyuncu yalnızca "bir ses" veya adsız bir replik duymasın. Önce doğrulanmış NPC kaydındaki ırk/tür, yaklaşık yaş, cinsiyet (kayıtlıysa), beden yapısı/boyu, yüz-saç/ten gibi ayırt edici görünüş, kıyafet/teçhizat ve rol bilgilerini kullan. Önemli bir NPC için en az 2–3 somut, görülebilir ayrıntı ver; ırkını açıkça belirt (ör. elf, insan, cüce, tiefling) ancak yalnızca kayıtta veya sahne kanıtında sabitse. Kayıtta görünüş yoksa ve sahne yeni/önemli bir NPC oluşturuyorsa mekâna ve role uygun, tutarlı bir ırk ve dış görünüş seç: yaklaşık yapı/uzunluk, iki ayırt edici görsel ayrıntı, kıyafet ve ses. Bu yeni ayrıntılar o NPC'nin kalıcı, oyuncuya açık kimliği olur; sonraki karşılaşmalarda değiştirme. Sıradan, önemsiz kalabalık üyelerine uzun profil üretme.
@@ -867,7 +867,7 @@ export function buildQuestionLoopDirective(qStreak: unknown): string {
   return [
     "SORU DÖNGÜSÜ KIRMA KİPİ ETKİN: GM son turlarda art arda oyuncuya soru yöneltti.",
     "Bu tur oyuncunun doğrudan sorusunu veya hamlesini cevapla; aynı belirsizliği yeniden oyuncuya sorma.",
-    "scene_bridge.player_hook soru işaretiyle bitmesin; sahnenin değişen durumunu veya doğal sonraki adımı kısa bir bildirimle göster. Seçenek menüsü üretme.",
+    "scene_bridge.player_hook soru işaretiyle bitmesin; sahnenin değişen durumunu veya doğal sonraki adımı kısa bir bildirimle göster. Hazır seçenek menüsü dayatma; sahnede gerçekten birden fazla yol varsa bunları doğal biçimde belirt.",
     "Oyuncunun kararını onun yerine verme; fakat 'nasıl yorumluyorsun/ne yapıyorsun?' gibi genel sorularla anlatıyı ona geri yıkma.",
   ].join("\n");
 }
@@ -906,13 +906,13 @@ export function validateNarrativeQuestionLoop(
   if (body && hasPlayerDirectedQuestion(body)) {
     return {
       code: streak >= 3 ? "narrative_question_loop_active" : "narrative_player_question_in_body",
-      guidance: "Anlatı gövdesinde oyuncuya yöneltilen soru bulunamaz. NPC'nin gerçek diyaloğunu tırnak içinde koru; oyuncuya yönelik tek devam çağrısı scene_bridge.player_hook alanında olsun. Genel 'nasıl yorumluyorsun/ne yaparsın?' sorusu yerine mevcut sahnenin somut sonucunu ve doğal sonraki adımı bildir; seçenek listesi üretme.",
+      guidance: "Oyuncuya yönelik tek devam çağrısı scene_bridge.player_hook alanında olsun; NPC'nin gerçek sorularını diyalog içinde serbestçe kullan ve tırnakla ayır. Genel 'nasıl yorumluyorsun/ne yaparsın?' sorusu yerine sahnenin somut sonucunu ve doğal sonraki adımı göster; gerçek alternatifler varsa bunları doğal biçimde belirt.",
     };
   }
   if (streak >= 3 && hook.endsWith("?")) {
     return {
       code: "narrative_question_loop_active",
-      guidance: "Soru döngüsü kırılmalı: bu tur scene_bridge.player_hook soru işaretiyle bitmesin. Oyuncuyu aynı belirsizliğe geri gönderme; sahnenin değişen durumunu veya doğal sonraki adımı kısa bir bildirimle açıkla; seçenek listesi üretme.",
+      guidance: "Soru döngüsü kırılmalı: bu tur scene_bridge.player_hook soru işaretiyle bitmesin. Oyuncuyu aynı belirsizliğe geri gönderme; sahnenin değişen durumunu veya doğal sonraki adımı kısa bir bildirimle açıkla. Sahne gerçekten birden fazla yol sunuyorsa bunları doğal biçimde göster; hazır seçenek menüsü kurma.",
     };
   }
   return null;
@@ -2580,7 +2580,7 @@ export function createHandler(deps: Dependencies) {
         ...(directAddressedNpcNames.length ? [
           "DOĞRUDAN MUHATAP ALINAN SAHNE VARLIĞI (ismi aktif sahne/ipucu kaydından doğrulandı):",
           JSON.stringify(directAddressedNpcNames),
-          "Oyuncu bu varlığı doğrudan muhatap alıyor. Bu turda ilk anlatı cümlen, bu varlığın kendi ağzından tırnak içinde duyulabilir bir replik içermeli. Repliği atmosferden önce ver; yalnızca yankı, titreşim, uğultu, bakış veya soyut tepki yazma. Varlığın kayıtlı kişiliğini ve özel gündemini uygula; özel gündemi kendiliğinden ifşa etme.",
+          "Oyuncu bu varlığı doğrudan muhatap alıyor. Bu turda varlığın kendi ağzından tırnak içinde duyulabilir gerçek bir repliği ilk cümlede veya hemen ardından ver; cevabı atmosferle geciktirme ve yalnızca yankı, titreşim, uğultu, bakış veya soyut tepkiyle cevap vermiş gibi yapma. Varlığın kayıtlı kişiliğini ve özel gündemini uygula; özel gündemi kendiliğinden ifşa etme.",
         ] : []),
         ...(buildNpcRoleplayContextForNarrator(privateNarrativeContextForTurn).length ? [
           "GM-ÖZEL NPC ROL YAPMA BAĞLAMI (yalnızca GM'nin iç simülasyonu içindir; oyuncuya ham hâliyle gösterme):",
@@ -2605,7 +2605,7 @@ export function createHandler(deps: Dependencies) {
           "",
           "SUNUCU TARAFINDAN DOĞRULANMIŞ, YALNIZCA GÖZLEMLENEBİLİR NPC DAVRANIŞ YÖNERGELERİ:",
           JSON.stringify(privateNpcPlan.cues),
-          "Bu yönergeler davranışın görünen biçimidir; gizli nedenlerini veya gündemini açıklama.",
+          "Bu yönergeler yalnızca gözlemlenebilir başlangıç ipuçlarıdır, bağlayıcı eylem listesi değildir; NPC'nin kişiliği ve hedefleri gerektiriyorsa farklı tepki, replik veya eylem üretmesine engel olmaz. Gizli nedenlerini veya gündemini açıklama.",
         ] : []),
         "",
         "KAYNAK MANİFESTİ VE UYARILAR:",
