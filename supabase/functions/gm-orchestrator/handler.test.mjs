@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHandler, validateDndActionResolutionContract, canonicalizeActionResolutionMarkers, normalizeNullableNoRollFields, buildSceneFailureProgressionDirective } from "./handler.ts";
+import { createHandler, validateDndActionResolutionContract, canonicalizeActionResolutionMarkers, normalizeNullableNoRollFields, buildSceneFailureProgressionDirective, isMetaClarificationQuestion, validateSuccessfulDiscoveryOutcome, buildQuestionLoopDirective, validateNarrativeQuestionLoop, narrativeMaxOutputCharacters, narrativeNeedsCompaction } from "./handler.ts";
 import { normalizePendingRollSubmission, normalizeJournalUpdates, normalizeMemoryPatch, V4_SUBMIT_TOOL } from "./v4-adapter.mjs";
 import { signRuntimeAttestation } from "../_shared/gm-v5-attestation.ts";
 import {
@@ -1988,6 +1988,75 @@ test("Gemini ability labels are canonicalized and missing abilities are inferred
     roster,
     "Ya yardım et ya da ikimizin de sonu gelecek diye haykırırım.",
   ).code, "dnd_action_resolution_skill_ability_mismatch");
+});
+
+test("meta clarification questions cannot create a D&D roll, while an in-world question remains a dialogue question", () => {
+  for (const message of ["nasıl yorumluyorum?", "nasıl birleştiriyorum?", "ne demek?", "nasıl yapacağım?", "hangi seçeneklerim var?"]) {
+    assert.equal(isMetaClarificationQuestion(message), true, message);
+  }
+  assert.equal(isMetaClarificationQuestion("beni neden kurtardın?"), false);
+  assert.equal(isMetaClarificationQuestion("Dahaka'ya gözdağı veriyorum."), false);
+
+  const roster = { players: [{ id: userId, display_name: "Test Oyuncusu" }] };
+  const marker = "[[ZAR_ISTEGI:" + userId + ":int:10:kontrol:arcana]]";
+  const issue = validateDndActionResolutionContract(
+    abilityCheckResolution({ actionSummary: "Raziel anı kırıntılarını anlamlandırmaya çalışır.", ability: "int", skill: "arcana", dc: 10, marker }),
+    "Raziel zihnini anı kırıntılarına odaklar.\n" + marker,
+    roster,
+    "nasıl birleştiriyorum?",
+  );
+  assert.equal(issue?.code, "dnd_action_resolution_meta_question_no_roll");
+  assert.equal(validateDndActionResolutionContract(
+    noRollResolution("Raziel Dahaka'ya neden kurtardığını sorar."),
+    "Dahaka'nın yansıması doğrudan cevap verir.",
+    roster,
+    "beni neden kurtardın?",
+  ), null);
+});
+
+test("successful knowledge checks require a concrete, player-visible and persistent clue", () => {
+  const receipt = {
+    request_kind: "check",
+    gm_prompt: "Dahaka'nın yansımasından gelen anı kırıntılarını Arcana ile çözümle.",
+    result: { success: true, ability: "int", skill: "arcana", total: 14, dc: 10 },
+  };
+  const generic = {
+    narrative: "Anı kırıntıları birleşir ve her şey bir anlam kazanır.",
+    memory_patch: { set: {}, upsert: { clues: [{ id: "clue-dahaka-yansimasi", summary: "Anı kırıntıları birleşti ve bir anlam kazandı." }] }, remove: {} },
+    scene_bridge: { resolved_beat: "Kontrol başarılı; anı kırıntıları birleşti ve bir anlam kazandı.", player_hook: "Yansıma bekler." },
+  };
+  assert.equal(validateSuccessfulDiscoveryOutcome(generic, [receipt], "nasıl birleştiriyorum?")?.code,
+    "dnd_successful_discovery_clue_required");
+
+  const specific = {
+    narrative: "Parçalar birleşince, yansımanın Dahaka'ya ait zihinsel bir iz olduğu ve kurtarılma anına ait görüntü taşıdığı belirginleşir.",
+    memory_patch: { set: {}, upsert: { clues: [{
+      id: "clue-dahaka-yansimasi",
+      title: "Dahaka'nın zihinsel izi",
+      summary: "Yansıma Dahaka'ya ait zihinsel bir izdir ve kurtarılma anına ait görüntü taşır.",
+      details: "Bu görüntü müdahalenin zamanını doğrular; Dahaka'nın Raziel'i neden kurtardığını tek başına açıklamaz.",
+    }] }, remove: {} },
+    scene_bridge: {
+      resolved_beat: "Başarılı çözümleme yansımanın Dahaka'ya ait zihinsel bir iz olduğunu ve görüntünün kurtarılma anını taşıdığını doğrular.",
+      player_hook: "Yansıma bekler.",
+    },
+  };
+  assert.equal(validateSuccessfulDiscoveryOutcome(specific, [receipt], "nasıl birleştiriyorum?"), null);
+});
+
+test("question-loop guard removes repeated closing questions after three consecutive question turns", () => {
+  assert.match(buildQuestionLoopDirective(11), /SORU DÖNGÜSÜ KIRMA KİPİ ETKİN/);
+  assert.equal(validateNarrativeQuestionLoop({ player_hook: "Nasıl yorumluyorsun?" }, 11)?.code,
+    "narrative_question_loop_active");
+  assert.equal(validateNarrativeQuestionLoop({ player_hook: "Dahaka'nın yansıması cevap bekliyor." }, 11), null);
+  assert.equal(validateNarrativeQuestionLoop({ player_hook: "Nasıl yorumluyorsun?" }, 2), null);
+});
+
+test("narrative output has a hard server-side character limit", () => {
+  assert.equal(narrativeMaxOutputCharacters("Raziel sorar."), 900);
+  assert.equal(narrativeMaxOutputCharacters("Raziel ve Nero birlikte hareket eder."), 1_400);
+  assert.equal(narrativeNeedsCompaction("Raziel sorar.", "x".repeat(901)), true);
+  assert.equal(narrativeNeedsCompaction("Raziel sorar.", "x".repeat(900)), false);
 });
 
 test("uncertain search and NPC influence attempts cannot be persisted as no-roll actions", () => {
