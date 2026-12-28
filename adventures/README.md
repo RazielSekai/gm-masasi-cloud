@@ -22,10 +22,9 @@ Desteklenen kanıt referansları mevcut kaynaklarla sınırlıdır:
 | Oyuncu mesajı | `dnd_messages.id` (BIGINT metni) | Eylem/mesaj denendi veya yazıldı |
 | GM_UPDATE_V4 makbuzu | `request_id` UUID | GM turunun kanonik kayda ulaştığı |
 | Memory shadow olayı | `run_id + operation_id` | Hafıza farkı ve sunucunun kaydettiği kanıt sınıfı |
-| S-02 zar makbuzu | `receipt_id` UUID | İlgili zar sonucunun sunucu tarafından üretildiği |
-| S-02 silah saldırısı makbuzu | `receipt_id` UUID | Saldırı ve hasar zarının sunucu sonucuyla kaydedildiği |
+| S-02 yetenek kontrolü makbuzu | `receipt_id` UUID | Salt-okunur bekleyen kontrol sonucunun sunucu tarafından üretildiği |
 
-Model `proof_status`, sonuç toplamı, isabet/hasar uygulaması, kaynak snapshot'ı, oda kimliği, tur numarası veya V4 request kimliği seçemez. Oda/tur/request bağlamı sunucunun güvenilir girdisinden gelir.
+Bu sürüm yalnızca GM'nin mevcut salt-okunur bekleyen yetenek kontrolü projeksiyonunu kanıt kaynağı olarak tanır. S-02 silah saldırısı makbuzu ve inisiyatif sonucu için eşdeğer Gözcü okuma projeksiyonu henüz tanımlı değildir; bu sonuçlar V1'de olay kanıtı olarak kabul edilmez. Model `proof_status`, sonuç toplamı, isabet/hasar uygulaması, kaynak snapshot'ı, oda kimliği, tur numarası veya V4 request kimliği seçemez. Oda/tur/request bağlamı sunucunun güvenilir girdisinden gelir.
 
 **Bir referansın yazım biçiminin geçerli olması, kaynağın gerçekten var olduğunu veya bu olayı kanıtladığını göstermez.** Sonraki resolver adımında kaynak aynı oda ve tur içinde yeniden okunmalıdır. Memory shadow olayı için en azından run durumunun `applied` ve `proof_status` değerinin `source_confirmed` olması aranmalıdır. `gm_authored`, `historical_reference`, `unverified`, `missing`, `orphan` veya `stale` tek başına macera ilerlemesi kanıtı sayılmamalıdır. GM_UPDATE_V4 makbuzu yalnızca turun kaydedildiğini gösterir; anlatıdaki dünya iddiasının nesnel doğruluğunu değil. Oyuncu mesajı yalnızca girişimi gösterir; başarıyı değil. Saldırı makbuzundaki `damage_applied=false` sonucu HP düşüşü olarak yorumlanamaz.
 
