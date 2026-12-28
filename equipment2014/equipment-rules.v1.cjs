@@ -68,11 +68,12 @@
   /** Shared armor/shield proficiency consequences from the 2014 PHB. */
   function resolveArmorProficiency({
     armorType = '',
+    hasArmor = !!String(armorType ?? '').trim(),
     armorProficient = true,
     hasShield = false,
     shieldProficient = true
   } = {}) {
-    const untrainedArmor = !!normalizeArmorType(armorType) && armorProficient !== true;
+    const untrainedArmor = hasArmor === true && armorProficient !== true;
     const untrainedShield = hasShield === true && shieldProficient !== true;
     const nonProficient = untrainedArmor || untrainedShield;
     return Object.freeze({
@@ -94,6 +95,7 @@
   } = {}) {
     const proficiency = resolveArmorProficiency({
       armorType: armor?.armorType || '',
+      hasArmor: !!armor,
       armorProficient,
       hasShield: !!shield,
       shieldProficient
