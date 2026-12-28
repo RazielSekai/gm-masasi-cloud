@@ -128,7 +128,7 @@ ON CONFLICT(spell_id) DO UPDATE SET
 CREATE OR REPLACE FUNCTION gm_combat.spell_slot_total_v1(
   p_class text,p_subclass text,p_level integer,p_slot_level integer,p_created_slots jsonb
 ) RETURNS integer
-LANGUAGE plpgsql IMMUTABLE SET search_path=pg_catalog
+LANGUAGE plpgsql SECURITY DEFINER IMMUTABLE SET search_path=pg_catalog
 AS $fn$
 DECLARE
   v_slots integer[];
