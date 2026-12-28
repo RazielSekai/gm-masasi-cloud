@@ -36,6 +36,8 @@ GRANT EXECUTE ON FUNCTION auth.role() TO anon, authenticated, service_role;
 CREATE TABLE public.dnd_rooms (
   id uuid PRIMARY KEY,
   room_code text NOT NULL,
+  gm_key text NOT NULL DEFAULT 'disposable-gm-key',
+  room_name text NOT NULL DEFAULT 'Disposable room',
   world_state text NOT NULL DEFAULT '',
   turn_no integer NOT NULL DEFAULT 1,
   gm_memory jsonb NOT NULL DEFAULT '{}'::jsonb
