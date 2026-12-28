@@ -18,23 +18,12 @@ inventory = load(INVENTORY)
 schema = load(SCHEMA)
 backlog = load(BACKLOG)
 
-batches = [
-    load(BATCH_DIR / name)
-    for name in (
-        "batch-001-phb-cantrips.json",
-        "batch-002-phb-cantrips.json",
-        "batch-003-phb-cantrips.json",
-        "batch-004-phb-cantrips.json",
-        "batch-005-xge-cantrips.json",
-        "batch-006-xge-cantrips.json",
-        "batch-007-scag-cantrips.json",
-    )
-]
+batches = [load(path) for path in sorted(BATCH_DIR.glob("batch-*.json"))]
 records = [spell for batch in batches for spell in batch["spells"]]
 inventory_by_id = {spell["id"]: spell for spell in inventory["spells"]}
 record_by_id = {spell["id"]: spell for spell in records}
 assert len(inventory_by_id) == 460
-assert len(record_by_id) == 43
+assert len(record_by_id) == 99
 assert len(records) == len(record_by_id)
 assert len(schema["required"]) == 20
 assert schema["additionalProperties"] is False
@@ -64,12 +53,16 @@ actual_remaining = {
     for spell in group["spells"]
 }
 assert actual_remaining == expected_remaining
-assert len(actual_remaining) == 417
+assert len(actual_remaining) == 361
 assert backlog["inventory_total"] == 460
-assert backlog["canonicalized_total"] == 43
-assert backlog["remaining_total"] == 417
+assert backlog["canonicalized_total"] == 99
+assert backlog["remaining_total"] == 361
+assert backlog["verified_total"] == sum(s["status"] == "verified" for s in records) == 92
+assert backlog["needs_review_total"] == sum(s["status"] == "needs_review" for s in records) == 7
+assert backlog["canonical_effect_total"] == sum(len(s["effects"]) for s in records) == 193
+assert backlog["canonical_automation_total"] == sum(len(s["automation"]) for s in records) == 193
 
-expected_counts = {1: 72, 2: 71, 3: 62, 4: 45, 5: 58, 6: 44, 7: 24, 8: 22, 9: 19}
+expected_counts = {1: 16, 2: 71, 3: 62, 4: 45, 5: 58, 6: 44, 7: 24, 8: 22, 9: 19}
 assert {group["level"]: group["count"] for group in backlog["by_level"]} == expected_counts
 for group in backlog["by_level"]:
     assert group["count"] == len(group["spells"])
@@ -80,6 +73,13 @@ for group in backlog["by_level"]:
         assert row["primary_source"] == source["primary_source"]
         assert row["primary_page"] == source["primary_page"]
         assert row["source_class_list_ids"] == source["source_class_list_ids"]
+
+batches_by_name = {batch["batch_id"]: batch for batch in batches}
+batch005 = {spell["id"]: spell for spell in batches_by_name["batch_005_xge_cantrips"]["spells"]}
+assert set(batch005) == {
+    "control_flames", "create_bonfire", "frostbite", "gust", "infestation", "magic_stone"
+}
+assert len(batch005) == 6
 
 batch005 = {spell["id"]: spell for spell in batches[4]["spells"]}
 assert set(batch005) == {
@@ -197,7 +197,7 @@ magic_attack_proficiency_gap = not any(
 
 print("Spell inventory: 460/460 unique IDs PASS")
 print("Canonical cantrips: 43/43; no duplicates or schema-shape defects PASS")
-print("Remaining 1st-9th level backlog: 417/417 inventory complement PASS")
-print("Backlog names, sources, pages and direct class lists: 417/417 parity PASS")
+print("Remaining 1st-9th level canonical backlog: 361/361 inventory complement PASS")
+print("Backlog names, sources, pages and direct class lists: 361/361 parity PASS")
 print("Batch 005: six spell records and typed core mechanics PASS")
 print(f"Tracked QA gaps: Control Flames timed effect duration {len(control_timed_effect_gap)}/2; Create Bonfire typed cube geometry {len(bonfire_area_geometry_gap)}/3; Magic Stone explicit attacker proficiency input {'MISSING' if magic_attack_proficiency_gap else 'PRESENT'}")
