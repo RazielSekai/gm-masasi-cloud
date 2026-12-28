@@ -551,160 +551,7 @@ BEGIN
   END IF;
   v_class:=lower(translate(coalesce(v_binding.approved_sheet->>'class',''),'çğıöşü','cgiosu'));
   IF v_class NOT IN ('fighter','savasci','paladin')
-     OR coalesce(v_binding.approved_sheet->>'level','') !~ '^[1-9][0-9]?
-
-  -- The request itself is found separately because the stream contains vote and
-  -- applied events. Bind it to the authenticated requester's player message.
-  SELECT m.id,
-         substring(m.content FROM char_length('[[GM_REST_V1:')+1
-           FOR char_length(m.content)-char_length('[[GM_REST_V1:')-2)::jsonb
-    INTO v_request_id,v_request_data
-    FROM public.dnd_messages m
-   WHERE m.room_id=v_room.id AND m.kind='action'
-     AND left(m.content,char_length('[[GM_REST_V1:'))='[[GM_REST_V1:'
-     AND right(m.content,2)=']]'
-     AND (substring(m.content FROM char_length('[[GM_REST_V1:')+1
-           FOR char_length(m.content)-char_length('[[GM_REST_V1:')-2)::jsonb)->>'action'='request'
-     AND (substring(m.content FROM char_length('[[GM_REST_V1:')+1
-           FOR char_length(m.content)-char_length('[[GM_REST_V1:')-2)::jsonb)->>'id'=p_request_id
-     AND (substring(m.content FROM char_length('[[GM_REST_V1:')+1
-           FOR char_length(m.content)-char_length('[[GM_REST_V1:')-2)::jsonb)->>'requesterId'=m.player_id::text
-   ORDER BY m.id DESC LIMIT 1;
-  IF v_request_id IS NULL THEN RAISE EXCEPTION 'S02_CLASS_FEATURE_REST_REQUEST_NOT_FOUND'; END IF;
-  IF v_request_data->>'kind' NOT IN ('short','long') THEN
-    RAISE EXCEPTION 'S02_CLASS_FEATURE_REST_KIND_INVALID';
-  END IF;
-
-  IF EXISTS (
-    SELECT 1 FROM public.dnd_messages m
-     WHERE m.room_id=v_room.id AND m.kind='action' AND right(m.content,2)=']]'
-       AND left(m.content,char_length('[[GM_REST_V1:'))='[[GM_REST_V1:'
-       AND substring(m.content FROM char_length('[[GM_REST_V1:')+1
-            FOR char_length(m.content)-char_length('[[GM_REST_V1:')-2)::jsonb->>'action'='cancel'
-       AND substring(m.content FROM char_length('[[GM_REST_V1:')+1
-            FOR char_length(m.content)-char_length('[[GM_REST_V1:')-2)::jsonb->>'requestId'=p_request_id
-       AND m.player_id::text=v_request_data->>'requesterId'
-  ) THEN RAISE EXCEPTION 'S02_CLASS_FEATURE_REST_REQUEST_CANCELLED'; END IF;
-
-  SELECT count(*)::integer INTO v_missing
-    FROM public.dnd_players p
-   WHERE p.room_id=v_room.id AND p.role='player'
-     AND p.id::text<>v_request_data->>'requesterId'
-     AND NOT EXISTS (
-       SELECT 1 FROM public.dnd_messages m
-        WHERE m.room_id=v_room.id AND m.kind='action' AND m.player_id=p.id
-          AND right(m.content,2)=']]'
-          AND left(m.content,char_length('[[GM_REST_V1:'))='[[GM_REST_V1:'
-          AND substring(m.content FROM char_length('[[GM_REST_V1:')+1
-               FOR char_length(m.content)-char_length('[[GM_REST_V1:')-2)::jsonb->>'action'='approve'
-          AND substring(m.content FROM char_length('[[GM_REST_V1:')+1
-               FOR char_length(m.content)-char_length('[[GM_REST_V1:')-2)::jsonb->>'requestId'=p_request_id
-          AND substring(m.content FROM char_length('[[GM_REST_V1:')+1
-               FOR char_length(m.content)-char_length('[[GM_REST_V1:')-2)::jsonb->>'playerId'=p.id::text
-     );
-  SELECT count(*)::integer INTO v_declined
-    FROM public.dnd_messages m
-   WHERE m.room_id=v_room.id AND m.kind='action' AND right(m.content,2)=']]'
-     AND left(m.content,char_length('[[GM_REST_V1:'))='[[GM_REST_V1:'
-     AND m.player_id::text=(substring(m.content FROM char_length('[[GM_REST_V1:')+1
-       FOR char_length(m.content)-char_length('[[GM_REST_V1:')-2)::jsonb->>'playerId')
-     AND substring(m.content FROM char_length('[[GM_REST_V1:')+1
-       FOR char_length(m.content)-char_length('[[GM_REST_V1:')-2)::jsonb->>'action'='decline'
-     AND substring(m.content FROM char_length('[[GM_REST_V1:')+1
-       FOR char_length(m.content)-char_length('[[GM_REST_V1:')-2)::jsonb->>'requestId'=p_request_id;
-  IF v_missing>0 OR v_declined>0 THEN
-    RAISE EXCEPTION 'S02_CLASS_FEATURE_REST_NOT_UNANIMOUS';
-  END IF;
-
-  SELECT EXISTS (
-    SELECT 1 FROM public.dnd_messages m
-     WHERE m.room_id=v_room.id AND m.kind='action' AND m.player_id=v_member
-       AND right(m.content,2)=']]'
-       AND left(m.content,char_length('[[GM_REST_V1:'))='[[GM_REST_V1:'
-       AND substring(m.content FROM char_length('[[GM_REST_V1:')+1
-            FOR char_length(m.content)-char_length('[[GM_REST_V1:')-2)::jsonb->>'action'='applied'
-       AND substring(m.content FROM char_length('[[GM_REST_V1:')+1
-            FOR char_length(m.content)-char_length('[[GM_REST_V1:')-2)::jsonb->>'requestId'=p_request_id
-       AND substring(m.content FROM char_length('[[GM_REST_V1:')+1
-            FOR char_length(m.content)-char_length('[[GM_REST_V1:')-2)::jsonb->>'playerId'=v_member::text
-  ) INTO v_applied;
-  IF NOT v_applied THEN RAISE EXCEPTION 'S02_CLASS_FEATURE_REST_PLAYER_NOT_APPLIED'; END IF;
-
-  IF EXISTS (
-    SELECT 1 FROM gm_combat.encounters
-     WHERE room_id=v_room.id AND status IN ('collecting_initiative','active','paused')
-  ) THEN RAISE EXCEPTION 'S02_CLASS_FEATURE_REST_COMBAT_ACTIVE'; END IF;
-
-  IF v_class='paladin' THEN
-    -- Lay on Hands is restored only by a long rest, never by a short rest.
-    IF v_request_data->>'kind'<>'long' THEN
-      RETURN jsonb_build_object(
-        'status','ignored','feature_key','lay_on_hands',
-        'reset_kind','long_rest','rest_request_id',p_request_id
-      );
-    END IF;
-
-    SELECT * INTO v_player
-      FROM public.dnd_players
-     WHERE id=v_member AND room_id=v_room.id AND role='player'
-     FOR UPDATE;
-    IF NOT FOUND THEN RAISE EXCEPTION 'S02_LAY_ON_HANDS_PLAYER_NOT_FOUND'; END IF;
-
-    UPDATE public.dnd_players AS player
-       SET character=jsonb_set(
-         coalesce(player.character,'{}'::jsonb),
-         '{classResources}',
-         coalesce(player.character->'classResources','{}'::jsonb) ||
-           jsonb_build_object(
-             'paladin.lay_on_hands',
-             jsonb_build_object('max',v_level*5,'current',v_level*5,'recharge','long_rest')
-           ),
-         true
-       )
-     WHERE player.id=v_member AND player.room_id=v_room.id AND player.role='player';
-
-    RETURN jsonb_build_object(
-      'status','committed','feature_key','lay_on_hands',
-      'points_max',v_level*5,'points_remaining',v_level*5,
-      'reset_kind','long_rest','rest_request_id',p_request_id
-    );
-  END IF;
-
-  INSERT INTO gm_s02.class_feature_resources(
-    room_id,member_id,feature_key,maximum_uses,uses_remaining,reset_kind,
-    source_revision,last_rest_request_id
-  ) VALUES (
-    v_room.id,v_member,'second_wind',1,1,'short_or_long_rest',
-    v_binding.revision,p_request_id
-  )
-  ON CONFLICT (room_id,member_id,feature_key) DO UPDATE
-    SET maximum_uses=1,uses_remaining=1,reset_kind='short_or_long_rest',
-        source_revision=EXCLUDED.source_revision,
-        last_rest_request_id=EXCLUDED.last_rest_request_id,
-        updated_at=clock_timestamp()
-  WHERE gm_s02.class_feature_resources.last_rest_request_id
-        IS DISTINCT FROM EXCLUDED.last_rest_request_id;
-
-  UPDATE public.dnd_players AS player
-     SET character = jsonb_set(
-       coalesce(player.character, '{}'::jsonb),
-       '{classResources}',
-       coalesce(player.character->'classResources', '{}'::jsonb) ||
-         jsonb_build_object(
-           'fighter.second_wind',
-           coalesce(player.character->'classResources'->'fighter.second_wind', '{}'::jsonb) ||
-             jsonb_build_object('max',1,'current',1,'recharge','short_or_long_rest')
-         ),
-       true
-     )
-   WHERE player.id=v_member
-     AND player.room_id=v_room.id
-     AND player.role='player';
-
-  RETURN jsonb_build_object('status','committed','feature_key','second_wind',
-    'uses_remaining',1,'reset_kind','short_or_long_rest','rest_request_id',p_request_id);
-END;
-$fn$; THEN
+     OR coalesce(v_binding.approved_sheet->>'level','') !~ '^[1-9][0-9]?$' THEN
     RETURN jsonb_build_object('status','ignored');
   END IF;
   v_level:=(v_binding.approved_sheet->>'level')::integer;
@@ -791,6 +638,40 @@ $fn$; THEN
      WHERE room_id=v_room.id AND status IN ('collecting_initiative','active','paused')
   ) THEN RAISE EXCEPTION 'S02_CLASS_FEATURE_REST_COMBAT_ACTIVE'; END IF;
 
+  IF v_class='paladin' THEN
+    IF v_request_data->>'kind'<>'long' THEN
+      RETURN jsonb_build_object(
+        'status','ignored','feature_key','lay_on_hands',
+        'reset_kind','long_rest','rest_request_id',p_request_id
+      );
+    END IF;
+
+    SELECT * INTO v_player
+      FROM public.dnd_players
+     WHERE id=v_member AND room_id=v_room.id AND role='player'
+     FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'S02_LAY_ON_HANDS_PLAYER_NOT_FOUND'; END IF;
+
+    UPDATE public.dnd_players AS player
+       SET character=jsonb_set(
+         coalesce(player.character,'{}'::jsonb),
+         '{classResources}',
+         coalesce(player.character->'classResources','{}'::jsonb) ||
+           jsonb_build_object(
+             'paladin.lay_on_hands',
+             jsonb_build_object('max',v_level*5,'current',v_level*5,'recharge','long_rest')
+           ),
+         true
+       )
+     WHERE player.id=v_member AND player.room_id=v_room.id AND player.role='player';
+
+    RETURN jsonb_build_object(
+      'status','committed','feature_key','lay_on_hands',
+      'points_max',v_level*5,'points_remaining',v_level*5,
+      'reset_kind','long_rest','rest_request_id',p_request_id
+    );
+  END IF;
+
   INSERT INTO gm_s02.class_feature_resources(
     room_id,member_id,feature_key,maximum_uses,uses_remaining,reset_kind,
     source_revision,last_rest_request_id
@@ -829,6 +710,7 @@ $fn$;
 
 ALTER FUNCTION public.s02_request_gm_lay_on_hands_v1(text,text,text,integer) OWNER TO postgres;
 ALTER FUNCTION public.gm_v5_apply_s02_lay_on_hands_receipt_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,uuid,uuid,uuid,text,text,uuid) OWNER TO postgres;
+ALTER FUNCTION public.s02_apply_class_feature_rest_v1(text,text,text) OWNER TO postgres;
 
 REVOKE ALL ON FUNCTION public.s02_request_gm_lay_on_hands_v1(text,text,text,integer) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.s02_request_gm_lay_on_hands_v1(text,text,text,integer) TO authenticated;
