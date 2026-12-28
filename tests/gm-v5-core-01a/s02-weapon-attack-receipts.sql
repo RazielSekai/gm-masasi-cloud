@@ -1002,5 +1002,202 @@ BEGIN
   END;
   IF NOT v_caught THEN RAISE EXCEPTION 'S02_TWO_WEAPON_SECOND_ATTACK_ACTION_ACCEPTED'; END IF;
 
+
+   -- Rogue Sneak Attack: PC1 is another enemy of the goblin within 5 ft.
+   SELECT * INTO v_encounter
+     FROM gm_combat.encounters
+    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+   SELECT (entry.ordinality-1)::integer INTO v_turn_index
+     FROM gm_combat.encounters e,
+          jsonb_array_elements(e.initiative_state->'order') WITH ORDINALITY entry(value,ordinality)
+    WHERE e.room_id=v_room AND e.encounter_id=v_encounter.encounter_id
+      AND entry.value->>'actor_id'=v_pc_two::text;
+   IF v_turn_index IS NULL THEN RAISE EXCEPTION 'ROGUE_SNEAK_ATTACK_PLAYER_NOT_IN_ORDER'; END IF;
+
+   UPDATE gm_combat.encounters
+      SET initiative_state=jsonb_set(
+        jsonb_set(initiative_state,'{current_actor_id}',to_jsonb(v_pc_two::text),true),
+        '{turn_index}',to_jsonb(v_turn_index),true
+      ),
+      revision=revision+1,updated_at=clock_timestamp()
+    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+   UPDATE gm_combat.turn_economy
+      SET actor_id=v_pc_two::text,turn_index=v_turn_index,
+          action_used=false,bonus_action_used=false,reaction_used=false,
+          sneak_attack_used=false,two_weapon_attack_eligible=false,
+          attack_action_weapon_instance_id=NULL,
+          attack_action_attacks_total=1,attack_action_attacks_remaining=1,
+          attack_action_loading_weapon_ids=ARRAY[]::text[],
+          attack_action_weapon_instance_ids=ARRAY[]::text[],
+          revision=revision+1,updated_at=clock_timestamp()
+    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+   IF NOT FOUND THEN RAISE EXCEPTION 'ROGUE_SNEAK_ATTACK_TURN_ECONOMY_RESET_FAILED'; END IF;
+   UPDATE gm_combat.combatant_states
+      SET conditions='[]'::jsonb,state_revision=state_revision+1,updated_at=clock_timestamp()
+    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+      AND actor_id IN (v_pc_one::text,v_pc_two::text,v_goblin);
+   UPDATE gm_combat.combatant_states
+      SET hit_points=100,maximum_hit_points=100,temporary_hit_points=0,armor_class=1,
+          defenses='{}'::jsonb,conditions='[]'::jsonb,
+          state_revision=state_revision+1,updated_at=clock_timestamp()
+    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_goblin;
+   UPDATE gm_combat.combatant_states
+      SET sheet_snapshot=jsonb_set(coalesce(sheet_snapshot,'{}'::jsonb),'{statBlock,size}','"Small"'::jsonb,true),
+          state_revision=state_revision+1,updated_at=clock_timestamp()
+    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_goblin;
+
+   INSERT INTO gm_scene.room_scenes(room_id,revision,scene_json,scene_digest,updated_by)
+   VALUES (
+     v_room,1,
+     jsonb_build_object(
+       'schemaVersion','1','generatorVersion','1.0.0','type','zindan',
+       'seed','rogue-sneak-attack-acceptance','width',20,'height',20,
+       'settings',jsonb_build_object('grid',true),
+       'meta',jsonb_build_object('combatEncounterId',v_encounter.encounter_id::text),
+       'geometry',jsonb_build_object('grid','[]'::jsonb),
+       'entities',jsonb_build_array(
+         jsonb_build_object('id','rogue-token','kind','pc','x',0,'y',0,'actorId',v_pc_two::text),
+         jsonb_build_object('id','goblin-token','kind','enemy','x',1,'y',0,'actorId',v_goblin),
+         jsonb_build_object('id','other-pc-token','kind','pc','x',1,'y',1,'actorId',v_pc_one::text)
+       )
+     ),
+     repeat('e',64),'71000000-0000-4000-8000-000000000001'
+   )
+   ON CONFLICT(room_id) DO UPDATE
+     SET revision=gm_scene.room_scenes.revision+1,
+         scene_json=EXCLUDED.scene_json,scene_digest=EXCLUDED.scene_digest,
+         updated_by=EXCLUDED.updated_by,updated_at=clock_timestamp();
+
+   IF NOT gm_s02.rogue_sneak_attack_adjacent_enemy_2014(
+     v_room,v_encounter.encounter_id,v_pc_two::text,v_goblin
+   ) THEN
+     RAISE EXCEPTION 'ROGUE_SNEAK_ATTACK_ADJACENT_OTHER_ENEMY_NOT_RECOGNIZED';
+   END IF;
+
+   SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
+   v_marker:=format('[[SALDIRI_ISTEGI:%s:%s:%s:normal]]',
+     v_pc_two::text,v_goblin,'weapon-short-sword-pc2');
+   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+   VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Düzenbazın kısa kılıç saldırısı. '||v_marker,'party');
+
+   FOR v_attempt IN 1..100 LOOP
+     PERFORM setseed((v_attempt::double precision-50.0)/50.0);
+     v_expected_natural:=2;
+     FOR v_random_slot IN 1..64 LOOP
+       v_expected_natural:=1+floor(random()*20)::integer;
+       EXIT WHEN v_expected_natural=1;
+     END LOOP;
+     EXIT WHEN v_expected_natural<>1;
+   END LOOP;
+   IF v_expected_natural=1 THEN
+     RAISE EXCEPTION 'ROGUE_SNEAK_ATTACK_SAFE_RANDOM_SEED_NOT_FOUND';
+   END IF;
+   PERFORM setseed((v_attempt::double precision-50.0)/50.0);
+   v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
+   IF v_result->'result'->>'roll_kind'<>'weapon_attack'
+      OR v_result->'result'->>'hit'<>'true'
+      OR v_result->'result'->>'mode'<>'normal'
+      OR v_result->'result'->>'sneak_attack_eligible'<>'true'
+      OR v_result->'result'->>'sneak_attack_applied'<>'true'
+      OR (v_result->'result'->>'sneak_attack_base_dice_count')::integer<>1
+      OR (v_result->'result'->>'sneak_attack_dice_count')::integer<>1
+      OR jsonb_array_length(v_result->'result'->'sneak_attack_dice')<>1
+      OR (v_result->'result'->>'sneak_attack_dice_total')::integer NOT BETWEEN 1 AND 6 THEN
+     RAISE EXCEPTION 'ROGUE_SNEAK_ATTACK_ADJACENCY_RECEIPT_INVALID: %',v_result;
+   END IF;
+   IF (v_result->'result'->>'damage_total')::integer <>
+      greatest(0,(v_result->'result'->>'damage_dice_total')::integer+
+                 (v_result->'result'->>'damage_flat_bonus')::integer)
+        +(v_result->'result'->>'sneak_attack_dice_total')::integer THEN
+     RAISE EXCEPTION 'ROGUE_SNEAK_ATTACK_DICE_NOT_INCLUDED_IN_DAMAGE_TOTAL: %',v_result;
+   END IF;
+   IF (SELECT sneak_attack_used FROM gm_combat.turn_economy
+        WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id) THEN
+     RAISE EXCEPTION 'ROGUE_SNEAK_ATTACK_SPENT_BEFORE_COMBAT_OWNER_COMMIT';
+   END IF;
+
+   SELECT * INTO v_encounter FROM gm_combat.encounters
+    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+   v_target_hp_before:=100;
+   v_apply_result:=public.gm_v5_apply_s02_weapon_attack_receipt_v1(
+     v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+     v_encounter.revision,'71000000-0000-4000-8000-000000000002',v_pc_two,
+     '65000000-0000-4000-8000-000000000005',
+     '66000000-0000-4000-8000-000000000005',
+     '67000000-0000-4000-8000-000000000005',
+     'rogue-sneak-main:'||(v_result->>'receipt_id'),
+     'sha256:'||repeat('e',64),(v_result->>'receipt_id')::uuid
+   );
+   IF v_apply_result->>'status'<>'committed'
+      OR v_apply_result->'attack_result'->>'sneak_attack_applied'<>'true'
+      OR v_apply_result->'combat_result'->>'status'<>'committed' THEN
+     RAISE EXCEPTION 'V5_ROGUE_SNEAK_ATTACK_DAMAGE_NOT_COMMITTED: %',v_apply_result;
+   END IF;
+   SELECT hit_points INTO v_target_hp_after
+     FROM gm_combat.combatant_states
+    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_goblin;
+   IF v_target_hp_after IS DISTINCT FROM
+      v_target_hp_before-(v_result->'result'->>'damage_total')::integer THEN
+     RAISE EXCEPTION 'V5_ROGUE_SNEAK_ATTACK_HP_DELTA_INVALID: before=% after=% roll=%',
+       v_target_hp_before,v_target_hp_after,v_result->'result';
+   END IF;
+   IF NOT (SELECT sneak_attack_used FROM gm_combat.turn_economy
+            WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id) THEN
+     RAISE EXCEPTION 'V5_ROGUE_SNEAK_ATTACK_NOT_SPENT_AT_OWNER_COMMIT';
+   END IF;
+
+   v_apply_duplicate:=public.gm_v5_apply_s02_weapon_attack_receipt_v1(
+     v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+     v_encounter.revision,'71000000-0000-4000-8000-000000000002',v_pc_two,
+     '65000000-0000-4000-8000-000000000005',
+     '66000000-0000-4000-8000-000000000005',
+     '67000000-0000-4000-8000-000000000005',
+     'rogue-sneak-main:'||(v_result->>'receipt_id'),
+     'sha256:'||repeat('e',64),(v_result->>'receipt_id')::uuid
+   );
+   IF v_apply_duplicate->>'status'<>'duplicate' THEN
+     RAISE EXCEPTION 'V5_ROGUE_SNEAK_ATTACK_REPLAY_NOT_IDEMPOTENT: %',v_apply_duplicate;
+   END IF;
+
+   -- The same turn's off-hand attack remains legal, but cannot apply Sneak Attack again.
+   SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
+   v_marker:=format('[[SALDIRI_ISTEGI:%s:%s:%s:normal]]',
+     v_pc_two::text,v_goblin,'weapon-dagger-pc2');
+   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+   VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Düzenbazın hançer bonus saldırısı. '||v_marker,'party');
+   PERFORM setseed(0.2718);
+   v_duplicate:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
+   IF v_duplicate->'result'->>'bonus_action_attack'<>'true'
+      OR v_duplicate->'result'->>'sneak_attack_eligible'<>'false'
+      OR v_duplicate->'result'->>'sneak_attack_applied'<>'false'
+      OR jsonb_array_length(v_duplicate->'result'->'sneak_attack_dice')<>0 THEN
+     RAISE EXCEPTION 'S02_ROGUE_SNEAK_ATTACK_SPENT_MORE_THAN_ONCE_PER_TURN: %',v_duplicate;
+   END IF;
+   SELECT * INTO v_encounter FROM gm_combat.encounters
+    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+   v_apply_duplicate:=public.gm_v5_apply_s02_weapon_attack_receipt_v1(
+     v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+     v_encounter.revision,'71000000-0000-4000-8000-000000000002',v_pc_two,
+     '65000000-0000-4000-8000-000000000006',
+     '66000000-0000-4000-8000-000000000006',
+     '67000000-0000-4000-8000-000000000006',
+     'rogue-sneak-offhand:'||(v_duplicate->>'receipt_id'),
+     'sha256:'||repeat('f',64),(v_duplicate->>'receipt_id')::uuid
+   );
+   IF v_apply_duplicate->>'status'<>'committed'
+      OR NOT (SELECT sneak_attack_used FROM gm_combat.turn_economy
+               WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id) THEN
+     RAISE EXCEPTION 'V5_ROGUE_OFFHAND_ATTACK_CHANGED_SNEAK_ATTACK_SPEND: %',v_apply_duplicate;
+   END IF;
+
+   IF position('sneak_attack_used=false' IN pg_get_functiondef(
+     'public.gm_v5_advance_turn_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,uuid,uuid,text,text)'::regprocedure
+   ))=0 THEN
+     RAISE EXCEPTION 'V5_ROGUE_SNEAK_ATTACK_NOT_RESET_ON_TURN_ADVANCE';
+   END IF;
+
+   -- Do not leak the temporary map fixture into the following scene-binding acceptance.
+   DELETE FROM gm_scene.room_scenes WHERE room_id=v_room;
+
 END;
 $weapon_attack$;
