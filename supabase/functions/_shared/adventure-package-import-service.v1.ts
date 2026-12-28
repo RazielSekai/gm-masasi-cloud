@@ -126,6 +126,18 @@ export function createAdventurePackageImportServiceV1(
           issues: loaded.issues,
         };
       }
+      for (const pkg of loaded.loaded_packages) {
+        const metadata = await registry.getPackageMetadata(pkg.package_kind, pkg.package_id, pkg.package_version);
+        if (!metadata || metadata.content_sha256 !== pkg.content_sha256) {
+          return {
+            status: "rejected",
+            error_code: "ADVENTURE_IMPORT_PACKAGE_METADATA_NOT_REGISTERED",
+            package_kind: pkg.package_kind,
+            package_id: pkg.package_id,
+            package_version: pkg.package_version,
+          };
+        }
+      }
       return registry.registerCampaignManifest(manifestValue);
     },
 
