@@ -81,7 +81,16 @@ test("does not create a profile for anonymous crowd members or an NPC that alrea
   }), false);
 });
 
-test("creates a bounded draft input only for a named, consequential NPC", () => {
+test("creates an initial personality for a named NPC with no supplied role, facts, or quotes", () => {
+  const npc = { name: "Dahaka", npc_id: "npc:dahaka", in_scene: true };
+  assert.equal(shouldCreateNpcPersonalityProfile(npc), true);
+  const draft = buildNpcPersonalityDraftInput(npc, "Raziel ile zihinsel alanda konuşuyor.");
+  assert.equal(draft.name, "Dahaka");
+  assert.equal(draft.identity.role, "");
+  assert.match(draft.instruction, /motivasyon, hedef, korku, zaaf/);
+});
+
+test("creates a bounded draft input for any named NPC present in the scene, even without author-supplied traits", () => {
   const npc = {
     name: "Deneme Tüccarı",
     npc_id: "npc:deneme-tuccari",
