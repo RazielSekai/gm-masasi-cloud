@@ -410,16 +410,18 @@ BEGIN
   END IF;
   v_definition:=replace(v_definition,v_old,'');
 
-  v_old:=E'      ''weapon_instance_id'',v_weapon_id,''weapon_name'',v_weapon_name,\n'
-    ||E'      ''damage_dice_formula'',v_damage_formula,';
-  v_new:=E'      ''weapon_instance_id'',v_weapon_id,''weapon_name'',v_weapon_name,\n'
+  -- Add authoritative action-cost metadata to the result before it is persisted.
+  v_old:=E'  INSERT INTO gm_s02.receipts(id,permit_id,room_id,member_id,action_id,turn_no,result,expires_at)';
+  v_new:=E'  v_request_result:=jsonb_set(v_request_result,''{result}'',\n'
+    ||E'    (v_request_result->''result'')||jsonb_build_object(\n'
     ||E'      ''bonus_action_attack'',v_bonus_action_attack,\n'
     ||E'      ''action_cost'',CASE WHEN v_bonus_action_attack THEN ''bonus_action'' ELSE ''action'' END,\n'
     ||E'      ''two_weapon_attack_eligible'',v_two_weapon_attack_eligible,\n'
-    ||E'      ''two_weapon_fighting_style'',v_two_weapon_fighting,\n'
-    ||E'      ''damage_dice_formula'',v_damage_formula,';
+    ||E'      ''two_weapon_fighting_style'',v_two_weapon_fighting\n'
+    ||E'    ),true);\n'
+    ||E'  INSERT INTO gm_s02.receipts(id,permit_id,room_id,member_id,action_id,turn_no,result,expires_at)';
   IF position(v_old IN v_definition)=0 THEN
-    RAISE EXCEPTION 'S02_TWO_WEAPON_RECEIPT_ANCHOR_NOT_FOUND';
+    RAISE EXCEPTION 'S02_TWO_WEAPON_RECEIPT_INSERT_ANCHOR_NOT_FOUND';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
