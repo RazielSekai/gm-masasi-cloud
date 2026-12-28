@@ -207,3 +207,5 @@ Kampanya dizini migration'ı `20261228170400_adventure_campaign_directory_v1.sql
 ## Üretim arayüzünde GM kampanya seçicisi
 
 `s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html` içindeki GM paneline kayıtlı kampanyaları yükleyen ve seçilen sürümü mevcut odaya atayan bir kart eklendi. Bu kart kalıcı Supabase kullanıcı oturumu ve oda `gm_key` yetkisi olmadan çalışmaz; oyuncu davet anahtarını kullanmaz. Paket import/publish ekranı henüz yoktur. Arayüzdeki inline JavaScript blokları için `scripts/check-standalone-inline-js.mjs` CI sözdizimi denetimi eklendi.
+
+Kampanya seçicinin GM panelindeki davranışı, kalıcı hesap şartı, oda GM key sınırı ve canlıya geçiş önkoşulları için [GM_CAMPAIGN_SELECTOR_UI_V1.md](./GM_CAMPAIGN_SELECTOR_UI_V1.md) belgesine bakın.
