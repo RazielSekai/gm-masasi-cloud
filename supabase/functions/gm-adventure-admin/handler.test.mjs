@@ -150,6 +150,20 @@ function makeFetch(overrides = {}) {
       if (state.manifest === "missing") return jsonResponse({ status: "not_found" });
       return jsonResponse({ status: "found", manifest: manifest() });
     }
+    if (target.endsWith("/rpc/gm_adventure_list_campaigns_v1")) {
+      return jsonResponse({
+        status: "found",
+        campaigns: [{
+          campaign_id: "test-campaign",
+          campaign_version: "1.0.0",
+          title: "Test Kampanyası",
+          world_package_id: WORLD_ID,
+          world_package_version: "1.0.0",
+          start_adventure_id: ADVENTURE_ID,
+          registered_at: "2026-12-28T12:00:00.000Z"
+        }]
+      });
+    }
     if (target.endsWith("/rpc/gm_adventure_get_package_metadata_v1")) {
       if (state.packageMeta === "missing") return jsonResponse({ status: "not_found" });
       const body = calls.at(-1).body;
@@ -412,4 +426,47 @@ test("cursor manifestodaki macera sürümüyle eşleşmiyorsa GM bağlamı üret
   const data = await response.json();
   assert.equal(response.status, 503);
   assert.equal(data.error.code, "adventure_cursor_invalid");
+});
+
+
+test("GM registered campaign directory endpoint returns compact choices after room GM auth", async () => {
+  const mock = makeFetch();
+  const response = await createTestHandler(mock)(request({
+    protocol: "GM_ADVENTURE_ADMIN_V1",
+    action: "list_campaigns",
+    room_code: ROOM_CODE,
+    gm_key: GM_KEY
+  }));
+  const data = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(data.ok, true);
+  assert.equal(data.status, "campaigns_ready");
+  assert.equal(data.campaigns.length, 1);
+  assert.equal(data.campaigns[0].campaign_id, "test-campaign");
+  assert.equal(data.campaigns[0].title, "Test Kampanyası");
+  assert.equal("manifest" in data.campaigns[0], false);
+  assert.ok(mock.calls.some(x => x.url.endsWith("/rpc/dnd_get_gm_player_roster_v1")));
+  assert.ok(mock.calls.some(x => x.url.endsWith("/rpc/gm_adventure_list_campaigns_v1")));
+});
+
+test("registered campaign directory still requires permanent user and GM room capability", async () => {
+  const mock = makeFetch({
+    fetch: async (url, init, fallback, calls) => {
+      if (String(url).endsWith("/rpc/dnd_get_gm_player_roster_v1")) {
+        calls.push({ url: String(url), method: init.method, headers: init.headers, body: JSON.parse(init.body) });
+        return jsonResponse({ message: "GM denied" }, 403);
+      }
+      return fallback(url, init);
+    }
+  });
+  const response = await createTestHandler(mock)(request({
+    protocol: "GM_ADVENTURE_ADMIN_V1",
+    action: "list_campaigns",
+    room_code: ROOM_CODE,
+    gm_key: GM_KEY
+  }));
+  const data = await response.json();
+  assert.equal(response.status, 403);
+  assert.equal(data.error.code, "gm_room_authorization_rejected");
+  assert.equal(mock.calls.some(x => x.url.endsWith("/rpc/gm_adventure_list_campaigns_v1")), false);
 });
