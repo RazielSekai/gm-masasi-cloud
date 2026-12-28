@@ -21,6 +21,9 @@ DECLARE
   v_count integer;
   v_remaining integer;
   v_loading_ids text[];
+  v_next_actor text;
+  v_turn_revision bigint;
+  v_turn_result jsonb;
   v_ammo_count integer;
 BEGIN
   IF to_regprocedure('gm_s02.attack_action_attack_count_2014(jsonb)') IS NULL
@@ -414,6 +417,38 @@ BEGIN
   IF v_remaining<>1 OR cardinality(v_loading_ids)<>1 THEN
     RAISE EXCEPTION 'S02_LOADING_REJECTION_SPENT_EXTRA_ATTACK: remaining=% loading=%',
       v_remaining,v_loading_ids;
+  END IF;
+
+  -- GM turn advance must clear every Attack-action and Loading marker, not merely
+  -- reset the generic action_used boolean.
+  v_next_actor:=v_encounter.initiative_state->'order'->((v_turn_index+1) %
+    jsonb_array_length(v_encounter.initiative_state->'order'))->>'actor_id';
+  v_turn_revision:=(v_apply->>'resulting_revision')::bigint;
+  v_turn_result:=public.gm_v5_advance_turn_v1(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_turn_revision,v_encounter.created_by,
+    '68000000-0000-4000-8000-000000000021',
+    '69000000-0000-4000-8000-000000000021',
+    '6a000000-0000-4000-8000-000000000021',
+    'extra-attack-loading-turn:'||(v_result->>'receipt_id'),
+    'sha256:'||repeat('e',64)
+  );
+  IF v_turn_result->>'status'<>'committed'
+     OR v_turn_result->'receipt'->>'current_actor_id' IS DISTINCT FROM v_next_actor THEN
+    RAISE EXCEPTION 'V5_EXTRA_ATTACK_LOADING_TURN_ADVANCE_FAILED: %',v_turn_result;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM gm_combat.turn_economy
+     WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+       AND actor_id=v_next_actor
+       AND action_used=false AND bonus_action_used=false AND reaction_used=false
+       AND two_weapon_attack_eligible=false
+       AND attack_action_weapon_instance_id IS NULL
+       AND attack_action_attacks_total=1 AND attack_action_attacks_remaining=0
+       AND cardinality(attack_action_loading_weapon_ids)=0
+       AND cardinality(attack_action_weapon_instance_ids)=0
+  ) THEN
+    RAISE EXCEPTION 'V5_EXTRA_ATTACK_LOADING_TURN_BUDGET_NOT_RESET';
   END IF;
 END;
 $extra_attack_loading$;
