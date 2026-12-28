@@ -247,18 +247,17 @@ BEGIN
   SELECT * INTO v_binding FROM gm_s02.bindings WHERE room_id=v_room AND member_id=v_pc;
   SELECT * INTO v_turn FROM gm_combat.turn_economy
    WHERE encounter_id=v_encounter.encounter_id AND room_id=v_room;
-  v_duplicate:=public.gm_v5_cast_spell_v1(
+  v_duplicate:=public.gm_v5_cast_spell_owner_v1(
     v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
-    v_encounter.revision-2,v_binding.revision,v_turn.revision,
+    v_encounter.revision,v_binding.revision,v_turn.revision,
     v_gm,v_pc,
     '62000000-0000-4000-8000-000000000101',
     '63000000-0000-4000-8000-000000000101',
     '65000000-0000-4000-8000-000000000101',
     'spell-cast:inflict-wounds:acceptance-01',
     'sha256:'||repeat('a',64),
-    'inflict_wounds',1,true,v_attacks,v_effects
-  );
-  IF v_duplicate->>'status'<>'duplicate'
+    'inflict_wounds',1,true,'[]'::jsonb,'[]'::jsonb,v_spell_receipt_id
+  );  IF v_duplicate->>'status'<>'duplicate'
      OR v_duplicate->>'result_id' IS DISTINCT FROM v_result->>'result_id' THEN
     RAISE EXCEPTION 'V5_SPELL_CAST_IDEMPOTENT_REPLAY_INVALID: %',v_duplicate;
   END IF;
