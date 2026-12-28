@@ -1001,6 +1001,7 @@ async function resolveInitiativeOperation(
             p_components_validated:payload.components_validated,
             p_attack_results:payload.attack_results,
             p_effects:payload.effects,
+            p_s02_receipt_id:payload.s02_receipt_id ?? null,
           });
         if (!isRecord(spellResult)) return errorResponse(502,"COMBAT_SPELL_CAST_RESULT_INVALID");
         return jsonResponse(200,{contract_version:"GM_OWNER_RESULT_V1",...spellResult});
