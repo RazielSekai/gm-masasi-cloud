@@ -7,6 +7,8 @@ on:
     paths:
       - ".github/workflows/adventure-contract-v1-ci.yml"
       - "adventures/**"
+      - "scripts/check-standalone-inline-js.mjs"
+      - "s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html"
       - "supabase/functions/gm-adventure-admin/**"
       - "supabase/functions/gm-orchestrator/handler.ts"
       - "supabase/functions/gm-orchestrator/handler.test.mjs"
@@ -18,6 +20,8 @@ on:
     paths:
       - ".github/workflows/adventure-contract-v1-ci.yml"
       - "adventures/**"
+      - "scripts/check-standalone-inline-js.mjs"
+      - "s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html"
       - "supabase/functions/gm-adventure-admin/**"
       - "supabase/functions/gm-orchestrator/handler.ts"
       - "supabase/functions/gm-orchestrator/handler.test.mjs"
@@ -41,6 +45,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      - name: Check standalone production UI inline JavaScript syntax
+        run: node scripts/check-standalone-inline-js.mjs
 
       - name: Run all adventure contract regression tests
         run: |
