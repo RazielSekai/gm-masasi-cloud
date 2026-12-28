@@ -57,5 +57,6 @@ jobs:
           deno check supabase/functions/_shared/adventure-package-storage.v1.ts
           deno check supabase/functions/_shared/adventure-package-publisher.v1.ts
           deno check supabase/functions/_shared/adventure-package-registry-supabase.v1.ts
+          deno check supabase/functions/_shared/adventure-package-import-service.v1.ts
           deno check supabase/functions/_shared/adventure-transition-supabase.v1.ts
           deno check supabase/functions/_shared/adventure-catalog-source.v1.ts
