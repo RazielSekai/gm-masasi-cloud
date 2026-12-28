@@ -222,7 +222,7 @@ BEGIN
       INTO v_round,v_turn_id
       FROM gm_combat.encounters
      WHERE room_id=NEW.room_id AND encounter_id=NEW.aggregate_id;
-    SELECT coalesce(character->'spellcasting'->>'concentrationStartedAt','')::timestamptz
+    SELECT nullif(character->'spellcasting'->>'concentrationStartedAt','')::timestamptz
       INTO v_started_at FROM public.dnd_players
      WHERE room_id=NEW.room_id AND id=v_caster;
     SELECT coalesce(jsonb_agg(jsonb_build_object(
@@ -245,9 +245,6 @@ BEGIN
   IF NEW.event_type NOT IN ('combat.damage.applied','combat.condition_add.applied') THEN
     RETURN NEW;
   END IF;
-  IF coalesce(NEW.payload->'effect'->>'actor_type','')<>'player' THEN
-    RETURN NEW;
-  END IF;
   IF coalesce(NEW.payload->'effect'->>'target_actor_id','') !~
        '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
     RETURN NEW;
@@ -256,7 +253,7 @@ BEGIN
 
   SELECT * INTO v_state FROM gm_combat.combatant_states
    WHERE room_id=NEW.room_id AND encounter_id=NEW.aggregate_id AND actor_id=v_caster::text;
-  IF NOT FOUND THEN RETURN NEW; END IF;
+  IF NOT FOUND OR v_state.actor_type<>'player' THEN RETURN NEW; END IF;
   SELECT * INTO v_player FROM public.dnd_players
    WHERE room_id=NEW.room_id AND id=v_caster AND role='player';
   IF NOT FOUND THEN RETURN NEW; END IF;
@@ -268,7 +265,7 @@ BEGIN
       SELECT 1 FROM jsonb_array_elements(coalesce(v_state.conditions,'[]'::jsonb)) condition(value)
        WHERE lower(coalesce(condition.value->>'condition_id',
          condition.value->>'conditionId',condition.value #>> '{}'))
-         IN ('incapacitated','unconscious','stunned','paralyzed','petrified','bilincsiz','sersemlemis','felcli','taslasmis')
+         IN ('incapacitated','unconscious','stunned','paralyzed','petrified','bilincsiz','sersemlemis','felcli','taslasmis','baygın','felçli','taşlaşmış')
     );
   IF v_incapacitated THEN
     PERFORM gm_combat.end_character_concentration_v1(
@@ -279,7 +276,7 @@ BEGIN
   END IF;
 
   IF NEW.event_type<>'combat.damage.applied' THEN RETURN NEW; END IF;
-  IF coalesce(NEW.payload->'effect'->>'final_damage','') !~ '^[1-9][0-9]{0,5}$' THEN
+  IF coalesce(NEW.payload->'effect'->>'final_damage','') !~ '^[1-9][0-9]{0,8}$' THEN
     RETURN NEW;
   END IF;
   v_damage:=(NEW.payload->'effect'->>'final_damage')::integer;
@@ -423,7 +420,7 @@ BEGIN
   END IF;
   IF v_pending.status='resolved' THEN
     RETURN coalesce(v_pending.result,jsonb_build_object('status','duplicate','save_id',p_save_id))
-      || jsonb_build_object('status','duplicate','idempotent',true);
+      || jsonb_build_object('status','duplicate','idempotent',true,'receipt_id',v_pending.receipt_id);
   END IF;
   IF v_pending.status<>'pending' THEN
     RETURN jsonb_build_object('status','stale','error_code','S02_CONCENTRATION_SAVE_NO_LONGER_PENDING',
@@ -509,6 +506,8 @@ BEGIN
       v_room.id,v_member,v_pending.spell_id,'concentration_save_failed'
     );
   END IF;
+  SELECT * INTO v_binding FROM gm_s02.bindings
+   WHERE room_id=v_room.id AND member_id=v_member FOR UPDATE;
 
   v_result:=jsonb_build_object(
     'status','resolved','save_id',p_save_id,'spell_id',v_pending.spell_id,
@@ -521,6 +520,7 @@ BEGIN
     'concentration_now',CASE WHEN v_success THEN v_pending.spell_id ELSE '' END,
     'roll_authority','s02_server'
   );
+  v_result:=v_result||jsonb_build_object('receipt_id',v_receipt_id);
 
   v_roll_message:=format('Odaklanma kurtarma atışı · %s hasar · ZN %s · D20 [%s] · Dayanıklılık %s · Toplam %s · %s',
     v_pending.damage_amount,v_pending.save_dc,
