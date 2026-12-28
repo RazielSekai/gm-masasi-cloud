@@ -309,3 +309,11 @@ test("V5 Sahne persistence uses S-02 membership, GM key and optimistic revisions
   assert.match(html, /Kaydedilmemiş sahne değişiklikleri var/);
   assert.doesNotMatch(html, /SUPABASE_SERVICE_ROLE_KEY/);
 });
+
+test("S-02 exposes a distinct off-hand bonus attack only for eligible two-weapon loadouts", () => {
+  assert.match(html, /inventoryTwoWeaponEligible\(c,state\)/);
+  assert.match(html, /data-offhand-attack/);
+  assert.match(html, /data-turn-resource="bonus"/);
+  assert.match(html, /queueOffhandWeaponAttack/);
+  assert.match(html, /BONUS EYLEMİ — İKİ SİLAHLA DÖVÜŞ/);
+});
