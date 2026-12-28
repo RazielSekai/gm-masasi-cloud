@@ -193,7 +193,15 @@ test('bundle preserves current authoritative state and includes source manifest 
   const parsed = validateContextRequest(baseBody({ query: 'copper token', npc_ids: ['npc:watcher'] }));
   const { bundle, included, warnings } = buildContextBundle(parsed, {
     gmMemory: ROOM_MEMORY,
-    npcContext: { room_turn_no: 7, session: { tension: 3 }, npc_context: [{ npc_id: 'npc:watcher', private_agenda: 'Return the token' }] },
+    npcContext: {
+      room_turn_no: 7,
+      session: {
+        tension: 3,
+        last_resolved_hooks: ['The previous turn resolved the old promise'],
+        resolved_hooks: ['Historical resolved item'],
+      },
+      npc_context: [{ npc_id: 'npc:watcher', private_agenda: 'Return the token' }],
+    },
     memoryArchive: { records: [{ collection: 'clues', record_key: 'clue:token', record: { summary: 'Old clue' }, score: 0.5 }] },
     storyArchive: { records: [{ source_type: 'journal', record_key: 'event:token', source_turn: 4, snippet: 'Token trail' }] },
   });
@@ -202,6 +210,8 @@ test('bundle preserves current authoritative state and includes source manifest 
   assert.equal(bundle.collections.npcs[0].id, 'npc:watcher');
   assert.equal(bundle.collections.quests[0].id, 'quest:north-road');
   assert.equal(bundle.narrative_context.npc_context[0].private_agenda, 'Return the token');
+  assert.deepEqual(bundle.narrative_context.session.last_resolved_hooks, ['The previous turn resolved the old promise']);
+  assert.deepEqual(bundle.narrative_context.session.resolved_hooks, ['Historical resolved item']);
   assert.ok(included.some((x) => x.source_id === 'dnd_rooms.gm_memory'));
   assert.ok(warnings.some((x) => x.includes('game_time_seconds_is_authoritative')));
   assert.equal(JSON.stringify(bundle).includes('secret-room-gm-key'), false);

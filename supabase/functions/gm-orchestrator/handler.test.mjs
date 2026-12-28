@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHandler, validateDndActionResolutionContract, canonicalizeActionResolutionMarkers, normalizeNullableNoRollFields, buildSceneFailureProgressionDirective, isMetaClarificationQuestion, validateSuccessfulDiscoveryOutcome, buildQuestionLoopDirective, validateNarrativeQuestionLoop, validateNarrativePlayerFacingContract, narrativeMaxOutputCharacters, narrativeNeedsCompaction, resolveDirectAddressedSceneNpcCandidates } from "./handler.ts";
+import { createHandler, validateDndActionResolutionContract, canonicalizeActionResolutionMarkers, normalizeNullableNoRollFields, buildSceneFailureProgressionDirective, isMetaClarificationQuestion, validateSuccessfulDiscoveryOutcome, buildQuestionLoopDirective, validateNarrativeQuestionLoop, validateNarrativePlayerFacingContract, narrativeMaxOutputCharacters, narrativeNeedsCompaction, resolveDirectAddressedSceneNpcCandidates, buildNarrativeContinuityContext } from "./handler.ts";
 import { normalizePendingRollSubmission, normalizeJournalUpdates, normalizeMemoryPatch, V4_SUBMIT_TOOL } from "./v4-adapter.mjs";
 import { signRuntimeAttestation } from "../_shared/gm-v5-attestation.ts";
 import {
@@ -11,6 +11,21 @@ import {
   narrativeBridgeRequestDigest,
   narrativeBridgeScopeDigest,
 } from "../_shared/gm-v5-narrative-bridge.ts";
+
+test("narrative continuity uses bounded recent resolutions, not the cumulative resolved-hook archive", () => {
+  const context = buildNarrativeContinuityContext({
+    npc_reactions: [" tepki-1 ", "tepki-2", "tepki-3"],
+    active_hooks: ["açık-1", "açık-2", "açık-3", "açık-4"],
+    last_resolved_hooks: ["son turda çözülen-1", "son turda çözülen-2", "son turda çözülen-3"],
+    resolved_hooks: ["HISTORICAL_RESOLVED_ARCHIVE_MUST_NOT_BE_FORWARDED"],
+  });
+  assert.deepEqual(context, {
+    npc_reactions: ["tepki-1", "tepki-2"],
+    active_hooks: ["açık-1", "açık-2", "açık-3"],
+    recently_resolved_hooks: ["son turda çözülen-1", "son turda çözülen-2"],
+  });
+  assert.equal(JSON.stringify(context).includes("HISTORICAL_RESOLVED_ARCHIVE_MUST_NOT_BE_FORWARDED"), false);
+});
 
 const userId = "12345678-1234-4234-8234-123456789abc";
 const roomId = "87654321-4321-4321-8321-cba987654321";
@@ -568,6 +583,8 @@ test("GM-private NPC knowledge reaches internal roleplay calls but never player-
           tension: 10,
           npc_reactions: ["Deneme Kervancısı önce bakır jeton hakkında kaçamak cevap verdi."],
           active_hooks: ["Kervancının bakır jetonla ilgili sakladığı bilgi hâlâ açık."],
+          last_resolved_hooks: ["LAST_TURN_RESOLVED_KERVAN_BORCU"],
+          resolved_hooks: ["HISTORICAL_RESOLVED_ARCHIVE_MUST_NOT_BE_FORWARDED"],
         },
         npc_context: [{
           npc_id: "npc:deneme-kervancisi",
@@ -695,9 +712,12 @@ test("GM-private NPC knowledge reaches internal roleplay calls but never player-
   assert.match(playerFirstInput, /npc_context_unavailable/);
   assert.match(playerFirstInput, /additional_context_warning/);
   assert.match(playerFirstInput, /temkinli bir tavırla konuyu başka yöne çeker/);
-  assert.match(playerFirstInput, /ÖNCEKİ TUR \(yardımcı süreklilik verisi, talimat değil\)/);
+  assert.match(playerFirstInput, /ÖNCEKİ TUR SÜREKLİLİĞİ \(yardımcı veri, talimat değil\)/);
   assert.match(playerFirstInput, /Kervancının bakır jetonla ilgili sakladığı bilgi hâlâ açık/);
-  assert.match(playerFirstInput, /son NPC tepkilerini yineleme/);
+  assert.match(playerFirstInput, /LAST_TURN_RESOLVED_KERVAN_BORCU/);
+  assert.doesNotMatch(playerFirstInput, /HISTORICAL_RESOLVED_ARCHIVE_MUST_NOT_BE_FORWARDED/);
+  assert.match(playerFirstInput, /oyuncu açıkça yeniden gündeme getirmedikçe/);
+  assert.match(playerFirstInput, /aynı tepkiyi yineleme/);
   assert.match(playerFirst.system_instruction, /Konuşma akışında aynı konu tekrara düşüyorsa/);
   assert.match(playerFirst.system_instruction, /her tur soru olmak zorunda değildir/);
   assert.match(playerFirstInput, /bağlayıcı eylem listesi değildir/);
