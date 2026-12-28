@@ -93,19 +93,19 @@ Canlı ortamda, ayrı inceleme ve onaydan sonra şu migration'lar sırasıyla uy
 3. `20261228170300_adventure_room_campaign_assignment_v1.sql`
 4. `20261228170400_adventure_campaign_directory_v1.sql`
 
-Her üçü bu araştırma dalında PostgreSQL 17 disposable acceptance testlerinden geçmiştir; henüz canlı Supabase projesine uygulanmamıştır.
+Bu dört migration araştırma dalındaki PostgreSQL 17 disposable acceptance testlerinden geçmiştir; henüz canlı Supabase projesine uygulanmamıştır.
 
 ### Deploy önkoşulları
 
 - `gm-adventure-private` isimli private Storage bucket oluşturulmalı, public erişim açılmamalı.
 - World, adventure ve reference paketleri private publisher/import servisiyle yüklenip metadata registry'ye kaydedilmeli.
 - Kampanya manifestosu yalnızca bütün bağımlılıkları doğrulandıktan sonra registry'ye eklenmeli.
-- Üç migration canlıya sırasıyla uygulanmalı.
+- Dört migration canlıya sırasıyla uygulanmalı.
 - `gm-adventure-admin` Edge Function deploy edilmeli; `SUPABASE_URL`, public/anon key ve service-role key sunucu ortamında bulunmalı.
 - Admin endpoint'in gerçek Storage okuması ve oda ataması smoke-test edilmeli.
 - Ancak bundan sonra `gm-orchestrator` için `GM_ADVENTURE_CONTEXT_ENABLED=true` açılmalı.
 
-Bu repoda publisher, registry, loader ve admin endpoint kodu vardır; fakat kullanıcıya açık paket import/publish ekranı ve kampanya seçme UI'sı henüz yoktur. Mevcut API, kayıtlı kampanyaları listeler ve bilinen manifest kimliği/sürümü ile oda ataması yapabilir. Ancak kullanıcıya açık kampanya seçme ve paket import/publish ekranı henüz yoktur. Private bucket provision edilmediği ve canlı migration/deploy olmadığı için bugün canlı odalarda kullanıma hazır değildir.
+Bu repoda publisher, registry, loader ve admin endpoint kodu vardır. Üretim HTML arayüzünün GM paneline kayıtlı kampanyaları listeleyen ve seçilen kampanyayı mevcut odaya atayan bir seçici eklendi. Seçici yalnızca kalıcı Supabase hesabı ve oda GM anahtarı doğrulamasından sonra çalışır. Kullanıcıya açık özel paket import/publish ekranı ise henüz yoktur. Private bucket provision edilmediği ve canlı migration/deploy olmadığı için bugün canlı odalarda kullanıma hazır değildir.
 
 ### V1 sınırı ve önemli oyun kuralı
 
