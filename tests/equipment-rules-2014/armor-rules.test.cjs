@@ -124,3 +124,100 @@ test('spell selection and action submission recheck the armor proficiency gate',
   assert.match(html, /inventoryArmorRuleState\(caster\)\.spellcastingBlocked/);
   assert.match(html, /pendingSpellId&&inventoryArmorRuleState\(current\)\.spellcastingBlocked/);
 });
+
+
+const catalogPath = path.join(__dirname, '../../equipment2014/kanguen-equipment-catalog.v1.json');
+const catalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
+
+test('standart taşıma kapasitesi Kuvvet × 15 lb, itme/çekme/kaldırma Kuvvet × 30 lb', () => {
+  const result = rules.calculateCarryCapacity({ strength: 10, size: 'Orta', carriedWeightLb: 120 });
+  assert.equal(result.carryingCapacityLb, 150);
+  assert.equal(result.pushDragLiftCapacityLb, 300);
+  assert.equal(result.remainingCapacityLb, 30);
+  assert.equal(result.overCapacity, false);
+});
+
+test('standart kapasite boyut kategorisine göre PHB çarpanlarını uygular', () => {
+  assert.equal(rules.calculateCarryCapacity({ strength: 10, size: 'Minik' }).carryingCapacityLb, 75);
+  assert.equal(rules.calculateCarryCapacity({ strength: 10, size: 'Küçük' }).carryingCapacityLb, 150);
+  assert.equal(rules.calculateCarryCapacity({ strength: 10, size: 'Büyük' }).carryingCapacityLb, 300);
+  assert.equal(rules.calculateCarryCapacity({ strength: 10, size: 'Çok Büyük' }).carryingCapacityLb, 600);
+  assert.equal(rules.calculateCarryCapacity({ strength: 10, size: 'Devasa' }).carryingCapacityLb, 1200);
+});
+
+test('taşınan ağırlık standart sınırı aşınca aşım miktarı belirlenir; 30× sınırı ayrı kalır', () => {
+  const result = rules.calculateCarryCapacity({ strength: 10, size: 'Orta', carriedWeightLb: 175 });
+  assert.equal(result.overCapacity, true);
+  assert.equal(result.overCapacityByLb, 25);
+  assert.equal(result.withinPushDragLiftLimit, true);
+  const beyondLift = rules.calculateCarryCapacity({ strength: 10, size: 'Orta', carriedWeightLb: 301 });
+  assert.equal(beyondLift.withinPushDragLiftLimit, false);
+});
+
+test('isteğe bağlı Encumbrance varsayılan olarak kapalıdır ve standart kapasiteye hız cezası eklemez', () => {
+  const result = rules.calculateCarryCapacity({ strength: 10, size: 'Orta', carriedWeightLb: 60 });
+  assert.equal(result.overCapacity, false);
+  assert.equal(result.variantEncumbrance.enabled, false);
+  assert.equal(result.variantEncumbrance.state, 'disabled');
+  assert.equal(result.variantEncumbrance.speedPenaltyFt, 0);
+});
+
+test('isteğe bağlı Encumbrance yalnız açıkça etkinleştirilince eşik ve cezaları verir', () => {
+  const encumbered = rules.calculateCarryCapacity({ strength: 10, carriedWeightLb: 60, variantEncumbrance: true });
+  assert.equal(encumbered.variantEncumbrance.state, 'encumbered');
+  assert.equal(encumbered.variantEncumbrance.speedPenaltyFt, 10);
+  const heavily = rules.calculateCarryCapacity({ strength: 10, carriedWeightLb: 110, variantEncumbrance: true });
+  assert.equal(heavily.variantEncumbrance.state, 'heavily_encumbered');
+  assert.equal(heavily.variantEncumbrance.speedPenaltyFt, 20);
+  assert.deepEqual(heavily.variantEncumbrance.disadvantageAbilities, ['str', 'dex', 'con']);
+});
+
+test('Kanguen 2014 ekipman kataloğu kaynağını, sayımlarını ve benzersiz kimlikleri korur', () => {
+  assert.equal(catalog.schema_version, 1);
+  assert.equal(catalog.edition, 'D&D 5e 2014');
+  assert.equal(catalog.source.git_blob_sha, '584120bf97003eccf2f4bf5a515a34873b3b87f0');
+  assert.equal(catalog.items.length, 177);
+  assert.equal(catalog.containers.length, 13);
+  assert.deepEqual(catalog.counts.groups, {
+    gear: 100, tool: 36, trade_good: 13, mount: 8, mount_gear: 14, watercraft: 6
+  });
+  const ids = catalog.items.map(x => x.id);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.ok(ids.every(x => /^phb:[a-z0-9-]{1,64}$/.test(x)));
+});
+
+test('tablo başlıkları eşya olarak içe aktarılmaz ve temel mühimmat kopyalanmaz', () => {
+  const names = catalog.items.map(x => x.name);
+  for (const forbidden of ['Mermi', 'Arcane odak', 'Druidic odak', 'Kutsal sembol', 'Zanaatkar Aletleri', 'Oyun setleri', 'Müzik enstrümanları', 'Eyer']) {
+    assert.equal(names.includes(forbidden), false, forbidden);
+  }
+  assert.equal(names.includes('Ok (20)'), false);
+  assert.equal(names.includes('Arbalet oku (20)'), false);
+});
+
+test('kap kapasitesi tablosu sırt çantası ve diğer kaplar için hacim/ağırlık bilgisini korur', () => {
+  const backpack = catalog.containers.find(x => x.name === 'Sırt Çantası');
+  assert.equal(backpack.volumeFt3, 1);
+  assert.equal(backpack.maxWeightLb, 30);
+  const barrel = catalog.containers.find(x => x.name === 'Varil');
+  assert.equal(barrel.volumeFt3, 4);
+  assert.equal(barrel.liquidGallons, 40);
+  const attached = catalog.items.find(x => x.name === 'Sırt çantası');
+  assert.equal(attached.containerCapacity.text, backpack.text);
+  assert.ok(catalog.items.filter(x => x.containerCapacity).length >= 10);
+});
+
+test('binek hızı ve taşıma kapasitesi katalogda ayrı sayısal alanlardır', () => {
+  const camel = catalog.items.find(x => x.name === 'Deve');
+  assert.equal(camel.speedFt, 50);
+  assert.equal(camel.carryingCapacityLb, 480);
+  const warhorse = catalog.items.find(x => x.name === 'Savaş atı');
+  assert.equal(warhorse.speedFt, 60);
+  assert.equal(warhorse.carryingCapacityLb, 540);
+});
+
+test('su aracı hızı mil/saat olarak korunur; ağırlık diye yorumlanmaz', () => {
+  const galley = catalog.items.find(x => x.name === 'Kalyon');
+  assert.equal(galley.speedMph, 4);
+  assert.equal(galley.weightLb, undefined);
+});
