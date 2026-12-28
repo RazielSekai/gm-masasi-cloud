@@ -235,3 +235,23 @@ test("cursor revisioni artırılamıyorsa CAS planı hazırlanmaz",()=>{
  assert.equal(result.status,"rejected");
  assert.ok(result.issues.some(x=>x.code==="cursor_revision_invalid"));
 });
+
+test("uygulanmış eski makbuz pozitif V4 memory revision taşımak zorunda",()=>{
+ const receipt=receiptFromPlan(prepareAdventureTransitionCommitV1(input()).plan);
+ receipt.memory_revision=0;
+ const result=prepareAdventureTransitionCommitV1(input({priorReceiptValue:receipt}));
+ assert.equal(result.status,"rejected");
+ assert.equal(result.reason,"prior_receipt_invalid");
+});
+test("imleç revizyonu eski veya negatifse reddedilir",()=>{
+ const negative=cursor(-1);
+ const result=prepareAdventureTransitionCommitV1(input({cursorValue:negative}));
+ assert.equal(result.status,"rejected");
+ assert.ok(result.issues.some(x=>x.code==="cursor_revision_invalid"));
+});
+test("aynı imleç revizyonunda hedef düğüm farklı olan yarış CAS planı üretilmez",()=>{
+ const c=cursor(2,"node:kuzey");
+ const result=prepareAdventureTransitionCommitV1(input({cursorValue:c}));
+ assert.equal(result.status,"rejected");
+ assert.equal(result.reason,"transition_not_declared_from_active_node");
+});
