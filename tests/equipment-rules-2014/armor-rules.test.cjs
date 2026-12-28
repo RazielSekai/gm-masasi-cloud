@@ -221,3 +221,35 @@ test('su aracı hızı mil/saat olarak korunur; ağırlık diye yorumlanmaz', ()
   assert.equal(galley.speedMph, 4);
   assert.equal(galley.weightLb, undefined);
 });
+
+test('üretim envanteri Kanguen Quick Reference katalog kaynağını yükler ve kategori gruplarını sunar', () => {
+  const html = fs.readFileSync(standalonePath, 'utf8');
+  assert.match(html, /INVENTORY_CATALOG_URLS[\s\S]{0,500}equipment2014\/kanguen-equipment-catalog\.v1\.json/);
+  assert.match(html, /mapQuickReferenceEquipmentItem/);
+  assert.match(html, /group:tool/);
+  assert.match(html, /group:watercraft/);
+});
+
+test('envanter taşıma profili standart kapasiteyi etkin kullanır, opsiyonel yük kuralını kapalı tutar', () => {
+  const html = fs.readFileSync(standalonePath, 'utf8');
+  assert.match(html, /function inventoryCarryProfile\(/);
+  assert.match(html, /variantEncumbrance:false/);
+  assert.match(html, /pushDragLiftCapacityLb/);
+  assert.match(html, /TAŞIMA KAPASİTESİ/);
+});
+
+test('GM_UPDATE envanter snapshotı kapasite ve katalog grup metaverisini taşır', () => {
+  const html = fs.readFileSync(standalonePath, 'utf8');
+  assert.match(html, /catalogGroup:def\.catalogGroup\|\|''/);
+  assert.match(html, /containerCapacity:def\.containerCapacity\|\|null/);
+  assert.match(html, /carryingCapacityLb:def\.carryingCapacityLb\?\?null/);
+});
+
+test('Kanguen ekipman kuralları fiyatı, ağırlığı ve kaynağı korur; bilinmeyen ağırlık null olarak kalır', () => {
+  const backpack = catalog.items.find(x => x.name === 'Sırt çantası');
+  assert.equal(backpack.weightLb, 5);
+  assert.equal(backpack.valueText, '2 gp');
+  assert.equal(backpack.containerCapacity.maxWeightLb, 30);
+  const itemWithoutWeight = catalog.items.find(x => x.catalogGroup === 'gear' && x.weightLb === null);
+  assert.ok(itemWithoutWeight, 'Ağırlığı kaynakta verilmemiş bir eşya bulunmalı');
+});
