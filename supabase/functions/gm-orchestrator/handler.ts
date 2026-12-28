@@ -1528,7 +1528,7 @@ function buildPrivateNpcPlannerInput(privateContext: unknown, userMessage: strin
         npc_id: npc.npc_id,
         name,
         private_agenda: typeof npc.private_agenda === "string" ? npc.private_agenda.slice(0, 1_000) : "",
-        ...(plannerProfile ? { personality_profile: plannerProfile } : {}),
+        ...(plannerProfile ? { personality_profile: { ...plannerProfile, voice: undefined } } : {}),
         known_fact_refs: Array.isArray(npc.known_fact_refs)
           ? npc.known_fact_refs.filter((x: unknown) => typeof x === "string").slice(0, 12)
           : [],
