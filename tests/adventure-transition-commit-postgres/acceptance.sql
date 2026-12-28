@@ -64,7 +64,7 @@ BEGIN
   v_cursor := public.gm_adventure_initialize_cursor_v1(
     v_room_id,'raziel-revenge','1.0.0','node:other-start'
   );
-  IF v_cursor->>'status'<>'created_or_existing'
+  IF v_cursor->>'status'<>'existing'
      OR v_cursor->'cursor'->>'active_node_id'<>'node:prologue' THEN
     RAISE EXCEPTION 'ADVENTURE_CURSOR_REINITIALIZATION_RESET_OR_FAILED: %',v_cursor;
   END IF;
