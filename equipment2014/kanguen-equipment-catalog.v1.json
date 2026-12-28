@@ -43,7 +43,8 @@
       "weightLb": 1,
       "weightText": "1 lb.",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "Bir siyah ejderhanın aşındırıcı spreyi ve siyah pudingin çözücü enzimleri asit hasarı verir.",
+      "rulesSummary": "Bir siyah ejderhanın aşındırıcı spreyi ve siyah pudingin çözücü enzimleri asit hasarı verir."
     },
     {
       "id": "phb:gear-simyaci-atesi-matara",
@@ -55,7 +56,8 @@
       "weightLb": 1,
       "weightText": "1 lb.",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "Bu yapışkan sıvı havayle etkileşime geçince ateş alır. Eylem olarak, bu şişeyi 20 fite kadar fırlatabilirsin, darbe anında parçalanır. Bir varlık ya da nesneye karşı menzilli silah saldırısı yap, simyacı ateşini doğaçlama silah olarak varsay. Vurursa, hedef her sırasının başında 1d4 ateş hasarı alır. Bir varlık eylemini kullanıp DC 10 Çeviklik zarı atarak ateşleri söndürebilir.",
+      "rulesSummary": "Bu yapışkan sıvı havayle etkileşime geçince ateş alır. Eylem olarak, bu şişeyi 20 fite kadar fırlatabilirsin, darbe anında parçalanır. Bir varlık ya da nesneye karşı menzilli silah saldırısı yap, simyacı ateşini doğaçlama silah olarak varsay. Vurursa, hedef her sırasının başında "
     },
     {
       "id": "phb:gear-antitoksin-sise",
@@ -67,7 +69,8 @@
       "weightLb": null,
       "weightText": "—",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "Bu şişedeki sıvıyı içen bir varlık zehre karşı kurtulma zarlarında bir saatliğine avantajlı olur. Yaşayan ölü ya da yapılara bir fayda etmez.",
+      "rulesSummary": "Bu şişedeki sıvıyı içen bir varlık zehre karşı kurtulma zarlarında bir saatliğine avantajlı olur. Yaşayan ölü ya da yapılara bir fayda etmez."
     },
     {
       "id": "phb:gear-kristal",
@@ -91,7 +94,8 @@
       "weightLb": 3,
       "weightText": "3 lb.",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "Kürenin başlangıç noktasını seçersin, ve küre oradan dışarı doğru yayılır. Kürenin boyutu o noktadan dışarı çıkan mesafenin fit ile verilmesi ile belirlenir. Bir kürenin başlangıç noktası etki alanının içindedir.",
+      "rulesSummary": "Kürenin başlangıç noktasını seçersin, ve küre oradan dışarı doğru yayılır. Kürenin boyutu o noktadan dışarı çıkan mesafenin fit ile verilmesi ile belirlenir. Bir kürenin başlangıç noktası etki alanının içindedir."
     },
     {
       "id": "phb:gear-cubuk",
@@ -247,7 +251,8 @@
       "weightLb": 5,
       "weightText": "5 lb.",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "İçinden kablo geçen bir set makara ve ucunda nesnelere tutturmak için bir çengel, bir palanga takımı normalde kaldırabileceğinin 4 katı yük kaldırmanı sağlar.",
+      "rulesSummary": "İçinden kablo geçen bir set makara ve ucunda nesnelere tutturmak için bir çengel, bir palanga takımı normalde kaldırabileceğinin 4 katı yük kaldırmanı sağlar."
     },
     {
       "id": "phb:gear-kitap",
@@ -259,7 +264,8 @@
       "weightLb": 5,
       "weightText": "5 lb.",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "Bir kitap şiir, tarihi kayıtlar, belirli bir alana ait bilgi, gnome icatlarına ait çizimler ve notlar, veya yazı ya da çizimlerle temsil edilebilecek herhangi bir şey içerebilir. Büyü içeren bir kitap büyü kitabıdır (bu alanda sonra açıklanır).",
+      "rulesSummary": "Bir kitap şiir, tarihi kayıtlar, belirli bir alana ait bilgi, gnome icatlarına ait çizimler ve notlar, veya yazı ya da çizimlerle temsil edilebilecek herhangi bir şey içerebilir. Büyü içeren bir kitap büyü kitabıdır (bu alanda sonra açıklanır)."
     },
     {
       "id": "phb:gear-sise-cam",
@@ -315,7 +321,8 @@
       "weightLb": null,
       "weightText": "—",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "1 saatliğine, bir mum 5 fit boyunca parlak ötesinde 5 fit daha loş ışık saçar.",
+      "rulesSummary": "1 saatliğine, bir mum 5 fit boyunca parlak ötesinde 5 fit daha loş ışık saçar."
     },
     {
       "id": "phb:gear-kap-arbalet-oku",
@@ -327,7 +334,8 @@
       "weightLb": 1,
       "weightText": "1 lb.",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "Bu ahşap kap 20 taneye kadar arbalet oku tutabilir.",
+      "rulesSummary": "Bu ahşap kap 20 taneye kadar arbalet oku tutabilir."
     },
     {
       "id": "phb:gear-kap-harita-ya-da-tomar",
@@ -339,7 +347,8 @@
       "weightLb": 1,
       "weightText": "1 lb.",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "Bu silindir deri kap yuvarlanmış 10 tane kağıt sayfa ya da 5 tane parşömen sayfa tutabilir.",
+      "rulesSummary": "Bu silindir deri kap yuvarlanmış 10 tane kağıt sayfa ya da 5 tane parşömen sayfa tutabilir."
     },
     {
       "id": "phb:gear-zincir-10-fit",
@@ -351,7 +360,8 @@
       "weightLb": 10,
       "weightText": "10 lb.",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "Bir zincir 10 HP'ye sahiptir. Başarılı bir DC 20 Kuvvet zarı ile kırılabilir.",
+      "rulesSummary": "Bir zincir 10 HP'ye sahiptir. Başarılı bir DC 20 Kuvvet zarı ile kırılabilir."
     },
     {
       "id": "phb:gear-tebesir-1-parca",
@@ -443,7 +453,8 @@
       "weightLb": 2,
       "weightText": "2 lb.",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "Bir bileşen kesesi büyülerini yapabilmen için gereken tüm bileşenleri tutan çok bölmeli küçük, su geçirmez bir deri kesedir, belirli değeri olan bileşenler dahil değildir (büyünün açıklamasında belirtilir).",
+      "rulesSummary": "Bir bileşen kesesi büyülerini yapabilmen için gereken tüm bileşenleri tutan çok bölmeli küçük, su geçirmez bir deri kesedir, belirli değeri olan bileşenler dahil değildir (büyünün açıklamasında belirtilir)."
     },
     {
       "id": "phb:gear-levye",
@@ -455,7 +466,8 @@
       "weightLb": 5,
       "weightText": "5 lb.",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "Bir levyenin gücünün uygulanabileceği yerlerde yapacağın Kuvvet zarlarına avantaj verir.",
+      "rulesSummary": "Bir levyenin gücünün uygulanabileceği yerlerde yapacağın Kuvvet zarlarına avantaj verir."
     },
     {
       "id": "phb:gear-okseotu-filizi",
@@ -515,7 +527,8 @@
       "weightLb": 4,
       "weightText": "4 lb.",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "Bu kit içerisinde ahşap bir olta, ipek misina, olta mantarı, çelik kancalar, olta kurşunu, kadife yem, ve dar ağ içerir.",
+      "rulesSummary": "Bu kit içerisinde ahşap bir olta, ipek misina, olta mantarı, çelik kancalar, olta kurşunu, kadife yem, ve dar ağ içerir."
     },
     {
       "id": "phb:gear-matara-veya-masrapa",
@@ -575,7 +588,8 @@
       "weightLb": 3,
       "weightText": "3 lb.",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "Bu kit, bandaj, atel ve merhemler içeren bir deri kesedir. Kitin 10 kullanımı vardır. Eylem olarak, kitin bir kullanımını harcayıp 0 HP'si olan bir varlığı stabilize edebilirsin, bunun için (Tıp) zarı gerekmez.",
+      "rulesSummary": "Bu kit, bandaj, atel ve merhemler içeren bir deri kesedir. Kitin 10 kullanımı vardır. Eylem olarak, kitin bir kullanımını harcayıp 0 HP'si olan bir varlığı stabilize edebilirsin, bunun için (Tıp) zarı gerekmez."
     },
     {
       "id": "phb:gear-kolye",
@@ -623,7 +637,8 @@
       "weightLb": 1,
       "weightText": "1 lb.",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "Eylem olarak, bu mataranın içeriğini 5 fit yakınındaki bir varlığın üzerine serpebilir ya da 20 fit uzağa fırlatabilirsin, darbe anında parçalanır. Her durumda, hedef varlığa karşı menzilli saldırı zarı at, kutsal suyu doğaçlama silah varsayarsın. Eğer hedef bir zebani ya da yaşayan ölüyse, 2d6 radyant hasar alır. Bir rahip ya da paladin özel bir ritüel gerçekleştirerek kutsal su yaratabilir. Bu ritüelin gerçekleştirilmesi 1 saat alır, ve 25 gp değerinde gümüş tozu gerektirir, bunun yanında kullanıcının 1. seviye bir büyü yuvası harcaması gerekir.",
+      "rulesSummary": "Eylem olarak, bu mataranın içeriğini 5 fit yakınındaki bir varlığın üzerine serpebilir ya da 20 fit uzağa fırlatabilirsin, darbe anında parçalanır. Her durumda, hedef varlığa karşı menzilli saldırı zarı at, kutsal suyu doğaçlama silah varsayarsın. Eğer hedef bir zebani ya da yaşa"
     },
     {
       "id": "phb:gear-kum-saati",
@@ -647,7 +662,8 @@
       "weightLb": 25,
       "weightText": "25 lb.",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "Sen eylemini kullanıp onu yerleştirdiğinde, bu tuzak bir varlık ortasındaki basınç levhasına bastığı anda kapanan testere dişli bir çelik halka oluşturur. Tuzak ağır bir zincir ile hareketsiz bir nesneye sabitlenir, bu nesne bir ağaç ya da yere çakılmış bir kazık olabilir. Levhaya basan bir varlık DC 13 Çeviklik kurtulma zarı atar ya da 1d4 delme hasarı alır ve hareket etmeyi durdurur. Sonrasında, varlık tuzaktan kurtulana kadar, hareketi zincirin menzili ile sınırlıdır (genellikle 3 fit). Bir varlık eylemini kullanıp DC 13 Kuvvet zarı atabilir, başarılı olursa kendini ya da erişimindeki başka bir varlığı kurtarabilir. Her başarısız deneme kapandaki varlığa 1 delme hasarı verir.",
+      "rulesSummary": "Sen eylemini kullanıp onu yerleştirdiğinde, bu tuzak bir varlık ortasındaki basınç levhasına bastığı anda kapanan testere dişli bir çelik halka oluşturur. Tuzak ağır bir zincir ile hareketsiz bir nesneye sabitlenir, bu nesne bir ağaç ya da yere çakılmış bir kazık olabilir. Levhay"
     },
     {
       "id": "phb:gear-murekkep-1-onsluk-sise-28g",
@@ -799,7 +815,8 @@
       "weightLb": 1,
       "weightText": "1 lb.",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "Bir lamba 15 fit çevresine parlak, ötesinde 30 fit daha loş ışık saçar. Yakılınca, 1 matara (yarım litre) gazyağı ile 6 saat yanar.",
+      "rulesSummary": "Bir lamba 15 fit çevresine parlak, ötesinde 30 fit daha loş ışık saçar. Yakılınca, 1 matara (yarım litre) gazyağı ile 6 saat yanar."
     },
     {
       "id": "phb:gear-fener-hedefli",
@@ -811,7 +828,8 @@
       "weightLb": 2,
       "weightText": "2 lb.",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "Hedefli bir fener 60 fitlik koniye parlak ışık ötesinde 60 fit daha loş ışık verir. Yakılınca, 1 matara (yarım litre) gazyağı ile 6 saat yanar.",
+      "rulesSummary": "Hedefli bir fener 60 fitlik koniye parlak ışık ötesinde 60 fit daha loş ışık verir. Yakılınca, 1 matara (yarım litre) gazyağı ile 6 saat yanar."
     },
     {
       "id": "phb:gear-fener-ortulu",
@@ -823,7 +841,8 @@
       "weightLb": 2,
       "weightText": "2 lb.",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "Örtülü bir fener 30 fit çevresine parlak, ötesinde 30 fit daha loş ışık saçar. Yakılınca, 1 matara (yarım litre) gazyağı ile 6 saat yanar. Eylem olarak örtüyü indirip, ışığı 5 fit çevresine loş ışık saçar hala getirebilirsin.",
+      "rulesSummary": "Örtülü bir fener 30 fit çevresine parlak, ötesinde 30 fit daha loş ışık saçar. Yakılınca, 1 matara (yarım litre) gazyağı ile 6 saat yanar. Eylem olarak örtüyü indirip, ışığı 5 fit çevresine loş ışık saçar hala getirebilirsin."
     },
     {
       "id": "phb:gear-kilit",
@@ -835,7 +854,8 @@
       "weightLb": 1,
       "weightText": "1 lb.",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "Kilitle birlikte bir anahtar da verilir. Anahtar olmadan, hırsızlık aletleri ile uzman olan bir varlık bu kilidi başarılı bir DC 15 Çeviklik zarı ile açabilir. DM'in daha yüksek fiyata daha iyi kilitler olabileceğine karar verebilir.",
+      "rulesSummary": "Kilitle birlikte bir anahtar da verilir. Anahtar olmadan, hırsızlık aletleri ile uzman olan bir varlık bu kilidi başarılı bir DC 15 Çeviklik zarı ile açabilir. DM'in daha yüksek fiyata daha iyi kilitler olabileceğine karar verebilir."
     },
     {
       "id": "phb:gear-buyutec",
@@ -847,7 +867,8 @@
       "weightLb": null,
       "weightText": "—",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "Bu lens küçük nesnelere daha yakından bakılmasını sağlar. Ateş yakarken çelik ve çakmak taşı yerine de kullanılabilir. Büyüteç ile ateş yakma, yoğunlaştırmak için gün ışığı kadar parlak bir ışık, tutuşturmalık kav, ve ateşin yanması için yaklaşık 5 dakika gerektirir. Bir büyüteç, küçük ya da çok detaylı olan bir nesnenin değerlendirilmesi ya da incelenmesi sırasında atılacak yetenek zarlarına avantaj verir.",
+      "rulesSummary": "Bu lens küçük nesnelere daha yakından bakılmasını sağlar. Ateş yakarken çelik ve çakmak taşı yerine de kullanılabilir. Büyüteç ile ateş yakma, yoğunlaştırmak için gün ışığı kadar parlak bir ışık, tutuşturmalık kav, ve ateşin yanması için yaklaşık 5 dakika gerektirir. Bir büyüteç,"
     },
     {
       "id": "phb:gear-kelepce",
@@ -859,7 +880,8 @@
       "weightLb": 6,
       "weightText": "6 lb.",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "Bu metal bağlar Küçük ya da Orta boy bir varlığı kısıtlayabilir. Kelepçelerden kaçma başarılı bir DC 20 Çeviklik zarı gerektirir. Eşyayı kırmak da başarılı bir DC 20 Kuvvet zarı gerektirir. Her kelepçe seti bir anahtar ile gelir. Anahtar olmadan, hırsızlık aletleri ile uzmanlığı olan bir varlık başarılı bir DC 15 Çeviklik zarı ile kelepçelerin kilidini açabilir. Kelepçelerin 15 HP'si vardır.",
+      "rulesSummary": "Bu metal bağlar Küçük ya da Orta boy bir varlığı kısıtlayabilir. Kelepçelerden kaçma başarılı bir DC 20 Çeviklik zarı gerektirir. Eşyayı kırmak da başarılı bir DC 20 Kuvvet zarı gerektirir. Her kelepçe seti bir anahtar ile gelir. Anahtar olmadan, hırsızlık aletleri ile uzmanlığı "
     },
     {
       "id": "phb:gear-ayna-celik",
@@ -883,7 +905,8 @@
       "weightLb": 1,
       "weightText": "1 lb.",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "Gazyağı genellikle yarım litre alan bir kil matarada bulunur. Eylem olarak, bu gazyağını 5 fit yakınındaki bir varlığın üzerine serpebilir ya da 20 fite kadar fırlatabilirsin, darbe anında parçalanır. Hedef nesne ya da varlığa karşı bir menzilli saldırı zarı atar, gazyağını doğaçlama bir silah varsayarsın. Vurursa, hedef gazyağıyla kaplanır. Gazyağı kurumadan önce (1 dakika içinde) hedef ateş hasarı alırsa, hedef yanan gazyağından fazladan 5 ateş hasarı alır. Bir matara gazyağını yere döküp 5 fit karelik bir alanı da kaplayabilirsin, yüzeyin eğimsiz olduğu varsayılır. Eğer yakılırsa, gazyağı 2 round boyunca yanar ve alanına giren ya da sırasını alanda bitiren her varlığa 5 ateş hasarı verir. Bir varlık bu hasarı her sırasında sadece bir kere alabilir.",
+      "rulesSummary": "Gazyağı genellikle yarım litre alan bir kil matarada bulunur. Eylem olarak, bu gazyağını 5 fit yakınındaki bir varlığın üzerine serpebilir ya da 20 fite kadar fırlatabilirsin, darbe anında parçalanır. Hedef nesne ya da varlığa karşı bir menzilli saldırı zarı atar, gazyağını doğaç"
     },
     {
       "id": "phb:gear-kagit-bir-sayfa",
@@ -955,7 +978,8 @@
       "weightLb": null,
       "weightText": "—",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "Bu şişedeki zehri kullanıp bir kesici ya da delici silahı veya 3 taneye kadar misili kaplayabilirsin. Zehri uygulama bir eylem alır. Zehirli silah ya da misil ile vurulan bir varlık DC 10 Dayanıklılık kurtulma zarı atar ya da 1d4 zehir hasarı alır. Uygulandığında, 1 dakika boyunca kuruyana kadar zehir etkisini korur.",
+      "rulesSummary": "Bu şişedeki zehri kullanıp bir kesici ya da delici silahı veya 3 taneye kadar misili kaplayabilirsin. Zehri uygulama bir eylem alır. Zehirli silah ya da misil ile vurulan bir varlık DC 10 Dayanıklılık kurtulma zarı atar ya da 1d4 zehir hasarı alır. Uygulandığında, 1 dakika boyunc"
     },
     {
       "id": "phb:gear-sopa-10-fit",
@@ -999,7 +1023,8 @@
       "weightLb": 1,
       "weightText": "1/2 lb.",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "Bu şişedeki büyülü kırmızı sıvıyı içen bir karakter 2d4 + 2 HP yeniler. Bir iksiri içme ya da içirme bir eylem alır.",
+      "rulesSummary": "Bu şişedeki büyülü kırmızı sıvıyı içen bir karakter 2d4 + 2 HP yeniler. Bir iksiri içme ya da içirme bir eylem alır."
     },
     {
       "id": "phb:gear-kese",
@@ -1011,7 +1036,7 @@
       "weightLb": 1,
       "weightText": "1 lb.",
       "source": "PHB",
-      "rulesFull": "",
+      "rulesFull": "Bir kumaş ya da deri kese diğer şeylerin dışında, 20 taneye kadar sapan mermisi ya da 50 taneye kadar dart borusu dartı taşıyabilir. Büyü bileşenlerini tutan bölmeli bir keseye bileşen kesesi denir (bu kısımda önceden verildi).",
       "containerCapacity": {
         "text": "1/5 fitlik küp/6 pound eşya",
         "volumeFt3": 1,
@@ -1019,7 +1044,8 @@
         "liquidGallons": null,
         "liquidLiters": null,
         "liquidMl": null
-      }
+      },
+      "rulesSummary": "Bir kumaş ya da deri kese diğer şeylerin dışında, 20 taneye kadar sapan mermisi ya da 50 taneye kadar dart borusu dartı taşıyabilir. Büyü bileşenlerini tutan bölmeli bir keseye bileşen kesesi denir (bu kısımda önceden verildi)."
     },
     {
       "id": "phb:gear-sadak",
@@ -1031,7 +1057,8 @@
       "weightLb": 1,
       "weightText": "1 lb.",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "Bir sadak 20 taneye kadar ok taşıyabilir.",
+      "rulesSummary": "Bir sadak 20 taneye kadar ok taşıyabilir."
     },
     {
       "id": "phb:gear-koc-basi-tasinabilir",
@@ -1043,7 +1070,8 @@
       "weightLb": 35,
       "weightText": "35 lb.",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "Taşınabilir koç başını kapıları kırmak için kullanabilirsin. Bunu yaparken, Kuvvet zarlarına +4 bonus alırsın. Başka bir karakter koç başını kullanmana yardım edebilir, sana bu zarda avantaj sağlar.",
+      "rulesSummary": "Taşınabilir koç başını kapıları kırmak için kullanabilirsin. Bunu yaparken, Kuvvet zarlarına +4 bonus alırsın. Başka bir karakter koç başını kullanmana yardım edebilir, sana bu zarda avantaj sağlar."
     },
     {
       "id": "phb:gear-erzak-1-gun",
@@ -1055,7 +1083,8 @@
       "weightLb": 2,
       "weightText": "2 lb.",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "Erzaklar uzun yolculuklara dayanabilecek kuru yiyeceklerden oluşur, kurutulmuş et, meyve, peksimet ve kuruyemiş gibi.",
+      "rulesSummary": "Erzaklar uzun yolculuklara dayanabilecek kuru yiyeceklerden oluşur, kurutulmuş et, meyve, peksimet ve kuruyemiş gibi."
     },
     {
       "id": "phb:gear-cuppe",
@@ -1079,7 +1108,8 @@
       "weightLb": 10,
       "weightText": "10 lb.",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "Kendir ya da ipekten yapılma halatın, 2 HP'si vardır ve DC 17 Kuvvet zarı ile koparılabilir.",
+      "rulesSummary": "Kendir ya da ipekten yapılma halatın, 2 HP'si vardır ve DC 17 Kuvvet zarı ile koparılabilir."
     },
     {
       "id": "phb:gear-halat-ipek-50-fit",
@@ -1091,7 +1121,8 @@
       "weightLb": 5,
       "weightText": "5 lb.",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "Kendir ya da ipekten yapılma halatın, 2 HP'si vardır ve DC 17 Kuvvet zarı ile koparılabilir.",
+      "rulesSummary": "Kendir ya da ipekten yapılma halatın, 2 HP'si vardır ve DC 17 Kuvvet zarı ile koparılabilir."
     },
     {
       "id": "phb:gear-cuval",
@@ -1123,7 +1154,8 @@
       "weightLb": 3,
       "weightText": "3 lb.",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "Bir terazi küçük bir tartı, tepsiler, ve 2 pounda kadar çeşitli ağırlıklar içerir. Bununla, küçük nesnelerin kesin ağırlığını ölçebilirsin, ticari mallar ya da değerli metaller gibi şeylerin değerlerini ölçmeye yardımcı olur.",
+      "rulesSummary": "Bir terazi küçük bir tartı, tepsiler, ve 2 pounda kadar çeşitli ağırlıklar içerir. Bununla, küçük nesnelerin kesin ağırlığını ölçebilirsin, ticari mallar ya da değerli metaller gibi şeylerin değerlerini ölçmeye yardımcı olur."
     },
     {
       "id": "phb:gear-muhur-mumu",
@@ -1195,7 +1227,8 @@
       "weightLb": 3,
       "weightText": "3 lb.",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "Büyücüler için gerekli olan bu kitap, büyü kaydetmek için 100 boş parşömen sayfa ile doludur deri ciltlidir.",
+      "rulesSummary": "Büyücüler için gerekli olan bu kitap, büyü kaydetmek için 100 boş parşömen sayfa ile doludur deri ciltlidir."
     },
     {
       "id": "phb:gear-dikenler-demir-10",
@@ -1219,7 +1252,8 @@
       "weightLb": 1,
       "weightText": "1 lb.",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "Dürbünden görülen nesneler iki katı boyutta görünürler.",
+      "rulesSummary": "Dürbünden görülen nesneler iki katı boyutta görünürler."
     },
     {
       "id": "phb:gear-cadir-2-kisilik",
@@ -1255,7 +1289,8 @@
       "weightLb": 1,
       "weightText": "1 lb.",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "Bir meşale 1 saat yanar, ve 20 fit çevresine parlak, ötesinde 20 fit daha loş ışık saçar. Yanan bir meşale ile yakın dövüş saldırısı yapıp vurursan 1 ateş hasarı verir.",
+      "rulesSummary": "Bir meşale 1 saat yanar, ve 20 fit çevresine parlak, ötesinde 20 fit daha loş ışık saçar. Yanan bir meşale ile yakın dövüş saldırısı yapıp vurursan 1 ateş hasarı verir."
     },
     {
       "id": "phb:gear-sise",
@@ -1523,7 +1558,8 @@
       "weightLb": 3,
       "weightText": "3 lb.",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "Bu kese kozmetik ürünleri, saç boyası, ve fiziksel görüntünü değiştirecek kılıklar yaratmalık küçük sahne malzemeleri içerir. Bu kit ile uzmanlığın görsel bir kılık yaratmak için atacağın yetenek zarlarına uzmanlık bonusunu eklemeni sağlar.",
+      "rulesSummary": "Bu kese kozmetik ürünleri, saç boyası, ve fiziksel görüntünü değiştirecek kılıklar yaratmalık küçük sahne malzemeleri içerir. Bu kit ile uzmanlığın görsel bir kılık yaratmak için atacağın yetenek zarlarına uzmanlık bonusunu eklemeni sağlar."
     },
     {
       "id": "phb:tool-sahtecilik-kiti",
@@ -1535,7 +1571,8 @@
       "weightLb": 5,
       "weightText": "5 lb.",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "Bu küçük kutu çeşitli kağıt ve parşömenler, kalem ve mürekkepler, mühürler ve mühür mumu, altın ve gümüş yaprak, ve inandırıcı fiziksel döküman sahtelerini yaratmak için gereken diğer malzemeleri içerir. Bu kit ile uzmanlığın belge sahtelerini yaratmak için atacağın yetenek zarlarına uzmanlık bonusunu eklemeni sağlar.",
+      "rulesSummary": "Bu küçük kutu çeşitli kağıt ve parşömenler, kalem ve mürekkepler, mühürler ve mühür mumu, altın ve gümüş yaprak, ve inandırıcı fiziksel döküman sahtelerini yaratmak için gereken diğer malzemeleri içerir. Bu kit ile uzmanlığın belge sahtelerini yaratmak için atacağın yetenek zarla"
     },
     {
       "id": "phb:tool-zar-seti",
@@ -1571,7 +1608,8 @@
       "weightLb": 3,
       "weightText": "3 lb.",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "Bu kit makas, havan ve tokmak, kese ve şişeler gibi otacılar tarafından iksir ve deva üretiminde kullanılan çeşitli malzemeleri içerir. Bu kit ile uzmanlığın otları tanıma ve uygulama için attığın yetenek zarlarına uzmanlık bonusunu eklemeni sağlar. Ayrıca, antitoksin ve sağlık iksirleri yaratmak için bu kit ile uzmanlık gereklidir.",
+      "rulesSummary": "Bu kit makas, havan ve tokmak, kese ve şişeler gibi otacılar tarafından iksir ve deva üretiminde kullanılan çeşitli malzemeleri içerir. Bu kit ile uzmanlığın otları tanıma ve uygulama için attığın yetenek zarlarına uzmanlık bonusunu eklemeni sağlar. Ayrıca, antitoksin ve sağlık i"
     },
     {
       "id": "phb:tool-gayda",
@@ -1703,7 +1741,8 @@
       "weightLb": 2,
       "weightText": "2 lb.",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "Bu alet seti denizde yol bulmak için kullanılır. Rotacılık aletleri ile uzmanlığın sayesinde bir geminin rotasını belirleyebilir ve rota planlarını izleyebilirsin. Ek olarak, bu aletler denizde kaybolmamak için atacağın yetenek zarlarına uzmanlık bonusunu eklemeni sağlar.",
+      "rulesSummary": "Bu alet seti denizde yol bulmak için kullanılır. Rotacılık aletleri ile uzmanlığın sayesinde bir geminin rotasını belirleyebilir ve rota planlarını izleyebilirsin. Ek olarak, bu aletler denizde kaybolmamak için atacağın yetenek zarlarına uzmanlık bonusunu eklemeni sağlar."
     },
     {
       "id": "phb:tool-zehircilik-kiti",
@@ -1715,7 +1754,8 @@
       "weightLb": 2,
       "weightText": "2 lb.",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "Bir zehircilik kiti cam şişeler, kimyasallar, ve zehir yaratmak için gereken diğer ekipmanları içerir. Bu kit ile uzmanlığın zehir yaratma ve kullanma için atacağın yetenek zarlarına uzmanlık bonusunu eklemeni sağlar.",
+      "rulesSummary": "Bir zehircilik kiti cam şişeler, kimyasallar, ve zehir yaratmak için gereken diğer ekipmanları içerir. Bu kit ile uzmanlığın zehir yaratma ve kullanma için atacağın yetenek zarlarına uzmanlık bonusunu eklemeni sağlar."
     },
     {
       "id": "phb:tool-hirsizlik-aletleri",
@@ -1727,7 +1767,8 @@
       "weightLb": 1,
       "weightText": "1 lb.",
       "source": "PHB",
-      "rulesFull": ""
+      "rulesFull": "Bu alet seti küçük bir eğe, bir maymuncuk seti, metal saplı küçük bir ayna, dar bıçaklı makas, ve pense içerir. Bu aletlerle uzmanlığın tuzakları etkisiz hale getirmek ve kilitleri açmak için atacağın yetenek zarlarına uzmanlık bonusunu eklemeni sağlar.",
+      "rulesSummary": "Bu alet seti küçük bir eğe, bir maymuncuk seti, metal saplı küçük bir ayna, dar bıçaklı makas, ve pense içerir. Bu aletlerle uzmanlığın tuzakları etkisiz hale getirmek ve kilitleri açmak için atacağın yetenek zarlarına uzmanlık bonusunu eklemeni sağlar."
     },
     {
       "id": "phb:tool-araclar-kara-ya-da-su",
@@ -1998,7 +2039,9 @@
       "weightLb": 2,
       "weightText": "×2",
       "weightMultiplier": "×2",
-      "source": "PHB"
+      "source": "PHB",
+      "rulesFull": "Binek zırhı bir hayvanın baş, boyun, göğüs ve beden bölgelerini korumak için tasarlanmış zırhtır. Bu kısımda Zırhlar tablosunda gösterilen her zırh tipi hayvan zırhı olarak alınabilir. Fiyatı insansılar için yapılan zırhın 4 katı olur ve ağırlığı iki katıdır.",
+      "rulesSummary": "Binek zırhı bir hayvanın baş, boyun, göğüs ve beden bölgelerini korumak için tasarlanmış zırhtır. Bu kısımda Zırhlar tablosunda gösterilen her zırh tipi hayvan zırhı olarak alınabilir. Fiyatı insansılar için yapılan zırhın 4 katı olur ve ağırlığı iki katıdır."
     },
     {
       "id": "phb:mountgear-gem-ve-dizgin",
@@ -2070,7 +2113,9 @@
       "weightLb": 40,
       "weightText": "40 lb.",
       "weightMultiplier": null,
-      "source": "PHB"
+      "source": "PHB",
+      "rulesFull": "Askeri bir eyer biniciyi kavrar, savaşta aktif bir bineğin üzerinde kalabilmene yardımcı olur. Binek üzerinde kalabilmek için attığın tüm zarlara avantaj verir. Herhangi bir uçan veya yüzen binek için egzotik eyer gereklidir.",
+      "rulesSummary": "Askeri bir eyer biniciyi kavrar, savaşta aktif bir bineğin üzerinde kalabilmene yardımcı olur. Binek üzerinde kalabilmek için attığın tüm zarlara avantaj verir. Herhangi bir uçan veya yüzen binek için egzotik eyer gereklidir."
     },
     {
       "id": "phb:mountgear-eyer-askeri",
@@ -2082,7 +2127,9 @@
       "weightLb": 30,
       "weightText": "30 lb.",
       "weightMultiplier": null,
-      "source": "PHB"
+      "source": "PHB",
+      "rulesFull": "Askeri bir eyer biniciyi kavrar, savaşta aktif bir bineğin üzerinde kalabilmene yardımcı olur. Binek üzerinde kalabilmek için attığın tüm zarlara avantaj verir. Herhangi bir uçan veya yüzen binek için egzotik eyer gereklidir.",
+      "rulesSummary": "Askeri bir eyer biniciyi kavrar, savaşta aktif bir bineğin üzerinde kalabilmene yardımcı olur. Binek üzerinde kalabilmek için attığın tüm zarlara avantaj verir. Herhangi bir uçan veya yüzen binek için egzotik eyer gereklidir."
     },
     {
       "id": "phb:mountgear-eyer-yuk",
@@ -2094,7 +2141,9 @@
       "weightLb": 15,
       "weightText": "15 lb.",
       "weightMultiplier": null,
-      "source": "PHB"
+      "source": "PHB",
+      "rulesFull": "Askeri bir eyer biniciyi kavrar, savaşta aktif bir bineğin üzerinde kalabilmene yardımcı olur. Binek üzerinde kalabilmek için attığın tüm zarlara avantaj verir. Herhangi bir uçan veya yüzen binek için egzotik eyer gereklidir.",
+      "rulesSummary": "Askeri bir eyer biniciyi kavrar, savaşta aktif bir bineğin üzerinde kalabilmene yardımcı olur. Binek üzerinde kalabilmek için attığın tüm zarlara avantaj verir. Herhangi bir uçan veya yüzen binek için egzotik eyer gereklidir."
     },
     {
       "id": "phb:mountgear-eyer-binis",
@@ -2106,7 +2155,9 @@
       "weightLb": 25,
       "weightText": "25 lb.",
       "weightMultiplier": null,
-      "source": "PHB"
+      "source": "PHB",
+      "rulesFull": "Askeri bir eyer biniciyi kavrar, savaşta aktif bir bineğin üzerinde kalabilmene yardımcı olur. Binek üzerinde kalabilmek için attığın tüm zarlara avantaj verir. Herhangi bir uçan veya yüzen binek için egzotik eyer gereklidir.",
+      "rulesSummary": "Askeri bir eyer biniciyi kavrar, savaşta aktif bir bineğin üzerinde kalabilmene yardımcı olur. Binek üzerinde kalabilmek için attığın tüm zarlara avantaj verir. Herhangi bir uçan veya yüzen binek için egzotik eyer gereklidir."
     },
     {
       "id": "phb:mountgear-eyer-heybe",
@@ -2118,7 +2169,9 @@
       "weightLb": 8,
       "weightText": "8 lb.",
       "weightMultiplier": null,
-      "source": "PHB"
+      "source": "PHB",
+      "rulesFull": "Askeri bir eyer biniciyi kavrar, savaşta aktif bir bineğin üzerinde kalabilmene yardımcı olur. Binek üzerinde kalabilmek için attığın tüm zarlara avantaj verir. Herhangi bir uçan veya yüzen binek için egzotik eyer gereklidir.",
+      "rulesSummary": "Askeri bir eyer biniciyi kavrar, savaşta aktif bir bineğin üzerinde kalabilmene yardımcı olur. Binek üzerinde kalabilmek için attığın tüm zarlara avantaj verir. Herhangi bir uçan veya yüzen binek için egzotik eyer gereklidir."
     },
     {
       "id": "phb:mountgear-eyer-kizak",
@@ -2130,7 +2183,9 @@
       "weightLb": 300,
       "weightText": "300 lb.",
       "weightMultiplier": null,
-      "source": "PHB"
+      "source": "PHB",
+      "rulesFull": "Askeri bir eyer biniciyi kavrar, savaşta aktif bir bineğin üzerinde kalabilmene yardımcı olur. Binek üzerinde kalabilmek için attığın tüm zarlara avantaj verir. Herhangi bir uçan veya yüzen binek için egzotik eyer gereklidir.",
+      "rulesSummary": "Askeri bir eyer biniciyi kavrar, savaşta aktif bir bineğin üzerinde kalabilmene yardımcı olur. Binek üzerinde kalabilmek için attığın tüm zarlara avantaj verir. Herhangi bir uçan veya yüzen binek için egzotik eyer gereklidir."
     },
     {
       "id": "phb:mountgear-eyer-ahirlama-gunluk",
@@ -2154,7 +2209,9 @@
       "weightLb": 400,
       "weightText": "400 lb.",
       "weightMultiplier": null,
-      "source": "PHB"
+      "source": "PHB",
+      "rulesFull": "Askeri bir eyer biniciyi kavrar, savaşta aktif bir bineğin üzerinde kalabilmene yardımcı olur. Binek üzerinde kalabilmek için attığın tüm zarlara avantaj verir. Herhangi bir uçan veya yüzen binek için egzotik eyer gereklidir.",
+      "rulesSummary": "Askeri bir eyer biniciyi kavrar, savaşta aktif bir bineğin üzerinde kalabilmene yardımcı olur. Binek üzerinde kalabilmek için attığın tüm zarlara avantaj verir. Herhangi bir uçan veya yüzen binek için egzotik eyer gereklidir."
     },
     {
       "id": "phb:watercraft-kalyon",
