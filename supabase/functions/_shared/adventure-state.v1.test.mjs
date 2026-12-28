@@ -24,6 +24,7 @@ test("dnd_get_gm_memory_v1 şekli ve hafıza revizyonu doğrulanır",()=>{
  const r=validateCanonicalAdventureState(snapshot(),ROOM);
  assert.equal(r.ok,true);
  assert.equal(r.state.source,"dnd_get_gm_memory_v1");
+ assert.equal(r.state.authority,"persisted_gm_memory_only");
  assert.equal(r.state.collections.quests[0].ref,"quest:north-road");
  assert.equal(r.state.collections.quests[0].status,"completed");
 });
