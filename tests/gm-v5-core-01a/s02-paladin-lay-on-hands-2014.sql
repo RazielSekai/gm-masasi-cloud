@@ -87,6 +87,20 @@ BEGIN
        '{maxHp}','10'::jsonb,true
      )
    WHERE id=v_player_one AND room_id=v_room;
+  -- The Paladin is conscious and able to act; only the ally target is unconscious.
+  UPDATE public.dnd_players
+     SET character=jsonb_set(
+       jsonb_set(
+         jsonb_set(coalesce(character,'{}'::jsonb),'{hp}','10'::jsonb,true),
+         '{maxHp}','20'::jsonb,true
+       ),
+       '{conditions}','[]'::jsonb,true
+     )
+   WHERE id=v_player_two AND room_id=v_room;
+  UPDATE gm_combat.combatant_states
+     SET hit_points=10,maximum_hit_points=20,conditions='[]'::jsonb
+   WHERE room_id=v_room AND encounter_id=v_encounter AND actor_id=v_player_two::text;
+
   PERFORM set_config('gm_combat.hp_write_authorized','off',true);
   UPDATE gm_combat.combatant_states
      SET hit_points=0,maximum_hit_points=10,
