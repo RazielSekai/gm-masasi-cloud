@@ -266,6 +266,10 @@ test('attack-resolved direct damage waits for a source-bound receipt and then em
     scope: 'attack_instance', attack_instance_id: 'guiding_bolt_attack:attack:1',
     total: 1, natural: 1,
   });
+  const missOnly = Resolver.resolve(base(attackEffect, { ...context, roll_receipts: [miss] }));
+  assert.equal(missOnly.status, 'resolved');
+  assert.deepEqual(missOnly.mechanical_result.matched_triggers, []);
+  assert.deepEqual(missOnly.event_drafts, []);
   const unusedDamage = Resolver.resolve(base(attackEffect, { ...context, roll_receipts: [miss, damage] }));
   assert.equal(unusedDamage.code, 'ROLL_RECEIPT_UNEXPECTED');
 });
