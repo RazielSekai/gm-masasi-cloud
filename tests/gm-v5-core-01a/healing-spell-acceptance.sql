@@ -362,7 +362,7 @@ BEGIN
    WHERE room_id=v_room AND encounter_id=v_enc.encounter_id AND actor_id=v_pc::text;
   SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
   v_marker:=format('[[BUYU_HEAL:%s:%s:%s:%s:1:1]]',
-    v_pc::text,'npc:bandit','cure_wounds','cure_wounds_heal');
+    v_pc::text,'npc:bandit','cure_wounds','cure_wounds_touch_healing');
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Yaraları İyileştir (yapı bağışıklığı testi). '||v_marker,'party');
   v_caught:=false;
