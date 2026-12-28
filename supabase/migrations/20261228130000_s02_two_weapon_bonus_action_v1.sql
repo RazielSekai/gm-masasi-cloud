@@ -334,6 +334,19 @@ BEGIN
     ||E'    USING v_encounter.encounter_id,v_room.id,v_member::text;\n'
     ||E'  IF v_action_used IS NULL OR v_bonus_action_used IS NULL OR v_turn_two_weapon_attack_eligible IS NULL THEN\n'
     ||E'    RAISE EXCEPTION ''S02_ATTACK_TURN_ECONOMY_NOT_INITIALIZED'';\n'
+    ||E'  END IF;\n'
+    ||E'  IF v_action_used THEN\n'
+    ||E'    SELECT item.value INTO v_weapon\n'
+    ||E'      FROM jsonb_array_elements(CASE WHEN jsonb_typeof(v_sheet #> ''{inventoryState,items}'')=''array''\n'
+    ||E'        THEN v_sheet #> ''{inventoryState,items}'' ELSE ''[]''::jsonb END) item(value)\n'
+    ||E'     WHERE coalesce(item.value->>''instanceId'',item.value->>''instance_id'')=v_weapon_id\n'
+    ||E'     LIMIT 1;\n'
+    ||E'    IF v_weapon IS NULL OR v_weapon->>''equippedSlot'' IS DISTINCT FROM ''offHand'' THEN\n'
+    ||E'      RAISE EXCEPTION ''S02_ATTACK_ACTION_ALREADY_USED'';\n'
+    ||E'    END IF;\n'
+    ||E'    IF v_bonus_action_used THEN\n'
+    ||E'      RAISE EXCEPTION ''S02_ATTACK_BONUS_ACTION_ALREADY_USED'';\n'
+    ||E'    END IF;\n'
     ||E'  END IF;';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_TWO_WEAPON_ACTION_BUDGET_ANCHOR_NOT_FOUND';
