@@ -104,7 +104,7 @@ BEGIN
     SELECT captures,ordinality
       FROM regexp_matches(
         v_message.content,
-        '\\[\\[BUYU_SALDIRISI:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}):((npc:[a-z0-9][a-z0-9_-]{1,78})|([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})):([a-z0-9_]{1,100}):([a-z0-9_]{1,120}):([0-9]):(acid|bludgeoning|cold|fire|force|lightning|necrotic|piercing|poison|psychic|radiant|slashing|thunder):(normal|advantage|disadvantage)\\]\\]',
+        '\[\[BUYU_SALDIRISI:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}):((npc:[a-z0-9][a-z0-9_-]{1,78})|([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})):([a-z0-9_]{1,100}):([a-z0-9_]{1,120}):([0-9]):(acid|bludgeoning|cold|fire|force|lightning|necrotic|piercing|poison|psychic|radiant|slashing|thunder):(normal|advantage|disadvantage)\]\]',
         'gi'
       ) WITH ORDINALITY AS x(captures,ordinality)
      ORDER BY ordinality
