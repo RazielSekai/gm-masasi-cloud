@@ -67,6 +67,7 @@ The migration creates:
 - RLS on both private tables, no client policies, and no direct table grants to anon, authenticated or service_role.
 - Public RPC bridge functions with execution granted only to service_role:
   - \`gm_adventure_get_cursor_v1(room_id)\`
+  - \`gm_adventure_get_transition_receipt_v1(room_id, commit_id)` — returns the exact persisted receipt shape required by the TypeScript replay validator.
   - \`gm_adventure_initialize_cursor_v1(room_id, package_id, package_version, start_node_id)\`
   - \`gm_adventure_commit_transition_v1(expected_room_id, plan)\`
 
