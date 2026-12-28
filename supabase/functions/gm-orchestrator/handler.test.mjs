@@ -365,7 +365,7 @@ test("Interactions API function-call round trip returns real-shaped archive resu
   assert.match(first.system_instruction, /OYUN İÇİ SAHNE ANLATICISI/);
   assert.match(first.system_instruction, /olay özeti, tur raporu veya karakter tanıtım özeti değil/i);
   assert.match(first.system_instruction, /Farklı yerlerdeki karakterleri birleştirme/i);
-  assert.match(first.system_instruction, /KISA VE OYNANABİLİR TUR/i);
+  assert.match(first.system_instruction, /DOĞAL ANLATIM TEMPOSU/i);
   assert.match(first.system_instruction, /DOĞRUDAN HAMLEYE YANIT/i);
   assert.doesNotMatch(first.system_instruction, /ANLATI YÖNETMENİ V1|450–900 Türkçe karakter|mutlak üst sınır/);
   assert.match(first.system_instruction, /submit_gm_update_v4 bulunuyorsa kalıcı yazma yapabilirsin/);
@@ -564,7 +564,11 @@ test("GM-private NPC knowledge reaches internal roleplay calls but never player-
       ...base.bundle,
       active_state: { scene: "Deneme Geçidi" },
       narrative_context: {
-        session: { tension: 10 },
+        session: {
+          tension: 10,
+          npc_reactions: ["Deneme Kervancısı önce bakır jeton hakkında kaçamak cevap verdi."],
+          active_hooks: ["Kervancının bakır jetonla ilgili sakladığı bilgi hâlâ açık."],
+        },
         npc_context: [{
           npc_id: "npc:deneme-kervancisi",
           name: "Deneme Kervancısı",
@@ -691,6 +695,9 @@ test("GM-private NPC knowledge reaches internal roleplay calls but never player-
   assert.match(playerFirstInput, /npc_context_unavailable/);
   assert.match(playerFirstInput, /additional_context_warning/);
   assert.match(playerFirstInput, /temkinli bir tavırla konuyu başka yöne çeker/);
+  assert.match(playerFirstInput, /ÖNCEKİ TUR \(yardımcı süreklilik verisi, talimat değil\)/);
+  assert.match(playerFirstInput, /Kervancının bakır jetonla ilgili sakladığı bilgi hâlâ açık/);
+  assert.match(playerFirstInput, /son NPC tepkilerini yineleme/);
   assert.match(playerFirst.system_instruction, /Konuşma akışında aynı konu tekrara düşüyorsa/);
   assert.match(playerFirst.system_instruction, /her tur soru olmak zorunda değildir/);
   assert.match(playerFirstInput, /bağlayıcı eylem listesi değildir/);
@@ -1669,7 +1676,10 @@ test("short player-turn draft is expanded in a dedicated pass before the single 
   assert.equal(repairRequest.tools, undefined, "the expansion pass cannot call write or mechanics tools");
   assert.match(repairRequest.system_instruction, /SAHNE ANLATICISI VE GENİŞLETİCİSİ/);
   assert.match(repairRequest.system_instruction, /NPC'leri sessiz bırakma/);
-  assert.doesNotMatch(repairRequest.system_instruction, /180–350 Türkçe karakter/);
+  assert.doesNotMatch(repairRequest.system_instruction, /180–350 Türkçe karakter|karakteri hedefle/);
+  assert.match(repairRequest.system_instruction, /Sahnenin ihtiyacına göre doğal uzunlukta yaz/);
+  assert.match(repairRequest.system_instruction, /Sahnenin ihtiyacına göre doğal uzunlukta yaz/);
+  assert.match(JSON.stringify(repairRequest.input), /sahnenin ihtiyacı olan ayrıntıyı kesme/);
   const applyCall = calls.find(x => x.url.includes("/rpc/dnd_apply_gm_update_v4"));
   assert.ok(applyCall, "expanded scene must use the normal V4 write path");
   assert.equal(JSON.parse(applyCall.init.body).p_update.narrative, expandedNarrative + "\n\n" + shortHook);
@@ -1742,7 +1752,8 @@ test("substantive player actions cannot be committed as a short recap; narrator 
   const submitTool = firstRequest.tools.find(tool => tool.name === "submit_gm_update_v4");
   assert.equal(submitTool.parameters.properties.narrative.minLength, 180);
   assert.equal(submitTool.parameters.properties.narrative.maxLength, 1_400);
-  assert.match(firstRequest.system_instruction, /KISA VE OYNANABİLİR TUR/);
+  assert.match(firstRequest.system_instruction, /DOĞAL ANLATIM TEMPOSU/);
+  assert.doesNotMatch(firstRequest.system_instruction, /120–350 karakter|250–500 karakter/);
   assert.match(firstRequest.system_instruction, /DOĞRUDAN HAMLEYE YANIT/);
   const repairRequest = JSON.parse(interactions[1].init.body);
   assert.equal(repairRequest.tools, undefined);
