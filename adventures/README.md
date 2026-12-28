@@ -95,19 +95,20 @@ Resolver hâlâ doğrudan geçiş kabul etmez: şartlar karşılansa bile değer
 
 ## Sunucu Geçiş Adaptörü
 
-`supabase/functions/_shared/adventure-transition-adapter.v1.ts`, mevcut doğrulayıcıları ve SQL RPC'lerini dependency-injected bir sunucu akışında birleştirir. Oda UUID'sini ve runtime `operation_id` değerini yalnızca GM Orchestrator'ın önceden doğruladığı iç bağlamdan almalıdır. Commit UUID'si bu iki kimlik ve geçiş ID'sinden sunucu tarafında kararlı UUIDv5 olarak türetilir; aynı imzalı işlem tekrarlandığında yeni oda turu veya kanıt snapshot'ı gerekmeden kalıcı makbuzdan replay yapılabilir.
+`supabase/functions/_shared/adventure-transition-adapter.v1.ts`, mevcut doğrulayıcıları ve SQL RPC'lerini dependency-injected bir sunucu akışında birleştirir. Oda UUID'sini ve runtime `operation_id` değerini yalnızca GM Orchestrator'ın önceden doğruladığı iç bağlamdan almalıdır. Commit UUID'si yalnızca doğrulanmış oda kimliği ve imzalı runtime `operation_id` değerinden sunucu tarafında kararlı UUIDv5 olarak türetilir; modelin seçtiği geçiş kimliği anahtara dahil edilmez. Böylece aynı imzalı işlem başka bir geçiş önerisiyle yeniden gönderilirse ilk kalıcı makbuzla çakışır ve ikinci bir geçiş yaratamaz.
 
-Adaptör bir HTTP endpoint değildir ve tek başına kimlik doğrulamaz. `adventure-transition-supabase.v1.ts` servis rolüyle sabit PostgREST RPC bağımlılıklarını sağlar. Migration içinde `gm_adventure.packages` sürümlü, değiştirilemez özel paket deposu bulunur; servis RPC'leri paketi tam kimlik/sürümle okur ve aynı sürüme farklı içerik kaydını reddeder. İlk paket kaydı yine yalnızca güvenilir sunucu kodunun verdiği, TypeScript validator'dan geçmiş paketle yapılabilir; model paket atayamaz. GM Orchestrator henüz bu adaptörü çağırmıyor.
+Adaptör bir HTTP endpoint değildir ve tek başına kimlik doğrulamaz. `adventure-transition-supabase.v1.ts` servis rolüyle sabit PostgREST RPC bağımlılıklarını sağlar. Migration içindeki `gm_adventure.packages` deposu paketleri kimlik/sürümle saklar; doğrudan tablo erişimi kapalıdır, kayıtlı paket güncellenemez/silinemez ve aynı sürüme farklı içerik kaydı çakışma döndürür. Sağlayıcının `loadPackage` işlevi paketi imleçteki kimlik/sürümle bu depodan okur; `registerPackage` ise paketi önce tam TypeScript sözleşmesinden geçirip servis RPC'sine gönderir. İlk paketin içeriği yine yalnızca güvenilir sunucu kodunun verdiği `initialPackageValue` üzerinden kaydedilebilir; model paket atayamaz. GM Orchestrator henüz bu adaptörü çağırmıyor.
 
 ## Bilinçli olarak kapsam dışı
 
 - Branch'teki PostgreSQL migration'ının Supabase canlı veritabanına uygulanması.
-- Güvenilir ilk paket içeriği kaynağı ve GM Orchestrator / Edge entegrasyonu.
+- İlk paket için GitHub'daki sürümlü JSON katalog dosyası ve bu dosyayı seçip `initialPackageValue` olarak sağlayacak sunucu tarafı kayıt akışı.
+- GM Orchestrator / Edge entegrasyonu ve Gemini Gözcü çağrısı.
 - Gemini / Macera Gözcüsü çağrısı ve tarayıcı/oyuncu arayüzü entegrasyonu.
 - Mevcut oyun mekanikleri, hafıza, NPC, görev, envanter, savaş veya sahne motorlarında değişiklik.
 - Deployment, PR açılması veya main'e merge.
 
-Branch'te SQL storage adapter'ı, değiştirilemez sürümlü paket deposu, dependency-injected sunucu geçiş yardımcısı ve servis rolüyle çalışan PostgREST paket/transition bağımlılık sağlayıcısı bulunur; ancak ilk paketlerin güvenilir kaynaktan alınması ve bunu yalnızca oda/runtime yetkilendirmesinden sonra çağıran Orchestrator entegrasyonu henüz yoktur. Bu nedenle hiçbir mevcut oyun odası bu akışı kullanmaz. `entry_conditions` ve `completion_conditions` paket sözleşmesinde yalnızca açıklayıcı metin dizileridir; çalıştırılabilir koşul değildir.
+Branch'te SQL storage adapter'ı, değiştirilemez sürümlü paket deposu, veritabanından paket okuyan/kaydeden PostgREST sağlayıcısı ve dependency-injected sunucu geçiş yardımcısı bulunur. Henüz GitHub JSON katalog dosyası ve ilk paketi güvenilir biçimde seçip kaydeden Orchestrator akışı yoktur; ayrıca Orchestrator adaptörü çağırmadığından hiçbir mevcut oyun odası bu akışı kullanmaz. `entry_conditions` ve `completion_conditions` paket sözleşmesinde yalnızca açıklayıcı metin dizileridir; çalıştırılabilir koşul değildir.
 
 ## Testler
 
