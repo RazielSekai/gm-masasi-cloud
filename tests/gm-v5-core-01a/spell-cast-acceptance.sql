@@ -153,7 +153,11 @@ BEGIN
   IF NOT FOUND OR v_state.hit_points<>11 OR v_state.armor_class<>12 THEN
     RAISE EXCEPTION 'V5_SPELL_CAST_BANDIT_FIXTURE_INVALID: %',row_to_json(v_state);
   END IF;
-  v_before_hp:=v_state.hit_points;
+  -- Keep the target alive for the later second-slot acceptance case.
+  UPDATE gm_combat.combatant_states
+     SET hit_points=100,maximum_hit_points=100
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id='npc:bandit';
+  v_before_hp:=100;
   SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
   v_room_code:=v_room_row.room_code;
   v_room_invite:=v_room_row.invite_key;
@@ -324,11 +328,18 @@ BEGIN
          revision=revision+1,updated_at=clock_timestamp()
    WHERE encounter_id=v_encounter.encounter_id AND room_id=v_room
    RETURNING * INTO v_turn;
-  v_effects:=jsonb_build_array(jsonb_build_object(
-    'effect_id','inflict_wounds_damage','target_actor_id','npc:bandit','amount',0,
-    'damage_type','necrotic','attack_instance_id','inflict_wounds_attack:attack:1'
-  ));
-  v_result:=public.gm_v5_cast_spell_v1(
+  -- A second distinct GM marker gets its own server roll receipt on the new turn.
+  SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
+  v_marker:=format('[[BUYU_SALDIRISI:%s:%s:%s:%s:1:necrotic:advantage]]',
+    v_pc::text,'npc:bandit','inflict_wounds','inflict_wounds_attack');
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Yara Aç. '||v_marker,'party');
+  v_s02_result:=public.s02_roll_gm_spell_attack_v1(v_room_code,v_room_invite,0);
+  IF v_s02_result->'result'->>'roll_kind'<>'spell_attack' THEN
+    RAISE EXCEPTION 'S02_SECOND_SLOT_SPELL_RECEIPT_INVALID: %',v_s02_result;
+  END IF;
+  v_spell_receipt_id:=(v_s02_result->>'receipt_id')::uuid;
+  v_result:=public.gm_v5_cast_spell_owner_v1(
     v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
     v_encounter.revision,v_binding.revision,v_turn.revision,
     v_gm,v_pc,
@@ -337,7 +348,7 @@ BEGIN
     '64000000-0000-4000-8000-000000000108',
     'spell-cast:inflict-wounds:second-slot',
     'sha256:'||repeat('8',64),
-    'inflict_wounds',1,true,v_attacks,v_effects
+    'inflict_wounds',1,true,'[]'::jsonb,'[]'::jsonb,v_spell_receipt_id
   );
   IF v_result->>'status'<>'committed' THEN
     RAISE EXCEPTION 'V5_SPELL_CAST_SECOND_SLOT_COMMIT_FAILED: %',v_result;
