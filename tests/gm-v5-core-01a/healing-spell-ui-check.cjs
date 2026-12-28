@@ -8,14 +8,14 @@ const html = fs.readFileSync(path, 'utf8');
 
 // Compile each inline application script without executing UI or contacting Supabase.
 let compiled = 0;
-for (const match of html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)) {
-  if (!/\\bsrc\\s*=/.test(match[1]) && match[2].trim()) {
+for (const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+  if (!/\bsrc\s*=/.test(match[1]) && match[2].trim()) {
     new vm.Script(match[2], { filename: path + '#inline-' + compiled });
     compiled += 1;
   }
 }
 assert.ok(compiled > 0, 'The standalone V5 application must contain inline JavaScript.');
-assert.match(html, /async function processPendingStoryHealingRolls\\(nextSnapshot\\)/,
+assert.match(html, /async function processPendingStoryHealingRolls\(nextSnapshot\)/,
   'Player UI must consume GM-authored healing markers through S-02.');
 assert.match(html, /s02_roll_gm_spell_healing_v1/,
   'Player UI must request the server-authoritative S-02 healing receipt.');
