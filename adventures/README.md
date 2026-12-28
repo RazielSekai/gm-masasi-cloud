@@ -73,7 +73,7 @@ Durum tabanlı politika türleri:
 
 İpucu, karar ve açık konu için bu sürüm yalnızca kayıt varlığını tanır; serbest metin içeriği veya enum olmayan durum alanlarından anlam çıkarmaya çalışmaz. `world_state` de serbest metin olduğu için hiçbir tamamlanma koşulunda değerlendirilmez. NPC fact tamamlanması da V1'in kanonik durum koşulu değildir; NPC kayıtlarında hangi alanın yetkili olacağı ayrıca tanımlanmalıdır.
 
-Kanonik durum, oda hafızasına kaydedilmiş mevcut oyun durumudur; tarihsel olay iddiası veya oyuncu mesajıyla aynı şey değildir. Ancak durum koşullarının eşleşmesi dahi tek başına geçiş işlemini yetkilendirmez.
+Bu projeksiyondaki “kanonik” sözcüğü, sunucuda saklanan oda hafızasının kanonik okuma kaynağını belirtir; **bağımsız veya nesnel dünya gerçeği kanıtı anlamına gelmez**. `gm_memory` içindeki görev statüsü V4 GM katmanının kaydettiği durum beyanıdır ve `persisted_gm_memory_only` yetki etiketi taşır. Bu kayıt tek başına `source_confirmed` sayılmaz. İddianın dayanaklandırılması gereken geçişlerde uygun `source_confirmed_provenance` veya mekanik kanıt koşulu ayrıca istenmelidir. Oda hafızası, tarihsel olay iddiası ve oyuncu mesajı farklı kaynak sınıflarıdır. Durum koşullarının eşleşmesi dahi tek başına geçiş işlemini yetkilendirmez.
 
 ## Geçiş kararı ve güvenlik sınırı
 
