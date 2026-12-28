@@ -11,6 +11,9 @@
   function obj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
   function str(v) { return typeof v === 'string' ? v.trim() : ''; }
   function integer(v, min, max) { return Number.isInteger(v) && v >= min && v <= max; }
+  function validToken(v, maxLength) {
+    return typeof v === 'string' && v.length > 0 && v.length <= maxLength && v.trim() === v;
+  }
   function out(status, code, message, extra) { return Object.assign({ status: status, code: code || null, message: message || null,
     mechanical_result: null, event_drafts: [], required_inputs: [], narrative_handoff: null }, extra || {}); }
 
@@ -25,7 +28,7 @@
     if (!obj(value) || !integer(value.character, 0, Number.MAX_SAFE_INTEGER) ||
         !integer(value.combat, 0, Number.MAX_SAFE_INTEGER)) return false;
     return Object.keys(value).every(function (key) {
-      return !!key && integer(value[key], 0, Number.MAX_SAFE_INTEGER);
+      return !!key && Number.isSafeInteger(value[key]) && value[key] >= 0;
     });
   }
 
@@ -113,10 +116,11 @@
   function validOperation(operation, spell, plan) {
     if (!obj(operation) || operation.state !== 'resolving') return { ok: false, code: 'OPERATION_NOT_RESOLVING',
       message: 'Yalnız resolving durumundaki Spell Operation çözümlenebilir.' };
-    if (!str(operation.operation_id) || operation.operation_id.length > 140 ||
-        !str(operation.request_digest) || operation.request_digest.length > 180 ||
-        !str(operation.room_code) || !str(operation.member_id) || !str(operation.caster_id) ||
-        !str(operation.spell_id) || operation.spell_id !== spell.id) {
+    if (!validToken(operation.operation_id, 140) ||
+        !validToken(operation.request_digest, 180) ||
+        !validToken(operation.room_code, 128) || !validToken(operation.member_id, 180) ||
+        !validToken(operation.caster_id, 180) ||
+        !validToken(operation.spell_id, 120) || operation.spell_id !== spell.id) {
       return { ok: false, code: 'OPERATION_IDENTITY_INVALID',
         message: 'Spell Operation kimliği, digest, oda, üye, büyücü veya büyü alanı geçersiz.' };
     }
@@ -141,7 +145,7 @@
         message: 'Hazırlanmış planın efekt kimlikleri kanonik büyü tarifleriyle eşleşmiyor.' };
     }
     if (!Array.isArray(plan.target_ids) || !plan.target_ids.length || plan.target_ids.length > MAX_TARGETS ||
-        plan.target_ids.some(function (id) { return !str(id); }) ||
+        plan.target_ids.some(function (id) { return !validToken(id, 180); }) ||
         new Set(plan.target_ids).size !== plan.target_ids.length) {
       return { ok: false, code: 'PLAN_TARGET_SET_INVALID',
         message: 'Plan hedefleri boş, yinelenmiş veya sınır dışında.' };
@@ -237,7 +241,7 @@
         });
     }
     var targetVerified = false;
-    try { targetVerified = x.verifyTargetValidation(targetReceipt, operation, plan) === true; } catch (err) { targetVerified = false; }
+    try { targetVerified = x.verifyTargetValidation(targetReceipt, operation, plan, x.target_snapshots) === true; } catch (err) { targetVerified = false; }
     if (!targetVerified) return out('rejected', 'TARGET_VALIDATION_INVALID', 'Hedef doğrulama makbuzu yetkili adapter tarafından onaylanmadı.');
     if (!obj(x.target_snapshots)) return out('needs_input', 'TARGET_SNAPSHOT_REQUIRED',
       'Güncel hedef savunma snapshot’ı gerekli.', { required_inputs: [{ kind: 'target_snapshots' }] });
@@ -250,12 +254,13 @@
     var receiptIds = new Set();
     for (var ri = 0; ri < receipts.length; ri++) {
       var candidate = receipts[ri];
-      if (!obj(candidate) || !str(candidate.receipt_id) || receiptIds.has(candidate.receipt_id) ||
+      if (!obj(candidate) || !validToken(candidate.receipt_id, 180) || receiptIds.has(candidate.receipt_id) ||
           candidate.operation_id !== operation.operation_id || candidate.request_digest !== operation.request_digest ||
           candidate.room_code !== operation.room_code || candidate.member_id !== operation.member_id ||
           candidate.caster_id !== operation.caster_id || candidate.spell_id !== operation.spell_id ||
           !sameRevisionMap(candidate.snapshot_revisions, operation.snapshot_revisions) ||
-          !effectById.has(candidate.effect_id) || !targetSet.has(candidate.target_id) ||
+          !validToken(candidate.effect_id, 120) || !effectById.has(candidate.effect_id) ||
+          !validToken(candidate.target_id, 180) || !targetSet.has(candidate.target_id) ||
           ['attack', 'damage', 'saving_throw'].indexOf(candidate.kind) < 0) {
         return out('rejected', 'ROLL_RECEIPT_INVALID', 'Zar makbuzu işlem, büyü, efekt, hedef veya revizyon bağlamıyla eşleşmiyor.');
       }
