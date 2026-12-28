@@ -174,3 +174,8 @@ Dünya paketi, dünya özetini ve dünya genelinde kullanılan referans paketler
 `loadAdventureCampaignPackagesV1`, dünya/macera/referans paketlerini güvenilir sunucu byte-source adapter'ından alır; parse işleminden önce ham bayt SHA-256'sını doğrular, her paketin strict şemasını kontrol eder ve bütün macera düğümlerinin referanslarını çözer. Ayrıntılar için [PACKAGE_LOADER_V1.md](./PACKAGE_LOADER_V1.md) belgesine bakın.
 
 Yükleyici saf ve dependency-injected bir modüldür. Henüz özel Storage/DB adapter'ı, kampanya atama RPC'si veya Orchestrator bağlantısı yoktur.
+
+
+## Supabase Private Storage byte source V1
+
+`createAdventurePackageStorageByteSourceV1`, paket yükleyicisini sabit `gm-adventure-private` bucket'ına ve doğrulanmış paket kimliğinden türetilen nesne yoluna bağlar. Ham baytları streaming boyut sınırı ve timeout ile okur; URL/path istemci girdisi kabul etmez. Adapter yalnızca okur; bucket provisioning ve upload/publish akışı henüz yapılmadı. Ayrıntılar için [PRIVATE_STORAGE_ADAPTER_V1.md](./PRIVATE_STORAGE_ADAPTER_V1.md) belgesine bakın.
