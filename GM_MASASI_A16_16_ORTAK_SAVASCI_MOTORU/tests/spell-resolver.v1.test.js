@@ -311,7 +311,7 @@ test('resolver follow-up damage draft is accepted by the A16.16 battle adapter d
   });
   const damage = receipt('inflict_wounds_damage', targetId, 'damage', {
     scope: 'attack_instance', attack_instance_id: instance.attack_instance_id,
-    dice_expression: '3d10', total: 18, critical: false,
+    dice_expression: '3d10', total: 12, critical: false,
   });
   const resolved = Resolver.resolve(base(attackEffect, {
     spell,
@@ -325,7 +325,7 @@ test('resolver follow-up damage draft is accepted by the A16.16 battle adapter d
   assert.equal(resolved.event_drafts[0].effectId, 'inflict_wounds_damage');
   assert.equal(resolved.event_drafts[0].targetActorId, targetId);
   assert.deepEqual(resolved.event_drafts[0].payload, {
-    amount: 18, damageType: 'necrotic', magical: true, sourceKind: 'spell',
+    amount: 12, damageType: 'necrotic', magical: true, sourceKind: 'spell',
   });
 
   const originalHp = ORC.statBlock.hitPoints.current;
@@ -343,7 +343,7 @@ test('resolver follow-up damage draft is accepted by the A16.16 battle adapter d
   assert.equal(prepared.events[0].eventType, 'damage');
   assert.equal(prepared.results[0].status, 'applied');
   assert.equal(prepared.projected_combatants[0].actorId, targetId);
-  assert.equal(prepared.projected_combatants[0].statBlock.hitPoints.current, originalHp - 18);
+  assert.equal(prepared.projected_combatants[0].statBlock.hitPoints.current, originalHp - 12);
   assert.equal(ORC.statBlock.hitPoints.current, originalHp);
 });
 
