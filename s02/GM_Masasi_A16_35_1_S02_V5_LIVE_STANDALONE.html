@@ -6376,7 +6376,7 @@ if(typeof module==='object'&&module.exports)module.exports=api;else g.GMSceneEng
     const extraText=extras.map(x=>`${x.dice} ${x.type==='same'?'silah hasarı':INVENTORY_DAMAGE_LABELS[x.type]||x.type}`).join(' + ');
     const styleAttackBonus=isRanged&&inventoryHasArcheryStyle(c)?2:0;const attackBonusD4=inventoryActiveBonuses(state).bonusAttackD4;const effectSources=[...attackItems,instance,...(ammoInstance?[ammoInstance]:[])].map(inventoryItemEffects);for(const activeEffect of (state.activeEffects||[]))effectSources.push(activeEffect.effects||{});const conditionalBonusDamage=effectSources.flatMap(e=>e.conditionalBonusDamage||[]);const conditionalRules=effectSources.flatMap(e=>e.conditionalRules||[]);const criticalRuleNotes=effectSources.flatMap(e=>e.criticalRuleNotes||[]);const criticalBonusDamage=effectSources.flatMap(e=>e.criticalBonusDamage||[]);const criticalFlatBonusDamage=effectSources.flatMap(e=>e.criticalFlatBonusDamage||[]);const criticalTempHp=effectSources.reduce((n,e)=>Math.max(n,Number(e.criticalTempHp)||0),0);const criticalDamageBonus=effectSources.reduce((n,e)=>n+(Number(e.criticalDamageBonus)||0),0);const criticalDamageType=effectSources.find(e=>e.criticalDamageType)?.criticalDamageType||'';const specialRules=effectSources.flatMap(e=>e.specialRules||[]);return {ability,attack:mod+prof+magicAttack+styleAttackBonus,attackBonusD4,proficient:prof>0,damage:`${dice}${damageSuffix}${extraText?' + '+extraText:''}`,baseDamageDice:String(dice||''),damageFlatBonus:totalDamageBonus,bonusDamage:extras,conditionalBonusDamage,conditionalRules,criticalRuleNotes,criticalBonusDamage,criticalFlatBonusDamage,criticalTempHp,criticalDamageBonus,criticalDamageType,specialRules,ammoInstanceId:ammoInstance?.instanceId||'',ammoName:ammoInstance?.name||'',ammoMagicOnHit:!!ammoInstance?.appliedEffects?.consumesMagicOnHit,weaponDamageReductionDice:reductionDice,range:item.range||'',properties:(item.propertyLabels||props.map(x=>INVENTORY_PROPERTY_LABELS[x]||x)).join(', '),damageType:item.damageType||'',offhand,bonusAction:offhand&&inventoryTwoWeaponEligible(c,state),abilityDamage,duelingBonus,styleAttackBonus,versatile,versatileDamage:item.versatileDamage||''};
   }
-  function inventoryWeight(state){return (state?.items||[]).reduce((sum,x)=>sum+(Number(inventoryDefinition(x).weight)||0)*Math.max(0,Number(x.quantity)||0),0);}
+  function inventoryWeight(state){const items=(state?.items||[]).reduce((sum,x)=>sum+(Number(inventoryDefinition(x).weight)||0)*Math.max(0,Number(x.quantity)||0),0);return items+GM_MASASI_EQUIPMENT_RULES_V1.currencyWeightLb(state?.currency||{});}
   function inventoryCarryProfile(c,stateOverride=null){
     const state=inventoryStateNormalize(stateOverride||c.inventoryState);const scores=deriveInventoryAbilityScores(c.abilityScores||{},state);const size=String(c.size||raceDef(c.race,c.raceVariant).size||'Orta');const weight=inventoryWeight(state);
     const unknownWeightCount=state.items.reduce((n,item)=>n+(inventoryDefinition(item).weightKnown===false?Math.max(1,Number(item.quantity)||1):0),0);
@@ -7289,6 +7289,12 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     return 8;
   }
 
+  /** Standard D&D 5e (2014) coin weight: 50 coins weigh 1 lb. */
+  function currencyWeightLb(currency = {}) {
+    const totalCoins = Object.values(currency && typeof currency === 'object' ? currency : {})
+      .reduce((sum, value) => sum + Math.max(0, finiteNumber(value, 0)), 0);
+    return totalCoins / 50;
+  }
   /**
    * D&D 5e (2014) standard carrying limits.
    * Optional variant encumbrance is reported separately and never enabled implicitly.
@@ -7354,7 +7360,8 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     armorDisadvantageForRoll,
     normalizeSizeCategory,
     sizeCarryMultiplier,
-    calculateCarryCapacity
+    calculateCarryCapacity,
+    currencyWeightLb
   });
 });
   // END EQUIPMENT_RULES_V1_SOURCE
