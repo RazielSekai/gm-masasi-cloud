@@ -206,7 +206,14 @@ export function resolveAdventureEvidence(
   const pkg = validateAdventurePackage(packageValue);
   if (!pkg.ok) { result.issues.push(err("package_invalid", "package", "Geçerli macera paketi gerekli.")); return result; }
   const proposalCheck = validateAdventureWatchProposal(proposal, packageValue, activeNodeId);
-  if (!proposalCheck.ok || !record(proposal)) { result.issues.push(...proposalCheck.issues); return result; }
+  if (!proposalCheck.ok) { result.issues.push(...proposalCheck.issues); return result; }
+  if (!record(proposal)) { result.issues.push(err("invalid_proposal", "proposal", "Doğrulanmış gözcü önerisi nesne olmalı.")); return result; }
+  const observedEvents = Array.isArray(proposal.observed_events) ? proposal.observed_events : null;
+  const transitionCandidates = Array.isArray(proposal.transition_candidates) ? proposal.transition_candidates : null;
+  if (!observedEvents || !transitionCandidates) {
+    result.issues.push(err("invalid_proposal_arrays", "proposal", "Olay ve geçiş listeleri doğrulanmış diziler olmalı."));
+    return result;
+  }
   const shaped = sourceBundle(sourceValue, expectedRoomId);
   if (!shaped.bundle) { result.issues.push(...shaped.issues); return result; }
   const bundle = shaped.bundle;
@@ -220,8 +227,8 @@ export function resolveAdventureEvidence(
   if (result.issues.length) return result;
 
   const byOperation = new Map<number, ResolvedEvent>();
-  for (let index = 0; index < proposal.observed_events.length; index++) {
-    const event = proposal.observed_events[index];
+  for (let index = 0; index < observedEvents.length; index++) {
+    const event = observedEvents[index];
     const operationId = record(event) && Number.isSafeInteger(event.operation_id) ? event.operation_id as number : null;
     if (!record(event) || !Array.isArray(event.evidence_refs)) {
       result.rejected_events.push({ operation_id: operationId, issues: [err("invalid_event", "observed_events[" + index + "]", "Olay önerisi veya kanıt listesi geçersiz.")] });
@@ -250,7 +257,7 @@ export function resolveAdventureEvidence(
     byOperation.set(resolvedEvent.operation_id, resolvedEvent);
   }
 
-  for (const candidate of proposal.transition_candidates) {
+  for (const candidate of transitionCandidates) {
     if (!record(candidate)) continue;
     const evidenceIds = Array.isArray(candidate.evidence_operation_ids) ? candidate.evidence_operation_ids.filter((x): x is number => Number.isSafeInteger(x)) : [];
     const allResolved = evidenceIds.length > 0 && evidenceIds.every(id => byOperation.has(id));
