@@ -4,7 +4,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  var VERSION = '1.0.0';
+  var VERSION = '1.1.0';
   var STATUSES = Object.freeze(['needs_input', 'needs_target', 'needs_reaction', 'rejected', 'unsupported']);
   var MAX_TARGETS = 100;
   var ABILITIES = Object.freeze(['strength', 'dexterity', 'constitution', 'intelligence', 'wisdom', 'charisma']);
@@ -22,26 +22,31 @@
   function unsupported(code, message) { return result('unsupported', code, message); }
   function rejected(code, message) { return result('rejected', code, message); }
 
+  function validToken(value, maxLength) {
+    return typeof value === 'string' && value.length > 0 && value.length <= maxLength && value.trim() === value;
+  }
+
   function validSnapshotRevisions(value) {
-    if (!isObject(value) || !Number.isInteger(value.character) || value.character < 0 ||
-        !Number.isInteger(value.combat) || value.combat < 0) return false;
+    if (!isObject(value) || !Number.isSafeInteger(value.character) || value.character < 0 ||
+        !Number.isSafeInteger(value.combat) || value.combat < 0) return false;
     return Object.keys(value).every(function (key) {
-      return !!key && Number.isInteger(value[key]) && value[key] >= 0;
+      return !!key && Number.isSafeInteger(value[key]) && value[key] >= 0;
     });
   }
 
   function validateOperationBinding(operation, actionRunId, spellId) {
     if (!isObject(operation)) return { ok: false, code: 'SPELL_OPERATION_REQUIRED',
       message: 'Büyü planı için oluşturulmuş yetkili Spell Operation gerekli.' };
-    if (cleanId(operation.operation_id) !== actionRunId) return { ok: false, code: 'OPERATION_ID_MISMATCH',
+    if (!validToken(operation.operation_id, 140) || operation.operation_id !== actionRunId) return { ok: false, code: 'OPERATION_ID_MISMATCH',
       message: 'action_run_id ile Spell Operation kimliği eşleşmiyor.' };
-    if (!cleanId(operation.request_digest) || operation.request_digest.length > 180) return { ok: false, code: 'REQUEST_DIGEST_REQUIRED',
+    if (!validToken(operation.request_digest, 180)) return { ok: false, code: 'REQUEST_DIGEST_REQUIRED',
       message: 'Spell Operation için kararlı request_digest gerekli.' };
-    if (!cleanId(operation.room_code) || !cleanId(operation.member_id) || !cleanId(operation.caster_id)) {
+    if (!validToken(operation.room_code, 128) || !validToken(operation.member_id, 180) ||
+        !validToken(operation.caster_id, 180)) {
       return { ok: false, code: 'OPERATION_IDENTITY_INCOMPLETE',
         message: 'Spell Operation oda, üye ve büyücü kimliğini taşımalı.' };
     }
-    if (cleanId(operation.spell_id) !== spellId) return { ok: false, code: 'OPERATION_SPELL_MISMATCH',
+    if (!validToken(operation.spell_id, 120) || operation.spell_id !== spellId) return { ok: false, code: 'OPERATION_SPELL_MISMATCH',
       message: 'Spell Operation kimliği seçilen büyüyle eşleşmiyor.' };
     if (!validSnapshotRevisions(operation.snapshot_revisions)) return { ok: false, code: 'OPERATION_SNAPSHOT_REVISIONS_INVALID',
       message: 'Spell Operation güncel karakter ve savaş revizyonlarını taşımalı.' };
