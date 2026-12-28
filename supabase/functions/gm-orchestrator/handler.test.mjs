@@ -1696,7 +1696,7 @@ test("substantive player actions cannot be committed as a short recap; narrator 
   const firstRequest = JSON.parse(interactions[0].init.body);
   const submitTool = firstRequest.tools.find(tool => tool.name === "submit_gm_update_v4");
   assert.equal(submitTool.parameters.properties.narrative.minLength, 180);
-  assert.equal(submitTool.parameters.properties.narrative.maxLength, 900);
+  assert.equal(submitTool.parameters.properties.narrative.maxLength, 1_400);
   assert.match(firstRequest.system_instruction, /KISA VE OYNANABİLİR TUR/);
   assert.match(firstRequest.system_instruction, /DOĞRUDAN HAMLEYE YANIT/);
   const repairRequest = JSON.parse(interactions[1].init.body);
