@@ -247,6 +247,8 @@ BEGIN
     ||E'      ''wielder_size'',coalesce(v_wielder_size,''unknown''),\n'
     ||E'      ''ammunition_instance_id'',nullif(v_ammunition_instance_id,''''),\n'
     ||E'      ''ammunition_name'',nullif(v_ammunition_name,''''),\n'
+    ||E'      ''ammunition_required'',(v_ammunition_family<>''''),\n'
+    ||E'      ''ammunition_family'',nullif(v_ammunition_family,''unknown''),\n'
     ||E'      ''encounter_id'',v_encounter.encounter_id,';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_WEAPON_RULE_RESULT_ANCHOR_NOT_FOUND';
