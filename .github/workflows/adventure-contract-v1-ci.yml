@@ -8,6 +8,8 @@ on:
       - ".github/workflows/adventure-contract-v1-ci.yml"
       - "adventures/**"
       - "supabase/functions/gm-adventure-admin/**"
+      - "supabase/functions/gm-orchestrator/handler.ts"
+      - "supabase/functions/gm-orchestrator/handler.test.mjs"
       - "supabase/functions/_shared/adventure-*.v1.ts"
       - "supabase/functions/_shared/adventure-*.v1.test.mjs"
   pull_request:
@@ -17,6 +19,8 @@ on:
       - ".github/workflows/adventure-contract-v1-ci.yml"
       - "adventures/**"
       - "supabase/functions/gm-adventure-admin/**"
+      - "supabase/functions/gm-orchestrator/handler.ts"
+      - "supabase/functions/gm-orchestrator/handler.test.mjs"
       - "supabase/functions/_shared/adventure-*.v1.ts"
       - "supabase/functions/_shared/adventure-*.v1.test.mjs"
   workflow_dispatch:
@@ -43,6 +47,7 @@ jobs:
           node --version
           node --experimental-strip-types --test supabase/functions/_shared/adventure-*.v1.test.mjs
           node --experimental-strip-types --test supabase/functions/gm-adventure-admin/*.test.mjs
+          node --experimental-strip-types --test supabase/functions/gm-orchestrator/handler.test.mjs
 
       - name: Set up Deno for TypeScript checks
         uses: denoland/setup-deno@v2
@@ -63,5 +68,6 @@ jobs:
           deno check supabase/functions/_shared/adventure-package-import-service.v1.ts
           deno check supabase/functions/gm-adventure-admin/handler.ts
           deno check supabase/functions/gm-adventure-admin/index.ts
+          deno check supabase/functions/gm-orchestrator/handler.ts
           deno check supabase/functions/_shared/adventure-transition-supabase.v1.ts
           deno check supabase/functions/_shared/adventure-catalog-source.v1.ts
