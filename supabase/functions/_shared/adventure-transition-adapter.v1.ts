@@ -26,7 +26,7 @@ export type AdventureTransitionAdapterDependencies = {
   commit: (roomId: string, plan: Dict) => Promise<unknown>;
   loadPackage: (packageId: string, packageVersion: string) => Promise<unknown>;
   registerPackage?: (packageValue: unknown) => Promise<unknown>;
-  deriveCommitId?: (roomId: string, operationId: string, transitionId: string) => Promise<string>;
+  deriveCommitId?: (roomId: string, operationId: string) => Promise<string>;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -61,15 +61,14 @@ function formatUuid(bytes: Uint8Array): string {
 export async function deriveAdventureCommitIdV1(
   roomId: string,
   operationId: string,
-  transitionId: string,
  ): Promise<string> {
-  if (!UUID.test(roomId) || !UUID.test(operationId) || !TRANSITION_ID.test(transitionId)) {
+  if (!UUID.test(roomId) || !UUID.test(operationId)) {
     throw new Error("ADVENTURE_COMMIT_IDENTITY_INVALID");
   }
   const namespace = uuidBytes(UUID_V5_NAMESPACE);
   const name = new TextEncoder().encode(
     "GM_ADVENTURE_TRANSITION_COMMIT_V1|" + roomId.toLowerCase() + "|" +
-    operationId.toLowerCase() + "|" + transitionId,
+    operationId.toLowerCase(),
   );
   const input = new Uint8Array(namespace.length + name.length);
   input.set(namespace, 0);
@@ -203,8 +202,8 @@ export async function runAdventureTransitionAdapterV1(
     // Stable across retries and later room turns: a verified runtime operation
     // can create at most one transition intent for this room/transition pair.
     commitId = deps.deriveCommitId
-      ? await deps.deriveCommitId(roomId, operationId, input.transitionId)
-      : await deriveAdventureCommitIdV1(roomId, operationId, input.transitionId);
+      ? await deps.deriveCommitId(roomId, operationId)
+      : await deriveAdventureCommitIdV1(roomId, operationId);
   } catch (error) {
     return rejected("commit_id_derivation_failed", error instanceof Error ? error.message : undefined);
   }
@@ -242,6 +241,14 @@ export async function runAdventureTransitionAdapterV1(
     });
     if (replay.status === "idempotent_replay") {
       return { status: "idempotent_replay", commit_id: commitId, result: replay.receipt, issues: [] };
+    }
+    if (replay.status === "rejected" && replay.reason === "idempotency_conflict") {
+      return {
+        status: "conflict",
+        code: "ADVENTURE_COMMIT_IDEMPOTENCY_KEY_REUSE",
+        details: replay,
+        issues: replay.issues,
+      };
     }
     if (replay.status === "rejected") {
       return rejected("transition_replay_rejected", replay.reason, replay.issues);
