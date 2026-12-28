@@ -4,7 +4,7 @@
 
 The \`adventure-transition-commit.v1.ts\` module prepares a compare-and-swap (CAS) command for one declared transition. It reruns package validation and evidence resolution using trusted, room-scoped source projections.
 
-The PostgreSQL storage adapter now exists as branch-only source in \`supabase/migrations/20261228170000_adventure_transition_commit_v1.sql\`. It is **not applied to any live database**. The adapter adds private cursor and receipt tables plus service-role-only RPCs. The orchestration/Edge Function that loads the trusted evidence, calls the TypeScript planner, and submits its plan to the SQL RPC is still not wired.
+The PostgreSQL storage adapter now exists as branch-only source in \`supabase/migrations/20261228170100_adventure_transition_commit_v1.sql\`. It is **not applied to any live database**. The adapter adds private cursor and receipt tables plus service-role-only RPCs. The orchestration/Edge Function that loads the trusted evidence, calls the TypeScript planner, and submits its plan to the SQL RPC is still not wired.
 
 No merge to main, deployment, or live database write has been performed.
 
