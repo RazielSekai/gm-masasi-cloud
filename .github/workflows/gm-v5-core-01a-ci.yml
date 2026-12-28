@@ -224,6 +224,12 @@ jobs:
       - name: Apply 2014 Heavy weapon size rule to S-02 attack receipts
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228013000_s02_heavy_weapon_size_penalty_v1.sql
 
+      - name: Apply 2014 ammunition-family rules to S-02 weapon attack receipts
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228100000_s02_ammunition_property_v1.sql
+
+      - name: Apply atomic ammunition consumption to V5 Combat Owner
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228110000_v5_consume_weapon_ammunition_v1.sql
+
       - name: Harden private Runtime and Combat owner tables in mixed fixture
         run: |
           PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226190000_v5_private_owner_rls_hardening.sql

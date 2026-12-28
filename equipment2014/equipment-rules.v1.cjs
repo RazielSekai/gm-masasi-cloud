@@ -309,6 +309,66 @@
       && (normalizedAbility === 'str' || normalizedAbility === 'dex');
   }
 
+
+  function normalizedEquipmentName(value) {
+    return String(value ?? '')
+      .toLocaleLowerCase('tr-TR')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/ı/g, 'i')
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+  }
+
+  function itemCategory(item) {
+    return String(item?.category || item?.snapshot?.category || '').toLocaleLowerCase('tr-TR');
+  }
+
+  function weaponAmmunitionFamily(weapon) {
+    const properties = Array.isArray(weapon?.properties) ? weapon.properties
+      : Array.isArray(weapon?.snapshot?.properties) ? weapon.snapshot.properties : [];
+    if (!properties.map(String).includes('A')) return '';
+    const source = normalizedEquipmentName([
+      weapon?.weaponSourceName, weapon?.snapshot?.weaponSourceName,
+      weapon?.name, weapon?.snapshot?.name, weapon?.catalogId, weapon?.id
+    ].filter(Boolean).join(' '));
+    if (/blowgun|ufleme tufegi|igne tufegi/.test(source)) return 'blowgun_needle';
+    if (/crossbow|arbalet|civata/.test(source)) return 'crossbow_bolt';
+    if (/longbow|shortbow|(^| )bow($| )|yay/.test(source)) return 'arrow';
+    if (/sling|sapan/.test(source)) return 'sling_bullet';
+    return 'unknown';
+  }
+
+  function ammunitionFamily(ammunition) {
+    if (itemCategory(ammunition) !== 'ammunition') return '';
+    const source = normalizedEquipmentName([
+      ammunition?.weaponSourceName, ammunition?.snapshot?.weaponSourceName,
+      ammunition?.name, ammunition?.snapshot?.name,
+      ammunition?.catalogId, ammunition?.id
+    ].filter(Boolean).join(' '));
+    if (/blowgun needle|needle|ufleme igne|igne tufegi/.test(source)) return 'blowgun_needle';
+    if (/crossbow bolt|arbalet oku|arbalet civata|civata/.test(source)) return 'crossbow_bolt';
+    if (/sling bullet|sapan tasi|sapan mermi/.test(source)) return 'sling_bullet';
+    if (/(^| )arrow(s)?( |$)|(^| )ok(lar)?( |$)/.test(source)) return 'arrow';
+    return '';
+  }
+
+  function findMatchingWeaponAmmunition(items, weapon) {
+    const family = weaponAmmunitionFamily(weapon);
+    if (!family) return Object.freeze({ required: false, family: '', ammunition: null, reason: '' });
+    if (family === 'unknown') return Object.freeze({
+      required: true, family, ammunition: null, reason: 'unsupported_weapon_family'
+    });
+    const available = (Array.isArray(items) ? items : [])
+      .filter(item => itemCategory(item) === 'ammunition' && finiteNumber(item?.quantity, 0) > 0);
+    const ammunition = available.find(item => ammunitionFamily(item) === family) || null;
+    if (ammunition) return Object.freeze({ required: true, family, ammunition, reason: '' });
+    return Object.freeze({
+      required: true, family, ammunition: null,
+      reason: available.length ? 'incompatible_ammunition' : 'missing_ammunition'
+    });
+  }
+
   return Object.freeze({
     version: 1,
     normalizeArmorType,
@@ -330,6 +390,10 @@
     containerWeightLimitLb,
     knownItemWeightLb,
     validateContainerAssignments,
-    containerStorageEligibility
+    containerStorageEligibility,
+    normalizedEquipmentName,
+    weaponAmmunitionFamily,
+    ammunitionFamily,
+    findMatchingWeaponAmmunition
   });
 });

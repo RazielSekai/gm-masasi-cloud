@@ -26,6 +26,8 @@ psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226233216_s02_character_a
 psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261227054759_s02_roll_request_format_placeholders_v2.sql
 psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261227070000_s02_core_rolls_after_loadout_change_v1.sql
 psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228010000_equipment_armor_roll_rules_v1.sql
+psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228100000_s02_ammunition_property_v1.sql
+psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228110000_v5_consume_weapon_ammunition_v1.sql
 
 # S-02's permission-tightening migration revokes unlisted legacy RPC grants.
 # Reinstall the explicit V4 room-scoped Runtime roster RPC after it.
