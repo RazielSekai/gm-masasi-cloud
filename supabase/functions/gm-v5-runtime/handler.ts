@@ -357,6 +357,20 @@ function validateCommand(value: unknown): RuntimeCommand {
         Number(value.payload.expected_revision) !== Number(value.expected_revisions.combat)) {
       throw new Error("COMBAT_ATTACK_RECEIPT_COMMAND_INVALID");
     }
+  } else if (action === "apply_class_feature_receipt") {
+    if (!onlyKeys(value.room_auth, ["room_code"]) ||
+        typeof value.idempotency_key !== "string" || !IDEM_RE.test(value.idempotency_key) ||
+        value.command_type !== "combat.class_feature.receipt.apply" ||
+        !isRecord(value.expected_revisions) || !onlyKeys(value.expected_revisions, ["combat"]) ||
+        !Number.isSafeInteger(value.expected_revisions.combat) || Number(value.expected_revisions.combat) < 1 ||
+        !isRecord(value.payload) ||
+        !onlyKeys(value.payload, ["encounter_id", "expected_revision", "receipt_id"]) ||
+        typeof value.payload.encounter_id !== "string" || !UUID_RE.test(value.payload.encounter_id) ||
+        typeof value.payload.receipt_id !== "string" || !UUID_RE.test(value.payload.receipt_id) ||
+        !Number.isSafeInteger(value.payload.expected_revision) ||
+        Number(value.payload.expected_revision) !== Number(value.expected_revisions.combat)) {
+      throw new Error("COMBAT_CLASS_FEATURE_RECEIPT_COMMAND_INVALID");
+    }
   } else {
     if (!onlyKeys(value.room_auth, ["room_code", "gm_key"]) ||
         typeof value.room_auth.gm_key !== "string" ||
