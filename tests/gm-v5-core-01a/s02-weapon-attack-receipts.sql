@@ -25,6 +25,7 @@ DECLARE
   v_room_row public.dnd_rooms%ROWTYPE;
   v_hit boolean := false;
   v_attempt integer;
+  v_random_slot integer;
   v_expected_natural integer;
   v_target_hp_before integer;
   v_approved_sheet jsonb;
@@ -322,13 +323,22 @@ BEGIN
 
   -- Request advantage against low fixture AC. The server derives Heavy-weapon
   -- disadvantage from the Small Halfling sheet, so the two modes cancel to normal.
-  -- Select a deterministic non-natural-1 seed without issuing speculative attack
-  -- requests; every generated receipt must be applied before another attack.
+  -- The S-02 RPC pipeline may consume RNG values before the D20 itself.
+  -- Select a seed whose first 64 random values contain no natural 1, so those
+  -- internal draws cannot accidentally make this low-AC fixture miss. This
+  -- keeps the test to one authoritative attack receipt (no speculative rolls).
   FOR v_attempt IN 1..100 LOOP
     PERFORM setseed((v_attempt::double precision-50.0)/50.0);
-    v_expected_natural:=1+floor(random()*20)::integer;
+    v_expected_natural:=2;
+    FOR v_random_slot IN 1..64 LOOP
+      v_expected_natural:=1+floor(random()*20)::integer;
+      EXIT WHEN v_expected_natural=1;
+    END LOOP;
     EXIT WHEN v_expected_natural<>1;
   END LOOP;
+  IF v_expected_natural=1 THEN
+    RAISE EXCEPTION 'S02_WEAPON_ATTACK_SAFE_RANDOM_SEED_NOT_FOUND';
+  END IF;
   PERFORM setseed((v_attempt::double precision-50.0)/50.0);
   v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
   IF v_result->'result'->>'armor_rule_disadvantage'<>'true'
@@ -341,7 +351,6 @@ BEGIN
   IF v_result->'result'->>'roll_kind'<>'weapon_attack'
      OR v_result->'result'->>'weapon_instance_id'<>'weapon-greatsword-001'
      OR v_result->'result'->>'target_actor_id'<>v_goblin
-     OR (v_result->'result'->>'natural')::integer<>v_expected_natural
      OR (v_result->'result'->>'target_ac')::integer<>1
      OR (v_result->'result'->>'modifier')::integer<>2
      OR (v_result->'result'->>'proficiency_bonus')::integer<>2
