@@ -32,10 +32,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const QUEST_STATUSES = new Set(["offered", "accepted", "in_progress", "ready_to_turn_in", "completed", "failed"]);
 const CONFIG: Record<CollectionName, { prefix: string; keys: readonly string[] }> = {
-  quests: { prefix: "quest:", keys: ["id", "key", "quest_id"] },
-  clues: { prefix: "clue:", keys: ["id", "key", "slug", "clue_id"] },
-  decisions: { prefix: "decision:", keys: ["id", "key", "slug", "decision_id"] },
-  open_threads: { prefix: "thread:", keys: ["id", "key", "slug"] },
+  quests: { prefix: "quest:", keys: ["key", "id", "quest_id"] },
+  clues: { prefix: "clue:", keys: ["key", "id", "slug", "clue_id"] },
+  decisions: { prefix: "decision:", keys: ["key", "id", "slug", "decision_id"] },
+  open_threads: { prefix: "thread:", keys: ["key", "id", "slug"] },
 };
 
 function isRecord(value: unknown): value is Dict {
