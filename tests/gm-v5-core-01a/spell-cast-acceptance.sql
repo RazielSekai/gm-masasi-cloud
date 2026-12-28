@@ -330,7 +330,8 @@ BEGIN
   SELECT * INTO v_turn FROM gm_combat.turn_economy
    WHERE encounter_id=v_encounter.encounter_id AND room_id=v_room;
   IF v_turn.action_used OR NOT v_turn.bonus_action_used
-     OR NOT v_turn.bonus_action_spell_cast OR v_turn.leveled_spell_cast THEN
+     OR NOT v_turn.bonus_action_spell_cast OR v_turn.leveled_spell_cast
+     OR v_turn.action_spell_cast THEN
     RAISE EXCEPTION 'V5_BONUS_ACTION_SPELL_MARKERS_INVALID: %',row_to_json(v_turn);
   END IF;
 
@@ -387,6 +388,11 @@ BEGIN
   );
   IF v_result->>'status'<>'committed' THEN
     RAISE EXCEPTION 'V5_ACTION_CANTRIP_AFTER_BA_SPELL_FAILED: %',v_result;
+  END IF;
+  SELECT * INTO v_turn FROM gm_combat.turn_economy
+   WHERE encounter_id=v_encounter.encounter_id AND room_id=v_room;
+  IF NOT v_turn.action_spell_cast THEN
+    RAISE EXCEPTION 'V5_ACTION_CANTRIP_DID_NOT_SET_ACTION_SPELL_MARKER';
   END IF;
   SELECT character->'spellcasting' INTO v_spellcasting
     FROM public.dnd_players WHERE id=v_pc AND room_id=v_room;
