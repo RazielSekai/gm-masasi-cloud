@@ -151,21 +151,47 @@ BEGIN
   IF NOT FOUND OR v_state.hit_points<>11 OR v_state.armor_class<>12 THEN
     RAISE EXCEPTION 'V5_SPELL_CAST_BANDIT_FIXTURE_INVALID: %',row_to_json(v_state);
   END IF;
-  v_before_hp:=v_state.hit_points;
+  -- Keep the target above the maximum damage range so the HP delta is exact.
+  UPDATE gm_combat.combatant_states
+     SET hit_points=100
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id='npc:bandit';
+  v_before_hp:=100;
+  SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
+  v_room_code:=v_room_row.room_code;
+  v_room_invite:=v_room_row.invite_key;
+  PERFORM set_config('request.jwt.claim.sub',v_pc::text,true);
 
-  -- Yara Aç: attack result is rechecked against the current target AC and the
-  -- approved Wizard INT/proficiency; damage is bound to this exact attack instance.
-  v_attacks:=jsonb_build_array(jsonb_build_object(
-    'effect_id','inflict_wounds_attack',
-    'attack_instance_id','inflict_wounds_attack:attack:1',
-    'target_actor_id','npc:bandit','natural',13,'total',15
-  ));
-  v_effects:=jsonb_build_array(jsonb_build_object(
-    'effect_id','inflict_wounds_damage','target_actor_id','npc:bandit',
-    'amount',8,'damage_type','necrotic',
-    'attack_instance_id','inflict_wounds_attack:attack:1'
-  ));
-  v_result:=public.gm_v5_cast_spell_v1(
+  -- S-02 performs the d20 and damage rolls from the verified 2014 recipe.
+  FOR v_attempt IN 1..10 LOOP
+    v_marker:=format('[[BUYU_SALDIRISI:%s:%s:%s:%s:1:necrotic:advantage]]',
+      v_pc::text,'npc:bandit','inflict_wounds','inflict_wounds_attack');
+    INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+    VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Yara Aç. '||v_marker,'party');
+    v_s02_result:=public.s02_roll_gm_spell_attack_v1(v_room_code,v_room_invite,0);
+    EXIT WHEN (v_s02_result->'result'->>'hit')::boolean;
+  END LOOP;
+  IF v_s02_result->'result'->>'roll_kind'<>'spell_attack'
+     OR NOT coalesce((v_s02_result->'result'->>'hit')::boolean,false)
+     OR jsonb_array_length(v_s02_result->'result'->'dice')<>2
+     OR jsonb_array_length(v_s02_result->'result'->'damage_dice')=0
+     OR (v_s02_result->'result'->>'damage_dice_total')::integer<>
+        (SELECT coalesce(sum(value::integer),0)
+           FROM jsonb_array_elements_text(v_s02_result->'result'->'damage_dice') dice(value)) THEN
+    RAISE EXCEPTION 'S02_SPELL_ATTACK_ROLL_RECEIPT_INVALID: %',v_s02_result;
+  END IF;
+  v_spell_receipt_id:=(v_s02_result->>'receipt_id')::uuid;
+
+  -- Same message/marker returns the same receipt; it does not roll again.
+  v_duplicate:=public.s02_roll_gm_spell_attack_v1(v_room_code,v_room_invite,0);
+  IF v_duplicate->>'receipt_id' IS DISTINCT FROM v_s02_result->>'receipt_id'
+     OR v_duplicate->'result' IS DISTINCT FROM v_s02_result->'result' THEN
+    RAISE EXCEPTION 'S02_SPELL_ATTACK_DUPLICATE_REROLLED: %',v_duplicate;
+  END IF;
+
+  -- The owner receives only the receipt ID. Client/GM totals are empty.
+  v_attacks:='[]'::jsonb;
+  v_effects:='[]'::jsonb;
+  v_result:=public.gm_v5_cast_spell_owner_v1(
     v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
     v_encounter.revision,v_binding.revision,v_turn.revision,
     v_gm,v_pc,
@@ -174,7 +200,7 @@ BEGIN
     '64000000-0000-4000-8000-000000000101',
     'spell-cast:inflict-wounds:acceptance-01',
     'sha256:'||repeat('a',64),
-    'inflict_wounds',1,true,v_attacks,v_effects
+    'inflict_wounds',1,true,v_attacks,v_effects,v_spell_receipt_id
   );
   IF v_result->>'status'<>'committed'
      OR v_result->>'spell_id'<>'inflict_wounds'
@@ -197,8 +223,12 @@ BEGIN
   END IF;
   SELECT * INTO v_state FROM gm_combat.combatant_states
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id='npc:bandit';
-  IF v_state.hit_points<>v_before_hp-8 THEN
+  IF v_state.hit_points<>v_before_hp-(v_s02_result->'result'->>'damage_total')::integer THEN
     RAISE EXCEPTION 'V5_SPELL_CAST_FOLLOWUP_DAMAGE_NOT_ATOMICALLY_APPLIED: %',row_to_json(v_state);
+  END IF;
+  IF v_result->>'roll_authority'<>'s02_server'
+     OR v_result->>'s02_spell_receipt_id' IS DISTINCT FROM v_spell_receipt_id::text THEN
+    RAISE EXCEPTION 'V5_SPELL_CAST_DID_NOT_BIND_S02_RECEIPT: %',v_result;
   END IF;
   IF NOT EXISTS(SELECT 1 FROM gm_combat.domain_events
       WHERE operation_id='63000000-0000-4000-8000-000000000101'
