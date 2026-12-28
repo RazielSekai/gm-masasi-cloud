@@ -1944,7 +1944,8 @@
       "carryingCapacityLb": 480,
       "carryingCapacityText": "480 lb.",
       "source": "PHB",
-      "rulesSummary": "Binek hızı ve taşıma kapasitesi Kanguen 5eTürkçe tablosundan."
+      "rulesSummary": "Binek hızı ve taşıma kapasitesi Kanguen 5eTürkçe tablosundan.",
+      "carryWeightMode": "mount"
     },
     {
       "id": "phb:mount-esek-ya-da-katir",
@@ -1957,7 +1958,8 @@
       "carryingCapacityLb": 420,
       "carryingCapacityText": "420 lb.",
       "source": "PHB",
-      "rulesSummary": "Binek hızı ve taşıma kapasitesi Kanguen 5eTürkçe tablosundan."
+      "rulesSummary": "Binek hızı ve taşıma kapasitesi Kanguen 5eTürkçe tablosundan.",
+      "carryWeightMode": "mount"
     },
     {
       "id": "phb:mount-fil",
@@ -1970,7 +1972,8 @@
       "carryingCapacityLb": 1320,
       "carryingCapacityText": "1,320 lb.",
       "source": "PHB",
-      "rulesSummary": "Binek hızı ve taşıma kapasitesi Kanguen 5eTürkçe tablosundan."
+      "rulesSummary": "Binek hızı ve taşıma kapasitesi Kanguen 5eTürkçe tablosundan.",
+      "carryWeightMode": "mount"
     },
     {
       "id": "phb:mount-at-yuk",
@@ -1983,7 +1986,8 @@
       "carryingCapacityLb": 540,
       "carryingCapacityText": "540 lb.",
       "source": "PHB",
-      "rulesSummary": "Binek hızı ve taşıma kapasitesi Kanguen 5eTürkçe tablosundan."
+      "rulesSummary": "Binek hızı ve taşıma kapasitesi Kanguen 5eTürkçe tablosundan.",
+      "carryWeightMode": "mount"
     },
     {
       "id": "phb:mount-at-binek",
@@ -1996,7 +2000,8 @@
       "carryingCapacityLb": 480,
       "carryingCapacityText": "480 lb.",
       "source": "PHB",
-      "rulesSummary": "Binek hızı ve taşıma kapasitesi Kanguen 5eTürkçe tablosundan."
+      "rulesSummary": "Binek hızı ve taşıma kapasitesi Kanguen 5eTürkçe tablosundan.",
+      "carryWeightMode": "mount"
     },
     {
       "id": "phb:mount-mastiff",
@@ -2009,7 +2014,8 @@
       "carryingCapacityLb": 195,
       "carryingCapacityText": "195 lb.",
       "source": "PHB",
-      "rulesSummary": "Binek hızı ve taşıma kapasitesi Kanguen 5eTürkçe tablosundan."
+      "rulesSummary": "Binek hızı ve taşıma kapasitesi Kanguen 5eTürkçe tablosundan.",
+      "carryWeightMode": "mount"
     },
     {
       "id": "phb:mount-midilli",
@@ -2022,7 +2028,8 @@
       "carryingCapacityLb": 225,
       "carryingCapacityText": "225 lb.",
       "source": "PHB",
-      "rulesSummary": "Binek hızı ve taşıma kapasitesi Kanguen 5eTürkçe tablosundan."
+      "rulesSummary": "Binek hızı ve taşıma kapasitesi Kanguen 5eTürkçe tablosundan.",
+      "carryWeightMode": "mount"
     },
     {
       "id": "phb:mount-savas-ati",
@@ -2035,7 +2042,8 @@
       "carryingCapacityLb": 540,
       "carryingCapacityText": "540 lb.",
       "source": "PHB",
-      "rulesSummary": "Binek hızı ve taşıma kapasitesi Kanguen 5eTürkçe tablosundan."
+      "rulesSummary": "Binek hızı ve taşıma kapasitesi Kanguen 5eTürkçe tablosundan.",
+      "carryWeightMode": "mount"
     },
     {
       "id": "phb:mountgear-binek-zirhi",
@@ -2049,7 +2057,8 @@
       "weightMultiplier": "×2",
       "source": "PHB",
       "rulesFull": "Binek zırhı bir hayvanın baş, boyun, göğüs ve beden bölgelerini korumak için tasarlanmış zırhtır. Bu kısımda Zırhlar tablosunda gösterilen her zırh tipi hayvan zırhı olarak alınabilir. Fiyatı insansılar için yapılan zırhın 4 katı olur ve ağırlığı iki katıdır.",
-      "rulesSummary": "Binek zırhı bir hayvanın baş, boyun, göğüs ve beden bölgelerini korumak için tasarlanmış zırhtır. Bu kısımda Zırhlar tablosunda gösterilen her zırh tipi hayvan zırhı olarak alınabilir. Fiyatı insansılar için yapılan zırhın 4 katı olur ve ağırlığı iki katıdır."
+      "rulesSummary": "Binek zırhı bir hayvanın baş, boyun, göğüs ve beden bölgelerini korumak için tasarlanmış zırhtır. Bu kısımda Zırhlar tablosunda gösterilen her zırh tipi hayvan zırhı olarak alınabilir. Fiyatı insansılar için yapılan zırhın 4 katı olur ve ağırlığı iki katıdır.",
+      "carryWeightMode": "mount_armor_multiplier"
     },
     {
       "id": "phb:mountgear-gem-ve-dizgin",
@@ -2073,7 +2082,8 @@
       "weightLb": 600,
       "weightText": "600 lb.",
       "weightMultiplier": null,
-      "source": "PHB"
+      "source": "PHB",
+      "carryWeightMode": "vehicle"
     },
     {
       "id": "phb:mountgear-araba",
@@ -2085,7 +2095,8 @@
       "weightLb": 200,
       "weightText": "200 lb.",
       "weightMultiplier": null,
-      "source": "PHB"
+      "source": "PHB",
+      "carryWeightMode": "vehicle"
     },
     {
       "id": "phb:mountgear-savas-arabasi",
@@ -2097,7 +2108,8 @@
       "weightLb": 100,
       "weightText": "100 lb.",
       "weightMultiplier": null,
-      "source": "PHB"
+      "source": "PHB",
+      "carryWeightMode": "vehicle"
     },
     {
       "id": "phb:mountgear-hayvan-yemi-gunluk",
@@ -2193,7 +2205,8 @@
       "weightMultiplier": null,
       "source": "PHB",
       "rulesFull": "Askeri bir eyer biniciyi kavrar, savaşta aktif bir bineğin üzerinde kalabilmene yardımcı olur. Binek üzerinde kalabilmek için attığın tüm zarlara avantaj verir. Herhangi bir uçan veya yüzen binek için egzotik eyer gereklidir.",
-      "rulesSummary": "Askeri bir eyer biniciyi kavrar, savaşta aktif bir bineğin üzerinde kalabilmene yardımcı olur. Binek üzerinde kalabilmek için attığın tüm zarlara avantaj verir. Herhangi bir uçan veya yüzen binek için egzotik eyer gereklidir."
+      "rulesSummary": "Askeri bir eyer biniciyi kavrar, savaşta aktif bir bineğin üzerinde kalabilmene yardımcı olur. Binek üzerinde kalabilmek için attığın tüm zarlara avantaj verir. Herhangi bir uçan veya yüzen binek için egzotik eyer gereklidir.",
+      "carryWeightMode": "vehicle"
     },
     {
       "id": "phb:mountgear-ahirlama-gunluk",
@@ -2219,7 +2232,8 @@
       "weightMultiplier": null,
       "source": "PHB",
       "rulesFull": "Askeri bir eyer biniciyi kavrar, savaşta aktif bir bineğin üzerinde kalabilmene yardımcı olur. Binek üzerinde kalabilmek için attığın tüm zarlara avantaj verir. Herhangi bir uçan veya yüzen binek için egzotik eyer gereklidir.",
-      "rulesSummary": "Askeri bir eyer biniciyi kavrar, savaşta aktif bir bineğin üzerinde kalabilmene yardımcı olur. Binek üzerinde kalabilmek için attığın tüm zarlara avantaj verir. Herhangi bir uçan veya yüzen binek için egzotik eyer gereklidir."
+      "rulesSummary": "Askeri bir eyer biniciyi kavrar, savaşta aktif bir bineğin üzerinde kalabilmene yardımcı olur. Binek üzerinde kalabilmek için attığın tüm zarlara avantaj verir. Herhangi bir uçan veya yüzen binek için egzotik eyer gereklidir.",
+      "carryWeightMode": "vehicle"
     },
     {
       "id": "phb:watercraft-kalyon",
@@ -2230,7 +2244,8 @@
       "speedMph": 4,
       "speedText": "4 mph",
       "source": "PHB",
-      "rulesSummary": "Su aracı hızı mil/saat cinsindendir; Kanguen 5eTürkçe Su Araçları tablosundan."
+      "rulesSummary": "Su aracı hızı mil/saat cinsindendir; Kanguen 5eTürkçe Su Araçları tablosundan.",
+      "carryWeightMode": "vehicle"
     },
     {
       "id": "phb:watercraft-alti-duz-mavna",
@@ -2241,7 +2256,8 @@
       "speedMph": 1,
       "speedText": "1 mph",
       "source": "PHB",
-      "rulesSummary": "Su aracı hızı mil/saat cinsindendir; Kanguen 5eTürkçe Su Araçları tablosundan."
+      "rulesSummary": "Su aracı hızı mil/saat cinsindendir; Kanguen 5eTürkçe Su Araçları tablosundan.",
+      "carryWeightMode": "vehicle"
     },
     {
       "id": "phb:watercraft-viking-yelkenlisi",
@@ -2252,7 +2268,8 @@
       "speedMph": 3,
       "speedText": "3 mph",
       "source": "PHB",
-      "rulesSummary": "Su aracı hızı mil/saat cinsindendir; Kanguen 5eTürkçe Su Araçları tablosundan."
+      "rulesSummary": "Su aracı hızı mil/saat cinsindendir; Kanguen 5eTürkçe Su Araçları tablosundan.",
+      "carryWeightMode": "vehicle"
     },
     {
       "id": "phb:watercraft-sandal",
@@ -2263,7 +2280,8 @@
       "speedMph": 1,
       "speedText": "1½ mph",
       "source": "PHB",
-      "rulesSummary": "Su aracı hızı mil/saat cinsindendir; Kanguen 5eTürkçe Su Araçları tablosundan."
+      "rulesSummary": "Su aracı hızı mil/saat cinsindendir; Kanguen 5eTürkçe Su Araçları tablosundan.",
+      "carryWeightMode": "vehicle"
     },
     {
       "id": "phb:watercraft-yelkenli",
@@ -2274,7 +2292,8 @@
       "speedMph": 2,
       "speedText": "2 mph",
       "source": "PHB",
-      "rulesSummary": "Su aracı hızı mil/saat cinsindendir; Kanguen 5eTürkçe Su Araçları tablosundan."
+      "rulesSummary": "Su aracı hızı mil/saat cinsindendir; Kanguen 5eTürkçe Su Araçları tablosundan.",
+      "carryWeightMode": "vehicle"
     },
     {
       "id": "phb:watercraft-savas-gemisi",
@@ -2285,7 +2304,8 @@
       "speedMph": 2,
       "speedText": "2½ mph",
       "source": "PHB",
-      "rulesSummary": "Su aracı hızı mil/saat cinsindendir; Kanguen 5eTürkçe Su Araçları tablosundan."
+      "rulesSummary": "Su aracı hızı mil/saat cinsindendir; Kanguen 5eTürkçe Su Araçları tablosundan.",
+      "carryWeightMode": "vehicle"
     },
     {
       "id": "phb:gear-buyuk-sise",
