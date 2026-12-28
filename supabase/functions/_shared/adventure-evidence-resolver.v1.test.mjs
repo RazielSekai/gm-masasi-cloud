@@ -93,7 +93,7 @@ test("S-02 sonucu politika koşuluyla uyuşmazsa geçiş bloke kalır",()=>{
 
 
 function canonicalState(status="completed"){
- return {room_id:R,room_code:"TEST01",turn_no:8,memory_revision:3,world_state:"Kuzey yolu",
+ return {room_id:R,room_code:"TEST01",turn_no:9,memory_revision:3,world_state:"Kuzey yolu",
   gm_memory:{revision:3,quests:[{id:"north-road",title:"Kuzey Yolu",status}],
    clues:[],decisions:[],open_threads:[]}};
 }
@@ -142,4 +142,13 @@ test("eksik kanonik koleksiyon boş kabul edilmez",()=>{
  const state=canonicalState();delete state.gm_memory.clues;
  const r=run(p,sources(),R,8,k,state);
  assert.equal(r.transition_assessments[0].reason,"canonical_collection_missing");
+});
+
+test("kanonik durum snapshot'ı kanıt turunun post-commit sonraki turu olmalı",()=>{
+ const p=proposal();
+ p.transition_candidates=[{transition_id:"transition:kuzey",target_node_id:"node:kuzey",reason:"Görev tamamlandı.",evidence_operation_ids:[1]}];
+ const state=canonicalState();state.turn_no=10;
+ const r=run(p,sources(),R,8,questPolicyPackage(),state);
+ assert.equal(r.ok,false);
+ assert.ok(r.issues.some(x=>x.code==="canonical_turn_mismatch"));
 });
