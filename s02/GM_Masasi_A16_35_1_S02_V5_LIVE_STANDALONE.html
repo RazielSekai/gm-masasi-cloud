@@ -5617,7 +5617,7 @@ function barbarianRageStorageKey(){return storyRollRequestStorageKey()+':barbari
         ];
         const cunningTurnKey=[session?.code,session?.memberId,battle.round,battle.turnIndex].join(':');
         const cunningUsedInTurn=cunningActionUsedTurns.has(cunningTurnKey);
-        const choices=options.map(option=>`<button type="button" class="turn-action-variant" data-cunning-action="${option.action}" data-cunning-turn-key="${esc(cunningTurnKey)}" data-cunning-disabled="${disabled?'true':'false'}" data-turn-resource="bonus" data-turn-label="Kurnaz Eylem · ${esc(option.label)}" ${disabled||cunningUsedInTurn?'disabled':''}><strong>${esc(option.label)}</strong><small>${esc(option.detail)} · Bonus eylem</small></button>`).join('');
+        const choices=options.map(option=>`<button type="button" class="turn-action-variant" data-cunning-action="${option.action}" data-cunning-turn-key="${esc(cunningTurnKey)}" data-cunning-disabled="false" data-turn-resource="bonus" data-turn-label="Kurnaz Eylem · ${esc(option.label)}" ${cunningUsedInTurn?'disabled':''}><strong>${esc(option.label)}</strong><small>${esc(option.detail)} · Bonus eylem</small></button>`).join('');
         return `<section class="level-choice-card class-feature-action-card"><div class="level-choice-head"><strong>${esc(a.label)}</strong><span class="tag">Düzenbaz · Seviye 2</span></div><p class="sheet-note">Her tur bu üç seçenekten yalnızca birini bonus eylemle kullanabilirsin. Seçim, sunucuda tur ve bonus eylem kontrolünden geçer.</p><div class="turn-action-variants">${choices}</div></section>`;
       }
       if(a.id==='rage'){
