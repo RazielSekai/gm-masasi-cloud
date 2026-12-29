@@ -93,7 +93,7 @@ Manifest verilmeyen eski v1 sahneler ve eski `type` tabanlı gömülü nesneler 
 
 ## 7. Supabase kayıt sözleşmesi
 
-`20261229130000_s02_scene_asset_manifest_v1.sql` migration'ı `gm_scene.asset_catalog` tablosunu oluşturur. Manifest yayımlama RPC'si yalnızca `service_role` claim'i ile çalışır; uygulama/oda üyeleri tabloya doğrudan erişemez. `s02_scene_asset_manifest_read_v1` geçerli oda daveti ve üyelik denetiminden sonra yayımlanmış asset kayıtlarını döndürür.
+`20261229140000_s02_scene_asset_manifest_v1.sql` migration'ı `gm_scene.asset_catalog` tablosunu oluşturur. Manifest yayımlama RPC'si yalnızca `service_role` claim'i ile çalışır; uygulama/oda üyeleri tabloya doğrudan erişemez. `s02_scene_asset_manifest_read_v1` geçerli oda davetiyle birlikte ya oda üyeliğini ya da GM anahtarını doğruladıktan sonra yayımlanmış asset kayıtlarını döndürür; GM erişimi oyuncu üyeliği gerektirmez.
 
 `s02_scene_save_v1` artık 11 sahne ailesinin tamamını kabul eder. Asset örneklerinde tam `assetId + assetVersion` eşleşmesini ve varsa varyantı katalogla karşılaştırır; dosya yolu veya görsel verisini sahneye gömülü olarak kabul etmez. `parentId`/ `surfaceId` bağlarını ve destek yüzeyi `supportsItems` bayrağını da doğrular. Mevcut kimlik doğrulama, GM anahtarı, revizyon kontrolü, idempotency makbuzları, 4 MB belge sınırı ve 500 varlık sınırı korunur.
 
