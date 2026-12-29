@@ -1,6 +1,6 @@
 const fs = require("node:fs");
 const path = require("node:path");
-const { generateTownForgeMap } = require("../dist/index.js");
+const { generateTownForgeMap } = require("../dist/src/index.js");
 
 const out = path.join(__dirname, "..", "dist", "examples");
 fs.mkdirSync(out, { recursive: true });
