@@ -69,7 +69,7 @@ type RuntimeCommand = {
     attack_results?: Array<Record<string, unknown>>;
     s02_receipt_id?: string | null;
     receipt_id?: string;
-    feature_key?: "second_wind" | "lay_on_hands";
+    feature_key?: "second_wind" | "lay_on_hands" | "barbarian_rage";
   };
   room_auth: { room_code: string; gm_key?: string };
   trace_id?: string;
