@@ -37,7 +37,7 @@ AS $signature$
             'name','age','gender','avatarDataUrl','appearanceDescription',
             'backstory','motivation','personality','ideals','bonds','flaws',
             'hp','maxHp','tempHp','xp','conditions','inventory',
-            'levelUpState','turnEconomy','classResources','restLog'
+            'levelUpState','turnEconomy','classResources','restLog','hitDiceSpent'
           ]::text[]
         )
         || jsonb_build_object(
