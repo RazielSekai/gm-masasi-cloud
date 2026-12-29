@@ -3,12 +3,13 @@ const E=require('./gm_scene_engine.js'),A=require('assert');const R=[];const T=(
 const TY=Object.keys(E.TYPES),G=(t,s,o)=>E.generateScene(Object.assign({type:t,seed:s},o)),J=x=>JSON.stringify(x);
 T('1. Aynı tür+seed iki kez aynı sahne (JSON ve SVG)',()=>{for(const t of TY){const a=G(t,'DAHAKA-001'),b=G(t,'DAHAKA-001');A.strictEqual(J(a),J(b));A.strictEqual(E.renderToString(a),E.renderToString(b))}return TY.length+' tür × 2 üretim özdeş'});
 T('2. On farklı seed on farklı sahne',()=>{const S=['DAHAKA-001','NERIS-001','BEOWYN-SOUTH-001','A','B','C','KARA-ORMAN-7','GOLGE-9','SIS-12','TAS-3'];for(const t of TY){const h=new Set(S.map(s=>J(G(t,s).geometry)));A.strictEqual(h.size,10,t+' tekrar içeriyor')}return TY.length+' tür × 10 seed = '+(TY.length*10)+' benzersiz geometri'});
-T('3. On bir sahne ailesi ayrı geometri ve mekânsal öğeler üretiyor',()=>{
+T('3. On beş sahne ailesi ayrı geometri ve mekânsal öğeler üretiyor',()=>{
  const k=TY.map(t=>Object.keys(G(t,'X-1').geometry).sort().join());
- A.strictEqual(new Set(k).size,11);
+ A.strictEqual(new Set(k).size,15);
  const f=G('orman','X-1').geometry,c=G('magara','X-1').geometry,h=G('han','X-1').geometry,d=G('zindan','X-1').geometry;
  const v=G('koy','X-1').geometry,dt=G('mahalle','X-1').geometry,m=G('pazar','X-1').geometry;
  const tp=G('tapinak','X-1').geometry,sm=G('demirci','X-1').geometry,cm=G('mezarlik','X-1').geometry,hr=G('liman','X-1').geometry;
+ const fr=G('kale','X-1').geometry,mn=G('maden','X-1').geometry,sw=G('kanalizasyon','X-1').geometry,wt=G('buyucu_kulesi','X-1').geometry;
  A.ok(f.trees.length>60&&!f.grid&&!f.walls);A.ok(c.grid&&!c.doors&&c.crystals.length>0&&c.stalagmites.length>0);
  A.ok(h.walls.length>5&&h.tables.length>=3&&h.fireplace);A.ok(d.rooms.length>=4&&d.doors.length>=3&&d.altar&&d.chests.length>=3);
  const ratio=g=>g.grid.join('').split('').filter(x=>x!=='#').length/g.grid.join('').length;A.ok(ratio(c)<.45&&ratio(d)<.45);
@@ -19,8 +20,13 @@ T('3. On bir sahne ailesi ayrı geometri ve mekânsal öğeler üretiyor',()=>{
  A.ok(sm.forge&&sm.anvil&&sm.waterTrough&&sm.tools.length>=5&&sm.racks.length===2&&sm.bars.length>=3);
  A.ok(cm.graves.length>=6&&cm.mausoleums.length>=1&&cm.path.length>=5&&cm.walls.length>=4&&cm.gate);
  A.ok(hr.water.w>5&&hr.docks.length===2&&hr.vessels.length>=1&&hr.warehouse&&hr.fishMarket&&hr.crates.length>=6);
- const z=new Set(TY.map(t=>J(G(t,'AYNI-SEED').geometry)));A.strictEqual(z.size,11);
- return'7 mevcut + 4 yeni sahne ailesi: ayrı geometri ve mekânsal öğeler'
+ A.ok(fr.towers.length===4&&fr.walls.length>=4&&fr.keep&&fr.gate&&fr.bridge&&fr.siegeEngines.length===3);
+ A.ok(mn.chambers.length>=5&&mn.tunnels.length>=4&&mn.supportFrames.length>=10&&mn.oreVeins.length>=20&&mn.carts.length>=1);
+ A.ok(sw.channels.length===2&&sw.walkways.length>=3&&sw.grates.length>=5&&sw.gates.length>=2&&sw.ladders.length>=2);
+ A.ok(wt.rooms.length===4&&wt.shelves.length===4&&wt.runes.length>=10&&wt.portal&&wt.stairs&&wt.windows.length>=6);
+
+ const z=new Set(TY.map(t=>J(G(t,'AYNI-SEED').geometry)));A.strictEqual(z.size,15);
+ return'11 önceki + 4 yeni sahne ailesi: ayrı geometri ve mekânsal öğeler'
 });
 T('4. JSON kaydet / geri yükle (varlıklarla)',()=>{for(const t of TY){const s=G(t,'DAHAKA-001');E.addEntity(s,{kind:'pc',name:'Raziel',x:5,y:6});E.addEntity(s,{kind:'enemy',name:'Goblin',x:9,y:9});E.addEntity(s,{kind:'object',type:'altar',name:'Sunak',x:12,y:3});E.moveEntity(s,'e-1',{x:7,y:8});const r=E.deserializeScene(E.serializeScene(s));A.deepStrictEqual(r,s);A.strictEqual(E.renderToString(r),E.renderToString(s))}return TY.length+' tür varlıklarıyla birebir geri geldi'});
 T('5. Ekle / taşı / sil / yeniden adlandır',()=>{const s=G('han','N-1'),a=E.addEntity(s,{kind:'ally',name:'Neris',x:3,y:3});E.moveEntity(s,a.id,{x:10,y:11});A.deepStrictEqual([s.entities[0].x,s.entities[0].y],[10,11]);E.renameEntity(s,a.id,'Neris Han');A.strictEqual(s.entities[0].name,'Neris Han');E.removeEntity(s,a.id);A.strictEqual(s.entities.length,0);A.throws(()=>E.removeEntity(s,'yok'));A.throws(()=>E.addEntity(s,{kind:'pc',id:'a',x:1,y:1,name:'1'})&&E.addEntity(s,{kind:'pc',id:'a',x:1,y:1,name:'2'}));return'tamam'});
