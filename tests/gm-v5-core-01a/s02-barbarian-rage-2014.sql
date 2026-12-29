@@ -23,6 +23,7 @@ DECLARE
   v_check jsonb;
   v_attack jsonb;
   v_attempt integer;
+  v_seed integer;
   v_seed_slot integer;
   v_goblin text := 'npc:goblin';
   v_marker text;
