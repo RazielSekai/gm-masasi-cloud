@@ -23,7 +23,7 @@ for(const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){
 assert.ok(scriptCount>=2,'expected both embedded engine and application scripts to parse');
 const context={TextEncoder:require('node:util').TextEncoder};context.window=context;
 vm.runInNewContext(html.slice(start+marker.length,end)+'window.GMSceneAssetManifest=window.GMSceneAssetManifest||{manifestVersion:1,assets:[]};',context);
-assert.equal(context.GMSceneEngine.version,'1.6.1');
+assert.equal(context.GMSceneEngine.version,'1.7.0');
 assert.equal(Object.keys(context.GMSceneEngine.TYPES).length,23);
 assert.equal(context.GMSceneAssetManifest.manifestVersion,1);
 assert.ok(['kale','maden','kanalizasyon','buyucu_kulesi','bataklik','col','tundra','harabe','gemi','malikane','kale_alti_zindan','tarikat_mabedi'].every(key=>context.GMSceneEngine.TYPES[key]));
@@ -65,4 +65,4 @@ assert.ok(html.includes('window.GMSceneEngine.addEntity(v5SceneState.scene,entit
 assert.ok(html.includes('window.GMSceneEngine.deserializeScene(JSON.stringify(data.scene),{assets:window.GMSceneAssetManifest})'));
 assert.ok(!html.includes("const objectType=kind==='object'?'chest':undefined;"));
 assert.ok(html.includes('Yirmi üç deterministik mekân türü.'));
-process.stdout.write('GEÇTİ Standalone motorda ana motorla bayt düzeyinde sürüm eşitliği; 15 mekân, eski nesne, asset kategori/arama/seçim ve döndürme kontrolleri doğrulandı.\n');
+process.stdout.write('GEÇTİ Standalone motorda ana motorla bayt düzeyinde sürüm eşitliği; 23 mekân, eski nesne, asset kategori/arama/seçim ve döndürme kontrolleri doğrulandı.\n');
