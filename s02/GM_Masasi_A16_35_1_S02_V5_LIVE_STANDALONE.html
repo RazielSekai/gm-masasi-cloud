@@ -2882,6 +2882,8 @@ const boxOverlap=(a,b,p=0)=>a.x-p<b.x+b.w&&a.x+a.w+p>b.x&&a.y-p<b.y+b.h&&a.y+a.h
 const pointBox=(p,r)=>({x:p.x-r,y:p.y-r,w:r*2,h:r*2});
 const rectCenter=b=>({x:b.x+b.w/2,y:b.y+b.h/2});
 const pathNear=(paths,p,d)=>paths.some(path=>scenePathDistance(path,p.x,p.y)<d);
+const pathSamples=(path,step=.45)=>{const out=[];for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i],n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/step));for(let k=0;k<=n;k++){const t=k/n;out.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});}}return out;};
+const pathsNear=(a,b,d)=>pathSamples(a).some(p=>scenePathDistance(b,p.x,p.y)<d);
 const ellipseOverlap=(a,b,p=0)=>Math.hypot((a.x-b.x)/(a.rx+b.rx+p),(a.y-b.y)/(a.ry+b.ry+p))<1;
 function refineExtendedGeometry(type,g,W,H,seed){
  const r=RNG(type+'|'+seed+'|layout-1.7'),cx=W/2,cy=H/2;
@@ -2975,17 +2977,24 @@ function refineExtendedGeometry(type,g,W,H,seed){
   g.telescopes=[{x:g.observatory.x,y:g.observatory.y,angle:-38}];
  }
  if(type==='bataklik'){
-  g.pools=[{x:W*.18,y:H*.24,rx:W*.105,ry:H*.12},{x:W*.64,y:H*.21,rx:W*.14,ry:H*.105},{x:W*.80,y:H*.70,rx:W*.11,ry:H*.13}];
-  g.islands=[{x:W*.18,y:H*.64,rx:W*.095,ry:H*.105},{x:W*.48,y:H*.49,rx:W*.105,ry:H*.09},{x:W*.76,y:H*.35,rx:W*.075,ry:H*.08}];
-  g.channels=[[{x:.1,y:H*.48},{x:W*.22,y:H*.42},{x:W*.38,y:H*.51},{x:W*.56,y:H*.45},{x:W*.73,y:H*.54},{x:W-.1,y:H*.48}],[{x:W*.38,y:.1},{x:W*.43,y:H*.27},{x:W*.56,y:H*.45},{x:W*.58,y:H*.70},{x:W*.54,y:H-.1}]];
-  g.boardwalks=[[{x:.2,y:H*.69},{x:W*.18,y:H*.64},{x:W*.32,y:H*.55},{x:W*.48,y:H*.49},{x:W*.65,y:H*.56},{x:W*.82,y:H*.62},{x:W-.2,y:H*.62}],[{x:W*.48,y:H*.49},{x:W*.48,y:H*.32},{x:W*.62,y:H*.17}]];
-  const boardPaths=g.boardwalks,poolBlocked=p=>g.pools.some(e=>ellipseContainsPoint(e,p,.18));
-  g.deadTrees=safeScatter(r,7,W,H,.35,p=>pathNear(boardPaths,p,1.05)||poolBlocked(p)||g.islands.some(e=>ellipseContainsPoint(e,p,.2)),1.0,1).map((p,i)=>({x:p.x,y:p.y,h:1.3+(i%3)*.2,lean:r.r(-.3,.3)}));
-  g.logs=safeScatter(r,7,W,H,.18,p=>pathNear(boardPaths,p,.85)||poolBlocked(p)||g.deadTrees.some(t=>Math.hypot(t.x-p.x,t.y-p.y)<1.2),.55,1).map((p,i)=>({x:p.x,y:p.y,len:1.2+(i%3)*.35,a:r.r(0,6.28)}));
-  g.reeds=safeScatter(r,42,W,H,.10,p=>pathNear(boardPaths,p,.58)||poolBlocked(p)||g.deadTrees.some(t=>Math.hypot(t.x-p.x,t.y-p.y)<.85)||g.logs.some(t=>Math.hypot(t.x-p.x,t.y-p.y)<.75),.25,.8).map((p,i)=>({x:p.x,y:p.y,n:3+i%4,a:r.r(0,6.28),h:.4+(i%4)*.1}));
-  g.hummocks=g.islands.map((e,i)=>({x:e.x+(i%2?-.65:.65),y:e.y+(i%2?.22:-.22),rx:.8,ry:.52}));
-  g.stiltHuts=[{x:W*.125,y:H*.60,w:2.0,h:1.45,posts:4}];
-  g.bogLights=[{x:W*.70,y:H*.37},{x:W*.86,y:H*.48},{x:W*.32,y:H*.82}];
+  // The boardwalk follows dry islands through the middle band; water channels stay in the upper/lower bands.
+  g.pools=[{x:W*.16,y:H*.19,rx:W*.09,ry:H*.095},{x:W*.68,y:H*.18,rx:W*.125,ry:H*.085},{x:W*.85,y:H*.82,rx:W*.095,ry:H*.085}];
+  g.islands=[{x:W*.17,y:H*.65,rx:W*.085,ry:H*.085},{x:W*.49,y:H*.52,rx:W*.095,ry:H*.075},{x:W*.78,y:H*.60,rx:W*.075,ry:H*.075}];
+  g.channels=[
+   [{x:.1,y:H*.35},{x:W*.22,y:H*.31},{x:W*.40,y:H*.35},{x:W*.60,y:H*.31},{x:W*.80,y:H*.35},{x:W-.1,y:H*.32}],
+   [{x:W*.04,y:H*.87},{x:W*.20,y:H*.91},{x:W*.34,y:H*.85},{x:W*.43,y:H*.78}]
+  ];
+  g.boardwalks=[
+   [{x:.1,y:H*.70},{x:W*.17,y:H*.65},{x:W*.33,y:H*.58},{x:W*.49,y:H*.52},{x:W*.67,y:H*.55},{x:W*.82,y:H*.62},{x:W*.94,y:H*.64}],
+   [{x:W*.49,y:H*.52},{x:W*.45,y:H*.47},{x:W*.39,y:H*.44}]
+  ];
+  const boardPaths=g.boardwalks,poolBlocked=p=>g.pools.some(e=>ellipseContainsPoint(e,p,.25));
+  g.deadTrees=safeScatter(r,7,W,H,.35,p=>pathNear(boardPaths,p,1.15)||poolBlocked(p)||g.islands.some(e=>ellipseContainsPoint(e,p,.25)),1.0,1).map((p,i)=>({x:p.x,y:p.y,h:1.3+(i%3)*.2,lean:r.r(-.3,.3)}));
+  g.logs=safeScatter(r,7,W,H,.18,p=>pathNear(boardPaths,p,.95)||poolBlocked(p)||g.deadTrees.some(t=>Math.hypot(t.x-p.x,t.y-p.y)<1.2),.55,1).map((p,i)=>({x:p.x,y:p.y,len:1.2+(i%3)*.35,a:r.r(0,6.28)}));
+  g.reeds=safeScatter(r,42,W,H,.10,p=>pathNear(boardPaths,p,.7)||poolBlocked(p)||g.deadTrees.some(t=>Math.hypot(t.x-p.x,t.y-p.y)<.85)||g.logs.some(t=>Math.hypot(t.x-p.x,t.y-p.y)<.75),.25,.8).map((p,i)=>({x:p.x,y:p.y,n:3+i%4,a:r.r(0,6.28),h:.4+(i%4)*.1}));
+  g.hummocks=g.islands.map((e,i)=>({x:e.x+(i%2?-.55:.55),y:e.y+(i%2?.18:-.18),rx:.72,ry:.46}));
+  g.stiltHuts=[{x:W*.07,y:H*.54,w:1.85,h:1.35,posts:4}];
+  g.bogLights=[{x:W*.70,y:H*.44},{x:W*.86,y:H*.49},{x:W*.32,y:H*.76}];
  }
  if(type==='col'){
   g.canyon={x:W*.18,y:H*.29,w:W*.63,h:H*.42,passageY:H*.51,bend:r.r(-1,1)};
@@ -2994,7 +3003,7 @@ function refineExtendedGeometry(type,g,W,H,seed){
   g.well={x:g.oasis.x+2.0,y:g.oasis.y+.1,r:.30};
   g.trail=[{x:.35,y:H*.88},{x:W*.12,y:H*.82},{x:W*.25,y:H*.72},{x:W*.38,y:H*.63},{x:W*.52,y:H*.52},{x:W*.67,y:H*.39},{x:W*.80,y:H*.23}];
   g.tents=[{x:W*.045,y:H*.12,w:1.45,h:1.1,kind:0},{x:W*.045,y:H*.26,w:1.55,h:1.15,kind:1},{x:W*.045,y:H*.40,w:1.4,h:1.05,kind:0}];
-  g.palms=Array.from({length:6},(_,i)=>{const a=i*Math.PI/3;return{x:g.oasis.x+Math.cos(a)*3.2,y:g.oasis.y+Math.sin(a)*1.9,h:.92+(i%3)*.16,a};});
+  g.palms=Array.from({length:6},(_,i)=>{const a=i*Math.PI/3;return{x:g.oasis.x+Math.cos(a)*4.25,y:g.oasis.y+Math.sin(a)*2.65,h:.92+(i%3)*.16,a};});
   const canyonBox={x:g.canyon.x,y:g.canyon.y,w:g.canyon.w,h:g.canyon.h};
   g.rocks=safeScatter(r,11,W,H,.20,p=>rectContainsPoint(canyonBox,p,.45)||pathNear([g.trail],p,.72)||ellipseContainsPoint(g.oasis,p,.65)||g.tents.some(t=>rectContainsPoint(t,p,.45))||g.palms.some(t=>Math.hypot(t.x-p.x,t.y-p.y)<.85),.55,.8).map((p,i)=>({x:p.x,y:p.y,r:.20+(i%3)*.11}));
   g.dunes=Array.from({length:12},(_,i)=>({x:r.r(-1,W+1),y:H*(.08+(i%6)*.16),w:r.r(2.1,5),h:r.r(.4,1.0)}));
@@ -3128,7 +3137,11 @@ function auditExtendedScene(s){
   for(const b of g.desks)add(!boxOverlap(b,{x:g.portal.x-g.portal.r,y:g.portal.y-g.portal.r,w:g.portal.r*2,h:g.portal.r*2},.02),'büyücü kulesi masası portalı kapatıyor');
  }
  if(s.type==='bataklik'){
-  const boards=g.boardwalks;
+  const boards=g.boardwalks,channels=g.channels.map(c=>Array.isArray(c)?c:c.points);
+  for(const board of boards){
+   for(const water of channels)add(!pathsNear(board,water,.72),'bataklık yürüyüş yolu köprü olmadan su kanalını kesiyor');
+   for(const pool of g.pools)add(!pathSamples(board).some(p=>ellipseContainsPoint(pool,p,.22)),'bataklık yürüyüş yolu su havuzuna giriyor');
+  }
   for(const p of g.deadTrees)add(!pathNear(boards,p,1.0),'bataklık ölü ağacı ahşap yolu kapatıyor');
   for(const p of g.logs)add(!pathNear(boards,p,.82),'bataklık kütüğü yürüyüş yolunda');
   for(const p of g.reeds)add(!pathNear(boards,p,.55),'bataklık sazı tahta yolu kapatıyor');
