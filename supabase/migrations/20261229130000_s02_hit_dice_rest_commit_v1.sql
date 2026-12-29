@@ -147,7 +147,10 @@ BEGIN
   v_last_long_rest_at timestamptz;
   v_last_long_rest_text text;
   v_rest_log jsonb;
-  v_durable boolean := false;';
+  v_durable boolean := false;
+  v_class_resources jsonb;
+  v_resource_key text;
+  v_resource jsonb;';
   IF position(v_old IN v_definition) = 0 THEN
     RAISE EXCEPTION 'S02_HIT_DICE_REST_DECLARATION_ANCHOR_MISSING';
   END IF;
@@ -399,6 +402,28 @@ $old$;
   END IF;
   v_character := jsonb_set(v_character,'{restLog}',v_rest_log,true);
 
+  -- Reset every projected class resource from its 2014 recharge cadence.
+  -- Class-specific branches below still update their dedicated receipt/state tables.
+  v_class_resources := CASE
+    WHEN jsonb_typeof(v_character->'classResources')='object'
+      THEN v_character->'classResources'
+    ELSE '{}'::jsonb
+  END;
+  FOR v_resource_key, v_resource IN
+    SELECT key, value FROM jsonb_each(v_class_resources)
+  LOOP
+    IF v_request_data->>'kind'='long'
+       OR v_resource->>'recharge' IN ('short_rest','short_or_long_rest') THEN
+      IF jsonb_typeof(v_resource->'max')='number' THEN
+        v_resource := jsonb_set(v_resource,'{current}',v_resource->'max',true);
+      ELSIF jsonb_typeof(v_resource->'max')='null' THEN
+        v_resource := jsonb_set(v_resource,'{current}','null'::jsonb,true);
+      END IF;
+      v_class_resources := jsonb_set(v_class_resources,ARRAY[v_resource_key],v_resource,true);
+    END IF;
+  END LOOP;
+  v_character := jsonb_set(v_character,'{classResources}',v_class_resources,true);
+
   -- The two HP guards only allow this validated, server-owned rest result.
   PERFORM set_config('gm_combat.hp_write_authorized','on',true);
   PERFORM set_config('gm_death2014.applying','on',true);
@@ -406,6 +431,13 @@ $old$;
   UPDATE public.dnd_players
      SET character=v_character
    WHERE id=v_member AND room_id=v_room.id AND role='player';
+  UPDATE gm_s02.bindings
+     SET approved_sheet=jsonb_set(
+       coalesce(approved_sheet,'{}'::jsonb),
+       '{classResources}',v_class_resources,true
+     )
+   WHERE room_id=v_room.id AND member_id=v_member AND user_id=v_user
+     AND approved_revision=revision;
   PERFORM set_config('gm_combat.hp_write_authorized','off',true);
   PERFORM set_config('gm_death2014.applying','off',true);
   PERFORM set_config('gm_s02.rest_log_authorized','off',true);
