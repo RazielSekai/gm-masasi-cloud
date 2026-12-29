@@ -597,6 +597,13 @@ BEGIN
      )
    WHERE id=v_player_two AND room_id=v_room;
   PERFORM set_config('gm_combat.hp_write_authorized','off',true);
+  -- This fixture emulates GM approval of the newly assigned d10/d8 pools.
+  UPDATE gm_s02.bindings AS binding
+     SET approved_sheet=player.character,
+         approved_revision=binding.revision
+    FROM public.dnd_players AS player
+   WHERE binding.room_id=v_room AND binding.member_id=v_player_two
+     AND player.id=v_player_two AND player.room_id=v_room;
 
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   VALUES
