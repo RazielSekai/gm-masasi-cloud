@@ -18,6 +18,7 @@ DECLARE
   v_roll jsonb;
   v_apply jsonb;
   v_duplicate jsonb;
+  v_check jsonb;
   v_resource integer;
   v_hp_before integer;
   v_hp_after integer;
@@ -79,7 +80,9 @@ BEGIN
          '{level}','1'::jsonb,true
        ),
        '{inventoryState}',jsonb_build_object('items','[]'::jsonb),true
-     )
+     ),
+     character=jsonb_set(coalesce(character,'{}'::jsonb),'{spellcasting}',
+       jsonb_build_object('concentration','hex','concentrationStartedAt','before_rage'),true)
    WHERE id=v_player_two AND room_id=v_room AND role='player';
   UPDATE gm_s02.bindings
      SET approved_sheet=jsonb_set(
@@ -88,7 +91,9 @@ BEGIN
          '{level}','1'::jsonb,true
        ),
        '{inventoryState}',jsonb_build_object('items','[]'::jsonb),true
-     )
+     ),
+     approved_sheet=jsonb_set(coalesce(approved_sheet,'{}'::jsonb),'{spellcasting}',
+       jsonb_build_object('concentration','hex','concentrationStartedAt','before_rage'),true)
    WHERE room_id=v_room AND member_id=v_player_two AND approved_revision=revision;
   UPDATE gm_combat.combatant_states
      SET sheet_snapshot=jsonb_set(
@@ -98,7 +103,11 @@ BEGIN
        ),
        '{inventoryState}',jsonb_build_object('items','[]'::jsonb),true
      ),
-     resource_snapshot=coalesce(resource_snapshot,'{}'::jsonb)-'barbarian_rage'
+     resource_snapshot=jsonb_set(
+       coalesce(resource_snapshot,'{}'::jsonb)-'barbarian_rage',
+       '{spellcasting}',jsonb_build_object('concentration','hex','concentrationStartedAt','before_rage'),true
+     ),
+     source_revision=(SELECT revision FROM gm_s02.bindings WHERE room_id=v_room AND member_id=v_player_two)
    WHERE room_id=v_room AND encounter_id=v_encounter AND actor_id=v_player_two::text;
 
   SELECT revision INTO v_revision FROM gm_combat.encounters
@@ -179,6 +188,29 @@ BEGIN
        WHERE room_id=v_room AND member_id=v_player_two AND feature_key='barbarian_rage')<>1 THEN
     RAISE EXCEPTION 'V5_BARBARIAN_RAGE_USE_NOT_CONSUMED';
   END IF;
+  IF (SELECT character->'spellcasting'->>'concentration'
+        FROM public.dnd_players WHERE id=v_player_two) IS NOT NULL
+     OR (SELECT resource_snapshot #>> '{spellcasting,concentration}'
+        FROM gm_combat.combatant_states
+        WHERE room_id=v_room AND encounter_id=v_encounter AND actor_id=v_player_two::text) IS NOT NULL THEN
+    RAISE EXCEPTION 'V5_BARBARIAN_RAGE_DID_NOT_END_EXISTING_CONCENTRATION';
+  END IF;
+
+  -- A Strength saving throw requested by the GM gets two d20s while Rage
+  -- benefits are active; the result is still issued by the canonical S-02 core.
+  SELECT turn_no INTO v_room_turn FROM public.dnd_rooms WHERE id=v_room;
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room,v_room_turn-1,NULL,'gm',
+    '[[ZAR_ISTEGI:'||v_player_two::text||':str:15:kurtarma]]','party');
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  v_check:=public.s02_roll_gm_request('GME2E16','fixture-invite-16','str','check',0);
+  IF v_check->'result'->>'mode'<>'advantage'
+     OR v_check->'result'->>'rage_strength_advantage'<>'true'
+     OR jsonb_array_length(v_check->'result'->'dice')<>2 THEN
+    RAISE EXCEPTION 'S02_BARBARIAN_RAGE_STRENGTH_SAVE_ADVANTAGE_FAILED: %',v_check;
+  END IF;
+  PERFORM set_config('request.jwt.claim.role','service_role',true);
+
 
   -- Replaying the same signed owner command cannot consume another use.
   v_revision:=(SELECT revision FROM gm_combat.encounters WHERE encounter_id=v_encounter);
@@ -260,6 +292,86 @@ BEGIN
     RAISE EXCEPTION 'V5_BARBARIAN_RAGE_EARLY_END_FAILED: %',v_apply;
   END IF;
 
+  -- A second turn activates Rage while wearing heavy armor. Activation still
+  -- consumes a use and bonus action, but Strength advantage/damage/resistance
+  -- are suppressed by the 2014 heavy-armor exception.
+  UPDATE gm_combat.encounters
+     SET initiative_state=jsonb_set(
+       coalesce(initiative_state,'{}'::jsonb),
+       '{current_actor_id}',to_jsonb(v_player_two::text),true
+     ),
+     revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter;
+  UPDATE gm_combat.turn_economy
+     SET turn_id='b1000000-0000-4000-8000-000000000003',
+         round_no=round_no+1,bonus_action_used=false,actor_id=v_player_two::text,
+         updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter;
+  UPDATE public.dnd_players
+     SET character=jsonb_set(coalesce(character,'{}'::jsonb),'{inventoryState}',
+       jsonb_build_object('items',jsonb_build_array(jsonb_build_object(
+         'equippedSlot','armor','snapshot',jsonb_build_object('armorType','heavy')
+       ))),true)
+   WHERE id=v_player_two AND room_id=v_room AND role='player';
+  UPDATE gm_s02.bindings
+     SET approved_sheet=jsonb_set(coalesce(approved_sheet,'{}'::jsonb),'{inventoryState}',
+       jsonb_build_object('items',jsonb_build_array(jsonb_build_object(
+         'equippedSlot','armor','snapshot',jsonb_build_object('armorType','heavy')
+       ))),true)
+   WHERE room_id=v_room AND member_id=v_player_two AND approved_revision=revision;
+  SELECT revision INTO v_sheet_revision FROM gm_s02.bindings
+   WHERE room_id=v_room AND member_id=v_player_two;
+  UPDATE gm_combat.combatant_states
+     SET source_revision=v_sheet_revision,
+         sheet_snapshot=jsonb_set(coalesce(sheet_snapshot,'{}'::jsonb),'{inventoryState}',
+           jsonb_build_object('items',jsonb_build_array(jsonb_build_object(
+             'equippedSlot','armor','snapshot',jsonb_build_object('armorType','heavy')
+           ))),true),
+         updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter AND actor_id=v_player_two::text;
+  UPDATE gm_s02.class_feature_resources
+     SET source_revision=v_sheet_revision
+   WHERE room_id=v_room AND member_id=v_player_two AND feature_key='barbarian_rage';
+  v_revision:=(SELECT revision FROM gm_combat.encounters WHERE room_id=v_room AND encounter_id=v_encounter);
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  v_roll:=public.s02_roll_gm_barbarian_rage_v1('GME2E16','fixture-invite-16','start');
+  IF v_roll->>'status'<>'ready'
+     OR v_roll->'result'->>'heavy_armor_worn'<>'true' THEN
+    RAISE EXCEPTION 'S02_BARBARIAN_RAGE_HEAVY_ARMOR_START_FAILED: %',v_roll;
+  END IF;
+  v_receipt:=(v_roll->>'receipt_id')::uuid;
+  PERFORM set_config('request.jwt.claim.role','service_role',true);
+  v_revision:=(SELECT revision FROM gm_combat.encounters WHERE room_id=v_room AND encounter_id=v_encounter);
+  v_apply:=public.gm_v5_apply_s02_barbarian_rage_receipt_v1(
+    v_room,v_world,v_campaign,v_encounter,v_revision,
+    v_user_two,v_player_two,
+    'b2000000-0000-4000-8000-000000000003',
+    'b3000000-0000-4000-8000-000000000003',
+    'b4000000-0000-4000-8000-000000000003',
+    'barbarian-rage-heavy:'||v_receipt::text,
+    'sha256:'||repeat('d',64),
+    v_receipt
+  );
+  IF v_apply->>'status'<>'committed'
+     OR v_apply->>'active'<>'true'
+     OR v_apply->>'benefits_active'<>'false'
+     OR (v_apply->>'damage_bonus')::integer<>0
+     OR (v_apply->>'uses_remaining')::integer<>0 THEN
+    RAISE EXCEPTION 'V5_BARBARIAN_RAGE_HEAVY_ARMOR_BENEFITS_NOT_SUPPRESSED: %',v_apply;
+  END IF;
+  SELECT turn_no INTO v_room_turn FROM public.dnd_rooms WHERE id=v_room;
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room,v_room_turn-1,NULL,'gm',
+    '[[ZAR_ISTEGI:'||v_player_two::text||':str:15:kurtarma]]','party');
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  v_check:=public.s02_roll_gm_request('GME2E16','fixture-invite-16','str','check',0);
+  IF v_check->'result'->>'mode'<>'normal'
+     OR v_check->'result'->>'rage_strength_advantage'<>'false'
+     OR jsonb_array_length(v_check->'result'->'dice')<>1 THEN
+    RAISE EXCEPTION 'S02_BARBARIAN_RAGE_HEAVY_ARMOR_STRENGTH_ADVANTAGE_NOT_SUPPRESSED: %',v_check;
+  END IF;
+  PERFORM set_config('request.jwt.claim.role','service_role',true);
+
   -- Long rest is the only reset. Re-activate the player only to complete
   -- the signed campaign rest request after this synthetic combat test.
   UPDATE gm_combat.encounters SET status='ended',updated_at=clock_timestamp()
@@ -274,12 +386,12 @@ BEGIN
       'version',1,'action','request','id',v_long_rest_id,'kind','long',
       'requesterId',v_player_two::text
     )::text||']]','party'),
-  (v_room,(v_turn_id::text)::integer,v_player_one,'action',
+  (v_room,v_room_turn,v_player_one,'action',
     '[[GM_REST_V1:'||jsonb_build_object(
       'version',1,'action','approve','requestId',v_long_rest_id,
       'playerId',v_player_one::text
     )::text||']]','party'),
-  (v_room,(v_turn_id::text)::integer,v_player_two,'action',
+  (v_room,v_room_turn,v_player_two,'action',
     '[[GM_REST_V1:'||jsonb_build_object(
       'version',1,'action','applied','requestId',v_long_rest_id,
       'playerId',v_player_two::text
