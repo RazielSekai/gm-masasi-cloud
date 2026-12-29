@@ -31,7 +31,7 @@ BEGIN
       WHEN 'kale' THEN ARRAY['moat','wall','walls','towers','gate','gatehouse','keep','courtyard','barracks','stables','bridge','flags','well','siegeEngines','entrances']
       WHEN 'maden' THEN ARRAY['chambers','tunnels','tracks','supportFrames','carts','oreVeins','shafts','pools','crystals','props','entrances']
       WHEN 'kanalizasyon' THEN ARRAY['channels','walkways','chambers','grates','pipes','bridges','gates','ladders','debris','vents','entrances']
-      WHEN 'buyucu_kulesi' THEN ARRAY['cx','cy','outerR','innerR','rooms','walls','shelves','desks','crystals','runes','windows','portal','stairs','entrances'],
+      WHEN 'buyucu_kulesi' THEN ARRAY['cx','cy','outerR','innerR','rooms','walls','shelves','desks','crystals','runes','windows','portal','stairs','entrances']
       WHEN 'bataklik' THEN ARRAY['pools','islands','channels','reeds','deadTrees','logs','boardwalks','hummocks','entrances']
       WHEN 'col' THEN ARRAY['dunes','canyon','oasis','pools','rocks','palms','tents','trail','well','entrances']
       WHEN 'tundra' THEN ARRAY['snowDrifts','iceFields','frozenLake','crevasses','caveMouths','rocks','pines','tracks','camp','entrances']
