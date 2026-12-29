@@ -701,8 +701,12 @@ BEGIN
   IF v_old IS NULL THEN
     RAISE EXCEPTION 'BARBARIAN_RAGE_REST_CLASS_GUARD_ANCHOR_MISSING';
   END IF;
-  v_definition:=replace(v_definition,v_old,
-    'NOT IN (''fighter'',''savasci'',''paladin'',''barbarian'',''barbar'')');
+  IF position('paladin' IN v_old)>0 THEN
+    v_new:='NOT IN (''fighter'',''savasci'',''paladin'',''barbarian'',''barbar'')';
+  ELSE
+    v_new:='NOT IN (''fighter'',''savasci'',''barbarian'',''barbar'')';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
 
   v_level_declared:=position('v_level integer;' IN v_definition)>0;
   IF NOT v_level_declared THEN
