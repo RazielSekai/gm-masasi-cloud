@@ -2731,6 +2731,101 @@ Deno.test("Automatic GM Runtime preserves the Orchestrator's structured rejectio
   }
 });
 
+Deno.test("Player Barbarian Rage receipt is signed to Combat Owner and bound to the authenticated room member", async () => {
+  const pair=await makeSigningPair();
+  const owner=await makeOwnerHandler(pair.publicJwk);
+  const playerMemberId="a2000000-0000-4000-8000-000000000004";
+  const receiptId="a3000000-0000-4000-8000-000000000004";
+  const requestId="a4000000-0000-4000-8000-000000000004";
+  const operationId="a5000000-0000-4000-8000-000000000004";
+  const encounterRevision=7;
+  const ownerEnvelopeCapture:{value:Record<string,unknown>|null}={value:null};
+  const runtime=createRuntimeHandler({
+    env:runtimeEnv(pair.privateJwk),
+    now:()=>NOW,
+    randomUUID:()=>"a6000000-0000-4000-8000-000000000004",
+    fetch:async(input,init)=>{
+      const url=String(input);
+      if(url.endsWith("/auth/v1/user")) return json({id:USER_ID,is_anonymous:true});
+      if(url.endsWith("/rest/v1/rpc/s02_get_runtime_membership_v1")){
+        const args=JSON.parse(String(init?.body||"{}"));
+        if(args.p_code!=="ROOM01") throw new Error("Barbarian Rage membership used a different room code.");
+        return json({status:"member",room_id:ROOM_ID,member_id:playerMemberId,room_code:"ROOM01",role:"player"});
+      }
+      if(url.endsWith("/rest/v1/rpc/gm_v5_get_room_scope_v1")){
+        const args=JSON.parse(String(init?.body||"{}"));
+        if(args.p_room_id!==ROOM_ID) throw new Error("Barbarian Rage scope lookup used a different room.");
+        return json({status:"found",room_id:ROOM_ID,world_id:WORLD_ID,campaign_id:CAMPAIGN_ID});
+      }
+      if(url.endsWith("/rest/v1/rpc/gm_v5_get_active_encounter_v1")){
+        return json({status:"found",encounter:{encounter_id:ENCOUNTER_ID,status:"active",revision:encounterRevision}});
+      }
+      if(url.endsWith("/rest/v1/rpc/gm_v5_get_runtime_verification_key_v1")){
+        return json({
+          status:"active",key_id:"runtime-key-01",algorithm:"ES256",
+          public_jwk:pair.publicJwk,not_before_ms:NOW-60_000,not_after_ms:null,
+        });
+      }
+      if(url.endsWith("/functions/v1/gm-v5-combat-owner")){
+        ownerEnvelopeCapture.value=JSON.parse(String(init?.body||"{}"));
+        return await owner.handler(new Request(url,{
+          method:init?.method,headers:init?.headers,body:init?.body,
+        }));
+      }
+      throw new Error("Unexpected Runtime Barbarian Rage dependency: "+url);
+    },
+  });
+  const command={
+    protocol:"GM_GAME_COMMAND_V1",
+    action:"apply_class_feature_receipt",
+    request_id:requestId,
+    operation_id:operationId,
+    idempotency_key:"barbarian-rage:"+receiptId,
+    command_type:"combat.class_feature.receipt.apply",
+    expected_revisions:{combat:encounterRevision},
+    payload:{encounter_id:ENCOUNTER_ID,expected_revision:encounterRevision,receipt_id:receiptId,feature_key:"barbarian_rage"},
+    room_auth:{room_code:"ROOM01"},
+  };
+  const response=await runtime(new Request("https://edge.example/functions/v1/gm-v5-runtime",{
+    method:"POST",
+    headers:{
+      Origin:"https://game.example",
+      Authorization:"Bearer permanent-player-token",
+      "Content-Type":"application/json",
+    },
+    body:JSON.stringify(command),
+  }));
+  const body=await response.json();
+  if(response.status!==200||body.protocol!=="GM_GAME_RESULT_V1"||body.status!=="committed"||
+     body.receipt_id!==receiptId||body.feature_key!=="barbarian_rage"||
+     body.feature_outcome!=="started"||body.active!==true||body.damage_bonus!==2){
+    throw new Error("Player Barbarian Rage receipt did not reach Combat Owner: "+JSON.stringify(body));
+  }
+  const applied=owner.calls.filter(call=>call.name==="barbarian_rage_receipt_apply");
+  if(applied.length!==1) throw new Error("Combat Owner did not consume exactly one Barbarian Rage receipt.");
+  const args=applied[0].args;
+  if(args.p_room_id!==ROOM_ID||args.p_world_id!==WORLD_ID||args.p_campaign_id!==CAMPAIGN_ID||
+     args.p_encounter_id!==ENCOUNTER_ID||args.p_expected_revision!==encounterRevision||
+     args.p_user_id!==USER_ID||args.p_member_id!==playerMemberId||
+     args.p_receipt_id!==receiptId||args.p_operation_id!==operationId||
+     args.p_idempotency_key!=="barbarian-rage:"+receiptId){
+    throw new Error("Combat Owner received an incorrect Barbarian Rage receipt binding: "+JSON.stringify(args));
+  }
+  const envelope=ownerEnvelopeCapture.value||{};
+  const signedRequest=(envelope.request||{}) as Record<string,unknown>;
+  const signedPayload=(signedRequest.payload||{}) as Record<string,unknown>;
+  const auth=(signedRequest.authorization_context||{}) as Record<string,unknown>;
+  if(JSON.stringify(Object.keys(signedPayload).sort())!==
+       JSON.stringify(["encounter_id","expected_revision","feature_key","receipt_id"])||
+     signedRequest.actor_id!=="player:"+playerMemberId||
+     signedRequest.command_type!=="combat.class_feature.receipt.apply"||
+     JSON.stringify(auth.capabilities)!==JSON.stringify(["combat.class_feature.receipt.apply"])||
+     signedPayload.feature_key!=="barbarian_rage"){
+    throw new Error("Runtime signed untrusted class-feature values or omitted the dedicated capability: "+JSON.stringify(envelope));
+  }
+});
+
+
 Deno.test("Player Second Wind receipt is signed to Combat Owner and bound to the authenticated room member", async () => {
   const pair=await makeSigningPair();
   const owner=await makeOwnerHandler(pair.publicJwk);
