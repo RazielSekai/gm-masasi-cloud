@@ -745,8 +745,7 @@ export function deriveCharacterProgression(catalog, inputCharacter, derivedConte
   const hitDice = getHitDice(levels, order, catalog);
   const hitPointCalculation = calculateMaxHp(levels, order, ability.scores, character, calculationContext);
   const maxHp = hitPointCalculation.maxHp;
-  const previousMaxHp = toInteger(character.maxHp, maxHp);
-  const previousHp = toInteger(character.hp, previousMaxHp);
+  const previousHp = toInteger(character.hp, maxHp);
   // 2014 rules increase the hit point maximum on level-up / CON modifier changes.
   // They do not restore current hit points; only clamp if the new maximum is lower.
   const currentHp = Math.max(0, Math.min(maxHp, previousHp));
