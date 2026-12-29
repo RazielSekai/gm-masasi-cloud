@@ -9,9 +9,11 @@
 
 [GM Masası A16.35.1 · S-02 canlı arayüzünü aç](https://cdn.jsdelivr.net/gh/RazielSekai/gm-masasi-cloud@a8a51f8d11993d8830b39e2d5600840b510e21cf/s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html)
 
-### Harita Motoru v1.3.1
+### Harita Motoru v1.4.0
 
-Harita editörü 11 mekân ailesini destekler. Eski gömülü SVG nesneleri korunurken yeni asset örnekleri sürümlü `assetId`/`assetVersion`, hücre footprint'i, anchor, dönüş, varyant ve durum bilgileriyle saklanır. 1×1, 2×1 ve 2×2 yerleşim; fiziksel nesne çarpışması; dekoratif örtüşme; masa/raf gibi destek yüzeylerine eşya bağlama desteklenir. S-02 sahne kaydı 11 türün tamamını kabul eder ve asset referansını sunucudaki katalogla doğrular.
+Harita editörü 15 ayrı mekân ailesini destekler: Orman, Mağara, Han, Zindan, Köy/Kasaba, Şehir Mahallesi, Pazar/Çarşı, Tapınak, Demirci Atölyesi, Mezarlık, Liman/Rıhtım, Kale/Hisar, Maden/Ocak, Kanalizasyon ve Büyücü Kulesi. Her aile ayrı geometri üreticisi ve SVG çizicisi kullanır. Eski gömülü SVG nesneleri korunurken asset örnekleri sürümlü `assetId`/`assetVersion`, hücre footprint'i, anchor, dönüş, varyant ve durum bilgileriyle saklanır. 1×1, 2×1 ve 2×2 yerleşim; fiziksel nesne çarpışması; dekoratif örtüşme; masa/raf gibi destek yüzeylerine eşya bağlama desteklenir. S-02 sahne kaydı 15 türün tamamını kabul eder ve asset referansını sunucudaki katalogla doğrular.
+
+Harita ailelerinin araştırma ve genişleme planı: [15 mekân ve sonraki macera ortamları yol haritası](gm_scene/SCENE_FAMILY_ROADMAP_2026-12-29.md).
 
 Harici görsel asset kataloğu şimdilik boştur; bu sürüm kaynak obje dosyalarını üretime yüklemez. Aktarım hattı ise hazırdır: kaynak ZIP/paket manifesti ve PNG/SVG SHA-256 doğrulaması, motor alanlarına dönüştürme, özgün metadata'yı koruma ve sürümlü Storage yayımlama aracı eklendi. Obje paketi onaylandığında önce kuru doğrulama, ardından açıkça istenirse yayımlama yapılır. Ayrıntılar: [Nesne Kütüphanesi Aktarım Hattı](../gm_scene/OBJECT_LIBRARY_INGEST_V1.md).
 
