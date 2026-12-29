@@ -22,7 +22,7 @@ BEGIN
 
   v_read := public.s02_scene_read_v1('GME2E16','fixture-invite-16');
   IF v_read->>'status' <> 'ok' THEN
-    RAISE EXCEPTION 'S02_SCENE_15_FAMILY_BASELINE_READ_FAILED: %',v_read;
+    RAISE EXCEPTION 'S02_SCENE_23_FAMILY_BASELINE_READ_FAILED: %',v_read;
   END IF;
   v_revision := coalesce((v_read->>'revision')::bigint,0);
 
@@ -46,7 +46,7 @@ BEGIN
       FROM unnest(v_keys) AS key_list(k);
 
     IF (SELECT count(*) FROM jsonb_object_keys(v_geometry)) <> cardinality(v_keys) THEN
-      RAISE EXCEPTION 'S02_SCENE_15_FAMILY_GEOMETRY_KEYS_INCOMPLETE (%): %',v_type,v_geometry;
+      RAISE EXCEPTION 'S02_SCENE_23_FAMILY_GEOMETRY_KEYS_INCOMPLETE (%): %',v_type,v_geometry;
     END IF;
 
     v_scene := jsonb_build_object(
@@ -67,7 +67,7 @@ BEGIN
       v_request,v_revision,v_scene
     );
     IF v_result->>'status' <> 'saved' THEN
-      RAISE EXCEPTION 'S02_SCENE_15_FAMILY_SAVE_FAILED (%): %',v_type,v_result;
+      RAISE EXCEPTION 'S02_SCENE_23_FAMILY_SAVE_FAILED (%): %',v_type,v_result;
     END IF;
     v_revision := (v_result->>'revision')::bigint;
 
@@ -76,10 +76,10 @@ BEGIN
        OR v_read->'scene'->>'type' IS DISTINCT FROM v_type
        OR v_read->'scene'->>'generatorVersion' IS DISTINCT FROM '1.4.0'
        OR v_read->>'revision' IS DISTINCT FROM v_revision::text THEN
-      RAISE EXCEPTION 'S02_SCENE_15_FAMILY_ROUNDTRIP_FAILED (%): %',v_type,v_read;
+      RAISE EXCEPTION 'S02_SCENE_23_FAMILY_ROUNDTRIP_FAILED (%): %',v_type,v_read;
     END IF;
   END LOOP;
 
   RAISE NOTICE 'S-02 accepts and round-trips all 23 scene families at generator 1.5.0.';
 END;
-$scene_fifteen_families$;
+$scene_twenty_three_families$;
