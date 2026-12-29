@@ -104,7 +104,6 @@ DECLARE
   v_old text;
   v_new text;
 BEGIN
-  RAISE EXCEPTION 'HIT_DICE_REST_PRE_EXEC_DEBUG';
   v_definition := pg_get_functiondef(
     'public.s02_apply_class_feature_rest_v1(text,text,text)'::regprocedure
   );
@@ -182,11 +181,11 @@ $old$;
   IF v_applied_data IS NULL THEN
     RAISE EXCEPTION 'S02_CLASS_FEATURE_REST_APPLIED_EVENT_NOT_FOUND';
   END IF;
-$old$;
+$new$;
   IF position(v_old IN v_definition) = 0 THEN
     RAISE EXCEPTION 'S02_HIT_DICE_REST_APPLIED_EVENT_ANCHOR_MISSING';
   END IF;
-  IF position('v_applied_data' IN v_definition) = 0 THEN
+  IF position('S02_CLASS_FEATURE_REST_APPLIED_EVENT_NOT_FOUND' IN v_definition) = 0 THEN
     v_definition := replace(v_definition, v_old, v_new);
   END IF;
 
@@ -472,7 +471,6 @@ $new$;
   END IF;
   v_definition := replace(v_definition, v_old, v_new);
 
-  RAISE EXCEPTION 'HIT_DICE_REST_DEBUG_FUNCTION: %', v_definition;
   EXECUTE v_definition;
 END
 $patch$;
