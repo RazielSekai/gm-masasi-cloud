@@ -3092,6 +3092,14 @@ Deno.test("Player 2014 healing spell receipt is signed to Combat Owner and bound
         if(args.p_room_id!==ROOM_ID) throw new Error("Healing spell scope lookup used a different room.");
         return json({status:"found",room_id:ROOM_ID,world_id:WORLD_ID,campaign_id:CAMPAIGN_ID});
       }
+      if(url.endsWith("/rest/v1/rpc/gm_v5_get_runtime_verification_key_v1")){
+        return json({
+          status:"active",
+          key_id:"gm-v5-runtime-ed25519-20261226",
+          algorithm:"EdDSA",
+          public_jwk:pair.publicJwk,
+        });
+      }
       if(url.endsWith("/rest/v1/rpc/gm_v5_get_active_encounter_v1")){
         return json({status:"found",encounter:{
           encounter_id:ENCOUNTER_ID,status:"active",revision:encounterRevision,created_by:USER_ID,
