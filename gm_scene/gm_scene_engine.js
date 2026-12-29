@@ -257,10 +257,10 @@ function genFortress(r,W,H){
  const keep={x:cx-W*.16,y:wall.y+H*.17,w:W*.32,h:H*.27};
  const gatehouse={x:cx-3.0,y:wall.y+wall.h-3.4,w:6,h:3.5};
  const towers=[
-  {x:wall.x,y:wall.y,r:1.55,kind:"round"},
-  {x:wall.x+wall.w,y:wall.y,r:1.55,kind:"round"},
-  {x:wall.x,y:wall.y+wall.h,r:1.55,kind:"round"},
-  {x:wall.x+wall.w,y:wall.y+wall.h,r:1.55,kind:"round"}
+  {x:wall.x,y:wall.y,r:r.r(1.42,1.68),kind:"round"},
+  {x:wall.x+wall.w,y:wall.y,r:r.r(1.42,1.68),kind:"round"},
+  {x:wall.x,y:wall.y+wall.h,r:r.r(1.42,1.68),kind:"round"},
+  {x:wall.x+wall.w,y:wall.y+wall.h,r:r.r(1.42,1.68),kind:"round"}
  ];
  const walls=[
   [wall.x,wall.y,wall.x+wall.w,wall.y],
@@ -273,10 +273,10 @@ function genFortress(r,W,H){
  const barracks={x:wall.x+1.8,y:wall.y+wall.h*.53,w:Math.max(4,wall.w*.23),h:Math.max(3,wall.h*.19)};
  const stables={x:wall.x+wall.w*.68,y:wall.y+wall.h*.53,w:Math.max(4,wall.w*.21),h:Math.max(3,wall.h*.19)};
  const bridge={x:cx-.9,y:wall.y+wall.h-.05,w:1.8,h:moat.y+moat.h-(wall.y+wall.h)+.15};
- const flags=towers.map((t,i)=>({x:t.x,y:t.y-1.05,color:i%4}));
+ const flags=towers.map(t=>({x:t.x,y:t.y-1.05,color:r.i(0,3)}));
  const well={x:cx,y:wall.y+wall.h*.55,r:.72};
  const siegeEngines=[];
- for(let i=0;i<3;i++)siegeEngines.push({x:wall.x+wall.w*(.18+i*.32),y:wall.y-1.3,kind:i===1?"ram":"ballista"});
+ for(let i=0;i<3;i++)siegeEngines.push({x:wall.x+wall.w*(.18+i*.32)+r.r(-.3,.3),y:wall.y-1.3+r.r(-.22,.22),kind:r.p(['ram','ballista','trebuchet'])});
  return{moat,wall,walls,towers,gate,gatehouse,keep,courtyard,barracks,stables,bridge,flags,well,siegeEngines,entrances:[{x:cx,y:H-1},{x:W-1,y:H*.52}]};
 }
 
@@ -556,7 +556,7 @@ function rFortress(s){
  o+='<circle cx="'+g.well.x+'" cy="'+g.well.y+'" r="'+g.well.r+'" fill="#3d5053" stroke="#c0b69c" stroke-width=".15"/><circle cx="'+g.well.x+'" cy="'+g.well.y+'" r="'+(g.well.r*.56)+'" fill="#203c48"/>';
  g.flags.forEach(f=>{o+='<path d="M'+f.x+' '+(f.y+1.8)+'v-2.8" stroke="#382b20" stroke-width=".1"/><path d="M'+f.x+' '+(f.y-1)+'l1.4 .4l-1.4 .65Z" fill="'+['#a63d39','#415d83','#a58a3b','#506c4b'][f.color]+'" stroke="#29241e" stroke-width=".035"/>';});
  g.siegeEngines.forEach(v=>{o+='<rect x="'+(v.x-.65)+'" y="'+(v.y-.36)+'" width="1.3" height=".72" rx=".12" fill="#694626" stroke="#2e1d10" stroke-width=".07"/><circle cx="'+(v.x-.42)+'" cy="'+(v.y+.35)+'" r=".18" fill="#30251d"/><circle cx="'+(v.x+.42)+'" cy="'+(v.y+.35)+'" r=".18" fill="#30251d"/>';});
- return o;
+ o+='<g class="fine">';for(let i=0;i<90;i++){const x=D.r(0,W),y=D.r(0,H);o+='<circle cx="'+x.toFixed(2)+'" cy="'+y.toFixed(2)+'" r="'+D.r(.025,.075).toFixed(3)+'" fill="'+D.p(['#c1b48f','#34442e','#9c947e'])+'" opacity=".45"/>';}o+='</g>';return o;
 }
 
 /* ---------- MADEN / OCAK ÇİZİMİ ---------- */
@@ -592,7 +592,7 @@ function rSewer(s){
  g.ladders.forEach(l=>{o+='<path d="M'+(l.x-.18)+' '+(l.y)+'v'+l.h+'M'+(l.x+.18)+' '+l.y+'v'+l.h+'" stroke="#c5a779" stroke-width=".09"/>';for(let y=l.y+.25;y<l.y+l.h;y+=.4)o+='<path d="M'+(l.x-.18)+' '+y.toFixed(2)+'h.36" stroke="#c5a779" stroke-width=".07"/>';});
  g.vents.forEach(v=>o+='<circle cx="'+v.x+'" cy="'+v.y+'" r="'+v.r+'" fill="#393b38" stroke="#aaa18c" stroke-width=".08"/><path d="'+cir(v.x,v.y,v.r*.5)+'" fill="none" stroke="#aaa18c" stroke-width=".05"/>');
  g.debris.forEach(v=>{const size=.18+v.kind*.06;o+='<path d="M'+(v.x-size)+' '+v.y+'l'+size+' '+(-size)+'l'+size+' '+size+'l'+(-size)+' '+size+'Z" fill="'+D.p(['#3a342d','#82755f','#4b5551','#9a8060'])+'" opacity=".8"/>';});
- return o;
+ o+='<g class="fine">';for(let i=0;i<75;i++){const x=D.r(0,W),y=D.r(0,H);o+='<path d="M'+x.toFixed(2)+' '+y.toFixed(2)+'h'+D.r(.04,.18).toFixed(2)+'" stroke="'+D.p(['#a2a08e','#91a4a0','#31312d'])+'" stroke-width=".04" opacity=".55"/>';}o+='</g>';return o;
 }
 
 /* ---------- BÜYÜCÜ KULESİ ÇİZİMİ ---------- */
@@ -608,7 +608,7 @@ function rWizardTower(s){
  g.runes.forEach(v=>{const x=g.cx+Math.cos(v.a)*v.r,y=g.cy+Math.sin(v.a)*v.r;o+='<circle cx="'+x+'" cy="'+y+'" r=".2" fill="none" stroke="'+['#88cce2','#b89de7','#e0ba7c'][v.glow]+'" stroke-width=".07"/><path d="M'+x+' '+(y-.12)+'v.24M'+(x-.1)+' '+y+'h.2" stroke="#d8c4ef" stroke-width=".04"/>';});
  o+='<circle cx="'+c.x+'" cy="'+c.y+'" r="'+(c.r+0.35)+'" fill="none" stroke="#332143" stroke-width=".35"/><circle cx="'+c.x+'" cy="'+c.y+'" r="'+c.r+'" fill="#29233e" stroke="#b99adf" stroke-width=".14"/><circle cx="'+c.x+'" cy="'+c.y+'" r="'+(c.r*.58)+'" fill="#5d82a0" opacity=".68"/><path d="M'+(c.x-c.r*.48)+' '+c.y+'Q'+c.x+' '+(c.y-c.r*.9)+' '+(c.x+c.r*.48)+' '+c.y+'Q'+c.x+' '+(c.y+c.r*.9)+' '+(c.x-c.r*.48)+' '+c.y+'Z" fill="none" stroke="#e5c9ff" stroke-width=".09"/>';
  const st=g.stairs;o+='<circle cx="'+st.x+'" cy="'+st.y+'" r="'+st.r+'" fill="#4d485b" stroke="#c8b59b" stroke-width=".12"/>';for(let i=0;i<st.turns*8;i++){const a=i*Math.PI/4;o+='<path d="M'+(st.x+Math.cos(a)*.35)+' '+(st.y+Math.sin(a)*.35)+'L'+(st.x+Math.cos(a)*st.r)+' '+(st.y+Math.sin(a)*st.r)+'" stroke="#b0a28e" stroke-width=".07"/>';}
- return o;
+ o+='<g class="fine">';for(let i=0;i<85;i++){const a=D.r(0,6.283),rr=D.r(g.innerR*.1,g.outerR*.78),x=g.cx+Math.cos(a)*rr,y=g.cy+Math.sin(a)*rr;o+='<circle cx="'+x.toFixed(2)+'" cy="'+y.toFixed(2)+'" r=".035" fill="'+D.p(['#d9c8f0','#a7d9e4','#d4ba8a'])+'" opacity=".6"/>';}o+='</g>';return o;
 }
 const RD={orman:rForest,magara:rCave,zindan:rDungeon,han:rInn,koy:rVillage,mahalle:rDistrict,pazar:rMarket,tapinak:rTemple,demirci:rSmithy,mezarlik:rCemetery,liman:rHarbor,kale:rFortress,maden:rMine,kanalizasyon:rSewer,buyucu_kulesi:rWizardTower},GEN={orman:genForest,magara:genCave,han:genInn,zindan:genDungeon,koy:genVillage,mahalle:genDistrict,pazar:genMarket,tapinak:genTemple,demirci:genSmithy,mezarlik:genCemetery,liman:genHarbor,kale:genFortress,maden:genMine,kanalizasyon:genSewer,buyucu_kulesi:genWizardTower};
 /* ---------- VARLIKLAR ---------- */
