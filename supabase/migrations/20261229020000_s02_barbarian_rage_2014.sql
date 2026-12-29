@@ -781,7 +781,8 @@ BEGIN
 END;
 $patch$;
 
--- Mark a Rage user's attack against a mapped hostile creature (a miss still counts).
+-- Rage grants its damage bonus to Strength-based melee weapon attacks only.
+-- A mapped hostile attack (hit or miss) also fulfils the activity clause.
 DO $patch$
 DECLARE
   v_definition text;
@@ -789,13 +790,12 @@ DECLARE
   v_new text;
 BEGIN
   v_definition:=pg_get_functiondef('public.s02_roll_gm_weapon_attack_v1(text,text,integer)'::regprocedure);
-  v_old:=E'  v_sneak_attack_dice jsonb:=''[]''::jsonb;\nBEGIN';
-  v_new:=E'  v_sneak_attack_dice jsonb:=''[]''::jsonb;\n'
-    ||E'  v_rage_state jsonb;\n'
+
+  v_old:=E'  v_proficient boolean := false;';
+  v_new:=v_old||E'\n  v_rage_state jsonb;\n'
     ||E'  v_rage_active boolean:=false;\n'
     ||E'  v_rage_applied boolean:=false;\n'
-    ||E'  v_rage_bonus integer:=0;\n'
-    ||E'BEGIN';
+    ||E'  v_rage_bonus integer:=0;';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'BARBARIAN_RAGE_ATTACK_DECLARATION_ANCHOR_MISSING';
   END IF;
@@ -812,7 +812,7 @@ BEGIN
     ||E'     WHERE room_id=v_room.id AND encounter_id=v_encounter.encounter_id AND actor_id=v_member::text;\n'
     ||E'  END IF;';
   IF position(v_old IN v_definition)=0 THEN
-    RAISE EXCEPTION 'BARBARIAN_RAGE_ATTACK_BONUS_ANCHOR_MISSING';
+    RAISE EXCEPTION 'BARBARIAN_RAGE_ATTACK_ROLL_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
