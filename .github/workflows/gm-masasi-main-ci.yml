@@ -403,10 +403,14 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-scene-asset-manifest-v1.sql
       - name: Install Second Wind class feature migration
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228215113_s02_second_wind_2014.sql
-      - name: Second Wind S-02 receipt, HP, bonus action, idempotency and rest acceptance
-        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-second-wind-2014.sql
+      - name: Install Paladin Lay on Hands class feature migration
+        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228215117_s02_paladin_lay_on_hands_2014.sql
       - name: Apply server-authoritative 2014 Barbarian Rage
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229020000_s02_barbarian_rage_2014.sql
+      - name: Apply server-authoritative 2014 Hit Dice rest commit
+        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229130000_s02_hit_dice_rest_commit_v1.sql
+      - name: Second Wind S-02 receipt, HP, bonus action, idempotency and Hit Die rest acceptance
+        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-second-wind-2014.sql
       - name: Barbarian Rage activation, resistance, early end and long-rest acceptance
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-barbarian-rage-2014.sql
 

@@ -133,9 +133,10 @@ function stagedCharacter(submitted: Obj, existing: Obj, key: string, xp: number,
   result.classOrder = [key];
   result.classResources = copyObj(existing.classResources);
 
-  // Preserve HP and Hit Dice runtime state. This integration does not replace
-  // the legacy server-side HP calculation or the separate Hit Dice spend flow.
-  for (const field of ["hp", "maxHp", "hitDie", "hpGains", "hitDiceSpent"]) {
+  // Preserve the runtime HP value and the existing Hit Die spend ledger.
+  // The authoritative maximum HP and current HP are replaced below with the
+  // 2014 progression projection before the service-role commit.
+  for (const field of ["hp", "maxHp", "hitDie", "hpGains", "hitDiceSpent", "restLog"]) {
     if (Object.prototype.hasOwnProperty.call(existing, field)) result[field] = structuredClone(existing[field]);
     else delete result[field];
   }
@@ -175,6 +176,10 @@ function progressionEnvelope(projection: Obj, customSubclass: string | null): Ob
       proficiencyBonus: projection.proficiencyBonus,
       savingThrowProficiencies: projection.savingThrowProficiencies,
       abilityScores: projection.abilityScores,
+      hp: projection.hp,
+      maxHp: projection.maxHp,
+      hitDie: projection.hitDie,
+      hitPointCalculation: projection.hitPointCalculation,
       hitDice: projection.hitDice,
       features: projection.features,
       featureCount: projection.featureCount,
@@ -349,6 +354,12 @@ export function createHandler(deps: Deps = {}): (request: Request) => Promise<Re
             "Bu seviye adımı onaylanmadan önce sınıf özellikleri ve ASI/hüner seçimleri tamamlanmalıdır.");
         }
       }
+
+      // These values come only from persisted character inputs + the Kanguen
+      // 1.44.0 / D&D 5e 2014 progression projection. Client-supplied HP is ignored.
+      staged.hp = projection.hp;
+      staged.maxHp = projection.maxHp;
+      staged.hitDie = projection.hitDie;
 
       const envelope = progressionEnvelope(projection, customSubclass);
       const saved = await rpc(fetcher, url, serviceKey, "Bearer " + serviceKey,

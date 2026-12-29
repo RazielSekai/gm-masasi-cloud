@@ -79,6 +79,24 @@ BEGIN
        '{spellcasting}',jsonb_build_object('concentration','hex','concentrationStartedAt','before_rage'),true
      )
    WHERE room_id=v_room AND member_id=v_player_two;
+
+  -- Reset the shared fixture's prior Fighter/multiclass Hit Die projection.
+  UPDATE public.dnd_players
+     SET character=jsonb_set(
+       jsonb_set(
+         jsonb_set(coalesce(character,'{}'::jsonb),'{hitDie}','12'::jsonb,true),
+         '{hitDice}','{"d12":1}'::jsonb,true
+       ),
+       '{hitDiceSpent}','0'::jsonb,true
+     )
+   WHERE id=v_player_two AND room_id=v_room AND role='player';
+  UPDATE gm_s02.bindings AS binding
+     SET approved_sheet=player.character,
+         approved_revision=binding.revision
+    FROM public.dnd_players AS player
+   WHERE binding.room_id=v_room AND binding.member_id=v_player_two
+     AND player.id=v_player_two AND player.room_id=v_room;
+
   SELECT revision,approved_sheet INTO v_sheet_revision,v_character
     FROM gm_s02.bindings
    WHERE room_id=v_room AND member_id=v_player_two
@@ -554,6 +572,25 @@ BEGIN
    WHERE room_id=v_room AND encounter_id=v_encounter;
   UPDATE gm_s02.class_feature_resources SET uses_remaining=0
    WHERE room_id=v_room AND member_id=v_player_two AND feature_key='barbarian_rage';
+
+  -- The preceding shared-room Hit Die test used this same player and wrote a
+  -- fresh long-rest clock. Isolate the Rage reset test by advancing only its
+  -- synthetic fixture clock; production still enforces the real 24-hour gate.
+  PERFORM set_config('gm_s02.rest_log_authorized','on',true);
+  UPDATE public.dnd_players
+     SET character=jsonb_set(
+       coalesce(character,'{}'::jsonb),
+       '{restLog}',
+       coalesce(character->'restLog','{}'::jsonb) ||
+         jsonb_build_object(
+           'lastLongRestAt',(clock_timestamp()-interval '25 hours')::text,
+           'lastRestAt',(clock_timestamp()-interval '25 hours')::text
+         ),
+       true
+     )
+   WHERE id=v_player_two AND room_id=v_room;
+  PERFORM set_config('gm_s02.rest_log_authorized','off',true);
+
   SELECT turn_no INTO v_room_turn FROM public.dnd_rooms WHERE id=v_room;
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   VALUES

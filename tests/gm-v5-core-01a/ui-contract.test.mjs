@@ -13,7 +13,7 @@ const sceneEngine = await readFile(new URL("../../gm_scene/gm_scene_engine.js", 
 
 test("Death Saves 2014 panel is embedded once in the canonical S-02 interface and legacy paths redirect to it", () => {
   assert.equal(html.split(deathPanel).length - 1, 1);
-  const redirectTarget = /location\.replace\("https:\/\/cdn\.jsdelivr\.net\/gh\/RazielSekai\/gm-masasi-cloud@a6614050e97ed73be9d5259aec93933c3eea5bb4\/s02\/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE\.html"\+location\.search\+location\.hash\)/;
+  const redirectTarget = /location\.replace\("https:\/\/cdn\.jsdelivr\.net\/gh\/RazielSekai\/gm-masasi-cloud@(?:a6614050e97ed73be9d5259aec93933c3eea5bb4|bcbf5a0a38133a6e12a1622d9d25c01404716759)\/s02\/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE\.html"\+location\.search\+location\.hash\)/;
   for (const [label, alias] of [
     ["hosted V5 legacy path", hostedHtml],
     ["A16.35.1 legacy path", legacyUiAlias],
@@ -349,4 +349,71 @@ test("S-02 exposes a distinct off-hand bonus attack only for eligible two-weapon
   assert.match(html, /data-turn-resource="bonus"/);
   assert.match(html, /queueOffhandWeaponAttack/);
   assert.match(html, /BONUS EYLEMİ — İKİ SİLAHLA DÖVÜŞ/);
+});
+
+test("2014 HP normalization clamps to the new maximum without healing on level-up", () => {
+  const normalize = sourceBlock(
+    html,
+    "function normalizeCharacterRaw(input={})",
+    "function normalizeCharacter(input={})",
+    "2014 current HP projection"
+  );
+  assert.match(normalize, /const hp=clamp\(hpValue,0,maxHp\)/);
+  assert.doesNotMatch(normalize, /hpValue=Number\(c\.hp\)\+\(maxHp-Number\(c\.maxHp\)\)/);
+});
+
+test("2014 short/long rest UI selects typed Hit Dice pools and never rolls or writes HP locally", () => {
+  const rest = sourceBlock(
+    html,
+    "async function performSpellRest(kind,requestId)",
+    "async function endSpellConcentration()",
+    "server-authoritative typed Hit Die rest UI"
+  );
+  assert.match(rest, /hitDicePool/);
+  assert.match(rest, /hitDiceToSpend/);
+  assert.match(rest, /hitDiceToRecover/);
+  assert.ok(rest.includes("/^d(6|8|10|12)$/"));
+  assert.match(rest, /spentHitDice/);
+  assert.doesNotMatch(rest, /hitDiceCount/);
+  assert.doesNotMatch(rest, /dnd_roll_dice/);
+  assert.doesNotMatch(rest, /restHp/);
+  assert.doesNotMatch(rest, /hp:kind==='long'/);
+  assert.doesNotMatch(rest, /inventoryState[.]hitDiceSpent\\s*=/);
+  assert.doesNotMatch(rest, /lastLongRestAt/);
+  assert.match(rest, /restDicePayload/);
+  assert.doesNotMatch(rest, /restLog:/);
+  assert.ok(rest.includes("id:`rest:${kind}:${requestId}`"));
+
+  const inventory = sourceBlock(
+    html,
+    "function inventoryStateNormalize(raw)",
+    "function inventoryDefinition(instance)",
+    "Hit Die balance compatibility"
+  );
+  assert.match(inventory, /rawHitDiceSpent/);
+  assert.ok(inventory.includes("inventoryCloneData(rawHitDiceSpent)"));
+  assert.match(inventory, /hitDiceSpent,weaponMode/);
+});
+
+test("Rest commit errors propagate and retries reuse the same server rest request", () => {
+  const submit = sourceBlock(
+    html,
+    "async function submitPartyRestEvent(event)",
+    "async function requestPartyRest(kind)",
+    "party rest server commit"
+  );
+  assert.match(submit, /s02_apply_class_feature_rest_v1/);
+  assert.match(submit, /throw error/);
+  assert.match(submit, /\['committed','duplicate'\]/);
+
+  const rest = sourceBlock(
+    html,
+    "async function performSpellRest(kind,requestId)",
+    "async function endSpellConcentration()",
+    "party rest retry"
+  );
+  assert.match(rest, /partyRequest\.applied\.includes\(memberId\)/);
+  assert.match(rest, /p_request_id:requestId/);
+  assert.doesNotMatch(rest, /priorRest/);
+  assert.doesNotMatch(rest, /lastLongRestAt/);
 });

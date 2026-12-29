@@ -745,9 +745,10 @@ export function deriveCharacterProgression(catalog, inputCharacter, derivedConte
   const hitDice = getHitDice(levels, order, catalog);
   const hitPointCalculation = calculateMaxHp(levels, order, ability.scores, character, calculationContext);
   const maxHp = hitPointCalculation.maxHp;
-  const previousMaxHp = toInteger(character.maxHp, maxHp);
-  const previousHp = toInteger(character.hp, previousMaxHp);
-  const currentHp = Math.max(0, Math.min(maxHp, previousHp + (maxHp - previousMaxHp)));
+  const previousHp = toInteger(character.hp, maxHp);
+  // 2014 rules increase the hit point maximum on level-up / CON modifier changes.
+  // They do not restore current hit points; only clamp if the new maximum is lower.
+  const currentHp = Math.max(0, Math.min(maxHp, previousHp));
   const spellcasting = buildSpellcasting(levels, order, subclasses, ability.scores, pb, character, catalog);
   const choiceValidation = validateChoices(character, levels, order, subclasses, ability.scores);
 
@@ -827,26 +828,57 @@ export function deriveCharacterProgression(catalog, inputCharacter, derivedConte
   };
 }
 
+function readHitDiceSpent(progression, character) {
+  const raw = character.hitDiceSpent ?? character.inventoryState?.hitDiceSpent ?? {};
+  const pool = progression.hitDice ?? {};
+  if (Number.isInteger(raw)) {
+    const entries = Object.entries(pool);
+    if (entries.length !== 1 || raw < 0 || raw > entries[0][1]) {
+      throw new RangeError("Sayısal Can Zarı harcaması yalnızca tek sınıflı karakterde ve havuz sınırları içinde kullanılabilir.");
+    }
+    return { [entries[0][0]]: raw };
+  }
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    throw new RangeError("Can Zarları harcama kaydı geçersiz.");
+  }
+  const spent = {};
+  for (const [die, rawCount] of Object.entries(raw)) {
+    const count = toInteger(rawCount, -1);
+    if (!Object.prototype.hasOwnProperty.call(pool, die) || count < 0 || count > pool[die]) {
+      throw new RangeError("Can Zarı harcama kaydı havuzla uyuşmuyor: " + die);
+    }
+    spent[die] = count;
+  }
+  return spent;
+}
+
 export function applyRestToProgression(progression, character, restType, hitDiceToRecover = {}) {
   if (!["short", "long"].includes(restType)) throw new RangeError("Dinlenme türü short veya long olmalı.");
+  const spent = readHitDiceSpent(progression, character);
+  const totalHitDice = Object.values(progression.hitDice ?? {}).reduce((sum, count) => sum + count, 0);
   const result = structuredClone(progression);
-  if (restType === "long") result.hp = progression.maxHp;
+  if (restType === "long") {
+    const currentHp = toInteger(progression.hp, progression.maxHp);
+    if (currentHp < 1) throw new RangeError("0 Can Puanıyla uzun dinlenmenin faydalarından yararlanılamaz.");
+    result.hp = progression.maxHp;
+  }
   for (const [resourceId, resource] of Object.entries(result.resources ?? {})) {
     if (restType === "long" || resource.recharge === "short_rest" || resource.recharge === "short_or_long_rest") {
       resource.current = resource.max;
     }
   }
   if (restType === "long") {
-    const spent = character.hitDiceSpent ?? character.inventoryState?.hitDiceSpent ?? {};
-    const totalHitDice = Object.values(progression.hitDice ?? {}).reduce((sum, count) => sum + count, 0);
     const recoveryBudget = Math.max(1, Math.floor(totalHitDice / 2));
     const selected = Object.entries(hitDiceToRecover ?? {});
-    const selectedTotal = selected.reduce((sum, [, amount]) => sum + toInteger(amount, 0), 0);
-    if (selectedTotal > recoveryBudget) throw new RangeError("Uzun dinlenmede en fazla " + recoveryBudget + " Hit Die yenilenebilir.");
+    const selectedTotal = selected.reduce((sum, [, amount]) => sum + toInteger(amount, -1), 0);
+    if (selectedTotal < 0 || selectedTotal > recoveryBudget) {
+      throw new RangeError("Uzun dinlenmede en fazla " + recoveryBudget + " Hit Die yenilenebilir.");
+    }
     const spentNext = { ...spent };
     for (const [die, amount] of selected) {
       const recover = toInteger(amount, -1);
-      if (recover < 0 || recover > toInteger(spentNext[die], 0)) {
+      if (!Object.prototype.hasOwnProperty.call(progression.hitDice ?? {}, die) ||
+          recover < 0 || recover > toInteger(spentNext[die], 0)) {
         throw new RangeError("Harcanmamış veya bulunmayan Hit Die yenilenemez: " + die);
       }
       spentNext[die] = toInteger(spentNext[die], 0) - recover;
@@ -855,7 +887,7 @@ export function applyRestToProgression(progression, character, restType, hitDice
     result.hitDiceRecoveryBudget = recoveryBudget;
   } else {
     if (Object.keys(hitDiceToRecover ?? {}).length) throw new RangeError("Hit Die yalnızca uzun dinlenmede yenilenir.");
-    result.hitDiceSpent = { ...(character.hitDiceSpent ?? character.inventoryState?.hitDiceSpent ?? {}) };
+    result.hitDiceSpent = spent;
   }
   result.restApplied = restType;
   return result;
@@ -869,13 +901,31 @@ export function applyHitDieSpend(progression, character, die, roll) {
   }
   const rolled = toInteger(roll, -1);
   if (rolled < 1 || rolled > faces) throw new RangeError("Hit Die sonucu 1 ile " + faces + " arasında olmalı.");
-  const spent = { ...(character.hitDiceSpent ?? character.inventoryState?.hitDiceSpent ?? {}) };
+  const spent = readHitDiceSpent(progression, character);
   const alreadySpent = toInteger(spent[dieKey], 0);
   if (alreadySpent >= progression.hitDice[dieKey]) throw new RangeError("Bu türden harcanmamış Hit Die kalmadı.");
   const conModifier = Number.isInteger(progression.hitPointCalculation?.constitutionModifier)
     ? progression.hitPointCalculation.constitutionModifier
     : abilityModifier(progression.abilityScores.constitution);
-  const restored = Math.max(1, rolled + conModifier);
+  const featChoices = [
+    ...(Array.isArray(character?.featChoices) ? character.featChoices : []),
+    ...(Array.isArray(character?.asiChoices)
+      ? character.asiChoices.filter(choice => choice?.type === "feat")
+      : [])
+  ];
+  const hasDurable = featChoices.some(choice => {
+    const identifiers = [choice?.featId, choice?.id, choice?.legacyId, choice?.featName, choice?.name];
+    return identifiers.some(identifier => {
+      const normalized = normalizeText(identifier);
+      return normalized === "durable" || normalized === "saglam" ||
+        normalized === "feat phb 2014 durable" || slug(normalized) === "feat_phb_2014_durable";
+    });
+  });
+  // Without Durable, negative CON can reduce a Hit Die's healing to zero.
+  // Durable sets the minimum to twice CON modifier, with an absolute floor of 2.
+  const restored = hasDurable
+    ? Math.max(2, 2 * conModifier, rolled + conModifier)
+    : Math.max(0, rolled + conModifier);
   const currentHp = Math.max(0, Math.min(progression.maxHp, toInteger(progression.hp, progression.maxHp)));
   const result = structuredClone(progression);
   result.hitDiceSpent = { ...spent, [dieKey]: alreadySpent + 1 };

@@ -91,7 +91,8 @@ function setup(existingOverrides: Record<string, unknown> = {}) {
 }
 
 Deno.test("character save derives XP and resource balances from persisted S-02 state", async () => {
-  const { handler, calls } = setup();
+  const serverRestLog = { lastRest: "long", lastRestAt: "2026-12-20T10:00:00.000Z", lastLongRestAt: "2026-12-20T10:00:00.000Z" };
+  const { handler, calls } = setup({ restLog: serverRestLog });
   const request = makeRequest({
     p_room_code: "GME2E01",
     p_invite_key: "fixture-invite",
@@ -107,6 +108,7 @@ Deno.test("character save derives XP and resource balances from persisted S-02 s
       hitDice: { d12: 10 },
       hp: 999,
       maxHp: 999,
+      restLog: { lastRest: "long", lastRestAt: "2000-01-01T00:00:00.000Z", lastLongRestAt: "2000-01-01T00:00:00.000Z" },
     }),
   });
 
@@ -122,12 +124,51 @@ Deno.test("character save derives XP and resource balances from persisted S-02 s
   const resources = envelope.resources as Record<string, Record<string, unknown>>;
 
   assert(savedPayload.xp === 0 && savedPayload.level === 1, "client XP/level must be ignored");
-  assert(savedPayload.hp === 10 && savedPayload.maxHp === 10, "client HP values must be ignored");
+  assert(savedPayload.hp === 10 && savedPayload.maxHp === 13, "current HP is preserved while maximum HP is derived from 2014 class Hit Die + CON");
+  assert(savedPayload.hitDie === 10, "Hit Die must be derived from the selected 2014 class");
+  assert(JSON.stringify(savedPayload.restLog) === JSON.stringify(serverRestLog), "client must not modify the server-owned rest clock");
   assert(!("classProgressionV1" in savedPayload), "client progression metadata must be stripped");
   assert(JSON.stringify(savedPayload.classLevels) === JSON.stringify({ fighter: 1 }), "class level must be server-derived");
   assert(sheet.totalLevel === 1 && sheet.primaryClass === "fighter", "projection should use persisted XP level");
+  assert(sheet.hp === 10 && sheet.maxHp === 13 && sheet.hitDie === 10, "HP and Hit Die projection must be included in the commit envelope");
+  assert((sheet.hitDice as Record<string, number>).d10 === 1, "server progression must derive one d10 at level 1");
   assert(resources["fighter.second_wind"].current === 0, "spent resource balance must be preserved");
   assert(saveCall.args.p_user_id === USER_ID && saveCall.args.p_member_id === MEMBER_ID, "S-02 identity must be bound");
+});
+
+Deno.test("level-up increases maximum HP and Hit Dice but does not heal current HP", async () => {
+  const { handler, calls } = setup({
+    level: 1,
+    xp: 300,
+    hp: 7,
+    maxHp: 13,
+    hitDie: 10,
+  });
+  const result = await handler(makeRequest({
+    p_room_code: "GME2E01",
+    p_invite_key: "fixture-invite",
+    p_character: character({
+      xp: 999999,
+      level: 20,
+      hp: 999,
+      maxHp: 999,
+      hitDie: 12,
+    }),
+  }));
+
+  const body = await result.json();
+  assert(result.status === 200 && body.status === "committed", "level-up save should commit");
+  const saveCall = calls.find(call => call.url.endsWith("gm_s02_save_character_progression_v1"));
+  assert(saveCall?.args, "service-role progression writer should be called");
+  const savedPayload = saveCall.args.p_character as Record<string, unknown>;
+  const envelope = saveCall.args.p_progression as Record<string, unknown>;
+  const sheet = envelope.sheet as Record<string, unknown>;
+
+  assert(savedPayload.hp === 7, "level-up must not restore current HP");
+  assert(savedPayload.maxHp === 22, "Fighter 2 fixed HP should be first d10 + 1d10 average + CON");
+  assert(savedPayload.hitDie === 10, "class Hit Die must remain the fighter d10");
+  assert(sheet.totalLevel === 2, "server XP must determine level 2");
+  assert((sheet.hitDice as Record<string, number>).d10 === 2, "level 2 must add one d10 to the Hit Dice pool");
 });
 
 Deno.test("character save rejects multiclass until the database validator supports it", async () => {
