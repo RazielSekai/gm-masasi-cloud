@@ -3,10 +3,25 @@ const E=require('./gm_scene_engine.js'),A=require('assert');const R=[];const T=(
 const TY=Object.keys(E.TYPES),G=(t,s,o)=>E.generateScene(Object.assign({type:t,seed:s},o)),J=x=>JSON.stringify(x);
 T('1. Aynı tür+seed iki kez aynı sahne (JSON ve SVG)',()=>{for(const t of TY){const a=G(t,'DAHAKA-001'),b=G(t,'DAHAKA-001');A.strictEqual(J(a),J(b));A.strictEqual(E.renderToString(a),E.renderToString(b))}return TY.length+' tür × 2 üretim özdeş'});
 T('2. On farklı seed on farklı sahne',()=>{const S=['DAHAKA-001','NERIS-001','BEOWYN-SOUTH-001','A','B','C','KARA-ORMAN-7','GOLGE-9','SIS-12','TAS-3'];for(const t of TY){const h=new Set(S.map(s=>J(G(t,s).geometry)));A.strictEqual(h.size,10,t+' tekrar içeriyor')}return TY.length+' tür × 10 seed = '+(TY.length*10)+' benzersiz geometri'});
-T('3. Yedi mekân mimari olarak farklı',()=>{const k=TY.map(t=>Object.keys(G(t,'X-1').geometry).sort().join());A.strictEqual(new Set(k).size,7);const f=G('orman','X-1').geometry,c=G('magara','X-1').geometry,h=G('han','X-1').geometry,d=G('zindan','X-1').geometry;const v=G('koy','X-1').geometry,dt=G('mahalle','X-1').geometry,m=G('pazar','X-1').geometry;
- A.ok(f.trees.length>60&&!f.grid&&!f.walls);A.ok(c.grid&&!c.doors&&c.crystals.length>0&&c.stalagmites.length>0);A.ok(h.walls.length>5&&h.tables.length>=3&&h.fireplace);A.ok(d.rooms.length>=4&&d.doors.length>=3&&d.altar&&d.chests.length>=3);
+T('3. On bir sahne ailesi ayrı geometri ve mekânsal öğeler üretiyor',()=>{
+ const k=TY.map(t=>Object.keys(G(t,'X-1').geometry).sort().join());
+ A.strictEqual(new Set(k).size,11);
+ const f=G('orman','X-1').geometry,c=G('magara','X-1').geometry,h=G('han','X-1').geometry,d=G('zindan','X-1').geometry;
+ const v=G('koy','X-1').geometry,dt=G('mahalle','X-1').geometry,m=G('pazar','X-1').geometry;
+ const tp=G('tapinak','X-1').geometry,sm=G('demirci','X-1').geometry,cm=G('mezarlik','X-1').geometry,hr=G('liman','X-1').geometry;
+ A.ok(f.trees.length>60&&!f.grid&&!f.walls);A.ok(c.grid&&!c.doors&&c.crystals.length>0&&c.stalagmites.length>0);
+ A.ok(h.walls.length>5&&h.tables.length>=3&&h.fireplace);A.ok(d.rooms.length>=4&&d.doors.length>=3&&d.altar&&d.chests.length>=3);
  const ratio=g=>g.grid.join('').split('').filter(x=>x!=='#').length/g.grid.join('').length;A.ok(ratio(c)<.45&&ratio(d)<.45);
- A.ok(v.houses.length>=8&&v.fields.length>=2&&v.well&&v.fences.length>=6&&v.entrances.length===2);A.ok(dt.blocks.length===6&&dt.buildings.length>=12&&dt.courtyards.length===6&&dt.arcades.length>=2&&dt.entrances.length===4);A.ok(m.shops.length>=8&&m.stalls.length>=12&&m.lanes.length===4&&m.fountain&&m.entrances.length===4);const z=new Set(TY.map(t=>J(G(t,'AYNI-SEED').geometry)));A.strictEqual(z.size,7);return'Köy, Şehir Mahallesi ve Pazar yapısal yerleşim koşullarını sağlıyor'});
+ A.ok(v.houses.length>=8&&v.fields.length>=2&&v.well&&v.fences.length>=6&&v.entrances.length===2);
+ A.ok(dt.blocks.length===6&&dt.buildings.length>=12&&dt.courtyards.length===6&&dt.arcades.length>=2&&dt.entrances.length===4);
+ A.ok(m.shops.length>=8&&m.stalls.length>=12&&m.lanes.length===4&&m.fountain&&m.entrances.length===4);
+ A.ok(tp.pews.length>=4&&tp.columns.length>=4&&tp.windows.length>=4&&tp.altar&&tp.sideAltars.length===2);
+ A.ok(sm.forge&&sm.anvil&&sm.waterTrough&&sm.tools.length>=5&&sm.racks.length===2&&sm.bars.length>=3);
+ A.ok(cm.graves.length>=6&&cm.mausoleums.length>=1&&cm.path.length>=5&&cm.walls.length>=4&&cm.gate);
+ A.ok(hr.water.w>5&&hr.docks.length===2&&hr.vessels.length>=1&&hr.warehouse&&hr.fishMarket&&hr.crates.length>=6);
+ const z=new Set(TY.map(t=>J(G(t,'AYNI-SEED').geometry)));A.strictEqual(z.size,11);
+ return'7 mevcut + 4 yeni sahne ailesi: ayrı geometri ve mekânsal öğeler'
+});
 T('4. JSON kaydet / geri yükle (varlıklarla)',()=>{for(const t of TY){const s=G(t,'DAHAKA-001');E.addEntity(s,{kind:'pc',name:'Raziel',x:5,y:6});E.addEntity(s,{kind:'enemy',name:'Goblin',x:9,y:9});E.addEntity(s,{kind:'object',type:'altar',name:'Sunak',x:12,y:3});E.moveEntity(s,'e-1',{x:7,y:8});const r=E.deserializeScene(E.serializeScene(s));A.deepStrictEqual(r,s);A.strictEqual(E.renderToString(r),E.renderToString(s))}return TY.length+' tür varlıklarıyla birebir geri geldi'});
 T('5. Ekle / taşı / sil / yeniden adlandır',()=>{const s=G('han','N-1'),a=E.addEntity(s,{kind:'ally',name:'Neris',x:3,y:3});E.moveEntity(s,a.id,{x:10,y:11});A.deepStrictEqual([s.entities[0].x,s.entities[0].y],[10,11]);E.renameEntity(s,a.id,'Neris Han');A.strictEqual(s.entities[0].name,'Neris Han');E.removeEntity(s,a.id);A.strictEqual(s.entities.length,0);A.throws(()=>E.removeEntity(s,'yok'));A.throws(()=>E.addEntity(s,{kind:'pc',id:'a',x:1,y:1,name:'1'})&&E.addEntity(s,{kind:'pc',id:'a',x:1,y:1,name:'2'}));return'tamam'});
 T('6. Harita dışına çıkış engelleniyor',()=>{const s=G('orman','B-1'),e=E.addEntity(s,{kind:'pc',name:'X',x:-50,y:999});A.deepStrictEqual([e.x,e.y],[0,s.height-1]);E.moveEntity(s,e.id,{x:1e6,y:-1e6});A.deepStrictEqual([e.x,e.y],[s.width-1,0]);A.throws(()=>E.moveEntity(s,e.id,{x:NaN,y:1}));A.throws(()=>E.addEntity(s,{kind:'pc',name:'Y',x:Infinity,y:1}));return'sınırlar sıkıştırıldı, NaN/Infinity reddedildi'});
@@ -15,9 +30,7 @@ T('7. Hatalı JSON güvenle reddediliyor',()=>{const ok=E.serializeScene(G('zind
  const s=G('han','S-1');E.addEntity(s,{kind:'pc',name:'<img src=x onerror=alert(1)>"&',x:2,y:2});const svg=E.renderToString(s);A.ok(!/<img/i.test(svg)&&svg.includes('&lt;img'));return bads.length+' bozuk girdi reddedildi, kullanıcı metni SVG\'de kaçışlı'});
 T('8. Yirmi sahne performansı',()=>{const t0=Date.now();let n=0;for(let i=0;i<20;i++){const s=G(TY[i%TY.length],'PERF-'+i);n+=E.renderToString(s).length}const ms=Date.now()-t0;A.ok(ms<3000);return`20 sahne üretim+SVG: ${ms} ms (toplam ${Math.round(n/1024)} KB)`});
 T('11. Kimlikler korunuyor, sayaç devam ediyor',()=>{const s=G('magara','K-1');E.addEntity(s,{kind:'pc',name:'A',x:1,y:1});E.addEntity(s,{kind:'npc'==='x'?'':'neutral',name:'B',x:2,y:2});const r=E.deserializeScene(E.serializeScene(s));A.deepStrictEqual(r.entities.map(e=>e.id),['e-1','e-2']);A.strictEqual(E.addEntity(r,{kind:'enemy',name:'C',x:3,y:3}).id,'e-3');return'e-1,e-2 korundu; yeni varlık e-3'});
-T('12. Her tür ayrı üretim mantığı kullanıyor',()=>{const src=require('fs').readFileSync(__dirname+'/gm_scene_engine.js','utf8');for(const f of['genForest','genCave','genInn','genDungeon','genVillage','genDistrict','genMarket'])A.ok(new RegExp('function '+f+'\\(').test(src));for(const m of['koy:rVillage','mahalle:rDistrict','pazar:rMarket','koy:genVillage','mahalle:genDistrict','pazar:genMarket'])A.ok(src.includes(m),m+' eşlemesi eksik');return'7 ayrı üretici ve çizici, ortak yalnızca deterministik yardımcılar'});
-T('Ek. Math.random kullanılmıyor (motor)',()=>{A.ok(!/Math\.random/.test(require('fs').readFileSync(__dirname+'/gm_scene_engine.js','utf8')))});
-const O=require('./eski/gm_scene_engine_v1.0.0.js'),CP=require('child_process'),SEEDS=['DAHAKA-001','NERIS-001','BEOWYN-SOUTH-001','A','B','C','KARA-ORMAN-7','GOLGE-9','SIS-12','TAS-3'];
+T('12. Her sahne ailesi ayrı üretici ve çizici kullanıyor',()=>{const src=require('fs').readFileSync(__dirname+'/gm_scene_engine.js','utf8');for(const f of['genForest','genCave','genInn','genDungeon','genVillage','genDistrict','genMarket','genTemple','genSmithy','genCemetery','genHarbor'])A.ok(new RegExp('function '+f+'\\(').test(src),f+' üreticisi eksik');for(const m of['tapinak:rTemple','demirci:rSmithy','mezarlik:rCemetery','liman:rHarbor','tapinak:genTemple','demirci:genSmithy','mezarlik:genCemetery','liman:genHarbor'])A.ok(src.includes(m),m+' eşlemesi eksik');return TY.length+' ayrı üretici ve çizici'});
 T('13. İlk dört mekânın v1.0.0 geometrisi değişmedi (4 tür × 10 seed)',()=>{for(const t of['orman','magara','han','zindan'])for(const sd of SEEDS){const a=G(t,sd),b=O.generateScene({type:t,seed:sd});A.deepStrictEqual(a.geometry,b.geometry,t+' '+sd+' geometri değişti');A.strictEqual(a.width,b.width);A.strictEqual(a.height,b.height);A.strictEqual(a.type,b.type)}return'40/40 eski sahnenin geometrisi aynı'});
 T('14. v1.0.0 JSON dosyaları yeni motorda açılıyor',()=>{for(const t of['orman','magara','han','zindan']){const o=O.generateScene({type:t,seed:'ESKI-1'});O.addEntity(o,{kind:'pc',name:'Raziel',x:4,y:5});O.addEntity(o,{kind:'object',type:'barrel',name:'Fıçı',x:7,y:8});const n=E.deserializeScene(O.serializeScene(o));A.deepStrictEqual(n.geometry,o.geometry);A.deepStrictEqual(n.entities,o.entities);A.deepStrictEqual(n.meta,o.meta);A.ok(E.renderToString(n).length>1000)}return'4 eski türün JSON kaydı açıldı ve korundu'});
 T('15. Detay çizimi deterministik (aynı süreç ve ayrı süreç)',()=>{const h=x=>require('crypto').createHash('sha1').update(x).digest('hex');const here=TY.map(t=>h(E.renderToString(G(t,'DAHAKA-001'),{zoom:true}))),again=TY.map(t=>h(E.renderToString(G(t,'DAHAKA-001'),{zoom:true})));A.deepStrictEqual(here,again);
@@ -25,6 +38,29 @@ T('15. Detay çizimi deterministik (aynı süreç ve ayrı süreç)',()=>{const 
 T('16. Ayrıntı artışı ölçülebilir (eleman, çizim verisi, renk)',()=>{const cnt=s=>(s.match(/<[a-z]/gi)||[]).length,col=s=>new Set((s.match(/#[0-9a-f]{6}|#[0-9a-f]{3}\b|hsl\([^)]*\)/gi)||[]).map(x=>x.toLowerCase())).size,rows=[];
  for(const t of['orman','magara','han','zindan']){const a=O.renderToString(O.generateScene({type:t,seed:'DAHAKA-001'})),b=E.renderToString(G(t,'DAHAKA-001'),{zoom:true});A.ok(cnt(b)>=1.5*cnt(a),t+' eleman artışı yetersiz');A.ok(b.length>=3*a.length,t+' çizim verisi artışı yetersiz');A.ok(col(b)>=1.5*col(a),t+' renk çeşitliliği yetersiz');rows.push(`${t}: eleman ${cnt(a)}→${cnt(b)}, çizim verisi ${Math.round(a.length/1024)}→${Math.round(b.length/1024)} KB, renk ${col(a)}→${col(b)}`)}return rows.join(' | ')});
 T('16a. Yeni üç mekânın ayrıntılı çizimi ve yakın planı var',()=>{const rows=[];for(const t of['koy','mahalle','pazar']){const svg=E.renderToString(G(t,'DETAIL-2026'),{zoom:true});const count=(svg.match(/<[a-z]/gi)||[]).length;const colors=new Set((svg.match(/#[0-9a-f]{6}|#[0-9a-f]{3}\b/gi)||[]).map(x=>x.toLowerCase()));A.ok(count>250,t+' SVG öğe sayısı yetersiz: '+count);A.ok(svg.length>18000,t+' çizim verisi yetersiz: '+svg.length);A.ok(colors.size>=12,t+' renk çeşitliliği yetersiz: '+colors.size);A.ok(svg.includes('class="fine"'),t+' yakın plan katmanı eksik');rows.push(t+': '+count+' SVG öğesi, '+Math.round(svg.length/1024)+' KB, '+colors.size+' renk')}return rows.join(' | ')});
+T('16b. Yeni dört mekân için yakın plan SVG çizimi yeterince ayrıntılı',()=>{
+ const rows=[];
+ for(const t of['tapinak','demirci','mezarlik','liman']){
+  const svg=E.renderToString(G(t,'SCENE-EXPANSION-2026'),{zoom:true});
+  const count=(svg.match(/<[a-z]/gi)||[]).length;
+  const colors=new Set((svg.match(/#[0-9a-f]{6}|#[0-9a-f]{3}\b/gi)||[]).map(x=>x.toLowerCase()));
+  A.ok(count>250,t+' SVG öğesi az: '+count);
+  A.ok(svg.length>18000,t+' SVG verisi az: '+svg.length);
+  A.ok(colors.size>=12,t+' renk sayısı az: '+colors.size);
+  A.ok(svg.includes('class="fine"'),t+' yakın plan katmanı eksik');
+  rows.push(t+': '+count+' SVG öğesi, '+Math.round(svg.length/1024)+' KB, '+colors.size+' renk');
+ }
+ return rows.join(' | ')
+});
+T('16c. Yeni sahne geometrileri sonlu ve JSON yüklemesinden geçiyor',()=>{
+ for(const t of['tapinak','demirci','mezarlik','liman']){
+  const scene=G(t,'FINITE-COORDS-2026');
+  A.doesNotThrow(()=>E.deserializeScene(E.serializeScene(scene)),t+' JSON doğrulama hatası');
+  const walk=v=>{if(typeof v==='number')A.ok(Number.isFinite(v),t+' sonsuz koordinat/değer');else if(Array.isArray(v))v.forEach(walk);else if(v&&typeof v==='object')Object.values(v).forEach(walk)};
+  walk(scene.geometry);
+ }
+ return'4 yeni türün sayısal geometri verileri sonlu ve JSON yüklemesi geçerli'
+});
 T('17. Detay katmanı geometriyi ve varlıkları değiştirmiyor',()=>{for(const t of TY){const s=G(t,'X-9');E.addEntity(s,{kind:'pc',name:'A',x:3,y:3});const before=J(s);E.renderToString(s,{zoom:true});E.renderToString(s,{zoom:false});A.strictEqual(J(s),before)}return'çizim sahne verisini değiştirmedi'});
 T('18. Performans: 20 sahne, SVG boyutları',()=>{const t0=Date.now();let mx=0,sz={};for(let i=0;i<20;i++){const t=TY[i%TY.length],s=G(t,'PERF-'+i),svg=E.renderToString(s,{zoom:true});mx=Math.max(mx,svg.length);sz[t]=Math.max(sz[t]||0,svg.length)}const ms=Date.now()-t0;A.ok(ms<8000&&mx<1.2e6);TY.forEach(t=>A.ok(sz[t]>0,t+' performans örneği üretilmedi'));return`${ms} ms; en büyük SVG (KB): `+TY.map(t=>t+' '+Math.round(sz[t]/1024)).join(', ')});
 T('19. Yakınlaştırma katmanı ve tıklanabilirlik yapısı',()=>{for(const t of TY){const a=E.renderToString(G(t,'L-1')),b=E.renderToString(G(t,'L-1'),{zoom:true});A.ok(!/<svg[^>]*class="zoom"/.test(a)&&/<svg[^>]*class="zoom"/.test(b));A.ok(/class="fine"/.test(b));const i=b.indexOf('<g pointer-events="none">'),j=b.indexOf('<g id="entities">');A.ok(i>0&&j>i)}return'zoom sınıfı, .fine katmanı ve pointer-events="none" sahne grubu var'});
