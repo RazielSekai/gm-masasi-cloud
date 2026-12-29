@@ -3062,3 +3062,151 @@ Deno.test("Player Second Wind Runtime command rejects client-supplied healing va
     throw new Error("Runtime accepted client healing values in a class-feature receipt: "+JSON.stringify(body));
   }
 });
+
+
+Deno.test("Player 2014 healing spell receipt is signed to Combat Owner and bound to the authenticated room member", async () => {
+  const pair=await makeSigningPair();
+  const owner=await makeOwnerHandler(pair.publicJwk);
+  const playerMemberId="a2000000-0000-4000-8000-000000000020";
+  const receiptId="a3000000-0000-4000-8000-000000000020";
+  const requestId="a4000000-0000-4000-8000-000000000020";
+  const operationId="a5000000-0000-4000-8000-000000000020";
+  const encounterRevision=7;
+  const characterRevision=4;
+  const turnRevision=9;
+  const ownerEnvelopeCapture:{value:Record<string,unknown>|null}={value:null};
+  const runtime=createRuntimeHandler({
+    env:runtimeEnv(pair.privateJwk),
+    now:()=>NOW,
+    randomUUID:()=>"a6000000-0000-4000-8000-000000000020",
+    fetch:async(input,init)=>{
+      const url=String(input);
+      if(url.endsWith("/auth/v1/user")) return json({id:USER_ID,is_anonymous:false});
+      if(url.endsWith("/rest/v1/rpc/s02_get_runtime_membership_v1")){
+        const args=JSON.parse(String(init?.body||"{}"));
+        if(args.p_code!=="ROOM01") throw new Error("Healing spell membership used a different room code.");
+        return json({status:"member",room_id:ROOM_ID,member_id:playerMemberId,room_code:"ROOM01",role:"player"});
+      }
+      if(url.endsWith("/rest/v1/rpc/gm_v5_get_room_scope_v1")){
+        const args=JSON.parse(String(init?.body||"{}"));
+        if(args.p_room_id!==ROOM_ID) throw new Error("Healing spell scope lookup used a different room.");
+        return json({status:"found",room_id:ROOM_ID,world_id:WORLD_ID,campaign_id:CAMPAIGN_ID});
+      }
+      if(url.endsWith("/rest/v1/rpc/gm_v5_get_runtime_verification_key_v1")){
+        const runtimePublicJwk={...pair.privateJwk} as JsonWebKey & {d?:string};
+        delete runtimePublicJwk.d;
+        runtimePublicJwk.key_ops=["verify"];
+        return json({
+          status:"active",
+          key_id:"runtime-key-01",
+          algorithm:"ES256",
+          public_jwk:runtimePublicJwk,
+        });
+      }
+      if(url.endsWith("/rest/v1/rpc/gm_v5_get_active_encounter_v1")){
+        return json({status:"found",encounter:{
+          encounter_id:ENCOUNTER_ID,status:"active",revision:encounterRevision,created_by:USER_ID,
+        }});
+      }
+      if(url.endsWith("/functions/v1/gm-v5-combat-owner")){
+        ownerEnvelopeCapture.value=JSON.parse(String(init?.body||"{}"));
+        return await owner.handler(new Request(url,{
+          method:init?.method,headers:init?.headers,body:init?.body,
+        }));
+      }
+      throw new Error("Unexpected Runtime healing spell dependency: "+url);
+    },
+  });
+  const command={
+    protocol:"GM_GAME_COMMAND_V1",
+    action:"apply_spell_receipt",
+    request_id:requestId,
+    operation_id:operationId,
+    idempotency_key:"spell-healing:"+receiptId,
+    command_type:"combat.spell.receipt.apply",
+    expected_revisions:{combat:encounterRevision},
+    payload:{
+      encounter_id:ENCOUNTER_ID,
+      expected_revision:encounterRevision,
+      expected_character_revision:characterRevision,
+      expected_turn_revision:turnRevision,
+      spell_id:"healing_word",
+      slot_level:1,
+      receipt_id:receiptId,
+    },
+    room_auth:{room_code:"ROOM01"},
+  };
+  const response=await runtime(new Request("https://edge.example/functions/v1/gm-v5-runtime",{
+    method:"POST",
+    headers:{
+      Origin:"https://game.example",
+      Authorization:"Bearer permanent-player-token",
+      "Content-Type":"application/json",
+    },
+    body:JSON.stringify(command),
+  }));
+  const body=await response.json();
+  if(response.status!==200||body.protocol!=="GM_GAME_RESULT_V1"||body.status!=="committed"||
+     body.receipt_id!==receiptId||body.spell_id!=="healing_word"||body.slot_level!==1){
+    throw new Error("Player healing spell receipt did not reach Combat Owner: "+JSON.stringify(body));
+  }
+  const applied=owner.calls.filter(call=>call.name==="spell_cast");
+  if(applied.length!==1) throw new Error("Combat Owner did not consume exactly one player healing spell receipt.");
+  const args=applied[0].args;
+  if(args.p_room_id!==ROOM_ID||args.p_world_id!==WORLD_ID||args.p_campaign_id!==CAMPAIGN_ID||
+     args.p_encounter_id!==ENCOUNTER_ID||args.p_expected_revision!==encounterRevision||
+     args.p_gm_user_id!==USER_ID||args.p_caster_member_id!==playerMemberId||
+     args.p_expected_character_revision!==characterRevision||args.p_expected_turn_revision!==turnRevision||
+     args.p_spell_id!=="healing_word"||args.p_slot_level!==1||
+     args.p_s02_receipt_id!==receiptId||args.p_operation_id!==operationId||
+     args.p_idempotency_key!=="spell-healing:"+receiptId){
+    throw new Error("Combat Owner received an incorrect player healing spell receipt binding: "+JSON.stringify(args));
+  }
+  const envelope=ownerEnvelopeCapture.value||{};
+  const signedRequest=(envelope.request||{}) as Record<string,unknown>;
+  const signedPayload=(signedRequest.payload||{}) as Record<string,unknown>;
+  const auth=(signedRequest.authorization_context||{}) as Record<string,unknown>;
+  const expectedPayloadKeys=[
+    "caster_member_id","encounter_id","expected_character_revision","expected_revision",
+    "expected_turn_revision","gm_user_id","receipt_id","slot_level","spell_id",
+  ];
+  if(JSON.stringify(Object.keys(signedPayload).sort())!==JSON.stringify(expectedPayloadKeys)||
+     signedRequest.actor_id!=="player:"+playerMemberId||
+     signedRequest.command_type!=="combat.spell.receipt.apply"||
+     JSON.stringify(auth.capabilities)!==JSON.stringify(["combat.spell.receipt.apply"])||
+     signedPayload.gm_user_id!==USER_ID||
+     signedPayload.caster_member_id!==playerMemberId){
+    throw new Error("Runtime did not sign a strictly bound player spell receipt: "+JSON.stringify(envelope));
+  }
+});
+
+Deno.test("Player healing spell receipt rejects client-supplied healing totals before Auth", async () => {
+  let dependencyCalls=0;
+  const runtime=createRuntimeHandler({
+    env:runtimeEnv({} as JsonWebKey),
+    fetch:async()=>{dependencyCalls+=1;throw new Error("Invalid healing command must be rejected before dependencies.");},
+  });
+  const response=await runtime(new Request("https://edge.example/functions/v1/gm-v5-runtime",{
+    method:"POST",
+    headers:{Origin:"https://game.example",Authorization:"Bearer permanent-player-token","Content-Type":"application/json"},
+    body:JSON.stringify({
+      protocol:"GM_GAME_COMMAND_V1",
+      action:"apply_spell_receipt",
+      request_id:"a4000000-0000-4000-8000-000000000021",
+      operation_id:"a5000000-0000-4000-8000-000000000021",
+      idempotency_key:"spell-healing:invalid-client-total",
+      command_type:"combat.spell.receipt.apply",
+      expected_revisions:{combat:7},
+      payload:{
+        encounter_id:ENCOUNTER_ID,expected_revision:7,expected_character_revision:4,
+        expected_turn_revision:9,spell_id:"cure_wounds",slot_level:2,
+        receipt_id:"a3000000-0000-4000-8000-000000000021",healing_total:999,
+      },
+      room_auth:{room_code:"ROOM01"},
+    }),
+  }));
+  const body=await response.json();
+  if(response.status!==400||body.error_code!=="COMBAT_SPELL_RECEIPT_COMMAND_INVALID"||dependencyCalls!==0){
+    throw new Error("Runtime accepted a client-supplied healing total: "+JSON.stringify(body));
+  }
+});
