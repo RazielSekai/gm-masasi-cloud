@@ -90,10 +90,20 @@ jobs:
           python -m pip install --quiet cairosvg
           python - <<'PY'
           from pathlib import Path
+          import colorsys
+          import re
           import cairosvg
+
+          def hsl_to_hex(match):
+              h, s, light = map(float, match.groups())
+              r, g, b = colorsys.hls_to_rgb((h % 360) / 360, light / 100, s / 100)
+              return "#{:02x}{:02x}{:02x}".format(round(r * 255), round(g * 255), round(b * 255))
+
           folder = Path("gm_scene/onizleme/ilk-uc-mekan")
+          pattern = re.compile(r"hsl\\(\\s*([\\d.]+)\\s*,\\s*([\\d.]+)%\\s*,\\s*([\\d.]+)%\\s*\\)")
           for svg in sorted(folder.glob("*.svg")):
-              cairosvg.svg2png(url=str(svg), write_to=str(svg.with_suffix(".png")), output_width=1600)
+              source = pattern.sub(hsl_to_hex, svg.read_text(encoding="utf-8"))
+              cairosvg.svg2png(bytestring=source.encode("utf-8"), write_to=str(svg.with_suffix(".png")), output_width=1600)
           PY
       - name: Upload map preview evidence
         uses: actions/upload-artifact@v4
