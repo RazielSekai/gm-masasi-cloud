@@ -110,6 +110,13 @@ BEGIN
        '{maxHp}','20'::jsonb,true
      )
    WHERE room_id=v_room AND member_id=v_player_two;
+  -- Align the combatant source revision with the approved HP snapshot changed above.
+  UPDATE gm_combat.combatant_states AS actor
+     SET source_revision=binding.revision
+    FROM gm_s02.bindings AS binding
+   WHERE actor.room_id=v_room AND actor.encounter_id=v_encounter
+     AND actor.actor_id=v_player_two::text
+     AND binding.room_id=v_room AND binding.member_id=v_player_two;
   UPDATE gm_combat.combatant_states
      SET hit_points=4,maximum_hit_points=20
    WHERE room_id=v_room AND encounter_id=v_encounter AND actor_id=v_player_two::text;
