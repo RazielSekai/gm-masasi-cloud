@@ -442,7 +442,7 @@ function getClassFeatures(key, definition, level, subclass) {
 
 function deriveAsiBonuses(character) {
   const stored = character.asiBonuses && typeof character.asiBonuses === "object" ? character.asiBonuses : null;
-  const choices = hasBaseScores && Array.isArray(character.asiChoices) ? character.asiChoices : [];
+  const choices = Array.isArray(character.asiChoices) ? character.asiChoices : [];
   if (choices.length === 0) return stored ?? { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 };
   const bonuses = { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 };
   for (const choice of choices) {
@@ -783,7 +783,7 @@ function abilityScoresBeforeHistoryStep(character, history, stepCount) {
     scores[longName] = toInteger(base[longName] ?? base[shortName], 10) + toInteger(racial[longName] ?? racial[shortName], 0);
   }
   const seenLevels = {};
-  const choices = Array.isArray(character.asiChoices) ? character.asiChoices : [];
+  const choices = hasBaseScores && Array.isArray(character.asiChoices) ? character.asiChoices : [];
   for (let index = 0; index < stepCount; index++) {
     const key = history[index];
     const classLevel = (seenLevels[key] ?? 0) + 1;
