@@ -10770,7 +10770,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
   }
   const PARTY_REST_MARKER='[[GM_REST_V1:';
   function parsePartyRestMessage(message){
-    if(message?.kind!=='chat')return null;const content=String(message.content||'');
+    if(!['action','chat'].includes(String(message?.kind||'')))return null;const content=String(message.content||'');
     if(!content.startsWith(PARTY_REST_MARKER)||!content.endsWith(']]'))return null;
     try{return {...JSON.parse(content.slice(PARTY_REST_MARKER.length,-2)),_senderId:String(message.player_id||'')};}catch(err){console.warn('Dinlenme protokol kaydı okunamadı:',err);return null;}
   }
