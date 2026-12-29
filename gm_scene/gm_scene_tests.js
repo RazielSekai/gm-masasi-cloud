@@ -237,6 +237,8 @@ T('13c. İlk beş mekânda fiziksel yerleşim çakışma denetimi (150 seed)',()
    for(let b=a+1;b<village.houses.length;b++)A.ok(!overlap(hb,village.houses[b],.08),seed+' köy evleri çakışıyor');
   }
   A.strictEqual(village.branches.length,village.houses.length,seed+' köy ev/kapı patikası eşleşmiyor');
+  for(const p of village.branches)A.ok(pathDist(village.road,p[p.length-1].x,p[p.length-1].y)<.12,seed+' köy kapı patikası ana yola bağlanmıyor');
+  for(const l of village.lamps)A.ok(pathDist(village.road,l.x,l.y)>2.0,seed+' köy sokak lambası yolun içine düşüyor');
   for(let a=0;a<village.branches.length;a++)for(let b=0;b<village.houses.length;b++)if(a!==b){
    const h=village.houses[b];
    A.ok(pathDist(village.branches[a],h.x+h.w/2,h.y+h.h/2)>Math.hypot(h.w,h.h)*.5+.3,seed+' köy kapı patikası başka binanın içinden geçiyor');
