@@ -217,10 +217,9 @@ BEGIN
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
   SELECT character->'spellcasting' INTO v_spellcasting
     FROM public.dnd_players WHERE id=v_pc AND room_id=v_room;
-  SELECT count(*) INTO v_after_hp FROM gm_combat.domain_events WHERE room_id=v_room;
   IF coalesce(v_spellcasting->'usedSlots','{}'::jsonb) IS DISTINCT FROM v_before_slots
      OR v_turn.action_used OR v_turn.bonus_action_used
-     OR v_after_hp<>v_before_event_count
+     OR (SELECT count(*) FROM gm_combat.domain_events WHERE room_id=v_room)<>v_before_event_count
      OR EXISTS(SELECT 1 FROM gm_s02.receipts
        WHERE id=v_spell_receipt_id AND spell_cast_applied_at IS NOT NULL) THEN
     RAISE EXCEPTION 'V5_RAGE_REJECTED_CAST_SPENT_RESOURCES_OR_RECEIPT';
