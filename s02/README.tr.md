@@ -1,10 +1,10 @@
-# S-02 · A16.35.0 geçişi
+# S-02 teknik notları · tarihî A16.35.0 geçiş kaydı
 
-Bu dal canlı Supabase'e uygulanmadı. Önce izole ortamda doğrulayın.
-HTML bağımsız uygulama olarak açılır. Supabase URL ve yalnızca publishable
-anahtarı uygulamanın bağlantı ayarlarına girilir. Varsayılan canlı bağlantı
-bilgileri dağıtılan dosyadan çıkarıldı. Tarayıcı depolaması engelleniyorsa
-dosyayı localhost üzerinden sunun. Anonim Auth açık olmalıdır.
+> **Test ve oyuncu kabulü için tek resmî arayüz:** [GM Masası A16.35.1 · S-02 canlı arayüzünü aç](https://cdn.jsdelivr.net/gh/RazielSekai/gm-masasi-cloud@a6614050e97ed73be9d5259aec93933c3eea5bb4/s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html)
+>
+> Güncel testlere bu bağlantıdan veya `/s02/index.html` yönlendirmesinden girin. Eski `GM_Masasi_A16_35_1_S02.html` ve `GM_Masasi_A16_35_0_S02.html` dosyaları tarihî kaynak/fixture niteliğindedir; test arayüzü olarak açılmamalıdır. Eski V5 test adresi de tek güncel arayüze yönlendirilir.
+
+Bu belgenin devamı A16.35.0 dönemindeki teknik geçişin tarihî notlarını korur. Buradaki eski dağıtım ve doğrulama uyarıları güncel canlı arayüzün yayın durumunu tanımlamaz.
 
 ## Dosyalar
 

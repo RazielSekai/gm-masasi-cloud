@@ -2,17 +2,27 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const html = await readFile(new URL("../../s02/GM_Masasi_A16_35_1_S02.html", import.meta.url), "utf8");
+const html = await readFile(new URL("../../s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html", import.meta.url), "utf8");
 const overlay = await readFile(new URL("../../s02/v5-encounter.js", import.meta.url), "utf8");
 const deathPanel = (await readFile(new URL("../../death2014/html-integration.js", import.meta.url), "utf8")).trimEnd();
 const hostedHtml = await readFile(new URL("../../docs/s02/GM_Masasi_A16_35_1_V5_Test.html", import.meta.url), "utf8");
-const liveHtml = await readFile(new URL("../../s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html", import.meta.url), "utf8");
-const legacyHtml = await readFile(new URL("../../s02/GM_Masasi_A16_35_0_S02.html", import.meta.url), "utf8");
+const legacyUiAlias = await readFile(new URL("../../s02/GM_Masasi_A16_35_1_S02.html", import.meta.url), "utf8");
+const docsLanding = await readFile(new URL("../../docs/index.html", import.meta.url), "utf8");
+const s02Landing = await readFile(new URL("../../s02/index.html", import.meta.url), "utf8");
 const sceneEngine = await readFile(new URL("../../gm_scene/gm_scene_engine.js", import.meta.url), "utf8");
 
-test("Death Saves 2014 panel is embedded once in both V5 and canonical S-02 interfaces", () => {
+test("Death Saves 2014 panel is embedded once in the canonical S-02 interface and legacy paths redirect to it", () => {
   assert.equal(html.split(deathPanel).length - 1, 1);
-  assert.equal(hostedHtml, html);
+  const redirectTarget = /location\.replace\("https:\/\/cdn\.jsdelivr\.net\/gh\/RazielSekai\/gm-masasi-cloud@a6614050e97ed73be9d5259aec93933c3eea5bb4\/s02\/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE\.html"\+location\.search\+location\.hash\)/;
+  for (const [label, alias] of [
+    ["hosted V5 legacy path", hostedHtml],
+    ["A16.35.1 legacy path", legacyUiAlias],
+    ["docs landing page", docsLanding]
+  ]) {
+    assert.match(alias, redirectTarget, label);
+  }
+  assert.match(s02Landing, /location\.replace\('\/s02\/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE\.html'\+location\.search\+location\.hash\)/,
+    "S-02 landing page must preserve invite query and fragment while opening the canonical UI");
   assert.match(html, /Ölüm kurtulmaları · 2014/);
   for (const marker of ["death2014_enroll", "death2014_gm_status", "death2014_gm_event",
     "death2014_turn_result", "s02_authorize", "s02_roll_v2"]) assert.ok(deathPanel.includes(marker), marker);
@@ -20,18 +30,19 @@ test("Death Saves 2014 panel is embedded once in both V5 and canonical S-02 inte
   assert.ok(deathPanel.includes('p_event: uuid()'));
 });
 
-test("All supported S-02 standalone interfaces route character saves through the JWT-verified progression Edge Function", () => {
-  for (const [label, source] of [["A16.35.0", legacyHtml], ["A16.35.1", html], ["hosted V5 test", hostedHtml], ["V5 live", liveHtml]]) {
-    assert.match(source, /supabase\.functions\.invoke\('gm-character-save'/, label);
-    assert.doesNotMatch(source, /case ['"]dnd_save_character_v4['"]:\s*n=['"]s02_save['"]/, label);
-  }
+test("The single canonical S-02 standalone UI routes character saves through the JWT-verified progression Edge Function", () => {
+  assert.match(html, /supabase\.functions\.invoke\('gm-character-save'/);
+  assert.doesNotMatch(html, /case ['"]dnd_save_character_v4['"]:\s*n=['"]s02_save['"]/);
 });
 
-test("Canonical A16.35.1 interface loads the V5 encounter control", () => {
-  assert.equal((html.match(/src="\.\/v5-encounter\.js"/g) || []).length, 1);
+test("Canonical A16.35.1 standalone interface embeds the V5 encounter control", () => {
+  assert.equal((html.match(/GM Masası V5 standalone bundle: s02\/v5-encounter\.js/g) || []).length, 1);
+  assert.match(html, /data-v5-encounter-title/);
+  assert.match(html, /data-v5-advance-turn/);
+  assert.match(html, /submitAdvanceTurn/);
   const bodyEnd = html.indexOf("\n</body>\n</html>");
   assert.ok(bodyEnd > 0);
-  assert.ok(html.indexOf('src="./v5-encounter.js"') < bodyEnd);
+  assert.ok(html.indexOf("GM Masası V5 standalone bundle: s02/v5-encounter.js") < bodyEnd);
 });
 
 test("V5 encounter control is embedded after the existing GM identity panel", () => {
@@ -298,7 +309,7 @@ test("S-02 GM ability checks use targeted, receipt-backed check requests", () =>
 
 
 test("V5 Sahne tab uses the canonical deterministic engine inside A16.35.1", () => {
-  assert.match(html, /<script src="\.\.\/gm_scene\/gm_scene_engine\.js"><\/script>/);
+  assert.equal((html.match(/GM Masası V5 standalone bundle: gm_scene\/gm_scene_engine\.js/g) || []).length, 1);
   assert.match(html, /data-tab="scene"/);
   assert.match(html, /renderV5ScenePage\(room,players\)/);
   assert.match(html, /Ortak Sahne Haritası/);

@@ -1,4 +1,9 @@
-# GM Masası V5 — Tam Entegre Test Arayüzü
+# GM Masası — Tek Resmî Test Arayüzü
+
+
+> **Test ve oyuncu kabulü için tek geçerli arayüz:** [GM Masası A16.35.1 · S-02 canlı arayüzünü aç](https://cdn.jsdelivr.net/gh/RazielSekai/gm-masasi-cloud@a6614050e97ed73be9d5259aec93933c3eea5bb4/s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html)
+>
+> Eski V5 test HTML'si artık ayrı bir arayüz olarak kullanılmaz; eski adresi aynı güncel arayüze yönlendirilir. Tarihî HTML dosyaları kaynak/karşılaştırma amacıyla depoda kalabilir, ancak test başlangıç noktası değildir.
 
 ## Canlı oyuncu arayüzü
 
@@ -12,8 +17,6 @@ Kaynak HTML: [GitHub'da görüntüle](https://github.com/RazielSekai/gm-masasi-c
 A16.35.1 ana arayüzünde şu modüller aynı oda deneyiminde yer alır: S-02 oyuncu sohbeti, V5 imzalı anlatı hattı, karşılaşma/inisiyatif paneli ve S-02 kalıcı kayıtlı Sahne/Mekân sekmesi.
 
 Oyuncu serbest sohbeti `narrative.turn`, tüm oyuncuların hamlelerinden sonra çalışan otomatik GM turu ise `narrative.gm_turn` komutuyla V5 Runtime üzerinden yönlendirilir. GM turunda oda/GM anahtarı sunucu tarafında doğrulanır; mevcut GM Context, NPC Personality, Anlatı Yönetmeni ve GM_UPDATE_V4/NE V2 kayıt hattı korunur.
-
-**[GM Masası V5 test arayüzünü aç](https://cdn.jsdelivr.net/gh/RazielSekai/gm-masasi-cloud@feature/v5-full-integration-20261226/docs/s02/GM_Masasi_A16_35_1_V5_Test.html)**
 
 **[GM Masası V5 otomatik hikâye test kapanış kaydını görüntüle](V5_STORY_TEST_CLOSEOUT_2026-12-26.md)**
 
@@ -39,7 +42,7 @@ Mekanik test kanıtları 2026-12-26 tarihinde A16.16/Spell Engine birleşik CI #
 
 Canlı Supabase ile ana dal arasındaki son dağıtım farkları, eksik migration/Edge Function listesi ve güvenli release sırası için: [V5 Production Playability Gate](V5_PRODUCTION_PLAYABILITY_GATE_2026-12-26.md).
 
-Kaynak dalı: `feature/v5-full-integration-20261226`
+Canlı test kaynağı: `main` dalındaki `s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html`
 
 Canlı Supabase projesine bağlanır. HTML yalnızca publishable key içerir; private signer, service-role veya Gemini secret içermez.
 
