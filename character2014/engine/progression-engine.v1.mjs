@@ -837,6 +837,10 @@ function abilityScoresBeforeHistoryStep(character, history, stepCount) {
 function validateMulticlassPrerequisitesAtEntry(catalog, character, levels) {
   const history = normalizedClassHistory(character);
   if (!history || Object.keys(levels).length <= 1) return [];
+  if (!character.baseAbilityScores || typeof character.baseAbilityScores !== "object" ||
+      Array.isArray(character.baseAbilityScores)) {
+    return ["Çoklu sınıfın tarihsel önkoşullarını doğrulamak için temel özellik puanları zorunludur; son hesaplanmış puanlarla geçmişe dönük karar verilemez."];
+  }
   const errors = [];
   const acquired = [];
   for (let index = 0; index < history.length; index++) {
