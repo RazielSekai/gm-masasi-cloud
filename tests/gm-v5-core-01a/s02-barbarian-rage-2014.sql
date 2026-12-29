@@ -21,6 +21,11 @@ DECLARE
   v_apply jsonb;
   v_duplicate jsonb;
   v_check jsonb;
+  v_attack jsonb;
+  v_attempt integer;
+  v_seed_slot integer;
+  v_goblin text := 'npc:goblin';
+  v_marker text;
   v_resource integer;
   v_hp_before integer;
   v_hp_after integer;
@@ -258,6 +263,131 @@ BEGIN
           WHERE room_id=v_room AND member_id=v_player_two AND feature_key='barbarian_rage')<>1 THEN
     RAISE EXCEPTION 'V5_BARBARIAN_RAGE_REPLAY_NOT_IDEMPOTENT: %',v_duplicate;
   END IF;
+
+  -- The Rage damage bonus is exercised through the real S-02 weapon attack.
+  -- Equip a Strength-based melee Battleaxe and map a hostile target token.
+  UPDATE public.dnd_players
+     SET character=jsonb_set(
+       jsonb_set(
+         jsonb_set(coalesce(character,'{}'::jsonb),'{abilityScores}',
+           jsonb_build_object('str',16,'dex',14,'con',14,'int',8,'wis',10,'cha',10),true),
+         '{weaponProficiencies}',jsonb_build_array('Battleaxe'),true
+       ),
+       '{inventoryState}',jsonb_build_object(
+         'version',1,'weaponMode','melee',
+         'items',jsonb_build_array(jsonb_build_object(
+           'instanceId','barbarian-battleaxe-001','catalogId','phb:battleaxe',
+           'name','Battleaxe','quantity',1,'equippedSlot','mainHand',
+           'twoHanded',false,'attuned',false,
+           'snapshot',jsonb_build_object(
+             'id','phb:battleaxe','name','Battleaxe','category','weapon',
+             'weaponKindCode','M','damage','1d8','damageType','S',
+             'properties',jsonb_build_array('V'),'magical',false,
+             'effects',jsonb_build_object()
+           ),
+           'appliedEffects',jsonb_build_object()
+         ))
+       ),true
+     )
+   WHERE id=v_player_two AND room_id=v_room AND role='player';
+  UPDATE gm_s02.bindings
+     SET approved_sheet=jsonb_set(
+       jsonb_set(
+         jsonb_set(coalesce(approved_sheet,'{}'::jsonb),'{abilityScores}',
+           jsonb_build_object('str',16,'dex',14,'con',14,'int',8,'wis',10,'cha',10),true),
+         '{weaponProficiencies}',jsonb_build_array('Battleaxe'),true
+       ),
+       '{inventoryState}',jsonb_build_object(
+         'version',1,'weaponMode','melee',
+         'items',jsonb_build_array(jsonb_build_object(
+           'instanceId','barbarian-battleaxe-001','catalogId','phb:battleaxe',
+           'name','Battleaxe','quantity',1,'equippedSlot','mainHand',
+           'twoHanded',false,'attuned',false,
+           'snapshot',jsonb_build_object(
+             'id','phb:battleaxe','name','Battleaxe','category','weapon',
+             'weaponKindCode','M','damage','1d8','damageType','S',
+             'properties',jsonb_build_array('V'),'magical',false,
+             'effects',jsonb_build_object()
+           ),
+           'appliedEffects',jsonb_build_object()
+         ))
+       ),true
+     )
+   WHERE room_id=v_room AND member_id=v_player_two AND approved_revision=revision;
+  UPDATE gm_combat.combatant_states
+     SET ability_scores=jsonb_build_object('str',16,'dex',14,'con',14,'int',8,'wis',10,'cha',10),
+         sheet_snapshot=jsonb_set(
+           jsonb_set(coalesce(sheet_snapshot,'{}'::jsonb),'{abilityScores}',
+             jsonb_build_object('str',16,'dex',14,'con',14,'int',8,'wis',10,'cha',10),true),
+           '{weaponProficiencies}',jsonb_build_array('Battleaxe'),true
+         ),
+         state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter AND actor_id=v_player_two::text;
+
+  INSERT INTO gm_combat.combatant_states(
+    room_id,encounter_id,actor_id,actor_type,display_name,
+    hit_points,maximum_hit_points,temporary_hit_points,armor_class,
+    ability_scores,conditions,source_revision,state_revision,
+    sheet_snapshot,resource_snapshot
+  ) VALUES (
+    v_room,v_encounter,v_goblin,'npc','Goblin Rage Target',
+    100,100,0,1,
+    jsonb_build_object('str',8,'dex',10,'con',10,'int',8,'wis',8,'cha',8),
+    '[]'::jsonb,1,1,jsonb_build_object('actorId',v_goblin,'size','Medium'),'{}'::jsonb
+  );
+  INSERT INTO gm_scene.room_scenes(room_id,revision,scene_json,scene_digest,updated_by)
+  VALUES (
+    v_room,1,
+    jsonb_build_object(
+      'schemaVersion','1','generatorVersion','1.0.0','type','zindan',
+      'seed','barbarian-rage-attack-acceptance','width',20,'height',20,
+      'settings',jsonb_build_object('grid',true),
+      'meta',jsonb_build_object('combatEncounterId',v_encounter::text),
+      'geometry',jsonb_build_object('grid','[]'::jsonb),
+      'entities',jsonb_build_array(
+        jsonb_build_object('id','barbarian-token','kind','pc','x',0,'y',0,'actorId',v_player_two::text),
+        jsonb_build_object('id','goblin-token','kind','enemy','x',1,'y',0,'actorId',v_goblin)
+      )
+    ),
+    repeat('f',64),v_gm
+  )
+  ON CONFLICT(room_id) DO UPDATE
+    SET revision=gm_scene.room_scenes.revision+1,scene_json=EXCLUDED.scene_json,
+        scene_digest=EXCLUDED.scene_digest,updated_by=EXCLUDED.updated_by,updated_at=clock_timestamp();
+
+  SELECT turn_no INTO v_room_turn FROM public.dnd_rooms WHERE id=v_room;
+  v_marker:=format('[[SALDIRI_ISTEGI:%s:%s:%s:normal]]',
+    v_player_two::text,v_goblin,'barbarian-battleaxe-001');
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room,v_room_turn-1,NULL,'gm','Öfke altındaki Barbar savaş baltasıyla saldırır. '||v_marker,'party');
+  FOR v_attempt IN 1..100 LOOP
+    v_seed:=v_attempt;
+    PERFORM setseed((v_seed::double precision-50.0)/50.0);
+    v_check:=jsonb_build_object('natural',1);
+    FOR v_seed_slot IN 1..64 LOOP
+      v_check:=jsonb_build_object('natural',1+floor(random()*20)::integer);
+      EXIT WHEN (v_check->>'natural')::integer<>1;
+    END LOOP;
+    EXIT WHEN (v_check->>'natural')::integer<>1;
+  END LOOP;
+  IF (v_check->>'natural')::integer=1 THEN
+    RAISE EXCEPTION 'V5_BARBARIAN_RAGE_ATTACK_SAFE_SEED_NOT_FOUND';
+  END IF;
+  PERFORM setseed((v_seed::double precision-50.0)/50.0);
+  PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  v_attack:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
+  IF v_attack->'result'->>'roll_kind'<>'weapon_attack'
+     OR v_attack->'result'->>'hit'<>'true'
+     OR v_attack->'result'->>'rage_applied'<>'true'
+     OR (v_attack->'result'->>'rage_damage_bonus')::integer<>2
+     OR (v_attack->'result'->>'damage_flat_bonus')::integer<2
+     OR (v_attack->'result'->>'damage_total')::integer<>
+       (v_attack->'result'->>'damage_dice_total')::integer+
+       (v_attack->'result'->>'damage_flat_bonus')::integer THEN
+    RAISE EXCEPTION 'S02_BARBARIAN_RAGE_ATTACK_DAMAGE_BONUS_FAILED: %',v_attack;
+  END IF;
+  PERFORM set_config('request.jwt.claim.role','service_role',true);
 
   -- Damage resistance is part of the Combat Owner damage resolver. Temporary
   -- HP is zero in this fixture, so 8 slashing damage must remove only 4 HP.
