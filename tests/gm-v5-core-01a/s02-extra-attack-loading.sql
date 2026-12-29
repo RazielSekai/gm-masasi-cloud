@@ -77,7 +77,7 @@ BEGIN
   END IF;
 
   v_crossbow_snapshot:=jsonb_build_object(
-    'category','weapon','weaponSourceName','Heavy Crossbow',
+    'category','weapon','weaponSourceName','Heavy Crossbow','range','100/400',
     'properties',jsonb_build_array('A','LD','2H')
   );
   IF NOT gm_s02.character_ignores_crossbow_loading_2014(
@@ -318,7 +318,8 @@ BEGIN
   v_crossbow_snapshot:=jsonb_build_object(
     'id','phb:heavy-crossbow','name','Ağır Arbalet','weaponSourceName','Heavy Crossbow',
     'category','weapon','weaponCategory','Martial','weaponKindCode','R',
-    'damage','1d10','damageType','P','properties',jsonb_build_array('A','H','LD','2H'),
+    'damage','1d10','damageType','P','range','100/400',
+    'properties',jsonb_build_array('A','H','LD','2H'),
     'effects',jsonb_build_object()
   );
   v_ammo_stack:=jsonb_build_object(
