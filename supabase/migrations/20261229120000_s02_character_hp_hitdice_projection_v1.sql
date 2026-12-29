@@ -152,7 +152,7 @@ BEGIN
   v_max_hp := (v_sheet->>'maxHp')::integer;
   v_hit_die := (v_sheet->>'hitDie')::integer;
 
-  IF v_hit_die <> CASE v_primary_class
+  IF v_hit_die <> (CASE v_primary_class
     WHEN 'barbarian' THEN 12
     WHEN 'fighter' THEN 10
     WHEN 'paladin' THEN 10
@@ -166,7 +166,7 @@ BEGIN
     WHEN 'sorcerer' THEN 6
     WHEN 'wizard' THEN 6
     ELSE 0
-  END THEN
+  END) THEN
     RAISE EXCEPTION 'CHARACTER_HIT_DIE_CLASS_MISMATCH' USING ERRCODE = '22023';
   END IF;
 
