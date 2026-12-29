@@ -69,7 +69,7 @@ type RuntimeCommand = {
     attack_results?: Array<Record<string, unknown>>;
     s02_receipt_id?: string | null;
     receipt_id?: string;
-    feature_key?: "second_wind" | "lay_on_hands";
+    feature_key?: "second_wind" | "lay_on_hands" | "barbarian_rage";
   };
   room_auth: { room_code: string; gm_key?: string };
   trace_id?: string;
@@ -368,7 +368,7 @@ function validateCommand(value: unknown): RuntimeCommand {
         !onlyKeys(value.payload, ["encounter_id", "expected_revision", "receipt_id", "feature_key"]) ||
         typeof value.payload.encounter_id !== "string" || !UUID_RE.test(value.payload.encounter_id) ||
         typeof value.payload.receipt_id !== "string" || !UUID_RE.test(value.payload.receipt_id) ||
-        (value.payload.feature_key !== undefined && !["second_wind", "lay_on_hands"].includes(String(value.payload.feature_key))) ||
+        (value.payload.feature_key !== undefined && !["second_wind", "lay_on_hands", "barbarian_rage"].includes(String(value.payload.feature_key))) ||
         !Number.isSafeInteger(value.payload.expected_revision) ||
         Number(value.payload.expected_revision) !== Number(value.expected_revisions.combat)) {
       throw new Error("COMBAT_CLASS_FEATURE_RECEIPT_COMMAND_INVALID");
@@ -1362,6 +1362,13 @@ export function createHandler(deps: Dependencies = {}) {
           owner_result:ownerResult,receipt_id:ownerResult.receipt_id??command.payload?.receipt_id,
           feature_key:ownerResult.feature_key??command.payload?.feature_key??"second_wind",
           feature_outcome:ownerResult.feature_outcome??null,
+          action:ownerResult.action??null,
+          active:ownerResult.active??null,
+          benefits_active:ownerResult.benefits_active??null,
+          heavy_armor_worn:ownerResult.heavy_armor_worn??null,
+          uses_remaining:ownerResult.uses_remaining??null,
+          maximum_uses:ownerResult.maximum_uses??null,
+          damage_bonus:ownerResult.damage_bonus??null,
           healing_amount:ownerResult.healing_amount??null,
           healed_amount:ownerResult.healed_amount??null,
           points_spent:ownerResult.points_spent??null,

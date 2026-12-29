@@ -41,3 +41,13 @@ test('class feature controls render inside the visible character action panel', 
   assert.match(html, /const classFeaturesHtml=\x60<div class="tool-section"><h4>Sınıfa özel kullanılabilir özellikler/);
   assert.match(html, /<div class="tool-chip-grid">\$\{classActions\}/);
 });
+
+
+test('Barbarian Rage UI uses its signed class-feature receipt handler', () => {
+  assert.match(html, /data-class-feature="barbarian_rage"/);
+  assert.match(html, /data-rage-action="\$\{rageActive\?'end':'start'\}"/);
+  assert.match(html, /app\.querySelectorAll\('\[data-class-feature="barbarian_rage"\]'\)/);
+  assert.match(html, /s02_roll_gm_barbarian_rage_v1/);
+  assert.match(html, /feature_key:'barbarian_rage'/);
+  assert.match(html, /gm-v5-runtime/);
+});

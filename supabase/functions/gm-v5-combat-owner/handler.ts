@@ -203,7 +203,7 @@ function validateOwnerRequest(value: unknown, action: OwnerEnvelope["action"]): 
         !onlyKeys(value.payload, ["encounter_id", "expected_revision", "receipt_id", "feature_key"]) ||
         typeof value.payload.encounter_id !== "string" || !UUID_RE.test(value.payload.encounter_id) ||
         typeof value.payload.receipt_id !== "string" || !UUID_RE.test(value.payload.receipt_id) ||
-        (value.payload.feature_key !== undefined && !["second_wind", "lay_on_hands"].includes(String(value.payload.feature_key))) ||
+        (value.payload.feature_key !== undefined && !["second_wind", "lay_on_hands", "barbarian_rage"].includes(String(value.payload.feature_key))) ||
         !Number.isSafeInteger(value.payload.expected_revision) || Number(value.payload.expected_revision) < 1) {
       throw new Error("OWNER_CLASS_FEATURE_RECEIPT_PAYLOAD_INVALID");
     }
@@ -998,6 +998,8 @@ async function resolveInitiativeOperation(
         const featureKey=payload.feature_key === undefined ? "second_wind" : String(payload.feature_key);
         const rpcName=featureKey === "lay_on_hands"
           ? "gm_v5_apply_s02_lay_on_hands_receipt_v1"
+          : featureKey === "barbarian_rage"
+          ? "gm_v5_apply_s02_barbarian_rage_receipt_v1"
           : "gm_v5_apply_s02_second_wind_receipt_v1";
         const receiptResult=await rpc(fetchImpl,supabaseUrl,serviceKey,
           rpcName,{
