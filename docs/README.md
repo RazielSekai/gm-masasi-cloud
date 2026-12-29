@@ -1,13 +1,13 @@
 # GM Masası — Tek Resmî Test Arayüzü
 
 
-> **Test ve oyuncu kabulü için tek geçerli arayüz:** [GM Masası A16.35.1 · S-02 canlı arayüzünü aç](https://cdn.jsdelivr.net/gh/RazielSekai/gm-masasi-cloud@a8a51f8d11993d8830b39e2d5600840b510e21cf/s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html)
+> **Test ve oyuncu kabulü için tek geçerli arayüz:** [GM Masası A16.35.1 · S-02 canlı arayüzünü aç](https://cdn.jsdelivr.net/gh/RazielSekai/gm-masasi-cloud@main/s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html)
 >
 > Eski V5 test HTML'si artık ayrı bir arayüz olarak kullanılmaz; eski adresi aynı güncel arayüze yönlendirilir. Tarihî HTML dosyaları kaynak/karşılaştırma amacıyla depoda kalabilir, ancak test başlangıç noktası değildir.
 
 ## Canlı oyuncu arayüzü
 
-[GM Masası A16.35.1 · S-02 canlı arayüzünü aç](https://cdn.jsdelivr.net/gh/RazielSekai/gm-masasi-cloud@a8a51f8d11993d8830b39e2d5600840b510e21cf/s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html)
+[GM Masası A16.35.1 · S-02 canlı arayüzünü aç](https://cdn.jsdelivr.net/gh/RazielSekai/gm-masasi-cloud@main/s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html)
 
 ### Harita Motoru v1.4.0
 
@@ -19,7 +19,7 @@ Harici görsel asset kataloğu şimdilik boştur; bu sürüm kaynak obje dosyala
 
 Bu bağlantı, `main` dalında doğrulanan bağımsız HTML dosyasının sabit commit'e bağlı CDN kopyasını sunar. Tarayıcıdaki varsayılan Supabase bağlantı ayarı üretim projesine aittir ve yalnızca publishable anahtar kullanır; service-role anahtarı içermez. Karakter ilerleme kayıtları JWT doğrulamalı `gm-character-save` Edge Function'a gider.
 
-Kaynak HTML: [GitHub'da görüntüle](https://github.com/RazielSekai/gm-masasi-cloud/blob/a8a51f8d11993d8830b39e2d5600840b510e21cf/s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html)
+Kaynak HTML: [GitHub'da görüntüle](https://github.com/RazielSekai/gm-masasi-cloud/blob/main/s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html)
 
 
 A16.35.1 ana arayüzünde şu modüller aynı oda deneyiminde yer alır: S-02 oyuncu sohbeti, V5 imzalı anlatı hattı, karşılaşma/inisiyatif paneli ve S-02 kalıcı kayıtlı Sahne/Mekân sekmesi.
