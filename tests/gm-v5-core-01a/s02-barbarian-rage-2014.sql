@@ -4,6 +4,7 @@ DO $barbarian_rage$
 DECLARE
   v_room uuid := '16000000-0000-4000-8000-000000000001';
   v_player_one uuid := '16400000-0000-4000-8000-000000000001';
+  v_gm uuid := '70000000-0000-4000-8000-000000000001';
   v_player_two uuid := '16400000-0000-4000-8000-000000000002';
   v_user_one uuid := '71000000-0000-4000-8000-000000000001';
   v_user_two uuid := '71000000-0000-4000-8000-000000000002';
@@ -13,6 +14,7 @@ DECLARE
   v_revision bigint;
   v_sheet_revision bigint;
   v_turn_id uuid;
+  v_room_turn integer;
   v_roll jsonb;
   v_apply jsonb;
   v_duplicate jsonb;
@@ -210,7 +212,7 @@ BEGIN
     'sha256:'||repeat('b',64),
     jsonb_build_array(jsonb_build_object(
       'type','damage','target_actor_id',v_player_two::text,
-      'source_actor_id','npc:goblin','amount',8,'damage_type','slashing','magical',false
+      'amount',8,'damage_type','slashing','magical',false
     ))
   );
   SELECT hit_points INTO v_hp_after FROM gm_combat.combatant_states
@@ -264,10 +266,10 @@ BEGIN
    WHERE room_id=v_room AND encounter_id=v_encounter;
   UPDATE gm_s02.class_feature_resources SET uses_remaining=0
    WHERE room_id=v_room AND member_id=v_player_two AND feature_key='barbarian_rage';
-  SELECT turn_no INTO v_turn_id FROM public.dnd_rooms WHERE id=v_room;
+  SELECT turn_no INTO v_room_turn FROM public.dnd_rooms WHERE id=v_room;
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   VALUES
-  (v_room,(v_turn_id::text)::integer,v_player_two,'action',
+  (v_room,v_room_turn,v_player_two,'action',
     '[[GM_REST_V1:'||jsonb_build_object(
       'version',1,'action','request','id',v_long_rest_id,'kind','long',
       'requesterId',v_player_two::text
