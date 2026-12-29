@@ -6,6 +6,7 @@ DO $reaction_state$
 DECLARE
   v_room uuid := '16000000-0000-4000-8000-000000000001';
   v_pc_one uuid := '16400000-0000-4000-8000-000000000001';
+  v_player_user uuid;
   v_second_encounter uuid := '16500000-0000-4000-8000-000000000101';
   v_encounter gm_combat.encounters%ROWTYPE;
   v_turn_state jsonb;
@@ -184,8 +185,15 @@ BEGIN
      SET reaction_used=false,revision=revision+1,updated_at=clock_timestamp()
    WHERE encounter_id=v_encounter.encounter_id;
 
+  SELECT user_id INTO v_player_user
+    FROM gm_s02.bindings
+   WHERE room_id=v_room AND member_id=v_pc_one;
+  IF v_player_user IS NULL THEN
+    RAISE EXCEPTION 'COMBATANT_REACTION_PLAYER_AUTH_BINDING_MISSING';
+  END IF;
   PERFORM set_config('request.jwt.claim.role','authenticated',true);
-  PERFORM set_config('request.jwt.claim.sub',v_pc_one::text,true);
+  -- JWT subject is the Auth user id; the RPC resolves it to the bound character.
+  PERFORM set_config('request.jwt.claim.sub',v_player_user::text,true);
   v_turn_state:=public.s02_get_player_turn_state_v1('GME2E16','fixture-invite-16');
   IF v_turn_state->>'status'<>'ok'
      OR v_turn_state->>'reaction_available'<>'false'
