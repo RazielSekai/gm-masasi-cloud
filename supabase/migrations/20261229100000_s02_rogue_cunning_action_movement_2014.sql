@@ -24,6 +24,44 @@ UPDATE gm_combat.combatant_states
      ELSE 30 END
  WHERE movement_speed_ft=30;
 
+-- Newly seeded combatants inherit walking speed from the approved sheet snapshot.
+CREATE OR REPLACE FUNCTION gm_combat.sync_combatant_walking_speed_2014()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path=pg_catalog
+AS $function$
+DECLARE
+  v_speed_text text;
+  v_speed integer;
+BEGIN
+  IF TG_OP='INSERT' OR NEW.sheet_snapshot IS DISTINCT FROM OLD.sheet_snapshot THEN
+    v_speed_text:=coalesce(
+      nullif(substring(NEW.sheet_snapshot->>'walkingSpeedFt' from '^[0-9]{1,3}'),''),
+      nullif(substring(NEW.sheet_snapshot->>'speedFt' from '^[0-9]{1,3}'),''),
+      nullif(substring(NEW.sheet_snapshot->>'speed' from '^[0-9]{1,3}'),''),
+      nullif(substring(NEW.sheet_snapshot #>> '{speed,walk}' from '^[0-9]{1,3}'),''),
+      nullif(substring(NEW.sheet_snapshot #>> '{speed,walking}' from '^[0-9]{1,3}'),''),
+      nullif(substring(NEW.sheet_snapshot #>> '{statBlock,speed}' from '^[0-9]{1,3}'),''),
+      nullif(substring(NEW.sheet_snapshot #>> '{statBlock,movement,walk}' from '^[0-9]{1,3}'),'')
+    );
+    IF v_speed_text IS NOT NULL THEN
+      v_speed:=v_speed_text::integer;
+      IF v_speed BETWEEN 0 AND 120 AND v_speed%5=0 THEN
+        NEW.movement_speed_ft:=v_speed;
+      ELSE
+        RAISE EXCEPTION 'V5_COMBATANT_WALKING_SPEED_INVALID';
+      END IF;
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$function$;
+ALTER FUNCTION gm_combat.sync_combatant_walking_speed_2014() OWNER TO postgres;
+REVOKE ALL ON FUNCTION gm_combat.sync_combatant_walking_speed_2014() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER gm_combat_sync_combatant_walking_speed_2014
+BEFORE INSERT OR UPDATE OF sheet_snapshot ON gm_combat.combatant_states
+FOR EACH ROW EXECUTE FUNCTION gm_combat.sync_combatant_walking_speed_2014();
+
 -- Preserve the real turn seeding function while replacing its disabled zero budget.
 DO $patch_seed$
 DECLARE
