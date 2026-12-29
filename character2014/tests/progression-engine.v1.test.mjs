@@ -484,7 +484,7 @@ test("çoklu sınıfta Zırhsız Savunma yalnızca ilk kazanılan kaynaktan geli
     racialBonuses: { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 },
     asiChoices: [],
     level: 2,
-    xp: 900
+    xp: 300
   });
   assert.ok(barbarianFirst.classes.barbarian.derived.unarmoredDefense);
   assert.equal(barbarianFirst.classes.monk.derived.unarmoredDefense, undefined);
@@ -498,7 +498,7 @@ test("çoklu sınıfta Zırhsız Savunma yalnızca ilk kazanılan kaynaktan geli
     racialBonuses: { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 },
     asiChoices: [],
     level: 2,
-    xp: 900
+    xp: 300
   });
   assert.ok(monkFirst.classes.monk.derived.unarmoredDefense);
   assert.equal(monkFirst.classes.barbarian.derived.unarmoredDefense, undefined);
