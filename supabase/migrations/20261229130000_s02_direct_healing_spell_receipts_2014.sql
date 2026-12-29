@@ -307,5 +307,27 @@ BEGIN
 END;
 $visibility_patch$;
 
+DO $turn_revision_patch$
+DECLARE
+ v_def text;
+ v_old text := $old$OR (v_roll->>'turn_no')::integer IS DISTINCT FROM v_receipt.turn_no
+     OR v_receipt.turn_no IS DISTINCT FROM (SELECT turn_no FROM public.dnd_rooms WHERE id=p_room_id) THEN$old$;
+ v_new text := $new$OR (v_roll->>'turn_no')::integer IS DISTINCT FROM v_receipt.turn_no
+     OR (v_roll->>'roll_kind'='spell_healing' AND (
+       coalesce(v_roll->>'turn_revision','') !~ '^[0-9]{1,18}
+
+       OR (v_roll->>'turn_revision')::bigint IS DISTINCT FROM p_expected_turn_revision))
+     OR v_receipt.turn_no IS DISTINCT FROM (SELECT turn_no FROM public.dnd_rooms WHERE id=p_room_id) THEN$new$;
+ v_count integer;
+BEGIN
+ SELECT pg_get_functiondef('public.gm_v5_cast_spell_owner_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,jsonb,jsonb,uuid)'::regprocedure)
+  INTO v_def;
+ v_count:=(length(v_def)-length(replace(v_def,v_old,'')))/length(v_old);
+ IF v_count<>1 THEN RAISE EXCEPTION 'SPELL_HEALING_TURN_REVISION_PATCH_SOURCE_MISMATCH: %',v_count; END IF;
+ v_def:=replace(v_def,v_old,v_new);
+ EXECUTE v_def;
+END;
+$turn_revision_patch$;
+
 NOTIFY pgrst,'reload schema';
 COMMIT;
