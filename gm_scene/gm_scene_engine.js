@@ -1353,7 +1353,7 @@ function refineExtendedGeometry(type,g,W,H,seed){
   g.bridge={x:cx-.82,y:wall.y+wall.h-.02,w:1.64,h:g.moat.y+g.moat.h-(wall.y+wall.h)+.04};
   g.towers=[{x:wall.x,y:wall.y,r:1.22,kind:'round'},{x:wall.x+wall.w,y:wall.y,r:1.22,kind:'round'},{x:wall.x,y:wall.y+wall.h,r:1.22,kind:'round'},{x:wall.x+wall.w,y:wall.y+wall.h,r:1.22,kind:'round'}];
   g.walls=[[wall.x,wall.y,wall.x+wall.w,wall.y],[wall.x,wall.y,wall.x,wall.y+wall.h],[wall.x+wall.w,wall.y,wall.x+wall.w,wall.y+wall.h],[wall.x,wall.y+wall.h,cx-gateW/2,wall.y+wall.h],[cx+gateW/2,wall.y+wall.h,wall.x+wall.w,wall.y+wall.h]];
-  g.flags=g.towers.map((t,i)=>({x:t.x,y:t.y-1.02,color:(i+seed.length)%4}));
+  g.keep.x+=r.r(-.18,.18);g.barracks.x+=r.r(-.16,.16);g.stables.x+=r.r(-.16,.16);g.flags=g.towers.map((t,i)=>({x:t.x,y:t.y-1.02,color:r.i(0,3)}));
   g.siegeEngines=[{x:wall.x+wall.w*.21,y:wall.y-1.0,kind:'ballista'},{x:wall.x+wall.w*.79,y:wall.y-1.0,kind:'trebuchet'}];
   g.armory={x:wall.x+2.8,y:wall.y+wall.h*.39,w:W*.105,h:H*.095};
  }
@@ -1365,6 +1365,7 @@ function refineExtendedGeometry(type,g,W,H,seed){
    {x:W*.49,y:H*.78,rx:W*.14,ry:H*.105,kind:'underground-lake'},
    {x:W*.18,y:H*.68,rx:W*.07,ry:H*.08,kind:'abandoned'}
   ];
+  g.chambers.forEach(c=>{c.x+=r.r(-.12,.12);c.y+=r.r(-.10,.10)});
   const c=g.chambers;
   g.tunnels=[
    [{x:.5,y:H*.49},{x:W*.08,y:H*.43},{x:W*.14,y:H*.31},{x:c[0].x,y:c[0].y}],
@@ -1412,10 +1413,10 @@ function refineExtendedGeometry(type,g,W,H,seed){
   const outer=Math.min(W*.39,H*.43),inner=outer*.78;
   g.cx=cx;g.cy=cy;g.outerR=outer;g.innerR=inner;
   g.rooms=[
-   {x:cx-outer*.92,y:cy-outer*.78,w:outer*.70,h:outer*.46,kind:'library'},
-   {x:cx+outer*.22,y:cy-outer*.78,w:outer*.70,h:outer*.46,kind:'laboratory'},
-   {x:cx-outer*.92,y:cy+outer*.32,w:outer*.70,h:outer*.46,kind:'study'},
-   {x:cx+outer*.22,y:cy+outer*.32,w:outer*.70,h:outer*.46,kind:'storage'}
+   {x:cx-outer*.92+r.r(-.12,.12),y:cy-outer*.78,w:outer*.70,h:outer*.46,kind:'library'},
+   {x:cx+outer*.22+r.r(-.12,.12),y:cy-outer*.78,w:outer*.70,h:outer*.46,kind:'laboratory'},
+   {x:cx-outer*.92+r.r(-.12,.12),y:cy+outer*.32,w:outer*.70,h:outer*.46,kind:'study'},
+   {x:cx+outer*.22+r.r(-.12,.12),y:cy+outer*.32,w:outer*.70,h:outer*.46,kind:'storage'}
   ];
   g.walls=[[cx,cy-outer*.76,cx,cy-outer*.25],[cx,cy+outer*.25,cx,cy+outer*.76],[cx-outer*.72,cy,cx-outer*.24,cy],[cx+outer*.24,cy,cx+outer*.72,cy]];
   g.shelves=g.rooms.map((q,i)=>({x:q.x+.16,y:i<2?q.y+.20:q.y+q.h-.58,w:q.w*.70,h:.38,kind:i===1?'vials':'books'}));
@@ -1498,12 +1499,12 @@ function refineExtendedGeometry(type,g,W,H,seed){
   g.rooms=[{x:W*.32,y:H*.19,w:W*.15,h:H*.13,kind:'captain'},{x:W*.53,y:H*.19,w:W*.15,h:H*.13,kind:'chart-room'},{x:W*.32,y:H*.68,w:W*.15,h:H*.12,kind:'galley'},{x:W*.53,y:H*.68,w:W*.15,h:H*.12,kind:'crew'}];
   g.walls=[[W*.5,H*.16,W*.5,H*.34],[W*.27,H*.36,W*.73,H*.36],[W*.27,H*.64,W*.73,H*.64]];
   g.doors=[{x:W*.5,y:H*.36,o:'h'},{x:W*.5,y:H*.64,o:'h'}];
-  g.masts=[{x:W*.5,y:H*.48,r:.62}];
+  g.masts=[{x:W*.5+r.r(-.22,.22),y:H*.48,r:.62}];
   g.sails=[{x:W*.38,y:H*.42,w:W*.24,h:H*.09},{x:W*.39,y:H*.55,w:W*.22,h:H*.07}];
   g.rigging=[[{x:W*.5,y:H*.48},{x:W*.22,y:H*.16}],[{x:W*.5,y:H*.48},{x:W*.78,y:H*.16}],[{x:W*.5,y:H*.48},{x:W*.18,y:H*.82}],[{x:W*.5,y:H*.48},{x:W*.82,y:H*.82}]];
   g.hatches=[{x:W*.32,y:H*.49,w:1.3,h:1.1},{x:W*.65,y:H*.49,w:1.3,h:1.1}];
   g.cannons=[];for(let i=0;i<3;i++){const y=H*(.39+i*.14);g.cannons.push({x:W*.225,y,a:180},{x:W*.775,y,a:0});}
-  g.cargo=[{x:W*.38,y:H*.83},{x:W*.49,y:H*.83},{x:W*.60,y:H*.83}];
+  g.cargo=[{x:W*.38+r.r(-.08,.08),y:H*.83},{x:W*.49+r.r(-.08,.08),y:H*.83},{x:W*.60+r.r(-.08,.08),y:H*.83}];
   g.wheel={x:W*.5,y:H*.115,r:.43};
   g.railings=[{x:W*.22,y:H*.15,w:W*.56,h:.04},{x:W*.16,y:H*.32,w:.04,h:H*.34},{x:W*.84,y:H*.32,w:.04,h:H*.34}];
   g.lifeboats=[{x:W*.105,y:H*.65,w:2.0,h:1.05},{x:W*.895,y:H*.65,w:2.0,h:1.05}];
@@ -1512,15 +1513,15 @@ function refineExtendedGeometry(type,g,W,H,seed){
   g.grounds={x:1.1,y:1.1,w:W-2.2,h:H-2.2};
   g.mainHall={x:W*.35,y:H*.11,w:W*.30,h:H*.21};
   g.wings=[{x:W*.08,y:H*.36,w:W*.22,h:H*.35,kind:'west'},{x:W*.70,y:H*.36,w:W*.22,h:H*.35,kind:'east'}];
-  g.courtyard={x:W*.36,y:H*.39,w:W*.28,h:H*.25};
+  g.courtyard={x:W*.36+r.r(-.08,.08),y:H*.39,w:W*.28,h:H*.25};
   g.rooms=[{x:W*.38,y:H*.14,w:W*.11,h:H*.14,kind:'ballroom'},{x:W*.51,y:H*.14,w:W*.11,h:H*.14,kind:'dining'},{x:W*.11,y:H*.39,w:W*.16,h:H*.12,kind:'library'},{x:W*.11,y:H*.55,w:W*.16,h:H*.12,kind:'guest'},{x:W*.73,y:H*.39,w:W*.16,h:H*.12,kind:'study'},{x:W*.73,y:H*.55,w:W*.16,h:H*.12,kind:'servants'}];
   g.walls=[[W*.35,H*.11,W*.65,H*.11],[W*.35,H*.32,W*.65,H*.32],[W*.35,H*.11,W*.35,H*.32],[W*.65,H*.11,W*.65,H*.32],[W*.08,H*.36,W*.30,H*.36],[W*.08,H*.71,W*.30,H*.71],[W*.70,H*.36,W*.92,H*.36],[W*.70,H*.71,W*.92,H*.71]];
   g.doors=[{x:W*.5,y:H*.32,o:'h'},{x:W*.30,y:H*.52,o:'v'},{x:W*.70,y:H*.52,o:'v'}];
   g.windows=Array.from({length:8},(_,i)=>({x:W*(.12+i*.105),y:H*.36,o:'h'}));
   g.stairs=[{x:W*.28,y:H*.45,w:1.45,h:2.9},{x:W*.72,y:H*.45,w:1.45,h:2.9}];
-  g.gardens=[{x:W*.06,y:H*.08,w:W*.21,h:H*.18},{x:W*.73,y:H*.08,w:W*.21,h:H*.18},{x:W*.38,y:H*.79,w:W*.24,h:H*.11}];
-  g.fountain={x:W*.5,y:H*.515,r:.95};
-  g.serviceCorridors=[[{x:W*.075,y:H*.75},{x:W*.075,y:H*.86},{x:W*.31,y:H*.86},{x:W*.31,y:H*.75},{x:W*.69,y:H*.75},{x:W*.69,y:H*.86},{x:W*.925,y:H*.86},{x:W*.925,y:H*.75}]];
+  g.gardens=[{x:W*.06,y:H*.08,w:W*.21,h:H*.18},{x:W*.73,y:H*.08,w:W*.21,h:H*.18},{x:W*.39,y:H*.025,w:W*.22,h:H*.065}];
+  g.fountain={x:W*.5+r.r(-.12,.12),y:H*.515+r.r(-.10,.10),r:.92};
+  g.serviceCorridors=[[{x:W*.075,y:H*.75},{x:W*.075,y:H*.94},{x:W*.31,y:H*.94},{x:W*.31,y:H*.75},{x:W*.69,y:H*.75},{x:W*.69,y:H*.94},{x:W*.925,y:H*.94},{x:W*.925,y:H*.75}]];
   g.carriageDrive=[{x:W*.5,y:H-.2},{x:W*.5,y:H*.91},{x:W*.5,y:H*.78},{x:W*.5,y:H*.67}];
   g.hedges=[{x:W*.07,y:H*.29,w:W*.20,h:.28},{x:W*.73,y:H*.29,w:W*.20,h:.28}];
  }
@@ -1529,10 +1530,10 @@ function refineExtendedGeometry(type,g,W,H,seed){
   g.rooms=[{x:leftX,y:topY,w:sideW,h:topH,kind:'guard-post'},{x:midX,y:topY,w:midW,h:topH,kind:'interrogation'},{x:rightX,y:topY,w:sideW,h:topH,kind:'crypt'},{x:leftX,y:midY,w:sideW,h:midH,kind:'cells'},{x:midX,y:midY,w:midW,h:midH,kind:'central-hall'},{x:rightX,y:midY,w:sideW,h:midH,kind:'chapel'},{x:W*.09,y:botY,w:W*.25,h:botH,kind:'cistern'},{x:W*.66,y:botY,w:W*.25,h:botH,kind:'escape'}];
   const guard=g.rooms[0],interrogation=g.rooms[1],crypt=g.rooms[2],cellsRoom=g.rooms[3],central=g.rooms[4],chapel=g.rooms[5],cistern=g.rooms[6],escape=g.rooms[7];
   g.corridors=[[{x:guard.x+guard.w,y:guard.y+guard.h*.58},{x:W*.35,y:guard.y+guard.h*.58},{x:W*.35,y:central.y+central.h*.48},{x:central.x,y:central.y+central.h*.48}],[{x:central.x+central.w,y:central.y+central.h*.48},{x:W*.65,y:central.y+central.h*.48},{x:W*.65,y:crypt.y+crypt.h*.58},{x:crypt.x,y:crypt.y+crypt.h*.58}],[{x:cellsRoom.x+cellsRoom.w*.5,y:cellsRoom.y+cellsRoom.h},{x:cellsRoom.x+cellsRoom.w*.5,y:H*.70},{x:cistern.x+cistern.w*.5,y:cistern.y}],[{x:chapel.x+chapel.w*.5,y:chapel.y+chapel.h},{x:chapel.x+chapel.w*.5,y:H*.70},{x:escape.x+escape.w*.5,y:escape.y}]];
-  g.cells=Array.from({length:4},(_,i)=>({x:cellsRoom.x+.38+i*(cellsRoom.w-1.0)/4,y:cellsRoom.y+.9,w:(cellsRoom.w-1.2)/4,h:cellsRoom.h-1.7,id:'cell-'+(i+1)}));
+  g.cells=Array.from({length:4},(_,i)=>({x:cellsRoom.x+.38+i*(cellsRoom.w-1.0)/4+r.r(-.035,.035),y:cellsRoom.y+.9,w:(cellsRoom.w-1.2)/4,h:cellsRoom.h-1.7,id:'cell-'+(i+1)}));
   g.gates=[{x:central.x-.35,y:central.y+central.h*.48,o:'v',kind:'iron'},{x:central.x+central.w-.5,y:central.y+central.h*.48,o:'v',kind:'iron'},{x:W*.5,y:H*.72,o:'h',kind:'sealed'}];
   g.guardPosts=[{x:guard.x+1.0,y:guard.y+1.0},{x:crypt.x+crypt.w-1.1,y:crypt.y+1.0},{x:central.x+central.w*.5,y:central.y+central.h*.5}];
-  g.oubliettes=[{x:interrogation.x+interrogation.w*.32,y:interrogation.y+interrogation.h*.6,r:.52},{x:interrogation.x+interrogation.w*.70,y:interrogation.y+interrogation.h*.6,r:.48}];
+  g.oubliettes=[{x:interrogation.x+interrogation.w*.32+r.r(-.08,.08),y:interrogation.y+interrogation.h*.6,r:.52},{x:interrogation.x+interrogation.w*.70+r.r(-.08,.08),y:interrogation.y+interrogation.h*.6,r:.48}];
   g.tortureChamber=interrogation;g.chapel=chapel;
   g.crypts=[{x:crypt.x+.55,y:crypt.y+1.0,w:1.9,h:1.25},{x:crypt.x+crypt.w-2.45,y:crypt.y+1.0,w:1.9,h:1.25}];
   g.staircases=[{x:cistern.x+.5,y:cistern.y+cistern.h-1.9,w:1.35,h:1.35},{x:escape.x+escape.w-1.85,y:escape.y+escape.h-1.9,w:1.35,h:1.35}];
@@ -1545,13 +1546,13 @@ function refineExtendedGeometry(type,g,W,H,seed){
   g.bounds={x:2,y:2,w:W-4,h:H-4};g.rooms=rooms;g.ritualHall=rooms[2];g.initiation=rooms[4];g.archive=rooms[1];
   g.passages=[[{x:rooms[0].x+rooms[0].w,y:H*.22},{x:W*.32,y:H*.22},{x:rooms[2].x,y:H*.22}],[{x:rooms[1].x,y:H*.22},{x:W*.68,y:H*.22},{x:rooms[2].x+rooms[2].w,y:H*.22}],[{x:W*.5,y:rooms[2].y+rooms[2].h},{x:W*.5,y:H*.66}],[{x:rooms[3].x+rooms[3].w,y:H*.78},{x:W*.34,y:H*.78},{x:rooms[5].x,y:H*.76}],[{x:rooms[4].x,y:H*.78},{x:W*.66,y:H*.78},{x:rooms[5].x+rooms[5].w,y:H*.76}]];
   g.secretEntrances=[{x:W*.035,y:H*.50,hidden:true},{x:W*.965,y:H*.88,hidden:true}];
-  g.altar={x:W*.475,y:H*.235,w:W*.05,h:H*.052};g.idol={x:W*.5,y:H*.165,r:.48};
+  g.altar={x:W*.475,y:H*.235,w:W*.05,h:H*.052};g.idol={x:W*.5+r.r(-.08,.08),y:H*.165,r:.48};
   g.cells=[{x:rooms[3].x+.65,y:rooms[3].y+.85,w:2.0,h:rooms[3].h-1.7},{x:rooms[3].x+3.0,y:rooms[3].y+.85,w:2.0,h:rooms[3].h-1.7}];
   g.guardPosts=[{x:rooms[0].x+1.0,y:rooms[0].y+1.0},{x:rooms[1].x+rooms[1].w-1.0,y:rooms[1].y+1.0},{x:W*.5,y:H*.52}];
   g.braziers=[{x:W*.405,y:H*.22},{x:W*.595,y:H*.22},{x:W*.405,y:H*.34},{x:W*.595,y:H*.34}].map(p=>({x:p.x,y:p.y,r:.20}));
   g.runes=Array.from({length:16},(_,i)=>({x:W*.5+Math.cos(i*Math.PI/8)*W*.083,y:H*.275+Math.sin(i*Math.PI/8)*H*.09,a:i*Math.PI/8}));
   g.escapeRoutes=[[{x:W*.5,y:H*.87},{x:W*.68,y:H*.91},{x:W*.88,y:H*.91},{x:W*.965,y:H*.96}]];
-  g.wardStones=[{x:W*.32,y:H*.52},{x:W*.68,y:H*.52},{x:W*.5,y:H*.61}];
+  g.wardStones=[{x:W*.32+r.r(-.08,.08),y:H*.52},{x:W*.68+r.r(-.08,.08),y:H*.52},{x:W*.5,y:H*.61+r.r(-.08,.08)}];
  }
  return g;
 }
