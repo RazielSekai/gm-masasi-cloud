@@ -37,7 +37,7 @@ BEGIN
     SELECT jsonb_object_agg(k,'[]'::jsonb) INTO v_geometry
       FROM unnest(v_keys) AS key_list(k);
 
-    IF jsonb_object_length(v_geometry) <> cardinality(v_keys) THEN
+    IF (SELECT count(*) FROM jsonb_object_keys(v_geometry)) <> cardinality(v_keys) THEN
       RAISE EXCEPTION 'S02_SCENE_15_FAMILY_GEOMETRY_KEYS_INCOMPLETE (%): %',v_type,v_geometry;
     END IF;
 
