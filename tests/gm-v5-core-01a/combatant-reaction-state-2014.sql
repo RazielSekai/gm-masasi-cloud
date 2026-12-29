@@ -166,10 +166,12 @@ BEGIN
     FROM gm_combat.combatant_states
    WHERE encounter_id=v_second_encounter AND actor_id=v_pc_one::text;
 
-  IF NOT (SELECT reaction_available FROM gm_combat.combatant_reaction_states
+  IF (SELECT reaction_available FROM gm_combat.combatant_reaction_states
        WHERE encounter_id=v_encounter.encounter_id AND actor_id=v_pc_one::text)
-     OR NOT (SELECT reaction_available FROM gm_combat.combatant_reaction_states
-       WHERE encounter_id=v_second_encounter AND actor_id=v_pc_one::text) THEN
+       IS DISTINCT FROM false
+     OR (SELECT reaction_available FROM gm_combat.combatant_reaction_states
+       WHERE encounter_id=v_second_encounter AND actor_id=v_pc_one::text)
+       IS DISTINCT FROM true THEN
     RAISE EXCEPTION 'COMBATANT_REACTION_ENCOUNTER_SCOPE_ISOLATION_FAILED';
   END IF;
 
