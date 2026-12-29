@@ -152,6 +152,9 @@ DECLARE
   v_resource jsonb;
   v_max numeric;
   v_current numeric;
+  v_hp integer;
+  v_max_hp integer;
+  v_hit_die integer;
   v_ack_text text;
   v_ack_level integer;
 BEGIN
@@ -215,7 +218,11 @@ BEGIN
      OR jsonb_typeof(v_sheet->'features') IS DISTINCT FROM 'array'
      OR jsonb_typeof(v_sheet->'pendingChoices') IS DISTINCT FROM 'array'
      OR jsonb_typeof(v_sheet->'abilityScores') IS DISTINCT FROM 'object'
-     OR jsonb_typeof(v_sheet->'hitDice') IS DISTINCT FROM 'object' THEN
+     OR jsonb_typeof(v_sheet->'hitDice') IS DISTINCT FROM 'object'
+     OR jsonb_typeof(v_sheet->'hitPointCalculation') IS DISTINCT FROM 'object'
+     OR jsonb_typeof(v_sheet->'hp') IS DISTINCT FROM 'number'
+     OR jsonb_typeof(v_sheet->'maxHp') IS DISTINCT FROM 'number'
+     OR jsonb_typeof(v_sheet->'hitDie') IS DISTINCT FROM 'number' THEN
     RAISE EXCEPTION 'CHARACTER_PROGRESSION_ENVELOPE_INVALID' USING ERRCODE = '22023';
   END IF;
 
@@ -244,6 +251,178 @@ BEGIN
   v_class_level := (v_sheet->'classLevels'->>v_primary_class)::integer;
   IF v_total_level < 1 OR v_total_level > 20 OR v_class_level <> v_total_level THEN
     RAISE EXCEPTION 'CHARACTER_PROGRESSION_LEVEL_INVALID' USING ERRCODE = '22023';
+  END IF;
+
+  -- HP and Hit Dice are calculated by the canonical 2014 progression engine.
+  -- The legacy save routine still validates the character, but its derived HP
+  -- result is overwritten below by this revision-guarded server projection.
+  v_hp := (v_sheet->>'hp')::integer;
+  v_max_hp := (v_sheet->>'maxHp')::integer;
+  v_hit_die := (v_sheet->>'hitDie')::integer;
+  IF v_max_hp < 1 OR v_max_hp > 1000000
+     OR v_hp < 0 OR v_hp > v_max_hp
+     OR v_hit_die NOT IN (6,8,10,12)
+     OR jsonb_typeof(p_character->'hp') IS DISTINCT FROM 'number'
+     OR jsonb_typeof(p_character->'maxHp') IS DISTINCT FROM 'number'
+     OR jsonb_typeof(p_character->'hitDie') IS DISTINCT FROM 'number'
+     OR (p_character->>'hp')::integer <> v_hp
+     OR (p_character->>'maxHp')::integer <> v_max_hp
+     OR (p_character->>'hitDie')::integer <> v_hit_die THEN
+    RAISE EXCEPTION 'CHARACTER_HP_PROJECTION_INVALID' USING ERRCODE = '22023';
+  END IF;
+
+  IF v_hit_die <> CASE v_primary_class
+    WHEN 'barbarian' THEN 12
+    WHEN 'fighter' THEN 10
+    WHEN 'paladin' THEN 10
+    WHEN 'ranger' THEN 10
+    WHEN 'bard' THEN 8
+    WHEN 'cleric' THEN 8
+    WHEN 'druid' THEN 8
+    WHEN 'monk' THEN 8
+    WHEN 'rogue' THEN 8
+    WHEN 'warlock' THEN 8
+    WHEN 'sorcerer' THEN 6
+    WHEN 'wizard' THEN 6
+    ELSE 0
+  END THEN
+    RAISE EXCEPTION 'CHARACTER_HIT_DIE_CLASS_MISMATCH' USING ERRCODE = '22023';
+  END IF;
+
+  IF jsonb_object_length(v_sheet->'hitDice') <> 1
+     OR jsonb_typeof(v_sheet->'hitDice'->('d' || v_hit_die::text)) IS DISTINCT FROM 'number'
+     OR coalesce(v_sheet->'hitDice'->>('d' || v_hit_die::text),'') !~ '^[0-9]{1,2}
+  IF v_ack_text IS NOT NULL AND v_ack_text ~ '^[0-9]{1,2}$' THEN
+    v_ack_level := v_ack_text::integer;
+    IF EXISTS (
+      SELECT 1
+        FROM jsonb_array_elements(v_sheet->'pendingChoices') AS pending(value)
+       WHERE coalesce(pending.value->>'classLevel','') ~ '^[0-9]{1,2}$'
+         AND (pending.value->>'classLevel')::integer = v_ack_level
+    ) THEN
+      RAISE EXCEPTION 'LEVEL_UP_CHOICES_PENDING' USING ERRCODE = '22023';
+    END IF;
+  END IF;
+
+  -- Validate resource balances before any legacy character write.
+  IF jsonb_object_length(v_resources) > 80 THEN
+    RAISE EXCEPTION 'CHARACTER_RESOURCE_COUNT_INVALID' USING ERRCODE = '22023';
+  END IF;
+  FOR v_resource_key, v_resource IN SELECT key, value FROM jsonb_each(v_resources)
+  LOOP
+    IF v_resource_key !~ '^[a-z_]+\.[a-z_]+$'
+       OR jsonb_typeof(v_resource) IS DISTINCT FROM 'object'
+       OR NOT (v_resource ? 'max')
+       OR NOT (v_resource ? 'current') THEN
+      RAISE EXCEPTION 'CHARACTER_RESOURCE_ENTRY_INVALID' USING ERRCODE = '22023';
+    END IF;
+
+    IF jsonb_typeof(v_resource->'max') = 'number' THEN
+      IF jsonb_typeof(v_resource->'current') IS DISTINCT FROM 'number' THEN
+        RAISE EXCEPTION 'CHARACTER_RESOURCE_CURRENT_INVALID' USING ERRCODE = '22023';
+      END IF;
+      v_max := (v_resource->>'max')::numeric;
+      v_current := (v_resource->>'current')::numeric;
+      IF v_max < 0 OR v_max > 100000 OR v_current < 0 OR v_current > v_max THEN
+        RAISE EXCEPTION 'CHARACTER_RESOURCE_BALANCE_INVALID' USING ERRCODE = '22023';
+      END IF;
+    ELSIF jsonb_typeof(v_resource->'max') = 'null' THEN
+      IF jsonb_typeof(v_resource->'current') IS DISTINCT FROM 'null' THEN
+        RAISE EXCEPTION 'CHARACTER_RESOURCE_UNLIMITED_INVALID' USING ERRCODE = '22023';
+      END IF;
+    ELSE
+      RAISE EXCEPTION 'CHARACTER_RESOURCE_MAX_INVALID' USING ERRCODE = '22023';
+    END IF;
+  END LOOP;
+
+  -- Legacy V4 -> V3 -> V2 remains the authoritative character validation and
+  -- level-up queue. It continues to enforce the current single-class save rules.
+  v_saved_ok := public.dnd_save_character_v4(
+    p_code, p_invite, p_member_id, p_character
+  );
+  IF NOT coalesce(v_saved_ok, false) THEN
+    RAISE EXCEPTION 'CHARACTER_SAVE_LEGACY_VALIDATION_FAILED';
+  END IF;
+
+  SELECT coalesce(character, '{}'::jsonb)
+    INTO v_saved
+    FROM public.dnd_players
+   WHERE id = p_member_id
+     AND room_id = v_room_id
+     AND role = 'player'
+   FOR UPDATE;
+
+  IF coalesce(nullif(v_saved->>'level','')::integer, 0) <> v_total_level THEN
+    RAISE EXCEPTION 'CHARACTER_PROGRESSION_XP_LEVEL_MISMATCH' USING ERRCODE = '22023';
+  END IF;
+
+  v_saved_class_key := CASE lower(trim(coalesce(v_saved->>'class','')))
+    WHEN 'barbarian' THEN 'barbarian'
+    WHEN 'bard' THEN 'bard'
+    WHEN 'cleric' THEN 'cleric'
+    WHEN 'druid' THEN 'druid'
+    WHEN 'fighter' THEN 'fighter'
+    WHEN 'monk' THEN 'monk'
+    WHEN 'paladin' THEN 'paladin'
+    WHEN 'ranger' THEN 'ranger'
+    WHEN 'rogue' THEN 'rogue'
+    WHEN 'sorcerer' THEN 'sorcerer'
+    WHEN 'warlock' THEN 'warlock'
+    WHEN 'wizard' THEN 'wizard'
+    ELSE NULL
+  END;
+  IF v_saved_class_key IS DISTINCT FROM v_primary_class THEN
+    RAISE EXCEPTION 'CHARACTER_PROGRESSION_CLASS_MISMATCH' USING ERRCODE = '22023';
+  END IF;
+
+  UPDATE public.dnd_players
+     SET character = v_saved || jsonb_build_object(
+       'classLevels', v_sheet->'classLevels',
+       'classOrder', v_sheet->'classOrder',
+       'classProgressionV1', v_sheet,
+       'classResources', v_resources,
+       'hp', v_hp,
+       'maxHp', v_max_hp,
+       'hitDie', v_hit_die,
+       'hitDice', v_sheet->'hitDice',
+       'proficiencyBonus', (v_sheet->>'proficiencyBonus')::integer,
+       'savingThrowProficiencies', v_sheet->'savingThrowProficiencies'
+     )
+   WHERE id = p_member_id
+     AND room_id = v_room_id
+     AND role = 'player';
+
+  RETURN jsonb_build_object(
+    'status', 'committed',
+    'member_id', p_member_id,
+    'class', v_primary_class,
+    'level', v_total_level,
+    'class_progression_version', 1
+  );
+END;
+$function$;
+
+ALTER FUNCTION public.gm_s02_save_character_progression_v1(text,text,uuid,uuid,text,jsonb,jsonb)
+  OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.gm_s02_save_character_progression_v1(text,text,uuid,uuid,text,jsonb,jsonb)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.gm_s02_save_character_progression_v1(text,text,uuid,uuid,text,jsonb,jsonb)
+  TO service_role;
+
+-- Keep the authenticated legacy RPC available during the standalone-HTML
+-- rollout. Already-opened and cached S-02 pages may still call it directly.
+-- The new main-branch UI uses gm-character-save; after the client cutover is
+-- verified, a separate hardening migration can revoke this compatibility path.
+REVOKE ALL ON FUNCTION public.s02_save(text,text,jsonb)
+  FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.s02_save(text,text,jsonb)
+  TO authenticated;
+
+NOTIFY pgrst, 'reload schema';
+COMMIT;
+
+     OR (v_sheet->'hitDice'->>('d' || v_hit_die::text))::integer <> v_total_level THEN
+    RAISE EXCEPTION 'CHARACTER_HIT_DICE_POOL_INVALID' USING ERRCODE = '22023';
   END IF;
 
   v_ack_text := nullif(trim(p_character->>'levelUpAcknowledgeLevel'), '');
