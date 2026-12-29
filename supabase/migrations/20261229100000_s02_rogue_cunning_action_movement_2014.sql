@@ -950,8 +950,106 @@ END;
 $function$;
 
 ALTER FUNCTION public.s02_rogue_cunning_action_v1(text,text,uuid,bigint,bigint,text) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.s02_rogue_cunning_action_v1(text,text,uuid,bigint,bigint,text) FROM PUBLIC,anon;
+REVOKE ALL ON FUNCTION public.s02_rogue_cunning_action_v1(text,text,uuid,bigint,bigint,text) FROM PUBLIC,anon,service_role;
 GRANT EXECUTE ON FUNCTION public.s02_rogue_cunning_action_v1(text,text,uuid,bigint,bigint,text) TO authenticated;
+
+-- Minimal player-scoped read model for the class-feature UI.
+-- It returns only the caller's turn budget and own bound token, never the roster or NPC state.
+CREATE OR REPLACE FUNCTION public.s02_get_player_turn_state_v1(
+  p_code text,
+  p_invite text
+) RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path=pg_catalog,public,gm_s02,gm_combat,gm_scene
+AS $function$
+DECLARE
+  v_room public.dnd_rooms;
+  v_member uuid;
+  v_encounter gm_combat.encounters%ROWTYPE;
+  v_turn gm_combat.turn_economy%ROWTYPE;
+  v_state gm_combat.combatant_states%ROWTYPE;
+  v_scene gm_scene.room_scenes%ROWTYPE;
+  v_token jsonb;
+  v_token_count integer;
+  v_is_current_turn boolean:=false;
+BEGIN
+  IF current_setting('request.jwt.claim.role',true) IS DISTINCT FROM 'authenticated' THEN
+    RAISE EXCEPTION 'S02_PLAYER_TURN_STATE_AUTHENTICATED_USER_REQUIRED';
+  END IF;
+  v_room:=gm_s02.room(p_code);
+  IF v_room.invite_key IS DISTINCT FROM btrim(coalesce(p_invite,'')) THEN
+    RAISE EXCEPTION 'S02_ROOM_INVITE_INVALID';
+  END IF;
+  v_member:=gm_s02.member(v_room.id);
+
+  SELECT * INTO v_encounter FROM gm_combat.encounters
+   WHERE room_id=v_room.id AND status='active'
+   ORDER BY updated_at DESC,created_at DESC,encounter_id
+   LIMIT 1;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('status','no_active_encounter','member_id',v_member,
+      'is_current_turn',false,'scene_revision',0,'own_token',null);
+  END IF;
+
+  SELECT * INTO v_turn FROM gm_combat.turn_economy
+   WHERE room_id=v_room.id AND encounter_id=v_encounter.encounter_id;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('status','turn_economy_missing','member_id',v_member,
+      'encounter_id',v_encounter.encounter_id,'encounter_revision',v_encounter.revision,
+      'scene_revision',0,'own_token',null);
+  END IF;
+
+  SELECT * INTO v_state FROM gm_combat.combatant_states
+   WHERE room_id=v_room.id AND encounter_id=v_encounter.encounter_id
+     AND actor_id=v_member::text AND actor_type='player';
+  SELECT * INTO v_scene FROM gm_scene.room_scenes WHERE room_id=v_room.id;
+
+  IF FOUND AND v_scene.room_id IS NOT NULL THEN
+    SELECT count(*),min(e.value) INTO v_token_count,v_token
+      FROM jsonb_array_elements(coalesce(v_scene.scene_json->'entities','[]'::jsonb))
+           WITH ORDINALITY e(value,ordinality)
+     WHERE e.value->>'actorId'=v_member::text;
+  ELSE
+    v_token_count:=0;
+  END IF;
+
+  v_is_current_turn:=
+    v_turn.actor_id=v_member::text
+    AND coalesce(v_encounter.initiative_state->>'current_actor_id',
+      v_encounter.initiative_state->'order'->v_turn.turn_index->>'actor_id')=v_member::text;
+
+  RETURN jsonb_build_object(
+    'status','ok',
+    'member_id',v_member,
+    'encounter_id',v_encounter.encounter_id,
+    'encounter_revision',v_encounter.revision,
+    'turn_id',v_turn.turn_id,
+    'turn_revision',v_turn.revision,
+    'round',v_turn.round_no,
+    'turn_index',v_turn.turn_index,
+    'is_current_turn',v_is_current_turn,
+    'action_used',v_turn.action_used,
+    'bonus_action_used',v_turn.bonus_action_used,
+    'reaction_used',v_turn.reaction_used,
+    'cunning_action_used',v_turn.cunning_action_used,
+    'movement_speed_ft',coalesce(v_state.movement_speed_ft,0),
+    'movement_remaining_ft',v_turn.movement_remaining_ft,
+    'dash_movement_ft',v_turn.dash_movement_ft,
+    'diagonal_steps_used',v_turn.diagonal_steps_used,
+    'scene_revision',coalesce(v_scene.revision,0),
+    'own_token_bound',coalesce(v_token_count,0)=1,
+    'own_token',CASE WHEN v_token_count=1 THEN jsonb_build_object(
+      'x',v_token->>'x','y',v_token->>'y','entity_id',v_token->>'id'
+    ) ELSE null END
+  );
+END;
+$function$;
+
+ALTER FUNCTION public.s02_get_player_turn_state_v1(text,text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.s02_get_player_turn_state_v1(text,text) FROM PUBLIC,anon,service_role;
+GRANT EXECUTE ON FUNCTION public.s02_get_player_turn_state_v1(text,text) TO authenticated;
 
 NOTIFY pgrst,'reload schema';
 COMMIT;
