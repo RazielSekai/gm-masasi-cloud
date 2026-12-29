@@ -361,10 +361,14 @@ REVOKE ALL ON FUNCTION public.gm_s02_save_character_progression_v1(text,text,uui
 GRANT EXECUTE ON FUNCTION public.gm_s02_save_character_progression_v1(text,text,uuid,uuid,text,jsonb,jsonb)
   TO service_role;
 
--- The UI has moved to the JWT-verified Edge Function. Revoke the old direct
--- S-02 write path so the server-derived progression cannot be bypassed.
+-- Keep the authenticated legacy RPC available during the standalone-HTML
+-- rollout. Already-opened and cached S-02 pages may still call it directly.
+-- The new main-branch UI uses gm-character-save; after the client cutover is
+-- verified, a separate hardening migration can revoke this compatibility path.
 REVOKE ALL ON FUNCTION public.s02_save(text,text,jsonb)
-  FROM PUBLIC, anon, authenticated;
+  FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.s02_save(text,text,jsonb)
+  TO authenticated;
 
 NOTIFY pgrst, 'reload schema';
 COMMIT;
