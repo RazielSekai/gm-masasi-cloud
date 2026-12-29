@@ -188,8 +188,13 @@ BEGIN
      ) THEN
     RAISE EXCEPTION 'S02_CHARACTER_PROGRESSION_WRITER_GRANT_TOO_BROAD';
   END IF;
-  IF has_function_privilege('authenticated', 'public.s02_save(text,text,jsonb)', 'EXECUTE') THEN
-    RAISE EXCEPTION 'S02_LEGACY_DIRECT_CHARACTER_SAVE_STILL_GRANTED';
+  -- Legacy standalone clients remain supported until the updated HTML is
+  -- confirmed in use. Anonymous users must still have no direct write access.
+  IF NOT has_function_privilege('authenticated', 'public.s02_save(text,text,jsonb)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'S02_LEGACY_CHARACTER_SAVE_COMPATIBILITY_PERMISSION_MISSING';
+  END IF;
+  IF has_function_privilege('anon', 'public.s02_save(text,text,jsonb)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'S02_LEGACY_CHARACTER_SAVE_ANON_GRANT_TOO_BROAD';
   END IF;
   IF NOT has_function_privilege(
        'authenticated',
