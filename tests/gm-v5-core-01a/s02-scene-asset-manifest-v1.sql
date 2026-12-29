@@ -200,8 +200,8 @@ BEGIN
   END;
   IF NOT v_caught THEN RAISE EXCEPTION 'S02_SCENE_UNSUPPORTED_SURFACE_ACCEPTED'; END IF;
 
-  v_bad_file := jsonb_set(v_scene,'{entities,0,surfaceId}','"e-2"'::jsonb);
-  v_bad_file := jsonb_set(v_bad_file,'{entities,0,parentId}','"e-2"'::jsonb);
+  v_bad_file := jsonb_set(v_scene,'{entities,0,parentId}','"e-2"'::jsonb);
+  v_bad_file := v_bad_file #- '{entities,1,surfaceId}';
   v_caught := false;
   BEGIN
     PERFORM public.s02_scene_save_v1(
