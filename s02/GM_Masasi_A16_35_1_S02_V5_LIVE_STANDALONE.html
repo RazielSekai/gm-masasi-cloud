@@ -1778,7 +1778,7 @@ function genInn(r,W,H){
  for(let i=0,n=r.i(6,9);i<900&&barrels.length<n;i++){
   const z=r()<.7?sto:kit,x=r.r(z.x+1.15,z.x+z.w-1.15),y=r.r(z.y+1,z.y+z.h-1),box={x:x-.5,y:y-.5,w:1,h:1};
   if(hit(box,stairs,.2)||hit(box,oven,.4)||hit(box,counter,.35)||doorBoxes.some(d=>hit(box,d,.1))||
-     barrels.some(o=>Math.hypot(o.x-x,o.y-y)<1.25))continue;
+     barrels.some(o=>hit(box,{x:o.x-.5,y:o.y-.5,w:1,h:1},.04)))continue;
   barrels.push({x,y});
  }
  const storageProps=[];
@@ -1786,7 +1786,7 @@ function genInn(r,W,H){
   const x=r.r(sto.x+1.6,sto.x+sto.w-1.6),y=r.r(sto.y+3.65,sto.y+sto.h-.8),box={x:x-.48,y:y-.48,w:.96,h:.96};
   if(hit(box,stairs,.2)||hit(box,oven,.2)||hit(box,counter,.2)||doorBoxes.some(d=>hit(box,d,.1))||
      barrels.some(p=>hit(box,{x:p.x-.45,y:p.y-.45,w:.9,h:.9},.15))||
-     storageProps.some(p=>Math.hypot(p.x-x,p.y-y)<1.35))continue;
+     storageProps.some(p=>hit(box,{x:p.x-.48,y:p.y-.48,w:.96,h:.96},.04)))continue;
   storageProps.push({x,y,kind:i%2?'sack':'crate'});
  }
  const porch={x:dS-1.5,y:by+bh+.08,w:5,h:1.35};
