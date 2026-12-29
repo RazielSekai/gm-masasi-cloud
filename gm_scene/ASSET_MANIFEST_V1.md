@@ -81,6 +81,8 @@ Aynı katmanda nesneler Y koordinatına ve ardından sabit kimliğe göre sıral
 - `resolveAsset(manifest, assetId, version)`: tam kimlik/sürüm eşleşmesini çözer.
 - `addEntity(scene, entity, manifest)`: asset tabanlı nesne ekler ve yerleşimi denetler.
 - `moveEntity(scene, id, position, manifest)`: nesneyi taşır/döndürür; başarısız yerleşimde eski koordinatları geri yükler.
+- `setEntityVariant(scene, id, variant, manifest)`: nesnenin görsel varyantını değiştirir.
+- `updateEntityState(scene, id, patch)` / `setEntityState(scene, id, state)`: durum alanlarını birleştirir veya bütünüyle değiştirir; JSON'a yazılır.
 - `attachEntity(scene, childId, parentId, {x,y}, manifest)`: eşyayı destek yüzeyine yerel koordinatla bağlar.
 - `detachEntity(scene, id, manifest)`: eşyayı dünya koordinatına ayırır.
 - `getEntityWorldPose(scene, id)`: bağlı nesnenin dünya koordinat/dönüşünü verir.
