@@ -1186,65 +1186,7 @@ export function createHandler(deps: Dependencies = {}) {
       const { userId, isAnonymous } = await authenticateUser(fetchImpl, supabaseUrl, apiKey, authorization);
 
       if (command.action === "narrative.gm_turn") {
-        if (command.action === "apply_spell_receipt") {
-        const membership = asRecord(await rpc(fetchImpl,supabaseUrl,apiKey,
-          authorization ?? "","s02_get_runtime_membership_v1",{
-            p_code:command.room_auth.room_code,
-          }),"S02_RUNTIME_MEMBERSHIP_INVALID");
-        if (membership.status === "not_a_room_member" ||
-            typeof membership.room_id !== "string" || !UUID_RE.test(membership.room_id) ||
-            typeof membership.member_id !== "string" || !UUID_RE.test(membership.member_id) ||
-            membership.room_code !== command.room_auth.room_code ||
-            membership.role !== "player") {
-          throw new Error("S02_RUNTIME_MEMBERSHIP_REQUIRED");
-        }
-        const scopeData = asRecord(await rpc(fetchImpl,supabaseUrl,serviceKey,
-          null,"gm_v5_get_room_scope_v1",{p_room_id:membership.room_id}),
-          "V5_SCOPE_INVALID");
-        if (scopeData.status !== "found" || scopeData.room_id !== membership.room_id ||
-            typeof scopeData.world_id !== "string" || !UUID_RE.test(scopeData.world_id) ||
-            typeof scopeData.campaign_id !== "string" || !UUID_RE.test(scopeData.campaign_id)) {
-          throw new Error("V5_SCOPE_INVALID");
-        }
-        const scope={roomId:membership.room_id,worldId:scopeData.world_id,campaignId:scopeData.campaign_id};
-        const active=asRecord(await rpc(fetchImpl,supabaseUrl,serviceKey,
-          null,"gm_v5_get_active_encounter_v1",{
-            p_room_id:scope.roomId,p_world_id:scope.worldId,p_campaign_id:scope.campaignId,
-          }),"ACTIVE_ENCOUNTER_INVALID");
-        if(active.status!=="found" || !isRecord(active.encounter) ||
-           active.encounter.encounter_id!==command.payload?.encounter_id ||
-           active.encounter.status!=="active" ||
-           active.encounter.revision!==command.payload?.expected_revision) {
-          return result("conflict",command.operation_id,{
-            error_code:"ACTIVE_ENCOUNTER_REVISION_MISMATCH",
-            current_revision:isRecord(active.encounter)?active.encounter.revision??null:null,
-          });
-        }
-        if(typeof active.encounter.created_by!=="string" || !UUID_RE.test(active.encounter.created_by)) {
-          throw new Error("ACTIVE_ENCOUNTER_OWNER_INVALID");
-        }
-        const signer=await readSigningKey(fetchImpl,supabaseUrl,serviceKey,env);
-        const built=await buildSpellReceiptOwnerRequest(
-          command,userId,membership.member_id,active.encounter.created_by,scope
-        );
-        const attestation=await signOwnerRequest(built.request,built.scopeDigest,signer,now);
-        const ownerResult=await callOwner(fetchImpl,supabaseUrl,serviceKey,
-          "apply_spell_receipt",built.request,attestation);
-        return result(String(ownerResult.status??"failure"),command.operation_id,{
-          request_id:command.request_id,
-          member_id:membership.member_id,
-          receipt_id:command.payload?.receipt_id,
-          owner_result:ownerResult,
-          spell_id:command.payload?.spell_id,
-          slot_level:command.payload?.slot_level,
-          resulting_revision:ownerResult.resulting_revision??null,
-          spell_healing:ownerResult.spell_healing??null,
-          scope:{room_id:scope.roomId,world_id:scope.worldId,campaign_id:scope.campaignId},
-          retry:{retryable:false,same_command_only:true,action:"same_command",retry_after_ms:0},
-        });
-      }
-
-      if (isAnonymous) throw new Error("ANONYMOUS_USER_BLOCKED");
+        if (isAnonymous) throw new Error("ANONYMOUS_USER_BLOCKED");
         if (env("GM_V5_NARRATIVE_BRIDGE_ENABLED") === "false") {
           return errorResponse(403, "NARRATIVE_BRIDGE_DISABLED");
         }
@@ -1507,6 +1449,62 @@ export function createHandler(deps: Dependencies = {}) {
           target_actor_id:ownerResult.target_actor_id??null,
           resulting_revision:ownerResult.resulting_revision??null,
           combat_result:ownerResult.combat_result??null,
+          scope:{room_id:scope.roomId,world_id:scope.worldId,campaign_id:scope.campaignId},
+          retry:{retryable:false,same_command_only:true,action:"same_command",retry_after_ms:0},
+        });
+      }
+
+      if (command.action === "apply_spell_receipt") {
+        const membership = asRecord(await rpc(fetchImpl,supabaseUrl,apiKey,
+          authorization ?? "","s02_get_runtime_membership_v1",{
+            p_code:command.room_auth.room_code,
+          }),"S02_RUNTIME_MEMBERSHIP_INVALID");
+        if (membership.status === "not_a_room_member" ||
+            typeof membership.room_id !== "string" || !UUID_RE.test(membership.room_id) ||
+            typeof membership.member_id !== "string" || !UUID_RE.test(membership.member_id) ||
+            membership.room_code !== command.room_auth.room_code ||
+            membership.role !== "player") {
+          throw new Error("S02_RUNTIME_MEMBERSHIP_REQUIRED");
+        }
+        const scopeData = asRecord(await rpc(fetchImpl,supabaseUrl,serviceKey,
+          null,"gm_v5_get_room_scope_v1",{p_room_id:membership.room_id}),
+          "V5_SCOPE_INVALID");
+        if (scopeData.status !== "found" || scopeData.room_id !== membership.room_id ||
+            typeof scopeData.world_id !== "string" || !UUID_RE.test(scopeData.world_id) ||
+            typeof scopeData.campaign_id !== "string" || !UUID_RE.test(scopeData.campaign_id)) {
+          throw new Error("V5_SCOPE_INVALID");
+        }
+        const scope={roomId:membership.room_id,worldId:scopeData.world_id,campaignId:scopeData.campaign_id};
+        const active=asRecord(await rpc(fetchImpl,supabaseUrl,serviceKey,
+          null,"gm_v5_get_active_encounter_v1",{
+            p_room_id:scope.roomId,p_world_id:scope.worldId,p_campaign_id:scope.campaignId,
+          }),"ACTIVE_ENCOUNTER_INVALID");
+        if(active.status!=="found" || !isRecord(active.encounter) ||
+           active.encounter.encounter_id!==command.payload?.encounter_id ||
+           active.encounter.status!=="active") {
+          return result("not_found",command.operation_id,{error_code:"ACTIVE_ENCOUNTER_NOT_FOUND"});
+        }
+        if(typeof active.encounter.created_by!=="string" || !UUID_RE.test(active.encounter.created_by)) {
+          throw new Error("ACTIVE_ENCOUNTER_OWNER_INVALID");
+        }
+        // Let the Owner replay an already-applied receipt even if the first commit
+        // advanced the encounter revision. The Owner checks revisions on first use.
+        const signer=await readSigningKey(fetchImpl,supabaseUrl,serviceKey,env);
+        const built=await buildSpellReceiptOwnerRequest(
+          command,userId,membership.member_id,active.encounter.created_by,scope
+        );
+        const attestation=await signOwnerRequest(built.request,built.scopeDigest,signer,now);
+        const ownerResult=await callOwner(fetchImpl,supabaseUrl,serviceKey,
+          "apply_spell_receipt",built.request,attestation);
+        return result(String(ownerResult.status??"failure"),command.operation_id,{
+          request_id:command.request_id,
+          member_id:membership.member_id,
+          receipt_id:command.payload?.receipt_id,
+          owner_result:ownerResult,
+          spell_id:command.payload?.spell_id,
+          slot_level:command.payload?.slot_level,
+          resulting_revision:ownerResult.resulting_revision??null,
+          spell_healing:ownerResult.spell_healing??null,
           scope:{room_id:scope.roomId,world_id:scope.worldId,campaign_id:scope.campaignId},
           retry:{retryable:false,same_command_only:true,action:"same_command",retry_after_ms:0},
         });
