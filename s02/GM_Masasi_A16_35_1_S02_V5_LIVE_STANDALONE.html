@@ -1848,7 +1848,7 @@ function genDungeon(r,W,H){
    reserve(x+.5,y+.5,w-1,.42,'storage-shelf');
   }
  });
- reserve(altar.x-.25,altar.y-.15,2.5,1.3,'ritual-altar');
+ reserve(altar.x-.95,altar.y-1.45,3.9,3.9,'ritual-altar');
  const pillars=[],traps=[],chests=[];
  const canPlace=(box)=>{
   if(fixtures.some(f=>hit(box,f,.12)))return false;
