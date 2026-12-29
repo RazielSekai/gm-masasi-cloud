@@ -200,6 +200,7 @@ BEGIN
          state_revision=state_revision+1,updated_at=clock_timestamp()
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_goblin;
 
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
   PERFORM set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000001',true);
 
   -- Attack 1: the signed receipt reports the canonical three-attacks action budget.
@@ -399,6 +400,7 @@ BEGIN
          state_revision=state_revision+1,updated_at=clock_timestamp()
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_goblin;
 
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
   PERFORM set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000002',true);
   SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
   v_marker:=format('[[SALDIRI_ISTEGI:%s:%s:%s:normal]]',
