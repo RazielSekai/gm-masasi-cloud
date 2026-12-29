@@ -1,6 +1,6 @@
-/* GM Masası – Prosedürel Sahne Motoru v1.7.0 (şema 1). Bağımlılık yok, çevrimdışı çalışır. */
+/* GM Masası – Prosedürel Sahne Motoru v1.8.0 (şema 1). Bağımlılık yok, çevrimdışı çalışır. */
 (function(g){'use strict';
-const SV=1,GV='1.7.0',TYPES={orman:'Orman',magara:'Mağara',han:'Han',zindan:'Zindan',koy:'Köy / Kasaba',mahalle:'Şehir Mahallesi',pazar:'Pazar / Çarşı',tapinak:'Tapınak',demirci:'Demirci Atölyesi',mezarlik:'Mezarlık',liman:'Liman / Rıhtım',kale:'Kale / Hisar',maden:'Maden / Ocak',kanalizasyon:'Kanalizasyon',buyucu_kulesi:'Büyücü Kulesi',bataklik:'Bataklık / Sazlık',col:'Çöl / Vaha / Kanyon',tundra:'Kar / Buzul / Tundra',harabe:'Harabe / Kayıp Şehir',gemi:'Gemi / Güverte',malikane:'Malikâne / Saray',kale_alti_zindan:'Kale Altı Zindanı',tarikat_mabedi:'Tarikat Mabedi'};
+const SV=1,GV='1.8.0',TYPES={orman:'Orman',magara:'Mağara',han:'Han',zindan:'Zindan',koy:'Köy / Kasaba',mahalle:'Şehir Mahallesi',pazar:'Pazar / Çarşı',tapinak:'Tapınak',demirci:'Demirci Atölyesi',mezarlik:'Mezarlık',liman:'Liman / Rıhtım',kale:'Kale / Hisar',maden:'Maden / Ocak',kanalizasyon:'Kanalizasyon',buyucu_kulesi:'Büyücü Kulesi',bataklik:'Bataklık / Sazlık',col:'Çöl / Vaha / Kanyon',tundra:'Kar / Buzul / Tundra',harabe:'Harabe / Kayıp Şehir',gemi:'Gemi / Güverte',malikane:'Malikâne / Saray',kale_alti_zindan:'Kale Altı Zindanı',tarikat_mabedi:'Tarikat Mabedi'};
 const KINDS={pc:'Oyuncu',ally:'Dost NPC',neutral:'Tarafsız NPC',enemy:'Düşman',object:'Nesne'};
 const OBJ={chest:'Sandık',table:'Masa',door:'Kapı',tree:'Ağaç',rock:'Kaya',pillar:'Sütun',stairs:'Merdiven',altar:'Sunak',fireplace:'Şömine',barrel:'Fıçı'};
 const FC={pc:'#4aa3ff',ally:'#4fd06a',neutral:'#e6c84a',enemy:'#ef5b5b'},C=24,ID=/^[\w-]{1,64}$/;
