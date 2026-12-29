@@ -184,6 +184,51 @@ BEGIN
   END IF;
   v_spell_receipt_id:=(v_s02_result->>'receipt_id')::uuid;
 
+  -- An active Rage blocks the complete spell owner route, including spells
+  -- carrying a valid S-02 attack receipt. Rejection must spend no slot/action,
+  -- consume no receipt and emit no domain event.
+  UPDATE gm_combat.combatant_states
+     SET resource_snapshot=coalesce(resource_snapshot,'{}'::jsonb)
+       || jsonb_build_object('barbarian_rage',jsonb_build_object(
+            'active',true,'benefits_active',true,'damage_bonus',2))
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+     AND actor_id=v_pc::text;
+  SELECT coalesce(character->'spellcasting'->'usedSlots','{}'::jsonb)
+    INTO v_before_slots FROM public.dnd_players
+   WHERE id=v_pc AND room_id=v_room;
+  SELECT count(*) INTO v_before_event_count
+    FROM gm_combat.domain_events WHERE room_id=v_room;
+  v_result:=public.gm_v5_cast_spell_owner_v1(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter.revision,v_binding.revision,v_turn.revision,
+    v_gm,v_pc,
+    '62000000-0000-4000-8000-000000000120',
+    '63000000-0000-4000-8000-000000000120',
+    '64000000-0000-4000-8000-000000000120',
+    'spell-cast:rage-blocked:acceptance-01',
+    'sha256:'||repeat('f',64),
+    'inflict_wounds',1,true,'[]'::jsonb,'[]'::jsonb,v_spell_receipt_id
+  );
+  IF v_result->>'status'<>'rejected'
+     OR v_result->>'error_code'<>'SPELL_CAST_WHILE_RAGING' THEN
+    RAISE EXCEPTION 'V5_RAGE_DID_NOT_BLOCK_SPELL_CAST: %',v_result;
+  END IF;
+  SELECT * INTO v_turn FROM gm_combat.turn_economy
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  SELECT character->'spellcasting' INTO v_spellcasting
+    FROM public.dnd_players WHERE id=v_pc AND room_id=v_room;
+  IF coalesce(v_spellcasting->'usedSlots','{}'::jsonb) IS DISTINCT FROM v_before_slots
+     OR v_turn.action_used OR v_turn.bonus_action_used
+     OR (SELECT count(*) FROM gm_combat.domain_events WHERE room_id=v_room)<>v_before_event_count
+     OR EXISTS(SELECT 1 FROM gm_s02.receipts
+       WHERE id=v_spell_receipt_id AND spell_cast_applied_at IS NOT NULL) THEN
+    RAISE EXCEPTION 'V5_RAGE_REJECTED_CAST_SPENT_RESOURCES_OR_RECEIPT';
+  END IF;
+  UPDATE gm_combat.combatant_states
+     SET resource_snapshot=coalesce(resource_snapshot,'{}'::jsonb)-'barbarian_rage'
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+     AND actor_id=v_pc::text;
+
   -- The old GM-attested route must not bypass S-02 for an immediate spell attack.
   v_result:=public.gm_v5_cast_spell_owner_v1(
     v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,

@@ -2,7 +2,7 @@
 -- This file is run only against an ephemeral PostgreSQL 17 CI service.
 \ir ../../supabase/migrations/20261226100000_ne_v2_atomic_scene_projection_v1.sql
 \ir ../../supabase/migrations/20261226120000_gm_v4_receipt_safe_readback_v1.sql
-\ir ../../supabase/migrations/20261228100000_ne_v2_npc_private_agenda_seed_v1.sql
+\ir ../../supabase/migrations/20261228105323_ne_v2_npc_private_agenda_seed_v1.sql
 \ir ../../supabase/migrations/20261228193000_gm_narrative_recent_resolved_hooks_v1.sql
 \ir ../../supabase/migrations/20261228194000_gm_narrative_scene_roster_read_v1.sql
 DO $accept$

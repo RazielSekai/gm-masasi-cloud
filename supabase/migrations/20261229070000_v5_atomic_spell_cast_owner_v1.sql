@@ -411,6 +411,13 @@ BEGIN
       'error_code','SPELL_CAST_COMBATANT_REVISION_MISMATCH');
   END IF;
 
+  -- D&D 5e 2014: Rage ends concentration and prohibits spellcasting until it ends.
+  -- This check lives in the atomic owner path, not the UI or S-02 receipt adapter.
+  IF coalesce((v_caster_state.resource_snapshot #>> '{barbarian_rage,active}')::boolean,false) THEN
+    RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','rejected',
+      'error_code','SPELL_CAST_WHILE_RAGING');
+  END IF;
+
   SELECT * INTO v_turn FROM gm_combat.turn_economy
    WHERE room_id=p_room_id AND encounter_id=p_encounter_id FOR UPDATE;
   IF NOT FOUND OR v_turn.revision IS DISTINCT FROM p_expected_turn_revision

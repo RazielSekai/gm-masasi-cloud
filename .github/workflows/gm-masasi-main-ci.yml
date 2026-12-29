@@ -350,13 +350,85 @@ jobs:
           psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/npc-roster.sql
           psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/npc-initiative-receipts.sql
       - name: Install Second Wind class feature migration
-        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228190000_s02_second_wind_2014.sql
+        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228215113_s02_second_wind_2014.sql
       - name: Second Wind S-02 receipt, HP, bonus action, idempotency and rest acceptance
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-second-wind-2014.sql
       - name: Apply server-authoritative 2014 Barbarian Rage
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229020000_s02_barbarian_rage_2014.sql
       - name: Barbarian Rage activation, resistance, early end and long-rest acceptance
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-barbarian-rage-2014.sql
+
+  postgres-spell-cast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: gm_v5_spell_cast
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d gm_v5_spell_cast"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: gm_v5_spell_cast
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y postgresql-client
+      - name: Create isolated Supabase-compatible roles
+        run: |
+          psql -v ON_ERROR_STOP=1 -X <<'SQL'
+          DO $roles$ BEGIN CREATE ROLE anon NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $roles$;
+          DO $roles$ BEGIN CREATE ROLE authenticated NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $roles$;
+          DO $roles$ BEGIN CREATE ROLE service_role NOLOGIN BYPASSRLS; EXCEPTION WHEN duplicate_object THEN NULL; END $roles$;
+          SQL
+      - name: Install disposable V4 and canonical S-02 fixture
+        run: bash tests/gm-v5-core-01a/install-s02-fixture.sh
+      - name: Install V5 encounter and authoritative combat schema
+        run: |
+          for migration in \
+            20261226010000_v5_core_01a_encounter_shell.sql \
+            20261226011000_v5_core_01a_runtime_key_registry.sql \
+            20261226012000_v5_core_01a_public_rpc_bridge.sql \
+            20261226013000_v5_core_01a_active_encounter_read.sql \
+            20261226014000_v5_core_01a_read_only_room_scope.sql \
+            20261226016000_v5_core_01a_active_scene_npc_roster.sql \
+            20261226018001_v5_npc_combat_profiles_and_initiative_receipts.sql \
+            20261226019000_v5_authoritative_initiative_commit.sql \
+            20261226170000_s02_scene_engine_storage_v1.sql \
+            20261226190000_v5_private_owner_rls_hardening.sql \
+            20261226200000_v5_authoritative_combat_state_v1.sql \
+            20261228170000_s02_scene_grid_distance_2014_v1.sql \
+            20261226210000_s02_gm_weapon_attack_receipts_v1.sql \
+            20261226220000_v5_apply_s02_weapon_attack_receipts_v1.sql \
+            20261226230000_v5_turn_economy_and_advance_v1.sql; do
+            psql -v ON_ERROR_STOP=1 -X -f "supabase/migrations/${migration}"
+          done
+      - name: Seed GM-approved active encounter and S-02 initiative receipts
+        run: |
+          psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/npc-roster.sql
+          psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/npc-initiative-receipts.sql
+      - name: Install Second Wind and Barbarian Rage foundations
+        run: |
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228215113_s02_second_wind_2014.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229020000_s02_barbarian_rage_2014.sql
+      - name: Install atomic spell cast owner, S-02 spell receipts and concentration lifecycle
+        run: |
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229070000_v5_atomic_spell_cast_owner_v1.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229071000_s02_spell_attack_receipts_v1.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229072000_v5_concentration_lifecycle_v1.sql
+      - name: 2014 spell access, slots, action economy, Rage lock and atomic acceptance
+        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/spell-cast-acceptance.sql
 
   postgres-paladin-lay-on-hands:
     runs-on: ubuntu-latest
@@ -420,8 +492,8 @@ jobs:
           psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/npc-initiative-receipts.sql
       - name: Install S-02 class feature and Paladin migrations
         run: |
-          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228190000_s02_second_wind_2014.sql
-          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228210000_s02_paladin_lay_on_hands_2014.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228215113_s02_second_wind_2014.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228215117_s02_paladin_lay_on_hands_2014.sql
       - name: Paladin Lay on Hands healing, pool, action, replay and long-rest acceptance
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-paladin-lay-on-hands-2014.sql
 
