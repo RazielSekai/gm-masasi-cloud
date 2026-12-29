@@ -175,6 +175,36 @@ test("sınıfa özel kaynak tabloları ve sınıf mekanikleri hesaplanır", () =
   assert.ok(sorcerer3.pendingChoices.some(choice => choice.type === "metamagic" && choice.expected === 2));
 });
 
+test("2014 seviye artışı maksimum HP ve Can Zarı havuzunu artırır, mevcut HP'yi iyileştirmez", () => {
+  const levelOne = deriveCharacterProgression(catalog, {
+    ...baseCharacter("fighter", 1),
+    hp: 3,
+    maxHp: 10
+  });
+  const levelTwo = deriveCharacterProgression(catalog, {
+    ...baseCharacter("fighter", 2),
+    hp: 3,
+    maxHp: 10
+  });
+
+  assert.equal(levelOne.maxHp, 10);
+  assert.equal(levelTwo.maxHp, 16, "Savaşçı 2: ilk d10 10 + sonraki sabit 6");
+  assert.equal(levelTwo.hp, 3, "seviye artışı mevcut HP'yi kendiliğinden iyileştirmemeli");
+  assert.deepEqual(levelTwo.hitDice, { d10: 2 }, "seviye atlayınca bir Can Zarı kazanılmalı");
+});
+
+test("Dayanıklılık değiştiricisi artışı her seviye için yalnızca maksimum HP'yi artırır", () => {
+  const progression = deriveCharacterProgression(catalog, {
+    ...baseCharacter("fighter", 5),
+    baseAbilityScores: { str: 10, dex: 10, con: 16, int: 10, wis: 10, cha: 10 },
+    maxHp: 44,
+    hp: 20
+  });
+
+  assert.equal(progression.maxHp, 49, "CON +2'den +3'e çıkınca 5. seviyede maksimum HP 5 artmalı");
+  assert.equal(progression.hp, 20, "CON değişikliği mevcut HP'yi iyileştirmemeli");
+});
+
 test("Hit Die harcaması CON değiştiricisiyle HP iyileştirir ve bir zar tüketir", () => {
   const progression = deriveCharacterProgression(catalog, {
     ...baseCharacter("fighter", 5),
@@ -190,6 +220,20 @@ test("Hit Die harcaması CON değiştiricisiyle HP iyileştirir ve bir zar tüke
   assert.deepEqual(healed.hitDieHealing, { die: "d10", roll: 6, constitutionModifier: 2, restored: 8 });
   assert.throws(() => applyHitDieSpend(progression, { hitDiceSpent: { d10: 5 } }, "d10", 6), /harcanmamış Hit Die/);
   assert.throws(() => applyHitDieSpend(progression, { hitDiceSpent: {} }, "d10", 11), /1 ile 10/);
+});
+
+test("Negatif Dayanıklılık değiştiricisi Can Zarı iyileştirmesini 0 HP ile sınırlar", () => {
+  const progression = deriveCharacterProgression(catalog, {
+    ...baseCharacter("fighter", 5),
+    baseAbilityScores: { str: 10, dex: 10, con: 3, int: 10, wis: 10, cha: 10 },
+    hp: 1
+  });
+  assert.equal(progression.hitPointCalculation.constitutionModifier, -4);
+
+  const result = applyHitDieSpend(progression, { hitDiceSpent: { d10: 0 } }, "d10", 1);
+  assert.equal(result.hp, 1, "1 + CON -4 sonucu 0 HP iyileştirme vermeli");
+  assert.equal(result.hitDiceSpent.d10, 1, "0 HP iyileştirse de zar harcanır");
+  assert.equal(result.hitDieHealing.restored, 0);
 });
 
 test("Çetin hüneri karakter seviyesinin iki katı kadar maksimum can ekler", () => {
@@ -221,10 +265,10 @@ test("envanterden gelen etkin CON ve seviye başına can bonusu HP ile Hit Die h
   assert.equal(progression.hitPointCalculation.inventoryBonus, 5);
   assert.equal(progression.hitPointCalculation.toughBonus, 10);
   assert.equal(progression.maxHp, 64, "49 etkin CON HP + 10 Çetin + 5 envanter");
-  assert.equal(progression.hp, 40, "önceki 24 HP açığı korunmalı");
+  assert.equal(progression.hp, 20, "CON ve envanter kaynaklı maksimum HP artışları mevcut HP'yi iyileştirmemeli");
 
   const healed = applyHitDieSpend(progression, { hitDiceSpent: { d10: 0 } }, "d10", 6);
-  assert.equal(healed.hp, 49, "Hit Die iyileştirmesi etkin CON +3 kullanmalı");
+  assert.equal(healed.hp, 29, "Hit Die iyileştirmesi mevcut 20 HP'ye etkin CON +3 eklemeli");
   assert.deepEqual(healed.hitDieHealing, { die: "d10", roll: 6, constitutionModifier: 3, restored: 9 });
 });
 
@@ -251,7 +295,7 @@ test("zarla belirlenen seviye HP artışları maxHP hesabında korunur", () => {
   assert.equal(healed.hitDieHealing.restored, 8);
 });
 
-test("maksimum can yeniden hesaplanınca eksik HP korunur ve Hit Die bu tabana eklenir", () => {
+test("maksimum HP yükselince mevcut HP aynı kalır ve Hit Die bu değere eklenir", () => {
   const progression = deriveCharacterProgression(catalog, {
     ...baseCharacter("fighter", 5),
     baseAbilityScores: { str: 10, dex: 10, con: 14, int: 10, wis: 10, cha: 10 },
@@ -260,10 +304,10 @@ test("maksimum can yeniden hesaplanınca eksik HP korunur ve Hit Die bu tabana e
   });
 
   assert.equal(progression.maxHp, 44);
-  assert.equal(progression.hp, 22, "Eski maksimum can 32 iken 22 eksik can, yeni maksimum 44'e taşınırken korunmalı");
+  assert.equal(progression.hp, 10, "Maksimum HP 32'den 44'e yükselse de mevcut HP değişmemeli");
 
   const healed = applyHitDieSpend(progression, { hitDiceSpent: { d10: 0 } }, "d10", 6);
-  assert.equal(healed.hp, 30, "6 + CON 2 iyileştirmesi, taşınmış 22 HP tabanına eklenmeli");
+  assert.equal(healed.hp, 18, "6 + CON 2 iyileştirmesi mevcut 10 HP'ye eklenmeli");
   assert.equal(healed.hitDieHealing.restored, 8);
 });
 
@@ -308,6 +352,17 @@ test("kaynak harcama ve kısa/uzun dinlenme yenilemeleri ayrıştırılır", () 
   const longRest = applyRestToProgression(shortRest, {}, "long");
   assert.equal(longRest.resources["wizard.arcane_recovery"].current, 1);
   assert.equal(longRest.hp, longRest.maxHp, "uzun dinlenme tüm HP'yi geri kazandırmalı");
+});
+
+test("0 HP ile başlayan karakter uzun dinlenme faydası alamaz", () => {
+  const dying = deriveCharacterProgression(catalog, {
+    ...baseCharacter("fighter", 5),
+    hp: 0
+  });
+  assert.throws(
+    () => applyRestToProgression(dying, { hitDiceSpent: { d10: 0 } }, "long"),
+    /0 Can Puanıyla uzun dinlenmenin faydalarından/
+  );
 });
 
 test("uzun dinlenmede Hit Die yenilemesi oyuncunun seçimine bağlı ve yarı havuzla sınırlı", () => {
