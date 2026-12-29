@@ -282,8 +282,8 @@ BEGIN
      OR v_saved->'hitDice'->>'d10' IS DISTINCT FROM '2'
      OR v_saved->'inventoryState'->>'hitDiceSpent' IS DISTINCT FROM '1'
      OR v_saved->'classLevels'->>'fighter' IS DISTINCT FROM '2'
-     OR v_saved->'restLog'->>'lastLongRestAt' IS DISTINCT FROM v_candidate->'restLog'->>'lastLongRestAt'
-     OR v_saved->>'tempHp' IS DISTINCT FROM v_candidate->>'tempHp' THEN
+     OR v_saved->'restLog'->>'lastLongRestAt' IS NOT DISTINCT FROM v_candidate->'restLog'->>'lastLongRestAt'
+     OR v_saved->>'tempHp' IS NOT DISTINCT FROM v_candidate->>'tempHp' THEN
     RAISE EXCEPTION 'S02_LEGACY_SAVE_OVERWROTE_SERVER_HP_HD_OR_REST_STATE: %',v_saved;
   END IF;
   IF v_saved->>'hp'='999'
