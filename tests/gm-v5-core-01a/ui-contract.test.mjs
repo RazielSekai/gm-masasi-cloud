@@ -119,7 +119,7 @@ test("UI persists the same operation and idempotency key while the result is pen
 
 test("S-02 player UI renders retry-safe GM-marked weapon attack receipts", () => {
   assert.match(html, /SALDIRI_ISTEGI/);
-  assert.match(html, /s02_roll_gm_weapon_attack_v1/);
+  assert.match(html, /s02_roll_gm_weapon_attack_v2/);
   assert.match(html, /pendingStoryWeaponAttackRequests/);
   assert.match(html, /renderWeaponAttackRequestCard/);
   assert.match(html, /data-roll-weapon-attack/);
