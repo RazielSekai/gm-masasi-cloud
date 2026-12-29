@@ -960,7 +960,6 @@ CREATE OR REPLACE FUNCTION public.s02_get_player_turn_state_v1(
   p_invite text
 ) RETURNS jsonb
 LANGUAGE plpgsql
-STABLE
 SECURITY DEFINER
 SET search_path=pg_catalog,public,gm_s02,gm_combat,gm_scene
 AS $function$
@@ -1007,7 +1006,8 @@ BEGIN
   SELECT * INTO v_scene FROM gm_scene.room_scenes WHERE room_id=v_room.id;
 
   IF FOUND AND v_scene.room_id IS NOT NULL THEN
-    SELECT count(*),min(e.value) INTO v_token_count,v_token
+    SELECT count(*),(jsonb_agg(e.value ORDER BY e.ordinality)->0)
+      INTO v_token_count,v_token
       FROM jsonb_array_elements(coalesce(v_scene.scene_json->'entities','[]'::jsonb))
            WITH ORDINALITY e(value,ordinality)
      WHERE e.value->>'actorId'=v_member::text;
