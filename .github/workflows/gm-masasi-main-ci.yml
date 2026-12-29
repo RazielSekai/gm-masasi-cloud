@@ -289,7 +289,7 @@ jobs:
       - name: S-02 pending roll outcome acknowledgement acceptance
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-pending-roll-outcomes.sql
 
-  postgres-second-wind:
+  postgres-spell-cast:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     services:
@@ -298,11 +298,11 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: gm_v5_second_wind
+          POSTGRES_DB: gm_v5_spell_cast
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres -d gm_v5_second_wind"
+          --health-cmd "pg_isready -U postgres -d gm_v5_spell_cast"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
@@ -311,7 +311,7 @@ jobs:
       PGPORT: 5432
       PGUSER: postgres
       PGPASSWORD: postgres
-      PGDATABASE: gm_v5_second_wind
+      PGDATABASE: gm_v5_spell_cast
     steps:
       - uses: actions/checkout@v4
       - name: Install PostgreSQL client
@@ -349,14 +349,17 @@ jobs:
         run: |
           psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/npc-roster.sql
           psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/npc-initiative-receipts.sql
-      - name: Install Second Wind class feature migration
-        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228190000_s02_second_wind_2014.sql
-      - name: Second Wind S-02 receipt, HP, bonus action, idempotency and rest acceptance
-        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-second-wind-2014.sql
-      - name: Apply server-authoritative 2014 Barbarian Rage
-        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229020000_s02_barbarian_rage_2014.sql
-      - name: Barbarian Rage activation, resistance, early end and long-rest acceptance
-        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-barbarian-rage-2014.sql
+      - name: Install Second Wind and Barbarian Rage foundations
+        run: |
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228215113_s02_second_wind_2014.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229020000_s02_barbarian_rage_2014.sql
+      - name: Install atomic spell cast owner, S-02 spell receipts and concentration lifecycle
+        run: |
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229070000_v5_atomic_spell_cast_owner_v1.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229071000_s02_spell_attack_receipts_v1.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229072000_v5_concentration_lifecycle_v1.sql
+      - name: 2014 spell access, slots, action economy, Rage lock and atomic acceptance
+        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/spell-cast-acceptance.sql
 
   postgres-paladin-lay-on-hands:
     runs-on: ubuntu-latest
@@ -420,8 +423,8 @@ jobs:
           psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/npc-initiative-receipts.sql
       - name: Install S-02 class feature and Paladin migrations
         run: |
-          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228190000_s02_second_wind_2014.sql
-          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228210000_s02_paladin_lay_on_hands_2014.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228215113_s02_second_wind_2014.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228215117_s02_paladin_lay_on_hands_2014.sql
       - name: Paladin Lay on Hands healing, pool, action, replay and long-rest acceptance
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-paladin-lay-on-hands-2014.sql
 
