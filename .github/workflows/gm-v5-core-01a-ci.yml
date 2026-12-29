@@ -41,6 +41,10 @@ on:
       - 'tests/gm-v5-core-01a/s02-scene-grid-distance-2014.sql'
       - 'supabase/migrations/20261229165114_s02_weapon_range_rules_2014.sql'
       - 'tests/gm-v5-core-01a/s02-weapon-range-2014.sql'
+      - 'supabase/migrations/20261229210000_s02_attack_threat_throw_reach_2014.sql'
+      - 'tests/gm-v5-core-01a/s02-attack-threat-throw-reach-2014.sql'
+      - 'supabase/migrations/20261229210000_s02_attack_threat_throw_reach_2014.sql'
+      - 'tests/gm-v5-core-01a/s02-attack-threat-throw-reach-2014.sql'
       - 's02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html'
       - 's02/GM_Masasi_A16_35_1_S02.html'
       - 'docs/s02/GM_Masasi_A16_35_1_V5_Test.html'
@@ -412,6 +416,10 @@ jobs:
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229165114_s02_weapon_range_rules_2014.sql
       - name: Prove 2014 ranged weapon normal and long range boundaries
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-weapon-range-2014.sql
+      - name: Apply D&D 5e 2014 thrown weapon, reach and close-hostile ranged attack rules
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229210000_s02_attack_threat_throw_reach_2014.sql
+      - name: Prove D&D 5e 2014 line-of-sight and ranged threat helpers
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-attack-threat-throw-reach-2014.sql
       - name: Apply authoritative 2014 Rogue Cunning Action and player movement owner
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229090453_s02_rogue_cunning_action_movement_2014.sql
       - name: Apply 2014 Death Saves state to mixed V5 and S-02 fixture
