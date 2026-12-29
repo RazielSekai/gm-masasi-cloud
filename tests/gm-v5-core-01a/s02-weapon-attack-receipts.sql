@@ -45,7 +45,12 @@ BEGIN
      OR NOT has_function_privilege('authenticated',
        'public.s02_roll_gm_weapon_attack_v1(text,text,integer)','EXECUTE')
      OR has_function_privilege('anon',
-       'public.s02_roll_gm_weapon_attack_v1(text,text,integer)','EXECUTE') THEN
+       'public.s02_roll_gm_weapon_attack_v1(text,text,integer)','EXECUTE')
+     OR to_regprocedure('public.s02_roll_gm_weapon_attack_v2(text,text,integer,boolean)') IS NULL
+     OR NOT has_function_privilege('authenticated',
+       'public.s02_roll_gm_weapon_attack_v2(text,text,integer,boolean)','EXECUTE')
+     OR has_function_privilege('anon',
+       'public.s02_roll_gm_weapon_attack_v2(text,text,integer,boolean)','EXECUTE') THEN
     RAISE EXCEPTION 'S02_WEAPON_ATTACK_RPC_PRIVILEGE_BOUNDARY_INVALID';
   END IF;
 
@@ -1093,23 +1098,33 @@ BEGIN
      RAISE EXCEPTION 'ROGUE_SNEAK_ATTACK_SAFE_RANDOM_SEED_NOT_FOUND';
    END IF;
    PERFORM setseed((v_attempt::double precision-50.0)/50.0);
-   v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
+   -- The Rogue can retain Sneak Attack for a later eligible hit this turn.
+   v_result:=public.s02_roll_gm_weapon_attack_v2('GME2E16','fixture-invite-16',0,false);
    IF v_result->'result'->>'roll_kind'<>'weapon_attack'
       OR v_result->'result'->>'hit'<>'true'
       OR v_result->'result'->>'mode'<>'normal'
       OR v_result->'result'->>'sneak_attack_eligible'<>'true'
-      OR v_result->'result'->>'sneak_attack_applied'<>'true'
-      OR (v_result->'result'->>'sneak_attack_base_dice_count')::integer<>1
-      OR (v_result->'result'->>'sneak_attack_dice_count')::integer<>1
-      OR jsonb_array_length(v_result->'result'->'sneak_attack_dice')<>1
-      OR (v_result->'result'->>'sneak_attack_dice_total')::integer NOT BETWEEN 1 AND 6 THEN
-     RAISE EXCEPTION 'ROGUE_SNEAK_ATTACK_ADJACENCY_RECEIPT_INVALID: %',v_result;
+      OR v_result->'result'->>'sneak_attack_selected'<>'false'
+      OR v_result->'result'->>'sneak_attack_deferred'<>'true'
+      OR v_result->'result'->>'sneak_attack_applied'<>'false'
+      OR (v_result->'result'->>'sneak_attack_base_dice_count')::integer<>0
+      OR (v_result->'result'->>'sneak_attack_dice_count')::integer<>0
+      OR jsonb_array_length(v_result->'result'->'sneak_attack_dice')<>0
+      OR (v_result->'result'->>'sneak_attack_dice_total')::integer<>0 THEN
+     RAISE EXCEPTION 'ROGUE_SNEAK_ATTACK_DEFERRED_RECEIPT_INVALID: %',v_result;
    END IF;
    IF (v_result->'result'->>'damage_total')::integer <>
       greatest(0,(v_result->'result'->>'damage_dice_total')::integer+
-                 (v_result->'result'->>'damage_flat_bonus')::integer)
-        +(v_result->'result'->>'sneak_attack_dice_total')::integer THEN
-     RAISE EXCEPTION 'ROGUE_SNEAK_ATTACK_DICE_NOT_INCLUDED_IN_DAMAGE_TOTAL: %',v_result;
+                 (v_result->'result'->>'damage_flat_bonus')::integer) THEN
+     RAISE EXCEPTION 'ROGUE_SNEAK_ATTACK_DEFERRED_DAMAGE_INCLUDES_UNSELECTED_DICE: %',v_result;
+   END IF;
+   -- Even if a retry changes the flag, the same marker must return the same
+   -- server receipt and must not roll or reselect Sneak Attack.
+   v_duplicate:=public.s02_roll_gm_weapon_attack_v2('GME2E16','fixture-invite-16',0,true);
+   IF v_duplicate->>'receipt_id'<>v_result->>'receipt_id'
+      OR v_duplicate->'result'->>'sneak_attack_applied'<>'false'
+      OR v_duplicate->'result'->>'sneak_attack_deferred'<>'true' THEN
+     RAISE EXCEPTION 'ROGUE_SNEAK_ATTACK_CHOICE_IDEMPOTENCY_INVALID: %',v_duplicate;
    END IF;
    IF (SELECT sneak_attack_used FROM gm_combat.turn_economy
         WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id) THEN
@@ -1129,9 +1144,9 @@ BEGIN
      'sha256:'||repeat('e',64),(v_result->>'receipt_id')::uuid
    );
    IF v_apply_result->>'status'<>'committed'
-      OR v_apply_result->'attack_result'->>'sneak_attack_applied'<>'true'
+      OR v_apply_result->'attack_result'->>'sneak_attack_applied'<>'false'
       OR v_apply_result->'combat_result'->>'status'<>'committed' THEN
-     RAISE EXCEPTION 'V5_ROGUE_SNEAK_ATTACK_DAMAGE_NOT_COMMITTED: %',v_apply_result;
+     RAISE EXCEPTION 'V5_ROGUE_DEFERRED_ATTACK_NOT_COMMITTED: %',v_apply_result;
    END IF;
    SELECT hit_points INTO v_target_hp_after
      FROM gm_combat.combatant_states
@@ -1141,9 +1156,9 @@ BEGIN
      RAISE EXCEPTION 'V5_ROGUE_SNEAK_ATTACK_HP_DELTA_INVALID: before=% after=% roll=%',
        v_target_hp_before,v_target_hp_after,v_result->'result';
    END IF;
-   IF NOT (SELECT sneak_attack_used FROM gm_combat.turn_economy
-            WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id) THEN
-     RAISE EXCEPTION 'V5_ROGUE_SNEAK_ATTACK_NOT_SPENT_AT_OWNER_COMMIT';
+   IF (SELECT sneak_attack_used FROM gm_combat.turn_economy
+        WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id) THEN
+     RAISE EXCEPTION 'V5_ROGUE_DEFERRED_SNEAK_ATTACK_WAS_SPENT_EARLY';
    END IF;
 
    v_apply_duplicate:=public.gm_v5_apply_s02_weapon_attack_receipt_v1(
@@ -1159,19 +1174,26 @@ BEGIN
      RAISE EXCEPTION 'V5_ROGUE_SNEAK_ATTACK_REPLAY_NOT_IDEMPOTENT: %',v_apply_duplicate;
    END IF;
 
-   -- The same turn's off-hand attack remains legal, but cannot apply Sneak Attack again.
+   -- The same turn's off-hand attack is a later eligible hit and consumes the retained feature.
    SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
    v_marker:=format('[[SALDIRI_ISTEGI:%s:%s:%s:normal]]',
      v_pc_two::text,v_goblin,'weapon-dagger-pc2');
    INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
    VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Düzenbazın hançer bonus saldırısı. '||v_marker,'party');
    PERFORM setseed(0.2718);
-   v_duplicate:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
+   v_duplicate:=public.s02_roll_gm_weapon_attack_v2('GME2E16','fixture-invite-16',0,true);
    IF v_duplicate->'result'->>'bonus_action_attack'<>'true'
-      OR v_duplicate->'result'->>'sneak_attack_eligible'<>'false'
-      OR v_duplicate->'result'->>'sneak_attack_applied'<>'false'
-      OR jsonb_array_length(v_duplicate->'result'->'sneak_attack_dice')<>0 THEN
-     RAISE EXCEPTION 'S02_ROGUE_SNEAK_ATTACK_SPENT_MORE_THAN_ONCE_PER_TURN: %',v_duplicate;
+      OR v_duplicate->'result'->>'sneak_attack_eligible'<>'true'
+      OR v_duplicate->'result'->>'sneak_attack_selected'<>'true'
+      OR v_duplicate->'result'->>'sneak_attack_deferred'<>'false'
+      OR v_duplicate->'result'->>'sneak_attack_applied'<>'true'
+      OR (v_duplicate->'result'->>'sneak_attack_dice_count')::integer<>1
+      OR (v_duplicate->'result'->>'sneak_attack_dice_total')::integer NOT BETWEEN 1 AND 6
+      OR (v_duplicate->'result'->>'damage_total')::integer <>
+         greatest(0,(v_duplicate->'result'->>'damage_dice_total')::integer+
+                    (v_duplicate->'result'->>'damage_flat_bonus')::integer)
+           +(v_duplicate->'result'->>'sneak_attack_dice_total')::integer THEN
+     RAISE EXCEPTION 'S02_ROGUE_DEFERRED_SNEAK_ATTACK_NOT_APPLIED_TO_LATER_HIT: %',v_duplicate;
    END IF;
    SELECT * INTO v_encounter FROM gm_combat.encounters
     WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
@@ -1185,9 +1207,10 @@ BEGIN
      'sha256:'||repeat('f',64),(v_duplicate->>'receipt_id')::uuid
    );
    IF v_apply_duplicate->>'status'<>'committed'
+      OR v_apply_duplicate->'attack_result'->>'sneak_attack_applied'<>'true'
       OR NOT (SELECT sneak_attack_used FROM gm_combat.turn_economy
                WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id) THEN
-     RAISE EXCEPTION 'V5_ROGUE_OFFHAND_ATTACK_CHANGED_SNEAK_ATTACK_SPEND: %',v_apply_duplicate;
+     RAISE EXCEPTION 'V5_ROGUE_DEFERRED_SNEAK_ATTACK_NOT_SPENT_ON_LATER_HIT: %',v_apply_duplicate;
    END IF;
 
    IF position('sneak_attack_used=false' IN pg_get_functiondef(

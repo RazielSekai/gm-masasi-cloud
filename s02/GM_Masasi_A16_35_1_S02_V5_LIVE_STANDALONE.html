@@ -1524,6 +1524,10 @@
   #adventure-meta-floating-layer>[data-dashboard-panel].is-dragging{cursor:grabbing!important;box-shadow:0 18px 46px #0009!important}
 </style>
 
+<style id="s02-rogue-sneak-attack-choice">
+  .sneak-attack-choice{display:inline-flex;align-items:center;gap:6px;margin-top:5px;font-size:11px;line-height:1.4;color:var(--muted);cursor:pointer}
+  .sneak-attack-choice input{accent-color:var(--gold2);margin:0}
+</style>
 </head>
 <body>
   <div class="shell">
@@ -3475,11 +3479,22 @@ window.GMSceneAssetManifest=window.GMSceneAssetManifest||{manifestVersion:1,asse
     const modifier=Number(attack?.modifier)||0;
     const bonus=(modifier>=0?'+':'−')+Math.abs(modifier);
     const outcome=attack?.hit?'İSABET':'ISKA';
+    const player=snapshot?.players?.find(p=>String(p.id)===String(session?.memberId));
+    const character=player?.character?normalizeCharacter(player.character):null;
+    const isRogue=['rogue','haydut','düzenbaz'].includes(String(character?.class||'').trim().toLocaleLowerCase('tr-TR'));
+    const sneakAttackSummary=attack?.sneak_attack_applied
+      ? ' · Gizli Saldırı ['+(Array.isArray(attack.sneak_attack_dice)?attack.sneak_attack_dice.join(', '):'')+'] '+Number(attack.sneak_attack_dice_total||0)+' hasar'
+      : attack?.sneak_attack_deferred
+      ? ' · Gizli Saldırı sonraki uygun isabete saklandı.'
+      : '';
     const detail=completed
       ? 'D20 ['+dice+'] '+bonus+' = '+Number(attack.total)+' · Hedef AC '+Number(attack.target_ac)+' · '+outcome+
-        (attack.hit?' · Hasar ['+damageDice+'] '+Number(attack.damage_total)+' '+esc(attack.damage_type):'')
+        (attack.hit?' · Hasar ['+damageDice+'] '+Number(attack.damage_total)+' '+esc(attack.damage_type):'')+sneakAttackSummary
       : 'GM’nin belirlediği hedefe '+(request.mode==='advantage'?'avantajla':request.mode==='disadvantage'?'dezavantajla':'normal')+
         ' saldırı. Silah ve bonuslar onaylı karakterinden hesaplanır.';
+    const sneakAttackChoice=!completed&&isRogue
+      ? '<label class="sneak-attack-choice"><input type="checkbox" data-sneak-attack-choice checked> Gizli Saldırıyı kullan (uygunsa)</label>'
+      : '';
     const applyText=applied
       ? (attack.hit?'Hasar V5 Savaş Motoru tarafından uygulandı.':'Iska V5 Savaş Motoruna kaydedildi.')
       : failed
@@ -3493,7 +3508,7 @@ window.GMSceneAssetManifest=window.GMSceneAssetManifest||{manifestVersion:1,asse
     return '<section class="roll-request-card weapon-attack-request-card'+(completed?' is-complete':'')+(applied?' is-success':'')+'" role="note">'+
       '<div class="roll-request-die" aria-hidden="true"><svg viewBox="0 0 80 80"><polygon points="40,5 67,20 67,56 40,74 13,56 13,20"/><path d="M13 20 40 36 67 20M40 36V74M13 56 40 36 67 56"/><text class="roll-request-number" x="40" y="49">'+(completed?Number(attack.total):'D20')+'</text><text class="roll-request-zs" x="40" y="60">'+(completed?'SONUÇ':'SALDIRI')+'</text></svg></div>'+
       '<div class="roll-request-copy"><span class="roll-request-type">'+(completed?outcome:'SİLAH SALDIRISI')+'</span><strong class="roll-request-ability">'+
-      (completed?esc(attack.weapon_name||'Silah'):'GM saldırı isteği')+'</strong><span class="roll-request-hint">'+detail+(applyText?' · '+applyText:'')+'</span></div>'+
+      (completed?esc(attack.weapon_name||'Silah'):'GM saldırı isteği')+'</strong><span class="roll-request-hint">'+detail+(applyText?' · '+applyText:'')+'</span>'+sneakAttackChoice+'</div>'+
       button+'</section>';
   }
 
@@ -4131,16 +4146,18 @@ function barbarianRageStorageKey(){return storyRollRequestStorageKey()+':barbari
     }
   }
 
-  async function rollWeaponAttackRequest(request){
+  async function rollWeaponAttackRequest(request,options={}){
     if(!request?.key||weaponAttackRollInFlightKey){toast('Saldırı işlemin zaten gönderiliyor.');return;}
+    const useSneakAttack=options.useSneakAttack!==false;
     weaponAttackRollInFlightKey=request.key;
     document.querySelectorAll('[data-roll-weapon-attack],[data-apply-weapon-attack]').forEach(button=>button.disabled=true);
     try{
       const all=readJson(weaponAttackStorageKey(),{});
       let stored=all[request.key]||null;
       if(!stored){
-        const roll=await s02Call('s02_roll_gm_weapon_attack_v1',{
-          p_code:session.code,p_invite:session.inviteKey,p_marker_index:request.markerIndex
+        const roll=await s02Call('s02_roll_gm_weapon_attack_v2',{
+          p_code:session.code,p_invite:session.inviteKey,p_marker_index:request.markerIndex,
+          p_use_sneak_attack:useSneakAttack
         });
         if(!roll?.receipt_id||roll?.result?.roll_kind!=='weapon_attack')
           throw new Error('S-02 saldırı makbuzu doğrulanamadı.');
@@ -4281,7 +4298,11 @@ function barbarianRageStorageKey(){return storyRollRequestStorageKey()+':barbari
         const key=String(attackButton.getAttribute('data-roll-weapon-attack')||
           attackButton.getAttribute('data-apply-weapon-attack')||'');
         const request=pendingStoryWeaponAttackRequests().find(item=>item.key===key);
-        if(request)rollWeaponAttackRequest(request);
+        if(request){
+          const card=attackButton.closest('.weapon-attack-request-card');
+          const choice=card?.querySelector('[data-sneak-attack-choice]');
+          rollWeaponAttackRequest(request,{useSneakAttack:choice?choice.checked:true});
+        }
         return;
       }
       const button=event.target?.closest?.('[data-story-return-new]');

@@ -119,7 +119,7 @@ test("UI persists the same operation and idempotency key while the result is pen
 
 test("S-02 player UI renders retry-safe GM-marked weapon attack receipts", () => {
   assert.match(html, /SALDIRI_ISTEGI/);
-  assert.match(html, /s02_roll_gm_weapon_attack_v1/);
+  assert.match(html, /s02_roll_gm_weapon_attack_v2/);
   assert.match(html, /pendingStoryWeaponAttackRequests/);
   assert.match(html, /renderWeaponAttackRequestCard/);
   assert.match(html, /data-roll-weapon-attack/);
@@ -133,6 +133,23 @@ test("S-02 player UI renders retry-safe GM-marked weapon attack receipts", () =>
   assert.match(html, /receipt_id:current\.receipt_id/);
   assert.match(html, /expected_revisions:\{combat:Number\(attack\.encounter_revision\)\}/);
   assert.match(html, /damage_total/);
+});
+
+test("2014 Rogue can retain Sneak Attack and spend it on a later eligible hit", () => {
+  const cardStart = html.indexOf("function renderWeaponAttackRequestCard");
+  const cardEnd = html.indexOf("async function applyWeaponAttackReceipt", cardStart);
+  const rollStart = html.indexOf("async function rollWeaponAttackRequest");
+  const rollEnd = html.indexOf("function renderRollRequestCard", rollStart);
+  assert.ok(cardStart >= 0 && cardEnd > cardStart);
+  assert.ok(rollStart >= 0 && rollEnd > rollStart);
+  const card = html.slice(cardStart, cardEnd);
+  const roll = html.slice(rollStart, rollEnd);
+  assert.match(card, /data-sneak-attack-choice checked/);
+  assert.match(card, /Gizli Saldırıyı kullan \(uygunsa\)/);
+  assert.match(card, /sneak_attack_deferred/);
+  assert.match(roll, /s02_roll_gm_weapon_attack_v2/);
+  assert.match(roll, /p_use_sneak_attack:useSneakAttack/);
+  assert.match(html, /choice\?choice\.checked:true/);
 });
 
 test("UI makes NPC selection and turn-order application scope explicit", () => {
