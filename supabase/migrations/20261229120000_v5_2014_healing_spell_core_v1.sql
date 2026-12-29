@@ -3,6 +3,8 @@
 -- A later S-02 adapter must supply a verified healing receipt before this path can commit.
 BEGIN;
 
+CREATE TEMP TABLE _gm_v5_healing_patch_session (id boolean) ON COMMIT DROP;
+
 CREATE OR REPLACE FUNCTION pg_temp.gm_v5_healing_replace_expected(
  p_source text,p_old text,p_new text,p_expected_count integer DEFAULT 1
 ) RETURNS text
