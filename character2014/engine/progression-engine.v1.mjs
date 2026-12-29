@@ -828,6 +828,27 @@ function validateMulticlassPrerequisitesAtEntry(catalog, character, levels) {
   }
   return errors;
 }
+function findExtraAttackFeatureName(value) {
+  if (!value || typeof value !== "object") return null;
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const found = findExtraAttackFeatureName(item);
+      if (found) return found;
+    }
+    return null;
+  }
+  if (typeof value.name === "string" &&
+      normalizeText(value.name).startsWith("extra saldiri")) {
+    return value.name;
+  }
+  for (const [key, child] of Object.entries(value)) {
+    if (key === "name") continue;
+    const found = findExtraAttackFeatureName(child);
+    if (found) return found;
+  }
+  return null;
+}
+
 function normalizeAbility(value) {
   const raw = normalizeText(value);
   const map = {
@@ -961,16 +982,21 @@ export function deriveCharacterProgression(catalog, inputCharacter, derivedConte
   // Fighter's higher-tier versions (3/4 attacks) remain stronger than the
   // ordinary two-attack feature granted by other classes.
   const extraAttackSources = allFeatures
-    .filter(feature => normalizeText(feature.name).startsWith("extra saldiri"))
     .map(feature => {
-      const tier = String(feature.name).match(/\((\d+)\)\s*$/);
+      // Some Kanguen subclass features store their named rule inside nested
+      // entries rather than on the outer class-feature record.
+      const name = findExtraAttackFeatureName(feature.data) ??
+        (normalizeText(feature.name).startsWith("extra saldiri") ? feature.name : null);
+      if (!name) return null;
+      const tier = String(name).match(/\((\d+)\)\s*$/);
       return {
         classKey: feature.classKey,
         classLevel: feature.classLevel,
         attacks: tier ? Math.min(4, Number(tier[1]) + 1) : 2,
         featureId: feature.id
       };
-    });
+    })
+    .filter(Boolean);
   if ((levels.warlock ?? 0) >= 5) {
     const invocations = Array.isArray(character.classChoices?.warlock?.invocations)
       ? character.classChoices.warlock.invocations : [];
