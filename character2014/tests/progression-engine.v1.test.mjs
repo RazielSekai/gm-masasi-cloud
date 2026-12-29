@@ -539,6 +539,15 @@ test("Sehhar'ın Susuz Kılıç çağrısı Ekstra Saldırı ile birikmez", () =
   ), true);
 });
 
+test("Thirsting Blade does not grant Extra Attack without Pact of the Blade", () => {
+  const character = baseCharacter("warlock", 5);
+  character.classChoices.warlock.pactBoon = "tome";
+  character.classChoices.warlock.invocations[0] = "thirsting_blade";
+  const projection = deriveCharacterProgression(catalog, character);
+  assert.equal(projection.combatRules.extraAttackCount, 1);
+  assert.match(projection.errors.join(" "), /Kılıç Ahdi/);
+});
+
 test("Cesaret Koleji'nin iç içe kayıtlı Ekstra Saldırısı çoklu sınıfta yığılmaz", () => {
   const projection = deriveCharacterProgression(catalog, {
     class: "fighter",
