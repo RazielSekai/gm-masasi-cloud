@@ -272,7 +272,7 @@ function genFortress(r,W,H){
  const courtyard={x:wall.x+1.1,y:wall.y+1.1,w:wall.w-2.2,h:wall.h-2.2};
  const barracks={x:wall.x+1.8,y:wall.y+wall.h*.53,w:Math.max(4,wall.w*.23),h:Math.max(3,wall.h*.19)};
  const stables={x:wall.x+wall.w*.68,y:wall.y+wall.h*.53,w:Math.max(4,wall.w*.21),h:Math.max(3,wall.h*.19)};
- const bridge={x:cx-.9,y:moat.y+moat.h-.1,w:1.8,h:moat.y+moat.h-gate.y+1.0};
+ const bridge={x:cx-.9,y:wall.y+wall.h-.05,w:1.8,h:moat.y+moat.h-(wall.y+wall.h)+.15};
  const flags=towers.map((t,i)=>({x:t.x,y:t.y-1.05,color:i%4}));
  const well={x:cx,y:wall.y+wall.h*.55,r:.72};
  const siegeEngines=[];
