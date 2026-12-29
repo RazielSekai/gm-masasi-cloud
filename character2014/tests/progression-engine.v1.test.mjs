@@ -433,6 +433,78 @@ test("çoklu sınıfta toplam seviye, önkoşul, Hit Dice ve büyü yuvası hesa
   assert.equal(result.projection.classes.wizard.savingThrows.length, 2, "ilk sınıf kurtulma yeterliliklerini korur");
 });
 
+test("çoklu sınıfta ilk alınan sınıfın da önkoşulu uygulanır", () => {
+  const result = validateCharacterProgression(catalog, {
+    class: "Wizard",
+    classLevels: { wizard: 3, fighter: 1 },
+    classOrder: ["wizard", "fighter"],
+    subclasses: { wizard: "Abjuration Okulu" },
+    baseAbilityScores: { str: 15, dex: 10, con: 10, int: 12, wis: 10, cha: 10 },
+    racialBonuses: { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 },
+    asiChoices: [],
+    level: 4,
+    xp: 2700
+  });
+  assert.equal(result.valid, false, "çoklu sınıfta ilk sınıfın da 13 puan önkoşulu aranmalı");
+  assert.ok(result.errors.some(error => error.includes("wizard")), result.errors.join("; "));
+});
+
+test("çoklu sınıf ilk sınıf sırası tam ve değiştirilemez olmalı", () => {
+  const result = validateCharacterProgression(catalog, {
+    class: "fighter",
+    classLevels: { fighter: 1, bard: 1 },
+    classOrder: ["bard", "fighter"],
+    subclasses: {},
+    baseAbilityScores: { str: 15, dex: 15, con: 10, int: 10, wis: 10, cha: 15 },
+    racialBonuses: { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 },
+    asiChoices: [],
+    level: 2,
+    xp: 900
+  });
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.some(error => error.includes("ilk alınan sınıf")), result.errors.join("; "));
+  assert.throws(
+    () => deriveCharacterProgression(catalog, {
+      class: "fighter",
+      classLevels: { fighter: 1, savasci: 1 },
+      classOrder: ["fighter"],
+      level: 2,
+      xp: 900
+    }),
+    /aynı sınıf birden fazla kez/
+  );
+});
+
+test("çoklu sınıfta Zırhsız Savunma yalnızca ilk kazanılan kaynaktan gelir", () => {
+  const barbarianFirst = deriveCharacterProgression(catalog, {
+    class: "barbarian",
+    classLevels: { barbarian: 1, monk: 1 },
+    classOrder: ["barbarian", "monk"],
+    baseAbilityScores: { str: 14, dex: 14, con: 10, int: 10, wis: 14, cha: 10 },
+    racialBonuses: { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 },
+    asiChoices: [],
+    level: 2,
+    xp: 900
+  });
+  assert.ok(barbarianFirst.classes.barbarian.derived.unarmoredDefense);
+  assert.equal(barbarianFirst.classes.monk.derived.unarmoredDefense, undefined);
+  assert.deepEqual(barbarianFirst.classes.monk.derived.suppressedMulticlassFeatures, ["unarmored_defense"]);
+
+  const monkFirst = deriveCharacterProgression(catalog, {
+    class: "monk",
+    classLevels: { monk: 1, barbarian: 1 },
+    classOrder: ["monk", "barbarian"],
+    baseAbilityScores: { str: 14, dex: 14, con: 10, int: 10, wis: 14, cha: 10 },
+    racialBonuses: { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 },
+    asiChoices: [],
+    level: 2,
+    xp: 900
+  });
+  assert.ok(monkFirst.classes.monk.derived.unarmoredDefense);
+  assert.equal(monkFirst.classes.barbarian.derived.unarmoredDefense, undefined);
+  assert.deepEqual(monkFirst.classes.barbarian.derived.suppressedMulticlassFeatures, ["unarmored_defense"]);
+});
+
 test("çoklu sınıf önkoşulu ve XP/seviye uyuşmazlığı reddedilir", () => {
   const lowStats = {
     class: "Fighter",
