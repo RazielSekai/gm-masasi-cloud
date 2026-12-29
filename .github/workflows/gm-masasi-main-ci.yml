@@ -381,6 +381,8 @@ jobs:
           psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/npc-initiative-receipts.sql
       - name: Install Second Wind class feature migration
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228215113_s02_second_wind_2014.sql
+      - name: Install Paladin Lay on Hands class feature migration
+        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228215117_s02_paladin_lay_on_hands_2014.sql
       - name: Apply server-authoritative 2014 Barbarian Rage
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229020000_s02_barbarian_rage_2014.sql
       - name: Apply server-authoritative 2014 Hit Dice rest commit
