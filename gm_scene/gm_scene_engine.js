@@ -1343,19 +1343,19 @@ function refineExtendedGeometry(type,g,W,H,seed){
   const wall={x:4.6,y:3.6,w:W-9.2,h:H-7.2},gateW=3.2;
   g.wall=wall;g.moat={x:1.35,y:1.2,w:W-2.7,h:H-2.4};
   g.gate={x:cx-gateW/2,y:wall.y+wall.h-.38,w:gateW,h:1.65};
-  g.gatehouse={x:cx-2.55,y:wall.y+wall.h-2.9,w:5.1,h:2.8};
-  g.keep={x:cx-W*.12,y:wall.y+1.35,w:W*.24,h:H*.23};
+  const gatehouseW=Math.min(4.4,W*.18);g.gatehouse={x:cx-gatehouseW/2,y:wall.y+wall.h-2.1,w:gatehouseW,h:2.0};
+  g.keep={x:cx-W*.11+r.r(-.12,.12),y:wall.y+.8,w:W*.22,h:H*.15};
   g.courtyard={x:wall.x+1,y:wall.y+1,w:wall.w-2,h:wall.h-2};
-  g.barracks={x:wall.x+3.2,y:wall.y+wall.h*.61,w:W*.20,h:H*.14};
-  g.stables={x:wall.x+wall.w-W*.20-3.2,y:wall.y+wall.h*.61,w:W*.20,h:H*.14};
-  g.trainingYard={x:cx-W*.105,y:wall.y+wall.h*.405,w:W*.21,h:H*.105};
-  g.well={x:cx,y:wall.y+wall.h*.855,r:.52};
+  g.barracks={x:wall.x+1.6+r.r(-.08,.08),y:wall.y+wall.h*.40,w:W*.18,h:H*.11};
+  g.stables={x:wall.x+wall.w-W*.18-1.6+r.r(-.08,.08),y:wall.y+wall.h*.40,w:W*.18,h:H*.11};
+  g.trainingYard={x:cx-W*.11,y:wall.y+wall.h*.62,w:W*.22,h:H*.09};
+  g.well={x:cx,y:wall.y+wall.h*.56,r:.34};
   g.bridge={x:cx-.82,y:wall.y+wall.h-.02,w:1.64,h:g.moat.y+g.moat.h-(wall.y+wall.h)+.04};
   g.towers=[{x:wall.x,y:wall.y,r:1.22,kind:'round'},{x:wall.x+wall.w,y:wall.y,r:1.22,kind:'round'},{x:wall.x,y:wall.y+wall.h,r:1.22,kind:'round'},{x:wall.x+wall.w,y:wall.y+wall.h,r:1.22,kind:'round'}];
   g.walls=[[wall.x,wall.y,wall.x+wall.w,wall.y],[wall.x,wall.y,wall.x,wall.y+wall.h],[wall.x+wall.w,wall.y,wall.x+wall.w,wall.y+wall.h],[wall.x,wall.y+wall.h,cx-gateW/2,wall.y+wall.h],[cx+gateW/2,wall.y+wall.h,wall.x+wall.w,wall.y+wall.h]];
   g.keep.x+=r.r(-.18,.18);g.barracks.x+=r.r(-.16,.16);g.stables.x+=r.r(-.16,.16);g.flags=g.towers.map((t,i)=>({x:t.x,y:t.y-1.02,color:r.i(0,3)}));
   g.siegeEngines=[{x:wall.x+wall.w*.21,y:wall.y-1.0,kind:'ballista'},{x:wall.x+wall.w*.79,y:wall.y-1.0,kind:'trebuchet'}];
-  g.armory={x:wall.x+2.8,y:wall.y+wall.h*.39,w:W*.105,h:H*.095};
+  g.armory={x:wall.x+1.6,y:wall.y+wall.h*.62,w:W*.12,h:H*.09};
  }
  if(type==='maden'){
   g.chambers=[
