@@ -336,9 +336,9 @@ jobs:
             20261226016000_v5_core_01a_active_scene_npc_roster.sql \
             20261226018001_v5_npc_combat_profiles_and_initiative_receipts.sql \
             20261226019000_v5_authoritative_initiative_commit.sql \
+            20261226170000_s02_scene_engine_storage_v1.sql \
             20261228140000_s02_extra_attack_loading_v1.sql \
             20261228150000_s02_scene_combatant_token_bindings_v1.sql \
-            20261226170000_s02_scene_engine_storage_v1.sql \
             20261228170000_s02_scene_grid_distance_2014_v1.sql \
             20261228180000_s02_crossbow_expert_loading_exemption_2014.sql \
             20261226190000_v5_private_owner_rls_hardening.sql \
