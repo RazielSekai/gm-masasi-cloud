@@ -449,6 +449,41 @@ test("çoklu sınıfta ilk alınan sınıfın da önkoşulu uygulanır", () => {
   assert.ok(result.errors.some(error => error.includes("wizard")), result.errors.join("; "));
 });
 
+test("çoklu sınıfa giriş uzmanlıkları 2014 PHB tablosuna göre projekte edilir", () => {
+  const roguePending = deriveCharacterProgression(catalog, {
+    class: "fighter",
+    classLevels: { fighter: 1, rogue: 1 },
+    classOrder: ["fighter", "rogue"],
+    baseAbilityScores: { str: 14, dex: 14, con: 10, int: 10, wis: 10, cha: 10 },
+    racialBonuses: { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 },
+    asiChoices: [],
+    level: 2,
+    xp: 300
+  });
+  assert.deepEqual(roguePending.multiclassProficiencies.rogue.armor, ["light"]);
+  assert.deepEqual(roguePending.multiclassProficiencies.rogue.tools, ["thieves_tools"]);
+  assert.ok(roguePending.pendingChoices.some(choice =>
+    choice.type === "multiclass_proficiencies" && choice.classKey === "rogue" &&
+    choice.characterLevel === 2
+  ));
+
+  const bard = deriveCharacterProgression(catalog, {
+    class: "fighter",
+    classLevels: { fighter: 1, bard: 1 },
+    classOrder: ["fighter", "bard"],
+    multiclassProficiencyChoices: { bard: { skill: "Atletizm", instrument: "lute" } },
+    baseAbilityScores: { str: 14, dex: 10, con: 10, int: 10, wis: 10, cha: 14 },
+    racialBonuses: { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 },
+    asiChoices: [],
+    level: 2,
+    xp: 300
+  });
+  assert.deepEqual(bard.multiclassProficiencies.bard.armor, ["light"]);
+  assert.deepEqual(bard.multiclassProficiencies.bard.skills, ["Atletizm"]);
+  assert.deepEqual(bard.multiclassProficiencies.bard.instruments, ["lute"]);
+  assert.equal(bard.pendingChoices.some(choice => choice.type === "multiclass_proficiencies"), false);
+});
+
 test("çoklu sınıf ilk sınıf sırası tam ve değiştirilemez olmalı", () => {
   const result = validateCharacterProgression(catalog, {
     class: "fighter",
