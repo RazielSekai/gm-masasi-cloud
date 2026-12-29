@@ -782,7 +782,15 @@ function validateAssetManifest(manifest){
   const variantIds=new Set(),normalizedVariants=variants.map(v=>{if(!v||typeof v!=='object'||!ASSET_ID.test(String(v.id||'')))assetError('variant id geçersiz: '+key);if(variantIds.has(v.id))assetError('yinelenen variant: '+key+'/'+v.id);variantIds.add(v.id);const vf=String(v.format||format).toLowerCase();if(!['png','webp','svg'].includes(vf)||!safeAssetFile(v.file,vf))assetError('variant dosyası güvenli değil: '+key+'/'+v.id);return{id:v.id,file:v.file,format:vf}});
   const stateOptions=raw.stateOptions==null?[]:raw.stateOptions;if(!Array.isArray(stateOptions)||stateOptions.length>64||stateOptions.some(v=>typeof v!=='string'||!ASSET_ID.test(v))||new Set(stateOptions).size!==stateOptions.length)assetError('stateOptions geçersiz: '+key);
   const tags=raw.tags==null?[]:raw.tags;if(!Array.isArray(tags)||tags.length>64||tags.some(t=>typeof t!=='string'||t.length>48||!/^[\p{L}\p{N}_ -]+$/u.test(t)))assetError('tags geçersiz: '+key);
-  out.push({assetId:raw.assetId,version:String(raw.version),name:String(raw.name||raw.assetId).slice(0,100),category:String(raw.category||'diger').slice(0,64),file:raw.file,sourceFile,format,widthPx:raw.widthPx,heightPx:raw.heightPx,footprintW:raw.footprintW,footprintH:raw.footprintH,visualFootprintW,visualFootprintH,anchor:{x:anchor.x,y:anchor.y},defaultRotation,allowedRotations,placementType,renderLayer:layer,variants:normalizedVariants,stateOptions:stateOptions.slice(),tags:tags.slice(),gameplayProperties});
+  const normalized={assetId:raw.assetId,version:String(raw.version),name:String(raw.name||raw.assetId).slice(0,100),category:String(raw.category||'diger').slice(0,64),file:raw.file,sourceFile,format,widthPx:raw.widthPx,heightPx:raw.heightPx,footprintW:raw.footprintW,footprintH:raw.footprintH,visualFootprintW,visualFootprintH,anchor:{x:anchor.x,y:anchor.y},defaultRotation,allowedRotations,placementType,renderLayer:layer,variants:normalizedVariants,stateOptions:stateOptions.slice(),tags:tags.slice(),gameplayProperties};
+  if(raw.sourceMetadata!=null){
+   if(!raw.sourceMetadata||typeof raw.sourceMetadata!=='object'||Array.isArray(raw.sourceMetadata))assetError('sourceMetadata bir JSON nesnesi olmalı: '+key);
+   let encoded;
+   try{encoded=JSON.stringify(raw.sourceMetadata)}catch(_){assetError('sourceMetadata JSON olarak serileştirilemiyor: '+key)}
+   if(typeof encoded!=='string'||new TextEncoder().encode(encoded).length>32768)assetError('sourceMetadata 32 KiB sınırını aşıyor: '+key);
+   normalized.sourceMetadata=JSON.parse(encoded);
+  }
+  out.push(normalized);
  }
  return{manifestVersion:1,assets:out};
 }
