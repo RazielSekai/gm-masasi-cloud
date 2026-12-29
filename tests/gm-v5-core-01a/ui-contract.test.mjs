@@ -35,11 +35,14 @@ test("The single canonical S-02 standalone UI routes character saves through the
   assert.doesNotMatch(html, /case ['"]dnd_save_character_v4['"]:\s*n=['"]s02_save['"]/);
 });
 
-test("Canonical A16.35.1 interface loads the V5 encounter control", () => {
-  assert.equal((html.match(/src="\.\/v5-encounter\.js"/g) || []).length, 1);
-  const bodyEnd = html.indexOf("\n</body>\n</html>");
+test("Canonical A16.35.1 standalone interface embeds the V5 encounter control", () => {
+  assert.equal((html.match(/GM Masası V5 standalone bundle: s02\/v5-encounter\.js/g) || []).length, 1);
+  assert.match(html, /data-v5-encounter-title/);
+  assert.match(html, /data-v5-advance-turn/);
+  assert.match(html, /submitAdvanceTurn/);
+  const bodyEnd = html.indexOf("\\n</body>\\n</html>");
   assert.ok(bodyEnd > 0);
-  assert.ok(html.indexOf('src="./v5-encounter.js"') < bodyEnd);
+  assert.ok(html.indexOf("GM Masası V5 standalone bundle: s02/v5-encounter.js") < bodyEnd);
 });
 
 test("V5 encounter control is embedded after the existing GM identity panel", () => {
@@ -306,7 +309,7 @@ test("S-02 GM ability checks use targeted, receipt-backed check requests", () =>
 
 
 test("V5 Sahne tab uses the canonical deterministic engine inside A16.35.1", () => {
-  assert.match(html, /<script src="\.\.\/gm_scene\/gm_scene_engine\.js"><\/script>/);
+  assert.equal((html.match(/GM Masası V5 standalone bundle: gm_scene\/gm_scene_engine\.js/g) || []).length, 1);
   assert.match(html, /data-tab="scene"/);
   assert.match(html, /renderV5ScenePage\(room,players\)/);
   assert.match(html, /Ortak Sahne Haritası/);
