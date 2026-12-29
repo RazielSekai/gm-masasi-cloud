@@ -84,6 +84,8 @@ jobs:
         run: node gm_scene_tests.js
       - name: Scene asset manifest and object placement tests
         run: node gm_scene/gm_scene_object_assets.test.js
+      - name: Standalone map engine and UI parity tests
+        run: node gm_scene/standalone-map-ui.test.cjs
 
       - name: Build and test open-source map providers
         run: |
