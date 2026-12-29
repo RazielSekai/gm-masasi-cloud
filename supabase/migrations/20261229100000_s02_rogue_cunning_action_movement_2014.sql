@@ -160,7 +160,8 @@ BEGIN
            OR substr(v_grid_row,v_cx+1,1) NOT IN ('.',',') THEN
           RETURN false;
         END IF;
-      ELSIF v_type='orman' THEN
+      END IF;
+      IF v_type='orman' THEN
         FOR v_item IN
           SELECT value FROM jsonb_array_elements(
             coalesce(p_scene #> '{geometry,trees}','[]'::jsonb)
@@ -668,7 +669,7 @@ BEGIN
   END IF;
   IF p_request_id IS NULL OR p_expected_encounter_revision IS NULL
      OR p_expected_turn_revision IS NULL
-     OR p_option NOT IN ('dash','disengage','hide') THEN
+     OR p_option IS NULL OR p_option NOT IN ('dash','disengage','hide') THEN
     RAISE EXCEPTION 'S02_CUNNING_ACTION_INPUT_INVALID';
   END IF;
   IF p_option='disengage' THEN
