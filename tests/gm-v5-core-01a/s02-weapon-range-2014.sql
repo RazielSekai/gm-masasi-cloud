@@ -36,7 +36,7 @@ DECLARE
   v_caught boolean;
 BEGIN
   IF to_regprocedure('public.s02_roll_gm_weapon_attack_v1(text,text,integer)') IS NULL
-     OR to_regprocedure('gm_s02.scene_grid_distance_internal_2014(uuid,uuid,text,text)') IS NULL THEN
+     OR to_regprocedure('public.s02_scene_grid_distance_v1(text,text,text,text,text)') IS NULL THEN
     RAISE EXCEPTION 'S02_WEAPON_RANGE_REQUIRED_FUNCTIONS_MISSING';
   END IF;
   IF NOT has_function_privilege('authenticated',
