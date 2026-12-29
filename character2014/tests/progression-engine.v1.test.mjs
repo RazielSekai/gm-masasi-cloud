@@ -449,6 +449,35 @@ test("çoklu sınıfta ilk alınan sınıfın da önkoşulu uygulanır", () => {
   assert.ok(result.errors.some(error => error.includes("wizard")), result.errors.join("; "));
 });
 
+test("2014 çoklu sınıf Ekstra Saldırı özellikleri birikmez; en yüksek sınıf özelliği uygulanır", () => {
+  const asiChoices = [
+    ...[4, 6, 8].map(classLevel => ({
+      classKey: "fighter", classLevel, level: classLevel, type: "feat", featName: "Test Hüneri"
+    })),
+    { classKey: "paladin", classLevel: 4, level: 4, type: "feat", featName: "Test Hüneri" }
+  ];
+  const projection = deriveCharacterProgression(catalog, {
+    class: "fighter",
+    classLevels: { fighter: 11, paladin: 5 },
+    classOrder: ["fighter", "paladin"],
+    subclasses: { fighter: "Champion", paladin: "Devotion" },
+    baseAbilityScores: { str: 15, dex: 15, con: 15, int: 10, wis: 10, cha: 15 },
+    racialBonuses: { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 },
+    asiChoices,
+    level: 16,
+    xp: 195000
+  });
+  assert.equal(projection.errors.length, 0, projection.errors.join("; "));
+  assert.equal(projection.combatRules.extraAttackCount, 3,
+    "Fighter 11 grants three attacks; Paladin 5's Extra Attack must not add a fourth");
+  assert.equal(projection.combatRules.extraAttackSources.some(source =>
+    source.classKey === "fighter" && source.attacks === 3
+  ), true);
+  assert.equal(projection.combatRules.extraAttackSources.some(source =>
+    source.classKey === "paladin" && source.attacks === 2
+  ), true);
+});
+
 test("çoklu sınıfa giriş uzmanlıkları 2014 PHB tablosuna göre projekte edilir", () => {
   const roguePending = deriveCharacterProgression(catalog, {
     class: "fighter",
