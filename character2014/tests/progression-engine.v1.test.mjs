@@ -680,7 +680,7 @@ test("çoklu sınıf önkoşulu ve XP/seviye uyuşmazlığı reddedilir", () => 
   };
   const prerequisite = validateCharacterProgression(catalog, lowStats);
   assert.equal(prerequisite.valid, false);
-  assert.ok(prerequisite.errors.some(error => error.includes("önkoşulları")));
+  assert.ok(prerequisite.errors.some(error => error.includes("giriş anında önkoşullar")), prerequisite.errors.join("; "));
 
   const mismatch = validateCharacterProgression(catalog, {
     ...baseCharacter("fighter", 1),
