@@ -112,17 +112,15 @@ BEGIN
   -- which stores them as kind='chat'. Keep this function on the same contract.
   v_definition := replace(v_definition, 'm.kind=''action''', 'm.kind=''chat''');
 
-  -- All 12 PHB classes use the same HP / Hit Dice rest owner. The current
-  -- function's historical class allow-list was only for Second Wind / Lay on
-  -- Hands / Rage, so extend it without treating other classes as a no-op.
-  v_old := $old$
-  IF lower(translate(coalesce(v_binding.approved_sheet->>'class',''),'çğıöşü','cgiosu'))
-       NOT IN ('fighter','savasci')
-     OR coalesce(v_binding.approved_sheet->>'level','') !~ '^[1-9][0-9]?
+  -- Extend the supported classes by replacing only the canonical allow-list.
+  -- This is robust against pg_get_functiondef indentation/line wrapping.
+  v_old := $old$'fighter','savasci','paladin','barbarian','barbar'$old$;
+  v_new := $new$'barbarian','barbar','bard','cleric','druid','fighter','savasci',
+    'monk','paladin','ranger','rogue','sorcerer','warlock','wizard'$new$;
   IF position(v_old IN v_definition) = 0 THEN
     RAISE EXCEPTION 'S02_HIT_DICE_REST_CLASS_GUARD_ANCHOR_MISSING';
   END IF;
-  v_definition := replace(v_definition, v_old, v_new);
+  v_definition := replace(v_definition,v_old,v_new);
 
   -- Add state required for one atomic, auditable Hit Die rest commit.
   v_old := '  v_player public.dnd_players%ROWTYPE;';
