@@ -108,6 +108,40 @@ BEGIN
     'public.s02_apply_class_feature_rest_v1(text,text,text)'::regprocedure
   );
 
+  -- A retry must return the immutable receipt after authenticating the same
+  -- room member. It must not depend on the sheet still needing approval:
+  -- the first committed rest changes live HP/resource state.
+  v_old := $old$
+  IF NOT FOUND OR v_binding.user_id IS DISTINCT FROM v_user
+     OR v_binding.approved_sheet IS NULL
+     OR v_binding.approved_revision IS DISTINCT FROM v_binding.revision THEN
+    RAISE EXCEPTION 'S02_CURRENT_GM_APPROVED_SHEET_REQUIRED';
+  END IF;
+$old$;
+  v_new := $new$
+  IF NOT FOUND OR v_binding.user_id IS DISTINCT FROM v_user THEN
+    RAISE EXCEPTION 'S02_CURRENT_GM_MEMBER_BINDING_REQUIRED';
+  END IF;
+
+  SELECT result INTO v_rest_result
+    FROM gm_s02.character_rest_commits
+   WHERE room_id=v_room.id AND member_id=v_member
+     AND rest_request_id=p_request_id
+   FOR UPDATE;
+  IF FOUND THEN
+    RETURN v_rest_result || jsonb_build_object('status','duplicate');
+  END IF;
+
+  IF v_binding.approved_sheet IS NULL
+     OR v_binding.approved_revision IS DISTINCT FROM v_binding.revision THEN
+    RAISE EXCEPTION 'S02_CURRENT_GM_APPROVED_SHEET_REQUIRED';
+  END IF;
+$new$;
+  IF position(v_old IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'S02_HIT_DICE_REST_APPROVAL_ANCHOR_MISSING';
+  END IF;
+  v_definition := replace(v_definition,v_old,v_new);
+
   -- The standalone UI sends these protocol records through dnd_submit_chat,
   -- which stores them as kind='chat'. Keep this function on the same contract.
   v_definition := replace(v_definition, 'm.kind=''action''', 'm.kind IN (''action'',''chat'')');
