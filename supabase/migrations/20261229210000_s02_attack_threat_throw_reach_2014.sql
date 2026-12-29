@@ -255,7 +255,7 @@ BEGIN
       ||E'      );\n'
       ||E'      IF coalesce(v_hostile_grid->>''status'','''')<>''ok''\n'
       ||E'         OR coalesce(v_hostile_grid->>''distance_feet'','''') !~ ''^[0-9]+$'' THEN\n'
-      ||E'        RAISE EXCEPTION ''S02_ATTACK_THREAT_DISTANCE_UNAVAILABLE'';\n'
+      ||E'        RAISE EXCEPTION ''S02_ATTACK_THREAT_DISTANCE_UNAVAILABLE actor=% detail=%'',v_hostile.actor_id,v_hostile_grid;\n'
       ||E'      END IF;\n'
       ||E'      v_hostile_distance_ft:=(v_hostile_grid->>''distance_feet'')::integer;\n'
       ||E'      IF v_hostile_distance_ft<=5\n'
