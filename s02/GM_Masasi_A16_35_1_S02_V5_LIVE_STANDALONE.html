@@ -1544,9 +1544,9 @@
   <div id="toast" class="toast hidden"></div>
 <script>
 /* GM Masası V5 standalone bundle: gm_scene/gm_scene_engine.js */
-/* GM Masası – Prosedürel Sahne Motoru v1.6.0 (şema 1). Bağımlılık yok, çevrimdışı çalışır. */
+/* GM Masası – Prosedürel Sahne Motoru v1.7.0 (şema 1). Bağımlılık yok, çevrimdışı çalışır. */
 (function(g){'use strict';
-const SV=1,GV='1.6.1',TYPES={orman:'Orman',magara:'Mağara',han:'Han',zindan:'Zindan',koy:'Köy / Kasaba',mahalle:'Şehir Mahallesi',pazar:'Pazar / Çarşı',tapinak:'Tapınak',demirci:'Demirci Atölyesi',mezarlik:'Mezarlık',liman:'Liman / Rıhtım',kale:'Kale / Hisar',maden:'Maden / Ocak',kanalizasyon:'Kanalizasyon',buyucu_kulesi:'Büyücü Kulesi',bataklik:'Bataklık / Sazlık',col:'Çöl / Vaha / Kanyon',tundra:'Kar / Buzul / Tundra',harabe:'Harabe / Kayıp Şehir',gemi:'Gemi / Güverte',malikane:'Malikâne / Saray',kale_alti_zindan:'Kale Altı Zindanı',tarikat_mabedi:'Tarikat Mabedi'};
+const SV=1,GV='1.7.0',TYPES={orman:'Orman',magara:'Mağara',han:'Han',zindan:'Zindan',koy:'Köy / Kasaba',mahalle:'Şehir Mahallesi',pazar:'Pazar / Çarşı',tapinak:'Tapınak',demirci:'Demirci Atölyesi',mezarlik:'Mezarlık',liman:'Liman / Rıhtım',kale:'Kale / Hisar',maden:'Maden / Ocak',kanalizasyon:'Kanalizasyon',buyucu_kulesi:'Büyücü Kulesi',bataklik:'Bataklık / Sazlık',col:'Çöl / Vaha / Kanyon',tundra:'Kar / Buzul / Tundra',harabe:'Harabe / Kayıp Şehir',gemi:'Gemi / Güverte',malikane:'Malikâne / Saray',kale_alti_zindan:'Kale Altı Zindanı',tarikat_mabedi:'Tarikat Mabedi'};
 const KINDS={pc:'Oyuncu',ally:'Dost NPC',neutral:'Tarafsız NPC',enemy:'Düşman',object:'Nesne'};
 const OBJ={chest:'Sandık',table:'Masa',door:'Kapı',tree:'Ağaç',rock:'Kaya',pillar:'Sütun',stairs:'Merdiven',altar:'Sunak',fireplace:'Şömine',barrel:'Fıçı'};
 const FC={pc:'#4aa3ff',ally:'#4fd06a',neutral:'#e6c84a',enemy:'#ef5b5b'},C=24,ID=/^[\w-]{1,64}$/;
@@ -2865,11 +2865,352 @@ function rHarbor(s){
 }
 
 /* ---------- GENEL API ---------- */
+
+function safeScatter(r,count,W,H,radius,blocked,minGap=1,margin=1){
+ const out=[];
+ for(let tries=0;out.length<count&&tries<count*100;tries++){
+  const p={x:r.r(margin+radius,W-margin-radius),y:r.r(margin+radius,H-margin-radius)};
+  if(blocked&&blocked(p))continue;
+  if(out.some(q=>Math.hypot(q.x-p.x,q.y-p.y)<radius*2+minGap))continue;
+  out.push(p);
+ }
+ return out;
+}
+const rectContainsPoint=(b,p,pad=0)=>p.x>=b.x-pad&&p.x<=b.x+b.w+pad&&p.y>=b.y-pad&&p.y<=b.y+b.h+pad;
+const ellipseContainsPoint=(e,p,pad=0)=>((p.x-e.x)/(e.rx+pad))**2+((p.y-e.y)/(e.ry+pad))**2<=1;
+const boxOverlap=(a,b,p=0)=>a.x-p<b.x+b.w&&a.x+a.w+p>b.x&&a.y-p<b.y+b.h&&a.y+a.h+p>b.y;
+const pointBox=(p,r)=>({x:p.x-r,y:p.y-r,w:r*2,h:r*2});
+const rectCenter=b=>({x:b.x+b.w/2,y:b.y+b.h/2});
+const pathNear=(paths,p,d)=>paths.some(path=>scenePathDistance(path,p.x,p.y)<d);
+const ellipseOverlap=(a,b,p=0)=>Math.hypot((a.x-b.x)/(a.rx+b.rx+p),(a.y-b.y)/(a.ry+b.ry+p))<1;
+function refineExtendedGeometry(type,g,W,H,seed){
+ const r=RNG(type+'|'+seed+'|layout-1.7'),cx=W/2,cy=H/2;
+ if(type==='kale'){
+  const wall={x:4.6,y:3.6,w:W-9.2,h:H-7.2},gateW=3.2;
+  g.wall=wall;g.moat={x:1.35,y:1.2,w:W-2.7,h:H-2.4};
+  g.gate={x:cx-gateW/2,y:wall.y+wall.h-.38,w:gateW,h:1.65};
+  const gatehouseW=Math.min(4.4,W*.18);g.gatehouse={x:cx-gatehouseW/2,y:wall.y+wall.h-2.1,w:gatehouseW,h:2.0};
+  g.keep={x:cx-W*.11+r.r(-.12,.12),y:wall.y+.8,w:W*.22,h:H*.15};
+  g.courtyard={x:wall.x+1,y:wall.y+1,w:wall.w-2,h:wall.h-2};
+  g.barracks={x:wall.x+1.6+r.r(-.08,.08),y:wall.y+wall.h*.40,w:W*.18,h:H*.11};
+  g.stables={x:wall.x+wall.w-W*.18-1.6+r.r(-.08,.08),y:wall.y+wall.h*.40,w:W*.18,h:H*.11};
+  g.trainingYard={x:cx-W*.11,y:wall.y+wall.h*.62,w:W*.22,h:H*.09};
+  g.well={x:cx,y:wall.y+wall.h*.56,r:.34};
+  g.bridge={x:cx-.82,y:wall.y+wall.h-.02,w:1.64,h:g.moat.y+g.moat.h-(wall.y+wall.h)+.04};
+  g.towers=[{x:wall.x,y:wall.y,r:1.22,kind:'round'},{x:wall.x+wall.w,y:wall.y,r:1.22,kind:'round'},{x:wall.x,y:wall.y+wall.h,r:1.22,kind:'round'},{x:wall.x+wall.w,y:wall.y+wall.h,r:1.22,kind:'round'}];
+  g.walls=[[wall.x,wall.y,wall.x+wall.w,wall.y],[wall.x,wall.y,wall.x,wall.y+wall.h],[wall.x+wall.w,wall.y,wall.x+wall.w,wall.y+wall.h],[wall.x,wall.y+wall.h,cx-gateW/2,wall.y+wall.h],[cx+gateW/2,wall.y+wall.h,wall.x+wall.w,wall.y+wall.h]];
+  g.keep.x+=r.r(-.18,.18);g.barracks.x+=r.r(-.16,.16);g.stables.x+=r.r(-.16,.16);g.flags=g.towers.map((t,i)=>({x:t.x,y:t.y-1.02,color:r.i(0,3)}));
+  g.siegeEngines=[{x:wall.x+wall.w*.21,y:wall.y-1.0,kind:'ballista'},{x:wall.x+wall.w*.79,y:wall.y-1.0,kind:'trebuchet'}];
+  g.armory={x:wall.x+1.6,y:wall.y+wall.h*.62,w:W*.12,h:H*.09};
+ }
+ if(type==='maden'){
+  g.chambers=[
+   {x:W*.19,y:H*.23,rx:W*.075,ry:H*.085,kind:'ore'},
+   {x:W*.68,y:H*.22,rx:W*.085,ry:H*.085,kind:'workshop'},
+   {x:W*.81,y:H*.55,rx:W*.075,ry:H*.09,kind:'crystal'},
+   {x:W*.49,y:H*.78,rx:W*.14,ry:H*.105,kind:'underground-lake'},
+   {x:W*.18,y:H*.68,rx:W*.07,ry:H*.08,kind:'abandoned'}
+  ];
+  g.chambers.forEach(c=>{c.x+=r.r(-.12,.12);c.y+=r.r(-.10,.10)});
+  const c=g.chambers;
+  g.tunnels=[
+   [{x:.5,y:H*.49},{x:W*.08,y:H*.43},{x:W*.14,y:H*.31},{x:c[0].x,y:c[0].y}],
+   [{x:c[0].x+c[0].rx,y:c[0].y},{x:W*.40,y:H*.25},{x:W*.55,y:H*.22},{x:c[1].x-c[1].rx,y:c[1].y}],
+   [{x:c[1].x,y:c[1].y+c[1].ry},{x:W*.73,y:H*.39},{x:W*.77,y:H*.47},{x:c[2].x,y:c[2].y-c[2].ry}],
+   [{x:c[2].x-c[2].rx,y:c[2].y},{x:W*.66,y:H*.68},{x:W*.57,y:H*.76},{x:c[3].x+c[3].rx,y:c[3].y}],
+   [{x:c[3].x-c[3].rx,y:c[3].y},{x:W*.33,y:H*.79},{x:W*.25,y:H*.74},{x:c[4].x,y:c[4].y}]
+  ];
+  g.tracks=[g.tunnels[0].slice(0,3),g.tunnels[1].slice(),g.tunnels[4].slice(1)];
+  g.supportFrames=[];
+  for(let i=1;i<=4;i++){const t=i/5,a=g.tunnels[0][1],b=g.tunnels[0][2];g.supportFrames.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,angle:0});}
+  for(let i=1;i<=4;i++){const t=i/5,a=g.tunnels[1][1],b=g.tunnels[1][2];g.supportFrames.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,angle:90});}
+  g.carts=[{x:W*.42,y:H*.255,ore:2,rotation:0},{x:W*.70,y:H*.39,ore:1,rotation:90}];
+  const veinOffsets=[[-.62,-.34],[.22,-.55],[.68,.12],[-.18,.56],[.72,-.34],[-.72,.25]];
+  g.oreVeins=veinOffsets.map((p,i)=>({x:c[0].x+p[0],y:c[0].y+p[1],r:.16+(i%3)*.045,kind:i%3}));
+  const crystalOffsets=[[-.78,-.48],[0,-.72],[.78,-.43],[-.72,.42],[.08,.66],[.76,.38]];
+  g.crystals=crystalOffsets.map((p,i)=>({x:c[2].x+p[0],y:c[2].y+p[1],h:.42+(i%3)*.12,c:i%3}));
+  g.shafts=[{x:c[1].x+c[1].rx*.52,y:c[1].y-c[1].ry*.42,r:.72,kind:'lift'},{x:c[4].x-c[4].rx*.35,y:c[4].y,r:.58,kind:'vent'}];
+  g.pools=[{x:c[3].x,y:c[3].y,rx:c[3].rx*.62,ry:c[3].ry*.58,kind:'main-lake'}];
+  g.props=[{x:c[1].x-c[1].rx*.46,y:c[1].y+c[1].ry*.42,kind:'crane'},{x:c[0].x+c[0].rx*.38,y:c[0].y-c[0].ry*.30,kind:'ore-pile'},{x:c[4].x,y:c[4].y+c[4].ry*.34,kind:'broken-cart'}];
+ }
+ if(type==='kanalizasyon'){
+  const my=H*.51,mx=W*.52;
+  g.channels=[
+   {points:[{x:.2,y:my},{x:W*.17,y:H*.48},{x:W*.36,y:H*.53},{x:mx,y:my},{x:W*.73,y:H*.47},{x:W-.2,y:H*.5}],w:2.45},
+   {points:[{x:mx,y:.4},{x:mx,y:H*.34},{x:mx,y:my},{x:W*.58,y:H*.68},{x:W*.58,y:H-.4}],w:1.8}
+  ];
+  g.walkways=[
+   {x:1.2,y:H*.11,w:W*.36,h:H*.105},{x:W*.62,y:H*.11,w:W*.36,h:H*.105},
+   {x:1.2,y:H*.785,w:W*.35,h:H*.10},{x:W*.63,y:H*.785,w:W*.35,h:H*.10},
+   {x:1.1,y:H*.31,w:2.45,h:H*.34},{x:W-3.55,y:H*.31,w:2.45,h:H*.34}
+  ];
+  g.chambers=[{x:W*.18,y:my,r:1.55,kind:'catch-basin'},{x:mx,y:my,r:1.95,kind:'junction'},{x:W*.82,y:my,r:1.5,kind:'sluice'}];
+  g.bridges=[{x:W*.36,y:my-.42,w:2.45,h:.84},{x:W*.69,y:my-.40,w:2.45,h:.8},{x:mx-.4,y:H*.65,w:.8,h:1.75}];
+  g.grates=[{x:W*.14,y:H*.14,w:.78},{x:W*.37,y:H*.14,w:.78},{x:W*.68,y:H*.14,w:.78},{x:W*.86,y:H*.81,w:.78},{x:W*.29,y:H*.81,w:.78}];
+  g.pipes=[{x:W*.055,y:H*.245,len:W*.20,side:'left'},{x:W*.745,y:H*.245,len:W*.18,side:'right'},{x:W*.055,y:H*.72,len:W*.18,side:'left'},{x:W*.76,y:H*.72,len:W*.17,side:'right'}];
+  g.gates=[{x:W*.425,y:my-.52,w:1.0,h:1.04,open:false},{x:W*.755,y:my-.5,w:1.0,h:1.0,open:true}];
+  g.ladders=[{x:W*.12,y:H*.16,h:2.35},{x:W*.9,y:H*.78,h:2.35}];
+  const channelPaths=g.channels.map(c=>c.points),walkPaths=g.walkways.map(w=>[{x:w.x,y:w.y+w.h/2},{x:w.x+w.w,y:w.y+w.h/2}]);
+  g.debris=safeScatter(r,12,W,H,.14,p=>pathNear(channelPaths,p,.72)||g.walkways.some(w=>rectContainsPoint(w,p,.12))||g.bridges.some(b=>rectContainsPoint(b,p,.12))||g.chambers.some(c=>Math.hypot(c.x-p.x,c.y-p.y)<c.r+.35),.34,.75).map((p,i)=>({x:p.x,y:p.y,kind:i%4}));
+  g.vents=[{x:W*.13,y:H*.075,r:.32},{x:W*.38,y:H*.075,r:.32},{x:W*.65,y:H*.075,r:.32},{x:W*.88,y:H*.075,r:.32}];
+  g.pumpStations=[{x:W*.12,y:H*.59,r:.58},{x:W*.89,y:H*.42,r:.56}];
+ }
+ if(type==='buyucu_kulesi'){
+  const outer=Math.min(W*.39,H*.43),inner=outer*.78;
+  g.cx=cx;g.cy=cy;g.outerR=outer;g.innerR=inner;
+  g.rooms=[
+   {x:cx-outer*.92+r.r(-.12,.12),y:cy-outer*.78,w:outer*.70,h:outer*.46,kind:'library'},
+   {x:cx+outer*.22+r.r(-.12,.12),y:cy-outer*.78,w:outer*.70,h:outer*.46,kind:'laboratory'},
+   {x:cx-outer*.92+r.r(-.12,.12),y:cy+outer*.32,w:outer*.70,h:outer*.46,kind:'study'},
+   {x:cx+outer*.22+r.r(-.12,.12),y:cy+outer*.32,w:outer*.70,h:outer*.46,kind:'storage'}
+  ];
+  g.walls=[[cx,cy-outer*.76,cx,cy-outer*.25],[cx,cy+outer*.25,cx,cy+outer*.76],[cx-outer*.72,cy,cx-outer*.24,cy],[cx+outer*.24,cy,cx+outer*.72,cy]];
+  g.shelves=g.rooms.map((q,i)=>({x:q.x+.16,y:i<2?q.y+.20:q.y+q.h-.58,w:q.w*.70,h:.38,kind:i===1?'vials':'books'}));
+  g.desks=g.rooms.map((q,i)=>({x:q.x+q.w*.43,y:q.y+q.h*.58,w:Math.min(1.55,q.w*.38),h:.78,kind:i===1?'alchemy':'writing'}));
+  g.crystals=[{x:cx,y:cy-outer*.55,r:.26,c:0},{x:cx-outer*.60,y:cy,r:.26,c:1},{x:cx+outer*.60,y:cy,r:.26,c:2},{x:cx,y:cy+outer*.55,r:.26,c:3}];
+  g.runes=Array.from({length:16},(_,i)=>({a:i*Math.PI/8,r:inner*.53,glow:i%3}));
+  g.windows=Array.from({length:8},(_,i)=>({a:i*Math.PI/4,r:outer*.91}));
+  g.portal={x:cx,y:cy,r:1.25};
+  g.stairs={x:cx+Math.cos(Math.PI/4)*inner*.91,y:cy+Math.sin(Math.PI/4)*inner*.91,r:1.0,turns:3};
+  g.observatory={x:cx-outer*.57,y:cy+outer*.55,r:.72};
+  g.telescopes=[{x:g.observatory.x,y:g.observatory.y,angle:-38}];
+ }
+ if(type==='bataklik'){
+  g.pools=[{x:W*.18,y:H*.24,rx:W*.105,ry:H*.12},{x:W*.64,y:H*.21,rx:W*.14,ry:H*.105},{x:W*.80,y:H*.70,rx:W*.11,ry:H*.13}];
+  g.islands=[{x:W*.18,y:H*.64,rx:W*.095,ry:H*.105},{x:W*.48,y:H*.49,rx:W*.105,ry:H*.09},{x:W*.76,y:H*.35,rx:W*.075,ry:H*.08}];
+  g.channels=[[{x:.1,y:H*.48},{x:W*.22,y:H*.42},{x:W*.38,y:H*.51},{x:W*.56,y:H*.45},{x:W*.73,y:H*.54},{x:W-.1,y:H*.48}],[{x:W*.38,y:.1},{x:W*.43,y:H*.27},{x:W*.56,y:H*.45},{x:W*.58,y:H*.70},{x:W*.54,y:H-.1}]];
+  g.boardwalks=[[{x:.2,y:H*.69},{x:W*.18,y:H*.64},{x:W*.32,y:H*.55},{x:W*.48,y:H*.49},{x:W*.65,y:H*.56},{x:W*.82,y:H*.62},{x:W-.2,y:H*.62}],[{x:W*.48,y:H*.49},{x:W*.48,y:H*.32},{x:W*.62,y:H*.17}]];
+  const boardPaths=g.boardwalks,poolBlocked=p=>g.pools.some(e=>ellipseContainsPoint(e,p,.18));
+  g.deadTrees=safeScatter(r,7,W,H,.35,p=>pathNear(boardPaths,p,1.05)||poolBlocked(p)||g.islands.some(e=>ellipseContainsPoint(e,p,.2)),1.0,1).map((p,i)=>({x:p.x,y:p.y,h:1.3+(i%3)*.2,lean:r.r(-.3,.3)}));
+  g.logs=safeScatter(r,7,W,H,.18,p=>pathNear(boardPaths,p,.85)||poolBlocked(p)||g.deadTrees.some(t=>Math.hypot(t.x-p.x,t.y-p.y)<1.2),.55,1).map((p,i)=>({x:p.x,y:p.y,len:1.2+(i%3)*.35,a:r.r(0,6.28)}));
+  g.reeds=safeScatter(r,42,W,H,.10,p=>pathNear(boardPaths,p,.58)||poolBlocked(p)||g.deadTrees.some(t=>Math.hypot(t.x-p.x,t.y-p.y)<.85)||g.logs.some(t=>Math.hypot(t.x-p.x,t.y-p.y)<.75),.25,.8).map((p,i)=>({x:p.x,y:p.y,n:3+i%4,a:r.r(0,6.28),h:.4+(i%4)*.1}));
+  g.hummocks=g.islands.map((e,i)=>({x:e.x+(i%2?-.65:.65),y:e.y+(i%2?.22:-.22),rx:.8,ry:.52}));
+  g.stiltHuts=[{x:W*.125,y:H*.60,w:2.0,h:1.45,posts:4}];
+  g.bogLights=[{x:W*.70,y:H*.37},{x:W*.86,y:H*.48},{x:W*.32,y:H*.82}];
+ }
+ if(type==='col'){
+  g.canyon={x:W*.18,y:H*.29,w:W*.63,h:H*.42,passageY:H*.51,bend:r.r(-1,1)};
+  g.oasis={x:W*.82,y:H*.16,rx:2.8,ry:1.7};
+  g.pools=[{x:g.oasis.x,y:g.oasis.y,rx:1.38,ry:.78},{x:g.oasis.x-.62,y:g.oasis.y+.22,rx:.48,ry:.28}];
+  g.well={x:g.oasis.x+2.0,y:g.oasis.y+.1,r:.30};
+  g.trail=[{x:.35,y:H*.88},{x:W*.12,y:H*.82},{x:W*.25,y:H*.72},{x:W*.38,y:H*.63},{x:W*.52,y:H*.52},{x:W*.67,y:H*.39},{x:W*.80,y:H*.23}];
+  g.tents=[{x:W*.045,y:H*.12,w:1.45,h:1.1,kind:0},{x:W*.045,y:H*.26,w:1.55,h:1.15,kind:1},{x:W*.045,y:H*.40,w:1.4,h:1.05,kind:0}];
+  g.palms=Array.from({length:6},(_,i)=>{const a=i*Math.PI/3;return{x:g.oasis.x+Math.cos(a)*3.2,y:g.oasis.y+Math.sin(a)*1.9,h:.92+(i%3)*.16,a};});
+  const canyonBox={x:g.canyon.x,y:g.canyon.y,w:g.canyon.w,h:g.canyon.h};
+  g.rocks=safeScatter(r,11,W,H,.20,p=>rectContainsPoint(canyonBox,p,.45)||pathNear([g.trail],p,.72)||ellipseContainsPoint(g.oasis,p,.65)||g.tents.some(t=>rectContainsPoint(t,p,.45))||g.palms.some(t=>Math.hypot(t.x-p.x,t.y-p.y)<.85),.55,.8).map((p,i)=>({x:p.x,y:p.y,r:.20+(i%3)*.11}));
+  g.dunes=Array.from({length:12},(_,i)=>({x:r.r(-1,W+1),y:H*(.08+(i%6)*.16),w:r.r(2.1,5),h:r.r(.4,1.0)}));
+  g.waystone={x:W*.115,y:H*.55,r:.56};
+ }
+ if(type==='tundra'){
+  g.frozenLake={x:W*.60,y:H*.47,rx:W*.145,ry:H*.16};
+  g.iceFields=[{x:W*.22,y:H*.25,rx:W*.12,ry:H*.12},{x:W*.83,y:H*.74,rx:W*.105,ry:H*.11}];
+  g.caveMouths=[{x:W*.11,y:H*.18,w:2.25,h:1.0},{x:W*.88,y:H*.82,w:2.15,h:.95}];
+  g.camp={x:W*.14,y:H*.73,tents:[{x:W*.11,y:H*.70,w:1.8,h:1.25},{x:W*.19,y:H*.79,w:1.5,h:1.05}]};
+  g.tracks=[{x:.35,y:H-.5},{x:W*.12,y:H*.84},{x:W*.22,y:H*.77},{x:W*.29,y:H*.67},{x:W*.36,y:H*.58}];
+  g.crevasses=[[{x:W*.35,y:H*.14},{x:W*.39,y:H*.22},{x:W*.36,y:H*.29}],[{x:W*.77,y:H*.22},{x:W*.73,y:H*.31},{x:W*.78,y:H*.40}],[{x:W*.82,y:H*.51},{x:W*.78,y:H*.60},{x:W*.83,y:H*.67}],[{x:W*.47,y:H*.82},{x:W*.51,y:H*.88},{x:W*.55,y:H*.92}]];
+  const lake=g.frozenLake,cave=g.caveMouths,camp=g.camp,trackPaths=[g.tracks],crackPaths=g.crevasses;
+  const blocked=p=>ellipseContainsPoint(lake,p,.8)||cave.some(c=>rectContainsPoint(c,p,.55))||rectContainsPoint({x:camp.x-2.2,y:camp.y-2.0,w:4.6,h:3.2},p)||pathNear(trackPaths,p,1.0)||pathNear(crackPaths,p,.8);
+  g.pines=safeScatter(r,17,W,H,.34,p=>blocked(p),.85,1).map((p,i)=>({x:p.x,y:p.y,r:.38+(i%3)*.07}));
+  g.rocks=safeScatter(r,12,W,H,.22,p=>blocked(p)||g.pines.some(t=>Math.hypot(t.x-p.x,t.y-p.y)<1.0),.45,.8).map((p,i)=>({x:p.x,y:p.y,r:.20+(i%3)*.1}));
+  g.snowDrifts=Array.from({length:22},(_,i)=>({x:r.r(0,W),y:r.r(0,H),rx:r.r(1.2,3.8),ry:r.r(.32,.9),a:r.r(-.22,.22)}));
+  g.iceBridge={x:W*.45,y:H*.35,w:2.4,h:.55,angle:-8};
+  g.beacon={x:W*.34,y:H*.49,r:.48};
+ }
+ if(type==='harabe'){
+  g.plazas=[{x:W*.39,y:H*.36,w:W*.22,h:H*.25},{x:W*.075,y:H*.39,w:W*.14,h:H*.13},{x:W*.785,y:H*.39,w:W*.14,h:H*.13}];
+  g.structures=[
+   {x:W*.055,y:H*.08,w:W*.17,h:H*.18,kind:'temple',damage:.42},
+   {x:W*.30,y:H*.075,w:W*.15,h:H*.15,kind:'house',damage:.68},
+   {x:W*.765,y:H*.075,w:W*.18,h:H*.18,kind:'hall',damage:.56},
+   {x:W*.055,y:H*.73,w:W*.17,h:H*.17,kind:'tower',damage:.72},
+   {x:W*.30,y:H*.755,w:W*.16,h:H*.15,kind:'market',damage:.61},
+   {x:W*.765,y:H*.73,w:W*.18,h:H*.17,kind:'shrine',damage:.38},
+   {x:W*.55,y:H*.755,w:W*.13,h:H*.14,kind:'gate',damage:.50}
+  ];
+  g.streets=[[{x:.2,y:H*.52},{x:W*.24,y:H*.52},{x:W*.37,y:H*.5},{x:W*.63,y:H*.5},{x:W-.2,y:H*.52}],[{x:W*.5,y:.2},{x:W*.5,y:H*.31},{x:W*.5,y:H*.65},{x:W*.5,y:H-.2}],[{x:W*.22,y:H*.52},{x:W*.20,y:H*.68},{x:W*.15,y:H*.81}],[{x:W*.78,y:H*.52},{x:W*.80,y:H*.66},{x:W*.85,y:H*.8}]];
+  const structureBlocked=p=>g.structures.some(b=>rectContainsPoint(b,p,.6))||g.plazas.some(b=>rectContainsPoint(b,p,.35));
+  const allBlocked=p=>structureBlocked(p)||pathNear(g.streets,p,.9);
+  const columns=safeScatter(r,11,W,H,.22,allBlocked,.65,.8),debris=safeScatter(r,28,W,H,.11,p=>allBlocked(p)||pathNear(g.streets,p,.55),.28,.65),over=safeScatter(r,13,W,H,.27,p=>allBlocked(p),.55,.75);
+  g.columns=columns.map((p,i)=>({x:p.x,y:p.y,r:.20+(i%3)*.06}));
+  g.debris=debris.map((p,i)=>({x:p.x,y:p.y,r:.09+(i%3)*.05}));
+  g.overgrowth=over.map((p,i)=>({x:p.x,y:p.y,r:.26+(i%3)*.09}));
+  g.brokenWalls=safeScatter(r,7,W,H,.16,allBlocked,.5,.8).map((p,i)=>({x1:p.x,y1:p.y,x2:p.x+(i%2?1.4:-1.4),y2:p.y+(i%3?-.65:.65),gap:.34+(i%3)*.08}));
+  g.statues=[{x:W*.34,y:H*.33},{x:W*.66,y:H*.67},{x:W*.68,y:H*.17}];
+  g.wells=[{x:W*.50,y:H*.50,r:.55},{x:W*.145,y:H*.30,r:.40}];
+  g.monuments=[{x:W*.5,y:H*.36,kind:'obelisk',h:1.5},{x:W*.85,y:H*.56,kind:'arch',h:1.25}];
+ }
+ if(type==='gemi'){
+  g.hull=[{x:W*.18,y:H*.07},{x:W*.82,y:H*.07},{x:W*.91,y:H*.21},{x:W*.86,y:H*.78},{x:W*.68,y:H*.94},{x:W*.32,y:H*.94},{x:W*.14,y:H*.78},{x:W*.09,y:H*.21}];
+  g.deck={x:W*.20,y:H*.13,w:W*.60,h:H*.74};
+  g.rooms=[{x:W*.32,y:H*.19,w:W*.15,h:H*.13,kind:'captain'},{x:W*.53,y:H*.19,w:W*.15,h:H*.13,kind:'chart-room'},{x:W*.32,y:H*.68,w:W*.15,h:H*.12,kind:'galley'},{x:W*.53,y:H*.68,w:W*.15,h:H*.12,kind:'crew'}];
+  g.walls=[[W*.5,H*.16,W*.5,H*.34],[W*.27,H*.36,W*.73,H*.36],[W*.27,H*.64,W*.73,H*.64]];
+  g.doors=[{x:W*.5,y:H*.36,o:'h'},{x:W*.5,y:H*.64,o:'h'}];
+  g.masts=[{x:W*.5+r.r(-.22,.22),y:H*.48,r:.62}];
+  g.sails=[{x:W*.38,y:H*.42,w:W*.24,h:H*.09},{x:W*.39,y:H*.55,w:W*.22,h:H*.07}];
+  g.rigging=[[{x:W*.5,y:H*.48},{x:W*.22,y:H*.16}],[{x:W*.5,y:H*.48},{x:W*.78,y:H*.16}],[{x:W*.5,y:H*.48},{x:W*.18,y:H*.82}],[{x:W*.5,y:H*.48},{x:W*.82,y:H*.82}]];
+  g.hatches=[{x:W*.32,y:H*.49,w:1.3,h:1.1},{x:W*.65,y:H*.49,w:1.3,h:1.1}];
+  g.cannons=[];for(let i=0;i<3;i++){const y=H*(.39+i*.14);g.cannons.push({x:W*.225,y,a:180},{x:W*.775,y,a:0});}
+  g.cargo=[{x:W*.38+r.r(-.08,.08),y:H*.83},{x:W*.49+r.r(-.08,.08),y:H*.83},{x:W*.60+r.r(-.08,.08),y:H*.83}];
+  g.wheel={x:W*.5,y:H*.115,r:.43};
+  g.railings=[{x:W*.22,y:H*.15,w:W*.56,h:.04},{x:W*.16,y:H*.32,w:.04,h:H*.34},{x:W*.84,y:H*.32,w:.04,h:H*.34}];
+  g.lifeboats=[{x:W*.105,y:H*.65,w:2.0,h:1.05},{x:W*.895,y:H*.65,w:2.0,h:1.05}];
+ }
+ if(type==='malikane'){
+  g.grounds={x:1.1,y:1.1,w:W-2.2,h:H-2.2};
+  g.mainHall={x:W*.35,y:H*.11,w:W*.30,h:H*.21};
+  g.wings=[{x:W*.08,y:H*.36,w:W*.22,h:H*.35,kind:'west'},{x:W*.70,y:H*.36,w:W*.22,h:H*.35,kind:'east'}];
+  g.courtyard={x:W*.36+r.r(-.08,.08),y:H*.39,w:W*.28,h:H*.25};
+  g.rooms=[{x:W*.38,y:H*.14,w:W*.11,h:H*.14,kind:'ballroom'},{x:W*.51,y:H*.14,w:W*.11,h:H*.14,kind:'dining'},{x:W*.11,y:H*.39,w:W*.16,h:H*.12,kind:'library'},{x:W*.11,y:H*.55,w:W*.16,h:H*.12,kind:'guest'},{x:W*.73,y:H*.39,w:W*.16,h:H*.12,kind:'study'},{x:W*.73,y:H*.55,w:W*.16,h:H*.12,kind:'servants'}];
+  g.walls=[[W*.35,H*.11,W*.65,H*.11],[W*.35,H*.32,W*.65,H*.32],[W*.35,H*.11,W*.35,H*.32],[W*.65,H*.11,W*.65,H*.32],[W*.08,H*.36,W*.30,H*.36],[W*.08,H*.71,W*.30,H*.71],[W*.70,H*.36,W*.92,H*.36],[W*.70,H*.71,W*.92,H*.71]];
+  g.doors=[{x:W*.5,y:H*.32,o:'h'},{x:W*.30,y:H*.52,o:'v'},{x:W*.70,y:H*.52,o:'v'}];
+  g.windows=Array.from({length:8},(_,i)=>({x:W*(.12+i*.105),y:H*.36,o:'h'}));
+  g.stairs=[{x:W*.28,y:H*.45,w:1.45,h:2.9},{x:W*.72,y:H*.45,w:1.45,h:2.9}];
+  g.gardens=[{x:W*.06,y:H*.08,w:W*.21,h:H*.18},{x:W*.73,y:H*.08,w:W*.21,h:H*.18},{x:W*.39,y:H*.025,w:W*.22,h:H*.065}];
+  g.fountain={x:W*.5+r.r(-.12,.12),y:H*.515+r.r(-.10,.10),r:.92};
+  g.serviceCorridors=[[{x:W*.075,y:H*.75},{x:W*.075,y:H*.94},{x:W*.31,y:H*.94},{x:W*.31,y:H*.75},{x:W*.69,y:H*.75},{x:W*.69,y:H*.94},{x:W*.925,y:H*.94},{x:W*.925,y:H*.75}]];
+  g.carriageDrive=[{x:W*.5,y:H-.2},{x:W*.5,y:H*.91},{x:W*.5,y:H*.78},{x:W*.5,y:H*.67}];
+  g.hedges=[{x:W*.07,y:H*.29,w:W*.20,h:.28},{x:W*.73,y:H*.29,w:W*.20,h:.28}];
+ }
+ if(type==='kale_alti_zindan'){
+  const sideW=W*.22,midW=W*.22,leftX=W*.05,midX=W*.39,rightX=W*.73,topY=H*.08,topH=H*.20,midY=H*.40,midH=H*.24,botY=H*.75,botH=H*.18;
+  g.rooms=[{x:leftX,y:topY,w:sideW,h:topH,kind:'guard-post'},{x:midX,y:topY,w:midW,h:topH,kind:'interrogation'},{x:rightX,y:topY,w:sideW,h:topH,kind:'crypt'},{x:leftX,y:midY,w:sideW,h:midH,kind:'cells'},{x:midX,y:midY,w:midW,h:midH,kind:'central-hall'},{x:rightX,y:midY,w:sideW,h:midH,kind:'chapel'},{x:W*.09,y:botY,w:W*.25,h:botH,kind:'cistern'},{x:W*.66,y:botY,w:W*.25,h:botH,kind:'escape'}];
+  const guard=g.rooms[0],interrogation=g.rooms[1],crypt=g.rooms[2],cellsRoom=g.rooms[3],central=g.rooms[4],chapel=g.rooms[5],cistern=g.rooms[6],escape=g.rooms[7];
+  g.corridors=[[{x:guard.x+guard.w,y:guard.y+guard.h*.58},{x:W*.35,y:guard.y+guard.h*.58},{x:W*.35,y:central.y+central.h*.48},{x:central.x,y:central.y+central.h*.48}],[{x:central.x+central.w,y:central.y+central.h*.48},{x:W*.65,y:central.y+central.h*.48},{x:W*.65,y:crypt.y+crypt.h*.58},{x:crypt.x,y:crypt.y+crypt.h*.58}],[{x:cellsRoom.x+cellsRoom.w*.5,y:cellsRoom.y+cellsRoom.h},{x:cellsRoom.x+cellsRoom.w*.5,y:H*.70},{x:cistern.x+cistern.w*.5,y:cistern.y}],[{x:chapel.x+chapel.w*.5,y:chapel.y+chapel.h},{x:chapel.x+chapel.w*.5,y:H*.70},{x:escape.x+escape.w*.5,y:escape.y}]];
+  g.cells=Array.from({length:4},(_,i)=>({x:cellsRoom.x+.35+i*(cellsRoom.w-1.2)/4+r.r(-.035,.035),y:cellsRoom.y+.9,w:(cellsRoom.w-2.2)/4,h:cellsRoom.h-1.7,id:'cell-'+(i+1)}));
+  g.gates=[{x:central.x-.35,y:central.y+central.h*.48,o:'v',kind:'iron'},{x:central.x+central.w-.5,y:central.y+central.h*.48,o:'v',kind:'iron'},{x:W*.5,y:H*.72,o:'h',kind:'sealed'}];
+  g.guardPosts=[{x:guard.x+1.0,y:guard.y+1.0},{x:crypt.x+crypt.w-1.1,y:crypt.y+1.0},{x:central.x+central.w*.5,y:central.y+central.h*.5}];
+  g.oubliettes=[{x:interrogation.x+interrogation.w*.32+r.r(-.08,.08),y:interrogation.y+interrogation.h*.6,r:.52},{x:interrogation.x+interrogation.w*.70+r.r(-.08,.08),y:interrogation.y+interrogation.h*.6,r:.48}];
+  g.tortureChamber=interrogation;g.chapel=chapel;
+  g.crypts=[{x:crypt.x+.55,y:crypt.y+1.0,w:1.9,h:1.25},{x:crypt.x+crypt.w-2.45,y:crypt.y+1.0,w:1.9,h:1.25}];
+  g.staircases=[{x:cistern.x+.5,y:cistern.y+cistern.h-1.9,w:1.35,h:1.35},{x:escape.x+escape.w-1.85,y:escape.y+escape.h-1.9,w:1.35,h:1.35}];
+  g.escapeTunnels=[[{x:escape.x+escape.w*.62,y:escape.y+escape.h*.55},{x:W*.88,y:H*.89},{x:W-.2,y:H*.82}]];
+  g.waterChannels=[[{x:cistern.x+1,y:cistern.y+cistern.h*.65},{x:cistern.x+cistern.w*.5,y:cistern.y+cistern.h*.82},{x:cistern.x+cistern.w-1,y:cistern.y+cistern.h*.65}]];
+  g.tortureProps=[{x:interrogation.x+interrogation.w*.36,y:interrogation.y+interrogation.h*.35,kind:'rack'},{x:interrogation.x+interrogation.w*.66,y:interrogation.y+interrogation.h*.35,kind:'table'}];
+ }
+ if(type==='tarikat_mabedi'){
+  const rooms=[{x:W*.07,y:H*.11,w:W*.20,h:H*.19,kind:'guard'},{x:W*.73,y:H*.11,w:W*.20,h:H*.19,kind:'archive'},{x:W*.36,y:H*.11,w:W*.28,h:H*.27,kind:'ritual'},{x:W*.07,y:H*.69,w:W*.21,h:H*.19,kind:'cells'},{x:W*.72,y:H*.69,w:W*.21,h:H*.19,kind:'initiation'},{x:W*.38,y:H*.66,w:W*.24,h:H*.21,kind:'crypt'}];
+  g.bounds={x:2,y:2,w:W-4,h:H-4};g.rooms=rooms;g.ritualHall=rooms[2];g.initiation=rooms[4];g.archive=rooms[1];
+  g.passages=[[{x:rooms[0].x+rooms[0].w,y:H*.22},{x:W*.32,y:H*.22},{x:rooms[2].x,y:H*.22}],[{x:rooms[1].x,y:H*.22},{x:W*.68,y:H*.22},{x:rooms[2].x+rooms[2].w,y:H*.22}],[{x:W*.5,y:rooms[2].y+rooms[2].h},{x:W*.5,y:H*.66}],[{x:rooms[3].x+rooms[3].w,y:H*.78},{x:W*.34,y:H*.78},{x:rooms[5].x,y:H*.76}],[{x:rooms[4].x,y:H*.78},{x:W*.66,y:H*.78},{x:rooms[5].x+rooms[5].w,y:H*.76}]];
+  g.secretEntrances=[{x:W*.035,y:H*.50,hidden:true},{x:W*.965,y:H*.88,hidden:true}];
+  g.altar={x:W*.475,y:H*.235,w:W*.05,h:H*.052};g.idol={x:W*.5+r.r(-.08,.08),y:H*.165,r:.48};
+  g.cells=[{x:rooms[3].x+.65,y:rooms[3].y+.85,w:2.0,h:rooms[3].h-1.7},{x:rooms[3].x+3.0,y:rooms[3].y+.85,w:2.0,h:rooms[3].h-1.7}];
+  g.guardPosts=[{x:rooms[0].x+1.0,y:rooms[0].y+1.0},{x:rooms[1].x+rooms[1].w-1.0,y:rooms[1].y+1.0},{x:W*.5,y:H*.52}];
+  g.braziers=[{x:W*.405,y:H*.22},{x:W*.595,y:H*.22},{x:W*.405,y:H*.34},{x:W*.595,y:H*.34}].map(p=>({x:p.x,y:p.y,r:.20}));
+  g.runes=Array.from({length:16},(_,i)=>({x:W*.5+Math.cos(i*Math.PI/8)*W*.083,y:H*.275+Math.sin(i*Math.PI/8)*H*.09,a:i*Math.PI/8}));
+  g.escapeRoutes=[[{x:W*.5,y:H*.87},{x:W*.68,y:H*.91},{x:W*.88,y:H*.91},{x:W*.965,y:H*.96}]];
+  g.wardStones=[{x:W*.32+r.r(-.08,.08),y:H*.52},{x:W*.68+r.r(-.08,.08),y:H*.52},{x:W*.5,y:H*.61+r.r(-.08,.08)}];
+ }
+ return g;
+}
+function auditExtendedScene(s){
+ const g=s&&s.geometry,errors=[];if(!g)return['geometri yok'];
+ const add=(ok,msg)=>{if(!ok)errors.push(msg);};
+ const pair=(items,boxOf,label,pad=0)=>{for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++)add(!boxOverlap(boxOf(items[i]),boxOf(items[j]),pad),label+' çakışıyor');};
+ const box=b=>({x:b.x,y:b.y,w:b.w,h:b.h});
+ if(s.type==='kale'){
+  const areas=[g.keep,g.barracks,g.stables,g.gatehouse,g.trainingYard,g.armory];
+  pair(areas,box,'kale yapı/avlu alanları',.02);
+  for(const t of g.towers)add(!areas.some(a=>boxOverlap(pointBox(t,t.r),a,.05)),'kale kulesi yapı alanına taşıyor');
+ }
+ if(s.type==='maden'){
+  for(let i=0;i<g.chambers.length;i++)for(let j=i+1;j<g.chambers.length;j++)add(!ellipseOverlap(g.chambers[i],g.chambers[j],.1),'maden galerileri çakışıyor');
+  const water=g.chambers.find(c=>c.kind==='underground-lake'),crystal=g.chambers.find(c=>c.kind==='crystal');
+  add(!!water&&g.pools.length===1&&ellipseContainsPoint(water,g.pools[0]),'maden ana gölü su salonunun dışında');
+  for(const c of g.crystals)add(!!crystal&&ellipseContainsPoint(crystal,c,.25),'maden kristali kristal odasının dışında');
+ }
+ if(s.type==='kanalizasyon'){
+  pair(g.walkways,box,'kanalizasyon yürüyüş platformları',.015);
+  const paths=g.channels.map(c=>c.points);
+  for(const d of g.debris)add(!pathNear(paths,d,.70)&&!g.walkways.some(w=>rectContainsPoint(w,d,.1)),'kanalizasyon döküntüsü su/platform üzerinde');
+ }
+ if(s.type==='buyucu_kulesi'){
+  pair(g.rooms,box,'büyücü kulesi odaları',.01);
+  for(let i=0;i<g.desks.length;i++)add(rectContainsPoint(g.rooms[i],rectCenter(g.desks[i])),'büyücü kulesi masası odanın dışında');
+  for(const b of g.desks)add(!boxOverlap(b,{x:g.portal.x-g.portal.r,y:g.portal.y-g.portal.r,w:g.portal.r*2,h:g.portal.r*2},.02),'büyücü kulesi masası portalı kapatıyor');
+ }
+ if(s.type==='bataklik'){
+  const boards=g.boardwalks;
+  for(const p of g.deadTrees)add(!pathNear(boards,p,1.0),'bataklık ölü ağacı ahşap yolu kapatıyor');
+  for(const p of g.logs)add(!pathNear(boards,p,.82),'bataklık kütüğü yürüyüş yolunda');
+  for(const p of g.reeds)add(!pathNear(boards,p,.55),'bataklık sazı tahta yolu kapatıyor');
+ }
+ if(s.type==='col'){
+  for(const t of g.tents)add(!pathNear([g.trail],{x:t.x+t.w/2,y:t.y+t.h/2},.85),'çöl kampı kervan izini kapatıyor');
+  for(const p of g.rocks)add(!pathNear([g.trail],p,.68),'çöl kayası kervan yolunda');
+  for(const p of g.palms)add(g.pools.every(w=>((p.x-w.x)/(w.rx+.55))**2+((p.y-w.y)/(w.ry+.55))**2>1),'vaha palmiyesi su havuzunun üstünde');
+ }
+ if(s.type==='tundra'){
+  for(const p of g.pines)add(!ellipseContainsPoint(g.frozenLake,p,.55)&&!pathNear([g.tracks],p,.92),'tundra çamı göl/iz patikasında');
+  for(const p of g.rocks)add(!ellipseContainsPoint(g.frozenLake,p,.35)&&!pathNear([g.tracks],p,.65),'tundra kayası göl/iz patikasında');
+ }
+ if(s.type==='harabe'){
+  pair(g.structures,box,'harabe yapıları',.01);
+  for(const b of g.structures)add(!g.plazas.some(p=>boxOverlap(b,p,.01)),'harabe yapısı kent meydanına taşıyor');
+  for(const p of g.columns)add(!g.structures.some(b=>rectContainsPoint(b,p,.2))&&!g.plazas.some(b=>rectContainsPoint(b,p,.2)),'harabe sütunu bina/meydana taşıyor');
+  for(const p of g.debris)add(!g.structures.some(b=>rectContainsPoint(b,p,.15))&&!pathNear(g.streets,p,.5),'harabe molozu yapı/sokak üstünde');
+ }
+ if(s.type==='gemi'){
+  pair(g.rooms,box,'gemi güverte bölmeleri',.01);
+  for(const p of g.cargo){const b={x:p.x,y:p.y,w:.78,h:.55};add(!g.rooms.some(q=>boxOverlap(b,q,.01)),'gemi yük sandığı kabin içinde');add(!g.hatches.some(q=>boxOverlap(b,q,.01)),'gemi yük sandığı ambar kapağını kapatıyor');}
+  for(const p of g.cannons)add(!g.rooms.some(q=>rectContainsPoint(q,p,.25)),'gemi topu kabin iç alanına girmiş');
+ }
+ if(s.type==='malikane'){
+  pair([g.mainHall,...g.wings],box,'malikâne ana yapı ve kanatlar',.01);
+  for(const garden of g.gardens)add(![g.mainHall,...g.wings].some(b=>boxOverlap(garden,b,.01))&&!boxOverlap(garden,g.courtyard,.01),'malikâne bahçesi yapı/avlu alanına taşıyor');
+  add(rectContainsPoint(g.courtyard,g.fountain),'malikâne çeşmesi avlunun dışında');
+ }
+ if(s.type==='kale_alti_zindan'){
+  pair(g.rooms,box,'kale altı zindan odaları',.01);pair(g.cells,box,'kale altı hücreler',.01);
+  const cellRoom=g.rooms.find(q=>q.kind==='cells');
+  for(const c of g.cells)add(rectContainsPoint(cellRoom,rectCenter(c)),'kale altı hücresi hücre odasının dışında');
+  for(const o of g.oubliettes)add(rectContainsPoint(g.tortureChamber,o),'kale altı çukuru sorgu odasının dışında');
+ }
+ if(s.type==='tarikat_mabedi'){
+  pair(g.rooms,box,'tarikat mabedi odaları',.01);
+  const ritual=g.rooms.find(q=>q.kind==='ritual');
+  add(rectContainsPoint(ritual,rectCenter(g.altar)),'tarikat sunağı ritüel salonunun dışında');
+  add(!boxOverlap(g.altar,{x:g.idol.x-g.idol.r,y:g.idol.y-g.idol.r,w:g.idol.r*2,h:g.idol.r*2},.03),'tarikat sunağı putla çakışıyor');
+  for(const b of g.braziers)add(!boxOverlap(g.altar,{x:b.x-.3,y:b.y-.3,w:.6,h:.6},.02),'tarikat mangalı sunakla çakışıyor');
+ }
+ return errors;
+}
+function renderExtendedLandmarks(s){
+ const g=s.geometry,W=s.width,H=s.height,D=sub(s,'extended-landmarks');let o='';
+ if(s.type==='kale'&&g.trainingYard){
+  const b=g.trainingYard;o+='<rect x="'+b.x+'" y="'+b.y+'" width="'+b.w+'" height="'+b.h+'" rx=".12" fill="#8b805f" stroke="#35352e" stroke-width=".09"/>';
+  for(let i=0;i<3;i++){const x=b.x+b.w*(.2+i*.3),y=b.y+b.h*.52;o+='<circle cx="'+x+'" cy="'+y+'" r=".48" fill="none" stroke="#c4b486" stroke-width=".08"/><path d="M'+x+' '+(y-.7)+'v1.4M'+(x-.7)+' '+y+'h1.4" stroke="#c4b486" stroke-width=".05"/>';}
+  const a=g.armory;o+='<rect x="'+a.x+'" y="'+a.y+'" width="'+a.w+'" height="'+a.h+'" fill="#66574a" stroke="#282522" stroke-width=".1"/><path d="M'+(a.x+a.w*.18)+' '+(a.y+a.h*.25)+'h'+(a.w*.64)+'M'+(a.x+a.w*.18)+' '+(a.y+a.h*.5)+'h'+(a.w*.64)+'" stroke="#c0a17a" stroke-width=".06"/>';
+ }
+ if(s.type==='maden')g.props.forEach(p=>{if(p.kind==='crane')o+='<path d="M'+(p.x-.7)+' '+(p.y+.75)+'v-1.5h1.4M'+p.x+' '+(p.y-.75)+'v.85m-.45 0h.9" stroke="#8e6b43" stroke-width=".16" fill="none"/>';else if(p.kind==='ore-pile')o+='<path d="M'+(p.x-.65)+' '+(p.y+.35)+'l.35-.65l.4.3l.35-.8l.45 1.15Z" fill="#a47c4b" stroke="#443326" stroke-width=".06"/>';else o+='<path d="M'+(p.x-.5)+' '+(p.y-.35)+'h1v.55h-1ZM'+(p.x-.35)+' '+(p.y+.2)+'v.28m.7-.28v.28" fill="#704b2b" stroke="#2b2119" stroke-width=".07"/>';});
+ if(s.type==='kanalizasyon')g.pumpStations.forEach(p=>{o+='<circle cx="'+p.x+'" cy="'+p.y+'" r="'+p.r+'" fill="#343a38" stroke="#b2a58a" stroke-width=".10"/><circle cx="'+p.x+'" cy="'+p.y+'" r="'+(p.r*.48)+'" fill="#47747b" stroke="#252d30" stroke-width=".07"/><path d="M'+(p.x-p.r*.65)+' '+p.y+'h'+(p.r*1.3)+'M'+p.x+' '+(p.y-p.r*.65)+'v'+(p.r*1.3)+'" stroke="#b2a58a" stroke-width=".07"/>';});
+ if(s.type==='buyucu_kulesi'&&g.observatory){const p=g.observatory;o+='<circle cx="'+p.x+'" cy="'+p.y+'" r="'+p.r+'" fill="#4d5667" stroke="#d0c4ab" stroke-width=".10"/>';g.telescopes.forEach(t=>{const x=t.x,y=t.y,a=t.angle*Math.PI/180;o+='<path d="M'+(x-Math.cos(a)*.8)+' '+(y-Math.sin(a)*.8)+'L'+(x+Math.cos(a)*.8)+' '+(y+Math.sin(a)*.8)+'" stroke="#d0bd94" stroke-width=".16"/><circle cx="'+x+'" cy="'+y+'" r=".16" fill="#a7c7d4"/>';});}
+ if(s.type==='bataklik'){
+  g.stiltHuts.forEach(h=>{o+='<path d="M'+(h.x+.25)+' '+(h.y+h.h)+'v.65m'+(h.w-.5)+' 0v-.65m'+(-h.w+.5)+' 0h'+(h.w-.5)+'" stroke="#4b3828" stroke-width=".12"/><path d="M'+h.x+' '+(h.y+h.h*.45)+'l'+(h.w*.5)+' '+(-h.h*.45)+'l'+(h.w*.5)+' '+(h.h*.45)+'Z" fill="#786044" stroke="#2d251c" stroke-width=".09"/><rect x="'+(h.x+.12)+'" y="'+(h.y+h.h*.45)+'" width="'+(h.w-.24)+'" height="'+(h.h*.55)+'" fill="#62482e" stroke="#2d251c" stroke-width=".08"/>';});
+  g.bogLights.forEach(p=>{o+='<circle cx="'+p.x+'" cy="'+p.y+'" r=".48" fill="#9bcf9b" opacity=".10"/><circle cx="'+p.x+'" cy="'+p.y+'" r=".13" fill="#b4e7a0" stroke="#e0edb7" stroke-width=".04"/>';});
+ }
+ if(s.type==='col'&&g.waystone){const p=g.waystone;o+='<path d="M'+p.x+' '+(p.y-p.r)+'l'+(p.r*.7)+' '+(p.r*1.7)+'h'+(-p.r*1.4)+'Z" fill="#8b7657" stroke="#493c2d" stroke-width=".1"/><path d="M'+(p.x-.2)+' '+(p.y-.15)+'l.2-.28l.2 .28m-.2 0v.3" stroke="#dbc49a" stroke-width=".06" fill="none"/>';}
+ if(s.type==='tundra'&&g.beacon){const p=g.beacon;o+='<circle cx="'+p.x+'" cy="'+p.y+'" r="'+p.r+'" fill="#506777" stroke="#d1e6eb" stroke-width=".10"/><path d="M'+p.x+' '+(p.y-p.r*.78)+'l.25 '+(p.r*1.55)+'h-.5Z" fill="#e0a96c"/>';const b=g.iceBridge;o+='<rect x="'+b.x+'" y="'+b.y+'" width="'+b.w+'" height="'+b.h+'" rx=".12" transform="rotate('+b.angle+' '+(b.x+b.w/2)+' '+(b.y+b.h/2)+')" fill="#d7eef1" stroke="#537b8b" stroke-width=".08"/>';for(let x=b.x+.3;x<b.x+b.w;x+=.45)o+='<path d="M'+x+' '+b.y+'v'+b.h+'" stroke="#84aebb" stroke-width=".035"/>';}
+ if(s.type==='harabe')g.monuments.forEach(p=>{if(p.kind==='obelisk')o+='<path d="M'+p.x+' '+(p.y-p.h)+'l.42 '+p.h+'h-.84Z" fill="#b0a48c" stroke="#4a493f" stroke-width=".08"/>';else o+='<path d="M'+(p.x-.55)+' '+(p.y+.55)+'v-.9q0-.7 .55-.7q.55 0 .55 .7v.9" stroke="#b0a48c" stroke-width=".16" fill="none"/>';});
+ if(s.type==='gemi'){
+  g.railings.forEach(p=>o+='<rect x="'+p.x+'" y="'+p.y+'" width="'+p.w+'" height="'+p.h+'" fill="#d1b58a" stroke="#4a3421" stroke-width=".025"/>');
+  g.lifeboats.forEach(p=>o+='<path d="M'+p.x+' '+(p.y+p.h*.45)+'q'+(p.w*.5)+' '+p.h+' '+p.w+' 0l-.3-.45h-'+(p.w-.6)+'Z" fill="#7b5432" stroke="#291c13" stroke-width=".08"/>');
+ }
+ if(s.type==='malikane'){
+  g.hedges.forEach(p=>o+='<rect x="'+p.x+'" y="'+p.y+'" width="'+p.w+'" height="'+p.h+'" rx=".12" fill="#334d32" stroke="#8b9b65" stroke-width=".08"/>');
+  const p=g.carriageDrive;o+='<path d="M'+p.map(q=>q.x+' '+q.y).join('L')+'" stroke="#927d61" stroke-width=".55" stroke-dasharray=".18 .08" fill="none"/>';
+ }
+ if(s.type==='kale_alti_zindan')g.tortureProps.forEach(p=>{if(p.kind==='rack')o+='<path d="M'+(p.x-.48)+' '+(p.y+.35)+'v-.8h.96v.8M'+(p.x-.42)+' '+p.y+'h.84" stroke="#a48c6a" stroke-width=".12" fill="none"/>';else o+='<rect x="'+(p.x-.42)+'" y="'+(p.y-.22)+'" width=".84" height=".44" fill="#735237" stroke="#211b17" stroke-width=".07"/>';});
+ if(s.type==='tarikat_mabedi')g.wardStones.forEach(p=>o+='<path d="M'+(p.x-.32)+' '+(p.y+.38)+'l.08-.75l.25-.35l.22 .35l.08 .75Z" fill="#796a62" stroke="#d0aa82" stroke-width=".07"/>');
+ return o;
+}
+
 function generateScene(o){o=o||{};const type=o.type;if(!TYPES[type])throw new Error('Geçersiz mekân türü: '+type);const seed=String(o.seed==null?'':o.seed).trim().slice(0,64);if(!seed)throw new Error('Seed boş olamaz.');
  const W=cl(Math.round(o.width||40),24,60),Hh=cl(Math.round(o.height||28),18,44),r=RNG(type+'|'+seed);
- return{schemaVersion:SV,generatorVersion:GV,type,seed,width:W,height:Hh,settings:Object.assign({grid:true,labels:true,vignette:true},o.settings),geometry:rd(GEN[type](r,W,Hh)),entities:[],meta:{nextId:1}}}
+ const geometry=GEN[type](r,W,Hh);if(['kale','maden','kanalizasyon','buyucu_kulesi','bataklik','col','tundra','harabe','gemi','malikane','kale_alti_zindan','tarikat_mabedi'].includes(type))refineExtendedGeometry(type,geometry,W,Hh,seed);
+ return{schemaVersion:SV,generatorVersion:GV,type,seed,width:W,height:Hh,settings:Object.assign({grid:true,labels:true,vignette:true},o.settings),geometry:rd(geometry),entities:[],meta:{nextId:1}}}
+
 const BG=new WeakMap();
-function renderToString(s,opt){opt=Object.assign({},s.settings,opt);const W=s.width,H=s.height,k=s.type+"|"+s.seed+"|"+W+"|"+H;let bg=BG.get(s.geometry);if(!bg||bg.k!==k){bg={k,v:defs(W,H)+RD[s.type](s)};BG.set(s.geometry,bg)}
+function renderToString(s,opt){opt=Object.assign({},s.settings,opt);const W=s.width,H=s.height,k=s.type+"|"+s.seed+"|"+W+"|"+H;let bg=BG.get(s.geometry);if(!bg||bg.k!==k){bg={k,v:defs(W,H)+RD[s.type](s)+renderExtendedLandmarks(s)};BG.set(s.geometry,bg)}
  let o=`<svg xmlns="http://www.w3.org/2000/svg" class="${opt.zoom?"zoom":""}" viewBox="0 0 ${W*C} ${H*C}" width="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(TYPES[s.type])} haritası"><g transform="scale(${C})"><g pointer-events="none">${bg.v}`;
  if(opt.grid){let d='';for(let i=1;i<W;i++)d+=`M${i} 0V${H}`;for(let j=1;j<H;j++)d+=`M0 ${j}H${W}`;o+=`<path d="${d}" stroke="#fff" stroke-opacity=".07" stroke-width=".03" fill="none"/>`}
  if(opt.vignette)o+=`<rect width="${W}" height="${H}" fill="url(#vig)"/>`;
@@ -3076,7 +3417,7 @@ function detachEntity(s,id,manifest){const e=find(s,id);if(!e.parentId&&!e.surfa
 function getEntityWorldPose(s,id){return entityWorldPose(s,find(s,id))}
 function removeEntity(s,id){find(s,id);if(s.entities.some(x=>x.parentId===id||x.surfaceId===id))throw new Error('Önce bu nesneye bağlı eşyaları ayırın.');s.entities=s.entities.filter(x=>x.id!==id);if(!s.entities.some(x=>x.actorId))delete s.meta.combatEncounterId}
 function renameEntity(s,id,name){const e=find(s,id);e.name=String(name||'').slice(0,60);return e}
-const api={generateScene,renderScene,renderToString,serializeScene,deserializeScene,addEntity,bindEntity,moveEntity,updateEntityState,setEntityState,setEntityVariant,attachEntity,detachEntity,getEntityWorldPose,removeEntity,renameEntity,validateAssetManifest,resolveAsset,resolveAssetUrl,validateSceneObjects,TYPES,KINDS,OBJECTS:OBJ,CELL:C,version:GV,rendererVersion:GV};
+const api={generateScene,renderScene,renderToString,auditExtendedScene,serializeScene,deserializeScene,addEntity,bindEntity,moveEntity,updateEntityState,setEntityState,setEntityVariant,attachEntity,detachEntity,getEntityWorldPose,removeEntity,renameEntity,validateAssetManifest,resolveAsset,resolveAssetUrl,validateSceneObjects,TYPES,KINDS,OBJECTS:OBJ,CELL:C,version:GV,rendererVersion:GV};
 if(typeof module==='object'&&module.exports)module.exports=api;else g.GMSceneEngine=api})(typeof globalThis!=='undefined'?globalThis:this);
 window.GMSceneAssetManifest=window.GMSceneAssetManifest||{manifestVersion:1,assets:[]};
 </script>
