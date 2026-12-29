@@ -1,8 +1,8 @@
--- Acceptance for the four newly added GM Scene Engine 1.4.0 families.
--- Run after 20261229170000_s02_scene_fifteen_families_v1.sql and the canonical S-02 fixture.
-DO $scene_fifteen_families$
+-- Acceptance for the all 23 GM Scene Engine 1.5.0 families.
+-- Run after 20261229170000_s02_scene_twenty_three_families_v1.sql and the canonical S-02 fixture.
+DO $scene_twenty_three_families$
 DECLARE
-  v_types text[] := ARRAY['kale','maden','kanalizasyon','buyucu_kulesi'];
+  v_types text[] := ARRAY['orman','magara','han','zindan','koy','mahalle','pazar','tapinak','demirci','mezarlik','liman','kale','maden','kanalizasyon','buyucu_kulesi','bataklik','col','tundra','harabe','gemi','malikane','kale_alti_zindan','tarikat_mabedi'];
   v_type text;
   v_keys text[];
   v_geometry jsonb;
@@ -14,7 +14,7 @@ DECLARE
 BEGIN
   IF to_regprocedure('public.s02_scene_save_v1(text,text,text,uuid,bigint,jsonb)') IS NULL
      OR to_regprocedure('public.s02_scene_read_v1(text,text)') IS NULL THEN
-    RAISE EXCEPTION 'S02_SCENE_15_FAMILY_RPC_SURFACE_MISSING';
+    RAISE EXCEPTION 'S02_SCENE_23_FAMILY_RPC_SURFACE_MISSING';
   END IF;
 
   PERFORM set_config('request.jwt.claim.role','authenticated',true);
@@ -31,7 +31,15 @@ BEGIN
       WHEN 'kale' THEN ARRAY['moat','wall','walls','towers','gate','gatehouse','keep','courtyard','barracks','stables','bridge','flags','well','siegeEngines','entrances']
       WHEN 'maden' THEN ARRAY['chambers','tunnels','tracks','supportFrames','carts','oreVeins','shafts','pools','crystals','props','entrances']
       WHEN 'kanalizasyon' THEN ARRAY['channels','walkways','chambers','grates','pipes','bridges','gates','ladders','debris','vents','entrances']
-      WHEN 'buyucu_kulesi' THEN ARRAY['cx','cy','outerR','innerR','rooms','walls','shelves','desks','crystals','runes','windows','portal','stairs','entrances']
+      WHEN 'buyucu_kulesi' THEN ARRAY['cx','cy','outerR','innerR','rooms','walls','shelves','desks','crystals','runes','windows','portal','stairs','entrances'],
+      WHEN 'bataklik' THEN ARRAY['pools','islands','channels','reeds','deadTrees','logs','boardwalks','hummocks','entrances']
+      WHEN 'col' THEN ARRAY['dunes','canyon','oasis','pools','rocks','palms','tents','trail','well','entrances']
+      WHEN 'tundra' THEN ARRAY['snowDrifts','iceFields','frozenLake','crevasses','caveMouths','rocks','pines','tracks','camp','entrances']
+      WHEN 'harabe' THEN ARRAY['streets','plazas','structures','brokenWalls','columns','debris','overgrowth','statues','wells','entrances']
+      WHEN 'gemi' THEN ARRAY['hull','deck','rooms','walls','doors','masts','sails','rigging','hatches','wheel','cannons','cargo','entrances']
+      WHEN 'malikane' THEN ARRAY['grounds','courtyard','mainHall','wings','rooms','walls','doors','windows','stairs','gardens','fountain','serviceCorridors','entrances']
+      WHEN 'kale_alti_zindan' THEN ARRAY['grid','rooms','corridors','cells','gates','guardPosts','oubliettes','tortureChamber','chapel','crypts','staircases','escapeTunnels','waterChannels','entrances']
+      WHEN 'tarikat_mabedi' THEN ARRAY['bounds','rooms','passages','secretEntrances','ritualHall','altar','idol','initiation','cells','archive','guardPosts','braziers','runes','escapeRoutes','entrances']
     END;
 
     SELECT jsonb_object_agg(k,'[]'::jsonb) INTO v_geometry
@@ -43,7 +51,7 @@ BEGIN
 
     v_scene := jsonb_build_object(
       'schemaVersion',1,
-      'generatorVersion','1.4.0',
+      'generatorVersion','1.5.0',
       'type',v_type,
       'seed','SCENE-15-'||v_type,
       'width',40,
@@ -72,6 +80,6 @@ BEGIN
     END IF;
   END LOOP;
 
-  RAISE NOTICE 'S-02 accepts and round-trips all four new 1.4.0 scene families.';
+  RAISE NOTICE 'S-02 accepts and round-trips all 23 scene families at generator 1.5.0.';
 END;
 $scene_fifteen_families$;
