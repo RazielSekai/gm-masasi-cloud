@@ -1917,12 +1917,12 @@ function genVillage(r,W,H){
   const upper=r()<.5,low=upper?.45:ry+h/2+2.6,high=upper?ry-h/2-2.6:H-h-.45;
   if(high<=low)continue;
   const y=upper?r.r(.45,high):r.r(low,H-h-.45),b={x,y,w,h};
-  if(hit(b,square,1.25)||fields.some(f=>hit(b,f,.85))||Math.abs(y+h/2-roadY(cx))<h/2+2.5||houses.some(q=>hit(b,q,1.15))||branches.some(p=>scenePathDistance(p,cx,y+h/2)<Math.hypot(w,h)*.5+.55))continue;
+  if(hit(b,square,1.25)||fields.some(f=>hit(b,f,.85))||scenePathDistance(road,cx,y+h/2)<h/2+2.5||houses.some(q=>hit(b,q,1.15))||branches.some(p=>scenePathDistance(p,cx,y+h/2)<Math.hypot(w,h)*.5+.55))continue;
   const doorSide=y+h/2<roadY(cx)?'s':'n',kind=r.p(kinds),i=houses.length;
   const house={x,y,w,h,kind,doorSide,roof:r.i(0,4),windows:r.i(2,4),id:'house-'+(i+1),variant:r.i(0,3)};
   houses.push(house);
-  const dx=x+w/2,doorY=doorSide==='s'?y+h+.22:y-.22,edgeY=roadY(dx);
-  const branch=[{x:dx,y:doorY},{x:dx+r.r(-.28,.28),y:(doorY+edgeY)/2},{x:dx+r.r(-.4,.4),y:edgeY}];
+  const dx=x+w/2,doorY=doorSide==='s'?y+h+.22:y-.22,roadPoint=sceneNearestPathPoint(road,dx,doorY);
+  const branch=[{x:dx,y:doorY},{x:(dx+roadPoint.x)/2+r.r(-.28,.28),y:(doorY+roadPoint.y)/2+r.r(-.28,.28)},roadPoint];
   if(houses.slice(0,-1).some(q=>scenePathDistance(branch,q.x+q.w/2,q.y+q.h/2)<Math.hypot(q.w,q.h)*.5+.45)){houses.pop();continue;}
   branches.push(branch);
   if(i%3!==1){
@@ -1949,14 +1949,14 @@ function genVillage(r,W,H){
   [f1.x,f1.y,f1.x+f1.w,f1.y],[f1.x+f1.w,f1.y,f1.x+f1.w,f1.y+f1.h],[f1.x,f1.y+f1.h,f1.x+f1.w,f1.y+f1.h]].forEach((p,i)=>fences.push({x1:p[0],y1:p[1],x2:p[2],y2:p[3],gate:i%3===0}));
  for(let i=0;i<4;i++){
   const x=W*(.16+i*.22),side=i%2===0?-1:1,y=roadY(x)+side*2.65,box={x:x-.42,y:y-.42,w:.84,h:.84};
-  if(!hit(box,square,.3)&&!houses.some(h=>hit(box,h,.55))&&!fields.some(f=>hit(box,f,.25))&&!gardens.some(g=>hit(box,g,.25))&&!hay.some(h=>Math.hypot(h.x-x,h.y-y)<h.r+.6)&&!branches.some(p=>scenePathDistance(p,x,y)<1.2))lamps.push({x,y});
+  if(scenePathDistance(road,x,y)>2.15&&!hit(box,square,.3)&&!houses.some(h=>hit(box,h,.55))&&!fields.some(f=>hit(box,f,.25))&&!gardens.some(g=>hit(box,g,.25))&&!hay.some(h=>Math.hypot(h.x-x,h.y-y)<h.r+.6)&&!branches.some(p=>scenePathDistance(p,x,y)<1.2))lamps.push({x,y});
  }
  const trees=[];
  for(let tries=0;tries<1200&&trees.length<42;tries++){
   const side=tries%4,x=side===0?r.r(.5,W-.5):side===1?r.r(.5,W-.5):side===2?r.r(.7,W*.17):r.r(W*.83,W-.7);
   const y=side===0?r.r(.5,H*.12):side===1?r.r(H*.87,H-.5):r.r(.5,H-.5),radius=r.r(.55,1.15);
   const box={x:x-radius,y:y-radius,w:radius*2,h:radius*2};
-  if(Math.abs(y-roadY(x))<radius+2.7||hit(box,square,.75)||houses.some(b=>hit(box,b,.6))||
+  if(scenePathDistance(road,x,y)<radius+2.7||hit(box,square,.75)||houses.some(b=>hit(box,b,.6))||
      fields.some(f=>hit(box,f,.35))||gardens.some(g=>hit(box,g,.35))||
      hay.some(h=>Math.hypot(h.x-x,h.y-y)<h.r+radius+.35)||
      lamps.some(l=>Math.hypot(l.x-x,l.y-y)<radius+.7)||
