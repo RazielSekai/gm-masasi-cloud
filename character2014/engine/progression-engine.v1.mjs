@@ -738,11 +738,13 @@ function validateMulticlassEntryProficiencies(catalog, character, order, totalLe
   const rawChoices = character.multiclassProficiencyChoices && typeof character.multiclassProficiencyChoices === "object"
     ? character.multiclassProficiencyChoices : {};
 
+  const history = normalizedClassHistory(character) ?? Array(totalLevel).fill(order[0]);
   for (const key of order.slice(1)) {
     const definition = getClassDefinition(catalog, key);
     const rule = MULTICLASS_ENTRY_PROFICIENCIES[key] ?? {};
     const choice = rawChoices[key] && typeof rawChoices[key] === "object" && !Array.isArray(rawChoices[key])
       ? rawChoices[key] : {};
+    const entryCharacterLevel = characterLevelForClassLevel(history, key, 1) ?? totalLevel;
     const grant = {
       armor: [...(rule.armor ?? [])],
       shields: rule.shields === true,
@@ -761,7 +763,7 @@ function validateMulticlassEntryProficiencies(catalog, character, order, totalLe
       if (!selectedSkill) {
         pendingChoices.push({
           type: "multiclass_proficiencies", classKey: key, classLevel: 1,
-          characterLevel: totalLevel, requiredSkills: rule.skillCount,
+          characterLevel: entryCharacterLevel, requiredSkills: rule.skillCount,
           selectedSkills: 0, requiredInstruments: rule.instrumentCount ?? 0,
           selectedInstruments: 0
         });
@@ -781,7 +783,7 @@ function validateMulticlassEntryProficiencies(catalog, character, order, totalLe
         } else {
           pendingChoices.push({
             type: "multiclass_proficiencies", classKey: key, classLevel: 1,
-            characterLevel: totalLevel, requiredSkills: rule.skillCount ?? 0,
+            characterLevel: entryCharacterLevel, requiredSkills: rule.skillCount ?? 0,
             selectedSkills: grant.skills.length, requiredInstruments: rule.instrumentCount,
             selectedInstruments: 0
           });
