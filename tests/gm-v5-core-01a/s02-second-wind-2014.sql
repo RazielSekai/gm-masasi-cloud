@@ -20,6 +20,8 @@ DECLARE
   v_apply_duplicate jsonb;
   v_apply_replay jsonb;
   v_rest jsonb;
+  v_signature_before jsonb;
+  v_signature_after jsonb;
   v_resource_remaining integer;
   v_hp integer;
   v_max_hp integer;
@@ -685,6 +687,9 @@ BEGIN
       'playerId',v_player_two::text,
       'hitDiceToRecover',jsonb_build_object('d10',1,'d8',1)
     )::text||']]','party');
+  SELECT gm_s02.character_approval_signature(character)
+    INTO v_signature_before
+    FROM public.dnd_players WHERE id=v_player_two;
   v_rest:=public.s02_apply_class_feature_rest_v1('GME2E16','fixture-invite-16',v_typed_long_rest_id);
   IF v_rest->>'status'<>'committed'
      OR v_rest->>'rest_kind'<>'long'
@@ -697,6 +702,23 @@ BEGIN
     RAISE EXCEPTION 'S02_MULTICLASS_LONG_REST_DICE_RECOVERY_FAILED: %',v_rest;
   END IF;
 
+  SELECT gm_s02.character_approval_signature(character)
+    INTO v_signature_after
+    FROM public.dnd_players WHERE id=v_player_two;
+  IF v_signature_after IS DISTINCT FROM v_signature_before THEN
+    RAISE EXCEPTION 'S02_TYPED_LONG_REST_CHANGED_APPROVAL_SIGNATURE: before=% after=%',
+      v_signature_before,v_signature_after;
+  END IF;
+  IF NOT EXISTS(
+    SELECT 1 FROM gm_s02.bindings
+     WHERE room_id=v_room AND member_id=v_player_two
+       AND approved_sheet IS NOT NULL AND approved_revision=revision
+  ) THEN
+    RAISE EXCEPTION 'S02_TYPED_LONG_REST_INVALIDATED_GM_APPROVAL';
+  END IF;
+
+  -- Duplicate replay must return the first commit without requiring a fresh
+  -- sheet approval and without spending or recovering another Hit Die.
   v_rest:=public.s02_apply_class_feature_rest_v1('GME2E16','fixture-invite-16',v_typed_long_rest_id);
   IF v_rest->>'status'<>'duplicate'
      OR (SELECT character->'hitDiceSpent'->>'d10' FROM public.dnd_players WHERE id=v_player_two)<>'1'
