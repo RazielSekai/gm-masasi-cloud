@@ -110,7 +110,7 @@ BEGIN
 
   -- The standalone UI sends these protocol records through dnd_submit_chat,
   -- which stores them as kind='chat'. Keep this function on the same contract.
-  v_definition := replace(v_definition, 'm.kind=''action''', 'm.kind=''chat''');
+  v_definition := replace(v_definition, 'm.kind=''action''', 'm.kind IN (''action'',''chat'')');
 
   -- Extend the class allow-list using a short literal that is stable
   -- across PostgreSQL's pg_get_functiondef formatting.
@@ -172,7 +172,7 @@ $old$;
            FOR char_length(m.content)-char_length('[[GM_REST_V1:')-2)::jsonb
     INTO v_applied_data
     FROM public.dnd_messages m
-   WHERE m.room_id=v_room.id AND m.kind='chat' AND m.player_id=v_member
+   WHERE m.room_id=v_room.id AND m.kind IN ('action','chat') AND m.player_id=v_member
      AND right(m.content,2)=']]'
      AND left(m.content,char_length('[[GM_REST_V1:'))='[[GM_REST_V1:'
      AND substring(m.content FROM char_length('[[GM_REST_V1:')+1
