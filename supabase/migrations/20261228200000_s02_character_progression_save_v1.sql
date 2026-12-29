@@ -256,20 +256,22 @@ BEGIN
   -- HP and Hit Dice are calculated by the canonical 2014 progression engine.
   -- The legacy save routine still validates the character, but its derived HP
   -- result is overwritten below by this revision-guarded server projection.
+  IF (v_sheet->>'maxHp')::numeric < 1
+     OR (v_sheet->>'maxHp')::numeric > 1000000
+     OR (v_sheet->>'hp')::numeric < 0
+     OR (v_sheet->>'hp')::numeric > (v_sheet->>'maxHp')::numeric
+     OR (v_sheet->>'hp')::numeric <> trunc((v_sheet->>'hp')::numeric)
+     OR (v_sheet->>'maxHp')::numeric <> trunc((v_sheet->>'maxHp')::numeric)
+     OR (v_sheet->>'hitDie')::numeric NOT IN (6,8,10,12)
+     OR (v_sheet->>'hitDie')::numeric <> trunc((v_sheet->>'hitDie')::numeric)
+     OR p_character->'hp' IS DISTINCT FROM v_sheet->'hp'
+     OR p_character->'maxHp' IS DISTINCT FROM v_sheet->'maxHp'
+     OR p_character->'hitDie' IS DISTINCT FROM v_sheet->'hitDie' THEN
+    RAISE EXCEPTION 'CHARACTER_HP_PROJECTION_INVALID' USING ERRCODE = '22023';
+  END IF;
   v_hp := (v_sheet->>'hp')::integer;
   v_max_hp := (v_sheet->>'maxHp')::integer;
   v_hit_die := (v_sheet->>'hitDie')::integer;
-  IF v_max_hp < 1 OR v_max_hp > 1000000
-     OR v_hp < 0 OR v_hp > v_max_hp
-     OR v_hit_die NOT IN (6,8,10,12)
-     OR jsonb_typeof(p_character->'hp') IS DISTINCT FROM 'number'
-     OR jsonb_typeof(p_character->'maxHp') IS DISTINCT FROM 'number'
-     OR jsonb_typeof(p_character->'hitDie') IS DISTINCT FROM 'number'
-     OR (p_character->>'hp')::integer <> v_hp
-     OR (p_character->>'maxHp')::integer <> v_max_hp
-     OR (p_character->>'hitDie')::integer <> v_hit_die THEN
-    RAISE EXCEPTION 'CHARACTER_HP_PROJECTION_INVALID' USING ERRCODE = '22023';
-  END IF;
 
   IF v_hit_die <> CASE v_primary_class
     WHEN 'barbarian' THEN 12
