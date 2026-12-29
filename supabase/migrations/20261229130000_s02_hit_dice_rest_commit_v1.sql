@@ -578,6 +578,26 @@ BEGIN
 
     v_new_max_hp := CASE
       WHEN coalesce(v_after->>'maxHp','') ~ '^[0-9]+
+      ELSE greatest(1,(v_existing->>'maxHp')::integer)
+    END;
+    v_after := jsonb_set(
+      v_after,'{hp}',to_jsonb(least(greatest(0,v_old_hp),v_new_max_hp)),true
+    );
+    UPDATE public.dnd_players
+       SET character=v_after
+     WHERE id=v_member AND room_id=v_room.id AND role='player';
+
+    PERFORM set_config('gm_combat.hp_write_authorized','off',true);
+    PERFORM set_config('gm_death2014.applying','off',true);
+  END IF;
+
+  RETURN true;
+END;
+$legacy_save$;
+
+ALTER FUNCTION public.s02_save(text,text,jsonb) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.s02_save(text,text,jsonb) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.s02_save(text,text,jsonb) TO authenticated;
 
 NOTIFY pgrst, 'reload schema';
 COMMIT;
