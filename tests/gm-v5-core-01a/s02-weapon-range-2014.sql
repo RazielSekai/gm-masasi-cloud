@@ -9,6 +9,7 @@ DECLARE
   v_pc_two uuid := '16400000-0000-4000-8000-000000000002';
   v_goblin text := 'npc:goblin-scout';
   v_gm_user uuid := '71000000-0000-4000-8000-000000000001';
+  v_player_two uuid := '71000000-0000-4000-8000-000000000003';
   v_room_row public.dnd_rooms%ROWTYPE;
   v_encounter gm_combat.encounters%ROWTYPE;
   v_pc_one_sheet jsonb;
@@ -242,7 +243,7 @@ BEGIN
     format('[[SALDIRI_ISTEGI:%s:%s:%s:normal]]',v_pc_one::text,v_goblin,'weapon-range-shortbow-pc1'),
     'party')
   RETURNING id INTO v_gm_message_id;
-  PERFORM set_config('request.jwt.claim.sub',v_pc_one::text,true);
+  PERFORM set_config('request.jwt.claim.sub',v_gm_user::text,true);
   v_caught:=false;
   BEGIN
     PERFORM public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
@@ -365,7 +366,7 @@ BEGIN
     'party')
   RETURNING id INTO v_gm_message_id;
   PERFORM set_config('request.jwt.claim.role','authenticated',true);
-  PERFORM set_config('request.jwt.claim.sub',v_pc_two::text,true);
+  PERFORM set_config('request.jwt.claim.sub',v_player_two::text,true);
   PERFORM setseed(0.271828);
   v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
   IF v_result->'result'->>'target_distance_ft'<>'160'
