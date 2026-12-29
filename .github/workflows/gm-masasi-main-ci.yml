@@ -131,7 +131,7 @@ jobs:
       - name: Upload map preview evidence
         uses: actions/upload-artifact@v4
         with:
-          name: first-five-map-redesign-v1-6-1
+          name: first-five-map-redesign-v1-7-0
           path: gm_scene/onizleme/ilk-bes-mekan/
           if-no-files-found: error
           retention-days: 14
