@@ -1,6 +1,5 @@
--- V5 2014 healing cast-owner acceptance. No GM message parsing or narration markers.
--- S-02 receipt rows are synthetic test inputs so this suite tests the server-owned
--- spell/HP transaction independently from any chat or UI adapter.
+-- D&D 5e 2014 player-authenticated healing spell receipt + atomic cast acceptance.
+-- The direct S-02 RPC must not read or write GM chat/story messages.
 BEGIN;
 DO $healing_core$
 DECLARE
@@ -18,6 +17,9 @@ DECLARE
   v_action uuid;
   v_permit uuid;
   v_receipt uuid;
+  v_direct_request_id uuid;
+  v_messages_before integer;
+  v_expected_hp integer;
   v_roll jsonb;
   v_rpc_result jsonb;
   v_result jsonb;
@@ -30,7 +32,8 @@ DECLARE
 BEGIN
   IF to_regclass('gm_death2014.states') IS NULL
      OR to_regprocedure('public.gm_v5_cast_spell_owner_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,jsonb,jsonb,uuid)') IS NULL
-     OR to_regprocedure('public.gm_v5_apply_combat_effects_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,uuid,uuid,text,text,jsonb)') IS NULL THEN
+     OR to_regprocedure('public.gm_v5_apply_combat_effects_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,uuid,uuid,text,text,jsonb)') IS NULL
+     OR to_regprocedure('public.s02_roll_gm_spell_healing_direct_v1(text,text,text,integer,text,uuid)') IS NULL THEN
     RAISE EXCEPTION 'V5_HEALING_CORE_REQUIRED_RPC_OR_DEATH_SAVES_MISSING';
   END IF;
 
@@ -130,30 +133,40 @@ BEGIN
     RAISE EXCEPTION 'V5_HEALING_CORE_CLIENT_AMOUNT_BYPASS_NOT_REJECTED: %',v_result;
   END IF;
 
-  -- A test-only S-02 receipt models a server-rolled 2d8 + INT Cure Wounds
-  -- (2nd-level slot). The cast owner revalidates it and commits slot + HP + action.
-  SELECT * INTO v_state FROM gm_combat.combatant_states
-   WHERE room_id=v_room AND encounter_id=v_enc.encounter_id AND actor_id=v_pc::text;
-  v_action:=gen_random_uuid();v_permit:=gen_random_uuid();v_receipt:=gen_random_uuid();
-  v_roll:=jsonb_build_object(
-    'roll_kind','spell_healing','spell_id','cure_wounds',
-    'effect_id','cure_wounds_touch_healing','slot_level',2,
-    'healing_dice_formula','1d8','healing_dice',jsonb_build_array(1,1),
-    'healing_dice_total',2,'healing_modifier',3,'healing_total',5,'ability','int',
-    'target_actor_id',v_pc::text,'target_state_revision',v_state.state_revision,
-    'encounter_id',v_enc.encounter_id,'encounter_revision',v_enc.revision,
-    'sheet_revision',v_binding.revision,'turn_no',v_room_row.turn_no,
-    'distance_feet',0,'scene_revision',NULL,'visible',true,'visibility','gm_attested'
+  -- Ask S-02 for a real authenticated player receipt. The function performs
+  -- the dice itself, binds the current character/turn/target revisions and
+  -- stores an idempotent request row without touching dnd_messages.
+  PERFORM set_config('request.jwt.claim.sub',v_binding.user_id::text,true);
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  SELECT count(*) INTO v_messages_before FROM public.dnd_messages WHERE room_id=v_room;
+  v_direct_request_id:=gen_random_uuid();
+  v_rpc_result:=public.s02_roll_gm_spell_healing_direct_v1(
+    v_room_row.room_code,v_room_row.invite_key,'cure_wounds',2,v_pc::text,v_direct_request_id
   );
-  INSERT INTO gm_s02.permits(id,room_id,member_id,action_id,turn_no,ability,skill,mode,
-    expires_at,content_hash,sheet_revision)
-  VALUES(v_permit,v_room,v_pc,v_action,v_room_row.turn_no,'int',NULL,'normal',
-    now()+interval '5 minutes',repeat('a',64),v_binding.revision);
-  INSERT INTO gm_s02.receipts(id,permit_id,room_id,member_id,action_id,turn_no,result,expires_at,consumed_at)
-  VALUES(v_receipt,v_permit,v_room,v_pc,v_action,v_room_row.turn_no,v_roll,now()+interval '1 year',now());
-  v_rpc_result:=jsonb_build_object('receipt_id',v_receipt,'request_kind','spell_healing','result',v_roll);
-  INSERT INTO gm_s02.roll_requests(room_id,member_id,gm_message_id,request_kind,marker_index,permit_id,rpc_result)
-  VALUES(v_room,v_pc,9100000001,'spell_healing',0,v_permit,v_rpc_result);
+  IF v_rpc_result->>'status'<>'ready'
+     OR v_rpc_result->'result'->>'roll_kind'<>'spell_healing'
+     OR v_rpc_result->'result'->>'spell_id'<>'cure_wounds'
+     OR v_rpc_result->'result'->>'visibility'<>'s02_scene_los' THEN
+    RAISE EXCEPTION 'S02_DIRECT_CURE_WOUNDS_RECEIPT_INVALID: %',v_rpc_result;
+  END IF;
+  v_receipt:=(v_rpc_result->>'receipt_id')::uuid;
+  v_roll:=v_rpc_result->'result';
+  v_duplicate:=public.s02_roll_gm_spell_healing_direct_v1(
+    v_room_row.room_code,v_room_row.invite_key,'cure_wounds',2,v_pc::text,v_direct_request_id
+  );
+  IF v_duplicate->>'receipt_id' IS DISTINCT FROM v_receipt::text THEN
+    RAISE EXCEPTION 'S02_DIRECT_CURE_WOUNDS_IDEMPOTENCY_FAILED';
+  END IF;
+  IF (SELECT count(*) FROM public.dnd_messages WHERE room_id=v_room)<>v_messages_before THEN
+    RAISE EXCEPTION 'S02_DIRECT_CURE_WOUNDS_WROTE_CHAT_MESSAGE';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM gm_s02.roll_requests
+     WHERE room_id=v_room AND member_id=v_pc AND request_kind='spell_healing'
+       AND gm_message_id<0 AND rpc_result->>'direct_request_id'=v_direct_request_id::text
+  ) THEN
+    RAISE EXCEPTION 'S02_DIRECT_CURE_WOUNDS_REQUEST_ROW_MISSING';
+  END IF;
 
   v_result:=public.gm_v5_cast_spell_owner_v1(
     v_room,v_enc.world_id,v_enc.campaign_id,v_enc.encounter_id,
@@ -176,7 +189,8 @@ BEGIN
    WHERE room_id=v_room AND encounter_id=v_enc.encounter_id AND actor_id=v_pc::text;
   SELECT * INTO v_turn FROM gm_combat.turn_economy
    WHERE room_id=v_room AND encounter_id=v_enc.encounter_id AND actor_id=v_pc::text;
-  IF v_hp<>7 OR v_state.hit_points<>7 OR v_slot_2<>1
+  v_expected_hp:=least(20,2+(v_roll->>'healing_total')::integer);
+  IF v_hp<>v_expected_hp OR v_state.hit_points<>v_expected_hp OR v_slot_2<>1
      OR NOT v_turn.action_used OR v_turn.bonus_action_used THEN
     RAISE EXCEPTION 'V5_HEALING_CORE_CURE_WOUNDS_ATOMIC_HP_SLOT_ACTION_FAILED: hp=%, state=%, slot2=%, turn=%',
       v_hp,row_to_json(v_state),v_slot_2,row_to_json(v_turn);
@@ -256,26 +270,18 @@ BEGIN
    RETURNING * INTO v_turn;
 
   SELECT * INTO v_binding FROM gm_s02.bindings WHERE room_id=v_room AND member_id=v_pc;
-  v_action:=gen_random_uuid();v_permit:=gen_random_uuid();v_receipt:=gen_random_uuid();
-  v_roll:=jsonb_build_object(
-    'roll_kind','spell_healing','spell_id','healing_word',
-    'effect_id','healing_word_heal','slot_level',1,
-    'healing_dice_formula','1d4','healing_dice',jsonb_build_array(2),
-    'healing_dice_total',2,'healing_modifier',3,'healing_total',5,'ability','int',
-    'target_actor_id',v_pc::text,'target_state_revision',v_state.state_revision,
-    'encounter_id',v_enc.encounter_id,'encounter_revision',v_enc.revision,
-    'sheet_revision',v_binding.revision,'turn_no',v_room_row.turn_no,
-    'distance_feet',0,'scene_revision',NULL,'visible',true,'visibility','gm_attested'
+  SELECT (character->>'hp')::integer INTO v_expected_hp
+    FROM public.dnd_players WHERE id=v_pc AND room_id=v_room;
+  v_direct_request_id:=gen_random_uuid();
+  v_rpc_result:=public.s02_roll_gm_spell_healing_direct_v1(
+    v_room_row.room_code,v_room_row.invite_key,'healing_word',1,v_pc::text,v_direct_request_id
   );
-  INSERT INTO gm_s02.permits(id,room_id,member_id,action_id,turn_no,ability,skill,mode,
-    expires_at,content_hash,sheet_revision)
-  VALUES(v_permit,v_room,v_pc,v_action,v_room_row.turn_no,'int',NULL,'normal',
-    now()+interval '5 minutes',repeat('a',64),v_binding.revision);
-  INSERT INTO gm_s02.receipts(id,permit_id,room_id,member_id,action_id,turn_no,result,expires_at,consumed_at)
-  VALUES(v_receipt,v_permit,v_room,v_pc,v_action,v_room_row.turn_no,v_roll,now()+interval '1 year',now());
-  v_rpc_result:=jsonb_build_object('receipt_id',v_receipt,'request_kind','spell_healing','result',v_roll);
-  INSERT INTO gm_s02.roll_requests(room_id,member_id,gm_message_id,request_kind,marker_index,permit_id,rpc_result)
-  VALUES(v_room,v_pc,9100000003,'spell_healing',0,v_permit,v_rpc_result);
+  IF v_rpc_result->>'status'<>'ready'
+     OR v_rpc_result->'result'->>'spell_id'<>'healing_word' THEN
+    RAISE EXCEPTION 'S02_DIRECT_HEALING_WORD_RECEIPT_INVALID: %',v_rpc_result;
+  END IF;
+  v_receipt:=(v_rpc_result->>'receipt_id')::uuid;
+  v_roll:=v_rpc_result->'result';
   v_result:=public.gm_v5_cast_spell_owner_v1(
     v_room,v_enc.world_id,v_enc.campaign_id,v_enc.encounter_id,
     v_enc.revision,v_binding.revision,v_turn.revision,
@@ -297,7 +303,8 @@ BEGIN
    WHERE room_id=v_room AND encounter_id=v_enc.encounter_id AND actor_id=v_pc::text;
   SELECT * INTO v_turn FROM gm_combat.turn_economy
    WHERE room_id=v_room AND encounter_id=v_enc.encounter_id AND actor_id=v_pc::text;
-  IF v_hp<>12 OR v_state.hit_points<>12 OR v_slot_1<>1
+  v_expected_hp:=least(20,v_expected_hp+(v_roll->>'healing_total')::integer);
+  IF v_hp<>v_expected_hp OR v_state.hit_points<>v_expected_hp OR v_slot_1<>1
      OR v_turn.action_used OR NOT v_turn.bonus_action_used OR NOT v_turn.bonus_action_spell_cast THEN
     RAISE EXCEPTION 'V5_HEALING_CORE_HEALING_WORD_BONUS_ACTION_OR_HP_FAILED: hp=%, state=%, slot1=%, turn=%',
       v_hp,row_to_json(v_state),v_slot_1,row_to_json(v_turn);
