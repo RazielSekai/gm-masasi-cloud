@@ -34,8 +34,8 @@ Bu dosya Kanguen sol menüsündeki beş kural bölümünün eksiksiz kapsam list
 
 Bunların her birinde migration kaydının bulunması bütün kuralların ve UI yollarının eksiksiz olduğu anlamına gelmez; alttaki satırlarda kalan sınırlar ayrıca yazılıdır.
 
-**Main'de olup canlıda henüz doğrulanmayan önemli dilimler:**
-- PR #103 karakter ilerlemesi kayıt entegrasyonu main'e alındı ve CI'a bağlı. Ancak production migration s02_character_progression_save_v1 canlı migration defterinde yok; gm-character-save de aktif production Edge Function listesinde bulunmuyor. Bu nedenle karakter kaydetme entegrasyonu MAIN'DE — CANLI BEKLİYOR.
+**Main'de olup canlı kabulü henüz tamamlanmayan önemli dilimler:**
+- PR #103 karakter ilerlemesi kayıt entegrasyonu canlıya dağıtıldı: production migration `20261228200000_s02_character_progression_save_v1` sürümü `20261229113313` olarak kaydedildi; `gm-character-save` ACTIVE v1 ve JWT doğrulaması açık. Yeni standalone istemci main'de bu fonksiyonu çağırıyor. Eski açılmış HTML sürümleri için authenticated `s02_save` izni geçici olarak korunuyor; anon erişimi kapalı. Ancak statik HTML'in yayın adresi ve gerçek oyuncu oturumuyla tarayıcıdan kayıt kabulü henüz doğrulanmadı.
 - PR #72 ekonomi verisi ve hesaplayıcısı salt okunur referanstır. V4 para defteri altyapısını kullanır; yeni otomatik alışveriş/başlangıç paketi/yaşam gideri akışı sağlamaz. Statik oyuncu arayüzünün yayımlanmış sürümü ayrıca doğrulanmamıştır.
 - PR #89 Arbalet Uzmanı–Kurmalı istisnası main'dedir; ilgili ayrı istisna migration'ı production migration defterinde görünmediğinden canlı tamamlandı sayılmaz.
 
@@ -46,10 +46,10 @@ Bunların her birinde migration kaydının bulunması bütün kuralların ve UI 
 
 | Kanguen başlığı / kapsam | Durum | Denetim notu |
 |---|---|---|
-| 1. Seviye Ötesinde — seviye, XP, yetenek skoru artışı, uzmanlık bonusu, HP/HD ve sınıf kazanımları | MAIN'DE — CANLI BEKLİYOR | PR #86 saf 12 sınıf/1–20 ilerleme projeksiyonunu, PR #103 ise S-02 karakter kaydına classProgressionV1, classResources, Hit Dice ve yeterlilik projeksiyonunu ekledi; ikisi de main'de. PR #103'ün migration'ı production defterinde yok ve gm-character-save Edge Function canlıda aktif değil. Ayrıca eski HP/Hit Die doğrulayıcısı otorite kalıyor; seviye atlama HP yazımı tam parity değil. |
+| 1. Seviye Ötesinde — seviye, XP, yetenek skoru artışı, uzmanlık bonusu, HP/HD ve sınıf kazanımları | CANLIDA — SUNUCU KAYDI | PR #86 saf 12 sınıf/1–20 ilerleme projeksiyonunu, PR #103 ise S-02 karakter kaydına classProgressionV1, classResources, Hit Dice ve yeterlilik projeksiyonunu ekledi. Migration canlıda (`20261229113313`); `gm-character-save` ACTIVE v1, JWT zorunlu. Gerçek tarayıcı kayıt kabulü ve HTML yayın adresi bekliyor. Eski HP/Hit Die doğrulayıcısı otorite kalıyor; seviye atlama HP yazımı tam parity değil; çoklu sınıf kaydı reddediliyor. |
 | Diller — Standart Diller, Egzotik Diller | KATALOG / ARAŞTIRMA | Dil verilerinin kaynak doğruluğu ve ırk/karakter kaydında sunucu doğrulaması tamamlanmadı; yalnızca seçenek/katalog bulunması mekanik yeterlilik sağlamaz. |
 | Çoklusınıf — Önkoşullar, Deneyim Puanları, HP ve HD, Uzmanlık Bonusu, Uzmanlıklar, Sınıf Özellikleri, Kutsal Yönlendirme, Extra Saldırı, Zırhsız Savunma, Büyü Yapma, Bilinen ve Hazırlanan Büyüler, Büyü Yuvaları, Ahit Büyüsü | KISMİ | Saf ilerleme motoru çoklu sınıf önkoşulu, seviye dağılımı, Hit Die havuzu ve çoklu sınıf büyü yuvası projeksiyonunu hesaplayabiliyor. Ancak PR #103'ün gerçek S-02 kayıt yazıcısı eski doğrulayıcı çoklu sınıfı destekleyene kadar çoklu sınıf kaydını açıkça reddediyor; sınıf özelliklerinin savaş handler'ları da tek tek tamamlanmalı. |
-| Adım Adım Karakterler — Irk Seç, Sınıf Seç, Seviye, HP ve HD, Uzmanlık Bonusu, Yetenek Skorları, puan satın alma, karakter tasviri, ekipman seçimi, AC, silahlar, bir araya gelme | KISMİ | Mevcut oluşturma arayüzü, 27 puanlık point-buy ve temel kayıt doğrulamaları korunuyor. Irk, geçmiş, başlangıç paketi, sınıf seçimi ve bütün seçimlerin 2014 kurallarına göre tek sunucu kayıt işleminde doğrulanması tamamlanmadı; karakter ilerleme yazıcısı da canlıya alınmadı. |
+| Adım Adım Karakterler — Irk Seç, Sınıf Seç, Seviye, HP ve HD, Uzmanlık Bonusu, Yetenek Skorları, puan satın alma, karakter tasviri, ekipman seçimi, AC, silahlar, bir araya gelme | KISMİ | Mevcut oluşturma arayüzü, 27 puanlık point-buy ve temel kayıt doğrulamaları korunuyor. Karakter ilerlemesi sunucu yazıcısı canlıda; ancak HTML yayın/gerçek oyuncu oturumuyla uçtan uca kayıt kabulü bekliyor. Irk, geçmiş, başlangıç paketi ve bütün seçimlerin 2014 kurallarına göre tek sunucu kayıt işleminde doğrulanması tamamlanmadı. |
 
 ## 2. Ekipman
 
@@ -125,7 +125,7 @@ Quick Reference'ın beş kural bölümüne ek olarak Kanguen ana sayfasında **S
 
 ## Öncelikli uygulama sırası
 
-1. **Karakter ilerlemesini canlıya alma ve tamamlamak:** PR #103'teki main entegrasyonunun production migration + gm-character-save Edge Function dağıtımı; ardından HP/Hit Die parity, çoklu sınıf kayıt desteği ve sınıf kaynak/feature yazımlarının tamamlanması.
+1. **Karakter ilerlemesi canlı kabulünü tamamlamak:** Yayınlanmış standalone HTML'i gerçek oyuncu oturumuyla doğrula; ardından HP/Hit Die parity, çoklu sınıf kayıt desteği ve sınıf kaynak/feature yazımlarını tamamla.
 2. **Ekipman ve silah açıkları:** Arbalet Uzmanı istisnasını canlıya alma; Reach, Thrown, normal/uzun menzil, 5 ft yakın düşman dezavantajı, improvised/silvered/lance/net; zırh giyme/çıkarma ve ağır zırh hareket cezası.
 3. **Ekonomi ve başlangıç ekipmanı:** Salt okunur referansı koruyarak gerçek başlangıç paketi, para ve envanter işlemlerini tek atomik V4 ledger bundle'a bağlama; alış/satış/hizmet ödemelerini tamamlamak.
 4. **Yetenek ve yeterlilik:** 18 beceri, ability check/save bonusları, expertise/half proficiency, passive/group/contest ve avantaj-dezavantaj kaynaklarının ortak çözümü.
