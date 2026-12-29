@@ -107,12 +107,11 @@ BEGIN
      )
    WHERE id=v_player_two AND room_id=v_room;
   PERFORM set_config('gm_combat.hp_write_authorized','off',true);
-  UPDATE gm_s02.bindings
-     SET approved_sheet=jsonb_set(
-       jsonb_set(approved_sheet,'{hp}','4'::jsonb,true),
-       '{maxHp}','20'::jsonb,true
-     )
-   WHERE room_id=v_room AND member_id=v_player_two;
+  UPDATE gm_s02.bindings AS binding
+     SET approved_sheet=player.character
+    FROM public.dnd_players AS player
+   WHERE binding.room_id=v_room AND binding.member_id=v_player_two
+     AND player.room_id=binding.room_id AND player.id=binding.member_id;
   -- Align the combatant source revision with the approved HP snapshot changed above.
   UPDATE gm_combat.combatant_states AS actor
      SET source_revision=binding.revision
@@ -538,9 +537,11 @@ BEGIN
      )
    WHERE id=v_player_two AND room_id=v_room;
   PERFORM set_config('gm_combat.hp_write_authorized','off',true);
-  UPDATE gm_s02.bindings
-     SET approved_sheet=jsonb_set(approved_sheet,'{level}','20'::jsonb,true)
-   WHERE room_id=v_room AND member_id=v_player_two;
+  UPDATE gm_s02.bindings AS binding
+     SET approved_sheet=player.character
+    FROM public.dnd_players AS player
+   WHERE binding.room_id=v_room AND binding.member_id=v_player_two
+     AND player.room_id=binding.room_id AND player.id=binding.member_id;
 
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   VALUES
