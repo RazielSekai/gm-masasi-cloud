@@ -1,4 +1,4 @@
-/* GM Masası – Prosedürel Sahne Motoru v1.3.1 (şema 1). Bağımlılık yok, çevrimdışı çalışır. */
+/* GM Masası – Prosedürel Sahne Motoru v1.4.0 (şema 1). Bağımlılık yok, çevrimdışı çalışır. */
 (function(g){'use strict';
 const SV=1,GV='1.4.0',TYPES={orman:'Orman',magara:'Mağara',han:'Han',zindan:'Zindan',koy:'Köy / Kasaba',mahalle:'Şehir Mahallesi',pazar:'Pazar / Çarşı',tapinak:'Tapınak',demirci:'Demirci Atölyesi',mezarlik:'Mezarlık',liman:'Liman / Rıhtım',kale:'Kale / Hisar',maden:'Maden / Ocak',kanalizasyon:'Kanalizasyon',buyucu_kulesi:'Büyücü Kulesi'};
 const KINDS={pc:'Oyuncu',ally:'Dost NPC',neutral:'Tarafsız NPC',enemy:'Düşman',object:'Nesne'};
