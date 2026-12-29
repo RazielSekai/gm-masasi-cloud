@@ -6,20 +6,31 @@ Bu belge, macera paketi geçişlerinin hangi kalıcı sunucu kayıtlarıyla kan�
 
 **Kural:** anlatıcı metni, oyuncu mesajı, istemci tarafından gönderilen `completed=true` benzeri bir alan veya sahne JSON'unda görülen koordinat tek başına geçiş kanıtı değildir. Bir gereksinim ancak oda/kampanya/karakter kapsamı doğrulanmış sunucu kaynağından okunabiliyor ve transition evaluator tarafından doğrulanabiliyorsa yürütülebilir.
 
-Bu modül şu anda politika yapısını ve hazırlık durumunu doğrular. Henüz geçiş yürütmez, XP/para/eşya vermez, savaş bitirmez ve konum değiştirmez.
+Bu dokümandaki `adventure2014/engine/transition-policy.v1.mjs` modülü politika yapısını ve kanıt yetkinliğine göre hazırlık durumunu doğrular; tek başına geçiş yürütmez, XP/para/eşya vermez, savaş bitirmez veya konum değiştirmez. Ayrı runtime yürütücüsü entegrasyon dalında `adventure-evidence-resolver.v1.ts` ve `adventure-transition-adapter.v1.ts` üzerinden kanıtları oda/tur kapsamında çözer; `gm_adventure_commit_transition_v1` ile değiştirilemez makbuz ve revision/CAS kontrolü yapar.
 
 ## Ana dalda bulunan kanıt kaynakları
 
 | Kanıt türü | Veri kaynağı / yazıcı | Kaynak durumu | Geçiş için neden henüz yeterli değil? |
 |---|---|---:|---|
-| Oyuncu envanter işlemi | `dnd_inventory_op_receipts`, `dnd_inventory_events`; GM_UPDATE_V3/V4 | Kısmi | Oyuncu çantasına ekleme/çıkarma kaydı NPC'ye teslimi veya NPC sahipliğini kanıtlamaz. |
-| Para defteri hareketi | `dnd_currency_ledger`; GM_UPDATE_V4 `currency_ops` | Var | Genel para işlemi var; transition_id ve görev koşuluna bağlı doğrulayıcı yok. |
+| Oyuncu envanter işlemi | `dnd_inventory_op_receipts`, `dnd_inventory_events`; GM_UPDATE_V3/V4 | Kısmi | Resolver aynı V4 request/tur, işlem yönü, item_id ve miktarı doğrular; henüz belirli alıcı oyuncuya bağlamaz ve NPC'ye teslimi kanıtlamaz. |
+| Para defteri hareketi | `dnd_currency_ledger`; GM_UPDATE_V4 `currency_ops` | Kısmi | Resolver aynı V4 request/tur içindeki `quest_reward` kredisini ve kupürleri doğrular; henüz belirli alıcı oyuncuya bağlamaz. |
 | Savaş etkisi | `gm_combat.domain_events`, `owner_command_receipts`, `combatant_states`; Combat Owner | Var | Hasar/HP/durum olayları var; tek başına düşman yenilgisi, savaş terminali veya görev başarısı demek değildir. |
 | Koşul durumu | `combatant_states.conditions`; Combat Owner etkileri | Kısmi | Koşullar saklanır/okunur; kampanya geçişine bağlı hedef/süre değerlendiricisi yok. |
 | Büyü atımı | V5 Runtime / Combat Owner makbuzları | Var | Büyü atımı ritüelin veya hikâye sonucunun tamamlandığını kanıtlamaz. |
 | Sahne belgesi | `gm_scene.room_scenes`, `scene_revision_events` | Kısmi | Sahne kaydı ve koordinatlar vardır; oyuncu hareketi/varış olayı yoktur. |
 | GM_UPDATE_V4 makbuzu | `dnd_gm_update_v4_receipts` | Kısmi | Genel GM güncellemesi makbuzu transition'a özgü, imzalı bir onay değildir. |
 | Karakter XP'si | `dnd_players.character.xp`, `levelUpState` | Kısmi | Mevcut XP ve level-up kuyruğu tutulur; görev kaynağına bağlı değişmez XP ödül defteri yoktur. |
+
+## Entegrasyon dalında eklenen kanıt okuyucuları
+
+| Kanıt türü | Durum | Sınır |
+|---|---|---|
+| Oyuncu eylemi | Uygulandı | Aynı oda/tur `action` veya `chat` mesajını ve oyuncu rolünü doğrular; yalnızca girişim kanıtıdır. |
+| S-02 yetenek kontrolü | Uygulandı | Tüketilmiş, aynı oda/tur `check` makbuzunda yetenek, DC, toplam ve başarı tutarlılığını doğrular; saving throw geneli değildir. |
+| Memory Shadow olayı | Uygulandı | Yalnızca `applied` ve `source_confirmed`; kaynak snapshot, semantic type ve id eşleşmesi yeniden doğrulanır. |
+| V4 anlatı makbuzu | Uygulandı | Aynı turda anlatının kaydedildiğini kanıtlar; tek başına hikâye olgusunu kanıtlamaz. |
+
+Bunlar kanıt okuyucusu ve CAS commit altyapısı bulunduğu anlamına gelir; her kanıt türü her geçiş için yeterli değildir. Oyuncu envanter ve para kaynakları şu an alıcı karakter/oyuncu seçicisi bakımından kısmi olduğundan readiness motoru bunları `ready` saymaz.
 
 ## Eksik kanıt kaynakları
 

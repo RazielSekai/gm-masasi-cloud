@@ -1,0 +1,120 @@
+name: GM Masası Adventure Transition Commit V1 PostgreSQL CI
+
+on:
+  push:
+    branches:
+      - research/adventure-package-contract-v1
+    paths:
+      - ".github/workflows/adventure-transition-commit-v1-postgres-ci.yml"
+      - "supabase/migrations/20261228170100_adventure_transition_commit_v1.sql"
+      - "supabase/migrations/20261228170200_adventure_package_registry_v1.sql"
+      - "tests/adventure-transition-commit-postgres/package-registry-acceptance.sql"
+      - "supabase/migrations/20261228170300_adventure_room_campaign_assignment_v1.sql"
+      - "tests/adventure-transition-commit-postgres/room-campaign-assignment-acceptance.sql"
+      - "supabase/migrations/20261228170400_adventure_campaign_directory_v1.sql"
+      - "supabase/migrations/20261228170000_adventure_transition_commit_v1.sql"
+      - "tests/adventure-transition-commit-postgres/**"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/adventure-transition-commit-v1-postgres-ci.yml"
+      - "supabase/migrations/20261228170100_adventure_transition_commit_v1.sql"
+      - "supabase/migrations/20261228170200_adventure_package_registry_v1.sql"
+      - "tests/adventure-transition-commit-postgres/package-registry-acceptance.sql"
+      - "supabase/migrations/20261228170300_adventure_room_campaign_assignment_v1.sql"
+      - "tests/adventure-transition-commit-postgres/room-campaign-assignment-acceptance.sql"
+      - "supabase/migrations/20261228170400_adventure_campaign_directory_v1.sql"
+      - "supabase/migrations/20261228170000_adventure_transition_commit_v1.sql"
+      - "tests/adventure-transition-commit-postgres/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-17-adventure-transition:
+    name: Atomic adventure transition acceptance
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: adventure_transition_v1
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d adventure_transition_v1"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: adventure_transition_v1
+    steps:
+      - name: Checkout research branch
+        uses: actions/checkout@v4
+
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y postgresql-client
+
+      - name: Install minimal V4-compatible disposable fixture
+        run: psql -X -v ON_ERROR_STOP=1 -f tests/adventure-transition-commit-postgres/fixture.sql
+
+      - name: Verify the adventure migration version is unique and the colliding path is gone
+        run: |
+          scene_version="20261228170000"
+          version="20261228170100"
+          registry_version="20261228170200"
+          assignment_version="20261228170300"
+          directory_version="20261228170400"
+          scene_matches="$(find supabase/migrations -maxdepth 1 -type f -name "${scene_version}_*.sql" | wc -l | tr -d ' ')"
+          matches="$(find supabase/migrations -maxdepth 1 -type f -name "${version}_*.sql" | wc -l | tr -d ' ')"
+          registry_matches="$(find supabase/migrations -maxdepth 1 -type f -name "${registry_version}_*.sql" | wc -l | tr -d ' ')"
+          assignment_matches="$(find supabase/migrations -maxdepth 1 -type f -name "${assignment_version}_*.sql" | wc -l | tr -d ' ')"
+          directory_matches="$(find supabase/migrations -maxdepth 1 -type f -name "${directory_version}_*.sql" | wc -l | tr -d ' ')"
+          test "${scene_matches}" = "1"
+          test "${matches}" = "1"
+          test "${registry_matches}" = "1"
+          test "${assignment_matches}" = "1"
+          test "${directory_matches}" = "1"
+          test "${scene_version}" -lt "${version}"
+          test "${version}" -lt "${registry_version}"
+          test "${registry_version}" -lt "${assignment_version}"
+          test "${assignment_version}" -lt "${directory_version}"
+          test -f supabase/migrations/20261228170000_s02_scene_grid_distance_2014_v1.sql
+          test -f supabase/migrations/20261228170100_adventure_transition_commit_v1.sql
+          test -f supabase/migrations/20261228170200_adventure_package_registry_v1.sql
+          test -f supabase/migrations/20261228170300_adventure_room_campaign_assignment_v1.sql
+          test -f supabase/migrations/20261228170400_adventure_campaign_directory_v1.sql
+          test ! -e supabase/migrations/20261228170000_adventure_transition_commit_v1.sql
+
+      - name: Install adventure cursor, private receipt store and service-only RPCs
+        run: psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261228170100_adventure_transition_commit_v1.sql
+
+      - name: Verify grants, cursor initialization, V4 binding, atomic CAS and idempotency
+        run: psql -X -v ON_ERROR_STOP=1 -f tests/adventure-transition-commit-postgres/acceptance.sql
+
+      - name: Install immutable package metadata and campaign manifest registry
+        run: psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261228170200_adventure_package_registry_v1.sql
+
+      - name: Verify package registry, exact dependency pins, immutable versions and grants
+        run: psql -X -v ON_ERROR_STOP=1 -f tests/adventure-transition-commit-postgres/package-registry-acceptance.sql
+
+      - name: Install room-to-campaign assignment and atomic cursor initialization
+        run: psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261228170300_adventure_room_campaign_assignment_v1.sql
+
+      - name: Install service-only campaign directory RPC
+        run: psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261228170400_adventure_campaign_directory_v1.sql
+
+      - name: Verify assignment authorization, idempotency, cursor atomicity and campaign directory visibility
+        run: psql -X -v ON_ERROR_STOP=1 -f tests/adventure-transition-commit-postgres/room-campaign-assignment-acceptance.sql
+
+      - name: Race two commits against the same cursor revision
+        run: bash tests/adventure-transition-commit-postgres/concurrency.sh

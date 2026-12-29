@@ -4,6 +4,9 @@ import {
   type RuntimeAttestation,
 } from "../_shared/gm-v5-attestation.ts";
 import { digestJcs } from "../_shared/gm-v5-canonical.ts";
+import { runAdventureTransitionAdapterV1 } from "../_shared/adventure-transition-adapter.v1.ts";
+import { createAdventureTransitionSupabaseDependenciesV1 } from "../_shared/adventure-transition-supabase.v1.ts";
+import { projectAdventureTransitionEvidenceContextV1 } from "../_shared/adventure-evidence-context-projection.v1.ts";
 import {
   NARRATIVE_BRIDGE_AUDIENCE,
   NARRATIVE_BRIDGE_CAPABILITIES,
@@ -260,6 +263,94 @@ const NPC_MANNER_TEXT: Record<string, string> = {
   confident: "kendinden emin bir tavırla",
 };
 
+const ADVENTURE_WATCH_PROPOSAL_SCHEMA = {
+  type: "object",
+  properties: {
+    protocol: { type: "string", enum: ["GM_ADVENTURE_WATCH_PROPOSAL_V1"] },
+    schema_version: { type: "integer", enum: [1] },
+    package_id: { type: "string", minLength: 1, maxLength: 100 },
+    package_version: { type: "string", minLength: 1, maxLength: 40 },
+    observed_events: {
+      type: "array",
+      maxItems: 20,
+      items: {
+        type: "object",
+        properties: {
+          operation_id: { type: "integer", minimum: 1, maximum: 999999 },
+          event_type: { type: "string", enum: [
+            "action_attempted", "roll_resolved", "clue_discovered", "npc_fact_learned",
+            "quest_changed", "decision_recorded", "open_thread_changed", "node_reached",
+            "narrative_committed", "item_granted", "item_removed", "currency_credited"
+          ] },
+          subject_ref: { type: "string", maxLength: 140 },
+          claim: { type: "string", minLength: 1, maxLength: 360 },
+          item_id: { type: "string", minLength: 1, maxLength: 120 },
+          quantity: { type: "integer", minimum: 1, maximum: 99 },
+          reason_code: { type: "string", enum: ["quest_reward"] },
+          coins: {
+            type: "object",
+            properties: {
+              cp: { type: "integer", minimum: 0 },
+              sp: { type: "integer", minimum: 0 },
+              ep: { type: "integer", minimum: 0 },
+              gp: { type: "integer", minimum: 0 },
+              pp: { type: "integer", minimum: 0 }
+            },
+            additionalProperties: false
+          },
+          evidence_refs: {
+            type: "array",
+            minItems: 1,
+            maxItems: 6,
+            items: {
+              type: "object",
+              properties: {
+                source_kind: { type: "string", enum: [
+                  "player_message", "s02_check_receipt", "memory_shadow_event", "gm_update_v4_receipt"
+                ] },
+                message_id: { type: "string" },
+                receipt_id: { type: "string" },
+                request_id: { type: "string" },
+                run_id: { type: "string" },
+                operation_id: { type: "integer", minimum: 1, maximum: 999999 }
+              },
+              required: ["source_kind"],
+              additionalProperties: false
+            }
+          }
+        },
+        required: ["operation_id", "event_type", "claim", "evidence_refs"],
+        additionalProperties: false
+      }
+    },
+    transition_candidates: {
+      type: "array",
+      minItems: 1,
+      maxItems: 1,
+      items: {
+        type: "object",
+        properties: {
+          transition_id: { type: "string", minLength: 1, maxLength: 120 },
+          target_node_id: { type: "string", minLength: 1, maxLength: 120 },
+          reason: { type: "string", minLength: 1, maxLength: 360 },
+          evidence_operation_ids: {
+            type: "array",
+            minItems: 1,
+            maxItems: 12,
+            items: { type: "integer", minimum: 1, maximum: 999999 }
+          }
+        },
+        required: ["transition_id", "target_node_id", "reason", "evidence_operation_ids"],
+        additionalProperties: false
+      }
+    },
+    canon_warnings: { type: "array", maxItems: 8, items: { type: "string", maxLength: 400 } },
+    secret_leak_warnings: { type: "array", maxItems: 8, items: { type: "string", maxLength: 400 } }
+  },
+  required: ["protocol", "schema_version", "package_id", "package_version", "observed_events", "transition_candidates"],
+  additionalProperties: false
+};
+
 const FUNCTION_DECLARATIONS = [
   {
     type: "function",
@@ -310,6 +401,23 @@ const FUNCTION_DECLARATIONS = [
         },
       },
       required: ["npc_ids"],
+      additionalProperties: false,
+    },
+  },
+  {
+    type: "function",
+    name: "get_adventure_evidence_context",
+    description: "Başarılı GM_UPDATE_V4 yazımından sonra yalnızca aynı oda ve tur için sunucunun doğruladığı kanıt kimliklerini verir. Ham oyuncu metni veya kanonik özel hafıza döndürmez. Macera ilerlemesi için bu aracı bir kez çağır.",
+    parameters: { type: "object", properties: {}, additionalProperties: false },
+  },
+  {
+    type: "function",
+    name: "propose_adventure_progress",
+    description: "Yalnızca get_adventure_evidence_context sonucundaki tam kanıt kimliklerine dayanarak aktif sahnedeki tek bir geçişi öner. Sunucu tüm kanıtları ve tamamlanma koşullarını yeniden doğrular; başarılı commit dönmeden sahne ilerlediğini söyleme. Aynı V4 turuna bağlı gerçek item_granted/item_removed envanter makbuzları ve quest_reward currency_ledger kredileri desteklenir; savaş, hasar/HP, hareket, XP ve diğer ödül türleri desteklenmez.",
+    parameters: {
+      type: "object",
+      properties: { proposal: ADVENTURE_WATCH_PROPOSAL_SCHEMA },
+      required: ["proposal"],
       additionalProperties: false,
     },
   },
@@ -524,6 +632,19 @@ function validateToolCall(name: unknown, args: unknown): AnyRecord {
       throw new Error("invalid_search_arguments");
     }
     return { query, limit };
+  }
+  if (name === "get_adventure_evidence_context") {
+    if (Object.keys(args).length) throw new Error("arguments_not_allowed");
+    return {};
+  }
+  if (name === "propose_adventure_progress") {
+    if (Object.keys(args).length !== 1 || !isRecord(args.proposal)) {
+      throw new Error("invalid_adventure_watch_proposal");
+    }
+    let serialized = "";
+    try { serialized = JSON.stringify(args.proposal); } catch { throw new Error("invalid_adventure_watch_proposal"); }
+    if (serialized.length > 48_000) throw new Error("adventure_watch_proposal_too_large");
+    return { proposal: args.proposal };
   }
   if (name === "get_npc_context") {
     if (Object.keys(args).some((key) => key !== "npc_ids")) throw new Error("unsupported_tool_argument");
@@ -2166,6 +2287,47 @@ export function createHandler(deps: Dependencies) {
     return { room_id: roomId, players };
   }
 
+  async function fetchVerifiedAdventureContext(
+    request: ReturnType<typeof validateRequest>,
+    authHeader: string,
+    supabaseUrl: string,
+    apiKey: string,
+  ): Promise<AnyRecord | null> {
+    const response = await fetchJson(deps.fetch,
+      supabaseUrl.replace(/\/$/, "") + "/functions/v1/gm-adventure-admin",
+      {
+        method: "POST",
+        headers: {
+          ...(authHeader ? { authorization: authHeader } : {}),
+          apikey: apiKey,
+          "content-type": "application/json",
+          accept: "application/json",
+        },
+        body: JSON.stringify({
+          protocol: "GM_ADVENTURE_ADMIN_V1",
+          action: "get_context",
+          room_code: request.room_code,
+          gm_key: request.gm_key,
+        }),
+      },
+      timeoutMs,
+      512 * 1024,
+    );
+    if (response.status !== 200 || !isRecord(response.data) ||
+        response.data.protocol !== "GM_ADVENTURE_ADMIN_V1" || response.data.ok !== true) {
+      throw new Error("adventure_context_unavailable");
+    }
+    if (response.data.status === "not_assigned") return null;
+    if (response.data.status !== "context_ready" || !isRecord(response.data.context) ||
+        response.data.context.protocol !== "GM_ADVENTURE_GM_CONTEXT_V1" ||
+        response.data.context.schema_version !== 1 ||
+        !isRecord(response.data.context.active_scene) ||
+        typeof response.data.context.active_scene.node_id !== "string") {
+      throw new Error("adventure_context_invalid");
+    }
+    return response.data.context;
+  }
+
   async function fetchPendingRollOutcomes(
     request: ReturnType<typeof validateRequest>,
     expectedRoomId: string,
@@ -2635,6 +2797,16 @@ export function createHandler(deps: Dependencies) {
       });
       executionStage = "verified_player_roster";
       const playerRoster = await fetchVerifiedPlayerRoster(parsed, authHeader, supabaseUrl, apiKey);
+      let adventureContext: AnyRecord | null = null;
+      if (deps.env("GM_ADVENTURE_CONTEXT_ENABLED") === "true") {
+        executionStage = "adventure_context";
+        adventureContext = await fetchVerifiedAdventureContext(parsed, authHeader, supabaseUrl, apiKey);
+      }
+      const adventureTransitionToolsEnabled =
+        deps.env("GM_ADVENTURE_CONTEXT_ENABLED") === "true" &&
+        deps.env("GM_ADVENTURE_TRANSITION_COMMIT_ENABLED") === "true" &&
+        Boolean(adventureContext) &&
+        Boolean(parsed.runtimeBridge);
       executionStage = "pending_roll_outcomes";
       const pendingRollState = await fetchPendingRollOutcomes(parsed, playerRoster.room_id, authHeader, supabaseUrl, apiKey);
       const pendingRollOutcomes = pendingRollState.outcomes;
@@ -2747,6 +2919,16 @@ export function createHandler(deps: Dependencies) {
         "",
         "DOĞRULANMIŞ GM BAĞLAMI (JSON):",
         JSON.stringify(initial.bundle),
+        ...(adventureContext ? [
+          "",
+          "AKTİF KAMPANYA / MACERA MOTORU BAĞLAMI (sunucunun özel paketlerinden ve doğrulanmış oda imlecinden üretildi; yalnızca GM içindir):",
+          JSON.stringify(adventureContext),
+          "Bu bağlam, odanın seçilmiş kampanyasını, sabitlenmiş dünya/macera sürümlerini ve geçerli aktif sahneyi belirler. Yalnızca active_scene içeriğini mevcut sahne kabul et; diğer sahnelere kendiliğinden atlama. NPC, mekân, ipucu, sır ve lore kayıtlarının GM notları oyuncuya doğrudan açıklanacak bilgi değildir. completion_conditions veya geçiş açıklamaları tek başına gerçekleşmiş kanıt sayılmaz. Geçişi anlatıda olmuş gibi kesinleştirme; macera imleci yalnızca sunucunun kanıt motoru tarafından commit edildiğinde ilerler. Aktif düğümde doğrulanmış geçiş kanıtı yoksa mevcut sahnede kal.",
+          ...(adventureTransitionToolsEnabled ? [
+            "MACERA İLERLEME PROTOKOLÜ: Önce bu turu submit_gm_update_v4 ile başarıyla kaydet. Ancak başarılı V4 sonucu geldikten sonra get_adventure_evidence_context aracını çağır. Bu araçtan gelen source kimliklerini aynen kopyala; kendi operation_id alanlarını uydurman serbesttir ve bunlar yalnızca bu proposal içindeki olayları birbirine bağlayan yerel 1–999999 sıra numaralarıdır. ÖNEMLİ AYRIM: observed_events[].operation_id yerel proposal sıra numarasıdır; evidence_refs içindeki message_id, receipt_id, request_id, run_id ve Memory Shadow operation_id ise veritabanından gelen kaynak kimlikleridir ve asla uydurulamaz/değiştirilemez. Kanıt eşlemesi: action_attempted → player_message + message_id; roll_resolved → s02_check_receipt + receipt_id; clue_discovered/npc_fact_learned/quest_changed/decision_recorded/open_thread_changed → memory_shadow_event + aynı run_id ve kaynak event operation_id; narrative_committed → gm_update_v4_receipt + request_id; item_granted/item_removed → v4_inventory_op_receipt + request_id + op_id ve aynı makbuzdaki item_id/quantity; currency_credited → v4_currency_ledger + request_id + op_id ve aynı defter satırındaki quest_reward/coins. Memory Shadow olaylarında yalnızca proof_status=source_confirmed olanları kullan ve claim değerini birebir koru. node_reached için desteklenen, doğrulanmış bir Memory Shadow node kaydı yoksa bunu önerme. Her olay için en az bir gerçek evidence_ref ekle; geçişin evidence_operation_ids listesine yalnızca bu turda tanımladığın yerel observed_events operation_id değerlerini koy. Aktif düğümde tanımlı bir geçiş için en fazla tek transition_candidate gönder; completion_conditions metni, atmosfer veya GM anlatısı tek başına kanıt değildir. Propose aracı blocked/rejected/conflict döndürürse sahne imlecinin ilerlediğini anlatma; mevcut sahnede kal. Commit yalnızca committed veya idempotent_replay durumunda gerçekleşmiş sayılır.",
+            "KANIT KAPSAMI SINIRI: V4 envanter makbuzlarıyla doğrulanmış item_granted/item_removed ve V4 para defterindeki quest_reward kredisi desteklenir. Savaş sonucu/hasar, HP, hareket, XP, savaş ganimeti ve bu iki makbuz türü dışındaki ödüller desteklenmez; bunlar tamamlanma koşulunu karşılamış gibi kullanılamaz."
+          ] : []),
+        ] : []),
         "DOĞRULANMIŞ OYUNCU LİSTESİ (ZAR VE ENVANTER İŞLEMLERİNDE YALNIZCA BU UUID'LERİ AYNEN KULLAN):",
         JSON.stringify(playerRoster),
         ...(directAddressedNpcContext.length ? [
@@ -2816,6 +2998,8 @@ export function createHandler(deps: Dependencies) {
       let narrativeRepairAttempted = false;
       let committedNarrative: string | null = null;
       let v4WriteSummary: AnyRecord | null = null;
+      let adventureEvidenceContextReady = false;
+      let adventureTransitionSummary: AnyRecord | null = null;
       let inputTokens = privateNpcPlan.usage.input;
       let outputTokens = privateNpcPlan.usage.output;
       let thoughtTokens = privateNpcPlan.usage.thought;
@@ -2824,9 +3008,18 @@ export function createHandler(deps: Dependencies) {
       for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
         // Player narrative bridge calls are read/narrative-only. Only the
         // authenticated GM-turn path receives the V5 encounter-start tool.
-        const narrativeTools = parsed.runtimeBridge
-          ? FUNCTION_DECLARATIONS.filter((tool) => tool.name !== "start_v5_encounter")
-          : FUNCTION_DECLARATIONS;
+        const narrativeTools = FUNCTION_DECLARATIONS.filter((tool) => {
+          if (parsed.runtimeBridge && tool.name === "start_v5_encounter") return false;
+          if (tool.name === "get_adventure_evidence_context") {
+            return adventureTransitionToolsEnabled && v4WriteSummary?.ok === true &&
+              !adventureEvidenceContextReady;
+          }
+          if (tool.name === "propose_adventure_progress") {
+            return adventureTransitionToolsEnabled && v4WriteSummary?.ok === true &&
+              adventureEvidenceContextReady && adventureTransitionSummary === null;
+          }
+          return true;
+        });
         const forceV4Submit = v4SubmitRetryPending;
         v4SubmitRetryPending = false;
         const activeTools = forceV4Submit
@@ -2948,6 +3141,7 @@ export function createHandler(deps: Dependencies) {
             },
             function_calls: functionCalls,
             ...(v4WriteSummary ? { write_result: v4WriteSummary } : {}),
+            ...(adventureTransitionSummary ? { adventure_transition: adventureTransitionSummary } : {}),
             provider_state: "stateless",
           });
         }
@@ -3513,7 +3707,118 @@ export function createHandler(deps: Dependencies) {
               }
             }
           } else {
-            if (call.name === "get_npc_context") {
+            if (call.name === "get_adventure_evidence_context") {
+              const started = now();
+              try {
+                if (!adventureTransitionToolsEnabled || v4WriteSummary?.ok !== true ||
+                    !parsed.runtimeBridge || !UUID_RE.test(playerRoster.room_id)) {
+                  result = {
+                    name: call.name, id: call.id,
+                    response: { ok: false, error: { code: "adventure_evidence_context_not_authorized" } },
+                    elapsed_ms: now() - started,
+                  };
+                } else {
+                  executionStage = "adventure_evidence_context";
+                  const transitionDependencies = createAdventureTransitionSupabaseDependenciesV1({
+                    supabaseUrl, serviceRoleKey, fetchImpl: deps.fetch, timeoutMs,
+                  });
+                  const rawContext = await transitionDependencies.getContext(playerRoster.room_id);
+                  const projected = projectAdventureTransitionEvidenceContextV1(rawContext, playerRoster.room_id);
+                  adventureEvidenceContextReady = true;
+                  result = {
+                    name: call.name, id: call.id,
+                    response: { ok: true, result: projected },
+                    elapsed_ms: now() - started,
+                  };
+                }
+              } catch (error) {
+                const code = error instanceof Error ? error.message : "adventure_evidence_context_failed";
+                console.error("[gm-orchestrator] adventure evidence context failed", {
+                  request_id: parsed.request_id, stage: executionStage, code,
+                });
+                result = {
+                  name: call.name, id: call.id,
+                  response: { ok: false, error: { code: "adventure_evidence_context_unavailable" } },
+                  elapsed_ms: now() - started,
+                };
+              }
+            } else if (call.name === "propose_adventure_progress") {
+              const started = now();
+              try {
+                const validated = validateToolCall(call.name, call.arguments);
+                const proposal = validated.proposal as AnyRecord;
+                const candidates = Array.isArray(proposal.transition_candidates) ? proposal.transition_candidates : [];
+                const adventurePin = isRecord(adventureContext?.adventure) ? adventureContext.adventure : null;
+                if (!adventureTransitionToolsEnabled || v4WriteSummary?.ok !== true ||
+                    !adventureEvidenceContextReady || !parsed.runtimeBridge ||
+                    !UUID_RE.test(playerRoster.room_id) || !adventurePin ||
+                    proposal.package_id !== adventurePin.package_id ||
+                    proposal.package_version !== adventurePin.package_version ||
+                    candidates.length !== 1 || !isRecord(candidates[0]) ||
+                    typeof candidates[0].transition_id !== "string") {
+                  result = {
+                    name: call.name, id: call.id,
+                    response: { ok: false, error: { code: "adventure_transition_proposal_not_authorized_or_invalid" } },
+                    elapsed_ms: now() - started,
+                  };
+                  adventureTransitionSummary = { status: "rejected", code: "adventure_transition_proposal_not_authorized_or_invalid" };
+                } else {
+                  executionStage = "adventure_transition_commit";
+                  const transitionDependencies = createAdventureTransitionSupabaseDependenciesV1({
+                    supabaseUrl, serviceRoleKey, fetchImpl: deps.fetch, timeoutMs,
+                  });
+                  const committed = await runAdventureTransitionAdapterV1({
+                    // Both identities come from the already verified server-side bridge/roster.
+                    // No room or operation identifier is accepted from model proposal data.
+                    authenticatedRoomId: playerRoster.room_id,
+                    authenticatedOperationId: parsed.runtimeBridge.operationId,
+                    transitionId: candidates[0].transition_id,
+                    proposalValue: proposal,
+                  }, transitionDependencies);
+                  const issues = Array.isArray(committed.issues)
+                    ? committed.issues.slice(0, 8).map((issue) => ({
+                        code: issue.code,
+                        path: issue.path.slice(0, 180),
+                      }))
+                    : [];
+                  const safe = committed.status === "committed" || committed.status === "idempotent_replay"
+                    ? {
+                        status: committed.status,
+                        commit_id: committed.commit_id,
+                        evidence_turn_no: (isRecord(committed.result) && Number.isSafeInteger(committed.result.evidence_turn_no))
+                          ? committed.result.evidence_turn_no : undefined,
+                      }
+                    : {
+                        status: committed.status,
+                        code: "code" in committed ? committed.code : "adventure_transition_blocked",
+                        issues,
+                      };
+                  adventureTransitionSummary = safe;
+                  result = {
+                    name: call.name, id: call.id,
+                    response: {
+                      ok: committed.status === "committed" || committed.status === "idempotent_replay",
+                      result: safe,
+                    },
+                    elapsed_ms: now() - started,
+                  };
+                }
+              } catch (error) {
+                const code = error instanceof Error ? error.message : "adventure_transition_failed";
+                console.error("[gm-orchestrator] adventure transition commit failed", {
+                  request_id: parsed.request_id,
+                  operation_id: parsed.runtimeBridge?.operationId ?? null,
+                  stage: executionStage,
+                  code,
+                });
+                adventureTransitionSummary = { status: "rejected", code: "adventure_transition_proposal_invalid" };
+                result = {
+                  name: call.name, id: call.id,
+                  response: { ok: false, error: { code: "adventure_transition_proposal_invalid" } },
+                  elapsed_ms: now() - started,
+                };
+              }
+            } else if (call.name === "get_npc_context") {
               const selected = validateToolCall(call.name, call.arguments).npc_ids as string[];
               const combined = new Set<string>([...activeSceneNpcIds, ...selected]);
               if (combined.size > 8) {

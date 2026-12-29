@@ -11,7 +11,7 @@ This module defines and validates typed completion policies for GM Masası adven
 
 ## What it does not do
 
-This module is **not** the campaign transition executor. It does not read client evidence, award XP, move items, move characters, end encounters, or mark nodes complete. No browser-provided claim or GM prose is accepted as proof. A transition may become executable only after a server-side evaluator binds verified database receipts to the room, campaign, transition, actors, and current campaign revision, then writes an idempotent transition decision receipt.
+This module is **not** the campaign transition executor; it is the fail-closed readiness validator. The integration branch separately contains a server-side evidence resolver, Supabase adapter and idempotent compare-and-swap transition commit. That runtime currently verifies player action attempts, S-02 ability checks, source-confirmed Memory Shadow events, applied V4 narrative receipts, V4 item add/remove operations and same-turn `quest_reward` currency credits. It does not yet bind item/currency proofs to a particular recipient actor, handle NPC item delivery/crafting, or prove combat defeat, movement, consumed spell materials or XP awards. No browser-provided claim or GM prose is accepted as proof.
 
 ## Verification
 

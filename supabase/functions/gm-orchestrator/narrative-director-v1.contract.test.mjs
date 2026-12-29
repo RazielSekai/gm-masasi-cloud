@@ -84,7 +84,7 @@ test("V4 submit sözleşmesi ve tur başına tek yazma koruması korunur", () =>
   assert.match(source, /ENVANTER OLAY BATCH/);
   assert.match(source, /inventoryBatch,/);
   assert.match(source, /GM_V4_WRITE_ENABLED/);
-  assert.match(source, /const narrativeTools = parsed\.runtimeBridge[\s\S]*?FUNCTION_DECLARATIONS\.filter\(\(tool\) => tool\.name !== "start_v5_encounter"\)/);
+  assert.match(source, /const narrativeTools = FUNCTION_DECLARATIONS\.filter\(\(tool\) => \{[\s\S]*?tool\.name === "start_v5_encounter"/);
   assert.match(source, /function narrativeSubmitTool\(userMessage: string\)/);
   assert.match(source, /narrative: \{ \.\.\.narrative, minLength: minimum, maxLength: narrativeMaxOutputCharacters\(userMessage\) \}/);
   assert.ok(source.includes("const activeTools = forceV4Submit"), "forced submit tool branch must exist");
