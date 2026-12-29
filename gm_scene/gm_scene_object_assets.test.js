@@ -13,6 +13,8 @@ function test(name,fn){fn();passed++;process.stdout.write('GEÇTİ '+name+'\n')}
 
 test('Asset manifest alanları doğrulanıyor ve normalize ediliyor',()=>{
  const m=E.validateAssetManifest(ASSETS);assert.equal(m.assets.length,3);assert.equal(m.assets[0].gameplayProperties.supportsItems,true);
+ assert.equal(E.validateAssetManifest({manifestVersion:1,assets:[{...ASSETS.assets[0],tags:['ahşap','şömine']}]}).assets[0].tags[0],'ahşap');
+ assert.throws(()=>E.validateAssetManifest({manifestVersion:1,assets:[{...ASSETS.assets[0],widthPx:512.5}]}),/boyutu/);
  assert.throws(()=>E.validateAssetManifest({manifestVersion:2,assets:[]}),/manifestVersion/);
  assert.throws(()=>E.validateAssetManifest({manifestVersion:1,assets:[{...ASSETS.assets[0],file:'../../secret.webp'}]}),/dosya yolu/);
  assert.throws(()=>E.validateAssetManifest({manifestVersion:1,assets:[{...ASSETS.assets[0],file:'https://evil.invalid/a.webp'}]}),/dosya yolu/);
