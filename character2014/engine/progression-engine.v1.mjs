@@ -907,8 +907,25 @@ export function applyHitDieSpend(progression, character, die, roll) {
   const conModifier = Number.isInteger(progression.hitPointCalculation?.constitutionModifier)
     ? progression.hitPointCalculation.constitutionModifier
     : abilityModifier(progression.abilityScores.constitution);
-  // A spent Hit Die can restore zero HP when the CON modifier is negative.
-  const restored = Math.max(0, rolled + conModifier);
+  const featChoices = [
+    ...(Array.isArray(character?.featChoices) ? character.featChoices : []),
+    ...(Array.isArray(character?.asiChoices)
+      ? character.asiChoices.filter(choice => choice?.type === "feat")
+      : [])
+  ];
+  const hasDurable = featChoices.some(choice => {
+    const identifiers = [choice?.featId, choice?.id, choice?.legacyId, choice?.featName, choice?.name];
+    return identifiers.some(identifier => {
+      const normalized = normalizeText(identifier);
+      return normalized === "durable" || normalized === "saglam" ||
+        normalized === "feat phb 2014 durable" || slug(normalized) === "feat_phb_2014_durable";
+    });
+  });
+  // Without Durable, negative CON can reduce a Hit Die's healing to zero.
+  // Durable sets the minimum to twice CON modifier, with an absolute floor of 2.
+  const restored = hasDurable
+    ? Math.max(2, 2 * conModifier, rolled + conModifier)
+    : Math.max(0, rolled + conModifier);
   const currentHp = Math.max(0, Math.min(progression.maxHp, toInteger(progression.hp, progression.maxHp)));
   const result = structuredClone(progression);
   result.hitDiceSpent = { ...spent, [dieKey]: alreadySpent + 1 };
