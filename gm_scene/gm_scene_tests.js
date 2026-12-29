@@ -359,7 +359,7 @@ T('28. On iki mekânda işleve özgü mimari ve eşya çizimleri üretiliyor',()
   ['bataklik','fill="#517d4b"'],
   ['col','fill="#6e573d"'],
   ['tundra','fill="#859ba4"'],
-  ['harabe','fill="#d2c9b3"'],
+  ['harabe','fill="#8e8b7b"'],
   ['gemi','stroke="#d9bd83"'],
   ['malikane','fill="#d8e9da"'],
   ['kale_alti_zindan','fill="#69616a"'],
