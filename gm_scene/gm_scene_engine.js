@@ -1449,7 +1449,7 @@ function refineExtendedGeometry(type,g,W,H,seed){
   g.well={x:g.oasis.x+2.0,y:g.oasis.y+.1,r:.30};
   g.trail=[{x:.35,y:H*.88},{x:W*.12,y:H*.82},{x:W*.25,y:H*.72},{x:W*.38,y:H*.63},{x:W*.52,y:H*.52},{x:W*.67,y:H*.39},{x:W*.80,y:H*.23}];
   g.tents=[{x:W*.045,y:H*.12,w:1.45,h:1.1,kind:0},{x:W*.045,y:H*.26,w:1.55,h:1.15,kind:1},{x:W*.045,y:H*.40,w:1.4,h:1.05,kind:0}];
-  g.palms=Array.from({length:6},(_,i)=>{const a=i*Math.PI/3;return{x:g.oasis.x+Math.cos(a)*2.4,y:g.oasis.y+Math.sin(a)*1.5,h:.92+(i%3)*.16,a};});
+  g.palms=Array.from({length:6},(_,i)=>{const a=i*Math.PI/3;return{x:g.oasis.x+Math.cos(a)*3.2,y:g.oasis.y+Math.sin(a)*1.9,h:.92+(i%3)*.16,a};});
   const canyonBox={x:g.canyon.x,y:g.canyon.y,w:g.canyon.w,h:g.canyon.h};
   g.rocks=safeScatter(r,11,W,H,.20,p=>rectContainsPoint(canyonBox,p,.45)||pathNear([g.trail],p,.72)||ellipseContainsPoint(g.oasis,p,.65)||g.tents.some(t=>rectContainsPoint(t,p,.45))||g.palms.some(t=>Math.hypot(t.x-p.x,t.y-p.y)<.85),.55,.8).map((p,i)=>({x:p.x,y:p.y,r:.20+(i%3)*.11}));
   g.dunes=Array.from({length:12},(_,i)=>({x:r.r(-1,W+1),y:H*(.08+(i%6)*.16),w:r.r(2.1,5),h:r.r(.4,1.0)}));
@@ -1591,7 +1591,7 @@ function auditExtendedScene(s){
  if(s.type==='col'){
   for(const t of g.tents)add(!pathNear([g.trail],{x:t.x+t.w/2,y:t.y+t.h/2},.85),'çöl kampı kervan izini kapatıyor');
   for(const p of g.rocks)add(!pathNear([g.trail],p,.68),'çöl kayası kervan yolunda');
-  for(const p of g.palms)add(g.pools.every(w=>Math.hypot(p.x-w.x,p.y-w.y)>w.rx+.55),'vaha palmiyesi su havuzunun üstünde');
+  for(const p of g.palms)add(g.pools.every(w=>((p.x-w.x)/(w.rx+.55))**2+((p.y-w.y)/(w.ry+.55))**2>1),'vaha palmiyesi su havuzunun üstünde');
  }
  if(s.type==='tundra'){
   for(const p of g.pines)add(!ellipseContainsPoint(g.frozenLake,p,.55)&&!pathNear([g.tracks],p,.92),'tundra çamı göl/iz patikasında');
