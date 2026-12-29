@@ -8,6 +8,7 @@ DECLARE
   v_pc_one uuid := '16400000-0000-4000-8000-000000000001';
   v_pc_two uuid := '16400000-0000-4000-8000-000000000002';
   v_goblin text := 'npc:goblin-scout';
+  v_nearby_npc text;
   v_gm_user uuid := '71000000-0000-4000-8000-000000000001';
   v_player_two uuid := '71000000-0000-4000-8000-000000000003';
   v_room_row public.dnd_rooms%ROWTYPE;
@@ -21,6 +22,7 @@ DECLARE
   v_pc_one_state gm_combat.combatant_states%ROWTYPE;
   v_pc_two_state gm_combat.combatant_states%ROWTYPE;
   v_target_state gm_combat.combatant_states%ROWTYPE;
+  v_nearby_state gm_combat.combatant_states%ROWTYPE;
   v_turn_budget gm_combat.turn_economy%ROWTYPE;
   v_encounter_original gm_combat.encounters%ROWTYPE;
   v_apply_result jsonb;
@@ -52,6 +54,12 @@ BEGIN
    ORDER BY updated_at DESC LIMIT 1;
   IF NOT FOUND THEN RAISE EXCEPTION 'S02_WEAPON_RANGE_ACTIVE_ENCOUNTER_MISSING'; END IF;
   v_encounter_original:=v_encounter;
+  SELECT actor_id INTO v_nearby_npc
+    FROM gm_combat.combatant_states
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+     AND actor_type='npc' AND actor_id<>v_goblin AND hit_points>0
+   ORDER BY actor_id LIMIT 1;
+  IF v_nearby_npc IS NULL THEN RAISE EXCEPTION 'S02_WEAPON_RANGE_SECOND_LIVING_NPC_REQUIRED_FOR_THREAT_TEST'; END IF;
 
   -- Bind authenticated test users to the existing S-02 room members.
   -- The outer transaction is rolled back after this acceptance test.
@@ -70,7 +78,10 @@ BEGIN
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_two::text FOR UPDATE;
   SELECT * INTO v_target_state FROM gm_combat.combatant_states
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_goblin FOR UPDATE;
-  IF v_pc_one_state.actor_id IS NULL OR v_pc_two_state.actor_id IS NULL OR v_target_state.actor_id IS NULL THEN
+  SELECT * INTO v_nearby_state FROM gm_combat.combatant_states
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_nearby_npc FOR UPDATE;
+  IF v_pc_one_state.actor_id IS NULL OR v_pc_two_state.actor_id IS NULL OR v_target_state.actor_id IS NULL
+     OR v_nearby_state.actor_id IS NULL THEN
     RAISE EXCEPTION 'S02_WEAPON_RANGE_COMBATANT_SNAPSHOT_MISSING';
   END IF;
 
@@ -194,16 +205,22 @@ BEGIN
          hit_points=500,maximum_hit_points=500,armor_class=30,
          conditions='[]'::jsonb,state_revision=state_revision+1,updated_at=clock_timestamp()
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_goblin;
+
+  UPDATE gm_combat.combatant_states
+     SET sheet_snapshot=jsonb_set(coalesce(sheet_snapshot,'{}'::jsonb),'{statBlock}',
+           coalesce(sheet_snapshot->'statBlock','{}'::jsonb)||jsonb_build_object('size','Medium'),true),
+         state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_nearby_npc;
   IF NOT FOUND THEN RAISE EXCEPTION 'S02_WEAPON_RANGE_TARGET_COMBATANT_MISSING'; END IF;
 
   -- A server-owned grid is required. The helper uses closest occupied squares,
   -- not client-supplied distance or an invented estimate.
   v_scene:=jsonb_build_object(
-    'schemaVersion',1,'generatorVersion','1.0.0','type','zindan',
+    'schemaVersion',1,'generatorVersion','1.0.0','type','han',
     'seed','weapon-range-2014-acceptance','width',80,'height',24,
     'settings',jsonb_build_object('grid',true),
     'meta',jsonb_build_object('combatEncounterId',v_encounter.encounter_id::text,'nextId',4),
-    'geometry',jsonb_build_object('grid','[]'::jsonb),
+    'geometry',jsonb_build_object('grid','[]'::jsonb,'walls','[]'::jsonb),
     'entities',jsonb_build_array(
       jsonb_build_object('id','pc-one','kind','pc','name','PC 1','x',5,'y',5,'actorId',v_pc_one::text),
       jsonb_build_object('id','pc-two','kind','pc','name','PC 2','x',5,'y',15,'actorId',v_pc_two::text),
@@ -404,6 +421,310 @@ BEGIN
     RAISE EXCEPTION 'S02_WEAPON_RANGE_LONG_RECEIPT_NOT_CLOSED: %',v_apply_result;
   END IF;
 
+
+  -- The Thrown property on a melee weapon creates a ranged attack only once
+  -- the target is outside melee reach. It still uses STR (or finesse), not
+  -- the ranged-weapon DEX default.
+  SELECT * INTO v_encounter FROM gm_combat.encounters
+   WHERE room_id=v_room AND encounter_id=v_encounter_original.encounter_id;
+  v_weapon_snapshot:=jsonb_build_object(
+    'id','phb:javelin','name','Cirit','weaponSourceName','Javelin',
+    'category','weapon','weaponCategory','Basit','weaponKindCode','M',
+    'damage','1d6','damageType','piercing','properties',jsonb_build_array('T'),
+    'range','30/120','magical',false
+  );
+  v_inventory_two:=jsonb_build_object(
+    'version',1,'weaponMode','melee',
+    'currency',jsonb_build_object('cp',0,'sp',0,'ep',0,'gp',0,'pp',0),
+    'items',jsonb_build_array(jsonb_build_object(
+      'instanceId','weapon-range-javelin-pc2','catalogId','phb:javelin',
+      'name','Cirit','quantity',1,'equippedSlot','mainHand','twoHanded',false,
+      'snapshot',v_weapon_snapshot
+    ))
+  );
+  v_pc_two_sheet:=v_pc_two_sheet||jsonb_build_object(
+    'weaponProficiencies',jsonb_build_array('Cirit','Javelin'),
+    'inventoryState',v_inventory_two
+  );
+  UPDATE public.dnd_players SET character=v_pc_two_sheet WHERE id=v_pc_two AND room_id=v_room;
+  UPDATE gm_s02.bindings
+     SET approved_sheet=v_pc_two_sheet,revision=revision+1,approved_revision=revision+1
+   WHERE room_id=v_room AND member_id=v_pc_two;
+  UPDATE gm_combat.combatant_states
+     SET sheet_snapshot=v_pc_two_sheet,
+         resource_snapshot=jsonb_set(coalesce(resource_snapshot,'{}'::jsonb),'{inventoryState}',v_inventory_two,true),
+         source_revision=(SELECT revision FROM gm_s02.bindings WHERE room_id=v_room AND member_id=v_pc_two),
+         state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_two::text;
+  UPDATE gm_combat.combatant_states
+     SET conditions='[{"condition_id":"stunned"}]'::jsonb,
+         state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_nearby_npc;
+  UPDATE gm_combat.turn_economy
+     SET actor_id=v_pc_two::text,turn_index=v_turn_index,
+         action_used=false,bonus_action_used=false,reaction_used=false,
+         two_weapon_attack_eligible=false,attack_action_weapon_instance_id=NULL,
+         attack_action_attacks_total=1,attack_action_attacks_remaining=1,
+         attack_action_loading_weapon_ids=ARRAY[]::text[],
+         attack_action_weapon_instance_ids=ARRAY[]::text[],
+         sneak_attack_used=false,revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  UPDATE gm_scene.room_scenes
+     SET scene_json=jsonb_set(
+       scene_json,'{entities}',
+       jsonb_set(scene_json->'entities','{2,x}',to_jsonb(11),true)
+       ||jsonb_build_array(
+         jsonb_build_object('id','nearby-enemy','kind','enemy','name','Nearby hostile',
+           'x',6,'y',15,'actorId',v_nearby_npc)
+       ),true
+     ),
+     revision=revision+1,scene_digest=repeat('e',64),
+     updated_by=v_gm_user,updated_at=clock_timestamp()
+   WHERE room_id=v_room;
+  SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room,v_room_row.turn_no-1,NULL,'gm',
+    'Cirit fırlat; 30 fit menzilde ve yakındaki düşman sersemlemiş. '||
+    format('[[SALDIRI_ISTEGI:%s:%s:%s:normal]]',v_pc_two::text,v_goblin,'weapon-range-javelin-pc2'),
+    'party');
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claim.sub',v_player_two::text,true);
+  PERFORM setseed(0.414213);
+  v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
+  IF v_result->'result'->>'ability'<>'str'
+     OR v_result->'result'->>'thrown_attack'<>'true'
+     OR v_result->'result'->>'range_normal_ft'<>'30'
+     OR v_result->'result'->>'range_long_ft'<>'120'
+     OR v_result->'result'->>'target_distance_ft'<>'30'
+     OR v_result->'result'->>'close_hostile_disadvantage'<>'false'
+     OR v_result->'result'->>'mode'<>'normal' THEN
+    RAISE EXCEPTION 'S02_WEAPON_THROWN_STRENGTH_OR_STUNNED_THREAT_RULE_INVALID: %',v_result;
+  END IF;
+  SELECT * INTO v_encounter FROM gm_combat.encounters
+   WHERE room_id=v_room AND encounter_id=v_encounter_original.encounter_id;
+  PERFORM set_config('request.jwt.claim.role','service_role',true);
+  v_apply_result:=public.gm_v5_apply_s02_weapon_attack_receipt_v1(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter.revision,v_player_two,v_pc_two,
+    '65000000-0000-4000-8000-000000000023',
+    '66000000-0000-4000-8000-000000000023',
+    '67000000-0000-4000-8000-000000000023',
+    'weapon-range-javelin-stunned:'||(v_result->>'receipt_id'),
+    'sha256:'||repeat('a',64),(v_result->>'receipt_id')::uuid
+  );
+  IF v_apply_result->>'status'<>'committed' THEN
+    RAISE EXCEPTION 'S02_WEAPON_THROWN_STUNNED_THREAT_RECEIPT_NOT_CLOSED: %',v_apply_result;
+  END IF;
+
+  -- An adjacent, visible, non-incapacitated enemy imposes disadvantage on
+  -- the thrown attack; a blocking wall removes visibility and removes it.
+  UPDATE gm_combat.combatant_states
+     SET conditions='[]'::jsonb,state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_nearby_npc;
+  UPDATE gm_combat.turn_economy
+     SET actor_id=v_pc_two::text,turn_index=v_turn_index,
+         action_used=false,bonus_action_used=false,reaction_used=false,
+         two_weapon_attack_eligible=false,attack_action_weapon_instance_id=NULL,
+         attack_action_attacks_total=1,attack_action_attacks_remaining=1,
+         attack_action_loading_weapon_ids=ARRAY[]::text[],
+         attack_action_weapon_instance_ids=ARRAY[]::text[],
+         sneak_attack_used=false,revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  UPDATE gm_scene.room_scenes
+     SET scene_json=jsonb_set(scene_json,'{geometry,walls}',
+           jsonb_build_array(jsonb_build_array(6,14,6,16)),true),
+         revision=revision+1,scene_digest=repeat('f',64),
+         updated_by=v_gm_user,updated_at=clock_timestamp()
+   WHERE room_id=v_room;
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room,v_room_row.turn_no-1,NULL,'gm',
+    'Cirit fırlat; yakındaki düşmanın görüş hattı duvarla kapanmış. '||
+    format('[[SALDIRI_ISTEGI:%s:%s:%s:normal]]',v_pc_two::text,v_goblin,'weapon-range-javelin-pc2'),
+    'party');
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claim.sub',v_player_two::text,true);
+  PERFORM setseed(0.57721);
+  v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
+  IF v_result->'result'->>'close_hostile_disadvantage'<>'false'
+     OR v_result->'result'->>'mode'<>'normal' THEN
+    RAISE EXCEPTION 'S02_WEAPON_THROWN_BLOCKED_HOSTILE_SIGHT_INVALID: %',v_result;
+  END IF;
+  SELECT * INTO v_encounter FROM gm_combat.encounters
+   WHERE room_id=v_room AND encounter_id=v_encounter_original.encounter_id;
+  PERFORM set_config('request.jwt.claim.role','service_role',true);
+  v_apply_result:=public.gm_v5_apply_s02_weapon_attack_receipt_v1(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter.revision,v_player_two,v_pc_two,
+    '65000000-0000-4000-8000-000000000024',
+    '66000000-0000-4000-8000-000000000024',
+    '67000000-0000-4000-8000-000000000024',
+    'weapon-range-javelin-wall:'||(v_result->>'receipt_id'),
+    'sha256:'||repeat('b',64),(v_result->>'receipt_id')::uuid
+  );
+  IF v_apply_result->>'status'<>'committed' THEN
+    RAISE EXCEPTION 'S02_WEAPON_THROWN_BLOCKED_HOSTILE_RECEIPT_NOT_CLOSED: %',v_apply_result;
+  END IF;
+
+  -- With the wall removed, the same 5 ft hostile is visible and must force
+  -- disadvantage on both attack dice.
+  UPDATE gm_combat.turn_economy
+     SET actor_id=v_pc_two::text,turn_index=v_turn_index,
+         action_used=false,bonus_action_used=false,reaction_used=false,
+         two_weapon_attack_eligible=false,attack_action_weapon_instance_id=NULL,
+         attack_action_attacks_total=1,attack_action_attacks_remaining=1,
+         attack_action_loading_weapon_ids=ARRAY[]::text[],
+         attack_action_weapon_instance_ids=ARRAY[]::text[],
+         sneak_attack_used=false,revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  UPDATE gm_scene.room_scenes
+     SET scene_json=jsonb_set(scene_json,'{geometry,walls}','[]'::jsonb,true),
+         revision=revision+1,scene_digest=repeat('a',64),
+         updated_by=v_gm_user,updated_at=clock_timestamp()
+   WHERE room_id=v_room;
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room,v_room_row.turn_no-1,NULL,'gm',
+    'Cirit fırlat; yakındaki düşman görüş alanında. '||
+    format('[[SALDIRI_ISTEGI:%s:%s:%s:normal]]',v_pc_two::text,v_goblin,'weapon-range-javelin-pc2'),
+    'party');
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claim.sub',v_player_two::text,true);
+  PERFORM setseed(0.618034);
+  v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
+  IF v_result->'result'->>'close_hostile_disadvantage'<>'true'
+     OR v_result->'result'->>'mode'<>'disadvantage'
+     OR jsonb_array_length(v_result->'result'->'dice')<>2
+     OR NOT (v_result->'result'->'close_hostile_actor_ids' ? v_nearby_npc) THEN
+    RAISE EXCEPTION 'S02_WEAPON_THROWN_CLOSE_HOSTILE_DISADVANTAGE_INVALID: %',v_result;
+  END IF;
+  SELECT * INTO v_encounter FROM gm_combat.encounters
+   WHERE room_id=v_room AND encounter_id=v_encounter_original.encounter_id;
+  PERFORM set_config('request.jwt.claim.role','service_role',true);
+  v_apply_result:=public.gm_v5_apply_s02_weapon_attack_receipt_v1(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter.revision,v_player_two,v_pc_two,
+    '65000000-0000-4000-8000-000000000025',
+    '66000000-0000-4000-8000-000000000025',
+    '67000000-0000-4000-8000-000000000025',
+    'weapon-range-javelin-hostile:'||(v_result->>'receipt_id'),
+    'sha256:'||repeat('c',64),(v_result->>'receipt_id')::uuid
+  );
+  IF v_apply_result->>'status'<>'committed' THEN
+    RAISE EXCEPTION 'S02_WEAPON_THROWN_CLOSE_HOSTILE_RECEIPT_NOT_CLOSED: %',v_apply_result;
+  END IF;
+
+  -- A Reach weapon can hit at 10 ft but a target 15 ft away is outside reach.
+  SELECT * INTO v_encounter FROM gm_combat.encounters
+   WHERE room_id=v_room AND encounter_id=v_encounter_original.encounter_id;
+  v_weapon_snapshot:=jsonb_build_object(
+    'id','phb:whip','name','Kamçı','weaponSourceName','Whip',
+    'category','weapon','weaponCategory','Askeri','weaponKindCode','M',
+    'damage','1d4','damageType','slashing','properties',jsonb_build_array('F','R'),
+    'range','','magical',false
+  );
+  v_inventory_two:=jsonb_build_object(
+    'version',1,'weaponMode','melee',
+    'currency',jsonb_build_object('cp',0,'sp',0,'ep',0,'gp',0,'pp',0),
+    'items',jsonb_build_array(jsonb_build_object(
+      'instanceId','weapon-range-whip-pc2','catalogId','phb:whip',
+      'name','Kamçı','quantity',1,'equippedSlot','mainHand','twoHanded',false,
+      'snapshot',v_weapon_snapshot
+    ))
+  );
+  v_pc_two_sheet:=v_pc_two_sheet||jsonb_build_object(
+    'weaponProficiencies',jsonb_build_array('Kamçı','Whip'),
+    'inventoryState',v_inventory_two
+  );
+  UPDATE public.dnd_players SET character=v_pc_two_sheet WHERE id=v_pc_two AND room_id=v_room;
+  UPDATE gm_s02.bindings
+     SET approved_sheet=v_pc_two_sheet,revision=revision+1,approved_revision=revision+1
+   WHERE room_id=v_room AND member_id=v_pc_two;
+  UPDATE gm_combat.combatant_states
+     SET sheet_snapshot=v_pc_two_sheet,
+         resource_snapshot=jsonb_set(coalesce(resource_snapshot,'{}'::jsonb),'{inventoryState}',v_inventory_two,true),
+         source_revision=(SELECT revision FROM gm_s02.bindings WHERE room_id=v_room AND member_id=v_pc_two),
+         state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_two::text;
+  UPDATE gm_combat.turn_economy
+     SET actor_id=v_pc_two::text,turn_index=v_turn_index,
+         action_used=false,bonus_action_used=false,reaction_used=false,
+         two_weapon_attack_eligible=false,attack_action_weapon_instance_id=NULL,
+         attack_action_attacks_total=1,attack_action_attacks_remaining=1,
+         attack_action_loading_weapon_ids=ARRAY[]::text[],
+         attack_action_weapon_instance_ids=ARRAY[]::text[],
+         sneak_attack_used=false,revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  UPDATE gm_scene.room_scenes
+     SET scene_json=jsonb_set(
+       jsonb_set(scene_json,'{entities,2,x}',to_jsonb(7),true),
+       '{entities,2,y}',to_jsonb(15),true
+     ),
+     revision=revision+1,scene_digest=repeat('d',64),
+     updated_by=v_gm_user,updated_at=clock_timestamp()
+   WHERE room_id=v_room;
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room,v_room_row.turn_no-1,NULL,'gm',
+    'Kamçı ile 10 fit mesafedeki hedefe saldır. '||
+    format('[[SALDIRI_ISTEGI:%s:%s:%s:normal]]',v_pc_two::text,v_goblin,'weapon-range-whip-pc2'),
+    'party');
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claim.sub',v_player_two::text,true);
+  PERFORM setseed(0.73205);
+  v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
+  IF v_result->'result'->>'attack_distance_ft'<>'10'
+     OR v_result->'result'->>'melee_reach_ft'<>'10'
+     OR v_result->'result'->>'thrown_attack'<>'false' THEN
+    RAISE EXCEPTION 'S02_WEAPON_REACH_TEN_FEET_NOT_ACCEPTED: %',v_result;
+  END IF;
+  SELECT * INTO v_encounter FROM gm_combat.encounters
+   WHERE room_id=v_room AND encounter_id=v_encounter_original.encounter_id;
+  PERFORM set_config('request.jwt.claim.role','service_role',true);
+  v_apply_result:=public.gm_v5_apply_s02_weapon_attack_receipt_v1(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter.revision,v_player_two,v_pc_two,
+    '65000000-0000-4000-8000-000000000026',
+    '66000000-0000-4000-8000-000000000026',
+    '67000000-0000-4000-8000-000000000026',
+    'weapon-range-whip-ten:'||(v_result->>'receipt_id'),
+    'sha256:'||repeat('d',64),(v_result->>'receipt_id')::uuid
+  );
+  IF v_apply_result->>'status'<>'committed' THEN
+    RAISE EXCEPTION 'S02_WEAPON_REACH_TEN_FEET_RECEIPT_NOT_CLOSED: %',v_apply_result;
+  END IF;
+
+  UPDATE gm_combat.turn_economy
+     SET actor_id=v_pc_two::text,turn_index=v_turn_index,
+         action_used=false,bonus_action_used=false,reaction_used=false,
+         two_weapon_attack_eligible=false,attack_action_weapon_instance_id=NULL,
+         attack_action_attacks_total=1,attack_action_attacks_remaining=1,
+         attack_action_loading_weapon_ids=ARRAY[]::text[],
+         attack_action_weapon_instance_ids=ARRAY[]::text[],
+         sneak_attack_used=false,revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  UPDATE gm_scene.room_scenes
+     SET scene_json=jsonb_set(scene_json,'{entities,2,x}',to_jsonb(8),true),
+         revision=revision+1,scene_digest=repeat('b',64),
+         updated_by=v_gm_user,updated_at=clock_timestamp()
+   WHERE room_id=v_room;
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room,v_room_row.turn_no-1,NULL,'gm',
+    'Kamçı ile 15 fit mesafedeki hedefe saldırmayı dene. '||
+    format('[[SALDIRI_ISTEGI:%s:%s:%s:normal]]',v_pc_two::text,v_goblin,'weapon-range-whip-pc2'),
+    'party');
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claim.sub',v_player_two::text,true);
+  v_caught:=false;
+  BEGIN
+    PERFORM public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
+  EXCEPTION WHEN OTHERS THEN
+    v_caught:=SQLERRM='S02_ATTACK_MELEE_TARGET_OUTSIDE_REACH';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught
+     OR (SELECT action_used FROM gm_combat.turn_economy
+          WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_two::text) THEN
+    RAISE EXCEPTION 'S02_WEAPON_REACH_FIFTEEN_FEET_NOT_REJECTED_WITHOUT_SPEND';
+  END IF;
+
   -- Restore the shared acceptance fixture so following CORE-01A tests start
   -- with their expected character, combatant, turn and scene state.
   UPDATE public.dnd_players SET character=v_pc_one_original WHERE id=v_pc_one AND room_id=v_room;
@@ -424,6 +745,13 @@ BEGIN
          source_revision=v_pc_two_state.source_revision,
          state_revision=state_revision+1,updated_at=clock_timestamp()
    WHERE room_id=v_room AND encounter_id=v_encounter_original.encounter_id AND actor_id=v_pc_two::text;
+  UPDATE gm_combat.combatant_states
+     SET sheet_snapshot=v_nearby_state.sheet_snapshot,
+         resource_snapshot=v_nearby_state.resource_snapshot,
+         conditions=v_nearby_state.conditions,
+         source_revision=v_nearby_state.source_revision,
+         state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter_original.encounter_id AND actor_id=v_nearby_npc;
   UPDATE gm_combat.combatant_states
      SET hit_points=v_target_state.hit_points,
          maximum_hit_points=v_target_state.maximum_hit_points,
