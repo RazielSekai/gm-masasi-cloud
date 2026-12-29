@@ -100,3 +100,5 @@ Manifest verilmeyen eski v1 sahneler ve eski `type` tabanlı gömülü nesneler 
 PostgreSQL kaydı asset referansının gerçek katalog karşılığını ve yüzey semantiğini doğrular. Döndürülmüş poligon çakışması ve harita sınırı denetimi şu an istemci Harita Motoru'nda uygulanır; bu ilk dilimde sunucuda hücre bazlı hareket/yol bulma veya görüş hattı hesaplaması yapılmaz.
 
 Standalone GM arayüzü manifesti RPC'den yükler. Manifest boşsa yerleşik 10 çizim türü kullanılabilir; görsel metadata ve dosyalar yayımlandığında kategori/arama seçicisi RPC yanıtıyla dolar.
+
+Kaynak vektör dosyası mevcutsa manifestte isteğe bağlı `sourceFile` alanıyla tutulur; `file` oyun içi render dosyasıdır, `sourceFile` ise düzenlenebilir SVG kaynağıdır.
