@@ -1,4 +1,4 @@
--- D&D 5e 2014 authoritative ranged/thrown weapon range acceptance.
+-- D&D 5e 2014 authoritative ranged weapon range acceptance.
 -- Requires the mixed V4 + S-02 + V5 fixture and the scene-grid distance owner.
 DO $weapon_range$
 DECLARE
@@ -11,6 +11,16 @@ DECLARE
   v_encounter gm_combat.encounters%ROWTYPE;
   v_pc_one_sheet jsonb;
   v_pc_two_sheet jsonb;
+  v_pc_one_original jsonb;
+  v_pc_two_original jsonb;
+  v_pc_one_approved_before jsonb;
+  v_pc_two_approved_before jsonb;
+  v_pc_one_state gm_combat.combatant_states%ROWTYPE;
+  v_pc_two_state gm_combat.combatant_states%ROWTYPE;
+  v_target_state gm_combat.combatant_states%ROWTYPE;
+  v_turn_budget gm_combat.turn_economy%ROWTYPE;
+  v_encounter_original gm_combat.encounters%ROWTYPE;
+  v_apply_result jsonb;
   v_weapon_snapshot jsonb;
   v_inventory_one jsonb;
   v_inventory_two jsonb;
@@ -38,6 +48,19 @@ BEGIN
    WHERE room_id=v_room AND status='active'
    ORDER BY updated_at DESC LIMIT 1;
   IF NOT FOUND THEN RAISE EXCEPTION 'S02_WEAPON_RANGE_ACTIVE_ENCOUNTER_MISSING'; END IF;
+  v_encounter_original:=v_encounter;
+  SELECT * INTO v_turn_budget FROM gm_combat.turn_economy
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_WEAPON_RANGE_TURN_BUDGET_MISSING'; END IF;
+  SELECT * INTO v_pc_one_state FROM gm_combat.combatant_states
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_one::text FOR UPDATE;
+  SELECT * INTO v_pc_two_state FROM gm_combat.combatant_states
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_two::text FOR UPDATE;
+  SELECT * INTO v_target_state FROM gm_combat.combatant_states
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_goblin FOR UPDATE;
+  IF v_pc_one_state.actor_id IS NULL OR v_pc_two_state.actor_id IS NULL OR v_target_state.actor_id IS NULL THEN
+    RAISE EXCEPTION 'S02_WEAPON_RANGE_COMBATANT_SNAPSHOT_MISSING';
+  END IF;
 
   SELECT character INTO v_pc_one_sheet
     FROM public.dnd_players WHERE id=v_pc_one AND room_id=v_room AND role='player' FOR UPDATE;
@@ -45,6 +68,15 @@ BEGIN
     FROM public.dnd_players WHERE id=v_pc_two AND room_id=v_room AND role='player' FOR UPDATE;
   IF v_pc_one_sheet IS NULL OR v_pc_two_sheet IS NULL THEN
     RAISE EXCEPTION 'S02_WEAPON_RANGE_PLAYER_FIXTURE_MISSING';
+  END IF;
+  v_pc_one_original:=v_pc_one_sheet;
+  v_pc_two_original:=v_pc_two_sheet;
+  SELECT approved_sheet INTO v_pc_one_approved_before FROM gm_s02.bindings
+   WHERE room_id=v_room AND member_id=v_pc_one;
+  SELECT approved_sheet INTO v_pc_two_approved_before FROM gm_s02.bindings
+   WHERE room_id=v_room AND member_id=v_pc_two;
+  IF v_pc_one_approved_before IS NULL OR v_pc_two_approved_before IS NULL THEN
+    RAISE EXCEPTION 'S02_WEAPON_RANGE_APPROVED_SHEETS_MISSING';
   END IF;
 
   v_weapon_snapshot:=jsonb_build_object(
@@ -274,6 +306,23 @@ BEGIN
     RAISE EXCEPTION 'S02_WEAPON_RANGE_NORMAL_BOUNDARY_RECEIPT_INVALID: %',v_result;
   END IF;
 
+  -- Resolve and close the test receipt so later attack acceptance cannot inherit
+  -- a pending S-02 receipt from this isolated range test.
+  SELECT * INTO v_encounter FROM gm_combat.encounters
+   WHERE room_id=v_room AND encounter_id=v_encounter_original.encounter_id;
+  v_apply_result:=public.gm_v5_apply_s02_weapon_attack_receipt_v1(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter.revision,v_gm_user,v_pc_one,
+    '65000000-0000-4000-8000-000000000021',
+    '66000000-0000-4000-8000-000000000021',
+    '67000000-0000-4000-8000-000000000021',
+    'weapon-range-normal:'||(v_result->>'receipt_id'),
+    'sha256:'||repeat('e',64),(v_result->>'receipt_id')::uuid
+  );
+  IF v_apply_result->>'status'<>'committed' THEN
+    RAISE EXCEPTION 'S02_WEAPON_RANGE_NORMAL_RECEIPT_NOT_CLOSED: %',v_apply_result;
+  END IF;
+
   -- PC 2 attacks from 160 ft: beyond normal range but inside long range.
   -- This applies disadvantage and returns two d20s; no client distance is used.
   SELECT (entry.ordinality-1)::integer INTO v_turn_index
@@ -322,5 +371,70 @@ BEGIN
      OR jsonb_array_length(v_result->'result'->'dice')<>2 THEN
     RAISE EXCEPTION 'S02_WEAPON_RANGE_LONG_BAND_DISADVANTAGE_INVALID: %',v_result;
   END IF;
+
+  SELECT * INTO v_encounter FROM gm_combat.encounters
+   WHERE room_id=v_room AND encounter_id=v_encounter_original.encounter_id;
+  v_apply_result:=public.gm_v5_apply_s02_weapon_attack_receipt_v1(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter.revision,v_gm_user,v_pc_two,
+    '65000000-0000-4000-8000-000000000022',
+    '66000000-0000-4000-8000-000000000022',
+    '67000000-0000-4000-8000-000000000022',
+    'weapon-range-long:'||(v_result->>'receipt_id'),
+    'sha256:'||repeat('f',64),(v_result->>'receipt_id')::uuid
+  );
+  IF v_apply_result->>'status'<>'committed' THEN
+    RAISE EXCEPTION 'S02_WEAPON_RANGE_LONG_RECEIPT_NOT_CLOSED: %',v_apply_result;
+  END IF;
+
+  -- Restore the shared acceptance fixture so following CORE-01A tests start
+  -- with their expected character, combatant, turn and scene state.
+  UPDATE public.dnd_players SET character=v_pc_one_original WHERE id=v_pc_one AND room_id=v_room;
+  UPDATE public.dnd_players SET character=v_pc_two_original WHERE id=v_pc_two AND room_id=v_room;
+  UPDATE gm_s02.bindings SET approved_sheet=v_pc_one_approved_before
+   WHERE room_id=v_room AND member_id=v_pc_one;
+  UPDATE gm_s02.bindings SET approved_sheet=v_pc_two_approved_before
+   WHERE room_id=v_room AND member_id=v_pc_two;
+  UPDATE gm_combat.combatant_states
+     SET sheet_snapshot=v_pc_one_state.sheet_snapshot,
+         resource_snapshot=v_pc_one_state.resource_snapshot,
+         source_revision=v_pc_one_state.source_revision,
+         state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter_original.encounter_id AND actor_id=v_pc_one::text;
+  UPDATE gm_combat.combatant_states
+     SET sheet_snapshot=v_pc_two_state.sheet_snapshot,
+         resource_snapshot=v_pc_two_state.resource_snapshot,
+         source_revision=v_pc_two_state.source_revision,
+         state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter_original.encounter_id AND actor_id=v_pc_two::text;
+  UPDATE gm_combat.combatant_states
+     SET hit_points=v_target_state.hit_points,
+         maximum_hit_points=v_target_state.maximum_hit_points,
+         armor_class=v_target_state.armor_class,
+         temporary_hit_points=v_target_state.temporary_hit_points,
+         conditions=v_target_state.conditions,
+         sheet_snapshot=v_target_state.sheet_snapshot,
+         resource_snapshot=v_target_state.resource_snapshot,
+         state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter_original.encounter_id AND actor_id=v_goblin;
+  UPDATE gm_combat.turn_economy
+     SET actor_id=v_turn_budget.actor_id,turn_index=v_turn_budget.turn_index,
+         round_no=v_turn_budget.round_no,
+         action_used=v_turn_budget.action_used,bonus_action_used=v_turn_budget.bonus_action_used,
+         reaction_used=v_turn_budget.reaction_used,
+         two_weapon_attack_eligible=v_turn_budget.two_weapon_attack_eligible,
+         attack_action_weapon_instance_id=v_turn_budget.attack_action_weapon_instance_id,
+         attack_action_attacks_total=v_turn_budget.attack_action_attacks_total,
+         attack_action_attacks_remaining=v_turn_budget.attack_action_attacks_remaining,
+         attack_action_loading_weapon_ids=v_turn_budget.attack_action_loading_weapon_ids,
+         attack_action_weapon_instance_ids=v_turn_budget.attack_action_weapon_instance_ids,
+         sneak_attack_used=v_turn_budget.sneak_attack_used,
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter_original.encounter_id;
+  UPDATE gm_combat.encounters
+     SET initiative_state=v_encounter_original.initiative_state,
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter_original.encounter_id;
+  DELETE FROM gm_scene.room_scenes WHERE room_id=v_room;
 END;
 $weapon_range$;
