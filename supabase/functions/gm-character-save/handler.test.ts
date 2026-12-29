@@ -132,6 +132,8 @@ Deno.test("character save derives XP and resource balances from persisted S-02 s
   assert(sheet.totalLevel === 1 && sheet.primaryClass === "fighter", "projection should use persisted XP level");
   assert(sheet.hp === 10 && sheet.maxHp === 13 && sheet.hitDie === 10, "HP and Hit Die projection must be included in the commit envelope");
   assert((sheet.hitDice as Record<string, number>).d10 === 1, "server progression must derive one d10 at level 1");
+  assert(JSON.stringify(sheet.classHistory) === JSON.stringify(["fighter"]), "chronological class history must be part of the server projection");
+  assert((sheet.combatRules as Record<string, unknown>).extraAttackCount === 1, "the default Attack action must derive one attack at fighter level 1");
   assert(resources["fighter.second_wind"].current === 0, "spent resource balance must be preserved");
   assert(saveCall.args.p_user_id === USER_ID && saveCall.args.p_member_id === MEMBER_ID, "S-02 identity must be bound");
 });
@@ -169,6 +171,27 @@ Deno.test("level-up increases maximum HP and Hit Dice but does not heal current 
   assert(savedPayload.hitDie === 10, "class Hit Die must remain the fighter d10");
   assert(sheet.totalLevel === 2, "server XP must determine level 2");
   assert((sheet.hitDice as Record<string, number>).d10 === 2, "level 2 must add one d10 to the Hit Dice pool");
+  assert(JSON.stringify(sheet.classHistory) === JSON.stringify(["fighter", "fighter"]), "class history must preserve every acquired class level");
+  assert((sheet.combatRules as Record<string, unknown>).extraAttackCount === 1, "Fighter 2 must not receive Extra Attack early");
+});
+
+Deno.test("character save persists the authoritative Extra Attack projection at Fighter 5", async () => {
+  const { handler, calls } = setup({ level: 4, xp: 6500, hp: 18, maxHp: 49, hitDie: 10 });
+  const result = await handler(makeRequest({
+    p_room_code: "GME2E01",
+    p_invite_key: "fixture-invite",
+    p_character: character({ level: 20, xp: 355000, classLevels: { fighter: 20 } }),
+  }));
+  const body = await result.json();
+  assert(result.status === 200 && body.status === "committed", "Fighter 5 save should commit");
+  const saveCall = calls.find(call => call.url.endsWith("gm_s02_save_character_progression_v1"));
+  assert(saveCall?.args, "server progression writer should be called");
+  const envelope = saveCall.args.p_progression as Record<string, unknown>;
+  const sheet = envelope.sheet as Record<string, unknown>;
+  const combatRules = sheet.combatRules as Record<string, unknown>;
+  assert(sheet.totalLevel === 5, "persisted XP, not the client class level, determines Fighter 5");
+  assert(combatRules.extraAttackCount === 2, "Fighter 5 projection must grant two attacks in the Attack action");
+  assert(JSON.stringify(sheet.classHistory) === JSON.stringify(["fighter","fighter","fighter","fighter","fighter"]), "the stored history must align with total level");
 });
 
 Deno.test("character save rejects multiclass until the database validator supports it", async () => {
