@@ -219,7 +219,8 @@ BEGIN
     'target_actor_id',v_pc::text,'target_state_revision',v_state.state_revision,
     'encounter_id',v_enc.encounter_id,'encounter_revision',v_enc.revision,
     'sheet_revision',v_binding.revision,'turn_no',v_room_row.turn_no,
-    'distance_feet',0,'scene_revision',NULL,'visible',true,'visibility','gm_attested'
+    'distance_feet',0,'scene_revision',NULL,'turn_revision',v_turn.revision,
+    'visible',true,'visibility','gm_attested'
   );
   INSERT INTO gm_s02.permits(id,room_id,member_id,action_id,turn_no,ability,skill,mode,
     expires_at,content_hash,sheet_revision)
