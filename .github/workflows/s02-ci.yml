@@ -50,6 +50,7 @@ jobs:
           node-version: 22
       - name: Start isolated Supabase
         run: |
+          set -euo pipefail
           mkdir -p "$RUNNER_TEMP/s02-local"
           supabase init --workdir "$RUNNER_TEMP/s02-local"
           if [ -f "$RUNNER_TEMP/s02-local/supabase/config.jsonc" ]; then
@@ -59,7 +60,16 @@ jobs:
             sed -i 's/enable_anonymous_sign_ins = false/enable_anonymous_sign_ins = true/' "$RUNNER_TEMP/s02-local/supabase/config.toml"
             grep -q 'enable_anonymous_sign_ins = true' "$RUNNER_TEMP/s02-local/supabase/config.toml"
           fi
-          supabase start --workdir "$RUNNER_TEMP/s02-local" >/dev/null 2>&1
+          if ! supabase start --workdir "$RUNNER_TEMP/s02-local" 2>&1 | tee "$RUNNER_TEMP/s02-supabase-start.log"; then
+            echo "Supabase start failed; retrying once after cleanup."
+            supabase stop --workdir "$RUNNER_TEMP/s02-local" --no-backup >/dev/null 2>&1 || true
+            sleep 5
+            if ! supabase start --workdir "$RUNNER_TEMP/s02-local" 2>&1 | tee -a "$RUNNER_TEMP/s02-supabase-start.log"; then
+              echo "Supabase failed to start after retry; captured diagnostics:"
+              cat "$RUNNER_TEMP/s02-supabase-start.log"
+              exit 1
+            fi
+          fi
       - name: Test local Auth and standalone HTML
         run: |
           set -eu
@@ -80,7 +90,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: s02-local-auth-browser-diagnostics
-          path: ${{ runner.temp }}/s02-auth-browser.log
+          path: |
+            ${{ runner.temp }}/s02-auth-browser.log
+            ${{ runner.temp }}/s02-supabase-start.log
           if-no-files-found: ignore
           retention-days: 7
       - name: Stop isolated Supabase
