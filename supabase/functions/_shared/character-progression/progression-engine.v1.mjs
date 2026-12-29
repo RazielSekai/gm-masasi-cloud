@@ -49,6 +49,27 @@ const MULTICLASS_CASTER = Object.freeze({
   third: new Set(["fighter", "rogue"])
 });
 
+// D&D 5e 2014 PHB, "Multiclassing: Proficiencies".
+// These are entry grants, not the full proficiencies gained at character creation.
+const MULTICLASS_ENTRY_PROFICIENCIES = Object.freeze({
+  barbarian: { shields: true, weapons: ["simple", "martial"] },
+  bard: { armor: ["light"], skillCount: 1, instrumentCount: 1 },
+  cleric: { armor: ["light", "medium"], shields: true },
+  druid: { armor: ["light", "medium"], shields: true, restrictions: ["no_metal_armor_or_shields"] },
+  fighter: { armor: ["light", "medium"], shields: true, weapons: ["simple", "martial"] },
+  monk: { weapons: ["simple", "shortswords"] },
+  paladin: { armor: ["light", "medium"], shields: true, weapons: ["simple", "martial"] },
+  ranger: { armor: ["light", "medium"], shields: true, weapons: ["simple", "martial"], skillCount: 1 },
+  rogue: { armor: ["light"], skillCount: 1, tools: ["thieves_tools"] },
+  sorcerer: {},
+  warlock: { armor: ["light"], weapons: ["simple"] },
+  wizard: {}
+});
+const MULTICLASS_MUSICAL_INSTRUMENTS = new Set([
+  "bagpipes", "drum", "dulcimer", "flute", "lute",
+  "lyre", "horn", "pan_flute", "shawm", "viol"
+]);
+
 const ASI_LEVELS = Object.freeze({
   barbarian: [4, 8, 12, 16, 19],
   bard: [4, 8, 12, 16, 19],
@@ -655,6 +676,74 @@ function validateChoices(character, levels, order, subclasses, scores) {
   return { errors, pendingChoices };
 }
 
+function validateMulticlassEntryProficiencies(catalog, character, order, totalLevel) {
+  const proficiencies = {};
+  const errors = [];
+  const pendingChoices = [];
+  const rawChoices = character.multiclassProficiencyChoices && typeof character.multiclassProficiencyChoices === "object"
+    ? character.multiclassProficiencyChoices : {};
+
+  for (const key of order.slice(1)) {
+    const definition = getClassDefinition(catalog, key);
+    const rule = MULTICLASS_ENTRY_PROFICIENCIES[key] ?? {};
+    const choice = rawChoices[key] && typeof rawChoices[key] === "object" && !Array.isArray(rawChoices[key])
+      ? rawChoices[key] : {};
+    const grant = {
+      armor: [...(rule.armor ?? [])],
+      shields: rule.shields === true,
+      weapons: [...(rule.weapons ?? [])],
+      tools: [...(rule.tools ?? [])],
+      restrictions: [...(rule.restrictions ?? [])],
+      skills: [],
+      instruments: []
+    };
+
+    if (rule.skillCount) {
+      const selectedSkill = String(choice.skill ?? "").trim();
+      const skillOptions = Array.isArray(definition.startingProficiencies?.skills?.from)
+        ? definition.startingProficiencies.skills.from : [];
+      const matchedSkill = skillOptions.find(option => normalizeText(option) === normalizeText(selectedSkill));
+      if (!selectedSkill) {
+        pendingChoices.push({
+          type: "multiclass_proficiencies", classKey: key, classLevel: 1,
+          characterLevel: totalLevel, requiredSkills: rule.skillCount,
+          selectedSkills: 0, requiredInstruments: rule.instrumentCount ?? 0,
+          selectedInstruments: 0
+        });
+      } else if (!matchedSkill) {
+        errors.push("Çoklu sınıf giriş becerisi bu sınıfın 2014 beceri listesinden seçilmeli: " + key);
+      } else {
+        grant.skills.push(matchedSkill);
+      }
+    }
+
+    if (rule.instrumentCount) {
+      const instrument = normalizeText(choice.instrument).replace(/\s+/g, "_");
+      if (!instrument) {
+        const pending = pendingChoices.find(item => item.classKey === key && item.type === "multiclass_proficiencies");
+        if (pending) {
+          pending.requiredInstruments = rule.instrumentCount;
+        } else {
+          pendingChoices.push({
+            type: "multiclass_proficiencies", classKey: key, classLevel: 1,
+            characterLevel: totalLevel, requiredSkills: rule.skillCount ?? 0,
+            selectedSkills: grant.skills.length, requiredInstruments: rule.instrumentCount,
+            selectedInstruments: 0
+          });
+        }
+      } else if (!MULTICLASS_MUSICAL_INSTRUMENTS.has(instrument)) {
+        errors.push("Ozan çoklu sınıf girişinde 2014 müzik enstrümanları listesinden bir enstrüman seçmeli.");
+      } else {
+        grant.instruments.push(instrument);
+      }
+    }
+
+    proficiencies[key] = grant;
+  }
+
+  return { proficiencies, errors, pendingChoices };
+}
+
 function normalizeAbility(value) {
   const raw = normalizeText(value);
   const map = {
@@ -788,6 +877,13 @@ export function deriveCharacterProgression(catalog, inputCharacter, derivedConte
   const currentHp = Math.max(0, Math.min(maxHp, previousHp));
   const spellcasting = buildSpellcasting(levels, order, subclasses, ability.scores, pb, character, catalog);
   const choiceValidation = validateChoices(character, levels, order, subclasses, ability.scores);
+  const multiclassProficiencyValidation = order.length > 1
+    ? validateMulticlassEntryProficiencies(catalog, character, order, totalLevel)
+    : { proficiencies: {}, errors: [], pendingChoices: [] };
+  for (const [key, grants] of Object.entries(multiclassProficiencyValidation.proficiencies)) {
+    if (classes[key]) classes[key].multiclassProficiencies = grants;
+  }
+  const pendingChoices = [...choiceValidation.pendingChoices, ...multiclassProficiencyValidation.pendingChoices];
 
   const resources = {};
   for (const [key, state] of Object.entries(classes)) {
@@ -815,7 +911,7 @@ export function deriveCharacterProgression(catalog, inputCharacter, derivedConte
   const savingThrowProficiencies = (primaryDefinition.savingThrows ?? [])
     .map(code => ABILITY_CODES[code] ?? code);
 
-  const errors = [...choiceValidation.errors, ...classOrderErrors];
+  const errors = [...choiceValidation.errors, ...classOrderErrors, ...multiclassProficiencyValidation.errors];
   for (const [abilityName, score] of Object.entries(ability.scores)) {
     const cap = (levels.barbarian ?? 0) >= 20 && ["strength", "constitution"].includes(abilityName) ? 24 : 20;
     if (score > cap) errors.push(abilityName + " yetenek skoru " + cap + " üst sınırını aşıyor.");
@@ -861,10 +957,11 @@ export function deriveCharacterProgression(catalog, inputCharacter, derivedConte
     classes,
     resources,
     spellcasting,
-    pendingChoices: choiceValidation.pendingChoices,
+    pendingChoices,
+    multiclassProficiencies: multiclassProficiencyValidation.proficiencies,
     errors,
     valid: errors.length === 0,
-    readyToCommit: errors.length === 0 && choiceValidation.pendingChoices.length === 0
+    readyToCommit: errors.length === 0 && pendingChoices.length === 0
   };
 }
 
