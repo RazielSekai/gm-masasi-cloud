@@ -166,14 +166,16 @@ T('13c. İlk beş mekânda fiziksel yerleşim çakışma denetimi (150 seed)',()
   }
   const forestSvg=E.renderToString(G('orman',seed));
   const renderedLandmarkProps=[];
-  for(const re of [
-   /<use href="#lf" transform="translate\(([-\d.]+) ([-\d.]+)\)/g,
-   /<use href="#fn" transform="translate\(([-\d.]+) ([-\d.]+)\)/g,
-   /<use href="#mu" x="([-\d.]+)" y="([-\d.]+)"/g
-  ])for(const m of forestSvg.matchAll(re))renderedLandmarkProps.push({x:Number(m[1]),y:Number(m[2])});
+  const propPatterns=[
+   ['yaprak',/<use href="#lf" transform="translate\(([-\d.]+) ([-\d.]+)\)/g],
+   ['yer örtüsü',/<use href="#tf" x="([-\d.]+)" y="([-\d.]+)"/g],
+   ['çiçek',/<use href="#fn" transform="translate\(([-\d.]+) ([-\d.]+)\)/g],
+   ['meyve',/<use href="#mu" x="([-\d.]+)" y="([-\d.]+)"/g]
+  ];
+  for(const [kind,re] of propPatterns)for(const m of forestSvg.matchAll(re))renderedLandmarkProps.push({kind,x:Number(m[1]),y:Number(m[2])});
   for(const p of renderedLandmarkProps){
-   A.ok(!forest.clearings.some(c=>((p.x-c.x)/(c.rx+.4))**2+((p.y-c.y)/(c.ry+.4))**2<1),seed+' çizici ayrıntısı orman keşif noktasının üzerine biniyor');
-   A.ok(!forest.clearings.some(c=>c.access&&pathDist(c.access,p.x,p.y)<.65),seed+' çizici ayrıntısı orman keşif patikasını kapatıyor');
+   A.ok(!forest.clearings.some(c=>((p.x-c.x)/(c.rx+.6))**2+((p.y-c.y)/(c.ry+.6))**2<1),seed+' çizici '+p.kind+' ayrıntısı keşif noktasının üzerine biniyor');
+   A.ok(!forest.clearings.some(c=>c.access&&pathDist(c.access,p.x,p.y)<.75),seed+' çizici '+p.kind+' ayrıntısı keşif patikasını kapatıyor');
   }
 
   const cave=G('magara',seed).geometry;
