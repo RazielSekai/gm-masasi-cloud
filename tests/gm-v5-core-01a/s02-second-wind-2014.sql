@@ -95,12 +95,12 @@ BEGIN
        true
      ) || jsonb_build_object(
        'abilityScores',
-       coalesce(character->'abilityScores','{}'::jsonb) || jsonb_build_object('con',14) || jsonb_build_object(
+       coalesce(character->'abilityScores','{}'::jsonb) || jsonb_build_object('con',14)
+     ) || jsonb_build_object(
        'featChoices',
        jsonb_build_array(jsonb_build_object(
          'featId','feat_phb_2014_durable','featName','Sağlam'
        ))
-     )
      )
    WHERE id=v_player_two AND room_id=v_room;
   PERFORM set_config('gm_combat.hp_write_authorized','off',true);
