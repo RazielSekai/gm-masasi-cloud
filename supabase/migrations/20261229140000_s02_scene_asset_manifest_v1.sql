@@ -340,7 +340,8 @@ BEGIN
       OR (entity.value ? 'avatar' AND (
            jsonb_typeof(entity.value->'avatar') IS DISTINCT FROM 'string'
            OR char_length(entity.value->>'avatar') > 200100
-           OR coalesce(entity.value->>'avatar','') !~ '^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+
+           OR coalesce(entity.value->>'avatar','') !~ ('^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+' || chr(36))
+      ))
       OR coalesce(entity.value->>'kind','') NOT IN ('pc','ally','neutral','enemy','object')
       OR jsonb_typeof(entity.value->'x') IS DISTINCT FROM 'number'
       OR jsonb_typeof(entity.value->'y') IS DISTINCT FROM 'number'
