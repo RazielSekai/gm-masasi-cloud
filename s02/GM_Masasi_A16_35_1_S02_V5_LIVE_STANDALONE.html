@@ -4090,11 +4090,34 @@ function barbarianRageStorageKey(){return storyRollRequestStorageKey()+':barbari
         markV5SceneDirty();
       }catch(error){toast(error?.message||'Savaşçı bağlantısı değiştirilemedi.');}
     }));
-    workspace.querySelector('#v5SceneEntityKind')?.addEventListener('change',()=>{
-      const kind=workspace.querySelector('#v5SceneEntityKind').value;
-      const actorSelect=workspace.querySelector('#v5SceneEntityActor');
-      if(actorSelect){actorSelect.innerHTML=v5SceneActorOptions('',kind);actorSelect.disabled=kind==='object';}
-    });
+    const kindSelect=workspace.querySelector('#v5SceneEntityKind');
+    const actorSelect=workspace.querySelector('#v5SceneEntityActor');
+    const assetSelect=workspace.querySelector('#v5SceneEntityAsset');
+    const categorySelect=workspace.querySelector('#v5SceneAssetCategory');
+    const searchInput=workspace.querySelector('#v5SceneAssetSearch');
+    const refreshAssetFilter=()=>{
+      if(!assetSelect)return;
+      const category=String(categorySelect?.value||'');
+      const query=String(searchInput?.value||'').trim().toLocaleLowerCase('tr-TR');
+      Array.from(assetSelect.options).forEach(option=>{
+        const categoryMatch=!category||option.dataset.category===category;
+        const searchMatch=!query||String(option.dataset.search||option.textContent||'').toLocaleLowerCase('tr-TR').includes(query);
+        option.hidden=!(categoryMatch&&searchMatch);
+      });
+      if(assetSelect.selectedOptions[0]?.hidden){
+        const first=Array.from(assetSelect.options).find(option=>!option.hidden);
+        if(first)assetSelect.value=first.value;
+      }
+    };
+    const refreshKindControls=()=>{
+      const isObject=kindSelect?.value==='object';
+      if(actorSelect){actorSelect.innerHTML=v5SceneActorOptions('',kindSelect?.value||'pc');actorSelect.disabled=isObject;}
+      [assetSelect,categorySelect,searchInput,workspace.querySelector('#v5SceneEntityRotation')].forEach(control=>{if(control)control.disabled=!isObject;});
+    };
+    kindSelect?.addEventListener('change',refreshKindControls);
+    categorySelect?.addEventListener('change',refreshAssetFilter);
+    searchInput?.addEventListener('input',refreshAssetFilter);
+    refreshAssetFilter();refreshKindControls();
     workspace.querySelectorAll('[data-v5-scene-move]').forEach(button=>button.addEventListener('click',()=>{
       try{
         const row=button.closest('[data-v5-scene-entity-row]');
