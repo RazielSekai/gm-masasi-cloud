@@ -358,7 +358,7 @@ T('28. On iki mekânda işleve özgü mimari ve eşya çizimleri üretiliyor',()
   ['buyucu_kulesi','fill="#5e4a72"'],
   ['bataklik','fill="#517d4b"'],
   ['col','fill="#6e573d"'],
-  ['tundra','fill="#f0f7f8"'],
+  ['tundra','fill="#859ba4"'],
   ['harabe','fill="#d2c9b3"'],
   ['gemi','stroke="#d9bd83"'],
   ['malikane','fill="#d8e9da"'],
