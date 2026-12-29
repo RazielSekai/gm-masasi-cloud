@@ -12,9 +12,9 @@ assert.notEqual(end,-1,'standalone manifest bootstrap missing');
 const embedded=html.slice(start+marker.length,end).trim();
 assert.equal(embedded,engineSource,'standalone engine must be byte-identical to canonical gm_scene_engine.js');
 let scriptCount=0;
-for(const match of html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)){
+for(const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){
   const attributes=match[1]||'';
-  const type=attributes.match(/\\btype\\s*=\\s*["']([^"']+)["']/i)?.[1]||'';
+  const type=attributes.match(/\btype\s*=\s*["']([^"']+)["']/i)?.[1]||'';
   if(type&&!/(?:javascript|ecmascript)/i.test(type))continue;
   const code=match[2]||'';
   if(!code.trim())continue;
