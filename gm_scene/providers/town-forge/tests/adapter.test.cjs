@@ -12,7 +12,7 @@ test("Town Forge engine 2 returns a structured, seeded settlement map", () => {
   const a = generateTownForgeMap({
     seed: "GM-MASASI-TOWN-FORGE-POC-001",
     terrain: "inland",
-    settlementSize: "village",
+    settlementSize: "small_city",
     extent: "average",
     landmarks: { walls: true, castle: true, temple: true, market: true, tower: true, barracks: true }
   });
@@ -54,7 +54,7 @@ test("feature geometry is finite and polygon rings are closed", () => {
       const current = stack.pop();
       if (Array.isArray(current)) {
         if (current.length === 2 && current.every((n) => typeof n === "number")) {
-          assert.ok(Number.isFinite(current[0]) && Number.isFinite(current[1]));
+          assert.ok(Number.isFinite(current[0]) && Number.isFinite(current[1]), feature.id + " (" + feature.properties.featureType + ") contains invalid coordinate " + JSON.stringify(current));
         } else current.forEach((v) => stack.push(v));
       }
     }
