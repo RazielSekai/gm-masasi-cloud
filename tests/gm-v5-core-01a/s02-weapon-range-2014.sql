@@ -52,6 +52,15 @@ BEGIN
    ORDER BY updated_at DESC LIMIT 1;
   IF NOT FOUND THEN RAISE EXCEPTION 'S02_WEAPON_RANGE_ACTIVE_ENCOUNTER_MISSING'; END IF;
   v_encounter_original:=v_encounter;
+
+  -- Bind authenticated test users to the existing S-02 room members.
+  -- The outer transaction is rolled back after this acceptance test.
+  INSERT INTO auth.users(id) VALUES(v_gm_user),(v_player_two)
+  ON CONFLICT(id) DO NOTHING;
+  INSERT INTO gm_s02.bindings(room_id,member_id,user_id)
+  VALUES(v_room,v_pc_one,v_gm_user),(v_room,v_pc_two,v_player_two)
+  ON CONFLICT(member_id) DO UPDATE SET
+    room_id=EXCLUDED.room_id,user_id=EXCLUDED.user_id;
   SELECT * INTO v_turn_budget FROM gm_combat.turn_economy
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'S02_WEAPON_RANGE_TURN_BUDGET_MISSING'; END IF;
