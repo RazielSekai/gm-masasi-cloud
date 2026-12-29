@@ -725,6 +725,9 @@ function validateChoices(character, levels, order, subclasses, scores, classHist
         });
       }
       if (new Set(invocations).size !== invocations.length) errors.push("Aynı Esrarengiz Çağrı birden fazla kez seçilemez.");
+      if (invocations.includes("thirsting_blade") && classChoices.pactBoon !== "blade") {
+        errors.push("Thirsting Blade için Kılıç Ahdi seçilmiş olmalı.");
+      }
     }
   }
 
@@ -1028,10 +1031,10 @@ export function deriveCharacterProgression(catalog, inputCharacter, derivedConte
       };
     })
     .filter(Boolean);
+  const warlockChoices = character.classChoices?.warlock ?? {};
   if ((levels.warlock ?? 0) >= 5) {
-    const invocations = Array.isArray(character.classChoices?.warlock?.invocations)
-      ? character.classChoices.warlock.invocations : [];
-    if (invocations.includes("thirsting_blade")) {
+    const invocations = Array.isArray(warlockChoices.invocations) ? warlockChoices.invocations : [];
+    if (warlockChoices.pactBoon === "blade" && invocations.includes("thirsting_blade")) {
       extraAttackSources.push({
         classKey: "warlock",
         classLevel: 5,
