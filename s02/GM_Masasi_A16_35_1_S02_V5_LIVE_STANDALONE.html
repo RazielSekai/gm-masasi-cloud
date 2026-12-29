@@ -15172,6 +15172,7 @@ GÖRSEL YÖNERGE
     const rollButtons=[...document.querySelectorAll('[data-roll-ability]')];rollButtons.forEach(button=>button.disabled=true);
     try{
       if(request?.kind==='kurtarma'&&key==='con'){
+        await refreshServerConcentrationPending(true);
         const pending=pendingConcentrationChecks.find(item=>item.saveDC===Number(request.target))
           ||pendingConcentrationChecks[0];
         if(pending){
@@ -15399,11 +15400,11 @@ GÖRSEL YÖNERGE
     if(pendingConcentrationChecks.length)panel.open=true;
     else panel.open=false;
   }
-  async function refreshServerConcentrationPending(){
+  async function refreshServerConcentrationPending(force=false){
     if(!session?.code||!session?.inviteKey||!session?.memberId)return;
     if(concentrationServerPollPromise)return concentrationServerPollPromise;
     const now=Date.now();
-    if(now-lastConcentrationServerPollAt<2500)return;
+    if(!force&&now-lastConcentrationServerPollAt<2500)return;
     lastConcentrationServerPollAt=now;
     concentrationServerPollPromise=(async()=>{
       try{
