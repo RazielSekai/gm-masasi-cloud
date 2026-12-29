@@ -203,6 +203,7 @@ jobs:
           createdb -O postgres gm_v4_inventory_acceptance
           createdb -O postgres gm_v5_s02_initiative
           createdb -O postgres gm_v5_death_saves
+          createdb -O postgres gm_v5_character_progression
 
       - name: Install a fresh frozen V4 fixture for each independent acceptance suite
         run: |
@@ -222,6 +223,12 @@ jobs:
 
       - name: Install canonical V4 + S-02 initiative fixture in isolation
         run: PGDATABASE=gm_v5_s02_initiative bash tests/gm-v5-core-01a/install-s02-fixture.sh
+
+      - name: Install isolated canonical V4 + S-02 character progression fixture
+        run: PGDATABASE=gm_v5_character_progression bash tests/gm-v5-core-01a/install-s02-fixture.sh
+
+      - name: Verify server-authoritative D&D 5e 2014 HP and Hit Dice progression save
+        run: PGDATABASE=gm_v5_character_progression psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-character-progression-save.sql
 
       - name: Install canonical V4 + S-02 fixture for Death Saves acceptance
         run: PGDATABASE=gm_v5_death_saves bash tests/gm-v5-core-01a/install-s02-fixture.sh
