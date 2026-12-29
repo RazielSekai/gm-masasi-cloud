@@ -460,7 +460,7 @@ test("2014 çoklu sınıf Ekstra Saldırı özellikleri birikmez; en yüksek sı
     class: "fighter",
     classLevels: { fighter: 11, paladin: 5 },
     classOrder: ["fighter", "paladin"],
-    subclasses: { fighter: "Champion", paladin: "Devotion" },
+    subclasses: { fighter: "Şampiyon", paladin: "Bağlılık Yemini" },
     baseAbilityScores: { str: 15, dex: 15, con: 15, int: 10, wis: 10, cha: 15 },
     racialBonuses: { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 },
     asiChoices,
