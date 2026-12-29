@@ -332,11 +332,12 @@ test("maksimum HP yükselince mevcut HP aynı kalır ve Hit Die bu değere eklen
 test("çoklu sınıfta Kutsal Yönlendirme kullanımları birikmez", () => {
   const character = {
     class: "Cleric",
+    classHistory: ["cleric","cleric","cleric","cleric","cleric","cleric","paladin","paladin","paladin"],
     classLevels: { cleric: 6, paladin: 3 },
     classOrder: ["cleric", "paladin"],
     subclasses: { cleric: "Yaşam Alanı", paladin: "Bağlılık Yemini" },
     baseAbilityScores: { str: 15, dex: 10, con: 12, int: 10, wis: 16, cha: 14 },
-    xp: 23000,
+    xp: 48000,
     level: 9
   };
   const progression = deriveCharacterProgression(catalog, character);
@@ -386,6 +387,8 @@ test("0 HP ile başlayan karakter uzun dinlenme faydası alamaz", () => {
 test("uzun dinlenmede Hit Die yenilemesi oyuncunun seçimine bağlı ve yarı havuzla sınırlı", () => {
   const progression = deriveCharacterProgression(catalog, {
     ...baseCharacter("fighter", 5),
+    baseAbilityScores: { str: 15, dex: 10, con: 10, int: 10, wis: 10, cha: 15 },
+    classHistory: ["fighter","fighter","bard","bard","bard"],
     classLevels: { fighter: 2, bard: 3 },
     classOrder: ["fighter", "bard"],
     subclasses: { fighter: "Şampiyon", bard: "Bilgi Koleji" },
@@ -404,6 +407,7 @@ test("uzun dinlenmede Hit Die yenilemesi oyuncunun seçimine bağlı ve yarı ha
 test("çoklu sınıfta toplam seviye, önkoşul, Hit Dice ve büyü yuvası hesabı", () => {
   const character = {
     class: "Wizard",
+    classHistory: ["wizard","wizard","wizard","paladin","paladin","paladin","paladin","ranger","ranger","ranger","warlock","warlock"],
     classLevels: { wizard: 3, paladin: 4, ranger: 3, warlock: 2 },
     classOrder: ["wizard", "paladin", "ranger", "warlock"],
     subclasses: {
@@ -433,9 +437,40 @@ test("çoklu sınıfta toplam seviye, önkoşul, Hit Dice ve büyü yuvası hesa
   assert.equal(result.projection.classes.wizard.savingThrows.length, 2, "ilk sınıf kurtulma yeterliliklerini korur");
 });
 
+test("çoklu sınıf önkoşulu, sınıfa giriş anındaki özellik puanlarına göre hesaplanır", () => {
+  const common = {
+    class: "fighter",
+    classLevels: { fighter: 4, wizard: 1 },
+    classOrder: ["fighter", "wizard"],
+    subclasses: { fighter: "Şampiyon" },
+    baseAbilityScores: { str: 13, dex: 10, con: 10, int: 12, wis: 10, cha: 10 },
+    racialBonuses: { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 },
+    asiChoices: [{ classKey: "fighter", classLevel: 4, level: 4,
+      type: "ability", mode: "plus2", abilityA: "int" }],
+    level: 5,
+    xp: 6500
+  };
+  const eligible = deriveCharacterProgression(catalog, {
+    ...common,
+    classHistory: ["fighter","fighter","fighter","fighter","wizard"]
+  });
+  assert.equal(eligible.errors.length, 0, eligible.errors.join("; "));
+  assert.equal(eligible.abilityScores.intelligence, 14);
+
+  const enteredTooEarly = deriveCharacterProgression(catalog, {
+    ...common,
+    classHistory: ["fighter","wizard","fighter","fighter","fighter"]
+  });
+  assert.ok(enteredTooEarly.abilityScores.intelligence === 14,
+    "sonraki ASI nihai Zekâyı 14'e çıkarmalı");
+  assert.ok(enteredTooEarly.errors.some(error => error.includes("wizard") && error.includes("giriş anında")),
+    enteredTooEarly.errors.join("; "));
+});
+
 test("çoklu sınıfta ilk alınan sınıfın da önkoşulu uygulanır", () => {
   const result = validateCharacterProgression(catalog, {
     class: "Wizard",
+    classHistory: ["wizard","wizard","wizard","fighter"],
     classLevels: { wizard: 3, fighter: 1 },
     classOrder: ["wizard", "fighter"],
     subclasses: { wizard: "Abjuration Okulu" },
@@ -452,6 +487,7 @@ test("çoklu sınıfta ilk alınan sınıfın da önkoşulu uygulanır", () => {
 test("Sehhar'ın Susuz Kılıç çağrısı Ekstra Saldırı ile birikmez", () => {
   const projection = deriveCharacterProgression(catalog, {
     class: "fighter",
+    classHistory: ["fighter","fighter","fighter","fighter","fighter","warlock","warlock","warlock","warlock","warlock"],
     classLevels: { fighter: 5, warlock: 5 },
     classOrder: ["fighter", "warlock"],
     subclasses: { fighter: "Şampiyon", warlock: "Zebani" },
@@ -487,6 +523,7 @@ test("2014 çoklu sınıf Ekstra Saldırı özellikleri birikmez; en yüksek sı
   ];
   const projection = deriveCharacterProgression(catalog, {
     class: "fighter",
+    classHistory: [...Array(11).fill("fighter"), ...Array(5).fill("paladin")],
     classLevels: { fighter: 11, paladin: 5 },
     classOrder: ["fighter", "paladin"],
     subclasses: { fighter: "Şampiyon", paladin: "Bağlılık Yemini" },
@@ -510,6 +547,7 @@ test("2014 çoklu sınıf Ekstra Saldırı özellikleri birikmez; en yüksek sı
 test("çoklu sınıfa giriş uzmanlıkları 2014 PHB tablosuna göre projekte edilir", () => {
   const roguePending = deriveCharacterProgression(catalog, {
     class: "fighter",
+    classHistory: ["fighter","rogue"],
     classLevels: { fighter: 1, rogue: 1 },
     classOrder: ["fighter", "rogue"],
     baseAbilityScores: { str: 14, dex: 14, con: 10, int: 10, wis: 10, cha: 10 },
@@ -527,6 +565,7 @@ test("çoklu sınıfa giriş uzmanlıkları 2014 PHB tablosuna göre projekte ed
 
   const bard = deriveCharacterProgression(catalog, {
     class: "fighter",
+    classHistory: ["fighter","bard"],
     classLevels: { fighter: 1, bard: 1 },
     classOrder: ["fighter", "bard"],
     multiclassProficiencyChoices: { bard: { skill: "Atletizm", instrument: "lute" } },
@@ -545,6 +584,7 @@ test("çoklu sınıfa giriş uzmanlıkları 2014 PHB tablosuna göre projekte ed
 test("çoklu sınıf ilk sınıf sırası tam ve değiştirilemez olmalı", () => {
   const result = validateCharacterProgression(catalog, {
     class: "fighter",
+    classHistory: ["bard","fighter"],
     classLevels: { fighter: 1, bard: 1 },
     classOrder: ["bard", "fighter"],
     subclasses: {},
@@ -571,6 +611,7 @@ test("çoklu sınıf ilk sınıf sırası tam ve değiştirilemez olmalı", () =
 test("çoklu sınıfta Zırhsız Savunma yalnızca ilk kazanılan kaynaktan gelir", () => {
   const barbarianFirst = deriveCharacterProgression(catalog, {
     class: "barbarian",
+    classHistory: ["barbarian","monk"],
     classLevels: { barbarian: 1, monk: 1 },
     classOrder: ["barbarian", "monk"],
     baseAbilityScores: { str: 14, dex: 14, con: 10, int: 10, wis: 14, cha: 10 },
@@ -586,6 +627,7 @@ test("çoklu sınıfta Zırhsız Savunma yalnızca ilk kazanılan kaynaktan geli
 
   const monkFirst = deriveCharacterProgression(catalog, {
     class: "monk",
+    classHistory: ["monk","barbarian"],
     classLevels: { monk: 1, barbarian: 1 },
     classOrder: ["monk", "barbarian"],
     baseAbilityScores: { str: 14, dex: 14, con: 10, int: 10, wis: 14, cha: 10 },
@@ -602,6 +644,7 @@ test("çoklu sınıfta Zırhsız Savunma yalnızca ilk kazanılan kaynaktan geli
 test("çoklu sınıf önkoşulu ve XP/seviye uyuşmazlığı reddedilir", () => {
   const lowStats = {
     class: "Fighter",
+    classHistory: ["fighter","fighter","fighter","wizard"],
     classLevels: { fighter: 3, wizard: 1 },
     classOrder: ["fighter", "wizard"],
     subclasses: { fighter: "Şampiyon", wizard: "Abjuration Okulu" },
