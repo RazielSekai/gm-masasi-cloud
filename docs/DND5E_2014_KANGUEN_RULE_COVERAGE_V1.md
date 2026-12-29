@@ -1,6 +1,6 @@
 # D&D 5e 2014 — Kanguen Kural Kapsam Denetimi
 
-**Durum tarihi:** 28 Aralık 2026  
+**Durum tarihi:** 29 Aralık 2026 — main başlangıç commit'i 09daf1ec08c553ebfd3d42db1861cfbed1f59efb  
 **Kural sürümü:** D&D 5e 2014 (PHB 2014); 2024 kural metinleri bu denetime dahil değildir.  
 **Ana kaynak:** [5eTürkçe / Kanguen — Quick Reference](https://kanguen.github.io/quickreference.html#quickreference,0)  
 **Kaynak veri:** [quickreference.json](https://github.com/kanguen/kanguen.github.io/blob/master/data/quickreference.json)  
@@ -10,35 +10,61 @@ Bu dosya Kanguen sol menüsündeki beş kural bölümünün eksiksiz kapsam list
 
 ## Durum etiketleri
 
-- **DOĞRULANDI:** Ana dala alınmış, ilgili kural yolu için test kanıtı bulunan uygulama.
-- **KISMİ:** Yardımcı fonksiyon, UI veya sınırlı bir zar/işlem yolu var; bütün ilgili oyun akışlarına bağlanmış değil.
-- **KATALOG:** Kaynak verisi/arayüzde kayıt olarak var; kural sonucu henüz otomatik uygulanmıyor.
-- **EKSİK:** Üretim kural zincirinde uygulama ve kabul testi bulunmuyor.
-- **CANLI DOĞRULANMADI:** Kod ve izole CI kanıtı var; canlı Supabase/oda/karakter verisinde çalıştığı iddia edilmiyor.
+- **CANLIDA DOĞRULANDI:** Kod main dalında, ilgili CI kabulü başarılı, gereken production migration ve Edge Function dağıtımı doğrulanmış. Arayüz davranışı yalnızca yayımlanmış statik dosya da doğrulanmışsa bu etikete dahildir.
+- **MAIN'DE — CANLI BEKLİYOR:** Kod ve testler main dalında; gerekli production migration, Edge Function veya yayımlanmış oyuncu arayüzü henüz doğrulanmamış.
+- **KISMİ:** Mekaniğin yalnızca belirli bir yolu çalışıyor; kalan sınıf/eylem/hedef/durum yolları açıkça belirtilir.
+- **KATALOG / ARAŞTIRMA:** Kayıt, kural verisi veya araştırma mevcut; otomatik oyun sonucu değildir.
+- **EKSİK:** Üretim kural zincirinde uygulanmış ve kabul edilmiş mekanik yok.
+
+> **Tamamlanma politikası:** Merge, CI veya migration dosyasının repoda bulunması tek başına “bitti” değildir. Her özellik, gerekli canlı dağıtım ve üretim doğrulaması da tamamlandığında kapatılır.
+
+
+## 0.3 — Canlı ve ana dal kanıt özeti (29 Aralık 2026)
+
+Üretim Supabase projesi bfngnzjgozrlpaavlhjk ACTIVE_HEALTHY. Üretim migration defterinde 74 kayıt var. gm-v5-runtime v19 ve gm-v5-combat-owner v10 aktif. En son main commit'i 09daf1ec08c553ebfd3d42db1861cfbed1f59efb; Main CI #766 başarılı.
+
+**Üretimde migration kaydı bulunan D&D 2014 dilimleri:**
+- Zırh saldırı/zar kuralları; Ağır silah/Küçük boy; Cephane ve atomik mühimmat tüketimi.
+- İki El/Çok Yönlü tutuş; iki silah bonus eylemi; Ekstra Saldırı/Kurmalı.
+- Ölüm kurtarma; sahne ızgara mesafesi.
+- Savaşçı İkinci Rüzgâr; Paladin Kutsal Dokunuş; Düzenbaz Gizli Saldırı; Barbar Öfkesi.
+- V5 atomik büyü atımı, S-02 büyü saldırı makbuzları, konsantrasyon yaşam döngüsü.
+- Düzenbaz Kurnaz Eylem hareket RPC'si (şimdilik Atıl yolu).
+- Cure Wounds ve Healing Word çekirdeği ve oyuncu makbuz RPC'si.
+
+Bunların her birinde migration kaydının bulunması bütün kuralların ve UI yollarının eksiksiz olduğu anlamına gelmez; alttaki satırlarda kalan sınırlar ayrıca yazılıdır.
+
+**Main'de olup canlıda henüz doğrulanmayan önemli dilimler:**
+- PR #103 karakter ilerlemesi kayıt entegrasyonu main'e alındı ve CI'a bağlı. Ancak production migration s02_character_progression_save_v1 canlı migration defterinde yok; gm-character-save de aktif production Edge Function listesinde bulunmuyor. Bu nedenle karakter kaydetme entegrasyonu MAIN'DE — CANLI BEKLİYOR.
+- PR #72 ekonomi verisi ve hesaplayıcısı salt okunur referanstır. V4 para defteri altyapısını kullanır; yeni otomatik alışveriş/başlangıç paketi/yaşam gideri akışı sağlamaz. Statik oyuncu arayüzünün yayımlanmış sürümü ayrıca doğrulanmamıştır.
+- PR #89 Arbalet Uzmanı–Kurmalı istisnası main'dedir; ilgili ayrı istisna migration'ı production migration defterinde görünmediğinden canlı tamamlandı sayılmaz.
+
+**Büyü kataloğu kanıtı:** PR #100 denetimine göre Kanguen envanteri 460 büyüdür. main'de 99 kanonik batch kaydı vardır (92 doğrulanmış, 7 inceleme bekliyor); 361 kayıt henüz kanonik batch'e alınmamıştır. Batch 011–013'teki 24 kayıt araştırma taslağıdır; birincil basılı kaynak doğrulaması tamamlanmadan kanonik sayılmaz. Büyü altyapısı ve iki şifa büyüsü canlı olsa da tüm büyü kataloğu oynanabilir değildir.
+
 
 ## 1. Karakter Yaratma
 
 | Kanguen başlığı / kapsam | Durum | Denetim notu |
 |---|---|---|
-| 1. Seviye Ötesinde — seviye, XP, yetenek skoru artışı, uzmanlık bonusu, HP/HD ve sınıf kazanımları | KISMİ | Karakter seviyesi, HP/HD ve sınıf alanları mevcut. Her seviye yükselişinin 2014 ilerleme tablosuna göre otomatik ve atomik çözümü bütün sınıflar için kabul edilmedi. |
-| Diller — Standart Diller, Egzotik Diller | KATALOG | Irk/karakter seçenekleriyle taşınan dil kayıtlarının kaynak doğruluğu ve mekanik etkisi ayrıca doğrulanmalı. |
-| Çoklusınıf — Önkoşullar, Deneyim Puanları, HP ve HD, Uzmanlık Bonusu, Uzmanlıklar, Sınıf Özellikleri, Kutsal Yönlendirme, Extra Saldırı, Zırhsız Savunma, Büyü Yapma, Bilinen ve Hazırlanan Büyüler, Büyü Yuvaları, Ahit Büyüsü | EKSİK | Önkoşul, seviye dağılımı, HD/HP, uzmanlık ve çoklu sınıf büyü yuvası hesabı tek bir doğrulanmış karakter ilerleme motorunda tamamlanmış değil. |
-| Adım Adım Karakterler — Irk Seç, Sınıf Seç, Seviye, HP ve HD, Uzmanlık Bonusu, Yetenek Skorları, puan satın alma, karakter tasviri, ekipman seçimi, AC, silahlar, bir araya gelme | KISMİ | Karakter oluşturma UI'si ve mevcut karakter kayıt akışı var. Irk/sınıf/geçmiş özelliklerinin tümü sunucu tarafı kural doğrulamasıyla bağlanmış değil. 27 puanlık point-buy ve karakter kaydı regresyonları korunmalı. |
+| 1. Seviye Ötesinde — seviye, XP, yetenek skoru artışı, uzmanlık bonusu, HP/HD ve sınıf kazanımları | MAIN'DE — CANLI BEKLİYOR | PR #86 saf 12 sınıf/1–20 ilerleme projeksiyonunu, PR #103 ise S-02 karakter kaydına classProgressionV1, classResources, Hit Dice ve yeterlilik projeksiyonunu ekledi; ikisi de main'de. PR #103'ün migration'ı production defterinde yok ve gm-character-save Edge Function canlıda aktif değil. Ayrıca eski HP/Hit Die doğrulayıcısı otorite kalıyor; seviye atlama HP yazımı tam parity değil. |
+| Diller — Standart Diller, Egzotik Diller | KATALOG / ARAŞTIRMA | Dil verilerinin kaynak doğruluğu ve ırk/karakter kaydında sunucu doğrulaması tamamlanmadı; yalnızca seçenek/katalog bulunması mekanik yeterlilik sağlamaz. |
+| Çoklusınıf — Önkoşullar, Deneyim Puanları, HP ve HD, Uzmanlık Bonusu, Uzmanlıklar, Sınıf Özellikleri, Kutsal Yönlendirme, Extra Saldırı, Zırhsız Savunma, Büyü Yapma, Bilinen ve Hazırlanan Büyüler, Büyü Yuvaları, Ahit Büyüsü | KISMİ | Saf ilerleme motoru çoklu sınıf önkoşulu, seviye dağılımı, Hit Die havuzu ve çoklu sınıf büyü yuvası projeksiyonunu hesaplayabiliyor. Ancak PR #103'ün gerçek S-02 kayıt yazıcısı eski doğrulayıcı çoklu sınıfı destekleyene kadar çoklu sınıf kaydını açıkça reddediyor; sınıf özelliklerinin savaş handler'ları da tek tek tamamlanmalı. |
+| Adım Adım Karakterler — Irk Seç, Sınıf Seç, Seviye, HP ve HD, Uzmanlık Bonusu, Yetenek Skorları, puan satın alma, karakter tasviri, ekipman seçimi, AC, silahlar, bir araya gelme | KISMİ | Mevcut oluşturma arayüzü, 27 puanlık point-buy ve temel kayıt doğrulamaları korunuyor. Irk, geçmiş, başlangıç paketi, sınıf seçimi ve bütün seçimlerin 2014 kurallarına göre tek sunucu kayıt işleminde doğrulanması tamamlanmadı; karakter ilerleme yazıcısı da canlıya alınmadı. |
 
 ## 2. Ekipman
 
 | Kanguen başlığı / kapsam | Durum | Denetim notu |
 |---|---|---|
-| Macera Tertibatı — 108 satırlı ekipman tablosu | DOĞRULANDI | 178 sıradan ekipman kaydıyla normalize edilmiş katalog, mevcut ana daldadır. Katalog kaydı, eşyanın bütün kullanım kurallarının otomatikleştirildiği anlamına gelmez. |
-| Kap Kapasitesi — 13 kayıt | KISMİ | Kap ağırlık sınırları ve envanter içeriği doğrulaması uygulanmıştır. Hacim, bilinmeyen kaynak verisi için uydurulmamalı; bazı yerleştirme ilişkileri ve bakiye/para taşıma davranışı ayrı kapsamdadır. |
-| Zırh ve Kalkanlar — Zırhlar, Zırh Uzmanlığı, AC, Ağır Zırhlar, Gizlenme, Kalkan, Hafif/Orta/Ağır zırhlar, Zırh Giyme ve Çıkarma, Giyme, Çıkarma | KISMİ | AC hesaplama, orta zırhta negatif Çeviklik, zırh/kalkan uzmanlığı ayrımı, uzman olunmayan zırh cezası, büyü engeli, gizlenme dezavantajı ve Mithral istisnası uygulanmıştır. Zırh giyme/çıkarma süresi ve ağır zırh Kuvvet şartının gerçek hareket hızına etkisi tam oyun akışında ayrıca doğrulanmalı. |
-| Masraflar — Yaşam Tarzı Masrafları; Yiyecek, İçecek ve Konaklama; Hizmetler; Büyü Yapma Hizmetleri | KATALOG | Kanguen ekonomi tabloları salt okunur referans/katalog olarak eklenmektedir. Harcama, satın alma, yaşam tarzı ve hizmet ödemelerinin V4 currency ledger ile atomik bağlantısı ayrı kabul gerektirir. |
-| Binekler ve Araçlar — Binek Zırhı, Eyer, Araç Uzmanlığı, Kürekli Tekneler, Binekler ve Diğer Hayvanlar, Koşum Takımı ve Çekilen Araçlar, Su Araçları | KATALOG | Binek/araç kayıtları ve kapasite bilgileri katalogda bulunur. Bineğe yük atama toplamı, binek hızı, araç seyahati ve araç kullanımı tam simüle edilmez. |
-| Başlangıç Ekipmanı — Sınıfa Göre Başlangıç Parası | KATALOG | Sınıf başlangıç parası kaynak verisi olarak bulunur; karakter yaratma sırasında seçilen başlangıç ekipmanının ve paranın tüm sınıf/geçmiş kombinasyonları için otomatik verilmesi ayrıca doğrulanmalı. |
-| Aletler — Zanaatkar Aletleri, Kılık Değiştirme Kiti, Sahtecilik Kiti, Oyun Seti, Otacılık Kiti, Müzik Enstrümanı, Rotacılık Aletleri, Zehircilik Kiti, Hırsızlık Aletleri | KATALOG | Alet türü ve ilgili beceri/uzmanlık verileri envanterde tutulabilir; alet kullanımına özel eylem, DC ve sonuç kuralları ayrı iş kalemi. |
-| Ticari Mallar | KATALOG | 2014 ticari mal tablosu katalog verisi olarak bulunur; alış/satış fiyatı ve ekonomi ledger işlemleri ayrıca test edilmeli. |
-| Servet — Para Sistemi, Standart Takas Oranları, Hazine Satma, Silahlar/Zırhlar/Diğer Ekipmanlar, Büyülü Eşyalar, Değerli Taşlar/Mücevherler/Sanat Nesneleri | KISMİ | Para birimi ağırlığı ve kupür değerleme yardımcıları/ekonomi referansı vardır. Gerçek bakiye değişimi istemci tarafından doğrudan yapılamaz; satın alma, satış, takas ve ganimet V4 ledger üzerinden atomik olmalıdır. |
-| Silahlar — 41 satırlı Silahlar tablosu, Silah Uzmanlığı, Silah Özellikleri, Cephane, Beceri, Ağır, Hafif, Kurmalı, Menzil, Erişim, Özel, Fırlatma, Çift El, Değişken, Doğaçlama Silahlar, Gümüş Kaplı Silahlar, Süvari Mızrağı, Ağ | KISMİ | Ağır silah/Küçük boy dezavantajı, uyumlu cephane ve atomik mühimmat tüketimi ana daldadır. S-02 iki-el/çok-yönlü tutuşu ile Düello istisnasını doğrular. Çift silah dövüşü uygun iki silah, Çift Kuşanan istisnası, bonus eylem ve İki Silahla Dövüş stili hasarını Combat Owner'a bağlar. Ekstra Saldırı, 2014 tek sınıf ilerlemesinde Fighter 5/11/20 (2/3/4 saldırı), Barbar/Keşiş/Paladin/Korucu 5, Yiğitlik Koleji Ozanı 6 ve Bıçak Ahdi Sehhar + Thirsting Blade için uygulanır; çoklu sınıf ilerlemesi henüz desteklenmez. Kurmalı sınırı aynı silahı bir Saldır eyleminde birden fazla kez kullanmayı engeller. Ekstra Saldırı/Loading için bu dalın CI kabulü gereklidir; canlı veritabanında doğrulanmış sayılmaz. Erişim, fırlatma, menzilli saldırı dezavantajı, özel/doğaçlama/gümüş kaplı silahlar ve süvari mızrağı/ağ istisnaları tamamlanmamıştır. |
+| Macera Tertibatı — 178 sıradan ekipman kaydı | MAIN'DE — CANLI UI BEKLİYOR | PR #65 ve #66 ile katalog, 13 kap kaydı, taşıma hesabı ve kap içeriği doğrulaması main'de. Kap sınırı kayıt anında kontrol edilir; hacim, iç içe kap ve yük cezasının hareket/eylem üzerindeki etkisi kapsam dışı. Production veritabanında katalog migration'ı gerekmez; ancak yayımlanmış oyuncu HTML sürümünde bu katalog/arayüzün bulunduğu ayrıca doğrulanmadı. |
+| Kap Kapasitesi — 13 kayıt | MAIN'DE — CANLI UI BEKLİYOR | PR #66 ile kaynakta açık pound sınırı bulunan kaplara eşya yerleştirme, ağırlık toplamı ve kayıt öncesi aşım reddi main'de. Hacim (ft³), iç içe kaplar ve genel hareket yük cezası desteklenmiyor; canlı HTML yayını ayrıca doğrulanmalı. |
+| Zırh ve Kalkanlar — Zırhlar, Zırh Uzmanlığı, AC, Ağır Zırhlar, Gizlenme, Kalkan, Hafif/Orta/Ağır zırhlar, Zırh Giyme ve Çıkarma, Giyme, Çıkarma | KISMİ — TEMEL ZIRH ZAR KURALLARI CANLI | PR #63 ve ilgili zırh/attack migration'ları production'da mevcut. AC formülleri, zırh/kalkan yeterliliği ve ilgili dezavantaj yolları uygulanmış. Zırh giyme/çıkarma süreleri ve ağır zırh Kuvvet şartının gerçek hareket hızına etkisi henüz tamamlanmadı. |
+| Masraflar — Yaşam Tarzı Masrafları; Yiyecek, İçecek ve Konaklama; Hizmetler; Büyü Yapma Hizmetleri | MAIN'DE — REFERANS KATALOĞU | PR #72 ile 57 kaynak hücresi, kupür takas oranı, güvenli fiyat ayrıştırma ve gösterim yardımcıları main'de. Bu PR yalnızca salt okunur referanstır; otomatik alışveriş, yaşam tarzı/hizmet tahsilatı veya başlangıç parası dağıtımı eklemez. Production UI yayını doğrulanmadı. |
+| Binekler ve Araçlar — Binek Zırhı, Eyer, Araç Uzmanlığı, Kürekli Tekneler, Binekler ve Diğer Hayvanlar, Koşum Takımı ve Çekilen Araçlar, Su Araçları | KATALOG | PR #65 ile binek/araç kayıtları ve kapasite/hız bilgileri main'de. Binek yükünün otomatik toplamı, savaşta binek hareketi/kontrolü ve araç seyahati simülasyonu tamamlanmadı. |
+| Başlangıç Ekipmanı — Sınıfa Göre Başlangıç Parası | KISMİ | Sınıf başlangıç parası tabloları PR #72 ile referans kataloğunda. Karakter yaratırken sınıf/geçmiş seçimine göre başlangıç ekipmanının ve paranın otomatik, sunucu otoriteli verilmesi henüz uygulanmadı. |
+| Aletler — Zanaatkar Aletleri, Kılık Değiştirme Kiti, Sahtecilik Kiti, Oyun Seti, Otacılık Kiti, Müzik Enstrümanı, Rotacılık Aletleri, Zehircilik Kiti, Hırsızlık Aletleri | KATALOG | PR #65 ile eşya kayıtları ve alet/uzmanlık metadata'sı main'de. Alet kullanımına özel eylem, DC, ilgili beceri ve sonuç kuralları henüz tam mekanik olarak bağlanmadı. |
+| Ticari Mallar | KATALOG | Ticari mal kayıtları PR #65'te main'e alındı. Alış/satış fiyatı, pazarlık, stok ve ledger işlemleri tam alışveriş akışına bağlanmadı. |
+| Servet — Para Sistemi, Standart Takas Oranları, Hazine Satma, Silahlar/Zırhlar/Diğer Ekipmanlar, Büyülü Eşyalar, Değerli Taşlar/Mücevherler/Sanat Nesneleri | MAIN'DE — REFERANS KATALOĞU | PR #72 kupür oranları, bakır eşdeğer hesabı ve fiyat ayrıştırmayı main'e aldı. V4 currency_ops ledger para bakiyesi otoritesidir; bu PR otomatik alışveriş/satış/takas/ganimet hizmeti veya hazine değerleme işlem zincirini tamamlamaz. |
+| Silahlar — Silah uzmanlığı, Cephane, Ağır, Hafif, Kurmalı, Menzil, Erişim, Özel, Fırlatma, İki El, Çok Yönlü, Doğaçlama, Gümüş Kaplı, Süvari Mızrağı, Ağ | KISMİ — TEMEL SİLAH KURALLARI CANLI | Production migration'ları PR #69, #71, #74, #77 ve #80'in Ağır/Küçük, mühimmat doğrulama-tüketimi, tutuş, iki silah bonus saldırısı ve tek sınıflı Ekstra Saldırı/Kurmalı yollarını içeriyor. PR #89 Arbalet Uzmanı istisnası main'de; ona ait ayrı migration production defterinde yok, canlı doğrulama bekliyor. Eksikler: Reach, Thrown'ın tüm nüansları, normal/uzun menzil ve 5 ft yakın düşman menzilli dezavantajı, doğaçlama/gümüş kaplı silahlar, mızrak/ağ istisnaları ve çoklu sınıf Ekstra Saldırı. |
 
 ## 3. Oyunu Oynama
 
@@ -47,8 +73,8 @@ Bu dosya Kanguen sol menüsündeki beş kural bölümünün eksiksiz kapsam list
 | Yetenek Zarları — Tipik Zorluk Sınıfları, Çekişmeler, Pasif Zarlar, Birlikte Çalışma, Grup Zarları | KISMİ | S-02 yetenek/kurtulma zarları ve yetkili makbuzları vardır. Her eylem türünün zorluk belirleme, pasif değer, grup ve çekişme kuralları tek bir GM karar/zar zincirinde tamamlanmış değil. |
 | Yetenek Skorları ve Bonuslar | KISMİ | Temel yetenek skorları ve değiştiriciler karakterlerde saklanır; tüm özellik artışı, geçici etki ve sınır kuralları bütün motorlara bağlanmalı. |
 | Avantaj ve Dezavantaj | KISMİ | S-02 d20 kipleri avantaj/dezavantajı destekler; birden fazla aynı kaynağın birikmemesi ve karşıt kaynakların birbirini götürmesi saldırı/inişiyatifte bazı kurallarla uygulanmıştır. Bütün oyun zarlarında kaynakların tek bir çözümleyicide birleştirilmesi gerekir. |
-| Büyü Yapma — Kullanma Süresi, Bonus Eylem, Reaksiyon, Uzun Kullanım Süresi, Menzil, Bileşenler, Süre, Anlık, Konsantrasyon, Hedefler, Etki Alanları, Büyülü Etkileri Birleştirme, Büyünün Dokusu | KISMİ | 2014 büyü kataloğu ve V5 Spell Engine altyapısı vardır. Eylem ekonomisi, yuva tüketimi, menzil/hedef/alan, bileşen/odak, konsantrasyon ve etki süresi tüm büyüler ve canlı Combat Owner akışında uçtan uca doğrulanmalı. |
-| Durumlar | KISMİ | Bazı durum/effect altyapıları ve metinsel durum kayıtları vardır; tüm 2014 durumlarının mekanik etkileri, süreleri, birikimi ve kaldırılması test edilmelidir. |
+| Büyü Yapma — Kullanma Süresi, Bonus Eylem, Reaksiyon, Uzun Kullanım Süresi, Menzil, Bileşenler, Süre, Anlık, Konsantrasyon, Hedefler, Etki Alanları, Büyülü Etkileri Birleştirme, Büyünün Dokusu | KISMİ — ÇEKİRDEK SAHİP/MAKBUZ YOLLARI CANLI | V5 atomik büyü sahibi, S-02 büyü saldırı makbuzları, konsantrasyon yaşam döngüsü ve Cure Wounds/Healing Word oyuncu makbuzları production migration'ları ve aktif Runtime/Combat Owner ile mevcut. main'de 460 kaydın 99'u kanonik batch'te (92 doğrulanmış, 7 inceleme bekliyor); 361 kayıt batch dışında. Bütün büyülerin doğrulanmış tarifi, erişim yolu, bileşen/odak tüketimi, hedef/alan, süre ve handler'ı canlı Combat Owner'a bağlı değil. |
+| Durumlar | KISMİ | V5 effect/condition altyapısı ve ölüm/iyileşme etkileşimi mevcut. Bütün 2014 durumlarının kaynaklı etkileri, avantaj/dezavantajları, hareket kısıtları, süre/stack kuralları ve tüm resolver girişleri henüz tek uçtan uca zincirde doğrulanmadı. |
 | Düşme | EKSİK | Düşme mesafesi, hasar ve prone etkisinin ortak hareket/hasar motoruna tam entegrasyonu kanıtlanmış değil. |
 | Yiyecek ve İçecek — Yiyecek, İçecek | KATALOG | Ekipman/masraf verisi mevcut; açlık, susuzluk ve tüketimle ilgili kampanya kural çözümü ayrıca tanımlanmadı. |
 | Nasıl Oynanır — Oyun Zarı, D20, Özel Geneli Yener, Maceralar, Maceranın 3 Sütunu, Büyünün Harikaları | KISMİ | Zar ve temel oyun UI akışları var; doğal 1/20 istisnaları ilgili zar türü bazında test edilmeli. Üç macera sütunu anlatı tasarımıdır, mekanik kural olarak zorlanmamalı. |
@@ -66,13 +92,13 @@ Bu dosya Kanguen sol menüsündeki beş kural bölümünün eksiksiz kapsam list
 
 | Kanguen başlığı / kapsam | Durum | Denetim notu |
 |---|---|---|
-| Savaşta Eylemler — Saldırı, Büyü Yapma, Depar, Ayrılma, Kaçınma, Yardım, Gizlenme, Hazırla, Arama, Nesne Kullanma | KISMİ | Eylem adları ve bazı savaş eylemleri motor/UI'da mevcut. Eylem, bonus eylem, reaksiyon, hazırlama tetikleyicisi ve tur başına kullanım sınırları tek otoriter eylem ekonomisinde tamamlanmalı. |
+| Savaşta Eylemler — Saldırı, Büyü Yapma, Depar, Ayrılma, Kaçınma, Yardım, Gizlenme, Hazırla, Arama, Nesne Kullanma | KISMİ | Ana eylem/bonus eylem ve bazı turn economy tüketimleri S-02/V5'te mevcut. İkinci nesne etkileşimi, Hazırla tetikleyicisi, genel reaksiyon tüketimi ve bütün sınıf bonus eylemlerinin ortak bağlanması eksik. Kurnaz Eylem Atıl backend'i canlı; Çekil ve Gizlen henüz kullanılabilir değil, Runtime/UI buton bağlantısı da kanıtlanmadı. |
 | Siper | EKSİK | Yarım/üç çeyrek/tam siperin saldırı ve kurtulma zarı hedef AC/Dex etkisi sahne/harita ve saldırı hesaplarına bağlı değil. |
-| Hasar ve İyileşme — HP, Hasar Zarları, Kritik Vuruşlar, Hasar Tipleri, Hasar Direnci ve Zayıflık, İyileşme, 0 HP'ye Düşme, Anında Ölüm, Bilinçsiz Kalma, Ölüm Kurtulma Zarları, Stabilize, Yaratıklar ve Ölüm, Bayıltma, Geçici HP | KISMİ | Bazı saldırı makbuzları kritik hasar zarlarını ikiye katlar; hasar türleri makbuzda taşınır. Ölüm kurtulma zarları ayrı 2014 motoru/testiyle vardır. Direnç/zayıflık, temp HP, stabilize, anında ölüm, iyileştirme ve V5 Combat Owner üzerinden gerçek HP değişikliği tek uçtan uca kabul zincirinde ayrıca doğrulanmalı. |
-| Saldırı Yapma — Saldırı Zarları, Zar Bonusları, Yetenek Bonusu, Uzmanlık Bonusu, 1 ya da 20, Görünmez Saldırganlar/Hedefler, Menzilli Saldırılar, Yakın Dövüş Saldırıları, Fırsat Saldırıları, Çift Silahlı Dövüşme, Yakalama, Bir Varlığı İtme | KISMİ | S-02 server-side saldırı makbuzu temel saldırı/hasar zarını üretir. Görünürlük, menzil, yakın düşman, fırsat saldırısı, grapple/shove ve iki silah/bonus eylem ayrıntıları tam değil. |
+| Hasar ve İyileşme — HP, Hasar Zarları, Kritik Vuruşlar, Hasar Tipleri, Hasar Direnci ve Zayıflık, İyileşme, 0 HP'ye Düşme, Anında Ölüm, Bilinçsiz Kalma, Ölüm Kurtulma Zarları, Stabilize, Yaratıklar ve Ölüm, Bayıltma, Geçici HP | KISMİ — BAZI UÇTAN UCA YOLLAR CANLI | Canlıda S-02 saldırı makbuzu/V5 Combat Owner, ölüm kurtulma, Savaşçı İkinci Rüzgâr, Paladin Kutsal Dokunuş, Barbar Öfkesi hasar azaltımı ve Cure Wounds/Healing Word iyileştirmesi için migration/owner yolları mevcut. Eksikler: tüm hasar türleri için direnç/bağışıklık/zayıflık, genel temporary HP, stabilize ve anında ölüm, tüm kaynaklardan HP değişiminin birleşik kabulü ve her durum etkileşimi. |
+| Saldırı Yapma — Saldırı Zarları, Zar Bonusları, Yetenek Bonusu, Uzmanlık Bonusu, 1 ya da 20, Görünmez Saldırganlar/Hedefler, Menzilli Saldırılar, Yakın Dövüş Saldırıları, Fırsat Saldırıları, Çift Silahlı Dövüşme, Yakalama, Bir Varlığı İtme | KISMİ | S-02 saldırı makbuzu ve Combat Owner hasar uygulaması; kritikler, Gizli Saldırı, Ekstra Saldırı, mühimmat ve iki silah yolları mevcut. Eksikler: menzil/uzun menzil, 5 ft menzilli saldırı dezavantajı, Reach, fırsat saldırısı, grapple/shove ve görünürlük/siper etkileri. |
 | Binekli Savaş — Binme ve İnme, Bineği Kontrol Etme | KATALOG | Binek/eyer katalog verisi vardır; savaş sırasında bineğin ayrı inisiyatifi, hareketi, kontrol edilen binek eylemleri ve düşme kuralları tamamlanmadı. |
-| Hareket ve Konumlanma — Hareketi Bölme, Saldırılar Arasında Hareket, Farklı Hızlar, Zorlu Arazi, Yerde Olma, Diğer Varlıkların Çevresinden Geçme, Uçarak Hareket, Varlık Boyu, Alan, Daha Küçük Alana Sıkışma | KISMİ | Harita/sahne ve hareket verileri var; hız, zor arazi, prone, uçuş, squeezing, reach ve fırsat saldırısı tetikleme tüm motorlara bağlı değil. |
-| Savaş Düzeni — Sürpriz, Öncelik, Senin Sıran, Bonus Eylemler, Sıranda Diğer Faaliyetler, Reaksiyon | KISMİ | S-02 girişim makbuzları ve V5 karma PC/NPC girişim/turn-state altyapısı test edilmiştir. Tur ekonomisi, surprise, reaksiyon tetikleyicileri ve tüm bonus eylemler uçtan uca tamamlanmalı. |
+| Hareket ve Konumlanma — Hareketi Bölme, Saldırılar Arasında Hareket, Farklı Hızlar, Zorlu Arazi, Yerde Olma, Diğer Varlıkların Çevresinden Geçme, Uçarak Hareket, Varlık Boyu, Alan, Daha Küçük Alana Sıkışma | KISMİ — TEMEL IZGARA HAREKETİ CANLI | Oyuncu kimliğine bağlı hareket, tur bütçesi, çapraz kare maliyeti ve engel denetimi ile Düzenbaz Atıl bonus hareketi için production migration'ı mevcut. Zorlu arazi, farklı hız türleri, Prone, uçuş, squeezing, yaratıkların alanlarından geçme ve fırsat saldırısı tetikleyicileri tamamlanmadı. |
+| Savaş Düzeni — Sürpriz, Öncelik, Senin Sıran, Bonus Eylemler, Sıranda Diğer Faaliyetler, Reaksiyon | KISMİ | Girişim, sıra ilerletme, temel ana/bonus eylem ve bazı sınıf kaynakları canlı. Surprise, genel reaksiyon tetikleyicileri ve tüm sınıf/özellik eylemlerinin ortak tur ekonomisine bağlanması tamamlanmadı. |
 | Sualtı Savaşı | EKSİK | Sualtı yakın dövüş/menzilli saldırı kısıtları ve yüzme hareketi saldırı motorunda yok. |
 
 ## 5. Maceracılık
@@ -99,12 +125,14 @@ Quick Reference'ın beş kural bölümüne ek olarak Kanguen ana sayfasında **S
 
 ## Öncelikli uygulama sırası
 
-1. Ekonomi referansı ve kupür hesabı — PR #72.
-2. Silah özelliklerinin geri kalanı: Reach, Thrown, menzilli saldırı dezavantajı, özel/improvised/silvered silahlar; çoklu sınıf Ekstra Saldırı ilerlemesi.
-3. Zırh giyme/çıkarma süresi ve ağır zırh Kuvvet şartının hareket hızı zinciri.
-4. Grapple, shove, opportunity attack, cover, movement, mounted combat ve turn action economy.
-5. HP/hasar/direnç/iyileştirme/temporary HP/death save uçtan uca Combat Owner kabulü.
-6. Dinlenme, büyü eylem ekonomisi/konsantrasyon, ability checks/skills/passive/group checks ve durumların tam etkileri.
-7. Maceracılık hareketi: tırmanma, yüzme, zıplama, seyahat temposu, zoraki yürüyüş, yorgunluk.
+1. **Karakter ilerlemesini canlıya alma ve tamamlamak:** PR #103'teki main entegrasyonunun production migration + gm-character-save Edge Function dağıtımı; ardından HP/Hit Die parity, çoklu sınıf kayıt desteği ve sınıf kaynak/feature yazımlarının tamamlanması.
+2. **Ekipman ve silah açıkları:** Arbalet Uzmanı istisnasını canlıya alma; Reach, Thrown, normal/uzun menzil, 5 ft yakın düşman dezavantajı, improvised/silvered/lance/net; zırh giyme/çıkarma ve ağır zırh hareket cezası.
+3. **Ekonomi ve başlangıç ekipmanı:** Salt okunur referansı koruyarak gerçek başlangıç paketi, para ve envanter işlemlerini tek atomik V4 ledger bundle'a bağlama; alış/satış/hizmet ödemelerini tamamlamak.
+4. **Yetenek ve yeterlilik:** 18 beceri, ability check/save bonusları, expertise/half proficiency, passive/group/contest ve avantaj-dezavantaj kaynaklarının ortak çözümü.
+5. **Eylem, hareket ve konum:** Reaksiyon, Hazırla, nesne etkileşimi, Kurnaz Eylem Çekil/Gizlen, fırsat saldırısı, zorlu arazi, farklı hızlar, prone/uçuş/sıkışma, grapple/shove, siper ve binekli savaş.
+6. **Hasar, HP, durum ve dinlenme:** Direnç/bağışıklık/zayıflık, temporary HP, stabilize/anında ölüm, genel durum etkileri ve tüm kaynak yenileme/uzun-kısa dinlenme kuralları.
+7. **Büyü kataloğunu ve handler'ları tamamlamak:** 460 kaydın erişim/tarif/etki/otomasyon kapsamını kanonikleştirmek; kalan büyüleri tipli resolver/Combat Owner handler'larına bağlamak. Sadece katalog veya araştırma batch'i tamamlanma sayılmaz.
+8. **Maceracılık:** Düşme, zıplama, tırmanma, yüzme, boğulma, ışık/görüş, seyahat temposu, zoraki yürüyüş, yorgunluk ve araç/binek seyahati.
+
 
 **Tamamlanma ölçütü:** Beş ana menüdeki her satır DOĞRULANDI veya kullanıcı tarafından açıkça kapsam dışı olarak işaretlenmiş olmalıdır. KISMİ, KATALOG ve EKSİK durumları tamamlanmış kabul edilmez.
