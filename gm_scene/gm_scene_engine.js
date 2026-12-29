@@ -173,7 +173,7 @@ function genCave(r,W,H){
  for(let i=0,tries=0;tries<900&&pebbles.length<150;tries++){
   const e=r.p(floorCells),x=e[0]+r(),y=e[1]+r();
   if(waterRoom&&((x-waterRoom.x)/(waterRoom.rx*.72))**2+((y-waterRoom.y)/(waterRoom.ry*.72))**2<1)continue;
-  if(stalagmites.some(p=>Math.hypot(p.x-x,p.y-y)<.5)||crystals.some(p=>Math.hypot(p.x-x,p.y-y)<.55))continue;
+  if(stalagmites.some(p=>Math.hypot(p.x-x,p.y-y)<.5)||crystals.some(p=>Math.hypot(p.x-x,p.y-y)<.55)||pebbles.some(p=>Math.hypot(p.x-x,p.y-y)<.34))continue;
   pebbles.push({x,y,r:r.r(.05,.13)});
  }
  const echo=R.find(o=>o.kind==='echo_chamber');
