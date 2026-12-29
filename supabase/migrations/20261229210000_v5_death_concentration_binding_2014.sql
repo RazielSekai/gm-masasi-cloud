@@ -17,13 +17,13 @@ BEGIN
     p_sheet->'savingThrowProficiencies'
   );
 
-  IF jsonb_typeof(v_proficiencies)='array' THEN
-    RETURN EXISTS (
+  IF jsonb_typeof(v_proficiencies)='array' AND EXISTS (
       SELECT 1
       FROM jsonb_array_elements_text(v_proficiencies) AS proficiency(value)
       WHERE translate(lower(proficiency.value),'çğıöşü','cgiosu')
         IN ('constitution','con','dayaniklilik')
-    );
+    ) THEN
+    RETURN true;
   END IF;
 
   v_class := regexp_replace(
@@ -664,7 +664,10 @@ BEGIN
      OR NOT gm_combat.has_constitution_save_proficiency_2014(
        '{"class":"Wizard","classProgressionV1":{"sheet":{"savingThrowProficiencies":["constitution"]}}}'::jsonb
      )
-     OR gm_combat.has_constitution_save_proficiency_2014('{"class":"Büyücü"}'::jsonb) THEN
+     OR gm_combat.has_constitution_save_proficiency_2014('{"class":"Büyücü"}'::jsonb)
+     OR gm_combat.has_constitution_save_proficiency_2014(
+       '{"class":"Barbar","classProgressionV1":{"sheet":{"savingThrowProficiencies":[]}}}'::jsonb
+     )=false THEN
     RAISE EXCEPTION 'CONSTITUTION_PROFICIENCY_2014_REGRESSION';
   END IF;
   IF gm_combat.constitution_save_bonus_2014('{"savingThrowBonuses":{"con":2}}'::jsonb)<>2
