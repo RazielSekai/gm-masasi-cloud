@@ -178,7 +178,7 @@ BEGIN
   v_context := public.s02_character_save_context_v1('GME2E01', 'fixture-invite-key-not-a-secret');
   v_old_digest := v_context->>'character_digest';
   v_candidate := (v_context->'character') || jsonb_build_object(
-    'xp',300,'level',2,'hp',7,'maxHp',13,'hitDie',10
+    'xp',300,'level',2,'hp',7,'maxHp',22,'hitDie',10
   );
   v_sheet := v_sheet || jsonb_build_object(
     'totalLevel',2,
