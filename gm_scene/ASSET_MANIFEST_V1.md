@@ -88,3 +88,13 @@ Aynı katmanda nesneler Y koordinatına ve ardından sabit kimliğe göre sıral
 - `renderToString(scene, {assets: manifest})`: PNG/WebP/SVG asset referanslarını sahne SVG'sine çizer.
 
 Manifest verilmeyen eski v1 sahneler ve eski `type` tabanlı gömülü nesneler önceki davranışla yüklenir. Asset referansı içeren sahne, referansları doğrulamak ve çizmek için aynı manifest sürümünü gerektirir.
+
+## 7. Supabase kayıt sözleşmesi
+
+`20261229130000_s02_scene_asset_manifest_v1.sql` migration'ı `gm_scene.asset_catalog` tablosunu oluşturur. Manifest yayımlama RPC'si yalnızca `service_role` claim'i ile çalışır; uygulama/oda üyeleri tabloya doğrudan erişemez. `s02_scene_asset_manifest_read_v1` geçerli oda daveti ve üyelik denetiminden sonra yayımlanmış asset kayıtlarını döndürür.
+
+`s02_scene_save_v1` artık 11 sahne ailesinin tamamını kabul eder. Asset örneklerinde tam `assetId + assetVersion` eşleşmesini ve varsa varyantı katalogla karşılaştırır; dosya yolu veya görsel verisini sahneye gömülü olarak kabul etmez. `parentId`/ `surfaceId` bağlarını ve destek yüzeyi `supportsItems` bayrağını da doğrular. Mevcut kimlik doğrulama, GM anahtarı, revizyon kontrolü, idempotency makbuzları, 4 MB belge sınırı ve 500 varlık sınırı korunur.
+
+PostgreSQL kaydı asset referansının gerçek katalog karşılığını ve yüzey semantiğini doğrular. Döndürülmüş poligon çakışması ve harita sınırı denetimi şu an istemci Harita Motoru'nda uygulanır; bu ilk dilimde sunucuda hücre bazlı hareket/yol bulma veya görüş hattı hesaplaması yapılmaz.
+
+Standalone GM arayüzü manifesti RPC'den yükler. Manifest boşsa yerleşik 10 çizim türü kullanılabilir; görsel metadata ve dosyalar yayımlandığında kategori/arama seçicisi RPC yanıtıyla dolar.
