@@ -313,7 +313,7 @@ BEGIN
       'version',1,'action','approve','requestId',v_rest_id,
       'playerId',v_player_two::text
     )::text||']]','party'),
-  (v_room,v_room_turn,v_player_two,'action',
+  (v_room,v_room_turn,v_player_two,'chat',
     '[[GM_REST_V1:'||jsonb_build_object(
       'version',1,'action','applied','requestId',v_rest_id,
       'playerId',v_player_two::text,'hitDiceCount',1
@@ -389,8 +389,10 @@ BEGIN
   END IF;
 
   -- A character who starts a long rest at 0 HP cannot receive its benefits.
+  PERFORM set_config('gm_combat.hp_write_authorized','on',true);
   UPDATE public.dnd_players SET character=jsonb_set(character,'{hp}','0'::jsonb,true)
    WHERE id=v_player_two AND room_id=v_room;
+  PERFORM set_config('gm_combat.hp_write_authorized','off',true);
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   VALUES
   (v_room,v_room_turn,v_player_one,'chat',
