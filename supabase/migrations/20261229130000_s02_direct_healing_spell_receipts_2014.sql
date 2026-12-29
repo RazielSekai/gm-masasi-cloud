@@ -314,9 +314,10 @@ DECLARE
      OR v_receipt.turn_no IS DISTINCT FROM (SELECT turn_no FROM public.dnd_rooms WHERE id=p_room_id) THEN$old$;
  v_new text := $new$OR (v_roll->>'turn_no')::integer IS DISTINCT FROM v_receipt.turn_no
      OR (v_roll->>'roll_kind'='spell_healing' AND (
-       coalesce(v_roll->>'turn_revision','') !~ '^[0-9]{1,18}
-
-       OR (v_roll->>'turn_revision')::bigint IS DISTINCT FROM p_expected_turn_revision))
+       coalesce(v_roll->>'turn_revision','')='' OR
+       length(v_roll->>'turn_revision')>18 OR
+       translate(v_roll->>'turn_revision','0123456789','')<>'' OR
+       (v_roll->>'turn_revision')::bigint IS DISTINCT FROM p_expected_turn_revision))
      OR v_receipt.turn_no IS DISTINCT FROM (SELECT turn_no FROM public.dnd_rooms WHERE id=p_room_id) THEN$new$;
  v_count integer;
 BEGIN
