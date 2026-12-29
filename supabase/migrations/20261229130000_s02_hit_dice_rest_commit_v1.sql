@@ -153,6 +153,7 @@ BEGIN
   v_resource jsonb;
   v_hit_dice jsonb;
   v_spent_map jsonb;
+  v_spent_storage jsonb;
   v_selection jsonb;
   v_spent_total_before integer := 0;
   v_die_key text;
