@@ -169,6 +169,47 @@ BEGIN
 END;
 $;
 
+-- Re-read and lock the pending save only after the encounter lock is held.
+DO $
+DECLARE
+  v_def text;
+  v_old text;
+BEGIN
+  v_def:=pg_get_functiondef(
+    'public.s02_roll_concentration_save_v1(text,text,uuid)'::regprocedure
+  );
+  v_old:=$anchor$   WHERE save_id=p_save_id AND room_id=v_room.id AND caster_member_id=v_member
+   FOR UPDATE;$anchor$;
+  IF position(v_old in v_def)=0 THEN
+    RAISE EXCEPTION 'CONCENTRATION_PENDING_INITIAL_READ_ANCHOR_MISSING';
+  END IF;
+  v_def:=replace(v_def,v_old,$replacement$   WHERE save_id=p_save_id AND room_id=v_room.id AND caster_member_id=v_member;$replacement$);
+  v_old:=$anchor$  SELECT * INTO v_player FROM public.dnd_players
+   WHERE id=v_member AND room_id=v_room.id AND role='player' FOR UPDATE;$anchor$;
+  IF position(v_old in v_def)=0 THEN
+    RAISE EXCEPTION 'CONCENTRATION_PENDING_LOCK_INSERT_ANCHOR_MISSING';
+  END IF;
+  v_def:=replace(v_def,v_old,$replacement$  SELECT * INTO v_pending FROM gm_combat.pending_concentration_saves
+   WHERE save_id=p_save_id AND room_id=v_room.id AND caster_member_id=v_member
+   FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('status','not_found','error_code','S02_CONCENTRATION_SAVE_NOT_FOUND');
+  END IF;
+  IF v_pending.status='resolved' THEN
+    RETURN coalesce(v_pending.result,jsonb_build_object('status','duplicate','save_id',p_save_id))
+      ||jsonb_build_object('status','duplicate','idempotent',true,'receipt_id',v_pending.receipt_id);
+  END IF;
+  IF v_pending.status<>'pending' THEN
+    RETURN jsonb_build_object('status','stale','error_code','S02_CONCENTRATION_SAVE_NO_LONGER_PENDING',
+      'save_id',p_save_id,'pending_status',v_pending.status);
+  END IF;
+
+  SELECT * INTO v_player FROM public.dnd_players
+   WHERE id=v_member AND room_id=v_room.id AND role='player' FOR UPDATE;$replacement$);
+  EXECUTE v_def;
+END;
+$;
+
 -- V5 is the trusted HP writer. Let its transaction pass the older death guard;
 -- ordinary client writes remain rejected.
 DO $$
