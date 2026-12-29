@@ -1354,7 +1354,7 @@ function refineExtendedGeometry(type,g,W,H,seed){
   g.towers=[{x:wall.x,y:wall.y,r:1.22,kind:'round'},{x:wall.x+wall.w,y:wall.y,r:1.22,kind:'round'},{x:wall.x,y:wall.y+wall.h,r:1.22,kind:'round'},{x:wall.x+wall.w,y:wall.y+wall.h,r:1.22,kind:'round'}];
   g.walls=[[wall.x,wall.y,wall.x+wall.w,wall.y],[wall.x,wall.y,wall.x,wall.y+wall.h],[wall.x+wall.w,wall.y,wall.x+wall.w,wall.y+wall.h],[wall.x,wall.y+wall.h,cx-gateW/2,wall.y+wall.h],[cx+gateW/2,wall.y+wall.h,wall.x+wall.w,wall.y+wall.h]];
   g.keep.x+=r.r(-.18,.18);g.barracks.x+=r.r(-.16,.16);g.stables.x+=r.r(-.16,.16);g.flags=g.towers.map((t,i)=>({x:t.x,y:t.y-1.02,color:r.i(0,3)}));
-  g.siegeEngines=[{x:wall.x+wall.w*.21,y:wall.y-1.0,kind:'ballista'},{x:wall.x+wall.w*.79,y:wall.y-1.0,kind:'trebuchet'}];
+  g.siegeEngines=[{x:wall.x+wall.w*.21,y:wall.y-1.0,kind:'ballista'},{x:wall.x+wall.w*.50,y:wall.y-1.15,kind:'ballista'},{x:wall.x+wall.w*.79,y:wall.y-1.0,kind:'trebuchet'}];
   g.armory={x:wall.x+1.6,y:wall.y+wall.h*.62,w:W*.12,h:H*.09};
  }
  if(type==='maden'){
@@ -1376,11 +1376,10 @@ function refineExtendedGeometry(type,g,W,H,seed){
   ];
   g.tracks=[g.tunnels[0].slice(0,3),g.tunnels[1].slice(),g.tunnels[4].slice(1)];
   g.supportFrames=[];
-  for(let i=1;i<=4;i++){const t=i/5,a=g.tunnels[0][1],b=g.tunnels[0][2];g.supportFrames.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,angle:0});}
-  for(let i=1;i<=4;i++){const t=i/5,a=g.tunnels[1][1],b=g.tunnels[1][2];g.supportFrames.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,angle:90});}
+  for(let i=1;i<=5;i++){const t=i/6,a=g.tunnels[0][1],b=g.tunnels[0][2];g.supportFrames.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,angle:0});}
+  for(let i=1;i<=5;i++){const t=i/6,a=g.tunnels[1][1],b=g.tunnels[1][2];g.supportFrames.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,angle:90});}
   g.carts=[{x:W*.42,y:H*.255,ore:2,rotation:0},{x:W*.70,y:H*.39,ore:1,rotation:90}];
-  const veinOffsets=[[-.62,-.34],[.22,-.55],[.68,.12],[-.18,.56],[.72,-.34],[-.72,.25]];
-  g.oreVeins=veinOffsets.map((p,i)=>({x:c[0].x+p[0],y:c[0].y+p[1],r:.16+(i%3)*.045,kind:i%3}));
+  g.oreVeins=Array.from({length:20},(_,i)=>{const row=Math.floor(i/5),col=i%5;return{x:c[0].x+(col-2)*c[0].rx*.31,y:c[0].y+(row-1.5)*c[0].ry*.31,r:.085+(i%3)*.012,kind:i%3};});
   const crystalOffsets=[[-.78,-.48],[0,-.72],[.78,-.43],[-.72,.42],[.08,.66],[.76,.38]];
   g.crystals=crystalOffsets.map((p,i)=>({x:c[2].x+p[0],y:c[2].y+p[1],h:.42+(i%3)*.12,c:i%3}));
   g.shafts=[{x:c[1].x+c[1].rx*.52,y:c[1].y-c[1].ry*.42,r:.72,kind:'lift'},{x:c[4].x-c[4].rx*.35,y:c[4].y,r:.58,kind:'vent'}];
@@ -1461,7 +1460,7 @@ function refineExtendedGeometry(type,g,W,H,seed){
   g.caveMouths=[{x:W*.11,y:H*.18,w:2.25,h:1.0},{x:W*.88,y:H*.82,w:2.15,h:.95}];
   g.camp={x:W*.14,y:H*.73,tents:[{x:W*.11,y:H*.70,w:1.8,h:1.25},{x:W*.19,y:H*.79,w:1.5,h:1.05}]};
   g.tracks=[{x:.35,y:H-.5},{x:W*.12,y:H*.84},{x:W*.22,y:H*.77},{x:W*.29,y:H*.67},{x:W*.36,y:H*.58}];
-  g.crevasses=[[{x:W*.35,y:H*.14},{x:W*.39,y:H*.22},{x:W*.36,y:H*.29}],[{x:W*.77,y:H*.22},{x:W*.73,y:H*.31},{x:W*.78,y:H*.40}],[{x:W*.82,y:H*.51},{x:W*.78,y:H*.60},{x:W*.83,y:H*.67}],[{x:W*.47,y:H*.82},{x:W*.51,y:H*.88},{x:W*.55,y:H*.92}]];
+  g.crevasses=[[{x:W*.35,y:H*.14},{x:W*.39,y:H*.22},{x:W*.36,y:H*.29}],[{x:W*.77,y:H*.22},{x:W*.73,y:H*.31},{x:W*.78,y:H*.40}],[{x:W*.82,y:H*.51},{x:W*.78,y:H*.60},{x:W*.83,y:H*.67}],[{x:W*.47,y:H*.82},{x:W*.51,y:H*.88},{x:W*.55,y:H*.92}],[{x:W*.92,y:H*.42},{x:W*.94,y:H*.48},{x:W*.91,y:H*.54}]];
   const lake=g.frozenLake,cave=g.caveMouths,camp=g.camp,trackPaths=[g.tracks],crackPaths=g.crevasses;
   const blocked=p=>ellipseContainsPoint(lake,p,.8)||cave.some(c=>rectContainsPoint(c,p,.55))||rectContainsPoint({x:camp.x-2.2,y:camp.y-2.0,w:4.6,h:3.2},p)||pathNear(trackPaths,p,1.0)||pathNear(crackPaths,p,.8);
   g.pines=safeScatter(r,17,W,H,.34,p=>blocked(p),.85,1).map((p,i)=>({x:p.x,y:p.y,r:.38+(i%3)*.07}));
@@ -1488,7 +1487,7 @@ function refineExtendedGeometry(type,g,W,H,seed){
   g.columns=columns.map((p,i)=>({x:p.x,y:p.y,r:.20+(i%3)*.06}));
   g.debris=debris.map((p,i)=>({x:p.x,y:p.y,r:.09+(i%3)*.05}));
   g.overgrowth=over.map((p,i)=>({x:p.x,y:p.y,r:.26+(i%3)*.09}));
-  g.brokenWalls=safeScatter(r,7,W,H,.16,allBlocked,.5,.8).map((p,i)=>({x1:p.x,y1:p.y,x2:p.x+(i%2?1.4:-1.4),y2:p.y+(i%3?-.65:.65),gap:.34+(i%3)*.08}));
+  g.brokenWalls=safeScatter(r,8,W,H,.16,allBlocked,.5,.8).map((p,i)=>({x1:p.x,y1:p.y,x2:p.x+(i%2?1.4:-1.4),y2:p.y+(i%3?-.65:.65),gap:.34+(i%3)*.08}));
   g.statues=[{x:W*.34,y:H*.33},{x:W*.66,y:H*.67},{x:W*.68,y:H*.17}];
   g.wells=[{x:W*.50,y:H*.50,r:.55},{x:W*.145,y:H*.30,r:.40}];
   g.monuments=[{x:W*.5,y:H*.36,kind:'obelisk',h:1.5},{x:W*.85,y:H*.56,kind:'arch',h:1.25}];
@@ -1499,7 +1498,7 @@ function refineExtendedGeometry(type,g,W,H,seed){
   g.rooms=[{x:W*.32,y:H*.19,w:W*.15,h:H*.13,kind:'captain'},{x:W*.53,y:H*.19,w:W*.15,h:H*.13,kind:'chart-room'},{x:W*.32,y:H*.68,w:W*.15,h:H*.12,kind:'galley'},{x:W*.53,y:H*.68,w:W*.15,h:H*.12,kind:'crew'}];
   g.walls=[[W*.5,H*.16,W*.5,H*.34],[W*.27,H*.36,W*.73,H*.36],[W*.27,H*.64,W*.73,H*.64]];
   g.doors=[{x:W*.5,y:H*.36,o:'h'},{x:W*.5,y:H*.64,o:'h'}];
-  g.masts=[{x:W*.5+r.r(-.22,.22),y:H*.48,r:.62}];
+  g.masts=[{x:W*.5+r.r(-.22,.22),y:H*.48,r:.62},{x:W*.5+r.r(-.18,.18),y:H*.32,r:.46}];
   g.sails=[{x:W*.38,y:H*.42,w:W*.24,h:H*.09},{x:W*.39,y:H*.55,w:W*.22,h:H*.07}];
   g.rigging=[[{x:W*.5,y:H*.48},{x:W*.22,y:H*.16}],[{x:W*.5,y:H*.48},{x:W*.78,y:H*.16}],[{x:W*.5,y:H*.48},{x:W*.18,y:H*.82}],[{x:W*.5,y:H*.48},{x:W*.82,y:H*.82}]];
   g.hatches=[{x:W*.32,y:H*.49,w:1.3,h:1.1},{x:W*.65,y:H*.49,w:1.3,h:1.1}];
@@ -1530,7 +1529,7 @@ function refineExtendedGeometry(type,g,W,H,seed){
   g.rooms=[{x:leftX,y:topY,w:sideW,h:topH,kind:'guard-post'},{x:midX,y:topY,w:midW,h:topH,kind:'interrogation'},{x:rightX,y:topY,w:sideW,h:topH,kind:'crypt'},{x:leftX,y:midY,w:sideW,h:midH,kind:'cells'},{x:midX,y:midY,w:midW,h:midH,kind:'central-hall'},{x:rightX,y:midY,w:sideW,h:midH,kind:'chapel'},{x:W*.09,y:botY,w:W*.25,h:botH,kind:'cistern'},{x:W*.66,y:botY,w:W*.25,h:botH,kind:'escape'}];
   const guard=g.rooms[0],interrogation=g.rooms[1],crypt=g.rooms[2],cellsRoom=g.rooms[3],central=g.rooms[4],chapel=g.rooms[5],cistern=g.rooms[6],escape=g.rooms[7];
   g.corridors=[[{x:guard.x+guard.w,y:guard.y+guard.h*.58},{x:W*.35,y:guard.y+guard.h*.58},{x:W*.35,y:central.y+central.h*.48},{x:central.x,y:central.y+central.h*.48}],[{x:central.x+central.w,y:central.y+central.h*.48},{x:W*.65,y:central.y+central.h*.48},{x:W*.65,y:crypt.y+crypt.h*.58},{x:crypt.x,y:crypt.y+crypt.h*.58}],[{x:cellsRoom.x+cellsRoom.w*.5,y:cellsRoom.y+cellsRoom.h},{x:cellsRoom.x+cellsRoom.w*.5,y:H*.70},{x:cistern.x+cistern.w*.5,y:cistern.y}],[{x:chapel.x+chapel.w*.5,y:chapel.y+chapel.h},{x:chapel.x+chapel.w*.5,y:H*.70},{x:escape.x+escape.w*.5,y:escape.y}]];
-  g.cells=Array.from({length:4},(_,i)=>({x:cellsRoom.x+.35+i*(cellsRoom.w-1.2)/4+r.r(-.035,.035),y:cellsRoom.y+.9,w:(cellsRoom.w-2.2)/4,h:cellsRoom.h-1.7,id:'cell-'+(i+1)}));
+  g.cells=Array.from({length:5},(_,i)=>({x:cellsRoom.x+.30+i*(cellsRoom.w-1.0)/5+r.r(-.025,.025),y:cellsRoom.y+.9,w:(cellsRoom.w-1.9)/5,h:cellsRoom.h-1.7,id:'cell-'+(i+1)}));
   g.gates=[{x:central.x-.35,y:central.y+central.h*.48,o:'v',kind:'iron'},{x:central.x+central.w-.5,y:central.y+central.h*.48,o:'v',kind:'iron'},{x:W*.5,y:H*.72,o:'h',kind:'sealed'}];
   g.guardPosts=[{x:guard.x+1.0,y:guard.y+1.0},{x:crypt.x+crypt.w-1.1,y:crypt.y+1.0},{x:central.x+central.w*.5,y:central.y+central.h*.5}];
   g.oubliettes=[{x:interrogation.x+interrogation.w*.32+r.r(-.08,.08),y:interrogation.y+interrogation.h*.6,r:.52},{x:interrogation.x+interrogation.w*.70+r.r(-.08,.08),y:interrogation.y+interrogation.h*.6,r:.48}];
