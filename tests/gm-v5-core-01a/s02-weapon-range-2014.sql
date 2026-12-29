@@ -22,6 +22,7 @@ DECLARE
   v_pc_one_state gm_combat.combatant_states%ROWTYPE;
   v_pc_two_state gm_combat.combatant_states%ROWTYPE;
   v_target_state gm_combat.combatant_states%ROWTYPE;
+  v_nearby_state gm_combat.combatant_states%ROWTYPE;
   v_turn_budget gm_combat.turn_economy%ROWTYPE;
   v_encounter_original gm_combat.encounters%ROWTYPE;
   v_apply_result jsonb;
@@ -78,7 +79,10 @@ BEGIN
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_two::text FOR UPDATE;
   SELECT * INTO v_target_state FROM gm_combat.combatant_states
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_goblin FOR UPDATE;
-  IF v_pc_one_state.actor_id IS NULL OR v_pc_two_state.actor_id IS NULL OR v_target_state.actor_id IS NULL THEN
+  SELECT * INTO v_nearby_state FROM gm_combat.combatant_states
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_nearby_npc FOR UPDATE;
+  IF v_pc_one_state.actor_id IS NULL OR v_pc_two_state.actor_id IS NULL OR v_target_state.actor_id IS NULL
+     OR v_nearby_state.actor_id IS NULL THEN
     RAISE EXCEPTION 'S02_WEAPON_RANGE_COMBATANT_SNAPSHOT_MISSING';
   END IF;
 
@@ -202,6 +206,12 @@ BEGIN
          hit_points=500,maximum_hit_points=500,armor_class=30,
          conditions='[]'::jsonb,state_revision=state_revision+1,updated_at=clock_timestamp()
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_goblin;
+
+  UPDATE gm_combat.combatant_states
+     SET sheet_snapshot=jsonb_set(coalesce(sheet_snapshot,'{}'::jsonb),'{statBlock}',
+           coalesce(sheet_snapshot->'statBlock','{}'::jsonb)||jsonb_build_object('size','Medium'),true),
+         state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_nearby_npc;
   IF NOT FOUND THEN RAISE EXCEPTION 'S02_WEAPON_RANGE_TARGET_COMBATANT_MISSING'; END IF;
 
   -- A server-owned grid is required. The helper uses closest occupied squares,
@@ -744,6 +754,13 @@ BEGIN
          source_revision=v_pc_two_state.source_revision,
          state_revision=state_revision+1,updated_at=clock_timestamp()
    WHERE room_id=v_room AND encounter_id=v_encounter_original.encounter_id AND actor_id=v_pc_two::text;
+  UPDATE gm_combat.combatant_states
+     SET sheet_snapshot=v_nearby_state.sheet_snapshot,
+         resource_snapshot=v_nearby_state.resource_snapshot,
+         conditions=v_nearby_state.conditions,
+         source_revision=v_nearby_state.source_revision,
+         state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter_original.encounter_id AND actor_id=v_nearby_npc;
   UPDATE gm_combat.combatant_states
      SET hit_points=v_target_state.hit_points,
          maximum_hit_points=v_target_state.maximum_hit_points,
