@@ -70,6 +70,21 @@ BEGIN
     RAISE EXCEPTION 'S02_SCENE_ASSET_MANIFEST_PUBLISH_FAILED: %',v_result;
   END IF;
 
+  -- Re-publishing the exact same immutable versions is idempotent.
+  v_result := public.s02_scene_asset_manifest_publish_v1(v_manifest);
+  IF v_result->>'status' <> 'published' THEN
+    RAISE EXCEPTION 'S02_SCENE_ASSET_MANIFEST_REPLAY_FAILED: %',v_result;
+  END IF;
+  v_bad_file := jsonb_set(v_manifest,'{assets,0,file}','"assets/furniture/wood-table-v2.webp"'::jsonb);
+  v_caught := false;
+  BEGIN
+    PERFORM public.s02_scene_asset_manifest_publish_v1(v_bad_file);
+  EXCEPTION WHEN OTHERS THEN
+    v_caught := SQLERRM='S02_SCENE_ASSET_VERSION_IMMUTABLE';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught THEN RAISE EXCEPTION 'S02_SCENE_ASSET_VERSION_MUTATION_ACCEPTED'; END IF;
+
   v_bad_file := jsonb_set(v_manifest,'{assets,0,file}','"../../outside.webp"'::jsonb);
   v_caught := false;
   BEGIN
@@ -184,6 +199,19 @@ BEGIN
     IF NOT v_caught THEN RAISE; END IF;
   END;
   IF NOT v_caught THEN RAISE EXCEPTION 'S02_SCENE_UNSUPPORTED_SURFACE_ACCEPTED'; END IF;
+
+  v_bad_file := jsonb_set(v_scene,'{entities,0,surfaceId}','"e-2"'::jsonb);
+  v_bad_file := jsonb_set(v_bad_file,'{entities,0,parentId}','"e-2"'::jsonb);
+  v_caught := false;
+  BEGIN
+    PERFORM public.s02_scene_save_v1(
+      'GME2E16','fixture-invite-16','fixture-gm-16',gen_random_uuid(),v_revision,v_bad_file
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_caught := SQLERRM='S02_SCENE_PARENT_CYCLE_INVALID';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught THEN RAISE EXCEPTION 'S02_SCENE_PARENT_CYCLE_ACCEPTED'; END IF;
 
   v_caught := false;
   BEGIN
