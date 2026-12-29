@@ -56,24 +56,183 @@ UPDATE gm_combat.turn_economy t
    );
 
 -- Keep movement and per-turn Cunning Action state in sync with the authoritative initiative owner.
-DO $patch_advance$
+CREATE OR REPLACE FUNCTION public.gm_v5_advance_turn_v1(
+  p_room_id uuid,
+  p_world_id uuid,
+  p_campaign_id uuid,
+  p_encounter_id uuid,
+  p_expected_revision bigint,
+  p_gm_user_id uuid,
+  p_command_id uuid,
+  p_operation_id uuid,
+  p_request_id uuid,
+  p_idempotency_key text,
+  p_request_digest text
+) RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path=pg_catalog,public,gm_combat
+AS $fn$
 DECLARE
-  v_definition text;
-  v_patched text;
+  v_encounter gm_combat.encounters%ROWTYPE;
+  v_existing gm_combat.owner_command_receipts%ROWTYPE;
+  v_turn gm_combat.turn_economy%ROWTYPE;
+  v_order jsonb;
+  v_order_count integer;
+  v_next_index integer;
+  v_next_actor text;
+  v_next_round integer;
+  v_next_turn_id uuid:=gen_random_uuid();
+  v_new_revision bigint;
+  v_event_id uuid:=gen_random_uuid();
+  v_result_id uuid:=gen_random_uuid();
+  v_receipt jsonb;
+  v_now timestamptz:=clock_timestamp();
 BEGIN
-  v_definition:=pg_get_functiondef('public.gm_v5_advance_turn_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,uuid,uuid,text,text)'::regprocedure);
-  v_patched:=regexp_replace(
-    v_definition,
-    'reaction_used[[:space:]]*=[[:space:]]*false[[:space:]]*,[[:space:]]*movement_remaining_ft[[:space:]]*=[[:space:]]*0[[:space:]]*,[[:space:]]*revision[[:space:]]*=[[:space:]]*revision[[:space:]]*\+[[:space:]]*1[[:space:]]*,[[:space:]]*updated_at[[:space:]]*=[[:space:]]*v_now',
-    'reaction_used=false,movement_remaining_ft=coalesce((SELECT movement_speed_ft FROM gm_combat.combatant_states WHERE room_id=p_room_id AND encounter_id=p_encounter_id AND actor_id=v_next_actor),0),cunning_action_used=false,dash_movement_ft=0,diagonal_steps_used=0,revision=revision+1,updated_at=v_now',
-    'g'
-  );
-  IF v_patched IS NOT DISTINCT FROM v_definition THEN
-    RAISE EXCEPTION 'ROGUE_CUNNING_ADVANCE_TURN_PATCH_ANCHOR_MISSING';
+  IF current_setting('request.jwt.claim.role',true) IS DISTINCT FROM 'service_role'
+     AND session_user NOT IN ('postgres','supabase_admin') THEN
+    RAISE EXCEPTION 'V5_TURN_ADVANCE_SERVICE_REQUIRED';
   END IF;
-  EXECUTE v_patched;
+  IF p_room_id IS NULL OR p_world_id IS NULL OR p_campaign_id IS NULL
+     OR p_encounter_id IS NULL OR p_expected_revision IS NULL OR p_expected_revision<1
+     OR p_gm_user_id IS NULL OR p_command_id IS NULL OR p_operation_id IS NULL
+     OR p_request_id IS NULL OR p_idempotency_key IS NULL
+     OR length(p_idempotency_key) NOT BETWEEN 8 AND 180
+     OR p_request_digest IS NULL OR p_request_digest !~ '^sha256:[0-9a-f]{64}$' THEN
+    RAISE EXCEPTION 'V5_TURN_ADVANCE_INPUT_INVALID';
+  END IF;
+
+  PERFORM pg_advisory_xact_lock(hashtextextended('gm_combat:room:'||p_room_id::text,0));
+  PERFORM pg_advisory_xact_lock(hashtextextended(
+    'gm_combat:turn-advance:'||p_room_id::text||':'||p_idempotency_key,0));
+
+  SELECT * INTO v_existing FROM gm_combat.owner_command_receipts
+   WHERE room_id=p_room_id AND idempotency_key=p_idempotency_key
+   FOR UPDATE;
+  IF FOUND THEN
+    IF v_existing.command_id<>p_command_id OR v_existing.request_digest<>p_request_digest THEN
+      RETURN jsonb_build_object('status','conflict','error_code','V5_TURN_ADVANCE_IDEMPOTENCY_KEY_REUSE');
+    END IF;
+    RETURN jsonb_build_object(
+      'contract_version','GM_OWNER_RESULT_V1','status','duplicate',
+      'request_id',p_request_id,'original_request_id',v_existing.request_id,
+      'command_id',v_existing.command_id,'operation_id',v_existing.operation_id,
+      'result_id',v_existing.result_id,'resulting_revision',v_existing.resulting_revision,
+      'receipt',v_existing.receipt,
+      'retry_policy',jsonb_build_object('retryable',false,'same_command_only',true,
+        'action','do_not_retry','retry_after_ms',null)
+    );
+  END IF;
+
+  SELECT * INTO v_encounter FROM gm_combat.encounters
+   WHERE encounter_id=p_encounter_id AND room_id=p_room_id
+     AND world_id=p_world_id AND campaign_id=p_campaign_id
+   FOR UPDATE;
+  IF NOT FOUND OR v_encounter.created_by IS DISTINCT FROM p_gm_user_id
+     OR v_encounter.status IS DISTINCT FROM 'active'
+     OR v_encounter.revision IS DISTINCT FROM p_expected_revision THEN
+    RETURN jsonb_build_object('status','conflict','error_code','V5_TURN_ADVANCE_ENCOUNTER_REVISION_OR_GM_MISMATCH');
+  END IF;
+
+  v_order:=v_encounter.initiative_state->'order';
+  IF jsonb_typeof(v_order) IS DISTINCT FROM 'array' OR jsonb_array_length(v_order)<1 THEN
+    RETURN jsonb_build_object('status','rejected','error_code','V5_TURN_ADVANCE_ORDER_INVALID');
+  END IF;
+  v_order_count:=jsonb_array_length(v_order);
+
+  SELECT * INTO v_turn FROM gm_combat.turn_economy
+   WHERE encounter_id=p_encounter_id AND room_id=p_room_id
+   FOR UPDATE;
+  IF NOT FOUND
+     OR v_turn.actor_id IS DISTINCT FROM v_encounter.initiative_state->>'current_actor_id'
+     OR v_turn.round_no IS DISTINCT FROM coalesce((v_encounter.initiative_state->>'round')::integer,1)
+     OR v_turn.turn_index IS DISTINCT FROM coalesce((v_encounter.initiative_state->>'turn_index')::integer,0) THEN
+    RETURN jsonb_build_object('status','conflict','error_code','V5_TURN_ADVANCE_ECONOMY_STATE_MISMATCH');
+  END IF;
+
+  v_next_index:=v_turn.turn_index+1;
+  v_next_round:=v_turn.round_no;
+  IF v_next_index>=v_order_count THEN
+    v_next_index:=0;
+    v_next_round:=v_next_round+1;
+  END IF;
+  v_next_actor:=v_order->v_next_index->>'actor_id';
+  IF v_next_actor IS NULL OR NOT EXISTS (
+    SELECT 1 FROM gm_combat.combatant_states
+     WHERE room_id=p_room_id AND encounter_id=p_encounter_id AND actor_id=v_next_actor
+  ) THEN
+    RETURN jsonb_build_object('status','rejected','error_code','V5_TURN_ADVANCE_NEXT_ACTOR_INVALID');
+  END IF;
+
+  v_new_revision:=v_encounter.revision+1;
+  UPDATE gm_combat.encounters
+     SET initiative_state=jsonb_set(
+       jsonb_set(
+         jsonb_set(initiative_state,'{round}',to_jsonb(v_next_round),true),
+         '{turn_index}',to_jsonb(v_next_index),true
+       ),
+       '{current_actor_id}',to_jsonb(v_next_actor),true
+     ),
+     revision=v_new_revision,updated_at=v_now
+   WHERE encounter_id=p_encounter_id AND room_id=p_room_id;
+
+  UPDATE gm_combat.turn_economy
+     SET turn_id=v_next_turn_id,round_no=v_next_round,turn_index=v_next_index,
+         actor_id=v_next_actor,action_used=false,bonus_action_used=false,
+         reaction_used=false,
+         movement_remaining_ft=coalesce((
+           SELECT movement_speed_ft FROM gm_combat.combatant_states
+            WHERE room_id=p_room_id AND encounter_id=p_encounter_id AND actor_id=v_next_actor
+         ),0),
+         cunning_action_used=false,dash_movement_ft=0,diagonal_steps_used=0,
+         revision=revision+1,updated_at=v_now
+   WHERE encounter_id=p_encounter_id AND room_id=p_room_id;
+
+  v_receipt:=jsonb_build_object(
+    'encounter_id',p_encounter_id,'previous_actor_id',v_turn.actor_id,
+    'current_actor_id',v_next_actor,'round',v_next_round,'turn_index',v_next_index,
+    'turn_id',v_next_turn_id,'resulting_revision',v_new_revision,'status','committed'
+  );
+
+  INSERT INTO gm_combat.domain_events(
+    event_id,operation_id,command_id,aggregate_id,world_id,campaign_id,room_id,
+    aggregate_revision,sequence_no,event_type,payload,visibility
+  ) VALUES (
+    v_event_id,p_operation_id,p_command_id,p_encounter_id,p_world_id,p_campaign_id,p_room_id,
+    v_new_revision,1,'combat.turn_advanced',v_receipt,'room'
+  );
+  INSERT INTO gm_combat.transactional_outbox(
+    event_id,aggregate_id,world_id,campaign_id,room_id,aggregate_revision,topic,payload,status
+  ) VALUES (
+    v_event_id,p_encounter_id,p_world_id,p_campaign_id,p_room_id,v_new_revision,
+    'combat.turn_advanced',jsonb_build_object('event_id',v_event_id,'encounter_id',p_encounter_id,
+      'aggregate_revision',v_new_revision,'event_type','combat.turn_advanced',
+      'turn',v_receipt),'pending'
+  );
+  INSERT INTO gm_combat.owner_command_receipts(
+    command_id,operation_id,room_id,world_id,campaign_id,request_id,
+    idempotency_key,request_digest,status,result_id,resulting_revision,
+    committed_event_ids,receipt
+  ) VALUES (
+    p_command_id,p_operation_id,p_room_id,p_world_id,p_campaign_id,p_request_id,
+    p_idempotency_key,p_request_digest,'committed',v_result_id,v_new_revision,
+    ARRAY[v_event_id],v_receipt
+  );
+
+  RETURN jsonb_build_object(
+    'contract_version','GM_OWNER_RESULT_V1','status','committed',
+    'request_id',p_request_id,'command_id',p_command_id,'operation_id',p_operation_id,
+    'result_id',v_result_id,'resulting_revision',v_new_revision,
+    'committed_event_ids',jsonb_build_array(v_event_id),'receipt',v_receipt,
+    'retry_policy',jsonb_build_object('retryable',false,'same_command_only',true,
+      'action','do_not_retry','retry_after_ms',null),'completed_at',v_now
+  );
 END;
-$patch_advance$;
+$fn$;
+
+ALTER FUNCTION public.gm_v5_advance_turn_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,uuid,uuid,text,text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.gm_v5_advance_turn_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,uuid,uuid,text,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.gm_v5_advance_turn_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,uuid,uuid,text,text) TO service_role;
 
 CREATE TABLE IF NOT EXISTS gm_scene.movement_write_receipts (
   room_id uuid NOT NULL REFERENCES public.dnd_rooms(id) ON DELETE RESTRICT,
