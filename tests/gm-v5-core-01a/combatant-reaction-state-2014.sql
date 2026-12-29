@@ -132,7 +132,8 @@ BEGIN
     RAISE EXCEPTION 'COMBATANT_REACTION_NEXT_OWN_TURN_REFRESH_INVALID';
   END IF;
 
-  -- Same actor id in another encounter must have a separate row and availability.
+  -- Reuse the room without violating its one-live-encounter invariant: this second
+  -- encounter is historical/ended, but proves reaction identity includes encounter_id.
   UPDATE gm_combat.combatant_reaction_states
      SET reaction_available=false,last_spent_at=clock_timestamp(),
          revision=revision+1,updated_at=clock_timestamp()
@@ -142,7 +143,7 @@ BEGIN
     encounter_id,room_id,world_id,campaign_id,status,revision,roster_snapshot,created_by
   ) VALUES (
     v_second_encounter,v_encounter.room_id,v_encounter.world_id,v_encounter.campaign_id,
-    'collecting_initiative',1,v_encounter.roster_snapshot,v_encounter.created_by
+    'ended',1,v_encounter.roster_snapshot,v_encounter.created_by
   );
 
   INSERT INTO gm_combat.combatant_states(
