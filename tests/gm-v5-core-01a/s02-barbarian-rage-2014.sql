@@ -554,6 +554,25 @@ BEGIN
    WHERE room_id=v_room AND encounter_id=v_encounter;
   UPDATE gm_s02.class_feature_resources SET uses_remaining=0
    WHERE room_id=v_room AND member_id=v_player_two AND feature_key='barbarian_rage';
+
+  -- The preceding shared-room Hit Die test used this same player and wrote a
+  -- fresh long-rest clock. Isolate the Rage reset test by advancing only its
+  -- synthetic fixture clock; production still enforces the real 24-hour gate.
+  PERFORM set_config('gm_s02.rest_log_authorized','on',true);
+  UPDATE public.dnd_players
+     SET character=jsonb_set(
+       coalesce(character,'{}'::jsonb),
+       '{restLog}',
+       coalesce(character->'restLog','{}'::jsonb) ||
+         jsonb_build_object(
+           'lastLongRestAt',(clock_timestamp()-interval '25 hours')::text,
+           'lastRestAt',(clock_timestamp()-interval '25 hours')::text
+         ),
+       true
+     )
+   WHERE id=v_player_two AND room_id=v_room;
+  PERFORM set_config('gm_s02.rest_log_authorized','off',true);
+
   SELECT turn_no INTO v_room_turn FROM public.dnd_rooms WHERE id=v_room;
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   VALUES
