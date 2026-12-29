@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gm-masasi.invalid/schemas/asset-manifest.v1.schema.json",
+  "title": "GM Masası Asset Manifest V1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["manifestVersion", "assets"],
+  "properties": {
+    "manifestVersion": { "const": 1 },
+    "assets": {
+      "type": "array",
+      "maxItems": 5000,
+      "items": { "$ref": "#/$defs/asset" }
+    }
+  },
+  "$defs": {
+    "asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["assetId", "version", "name", "category", "file", "format", "widthPx", "heightPx", "footprintW", "footprintH", "anchor", "defaultRotation", "renderLayer", "variants", "tags", "gameplayProperties"],
+      "properties": {
+        "assetId": { "type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,95}$" },
+        "version": { "type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,31}$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "file": { "type": "string", "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?(/|$))(?![A-Za-z][A-Za-z0-9+.-]*:)[A-Za-z0-9._/-]+\\.(png|webp|svg)$" },
+        "format": { "enum": ["png", "webp", "svg"] },
+        "widthPx": { "type": "integer", "minimum": 1, "maximum": 8192 },
+        "heightPx": { "type": "integer", "minimum": 1, "maximum": 8192 },
+        "footprintW": { "type": "number", "exclusiveMinimum": 0, "maximum": 60 },
+        "footprintH": { "type": "number", "exclusiveMinimum": 0, "maximum": 44 },
+        "anchor": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["x", "y"],
+          "properties": {
+            "x": { "type": "number", "minimum": 0, "maximum": 1 },
+            "y": { "type": "number", "minimum": 0, "maximum": 1 }
+          }
+        },
+        "defaultRotation": { "type": "number" },
+        "renderLayer": { "enum": ["zemin-dekoru", "fiziksel-nesne", "yuzey-esyasi", "karakter-tokeni", "ust-katman"] },
+        "variants": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "file"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,95}$" },
+              "file": { "type": "string", "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?(/|$))(?![A-Za-z][A-Za-z0-9+.-]*:)[A-Za-z0-9._/-]+\\.(png|webp|svg)$" },
+              "format": { "enum": ["png", "webp", "svg"] }
+            }
+          }
+        },
+        "tags": { "type": "array", "maxItems": 64, "items": { "type": "string", "maxLength": 48 } },
+        "gameplayProperties": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "blocksMovement": { "type": "boolean" },
+            "blocksVision": { "type": "boolean" },
+            "providesCover": { "type": "boolean" },
+            "interactable": { "type": "boolean" },
+            "walkable": { "type": "boolean" },
+            "supportsItems": { "type": "boolean" },
+            "collisionFootprint": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["x", "y", "w", "h"],
+              "properties": {
+                "x": { "type": "number" },
+                "y": { "type": "number" },
+                "w": { "type": "number", "exclusiveMinimum": 0, "maximum": 60 },
+                "h": { "type": "number", "exclusiveMinimum": 0, "maximum": 44 }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
