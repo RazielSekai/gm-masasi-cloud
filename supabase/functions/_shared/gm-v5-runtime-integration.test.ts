@@ -3093,11 +3093,14 @@ Deno.test("Player 2014 healing spell receipt is signed to Combat Owner and bound
         return json({status:"found",room_id:ROOM_ID,world_id:WORLD_ID,campaign_id:CAMPAIGN_ID});
       }
       if(url.endsWith("/rest/v1/rpc/gm_v5_get_runtime_verification_key_v1")){
+        const runtimePublicJwk={...pair.privateJwk} as JsonWebKey & {d?:string};
+        delete runtimePublicJwk.d;
+        runtimePublicJwk.key_ops=["verify"];
         return json({
           status:"active",
-          key_id:"gm-v5-runtime-ed25519-20261226",
-          algorithm:"EdDSA",
-          public_jwk:pair.publicJwk,
+          key_id:"runtime-key-01",
+          algorithm:"ES256",
+          public_jwk:runtimePublicJwk,
         });
       }
       if(url.endsWith("/rest/v1/rpc/gm_v5_get_active_encounter_v1")){
