@@ -36,6 +36,9 @@ DECLARE
   v_hit_die integer;
   v_ack_text text;
   v_ack_level integer;
+  v_class_level_count integer;
+  v_hit_dice_count integer;
+  v_resource_count integer;
 BEGIN
   IF auth.role() IS DISTINCT FROM 'service_role' THEN
     RAISE EXCEPTION 'CHARACTER_SAVE_SERVICE_ROLE_REQUIRED' USING ERRCODE = '42501';
@@ -105,7 +108,9 @@ BEGIN
     RAISE EXCEPTION 'CHARACTER_PROGRESSION_ENVELOPE_INVALID' USING ERRCODE = '22023';
   END IF;
 
-  IF jsonb_object_length(v_sheet->'classLevels') <> 1
+  SELECT count(*)::integer INTO v_class_level_count
+    FROM jsonb_object_keys(v_sheet->'classLevels');
+  IF v_class_level_count <> 1
      OR jsonb_array_length(v_sheet->'classOrder') <> 1 THEN
     RAISE EXCEPTION 'MULTICLASS_SAVE_NOT_YET_SUPPORTED' USING ERRCODE = '22023';
   END IF;
@@ -170,7 +175,9 @@ BEGIN
     RAISE EXCEPTION 'CHARACTER_HIT_DIE_CLASS_MISMATCH' USING ERRCODE = '22023';
   END IF;
 
-  IF jsonb_object_length(v_sheet->'hitDice') <> 1
+  SELECT count(*)::integer INTO v_hit_dice_count
+    FROM jsonb_object_keys(v_sheet->'hitDice');
+  IF v_hit_dice_count <> 1
      OR NOT (v_sheet->'hitDice' ? ('d' || v_hit_die::text))
      OR jsonb_typeof(v_sheet->'hitDice'->('d' || v_hit_die::text)) IS DISTINCT FROM 'number'
      OR v_sheet->'hitDice'->('d' || v_hit_die::text) IS DISTINCT FROM to_jsonb(v_total_level) THEN
@@ -191,7 +198,9 @@ BEGIN
   END IF;
 
   -- Validate resource balances before any legacy character write.
-  IF jsonb_object_length(v_resources) > 80 THEN
+  SELECT count(*)::integer INTO v_resource_count
+    FROM jsonb_object_keys(v_resources);
+  IF v_resource_count > 80 THEN
     RAISE EXCEPTION 'CHARACTER_RESOURCE_COUNT_INVALID' USING ERRCODE = '22023';
   END IF;
   FOR v_resource_key, v_resource IN SELECT key, value FROM jsonb_each(v_resources)
