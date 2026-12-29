@@ -3437,7 +3437,7 @@ function renderIllustratedProps(s){
   g.rooms.forEach(b=>{
    const x=b.x+b.w/2,y=b.y+b.h/2,k=b.kind;
    if(k==='library'){for(let i=0;i<4;i++){const by=b.y+.18+i*.24;o.push(box(b.x+.18,by,b.w-.36,.16,'#61432e','#2e221a',.04,.02));for(let j=0;j<Math.floor((b.w-.5)/.24);j++)o.push(book(b.x+.23+j*.24,by-.12,['#7d3938','#435d7f','#9d7a3b'][j%3]));}}
-   else if(k==='guest'||k==='servants'){for(let i=0;i<2;i++){const bx=b.x+.2+i*(b.w*.48);o.push(box(bx,y-.28,b.w*.39,.75,'#72523e','#38271b',.05,.04));o.push(box(bx+.08,y-.2,b.w*.39-.16,.24,'#b99a7a','#5a4435',.04,.03'));}}
+   else if(k==='guest'||k==='servants'){for(let i=0;i<2;i++){const bx=b.x+.2+i*(b.w*.48);o.push(box(bx,y-.28,b.w*.39,.75,'#72523e','#38271b',.05,.04));o.push(box(bx+.08,y-.2,b.w*.39-.16,.24,'#b99a7a','#5a4435',.04,.03));}}
    else if(k==='study'){o.push(smallTable(x-.48,y-.25,.96,.54));o.push('<path d="M'+(x-.3)+' '+(y-.13)+'h.6m-.6 .1h.48" stroke="#e0cca6" stroke-width=".04"/>');}
    else if(k==='dining'){o.push(smallTable(x-.55,y-.3,1.1,.62));for(let i=0;i<4;i++){const a=i*Math.PI/2,cx=x+Math.cos(a)*.72,cy=y+Math.sin(a)*.45;o.push('<rect x="'+(cx-.1)+'" y="'+(cy-.1)+'" width=".2" height=".2" rx=".04" fill="#68462d" stroke="#271b13" stroke-width=".03"/>');}}
    else if(k==='ballroom'){o.push('<ellipse cx="'+x+'" cy="'+y+'" rx="'+(b.w*.29)+'" ry="'+(b.h*.25)+'" fill="none" stroke="#d4bc90" stroke-width=".07"/><path d="M'+(x-b.w*.2)+' '+y+'h'+(b.w*.4)+'m'+(-b.w*.2)+' '+(-b.h*.18)+'v'+(b.h*.36)+'" stroke="#c3aa82" stroke-width=".05"/>');}
