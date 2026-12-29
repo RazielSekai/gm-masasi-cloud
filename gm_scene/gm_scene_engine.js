@@ -735,7 +735,7 @@ function renderToString(s,opt){opt=Object.assign({},s.settings,opt);const W=s.wi
  if(opt.grid){let d='';for(let i=1;i<W;i++)d+=`M${i} 0V${H}`;for(let j=1;j<H;j++)d+=`M0 ${j}H${W}`;o+=`<path d="${d}" stroke="#fff" stroke-opacity=".07" stroke-width=".03" fill="none"/>`}
  if(opt.vignette)o+=`<rect width="${W}" height="${H}" fill="url(#vig)"/>`;
  o+=`<g transform="translate(${W-1.6} 1.6)" opacity=".8"><circle r=".7" fill="#000" opacity=".4"/><path d="M0-.55L.18 0L0 .55L-.18 0Z" fill="#e8d9a8"/><text y="-.75" text-anchor="middle" font-size=".4" fill="#e8d9a8" font-family="serif">K</text></g>`;
- const rendered=s.entities.slice().sort((a,b)=>entityLayer(a,opt.assets)-entityLayer(b,opt.assets)||entityWorldPose(s,a).y-entityWorldPose(s,b).y||a.id.localeCompare(b.id)).map(e=>renderEntitySvg(s,e,opt.labels,opt.assets)).join('');o+='</g><g id="entities">'+rendered+'</g></g></svg>';return o}
+ const rendered=s.entities.slice().sort((a,b)=>entityLayer(a,opt.assets)-entityLayer(b,opt.assets)||entityWorldPose(s,a).y-entityWorldPose(s,b).y||a.id.localeCompare(b.id)).map(e=>renderEntitySvg(s,e,opt.labels,opt.assets,opt.assetBaseUrl)).join('');o+='</g><g id="entities">'+rendered+'</g></g></svg>';return o}
 function renderScene(t,s,opt){const h=renderToString(s,opt);if(t&&'innerHTML'in t)t.innerHTML=h;return h}
 function serializeScene(s){return JSON.stringify(s)}
 function bad(m){throw new Error('Geçersiz sahne dosyası: '+m)}
@@ -755,24 +755,34 @@ function safeAssetFile(file,format){
 function validateAssetManifest(manifest){
  const assets=Array.isArray(manifest)?manifest:manifest&&manifest.assets,version=Array.isArray(manifest)?1:manifest&&manifest.manifestVersion;
  if(version!==1||!Array.isArray(assets)||assets.length>5000)assetError('manifestVersion 1 ve en çok 5000 asset bekleniyor');
- const seen=new Set(),out=[];
+ const seen=new Set(),out=[],placements=new Set(['floor','wall','wall_mount','water','deck','roof','ceiling']);
  for(const raw of assets){
   if(!raw||typeof raw!=='object'||!ASSET_ID.test(String(raw.assetId||''))||!ASSET_VERSION.test(String(raw.version||'')))assetError('assetId veya version geçersiz');
   const key=String(raw.assetId)+'@'+String(raw.version);if(seen.has(key))assetError('yinelenen asset sürümü: '+key);seen.add(key);
   const format=String(raw.format||'').toLowerCase();
   if(!['png','webp','svg'].includes(format)||!safeAssetFile(raw.file,format))assetError('dosya yolu veya biçimi güvenli değil: '+key);
-  const positive=(v,max)=>Number.isFinite(v)&&v>0&&v<=max;
-  if(!Number.isInteger(raw.widthPx)||!Number.isInteger(raw.heightPx)||!positive(raw.widthPx,8192)||!positive(raw.heightPx,8192)||!positive(raw.footprintW,60)||!positive(raw.footprintH,44))assetError('piksel veya footprint boyutu geçersiz: '+key);
+  let sourceFile;if(raw.sourceFile!=null){if(typeof raw.sourceFile!=='string'||!safeAssetFile(raw.sourceFile,'svg'))assetError('sourceFile güvenli bir SVG yolu olmalı: '+key);sourceFile=raw.sourceFile;}
+  if(!Number.isInteger(raw.widthPx)||!Number.isInteger(raw.heightPx)||raw.widthPx<=0||raw.widthPx>8192||raw.heightPx<=0||raw.heightPx>8192||!Number.isFinite(raw.footprintW)||raw.footprintW<=0||raw.footprintW>60||!Number.isFinite(raw.footprintH)||raw.footprintH<=0||raw.footprintH>44)assetError('piksel veya footprint boyutu geçersiz: '+key);
   const anchor=raw.anchor;if(!anchor||!Number.isFinite(anchor.x)||!Number.isFinite(anchor.y)||anchor.x<0||anchor.x>1||anchor.y<0||anchor.y>1)assetError('anchor x/y 0..1 aralığında olmalı: '+key);
   const defaultRotation=Number.isFinite(raw.defaultRotation)?((raw.defaultRotation%360)+360)%360:0;
-  const layer=raw.renderLayer||'fiziksel-nesne';if(!Object.prototype.hasOwnProperty.call(ASSET_LAYERS,layer))assetError('renderLayer bilinmiyor: '+layer);
+  const layer=raw.renderLayer||'fiziksel-nesne';if(!Object.prototype.hasOwnProperty.call(ASSET_LAYERS,layer))assetError('renderLayer bilinmiyor: '+key);
+  const visualFootprintW=raw.visualFootprintW==null?raw.footprintW:raw.visualFootprintW,visualFootprintH=raw.visualFootprintH==null?raw.footprintH:raw.visualFootprintH;
+  if(!Number.isFinite(visualFootprintW)||visualFootprintW<=0||visualFootprintW>60||!Number.isFinite(visualFootprintH)||visualFootprintH<=0||visualFootprintH>44)assetError('visualFootprintW/H geçersiz: '+key);
+  const placementType=raw.placementType==null?'floor':raw.placementType;if(!placements.has(placementType))assetError('placementType bilinmiyor: '+key);
+  let allowedRotations;
+  if(raw.allowedRotations!=null){
+   if(!Array.isArray(raw.allowedRotations)||!raw.allowedRotations.length||raw.allowedRotations.length>360||raw.allowedRotations.some(v=>!Number.isInteger(v)||v<0||v>359)||new Set(raw.allowedRotations).size!==raw.allowedRotations.length||!raw.allowedRotations.includes(defaultRotation))assetError('allowedRotations geçersiz veya defaultRotation listede değil: '+key);
+   allowedRotations=raw.allowedRotations.slice();
+  }
   const gp=raw.gameplayProperties&&typeof raw.gameplayProperties==='object'?raw.gameplayProperties:{},gameplayProperties={};
   ASSET_FLAGS.forEach(k=>gameplayProperties[k]=gp[k]===true);
+  if(gp.coverLevel!=null){if(!['none','half','three-quarters','full'].includes(gp.coverLevel))assetError('coverLevel geçersiz: '+key);gameplayProperties.coverLevel=gp.coverLevel}
   if(gp.collisionFootprint!=null){const f=gp.collisionFootprint;if(!f||!['x','y','w','h'].every(k=>Number.isFinite(f[k]))||f.w<=0||f.h<=0||Math.abs(f.x)>60||Math.abs(f.y)>44||f.w>60||f.h>44)assetError('collisionFootprint geçersiz: '+key);gameplayProperties.collisionFootprint={x:f.x,y:f.y,w:f.w,h:f.h}}
   const variants=raw.variants==null?[]:raw.variants;if(!Array.isArray(variants)||variants.length>64)assetError('variants liste olmalı: '+key);
   const variantIds=new Set(),normalizedVariants=variants.map(v=>{if(!v||typeof v!=='object'||!ASSET_ID.test(String(v.id||'')))assetError('variant id geçersiz: '+key);if(variantIds.has(v.id))assetError('yinelenen variant: '+key+'/'+v.id);variantIds.add(v.id);const vf=String(v.format||format).toLowerCase();if(!['png','webp','svg'].includes(vf)||!safeAssetFile(v.file,vf))assetError('variant dosyası güvenli değil: '+key+'/'+v.id);return{id:v.id,file:v.file,format:vf}});
+  const stateOptions=raw.stateOptions==null?[]:raw.stateOptions;if(!Array.isArray(stateOptions)||stateOptions.length>64||stateOptions.some(v=>typeof v!=='string'||!ASSET_ID.test(v))||new Set(stateOptions).size!==stateOptions.length)assetError('stateOptions geçersiz: '+key);
   const tags=raw.tags==null?[]:raw.tags;if(!Array.isArray(tags)||tags.length>64||tags.some(t=>typeof t!=='string'||t.length>48||!/^[\p{L}\p{N}_ -]+$/u.test(t)))assetError('tags geçersiz: '+key);
-  out.push({assetId:raw.assetId,version:String(raw.version),name:String(raw.name||raw.assetId).slice(0,100),category:String(raw.category||'diger').slice(0,64),file:raw.file,format,widthPx:raw.widthPx,heightPx:raw.heightPx,footprintW:raw.footprintW,footprintH:raw.footprintH,anchor:{x:anchor.x,y:anchor.y},defaultRotation,renderLayer:layer,variants:normalizedVariants,tags:tags.slice(),gameplayProperties});
+  out.push({assetId:raw.assetId,version:String(raw.version),name:String(raw.name||raw.assetId).slice(0,100),category:String(raw.category||'diger').slice(0,64),file:raw.file,sourceFile,format,widthPx:raw.widthPx,heightPx:raw.heightPx,footprintW:raw.footprintW,footprintH:raw.footprintH,visualFootprintW,visualFootprintH,anchor:{x:anchor.x,y:anchor.y},defaultRotation,allowedRotations,placementType,renderLayer:layer,variants:normalizedVariants,stateOptions:stateOptions.slice(),tags:tags.slice(),gameplayProperties});
  }
  return{manifestVersion:1,assets:out};
 }
@@ -780,6 +790,14 @@ function resolveAsset(manifest,assetId,version){
  if(!ASSET_ID.test(String(assetId||''))||!ASSET_VERSION.test(String(version||'')))throw new Error('Asset kimliği ve sürümü zorunlu.');
  const m=validateAssetManifest(manifest),a=m.assets.find(x=>x.assetId===assetId&&x.version===String(version));
  if(!a)throw new Error('Asset bulunamadı veya sürümü eşleşmiyor: '+assetId+'@'+version);return a;
+}
+function resolveAssetUrl(file,assetBaseUrl){
+ const ext=String(file||'').split('.').pop().toLowerCase();
+ if(!safeAssetFile(file,ext))throw new Error('Asset dosya yolu güvenli değil.');
+ if(!assetBaseUrl)return file;
+ const base=String(assetBaseUrl).replace(/\/+$/,'')+'/';
+ if(!/^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/gm-scene-assets\/$/i.test(base))throw new Error('Asset base URL izin verilen Storage bucket adresi değil.');
+ return base+file.split('/').map(encodeURIComponent).join('/');
 }
 function normalizeRotation(v){if(!Number.isFinite(v))throw new Error('Dönüş açısı geçersiz.');return Math.round((((v%360)+360)%360)*100)/100}
 function rotatePoint(p,angle){const r=angle*Math.PI/180,c=Math.cos(r),s=Math.sin(r);return{x:p.x*c-p.y*s,y:p.x*s+p.y*c}}
@@ -832,24 +850,36 @@ function normalizeAssetState(state){
  if(state==null)return undefined;if(!state||typeof state!=='object'||Array.isArray(state)||Object.keys(state).length>32)throw new Error('Nesne durumu geçersiz.');
  const out={};for(const[k,v]of Object.entries(state)){if(!/^[A-Za-z][A-Za-z0-9_-]{0,31}$/.test(k))throw new Error('Nesne durum alanı geçersiz.');if(typeof v==='string'){if(v.length>96||/[<>]/.test(v))throw new Error('Nesne durum metni geçersiz.');out[k]=v}else if(typeof v==='boolean'||(typeof v==='number'&&Number.isFinite(v)))out[k]=v;else throw new Error('Nesne durum değeri desteklenmiyor.')}return out;
 }
+function validateAssetStateOptions(asset,state){
+ if(!state||!asset||!Array.isArray(asset.stateOptions)||!asset.stateOptions.length||state.assetState==null)return state;
+ if(typeof state.assetState!=='string'||!asset.stateOptions.includes(state.assetState))throw new Error('Bu nesne için seçilen durum desteklenmiyor.');
+ return state;
+}
 function entityLayer(e,manifest){if(e.kind==='object'&&e.assetId)return ASSET_LAYERS[resolveAsset(manifest,e.assetId,e.assetVersion).renderLayer];return e.kind==='object'?ASSET_LAYERS['fiziksel-nesne']:ASSET_LAYERS['karakter-tokeni']}
-function renderEntitySvg(s,e,labels,manifest){
+function renderEntitySvg(s,e,labels,manifest,assetBaseUrl){
  if(!e.assetId)return entSvg(e,labels);
- const a=resolveAsset(manifest,e.assetId,e.assetVersion),p=entityWorldPose(s,e),variant=e.variant&&a.variants.find(v=>v.id===e.variant),file=variant?variant.file:a.file;
- const x=-a.anchor.x*a.footprintW,y=-a.anchor.y*a.footprintH;
- const name=labels&&e.name?'<text y="'+(y+a.footprintH+.24)+'" text-anchor="middle" font-size=".34" font-family="system-ui,sans-serif" fill="#fff" stroke="#000" stroke-width=".1" paint-order="stroke">'+esc(e.name)+'</text>':'';
- return'<g class="ent asset-entity" data-id="'+esc(e.id)+'" data-asset-id="'+esc(e.assetId)+'" data-asset-version="'+esc(e.assetVersion)+'" transform="translate('+p.x+' '+p.y+') rotate('+p.rotation+')" style="cursor:grab"><image href="'+esc(file)+'" x="'+x+'" y="'+y+'" width="'+a.footprintW+'" height="'+a.footprintH+'" preserveAspectRatio="none"/>'+name+'</g>';
+ const a=resolveAsset(manifest,e.assetId,e.assetVersion),p=entityWorldPose(s,e),variant=e.variant&&a.variants.find(v=>v.id===e.variant),file=resolveAssetUrl(variant?variant.file:a.file,assetBaseUrl);
+ const vw=a.visualFootprintW||a.footprintW,vh=a.visualFootprintH||a.footprintH,x=-a.anchor.x*vw,y=-a.anchor.y*vh;
+ const name=labels&&e.name?'<text y="'+(y+vh+.24)+'" text-anchor="middle" font-size=".34" font-family="system-ui,sans-serif" fill="#fff" stroke="#000" stroke-width=".1" paint-order="stroke">'+esc(e.name)+'</text>':'';
+ return'<g class="ent asset-entity" data-id="'+esc(e.id)+'" data-asset-id="'+esc(e.assetId)+'" data-asset-version="'+esc(e.assetVersion)+'" transform="translate('+p.x+' '+p.y+') rotate('+p.rotation+')" style="cursor:grab"><image href="'+esc(file)+'" x="'+x+'" y="'+y+'" width="'+vw+'" height="'+vh+'" preserveAspectRatio="none"/>'+name+'</g>';
 }
 
-function normEnt(e,W,H,manifest){if(!e||typeof e!=='object')bad('varlık nesne olmalı');if(!ID.test(String(e.id||'')))bad('varlık kimliği geçersiz');if(!KINDS[e.kind])bad('varlık türü geçersiz');if(!Number.isFinite(e.x)||!Number.isFinite(e.y))bad('varlık konumu geçersiz');
- const actorId=e.actorId==null?'':String(e.actorId).trim();
- if(actorId&&!ACTOR_ID.test(actorId))bad('savaşçı bağlantı kimliği geçersiz');
- if(actorId&&e.kind==='object')bad('nesne savaşçıya bağlanamaz');
- if(e.assetId!=null&&e.kind!=='object')bad('asset referansı yalnızca nesne varlıklarında kullanılabilir');
- const o={id:String(e.id),kind:e.kind,name:String(e.name||'').slice(0,60),x:cl(Math.round(e.x),0,W-1),y:cl(Math.round(e.y),0,H-1)};
- if(actorId)o.actorId=actorId.toLowerCase();
- if(e.kind==='object'&&e.assetId!=null){const a=resolveAsset(manifest,e.assetId,e.assetVersion);if(e.type!=null)bad('asset tabanlı nesnede eski type alanı kullanılamaz');o.assetId=a.assetId;o.assetVersion=a.version;o.x=Math.round(e.x*100)/100;o.y=Math.round(e.y*100)/100;o.rotation=normalizeRotation(e.rotation==null?a.defaultRotation:e.rotation);if(e.variant!=null){if(!a.variants.some(v=>v.id===e.variant))bad('asset varyantı bulunamadı');o.variant=e.variant}const state=normalizeAssetState(e.state);if(state)o.state=state;if(e.parentId!=null){if(!ID.test(String(e.parentId))||e.parentId===o.id)bad('parentId geçersiz');o.parentId=String(e.parentId)}if(e.surfaceId!=null){if(!ID.test(String(e.surfaceId))||e.surfaceId===o.id)bad('surfaceId geçersiz');o.surfaceId=String(e.surfaceId)}}else if(e.kind==='object'){o.type=OBJ[e.type]?e.type:'chest'}
- if(e.avatar){if(!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]{1,200000}$/.test(e.avatar))bad('avatar biçimi geçersiz');o.avatar=e.avatar}return o}
+function normEnt(e,W,H,manifest){
+ if(!e||typeof e!=='object')bad('varlık nesne olmalı');if(!ID.test(String(e.id||'')))bad('varlık kimliği geçersiz');if(!KINDS[e.kind])bad('varlık türü geçersiz');if(!Number.isFinite(e.x)||!Number.isFinite(e.y))bad('varlık konumu geçersiz');
+ const actorId=e.actorId==null?'':String(e.actorId).trim();if(actorId&&!ACTOR_ID.test(actorId))bad('savaşçı bağlantı kimliği geçersiz');if(actorId&&e.kind==='object')bad('nesne savaşçıya bağlanamaz');if(e.assetId!=null&&e.kind!=='object')bad('asset referansı yalnızca nesne varlıklarında kullanılabilir');
+ const o={id:String(e.id),kind:e.kind,name:String(e.name||'').slice(0,60),x:cl(Math.round(e.x),0,W-1),y:cl(Math.round(e.y),0,H-1)};if(actorId)o.actorId=actorId.toLowerCase();
+ if(e.kind==='object'&&e.assetId!=null){
+  const a=resolveAsset(manifest,e.assetId,e.assetVersion);if(e.type!=null)bad('asset tabanlı nesnede eski type alanı kullanılamaz');
+  o.assetId=a.assetId;o.assetVersion=a.version;o.x=Math.round(e.x*100)/100;o.y=Math.round(e.y*100)/100;o.rotation=normalizeRotation(e.rotation==null?a.defaultRotation:e.rotation);
+  if(a.allowedRotations&&!a.allowedRotations.includes(o.rotation))bad('Bu nesne için izin verilmeyen dönüş açısı.');
+  if(e.variant!=null){if(!a.variants.some(v=>v.id===e.variant))bad('asset varyantı bulunamadı');o.variant=e.variant}
+  const state=validateAssetStateOptions(a,normalizeAssetState(e.state));if(state)o.state=state;
+  if(e.parentId!=null){if(!ID.test(String(e.parentId))||e.parentId===o.id)bad('parentId geçersiz');o.parentId=String(e.parentId)}
+  if(e.surfaceId!=null){if(!ID.test(String(e.surfaceId))||e.surfaceId===o.id)bad('surfaceId geçersiz');o.surfaceId=String(e.surfaceId)}
+ }else if(e.kind==='object'){o.type=OBJ[e.type]?e.type:'chest'}
+ if(e.avatar){if(!/^data:image\\/(png|jpeg|webp);base64,[A-Za-z0-9+\\/=]{1,200000}$/.test(e.avatar))bad('avatar biçimi geçersiz');o.avatar=e.avatar}
+ return o;
+}
 function deserializeScene(j,opt){if(typeof j!=='string'||j.length>4e6)bad('metin değil ya da çok büyük');let s;try{s=JSON.parse(j)}catch(e){bad('JSON okunamadı')}
  if(!s||typeof s!=='object')bad('kök nesne bekleniyor');if(s.schemaVersion!==SV)bad('desteklenmeyen şema sürümü: '+s.schemaVersion);if(!TYPES[s.type])bad('mekân türü bilinmiyor');
  if(typeof s.seed!=='string'||!s.seed||s.seed.length>64)bad('seed geçersiz');if(!Number.isInteger(s.width)||s.width<24||s.width>60||!Number.isInteger(s.height)||s.height<18||s.height>44)bad('harita boyutu geçersiz');
@@ -870,16 +900,22 @@ function bindEntity(s,id,actorId,encounterId){const e=find(s,id),value=String(ac
  if(!UUID.test(String(encounterId||'')))throw new Error('Aktif karşılaşma seçimi bulunamadı.');
  if(s.entities.some(x=>x!==e&&x.actorId===value))throw new Error('Bu savaşçı zaten haritada bağlı.');
  e.actorId=value;s.meta=s.meta||{};s.meta.combatEncounterId=String(encounterId).toLowerCase();return e}
-function moveEntity(s,id,p,manifest){const e=find(s,id);if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y))throw new Error('Geçersiz konum.');if(!e.assetId){e.x=cl(Math.round(p.x),0,s.width-1);e.y=cl(Math.round(p.y),0,s.height-1);return e}const old={x:e.x,y:e.y,rotation:e.rotation};e.x=Math.round(p.x*100)/100;e.y=Math.round(p.y*100)/100;if(p.rotation!=null)e.rotation=normalizeRotation(p.rotation);try{validateSceneObjects(s,manifest)}catch(err){Object.assign(e,old);throw err}return e}
-function updateEntityState(s,id,patch){
+function moveEntity(s,id,p,manifest){
+ const e=find(s,id);if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y))throw new Error('Geçersiz konum.');
+ if(!e.assetId){e.x=cl(Math.round(p.x),0,s.width-1);e.y=cl(Math.round(p.y),0,s.height-1);return e}
+ const a=resolveAsset(manifest,e.assetId,e.assetVersion),old={x:e.x,y:e.y,rotation:e.rotation};e.x=Math.round(p.x*100)/100;e.y=Math.round(p.y*100)/100;
+ if(p.rotation!=null){e.rotation=normalizeRotation(p.rotation);if(a.allowedRotations&&!a.allowedRotations.includes(e.rotation)){Object.assign(e,old);throw new Error('Bu nesne için izin verilmeyen dönüş açısı.');}}
+ try{validateSceneObjects(s,manifest)}catch(err){Object.assign(e,old);throw err}return e;
+}
+function updateEntityState(s,id,patch,manifest){
  const e=find(s,id);if(!e.assetId||e.kind!=='object')throw new Error('Durum yalnızca asset tabanlı nesnelere uygulanabilir.');
  if(!patch||typeof patch!=='object'||Array.isArray(patch))throw new Error('Nesne durumu güncellemesi nesne olmalı.');
- const current=Object.assign({},e.state||{}),merged=Object.assign(current,patch),state=normalizeAssetState(merged);
+ const current=Object.assign({},e.state||{}),merged=Object.assign(current,patch),state=validateAssetStateOptions(manifest?resolveAsset(manifest,e.assetId,e.assetVersion):null,normalizeAssetState(merged));
  if(state)e.state=state;else delete e.state;return e;
 }
-function setEntityState(s,id,nextState){
+function setEntityState(s,id,nextState,manifest){
  const e=find(s,id);if(!e.assetId||e.kind!=='object')throw new Error('Durum yalnızca asset tabanlı nesnelere uygulanabilir.');
- const state=normalizeAssetState(nextState);if(state)e.state=state;else delete e.state;return e;
+ const state=validateAssetStateOptions(manifest?resolveAsset(manifest,e.assetId,e.assetVersion):null,normalizeAssetState(nextState));if(state)e.state=state;else delete e.state;return e;
 }
 function setEntityVariant(s,id,variant,manifest){
  const e=find(s,id);if(!e.assetId||e.kind!=='object')throw new Error('Varyant yalnızca asset tabanlı nesnelere uygulanabilir.');
@@ -893,5 +929,5 @@ function detachEntity(s,id,manifest){const e=find(s,id);if(!e.parentId&&!e.surfa
 function getEntityWorldPose(s,id){return entityWorldPose(s,find(s,id))}
 function removeEntity(s,id){find(s,id);if(s.entities.some(x=>x.parentId===id||x.surfaceId===id))throw new Error('Önce bu nesneye bağlı eşyaları ayırın.');s.entities=s.entities.filter(x=>x.id!==id);if(!s.entities.some(x=>x.actorId))delete s.meta.combatEncounterId}
 function renameEntity(s,id,name){const e=find(s,id);e.name=String(name||'').slice(0,60);return e}
-const api={generateScene,renderScene,renderToString,serializeScene,deserializeScene,addEntity,bindEntity,moveEntity,updateEntityState,setEntityState,setEntityVariant,attachEntity,detachEntity,getEntityWorldPose,removeEntity,renameEntity,validateAssetManifest,resolveAsset,validateSceneObjects,TYPES,KINDS,OBJECTS:OBJ,CELL:C,version:GV,rendererVersion:GV};
+const api={generateScene,renderScene,renderToString,serializeScene,deserializeScene,addEntity,bindEntity,moveEntity,updateEntityState,setEntityState,setEntityVariant,attachEntity,detachEntity,getEntityWorldPose,removeEntity,renameEntity,validateAssetManifest,resolveAsset,resolveAssetUrl,validateSceneObjects,TYPES,KINDS,OBJECTS:OBJ,CELL:C,version:GV,rendererVersion:GV};
 if(typeof module==='object'&&module.exports)module.exports=api;else g.GMSceneEngine=api})(typeof globalThis!=='undefined'?globalThis:this);

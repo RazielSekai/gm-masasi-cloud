@@ -26,10 +26,31 @@ vm.runInNewContext(html.slice(start+marker.length,end)+'window.GMSceneAssetManif
 assert.equal(context.GMSceneEngine.version,'1.3.0');
 assert.equal(Object.keys(context.GMSceneEngine.TYPES).length,11);
 assert.equal(context.GMSceneAssetManifest.manifestVersion,1);
+const contract={manifestVersion:1,assets:[{
+  assetId:'ui.test-wall-door',version:'1.0.0',name:'Duvar Kapısı',category:'mimari',
+  file:'assets/ui.test-wall-door/1.0.0/door.png',format:'png',widthPx:512,heightPx:512,
+  footprintW:1,footprintH:1,visualFootprintW:1.5,visualFootprintH:.5,
+  anchor:{x:.5,y:.5},defaultRotation:0,allowedRotations:[0,90],placementType:'wall',
+  renderLayer:'fiziksel-nesne',variants:[],stateOptions:['closed','open'],tags:['kapı'],
+  gameplayProperties:{blocksMovement:true,blocksVision:true,providesCover:false}
+}]};
+const assetScene=context.GMSceneEngine.generateScene({type:'han',seed:'STANDALONE-ASSET-CONTRACT'});
+const door=context.GMSceneEngine.addEntity(assetScene,{kind:'object',assetId:'ui.test-wall-door',assetVersion:'1.0.0',x:8,y:8},contract);
+assert.equal(context.GMSceneEngine.resolveAsset(contract,door.assetId,door.assetVersion).placementType,'wall');
+assert.throws(()=>context.GMSceneEngine.moveEntity(assetScene,door.id,{x:8,y:8,rotation:45},contract),/izin verilmeyen dönüş/);
+const storageBase='https://test-project.supabase.co/storage/v1/object/public/gm-scene-assets/';
+assert.ok(context.GMSceneEngine.renderToString(assetScene,{assets:contract,assetBaseUrl:storageBase}).includes(storageBase+'assets/ui.test-wall-door/1.0.0/door.png'));
+
 const legacy=context.GMSceneEngine.generateScene({type:'han',seed:'STANDALONE-PARITY'});
 context.GMSceneEngine.addEntity(legacy,{kind:'object',type:'chest',name:'Sandık',x:3,y:4});
 assert.ok(context.GMSceneEngine.renderToString(legacy,{assets:context.GMSceneAssetManifest}).includes('data-id="e-1"'));
 assert.ok(html.includes('id="v5SceneAssetCategory"'));
+assert.ok(html.includes('id="v5ScenePlacementFilter"'));
+assert.ok(html.includes('id="v5SceneAssetPreview"'));
+assert.ok(html.includes('window.GMSceneAssetBaseUrl='));
+assert.ok(html.includes('assetBaseUrl:window.GMSceneAssetBaseUrl'));
+assert.ok(html.includes('data-v5-scene-state-option'));
+assert.ok(html.includes('window.GMSceneEngine.resolveAssetUrl'));
 assert.ok(html.includes('id="v5SceneAssetSearch"'));
 assert.ok(html.includes('id="v5SceneEntityAsset"'));
 assert.ok(html.includes('data-v5-scene-rotation'));

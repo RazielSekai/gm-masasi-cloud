@@ -23,3 +23,8 @@ stack = true
 
 [auth]
 enable_anonymous_sign_ins = true
+
+[storage.buckets.gm-scene-assets]
+public = true
+file_size_limit = "6MiB"
+allowed_mime_types = ["image/png", "image/webp", "image/svg+xml"]

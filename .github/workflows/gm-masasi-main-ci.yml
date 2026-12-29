@@ -86,6 +86,8 @@ jobs:
         run: node gm_scene/gm_scene_object_assets.test.js
       - name: Standalone map engine and UI parity tests
         run: node gm_scene/standalone-map-ui.test.cjs
+      - name: Scene object package importer contract tests
+        run: python gm_scene/tools/test_import_asset_library.py
 
       - name: Build and test open-source map providers
         run: |
@@ -395,12 +397,16 @@ jobs:
           done
       - name: Apply Harita Motoru asset manifest and eleven-family scene migration
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229140000_s02_scene_asset_manifest_v1.sql
+      - name: Apply object-library import contract and Storage bucket migration
+        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229150000_s02_scene_asset_import_contract_v1.sql
       - name: Seed GM-approved active encounter and S-02 initiative receipts
         run: |
           psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/npc-roster.sql
           psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/npc-initiative-receipts.sql
       - name: S-02 eleven-family scene and versioned asset acceptance
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-scene-asset-manifest-v1.sql
+      - name: S-02 source-library import metadata, state options and placement acceptance
+        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-scene-asset-import-contract-v1.sql
       - name: Install Second Wind class feature migration
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228215113_s02_second_wind_2014.sql
       - name: Second Wind S-02 receipt, HP, bonus action, idempotency and rest acceptance

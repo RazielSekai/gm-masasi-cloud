@@ -7,7 +7,8 @@ const ASSETS={manifestVersion:1,assets:[
  {assetId:'furniture.wooden-chair',version:'1.0.0',name:'Ahşap Sandalye',category:'mobilya',file:'assets/furniture/chair.png',format:'png',widthPx:256,heightPx:256,footprintW:1,footprintH:1,anchor:{x:.5,y:.5},defaultRotation:0,renderLayer:'fiziksel-nesne',variants:[],tags:['sandalye'],gameplayProperties:{blocksMovement:true,interactable:true}},
  {assetId:'furniture.wardrobe',version:'1.0.0',name:'Dolap',category:'mobilya',file:'assets/furniture/wardrobe.webp',format:'webp',widthPx:512,heightPx:512,footprintW:2,footprintH:2,anchor:{x:.5,y:.5},defaultRotation:0,renderLayer:'fiziksel-nesne',variants:[],tags:['dolap'],gameplayProperties:{blocksMovement:true,interactable:true}},
  {assetId:'decor.candle',version:'1.0.0',name:'Mum',category:'dekor',file:'assets/decor/candle.png',format:'png',widthPx:128,heightPx:256,footprintW:.25,footprintH:.35,anchor:{x:.5,y:.5},defaultRotation:0,renderLayer:'yuzey-esyasi',variants:[],tags:['mum'],gameplayProperties:{interactable:true}},
- {assetId:'decor.rug',version:'1.0.0',name:'Halı',category:'dekor',file:'assets/decor/rug.svg',format:'svg',widthPx:512,heightPx:256,footprintW:2,footprintH:1,anchor:{x:.5,y:.5},defaultRotation:0,renderLayer:'zemin-dekoru',variants:[],tags:['hali'],gameplayProperties:{walkable:true}}
+ {assetId:'decor.rug',version:'1.0.0',name:'Halı',category:'dekor',file:'assets/decor/rug.svg',format:'svg',widthPx:512,heightPx:256,footprintW:2,footprintH:1,anchor:{x:.5,y:.5},defaultRotation:0,renderLayer:'zemin-dekoru',variants:[],tags:['hali'],gameplayProperties:{walkable:true}},
+ {assetId:'furniture.restricted-door',version:'1.0.0',name:'Sınırlı Dönen Kapı',category:'kapı',file:'assets/doors/door.png',format:'png',widthPx:512,heightPx:256,footprintW:1,footprintH:1,visualFootprintW:1.5,visualFootprintH:.5,anchor:{x:.5,y:.5},defaultRotation:0,allowedRotations:[0,90],placementType:'wall',renderLayer:'fiziksel-nesne',variants:[],stateOptions:['closed','open'],tags:['kapı'],gameplayProperties:{blocksMovement:true,blocksVision:true,providesCover:false,coverLevel:'none'}}
 ]};
 const scene=(seed='ASSET-V1')=>E.generateScene({type:'han',seed});
 let passed=0;
@@ -97,10 +98,27 @@ test('Geçersiz yüzey ilişkileri ve ilişki döngüsü reddediliyor',()=>{
  assert.throws(()=>E.attachEntity(s,b.id,a.id,{x:0,y:0},ASSETS),/Döngüsel/);
 });
 
+test('Kaynak kütüphane metadata alanları korunuyor ve dönüş/durum seçenekleri doğrulanıyor',()=>{
+ const s=scene();
+ const door=E.addEntity(s,{kind:'object',assetId:'furniture.restricted-door',assetVersion:'1.0.0',x:10,y:10,rotation:90,state:{assetState:'closed'}},ASSETS);
+ const asset=E.resolveAsset(ASSETS,door.assetId,door.assetVersion);
+ assert.equal(asset.visualFootprintW,1.5);assert.equal(asset.visualFootprintH,.5);
+ assert.equal(asset.placementType,'wall');assert.deepEqual(asset.allowedRotations,[0,90]);
+ assert.deepEqual(asset.stateOptions,['closed','open']);assert.equal(asset.gameplayProperties.coverLevel,'none');
+ assert.throws(()=>E.addEntity(scene(),{kind:'object',assetId:'furniture.restricted-door',assetVersion:'1.0.0',x:10,y:10,rotation:45},ASSETS),/izin verilmeyen dönüş/);
+ assert.throws(()=>E.addEntity(scene(),{kind:'object',assetId:'furniture.restricted-door',assetVersion:'1.0.0',x:10,y:10,state:{assetState:'ajar'}},ASSETS),/durum desteklenmiyor/);
+ E.updateEntityState(s,door.id,{assetState:'open'},ASSETS);assert.equal(door.state.assetState,'open');
+ assert.throws(()=>E.updateEntityState(s,door.id,{assetState:'ajar'},ASSETS),/durum desteklenmiyor/);
+ const html=E.renderToString(s,{assets:ASSETS,assetBaseUrl:'https://test-project.supabase.co/storage/v1/object/public/gm-scene-assets/'});
+ assert.ok(html.includes('href="https://test-project.supabase.co/storage/v1/object/public/gm-scene-assets/assets/doors/door.png"'));
+ assert.ok(html.includes('width="1.5" height="0.5"'));
+ assert.throws(()=>E.renderToString(s,{assets:ASSETS,assetBaseUrl:'https://evil.invalid/assets/'}),/izin verilen Storage bucket/);
+});
+
 test('Eski v1 sahne ve gömülü SVG nesne kayıtları aynen çalışıyor',()=>{
  const s=scene();const chest=E.addEntity(s,{kind:'object',type:'chest',name:'Eski sandık',x:4,y:5});
  const loaded=E.deserializeScene(E.serializeScene(s));
  assert.deepEqual(loaded.entities[0],chest);assert.ok(E.renderToString(loaded).includes('data-id="e-1"'));
 });
 
-process.stdout.write('\n'+passed+'/8 asset yerleşim kabul testi başarılı.\n');
+process.stdout.write('\n'+passed+'/10 asset yerleşim kabul testi başarılı.\n');
