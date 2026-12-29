@@ -39,7 +39,7 @@ on:
       - 'tests/gm-v5-core-01a/s02-scene-combatant-bindings.sql'
       - 'supabase/migrations/20261228170000_s02_scene_grid_distance_2014_v1.sql'
       - 'tests/gm-v5-core-01a/s02-scene-grid-distance-2014.sql'
-      - 'supabase/migrations/20261229170000_s02_weapon_range_rules_2014.sql'
+      - 'supabase/migrations/20261229165114_s02_weapon_range_rules_2014.sql'
       - 'tests/gm-v5-core-01a/s02-weapon-range-2014.sql'
       - 's02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html'
       - 's02/GM_Masasi_A16_35_1_S02.html'
@@ -85,7 +85,7 @@ on:
       - 'tests/gm-v5-core-01a/s02-scene-combatant-bindings.sql'
       - 'supabase/migrations/20261228170000_s02_scene_grid_distance_2014_v1.sql'
       - 'tests/gm-v5-core-01a/s02-scene-grid-distance-2014.sql'
-      - 'supabase/migrations/20261229170000_s02_weapon_range_rules_2014.sql'
+      - 'supabase/migrations/20261229165114_s02_weapon_range_rules_2014.sql'
       - 'tests/gm-v5-core-01a/s02-weapon-range-2014.sql'
       - 's02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html'
       - 's02/GM_Masasi_A16_35_1_S02.html'
@@ -409,7 +409,7 @@ jobs:
       - name: Prove D&D 5e 2014 scene grid distance and creature footprints
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-scene-grid-distance-2014.sql
       - name: Apply 2014 ranged and thrown weapon normal/long range rules to S-02
-        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229170000_s02_weapon_range_rules_2014.sql
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229165114_s02_weapon_range_rules_2014.sql
       - name: Prove 2014 ranged weapon normal and long range boundaries
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-weapon-range-2014.sql
       - name: Apply authoritative 2014 Rogue Cunning Action and player movement owner
