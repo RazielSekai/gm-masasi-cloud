@@ -741,13 +741,13 @@ DECLARE
   v_saved boolean;
   v_preserve_runtime boolean := false;
   v_old_hp integer;
+  v_new_max_hp integer;
   v_field text;
   v_server_fields text[] := ARRAY[
-    'class','level','xp','hp','maxHp','hitDie','hitDice','hitDiceSpent','hpGains',
-    'classProgressionV1','classLevels','classOrder','classResources','resources',
-    'proficiencyBonus','savingThrowProficiencies','restLog','tempHp','conditions',
-    'turnEconomy','abilityScores','baseAbilityScores','racialBonuses','asiBonuses',
-    'asiChoices','featChoices','classChoices','subclasses','subclass','subclassName'
+    'hitDie','hitDice','hitDiceSpent','hpGains',
+    'classProgressionV1','classLevels','classOrder',
+    'classResources','resources','proficiencyBonus',
+    'savingThrowProficiencies','restLog','tempHp','conditions'
   ];
 BEGIN
   IF p_character IS NULL OR jsonb_typeof(p_character) IS DISTINCT FROM 'object' THEN
@@ -765,21 +765,22 @@ BEGIN
     FROM public.dnd_players
    WHERE id=v_member AND room_id=v_room.id AND role='player'
    FOR UPDATE;
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'Karakter kaydı bulunamadı';
-  END IF;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Karakter kaydı bulunamadı'; END IF;
 
-  -- Older standalone characters may store HP as numeric JSON strings.
-  -- Protect server state whenever both values are parseable.
-  v_preserve_runtime :=
-    coalesce(v_existing->>'hp','') ~ '^[0-9]+$'
-    AND coalesce(v_existing->>'maxHp','') ~ '^[0-9]+$';
+  v_preserve_runtime := false;
+  BEGIN
+    -- Older standalone records may store these values as JSON strings.
+    -- A successful integer cast, rather than the JSON scalar type, decides
+    -- whether the live HP state can be preserved safely.
+    v_old_hp := (v_existing->>'hp')::integer;
+    v_new_max_hp := (v_existing->>'maxHp')::integer;
+    v_preserve_runtime := v_old_hp >= 0 AND v_new_max_hp >= 1;
+  EXCEPTION
+    WHEN invalid_text_representation OR numeric_value_out_of_range THEN
+      v_preserve_runtime := false;
+  END;
 
   IF v_preserve_runtime THEN
-    v_old_hp := (v_existing->>'hp')::integer;
-
-    -- The V4 validator receives the existing server-owned build and runtime
-    -- projections, never the stale client's copies.
     FOREACH v_field IN ARRAY v_server_fields LOOP
       IF v_existing ? v_field THEN
         p_character := jsonb_set(p_character,ARRAY[v_field],v_existing->v_field,true);
@@ -788,16 +789,11 @@ BEGIN
       END IF;
     END LOOP;
 
-    v_old_inventory := CASE
-      WHEN jsonb_typeof(v_existing->'inventoryState')='object'
-        THEN v_existing->'inventoryState'
-      ELSE '{}'::jsonb
-    END;
-    v_new_inventory := CASE
-      WHEN jsonb_typeof(p_character->'inventoryState')='object'
-        THEN p_character->'inventoryState'
-      ELSE '{}'::jsonb
-    END;
+    -- Hit Dice spent lives in inventoryState on older character records.
+    v_old_inventory := CASE WHEN jsonb_typeof(v_existing->'inventoryState')='object'
+                            THEN v_existing->'inventoryState' ELSE '{}'::jsonb END;
+    v_new_inventory := CASE WHEN jsonb_typeof(p_character->'inventoryState')='object'
+                            THEN p_character->'inventoryState' ELSE '{}'::jsonb END;
     IF v_old_inventory ? 'hitDiceSpent' THEN
       v_new_inventory := jsonb_set(
         v_new_inventory,'{hitDiceSpent}',v_old_inventory->'hitDiceSpent',true
@@ -807,6 +803,8 @@ BEGIN
     END IF;
     p_character := jsonb_set(p_character,'{inventoryState}',v_new_inventory,true);
 
+    -- Prevent the legacy V4 validator's historical max-HP delta from
+    -- restoring current HP. It may still derive the new maximum from CON.
     PERFORM set_config('gm_combat.hp_write_authorized','on',true);
     PERFORM set_config('gm_death2014.applying','on',true);
   END IF;
@@ -850,8 +848,15 @@ BEGIN
       v_new_inventory := v_new_inventory - 'hitDiceSpent';
     END IF;
     v_after := jsonb_set(v_after,'{inventoryState}',v_new_inventory,true);
-    v_after := jsonb_set(v_after,'{hp}',to_jsonb(v_old_hp),true);
 
+    v_new_max_hp := coalesce(
+      nullif(v_after->>'maxHp','')::integer,
+      (v_existing->>'maxHp')::integer
+    );
+    v_new_max_hp := greatest(1,v_new_max_hp);
+    v_after := jsonb_set(
+      v_after,'{hp}',to_jsonb(least(greatest(0,v_old_hp),v_new_max_hp)),true
+    );
     UPDATE public.dnd_players
        SET character=v_after
      WHERE id=v_member AND room_id=v_room.id AND role='player';
