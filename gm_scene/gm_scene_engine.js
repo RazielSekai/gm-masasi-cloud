@@ -201,44 +201,46 @@ function genInn(r,W,H){
  for(let i=0;i<Math.floor(len/1.55);i++)stools.push(bs==='N'?{x:bar.x+.9+i*1.55,y:by+2.5}:{x:px-3,y:by+2.9+i*1.55});
  const fire={x:bx+.25,y:by+2.4,w:1.6,h:2.7},oven={x:bx+bw-1.85,y:by+2,w:1.6,h:2.6};
  const counter={x:kit.x+kit.w/2-1.6,y:kit.y+kit.h-2.8,w:3.2,h:1.1};
- const obs=[
-  {x:bar.x-2.1,y:bar.y-1.25,w:bar.w+4.2,h:bar.h+3.8},
-  {x:fire.x-1.65,y:fire.y-1.4,w:fire.w+3.3,h:fire.h+2.8},
-  {x:dS-1.2,y:by+bh-4.2,w:4.4,h:4.2},
-  {x:px-3.2,y:pdY-1.2,w:3.4,h:3.2},
-  {x:splitY-1,y:splitY-.9,w:2.2,h:2.4}
- ];
+ const doorBoxes=doors.map(d=>d.o==='h'?{x:d.x-1,y:d.y-.8,w:3,h:1.6}:{x:d.x-1.2,y:d.y-1,w:2.4,h:2});
+ const barBox={x:bar.x-.12,y:bar.y-.12,w:bar.w+.24,h:bar.h+.24};
+ const fixed=[barBox,{x:fire.x-.65,y:fire.y-.65,w:fire.w+1.3,h:fire.h+1.3},
+  {x:oven.x-.3,y:oven.y-.3,w:oven.w+.6,h:oven.h+.6},counter,
+  {x:gapX-1,y:splitY-.9,w:2.2,h:2.4},...doorBoxes];
+ const stoolFootprints=stools.map(t=>({x:t.x-.42,y:t.y-.42,w:.84,h:.84}));
  const tables=[];
- for(let i=0;i<520&&tables.length<r.i(4,7);i++){
-  const round=r()<.38,t={x:r.r(bx+2.9,px-2.9),y:r.r(by+2.6,splitY-2.25),round,v:r()<.4};
-  const footprint={x:t.x-1.65,y:t.y-1.65,w:3.3,h:3.3};
-  if(obs.some(o=>hit(footprint,o))||tables.some(o=>Math.hypot(o.x-t.x,o.y-t.y)<3.65))continue;
+ for(let i=0;i<900&&tables.length<r.i(4,7);i++){
+  const round=r()<.38,t={x:r.r(bx+2.9,px-2.9),y:r.r(by+2.8,splitY-2.15),round,v:r()<.4};
+  const footprint={x:t.x-1.55,y:t.y-1.55,w:3.1,h:3.1};
+  if(fixed.some(o=>hit(footprint,o,.08))||stoolFootprints.some(o=>hit(footprint,o,.08))||
+     tables.some(o=>Math.hypot(o.x-t.x,o.y-t.y)<3.55))continue;
   tables.push(t);
  }
- const tableFootprints=tables.map(t=>({x:t.x-1.7,y:t.y-1.7,w:3.4,h:3.4}));
- const stoolFootprints=stools.map(t=>({x:t.x-.42,y:t.y-.42,w:.84,h:.84}));
+ const tableFootprints=tables.map(t=>({x:t.x-1.6,y:t.y-1.6,w:3.2,h:3.2}));
  const rugs=[];
- for(let i=0,n=r.i(1,3),tries=0;tries<n&&rugs.length<n&&tries<160;tries++){
-  const u={x:r.r(bx+4,px-4),y:r.r(by+4,splitY-2.4),rx:r.r(1.7,2.8),ry:r.r(1.1,1.8),c:r.i(0,3)};
+ for(let i=0,n=r.i(1,3),tries=0;tries<n&&rugs.length<n&&tries<220;tries++){
+  const u={x:r.r(bx+4,px-4),y:r.r(by+4,splitY-2.4),rx:r.r(1.5,2.4),ry:r.r(1,1.6),c:r.i(0,3)};
   const footprint={x:u.x-u.rx,y:u.y-u.ry,w:u.rx*2,h:u.ry*2};
-  if(obs.some(o=>hit(footprint,o))||tableFootprints.some(o=>hit(footprint,o,.12))||stoolFootprints.some(o=>hit(footprint,o,.15))||rugs.some(p=>hit(footprint,{x:p.x-p.rx,y:p.y-p.ry,w:p.rx*2,h:p.ry*2},.2)))continue;
+  if(fixed.some(o=>hit(footprint,o,.1))||tableFootprints.some(o=>hit(footprint,o,.08))||
+     stoolFootprints.some(o=>hit(footprint,o,.1))||
+     rugs.some(p=>hit(footprint,{x:p.x-p.rx,y:p.y-p.ry,w:p.rx*2,h:p.ry*2},.15)))continue;
   rugs.push(u);
  }
  const sleep={x:bx+1,y:splitY+.35,w:hall.w-2,h:by+bh-splitY-.7,beds:[]};
  const bedCount=cl(Math.floor((sleep.w-1)/2.5),2,5);
  for(let i=0;i<bedCount;i++)sleep.beds.push({x:sleep.x+.55+i*(sleep.w-1.7)/bedCount,y:sleep.y+Math.max(.5,(sleep.h-2.0)/2),w:Math.max(1.05,(sleep.w-1.8)/bedCount-.25),h:Math.min(2.0,sleep.h-.8),cover:r.i(0,2)});
  const stairs={x:sto.x+sto.w-4.2,y:sto.y+1,w:3.4,h:2.4,sleeping:sleep},barrels=[];
- for(let i=0,n=r.i(6,9);i<700&&barrels.length<n;i++){
+ for(let i=0,n=r.i(6,9);i<900&&barrels.length<n;i++){
   const z=r()<.7?sto:kit,x=r.r(z.x+1.15,z.x+z.w-1.15),y=r.r(z.y+1,z.y+z.h-1),box={x:x-.5,y:y-.5,w:1,h:1};
-  const doorBoxes=doors.map(d=>d.o==='h'?{x:d.x-1,y:d.y-.8,w:3,h:1.6}:{x:d.x-1.2,y:d.y-1,w:2.4,h:2});
-  if(hit(box,stairs,.2)||hit(box,oven,.4)||hit(box,counter,.35)||doorBoxes.some(d=>hit(box,d,.1))||barrels.some(o=>Math.hypot(o.x-x,o.y-y)<1.25))continue;
+  if(hit(box,stairs,.2)||hit(box,oven,.4)||hit(box,counter,.35)||doorBoxes.some(d=>hit(box,d,.1))||
+     barrels.some(o=>Math.hypot(o.x-x,o.y-y)<1.25))continue;
   barrels.push({x,y});
  }
  const storageProps=[];
- for(let i=0,n=r.i(1,3),tries=0;tries<n&&storageProps.length<n&&tries<180;tries++){
+ for(let i=0,n=r.i(1,3),tries=0;tries<n&&storageProps.length<n&&tries<240;tries++){
   const x=r.r(sto.x+1.6,sto.x+sto.w-1.6),y=r.r(sto.y+3.65,sto.y+sto.h-.8),box={x:x-.48,y:y-.48,w:.96,h:.96};
-  const doorBoxes=doors.map(d=>d.o==='h'?{x:d.x-1,y:d.y-.8,w:3,h:1.6}:{x:d.x-1.2,y:d.y-1,w:2.4,h:2});
-  if(hit(box,stairs,.2)||hit(box,oven,.2)||hit(box,counter,.2)||doorBoxes.some(d=>hit(box,d,.1))||barrels.some(p=>hit(box,{x:p.x-.45,y:p.y-.45,w:.9,h:.9},.15))||storageProps.some(p=>Math.hypot(p.x-x,p.y-y)<1.35))continue;
+  if(hit(box,stairs,.2)||hit(box,oven,.2)||hit(box,counter,.2)||doorBoxes.some(d=>hit(box,d,.1))||
+     barrels.some(p=>hit(box,{x:p.x-.45,y:p.y-.45,w:.9,h:.9},.15))||
+     storageProps.some(p=>Math.hypot(p.x-x,p.y-y)<1.35))continue;
   storageProps.push({x,y,kind:i%2?'sack':'crate'});
  }
  const porch={x:dS-1.5,y:by+bh+.08,w:5,h:1.35};
@@ -263,12 +265,7 @@ function genDungeon(r,W,H){
  const center=o=>({x:Math.floor(o.x+o.w/2),y:Math.floor(o.y+o.h/2)});
  const connect=(a,b)=>{
   let{x,y}=center(a);const t=center(b),horizontalFirst=r()<.5;
-  const move=axis=>{
-   while(axis?x!==t.x:y!==t.y){
-    if(g[y][x]==='#')g[y][x]=',';
-    if(axis)x+=Math.sign(t.x-x);else y+=Math.sign(t.y-y);
-   }
-  };
+  const move=axis=>{while(axis?x!==t.x:y!==t.y){if(g[y][x]==='#')g[y][x]=',';if(axis)x+=Math.sign(t.x-x);else y+=Math.sign(t.y-y)}};
   if(horizontalFirst){move(1);move(0)}else{move(0);move(1)}
  };
  for(let i=1;i<rooms.length;i++)connect(rooms[i-1],rooms[i]);
@@ -282,56 +279,67 @@ function genDungeon(r,W,H){
   if((vertical&&!horizontal)||(horizontal&&!vertical))
    if(!doors.some(d=>Math.abs(d.x-x)<2&&Math.abs(d.y-y)<2))doors.push({x,y,o:vertical?'h':'v'});
  }
- const used=new Set(doors.map(d=>d.x+','+d.y)),pillars=[],traps=[],chests=[];
- rooms.forEach(o=>{
-  if(o.w>=8&&o.h>=7)[[2,2],[o.w-3,2],[2,o.h-3],[o.w-3,o.h-3]].forEach(([dx,dy])=>{
-   const x=o.x+dx,y=o.y+dy,key=x+','+y;
-   if(!used.has(key)){pillars.push({x,y});used.add(key)}
-  });
- });
+ const fixtures=[];
+ const reserve=(x,y,w,h,kind)=>{if(w>0&&h>0)fixtures.push({x,y,w,h,kind})};
  const altar={x:Math.floor(big.x+big.w/2)-1,y:big.y+1,w:2,h:1};
- for(let i=0;i<2;i++)used.add((altar.x+i)+','+altar.y);
- rooms.filter(o=>o!==big&&o.kind==='cells').slice(0,1).forEach(o=>{
-  const count=Math.max(2,Math.min(4,Math.floor((o.w-1)/1.2)));
-  for(let i=0;i<count;i++){
-   const trap={x:o.x+1+i,y:o.y+Math.floor(o.h/2)},key=trap.x+','+trap.y;
-   if(used.has(key)||traps.some(p=>Math.abs(p.x-trap.x)<=1&&Math.abs(p.y-trap.y)<=1))continue;
-   traps.push(trap);used.add(key);
-  }
- });
- for(let i=0,n=r.i(3,5);i<650&&chests.length<n;i++){
-  const o=r.p(rooms),x=o.x+r.p([0,o.w-1]),y=o.y+r.i(0,o.h-1),key=x+','+y;
-  if(used.has(key)||doors.some(d=>Math.abs(d.x-x)+Math.abs(d.y-y)<2))continue;
-  used.add(key);chests.push({x,y});
- }
- const reserved=[];
- const reserve=(x,y,w,h)=>{if(w>0&&h>0)reserved.push({x,y,w,h})};
  rooms.forEach(o=>{
   const x=o.x,y=o.y,w=o.w,h=o.h,cx=x+w/2,cy=y+h/2;
   if(o.kind==='library'){
-   reserve(x+.3,y+.42,w-.6,.42);reserve(x+.3,y+.42+(h-.9),w-.6,.42);
+   reserve(x+.3,y+.42,w-.6,.42,'bookshelf');
+   reserve(x+.3,y+.42+(h-.9),w-.6,.42,'bookshelf');
   }else if(o.kind==='cells'){
-   reserve(x+.4,y+.5,w-.8,h-1);
+   reserve(x+.4,y+.5,w-.8,h-1,'cell-bars');
   }else if(o.kind==='crypt'){
-   const count=Math.max(1,Math.floor((w-1)/2.4));
-   for(let k=0;k<count;k++)reserve(x+.5+k*2.25,cy-.42,1.7,.9);
+   for(let k=0;k<Math.max(1,Math.floor((w-1)/2.4));k++)reserve(x+.65+k*2.25,cy-.42,1.55,.86,'tomb');
   }else if(o.kind==='guard'){
-   reserve(cx-.8,cy-.6,1.6,1.2);
-   reserve(x+.35,y+.35,.95,1.5);
+   reserve(cx-.8,cy-.6,1.6,1.2,'guard-desk');
+   reserve(x+.35,y+.35,.95,1.5,'guard-spears');
   }else if(o.kind==='barracks'){
-   for(let k=0;k<2;k++)reserve(x+.4,y+.55+k*(h-1.55),w-.8,.78);
-  }else if(o.kind==='storage'){
-   reserve(x+.5,y+.5,w-1,.42);
+   for(let k=0;k<2;k++)reserve(x+.4,y+.55+k*(h-1.55),w-.8,.78,'bunk');
   }else if(o.kind==='treasury'){
-   reserve(cx-1.5,cy-.8,3,1.6);
+   reserve(cx-1.5,cy-.8,3,1.6,'treasure-pile');
+  }else if(o.kind==='storage'){
+   reserve(x+.5,y+.5,w-1,.42,'storage-shelf');
   }
  });
- reserve(altar.x-.25,altar.y-.15,2.5,1.3);
- pillars.forEach(p=>reserve(p.x,p.y,1,1));
- traps.forEach(p=>reserve(p.x,p.y,1,1));
- chests.forEach(p=>reserve(p.x,p.y,1,1));
- doors.forEach(p=>reserve(p.x,p.y,1,1));
- return{grid:g.map(row=>row.join('')),rooms,doors,pillars,traps,chests,altar,tints:rooms.map(()=>r.i(0,3)),reserved};
+ reserve(altar.x-.25,altar.y-.15,2.5,1.3,'ritual-altar');
+ const pillars=[],traps=[],chests=[];
+ const canPlace=(box)=>{
+  if(fixtures.some(f=>hit(box,f,.12)))return false;
+  if(doors.some(d=>Math.abs(d.x-(box.x+.5))+Math.abs(d.y-(box.y+.5))<1.65))return false;
+  if([...pillars,...traps,...chests].some(p=>hit(box,{x:p.x,y:p.y,w:1,h:1},.12)))return false;
+  return true;
+ };
+ rooms.forEach(o=>{
+  if(o.w<8||o.h<7)return;
+  [[2,2],[o.w-3,2],[2,o.h-3],[o.w-3,o.h-3]].forEach(([dx,dy])=>{
+   const x=o.x+dx,y=o.y+dy,box={x,y,w:1,h:1};
+   if(canPlace(box))pillars.push({x,y});
+  });
+ });
+ const corridorCells=[];
+ for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++)if(g[y][x]===',')corridorCells.push({x,y});
+ for(let i=0,n=r.i(2,4),tries=0;tries<n&&traps.length<n&&tries<600;tries++){
+  if(!corridorCells.length)break;
+  const c=r.p(corridorCells),box={x:c.x,y:c.y,w:1,h:1};
+  if(!canPlace(box))continue;
+  traps.push({x:c.x,y:c.y});
+ }
+ const chestCandidates=[];
+ rooms.forEach(o=>{
+  const xs=[o.x,o.x+o.w-1],ys=[o.y,o.y+o.h-1];
+  [[xs[0],ys[0]],[xs[1],ys[0]],[xs[0],ys[1]],[xs[1],ys[1]]].forEach(([x,y])=>chestCandidates.push({x,y}));
+  for(let yy=o.y+1;yy<o.y+o.h-1;yy++)for(let xx=o.x+1;xx<o.x+o.w-1;xx++)chestCandidates.push({x:xx,y:yy});
+ });
+ for(let i=0,n=r.i(3,5),tries=0;tries<n&&chests.length<n&&tries<chestCandidates.length*3;tries++){
+  const c=chestCandidates[tries%chestCandidates.length],box={x:c.x,y:c.y,w:1,h:1};
+  if(!canPlace(box))continue;
+  chests.push({x:c.x,y:c.y});
+ }
+ const reserved=fixtures.map(({x,y,w,h})=>({x,y,w,h}));
+ doors.forEach(d=>reserved.push({x:d.x,y:d.y,w:1,h:1}));
+ [...pillars,...traps,...chests].forEach(p=>reserved.push({x:p.x,y:p.y,w:1,h:1}));
+ return{grid:g.map(row=>row.join('')),rooms,doors,pillars,traps,chests,altar,tints:rooms.map(()=>r.i(0,3)),fixtures,reserved};
 }
 
 /* ---------- KÖY / KASABA ---------- */
@@ -343,10 +351,7 @@ function genVillage(r,W,H){
  ];
  const roadY=x=>{
   const xx=cl(x,0,W);
-  for(let i=0;i<road.length-1;i++){
-   const a=road[i],b=road[i+1];
-   if(xx>=a.x&&xx<=b.x){const t=(xx-a.x)/(b.x-a.x);return a.y+(b.y-a.y)*t}
-  }
+  for(let i=0;i<road.length-1;i++){const a=road[i],b=road[i+1];if(xx>=a.x&&xx<=b.x){const t=(xx-a.x)/(b.x-a.x);return a.y+(b.y-a.y)*t}}
   return mainStart;
  };
  const square={x:W*r.r(.395,.445),y:H*r.r(.405,.455),w:W*r.r(.18,.22),h:H*r.r(.20,.25)};
@@ -366,7 +371,7 @@ function genVillage(r,W,H){
   const house={x,y,w,h,kind,doorSide,roof:r.i(0,4),windows:r.i(2,4),id:'house-'+(i+1),variant:r.i(0,3)};
   houses.push(house);
   const dx=x+w/2,doorY=doorSide==='s'?y+h+.22:y-.22,edgeY=roadY(dx);
-  const branch=[{x:dx,y:doorY},{x:dx+r.r(-.28,.28),y:(doorY+edgeY)/2},{x:dx+r.r(-.4,.4),y:edgeY}];
+  const branch=[{x:dx,y:doorY},{x:dx+r.r(-.28,.28),y:(doorY+edgeY)/2},{x:dx+r.r(-.4,.4),y:edgeY};
   branches.push(branch);
   if(i%3!==1){
    const gw=Math.max(.9,w*.28),gh=.72,side=i%2===0?-1:1;
@@ -375,28 +380,43 @@ function genVillage(r,W,H){
    if(garden)gardens.push(garden);
   }
   if(kind==='barn'||kind==='stable'){
-   const candidate={x:x+w+.68,y:y+h*.72,r:r.r(.34,.55)};
-   const box={x:candidate.x-candidate.r,y:candidate.y-candidate.r,w:candidate.r*2,h:candidate.r*2};
+   const candidate={x:x+w+.68,y:y+h*.72,r:r.r(.34,.55)},box={x:candidate.x-candidate.r,y:candidate.y-candidate.r,w:candidate.r*2,h:candidate.r*2};
    if(!houses.some(q=>q!==house&&hit(box,q,.3))&&!gardens.some(g=>hit(box,g,.25))&&!fields.some(f=>hit(box,f,.25))&&!hit(box,square,.25)&&scenePathDistance(road,candidate.x,candidate.y)>candidate.r+2.1&&!branches.some(p=>scenePathDistance(p,candidate.x,candidate.y)<candidate.r+1))hay.push(candidate);
   }
+ }
+ for(let i=hay.length-1;i>=0;i--){
+  const h=hay[i],box={x:h.x-h.r,y:h.y-h.r,w:h.r*2,h:h.r*2};
+  if(houses.some(b=>hit(box,b,.3))||gardens.some(g=>hit(box,g,.2))||fields.some(f=>hit(box,f,.2))||hit(box,square,.2)||scenePathDistance(road,h.x,h.y)<h.r+2)hay.splice(i,1);
+ }
+ for(let i=gardens.length-1;i>=0;i--){
+  const a=gardens[i],cx=a.x+a.w/2,cy=a.y+a.h/2;
+  if(houses.some(h=>hit(a,h,.35))||fields.some(f=>hit(a,f,.25))||hit(a,square,.25)||scenePathDistance(road,cx,cy)<.9||branches.some(p=>scenePathDistance(p,cx,cy)<Math.max(a.w,a.h)*.5+.65))gardens.splice(i,1);
  }
  const f0=fields[0],f1=fields[1];
  [[f0.x,f0.y,f0.x+f0.w,f0.y],[f0.x,f0.y,f0.x,f0.y+f0.h],[f0.x,f0.y+f0.h,f0.x+f0.w,f0.y+f0.h],
   [f1.x,f1.y,f1.x+f1.w,f1.y],[f1.x+f1.w,f1.y,f1.x+f1.w,f1.y+f1.h],[f1.x,f1.y+f1.h,f1.x+f1.w,f1.y+f1.h]].forEach((p,i)=>fences.push({x1:p[0],y1:p[1],x2:p[2],y2:p[3],gate:i%3===0}));
  for(let i=0;i<4;i++){
   const x=W*(.16+i*.22),side=i%2===0?-1:1,y=roadY(x)+side*2.65,box={x:x-.42,y:y-.42,w:.84,h:.84};
-  if(!hit(box,square,.3)&&!houses.some(h=>hit(box,h,.55))&&!fields.some(f=>hit(box,f,.25)))lamps.push({x,y});
+  if(!hit(box,square,.3)&&!houses.some(h=>hit(box,h,.55))&&!fields.some(f=>hit(box,f,.25))&&!gardens.some(g=>hit(box,g,.25))&&!branches.some(p=>scenePathDistance(p,x,y)<1.2))lamps.push({x,y});
  }
  const trees=[];
- for(let i=0,tries=0;tries<950&&trees.length<42;tries++){
-  const side=i%4,x=side===0?r.r(.5,W-.5):side===1?r.r(.5,W-.5):side===2?r.r(.7,W*.17):r.r(W*.83,W-.7);
+ for(let tries=0;tries<1200&&trees.length<42;tries++){
+  const side=tries%4,x=side===0?r.r(.5,W-.5):side===1?r.r(.5,W-.5):side===2?r.r(.7,W*.17):r.r(W*.83,W-.7);
   const y=side===0?r.r(.5,H*.12):side===1?r.r(H*.87,H-.5):r.r(.5,H-.5),radius=r.r(.55,1.15);
   const box={x:x-radius,y:y-radius,w:radius*2,h:radius*2};
-  if(Math.abs(y-roadY(x))<radius+2.7||hit(box,square,.75)||houses.some(b=>hit(box,b,.6))||fields.some(f=>hit(box,f,.35)||gardens.some(g=>hit(box,g,.35))||hay.some(h=>Math.hypot(h.x-x,h.y-y)<h.r+radius+.35)||lamps.some(l=>Math.hypot(l.x-x,l.y-y)<radius+.7)||branches.some(p=>scenePathDistance(p,x,y)<radius+1.15)||trees.some(t=>Math.hypot(t.x-x,t.y-y)<t.r+radius+.45))continue;
+  if(Math.abs(y-roadY(x))<radius+2.7||hit(box,square,.75)||houses.some(b=>hit(box,b,.6))||
+     fields.some(f=>hit(box,f,.35))||gardens.some(g=>hit(box,g,.35))||
+     hay.some(h=>Math.hypot(h.x-x,h.y-y)<h.r+radius+.35)||
+     lamps.some(l=>Math.hypot(l.x-x,l.y-y)<radius+.7)||
+     branches.some(p=>scenePathDistance(p,x,y)<radius+1.15)||
+     trees.some(t=>Math.hypot(t.x-x,t.y-y)<t.r+radius+.45))continue;
   trees.push({x,y,r:radius,k:r()<.32?1:0});
  }
  const well={x:square.x+square.w*r.r(.42,.58),y:square.y+square.h*r.r(.42,.58)};
- for(let i=0;i<6;i++)lamps.push({x:square.x+1+i*(square.w-2)/5,y:i%2?square.y+.45:square.y+square.h-.45});
+ for(let i=0;i<6;i++){
+  const x=square.x+1+i*(square.w-2)/5,y=i%2?square.y+.45:square.y+square.h-.45,box={x:x-.18,y:y-.18,w:.36,h:.36};
+  if(!hit(box,{x:well.x-.8,y:well.y-.8,w:1.6,h:1.6},.1))lamps.push({x,y});
+ }
  const entrances=[{x:0,y:road[0].y},{x:W,y:road[road.length-1].y}];
  return{square,road,branches,houses,fences,fields,gardens,trees,well,lamps,hay,entrances};
 }
@@ -831,7 +851,7 @@ function rDungeon(s){const g=s.geometry,W=s.width,H=s.height,D=sub(s,'z'),G=g.gr
  let mo='';for(let i=0;i<6;i++){const r=D.p(g.rooms);mo+=cir(r.x+D.r(.5,r.w-.5),r.y+D.r(.5,r.h-.5),D.r(.4,1.1))}o+=`<path d="${mo}" fill="#3e5a38" opacity=".35" filter="url(#rough)"/>`;
  const used=new Set([...g.pillars,...g.traps,...g.chests].map(p=>p.x+','+p.y));for(let i=0;i<2;i++)used.add((g.altar.x+i)+','+g.altar.y);g.doors.forEach(d=>used.add(d.x+','+d.y));
  const wc=[];for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++)if(fl(x,y)&&G[y][x]==='.')[[0,-1],[0,1],[-1,0],[1,0]].forEach(([dx,dy])=>{if(!fl(x+dx,y+dy))wc.push([x,y,dx,dy])});
- const free=()=>{for(let k=0;k<50;k++){const r=D.p(g.rooms),x=r.x+D.i(0,r.w-1),y=r.y+D.i(0,r.h-1);if(!used.has(x+','+y)){used.add(x+','+y);return[x,y]}}return null};
+ const free=()=>{for(let k=0;k<120;k++){const r=D.p(g.rooms),x=r.x+D.i(0,r.w-1),y=r.y+D.i(0,r.h-1),box={x,y,w:1,h:1};if(!used.has(x+','+y)&&!g.reserved.some(p=>hit(box,p,.12))){used.add(x+','+y);return[x,y]}}return null};
  for(let i=0;i<16;i++){const e=wc.length?D.p(wc):null;if(!e)break;const x=e[0]+.5-e[2]*.1+D.r(-.2,.2),y=e[1]+.5-e[3]*.1+D.r(-.2,.2);for(let k=0,n=D.i(3,5);k<n;k++)o+=rock(D,x+D.r(-.35,.35),y+D.r(-.3,.3),D.r(.1,.24),PAL.dun)}
  g.rooms.forEach(r=>[[r.x,r.y,1,1],[r.x+r.w,r.y,-1,1],[r.x,r.y+r.h,1,-1],[r.x+r.w,r.y+r.h,-1,-1]].forEach(([cx,cy,sx,sy])=>{if(D()<.45){const L=D.r(.9,1.5);let d='';for(let k=0;k<=4;k++){const a=k*Math.PI/8;d+=`M${cx} ${cy}L${(cx+sx*Math.cos(a)*L).toFixed(2)} ${(cy+sy*Math.sin(a)*L).toFixed(2)}`}for(let k=1;k<=3;k++){const r2=L*k/3.4;d+=`M${(cx+sx*r2).toFixed(2)} ${cy}Q${(cx+sx*r2*.7).toFixed(2)} ${(cy+sy*r2*.7).toFixed(2)} ${cx} ${(cy+sy*r2).toFixed(2)}`}o+=`<path d="${d}" fill="none" stroke="#d8d8e0" stroke-width=".025" opacity=".5"/>`}}));
  g.traps.forEach(t=>o+=`<rect x="${t.x+.06}" y="${t.y+.06}" width=".88" height=".88" fill="#7a2f2f" opacity=".45" stroke="#3a1111" stroke-width=".05"/><path d="M${t.x+.2} ${t.y+.2}h.6v.6h-.6z" fill="none" stroke="#3a1111" stroke-width=".03" opacity=".7"/><path d="M${t.x+.25} ${t.y+.7}l.1-.3l.1.3M${t.x+.55} ${t.y+.7}l.1-.3l.1.3M${t.x+.4} ${t.y+.45}l.08-.22l.08.22" stroke="#c9c9d0" stroke-width=".04" fill="none"/><circle cx="${t.x+.2}" cy="${t.y+.2}" r=".03" fill="#c9c9d0"/><circle cx="${t.x+.8}" cy="${t.y+.8}" r=".03" fill="#c9c9d0"/>`);
@@ -866,7 +886,7 @@ function rInn(s){const g=s.geometry,W=s.width,H=s.height,b=g.building,D=sub(s,'h
  g.rugs.forEach(u=>{const c=['#7a2a2a','#2a4a7a','#5a6a2a'][u.c%3];let fr='';for(let k=0;k<14;k++){const t=k*Math.PI/7;fr+=`M${(u.x+Math.cos(t)*u.rx).toFixed(2)} ${(u.y+Math.sin(t)*u.ry).toFixed(2)}l${(Math.cos(t)*.18).toFixed(2)} ${(Math.sin(t)*.18).toFixed(2)}M${(u.x-Math.cos(t)*u.rx).toFixed(2)} ${(u.y-Math.sin(t)*u.ry).toFixed(2)}l${(-Math.cos(t)*.18).toFixed(2)} ${(-Math.sin(t)*.18).toFixed(2)}`}
   o+=`<path d="${fr}" stroke="#e6c46a" stroke-width=".04"/><ellipse cx="${u.x}" cy="${u.y}" rx="${u.rx}" ry="${u.ry}" fill="${c}" opacity=".88"/><ellipse cx="${u.x}" cy="${u.y}" rx="${u.rx*.82}" ry="${u.ry*.8}" fill="none" stroke="#e6c46a" stroke-width=".07"/><path d="M${u.x-u.rx*.4} ${u.y}L${u.x} ${u.y-u.ry*.45}L${u.x+u.rx*.4} ${u.y}L${u.x} ${u.y+u.ry*.45}Z" fill="none" stroke="#e6c46a" stroke-width=".05" opacity=".8"/><circle cx="${u.x}" cy="${u.y}" r=".14" fill="#e6c46a" opacity=".8"/>`});
  const br=g.bar,N=g.barSide==='N';
- o+=N?`<rect x="${br.x}" y="${b.y+.2}" width="${br.w}" height=".5" fill="#4a2f18" stroke="#1d1008" stroke-width=".04"/>`:`<rect x="${b.x+hall.w-.7}" y="${br.y}" width=".5" height="${br.h}" fill="#4a2f18" stroke="#1d1008" stroke-width=".04"/>`;
+  
  for(let i=0;i<Math.floor(br.w>br.h?br.w:br.h)*1.6;i++){const t=i/1.6+.3,x=N?br.x+t:b.x+hall.w-.45,y=N?b.y+.45:br.y+t;if(t>(N?br.w:br.h)-.2)break;o+=`<rect x="${(x-.06).toFixed(2)}" y="${(y-.12).toFixed(2)}" width=".12" height=".24" rx=".04" fill="${D.p(['#2e7d4a','#7a2a2a','#c9a14a','#2a4a7a','#6a3a7a'])}" stroke="#111" stroke-width=".02"/>`}
  o+=`<rect x="${br.x+.1}" y="${br.y+.12}" width="${br.w}" height="${br.h}" fill="#000" opacity=".3"/><rect x="${br.x}" y="${br.y}" width="${br.w}" height="${br.h}" rx=".1" fill="#5a3a1c" stroke="#2a190a" stroke-width=".06"/><rect x="${br.x+.08}" y="${br.y+.08}" width="${br.w-.16}" height="${br.h-.16}" fill="#7a5128"/>`;
  let bg='';for(let k=1;k<4;k++)bg+=N?`M${br.x+.2} ${br.y+.08+k*br.h/4}h${br.w-.4}`:`M${br.x+.08+k*br.w/4} ${br.y+.2}v${br.h-.4}`;o+=`<path d="${bg}" stroke="#5a3a1c" stroke-width=".02" opacity=".8"/>`;
@@ -879,8 +899,8 @@ function rInn(s){const g=s.geometry,W=s.width,H=s.height,b=g.building,D=sub(s,'h
   o+=`<circle cx="${t.x-.3}" cy="${t.y-.1}" r=".16" fill="#e8e4d8" stroke="#9a9588" stroke-width=".02"/><circle cx="${t.x+.3}" cy="${t.y+.15}" r=".16" fill="#e8e4d8" stroke="#9a9588" stroke-width=".02"/><circle cx="${t.x+.05}" cy="${t.y-.05}" r=".11" fill="#8a6a2a" stroke="#3a2a0a" stroke-width=".03"/><path d="M${t.x+.16} ${t.y-.05}q.1 0 .1.06" stroke="#3a2a0a" stroke-width=".03" fill="none"/><circle cx="${t.x+.05}" cy="${t.y+.3}" r=".06" fill="#ffe27a"/>${lp(t.x+.05,t.y+.3,.9,'fire',.28)}`});
  [[g.fireplace,3.3],[g.oven,2]].forEach(([f,rr],k)=>{const cx=f.x+f.w/2,cy=f.y+f.h/2;o+=lp(cx,cy,rr+(k?0:2.4),'fire',k?.55:.7)+`<rect x="${f.x-.12}" y="${f.y-.12}" width="${f.w+.24}" height="${f.h+.24}" fill="#4d4a52" stroke="#25232a" stroke-width=".07"/><path d="M${f.x-.12} ${f.y+.35}h${f.w+.24}M${f.x-.12} ${f.y+f.h-.35}h${f.w+.24}M${f.x+.5} ${f.y-.12}v${f.h+.24}" stroke="#2c2a30" stroke-width=".04"/><rect x="${f.x+.2}" y="${f.y+.2}" width="${f.w-.4}" height="${f.h-.4}" fill="#150b0b"/><rect x="${cx-.5}" y="${cy-.09}" width="1" height=".18" rx=".08" fill="#5a3418" transform="rotate(20 ${cx} ${cy})"/><rect x="${cx-.5}" y="${cy-.09}" width="1" height=".18" rx=".08" fill="#4a2a12" transform="rotate(-24 ${cx} ${cy})"/><path d="M${cx-.3} ${cy+.2}Q${cx-.4} ${cy-.3} ${cx-.1} ${cy-.5}Q${cx} ${cy-.1} ${cx+.15} ${cy-.4}Q${cx+.4} ${cy-.1} ${cx+.3} ${cy+.2}Z" fill="#ff7a1a"/><path d="M${cx-.18} ${cy+.2}Q${cx-.2} ${cy-.1} ${cx} ${cy-.3}Q${cx+.2} ${cy-.05} ${cx+.18} ${cy+.2}Z" fill="#ffc84a"/><path d="M${cx-.07} ${cy+.18}Q${cx-.05} ${cy} ${cx} ${cy-.1}Q${cx+.07} ${cy} ${cx+.07} ${cy+.18}Z" fill="#fff0a0"/>`;for(let i=0;i<6;i++)o+=`<circle cx="${(cx+D.r(-.5,.5)).toFixed(2)}" cy="${(cy+D.r(.1,.35)).toFixed(2)}" r=".03" fill="#ff9a3a"/>`});
  g.barrels.forEach(p=>{let st='';for(let k=0;k<8;k++){const t=k*Math.PI/8;st+=`M${(p.x+Math.cos(t)*.34).toFixed(2)} ${(p.y+Math.sin(t)*.34).toFixed(2)}L${(p.x-Math.cos(t)*.34).toFixed(2)} ${(p.y-Math.sin(t)*.34).toFixed(2)}`}o+=`<circle cx="${p.x+.05}" cy="${p.y+.06}" r=".4" fill="#000" opacity=".3"/><circle cx="${p.x}" cy="${p.y}" r=".4" fill="#7a4e26" stroke="#2f1d0e" stroke-width=".05"/><circle cx="${p.x}" cy="${p.y}" r=".33" fill="#8a5a2c"/><path d="${st}" stroke="#4a2c12" stroke-width=".025"/><circle cx="${p.x}" cy="${p.y}" r=".26" fill="none" stroke="#c9a14a" stroke-width=".04"/><circle cx="${p.x+.1}" cy="${p.y-.1}" r=".04" fill="#2a190a"/>`});
- for(let i=0;i<4;i++){const x=D.r(sto.x+1,sto.x+sto.w-1),y=D.r(sto.y+3.8,sto.y+sto.h-1);if(x>sto.x+sto.w-4.4&&y<sto.y+3.6)continue;o+=i%2?`<ellipse cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" rx=".42" ry=".34" fill="#c9b27a" stroke="#6a5a30" stroke-width=".04"/><path d="M${(x-.2).toFixed(2)} ${y.toFixed(2)}q.2-.15.4 0" stroke="#6a5a30" stroke-width=".03" fill="none"/>`:`<rect x="${(x-.4).toFixed(2)}" y="${(y-.4).toFixed(2)}" width=".8" height=".8" fill="#8a6a3a" stroke="#3a2412" stroke-width=".05"/><path d="M${(x-.4).toFixed(2)} ${(y-.4).toFixed(2)}l.8 .8M${(x+.4).toFixed(2)} ${(y-.4).toFixed(2)}l-.8 .8" stroke="#5a4020" stroke-width=".04"/>`}
- const kx=kit.x+kit.w/2-1.6,ky=kit.y+kit.h-2.8;o+=`<rect x="${kx+.1}" y="${ky+.12}" width="3.2" height="1.1" fill="#000" opacity=".3"/><rect x="${kx}" y="${ky}" width="3.2" height="1.1" rx=".06" fill="#8a6a3a" stroke="#3a2412" stroke-width=".06"/><circle cx="${kx+.8}" cy="${ky+.55}" r=".36" fill="#3a3d45" stroke="#15161a" stroke-width=".05"/><circle cx="${kx+.8}" cy="${ky+.55}" r=".26" fill="#6a4a2a"/><rect x="${kx+1.7}" y="${ky+.25}" width=".9" height=".6" fill="#c9b27a" stroke="#6a5a30" stroke-width=".03"/><path d="M${kx+1.8} ${ky+.4}h.7M${kx+1.8} ${ky+.55}h.7" stroke="#8a7a50" stroke-width=".02"/><circle cx="${kx+2.9}" cy="${ky+.5}" r=".12" fill="#c0392b"/>`;
+  g.storageProps.forEach(p=>{if(p.kind==="sack")o+=`<ellipse cx="${p.x}" cy="${p.y}" rx=".42" ry=".34" fill="#c9b27a" stroke="#6a5a30" stroke-width=".04"/><path d="M${p.x-.2} ${p.y}q.2-.15.4 0" stroke="#6a5a30" stroke-width=".03" fill="none"/>`;else o+=`<rect x="${p.x-.4}" y="${p.y-.4}" width=".8" height=".8" fill="#8a6a3a" stroke="#3a2412" stroke-width=".05"/><path d="M${p.x-.4} ${p.y-.4}l.8 .8M${p.x+.4} ${p.y-.4}l-.8 .8" stroke="#5a4020" stroke-width=".04"/>`});
+ const kx=g.counter.x,ky=g.counter.y;o+=`<rect x="${kx+.1}" y="${ky+.12}" width="3.2" height="1.1" fill="#000" opacity=".3"/><rect x="${kx}" y="${ky}" width="3.2" height="1.1" rx=".06" fill="#8a6a3a" stroke="#3a2412" stroke-width=".06"/><circle cx="${kx+.8}" cy="${ky+.55}" r=".36" fill="#3a3d45" stroke="#15161a" stroke-width=".05"/><circle cx="${kx+.8}" cy="${ky+.55}" r=".26" fill="#6a4a2a"/><rect x="${kx+1.7}" y="${ky+.25}" width=".9" height=".6" fill="#c9b27a" stroke="#6a5a30" stroke-width=".03"/><path d="M${kx+1.8} ${ky+.4}h.7M${kx+1.8} ${ky+.55}h.7" stroke="#8a7a50" stroke-width=".02"/><circle cx="${kx+2.9}" cy="${ky+.5}" r=".12" fill="#c0392b"/>`;
  const st=g.stairs;o+=`<rect x="${st.x}" y="${st.y}" width="${st.w}" height="${st.h}" fill="#7a5a3a" stroke="#2a190a" stroke-width=".06"/>`;for(let i=1;i<8;i++)o+=`<path d="M${(st.x+i*st.w/8).toFixed(2)} ${st.y}v${st.h}" stroke="#3a2412" stroke-width=".06"/><path d="M${(st.x+i*st.w/8+.05).toFixed(2)} ${st.y}v${st.h}" stroke="#b88a5a" stroke-width=".02" opacity=".6"/>`;o+=`<rect x="${st.x}" y="${st.y-.1}" width="${st.w}" height=".16" fill="#4a2f18"/><rect x="${st.x}" y="${st.y+st.h-.06}" width="${st.w}" height=".16" fill="#4a2f18"/><path d="M${st.x+.2} ${st.y+st.h/2}h${st.w-.5}l-.3-.2m.3.2l-.3.2" stroke="#e8d9a8" stroke-width=".06" fill="none" opacity=".5"/>`;
  if(st.sleeping){const sl=st.sleeping;o+='<rect x="'+sl.x+'" y="'+sl.y+'" width="'+sl.w+'" height="'+sl.h+'" fill="#392d28" opacity=".22"/>';sl.beds.forEach(bed=>{o+='<rect x="'+bed.x+'" y="'+bed.y+'" width="'+bed.w+'" height="'+bed.h+'" rx=".12" fill="#5c4332" stroke="#241912" stroke-width=".08"/><rect x="'+(bed.x+.1)+'" y="'+(bed.y+.12)+'" width="'+Math.max(.35,bed.w-.2)+'" height=".42" rx=".06" fill="'+(bed.cover===0?'#a4a0a0':bed.cover===1?'#6d7890':'#8d5d57')+'"/><path d="M'+(bed.x+.15)+' '+(bed.y+.7)+'h'+(bed.w-.3)+'" stroke="#d2b68b" stroke-width=".05"/>'});o+='<rect x="'+(sl.x+.16)+'" y="'+(sl.y+.18)+'" width="'+Math.min(1.45,sl.w*.16)+'" height=".45" fill="#8a6a3a" stroke="#3a2412" stroke-width=".05"/>';}g.walls.forEach(w=>{const L=Math.hypot(w[2]-w[0],w[3]-w[1]);o+=`<path d="M${w[0]} ${w[1]}L${w[2]} ${w[3]}" stroke="#2e1d10" stroke-width=".6" stroke-linecap="square"/><path d="M${w[0]} ${w[1]}L${w[2]} ${w[3]}" stroke="#7c746a" stroke-width=".44" stroke-dasharray=".72 .08"/><path d="M${w[0]} ${w[1]}L${w[2]} ${w[3]}" stroke="#665e54" stroke-width=".18" stroke-dasharray=".36 .44" stroke-dashoffset=".3"/>`;for(let t=0;t<=L+.01;t+=Math.max(3.5,L/Math.round(L/4))){const x=w[0]+(w[2]-w[0])*(L?t/L:0),y=w[1]+(w[3]-w[1])*(L?t/L:0);o+=`<rect x="${(x-.3).toFixed(2)}" y="${(y-.3).toFixed(2)}" width=".6" height=".6" fill="#4a2f18" stroke="#1d1008" stroke-width=".04"/><path d="M${(x-.3).toFixed(2)} ${(y-.3).toFixed(2)}l.6 .6" stroke="#2a190a" stroke-width=".03"/>`}});
  g.windows.forEach(w=>{const hz=w.o==='h',vx=w.x===b.x?1:w.x===b.x+b.w?-1:0,vy=w.y===b.y?1:w.y===b.y+b.h?-1:0;if(hz&&w.y===b.y)o+=`<polygon points="${w.x},${w.y+.2} ${w.x+1.6},${w.y+.2} ${w.x+4.6},${w.y+4.4} ${w.x+3},${w.y+4.4}" fill="url(#shaft)" opacity=".5"/>`;else if(!hz&&w.x===b.x)o+=`<polygon points="${w.x+.2},${w.y} ${w.x+.2},${w.y+1.6} ${w.x+4.2},${w.y+3.6} ${w.x+4.2},${w.y+2}" fill="url(#shaft)" opacity=".45"/>`;
@@ -1307,7 +1327,7 @@ function renderScene(t,s,opt){const h=renderToString(s,opt);if(t&&'innerHTML'in 
 function serializeScene(s){return JSON.stringify(s)}
 function bad(m){throw new Error('Geçersiz sahne dosyası: '+m)}
 function chk(v,d){if(d>8||v==null)return;if(typeof v==='number'){if(!Number.isFinite(v))bad('sayı değeri sonsuz veya geçersiz')}else if(typeof v==='string'){if(!/^[\w#.,\- ]{0,2000}$/.test(v))bad('izin verilmeyen karakter')}else if(Array.isArray(v)){if(v.length>3000)bad('liste çok büyük');v.forEach(x=>chk(x,d+1))}else if(typeof v==='object')Object.values(v).forEach(x=>chk(x,d+1))}
-const NEED={orman:['clearings','path','trees','bushes','rocks','stumps','flowers'],magara:['grid','rooms','stalagmites','crystals','pebbles','puddles','dark'],han:['building','hall','kitchen','store','walls','doors','windows','bar','stools','fireplace','oven','tables','rugs','stairs','barrels'],zindan:['grid','rooms','doors','pillars','traps','chests','altar','tints'],koy:['square','road','branches','houses','fences','fields','gardens','trees','well','lamps','hay','entrances'],mahalle:['streets','blocks','buildings','courtyards','arcades','trees','lamps','drains','benches','entrances'],pazar:['square','lanes','shops','stalls','carts','crates','lamps','fountain','banners','entrances'],tapinak:['outer','nave','sanctuary','altar','pews','columns','windows','sideAltars','candles','lamps','banners','entrance','mosaic','steps'],demirci:['room','forge','chimney','workbench','anvil','waterTrough','racks','windows','tools','coal','bars','wood','door','bellows','quenchBucket','entrances'],mezarlik:['bounds','gate','walls','mausoleums','path','graves','statues','trees','shrubs','lamps','flowers','crypt','entrances'],liman:['water','quay','docks','vessels','warehouse','fishMarket','crane','crates','barrels','bollards','lamps','shoreline','entrances'],kale:['moat','wall','walls','towers','gate','gatehouse','keep','courtyard','barracks','stables','bridge','flags','well','siegeEngines','entrances'],maden:['chambers','tunnels','tracks','supportFrames','carts','oreVeins','shafts','pools','crystals','props','entrances'],kanalizasyon:['channels','walkways','chambers','grates','pipes','bridges','gates','ladders','debris','vents','entrances'],buyucu_kulesi:['cx','cy','outerR','innerR','rooms','walls','shelves','desks','crystals','runes','windows','portal','stairs','entrances'],bataklik:['pools','islands','channels','reeds','deadTrees','logs','boardwalks','hummocks','entrances'],col:['dunes','canyon','oasis','pools','rocks','palms','tents','trail','well','entrances'],tundra:['snowDrifts','iceFields','frozenLake','crevasses','caveMouths','rocks','pines','tracks','camp','entrances'],harabe:['streets','plazas','structures','brokenWalls','columns','debris','overgrowth','statues','wells','entrances'],gemi:['hull','deck','rooms','walls','doors','masts','sails','rigging','hatches','wheel','cannons','cargo','entrances'],malikane:['grounds','courtyard','mainHall','wings','rooms','walls','doors','windows','stairs','gardens','fountain','serviceCorridors','entrances'],kale_alti_zindan:['rooms','corridors','cells','gates','guardPosts','oubliettes','tortureChamber','chapel','crypts','staircases','escapeTunnels','waterChannels','entrances'],tarikat_mabedi:['bounds','rooms','passages','secretEntrances','ritualHall','altar','idol','initiation','cells','archive','guardPosts','braziers','runes','escapeRoutes','entrances']}
+const NEED={orman:['clearings','path','trees','bushes','rocks','stumps','flowers'],magara:['grid','rooms','stalagmites','crystals','pebbles','puddles','dark'],han:['building','hall','kitchen','store','walls','doors','windows','bar','stools','fireplace','oven','counter','tables','rugs','stairs','barrels','storageProps'],zindan:['grid','rooms','doors','pillars','traps','chests','altar','tints','fixtures','reserved'],koy:['square','road','branches','houses','fences','fields','gardens','trees','well','lamps','hay','entrances'],mahalle:['streets','blocks','buildings','courtyards','arcades','trees','lamps','drains','benches','entrances'],pazar:['square','lanes','shops','stalls','carts','crates','lamps','fountain','banners','entrances'],tapinak:['outer','nave','sanctuary','altar','pews','columns','windows','sideAltars','candles','lamps','banners','entrance','mosaic','steps'],demirci:['room','forge','chimney','workbench','anvil','waterTrough','racks','windows','tools','coal','bars','wood','door','bellows','quenchBucket','entrances'],mezarlik:['bounds','gate','walls','mausoleums','path','graves','statues','trees','shrubs','lamps','flowers','crypt','entrances'],liman:['water','quay','docks','vessels','warehouse','fishMarket','crane','crates','barrels','bollards','lamps','shoreline','entrances'],kale:['moat','wall','walls','towers','gate','gatehouse','keep','courtyard','barracks','stables','bridge','flags','well','siegeEngines','entrances'],maden:['chambers','tunnels','tracks','supportFrames','carts','oreVeins','shafts','pools','crystals','props','entrances'],kanalizasyon:['channels','walkways','chambers','grates','pipes','bridges','gates','ladders','debris','vents','entrances'],buyucu_kulesi:['cx','cy','outerR','innerR','rooms','walls','shelves','desks','crystals','runes','windows','portal','stairs','entrances'],bataklik:['pools','islands','channels','reeds','deadTrees','logs','boardwalks','hummocks','entrances'],col:['dunes','canyon','oasis','pools','rocks','palms','tents','trail','well','entrances'],tundra:['snowDrifts','iceFields','frozenLake','crevasses','caveMouths','rocks','pines','tracks','camp','entrances'],harabe:['streets','plazas','structures','brokenWalls','columns','debris','overgrowth','statues','wells','entrances'],gemi:['hull','deck','rooms','walls','doors','masts','sails','rigging','hatches','wheel','cannons','cargo','entrances'],malikane:['grounds','courtyard','mainHall','wings','rooms','walls','doors','windows','stairs','gardens','fountain','serviceCorridors','entrances'],kale_alti_zindan:['rooms','corridors','cells','gates','guardPosts','oubliettes','tortureChamber','chapel','crypts','staircases','escapeTunnels','waterChannels','entrances'],tarikat_mabedi:['bounds','rooms','passages','secretEntrances','ritualHall','altar','idol','initiation','cells','archive','guardPosts','braziers','runes','escapeRoutes','entrances']}
 
 // Asset Manifest V1 is separate from the scene document. Scene instances store references only.
 const ASSET_ID=/^[a-z0-9][a-z0-9._-]{0,95}$/i,ASSET_VERSION=/^[a-z0-9][a-z0-9._-]{0,31}$/i;
