@@ -1,6 +1,6 @@
-import { generateFull as generateTown } from "./vendor/src/engine2/generate";
-import { MAP_SIZE_BY_SIZE } from "./vendor/src/engine1/buildings";
-import type { GenerateOptions, Scene } from "./vendor/src/types";
+import { generateFull as generateTown } from "../vendor/src/engine2/generate";
+import { MAP_SIZE_BY_SIZE } from "../vendor/src/engine1/buildings";
+import type { GenerateOptions, Scene } from "../vendor/src/types";
 
 export const TOWN_FORGE_VERSION = "1.3.1";
 export const TOWN_FORGE_ENGINE = 2;
