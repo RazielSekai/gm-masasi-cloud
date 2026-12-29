@@ -762,7 +762,7 @@ function validateAssetManifest(manifest){
   const format=String(raw.format||'').toLowerCase();
   if(!['png','webp','svg'].includes(format)||!safeAssetFile(raw.file,format))assetError('dosya yolu veya biçimi güvenli değil: '+key);
   const positive=(v,max)=>Number.isFinite(v)&&v>0&&v<=max;
-  if(!positive(raw.widthPx,8192)||!positive(raw.heightPx,8192)||!positive(raw.footprintW,60)||!positive(raw.footprintH,44))assetError('piksel veya footprint boyutu geçersiz: '+key);
+  if(!Number.isInteger(raw.widthPx)||!Number.isInteger(raw.heightPx)||!positive(raw.widthPx,8192)||!positive(raw.heightPx,8192)||!positive(raw.footprintW,60)||!positive(raw.footprintH,44))assetError('piksel veya footprint boyutu geçersiz: '+key);
   const anchor=raw.anchor;if(!anchor||!Number.isFinite(anchor.x)||!Number.isFinite(anchor.y)||anchor.x<0||anchor.x>1||anchor.y<0||anchor.y>1)assetError('anchor x/y 0..1 aralığında olmalı: '+key);
   const defaultRotation=Number.isFinite(raw.defaultRotation)?((raw.defaultRotation%360)+360)%360:0;
   const layer=raw.renderLayer||'fiziksel-nesne';if(!Object.prototype.hasOwnProperty.call(ASSET_LAYERS,layer))assetError('renderLayer bilinmiyor: '+layer);
@@ -771,7 +771,7 @@ function validateAssetManifest(manifest){
   if(gp.collisionFootprint!=null){const f=gp.collisionFootprint;if(!f||!['x','y','w','h'].every(k=>Number.isFinite(f[k]))||f.w<=0||f.h<=0||Math.abs(f.x)>60||Math.abs(f.y)>44||f.w>60||f.h>44)assetError('collisionFootprint geçersiz: '+key);gameplayProperties.collisionFootprint={x:f.x,y:f.y,w:f.w,h:f.h}}
   const variants=raw.variants==null?[]:raw.variants;if(!Array.isArray(variants)||variants.length>64)assetError('variants liste olmalı: '+key);
   const variantIds=new Set(),normalizedVariants=variants.map(v=>{if(!v||typeof v!=='object'||!ASSET_ID.test(String(v.id||'')))assetError('variant id geçersiz: '+key);if(variantIds.has(v.id))assetError('yinelenen variant: '+key+'/'+v.id);variantIds.add(v.id);const vf=String(v.format||format).toLowerCase();if(!['png','webp','svg'].includes(vf)||!safeAssetFile(v.file,vf))assetError('variant dosyası güvenli değil: '+key+'/'+v.id);return{id:v.id,file:v.file,format:vf}});
-  const tags=raw.tags==null?[]:raw.tags;if(!Array.isArray(tags)||tags.length>64||tags.some(t=>typeof t!=='string'||t.length>48||!/^[\w -]+$/.test(t)))assetError('tags geçersiz: '+key);
+  const tags=raw.tags==null?[]:raw.tags;if(!Array.isArray(tags)||tags.length>64||tags.some(t=>typeof t!=='string'||t.length>48||!/^[\p{L}\p{N}_ -]+$/u.test(t)))assetError('tags geçersiz: '+key);
   out.push({assetId:raw.assetId,version:String(raw.version),name:String(raw.name||raw.assetId).slice(0,100),category:String(raw.category||'diger').slice(0,64),file:raw.file,format,widthPx:raw.widthPx,heightPx:raw.heightPx,footprintW:raw.footprintW,footprintH:raw.footprintH,anchor:{x:anchor.x,y:anchor.y},defaultRotation,renderLayer:layer,variants:normalizedVariants,tags:tags.slice(),gameplayProperties});
  }
  return{manifestVersion:1,assets:out};
