@@ -64,5 +64,5 @@ assert.ok(html.includes('window.GMSceneEngine.setEntityState'));
 assert.ok(html.includes('window.GMSceneEngine.addEntity(v5SceneState.scene,entityInput,manifest)'));
 assert.ok(html.includes('window.GMSceneEngine.deserializeScene(JSON.stringify(data.scene),{assets:window.GMSceneAssetManifest})'));
 assert.ok(!html.includes("const objectType=kind==='object'?'chest':undefined;"));
-assert.ok(html.includes('On bir deterministik mekân türü.'));
-process.stdout.write('GEÇTİ Standalone motorda ana motorla bayt düzeyinde sürüm eşitliği; 11 mekân, eski nesne, asset kategori/arama/seçim ve döndürme kontrolleri doğrulandı.\n');
+assert.ok(html.includes('On beş deterministik mekân türü.'));
+process.stdout.write('GEÇTİ Standalone motorda ana motorla bayt düzeyinde sürüm eşitliği; 15 mekân, eski nesne, asset kategori/arama/seçim ve döndürme kontrolleri doğrulandı.\n');
