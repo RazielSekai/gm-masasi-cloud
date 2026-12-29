@@ -158,6 +158,7 @@ function progressionEnvelope(projection: Obj, customSubclass: string | null): Ob
       savingThrows: raw.savingThrows, subclass: raw.subclass,
       subclassSource: raw.subclassSource, asiLevels: raw.asiLevels,
       features: raw.features, derived: raw.derived,
+      multiclassProficiencies: raw.multiclassProficiencies,
     };
   }
   const pending = Array.isArray(projection.pendingChoices)
