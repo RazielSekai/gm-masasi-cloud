@@ -1,23 +1,23 @@
 # GM Masası — Tek Resmî Test Arayüzü
 
 
-> **Test ve oyuncu kabulü için tek geçerli arayüz:** [GM Masası A16.35.1 · S-02 canlı arayüzünü aç](https://cdn.jsdelivr.net/gh/RazielSekai/gm-masasi-cloud@bcbf5a0a38133a6e12a1622d9d25c01404716759/s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html)
+> **Test ve oyuncu kabulü için tek geçerli arayüz:** [GM Masası A16.35.1 · S-02 canlı arayüzünü aç](https://cdn.jsdelivr.net/gh/RazielSekai/gm-masasi-cloud@a8a51f8d11993d8830b39e2d5600840b510e21cf/s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html)
 >
 > Eski V5 test HTML'si artık ayrı bir arayüz olarak kullanılmaz; eski adresi aynı güncel arayüze yönlendirilir. Tarihî HTML dosyaları kaynak/karşılaştırma amacıyla depoda kalabilir, ancak test başlangıç noktası değildir.
 
 ## Canlı oyuncu arayüzü
 
-[GM Masası A16.35.1 · S-02 canlı arayüzünü aç](https://cdn.jsdelivr.net/gh/RazielSekai/gm-masasi-cloud@bcbf5a0a38133a6e12a1622d9d25c01404716759/s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html)
+[GM Masası A16.35.1 · S-02 canlı arayüzünü aç](https://cdn.jsdelivr.net/gh/RazielSekai/gm-masasi-cloud@a8a51f8d11993d8830b39e2d5600840b510e21cf/s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html)
 
-### Harita Motoru v1.3.0
+### Harita Motoru v1.3.1
 
 Harita editörü 11 mekân ailesini destekler. Eski gömülü SVG nesneleri korunurken yeni asset örnekleri sürümlü `assetId`/`assetVersion`, hücre footprint'i, anchor, dönüş, varyant ve durum bilgileriyle saklanır. 1×1, 2×1 ve 2×2 yerleşim; fiziksel nesne çarpışması; dekoratif örtüşme; masa/raf gibi destek yüzeylerine eşya bağlama desteklenir. S-02 sahne kaydı 11 türün tamamını kabul eder ve asset referansını sunucudaki katalogla doğrular.
 
-**Görsel asset dosyaları ve metadata henüz ayrı üretim çalışmasında.** Bu nedenle canlı manifest şu anda boştur; GM arayüzünde yerleşik nesne çizimleri seçilebilir, harici görsel asset seçicisi manifest yayımlandığında dolacaktır. Bu sürüm, asset kütüphanesi dosyalarının yayımlandığı anlamına gelmez.
+Harici görsel asset kataloğu şimdilik boştur; bu sürüm kaynak obje dosyalarını üretime yüklemez. Aktarım hattı ise hazırdır: kaynak ZIP/paket manifesti ve PNG/SVG SHA-256 doğrulaması, motor alanlarına dönüştürme, özgün metadata'yı koruma ve sürümlü Storage yayımlama aracı eklendi. Obje paketi onaylandığında önce kuru doğrulama, ardından açıkça istenirse yayımlama yapılır. Ayrıntılar: [Nesne Kütüphanesi Aktarım Hattı](../gm_scene/OBJECT_LIBRARY_INGEST_V1.md).
 
 Bu bağlantı, `main` dalında doğrulanan bağımsız HTML dosyasının sabit commit'e bağlı CDN kopyasını sunar. Tarayıcıdaki varsayılan Supabase bağlantı ayarı üretim projesine aittir ve yalnızca publishable anahtar kullanır; service-role anahtarı içermez. Karakter ilerleme kayıtları JWT doğrulamalı `gm-character-save` Edge Function'a gider.
 
-Kaynak HTML: [GitHub'da görüntüle](https://github.com/RazielSekai/gm-masasi-cloud/blob/bcbf5a0a38133a6e12a1622d9d25c01404716759/s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html)
+Kaynak HTML: [GitHub'da görüntüle](https://github.com/RazielSekai/gm-masasi-cloud/blob/a8a51f8d11993d8830b39e2d5600840b510e21cf/s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html)
 
 
 A16.35.1 ana arayüzünde şu modüller aynı oda deneyiminde yer alır: S-02 oyuncu sohbeti, V5 imzalı anlatı hattı, karşılaşma/inisiyatif paneli ve S-02 kalıcı kayıtlı Sahne/Mekân sekmesi.
