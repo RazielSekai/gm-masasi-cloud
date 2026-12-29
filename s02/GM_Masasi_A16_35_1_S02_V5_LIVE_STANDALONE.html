@@ -1852,7 +1852,7 @@ function genDungeon(r,W,H){
  const pillars=[],traps=[],chests=[];
  const canPlace=(box)=>{
   if(fixtures.some(f=>hit(box,f,.12)))return false;
-  if(doors.some(d=>Math.abs(d.x-(box.x+.5))+Math.abs(d.y-(box.y+.5))<1.65))return false;
+  if(doors.some(d=>Math.abs(d.x-box.x)+Math.abs(d.y-box.y)<2))return false;
   if([...pillars,...traps,...chests].some(p=>hit(box,{x:p.x,y:p.y,w:1,h:1},.12)))return false;
   return true;
  };
