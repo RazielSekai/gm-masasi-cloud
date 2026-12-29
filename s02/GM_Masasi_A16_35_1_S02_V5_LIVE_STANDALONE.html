@@ -8657,8 +8657,8 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     const hitDie=Number(c.hitDie)||hitDieForClass(className);
     const inventoryState=inventoryStateNormalize(c.inventoryState);const effectiveAbilityScores=deriveInventoryAbilityScores(abilityScores,inventoryState);
     const maxHp=calculateCharacterMaxHp({...c,level,race,raceVariant,hitDie,abilityScores,inventoryState});
-    let hpValue=c.hp??maxHp;
-    if(c.hp!=null&&c.maxHp!=null&&Number(c.hp)>=Number(c.maxHp)&&maxHp>Number(c.maxHp))hpValue=Number(c.hp)+(maxHp-Number(c.maxHp));
+    // 2014 level-up and Constitution changes raise maximum HP only; they do not heal current HP.
+    const hpValue=c.hp??maxHp;
     const hp=clamp(hpValue,0,maxHp);
     const conditions=Array.isArray(c.conditions)?c.conditions:[];
     const spellcasting=normalizeSpellcasting(c.spellcasting);
