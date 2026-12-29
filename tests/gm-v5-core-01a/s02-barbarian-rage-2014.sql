@@ -326,6 +326,9 @@ BEGIN
     RAISE EXCEPTION 'V5_BARBARIAN_RAGE_ATTACK_APPROVED_SHEET_FIXTURE_INVALID: rows=% revision=% approved=%',
       v_binding_rows,v_binding_revision,v_approved_revision;
   END IF;
+  UPDATE gm_s02.class_feature_resources
+     SET source_revision=v_binding_revision,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND member_id=v_player_two AND feature_key='barbarian_rage';
   UPDATE gm_combat.combatant_states
      SET source_revision=v_binding_revision,
          ability_scores=jsonb_build_object('str',16,'dex',14,'con',14,'int',8,'wis',10,'cha',10),
