@@ -361,17 +361,17 @@ test("2014 short/long rest UI selects typed Hit Dice pools and never rolls or wr
   assert.match(rest, /hitDicePool/);
   assert.match(rest, /hitDiceToSpend/);
   assert.match(rest, /hitDiceToRecover/);
-  assert.match(rest, /d\\(6\\|8\\|10\\|12\\)/);
+  assert.ok(rest.includes("/^d(6|8|10|12)$/"));
   assert.match(rest, /spentHitDice/);
   assert.doesNotMatch(rest, /hitDiceCount/);
   assert.doesNotMatch(rest, /dnd_roll_dice/);
   assert.doesNotMatch(rest, /restHp/);
   assert.doesNotMatch(rest, /hp:kind==='long'/);
-  assert.doesNotMatch(rest, /inventoryState\\.hitDiceSpent\\s*=/);
+  assert.doesNotMatch(rest, /inventoryState[.]hitDiceSpent\\s*=/);
   assert.doesNotMatch(rest, /lastLongRestAt/);
   assert.match(rest, /restDicePayload/);
   assert.doesNotMatch(rest, /restLog:/);
-  assert.match(rest, /id:\\x60rest:\\x24\\{kind\\}:\\x24\\{requestId\\}\\x60/);
+  assert.ok(rest.includes("id:`rest:${kind}:${requestId}`"));
 
   const inventory = sourceBlock(
     html,
@@ -380,7 +380,7 @@ test("2014 short/long rest UI selects typed Hit Dice pools and never rolls or wr
     "Hit Die balance compatibility"
   );
   assert.match(inventory, /rawHitDiceSpent/);
-  assert.match(inventory, /inventoryCloneData\\(rawHitDiceSpent\\)/);
+  assert.ok(inventory.includes("inventoryCloneData(rawHitDiceSpent)"));
   assert.match(inventory, /hitDiceSpent,weaponMode/);
 });
 
