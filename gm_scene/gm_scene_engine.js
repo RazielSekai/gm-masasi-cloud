@@ -92,7 +92,7 @@ function genCave(r,W,H){
 }
 /* ---------- HAN ---------- */
 function genInn(r,W,H){
- const bw=r.i(28,35),bh=r.i(18,23),bx=r.i(1,Math.max(1,W-bw-1)),by=r.i(1,Math.max(1,H-bh-1));
+ const bw=r.i(28,35),bh=r.i(18,23),bx=r.i(1,Math.max(1,W-bw-1)),by=r.i(1,Math.max(1,H-bh-3));
  const layout=r.i(0,2),px=bx+Math.round(bw*[.58,.64,.70][layout]),py=by+Math.round(bh*r.r(.40,.60));
  const hall={x:bx,y:by,w:px-bx,h:bh},kit={x:px,y:by,w:bx+bw-px,h:py-by},sto={x:px,y:py,w:bx+bw-px,h:by+bh-py},walls=[];
  const dS=bx+r.i(3,hall.w-5),pdY=by+bh-4,kdX=px+r.i(2,Math.max(2,kit.w-4));
@@ -124,7 +124,7 @@ function genInn(r,W,H){
   if(hit(b,stairs,.4)||hit(b,oven,.6)||doors.some(d=>hit(b,{x:d.o==='h'?d.x:d.x-1,y:d.o==='h'?d.y-1:d.y,w:d.o==='h'?d.w:2,h:d.o==='h'?2:d.w},.3))||bar2.some(o=>Math.hypot(o.x-x,o.y-y)<1.1))continue;
   bar2.push({x,y});
  }
- const porch=by+bh<H-2?{x:dS-1.5,y:by+bh+.08,w:5,h:1.35}:null;
+ const porch={x:dS-1.5,y:by+bh+.08,w:5,h:1.35};
  return{building:{x:bx,y:by,w:bw,h:bh,style:r.i(0,3),layout,porch,sign:{x:dS+1,y:by+bh-1.2}},hall,kitchen:kit,store:sto,walls,doors,windows:win,bar,barSide:bs,stools,fireplace:fire,oven,tables:tabs,rugs,stairs,barrels:bar2}
 }
 /* ---------- ZİNDAN ---------- */
