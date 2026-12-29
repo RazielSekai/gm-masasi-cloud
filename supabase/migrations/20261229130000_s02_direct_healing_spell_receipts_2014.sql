@@ -89,10 +89,15 @@ BEGIN
      OR coalesce(v_sc->'magicalSecrets','[]'::jsonb) ? v_spell_id) THEN
   RAISE EXCEPTION 'S02_SPELL_HEALING_SPELL_NOT_KNOWN_OR_PREPARED';
  END IF;
-  SELECT value INTO v_recipe FROM jsonb_array_elements(v_spell.effect_recipes)
-   WHERE value->>'kind'='healing'
-     AND value->'trigger'->>'event_type'='spell_cast'
-     AND value->'target'->>'role'='selected_target'
+  SELECT recipe.value INTO v_recipe
+    FROM jsonb_array_elements(v_spell.effect_recipes) level_row(value)
+    CROSS JOIN LATERAL jsonb_array_elements(
+      CASE WHEN jsonb_typeof(level_row.value->'recipes')='array'
+        THEN level_row.value->'recipes' ELSE '[]'::jsonb END
+    ) recipe(value)
+   WHERE recipe.value->>'kind'='healing'
+     AND recipe.value->'trigger'->>'event_type'='spell_cast'
+     AND recipe.value->'target'->>'role'='selected_target'
    LIMIT 1;
   v_effect_id:=v_recipe->>'effect_id';
  IF v_recipe IS NULL OR v_recipe->'trigger'->>'actor_role'<>'caster'
