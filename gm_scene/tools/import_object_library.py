@@ -51,7 +51,8 @@ def safe_relative_path(value: Any, *, suffix: str | None = None) -> str:
     if not isinstance(value, str) or not value or len(value) > 240:
         fail(f"Güvenli göreli dosya yolu bekleniyor: {value!r}")
     path = PurePosixPath(value)
-    if path.is_absolute() or "\\" in value or any(part in ("", ".", "..") for part in path.parts):
+    raw_parts = value.split("/")
+    if path.is_absolute() or "\\" in value or any(part in ("", ".", "..") for part in raw_parts):
         fail(f"Güvenli olmayan dosya yolu: {value!r}")
     if not re.fullmatch(r"[A-Za-z0-9._/-]+", value):
         fail(f"Dosya yolunda desteklenmeyen karakter var: {value!r}")
@@ -257,7 +258,8 @@ def build_manifest_and_files(zip_path: Path) -> tuple[dict[str, Any], dict[str, 
             state_options: list[str] = []
             image_variants: list[dict[str, str]] = []
             if all(isinstance(v, str) for v in variants_source):
-                state_options = variants_source[:]
+                # A single "default" entry is a sentinel, not a user-selectable state.
+                state_options = [] if variants_source == ["default"] else variants_source[:]
             elif all(isinstance(v, dict) for v in variants_source):
                 ids = set()
                 for variant in variants_source:
