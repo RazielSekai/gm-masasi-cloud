@@ -3976,7 +3976,10 @@ function barbarianRageStorageKey(){return storyRollRequestStorageKey()+':barbari
       <label class="v5-scene-actor-field"><span>Savaşçı</span><select data-v5-scene-actor="${esc(entity.id)}" ${entity.kind==='object'?'disabled':''}>${v5SceneActorOptions(entity.actorId||'',entity.kind,entity.id)}</select></label>
       <label>X <input type="number" min="0" max="${state.scene.width-1}" step="0.01" data-v5-scene-x value="${entity.x}"></label>
       <label>Y <input type="number" min="0" max="${state.scene.height-1}" step="0.01" data-v5-scene-y value="${entity.y}"></label>
-      ${entity.assetId?`<label>Dönüş ° <input type="number" min="0" max="359.99" step="1" data-v5-scene-rotation value="${entity.rotation||0}"></label>`:''}
+      ${entity.assetId?`<label>Dönüş ° <input type="number" min="0" max="359.99" step="1" data-v5-scene-rotation value="${entity.rotation||0}"></label>
+      <label>Varyant <select data-v5-scene-variant="${esc(entity.id)}"><option value="">Varsayılan</option>${(assets.find(a=>a.assetId===entity.assetId&&a.version===entity.assetVersion)?.variants||[]).map(v=>`<option value="${esc(v.id)}" ${entity.variant===v.id?'selected':''}>${esc(v.id)}</option>`).join('')}</select></label>
+      <label>Durum JSON <input type="text" maxlength="600" data-v5-scene-state value="${esc(JSON.stringify(entity.state||{}))}"></label>
+      <button type="button" class="btn btn-ghost" data-v5-scene-state-apply="${esc(entity.id)}">Durumu uygula</button>`:''}
       <button type="button" class="btn btn-ghost" data-v5-scene-move="${esc(entity.id)}">Taşı</button>
       <button type="button" class="btn btn-ghost v5-scene-danger" data-v5-scene-remove="${esc(entity.id)}">Sil</button>
     </div>`:`<div class="v5-scene-entity-readonly"><strong>${esc(entity.name||entity.id)}</strong><small>${esc(engine.KINDS[entity.kind]||entity.kind)} · X ${entity.x}, Y ${entity.y}</small></div>`).join('');
@@ -4121,6 +4124,18 @@ function barbarianRageStorageKey(){return storyRollRequestStorageKey()+':barbari
     categorySelect?.addEventListener('change',refreshAssetFilter);
     searchInput?.addEventListener('input',refreshAssetFilter);
     refreshAssetFilter();refreshKindControls();
+    workspace.querySelectorAll('[data-v5-scene-variant]').forEach(select=>select.addEventListener('change',()=>{
+      try{window.GMSceneEngine.setEntityVariant(v5SceneState.scene,select.dataset.v5SceneVariant,select.value,window.GMSceneAssetManifest);markV5SceneDirty();}
+      catch(error){toast(error?.message||'Obje varyantı değiştirilemedi.');}
+    }));
+    workspace.querySelectorAll('[data-v5-scene-state-apply]').forEach(button=>button.addEventListener('click',()=>{
+      try{
+        const row=button.closest('[data-v5-scene-entity-row]');
+        const state=JSON.parse(String(row?.querySelector('[data-v5-scene-state]')?.value||'{}'));
+        window.GMSceneEngine.setEntityState(v5SceneState.scene,button.dataset.v5SceneStateApply,state);
+        markV5SceneDirty();
+      }catch(error){toast(error?.message||'Obje durumu geçerli JSON olmalı.');}
+    }));
     workspace.querySelectorAll('[data-v5-scene-move]').forEach(button=>button.addEventListener('click',()=>{
       try{
         const row=button.closest('[data-v5-scene-entity-row]');
