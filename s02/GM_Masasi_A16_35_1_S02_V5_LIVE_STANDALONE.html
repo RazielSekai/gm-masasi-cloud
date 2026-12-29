@@ -2937,6 +2937,170 @@ function barbarianRageStorageKey(){return storyRollRequestStorageKey()+':barbari
     }
   }
 
+  let healingSpellRollInFlight=false;
+  function healingSpellStorageKey(){
+    return 'gm_s02_direct_healing_spell_v1:'+String(session?.code||'').toUpperCase()+':'+String(session?.memberId||'');
+  }
+  function healingSpellRequestKey(spellId,slotLevel,targetActorId,turnId){
+    return [String(turnId||''),String(spellId||''),String(slotLevel||''),String(targetActorId||'')].join('|');
+  }
+  async function applyHealingSpellReceipt(key,stored){
+    const roll=stored?.result;
+    if(!key||!stored?.receipt_id||roll?.roll_kind!=='spell_healing'||
+       !['cure_wounds','healing_word'].includes(String(roll.spell_id||''))){
+      throw new Error('Uygulanacak geçerli S-02 şifa büyüsü makbuzu bulunamadı.');
+    }
+    const previous=stored.combatApplyResult;
+    if(previous?.status==='committed'||previous?.status==='duplicate')return previous;
+    if(previous?.status==='conflict'||previous?.status==='rejected'){
+      throw new Error('Şifa büyüsü uygulanmadı: '+String(previous.error_code||previous.status));
+    }
+    const encounterRevision=Number(roll.encounter_revision);
+    const characterRevision=Number(roll.sheet_revision);
+    const turnRevision=Number(roll.turn_revision);
+    const slotLevel=Number(roll.slot_level);
+    if(!Number.isSafeInteger(encounterRevision)||!Number.isSafeInteger(characterRevision)||
+       !Number.isSafeInteger(turnRevision)||!Number.isInteger(slotLevel)){
+      throw new Error('S-02 şifa makbuzunda karşılaşma veya karakter revizyonu eksik.');
+    }
+    await s02Ready();
+    if(!config?.url||!config?.key)throw new Error('V5 Runtime için Supabase bağlantı ayarı bulunamadı.');
+    const auth=await supabase.auth.getSession();
+    if(auth.error||!auth.data?.session?.access_token)
+      throw new Error(auth.error?.message||'Oyuncu oturumu doğrulanamadı.');
+    const all=readJson(healingSpellStorageKey(),{});
+    const current=all[key]||stored;
+    if(!current.combatApplyCommand){
+      current.combatApplyCommand={
+        request_id:makeProtocolUuid(),
+        operation_id:makeProtocolUuid(),
+        idempotency_key:'spell-healing:'+String(current.receipt_id),
+      };
+      all[key]=current;saveJson(healingSpellStorageKey(),all);
+    }
+    const command=current.combatApplyCommand;
+    const response=await fetch(config.url.replace(/\/$/,'')+'/functions/v1/gm-v5-runtime',{
+      method:'POST',
+      headers:{
+        apikey:config.key,
+        Authorization:'Bearer '+auth.data.session.access_token,
+        'Content-Type':'application/json',
+        Accept:'application/json',
+      },
+      cache:'no-store',
+      body:JSON.stringify({
+        protocol:'GM_GAME_COMMAND_V1',
+        action:'apply_spell_receipt',
+        request_id:command.request_id,
+        operation_id:command.operation_id,
+        idempotency_key:command.idempotency_key,
+        command_type:'combat.spell.receipt.apply',
+        expected_revisions:{combat:encounterRevision},
+        room_auth:{room_code:String(session.code).toUpperCase()},
+        payload:{
+          encounter_id:roll.encounter_id,
+          expected_revision:encounterRevision,
+          expected_character_revision:characterRevision,
+          expected_turn_revision:turnRevision,
+          spell_id:roll.spell_id,
+          slot_level:slotLevel,
+          receipt_id:current.receipt_id,
+        },
+      }),
+    });
+    const body=await response.json().catch(()=>null);
+    if(!response.ok||!body||body.protocol!=='GM_GAME_RESULT_V1'||
+       !['committed','duplicate'].includes(String(body.status))){
+      const code=body?.error_code||body?.owner_result?.error_code||'V5_HEALING_SPELL_NOT_APPLIED';
+      if(body&&body.protocol==='GM_GAME_RESULT_V1'&&['conflict','rejected'].includes(String(body.status))){
+        current.combatApplyResult={status:body.status,error_code:String(code)};
+        all[key]=current;saveJson(healingSpellStorageKey(),all);
+      }
+      throw new Error(String(code));
+    }
+    current.combatApplyResult={
+      status:body.status,
+      spell_id:body.spell_id||roll.spell_id,
+      slot_level:Number(body.slot_level)||slotLevel,
+      resulting_revision:body.resulting_revision??null,
+      owner_result:body.owner_result??null,
+    };
+    all[key]=current;saveJson(healingSpellStorageKey(),all);
+    return current.combatApplyResult;
+  }
+  async function rollHealingSpellRequest(button){
+    if(healingSpellRollInFlight)return;
+    healingSpellRollInFlight=true;
+    document.querySelectorAll('[data-cast-healing-spell]').forEach(item=>item.disabled=true);
+    try{
+      const spellId=String(button?.dataset?.castHealingSpell||'');
+      if(!['cure_wounds','healing_word'].includes(spellId))throw new Error('Bu doğrudan S-02 akışında desteklenmeyen şifa büyüsü.');
+      const spell=SPELL_BY_ID[spellId];if(!spell)throw new Error('Büyü kataloğunda kayıt bulunamadı.');
+      const player=snapshot?.players?.find(p=>String(p.id)===String(session?.memberId));
+      if(!player?.character)throw new Error('Karakter kaydı bulunamadı.');
+      const caster=normalizeCharacter(player.character);
+      if(inventoryArmorRuleState(caster).spellcastingBlocked)
+        throw new Error('Kuşandığın zırh veya kalkan için yeterliliğin yok. Bu ekipmanla büyü yapamazsın.');
+      const battle=currentRoomCombatState();
+      if(!battle.active||battle.currentActorId!==String(session.memberId))
+        throw new Error('Bu büyüyü yalnızca kendi savaş sıranda kullanabilirsin.');
+      const item=button.closest('.spellbook-item');
+      const slotPicker=item?.querySelector('[data-cast-slot-choice]');
+      const slotLevel=Number(slotPicker?.value||0);
+      if(!Number.isInteger(slotLevel)||slotLevel<Number(spell.level)||slotLevel>9)
+        throw new Error('Önce bu büyü için geçerli bir büyü yuvası seçmelisin.');
+      const targets=(battle.order||[]).filter(actor=>actor?.actorId&&actor?.actorName);
+      if(!targets.length)throw new Error('Etkin karşılaşmada hedef seçilebilecek bir yaratık bulunamadı.');
+      const choices=targets.map((actor,index)=>
+        String(index+1)+'. '+String(actor.actorName)+(actor.actorId===String(session.memberId)?' (Sen)':'')
+      ).join('\n');
+      const selfIndex=targets.findIndex(actor=>actor.actorId===String(session.memberId));
+      const answer=window.prompt('İyileştireceğin hedefin numarasını seç:\n'+choices,String(Math.max(0,selfIndex)+1));
+      if(answer===null)return;
+      const targetIndex=Number(answer)-1;
+      if(!Number.isInteger(targetIndex)||targetIndex<0||targetIndex>=targets.length)
+        throw new Error('Geçerli bir hedef numarası seçilmedi.');
+      const target=targets[targetIndex];
+      const requestKey=healingSpellRequestKey(spellId,slotLevel,target.actorId,battle.turnId);
+      const all=readJson(healingSpellStorageKey(),{});
+      let stored=all[requestKey]||null;
+      if(stored?.combatApplyResult?.status==='committed'||stored?.combatApplyResult?.status==='duplicate'){
+        toast('Bu şifa büyüsü bu turda zaten uygulanmış.');return;
+      }
+      if(stored?.combatApplyResult?.status==='conflict'||stored?.combatApplyResult?.status==='rejected')
+        throw new Error('Bu şifa makbuzu daha önce reddedilmiş: '+String(stored.combatApplyResult.error_code||stored.combatApplyResult.status));
+      if(!stored?.receipt_id){
+        if(!stored?.directRequestId){
+          stored={spellId,slotLevel,targetActorId:target.actorId,directRequestId:makeProtocolUuid(),result:null,combatApplyCommand:null,combatApplyResult:null};
+          all[requestKey]=stored;saveJson(healingSpellStorageKey(),all);
+        }
+        const receipt=await s02Call('s02_roll_gm_spell_healing_direct_v1',{
+          p_code:session.code,p_invite:session.inviteKey,p_spell_id:spellId,
+          p_slot_level:slotLevel,p_target_actor_id:String(target.actorId),p_request_id:stored.directRequestId,
+        });
+        if(!receipt?.receipt_id||receipt?.request_kind!=='spell_healing'||
+           receipt?.result?.roll_kind!=='spell_healing'||receipt?.result?.spell_id!==spellId||
+           receipt?.result?.target_actor_id!==String(target.actorId))
+          throw new Error('S-02 şifa büyüsü makbuzu doğrulanamadı.');
+        stored={...stored,...receipt};
+        all[requestKey]=stored;saveJson(healingSpellStorageKey(),all);
+        s02Show(receipt.result);
+      }
+      const applied=await applyHealingSpellReceipt(requestKey,stored);
+      toast(spellId==='cure_wounds'
+        ?'Yaraları İyileştirme uygulandı. Can, büyü yuvası ve ana eylem sunucuda işlendi.'
+        :'İyileştirici Söz uygulandı. Can, büyü yuvası ve bonus eylem sunucuda işlendi.');
+      await loadSnapshot(true);
+      return applied;
+    }catch(error){
+      toast(error?.message||'Şifa büyüsü uygulanamadı. Aynı S-02 makbuzuyla güvenli şekilde yeniden deneyebilirsin.');
+      try{await loadSnapshot(true);}catch(_){}
+    }finally{
+      healingSpellRollInFlight=false;
+      document.querySelectorAll('[data-cast-healing-spell]').forEach(item=>item.disabled=false);
+    }
+  }
+
   async function rollWeaponAttackRequest(request){
     if(!request?.key||weaponAttackRollInFlightKey){toast('Saldırı işlemin zaten gönderiliyor.');return;}
     weaponAttackRollInFlightKey=request.key;
@@ -5600,7 +5764,7 @@ function barbarianRageStorageKey(){return storyRollRequestStorageKey()+':barbari
     const arcaneRecoveryChoices=Object.entries(slotTotals).map(([lv,max])=>({level:Number(lv),spent:Math.min(Number(max)||0,Math.max(0,Number(sc.usedSlots[lv]||0)))})).filter(x=>x.level>=1&&x.level<=5&&x.spent>0).sort((a,b)=>a.level-b.level);
     const arcaneRecoveryPanel=c.class==='Wizard'?`<div class="arcane-recovery-panel" data-arcane-recovery-cap="${arcaneRecoveryCap}"><div class="arcane-recovery-head"><strong>✦ Gizemli Yenilenme</strong><span class="tag">1. seviye özelliği</span></div><p class="sheet-note">Kısa dinlenmeyi tamamladığında, günde bir kez toplam seviyesi Büyücü seviyenin yarısını yukarı yuvarlanmış değerini aşmayan harcanmış büyü yuvalarını geri kazanabilirsin. 6. seviye ve üzeri yuvalar bu özelliğe dahil değildir.</p>${arcaneRecoveryEligible?(arcaneRecoveryChoices.length?`<div class="arcane-recovery-picks">${arcaneRecoveryChoices.map(x=>`<label>${x.level}. seviye yuva <select data-arcane-recovery-level="${x.level}"><option value="0">0 yuva</option>${Array.from({length:x.spent},(_,i)=>i+1).map(n=>`<option value="${n}">${n} yuva · ${n*x.level} seviye</option>`).join('')}</select><small>${x.spent} harcanmış</small></label>`).join('')}</div><div class="arcane-recovery-footer"><span id="arcaneRecoveryTotal">0 / ${arcaneRecoveryCap} büyü seviyesi seçildi</span><button type="button" class="btn btn-gold" data-use-arcane-recovery disabled>Yuvaları geri kazan</button></div><small id="arcaneRecoveryHint" class="sheet-note" aria-live="polite">Kurtarmak istediğin yuvaları seç. Toplam seviye sınırı ${arcaneRecoveryCap}.</small>`:`<div class="notice">Şu anda geri kazanılabilecek harcanmış 1–5. seviye büyü yuvan yok.</div>`):sc.arcaneRecoveryUsed?`<div class="notice">Gizemli Yenilenme bu uzun dinlenme döngüsünde kullanıldı. Bir sonraki uzun dinlenmeden sonra yeniden kullanılabilir.</div>`:`<div class="sheet-note">Kullanmak için önce kısa dinlenme yap. Ardından harcanmış yuvalarını burada seçebilirsin. Bu özellik uzun dinlenmede yeniden kullanılabilir hâle gelir.</div>`}</div>`:'';
     const slotSection=slotRows?`<div class="tool-section spell-slot-section"><h4>Büyü yuvaları</h4>${slotRows}${arcanumStatus}${activeConcentration}${arcaneRecoveryPanel}<div class="sheet-note slot-legend">${esc(c.class==='Warlock'?'Pakt Büyüsü yuvaları kısa veya uzun dinlenmede yenilenir.':'Büyü yuvaları uzun dinlenmede yenilenir.')} ${esc(castStats)} Dinlenme isteği tüm parti üyelerine bildirilir; herkes onaylamadan uygulanmaz.</div><div class="spell-rest-actions"><button type="button" class="btn btn-ghost" data-spell-rest="short">Kısa dinlenme öner · 1 saat</button><button type="button" class="btn btn-ghost" data-spell-rest="long">Uzun dinlenme öner · 8 saat</button></div></div>`:'';
-    const spellCardHtml=(id)=>{const spell=SPELL_BY_ID[id];if(!spell)return '';const arcanumLevel=Object.entries(sc.arcanum).find(([,spellId])=>spellId===id)?.[0];const arcanumReady=arcanumLevel&&!sc.usedArcanum.includes(Number(arcanumLevel));const available=Object.keys(slotTotals).map(Number).filter(k=>k>=spell.level&&slotTotals[k]>(sc.usedSlots[k]||0)).sort((a,b)=>a-b);const canCast=spell.level===0||available.length>0;const ritualEligible=spell.ritual&&((c.class==='Bard'&&(sc.known.includes(id)||sc.magicalSecrets.includes(id)))||(['Cleric','Druid'].includes(c.class)&&(sc.prepared.includes(id)||sc.bonusPrepared.includes(id)||domainIds.includes(id)))||(c.class==='Wizard'&&sc.spellbook.includes(id)));const slotPicker=spell.level>0&&available.length>0?`<select class="spell-slot-choice" data-cast-slot-choice="${esc(spell.id)}" aria-label="${esc(spell.name)} için büyü yuvası">${available.map(lv=>`<option value="${lv}">${lv}. seviye yuvası${lv>spell.level?' · yükseltilmiş':''}</option>`).join('')}</select>`:'';const castButton=arcanumLevel?`<button type="button" class="btn btn-ghost" data-cast-arcanum="${esc(spell.id)}" ${arcanumReady?'':'disabled'}>Mistik Arkanum ${arcanumReady?'kullan':'kullanıldı'}</button>`:`<button type="button" class="btn btn-ghost" data-cast-spell="${esc(spell.id)}" ${canCast?'':'disabled'}>Büyüyü seç</button>`;return `<article class="spellbook-item"><div class="spellbook-item-main">${spellSchoolVisual(spell)}<div><div class="spellbook-title-line"><strong>${esc(spell.name)} · ${spell.level===0?'Basit büyü':spell.level+'. seviye'}</strong>${spellDetailsHtml(spell)}</div><div class="turn-action-badges">${spellTurnCostBadge(spell)}</div><small>${esc(spell.school)}${spell.damage?' · '+esc(spell.damage):''}${arcanumLevel?' · Mistik Arkanum':spell.ritual?' · Ritüel':''}${spell.concentration?' · Odaklanma':''}</small>${!arcanumLevel?slotPicker:''}</div></div><div class="spell-cast-actions">${castButton}${ritualEligible?`<button type="button" class="btn btn-ghost" data-cast-ritual="${esc(spell.id)}">Ritüel yap</button>`:''}</div></article>`;};
+    const spellCardHtml=(id)=>{const spell=SPELL_BY_ID[id];if(!spell)return '';const arcanumLevel=Object.entries(sc.arcanum).find(([,spellId])=>spellId===id)?.[0];const arcanumReady=arcanumLevel&&!sc.usedArcanum.includes(Number(arcanumLevel));const available=Object.keys(slotTotals).map(Number).filter(k=>k>=spell.level&&slotTotals[k]>(sc.usedSlots[k]||0)).sort((a,b)=>a-b);const canCast=spell.level===0||available.length>0;const ritualEligible=spell.ritual&&((c.class==='Bard'&&(sc.known.includes(id)||sc.magicalSecrets.includes(id)))||(['Cleric','Druid'].includes(c.class)&&(sc.prepared.includes(id)||sc.bonusPrepared.includes(id)||domainIds.includes(id)))||(c.class==='Wizard'&&sc.spellbook.includes(id)));const slotPicker=spell.level>0&&available.length>0?`<select class="spell-slot-choice" data-cast-slot-choice="${esc(spell.id)}" aria-label="${esc(spell.name)} için büyü yuvası">${available.map(lv=>`<option value="${lv}">${lv}. seviye yuvası${lv>spell.level?' · yükseltilmiş':''}</option>`).join('')}</select>`:'';const directHealing=['cure_wounds','healing_word'].includes(spell.id);const castButton=arcanumLevel?`<button type="button" class="btn btn-ghost" data-cast-arcanum="${esc(spell.id)}" ${arcanumReady?'':'disabled'}>Mistik Arkanum ${arcanumReady?'kullan':'kullanıldı'}</button>`:directHealing?`<button type="button" class="btn btn-gold" data-cast-healing-spell="${esc(spell.id)}" ${canCast?'':'disabled'}>Hedef seç ve kullan</button>`:`<button type="button" class="btn btn-ghost" data-cast-spell="${esc(spell.id)}" ${canCast?'':'disabled'}>Büyüyü seç</button>`;return `<article class="spellbook-item"><div class="spellbook-item-main">${spellSchoolVisual(spell)}<div><div class="spellbook-title-line"><strong>${esc(spell.name)} · ${spell.level===0?'Basit büyü':spell.level+'. seviye'}</strong>${spellDetailsHtml(spell)}</div><div class="turn-action-badges">${spellTurnCostBadge(spell)}</div><small>${esc(spell.school)}${spell.damage?' · '+esc(spell.damage):''}${arcanumLevel?' · Mistik Arkanum':spell.ritual?' · Ritüel':''}${spell.concentration?' · Odaklanma':''}</small>${!arcanumLevel?slotPicker:''}</div></div><div class="spell-cast-actions">${castButton}${ritualEligible?`<button type="button" class="btn btn-ghost" data-cast-ritual="${esc(spell.id)}">Ritüel yap</button>`:''}</div></article>`;};
     const spellLevelGroups=Array.from({length:9},(_,i)=>i+1).map(level=>({level,ids:usableIds.filter(id=>SPELL_BY_ID[id]?.level===level)})).filter(group=>group.ids.length);
     const spellLevelSections=spellLevelGroups.map(group=>`<section class="spell-level-section"><div class="spell-level-heading"><h5>${group.level}. seviye büyüler</h5><span class="spell-count">${group.ids.length} büyü</span></div><div class="spellbook-list spellbook-scroll-panel spell-level-scroll" data-scroll-key="known-level-${group.level}">${group.ids.map(spellCardHtml).join('')}</div></section>`).join('');
     const unpreparedGroups=Array.from({length:9},(_,i)=>i+1).map(level=>({level,ids:bookUnprepared.filter(id=>SPELL_BY_ID[id]?.level===level)})).filter(group=>group.ids.length);
@@ -8824,6 +8988,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     app.querySelectorAll('[data-arcane-recovery-level]').forEach(input=>input.addEventListener('change',updateArcaneRecoveryDraftUI));
     $('[data-use-arcane-recovery]')?.addEventListener('click',recoverWizardSpellSlots);
     app.querySelectorAll('[data-cast-spell]').forEach(btn=>btn.addEventListener('click',()=>prepareSpellAction(btn.dataset.castSpell,'slot',btn)));
+    app.querySelectorAll('[data-cast-healing-spell]').forEach(btn=>btn.addEventListener('click',()=>rollHealingSpellRequest(btn)));
     app.querySelectorAll('[data-cast-arcanum]').forEach(btn=>btn.addEventListener('click',()=>prepareSpellAction(btn.dataset.castArcanum,'arcanum',btn)));
     app.querySelectorAll('[data-cast-ritual]').forEach(btn=>btn.addEventListener('click',()=>prepareSpellAction(btn.dataset.castRitual,'ritual',btn)));
     app.querySelectorAll('[data-clear-created-spell]').forEach(btn=>btn.addEventListener('click',()=>{const form=app.querySelector('#actionForm');if(!form)return;for(const name of ['pendingSpellId','pendingSpellMode','pendingSpellLevel','pendingSpellPrompt']){const field=form.elements.namedItem(name);if(field)field.value='';}updateCreatedSpellComposer(form);updateTurnEconomyPendingDisplay();const status=app.querySelector('#selectedMetamagicStatus');const metaId=form.elements.namedItem('pendingMetamagic')?.value||'';const meta=SORCERER_METAMAGIC_OPTIONS.find(x=>x.id===metaId);if(status)status.textContent=meta?`${meta.name} seçili. Başka bir büyü seçebilirsin.`:'Büyü seçimi kaldırıldı. Normal hamle yazabilirsin.';toast('Oluşturduğun büyü taslağı kaldırıldı.');}));
