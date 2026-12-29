@@ -1,0 +1,36 @@
+name: Scene object import pipeline CI
+
+on:
+  pull_request:
+    paths:
+      - "gm_scene/tools/**"
+      - "gm_scene/asset-manifest.schema.v1.json"
+      - "gm_scene/gm_scene_engine.js"
+      - "gm_scene/gm_scene_object_assets.test.js"
+      - ".github/workflows/scene-object-import-v1-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "gm_scene/tools/**"
+      - "gm_scene/asset-manifest.schema.v1.json"
+      - "gm_scene/gm_scene_engine.js"
+      - "gm_scene/gm_scene_object_assets.test.js"
+      - ".github/workflows/scene-object-import-v1-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  importer-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Depoyu al
+        uses: actions/checkout@v4
+      - name: Python 3.12 kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: İçe aktarıcı testlerini çalıştır
+        run: python -m unittest discover -s gm_scene/tools -p "test_*.py" -v
+      - name: Python sözdizimini doğrula
+        run: python -m py_compile gm_scene/tools/import_object_library.py
