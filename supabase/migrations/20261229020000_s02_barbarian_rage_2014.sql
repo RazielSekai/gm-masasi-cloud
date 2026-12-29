@@ -743,7 +743,7 @@ BEGIN
     ||E'               AND coalesce((v_state.resource_snapshot #>> ''{barbarian_rage,active}'')::boolean,false)\n'
     ||E'               THEN jsonb_set(coalesce(v_state.resource_snapshot,''{}''::jsonb),''{barbarian_rage}'',\n'
     ||E'                 coalesce(v_state.resource_snapshot->''barbarian_rage'',''{}''::jsonb)||jsonb_build_object(''active'',false,''benefits_active'',false,''ended_reason'',''unconscious''),true)\n'
-    ||E'             WHEN v_effect_type=''damage'' AND (v_final-v_temp_absorbed)>0\n'
+    ||E'             WHEN v_effect_type=''damage'' AND v_final>0\n'
     ||E'               AND coalesce((v_state.resource_snapshot #>> ''{barbarian_rage,active}'')::boolean,false)\n'
     ||E'               THEN jsonb_set(coalesce(v_state.resource_snapshot,''{}''::jsonb),''{barbarian_rage,damage_taken_since_turn_start}'',''true''::jsonb,true)\n'
     ||E'             ELSE v_state.resource_snapshot END,\n'
@@ -879,6 +879,62 @@ BEGIN
     ||v_old;
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'BARBARIAN_RAGE_ADVANCE_APPLY_ANCHOR_MISSING';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+  EXECUTE v_definition;
+END;
+$patch$;
+
+
+-- Rage grants advantage on Strength checks and Strength saving throws.
+-- Existing armor disadvantage is combined with the advantage using the
+-- 2014 cancellation rule, yielding one normal d20 when both apply.
+DO $patch$
+DECLARE
+  v_definition text;
+  v_old text;
+  v_new text;
+BEGIN
+  v_definition:=pg_get_functiondef('public.s02_roll_gm_request(text,text,text,text,integer)'::regprocedure);
+  v_old:=E'  v_armor_rule_disadvantage boolean := false;';
+  v_new:=v_old||E'\n  v_rage_strength_advantage boolean := false;\n  v_roll_mode text := ''normal'';';
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'BARBARIAN_RAGE_CHECK_DECLARATION_ANCHOR_MISSING';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  v_old:=E'  v_armor_rule_disadvantage := gm_s02.character_armor_roll_disadvantage(v_character,v_ability,v_skill);';
+  v_new:=v_old||E'\n'
+    ||E'  IF p_request_kind=''check'' AND v_ability=''str'' AND v_kind IN (''kontrol'',''kurtarma'') THEN\n'
+    ||E'    SELECT EXISTS (\n'
+    ||E'      SELECT 1 FROM gm_combat.combatant_states cs\n'
+    ||E'      JOIN gm_combat.encounters ce ON ce.room_id=cs.room_id AND ce.encounter_id=cs.encounter_id\n'
+    ||E'      WHERE cs.room_id=v_room.id AND cs.actor_id=v_member::text AND ce.status=''active''\n'
+    ||E'        AND coalesce((cs.resource_snapshot #>> ''{barbarian_rage,active}'')::boolean,false)\n'
+    ||E'        AND coalesce((cs.resource_snapshot #>> ''{barbarian_rage,benefits_active}'')::boolean,false)\n'
+    ||E'    ) INTO v_rage_strength_advantage;\n'
+    ||E'  END IF;\n'
+    ||E'  v_roll_mode:=CASE WHEN v_rage_strength_advantage AND v_armor_rule_disadvantage THEN ''normal''\n'
+    ||E'    WHEN v_rage_strength_advantage THEN ''advantage''\n'
+    ||E'    WHEN v_armor_rule_disadvantage THEN ''disadvantage'' ELSE ''normal'' END;';
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'BARBARIAN_RAGE_CHECK_MODE_ANCHOR_MISSING';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  v_old:=E'    CASE WHEN v_armor_rule_disadvantage THEN ''disadvantage'' ELSE ''normal'' END,';
+  v_new:=E'    v_roll_mode,';
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'BARBARIAN_RAGE_CHECK_PERMIT_MODE_ANCHOR_MISSING';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  v_old:=E'    ''armor_rule_disadvantage'',v_armor_rule_disadvantage';
+  v_new:=E'    ''armor_rule_disadvantage'',v_armor_rule_disadvantage,\n'
+    ||E'    ''rage_strength_advantage'',v_rage_strength_advantage,\n'
+    ||E'    ''roll_mode'',v_roll_mode';
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'BARBARIAN_RAGE_CHECK_RESULT_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
   EXECUTE v_definition;
