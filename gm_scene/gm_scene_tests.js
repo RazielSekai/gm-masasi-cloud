@@ -164,6 +164,17 @@ T('13c. İlk beş mekânda fiziksel yerleşim çakışma denetimi (150 seed)',()
    A.ok(pathDist(forest.path,p.x,p.y)>=p.r+.65,seed+' orman dekoru patikanın üstünde: '+key);
    A.ok(!forest.clearings.some(c=>Math.hypot((p.x-c.x)/(c.rx+p.r+.65),(p.y-c.y)/(c.ry+p.r+.65))<1),seed+' orman dekoru keşif alanını kapatıyor: '+key);
   }
+  const forestSvg=E.renderToString(G('orman',seed));
+  const renderedLandmarkProps=[];
+  for(const re of [
+   /<use href="#lf" transform="translate\(([-\d.]+) ([-\d.]+)\)/g,
+   /<use href="#fn" transform="translate\(([-\d.]+) ([-\d.]+)\)/g,
+   /<use href="#mu" x="([-\\d.]+)" y="([-\\d.]+)"/g
+  ])for(const m of forestSvg.matchAll(re))renderedLandmarkProps.push({x:Number(m[1]),y:Number(m[2])});
+  for(const p of renderedLandmarkProps){
+   A.ok(!forest.clearings.some(c=>((p.x-c.x)/(c.rx+.4))**2+((p.y-c.y)/(c.ry+.4))**2<1),seed+' çizici ayrıntısı orman keşif noktasının üzerine biniyor');
+   A.ok(!forest.clearings.some(c=>c.access&&pathDist(c.access,p.x,p.y)<.65),seed+' çizici ayrıntısı orman keşif patikasını kapatıyor');
+  }
 
   const cave=G('magara',seed).geometry;
   A.strictEqual(cave.puddles.length,1,seed+' mağarada tekrarlanan su birikintileri var');
