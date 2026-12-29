@@ -13,7 +13,7 @@ const sceneEngine = await readFile(new URL("../../gm_scene/gm_scene_engine.js", 
 
 test("Death Saves 2014 panel is embedded once in the canonical S-02 interface and legacy paths redirect to it", () => {
   assert.equal(html.split(deathPanel).length - 1, 1);
-  const redirectTarget = /location\.replace\("https:\/\/cdn\.jsdelivr\.net\/gh\/RazielSekai\/gm-masasi-cloud@(?:a6614050e97ed73be9d5259aec93933c3eea5bb4|bcbf5a0a38133a6e12a1622d9d25c01404716759)\/s02\/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE\.html"\+location\.search\+location\.hash\)/;
+  const redirectTarget = /location\.replace\("https:\/\/cdn\.jsdelivr\.net\/gh\/RazielSekai\/gm-masasi-cloud@(?:a6614050e97ed73be9d5259aec93933c3eea5bb4|bcbf5a0a38133a6e12a1622d9d25c01404716759|a8a51f8d11993d8830b39e2d5600840b510e21cf|main)\/s02\/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE\.html"\+location\.search\+location\.hash\)/;
   for (const [label, alias] of [
     ["hosted V5 legacy path", hostedHtml],
     ["A16.35.1 legacy path", legacyUiAlias],
