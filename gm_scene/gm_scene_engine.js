@@ -1,6 +1,6 @@
-/* GM Masası – Prosedürel Sahne Motoru v1.2.0 (şema 1). Bağımlılık yok, çevrimdışı çalışır. */
+/* GM Masası – Prosedürel Sahne Motoru v1.3.0 (şema 1). Bağımlılık yok, çevrimdışı çalışır. */
 (function(g){'use strict';
-const SV=1,GV='1.2.0',TYPES={orman:'Orman',magara:'Mağara',han:'Han',zindan:'Zindan',koy:'Köy / Kasaba',mahalle:'Şehir Mahallesi',pazar:'Pazar / Çarşı',tapinak:'Tapınak',demirci:'Demirci Atölyesi',mezarlik:'Mezarlık',liman:'Liman / Rıhtım'};
+const SV=1,GV='1.3.0',TYPES={orman:'Orman',magara:'Mağara',han:'Han',zindan:'Zindan',koy:'Köy / Kasaba',mahalle:'Şehir Mahallesi',pazar:'Pazar / Çarşı',tapinak:'Tapınak',demirci:'Demirci Atölyesi',mezarlik:'Mezarlık',liman:'Liman / Rıhtım'};
 const KINDS={pc:'Oyuncu',ally:'Dost NPC',neutral:'Tarafsız NPC',enemy:'Düşman',object:'Nesne'};
 const OBJ={chest:'Sandık',table:'Masa',door:'Kapı',tree:'Ağaç',rock:'Kaya',pillar:'Sütun',stairs:'Merdiven',altar:'Sunak',fireplace:'Şömine',barrel:'Fıçı'};
 const FC={pc:'#4aa3ff',ally:'#4fd06a',neutral:'#e6c84a',enemy:'#ef5b5b'},C=24,ID=/^[\w-]{1,64}$/;
@@ -735,7 +735,7 @@ function renderToString(s,opt){opt=Object.assign({},s.settings,opt);const W=s.wi
  if(opt.grid){let d='';for(let i=1;i<W;i++)d+=`M${i} 0V${H}`;for(let j=1;j<H;j++)d+=`M0 ${j}H${W}`;o+=`<path d="${d}" stroke="#fff" stroke-opacity=".07" stroke-width=".03" fill="none"/>`}
  if(opt.vignette)o+=`<rect width="${W}" height="${H}" fill="url(#vig)"/>`;
  o+=`<g transform="translate(${W-1.6} 1.6)" opacity=".8"><circle r=".7" fill="#000" opacity=".4"/><path d="M0-.55L.18 0L0 .55L-.18 0Z" fill="#e8d9a8"/><text y="-.75" text-anchor="middle" font-size=".4" fill="#e8d9a8" font-family="serif">K</text></g>`;
- o+=`</g><g id="entities">${s.entities.map(e=>entSvg(e,opt.labels)).join('')}</g></g></svg>`;return o}
+ const rendered=s.entities.slice().sort((a,b)=>entityLayer(a,opt.assets)-entityLayer(b,opt.assets)||entityWorldPose(s,a).y-entityWorldPose(s,b).y||a.id.localeCompare(b.id)).map(e=>renderEntitySvg(s,e,opt.labels,opt.assets)).join('');o+='</g><g id="entities">'+rendered+'</g></g></svg>';return o}
 function renderScene(t,s,opt){const h=renderToString(s,opt);if(t&&'innerHTML'in t)t.innerHTML=h;return h}
 function serializeScene(s){return JSON.stringify(s)}
 function bad(m){throw new Error('Geçersiz sahne dosyası: '+m)}
