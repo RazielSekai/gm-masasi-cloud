@@ -358,7 +358,7 @@ test("2014 Extra Attack UI consumes the server-authoritative progression project
     "function activeClassActions(c)",
     "2014 Extra Attack progression"
   );
-  assert.match(attacks, /classProgressionV1\\?\\.combatRules\\?\\.extraAttackCount/);
+  assert.ok(attacks.includes("c?.classProgressionV1?.combatRules?.extraAttackCount"));
   assert.match(attacks, /projected<=4/);
   assert.match(attacks, /return projected/);
 });
