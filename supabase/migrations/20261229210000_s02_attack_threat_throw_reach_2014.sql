@@ -256,8 +256,126 @@ BEGIN
       ||E'        RAISE EXCEPTION ''S02_ATTACK_THREAT_DISTANCE_UNAVAILABLE'';\n'
       ||E'      END IF;\n'
       ||E'      v_hostile_distance_ft:=(v_hostile_grid->>''distance_feet'')::integer;\n'
-      ||E'      IF v_hostile_distance_ft<=5\n'
-      ||E'         AND gm_scene.line_of_sight_clear_2014(\n'
+      ||E'      IF v_hostile_distance_ft<=5 THEN\n'
+      ||E'        IF v_scene.scene_json->>''type'' IN (''magara'',''zindan'') AND (\n'
+      ||E'          coalesce(v_scene.scene_json->>''width'','''') !~ ''^[0-9]{1,3}
+      ||E'           v_scene.scene_json,\n'
+      ||E'           (v_hostile_grid #>> ''{from_position,x}'')::integer,\n'
+      ||E'           (v_hostile_grid #>> ''{from_position,y}'')::integer,\n'
+      ||E'           (v_hostile_grid #>> ''{to_position,x}'')::integer,\n'
+      ||E'           (v_hostile_grid #>> ''{to_position,y}'')::integer\n'
+      ||E'         ) THEN\n'
+      ||E'        v_close_hostile_disadvantage:=true;\n'
+      ||E'        v_close_hostile_actor_ids:=v_close_hostile_actor_ids||jsonb_build_array(v_hostile.actor_id);\n'
+      ||E'      END IF;\n'
+      ||E'    END LOOP;\n'
+      ||E'  END IF;';
+    IF position(v_old IN v_definition)=0 THEN
+      RAISE EXCEPTION 'S02_ATTACK_THREAT_RANGE_BLOCK_ANCHOR_MISSING';
+    END IF;
+    v_definition:=replace(v_definition,v_old,v_new);
+  END IF;
+
+  IF position('OR v_close_hostile_disadvantage' IN v_definition)=0 THEN
+    v_old:=E'v_armor_rule_disadvantage OR v_heavy_weapon_rule_disadvantage OR v_long_range_disadvantage';
+    v_new:=v_old||E' OR v_close_hostile_disadvantage';
+    IF position(v_old IN v_definition)=0 THEN
+      RAISE EXCEPTION 'S02_ATTACK_THREAT_MODE_ANCHOR_MISSING';
+    END IF;
+    v_definition:=replace(v_definition,v_old,v_new);
+  END IF;
+
+  IF position('-- DND2014_ATTACK_THREAT_RESULT_V1' IN v_definition)=0 THEN
+    v_old:=E'  INSERT INTO gm_s02.receipts(id,permit_id,room_id,member_id,action_id,turn_no,result,expires_at)';
+    v_new:=E'  -- DND2014_ATTACK_THREAT_RESULT_V1: expose the server-derived attack mode and threat evidence.\n'
+      ||E'  v_request_result:=jsonb_set(v_request_result,''{result}'',\n'
+      ||E'    (v_request_result->''result'')||jsonb_build_object(\n'
+      ||E'      ''thrown_attack'',v_thrown_attack,\n'
+      ||E'      ''melee_reach_ft'',v_melee_reach_ft,\n'
+      ||E'      ''close_hostile_disadvantage'',v_close_hostile_disadvantage,\n'
+      ||E'      ''close_hostile_actor_ids'',v_close_hostile_actor_ids,\n'
+      ||E'      ''attack_distance_ft'',v_target_distance_ft\n'
+      ||E'    ),true);\n'
+      ||v_old;
+    IF position(v_old IN v_definition)=0 THEN
+      RAISE EXCEPTION 'S02_ATTACK_THREAT_RESULT_ANCHOR_MISSING';
+    END IF;
+    v_definition:=replace(v_definition,v_old,v_new);
+  END IF;
+
+  EXECUTE v_definition;
+END;
+$patch_s02_attack_threat_throw_reach_2014$;
+
+ALTER FUNCTION public.s02_roll_gm_weapon_attack_v1(text,text,integer) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.s02_roll_gm_weapon_attack_v1(text,text,integer) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.s02_roll_gm_weapon_attack_v1(text,text,integer) TO authenticated;
+
+NOTIFY pgrst,'reload schema';
+COMMIT;
+'\n'
+      ||E'          OR coalesce(v_scene.scene_json->>''height'','''') !~ ''^[0-9]{1,3}
+      ||E'           v_scene.scene_json,\n'
+      ||E'           (v_hostile_grid #>> ''{from_position,x}'')::integer,\n'
+      ||E'           (v_hostile_grid #>> ''{from_position,y}'')::integer,\n'
+      ||E'           (v_hostile_grid #>> ''{to_position,x}'')::integer,\n'
+      ||E'           (v_hostile_grid #>> ''{to_position,y}'')::integer\n'
+      ||E'         ) THEN\n'
+      ||E'        v_close_hostile_disadvantage:=true;\n'
+      ||E'        v_close_hostile_actor_ids:=v_close_hostile_actor_ids||jsonb_build_array(v_hostile.actor_id);\n'
+      ||E'      END IF;\n'
+      ||E'    END LOOP;\n'
+      ||E'  END IF;';
+    IF position(v_old IN v_definition)=0 THEN
+      RAISE EXCEPTION 'S02_ATTACK_THREAT_RANGE_BLOCK_ANCHOR_MISSING';
+    END IF;
+    v_definition:=replace(v_definition,v_old,v_new);
+  END IF;
+
+  IF position('OR v_close_hostile_disadvantage' IN v_definition)=0 THEN
+    v_old:=E'v_armor_rule_disadvantage OR v_heavy_weapon_rule_disadvantage OR v_long_range_disadvantage';
+    v_new:=v_old||E' OR v_close_hostile_disadvantage';
+    IF position(v_old IN v_definition)=0 THEN
+      RAISE EXCEPTION 'S02_ATTACK_THREAT_MODE_ANCHOR_MISSING';
+    END IF;
+    v_definition:=replace(v_definition,v_old,v_new);
+  END IF;
+
+  IF position('-- DND2014_ATTACK_THREAT_RESULT_V1' IN v_definition)=0 THEN
+    v_old:=E'  INSERT INTO gm_s02.receipts(id,permit_id,room_id,member_id,action_id,turn_no,result,expires_at)';
+    v_new:=E'  -- DND2014_ATTACK_THREAT_RESULT_V1: expose the server-derived attack mode and threat evidence.\n'
+      ||E'  v_request_result:=jsonb_set(v_request_result,''{result}'',\n'
+      ||E'    (v_request_result->''result'')||jsonb_build_object(\n'
+      ||E'      ''thrown_attack'',v_thrown_attack,\n'
+      ||E'      ''melee_reach_ft'',v_melee_reach_ft,\n'
+      ||E'      ''close_hostile_disadvantage'',v_close_hostile_disadvantage,\n'
+      ||E'      ''close_hostile_actor_ids'',v_close_hostile_actor_ids,\n'
+      ||E'      ''attack_distance_ft'',v_target_distance_ft\n'
+      ||E'    ),true);\n'
+      ||v_old;
+    IF position(v_old IN v_definition)=0 THEN
+      RAISE EXCEPTION 'S02_ATTACK_THREAT_RESULT_ANCHOR_MISSING';
+    END IF;
+    v_definition:=replace(v_definition,v_old,v_new);
+  END IF;
+
+  EXECUTE v_definition;
+END;
+$patch_s02_attack_threat_throw_reach_2014$;
+
+ALTER FUNCTION public.s02_roll_gm_weapon_attack_v1(text,text,integer) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.s02_roll_gm_weapon_attack_v1(text,text,integer) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.s02_roll_gm_weapon_attack_v1(text,text,integer) TO authenticated;
+
+NOTIFY pgrst,'reload schema';
+COMMIT;
+'\n'
+      ||E'          OR jsonb_typeof(v_scene.scene_json #> ''{geometry,grid}'') IS DISTINCT FROM ''array''\n'
+      ||E'          OR jsonb_array_length(v_scene.scene_json #> ''{geometry,grid}'')<>(v_scene.scene_json->>''height'')::integer\n'
+      ||E'          OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(v_scene.scene_json #> ''{geometry,grid}'') r(value)\n'
+      ||E'              WHERE char_length(r.value)<>(v_scene.scene_json->>''width'')::integer)\n'
+      ||E'        ) THEN RAISE EXCEPTION ''S02_ATTACK_THREAT_SIGHT_DATA_UNAVAILABLE''; END IF;\n'
+      ||E'        IF gm_scene.line_of_sight_clear_2014(\n'
       ||E'           v_scene.scene_json,\n'
       ||E'           (v_hostile_grid #>> ''{from_position,x}'')::integer,\n'
       ||E'           (v_hostile_grid #>> ''{from_position,y}'')::integer,\n'
