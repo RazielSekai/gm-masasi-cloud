@@ -134,4 +134,121 @@ T('13b. İlk beş mekân için 30 seed, oda/konum sınırları ve sonlu koordina
  return '5 aile × 30 seed = 150 geometri/JSON round-trip kontrolü'
 });
 
+
+T('13c. İlk beş mekânda fiziksel yerleşim çakışma denetimi (150 seed)',()=>{
+ const overlap=(a,b,p=0)=>a.x-p<b.x+b.w&&a.x+a.w+p>b.x&&a.y-p<b.y+b.h&&a.y+a.h+p>b.y;
+ const pathDist=(pts,x,y)=>{
+  let best=Infinity;
+  for(let i=0;i<pts.length-1;i++){
+   const a=pts[i],b=pts[i+1],dx=b.x-a.x,dy=b.y-a.y;
+   const t=Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy||1)));
+   best=Math.min(best,Math.hypot(x-a.x-dx*t,y-a.y-dy*t));
+  }
+  return best;
+ };
+ for(let i=0;i<30;i++){
+  const seed='COLLISION-AUDIT-'+String(i).padStart(2,'0');
+  const forest=G('orman',seed).geometry;
+  for(const c of forest.clearings){
+   A.ok(pathDist(forest.path,c.x,c.y)>c.ry+1.2,seed+' orman yolu açıklığın içinden geçiyor');
+  }
+  for(let a=0;a<forest.clearings.length;a++)for(let b=a+1;b<forest.clearings.length;b++){
+   const x=forest.clearings[a],y=forest.clearings[b];
+   A.ok(Math.hypot((x.x-y.x)/(x.rx+y.rx+1.7),(x.y-y.y)/(x.ry+y.ry+1.7))>=1,seed+' orman keşif noktaları çakışıyor');
+  }
+  for(const t of forest.trees){
+   A.ok(pathDist(forest.path,t.x,t.y)>=t.r+1.1,seed+' ağaç ana patikayı kapatıyor');
+   A.ok(!forest.clearings.some(c=>Math.hypot((t.x-c.x)/(c.rx+t.r*.5+1),(t.y-c.y)/(c.ry+t.r*.5+1))<1),seed+' ağaç keşif alanına taşıyor');
+  }
+  for(const key of ['bushes','rocks','stumps','flowers'])for(const p of forest[key]){
+   A.ok(pathDist(forest.path,p.x,p.y)>=p.r+.65,seed+' orman dekoru patikanın üstünde: '+key);
+   A.ok(!forest.clearings.some(c=>Math.hypot((p.x-c.x)/(c.rx+p.r+.65),(p.y-c.y)/(c.ry+p.r+.65))<1),seed+' orman dekoru keşif alanını kapatıyor: '+key);
+  }
+
+  const cave=G('magara',seed).geometry;
+  A.strictEqual(cave.puddles.length,1,seed+' mağarada tekrarlanan su birikintileri var');
+  const lake=cave.puddles[0],waterRoom=cave.rooms.find(r=>r.kind==='water_cavern');
+  A.ok(waterRoom,seed+' mağarada ana su odası yok');
+  A.ok(((lake.x-waterRoom.x)/(waterRoom.rx*.72))**2+((lake.y-waterRoom.y)/(waterRoom.ry*.72))**2<1,seed+' yeraltı gölü su odasının dışında');
+  for(let a=0;a<cave.stalagmites.length;a++)for(let b=a+1;b<cave.stalagmites.length;b++)
+   A.ok(Math.hypot(cave.stalagmites[a].x-cave.stalagmites[b].x,cave.stalagmites[a].y-cave.stalagmites[b].y)>=1.3,seed+' dikitler üst üste');
+  for(const c of cave.crystals){
+   A.ok(!cave.stalagmites.some(p=>Math.hypot(p.x-c.x,p.y-c.y)<1.4),seed+' kristal dikitle çakışıyor');
+  }
+  for(let a=0;a<cave.crystals.length;a++)for(let b=a+1;b<cave.crystals.length;b++)
+   A.ok(Math.hypot(cave.crystals[a].x-cave.crystals[b].x,cave.crystals[a].y-cave.crystals[b].y)>=1.8,seed+' kristal kümeleri birleşiyor');
+
+  const inn=G('han',seed).geometry;
+  const boxBar={x:inn.bar.x-.12,y:inn.bar.y-.12,w:inn.bar.w+.24,h:inn.bar.h+.24};
+  const doorBoxes=inn.doors.map(d=>d.o==='h'?{x:d.x-1,y:d.y-.8,w:3,h:1.6}:{x:d.x-1.2,y:d.y-1,w:2.4,h:2});
+  const fixed=[boxBar,{x:inn.fireplace.x-.65,y:inn.fireplace.y-.65,w:inn.fireplace.w+1.3,h:inn.fireplace.h+1.3},
+   {x:inn.oven.x-.3,y:inn.oven.y-.3,w:inn.oven.w+.6,h:inn.oven.h+.6},inn.counter,...doorBoxes];
+  const tableBoxes=inn.tables.map(t=>({x:t.x-1.55,y:t.y-1.55,w:3.1,h:3.1}));
+  A.ok(inn.tables.length>=4,seed+' hanın ana salonunda yeterli masa yok');
+  for(let a=0;a<tableBoxes.length;a++){
+   A.ok(!fixed.some(o=>overlap(tableBoxes[a],o,.04)),seed+' han masası sabit mobilya/kapı ile çakışıyor');
+   A.ok(!inn.stools.some(t=>overlap(tableBoxes[a],{x:t.x-.42,y:t.y-.42,w:.84,h:.84},.04)),seed+' han masası bar taburesiyle çakışıyor');
+   for(let b=a+1;b<tableBoxes.length;b++)A.ok(!overlap(tableBoxes[a],tableBoxes[b],.02),seed+' han masaları çakışıyor');
+  }
+  const rugBoxes=inn.rugs.map(t=>({x:t.x-t.rx,y:t.y-t.ry,w:t.rx*2,h:t.ry*2}));
+  for(const rug of rugBoxes){
+   A.ok(!fixed.some(o=>overlap(rug,o,.04)),seed+' han halısı sabit eşyayı örtüyor');
+   A.ok(!tableBoxes.some(o=>overlap(rug,o,.02)),seed+' han halısı masa ile çakışıyor');
+  }
+  const stairs={x:inn.stairs.x,y:inn.stairs.y,w:inn.stairs.w,h:inn.stairs.h};
+  const barrelBoxes=inn.barrels.map(t=>({x:t.x-.5,y:t.y-.5,w:1,h:1}));
+  for(let a=0;a<barrelBoxes.length;a++){
+   A.ok(!overlap(barrelBoxes[a],stairs,.04)&&!overlap(barrelBoxes[a],inn.oven,.04)&&!overlap(barrelBoxes[a],inn.counter,.04),seed+' han fıçısı servis eşyasını kapatıyor');
+   A.ok(!doorBoxes.some(d=>overlap(barrelBoxes[a],d,.04)),seed+' han fıçısı kapıyı kapatıyor');
+   for(let b=a+1;b<barrelBoxes.length;b++)A.ok(!overlap(barrelBoxes[a],barrelBoxes[b],.02),seed+' han fıçıları çakışıyor');
+  }
+  for(const p of inn.storageProps||[]){
+   const pb={x:p.x-.48,y:p.y-.48,w:.96,h:.96};
+   A.ok(!overlap(pb,stairs,.04)&&!overlap(pb,inn.oven,.04)&&!overlap(pb,inn.counter,.04),seed+' han depo eşyası merdiven/tezgâh ile çakışıyor');
+   A.ok(!doorBoxes.some(d=>overlap(pb,d,.04)),seed+' han depo eşyası kapıyı kapatıyor');
+   A.ok(!barrelBoxes.some(b=>overlap(pb,b,.04)),seed+' han depo eşyası fıçıyla çakışıyor');
+  }
+
+  const dungeon=G('zindan',seed).geometry,fixtures=dungeon.fixtures||[];
+  for(const p of dungeon.traps){
+   const pb={x:p.x,y:p.y,w:1,h:1};
+   A.ok(!fixtures.some(f=>overlap(pb,f,.04)),seed+' zindan tuzağı oda mobilyasının üstünde');
+   A.ok(!dungeon.doors.some(d=>Math.abs(d.x-p.x)+Math.abs(d.y-p.y)<2),seed+' zindan tuzağı kapıda');
+   A.ok(!dungeon.pillars.some(q=>overlap(pb,{x:q.x,y:q.y,w:1,h:1},.04)),seed+' zindan tuzağı sütunla çakışıyor');
+  }
+  for(let a=0;a<dungeon.chests.length;a++){
+   const p=dungeon.chests[a],pb={x:p.x,y:p.y,w:1,h:1};
+   A.ok(!fixtures.some(f=>overlap(pb,f,.04)),seed+' zindan sandığı oda mobilyasının üstünde');
+   A.ok(!dungeon.traps.some(q=>overlap(pb,{x:q.x,y:q.y,w:1,h:1},.04)),seed+' zindan sandığı tuzakla çakışıyor');
+   A.ok(!dungeon.pillars.some(q=>overlap(pb,{x:q.x,y:q.y,w:1,h:1},.04)),seed+' zindan sandığı sütunla çakışıyor');
+   for(let b=a+1;b<dungeon.chests.length;b++)A.ok(!overlap(pb,{x:dungeon.chests[b].x,y:dungeon.chests[b].y,w:1,h:1},.02),seed+' zindan sandıkları çakışıyor');
+  }
+
+  const village=G('koy',seed).geometry;
+  for(let a=0;a<village.houses.length;a++){
+   const h=village.houses[a],hb={x:h.x,y:h.y,w:h.w,h:h.h};
+   A.ok(pathDist(village.road,h.x+h.w/2,h.y+h.h/2)>h.h/2+2.0,seed+' köy evi ana yolun içine taşıyor');
+   for(let b=a+1;b<village.houses.length;b++)A.ok(!overlap(hb,village.houses[b],.08),seed+' köy evleri çakışıyor');
+  }
+  for(const g of village.gardens){
+   const gb={x:g.x,y:g.y,w:g.w,h:g.h},cx=g.x+g.w/2,cy=g.y+g.h/2;
+   A.ok(!village.houses.some(h=>overlap(gb,h,.04))&&!village.fields.some(f=>overlap(gb,f,.04)),seed+' köy bahçesi yapıyla/tarlayla çakışıyor');
+   A.ok(pathDist(village.road,cx,cy)>.85,seed+' köy bahçesi ana yolun üstünde');
+   A.ok(!village.branches.some(p=>pathDist(p,cx,cy)<Math.max(g.w,g.h)*.5+.55),seed+' köy bahçesi kapı patikasını kapatıyor');
+  }
+  for(const t of village.trees){
+   const tb={x:t.x-t.r,y:t.y-t.r,w:t.r*2,h:t.r*2};
+   A.ok(pathDist(village.road,t.x,t.y)>=t.r+2.5,seed+' köy ağacı ana yolu kapatıyor');
+   A.ok(!village.houses.some(h=>overlap(tb,h,.04))&&!village.gardens.some(g=>overlap(tb,g,.04))&&!village.fields.some(f=>overlap(tb,f,.04)),seed+' köy ağacı yapı/bahçe/tarlayla çakışıyor');
+   A.ok(!village.branches.some(p=>pathDist(p,t.x,t.y)<t.r+1.0),seed+' köy ağacı kapı patikasını kapatıyor');
+  }
+  for(const h of village.hay){
+   const hb={x:h.x-h.r,y:h.y-h.r,w:h.r*2,h:h.r*2};
+   A.ok(!village.houses.some(b=>overlap(hb,b,.04))&&!village.gardens.some(g=>overlap(hb,g,.04)),seed+' saman yığını yapı/bahçe ile çakışıyor');
+   A.ok(pathDist(village.road,h.x,h.y)>h.r+1.8,seed+' saman yığını ana yolda');
+  }
+ }
+ return'orman, mağara, han, zindan ve köy için 5 × 30 seed; yollar, açıklıklar, kapılar, mobilyalar, dekorlar ve işlevsel nesneler çakışma denetiminden geçti';
+});
+
 for(const r of R)console.log(r[0].padEnd(6),r[1],r[2]?'→ '+r[2]:'');console.log('\nSonuç:',R.filter(r=>r[0]==='GEÇTİ').length+'/'+R.length,'geçti');process.exit(R.some(r=>r[0]==='KALDI')?1:0);
