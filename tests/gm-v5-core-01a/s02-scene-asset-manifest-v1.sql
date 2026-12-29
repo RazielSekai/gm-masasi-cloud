@@ -85,6 +85,16 @@ BEGIN
   END;
   IF NOT v_caught THEN RAISE EXCEPTION 'S02_SCENE_ASSET_VERSION_MUTATION_ACCEPTED'; END IF;
 
+  v_bad_file := jsonb_set(v_manifest,'{assets,0,unexpected}','true'::jsonb);
+  v_caught := false;
+  BEGIN
+    PERFORM public.s02_scene_asset_manifest_publish_v1(v_bad_file);
+  EXCEPTION WHEN OTHERS THEN
+    v_caught := SQLERRM='S02_SCENE_ASSET_MANIFEST_INVALID';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught THEN RAISE EXCEPTION 'S02_SCENE_ASSET_UNKNOWN_FIELD_ACCEPTED'; END IF;
+
   v_bad_file := jsonb_set(v_manifest,'{assets,0,file}','"../../outside.webp"'::jsonb);
   v_caught := false;
   BEGIN
