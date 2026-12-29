@@ -774,6 +774,60 @@ function validateMulticlassEntryProficiencies(catalog, character, order, totalLe
   return { proficiencies, errors, pendingChoices };
 }
 
+function abilityScoresBeforeHistoryStep(character, history, stepCount) {
+  const hasBaseScores = Boolean(character.baseAbilityScores);
+  const base = character.baseAbilityScores ?? character.abilityScores ?? {};
+  const racial = hasBaseScores ? (character.racialBonuses ?? {}) : {};
+  const scores = {};
+  for (const [longName, shortName] of [["strength", "str"], ["dexterity", "dex"], ["constitution", "con"], ["intelligence", "int"], ["wisdom", "wis"], ["charisma", "cha"]]) {
+    scores[longName] = toInteger(base[longName] ?? base[shortName], 10) + toInteger(racial[longName] ?? racial[shortName], 0);
+  }
+  const seenLevels = {};
+  const choices = Array.isArray(character.asiChoices) ? character.asiChoices : [];
+  for (let index = 0; index < stepCount; index++) {
+    const key = history[index];
+    const classLevel = (seenLevels[key] ?? 0) + 1;
+    seenLevels[key] = classLevel;
+    if (key === "barbarian" && classLevel === 20) { scores.strength += 4; scores.constitution += 4; }
+    if (!ASI_LEVELS[key].includes(classLevel)) continue;
+    const choice = choices.find(item => readChoiceClass(item, history[0]) === key && toInteger(item.classLevel ?? item.level, -1) === classLevel);
+    if (!choice) continue;
+    if (choice.type === "ability") {
+      const first = normalizeAbility(choice.abilityA ?? choice.ability);
+      const second = normalizeAbility(choice.abilityB);
+      if (!first) continue;
+      const mode = choice.mode ?? "plus2";
+      scores[first] += mode === "plus1two" ? 1 : 2;
+      if (mode === "plus1two" && second && second !== first) scores[second] += 1;
+    } else if (choice.type === "feat") {
+      const featAbility = normalizeAbility(choice.featAbility);
+      if (featAbility) scores[featAbility] += 1;
+    }
+  }
+  return scores;
+}
+
+function validateMulticlassPrerequisitesAtEntry(catalog, character, levels) {
+  const history = normalizedClassHistory(character);
+  if (!history || Object.keys(levels).length <= 1) return [];
+  const errors = [];
+  const acquired = [];
+  for (let index = 0; index < history.length; index++) {
+    const nextClass = history[index];
+    if (acquired.includes(nextClass)) continue;
+    if (acquired.length > 0) {
+      const scores = abilityScoresBeforeHistoryStep(character, history, index);
+      for (const key of [...acquired, nextClass]) {
+        const prerequisites = catalog.progression.multiclassPrerequisites?.[key] ?? [];
+        if (!prerequisites.length) continue;
+        const valid = prerequisites.some(option => option.every(requirement => scores[requirement.ability] >= requirement.minimum));
+        if (!valid) errors.push("Çoklu sınıfa giriş anında önkoşullar karşılanmıyor: " + key);
+      }
+    }
+    acquired.push(nextClass);
+  }
+  return errors;
+}
 function normalizeAbility(value) {
   const raw = normalizeText(value);
   const map = {
@@ -983,18 +1037,7 @@ export function deriveCharacterProgression(catalog, inputCharacter, derivedConte
   if (xpLevel !== totalLevel) {
     errors.push("XP " + xp + " toplam " + xpLevel + ". seviye gerektiriyor; classLevels toplamı " + totalLevel + ".");
   }
-  if (order.length > 1) {
-    // 2014 multiclass prerequisites apply to every participating class,
-    // including the character's original class, not only the newly added one.
-    for (const key of order) {
-      const prerequisites = catalog.progression.multiclassPrerequisites?.[key];
-      if (!prerequisites) continue;
-      const valid = prerequisites.some(option =>
-        option.every(requirement => ability.scores[requirement.ability] >= requirement.minimum)
-      );
-      if (!valid) errors.push("Çoklu sınıf önkoşulları karşılanmıyor: " + key);
-    }
-  }
+  errors.push(...validateMulticlassPrerequisitesAtEntry(catalog, character, levels));
 
   const featureIds = new Set(allFeatures.map(feature => feature.id));
   return {
@@ -1006,6 +1049,7 @@ export function deriveCharacterProgression(catalog, inputCharacter, derivedConte
     levelDelta: totalLevel - toInteger(character.level, totalLevel),
     classOrder: order,
     classLevels: levels,
+    classHistory: normalizedClassHistory(character) ?? Array(totalLevel).fill(primary),
     primaryClass: primary,
     proficiencyBonus: pb,
     savingThrowProficiencies,
