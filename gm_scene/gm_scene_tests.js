@@ -277,4 +277,47 @@ T('13c. İlk beş mekânda fiziksel yerleşim çakışma denetimi (150 seed)',()
  return'orman, mağara, han, zindan ve köy için 5 × 30 seed; yollar, açıklıklar, kapılar, mobilyalar, dekorlar ve işlevsel nesneler çakışma denetiminden geçti';
 });
 
+
+T('24. On iki yeni mekân ailesinde 360 seed fiziksel yerleşim ve JSON denetimi',()=>{
+ const types=['kale','maden','kanalizasyon','buyucu_kulesi','bataklik','col','tundra','harabe','gemi','malikane','kale_alti_zindan','tarikat_mabedi'];
+ let audited=0;
+ for(const type of types)for(let i=0;i<30;i++){
+  const seed='EXTENDED-LAYOUT-'+String(i).padStart(2,'0'),scene=G(type,seed);
+  A.strictEqual(scene.generatorVersion,'1.7.0',type+' motor sürümü');
+  A.strictEqual(scene.schemaVersion,1,type+' kayıt şeması değişmemeli');
+  const errors=E.auditExtendedScene(scene);
+  A.strictEqual(errors.length,0,type+' '+seed+' yerleşim çakışması: '+errors.join('; '));
+  A.deepStrictEqual(E.deserializeScene(E.serializeScene(scene)),scene,type+' JSON round-trip');
+  audited++;
+ }
+ return'12 aile × 30 seed = '+audited+' fiziksel yerleşim ve JSON kontrolü';
+});
+T('25. On iki yeni mekânın ayırt edici yapıları SVG çizimine yansıyor',()=>{
+ const cases=[
+  ['kale','trainingYard','#8b805f'],['maden','props','#8e6b43'],['kanalizasyon','pumpStations','#343a38'],
+  ['buyucu_kulesi','observatory','#4d5667'],['bataklik','stiltHuts','#786044'],['col','waystone','#8b7657'],
+  ['tundra','iceBridge','#506777'],['harabe','monuments','#b0a48c'],['gemi','railings','#d1b58a'],
+  ['malikane','carriageDrive','#334d32'],['kale_alti_zindan','tortureProps','#a48c6a'],['tarikat_mabedi','wardStones','#796a62']
+ ];
+ for(const [type,field,color] of cases){
+  const scene=G(type,'LANDMARK-17');
+  A.ok(scene.geometry[field],type+' ayırt edici mekân öğesi eksik: '+field);
+  const svg=E.renderToString(scene,{zoom:true});
+  A.ok(svg.includes(color),type+' özel yapı/öğe SVG çiziminde görünmüyor');
+ }
+ return'12/12 ailede yeni mekânsal öğe hem geometride hem SVG çiziminde mevcut';
+});
+T('26. On iki yeni mekân küçük/standart/büyük harita sınırlarında çakışmasız kalıyor',()=>{
+ const types=['kale','maden','kanalizasyon','buyucu_kulesi','bataklik','col','tundra','harabe','gemi','malikane','kale_alti_zindan','tarikat_mabedi'];
+ const sizes=[['küçük',24,18],['standart',40,28],['büyük',60,44]];
+ for(const type of types)for(const [label,width,height] of sizes){
+  const scene=G(type,'LAYOUT-SCALE-'+label,{width,height});
+  const errors=E.auditExtendedScene(scene);
+  A.strictEqual(errors.length,0,type+' '+label+' ölçek çakışması: '+errors.join('; '));
+  const svg=E.renderToString(scene,{zoom:true});
+  A.ok(svg.length>3000,type+' '+label+' SVG çıktısı eksik');
+ }
+ return'12 aile × 3 ölçek = 36 harita boyutu kontrolü';
+});
+
 for(const r of R)console.log(r[0].padEnd(6),r[1],r[2]?'→ '+r[2]:'');console.log('\nSonuç:',R.filter(r=>r[0]==='GEÇTİ').length+'/'+R.length,'geçti');process.exit(R.some(r=>r[0]==='KALDI')?1:0);
