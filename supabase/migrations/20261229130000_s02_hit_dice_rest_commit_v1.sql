@@ -471,6 +471,11 @@ $new$;
   END IF;
   v_definition := replace(v_definition, v_old, v_new);
 
+  RAISE NOTICE 'HIT_DICE_REST_PATCHED_FUNCTION_LINES: %', (
+    SELECT string_agg(format('%s: %s', ordinal, line), E'\\n' ORDER BY ordinal)
+      FROM regexp_split_to_table(v_definition, E'\\n') WITH ORDINALITY AS x(line, ordinal)
+     WHERE ordinal BETWEEN 92 AND 112
+  );
   EXECUTE v_definition;
 END
 $patch$;
