@@ -1,6 +1,6 @@
 # S-02 teknik notları · tarihî A16.35.0 geçiş kaydı
 
-> **Test ve oyuncu kabulü için tek resmî arayüz:** [GM Masası A16.35.1 · S-02 canlı arayüzünü aç](https://cdn.jsdelivr.net/gh/RazielSekai/gm-masasi-cloud@28dde20357a2045ac737458ceb259c94c227d5cd/s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html)
+> **Test ve oyuncu kabulü için tek resmî arayüz:** [GM Masası A16.35.1 · S-02 canlı arayüzünü aç](https://cdn.jsdelivr.net/gh/RazielSekai/gm-masasi-cloud@a8a51f8d11993d8830b39e2d5600840b510e21cf/s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html)
 >
 > Güncel testlere bu bağlantıdan veya `/s02/index.html` yönlendirmesinden girin. Eski `GM_Masasi_A16_35_1_S02.html` ve `GM_Masasi_A16_35_0_S02.html` dosyaları tarihî kaynak/fixture niteliğindedir; test arayüzü olarak açılmamalıdır. Eski V5 test adresi de tek güncel arayüze yönlendirilir.
 
