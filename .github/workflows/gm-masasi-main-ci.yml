@@ -103,7 +103,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Generate first three detailed map previews
+      - name: Generate first five redesigned map previews
         run: node gm_scene/araclar/generate_first_three_previews.js
       - name: Render map preview PNGs
         run: |
@@ -119,7 +119,7 @@ jobs:
               r, g, b = colorsys.hls_to_rgb((h % 360) / 360, light / 100, s / 100)
               return "#{:02x}{:02x}{:02x}".format(round(r * 255), round(g * 255), round(b * 255))
 
-          folder = Path("gm_scene/onizleme/ilk-uc-mekan")
+          folder = Path("gm_scene/onizleme/ilk-bes-mekan")
           pattern = re.compile(r"hsl\(\s*([\d.]+)\s*,\s*([\d.]+)%\s*,\s*([\d.]+)%\s*\)")
           for svg in sorted(folder.glob("*.svg")):
               source = pattern.sub(hsl_to_hex, svg.read_text(encoding="utf-8"))
@@ -128,8 +128,8 @@ jobs:
       - name: Upload map preview evidence
         uses: actions/upload-artifact@v4
         with:
-          name: first-three-map-previews
-          path: gm_scene/onizleme/ilk-uc-mekan/
+          name: first-five-map-redesign-v1-6
+          path: gm_scene/onizleme/ilk-bes-mekan/
           if-no-files-found: error
           retention-days: 14
 
