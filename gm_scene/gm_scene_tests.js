@@ -334,7 +334,7 @@ T('27. On iki mekân için malzeme, kabartma, yüzey ve ışık ayrıntısı çi
   harabe:['art-floor','stroke="#d5c5a4"','stroke="#82945b"'],
   gemi:['art-wood','stroke="#d4a56b"','stroke="#d8b47b"'],
   malikane:['art-stone','art-floor','stroke="#d7e6d6"'],
-  kale_alti_zindan:['art-floor','art-stone','stroke="#e5a25c"'],
+  kale_alti_zindan:['art-floor','art-stone','stroke="#e3c58e"'],
   tarikat_mabedi:['art-floor','stroke="#d5b88e"','stroke="#e2bd8d"']
  };
  for(const type of types){
