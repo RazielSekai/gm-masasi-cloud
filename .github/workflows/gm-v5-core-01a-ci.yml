@@ -255,9 +255,9 @@ jobs:
             20261226210000_s02_gm_weapon_attack_receipts_v1.sql \
             20261226220000_v5_apply_s02_weapon_attack_receipts_v1.sql \
             20261226230000_v5_turn_economy_and_advance_v1.sql \
-            20261228190000_v5_atomic_spell_cast_owner_v1.sql \
-            20261228210000_s02_spell_attack_receipts_v1.sql \
-            20261228220000_v5_concentration_lifecycle_v1.sql; do
+            20261229070000_v5_atomic_spell_cast_owner_v1.sql \
+            20261229071000_s02_spell_attack_receipts_v1.sql \
+            20261229072000_v5_concentration_lifecycle_v1.sql; do
             echo "Installing $migration into mixed V4 + S-02 fixture"
             PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f "supabase/migrations/$migration"
           done
@@ -269,7 +269,7 @@ jobs:
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228013000_s02_heavy_weapon_size_penalty_v1.sql
 
       - name: Apply 2014 ammunition-family rules to S-02 weapon attack receipts
-        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228100000_s02_ammunition_property_v1.sql
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228135838_s02_ammunition_property_v1.sql
 
       - name: Apply atomic ammunition consumption to V5 Combat Owner
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228110000_v5_consume_weapon_ammunition_v1.sql
