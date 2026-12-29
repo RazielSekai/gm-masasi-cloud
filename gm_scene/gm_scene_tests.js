@@ -169,7 +169,7 @@ T('13c. İlk beş mekânda fiziksel yerleşim çakışma denetimi (150 seed)',()
   for(const re of [
    /<use href="#lf" transform="translate\(([-\d.]+) ([-\d.]+)\)/g,
    /<use href="#fn" transform="translate\(([-\d.]+) ([-\d.]+)\)/g,
-   /<use href="#mu" x="([-\\d.]+)" y="([-\\d.]+)"/g
+   /<use href="#mu" x="([-\d.]+)" y="([-\d.]+)"/g
   ])for(const m of forestSvg.matchAll(re))renderedLandmarkProps.push({x:Number(m[1]),y:Number(m[2])});
   for(const p of renderedLandmarkProps){
    A.ok(!forest.clearings.some(c=>((p.x-c.x)/(c.rx+.4))**2+((p.y-c.y)/(c.ry+.4))**2<1),seed+' çizici ayrıntısı orman keşif noktasının üzerine biniyor');
