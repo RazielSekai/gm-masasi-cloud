@@ -35,6 +35,7 @@ DECLARE
   v_zero_hp_rest_id text := 'second-wind-rest-zero-hp-001';
   v_rapid_rest_id text := 'second-wind-rest-rapid-001';
   v_eleven_dice_rest_id text := 'second-wind-rest-eleven-dice-001';
+  v_typed_dice_rest_id text := 'second-wind-rest-typed-dice-001';
 BEGIN
   IF to_regprocedure('public.s02_roll_gm_second_wind_v1(text,text)') IS NULL
      OR to_regprocedure('public.gm_v5_apply_s02_second_wind_receipt_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,uuid,uuid,uuid,text,text,uuid)') IS NULL
@@ -567,6 +568,76 @@ BEGIN
      OR v_hit_dice_spent<>11 THEN
     RAISE EXCEPTION 'S02_LEVEL_20_MUST_SPEND_ELEVEN_HIT_DICE: result=% spent=%',v_rest,v_hit_dice_spent;
   END IF;
+  -- A multiclass character keeps d10 and d8 Hit Dice in independent pools.
+  PERFORM set_config('gm_combat.hp_write_authorized','on',true);
+  UPDATE public.dnd_players
+     SET character=jsonb_set(
+       jsonb_set(
+         coalesce(character,'{}'::jsonb),
+         '{hitDice}',
+         '{"d10":2,"d8":18}'::jsonb,
+         true
+       ),
+       '{hp}','4'::jsonb,true
+     )
+   WHERE id=v_player_two AND room_id=v_room;
+  UPDATE public.dnd_players
+     SET character=jsonb_set(
+       jsonb_set(
+         coalesce(character,'{}'::jsonb),
+         '{hitDiceSpent}',
+         '{"d10":1,"d8":2}'::jsonb,
+         true
+       ),
+       '{inventoryState}',
+       coalesce(character->'inventoryState','{}'::jsonb) ||
+         jsonb_build_object('hitDiceSpent','{"d10":1,"d8":2}'::jsonb),
+       true
+     )
+   WHERE id=v_player_two AND room_id=v_room;
+  PERFORM set_config('gm_combat.hp_write_authorized','off',true);
+
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES
+  (v_room,v_room_turn,v_player_one,'action',
+    '[[GM_REST_V1:'||jsonb_build_object(
+      'version',1,'action','request','id',v_typed_dice_rest_id,'kind','short',
+      'requesterId',v_player_one::text
+    )::text||']]','party'),
+  (v_room,v_room_turn,v_player_two,'action',
+    '[[GM_REST_V1:'||jsonb_build_object(
+      'version',1,'action','approve','requestId',v_typed_dice_rest_id,
+      'playerId',v_player_two::text
+    )::text||']]','party'),
+  (v_room,v_room_turn,v_player_two,'action',
+    '[[GM_REST_V1:'||jsonb_build_object(
+      'version',1,'action','applied','requestId',v_typed_dice_rest_id,
+      'playerId',v_player_two::text,
+      'hitDiceToSpend',jsonb_build_object('d10',1,'d8',1)
+    )::text||']]','party');
+  v_rest:=public.s02_apply_class_feature_rest_v1('GME2E16','fixture-invite-16',v_typed_dice_rest_id);
+  IF v_rest->>'status'<>'committed'
+     OR v_rest->>'hit_dice_count'<>'2'
+     OR jsonb_array_length(v_rest->'hit_dice_rolls')<>2
+     OR NOT EXISTS (
+       SELECT 1 FROM jsonb_array_elements(v_rest->'hit_dice_rolls') roll
+        WHERE roll->>'die'='d10'
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM jsonb_array_elements(v_rest->'hit_dice_rolls') roll
+        WHERE roll->>'die'='d8'
+     )
+     OR (SELECT character->'hitDiceSpent'->>'d10'
+           FROM public.dnd_players WHERE id=v_player_two)<>'2'
+     OR (SELECT character->'hitDiceSpent'->>'d8'
+           FROM public.dnd_players WHERE id=v_player_two)<>'3'
+     OR (SELECT character->'inventoryState'->'hitDiceSpent'->>'d10'
+           FROM public.dnd_players WHERE id=v_player_two)<>'2'
+     OR (SELECT character->'inventoryState'->'hitDiceSpent'->>'d8'
+           FROM public.dnd_players WHERE id=v_player_two)<>'3' THEN
+    RAISE EXCEPTION 'S02_MULTICLASS_HIT_DICE_POOLS_NOT_INDEPENDENT: %',v_rest;
+  END IF;
+
 
 END;
 $second_wind$;
