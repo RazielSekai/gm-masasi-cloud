@@ -182,6 +182,7 @@ function progressionEnvelope(projection: Obj, customSubclass: string | null): Ob
       hitDie: projection.hitDie,
       hitPointCalculation: projection.hitPointCalculation,
       hitDice: projection.hitDice,
+      combatRules: projection.combatRules ?? {},
       features: projection.features,
       featureCount: projection.featureCount,
       classes: staticClasses,
