@@ -8,7 +8,7 @@ DECLARE
   v_pc_one uuid := '16400000-0000-4000-8000-000000000001';
   v_pc_two uuid := '16400000-0000-4000-8000-000000000002';
   v_gm_user uuid := '71000000-0000-4000-8000-000000000001';
-  v_player_one uuid := '71000000-0000-4000-8000-000000000002';
+  v_player_one uuid := '71000000-0000-4000-8000-000000000001';
   v_player_two uuid := '71000000-0000-4000-8000-000000000003';
   v_encounter gm_combat.encounters%ROWTYPE;
   v_scene jsonb;
@@ -87,10 +87,9 @@ BEGIN
     'entities',jsonb_build_array(
       jsonb_build_object('id','pc-one','kind','pc','name','Rogue','x',5,'y',7,'actorId',v_pc_one::text),
       jsonb_build_object('id','pc-two','kind','pc','name','Other Player','x',13,'y',12,'actorId',v_pc_two::text),
-      jsonb_build_object('id','npc-one','kind','enemy','name','Enemy One','x',25,'y',8,'actorId','npc:goblin-scout'),
-      jsonb_build_object('id','npc-two','kind','enemy','name','Enemy Two','x',30,'y',17,'actorId','npc:guard')
+      jsonb_build_object('id','object-one','kind','object','name','Crate','x',18,'y',17)
     ),
-    'meta',jsonb_build_object('nextId',5,'combatEncounterId',v_encounter.encounter_id::text)
+    'meta',jsonb_build_object('nextId',4,'combatEncounterId',v_encounter.encounter_id::text)
   );
 
   PERFORM set_config('request.jwt.claim.role','authenticated',true);
