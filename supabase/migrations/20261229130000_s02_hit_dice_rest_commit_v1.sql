@@ -130,6 +130,7 @@ BEGIN
   v_character jsonb;
   v_inventory jsonb;
   v_hit_die integer;
+  v_hit_dice jsonb;
   v_total_hit_dice integer := 0;
   v_spent_hit_dice jsonb;
   v_spent_raw jsonb;
@@ -139,6 +140,8 @@ BEGIN
   v_spent_total integer := 0;
   v_spent_total_before integer := 0;
   v_selected_count integer;
+  v_spent_count integer;
+  v_die_count integer;
   v_die_key text;
   v_die_item jsonb;
   v_die_faces integer;
@@ -303,16 +306,18 @@ $old$;
          ('durable','saglam','feat phb 2014 durable','feat_phb_2014_durable')
   ) INTO v_durable;
 
-  v_selection := CASE
-    WHEN v_request_data->>'kind'='short'
-         AND jsonb_typeof(v_applied_data->'hitDiceToSpend')='object'
-      THEN v_applied_data->'hitDiceToSpend'
-    WHEN v_request_data->>'kind'='long'
-         AND jsonb_typeof(v_applied_data->'hitDiceToRecover')='object'
-      THEN v_applied_data->'hitDiceToRecover'
-    ELSE '{}'::jsonb
-  END;
-  IF v_selection='{}'::jsonb AND v_applied_data ? 'hitDiceCount' THEN
+  v_selection := '{}'::jsonb;
+  IF v_request_data->>'kind'='short' AND v_applied_data ? 'hitDiceToSpend' THEN
+    IF jsonb_typeof(v_applied_data->'hitDiceToSpend') IS DISTINCT FROM 'object' THEN
+      RAISE EXCEPTION 'S02_HIT_DICE_REST_SELECTION_INVALID';
+    END IF;
+    v_selection := v_applied_data->'hitDiceToSpend';
+  ELSIF v_request_data->>'kind'='long' AND v_applied_data ? 'hitDiceToRecover' THEN
+    IF jsonb_typeof(v_applied_data->'hitDiceToRecover') IS DISTINCT FROM 'object' THEN
+      RAISE EXCEPTION 'S02_HIT_DICE_REST_SELECTION_INVALID';
+    END IF;
+    v_selection := v_applied_data->'hitDiceToRecover';
+  ELSIF v_applied_data ? 'hitDiceCount' THEN
     IF jsonb_typeof(v_applied_data->'hitDiceCount') IS DISTINCT FROM 'number'
        OR (v_applied_data->>'hitDiceCount')::numeric
           <> trunc((v_applied_data->>'hitDiceCount')::numeric) THEN
@@ -406,9 +411,9 @@ $old$;
   -- Keep scalar storage for legacy one-die characters. Multiclass characters
   -- persist an independent spent balance for each die type.
   IF jsonb_object_length(v_hit_dice)=1 THEN
-    SELECT to_jsonb(coalesce((v_spent_hit_dice->>key)::integer,0))
+    SELECT to_jsonb(coalesce((v_spent_hit_dice->>keys.die_key)::integer,0))
       INTO v_spent_storage
-      FROM jsonb_object_keys(v_hit_dice) AS key;
+      FROM jsonb_object_keys(v_hit_dice) AS keys(die_key);
   ELSE
     v_spent_storage := v_spent_hit_dice;
   END IF;
@@ -475,7 +480,7 @@ $old$;
     'max_hp',v_max_hp,'hit_die',v_hit_die,
     'hit_dice_count',v_rest_count,
     'hit_dice_spent_before',v_spent_total_before,
-    'hit_dice_spent_after',(SELECT coalesce(sum(value::text::integer),0) FROM jsonb_each(v_spent_hit_dice)),
+    'hit_dice_spent_after',(SELECT coalesce(sum((value::text)::integer),0) FROM jsonb_each(v_spent_hit_dice)),
     'hit_dice_spent_by_die_after',v_spent_hit_dice,
     'hit_dice_rolls',v_rolls,'hit_points_restored',v_healed
   );
