@@ -144,31 +144,34 @@ function genDistrict(r,W,H){
 /* ---------- PAZAR / ÇARŞI ---------- */
 function genMarket(r,W,H){
  const square={x:W*.045,y:H*.045,w:W*.91,h:H*.91};
+ const mainY=H*r.r(.445,.465),mainH=H*r.r(.11,.14),crossX=W*r.r(.445,.465),crossW=W*r.r(.075,.095);
  const lanes=[
-  {x:W*.025,y:H*.455,w:W*.95,h:H*.13,kind:'main'},
-  {x:W*.455,y:H*.20,w:W*.09,h:H*.60,kind:'cross'},
-  {x:W*.025,y:H*.20,w:W*.95,h:H*.075,kind:'upper'},
-  {x:W*.025,y:H*.725,w:W*.95,h:H*.075,kind:'lower'}
+  {x:W*.025,y:mainY,w:W*.95,h:mainH,kind:'main'},
+  {x:crossX,y:H*.20,w:crossW,h:H*.60,kind:'cross'},
+  {x:W*.025,y:H*r.r(.19,.21),w:W*.95,h:H*.075,kind:'upper'},
+  {x:W*.025,y:H*r.r(.715,.735),w:W*.95,h:H*.075,kind:'lower'}
  ];
  const shops=[],stalls=[],carts=[],crates=[],lamps=[],banners=[];
  const xs=[.035,.19,.345,.655,.81];
  xs.forEach((x,i)=>{
-  shops.push({x:x*W,y:H*.055,w:W*.125,h:H*.13,kind:i%3===0?'spice':'shop',doorSide:'s',roof:i%4,windows:2,id:'market-shop-top-'+i});
-  shops.push({x:x*W,y:H*.815,w:W*.125,h:H*.13,kind:i%3===1?'cloth':'shop',doorSide:'n',roof:(i+2)%4,windows:2,id:'market-shop-bottom-'+i});
+  const jitter=r.r(-.06,.06);
+  shops.push({x:x*W+jitter,y:H*.055+r.r(-.04,.04),w:W*(.118+r.r(-.008,.008)),h:H*(.13+r.r(-.008,.008)),kind:r.p(['shop','spice','cloth']),doorSide:'s',roof:r.i(0,3),windows:r.i(1,3),id:'market-shop-top-'+i});
+  shops.push({x:x*W+jitter,y:H*.815+r.r(-.04,.04),w:W*(.118+r.r(-.008,.008)),h:H*(.13+r.r(-.008,.008)),kind:r.p(['shop','cloth','workshop']),doorSide:'n',roof:r.i(0,3),windows:r.i(1,3),id:'market-shop-bottom-'+i});
  });
  const sx=[.08,.23,.38,.60,.75,.90];
+ const types=['fruit','spice','pottery','cloth','fish','herbs','bread','meat','metal'];
  sx.forEach((x,i)=>{
-  const w=W*.075,h=H*.095;
-  stalls.push({x:x*W,y:H*.305,w,h,cloth:i%4,kind:['fruit','spice','pottery','cloth','fish','herbs'][i],id:'stall-n-'+i});
-  stalls.push({x:x*W,y:H*.60,w,h,cloth:(i+2)%4,kind:['bread','meat','metal','fruit','cloth','herbs'][i],id:'stall-s-'+i});
+  const w=W*(.075+r.r(-.004,.004)),h=H*(.095+r.r(-.004,.004));
+  stalls.push({x:x*W+r.r(-.08,.08),y:H*.305+r.r(-.05,.05),w,h,cloth:r.i(0,3),kind:r.p(types),id:'stall-n-'+i});
+  stalls.push({x:x*W+r.r(-.08,.08),y:H*.60+r.r(-.05,.05),w,h,cloth:r.i(0,3),kind:r.p(types),id:'stall-s-'+i});
  });
- for(let i=0;i<4;i++)carts.push({x:W*(i%2?.88:.12),y:H*(i<2?.47:.63),w:1.75,h:1.05,kind:i%2?'goods':'produce'});
- for(let i=0;i<10;i++)crates.push({x:W*(.06+(i%5)*.18),y:H*(i<5?.255:.735),type:i%3});
- for(let i=0;i<8;i++)lamps.push({x:W*(.07+(i%4)*.285),y:H*(i<4?.29:.70)});
- for(let i=0;i<6;i++)banners.push({x:W*(.12+i*.15),y:i%2?H*.275:H*.725,color:i%4});
- return{square,lanes,shops,stalls,carts,crates,lamps,fountain:{x:W*.5,y:H*.52,r:1.05},banners,entrances:[{x:0,y:H*.52},{x:W,y:H*.52},{x:W*.5,y:0},{x:W*.5,y:H}]};
+ for(let i=0;i<4;i++)carts.push({x:W*(i%2?.88:.12)+r.r(-.18,.18),y:H*(i<2?.47:.63)+r.r(-.12,.12),w:r.r(1.5,1.95),h:r.r(.9,1.2),kind:r.p(['goods','produce','tools','bread'])});
+ for(let i=0;i<10;i++)crates.push({x:W*(.06+(i%5)*.18)+r.r(-.08,.08),y:H*(i<5?.255:.735)+r.r(-.05,.05),type:r.i(0,3)});
+ for(let i=0;i<8;i++)lamps.push({x:W*(.07+(i%4)*.285)+r.r(-.06,.06),y:H*(i<4?.29:.70)+r.r(-.05,.05)});
+ for(let i=0;i<6;i++)banners.push({x:W*(.12+i*.15)+r.r(-.08,.08),y:(i%2?H*.275:H*.725)+r.r(-.05,.05),color:r.i(0,3)});
+ const fountain={x:W*.5+r.r(-.018,.018)*W,y:H*.52+r.r(-.02,.02)*H,r:r.r(.9,1.15)};
+ return{square,lanes,shops,stalls,carts,crates,lamps,fountain,banners,entrances:[{x:0,y:mainY+mainH*.5},{x:W,y:mainY+mainH*.5},{x:crossX+crossW*.5,y:0},{x:crossX+crossW*.5,y:H}]};
 }
-
 /* ---------- ÇİZİM YARDIMCILARI (v1.1 görsel detay katmanı; üreticilere dokunmaz) ---------- */
 const smooth=p=>{let d=`M${p[0].x} ${p[0].y}`;for(let i=1;i<p.length-1;i++)d+=`Q${p[i].x} ${p[i].y} ${(p[i].x+p[i+1].x)/2} ${(p[i].y+p[i+1].y)/2}`;const l=p[p.length-1];return d+`L${l.x} ${l.y}`};
 const runs=(g,f)=>{let d='';g.forEach((row,y)=>{for(let x=0;x<row.length;){if(f(row[x])){const s=x;while(x<row.length&&f(row[x]))x++;d+=`M${s} ${y}h${x-s}v1h${s-x}z`}else x++}});return d};
