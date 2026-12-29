@@ -23,9 +23,10 @@ for(const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){
 assert.ok(scriptCount>=2,'expected both embedded engine and application scripts to parse');
 const context={TextEncoder:require('node:util').TextEncoder};context.window=context;
 vm.runInNewContext(html.slice(start+marker.length,end)+'window.GMSceneAssetManifest=window.GMSceneAssetManifest||{manifestVersion:1,assets:[]};',context);
-assert.equal(context.GMSceneEngine.version,'1.3.1');
-assert.equal(Object.keys(context.GMSceneEngine.TYPES).length,11);
+assert.equal(context.GMSceneEngine.version,'1.4.0');
+assert.equal(Object.keys(context.GMSceneEngine.TYPES).length,15);
 assert.equal(context.GMSceneAssetManifest.manifestVersion,1);
+assert.ok(['kale','maden','kanalizasyon','buyucu_kulesi'].every(key=>context.GMSceneEngine.TYPES[key]));
 const contract={manifestVersion:1,assets:[{
   assetId:'ui.test-wall-door',version:'1.0.0',name:'Duvar Kapısı',category:'mimari',
   file:'assets/ui.test-wall-door/1.0.0/door.png',format:'png',widthPx:512,heightPx:512,
