@@ -17,6 +17,57 @@ ALTER TABLE gm_s02.character_rest_commits ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE gm_s02.character_rest_commits FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON TABLE gm_s02.character_rest_commits FROM service_role;
 
+-- Rest timestamps are live play state, not part of the character sheet approval.
+-- Otherwise saving lastLongRestAt would invalidate the approval needed by the
+-- next class-resource rest operation.
+CREATE OR REPLACE FUNCTION gm_s02.character_approval_signature(p_character jsonb)
+RETURNS jsonb
+LANGUAGE sql
+IMMUTABLE
+SET search_path TO 'pg_catalog'
+AS $signature$
+  SELECT jsonb_build_object(
+    'contract_version', 1,
+    'sheet',
+    CASE
+      WHEN jsonb_typeof(p_character) IS DISTINCT FROM 'object' THEN p_character
+      ELSE
+        (
+          p_character - ARRAY[
+            'name','age','gender','avatarDataUrl','appearanceDescription',
+            'backstory','motivation','personality','ideals','bonds','flaws',
+            'hp','maxHp','tempHp','xp','conditions','inventory',
+            'levelUpState','turnEconomy','classResources','restLog'
+          ]::text[]
+        )
+        || jsonb_build_object(
+          'inventoryState',
+          CASE
+            WHEN NOT (p_character ? 'inventoryState') THEN '{}'::jsonb
+            WHEN jsonb_typeof(p_character->'inventoryState')='object' THEN
+              (p_character->'inventoryState') - ARRAY[
+                'currency','appliedOps','eventLog','eventSequence',
+                'processedEvents','lastExecutionPlan','updatedAt',
+                'hitDiceSpent','longevityPotionUses'
+              ]::text[]
+            ELSE jsonb_build_object('_s02_invalid_value',p_character->'inventoryState')
+          END,
+          'spellcasting',
+          CASE
+            WHEN NOT (p_character ? 'spellcasting') THEN '{}'::jsonb
+            WHEN jsonb_typeof(p_character->'spellcasting')='object' THEN
+              (p_character->'spellcasting') - ARRAY[
+                'usedSlots','arcaneRecoveryUsed','usedArcanum',
+                'sorceryPoints','concentration','concentrationDurationMultiplier',
+                'concentrationStartedAt','updatedAt'
+              ]::text[]
+            ELSE jsonb_build_object('_s02_invalid_value',p_character->'spellcasting')
+          END
+        )
+    END
+  );
+$signature$;
+
 DO $patch$
 DECLARE
   v_definition text;
