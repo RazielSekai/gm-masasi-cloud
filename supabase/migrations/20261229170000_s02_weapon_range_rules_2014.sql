@@ -9,7 +9,7 @@ DECLARE
   v_old text;
   v_new text;
 BEGIN
-  IF to_regprocedure('gm_s02.scene_grid_distance_internal_2014(uuid,uuid,text,text)') IS NULL THEN
+  IF to_regprocedure('public.s02_scene_grid_distance_v1(text,text,text,text,text)') IS NULL THEN
     RAISE EXCEPTION 'S02_WEAPON_RANGE_SCENE_GRID_DISTANCE_HELPER_REQUIRED';
   END IF;
   IF to_regprocedure('public.s02_roll_gm_weapon_attack_v1(text,text,integer)') IS NULL THEN
@@ -64,8 +64,8 @@ BEGIN
       || E'    IF v_range_normal_ft<1 OR v_range_long_ft<v_range_normal_ft THEN\n'
       || E'      RAISE EXCEPTION ''S02_ATTACK_WEAPON_RANGE_INVALID'';\n'
       || E'    END IF;\n'
-      || E'    v_range_grid:=gm_s02.scene_grid_distance_internal_2014(\n'
-      || E'      v_room.id,v_encounter.encounter_id,v_member::text,v_target_id\n'
+      || E'    v_range_grid:=public.s02_scene_grid_distance_v1(\n'
+      || E'      v_room.room_code,v_room.invite_key,v_room.gm_key,v_member::text,v_target_id\n'
       || E'    );\n'
       || E'    IF coalesce(v_range_grid->>''status'','''')<>''ok''\n'
       || E'       OR coalesce(v_range_grid->>''distance_feet'','''') !~ ''^[0-9]+$'' THEN\n'
