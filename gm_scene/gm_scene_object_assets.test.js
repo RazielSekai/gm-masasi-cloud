@@ -1,0 +1,87 @@
+'use strict';
+const assert=require('node:assert/strict');
+const E=require('./gm_scene_engine.js');
+
+const ASSETS={manifestVersion:1,assets:[
+ {assetId:'furniture.wood-table',version:'1.0.0',name:'Ahşap Masa',category:'mobilya',file:'assets/furniture/wood-table.webp',format:'webp',widthPx:512,heightPx:256,footprintW:2,footprintH:1,anchor:{x:.5,y:.5},defaultRotation:0,renderLayer:'fiziksel-nesne',variants:[{id:'oak',file:'assets/furniture/wood-table-oak.webp'},{id:'dark',file:'assets/furniture/wood-table-dark.webp'}],tags:['masa','mobilya'],gameplayProperties:{blocksMovement:true,interactable:true,supportsItems:true}},
+ {assetId:'decor.candle',version:'1.0.0',name:'Mum',category:'dekor',file:'assets/decor/candle.png',format:'png',widthPx:128,heightPx:256,footprintW:.25,footprintH:.35,anchor:{x:.5,y:.5},defaultRotation:0,renderLayer:'yuzey-esyasi',variants:[],tags:['mum'],gameplayProperties:{interactable:true}},
+ {assetId:'decor.rug',version:'1.0.0',name:'Halı',category:'dekor',file:'assets/decor/rug.svg',format:'svg',widthPx:512,heightPx:256,footprintW:2,footprintH:1,anchor:{x:.5,y:.5},defaultRotation:0,renderLayer:'zemin-dekoru',variants:[],tags:['hali'],gameplayProperties:{walkable:true}}
+]};
+const scene=(seed='ASSET-V1')=>E.generateScene({type:'han',seed});
+let passed=0;
+function test(name,fn){fn();passed++;process.stdout.write('GEÇTİ '+name+'\n')}
+
+test('Asset manifest alanları doğrulanıyor ve normalize ediliyor',()=>{
+ const m=E.validateAssetManifest(ASSETS);assert.equal(m.assets.length,3);assert.equal(m.assets[0].gameplayProperties.supportsItems,true);
+ assert.throws(()=>E.validateAssetManifest({manifestVersion:2,assets:[]}),/manifestVersion/);
+ assert.throws(()=>E.validateAssetManifest({manifestVersion:1,assets:[{...ASSETS.assets[0],file:'../../secret.webp'}]}),/dosya yolu/);
+ assert.throws(()=>E.validateAssetManifest({manifestVersion:1,assets:[{...ASSETS.assets[0],file:'https://evil.invalid/a.webp'}]}),/dosya yolu/);
+ assert.throws(()=>E.validateAssetManifest({manifestVersion:1,assets:[ASSETS.assets[0],ASSETS.assets[0]]}),/yinelenen/);
+});
+
+test('Asset referansı, sürüm, varyant ve durum JSON içinde korunuyor',()=>{
+ const s=scene();const t=E.addEntity(s,{kind:'object',assetId:'furniture.wood-table',assetVersion:'1.0.0',variant:'oak',state:{open:false,condition:'intact'},x:15,y:12},ASSETS);
+ const r=E.deserializeScene(E.serializeScene(s),{assets:ASSETS});
+ assert.deepEqual(r.entities[0],t);assert.equal(r.entities[0].assetId,'furniture.wood-table');assert.equal(r.entities[0].assetVersion,'1.0.0');
+ assert.throws(()=>E.deserializeScene(E.serializeScene(s)),/manifest/i);
+ assert.throws(()=>E.addEntity(scene(),{kind:'object',assetId:'missing.table',assetVersion:'1.0.0',x:10,y:10},ASSETS),/bulunamadı/);
+ assert.throws(()=>E.addEntity(scene(),{kind:'object',assetId:'furniture.wood-table',assetVersion:'9.9.9',x:10,y:10},ASSETS),/bulunamadı/);
+ assert.throws(()=>E.addEntity(scene(),{kind:'object',assetId:'furniture.wood-table',assetVersion:'1.0.0',variant:'unknown',x:10,y:10},ASSETS),/varyant/);
+});
+
+test('PNG, WebP ve SVG asset referansları SVG içinde güvenli biçimde çiziliyor',()=>{
+ const s=scene();E.addEntity(s,{kind:'object',assetId:'furniture.wood-table',assetVersion:'1.0.0',variant:'oak',name:'Masa',x:15,y:12},ASSETS);
+ E.addEntity(s,{kind:'object',assetId:'decor.candle',assetVersion:'1.0.0',x:15,y:12},ASSETS);
+ E.addEntity(s,{kind:'object',assetId:'decor.rug',assetVersion:'1.0.0',x:15,y:12},ASSETS);
+ const svg=E.renderToString(s,{assets:ASSETS});
+ assert.ok(svg.includes('href="assets/furniture/wood-table-oak.webp"'));
+ assert.ok(svg.includes('href="assets/decor/candle.png"'));
+ assert.ok(svg.includes('href="assets/decor/rug.svg"'));
+ assert.ok(svg.includes('data-asset-version="1.0.0"'));
+ assert.ok(svg.indexOf('decor.rug')<svg.indexOf('furniture.wood-table'));
+});
+
+test('Footprint harita sınırını denetliyor, 90 derece ve serbest dönüş destekleniyor',()=>{
+ const s=scene();const t=E.addEntity(s,{kind:'object',assetId:'furniture.wood-table',assetVersion:'1.0.0',x:10,y:10,rotation:90},ASSETS);
+ assert.equal(t.rotation,90);assert.ok(E.renderToString(s,{assets:ASSETS}).includes('rotate(90)'));
+ E.moveEntity(s,t.id,{x:12.25,y:10.5,rotation:45},ASSETS);assert.equal(t.rotation,45);
+ assert.throws(()=>E.addEntity(scene(),{kind:'object',assetId:'furniture.wood-table',assetVersion:'1.0.0',x:.5,y:.5},ASSETS),/sınırlarını/);
+});
+
+test('Fiziksel çarpışma engelleniyor, dekoratif üst üste binme serbest',()=>{
+ const s=scene();const a=E.addEntity(s,{kind:'object',assetId:'furniture.wood-table',assetVersion:'1.0.0',x:10,y:10},ASSETS);
+ assert.throws(()=>E.addEntity(s,{kind:'object',assetId:'furniture.wood-table',assetVersion:'1.0.0',x:11,y:10},ASSETS),/çarpışan footprint/);
+ const b=E.addEntity(s,{kind:'object',assetId:'decor.rug',assetVersion:'1.0.0',x:10,y:10},ASSETS);assert.ok(b);
+ const other=E.addEntity(s,{kind:'object',assetId:'furniture.wood-table',assetVersion:'1.0.0',x:20,y:10},ASSETS);
+ assert.throws(()=>E.moveEntity(s,other.id,{x:10.5,y:10},ASSETS),/çarpışan footprint/);
+ assert.equal(other.x,20);assert.equal(other.y,10);
+});
+
+test('Yüzeye eşya bağlama, ebeveyn taşıma, ayırma ve silme koruması',()=>{
+ const s=scene();const table=E.addEntity(s,{kind:'object',assetId:'furniture.wood-table',assetVersion:'1.0.0',x:20,y:15},ASSETS);
+ const candle=E.addEntity(s,{kind:'object',assetId:'decor.candle',assetVersion:'1.0.0',x:19,y:15},ASSETS);
+ E.attachEntity(s,candle.id,table.id,{x:.4,y:0},ASSETS);
+ assert.equal(candle.surfaceId,table.id);assert.deepEqual(E.getEntityWorldPose(s,candle.id),{x:20.4,y:15,rotation:0});
+ E.moveEntity(s,table.id,{x:23,y:16},ASSETS);assert.deepEqual(E.getEntityWorldPose(s,candle.id),{x:23.4,y:16,rotation:0});
+ assert.throws(()=>E.removeEntity(s,table.id),/bağlı eşyaları/);
+ const restored=E.deserializeScene(E.serializeScene(s),{assets:ASSETS});assert.equal(E.getEntityWorldPose(restored,candle.id).x,23.4);
+ E.detachEntity(s,candle.id,ASSETS);assert.equal(candle.parentId,undefined);assert.equal(candle.surfaceId,undefined);assert.deepEqual([candle.x,candle.y],[23.4,16]);
+ E.removeEntity(s,table.id);
+});
+
+test('Geçersiz yüzey ilişkileri ve ilişki döngüsü reddediliyor',()=>{
+ const s=scene();const a=E.addEntity(s,{kind:'object',assetId:'furniture.wood-table',assetVersion:'1.0.0',x:12,y:12},ASSETS);
+ const c=E.addEntity(s,{kind:'object',assetId:'decor.candle',assetVersion:'1.0.0',x:12,y:12},ASSETS);
+ const rug=E.addEntity(s,{kind:'object',assetId:'decor.rug',assetVersion:'1.0.0',x:20,y:12},ASSETS);
+ assert.throws(()=>E.attachEntity(s,c.id,rug.id,{x:0,y:0},ASSETS),/destek yüzeyi/);
+ E.attachEntity(s,a.id,rug.id,{x:0,y:0},ASSETS);
+ assert.throws(()=>E.attachEntity(s,rug.id,a.id,{x:0,y:0},ASSETS),/Döngüsel/);
+});
+
+test('Eski v1 sahne ve gömülü SVG nesne kayıtları aynen çalışıyor',()=>{
+ const s=scene();const chest=E.addEntity(s,{kind:'object',type:'chest',name:'Eski sandık',x:4,y:5});
+ const loaded=E.deserializeScene(E.serializeScene(s));
+ assert.deepEqual(loaded.entities[0],chest);assert.ok(E.renderToString(loaded).includes('data-id="e-1"'));
+});
+
+process.stdout.write('\n'+passed+'/8 asset yerleşim kabul testi başarılı.\n');
