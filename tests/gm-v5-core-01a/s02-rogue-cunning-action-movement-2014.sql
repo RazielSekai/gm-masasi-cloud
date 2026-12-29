@@ -7,6 +7,7 @@ DECLARE
   v_room uuid := '16000000-0000-4000-8000-000000000001';
   v_pc_one uuid := '16400000-0000-4000-8000-000000000001';
   v_pc_two uuid := '16400000-0000-4000-8000-000000000002';
+  v_gm uuid := '70000000-0000-4000-8000-000000000001';
   v_gm_user uuid := '71000000-0000-4000-8000-000000000001';
   v_player_one uuid := '71000000-0000-4000-8000-000000000001';
   v_player_two uuid := '71000000-0000-4000-8000-000000000003';
@@ -329,7 +330,7 @@ BEGIN
   PERFORM set_config('request.jwt.claim.role','service_role',true);
   v_advance:=public.gm_v5_advance_turn_v1(
     v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
-    v_encounter.revision,v_gm_user,gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),
+    v_encounter.revision,v_gm,gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),
     'rogue-cunning-lifecycle-advance','sha256:'||repeat('a',64)
   );
   IF v_advance->>'status'<>'committed' THEN
