@@ -232,6 +232,67 @@ BEGIN
     RAISE EXCEPTION 'S02_CHARACTER_SAVE_STALE_DIGEST_WAS_ACCEPTED';
   END IF;
 
+  -- Cached authenticated clients still call s02_save. Its compatibility
+  -- wrapper must preserve current HP, Hit Die pool, spent dice and rest clock.
+  UPDATE public.dnd_players
+     SET character=jsonb_set(
+       coalesce(character,'{}'::jsonb),
+       '{inventoryState,hitDiceSpent}',
+       '1'::jsonb,
+       true
+     )
+   WHERE id=v_member AND room_id=v_room AND role='player';
+  SELECT character INTO v_saved
+    FROM public.dnd_players
+   WHERE id=v_member AND room_id=v_room AND role='player';
+  v_candidate := v_saved || jsonb_build_object(
+    'hp',999,'maxHp',999,'hitDie',12,
+    'hitDice',jsonb_build_object('d12',20),
+    'hitDiceSpent',99,
+    'classProgressionV1',jsonb_build_object('forged',true),
+    'classLevels',jsonb_build_object('barbarian',20),
+    'classOrder',jsonb_build_array('barbarian'),
+    'classResources',jsonb_build_object('fighter.second_wind',jsonb_build_object('max',99,'current',99)),
+    'restLog',jsonb_build_object(
+      'lastRest','long','lastRestAt','2000-01-01T00:00:00Z',
+      'lastLongRestAt','2000-01-01T00:00:00Z'
+    ),
+    'tempHp',999,
+    'conditions','[]'::jsonb
+  );
+  v_candidate := jsonb_set(
+    v_candidate,'{inventoryState,hitDiceSpent}',to_jsonb(99),true
+  );
+
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claims',
+    jsonb_build_object('sub',v_user,'role','authenticated','is_anonymous',true)::text,true);
+  PERFORM public.s02_save(
+    'GME2E01',
+    'fixture-invite-key-not-a-secret',
+    v_candidate
+  );
+
+  SELECT character INTO v_saved
+    FROM public.dnd_players
+   WHERE id=v_member AND room_id=v_room AND role='player';
+  IF v_saved->>'hp' IS DISTINCT FROM '7'
+     OR v_saved->>'maxHp' IS DISTINCT FROM '22'
+     OR v_saved->>'hitDie' IS DISTINCT FROM '10'
+     OR v_saved->'hitDice'->>'d10' IS DISTINCT FROM '2'
+     OR v_saved->'inventoryState'->>'hitDiceSpent' IS DISTINCT FROM '1'
+     OR v_saved->'classLevels'->>'fighter' IS DISTINCT FROM '2'
+     OR v_saved->'restLog'->>'lastLongRestAt' IS DISTINCT FROM v_candidate->'restLog'->>'lastLongRestAt'
+     OR v_saved->>'tempHp' IS DISTINCT FROM v_candidate->>'tempHp' THEN
+    RAISE EXCEPTION 'S02_LEGACY_SAVE_OVERWROTE_SERVER_HP_HD_OR_REST_STATE: %',v_saved;
+  END IF;
+  IF v_saved->>'hp'='999'
+     OR v_saved->>'hitDie'='12'
+     OR v_saved->'hitDice' ? 'd12'
+     OR v_saved->'classLevels' ? 'barbarian' THEN
+    RAISE EXCEPTION 'S02_LEGACY_SAVE_ACCEPTED_CLIENT_PROGRESSION_FORGERY';
+  END IF;
+
   IF has_function_privilege(
        'authenticated',
        'public.gm_s02_save_character_progression_v1(text,text,uuid,uuid,text,jsonb,jsonb)',
