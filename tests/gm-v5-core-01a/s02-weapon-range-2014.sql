@@ -166,10 +166,12 @@ BEGIN
    WHERE id=v_pc_one AND room_id=v_room AND role='player';
   UPDATE public.dnd_players SET character=v_pc_two_sheet
    WHERE id=v_pc_two AND room_id=v_room AND role='player';
-  UPDATE gm_s02.bindings SET approved_sheet=v_pc_one_sheet
+  UPDATE gm_s02.bindings SET approved_sheet=v_pc_one_sheet,
+      revision=revision+1,approved_revision=revision+1
    WHERE room_id=v_room AND member_id=v_pc_one;
   IF NOT FOUND THEN RAISE EXCEPTION 'S02_WEAPON_RANGE_PC1_APPROVAL_MISSING'; END IF;
-  UPDATE gm_s02.bindings SET approved_sheet=v_pc_two_sheet
+  UPDATE gm_s02.bindings SET approved_sheet=v_pc_two_sheet,
+      revision=revision+1,approved_revision=revision+1
    WHERE room_id=v_room AND member_id=v_pc_two;
   IF NOT FOUND THEN RAISE EXCEPTION 'S02_WEAPON_RANGE_PC2_APPROVAL_MISSING'; END IF;
 
