@@ -237,6 +237,7 @@ async function makeOwnerHandler(
     initiativeCommit?: (args: Record<string, unknown>) => unknown;
     attackReceipt?: (args: Record<string, unknown>) => unknown;
     classFeatureReceipt?: (args: Record<string, unknown>) => unknown;
+    barbarianRageReceipt?: (args: Record<string, unknown>) => unknown;
     turnAdvance?: (args: Record<string, unknown>) => unknown;
     spellCast?: (args: Record<string, unknown>) => unknown;
   } = {},
@@ -376,6 +377,26 @@ async function makeOwnerHandler(
           points_remaining:8,
           resulting_revision:8,
           combat_result:{status:"committed",resulting_revision:8},
+        });
+      }
+      if (url.includes("/rest/v1/rpc/gm_v5_apply_s02_barbarian_rage_receipt_v1")) {
+        const args = JSON.parse(String(init?.body || "{}"));
+        calls.push({ name:"class_feature_receipt_apply",args });
+        return json(handlers.barbarianRageReceipt ? handlers.barbarianRageReceipt(args) : {
+          contract_version:"GM_OWNER_RESULT_V1",
+          status:"committed",
+          receipt_id:args.p_receipt_id,
+          feature_key:"barbarian_rage",
+          feature_outcome:"started",
+          action:"start",
+          active:true,
+          benefits_active:true,
+          heavy_armor_worn:false,
+          uses_remaining:1,
+          maximum_uses:2,
+          damage_bonus:2,
+          resulting_revision:8,
+          receipt:{status:"committed",active:true,uses_remaining:1},
         });
       }
       if (url.includes("/rest/v1/rpc/gm_v5_apply_s02_second_wind_receipt_v1")) {
@@ -2801,7 +2822,7 @@ Deno.test("Player Barbarian Rage receipt is signed to Combat Owner and bound to 
      body.feature_outcome!=="started"||body.active!==true||body.damage_bonus!==2){
     throw new Error("Player Barbarian Rage receipt did not reach Combat Owner: "+JSON.stringify(body));
   }
-  const applied=owner.calls.filter(call=>call.name==="barbarian_rage_receipt_apply");
+  const applied=owner.calls.filter(call=>call.name==="class_feature_receipt_apply");
   if(applied.length!==1) throw new Error("Combat Owner did not consume exactly one Barbarian Rage receipt.");
   const args=applied[0].args;
   if(args.p_room_id!==ROOM_ID||args.p_world_id!==WORLD_ID||args.p_campaign_id!==CAMPAIGN_ID||
