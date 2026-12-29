@@ -207,15 +207,15 @@ function genInn(r,W,H){
   {x:oven.x-.3,y:oven.y-.3,w:oven.w+.6,h:oven.h+.6},counter,
   {x:gapX-1,y:splitY-.9,w:2.2,h:2.4},...doorBoxes];
  const stoolFootprints=stools.map(t=>({x:t.x-.42,y:t.y-.42,w:.84,h:.84}));
- const tables=[],tableTarget=r.i(4,7);
- for(let i=0;i<900&&tables.length<tableTarget;i++){
+ const tables=[],tableFootprints=[],tableTarget=r.i(4,7);
+ for(let i=0;i<1800&&tables.length<tableTarget;i++){
   const round=r()<.38,t={x:r.r(bx+2.9,px-2.9),y:r.r(by+2.8,splitY-2.15),round,v:r()<.4};
   const footprint={x:t.x-1.55,y:t.y-1.55,w:3.1,h:3.1};
   if(fixed.some(o=>hit(footprint,o,.08))||stoolFootprints.some(o=>hit(footprint,o,.08))||
-     tables.some(o=>Math.hypot(o.x-t.x,o.y-t.y)<3.55))continue;
+     tableFootprints.some(o=>hit(footprint,o,.04)))continue;
   tables.push(t);
+  tableFootprints.push(footprint);
  }
- const tableFootprints=tables.map(t=>({x:t.x-1.6,y:t.y-1.6,w:3.2,h:3.2}));
  const rugs=[];
  for(let i=0,n=r.i(1,3),tries=0;tries<n&&rugs.length<n&&tries<220;tries++){
   const u={x:r.r(bx+4,px-4),y:r.r(by+4,splitY-2.4),rx:r.r(1.5,2.4),ry:r.r(1,1.6),c:r.i(0,3)};
