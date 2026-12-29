@@ -681,32 +681,53 @@ GRANT EXECUTE ON FUNCTION public.s02_roll_gm_barbarian_rage_v1(text,text,text) T
 REVOKE ALL ON FUNCTION public.gm_v5_apply_s02_barbarian_rage_receipt_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,uuid,uuid,uuid,text,text,uuid) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.gm_v5_apply_s02_barbarian_rage_receipt_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,uuid,uuid,uuid,text,text,uuid) TO service_role;
 
--- Extend the shared camp-rest receipt: Barbarian Rage only refreshes on long rest.
+-- Extend either supported generation of the shared class-feature rest RPC.
+-- The isolated CI fixture starts from the Second Wind implementation, while
+-- production has the later Paladin implementation. Both are patched in-place.
 DO $patch$
 DECLARE
   v_definition text;
   v_old text;
   v_new text;
+  v_anchor text;
+  v_level_declared boolean;
 BEGIN
   v_definition:=pg_get_functiondef('public.s02_apply_class_feature_rest_v1(text,text,text)'::regprocedure);
+
+  -- Match the class allow-list regardless of pg_get_functiondef whitespace.
   v_old:=substring(
-    v_definition FROM 'v_class[[:space:]]+NOT[[:space:]]+IN[[:space:]]*[(][^)]*[)]'
+    v_definition FROM 'NOT IN[[:space:]]*[(][^)]*fighter[^)]*savasci[^)]*[)]'
   );
-  IF v_old IS NULL OR position('fighter' IN v_old)=0
-     OR position('savasci' IN v_old)=0 OR position('paladin' IN v_old)=0 THEN
+  IF v_old IS NULL THEN
     RAISE EXCEPTION 'BARBARIAN_RAGE_REST_CLASS_GUARD_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_old,
-    'v_class NOT IN (''fighter'',''savasci'',''paladin'',''barbarian'',''barbar'')');
-  IF position('  v_level integer;' IN v_definition)=0 THEN
-    RAISE EXCEPTION 'BARBARIAN_RAGE_REST_DECLARATION_ANCHOR_MISSING';
+    'NOT IN (''fighter'',''savasci'',''paladin'',''barbarian'',''barbar'')');
+
+  v_level_declared:=position('v_level integer;' IN v_definition)>0;
+  IF NOT v_level_declared THEN
+    v_old:='  v_binding gm_s02.bindings%ROWTYPE;';
+    IF position(v_old IN v_definition)=0 THEN
+      RAISE EXCEPTION 'BARBARIAN_RAGE_REST_DECLARATION_ANCHOR_MISSING';
+    END IF;
+    v_definition:=replace(v_definition,v_old,
+      v_old||E'\n  v_level integer;');
   END IF;
-  v_definition:=replace(v_definition,'  v_level integer;','  v_level integer;'||E'\n  v_rage_uses integer;');
-  v_old:='  IF v_class=''paladin'' THEN';
-  v_new:=E'  IF v_class IN (''barbarian'',''barbar'') THEN\n'
+
+  IF position('v_rage_uses integer;' IN v_definition)=0 THEN
+    v_old:=CASE WHEN v_level_declared THEN '  v_level integer;' ELSE '  v_level integer;' END;
+    IF position(v_old IN v_definition)=0 THEN
+      RAISE EXCEPTION 'BARBARIAN_RAGE_REST_LEVEL_DECLARATION_MISSING';
+    END IF;
+    v_definition:=replace(v_definition,v_old,v_old||E'\n  v_rage_uses integer;');
+  END IF;
+
+  v_new:=E'  IF lower(translate(coalesce(v_binding.approved_sheet->>''class'',''''),''çğıöşü'',''cgiosu'')) IN (''barbarian'',''barbar'') THEN\n'
     ||E'    IF v_request_data->>''kind''<>''long'' THEN\n'
     ||E'      RETURN jsonb_build_object(''status'',''ignored'',''feature_key'',''barbarian_rage'',''reset_kind'',''long_rest'',''rest_request_id'',p_request_id);\n'
     ||E'    END IF;\n'
+    ||E'    v_level:=coalesce(nullif(v_binding.approved_sheet->>''level'','''')::integer,0);\n'
+    ||E'    IF v_level NOT BETWEEN 1 AND 20 THEN RAISE EXCEPTION ''S02_BARBARIAN_RAGE_REST_LEVEL_INVALID''; END IF;\n'
     ||E'    v_rage_uses:=gm_s02.barbarian_rage_uses_2014(v_level);\n'
     ||E'    INSERT INTO gm_s02.class_feature_resources(room_id,member_id,feature_key,maximum_uses,uses_remaining,reset_kind,source_revision,last_rest_request_id)\n'
     ||E'    VALUES(v_room.id,v_member,''barbarian_rage'',v_rage_uses,v_rage_uses,''long_rest'',v_binding.revision,p_request_id)\n'
@@ -726,12 +747,16 @@ BEGIN
     ||E'     WHERE room_id=v_room.id AND member_id=v_member AND user_id=v_user AND approved_revision=revision;\n'
     ||E'    RETURN jsonb_build_object(''status'',''committed'',''feature_key'',''barbarian_rage'',''maximum_uses'',v_rage_uses,\n'
     ||E'      ''uses_remaining'',v_rage_uses,''reset_kind'',''long_rest'',''rest_request_id'',p_request_id);\n'
-    ||E'  END IF;\n\n'
-    ||'  IF v_class=''paladin'' THEN';
-  IF position(v_old IN v_definition)=0 THEN
+    ||E'  END IF;\n\n';
+
+  v_anchor:='  IF v_class=''paladin'' THEN';
+  IF position(v_anchor IN v_definition)=0 THEN
+    v_anchor:='  INSERT INTO gm_s02.class_feature_resources(';
+  END IF;
+  IF position(v_anchor IN v_definition)=0 THEN
     RAISE EXCEPTION 'BARBARIAN_RAGE_REST_BRANCH_ANCHOR_MISSING';
   END IF;
-  v_definition:=replace(v_definition,v_old,v_new);
+  v_definition:=replace(v_definition,v_anchor,v_new||v_anchor);
   EXECUTE v_definition;
 END;
 $patch$;
