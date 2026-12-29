@@ -207,8 +207,8 @@ function genInn(r,W,H){
   {x:oven.x-.3,y:oven.y-.3,w:oven.w+.6,h:oven.h+.6},counter,
   {x:gapX-1,y:splitY-.9,w:2.2,h:2.4},...doorBoxes];
  const stoolFootprints=stools.map(t=>({x:t.x-.42,y:t.y-.42,w:.84,h:.84}));
- const tables=[];
- for(let i=0;i<900&&tables.length<r.i(4,7);i++){
+ const tables=[],tableTarget=r.i(4,7);
+ for(let i=0;i<900&&tables.length<tableTarget;i++){
   const round=r()<.38,t={x:r.r(bx+2.9,px-2.9),y:r.r(by+2.8,splitY-2.15),round,v:r()<.4};
   const footprint={x:t.x-1.55,y:t.y-1.55,w:3.1,h:3.1};
   if(fixed.some(o=>hit(footprint,o,.08))||stoolFootprints.some(o=>hit(footprint,o,.08))||
@@ -366,12 +366,13 @@ function genVillage(r,W,H){
   const upper=r()<.5,low=upper?.45:ry+h/2+2.6,high=upper?ry-h/2-2.6:H-h-.45;
   if(high<=low)continue;
   const y=upper?r.r(.45,high):r.r(low,H-h-.45),b={x,y,w,h};
-  if(hit(b,square,1.25)||fields.some(f=>hit(b,f,.85))||Math.abs(y+h/2-roadY(cx))<h/2+2.5||houses.some(q=>hit(b,q,1.15)))continue;
+  if(hit(b,square,1.25)||fields.some(f=>hit(b,f,.85))||Math.abs(y+h/2-roadY(cx))<h/2+2.5||houses.some(q=>hit(b,q,1.15))||branches.some(p=>scenePathDistance(p,cx,y+h/2)<Math.hypot(w,h)*.5+.55))continue;
   const doorSide=y+h/2<roadY(cx)?'s':'n',kind=r.p(kinds),i=houses.length;
   const house={x,y,w,h,kind,doorSide,roof:r.i(0,4),windows:r.i(2,4),id:'house-'+(i+1),variant:r.i(0,3)};
   houses.push(house);
   const dx=x+w/2,doorY=doorSide==='s'?y+h+.22:y-.22,edgeY=roadY(dx);
   const branch=[{x:dx,y:doorY},{x:dx+r.r(-.28,.28),y:(doorY+edgeY)/2},{x:dx+r.r(-.4,.4),y:edgeY}];
+  if(houses.slice(0,-1).some(q=>scenePathDistance(branch,q.x+q.w/2,q.y+q.h/2)<Math.hypot(q.w,q.h)*.5+.45)){houses.pop();continue;}
   branches.push(branch);
   if(i%3!==1){
    const gw=Math.max(.9,w*.28),gh=.72,side=i%2===0?-1:1;
@@ -386,7 +387,7 @@ function genVillage(r,W,H){
  }
  for(let i=hay.length-1;i>=0;i--){
   const h=hay[i],box={x:h.x-h.r,y:h.y-h.r,w:h.r*2,h:h.r*2};
-  if(houses.some(b=>hit(box,b,.3))||gardens.some(g=>hit(box,g,.2))||fields.some(f=>hit(box,f,.2))||hit(box,square,.2)||scenePathDistance(road,h.x,h.y)<h.r+2)hay.splice(i,1);
+  if(houses.some(b=>hit(box,b,.3))||gardens.some(g=>hit(box,g,.2))||fields.some(f=>hit(box,f,.2))||hit(box,square,.2)||scenePathDistance(road,h.x,h.y)<h.r+2||branches.some(p=>scenePathDistance(p,h.x,h.y)<h.r+1))hay.splice(i,1);
  }
  for(let i=gardens.length-1;i>=0;i--){
   const a=gardens[i],cx=a.x+a.w/2,cy=a.y+a.h/2;
@@ -397,7 +398,7 @@ function genVillage(r,W,H){
   [f1.x,f1.y,f1.x+f1.w,f1.y],[f1.x+f1.w,f1.y,f1.x+f1.w,f1.y+f1.h],[f1.x,f1.y+f1.h,f1.x+f1.w,f1.y+f1.h]].forEach((p,i)=>fences.push({x1:p[0],y1:p[1],x2:p[2],y2:p[3],gate:i%3===0}));
  for(let i=0;i<4;i++){
   const x=W*(.16+i*.22),side=i%2===0?-1:1,y=roadY(x)+side*2.65,box={x:x-.42,y:y-.42,w:.84,h:.84};
-  if(!hit(box,square,.3)&&!houses.some(h=>hit(box,h,.55))&&!fields.some(f=>hit(box,f,.25))&&!gardens.some(g=>hit(box,g,.25))&&!branches.some(p=>scenePathDistance(p,x,y)<1.2))lamps.push({x,y});
+  if(!hit(box,square,.3)&&!houses.some(h=>hit(box,h,.55))&&!fields.some(f=>hit(box,f,.25))&&!gardens.some(g=>hit(box,g,.25))&&!hay.some(h=>Math.hypot(h.x-x,h.y-y)<h.r+.6)&&!branches.some(p=>scenePathDistance(p,x,y)<1.2))lamps.push({x,y});
  }
  const trees=[];
  for(let tries=0;tries<1200&&trees.length<42;tries++){
