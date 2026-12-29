@@ -255,9 +255,9 @@ jobs:
             20261226210000_s02_gm_weapon_attack_receipts_v1.sql \
             20261226220000_v5_apply_s02_weapon_attack_receipts_v1.sql \
             20261226230000_v5_turn_economy_and_advance_v1.sql \
-            20261229070000_v5_atomic_spell_cast_owner_v1.sql \
-            20261229071000_s02_spell_attack_receipts_v1.sql \
-            20261229072000_v5_concentration_lifecycle_v1.sql; do
+            20261229073830_v5_atomic_spell_cast_owner_v1.sql \
+            20261229073835_s02_spell_attack_receipts_v1.sql \
+            20261229073838_v5_concentration_lifecycle_v1.sql; do
             echo "Installing $migration into mixed V4 + S-02 fixture"
             PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f "supabase/migrations/$migration"
           done
