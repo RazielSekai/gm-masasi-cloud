@@ -104,6 +104,7 @@ DECLARE
   v_old text;
   v_new text;
 BEGIN
+  RAISE EXCEPTION 'HIT_DICE_REST_PRE_EXEC_DEBUG';
   v_definition := pg_get_functiondef(
     'public.s02_apply_class_feature_rest_v1(text,text,text)'::regprocedure
   );
