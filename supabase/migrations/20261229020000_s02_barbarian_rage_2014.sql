@@ -689,12 +689,15 @@ DECLARE
   v_new text;
 BEGIN
   v_definition:=pg_get_functiondef('public.s02_apply_class_feature_rest_v1(text,text,text)'::regprocedure);
-  IF position('NOT IN (''fighter'',''savasci'',''paladin'')' IN v_definition)=0 THEN
+  v_old:=v_definition;
+  v_definition:=regexp_replace(
+    v_definition,
+    'v_class NOT IN \(''fighter''\s*,\s*''savasci''\s*,\s*''paladin''\)',
+    'v_class NOT IN (''fighter'',''savasci'',''paladin'',''barbarian'',''barbar'')'
+  );
+  IF v_definition IS NOT DISTINCT FROM v_old THEN
     RAISE EXCEPTION 'BARBARIAN_RAGE_REST_CLASS_GUARD_ANCHOR_MISSING';
   END IF;
-  v_definition:=replace(v_definition,
-    'NOT IN (''fighter'',''savasci'',''paladin'')',
-    'NOT IN (''fighter'',''savasci'',''paladin'',''barbarian'',''barbar'')');
   IF position('  v_level integer;' IN v_definition)=0 THEN
     RAISE EXCEPTION 'BARBARIAN_RAGE_REST_DECLARATION_ANCHOR_MISSING';
   END IF;
