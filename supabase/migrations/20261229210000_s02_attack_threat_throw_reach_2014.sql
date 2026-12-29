@@ -35,6 +35,19 @@ DECLARE
   v_projection double precision;
   v_near_x double precision;
   v_near_y double precision;
+  v_wall jsonb;
+  v_x1 double precision;
+  v_y1 double precision;
+  v_x2 double precision;
+  v_y2 double precision;
+  v_ax double precision;
+  v_ay double precision;
+  v_bx double precision;
+  v_by double precision;
+  v_o1 double precision;
+  v_o2 double precision;
+  v_o3 double precision;
+  v_o4 double precision;
 BEGIN
   IF jsonb_typeof(p_scene) IS DISTINCT FROM 'object'
      OR p_from_x IS NULL OR p_from_y IS NULL
@@ -47,11 +60,46 @@ BEGIN
     RETURN true;
   END IF;
 
-  -- The inn scene stores opaque wall segments explicitly.
+  -- Inn scenes store opaque wall segments. Keep this geometric test local
+  -- to the LOS owner so the ranged-attack migration has no movement-RPC ordering dependency.
   IF v_type='han' THEN
-    RETURN NOT gm_scene.movement_edge_blocked_2014(
-      p_scene,p_from_x,p_from_y,p_to_x,p_to_y
-    );
+    IF jsonb_typeof(p_scene #> '{geometry,walls}') IS DISTINCT FROM 'array' THEN
+      RAISE EXCEPTION 'S02_ATTACK_THREAT_SIGHT_DATA_UNAVAILABLE';
+    END IF;
+    v_ax:=p_from_x+0.5;
+    v_ay:=p_from_y+0.5;
+    v_bx:=p_to_x+0.5;
+    v_by:=p_to_y+0.5;
+    FOR v_wall IN
+      SELECT value
+        FROM jsonb_array_elements(p_scene #> '{geometry,walls}') AS wall(value)
+    LOOP
+      IF jsonb_typeof(v_wall) IS DISTINCT FROM 'array'
+         OR jsonb_array_length(v_wall)<>4
+         OR coalesce(v_wall->>0,'') !~ '^-?[0-9]+(\\.[0-9]+)?$'
+         OR coalesce(v_wall->>1,'') !~ '^-?[0-9]+(\\.[0-9]+)?$'
+         OR coalesce(v_wall->>2,'') !~ '^-?[0-9]+(\\.[0-9]+)?$'
+         OR coalesce(v_wall->>3,'') !~ '^-?[0-9]+(\\.[0-9]+)?$' THEN
+        RAISE EXCEPTION 'S02_ATTACK_THREAT_SIGHT_DATA_UNAVAILABLE';
+      END IF;
+      v_x1:=(v_wall->>0)::double precision;
+      v_y1:=(v_wall->>1)::double precision;
+      v_x2:=(v_wall->>2)::double precision;
+      v_y2:=(v_wall->>3)::double precision;
+      v_o1:=(v_bx-v_ax)*(v_y1-v_ay)-(v_by-v_ay)*(v_x1-v_ax);
+      v_o2:=(v_bx-v_ax)*(v_y2-v_ay)-(v_by-v_ay)*(v_x2-v_ax);
+      v_o3:=(v_x2-v_x1)*(v_ay-v_y1)-(v_y2-v_y1)*(v_ax-v_x1);
+      v_o4:=(v_x2-v_x1)*(v_by-v_y1)-(v_y2-v_y1)*(v_bx-v_x1);
+      IF ((v_o1>0 AND v_o2<0) OR (v_o1<0 AND v_o2>0) OR v_o1=0 OR v_o2=0)
+         AND ((v_o3>0 AND v_o4<0) OR (v_o3<0 AND v_o4>0) OR v_o3=0 OR v_o4=0)
+         AND greatest(least(v_ax,v_bx),least(v_x1,v_x2))
+               <= least(greatest(v_ax,v_bx),greatest(v_x1,v_x2))
+         AND greatest(least(v_ay,v_by),least(v_y1,v_y2))
+               <= least(greatest(v_ay,v_by),greatest(v_y1,v_y2)) THEN
+        RETURN false;
+      END IF;
+    END LOOP;
+    RETURN true;
   END IF;
 
   -- Cave/dungeon grids encode opaque walls as non-walkable cells.
