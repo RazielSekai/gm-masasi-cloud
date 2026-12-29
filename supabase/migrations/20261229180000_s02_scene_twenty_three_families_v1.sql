@@ -1,4 +1,4 @@
--- Add four detailed scene families to the server-authoritative scene document allowlist.
+-- Extend the server-authoritative scene document allowlist to all 23 scene families (15 existing + 8 new).
 -- Existing scene types, JSON schema version and revision/idempotency protocol remain unchanged.
 BEGIN;
 
