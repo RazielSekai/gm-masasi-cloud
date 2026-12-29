@@ -1,6 +1,6 @@
 BEGIN;
 
--- D&D 5e 2014: authoritative normal/long range for ranged and thrown weapons.
+-- D&D 5e 2014: authoritative normal/long range for ranged weapon attacks.
 -- Distance is derived from the active encounter's server-owned scene grid.
 -- Unknown/missing scene geometry fails closed; client distance is never trusted.
 DO $patch_s02_weapon_range_2014$
@@ -43,10 +43,8 @@ BEGIN
       || E'    OR v_weapon_kind=''R''\n'
       || E'    OR lower(coalesce(v_snapshot->>''weaponCategory'','''')) IN (''ranged'',''menzilli'');';
     v_new := v_old || E'\n\n'
-      || E'  -- DND2014_RANGE_ENFORCEMENT_V1: Thrown weapons use the same\n'
-      || E'  -- normal/long range bands, while retaining their normal Strength\n'
-      || E'  -- ability selection in the attack resolver.\n'
-      || E'  v_range_limited:=v_ranged OR (v_properties ? ''T'');\n'
+      || E'  -- DND2014_RANGE_ENFORCEMENT_V1: only ranged attack modes are checked.\n'
+      || E'  v_range_limited:=v_ranged;\n'
       || E'  IF v_range_limited THEN\n'
       || E'    v_weapon_range_text:=btrim(coalesce(v_snapshot->>''range'',''''));\n'
       || E'    IF v_weapon_range_text !~ ''^[0-9]{1,4}/[0-9]{1,4}$'' THEN\n'
