@@ -123,7 +123,12 @@ function readClassLevels(character) {
       if (!key || level < 0 || level > 20) {
         throw new RangeError("classLevels içinde geçersiz sınıf veya seviye: " + rawKey);
       }
-      if (level > 0) result[key] = level;
+      if (level > 0) {
+        if (Object.prototype.hasOwnProperty.call(result, key)) {
+          throw new RangeError("classLevels içinde aynı sınıf birden fazla kez tanımlanamaz: " + key);
+        }
+        result[key] = level;
+      }
     }
     return result;
   }
@@ -144,6 +149,26 @@ function classOrderOf(character, levels) {
   if (primary && levels[primary] && !order.includes(primary)) order.unshift(primary);
   for (const key of Object.keys(levels)) if (!order.includes(key)) order.push(key);
   return order;
+}
+
+function validateClassOrder(character, levels) {
+  if (Object.keys(levels).length <= 1) return [];
+  const raw = character.classOrder;
+  if (!Array.isArray(raw)) {
+    return ["Çoklu sınıfta ilk alınan sınıfı ve seviye sırasını classOrder alanında saklamalısın."];
+  }
+  const order = raw.map(canonicalClassKey);
+  if (order.some(key => !key) ||
+      new Set(order).size !== order.length ||
+      order.length !== Object.keys(levels).length ||
+      order.some(key => !Object.prototype.hasOwnProperty.call(levels, key))) {
+    return ["Çoklu sınıf sırası, classLevels içindeki her sınıfı tam bir kez içermeli."];
+  }
+  const primary = canonicalClassKey(character.class);
+  if (!primary || order[0] !== primary) {
+    return ["classOrder ilk alınan sınıfı göstermeli; ana sınıf sonradan değiştirilemez."];
+  }
+  return [];
 }
 
 function getClassDefinition(catalog, key) {
@@ -668,6 +693,7 @@ export function deriveCharacterProgression(catalog, inputCharacter, derivedConte
   Object.defineProperty(character, "_catalog", { value: catalog, enumerable: false });
   const levels = readClassLevels(character);
   const order = classOrderOf(character, levels);
+  const classOrderErrors = validateClassOrder(character, levels);
   const totalLevel = order.reduce((sum, key) => sum + levels[key], 0);
   if (totalLevel < 1 || totalLevel > 20) throw new RangeError("Sınıf seviyeleri toplamı 1–20 arasında olmalı.");
 
@@ -679,6 +705,7 @@ export function deriveCharacterProgression(catalog, inputCharacter, derivedConte
   const subclasses = {};
   const classes = {};
   const allFeatures = [];
+  let unarmoredDefenseSource = null;
 
   for (const key of order) {
     const definition = getClassDefinition(catalog, key);
@@ -706,20 +733,30 @@ export function deriveCharacterProgression(catalog, inputCharacter, derivedConte
     if (key === "monk") {
       derived.martialArts = { damageDie: diceTableValue(tableValue(definition, 0, 0, level)) };
       derived.unarmoredMovementBonusFeet = numericTableValue(tableValue(definition, 0, 2, level)) ?? 0;
-      derived.unarmoredDefense = {
-        abilityFormula: ["dexterity", "wisdom"],
-        base: 10,
-        armorAllowed: false,
-        shieldAllowed: false
-      };
+      if (!unarmoredDefenseSource) {
+        unarmoredDefenseSource = key;
+        derived.unarmoredDefense = {
+          abilityFormula: ["dexterity", "wisdom"],
+          base: 10,
+          armorAllowed: false,
+          shieldAllowed: false
+        };
+      } else {
+        derived.suppressedMulticlassFeatures = ["unarmored_defense"];
+      }
     }
     if (key === "barbarian") {
-      derived.unarmoredDefense = {
-        abilityFormula: ["dexterity", "constitution"],
-        base: 10,
-        armorAllowed: false,
-        shieldAllowed: true
-      };
+      if (!unarmoredDefenseSource) {
+        unarmoredDefenseSource = key;
+        derived.unarmoredDefense = {
+          abilityFormula: ["dexterity", "constitution"],
+          base: 10,
+          armorAllowed: false,
+          shieldAllowed: true
+        };
+      } else {
+        derived.suppressedMulticlassFeatures = ["unarmored_defense"];
+      }
     }
     if (key === "warlock") {
       const invocationCount = tableResource(definition, 0, 4, level, 0);
@@ -778,7 +815,7 @@ export function deriveCharacterProgression(catalog, inputCharacter, derivedConte
   const savingThrowProficiencies = (primaryDefinition.savingThrows ?? [])
     .map(code => ABILITY_CODES[code] ?? code);
 
-  const errors = [...choiceValidation.errors];
+  const errors = [...choiceValidation.errors, ...classOrderErrors];
   for (const [abilityName, score] of Object.entries(ability.scores)) {
     const cap = (levels.barbarian ?? 0) >= 20 && ["strength", "constitution"].includes(abilityName) ? 24 : 20;
     if (score > cap) errors.push(abilityName + " yetenek skoru " + cap + " üst sınırını aşıyor.");
@@ -786,10 +823,13 @@ export function deriveCharacterProgression(catalog, inputCharacter, derivedConte
   if (xpLevel !== totalLevel) {
     errors.push("XP " + xp + " toplam " + xpLevel + ". seviye gerektiriyor; classLevels toplamı " + totalLevel + ".");
   }
-  for (const key of order) {
-    const subclassPrerequisites = catalog.progression.multiclassPrerequisites?.[key];
-    if (key !== primary && subclassPrerequisites) {
-      const valid = subclassPrerequisites.some(option =>
+  if (order.length > 1) {
+    // 2014 multiclass prerequisites apply to every participating class,
+    // including the character's original class, not only the newly added one.
+    for (const key of order) {
+      const prerequisites = catalog.progression.multiclassPrerequisites?.[key];
+      if (!prerequisites) continue;
+      const valid = prerequisites.some(option =>
         option.every(requirement => ability.scores[requirement.ability] >= requirement.minimum)
       );
       if (!valid) errors.push("Çoklu sınıf önkoşulları karşılanmıyor: " + key);
