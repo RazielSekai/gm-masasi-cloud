@@ -431,13 +431,6 @@ $old$;
   UPDATE public.dnd_players
      SET character=v_character
    WHERE id=v_member AND room_id=v_room.id AND role='player';
-  UPDATE gm_s02.bindings
-     SET approved_sheet=jsonb_set(
-       coalesce(approved_sheet,'{}'::jsonb),
-       '{classResources}',v_class_resources,true
-     )
-   WHERE room_id=v_room.id AND member_id=v_member AND user_id=v_user
-     AND approved_revision=revision;
   PERFORM set_config('gm_combat.hp_write_authorized','off',true);
   PERFORM set_config('gm_death2014.applying','off',true);
   PERFORM set_config('gm_s02.rest_log_authorized','off',true);
