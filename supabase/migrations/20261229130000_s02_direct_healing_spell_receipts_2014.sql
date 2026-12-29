@@ -42,6 +42,11 @@ BEGIN
  IF v_room.id IS NULL THEN RAISE EXCEPTION 'S02_ROOM_OR_INVITE_INVALID'; END IF;
  v_member:=gm_s02.member(v_room.id);
  v_spell_id:=lower(p_spell_id); v_slot:=p_slot_level; v_target_id:=p_target_actor_id;
+ v_effect_id:=CASE v_spell_id
+   WHEN 'cure_wounds' THEN 'cure_wounds_touch_healing'
+   WHEN 'healing_word' THEN 'healing_word_heal'
+   ELSE NULL END;
+ IF v_effect_id IS NULL THEN RAISE EXCEPTION 'S02_SPELL_HEALING_EFFECT_NOT_SUPPORTED'; END IF;
  v_synthetic_message_id:=-1-(hashtextextended(p_request_id::text,0) & 9223372036854775806::bigint);
  SELECT rpc_result INTO v_output FROM gm_s02.roll_requests
   WHERE room_id=v_room.id AND member_id=v_member
