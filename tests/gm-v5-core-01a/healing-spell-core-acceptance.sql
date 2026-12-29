@@ -65,10 +65,11 @@ BEGIN
   IF NOT FOUND THEN RAISE EXCEPTION 'V5_HEALING_CORE_PLAYER_FIXTURE_MISSING'; END IF;
 
   SELECT character INTO v_char FROM public.dnd_players WHERE id=v_pc AND room_id=v_room;
+  -- Character edits invalidate the approved S-02 sheet; this fixture explicitly
+  -- re-approves the updated sheet using the normal binding trigger.
   UPDATE gm_s02.bindings
      SET approved_sheet=v_char||jsonb_build_object('s02SkillRanks',v_skill_ranks)
-   WHERE room_id=v_room AND member_id=v_pc
-     AND approved_revision=revision;
+   WHERE room_id=v_room AND member_id=v_pc;
   SELECT * INTO v_binding FROM gm_s02.bindings WHERE room_id=v_room AND member_id=v_pc;
   IF NOT FOUND THEN RAISE EXCEPTION 'V5_HEALING_CORE_BINDING_SYNC_FAILED'; END IF;
 
@@ -315,7 +316,7 @@ BEGIN
   SELECT character INTO v_char FROM public.dnd_players WHERE id=v_pc AND room_id=v_room;
   UPDATE gm_s02.bindings
      SET approved_sheet=v_char||jsonb_build_object('s02SkillRanks',v_skill_ranks)
-   WHERE room_id=v_room AND member_id=v_pc AND approved_revision=revision;
+   WHERE room_id=v_room AND member_id=v_pc;
   SELECT * INTO v_binding FROM gm_s02.bindings WHERE room_id=v_room AND member_id=v_pc;
   PERFORM set_config('gm_combat.hp_write_authorized','on',true);
   UPDATE gm_combat.combatant_states
