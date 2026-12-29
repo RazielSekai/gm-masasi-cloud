@@ -349,10 +349,16 @@ jobs:
         run: |
           psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/npc-roster.sql
           psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/npc-initiative-receipts.sql
-      - name: Install Second Wind receipt and rest reset migration
-        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228190000_s02_second_wind_2014.sql
+      - name: Install Second Wind and Rogue feature migrations
+        run: |
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228190000_s02_second_wind_2014.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229010000_s02_rogue_sneak_attack_2014.sql
       - name: Second Wind S-02 receipt, HP, bonus action, idempotency and rest acceptance
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-second-wind-2014.sql
+      - name: Apply server-authoritative 2014 Barbarian Rage
+        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229020000_s02_barbarian_rage_2014.sql
+      - name: Barbarian Rage activation, resistance, early end and long-rest acceptance
+        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-barbarian-rage-2014.sql
 
   postgres-paladin-lay-on-hands:
     runs-on: ubuntu-latest
