@@ -310,7 +310,9 @@ BEGIN
       OR jsonb_typeof(entity.value->'x') IS DISTINCT FROM 'number'
       OR jsonb_typeof(entity.value->'y') IS DISTINCT FROM 'number'
       OR (entity.value ? 'assetId' AND (
-           entity.value->>'kind' IS DISTINCT FROM 'object'
+           EXISTS (SELECT 1 FROM jsonb_object_keys(entity.value) AS field(key)
+                    WHERE field.key NOT IN ('id','kind','name','x','y','assetId','assetVersion','rotation','variant','state','parentId','surfaceId'))
+           OR entity.value->>'kind' IS DISTINCT FROM 'object'
            OR coalesce(entity.value->>'assetVersion','') !~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$'
            OR jsonb_typeof(entity.value->'rotation') NOT IN ('number','null')
            OR jsonb_typeof(entity.value->'state') NOT IN ('object','null')
