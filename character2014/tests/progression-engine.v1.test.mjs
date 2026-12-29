@@ -632,6 +632,20 @@ test("çoklu sınıfa giriş uzmanlıkları 2014 PHB tablosuna göre projekte ed
   assert.equal(bard.pendingChoices.some(choice => choice.type === "multiclass_proficiencies"), false);
 });
 
+test("temel özellik puanları yoksa tarihsel çoklu sınıf önkoşulu kapalı kalır", () => {
+  const result = validateCharacterProgression(catalog, {
+    class: "fighter",
+    classLevels: { fighter: 1, rogue: 1 },
+    classOrder: ["fighter", "rogue"],
+    classHistory: ["fighter", "rogue"],
+    abilityScores: { str: 13, dex: 15, con: 10, int: 10, wis: 10, cha: 10 },
+    level: 2,
+    xp: 300
+  });
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.some(error => error.includes("temel özellik puanları")), result.errors.join("; "));
+});
+
 test("çoklu sınıf classHistory zorunludur ve classLevels ile birebir eşleşmelidir", () => {
   const withoutHistory = validateCharacterProgression(catalog, {
     class: "fighter",
