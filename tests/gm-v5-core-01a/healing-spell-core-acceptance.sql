@@ -108,7 +108,7 @@ BEGIN
          action_used=false,bonus_action_used=false,reaction_used=false,
          action_spell_cast=false,bonus_action_spell_cast=false,leveled_spell_cast=false,
          revision=revision+1,updated_at=clock_timestamp()
-   WHERE room_id=v_room AND encounter_id=v_enc.encounter_id AND actor_id=v_pc::text
+   WHERE room_id=v_room AND encounter_id=v_enc.encounter_id
    RETURNING * INTO v_turn;
   IF NOT FOUND THEN RAISE EXCEPTION 'V5_HEALING_CORE_TURN_ECONOMY_MISSING'; END IF;
 
