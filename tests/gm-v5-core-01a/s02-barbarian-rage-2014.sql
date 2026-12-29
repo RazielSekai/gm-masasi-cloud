@@ -76,25 +76,27 @@ BEGIN
   UPDATE public.dnd_players
      SET character=jsonb_set(
        jsonb_set(
-         jsonb_set(coalesce(character,'{}'::jsonb),'{class}','"Barbarian"'::jsonb,true),
-         '{level}','1'::jsonb,true
+         jsonb_set(
+           jsonb_set(coalesce(character,'{}'::jsonb),'{class}','"Barbarian"'::jsonb,true),
+           '{level}','1'::jsonb,true
+         ),
+         '{inventoryState}',jsonb_build_object('items','[]'::jsonb),true
        ),
-       '{inventoryState}',jsonb_build_object('items','[]'::jsonb),true
-     ),
-     character=jsonb_set(coalesce(character,'{}'::jsonb),'{spellcasting}',
-       jsonb_build_object('concentration','hex','concentrationStartedAt','before_rage'),true)
+       '{spellcasting}',jsonb_build_object('concentration','hex','concentrationStartedAt','before_rage'),true
+     )
    WHERE id=v_player_two AND room_id=v_room AND role='player';
   UPDATE gm_s02.bindings
      SET approved_sheet=jsonb_set(
        jsonb_set(
-         jsonb_set(coalesce(approved_sheet,'{}'::jsonb),'{class}','"Barbarian"'::jsonb,true),
-         '{level}','1'::jsonb,true
+         jsonb_set(
+           jsonb_set(coalesce(approved_sheet,'{}'::jsonb),'{class}','"Barbarian"'::jsonb,true),
+           '{level}','1'::jsonb,true
+         ),
+         '{inventoryState}',jsonb_build_object('items','[]'::jsonb),true
        ),
-       '{inventoryState}',jsonb_build_object('items','[]'::jsonb),true
-     ),
-     approved_sheet=jsonb_set(coalesce(approved_sheet,'{}'::jsonb),'{spellcasting}',
-       jsonb_build_object('concentration','hex','concentrationStartedAt','before_rage'),true)
-   WHERE room_id=v_room AND member_id=v_player_two AND approved_revision=revision;
+       '{spellcasting}',jsonb_build_object('concentration','hex','concentrationStartedAt','before_rage'),true
+     )
+   WHERE room_id=v_room AND member_id=v_player_two;
   UPDATE gm_combat.combatant_states
      SET sheet_snapshot=jsonb_set(
        jsonb_set(
@@ -318,7 +320,7 @@ BEGIN
        jsonb_build_object('items',jsonb_build_array(jsonb_build_object(
          'equippedSlot','armor','snapshot',jsonb_build_object('armorType','heavy')
        ))),true)
-   WHERE room_id=v_room AND member_id=v_player_two AND approved_revision=revision;
+   WHERE room_id=v_room AND member_id=v_player_two;
   SELECT revision INTO v_sheet_revision FROM gm_s02.bindings
    WHERE room_id=v_room AND member_id=v_player_two;
   UPDATE gm_combat.combatant_states
