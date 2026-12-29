@@ -160,7 +160,9 @@ BEGIN
   IF NOT v_applied THEN RAISE EXCEPTION 'S02_CLASS_FEATURE_REST_PLAYER_NOT_APPLIED'; END IF;
 $old$;
   v_new := $new$
-  IF NOT v_applied THEN RAISE EXCEPTION 'S02_CLASS_FEATURE_REST_PLAYER_NOT_APPLIED'; END IF;
+  IF NOT v_applied THEN
+    RAISE EXCEPTION 'S02_CLASS_FEATURE_REST_PLAYER_NOT_APPLIED';
+  END IF;
 
   SELECT substring(m.content FROM char_length('[[GM_REST_V1:')+1
            FOR char_length(m.content)-char_length('[[GM_REST_V1:')-2)::jsonb
@@ -178,7 +180,6 @@ $old$;
    ORDER BY m.id DESC LIMIT 1;
   IF v_applied_data IS NULL THEN
     RAISE EXCEPTION 'S02_CLASS_FEATURE_REST_APPLIED_EVENT_NOT_FOUND';
-  END IF;
   END IF;
 $old$;
   IF position(v_old IN v_definition) = 0 THEN
