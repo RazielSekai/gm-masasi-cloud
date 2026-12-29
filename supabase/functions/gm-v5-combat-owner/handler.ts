@@ -323,7 +323,7 @@ function validateOwnerRequest(value: unknown, action: OwnerEnvelope["action"]): 
       typeof auth.subject !== "string" ||
       !auth.subject.startsWith("user:") ||
       !UUID_RE.test(auth.subject.slice(5)) ||
-      (action !== "apply_attack_receipt" && action !== "apply_class_feature_receipt" && auth.subject.slice(5) !== value.actor_id.slice(3)) ||
+      (action !== "apply_attack_receipt" && action !== "apply_class_feature_receipt" && action !== "apply_spell_receipt" && auth.subject.slice(5) !== value.actor_id.slice(7)) ||
       auth.policy_version !== "core-01a-v1" ||
       auth.audience !== AUDIENCE ||
       typeof auth.scope_digest !== "string" || !DIGEST_RE.test(auth.scope_digest) ||
@@ -350,7 +350,7 @@ function validateEnvelope(value: unknown): OwnerEnvelope {
   if (value.action !== "execute" && value.action !== "query_result" &&
       value.action !== "query_encounter" && value.action !== "resolve_initiative" &&
       value.action !== "apply_effects" && value.action !== "cast_spell" &&
-      value.action !== "apply_attack_receipt" && value.action !== "apply_class_feature_receipt" && value.action !== "advance_turn") {
+      value.action !== "apply_attack_receipt" && value.action !== "apply_class_feature_receipt" && value.action !== "apply_spell_receipt" && value.action !== "advance_turn") {
     throw new Error("OWNER_ACTION_INVALID");
   }
   const ownerRequest = validateOwnerRequest(value.request, value.action);
