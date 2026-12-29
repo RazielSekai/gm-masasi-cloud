@@ -150,7 +150,16 @@ BEGIN
   v_durable boolean := false;
   v_class_resources jsonb;
   v_resource_key text;
-  v_resource jsonb;';
+  v_resource jsonb;
+  v_hit_dice jsonb;
+  v_spent_map jsonb;
+  v_selection jsonb;
+  v_spent_total_before integer := 0;
+  v_die_key text;
+  v_die_item jsonb;
+  v_die_count integer;
+  v_die_faces integer;
+  v_spent_count integer;';
   IF position(v_old IN v_definition) = 0 THEN
     RAISE EXCEPTION 'S02_HIT_DICE_REST_DECLARATION_ANCHOR_MISSING';
   END IF;
@@ -258,6 +267,55 @@ $old$;
     RAISE EXCEPTION 'S02_HIT_DICE_REST_SPENT_POOL_INVALID';
   END IF;
 
+  -- The progression projection carries one pool per class Hit Die size.
+  v_hit_dice := CASE
+    WHEN jsonb_typeof(v_character->'hitDice')='object' THEN v_character->'hitDice'
+    WHEN jsonb_typeof(v_character->'classProgressionV1'->'hitDice')='object'
+      THEN v_character->'classProgressionV1'->'hitDice'
+    ELSE jsonb_build_object('d'||v_hit_die::text,v_total_hit_dice)
+  END;
+  v_total_hit_dice := 0;
+  FOR v_die_key,v_die_item IN SELECT key,value FROM jsonb_each(v_hit_dice)
+  LOOP
+    IF v_die_key NOT IN ('d6','d8','d10','d12')
+       OR jsonb_typeof(v_die_item) IS DISTINCT FROM 'number'
+       OR (v_die_item::text)::numeric <> trunc((v_die_item::text)::numeric)
+       OR (v_die_item::text)::integer < 1
+       OR (v_die_item::text)::integer > 20 THEN
+      RAISE EXCEPTION 'S02_HIT_DICE_POOL_INVALID';
+    END IF;
+    v_total_hit_dice := v_total_hit_dice + (v_die_item::text)::integer;
+  END LOOP;
+  IF v_total_hit_dice <> v_level OR v_total_hit_dice NOT BETWEEN 1 AND 20 THEN
+    RAISE EXCEPTION 'S02_HIT_DICE_POOL_LEVEL_MISMATCH';
+  END IF;
+
+  IF jsonb_typeof(v_character->'hitDiceSpent')='object' THEN
+    v_spent_map := v_character->'hitDiceSpent';
+  ELSIF jsonb_typeof(v_inventory->'hitDiceSpent')='object' THEN
+    v_spent_map := v_inventory->'hitDiceSpent';
+  ELSE
+    v_spent_map := jsonb_build_object('d'||v_hit_die::text,v_spent_hit_dice);
+  END IF;
+  v_spent_hit_dice := 0;
+  FOR v_die_key,v_die_item IN SELECT key,value FROM jsonb_each(v_spent_map)
+  LOOP
+    IF NOT (v_hit_dice ? v_die_key)
+       OR jsonb_typeof(v_die_item) IS DISTINCT FROM 'number'
+       OR (v_die_item::text)::numeric <> trunc((v_die_item::text)::numeric)
+       OR (v_die_item::text)::integer < 0
+       OR (v_die_item::text)::integer > (v_hit_dice->>v_die_key)::integer THEN
+      RAISE EXCEPTION 'S02_HIT_DICE_REST_SPENT_POOL_INVALID';
+    END IF;
+  END LOOP;
+  FOR v_die_key,v_die_item IN SELECT key,value FROM jsonb_each(v_hit_dice)
+  LOOP
+    v_spent_count := coalesce((v_spent_map->>v_die_key)::integer,0);
+    v_spent_map := jsonb_set(v_spent_map,ARRAY[v_die_key],to_jsonb(v_spent_count),true);
+    v_spent_hit_dice := v_spent_hit_dice + v_spent_count;
+  END LOOP;
+  v_spent_total_before := v_spent_hit_dice;
+
   v_con_score := CASE
     WHEN coalesce(v_character->'abilityScores'->>'con','') ~ '^[0-9]{1,2}$'
       THEN (v_character->'abilityScores'->>'con')::integer
@@ -336,6 +394,51 @@ $old$;
     RAISE EXCEPTION 'S02_HIT_DICE_REST_COUNT_INVALID';
   END IF;
 
+  -- Multiclass selections identify the actual die type; scalar requests remain
+  -- valid only when the character has one Hit Die pool.
+  v_selection := '{}'::jsonb;
+  IF v_request_data->>'kind'='short' AND v_applied_data ? 'hitDiceToSpend' THEN
+    IF jsonb_typeof(v_applied_data->'hitDiceToSpend') IS DISTINCT FROM 'object' THEN
+      RAISE EXCEPTION 'S02_HIT_DICE_REST_SELECTION_INVALID';
+    END IF;
+    v_selection := v_applied_data->'hitDiceToSpend';
+  ELSIF v_request_data->>'kind'='long' AND v_applied_data ? 'hitDiceToRecover' THEN
+    IF jsonb_typeof(v_applied_data->'hitDiceToRecover') IS DISTINCT FROM 'object' THEN
+      RAISE EXCEPTION 'S02_HIT_DICE_REST_SELECTION_INVALID';
+    END IF;
+    v_selection := v_applied_data->'hitDiceToRecover';
+  ELSE
+    IF jsonb_object_length(v_hit_dice)<>1 AND v_applied_data ? 'hitDiceCount' THEN
+      RAISE EXCEPTION 'S02_HIT_DICE_REST_TYPED_SELECTION_REQUIRED';
+    END IF;
+    v_selection := jsonb_build_object('d'||v_hit_die::text,v_rest_count);
+  END IF;
+
+  v_rest_count := 0;
+  FOR v_die_key,v_die_item IN SELECT key,value FROM jsonb_each(v_selection)
+  LOOP
+    IF NOT (v_hit_dice ? v_die_key)
+       OR jsonb_typeof(v_die_item) IS DISTINCT FROM 'number'
+       OR (v_die_item::text)::numeric <> trunc((v_die_item::text)::numeric)
+       OR (v_die_item::text)::integer < 0 THEN
+      RAISE EXCEPTION 'S02_HIT_DICE_REST_SELECTION_INVALID';
+    END IF;
+    v_die_count := (v_die_item::text)::integer;
+    v_rest_count := v_rest_count + v_die_count;
+    IF v_request_data->>'kind'='short'
+       AND v_die_count > (v_hit_dice->>v_die_key)::integer
+                       - coalesce((v_spent_map->>v_die_key)::integer,0) THEN
+      RAISE EXCEPTION 'S02_HIT_DICE_REST_NOT_ENOUGH_UNSPENT_DICE';
+    END IF;
+    IF v_request_data->>'kind'='long'
+       AND v_die_count > coalesce((v_spent_map->>v_die_key)::integer,0) THEN
+      RAISE EXCEPTION 'S02_LONG_REST_HIT_DICE_RECOVERY_INVALID';
+    END IF;
+  END LOOP;
+  IF v_rest_count > v_total_hit_dice THEN
+    RAISE EXCEPTION 'S02_HIT_DICE_REST_COUNT_INVALID';
+  END IF;
+
   v_rest_at := clock_timestamp();
   IF v_request_data->>'kind'='long' THEN
     v_last_long_rest_text := coalesce(
@@ -357,37 +460,54 @@ $old$;
   END IF;
 
   IF v_request_data->>'kind'='short' THEN
-    IF v_rest_count > v_total_hit_dice-v_spent_hit_dice THEN
-      RAISE EXCEPTION 'S02_HIT_DICE_REST_NOT_ENOUGH_UNSPENT_DICE';
-    END IF;
-    FOR v_i IN 1..v_rest_count LOOP
-      v_roll := floor(random()*v_hit_die)::integer+1;
-      v_heal := CASE WHEN v_durable
-                     THEN greatest(2,2*v_con_modifier,v_roll+v_con_modifier)
-                     ELSE greatest(0,v_roll+v_con_modifier) END;
-      v_healed := v_healed+v_heal;
-      v_rolls := v_rolls || jsonb_build_array(jsonb_build_object(
-        'die','d'||v_hit_die::text,'roll',v_roll,
-        'constitution_modifier',v_con_modifier,'durable',v_durable,'healing',v_heal
-      ));
+    FOR v_die_key,v_die_item IN SELECT key,value FROM jsonb_each(v_selection)
+    LOOP
+      v_die_faces := substring(v_die_key FROM 2)::integer;
+      v_die_count := (v_die_item::text)::integer;
+      FOR v_i IN 1..v_die_count LOOP
+        v_roll := floor(random()*v_die_faces)::integer+1;
+        v_heal := CASE WHEN v_durable
+                       THEN greatest(2,2*v_con_modifier,v_roll+v_con_modifier)
+                       ELSE greatest(0,v_roll+v_con_modifier) END;
+        v_healed := v_healed+v_heal;
+        v_rolls := v_rolls || jsonb_build_array(jsonb_build_object(
+          'die',v_die_key,'roll',v_roll,
+          'constitution_modifier',v_con_modifier,'durable',v_durable,'healing',v_heal
+        ));
+      END LOOP;
+      v_spent_count := coalesce((v_spent_map->>v_die_key)::integer,0)+v_die_count;
+      v_spent_map := jsonb_set(v_spent_map,ARRAY[v_die_key],to_jsonb(v_spent_count),true);
     END LOOP;
+    v_spent_hit_dice := v_spent_total_before + v_rest_count;
     v_hp_after := least(v_max_hp,v_hp_before+v_healed);
-    v_spent_hit_dice := v_spent_hit_dice+v_rest_count;
   ELSE
     IF v_hp_before<1 THEN
       RAISE EXCEPTION 'S02_LONG_REST_REQUIRES_ONE_HIT_POINT';
     END IF;
-    IF v_rest_count>greatest(1,floor(v_total_hit_dice::numeric/2)::integer)
-       OR v_rest_count>v_spent_hit_dice THEN
+    IF v_rest_count>greatest(1,floor(v_total_hit_dice::numeric/2)::integer) THEN
       RAISE EXCEPTION 'S02_LONG_REST_HIT_DICE_RECOVERY_INVALID';
     END IF;
+    FOR v_die_key,v_die_item IN SELECT key,value FROM jsonb_each(v_selection)
+    LOOP
+      v_spent_count := coalesce((v_spent_map->>v_die_key)::integer,0)-(v_die_item::text)::integer;
+      v_spent_map := jsonb_set(v_spent_map,ARRAY[v_die_key],to_jsonb(v_spent_count),true);
+    END LOOP;
+    v_spent_hit_dice := v_spent_total_before - v_rest_count;
     v_hp_after := v_max_hp;
-    v_spent_hit_dice := v_spent_hit_dice-v_rest_count;
   END IF;
 
-  -- Preserve all other inventory/runtime data; only the server-owned Hit Die
-  -- count and HP are committed here.
-  v_inventory := jsonb_set(v_inventory,'{hitDiceSpent}',to_jsonb(v_spent_hit_dice),true);
+  -- Store a scalar for the historical single-pool format and a map for multiclass.
+  IF jsonb_object_length(v_hit_dice)=1 THEN
+    FOR v_die_key,v_die_item IN SELECT key,value FROM jsonb_each(v_hit_dice)
+    LOOP
+      v_spent_storage := to_jsonb(coalesce((v_spent_map->>v_die_key)::integer,0));
+      EXIT;
+    END LOOP;
+  ELSE
+    v_spent_storage := v_spent_map;
+  END IF;
+  v_inventory := jsonb_set(v_inventory,'{hitDiceSpent}',v_spent_storage,true);
+  v_character := jsonb_set(v_character,'{hitDiceSpent}',v_spent_storage,true);
   v_character := jsonb_set(v_character,'{hp}',to_jsonb(v_hp_after),true);
   v_character := jsonb_set(v_character,'{inventoryState}',v_inventory,true);
   v_rest_log := CASE WHEN jsonb_typeof(v_character->'restLog')='object'
@@ -438,8 +558,8 @@ $old$;
   IF v_request_data->>'kind'='short' AND v_rest_count>0 THEN
     INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content)
     VALUES (v_room.id,v_room.turn_no,v_member,'roll',
-      format('Can Zarları · %s × d%s · Dayanıklılık %s · %s zar sonucu',
-        v_rest_count,v_hit_die,v_con_modifier,v_rolls::text));
+      format('Can Zarları · %s zar · Dayanıklılık %s · %s zar sonucu',
+        v_rest_count,v_con_modifier,v_rolls::text));
   END IF;
 
   v_rest_result := jsonb_build_object(
@@ -448,10 +568,9 @@ $old$;
     'hp_before',v_hp_before,'hp_after',v_hp_after,
     'max_hp',v_max_hp,'hit_die',v_hit_die,
     'hit_dice_count',v_rest_count,
-    'hit_dice_spent_before',CASE WHEN v_request_data->>'kind'='short'
-                                 THEN v_spent_hit_dice-v_rest_count
-                                 ELSE v_spent_hit_dice+v_rest_count END,
+    'hit_dice_spent_before',v_spent_total_before,
     'hit_dice_spent_after',v_spent_hit_dice,
+    'hit_dice_spent_by_die_after',v_spent_map,
     'hit_dice_rolls',v_rolls,'hit_points_restored',v_healed
   );
   INSERT INTO gm_s02.character_rest_commits(
