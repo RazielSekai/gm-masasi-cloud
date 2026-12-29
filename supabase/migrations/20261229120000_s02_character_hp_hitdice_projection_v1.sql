@@ -271,6 +271,7 @@ BEGIN
        'maxHp', v_max_hp,
        'hitDie', v_hit_die,
        'hitDice', v_sheet->'hitDice',
+       'restLog', coalesce(v_existing->'restLog','{}'::jsonb),
        'proficiencyBonus', (v_sheet->>'proficiencyBonus')::integer,
        'savingThrowProficiencies', v_sheet->'savingThrowProficiencies'
      )
