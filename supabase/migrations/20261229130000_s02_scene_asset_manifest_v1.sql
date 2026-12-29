@@ -54,7 +54,7 @@ BEGIN
       OR char_length(a.value->>'category') > 64
       OR coalesce(a.value->>'format','') NOT IN ('png','webp','svg')
       OR char_length(a.value->>'file') > 240
-      OR coalesce(a.value->>'file','') !~ ('^[A-Za-z0-9._/-]+\\.(png|webp|svg)' || chr(36))
+      OR coalesce(a.value->>'file','') !~ ('^[A-Za-z0-9._/-]+[.](png|webp|svg)' || chr(36))
       OR coalesce(a.value->>'file','') ~ '(^/|(^|/)\.\.?(/|$)|//)'
       OR lower(substring(coalesce(a.value->>'file','') from '\.([^.]+)$'))
            IS DISTINCT FROM lower(a.value->>'format')
@@ -107,7 +107,7 @@ BEGIN
             OR coalesce(v.value->>'id','') !~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$'
             OR coalesce(v.value->>'format',a.value->>'format') NOT IN ('png','webp','svg')
             OR char_length(v.value->>'file') > 240
-            OR coalesce(v.value->>'file','') !~ ('^[A-Za-z0-9._/-]+\\.(png|webp|svg)' || chr(36))
+            OR coalesce(v.value->>'file','') !~ ('^[A-Za-z0-9._/-]+[.](png|webp|svg)' || chr(36))
             OR coalesce(v.value->>'file','') ~ '(^/|(^|/)\.\.?(/|$)|//)'
             OR lower(substring(coalesce(v.value->>'file','') from '\.([^.]+)$'))
                  IS DISTINCT FROM lower(coalesce(v.value->>'format',a.value->>'format'))
