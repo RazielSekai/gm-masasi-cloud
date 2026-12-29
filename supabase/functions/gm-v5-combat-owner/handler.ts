@@ -323,7 +323,7 @@ function validateOwnerRequest(value: unknown, action: OwnerEnvelope["action"]): 
       typeof auth.subject !== "string" ||
       !auth.subject.startsWith("user:") ||
       !UUID_RE.test(auth.subject.slice(5)) ||
-      (action !== "apply_attack_receipt" && action !== "apply_class_feature_receipt" && action !== "apply_spell_receipt" && auth.subject.slice(5) !== value.actor_id.slice(7)) ||
+      (action !== "apply_attack_receipt" && action !== "apply_class_feature_receipt" && action !== "apply_spell_receipt" && auth.subject.slice(5) !== value.actor_id.slice(3)) ||
       auth.policy_version !== "core-01a-v1" ||
       auth.audience !== AUDIENCE ||
       typeof auth.scope_digest !== "string" || !DIGEST_RE.test(auth.scope_digest) ||
