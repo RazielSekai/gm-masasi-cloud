@@ -454,7 +454,7 @@ test("Sehhar'ın Susuz Kılıç çağrısı Ekstra Saldırı ile birikmez", () =
     class: "fighter",
     classLevels: { fighter: 5, warlock: 5 },
     classOrder: ["fighter", "warlock"],
-    subclasses: { fighter: "Şampiyon", warlock: "Şeytan" },
+    subclasses: { fighter: "Şampiyon", warlock: "Zebani" },
     classChoices: {
       warlock: {
         pactBoon: "blade",
