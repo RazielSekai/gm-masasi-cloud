@@ -462,8 +462,9 @@ BEGIN
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
   UPDATE gm_scene.room_scenes
      SET scene_json=jsonb_set(
-       jsonb_set(scene_json,'{entities,2,x}',to_jsonb(11),true),
-       '{entities}',(scene_json->'entities')||jsonb_build_array(
+       scene_json,'{entities}',
+       jsonb_set(scene_json->'entities','{2,x}',to_jsonb(11),true)
+       ||jsonb_build_array(
          jsonb_build_object('id','nearby-enemy','kind','enemy','name','Nearby hostile',
            'x',6,'y',15,'actorId',v_nearby_npc)
        ),true
