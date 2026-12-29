@@ -28,7 +28,10 @@ DECLARE
   v_receipt_id uuid;
   v_caught boolean;
   v_room_turn integer;
+  v_hit_dice_spent integer;
   v_rest_id text := 'second-wind-rest-short-001';
+  v_long_rest_id text := 'second-wind-rest-long-001';
+  v_zero_hp_rest_id text := 'second-wind-rest-zero-hp-001';
 BEGIN
   IF to_regprocedure('public.s02_roll_gm_second_wind_v1(text,text)') IS NULL
      OR to_regprocedure('public.gm_v5_apply_s02_second_wind_receipt_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,uuid,uuid,uuid,text,text,uuid)') IS NULL
@@ -77,8 +80,20 @@ BEGIN
   PERFORM set_config('gm_combat.hp_write_authorized','on',true);
   UPDATE public.dnd_players
      SET character=jsonb_set(
-       jsonb_set(coalesce(character,'{}'::jsonb),'{hp}','4'::jsonb,true),
-       '{maxHp}','20'::jsonb,true
+       jsonb_set(
+         jsonb_set(
+           jsonb_set(coalesce(character,'{}'::jsonb),'{hp}','4'::jsonb,true),
+           '{maxHp}','20'::jsonb,true
+         ),
+         '{hitDie}','10'::jsonb,true
+       ),
+       '{inventoryState}',
+       coalesce(character->'inventoryState','{}'::jsonb) ||
+         jsonb_build_object('hitDiceSpent',0),
+       true
+     ) || jsonb_build_object(
+       'abilityScores',
+       coalesce(character->'abilityScores','{}'::jsonb) || jsonb_build_object('con',14)
      )
    WHERE id=v_player_two AND room_id=v_room;
   PERFORM set_config('gm_combat.hp_write_authorized','off',true);
@@ -288,12 +303,12 @@ BEGIN
   SELECT turn_no INTO v_room_turn FROM public.dnd_rooms WHERE id=v_room;
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   VALUES
-  (v_room,v_room_turn,v_player_one,'action',
+  (v_room,v_room_turn,v_player_one,'chat',
     '[[GM_REST_V1:'||jsonb_build_object(
       'version',1,'action','request','id',v_rest_id,'kind','short',
       'requesterId',v_player_one::text
     )::text||']]','party'),
-  (v_room,v_room_turn,v_player_two,'action',
+  (v_room,v_room_turn,v_player_two,'chat',
     '[[GM_REST_V1:'||jsonb_build_object(
       'version',1,'action','approve','requestId',v_rest_id,
       'playerId',v_player_two::text
@@ -301,17 +316,27 @@ BEGIN
   (v_room,v_room_turn,v_player_two,'action',
     '[[GM_REST_V1:'||jsonb_build_object(
       'version',1,'action','applied','requestId',v_rest_id,
-      'playerId',v_player_two::text
+      'playerId',v_player_two::text,'hitDiceCount',1
     )::text||']]','party');
 
   v_rest:=public.s02_apply_class_feature_rest_v1('GME2E16','fixture-invite-16',v_rest_id);
   IF v_rest->>'status'<>'committed'
      OR v_rest->>'feature_key'<>'second_wind'
+     OR v_rest->>'hit_dice_count'<>'1'
+     OR jsonb_array_length(v_rest->'hit_dice_rolls')<>1
      OR (SELECT uses_remaining FROM gm_s02.class_feature_resources
           WHERE room_id=v_room AND member_id=v_player_two AND feature_key='second_wind')<>1
      OR (SELECT last_rest_request_id FROM gm_s02.class_feature_resources
           WHERE room_id=v_room AND member_id=v_player_two AND feature_key='second_wind')<>v_rest_id THEN
     RAISE EXCEPTION 'S02_SECOND_WIND_SHORT_REST_RESET_FAILED: %',v_rest;
+  END IF;
+
+  SELECT (character->>'hp')::integer,
+         (character->'inventoryState'->>'hitDiceSpent')::integer
+    INTO v_hp,v_hit_dice_spent
+    FROM public.dnd_players WHERE id=v_player_two;
+  IF v_hp NOT BETWEEN 7 AND 16 OR v_hit_dice_spent<>1 THEN
+    RAISE EXCEPTION 'S02_HIT_DIE_SHORT_REST_NOT_COMMITTED: hp=% spent=%',v_hp,v_hit_dice_spent;
   END IF;
   IF (SELECT character->'classResources'->'fighter.second_wind'->>'current'
         FROM public.dnd_players WHERE id=v_player_two) IS DISTINCT FROM '1'
@@ -320,10 +345,79 @@ BEGIN
     RAISE EXCEPTION 'V5_SECOND_WIND_CHARACTER_RESOURCE_NOT_SYNCED_AFTER_REST';
   END IF;
 
-  PERFORM public.s02_apply_class_feature_rest_v1('GME2E16','fixture-invite-16',v_rest_id);
+  v_rest:=public.s02_apply_class_feature_rest_v1('GME2E16','fixture-invite-16',v_rest_id);
+  IF v_rest->>'status'<>'duplicate' THEN
+    RAISE EXCEPTION 'S02_HIT_DIE_REST_DUPLICATE_NOT_IDEMPOTENT: %',v_rest;
+  END IF;
   IF (SELECT uses_remaining FROM gm_s02.class_feature_resources
        WHERE room_id=v_room AND member_id=v_player_two AND feature_key='second_wind')<>1 THEN
     RAISE EXCEPTION 'S02_SECOND_WIND_REST_REPLAY_CHANGED_RESOURCE';
+  END IF;
+  IF (SELECT (character->'inventoryState'->>'hitDiceSpent')::integer
+        FROM public.dnd_players WHERE id=v_player_two)<>1 THEN
+    RAISE EXCEPTION 'S02_HIT_DIE_REST_REPLAY_SPENT_AN_EXTRA_DIE';
+  END IF;
+
+  -- Long rest restores HP and the selected one of the spent Hit Dice.
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES
+  (v_room,v_room_turn,v_player_one,'chat',
+    '[[GM_REST_V1:'||jsonb_build_object(
+      'version',1,'action','request','id',v_long_rest_id,'kind','long',
+      'requesterId',v_player_one::text
+    )::text||']]','party'),
+  (v_room,v_room_turn,v_player_two,'chat',
+    '[[GM_REST_V1:'||jsonb_build_object(
+      'version',1,'action','approve','requestId',v_long_rest_id,
+      'playerId',v_player_two::text
+    )::text||']]','party'),
+  (v_room,v_room_turn,v_player_two,'chat',
+    '[[GM_REST_V1:'||jsonb_build_object(
+      'version',1,'action','applied','requestId',v_long_rest_id,
+      'playerId',v_player_two::text,'hitDiceCount',1
+    )::text||']]','party');
+  v_rest:=public.s02_apply_class_feature_rest_v1('GME2E16','fixture-invite-16',v_long_rest_id);
+  SELECT (character->>'hp')::integer,
+         (character->'inventoryState'->>'hitDiceSpent')::integer
+    INTO v_hp,v_hit_dice_spent
+    FROM public.dnd_players WHERE id=v_player_two;
+  IF v_rest->>'status'<>'committed'
+     OR v_rest->>'rest_kind'<>'long'
+     OR v_hp<>20 OR v_hit_dice_spent<>0 THEN
+    RAISE EXCEPTION 'S02_LONG_REST_HP_OR_HIT_DICE_RECOVERY_FAILED: result=% hp=% spent=%',
+      v_rest,v_hp,v_hit_dice_spent;
+  END IF;
+
+  -- A character who starts a long rest at 0 HP cannot receive its benefits.
+  UPDATE public.dnd_players SET character=jsonb_set(character,'{hp}','0'::jsonb,true)
+   WHERE id=v_player_two AND room_id=v_room;
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES
+  (v_room,v_room_turn,v_player_one,'chat',
+    '[[GM_REST_V1:'||jsonb_build_object(
+      'version',1,'action','request','id',v_zero_hp_rest_id,'kind','long',
+      'requesterId',v_player_one::text
+    )::text||']]','party'),
+  (v_room,v_room_turn,v_player_two,'chat',
+    '[[GM_REST_V1:'||jsonb_build_object(
+      'version',1,'action','approve','requestId',v_zero_hp_rest_id,
+      'playerId',v_player_two::text
+    )::text||']]','party'),
+  (v_room,v_room_turn,v_player_two,'chat',
+    '[[GM_REST_V1:'||jsonb_build_object(
+      'version',1,'action','applied','requestId',v_zero_hp_rest_id,
+      'playerId',v_player_two::text,'hitDiceCount',0
+    )::text||']]','party');
+  v_caught:=false;
+  BEGIN
+    PERFORM public.s02_apply_class_feature_rest_v1('GME2E16','fixture-invite-16',v_zero_hp_rest_id);
+  EXCEPTION WHEN OTHERS THEN
+    v_caught:=SQLERRM='S02_LONG_REST_REQUIRES_ONE_HIT_POINT';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught OR
+     (SELECT (character->>'hp')::integer FROM public.dnd_players WHERE id=v_player_two)<>0 THEN
+    RAISE EXCEPTION 'S02_LONG_REST_ZERO_HP_GUARD_FAILED';
   END IF;
 END;
 $second_wind$;
