@@ -1,10 +1,10 @@
 # GM Masası — Harita/Mekân Motoru Yol Haritası
 
 **Tarih:** 29 Aralık 2026  
-**Motor sürümü:** 1.4.0  
+**Motor sürümü:** 1.5.0  
 **Kapsam:** Yalnızca prosedürel sahne/mekân aileleri. Obje kütüphanesi aktarımı ayrı iş paketidir.
 
-## Şu anki çekirdek: 15 mekân ailesi
+## Şu anki çekirdek: 23 mekân ailesi
 
 | # | Mekân ailesi | Ayırt edici üretim öğeleri |
 |---:|---|---|
@@ -23,6 +23,14 @@
 | 13 | Maden / Ocak | Galeri ağı, üretim odaları, ray, vagon, tahkimat, maden damarı ve kuyu |
 | 14 | Kanalizasyon | Atık su kanalı, yürüme yolu, mazgal, boru, savak, merdiven ve bağlantı odası |
 | 15 | Büyücü Kulesi | Dairesel kule planı, kütüphane, laboratuvar, çalışma odası, rün, portal ve döner merdiven |
+| 16 | Bataklık / Sazlık | Bataklık havuzları, saz adacıkları, su kanalı, tahta geçit ve ölü ağaç |
+| 17 | Çöl / Vaha / Kanyon | Kum sırtları, kanyon boğazı, vaha, palmiye, kuyu ve kervan kampı |
+| 18 | Kar / Buzul / Tundra | Kar setleri, donmuş göl, buz yarıkları, mağara ağzı ve kamp |
+| 19 | Harabe / Kayıp Şehir | Antik sokaklar, meydanlar, yıkık yapı adaları, sütun ve bitki örtüsü |
+| 20 | Gemi / Güverte | Gemi gövdesi, güverte, kamaralar, direk, yelken, ambar, top ve yük |
+| 21 | Malikâne / Saray | Ana salon, iki kanat, balo/ziyafet odaları, hizmet koridoru, avlu ve bahçe |
+| 22 | Kale Altı Zindanı | Hücre koridoru, gardiyan, sorgu odası, oubliette, şapel, mahzen ve kaçış tüneli |
+| 23 | Tarikat Mabedi | Gizli giriş/geçit, ritüel salonu, sunak, put, inisiyasyon, hücre ve yasak arşiv |
 
 Bu ailelerin her biri ayrı geometri üreticisi ve ayrı SVG çizicisi kullanır. Motorun 1.4.0 sürümüyle sahne JSON'u hâlâ şema v1'dir; yeni aileler yeni `type` ve kendilerine ait `geometry` anahtarlarıyla saklanır. Sunucu kaydı da bu dört yeni türü açıkça doğrular.
 
@@ -38,7 +46,7 @@ Bu ailelerin her biri ayrı geometri üreticisi ve ayrı SVG çizicisi kullanır
 
 Bu örnekler, her isim için yeni bir üretici yazmamız gerektiği anlamına gelmiyor. Aynı top-down plan türü; biyom, zemin, ışık, prop grubu ve encounter öğeleriyle varyantlaştırılabilir. Yeni aileyi ancak yol, oda, savunma, yükseklik veya su düzeni gibi mekânsal yapı gerçekten değişiyorsa ayırmak daha doğru.
 
-## Önerilen sonraki aileler
+## Sonraki dalga — kampanya odaklı genişleme
 
 ### Öncelik 1 — Yeni ayrı üreticiler
 
@@ -62,7 +70,7 @@ Bu örnekler, her isim için yeni bir üretici yazmamız gerektiği anlamına ge
 
 ## Önerilen kapsam kararı
 
-15 aile, temel bir macera için yeterli çekirdeği oluşturuyor. Genel amaçlı bir kampanya motoru için sonraki ayrı üretici hedefini **21 aileye** çıkarmayı öneriyorum: yukarıdaki Öncelik 1 listesindeki altı aile.
+23 ayrı üretici, farklı mekânsal düzen isteyen macera ortamları için genişletilmiş çekirdektir. Bataklık, çöl, tundra, harabe, gemi, malikâne, kale altı zindanı ve tarikat mabedi bağımsız üretici/çizici olarak tanımlıdır.
 
 Sualtı harabesi ve yeraltı şehri ise sonraki dalganın ilk iki adayı olsun. Böylece sırf her biyom veya renk paleti için ayrı algoritma yazmak yerine gerçek mekânsal ihtiyaçlara göre büyürüz.
 
@@ -75,3 +83,12 @@ Her yeni aile için:
 4. SVG çizimi sahne verisini değiştirmemeli.
 5. S-02 kayıt/okuma RPC'si yeni türü kabul etmeli.
 6. Canonical standalone HTML, ana motorla bayt düzeyinde aynı motor kodunu taşımalı.
+
+
+## 1.5.0 uygulama kapsamı
+
+- 23 mekân ailesi ayrı deterministik geometri üreticisi ve SVG çizicisi kullanır.
+- `schemaVersion` 1 korunur; tür bazlı geometri zorunlulukları `NEED` doğrulamasına eklenir.
+- S-02 kaydı 23 türün allowlist ve geometry alanlarını doğrular; revizyon, idempotency ve GM yetki sınırları korunur.
+- Standalone HTML motoru kanonik `gm_scene_engine.js` ile bayt düzeyinde eşlenir.
+- Kale Altı Zindanı ve Tarikat Mabedi genel zindanın dekor varyantları değildir; farklı oda/rota topolojileri üretir.
