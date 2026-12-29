@@ -524,6 +524,7 @@ test("çoklu sınıfta Zırhsız Savunma yalnızca ilk kazanılan kaynaktan geli
   assert.ok(barbarianFirst.classes.barbarian.derived.unarmoredDefense);
   assert.equal(barbarianFirst.classes.monk.derived.unarmoredDefense, undefined);
   assert.deepEqual(barbarianFirst.classes.monk.derived.suppressedMulticlassFeatures, ["unarmored_defense"]);
+  assert.equal(barbarianFirst.classes.monk.features.some(feature => feature.name === "Zırhsız Savunma"), false);
 
   const monkFirst = deriveCharacterProgression(catalog, {
     class: "monk",
