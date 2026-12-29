@@ -142,6 +142,12 @@ export function generateTownForgeMap(input: GenerateTownForgeOptions): TownForge
   if (!(TOWN_FORGE_EXTENTS as readonly string[]).includes(extent)) throw new Error("Unsupported Town Forge extent: " + extent);
   const options: GenerateOptions = {
     ...input.generation,
+    roughness: input.generation?.roughness ?? 0.6,
+    octaves: input.generation?.octaves ?? 5,
+    riverWidth: input.generation?.riverWidth ?? 0.06,
+    lakeSize: input.generation?.lakeSize ?? 0.3,
+    rangeLen: input.generation?.rangeLen ?? 0.65,
+    peakCount: input.generation?.peakCount ?? 6,
     mode: "full",
     size: settlementSize,
     extent: extent as any,
