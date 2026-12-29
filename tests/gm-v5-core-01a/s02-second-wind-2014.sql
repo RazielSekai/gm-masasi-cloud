@@ -317,17 +317,17 @@ BEGIN
   SELECT turn_no INTO v_room_turn FROM public.dnd_rooms WHERE id=v_room;
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   VALUES
-  (v_room,v_room_turn,v_player_one,'chat',
+  (v_room,v_room_turn,v_player_one,'action',
     '[[GM_REST_V1:'||jsonb_build_object(
       'version',1,'action','request','id',v_rest_id,'kind','short',
       'requesterId',v_player_one::text
     )::text||']]','party'),
-  (v_room,v_room_turn,v_player_two,'chat',
+  (v_room,v_room_turn,v_player_two,'action',
     '[[GM_REST_V1:'||jsonb_build_object(
       'version',1,'action','approve','requestId',v_rest_id,
       'playerId',v_player_two::text
     )::text||']]','party'),
-  (v_room,v_room_turn,v_player_two,'chat',
+  (v_room,v_room_turn,v_player_two,'action',
     '[[GM_REST_V1:'||jsonb_build_object(
       'version',1,'action','applied','requestId',v_rest_id,
       'playerId',v_player_two::text,'hitDiceCount',1
@@ -385,17 +385,17 @@ BEGIN
   PERFORM set_config('gm_combat.hp_write_authorized','off',true);
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   VALUES
-  (v_room,v_room_turn,v_player_one,'chat',
+  (v_room,v_room_turn,v_player_one,'action',
     '[[GM_REST_V1:'||jsonb_build_object(
       'version',1,'action','request','id',v_zero_hp_rest_id,'kind','long',
       'requesterId',v_player_one::text
     )::text||']]','party'),
-  (v_room,v_room_turn,v_player_two,'chat',
+  (v_room,v_room_turn,v_player_two,'action',
     '[[GM_REST_V1:'||jsonb_build_object(
       'version',1,'action','approve','requestId',v_zero_hp_rest_id,
       'playerId',v_player_two::text
     )::text||']]','party'),
-  (v_room,v_room_turn,v_player_two,'chat',
+  (v_room,v_room_turn,v_player_two,'action',
     '[[GM_REST_V1:'||jsonb_build_object(
       'version',1,'action','applied','requestId',v_zero_hp_rest_id,
       'playerId',v_player_two::text,'hitDiceCount',0
@@ -421,17 +421,17 @@ BEGIN
   -- Long rest restores HP and the selected one of the spent Hit Dice.
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   VALUES
-  (v_room,v_room_turn,v_player_one,'chat',
+  (v_room,v_room_turn,v_player_one,'action',
     '[[GM_REST_V1:'||jsonb_build_object(
       'version',1,'action','request','id',v_long_rest_id,'kind','long',
       'requesterId',v_player_one::text
     )::text||']]','party'),
-  (v_room,v_room_turn,v_player_two,'chat',
+  (v_room,v_room_turn,v_player_two,'action',
     '[[GM_REST_V1:'||jsonb_build_object(
       'version',1,'action','approve','requestId',v_long_rest_id,
       'playerId',v_player_two::text
     )::text||']]','party'),
-  (v_room,v_room_turn,v_player_two,'chat',
+  (v_room,v_room_turn,v_player_two,'action',
     '[[GM_REST_V1:'||jsonb_build_object(
       'version',1,'action','applied','requestId',v_long_rest_id,
       'playerId',v_player_two::text,'hitDiceCount',1
@@ -479,17 +479,17 @@ BEGIN
   -- A separate long-rest request inside 24 hours cannot grant a second benefit.
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   VALUES
-  (v_room,v_room_turn,v_player_one,'chat',
+  (v_room,v_room_turn,v_player_one,'action',
     '[[GM_REST_V1:'||jsonb_build_object(
       'version',1,'action','request','id',v_rapid_rest_id,'kind','long',
       'requesterId',v_player_one::text
     )::text||']]','party'),
-  (v_room,v_room_turn,v_player_two,'chat',
+  (v_room,v_room_turn,v_player_two,'action',
     '[[GM_REST_V1:'||jsonb_build_object(
       'version',1,'action','approve','requestId',v_rapid_rest_id,
       'playerId',v_player_two::text
     )::text||']]','party'),
-  (v_room,v_room_turn,v_player_two,'chat',
+  (v_room,v_room_turn,v_player_two,'action',
     '[[GM_REST_V1:'||jsonb_build_object(
       'version',1,'action','applied','requestId',v_rapid_rest_id,
       'playerId',v_player_two::text,'hitDiceCount',0
@@ -533,17 +533,17 @@ BEGIN
 
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   VALUES
-  (v_room,v_room_turn,v_player_one,'chat',
+  (v_room,v_room_turn,v_player_one,'action',
     '[[GM_REST_V1:'||jsonb_build_object(
       'version',1,'action','request','id',v_eleven_dice_rest_id,'kind','short',
       'requesterId',v_player_one::text
     )::text||']]','party'),
-  (v_room,v_room_turn,v_player_two,'chat',
+  (v_room,v_room_turn,v_player_two,'action',
     '[[GM_REST_V1:'||jsonb_build_object(
       'version',1,'action','approve','requestId',v_eleven_dice_rest_id,
       'playerId',v_player_two::text
     )::text||']]','party'),
-  (v_room,v_room_turn,v_player_two,'chat',
+  (v_room,v_room_turn,v_player_two,'action',
     '[[GM_REST_V1:'||jsonb_build_object(
       'version',1,'action','applied','requestId',v_eleven_dice_rest_id,
       'playerId',v_player_two::text,'hitDiceCount',11
