@@ -1,0 +1,364 @@
+-- D&D 5e 2014: authoritative Hit Dice spending / long-rest recovery.
+-- The player chooses the number of dice; PostgreSQL rolls them and commits
+-- HP + spent dice + class rest resources atomically and idempotently.
+BEGIN;
+
+CREATE TABLE IF NOT EXISTS gm_s02.character_rest_commits (
+  room_id uuid NOT NULL REFERENCES public.dnd_rooms(id) ON DELETE CASCADE,
+  member_id uuid NOT NULL REFERENCES public.dnd_players(id) ON DELETE CASCADE,
+  rest_request_id text NOT NULL CHECK (length(rest_request_id) BETWEEN 1 AND 120),
+  rest_kind text NOT NULL CHECK (rest_kind IN ('short','long')),
+  result jsonb NOT NULL DEFAULT '{}'::jsonb,
+  committed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  PRIMARY KEY (room_id, member_id, rest_request_id)
+);
+
+ALTER TABLE gm_s02.character_rest_commits ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE gm_s02.character_rest_commits FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON TABLE gm_s02.character_rest_commits FROM service_role;
+
+DO $patch$
+DECLARE
+  v_definition text;
+  v_old text;
+  v_new text;
+BEGIN
+  v_definition := pg_get_functiondef(
+    'public.s02_apply_class_feature_rest_v1(text,text,text)'::regprocedure
+  );
+
+  -- The standalone UI sends these protocol records through dnd_submit_chat,
+  -- which stores them as kind='chat'. Keep this function on the same contract.
+  v_definition := replace(v_definition, 'm.kind=''action''', 'm.kind=''chat''');
+
+  -- All 12 PHB classes use the same HP / Hit Dice rest owner. The current
+  -- function's historical class allow-list was only for Second Wind / Lay on
+  -- Hands / Rage, so extend it without treating other classes as a no-op.
+  v_old := $old$
+  IF v_class NOT IN ('fighter','savasci','paladin','barbarian','barbar')
+     OR coalesce(v_binding.approved_sheet->>'level','') !~ '^[1-9][0-9]?$' THEN
+    RETURN jsonb_build_object('status','ignored');
+  END IF;
+$old$;
+  v_new := $new$
+  IF v_class NOT IN (
+    'barbarian','barbar','bard','cleric','druid','fighter','savasci',
+    'monk','paladin','ranger','rogue','sorcerer','warlock','wizard'
+  ) OR coalesce(v_binding.approved_sheet->>'level','') !~ '^[1-9][0-9]?$' THEN
+    RAISE EXCEPTION 'S02_CLASS_FEATURE_REST_CLASS_OR_LEVEL_INVALID';
+  END IF;
+$new$;
+  IF position(v_old IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'S02_HIT_DICE_REST_CLASS_GUARD_ANCHOR_MISSING';
+  END IF;
+  v_definition := replace(v_definition, v_old, v_new);
+
+  -- Add state required for one atomic, auditable Hit Die rest commit.
+  v_old := '  v_player public.dnd_players%ROWTYPE;';
+  v_new := v_old || E'
+  v_applied_data jsonb;
+  v_rest_result jsonb;
+  v_character jsonb;
+  v_inventory jsonb;
+  v_hit_die integer;
+  v_total_hit_dice integer;
+  v_spent_hit_dice integer;
+  v_rest_count integer;
+  v_hp_before integer;
+  v_hp_after integer;
+  v_max_hp integer;
+  v_con_score integer;
+  v_con_modifier integer;
+  v_roll integer;
+  v_heal integer;
+  v_healed integer := 0;
+  v_rolls jsonb := ''[]''::jsonb;
+  v_i integer;';
+  IF position(v_old IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'S02_HIT_DICE_REST_DECLARATION_ANCHOR_MISSING';
+  END IF;
+  IF position('v_applied_data jsonb;' IN v_definition) = 0 THEN
+    v_definition := replace(v_definition, v_old, v_new);
+  END IF;
+
+  -- Capture the authenticated player's applied event, including their chosen
+  -- number of Hit Dice. The roll itself is never accepted from the client.
+  v_old := $old$
+  IF NOT v_applied THEN RAISE EXCEPTION 'S02_CLASS_FEATURE_REST_PLAYER_NOT_APPLIED'; END IF;
+$old$;
+  v_new := $new$
+  IF NOT v_applied THEN RAISE EXCEPTION 'S02_CLASS_FEATURE_REST_PLAYER_NOT_APPLIED'; END IF;
+
+  SELECT substring(m.content FROM char_length('[[GM_REST_V1:')+1
+           FOR char_length(m.content)-char_length('[[GM_REST_V1:')-2)::jsonb
+    INTO v_applied_data
+    FROM public.dnd_messages m
+   WHERE m.room_id=v_room.id AND m.kind='chat' AND m.player_id=v_member
+     AND right(m.content,2)=']]'
+     AND left(m.content,char_length('[[GM_REST_V1:'))='[[GM_REST_V1:'
+     AND substring(m.content FROM char_length('[[GM_REST_V1:')+1
+          FOR char_length(m.content)-char_length('[[GM_REST_V1:')-2)::jsonb->>'action'='applied'
+     AND substring(m.content FROM char_length('[[GM_REST_V1:')+1
+          FOR char_length(m.content)-char_length('[[GM_REST_V1:')-2)::jsonb->>'requestId'=p_request_id
+     AND substring(m.content FROM char_length('[[GM_REST_V1:')+1
+          FOR char_length(m.content)-char_length('[[GM_REST_V1:')-2)::jsonb->>'playerId'=v_member::text
+   ORDER BY m.id DESC LIMIT 1;
+  IF v_applied_data IS NULL THEN
+    RAISE EXCEPTION 'S02_CLASS_FEATURE_REST_APPLIED_EVENT_NOT_FOUND';
+  END IF;
+$old$;
+  IF position(v_old IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'S02_HIT_DICE_REST_APPLIED_EVENT_ANCHOR_MISSING';
+  END IF;
+  IF position('v_applied_data' IN v_definition) = 0 THEN
+    v_definition := replace(v_definition, v_old, v_new);
+  END IF;
+
+  -- Perform the mechanical part only after party approval, this player's
+  -- applied event, and the no-active-combat gate have all passed.
+  v_old := $old$
+  ) THEN RAISE EXCEPTION 'S02_CLASS_FEATURE_REST_COMBAT_ACTIVE'; END IF;
+
+$old$;
+  v_new := $new$
+  ) THEN RAISE EXCEPTION 'S02_CLASS_FEATURE_REST_COMBAT_ACTIVE'; END IF;
+
+  -- Serialise repeat requests on the already-locked S-02 binding. A duplicate
+  -- returns its original result and cannot heal or recover another Hit Die.
+  SELECT result INTO v_rest_result
+    FROM gm_s02.character_rest_commits
+   WHERE room_id=v_room.id AND member_id=v_member
+     AND rest_request_id=p_request_id
+   FOR UPDATE;
+  IF FOUND THEN
+    RETURN v_rest_result || jsonb_build_object('status','duplicate');
+  END IF;
+
+  SELECT * INTO v_player
+    FROM public.dnd_players
+   WHERE id=v_member AND room_id=v_room.id AND role='player'
+   FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_HIT_DICE_REST_PLAYER_NOT_FOUND'; END IF;
+  v_character := coalesce(v_player.character,'{}'::jsonb);
+  v_inventory := CASE WHEN jsonb_typeof(v_character->'inventoryState')='object'
+                      THEN v_character->'inventoryState' ELSE '{}'::jsonb END;
+
+  v_hit_die := CASE
+    WHEN coalesce(v_character->>'hitDie','') ~ '^(6|8|10|12)$'
+      THEN (v_character->>'hitDie')::integer
+    WHEN v_class='barbarian' OR v_class='barbar' THEN 12
+    WHEN v_class IN ('fighter','savasci','paladin','ranger') THEN 10
+    WHEN v_class IN ('sorcerer','wizard') THEN 6
+    ELSE 8
+  END;
+  v_total_hit_dice := v_level;
+  v_hp_before := CASE WHEN coalesce(v_character->>'hp','') ~ '^[0-9]+$'
+                      THEN (v_character->>'hp')::integer ELSE 0 END;
+  v_max_hp := CASE WHEN coalesce(v_character->>'maxHp','') ~ '^[0-9]+$'
+                   THEN (v_character->>'maxHp')::integer ELSE 0 END;
+  IF v_max_hp < 1 OR v_hp_before < 0 OR v_hp_before > v_max_hp THEN
+    RAISE EXCEPTION 'S02_HIT_DICE_REST_HP_STATE_INVALID';
+  END IF;
+
+  v_spent_hit_dice := CASE
+    WHEN jsonb_typeof(v_character->'hitDiceSpent')='object'
+      AND coalesce(v_character->'hitDiceSpent'->>('d'||v_hit_die::text),'') ~ '^[0-9]+$'
+      THEN (v_character->'hitDiceSpent'->>('d'||v_hit_die::text))::integer
+    WHEN jsonb_typeof(v_character->'hitDiceSpent')='number'
+      THEN (v_character->>'hitDiceSpent')::integer
+    WHEN coalesce(v_inventory->>'hitDiceSpent','') ~ '^[0-9]+$'
+      THEN (v_inventory->>'hitDiceSpent')::integer
+    ELSE 0
+  END;
+  IF v_spent_hit_dice < 0 OR v_spent_hit_dice > v_total_hit_dice THEN
+    RAISE EXCEPTION 'S02_HIT_DICE_REST_SPENT_POOL_INVALID';
+  END IF;
+
+  v_con_score := CASE
+    WHEN coalesce(v_character->'abilityScores'->>'con','') ~ '^[0-9]{1,2}$'
+      THEN (v_character->'abilityScores'->>'con')::integer
+    WHEN coalesce(v_binding.approved_sheet->'abilityScores'->>'constitution','') ~ '^[0-9]{1,2}$'
+      THEN (v_binding.approved_sheet->'abilityScores'->>'constitution')::integer
+    WHEN coalesce(v_binding.approved_sheet->'abilityScores'->>'con','') ~ '^[0-9]{1,2}$'
+      THEN (v_binding.approved_sheet->'abilityScores'->>'con')::integer
+    ELSE 10
+  END;
+  IF v_con_score NOT BETWEEN 3 AND 24 THEN
+    RAISE EXCEPTION 'S02_HIT_DICE_REST_CONSTITUTION_INVALID';
+  END IF;
+  v_con_modifier := floor((v_con_score-10)::numeric/2)::integer;
+
+  IF coalesce(v_applied_data->>'hitDiceCount','0') !~ '^[0-9]{1,2}$' THEN
+    RAISE EXCEPTION 'S02_HIT_DICE_REST_COUNT_INVALID';
+  END IF;
+  v_rest_count := coalesce(nullif(v_applied_data->>'hitDiceCount','')::integer,0);
+  IF v_rest_count NOT BETWEEN 0 AND 10 THEN
+    RAISE EXCEPTION 'S02_HIT_DICE_REST_COUNT_INVALID';
+  END IF;
+
+  IF v_request_data->>'kind'='short' THEN
+    IF v_rest_count > v_total_hit_dice-v_spent_hit_dice THEN
+      RAISE EXCEPTION 'S02_HIT_DICE_REST_NOT_ENOUGH_UNSPENT_DICE';
+    END IF;
+    FOR v_i IN 1..v_rest_count LOOP
+      v_roll := floor(random()*v_hit_die)::integer+1;
+      v_heal := greatest(0,v_roll+v_con_modifier);
+      v_healed := v_healed+v_heal;
+      v_rolls := v_rolls || jsonb_build_array(jsonb_build_object(
+        'die','d'||v_hit_die::text,'roll',v_roll,
+        'constitution_modifier',v_con_modifier,'healing',v_heal
+      ));
+    END LOOP;
+    v_hp_after := least(v_max_hp,v_hp_before+v_healed);
+    v_spent_hit_dice := v_spent_hit_dice+v_rest_count;
+  ELSE
+    IF v_hp_before<1 THEN
+      RAISE EXCEPTION 'S02_LONG_REST_REQUIRES_ONE_HIT_POINT';
+    END IF;
+    IF v_rest_count>greatest(1,floor(v_total_hit_dice::numeric/2)::integer)
+       OR v_rest_count>v_spent_hit_dice THEN
+      RAISE EXCEPTION 'S02_LONG_REST_HIT_DICE_RECOVERY_INVALID';
+    END IF;
+    v_hp_after := v_max_hp;
+    v_spent_hit_dice := v_spent_hit_dice-v_rest_count;
+  END IF;
+
+  -- Preserve all other inventory/runtime data; only the server-owned Hit Die
+  -- count and HP are committed here.
+  v_inventory := jsonb_set(v_inventory,'{hitDiceSpent}',to_jsonb(v_spent_hit_dice),true);
+  v_character := jsonb_set(v_character,'{hp}',to_jsonb(v_hp_after),true);
+  v_character := jsonb_set(v_character,'{inventoryState}',v_inventory,true);
+  UPDATE public.dnd_players
+     SET character=v_character
+   WHERE id=v_member AND room_id=v_room.id AND role='player';
+
+  IF v_request_data->>'kind'='short' AND v_rest_count>0 THEN
+    INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content)
+    VALUES (v_room.id,v_room.turn_no,v_member,'roll',
+      format('Can Zarları · %s × d%s · Dayanıklılık %+s · %s zar sonucu',
+        v_rest_count,v_hit_die,v_con_modifier,v_rolls::text));
+  END IF;
+
+  v_rest_result := jsonb_build_object(
+    'status','committed','rest_request_id',p_request_id,
+    'rest_kind',v_request_data->>'kind',
+    'hp_before',v_hp_before,'hp_after',v_hp_after,
+    'max_hp',v_max_hp,'hit_die',v_hit_die,
+    'hit_dice_count',v_rest_count,
+    'hit_dice_spent_before',CASE WHEN v_request_data->>'kind'='short'
+                                 THEN v_spent_hit_dice-v_rest_count
+                                 ELSE v_spent_hit_dice+v_rest_count END,
+    'hit_dice_spent_after',v_spent_hit_dice,
+    'hit_dice_rolls',v_rolls,'hit_points_restored',v_healed
+  );
+  INSERT INTO gm_s02.character_rest_commits(
+    room_id,member_id,rest_request_id,rest_kind,result
+  ) VALUES (v_room.id,v_member,p_request_id,v_request_data->>'kind',v_rest_result);
+
+$new$;
+  IF position(v_old IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'S02_HIT_DICE_REST_COMBAT_GATE_ANCHOR_MISSING';
+  END IF;
+  v_definition := replace(v_definition, v_old, v_new);
+
+  -- Barbarian short rest / Paladin short rest are valid HP+HD rest commits even
+  -- though those classes do not recharge Rage / Lay on Hands on a short rest.
+  v_old := $old$
+      RETURN jsonb_build_object('status','ignored','feature_key','barbarian_rage','reset_kind','long_rest','rest_request_id',p_request_id);
+$old$;
+  v_new := $new$
+      RETURN v_rest_result || jsonb_build_object('feature_key','hit_dice','resource_status','ignored','reset_kind','long_rest');
+$new$;
+  IF position(v_old IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'S02_HIT_DICE_REST_BARBARIAN_SHORT_ANCHOR_MISSING';
+  END IF;
+  v_definition := replace(v_definition, v_old, v_new);
+
+  v_old := $old$
+      RETURN jsonb_build_object(
+        'status','ignored','feature_key','lay_on_hands',
+        'reset_kind','long_rest','rest_request_id',p_request_id
+      );
+$old$;
+  v_new := $new$
+      RETURN v_rest_result || jsonb_build_object('feature_key','hit_dice','resource_status','ignored','reset_kind','long_rest');
+$new$;
+  IF position(v_old IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'S02_HIT_DICE_REST_PALADIN_SHORT_ANCHOR_MISSING';
+  END IF;
+  v_definition := replace(v_definition, v_old, v_new);
+
+  -- Only Fighters receive Second Wind from this common rest writer. Other
+  -- classes still commit HP / Hit Dice above, then return without Fighter data.
+  v_old := $old$
+  INSERT INTO gm_s02.class_feature_resources(
+$old$;
+  v_new := $new$
+  IF v_class NOT IN ('fighter','savasci') THEN
+    RETURN v_rest_result;
+  END IF;
+
+  INSERT INTO gm_s02.class_feature_resources(
+$new$;
+  IF position(v_old IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'S02_HIT_DICE_REST_FIGHTER_BRANCH_ANCHOR_MISSING';
+  END IF;
+  v_definition := replace(v_definition, v_old, v_new);
+
+  v_old := $old$
+  RETURN jsonb_build_object('status','committed','feature_key','second_wind',
+    'uses_remaining',1,'reset_kind','short_or_long_rest','rest_request_id',p_request_id);
+$old$;
+  v_new := $new$
+  RETURN v_rest_result || jsonb_build_object('feature_key','second_wind',
+    'uses_remaining',1,'reset_kind','short_or_long_rest');
+$new$;
+  IF position(v_old IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'S02_HIT_DICE_REST_SECOND_WIND_RETURN_ANCHOR_MISSING';
+  END IF;
+  v_definition := replace(v_definition, v_old, v_new);
+
+  -- Complete the base result for all class-specific branches (Rage and Lay on
+  -- Hands) with the same rest proof, without changing their resource rules.
+  v_old := $old$
+    RETURN jsonb_build_object('status','committed','feature_key','barbarian_rage','maximum_uses',v_rage_uses,
+      'uses_remaining',v_rage_uses,'reset_kind','long_rest','rest_request_id',p_request_id);
+$old$;
+  v_new := $new$
+    RETURN v_rest_result || jsonb_build_object('feature_key','barbarian_rage','maximum_uses',v_rage_uses,
+      'uses_remaining',v_rage_uses,'reset_kind','long_rest');
+$new$;
+  IF position(v_old IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'S02_HIT_DICE_REST_BARBARIAN_LONG_ANCHOR_MISSING';
+  END IF;
+  v_definition := replace(v_definition, v_old, v_new);
+
+  v_old := $old$
+    RETURN jsonb_build_object(
+      'status','committed','feature_key','lay_on_hands',
+      'points_max',v_level*5,'points_remaining',v_level*5,
+      'reset_kind','long_rest','rest_request_id',p_request_id
+    );
+$old$;
+  v_new := $new$
+    RETURN v_rest_result || jsonb_build_object(
+      'feature_key','lay_on_hands',
+      'points_max',v_level*5,'points_remaining',v_level*5,
+      'reset_kind','long_rest'
+    );
+$new$;
+  IF position(v_old IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'S02_HIT_DICE_REST_PALADIN_LONG_ANCHOR_MISSING';
+  END IF;
+  v_definition := replace(v_definition, v_old, v_new);
+
+  EXECUTE v_definition;
+END
+$patch$;
+
+ALTER FUNCTION public.s02_apply_class_feature_rest_v1(text,text,text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.s02_apply_class_feature_rest_v1(text,text,text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.s02_apply_class_feature_rest_v1(text,text,text) TO authenticated;
+
+NOTIFY pgrst, 'reload schema';
+COMMIT;
