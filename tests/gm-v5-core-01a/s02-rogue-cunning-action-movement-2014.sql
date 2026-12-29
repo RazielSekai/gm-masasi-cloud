@@ -236,6 +236,27 @@ BEGIN
     RAISE EXCEPTION 'S02_ROGUE_CUNNING_DISENGAGE_NOT_FAIL_CLOSED: %',v_unavailable;
   END IF;
 
+  -- Incapacitation prevents a bonus action; rejection must not spend the turn resource.
+  UPDATE gm_combat.combatant_states
+     SET conditions='[{"condition_id":"stunned"}]'::jsonb,
+         state_revision=state_revision+1
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+     AND actor_id=v_pc_one::text;
+  v_denied:=public.s02_rogue_cunning_action_v1(
+    'GME2E16','fixture-invite-16','75200000-0000-4000-8000-000000000011',
+    v_encounter_revision,v_turn_revision,'dash'
+  );
+  IF v_denied->>'status'<>'rejected'
+     OR v_denied->>'error_code'<>'S02_CUNNING_ACTION_INCAPACITATED'
+     OR (SELECT bonus_action_used FROM gm_combat.turn_economy
+          WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id) THEN
+    RAISE EXCEPTION 'S02_ROGUE_CUNNING_INCAPACITATED_ACTION_NOT_BLOCKED: %',v_denied;
+  END IF;
+  UPDATE gm_combat.combatant_states
+     SET conditions='[]'::jsonb,state_revision=state_revision+1
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+     AND actor_id=v_pc_one::text;
+
   -- Cunning Action: Dash spends the bonus action and adds the Rogue's walking speed once.
   v_before_remaining:=20;
   v_dash:=public.s02_rogue_cunning_action_v1(
