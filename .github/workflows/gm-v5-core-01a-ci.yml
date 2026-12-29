@@ -365,10 +365,14 @@ jobs:
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-scene-combatant-bindings.sql
       - name: Prove D&D 5e 2014 scene grid distance and creature footprints
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-scene-grid-distance-2014.sql
-      - name: Apply authoritative 2014 Rogue Cunning Action and player movement owner
-        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229090453_s02_rogue_cunning_action_movement_2014.sql
+      - name: Apply 2014 Death Saves state to mixed V5 and S-02 fixture
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226180000_death_saves_2014.sql
+      - name: Apply 2014 server-owned healing spell effects
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229120000_v5_2014_healing_spell_core_v1.sql
       - name: Prove player-bound movement, diagonal costs, map collision and Rogue Cunning Action Dash
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-rogue-cunning-action-movement-2014.sql
+      - name: Prove 2014 Cure Wounds, Healing Word, slot economy and Death Saves recovery
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/healing-spell-core-acceptance.sql
 
       - name: Runtime public-key registry lifecycle acceptance
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/key-registry.sql
