@@ -74,7 +74,7 @@ test('Geçersiz yüzey ilişkileri ve ilişki döngüsü reddediliyor',()=>{
  const c=E.addEntity(s,{kind:'object',assetId:'decor.candle',assetVersion:'1.0.0',x:12,y:12},ASSETS);
  const rug=E.addEntity(s,{kind:'object',assetId:'decor.rug',assetVersion:'1.0.0',x:20,y:12},ASSETS);
  const b=E.addEntity(s,{kind:'object',assetId:'furniture.wood-table',assetVersion:'1.0.0',x:25,y:12},ASSETS);
- assert.throws(()=>E.attachEntity(s,c.id,rug.id,{x:0,y:0},ASSETS),/destek yüzeyi/);
+ assert.throws(()=>E.attachEntity(s,c.id,rug.id,{x:0,y:0},ASSETS),/eşya destekleyen bir yüzey/);
  E.attachEntity(s,a.id,b.id,{x:0,y:0},ASSETS);
  assert.throws(()=>E.attachEntity(s,b.id,a.id,{x:0,y:0},ASSETS),/Döngüsel/);
 });
