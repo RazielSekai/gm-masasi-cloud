@@ -845,6 +845,7 @@ function normEnt(e,W,H,manifest){if(!e||typeof e!=='object')bad('varlık nesne o
  const actorId=e.actorId==null?'':String(e.actorId).trim();
  if(actorId&&!ACTOR_ID.test(actorId))bad('savaşçı bağlantı kimliği geçersiz');
  if(actorId&&e.kind==='object')bad('nesne savaşçıya bağlanamaz');
+ if(e.assetId!=null&&e.kind!=='object')bad('asset referansı yalnızca nesne varlıklarında kullanılabilir');
  const o={id:String(e.id),kind:e.kind,name:String(e.name||'').slice(0,60),x:cl(Math.round(e.x),0,W-1),y:cl(Math.round(e.y),0,H-1)};
  if(actorId)o.actorId=actorId.toLowerCase();
  if(e.kind==='object'&&e.assetId!=null){const a=resolveAsset(manifest,e.assetId,e.assetVersion);if(e.type!=null)bad('asset tabanlı nesnede eski type alanı kullanılamaz');o.assetId=a.assetId;o.assetVersion=a.version;o.x=Math.round(e.x*100)/100;o.y=Math.round(e.y*100)/100;o.rotation=normalizeRotation(e.rotation==null?a.defaultRotation:e.rotation);if(e.variant!=null){if(!a.variants.some(v=>v.id===e.variant))bad('asset varyantı bulunamadı');o.variant=e.variant}const state=normalizeAssetState(e.state);if(state)o.state=state;if(e.parentId!=null){if(!ID.test(String(e.parentId))||e.parentId===o.id)bad('parentId geçersiz');o.parentId=String(e.parentId)}if(e.surfaceId!=null){if(!ID.test(String(e.surfaceId))||e.surfaceId===o.id)bad('surfaceId geçersiz');o.surfaceId=String(e.surfaceId)}}else if(e.kind==='object'){o.type=OBJ[e.type]?e.type:'chest'}
