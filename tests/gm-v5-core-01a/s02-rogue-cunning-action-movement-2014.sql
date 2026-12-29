@@ -27,6 +27,7 @@ DECLARE
   v_before_remaining integer;
   v_advance jsonb;
   v_rage_state jsonb;
+  v_spell_flags jsonb;
   v_sneak_attack_reset boolean;
   v_active_actor text;
 BEGIN
@@ -322,7 +323,8 @@ BEGIN
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
      AND actor_id=v_pc_one::text;
   UPDATE gm_combat.turn_economy
-     SET sneak_attack_used=true
+     SET sneak_attack_used=true,action_spell_cast=true,
+         bonus_action_spell_cast=true,leveled_spell_cast=true
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
   PERFORM set_config('request.jwt.claim.role','service_role',true);
   v_advance:=public.gm_v5_advance_turn_v1(
@@ -340,12 +342,22 @@ BEGIN
     FROM gm_combat.combatant_states
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
      AND actor_id=v_pc_one::text;
+  SELECT jsonb_build_object(
+       'action_spell_cast',action_spell_cast,
+       'bonus_action_spell_cast',bonus_action_spell_cast,
+       'leveled_spell_cast',leveled_spell_cast
+     ) INTO v_spell_flags
+    FROM gm_combat.turn_economy
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
   IF coalesce(v_sneak_attack_reset,true)<>false
      OR v_rage_state->>'active'<>'true'
      OR v_rage_state->>'hostile_attack_since_turn_start'<>'false'
-     OR v_rage_state->>'damage_taken_since_turn_start'<>'false' THEN
-    RAISE EXCEPTION 'S02_ROGUE_CUNNING_TURN_ADVANCE_REGRESSED_CLASS_LIFECYCLE: sneak=% rage=%',
-      v_sneak_attack_reset,v_rage_state;
+     OR v_rage_state->>'damage_taken_since_turn_start'<>'false'
+     OR v_spell_flags->>'action_spell_cast'<>'false'
+     OR v_spell_flags->>'bonus_action_spell_cast'<>'false'
+     OR v_spell_flags->>'leveled_spell_cast'<>'false' THEN
+    RAISE EXCEPTION 'S02_ROGUE_CUNNING_TURN_ADVANCE_REGRESSED_CLASS_LIFECYCLE: sneak=% rage=% spell=%',
+      v_sneak_attack_reset,v_rage_state,v_spell_flags;
   END IF;
 
   RAISE NOTICE 'PASS: player-owned movement, 2014 diagonal costs, collision/wall checks, idempotency, Cunning Action Dash and Rage/Sneak Attack turn lifecycle are authoritative; Hide/Disengage fail closed.';
