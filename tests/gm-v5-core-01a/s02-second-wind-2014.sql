@@ -638,6 +638,13 @@ BEGIN
            FROM public.dnd_players WHERE id=v_player_two)<>'3' THEN
     RAISE EXCEPTION 'S02_MULTICLASS_HIT_DICE_POOLS_NOT_INDEPENDENT: %',v_rest;
   END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM gm_s02.bindings
+     WHERE room_id=v_room AND member_id=v_player_two
+       AND approved_sheet IS NOT NULL AND approved_revision=revision
+  ) THEN
+    RAISE EXCEPTION 'S02_HIT_DICE_BALANCE_INVALIDATED_GM_APPROVAL';
+  END IF;
 
   -- Long rest recovers selected dice by their original die size, within half
   -- of the character's total Hit Dice pool, and the same request is idempotent.
