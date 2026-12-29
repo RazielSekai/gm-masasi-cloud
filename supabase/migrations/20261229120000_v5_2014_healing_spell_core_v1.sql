@@ -59,6 +59,11 @@ DECLARE v_def text; v_start integer; v_stop integer; v_loop text := '  FOR v_eff
       IF NOT FOUND OR v_target_state.actor_type NOT IN (''player'',''npc'') THEN
         RETURN jsonb_build_object(''contract_version'',''GM_OWNER_RESULT_V1'',''status'',''rejected'',''error_code'',''SPELL_HEALING_TARGET_NOT_IN_ENCOUNTER'');
       END IF;
+      IF p_spell_id IN (''healing_word'',''cure_wounds'') AND lower(coalesce(v_target_state.sheet_snapshot #>> ''{statBlock,creatureType}'',
+         v_target_state.sheet_snapshot->>''creatureType'',v_target_state.sheet_snapshot->>''type'',
+         v_target_state.resource_snapshot->>''creatureType'',v_target_state.resource_snapshot->>''type'','''')) ~ ''(undead|construct)'' THEN
+        RETURN jsonb_build_object(''contract_version'',''GM_OWNER_RESULT_V1'',''status'',''rejected'',''error_code'',''S02_SPELL_HEALING_TARGET_IMMUNE_TYPE'');
+      END IF;
       v_seen_effect_ids:=array_append(v_seen_effect_ids,v_effect_id);
       v_child_effects:=v_child_effects||jsonb_build_array(jsonb_build_object(
         ''type'',''healing'',''target_actor_id'',v_target_id,''source_actor_id'',p_caster_member_id::text,''amount'',v_amount));
@@ -206,6 +211,12 @@ DECLARE v_def text; v_start integer; v_stop integer; v_owner text := '  IF v_rol
       IF NOT FOUND OR v_scene_revision IS DISTINCT FROM (v_roll->>''scene_revision'')::bigint THEN
         RETURN jsonb_build_object(''contract_version'',''GM_OWNER_RESULT_V1'',''status'',''conflict'',''error_code'',''S02_SPELL_HEALING_SCENE_REVISION_CHANGED'');
       END IF;
+    END IF;
+    v_target_kind:=lower(coalesce(v_target_state.sheet_snapshot #>> ''{statBlock,creatureType}'',
+      v_target_state.sheet_snapshot->>''creatureType'',v_target_state.sheet_snapshot->>''type'',
+      v_target_state.resource_snapshot->>''creatureType'',v_target_state.resource_snapshot->>''type'',''''));
+    IF p_spell_id IN (''healing_word'',''cure_wounds'') AND v_target_kind ~ ''(undead|construct)'' THEN
+      RETURN jsonb_build_object(''contract_version'',''GM_OWNER_RESULT_V1'',''status'',''rejected'',''error_code'',''S02_SPELL_HEALING_TARGET_IMMUNE_TYPE'');
     END IF;
     IF coalesce(v_roll->>''distance_feet'','''') !~ ''^[0-9]{1,4}$'' THEN
       RETURN jsonb_build_object(''contract_version'',''GM_OWNER_RESULT_V1'',''status'',''rejected'',''error_code'',''S02_SPELL_HEALING_DISTANCE_INVALID'');
@@ -472,7 +483,6 @@ BEGIN
  EXECUTE v_def;
 END;
 $death_healing_patch$;
-
 
 NOTIFY pgrst,'reload schema';
 COMMIT;
