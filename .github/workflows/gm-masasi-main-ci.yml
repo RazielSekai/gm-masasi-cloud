@@ -397,6 +397,8 @@ jobs:
           done
       - name: Apply Harita Motoru versioned asset manifest registry
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229140000_s02_scene_asset_manifest_v1.sql
+      - name: Apply original source metadata support for scene assets
+        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229164000_s02_scene_asset_source_metadata_v1.sql
       - name: Apply object-library import contract and Storage bucket migration
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229150000_s02_scene_asset_import_contract_v1.sql
       - name: Extend server scene-save contract to fifteen families
