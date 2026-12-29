@@ -443,8 +443,8 @@ BEGIN
    WHERE room_id=v_room.id AND status='active'
    ORDER BY updated_at DESC,created_at DESC,encounter_id
    LIMIT 1 FOR UPDATE;
-  IF NOT FOUND OR v_encounter.revision<>p_expected_encounter_revision THEN
-    RETURN jsonb_build_object('status','conflict','error_code','S02_MOVE_ENCOUNTER_REVISION_MISMATCH');
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('status','rejected','error_code','S02_MOVE_ACTIVE_ENCOUNTER_REQUIRED');
   END IF;
 
   v_request_digest:='sha256:'||encode(sha256(convert_to(jsonb_build_object(
@@ -460,6 +460,9 @@ BEGIN
       RETURN jsonb_build_object('status','conflict','error_code','S02_MOVE_IDEMPOTENCY_KEY_REUSE');
     END IF;
     RETURN v_existing.result||jsonb_build_object('idempotent_replay',true);
+  END IF;
+  IF v_encounter.revision<>p_expected_encounter_revision THEN
+    RETURN jsonb_build_object('status','conflict','error_code','S02_MOVE_ENCOUNTER_REVISION_MISMATCH');
   END IF;
 
   SELECT * INTO v_turn FROM gm_combat.turn_economy
@@ -496,7 +499,7 @@ BEGIN
   SELECT * INTO v_scene FROM gm_scene.room_scenes
    WHERE room_id=v_room.id FOR UPDATE;
   IF NOT FOUND OR v_scene.revision<>p_expected_scene_revision
-     OR v_scene.scene_json #>> '{meta,combatEncounterId}'<>v_encounter.encounter_id::text THEN
+     OR v_scene.scene_json #>> '{meta,combatEncounterId}' IS DISTINCT FROM v_encounter.encounter_id::text THEN
     RETURN jsonb_build_object('status','conflict','error_code','S02_MOVE_SCENE_REVISION_OR_ENCOUNTER_MISMATCH');
   END IF;
 
@@ -691,8 +694,8 @@ BEGIN
    WHERE room_id=v_room.id AND status='active'
    ORDER BY updated_at DESC,created_at DESC,encounter_id
    LIMIT 1 FOR UPDATE;
-  IF NOT FOUND OR v_encounter.revision<>p_expected_encounter_revision THEN
-    RETURN jsonb_build_object('status','conflict','error_code','S02_CUNNING_ACTION_ENCOUNTER_REVISION_MISMATCH');
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('status','rejected','error_code','S02_CUNNING_ACTION_ACTIVE_ENCOUNTER_REQUIRED');
   END IF;
 
   v_request_digest:='sha256:'||encode(sha256(convert_to(jsonb_build_object(
@@ -706,6 +709,9 @@ BEGIN
       RETURN jsonb_build_object('status','conflict','error_code','S02_CUNNING_ACTION_IDEMPOTENCY_KEY_REUSE');
     END IF;
     RETURN v_existing.result||jsonb_build_object('idempotent_replay',true);
+  END IF;
+  IF v_encounter.revision<>p_expected_encounter_revision THEN
+    RETURN jsonb_build_object('status','conflict','error_code','S02_CUNNING_ACTION_ENCOUNTER_REVISION_MISMATCH');
   END IF;
 
   SELECT * INTO v_turn FROM gm_combat.turn_economy
