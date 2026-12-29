@@ -1,17 +1,17 @@
 # GM Masası — Tek Resmî Test Arayüzü
 
 
-> **Test ve oyuncu kabulü için tek geçerli arayüz:** [GM Masası A16.35.1 · S-02 canlı arayüzünü aç](https://cdn.jsdelivr.net/gh/RazielSekai/gm-masasi-cloud@a6614050e97ed73be9d5259aec93933c3eea5bb4/s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html)
+> **Test ve oyuncu kabulü için tek geçerli arayüz:** [GM Masası A16.35.1 · S-02 canlı arayüzünü aç](https://cdn.jsdelivr.net/gh/RazielSekai/gm-masasi-cloud@bcbf5a0a38133a6e12a1622d9d25c01404716759/s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html)
 >
 > Eski V5 test HTML'si artık ayrı bir arayüz olarak kullanılmaz; eski adresi aynı güncel arayüze yönlendirilir. Tarihî HTML dosyaları kaynak/karşılaştırma amacıyla depoda kalabilir, ancak test başlangıç noktası değildir.
 
 ## Canlı oyuncu arayüzü
 
-[GM Masası A16.35.1 · S-02 canlı arayüzünü aç](https://cdn.jsdelivr.net/gh/RazielSekai/gm-masasi-cloud@a6614050e97ed73be9d5259aec93933c3eea5bb4/s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html)
+[GM Masası A16.35.1 · S-02 canlı arayüzünü aç](https://cdn.jsdelivr.net/gh/RazielSekai/gm-masasi-cloud@bcbf5a0a38133a6e12a1622d9d25c01404716759/s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html)
 
 Bu bağlantı, `main` dalında doğrulanan bağımsız HTML dosyasının sabit commit'e bağlı CDN kopyasını sunar. Tarayıcıdaki varsayılan Supabase bağlantı ayarı üretim projesine aittir ve yalnızca publishable anahtar kullanır; service-role anahtarı içermez. Karakter ilerleme kayıtları JWT doğrulamalı `gm-character-save` Edge Function'a gider.
 
-Kaynak HTML: [GitHub'da görüntüle](https://github.com/RazielSekai/gm-masasi-cloud/blob/a6614050e97ed73be9d5259aec93933c3eea5bb4/s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html)
+Kaynak HTML: [GitHub'da görüntüle](https://github.com/RazielSekai/gm-masasi-cloud/blob/bcbf5a0a38133a6e12a1622d9d25c01404716759/s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html)
 
 
 A16.35.1 ana arayüzünde şu modüller aynı oda deneyiminde yer alır: S-02 oyuncu sohbeti, V5 imzalı anlatı hattı, karşılaşma/inisiyatif paneli ve S-02 kalıcı kayıtlı Sahne/Mekân sekmesi.
