@@ -33,6 +33,9 @@ BEGIN
   IF p_manifest IS NULL
      OR jsonb_typeof(p_manifest) IS DISTINCT FROM 'object'
      OR p_manifest->>'manifestVersion' IS DISTINCT FROM '1'
+     OR octet_length(p_manifest::text) > 4194304
+     OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_manifest) AS root_key(key)
+                 WHERE root_key.key NOT IN ('manifestVersion','assets'))
      OR jsonb_typeof(p_manifest->'assets') IS DISTINCT FROM 'array'
      OR jsonb_array_length(p_manifest->'assets') > 5000 THEN
     RAISE EXCEPTION 'S02_SCENE_ASSET_MANIFEST_INVALID';
@@ -41,6 +44,8 @@ BEGIN
   SELECT count(*) INTO v_invalid_count
     FROM jsonb_array_elements(p_manifest->'assets') AS a(value)
    WHERE jsonb_typeof(a.value) IS DISTINCT FROM 'object'
+      OR EXISTS (SELECT 1 FROM jsonb_object_keys(CASE WHEN jsonb_typeof(a.value)='object' THEN a.value ELSE '{}'::jsonb END) AS field(key)
+                  WHERE field.key NOT IN ('assetId','version','name','category','file','format','widthPx','heightPx','footprintW','footprintH','anchor','defaultRotation','renderLayer','variants','tags','gameplayProperties'))
       OR coalesce(a.value->>'assetId','') !~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$'
       OR coalesce(a.value->>'version','') !~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$'
       OR coalesce(a.value->>'name','') = ''
@@ -71,7 +76,7 @@ BEGIN
               THEN (a.value->'anchor'->>'x')::numeric NOT BETWEEN 0 AND 1 ELSE true END
       OR CASE WHEN jsonb_typeof(a.value->'anchor'->'y')='number'
               THEN (a.value->'anchor'->>'y')::numeric NOT BETWEEN 0 AND 1 ELSE true END
-      OR (a.value ? 'defaultRotation' AND jsonb_typeof(a.value->'defaultRotation') IS DISTINCT FROM 'number')
+      OR jsonb_typeof(a.value->'defaultRotation') IS DISTINCT FROM 'number'
       OR coalesce(a.value->>'renderLayer','') NOT IN
            ('zemin-dekoru','fiziksel-nesne','yuzey-esyasi','karakter-tokeni','ust-katman')
       OR jsonb_typeof(a.value->'variants') IS DISTINCT FROM 'array'
@@ -94,6 +99,8 @@ BEGIN
                  THEN a.value->'variants' ELSE '[]'::jsonb END
           ) AS v(value)
          WHERE jsonb_typeof(v.value) IS DISTINCT FROM 'object'
+            OR EXISTS (SELECT 1 FROM jsonb_object_keys(CASE WHEN jsonb_typeof(v.value)='object' THEN v.value ELSE '{}'::jsonb END) AS field(key)
+                        WHERE field.key NOT IN ('id','file','format'))
             OR coalesce(v.value->>'id','') !~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$'
             OR coalesce(v.value->>'format',a.value->>'format') NOT IN ('png','webp','svg')
             OR coalesce(v.value->>'file','') !~ '^[A-Za-z0-9._/-]+\.(png|webp|svg)$'
@@ -118,7 +125,9 @@ BEGIN
             CASE WHEN jsonb_typeof(a.value->'gameplayProperties')='object'
                  THEN a.value->'gameplayProperties' ELSE '{}'::jsonb END
           ) AS gp(key,value)
-         WHERE (gp.key IN ('blocksMovement','blocksVision','providesCover',
+         WHERE gp.key NOT IN ('blocksMovement','blocksVision','providesCover',
+                              'interactable','walkable','supportsItems','collisionFootprint')
+            OR (gp.key IN ('blocksMovement','blocksVision','providesCover',
                            'interactable','walkable','supportsItems')
                 AND jsonb_typeof(gp.value) IS DISTINCT FROM 'boolean')
             OR (gp.key='collisionFootprint' AND jsonb_typeof(gp.value) IS DISTINCT FROM 'object')
@@ -126,7 +135,9 @@ BEGIN
       OR (
         a.value->'gameplayProperties' ? 'collisionFootprint'
         AND (
-          jsonb_typeof(a.value->'gameplayProperties'->'collisionFootprint'->'x') IS DISTINCT FROM 'number'
+          EXISTS (SELECT 1 FROM jsonb_object_keys(CASE WHEN jsonb_typeof(a.value->'gameplayProperties'->'collisionFootprint')='object' THEN a.value->'gameplayProperties'->'collisionFootprint' ELSE '{}'::jsonb END) AS field(key)
+                   WHERE field.key NOT IN ('x','y','w','h'))
+          OR jsonb_typeof(a.value->'gameplayProperties'->'collisionFootprint'->'x') IS DISTINCT FROM 'number'
           OR jsonb_typeof(a.value->'gameplayProperties'->'collisionFootprint'->'y') IS DISTINCT FROM 'number'
           OR jsonb_typeof(a.value->'gameplayProperties'->'collisionFootprint'->'w') IS DISTINCT FROM 'number'
           OR jsonb_typeof(a.value->'gameplayProperties'->'collisionFootprint'->'h') IS DISTINCT FROM 'number'
