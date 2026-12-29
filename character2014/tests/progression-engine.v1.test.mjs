@@ -236,6 +236,24 @@ test("Negatif Dayanıklılık değiştiricisi Can Zarı iyileştirmesini 0 HP il
   assert.equal(result.hitDieHealing.restored, 0);
 });
 
+test("Sağlam hüneri Can Zarı iyileştirmesini en az 2 veya CON değiştiricisinin iki katına çıkarır", () => {
+  const progression = deriveCharacterProgression(catalog, {
+    ...baseCharacter("fighter", 5),
+    baseAbilityScores: { str: 10, dex: 10, con: 16, int: 10, wis: 10, cha: 10 },
+    hp: 1
+  });
+
+  const result = applyHitDieSpend(progression, {
+    hitDiceSpent: { d10: 0 },
+    asiChoices: [{ type: "feat", featId: "feat_phb_2014_durable", featName: "Sağlam" }]
+  }, "d10", 1);
+
+  assert.equal(progression.hitPointCalculation.constitutionModifier, 3);
+  assert.equal(result.hitDieHealing.restored, 6, "1 + CON 3 sonucu 4 olsa da Sağlam alt sınırı 6 olmalı");
+  assert.equal(result.hp, 7);
+  assert.equal(result.hitDiceSpent.d10, 1);
+});
+
 test("Çetin hüneri karakter seviyesinin iki katı kadar maksimum can ekler", () => {
   const progression = deriveCharacterProgression(catalog, {
     ...baseCharacter("fighter", 5),
