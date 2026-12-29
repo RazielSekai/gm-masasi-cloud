@@ -308,10 +308,19 @@ DECLARE
 BEGIN
  SELECT pg_get_functiondef('public.gm_v5_cast_spell_owner_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,jsonb,jsonb,uuid)'::regprocedure)
   INTO v_def;
- v_count:=(length(v_def)-length(replace(v_def,v_old,'')))/length(v_old);
- IF v_count<>1 THEN RAISE EXCEPTION 'SPELL_HEALING_VISIBILITY_PATCH_SOURCE_MISMATCH: %',v_count; END IF;
- v_def:=replace(v_def,v_old,v_new);
- EXECUTE v_def;
+ -- Production may already contain the compatible S-02 scene-LOS rule.
+ -- If present, keep the verified owner definition unchanged. Otherwise patch
+ -- only the exact legacy GM-attested guard from the V5 healing-core migration.
+ IF position('s02_scene_los' in v_def)>0 THEN
+   NULL;
+ ELSE
+   v_count:=(length(v_def)-length(replace(v_def,v_old,'')))/length(v_old);
+   IF v_count<>1 THEN
+     RAISE EXCEPTION 'SPELL_HEALING_VISIBILITY_PATCH_SOURCE_MISMATCH: %',v_count;
+   END IF;
+   v_def:=replace(v_def,v_old,v_new);
+   EXECUTE v_def;
+ END IF;
 END;
 $visibility_patch$;
 
@@ -331,10 +340,19 @@ DECLARE
 BEGIN
  SELECT pg_get_functiondef('public.gm_v5_cast_spell_owner_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,jsonb,jsonb,uuid)'::regprocedure)
   INTO v_def;
- v_count:=(length(v_def)-length(replace(v_def,v_old,'')))/length(v_old);
- IF v_count<>1 THEN RAISE EXCEPTION 'SPELL_HEALING_TURN_REVISION_PATCH_SOURCE_MISMATCH: %',v_count; END IF;
- v_def:=replace(v_def,v_old,v_new);
- EXECUTE v_def;
+ -- The current production owner may already bind this same revision.
+ -- Do not rewrite an already guarded function; patch only the legacy condition.
+ IF position('turn_revision' in v_def)>0
+    AND position('p_expected_turn_revision' in v_def)>0 THEN
+   NULL;
+ ELSE
+   v_count:=(length(v_def)-length(replace(v_def,v_old,'')))/length(v_old);
+   IF v_count<>1 THEN
+     RAISE EXCEPTION 'SPELL_HEALING_TURN_REVISION_PATCH_SOURCE_MISMATCH: %',v_count;
+   END IF;
+   v_def:=replace(v_def,v_old,v_new);
+   EXECUTE v_def;
+ END IF;
 END;
 $turn_revision_patch$;
 
