@@ -581,6 +581,31 @@ test("çoklu sınıfa giriş uzmanlıkları 2014 PHB tablosuna göre projekte ed
   assert.equal(bard.pendingChoices.some(choice => choice.type === "multiclass_proficiencies"), false);
 });
 
+test("çoklu sınıf classHistory zorunludur ve classLevels ile birebir eşleşmelidir", () => {
+  const withoutHistory = validateCharacterProgression(catalog, {
+    class: "fighter",
+    classLevels: { fighter: 1, bard: 1 },
+    classOrder: ["fighter", "bard"],
+    baseAbilityScores: { str: 15, dex: 10, con: 10, int: 10, wis: 10, cha: 15 },
+    racialBonuses: { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 },
+    level: 2,
+    xp: 300
+  });
+  assert.equal(withoutHistory.valid, false);
+  assert.ok(withoutHistory.errors.some(error => error.includes("classHistory")), withoutHistory.errors.join("; "));
+  assert.throws(
+    () => deriveCharacterProgression(catalog, {
+      class: "fighter",
+      classLevels: { fighter: 2 },
+      classOrder: ["fighter"],
+      classHistory: ["fighter", "bard"],
+      level: 2,
+      xp: 300
+    }),
+    /classHistory ile classLevels/
+  );
+});
+
 test("çoklu sınıf ilk sınıf sırası tam ve değiştirilemez olmalı", () => {
   const result = validateCharacterProgression(catalog, {
     class: "fighter",
