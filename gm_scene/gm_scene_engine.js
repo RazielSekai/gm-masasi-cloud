@@ -117,27 +117,28 @@ function genVillage(r,W,H){
 }
 /* ---------- ŞEHİR MAHALLESİ ---------- */
 function genDistrict(r,W,H){
+ const mainY=H*r.r(.405,.435),mainH=H*r.r(.14,.16),crossX1=W*r.r(.30,.315),crossX2=W*r.r(.63,.645);
  const streets=[
-  {x:0,y:H*.425,w:W,h:H*.15,kind:'main'},
-  {x:W*.305,y:0,w:W*.075,h:H,kind:'cross'},
-  {x:W*.635,y:0,w:W*.075,h:H,kind:'cross'}
+  {x:0,y:mainY,w:W,h:mainH,kind:'main'},
+  {x:crossX1,y:0,w:W*r.r(.065,.08),h:H,kind:'cross'},
+  {x:crossX2,y:0,w:W*r.r(.065,.08),h:H,kind:'cross'}
  ];
  const blocks=[],buildings=[],courtyards=[],arcades=[],trees=[],lamps=[],drains=[],benches=[];
  for(let row=0;row<2;row++)for(let col=0;col<3;col++){
-  const bx=(.035+col*.33)*W,by=(row===0?.055:.615)*H,bw=.265*W,bh=.32*H;
+  const bx=(.035+col*.33)*W+r.r(-.1,.1),by=(row===0?.055:.645)*H+r.r(-.07,.07),bw=.265*W+r.r(-.1,.1),bh=.30*H+r.r(-.05,.05);
   const block={x:bx,y:by,w:bw,h:bh,zone:row*3+col};blocks.push(block);
-  const topY=by+.045*H,lowY=by+.205*H,bw1=bw*.39,bh1=bh*.5;
-  const left={x:bx+.035*W,y:topY,w:bw1,h:bh1,kind:(row+col)%3===0?'shop':'residence',doorSide:row===0?'s':'n',roof:(row+col)%4,windows:3,id:'district-'+(row*6+col*2+1)};
-  const right={x:bx+bw*.54,y:topY+.015*H,w:bw*.40,h:bh1*.96,kind:(row+col)%2?'residence':'workshop',doorSide:row===0?'s':'n',roof:(row+col+1)%4,windows:2,id:'district-'+(row*6+col*2+2)};
+  const topY=by+bh*.07,buildingH=bh*.37,bw1=bw*.30;
+  const left={x:bx+bw*.045,y:topY,w:bw1,h:buildingH,kind:r.p(['shop','residence','workshop','guild']),doorSide:row===0?'s':'n',roof:r.i(0,3),windows:r.i(2,4),id:'district-'+(row*6+col*2+1)};
+  const right={x:bx+bw*.655,y:topY+r.r(-.06,.06),w:bw*.30,h:buildingH*r.r(.94,1.04),kind:r.p(['residence','workshop','shop']),doorSide:row===0?'s':'n',roof:r.i(0,3),windows:r.i(2,4),id:'district-'+(row*6+col*2+2)};
   buildings.push(left,right);
-  const court={x:bx+bw*.30,y:lowY,w:bw*.42,h:bh*.28,kind:(row+col)%2?'garden':'stone',zone:row*3+col};courtyards.push(court);
-  if((row+col)%2===0)arcades.push({x:bx+bw*.32,y:court.y-.15,w:court.w*.76,h:.55,columns:4});
-  trees.push({x:court.x+court.w*.3,y:court.y+court.h*.48,r:.55,k:0});
-  if((row+col)%2===1)benches.push({x:court.x+court.w*.68,y:court.y+court.h*.5,angle:row?90:0});
+  const court={x:bx+bw*.375,y:by+bh*.54,w:bw*.25,h:bh*.39,kind:r.p(['garden','stone']),zone:row*3+col};courtyards.push(court);
+  if((row+col)%2===0)arcades.push({x:court.x-.08,y:court.y-.28,w:court.w+.16,h:.48,columns:r.i(3,5),style:r.i(0,2)});
+  trees.push({x:court.x+court.w*r.r(.24,.76),y:court.y+court.h*r.r(.24,.76),r:r.r(.42,.68),k:0});
+  if(r()<.82)benches.push({x:court.x+court.w*r.r(.25,.75),y:court.y+court.h*r.r(.25,.75),angle:r.p([0,90,180])});
  }
- for(let y=H*.22;y<H*.82;y+=H*.28)for(let x=W*.16;x<W;x+=W*.33)lamps.push({x,y});
- for(let x=W*.09;x<W*.94;x+=W*.165)drains.push({x,y:H*.505,w:1.1});
- const entrances=[{x:0,y:H*.5},{x:W,y:H*.5},{x:W*.34,y:0},{x:W*.67,y:H}];
+ for(let y=H*.22;y<H*.82;y+=H*.28)for(let x=W*.16;x<W;x+=W*.33)lamps.push({x:x+r.r(-.18,.18),y:y+r.r(-.18,.18)});
+ for(let x=W*.09;x<W*.94;x+=W*.165)drains.push({x:x+r.r(-.12,.12),y:mainY+mainH*.5,w:r.r(.75,1.25)});
+ const entrances=[{x:0,y:mainY+mainH*.5},{x:W,y:mainY+mainH*.5},{x:crossX1+W*.037,y:0},{x:crossX2+W*.037,y:H}];
  return{streets,blocks,buildings,courtyards,arcades,trees,lamps,drains,benches,entrances};
 }
 /* ---------- PAZAR / ÇARŞI ---------- */
