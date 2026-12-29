@@ -15171,20 +15171,21 @@ GÖRSEL YÖNERGE
     const actionDraft=form?.elements.namedItem('action')?.value||'';const contextDraft=String(document.querySelector('input[name="rollContext"]')?.value||'').trim();
     const rollButtons=[...document.querySelectorAll('[data-roll-ability]')];rollButtons.forEach(button=>button.disabled=true);
     try{
+      if(request?.kind==='kurtarma'&&key==='con'){
+        const pending=pendingConcentrationChecks.find(item=>item.saveDC===Number(request.target))
+          ||pendingConcentrationChecks[0];
+        if(pending){
+          const result=await resolveConcentrationSave({spellId:pending.spellId,checkId:pending.id});
+          if(result)markStoryRollRequestConsumed(request,result);
+          return;
+        }
+      }
       const data=await s02Ability(key,request);
       if(request)markStoryRollRequestConsumed(request,data);
       await loadSnapshot(true);
       const ta=$('#actionForm textarea[name="action"]');if(ta)ta.value=actionDraft;
       const restoredContext=document.querySelector('input[name="rollContext"]');if(restoredContext)restoredContext.value=contextDraft;
       const restoredProf=document.querySelector('input[name="rollProficiency"]');if(restoredProf)restoredProf.checked=false;
-      if(request?.kind==='kurtarma'&&key==='con'){
-        const refreshedPlayer=snapshot?.players?.find(p=>p.id===session.memberId);const refreshedCharacter=normalizeCharacter(refreshedPlayer?.character||{});const activeSpell=normalizeSpellcasting(refreshedCharacter.spellcasting).concentration;
-        if(activeSpell){
-          const matchingCheck=pendingConcentrationChecks.find(x=>x.spellId===activeSpell&&concentrationSaveDC(x.damage)===request.target)||pendingConcentrationChecks.find(x=>x.spellId===activeSpell)||null;
-          await resolveConcentrationSave({spellId:activeSpell,damage:matchingCheck?.damage||Math.max(1,request.target*2),checkId:matchingCheck?.id||null,rollResult:data,targetDC:request.target});
-          return;
-        }
-      }
       toast(request?`${ability[1]} ${request.kind==='kurtarma'?'kurtarma atışı':'kontrolü'}: ${data?.total??'?'} · ZN ${request.target}`:`${ability[1]} D20 sonucu: ${data?.total??'?'}`);
     }catch(err){toast(err.message);}
     finally{if(request&&requestedRollInFlightKey===request.key)requestedRollInFlightKey='';document.querySelectorAll('[data-roll-ability]').forEach(button=>button.disabled=false);}
@@ -15351,71 +15352,148 @@ GÖRSEL YÖNERGE
   async function persistCharacterRecord(character){
     return await rpc('dnd_save_character_v4',{p_room_code:session.code,p_invite_key:session.inviteKey,p_member_id:session.memberId,p_character:character},{timeoutMs:25000});
   }
-  async function processConcentrationSnapshot(previousSnapshot,nextSnapshot,newestGM){
-    const memberId=session?.memberId;if(!memberId)return;
-    loadPendingConcentrationChecksForSession();
-    const nextPlayer=nextSnapshot?.players?.find(p=>p.id===memberId);if(!nextPlayer?.character)return;
-    const rawNext=nextPlayer.character;const next=normalizeCharacter(rawNext);const nextSc=normalizeSpellcasting(rawNext.spellcasting);
-    const queueBefore=pendingConcentrationChecks.length;
-    pendingConcentrationChecks=pendingConcentrationChecks.filter(x=>x.spellId===nextSc.concentration);
-    if(queueBefore!==pendingConcentrationChecks.length)savePendingConcentrationChecks();
-    // Incapacitated, unconscious, or 0 HP ends concentration. Persist the removal so it cannot reappear after the condition clears.
-    if(nextSc.concentration&&!next.spellcasting.concentration&&(Number(next.hp)<=0||conditionBreaksConcentration(next.conditions))){
-      try{const updated={...next,spellcasting:{...nextSc,concentration:'',concentrationStartedAt:'',concentrationDurationMultiplier:1,updatedAt:new Date().toISOString()}};await persistCharacterRecord(updated);nextPlayer.character=updated;}
-      catch(err){console.warn('Odaklanma etkisiz kalma nedeniyle sona erdirilemedi:',err);}
-      return;
+  let concentrationServerPollPromise=null;
+  let lastConcentrationServerPollAt=0;
+  let lastConcentrationPendingIds=new Set();
+  let concentrationPendingPanel=null;
+  function ensureConcentrationPendingPanel(){
+    if(concentrationPendingPanel||!document.body)return concentrationPendingPanel;
+    const panel=document.createElement('details');
+    panel.id='v5ConcentrationPendingPanel';
+    panel.style.cssText='position:fixed;right:12px;bottom:12px;z-index:99997;width:min(370px,calc(100vw - 24px));max-height:45vh;overflow:auto;border:1px solid #8d704d;border-radius:12px;background:#171b22;color:#f1e7d7;box-shadow:0 12px 36px #0009;font:13px system-ui';
+    const summary=document.createElement('summary');
+    summary.textContent='Odaklanma kurtarmaları · 2014';
+    summary.style.cssText='cursor:pointer;padding:11px 13px;color:#f0d5a1;font-weight:850;list-style:none';
+    const body=document.createElement('div');
+    body.dataset.pendingConcentrationRows='true';
+    body.style.cssText='display:grid;gap:8px;padding:0 11px 11px';
+    panel.append(summary,body);
+    document.body.appendChild(panel);
+    concentrationPendingPanel=panel;
+    return panel;
+  }
+  function renderServerConcentrationPending(){
+    const panel=ensureConcentrationPendingPanel();if(!panel)return;
+    const body=panel.querySelector('[data-pending-concentration-rows]');
+    if(!body)return;
+    body.replaceChildren();
+    for(const check of pendingConcentrationChecks){
+      const row=document.createElement('section');
+      row.style.cssText='display:grid;gap:6px;padding:9px;border:1px solid #444b58;border-radius:9px;background:#202630';
+      const title=document.createElement('strong');
+      title.textContent=SPELL_BY_ID[check.spellId]?.name||check.spellId;
+      title.style.cssText='color:#f0d5a1;font-size:13px';
+      const meta=document.createElement('span');
+      meta.textContent=check.damage+' hasar · Dayanıklılık kurtarma · ZN '+check.saveDC;
+      meta.style.cssText='color:#c7ced9;font-size:11px';
+      const button=document.createElement('button');
+      button.type='button';
+      button.textContent='Sunucu Zarını At';
+      button.dataset.rollConcentrationSave=check.id;
+      button.style.cssText='justify-self:start;border:1px solid #947448;border-radius:8px;padding:7px 10px;background:#3b3023;color:#ffe0a8;font-weight:800;cursor:pointer';
+      button.addEventListener('click',()=>rollConcentrationSave(button));
+      row.append(title,meta,button);
+      body.appendChild(row);
     }
-    // Büyü süreleri oyun içi zamana bağlıdır; gerçek tarayıcı saatine göre otomatik sonlandırılmaz.
-    // The current client can only observe its own character. Detect a fresh GM-applied damage delta and queue the required CON save.
-    if(!newestGM||!previousSnapshot)return;
-    const previousPlayer=previousSnapshot?.players?.find(p=>p.id===memberId);if(!previousPlayer?.character)return;
-    const previous=normalizeCharacter(previousPlayer.character);const previousSc=normalizeSpellcasting(previous.spellcasting);
-    if(!previousSc.concentration||nextSc.concentration!==previousSc.concentration||Number(next.hp)<=0)return;
-    const before=Number(previous.hp||0)+Number(previous.tempHp||0);const after=Number(next.hp||0)+Number(next.tempHp||0);const damage=Math.floor(before-after);
-    if(damage<1)return;
-    const id=`${String(newestGM.id||newestGM.turn_no||'gm')}_${previousSc.concentration}_${damage}`;
-    if(pendingConcentrationChecks.some(x=>x.id===id))return;
-    pendingConcentrationChecks.push({id,spellId:previousSc.concentration,damage,turnNo:Number(newestGM.turn_no)||0});savePendingConcentrationChecks();
-    toast(`${SPELL_BY_ID[previousSc.concentration]?.name||'Odaklanma büyüsü'} için hasar sonrası Dayanıklılık kurtarma atışı gerekiyor.`);
+    panel.hidden=pendingConcentrationChecks.length===0;
+    if(pendingConcentrationChecks.length)panel.open=true;
+    else panel.open=false;
+  }
+  async function refreshServerConcentrationPending(){
+    if(!session?.code||!session?.inviteKey||!session?.memberId)return;
+    if(concentrationServerPollPromise)return concentrationServerPollPromise;
+    const now=Date.now();
+    if(now-lastConcentrationServerPollAt<2500)return;
+    lastConcentrationServerPollAt=now;
+    concentrationServerPollPromise=(async()=>{
+      try{
+        const response=await s02Call('s02_get_pending_concentration_saves_v1',{
+          p_code:session.code,p_invite:session.inviteKey
+        });
+        if(response?.status!=='ok')return;
+        const next=(Array.isArray(response.pending)?response.pending:[]).map(item=>({
+          id:String(item.save_id),
+          saveId:String(item.save_id),
+          spellId:String(item.spell_id),
+          damage:Number(item.damage_amount),
+          saveDC:Number(item.save_dc),
+          createdAt:item.created_at||''
+        })).filter(item=>item.id&&item.spellId&&Number.isInteger(item.damage)&&item.damage>0&&Number.isInteger(item.saveDC));
+        const nextIds=new Set(next.map(item=>item.id));
+        const added=next.filter(item=>!lastConcentrationPendingIds.has(item.id));
+        pendingConcentrationChecks=next;
+        lastConcentrationPendingIds=nextIds;
+        renderServerConcentrationPending();
+        if(added.length){
+          const name=SPELL_BY_ID[added[0].spellId]?.name||'Odaklanma büyüsü';
+          toast(added.length===1
+            ? name+' için hasar sonrası Dayanıklılık kurtarması gerekiyor.'
+            : added.length+' odaklanma kurtarması bekliyor.');
+        }
+      }catch(error){
+        console.warn('V5 odaklanma kurtarmaları sunucudan okunamadı:',error);
+      }finally{
+        concentrationServerPollPromise=null;
+      }
+    })();
+    return concentrationServerPollPromise;
+  }
+  async function processConcentrationSnapshot(previousSnapshot,nextSnapshot,newestGM){
+    await refreshServerConcentrationPending();
   }
   function concentrationSaveDC(damage){return Math.max(10,Math.floor(Number(damage||0)/2));}
-  async function resolveConcentrationSave({spellId,damage,checkId=null,btn=null,rollResult=null,targetDC=null}){
-    if(concentrationResolutionBusy)return;
-    const value=Number(damage);const providedTotal=Number(rollResult?.total);
-    if((!Number.isInteger(value)||value<1||value>999)&&!Number.isFinite(providedTotal)){toast('Hasar miktarı 1–999 arasında olmalı.');return;}
-    const player=snapshot?.players?.find(p=>p.id===session.memberId);if(!player?.character){toast('Karakter kaydı bulunamadı.');return;}
-    const current=normalizeCharacter(player.character);const sc=normalizeSpellcasting(current.spellcasting);if(!sc.concentration||sc.concentration!==spellId){toast('Bu odaklanma artık etkin değil.');pendingConcentrationChecks=pendingConcentrationChecks.filter(x=>x.id!==checkId);savePendingConcentrationChecks();return;}
-    const spell=SPELL_BY_ID[spellId];if(!spell){toast('Odaklanılan büyü katalogda bulunamadı.');return;}
-    const hasExplicitDC=targetDC!==null&&targetDC!==undefined&&targetDC!==''&&Number.isInteger(Number(targetDC));const dc=hasExplicitDC?Number(targetDC):concentrationSaveDC(value);const proficient=hasConstitutionSaveProficiency(current);
-    concentrationResolutionBusy=true;if(btn)btn.disabled=true;
+  async function resolveConcentrationSave({spellId=null,damage=null,checkId=null,btn=null}={}){
+    if(concentrationResolutionBusy)return null;
+    const check=checkId
+      ? pendingConcentrationChecks.find(item=>item.id===String(checkId))
+      : pendingConcentrationChecks.find(item=>item.spellId===spellId&&
+          (damage===null||damage===undefined||concentrationSaveDC(item.damage)===concentrationSaveDC(damage)));
+    if(!check){toast('Bu karakter için sunucuda bekleyen bir odaklanma kurtarması yok.');return null;}
+    concentrationResolutionBusy=true;
+    if(btn)btn.disabled=true;
     try{
-      const warCaster=hasWarCasterFeat(current);
-      let total=Number.isFinite(providedTotal)?providedTotal:NaN;
-      if(!Number.isFinite(total)){
-        const firstRoll=await rpc('dnd_roll_ability_check',{p_room_code:session.code,p_invite_key:session.inviteKey,p_member_id:session.memberId,p_ability:'con',p_add_proficiency:proficient,p_context:`Odaklanma kurtarma atışı${warCaster?' · Savaş Büyücüsü avantajı 1/2':''} · ${spell.name} · ${value} hasar · ZN ${dc}`});
-        total=Number(firstRoll?.total);if(!Number.isFinite(total))throw new Error('Kurtarma atışının toplam sonucu alınamadı.');
+      const result=await s02Call('s02_roll_concentration_save_v1',{
+        p_code:session.code,p_invite:session.inviteKey,p_save_id:check.saveId
+      });
+      if(result?.status==='resolved'||result?.status==='duplicate'){
+        pendingConcentrationChecks=pendingConcentrationChecks.filter(item=>item.id!==check.id);
+        lastConcentrationPendingIds.delete(check.id);
+        renderServerConcentrationPending();
+        const spell=SPELL_BY_ID[result.spell_id||check.spellId];
+        const dice=Array.isArray(result.dice)?result.dice.join(', '):'?';
+        const label=result.success?'Odaklanma sürüyor':'Odaklanma kırıldı';
+        toast((spell?.name||'Odaklanma büyüsü')+': D20 ['+dice+'] · Toplam '+result.total+' · ZN '+result.dc+' · '+label+'.');
+        await loadSnapshot(true);
+        return result;
       }
-      if(warCaster){const secondRoll=await rpc('dnd_roll_ability_check',{p_room_code:session.code,p_invite_key:session.inviteKey,p_member_id:session.memberId,p_ability:'con',p_add_proficiency:proficient,p_context:`Odaklanma kurtarma atışı · Savaş Büyücüsü avantajı 2/2 · ${spell.name} · ${Number.isFinite(value)?value:'hasar'} · ZN ${dc}`});const secondTotal=Number(secondRoll?.total);if(!Number.isFinite(secondTotal))throw new Error('Avantajın ikinci kurtarma zarı alınamadı.');total=Math.max(total,secondTotal);}
-      const matchingChecks=pendingConcentrationChecks.filter(x=>x.spellId===spellId&&concentrationSaveDC(x.damage)===dc);
-      const removeIds=checkId?[checkId]:(matchingChecks.length?[matchingChecks[0].id]:[]);
-      if(total<dc){
-        const refreshed=await rpc('dnd_get_player_snapshot_v1',{p_room_code:session.code,p_invite_key:session.inviteKey});
-        const latest=refreshed?.players?.find(p=>p.id===session.memberId);const latestCharacter=normalizeCharacter(latest?.character||current);const latestSc=normalizeSpellcasting(latestCharacter.spellcasting);
-        if(latestSc.concentration===spellId){await persistCharacterRecord({...latestCharacter,spellcasting:{...latestSc,concentration:'',concentrationStartedAt:'',concentrationDurationMultiplier:1,updatedAt:new Date().toISOString()}});}
-        pendingConcentrationChecks=pendingConcentrationChecks.filter(x=>!removeIds.includes(x.id));savePendingConcentrationChecks();await loadSnapshot(true);toast(`${spell.name}: ${total} sonucu ZN ${dc} değerini karşılamadı. Odaklanma sona erdi.`);
-      }else{
-        pendingConcentrationChecks=pendingConcentrationChecks.filter(x=>!removeIds.includes(x.id));savePendingConcentrationChecks();await loadSnapshot(true);toast(`${spell.name}: ${total} sonucu ZN ${dc} değerini karşıladı. Odaklanma sürüyor.`);
+      if(result?.status==='stale'||result?.status==='not_found'){
+        pendingConcentrationChecks=pendingConcentrationChecks.filter(item=>item.id!==check.id);
+        lastConcentrationPendingIds.delete(check.id);
+        renderServerConcentrationPending();
+        await loadSnapshot(true);
+        toast('Bu odaklanma kurtarması artık geçerli değil; sunucu durumu yenilendi.');
+        return result;
       }
-    }catch(err){toast(`Odaklanma kurtarma atışı tamamlanamadı: ${err.message}`);}
-    finally{concentrationResolutionBusy=false;if(btn&&btn.isConnected)btn.disabled=false;}
+      throw new Error(result?.error_code||'Odaklanma kurtarması sunucuda çözümlenemedi.');
+    }catch(error){
+      toast('Odaklanma kurtarması tamamlanamadı: '+String(error?.message||error));
+      return null;
+    }finally{
+      concentrationResolutionBusy=false;
+      if(btn&&btn.isConnected)btn.disabled=false;
+    }
   }
   async function rollConcentrationSave(btn){
-    const checkId=btn?.dataset?.rollConcentrationSave;const check=pendingConcentrationChecks.find(x=>x.id===checkId);if(!check)return;
-    const input=app.querySelector(`[data-concentration-damage=\"${checkId}\"]`);await resolveConcentrationSave({spellId:check.spellId,damage:input?.value??check.damage,checkId,btn});
+    const checkId=btn?.dataset?.rollConcentrationSave;
+    if(!checkId)return;
+    const check=pendingConcentrationChecks.find(item=>item.id===String(checkId));
+    if(!check)return;
+    await resolveConcentrationSave({spellId:check.spellId,checkId,btn});
   }
   async function rollManualConcentrationSave(btn){
-    const player=snapshot?.players?.find(p=>p.id===session.memberId);const c=normalizeCharacter(player?.character||{});const spellId=normalizeSpellcasting(c.spellcasting).concentration;if(!spellId)return;
-    const input=app.querySelector('#manualConcentrationDamage');await resolveConcentrationSave({spellId,damage:input?.value,btn});
+    const pending=pendingConcentrationChecks[0];
+    if(!pending){toast('Hasara bağlı, sunucuda oluşturulmuş bir odaklanma kurtarması beklenmiyor.');return;}
+    await resolveConcentrationSave({spellId:pending.spellId,checkId:pending.id,btn});
   }
   async function submitChatMessage(e){
     e?.preventDefault?.();const form=$('#actionForm');const field=form?.elements.namedItem('action');const content=String(field?.value||'').trim();if(!content){toast('Önce konuşma metnini yazmalısın.');return;}if(content.length>1800){toast('Serbest konuşma en fazla 1.800 karakter olabilir.');return;}const button=form?.querySelector('[data-composer-submit]');if(button)button.disabled=true;
@@ -16563,7 +16641,7 @@ GÖRSEL YÖNERGE
   // Death 2014 integration. This block runs inside the S-02 application scope.
   // All dice and state changes are resolved by the server.
   (() => {
-    let panel, pending = null, lastTurn = '', lastSession = '', busy = false;
+    let panel, pending = null, lastTurn = '', lastSession = '', busy = false, lastV5PollAt = 0;
     const el = id => panel.querySelector('#death14-' + id);
     const show = value => { el('output').textContent = typeof value === 'string' ? value : JSON.stringify(value, null, 2); };
     const call = (name, args = {}) => s02Call(name, { p_code: session.code, ...args });
@@ -16609,7 +16687,7 @@ GÖRSEL YÖNERGE
       if (!panel) {
         panel = document.createElement('details');
         panel.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:99998;background:#202127;color:white;border:1px solid #777;border-radius:8px;padding:10px;width:min(350px,90vw);max-height:70vh;overflow:auto;font:14px system-ui';
-        panel.innerHTML = '<summary>Ölüm kurtulmaları · 2014</summary><div style="display:grid;gap:6px;padding-top:8px">' +
+        panel.innerHTML = '<summary>Ölüm kurtulmaları · 2014</summary><small style="display:block;color:#c9b58e;padding:4px 2px 8px">V5 karşılaşmasında 0 Cana düşüş, bilinçsizlik ve tur başındaki ölüm kurtarması otomatik yönetilir.</small><div style="display:grid;gap:6px;padding-top:8px">' +
           '<button id="death14-status">Kendi durumumu göster</button>' +
           '<div id="death14-gm"><div style="display:grid;gap:5px">' +
           '<label>Oyuncu <select id="death14-member"></select></label>' +
@@ -16670,6 +16748,26 @@ GÖRSEL YÖNERGE
             const result = await call('death2014_turn_result', { p_turn: String(turn) });
             if (result) { show(result); panel.open = true; await loadSnapshot(true); }
           } catch (e) { lastTurn = ''; throw e; }
+        });
+      }
+      if (!session.gmKey && Date.now()-lastV5PollAt>=4000 && !busy) {
+        lastV5PollAt=Date.now();
+        run(async () => {
+          const response=await call('death2014_v5_current_turn_result');
+          if(response?.status==='resolved' && response.result && response.turn_id) {
+            const key='v5:'+String(response.turn_id);
+            if(lastTurn!==key) {
+              lastTurn=key;
+              const result=response.result;
+              const state=result.status==='dead'?'Karakter öldü.':
+                result.status==='stable'?'Karakter dengelendi.':
+                result.status==='active'?'Karakter 1 Can ile bilincini kazandı.':
+                'Ölüm kurtarması tamamlandı.';
+              show({message:state,roll:result.die??null,successes:result.successes,failures:result.failures,status:result.status});
+              panel.open=true;
+              await loadSnapshot(true);
+            }
+          }
         });
       }
     }
