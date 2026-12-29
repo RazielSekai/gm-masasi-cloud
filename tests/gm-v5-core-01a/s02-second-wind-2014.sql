@@ -32,6 +32,7 @@ DECLARE
   v_rest_id text := 'second-wind-rest-short-001';
   v_long_rest_id text := 'second-wind-rest-long-001';
   v_zero_hp_rest_id text := 'second-wind-rest-zero-hp-001';
+  v_rapid_rest_id text := 'second-wind-rest-rapid-001';
 BEGIN
   IF to_regprocedure('public.s02_roll_gm_second_wind_v1(text,text)') IS NULL
      OR to_regprocedure('public.gm_v5_apply_s02_second_wind_receipt_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,uuid,uuid,uuid,text,text,uuid)') IS NULL
@@ -358,36 +359,6 @@ BEGIN
     RAISE EXCEPTION 'S02_HIT_DIE_REST_REPLAY_SPENT_AN_EXTRA_DIE';
   END IF;
 
-  -- Long rest restores HP and the selected one of the spent Hit Dice.
-  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
-  VALUES
-  (v_room,v_room_turn,v_player_one,'chat',
-    '[[GM_REST_V1:'||jsonb_build_object(
-      'version',1,'action','request','id',v_long_rest_id,'kind','long',
-      'requesterId',v_player_one::text
-    )::text||']]','party'),
-  (v_room,v_room_turn,v_player_two,'chat',
-    '[[GM_REST_V1:'||jsonb_build_object(
-      'version',1,'action','approve','requestId',v_long_rest_id,
-      'playerId',v_player_two::text
-    )::text||']]','party'),
-  (v_room,v_room_turn,v_player_two,'chat',
-    '[[GM_REST_V1:'||jsonb_build_object(
-      'version',1,'action','applied','requestId',v_long_rest_id,
-      'playerId',v_player_two::text,'hitDiceCount',1
-    )::text||']]','party');
-  v_rest:=public.s02_apply_class_feature_rest_v1('GME2E16','fixture-invite-16',v_long_rest_id);
-  SELECT (character->>'hp')::integer,
-         (character->'inventoryState'->>'hitDiceSpent')::integer
-    INTO v_hp,v_hit_dice_spent
-    FROM public.dnd_players WHERE id=v_player_two;
-  IF v_rest->>'status'<>'committed'
-     OR v_rest->>'rest_kind'<>'long'
-     OR v_hp<>20 OR v_hit_dice_spent<>0 THEN
-    RAISE EXCEPTION 'S02_LONG_REST_HP_OR_HIT_DICE_RECOVERY_FAILED: result=% hp=% spent=%',
-      v_rest,v_hp,v_hit_dice_spent;
-  END IF;
-
   -- A character who starts a long rest at 0 HP cannot receive its benefits.
   PERFORM set_config('gm_combat.hp_write_authorized','on',true);
   UPDATE public.dnd_players SET character=jsonb_set(character,'{hp}','0'::jsonb,true)
@@ -420,6 +391,81 @@ BEGIN
   IF NOT v_caught OR
      (SELECT (character->>'hp')::integer FROM public.dnd_players WHERE id=v_player_two)<>0 THEN
     RAISE EXCEPTION 'S02_LONG_REST_ZERO_HP_GUARD_FAILED';
+  END IF;
+
+  -- Restore this fixture to positive HP; the rejected rest consumed nothing.
+  PERFORM set_config('gm_combat.hp_write_authorized','on',true);
+  UPDATE public.dnd_players SET character=jsonb_set(character,'{hp}','4'::jsonb,true)
+   WHERE id=v_player_two AND room_id=v_room;
+  PERFORM set_config('gm_combat.hp_write_authorized','off',true);
+
+  -- Long rest restores HP and the selected one of the spent Hit Dice.
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES
+  (v_room,v_room_turn,v_player_one,'chat',
+    '[[GM_REST_V1:'||jsonb_build_object(
+      'version',1,'action','request','id',v_long_rest_id,'kind','long',
+      'requesterId',v_player_one::text
+    )::text||']]','party'),
+  (v_room,v_room_turn,v_player_two,'chat',
+    '[[GM_REST_V1:'||jsonb_build_object(
+      'version',1,'action','approve','requestId',v_long_rest_id,
+      'playerId',v_player_two::text
+    )::text||']]','party'),
+  (v_room,v_room_turn,v_player_two,'chat',
+    '[[GM_REST_V1:'||jsonb_build_object(
+      'version',1,'action','applied','requestId',v_long_rest_id,
+      'playerId',v_player_two::text,'hitDiceCount',1
+    )::text||']]','party');
+  v_rest:=public.s02_apply_class_feature_rest_v1('GME2E16','fixture-invite-16',v_long_rest_id);
+  SELECT (character->>'hp')::integer,
+         (character->'inventoryState'->>'hitDiceSpent')::integer
+    INTO v_hp,v_hit_dice_spent
+    FROM public.dnd_players WHERE id=v_player_two;
+  IF v_rest->>'status'<>'committed'
+     OR v_rest->>'rest_kind'<>'long'
+     OR v_hp<>20 OR v_hit_dice_spent<>0 THEN
+    RAISE EXCEPTION 'S02_LONG_REST_HP_OR_HIT_DICE_RECOVERY_FAILED: result=% hp=% spent=%',
+      v_rest,v_hp,v_hit_dice_spent;
+  END IF;
+
+  -- The server-owned rest timestamp must not invalidate character approval.
+  IF NOT EXISTS(
+    SELECT 1 FROM gm_s02.bindings
+     WHERE room_id=v_room AND member_id=v_player_two
+       AND approved_sheet IS NOT NULL AND approved_revision=revision
+  ) THEN
+    RAISE EXCEPTION 'S02_REST_TIMESTAMP_INVALIDATED_CHARACTER_APPROVAL';
+  END IF;
+
+  -- A separate long-rest request inside 24 hours cannot grant a second benefit.
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES
+  (v_room,v_room_turn,v_player_one,'chat',
+    '[[GM_REST_V1:'||jsonb_build_object(
+      'version',1,'action','request','id',v_rapid_rest_id,'kind','long',
+      'requesterId',v_player_one::text
+    )::text||']]','party'),
+  (v_room,v_room_turn,v_player_two,'chat',
+    '[[GM_REST_V1:'||jsonb_build_object(
+      'version',1,'action','approve','requestId',v_rapid_rest_id,
+      'playerId',v_player_two::text
+    )::text||']]','party'),
+  (v_room,v_room_turn,v_player_two,'chat',
+    '[[GM_REST_V1:'||jsonb_build_object(
+      'version',1,'action','applied','requestId',v_rapid_rest_id,
+      'playerId',v_player_two::text,'hitDiceCount',0
+    )::text||']]','party');
+  v_caught:=false;
+  BEGIN
+    PERFORM public.s02_apply_class_feature_rest_v1('GME2E16','fixture-invite-16',v_rapid_rest_id);
+  EXCEPTION WHEN OTHERS THEN
+    v_caught:=SQLERRM='S02_LONG_REST_24_HOUR_LIMIT';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught OR
+     (SELECT (character->>'hp')::integer FROM public.dnd_players WHERE id=v_player_two)<>20 THEN
+    RAISE EXCEPTION 'S02_LONG_REST_24_HOUR_LIMIT_FAILED';
   END IF;
 END;
 $second_wind$;
