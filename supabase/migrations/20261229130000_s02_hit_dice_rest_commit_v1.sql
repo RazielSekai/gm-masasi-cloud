@@ -318,9 +318,17 @@ $old$;
          ('durable','saglam','feat phb 2014 durable','feat_phb_2014_durable')
   ) INTO v_durable;
 
-  IF coalesce(v_applied_data->>'hitDiceCount','0') !~ '^[0-9]{1,2}    RAISE EXCEPTION 'S02_HIT_DICE_REST_COUNT_INVALID';
+  IF v_applied_data ? 'hitDiceCount'
+     AND jsonb_typeof(v_applied_data->'hitDiceCount') IS DISTINCT FROM 'number' THEN
+    RAISE EXCEPTION 'S02_HIT_DICE_REST_COUNT_INVALID';
   END IF;
-  v_rest_count := coalesce(nullif(v_applied_data->>'hitDiceCount','')::integer,0);
+  IF coalesce(nullif(v_applied_data->>'hitDiceCount','')::numeric,0)
+       <> trunc(coalesce(nullif(v_applied_data->>'hitDiceCount','')::numeric,0))
+     OR coalesce(nullif(v_applied_data->>'hitDiceCount','')::numeric,0) < 0
+     OR coalesce(nullif(v_applied_data->>'hitDiceCount','')::numeric,0) > v_total_hit_dice THEN
+    RAISE EXCEPTION 'S02_HIT_DICE_REST_COUNT_INVALID';
+  END IF;
+  v_rest_count := coalesce(nullif(v_applied_data->>'hitDiceCount','')::numeric,0)::integer;
   IF v_rest_count NOT BETWEEN 0 AND v_total_hit_dice THEN
     RAISE EXCEPTION 'S02_HIT_DICE_REST_COUNT_INVALID';
   END IF;
