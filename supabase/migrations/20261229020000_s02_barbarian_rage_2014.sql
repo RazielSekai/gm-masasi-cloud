@@ -343,6 +343,8 @@ DECLARE
   v_rage_state jsonb;
   v_resource_snapshot jsonb;
   v_class_resources jsonb;
+  v_character jsonb;
+  v_spellcasting jsonb;
   v_event_id uuid:=gen_random_uuid();
   v_result_id uuid:=gen_random_uuid();
   v_new_revision bigint;
@@ -549,14 +551,14 @@ BEGIN
    WHERE room_id=p_room_id AND encounter_id=p_encounter_id
      AND actor_id=p_member_id::text AND turn_id=v_turn.turn_id;
 
-  SELECT character INTO v_class_resources
+  SELECT character INTO v_character
     FROM public.dnd_players
    WHERE id=p_member_id AND room_id=p_room_id AND role='player'
    FOR UPDATE;
-  IF v_class_resources IS NULL THEN
+  IF v_character IS NULL THEN
     RETURN jsonb_build_object('status','rejected','error_code','V5_S02_BARBARIAN_RAGE_PLAYER_CHARACTER_MISSING');
   END IF;
-  v_class_resources:=coalesce(v_class_resources->'classResources','{}'::jsonb)
+  v_class_resources:=coalesce(v_character->'classResources','{}'::jsonb)
     ||jsonb_build_object('barbarian.rage',jsonb_build_object(
       'max',v_max_uses,
       'current',v_uses_remaining,
@@ -564,12 +566,34 @@ BEGIN
       'active',v_rage_active,
       'benefitsActive',v_benefits_active
     ));
+  v_character:=jsonb_set(v_character,'{classResources}',v_class_resources,true);
+  v_spellcasting:=coalesce(v_character->'spellcasting','{}'::jsonb);
+  IF v_action='start' THEN
+    -- Entering Rage immediately ends any existing concentration.
+    v_spellcasting:=v_spellcasting||jsonb_build_object(
+      'concentration',null,'concentrationStartedAt',null,
+      'concentrationDurationMultiplier',null
+    );
+    v_character:=jsonb_set(v_character,'{spellcasting}',v_spellcasting,true);
+    v_resource_snapshot:=jsonb_set(
+      coalesce(v_resource_snapshot,'{}'::jsonb),
+      '{spellcasting}',v_spellcasting,true
+    );
+    UPDATE gm_combat.combatant_states
+       SET resource_snapshot=v_resource_snapshot,
+           state_revision=state_revision+1,updated_at=v_now
+     WHERE room_id=p_room_id AND encounter_id=p_encounter_id
+       AND actor_id=p_member_id::text;
+  END IF;
   UPDATE public.dnd_players
-     SET character=jsonb_set(coalesce(character,'{}'::jsonb),'{classResources}',v_class_resources,true)
+     SET character=v_character
    WHERE id=p_member_id AND room_id=p_room_id AND role='player';
 
   UPDATE gm_s02.bindings
-     SET approved_sheet=jsonb_set(coalesce(approved_sheet,'{}'::jsonb),'{classResources}',v_class_resources,true)
+     SET approved_sheet=jsonb_set(
+       jsonb_set(coalesce(approved_sheet,'{}'::jsonb),'{classResources}',v_class_resources,true),
+       '{spellcasting}',v_spellcasting,true
+     )
    WHERE room_id=p_room_id AND member_id=p_member_id AND user_id=p_user_id
      AND approved_revision=revision;
   IF NOT FOUND THEN RAISE EXCEPTION 'V5_S02_BARBARIAN_RAGE_APPROVAL_SYNC_FAILED'; END IF;
@@ -938,6 +962,42 @@ BEGIN
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
   EXECUTE v_definition;
+END;
+$patch$;
+
+
+-- If the V5 spell cast owner is installed in this database, refuse new spell
+-- casts while Rage is active. The start receipt above also clears concentration.
+DO $patch$
+DECLARE
+  v_signature regprocedure;
+  v_definition text;
+  v_old text;
+  v_new text;
+BEGIN
+  v_signature:=to_regprocedure(
+    'public.gm_v5_cast_spell_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,jsonb,jsonb)'
+  );
+  IF v_signature IS NOT NULL THEN
+    v_definition:=pg_get_functiondef(v_signature);
+    v_old:=E'  SELECT * INTO v_caster_state FROM gm_combat.combatant_states\n'
+      ||E'   WHERE room_id=p_room_id AND encounter_id=p_encounter_id\n'
+      ||E'     AND actor_id=p_caster_member_id::text FOR UPDATE;\n'
+      ||E'  IF NOT FOUND OR v_caster_state.actor_type<>''player''\n'
+      ||E'     OR v_caster_state.source_revision IS DISTINCT FROM v_binding.revision THEN\n'
+      ||E'    RETURN jsonb_build_object(''contract_version'',''GM_OWNER_RESULT_V1'',''status'',''conflict'',\n'
+      ||E'      ''error_code'',''SPELL_CAST_COMBATANT_REVISION_MISMATCH'');\n'
+      ||E'  END IF;';
+    v_new:=v_old||E'\n  IF coalesce((v_caster_state.resource_snapshot #>> ''{barbarian_rage,active}'')::boolean,false) THEN\n'
+      ||E'    RETURN jsonb_build_object(''contract_version'',''GM_OWNER_RESULT_V1'',''status'',''rejected'',\n'
+      ||E'      ''error_code'',''SPELL_CAST_WHILE_RAGING'');\n'
+      ||E'  END IF;';
+    IF position(v_old IN v_definition)=0 THEN
+      RAISE EXCEPTION 'BARBARIAN_RAGE_SPELL_CAST_GUARD_ANCHOR_MISSING';
+    END IF;
+    v_definition:=replace(v_definition,v_old,v_new);
+    EXECUTE v_definition;
+  END IF;
 END;
 $patch$;
 
