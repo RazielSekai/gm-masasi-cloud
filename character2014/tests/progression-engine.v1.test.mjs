@@ -467,6 +467,31 @@ test("çoklu sınıf önkoşulu, sınıfa giriş anındaki özellik puanlarına 
     enteredTooEarly.errors.join("; "));
 });
 
+test("çoklu sınıf bekleyen seçimleri toplam karakter seviyesine bağlar", () => {
+  const projection = deriveCharacterProgression(catalog, {
+    class: "fighter",
+    classLevels: { fighter: 2, bard: 3 },
+    classOrder: ["fighter", "bard"],
+    classHistory: ["fighter","fighter","bard","bard","bard"],
+    baseAbilityScores: { str: 15, dex: 10, con: 10, int: 10, wis: 10, cha: 15 },
+    racialBonuses: { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 },
+    asiChoices: [],
+    level: 5,
+    xp: 6500
+  });
+  const subclass = projection.pendingChoices.find(choice =>
+    choice.type === "subclass" && choice.classKey === "bard"
+  );
+  assert.equal(subclass.classLevel, 3);
+  assert.equal(subclass.characterLevel, 5,
+    "Bard 3. sınıf seviyesi toplam karakter seviyesinin 5. adımında alınmış olmalı");
+  const proficiency = projection.pendingChoices.find(choice =>
+    choice.type === "multiclass_proficiencies" && choice.classKey === "bard"
+  );
+  assert.equal(proficiency.characterLevel, 3,
+    "Bard giriş uzmanlığı yeni sınıfa geçilen 3. toplam seviye adımına bağlanmalı");
+});
+
 test("çoklu sınıfta ilk alınan sınıfın da önkoşulu uygulanır", () => {
   const result = validateCharacterProgression(catalog, {
     class: "Wizard",
