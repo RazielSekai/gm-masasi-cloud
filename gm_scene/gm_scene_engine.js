@@ -741,26 +741,126 @@ function serializeScene(s){return JSON.stringify(s)}
 function bad(m){throw new Error('Geçersiz sahne dosyası: '+m)}
 function chk(v,d){if(d>8||v==null)return;if(typeof v==='number'){if(!Number.isFinite(v))bad('sayı değeri sonsuz veya geçersiz')}else if(typeof v==='string'){if(!/^[\w#.,\- ]{0,2000}$/.test(v))bad('izin verilmeyen karakter')}else if(Array.isArray(v)){if(v.length>3000)bad('liste çok büyük');v.forEach(x=>chk(x,d+1))}else if(typeof v==='object')Object.values(v).forEach(x=>chk(x,d+1))}
 const NEED={orman:['clearings','path','trees','bushes','rocks','stumps','flowers'],magara:['grid','rooms','stalagmites','crystals','pebbles','puddles','dark'],han:['building','hall','kitchen','store','walls','doors','windows','bar','stools','fireplace','oven','tables','rugs','stairs','barrels'],zindan:['grid','rooms','doors','pillars','traps','chests','altar','tints'],koy:['square','road','branches','houses','fences','fields','gardens','trees','well','lamps','hay','entrances'],mahalle:['streets','blocks','buildings','courtyards','arcades','trees','lamps','drains','benches','entrances'],pazar:['square','lanes','shops','stalls','carts','crates','lamps','fountain','banners','entrances'],tapinak:['outer','nave','sanctuary','altar','pews','columns','windows','sideAltars','candles','lamps','banners','entrance','mosaic','steps'],demirci:['room','forge','chimney','workbench','anvil','waterTrough','racks','windows','tools','coal','bars','wood','door','bellows','quenchBucket','entrances'],mezarlik:['bounds','gate','walls','mausoleums','path','graves','statues','trees','shrubs','lamps','flowers','crypt','entrances'],liman:['water','quay','docks','vessels','warehouse','fishMarket','crane','crates','barrels','bollards','lamps','shoreline','entrances']}
-function normEnt(e,W,H){if(!e||typeof e!=='object')bad('varlık nesne olmalı');if(!ID.test(String(e.id||'')))bad('varlık kimliği geçersiz');if(!KINDS[e.kind])bad('varlık türü geçersiz');if(!Number.isFinite(e.x)||!Number.isFinite(e.y))bad('varlık konumu geçersiz');
+
+// Asset Manifest V1 is separate from the scene document. Scene instances store references only.
+const ASSET_ID=/^[a-z0-9][a-z0-9._-]{0,95}$/i,ASSET_VERSION=/^[a-z0-9][a-z0-9._-]{0,31}$/i;
+const ASSET_LAYERS={'zemin-dekoru':10,'fiziksel-nesne':20,'yuzey-esyasi':30,'karakter-tokeni':40,'ust-katman':50};
+const ASSET_FLAGS=['blocksMovement','blocksVision','providesCover','interactable','walkable','supportsItems'];
+function assetError(m){throw new Error('Geçersiz asset manifesti: '+m)}
+function safeAssetFile(file,format){
+ if(typeof file!=='string'||file.length<1||file.length>240||/^(?:[a-z]+:|\/|\\)/i.test(file)||file.includes('\\')||!/^[-A-Za-z0-9._/]+$/.test(file))return false;
+ const parts=file.split('/');if(parts.some(p=>!p||p==='.'||p==='..'))return false;
+ return(file.split('.').pop()||'').toLowerCase()===String(format).toLowerCase();
+}
+function validateAssetManifest(manifest){
+ const assets=Array.isArray(manifest)?manifest:manifest&&manifest.assets,version=Array.isArray(manifest)?1:manifest&&manifest.manifestVersion;
+ if(version!==1||!Array.isArray(assets)||assets.length>5000)assetError('manifestVersion 1 ve en çok 5000 asset bekleniyor');
+ const seen=new Set(),out=[];
+ for(const raw of assets){
+  if(!raw||typeof raw!=='object'||!ASSET_ID.test(String(raw.assetId||''))||!ASSET_VERSION.test(String(raw.version||'')))assetError('assetId veya version geçersiz');
+  const key=String(raw.assetId)+'@'+String(raw.version);if(seen.has(key))assetError('yinelenen asset sürümü: '+key);seen.add(key);
+  const format=String(raw.format||'').toLowerCase();
+  if(!['png','webp','svg'].includes(format)||!safeAssetFile(raw.file,format))assetError('dosya yolu veya biçimi güvenli değil: '+key);
+  const positive=(v,max)=>Number.isFinite(v)&&v>0&&v<=max;
+  if(!positive(raw.widthPx,8192)||!positive(raw.heightPx,8192)||!positive(raw.footprintW,60)||!positive(raw.footprintH,44))assetError('piksel veya footprint boyutu geçersiz: '+key);
+  const anchor=raw.anchor;if(!anchor||!Number.isFinite(anchor.x)||!Number.isFinite(anchor.y)||anchor.x<0||anchor.x>1||anchor.y<0||anchor.y>1)assetError('anchor x/y 0..1 aralığında olmalı: '+key);
+  const defaultRotation=Number.isFinite(raw.defaultRotation)?((raw.defaultRotation%360)+360)%360:0;
+  const layer=raw.renderLayer||'fiziksel-nesne';if(!Object.prototype.hasOwnProperty.call(ASSET_LAYERS,layer))assetError('renderLayer bilinmiyor: '+layer);
+  const gp=raw.gameplayProperties&&typeof raw.gameplayProperties==='object'?raw.gameplayProperties:{},gameplayProperties={};
+  ASSET_FLAGS.forEach(k=>gameplayProperties[k]=gp[k]===true);
+  if(gp.collisionFootprint!=null){const f=gp.collisionFootprint;if(!f||!['x','y','w','h'].every(k=>Number.isFinite(f[k]))||f.w<=0||f.h<=0||Math.abs(f.x)>60||Math.abs(f.y)>44||f.w>60||f.h>44)assetError('collisionFootprint geçersiz: '+key);gameplayProperties.collisionFootprint={x:f.x,y:f.y,w:f.w,h:f.h}}
+  const variants=raw.variants==null?[]:raw.variants;if(!Array.isArray(variants)||variants.length>64)assetError('variants liste olmalı: '+key);
+  const variantIds=new Set(),normalizedVariants=variants.map(v=>{if(!v||typeof v!=='object'||!ASSET_ID.test(String(v.id||'')))assetError('variant id geçersiz: '+key);if(variantIds.has(v.id))assetError('yinelenen variant: '+key+'/'+v.id);variantIds.add(v.id);const vf=String(v.format||format).toLowerCase();if(!['png','webp','svg'].includes(vf)||!safeAssetFile(v.file,vf))assetError('variant dosyası güvenli değil: '+key+'/'+v.id);return{id:v.id,file:v.file,format:vf}});
+  const tags=raw.tags==null?[]:raw.tags;if(!Array.isArray(tags)||tags.length>64||tags.some(t=>typeof t!=='string'||t.length>48||!/^[\w -]+$/.test(t)))assetError('tags geçersiz: '+key);
+  out.push({assetId:raw.assetId,version:String(raw.version),name:String(raw.name||raw.assetId).slice(0,100),category:String(raw.category||'diger').slice(0,64),file:raw.file,format,widthPx:raw.widthPx,heightPx:raw.heightPx,footprintW:raw.footprintW,footprintH:raw.footprintH,anchor:{x:anchor.x,y:anchor.y},defaultRotation,renderLayer:layer,variants:normalizedVariants,tags:tags.slice(),gameplayProperties});
+ }
+ return{manifestVersion:1,assets:out};
+}
+function resolveAsset(manifest,assetId,version){
+ if(!ASSET_ID.test(String(assetId||''))||!ASSET_VERSION.test(String(version||'')))throw new Error('Asset kimliği ve sürümü zorunlu.');
+ const m=validateAssetManifest(manifest),a=m.assets.find(x=>x.assetId===assetId&&x.version===String(version));
+ if(!a)throw new Error('Asset bulunamadı veya sürümü eşleşmiyor: '+assetId+'@'+version);return a;
+}
+function normalizeRotation(v){if(!Number.isFinite(v))throw new Error('Dönüş açısı geçersiz.');return Math.round((((v%360)+360)%360)*100)/100}
+function rotatePoint(p,angle){const r=angle*Math.PI/180,c=Math.cos(r),s=Math.sin(r);return{x:p.x*c-p.y*s,y:p.x*s+p.y*c}}
+function entityAsset(e,manifest){return e&&e.assetId?resolveAsset(manifest,e.assetId,e.assetVersion):null}
+function entityMap(s){return new Map(s.entities.map(e=>[e.id,e]))}
+function entityWorldPose(s,e,seen){
+ const map=entityMap(s),visited=seen||new Set();if(visited.has(e.id))throw new Error('Nesne ebeveyn döngüsü tespit edildi.');visited.add(e.id);
+ const parentId=e.parentId||e.surfaceId;if(!parentId)return{x:e.x,y:e.y,rotation:e.rotation||0};
+ const parent=map.get(parentId);if(!parent)throw new Error('Bağlı nesnenin ebeveyni bulunamadı: '+parentId);
+ const pp=entityWorldPose(s,parent,visited),local=rotatePoint({x:e.x,y:e.y},pp.rotation);
+ return{x:pp.x+local.x,y:pp.y+local.y,rotation:normalizeRotation(pp.rotation+(e.rotation||0))};
+}
+function footprintPolygon(asset,x,y,rotation,rect){
+ const f=rect||{x:-asset.anchor.x*asset.footprintW,y:-asset.anchor.y*asset.footprintH,w:asset.footprintW,h:asset.footprintH};
+ return[{x:f.x,y:f.y},{x:f.x+f.w,y:f.y},{x:f.x+f.w,y:f.y+f.h},{x:f.x,y:f.y+f.h}].map(p=>{const q=rotatePoint(p,rotation);return{x:x+q.x,y:y+q.y}});
+}
+function polygonsOverlap(a,b){
+ for(const poly of[a,b])for(let i=0;i<poly.length;i++){
+  const p=poly[i],q=poly[(i+1)%poly.length],axis={x:-(q.y-p.y),y:q.x-p.x};
+  const project=points=>{const vals=points.map(v=>v.x*axis.x+v.y*axis.y);return[Math.min(...vals),Math.max(...vals)]};
+  const pa=project(a),pb=project(b);if(pa[1]<=pb[0]+1e-8||pb[1]<=pa[0]+1e-8)return false;
+ }
+ return true;
+}
+function validateSceneObjects(s,manifest){
+ const map=entityMap(s),poses=new Map();s.entities.forEach(e=>{if(e.assetId)entityAsset(e,manifest);if(e.parentId&&e.surfaceId&&e.parentId!==e.surfaceId)throw new Error('parentId ve surfaceId aynı yüzeyi göstermeli.')});
+ function pose(e){if(!poses.has(e.id))poses.set(e.id,entityWorldPose(s,e));return poses.get(e.id)}
+ for(const e of s.entities){
+  if(!e.assetId)continue;
+  const a=entityAsset(e,manifest),p=pose(e),parentId=e.parentId||e.surfaceId;
+  if(parentId){
+   const parent=map.get(parentId),pa=parent&&entityAsset(parent,manifest);
+   if(!parent||parent.kind!=='object'||!pa)throw new Error('Üst nesne bulunamadı veya asset tabanlı nesne değil.');
+   if(e.surfaceId&&!pa.gameplayProperties.supportsItems)throw new Error('Bu nesne destek yüzeyi olarak eşya taşıyamaz.');
+   const poly=footprintPolygon(a,e.x,e.y,e.rotation||0),px=-pa.anchor.x*pa.footprintW,py=-pa.anchor.y*pa.footprintH;
+   if(poly.some(v=>v.x<px-1e-7||v.y<py-1e-7||v.x>px+pa.footprintW+1e-7||v.y>py+pa.footprintH+1e-7))throw new Error('Üst yüzeye yerleştirilen eşya yüzey sınırlarını aşıyor.');
+  }else{
+   const poly=footprintPolygon(a,p.x,p.y,p.rotation),xs=poly.map(v=>v.x),ys=poly.map(v=>v.y);
+   if(Math.min(...xs)<-1e-7||Math.min(...ys)<-1e-7||Math.max(...xs)>s.width+1e-7||Math.max(...ys)>s.height+1e-7)throw new Error('Nesne footprint alanı harita sınırlarını aşıyor.');
+  }
+ }
+ const blockers=s.entities.filter(e=>e.assetId&&!e.parentId&&!e.surfaceId&&entityAsset(e,manifest).gameplayProperties.blocksMovement);
+ for(let i=0;i<blockers.length;i++)for(let j=i+1;j<blockers.length;j++){
+  const a=blockers[i],b=blockers[j],aa=entityAsset(a,manifest),bb=entityAsset(b,manifest),ap=pose(a),bp=pose(b);
+  if(polygonsOverlap(footprintPolygon(aa,ap.x,ap.y,ap.rotation,aa.gameplayProperties.collisionFootprint),footprintPolygon(bb,bp.x,bp.y,bp.rotation,bb.gameplayProperties.collisionFootprint)))throw new Error('Fiziksel nesnelerin çarpışan footprint alanları üst üste gelemez.');
+ }
+ return true;
+}
+function normalizeAssetState(state){
+ if(state==null)return undefined;if(!state||typeof state!=='object'||Array.isArray(state)||Object.keys(state).length>32)throw new Error('Nesne durumu geçersiz.');
+ const out={};for(const[k,v]of Object.entries(state)){if(!/^[A-Za-z][A-Za-z0-9_-]{0,31}$/.test(k))throw new Error('Nesne durum alanı geçersiz.');if(typeof v==='string'){if(v.length>96||/[<>]/.test(v))throw new Error('Nesne durum metni geçersiz.');out[k]=v}else if(typeof v==='boolean'||(typeof v==='number'&&Number.isFinite(v)))out[k]=v;else throw new Error('Nesne durum değeri desteklenmiyor.')}return out;
+}
+function entityLayer(e,manifest){if(e.kind==='object'&&e.assetId)return ASSET_LAYERS[resolveAsset(manifest,e.assetId,e.assetVersion).renderLayer];return e.kind==='object'?ASSET_LAYERS['fiziksel-nesne']:ASSET_LAYERS['karakter-tokeni']}
+function renderEntitySvg(s,e,labels,manifest){
+ if(!e.assetId)return entSvg(e,labels);
+ const a=resolveAsset(manifest,e.assetId,e.assetVersion),p=entityWorldPose(s,e),variant=e.variant&&a.variants.find(v=>v.id===e.variant),file=variant?variant.file:a.file;
+ const x=-a.anchor.x*a.footprintW,y=-a.anchor.y*a.footprintH;
+ const name=labels&&e.name?'<text y="'+(y+a.footprintH+.24)+'" text-anchor="middle" font-size=".34" font-family="system-ui,sans-serif" fill="#fff" stroke="#000" stroke-width=".1" paint-order="stroke">'+esc(e.name)+'</text>':'';
+ return'<g class="ent asset-entity" data-id="'+esc(e.id)+'" data-asset-id="'+esc(e.assetId)+'" data-asset-version="'+esc(e.assetVersion)+'" transform="translate('+p.x+' '+p.y+') rotate('+p.rotation+')" style="cursor:grab"><image href="'+esc(file)+'" x="'+x+'" y="'+y+'" width="'+a.footprintW+'" height="'+a.footprintH+'" preserveAspectRatio="none"/>'+name+'</g>';
+}
+
+function normEnt(e,W,H,manifest){if(!e||typeof e!=='object')bad('varlık nesne olmalı');if(!ID.test(String(e.id||'')))bad('varlık kimliği geçersiz');if(!KINDS[e.kind])bad('varlık türü geçersiz');if(!Number.isFinite(e.x)||!Number.isFinite(e.y))bad('varlık konumu geçersiz');
  const actorId=e.actorId==null?'':String(e.actorId).trim();
  if(actorId&&!ACTOR_ID.test(actorId))bad('savaşçı bağlantı kimliği geçersiz');
  if(actorId&&e.kind==='object')bad('nesne savaşçıya bağlanamaz');
  const o={id:String(e.id),kind:e.kind,name:String(e.name||'').slice(0,60),x:cl(Math.round(e.x),0,W-1),y:cl(Math.round(e.y),0,H-1)};
  if(actorId)o.actorId=actorId.toLowerCase();
- if(e.kind==='object')o.type=OBJ[e.type]?e.type:'chest';
+ if(e.kind==='object'&&e.assetId!=null){const a=resolveAsset(manifest,e.assetId,e.assetVersion);if(e.type!=null)bad('asset tabanlı nesnede eski type alanı kullanılamaz');o.assetId=a.assetId;o.assetVersion=a.version;o.x=Math.round(e.x*100)/100;o.y=Math.round(e.y*100)/100;o.rotation=normalizeRotation(e.rotation==null?a.defaultRotation:e.rotation);if(e.variant!=null){if(!a.variants.some(v=>v.id===e.variant))bad('asset varyantı bulunamadı');o.variant=e.variant}const state=normalizeAssetState(e.state);if(state)o.state=state;if(e.parentId!=null){if(!ID.test(String(e.parentId))||e.parentId===o.id)bad('parentId geçersiz');o.parentId=String(e.parentId)}if(e.surfaceId!=null){if(!ID.test(String(e.surfaceId))||e.surfaceId===o.id)bad('surfaceId geçersiz');o.surfaceId=String(e.surfaceId)}}else if(e.kind==='object'){o.type=OBJ[e.type]?e.type:'chest'}
  if(e.avatar){if(!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]{1,200000}$/.test(e.avatar))bad('avatar biçimi geçersiz');o.avatar=e.avatar}return o}
-function deserializeScene(j){if(typeof j!=='string'||j.length>4e6)bad('metin değil ya da çok büyük');let s;try{s=JSON.parse(j)}catch(e){bad('JSON okunamadı')}
+function deserializeScene(j,opt){if(typeof j!=='string'||j.length>4e6)bad('metin değil ya da çok büyük');let s;try{s=JSON.parse(j)}catch(e){bad('JSON okunamadı')}
  if(!s||typeof s!=='object')bad('kök nesne bekleniyor');if(s.schemaVersion!==SV)bad('desteklenmeyen şema sürümü: '+s.schemaVersion);if(!TYPES[s.type])bad('mekân türü bilinmiyor');
  if(typeof s.seed!=='string'||!s.seed||s.seed.length>64)bad('seed geçersiz');if(!Number.isInteger(s.width)||s.width<24||s.width>60||!Number.isInteger(s.height)||s.height<18||s.height>44)bad('harita boyutu geçersiz');
  const gm=s.geometry;if(!gm||typeof gm!=='object')bad('geometri yok');NEED[s.type].forEach(k=>{if(gm[k]==null)bad('geometri alanı eksik: '+k)});chk(gm,0);
  if(gm.grid&&(!Array.isArray(gm.grid)||gm.grid.length!==s.height||gm.grid.some(r=>typeof r!=='string'||r.length!==s.width||/[^#.,]/.test(r))))bad('ızgara boyutu haritayla uyuşmuyor');
- if(!Array.isArray(s.entities)||s.entities.length>500)bad('varlık listesi geçersiz');const seen=new Set(),actorSeen=new Set(),ents=s.entities.map(e=>{const n=normEnt(e,s.width,s.height);if(seen.has(n.id))bad('yinelenen kimlik: '+n.id);seen.add(n.id);if(n.actorId){if(actorSeen.has(n.actorId))bad('savaşçı birden fazla harita varlığına bağlanmış');actorSeen.add(n.actorId)}return n});
+ if(!Array.isArray(s.entities)||s.entities.length>500)bad('varlık listesi geçersiz');const manifest=opt&&opt.assets,seen=new Set(),actorSeen=new Set(),ents=s.entities.map(e=>{const n=normEnt(e,s.width,s.height,manifest);if(seen.has(n.id))bad('yinelenen kimlik: '+n.id);seen.add(n.id);if(n.actorId){if(actorSeen.has(n.actorId))bad('savaşçı birden fazla harita varlığına bağlanmış');actorSeen.add(n.actorId)}return n});
  const mx=ents.reduce((a,e)=>{const m=/^e-(\d+)$/.exec(e.id);return m?Math.max(a,+m[1]):a},0);
  const meta={nextId:Math.max(mx+1,Number.isInteger(s.meta&&s.meta.nextId)?s.meta.nextId:1)};
  if(s.meta&&s.meta.combatEncounterId!=null){if(typeof s.meta.combatEncounterId!=='string'||!UUID.test(s.meta.combatEncounterId))bad('karşılaşma bağlantı kimliği geçersiz');meta.combatEncounterId=s.meta.combatEncounterId.toLowerCase()}
  if(actorSeen.size&&!meta.combatEncounterId)bad('bağlı savaşçılar için karşılaşma kimliği eksik');
- return{schemaVersion:SV,generatorVersion:String(s.generatorVersion||'').slice(0,20),type:s.type,seed:s.seed,width:s.width,height:s.height,settings:Object.assign({grid:true,labels:true,vignette:true},s.settings&&typeof s.settings==='object'?{grid:!!s.settings.grid,labels:!!s.settings.labels,vignette:!!s.settings.vignette}:{}),geometry:gm,entities:ents,meta}}
-function addEntity(s,e){e=Object.assign({},e);if(!e.id)e.id='e-'+(s.meta.nextId++);const n=normEnt(e,s.width,s.height);if(s.entities.some(x=>x.id===n.id))throw new Error('Bu kimlik zaten kullanılıyor: '+n.id);if(n.actorId&&s.entities.some(x=>x.actorId===n.actorId))throw new Error('Bu savaşçı zaten haritada bağlı.');s.entities.push(n);return n}
+ const result={schemaVersion:SV,generatorVersion:String(s.generatorVersion||'').slice(0,20),type:s.type,seed:s.seed,width:s.width,height:s.height,settings:Object.assign({grid:true,labels:true,vignette:true},s.settings&&typeof s.settings==='object'?{grid:!!s.settings.grid,labels:!!s.settings.labels,vignette:!!s.settings.vignette}:{}),geometry:gm,entities:ents,meta};if(ents.some(e=>e.assetId))validateSceneObjects(result,manifest);return result}
+function addEntity(s,e,manifest){e=Object.assign({},e);if(!e.id)e.id='e-'+(s.meta.nextId++);const n=normEnt(e,s.width,s.height,manifest);if(s.entities.some(x=>x.id===n.id))throw new Error('Bu kimlik zaten kullanılıyor: '+n.id);if(n.actorId&&s.entities.some(x=>x.actorId===n.actorId))throw new Error('Bu savaşçı zaten haritada bağlı.');s.entities.push(n);try{if(n.assetId)validateSceneObjects(s,manifest)}catch(err){s.entities.pop();throw err}return n}
 function find(s,id){const e=s.entities.find(x=>x.id===id);if(!e)throw new Error('Varlık bulunamadı: '+id);return e}
 function bindEntity(s,id,actorId,encounterId){const e=find(s,id),value=String(actorId||'').trim().toLowerCase();
  if(!value){delete e.actorId;if(!s.entities.some(x=>x.actorId)){delete s.meta.combatEncounterId}return e}
@@ -769,8 +869,11 @@ function bindEntity(s,id,actorId,encounterId){const e=find(s,id),value=String(ac
  if(!UUID.test(String(encounterId||'')))throw new Error('Aktif karşılaşma seçimi bulunamadı.');
  if(s.entities.some(x=>x!==e&&x.actorId===value))throw new Error('Bu savaşçı zaten haritada bağlı.');
  e.actorId=value;s.meta=s.meta||{};s.meta.combatEncounterId=String(encounterId).toLowerCase();return e}
-function moveEntity(s,id,p){const e=find(s,id);if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y))throw new Error('Geçersiz konum.');e.x=cl(Math.round(p.x),0,s.width-1);e.y=cl(Math.round(p.y),0,s.height-1);return e}
-function removeEntity(s,id){find(s,id);s.entities=s.entities.filter(x=>x.id!==id);if(!s.entities.some(x=>x.actorId))delete s.meta.combatEncounterId}
+function moveEntity(s,id,p,manifest){const e=find(s,id);if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y))throw new Error('Geçersiz konum.');if(!e.assetId){e.x=cl(Math.round(p.x),0,s.width-1);e.y=cl(Math.round(p.y),0,s.height-1);return e}const old={x:e.x,y:e.y,rotation:e.rotation};e.x=Math.round(p.x*100)/100;e.y=Math.round(p.y*100)/100;if(p.rotation!=null)e.rotation=normalizeRotation(p.rotation);try{validateSceneObjects(s,manifest)}catch(err){Object.assign(e,old);throw err}return e}
+function attachEntity(s,childId,parentId,position,manifest){const child=find(s,childId),parent=find(s,parentId);if(!child.assetId||!parent.assetId||child.kind!=='object'||parent.kind!=='object')throw new Error('Yalnızca asset tabanlı nesneler ilişkilendirilebilir.');if(child.id===parent.id)throw new Error('Nesne kendisine bağlanamaz.');let p=parent;while(p&&(p.parentId||p.surfaceId)){const next=p.parentId||p.surfaceId;if(next===child.id)throw new Error('Döngüsel nesne ilişkisi kurulamaz.');p=s.entities.find(x=>x.id===next)}if(!entityAsset(parent,manifest).gameplayProperties.supportsItems)throw new Error('Bu nesne eşya destekleyen bir yüzeye sahip değil.');if(!position||!Number.isFinite(position.x)||!Number.isFinite(position.y))throw new Error('Yüzey yerel koordinatı geçersiz.');const old={x:child.x,y:child.y,parentId:child.parentId,surfaceId:child.surfaceId};child.x=Math.round(position.x*100)/100;child.y=Math.round(position.y*100)/100;child.parentId=parent.id;child.surfaceId=parent.id;try{validateSceneObjects(s,manifest)}catch(err){Object.assign(child,old);throw err}return child}
+function detachEntity(s,id,manifest){const e=find(s,id);if(!e.parentId&&!e.surfaceId)return e;const p=entityWorldPose(s,e),old={x:e.x,y:e.y,rotation:e.rotation,parentId:e.parentId,surfaceId:e.surfaceId};e.x=Math.round(p.x*100)/100;e.y=Math.round(p.y*100)/100;e.rotation=p.rotation;delete e.parentId;delete e.surfaceId;try{validateSceneObjects(s,manifest)}catch(err){Object.assign(e,old);throw err}return e}
+function getEntityWorldPose(s,id){return entityWorldPose(s,find(s,id))}
+function removeEntity(s,id){find(s,id);if(s.entities.some(x=>x.parentId===id||x.surfaceId===id))throw new Error('Önce bu nesneye bağlı eşyaları ayırın.');s.entities=s.entities.filter(x=>x.id!==id);if(!s.entities.some(x=>x.actorId))delete s.meta.combatEncounterId}
 function renameEntity(s,id,name){const e=find(s,id);e.name=String(name||'').slice(0,60);return e}
-const api={generateScene,renderScene,renderToString,serializeScene,deserializeScene,addEntity,bindEntity,moveEntity,removeEntity,renameEntity,TYPES,KINDS,OBJECTS:OBJ,CELL:C,version:GV,rendererVersion:'1.2.0'};
+const api={generateScene,renderScene,renderToString,serializeScene,deserializeScene,addEntity,bindEntity,moveEntity,attachEntity,detachEntity,getEntityWorldPose,removeEntity,renameEntity,validateAssetManifest,resolveAsset,validateSceneObjects,TYPES,KINDS,OBJECTS:OBJ,CELL:C,version:GV,rendererVersion:GV};
 if(typeof module==='object'&&module.exports)module.exports=api;else g.GMSceneEngine=api})(typeof globalThis!=='undefined'?globalThis:this);
