@@ -4,6 +4,8 @@ const E=require('./gm_scene_engine.js');
 
 const ASSETS={manifestVersion:1,assets:[
  {assetId:'furniture.wood-table',version:'1.0.0',name:'Ahşap Masa',category:'mobilya',file:'assets/furniture/wood-table.webp',format:'webp',widthPx:512,heightPx:256,footprintW:2,footprintH:1,anchor:{x:.5,y:.5},defaultRotation:0,renderLayer:'fiziksel-nesne',variants:[{id:'oak',file:'assets/furniture/wood-table-oak.webp'},{id:'dark',file:'assets/furniture/wood-table-dark.webp'}],tags:['masa','mobilya'],gameplayProperties:{blocksMovement:true,interactable:true,supportsItems:true}},
+ {assetId:'furniture.wooden-chair',version:'1.0.0',name:'Ahşap Sandalye',category:'mobilya',file:'assets/furniture/chair.png',format:'png',widthPx:256,heightPx:256,footprintW:1,footprintH:1,anchor:{x:.5,y:.5},defaultRotation:0,renderLayer:'fiziksel-nesne',variants:[],tags:['sandalye'],gameplayProperties:{blocksMovement:true,interactable:true}},
+ {assetId:'furniture.wardrobe',version:'1.0.0',name:'Dolap',category:'mobilya',file:'assets/furniture/wardrobe.webp',format:'webp',widthPx:512,heightPx:512,footprintW:2,footprintH:2,anchor:{x:.5,y:.5},defaultRotation:0,renderLayer:'fiziksel-nesne',variants:[],tags:['dolap'],gameplayProperties:{blocksMovement:true,interactable:true}},
  {assetId:'decor.candle',version:'1.0.0',name:'Mum',category:'dekor',file:'assets/decor/candle.png',format:'png',widthPx:128,heightPx:256,footprintW:.25,footprintH:.35,anchor:{x:.5,y:.5},defaultRotation:0,renderLayer:'yuzey-esyasi',variants:[],tags:['mum'],gameplayProperties:{interactable:true}},
  {assetId:'decor.rug',version:'1.0.0',name:'Halı',category:'dekor',file:'assets/decor/rug.svg',format:'svg',widthPx:512,heightPx:256,footprintW:2,footprintH:1,anchor:{x:.5,y:.5},defaultRotation:0,renderLayer:'zemin-dekoru',variants:[],tags:['hali'],gameplayProperties:{walkable:true}}
 ]};
@@ -12,7 +14,7 @@ let passed=0;
 function test(name,fn){fn();passed++;process.stdout.write('GEÇTİ '+name+'\n')}
 
 test('Asset manifest alanları doğrulanıyor ve normalize ediliyor',()=>{
- const m=E.validateAssetManifest(ASSETS);assert.equal(m.assets.length,3);assert.equal(m.assets[0].gameplayProperties.supportsItems,true);
+ const m=E.validateAssetManifest(ASSETS);assert.equal(m.assets.length,5);assert.equal(m.assets[0].gameplayProperties.supportsItems,true);
  assert.equal(E.validateAssetManifest({manifestVersion:1,assets:[{...ASSETS.assets[0],tags:['ahşap','şömine']}]}).assets[0].tags[0],'ahşap');
  assert.throws(()=>E.validateAssetManifest({manifestVersion:1,assets:[{...ASSETS.assets[0],widthPx:512.5}]}),/boyutu/);
  assert.throws(()=>E.validateAssetManifest({manifestVersion:2,assets:[]}),/manifestVersion/);
@@ -54,6 +56,16 @@ test('Footprint harita sınırını denetliyor, 90 derece ve serbest dönüş de
  assert.throws(()=>E.addEntity(scene(),{kind:'object',assetId:'furniture.wood-table',assetVersion:'1.0.0',x:.5,y:.5},ASSETS),/sınırlarını/);
 });
 
+test('1×1, 2×1 ve 2×2 hücre footprint ölçüleri birbirinden bağımsız korunuyor',()=>{
+ const s=scene();
+ const chair=E.addEntity(s,{kind:'object',assetId:'furniture.wooden-chair',assetVersion:'1.0.0',x:5,y:5},ASSETS);
+ const table=E.addEntity(s,{kind:'object',assetId:'furniture.wood-table',assetVersion:'1.0.0',x:10,y:10},ASSETS);
+ const wardrobe=E.addEntity(s,{kind:'object',assetId:'furniture.wardrobe',assetVersion:'1.0.0',x:16,y:16},ASSETS);
+ assert.deepEqual([E.resolveAsset(ASSETS,chair.assetId,chair.assetVersion).footprintW,E.resolveAsset(ASSETS,chair.assetId,chair.assetVersion).footprintH],[1,1]);
+ assert.deepEqual([E.resolveAsset(ASSETS,table.assetId,table.assetVersion).footprintW,E.resolveAsset(ASSETS,table.assetId,table.assetVersion).footprintH],[2,1]);
+ assert.deepEqual([E.resolveAsset(ASSETS,wardrobe.assetId,wardrobe.assetVersion).footprintW,E.resolveAsset(ASSETS,wardrobe.assetId,wardrobe.assetVersion).footprintH],[2,2]);
+ assert.throws(()=>E.addEntity(scene(),{kind:'object',assetId:'furniture.wardrobe',assetVersion:'1.0.0',x:.5,y:.5},ASSETS),/sınırlarını/);
+});
 test('Fiziksel çarpışma engelleniyor, dekoratif üst üste binme serbest',()=>{
  const s=scene();const a=E.addEntity(s,{kind:'object',assetId:'furniture.wood-table',assetVersion:'1.0.0',x:10,y:10},ASSETS);
  assert.throws(()=>E.addEntity(s,{kind:'object',assetId:'furniture.wood-table',assetVersion:'1.0.0',x:11,y:10},ASSETS),/çarpışan footprint/);
