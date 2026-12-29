@@ -6864,6 +6864,8 @@ function barbarianRageStorageKey(){return storyRollRequestStorageKey()+':barbari
     }).filter(x=>x.quantity>0);
     for(const it of items){const def=INVENTORY_CATALOG_BY_ID.get(it.catalogId)||it.snapshot;if((it.equippedSlot==='mainHand'||it.equippedSlot==='offHand')&&inventoryIsRangedWeapon(def)){if(!items.some(other=>other!==it&&other.equippedSlot==='rangedWeapon'))it.equippedSlot='rangedWeapon';else it.equippedSlot='';}if(it.equippedSlot==='wondrous'){const inferred=inventorySlotFor(def);if(inferred==='ring')it.equippedSlot=!items.some(other=>other!==it&&other.equippedSlot==='ring1')?'ring1':!items.some(other=>other!==it&&other.equippedSlot==='ring2')?'ring2':'';else if(inferred==='bag'||inferred==='wondrous')it.equippedSlot='';else it.equippedSlot=items.some(other=>other!==it&&other.equippedSlot===inferred)?'':inferred;}}
     for(const item of items){if(!item.containerInstanceId)continue;const parent=items.find(x=>x.instanceId===item.containerInstanceId);const parentDef=parent?inventoryDefinition(parent):null;const itemDef=inventoryDefinition(item);if(!parent||!parentDef?.containerCapacity?.maxWeightLb||item.equippedSlot||itemDef?.containerCapacity||GM_MASASI_EQUIPMENT_RULES_V1.knownItemWeightLb(itemDef)===null||parent.instanceId===item.instanceId)item.containerInstanceId='';}
+    const rawHitDiceSpent=r.hitDiceSpent;
+    const hitDiceSpent=rawHitDiceSpent&&typeof rawHitDiceSpent==='object'&&!Array.isArray(rawHitDiceSpent)?inventoryCloneData(rawHitDiceSpent):Math.max(0,Math.floor(Number(rawHitDiceSpent)||0));
     const appliedOps=(Array.isArray(r.appliedOps)?r.appliedOps:[]).map(x=>String(x).slice(0,100)).slice(-100);
     const activeEffects=(Array.isArray(r.activeEffects)?r.activeEffects:[]).filter(x=>x&&typeof x==='object').slice(-60).map((x,i)=>{
       const effects=x.effects&&typeof x.effects==='object'?x.effects:{};
@@ -6873,7 +6875,7 @@ function barbarianRageStorageKey(){return storyRollRequestStorageKey()+':barbari
       const resourceOwner=inventorySyncItemResources({charges:null,uses:x.uses&&typeof x.uses==='object'?x.uses:{},resources:x.resources&&typeof x.resources==='object'?x.resources:null,snapshot:{}},{id:`active:${x.id||i+1}`,category:'gear',charges:null,effects:{...effects,actions:rawActions},mechanics});
       return {id:String(x.id||`buff-${i+1}`).slice(0,100),name:String(x.name||'Eşya etkisi').slice(0,120),source:String(x.source||'').slice(0,120),duration:String(x.duration||'Süre GM tarafından yönetilir').slice(0,80),description:String(x.description||'').slice(0,1800),effects,mechanics,actions:canonicalActions,uses:resourceOwner.uses,resources:resourceOwner.resources,startedAt:String(x.startedAt||''),startedAtGameTimeSeconds:Math.max(0,Math.floor(Number(x.startedAtGameTimeSeconds)||0)),expiresAtGameTimeSeconds:Number.isFinite(Number(x.expiresAtGameTimeSeconds))?Math.max(0,Math.floor(Number(x.expiresAtGameTimeSeconds))):null,durationSeconds:Number.isFinite(Number(x.durationSeconds))?Math.max(0,Math.floor(Number(x.durationSeconds))):null,conditionsOnExpire:Array.isArray(x.conditionsOnExpire)?x.conditionsOnExpire:[],turnTick:x.turnTick&&typeof x.turnTick==='object'?{...x.turnTick}:null,eventState};
     });
-    return {version:2,effectSchemaVersion:INVENTORY_EFFECT_SCHEMA_VERSION,currency:coins,items,appliedOps,activeEffects,processedEvents:(Array.isArray(r.processedEvents)?r.processedEvents.map(String).slice(-200):[]),eventLog:(Array.isArray(r.eventLog)?r.eventLog.filter(x=>x&&typeof x==='object').slice(-120):[]),eventSequence:Math.max(0,Math.floor(Number(r.eventSequence)||0)),lastExecutionPlan:r.lastExecutionPlan&&typeof r.lastExecutionPlan==='object'?inventoryCloneData(r.lastExecutionPlan):null,longevityPotionUses:Math.max(0,Math.floor(Number(r.longevityPotionUses)||0)),hitDiceSpent:Math.max(0,Math.floor(Number(r.hitDiceSpent)||0)),weaponMode:r.weaponMode==='ranged'?'ranged':'melee',updatedAt:String(r.updatedAt||'')};
+    return {version:2,effectSchemaVersion:INVENTORY_EFFECT_SCHEMA_VERSION,currency:coins,items,appliedOps,activeEffects,processedEvents:(Array.isArray(r.processedEvents)?r.processedEvents.map(String).slice(-200):[]),eventLog:(Array.isArray(r.eventLog)?r.eventLog.filter(x=>x&&typeof x==='object').slice(-120):[]),eventSequence:Math.max(0,Math.floor(Number(r.eventSequence)||0)),lastExecutionPlan:r.lastExecutionPlan&&typeof r.lastExecutionPlan==='object'?inventoryCloneData(r.lastExecutionPlan):null,longevityPotionUses:Math.max(0,Math.floor(Number(r.longevityPotionUses)||0)),hitDiceSpent,weaponMode:r.weaponMode==='ranged'?'ranged':'melee',updatedAt:String(r.updatedAt||'')};
   }
   function inventoryDefinition(instance){return inventoryAttachEffectModel(INVENTORY_CATALOG_BY_ID.get(instance?.catalogId)||instance?.snapshot||{id:instance?.catalogId,name:instance?.name,category:'gear',slot:'bag',effects:{}});}
   // A16.14 — aktif eylem ve kaynaklar için mechanics v2 tek okuma kaynağıdır.
@@ -13572,30 +13574,52 @@ GÖRSEL YÖNERGE
     if(kind==='long')for(const key of Object.keys(usedSlots))delete usedSlots[key];
     else if(isWarlock){const slotLevel=Number(Object.keys(spellSlotsForCharacter(current))[0]||0);if(slotLevel)delete usedSlots[slotLevel];}
     const inventoryState=inventoryStateNormalize(current.inventoryState);for(const item of inventoryState.items)inventoryResetItemResources(item,inventoryDefinition(item),kind);for(const effect of inventoryState.activeEffects){inventorySyncActiveEffectResources(effect);const owner={charges:null,uses:effect.uses,resources:effect.resources,snapshot:{},catalogId:`active:${effect.id}`,instanceId:effect.id};inventoryResetItemResources(owner,{id:`active:${effect.id}`,category:'gear',charges:null,effects:{...(effect.effects||{}),actions:effect.actions||[]},mechanics:effect.mechanics||[]},kind);effect.uses=owner.uses;effect.resources=owner.resources;}
-    const totalHitDice=Math.max(1,Number(current.level)||1);
-    const hitDiceSpent=clamp(Number(inventoryState.hitDiceSpent)||0,0,totalHitDice);
-    let hitDiceCount=0;
-    if(kind==='long'&&Number(current.hp||0)<1)throw new Error('0 Can Puanıyla uzun dinlenmenin faydalarından yararlanılamaz.');
-    if(kind==='short'){
-      const available=Math.max(0,totalHitDice-hitDiceSpent);
-      if(available>0){
-        const answer=window.prompt(`Kısa dinlenme: Kaç Can Zarını harcamak istiyorsun?\nKullanılabilir: ${available}/${totalHitDice} · d${Number(current.hitDie)||hitDieForClass(current.class)}\n0 yazarak atlayabilirsin.`,'0');
-        if(answer===null)return;
-        hitDiceCount=Number(answer);
-        if(!Number.isInteger(hitDiceCount)||hitDiceCount<0||hitDiceCount>available)throw new Error(`0 ile ${available} arasında bir Can Zarı sayısı gir.`);
-      }
-    }else{
-      const recoveryBudget=Math.max(1,Math.floor(totalHitDice/2));
-      const available=Math.min(recoveryBudget,hitDiceSpent);
-      if(available>0){
-        const answer=window.prompt(`Uzun dinlenme: Kaç harcanmış Can Zarını geri kazanmak istiyorsun?\nGeri kazanılabilir: ${available} (toplam havuzun yarısı, aşağı yuvarlanır; en az 1)\n0 yazarak atlayabilirsin.`,'0');
-        if(answer===null)return;
-        hitDiceCount=Number(answer);
-        if(!Number.isInteger(hitDiceCount)||hitDiceCount<0||hitDiceCount>available)throw new Error(`0 ile ${available} arasında Can Zarı geri kazanabilirsin.`);
-      }
+    const rawHitDicePool=current.hitDice&&typeof current.hitDice==='object'&&!Array.isArray(current.hitDice)
+      ? current.hitDice
+      : current.classProgressionV1?.hitDice&&typeof current.classProgressionV1.hitDice==='object'
+        ? current.classProgressionV1.hitDice : {};
+    const fallbackHitDie=Number(current.hitDie)||hitDieForClass(current.class);
+    const hitDicePool={};
+    for(const [die,countRaw] of Object.entries(rawHitDicePool)){
+      const count=Number(countRaw);
+      if(!/^d(6|8|10|12)$/.test(die)||!Number.isInteger(count)||count<1||count>20)throw new Error('Karakterin Can Zarı havuzu geçersiz; dinlenme uygulanmadı.');
+      hitDicePool[die]=count;
     }
+    if(!Object.keys(hitDicePool).length)hitDicePool[`d${fallbackHitDie}`]=Math.max(1,Number(current.level)||1);
+    const totalHitDice=Object.values(hitDicePool).reduce((sum,count)=>sum+count,0);
+    if(totalHitDice!==Math.max(1,Number(current.level)||1))throw new Error('Can Zarı havuzunun toplamı karakter seviyesine uymuyor; dinlenme uygulanmadı.');
+    const rawSpentHitDice=current.hitDiceSpent??inventoryState.hitDiceSpent;
+    const spentHitDice={};
+    if(typeof rawSpentHitDice==='number'){
+      if(!Number.isInteger(rawSpentHitDice)||rawSpentHitDice<0||rawSpentHitDice>totalHitDice)throw new Error('Harcanmış Can Zarı kaydı geçersiz.');
+      if(Object.keys(hitDicePool).length>1&&rawSpentHitDice>0)throw new Error('Çok sınıflı karakterin harcanmış Can Zarları türlerine ayrılmamış; güvenli düzeltme olmadan dinlenme uygulanamaz.');
+      for(const die of Object.keys(hitDicePool))spentHitDice[die]=rawSpentHitDice;
+    }else{
+      const rawMap=rawSpentHitDice&&typeof rawSpentHitDice==='object'&&!Array.isArray(rawSpentHitDice)?rawSpentHitDice:{};
+      for(const [die,countRaw] of Object.entries(rawMap)){
+        if(!Object.prototype.hasOwnProperty.call(hitDicePool,die)||!Number.isInteger(Number(countRaw))||Number(countRaw)<0||Number(countRaw)>hitDicePool[die])throw new Error('Harcanmış Can Zarı kaydı havuzla uyuşmuyor.');
+      }
+      for(const [die] of Object.entries(hitDicePool))spentHitDice[die]=Number(rawMap[die]||0);
+    }
+    let remainingRecovery=kind==='long'?Math.max(1,Math.floor(totalHitDice/2)):0;
+    const selectedHitDice={};
+    if(kind==='long'&&Number(current.hp||0)<1)throw new Error('0 Can Puanıyla uzun dinlenmenin faydalarından yararlanılamaz.');
+    for(const [die,pool] of Object.entries(hitDicePool)){
+      const spent=spentHitDice[die]||0;
+      const available=kind==='short'?pool-spent:Math.min(spent,remainingRecovery);
+      if(available<=0)continue;
+      const answer=kind==='short'
+        ? window.prompt(`Kısa dinlenme: ${die} havuzundaki ${available} kullanılmamış Can Zarından kaçını harcamak istiyorsun?\n0 yazarak bu zar türünü atlayabilirsin.`,'0')
+        : window.prompt(`Uzun dinlenme: ${die} havuzundaki ${spent} harcanmış Can Zarından en fazla ${available} tanesini geri kazanabilirsin.\nKalan geri kazanım sınırı: ${remainingRecovery} (toplam havuzun yarısı, aşağı yuvarlanır; en az 1).\n0 yazarak bu zar türünü atlayabilirsin.`,'0');
+      if(answer===null)return;
+      const count=Number(answer);
+      if(!Number.isInteger(count)||count<0||count>available)throw new Error(`0 ile ${available} arasında ${die} Can Zarı sayısı gir.`);
+      if(count>0)selectedHitDice[die]=count;
+      if(kind==='long')remainingRecovery-=count;
+    }
+    const restDicePayload=kind==='short'?{hitDiceToSpend:selectedHitDice}:{hitDiceToRecover:selectedHitDice};
     const updated={...current,inventoryState,spellcasting:{...sc,usedSlots,createdSlots:kind==='long'?{}:sc.createdSlots,sorceryPoints:kind==='long'&&pointMax?pointMax:(kind==='short'&&shortRestPointGain?pointState.current+shortRestPointGain:sc.sorceryPoints),usedArcanum:kind==='long'?[]:sc.usedArcanum,arcaneRecoveryUsed:kind==='long'?false:sc.arcaneRecoveryUsed,concentration:kind==='long'?'':sc.concentration,concentrationStartedAt:kind==='long'?'':sc.concentrationStartedAt,concentrationDurationMultiplier:kind==='long'?1:sc.concentrationDurationMultiplier,updatedAt:new Date().toISOString()},};
-    try{const restEvent=await inventoryResolveTriggeredMechanics(updated,inventoryState,{type:kind==='long'?'long_rest':'short_rest',id:`rest:${kind}:${requestId}`,turnId:currentRoomCombatState().turnId||'',gameTimeSeconds:currentGameTimeSeconds()});const finalUpdated={...updated,...(restEvent.triggered?.length?restEvent.character:{}),inventoryState};await submitPartyRestEvent({version:1,action:'applied',requestId,playerId:memberId,playerName:displayName(memberId),hitDiceCount,createdAt:new Date().toISOString()});try{await persistCharacterRecord(finalUpdated);}catch(saveErr){toast('Dinlenme ve Can Zarı sunucuda kaydedildi; büyü ve eşya yenilemesi kaydedilemedi: '+String(saveErr?.message||saveErr));return;}if(restEvent.notices?.length){const field=$('#actionForm')?.elements?.namedItem('action');if(field)field.value=[field.value,`[DİNLENME TETİKLEYİCİLERİ]\n${restEvent.notices.join('\n')}`].filter(Boolean).join('\n\n');}toast(kind==='long'?(current.class==='Sorcerer'?'Uzun dinlenme tamamlandı. Büyü yuvaların ve büyü puanların yenilendi; oluşturulan yuvalar kayboldu.':'Uzun dinlenme tamamlandı. Büyü yuvaların yenilendi.') :isWarlock?'Kısa dinlenme tamamlandı. Pakt Büyüsü yuvaların yenilendi.':shortRestPointGain?`Kısa dinlenme tamamlandı. Büyüsel Yenilenme ile ${shortRestPointGain} büyü puanı geri kazandın.`:current.class==='Wizard'?'Kısa dinlenme tamamlandı. Gizemli Yenilenme panelinden geri kazanacağın yuvaları seçebilirsin.':'Kısa dinlenme tamamlandı. Normal büyü yuvaların ve büyü puanların korundu.');}
+    try{const restEvent=await inventoryResolveTriggeredMechanics(updated,inventoryState,{type:kind==='long'?'long_rest':'short_rest',id:`rest:${kind}:${requestId}`,turnId:currentRoomCombatState().turnId||'',gameTimeSeconds:currentGameTimeSeconds()});const finalUpdated={...updated,...(restEvent.triggered?.length?restEvent.character:{}),inventoryState};await submitPartyRestEvent({version:1,action:'applied',requestId,playerId:memberId,playerName:displayName(memberId),...restDicePayload,createdAt:new Date().toISOString()});try{await persistCharacterRecord(finalUpdated);}catch(saveErr){toast('Dinlenme ve Can Zarı sunucuda kaydedildi; büyü ve eşya yenilemesi kaydedilemedi: '+String(saveErr?.message||saveErr));return;}if(restEvent.notices?.length){const field=$('#actionForm')?.elements?.namedItem('action');if(field)field.value=[field.value,`[DİNLENME TETİKLEYİCİLERİ]\n${restEvent.notices.join('\n')}`].filter(Boolean).join('\n\n');}toast(kind==='long'?(current.class==='Sorcerer'?'Uzun dinlenme tamamlandı. Büyü yuvaların ve büyü puanların yenilendi; oluşturulan yuvalar kayboldu.':'Uzun dinlenme tamamlandı. Büyü yuvaların yenilendi.') :isWarlock?'Kısa dinlenme tamamlandı. Pakt Büyüsü yuvaların yenilendi.':shortRestPointGain?`Kısa dinlenme tamamlandı. Büyüsel Yenilenme ile ${shortRestPointGain} büyü puanı geri kazandın.`:current.class==='Wizard'?'Kısa dinlenme tamamlandı. Gizemli Yenilenme panelinden geri kazanacağın yuvaları seçebilirsin.':'Kısa dinlenme tamamlandı. Normal büyü yuvaların ve büyü puanların korundu.');}
     catch(err){toast(`Dinlenme kaydedilemedi: ${err.message}`);}
   }
   async function endSpellConcentration(){
