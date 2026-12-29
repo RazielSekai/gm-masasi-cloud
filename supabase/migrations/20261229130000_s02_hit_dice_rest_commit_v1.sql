@@ -117,10 +117,15 @@ $old$;
   -- Perform the mechanical part only after party approval, this player's
   -- applied event, and the no-active-combat gate have all passed.
   v_old := $old$
+  IF EXISTS (
+    SELECT 1 FROM gm_combat.encounters
+     WHERE room_id=v_room.id AND status IN ('collecting_initiative','active','paused')
   ) THEN RAISE EXCEPTION 'S02_CLASS_FEATURE_REST_COMBAT_ACTIVE'; END IF;
-
 $old$;
   v_new := $new$
+  IF EXISTS (
+    SELECT 1 FROM gm_combat.encounters
+     WHERE room_id=v_room.id AND status IN ('collecting_initiative','active','paused')
   ) THEN RAISE EXCEPTION 'S02_CLASS_FEATURE_REST_COMBAT_ACTIVE'; END IF;
 
   -- Serialise repeat requests on the already-locked S-02 binding. A duplicate
