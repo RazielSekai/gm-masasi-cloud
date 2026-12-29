@@ -235,6 +235,18 @@ BEGIN
   END;
   IF NOT v_caught THEN RAISE EXCEPTION 'S02_SCENE_EMBEDDED_ASSET_DATA_ACCEPTED'; END IF;
 
+  v_caught := false;
+  BEGIN
+    PERFORM public.s02_scene_save_v1(
+      'GME2E16','fixture-invite-16','fixture-gm-16',gen_random_uuid(),v_revision,
+      jsonb_set(v_scene,'{entities,0,customPayload}','"data:image/webp;base64,AAAA"'::jsonb)
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_caught := SQLERRM='S02_SCENE_ENTITY_SCHEMA_INVALID';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught THEN RAISE EXCEPTION 'S02_SCENE_UNKNOWN_ASSET_FIELD_ACCEPTED'; END IF;
+
   v_result := public.s02_scene_save_v1(
     'GME2E16','fixture-invite-16','fixture-gm-16',gen_random_uuid(),v_revision-1,v_scene
   );
