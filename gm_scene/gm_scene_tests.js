@@ -212,6 +212,10 @@ T('13c. İlk beş mekânda fiziksel yerleşim çakışma denetimi (150 seed)',()
   }
 
   const dungeon=G('zindan',seed).geometry,fixtures=dungeon.fixtures||[];
+  for(const p of dungeon.pillars){
+   const pb={x:p.x,y:p.y,w:1,h:1};
+   A.ok(!fixtures.some(f=>overlap(pb,f,.04)),seed+' zindan sütunu ritüel/oda mobilyasına taşıyor');
+  }
   for(const p of dungeon.traps){
    const pb={x:p.x,y:p.y,w:1,h:1};
    A.ok(!fixtures.some(f=>overlap(pb,f,.04)),seed+' zindan tuzağı oda mobilyasının üstünde');
