@@ -59,14 +59,19 @@ UPDATE gm_combat.turn_economy t
 DO $patch_advance$
 DECLARE
   v_definition text;
-  v_old text:=E'         reaction_used=false,movement_remaining_ft=0,\n         revision=revision+1,updated_at=v_now';
-  v_new text:=E'         reaction_used=false,\n         movement_remaining_ft=coalesce((SELECT movement_speed_ft FROM gm_combat.combatant_states\n           WHERE room_id=p_room_id AND encounter_id=p_encounter_id AND actor_id=v_next_actor),0),\n         cunning_action_used=false,dash_movement_ft=0,diagonal_steps_used=0,\n         revision=revision+1,updated_at=v_now';
+  v_patched text;
 BEGIN
   v_definition:=pg_get_functiondef('public.gm_v5_advance_turn_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,uuid,uuid,text,text)'::regprocedure);
-  IF position(v_old IN v_definition)=0 THEN
+  v_patched:=regexp_replace(
+    v_definition,
+    'reaction_used[[:space:]]*=[[:space:]]*false[[:space:]]*,[[:space:]]*movement_remaining_ft[[:space:]]*=[[:space:]]*0[[:space:]]*,[[:space:]]*revision[[:space:]]*=[[:space:]]*revision[[:space:]]*\+[[:space:]]*1[[:space:]]*,[[:space:]]*updated_at[[:space:]]*=[[:space:]]*v_now',
+    'reaction_used=false,movement_remaining_ft=coalesce((SELECT movement_speed_ft FROM gm_combat.combatant_states WHERE room_id=p_room_id AND encounter_id=p_encounter_id AND actor_id=v_next_actor),0),cunning_action_used=false,dash_movement_ft=0,diagonal_steps_used=0,revision=revision+1,updated_at=v_now',
+    'g'
+  );
+  IF v_patched IS NOT DISTINCT FROM v_definition THEN
     RAISE EXCEPTION 'ROGUE_CUNNING_ADVANCE_TURN_PATCH_ANCHOR_MISSING';
   END IF;
-  EXECUTE replace(v_definition,v_old,v_new);
+  EXECUTE v_patched;
 END;
 $patch_advance$;
 
