@@ -1,5 +1,7 @@
 -- D&D 5e 2014 authoritative ranged weapon range acceptance.
 -- Requires the mixed V4 + S-02 + V5 fixture and the scene-grid distance owner.
+BEGIN;
+
 DO $weapon_range$
 DECLARE
   v_room uuid := '16000000-0000-4000-8000-000000000001';
@@ -310,6 +312,7 @@ BEGIN
   -- a pending S-02 receipt from this isolated range test.
   SELECT * INTO v_encounter FROM gm_combat.encounters
    WHERE room_id=v_room AND encounter_id=v_encounter_original.encounter_id;
+  PERFORM set_config('request.jwt.claim.role','service_role',true);
   v_apply_result:=public.gm_v5_apply_s02_weapon_attack_receipt_v1(
     v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
     v_encounter.revision,v_gm_user,v_pc_one,
@@ -361,6 +364,7 @@ BEGIN
     format('[[SALDIRI_ISTEGI:%s:%s:%s:normal]]',v_pc_two::text,v_goblin,'weapon-range-shortbow-pc2'),
     'party')
   RETURNING id INTO v_gm_message_id;
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
   PERFORM set_config('request.jwt.claim.sub',v_pc_two::text,true);
   PERFORM setseed(0.271828);
   v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
@@ -374,6 +378,7 @@ BEGIN
 
   SELECT * INTO v_encounter FROM gm_combat.encounters
    WHERE room_id=v_room AND encounter_id=v_encounter_original.encounter_id;
+  PERFORM set_config('request.jwt.claim.role','service_role',true);
   v_apply_result:=public.gm_v5_apply_s02_weapon_attack_receipt_v1(
     v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
     v_encounter.revision,v_gm_user,v_pc_two,
@@ -438,3 +443,5 @@ BEGIN
   DELETE FROM gm_scene.room_scenes WHERE room_id=v_room;
 END;
 $weapon_range$;
+
+ROLLBACK;
