@@ -11,6 +11,16 @@ const end=html.indexOf('window.GMSceneAssetManifest=',start);
 assert.notEqual(end,-1,'standalone manifest bootstrap missing');
 const embedded=html.slice(start+marker.length,end).trim();
 assert.equal(embedded,engineSource,'standalone engine must be byte-identical to canonical gm_scene_engine.js');
+let scriptCount=0;
+for(const match of html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)){
+  const attributes=match[1]||'';
+  const type=attributes.match(/\\btype\\s*=\\s*["']([^"']+)["']/i)?.[1]||'';
+  if(type&&!/(?:javascript|ecmascript)/i.test(type))continue;
+  const code=match[2]||'';
+  if(!code.trim())continue;
+  new vm.Script(code,{filename:'standalone-inline-'+(++scriptCount)+'.js'});
+}
+assert.ok(scriptCount>=2,'expected both embedded engine and application scripts to parse');
 const context={};context.window=context;
 vm.runInNewContext(html.slice(start+marker.length,end)+'window.GMSceneAssetManifest=window.GMSceneAssetManifest||{manifestVersion:1,assets:[]};',context);
 assert.equal(context.GMSceneEngine.version,'1.3.0');
