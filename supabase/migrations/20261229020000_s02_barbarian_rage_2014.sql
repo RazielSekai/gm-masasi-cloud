@@ -145,7 +145,7 @@ DECLARE
   v_result jsonb;
   v_message text;
 BEGIN
-  IF p_action NOT IN ('start','end') THEN
+  IF p_action IS NULL OR p_action NOT IN ('start','end') THEN
     RAISE EXCEPTION 'S02_BARBARIAN_RAGE_ACTION_INVALID';
   END IF;
 
@@ -183,7 +183,6 @@ BEGIN
   SELECT * INTO v_encounter
     FROM gm_combat.encounters
    WHERE room_id=v_room.id AND status='active'
-     AND initiative_state->>'status'='active'
    ORDER BY updated_at DESC LIMIT 1
    FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'S02_BARBARIAN_RAGE_ACTIVE_V5_ENCOUNTER_REQUIRED'; END IF;
@@ -829,7 +828,7 @@ DECLARE
   v_new text;
 BEGIN
   v_definition:=pg_get_functiondef('public.gm_v5_advance_turn_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,uuid,uuid,text,text)'::regprocedure);
-  v_old:=E'  v_event_ids uuid[] := ARRAY[]::uuid[];';
+  v_old:=E'  v_receipt jsonb;';
   v_new:=v_old||E'\n  v_current_actor gm_combat.combatant_states%ROWTYPE;\n'
     ||E'  v_rage jsonb;\n  v_rage_active boolean:=false;\n'
     ||E'  v_rage_level integer:=1;\n  v_rage_ended boolean:=false;\n'
