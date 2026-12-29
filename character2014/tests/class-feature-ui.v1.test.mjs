@@ -9,9 +9,9 @@ const html = readFileSync(htmlPath, 'utf8');
 test('2014 Rogue Cunning Action is exposed as one class feature card', () => {
   assert.match(html, /if\(c\.class==='Rogue'&&lv>=2\)add\('cunning_action'/);
   assert.match(html, /if\(a\.id==='cunning_action'\)/);
-  assert.match(html, /id:'cunning_dash',label:'Atıl'/);
-  assert.match(html, /id:'cunning_disengage',label:'Çekil'/);
-  assert.match(html, /id:'cunning_hide',label:'Gizlen'/);
+  assert.match(html, /id:'cunning_dash',action:'dash',label:'Atıl'/);
+  assert.match(html, /id:'cunning_disengage',action:'disengage',label:'Çekil'/);
+  assert.match(html, /id:'cunning_hide',action:'hide',label:'Gizlen'/);
   assert.match(html, /Her tur bu üç seçenekten yalnızca birini bonus eylemle kullanabilirsin/);
   assert.match(html, /data-turn-resource="bonus"/);
   assert.match(html, /variants\.filter\(v=>!v\.id\.startsWith\('cunning_'\)\)/);

@@ -5369,6 +5369,93 @@ function barbarianRageStorageKey(){return storyRollRequestStorageKey()+':barbari
     }
     clearTurnComposerDraft();
   }
+  const cunningActionUsedTurns=new Set();
+  let cunningActionRequestInFlight=false;
+  function cunningActionStorageKey(){
+    return 'gm_s02_cunning_action_v1:'+String(session?.code||'').toUpperCase()+':'+String(session?.memberId||'');
+  }
+  async function useCunningAction(button){
+    const option=String(button?.dataset?.cunningAction||'');
+    if(!['dash','disengage','hide'].includes(option))return;
+    if(cunningActionRequestInFlight)return;
+    cunningActionRequestInFlight=true;
+    const buttons=[...app.querySelectorAll('[data-cunning-action]')];
+    buttons.forEach(item=>item.disabled=true);
+    let usedKey='';
+    try{
+      const state=await s02Call('s02_get_player_turn_state_v1',{
+        p_code:session.code,p_invite:session.inviteKey
+      });
+      if(state?.status!=='ok'){
+        const reasons={
+          no_active_encounter:'Kurnaz Eylem yalnızca etkin savaş sırasında kullanılabilir.',
+          turn_economy_missing:'Bu savaşın tur kaynakları henüz hazırlanmadı.'
+        };
+        throw new Error(reasons[state?.status]||'Sunucudan geçerli tur bilgisi alınamadı.');
+      }
+      if(String(state.member_id||'')!==String(session.memberId||''))
+        throw new Error('Oyuncu kimliği sunucu tur bilgisiyle eşleşmiyor.');
+      if(state.is_current_turn!==true)
+        throw new Error('Kurnaz Eylem yalnızca kendi savaş turunda kullanılabilir.');
+      if(state.bonus_action_used===true||state.cunning_action_used===true)
+        throw new Error('Bu tur bonus eylemini zaten kullandın.');
+      usedKey=[session.code,session.memberId,state.round,state.turn_index].join(':');
+      if(cunningActionUsedTurns.has(usedKey))
+        throw new Error('Bu tur Kurnaz Eylem zaten kullanıldı.');
+
+      const storeKey=cunningActionStorageKey();
+      const requests=readJson(storeKey,{});
+      const requestKey=[state.encounter_id,state.turn_id,option].join(':');
+      let saved=requests[requestKey];
+      if(!saved||!saved.request_id){
+        saved={request_id:makeProtocolUuid(),created_at:new Date().toISOString(),status:'pending'};
+        requests[requestKey]=saved;
+        const keys=Object.keys(requests);
+        if(keys.length>12)for(const key of keys.slice(0,keys.length-12))delete requests[key];
+        saveJson(storeKey,requests);
+      }
+      const result=await s02Call('s02_rogue_cunning_action_v1',{
+        p_code:session.code,p_invite:session.inviteKey,
+        p_request_id:saved.request_id,
+        p_expected_encounter_revision:Number(state.encounter_revision),
+        p_expected_turn_revision:Number(state.turn_revision),
+        p_option:option
+      });
+      if(result?.status==='unavailable'){
+        const message={
+          disengage:'Çekil henüz fırsat saldırısı çözümleyicisine bağlı değil; bonus eylemin harcanmadı.',
+          hide:'Gizlen henüz görüş/örtü ve Gizlilik çözümleyicisine bağlı değil; bonus eylemin harcanmadı.'
+        };
+        saved.status='unavailable';requests[requestKey]=saved;saveJson(storeKey,requests);
+        toast(message[option]||'Bu Kurnaz Eylem seçeneği henüz kullanılamıyor.');
+        return;
+      }
+      if(!['committed','duplicate'].includes(String(result?.status||''))){
+        const codes={
+          S02_CUNNING_ACTION_BONUS_ACTION_SPENT:'Bu tur bonus eylemini zaten kullandın.',
+          S02_CUNNING_ACTION_NOT_CURRENT_TURN:'Kurnaz Eylem yalnızca kendi savaş turunda kullanılabilir.',
+          S02_CUNNING_ACTION_ROGUE_LEVEL_2_REQUIRED:'Kurnaz Eylem için Düzenbaz 2. seviye olmalısın.',
+          S02_CUNNING_ACTION_SPEED_UNAVAILABLE:'Karakterinin geçerli yürüme hızı bulunamadı.'
+        };
+        throw new Error(codes[result?.error_code]||String(result?.error_code||'Kurnaz Eylem sunucuda uygulanamadı.'));
+      }
+      saved.status=result.status;requests[requestKey]=saved;saveJson(storeKey,requests);
+      cunningActionUsedTurns.add(usedKey);
+      if(option==='dash'){
+        toast(`Atıl kullanıldı. Bu tura ${Number(result.dash_movement_ft)||0} ft ek hareket eklendi; kalan hareket ${Number(result.movement_remaining_ft)||0} ft.`);
+      }else{
+        toast('Kurnaz Eylem sunucuda uygulandı.');
+      }
+    }catch(error){
+      toast(error?.message||'Kurnaz Eylem kullanılamadı.');
+    }finally{
+      cunningActionRequestInFlight=false;
+      buttons.forEach(item=>{
+        item.disabled=item.dataset.cunningDisabled==='true'||cunningActionUsedTurns.has(item.dataset.cunningTurnKey||'');
+      });
+    }
+  }
+
   function queueTurnComposerUse(button,promptOverride=''){
     const form=app.querySelector('#actionForm');const box=form?.querySelector('textarea[name="action"]');if(!form||!box){toast('Hamle alanı bulunamadı.');return;}
     const prompt=String(promptOverride||button.dataset.quickAction||button.dataset.turnQueue||'').trim();if(!prompt)return;
@@ -5524,12 +5611,14 @@ function barbarianRageStorageKey(){return storyRollRequestStorageKey()+':barbari
       const resource=classActionTurnResource(a.id);const battle=currentRoomCombatState(room);const economy=turnEconomyForPlayer(c,battle,playerId,room?.turn_no);const disabled=(resource==='action'&&!economy.actionAvailable)||(resource==='bonus'&&!economy.bonusActionAvailable)||((resource==='action'||resource==='bonus')&&!economy.activeTurn);
       if(a.id==='cunning_action'){
         const options=[
-          {id:'cunning_dash',label:'Atıl',detail:'Hareket hızın kadar ek hareket kazan',prompt:'KURNAZ EYLEM — ATIL: Bonus eylemimle Atıl eylemini gerçekleştiriyorum. Hareket hızım kadar ek hareket kazanırım; bu ek hareket yalnızca bu tur için geçerlidir.'},
-          {id:'cunning_disengage',label:'Çekil',detail:'Bu turun geri kalanında hareketin fırsat saldırılarını tetiklemez',prompt:'KURNAZ EYLEM — ÇEKİL: Bonus eylemimle Çekil eylemini gerçekleştiriyorum. Bu turun geri kalanında hareketim fırsat saldırılarını tetiklemez.'},
-          {id:'cunning_hide',label:'Gizlen',detail:'Uygun örtü/görüş koşullarında Gizlilik kontrolü yap',prompt:'KURNAZ EYLEM — GİZLEN: Bonus eylemimle Gizlen eylemini gerçekleştiriyorum. Gizlenmeye uygun örtü ve görüş koşullarını doğrula; ardından Gizlilik kontrolümü hedeflerin pasif Algı değerleriyle karşılaştır.'}
+          {id:'cunning_dash',action:'dash',label:'Atıl',detail:'Hareket hızın kadar ek hareket kazan'},
+          {id:'cunning_disengage',action:'disengage',label:'Çekil',detail:'Hareketin fırsat saldırılarını tetiklemesini engelle'},
+          {id:'cunning_hide',action:'hide',label:'Gizlen',detail:'Uygun örtü ve görüş koşullarında Gizlilik kontrolü yap'}
         ];
-        const choices=options.map(option=>`<button type="button" class="turn-action-variant" data-quick-action="${esc(option.prompt)}" data-turn-resource="bonus" data-turn-label="Kurnaz Eylem · ${esc(option.label)}" data-turn-option-id="${option.id}" data-base-action="cunning_action" ${disabled?'disabled':''}><strong>${esc(option.label)}</strong><small>${esc(option.detail)} · Bonus eylem</small></button>`).join('');
-        return `<section class="level-choice-card class-feature-action-card"><div class="level-choice-head"><strong>${esc(a.label)}</strong><span class="tag">Düzenbaz · Seviye 2</span></div><p class="sheet-note">Her tur bu üç seçenekten yalnızca birini bonus eylemle kullanabilirsin.</p><div class="turn-action-variants">${choices}</div></section>`;
+        const cunningTurnKey=[session?.code,session?.memberId,battle.round,battle.turnIndex].join(':');
+        const cunningUsedInTurn=cunningActionUsedTurns.has(cunningTurnKey);
+        const choices=options.map(option=>`<button type="button" class="turn-action-variant" data-cunning-action="${option.action}" data-cunning-turn-key="${esc(cunningTurnKey)}" data-cunning-disabled="false" data-turn-resource="bonus" data-turn-label="Kurnaz Eylem · ${esc(option.label)}" ${cunningUsedInTurn?'disabled':''}><strong>${esc(option.label)}</strong><small>${esc(option.detail)} · Bonus eylem</small></button>`).join('');
+        return `<section class="level-choice-card class-feature-action-card"><div class="level-choice-head"><strong>${esc(a.label)}</strong><span class="tag">Düzenbaz · Seviye 2</span></div><p class="sheet-note">Her tur bu üç seçenekten yalnızca birini bonus eylemle kullanabilirsin. Seçim, sunucuda tur ve bonus eylem kontrolünden geçer.</p><div class="turn-action-variants">${choices}</div></section>`;
       }
       if(a.id==='rage'){
         const lv=Number(c.level||1);
@@ -8700,6 +8789,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     app.querySelectorAll('[data-roll-initiative]').forEach(btn=>btn.addEventListener('click',()=>rollInitiativeRequest(btn.dataset.rollInitiative)));
     app.querySelector('[data-undo-action]')?.addEventListener('click',undoActionDraft);
     app.querySelectorAll('[data-quick-action],[data-turn-queue]').forEach(btn=>btn.addEventListener('click',()=>queueTurnComposerUse(btn)));
+    app.querySelectorAll('[data-cunning-action]').forEach(btn=>btn.addEventListener('click',()=>useCunningAction(btn)));
     app.querySelectorAll('[data-class-feature="second_wind"]').forEach(btn=>btn.addEventListener('click',()=>rollSecondWindRequest()));
     app.querySelectorAll('[data-class-feature="barbarian_rage"]').forEach(btn=>btn.addEventListener('click',()=>rollBarbarianRageRequest(btn)));
     app.querySelectorAll('[data-class-feature="lay_on_hands"]').forEach(btn=>btn.addEventListener('click',()=>rollLayOnHandsRequest(btn)));
