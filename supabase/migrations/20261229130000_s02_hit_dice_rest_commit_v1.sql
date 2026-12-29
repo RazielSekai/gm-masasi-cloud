@@ -471,11 +471,7 @@ $new$;
   END IF;
   v_definition := replace(v_definition, v_old, v_new);
 
-  RAISE NOTICE 'HIT_DICE_REST_PATCHED_FUNCTION_LINES: %', (
-    SELECT string_agg(format('%s: %s', ordinal, line), chr(10) ORDER BY ordinal)
-      FROM regexp_split_to_table(v_definition, chr(10)) WITH ORDINALITY AS x(line, ordinal)
-     WHERE ordinal BETWEEN 92 AND 112
-  );
+  RAISE EXCEPTION 'HIT_DICE_REST_DEBUG_FUNCTION: %', v_definition;
   EXECUTE v_definition;
 END
 $patch$;
