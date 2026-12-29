@@ -1,6 +1,6 @@
-/* GM Masası – Prosedürel Sahne Motoru v1.0.0 (şema 1). Bağımlılık yok, çevrimdışı çalışır. */
+/* GM Masası – Prosedürel Sahne Motoru v1.2.0 (şema 1). Bağımlılık yok, çevrimdışı çalışır. */
 (function(g){'use strict';
-const SV=1,GV='1.1.0',TYPES={orman:'Orman',magara:'Mağara',han:'Han',zindan:'Zindan',koy:'Köy / Kasaba',mahalle:'Şehir Mahallesi',pazar:'Pazar / Çarşı'};
+const SV=1,GV='1.2.0',TYPES={orman:'Orman',magara:'Mağara',han:'Han',zindan:'Zindan',koy:'Köy / Kasaba',mahalle:'Şehir Mahallesi',pazar:'Pazar / Çarşı',tapinak:'Tapınak',demirci:'Demirci Atölyesi',mezarlik:'Mezarlık',liman:'Liman / Rıhtım'};
 const KINDS={pc:'Oyuncu',ally:'Dost NPC',neutral:'Tarafsız NPC',enemy:'Düşman',object:'Nesne'};
 const OBJ={chest:'Sandık',table:'Masa',door:'Kapı',tree:'Ağaç',rock:'Kaya',pillar:'Sütun',stairs:'Merdiven',altar:'Sunak',fireplace:'Şömine',barrel:'Fıçı'};
 const FC={pc:'#4aa3ff',ally:'#4fd06a',neutral:'#e6c84a',enemy:'#ef5b5b'},C=24,ID=/^[\w-]{1,64}$/;
@@ -172,6 +172,82 @@ function genMarket(r,W,H){
  const fountain={x:W*.5+r.r(-.018,.018)*W,y:H*.52+r.r(-.02,.02)*H,r:r.r(.9,1.15)};
  return{square,lanes,shops,stalls,carts,crates,lamps,fountain,banners,entrances:[{x:0,y:mainY+mainH*.5},{x:W,y:mainY+mainH*.5},{x:crossX+crossW*.5,y:0},{x:crossX+crossW*.5,y:H}]};
 }
+
+/* ---------- TAPINAK ---------- */
+function genTemple(r,W,H){
+ const cx=W/2,outer={x:2,y:2,w:W-4,h:H-4},nave={x:4,y:4,w:W-8,h:H-8};
+ const sanctuary={x:cx-W*.19,y:5.2,w:W*.38,h:4.3};
+ const altar={x:cx-1.35,y:6.2,w:2.7,h:1.15};
+ const pews=[],columns=[],windows=[],sideAltars=[],candles=[],lamps=[],banners=[];
+ const rows=Math.max(2,Math.min(6,Math.floor((H-15)/3)));
+ for(let i=0;i<rows;i++){
+  const y=11+i*Math.max(1,(H-15)/Math.max(1,rows-1));
+  pews.push({x:cx-8.6,y,w:4.2,h:.62,cushion:r.i(0,2)});
+  pews.push({x:cx+4.4,y,w:4.2,h:.62,cushion:r.i(0,2)});
+ }
+ [5.3,W-5.3].forEach(x=>[7,H/2,H-6].forEach(y=>columns.push({x,y,r:.48})));
+ for(let i=0;i<Math.max(2,Math.min(5,Math.floor(H/7)));i++){
+  const y=6+i*(H-12)/Math.max(1,Math.max(2,Math.min(5,Math.floor(H/7)))-1);
+  windows.push({x:2.25,y,color:i%4},{x:W-2.75,y,color:(i+2)%4});
+ }
+ sideAltars.push({x:5.8,y:6.6,w:2,h:1.6,kind:"saint"},{x:W-7.8,y:6.6,w:2,h:1.6,kind:"offering"});
+ for(let i=0;i<4;i++)candles.push({x:altar.x+.38+i*.62,y:altar.y-.22,h:r.r(.3,.48)});
+ for(let i=0;i<4;i++)lamps.push({x:cx-7+i*4.65,y:H-3.8});
+ banners.push({x:4.5,y:5,color:0},{x:W-4.5,y:5,color:2});
+ return{outer,nave,sanctuary,altar,pews,columns,windows,sideAltars,candles,lamps,banners,entrance:{x:cx-1.8,y:H-3,w:3.6,h:1.2},mosaic:{x:cx,y:10.5,r:1.45,pattern:r.i(0,3)},steps:{x:cx-3,y:H-2.5,w:6,h:1.2}};
+}
+/* ---------- DEMIRCI ATOLYESI ---------- */
+function genSmithy(r,W,H){
+ const room={x:2,y:2,w:W-4,h:H-4};
+ const forge={x:W*.67,y:4,w:Math.max(4,W*.22),h:Math.max(4,H*.25)};
+ const chimney={x:forge.x+.5,y:2.2,w:forge.w-1,h:1.2};
+ const workbench={x:4,y:4,w:Math.max(5,W*.28),h:1.65};
+ const anvil={x:W*.48,y:H*.52,angle:r.i(-8,8)};
+ const waterTrough={x:W*.67,y:H*.69,w:Math.max(3,W*.2),h:1.45};
+ const racks=[{x:4,y:H*.68,w:W*.28,h:1.1,kind:"weapons"},{x:W*.39,y:H-4,w:W*.22,h:1,kind:"stock"}];
+ const windows=[{x:2.2,y:H*.3},{x:2.2,y:H*.58},{x:W-2.65,y:H*.3}];
+ const tools=[],coal=[],bars=[],wood=[];
+ for(let i=0;i<7;i++)tools.push({x:workbench.x+.45+i*(workbench.w-.9)/6,y:workbench.y+.83,kind:r.p(["hammer","tongs","chisel","file"])});
+ for(let i=0;i<12;i++)coal.push({x:forge.x+.3+r.r(0,forge.w-.6),y:forge.y+forge.h+.3+r.r(0,1),r:r.r(.08,.19)});
+ for(let i=0;i<5;i++)bars.push({x:racks[1].x+.3+i*.55,y:racks[1].y+.45,len:r.r(1.2,2),angle:r.i(-5,5)});
+ for(let i=0;i<4;i++)wood.push({x:room.x+2+r.r(0,1),y:H*.42+i*.36,len:r.r(1.4,2.2)});
+ return{room,forge,chimney,workbench,anvil,waterTrough,racks,windows,tools,coal,bars,wood,door:{x:W/2-1.5,y:H-2.3,w:3,h:.5},bellows:{x:forge.x-1.4,y:forge.y+forge.h*.5,w:1.5,h:1.1},quenchBucket:{x:waterTrough.x+waterTrough.w+.5,y:waterTrough.y+.45,r:.5},entrances:[{x:W/2,y:H-1}]};
+}
+/* ---------- MEZARLIK ---------- */
+function genCemetery(r,W,H){
+ const cx=W/2,gate={x:cx-1.8,y:H-2.1,w:3.6,h:.65};
+ const walls=[[2,2,W-2,2],[2,2,2,H-2],[W-2,2,W-2,H-2],[2,H-2,cx-1.9,H-2],[cx+1.9,H-2,W-2,H-2]];
+ const mausoleums=[{x:cx-3.1,y:3.2,w:6.2,h:4.1,style:r.i(0,2)}];
+ const path=[{x:cx,y:H-2.2},{x:cx+.25,y:H*.78},{x:cx-.35,y:H*.62},{x:cx+.3,y:H*.47},{x:cx-.2,y:H*.3},{x:cx,y:7.5}];
+ const graves=[],cols=Math.max(1,Math.floor((W-18)/5)),rows=Math.max(2,Math.min(6,Math.floor((H-10)/4)));
+ for(const side of [-1,1])for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
+  const x=cx+side*(4+col*2.3)+r.r(-.32,.32),y=8+row*(H-12)/Math.max(1,rows-1)+r.r(-.35,.35);
+  if(x<3||x>W-3||y>H-3.7)continue;
+  graves.push({x,y,w:r.r(.7,.95),h:r.r(.9,1.25),stone:r.i(0,3),cross:r()<.38,flowers:r()<.28,tilt:r.i(-5,5)});
+ }
+ const statues=[{x:cx-7,y:H*.43,kind:"angel"},{x:cx+7,y:H*.43,kind:"knight"}],trees=[],shrubs=[],lamps=[],flowers=[];
+ [[4,4.5],[W-4,4.5],[4,H-5],[W-4,H-5],[cx-10,H*.2],[cx+10,H*.2]].forEach((p,i)=>trees.push({x:p[0]+r.r(-.4,.4),y:p[1]+r.r(-.4,.4),r:r.r(.85,1.3),k:i%3===0?1:0}));
+ for(let i=0;i<12;i++)shrubs.push({x:r.r(3,W-3),y:r.r(3,H-3),r:r.r(.22,.48)});
+ for(let i=0;i<5;i++)lamps.push({x:cx+(i-2)*3,y:H-4-r.r(0,.8)});
+ graves.filter(g=>g.flowers).forEach(g=>flowers.push({x:g.x+r.r(-.25,.25),y:g.y+g.h*.7,color:r.i(0,2)}));
+ return{bounds:{x:2,y:2,w:W-4,h:H-4},gate,walls,mausoleums,path,graves,statues,trees,shrubs,lamps,flowers,crypt:{x:cx-1.4,y:6.5,w:2.8,h:1},entrances:[{x:cx,y:H-1}]};
+}
+/* ---------- LIMAN ---------- */
+function genHarbor(r,W,H){
+ const waterW=Math.max(8,Math.min(W*.4,W-14)),water={x:0,y:0,w:waterW,h:H},quay={x:waterW-.9,y:0,w:1.35,h:H};
+ const docks=[{x:2,y:H*.24,w:waterW-2.8,h:1.3,kind:"cargo"},{x:2.5,y:H*.68,w:waterW-3.3,h:1.25,kind:"fishing"}];
+ const vessels=[{x:2.4,y:docks[0].y-1.4,w:Math.max(3.8,waterW*.5),h:1.15,type:"merchant",sail:r.i(0,3)},{x:2.8,y:docks[1].y+1.35,w:Math.max(3.5,waterW*.43),h:1.05,type:"fishing",sail:r.i(0,3)}];
+ const landW=W-waterW;
+ const warehouse={x:waterW+2,y:2.3,w:Math.min(7,landW-3),h:Math.max(4,H*.24),kind:"warehouse",doorSide:"w",roof:r.i(0,3),windows:2,id:"harbor-warehouse"};
+ const fishMarket={x:waterW+2,y:H*.68,w:Math.min(6.5,landW-3),h:Math.max(3.3,H*.2),kind:"shop",doorSide:"w",roof:r.i(0,3),windows:2,id:"fish-market"};
+ const crates=[],barrels=[],bollards=[],lamps=[];
+ for(let i=0;i<8;i++)crates.push({x:waterW+1.1+(i%4)*.85,y:H*(i<4?.32:.59)+r.r(-.2,.2),kind:i%3});
+ for(let i=0;i<4;i++)barrels.push({x:waterW+4.8+(i%2)*.9,y:H*(i<2?.47:.57)+r.r(-.2,.2)});
+ for(let y=2;y<H-1;y+=Math.max(2.4,H/8))bollards.push({x:waterW-.2,y});
+ for(let i=0;i<6;i++)lamps.push({x:waterW+1.05+(i%2)*.75,y:2.7+i*(H-5.4)/5});
+ return{water,quay,docks,vessels,warehouse,fishMarket,crane:{x:waterW+1.25,y:H*.43,h:Math.min(5,H*.24),arm:Math.min(4,landW*.3)},crates,barrels,bollards,lamps,shoreline:[{x:waterW-.4,y:0},{x:waterW-.6,y:H*.25},{x:waterW-.3,y:H*.52},{x:waterW-.65,y:H*.78},{x:waterW-.4,y:H}],entrances:[{x:W-1,y:H*.52},{x:waterW,y:H*.52}]};
+}
+
 /* ---------- ÇİZİM YARDIMCILARI (v1.1 görsel detay katmanı; üreticilere dokunmaz) ---------- */
 const smooth=p=>{let d=`M${p[0].x} ${p[0].y}`;for(let i=1;i<p.length-1;i++)d+=`Q${p[i].x} ${p[i].y} ${(p[i].x+p[i+1].x)/2} ${(p[i].y+p[i+1].y)/2}`;const l=p[p.length-1];return d+`L${l.x} ${l.y}`};
 const runs=(g,f)=>{let d='';g.forEach((row,y)=>{for(let x=0;x<row.length;){if(f(row[x])){const s=x;while(x<row.length&&f(row[x]))x++;d+=`M${s} ${y}h${x-s}v1h${s-x}z`}else x++}});return d};
@@ -336,7 +412,7 @@ function rInn(s){const g=s.geometry,W=s.width,H=s.height,b=g.building,D=sub(s,'h
   o+=hz?`<rect x="${w.x}" y="${w.y-.24}" width="1.6" height=".48" fill="#a9d6ea" stroke="#2e1d10" stroke-width=".07"/><path d="M${w.x+.8} ${w.y-.24}v.48M${w.x} ${w.y}h1.6" stroke="#2e1d10" stroke-width=".04"/><path d="M${w.x+.1} ${w.y-.12}l.4 -.06" stroke="#fff" stroke-width=".04" opacity=".7"/>`:`<rect x="${w.x-.24}" y="${w.y}" width=".48" height="1.6" fill="#a9d6ea" stroke="#2e1d10" stroke-width=".07"/><path d="M${w.x-.24} ${w.y+.8}h.48M${w.x} ${w.y}v1.6" stroke="#2e1d10" stroke-width=".04"/><path d="M${w.x-.12} ${w.y+.1}l-.06 .4" stroke="#fff" stroke-width=".04" opacity=".7"/>`});
  g.doors.forEach((d,i)=>{const hz=d.o==='h';o+=hz?`<rect x="${d.x}" y="${d.y-.2}" width="2" height=".4" fill="#9a8f80" stroke="#3a352c" stroke-width=".04"/><path d="M${d.x} ${d.y}v-.95" stroke="#2a190a" stroke-width=".26" stroke-linecap="round"/><path d="M${d.x} ${d.y}v-.95" stroke="#6b4423" stroke-width=".18" stroke-linecap="round"/><path d="M${d.x} ${d.y-.9}A.9.9 0 0 1 ${d.x+.9} ${d.y}" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width=".04" stroke-dasharray=".1 .1"/><circle cx="${d.x}" cy="${d.y-.3}" r=".05" fill="#c9a14a"/><circle cx="${d.x}" cy="${d.y-.7}" r=".05" fill="#c9a14a"/>`:`<path d="M${d.x} ${d.y}h.95" stroke="#2a190a" stroke-width=".26" stroke-linecap="round"/><path d="M${d.x} ${d.y}h.95" stroke="#6b4423" stroke-width=".18" stroke-linecap="round"/>`;if(i===0)o+=lp(d.x+1,d.y+1.1,2.4,'fire',.3)+`<path d="M${d.x+3.6} ${d.y+.5}v1.7" stroke="#3a2412" stroke-width=".14"/><path d="M${d.x+3.6} ${d.y+.7}h.9" stroke="#3a2412" stroke-width=".08"/><rect x="${d.x+4.1}" y="${d.y+.75}" width="1.5" height=".8" rx=".06" fill="#6a4220" stroke="#2a190a" stroke-width=".05"/><path d="M${d.x+4.5} ${d.y+1.1}h.7M${d.x+4.5} ${d.y+1.3}h.5" stroke="#e6c46a" stroke-width=".06"/><circle cx="${d.x+4.85}" cy="${d.y+1.0}" r=".1" fill="#c9a14a"/>`});
  return o+`<rect width="${W}" height="${H}" fill="#ff9a3a" opacity=".05"/>`}
-const RD={orman:rForest,magara:rCave,zindan:rDungeon,han:rInn,koy:rVillage,mahalle:rDistrict,pazar:rMarket},GEN={orman:genForest,magara:genCave,han:genInn,zindan:genDungeon,koy:genVillage,mahalle:genDistrict,pazar:genMarket};
+const RD={orman:rForest,magara:rCave,zindan:rDungeon,han:rInn,koy:rVillage,mahalle:rDistrict,pazar:rMarket,tapinak:rTemple,demirci:rSmithy,mezarlik:rCemetery,liman:rHarbor},GEN={orman:genForest,magara:genCave,han:genInn,zindan:genDungeon,koy:genVillage,mahalle:genDistrict,pazar:genMarket,tapinak:genTemple,demirci:genSmithy,mezarlik:genCemetery,liman:genHarbor};
 /* ---------- VARLIKLAR ---------- */
 const OS={chest:'<rect x="-.36" y="-.26" width=".72" height=".52" rx=".08" fill="#7a4a1d" stroke="#2b1708" stroke-width=".05"/><path d="M-.36-.12h.72M-.36 .04h.72M-.36 .18h.72" stroke="#4a2c10" stroke-width=".02"/><rect x="-.28" y="-.26" width=".08" height=".52" fill="#4a4d56"/><rect x=".2" y="-.26" width=".08" height=".52" fill="#4a4d56"/><rect x="-.07" y="-.08" width=".14" height=".16" rx=".02" fill="#d6a93a"/>',table:'<rect x="-.42" y="-.3" width=".84" height=".6" rx=".06" fill="#8a5a2c" stroke="#3a2412" stroke-width=".05"/><path d="M-.4-.1h.8M-.4 .1h.8" stroke="#6a4220" stroke-width=".025"/><circle cx="-.15" r=".07" fill="#e8e4d8"/><circle cx=".2" cy=".05" r=".07" fill="#e8e4d8"/>',door:'<rect x="-.45" y="-.12" width=".9" height=".24" fill="#6b4423" stroke="#2c1a0c" stroke-width=".05"/><circle cx=".3" r=".04" fill="#d6a93a"/>',tree:'<circle r=".46" fill="#1f4a22"/><circle cx="-.06" cy="-.06" r=".34" fill="#33702f"/><circle cx="-.14" cy="-.14" r=".16" fill="#5aa04a" opacity=".8"/>',rock:'<path d="M-.4 .22L-.28-.2L.05-.34L.36-.1L.42.2L0 .32Z" fill="#7d7a80" stroke="#37353b" stroke-width=".05"/>',pillar:'<circle r=".38" fill="#8d8a96" stroke="#33313b" stroke-width=".06"/><circle cx="-.1" cy="-.1" r=".16" fill="#b8b5c2" opacity=".7"/>',stairs:'<rect x="-.42" y="-.42" width=".84" height=".84" fill="#6b6272"/><path d="M-.42-.2h.84M-.42 0h.84M-.42.2h.84" stroke="#2d2833" stroke-width=".05"/>',altar:'<rect x="-.44" y="-.26" width=".88" height=".52" rx=".05" fill="#767282" stroke="#2c2a34" stroke-width=".05"/><circle cx="-.3" cy="-.34" r=".07" fill="#ffd27a"/><circle cx=".3" cy="-.34" r=".07" fill="#ffd27a"/>',fireplace:'<rect x="-.45" y="-.32" width=".9" height=".64" fill="#5d5a62" stroke="#2c2a30" stroke-width=".05"/><circle r=".28" fill="url(#fire)"/>',barrel:'<circle r=".36" fill="#7a4e26" stroke="#2f1d0e" stroke-width=".05"/><circle r=".3" fill="#8a5a2c"/><path d="M-.3 0h.6M0-.3v.6M-.21-.21l.42.42M.21-.21l-.42.42" stroke="#4a2c12" stroke-width=".025"/><circle r=".24" fill="none" stroke="#c9a14a" stroke-width=".04"/>'};
 function entSvg(e,labels){const x=e.x+.5,y=e.y+.5,id=esc(e.id),n=labels&&e.name?`<text y="${e.kind==='object'?.78:.86}" text-anchor="middle" font-size=".34" font-family="system-ui,sans-serif" fill="#fff" stroke="#000" stroke-width=".1" paint-order="stroke">${esc(e.name)}</text>`:'';
@@ -519,6 +595,136 @@ function rMarket(s){
  return o;
 }
 
+
+/* ---------- TAPINAK ÇIZIMI ---------- */
+function rTemple(s){
+ const g=s.geometry,W=s.width,H=s.height,D=sub(s,'temple-render');
+ let o='<rect width="'+W+'" height="'+H+'" fill="#35432c"/>';
+ for(let i=0;i<180;i++){const x=D.r(0,W),y=D.r(0,H);o+='<ellipse cx="'+x.toFixed(2)+'" cy="'+y.toFixed(2)+'" rx="'+D.r(.12,.42).toFixed(2)+'" ry="'+D.r(.08,.22).toFixed(2)+'" fill="'+D.p(['#536b3d','#66764a','#263b2c','#8b8051'])+'" opacity=".3"/>';}
+ const b=g.outer,n=g.nave,z=g.sanctuary;
+ o+='<rect x="'+(b.x+.3)+'" y="'+(b.y+.4)+'" width="'+b.w+'" height="'+b.h+'" fill="#000" opacity=".35"/><rect x="'+b.x+'" y="'+b.y+'" width="'+b.w+'" height="'+b.h+'" fill="#82796e" stroke="#302a29" stroke-width=".2"/><rect x="'+(b.x+.55)+'" y="'+(b.y+.55)+'" width="'+(b.w-1.1)+'" height="'+(b.h-1.1)+'" fill="#55535a" stroke="#302a29" stroke-width=".12"/>';
+ o+='<rect x="'+n.x+'" y="'+n.y+'" width="'+n.w+'" height="'+n.h+'" fill="#918879" stroke="#393238" stroke-width=".1"/>';
+ for(let y=n.y+.2;y<n.y+n.h-.2;y+=.72)for(let x=n.x+.2;x<n.x+n.w-.2;x+=.78)o+='<path d="M'+x.toFixed(2)+' '+y.toFixed(2)+'h.58v.5h-.58z" fill="'+(Math.floor(x+y)%3?'#c0b39a':'#716b68')+'" opacity=".2"/>';
+ for(let x=n.x+.3;x<n.x+n.w-.2;x+=2.4)o+='<path d="M'+x+' '+n.y+'v'+n.h+'" stroke="#4e4742" stroke-width=".035" opacity=".22"/>';
+ o+='<rect x="'+z.x+'" y="'+z.y+'" width="'+z.w+'" height="'+z.h+'" fill="#786b6b" stroke="#30262a" stroke-width=".12"/><rect x="'+(z.x+.3)+'" y="'+(z.y+.3)+'" width="'+(z.w-.6)+'" height="'+(z.h-.6)+'" fill="#a29187" stroke="#d1b99a" stroke-width=".07"/><path d="M'+(z.x+.4)+' '+(z.y+z.h-.2)+'Q'+(z.x+z.w*.5)+' '+(z.y-1.2)+' '+(z.x+z.w-.4)+' '+(z.y+z.h-.2)+'" fill="none" stroke="#d7c3a6" stroke-width=".17"/>';
+ g.pews.forEach(p=>{
+  o+='<rect x="'+(p.x+.12)+'" y="'+(p.y+.16)+'" width="'+p.w+'" height="'+p.h+'" rx=".1" fill="#000" opacity=".3"/><rect x="'+p.x+'" y="'+p.y+'" width="'+p.w+'" height="'+p.h+'" rx=".1" fill="#583720" stroke="#21150d" stroke-width=".07"/><rect x="'+(p.x+.12)+'" y="'+(p.y+.07)+'" width="'+(p.w-.24)+'" height="'+(p.h*.4)+'" rx=".05" fill="'+['#7a2b2d','#294a69','#59623d'][p.cushion]+'" stroke="#c5a875" stroke-width=".03"/>';
+  for(let k=0;k<Math.floor(p.w);k++)o+='<path d="M'+(p.x+.25+k*(p.w-.5)/Math.max(1,Math.floor(p.w)-1))+' '+(p.y+.05)+'v'+(p.h-.1)+'" stroke="#c28d56" stroke-width=".025" opacity=".5"/>';
+ });
+ g.columns.forEach(c=>o+='<ellipse cx="'+(c.x+.12)+'" cy="'+(c.y+.18)+'" rx=".56" ry=".4" fill="#000" opacity=".28"/><circle cx="'+c.x+'" cy="'+c.y+'" r="'+c.r+'" fill="#8d8581" stroke="#393236" stroke-width=".11"/><circle cx="'+(c.x-.08)+'" cy="'+(c.y-.1)+'" r="'+(c.r*.62)+'" fill="#b9ada0"/><circle cx="'+c.x+'" cy="'+c.y+'" r="'+(c.r*.22)+'" fill="#ded0bb" opacity=".72"/><path d="M'+(c.x-.58)+' '+(c.y-.55)+'h1.16M'+(c.x-.58)+' '+(c.y+.55)+'h1.16" stroke="#5b5150" stroke-width=".08"/>');
+ g.windows.forEach(w=>{
+  const c=['#9b4e54','#497da0','#b18b46','#64845b'][w.color];
+  o+='<rect x="'+w.x+'" y="'+(w.y-.5)+'" width=".5" height="1.15" rx=".18" fill="#28252c" stroke="#d6c4a5" stroke-width=".07"/><rect x="'+(w.x+.08)+'" y="'+(w.y-.42)+'" width=".34" height=".98" rx=".14" fill="'+c+'" opacity=".85"/><path d="M'+(w.x+.25)+' '+(w.y-.4)+'v.96M'+(w.x+.08)+' '+w.y+'h.34" stroke="#ead7b1" stroke-width=".05"/><path d="M'+(w.x+.45)+' '+(w.y-.4)+'L'+(w.x+1.8)+' '+(w.y+2.4)+'L'+(w.x+1.1)+' '+(w.y+2.6)+'Z" fill="url(#shaft)" opacity=".2"/>';
+ });
+ g.sideAltars.forEach((a,i)=>o+='<rect x="'+(a.x+.1)+'" y="'+(a.y+.15)+'" width="'+a.w+'" height="'+a.h+'" fill="#000" opacity=".25"/><rect x="'+a.x+'" y="'+a.y+'" width="'+a.w+'" height="'+a.h+'" fill="#77727a" stroke="#302b32" stroke-width=".07"/><rect x="'+(a.x+.18)+'" y="'+(a.y+.18)+'" width="'+(a.w-.36)+'" height="'+(a.h-.36)+'" fill="#b6a58d"/><circle cx="'+(a.x+a.w/2)+'" cy="'+(a.y+a.h/2)+'" r=".32" fill="'+(i?'#9c713c':'#557c91')+'" stroke="#e3d2b3" stroke-width=".07"/><path d="M'+(a.x+a.w/2)+' '+(a.y+.3)+'v'+(a.h-.6)+'M'+(a.x+.3)+' '+(a.y+a.h/2)+'h'+(a.w-.6)+'" stroke="#e8d9b9" stroke-width=".055"/>');
+ const a=g.altar;
+ o+='<rect x="'+(a.x-.12)+'" y="'+(a.y+.18)+'" width="'+(a.w+.24)+'" height="'+(a.h+.18)+'" fill="#000" opacity=".3"/><rect x="'+a.x+'" y="'+a.y+'" width="'+a.w+'" height="'+a.h+'" rx=".07" fill="#8f898b" stroke="#363039" stroke-width=".08"/><rect x="'+(a.x+.16)+'" y="'+(a.y+.12)+'" width="'+(a.w-.32)+'" height=".18" fill="#d7c7ab"/><path d="M'+(a.x+a.w/2)+' '+(a.y+.34)+'v.55M'+(a.x+a.w/2-.3)+' '+(a.y+.62)+'h.6" stroke="#b08c50" stroke-width=".1"/>';
+ g.candles.forEach(c=>o+='<circle cx="'+c.x+'" cy="'+c.y+'" r=".3" fill="url(#fire)" opacity=".4"/><rect x="'+(c.x-.07)+'" y="'+(c.y-.06)+'" width=".14" height="'+c.h+'" fill="#d6c6a7" stroke="#665b4c" stroke-width=".025"/><path d="M'+c.x+' '+(c.y-.08)+'q-.14-.2 0-.34q.14 .13 0 .34Z" fill="#ffbd59"/>');
+ const m=g.mosaic;
+ o+='<circle cx="'+m.x+'" cy="'+m.y+'" r="'+(m.r+.14)+'" fill="#3b3338" stroke="#d4bd94" stroke-width=".1"/><circle cx="'+m.x+'" cy="'+m.y+'" r="'+m.r+'" fill="'+['#7f4240','#425e78','#687342','#826c49'][m.pattern]+'" stroke="#d2b987" stroke-width=".07"/><circle cx="'+m.x+'" cy="'+m.y+'" r="'+(m.r*.66)+'" fill="none" stroke="#e5d2a9" stroke-width=".08"/><path d="M'+m.x+' '+(m.y-m.r)+'L'+(m.x+m.r)+' '+m.y+'L'+m.x+' '+(m.y+m.r)+'L'+(m.x-m.r)+' '+m.y+'Z" fill="none" stroke="#d8c59f" stroke-width=".07"/><circle cx="'+m.x+'" cy="'+m.y+'" r=".22" fill="#f0d69c"/>';
+ g.lamps.forEach(l=>o+='<path d="M'+l.x+' '+(l.y+.28)+'v-.7" stroke="#382b20" stroke-width=".1"/><circle cx="'+l.x+'" cy="'+(l.y-.42)+'" r=".12" fill="#ffe2a0"/><circle cx="'+l.x+'" cy="'+(l.y-.42)+'" r=".62" fill="url(#fire)" opacity=".28"/>');
+ g.banners.forEach(b=>o+='<path d="M'+b.x+' '+b.y+'v-1.45" stroke="#30241b" stroke-width=".08"/><path d="M'+b.x+' '+(b.y-1.42)+'h.82l-.12 .7l.12 .42h-.82Z" fill="'+['#9a3437','#294b70','#b08a3c'][b.color]+'" stroke="#3a2a20" stroke-width=".05"/>');
+ const st=g.steps,e=g.entrance;
+ o+='<rect x="'+st.x+'" y="'+st.y+'" width="'+st.w+'" height="'+st.h+'" fill="#6d6662" stroke="#29272a" stroke-width=".1"/><path d="M'+st.x+' '+(st.y+.34)+'h'+st.w+'M'+st.x+' '+(st.y+.7)+'h'+st.w+'" stroke="#bdb09a" stroke-width=".07"/><rect x="'+e.x+'" y="'+e.y+'" width="'+e.w+'" height="'+e.h+'" fill="#2c211b" stroke="#c3a477" stroke-width=".07"/>';
+ o+='<g class="fine">';for(let i=0;i<130;i++){const x=D.r(0,W),y=D.r(0,H);o+='<circle cx="'+x.toFixed(2)+'" cy="'+y.toFixed(2)+'" r="'+D.r(.02,.07).toFixed(3)+'" fill="#e9ddc9" opacity=".45"/>';}o+='</g><rect width="'+W+'" height="'+H+'" filter="url(#grain)" opacity=".22"/>';
+ return o;
+}
+/* ---------- DEMIRCI ATOLYESI ÇIZIMI ---------- */
+function rSmithy(s){
+ const g=s.geometry,W=s.width,H=s.height,D=sub(s,'smithy-render'),b=g.room;
+ let o='<rect width="'+W+'" height="'+H+'" fill="#514b43"/>';
+ for(let y=0;y<H;y+=1.1)for(let x=0;x<W;x+=1.3)o+='<path d="M'+x.toFixed(2)+' '+y.toFixed(2)+'h1.15v.92h-1.15z" fill="'+(Math.floor(x+y)%3?'#71685b':'#827969')+'" opacity=".38" stroke="#292725" stroke-width=".035"/>';
+ o+='<rect x="'+(b.x+.25)+'" y="'+(b.y+.3)+'" width="'+b.w+'" height="'+b.h+'" fill="#000" opacity=".32"/><rect x="'+b.x+'" y="'+b.y+'" width="'+b.w+'" height="'+b.h+'" fill="#5b5750" stroke="#211f1d" stroke-width=".18"/>';
+ for(let y=b.y+.25;y<b.y+b.h;y+=.8)for(let x=b.x+.2+(Math.floor(y*2)%2?.35:0);x<b.x+b.w-.2;x+=1.1)o+='<path d="M'+x.toFixed(2)+' '+y.toFixed(2)+'h.92" stroke="#c2b49a" stroke-width=".04" opacity=".25"/>';
+ const f=g.forge,fcx=f.x+f.w/2,fcy=f.y+f.h/2;
+ o+='<rect x="'+(f.x-.3)+'" y="'+(f.y-.24)+'" width="'+(f.w+.6)+'" height="'+(f.h+.5)+'" rx=".15" fill="#242326" stroke="#100f11" stroke-width=".12"/><rect x="'+(f.x+.18)+'" y="'+(f.y+.18)+'" width="'+(f.w-.36)+'" height="'+(f.h-.36)+'" fill="#514b48" stroke="#c08b4d" stroke-width=".09"/><rect x="'+(f.x+.55)+'" y="'+(f.y+.5)+'" width="'+(f.w-1.1)+'" height="'+(f.h-1)+'" fill="#171112" stroke="#292022" stroke-width=".07"/><ellipse cx="'+fcx+'" cy="'+fcy+'" rx="'+(f.w*.46)+'" ry="'+(f.h*.4)+'" fill="url(#fire)" opacity=".86"/><path d="M'+(fcx-1)+' '+(fcy+.65)+'Q'+(fcx-1.1)+' '+(fcy-.65)+' '+(fcx-.3)+' '+(fcy-.95)+'Q'+fcx+' '+(fcy-.2)+' '+(fcx+.3)+' '+(fcy-.95)+'Q'+(fcx+1.1)+' '+(fcy-.3)+' '+(fcx+1)+' '+(fcy+.65)+'Z" fill="#ff7922"/><path d="M'+(fcx-.42)+' '+(fcy+.6)+'Q'+(fcx-.35)+' '+(fcy-.08)+' '+fcx+' '+(fcy-.4)+'Q'+(fcx+.4)+' '+(fcy-.05)+' '+(fcx+.42)+' '+(fcy+.6)+'Z" fill="#ffd05c"/>';
+ for(let i=0;i<30;i++)o+='<circle cx="'+(fcx+D.r(-1.7,1.7)).toFixed(2)+'" cy="'+(fcy+D.r(-1.2,1.2)).toFixed(2)+'" r="'+D.r(.025,.08).toFixed(3)+'" fill="'+D.p(['#ffd26d','#ff8c32','#fff0a6'])+'" opacity=".85"/>';
+ const ch=g.chimney;
+ o+='<rect x="'+(ch.x-.14)+'" y="'+(ch.y-.1)+'" width="'+(ch.w+.28)+'" height="'+(ch.h+.2)+'" fill="#282427" stroke="#121114" stroke-width=".07"/><rect x="'+ch.x+'" y="'+ch.y+'" width="'+ch.w+'" height="'+ch.h+'" fill="#514a45"/>';
+ for(let i=0;i<5;i++)o+='<path d="M'+(ch.x+.1)+' '+(ch.y+.16+i*.2)+'h'+(ch.w-.2)+'" stroke="#a99b84" stroke-width=".035"/>';
+ const wb=g.workbench;
+ o+='<rect x="'+(wb.x+.12)+'" y="'+(wb.y+.16)+'" width="'+wb.w+'" height="'+wb.h+'" fill="#000" opacity=".3"/><rect x="'+wb.x+'" y="'+wb.y+'" width="'+wb.w+'" height="'+wb.h+'" fill="#614021" stroke="#24160c" stroke-width=".08"/><rect x="'+(wb.x+.12)+'" y="'+(wb.y+.12)+'" width="'+(wb.w-.24)+'" height="'+(wb.h*.55)+'" fill="#986337" stroke="#3a2514" stroke-width=".05"/>';
+ for(let k=0;k<Math.floor(wb.w*1.2);k++)o+='<path d="M'+(wb.x+.2+k*(wb.w-.4)/Math.max(1,Math.floor(wb.w*1.2)-1))+' '+(wb.y+.18)+'v'+(wb.h*.45)+'" stroke="#3c2715" stroke-width=".035"/>';
+ g.tools.forEach(t=>{
+  if(t.kind==="hammer")o+='<path d="M'+(t.x-.24)+' '+(t.y+.2)+'l.5-.5M'+(t.x-.27)+' '+(t.y-.3)+'l.48.2l-.14.35l-.48-.2Z" stroke="#2b211a" stroke-width=".12" fill="#94704d"/>';
+  else if(t.kind==="tongs")o+='<path d="M'+(t.x-.3)+' '+(t.y-.3)+'l.6 .6M'+(t.x+.28)+' '+(t.y-.3)+'l-.6 .6" stroke="#373337" stroke-width=".12" fill="none"/>';
+  else o+='<path d="M'+(t.x-.26)+' '+(t.y+.25)+'l.5-.5M'+(t.x-.28)+' '+(t.y-.35)+'h.45v.16h-.45Z" stroke="#302a27" stroke-width=".1" fill="#9b9b98"/>';
+ });
+ const an=g.anvil;
+ o+='<g transform="translate('+an.x+' '+an.y+') rotate('+an.angle+')"><ellipse cx=".1" cy=".3" rx="1" ry=".4" fill="#000" opacity=".3"/><path d="M-.9-.05L-.52-.4L.22-.4L.62-.18L1.05-.1L1.2-.27L1.43-.3L1.5-.05L1.2.14L.44.14L.2.52L-.62.52L-.38.12Z" fill="#5c6064" stroke="#17191c" stroke-width=".11"/><path d="M-.48-.25L.23-.25L.62-.1L1.2-.04" fill="none" stroke="#b8c0c1" stroke-width=".08"/><rect x="-.45" y=".46" width=".8" height=".65" fill="#4c4e50" stroke="#202124" stroke-width=".07"/></g>';
+ const wt=g.waterTrough;
+ o+='<rect x="'+(wt.x+.1)+'" y="'+(wt.y+.12)+'" width="'+wt.w+'" height="'+wt.h+'" rx=".15" fill="#000" opacity=".28"/><rect x="'+wt.x+'" y="'+wt.y+'" width="'+wt.w+'" height="'+wt.h+'" rx=".13" fill="#57402c" stroke="#1d1915" stroke-width=".08"/><rect x="'+(wt.x+.17)+'" y="'+(wt.y+.16)+'" width="'+(wt.w-.34)+'" height="'+(wt.h-.32)+'" fill="#315e68" stroke="#9a8c70" stroke-width=".05"/><path d="M'+(wt.x+.3)+' '+(wt.y+.48)+'q.8-.25 1.5 0t1.5 0M'+(wt.x+.3)+' '+(wt.y+.9)+'q.8-.2 1.5 0t1.5 0" fill="none" stroke="#b6d0ca" stroke-width=".05"/>';
+ g.racks.forEach((r,i)=>{
+  o+='<rect x="'+r.x+'" y="'+r.y+'" width="'+r.w+'" height="'+r.h+'" fill="#4a3320" stroke="#1e140d" stroke-width=".07"/><path d="M'+r.x+' '+(r.y+.16)+'h'+r.w+'M'+r.x+' '+(r.y+r.h-.14)+'h'+r.w+'" stroke="#b1844c" stroke-width=".08"/>';
+  if(r.kind==="weapons")for(let k=0;k<5;k++){const x=r.x+.35+k*(r.w-.7)/4;o+='<path d="M'+x+' '+(r.y+.22)+'l.07 .55M'+(x-.14)+' '+(r.y+.32)+'h.28" stroke="#bec0bb" stroke-width=".075"/>';}
+  else for(let k=0;k<5;k++)o+='<rect x="'+(r.x+.15+k*(r.w-.35)/5)+'" y="'+(r.y+.28)+'" width=".16" height=".4" fill="#77756e"/>';
+ });
+ g.bars.forEach(b=>o+='<path d="M'+b.x+' '+b.y+'l'+b.len+' .04" stroke="#a7aaa8" stroke-width=".13" stroke-linecap="round"/><path d="M'+b.x+' '+(b.y-.06)+'l'+b.len+' .04" stroke="#e0ded2" stroke-width=".025"/>');
+ g.wood.forEach(w=>o+='<path d="M'+w.x+' '+w.y+'l'+w.len+' .12M'+(w.x+.12)+' '+(w.y+.22)+'l'+w.len+' .12" stroke="#8c5c2c" stroke-width=".17" stroke-linecap="round"/>');
+ g.coal.forEach(c=>o+='<path d="M'+(c.x-c.r)+' '+c.y+'l'+(c.r*.55)+' '+(-c.r)+'l'+(c.r*1.5)+' .06l'+(-c.r*.4)+' '+c.r+'Z" fill="#211f20" stroke="#080809" stroke-width=".03"/>');
+ const be=g.bellows,q=g.quenchBucket;
+ o+='<rect x="'+be.x+'" y="'+be.y+'" width="'+be.w+'" height="'+be.h+'" rx=".1" fill="#744329" stroke="#2b1b12" stroke-width=".06"/><path d="M'+(be.x+.16)+' '+(be.y+.14)+'L'+(be.x+be.w-.16)+' '+(be.y+be.h*.5)+'L'+(be.x+.16)+' '+(be.y+be.h-.14)+'Z" fill="#b06c3a" stroke="#3b2114" stroke-width=".05"/><path d="M'+(be.x+be.w-.16)+' '+(be.y+be.h*.5)+'h.7" stroke="#49413b" stroke-width=".1"/><circle cx="'+q.x+'" cy="'+q.y+'" r="'+q.r+'" fill="#57402b" stroke="#1e1711" stroke-width=".07"/><circle cx="'+q.x+'" cy="'+q.y+'" r="'+(q.r*.72)+'" fill="#315e68"/><path d="M'+(q.x-.24)+' '+q.y+'q.24-.18.48 0" stroke="#cee5de" stroke-width=".05" fill="none"/>';
+ g.windows.forEach(w=>o+='<rect x="'+w.x+'" y="'+(w.y-.55)+'" width=".42" height="1.1" fill="#24282b" stroke="#b8aa8e" stroke-width=".06"/><rect x="'+(w.x+.06)+'" y="'+(w.y-.46)+'" width=".3" height=".92" fill="#8ab3b7" opacity=".7"/><path d="M'+(w.x+.21)+' '+(w.y-.45)+'v.9" stroke="#e0d2b4" stroke-width=".05"/>');
+ o+='<rect x="'+g.door.x+'" y="'+g.door.y+'" width="'+g.door.w+'" height="'+g.door.h+'" fill="#322216" stroke="#c29a64" stroke-width=".08"/><path d="M'+(g.door.x+g.door.w/2)+' '+g.door.y+'v'+g.door.h+'" stroke="#98663a" stroke-width=".06"/><g class="fine">';
+ for(let i=0;i<110;i++){const x=D.r(0,W),y=D.r(0,H);o+='<circle cx="'+x.toFixed(2)+'" cy="'+y.toFixed(2)+'" r="'+D.r(.02,.07).toFixed(3)+'" fill="'+D.p(['#e0d4bb','#3c3329','#a39a87'])+'" opacity=".5"/>';}
+ o+='</g><rect width="'+W+'" height="'+H+'" filter="url(#grain)" opacity=".2"/>';return o;
+}
+/* ---------- MEZARLIK ÇIZIMI ---------- */
+function rCemetery(s){
+ const g=s.geometry,W=s.width,H=s.height,D=sub(s,'cemetery-render');
+ let o='<rect width="'+W+'" height="'+H+'" fill="#39442f"/>';
+ for(let i=0;i<230;i++){const x=D.r(0,W),y=D.r(0,H);o+='<path d="M'+x.toFixed(2)+' '+y.toFixed(2)+'l'+D.r(-.18,.18).toFixed(2)+' '+D.r(.06,.25).toFixed(2)+'" stroke="'+D.p(['#65734b','#283b2e','#8a8156','#303b2c'])+'" stroke-width=".05" opacity=".6"/>';}
+ const p=smooth(g.path);o+='<path d="'+p+'" fill="none" stroke="#342f2a" stroke-width="3.1" stroke-linecap="round"/><path d="'+p+'" fill="none" stroke="#8e826b" stroke-width="2.3" stroke-linecap="round"/><path class="fine" d="'+p+'" fill="none" stroke="#c1b394" stroke-width=".08" stroke-dasharray=".3 .55"/>';
+ g.graves.forEach(v=>{
+  const stone=['#777c7b','#8a8375','#6b7174','#a29b8c'][v.stone];
+  o+='<ellipse cx="'+(v.x+.15)+'" cy="'+(v.y+v.h*.65)+'" rx="'+(v.w*.8)+'" ry="'+(v.h*.65)+'" fill="#000" opacity=".25"/><g transform="translate('+v.x+' '+v.y+') rotate('+v.tilt+')"><rect x="'+(-v.w*.5)+'" y="'+(-v.h*.3)+'" width="'+v.w+'" height="'+(v.h*.8)+'" rx=".1" fill="'+stone+'" stroke="#343638" stroke-width=".07"/><rect x="'+(-v.w*.38)+'" y="'+(-v.h*.22)+'" width="'+(v.w*.76)+'" height="'+(v.h*.58)+'" rx=".07" fill="#b1aa99" opacity=".18"/><path d="M'+(-v.w*.32)+' '+(-v.h*.1)+'h'+(v.w*.64)+'M'+(-v.w*.25)+' '+(v.h*.05)+'h'+(v.w*.5)+'" stroke="#d0c9b8" stroke-width=".035" opacity=".6"/>';
+  if(v.cross)o+='<path d="M0 '+(-v.h*.62)+'v'+(v.h*.44)+'M'+(-v.w*.22)+' '+(-v.h*.48)+'h'+(v.w*.44)+'" stroke="#d4c9ae" stroke-width=".13" stroke-linecap="round"/>';
+  else o+='<path d="M0 '+(-v.h*.57)+'q-.35-.36 0-.58q.35.22 0 .58Z" fill="#d9cfb8" opacity=".55"/>';
+  o+='</g>';
+  if(v.flowers)o+='<circle cx="'+(v.x-.2)+'" cy="'+(v.y+v.h*.8)+'" r=".09" fill="#c35d75"/><circle cx="'+(v.x+.05)+'" cy="'+(v.y+v.h*.86)+'" r=".1" fill="#e4c66a"/><circle cx="'+(v.x+.26)+'" cy="'+(v.y+v.h*.8)+'" r=".08" fill="#d6d6cb"/>';
+ });
+ g.mausoleums.forEach(m=>{
+  o+='<rect x="'+(m.x+.16)+'" y="'+(m.y+.24)+'" width="'+m.w+'" height="'+m.h+'" fill="#000" opacity=".32"/><rect x="'+m.x+'" y="'+m.y+'" width="'+m.w+'" height="'+m.h+'" fill="#8c877e" stroke="#292a2b" stroke-width=".11"/><rect x="'+(m.x+.32)+'" y="'+(m.y+.32)+'" width="'+(m.w-.64)+'" height="'+(m.h-.64)+'" fill="#b7ad9b" stroke="#4b4744" stroke-width=".07"/><path d="M'+(m.x+.2)+' '+(m.y+.36)+'L'+(m.x+m.w/2)+' '+(m.y-.7)+'L'+(m.x+m.w-.2)+' '+(m.y+.36)+'Z" fill="#77736f" stroke="#343238" stroke-width=".08"/>';
+  for(let i=0;i<3;i++){const x=m.x+.65+i*(m.w-1.3)/2;o+='<rect x="'+x+'" y="'+(m.y+.58)+'" width=".26" height="'+(m.h-1.35)+'" fill="#77716a" stroke="#3e3a39" stroke-width=".05"/><path d="M'+(x-.1)+' '+(m.y+.58)+'h.46M'+(x-.1)+' '+(m.y+m.h-.78)+'h.46" stroke="#d2c5ad" stroke-width=".06"/>';}
+  o+='<rect x="'+(m.x+m.w*.38)+'" y="'+(m.y+m.h*.5)+'" width="'+(m.w*.24)+'" height="'+(m.h*.48)+'" rx=".35" fill="#252327" stroke="#4e4948" stroke-width=".07"/><circle cx="'+(m.x+m.w/2)+'" cy="'+(m.y+m.h*.62)+'" r=".055" fill="#c3a16b"/>';
+ });
+ const cr=g.crypt;o+='<rect x="'+(cr.x-.12)+'" y="'+(cr.y-.1)+'" width="'+(cr.w+.24)+'" height="'+(cr.h+.2)+'" fill="#000" opacity=".26"/><rect x="'+cr.x+'" y="'+cr.y+'" width="'+cr.w+'" height="'+cr.h+'" fill="#6e6964" stroke="#272629" stroke-width=".07"/><rect x="'+(cr.x+.25)+'" y="'+(cr.y+.1)+'" width="'+(cr.w-.5)+'" height="'+(cr.h-.1)+'" fill="#211e21"/><path d="M'+(cr.x+.28)+' '+(cr.y+.16)+'Q'+(cr.x+cr.w/2)+' '+(cr.y-.7)+' '+(cr.x+cr.w-.28)+' '+(cr.y+.16)+'" fill="none" stroke="#a49a87" stroke-width=".07"/>';
+ g.statues.forEach(st=>o+='<rect x="'+(st.x-.6)+'" y="'+(st.y+.52)+'" width="1.2" height=".46" fill="#77756e" stroke="#343330" stroke-width=".05"/><rect x="'+(st.x-.46)+'" y="'+(st.y+.16)+'" width=".92" height=".36" fill="#979184" stroke="#45423c" stroke-width=".05"/><circle cx="'+st.x+'" cy="'+(st.y-.34)+'" r=".32" fill="#989286" stroke="#45413c" stroke-width=".06"/><path d="M'+st.x+' '+(st.y-.02)+'l-.43 .52l.86 0Z" fill="#8a857a" stroke="#403c38" stroke-width=".05"/>');
+ g.trees.forEach((t,i)=>o+=t.k?pine(s,t,i):oak(s,t,i));
+ g.shrubs.forEach(b=>o+='<circle cx="'+b.x+'" cy="'+b.y+'" r="'+b.r+'" fill="#243c2a"/><circle cx="'+(b.x-.12)+'" cy="'+(b.y-.12)+'" r="'+(b.r*.58)+'" fill="#46653b"/>');
+ g.flowers.forEach(f=>{const c=['#c45e72','#e3c76b','#d7d9d1'][f.color];for(let k=0;k<5;k++){const a=k*1.2566;o+='<circle cx="'+(f.x+Math.cos(a)*.11)+'" cy="'+(f.y+Math.sin(a)*.11)+'" r=".06" fill="'+c+'"/>';}o+='<circle cx="'+f.x+'" cy="'+f.y+'" r=".04" fill="#9a7139"/>';});
+ g.lamps.forEach(l=>o+='<path d="M'+l.x+' '+(l.y+.35)+'v-1.1" stroke="#29251f" stroke-width=".11"/><path d="M'+(l.x-.2)+' '+(l.y-.8)+'h.4l-.06 .4h-.28Z" fill="#40301d" stroke="#1b1711" stroke-width=".04"/><circle cx="'+l.x+'" cy="'+(l.y-.62)+'" r=".1" fill="#ffe19a"/><circle cx="'+l.x+'" cy="'+(l.y-.62)+'" r=".5" fill="url(#fire)" opacity=".25"/>');
+ g.walls.forEach(w=>o+='<path d="M'+w[0]+' '+w[1]+'L'+w[2]+' '+w[3]+'" stroke="#343431" stroke-width=".4" fill="none"/><path d="M'+w[0]+' '+(w[1]-.07)+'L'+w[2]+' '+(w[3]-.07)+'" stroke="#a69d89" stroke-width=".13" fill="none"/>');
+ const gate=g.gate;o+='<rect x="'+gate.x+'" y="'+gate.y+'" width="'+gate.w+'" height="'+gate.h+'" fill="#4a3320" stroke="#1f1710" stroke-width=".08"/><path d="M'+(gate.x+.22)+' '+(gate.y+.1)+'v'+(gate.h-.18)+'M'+(gate.x+gate.w-.22)+' '+(gate.y+.1)+'v'+(gate.h-.18)+'" stroke="#c09052" stroke-width=".055"/><path d="M'+gate.x+' '+(gate.y+.16)+'h'+gate.w+'" stroke="#24170e" stroke-width=".07"/>';
+ o+='<g class="fine">';for(let i=0;i<90;i++){const x=D.r(0,W),y=D.r(0,H);o+='<circle cx="'+x.toFixed(2)+'" cy="'+y.toFixed(2)+'" r="'+D.r(.02,.07).toFixed(3)+'" fill="#b3a98f" opacity=".5"/>';}o+='</g><rect width="'+W+'" height="'+H+'" filter="url(#grain)" opacity=".2"/>';return o;
+}
+/* ---------- LIMAN ÇIZIMI ---------- */
+function rHarbor(s){
+ const g=s.geometry,W=s.width,H=s.height,D=sub(s,'harbor-render'),water=g.water;
+ let o='<rect width="'+W+'" height="'+H+'" fill="#7c7665"/><rect x="'+water.x+'" y="'+water.y+'" width="'+water.w+'" height="'+water.h+'" fill="#244d5c"/>';
+ for(let i=0;i<180;i++){const x=D.r(.2,water.w-.2),y=D.r(.2,H-.2),len=D.r(.25,1.8);o+='<path d="M'+x.toFixed(2)+' '+y.toFixed(2)+'q'+(len*.35).toFixed(2)+' -.12 '+len.toFixed(2)+' 0" stroke="'+D.p(['#8ab8b6','#4d8590','#173b4b','#b3c7b8'])+'" stroke-width="'+D.r(.025,.07).toFixed(3)+'" opacity="'+D.r(.18,.48).toFixed(2)+'" fill="none"/>';}
+ const sh=smooth(g.shoreline);o+='<path d="'+sh+'" fill="none" stroke="#d1c4a4" stroke-width=".3"/><rect x="'+g.quay.x+'" y="'+g.quay.y+'" width="'+g.quay.w+'" height="'+g.quay.h+'" fill="#777064" stroke="#302c28" stroke-width=".12"/>';
+ for(let y=.3;y<H;y+=.7)for(let x=g.quay.x+.08;x<g.quay.x+g.quay.w-.08;x+=.52)o+='<path d="M'+x.toFixed(2)+' '+y.toFixed(2)+'h.4v.5h-.4z" fill="#c6b89a" opacity=".26"/>';
+ g.docks.forEach(d=>{
+  o+='<rect x="'+(d.x+.1)+'" y="'+(d.y+.14)+'" width="'+d.w+'" height="'+d.h+'" fill="#000" opacity=".3"/><rect x="'+d.x+'" y="'+d.y+'" width="'+d.w+'" height="'+d.h+'" fill="url(#plank)" stroke="#2c2118" stroke-width=".09"/>';
+  for(let x=d.x+.18;x<d.x+d.w-.1;x+=.52)o+='<path d="M'+x.toFixed(2)+' '+d.y+'v'+d.h+'" stroke="#4c311b" stroke-width=".05" opacity=".7"/>';
+  for(let x=d.x+.4;x<d.x+d.w-.2;x+=1.05)o+='<circle cx="'+x.toFixed(2)+'" cy="'+(d.y-.07)+'" r=".13" fill="#51361e" stroke="#1e170f" stroke-width=".03"/><circle cx="'+x.toFixed(2)+'" cy="'+(d.y+d.h+.07)+'" r=".13" fill="#51361e" stroke="#1e170f" stroke-width=".03"/>';
+ });
+ g.vessels.forEach(v=>{
+  const x=v.x,y=v.y,w=v.w,h=v.h,colors=['#a33e31','#315b79','#b18b3d','#526b48'];
+  o+='<path d="M'+x+' '+(y+h*.2)+'Q'+(x+w*.12)+' '+(y+h*1.05)+' '+(x+w*.5)+' '+(y+h*.92)+'Q'+(x+w*.88)+' '+(y+h*1.05)+' '+(x+w)+' '+(y+h*.2)+'Z" fill="#1b2227" stroke="#070c10" stroke-width=".11"/><path d="M'+(x+.3)+' '+(y+h*.28)+'Q'+(x+w*.5)+' '+(y+h*.58)+' '+(x+w-.3)+' '+(y+h*.28)+'" fill="none" stroke="#986b3c" stroke-width=".1"/>';
+  for(let k=1;k<6;k++)o+='<path d="M'+(x+w*k/6)+' '+(y+h*.36)+'v'+(h*.4)+'" stroke="#8f6139" stroke-width=".05" opacity=".8"/>';
+  const mast=x+w*.55;o+='<path d="M'+mast+' '+(y+h*.18)+'v-'+(h*2)+'" stroke="#392b1c" stroke-width=".12"/><path d="M'+(mast-.07)+' '+(y-h*1.8)+'Q'+(mast-w*.2)+' '+(y-h*.8)+' '+(mast-.07)+' '+(y+h*.04)+'Z" fill="'+colors[v.sail]+'" stroke="#ead8b5" stroke-width=".05"/><path d="M'+(mast+.09)+' '+(y-h*1.65)+'Q'+(mast+w*.16)+' '+(y-h*.8)+' '+(mast+.09)+' '+(y+h*.03)+'Z" fill="#e0d2b4" stroke="#806b4c" stroke-width=".045"/><path d="M'+(mast-w*.18)+' '+(y-h*.78)+'h'+(w*.36)+'" stroke="#4b3926" stroke-width=".055"/><circle cx="'+mast+'" cy="'+(y-h*1.98)+'" r=".07" fill="#a98b55"/>';
+ });
+ o+=districtBuildingSvg(D,g.warehouse,0)+districtBuildingSvg(D,g.fishMarket,1);
+ g.crates.forEach((c,i)=>o+='<rect x="'+(c.x+.08)+'" y="'+(c.y+.1)+'" width=".7" height=".7" fill="#000" opacity=".22"/><rect x="'+c.x+'" y="'+c.y+'" width=".7" height=".7" fill="'+(i%2?'#86552d':'#9a6939')+'" stroke="#302014" stroke-width=".055"/><path d="M'+(c.x+.07)+' '+(c.y+.07)+'l.56 .56M'+(c.x+.63)+' '+(c.y+.07)+'l-.56 .56" stroke="#d0a36a" stroke-width=".045"/>');
+ g.barrels.forEach(b=>o+='<ellipse cx="'+(b.x+.07)+'" cy="'+(b.y+.1)+'" rx=".36" ry=".42" fill="#000" opacity=".22"/><ellipse cx="'+b.x+'" cy="'+b.y+'" rx=".32" ry=".4" fill="#7c4c26" stroke="#2d1b10" stroke-width=".055"/><path d="M'+(b.x-.27)+' '+(b.y-.17)+'h.54M'+(b.x-.28)+' '+(b.y+.17)+'h.56" stroke="#c29657" stroke-width=".055"/>');
+ const c=g.crane;o+='<path d="M'+c.x+' '+(c.y+c.h/2)+'v-'+c.h+'M'+(c.x-.1)+' '+(c.y+c.h/2)+'h.2M'+(c.x-.1)+' '+(c.y-.2)+'h'+c.arm+'" stroke="#392919" stroke-width=".18" fill="none"/><path d="M'+(c.x+.08)+' '+(c.y-.16)+'v'+(c.h*.48)+'q0 .32 .28 .32" stroke="#292522" stroke-width=".05" fill="none"/>';
+ g.bollards.forEach(b=>o+='<ellipse cx="'+b.x+'" cy="'+(b.y+.07)+'" rx=".2" ry=".13" fill="#000" opacity=".25"/><rect x="'+(b.x-.12)+'" y="'+(b.y-.22)+'" width=".24" height=".35" rx=".06" fill="#4b3b2a" stroke="#1f1912" stroke-width=".035"/><ellipse cx="'+b.x+'" cy="'+(b.y-.22)+'" rx=".12" ry=".06" fill="#a58a5c"/>');
+ g.lamps.forEach(l=>o+='<path d="M'+l.x+' '+(l.y+.28)+'v-.76" stroke="#302417" stroke-width=".09"/><rect x="'+(l.x-.12)+'" y="'+(l.y-.54)+'" width=".24" height=".2" fill="#47321f" stroke="#1d160e" stroke-width=".035"/><circle cx="'+l.x+'" cy="'+(l.y-.44)+'" r=".07" fill="#ffe0a0"/><circle cx="'+l.x+'" cy="'+(l.y-.44)+'" r=".34" fill="url(#fire)" opacity=".24"/>');
+ o+='<g class="fine">';for(let i=0;i<150;i++){const x=D.r(g.quay.x,W),y=D.r(0,H);o+='<circle cx="'+x.toFixed(2)+'" cy="'+y.toFixed(2)+'" r="'+D.r(.02,.06).toFixed(3)+'" fill="'+D.p(['#e0d4bb','#3c3329','#a39a87'])+'" opacity=".42"/>';}o+='</g><rect width="'+W+'" height="'+H+'" filter="url(#grain)" opacity=".18"/>';return o;
+}
+
 /* ---------- GENEL API ---------- */
 function generateScene(o){o=o||{};const type=o.type;if(!TYPES[type])throw new Error('Geçersiz mekân türü: '+type);const seed=String(o.seed==null?'':o.seed).trim().slice(0,64);if(!seed)throw new Error('Seed boş olamaz.');
  const W=cl(Math.round(o.width||40),24,60),Hh=cl(Math.round(o.height||28),18,44),r=RNG(type+'|'+seed);
@@ -534,7 +740,7 @@ function renderScene(t,s,opt){const h=renderToString(s,opt);if(t&&'innerHTML'in 
 function serializeScene(s){return JSON.stringify(s)}
 function bad(m){throw new Error('Geçersiz sahne dosyası: '+m)}
 function chk(v,d){if(d>8||v==null)return;if(typeof v==='number'){if(!Number.isFinite(v))bad('sayı değeri sonsuz veya geçersiz')}else if(typeof v==='string'){if(!/^[\w#.,\- ]{0,2000}$/.test(v))bad('izin verilmeyen karakter')}else if(Array.isArray(v)){if(v.length>3000)bad('liste çok büyük');v.forEach(x=>chk(x,d+1))}else if(typeof v==='object')Object.values(v).forEach(x=>chk(x,d+1))}
-const NEED={orman:['clearings','path','trees','bushes','rocks','stumps','flowers'],magara:['grid','rooms','stalagmites','crystals','pebbles','puddles','dark'],han:['building','hall','kitchen','store','walls','doors','windows','bar','stools','fireplace','oven','tables','rugs','stairs','barrels'],zindan:['grid','rooms','doors','pillars','traps','chests','altar','tints'],koy:['square','road','branches','houses','fences','fields','gardens','trees','well','lamps','hay','entrances'],mahalle:['streets','blocks','buildings','courtyards','arcades','trees','lamps','drains','benches','entrances'],pazar:['square','lanes','shops','stalls','carts','crates','lamps','fountain','banners','entrances']};
+const NEED={orman:['clearings','path','trees','bushes','rocks','stumps','flowers'],magara:['grid','rooms','stalagmites','crystals','pebbles','puddles','dark'],han:['building','hall','kitchen','store','walls','doors','windows','bar','stools','fireplace','oven','tables','rugs','stairs','barrels'],zindan:['grid','rooms','doors','pillars','traps','chests','altar','tints'],koy:['square','road','branches','houses','fences','fields','gardens','trees','well','lamps','hay','entrances'],mahalle:['streets','blocks','buildings','courtyards','arcades','trees','lamps','drains','benches','entrances'],pazar:['square','lanes','shops','stalls','carts','crates','lamps','fountain','banners','entrances'],tapinak:['outer','nave','sanctuary','altar','pews','columns','windows','sideAltars','candles','lamps','banners','entrance','mosaic','steps'],demirci:['room','forge','chimney','workbench','anvil','waterTrough','racks','windows','tools','coal','bars','wood','door','bellows','quenchBucket','entrances'],mezarlik:['bounds','gate','walls','mausoleums','path','graves','statues','trees','shrubs','lamps','flowers','crypt','entrances'],liman:['water','quay','docks','vessels','warehouse','fishMarket','crane','crates','barrels','bollards','lamps','shoreline','entrances']}
 function normEnt(e,W,H){if(!e||typeof e!=='object')bad('varlık nesne olmalı');if(!ID.test(String(e.id||'')))bad('varlık kimliği geçersiz');if(!KINDS[e.kind])bad('varlık türü geçersiz');if(!Number.isFinite(e.x)||!Number.isFinite(e.y))bad('varlık konumu geçersiz');
  const actorId=e.actorId==null?'':String(e.actorId).trim();
  if(actorId&&!ACTOR_ID.test(actorId))bad('savaşçı bağlantı kimliği geçersiz');

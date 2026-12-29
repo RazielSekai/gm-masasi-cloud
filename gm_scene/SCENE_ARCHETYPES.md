@@ -1,0 +1,31 @@
+# GM Masası – Prosedürel Sahne Türleri
+
+Üretici sürümü: 1.2.0  
+Sahne JSON şeması: 1 (geriye dönük uyumlu)
+
+## Sahne aileleri
+
+Her tür kendi deterministik geometri üreticisine ve SVG çizicisine sahiptir. Aynı tür ve seed aynı geometriyi ve SVG'yi üretir. Yeni türler var olan JSON şemasında tür-özel geometri alanları kullanır; şema sürümünü yükseltmez.
+
+| Tür | Kullanım | Üretilen içerik |
+|---|---|---|
+| Orman | Açık alan, pusu ve keşif | Ağaç kümeleri, açıklıklar, patika, çalı, kaya ve bitkiler |
+| Mağara | Doğal yeraltı | Doğal odalar, geçitler, kristaller, sarkıtlar ve su birikintileri |
+| Han | İç mekân | Salon, mutfak, depo, tezgâh, şömine, masa ve merdiven |
+| Zindan | Yapay yeraltı | Odalar, koridorlar, kapılar, sütunlar, tuzaklar ve sandıklar |
+| Köy / Kasaba | Küçük yerleşim | Evler, ahırlar, tarlalar, bahçeler, kuyu, yollar ve çitler |
+| Şehir Mahallesi | Kentsel doku | Sokaklar, yapı adaları, dükkânlar, atölyeler, avlular ve revaklar |
+| Pazar / Çarşı | Kamusal ticaret | Dükkânlar, tezgâhlar, el arabaları, çeşme, sandık ve sancaklar |
+| Tapınak | Dinsel iç mekân | Nef, kutsal alan, sunak, oturma sıraları, sütunlar, vitray, mozaik ve mumlar |
+| Demirci Atölyesi | Üretim iç mekânı | Ocak, örs, iş tezgâhı, körük, su teknesi, alet ve metal rafları |
+| Mezarlık | Açık alan ve keşif | Duvar, kapı, mezar taşları, türbe, mahzen girişi, heykel, ağaç ve fener |
+| Liman / Rıhtım | Kıyı ve ticaret | Su alanı, rıhtım, iskele, gemiler, depo, balık pazarı, vinç ve yük |
+
+## Tasarım sınırları
+
+- Üreticiler seed tabanlıdır; Math.random kullanılmaz.
+- Geometri, SVG çiziminden bağımsız saklanır ve JSON olarak serileştirilebilir.
+- SVG görsel sunum katmanıdır. Duvar ve dekorasyon geometrileri kendi başına D&D 5e 2014 hareket, görüş hattı, siper veya engel kararları üretmez.
+- Oyuncu/NPC tokenları ve actorId karşılaşma bağlantısı mevcut şema ve sunucu yetki sözleşmesini korur.
+- Yeni türler eski yedi türün geometri üreticilerine dokunmaz; eski dört türün v1.0.0 geometrisi için regresyon testi korunur.
+- Town Forge ayrıntılı sahne üreticisi değildir; üst ölçekli yerleşim krokisi sağlayıcısı olarak kalır.
