@@ -267,6 +267,9 @@ BEGIN
        'classOrder', v_sheet->'classOrder',
        'classProgressionV1', v_sheet,
        'classResources', v_resources,
+       'hp', v_hp,
+       'maxHp', v_max_hp,
+       'hitDie', v_hit_die,
        'hitDice', v_sheet->'hitDice',
        'proficiencyBonus', (v_sheet->>'proficiencyBonus')::integer,
        'savingThrowProficiencies', v_sheet->'savingThrowProficiencies'
