@@ -91,7 +91,8 @@ function setup(existingOverrides: Record<string, unknown> = {}) {
 }
 
 Deno.test("character save derives XP and resource balances from persisted S-02 state", async () => {
-  const { handler, calls } = setup();
+  const serverRestLog = { lastRest: "long", lastRestAt: "2026-12-20T10:00:00.000Z", lastLongRestAt: "2026-12-20T10:00:00.000Z" };
+  const { handler, calls } = setup({ restLog: serverRestLog });
   const request = makeRequest({
     p_room_code: "GME2E01",
     p_invite_key: "fixture-invite",
@@ -107,6 +108,7 @@ Deno.test("character save derives XP and resource balances from persisted S-02 s
       hitDice: { d12: 10 },
       hp: 999,
       maxHp: 999,
+      restLog: { lastRest: "long", lastRestAt: "2000-01-01T00:00:00.000Z", lastLongRestAt: "2000-01-01T00:00:00.000Z" },
     }),
   });
 
@@ -124,6 +126,7 @@ Deno.test("character save derives XP and resource balances from persisted S-02 s
   assert(savedPayload.xp === 0 && savedPayload.level === 1, "client XP/level must be ignored");
   assert(savedPayload.hp === 10 && savedPayload.maxHp === 13, "current HP is preserved while maximum HP is derived from 2014 class Hit Die + CON");
   assert(savedPayload.hitDie === 10, "Hit Die must be derived from the selected 2014 class");
+  assert(JSON.stringify(savedPayload.restLog) === JSON.stringify(serverRestLog), "client must not modify the server-owned rest clock");
   assert(!("classProgressionV1" in savedPayload), "client progression metadata must be stripped");
   assert(JSON.stringify(savedPayload.classLevels) === JSON.stringify({ fighter: 1 }), "class level must be server-derived");
   assert(sheet.totalLevel === 1 && sheet.primaryClass === "fighter", "projection should use persisted XP level");
