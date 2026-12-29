@@ -1,7 +1,7 @@
   // Death 2014 integration. This block runs inside the S-02 application scope.
   // All dice and state changes are resolved by the server.
   (() => {
-    let panel, pending = null, lastTurn = '', lastSession = '', busy = false;
+    let panel, pending = null, lastTurn = '', lastSession = '', busy = false, lastV5PollAt = 0;
     const el = id => panel.querySelector('#death14-' + id);
     const show = value => { el('output').textContent = typeof value === 'string' ? value : JSON.stringify(value, null, 2); };
     const call = (name, args = {}) => s02Call(name, { p_code: session.code, ...args });
@@ -47,7 +47,7 @@
       if (!panel) {
         panel = document.createElement('details');
         panel.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:99998;background:#202127;color:white;border:1px solid #777;border-radius:8px;padding:10px;width:min(350px,90vw);max-height:70vh;overflow:auto;font:14px system-ui';
-        panel.innerHTML = '<summary>Ölüm kurtulmaları · 2014</summary><div style="display:grid;gap:6px;padding-top:8px">' +
+        panel.innerHTML = '<summary>Ölüm kurtulmaları · 2014</summary><small style="display:block;color:#c9b58e;padding:4px 2px 8px">V5 karşılaşmasında 0 Cana düşüş, bilinçsizlik ve tur başındaki ölüm kurtarması otomatik yönetilir.</small><div style="display:grid;gap:6px;padding-top:8px">' +
           '<button id="death14-status">Kendi durumumu göster</button>' +
           '<div id="death14-gm"><div style="display:grid;gap:5px">' +
           '<label>Oyuncu <select id="death14-member"></select></label>' +
@@ -108,6 +108,26 @@
             const result = await call('death2014_turn_result', { p_turn: String(turn) });
             if (result) { show(result); panel.open = true; await loadSnapshot(true); }
           } catch (e) { lastTurn = ''; throw e; }
+        });
+      }
+      if (!session.gmKey && Date.now()-lastV5PollAt>=4000 && !busy) {
+        lastV5PollAt=Date.now();
+        run(async () => {
+          const response=await call('death2014_v5_current_turn_result');
+          if(response?.status==='resolved' && response.result && response.turn_id) {
+            const key='v5:'+String(response.turn_id);
+            if(lastTurn!==key) {
+              lastTurn=key;
+              const result=response.result;
+              const state=result.status==='dead'?'Karakter öldü.':
+                result.status==='stable'?'Karakter dengelendi.':
+                result.status==='active'?'Karakter 1 Can ile bilincini kazandı.':
+                'Ölüm kurtarması tamamlandı.';
+              show({message:state,roll:result.die??null,successes:result.successes,failures:result.failures,status:result.status});
+              panel.open=true;
+              await loadSnapshot(true);
+            }
+          }
         });
       }
     }
