@@ -741,13 +741,13 @@ DECLARE
   v_saved boolean;
   v_preserve_runtime boolean := false;
   v_old_hp integer;
-  v_new_max_hp integer;
   v_field text;
   v_server_fields text[] := ARRAY[
-    'hitDie','hitDice','hitDiceSpent','hpGains',
-    'classProgressionV1','classLevels','classOrder',
-    'classResources','resources','proficiencyBonus',
-    'savingThrowProficiencies','restLog','tempHp','conditions'
+    'class','level','xp','hp','maxHp','hitDie','hitDice','hitDiceSpent','hpGains',
+    'classProgressionV1','classLevels','classOrder','classResources','resources',
+    'proficiencyBonus','savingThrowProficiencies','restLog','tempHp','conditions',
+    'turnEconomy','abilityScores','baseAbilityScores','racialBonuses','asiBonuses',
+    'asiChoices','featChoices','classChoices','subclasses','subclass','subclassName'
   ];
 BEGIN
   IF p_character IS NULL OR jsonb_typeof(p_character) IS DISTINCT FROM 'object' THEN
@@ -765,15 +765,21 @@ BEGIN
     FROM public.dnd_players
    WHERE id=v_member AND room_id=v_room.id AND role='player'
    FOR UPDATE;
-  IF NOT FOUND THEN RAISE EXCEPTION 'Karakter kaydı bulunamadı'; END IF;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Karakter kaydı bulunamadı';
+  END IF;
 
   -- Older standalone characters may store HP as numeric JSON strings.
-  -- Protect server state whenever the values are parseable, not only when
-  -- their JSON scalar type is number.
+  -- Protect server state whenever both values are parseable.
   v_preserve_runtime :=
-    coalesce(v_existing->>'hp','') ~ '^[0-9]+
+    coalesce(v_existing->>'hp','') ~ '^[0-9]+$'
+    AND coalesce(v_existing->>'maxHp','') ~ '^[0-9]+$';
+
   IF v_preserve_runtime THEN
     v_old_hp := (v_existing->>'hp')::integer;
+
+    -- The V4 validator receives the existing server-owned build and runtime
+    -- projections, never the stale client's copies.
     FOREACH v_field IN ARRAY v_server_fields LOOP
       IF v_existing ? v_field THEN
         p_character := jsonb_set(p_character,ARRAY[v_field],v_existing->v_field,true);
@@ -782,11 +788,16 @@ BEGIN
       END IF;
     END LOOP;
 
-    -- Hit Dice spent lives in inventoryState on older character records.
-    v_old_inventory := CASE WHEN jsonb_typeof(v_existing->'inventoryState')='object'
-                            THEN v_existing->'inventoryState' ELSE '{}'::jsonb END;
-    v_new_inventory := CASE WHEN jsonb_typeof(p_character->'inventoryState')='object'
-                            THEN p_character->'inventoryState' ELSE '{}'::jsonb END;
+    v_old_inventory := CASE
+      WHEN jsonb_typeof(v_existing->'inventoryState')='object'
+        THEN v_existing->'inventoryState'
+      ELSE '{}'::jsonb
+    END;
+    v_new_inventory := CASE
+      WHEN jsonb_typeof(p_character->'inventoryState')='object'
+        THEN p_character->'inventoryState'
+      ELSE '{}'::jsonb
+    END;
     IF v_old_inventory ? 'hitDiceSpent' THEN
       v_new_inventory := jsonb_set(
         v_new_inventory,'{hitDiceSpent}',v_old_inventory->'hitDiceSpent',true
@@ -796,8 +807,6 @@ BEGIN
     END IF;
     p_character := jsonb_set(p_character,'{inventoryState}',v_new_inventory,true);
 
-    -- Prevent the legacy V4 validator's historical max-HP delta from
-    -- restoring current HP. It may still derive the new maximum from CON.
     PERFORM set_config('gm_combat.hp_write_authorized','on',true);
     PERFORM set_config('gm_death2014.applying','on',true);
   END IF;
@@ -818,181 +827,8 @@ BEGIN
      WHERE id=v_member AND room_id=v_room.id AND role='player'
      FOR UPDATE;
 
-    v_new_max_hp := CASE
-      WHEN coalesce(v_after->>'maxHp','') ~ '^[0-9]+
-    UPDATE public.dnd_players
-       SET character=v_after
-     WHERE id=v_member AND room_id=v_room.id AND role='player';
-
-    PERFORM set_config('gm_combat.hp_write_authorized','off',true);
-    PERFORM set_config('gm_death2014.applying','off',true);
-  END IF;
-
-  RETURN true;
-END;
-$legacy_save$;
-
-ALTER FUNCTION public.s02_save(text,text,jsonb) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.s02_save(text,text,jsonb) FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION public.s02_save(text,text,jsonb) TO authenticated;
-
-NOTIFY pgrst, 'reload schema';
-COMMIT;
-
-    AND coalesce(v_existing->>'maxHp','') ~ '^[0-9]+
-  IF v_preserve_runtime THEN
-    v_old_hp := (v_existing->>'hp')::integer;
-    FOREACH v_field IN ARRAY v_server_fields LOOP
-      IF v_existing ? v_field THEN
-        p_character := jsonb_set(p_character,ARRAY[v_field],v_existing->v_field,true);
-      ELSE
-        p_character := p_character - v_field;
-      END IF;
-    END LOOP;
-
-    -- Hit Dice spent lives in inventoryState on older character records.
-    v_old_inventory := CASE WHEN jsonb_typeof(v_existing->'inventoryState')='object'
-                            THEN v_existing->'inventoryState' ELSE '{}'::jsonb END;
-    v_new_inventory := CASE WHEN jsonb_typeof(p_character->'inventoryState')='object'
-                            THEN p_character->'inventoryState' ELSE '{}'::jsonb END;
-    IF v_old_inventory ? 'hitDiceSpent' THEN
-      v_new_inventory := jsonb_set(
-        v_new_inventory,'{hitDiceSpent}',v_old_inventory->'hitDiceSpent',true
-      );
-    ELSE
-      v_new_inventory := v_new_inventory - 'hitDiceSpent';
-    END IF;
-    p_character := jsonb_set(p_character,'{inventoryState}',v_new_inventory,true);
-
-    -- Prevent the legacy V4 validator's historical max-HP delta from
-    -- restoring current HP. It may still derive the new maximum from CON.
-    PERFORM set_config('gm_combat.hp_write_authorized','on',true);
-    PERFORM set_config('gm_death2014.applying','on',true);
-  END IF;
-
-  v_saved := public.dnd_save_character_v4(
-    p_code,p_invite,v_member,p_character
-  );
-  IF NOT coalesce(v_saved,false) THEN
-    PERFORM set_config('gm_combat.hp_write_authorized','off',true);
-    PERFORM set_config('gm_death2014.applying','off',true);
-    RETURN false;
-  END IF;
-
-  IF v_preserve_runtime THEN
-    SELECT coalesce(character,'{}'::jsonb)
-      INTO v_after
-      FROM public.dnd_players
-     WHERE id=v_member AND room_id=v_room.id AND role='player'
-     FOR UPDATE;
-
-    v_new_max_hp := CASE
-      WHEN coalesce(v_after->>'maxHp','') ~ '^[0-9]+$'
-        THEN greatest(1,(v_after->>'maxHp')::integer)
-      ELSE greatest(1,(v_existing->>'maxHp')::integer)
-    END;
-    v_after := jsonb_set(
-      v_after,'{hp}',to_jsonb(least(greatest(0,v_old_hp),v_new_max_hp)),true
-    );
-    UPDATE public.dnd_players
-       SET character=v_after
-     WHERE id=v_member AND room_id=v_room.id AND role='player';
-
-    PERFORM set_config('gm_combat.hp_write_authorized','off',true);
-    PERFORM set_config('gm_death2014.applying','off',true);
-  END IF;
-
-  RETURN true;
-END;
-$legacy_save$;
-
-ALTER FUNCTION public.s02_save(text,text,jsonb) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.s02_save(text,text,jsonb) FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION public.s02_save(text,text,jsonb) TO authenticated;
-
-NOTIFY pgrst, 'reload schema';
-COMMIT;
-;
-  IF v_preserve_runtime THEN
-    v_old_hp := (v_existing->>'hp')::integer;
-    FOREACH v_field IN ARRAY v_server_fields LOOP
-      IF v_existing ? v_field THEN
-        p_character := jsonb_set(p_character,ARRAY[v_field],v_existing->v_field,true);
-      ELSE
-        p_character := p_character - v_field;
-      END IF;
-    END LOOP;
-
-    -- Hit Dice spent lives in inventoryState on older character records.
-    v_old_inventory := CASE WHEN jsonb_typeof(v_existing->'inventoryState')='object'
-                            THEN v_existing->'inventoryState' ELSE '{}'::jsonb END;
-    v_new_inventory := CASE WHEN jsonb_typeof(p_character->'inventoryState')='object'
-                            THEN p_character->'inventoryState' ELSE '{}'::jsonb END;
-    IF v_old_inventory ? 'hitDiceSpent' THEN
-      v_new_inventory := jsonb_set(
-        v_new_inventory,'{hitDiceSpent}',v_old_inventory->'hitDiceSpent',true
-      );
-    ELSE
-      v_new_inventory := v_new_inventory - 'hitDiceSpent';
-    END IF;
-    p_character := jsonb_set(p_character,'{inventoryState}',v_new_inventory,true);
-
-    -- Prevent the legacy V4 validator's historical max-HP delta from
-    -- restoring current HP. It may still derive the new maximum from CON.
-    PERFORM set_config('gm_combat.hp_write_authorized','on',true);
-    PERFORM set_config('gm_death2014.applying','on',true);
-  END IF;
-
-  v_saved := public.dnd_save_character_v4(
-    p_code,p_invite,v_member,p_character
-  );
-  IF NOT coalesce(v_saved,false) THEN
-    PERFORM set_config('gm_combat.hp_write_authorized','off',true);
-    PERFORM set_config('gm_death2014.applying','off',true);
-    RETURN false;
-  END IF;
-
-  IF v_preserve_runtime THEN
-    SELECT coalesce(character,'{}'::jsonb)
-      INTO v_after
-      FROM public.dnd_players
-     WHERE id=v_member AND room_id=v_room.id AND role='player'
-     FOR UPDATE;
-
-    v_new_max_hp := CASE
-      WHEN coalesce(v_after->>'maxHp','') ~ '^[0-9]+$'
-        THEN greatest(1,(v_after->>'maxHp')::integer)
-      ELSE greatest(1,(v_existing->>'maxHp')::integer)
-    END;
-    v_after := jsonb_set(
-      v_after,'{hp}',to_jsonb(least(greatest(0,v_old_hp),v_new_max_hp)),true
-    );
-    UPDATE public.dnd_players
-       SET character=v_after
-     WHERE id=v_member AND room_id=v_room.id AND role='player';
-
-    PERFORM set_config('gm_combat.hp_write_authorized','off',true);
-    PERFORM set_config('gm_death2014.applying','off',true);
-  END IF;
-
-  RETURN true;
-END;
-$legacy_save$;
-
-ALTER FUNCTION public.s02_save(text,text,jsonb) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.s02_save(text,text,jsonb) FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION public.s02_save(text,text,jsonb) TO authenticated;
-
-NOTIFY pgrst, 'reload schema';
-COMMIT;
-
-        THEN greatest(1,(v_after->>'maxHp')::integer)
-      ELSE greatest(1,(v_existing->>'maxHp')::integer)
-    END;
-
-    -- V4/V3 may normalize derived and runtime fields while validating the
-    -- legacy payload. Re-apply the server-owned snapshot after that writer so
-    -- an old authenticated client cannot forge HP/HD/resources via s02_save.
+    -- V4/V3 may normalize or overwrite derived/runtime fields while validating
+    -- the legacy payload. Reapply the locked server snapshot after that writer.
     FOREACH v_field IN ARRAY v_server_fields LOOP
       IF v_existing ? v_field THEN
         v_after := jsonb_set(v_after,ARRAY[v_field],v_existing->v_field,true);
@@ -1001,10 +837,11 @@ COMMIT;
       END IF;
     END LOOP;
 
-    v_old_inventory := CASE WHEN jsonb_typeof(v_existing->'inventoryState')='object'
-                            THEN v_existing->'inventoryState' ELSE '{}'::jsonb END;
-    v_new_inventory := CASE WHEN jsonb_typeof(v_after->'inventoryState')='object'
-                            THEN v_after->'inventoryState' ELSE '{}'::jsonb END;
+    v_new_inventory := CASE
+      WHEN jsonb_typeof(v_after->'inventoryState')='object'
+        THEN v_after->'inventoryState'
+      ELSE '{}'::jsonb
+    END;
     IF v_old_inventory ? 'hitDiceSpent' THEN
       v_new_inventory := jsonb_set(
         v_new_inventory,'{hitDiceSpent}',v_old_inventory->'hitDiceSpent',true
@@ -1013,157 +850,8 @@ COMMIT;
       v_new_inventory := v_new_inventory - 'hitDiceSpent';
     END IF;
     v_after := jsonb_set(v_after,'{inventoryState}',v_new_inventory,true);
+    v_after := jsonb_set(v_after,'{hp}',to_jsonb(v_old_hp),true);
 
-    v_after := jsonb_set(
-      v_after,'{hp}',to_jsonb(least(greatest(0,v_old_hp),v_new_max_hp)),true
-    );
-    UPDATE public.dnd_players
-       SET character=v_after
-     WHERE id=v_member AND room_id=v_room.id AND role='player';
-
-    PERFORM set_config('gm_combat.hp_write_authorized','off',true);
-    PERFORM set_config('gm_death2014.applying','off',true);
-  END IF;
-
-  RETURN true;
-END;
-$legacy_save$;
-
-ALTER FUNCTION public.s02_save(text,text,jsonb) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.s02_save(text,text,jsonb) FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION public.s02_save(text,text,jsonb) TO authenticated;
-
-NOTIFY pgrst, 'reload schema';
-COMMIT;
-
-    AND coalesce(v_existing->>'maxHp','') ~ '^[0-9]+
-  IF v_preserve_runtime THEN
-    v_old_hp := (v_existing->>'hp')::integer;
-    FOREACH v_field IN ARRAY v_server_fields LOOP
-      IF v_existing ? v_field THEN
-        p_character := jsonb_set(p_character,ARRAY[v_field],v_existing->v_field,true);
-      ELSE
-        p_character := p_character - v_field;
-      END IF;
-    END LOOP;
-
-    -- Hit Dice spent lives in inventoryState on older character records.
-    v_old_inventory := CASE WHEN jsonb_typeof(v_existing->'inventoryState')='object'
-                            THEN v_existing->'inventoryState' ELSE '{}'::jsonb END;
-    v_new_inventory := CASE WHEN jsonb_typeof(p_character->'inventoryState')='object'
-                            THEN p_character->'inventoryState' ELSE '{}'::jsonb END;
-    IF v_old_inventory ? 'hitDiceSpent' THEN
-      v_new_inventory := jsonb_set(
-        v_new_inventory,'{hitDiceSpent}',v_old_inventory->'hitDiceSpent',true
-      );
-    ELSE
-      v_new_inventory := v_new_inventory - 'hitDiceSpent';
-    END IF;
-    p_character := jsonb_set(p_character,'{inventoryState}',v_new_inventory,true);
-
-    -- Prevent the legacy V4 validator's historical max-HP delta from
-    -- restoring current HP. It may still derive the new maximum from CON.
-    PERFORM set_config('gm_combat.hp_write_authorized','on',true);
-    PERFORM set_config('gm_death2014.applying','on',true);
-  END IF;
-
-  v_saved := public.dnd_save_character_v4(
-    p_code,p_invite,v_member,p_character
-  );
-  IF NOT coalesce(v_saved,false) THEN
-    PERFORM set_config('gm_combat.hp_write_authorized','off',true);
-    PERFORM set_config('gm_death2014.applying','off',true);
-    RETURN false;
-  END IF;
-
-  IF v_preserve_runtime THEN
-    SELECT coalesce(character,'{}'::jsonb)
-      INTO v_after
-      FROM public.dnd_players
-     WHERE id=v_member AND room_id=v_room.id AND role='player'
-     FOR UPDATE;
-
-    v_new_max_hp := CASE
-      WHEN coalesce(v_after->>'maxHp','') ~ '^[0-9]+$'
-        THEN greatest(1,(v_after->>'maxHp')::integer)
-      ELSE greatest(1,(v_existing->>'maxHp')::integer)
-    END;
-    v_after := jsonb_set(
-      v_after,'{hp}',to_jsonb(least(greatest(0,v_old_hp),v_new_max_hp)),true
-    );
-    UPDATE public.dnd_players
-       SET character=v_after
-     WHERE id=v_member AND room_id=v_room.id AND role='player';
-
-    PERFORM set_config('gm_combat.hp_write_authorized','off',true);
-    PERFORM set_config('gm_death2014.applying','off',true);
-  END IF;
-
-  RETURN true;
-END;
-$legacy_save$;
-
-ALTER FUNCTION public.s02_save(text,text,jsonb) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.s02_save(text,text,jsonb) FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION public.s02_save(text,text,jsonb) TO authenticated;
-
-NOTIFY pgrst, 'reload schema';
-COMMIT;
-;
-  IF v_preserve_runtime THEN
-    v_old_hp := (v_existing->>'hp')::integer;
-    FOREACH v_field IN ARRAY v_server_fields LOOP
-      IF v_existing ? v_field THEN
-        p_character := jsonb_set(p_character,ARRAY[v_field],v_existing->v_field,true);
-      ELSE
-        p_character := p_character - v_field;
-      END IF;
-    END LOOP;
-
-    -- Hit Dice spent lives in inventoryState on older character records.
-    v_old_inventory := CASE WHEN jsonb_typeof(v_existing->'inventoryState')='object'
-                            THEN v_existing->'inventoryState' ELSE '{}'::jsonb END;
-    v_new_inventory := CASE WHEN jsonb_typeof(p_character->'inventoryState')='object'
-                            THEN p_character->'inventoryState' ELSE '{}'::jsonb END;
-    IF v_old_inventory ? 'hitDiceSpent' THEN
-      v_new_inventory := jsonb_set(
-        v_new_inventory,'{hitDiceSpent}',v_old_inventory->'hitDiceSpent',true
-      );
-    ELSE
-      v_new_inventory := v_new_inventory - 'hitDiceSpent';
-    END IF;
-    p_character := jsonb_set(p_character,'{inventoryState}',v_new_inventory,true);
-
-    -- Prevent the legacy V4 validator's historical max-HP delta from
-    -- restoring current HP. It may still derive the new maximum from CON.
-    PERFORM set_config('gm_combat.hp_write_authorized','on',true);
-    PERFORM set_config('gm_death2014.applying','on',true);
-  END IF;
-
-  v_saved := public.dnd_save_character_v4(
-    p_code,p_invite,v_member,p_character
-  );
-  IF NOT coalesce(v_saved,false) THEN
-    PERFORM set_config('gm_combat.hp_write_authorized','off',true);
-    PERFORM set_config('gm_death2014.applying','off',true);
-    RETURN false;
-  END IF;
-
-  IF v_preserve_runtime THEN
-    SELECT coalesce(character,'{}'::jsonb)
-      INTO v_after
-      FROM public.dnd_players
-     WHERE id=v_member AND room_id=v_room.id AND role='player'
-     FOR UPDATE;
-
-    v_new_max_hp := CASE
-      WHEN coalesce(v_after->>'maxHp','') ~ '^[0-9]+$'
-        THEN greatest(1,(v_after->>'maxHp')::integer)
-      ELSE greatest(1,(v_existing->>'maxHp')::integer)
-    END;
-    v_after := jsonb_set(
-      v_after,'{hp}',to_jsonb(least(greatest(0,v_old_hp),v_new_max_hp)),true
-    );
     UPDATE public.dnd_players
        SET character=v_after
      WHERE id=v_member AND room_id=v_room.id AND role='player';
