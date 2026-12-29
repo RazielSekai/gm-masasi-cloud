@@ -442,7 +442,7 @@ function getClassFeatures(key, definition, level, subclass) {
 
 function deriveAsiBonuses(character) {
   const stored = character.asiBonuses && typeof character.asiBonuses === "object" ? character.asiBonuses : null;
-  const choices = Array.isArray(character.asiChoices) ? character.asiChoices : [];
+  const choices = hasBaseScores && Array.isArray(character.asiChoices) ? character.asiChoices : [];
   if (choices.length === 0) return stored ?? { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 };
   const bonuses = { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 };
   for (const choice of choices) {
