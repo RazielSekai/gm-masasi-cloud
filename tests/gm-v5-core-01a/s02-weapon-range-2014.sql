@@ -36,7 +36,6 @@ DECLARE
   v_marker text;
   v_turn_index integer;
   v_caught boolean;
-  v_debug_distance jsonb;
 BEGIN
   IF to_regprocedure('public.s02_roll_gm_weapon_attack_v1(text,text,integer)') IS NULL
      OR to_regprocedure('public.s02_scene_grid_distance_v1(text,text,text,text,text)') IS NULL THEN
@@ -490,8 +489,6 @@ BEGIN
     'party');
   PERFORM set_config('request.jwt.claim.role','authenticated',true);
   PERFORM set_config('request.jwt.claim.sub',v_player_two::text,true);
-  v_debug_distance:=public.s02_scene_grid_distance_v1('GME2E16','fixture-invite-16','fixture-gm-16',v_pc_two::text,v_goblin);
-  RAISE NOTICE 'JAVELIN_STUNNED TARGET DISTANCE: %',v_debug_distance;
   PERFORM setseed(0.414213);
   v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
   IF v_result->'result'->>'ability'<>'str'
@@ -546,8 +543,6 @@ BEGIN
     'party');
   PERFORM set_config('request.jwt.claim.role','authenticated',true);
   PERFORM set_config('request.jwt.claim.sub',v_player_two::text,true);
-  v_debug_distance:=public.s02_scene_grid_distance_v1('GME2E16','fixture-invite-16','fixture-gm-16',v_pc_two::text,v_goblin);
-  RAISE NOTICE 'JAVELIN_WALL TARGET DISTANCE: %',v_debug_distance;
   PERFORM setseed(0.57721);
   v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
   IF v_result->'result'->>'close_hostile_disadvantage'<>'false'
@@ -593,8 +588,6 @@ BEGIN
     'party');
   PERFORM set_config('request.jwt.claim.role','authenticated',true);
   PERFORM set_config('request.jwt.claim.sub',v_player_two::text,true);
-  v_debug_distance:=public.s02_scene_grid_distance_v1('GME2E16','fixture-invite-16','fixture-gm-16',v_pc_two::text,v_goblin);
-  RAISE NOTICE 'JAVELIN_VISIBLE TARGET DISTANCE: %',v_debug_distance;
   PERFORM setseed(0.618034);
   v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
   IF v_result->'result'->>'close_hostile_disadvantage'<>'true'
@@ -675,8 +668,6 @@ BEGIN
     'party');
   PERFORM set_config('request.jwt.claim.role','authenticated',true);
   PERFORM set_config('request.jwt.claim.sub',v_player_two::text,true);
-  v_debug_distance:=public.s02_scene_grid_distance_v1('GME2E16','fixture-invite-16','fixture-gm-16',v_pc_two::text,v_goblin);
-  RAISE NOTICE 'WHIP_REACH_10 TARGET DISTANCE: %',v_debug_distance;
   PERFORM setseed(0.73205);
   v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
   IF v_result->'result'->>'attack_distance_ft'<>'10'
