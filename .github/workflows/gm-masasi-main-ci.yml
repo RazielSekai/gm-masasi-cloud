@@ -83,6 +83,20 @@ jobs:
         working-directory: gm_scene
         run: node gm_scene_tests.js
 
+      - name: Build and test open-source map providers
+        run: |
+          npm install --prefix gm_scene/providers/town-forge --ignore-scripts
+          npm run --prefix gm_scene/providers/town-forge build
+          npm test --prefix gm_scene/providers/town-forge
+          node gm_scene/providers/town-forge/scripts/generate-examples.cjs
+      - name: Upload Town Forge structured map examples
+        uses: actions/upload-artifact@v4
+        with:
+          name: town-forge-provider-examples
+          path: gm_scene/providers/town-forge/dist/examples/
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Generate first three detailed map previews
         run: node gm_scene/araclar/generate_first_three_previews.js
       - name: Render map preview PNGs
