@@ -517,7 +517,7 @@ DECLARE
     'hitDie','hitDice','hitDiceSpent','hpGains',
     'classProgressionV1','classLevels','classOrder',
     'classResources','resources','proficiencyBonus',
-    'savingThrowProficiencies','restLog'
+    'savingThrowProficiencies','restLog','tempHp','conditions'
   ];
 BEGIN
   IF p_character IS NULL OR jsonb_typeof(p_character) IS DISTINCT FROM 'object' THEN
