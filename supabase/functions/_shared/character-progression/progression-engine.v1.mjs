@@ -135,24 +135,41 @@ function canonicalClassKey(value) {
   return null;
 }
 
+function normalizedClassHistory(character) {
+  if (!Array.isArray(character.classHistory)) return null;
+  return character.classHistory.map((raw, index) => {
+    const key = canonicalClassKey(raw);
+    if (!key) throw new RangeError("classHistory içinde geçersiz sınıf adı: " + String(raw) + " (" + (index + 1) + ")");
+    return key;
+  });
+}
+
 function readClassLevels(character) {
+  let result = null;
   if (character.classLevels && typeof character.classLevels === "object" && !Array.isArray(character.classLevels)) {
-    const result = {};
+    result = {};
     for (const [rawKey, rawLevel] of Object.entries(character.classLevels)) {
       const key = canonicalClassKey(rawKey);
       const level = toInteger(rawLevel, -1);
-      if (!key || level < 0 || level > 20) {
-        throw new RangeError("classLevels içinde geçersiz sınıf veya seviye: " + rawKey);
-      }
+      if (!key || level < 0 || level > 20) throw new RangeError("classLevels içinde geçersiz sınıf veya seviye: " + rawKey);
       if (level > 0) {
-        if (Object.prototype.hasOwnProperty.call(result, key)) {
-          throw new RangeError("classLevels içinde aynı sınıf birden fazla kez tanımlanamaz: " + key);
-        }
+        if (Object.prototype.hasOwnProperty.call(result, key)) throw new RangeError("classLevels içinde aynı sınıf birden fazla kez tanımlanamaz: " + key);
         result[key] = level;
       }
     }
-    return result;
   }
+  const history = normalizedClassHistory(character);
+  if (history) {
+    if (history.length < 1 || history.length > 20) throw new RangeError("classHistory toplam karakter seviyesi kadar 1–20 kayıt içermeli.");
+    const historyLevels = {};
+    for (const key of history) historyLevels[key] = (historyLevels[key] ?? 0) + 1;
+    if (result && (Object.keys(result).length !== Object.keys(historyLevels).length ||
+        Object.entries(historyLevels).some(([key, level]) => result[key] !== level))) {
+      throw new RangeError("classHistory ile classLevels sınıf seviyeleri eşleşmiyor.");
+    }
+    return historyLevels;
+  }
+  if (result) return result;
   const mainClass = canonicalClassKey(character.class);
   if (!mainClass) throw new RangeError("Karakterin geçerli bir 2014 sınıfı bulunmalı.");
   const level = Math.max(1, Math.min(20, toInteger(character.level, 1)));
@@ -160,6 +177,8 @@ function readClassLevels(character) {
 }
 
 function classOrderOf(character, levels) {
+  const history = normalizedClassHistory(character);
+  if (history) return [...new Set(history)];
   const raw = Array.isArray(character.classOrder) ? character.classOrder : [];
   const order = [];
   for (const item of raw) {
@@ -173,25 +192,36 @@ function classOrderOf(character, levels) {
 }
 
 function validateClassOrder(character, levels) {
-  if (Object.keys(levels).length <= 1) return [];
-  const raw = character.classOrder;
-  if (!Array.isArray(raw)) {
-    return ["Çoklu sınıfta ilk alınan sınıfı ve seviye sırasını classOrder alanında saklamalısın."];
-  }
-  const order = raw.map(canonicalClassKey);
-  if (order.some(key => !key) ||
-      new Set(order).size !== order.length ||
-      order.length !== Object.keys(levels).length ||
-      order.some(key => !Object.prototype.hasOwnProperty.call(levels, key))) {
-    return ["Çoklu sınıf sırası, classLevels içindeki her sınıfı tam bir kez içermeli."];
-  }
+  const totalLevel = Object.values(levels).reduce((sum, value) => sum + value, 0);
+  const history = normalizedClassHistory(character);
   const primary = canonicalClassKey(character.class);
-  if (!primary || order[0] !== primary) {
-    return ["classOrder ilk alınan sınıfı göstermeli; ana sınıf sonradan değiştirilemez."];
+  if (Object.keys(levels).length > 1 && !history) {
+    return ["Çoklu sınıfta her karakter seviyesi için hangi sınıfın alındığını classHistory alanında saklamalısın."];
+  }
+  if (history && history.length !== totalLevel) return ["classHistory uzunluğu toplam sınıf seviyesiyle aynı olmalı."];
+  if (history) {
+    const historyOrder = [...new Set(history)];
+    if (historyOrder.length !== Object.keys(levels).length || historyOrder.some(key => !Object.prototype.hasOwnProperty.call(levels, key))) {
+      return ["classHistory içindeki sınıflar classLevels ile birebir eşleşmeli."];
+    }
+    if (Object.keys(levels).length > 1) {
+      const rawOrder = Array.isArray(character.classOrder) ? character.classOrder.map(canonicalClassKey) : [];
+      if (rawOrder.length !== historyOrder.length || rawOrder.some((key, index) => key !== historyOrder[index])) {
+        return ["classOrder, classHistory içindeki ilk edinim sırasıyla aynı olmalı."];
+      }
+    }
+  }
+  const order = classOrderOf(character, levels);
+  if (Object.keys(levels).length > 1) {
+    if (!Array.isArray(character.classOrder) || order.length !== Object.keys(levels).length || order.some(key => !Object.prototype.hasOwnProperty.call(levels, key))) {
+      return ["Çoklu sınıf sırası, classLevels içindeki her sınıfı tam bir kez içermeli."];
+    }
+    if (!primary || order[0] !== primary || history?.[0] !== primary) {
+      return ["classHistory ilk seviyesi ve classOrder ilk sınıfı ilk alınan sınıf olmalı; ana sınıf sonradan değiştirilemez."];
+    }
   }
   return [];
 }
-
 function getClassDefinition(catalog, key) {
   const definition = catalog.classes?.[key];
   if (!definition) throw new RangeError("Katalogda sınıf bulunamadı: " + key);
