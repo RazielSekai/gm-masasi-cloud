@@ -83,6 +83,12 @@ jobs:
         working-directory: gm_scene
         run: node gm_scene_tests.js
 
+      - name: Build and test open-source map providers
+        run: |
+          npm install --prefix gm_scene/providers/town-forge --ignore-scripts
+          npm run --prefix gm_scene/providers/town-forge build
+          npm test --prefix gm_scene/providers/town-forge
+
       - name: Generate first three detailed map previews
         run: node gm_scene/araclar/generate_first_three_previews.js
       - name: Render map preview PNGs
