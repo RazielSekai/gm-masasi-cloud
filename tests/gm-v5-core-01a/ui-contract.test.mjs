@@ -350,3 +350,44 @@ test("S-02 exposes a distinct off-hand bonus attack only for eligible two-weapon
   assert.match(html, /queueOffhandWeaponAttack/);
   assert.match(html, /BONUS EYLEMİ — İKİ SİLAHLA DÖVÜŞ/);
 });
+
+test("2014 short/long rest UI sends Hit Die choices to the server and never rolls or writes HP locally", () => {
+  const rest = sourceBlock(
+    html,
+    "async function performSpellRest(kind,requestId)",
+    "async function endSpellConcentration()",
+    "server-authoritative Hit Die rest UI"
+  );
+  assert.match(rest, /hitDiceCount/);
+  assert.match(rest, /Kısa dinlenme: Kaç Can Zarını harcamak istiyorsun/);
+  assert.match(rest, /Uzun dinlenme: Kaç harcanmış Can Zarını geri kazanmak istiyorsun/);
+  assert.doesNotMatch(rest, /dnd_roll_dice/);
+  assert.doesNotMatch(rest, /restHp/);
+  assert.doesNotMatch(rest, /hp:kind==='long'/);
+  assert.doesNotMatch(rest, /hitDiceSpent\s*=/);
+  assert.doesNotMatch(rest, /lastLongRestAt/);
+  assert.match(rest, /partyRestRequestId:requestId,hitDiceCount/);
+});
+
+test("Rest commit errors propagate and retries reuse the same server rest request", () => {
+  const submit = sourceBlock(
+    html,
+    "async function submitPartyRestEvent(event)",
+    "async function requestPartyRest(kind)",
+    "party rest server commit"
+  );
+  assert.match(submit, /s02_apply_class_feature_rest_v1/);
+  assert.match(submit, /throw error/);
+  assert.match(submit, /\['committed','duplicate'\]/);
+
+  const rest = sourceBlock(
+    html,
+    "async function performSpellRest(kind,requestId)",
+    "async function endSpellConcentration()",
+    "party rest retry"
+  );
+  assert.match(rest, /priorRest\.partyRestRequestId/);
+  assert.match(rest, /partyRequest\.applied\.includes\(memberId\)/);
+  assert.match(rest, /p_request_id:requestId/);
+  assert.match(rest, /priorRest\.hitDiceCount/);
+});
