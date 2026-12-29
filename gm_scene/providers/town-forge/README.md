@@ -5,6 +5,7 @@ This directory vendors only the pure procedural generation core from:
 - Project: Obsidian TTRPG Community — Town Forge
 - Upstream: https://github.com/Obsidian-TTRPG-Community/Town-Forge
 - Upstream version inspected: 1.3.1
+- Upstream commit pinned for this vendor snapshot: `c776de9ee486b18fa393688a88504fb5566b9bb2`
 - License: MIT (full upstream license is preserved in \`vendor/LICENSE\`)
 - Scope: deterministic settlement/landscape generation modules only. No Obsidian plugin UI, file APIs, pin scripting, or external plugin dependencies are included.
 
