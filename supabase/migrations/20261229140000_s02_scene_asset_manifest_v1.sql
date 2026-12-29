@@ -2,8 +2,8 @@
 BEGIN;
 
 CREATE TABLE IF NOT EXISTS gm_scene.asset_catalog (
-  asset_id text NOT NULL CHECK (asset_id ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$'),
-  asset_version text NOT NULL CHECK (asset_version ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$'),
+  asset_id text NOT NULL CHECK (char_length(asset_id) BETWEEN 1 AND 96 AND translate(asset_id,'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-','')=''),
+  asset_version text NOT NULL CHECK (char_length(asset_version) BETWEEN 1 AND 32 AND translate(asset_version,'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-','')=''),
   asset_json jsonb NOT NULL CHECK (jsonb_typeof(asset_json)='object'),
   published_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   PRIMARY KEY(asset_id,asset_version),
@@ -349,10 +349,12 @@ BEGIN
            EXISTS (SELECT 1 FROM jsonb_object_keys(entity.value) AS field(key)
                     WHERE field.key NOT IN ('id','kind','name','x','y','assetId','assetVersion','rotation','variant','state','parentId','surfaceId'))
            OR entity.value->>'kind' IS DISTINCT FROM 'object'
-           OR coalesce(entity.value->>'assetVersion','') !~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$'
+           OR char_length(coalesce(entity.value->>'assetVersion','')) NOT BETWEEN 1 AND 32
+           OR translate(coalesce(entity.value->>'assetVersion',''),'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-','') <> ''
            OR jsonb_typeof(entity.value->'rotation') NOT IN ('number','null')
            OR jsonb_typeof(entity.value->'state') NOT IN ('object','null')
-           OR coalesce(entity.value->>'variant','') !~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$' AND entity.value ? 'variant'
+           OR (entity.value ? 'variant' AND (char_length(coalesce(entity.value->>'variant','')) NOT BETWEEN 1 AND 96
+                OR translate(coalesce(entity.value->>'variant',''),'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-','') <> ''))
            OR entity.value ? 'file'
            OR entity.value ? 'assetData'
            OR entity.value ? 'assetBase64'
@@ -361,8 +363,10 @@ BEGIN
            OR (entity.value ? 'avatar' AND coalesce(entity.value->>'avatar','') LIKE 'data:image/%')
       ))
       OR (entity.value ? 'assetVersion' AND NOT (entity.value ? 'assetId'))
-      OR (entity.value ? 'parentId' AND coalesce(entity.value->>'parentId','') !~ '^[A-Za-z0-9_-]{1,64}$')
-      OR (entity.value ? 'surfaceId' AND coalesce(entity.value->>'surfaceId','') !~ '^[A-Za-z0-9_-]{1,64}$')
+      OR (entity.value ? 'parentId' AND (char_length(coalesce(entity.value->>'parentId','')) NOT BETWEEN 1 AND 64
+           OR translate(coalesce(entity.value->>'parentId',''),'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-','') <> ''))
+      OR (entity.value ? 'surfaceId' AND (char_length(coalesce(entity.value->>'surfaceId','')) NOT BETWEEN 1 AND 64
+           OR translate(coalesce(entity.value->>'surfaceId',''),'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-','') <> ''))
       OR (entity.value ? 'parentId' AND entity.value ? 'surfaceId'
           AND entity.value->>'parentId' IS DISTINCT FROM entity.value->>'surfaceId');
   IF v_entity_count > 0 THEN
