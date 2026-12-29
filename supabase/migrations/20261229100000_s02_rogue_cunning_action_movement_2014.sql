@@ -591,9 +591,9 @@ BEGIN
          scene_digest=encode(sha256(convert_to(v_scene_json::text,'UTF8')),'hex'),
          updated_by=v_member,updated_at=clock_timestamp()
    WHERE room_id=v_room.id;
-  INSERT INTO gm_scene.scene_revision_events(room_id,revision,request_id,member_id,scene_digest,event_kind)
+  INSERT INTO gm_scene.scene_revision_events(room_id,revision,request_id,member_id,scene_digest)
   VALUES(v_room.id,v_scene_revision,p_request_id,v_member,
-    encode(sha256(convert_to(v_scene_json::text,'UTF8')),'hex'),'scene.actor_moved');
+    encode(sha256(convert_to(v_scene_json::text,'UTF8')),'hex'));
 
   UPDATE gm_combat.turn_economy
      SET movement_remaining_ft=movement_remaining_ft-v_spent,
