@@ -385,6 +385,7 @@ jobs:
             20261226018001_v5_npc_combat_profiles_and_initiative_receipts.sql \
             20261226019000_v5_authoritative_initiative_commit.sql \
             20261226170000_s02_scene_engine_storage_v1.sql \
+            20261229130000_s02_scene_asset_manifest_v1.sql \
             20261226190000_v5_private_owner_rls_hardening.sql \
             20261226200000_v5_authoritative_combat_state_v1.sql \
             20261228170000_s02_scene_grid_distance_2014_v1.sql \
@@ -397,6 +398,8 @@ jobs:
         run: |
           psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/npc-roster.sql
           psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/npc-initiative-receipts.sql
+      - name: S-02 eleven-family scene and versioned asset acceptance
+        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-scene-asset-manifest-v1.sql
       - name: Install Second Wind class feature migration
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228215113_s02_second_wind_2014.sql
       - name: Second Wind S-02 receipt, HP, bonus action, idempotency and rest acceptance
