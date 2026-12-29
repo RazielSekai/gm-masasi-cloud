@@ -366,7 +366,9 @@ test("2014 short/long rest UI sends Hit Die choices to the server and never roll
   assert.doesNotMatch(rest, /hp:kind==='long'/);
   assert.doesNotMatch(rest, /inventoryState\.hitDiceSpent\s*=/);
   assert.doesNotMatch(rest, /lastLongRestAt/);
-  assert.match(rest, /partyRestRequestId:requestId,hitDiceCount/);
+  assert.match(rest, /hitDiceCount,createdAt:new Date\(\)\.toISOString\(\)/);
+  assert.doesNotMatch(rest, /restLog:/);
+  assert.match(rest, /id:\x60rest:\x24\{kind\}:\x24\{requestId\}\x60/);
 });
 
 test("Rest commit errors propagate and retries reuse the same server rest request", () => {
@@ -386,8 +388,8 @@ test("Rest commit errors propagate and retries reuse the same server rest reques
     "async function endSpellConcentration()",
     "party rest retry"
   );
-  assert.match(rest, /priorRest\.partyRestRequestId/);
   assert.match(rest, /partyRequest\.applied\.includes\(memberId\)/);
   assert.match(rest, /p_request_id:requestId/);
-  assert.match(rest, /priorRest\.hitDiceCount/);
+  assert.doesNotMatch(rest, /priorRest/);
+  assert.doesNotMatch(rest, /lastLongRestAt/);
 });
