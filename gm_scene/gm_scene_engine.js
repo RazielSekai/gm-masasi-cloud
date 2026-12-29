@@ -1,6 +1,6 @@
 /* GM Masası – Prosedürel Sahne Motoru v1.3.1 (şema 1). Bağımlılık yok, çevrimdışı çalışır. */
 (function(g){'use strict';
-const SV=1,GV='1.3.1',TYPES={orman:'Orman',magara:'Mağara',han:'Han',zindan:'Zindan',koy:'Köy / Kasaba',mahalle:'Şehir Mahallesi',pazar:'Pazar / Çarşı',tapinak:'Tapınak',demirci:'Demirci Atölyesi',mezarlik:'Mezarlık',liman:'Liman / Rıhtım'};
+const SV=1,GV='1.4.0',TYPES={orman:'Orman',magara:'Mağara',han:'Han',zindan:'Zindan',koy:'Köy / Kasaba',mahalle:'Şehir Mahallesi',pazar:'Pazar / Çarşı',tapinak:'Tapınak',demirci:'Demirci Atölyesi',mezarlik:'Mezarlık',liman:'Liman / Rıhtım',kale:'Kale / Hisar',maden:'Maden / Ocak',kanalizasyon:'Kanalizasyon',buyucu_kulesi:'Büyücü Kulesi'};
 const KINDS={pc:'Oyuncu',ally:'Dost NPC',neutral:'Tarafsız NPC',enemy:'Düşman',object:'Nesne'};
 const OBJ={chest:'Sandık',table:'Masa',door:'Kapı',tree:'Ağaç',rock:'Kaya',pillar:'Sütun',stairs:'Merdiven',altar:'Sunak',fireplace:'Şömine',barrel:'Fıçı'};
 const FC={pc:'#4aa3ff',ally:'#4fd06a',neutral:'#e6c84a',enemy:'#ef5b5b'},C=24,ID=/^[\w-]{1,64}$/;
@@ -248,6 +248,130 @@ function genHarbor(r,W,H){
  return{water,quay,docks,vessels,warehouse,fishMarket,crane:{x:waterW+1.25,y:H*.43,h:Math.min(5,H*.24),arm:Math.min(4,landW*.3)},crates,barrels,bollards,lamps,shoreline:[{x:waterW-.4,y:0},{x:waterW-.6,y:H*.25},{x:waterW-.3,y:H*.52},{x:waterW-.65,y:H*.78},{x:waterW-.4,y:H}],entrances:[{x:W-1,y:H*.52},{x:waterW,y:H*.52}]};
 }
 
+
+/* ---------- KALE / HİSAR ---------- */
+function genFortress(r,W,H){
+ const wall={x:4.2,y:4.0,w:W-8.4,h:H-8.0},cx=W/2;
+ const gateW=3.2,gate={x:cx-gateW/2,y:wall.y+wall.h-.45,w:gateW,h:2.0};
+ const moat={x:1.7,y:1.6,w:W-3.4,h:H-3.2};
+ const keep={x:cx-W*.16,y:wall.y+H*.17,w:W*.32,h:H*.27};
+ const gatehouse={x:cx-3.0,y:wall.y+wall.h-3.4,w:6,h:3.5};
+ const towers=[
+  {x:wall.x,y:wall.y,r:1.55,kind:"round"},
+  {x:wall.x+wall.w,y:wall.y,r:1.55,kind:"round"},
+  {x:wall.x,y:wall.y+wall.h,r:1.55,kind:"round"},
+  {x:wall.x+wall.w,y:wall.y+wall.h,r:1.55,kind:"round"}
+ ];
+ const walls=[
+  [wall.x,wall.y,wall.x+wall.w,wall.y],
+  [wall.x,wall.y,wall.x,wall.y+wall.h],
+  [wall.x+wall.w,wall.y,wall.x+wall.w,wall.y+wall.h],
+  [wall.x,wall.y+wall.h,cx-gateW/2,wall.y+wall.h],
+  [cx+gateW/2,wall.y+wall.h,wall.x+wall.w,wall.y+wall.h]
+ ];
+ const courtyard={x:wall.x+1.1,y:wall.y+1.1,w:wall.w-2.2,h:wall.h-2.2};
+ const barracks={x:wall.x+1.8,y:wall.y+wall.h*.53,w:Math.max(4,wall.w*.23),h:Math.max(3,wall.h*.19)};
+ const stables={x:wall.x+wall.w*.68,y:wall.y+wall.h*.53,w:Math.max(4,wall.w*.21),h:Math.max(3,wall.h*.19)};
+ const bridge={x:cx-.9,y:moat.y+moat.h-.1,w:1.8,h:moat.y+moat.h-gate.y+1.0};
+ const flags=towers.map((t,i)=>({x:t.x,y:t.y-1.05,color:i%4}));
+ const well={x:cx,y:wall.y+wall.h*.55,r:.72};
+ const siegeEngines=[];
+ for(let i=0;i<3;i++)siegeEngines.push({x:wall.x+wall.w*(.18+i*.32),y:wall.y-1.3,kind:i===1?"ram":"ballista"});
+ return{moat,wall,walls,towers,gate,gatehouse,keep,courtyard,barracks,stables,bridge,flags,well,siegeEngines,entrances:[{x:cx,y:H-1},{x:W-1,y:H*.52}]};
+}
+
+/* ---------- MADEN / OCAK ---------- */
+function genMine(r,W,H){
+ const chambers=[
+  {x:W*.27,y:H*.28,rx:3.2,ry:2.5,kind:"ore"},
+  {x:W*.58,y:H*.23,rx:3.8,ry:2.8,kind:"workshop"},
+  {x:W*.76,y:H*.57,rx:3.1,ry:2.4,kind:"crystal"},
+  {x:W*.48,y:H*.74,rx:4.2,ry:2.8,kind:"underground-lake"},
+  {x:W*.19,y:H*.65,rx:2.6,ry:2.2,kind:"abandoned"}
+ ];
+ const tunnels=[
+  [{x:1.2,y:H*.49},{x:W*.12,y:H*.44},{x:W*.22,y:H*.34},{x:W*.27,y:H*.28}],
+  [{x:W*.27,y:H*.28},{x:W*.39,y:H*.28},{x:W*.49,y:H*.24},{x:W*.58,y:H*.23}],
+  [{x:W*.58,y:H*.23},{x:W*.66,y:H*.33},{x:W*.73,y:H*.46},{x:W*.76,y:H*.57}],
+  [{x:W*.76,y:H*.57},{x:W*.67,y:H*.68},{x:W*.57,y:H*.74},{x:W*.48,y:H*.74}],
+  [{x:W*.48,y:H*.74},{x:W*.34,y:H*.75},{x:W*.25,y:H*.72},{x:W*.19,y:H*.65}]
+ ];
+ const tracks=[tunnels[0].slice(0,3),tunnels[1].slice(),tunnels[3].slice(1)];
+ const supportFrames=[];
+ for(let i=0;i<15;i++)supportFrames.push({x:W*.11+i*(W*.77/14),y:H*.43+Math.sin(i*.8)*H*.045,angle:i%2?90:0});
+ const carts=[
+  {x:W*.43,y:H*.27,ore:2,rotation:0},
+  {x:W*.69,y:H*.45,ore:1,rotation:90}
+ ];
+ const oreVeins=[];
+ for(let i=0;i<24;i++){
+  const c=chambers[i%chambers.length];
+  oreVeins.push({x:c.x+r.r(-c.rx*.7,c.rx*.7),y:c.y+r.r(-c.ry*.7,c.ry*.7),r:r.r(.12,.34),kind:i%3});
+ }
+ const shafts=[{x:W*.58,y:H*.23,r:1.1,kind:"lift"},{x:W*.19,y:H*.65,r:.72,kind:"vent"}];
+ const pools=[{x:W*.48,y:H*.74,rx:2.2,ry:1.2},{x:W*.77,y:H*.59,rx:.9,ry:.65}];
+ const crystals=Array.from({length:9},(_,i)=>({x:W*.72+r.r(-1.5,1.5),y:H*.57+r.r(-1.25,1.25),h:r.r(.35,.9),c:i%3}));
+ const props=[{x:W*.56,y:H*.18,kind:"crane"},{x:W*.35,y:H*.29,kind:"ore-pile"},{x:W*.18,y:H*.64,kind:"broken-cart"}];
+ return{chambers,tunnels,tracks,supportFrames,carts,oreVeins,shafts,pools,crystals,props,entrances:[{x:.2,y:H*.49}]};
+}
+
+/* ---------- KANALİZASYON ---------- */
+function genSewer(r,W,H){
+ const midX=W*.52,midY=H*.51;
+ const channels=[
+  {points:[{x:.6,y:H*.32},{x:W*.24,y:H*.32},{x:W*.42,y:H*.47},{x:midX,y:midY},{x:W*.74,y:H*.62},{x:W-.6,y:H*.62}],w:3.4},
+  {points:[{x:midX,y:.6},{x:midX,y:H*.3},{x:midX,y:midY},{x:W*.46,y:H*.76},{x:W*.46,y:H-.6}],w:2.8}
+ ];
+ const walkways=[
+  {x:1.1,y:H*.16,w:W-2.2,h:H*.13},
+  {x:1.1,y:H*.68,w:W-2.2,h:H*.16},
+  {x:W*.39,y:H*.34,w:W*.11,h:H*.32},
+  {x:W*.63,y:H*.40,w:W*.12,h:H*.22}
+ ];
+ const chambers=[
+  {x:W*.19,y:H*.32,r:2.4,kind:"catch-basin"},
+  {x:midX,y:midY,r:3.0,kind:"junction"},
+  {x:W*.78,y:H*.62,r:2.1,kind:"sluice"}
+ ];
+ const grates=[],pipes=[],bridges=[],gates=[],ladders=[],debris=[],vents=[];
+ for(let i=0;i<7;i++)grates.push({x:W*(.12+i*.125),y:i%2?H*.23:H*.75,w:r.r(.5,.9)});
+ for(let i=0;i<6;i++)pipes.push({x:W*.08+i*W*.165,y:H*(i%2?.28:.70),len:r.r(2.2,4.6),side:i%2?"left":"right"});
+ bridges.push({x:midX-1.4,y:midY-.48,w:2.8,h:.95},{x:W*.72,y:H*.60,w:2.2,h:.8});
+ gates.push({x:W*.42,y:H*.47,w:1.1,h:1.2,open:r()<.6},{x:W*.75,y:H*.56,w:1.3,h:1.0,open:r()<.5});
+ ladders.push({x:W*.13,y:H*.19,h:3.2},{x:W*.88,y:H*.70,h:3.4});
+ for(let i=0;i<18;i++)debris.push({x:r.r(2,W-2),y:r.p([H*.24,H*.76,H*.48]),kind:i%4});
+ for(let i=0;i<5;i++)vents.push({x:W*(.12+i*.19),y:H*.11,r:.4});
+ return{channels,walkways,chambers,grates,pipes,bridges,gates,ladders,debris,vents,entrances:[{x:.2,y:H*.32},{x:W-.2,y:H*.62}]};
+}
+
+/* ---------- BÜYÜCÜ KULESİ ---------- */
+function genWizardTower(r,W,H){
+ const cx=W/2,cy=H/2,outerR=Math.min(W*.39,H*.43),innerR=outerR*.79;
+ const rooms=[
+  {x:cx-outerR*.94,y:cy-outerR*.78,w:outerR*.8,h:outerR*.55,kind:"library"},
+  {x:cx+outerR*.18,y:cy-outerR*.78,w:outerR*.75,h:outerR*.55,kind:"laboratory"},
+  {x:cx-outerR*.95,y:cy+outerR*.25,w:outerR*.8,h:outerR*.55,kind:"study"},
+  {x:cx+outerR*.18,y:cy+outerR*.25,w:outerR*.75,h:outerR*.55,kind:"storage"}
+ ];
+ const walls=[
+  [cx-outerR*.05,cy-outerR*.78,cx-outerR*.05,cy-outerR*.18],
+  [cx+outerR*.05,cy+outerR*.18,cx+outerR*.05,cy+outerR*.78],
+  [cx-outerR*.78,cy,cx-outerR*.22,cy],
+  [cx+outerR*.22,cy,cx+outerR*.78,cy]
+ ];
+ const shelves=[
+  {x:rooms[0].x+.2,y:rooms[0].y+.3,w:rooms[0].w*.75,h:.48},
+  {x:rooms[1].x+.2,y:rooms[1].y+.3,w:rooms[1].w*.75,h:.48},
+  {x:rooms[2].x+.2,y:rooms[2].y+rooms[2].h-.8,w:rooms[2].w*.75,h:.48},
+  {x:rooms[3].x+.2,y:rooms[3].y+rooms[3].h-.8,w:rooms[3].w*.75,h:.48}
+ ];
+ const desks=rooms.map((q,i)=>({x:q.x+q.w*.48,y:q.y+q.h*.55,w:1.9,h:1.0,kind:i===1?"alchemy":"writing"}));
+ const crystals=Array.from({length:7},(_,i)=>({x:cx+r.r(-outerR*.55,outerR*.55),y:cy+r.r(-outerR*.48,outerR*.48),r:r.r(.18,.38),c:i%4}));
+ const runes=Array.from({length:12},(_,i)=>({a:i*Math.PI/6,r:innerR*.54,glow:i%3}));
+ const windows=[0,1,2,3,4,5].map(i=>({a:i*Math.PI/3,r:outerR*.91}));
+ return{cx,cy,outerR,innerR,rooms,walls,shelves,desks,crystals,runes,windows,portal:{x:cx,y:cy,r:1.65},stairs:{x:cx+outerR*.48,y:cy+outerR*.42,r:1.35,turns:3},entrances:[{x:cx,y:cy+outerR*.94}]};
+}
+
 /* ---------- ÇİZİM YARDIMCILARI (v1.1 görsel detay katmanı; üreticilere dokunmaz) ---------- */
 const smooth=p=>{let d=`M${p[0].x} ${p[0].y}`;for(let i=1;i<p.length-1;i++)d+=`Q${p[i].x} ${p[i].y} ${(p[i].x+p[i+1].x)/2} ${(p[i].y+p[i+1].y)/2}`;const l=p[p.length-1];return d+`L${l.x} ${l.y}`};
 const runs=(g,f)=>{let d='';g.forEach((row,y)=>{for(let x=0;x<row.length;){if(f(row[x])){const s=x;while(x<row.length&&f(row[x]))x++;d+=`M${s} ${y}h${x-s}v1h${s-x}z`}else x++}});return d};
@@ -412,7 +536,7 @@ function rInn(s){const g=s.geometry,W=s.width,H=s.height,b=g.building,D=sub(s,'h
   o+=hz?`<rect x="${w.x}" y="${w.y-.24}" width="1.6" height=".48" fill="#a9d6ea" stroke="#2e1d10" stroke-width=".07"/><path d="M${w.x+.8} ${w.y-.24}v.48M${w.x} ${w.y}h1.6" stroke="#2e1d10" stroke-width=".04"/><path d="M${w.x+.1} ${w.y-.12}l.4 -.06" stroke="#fff" stroke-width=".04" opacity=".7"/>`:`<rect x="${w.x-.24}" y="${w.y}" width=".48" height="1.6" fill="#a9d6ea" stroke="#2e1d10" stroke-width=".07"/><path d="M${w.x-.24} ${w.y+.8}h.48M${w.x} ${w.y}v1.6" stroke="#2e1d10" stroke-width=".04"/><path d="M${w.x-.12} ${w.y+.1}l-.06 .4" stroke="#fff" stroke-width=".04" opacity=".7"/>`});
  g.doors.forEach((d,i)=>{const hz=d.o==='h';o+=hz?`<rect x="${d.x}" y="${d.y-.2}" width="2" height=".4" fill="#9a8f80" stroke="#3a352c" stroke-width=".04"/><path d="M${d.x} ${d.y}v-.95" stroke="#2a190a" stroke-width=".26" stroke-linecap="round"/><path d="M${d.x} ${d.y}v-.95" stroke="#6b4423" stroke-width=".18" stroke-linecap="round"/><path d="M${d.x} ${d.y-.9}A.9.9 0 0 1 ${d.x+.9} ${d.y}" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width=".04" stroke-dasharray=".1 .1"/><circle cx="${d.x}" cy="${d.y-.3}" r=".05" fill="#c9a14a"/><circle cx="${d.x}" cy="${d.y-.7}" r=".05" fill="#c9a14a"/>`:`<path d="M${d.x} ${d.y}h.95" stroke="#2a190a" stroke-width=".26" stroke-linecap="round"/><path d="M${d.x} ${d.y}h.95" stroke="#6b4423" stroke-width=".18" stroke-linecap="round"/>`;if(i===0)o+=lp(d.x+1,d.y+1.1,2.4,'fire',.3)+`<path d="M${d.x+3.6} ${d.y+.5}v1.7" stroke="#3a2412" stroke-width=".14"/><path d="M${d.x+3.6} ${d.y+.7}h.9" stroke="#3a2412" stroke-width=".08"/><rect x="${d.x+4.1}" y="${d.y+.75}" width="1.5" height=".8" rx=".06" fill="#6a4220" stroke="#2a190a" stroke-width=".05"/><path d="M${d.x+4.5} ${d.y+1.1}h.7M${d.x+4.5} ${d.y+1.3}h.5" stroke="#e6c46a" stroke-width=".06"/><circle cx="${d.x+4.85}" cy="${d.y+1.0}" r=".1" fill="#c9a14a"/>`});
  return o+`<rect width="${W}" height="${H}" fill="#ff9a3a" opacity=".05"/>`}
-const RD={orman:rForest,magara:rCave,zindan:rDungeon,han:rInn,koy:rVillage,mahalle:rDistrict,pazar:rMarket,tapinak:rTemple,demirci:rSmithy,mezarlik:rCemetery,liman:rHarbor},GEN={orman:genForest,magara:genCave,han:genInn,zindan:genDungeon,koy:genVillage,mahalle:genDistrict,pazar:genMarket,tapinak:genTemple,demirci:genSmithy,mezarlik:genCemetery,liman:genHarbor};
+const RD={orman:rForest,magara:rCave,zindan:rDungeon,han:rInn,koy:rVillage,mahalle:rDistrict,pazar:rMarket,tapinak:rTemple,demirci:rSmithy,mezarlik:rCemetery,liman:rHarbor,kale:rFortress,maden:rMine,kanalizasyon:rSewer,buyucu_kulesi:rWizardTower},GEN={orman:genForest,magara:genCave,han:genInn,zindan:genDungeon,koy:genVillage,mahalle:genDistrict,pazar:genMarket,tapinak:genTemple,demirci:genSmithy,mezarlik:genCemetery,liman:genHarbor,kale:genFortress,maden:genMine,kanalizasyon:genSewer,buyucu_kulesi:genWizardTower};
 /* ---------- VARLIKLAR ---------- */
 const OS={chest:'<rect x="-.36" y="-.26" width=".72" height=".52" rx=".08" fill="#7a4a1d" stroke="#2b1708" stroke-width=".05"/><path d="M-.36-.12h.72M-.36 .04h.72M-.36 .18h.72" stroke="#4a2c10" stroke-width=".02"/><rect x="-.28" y="-.26" width=".08" height=".52" fill="#4a4d56"/><rect x=".2" y="-.26" width=".08" height=".52" fill="#4a4d56"/><rect x="-.07" y="-.08" width=".14" height=".16" rx=".02" fill="#d6a93a"/>',table:'<rect x="-.42" y="-.3" width=".84" height=".6" rx=".06" fill="#8a5a2c" stroke="#3a2412" stroke-width=".05"/><path d="M-.4-.1h.8M-.4 .1h.8" stroke="#6a4220" stroke-width=".025"/><circle cx="-.15" r=".07" fill="#e8e4d8"/><circle cx=".2" cy=".05" r=".07" fill="#e8e4d8"/>',door:'<rect x="-.45" y="-.12" width=".9" height=".24" fill="#6b4423" stroke="#2c1a0c" stroke-width=".05"/><circle cx=".3" r=".04" fill="#d6a93a"/>',tree:'<circle r=".46" fill="#1f4a22"/><circle cx="-.06" cy="-.06" r=".34" fill="#33702f"/><circle cx="-.14" cy="-.14" r=".16" fill="#5aa04a" opacity=".8"/>',rock:'<path d="M-.4 .22L-.28-.2L.05-.34L.36-.1L.42.2L0 .32Z" fill="#7d7a80" stroke="#37353b" stroke-width=".05"/>',pillar:'<circle r=".38" fill="#8d8a96" stroke="#33313b" stroke-width=".06"/><circle cx="-.1" cy="-.1" r=".16" fill="#b8b5c2" opacity=".7"/>',stairs:'<rect x="-.42" y="-.42" width=".84" height=".84" fill="#6b6272"/><path d="M-.42-.2h.84M-.42 0h.84M-.42.2h.84" stroke="#2d2833" stroke-width=".05"/>',altar:'<rect x="-.44" y="-.26" width=".88" height=".52" rx=".05" fill="#767282" stroke="#2c2a34" stroke-width=".05"/><circle cx="-.3" cy="-.34" r=".07" fill="#ffd27a"/><circle cx=".3" cy="-.34" r=".07" fill="#ffd27a"/>',fireplace:'<rect x="-.45" y="-.32" width=".9" height=".64" fill="#5d5a62" stroke="#2c2a30" stroke-width=".05"/><circle r=".28" fill="url(#fire)"/>',barrel:'<circle r=".36" fill="#7a4e26" stroke="#2f1d0e" stroke-width=".05"/><circle r=".3" fill="#8a5a2c"/><path d="M-.3 0h.6M0-.3v.6M-.21-.21l.42.42M.21-.21l-.42.42" stroke="#4a2c12" stroke-width=".025"/><circle r=".24" fill="none" stroke="#c9a14a" stroke-width=".04"/>'};
 function entSvg(e,labels){const x=e.x+.5,y=e.y+.5,id=esc(e.id),n=labels&&e.name?`<text y="${e.kind==='object'?.78:.86}" text-anchor="middle" font-size=".34" font-family="system-ui,sans-serif" fill="#fff" stroke="#000" stroke-width=".1" paint-order="stroke">${esc(e.name)}</text>`:'';
@@ -740,7 +864,7 @@ function renderScene(t,s,opt){const h=renderToString(s,opt);if(t&&'innerHTML'in 
 function serializeScene(s){return JSON.stringify(s)}
 function bad(m){throw new Error('Geçersiz sahne dosyası: '+m)}
 function chk(v,d){if(d>8||v==null)return;if(typeof v==='number'){if(!Number.isFinite(v))bad('sayı değeri sonsuz veya geçersiz')}else if(typeof v==='string'){if(!/^[\w#.,\- ]{0,2000}$/.test(v))bad('izin verilmeyen karakter')}else if(Array.isArray(v)){if(v.length>3000)bad('liste çok büyük');v.forEach(x=>chk(x,d+1))}else if(typeof v==='object')Object.values(v).forEach(x=>chk(x,d+1))}
-const NEED={orman:['clearings','path','trees','bushes','rocks','stumps','flowers'],magara:['grid','rooms','stalagmites','crystals','pebbles','puddles','dark'],han:['building','hall','kitchen','store','walls','doors','windows','bar','stools','fireplace','oven','tables','rugs','stairs','barrels'],zindan:['grid','rooms','doors','pillars','traps','chests','altar','tints'],koy:['square','road','branches','houses','fences','fields','gardens','trees','well','lamps','hay','entrances'],mahalle:['streets','blocks','buildings','courtyards','arcades','trees','lamps','drains','benches','entrances'],pazar:['square','lanes','shops','stalls','carts','crates','lamps','fountain','banners','entrances'],tapinak:['outer','nave','sanctuary','altar','pews','columns','windows','sideAltars','candles','lamps','banners','entrance','mosaic','steps'],demirci:['room','forge','chimney','workbench','anvil','waterTrough','racks','windows','tools','coal','bars','wood','door','bellows','quenchBucket','entrances'],mezarlik:['bounds','gate','walls','mausoleums','path','graves','statues','trees','shrubs','lamps','flowers','crypt','entrances'],liman:['water','quay','docks','vessels','warehouse','fishMarket','crane','crates','barrels','bollards','lamps','shoreline','entrances']}
+const NEED={orman:['clearings','path','trees','bushes','rocks','stumps','flowers'],magara:['grid','rooms','stalagmites','crystals','pebbles','puddles','dark'],han:['building','hall','kitchen','store','walls','doors','windows','bar','stools','fireplace','oven','tables','rugs','stairs','barrels'],zindan:['grid','rooms','doors','pillars','traps','chests','altar','tints'],koy:['square','road','branches','houses','fences','fields','gardens','trees','well','lamps','hay','entrances'],mahalle:['streets','blocks','buildings','courtyards','arcades','trees','lamps','drains','benches','entrances'],pazar:['square','lanes','shops','stalls','carts','crates','lamps','fountain','banners','entrances'],tapinak:['outer','nave','sanctuary','altar','pews','columns','windows','sideAltars','candles','lamps','banners','entrance','mosaic','steps'],demirci:['room','forge','chimney','workbench','anvil','waterTrough','racks','windows','tools','coal','bars','wood','door','bellows','quenchBucket','entrances'],mezarlik:['bounds','gate','walls','mausoleums','path','graves','statues','trees','shrubs','lamps','flowers','crypt','entrances'],liman:['water','quay','docks','vessels','warehouse','fishMarket','crane','crates','barrels','bollards','lamps','shoreline','entrances'],kale:['moat','wall','walls','towers','gate','gatehouse','keep','courtyard','barracks','stables','bridge','flags','well','siegeEngines','entrances'],maden:['chambers','tunnels','tracks','supportFrames','carts','oreVeins','shafts','pools','crystals','props','entrances'],kanalizasyon:['channels','walkways','chambers','grates','pipes','bridges','gates','ladders','debris','vents','entrances'],buyucu_kulesi:['cx','cy','outerR','innerR','rooms','walls','shelves','desks','crystals','runes','windows','portal','stairs','entrances']}
 
 // Asset Manifest V1 is separate from the scene document. Scene instances store references only.
 const ASSET_ID=/^[a-z0-9][a-z0-9._-]{0,95}$/i,ASSET_VERSION=/^[a-z0-9][a-z0-9._-]{0,31}$/i;
