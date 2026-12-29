@@ -92,19 +92,21 @@ BEGIN
     v_definition := replace(v_definition,v_old,v_new);
   END IF;
 
-  IF position('range_band' IN v_definition)=0 THEN
-    v_old := E'      ''creature_size'',v_creature_size,\n'
-      || E'      ''ammunition_required'',v_ammunition_required,';
-    v_new := E'      ''creature_size'',v_creature_size,\n'
+  IF position('-- DND2014_RANGE_RESULT_V1' IN v_definition)=0 THEN
+    v_old := E'  INSERT INTO gm_s02.receipts(id,permit_id,room_id,member_id,action_id,turn_no,result,expires_at)';
+    v_new := E'  -- DND2014_RANGE_RESULT_V1: add compact range evidence after the base result is built.\n'
+      || E'  v_request_result:=jsonb_set(v_request_result,''{result}'',\n'
+      || E'    (v_request_result->''result'')||jsonb_build_object(\n'
       || E'      ''range_normal_ft'',v_range_normal_ft,\n'
       || E'      ''range_long_ft'',v_range_long_ft,\n'
       || E'      ''target_distance_ft'',v_target_distance_ft,\n'
       || E'      ''range_disadvantage'',v_long_range_disadvantage,\n'
       || E'      ''range_band'',CASE WHEN NOT v_range_limited THEN ''not_applicable''\n'
-      || E'        WHEN v_long_range_disadvantage THEN ''long'' ELSE ''normal'' END,\n'
-      || E'      ''ammunition_required'',v_ammunition_required,';
+      || E'        WHEN v_long_range_disadvantage THEN ''long'' ELSE ''normal'' END\n'
+      || E'    ),true);\n'
+      || E'  INSERT INTO gm_s02.receipts(id,permit_id,room_id,member_id,action_id,turn_no,result,expires_at)';
     IF position(v_old IN v_definition)=0 THEN
-      RAISE EXCEPTION 'S02_WEAPON_RANGE_RESULT_ANCHOR_NOT_FOUND';
+      RAISE EXCEPTION 'S02_WEAPON_RANGE_RESULT_INSERT_ANCHOR_NOT_FOUND';
     END IF;
     v_definition := replace(v_definition,v_old,v_new);
   END IF;
