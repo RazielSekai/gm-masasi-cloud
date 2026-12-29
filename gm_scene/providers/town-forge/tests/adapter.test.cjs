@@ -4,7 +4,7 @@ const {
   generateTownForgeMap,
   TOWN_FORGE_SIZES,
   TOWN_FORGE_TERRAINS
-} = require("../dist/index.js");
+} = require("../dist/src/index.js");
 
 const stable = (value) => JSON.stringify(value);
 
