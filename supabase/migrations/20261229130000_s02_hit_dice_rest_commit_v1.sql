@@ -235,7 +235,7 @@ $old$;
   IF v_request_data->>'kind'='short' AND v_rest_count>0 THEN
     INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content)
     VALUES (v_room.id,v_room.turn_no,v_member,'roll',
-      format('Can Zarları · %s × d%s · Dayanıklılık %+s · %s zar sonucu',
+      format('Can Zarları · %s × d%s · Dayanıklılık %s · %s zar sonucu',
         v_rest_count,v_hit_die,v_con_modifier,v_rolls::text));
   END IF;
 
