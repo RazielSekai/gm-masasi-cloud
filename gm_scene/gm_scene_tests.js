@@ -283,7 +283,7 @@ T('24. On iki yeni mekân ailesinde 360 seed fiziksel yerleşim ve JSON denetimi
  let audited=0;
  for(const type of types)for(let i=0;i<30;i++){
   const seed='EXTENDED-LAYOUT-'+String(i).padStart(2,'0'),scene=G(type,seed);
-  A.strictEqual(scene.generatorVersion,'1.7.0',type+' motor sürümü');
+  A.strictEqual(scene.generatorVersion,'1.8.0',type+' motor sürümü');
   A.strictEqual(scene.schemaVersion,1,type+' kayıt şeması değişmemeli');
   const errors=E.auditExtendedScene(scene);
   A.strictEqual(errors.length,0,type+' '+seed+' yerleşim çakışması: '+errors.join('; '));
@@ -318,6 +318,35 @@ T('26. On iki yeni mekân küçük/standart/büyük harita sınırlarında çak�
   A.ok(svg.length>3000,type+' '+label+' SVG çıktısı eksik');
  }
  return'12 aile × 3 ölçek = 36 harita boyutu kontrolü';
+});
+
+
+T('27. On iki mekân için malzeme, kabartma, yüzey ve ışık ayrıntısı çiziliyor',()=>{
+ const types=['kale','maden','kanalizasyon','buyucu_kulesi','bataklik','col','tundra','harabe','gemi','malikane','kale_alti_zindan','tarikat_mabedi'];
+ const signatures={
+  kale:['art-stone','art-floor','stroke="#e1d6c5"'],
+  maden:['art-stone','filter="url(#glow)"','stroke="#b9ab92"'],
+  kanalizasyon:['art-floor','art-water-light','stroke="#c2bba9"'],
+  buyucu_kulesi:['art-floor','filter="url(#glow)"','stroke="#e4c9fa"'],
+  bataklik:['art-moss','stroke="#86b3a4"','stroke="#563c27"'],
+  col:['art-sand','stroke="#f1d29c"','stroke="#9fb36b"'],
+  tundra:['art-ice','stroke="#f4ffff"','stroke="#789b9e"'],
+  harabe:['art-floor','stroke="#d5c5a4"','stroke="#82945b"'],
+  gemi:['art-wood','stroke="#d4a56b"','stroke="#d8b47b"'],
+  malikane:['art-stone','art-floor','stroke="#d7e6d6"'],
+  kale_alti_zindan:['art-floor','art-stone','stroke="#e5a25c"'],
+  tarikat_mabedi:['art-floor','stroke="#d5b88e"','stroke="#e2bd8d"']
+ };
+ for(const type of types){
+  const scene=G(type,'ART-PASS-18');
+  const before=JSON.stringify(scene.geometry);
+  const svg=E.renderToString(scene,{zoom:true});
+  for(const part of signatures[type])A.ok(svg.includes(part),type+' çizim ayrıntısı eksik: '+part);
+  A.ok(svg.length>22000,type+' malzeme/çizim katmanı beklenenden az');
+  A.strictEqual(JSON.stringify(scene.geometry),before,type+' çizim geometriyi değiştirmemeli');
+  A.strictEqual(E.renderToString(scene,{zoom:true}),svg,type+' çizim deterministik olmalı');
+ }
+ return'12/12 ailede zemin/duvar malzemesi, çizgi/kabartma ve yerel ışık/çevre ayrıntısı doğrulandı';
 });
 
 for(const r of R)console.log(r[0].padEnd(6),r[1],r[2]?'→ '+r[2]:'');console.log('\nSonuç:',R.filter(r=>r[0]==='GEÇTİ').length+'/'+R.length,'geçti');process.exit(R.some(r=>r[0]==='KALDI')?1:0);
