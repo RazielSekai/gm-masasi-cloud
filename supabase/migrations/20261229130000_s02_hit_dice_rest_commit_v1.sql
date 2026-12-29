@@ -489,5 +489,130 @@ ALTER FUNCTION public.s02_apply_class_feature_rest_v1(text,text,text) OWNER TO p
 REVOKE ALL ON FUNCTION public.s02_apply_class_feature_rest_v1(text,text,text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.s02_apply_class_feature_rest_v1(text,text,text) TO authenticated;
 
+-- Legacy S-02 save remains available for cached authenticated clients, but
+-- it cannot write live HP, Hit Die balances or progression metadata. The
+-- new JWT-verified gm-character-save Edge Function owns those projections.
+CREATE OR REPLACE FUNCTION public.s02_save(
+  p_code text,
+  p_invite text,
+  p_character jsonb
+) RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'pg_catalog'
+AS $legacy_save$
+DECLARE
+  v_room public.dnd_rooms;
+  v_member uuid;
+  v_existing jsonb;
+  v_after jsonb;
+  v_old_inventory jsonb;
+  v_new_inventory jsonb;
+  v_saved boolean;
+  v_preserve_runtime boolean := false;
+  v_old_hp integer;
+  v_new_max_hp integer;
+  v_field text;
+  v_server_fields text[] := ARRAY[
+    'hitDie','hitDice','hitDiceSpent','hpGains',
+    'classProgressionV1','classLevels','classOrder',
+    'classResources','resources','proficiencyBonus',
+    'savingThrowProficiencies','restLog'
+  ];
+BEGIN
+  IF p_character IS NULL OR jsonb_typeof(p_character) IS DISTINCT FROM 'object' THEN
+    RAISE EXCEPTION 'Karakter verisi JSON nesnesi olmalı.';
+  END IF;
+
+  v_room := gm_s02.room(p_code);
+  IF v_room.invite_key IS DISTINCT FROM trim(p_invite) THEN
+    RAISE EXCEPTION 'Oda doğrulanamadı';
+  END IF;
+  v_member := gm_s02.member(v_room.id);
+
+  SELECT coalesce(character,'{}'::jsonb)
+    INTO v_existing
+    FROM public.dnd_players
+   WHERE id=v_member AND room_id=v_room.id AND role='player'
+   FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Karakter kaydı bulunamadı'; END IF;
+
+  v_preserve_runtime :=
+    jsonb_typeof(v_existing->'hp')='number'
+    AND jsonb_typeof(v_existing->'maxHp')='number';
+  IF v_preserve_runtime THEN
+    v_old_hp := (v_existing->>'hp')::integer;
+    FOREACH v_field IN ARRAY v_server_fields LOOP
+      IF v_existing ? v_field THEN
+        p_character := jsonb_set(p_character,ARRAY[v_field],v_existing->v_field,true);
+      ELSE
+        p_character := p_character - v_field;
+      END IF;
+    END LOOP;
+
+    -- Hit Dice spent lives in inventoryState on older character records.
+    v_old_inventory := CASE WHEN jsonb_typeof(v_existing->'inventoryState')='object'
+                            THEN v_existing->'inventoryState' ELSE '{}'::jsonb END;
+    v_new_inventory := CASE WHEN jsonb_typeof(p_character->'inventoryState')='object'
+                            THEN p_character->'inventoryState' ELSE '{}'::jsonb END;
+    IF v_old_inventory ? 'hitDiceSpent' THEN
+      v_new_inventory := jsonb_set(
+        v_new_inventory,'{hitDiceSpent}',v_old_inventory->'hitDiceSpent',true
+      );
+    ELSE
+      v_new_inventory := v_new_inventory - 'hitDiceSpent';
+    END IF;
+    p_character := jsonb_set(p_character,'{inventoryState}',v_new_inventory,true);
+
+    -- Prevent the legacy V4 validator's historical max-HP delta from
+    -- restoring current HP. It may still derive the new maximum from CON.
+    PERFORM set_config('gm_combat.hp_write_authorized','on',true);
+    PERFORM set_config('gm_death2014.applying','on',true);
+  END IF;
+
+  v_saved := public.dnd_save_character_v4(
+    p_code,p_invite,v_member,p_character
+  );
+  IF NOT coalesce(v_saved,false) THEN
+    PERFORM set_config('gm_combat.hp_write_authorized','off',true);
+    PERFORM set_config('gm_death2014.applying','off',true);
+    RETURN false;
+  END IF;
+
+  IF v_preserve_runtime THEN
+    SELECT coalesce(character,'{}'::jsonb)
+      INTO v_after
+      FROM public.dnd_players
+     WHERE id=v_member AND room_id=v_room.id AND role='player'
+     FOR UPDATE;
+
+    v_new_max_hp := CASE
+      WHEN coalesce(v_after->>'maxHp','') ~ '^[0-9]+
+
+NOTIFY pgrst, 'reload schema';
+COMMIT;
+
+        THEN greatest(1,(v_after->>'maxHp')::integer)
+      ELSE greatest(1,(v_existing->>'maxHp')::integer)
+    END;
+    v_after := jsonb_set(
+      v_after,'{hp}',to_jsonb(least(greatest(0,v_old_hp),v_new_max_hp)),true
+    );
+    UPDATE public.dnd_players
+       SET character=v_after
+     WHERE id=v_member AND room_id=v_room.id AND role='player';
+
+    PERFORM set_config('gm_combat.hp_write_authorized','off',true);
+    PERFORM set_config('gm_death2014.applying','off',true);
+  END IF;
+
+  RETURN true;
+END;
+$legacy_save$;
+
+ALTER FUNCTION public.s02_save(text,text,jsonb) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.s02_save(text,text,jsonb) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.s02_save(text,text,jsonb) TO authenticated;
+
 NOTIFY pgrst, 'reload schema';
 COMMIT;
