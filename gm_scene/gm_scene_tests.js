@@ -202,11 +202,13 @@ T('13c. İlk beş mekânda fiziksel yerleşim çakışma denetimi (150 seed)',()
    A.ok(!doorBoxes.some(d=>overlap(barrelBoxes[a],d,.04)),seed+' han fıçısı kapıyı kapatıyor');
    for(let b=a+1;b<barrelBoxes.length;b++)A.ok(!overlap(barrelBoxes[a],barrelBoxes[b],.02),seed+' han fıçıları çakışıyor');
   }
-  for(const p of inn.storageProps||[]){
-   const pb={x:p.x-.48,y:p.y-.48,w:.96,h:.96};
+  const storageBoxes=(inn.storageProps||[]).map(p=>({x:p.x-.48,y:p.y-.48,w:.96,h:.96}));
+  for(let a=0;a<storageBoxes.length;a++){
+   const pb=storageBoxes[a];
    A.ok(!overlap(pb,stairs,.04)&&!overlap(pb,inn.oven,.04)&&!overlap(pb,inn.counter,.04),seed+' han depo eşyası merdiven/tezgâh ile çakışıyor');
    A.ok(!doorBoxes.some(d=>overlap(pb,d,.04)),seed+' han depo eşyası kapıyı kapatıyor');
    A.ok(!barrelBoxes.some(b=>overlap(pb,b,.04)),seed+' han depo eşyası fıçıyla çakışıyor');
+   for(let b=a+1;b<storageBoxes.length;b++)A.ok(!overlap(pb,storageBoxes[b],.02),seed+' han depo eşyaları üst üste');
   }
 
   const dungeon=G('zindan',seed).geometry,fixtures=dungeon.fixtures||[];
