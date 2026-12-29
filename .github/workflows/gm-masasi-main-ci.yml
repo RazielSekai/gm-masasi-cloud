@@ -395,10 +395,12 @@ jobs:
             20261226230000_v5_turn_economy_and_advance_v1.sql; do
             psql -v ON_ERROR_STOP=1 -X -f "supabase/migrations/${migration}"
           done
-      - name: Apply Harita Motoru asset manifest and eleven-family scene migration
+      - name: Apply Harita Motoru versioned asset manifest registry
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229140000_s02_scene_asset_manifest_v1.sql
       - name: Apply object-library import contract and Storage bucket migration
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229150000_s02_scene_asset_import_contract_v1.sql
+      - name: Extend server scene-save contract to fifteen families
+        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229170000_s02_scene_fifteen_families_v1.sql
       - name: Seed GM-approved active encounter and S-02 initiative receipts
         run: |
           psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/npc-roster.sql
@@ -407,6 +409,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-scene-asset-manifest-v1.sql
       - name: S-02 source-library import metadata, state options and placement acceptance
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-scene-asset-import-contract-v1.sql
+      - name: S-02 four new scene families persistence acceptance
+        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-scene-fifteen-families-v1.sql
       - name: Install Second Wind class feature migration
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228215113_s02_second_wind_2014.sql
       - name: Install Paladin Lay on Hands class feature migration
