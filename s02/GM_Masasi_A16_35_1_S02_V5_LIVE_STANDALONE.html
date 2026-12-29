@@ -6279,6 +6279,8 @@ ${stateControlFor(entity)}`:''}
     return `<span class="spell-art spell-art-${key}${large?' spell-art-large':''}" role="img" aria-label="${esc(title)} okulu simgesi" title="${esc(title)}"><svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">${drawings[key]}</svg></span>`;
   }
   function attacksPerAttackAction(c){
+    const projected=Number(c?.classProgressionV1?.combatRules?.extraAttackCount);
+    if(Number.isInteger(projected)&&projected>=1&&projected<=4)return projected;
     const level=Number(c?.level||1);let attacks=1;
     if(['Barbarian','Fighter','Monk','Paladin','Ranger'].includes(c?.class)&&level>=5)attacks=2;
     if(c?.class==='Fighter'&&level>=11)attacks=3;
