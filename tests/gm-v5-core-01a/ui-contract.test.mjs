@@ -40,7 +40,7 @@ test("Canonical A16.35.1 standalone interface embeds the V5 encounter control", 
   assert.match(html, /data-v5-encounter-title/);
   assert.match(html, /data-v5-advance-turn/);
   assert.match(html, /submitAdvanceTurn/);
-  const bodyEnd = html.indexOf("\\n</body>\\n</html>");
+  const bodyEnd = html.indexOf("\n</body>\n</html>");
   assert.ok(bodyEnd > 0);
   assert.ok(html.indexOf("GM Masası V5 standalone bundle: s02/v5-encounter.js") < bodyEnd);
 });
