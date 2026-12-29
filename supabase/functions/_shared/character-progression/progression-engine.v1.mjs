@@ -887,6 +887,18 @@ export function deriveCharacterProgression(catalog, inputCharacter, derivedConte
         featureId: feature.id
       };
     });
+  if ((levels.warlock ?? 0) >= 5) {
+    const invocations = Array.isArray(character.classChoices?.warlock?.invocations)
+      ? character.classChoices.warlock.invocations : [];
+    if (invocations.includes("thirsting_blade")) {
+      extraAttackSources.push({
+        classKey: "warlock",
+        classLevel: 5,
+        attacks: 2,
+        featureId: "warlock:invocation:thirsting_blade"
+      });
+    }
+  }
   const extraAttackCount = extraAttackSources.length
     ? Math.max(...extraAttackSources.map(source => source.attacks))
     : 1;
