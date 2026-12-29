@@ -12,7 +12,7 @@ T('3. Yirmi üç sahne ailesi ayrı geometri ve mekânsal öğeler üretiyor',()
  const fr=G('kale','X-1').geometry,mn=G('maden','X-1').geometry,sw=G('kanalizasyon','X-1').geometry,wt=G('buyucu_kulesi','X-1').geometry;
  const bs=G('bataklik','X-1').geometry,ds=G('col','X-1').geometry,tn=G('tundra','X-1').geometry,ru=G('harabe','X-1').geometry,sh=G('gemi','X-1').geometry,ma=G('malikane','X-1').geometry,uc=G('kale_alti_zindan','X-1').geometry,cu=G('tarikat_mabedi','X-1').geometry;
  A.ok(f.trees.length>60&&!f.grid&&!f.walls);A.ok(c.grid&&!c.doors&&c.crystals.length>0&&c.stalagmites.length>0);
- A.ok(h.walls.length>5&&h.tables.length>=3&&h.fireplace);A.ok(d.rooms.length>=4&&d.doors.length>=3&&d.altar&&d.chests.length>=3);
+ A.ok(h.walls.length>5&&h.tables.length>=3&&h.fireplace);A.ok(d.rooms.length>=4,'zindan oda sayısı yetersiz: '+d.rooms.length);A.ok(d.doors.length>=3,'zindan kapı sayısı yetersiz: '+d.doors.length);A.ok(!!d.altar,'zindan sunak eksik');A.ok(d.chests.length>=3,'zindan sandık sayısı yetersiz: '+d.chests.length);
  const ratio=g=>g.grid.join('').split('').filter(x=>x!=='#').length/g.grid.join('').length;A.ok(ratio(c)<.45&&ratio(d)<.45);
  A.ok(v.houses.length>=8&&v.fields.length>=2&&v.well&&v.fences.length>=6&&v.entrances.length===2);
  A.ok(dt.blocks.length===6&&dt.buildings.length>=12&&dt.courtyards.length===6&&dt.arcades.length>=2&&dt.entrances.length===4);
