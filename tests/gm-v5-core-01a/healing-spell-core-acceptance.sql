@@ -147,7 +147,7 @@ BEGIN
   INSERT INTO gm_s02.permits(id,room_id,member_id,action_id,turn_no,ability,skill,mode,
     expires_at,content_hash,sheet_revision)
   VALUES(v_permit,v_room,v_pc,v_action,v_room_row.turn_no,'int',NULL,'normal',
-    now()+interval '5 minutes',encode(digest(convert_to(v_receipt::text,'UTF8'),'sha256'),'hex'),v_binding.revision);
+    now()+interval '5 minutes',repeat('a',64),v_binding.revision);
   INSERT INTO gm_s02.receipts(id,permit_id,room_id,member_id,action_id,turn_no,result,expires_at,consumed_at)
   VALUES(v_receipt,v_permit,v_room,v_pc,v_action,v_room_row.turn_no,v_roll,now()+interval '1 year',now());
   v_rpc_result:=jsonb_build_object('receipt_id',v_receipt,'request_kind','spell_healing','result',v_roll);
@@ -209,7 +209,7 @@ BEGIN
   INSERT INTO gm_s02.permits(id,room_id,member_id,action_id,turn_no,ability,skill,mode,
     expires_at,content_hash,sheet_revision)
   VALUES(v_permit,v_room,v_pc,v_action,v_room_row.turn_no,'int',NULL,'normal',
-    now()+interval '5 minutes',encode(digest(convert_to(v_receipt::text,'UTF8'),'sha256'),'hex'),v_binding.revision);
+    now()+interval '5 minutes',repeat('a',64),v_binding.revision);
   INSERT INTO gm_s02.receipts(id,permit_id,room_id,member_id,action_id,turn_no,result,expires_at,consumed_at)
   VALUES(v_receipt,v_permit,v_room,v_pc,v_action,v_room_row.turn_no,v_roll,now()+interval '1 year',now());
   v_rpc_result:=jsonb_build_object('receipt_id',v_receipt,'request_kind','spell_healing','result',v_roll);
@@ -269,7 +269,7 @@ BEGIN
   INSERT INTO gm_s02.permits(id,room_id,member_id,action_id,turn_no,ability,skill,mode,
     expires_at,content_hash,sheet_revision)
   VALUES(v_permit,v_room,v_pc,v_action,v_room_row.turn_no,'int',NULL,'normal',
-    now()+interval '5 minutes',encode(digest(convert_to(v_receipt::text,'UTF8'),'sha256'),'hex'),v_binding.revision);
+    now()+interval '5 minutes',repeat('a',64),v_binding.revision);
   INSERT INTO gm_s02.receipts(id,permit_id,room_id,member_id,action_id,turn_no,result,expires_at,consumed_at)
   VALUES(v_receipt,v_permit,v_room,v_pc,v_action,v_room_row.turn_no,v_roll,now()+interval '1 year',now());
   v_rpc_result:=jsonb_build_object('receipt_id',v_receipt,'request_kind','spell_healing','result',v_roll);
