@@ -37,6 +37,15 @@ BEGIN
     v_definition := replace(v_definition,v_old,v_new);
   END IF;
 
+  IF position('v_long_range_disadvantage boolean' IN v_definition)=0 THEN
+    v_old := E'  v_range_grid jsonb;';
+    v_new := v_old || E'\n  v_long_range_disadvantage boolean := false;';
+    IF position(v_old IN v_definition)=0 THEN
+      RAISE EXCEPTION 'S02_WEAPON_RANGE_LONG_DISADVANTAGE_DECLARATION_ANCHOR_NOT_FOUND';
+    END IF;
+    v_definition := replace(v_definition,v_old,v_new);
+  END IF;
+
   IF position('-- DND2014_RANGE_ENFORCEMENT_V1' IN v_definition)=0 THEN
     v_old := E'  v_ranged:=v_weapon->>''equippedSlot''=''rangedWeapon''\n'
       || E'    OR v_properties ? ''A''\n'
@@ -83,7 +92,7 @@ BEGIN
     v_definition := replace(v_definition,v_old,v_new);
   END IF;
 
-  IF position('range_normal_ft' IN v_definition)=0 THEN
+  IF position('range_band' IN v_definition)=0 THEN
     v_old := E'      ''creature_size'',v_creature_size,\n'
       || E'      ''ammunition_required'',v_ammunition_required,';
     v_new := E'      ''creature_size'',v_creature_size,\n'
