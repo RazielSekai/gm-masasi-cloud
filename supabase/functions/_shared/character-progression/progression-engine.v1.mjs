@@ -801,7 +801,12 @@ export function deriveCharacterProgression(catalog, inputCharacter, derivedConte
     const selected = getSubclassSelection(character, key, primary);
     subclasses[key] = resolveSubclass(definition, selected);
     const level = levels[key];
-    const features = getClassFeatures(key, definition, level, subclasses[key]);
+    let features = getClassFeatures(key, definition, level, subclasses[key]);
+    if (unarmoredDefenseSource && (key === "barbarian" || key === "monk")) {
+      features = features.filter(feature =>
+        !["zirhsiz savunma", "unarmored defense"].includes(normalizeText(feature.name))
+      );
+    }
     allFeatures.push(...features);
     const resources = buildClassResources(key, definition, level, ability.scores, subclasses[key], pb);
     for (const [resourceId, resource] of Object.entries(resources)) {
