@@ -85,7 +85,7 @@ BEGIN
     v_definition := replace(v_definition,v_old,v_new);
   END IF;
 
-  IF position('range_normal_ft',v_definition)=0 THEN
+  IF position('range_normal_ft' IN v_definition)=0 THEN
     v_old := E'      ''creature_size'',v_creature_size,\n'
       || E'      ''ammunition_required'',v_ammunition_required,';
     v_new := E'      ''creature_size'',v_creature_size,\n'
