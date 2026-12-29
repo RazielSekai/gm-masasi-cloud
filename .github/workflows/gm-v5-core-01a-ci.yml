@@ -370,7 +370,7 @@ jobs:
       - name: Apply 2014 Death Saves state to mixed V5 and S-02 fixture
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226180000_death_saves_2014.sql
       - name: Apply 2014 server-owned healing spell effects
-        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229120000_v5_2014_healing_spell_core_v1.sql
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229095007_v5_2014_healing_spell_core_v1.sql
       - name: Prove player-bound movement, diagonal costs, map collision and Rogue Cunning Action Dash
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-rogue-cunning-action-movement-2014.sql
       - name: Prove 2014 Cure Wounds, Healing Word, slot economy and Death Saves recovery
