@@ -152,6 +152,7 @@ BEGIN
   v_resource_key text;
   v_resource jsonb;
   v_hit_dice jsonb;
+  v_hit_dice_count integer := 0;
   v_spent_map jsonb;
   v_spent_storage jsonb;
   v_selection jsonb;
@@ -287,6 +288,7 @@ $old$;
     END IF;
     v_total_hit_dice := v_total_hit_dice + (v_die_item::text)::integer;
   END LOOP;
+  SELECT count(*)::integer INTO v_hit_dice_count FROM jsonb_object_keys(v_hit_dice);
   IF v_total_hit_dice <> v_level OR v_total_hit_dice NOT BETWEEN 1 AND 20 THEN
     RAISE EXCEPTION 'S02_HIT_DICE_POOL_LEVEL_MISMATCH';
   END IF;
@@ -409,7 +411,7 @@ $old$;
     END IF;
     v_selection := v_applied_data->'hitDiceToRecover';
   ELSE
-    IF jsonb_object_length(v_hit_dice)<>1 AND v_applied_data ? 'hitDiceCount' THEN
+    IF v_hit_dice_count<>1 AND v_applied_data ? 'hitDiceCount' THEN
       RAISE EXCEPTION 'S02_HIT_DICE_REST_TYPED_SELECTION_REQUIRED';
     END IF;
     v_selection := jsonb_build_object('d'||v_hit_die::text,v_rest_count);
@@ -498,7 +500,7 @@ $old$;
   END IF;
 
   -- Store a scalar for the historical single-pool format and a map for multiclass.
-  IF jsonb_object_length(v_hit_dice)=1 THEN
+  IF v_hit_dice_count=1 THEN
     FOR v_die_key,v_die_item IN SELECT key,value FROM jsonb_each(v_hit_dice)
     LOOP
       v_spent_storage := to_jsonb(coalesce((v_spent_map->>v_die_key)::integer,0));
