@@ -148,7 +148,14 @@ export function generateTownForgeMap(input: GenerateTownForgeOptions): TownForge
     showRoads: input.roads !== false,
     showForest: input.forest !== false,
     overrides: {
-      ...(input.landmarks || {})
+      walls: input.landmarks?.walls,
+      castle: input.landmarks?.castle,
+      cathedral: input.landmarks?.temple,
+      market: input.landmarks?.market,
+      barracks: input.landmarks?.barracks,
+      tower: input.landmarks?.tower,
+      farmDensity: input.landmarks?.farmDensity,
+      forestDensity: input.landmarks?.forestDensity
     }
   };
   const sourceScene = generateTown(terrain, seed, options);
