@@ -25,6 +25,9 @@ DECLARE
   v_attempt integer;
   v_seed integer;
   v_seed_slot integer;
+  v_binding_rows integer;
+  v_binding_revision bigint;
+  v_approved_revision bigint;
   v_goblin text := 'npc:goblin';
   v_marker text;
   v_resource integer;
@@ -314,9 +317,18 @@ BEGIN
          ))
        ),true
      )
-   WHERE room_id=v_room AND member_id=v_player_two AND approved_revision=revision;
+   WHERE room_id=v_room AND member_id=v_player_two;
+  GET DIAGNOSTICS v_binding_rows=ROW_COUNT;
+  SELECT revision,approved_revision INTO v_binding_revision,v_approved_revision
+    FROM gm_s02.bindings
+   WHERE room_id=v_room AND member_id=v_player_two;
+  IF v_binding_rows<>1 OR v_binding_revision IS DISTINCT FROM v_approved_revision THEN
+    RAISE EXCEPTION 'V5_BARBARIAN_RAGE_ATTACK_APPROVED_SHEET_FIXTURE_INVALID: rows=% revision=% approved=%',
+      v_binding_rows,v_binding_revision,v_approved_revision;
+  END IF;
   UPDATE gm_combat.combatant_states
-     SET ability_scores=jsonb_build_object('str',16,'dex',14,'con',14,'int',8,'wis',10,'cha',10),
+     SET source_revision=v_binding_revision,
+         ability_scores=jsonb_build_object('str',16,'dex',14,'con',14,'int',8,'wis',10,'cha',10),
          sheet_snapshot=jsonb_set(
            jsonb_set(coalesce(sheet_snapshot,'{}'::jsonb),'{abilityScores}',
              jsonb_build_object('str',16,'dex',14,'con',14,'int',8,'wis',10,'cha',10),true),
