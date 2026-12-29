@@ -351,6 +351,17 @@ test("S-02 exposes a distinct off-hand bonus attack only for eligible two-weapon
   assert.match(html, /BONUS EYLEMİ — İKİ SİLAHLA DÖVÜŞ/);
 });
 
+test("2014 HP normalization clamps to the new maximum without healing on level-up", () => {
+  const normalize = sourceBlock(
+    html,
+    "function normalizeCharacterRaw(input={})",
+    "function normalizeCharacter(input={})",
+    "2014 current HP projection"
+  );
+  assert.match(normalize, /const hp=clamp\(hpValue,0,maxHp\)/);
+  assert.doesNotMatch(normalize, /hpValue=Number\(c\.hp\)\+\(maxHp-Number\(c\.maxHp\)\)/);
+});
+
 test("2014 short/long rest UI selects typed Hit Dice pools and never rolls or writes HP locally", () => {
   const rest = sourceBlock(
     html,
