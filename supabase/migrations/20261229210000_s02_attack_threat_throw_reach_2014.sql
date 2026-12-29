@@ -76,12 +76,13 @@ BEGIN
         v_y:=p_from_y+0.5+v_dy*v_t;
         v_cell_x:=floor(v_x)::integer;
         v_cell_y:=floor(v_y)::integer;
-        IF (v_cell_x=v_cell_x AND v_cell_y=v_cell_y) THEN
-          v_row:=p_scene #>> ARRAY['geometry','grid',v_cell_y::text];
-          IF v_row IS NULL OR char_length(v_row)<>v_width
-             OR substr(v_row,v_cell_x+1,1) NOT IN ('.',',') THEN
-            RETURN false;
-          END IF;
+        IF v_cell_x<0 OR v_cell_y<0 OR v_cell_x>=v_width OR v_cell_y>=v_height THEN
+          RETURN false;
+        END IF;
+        v_row:=p_scene #>> ARRAY['geometry','grid',v_cell_y::text];
+        IF v_row IS NULL OR char_length(v_row)<>v_width
+           OR substr(v_row,v_cell_x+1,1) NOT IN ('.',',') THEN
+          RETURN false;
         END IF;
       END LOOP;
     END IF;
