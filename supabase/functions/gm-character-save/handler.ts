@@ -350,7 +350,8 @@ export function createHandler(deps: Deps = {}): (request: Request) => Promise<Re
         if (!/^\d{1,2}$/.test(ack)) throw new SaveError(422, "LEVEL_UP_ACK_INVALID", "Seviye onayı geçersiz.");
         const ackLevel = Number(ack);
         const pending = (Array.isArray(projection.pendingChoices) ? projection.pendingChoices : [])
-          .filter((choice: unknown) => isObj(choice) && Number(choice.classLevel) === ackLevel);
+          .filter((choice: unknown) => isObj(choice) &&
+            Number(choice.characterLevel ?? choice.classLevel) === ackLevel);
         const blockers = customSubclass ? pending.filter((choice: Obj) => choice.type !== "subclass") : pending;
         if (blockers.length) {
           throw new SaveError(422, "LEVEL_UP_CHOICES_PENDING",
