@@ -1405,7 +1405,7 @@ function refineExtendedGeometry(type,g,W,H,seed){
   g.gates=[{x:W*.425,y:my-.52,w:1.0,h:1.04,open:false},{x:W*.755,y:my-.5,w:1.0,h:1.0,open:true}];
   g.ladders=[{x:W*.12,y:H*.16,h:2.35},{x:W*.9,y:H*.78,h:2.35}];
   const channelPaths=g.channels.map(c=>c.points),walkPaths=g.walkways.map(w=>[{x:w.x,y:w.y+w.h/2},{x:w.x+w.w,y:w.y+w.h/2}]);
-  g.debris=safeScatter(r,12,W,H,.14,p=>pathNear(channelPaths,p,.72)||pathNear(walkPaths,p,.55)||g.bridges.some(b=>rectContainsPoint(b,p,.12))||g.chambers.some(c=>Math.hypot(c.x-p.x,c.y-p.y)<c.r+.35),.34,.75).map((p,i)=>({x:p.x,y:p.y,kind:i%4}));
+  g.debris=safeScatter(r,12,W,H,.14,p=>pathNear(channelPaths,p,.72)||g.walkways.some(w=>rectContainsPoint(w,p,.12))||g.bridges.some(b=>rectContainsPoint(b,p,.12))||g.chambers.some(c=>Math.hypot(c.x-p.x,c.y-p.y)<c.r+.35),.34,.75).map((p,i)=>({x:p.x,y:p.y,kind:i%4}));
   g.vents=[{x:W*.13,y:H*.075,r:.32},{x:W*.38,y:H*.075,r:.32},{x:W*.65,y:H*.075,r:.32},{x:W*.88,y:H*.075,r:.32}];
   g.pumpStations=[{x:W*.12,y:H*.59,r:.58},{x:W*.89,y:H*.42,r:.56}];
  }
@@ -1448,12 +1448,12 @@ function refineExtendedGeometry(type,g,W,H,seed){
   g.pools=[{x:g.oasis.x,y:g.oasis.y,rx:1.38,ry:.78},{x:g.oasis.x-.62,y:g.oasis.y+.22,rx:.48,ry:.28}];
   g.well={x:g.oasis.x+2.0,y:g.oasis.y+.1,r:.30};
   g.trail=[{x:.35,y:H*.88},{x:W*.12,y:H*.82},{x:W*.25,y:H*.72},{x:W*.38,y:H*.63},{x:W*.52,y:H*.52},{x:W*.67,y:H*.39},{x:W*.80,y:H*.23}];
-  g.tents=[{x:W*.065,y:H*.57,w:1.55,h:1.15,kind:0},{x:W*.115,y:H*.67,w:1.75,h:1.25,kind:1},{x:W*.055,y:H*.77,w:1.45,h:1.1,kind:0}];
+  g.tents=[{x:W*.045,y:H*.12,w:1.45,h:1.1,kind:0},{x:W*.045,y:H*.26,w:1.55,h:1.15,kind:1},{x:W*.045,y:H*.40,w:1.4,h:1.05,kind:0}];
   g.palms=Array.from({length:6},(_,i)=>{const a=i*Math.PI/3;return{x:g.oasis.x+Math.cos(a)*2.4,y:g.oasis.y+Math.sin(a)*1.5,h:.92+(i%3)*.16,a};});
   const canyonBox={x:g.canyon.x,y:g.canyon.y,w:g.canyon.w,h:g.canyon.h};
   g.rocks=safeScatter(r,11,W,H,.20,p=>rectContainsPoint(canyonBox,p,.45)||pathNear([g.trail],p,.72)||ellipseContainsPoint(g.oasis,p,.65)||g.tents.some(t=>rectContainsPoint(t,p,.45))||g.palms.some(t=>Math.hypot(t.x-p.x,t.y-p.y)<.85),.55,.8).map((p,i)=>({x:p.x,y:p.y,r:.20+(i%3)*.11}));
   g.dunes=Array.from({length:12},(_,i)=>({x:r.r(-1,W+1),y:H*(.08+(i%6)*.16),w:r.r(2.1,5),h:r.r(.4,1.0)}));
-  g.waystone={x:W*.26,y:H*.57,r:.56};
+  g.waystone={x:W*.115,y:H*.55,r:.56};
  }
  if(type==='tundra'){
   g.frozenLake={x:W*.60,y:H*.47,rx:W*.145,ry:H*.16};
@@ -1530,7 +1530,7 @@ function refineExtendedGeometry(type,g,W,H,seed){
   g.rooms=[{x:leftX,y:topY,w:sideW,h:topH,kind:'guard-post'},{x:midX,y:topY,w:midW,h:topH,kind:'interrogation'},{x:rightX,y:topY,w:sideW,h:topH,kind:'crypt'},{x:leftX,y:midY,w:sideW,h:midH,kind:'cells'},{x:midX,y:midY,w:midW,h:midH,kind:'central-hall'},{x:rightX,y:midY,w:sideW,h:midH,kind:'chapel'},{x:W*.09,y:botY,w:W*.25,h:botH,kind:'cistern'},{x:W*.66,y:botY,w:W*.25,h:botH,kind:'escape'}];
   const guard=g.rooms[0],interrogation=g.rooms[1],crypt=g.rooms[2],cellsRoom=g.rooms[3],central=g.rooms[4],chapel=g.rooms[5],cistern=g.rooms[6],escape=g.rooms[7];
   g.corridors=[[{x:guard.x+guard.w,y:guard.y+guard.h*.58},{x:W*.35,y:guard.y+guard.h*.58},{x:W*.35,y:central.y+central.h*.48},{x:central.x,y:central.y+central.h*.48}],[{x:central.x+central.w,y:central.y+central.h*.48},{x:W*.65,y:central.y+central.h*.48},{x:W*.65,y:crypt.y+crypt.h*.58},{x:crypt.x,y:crypt.y+crypt.h*.58}],[{x:cellsRoom.x+cellsRoom.w*.5,y:cellsRoom.y+cellsRoom.h},{x:cellsRoom.x+cellsRoom.w*.5,y:H*.70},{x:cistern.x+cistern.w*.5,y:cistern.y}],[{x:chapel.x+chapel.w*.5,y:chapel.y+chapel.h},{x:chapel.x+chapel.w*.5,y:H*.70},{x:escape.x+escape.w*.5,y:escape.y}]];
-  g.cells=Array.from({length:4},(_,i)=>({x:cellsRoom.x+.38+i*(cellsRoom.w-1.0)/4+r.r(-.035,.035),y:cellsRoom.y+.9,w:(cellsRoom.w-1.2)/4,h:cellsRoom.h-1.7,id:'cell-'+(i+1)}));
+  g.cells=Array.from({length:4},(_,i)=>({x:cellsRoom.x+.35+i*(cellsRoom.w-1.2)/4+r.r(-.035,.035),y:cellsRoom.y+.9,w:(cellsRoom.w-2.2)/4,h:cellsRoom.h-1.7,id:'cell-'+(i+1)}));
   g.gates=[{x:central.x-.35,y:central.y+central.h*.48,o:'v',kind:'iron'},{x:central.x+central.w-.5,y:central.y+central.h*.48,o:'v',kind:'iron'},{x:W*.5,y:H*.72,o:'h',kind:'sealed'}];
   g.guardPosts=[{x:guard.x+1.0,y:guard.y+1.0},{x:crypt.x+crypt.w-1.1,y:crypt.y+1.0},{x:central.x+central.w*.5,y:central.y+central.h*.5}];
   g.oubliettes=[{x:interrogation.x+interrogation.w*.32+r.r(-.08,.08),y:interrogation.y+interrogation.h*.6,r:.52},{x:interrogation.x+interrogation.w*.70+r.r(-.08,.08),y:interrogation.y+interrogation.h*.6,r:.48}];
@@ -1574,8 +1574,8 @@ function auditExtendedScene(s){
  }
  if(s.type==='kanalizasyon'){
   pair(g.walkways,box,'kanalizasyon yürüyüş platformları',.015);
-  const paths=g.channels.map(c=>c.points),walks=g.walkways.map(w=>[{x:w.x,y:w.y+w.h/2},{x:w.x+w.w,y:w.y+w.h/2}]);
-  for(const d of g.debris)add(!pathNear(paths,d,.70)&&!pathNear(walks,d,.45),'kanalizasyon döküntüsü su/platform üzerinde');
+  const paths=g.channels.map(c=>c.points);
+  for(const d of g.debris)add(!pathNear(paths,d,.70)&&!g.walkways.some(w=>rectContainsPoint(w,d,.1)),'kanalizasyon döküntüsü su/platform üzerinde');
  }
  if(s.type==='buyucu_kulesi'){
   pair(g.rooms,box,'büyücü kulesi odaları',.01);
