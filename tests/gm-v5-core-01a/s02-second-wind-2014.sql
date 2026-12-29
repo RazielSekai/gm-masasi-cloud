@@ -33,6 +33,7 @@ DECLARE
   v_long_rest_id text := 'second-wind-rest-long-001';
   v_zero_hp_rest_id text := 'second-wind-rest-zero-hp-001';
   v_rapid_rest_id text := 'second-wind-rest-rapid-001';
+  v_eleven_dice_rest_id text := 'second-wind-rest-eleven-dice-001';
 BEGIN
   IF to_regprocedure('public.s02_roll_gm_second_wind_v1(text,text)') IS NULL
      OR to_regprocedure('public.gm_v5_apply_s02_second_wind_receipt_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,uuid,uuid,uuid,text,text,uuid)') IS NULL
@@ -94,7 +95,12 @@ BEGIN
        true
      ) || jsonb_build_object(
        'abilityScores',
-       coalesce(character->'abilityScores','{}'::jsonb) || jsonb_build_object('con',14)
+       coalesce(character->'abilityScores','{}'::jsonb) || jsonb_build_object('con',14) || jsonb_build_object(
+       'featChoices',
+       jsonb_build_array(jsonb_build_object(
+         'featId','feat_phb_2014_durable','featName','Sağlam'
+       ))
+     )
      )
    WHERE id=v_player_two AND room_id=v_room;
   PERFORM set_config('gm_combat.hp_write_authorized','off',true);
@@ -332,6 +338,12 @@ BEGIN
     RAISE EXCEPTION 'S02_SECOND_WIND_SHORT_REST_RESET_FAILED: %',v_rest;
   END IF;
 
+  IF (v_rest->'hit_dice_rolls'->0->>'durable')::boolean IS NOT TRUE
+     OR (v_rest->'hit_dice_rolls'->0->>'healing')::integer
+        <> greatest(4,(v_rest->'hit_dice_rolls'->0->>'roll')::integer+2) THEN
+    RAISE EXCEPTION 'S02_DURABLE_HIT_DIE_MINIMUM_FAILED: %',v_rest->'hit_dice_rolls';
+  END IF;
+
   SELECT (character->>'hp')::integer,
          (character->'inventoryState'->>'hitDiceSpent')::integer
     INTO v_hp,v_hit_dice_spent
@@ -486,5 +498,59 @@ BEGIN
      (SELECT (character->>'hp')::integer FROM public.dnd_players WHERE id=v_player_two)<>20 THEN
     RAISE EXCEPTION 'S02_LONG_REST_24_HOUR_LIMIT_FAILED';
   END IF;
+
+  -- At level 20 the character may spend eleven Hit Dice in one short rest.
+  PERFORM set_config('gm_combat.hp_write_authorized','on',true);
+  UPDATE public.dnd_players
+     SET character=jsonb_set(
+       jsonb_set(
+         jsonb_set(coalesce(character,'{}'::jsonb),'{level}','20'::jsonb,true),
+         '{hp}','4'::jsonb,true
+       ),
+       '{maxHp}','200'::jsonb,true
+     )
+   WHERE id=v_player_two AND room_id=v_room;
+  UPDATE public.dnd_players
+     SET character=jsonb_set(
+       coalesce(character,'{}'::jsonb),
+       '{inventoryState}',
+       coalesce(character->'inventoryState','{}'::jsonb) ||
+         jsonb_build_object('hitDiceSpent',0),
+       true
+     )
+   WHERE id=v_player_two AND room_id=v_room;
+  PERFORM set_config('gm_combat.hp_write_authorized','off',true);
+  UPDATE gm_s02.bindings
+     SET approved_sheet=jsonb_set(approved_sheet,'{level}','20'::jsonb,true)
+   WHERE room_id=v_room AND member_id=v_player_two;
+
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES
+  (v_room,v_room_turn,v_player_one,'chat',
+    '[[GM_REST_V1:'||jsonb_build_object(
+      'version',1,'action','request','id',v_eleven_dice_rest_id,'kind','short',
+      'requesterId',v_player_one::text
+    )::text||']]','party'),
+  (v_room,v_room_turn,v_player_two,'chat',
+    '[[GM_REST_V1:'||jsonb_build_object(
+      'version',1,'action','approve','requestId',v_eleven_dice_rest_id,
+      'playerId',v_player_two::text
+    )::text||']]','party'),
+  (v_room,v_room_turn,v_player_two,'chat',
+    '[[GM_REST_V1:'||jsonb_build_object(
+      'version',1,'action','applied','requestId',v_eleven_dice_rest_id,
+      'playerId',v_player_two::text,'hitDiceCount',11
+    )::text||']]','party');
+  v_rest:=public.s02_apply_class_feature_rest_v1('GME2E16','fixture-invite-16',v_eleven_dice_rest_id);
+  SELECT (character->'inventoryState'->>'hitDiceSpent')::integer
+    INTO v_hit_dice_spent
+    FROM public.dnd_players WHERE id=v_player_two;
+  IF v_rest->>'status'<>'committed'
+     OR v_rest->>'hit_dice_count'<>'11'
+     OR jsonb_array_length(v_rest->'hit_dice_rolls')<>11
+     OR v_hit_dice_spent<>11 THEN
+    RAISE EXCEPTION 'S02_LEVEL_20_MUST_SPEND_ELEVEN_HIT_DICE: result=% spent=%',v_rest,v_hit_dice_spent;
+  END IF;
+
 END;
 $second_wind$;
