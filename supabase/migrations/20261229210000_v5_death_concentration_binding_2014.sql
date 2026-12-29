@@ -128,6 +128,47 @@ BEGIN
 END;
 $$;
 
+-- Align S-02 concentration save locking with V5 (encounter -> player -> binding).
+DO $
+DECLARE
+  v_def text;
+  v_old text;
+  v_new text;
+BEGIN
+  v_def:=pg_get_functiondef(
+    'public.s02_roll_concentration_save_v1(text,text,uuid)'::regprocedure
+  );
+  v_old:=$anchor$  IF v_pending.status<>'pending' THEN
+    RETURN jsonb_build_object('status','stale','error_code','S02_CONCENTRATION_SAVE_NO_LONGER_PENDING',
+      'save_id',p_save_id,'pending_status',v_pending.status);
+  END IF;
+
+  SELECT * INTO v_player FROM public.dnd_players$anchor$;
+  IF position(v_old in v_def)=0 THEN
+    RAISE EXCEPTION 'CONCENTRATION_LOCK_ORDER_ANCHOR_MISSING';
+  END IF;
+  v_new:=$replacement$  IF v_pending.status<>'pending' THEN
+    RETURN jsonb_build_object('status','stale','error_code','S02_CONCENTRATION_SAVE_NO_LONGER_PENDING',
+      'save_id',p_save_id,'pending_status',v_pending.status);
+  END IF;
+
+  SELECT * INTO v_encounter FROM gm_combat.encounters
+   WHERE room_id=v_room.id AND encounter_id=v_pending.encounter_id
+   FOR UPDATE;
+  IF NOT FOUND OR v_encounter.status<>'active' THEN
+    UPDATE gm_combat.pending_concentration_saves
+       SET status='superseded',resolved_at=clock_timestamp()
+     WHERE save_id=p_save_id AND status='pending';
+    RETURN jsonb_build_object('status','stale','error_code','S02_CONCENTRATION_ENCOUNTER_NOT_ACTIVE',
+      'save_id',p_save_id);
+  END IF;
+
+  SELECT * INTO v_player FROM public.dnd_players$replacement$;
+  v_def:=replace(v_def,v_old,v_new);
+  EXECUTE v_def;
+END;
+$;
+
 -- V5 is the trusted HP writer. Let its transaction pass the older death guard;
 -- ordinary client writes remain rejected.
 DO $$
