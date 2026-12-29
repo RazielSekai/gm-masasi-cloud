@@ -438,6 +438,25 @@ BEGIN
     RAISE EXCEPTION 'S02_REST_TIMESTAMP_INVALIDATED_CHARACTER_APPROVAL';
   END IF;
 
+  -- A normal character write cannot backdate the server-owned rest clock.
+  UPDATE public.dnd_players
+     SET character=jsonb_set(
+       character,
+       '{restLog,lastLongRestAt}',
+       to_jsonb('2000-01-01T00:00:00.000Z'::text),
+       true
+     )
+   WHERE id=v_player_two AND room_id=v_room;
+  IF (SELECT character->'restLog'->>'lastLongRestAt'
+        FROM public.dnd_players WHERE id=v_player_two)='2000-01-01T00:00:00.000Z'
+     OR NOT EXISTS(
+       SELECT 1 FROM gm_s02.bindings
+        WHERE room_id=v_room AND member_id=v_player_two
+          AND approved_revision=revision
+     ) THEN
+    RAISE EXCEPTION 'S02_REST_CLOCK_CLIENT_TAMPERING_WAS_NOT_BLOCKED';
+  END IF;
+
   -- A separate long-rest request inside 24 hours cannot grant a second benefit.
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   VALUES
