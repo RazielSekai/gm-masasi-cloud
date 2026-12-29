@@ -1967,7 +1967,7 @@ function genVillage(r,W,H){
  const well={x:square.x+square.w*r.r(.42,.58),y:square.y+square.h*r.r(.42,.58)};
  for(let i=0;i<6;i++){
   const x=square.x+1+i*(square.w-2)/5,y=i%2?square.y+.45:square.y+square.h-.45,box={x:x-.18,y:y-.18,w:.36,h:.36};
-  if(!hit(box,{x:well.x-.8,y:well.y-.8,w:1.6,h:1.6},.1))lamps.push({x,y});
+  if(scenePathDistance(road,x,y)>.9&&!hit(box,{x:well.x-.8,y:well.y-.8,w:1.6,h:1.6},.1))lamps.push({x,y});
  }
  const entrances=[{x:0,y:road[0].y},{x:W,y:road[road.length-1].y}];
  return{square,road,branches,houses,fences,fields,gardens,trees,well,lamps,hay,entrances};
