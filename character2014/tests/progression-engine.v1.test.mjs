@@ -514,6 +514,32 @@ test("Sehhar'ın Susuz Kılıç çağrısı Ekstra Saldırı ile birikmez", () =
   ), true);
 });
 
+test("Cesaret Koleji'nin iç içe kayıtlı Ekstra Saldırısı çoklu sınıfta yığılmaz", () => {
+  const projection = deriveCharacterProgression(catalog, {
+    class: "fighter",
+    classLevels: { fighter: 5, bard: 6 },
+    classOrder: ["fighter", "bard"],
+    classHistory: ["fighter","fighter","fighter","fighter","fighter","bard","bard","bard","bard","bard","bard"],
+    subclasses: { fighter: "Şampiyon", bard: "Cesaret Koleji" },
+    baseAbilityScores: { str: 15, dex: 10, con: 14, int: 10, wis: 10, cha: 15 },
+    racialBonuses: { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 },
+    asiChoices: [
+      { classKey: "fighter", classLevel: 4, level: 4, type: "feat", featName: "Test Hüneri" },
+      { classKey: "bard", classLevel: 4, level: 9, type: "feat", featName: "Test Hüneri" }
+    ],
+    level: 11,
+    xp: 85000
+  });
+  assert.equal(projection.errors.length, 0, projection.errors.join("; "));
+  assert.equal(projection.combatRules.extraAttackCount, 2);
+  assert.ok(projection.combatRules.extraAttackSources.some(source =>
+    source.classKey === "bard" && source.classLevel === 6 && source.attacks === 2
+  ));
+  assert.ok(projection.combatRules.extraAttackSources.some(source =>
+    source.classKey === "fighter" && source.classLevel === 5 && source.attacks === 2
+  ));
+});
+
 test("2014 çoklu sınıf Ekstra Saldırı özellikleri birikmez; en yüksek sınıf özelliği uygulanır", () => {
   const asiChoices = [
     ...[4, 6, 8].map(classLevel => ({
