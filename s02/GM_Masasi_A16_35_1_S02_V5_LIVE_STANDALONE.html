@@ -2304,7 +2304,7 @@ function validateAssetManifest(manifest){
   const format=String(raw.format||'').toLowerCase();
   if(!['png','webp','svg'].includes(format)||!safeAssetFile(raw.file,format))assetError('dosya yolu veya biçimi güvenli değil: '+key);
   const positive=(v,max)=>Number.isFinite(v)&&v>0&&v<=max;
-  if(!positive(raw.widthPx,8192)||!positive(raw.heightPx,8192)||!positive(raw.footprintW,60)||!positive(raw.footprintH,44))assetError('piksel veya footprint boyutu geçersiz: '+key);
+  if(!Number.isInteger(raw.widthPx)||!Number.isInteger(raw.heightPx)||!positive(raw.widthPx,8192)||!positive(raw.heightPx,8192)||!positive(raw.footprintW,60)||!positive(raw.footprintH,44))assetError('piksel veya footprint boyutu geçersiz: '+key);
   const anchor=raw.anchor;if(!anchor||!Number.isFinite(anchor.x)||!Number.isFinite(anchor.y)||anchor.x<0||anchor.x>1||anchor.y<0||anchor.y>1)assetError('anchor x/y 0..1 aralığında olmalı: '+key);
   const defaultRotation=Number.isFinite(raw.defaultRotation)?((raw.defaultRotation%360)+360)%360:0;
   const layer=raw.renderLayer||'fiziksel-nesne';if(!Object.prototype.hasOwnProperty.call(ASSET_LAYERS,layer))assetError('renderLayer bilinmiyor: '+layer);
@@ -2313,7 +2313,7 @@ function validateAssetManifest(manifest){
   if(gp.collisionFootprint!=null){const f=gp.collisionFootprint;if(!f||!['x','y','w','h'].every(k=>Number.isFinite(f[k]))||f.w<=0||f.h<=0||Math.abs(f.x)>60||Math.abs(f.y)>44||f.w>60||f.h>44)assetError('collisionFootprint geçersiz: '+key);gameplayProperties.collisionFootprint={x:f.x,y:f.y,w:f.w,h:f.h}}
   const variants=raw.variants==null?[]:raw.variants;if(!Array.isArray(variants)||variants.length>64)assetError('variants liste olmalı: '+key);
   const variantIds=new Set(),normalizedVariants=variants.map(v=>{if(!v||typeof v!=='object'||!ASSET_ID.test(String(v.id||'')))assetError('variant id geçersiz: '+key);if(variantIds.has(v.id))assetError('yinelenen variant: '+key+'/'+v.id);variantIds.add(v.id);const vf=String(v.format||format).toLowerCase();if(!['png','webp','svg'].includes(vf)||!safeAssetFile(v.file,vf))assetError('variant dosyası güvenli değil: '+key+'/'+v.id);return{id:v.id,file:v.file,format:vf}});
-  const tags=raw.tags==null?[]:raw.tags;if(!Array.isArray(tags)||tags.length>64||tags.some(t=>typeof t!=='string'||t.length>48||!/^[\w -]+$/.test(t)))assetError('tags geçersiz: '+key);
+  const tags=raw.tags==null?[]:raw.tags;if(!Array.isArray(tags)||tags.length>64||tags.some(t=>typeof t!=='string'||t.length>48||!/^[\p{L}\p{N}_ -]+$/u.test(t)))assetError('tags geçersiz: '+key);
   out.push({assetId:raw.assetId,version:String(raw.version),name:String(raw.name||raw.assetId).slice(0,100),category:String(raw.category||'diger').slice(0,64),file:raw.file,format,widthPx:raw.widthPx,heightPx:raw.heightPx,footprintW:raw.footprintW,footprintH:raw.footprintH,anchor:{x:anchor.x,y:anchor.y},defaultRotation,renderLayer:layer,variants:normalizedVariants,tags:tags.slice(),gameplayProperties});
  }
  return{manifestVersion:1,assets:out};
@@ -2413,12 +2413,29 @@ function bindEntity(s,id,actorId,encounterId){const e=find(s,id),value=String(ac
  if(s.entities.some(x=>x!==e&&x.actorId===value))throw new Error('Bu savaşçı zaten haritada bağlı.');
  e.actorId=value;s.meta=s.meta||{};s.meta.combatEncounterId=String(encounterId).toLowerCase();return e}
 function moveEntity(s,id,p,manifest){const e=find(s,id);if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y))throw new Error('Geçersiz konum.');if(!e.assetId){e.x=cl(Math.round(p.x),0,s.width-1);e.y=cl(Math.round(p.y),0,s.height-1);return e}const old={x:e.x,y:e.y,rotation:e.rotation};e.x=Math.round(p.x*100)/100;e.y=Math.round(p.y*100)/100;if(p.rotation!=null)e.rotation=normalizeRotation(p.rotation);try{validateSceneObjects(s,manifest)}catch(err){Object.assign(e,old);throw err}return e}
+function updateEntityState(s,id,patch){
+ const e=find(s,id);if(!e.assetId||e.kind!=='object')throw new Error('Durum yalnızca asset tabanlı nesnelere uygulanabilir.');
+ if(!patch||typeof patch!=='object'||Array.isArray(patch))throw new Error('Nesne durumu güncellemesi nesne olmalı.');
+ const current=Object.assign({},e.state||{}),merged=Object.assign(current,patch),state=normalizeAssetState(merged);
+ if(state)e.state=state;else delete e.state;return e;
+}
+function setEntityState(s,id,nextState){
+ const e=find(s,id);if(!e.assetId||e.kind!=='object')throw new Error('Durum yalnızca asset tabanlı nesnelere uygulanabilir.');
+ const state=normalizeAssetState(nextState);if(state)e.state=state;else delete e.state;return e;
+}
+function setEntityVariant(s,id,variant,manifest){
+ const e=find(s,id);if(!e.assetId||e.kind!=='object')throw new Error('Varyant yalnızca asset tabanlı nesnelere uygulanabilir.');
+ const asset=entityAsset(e,manifest);
+ if(variant==null||variant===''){delete e.variant;return e}
+ if(!asset.variants.some(v=>v.id===variant))throw new Error('Asset varyantı bulunamadı: '+variant);
+ e.variant=variant;return e;
+}
 function attachEntity(s,childId,parentId,position,manifest){const child=find(s,childId),parent=find(s,parentId);if(!child.assetId||!parent.assetId||child.kind!=='object'||parent.kind!=='object')throw new Error('Yalnızca asset tabanlı nesneler ilişkilendirilebilir.');if(child.id===parent.id)throw new Error('Nesne kendisine bağlanamaz.');let p=parent;while(p&&(p.parentId||p.surfaceId)){const next=p.parentId||p.surfaceId;if(next===child.id)throw new Error('Döngüsel nesne ilişkisi kurulamaz.');p=s.entities.find(x=>x.id===next)}if(!entityAsset(parent,manifest).gameplayProperties.supportsItems)throw new Error('Bu nesne eşya destekleyen bir yüzeye sahip değil.');if(!position||!Number.isFinite(position.x)||!Number.isFinite(position.y))throw new Error('Yüzey yerel koordinatı geçersiz.');const old={x:child.x,y:child.y,parentId:child.parentId,surfaceId:child.surfaceId};child.x=Math.round(position.x*100)/100;child.y=Math.round(position.y*100)/100;child.parentId=parent.id;child.surfaceId=parent.id;try{validateSceneObjects(s,manifest)}catch(err){Object.assign(child,old);throw err}return child}
 function detachEntity(s,id,manifest){const e=find(s,id);if(!e.parentId&&!e.surfaceId)return e;const p=entityWorldPose(s,e),old={x:e.x,y:e.y,rotation:e.rotation,parentId:e.parentId,surfaceId:e.surfaceId};e.x=Math.round(p.x*100)/100;e.y=Math.round(p.y*100)/100;e.rotation=p.rotation;delete e.parentId;delete e.surfaceId;try{validateSceneObjects(s,manifest)}catch(err){Object.assign(e,old);throw err}return e}
 function getEntityWorldPose(s,id){return entityWorldPose(s,find(s,id))}
 function removeEntity(s,id){find(s,id);if(s.entities.some(x=>x.parentId===id||x.surfaceId===id))throw new Error('Önce bu nesneye bağlı eşyaları ayırın.');s.entities=s.entities.filter(x=>x.id!==id);if(!s.entities.some(x=>x.actorId))delete s.meta.combatEncounterId}
 function renameEntity(s,id,name){const e=find(s,id);e.name=String(name||'').slice(0,60);return e}
-const api={generateScene,renderScene,renderToString,serializeScene,deserializeScene,addEntity,bindEntity,moveEntity,attachEntity,detachEntity,getEntityWorldPose,removeEntity,renameEntity,validateAssetManifest,resolveAsset,validateSceneObjects,TYPES,KINDS,OBJECTS:OBJ,CELL:C,version:GV,rendererVersion:GV};
+const api={generateScene,renderScene,renderToString,serializeScene,deserializeScene,addEntity,bindEntity,moveEntity,updateEntityState,setEntityState,setEntityVariant,attachEntity,detachEntity,getEntityWorldPose,removeEntity,renameEntity,validateAssetManifest,resolveAsset,validateSceneObjects,TYPES,KINDS,OBJECTS:OBJ,CELL:C,version:GV,rendererVersion:GV};
 if(typeof module==='object'&&module.exports)module.exports=api;else g.GMSceneEngine=api})(typeof globalThis!=='undefined'?globalThis:this);
 
 window.GMSceneAssetManifest=window.GMSceneAssetManifest||{manifestVersion:1,assets:[]};
