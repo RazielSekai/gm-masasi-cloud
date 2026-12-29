@@ -57,6 +57,22 @@ BEGIN
          revision=revision+1,approved_revision=revision+1
    WHERE room_id=v_room AND member_id=v_pc_one;
 
+  -- New combatants must inherit the approved walking speed (not the 30 ft default).
+  INSERT INTO gm_combat.combatant_states(
+    room_id,encounter_id,actor_id,actor_type,display_name,
+    hit_points,maximum_hit_points,armor_class,ability_scores,
+    conditions,source_revision,state_revision,sheet_snapshot,resource_snapshot
+  ) VALUES (
+    v_room,v_encounter.encounter_id,'npc:speed-fixture','npc','Speed Fixture',
+    8,8,12,'{"str":10,"dex":10,"con":10,"int":10,"wis":10,"cha":10}'::jsonb,
+    '[]'::jsonb,1,1,'{"speed":"35 ft"}'::jsonb,'{}'::jsonb
+  );
+  IF (SELECT movement_speed_ft FROM gm_combat.combatant_states
+       WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+         AND actor_id='npc:speed-fixture')<>35 THEN
+    RAISE EXCEPTION 'S02_ROGUE_CUNNING_NEW_COMBATANT_SPEED_NOT_SEEDED';
+  END IF;
+
   -- Pin the active turn to PC 1 so all movement authority is tested against a known actor.
   UPDATE gm_combat.encounters
      SET initiative_state=jsonb_set(coalesce(initiative_state,'{}'::jsonb),
