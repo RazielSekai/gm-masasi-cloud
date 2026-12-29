@@ -246,7 +246,7 @@ BEGIN
       ||E'  v_thrown_weapon:=NOT v_ranged AND (v_properties ? ''T'' OR v_properties ? ''thrown'');\n'
       ||E'  v_reach_weapon:=(v_properties ? ''R'' OR v_properties ? ''reach'');\n'
       ||E'  v_melee_reach_ft:=CASE WHEN v_reach_weapon THEN 10 ELSE 5 END;\n'
-      ||E'  v_range_limited:=v_ranged OR v_thrown_weapon;\n'
+      ||E'  v_range_limited:=v_ranged OR v_thrown_attack;\n'
       ||E'  IF v_ranged OR v_thrown_weapon OR v_reach_weapon THEN\n'
       ||E'    v_range_grid:=public.s02_scene_grid_distance_v1(\n'
       ||E'      v_room.room_code,v_room.invite_key,v_room.gm_key,v_member::text,v_target_id\n'
