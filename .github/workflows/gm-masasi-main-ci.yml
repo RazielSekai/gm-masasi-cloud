@@ -424,9 +424,9 @@ jobs:
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229020000_s02_barbarian_rage_2014.sql
       - name: Install atomic spell cast owner, S-02 spell receipts and concentration lifecycle
         run: |
-          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229070000_v5_atomic_spell_cast_owner_v1.sql
-          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229071000_s02_spell_attack_receipts_v1.sql
-          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229072000_v5_concentration_lifecycle_v1.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229073830_v5_atomic_spell_cast_owner_v1.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229073835_s02_spell_attack_receipts_v1.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229073838_v5_concentration_lifecycle_v1.sql
       - name: 2014 spell access, slots, action economy, Rage lock and atomic acceptance
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/spell-cast-acceptance.sql
 
