@@ -11,7 +11,7 @@ DECLARE
     jsonb_build_object('type','zindan','width',5,'height',3,
       'settings',jsonb_build_object('grid',true),
       'geometry',jsonb_build_object('grid',jsonb_build_array('.....','.....','.....'))),
-    '{geometry,grid,1}',to_jsonb('.#...'),true
+    '{geometry,grid,1}',to_jsonb('.#...'::text),true
   );
   v_han_scene jsonb:=jsonb_build_object(
     'type','han','width',5,'height',3,
