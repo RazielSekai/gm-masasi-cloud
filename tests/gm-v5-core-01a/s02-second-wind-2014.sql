@@ -29,6 +29,7 @@ DECLARE
   v_caught boolean;
   v_room_turn integer;
   v_hit_dice_spent integer;
+  v_hp_before_rest integer;
   v_rest_id text := 'second-wind-rest-short-001';
   v_long_rest_id text := 'second-wind-rest-long-001';
   v_zero_hp_rest_id text := 'second-wind-rest-zero-hp-001';
@@ -333,6 +334,9 @@ BEGIN
       'playerId',v_player_two::text,'hitDiceCount',1
     )::text||']]','party');
 
+  SELECT (character->>'hp')::integer,(character->>'maxHp')::integer
+    INTO v_hp_before_rest,v_max_hp
+    FROM public.dnd_players WHERE id=v_player_two;
   v_rest:=public.s02_apply_class_feature_rest_v1('GME2E16','fixture-invite-16',v_rest_id);
   IF v_rest->>'status'<>'committed'
      OR v_rest->>'feature_key'<>'second_wind'
@@ -355,8 +359,13 @@ BEGIN
          (character->'inventoryState'->>'hitDiceSpent')::integer
     INTO v_hp,v_hit_dice_spent
     FROM public.dnd_players WHERE id=v_player_two;
-  IF v_hp NOT BETWEEN 7 AND 16 OR v_hit_dice_spent<>1 THEN
-    RAISE EXCEPTION 'S02_HIT_DIE_SHORT_REST_NOT_COMMITTED: hp=% spent=%',v_hp,v_hit_dice_spent;
+  v_expected_healed := least(
+    v_max_hp,
+    v_hp_before_rest + (v_rest->'hit_dice_rolls'->0->>'healing')::integer
+  );
+  IF v_hp<>v_expected_healed OR v_hit_dice_spent<>1 THEN
+    RAISE EXCEPTION 'S02_HIT_DIE_SHORT_REST_NOT_COMMITTED: hp=% expected=% before=% spent=%',
+      v_hp,v_expected_healed,v_hp_before_rest,v_hit_dice_spent;
   END IF;
   IF (SELECT character->'classResources'->'fighter.second_wind'->>'current'
         FROM public.dnd_players WHERE id=v_player_two) IS DISTINCT FROM '1'
