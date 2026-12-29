@@ -633,7 +633,18 @@ function readChoiceClass(choice, primary) {
   return canonicalClassKey(choice.classKey ?? choice.class ?? primary);
 }
 
-function validateChoices(character, levels, order, subclasses, scores) {
+function characterLevelForClassLevel(history, classKey, classLevel) {
+  if (!Array.isArray(history)) return null;
+  let seen = 0;
+  for (let index = 0; index < history.length; index++) {
+    if (history[index] !== classKey) continue;
+    seen++;
+    if (seen === classLevel) return index + 1;
+  }
+  return null;
+}
+
+function validateChoices(character, levels, order, subclasses, scores, classHistory) {
   const errors = [];
   const pendingChoices = [];
   const asiChoices = Array.isArray(character.asiChoices) ? character.asiChoices : [];
@@ -645,7 +656,10 @@ function validateChoices(character, levels, order, subclasses, scores) {
       toInteger(item.classLevel ?? item.level, -1) === slot.classLevel
     );
     if (!choice) {
-      pendingChoices.push({ type: "asi_or_feat", ...slot });
+      pendingChoices.push({
+        type: "asi_or_feat", ...slot,
+        characterLevel: characterLevelForClassLevel(classHistory, slot.classKey, slot.classLevel)
+      });
       continue;
     }
     const id = slot.classKey + ":" + slot.classLevel;
@@ -675,7 +689,10 @@ function validateChoices(character, levels, order, subclasses, scores) {
     const rawSubclass = getSubclassSelection(character, key, order[0]);
     if (rawSubclass && !subclasses[key]) errors.push("Bu sınıf için geçersiz alt sınıf seçimi: " + key + " / " + rawSubclass);
     if (unlock && level >= unlock && !subclasses[key]) {
-      pendingChoices.push({ type: "subclass", classKey: key, classLevel: unlock });
+      pendingChoices.push({
+        type: "subclass", classKey: key, classLevel: unlock,
+        characterLevel: characterLevelForClassLevel(classHistory, key, unlock)
+      });
     }
 
     if (key === "sorcerer") {
@@ -685,6 +702,7 @@ function validateChoices(character, levels, order, subclasses, scores) {
       if (metamagic.length !== expectedMetamagic) {
         if (expectedMetamagic > 0) pendingChoices.push({
           type: "metamagic", classKey: key, classLevel: level,
+          characterLevel: characterLevelForClassLevel(classHistory, key, level),
           expected: expectedMetamagic, selected: metamagic.length
         });
       }
@@ -693,11 +711,18 @@ function validateChoices(character, levels, order, subclasses, scores) {
 
     if (key === "warlock") {
       const classChoices = character.classChoices?.warlock ?? {};
-      if (level >= 3 && !classChoices.pactBoon) pendingChoices.push({ type: "pact_boon", classKey: key, classLevel: 3 });
+      if (level >= 3 && !classChoices.pactBoon) pendingChoices.push({
+        type: "pact_boon", classKey: key, classLevel: 3,
+        characterLevel: characterLevelForClassLevel(classHistory, key, 3)
+      });
       const expectedInvocations = numericTableValue(tableValue(def, 0, 4, level)) ?? 0;
       const invocations = Array.isArray(classChoices.invocations) ? classChoices.invocations : [];
       if (invocations.length !== expectedInvocations) {
-        pendingChoices.push({ type: "eldritch_invocations", classKey: key, classLevel: level, expected: expectedInvocations, selected: invocations.length });
+        pendingChoices.push({
+          type: "eldritch_invocations", classKey: key, classLevel: level,
+          characterLevel: characterLevelForClassLevel(classHistory, key, level),
+          expected: expectedInvocations, selected: invocations.length
+        });
       }
       if (new Set(invocations).size !== invocations.length) errors.push("Aynı Esrarengiz Çağrı birden fazla kez seçilemez.");
     }
@@ -1020,7 +1045,8 @@ export function deriveCharacterProgression(catalog, inputCharacter, derivedConte
   // They do not restore current hit points; only clamp if the new maximum is lower.
   const currentHp = Math.max(0, Math.min(maxHp, previousHp));
   const spellcasting = buildSpellcasting(levels, order, subclasses, ability.scores, pb, character, catalog);
-  const choiceValidation = validateChoices(character, levels, order, subclasses, ability.scores);
+  const classHistory = normalizedClassHistory(character) ?? Array(totalLevel).fill(primary);
+  const choiceValidation = validateChoices(character, levels, order, subclasses, ability.scores, classHistory);
   const multiclassProficiencyValidation = order.length > 1
     ? validateMulticlassEntryProficiencies(catalog, character, order, totalLevel)
     : { proficiencies: {}, errors: [], pendingChoices: [] };
@@ -1075,7 +1101,7 @@ export function deriveCharacterProgression(catalog, inputCharacter, derivedConte
     levelDelta: totalLevel - toInteger(character.level, totalLevel),
     classOrder: order,
     classLevels: levels,
-    classHistory: normalizedClassHistory(character) ?? Array(totalLevel).fill(primary),
+    classHistory,
     primaryClass: primary,
     proficiencyBonus: pb,
     savingThrowProficiencies,
