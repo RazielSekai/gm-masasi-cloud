@@ -349,4 +349,29 @@ T('27. On iki mekân için malzeme, kabartma, yüzey ve ışık ayrıntısı çi
  return'12/12 ailede zemin/duvar malzemesi, çizgi/kabartma ve yerel ışık/çevre ayrıntısı doğrulandı';
 });
 
+
+T('28. On iki mekânda işleve özgü mimari ve eşya çizimleri üretiliyor',()=>{
+ const cases=[
+  ['kale','fill="#b58a57"'],
+  ['maden','fill="#77776e"'],
+  ['kanalizasyon','stroke="#d6c5a4"'],
+  ['buyucu_kulesi','fill="#5e4a72"'],
+  ['bataklik','fill="#517d4b"'],
+  ['col','fill="#6e573d"'],
+  ['tundra','fill="#f0f7f8"'],
+  ['harabe','fill="#d2c9b3"'],
+  ['gemi','stroke="#d9bd83"'],
+  ['malikane','fill="#d8e9da"'],
+  ['kale_alti_zindan','fill="#69616a"'],
+  ['tarikat_mabedi','fill="#be9772"']
+ ];
+ for(const [type,signature] of cases){
+  const scene=G(type,'ILLUSTRATED-PROPS-18'),before=JSON.stringify(scene.geometry);
+  const svg=E.renderToString(scene,{zoom:true});
+  A.ok(svg.includes(signature),type+' işleve özgü eşya/mimari çizimi eksik: '+signature);
+  A.strictEqual(JSON.stringify(scene.geometry),before,type+' dekoratif çizim geometriyi değiştirmemeli');
+ }
+ return'12/12 ailede mekân işlevine uygun somut eşya/mimari grubu çiziliyor';
+});
+
 for(const r of R)console.log(r[0].padEnd(6),r[1],r[2]?'→ '+r[2]:'');console.log('\nSonuç:',R.filter(r=>r[0]==='GEÇTİ').length+'/'+R.length,'geçti');process.exit(R.some(r=>r[0]==='KALDI')?1:0);
