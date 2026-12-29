@@ -68,6 +68,36 @@ AS $signature$
   );
 $signature$;
 
+-- Character rest timestamps are server-owned; ordinary sheet saves cannot
+-- backdate or advance the 24-hour long-rest cooldown.
+CREATE OR REPLACE FUNCTION gm_s02.guard_character_rest_log_v1()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'pg_catalog'
+AS $guard$
+BEGIN
+  IF current_setting('gm_s02.rest_log_authorized',true) IS DISTINCT FROM 'on'
+     AND OLD.character->'restLog' IS DISTINCT FROM NEW.character->'restLog' THEN
+    NEW.character := jsonb_set(
+      coalesce(NEW.character,'{}'::jsonb),
+      '{restLog}',
+      coalesce(OLD.character->'restLog','{}'::jsonb),
+      true
+    );
+  END IF;
+  RETURN NEW;
+END;
+$guard$;
+
+ALTER FUNCTION gm_s02.guard_character_rest_log_v1() OWNER TO postgres;
+REVOKE ALL ON FUNCTION gm_s02.guard_character_rest_log_v1() FROM PUBLIC,anon,authenticated;
+
+DROP TRIGGER IF EXISTS gm_s02_guard_character_rest_log_v1 ON public.dnd_players;
+CREATE TRIGGER gm_s02_guard_character_rest_log_v1
+BEFORE UPDATE OF character ON public.dnd_players
+FOR EACH ROW EXECUTE FUNCTION gm_s02.guard_character_rest_log_v1();
+
 DO $patch$
 DECLARE
   v_definition text;
@@ -323,11 +353,13 @@ $old$;
   -- The two HP guards only allow this validated, server-owned rest result.
   PERFORM set_config('gm_combat.hp_write_authorized','on',true);
   PERFORM set_config('gm_death2014.applying','on',true);
+  PERFORM set_config('gm_s02.rest_log_authorized','on',true);
   UPDATE public.dnd_players
      SET character=v_character
    WHERE id=v_member AND room_id=v_room.id AND role='player';
   PERFORM set_config('gm_combat.hp_write_authorized','off',true);
   PERFORM set_config('gm_death2014.applying','off',true);
+  PERFORM set_config('gm_s02.rest_log_authorized','off',true);
 
   IF v_request_data->>'kind'='short' AND v_rest_count>0 THEN
     INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content)
