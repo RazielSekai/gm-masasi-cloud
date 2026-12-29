@@ -73,7 +73,11 @@ $new$;
   v_heal integer;
   v_healed integer := 0;
   v_rolls jsonb := ''[]''::jsonb;
-  v_i integer;';
+  v_i integer;
+  v_rest_at timestamptz;
+  v_last_long_rest_at timestamptz;
+  v_last_long_rest_text text;
+  v_rest_log jsonb;';
   IF position(v_old IN v_definition) = 0 THEN
     RAISE EXCEPTION 'S02_HIT_DICE_REST_DECLARATION_ANCHOR_MISSING';
   END IF;
@@ -201,6 +205,26 @@ $old$;
     RAISE EXCEPTION 'S02_HIT_DICE_REST_COUNT_INVALID';
   END IF;
 
+  v_rest_at := clock_timestamp();
+  IF v_request_data->>'kind'='long' THEN
+    v_last_long_rest_text := coalesce(
+      nullif(v_character->'restLog'->>'lastLongRestAt',''),
+      CASE WHEN v_character->'restLog'->>'lastRest'='long'
+           THEN nullif(v_character->'restLog'->>'lastRestAt','') END
+    );
+    IF v_last_long_rest_text IS NOT NULL THEN
+      BEGIN
+        v_last_long_rest_at := v_last_long_rest_text::timestamptz;
+      EXCEPTION WHEN OTHERS THEN
+        v_last_long_rest_at := NULL;
+      END;
+      IF v_last_long_rest_at IS NOT NULL
+         AND v_last_long_rest_at > v_rest_at - interval '24 hours' THEN
+        RAISE EXCEPTION 'S02_LONG_REST_24_HOUR_LIMIT';
+      END IF;
+    END IF;
+  END IF;
+
   IF v_request_data->>'kind'='short' THEN
     IF v_rest_count > v_total_hit_dice-v_spent_hit_dice THEN
       RAISE EXCEPTION 'S02_HIT_DICE_REST_NOT_ENOUGH_UNSPENT_DICE';
@@ -233,9 +257,26 @@ $old$;
   v_inventory := jsonb_set(v_inventory,'{hitDiceSpent}',to_jsonb(v_spent_hit_dice),true);
   v_character := jsonb_set(v_character,'{hp}',to_jsonb(v_hp_after),true);
   v_character := jsonb_set(v_character,'{inventoryState}',v_inventory,true);
+  v_rest_log := CASE WHEN jsonb_typeof(v_character->'restLog')='object'
+                     THEN v_character->'restLog' ELSE '{}'::jsonb END;
+  v_rest_log := v_rest_log || jsonb_build_object(
+    'lastRest',v_request_data->>'kind',
+    'lastRestAt',v_rest_at::text,
+    'partyRestRequestId',p_request_id
+  );
+  IF v_request_data->>'kind'='long' THEN
+    v_rest_log := v_rest_log || jsonb_build_object('lastLongRestAt',v_rest_at::text);
+  END IF;
+  v_character := jsonb_set(v_character,'{restLog}',v_rest_log,true);
+
+  -- The two HP guards only allow this validated, server-owned rest result.
+  PERFORM set_config('gm_combat.hp_write_authorized','on',true);
+  PERFORM set_config('gm_death2014.applying','on',true);
   UPDATE public.dnd_players
      SET character=v_character
    WHERE id=v_member AND room_id=v_room.id AND role='player';
+  PERFORM set_config('gm_combat.hp_write_authorized','off',true);
+  PERFORM set_config('gm_death2014.applying','off',true);
 
   IF v_request_data->>'kind'='short' AND v_rest_count>0 THEN
     INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content)
