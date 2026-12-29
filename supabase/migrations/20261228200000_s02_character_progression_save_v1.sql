@@ -152,9 +152,6 @@ DECLARE
   v_resource jsonb;
   v_max numeric;
   v_current numeric;
-  v_hp integer;
-  v_max_hp integer;
-  v_hit_die integer;
   v_ack_text text;
   v_ack_level integer;
 BEGIN
@@ -218,11 +215,7 @@ BEGIN
      OR jsonb_typeof(v_sheet->'features') IS DISTINCT FROM 'array'
      OR jsonb_typeof(v_sheet->'pendingChoices') IS DISTINCT FROM 'array'
      OR jsonb_typeof(v_sheet->'abilityScores') IS DISTINCT FROM 'object'
-     OR jsonb_typeof(v_sheet->'hitDice') IS DISTINCT FROM 'object'
-     OR jsonb_typeof(v_sheet->'hitPointCalculation') IS DISTINCT FROM 'object'
-     OR jsonb_typeof(v_sheet->'hp') IS DISTINCT FROM 'number'
-     OR jsonb_typeof(v_sheet->'maxHp') IS DISTINCT FROM 'number'
-     OR jsonb_typeof(v_sheet->'hitDie') IS DISTINCT FROM 'number' THEN
+     OR jsonb_typeof(v_sheet->'hitDice') IS DISTINCT FROM 'object' THEN
     RAISE EXCEPTION 'CHARACTER_PROGRESSION_ENVELOPE_INVALID' USING ERRCODE = '22023';
   END IF;
 
@@ -251,51 +244,6 @@ BEGIN
   v_class_level := (v_sheet->'classLevels'->>v_primary_class)::integer;
   IF v_total_level < 1 OR v_total_level > 20 OR v_class_level <> v_total_level THEN
     RAISE EXCEPTION 'CHARACTER_PROGRESSION_LEVEL_INVALID' USING ERRCODE = '22023';
-  END IF;
-
-  -- HP and Hit Dice are calculated by the canonical 2014 progression engine.
-  -- The legacy save routine still validates the character, but its derived HP
-  -- result is overwritten below by this revision-guarded server projection.
-  IF (v_sheet->>'maxHp')::numeric < 1
-     OR (v_sheet->>'maxHp')::numeric > 1000000
-     OR (v_sheet->>'hp')::numeric < 0
-     OR (v_sheet->>'hp')::numeric > (v_sheet->>'maxHp')::numeric
-     OR (v_sheet->>'hp')::numeric <> trunc((v_sheet->>'hp')::numeric)
-     OR (v_sheet->>'maxHp')::numeric <> trunc((v_sheet->>'maxHp')::numeric)
-     OR (v_sheet->>'hitDie')::numeric NOT IN (6,8,10,12)
-     OR (v_sheet->>'hitDie')::numeric <> trunc((v_sheet->>'hitDie')::numeric)
-     OR p_character->'hp' IS DISTINCT FROM v_sheet->'hp'
-     OR p_character->'maxHp' IS DISTINCT FROM v_sheet->'maxHp'
-     OR p_character->'hitDie' IS DISTINCT FROM v_sheet->'hitDie' THEN
-    RAISE EXCEPTION 'CHARACTER_HP_PROJECTION_INVALID' USING ERRCODE = '22023';
-  END IF;
-  v_hp := (v_sheet->>'hp')::integer;
-  v_max_hp := (v_sheet->>'maxHp')::integer;
-  v_hit_die := (v_sheet->>'hitDie')::integer;
-
-  IF v_hit_die <> CASE v_primary_class
-    WHEN 'barbarian' THEN 12
-    WHEN 'fighter' THEN 10
-    WHEN 'paladin' THEN 10
-    WHEN 'ranger' THEN 10
-    WHEN 'bard' THEN 8
-    WHEN 'cleric' THEN 8
-    WHEN 'druid' THEN 8
-    WHEN 'monk' THEN 8
-    WHEN 'rogue' THEN 8
-    WHEN 'warlock' THEN 8
-    WHEN 'sorcerer' THEN 6
-    WHEN 'wizard' THEN 6
-    ELSE 0
-  END THEN
-    RAISE EXCEPTION 'CHARACTER_HIT_DIE_CLASS_MISMATCH' USING ERRCODE = '22023';
-  END IF;
-
-  IF jsonb_object_length(v_sheet->'hitDice') <> 1
-     OR NOT (v_sheet->'hitDice' ? ('d' || v_hit_die::text))
-     OR jsonb_typeof(v_sheet->'hitDice'->('d' || v_hit_die::text)) IS DISTINCT FROM 'number'
-     OR v_sheet->'hitDice'->('d' || v_hit_die::text) IS DISTINCT FROM to_jsonb(v_total_level) THEN
-    RAISE EXCEPTION 'CHARACTER_HIT_DICE_POOL_INVALID' USING ERRCODE = '22023';
   END IF;
 
   v_ack_text := nullif(trim(p_character->>'levelUpAcknowledgeLevel'), '');
