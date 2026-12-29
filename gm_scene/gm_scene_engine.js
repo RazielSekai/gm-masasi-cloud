@@ -877,6 +877,10 @@ function updateEntityState(s,id,patch){
  const current=Object.assign({},e.state||{}),merged=Object.assign(current,patch),state=normalizeAssetState(merged);
  if(state)e.state=state;else delete e.state;return e;
 }
+function setEntityState(s,id,nextState){
+ const e=find(s,id);if(!e.assetId||e.kind!=='object')throw new Error('Durum yalnızca asset tabanlı nesnelere uygulanabilir.');
+ const state=normalizeAssetState(nextState);if(state)e.state=state;else delete e.state;return e;
+}
 function setEntityVariant(s,id,variant,manifest){
  const e=find(s,id);if(!e.assetId||e.kind!=='object')throw new Error('Varyant yalnızca asset tabanlı nesnelere uygulanabilir.');
  const asset=entityAsset(e,manifest);
@@ -889,5 +893,5 @@ function detachEntity(s,id,manifest){const e=find(s,id);if(!e.parentId&&!e.surfa
 function getEntityWorldPose(s,id){return entityWorldPose(s,find(s,id))}
 function removeEntity(s,id){find(s,id);if(s.entities.some(x=>x.parentId===id||x.surfaceId===id))throw new Error('Önce bu nesneye bağlı eşyaları ayırın.');s.entities=s.entities.filter(x=>x.id!==id);if(!s.entities.some(x=>x.actorId))delete s.meta.combatEncounterId}
 function renameEntity(s,id,name){const e=find(s,id);e.name=String(name||'').slice(0,60);return e}
-const api={generateScene,renderScene,renderToString,serializeScene,deserializeScene,addEntity,bindEntity,moveEntity,updateEntityState,setEntityVariant,attachEntity,detachEntity,getEntityWorldPose,removeEntity,renameEntity,validateAssetManifest,resolveAsset,validateSceneObjects,TYPES,KINDS,OBJECTS:OBJ,CELL:C,version:GV,rendererVersion:GV};
+const api={generateScene,renderScene,renderToString,serializeScene,deserializeScene,addEntity,bindEntity,moveEntity,updateEntityState,setEntityState,setEntityVariant,attachEntity,detachEntity,getEntityWorldPose,removeEntity,renameEntity,validateAssetManifest,resolveAsset,validateSceneObjects,TYPES,KINDS,OBJECTS:OBJ,CELL:C,version:GV,rendererVersion:GV};
 if(typeof module==='object'&&module.exports)module.exports=api;else g.GMSceneEngine=api})(typeof globalThis!=='undefined'?globalThis:this);
