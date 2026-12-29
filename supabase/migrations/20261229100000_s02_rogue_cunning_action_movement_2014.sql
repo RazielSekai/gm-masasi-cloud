@@ -180,6 +180,10 @@ BEGIN
      SET turn_id=v_next_turn_id,round_no=v_next_round,turn_index=v_next_index,
          actor_id=v_next_actor,action_used=false,bonus_action_used=false,
          reaction_used=false,
+         two_weapon_attack_eligible=false,attack_action_weapon_instance_id=NULL,
+         attack_action_attacks_total=1,attack_action_attacks_remaining=0,
+         attack_action_loading_weapon_ids=ARRAY[]::text[],
+         attack_action_weapon_instance_ids=ARRAY[]::text[],
          movement_remaining_ft=coalesce((
            SELECT movement_speed_ft FROM gm_combat.combatant_states
             WHERE room_id=p_room_id AND encounter_id=p_encounter_id AND actor_id=v_next_actor
