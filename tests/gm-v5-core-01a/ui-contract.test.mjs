@@ -351,6 +351,18 @@ test("S-02 exposes a distinct off-hand bonus attack only for eligible two-weapon
   assert.match(html, /BONUS EYLEMİ — İKİ SİLAHLA DÖVÜŞ/);
 });
 
+test("2014 Extra Attack UI consumes the server-authoritative progression projection", () => {
+  const attacks = sourceBlock(
+    html,
+    "function attacksPerAttackAction(c){",
+    "function activeClassActions(c)",
+    "2014 Extra Attack progression"
+  );
+  assert.match(attacks, /classProgressionV1\?\.combatRules\?\.extraAttackCount/);
+  assert.match(attacks, /projected<=4/);
+  assert.match(attacks, /return projected/);
+});
+
 test("2014 HP normalization clamps to the new maximum without healing on level-up", () => {
   const normalize = sourceBlock(
     html,
