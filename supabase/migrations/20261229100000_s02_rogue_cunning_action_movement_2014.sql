@@ -651,7 +651,7 @@ BEGIN
     SELECT 1 FROM jsonb_array_elements(coalesce(v_state.conditions,'[]'::jsonb)) condition(value)
      WHERE lower(coalesce(condition.value->>'condition_id',
        condition.value->>'conditionId',condition.value #>> '{}'))
-       IN ('incapacitated','unconscious','paralyzed','petrified','stunned')
+       IN ('unconscious','paralyzed','petrified','stunned','grappled','restrained')
   ) THEN
     RETURN jsonb_build_object('status','rejected','error_code','S02_MOVE_INCAPACITATED');
   END IF;
