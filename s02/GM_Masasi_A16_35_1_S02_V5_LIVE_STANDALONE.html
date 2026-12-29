@@ -13551,25 +13551,17 @@ GÖRSEL YÖNERGE
     if(!partyRequest||partyRequest.id!==requestId||partyRequest.kind!==kind||!partyRequest.unanimous){toast('Dinlenme ancak tüm oyuncular onayladıktan sonra uygulanabilir.');return;}
     const memberId=String(session.memberId);
     const player=snapshot?.players?.find(p=>String(p.id)===memberId);if(!player?.character){toast('Dinlenme için etkin karakter bulunamadı.');return;}
-    const priorRest=player.character?.restLog&&typeof player.character.restLog==='object'?player.character.restLog:{};
-    if(String(priorRest.partyRestRequestId||'')===requestId){
-      const retryCount=Math.max(0,Math.min(10,Math.floor(Number(priorRest.hitDiceCount)||0)));
+    if(partyRequest.applied.includes(memberId)){
       try{
-        if(partyRequest.applied.includes(memberId)){
-          const reset=await s02Call('s02_apply_class_feature_rest_v1',{
-            p_code:session.code,p_invite:session.inviteKey,p_request_id:requestId
-          });
-          if(!['committed','duplicate'].includes(String(reset?.status||'')))throw new Error(String(reset?.error_code||reset?.status||'Dinlenme sunucuda onaylanmadı.'));
-          await loadSnapshot(true);
-          toast(reset.status==='duplicate'?'Dinlenme zaten sunucuda tamamlanmış.':'Dinlenme sunucuda tamamlandı.');
-        }else{
-          await submitPartyRestEvent({version:1,action:'applied',requestId,playerId:memberId,playerName:displayName(memberId),hitDiceCount:retryCount,createdAt:new Date().toISOString()});
-          toast('Dinlenme uygulaması sunucuya yeniden gönderildi.');
-        }
+        const reset=await s02Call('s02_apply_class_feature_rest_v1',{
+          p_code:session.code,p_invite:session.inviteKey,p_request_id:requestId
+        });
+        if(!['committed','duplicate'].includes(String(reset?.status||'')))throw new Error(String(reset?.error_code||reset?.status||'Dinlenme sunucuda onaylanmadı.'));
+        await loadSnapshot(true);
+        toast(reset.status==='duplicate'?'Dinlenme zaten sunucuda tamamlanmış.':'Dinlenme sunucuda tamamlandı.');
       }catch(err){toast(`Dinlenme sunucuda tamamlanamadı: ${err.message}`);}
       return;
     }
-    if(partyRequest.applied.includes(memberId)){toast('Bu dinlenmeyi karakterine zaten uyguladın.');return;}
     const current=normalizeCharacter(player.character);const sc=normalizeSpellcasting(current.spellcasting);const isWarlock=current.class==='Warlock';
     const title=kind==='long'?'Uzun dinlenme':'Kısa dinlenme';
     const pointMax=sorcererPointMaximum(current);
@@ -13602,7 +13594,7 @@ GÖRSEL YÖNERGE
         if(!Number.isInteger(hitDiceCount)||hitDiceCount<0||hitDiceCount>available)throw new Error(`0 ile ${available} arasında Can Zarı geri kazanabilirsin.`);
       }
     }
-    const updated={...current,inventoryState,spellcasting:{...sc,usedSlots,createdSlots:kind==='long'?{}:sc.createdSlots,sorceryPoints:kind==='long'&&pointMax?pointMax:(kind==='short'&&shortRestPointGain?pointState.current+shortRestPointGain:sc.sorceryPoints),usedArcanum:kind==='long'?[]:sc.usedArcanum,arcaneRecoveryUsed:kind==='long'?false:sc.arcaneRecoveryUsed,concentration:kind==='long'?'':sc.concentration,concentrationStartedAt:kind==='long'?'':sc.concentrationStartedAt,concentrationDurationMultiplier:kind==='long'?1:sc.concentrationDurationMultiplier,updatedAt:new Date().toISOString()},restLog:(()=>{const previous=current.restLog&&typeof current.restLog==='object'?current.restLog:{};const restAt=new Date().toISOString();return {...previous,...(kind==='short'?{lastRest:'short',lastRestAt:restAt}:{}),partyRestRequestId:requestId,hitDiceCount};})()};
+    const updated={...current,inventoryState,spellcasting:{...sc,usedSlots,createdSlots:kind==='long'?{}:sc.createdSlots,sorceryPoints:kind==='long'&&pointMax?pointMax:(kind==='short'&&shortRestPointGain?pointState.current+shortRestPointGain:sc.sorceryPoints),usedArcanum:kind==='long'?[]:sc.usedArcanum,arcaneRecoveryUsed:kind==='long'?false:sc.arcaneRecoveryUsed,concentration:kind==='long'?'':sc.concentration,concentrationStartedAt:kind==='long'?'':sc.concentrationStartedAt,concentrationDurationMultiplier:kind==='long'?1:sc.concentrationDurationMultiplier,updatedAt:new Date().toISOString()},restLog:current.restLog};
     try{const restEvent=await inventoryResolveTriggeredMechanics(updated,inventoryState,{type:kind==='long'?'long_rest':'short_rest',id:`rest:${kind}:${updated.restLog.lastRestAt}`,turnId:currentRoomCombatState().turnId||'',gameTimeSeconds:currentGameTimeSeconds()});const finalUpdated={...updated,...(restEvent.triggered?.length?restEvent.character:{}),inventoryState};await persistCharacterRecord(finalUpdated);await submitPartyRestEvent({version:1,action:'applied',requestId,playerId:memberId,playerName:displayName(memberId),hitDiceCount,createdAt:new Date().toISOString()});if(restEvent.notices?.length){const field=$('#actionForm')?.elements?.namedItem('action');if(field)field.value=[field.value,`[DİNLENME TETİKLEYİCİLERİ]\n${restEvent.notices.join('\n')}`].filter(Boolean).join('\n\n');}toast(kind==='long'?(current.class==='Sorcerer'?'Uzun dinlenme tamamlandı. Büyü yuvaların ve büyü puanların yenilendi; oluşturulan yuvalar kayboldu.':'Uzun dinlenme tamamlandı. Büyü yuvaların yenilendi.') :isWarlock?'Kısa dinlenme tamamlandı. Pakt Büyüsü yuvaların yenilendi.':shortRestPointGain?`Kısa dinlenme tamamlandı. Büyüsel Yenilenme ile ${shortRestPointGain} büyü puanı geri kazandın.`:current.class==='Wizard'?'Kısa dinlenme tamamlandı. Gizemli Yenilenme panelinden geri kazanacağın yuvaları seçebilirsin.':'Kısa dinlenme tamamlandı. Normal büyü yuvaların ve büyü puanların korundu.');}
     catch(err){toast(`Dinlenme kaydedilemedi: ${err.message}`);}
   }
