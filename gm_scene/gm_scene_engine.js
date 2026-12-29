@@ -1,6 +1,6 @@
 /* GM Masası – Prosedürel Sahne Motoru v1.0.0 (şema 1). Bağımlılık yok, çevrimdışı çalışır. */
 (function(g){'use strict';
-const SV=1,GV='1.0.0',TYPES={orman:'Orman',magara:'Mağara',han:'Han',zindan:'Zindan'};
+const SV=1,GV='1.1.0',TYPES={orman:'Orman',magara:'Mağara',han:'Han',zindan:'Zindan',koy:'Köy / Kasaba',mahalle:'Şehir Mahallesi',pazar:'Pazar / Çarşı'};
 const KINDS={pc:'Oyuncu',ally:'Dost NPC',neutral:'Tarafsız NPC',enemy:'Düşman',object:'Nesne'};
 const OBJ={chest:'Sandık',table:'Masa',door:'Kapı',tree:'Ağaç',rock:'Kaya',pillar:'Sütun',stairs:'Merdiven',altar:'Sunak',fireplace:'Şömine',barrel:'Fıçı'};
 const FC={pc:'#4aa3ff',ally:'#4fd06a',neutral:'#e6c84a',enemy:'#ef5b5b'},C=24,ID=/^[\w-]{1,64}$/;
@@ -74,6 +74,100 @@ function genDungeon(r,W,H){const g=Array.from({length:H},()=>Array(W).fill('#'))
  rooms.filter(o=>o!==big).sort(()=>r()-.5).slice(0,2).forEach(o=>{const x=o.x+r.i(1,Math.max(1,o.w-3)),y=o.y+r.i(1,Math.max(1,o.h-3));const c=[];for(let a=0;a<2;a++)for(let b=0;b<2;b++)if(!used.has((x+a)+','+(y+b))&&A(x+a,y+b)==='.'){c.push({x:x+a,y:y+b});used.add((x+a)+','+(y+b))}trp.push(...c)});
  for(let i=0,n=r.i(3,5);i<300&&ch.length<n;i++){const o=r.p(rooms),x=o.x+r.p([0,o.w-1]),y=o.y+r.i(0,o.h-1);if(used.has(x+','+y)||doors.some(d=>Math.abs(d.x-x)+Math.abs(d.y-y)<2))continue;used.add(x+','+y);ch.push({x,y})}
  return{grid:g.map(row=>row.join('')),rooms,doors,pillars:pil,traps:trp,chests:ch,altar,tints:rooms.map(()=>r.i(0,3))}}
+
+/* ---------- KÖY / KASABA ---------- */
+function genVillage(r,W,H){
+ const mid=H*.54,road=[{x:-1,y:mid+.8},{x:W*.22,y:mid+.45},{x:W*.48,y:mid-.25},{x:W*.76,y:mid-.85},{x:W+1,y:mid-1.35}];
+ const roadY=x=>mid+.8-(x/W)*2.15;
+ const square={x:W*.415,y:H*.395,w:W*.17,h:H*.235};
+ const specs=[
+  [.035,.095,.112,.145,'home','s'],[.19,.075,.116,.155,'barn','s'],[.345,.105,.105,.135,'home','s'],
+  [.70,.085,.12,.15,'inn','s'],[.855,.095,.105,.145,'barn','s'],
+  [.05,.735,.12,.15,'barn','n'],[.22,.765,.108,.135,'home','n'],
+  [.685,.755,.12,.145,'home','n'],[.85,.72,.112,.16,'home','n']
+ ];
+ const houses=[],branches=[],gardens=[],fences=[],hay=[],lamps=[];
+ specs.forEach((a,i)=>{
+  const b={x:a[0]*W,y:a[1]*H,w:a[2]*W,h:a[3]*H,kind:a[4],doorSide:a[5],roof:i%4,windows:2+(i%2),id:'house-'+(i+1)};
+  houses.push(b);
+  const dx=b.x+b.w*.5,dy=b.doorSide==='s'?b.y+b.h+.25:b.y-.25,ey=roadY(dx);
+  branches.push([{x:dx,y:dy},{x:dx,y:(dy+ey)*.55},{x:dx+(i%2?-.5:.5),y:ey}]);
+  if(i%3!==1)gardens.push({x:b.x+(i%2?-.7:b.w*.72),y:b.doorSide==='s'?b.y+b.h+.35:b.y-1.15,w:Math.max(1.0,b.w*.28),h:.8,kind:i%2?'herb':'vegetable'});
+  if(b.kind==='barn')hay.push({x:b.x+b.w+.75,y:b.y+b.h*.72,r:.55});
+  if(i%2===0)lamps.push({x:dx,y:b.doorSide==='s'?dy+.45:dy-.45});
+ });
+ const fields=[
+  {x:.015*W,y:.39*H,w:.13*W,h:.19*H,kind:'wheat'},
+  {x:.855*W,y:.40*H,w:.13*W,h:.19*H,kind:'vegetable'}
+ ];
+ const f0=fields[0],f1=fields[1];
+ [[f0.x,f0.y,f0.x+f0.w,f0.y],[f0.x,f0.y,f0.x,f0.y+f0.h],[f0.x,f0.y+f0.h,f0.x+f0.w,f0.y+f0.h],
+  [f1.x,f1.y,f1.x+f1.w,f1.y],[f1.x+f1.w,f1.y,f1.x+f1.w,f1.y+f1.h],[f1.x,f1.y+f1.h,f1.x+f1.w,f1.y+f1.h]].forEach((p,i)=>fences.push({x1:p[0],y1:p[1],x2:p[2],y2:p[3],gate:i%3===0}));
+ const trees=[];
+ for(let i=0;i<30;i++){
+  const side=i%4,x=side===0?r.r(.5,W-.5):side===1?r.r(.5,W-.5):side===2?r.r(.7,W*.17):r.r(W*.83,W-.7);
+  const y=side===0?r.r(.5,H*.12):side===1?r.r(H*.87,H-.5):r.r(.5,H-.5);
+  if((x>square.x-1&&x<square.x+square.w+1&&y>square.y-1&&y<square.y+square.h+1)||houses.some(b=>x>b.x-1&&x<b.x+b.w+1&&y>b.y-1&&y<b.y+b.h+1))continue;
+  trees.push({x,y,r:r.r(.55,1.15),k:r()<.28?1:0});
+ }
+ const well={x:square.x+square.w*.51,y:square.y+square.h*.5};
+ const entrances=[{x:0,y:road[0].y},{x:W,y:road[road.length-1].y}];
+ for(let i=0;i<5;i++)lamps.push({x:square.x+1+i*(square.w-2)/4,y:i%2?square.y+.45:square.y+square.h-.45});
+ return{square,road,branches,houses,fences,fields,gardens,trees,well,lamps,hay,entrances};
+}
+/* ---------- ŞEHİR MAHALLESİ ---------- */
+function genDistrict(r,W,H){
+ const streets=[
+  {x:0,y:H*.425,w:W,h:H*.15,kind:'main'},
+  {x:W*.305,y:0,w:W*.075,h:H,kind:'cross'},
+  {x:W*.635,y:0,w:W*.075,h:H,kind:'cross'}
+ ];
+ const blocks=[],buildings=[],courtyards=[],arcades=[],trees=[],lamps=[],drains=[],benches=[];
+ for(let row=0;row<2;row++)for(let col=0;col<3;col++){
+  const bx=(.035+col*.33)*W,by=(row===0?.055:.615)*H,bw=.265*W,bh=.32*H;
+  const block={x:bx,y:by,w:bw,h:bh,zone:row*3+col};blocks.push(block);
+  const topY=by+.045*H,lowY=by+.205*H,bw1=bw*.39,bh1=bh*.5;
+  const left={x:bx+.035*W,y:topY,w:bw1,h:bh1,kind:(row+col)%3===0?'shop':'residence',doorSide:row===0?'s':'n',roof:(row+col)%4,windows:3,id:'district-'+(row*6+col*2+1)};
+  const right={x:bx+bw*.54,y:topY+.015*H,w:bw*.40,h:bh1*.96,kind:(row+col)%2?'residence':'workshop',doorSide:row===0?'s':'n',roof:(row+col+1)%4,windows:2,id:'district-'+(row*6+col*2+2)};
+  buildings.push(left,right);
+  const court={x:bx+bw*.30,y:lowY,w:bw*.42,h:bh*.28,kind:(row+col)%2?'garden':'stone',zone:row*3+col};courtyards.push(court);
+  if((row+col)%2===0)arcades.push({x:bx+bw*.32,y:court.y-.15,w:court.w*.76,h:.55,columns:4});
+  trees.push({x:court.x+court.w*.3,y:court.y+court.h*.48,r:.55,k:0});
+  if((row+col)%2===1)benches.push({x:court.x+court.w*.68,y:court.y+court.h*.5,angle:row?90:0});
+ }
+ for(let y=H*.22;y<H*.82;y+=H*.28)for(let x=W*.16;x<W;x+=W*.33)lamps.push({x,y});
+ for(let x=W*.09;x<W*.94;x+=W*.165)drains.push({x,y:H*.505,w:1.1});
+ const entrances=[{x:0,y:H*.5},{x:W,y:H*.5},{x:W*.34,y:0},{x:W*.67,y:H}];
+ return{streets,blocks,buildings,courtyards,arcades,trees,lamps,drains,benches,entrances};
+}
+/* ---------- PAZAR / ÇARŞI ---------- */
+function genMarket(r,W,H){
+ const square={x:W*.045,y:H*.045,w:W*.91,h:H*.91};
+ const lanes=[
+  {x:W*.025,y:H*.455,w:W*.95,h:H*.13,kind:'main'},
+  {x:W*.455,y:H*.20,w:W*.09,h:H*.60,kind:'cross'},
+  {x:W*.025,y:H*.20,w:W*.95,h:H*.075,kind:'upper'},
+  {x:W*.025,y:H*.725,w:W*.95,h:H*.075,kind:'lower'}
+ ];
+ const shops=[],stalls=[],carts=[],crates=[],lamps=[],banners=[];
+ const xs=[.035,.19,.345,.655,.81];
+ xs.forEach((x,i)=>{
+  shops.push({x:x*W,y:H*.055,w:W*.125,h:H*.13,kind:i%3===0?'spice':'shop',doorSide:'s',roof:i%4,windows:2,id:'market-shop-top-'+i});
+  shops.push({x:x*W,y:H*.815,w:W*.125,h:H*.13,kind:i%3===1?'cloth':'shop',doorSide:'n',roof:(i+2)%4,windows:2,id:'market-shop-bottom-'+i});
+ });
+ const sx=[.08,.23,.38,.60,.75,.90];
+ sx.forEach((x,i)=>{
+  const w=W*.075,h=H*.095;
+  stalls.push({x:x*W,y:H*.305,w,h,cloth:i%4,kind:['fruit','spice','pottery','cloth','fish','herbs'][i],id:'stall-n-'+i});
+  stalls.push({x:x*W,y:H*.60,w,h,cloth:(i+2)%4,kind:['bread','meat','metal','fruit','cloth','herbs'][i],id:'stall-s-'+i});
+ });
+ for(let i=0;i<4;i++)carts.push({x:W*(i%2?.88:.12),y:H*(i<2?.47:.63),w:1.75,h:1.05,kind:i%2?'goods':'produce'});
+ for(let i=0;i<10;i++)crates.push({x:W*(.06+(i%5)*.18),y:H*(i<5?.255:.735),type:i%3});
+ for(let i=0;i<8;i++)lamps.push({x:W*(.07+(i%4)*.285),y:H*(i<4?.29:.70)});
+ for(let i=0;i<6;i++)banners.push({x:W*(.12+i*.15),y:i%2?H*.275:H*.725,color:i%4});
+ return{square,lanes,shops,stalls,carts,crates,lamps,fountain:{x:W*.5,y:H*.52,r:1.05},banners,entrances:[{x:0,y:H*.52},{x:W,y:H*.52},{x:W*.5,y:0},{x:W*.5,y:H}]};
+}
+
 /* ---------- ÇİZİM YARDIMCILARI (v1.1 görsel detay katmanı; üreticilere dokunmaz) ---------- */
 const smooth=p=>{let d=`M${p[0].x} ${p[0].y}`;for(let i=1;i<p.length-1;i++)d+=`Q${p[i].x} ${p[i].y} ${(p[i].x+p[i+1].x)/2} ${(p[i].y+p[i+1].y)/2}`;const l=p[p.length-1];return d+`L${l.x} ${l.y}`};
 const runs=(g,f)=>{let d='';g.forEach((row,y)=>{for(let x=0;x<row.length;){if(f(row[x])){const s=x;while(x<row.length&&f(row[x]))x++;d+=`M${s} ${y}h${x-s}v1h${s-x}z`}else x++}});return d};
@@ -238,13 +332,189 @@ function rInn(s){const g=s.geometry,W=s.width,H=s.height,b=g.building,D=sub(s,'h
   o+=hz?`<rect x="${w.x}" y="${w.y-.24}" width="1.6" height=".48" fill="#a9d6ea" stroke="#2e1d10" stroke-width=".07"/><path d="M${w.x+.8} ${w.y-.24}v.48M${w.x} ${w.y}h1.6" stroke="#2e1d10" stroke-width=".04"/><path d="M${w.x+.1} ${w.y-.12}l.4 -.06" stroke="#fff" stroke-width=".04" opacity=".7"/>`:`<rect x="${w.x-.24}" y="${w.y}" width=".48" height="1.6" fill="#a9d6ea" stroke="#2e1d10" stroke-width=".07"/><path d="M${w.x-.24} ${w.y+.8}h.48M${w.x} ${w.y}v1.6" stroke="#2e1d10" stroke-width=".04"/><path d="M${w.x-.12} ${w.y+.1}l-.06 .4" stroke="#fff" stroke-width=".04" opacity=".7"/>`});
  g.doors.forEach((d,i)=>{const hz=d.o==='h';o+=hz?`<rect x="${d.x}" y="${d.y-.2}" width="2" height=".4" fill="#9a8f80" stroke="#3a352c" stroke-width=".04"/><path d="M${d.x} ${d.y}v-.95" stroke="#2a190a" stroke-width=".26" stroke-linecap="round"/><path d="M${d.x} ${d.y}v-.95" stroke="#6b4423" stroke-width=".18" stroke-linecap="round"/><path d="M${d.x} ${d.y-.9}A.9.9 0 0 1 ${d.x+.9} ${d.y}" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width=".04" stroke-dasharray=".1 .1"/><circle cx="${d.x}" cy="${d.y-.3}" r=".05" fill="#c9a14a"/><circle cx="${d.x}" cy="${d.y-.7}" r=".05" fill="#c9a14a"/>`:`<path d="M${d.x} ${d.y}h.95" stroke="#2a190a" stroke-width=".26" stroke-linecap="round"/><path d="M${d.x} ${d.y}h.95" stroke="#6b4423" stroke-width=".18" stroke-linecap="round"/>`;if(i===0)o+=lp(d.x+1,d.y+1.1,2.4,'fire',.3)+`<path d="M${d.x+3.6} ${d.y+.5}v1.7" stroke="#3a2412" stroke-width=".14"/><path d="M${d.x+3.6} ${d.y+.7}h.9" stroke="#3a2412" stroke-width=".08"/><rect x="${d.x+4.1}" y="${d.y+.75}" width="1.5" height=".8" rx=".06" fill="#6a4220" stroke="#2a190a" stroke-width=".05"/><path d="M${d.x+4.5} ${d.y+1.1}h.7M${d.x+4.5} ${d.y+1.3}h.5" stroke="#e6c46a" stroke-width=".06"/><circle cx="${d.x+4.85}" cy="${d.y+1.0}" r=".1" fill="#c9a14a"/>`});
  return o+`<rect width="${W}" height="${H}" fill="#ff9a3a" opacity=".05"/>`}
-const RD={orman:rForest,magara:rCave,zindan:rDungeon,han:rInn},GEN={orman:genForest,magara:genCave,han:genInn,zindan:genDungeon};
+const RD={orman:rForest,magara:rCave,zindan:rDungeon,han:rInn,koy:rVillage,mahalle:rDistrict,pazar:rMarket},GEN={orman:genForest,magara:genCave,han:genInn,zindan:genDungeon,koy:genVillage,mahalle:genDistrict,pazar:genMarket};
 /* ---------- VARLIKLAR ---------- */
 const OS={chest:'<rect x="-.36" y="-.26" width=".72" height=".52" rx=".08" fill="#7a4a1d" stroke="#2b1708" stroke-width=".05"/><path d="M-.36-.12h.72M-.36 .04h.72M-.36 .18h.72" stroke="#4a2c10" stroke-width=".02"/><rect x="-.28" y="-.26" width=".08" height=".52" fill="#4a4d56"/><rect x=".2" y="-.26" width=".08" height=".52" fill="#4a4d56"/><rect x="-.07" y="-.08" width=".14" height=".16" rx=".02" fill="#d6a93a"/>',table:'<rect x="-.42" y="-.3" width=".84" height=".6" rx=".06" fill="#8a5a2c" stroke="#3a2412" stroke-width=".05"/><path d="M-.4-.1h.8M-.4 .1h.8" stroke="#6a4220" stroke-width=".025"/><circle cx="-.15" r=".07" fill="#e8e4d8"/><circle cx=".2" cy=".05" r=".07" fill="#e8e4d8"/>',door:'<rect x="-.45" y="-.12" width=".9" height=".24" fill="#6b4423" stroke="#2c1a0c" stroke-width=".05"/><circle cx=".3" r=".04" fill="#d6a93a"/>',tree:'<circle r=".46" fill="#1f4a22"/><circle cx="-.06" cy="-.06" r=".34" fill="#33702f"/><circle cx="-.14" cy="-.14" r=".16" fill="#5aa04a" opacity=".8"/>',rock:'<path d="M-.4 .22L-.28-.2L.05-.34L.36-.1L.42.2L0 .32Z" fill="#7d7a80" stroke="#37353b" stroke-width=".05"/>',pillar:'<circle r=".38" fill="#8d8a96" stroke="#33313b" stroke-width=".06"/><circle cx="-.1" cy="-.1" r=".16" fill="#b8b5c2" opacity=".7"/>',stairs:'<rect x="-.42" y="-.42" width=".84" height=".84" fill="#6b6272"/><path d="M-.42-.2h.84M-.42 0h.84M-.42.2h.84" stroke="#2d2833" stroke-width=".05"/>',altar:'<rect x="-.44" y="-.26" width=".88" height=".52" rx=".05" fill="#767282" stroke="#2c2a34" stroke-width=".05"/><circle cx="-.3" cy="-.34" r=".07" fill="#ffd27a"/><circle cx=".3" cy="-.34" r=".07" fill="#ffd27a"/>',fireplace:'<rect x="-.45" y="-.32" width=".9" height=".64" fill="#5d5a62" stroke="#2c2a30" stroke-width=".05"/><circle r=".28" fill="url(#fire)"/>',barrel:'<circle r=".36" fill="#7a4e26" stroke="#2f1d0e" stroke-width=".05"/><circle r=".3" fill="#8a5a2c"/><path d="M-.3 0h.6M0-.3v.6M-.21-.21l.42.42M.21-.21l-.42.42" stroke="#4a2c12" stroke-width=".025"/><circle r=".24" fill="none" stroke="#c9a14a" stroke-width=".04"/>'};
 function entSvg(e,labels){const x=e.x+.5,y=e.y+.5,id=esc(e.id),n=labels&&e.name?`<text y="${e.kind==='object'?.78:.86}" text-anchor="middle" font-size=".34" font-family="system-ui,sans-serif" fill="#fff" stroke="#000" stroke-width=".1" paint-order="stroke">${esc(e.name)}</text>`:'';
  if(e.kind==='object')return`<g class="ent" data-id="${id}" transform="translate(${x} ${y})" style="cursor:grab">${OS[e.type]||OS.chest}${n}</g>`;
  const c=FC[e.kind]||'#fff',av=e.avatar?`<clipPath id="cp-${id}"><circle r=".36"/></clipPath><image href="${esc(e.avatar)}" x="-.36" y="-.36" width=".72" height=".72" clip-path="url(#cp-${id})" preserveAspectRatio="xMidYMid slice"/>`:`<text y=".13" text-anchor="middle" font-size=".4" font-weight="700" font-family="system-ui,sans-serif" fill="#fff">${esc((e.name||'?').trim().charAt(0).toUpperCase()||'?')}</text>`;
  return`<g class="ent" data-id="${id}" transform="translate(${x} ${y})" style="cursor:grab"><ellipse cy=".08" rx=".44" ry=".4" fill="#000" opacity=".4"/><circle r=".42" fill="#1b1b24" stroke="${c}" stroke-width=".1"/>${av}${n}</g>`}
+
+/* ---------- KÖY / KASABA ÇİZİMİ ---------- */
+function villageBuildingSvg(D,b,i){
+ const roof=['#70402c','#8b4c32','#5f6470','#9a6b36'][b.roof%4],wall=['#b9a27b','#c6b18b','#a99a7e','#cdb994'][i%4];
+ let o='<g>';
+ o+='<rect x="'+(b.x+.2)+'" y="'+(b.y+.28)+'" width="'+b.w+'" height="'+b.h+'" fill="#090a08" opacity=".35"/>';
+ o+='<rect x="'+b.x+'" y="'+b.y+'" width="'+b.w+'" height="'+b.h+'" fill="'+wall+'" stroke="#40352a" stroke-width=".14"/>';
+ o+='<rect x="'+(b.x+.18)+'" y="'+(b.y+.18)+'" width="'+(b.w-.36)+'" height="'+(b.h-.36)+'" fill="'+roof+'" stroke="#33251e" stroke-width=".12"/>';
+ const tile=[];
+ for(let y=b.y+.35,row=0;y<b.y+b.h-.2;y+=.38,row++){
+  tile.push('M'+(b.x+.2)+' '+y+'h'+(b.w-.4));
+  for(let x=b.x+.25+(row%2)*.28;x<b.x+b.w-.2;x+=.56)tile.push('M'+x+' '+(y-.15)+'v.3');
+ }
+ o+='<g class="fine" stroke="#e4b77c" stroke-opacity=".32" stroke-width=".045" fill="none">'+tile.join('')+'</g>';
+ o+='<path d="M'+(b.x+.2)+' '+(b.y+b.h*.5)+'h'+(b.w-.4)+'" stroke="#2c211c" stroke-width=".12"/>';
+ o+='<path d="M'+(b.x+.25)+' '+(b.y+.2)+'v'+(b.h-.4)+'M'+(b.x+b.w-.25)+' '+(b.y+.2)+'v'+(b.h-.4)+'" stroke="#d6a779" stroke-width=".08" opacity=".6"/>';
+ const doorX=b.x+b.w*.5-.28,doorY=b.doorSide==='n'?b.y+.16:b.y+b.h-.56;
+ o+='<rect x="'+(doorX-.09)+'" y="'+(doorY-.08)+'" width=".74" height=".72" fill="#27180f" opacity=".45"/>';
+ o+='<rect x="'+doorX+'" y="'+doorY+'" width=".56" height=".64" rx=".04" fill="#654020" stroke="#21150e" stroke-width=".08"/>';
+ o+='<path d="M'+(doorX+.28)+' '+doorY+'v.64" stroke="#b7894e" stroke-width=".035"/><circle cx="'+(doorX+.45)+'" cy="'+(doorY+.34)+'" r=".045" fill="#e1bd64"/>';
+ const wy=b.doorSide==='n'?b.y+b.h-.42:b.y+.12;
+ for(let k=0;k<b.windows;k++){
+  const wx=b.x+.55+k*(b.w-1.1)/Math.max(1,b.windows-1);
+  o+='<rect x="'+(wx-.24)+'" y="'+(wy-.1)+'" width=".48" height=".2" fill="#30251e"/><rect x="'+(wx-.19)+'" y="'+(wy-.075)+'" width=".38" height=".12" fill="#9ec5c8"/><path d="M'+wx+' '+(wy-.08)+'v.16M'+(wx-.19)+' '+wy+'h.38" stroke="#f1d9a8" stroke-width=".035"/>';
+ }
+ if(b.kind==='barn'||b.kind==='workshop'){
+  o+='<rect x="'+(b.x+b.w*.16)+'" y="'+(b.y+b.h*.37)+'" width="'+(b.w*.68)+'" height="'+(b.h*.25)+'" fill="#3b2519" stroke="#24170f" stroke-width=".07"/>';
+  o+='<path d="M'+(b.x+b.w*.5)+' '+(b.y+b.h*.37)+'v'+(b.h*.25)+'" stroke="#ba8c5a" stroke-width=".06"/>';
+ }else if(b.kind==='inn'||b.kind==='shop'){
+  o+='<rect x="'+(b.x+b.w*.28)+'" y="'+(b.doorSide==='n'?b.y+b.h-.72:b.y+.52)+'" width="'+(b.w*.44)+'" height=".22" fill="#e6c57d" stroke="#48301b" stroke-width=".06"/>';
+  o+='<path d="M'+(b.x+b.w*.5)+' '+(b.doorSide==='n'?b.y+b.h-.70:b.y+.53)+'v.18" stroke="#583b22" stroke-width=".035"/>';
+ }
+ o+='</g>';return o;
+}
+function rVillage(s){
+ const g=s.geometry,W=s.width,H=s.height,D=sub(s,'v');
+ let o='<rect width="'+W+'" height="'+H+'" fill="#344b2d"/>';
+ for(let i=0;i<125;i++){
+  const x=D.r(0,W),y=D.r(0,H),rx=D.r(.18,.8),ry=rx*D.r(.45,.9);
+  o+='<ellipse cx="'+x.toFixed(2)+'" cy="'+y.toFixed(2)+'" rx="'+rx.toFixed(2)+'" ry="'+ry.toFixed(2)+'" fill="'+D.p(['#60713a','#78834a','#243b27','#967d4e'])+'" opacity="'+D.r(.12,.35).toFixed(2)+'"/>';
+ }
+ g.fields.forEach((f,idx)=>{
+  o+='<rect x="'+f.x+'" y="'+f.y+'" width="'+f.w+'" height="'+f.h+'" fill="'+(idx?'#465d2b':'#8b793e')+'" stroke="#28361e" stroke-width=".12"/>';
+  for(let x=f.x+.25;x<f.x+f.w-.1;x+=.52)o+='<path d="M'+x+' '+(f.y+.12)+'q.25 '+(f.h*.45)+' 0 '+(f.h-.24)+'" stroke="'+(idx?'#263f22':'#c0a65b')+'" stroke-width=".09" fill="none" opacity=".8"/>';
+  o+='<path d="M'+f.x+' '+(f.y+f.h*.33)+'h'+f.w+'M'+f.x+' '+(f.y+f.h*.68)+'h'+f.w+'" stroke="#d1b16c" stroke-width=".06" opacity=".5"/>';
+ });
+ const road=smooth(g.road);
+ o+='<path d="'+road+'" fill="none" stroke="#30291f" stroke-width="4.1" stroke-linecap="round"/><path d="'+road+'" fill="none" stroke="#91764e" stroke-width="3.25" stroke-linecap="round"/><path d="'+road+'" fill="none" stroke="#b29a6c" stroke-width="2.35" stroke-linecap="round"/><path class="fine" d="'+road+'" fill="none" stroke="#5d5039" stroke-width=".06" stroke-dasharray=".45 .45"/>';
+ g.branches.forEach((p,i)=>{const d=smooth(p);o+='<path d="'+d+'" fill="none" stroke="#4c4030" stroke-width="1.2" stroke-linecap="round"/><path d="'+d+'" fill="none" stroke="#9b8358" stroke-width=".78" stroke-linecap="round"/>';});
+ o+='<rect x="'+g.square.x+'" y="'+g.square.y+'" width="'+g.square.w+'" height="'+g.square.h+'" rx=".35" fill="#8b8068" stroke="#342f28" stroke-width=".16"/>';
+ for(let y=g.square.y+.3;y<g.square.y+g.square.h-.1;y+=.65)for(let x=g.square.x+.3;x<g.square.x+g.square.w-.1;x+=.7)o+='<path d="M'+x+' '+y+'h.52v.45h-.52z" fill="#c0b393" opacity=".32"/>';
+ g.houses.forEach((b,i)=>o+=villageBuildingSvg(D,b,i));
+ g.gardens.forEach((a,i)=>{
+  o+='<rect x="'+a.x+'" y="'+a.y+'" width="'+a.w+'" height="'+a.h+'" fill="#453c29" stroke="#231f18" stroke-width=".08"/>';
+  for(let k=0;k<3;k++)o+='<path d="M'+(a.x+.12)+' '+(a.y+.18+k*.2)+'h'+(a.w-.24)+'" stroke="#9e9a4c" stroke-width=".07"/>';
+  for(let k=0;k<5;k++)o+='<circle cx="'+(a.x+.2+k*(a.w-.4)/4)+'" cy="'+(a.y+.27+(k%2)*.22)+'" r=".055" fill="'+(i%2?'#75a24c':'#d0a74c')+'"/>';
+ });
+ g.fences.forEach(f=>{
+  o+='<path d="M'+f.x1+' '+f.y1+'L'+f.x2+' '+f.y2+'" stroke="#392719" stroke-width=".12" fill="none"/>';
+  const length=Math.hypot(f.x2-f.x1,f.y2-f.y1),n=Math.max(2,Math.floor(length/.55));
+  for(let k=0;k<=n;k++){const t=k/n;o+='<circle cx="'+(f.x1+(f.x2-f.x1)*t)+'" cy="'+(f.y1+(f.y2-f.y1)*t)+'" r=".075" fill="#b18b58" stroke="#402918" stroke-width=".035"/>';}
+ });
+ g.trees.forEach((t,i)=>o+=t.k?pine(s,t,i):oak(s,t,i));
+ g.hay.forEach(h=>{
+  o+='<ellipse cx="'+(h.x+.12)+'" cy="'+(h.y+.12)+'" rx="'+(h.r*1.2)+'" ry="'+h.r+'" fill="#000" opacity=".3"/><ellipse cx="'+h.x+'" cy="'+h.y+'" rx="'+h.r+'" ry="'+(h.r*.82)+'" fill="#b88a3f" stroke="#694b25" stroke-width=".08"/><path d="M'+(h.x-h.r*.7)+' '+h.y+'q'+(h.r*.7)+' '+(-h.r*.65)+' '+(h.r*1.4)+' 0M'+(h.x-h.r*.35)+' '+(h.y+h.r*.45)+'q'+(h.r*.35)+' '+(-h.r*.5)+' '+(h.r*.7)+' 0" stroke="#e1bd69" stroke-width=".06" fill="none"/>';
+ });
+ const w=g.well;
+ o+='<ellipse cx="'+(w.x+.08)+'" cy="'+(w.y+.18)+'" rx=".9" ry=".72" fill="#000" opacity=".38"/><circle cx="'+w.x+'" cy="'+w.y+'" r=".72" fill="#69675e" stroke="#2b2925" stroke-width=".12"/><circle cx="'+w.x+'" cy="'+w.y+'" r=".51" fill="#293f45" stroke="#b4a98e" stroke-width=".09"/><circle cx="'+w.x+'" cy="'+w.y+'" r=".34" fill="#4e7d8a"/><path d="M'+(w.x-.48)+' '+(w.y-.15)+'q.48-.3.96 0M'+(w.x-.4)+' '+(w.y+.18)+'q.4-.18.8 0" stroke="#d0e2dd" stroke-width=".04" fill="none"/><path d="M'+(w.x-.55)+' '+(w.y-.65)+'v-.6h1.1v.6M'+w.x+' '+(w.y-1.25)+'v.6" stroke="#563a21" stroke-width=".09" fill="none"/>';
+ g.lamps.forEach(l=>o+='<ellipse cx="'+l.x+'" cy="'+(l.y+.12)+'" rx=".17" ry=".13" fill="#000" opacity=".25"/><path d="M'+l.x+' '+(l.y+.1)+'v-.62" stroke="#2b2117" stroke-width=".12"/><rect x="'+(l.x-.16)+'" y="'+(l.y-.62)+'" width=".32" height=".28" rx=".04" fill="#48331f" stroke="#1c1712" stroke-width=".05"/><circle cx="'+l.x+'" cy="'+(l.y-.48)+'" r=".11" fill="#ffd47c" opacity=".85"/><circle cx="'+l.x+'" cy="'+(l.y-.48)+'" r=".36" fill="url(#fire)" opacity=".35"/>');
+ o+='<g class="fine">';
+ for(let i=0;i<110;i++){const x=D.r(.2,W-.2),y=D.r(.2,H-.2);o+='<path d="M'+x.toFixed(2)+' '+y.toFixed(2)+'l'+D.r(-.1,.1).toFixed(2)+' '+D.r(.06,.18).toFixed(2)+'" stroke="#d6c18b" stroke-width=".025" opacity=".6"/>';}
+ o+='</g><rect width="'+W+'" height="'+H+'" filter="url(#grain)" opacity=".28"/>';
+ return o;
+}
+/* ---------- ŞEHİR MAHALLESİ ÇİZİMİ ---------- */
+function districtBuildingSvg(D,b,i){
+ const roofs=['#4c4241','#5d5962','#7e4e3b','#6b624e'],wall=['#b6a78f','#c1b69e','#a99d87','#c6bda8'];
+ let o='<g><rect x="'+(b.x+.2)+'" y="'+(b.y+.25)+'" width="'+b.w+'" height="'+b.h+'" fill="#000" opacity=".35"/>';
+ o+='<rect x="'+b.x+'" y="'+b.y+'" width="'+b.w+'" height="'+b.h+'" fill="'+wall[i%4]+'" stroke="#35312d" stroke-width=".12"/>';
+ o+='<rect x="'+(b.x+.16)+'" y="'+(b.y+.16)+'" width="'+(b.w-.32)+'" height="'+(b.h-.32)+'" fill="'+roofs[b.roof]+'" stroke="#211d20" stroke-width=".12"/>';
+ for(let y=b.y+.28,row=0;y<b.y+b.h-.18;y+=.42,row++){
+  o+='<path d="M'+(b.x+.18)+' '+y+'h'+(b.w-.36)+'" stroke="#d6c8b0" stroke-opacity=".24" stroke-width=".055"/>';
+  for(let x=b.x+.3+(row%2)*.3;x<b.x+b.w-.2;x+=.58)o+='<path d="M'+x+' '+(y-.1)+'v.2" stroke="#17171b" stroke-opacity=".35" stroke-width=".06"/>';
+ }
+ o+='<path d="M'+(b.x+.18)+' '+(b.y+b.h*.5)+'h'+(b.w-.36)+'" stroke="#1c1b21" stroke-width=".12"/>';
+ o+='<rect x="'+(b.x+b.w*.5-.26)+'" y="'+(b.doorSide==='n'?b.y+.14:b.y+b.h-.48)+'" width=".52" height=".58" fill="#39271d" stroke="#17120e" stroke-width=".06"/><circle cx="'+(b.x+b.w*.5+.12)+'" cy="'+(b.doorSide==='n'?b.y+.43:b.y+b.h-.2)+'" r=".04" fill="#d5b56b"/>';
+ for(let k=0;k<b.windows;k++){
+  const x=b.x+.48+k*(b.w-.96)/Math.max(1,b.windows-1),y=b.doorSide==='n'?b.y+b.h-.25:b.y+.25;
+  o+='<rect x="'+(x-.22)+'" y="'+(y-.11)+'" width=".44" height=".22" fill="#282c32" stroke="#2d211a" stroke-width=".04"/><rect x="'+(x-.16)+'" y="'+(y-.07)+'" width=".32" height=".14" fill="#93b3b7"/><path d="M'+x+' '+(y-.08)+'v.16" stroke="#eee0c4" stroke-width=".04"/>';
+ }
+ if(b.kind==='shop'||b.kind==='workshop')o+='<rect x="'+(b.x+b.w*.28)+'" y="'+(b.doorSide==='n'?b.y+b.h-.75:b.y+.48)+'" width="'+(b.w*.44)+'" height=".2" fill="#d1b476" stroke="#48351f" stroke-width=".05"/>';
+ o+='</g>';return o;
+}
+function rDistrict(s){
+ const g=s.geometry,W=s.width,H=s.height,D=sub(s,'d');
+ let o='<rect width="'+W+'" height="'+H+'" fill="#5d5b55"/>';
+ for(let y=.3;y<H;y+=.75)for(let x=.3;x<W;x+=.82)o+='<path d="M'+x+' '+y+'l.55 .22l-.08 .28l-.55-.22z" fill="#b7ae9b" opacity=".12"/>';
+ g.streets.forEach(st=>{
+  o+='<rect x="'+st.x+'" y="'+st.y+'" width="'+st.w+'" height="'+st.h+'" fill="'+(st.kind==='main'?'#5c4f43':'#685b4d')+'" stroke="#2b2825" stroke-width=".16"/>';
+  if(st.kind==='main'){
+   o+='<path d="M'+st.x+' '+(st.y+.2)+'h'+st.w+'M'+st.x+' '+(st.y+st.h-.2)+'h'+st.w+'" stroke="#ae9a79" stroke-width=".11"/>';
+   o+='<path class="fine" d="M'+st.x+' '+(st.y+st.h*.5)+'h'+st.w+'" stroke="#d4c29e" stroke-width=".045" stroke-dasharray=".5 .45"/>';
+  }
+ });
+ g.blocks.forEach((b,i)=>{
+  o+='<rect x="'+b.x+'" y="'+b.y+'" width="'+b.w+'" height="'+b.h+'" fill="'+(i%2?'#706b5d':'#777160')+'" stroke="#302e29" stroke-width=".14"/>';
+  for(let x=b.x+.3;x<b.x+b.w-.1;x+=.8)o+='<path d="M'+x+' '+(b.y+.1)+'v'+(b.h-.2)+'" stroke="#c5b99d" stroke-opacity=".1" stroke-width=".04"/>';
+ });
+ g.courtyards.forEach((c,i)=>{
+  o+='<rect x="'+c.x+'" y="'+c.y+'" width="'+c.w+'" height="'+c.h+'" fill="'+(c.kind==='garden'?'#52633d':'#8b806c')+'" stroke="#302b25" stroke-width=".1"/>';
+  for(let x=c.x+.2;x<c.x+c.w-.1;x+=.45)o+='<path d="M'+x+' '+(c.y+.1)+'v'+(c.h-.2)+'" stroke="#d7c8aa" stroke-width=".035" opacity=".25"/>';
+ });
+ g.buildings.forEach((b,i)=>o+=districtBuildingSvg(D,b,i));
+ g.arcades.forEach(a=>{
+  o+='<rect x="'+a.x+'" y="'+a.y+'" width="'+a.w+'" height="'+a.h+'" fill="#4e463d" stroke="#241f1a" stroke-width=".08"/>';
+  for(let k=0;k<a.columns;k++){const x=a.x+.2+k*(a.w-.4)/Math.max(1,a.columns-1);o+='<circle cx="'+x+'" cy="'+(a.y+a.h*.5)+'" r=".16" fill="#c4b89b" stroke="#4c443b" stroke-width=".06"/><circle cx="'+x+'" cy="'+(a.y+a.h*.5)+'" r=".06" fill="#eee0c4"/>';}
+ });
+ g.trees.forEach((t,i)=>o+=oak(s,t,i));
+ g.benches.forEach(b=>o+='<g transform="translate('+b.x+' '+b.y+') rotate('+b.angle+')"><rect x="-.52" y="-.2" width="1.04" height=".4" rx=".06" fill="#5f3e24" stroke="#24160d" stroke-width=".07"/><path d="M-.4-.1h.8M-.4 .1h.8M-.35-.22v.44M.35-.22v.44" stroke="#c18c55" stroke-width=".035"/></g>');
+ g.lamps.forEach(l=>o+='<path d="M'+l.x+' '+(l.y+.25)+'v-.72" stroke="#24201b" stroke-width=".12"/><rect x="'+(l.x-.15)+'" y="'+(l.y-.48)+'" width=".3" height=".28" fill="#483622" stroke="#18130f" stroke-width=".05"/><circle cx="'+l.x+'" cy="'+(l.y-.34)+'" r=".09" fill="#ffe09a"/><circle cx="'+l.x+'" cy="'+(l.y-.34)+'" r=".3" fill="url(#fire)" opacity=".28"/>');
+ g.drains.forEach(d=>{o+='<rect x="'+d.x+'" y="'+d.y+'" width="'+d.w+'" height=".35" fill="#292b2b" stroke="#171918" stroke-width=".06"/>';for(let k=0;k<5;k++)o+='<path d="M'+(d.x+.1+k*.2)+' '+(d.y+.04)+'v.27" stroke="#8b8a7e" stroke-width=".04"/>';});
+ o+='<g class="fine">';
+ for(let i=0;i<150;i++){const x=D.r(0,W),y=D.r(0,H);o+='<circle cx="'+x.toFixed(2)+'" cy="'+y.toFixed(2)+'" r="'+D.r(.025,.065).toFixed(3)+'" fill="#d8cab1" opacity=".5"/>';}
+ o+='</g><rect width="'+W+'" height="'+H+'" filter="url(#grain)" opacity=".26"/>';
+ return o;
+}
+/* ---------- PAZAR / ÇARŞI ÇİZİMİ ---------- */
+function marketShopSvg(D,b,i){
+ return districtBuildingSvg(D,b,i);
+}
+function marketStallSvg(D,b,i){
+ const cloth=['#a23c31','#315b78','#b68a3c','#48633e'][b.cloth%4],dark=['#68251f','#203a4d','#765725','#2f442b'][b.cloth%4];
+ let o='<g><rect x="'+(b.x+.13)+'" y="'+(b.y+.2)+'" width="'+b.w+'" height="'+b.h+'" fill="#000" opacity=".35"/>';
+ o+='<rect x="'+(b.x+.18)+'" y="'+(b.y+.55)+'" width="'+(b.w-.36)+'" height="'+(b.h-.7)+'" fill="#795632" stroke="#2a1b12" stroke-width=".08"/>';
+ o+='<rect x="'+b.x+'" y="'+b.y+'" width="'+b.w+'" height="'+(b.h*.52)+'" fill="'+cloth+'" stroke="'+dark+'" stroke-width=".08"/>';
+ for(let k=1;k<5;k++)o+='<path d="M'+(b.x+b.w*k/5)+' '+b.y+'v'+(b.h*.52)+'" stroke="'+(k%2?'#f1d8a4':dark)+'" stroke-width=".09" opacity=".75"/>';
+ o+='<path d="M'+b.x+' '+(b.y+b.h*.5)+'q'+(b.w*.5)+' .55 '+b.w+' 0" fill="none" stroke="'+dark+'" stroke-width=".12"/>';
+ o+='<path d="M'+(b.x+.15)+' '+(b.y+b.h*.52)+'h'+(b.w-.3)+'" stroke="#e0bd7d" stroke-width=".06"/>';
+ for(let k=0;k<4;k++){const x=b.x+.38+k*(b.w-.76)/3,y=b.y+b.h*.72;o+='<ellipse cx="'+x+'" cy="'+y+'" rx=".22" ry=".18" fill="'+(i%2?'#b4a06b':'#a84d35')+'" stroke="#3a2a1a" stroke-width=".04"/><circle cx="'+(x-.05)+'" cy="'+(y-.05)+'" r=".06" fill="#e5c57b"/>';}
+ o+='<path d="M'+(b.x+.18)+' '+(b.y+b.h*.88)+'h'+(b.w-.36)+'" stroke="#352317" stroke-width=".08"/>';
+ o+='<g class="fine">';
+ for(let k=0;k<8;k++)o+='<path d="M'+(b.x+.15+k*b.w/8)+' '+(b.y+.08)+'v'+(b.h*.38)+'" stroke="#fff" stroke-opacity=".12" stroke-width=".035"/>';
+ o+='</g></g>';return o;
+}
+function rMarket(s){
+ const g=s.geometry,W=s.width,H=s.height,D=sub(s,'m');
+ let o='<rect width="'+W+'" height="'+H+'" fill="#8a806d"/>';
+ for(let y=.2;y<H;y+=.65)for(let x=.2;x<W;x+=.7)o+='<path d="M'+x+' '+y+'l.46 .08l-.05 .32l-.46-.08z" fill="#d2c2a3" opacity=".18"/>';
+ g.lanes.forEach(l=>{
+  o+='<rect x="'+l.x+'" y="'+l.y+'" width="'+l.w+'" height="'+l.h+'" fill="'+(l.kind==='main'?'#6b5d4b':'#776851')+'" stroke="#3a3025" stroke-width=".12"/>';
+  if(l.kind==='main')o+='<path d="M'+l.x+' '+(l.y+.14)+'h'+l.w+'M'+l.x+' '+(l.y+l.h-.14)+'h'+l.w+'" stroke="#c9b48a" stroke-width=".07"/>';
+ });
+ g.shops.forEach((b,i)=>o+=marketShopSvg(D,b,i));
+ g.stalls.forEach((b,i)=>o+=marketStallSvg(D,b,i));
+ g.carts.forEach((c,i)=>{
+  o+='<g><rect x="'+(c.x+.12)+'" y="'+(c.y+.16)+'" width="'+c.w+'" height="'+c.h+'" fill="#000" opacity=".35"/><rect x="'+c.x+'" y="'+c.y+'" width="'+c.w+'" height="'+c.h*.62+'" fill="#82552b" stroke="#2c1b10" stroke-width=".08"/>';
+  o+='<path d="M'+(c.x+.15)+' '+(c.y+.18)+'h'+(c.w-.3)+'M'+(c.x+.15)+' '+(c.y+.43)+'h'+(c.w-.3)+'" stroke="#c18c55" stroke-width=".06"/><circle cx="'+(c.x+.22)+'" cy="'+(c.y+c.h*.82)+'" r=".27" fill="#35251a" stroke="#b28a51" stroke-width=".06"/><circle cx="'+(c.x+c.w-.22)+'" cy="'+(c.y+c.h*.82)+'" r=".27" fill="#35251a" stroke="#b28a51" stroke-width=".06"/>';
+  for(let k=0;k<3;k++)o+='<circle cx="'+(c.x+.35+k*(c.w-.7)/2)+'" cy="'+(c.y+.22)+'" r=".12" fill="'+(i%2?'#ad4a32':'#d1a43f')+'"/>';
+  o+='</g>';
+ });
+ g.crates.forEach((c,i)=>{
+  o+='<rect x="'+c.x+'" y="'+c.y+'" width=".72" height=".72" fill="#78502b" stroke="#2b1b10" stroke-width=".07"/><path d="M'+(c.x+.08)+' '+(c.y+.08)+'l.56 .56M'+(c.x+.64)+' '+(c.y+.08)+'l-.56 .56M'+(c.x+.1)+' '+(c.y+.36)+'h.52" stroke="#c18c55" stroke-width=".06"/>';
+ });
+ const f=g.fountain;
+ o+='<ellipse cx="'+(f.x+.1)+'" cy="'+(f.y+.2)+'" rx="'+(f.r*1.35)+'" ry="'+(f.r*1.12)+'" fill="#000" opacity=".35"/><circle cx="'+f.x+'" cy="'+f.y+'" r="'+f.r+'" fill="#9b927d" stroke="#38332b" stroke-width=".12"/><circle cx="'+f.x+'" cy="'+f.y+'" r="'+(f.r*.78)+'" fill="#315968" stroke="#d3c8aa" stroke-width=".08"/><circle cx="'+f.x+'" cy="'+f.y+'" r="'+(f.r*.46)+'" fill="#4f8896"/><path d="M'+(f.x-f.r*.45)+' '+f.y+'q'+(f.r*.45)+' -.32 '+(f.r*.9)+' 0M'+(f.x-f.r*.28)+' '+(f.y+.2)+'q.28-.16.56 0" stroke="#d5e6dc" stroke-width=".05" fill="none"/><path d="M'+f.x+' '+(f.y-.42)+'v.4" stroke="#dbd4ba" stroke-width=".1"/>';
+ g.lamps.forEach(l=>o+='<path d="M'+l.x+' '+(l.y+.2)+'v-.65" stroke="#312519" stroke-width=".1"/><rect x="'+(l.x-.14)+'" y="'+(l.y-.48)+'" width=".28" height=".24" fill="#49331e" stroke="#21170f" stroke-width=".04"/><circle cx="'+l.x+'" cy="'+(l.y-.36)+'" r=".08" fill="#ffe29a"/><circle cx="'+l.x+'" cy="'+(l.y-.36)+'" r=".28" fill="url(#fire)" opacity=".28"/>');
+ g.banners.forEach(b=>{
+  const c=['#a33c31','#294e6a','#b18a39','#405b3d'][b.color];
+  o+='<path d="M'+b.x+' '+b.y+'v-.95" stroke="#3a2818" stroke-width=".07"/><path d="M'+b.x+' '+(b.y-.92)+'h.85l-.12 .5l.12 .5h-.85z" fill="'+c+'" stroke="#332315" stroke-width=".045"/><path d="M'+(b.x+.08)+' '+(b.y-.8)+'h.6" stroke="#e8d6a9" stroke-width=".035"/>';
+ });
+ o+='<g class="fine">';
+ for(let i=0;i<190;i++){const x=D.r(0,W),y=D.r(0,H);o+='<circle cx="'+x.toFixed(2)+'" cy="'+y.toFixed(2)+'" r="'+D.r(.02,.07).toFixed(3)+'" fill="'+D.p(['#443b30','#d9c9a9','#b5a88f'])+'" opacity=".55"/>';}
+ o+='</g><rect width="'+W+'" height="'+H+'" filter="url(#grain)" opacity=".25"/>';
+ return o;
+}
+
 /* ---------- GENEL API ---------- */
 function generateScene(o){o=o||{};const type=o.type;if(!TYPES[type])throw new Error('Geçersiz mekân türü: '+type);const seed=String(o.seed==null?'':o.seed).trim().slice(0,64);if(!seed)throw new Error('Seed boş olamaz.');
  const W=cl(Math.round(o.width||40),24,60),Hh=cl(Math.round(o.height||28),18,44),r=RNG(type+'|'+seed);
@@ -260,7 +530,7 @@ function renderScene(t,s,opt){const h=renderToString(s,opt);if(t&&'innerHTML'in 
 function serializeScene(s){return JSON.stringify(s)}
 function bad(m){throw new Error('Geçersiz sahne dosyası: '+m)}
 function chk(v,d){if(d>8||v==null)return;if(typeof v==='number'){if(!Number.isFinite(v))bad('sayı değeri sonsuz veya geçersiz')}else if(typeof v==='string'){if(!/^[\w#.,\- ]{0,2000}$/.test(v))bad('izin verilmeyen karakter')}else if(Array.isArray(v)){if(v.length>3000)bad('liste çok büyük');v.forEach(x=>chk(x,d+1))}else if(typeof v==='object')Object.values(v).forEach(x=>chk(x,d+1))}
-const NEED={orman:['clearings','path','trees','bushes','rocks','stumps','flowers'],magara:['grid','rooms','stalagmites','crystals','pebbles','puddles','dark'],han:['building','hall','kitchen','store','walls','doors','windows','bar','stools','fireplace','oven','tables','rugs','stairs','barrels'],zindan:['grid','rooms','doors','pillars','traps','chests','altar','tints']};
+const NEED={orman:['clearings','path','trees','bushes','rocks','stumps','flowers'],magara:['grid','rooms','stalagmites','crystals','pebbles','puddles','dark'],han:['building','hall','kitchen','store','walls','doors','windows','bar','stools','fireplace','oven','tables','rugs','stairs','barrels'],zindan:['grid','rooms','doors','pillars','traps','chests','altar','tints'],koy:['square','road','branches','houses','fences','fields','gardens','trees','well','lamps','hay','entrances'],mahalle:['streets','blocks','buildings','courtyards','arcades','trees','lamps','drains','benches','entrances'],pazar:['square','lanes','shops','stalls','carts','crates','lamps','fountain','banners','entrances']};
 function normEnt(e,W,H){if(!e||typeof e!=='object')bad('varlık nesne olmalı');if(!ID.test(String(e.id||'')))bad('varlık kimliği geçersiz');if(!KINDS[e.kind])bad('varlık türü geçersiz');if(!Number.isFinite(e.x)||!Number.isFinite(e.y))bad('varlık konumu geçersiz');
  const actorId=e.actorId==null?'':String(e.actorId).trim();
  if(actorId&&!ACTOR_ID.test(actorId))bad('savaşçı bağlantı kimliği geçersiz');
@@ -292,5 +562,5 @@ function bindEntity(s,id,actorId,encounterId){const e=find(s,id),value=String(ac
 function moveEntity(s,id,p){const e=find(s,id);if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y))throw new Error('Geçersiz konum.');e.x=cl(Math.round(p.x),0,s.width-1);e.y=cl(Math.round(p.y),0,s.height-1);return e}
 function removeEntity(s,id){find(s,id);s.entities=s.entities.filter(x=>x.id!==id);if(!s.entities.some(x=>x.actorId))delete s.meta.combatEncounterId}
 function renameEntity(s,id,name){const e=find(s,id);e.name=String(name||'').slice(0,60);return e}
-const api={generateScene,renderScene,renderToString,serializeScene,deserializeScene,addEntity,bindEntity,moveEntity,removeEntity,renameEntity,TYPES,KINDS,OBJECTS:OBJ,CELL:C,version:GV,rendererVersion:'1.1.0'};
+const api={generateScene,renderScene,renderToString,serializeScene,deserializeScene,addEntity,bindEntity,moveEntity,removeEntity,renameEntity,TYPES,KINDS,OBJECTS:OBJ,CELL:C,version:GV,rendererVersion:'1.2.0'};
 if(typeof module==='object'&&module.exports)module.exports=api;else g.GMSceneEngine=api})(typeof globalThis!=='undefined'?globalThis:this);
