@@ -871,10 +871,23 @@ function bindEntity(s,id,actorId,encounterId){const e=find(s,id),value=String(ac
  if(s.entities.some(x=>x!==e&&x.actorId===value))throw new Error('Bu savaşçı zaten haritada bağlı.');
  e.actorId=value;s.meta=s.meta||{};s.meta.combatEncounterId=String(encounterId).toLowerCase();return e}
 function moveEntity(s,id,p,manifest){const e=find(s,id);if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y))throw new Error('Geçersiz konum.');if(!e.assetId){e.x=cl(Math.round(p.x),0,s.width-1);e.y=cl(Math.round(p.y),0,s.height-1);return e}const old={x:e.x,y:e.y,rotation:e.rotation};e.x=Math.round(p.x*100)/100;e.y=Math.round(p.y*100)/100;if(p.rotation!=null)e.rotation=normalizeRotation(p.rotation);try{validateSceneObjects(s,manifest)}catch(err){Object.assign(e,old);throw err}return e}
+function updateEntityState(s,id,patch){
+ const e=find(s,id);if(!e.assetId||e.kind!=='object')throw new Error('Durum yalnızca asset tabanlı nesnelere uygulanabilir.');
+ if(!patch||typeof patch!=='object'||Array.isArray(patch))throw new Error('Nesne durumu güncellemesi nesne olmalı.');
+ const current=Object.assign({},e.state||{}),merged=Object.assign(current,patch),state=normalizeAssetState(merged);
+ if(state)e.state=state;else delete e.state;return e;
+}
+function setEntityVariant(s,id,variant,manifest){
+ const e=find(s,id);if(!e.assetId||e.kind!=='object')throw new Error('Varyant yalnızca asset tabanlı nesnelere uygulanabilir.');
+ const asset=entityAsset(e,manifest);
+ if(variant==null||variant===''){delete e.variant;return e}
+ if(!asset.variants.some(v=>v.id===variant))throw new Error('Asset varyantı bulunamadı: '+variant);
+ e.variant=variant;return e;
+}
 function attachEntity(s,childId,parentId,position,manifest){const child=find(s,childId),parent=find(s,parentId);if(!child.assetId||!parent.assetId||child.kind!=='object'||parent.kind!=='object')throw new Error('Yalnızca asset tabanlı nesneler ilişkilendirilebilir.');if(child.id===parent.id)throw new Error('Nesne kendisine bağlanamaz.');let p=parent;while(p&&(p.parentId||p.surfaceId)){const next=p.parentId||p.surfaceId;if(next===child.id)throw new Error('Döngüsel nesne ilişkisi kurulamaz.');p=s.entities.find(x=>x.id===next)}if(!entityAsset(parent,manifest).gameplayProperties.supportsItems)throw new Error('Bu nesne eşya destekleyen bir yüzeye sahip değil.');if(!position||!Number.isFinite(position.x)||!Number.isFinite(position.y))throw new Error('Yüzey yerel koordinatı geçersiz.');const old={x:child.x,y:child.y,parentId:child.parentId,surfaceId:child.surfaceId};child.x=Math.round(position.x*100)/100;child.y=Math.round(position.y*100)/100;child.parentId=parent.id;child.surfaceId=parent.id;try{validateSceneObjects(s,manifest)}catch(err){Object.assign(child,old);throw err}return child}
 function detachEntity(s,id,manifest){const e=find(s,id);if(!e.parentId&&!e.surfaceId)return e;const p=entityWorldPose(s,e),old={x:e.x,y:e.y,rotation:e.rotation,parentId:e.parentId,surfaceId:e.surfaceId};e.x=Math.round(p.x*100)/100;e.y=Math.round(p.y*100)/100;e.rotation=p.rotation;delete e.parentId;delete e.surfaceId;try{validateSceneObjects(s,manifest)}catch(err){Object.assign(e,old);throw err}return e}
 function getEntityWorldPose(s,id){return entityWorldPose(s,find(s,id))}
 function removeEntity(s,id){find(s,id);if(s.entities.some(x=>x.parentId===id||x.surfaceId===id))throw new Error('Önce bu nesneye bağlı eşyaları ayırın.');s.entities=s.entities.filter(x=>x.id!==id);if(!s.entities.some(x=>x.actorId))delete s.meta.combatEncounterId}
 function renameEntity(s,id,name){const e=find(s,id);e.name=String(name||'').slice(0,60);return e}
-const api={generateScene,renderScene,renderToString,serializeScene,deserializeScene,addEntity,bindEntity,moveEntity,attachEntity,detachEntity,getEntityWorldPose,removeEntity,renameEntity,validateAssetManifest,resolveAsset,validateSceneObjects,TYPES,KINDS,OBJECTS:OBJ,CELL:C,version:GV,rendererVersion:GV};
+const api={generateScene,renderScene,renderToString,serializeScene,deserializeScene,addEntity,bindEntity,moveEntity,updateEntityState,setEntityVariant,attachEntity,detachEntity,getEntityWorldPose,removeEntity,renameEntity,validateAssetManifest,resolveAsset,validateSceneObjects,TYPES,KINDS,OBJECTS:OBJ,CELL:C,version:GV,rendererVersion:GV};
 if(typeof module==='object'&&module.exports)module.exports=api;else g.GMSceneEngine=api})(typeof globalThis!=='undefined'?globalThis:this);
