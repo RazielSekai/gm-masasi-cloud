@@ -941,9 +941,23 @@ BEGIN
      OR (v_state.sheet_snapshot->>'level')::integer<2 THEN
     RETURN jsonb_build_object('status','rejected','error_code','S02_CUNNING_ACTION_ROGUE_LEVEL_2_REQUIRED');
   END IF;
+  IF EXISTS (
+    SELECT 1 FROM jsonb_array_elements(coalesce(v_state.conditions,'[]'::jsonb)) condition(value)
+     WHERE lower(coalesce(condition.value->>'condition_id',
+       condition.value->>'conditionId',condition.value #>> '{}'))
+       IN ('incapacitated','unconscious','paralyzed','petrified','stunned')
+  ) THEN
+    RETURN jsonb_build_object('status','rejected','error_code','S02_CUNNING_ACTION_INCAPACITATED');
+  END IF;
+
   v_bonus_ft:=v_state.movement_speed_ft;
-  IF v_bonus_ft<=0 THEN
-    RETURN jsonb_build_object('status','rejected','error_code','S02_CUNNING_ACTION_SPEED_UNAVAILABLE');
+  IF EXISTS (
+    SELECT 1 FROM jsonb_array_elements(coalesce(v_state.conditions,'[]'::jsonb)) condition(value)
+     WHERE lower(coalesce(condition.value->>'condition_id',
+       condition.value->>'conditionId',condition.value #>> '{}'))
+       IN ('grappled','restrained')
+  ) THEN
+    v_bonus_ft:=0;
   END IF;
 
   UPDATE gm_combat.turn_economy
