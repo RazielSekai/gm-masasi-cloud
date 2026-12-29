@@ -330,6 +330,9 @@ jobs:
       - name: Apply 2014 Rogue Sneak Attack receipts and once-per-turn owner spend
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229010000_s02_rogue_sneak_attack_2014.sql
 
+      - name: Apply player-controlled 2014 Rogue Sneak Attack choice RPC
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229190000_s02_rogue_sneak_attack_choice_2014.sql
+
       - name: Harden private Runtime and Combat owner tables in mixed fixture
         run: |
           PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226190000_v5_private_owner_rls_hardening.sql
