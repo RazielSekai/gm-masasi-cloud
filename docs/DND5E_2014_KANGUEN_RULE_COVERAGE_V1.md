@@ -21,7 +21,7 @@ Bu dosya Kanguen sol menüsündeki beş kural bölümünün eksiksiz kapsam list
 
 ## 0.3 — Canlı ve ana dal kanıt özeti (29 Aralık 2026)
 
-Üretim Supabase projesi bfngnzjgozrlpaavlhjk ACTIVE_HEALTHY. PR #140/#142 ile menzilli silah normal/uzun menzil sınırları; PR #146 ile Fırlatma, Erişim, görünür yakın düşman dezavantajı ve menzilli büyü saldırısı dezavantajı main'e alındı ve iki yeni production migration uygulandı (`20261229190931`, `20261229190937`). Canlı doğrulama: saldırı RPC ACL'leri, anon kapalı/authenticated açık; LOS yardımcı fonksiyonu istemciye kapalı; duvar/ızgara görüş testleri başarılı. En son main commit'i `06ee7684fdea645cd5d9b1c950b6d88cc5250b94`.
+Üretim Supabase projesi bfngnzjgozrlpaavlhjk ACTIVE_HEALTHY. PR #140/#142 ile menzilli silah normal/uzun menzil sınırları; PR #146 ile Fırlatma, Erişim, görünür yakın düşman dezavantajı ve menzilli büyü saldırısı dezavantajı main'e alındı ve iki yeni production migration uygulandı (`20261229190931`, `20261229190937`). Canlı doğrulama: saldırı RPC ACL'leri, anon kapalı/authenticated açık; LOS yardımcı fonksiyonu istemciye kapalı; duvar/ızgara görüş testleri başarılı.
 
 **Üretimde migration kaydı bulunan D&D 2014 dilimleri:**
 - Zırh saldırı/zar kuralları; Ağır silah/Küçük boy; Cephane ve atomik mühimmat tüketimi.
@@ -86,7 +86,7 @@ Bunların her birinde migration kaydının bulunması bütün kuralların ve UI 
 | Boğulma | EKSİK | Nefes tutma, boğulma süresi ve 0 HP geçişi oyunun zaman/hasar motoruna bağlı değil. |
 | Her Yeteneği Kullanma — Kuvvet, Çeviklik, Dayanıklılık, Zeka, Akıl, Karizma ve alt becerileri; Saldırı/Hasar, AC, HP, Öncelik, Büyü Yapma Yeteneği | KISMİ | Bazı ana yetenek ve saldırı/savunma yolları mevcuttur. Kaynağın her alt beceri ve kullanımının ilgili motor girişinde doğru bonus, uzmanlık ve durumlarla çözülmesi gerekir. |
 | Kaldırma ve Taşıma — Taşıma Kapasitesi, İtme/Çekme/Kaldırma, Boy ve Kuvvet, Alternatif: Yük | KISMİ | Standart taşıma kapasitesi, boy çarpanı ve itme/çekme/kaldırma hesapları vardır; aşırı yükün hareket ve eylem zarlarına etkisi standart kural/isteğe bağlı variant ayrımıyla uygulanmalı. |
-| Görüş ve Işık — Kör Görüş, Gece Görüşü, Saf Görüş | EKSİK | Görüş modları, ışık seviyeleri ve saldırı/algı sonuçlarına etkileri ortak hedef görünürlüğü motorunda doğrulanmadı. |
+| Görüş ve Işık — Kör Görüş, Gece Görüşü, Saf Görüş | KISMİ | Menzilli saldırıların 5 fit yakın tehdit denetimi, harita duvarları ve desteklenen sahne engelleri üzerinden temel görüş hattı kullanır; kör düşmanlar tehdit sayılmaz. Işık seviyeleri, karanlık görüşü/kör görüş/saf görüş mesafeleri, görünmezlik ve tam algı kiplerinin ortak görünürlük motoruna bağlanması hâlâ eksik. |
 
 ## 4. Savaş
 
@@ -126,7 +126,7 @@ Quick Reference'ın beş kural bölümüne ek olarak Kanguen ana sayfasında **S
 ## Öncelikli uygulama sırası
 
 1. **Karakter ilerlemesi canlı kabulünü tamamlamak:** Yayınlanmış standalone HTML'i gerçek oyuncu oturumuyla doğrula; ardından HP/Hit Die parity, çoklu sınıf kayıt desteği ve sınıf kaynak/feature yazımlarını tamamla.
-2. **Ekipman ve silah açıkları:** Ana elden yapılan Thrown saldırılarının kalan nüansları; Reach, 5 ft yakın düşman dezavantajı, improvised/silvered/lance/net; zırh giyme/çıkarma ve ağır zırh hareket cezası.
+2. **Ekipman ve silah açıkları:** 5 fit içinde Fırlatma saldırı modunun açıkça seçilmesi; doğaçlama/gümüş kaplı silahlar, Süvari Mızrağı ve Ağ özel kuralları; zırh giyme/çıkarma ve ağır zırh hareket cezası.
 3. **Ekonomi ve başlangıç ekipmanı:** Salt okunur referansı koruyarak gerçek başlangıç paketi, para ve envanter işlemlerini tek atomik V4 ledger bundle'a bağlama; alış/satış/hizmet ödemelerini tamamlamak.
 4. **Yetenek ve yeterlilik:** 18 beceri, ability check/save bonusları, expertise/half proficiency, passive/group/contest ve avantaj-dezavantaj kaynaklarının ortak çözümü.
 5. **Eylem, hareket ve konum:** Reaksiyon, Hazırla, nesne etkileşimi, Kurnaz Eylem Çekil/Gizlen, fırsat saldırısı, zorlu arazi, farklı hızlar, prone/uçuş/sıkışma, grapple/shove, siper ve binekli savaş.
