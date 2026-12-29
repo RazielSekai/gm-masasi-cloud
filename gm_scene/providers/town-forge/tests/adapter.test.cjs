@@ -45,9 +45,11 @@ test("provider validates size, terrain, extent and seed before generation", () =
   assert.throws(() => generateTownForgeMap({ seed: "x", extent: "random" }));
 });
 
-test("feature geometry is finite and polygon rings are closed", () => {
-  const map = generateTownForgeMap({ seed: "GEOMETRY-CHECK", terrain: "coastal", settlementSize: "town" });
-  for (const feature of map.featureCollection.features) {
+test("all supported terrain geometry is finite and polygon rings are closed", () => {
+  const maps = TOWN_FORGE_TERRAINS.map((terrain) =>
+    generateTownForgeMap({ seed: "GEOMETRY-CHECK-" + terrain, terrain, settlementSize: "town" })
+  );
+  for (const map of maps) for (const feature of map.featureCollection.features) {
     const coordinates = feature.geometry.coordinates;
     const stack = [coordinates];
     while (stack.length) {
