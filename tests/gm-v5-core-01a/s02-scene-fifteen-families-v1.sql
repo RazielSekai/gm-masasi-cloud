@@ -1,5 +1,5 @@
 -- Acceptance for the all 23 GM Scene Engine 1.5.0 families.
--- Run after 20261229170000_s02_scene_twenty_three_families_v1.sql and the canonical S-02 fixture.
+-- Run after 20261229180000_s02_scene_twenty_three_families_v1.sql and the canonical S-02 fixture.
 DO $scene_twenty_three_families$
 DECLARE
   v_types text[] := ARRAY['orman','magara','han','zindan','koy','mahalle','pazar','tapinak','demirci','mezarlik','liman','kale','maden','kanalizasyon','buyucu_kulesi','bataklik','col','tundra','harabe','gemi','malikane','kale_alti_zindan','tarikat_mabedi'];
@@ -28,6 +28,17 @@ BEGIN
 
   FOREACH v_type IN ARRAY v_types LOOP
     v_keys := CASE v_type
+      WHEN 'orman' THEN ARRAY['clearings','path','trees','bushes','rocks','stumps','flowers']
+      WHEN 'magara' THEN ARRAY['grid','rooms','stalagmites','crystals','pebbles','puddles','dark']
+      WHEN 'han' THEN ARRAY['building','hall','kitchen','store','walls','doors','windows','bar','stools','fireplace','oven','tables','rugs','stairs','barrels']
+      WHEN 'zindan' THEN ARRAY['grid','rooms','doors','pillars','traps','chests','altar','tints']
+      WHEN 'koy' THEN ARRAY['square','road','branches','houses','fences','fields','gardens','trees','well','lamps','hay','entrances']
+      WHEN 'mahalle' THEN ARRAY['streets','blocks','buildings','courtyards','arcades','trees','lamps','drains','benches','entrances']
+      WHEN 'pazar' THEN ARRAY['square','lanes','shops','stalls','carts','crates','lamps','fountain','banners','entrances']
+      WHEN 'tapinak' THEN ARRAY['outer','nave','sanctuary','altar','pews','columns','windows','sideAltars','candles','lamps','banners','entrance','mosaic','steps']
+      WHEN 'demirci' THEN ARRAY['room','forge','chimney','workbench','anvil','waterTrough','racks','windows','tools','coal','bars','wood','door','bellows','quenchBucket','entrances']
+      WHEN 'mezarlik' THEN ARRAY['bounds','gate','walls','mausoleums','path','graves','statues','trees','shrubs','lamps','flowers','crypt','entrances']
+      WHEN 'liman' THEN ARRAY['water','quay','docks','vessels','warehouse','fishMarket','crane','crates','barrels','bollards','lamps','shoreline','entrances']
       WHEN 'kale' THEN ARRAY['moat','wall','walls','towers','gate','gatehouse','keep','courtyard','barracks','stables','bridge','flags','well','siegeEngines','entrances']
       WHEN 'maden' THEN ARRAY['chambers','tunnels','tracks','supportFrames','carts','oreVeins','shafts','pools','crystals','props','entrances']
       WHEN 'kanalizasyon' THEN ARRAY['channels','walkways','chambers','grates','pipes','bridges','gates','ladders','debris','vents','entrances']
@@ -53,7 +64,7 @@ BEGIN
       'schemaVersion',1,
       'generatorVersion','1.5.0',
       'type',v_type,
-      'seed','SCENE-15-'||v_type,
+      'seed','SCENE-23-'||v_type,
       'width',40,
       'height',28,
       'settings',jsonb_build_object('grid',true,'labels',true,'vignette',true),
@@ -74,7 +85,7 @@ BEGIN
     v_read := public.s02_scene_read_v1('GME2E16','fixture-invite-16');
     IF v_read->>'status' <> 'ok'
        OR v_read->'scene'->>'type' IS DISTINCT FROM v_type
-       OR v_read->'scene'->>'generatorVersion' IS DISTINCT FROM '1.4.0'
+       OR v_read->'scene'->>'generatorVersion' IS DISTINCT FROM '1.5.0'
        OR v_read->>'revision' IS DISTINCT FROM v_revision::text THEN
       RAISE EXCEPTION 'S02_SCENE_23_FAMILY_ROUNDTRIP_FAILED (%): %',v_type,v_read;
     END IF;
