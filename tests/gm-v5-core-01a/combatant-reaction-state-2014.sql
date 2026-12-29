@@ -133,6 +133,11 @@ BEGIN
   END IF;
 
   -- Same actor id in another encounter must have a separate row and availability.
+  UPDATE gm_combat.combatant_reaction_states
+     SET reaction_available=false,last_spent_at=clock_timestamp(),
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE encounter_id=v_encounter.encounter_id AND actor_id=v_pc_one::text;
+
   INSERT INTO gm_combat.encounters(
     encounter_id,room_id,world_id,campaign_id,status,revision,roster_snapshot,created_by
   ) VALUES (
