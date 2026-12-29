@@ -371,7 +371,7 @@ function genVillage(r,W,H){
   const house={x,y,w,h,kind,doorSide,roof:r.i(0,4),windows:r.i(2,4),id:'house-'+(i+1),variant:r.i(0,3)};
   houses.push(house);
   const dx=x+w/2,doorY=doorSide==='s'?y+h+.22:y-.22,edgeY=roadY(dx);
-  const branch=[{x:dx,y:doorY},{x:dx+r.r(-.28,.28),y:(doorY+edgeY)/2},{x:dx+r.r(-.4,.4),y:edgeY};
+  const branch=[{x:dx,y:doorY},{x:dx+r.r(-.28,.28),y:(doorY+edgeY)/2},{x:dx+r.r(-.4,.4),y:edgeY}];
   branches.push(branch);
   if(i%3!==1){
    const gw=Math.max(.9,w*.28),gh=.72,side=i%2===0?-1:1;
