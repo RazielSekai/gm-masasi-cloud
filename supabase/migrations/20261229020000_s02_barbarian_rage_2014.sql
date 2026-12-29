@@ -690,7 +690,7 @@ DECLARE
 BEGIN
   v_definition:=pg_get_functiondef('public.s02_apply_class_feature_rest_v1(text,text,text)'::regprocedure);
   v_old:=substring(
-    v_definition FROM 'v_class[[:space:]]+NOT[[:space:]]+IN[[:space:]]*\\([^)]*\\)'
+    v_definition FROM 'v_class[[:space:]]+NOT[[:space:]]+IN[[:space:]]*[(][^)]*[)]'
   );
   IF v_old IS NULL OR position('fighter' IN v_old)=0
      OR position('savasci' IN v_old)=0 OR position('paladin' IN v_old)=0 THEN
