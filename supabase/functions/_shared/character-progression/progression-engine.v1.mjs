@@ -873,6 +873,23 @@ export function deriveCharacterProgression(catalog, inputCharacter, derivedConte
     };
   }
 
+  // 2014 multiclass rule: Extra Attack from different classes never stacks.
+  // Fighter's higher-tier versions (3/4 attacks) remain stronger than the
+  // ordinary two-attack feature granted by other classes.
+  const extraAttackSources = allFeatures
+    .filter(feature => normalizeText(feature.name).startsWith("extra saldiri"))
+    .map(feature => {
+      const tier = String(feature.name).match(/\((\d+)\)\s*$/);
+      return {
+        classKey: feature.classKey,
+        classLevel: feature.classLevel,
+        attacks: tier ? Math.min(4, Number(tier[1]) + 1) : 2,
+        featureId: feature.id
+      };
+    });
+  const extraAttackCount = extraAttackSources.length
+    ? Math.max(...extraAttackSources.map(source => source.attacks))
+    : 1;
   const hitDice = getHitDice(levels, order, catalog);
   const hitPointCalculation = calculateMaxHp(levels, order, ability.scores, character, calculationContext);
   const maxHp = hitPointCalculation.maxHp;
@@ -954,6 +971,10 @@ export function deriveCharacterProgression(catalog, inputCharacter, derivedConte
     classFeatureBonuses: ability.classBonuses,
     hitDie: getClassDefinition(catalog, primary).hitDie,
     hitDice,
+    combatRules: {
+      extraAttackCount,
+      extraAttackSources
+    },
     maxHp,
     hitPointCalculation,
     hp: currentHp,
