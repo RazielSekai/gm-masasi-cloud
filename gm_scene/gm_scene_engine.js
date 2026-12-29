@@ -95,7 +95,7 @@ function genForest(r,W,H){
  const trees=[];
  for(let i=0;i<4200&&trees.length<190;i++){
   const x=r.r(.5,W-.5),y=r.r(.5,H-.5),q=r.r(.8,2.05);
-  if(inClearing(x,y,q*.35+1.05)||scenePathDistance(path,x,y)<q+1.25||nearAccess(x,y,q+.65))continue;
+  if(inClearing(x,y,q*.5+1.05)||scenePathDistance(path,x,y)<q+1.25||nearAccess(x,y,q+.65))continue;
   if(trees.some(t=>Math.hypot(t.x-x,t.y-y)<t.r+q+.55))continue;
   trees.push({x,y,r:q,k:r()<.34?1:0});
  }
@@ -331,8 +331,13 @@ function genDungeon(r,W,H){
   [[xs[0],ys[0]],[xs[1],ys[0]],[xs[0],ys[1]],[xs[1],ys[1]]].forEach(([x,y])=>chestCandidates.push({x,y}));
   for(let yy=o.y+1;yy<o.y+o.h-1;yy++)for(let xx=o.x+1;xx<o.x+o.w-1;xx++)chestCandidates.push({x:xx,y:yy});
  });
- for(let i=0,n=r.i(3,5),tries=0;tries<n&&chests.length<n&&tries<chestCandidates.length*3;tries++){
-  const c=chestCandidates[tries%chestCandidates.length],box={x:c.x,y:c.y,w:1,h:1};
+ for(let i=chestCandidates.length-1;i>0;i--){
+  const j=r.i(0,i),tmp=chestCandidates[i];chestCandidates[i]=chestCandidates[j];chestCandidates[j]=tmp;
+ }
+ const chestTarget=r.i(3,5);
+ for(const c of chestCandidates){
+  if(chests.length>=chestTarget)break;
+  const box={x:c.x,y:c.y,w:1,h:1};
   if(!canPlace(box))continue;
   chests.push({x:c.x,y:c.y});
  }
