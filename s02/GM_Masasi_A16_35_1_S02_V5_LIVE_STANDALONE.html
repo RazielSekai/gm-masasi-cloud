@@ -4020,6 +4020,9 @@ function barbarianRageStorageKey(){return storyRollRequestStorageKey()+':barbari
       const sceneReadRpc=gmSceneAccess?'s02_scene_read_gm_v1':'s02_scene_read_v1';
       const sceneReadArgs={p_code:session.code,p_invite:session.inviteKey};
       if(gmSceneAccess)sceneReadArgs.p_gm_key=session.gmKey;
+      const assetManifestResult=await s02Call('s02_scene_asset_manifest_read_v1',sceneReadArgs);
+      if(assetManifestResult?.status!=='ok'||assetManifestResult?.manifestVersion!==1||!Array.isArray(assetManifestResult.assets))throw new Error('Asset manifesti yüklenemedi veya sürümü desteklenmiyor.');
+      window.GMSceneAssetManifest={manifestVersion:1,assets:assetManifestResult.assets};
       const data=await s02Call(sceneReadRpc,sceneReadArgs);
       v5SceneState.revision=Number(data?.revision)||0;
       v5SceneState.scene=data?.status==='ok'&&data.scene?window.GMSceneEngine.deserializeScene(JSON.stringify(data.scene),{assets:window.GMSceneAssetManifest}):null;
