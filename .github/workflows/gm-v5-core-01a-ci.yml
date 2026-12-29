@@ -300,7 +300,6 @@ jobs:
             20261226018001_v5_npc_combat_profiles_and_initiative_receipts.sql \
             20261226019000_v5_authoritative_initiative_commit.sql \
             20261226200000_v5_authoritative_combat_state_v1.sql \
-            20261229211500_combatant_reaction_state_2014.sql \
             20261226170000_s02_scene_engine_storage_v1.sql \
             20261226210000_s02_gm_weapon_attack_receipts_v1.sql \
             20261226220000_v5_apply_s02_weapon_attack_receipts_v1.sql \
@@ -353,9 +352,6 @@ jobs:
 
       - name: Prove authoritative PC/NPC state seeding and atomic combat effect commits
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/combat-state-acceptance.sql
-
-      - name: Prove per-combatant, per-encounter 2014 reaction availability and own-turn refresh
-        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/combatant-reaction-state-2014.sql
 
       - name: Prove atomic 2014 spell casting, slot/action/concentration state and rollback
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/spell-cast-acceptance.sql
@@ -435,6 +431,10 @@ jobs:
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-ranged-spell-threat-2014.sql
       - name: Apply authoritative 2014 Rogue Cunning Action and player movement owner
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229090453_s02_rogue_cunning_action_movement_2014.sql
+      - name: Apply encounter-scoped 2014 per-combatant reaction state
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229211500_combatant_reaction_state_2014.sql
+      - name: Prove per-combatant, per-encounter 2014 reaction availability and own-turn refresh
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/combatant-reaction-state-2014.sql
       - name: Apply 2014 Death Saves state to mixed V5 and S-02 fixture
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226180000_death_saves_2014.sql
       - name: Apply 2014 server-owned healing spell effects
