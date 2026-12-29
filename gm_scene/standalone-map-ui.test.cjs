@@ -50,7 +50,7 @@ assert.ok(html.includes('id="v5SceneAssetPreview"'));
 assert.ok(html.includes('window.GMSceneAssetBaseUrl='));
 assert.ok(html.includes('assetBaseUrl:window.GMSceneAssetBaseUrl'));
 assert.ok(html.includes('data-v5-scene-state-option'));
-assert.ok(html.includes('window.GMSceneEngine.resolveAssetUrl'));
+assert.ok(html.includes('engine.resolveAssetUrl(asset.file,window.GMSceneAssetBaseUrl||\'\')'));
 assert.ok(html.includes('id="v5SceneAssetSearch"'));
 assert.ok(html.includes('id="v5SceneEntityAsset"'));
 assert.ok(html.includes('data-v5-scene-rotation'));
