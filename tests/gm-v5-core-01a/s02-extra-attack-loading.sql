@@ -25,6 +25,7 @@ DECLARE
   v_turn_revision bigint;
   v_turn_result jsonb;
   v_ammo_count integer;
+  v_scene jsonb;
 BEGIN
   IF to_regprocedure('gm_s02.attack_action_attack_count_2014(jsonb)') IS NULL
      OR to_regprocedure('gm_s02.weapon_has_loading_property(jsonb)') IS NULL
@@ -117,6 +118,29 @@ BEGIN
   SELECT * INTO v_encounter FROM gm_combat.encounters
    WHERE room_id=v_room AND status='active';
   IF NOT FOUND THEN RAISE EXCEPTION 'S02_EXTRA_ATTACK_ACTIVE_ENCOUNTER_MISSING'; END IF;
+
+  -- Bind every combatant to a scene token so the 2014 ranged-weapon range
+  -- owner can derive distance from authoritative occupied grid squares.
+  v_scene:=jsonb_build_object(
+    'schemaVersion',1,'generatorVersion','1.0.0','type','zindan',
+    'seed','extra-attack-loading-range-fixture','width',80,'height',24,
+    'settings',jsonb_build_object('grid',true),
+    'meta',jsonb_build_object('combatEncounterId',v_encounter.encounter_id::text,'nextId',4),
+    'geometry',jsonb_build_object('grid','[]'::jsonb),
+    'entities',jsonb_build_array(
+      jsonb_build_object('id','pc-one','kind','pc','name','PC 1','x',5,'y',5,'actorId',v_pc_one::text),
+      jsonb_build_object('id','pc-two','kind','pc','name','PC 2','x',5,'y',15,'actorId',v_pc_two::text),
+      jsonb_build_object('id','goblin','kind','enemy','name','Goblin','x',20,'y',15,'actorId',v_goblin)
+    )
+  );
+  INSERT INTO gm_scene.room_scenes(room_id,revision,scene_json,scene_digest,updated_by)
+  VALUES(v_room,1,v_scene,repeat('a',64),'71000000-0000-4000-8000-000000000001')
+  ON CONFLICT(room_id) DO UPDATE
+    SET revision=gm_scene.room_scenes.revision+1,
+        scene_json=EXCLUDED.scene_json,
+        scene_digest=EXCLUDED.scene_digest,
+        updated_by=EXCLUDED.updated_by,
+        updated_at=clock_timestamp();
 
   -- Integration: Fighter 11 gets three separately committed greatsword attacks.
   SELECT character INTO v_pc_sheet
