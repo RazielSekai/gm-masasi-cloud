@@ -177,7 +177,7 @@ BEGIN
   BEGIN
     PERFORM public.s02_scene_save_v1(
       'GME2E16','fixture-invite-16','fixture-gm-16',gen_random_uuid(),v_revision,
-      jsonb_set(v_scene,'{entities,1,surfaceId}','"e-2"'::jsonb)
+      jsonb_set(v_scene,'{entities,0,assetId}','"decor.candle"'::jsonb)
     );
   EXCEPTION WHEN OTHERS THEN
     v_caught := SQLERRM='S02_SCENE_PARENT_OR_SURFACE_INVALID';
