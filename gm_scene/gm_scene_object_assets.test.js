@@ -23,6 +23,9 @@ test('Asset manifest alanları doğrulanıyor ve normalize ediliyor',()=>{
 
 test('Asset referansı, sürüm, varyant ve durum JSON içinde korunuyor',()=>{
  const s=scene();const t=E.addEntity(s,{kind:'object',assetId:'furniture.wood-table',assetVersion:'1.0.0',variant:'oak',state:{open:false,condition:'intact'},x:15,y:12},ASSETS);
+ E.setEntityVariant(s,t.id,'dark',ASSETS);E.updateEntityState(s,t.id,{open:true,condition:'damaged'});
+ assert.equal(t.variant,'dark');assert.deepEqual(t.state,{open:true,condition:'damaged'});
+ assert.throws(()=>E.setEntityVariant(s,t.id,'missing',ASSETS),/bulunamadı/);
  const r=E.deserializeScene(E.serializeScene(s),{assets:ASSETS});
  assert.deepEqual(r.entities[0],t);assert.equal(r.entities[0].assetId,'furniture.wood-table');assert.equal(r.entities[0].assetVersion,'1.0.0');
  assert.throws(()=>E.deserializeScene(E.serializeScene(s)),/manifest/i);
