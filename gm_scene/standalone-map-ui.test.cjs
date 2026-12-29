@@ -21,9 +21,9 @@ for(const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){
   new vm.Script(code,{filename:'standalone-inline-'+(++scriptCount)+'.js'});
 }
 assert.ok(scriptCount>=2,'expected both embedded engine and application scripts to parse');
-const context={};context.window=context;
+const context={TextEncoder:require('node:util').TextEncoder};context.window=context;
 vm.runInNewContext(html.slice(start+marker.length,end)+'window.GMSceneAssetManifest=window.GMSceneAssetManifest||{manifestVersion:1,assets:[]};',context);
-assert.equal(context.GMSceneEngine.version,'1.3.0');
+assert.equal(context.GMSceneEngine.version,'1.3.1');
 assert.equal(Object.keys(context.GMSceneEngine.TYPES).length,11);
 assert.equal(context.GMSceneAssetManifest.manifestVersion,1);
 const contract={manifestVersion:1,assets:[{
@@ -32,11 +32,13 @@ const contract={manifestVersion:1,assets:[{
   footprintW:1,footprintH:1,visualFootprintW:1.5,visualFootprintH:.5,
   anchor:{x:.5,y:.5},defaultRotation:0,allowedRotations:[0,90],placementType:'wall',
   renderLayer:'fiziksel-nesne',variants:[],stateOptions:['closed','open'],tags:['kapı'],
-  gameplayProperties:{blocksMovement:true,blocksVision:true,providesCover:false}
+  gameplayProperties:{blocksMovement:true,blocksVision:true,providesCover:false},
+  sourceMetadata:{library:{version:'1.2.0'},sourceAsset:{qaMetrics:{visibleCoveragePct:51.1},doorState:'closed'}}
 }]};
 const assetScene=context.GMSceneEngine.generateScene({type:'han',seed:'STANDALONE-ASSET-CONTRACT'});
 const door=context.GMSceneEngine.addEntity(assetScene,{kind:'object',assetId:'ui.test-wall-door',assetVersion:'1.0.0',x:8,y:8},contract);
 assert.equal(context.GMSceneEngine.resolveAsset(contract,door.assetId,door.assetVersion).placementType,'wall');
+assert.equal(JSON.stringify(context.GMSceneEngine.resolveAsset(contract,door.assetId,door.assetVersion).sourceMetadata),JSON.stringify(contract.assets[0].sourceMetadata));
 assert.throws(()=>context.GMSceneEngine.moveEntity(assetScene,door.id,{x:8,y:8,rotation:45},contract),/izin verilmeyen dönüş/);
 const storageBase='https://test-project.supabase.co/storage/v1/object/public/gm-scene-assets/';
 assert.ok(context.GMSceneEngine.renderToString(assetScene,{assets:contract,assetBaseUrl:storageBase}).includes(storageBase+'assets/ui.test-wall-door/1.0.0/door.png'));

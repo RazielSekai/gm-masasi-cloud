@@ -121,4 +121,13 @@ test('Eski v1 sahne ve gömülü SVG nesne kayıtları aynen çalışıyor',()=>
  assert.deepEqual(loaded.entities[0],chest);assert.ok(E.renderToString(loaded).includes('data-id="e-1"'));
 });
 
-process.stdout.write('\n'+passed+'/10 asset yerleşim kabul testi başarılı.\n');
+test('Özgün kaynak metadata kayıpsız korunuyor ve 32 KiB sınırı uygulanıyor',()=>{
+ const sourceMetadata={library:{id:'gm-masasi-object-library',version:'1.2.0'},sourceAsset:{equipmentType:'furniture',doorState:'closed',qaMetrics:{visibleCoveragePct:51.1}}};
+ const input={manifestVersion:1,assets:[{...ASSETS.assets[0],sourceMetadata}]};
+ const normalized=E.validateAssetManifest(input).assets[0];
+ assert.deepEqual(normalized.sourceMetadata,sourceMetadata);
+ assert.throws(()=>E.validateAssetManifest({manifestVersion:1,assets:[{...ASSETS.assets[0],sourceMetadata:[]}]}),/sourceMetadata/);
+ assert.throws(()=>E.validateAssetManifest({manifestVersion:1,assets:[{...ASSETS.assets[0],sourceMetadata:{raw:'x'.repeat(32769)}}]}),/32 KiB/);
+});
+
+process.stdout.write('\n'+passed+'/11 asset yerleşim kabul testi başarılı.\n');

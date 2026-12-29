@@ -1,0 +1,70 @@
+# GM Masası — Nesne Kütüphanesi Aktarım Hattı V1
+
+Bu paket, obje/görsel üretiminden bağımsızdır. Kaynak kütüphane hazır olduğunda PNG/SVG dosyalarını Storage'a, sürümlü metadata'yı gm_scene.asset_catalog tablosuna aktarır. Kaynak ZIP'i değiştirmez; normal çalıştırmada hiçbir uzak sisteme yazmaz.
+
+## Ön koşullar
+
+- Python 3.10+ (yalnızca standart kütüphane kullanılır).
+- Supabase projesinde gm-scene-assets public bucket'ı ve s02_scene_asset_manifest_publish_v1 RPC'si bulunmalıdır.
+- Yayınlama için yalnızca yayınlayan kişinin makinesinde tanımlı SUPABASE_URL ve SUPABASE_SERVICE_ROLE_KEY ortam değişkenleri gerekir. Anahtar dosyaya, manifest'e veya komut satırı argümanına yazılmaz.
+
+## Kuru doğrulama
+
+Depo kökünden:
+
+~~~bash
+python gm_scene/tools/import_object_library.py \
+  --zip /path/to/object-library.zip \
+  --out build/gm-scene-object-assets
+~~~
+
+Komut:
+1. ZIP içinde tek bir MASTER_MANIFEST.json arar.
+2. Master manifest ile her paket manifestinin sayılarını, kimliklerini ve sürümlerini karşılaştırır.
+3. PNG ve özgün SVG dosyalarının SHA-256 değerlerini doğrular.
+4. Dosya yollarını ve dosya boyutlarını kontrol eder.
+5. Kaynak metadata'yı motor manifestine dönüştürür ve özgün kaydı sourceMetadata altında saklar.
+6. Normalize manifesti, dosya ağacını ve import-report.json raporunu üretir.
+
+Kuru çalışma Supabase Storage'a dosya yüklemez ve katalog RPC'sini çağırmaz.
+
+## Yayınlama
+
+Önce aynı komutu --publish olmadan çalıştırıp raporu inceleyin. Kütüphane onaylandıktan ve yeni bir sürümün yayımlanması istendiğinde:
+
+~~~bash
+export SUPABASE_URL="https://<project-ref>.supabase.co"
+export SUPABASE_SERVICE_ROLE_KEY="<service-role-key>"
+
+python gm_scene/tools/import_object_library.py \
+  --zip /path/to/object-library.zip \
+  --out build/gm-scene-object-assets \
+  --publish
+~~~
+
+Yayınlama önce bucket'ın varlığını, public durumunu ve dosya boyutu sınırını doğrular. Dosyaları asset kimliği ve sürümüne göre değişmez yollara yükler; sonra service-role-only manifest RPC'sini çağırır. Var olan dosyanın SHA-256'sı aynıysa yeniden kullanılır; aynı yolda farklı içerik varsa üzerine yazılmaz ve işlem durur. Aynı assetId@version için farklı metadata da veritabanı tarafından reddedilir. Değişen bir obje için yeni version kullanılmalıdır.
+
+## Kaynak → motor eşlemesi
+
+- anchor: "center" → {x: 0.5, y: 0.5}.
+- object, wall ve foliage → fiziksel-nesne; light → ust-katman; floorDecor → zemin-dekoru.
+- placementType, allowedRotations, görsel footprint ve durum seçenekleri motorun desteklediği alanlara aktarılır.
+- variants: ["default"] bir görsel alternatifi olmadığı için boş image-variant listesine çevrilir. Kapı/sandık gibi gerçek seçenekler stateOptions olarak saklanır.
+- Metinsel providesCover (half, full vb.) motorun boolean alanı ve coverLevel alanına çevrilir.
+- Kaynağın özgün asset nesnesi; QA ölçüleri, özel etkileşim alanları ve motorda henüz mekanik karşılığı olmayan diğer metadata dâhil sourceMetadata.sourceAsset altında kayıpsız tutulur. Bunlar otomatik olarak oyun kuralı çalıştırmaz.
+- Özgün SVG ayrıca sourceFile olarak saklanır; sahnede çizilen görsel PNG/WebP dosyasıdır.
+
+## Sınırlar ve güvenlik
+
+- Bir manifest en çok 5.000 asset, bir asset dosyası en çok 6 MiB, kaynak metadata en çok 32 KiB'dir.
+- Dosya yollarında mutlak yol, protokol, ters eğik çizgi ve .. dizin geçişleri kabul edilmez.
+- Katalog doğrudan istemci yazmasına kapalıdır. Yayınlama service-role kontrolüyle yapılır; oda üyeleri doğrulanmış manifesti okur.
+- Sahne JSON'u resim veya base64 içermez; yalnızca asset kimliği ve sürüm referansı içerir.
+- Bu araç obje çizmez, adlandırmaz veya kaynak dosyaları değiştirmez. Obje üretimi tamamlanıp onaylandığında aktarım işini yapar.
+
+## Kabul testleri
+
+~~~bash
+python -m unittest discover -s gm_scene/tools -p "test_*.py" -v
+node gm_scene/gm_scene_object_assets.test.js
+~~~
