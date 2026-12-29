@@ -82,6 +82,8 @@ jobs:
       - name: Scene engine isolated tests
         working-directory: gm_scene
         run: node gm_scene_tests.js
+      - name: Scene asset manifest and object placement tests
+        run: node gm_scene/gm_scene_object_assets.test.js
 
       - name: Build and test open-source map providers
         run: |
