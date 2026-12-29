@@ -2419,7 +2419,7 @@ function normEnt(e,W,H,manifest){
   if(e.parentId!=null){if(!ID.test(String(e.parentId))||e.parentId===o.id)bad('parentId geçersiz');o.parentId=String(e.parentId)}
   if(e.surfaceId!=null){if(!ID.test(String(e.surfaceId))||e.surfaceId===o.id)bad('surfaceId geçersiz');o.surfaceId=String(e.surfaceId)}
  }else if(e.kind==='object'){o.type=OBJ[e.type]?e.type:'chest'}
- if(e.avatar){if(!/^data:image\\/(png|jpeg|webp);base64,[A-Za-z0-9+\\/=]{1,200000}$/.test(e.avatar))bad('avatar biçimi geçersiz');o.avatar=e.avatar}
+ if(e.avatar){if(!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]{1,200000}$/.test(e.avatar))bad('avatar biçimi geçersiz');o.avatar=e.avatar}
  return o;
 }
 function deserializeScene(j,opt){if(typeof j!=='string'||j.length>4e6)bad('metin değil ya da çok büyük');let s;try{s=JSON.parse(j)}catch(e){bad('JSON okunamadı')}
