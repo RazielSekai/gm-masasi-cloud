@@ -49,7 +49,7 @@
             "required": ["id", "file"],
             "properties": {
               "id": { "type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,95}$" },
-              "file": { "type": "string", "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?(/|$))(?![A-Za-z][A-Za-z0-9+.-]*:)[A-Za-z0-9._/-]+\\.(png|webp|svg)$" },
+              "file": { "type": "string", "maxLength": 240, "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?(/|$))(?![A-Za-z][A-Za-z0-9+.-]*:)[A-Za-z0-9._/-]+\\.(png|webp|svg)$" },
               "format": { "enum": ["png", "webp", "svg"] }
             }
           }
