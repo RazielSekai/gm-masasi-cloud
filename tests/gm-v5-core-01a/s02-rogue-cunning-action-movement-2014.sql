@@ -18,6 +18,7 @@ DECLARE
   v_dash jsonb;
   v_dash_duplicate jsonb;
   v_unavailable jsonb;
+  v_turn_state jsonb;
   v_denied jsonb;
   v_pc_token jsonb;
   v_turn_revision bigint;
@@ -105,6 +106,21 @@ BEGIN
   v_encounter_revision:=v_encounter.revision;
 
   PERFORM set_config('request.jwt.claim.sub',v_player_one::text,true);
+
+  v_turn_state:=public.s02_get_player_turn_state_v1('GME2E16','fixture-invite-16');
+  IF v_turn_state->>'status'<>'ok'
+     OR v_turn_state->>'member_id'<>v_pc_one::text
+     OR v_turn_state->>'is_current_turn'<>'true'
+     OR v_turn_state->>'own_token_bound'<>'true'
+     OR v_turn_state->'own_token'->>'x'<>'5'
+     OR v_turn_state->'own_token'->>'y'<>'7'
+     OR (v_turn_state::text LIKE '%'||v_pc_two::text||'%') THEN
+    RAISE EXCEPTION 'S02_ROGUE_CUNNING_PLAYER_TURN_READ_SCOPE_INVALID: %',v_turn_state;
+  END IF;
+  IF has_function_privilege('anon',
+       'public.s02_get_player_turn_state_v1(text,text)'::regprocedure,'EXECUTE') THEN
+    RAISE EXCEPTION 'S02_ROGUE_CUNNING_PLAYER_TURN_READ_ANON_GRANT_FORBIDDEN';
+  END IF;
 
   -- 35 ft exceeds the normal 30 ft turn budget. No scene, turn or encounter write is allowed.
   v_move:=public.s02_move_combatant_v1(
@@ -218,6 +234,14 @@ BEGIN
   END IF;
   v_encounter_revision:=(v_dash->>'encounter_revision')::bigint;
   v_turn_revision:=(v_dash->>'turn_revision')::bigint;
+  v_turn_state:=public.s02_get_player_turn_state_v1('GME2E16','fixture-invite-16');
+  IF v_turn_state->>'status'<>'ok'
+     OR v_turn_state->>'bonus_action_used'<>'true'
+     OR v_turn_state->>'cunning_action_used'<>'true'
+     OR (v_turn_state->>'movement_remaining_ft')::integer<>50
+     OR (v_turn_state->>'turn_revision')::bigint<>v_turn_revision THEN
+    RAISE EXCEPTION 'S02_ROGUE_CUNNING_PLAYER_TURN_READ_NOT_UPDATED: %',v_turn_state;
+  END IF;
 
   v_dash_duplicate:=public.s02_rogue_cunning_action_v1(
     'GME2E16','fixture-invite-16','75200000-0000-4000-8000-000000000009',
