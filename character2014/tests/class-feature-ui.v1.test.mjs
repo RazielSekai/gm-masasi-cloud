@@ -14,6 +14,15 @@ test('2014 Rogue Cunning Action is exposed as one class feature card', () => {
   assert.match(html, /id:'cunning_hide',label:'Gizlen'/);
   assert.match(html, /Her tur bu üç seçenekten yalnızca birini bonus eylemle kullanabilirsin/);
   assert.match(html, /data-turn-resource="bonus"/);
+  assert.match(html, /data-cunning-action="\\$\\{option\\.action\\}"/);
+  assert.doesNotMatch(html, /data-cunning-action="\\$\\{option\\.action\\}"[^>]*data-quick-action=/);
+  assert.match(html, /s02_get_player_turn_state_v1/);
+  assert.match(html, /s02_rogue_cunning_action_v1/);
+  assert.match(html, /app\\.querySelectorAll\\('\\[data-cunning-action\\]'\\)/);
+  assert.match(html, /cunningActionUsedTurns\\.add\\(usedKey\\)/);
+  assert.match(html, /Atıl kullanıldı\\. Bu tura/);
+  assert.match(html, /Çekil henüz fırsat saldırısı çözümleyicisine bağlı değil/);
+  assert.match(html, /Gizlen henüz görüş\\/örtü ve Gizlilik çözümleyicisine bağlı değil/);
   assert.match(html, /variants\.filter\(v=>!v\.id\.startsWith\('cunning_'\)\)/);
   assert.match(html, /class-feature-action-card \.turn-action-variants/);
 });
