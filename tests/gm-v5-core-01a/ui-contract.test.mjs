@@ -7,16 +7,22 @@ const overlay = await readFile(new URL("../../s02/v5-encounter.js", import.meta.
 const deathPanel = (await readFile(new URL("../../death2014/html-integration.js", import.meta.url), "utf8")).trimEnd();
 const hostedHtml = await readFile(new URL("../../docs/s02/GM_Masasi_A16_35_1_V5_Test.html", import.meta.url), "utf8");
 const legacyUiAlias = await readFile(new URL("../../s02/GM_Masasi_A16_35_1_S02.html", import.meta.url), "utf8");
-const liveHtml = await readFile(new URL("../../s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html", import.meta.url), "utf8");
-const legacyHtml = await readFile(new URL("../../s02/GM_Masasi_A16_35_0_S02.html", import.meta.url), "utf8");
+const docsLanding = await readFile(new URL("../../docs/index.html", import.meta.url), "utf8");
+const s02Landing = await readFile(new URL("../../s02/index.html", import.meta.url), "utf8");
 const sceneEngine = await readFile(new URL("../../gm_scene/gm_scene_engine.js", import.meta.url), "utf8");
 
 test("Death Saves 2014 panel is embedded once in the canonical S-02 interface and legacy paths redirect to it", () => {
   assert.equal(html.split(deathPanel).length - 1, 1);
   const redirectTarget = /location\.replace\("https:\/\/cdn\.jsdelivr\.net\/gh\/RazielSekai\/gm-masasi-cloud@a6614050e97ed73be9d5259aec93933c3eea5bb4\/s02\/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE\.html"\+location\.search\+location\.hash\)/;
-  for (const [label, alias] of [["hosted V5 legacy path", hostedHtml], ["A16.35.1 legacy path", legacyUiAlias]]) {
+  for (const [label, alias] of [
+    ["hosted V5 legacy path", hostedHtml],
+    ["A16.35.1 legacy path", legacyUiAlias],
+    ["docs landing page", docsLanding]
+  ]) {
     assert.match(alias, redirectTarget, label);
   }
+  assert.match(s02Landing, /location\.replace\('\/s02\/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE\.html'\+location\.search\+location\.hash\)/,
+    "S-02 landing page must preserve invite query and fragment while opening the canonical UI");
   assert.match(html, /Ölüm kurtulmaları · 2014/);
   for (const marker of ["death2014_enroll", "death2014_gm_status", "death2014_gm_event",
     "death2014_turn_result", "s02_authorize", "s02_roll_v2"]) assert.ok(deathPanel.includes(marker), marker);
