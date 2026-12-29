@@ -55,9 +55,11 @@ BEGIN
       OR jsonb_typeof(a.value->'footprintW') IS DISTINCT FROM 'number'
       OR jsonb_typeof(a.value->'footprintH') IS DISTINCT FROM 'number'
       OR CASE WHEN jsonb_typeof(a.value->'widthPx')='number'
-              THEN (a.value->>'widthPx')::numeric NOT BETWEEN 1 AND 8192 ELSE true END
+              THEN (a.value->>'widthPx')::numeric NOT BETWEEN 1 AND 8192
+                   OR trunc((a.value->>'widthPx')::numeric)<>(a.value->>'widthPx')::numeric ELSE true END
       OR CASE WHEN jsonb_typeof(a.value->'heightPx')='number'
-              THEN (a.value->>'heightPx')::numeric NOT BETWEEN 1 AND 8192 ELSE true END
+              THEN (a.value->>'heightPx')::numeric NOT BETWEEN 1 AND 8192
+                   OR trunc((a.value->>'heightPx')::numeric)<>(a.value->>'heightPx')::numeric ELSE true END
       OR CASE WHEN jsonb_typeof(a.value->'footprintW')='number'
               THEN (a.value->>'footprintW')::numeric NOT BETWEEN 0.000001 AND 60 ELSE true END
       OR CASE WHEN jsonb_typeof(a.value->'footprintH')='number'
@@ -78,6 +80,12 @@ BEGIN
       OR jsonb_typeof(a.value->'tags') IS DISTINCT FROM 'array'
       OR jsonb_array_length(CASE WHEN jsonb_typeof(a.value->'tags')='array'
                                  THEN a.value->'tags' ELSE '[]'::jsonb END) > 64
+      OR EXISTS (
+        SELECT 1 FROM jsonb_array_elements(
+          CASE WHEN jsonb_typeof(a.value->'tags')='array' THEN a.value->'tags' ELSE '[]'::jsonb END
+        ) AS tag(value)
+        WHERE jsonb_typeof(tag.value) IS DISTINCT FROM 'string' OR char_length(tag.value #>> '{}') > 48
+      )
       OR jsonb_typeof(a.value->'gameplayProperties') IS DISTINCT FROM 'object'
       OR EXISTS (
         SELECT 1
@@ -92,6 +100,17 @@ BEGIN
             OR coalesce(v.value->>'file','') ~ '(^/|(^|/)\.\.?(/|$)|//)'
             OR lower(substring(coalesce(v.value->>'file','') from '\.([^.]+)$'))
                  IS DISTINCT FROM lower(coalesce(v.value->>'format',a.value->>'format'))
+      )
+      OR EXISTS (
+        SELECT 1
+          FROM (
+            SELECT variant.value->>'id' AS variant_id
+              FROM jsonb_array_elements(
+                CASE WHEN jsonb_typeof(a.value->'variants')='array' THEN a.value->'variants' ELSE '[]'::jsonb END
+              ) AS variant(value)
+             GROUP BY variant.value->>'id'
+            HAVING count(*) > 1
+          ) AS duplicate_variants
       )
       OR EXISTS (
         SELECT 1
@@ -113,8 +132,14 @@ BEGIN
           OR jsonb_typeof(a.value->'gameplayProperties'->'collisionFootprint'->'h') IS DISTINCT FROM 'number'
           OR CASE WHEN jsonb_typeof(a.value->'gameplayProperties'->'collisionFootprint'->'w')='number'
                   THEN (a.value->'gameplayProperties'->'collisionFootprint'->>'w')::numeric <= 0 ELSE true END
+          OR CASE WHEN jsonb_typeof(a.value->'gameplayProperties'->'collisionFootprint'->'x')='number'
+                  THEN abs((a.value->'gameplayProperties'->'collisionFootprint'->>'x')::numeric) > 60 ELSE true END
+          OR CASE WHEN jsonb_typeof(a.value->'gameplayProperties'->'collisionFootprint'->'y')='number'
+                  THEN abs((a.value->'gameplayProperties'->'collisionFootprint'->>'y')::numeric) > 44 ELSE true END
+          OR CASE WHEN jsonb_typeof(a.value->'gameplayProperties'->'collisionFootprint'->'w')='number'
+                  THEN (a.value->'gameplayProperties'->'collisionFootprint'->>'w')::numeric NOT BETWEEN 0.000001 AND 60 ELSE true END
           OR CASE WHEN jsonb_typeof(a.value->'gameplayProperties'->'collisionFootprint'->'h')='number'
-                  THEN (a.value->'gameplayProperties'->'collisionFootprint'->>'h')::numeric <= 0 ELSE true END
+                  THEN (a.value->'gameplayProperties'->'collisionFootprint'->>'h')::numeric NOT BETWEEN 0.000001 AND 44 ELSE true END
         )
       );
 
