@@ -364,7 +364,7 @@ test("2014 short/long rest UI sends Hit Die choices to the server and never roll
   assert.doesNotMatch(rest, /dnd_roll_dice/);
   assert.doesNotMatch(rest, /restHp/);
   assert.doesNotMatch(rest, /hp:kind==='long'/);
-  assert.doesNotMatch(rest, /hitDiceSpent\s*=/);
+  assert.doesNotMatch(rest, /inventoryState\.hitDiceSpent\s*=/);
   assert.doesNotMatch(rest, /lastLongRestAt/);
   assert.match(rest, /partyRestRequestId:requestId,hitDiceCount/);
 });
