@@ -36,6 +36,7 @@ DECLARE
   v_rapid_rest_id text := 'second-wind-rest-rapid-001';
   v_eleven_dice_rest_id text := 'second-wind-rest-eleven-dice-001';
   v_typed_dice_rest_id text := 'second-wind-rest-typed-dice-001';
+  v_typed_long_rest_id text := 'second-wind-rest-typed-long-001';
 BEGIN
   IF to_regprocedure('public.s02_roll_gm_second_wind_v1(text,text)') IS NULL
      OR to_regprocedure('public.gm_v5_apply_s02_second_wind_receipt_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,uuid,uuid,uuid,text,text,uuid)') IS NULL
@@ -638,6 +639,55 @@ BEGIN
     RAISE EXCEPTION 'S02_MULTICLASS_HIT_DICE_POOLS_NOT_INDEPENDENT: %',v_rest;
   END IF;
 
+  -- Long rest recovers selected dice by their original die size, within half
+  -- of the character's total Hit Dice pool, and the same request is idempotent.
+  PERFORM set_config('gm_s02.rest_log_authorized','on',true);
+  UPDATE public.dnd_players
+     SET character=jsonb_set(
+       coalesce(character,'{}'::jsonb),
+       '{restLog,lastLongRestAt}',
+       to_jsonb('2000-01-01T00:00:00.000Z'::text),
+       true
+     )
+   WHERE id=v_player_two AND room_id=v_room;
+  PERFORM set_config('gm_s02.rest_log_authorized','off',true);
+
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES
+  (v_room,v_room_turn,v_player_one,'action',
+    '[[GM_REST_V1:'||jsonb_build_object(
+      'version',1,'action','request','id',v_typed_long_rest_id,'kind','long',
+      'requesterId',v_player_one::text
+    )::text||']]','party'),
+  (v_room,v_room_turn,v_player_two,'action',
+    '[[GM_REST_V1:'||jsonb_build_object(
+      'version',1,'action','approve','requestId',v_typed_long_rest_id,
+      'playerId',v_player_two::text
+    )::text||']]','party'),
+  (v_room,v_room_turn,v_player_two,'action',
+    '[[GM_REST_V1:'||jsonb_build_object(
+      'version',1,'action','applied','requestId',v_typed_long_rest_id,
+      'playerId',v_player_two::text,
+      'hitDiceToRecover',jsonb_build_object('d10',1,'d8',1)
+    )::text||']]','party');
+  v_rest:=public.s02_apply_class_feature_rest_v1('GME2E16','fixture-invite-16',v_typed_long_rest_id);
+  IF v_rest->>'status'<>'committed'
+     OR v_rest->>'rest_kind'<>'long'
+     OR v_rest->>'hit_dice_count'<>'2'
+     OR (SELECT (character->>'hp')::integer FROM public.dnd_players WHERE id=v_player_two)<>200
+     OR (SELECT character->'hitDiceSpent'->>'d10' FROM public.dnd_players WHERE id=v_player_two)<>'1'
+     OR (SELECT character->'hitDiceSpent'->>'d8' FROM public.dnd_players WHERE id=v_player_two)<>'2'
+     OR (SELECT character->'inventoryState'->'hitDiceSpent'->>'d10' FROM public.dnd_players WHERE id=v_player_two)<>'1'
+     OR (SELECT character->'inventoryState'->'hitDiceSpent'->>'d8' FROM public.dnd_players WHERE id=v_player_two)<>'2' THEN
+    RAISE EXCEPTION 'S02_MULTICLASS_LONG_REST_DICE_RECOVERY_FAILED: %',v_rest;
+  END IF;
+
+  v_rest:=public.s02_apply_class_feature_rest_v1('GME2E16','fixture-invite-16',v_typed_long_rest_id);
+  IF v_rest->>'status'<>'duplicate'
+     OR (SELECT character->'hitDiceSpent'->>'d10' FROM public.dnd_players WHERE id=v_player_two)<>'1'
+     OR (SELECT character->'hitDiceSpent'->>'d8' FROM public.dnd_players WHERE id=v_player_two)<>'2' THEN
+    RAISE EXCEPTION 'S02_MULTICLASS_LONG_REST_REPLAY_RECOVERED_EXTRA_DICE: %',v_rest;
+  END IF;
 
 END;
 $second_wind$;
