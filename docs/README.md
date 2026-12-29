@@ -1,5 +1,14 @@
 # GM Masası V5 — Tam Entegre Test Arayüzü
 
+## Canlı oyuncu arayüzü
+
+[GM Masası A16.35.1 · S-02 canlı arayüzünü aç](https://cdn.jsdelivr.net/gh/RazielSekai/gm-masasi-cloud@a6614050e97ed73be9d5259aec93933c3eea5bb4/s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html)
+
+Bu bağlantı, `main` dalında doğrulanan bağımsız HTML dosyasının sabit commit'e bağlı CDN kopyasını sunar. Tarayıcıdaki varsayılan Supabase bağlantı ayarı üretim projesine aittir ve yalnızca publishable anahtar kullanır; service-role anahtarı içermez. Karakter ilerleme kayıtları JWT doğrulamalı `gm-character-save` Edge Function'a gider.
+
+Kaynak HTML: [GitHub'da görüntüle](https://github.com/RazielSekai/gm-masasi-cloud/blob/a6614050e97ed73be9d5259aec93933c3eea5bb4/s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html)
+
+
 A16.35.1 ana arayüzünde şu modüller aynı oda deneyiminde yer alır: S-02 oyuncu sohbeti, V5 imzalı anlatı hattı, karşılaşma/inisiyatif paneli ve S-02 kalıcı kayıtlı Sahne/Mekân sekmesi.
 
 Oyuncu serbest sohbeti `narrative.turn`, tüm oyuncuların hamlelerinden sonra çalışan otomatik GM turu ise `narrative.gm_turn` komutuyla V5 Runtime üzerinden yönlendirilir. GM turunda oda/GM anahtarı sunucu tarafında doğrulanır; mevcut GM Context, NPC Personality, Anlatı Yönetmeni ve GM_UPDATE_V4/NE V2 kayıt hattı korunur.
