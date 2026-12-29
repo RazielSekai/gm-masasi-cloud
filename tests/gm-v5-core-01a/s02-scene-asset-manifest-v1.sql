@@ -18,7 +18,7 @@ DECLARE
 BEGIN
   IF to_regclass('gm_scene.asset_catalog') IS NULL
      OR to_regprocedure('public.s02_scene_asset_manifest_publish_v1(jsonb)') IS NULL
-     OR to_regprocedure('public.s02_scene_asset_manifest_read_v1(text,text)') IS NULL
+     OR to_regprocedure('public.s02_scene_asset_manifest_read_v1(text,text,text)') IS NULL
      OR to_regprocedure('public.s02_scene_save_v1(text,text,text,uuid,bigint,jsonb)') IS NULL THEN
     RAISE EXCEPTION 'S02_SCENE_ASSET_RPC_SURFACE_MISSING';
   END IF;
@@ -108,12 +108,26 @@ BEGIN
   PERFORM set_config('request.jwt.claim.role','authenticated',true);
   PERFORM set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000001',true);
 
-  v_manifest_read := public.s02_scene_asset_manifest_read_v1('GME2E16','fixture-invite-16');
+  v_manifest_read := public.s02_scene_asset_manifest_read_v1('GME2E16','fixture-invite-16',NULL);
   IF v_manifest_read->>'status'<>'ok'
      OR v_manifest_read->>'manifestVersion'<>'1'
      OR jsonb_array_length(v_manifest_read->'assets')<>2 THEN
-    RAISE EXCEPTION 'S02_SCENE_ASSET_MANIFEST_READ_FAILED: %',v_manifest_read;
+    RAISE EXCEPTION 'S02_SCENE_ASSET_MANIFEST_MEMBER_READ_FAILED: %',v_manifest_read;
   END IF;
+  v_manifest_read := public.s02_scene_asset_manifest_read_v1('GME2E16','fixture-invite-16','fixture-gm-16');
+  IF v_manifest_read->>'status'<>'ok'
+     OR v_manifest_read->>'member_id' IS NOT NULL
+     OR jsonb_array_length(v_manifest_read->'assets')<>2 THEN
+    RAISE EXCEPTION 'S02_SCENE_ASSET_MANIFEST_GM_READ_FAILED: %',v_manifest_read;
+  END IF;
+  v_caught := false;
+  BEGIN
+    PERFORM public.s02_scene_asset_manifest_read_v1('GME2E16','fixture-invite-16','wrong-gm-key');
+  EXCEPTION WHEN OTHERS THEN
+    v_caught := SQLERRM='S02_SCENE_GM_PERMISSION_REQUIRED';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught THEN RAISE EXCEPTION 'S02_SCENE_ASSET_MANIFEST_WRONG_GM_KEY_ACCEPTED'; END IF;
 
   FOREACH v_type IN ARRAY v_types LOOP
     v_keys := CASE v_type
