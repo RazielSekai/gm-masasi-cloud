@@ -385,7 +385,6 @@ jobs:
             20261226018001_v5_npc_combat_profiles_and_initiative_receipts.sql \
             20261226019000_v5_authoritative_initiative_commit.sql \
             20261226170000_s02_scene_engine_storage_v1.sql \
-            20261229130000_s02_scene_asset_manifest_v1.sql \
             20261226190000_v5_private_owner_rls_hardening.sql \
             20261226200000_v5_authoritative_combat_state_v1.sql \
             20261228170000_s02_scene_grid_distance_2014_v1.sql \
@@ -394,6 +393,8 @@ jobs:
             20261226230000_v5_turn_economy_and_advance_v1.sql; do
             psql -v ON_ERROR_STOP=1 -X -f "supabase/migrations/${migration}"
           done
+      - name: Apply Harita Motoru asset manifest and eleven-family scene migration
+        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229130000_s02_scene_asset_manifest_v1.sql
       - name: Seed GM-approved active encounter and S-02 initiative receipts
         run: |
           psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/npc-roster.sql
