@@ -394,9 +394,10 @@ BEGIN
     '[[ZAR_ISTEGI:'||v_player_two::text||':str:15:kurtarma]]','party');
   PERFORM set_config('request.jwt.claim.role','authenticated',true);
   v_check:=public.s02_roll_gm_request('GME2E16','fixture-invite-16','str','check',0);
-  IF v_check->'result'->>'mode'<>'normal'
+  IF v_check->'result'->>'mode'<>'disadvantage'
+     OR v_check->'result'->>'armor_rule_disadvantage'<>'true'
      OR v_check->'result'->>'rage_strength_advantage'<>'false'
-     OR jsonb_array_length(v_check->'result'->'dice')<>1 THEN
+     OR jsonb_array_length(v_check->'result'->'dice')<>2 THEN
     RAISE EXCEPTION 'S02_BARBARIAN_RAGE_HEAVY_ARMOR_STRENGTH_ADVANTAGE_NOT_SUPPRESSED: %',v_check;
   END IF;
   PERFORM set_config('request.jwt.claim.role','service_role',true);
