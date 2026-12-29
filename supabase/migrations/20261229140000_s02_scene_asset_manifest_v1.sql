@@ -57,8 +57,8 @@ BEGIN
       OR coalesce(a.value->>'format','') NOT IN ('png','webp','svg')
       OR char_length(a.value->>'file') > 240
       OR coalesce(a.value->>'file','') !~ ('^[A-Za-z0-9._/-]+[.](png|webp|svg)' || chr(36))
-      OR coalesce(a.value->>'file','') ~ '(^/|(^|/)\.\.?(/|$)|//)'
-      OR lower(substring(coalesce(a.value->>'file','') from '\.([^.]+)$'))
+      OR coalesce(a.value->>'file','') ~ '(^/|(^|/)[.][.]?(/|$)|//)'
+      OR lower(substring(coalesce(a.value->>'file','') from '[.]([^.]+)$'))
            IS DISTINCT FROM lower(a.value->>'format')
       OR jsonb_typeof(a.value->'widthPx') IS DISTINCT FROM 'number'
       OR jsonb_typeof(a.value->'heightPx') IS DISTINCT FROM 'number'
@@ -75,6 +75,8 @@ BEGIN
       OR CASE WHEN jsonb_typeof(a.value->'footprintH')='number'
               THEN (a.value->>'footprintH')::numeric NOT BETWEEN 0.000001 AND 44 ELSE true END
       OR jsonb_typeof(a.value->'anchor') IS DISTINCT FROM 'object'
+      OR EXISTS (SELECT 1 FROM jsonb_object_keys(CASE WHEN jsonb_typeof(a.value->'anchor')='object' THEN a.value->'anchor' ELSE '{}'::jsonb END) AS anchor_field(key)
+                  WHERE anchor_field.key NOT IN ('x','y'))
       OR jsonb_typeof(a.value->'anchor'->'x') IS DISTINCT FROM 'number'
       OR jsonb_typeof(a.value->'anchor'->'y') IS DISTINCT FROM 'number'
       OR CASE WHEN jsonb_typeof(a.value->'anchor'->'x')='number'
@@ -111,8 +113,8 @@ BEGIN
             OR coalesce(v.value->>'format',a.value->>'format') NOT IN ('png','webp','svg')
             OR char_length(v.value->>'file') > 240
             OR coalesce(v.value->>'file','') !~ ('^[A-Za-z0-9._/-]+[.](png|webp|svg)' || chr(36))
-            OR coalesce(v.value->>'file','') ~ '(^/|(^|/)\.\.?(/|$)|//)'
-            OR lower(substring(coalesce(v.value->>'file','') from '\.([^.]+)$'))
+            OR coalesce(v.value->>'file','') ~ '(^/|(^|/)[.][.]?(/|$)|//)'
+            OR lower(substring(coalesce(v.value->>'file','') from '[.]([^.]+)$'))
                  IS DISTINCT FROM lower(coalesce(v.value->>'format',a.value->>'format'))
       )
       OR EXISTS (
@@ -330,7 +332,7 @@ BEGIN
       OR (entity.value ? 'actorId' AND (
            jsonb_typeof(entity.value->'actorId') IS DISTINCT FROM 'string'
            OR char_length(entity.value->>'actorId') NOT BETWEEN 1 AND 84
-           OR translate(lower(entity.value->>'actorId'),'abcdefghijklmnopqrstuvwxyz0123456789_-','') <> ''
+           OR translate(lower(entity.value->>'actorId'),'abcdefghijklmnopqrstuvwxyz0123456789_:-','') <> ''
            OR entity.value->>'kind'='object'))
       OR (entity.value ? 'type' AND (
            entity.value->>'kind' IS DISTINCT FROM 'object'
