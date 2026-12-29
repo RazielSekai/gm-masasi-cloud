@@ -230,6 +230,11 @@ T('13c. İlk beş mekânda fiziksel yerleşim çakışma denetimi (150 seed)',()
    A.ok(pathDist(village.road,h.x+h.w/2,h.y+h.h/2)>h.h/2+2.0,seed+' köy evi ana yolun içine taşıyor');
    for(let b=a+1;b<village.houses.length;b++)A.ok(!overlap(hb,village.houses[b],.08),seed+' köy evleri çakışıyor');
   }
+  A.strictEqual(village.branches.length,village.houses.length,seed+' köy ev/kapı patikası eşleşmiyor');
+  for(let a=0;a<village.branches.length;a++)for(let b=0;b<village.houses.length;b++)if(a!==b){
+   const h=village.houses[b];
+   A.ok(pathDist(village.branches[a],h.x+h.w/2,h.y+h.h/2)>Math.hypot(h.w,h.h)*.5+.3,seed+' köy kapı patikası başka binanın içinden geçiyor');
+  }
   for(const g of village.gardens){
    const gb={x:g.x,y:g.y,w:g.w,h:g.h},cx=g.x+g.w/2,cy=g.y+g.h/2;
    A.ok(!village.houses.some(h=>overlap(gb,h,.04))&&!village.fields.some(f=>overlap(gb,f,.04)),seed+' köy bahçesi yapıyla/tarlayla çakışıyor');
