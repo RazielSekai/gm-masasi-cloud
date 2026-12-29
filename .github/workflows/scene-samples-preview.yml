@@ -1,0 +1,40 @@
+name: GM Masası Scene Sample Gallery
+
+on:
+  push:
+    branches:
+      - preview/scene-samples-69-20261229
+    paths:
+      - 'gm_scene/generate_scene_samples.cjs'
+      - 'gm_scene/gm_scene_engine.js'
+      - '.github/workflows/scene-samples-preview.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout canonical engine
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Generate 69 real engine outputs
+        run: node gm_scene/generate_scene_samples.cjs
+      - name: Verify sample package
+        run: |
+          count=$(find scene-samples-output -maxdepth 1 -name '*.svg' | wc -l)
+          test "$count" -eq 69
+          node -e "const m=require('./scene-samples-output/manifest.json'); if(m.sceneFamilies!==23 || m.samplesPerFamily!==3 || m.totalSamples!==69) process.exit(1); console.log(JSON.stringify({families:m.sceneFamilies,samples:m.totalSamples},null,2));"
+      - name: Package gallery and SVG maps
+        run: zip -qr GM_Masasi_23_Mekan_69_Ornek.zip scene-samples-output
+      - name: Upload sample package
+        uses: actions/upload-artifact@v4
+        with:
+          name: gm-masasi-23-mekan-69-ornek
+          path: GM_Masasi_23_Mekan_69_Ornek.zip
+          if-no-files-found: error
+          retention-days: 7
