@@ -159,12 +159,20 @@ BEGIN
   END IF;
 
   PERFORM pg_advisory_xact_lock(hashtextextended('gm_scene:asset_catalog',0));
+  IF EXISTS (
+    SELECT 1
+      FROM jsonb_array_elements(p_manifest->'assets') AS incoming(value)
+      JOIN gm_scene.asset_catalog AS current
+        ON current.asset_id=incoming.value->>'assetId'
+       AND current.asset_version=incoming.value->>'version'
+     WHERE current.asset_json IS DISTINCT FROM incoming.value
+  ) THEN
+    RAISE EXCEPTION 'S02_SCENE_ASSET_VERSION_IMMUTABLE';
+  END IF;
   INSERT INTO gm_scene.asset_catalog(asset_id,asset_version,asset_json,published_at)
   SELECT value->>'assetId',value->>'version',value,clock_timestamp()
     FROM jsonb_array_elements(p_manifest->'assets') AS a(value)
-  ON CONFLICT(asset_id,asset_version) DO UPDATE SET
-    asset_json=EXCLUDED.asset_json,
-    published_at=EXCLUDED.published_at;
+  ON CONFLICT(asset_id,asset_version) DO NOTHING;
 
   GET DIAGNOSTICS v_asset_count = ROW_COUNT;
   RETURN jsonb_build_object(
@@ -381,6 +389,29 @@ BEGIN
      );
   IF v_entity_count > 0 THEN
     RAISE EXCEPTION 'S02_SCENE_PARENT_OR_SURFACE_INVALID';
+  END IF;
+
+  WITH RECURSIVE object_parent_chain(start_id,current_id,visited,cycle) AS (
+    SELECT entity.value->>'id',
+           coalesce(entity.value->>'surfaceId',entity.value->>'parentId'),
+           ARRAY[entity.value->>'id',coalesce(entity.value->>'surfaceId',entity.value->>'parentId')],
+           entity.value->>'id'=coalesce(entity.value->>'surfaceId',entity.value->>'parentId')
+      FROM jsonb_array_elements(p_scene->'entities') AS entity(value)
+     WHERE (entity.value ? 'parentId' OR entity.value ? 'surfaceId')
+    UNION ALL
+    SELECT chain.start_id,
+           coalesce(parent.value->>'surfaceId',parent.value->>'parentId'),
+           chain.visited || coalesce(parent.value->>'surfaceId',parent.value->>'parentId'),
+           coalesce(parent.value->>'surfaceId',parent.value->>'parentId') = ANY(chain.visited)
+      FROM object_parent_chain AS chain
+      JOIN jsonb_array_elements(p_scene->'entities') AS parent(value)
+        ON parent.value->>'id'=chain.current_id
+     WHERE NOT chain.cycle
+       AND (parent.value ? 'parentId' OR parent.value ? 'surfaceId')
+  )
+  SELECT count(*) INTO v_entity_count FROM object_parent_chain WHERE cycle;
+  IF v_entity_count > 0 THEN
+    RAISE EXCEPTION 'S02_SCENE_PARENT_CYCLE_INVALID';
   END IF;
 
   v_room := gm_s02.room(p_code);
