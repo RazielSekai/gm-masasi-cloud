@@ -394,7 +394,7 @@ jobs:
             psql -v ON_ERROR_STOP=1 -X -f "supabase/migrations/${migration}"
           done
       - name: Apply Harita Motoru asset manifest and eleven-family scene migration
-        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229130000_s02_scene_asset_manifest_v1.sql
+        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229140000_s02_scene_asset_manifest_v1.sql
       - name: Seed GM-approved active encounter and S-02 initiative receipts
         run: |
           psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/npc-roster.sql
