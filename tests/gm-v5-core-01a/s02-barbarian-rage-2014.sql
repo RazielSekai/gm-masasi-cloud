@@ -13,6 +13,8 @@ DECLARE
   v_encounter uuid;
   v_revision bigint;
   v_sheet_revision bigint;
+  v_character jsonb;
+  v_display_name text;
   v_turn_id uuid;
   v_room_turn integer;
   v_roll jsonb;
@@ -41,38 +43,9 @@ BEGIN
     RAISE EXCEPTION 'S02_BARBARIAN_RAGE_FIXTURE_SCOPE_MISSING';
   END IF;
 
-  SELECT revision INTO v_sheet_revision
-    FROM gm_s02.bindings
-   WHERE room_id=v_room AND member_id=v_player_two
-     AND approved_sheet IS NOT NULL AND approved_revision=revision;
-  IF v_sheet_revision IS NULL THEN
-    RAISE EXCEPTION 'S02_BARBARIAN_RAGE_APPROVED_PLAYER_MISSING';
-  END IF;
-
-  -- The previous Second Wind acceptance ends the encounter. Reopen its
-  -- synthetic fixture and convert the active player to a level-1 Barbarian.
-  UPDATE gm_combat.encounters
-     SET status='active',
-         initiative_state=jsonb_set(
-           coalesce(initiative_state,'{}'::jsonb),
-           '{current_actor_id}',to_jsonb(v_player_two::text),true
-         ),
-         updated_at=clock_timestamp()
-   WHERE room_id=v_room AND encounter_id=v_encounter;
-
-  UPDATE gm_combat.turn_economy
-     SET turn_id='b1000000-0000-4000-8000-000000000001',
-         actor_id=v_player_two::text,
-         round_no=2,
-         bonus_action_used=false,
-         action_used=false,
-         reaction_used=false,
-         updated_at=clock_timestamp()
-   WHERE room_id=v_room AND encounter_id=v_encounter;
-  SELECT turn_id INTO v_turn_id FROM gm_combat.turn_economy
-   WHERE room_id=v_room AND encounter_id=v_encounter AND actor_id=v_player_two::text;
-  IF v_turn_id IS NULL THEN RAISE EXCEPTION 'S02_BARBARIAN_RAGE_TURN_FIXTURE_MISSING'; END IF;
-
+  -- The preceding Second Wind test deliberately ends its encounter after the
+  -- rest acceptance. Create a fresh, already-active synthetic encounter for
+  -- Rage rather than reopening an ended encounter and tripping the seed guard.
   UPDATE public.dnd_players
      SET character=jsonb_set(
        jsonb_set(
@@ -97,20 +70,74 @@ BEGIN
        '{spellcasting}',jsonb_build_object('concentration','hex','concentrationStartedAt','before_rage'),true
      )
    WHERE room_id=v_room AND member_id=v_player_two;
-  UPDATE gm_combat.combatant_states
-     SET sheet_snapshot=jsonb_set(
-       jsonb_set(
-         jsonb_set(coalesce(sheet_snapshot,'{}'::jsonb),'{class}','"Barbarian"'::jsonb,true),
-         '{level}','1'::jsonb,true
-       ),
-       '{inventoryState}',jsonb_build_object('items','[]'::jsonb),true
-     ),
-     resource_snapshot=jsonb_set(
-       coalesce(resource_snapshot,'{}'::jsonb)-'barbarian_rage',
-       '{spellcasting}',jsonb_build_object('concentration','hex','concentrationStartedAt','before_rage'),true
-     ),
-     source_revision=(SELECT revision FROM gm_s02.bindings WHERE room_id=v_room AND member_id=v_player_two)
+  SELECT revision,approved_sheet INTO v_sheet_revision,v_character
+    FROM gm_s02.bindings
+   WHERE room_id=v_room AND member_id=v_player_two
+     AND approved_sheet IS NOT NULL AND approved_revision=revision;
+  IF v_sheet_revision IS NULL THEN
+    RAISE EXCEPTION 'S02_BARBARIAN_RAGE_APPROVED_PLAYER_MISSING';
+  END IF;
+  SELECT display_name INTO v_display_name FROM public.dnd_players
+   WHERE id=v_player_two AND room_id=v_room AND role='player';
+
+  v_encounter:=gen_random_uuid();
+  INSERT INTO gm_combat.encounters(
+    encounter_id,room_id,world_id,campaign_id,status,revision,
+    roster_snapshot,created_by,initiative_state
+  ) VALUES (
+    v_encounter,v_room,v_world,v_campaign,'active',1,
+    jsonb_build_object(
+      'players',jsonb_build_array(jsonb_build_object('actor_id',v_player_two::text)),
+      'npcs','[]'::jsonb
+    ),
+    v_gm,
+    jsonb_build_object(
+      'status','active','round',2,'turn_index',0,
+      'current_actor_id',v_player_two::text,
+      'order',jsonb_build_array(jsonb_build_object(
+        'actor_id',v_player_two::text,'actor_type','player',
+        'display_name',coalesce(v_display_name,'Barbar Test Player'),
+        'initiative_roll',12,'initiative_modifier',0,'initiative_total',12
+      ))
+    )
+  );
+
+  INSERT INTO gm_combat.combatant_states(
+    room_id,encounter_id,actor_id,actor_type,display_name,
+    hit_points,maximum_hit_points,temporary_hit_points,armor_class,
+    ability_scores,conditions,source_revision,state_revision,
+    sheet_snapshot,resource_snapshot
+  )
+  SELECT
+    player.room_id,v_encounter,player.id::text,'player',
+    coalesce(nullif(player.display_name,''),'Barbar Test Player'),
+    coalesce(nullif(player.character->>'hp','')::integer,10),
+    coalesce(nullif(player.character->>'maxHp','')::integer,10),
+    coalesce(nullif(player.character->>'tempHp','')::integer,0),
+    coalesce(nullif(player.character->>'ac','')::integer,10),
+    v_character->'abilityScores',
+    CASE WHEN jsonb_typeof(player.character->'conditions')='array'
+      THEN player.character->'conditions' ELSE '[]'::jsonb END,
+    v_sheet_revision,1,v_character,
+    jsonb_build_object(
+      'spellcasting',coalesce(player.character->'spellcasting','{}'::jsonb),
+      'inventoryState',coalesce(player.character->'inventoryState','{}'::jsonb)
+    )
+  FROM public.dnd_players player
+  WHERE player.id=v_player_two AND player.room_id=v_room AND player.role='player';
+
+  UPDATE gm_combat.turn_economy
+     SET turn_id='b1000000-0000-4000-8000-000000000001',
+         actor_id=v_player_two::text,
+         round_no=2,
+         bonus_action_used=false,
+         action_used=false,
+         reaction_used=false,
+         updated_at=clock_timestamp()
    WHERE room_id=v_room AND encounter_id=v_encounter AND actor_id=v_player_two::text;
+  SELECT turn_id INTO v_turn_id FROM gm_combat.turn_economy
+   WHERE room_id=v_room AND encounter_id=v_encounter AND actor_id=v_player_two::text;
+
 
   SELECT revision INTO v_revision FROM gm_combat.encounters
    WHERE room_id=v_room AND encounter_id=v_encounter;
