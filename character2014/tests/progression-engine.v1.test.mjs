@@ -539,6 +539,14 @@ test("Sehhar'ın Susuz Kılıç çağrısı Ekstra Saldırı ile birikmez", () =
   ), true);
 });
 
+test("Fighter 2014 Extra Attack projection follows the 5th, 11th and 20th class-level tiers", () => {
+  for (const [level, expected] of [[5, 2], [11, 3], [20, 4]]) {
+    const projection = deriveCharacterProgression(catalog, baseCharacter("fighter", level));
+    assert.equal(projection.combatRules.extraAttackCount, expected, "Fighter " + level);
+    assert.equal(projection.valid, true, projection.errors.join("; "));
+  }
+});
+
 test("Thirsting Blade does not grant Extra Attack without Pact of the Blade", () => {
   const character = baseCharacter("warlock", 5);
   character.classChoices.warlock.pactBoon = "tome";
