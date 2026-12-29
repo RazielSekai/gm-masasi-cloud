@@ -125,6 +125,13 @@ DECLARE
   v_event_id uuid:=gen_random_uuid();
   v_result_id uuid:=gen_random_uuid();
   v_receipt jsonb;
+  -- Preserve the live 2014 Rage end-of-turn lifecycle while refreshing movement.
+  v_current_actor gm_combat.combatant_states%ROWTYPE;
+  v_rage jsonb;
+  v_rage_active boolean:=false;
+  v_rage_level integer:=1;
+  v_rage_ended boolean:=false;
+  v_class_resources jsonb;
   v_now timestamptz:=clock_timestamp();
 BEGIN
   IF current_setting('request.jwt.claim.role',true) IS DISTINCT FROM 'service_role'
@@ -202,6 +209,50 @@ BEGIN
     RETURN jsonb_build_object('status','rejected','error_code','V5_TURN_ADVANCE_NEXT_ACTOR_INVALID');
   END IF;
 
+  -- 2014 Barbarian Rage remains active only while its end-of-turn conditions are met.
+  SELECT * INTO v_current_actor FROM gm_combat.combatant_states
+   WHERE room_id=p_room_id AND encounter_id=p_encounter_id AND actor_id=v_turn.actor_id
+   FOR UPDATE;
+  IF FOUND THEN
+    v_rage:=coalesce(v_current_actor.resource_snapshot->'barbarian_rage','{}'::jsonb);
+    v_rage_active:=coalesce((v_rage->>'active')::boolean,false);
+    IF v_rage_active THEN
+      v_rage_level:=coalesce(nullif(v_current_actor.sheet_snapshot->>'level','')::integer,1);
+      v_rage_ended:=v_current_actor.hit_points<=0
+        OR (v_next_round-coalesce((v_rage->>'started_round')::integer,v_turn.round_no))>=10
+        OR (v_rage_level<15
+          AND NOT coalesce((v_rage->>'hostile_attack_since_turn_start')::boolean,false)
+          AND NOT coalesce((v_rage->>'damage_taken_since_turn_start')::boolean,false));
+      IF v_rage_ended THEN
+        v_rage:=v_rage||jsonb_build_object('active',false,'benefits_active',false,
+          'ended_reason',CASE WHEN v_current_actor.hit_points<=0 THEN 'unconscious'
+            WHEN (v_next_round-coalesce((v_rage->>'started_round')::integer,v_turn.round_no))>=10 THEN 'duration'
+            ELSE 'inactivity' END,'ended_at',v_now);
+      ELSE
+        v_rage:=v_rage||jsonb_build_object('hostile_attack_since_turn_start',false,
+          'damage_taken_since_turn_start',false);
+      END IF;
+      UPDATE gm_combat.combatant_states
+         SET resource_snapshot=coalesce(resource_snapshot,'{}'::jsonb)||jsonb_build_object('barbarian_rage',v_rage),
+             state_revision=state_revision+1,updated_at=v_now
+       WHERE room_id=p_room_id AND encounter_id=p_encounter_id AND actor_id=v_turn.actor_id;
+      IF v_rage_ended AND v_current_actor.actor_type='player' THEN
+        UPDATE public.dnd_players
+           SET character=jsonb_set(coalesce(character,'{}'::jsonb),'{classResources}',
+             coalesce(character->'classResources','{}'::jsonb)||jsonb_build_object('barbarian.rage',
+               coalesce(character->'classResources'->'barbarian.rage','{}'::jsonb)
+                 ||jsonb_build_object('active',false,'benefitsActive',false)),true)
+         WHERE id=v_turn.actor_id::uuid AND room_id=p_room_id AND role='player';
+        SELECT character->'classResources' INTO v_class_resources
+          FROM public.dnd_players WHERE id=v_turn.actor_id::uuid AND room_id=p_room_id;
+        UPDATE gm_s02.bindings
+           SET approved_sheet=jsonb_set(coalesce(approved_sheet,'{}'::jsonb),'{classResources}',v_class_resources,true)
+         WHERE room_id=p_room_id AND member_id=v_turn.actor_id::uuid
+           AND approved_revision=revision;
+      END IF;
+    END IF;
+  END IF;
+
   v_new_revision:=v_encounter.revision+1;
   UPDATE gm_combat.encounters
      SET initiative_state=jsonb_set(
@@ -218,7 +269,7 @@ BEGIN
      SET turn_id=v_next_turn_id,round_no=v_next_round,turn_index=v_next_index,
          actor_id=v_next_actor,action_used=false,bonus_action_used=false,
          reaction_used=false,
-         two_weapon_attack_eligible=false,attack_action_weapon_instance_id=NULL,
+         two_weapon_attack_eligible=false,sneak_attack_used=false,attack_action_weapon_instance_id=NULL,
          attack_action_attacks_total=1,attack_action_attacks_remaining=0,
          attack_action_loading_weapon_ids=ARRAY[]::text[],
          attack_action_weapon_instance_ids=ARRAY[]::text[],

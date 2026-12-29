@@ -7,6 +7,7 @@ DECLARE
   v_room uuid := '16000000-0000-4000-8000-000000000001';
   v_pc_one uuid := '16400000-0000-4000-8000-000000000001';
   v_pc_two uuid := '16400000-0000-4000-8000-000000000002';
+  v_gm uuid := '70000000-0000-4000-8000-000000000001';
   v_gm_user uuid := '71000000-0000-4000-8000-000000000001';
   v_player_one uuid := '71000000-0000-4000-8000-000000000001';
   v_player_two uuid := '71000000-0000-4000-8000-000000000003';
@@ -25,6 +26,11 @@ DECLARE
   v_scene_revision bigint;
   v_encounter_revision bigint;
   v_before_remaining integer;
+  v_advance jsonb;
+  v_rage_state jsonb;
+  v_spell_flags jsonb;
+  v_sneak_attack_reset boolean;
+  v_active_actor text;
 BEGIN
   IF to_regprocedure('public.s02_move_combatant_v1(text,text,uuid,bigint,bigint,bigint,jsonb)') IS NULL
      OR to_regprocedure('public.s02_rogue_cunning_action_v1(text,text,uuid,bigint,bigint,text)') IS NULL
@@ -299,7 +305,63 @@ BEGIN
     RAISE EXCEPTION 'S02_ROGUE_CUNNING_SECOND_BONUS_ACTION_ACCEPTED: %',v_denied;
   END IF;
 
-  RAISE NOTICE 'PASS: player-owned movement, 2014 diagonal costs, collision/wall checks, idempotency and Rogue Cunning Action Dash are authoritative; Hide/Disengage fail closed.';
+  -- Advancing a turn must preserve Rage continuation and reset Sneak Attack.
+  SELECT * INTO v_encounter FROM gm_combat.encounters
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  SELECT actor_id INTO v_active_actor FROM gm_combat.turn_economy
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  IF v_active_actor<>v_pc_one::text THEN
+    RAISE EXCEPTION 'S02_ROGUE_CUNNING_LIFECYCLE_FIXTURE_ACTOR_NOT_PC1: %',v_active_actor;
+  END IF;
+  UPDATE gm_combat.combatant_states
+     SET resource_snapshot=coalesce(resource_snapshot,'{}'::jsonb)||jsonb_build_object(
+       'barbarian_rage',jsonb_build_object(
+         'active',true,'benefits_active',true,'started_round',1,
+         'hostile_attack_since_turn_start',true,'damage_taken_since_turn_start',false
+       )
+     ),
+         state_revision=state_revision+1
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+     AND actor_id=v_pc_one::text;
+  UPDATE gm_combat.turn_economy
+     SET sneak_attack_used=true,action_spell_cast=true,
+         bonus_action_spell_cast=true,leveled_spell_cast=true
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  PERFORM set_config('request.jwt.claim.role','service_role',true);
+  v_advance:=public.gm_v5_advance_turn_v1(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter.revision,v_gm,gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),
+    'rogue-cunning-lifecycle-advance','sha256:'||repeat('a',64)
+  );
+  IF v_advance->>'status'<>'committed' THEN
+    RAISE EXCEPTION 'S02_ROGUE_CUNNING_TURN_ADVANCE_FAILED: %',v_advance;
+  END IF;
+  SELECT sneak_attack_used INTO v_sneak_attack_reset
+    FROM gm_combat.turn_economy
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  SELECT resource_snapshot->'barbarian_rage' INTO v_rage_state
+    FROM gm_combat.combatant_states
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+     AND actor_id=v_pc_one::text;
+  SELECT jsonb_build_object(
+       'action_spell_cast',action_spell_cast,
+       'bonus_action_spell_cast',bonus_action_spell_cast,
+       'leveled_spell_cast',leveled_spell_cast
+     ) INTO v_spell_flags
+    FROM gm_combat.turn_economy
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  IF coalesce(v_sneak_attack_reset,true)<>false
+     OR v_rage_state->>'active'<>'true'
+     OR v_rage_state->>'hostile_attack_since_turn_start'<>'false'
+     OR v_rage_state->>'damage_taken_since_turn_start'<>'false'
+     OR v_spell_flags->>'action_spell_cast'<>'false'
+     OR v_spell_flags->>'bonus_action_spell_cast'<>'false'
+     OR v_spell_flags->>'leveled_spell_cast'<>'false' THEN
+    RAISE EXCEPTION 'S02_ROGUE_CUNNING_TURN_ADVANCE_REGRESSED_CLASS_LIFECYCLE: sneak=% rage=% spell=%',
+      v_sneak_attack_reset,v_rage_state,v_spell_flags;
+  END IF;
+
+  RAISE NOTICE 'PASS: player-owned movement, 2014 diagonal costs, collision/wall checks, idempotency, Cunning Action Dash and Rage/Sneak Attack turn lifecycle are authoritative; Hide/Disengage fail closed.';
 END;
 $rogue_cunning_movement$;
 
