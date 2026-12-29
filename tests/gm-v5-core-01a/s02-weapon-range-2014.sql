@@ -382,7 +382,7 @@ BEGIN
   PERFORM set_config('request.jwt.claim.role','service_role',true);
   v_apply_result:=public.gm_v5_apply_s02_weapon_attack_receipt_v1(
     v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
-    v_encounter.revision,v_gm_user,v_pc_two,
+    v_encounter.revision,v_player_two,v_pc_two,
     '65000000-0000-4000-8000-000000000022',
     '66000000-0000-4000-8000-000000000022',
     '67000000-0000-4000-8000-000000000022',
