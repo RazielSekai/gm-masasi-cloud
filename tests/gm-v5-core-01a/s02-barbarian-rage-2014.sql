@@ -79,6 +79,24 @@ BEGIN
        '{spellcasting}',jsonb_build_object('concentration','hex','concentrationStartedAt','before_rage'),true
      )
    WHERE room_id=v_room AND member_id=v_player_two;
+
+  -- Reset the shared fixture's prior Fighter/multiclass Hit Die projection.
+  UPDATE public.dnd_players
+     SET character=jsonb_set(
+       jsonb_set(
+         jsonb_set(coalesce(character,'{}'::jsonb),'{hitDie}','12'::jsonb,true),
+         '{hitDice}','{"d12":1}'::jsonb,true
+       ),
+       '{hitDiceSpent}','0'::jsonb,true
+     )
+   WHERE id=v_player_two AND room_id=v_room AND role='player';
+  UPDATE gm_s02.bindings AS binding
+     SET approved_sheet=player.character,
+         approved_revision=binding.revision
+    FROM public.dnd_players AS player
+   WHERE binding.room_id=v_room AND binding.member_id=v_player_two
+     AND player.id=v_player_two AND player.room_id=v_room;
+
   SELECT revision,approved_sheet INTO v_sheet_revision,v_character
     FROM gm_s02.bindings
    WHERE room_id=v_room AND member_id=v_player_two
