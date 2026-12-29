@@ -1,6 +1,6 @@
-/* GM Masası – Prosedürel Sahne Motoru v1.0.0 (şema 1). Bağımlılık yok, çevrimdışı çalışır. */
+/* GM Masası – Prosedürel Sahne Motoru v1.2.0 (şema 1). Bağımlılık yok, çevrimdışı çalışır. */
 (function(g){'use strict';
-const SV=1,GV='1.1.0',TYPES={orman:'Orman',magara:'Mağara',han:'Han',zindan:'Zindan',koy:'Köy / Kasaba',mahalle:'Şehir Mahallesi',pazar:'Pazar / Çarşı'};
+const SV=1,GV='1.2.0',TYPES={orman:'Orman',magara:'Mağara',han:'Han',zindan:'Zindan',koy:'Köy / Kasaba',mahalle:'Şehir Mahallesi',pazar:'Pazar / Çarşı',tapinak:'Tapınak',demirci:'Demirci Atölyesi',mezarlik:'Mezarlık',liman:'Liman / Rıhtım'};
 const KINDS={pc:'Oyuncu',ally:'Dost NPC',neutral:'Tarafsız NPC',enemy:'Düşman',object:'Nesne'};
 const OBJ={chest:'Sandık',table:'Masa',door:'Kapı',tree:'Ağaç',rock:'Kaya',pillar:'Sütun',stairs:'Merdiven',altar:'Sunak',fireplace:'Şömine',barrel:'Fıçı'};
 const FC={pc:'#4aa3ff',ally:'#4fd06a',neutral:'#e6c84a',enemy:'#ef5b5b'},C=24,ID=/^[\w-]{1,64}$/;
@@ -172,6 +172,82 @@ function genMarket(r,W,H){
  const fountain={x:W*.5+r.r(-.018,.018)*W,y:H*.52+r.r(-.02,.02)*H,r:r.r(.9,1.15)};
  return{square,lanes,shops,stalls,carts,crates,lamps,fountain,banners,entrances:[{x:0,y:mainY+mainH*.5},{x:W,y:mainY+mainH*.5},{x:crossX+crossW*.5,y:0},{x:crossX+crossW*.5,y:H}]};
 }
+
+/* ---------- TAPINAK ---------- */
+function genTemple(r,W,H){
+ const cx=W/2,outer={x:2,y:2,w:W-4,h:H-4},nave={x:4,y:4,w:W-8,h:H-8};
+ const sanctuary={x:cx-W*.19,y:5.2,w:W*.38,h:4.3};
+ const altar={x:cx-1.35,y:6.2,w:2.7,h:1.15};
+ const pews=[],columns=[],windows=[],sideAltars=[],candles=[],lamps=[],banners=[];
+ const rows=Math.max(2,Math.min(6,Math.floor((H-15)/3)));
+ for(let i=0;i<rows;i++){
+  const y=11+i*Math.max(1,(H-15)/Math.max(1,rows-1));
+  pews.push({x:cx-8.6,y,w:4.2,h:.62,cushion:r.i(0,2)});
+  pews.push({x:cx+4.4,y,w:4.2,h:.62,cushion:r.i(0,2)});
+ }
+ [5.3,W-5.3].forEach(x=>[7,H/2,H-6].forEach(y=>columns.push({x,y,r:.48})));
+ for(let i=0;i<Math.max(2,Math.min(5,Math.floor(H/7)));i++){
+  const y=6+i*(H-12)/Math.max(1,Math.max(2,Math.min(5,Math.floor(H/7)))-1);
+  windows.push({x:2.25,y,color:i%4},{x:W-2.75,y,color:(i+2)%4});
+ }
+ sideAltars.push({x:5.8,y:6.6,w:2,h:1.6,kind:"saint"},{x:W-7.8,y:6.6,w:2,h:1.6,kind:"offering"});
+ for(let i=0;i<4;i++)candles.push({x:altar.x+.38+i*.62,y:altar.y-.22,h:r.r(.3,.48)});
+ for(let i=0;i<4;i++)lamps.push({x:cx-7+i*4.65,y:H-3.8});
+ banners.push({x:4.5,y:5,color:0},{x:W-4.5,y:5,color:2});
+ return{outer,nave,sanctuary,altar,pews,columns,windows,sideAltars,candles,lamps,banners,entrance:{x:cx-1.8,y:H-3,w:3.6,h:1.2},mosaic:{x:cx,y:10.5,r:1.45,pattern:r.i(0,3)},steps:{x:cx-3,y:H-2.5,w:6,h:1.2}};
+}
+/* ---------- DEMIRCI ATOLYESI ---------- */
+function genSmithy(r,W,H){
+ const room={x:2,y:2,w:W-4,h:H-4};
+ const forge={x:W*.67,y:4,w:Math.max(4,W*.22),h:Math.max(4,H*.25)};
+ const chimney={x:forge.x+.5,y:2.2,w:forge.w-1,h:1.2};
+ const workbench={x:4,y:4,w:Math.max(5,W*.28),h:1.65};
+ const anvil={x:W*.48,y:H*.52,angle:r.i(-8,8)};
+ const waterTrough={x:W*.67,y:H*.69,w:Math.max(3,W*.2),h:1.45};
+ const racks=[{x:4,y:H*.68,w:W*.28,h:1.1,kind:"weapons"},{x:W*.39,y:H-4,w:W*.22,h:1,kind:"stock"}];
+ const windows=[{x:2.2,y:H*.3},{x:2.2,y:H*.58},{x:W-2.65,y:H*.3}];
+ const tools=[],coal=[],bars=[],wood=[];
+ for(let i=0;i<7;i++)tools.push({x:workbench.x+.45+i*(workbench.w-.9)/6,y:workbench.y+.83,kind:r.p(["hammer","tongs","chisel","file"])});
+ for(let i=0;i<12;i++)coal.push({x:forge.x+.3+r.r(0,forge.w-.6),y:forge.y+forge.h+.3+r.r(0,1),r:r.r(.08,.19)});
+ for(let i=0;i<5;i++)bars.push({x:racks[1].x+.3+i*.55,y:racks[1].y+.45,len:r.r(1.2,2),angle:r.i(-5,5)});
+ for(let i=0;i<4;i++)wood.push({x:room.x+2+r.r(0,1),y:H*.42+i*.36,len:r.r(1.4,2.2)});
+ return{room,forge,chimney,workbench,anvil,waterTrough,racks,windows,tools,coal,bars,wood,door:{x:W/2-1.5,y:H-2.3,w:3,h:.5},bellows:{x:forge.x-1.4,y:forge.y+forge.h*.5,w:1.5,h:1.1},quenchBucket:{x:waterTrough.x+waterTrough.w+.5,y:waterTrough.y+.45,r:.5},entrances:[{x:W/2,y:H-1}]};
+}
+/* ---------- MEZARLIK ---------- */
+function genCemetery(r,W,H){
+ const cx=W/2,gate={x:cx-1.8,y:H-2.1,w:3.6,h:.65};
+ const walls=[[2,2,W-2,2],[2,2,2,H-2],[W-2,2,W-2,H-2],[2,H-2,cx-1.9,H-2],[cx+1.9,H-2,W-2,H-2]];
+ const mausoleums=[{x:cx-3.1,y:3.2,w:6.2,h:4.1,style:r.i(0,2)}];
+ const path=[{x:cx,y:H-2.2},{x:cx+.25,y:H*.78},{x:cx-.35,y:H*.62},{x:cx+.3,y:H*.47},{x:cx-.2,y:H*.3},{x:cx,y:7.5}];
+ const graves=[],cols=Math.max(1,Math.floor((W-18)/5)),rows=Math.max(2,Math.min(6,Math.floor((H-10)/4)));
+ for(const side of [-1,1])for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
+  const x=cx+side*(4+col*2.3)+r.r(-.32,.32),y=8+row*(H-12)/Math.max(1,rows-1)+r.r(-.35,.35);
+  if(x<3||x>W-3||y>H-3.7)continue;
+  graves.push({x,y,w:r.r(.7,.95),h:r.r(.9,1.25),stone:r.i(0,3),cross:r()<.38,flowers:r()<.28,tilt:r.i(-5,5)});
+ }
+ const statues=[{x:cx-7,y:H*.43,kind:"angel"},{x:cx+7,y:H*.43,kind:"knight"}],trees=[],shrubs=[],lamps=[],flowers=[];
+ [[4,4.5],[W-4,4.5],[4,H-5],[W-4,H-5],[cx-10,H*.2],[cx+10,H*.2]].forEach((p,i)=>trees.push({x:p[0]+r.r(-.4,.4),y:p[1]+r.r(-.4,.4),r:r.r(.85,1.3),k:i%3===0?1:0}));
+ for(let i=0;i<12;i++)shrubs.push({x:r.r(3,W-3),y:r.r(3,H-3),r:r.r(.22,.48)});
+ for(let i=0;i<5;i++)lamps.push({x:cx+(i-2)*3,y:H-4-r.r(0,.8)});
+ graves.filter(g=>g.flowers).forEach(g=>flowers.push({x:g.x+r.r(-.25,.25),y:g.y+g.h*.7,color:r.i(0,2)}));
+ return{bounds:{x:2,y:2,w:W-4,h:H-4},gate,walls,mausoleums,path,graves,statues,trees,shrubs,lamps,flowers,crypt:{x:cx-1.4,y:6.5,w:2.8,h:1},entrances:[{x:cx,y:H-1}]};
+}
+/* ---------- LIMAN ---------- */
+function genHarbor(r,W,H){
+ const waterW=Math.max(8,Math.min(W*.4,W-14)),water={x:0,y:0,w:waterW,h:H},quay={x:waterW-.9,y:0,w:1.35,h:H};
+ const docks=[{x:2,y:H*.24,w:waterW-2.8,h:1.3,kind:"cargo"},{x:2.5,y:H*.68,w:waterW-3.3,h:1.25,kind:"fishing"}];
+ const vessels=[{x:2.4,y:docks[0].y-1.4,w:Math.max(3.8,waterW*.5),h:1.15,type:"merchant",sail:r.i(0,3)},{x:2.8,y:docks[1].y+1.35,w:Math.max(3.5,waterW*.43),h:1.05,type:"fishing",sail:r.i(0,3)}];
+ const landW=W-waterW;
+ const warehouse={x:waterW+2,y:2.3,w:Math.min(7,landW-3),h:Math.max(4,H*.24),kind:"warehouse",doorSide:"w",roof:r.i(0,3),windows:2,id:"harbor-warehouse"};
+ const fishMarket={x:waterW+2,y:H*.68,w:Math.min(6.5,landW-3),h:Math.max(3.3,H*.2),kind:"shop",doorSide:"w",roof:r.i(0,3),windows:2,id:"fish-market"};
+ const crates=[],barrels=[],bollards=[],lamps=[];
+ for(let i=0;i<8;i++)crates.push({x:waterW+1.1+(i%4)*.85,y:H*(i<4?.32:.59)+r.r(-.2,.2),kind:i%3});
+ for(let i=0;i<4;i++)barrels.push({x:waterW+4.8+(i%2)*.9,y:H*(i<2?.47:.57)+r.r(-.2,.2)});
+ for(let y=2;y<H-1;y+=Math.max(2.4,H/8))bollards.push({x:waterW-.2,y});
+ for(let i=0;i<6;i++)lamps.push({x:waterW+1.05+(i%2)*.75,y:2.7+i*(H-5.4)/5});
+ return{water,quay,docks,vessels,warehouse,fishMarket,crane:{x:waterW+1.25,y:H*.43,h:Math.min(5,H*.24),arm:Math.min(4,landW*.3)},crates,barrels,bollards,lamps,shoreline:[{x:waterW-.4,y:0},{x:waterW-.6,y:H*.25},{x:waterW-.3,y:H*.52},{x:waterW-.65,y:H*.78},{x:waterW-.4,y:H}],entrances:[{x:W-1,y:H*.52},{x:waterW,y:H*.52}]};
+}
+
 /* ---------- ÇİZİM YARDIMCILARI (v1.1 görsel detay katmanı; üreticilere dokunmaz) ---------- */
 const smooth=p=>{let d=`M${p[0].x} ${p[0].y}`;for(let i=1;i<p.length-1;i++)d+=`Q${p[i].x} ${p[i].y} ${(p[i].x+p[i+1].x)/2} ${(p[i].y+p[i+1].y)/2}`;const l=p[p.length-1];return d+`L${l.x} ${l.y}`};
 const runs=(g,f)=>{let d='';g.forEach((row,y)=>{for(let x=0;x<row.length;){if(f(row[x])){const s=x;while(x<row.length&&f(row[x]))x++;d+=`M${s} ${y}h${x-s}v1h${s-x}z`}else x++}});return d};
@@ -336,7 +412,7 @@ function rInn(s){const g=s.geometry,W=s.width,H=s.height,b=g.building,D=sub(s,'h
   o+=hz?`<rect x="${w.x}" y="${w.y-.24}" width="1.6" height=".48" fill="#a9d6ea" stroke="#2e1d10" stroke-width=".07"/><path d="M${w.x+.8} ${w.y-.24}v.48M${w.x} ${w.y}h1.6" stroke="#2e1d10" stroke-width=".04"/><path d="M${w.x+.1} ${w.y-.12}l.4 -.06" stroke="#fff" stroke-width=".04" opacity=".7"/>`:`<rect x="${w.x-.24}" y="${w.y}" width=".48" height="1.6" fill="#a9d6ea" stroke="#2e1d10" stroke-width=".07"/><path d="M${w.x-.24} ${w.y+.8}h.48M${w.x} ${w.y}v1.6" stroke="#2e1d10" stroke-width=".04"/><path d="M${w.x-.12} ${w.y+.1}l-.06 .4" stroke="#fff" stroke-width=".04" opacity=".7"/>`});
  g.doors.forEach((d,i)=>{const hz=d.o==='h';o+=hz?`<rect x="${d.x}" y="${d.y-.2}" width="2" height=".4" fill="#9a8f80" stroke="#3a352c" stroke-width=".04"/><path d="M${d.x} ${d.y}v-.95" stroke="#2a190a" stroke-width=".26" stroke-linecap="round"/><path d="M${d.x} ${d.y}v-.95" stroke="#6b4423" stroke-width=".18" stroke-linecap="round"/><path d="M${d.x} ${d.y-.9}A.9.9 0 0 1 ${d.x+.9} ${d.y}" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width=".04" stroke-dasharray=".1 .1"/><circle cx="${d.x}" cy="${d.y-.3}" r=".05" fill="#c9a14a"/><circle cx="${d.x}" cy="${d.y-.7}" r=".05" fill="#c9a14a"/>`:`<path d="M${d.x} ${d.y}h.95" stroke="#2a190a" stroke-width=".26" stroke-linecap="round"/><path d="M${d.x} ${d.y}h.95" stroke="#6b4423" stroke-width=".18" stroke-linecap="round"/>`;if(i===0)o+=lp(d.x+1,d.y+1.1,2.4,'fire',.3)+`<path d="M${d.x+3.6} ${d.y+.5}v1.7" stroke="#3a2412" stroke-width=".14"/><path d="M${d.x+3.6} ${d.y+.7}h.9" stroke="#3a2412" stroke-width=".08"/><rect x="${d.x+4.1}" y="${d.y+.75}" width="1.5" height=".8" rx=".06" fill="#6a4220" stroke="#2a190a" stroke-width=".05"/><path d="M${d.x+4.5} ${d.y+1.1}h.7M${d.x+4.5} ${d.y+1.3}h.5" stroke="#e6c46a" stroke-width=".06"/><circle cx="${d.x+4.85}" cy="${d.y+1.0}" r=".1" fill="#c9a14a"/>`});
  return o+`<rect width="${W}" height="${H}" fill="#ff9a3a" opacity=".05"/>`}
-const RD={orman:rForest,magara:rCave,zindan:rDungeon,han:rInn,koy:rVillage,mahalle:rDistrict,pazar:rMarket},GEN={orman:genForest,magara:genCave,han:genInn,zindan:genDungeon,koy:genVillage,mahalle:genDistrict,pazar:genMarket};
+const RD={orman:rForest,magara:rCave,zindan:rDungeon,han:rInn,koy:rVillage,mahalle:rDistrict,pazar:rMarket,tapinak:rTemple,demirci:rSmithy,mezarlik:rCemetery,liman:rHarbor},GEN={orman:genForest,magara:genCave,han:genInn,zindan:genDungeon,koy:genVillage,mahalle:genDistrict,pazar:genMarket,tapinak:genTemple,demirci:genSmithy,mezarlik:genCemetery,liman:genHarbor};
 /* ---------- VARLIKLAR ---------- */
 const OS={chest:'<rect x="-.36" y="-.26" width=".72" height=".52" rx=".08" fill="#7a4a1d" stroke="#2b1708" stroke-width=".05"/><path d="M-.36-.12h.72M-.36 .04h.72M-.36 .18h.72" stroke="#4a2c10" stroke-width=".02"/><rect x="-.28" y="-.26" width=".08" height=".52" fill="#4a4d56"/><rect x=".2" y="-.26" width=".08" height=".52" fill="#4a4d56"/><rect x="-.07" y="-.08" width=".14" height=".16" rx=".02" fill="#d6a93a"/>',table:'<rect x="-.42" y="-.3" width=".84" height=".6" rx=".06" fill="#8a5a2c" stroke="#3a2412" stroke-width=".05"/><path d="M-.4-.1h.8M-.4 .1h.8" stroke="#6a4220" stroke-width=".025"/><circle cx="-.15" r=".07" fill="#e8e4d8"/><circle cx=".2" cy=".05" r=".07" fill="#e8e4d8"/>',door:'<rect x="-.45" y="-.12" width=".9" height=".24" fill="#6b4423" stroke="#2c1a0c" stroke-width=".05"/><circle cx=".3" r=".04" fill="#d6a93a"/>',tree:'<circle r=".46" fill="#1f4a22"/><circle cx="-.06" cy="-.06" r=".34" fill="#33702f"/><circle cx="-.14" cy="-.14" r=".16" fill="#5aa04a" opacity=".8"/>',rock:'<path d="M-.4 .22L-.28-.2L.05-.34L.36-.1L.42.2L0 .32Z" fill="#7d7a80" stroke="#37353b" stroke-width=".05"/>',pillar:'<circle r=".38" fill="#8d8a96" stroke="#33313b" stroke-width=".06"/><circle cx="-.1" cy="-.1" r=".16" fill="#b8b5c2" opacity=".7"/>',stairs:'<rect x="-.42" y="-.42" width=".84" height=".84" fill="#6b6272"/><path d="M-.42-.2h.84M-.42 0h.84M-.42.2h.84" stroke="#2d2833" stroke-width=".05"/>',altar:'<rect x="-.44" y="-.26" width=".88" height=".52" rx=".05" fill="#767282" stroke="#2c2a34" stroke-width=".05"/><circle cx="-.3" cy="-.34" r=".07" fill="#ffd27a"/><circle cx=".3" cy="-.34" r=".07" fill="#ffd27a"/>',fireplace:'<rect x="-.45" y="-.32" width=".9" height=".64" fill="#5d5a62" stroke="#2c2a30" stroke-width=".05"/><circle r=".28" fill="url(#fire)"/>',barrel:'<circle r=".36" fill="#7a4e26" stroke="#2f1d0e" stroke-width=".05"/><circle r=".3" fill="#8a5a2c"/><path d="M-.3 0h.6M0-.3v.6M-.21-.21l.42.42M.21-.21l-.42.42" stroke="#4a2c12" stroke-width=".025"/><circle r=".24" fill="none" stroke="#c9a14a" stroke-width=".04"/>'};
 function entSvg(e,labels){const x=e.x+.5,y=e.y+.5,id=esc(e.id),n=labels&&e.name?`<text y="${e.kind==='object'?.78:.86}" text-anchor="middle" font-size=".34" font-family="system-ui,sans-serif" fill="#fff" stroke="#000" stroke-width=".1" paint-order="stroke">${esc(e.name)}</text>`:'';
@@ -534,7 +610,7 @@ function renderScene(t,s,opt){const h=renderToString(s,opt);if(t&&'innerHTML'in 
 function serializeScene(s){return JSON.stringify(s)}
 function bad(m){throw new Error('Geçersiz sahne dosyası: '+m)}
 function chk(v,d){if(d>8||v==null)return;if(typeof v==='number'){if(!Number.isFinite(v))bad('sayı değeri sonsuz veya geçersiz')}else if(typeof v==='string'){if(!/^[\w#.,\- ]{0,2000}$/.test(v))bad('izin verilmeyen karakter')}else if(Array.isArray(v)){if(v.length>3000)bad('liste çok büyük');v.forEach(x=>chk(x,d+1))}else if(typeof v==='object')Object.values(v).forEach(x=>chk(x,d+1))}
-const NEED={orman:['clearings','path','trees','bushes','rocks','stumps','flowers'],magara:['grid','rooms','stalagmites','crystals','pebbles','puddles','dark'],han:['building','hall','kitchen','store','walls','doors','windows','bar','stools','fireplace','oven','tables','rugs','stairs','barrels'],zindan:['grid','rooms','doors','pillars','traps','chests','altar','tints'],koy:['square','road','branches','houses','fences','fields','gardens','trees','well','lamps','hay','entrances'],mahalle:['streets','blocks','buildings','courtyards','arcades','trees','lamps','drains','benches','entrances'],pazar:['square','lanes','shops','stalls','carts','crates','lamps','fountain','banners','entrances']};
+const NEED={orman:['clearings','path','trees','bushes','rocks','stumps','flowers'],magara:['grid','rooms','stalagmites','crystals','pebbles','puddles','dark'],han:['building','hall','kitchen','store','walls','doors','windows','bar','stools','fireplace','oven','tables','rugs','stairs','barrels'],zindan:['grid','rooms','doors','pillars','traps','chests','altar','tints'],koy:['square','road','branches','houses','fences','fields','gardens','trees','well','lamps','hay','entrances'],mahalle:['streets','blocks','buildings','courtyards','arcades','trees','lamps','drains','benches','entrances'],pazar:['square','lanes','shops','stalls','carts','crates','lamps','fountain','banners','entrances'],tapinak:['outer','nave','sanctuary','altar','pews','columns','windows','sideAltars','candles','lamps','banners','entrance','mosaic','steps'],demirci:['room','forge','chimney','workbench','anvil','waterTrough','racks','windows','tools','coal','bars','wood','door','bellows','quenchBucket','entrances'],mezarlik:['bounds','gate','walls','mausoleums','path','graves','statues','trees','shrubs','lamps','flowers','crypt','entrances'],liman:['water','quay','docks','vessels','warehouse','fishMarket','crane','crates','barrels','bollards','lamps','shoreline','entrances']}
 function normEnt(e,W,H){if(!e||typeof e!=='object')bad('varlık nesne olmalı');if(!ID.test(String(e.id||'')))bad('varlık kimliği geçersiz');if(!KINDS[e.kind])bad('varlık türü geçersiz');if(!Number.isFinite(e.x)||!Number.isFinite(e.y))bad('varlık konumu geçersiz');
  const actorId=e.actorId==null?'':String(e.actorId).trim();
  if(actorId&&!ACTOR_ID.test(actorId))bad('savaşçı bağlantı kimliği geçersiz');
