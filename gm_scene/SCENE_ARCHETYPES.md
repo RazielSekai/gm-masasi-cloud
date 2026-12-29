@@ -1,6 +1,6 @@
 # GM Masası – Prosedürel Sahne Türleri
 
-Üretici sürümü: 1.2.0  
+Üretici sürümü: 1.5.0  
 Sahne JSON şeması: 1 (geriye dönük uyumlu)
 
 ## Sahne aileleri
@@ -29,3 +29,19 @@ Her tür kendi deterministik geometri üreticisine ve SVG çizicisine sahiptir. 
 - Oyuncu/NPC tokenları ve actorId karşılaşma bağlantısı mevcut şema ve sunucu yetki sözleşmesini korur.
 - Yeni türler eski yedi türün geometri üreticilerine dokunmaz; eski dört türün v1.0.0 geometrisi için regresyon testi korunur.
 - Town Forge ayrıntılı sahne üreticisi değildir; üst ölçekli yerleşim krokisi sağlayıcısı olarak kalır.
+
+
+## 1.5.0 — Yeni mekân aileleri
+
+| Tür | Kullanım | Üretilen içerik |
+|---|---|---|
+| Bataklık / Sazlık (`bataklik`) | Sulak alan keşfi ve pusu | Havuz, sazlık, adacık, tahta geçit, ölü ağaç, su kanalı |
+| Çöl / Vaha / Kanyon (`col`) | Çöl yolculuğu | Kum sırtı, kanyon, vaha, palmiye, kuyu ve kamp |
+| Kar / Buzul / Tundra (`tundra`) | Soğuk çevre | Kar seti, buzul, yarık, donmuş göl, mağara ağzı |
+| Harabe / Kayıp Şehir (`harabe`) | Antik yerleşim | Sokak, meydan, yıkık yapı, kırık duvar, sütun, enkaz |
+| Gemi / Güverte (`gemi`) | Deniz yolculuğu/savaş | Gövde, güverte, kamaralar, direk, yelken, ambar, top |
+| Malikâne / Saray (`malikane`) | Sosyal keşif/baskın | Ana salon, kanatlar, oda grupları, bahçe, hizmet geçidi |
+| Kale Altı Zindanı (`kale_alti_zindan`) | Hisar mahzeni/hapishane | Hücreler, gardiyan, sorgu, oubliette, şapel, kript, kaçış |
+| Tarikat Mabedi (`tarikat_mabedi`) | Gizli örgüt sığınağı | Gizli giriş, geçit, ritüel salonu, sunak, put, inisiyasyon, arşiv |
+
+Her yeni türün kendi geometri fonksiyonu ve `RD` çizicisi vardır; sahne JSON şeması v1 olarak kalır.

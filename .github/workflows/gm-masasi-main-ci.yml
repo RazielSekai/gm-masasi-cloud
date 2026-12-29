@@ -401,8 +401,10 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229150000_s02_scene_asset_import_contract_v1.sql
       - name: Apply original source metadata support for scene assets
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229164000_s02_scene_asset_source_metadata_v1.sql
-      - name: Extend server scene-save contract to fifteen families
+      - name: Extend server scene-save contract to twenty-three families
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229170000_s02_scene_fifteen_families_v1.sql
+      - name: Extend server scene-save contract to twenty-three families
+        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229180000_s02_scene_twenty_three_families_v1.sql
       - name: Seed GM-approved active encounter and S-02 initiative receipts
         run: |
           psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/npc-roster.sql
@@ -411,7 +413,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-scene-asset-manifest-v1.sql
       - name: S-02 source-library import metadata, state options and placement acceptance
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-scene-asset-import-contract-v1.sql
-      - name: S-02 four new scene families persistence acceptance
+      - name: S-02 twenty-three scene families persistence acceptance
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-scene-fifteen-families-v1.sql
       - name: Install Second Wind class feature migration
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228215113_s02_second_wind_2014.sql
