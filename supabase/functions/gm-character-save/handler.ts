@@ -122,7 +122,7 @@ function storedXp(existing: Obj): number {
 function stagedCharacter(submitted: Obj, existing: Obj, key: string, xp: number, level: number): Obj {
   const result = structuredClone(submitted);
   for (const field of [
-    "classProgressionV1", "classResources", "resources", "classLevels", "classOrder",
+    "classProgressionV1", "classResources", "resources", "classLevels", "classOrder", "classHistory",
     "hitDice", "proficiencyBonus", "savingThrowProficiencies",
   ]) delete result[field];
 
@@ -173,6 +173,7 @@ function progressionEnvelope(projection: Obj, customSubclass: string | null): Ob
       totalLevel: projection.totalLevel,
       classOrder: projection.classOrder,
       classLevels: projection.classLevels,
+      classHistory: projection.classHistory,
       primaryClass: projection.primaryClass,
       proficiencyBonus: projection.proficiencyBonus,
       savingThrowProficiencies: projection.savingThrowProficiencies,
