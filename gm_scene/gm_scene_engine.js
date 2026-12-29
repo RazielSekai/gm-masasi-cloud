@@ -597,7 +597,7 @@ function rCave(s){const g=s.geometry,W=s.width,H=s.height,D=sub(s,'c'),f=c=>c===
    for(let k=0;k<7;k++){const a=k*.9,px=x+Math.cos(a)*rx*.52,py=y+Math.sin(a)*ry*.5;o+='<path d="M'+(px-.16)+' '+(py+.28)+'l.16-.82l.22.82Z" fill="'+(k%2?'#7bd4e5':'#be9bea')+'" stroke="#273b47" stroke-width=".04"/>'}
   }
  });
- let pb='';let pb='';g.pebbles.forEach((p,i)=>pb+=`<circle cx="${p.x}" cy="${p.y}" r="${p.r}" fill="${i%3?'#3a352f':'#6a6258'}"/>`);o+=`<g class="fine">${pb}</g>`;
+ let pb='';;g.pebbles.forEach((p,i)=>pb+=`<circle cx="${p.x}" cy="${p.y}" r="${p.r}" fill="${i%3?'#3a352f':'#6a6258'}"/>`);o+=`<g class="fine">${pb}</g>`;
  let rb=0;ec.forEach(e=>{if(rb<44&&D()<.07){rb++;o+=rock(D,e[0]+.5+D.r(-.2,.2)-e[2]*.25,e[1]+.5+D.r(-.2,.2)-e[3]*.25,D.r(.12,.26),PAL.cave)}});
  for(let k=0;k<5&&ec.length;k++){const e=D.p(ec);for(let j=0,n=D.i(4,7);j<n;j++)o+=rock(D,e[0]+.5-e[2]*.5+D.r(-.6,.6),e[1]+.5-e[3]*.5+D.r(-.6,.6),D.r(.12,.3),PAL.cave)}
  g.stalagmites.forEach(p=>{const w=p.s*.5;o+=`<ellipse cx="${p.x}" cy="${p.y+p.s*.4}" rx="${w*1.2}" ry="${w*.5}" fill="#000" opacity=".35"/><path d="M${p.x-w} ${p.y+p.s*.4}L${p.x} ${p.y-p.s}L${p.x+w} ${p.y+p.s*.4}Z" fill="#6b645b" stroke="#2a2723" stroke-width=".04"/><path d="M${p.x} ${p.y-p.s}L${p.x+w} ${p.y+p.s*.4}L${p.x+w*.1} ${p.y+p.s*.4}Z" fill="#3b3732"/><path d="M${p.x-w*.7} ${p.y+p.s*.1}h${w*1.2}M${p.x-w*.45} ${p.y-p.s*.25}h${w*.8}" stroke="#2a2723" stroke-width=".03" opacity=".7"/><path d="M${p.x-w*.2} ${p.y-p.s*.8}L${p.x-w*.6} ${p.y+p.s*.3}" stroke="#a69d90" stroke-width=".03" opacity=".6"/>`});
