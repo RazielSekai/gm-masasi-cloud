@@ -136,7 +136,7 @@ function stagedCharacter(submitted: Obj, existing: Obj, key: string, xp: number,
   // Preserve the runtime HP value and the existing Hit Die spend ledger.
   // The authoritative maximum HP and current HP are replaced below with the
   // 2014 progression projection before the service-role commit.
-  for (const field of ["hp", "maxHp", "hitDie", "hpGains", "hitDiceSpent"]) {
+  for (const field of ["hp", "maxHp", "hitDie", "hpGains", "hitDiceSpent", "restLog"]) {
     if (Object.prototype.hasOwnProperty.call(existing, field)) result[field] = structuredClone(existing[field]);
     else delete result[field];
   }
