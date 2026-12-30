@@ -177,8 +177,11 @@ BEGIN
   -- Exact replay of an already committed parent delegates to the legacy owner.
   -- The child rows, when present, must carry the very same operation and digest.
   IF v_parent.spell_cast_applied_at IS NOT NULL THEN
-    IF v_parent.spell_cast_operation_id IS DISTINCT FROM p_operation_id
-       OR v_parent.spell_cast_request_digest IS DISTINCT FROM p_request_digest THEN
+    IF v_parent.spell_cast_operation_id IS DISTINCT FROM p_operation_id THEN
+      RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','conflict',
+        'error_code','S02_SPELL_ATTACK_RECEIPT_ALREADY_CONSUMED');
+    END IF;
+    IF v_parent.spell_cast_request_digest IS DISTINCT FROM p_request_digest THEN
       RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','conflict',
         'error_code','S02_SPELL_ATTACK_OPERATION_DIGEST_MISMATCH');
     END IF;
