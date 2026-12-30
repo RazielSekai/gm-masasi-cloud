@@ -26,14 +26,15 @@ BEGIN
     ALTER TABLE gm_s02.spell_roll_receipts
       ADD CONSTRAINT spell_roll_receipts_save_caster_binding_v1
       CHECK (kind<>'saving_throw' OR
-        (caster_member_id IS NOT NULL AND caster_sheet_revision>0
+        (caster_member_id IS NOT NULL AND caster_sheet_revision IS NOT NULL
+         AND caster_sheet_revision>=0 AND caster_state_revision IS NOT NULL
          AND caster_state_revision>0));
   END IF;
 END;
 $constraint$;
 
 CREATE OR REPLACE FUNCTION gm_combat.normalize_ability_2014(p_ability text)
-RETURNS text LANGUAGE sql IMMUTABLE SET search_path=pg_catalog
+RETURNS text LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path=pg_catalog
 AS $fn$
   SELECT CASE translate(lower(coalesce(p_ability,'')),'çğıöşü','cgiosu')
     WHEN 'str' THEN 'str' WHEN 'strength' THEN 'str' WHEN 'guc' THEN 'str'
@@ -48,7 +49,7 @@ $fn$;
 CREATE OR REPLACE FUNCTION gm_combat.has_saving_throw_proficiency_2014(
   p_sheet jsonb,p_ability text
 ) RETURNS boolean
-LANGUAGE plpgsql IMMUTABLE SET search_path=pg_catalog,gm_combat
+LANGUAGE plpgsql IMMUTABLE SECURITY DEFINER SET search_path=pg_catalog,gm_combat
 AS $fn$
 DECLARE
   v_ability text:=gm_combat.normalize_ability_2014(p_ability);
@@ -113,7 +114,7 @@ $fn$;
 CREATE OR REPLACE FUNCTION gm_combat.saving_throw_bonus_2014(
   p_sheet jsonb,p_ability text
 ) RETURNS integer
-LANGUAGE plpgsql IMMUTABLE SET search_path=pg_catalog,gm_combat
+LANGUAGE plpgsql IMMUTABLE SECURITY DEFINER SET search_path=pg_catalog,gm_combat
 AS $fn$
 DECLARE
   v_ability text:=gm_combat.normalize_ability_2014(p_ability);
@@ -144,6 +145,9 @@ BEGIN
 END;
 $fn$;
 
+ALTER FUNCTION gm_combat.normalize_ability_2014(text) OWNER TO postgres;
+ALTER FUNCTION gm_combat.has_saving_throw_proficiency_2014(jsonb,text) OWNER TO postgres;
+ALTER FUNCTION gm_combat.saving_throw_bonus_2014(jsonb,text) OWNER TO postgres;
 REVOKE ALL ON FUNCTION gm_combat.normalize_ability_2014(text) FROM PUBLIC,anon,authenticated,service_role;
 REVOKE ALL ON FUNCTION gm_combat.has_saving_throw_proficiency_2014(jsonb,text) FROM PUBLIC,anon,authenticated,service_role;
 REVOKE ALL ON FUNCTION gm_combat.saving_throw_bonus_2014(jsonb,text) FROM PUBLIC,anon,authenticated,service_role;
