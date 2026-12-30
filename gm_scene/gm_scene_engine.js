@@ -2616,6 +2616,62 @@ function validateSceneObjects(s,manifest){
  }
  return true;
 }
+
+function visualFootprintPolygon(asset,x,y,rotation){
+ const visual={...asset,footprintW:asset.visualFootprintW||asset.footprintW,footprintH:asset.visualFootprintH||asset.footprintH};
+ return footprintPolygon(visual,x,y,rotation);
+}
+function auditScenePlacements(s,manifest){
+ const issues=[],entries=[];
+ for(const e of s.entities){
+  if(!e.assetId)continue;
+  const a=entityAsset(e,manifest),p=entityWorldPose(s,e);
+  entries.push({entity:e,asset:a,pose:p,polygon:visualFootprintPolygon(a,p.x,p.y,p.rotation)});
+ }
+ for(let i=0;i<entries.length;i++)for(let j=i+1;j<entries.length;j++){
+  const a=entries[i],b=entries[j];
+  if(a.entity.parentId===b.entity.id||a.entity.surfaceId===b.entity.id||b.entity.parentId===a.entity.id||b.entity.surfaceId===a.entity.id)continue;
+  // Floor decals and upper overlays are explicitly allowed to layer across objects.
+  if(a.asset.renderLayer==='zemin-dekoru'||b.asset.renderLayer==='zemin-dekoru'||a.asset.renderLayer==='ust-katman'||b.asset.renderLayer==='ust-katman')continue;
+  if(polygonsOverlap(a.polygon,b.polygon)){
+   issues.push({code:'visual-overlap',severity:'warning',entityIds:[a.entity.id,b.entity.id],assetIds:[a.asset.assetId,b.asset.assetId],message:'Görsel footprint alanları çakışıyor; yerleşim gözden geçirilmeli.'});
+  }
+ }
+ return{ok:issues.length===0,checkedEntityCount:entries.length,issues};
+}
+function findFreePlacement(s,entity,manifest,options){
+ const opts=options&&typeof options==='object'?options:{},step=Number.isFinite(opts.step)&&opts.step>0?Math.min(2,opts.step):0.5;
+ const maxRadius=Number.isFinite(opts.maxRadius)&&opts.maxRadius>=0?Math.min(30,opts.maxRadius):8;
+ const maxCandidates=Number.isInteger(opts.maxCandidates)&&opts.maxCandidates>0?Math.min(5000,opts.maxCandidates):512;
+ const asset=resolveAsset(manifest,entity.assetId,entity.assetVersion),rotation=normalizeRotation(entity.rotation==null?asset.defaultRotation:entity.rotation);
+ if(entity.parentId||entity.surfaceId)return null;
+ const origin={x:Number(entity.x),y:Number(entity.y)};
+ if(!Number.isFinite(origin.x)||!Number.isFinite(origin.y))throw new Error('Yerleşim başlangıç noktası geçersiz.');
+ const candidates=[{x:origin.x,y:origin.y}];
+ const rings=Math.ceil(maxRadius/step);
+ for(let ring=1;ring<=rings&&candidates.length<maxCandidates;ring++){
+  for(let dy=-ring;dy<=ring&&candidates.length<maxCandidates;dy++){
+   for(let dx=-ring;dx<=ring&&candidates.length<maxCandidates;dx++){
+    if(Math.max(Math.abs(dx),Math.abs(dy))!==ring)continue;
+    candidates.push({x:Math.round((origin.x+dx*step)*100)/100,y:Math.round((origin.y+dy*step)*100)/100});
+   }
+  }
+ }
+ const id='e-placement-probe';
+ if(s.entities.some(e=>e.id===id))throw new Error('Yerleşim denetimi için ayrılmış kimlik zaten kullanılıyor.');
+ for(const candidate of candidates){
+  const probeScene=JSON.parse(JSON.stringify(s));
+  const probe=Object.assign({},entity,{id,x:candidate.x,y:candidate.y,rotation});
+  try{
+   addEntity(probeScene,probe,manifest);
+   const audit=auditScenePlacements(probeScene,manifest);
+   if(audit.issues.some(issue=>issue.entityIds.includes(id)))continue;
+   return{x:candidate.x,y:candidate.y,rotation};
+  }catch(_){/* candidate is outside bounds or collides with a blocking footprint */}
+ }
+ return null;
+}
+
 function normalizeAssetState(state){
  if(state==null)return undefined;if(!state||typeof state!=='object'||Array.isArray(state)||Object.keys(state).length>32)throw new Error('Nesne durumu geçersiz.');
  const out={};for(const[k,v]of Object.entries(state)){if(!/^[A-Za-z][A-Za-z0-9_-]{0,31}$/.test(k))throw new Error('Nesne durum alanı geçersiz.');if(typeof v==='string'){if(v.length>96||/[<>]/.test(v))throw new Error('Nesne durum metni geçersiz.');out[k]=v}else if(typeof v==='boolean'||(typeof v==='number'&&Number.isFinite(v)))out[k]=v;else throw new Error('Nesne durum değeri desteklenmiyor.')}return out;
@@ -2699,5 +2755,5 @@ function detachEntity(s,id,manifest){const e=find(s,id);if(!e.parentId&&!e.surfa
 function getEntityWorldPose(s,id){return entityWorldPose(s,find(s,id))}
 function removeEntity(s,id){find(s,id);if(s.entities.some(x=>x.parentId===id||x.surfaceId===id))throw new Error('Önce bu nesneye bağlı eşyaları ayırın.');s.entities=s.entities.filter(x=>x.id!==id);if(!s.entities.some(x=>x.actorId))delete s.meta.combatEncounterId}
 function renameEntity(s,id,name){const e=find(s,id);e.name=String(name||'').slice(0,60);return e}
-const api={generateScene,renderScene,renderToString,auditExtendedScene,serializeScene,deserializeScene,addEntity,bindEntity,moveEntity,updateEntityState,setEntityState,setEntityVariant,attachEntity,detachEntity,getEntityWorldPose,removeEntity,renameEntity,validateAssetManifest,resolveAsset,resolveAssetUrl,validateSceneObjects,TYPES,KINDS,OBJECTS:OBJ,CELL:C,version:GV,rendererVersion:GV};
+const api={generateScene,renderScene,renderToString,auditExtendedScene,auditScenePlacements,findFreePlacement,serializeScene,deserializeScene,addEntity,bindEntity,moveEntity,updateEntityState,setEntityState,setEntityVariant,attachEntity,detachEntity,getEntityWorldPose,removeEntity,renameEntity,validateAssetManifest,resolveAsset,resolveAssetUrl,validateSceneObjects,TYPES,KINDS,OBJECTS:OBJ,CELL:C,version:GV,rendererVersion:GV};
 if(typeof module==='object'&&module.exports)module.exports=api;else g.GMSceneEngine=api})(typeof globalThis!=='undefined'?globalThis:this);
