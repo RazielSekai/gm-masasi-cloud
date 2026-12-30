@@ -3582,13 +3582,99 @@ function renderExtendedLandmarks(s){
  return o;
 }
 
+
+
+// İlk beş mekân için sahne kimliğini güçlendiren, geometriye dokunmayan ayrıntı katmanı.
+function renderBatchOneArtPass(s){
+ const g=s.geometry,W=s.width,H=s.height,D=sub(s,'batch-01-art-direction-v1');let o='';
+ const clipRect=(b,id)=>'<clipPath id="'+id+'"><rect x="'+b.x+'" y="'+b.y+'" width="'+b.w+'" height="'+b.h+'"/></clipPath>';
+ const masonry=(b,id,stepX=.78,stepY=.42,color='#e3d8c4',opacity=.22)=>{
+  let z='<defs>'+clipRect(b,id)+'</defs><g clip-path="url(#'+id+')" fill="none" stroke="'+color+'" stroke-width=".035" opacity="'+opacity+'">';
+  for(let y=b.y+stepY;y<b.y+b.h;y+=stepY)z+='<path d="M'+b.x+' '+y+'h'+b.w+'"/>';
+  let row=0;for(let y=b.y+stepY*.5;y<b.y+b.h;y+=stepY){const off=row++%2?stepX*.5:0;for(let x=b.x+off+stepX;x<b.x+b.w;x+=stepX)z+='<path d="M'+x+' '+(y-stepY*.5)+'v'+stepY*.5+'"/>';}return z+'</g>';
+ };
+ const woodGrain=(b,id,color='#e0b77d',opacity=.34)=>{
+  let z='<defs>'+clipRect(b,id)+'</defs><g clip-path="url(#'+id+')" fill="none" stroke="'+color+'" stroke-width=".035" opacity="'+opacity+'">';
+  for(let y=b.y+.18;y<b.y+b.h;y+=.32){z+='<path d="M'+(b.x+.08)+' '+y+'q'+(b.w*.22)+' -.07 '+(b.w*.42)+' 0t'+(b.w*.42)+' 0"/>';}
+  for(let x=b.x+.3;x<b.x+b.w;x+=1.2)z+='<path d="M'+x+' '+(b.y+.08)+'v'+(b.h-.16)+'" opacity=".35"/>';
+  return z+'</g>';
+ };
+ if(s.type==='kale'){
+  const c=g.courtyard;
+  // Taş avlu döşemesi: derzler avlu sınırında kırpılır, ana binaların üstüne taşmaz.
+  o+='<g data-batch-art-pass="1" data-batch-art="kale"><rect x="'+c.x+'" y="'+c.y+'" width="'+c.w+'" height="'+c.h+'" fill="#b3a78e" opacity=".075"/>'+masonry(c,'b1-kale-courtyard',.82,.46,'#ddd2bc',.28)+'</g>';
+  [g.keep,g.barracks,g.stables,g.gatehouse].forEach((b,i)=>{if(!b)return;const id='b1-kale-roof-'+i;o+=woodGrain(b,id,i===2?'#c49a68':'#c5bdad',.23);o+='<path d="M'+(b.x+.22)+' '+(b.y+b.h*.5)+'h'+(b.w-.44)+'" stroke="#2b2929" stroke-width=".055" opacity=".42"/>';for(let x=b.x+.32;x<b.x+b.w-.3;x+=1.15)o+='<rect x="'+x+'" y="'+(b.y+.24)+'" width=".16" height=".22" fill="#252b31" stroke="#d0c3a8" stroke-width=".035"/>';});
+  // Eğitim alanı çevresindeki silah rafları ve avlu kenarındaki fener taşları.
+  const y=g.trainingYard;if(y){for(let i=0;i<4;i++){const x=y.x+y.w*(.12+i*.25);o+='<path d="M'+x+' '+(y.y+.16)+'v'+(y.h-.32)+'" stroke="#59452f" stroke-width=".08" opacity=".8"/>';}}
+  g.flags.forEach((f)=>{o+='<path d="M'+f.x+' '+(f.y-.58)+'v.8" stroke="#d2c5aa" stroke-width=".055"/><path d="M'+f.x+' '+(f.y-.56)+'l.48 .14l-.48 .25Z" fill="#a64b42" stroke="#382b29" stroke-width=".035" opacity=".85"/>';});
+ }
+ if(s.type==='maden'){
+  o+='<g data-batch-art-pass="1" data-batch-art="maden">';
+  // Galeri içinde kalan küçük kaya pulları; tünel, kristal, cevher ve ekipmandan emniyet payıyla uzak tutulur.
+  g.chambers.filter(c=>c.kind!=='underground-lake').forEach((c,ci)=>{
+   let placed=0;for(let tries=0;tries<180&&placed<15;tries++){
+    const p={x:c.x+D.r(-c.rx*.72,c.rx*.72),y:c.y+D.r(-c.ry*.72,c.ry*.72)};
+    if(!ellipseContainsPoint(c,p,-.08)||g.tunnels.some(path=>scenePathDistance(path,p.x,p.y)<.56)||g.crystals.some(q=>Math.hypot(q.x-p.x,q.y-p.y)<.42)||g.props.some(q=>Math.hypot(q.x-p.x,q.y-p.y)<.62)||g.outcrops.some(q=>Math.hypot(q.x-p.x,q.y-p.y)<q.r+.25)||g.oreVeins.some(q=>Math.hypot(q.x-p.x,q.y-p.y)<q.r+.22))continue;
+    const r=D.r(.055,.12),a=D.r(0,6.28);o+='<path d="M'+(p.x+Math.cos(a)*r)+' '+p.y+'l'+(-Math.sin(a)*r*.7)+' '+(r*.7)+'l'+(-Math.cos(a)*r*1.6)+' '+(-r*.2)+'l'+(Math.sin(a)*r*.7)+' '+(-r*.7)+'Z" fill="'+(ci%2?'#a59b89':'#6d6b65')+'" stroke="#292724" stroke-width=".025" opacity=".72"/>';
+    placed++;
+   }
+   // Damar duvarlarında ince, kırık kristal parıltıları.
+   for(let k=0;k<5;k++){const a=k*1.256+c.x*.07,x=c.x+Math.cos(a)*c.rx*.55,y=c.y+Math.sin(a)*c.ry*.55;if(g.tunnels.some(path=>scenePathDistance(path,x,y)<.48))continue;o+='<path d="M'+x+' '+y+'l.10-.19l.09 .12l.13-.24" fill="none" stroke="#9bcbd0" stroke-width=".035" opacity=".45"/>';}
+  });
+  // Ahşap tahkimatların başlık ve metal bağlantı izleri.
+  g.supportFrames.forEach(f=>{for(let side of [-1,1])o+='<circle cx="'+(f.x+side*.42)+'" cy="'+f.y+'" r=".045" fill="#d2a26d" stroke="#33261c" stroke-width=".02"/>';});
+  o+='</g>';
+ }
+ if(s.type==='kanalizasyon'){
+  o+='<g data-batch-art-pass="1" data-batch-art="kanalizasyon">';
+  g.walkways.forEach((w,i)=>{o+=masonry(w,'b1-sewer-walk-'+i,.68,.38,'#ded6c4',.24);});
+  // Kanal yüzeyindeki akış çizgileri ve köprü altı köpükleri, yalnızca su kanalının içinde çizilir.
+  g.channels.forEach((ch,ci)=>{const pts=pathDensify(ch.points,.48);pts.forEach((p,j)=>{if(j%3!==0)return;const q=pts[Math.min(j+1,pts.length-1)],a=Math.atan2(q.y-p.y,q.x-p.x)+Math.PI/2;for(let k=-1;k<=1;k++){const x=p.x+Math.cos(a)*k*.22,y=p.y+Math.sin(a)*k*.22;o+='<path d="M'+(x-.13)+' '+(y-.045)+'q.13-.07 .26 0" stroke="'+(ci?'#a5cfca':'#c0ded5')+'" stroke-width=".035" fill="none" opacity=".50"/>';}});});
+  g.grates.forEach((r,i)=>{const y=r.y??(i%2?H*.81:H*.14),x=r.x??0,w=r.w??.78;for(let k=0;k<4;k++)o+='<path d="M'+(x+.12+k*.16)+' '+(y+.10)+'v.38" stroke="#d0c5af" stroke-width=".035" opacity=".62"/>';});
+  g.pipes.forEach(p=>{for(let x=p.x+1.05;x<p.x+p.len-.2;x+=2.4)o+='<circle cx="'+x+'" cy="'+(p.y-.18)+'" r=".09" fill="#7c7567" stroke="#c5b593" stroke-width=".035"/>';});
+  g.debris.forEach((p,i)=>{if(i%2===0)o+='<ellipse cx="'+p.x+'" cy="'+p.y+'" rx=".14" ry=".07" fill="#263a31" opacity=".5"/>';});
+  o+='</g>';
+ }
+ if(s.type==='buyucu_kulesi'){
+  o+='<g data-batch-art-pass="1" data-batch-art="buyucu_kulesi">';
+  // Raflardaki cilt çizgileri ve deney masalarındaki şişe/alev halkaları.
+  g.shelves.forEach((b,i)=>{for(let x=b.x+.16;x<b.x+b.w-.12;x+=.31){const hue=['#9a4f54','#52789b','#b39155','#637b58'][Math.floor((x-b.x)*7+i)%4];o+='<rect x="'+x+'" y="'+(b.y+.05)+'" width=".17" height=".25" rx=".025" fill="'+hue+'" stroke="#302633" stroke-width=".025"/><path d="M'+(x+.04)+' '+(b.y+.09)+'v.17" stroke="#e2c99b" stroke-width=".025"/>';}});
+  g.desks.forEach((b,i)=>{const x=b.x+b.w*.72,y=b.y+b.h*.28;o+='<ellipse cx="'+x+'" cy="'+y+'" rx=".31" ry=".20" fill="#8fd5dd" opacity=".16"/><path d="M'+(x-.20)+' '+(y+.10)+'l.06-.26q.15-.16 .28 0l.06 .26Z" fill="'+(i%2?'#a985d1':'#65b8c3')+'" stroke="#292433" stroke-width=".035"/><circle cx="'+(x+.31)+'" cy="'+(y-.08)+'" r=".055" fill="#f3d48d"/> ';});
+  // Portal merkezini kapatmadan, dış halkaya takımyıldız bağlantıları.
+  const rr=g.runes.map(p=>({x:g.cx+Math.cos(p.a)*g.innerR*.52,y:g.cy+Math.sin(p.a)*g.innerR*.52}));
+  for(let i=0;i<rr.length;i++){const a=rr[i],b=rr[(i+5)%rr.length];o+='<path d="M'+a.x+' '+a.y+'L'+b.x+' '+b.y+'" stroke="#b7a3d5" stroke-width=".028" opacity=".32"/>';}
+  for(const p of rr)o+='<circle cx="'+p.x+'" cy="'+p.y+'" r=".055" fill="#e6d7fa" stroke="#796494" stroke-width=".025"/>';
+  o+='</g>';
+ }
+ if(s.type==='bataklik'){
+  o+='<g data-batch-art-pass="1" data-batch-art="bataklik">';
+  // Nilüfer yaprakları yalnızca göletlerde ve yürüyüş tahtalarından uzakta belirir.
+  g.pools.forEach((pool,pi)=>{let made=0;for(let tries=0;tries<90&&made<7;tries++){
+   const p={x:pool.x+D.r(-pool.rx*.7,pool.rx*.7),y:pool.y+D.r(-pool.ry*.7,pool.ry*.7)};
+   if(!ellipseContainsPoint(pool,p,-.04)||pathNear(g.boardwalks,p,.9)||pathNear(g.channels,p,.65))continue;
+   const a=D.r(0,6.28);o+='<path d="M'+p.x+' '+p.y+'q'+(Math.cos(a)*.30)+' '+(Math.sin(a)*.17)+' '+(Math.cos(a+1.2)*.42)+' '+(Math.sin(a+1.2)*.22)+'q-.22 .22 -.42-.02Z" fill="#66854b" stroke="#263f2c" stroke-width=".035" opacity=".82"/><path d="M'+p.x+' '+p.y+'l'+(Math.cos(a+1.2)*.30)+' '+(Math.sin(a+1.2)*.15)+'" stroke="#c0c58a" stroke-width=".025"/>';
+   made++;
+  }});
+  // Saz kümeleri: kanal, havuz, tahta yol, kulübe ve ağaçların etrafında boşluk korunur.
+  let tufts=0;for(let tries=0;tries<900&&tufts<70;tries++){
+   const p={x:D.r(1,W-1),y:D.r(1,H-1)};
+   if(g.pools.some(q=>ellipseContainsPoint(q,p,.12))||pathNear(g.boardwalks,p,.95)||pathNear(g.channels,p,.7)||g.stiltHuts.some(h=>rectContainsPoint(h,p,.5))||g.deadTrees.some(t=>Math.hypot(t.x-p.x,t.y-p.y)<1.05)||g.logs.some(t=>Math.hypot(t.x-p.x,t.y-p.y)<.85)||g.islands.some(q=>ellipseContainsPoint(q,p,.12)))continue;
+   const h=D.r(.22,.54),a=D.r(-.35,.35);o+='<path d="M'+p.x+' '+p.y+'q'+a+' '+(-h*.55)+' '+(a-.04)+' '+(-h)+'m.04 '+(h*.52)+'q.20 -.24 .30 -.36m-.3 .22q-.18-.20-.28-.34" fill="none" stroke="'+(tufts%3?'#9ba66a':'#748b55')+'" stroke-width=".045" stroke-linecap="round" opacity=".82"/>';
+   if(tufts%5===0)o+='<circle cx="'+(p.x+.06)+'" cy="'+(p.y-h)+'" r=".045" fill="#b8a36a"/>';
+   tufts++;
+  }
+  o+='</g>';
+ }
+ return o;
+}
+
 function generateScene(o){o=o||{};const type=o.type;if(!TYPES[type])throw new Error('Geçersiz mekân türü: '+type);const seed=String(o.seed==null?'':o.seed).trim().slice(0,64);if(!seed)throw new Error('Seed boş olamaz.');
  const W=cl(Math.round(o.width||40),24,60),Hh=cl(Math.round(o.height||28),18,44),r=RNG(type+'|'+seed);
  const geometry=GEN[type](r,W,Hh);if(['kale','maden','kanalizasyon','buyucu_kulesi','bataklik','col','tundra','harabe','gemi','malikane','kale_alti_zindan','tarikat_mabedi'].includes(type))refineExtendedGeometry(type,geometry,W,Hh,seed);
  return{schemaVersion:SV,generatorVersion:GV,type,seed,width:W,height:Hh,settings:Object.assign({grid:true,labels:true,vignette:true},o.settings),geometry:rd(geometry),entities:[],meta:{nextId:1}}}
 
 const BG=new WeakMap();
-function renderToString(s,opt){opt=Object.assign({},s.settings,opt);const W=s.width,H=s.height,k=s.type+"|"+s.seed+"|"+W+"|"+H;let bg=BG.get(s.geometry);if(!bg||bg.k!==k){bg={k,v:defs(W,H)+RD[s.type](s)+renderArtPass(s)+renderIllustratedProps(s)+renderExtendedLandmarks(s)};BG.set(s.geometry,bg)}
+function renderToString(s,opt){opt=Object.assign({},s.settings,opt);const W=s.width,H=s.height,k=s.type+"|"+s.seed+"|"+W+"|"+H;let bg=BG.get(s.geometry);if(!bg||bg.k!==k){bg={k,v:defs(W,H)+RD[s.type](s)+renderArtPass(s)+renderIllustratedProps(s)+renderExtendedLandmarks(s)+renderBatchOneArtPass(s)};BG.set(s.geometry,bg)}
  let o=`<svg xmlns="http://www.w3.org/2000/svg" class="${opt.zoom?"zoom":""}" viewBox="0 0 ${W*C} ${H*C}" width="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(TYPES[s.type])} haritası"><g transform="scale(${C})"><g pointer-events="none">${bg.v}`;
  if(opt.grid){let d='';for(let i=1;i<W;i++)d+=`M${i} 0V${H}`;for(let j=1;j<H;j++)d+=`M0 ${j}H${W}`;o+=`<path d="${d}" stroke="#fff" stroke-opacity=".07" stroke-width=".03" fill="none"/>`}
  if(opt.vignette)o+=`<rect width="${W}" height="${H}" fill="url(#vig)"/>`;
