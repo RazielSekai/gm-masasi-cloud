@@ -197,6 +197,31 @@ class ImportObjectLibraryTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "ana görselle uyuşmuyor"):
                 build_manifest_and_files(archive)
 
+    def test_missing_legacy_placement_is_reported_as_floor_assumption(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = self.make_archive(Path(tmp))
+            with zipfile.ZipFile(archive, "r") as source:
+                entries = {name: source.read(name) for name in source.namelist()}
+            for name in list(entries):
+                if name.endswith(".json"):
+                    doc = json.loads(entries[name])
+                    if "assets" in doc:
+                        doc["assets"][0].pop("placementType", None)
+                    entries[name] = json.dumps(doc, ensure_ascii=False).encode()
+            with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as target:
+                for name, data in entries.items():
+                    target.writestr(name, data)
+            manifest, _, report = build_manifest_and_files(archive)
+        self.assertEqual(manifest["assets"][0]["placementType"], "floor")
+        self.assertIn(
+            "legacy-placement-defaulted-floor",
+            [w["code"] for w in report["warnings"]],
+        )
+        self.assertIn(
+            "visual-footprint-fallback",
+            [w["code"] for w in report["warnings"]],
+        )
+
     def test_named_anchors_map_to_explicit_pivot_coordinates(self):
         from import_object_library import anchor_xy
         self.assertEqual(anchor_xy("center"), {"x": 0.5, "y": 0.5})
@@ -235,7 +260,10 @@ class ImportObjectLibraryTests(unittest.TestCase):
             archive = self.make_archive(Path(tmp))
             manifest, files, report = build_manifest_and_files(archive)
         self.assertEqual(report["assetCount"], 1)
-        self.assertEqual(report["warnings"], [])
+        self.assertEqual(
+            [w["code"] for w in report["warnings"]],
+            ["visual-footprint-fallback"],
+        )
         self.assertTrue(any(path.endswith(".png") for path in files))
 
     def test_svg_scripts_and_external_references_are_rejected(self):
