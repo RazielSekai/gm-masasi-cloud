@@ -29,12 +29,14 @@ DECLARE
   v_room_code text;
   v_room_invite text;
   v_spell_receipt_id uuid;
+  v_engine_context jsonb;
   v_attempt integer;
 BEGIN
   IF to_regclass('gm_combat.spell_catalog_v1') IS NULL
      OR to_regprocedure('public.gm_v5_cast_spell_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,jsonb,jsonb)') IS NULL
      OR to_regprocedure('public.gm_v5_cast_spell_owner_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,jsonb,jsonb,uuid)') IS NULL
      OR to_regprocedure('public.s02_roll_gm_spell_attack_v1(text,text,integer)') IS NULL
+     OR to_regprocedure('public.gm_v5_get_spell_engine_context_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,text,integer,uuid,uuid,text)') IS NULL
      OR to_regprocedure('gm_combat.spell_slot_total_v1(text,text,integer,integer,jsonb)') IS NULL THEN
     RAISE EXCEPTION 'V5_SPELL_CAST_RPC_SURFACE_MISSING';
   END IF;
@@ -183,6 +185,22 @@ BEGIN
     RAISE EXCEPTION 'S02_SPELL_ATTACK_ROLL_RECEIPT_INVALID: %',v_s02_result;
   END IF;
   v_spell_receipt_id:=(v_s02_result->>'receipt_id')::uuid;
+
+  -- The real S-02 receipt, approved character sheet, live turn, and target
+  -- snapshots must be readable by the Spell Engine without mutating combat.
+  v_engine_context:=public.gm_v5_get_spell_engine_context_v1(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter.revision,v_binding.revision,v_turn.revision,
+    v_pc,'inflict_wounds',1,v_spell_receipt_id,
+    '67000000-0000-4000-8000-000000000001',
+    'sha256:'||repeat('c',64)
+  );
+  IF v_engine_context->>'status'<>'ready'
+     OR v_engine_context->'catalog_row'->>'spell_id'<>'inflict_wounds'
+     OR v_engine_context->'receipt'->>'id' IS DISTINCT FROM v_spell_receipt_id::text
+     OR v_engine_context->'target_state'->>'actor_id' IS DISTINCT FROM 'npc:bandit' THEN
+    RAISE EXCEPTION 'V5_SPELL_ENGINE_CONTEXT_READ_FAILED: %',v_engine_context;
+  END IF;
 
   -- An active Rage blocks the complete spell owner route, including spells
   -- carrying a valid S-02 attack receipt. Rejection must spend no slot/action,

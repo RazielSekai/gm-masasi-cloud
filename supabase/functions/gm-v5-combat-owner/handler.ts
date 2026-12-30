@@ -12,6 +12,7 @@ import {
 } from "../_shared/gm-v5-attestation.ts";
 import { buildNpcInitiativeSubject, createApprovedNpcCombatProfile } from "../_shared/gm-v5-npc-initiative.ts";
 import { resolveVerifiedInitiative } from "../_shared/gm-v5-initiative-resolver.ts";
+import { preflightSpellCast } from "../_shared/gm-v5-spell-runtime-bridge.ts";
 
 type AnyRecord = Record<string, unknown>;
 type Fetcher = typeof fetch;
@@ -1072,6 +1073,31 @@ async function resolveInitiativeOperation(
 
       if (envelope.action === "cast_spell") {
         const payload=request.payload as AnyRecord;
+        let spellEnginePreflight: AnyRecord | null = null;
+        if (payload.s02_receipt_id !== undefined && payload.s02_receipt_id !== null) {
+          const preflight = await preflightSpellCast(fetchImpl,supabaseUrl,serviceKey,{
+            room_id:request.room_id,
+            world_id:request.world_id,
+            campaign_id:request.campaign_id,
+            operation_id:request.operation_id,
+            request_digest:request.request_digest,
+            payload,
+          });
+          if (!isRecord(preflight) || preflight.ok !== true) {
+            return jsonResponse(
+              isRecord(preflight) && typeof preflight.status === "number" ? preflight.status : 409,
+              {
+                contract_version:"GM_OWNER_RESULT_V1",
+                status:"rejected",
+                error_code:isRecord(preflight) && typeof preflight.code === "string"
+                  ? preflight.code : "SPELL_ENGINE_PREFLIGHT_REJECTED",
+                message:isRecord(preflight) && typeof preflight.message === "string"
+                  ? preflight.message : "Spell Engine/Resolver doğrulaması başarısız.",
+              },
+            );
+          }
+          if (isRecord(preflight.summary)) spellEnginePreflight=preflight.summary;
+        }
         const spellResult=await rpc(fetchImpl,supabaseUrl,serviceKey,
           "gm_v5_cast_spell_owner_v1",{
             p_room_id:request.room_id,
@@ -1096,7 +1122,11 @@ async function resolveInitiativeOperation(
             p_s02_receipt_id:payload.s02_receipt_id ?? null,
           });
         if (!isRecord(spellResult)) return errorResponse(502,"COMBAT_SPELL_CAST_RESULT_INVALID");
-        return jsonResponse(200,{contract_version:"GM_OWNER_RESULT_V1",...spellResult});
+        return jsonResponse(200,{
+          contract_version:"GM_OWNER_RESULT_V1",
+          ...spellResult,
+          ...(spellEnginePreflight ? {spell_engine_preflight:spellEnginePreflight} : {}),
+        });
       }
 
       if (envelope.action === "apply_effects") {
