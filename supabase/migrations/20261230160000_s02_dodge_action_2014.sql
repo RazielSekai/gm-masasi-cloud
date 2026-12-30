@@ -233,9 +233,9 @@ REVOKE ALL ON FUNCTION public.s02_dodge_action_v1(text,text,uuid,bigint,bigint)
 GRANT EXECUTE ON FUNCTION public.s02_dodge_action_v1(text,text,uuid,bigint,bigint)
   TO authenticated;
 
--- Sight-aware Dodge defense. When no grid scene is active, ordinary visibility is
--- presumed unless the defender is Blinded or the attacker is Invisible. In a grid
--- scene, both bound tokens and an unobstructed 2014 line of sight are required.
+-- Sight-aware Dodge defense. Without an active grid scene, visibility is presumed
+-- unless the viewer is Blinded or the target is Invisible. With a grid scene, both
+-- tokens and an unobstructed 2014 line of sight are required.
 CREATE OR REPLACE FUNCTION gm_scene.combatant_can_see_actor_2014(
   p_room_id uuid,p_encounter_id uuid,p_viewer_actor_id text,p_target_actor_id text
 ) RETURNS boolean
@@ -269,8 +269,7 @@ BEGIN
     RETURN false;
   END IF;
 
-  SELECT * INTO v_scene FROM gm_scene.room_scenes
-   WHERE room_id=p_room_id;
+  SELECT * INTO v_scene FROM gm_scene.room_scenes WHERE room_id=p_room_id;
   IF NOT FOUND
      OR v_scene.scene_json #>> '{settings,grid}' IS DISTINCT FROM 'true'
      OR v_scene.scene_json #>> '{meta,combatEncounterId}' IS DISTINCT FROM p_encounter_id::text THEN
@@ -284,86 +283,10 @@ BEGIN
     FROM jsonb_array_elements(coalesce(v_scene.scene_json->'entities','[]'::jsonb)) e(value)
    WHERE e.value->>'actorId'=p_target_actor_id;
   IF v_viewer_token IS NULL OR v_target_token IS NULL
-     OR coalesce(v_viewer_token->>'x','') !~ '^[0-9]+DO $patch_player_turn_state_dodge$
-DECLARE
-  v_definition text;
-  v_old text:=E'''action_used'',v_turn.action_used,';
-  v_new text:=E'''action_used'',v_turn.action_used,\n'
-    ||E'    ''dodge_active'',coalesce(v_state.dodge_active,false),';
-BEGIN
-  v_definition:=replace(pg_get_functiondef(
-    'public.s02_get_player_turn_state_v1(text,text)'::regprocedure
-  ),E'\r','');
-  IF position(v_old IN v_definition)=0 THEN
-    RAISE EXCEPTION 'S02_DODGE_TURN_STATE_PATCH_ANCHOR_MISSING';
-  END IF;
-  EXECUTE replace(v_definition,v_old,v_new);
-END;
-$patch_player_turn_state_dodge$;
-
-NOTIFY pgrst,'reload schema';
-COMMIT;
-
-     OR coalesce(v_viewer_token->>'y','') !~ '^[0-9]+DO $patch_player_turn_state_dodge$
-DECLARE
-  v_definition text;
-  v_old text:=E'''action_used'',v_turn.action_used,';
-  v_new text:=E'''action_used'',v_turn.action_used,\n'
-    ||E'    ''dodge_active'',coalesce(v_state.dodge_active,false),';
-BEGIN
-  v_definition:=replace(pg_get_functiondef(
-    'public.s02_get_player_turn_state_v1(text,text)'::regprocedure
-  ),E'\r','');
-  IF position(v_old IN v_definition)=0 THEN
-    RAISE EXCEPTION 'S02_DODGE_TURN_STATE_PATCH_ANCHOR_MISSING';
-  END IF;
-  EXECUTE replace(v_definition,v_old,v_new);
-END;
-$patch_player_turn_state_dodge$;
-
-NOTIFY pgrst,'reload schema';
-COMMIT;
-
-     OR coalesce(v_target_token->>'x','') !~ '^[0-9]+DO $patch_player_turn_state_dodge$
-DECLARE
-  v_definition text;
-  v_old text:=E'''action_used'',v_turn.action_used,';
-  v_new text:=E'''action_used'',v_turn.action_used,\n'
-    ||E'    ''dodge_active'',coalesce(v_state.dodge_active,false),';
-BEGIN
-  v_definition:=replace(pg_get_functiondef(
-    'public.s02_get_player_turn_state_v1(text,text)'::regprocedure
-  ),E'\r','');
-  IF position(v_old IN v_definition)=0 THEN
-    RAISE EXCEPTION 'S02_DODGE_TURN_STATE_PATCH_ANCHOR_MISSING';
-  END IF;
-  EXECUTE replace(v_definition,v_old,v_new);
-END;
-$patch_player_turn_state_dodge$;
-
-NOTIFY pgrst,'reload schema';
-COMMIT;
-
-     OR coalesce(v_target_token->>'y','') !~ '^[0-9]+DO $patch_player_turn_state_dodge$
-DECLARE
-  v_definition text;
-  v_old text:=E'''action_used'',v_turn.action_used,';
-  v_new text:=E'''action_used'',v_turn.action_used,\n'
-    ||E'    ''dodge_active'',coalesce(v_state.dodge_active,false),';
-BEGIN
-  v_definition:=replace(pg_get_functiondef(
-    'public.s02_get_player_turn_state_v1(text,text)'::regprocedure
-  ),E'\r','');
-  IF position(v_old IN v_definition)=0 THEN
-    RAISE EXCEPTION 'S02_DODGE_TURN_STATE_PATCH_ANCHOR_MISSING';
-  END IF;
-  EXECUTE replace(v_definition,v_old,v_new);
-END;
-$patch_player_turn_state_dodge$;
-
-NOTIFY pgrst,'reload schema';
-COMMIT;
- THEN
+     OR coalesce(v_viewer_token->>'x','') !~ '^[0-9]+$'
+     OR coalesce(v_viewer_token->>'y','') !~ '^[0-9]+$'
+     OR coalesce(v_target_token->>'x','') !~ '^[0-9]+$'
+     OR coalesce(v_target_token->>'y','') !~ '^[0-9]+$' THEN
     RETURN false;
   END IF;
   RETURN gm_scene.line_of_sight_clear_2014(
@@ -406,9 +329,7 @@ ALTER FUNCTION gm_scene.dodge_attack_disadvantage_2014(uuid,uuid,text,text) OWNE
 REVOKE ALL ON FUNCTION gm_scene.dodge_attack_disadvantage_2014(uuid,uuid,text,text)
   FROM PUBLIC,anon,authenticated,service_role;
 
--- S-02 weapon attacks against a dodging defender are disadvantaged only when
--- that defender can see the attacker. Advantage/disadvantage cancellation
--- remains centralized in the existing 2014 resolver.
+-- S-02 weapon attacks use the common 2014 advantage/disadvantage resolver.
 DO $patch_dodge_weapon_attack$
 DECLARE
   v_definition text;
@@ -417,9 +338,9 @@ DECLARE
 BEGIN
   v_definition:=replace(pg_get_functiondef(
     'public.s02_roll_gm_weapon_attack_v1(text,text,integer)'::regprocedure
-  ),E'\\r','');
+  ),E'\r','');
   v_old:=E'    v_armor_rule_disadvantage OR v_heavy_weapon_rule_disadvantage OR v_long_range_disadvantage OR v_close_hostile_disadvantage\n';
-  v_new:=E'    v_armor_rule_disadvantage OR v_heavy_weapon_rule_disadvantage OR v_long_range_disadvantage OR v_close_hostile_disadvantage\n'
+  v_new:=v_old
     ||E'      OR gm_scene.dodge_attack_disadvantage_2014(v_room.id,v_encounter.encounter_id,v_target_id,v_member::text)\n';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_DODGE_WEAPON_ATTACK_PATCH_ANCHOR_MISSING';
@@ -428,7 +349,7 @@ BEGIN
 END;
 $patch_dodge_weapon_attack$;
 
--- Spell attacks use the same visible-attacker rule, including melee spell attacks.
+-- Spell attacks against a dodging defender are also disadvantaged.
 DO $patch_dodge_spell_attack$
 DECLARE
   v_definition text;
@@ -437,7 +358,7 @@ DECLARE
 BEGIN
   v_definition:=replace(pg_get_functiondef(
     'public.s02_roll_gm_spell_attack_v1(text,text,integer)'::regprocedure
-  ),E'\\r','');
+  ),E'\r','');
   v_old:=E'    v_mode:=gm_s02.resolve_attack_roll_mode(v_mode,v_close_hostile_disadvantage);\n'
     ||E'  END IF;\n'
     ||E'  v_target_ac:=v_target.armor_class;\n';
@@ -453,8 +374,7 @@ BEGIN
 END;
 $patch_dodge_spell_attack$;
 
--- Dodge grants advantage on DEX saves without a sight requirement. Existing
--- restrained disadvantage still cancels this advantage in the common resolver.
+-- Spell Dexterity saves gain advantage while Dodge is active.
 DO $patch_dodge_spell_save$
 DECLARE
   v_definition text;
@@ -463,7 +383,7 @@ DECLARE
 BEGIN
   v_definition:=replace(pg_get_functiondef(
     'public.s02_roll_gm_spell_save_v1(text,text,integer)'::regprocedure
-  ),E'\\r','');
+  ),E'\r','');
   v_old:=E'  IF v_advantage AND v_disadvantage THEN v_advantage:=false; v_disadvantage:=false; END IF;\n';
   v_new:=E'  IF v_save_ability=''dex'' AND v_target.dodge_active\n'
     ||E'     AND v_target.hit_points>0 AND v_target.movement_speed_ft>0\n'
@@ -480,8 +400,7 @@ BEGIN
 END;
 $patch_dodge_spell_save$;
 
--- GM-requested general DEX saving throws (for example traps and hazards) also
--- honor Dodge; ordinary Dexterity ability checks do not.
+-- GM-requested Dexterity saving throws also honor Dodge; ordinary DEX checks do not.
 DO $patch_dodge_general_save$
 DECLARE
   v_definition text;
@@ -490,7 +409,7 @@ DECLARE
 BEGIN
   v_definition:=replace(pg_get_functiondef(
     'public.s02_roll_gm_request(text,text,text,text,integer)'::regprocedure
-  ),E'\\r','');
+  ),E'\r','');
   v_old:=E'  v_rage_strength_advantage boolean := false;\n'
     ||E'  v_roll_mode text := ''normal'';\n';
   v_new:=E'  v_rage_strength_advantage boolean := false;\n'
@@ -535,6 +454,45 @@ BEGIN
   EXECUTE replace(v_definition,v_old,v_new);
 END;
 $patch_dodge_general_save$;
+
+-- The opportunity-attack owner rolls a separate melee d20 and needs the same Dodge rule.
+DO $patch_dodge_opportunity_attack$
+DECLARE
+  v_definition text;
+  v_old text;
+  v_new text;
+BEGIN
+  v_definition:=replace(pg_get_functiondef(
+    'public.gm_v5_resolve_opportunity_attack_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,text)'::regprocedure
+  ),E'\r','');
+  v_old:=E'  v_natural integer;\n';
+  v_new:=E'  v_natural integer;\n'
+    ||E'  v_natural_a integer;\n'
+    ||E'  v_natural_b integer;\n'
+    ||E'  v_dodge_disadvantage boolean:=false;\n';
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_DODGE_OPPORTUNITY_DECLARE_ANCHOR_MISSING';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  v_old:=E'    v_natural:=1+floor(random()*20)::integer;\n'
+    ||E'    v_critical:=v_natural=20;\n';
+  v_new:=E'    v_dodge_disadvantage:=gm_scene.dodge_attack_disadvantage_2014(\n'
+    ||E'      p_room_id,p_encounter_id,v_target.actor_id,v_attacker.actor_id);\n'
+    ||E'    v_natural_a:=1+floor(random()*20)::integer;\n'
+    ||E'    IF v_dodge_disadvantage THEN\n'
+    ||E'      v_natural_b:=1+floor(random()*20)::integer;\n'
+    ||E'      v_natural:=least(v_natural_a,v_natural_b);\n'
+    ||E'    ELSE\n'
+    ||E'      v_natural:=v_natural_a;\n'
+    ||E'    END IF;\n'
+    ||E'    v_critical:=v_natural=20;\n';
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_DODGE_OPPORTUNITY_ROLL_ANCHOR_MISSING';
+  END IF;
+  EXECUTE replace(v_definition,v_old,v_new);
+END;
+$patch_dodge_opportunity_attack$;
 
 -- Read-model field: the client can display authoritative Dodge state after reconnect.
 DO $patch_player_turn_state_dodge$
