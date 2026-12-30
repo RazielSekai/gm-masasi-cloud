@@ -1215,6 +1215,32 @@
             "string",
             "null"
           ]
+        },
+        "damage_on_success": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "none",
+            "half",
+            "full",
+            null
+          ],
+          "description": "Başarılı kurtarma atışındaki hasar çarpanı; görünen success metnini değiştirmez."
+        },
+        "damage_on_failure": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "none",
+            "half",
+            "full",
+            null
+          ],
+          "description": "Başarısız kurtarma atışındaki hasar çarpanı; görünen failure metnini değiştirmez."
         }
       }
     },
