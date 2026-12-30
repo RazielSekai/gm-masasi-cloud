@@ -545,7 +545,8 @@ export async function preflightSpellSaveCast(
   if (roll.kind !== "saving_throw" || roll.scope !== "target" || roll.effect_id !== effect.effect_id ||
       roll.target_id !== targetId || roll.ability !== save.ability ||
       !Number.isSafeInteger(roll.total) || !Number.isSafeInteger(saveContext.save_dc) ||
-      !sameNumber(roll.dc, saveContext.save_dc) ||
+      !sameNumber(roll.dc, saveContext.save_dc) || typeof roll.total !== "number" ||
+      typeof saveContext.save_dc !== "number" ||
       typeof roll.success !== "boolean" || roll.success !== (roll.total >= saveContext.save_dc)) {
     return fail("SPELL_ENGINE_SAVE_RECEIPT_INVALID", "S-02 kurtulma makbuzu yetenek, hedef veya DC ile uyuşmuyor.");
   }
