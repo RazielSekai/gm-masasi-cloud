@@ -631,11 +631,14 @@
         var save = effect.save;
         var saveOutcome = null;
         if (obj(save)) {
-          var successDamage = save.damage_on_success || save.success;
-          var failureDamage = save.damage_on_failure || save.failure;
+          var hasTypedDamageOutcome = save.damage_on_success !== undefined || save.damage_on_failure !== undefined;
+          var successDamage = hasTypedDamageOutcome ? save.damage_on_success : save.success;
+          var failureDamage = hasTypedDamageOutcome ? save.damage_on_failure : save.failure;
           var validDamageOutcome = function (value) { return ['none', 'half', 'full'].indexOf(value) >= 0; };
+          var legacyOutcomeValid = ['half', 'none'].indexOf(successDamage) >= 0 && failureDamage === 'full';
+          var typedOutcomeValid = validDamageOutcome(successDamage) && validDamageOutcome(failureDamage);
           if (ABILITIES.indexOf(save.ability) < 0 ||
-              !validDamageOutcome(successDamage) || !validDamageOutcome(failureDamage)) {
+              !(hasTypedDamageOutcome ? typedOutcomeValid : legacyOutcomeValid)) {
             return out('unsupported', 'SAVE_OUTCOME_UNSUPPORTED',
               'Hasar büyüsünün kurtulma yeteneği ve başarı/başarısızlık hasar sonucu typed none/half/full olmalı.');
           }
