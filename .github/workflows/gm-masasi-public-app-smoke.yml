@@ -1,0 +1,55 @@
+name: GM Masası Public App Smoke
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/gm-masasi-public-app-smoke.yml"
+      - "s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  public-app:
+    name: Verify stable player URL
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check live health endpoint
+        env:
+          APP_URL: https://bfngnzjgozrlpaavlhjk.supabase.co/functions/v1/gm-masasi-app
+        run: |
+          set -euo pipefail
+          health="$(curl --fail --silent --show-error --connect-timeout 15 --max-time 45 --retry 3 --retry-all-errors --retry-delay 3 "${APP_URL}?health=1")"
+          printf '%s\n' "$health"
+          printf '%s' "$health" | python -c '
+          import json, sys
+          data = json.load(sys.stdin)
+          assert data.get("ok") is True, data
+          assert data.get("status") == "active", data
+          assert data.get("has_siper_al_rpc") is True, data
+          assert data.get("email_confirmation_returns_to_app") is True, data
+          assert int(data.get("html_bytes", 0)) > 1_000_000, data
+          print("Health check: all assertions passed.")
+          '
+
+      - name: Verify the actual HTML document
+        env:
+          APP_URL: https://bfngnzjgozrlpaavlhjk.supabase.co/functions/v1/gm-masasi-app
+        run: |
+          set -euo pipefail
+          body="$(mktemp)"
+          headers="$(mktemp)"
+          trap 'rm -f "$body" "$headers"' EXIT
+          curl --fail --silent --show-error --connect-timeout 15 --max-time 60 --retry 3 --retry-all-errors --retry-delay 3 \
+            --dump-header "$headers" --output "$body" "${APP_URL}?smoke=${GITHUB_SHA}"
+          grep -qi '^content-type: text/html' "$headers"
+          grep -qi '<!doctype html' "$body"
+          grep -q 's02_dodge_action_v1' "$body"
+          grep -q "emailRedirectTo:window.location.href.split('#')\[0\]" "$body"
+          bytes="$(wc -c < "$body" | tr -d ' ')"
+          test "$bytes" -gt 1000000
+          echo "Public HTML check passed: ${bytes} bytes; Siper Al RPC present; email-confirmation return path patched."
