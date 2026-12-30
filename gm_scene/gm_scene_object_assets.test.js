@@ -317,6 +317,27 @@ test('Gemi üreticisinin gerçek deck alanı güverte nesneleri için kullanıl�
  assert.ok(E.auditScenePlacements(outside,manifest).issues.some(issue=>issue.code==='deck-surface-mismatch'));
 });
 
+test('Tekneler yalnızca doğrulanmış liman su yüzeyinin içinde geçerli',()=>{
+ const boat={...ASSETS.assets[0],assetId:'vessel.test-boat',placementType:'water'};
+ const manifest={manifestVersion:1,assets:[boat]};
+ const harbor=E.generateScene({type:'liman',seed:'REAL-HARBOR-WATER'});
+ const water=harbor.geometry.water;
+ assert.ok(water&&Number.isFinite(water.x)&&Number.isFinite(water.y)&&Number.isFinite(water.w)&&Number.isFinite(water.h));
+ const request={kind:'object',assetId:boat.assetId,assetVersion:boat.version,x:water.x+water.w/2,y:water.y+water.h/2};
+ assert.equal(E.findFreePlacement(harbor,request,manifest),null,'Tekne otomatik yerleştirilmemeli');
+ E.addEntity(harbor,{...request,id:'e-boat-water'},manifest);
+ assert.equal(E.auditScenePlacements(harbor,manifest).issues.length,0,'Su alanının içindeki tekne geçerli olmalı');
+
+ const quay=E.generateScene({type:'liman',seed:'REAL-HARBOR-QUAY'});
+ const quayWater=quay.geometry.water;
+ E.addEntity(quay,{...request,id:'e-boat-quay',x:quayWater.x+quayWater.w+.7,y:quayWater.y+quayWater.h/2},manifest);
+ assert.ok(E.auditScenePlacements(quay,manifest).issues.some(issue=>issue.code==='water-surface-mismatch'),'Rıhtıma taşan tekne uyarı almalı');
+
+ const noWater=E.generateScene({type:'han',seed:'NO-WATER-SURFACE'});
+ E.addEntity(noWater,{...request,id:'e-boat-no-water',x:10,y:10},manifest);
+ assert.ok(E.auditScenePlacements(noWater,manifest).issues.some(issue=>issue.code==='water-surface-unavailable'),'Su geometrisi olmayan mekân tekneyi geçerli saymamalı');
+});
+
 test('Su, çatı ve tavan objeleri için yüzey kuralı yoksa güvenli hata veriliyor',()=>{
  for(const placementType of ['water','roof','ceiling']){
   const asset={...ASSETS.assets[5],assetId:'profile.'+placementType,placementType};
@@ -329,4 +350,4 @@ test('Su, çatı ve tavan objeleri için yüzey kuralı yoksa güvenli hata veri
   assert.ok(E.auditScenePlacements(r,manifest).issues.some(issue=>issue.code==='unsupported-placement-type'));
  }
 });
-process.stdout.write('\n'+passed+'/24 asset yerleşim kabul testi başarılı.\n');
+process.stdout.write('\n'+passed+'/25 asset yerleşim kabul testi başarılı.\n');
