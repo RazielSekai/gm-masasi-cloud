@@ -756,6 +756,28 @@ test('reused receipt IDs and unrelated extra receipts are rejected', () => {
   assert.equal(Resolver.resolve(base(effect, { roll_receipts: [receipt('cold', 'npc-1', 'damage'), extra] })).code, 'ROLL_RECEIPT_TARGET_INVALID');
 });
 
+test('saving throw auto-failure overrides a total that would otherwise meet the DC', () => {
+  const effect = {
+    effect_id: 'save_auto_failure',
+    kind: 'damage',
+    damage: { dice: '1d6', type: 'acid' },
+    save: { ability: 'dexterity', success: 'none', failure: 'full' },
+  };
+  const damage = receipt('save_auto_failure', 'npc-1', 'damage', {
+    dice_expression: '1d6', total: 5, critical: false,
+  });
+  const save = receipt('save_auto_failure', 'npc-1', 'saving_throw', {
+    total: 18, ability: 'dexterity', success: false, auto_failure: true,
+  });
+  const result = Resolver.resolve(base(effect, {
+    save_dc: 12,
+    roll_receipts: [damage, save],
+  }));
+  assert.equal(result.status, 'resolved');
+  assert.equal(result.mechanical_result.targets[0].outcome, 'failure');
+  assert.equal(result.event_drafts[0].payload.amount, 5);
+});
+
 test('damage saves require an explicit full-damage failure outcome', () => {
   const effect = {
     effect_id: 'save_damage',
