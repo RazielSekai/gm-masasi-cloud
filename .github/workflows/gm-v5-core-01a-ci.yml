@@ -486,6 +486,8 @@ jobs:
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261230183000_s02_movement_cost_rules_2014.sql
       - name: Apply D&D 5e 2014 Dodge action owner and combatant duration
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261230160000_s02_dodge_action_2014.sql
+      - name: Rebind Dodge advantage after the final S-02 spell-save receipt owner
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261230193000_s02_dodge_spell_save_rebind_2014.sql
       - name: Apply 2014 Death Saves state to mixed V5 and S-02 fixture
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226180000_death_saves_2014.sql
       - name: Apply 2014 server-owned healing spell effects
