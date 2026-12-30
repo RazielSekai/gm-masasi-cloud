@@ -15,6 +15,9 @@ function watch(page,label='Browser'){
     if(/\/rest\/v1\/rpc\/s02_join$/.test(response.url())){
       console.log(label+' s02_join response:',response.status(),(await response.text().catch(()=>'' )).slice(0,1200));
     }
+    if(/\/rest\/v1\/rpc\/s02_set_content_visibility$/.test(response.url())){
+      console.log(label+' visibility update response:',response.status(),(await response.text().catch(()=>'' )).slice(0,1600));
+    }
   });
 }
 async function identity(page){
@@ -156,6 +159,8 @@ async function waitForS02Panel(page,label){
     await messageCard.locator('select').nth(0).selectOption('owner');
     await messageCard.locator('select').nth(1).selectOption(playerSession.memberId);
     await messageCard.locator('button').click();
+    await gp.waitForTimeout(500);
+    console.log('Visibility UI status after click:',await gp.locator('#s02-visibility-status').textContent());
     await gp.waitForFunction(async({api,key,message,ownerId})=>{
       const db=window.supabase.createClient(api,key);
       const s=JSON.parse(localStorage.getItem('gm_masasi_session_v1'));
