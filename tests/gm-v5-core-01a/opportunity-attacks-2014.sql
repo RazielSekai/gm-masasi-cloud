@@ -561,6 +561,7 @@ DECLARE
   v_roll jsonb;
   v_definition text;
   v_turn_no integer;
+  v_sheet jsonb;
 BEGIN
   SELECT * INTO v_encounter FROM gm_combat.encounters
    WHERE room_id=v_room AND status='active';
@@ -637,18 +638,30 @@ BEGIN
     RAISE EXCEPTION 'S02_DODGE_BLINDED_DEFENDER_WRONGLY_SEES_ATTACKER';
   END IF;
 
-  -- A targeted Dexterity saving throw receives advantage while Dodge is active.
-  -- A Dexterity ability check does not receive Dodge's saving-throw benefit.
-  UPDATE gm_combat.combatant_states
-     SET conditions='[]'::jsonb,dodge_active=true,
-         state_revision=state_revision+1,updated_at=clock_timestamp()
-   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc::text;
+  -- Make the approved sheet explicitly free of armor penalties so Dodge's
+  -- DEX-save advantage can be observed as two d20s.
+  SELECT character INTO v_sheet FROM public.dnd_players
+   WHERE id=v_pc AND room_id=v_room;
+  IF v_sheet IS NULL THEN RAISE EXCEPTION 'S02_DODGE_PLAYER_SHEET_MISSING'; END IF;
+  v_sheet:=coalesce(v_sheet,'{}'::jsonb)||jsonb_build_object(
+    'inventoryState',coalesce(v_sheet->'inventoryState','{}'::jsonb)
+      ||jsonb_build_object('items','[]'::jsonb)
+  );
+  UPDATE public.dnd_players SET character=v_sheet WHERE id=v_pc AND room_id=v_room;
+  UPDATE gm_s02.bindings SET approved_sheet=v_sheet
+   WHERE room_id=v_room AND member_id=v_pc AND approved_revision=revision;
+  IF NOT FOUND OR gm_s02.character_armor_roll_disadvantage(v_sheet,'dex',NULL) THEN
+    RAISE EXCEPTION 'S02_DODGE_TEST_SHEET_STILL_HAS_ARMOR_DISADVANTAGE';
+  END IF;
+
   PERFORM set_config('request.jwt.claim.role','authenticated',true);
   PERFORM set_config('request.jwt.claim.sub',v_user::text,true);
   IF gm_s02.member(v_room) IS DISTINCT FROM v_pc THEN
     RAISE EXCEPTION 'S02_DODGE_SAVE_PLAYER_MEMBER_MISMATCH';
   END IF;
   SELECT turn_no INTO v_turn_no FROM public.dnd_rooms WHERE id=v_room;
+
+  -- First: Dodge alone grants advantage on a Dexterity saving throw.
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   VALUES (
     v_room,coalesce(v_turn_no,0)-1,NULL,'gm',
@@ -663,10 +676,53 @@ BEGIN
      OR v_roll->'result'->>'dc'<>'10'
      OR v_roll->'result'->>'roll_mode'<>'advantage'
      OR v_roll->'result'->>'dodge_dex_advantage'<>'true'
+     OR v_roll->'result'->>'armor_rule_disadvantage'<>'false'
      OR jsonb_array_length(v_roll->'result'->'dice')<>2 THEN
     RAISE EXCEPTION 'S02_DODGE_DEX_SAVING_THROW_NO_ADVANTAGE: %',v_roll;
   END IF;
 
+  -- Second: an untrained medium armor penalty cancels Dodge's advantage (one d20).
+  v_sheet:=v_sheet||jsonb_build_object(
+    'inventoryState',coalesce(v_sheet->'inventoryState','{}'::jsonb)
+      ||jsonb_build_object('items',jsonb_build_array(jsonb_build_object(
+        'instanceId','dodge-test-medium-armor','name','Örme Zırh','quantity',1,
+        'equippedSlot','armor','snapshot',jsonb_build_object(
+          'name','Örme Zırh','category','armor','armorType','Orta'
+        )
+      )))
+  );
+  UPDATE public.dnd_players SET character=v_sheet WHERE id=v_pc AND room_id=v_room;
+  UPDATE gm_s02.bindings SET approved_sheet=v_sheet
+   WHERE room_id=v_room AND member_id=v_pc AND approved_revision=revision;
+  IF NOT FOUND OR NOT gm_s02.character_armor_roll_disadvantage(v_sheet,'dex',NULL) THEN
+    RAISE EXCEPTION 'S02_DODGE_TEST_MEDIUM_ARMOR_DISADVANTAGE_NOT_ESTABLISHED';
+  END IF;
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES (
+    v_room,coalesce(v_turn_no,0)-1,NULL,'gm',
+    'Siper Al ve zırh dezavantajı iptal testi.'||E'\n'||
+    '[[ZAR_ISTEGI:'||v_pc::text||':dex:10:kurtarma]]',
+    'party'
+  );
+  v_roll:=public.s02_roll_gm_request(
+    'GME2E16','fixture-invite-16','dex','check',0
+  );
+  IF v_roll->'result'->>'dodge_dex_advantage'<>'true'
+     OR v_roll->'result'->>'armor_rule_disadvantage'<>'true'
+     OR v_roll->'result'->>'roll_mode'<>'normal'
+     OR jsonb_array_length(v_roll->'result'->'dice')<>1 THEN
+    RAISE EXCEPTION 'S02_DODGE_ADVANTAGE_DISADVANTAGE_CANCELLATION_INVALID: %',v_roll;
+  END IF;
+
+  -- Third: restore an unarmored sheet. Dodge does not help an ordinary DEX check.
+  v_sheet:=v_sheet||jsonb_build_object(
+    'inventoryState',coalesce(v_sheet->'inventoryState','{}'::jsonb)
+      ||jsonb_build_object('items','[]'::jsonb)
+  );
+  UPDATE public.dnd_players SET character=v_sheet WHERE id=v_pc AND room_id=v_room;
+  UPDATE gm_s02.bindings SET approved_sheet=v_sheet
+   WHERE room_id=v_room AND member_id=v_pc AND approved_revision=revision;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_DODGE_TEST_UNARMORED_APPROVAL_FAILED'; END IF;
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   VALUES (
     v_room,coalesce(v_turn_no,0)-1,NULL,'gm',
@@ -684,6 +740,7 @@ BEGIN
      OR jsonb_array_length(v_roll->'result'->'dice')<>1 THEN
     RAISE EXCEPTION 'S02_DODGE_WRONGLY_AFFECTED_DEX_ABILITY_CHECK: %',v_roll;
   END IF;
+
 END;
 $dodge_roll_effects_2014$;
 
