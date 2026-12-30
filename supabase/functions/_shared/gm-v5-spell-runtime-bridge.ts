@@ -489,29 +489,30 @@ export async function preflightSpellSaveCast(
   if (typeof receiptId !== "string" || typeof targetId !== "string") {
     return fail("SPELL_ENGINE_SAVE_RECEIPT_REQUIRED", "Kurtulma büyüsü için S-02 kurtulma makbuzu ve oyuncu hedefi gerekli.");
   }
-  const saveContextResponse = await fetchImpl(
-    supabaseUrl.replace(/\/+$/, "") + "/rest/v1/rpc/gm_v5_get_spell_save_receipt_context_v1",
+  const contextResponse = await fetchImpl(
+    supabaseUrl.replace(/\\/+$/, "") + "/rest/v1/rpc/gm_v5_get_spell_save_cast_context_v2",
     {
       method: "POST",
       headers: { apikey: serviceKey, "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({
-        p_room_id: request.room_id,
-        p_encounter_id: payload.encounter_id,
-        p_target_member_id: targetId,
-        p_s02_receipt_id: receiptId,
-        p_expected_encounter_revision: payload.expected_revision,
-        p_expected_target_state_revision: payload.expected_target_state_revision,
+        p_room_id: request.room_id,p_world_id: request.world_id,p_campaign_id: request.campaign_id,
+        p_encounter_id: payload.encounter_id,p_expected_revision: payload.expected_revision,
+        p_expected_character_revision: payload.expected_character_revision,
+        p_expected_turn_revision: payload.expected_turn_revision,p_caster_member_id: payload.caster_member_id,
+        p_spell_id: payload.spell_id,p_slot_level: payload.slot_level,p_target_member_id: targetId,
+        p_s02_receipt_id: receiptId,p_operation_id: request.operation_id,p_request_digest: request.request_digest,
       }),
       cache: "no-store",
     },
   ).catch(() => null);
-  if (!saveContextResponse?.ok) return fail("SPELL_ENGINE_SAVE_CONTEXT_REJECTED", "S-02 kurtulma makbuzu doğrulanamadı.", 409);
-  const saveContext = await saveContextResponse.json().catch(() => null);
-  if (!isRecord(saveContext) || saveContext.status !== "ready" ||
-      saveContext.spell_id !== payload.spell_id || saveContext.effect_id !== payload.save_effect_id ||
-      saveContext.target_id !== targetId || !isRecord(saveContext.roll_receipt)) {
-    return fail("SPELL_ENGINE_SAVE_CONTEXT_MISMATCH", "Kurtulma makbuzu büyü, efekt veya hedefle eşleşmiyor.", 409);
+  if (!contextResponse?.ok) return fail("SPELL_ENGINE_SAVE_CONTEXT_REJECTED", "S-02 kurtulma makbuzu veya büyücü bağlamı doğrulanamadı.", 409);
+  const contextValue = await contextResponse.json().catch(() => null);
+  if (!isRecord(contextValue) || contextValue.status !== "ready" ||
+      !isRecord(contextValue.save_context) || contextValue.save_context.status !== "ready" ||
+      !isRecord(contextValue.save_context.roll_receipt)) {
+    return fail("SPELL_ENGINE_SAVE_CONTEXT_INVALID", "S-02 makbuzu ile yetkili büyücü/karşılaşma bağlamı eşleşmiyor.", 409);
   }
+  const saveContext = contextValue.save_context;
 
   const contextResponse = await fetchImpl(
     supabaseUrl.replace(/\/+$/, "") + "/rest/v1/rpc/gm_v5_get_spell_save_cast_context_v2",
@@ -648,7 +649,7 @@ export async function preflightSpellSaveCast(
       status: "resolved", operation_id: request.operation_id, request_digest: request.request_digest,
       spell_id: spell.id, target_id: targetId, save_effect_id: effect.effect_id,
       save_receipt_id: roll.receipt_id, save_dc: saveDc, save_total: roll.total,
-      damage: drafts[0].payload.amount, commit_authority: "gm_v5_cast_spell_owner_v3",
+      damage: drafts[0].payload.amount, commit_authority: "gm_v5_cast_spell_save_owner_v1",
     },
   };
 }
