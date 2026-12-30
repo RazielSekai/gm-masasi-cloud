@@ -451,4 +451,30 @@ T('30. Gemi arma çizgileri kabin ve ambar alanlarından kırpılıyor',()=>{
  return'60 seed boyunca arma çizgileri kabin, ambar ve yelken yüzeylerine girmedi';
 });
 
+
+T('35. İkinci beş mekânın ayrı çizim katmanı geometriyi değiştirmeden ve deterministik çiziliyor',()=>{
+ const cases=[['col','data-batch-art="col"'],['tundra','data-batch-art="tundra"'],['harabe','data-batch-art="harabe"'],['gemi','data-batch-art="gemi"'],['malikane','data-batch-art="malikane"']];
+ for(const [type,signature] of cases){
+  const scene=G(type,'BATCH-02-ART-CHECK'),before=J(scene.geometry),svg=E.renderToString(scene,{zoom:true});
+  A.ok(svg.includes('data-batch-art-pass="2"')&&svg.includes(signature),type+' ikinci beşli çizim katmanı yok');
+  A.ok(svg.length>25000,type+' yüzey/mimari ayrıntısı SVG çıktısına eklenmedi');
+  A.ok(!svg.includes('NaN')&&!svg.includes('Infinity'),type+' SVG içinde geçersiz koordinat var');
+  A.strictEqual(J(scene.geometry),before,type+' çizim geometriyi değiştirdi');
+  A.strictEqual(E.renderToString(scene,{zoom:true}),svg,type+' çizim deterministik değil');
+ }
+ return'Çöl, Tundra, Harabe, Gemi ve Malikânede 5/5 ayrıntı katmanı, geometri değişmezliği ve deterministik render';
+});
+T('36. İkinci beşlinin 150 seed render ve geometri denetimi',()=>{
+ const types=['col','tundra','harabe','gemi','malikane'];let count=0;
+ for(const type of types)for(let i=0;i<30;i++){
+  const scene=G(type,'BATCH-02-SEED-'+String(i).padStart(2,'0'));
+  const before=J(scene.geometry),errors=E.auditExtendedScene(scene),svg=E.renderToString(scene,{zoom:true});
+  A.strictEqual(errors.length,0,type+' seed '+i+' geometri çakışması: '+errors.join('; '));
+  A.ok(svg.includes('data-batch-art-pass="2"')&&!svg.includes('NaN')&&!svg.includes('Infinity'),type+' seed '+i+' SVG katmanı geçersiz');
+  A.strictEqual(J(scene.geometry),before,type+' seed '+i+' çizim geometriyi değiştirdi');
+  count++;
+ }
+ return count+' ikinci beşli sahnesinde render, geometri ve koordinat doğrulaması başarılı';
+});
+
 for(const r of R)console.log(r[0].padEnd(6),r[1],r[2]?'→ '+r[2]:'');console.log('\nSonuç:',R.filter(r=>r[0]==='GEÇTİ').length+'/'+R.length,'geçti');process.exit(R.some(r=>r[0]==='KALDI')?1:0);
