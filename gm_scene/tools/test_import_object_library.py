@@ -138,7 +138,7 @@ class ImportObjectLibraryTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "SHA-256 uyuşmazlığı"):
                 build_manifest_and_files(archive)
 
-def test_png_signature_dimensions_crc_and_alpha_are_checked(self):
+    def test_png_signature_dimensions_crc_and_alpha_are_checked(self):
         with tempfile.TemporaryDirectory() as tmp:
             archive = self.make_archive(Path(tmp))
             manifest, files, report = build_manifest_and_files(archive)
