@@ -437,12 +437,13 @@ async function makeOwnerHandler(
           combat_result:{status:"committed",resulting_revision:8},
         });
       }
-      if (url.includes("/rest/v1/rpc/gm_v5_get_spell_engine_context_v2")) {
+      if (url.includes("/rest/v1/rpc/gm_v5_get_spell_engine_context_v3")) {
         const args = JSON.parse(String(init?.body || "{}"));
         calls.push({ name:"spell_engine_context",args });
         return json(handlers.spellContext ? handlers.spellContext(args) : { status:"not_configured" });
       }
-      if (url.includes("/rest/v1/rpc/gm_v5_cast_spell_owner_v2") ||
+      if (url.includes("/rest/v1/rpc/gm_v5_cast_spell_owner_v3") ||
+           url.includes("/rest/v1/rpc/gm_v5_cast_spell_owner_v2") ||
           url.includes("/rest/v1/rpc/gm_v5_cast_spell_owner_v1")) {
         const args = JSON.parse(String(init?.body || "{}"));
         calls.push({ name:"spell_cast",args });
@@ -2374,22 +2375,22 @@ Deno.test("GM Runtime signs one atomic spell cast command through Combat Owner",
       roll_receipts:[
         {
           receipt_id:"a8100000-0000-4000-8000-000000000071",
-          parent_receipt_id:args.p_s02_receipt_id,spell_id:"inflict_wounds",
-          effect_id:"inflict_wounds_attack",kind:"attack",scope:"attack_instance",
+          parent_receipt_id:args.p_s02_receipt_id,room_id:ROOM_ID,member_id:"a1000000-0000-4000-8000-000000000001",turn_no:5,
+          spell_id:"inflict_wounds",effect_id:"inflict_wounds_attack",kind:"attack",scope:"attack_instance",
           target_id:"npc:bandit",target_state_revision:8,
-          attack_instance_id:"inflict_wounds_attack:attack:1",natural:14,total:18,
+          attack_instance_id:"inflict_wounds_attack:attack:1",natural:14,total:18,dice:[14,9],
           encounter_id:args.p_encounter_id,encounter_revision:7,sheet_revision:4,
-          operation_id:null,request_digest:null,
+          operation_id:null,request_digest:null,applied_at:null,
         },
         {
           receipt_id:"a8100000-0000-4000-8000-000000000072",
-          parent_receipt_id:args.p_s02_receipt_id,spell_id:"inflict_wounds",
-          effect_id:"inflict_wounds_damage",kind:"damage",scope:"attack_instance",
+          parent_receipt_id:args.p_s02_receipt_id,room_id:ROOM_ID,member_id:"a1000000-0000-4000-8000-000000000001",turn_no:5,
+          spell_id:"inflict_wounds",effect_id:"inflict_wounds_damage",kind:"damage",scope:"attack_instance",
           target_id:"npc:bandit",target_state_revision:8,
           attack_instance_id:"inflict_wounds_attack:attack:1",
-          dice_expression:"3d10",total:17,critical:false,
+          dice_expression:"3d10",total:17,dice:[5,6,6],critical:false,
           encounter_id:args.p_encounter_id,encounter_revision:7,sheet_revision:4,
-          operation_id:null,request_digest:null,
+          operation_id:null,request_digest:null,applied_at:null,
         },
       ],
       resources:{kind:"spell_slot",slot_level:1,slot_total:4,slot_used:0,slot_available:4},
@@ -2398,7 +2399,7 @@ Deno.test("GM Runtime signs one atomic spell cast command through Combat Owner",
         result:{
           roll_kind:"spell_attack",spell_id:"inflict_wounds",effect_id:"inflict_wounds_attack",
           damage_effect_id:"inflict_wounds_damage",slot_level:1,
-          total:18,natural:14,target_actor_id:"npc:bandit",target_ac:12,hit:true,critical:false,
+          total:18,natural:14,dice:[14,9],target_actor_id:"npc:bandit",target_ac:12,hit:true,critical:false,
           damage_dice_formula:"3d10",damage_dice:[5,6,6],damage_dice_total:17,
           damage_type:"necrotic",damage_total:17,encounter_id:args.p_encounter_id,
           encounter_revision:7,sheet_revision:4,turn_no:5,
