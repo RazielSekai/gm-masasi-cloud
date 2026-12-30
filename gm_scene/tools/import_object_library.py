@@ -47,6 +47,8 @@ MAX_ARCHIVE_MEMBERS = 50000
 MAX_COMPRESSION_RATIO = 200
 MAX_FILE_BYTES = 6 * 1024 * 1024
 MAX_METADATA_BYTES = 32 * 1024
+MAX_DECODED_PIXELS = 16_777_216
+MAX_DECODED_IMAGE_BYTES = 128 * 1024 * 1024
 
 
 def fail(message: str) -> None:
@@ -153,10 +155,16 @@ def inspect_png(data: bytes, expected_width: int, expected_height: int, asset_id
             if kind != b"IHDR" or length != 13:
                 fail(f"PNG ilk chunk IHDR değil: {asset_id}")
             width, height, depth, color_type, compression, filtering, interlace = struct.unpack(">IIBBBBB", payload)
-            if width < 1 or height < 1 or depth not in (1, 2, 4, 8, 16) or color_type not in (0, 2, 3, 4, 6):
-                fail(f"PNG IHDR alanları geçersiz: {asset_id}")
+            allowed_depths = {0: (1, 2, 4, 8, 16), 2: (8, 16), 3: (1, 2, 4, 8), 4: (8, 16), 6: (8, 16)}
+            channels = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}
+            if width < 1 or height < 1 or depth not in allowed_depths.get(color_type, ()) or width * height > MAX_DECODED_PIXELS:
+                fail(f"PNG IHDR alanları veya piksel bütçesi geçersiz: {asset_id}")
             if compression != 0 or filtering != 0 or interlace not in (0, 1):
                 fail(f"PNG kodlama yöntemi desteklenmiyor: {asset_id}")
+            row_bytes = (width * channels[color_type] * depth + 7) // 8
+            decoded_budget = (row_bytes + 1) * height + (7 * height if interlace else 0)
+            if decoded_budget > MAX_DECODED_IMAGE_BYTES:
+                fail(f"PNG açılmış piksel verisi bellek sınırını aşıyor: {asset_id}")
             has_alpha = color_type in (4, 6)
             saw_ihdr = True
         elif kind == b"tRNS":
@@ -177,16 +185,21 @@ def inspect_png(data: bytes, expected_width: int, expected_height: int, asset_id
         fail(f"PNG gerçek boyutu metadata ile uyuşmuyor: {asset_id} ({width}x{height} != {expected_width}x{expected_height})")
     try:
         decoder = zlib.decompressobj()
-        decoded = decoder.decompress(b"".join(idat_parts)) + decoder.flush()
-        if not decoder.eof:
-            fail(f"PNG IDAT akışı tamamlanmamış: {asset_id}")
+        decoded = decoder.decompress(b"".join(idat_parts), decoded_budget + 1)
+        if len(decoded) > decoded_budget or decoder.unconsumed_tail:
+            fail(f"PNG açılmış piksel verisi bellek sınırını aşıyor: {asset_id}")
+        decoded += decoder.flush()
+        if not decoder.eof or decoder.unused_data or len(decoded) > decoded_budget:
+            fail(f"PNG IDAT akışı tamamlanmamış veya sınırı aşıyor: {asset_id}")
+        if not interlace and len(decoded) != decoded_budget:
+            fail(f"PNG satır verisi gerçek boyutlarla uyuşmuyor: {asset_id}")
     except zlib.error as exc:
         fail(f"PNG piksel verisi çözülemiyor: {asset_id}: {exc}")
     return {"width": width, "height": height, "hasAlpha": has_alpha}
 
 
 def inspect_webp(data: bytes, expected_width: int, expected_height: int, asset_id: str) -> dict[str, Any]:
-    if len(data) < 30 or data[:4] != b"RIFF" or data[8:12] != b"WEBP":
+    if len(data) < 26 or data[:4] != b"RIFF" or data[8:12] != b"WEBP":
         fail(f"Geçerli WebP RIFF imzası yok: {asset_id}")
     declared = struct.unpack("<I", data[4:8])[0]
     if declared != len(data) - 8:
@@ -205,7 +218,6 @@ def inspect_webp(data: bytes, expected_width: int, expected_height: int, asset_i
             alpha = bool(payload[0] & 0x10)
             width = 1 + int.from_bytes(payload[4:7], "little")
             height = 1 + int.from_bytes(payload[7:10], "little")
-            image_chunk = True
         elif kind == b"VP8L":
             if length < 5 or payload[0] != 0x2F:
                 fail(f"WebP VP8L başlığı geçersiz: {asset_id}")
@@ -246,6 +258,8 @@ def inspect_svg(data: bytes, asset_id: str) -> dict[str, Any]:
         for key, value in node.attrib.items():
             attr = key.rsplit("}", 1)[-1].lower()
             raw = str(value).strip()
+            if attr.startswith("on"):
+                fail(f"SVG olay işleyicisi özniteliği yasak: {asset_id}/{attr}")
             if attr == "href" and raw and not raw.startswith("#"):
                 fail(f"SVG dış kaynak bağlantısı yasak: {asset_id}")
             lowered = raw.lower().replace(" ", "")
