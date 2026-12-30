@@ -625,10 +625,11 @@ def build_manifest_and_files(zip_path: Path) -> tuple[dict[str, Any], dict[str, 
                 if alpha_diagnostics.get("visibleCoveragePct", 0) < 5:
                     review_reasons.append("visible-alpha-under-5-percent")
                 if review_reasons:
+                    review_placement, _ = normalize_legacy_placement(asset_id, source)
                     visual_review_candidates.append({
                         "assetId": asset_id,
                         "name": str(source.get("name") or asset_id),
-                        "placementType": placement,
+                        "placementType": review_placement,
                         "alphaBoundsPx": alpha_diagnostics.get("alphaBoundsPx"),
                         "visibleCoveragePct": alpha_diagnostics.get("visibleCoveragePct"),
                         "centerDeviationPx": center_deviation,
