@@ -652,7 +652,7 @@
             ? false
             : (typeof savingThrow.value.success === 'boolean'
               ? savingThrow.value.success : savingThrow.value.total >= x.save_dc);
-          if (savingThrow.value.auto_failure === true && !['str','dex'].includes(save.ability)) {
+          if (savingThrow.value.auto_failure === true && !['strength','dexterity'].includes(save.ability)) {
             return out('rejected', 'SAVE_AUTO_FAILURE_ABILITY_INVALID',
               'Otomatik başarısızlık yalnız Strength/Dexterity kurtarmaları için uygulanabilir.');
           }
