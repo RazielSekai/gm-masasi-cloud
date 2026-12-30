@@ -541,7 +541,7 @@ test('Acid Splash style simultaneous selected targets share one damage roll', ()
       display_text: 'Birbirine en fazla 5 fit uzaklıkta iki yaratık.',
     },
     damage: { dice: '1d6', type: 'acid' },
-    save: { ability: 'dexterity', success: 'none', failure: 'full' },
+    save: { ability: 'dex', success: 'none', failure: 'full' },
   };
   const sharedDamage = receipt('acid_splash', null, 'damage', {
     scope: 'effect', dice_expression: '1d6', total: 5, critical: false,
@@ -767,7 +767,7 @@ test('saving throw auto-failure overrides a total that would otherwise meet the 
     dice_expression: '1d6', total: 5, critical: false,
   });
   const save = receipt('save_auto_failure', 'npc-1', 'saving_throw', {
-    total: 18, ability: 'dexterity', success: false, auto_failure: true,
+    total: 18, ability: 'dex', success: false, auto_failure: true,
   });
   const result = Resolver.resolve(base(effect, {
     save_dc: 12,
