@@ -55,6 +55,7 @@ jobs:
           deno check supabase/functions/gm-orchestrator/index.ts
           deno check supabase/functions/gm-v5-runtime/index.ts
           deno check supabase/functions/gm-character-save/index.ts
+          deno check supabase/functions/gm-masasi-app/index.ts
           deno check supabase/functions/gm-context/index.ts
           deno check supabase/functions/gm-narrator/index.ts
           deno check supabase/functions/gm-v5-combat-owner/handler.ts supabase/functions/_shared/gm-v5-spell-runtime-bridge.ts supabase/functions/_shared/gm-v5-spell-runtime-bridge.test.ts
