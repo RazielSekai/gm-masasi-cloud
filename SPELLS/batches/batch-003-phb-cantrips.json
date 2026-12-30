@@ -1985,7 +1985,9 @@
             "ability": "wisdom",
             "success": "Başarılı kurtarmada hasar ve dezavantaj uygulanmaz.",
             "failure": "Başarısız kurtarmada seviyeye uygun psişik hasar alır.",
-            "special_text": null
+            "special_text": null,
+            "damage_on_success": "none",
+            "damage_on_failure": "full"
           },
           "constraints": [
             "Hedef büyüyü yapanı duyabilmelidir; dili anlaması gerekmez.",
