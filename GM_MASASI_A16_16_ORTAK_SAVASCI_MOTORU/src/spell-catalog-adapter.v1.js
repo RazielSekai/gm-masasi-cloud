@@ -18,7 +18,7 @@
 
   // Server-side boundary: input must be a row read from the private, RLS-protected
   // gm_combat.spell_catalog_v1 table. Never accept a client-supplied attestation.
-  function adaptCatalogRow(row) {
+  function adaptCatalogRow(row, outcomeOverlay) {
     if (!obj(row)) return fail('CATALOG_ROW_INVALID', 'Kanonik büyü katalog satırı nesne olmalı.');
     if (row.status !== 'verified' || row.ruleset !== RULESET) {
       return fail('CATALOG_ROW_NOT_VERIFIED', 'Yalnız doğrulanmış D&D 5e 2014 katalog kayıtları kullanılabilir.');
@@ -31,6 +31,25 @@
       return fail('CATALOG_ROW_SHAPE_INVALID', 'Katalog satırının büyü kimliği, seviye, zaman, bileşen veya effect_recipes alanı geçersiz.');
     }
 
+    var overlayEntries = Array.isArray(outcomeOverlay) ? outcomeOverlay :
+      (obj(outcomeOverlay) && Array.isArray(outcomeOverlay.entries) ? outcomeOverlay.entries : []);
+    var overlayByEffect = new Map();
+    for (var overlayIndex = 0; overlayIndex < overlayEntries.length; overlayIndex++) {
+      var overlay = overlayEntries[overlayIndex];
+      if (!obj(overlay) || overlay.spell_id !== row.spell_id ||
+          !token(overlay.effect_id, 120) || overlay.status !== 'verified' ||
+          !token(overlay.success_text, 1000) || !token(overlay.failure_text, 1000) ||
+          ['none', 'half', 'full'].indexOf(overlay.damage_on_success) < 0 ||
+          ['none', 'half', 'full'].indexOf(overlay.damage_on_failure) < 0 ||
+          overlayByEffect.has(overlay.effect_id)) {
+        if (overlay && overlay.spell_id === row.spell_id) {
+          return fail('SAVE_OUTCOME_OVERLAY_INVALID', 'Büyü kurtarma sonucu uzantısı geçersiz veya yinelenmiş.');
+        }
+        continue;
+      }
+      overlayByEffect.set(overlay.effect_id, overlay);
+    }
+
     var seen = new Set();
     var effects = [];
     for (var i = 0; i < row.effect_recipes.length; i++) {
@@ -40,6 +59,24 @@
         return fail('CATALOG_EFFECT_RECIPE_INVALID', 'Her katalog efekti tekil effect_id, typed trigger ve typed target taşımalı.');
       }
       if (obj(effect.save) && effect.kind === 'damage') {
+        var overlayEntry = overlayByEffect.get(effect.effect_id);
+        if (overlayEntry) {
+          if (effect.save.success !== overlayEntry.success_text ||
+              effect.save.failure !== overlayEntry.failure_text) {
+            return fail('SAVE_OUTCOME_TEXT_MISMATCH', 'Mekanik sonuç uzantısının görünen başarı/başarısızlık metni katalogla eşleşmiyor.');
+          }
+          if ((effect.save.damage_on_success !== undefined &&
+               effect.save.damage_on_success !== overlayEntry.damage_on_success) ||
+              (effect.save.damage_on_failure !== undefined &&
+               effect.save.damage_on_failure !== overlayEntry.damage_on_failure)) {
+            return fail('SAVE_OUTCOME_CONFLICT', 'Katalogdaki typed sonuç uzantı kaydıyla çelişiyor.');
+          }
+          effect = Object.assign({}, effect, { save: Object.assign({}, effect.save, {
+            damage_on_success: overlayEntry.damage_on_success,
+            damage_on_failure: overlayEntry.damage_on_failure
+          }) });
+          overlayByEffect.delete(effect.effect_id);
+        }
         var success = effect.save.damage_on_success;
         var failure = effect.save.damage_on_failure;
         if (['none', 'half', 'full'].indexOf(success) < 0 ||
@@ -49,6 +86,10 @@
       }
       seen.add(effect.effect_id);
       effects.push(JSON.parse(JSON.stringify(effect)));
+    }
+
+    if (overlayByEffect.size) {
+      return fail('SAVE_OUTCOME_OVERLAY_EFFECT_MISSING', 'Büyü kurtarma sonucu uzantısı katalogdaki bir effect_id ile eşleşmiyor.');
     }
 
     return {
