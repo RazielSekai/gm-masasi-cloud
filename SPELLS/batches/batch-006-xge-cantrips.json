@@ -1756,9 +1756,7 @@
             "ability": "constitution",
             "success": "Başarılı kurtarmada hasar alınmaz.",
             "failure": "Başarısız kurtarmada ses hasarı alınır.",
-            "special_text": null,
-            "damage_on_success": "none",
-            "damage_on_failure": "full"
+            "special_text": null
           },
           "damage": {
             "dice": "1d6",
@@ -2145,9 +2143,7 @@
             "ability": "wisdom",
             "success": "Başarılı kurtarmada hasar uygulanmaz.",
             "failure": "Başarısız kurtarmada belirtilen etki uygulanır.",
-            "special_text": null,
-            "damage_on_success": "none",
-            "damage_on_failure": "full"
+            "special_text": null
           },
           "details": {
             "target_hp_condition": "current_hp_equals_max_hp",
@@ -2224,9 +2220,7 @@
             "ability": "wisdom",
             "success": "Başarılı kurtarmada hasar uygulanmaz.",
             "failure": "Başarısız kurtarmada belirtilen etki uygulanır.",
-            "special_text": null,
-            "damage_on_success": "none",
-            "damage_on_failure": "full"
+            "special_text": null
           },
           "details": {
             "target_hp_condition": "current_hp_below_max_hp",
@@ -2519,9 +2513,7 @@
             "ability": "constitution",
             "success": "Başarılı kurtarmada hasar alınmaz.",
             "failure": "Başarısız kurtarmada ışık hasarı alınır.",
-            "special_text": null,
-            "damage_on_success": "none",
-            "damage_on_failure": "full"
+            "special_text": null
           },
           "damage": {
             "dice": "1d6",
