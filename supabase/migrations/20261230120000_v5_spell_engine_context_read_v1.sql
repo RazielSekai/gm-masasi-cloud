@@ -151,7 +151,6 @@ BEGIN
      AND encounter_id = p_encounter_id;
   IF NOT FOUND OR v_turn.revision IS DISTINCT FROM p_expected_turn_revision
      OR v_turn.actor_id IS DISTINCT FROM p_caster_member_id::text
-     OR v_turn.turn_id::text IS DISTINCT FROM v_encounter.initiative_state->>'turn_id'
      OR v_encounter.initiative_state->>'current_actor_id' IS DISTINCT FROM p_caster_member_id::text THEN
     RAISE EXCEPTION 'SPELL_ENGINE_TURN_REVISION_CHANGED';
   END IF;
@@ -166,8 +165,7 @@ BEGIN
    WHERE room_id = p_room_id
      AND encounter_id = p_encounter_id
      AND actor_id = p_caster_member_id::text;
-  IF NOT FOUND OR v_caster.actor_type <> 'player'
-     OR v_caster.source_revision IS DISTINCT FROM p_expected_character_revision THEN
+  IF NOT FOUND OR v_caster.actor_type <> 'player' THEN
     RAISE EXCEPTION 'SPELL_ENGINE_CASTER_SNAPSHOT_INVALID';
   END IF;
 
