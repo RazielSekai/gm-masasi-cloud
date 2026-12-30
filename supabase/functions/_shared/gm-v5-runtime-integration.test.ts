@@ -2755,6 +2755,34 @@ Deno.test("Spell cast Runtime rejects client-provided damage extensions and mism
       orphanSaveBody.error_code !== "SPELL_CAST_SAVE_TARGET_FIELDS_ORPHANED" || dependencyCalls !== 0) {
     throw new Error("Runtime accepted orphaned save effect metadata: " + JSON.stringify(orphanSaveBody));
   }
+
+  const incompleteSave = structuredClone(base);
+  const incompleteSavePayload = incompleteSave.payload as Record<string, unknown>;
+  incompleteSavePayload.save_target_member_id = "a2000000-0000-4000-8000-000000000001";
+  incompleteSavePayload.expected_target_state_revision = 12;
+  const incompleteSaveResponse = await runtime(new Request("https://edge.example/functions/v1/gm-v5-runtime", {
+    method: "POST",
+    headers: { Origin: "https://game.example", Authorization: "Bearer permanent-gm-access-token", "Content-Type": "application/json" },
+    body: JSON.stringify(incompleteSave),
+  }));
+  const incompleteSaveBody = await incompleteSaveResponse.json();
+  if (incompleteSaveResponse.status !== 400 ||
+      incompleteSaveBody.error_code !== "SPELL_CAST_SAVE_TARGET_INVALID" || dependencyCalls !== 0) {
+    throw new Error("Runtime accepted a save target without its effect binding: " + JSON.stringify(incompleteSaveBody));
+  }
+
+  const orphanSave = structuredClone(base);
+  (orphanSave.payload as Record<string, unknown>).save_effect_id = "sacred_flame_dexterity_save_radiant_damage";
+  const orphanSaveResponse = await runtime(new Request("https://edge.example/functions/v1/gm-v5-runtime", {
+    method: "POST",
+    headers: { Origin: "https://game.example", Authorization: "Bearer permanent-gm-access-token", "Content-Type": "application/json" },
+    body: JSON.stringify(orphanSave),
+  }));
+  const orphanSaveBody = await orphanSaveResponse.json();
+  if (orphanSaveResponse.status !== 400 ||
+      orphanSaveBody.error_code !== "SPELL_CAST_SAVE_TARGET_FIELDS_ORPHANED" || dependencyCalls !== 0) {
+    throw new Error("Runtime accepted orphaned save effect metadata: " + JSON.stringify(orphanSaveBody));
+  }
 });
 
 Deno.test("Player S-02 weapon receipt is signed to Combat Owner and bound to the authenticated room member", async () => {
