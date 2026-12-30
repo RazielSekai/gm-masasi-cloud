@@ -315,3 +315,14 @@ Deno.test("save-cast preflight rejects unsupported area and untyped save recipes
   assertEquals(untypedResult.ok, false);
   assertEquals(untypedResult.code, "SPELL_ENGINE_SAVE_RECIPE_UNSUPPORTED");
 });
+
+Deno.test("save-cast preflight fails closed when S-02 success flag differs from the d20 total", async () => {
+  saveGlobals();
+  const data = saveContext(false, "half");
+  data.save_context.save_dc = 10;
+  data.save_context.roll_receipt.total = 16;
+  data.save_context.roll_receipt.success = false;
+  const result = await preflightSpellSaveCast(fetchWith(data), "https://example.supabase.co", "service-role", saveRequest);
+  assertEquals(result.ok, false);
+  assertEquals(result.code, "SPELL_ENGINE_SAVE_RECEIPT_INVALID");
+});
