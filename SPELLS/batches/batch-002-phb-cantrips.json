@@ -1299,7 +1299,9 @@
             "ability": "constitution",
             "success": "Başarılı kurtarmada hasar almaz.",
             "failure": "Başarısız kurtarmada seviyeye uygun zehir hasarı alır.",
-            "special_text": null
+            "special_text": null,
+            "damage_on_success": "none",
+            "damage_on_failure": "full"
           },
           "constraints": [
             "Hedef büyüyü yapan tarafından görülmelidir."
@@ -1929,7 +1931,9 @@
             "ability": "dexterity",
             "success": "Başarılı kurtarmada hasar almaz.",
             "failure": "Başarısız kurtarmada seviyeye uygun radyant hasarı alır.",
-            "special_text": "Hedef bu kurtarma atışında siperden yarar sağlayamaz."
+            "special_text": "Hedef bu kurtarma atışında siperden yarar sağlayamaz.",
+            "damage_on_success": "none",
+            "damage_on_failure": "full"
           },
           "constraints": [
             "Hedef büyüyü yapan tarafından görülmelidir.",
