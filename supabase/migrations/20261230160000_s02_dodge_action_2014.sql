@@ -406,37 +406,28 @@ DECLARE
   v_definition text;
   v_old text;
   v_new text;
+  v_has_rage boolean;
 BEGIN
   v_definition:=replace(pg_get_functiondef(
     'public.s02_roll_gm_request(text,text,text,text,integer)'::regprocedure
   ),E'\\r','');
+  v_has_rage:=position(E'  v_rage_strength_advantage boolean := false;' IN v_definition)>0;
 
-  -- Add one local flag after the established Rage flag; single-line anchoring
-  -- tolerates unrelated variable declarations added by earlier rules patches.
-  v_old:=E'  v_rage_strength_advantage boolean := false;';
+  -- The equipment-roll owner is common to both isolated CI and live production.
+  v_old:=E'  v_armor_rule_disadvantage boolean := false;';
   v_new:=v_old||chr(10)||E'  v_dodge_dex_advantage boolean := false;';
+  IF NOT v_has_rage THEN
+    v_new:=v_new||chr(10)||E'  v_roll_mode text := ''normal'';';
+  END IF;
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_DODGE_GENERAL_SAVE_DECLARE_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
-  v_old:=E'  v_roll_mode:=CASE WHEN v_rage_strength_advantage AND v_armor_rule_disadvantage THEN ''normal''';
-  v_new:=E'  v_roll_mode:=CASE WHEN (v_rage_strength_advantage OR v_dodge_dex_advantage) AND v_armor_rule_disadvantage THEN ''normal''';
-  IF position(v_old IN v_definition)=0 THEN
-    RAISE EXCEPTION 'S02_DODGE_GENERAL_SAVE_MODE_ANCHOR_MISSING';
-  END IF;
-  v_definition:=replace(v_definition,v_old,v_new);
-
-  v_old:=E'    WHEN v_rage_strength_advantage THEN ''advantage''';
-  v_new:=E'    WHEN (v_rage_strength_advantage OR v_dodge_dex_advantage) THEN ''advantage''';
-  IF position(v_old IN v_definition)=0 THEN
-    RAISE EXCEPTION 'S02_DODGE_GENERAL_SAVE_ADVANTAGE_ANCHOR_MISSING';
-  END IF;
-  v_definition:=replace(v_definition,v_old,v_new);
-
-  v_old:=E'  v_roll_mode:=CASE WHEN (v_rage_strength_advantage OR v_dodge_dex_advantage) AND v_armor_rule_disadvantage THEN ''normal''';
-  -- The actual Dodge state is loaded before the CASE using the active player combatant.
-  v_new:=E'  IF p_request_kind=''check'' AND v_ability=''dex''';
+  -- Resolve Dodge only for an actual DEX saving throw, not an ordinary check.
+  v_old:=E'  v_armor_rule_disadvantage := gm_s02.character_armor_roll_disadvantage(v_character,v_ability,v_skill);';
+  v_new:=v_old||chr(10)
+    ||E'  IF p_request_kind=''check'' AND v_ability=''dex''';
   v_new:=v_new||chr(10)||E'     AND lower(coalesce(v_kind,'''')) IN (''kurtarma'',''saving_throw'',''saving throw'') THEN';
   v_new:=v_new||chr(10)||E'    SELECT EXISTS (';
   v_new:=v_new||chr(10)||E'      SELECT 1 FROM gm_combat.combatant_states cs';
@@ -448,14 +439,50 @@ BEGIN
   v_new:=v_new||chr(10)||E'            IN (''incapacitated'',''unconscious'',''paralyzed'',''petrified'',''stunned''))';
   v_new:=v_new||chr(10)||E'    ) INTO v_dodge_dex_advantage;';
   v_new:=v_new||chr(10)||E'  END IF;';
-  v_new:=v_new||chr(10)||E'  v_roll_mode:=CASE WHEN (v_rage_strength_advantage OR v_dodge_dex_advantage) AND v_armor_rule_disadvantage THEN ''normal''';
+  IF NOT v_has_rage THEN
+    v_new:=v_new||chr(10)
+      ||E'  v_roll_mode:=CASE WHEN v_dodge_dex_advantage AND v_armor_rule_disadvantage THEN ''normal''';
+    v_new:=v_new||chr(10)||E'    WHEN v_dodge_dex_advantage THEN ''advantage''';
+    v_new:=v_new||chr(10)||E'    WHEN v_armor_rule_disadvantage THEN ''disadvantage'' ELSE ''normal'' END;';
+  END IF;
   IF position(v_old IN v_definition)=0 THEN
-    RAISE EXCEPTION 'S02_DODGE_GENERAL_SAVE_MODE_INSERT_ANCHOR_MISSING';
+    RAISE EXCEPTION 'S02_DODGE_GENERAL_SAVE_STATE_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
-  v_old:=E'    ''rage_strength_advantage'',v_rage_strength_advantage,';
-  v_new:=v_old||chr(10)||E'    ''dodge_dex_advantage'',v_dodge_dex_advantage,';
+  IF v_has_rage THEN
+    -- Keep Barbarian Rage's STR-save advantage while combining Dodge's DEX-save
+    -- advantage and the armor-proficiency disadvantage using the 2014 cancellation rule.
+    v_old:=E'  v_roll_mode:=CASE WHEN v_rage_strength_advantage AND v_armor_rule_disadvantage THEN ''normal''';
+    v_new:=E'  v_roll_mode:=CASE WHEN (v_rage_strength_advantage OR v_dodge_dex_advantage) AND v_armor_rule_disadvantage THEN ''normal''';
+    IF position(v_old IN v_definition)=0 THEN
+      RAISE EXCEPTION 'S02_DODGE_GENERAL_SAVE_RAGE_MODE_ANCHOR_MISSING';
+    END IF;
+    v_definition:=replace(v_definition,v_old,v_new);
+    v_old:=E'    WHEN v_rage_strength_advantage THEN ''advantage''';
+    v_new:=E'    WHEN (v_rage_strength_advantage OR v_dodge_dex_advantage) THEN ''advantage''';
+    IF position(v_old IN v_definition)=0 THEN
+      RAISE EXCEPTION 'S02_DODGE_GENERAL_SAVE_RAGE_ADVANTAGE_ANCHOR_MISSING';
+    END IF;
+    v_definition:=replace(v_definition,v_old,v_new);
+  ELSE
+    -- The isolated S-02 fixture has no Rage extension; the permit must still carry
+    -- a single, combined roll mode.
+    v_old:=E'    CASE WHEN v_armor_rule_disadvantage THEN ''disadvantage'' ELSE ''normal'' END,';
+    v_new:=E'    v_roll_mode,';
+    IF position(v_old IN v_definition)=0 THEN
+      RAISE EXCEPTION 'S02_DODGE_GENERAL_SAVE_PERMIT_MODE_ANCHOR_MISSING';
+    END IF;
+    v_definition:=replace(v_definition,v_old,v_new);
+  END IF;
+
+  v_old:=E'    ''armor_rule_disadvantage'',v_armor_rule_disadvantage';
+  v_new:=v_old||chr(10)||E'    ''dodge_dex_advantage'',v_dodge_dex_advantage';
+  IF v_has_rage THEN
+    v_new:=v_new||',';
+  ELSE
+    v_new:=v_new||','||chr(10)||E'    ''roll_mode'',v_roll_mode';
+  END IF;
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_DODGE_GENERAL_SAVE_RESULT_ANCHOR_MISSING';
   END IF;
