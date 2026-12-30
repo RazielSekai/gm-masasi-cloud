@@ -49,6 +49,8 @@ Yayınlama önce bucket'ın varlığını, public durumunu ve dosya boyutu sın�
 - anchor: "center" → {x: 0.5, y: 0.5}.
 - object, wall ve foliage → fiziksel-nesne; light → ust-katman; floorDecor → zemin-dekoru.
 - placementType, allowedRotations, görsel footprint ve durum seçenekleri motorun desteklediği alanlara aktarılır.
+- Kaynakta placementType bulunmuyorsa geriye uyumluluk için floor varsayılır; `legacy-placement-defaulted-floor` uyarısıyla her obje ayrı raporlanır. Bu varsayım duvar/tavan/güverte gibi kullanım ihtimali olan varlıklarda katalog yayınından önce gözden geçirilmelidir.
+- visualFootprintW/H yoksa motor footprintW/H değerlerini görsel alan için de kullanır; `visual-footprint-fallback` uyarısı üretilir. Görsel taşma/çakışma güveni için bu varlıklara ayrıca footprint QA yapılmalıdır.
 - variants: ["default"] bir görsel alternatifi olmadığı için boş image-variant listesine çevrilir. Kapı/sandık gibi gerçek seçenekler stateOptions olarak saklanır.
 - Metinsel providesCover (half, full vb.) motorun boolean alanı ve coverLevel alanına çevrilir.
 - Eski paketlerdeki `format: "png+svg"` değeri PNG render formatına normalize edilir; `source` alanı SVG `sourceFile` eşdeğeri, `sha256.png/svg` alanları da güncel SHA-256 alanlarının eşdeğeri olarak okunur. Özgün alanlar sourceMetadata içinde korunur.
