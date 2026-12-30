@@ -129,7 +129,9 @@ Deno.test("stale or cross-target typed child receipts fail closed", async () => 
 });
 
 Deno.test("typed child receipts cannot be replayed under another operation digest", async () => {
-  const value = context(true);
+  const value = context(true) as unknown as {
+    roll_receipts: Array<Record<string, unknown>>;
+  };
   value.roll_receipts[0].operation_id = "13000000-0000-4000-8000-000000000099";
   value.roll_receipts[0].request_digest = "sha256:" + "b".repeat(64);
   const result = await preflightSpellCast(fetchWith(value), "https://example.supabase.co", "service-role", request);
