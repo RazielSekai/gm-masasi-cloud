@@ -167,6 +167,17 @@ BEGIN
   IF v_saved->>'status'<>'saved' THEN RAISE EXCEPTION 'S02_OA_2014_SCENE_SETUP_FAILED: %',v_saved; END IF;
   v_scene_revision:=(v_saved->>'revision')::bigint;
 
+  -- PC 1 is Dodging; a visible opportunity attacker must roll with disadvantage.
+  UPDATE gm_combat.combatant_states
+     SET dodge_active=true,state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+     AND actor_id=v_pc_one::text;
+  IF gm_scene.dodge_attack_disadvantage_2014(
+       v_room,v_encounter.encounter_id,v_pc_one::text,'npc:goblin-scout'
+     ) IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'S02_OA_2014_DODGING_MOVER_CANNOT_SEE_VISIBLE_ATTACKER';
+  END IF;
+
   -- A voluntary one-square diagonal exit leaves both hostile creatures' 5 ft reach.
   PERFORM set_config('request.jwt.claim.sub',v_player_one::text,true);
   v_move:=public.s02_move_combatant_v1(
@@ -219,7 +230,14 @@ BEGIN
   );
   IF v_resolve_one->>'status'<>'reaction_pending'
      OR v_resolve_one->'attack_result'->>'attack_type'<>'opportunity_attack'
-     OR (v_resolve_one->'attack_result'->>'natural')::integer NOT BETWEEN 1 AND 20 THEN
+     OR (v_resolve_one->'attack_result'->>'natural')::integer NOT BETWEEN 1 AND 20
+     OR v_resolve_one->'attack_result'->>'roll_mode'<>'disadvantage'
+     OR jsonb_array_length(v_resolve_one->'attack_result'->'dice')<>2
+     OR (v_resolve_one->'attack_result'->'dice'->>0)::integer <
+        (v_resolve_one->'attack_result'->'dice'->>1)::integer
+     OR (v_resolve_one->'attack_result'->>'natural')::integer <>
+        least((v_resolve_one->'attack_result'->'dice'->>0)::integer,
+              (v_resolve_one->'attack_result'->'dice'->>1)::integer) THEN
     RAISE EXCEPTION 'S02_OA_2014_ATTACK_DECISION_INVALID: %',v_resolve_one;
   END IF;
   IF (SELECT reaction_available FROM gm_combat.combatant_reaction_states
