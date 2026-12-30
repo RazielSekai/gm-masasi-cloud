@@ -307,7 +307,7 @@ jobs:
             20261229073830_v5_atomic_spell_cast_owner_v1.sql \
             20261229073835_s02_spell_attack_receipts_v1.sql \
             20261229073838_v5_concentration_lifecycle_v1.sql \
-            20261230113400_spell_save_damage_outcomes_v1.sql; do
+            20261230090918_spell_save_damage_outcomes_v1.sql; do
             echo "Installing $migration into mixed V4 + S-02 fixture"
             PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f "supabase/migrations/$migration"
           done
@@ -449,6 +449,10 @@ jobs:
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229104915_s02_direct_healing_spell_receipts_2014.sql
       - name: Apply V5 2014 death and concentration combat binding
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229210000_v5_death_concentration_binding_2014.sql
+      - name: Apply non-UUID NPC death bridge guard
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261230091600_v5_death_turn_npc_guard_2014.sql
+      - name: Verify non-UUID NPC turn actor is ignored by death-save bridge
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/v5-death-bridge-nonuuid-turn-actor-2014.sql
       - name: Prove V5 2014 death and concentration combat binding
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/v5-death-concentration-binding-2014.sql
       - name: Prove player-bound movement, diagonal costs, map collision and Rogue Cunning Action Dash
