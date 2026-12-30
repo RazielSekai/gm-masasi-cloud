@@ -526,3 +526,5 @@ T('39. Son ikilide kritik yüzeyler dekoratif katmanların altında doğru sıra
 for(const r of R)console.log(r[0].padEnd(6),r[1],r[2]?'→ '+r[2]:'');console.log('\nSonuç:',R.filter(r=>r[0]==='GEÇTİ').length+'/'+R.length,'geçti');process.exit(R.some(r=>r[0]==='KALDI')?1:0);
 
 // Batch 02 görsel katmanı kapsamı: Çöl, Tundra, Harabe, Gemi ve Malikâne; 150 seed denetimi test 35–36.
+
+// Final map pair visual validation: undercroft + cult sanctum, 60-seed clearance suite and altar/lid layer guards (tests 37–39).
