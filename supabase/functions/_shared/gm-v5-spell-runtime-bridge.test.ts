@@ -189,7 +189,7 @@ Deno.test("already committed receipt is passed to the SQL owner's idempotent rep
   assertExists(summary.s02_receipt_id);
 });
 
-import { preflightSpellSaveCast } from "./gm-v5-spell-runtime-bridge.ts";
+import { preflightSpellSaveCast, preflightSpellAreaSaveCast } from "./gm-v5-spell-runtime-bridge.ts";
 
 function saveContext(success = false, damageOutcome = "half") {
   const damageEffect = {
@@ -337,4 +337,164 @@ Deno.test("save-cast preflight honors S-02 auto-failure even when the total exce
   const result = await preflightSpellSaveCast(fetchWith(data), "https://example.supabase.co", "service-role", saveRequest);
   assertEquals(result.ok, true);
   assertEquals((result.owner_effects as Record<string, unknown>[])[0].amount, 2);
+});
+
+
+function areaSaveContext() {
+  const effectId="sword_burst_dexterity_save_force_damage";
+  const spellId="sword_burst";
+  const targetIds=["npc:bandit","npc:guard"];
+  const effect={
+    effect_id:effectId,kind:"damage",
+    trigger:{event_type:"spell_cast",actor_role:"caster",activation:"automatic",
+      conditions:{area:null,movement:null,resource:null,use_count:null,check_kind:null,
+        attack_outcome:null,saving_throw_outcome:null}},
+    target:{entity_type:"creature",role:"all_eligible_creatures",
+      count:null,range:{kind:"point",unit:"feet",distance:5},
+      area:{kind:"self",unit:"feet",shape:"sphere",distance:5,
+        area_size:{unit:"feet",radius:5},special_text:"Self (5-foot radius)"}},
+    damage:{dice:"1d6",type:"force",per_slot_level:null,
+      per_character_level:[{at_level:5,dice:"2d6"},{at_level:11,dice:"3d6"},{at_level:17,dice:"4d6"}]},
+    save:{ability:"dexterity",damage_on_success:"none",damage_on_failure:"full"},
+  };
+  const damageReceiptId="51000000-0000-4000-8000-000000000001";
+  const firstSaveId="51000000-0000-4000-8000-000000000002";
+  const secondSaveId="51000000-0000-4000-8000-000000000003";
+  const targetStates=[
+    {actor_id:targetIds[0],actor_type:"npc",armor_class:12,state_revision:7,source_revision:2,display_name:"Haydut"},
+    {actor_id:targetIds[1],actor_type:"npc",armor_class:13,state_revision:9,source_revision:4,display_name:"Muhafız"},
+  ];
+  const targetResults=[
+    {receipt_id:firstSaveId,target_id:targetIds[0],target_state_revision:7,sheet_revision:2,
+      ability:"dex",save_dc:14,natural:8,total:10,success:false,auto_failure:false,
+      proficient:false,save_bonus:2,dice:[8],mode:"normal"},
+    {receipt_id:secondSaveId,target_id:targetIds[1],target_state_revision:9,sheet_revision:4,
+      ability:"dex",save_dc:14,natural:17,total:19,success:true,auto_failure:false,
+      proficient:true,save_bonus:2,dice:[17],mode:"normal"},
+  ];
+  return {
+    status:"ready",receipt_id:"50000000-0000-4000-8000-000000000001",
+    request_digest:"sha256:"+"a".repeat(64),roll_kind:"spell_area_saving_throw",
+    spell_id:spellId,effect_id:effectId,caster_member_id:"member-1",
+    caster_sheet_revision:3,caster_state_revision:4,
+    encounter_id:"20000000-0000-4000-8000-000000000001",encounter_revision:8,
+    target_actor_ids:targetIds,
+    catalog_row:{
+      spell_id:spellId,name_tr:"Kılıç Patlaması",spell_level:0,
+      casting_time_kind:"action",concentration:false,ritual:false,
+      components:{verbal:true,somatic:true,material:false},
+      material:{required:false,cost_gp:null,consumed:false,description_tr:null},
+      effect_recipes:[effect],status:"verified",ruleset:"dnd5e-2014",
+    },
+    approved_sheet:{class:"Wizard",level:"5",spellcasting:{
+      castingAbility:"int",cantrips:[spellId],known:[],prepared:[],usedSlots:{},createdSlots:{},
+    }},
+    encounter:{revision:8,initiative_state:{status:"active",current_actor_id:"member-1"}},
+    turn:{turn_id:"turn-area-1",revision:3,action_used:false,bonus_action_used:false,reaction_used:false},
+    caster_state:{actor_id:"member-1",actor_type:"player",armor_class:12,source_revision:3,state_revision:4},
+    target_states:targetStates,resources:{kind:"cantrip",slot_level:0,slot_total:0,slot_used:0},
+    save_ability:"dex",save_dc:14,target_results:targetResults,
+    damage_context:{
+      receipt_id:damageReceiptId,effect_id:effectId,spell_id:spellId,
+      kind:"damage",scope:"effect",target_id:null,target_state_revision:4,
+      dice_expression:"2d6",critical:false,total:8,dice:[3,5],
+    },
+    roll_receipts:[
+      {receipt_id:damageReceiptId,effect_id:effectId,spell_id:spellId,kind:"damage",
+        scope:"effect",target_id:null,target_state_revision:4,dice_expression:"2d6",
+        critical:false,total:8,dice:[3,5]},
+      {receipt_id:firstSaveId,effect_id:effectId,spell_id:spellId,kind:"saving_throw",
+        scope:"target",target_id:targetIds[0],target_state_revision:7,sheet_revision:2,
+        ability:"dex",dc:14,natural:8,total:10,success:false,auto_failure:false,dice:[8],mode:"normal"},
+      {receipt_id:secondSaveId,effect_id:effectId,spell_id:spellId,kind:"saving_throw",
+        scope:"target",target_id:targetIds[1],target_state_revision:9,sheet_revision:4,
+        ability:"dex",dc:14,natural:17,total:19,success:true,auto_failure:false,dice:[17],mode:"normal"},
+    ],
+    engine_context:{caster_level:5,character_revision:3,turn_revision:3},
+  };
+}
+const areaSaveRequest={
+  ...request,
+  payload:{
+    ...request.payload,spell_id:"sword_burst",slot_level:0,
+    s02_receipt_id:"50000000-0000-4000-8000-000000000001",
+    save_effect_id:"sword_burst_dexterity_save_force_damage",
+    save_target_actor_ids:["npc:bandit","npc:guard"],
+  },
+};
+function areaSaveGlobals() {
+  const root=globalThis as unknown as Record<string,unknown>;
+  root.GMSpellEngineV1={
+    prepareCast:(input:Record<string,unknown>)=>({
+      status:"prepared",mechanical_plan:{
+        operation:input.operation,slot_level:0,target_ids:input.target_ids,
+        effects:input.spell && (input.spell as Record<string,unknown>).effects,
+      },
+    }),
+  };
+  root.GMSpellCatalogAdapterV1={adaptCatalogRow:(row:Record<string,unknown>)=>({
+    ok:true,spell:{
+      id:row.spell_id,ruleset:"dnd5e-2014",name_tr:row.name_tr,level:row.spell_level,
+      casting_time:{kind:row.casting_time_kind},components:row.components,material:row.material,
+      concentration:row.concentration,ritual:row.ritual,effects:row.effect_recipes,
+    },
+  })};
+  root.GMSpellResolverV1={
+    resolve:(input:Record<string,unknown>)=>{
+      const receipts=input.roll_receipts as Record<string,unknown>[];
+      const damage=receipts.find((row)=>row.kind==="damage" && row.scope==="effect");
+      const plan=input.plan as Record<string,unknown>;
+      const ids=plan.target_ids as string[];
+      if(!damage || !Array.isArray(ids)) return {status:"needs_input",code:"AREA_RECEIPTS_MISSING"};
+      const effect=((input.spell as Record<string,unknown>).effects as Record<string,unknown>[])[0];
+      const save=effect.save as Record<string,unknown>;
+      const drafts=ids.map((targetId)=>{
+        const row=receipts.find((candidate)=>candidate.kind==="saving_throw" && candidate.target_id===targetId)!;
+        const success=row.auto_failure===true?false:row.success===true;
+        const outcome=success?save.damage_on_success:save.damage_on_failure;
+        const amount=outcome==="none"?0:outcome==="half"?Math.floor(Number(damage.total)/2):Number(damage.total);
+        return {effectId:effect.effect_id,targetActorId:targetId,eventType:"damage",
+          payload:{amount,damageType:"force",magical:true}};
+      });
+      return {status:"resolved",event_drafts:drafts};
+    },
+  };
+}
+Deno.test("area save preflight shares one effect damage roll and resolves one independent save per target",async()=>{
+  areaSaveGlobals();
+  const data=areaSaveContext();
+  const result=await preflightSpellAreaSaveCast(fetchWith(data),"https://example.supabase.co","service-role",areaSaveRequest);
+  assertEquals(result.ok,true);
+  const effects=result.owner_effects as Record<string,unknown>[];
+  assertEquals(effects.length,2);
+  assertEquals(effects.map((row)=>row.amount),[8,0]);
+  const summary=result.summary as Record<string,unknown>;
+  assertEquals(summary.shared_damage,8);
+  assertEquals(summary.damage_events,2);
+  assertEquals(summary.target_selection,"gm_signed_ids_no_automatic_geometry");
+});
+Deno.test("area save preflight rejects duplicate target IDs before requesting S-02",async()=>{
+  areaSaveGlobals();
+  let calls=0;
+  const duplicateRequest={...areaSaveRequest,payload:{
+    ...areaSaveRequest.payload,save_target_actor_ids:["npc:bandit","npc:bandit"],
+  }};
+  const result=await preflightSpellAreaSaveCast(async()=>{calls++;return new Response("{}");},
+    "https://example.supabase.co","service-role",duplicateRequest);
+  assertEquals(result.ok,false);
+  assertEquals(result.code,"SPELL_ENGINE_AREA_SAVE_INPUT_INVALID");
+  assertEquals(calls,0);
+});
+Deno.test("area save preflight rejects missing target save receipts and target snapshot drift",async()=>{
+  areaSaveGlobals();
+  const missing=areaSaveContext();
+  missing.roll_receipts=missing.roll_receipts.filter((row)=>row.kind!=="saving_throw" || row.target_id!=="npc:guard");
+  const missingResult=await preflightSpellAreaSaveCast(fetchWith(missing),"https://example.supabase.co","service-role",areaSaveRequest);
+  assertEquals(missingResult.ok,false);
+  assertEquals(missingResult.code,"SPELL_ENGINE_AREA_RECEIPT_SET_INVALID");
+  const stale=areaSaveContext();
+  stale.roll_receipts[2].target_state_revision=8;
+  const staleResult=await preflightSpellAreaSaveCast(fetchWith(stale),"https://example.supabase.co","service-role",areaSaveRequest);
+  assertEquals(staleResult.ok,false);
+  assertEquals(staleResult.code,"SPELL_ENGINE_AREA_TARGET_SAVE_RECEIPT_INVALID");
 });
