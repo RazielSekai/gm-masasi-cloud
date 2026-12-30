@@ -1195,6 +1195,8 @@ BEGIN
 END;
 $fn$;
 ALTER FUNCTION public.gm_v5_cast_spell_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,jsonb,jsonb) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.gm_v5_cast_spell_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,jsonb,jsonb) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.gm_v5_cast_spell_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,jsonb,jsonb) TO service_role;
 
 
 CREATE OR REPLACE FUNCTION public.gm_v5_cast_spell_area_save_owner_v1(
