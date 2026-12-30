@@ -145,6 +145,33 @@ jobs:
           path: gm_scene/onizleme/kalan-on-iki-mekan/
           if-no-files-found: error
           retention-days: 14
+      - name: Generate new scene archetype previews
+        run: node gm_scene/araclar/generate_new_scene_previews.js
+      - name: Render new scene archetype PNG previews
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import colorsys
+          import re
+          import cairosvg
+
+          folder = Path("gm_scene/onizleme/yeni-sahne-turleri")
+          pattern = re.compile(r"hsl\(\s*([\d.]+)\s*,\s*([\d.]+)%\s*,\s*([\d.]+)%\s*\)")
+          def hsl_to_hex(match):
+              h, s, light = map(float, match.groups())
+              r, g, b = colorsys.hls_to_rgb((h % 360) / 360, light / 100, s / 100)
+              return "#{:02x}{:02x}{:02x}".format(round(r * 255), round(g * 255), round(b * 255))
+          for svg in sorted(folder.glob("*.svg")):
+              source = pattern.sub(hsl_to_hex, svg.read_text(encoding="utf-8"))
+              cairosvg.svg2png(bytestring=source.encode("utf-8"), write_to=str(svg.with_suffix(".png")), output_width=1600)
+          PY
+      - name: Upload new scene archetype previews
+        uses: actions/upload-artifact@v4
+        with:
+          name: new-scene-archetype-previews
+          path: gm_scene/onizleme/yeni-sahne-turleri/
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Install spell research schema validation requirements
         run: python -m pip install -r SPELLS/tests/requirements-validation.txt
