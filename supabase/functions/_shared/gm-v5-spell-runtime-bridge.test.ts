@@ -331,7 +331,6 @@ Deno.test("save-cast preflight rejects unsupported area and untyped save recipes
 Deno.test("save-cast preflight honors S-02 auto-failure even when the total exceeds DC", async () => {
   saveGlobals();
   const data = saveContext(false, "half");
-  data.save_context.save_dc = 10;
   data.save_context.roll_receipt.total = 16;
   data.save_context.roll_receipt.success = false;
   data.save_context.roll_receipt.auto_failure = true;
