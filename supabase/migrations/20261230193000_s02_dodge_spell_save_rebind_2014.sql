@@ -9,9 +9,9 @@ DECLARE
   v_old text;
   v_new text;
 BEGIN
-  v_definition:=replace(pg_get_functiondef(
+  v_definition:=pg_get_functiondef(
     'public.s02_roll_gm_spell_save_v1(text,text,integer)'::regprocedure
-  ),E'\\r','');
+  );
 
   -- Idempotent re-application: do not inject the Dodge branch twice.
   IF position('v_target.dodge_active' IN v_definition)>0
