@@ -776,7 +776,6 @@ test('saving throw auto-failure overrides a total that would otherwise meet the 
     scope: 'target', total: 18, ability: 'dexterity', success: false, auto_failure: true,
   });
   const result = Resolver.resolve(base(effect, {
-    save_dc: 12,
     roll_receipts: [damage, save],
   }));
   assert.equal(result.status, 'resolved', JSON.stringify({ code: result.code, message: result.message, required_inputs: result.required_inputs }));
