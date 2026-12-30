@@ -7,6 +7,7 @@ on:
     paths:
       - ".github/workflows/gm-masasi-public-app-smoke.yml"
       - "s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html"
+      - "supabase/functions/gm-masasi-app/index.ts"
   workflow_dispatch:
 
 permissions:
