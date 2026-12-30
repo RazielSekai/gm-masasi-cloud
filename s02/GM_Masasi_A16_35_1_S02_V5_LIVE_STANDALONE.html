@@ -14731,7 +14731,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
       if(current.error)throw current.error;
       if(!current.data?.user)throw new Error('Etkin bir oturum bulunamadı.');
       if(current.data.user.is_anonymous===false){status.textContent='Bu oturum zaten kalıcı ve doğrulanmış bir Supabase hesabı. Gemini GM erişimi için hazır.';return;}
-      const updated=await supabase.auth.updateUser({email,password},{emailRedirectTo:window.location.origin+'/'});
+      const updated=await supabase.auth.updateUser({email,password},{emailRedirectTo:window.location.href.split('#')[0]});
       if(updated.error)throw updated.error;
       s02AuthPromise=null;
       const refreshed=await supabase.auth.getUser();

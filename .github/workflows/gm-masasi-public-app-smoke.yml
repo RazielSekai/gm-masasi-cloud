@@ -1,4 +1,4 @@
-name: GM Masası Public App Smoke
+name: GM Masası Static App Contract
 
 on:
   push:
@@ -7,59 +7,35 @@ on:
     paths:
       - ".github/workflows/gm-masasi-public-app-smoke.yml"
       - "s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html"
-      - "supabase/functions/gm-masasi-app/index.ts"
+      - "scripts/build-vercel-static.sh"
+      - "vercel.json"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  public-app:
-    name: Verify stable player URL
+  static-app:
+    name: Verify static hosting package
     runs-on: ubuntu-latest
-    timeout-minutes: 3
     steps:
-      - name: Check live health endpoint
-        env:
-          APP_URL: https://bfngnzjgozrlpaavlhjk.supabase.co/functions/v1/gm-masasi-app
+      - uses: actions/checkout@v4
+      - name: Build and validate the public-only static output
         run: |
-          set -euo pipefail
-          health="$(curl --fail --silent --show-error --connect-timeout 15 --max-time 45 --retry 3 --retry-all-errors --retry-delay 3 "${APP_URL}?health=1")"
-          printf '%s\n' "$health"
-          printf '%s' "$health" | python -c '
-          import json, sys
-          data = json.load(sys.stdin)
-          assert data.get("ok") is True, data
-          assert data.get("status") == "active", data
-          assert data.get("has_siper_al_rpc") is True, data
-          assert data.get("email_confirmation_returns_to_app") is True, data
-          assert int(data.get("html_bytes", 0)) > 1_000_000, data
-          print("Health check: all assertions passed.")
-          '
-
-      - name: Verify the actual HTML document
-        env:
-          APP_URL: https://bfngnzjgozrlpaavlhjk.supabase.co/functions/v1/gm-masasi-app
-        run: |
-          set -euo pipefail
-          body="$(mktemp)"
-          headers="$(mktemp)"
-          trap 'rm -f "$body" "$headers"' EXIT
-          curl --location --fail --silent --show-error --connect-timeout 15 --max-time 60 --retry 3 --retry-all-errors --retry-delay 3 \
-            --header "Accept: text/html" --dump-header "$headers" --output "$body" "${APP_URL}?smoke=${GITHUB_SHA}"
-          echo "HTTP response headers:"
-          grep -iE '^(HTTP/|content-type:|content-length:|location:|content-disposition:|x-gm-masasi-)' "$headers" || true
-          python - "$headers" "$body" <<'PY'
-          from pathlib import Path
-          import sys
-
-          headers = Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace").lower()
-          html = Path(sys.argv[2]).read_text(encoding="utf-8")
-          assert any(line.startswith("content-type:") and "text/html" in line for line in headers.splitlines()), "Response is not text/html"
-          assert html.lstrip().lower().startswith("<!doctype html"), "HTML document doctype is missing"
-          assert "s02_dodge_action_v1" in html, "Siper Al RPC marker is missing"
-          assert "emailRedirectTo:window.location.href.split('#')[0]" in html, "Email return URL patch is missing"
-          size = len(html.encode("utf-8"))
-          assert size > 1_000_000, f"Unexpectedly small HTML response: {size} bytes"
-          print(f"Public HTML check passed: {size} bytes; content type, Siper Al RPC and email return path verified.")
-          PY
+          bash scripts/build-vercel-static.sh
+          node <<'NODE'
+          const fs = require("node:fs");
+          const config = JSON.parse(fs.readFileSync("vercel.json", "utf8"));
+          if (config.buildCommand !== "bash scripts/build-vercel-static.sh") throw new Error("Vercel build command mismatch");
+          if (config.outputDirectory !== "vercel-public") throw new Error("Vercel output directory mismatch");
+          const source = fs.readFileSync("s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html");
+          const output = fs.readFileSync("vercel-public/index.html");
+          if (!source.equals(output)) throw new Error("Public output is not the canonical standalone HTML");
+          const html = output.toString("utf8");
+          if (!html.trimStart().toLowerCase().startsWith("<!doctype html")) throw new Error("Standalone HTML document is invalid");
+          if (!html.includes("s02_dodge_action_v1")) throw new Error("Siper Al action RPC is missing");
+          if (!html.includes("emailRedirectTo:window.location.href.split('#')[0]")) throw new Error("Email confirmation return path is not host-safe");
+          if (html.includes("emailRedirectTo:window.location.origin+'/'")) throw new Error("Old root-only email return path remains");
+          if (fs.readdirSync("vercel-public").length !== 1) throw new Error("Public output must contain only the app entrypoint");
+          console.log("Static hosting package passed: " + output.byteLength + " bytes; one-file output, Siper Al and email return path verified.");
+          NODE
