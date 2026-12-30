@@ -1424,12 +1424,12 @@ function refineExtendedGeometry(type,g,W,H,seed){
    for(let j=0;j<16;j++){
     const a=j*Math.PI/8+r.r(-.045,.045),rockRadius=.20+(j%3)*.055;
     const candidate={x:chamber.x+Math.cos(a)*chamber.rx*.79,y:chamber.y+Math.sin(a)*chamber.ry*.78,r:rockRadius,chamber:chamber.kind};
-    const blockedPath=g.tunnels.some(path=>scenePathDistance(path,candidate.x,candidate.y)<candidate.r+.48);
-    const blockedOre=g.oreVeins.some(v=>Math.hypot(v.x-candidate.x,v.y-candidate.y)<v.r+candidate.r+.13);
-    const blockedCrystal=g.crystals.some(v=>Math.hypot(v.x-candidate.x,v.y-candidate.y)<candidate.r+.46);
+    const blockedPath=g.tunnels.some(path=>scenePathDistance(path,candidate.x,candidate.y)<candidate.r+1.08);
+    const blockedOre=g.oreVeins.some(v=>Math.hypot(v.x-candidate.x,v.y-candidate.y)<v.r+candidate.r+.22);
+    const blockedCrystal=g.crystals.some(v=>Math.hypot(v.x-candidate.x,v.y-candidate.y)<candidate.r+.68);
     const blockedProp=g.props.some(v=>Math.hypot(v.x-candidate.x,v.y-candidate.y)<candidate.r+.72);
     const blockedShaft=g.shafts.some(v=>Math.hypot(v.x-candidate.x,v.y-candidate.y)<v.r+candidate.r+.12);
-    const blockedOther=g.outcrops.some(v=>Math.hypot(v.x-candidate.x,v.y-candidate.y)<v.r+candidate.r+.10);
+    const blockedOther=g.outcrops.some(v=>Math.hypot(v.x-candidate.x,v.y-candidate.y)<v.r+candidate.r+.28);
     if(!blockedPath&&!blockedOre&&!blockedCrystal&&!blockedProp&&!blockedShaft&&!blockedOther&&ellipseContainsPoint(chamber,candidate,.08))g.outcrops.push(candidate);
    }
   }
@@ -1547,8 +1547,11 @@ function refineExtendedGeometry(type,g,W,H,seed){
   const debris=safeScatter(r,28,W,H,.18,p=>baseBlocked(p,.50)||columns.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<q.r+.27),.38,.65).map((p,i)=>({x:p.x,y:p.y,r:.09+(i%3)*.05}));
   const over=safeScatter(r,13,W,H,.38,p=>baseBlocked(p,.76)||columns.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<q.r+.48)||debris.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<q.r+.48),.32,.75).map((p,i)=>({x:p.x,y:p.y,r:.26+(i%3)*.09}));
   g.columns=columns;g.debris=debris;g.overgrowth=over;
-  const wallCandidates=safeScatter(r,8,W,H,.26,p=>baseBlocked(p,.75)||columns.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<q.r+.45)||debris.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<q.r+.40)||over.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<q.r+.35),.35,.8);
-  g.brokenWalls=wallCandidates.map((p,i)=>({x1:p.x-.42,y1:p.y,x2:p.x+.42,y2:p.y+(i%2?-.22:.22),gap:.34+(i%3)*.08}));
+  const wallCandidates=safeScatter(r,8,W,H,.34,p=>{
+   const line=[{x:p.x-.36,y:p.y},{x:p.x+.36,y:p.y+.12}];
+   return pathSamples(line,.10).some(q=>baseBlocked(q,.22)||columns.some(v=>Math.hypot(q.x-v.x,q.y-v.y)<v.r+.30)||debris.some(v=>Math.hypot(q.x-v.x,q.y-v.y)<v.r+.24)||over.some(v=>Math.hypot(q.x-v.x,q.y-v.y)<v.r+.24));
+  },.55,.8);
+  g.brokenWalls=wallCandidates.map((p,i)=>({x1:p.x-.36,y1:p.y,x2:p.x+.36,y2:p.y+.12,gap:.34+(i%3)*.08}));
  }
  if(type==='gemi'){
   g.hull=[{x:W*.18,y:H*.07},{x:W*.82,y:H*.07},{x:W*.91,y:H*.21},{x:W*.86,y:H*.78},{x:W*.68,y:H*.94},{x:W*.32,y:H*.94},{x:W*.14,y:H*.78},{x:W*.09,y:H*.21}];
@@ -1633,12 +1636,12 @@ function auditExtendedScene(s){
   for(const p of g.outcrops){
    const room=g.chambers.find(c=>c.kind===p.chamber);
    add(!!room&&ellipseContainsPoint(room,p,.08),'maden kaya çıkıntısı galerinin dışında');
-   add(!g.oreVeins.some(v=>Math.hypot(v.x-p.x,v.y-p.y)<v.r+p.r+.13),'maden kaya çıkıntısı cevher damarını kapatıyor');
-   add(!g.crystals.some(v=>Math.hypot(v.x-p.x,v.y-p.y)<p.r+.46),'maden kaya çıkıntısı kristalle çakışıyor');
+   add(!g.oreVeins.some(v=>Math.hypot(v.x-p.x,v.y-p.y)<v.r+p.r+.22),'maden kaya çıkıntısı cevher damarını kapatıyor');
+   add(!g.crystals.some(v=>Math.hypot(v.x-p.x,v.y-p.y)<p.r+.68),'maden kaya çıkıntısı kristalle çakışıyor');
    add(!g.tunnels.some(path=>scenePathDistance(path,p.x,p.y)<p.r+.48),'maden kaya çıkıntısı geçiş tünelini daraltıyor');
-   add(!g.props.some(v=>Math.hypot(v.x-p.x,v.y-p.y)<p.r+.72)&&!g.shafts.some(v=>Math.hypot(v.x-p.x,v.y-p.y)<v.r+p.r+.12),'maden kaya çıkıntısı işlevsel ekipmanla çakışıyor');
+   add(!g.props.some(v=>Math.hypot(v.x-p.x,v.y-p.y)<p.r+1.08)&&!g.shafts.some(v=>Math.hypot(v.x-p.x,v.y-p.y)<v.r+p.r+.12),'maden kaya çıkıntısı işlevsel ekipmanla çakışıyor');
   }
-  for(let i=0;i<g.outcrops.length;i++)for(let j=i+1;j<g.outcrops.length;j++)add(Math.hypot(g.outcrops[i].x-g.outcrops[j].x,g.outcrops[i].y-g.outcrops[j].y)>=g.outcrops[i].r+g.outcrops[j].r+.10,'maden kaya çıkıntıları üst üste biniyor');
+  for(let i=0;i<g.outcrops.length;i++)for(let j=i+1;j<g.outcrops.length;j++)add(Math.hypot(g.outcrops[i].x-g.outcrops[j].x,g.outcrops[i].y-g.outcrops[j].y)>=g.outcrops[i].r+g.outcrops[j].r+.28,'maden kaya çıkıntıları üst üste biniyor');
  }
  if(s.type==='kanalizasyon'){
   pair(g.walkways,box,'kanalizasyon yürüyüş platformları',.015);
