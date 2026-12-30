@@ -648,7 +648,14 @@
           if (savingThrow.missing) { required.push(savingThrow.need); continue; }
           if (savingThrow.invalid) return out('rejected', 'SAVE_RECEIPT_INVALID', 'Kurtulma zarı makbuzu geçersiz.');
           usedReceiptIds.add(savingThrow.value.receipt_id);
-          var success = savingThrow.value.total >= x.save_dc;
+          var success = savingThrow.value.auto_failure === true
+            ? false
+            : (typeof savingThrow.value.success === 'boolean'
+              ? savingThrow.value.success : savingThrow.value.total >= x.save_dc);
+          if (savingThrow.value.auto_failure === true && !['str','dex'].includes(save.ability)) {
+            return out('rejected', 'SAVE_AUTO_FAILURE_ABILITY_INVALID',
+              'Otomatik başarısızlık yalnız Strength/Dexterity kurtarmaları için uygulanabilir.');
+          }
           saveOutcome = success ? 'success' : 'failure';
           var damageOutcome = success ? successDamage : failureDamage;
           if (amount !== null && damageOutcome === 'half') amount = Math.floor(amount / 2);
