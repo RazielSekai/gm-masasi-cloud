@@ -514,7 +514,7 @@ export async function preflightSpellSaveCast(
   }
 
   const contextResponse = await fetchImpl(
-    supabaseUrl.replace(/\/+$/, "") + "/rest/v1/rpc/gm_v5_get_spell_engine_context_v1",
+    supabaseUrl.replace(/\/+$/, "") + "/rest/v1/rpc/gm_v5_get_spell_save_cast_context_v2",
     {
       method: "POST",
       headers: { apikey: serviceKey, "Content-Type": "application/json", Accept: "application/json" },
@@ -524,8 +524,9 @@ export async function preflightSpellSaveCast(
         p_expected_character_revision: payload.expected_character_revision,
         p_expected_turn_revision: payload.expected_turn_revision,
         p_caster_member_id: payload.caster_member_id, p_spell_id: payload.spell_id,
-        p_slot_level: payload.slot_level, p_s02_receipt_id: null,
-        p_operation_id: request.operation_id, p_request_digest: request.request_digest,
+        p_slot_level: payload.slot_level, p_target_member_id: targetId,
+        p_s02_receipt_id: receiptId, p_operation_id: request.operation_id,
+        p_request_digest: request.request_digest,
       }),
       cache: "no-store",
     },
@@ -535,7 +536,8 @@ export async function preflightSpellSaveCast(
   if (!isRecord(contextValue) || contextValue.status !== "ready" ||
       !isRecord(contextValue.catalog_row) || !isRecord(contextValue.approved_sheet) ||
       !isRecord(contextValue.approved_sheet.spellcasting) || !isRecord(contextValue.turn) ||
-      !isRecord(contextValue.resources) || !isRecord(contextValue.target_state)) {
+      !isRecord(contextValue.resources) || !isRecord(contextValue.target_state) ||
+      contextValue.save_context?.roll_receipt?.receipt_id !== saveContext.roll_receipt.receipt_id) {
     return fail("SPELL_ENGINE_CAST_CONTEXT_INVALID", "Büyücü, sıra veya kaynak bağlamı eksik.", 502);
   }
 
