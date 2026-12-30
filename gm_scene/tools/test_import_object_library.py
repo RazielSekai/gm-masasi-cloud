@@ -5,16 +5,26 @@ import json
 import tempfile
 import unittest
 import zipfile
+import struct
+import zlib
 from pathlib import Path
 
-from import_object_library import build_manifest_and_files, safe_relative_path
+from import_object_library import build_manifest_and_files, safe_relative_path, inspect_svg, inspect_webp
 
 
 class ImportObjectLibraryTests(unittest.TestCase):
+    @staticmethod
+    def png_rgba(width: int = 1, height: int = 1) -> bytes:
+        def chunk(kind: bytes, payload: bytes) -> bytes:
+            crc = zlib.crc32(kind + payload) & 0xFFFFFFFF
+            return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", crc)
+        ihdr = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+        raw = b"".join(b"\x00" + (b"\x00\x00\x00\x00" * width) for _ in range(height))
+        return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
     def make_archive(self, root: Path, *, bad_hash: bool = False) -> Path:
         archive_path = root / "library.zip"
-        image = b"\x89PNG\r\n\x1a\nfixture-image"
-        svg = b"<svg xmlns='http://www.w3.org/2000/svg'/>"
+        image = self.png_rgba(1, 1)
+        svg = b"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'/>"
         png_hash = hashlib.sha256(image).hexdigest()
         svg_hash = hashlib.sha256(svg).hexdigest()
         asset = {
@@ -26,8 +36,8 @@ class ImportObjectLibraryTests(unittest.TestCase):
             "sourceFile": "assets/prop_door_01.svg",
             "format": "png",
             "sourceFormat": "svg",
-            "widthPx": 512,
-            "heightPx": 512,
+            "widthPx": 1,
+            "heightPx": 1,
             "footprintW": 1,
             "footprintH": 1,
             "anchor": "center",
@@ -126,6 +136,98 @@ class ImportObjectLibraryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             archive = self.make_archive(Path(tmp), bad_hash=True)
             with self.assertRaisesRegex(ValueError, "SHA-256 uyuşmazlığı"):
+                build_manifest_and_files(archive)
+
+    def test_png_signature_dimensions_crc_and_alpha_are_checked(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = self.make_archive(Path(tmp))
+            manifest, files, report = build_manifest_and_files(archive)
+        self.assertEqual(report["assetCount"], 1)
+        self.assertEqual(report["warnings"], [])
+        self.assertTrue(any(path.endswith(".png") for path in files))
+
+    def test_svg_scripts_and_external_references_are_rejected(self):
+        for svg in (
+            b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
+            b'<svg xmlns="http://www.w3.org/2000/svg"><image href="https://evil.invalid/x.png"/></svg>',
+            b'<!DOCTYPE svg [<!ENTITY x SYSTEM "file:///etc/passwd">]><svg/>',
+            b'<not-svg/>',
+        ):
+            with self.subTest(svg=svg), self.assertRaises(ValueError):
+                inspect_svg(svg, "unsafe.asset")
+
+    def test_invalid_png_content_is_rejected_before_staging(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = self.make_archive(Path(tmp))
+            with zipfile.ZipFile(archive, "r") as src:
+                entries = {name: src.read(name) for name in src.namelist()}
+            png_name = next(name for name in entries if name.endswith(".png"))
+            entries[png_name] = b"not-a-png"
+            with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as dst:
+                for name, data in entries.items():
+                    dst.writestr(name, data)
+            with self.assertRaisesRegex(ValueError, "PNG imzası"):
+                build_manifest_and_files(archive)
+
+
+    def test_webp_requires_real_image_chunk_and_checks_dimensions(self):
+        payload = b"\x2f\x00\x00\x00\x00"
+        chunk = b"VP8L" + struct.pack("<I", len(payload)) + payload + b"\x00"
+        body = b"WEBP" + chunk
+        webp = b"RIFF" + struct.pack("<I", len(body)) + body
+        info = inspect_webp(webp, 1, 1, "webp.asset")
+        self.assertEqual((info["width"], info["height"]), (1, 1))
+        self.assertFalse(info["hasAlpha"])
+
+        vp8x = bytes([0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+        header_only_chunk = b"VP8X" + struct.pack("<I", len(vp8x)) + vp8x
+        header_only_body = b"WEBP" + header_only_chunk
+        header_only = b"RIFF" + struct.pack("<I", len(header_only_body)) + header_only_body
+        with self.assertRaisesRegex(ValueError, "görüntü chunk"):
+            inspect_webp(header_only, 1, 1, "webp.header-only")
+
+        with self.assertRaisesRegex(ValueError, "metadata ile uyuşmuyor"):
+            inspect_webp(webp, 2, 1, "webp.bad-size")
+
+    def test_svg_event_handler_attributes_are_rejected(self):
+        svg = b'<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>'
+        with self.assertRaisesRegex(ValueError, "olay işleyicisi"):
+            inspect_svg(svg, "svg.event-handler")
+
+    def test_png_pixel_budget_rejects_extreme_image_dimensions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = self.make_archive(Path(tmp))
+            with zipfile.ZipFile(archive, "r") as src:
+                entries = {name: src.read(name) for name in src.namelist()}
+
+            def chunk(kind: bytes, payload: bytes) -> bytes:
+                crc = zlib.crc32(kind + payload) & 0xFFFFFFFF
+                return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", crc)
+
+            ihdr = struct.pack(">IIBBBBB", 8192, 8192, 8, 6, 0, 0, 0)
+            huge_header_png = bytes((0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)) + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(b"")) + chunk(b"IEND", b"")
+            for name in list(entries):
+                if name.endswith(".json"):
+                    doc = json.loads(entries[name])
+                    if "assets" in doc:
+                        doc["assets"][0]["widthPx"] = 8192
+                        doc["assets"][0]["heightPx"] = 8192
+                    entries[name] = json.dumps(doc, ensure_ascii=False).encode()
+                elif name.endswith(".png"):
+                    entries[name] = huge_header_png
+            with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as dst:
+                for name, data in entries.items():
+                    dst.writestr(name, data)
+            with self.assertRaisesRegex(ValueError, "piksel bütçesi"):
+                build_manifest_and_files(archive)
+
+    def test_duplicate_zip_members_are_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = self.make_archive(Path(tmp))
+            with zipfile.ZipFile(archive, "a", zipfile.ZIP_DEFLATED) as dst:
+                dst.writestr("duplicate.txt", "one")
+                dst.writestr("duplicate.txt", "two")
+            with self.assertRaisesRegex(ValueError, "yinelenen dosya yolu"):
                 build_manifest_and_files(archive)
 
     def test_unsafe_paths_are_rejected(self):
