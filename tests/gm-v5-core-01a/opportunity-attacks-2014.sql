@@ -648,8 +648,8 @@ BEGIN
       ||jsonb_build_object('items','[]'::jsonb)
   );
   UPDATE public.dnd_players SET character=v_sheet WHERE id=v_pc AND room_id=v_room;
-  UPDATE gm_s02.bindings SET approved_sheet=v_sheet
-   WHERE room_id=v_room AND member_id=v_pc AND approved_revision=revision;
+  UPDATE gm_s02.bindings SET approved_sheet=v_sheet,approved_revision=revision
+   WHERE room_id=v_room AND member_id=v_pc;
   IF NOT FOUND OR gm_s02.character_armor_roll_disadvantage(v_sheet,'dex',NULL) THEN
     RAISE EXCEPTION 'S02_DODGE_TEST_SHEET_STILL_HAS_ARMOR_DISADVANTAGE';
   END IF;
@@ -692,8 +692,8 @@ BEGIN
       )))
   );
   UPDATE public.dnd_players SET character=v_sheet WHERE id=v_pc AND room_id=v_room;
-  UPDATE gm_s02.bindings SET approved_sheet=v_sheet
-   WHERE room_id=v_room AND member_id=v_pc AND approved_revision=revision;
+  UPDATE gm_s02.bindings SET approved_sheet=v_sheet,approved_revision=revision
+   WHERE room_id=v_room AND member_id=v_pc;
   IF NOT FOUND OR NOT gm_s02.character_armor_roll_disadvantage(v_sheet,'dex',NULL) THEN
     RAISE EXCEPTION 'S02_DODGE_TEST_MEDIUM_ARMOR_DISADVANTAGE_NOT_ESTABLISHED';
   END IF;
@@ -720,8 +720,8 @@ BEGIN
       ||jsonb_build_object('items','[]'::jsonb)
   );
   UPDATE public.dnd_players SET character=v_sheet WHERE id=v_pc AND room_id=v_room;
-  UPDATE gm_s02.bindings SET approved_sheet=v_sheet
-   WHERE room_id=v_room AND member_id=v_pc AND approved_revision=revision;
+  UPDATE gm_s02.bindings SET approved_sheet=v_sheet,approved_revision=revision
+   WHERE room_id=v_room AND member_id=v_pc;
   IF NOT FOUND THEN RAISE EXCEPTION 'S02_DODGE_TEST_UNARMORED_APPROVAL_FAILED'; END IF;
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   VALUES (
