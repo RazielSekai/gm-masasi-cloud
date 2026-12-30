@@ -6016,7 +6016,10 @@ ${stateControlFor(entity)}`:''}
         }
         if(entityInput.assetId){
           const candidate=window.GMSceneEngine.findFreePlacement(v5SceneState.scene,entityInput,manifest,{step:.5,maxRadius:8});
-          if(!candidate)throw new Error('Bu objeyi yakın çevrede çakışmasız yerleştirecek boş alan bulunamadı.');
+          if(!candidate){
+            if(selectedAsset.placementType!=='floor')throw new Error('Bu obje '+selectedAsset.placementType+' yerleşimi gerektiriyor. Özel yüzey yerleşim aracı tamamlanana kadar zemine otomatik eklenmeyecek.');
+            throw new Error('Bu objeyi yakın çevrede çakışmasız ve geçitleri kapatmayan biçimde yerleştirecek boş alan bulunamadı.');
+          }
           if(candidate.x!==entityInput.x||candidate.y!==entityInput.y){
             entityInput.x=candidate.x;entityInput.y=candidate.y;
             toast(`Obje çakışmasız yakın konuma taşındı: X ${candidate.x}, Y ${candidate.y}.`);
