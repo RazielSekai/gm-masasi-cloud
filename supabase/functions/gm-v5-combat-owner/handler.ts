@@ -1169,7 +1169,20 @@ async function resolveInitiativeOperation(
           if (isRecord(preflight.summary)) spellEnginePreflight=preflight.summary;
         }
         const spellResult=await rpc(fetchImpl,supabaseUrl,serviceKey,
-          "gm_v5_cast_spell_owner_v3",{
+          hasSaveReceipt ? "gm_v5_cast_spell_save_owner_v1" : "gm_v5_cast_spell_owner_v3",
+          hasSaveReceipt ? {
+            p_room_id:request.room_id,p_world_id:request.world_id,p_campaign_id:request.campaign_id,
+            p_encounter_id:payload.encounter_id,p_expected_revision:payload.expected_revision,
+            p_expected_character_revision:payload.expected_character_revision,
+            p_expected_turn_revision:payload.expected_turn_revision,p_gm_user_id:auth.subject.slice(5),
+            p_caster_member_id:payload.caster_member_id,p_command_id:request.command_id,
+            p_operation_id:request.operation_id,p_request_id:request.request_id,
+            p_idempotency_key:request.idempotency_key,p_request_digest:request.request_digest,
+            p_spell_id:payload.spell_id,p_slot_level:payload.slot_level,
+            p_components_validated:payload.components_validated,
+            p_target_member_id:payload.save_target_member_id,p_s02_save_receipt_id:payload.s02_receipt_id,
+            p_effects:ownerEffects,
+          } : {
             p_room_id:request.room_id,p_world_id:request.world_id,p_campaign_id:request.campaign_id,
             p_encounter_id:payload.encounter_id,p_expected_revision:payload.expected_revision,
             p_expected_character_revision:payload.expected_character_revision,
