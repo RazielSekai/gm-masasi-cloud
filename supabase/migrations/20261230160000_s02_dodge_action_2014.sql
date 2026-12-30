@@ -475,6 +475,16 @@ BEGIN
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
+  v_old:=E'      ''ability'',v_ability,''natural'',v_natural,''attack_bonus'',v_attack_bonus,\n';
+  v_new:=E'      ''ability'',v_ability,''natural'',v_natural,\n'
+    ||E'      ''roll_mode'',CASE WHEN v_dodge_disadvantage THEN ''disadvantage'' ELSE ''normal'' END,\n'
+    ||E'      ''dice'',CASE WHEN v_dodge_disadvantage THEN jsonb_build_array(v_natural_a,v_natural_b) ELSE jsonb_build_array(v_natural_a) END,\n'
+    ||E'      ''attack_bonus'',v_attack_bonus,';
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_DODGE_OPPORTUNITY_RESULT_ANCHOR_MISSING';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
   v_old:=E'    v_natural:=1+floor(random()*20)::integer;\n'
     ||E'    v_critical:=v_natural=20;\n';
   v_new:=E'    v_dodge_disadvantage:=gm_scene.dodge_attack_disadvantage_2014(\n'
