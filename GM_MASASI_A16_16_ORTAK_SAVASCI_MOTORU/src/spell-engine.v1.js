@@ -184,15 +184,15 @@
   }
 
   function diceTerms(expression) {
-    var text = typeof expression === 'string' ? expression.replace(/\\s+/g, '').toLowerCase() : '';
+    var text = typeof expression === 'string' ? expression.replace(/\s+/g, '').toLowerCase() : '';
     if (!text) return null;
-    var matches = text.match(/(?:^|[+-])\\d+d\\d+|(?:^|[+-])\\d+/g);
+    var matches = text.match(/(?:^|[+-])\d+d\d+|(?:^|[+-])\d+/g);
     if (!matches || matches.join('') !== text) return null;
     var terms = [];
     matches.forEach(function (part) {
       var sign = part[0] === '-' ? -1 : 1;
       var body = part[0] === '+' || part[0] === '-' ? part.slice(1) : part;
-      var die = body.match(/^(\\d+)d(\\d+)$/);
+      var die = body.match(/^(\d+)d(\d+)$/);
       if (die) terms.push({ sign: sign, count: Number(die[1]), sides: Number(die[2]) });
       else terms.push({ sign: sign, constant: Number(body) });
     });
@@ -204,6 +204,109 @@
     return terms;
   }
 
+  function renderDice(terms) {
+    return terms.map(function (term, index) {
+      var body = term.constant !== undefined ? String(term.constant) : String(term.count) + 'd' + String(term.sides);
+      return (index === 0 ? (term.sign < 0 ? '-' : '') : (term.sign < 0 ? '-' : '+')) + body;
+    }).join('');
+  }
+
+  function damageExpression(effect, spell, slotLevel, casterLevel) {
+    var damage = effect && effect.damage;
+    if (!isObject(damage)) return { dice: null, needs_character_level: false };
+    var base = typeof damage.dice === 'string' ? diceTerms(damage.dice) : [];
+    if (typeof damage.dice === 'string' && !base) return { invalid: true };
+    var scales = Array.isArray(damage.per_character_level) ? damage.per_character_level : [];
+    if (scales.length) {
+      if (!Number.isInteger(casterLevel) || casterLevel < 1 || casterLevel > 20) {
+        return { dice: null, needs_character_level: true };
+      }
+      var selected = scales.filter(function (scale) {
+        return isObject(scale) && Number.isInteger(scale.at_level) &&
+          scale.at_level >= 1 && scale.at_level <= 20 && scale.at_level <= casterLevel;
+      }).sort(function (a, b) { return b.at_level - a.at_level; })[0];
+      if (selected) {
+        base = diceTerms(selected.dice);
+        if (!base) return { invalid: true };
+      }
+    }
+    if (isObject(damage.per_slot_level) && slotLevel > spell.level) {
+      var extra = diceTerms(damage.per_slot_level.dice);
+      if (!extra) return { invalid: true };
+      for (var i = 0; i < slotLevel - spell.level; i++) {
+        base = base.concat(extra.map(function (term) { return Object.assign({}, term); }));
+      }
+    }
+    return { dice: base.length ? renderDice(base) : null, needs_character_level: false };
+  }
+
+  function isSharedDamageEffect(effect) {
+    if (!isObject(effect) || effect.kind !== 'damage' || !isObject(effect.target) ||
+        !isObject(effect.trigger) || effect.trigger.event_type !== 'spell_cast' ||
+        effect.target.entity_type !== 'creature') return false;
+    if (effect.target.role === 'all_eligible_creatures') return isObject(effect.target.area);
+    var count = effect.target.count;
+    return effect.target.role === 'selected_target' && isObject(count) &&
+      count.unit === 'creatures' && Number.isInteger(count.maximum) &&
+      count.maximum >= 2 && count.maximum <= MAX_TARGETS;
+  }
+
+  function castInputRequirements(spell, attackInstances, targetIds, slotLevel, caster) {
+    var required = [];
+    var targets = Array.isArray(targetIds) ? targetIds : [];
+    var casterLevel = isObject(caster) ? caster.total_character_level : null;
+    spell.effects.forEach(function (effect) {
+      if (!isSpellCastEffect(effect)) return;
+      var damage = damageExpression(effect, spell, slotLevel, casterLevel);
+      if (effect.kind === 'attack') {
+        var instances = (attackInstances || []).filter(function (instance) {
+          return instance.effect_id === effect.effect_id;
+        });
+        instances.forEach(function (instance) {
+          required.push({ kind: 'authorized_attack_roll', effect_id: effect.effect_id,
+            scope: 'attack_instance', attack_instance_id: instance.attack_instance_id,
+            target_id: instance.target_id });
+        });
+        if (damage.needs_character_level) {
+          required.push({ kind: 'total_character_level', effect_id: effect.effect_id });
+        } else if (damage.invalid) {
+          required.push({ kind: 'unsupported_damage_recipe', effect_id: effect.effect_id });
+        } else if (damage.dice) {
+          instances.forEach(function (instance) {
+            required.push({ kind: 'authorized_damage_roll', effect_id: effect.effect_id,
+              scope: 'attack_instance', attack_instance_id: instance.attack_instance_id,
+              target_id: instance.target_id, dice: damage.dice });
+          });
+        }
+      } else {
+        if (damage.needs_character_level) {
+          required.push({ kind: 'total_character_level', effect_id: effect.effect_id });
+        } else if (damage.invalid) {
+          required.push({ kind: 'unsupported_damage_recipe', effect_id: effect.effect_id });
+        } else if (damage.dice && effect.kind === 'damage') {
+          if (isSharedDamageEffect(effect)) {
+            required.push({ kind: 'authorized_damage_roll', effect_id: effect.effect_id,
+              scope: 'effect', target_id: null, dice: damage.dice });
+          } else {
+            targets.forEach(function (targetId) {
+              required.push({ kind: 'authorized_damage_roll', effect_id: effect.effect_id,
+                scope: 'target', target_id: targetId, dice: damage.dice });
+            });
+          }
+        }
+      }
+      if (effect.save && ABILITIES.indexOf(effect.save.ability) >= 0) {
+        targets.forEach(function (targetId) {
+          required.push({ kind: 'authorized_saving_throw', effect_id: effect.effect_id,
+            scope: 'target', target_id: targetId, ability: effect.save.ability });
+        });
+      }
+      if (effect.kind === 'special' || effect.kind === 'utility' || effect.kind === 'summon' || effect.kind === 'teleport') {
+        required.push({ kind: 'special_handler', effect_id: effect.effect_id });
+      }
+    });
+    return required;
+  }
   function renderDice(terms) {
     return terms.map(function (term, index) {
       var body = term.constant !== undefined ? String(term.constant) : String(term.count) + 'd' + String(term.sides);
