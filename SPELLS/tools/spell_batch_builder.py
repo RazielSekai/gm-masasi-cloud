@@ -805,7 +805,7 @@ def audit_save_outcomes(a):
     canonical = {}
     for batch_path in sorted((ROOT / BATCHES).glob("batch-*.json")):
         batch = read(batch_path)
-        if batch.get("ruleset") != "D&D 5e 2014":
+        if batch.get("ruleset") not in ("D&D 5e 2014", "D&D 5e (2014)"):
             raise BuildError(f"{batch_path.name}: 2014 dışı batch overlay denetimine giremez.")
         for spell in batch.get("spells", []):
             for effect in spell.get("effects", []):
