@@ -490,7 +490,7 @@ export async function preflightSpellSaveCast(
     return fail("SPELL_ENGINE_SAVE_RECEIPT_REQUIRED", "Kurtulma büyüsü için S-02 kurtulma makbuzu ve oyuncu hedefi gerekli.");
   }
   const contextResponse = await fetchImpl(
-    supabaseUrl.replace(/\\/+$/, "") + "/rest/v1/rpc/gm_v5_get_spell_save_cast_context_v2",
+    supabaseUrl.replace(/\/+$/, "") + "/rest/v1/rpc/gm_v5_get_spell_save_cast_context_v2",
     {
       method: "POST",
       headers: { apikey: serviceKey, "Content-Type": "application/json", Accept: "application/json" },
