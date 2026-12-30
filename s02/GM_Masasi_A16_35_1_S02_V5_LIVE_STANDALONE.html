@@ -6144,11 +6144,11 @@ ${stateControlFor(entity)}`:''}
     workspace.querySelector('[data-v5-scene-terrain-apply]')?.addEventListener('click',()=>{
       try{
         const raw=String(workspace.querySelector('#v5SceneDifficultTerrainCells')?.value||'');
-        const entries=raw.split(/[;\\n]+/).map(value=>value.trim()).filter(Boolean);
+        const entries=raw.split(/[;\n]+/).map(value=>value.trim()).filter(Boolean);
         if(entries.length>v5SceneState.scene.width*v5SceneState.scene.height)throw new Error('Zorlu arazi kare sayısı harita boyutunu aşamaz.');
         const seen=new Set();
         const cells=entries.map(entry=>{
-          const match=/^(\\d+)\\s*,\\s*(\\d+)$/.exec(entry);
+          const match=/^(\d+)\s*,\s*(\d+)$/.exec(entry);
           if(!match)throw new Error('Her kare X,Y biçiminde yazılmalı. Örnek: 6,5; 7,5');
           const x=Number(match[1]),y=Number(match[2]),key=x+','+y;
           if(x<0||y<0||x>=v5SceneState.scene.width||y>=v5SceneState.scene.height)
