@@ -45,12 +45,19 @@ jobs:
           body="$(mktemp)"
           headers="$(mktemp)"
           trap 'rm -f "$body" "$headers"' EXIT
-          curl --fail --silent --show-error --connect-timeout 15 --max-time 60 --retry 3 --retry-all-errors --retry-delay 3 \
+          curl --location --fail --silent --show-error --connect-timeout 15 --max-time 60 --retry 3 --retry-all-errors --retry-delay 3 \
             --dump-header "$headers" --output "$body" "${APP_URL}?smoke=${GITHUB_SHA}"
-          grep -qi '^content-type: text/html' "$headers"
-          grep -qi '<!doctype html' "$body"
-          grep -q 's02_dodge_action_v1' "$body"
-          grep -q "emailRedirectTo:window.location.href.split('#')\[0\]" "$body"
-          bytes="$(wc -c < "$body" | tr -d ' ')"
-          test "$bytes" -gt 1000000
-          echo "Public HTML check passed: ${bytes} bytes; Siper Al RPC present; email-confirmation return path patched."
+          python - "$headers" "$body" <<'PY'
+          from pathlib import Path
+          import sys
+
+          headers = Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace").lower()
+          html = Path(sys.argv[2]).read_text(encoding="utf-8")
+          assert any(line.startswith("content-type:") and "text/html" in line for line in headers.splitlines()), "Response is not text/html"
+          assert html.lstrip().lower().startswith("<!doctype html"), "HTML document doctype is missing"
+          assert "s02_dodge_action_v1" in html, "Siper Al RPC marker is missing"
+          assert "emailRedirectTo:window.location.href.split('#')[0]" in html, "Email return URL patch is missing"
+          size = len(html.encode("utf-8"))
+          assert size > 1_000_000, f"Unexpectedly small HTML response: {size} bytes"
+          print(f"Public HTML check passed: {size} bytes; content type, Siper Al RPC and email return path verified.")
+          PY
