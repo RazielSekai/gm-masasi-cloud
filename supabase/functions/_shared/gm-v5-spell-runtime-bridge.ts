@@ -509,39 +509,13 @@ export async function preflightSpellSaveCast(
   const contextValue = await contextResponse.json().catch(() => null);
   if (!isRecord(contextValue) || contextValue.status !== "ready" ||
       !isRecord(contextValue.save_context) || contextValue.save_context.status !== "ready" ||
-      !isRecord(contextValue.save_context.roll_receipt)) {
+      !isRecord(contextValue.save_context.roll_receipt) ||
+      !isRecord(contextValue.catalog_row) || !isRecord(contextValue.approved_sheet) ||
+      !isRecord(contextValue.approved_sheet.spellcasting) || !isRecord(contextValue.turn) ||
+      !isRecord(contextValue.resources) || !isRecord(contextValue.target_state)) {
     return fail("SPELL_ENGINE_SAVE_CONTEXT_INVALID", "S-02 makbuzu ile yetkili büyücü/karşılaşma bağlamı eşleşmiyor.", 409);
   }
   const saveContext = contextValue.save_context;
-
-  const contextResponse = await fetchImpl(
-    supabaseUrl.replace(/\/+$/, "") + "/rest/v1/rpc/gm_v5_get_spell_save_cast_context_v2",
-    {
-      method: "POST",
-      headers: { apikey: serviceKey, "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({
-        p_room_id: request.room_id, p_world_id: request.world_id, p_campaign_id: request.campaign_id,
-        p_encounter_id: payload.encounter_id, p_expected_revision: payload.expected_revision,
-        p_expected_character_revision: payload.expected_character_revision,
-        p_expected_turn_revision: payload.expected_turn_revision,
-        p_caster_member_id: payload.caster_member_id, p_spell_id: payload.spell_id,
-        p_slot_level: payload.slot_level, p_target_member_id: targetId,
-        p_s02_receipt_id: receiptId, p_operation_id: request.operation_id,
-        p_request_digest: request.request_digest,
-      }),
-      cache: "no-store",
-    },
-  ).catch(() => null);
-  if (!contextResponse?.ok) return fail("SPELL_ENGINE_CAST_CONTEXT_REJECTED", "Büyücü ve kaynak snapshot'ı doğrulanamadı.", 409);
-  const contextValue = await contextResponse.json().catch(() => null);
-  if (!isRecord(contextValue) || contextValue.status !== "ready" ||
-      !isRecord(contextValue.catalog_row) || !isRecord(contextValue.approved_sheet) ||
-      !isRecord(contextValue.approved_sheet.spellcasting) || !isRecord(contextValue.turn) ||
-      !isRecord(contextValue.resources) || !isRecord(contextValue.target_state) ||
-      contextValue.save_context?.roll_receipt?.receipt_id !== saveContext.roll_receipt.receipt_id) {
-    return fail("SPELL_ENGINE_CAST_CONTEXT_INVALID", "Büyücü, sıra veya kaynak bağlamı eksik.", 502);
-  }
-
   const globals = globalThis as unknown as RuntimeGlobals;
   const engine = globals.GMSpellEngineV1;
   const resolver = globals.GMSpellResolverV1;
