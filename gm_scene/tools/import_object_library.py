@@ -340,26 +340,32 @@ def inspect_png(data: bytes, expected_width: int, expected_height: int, asset_id
 
         if visible_pixels:
             bounds = [min_x, min_y, max_x + 1, max_y + 1]
+            visible_width_px, visible_height_px = max_x + 1 - min_x, max_y + 1 - min_y
             center_x, center_y = (min_x + max_x + 1) / 2, (min_y + max_y + 1) / 2
             center_offset_x, center_offset_y = center_x - width / 2, center_y - height / 2
-            center_deviation = (center_offset_x ** 2 + center_offset_y ** 2) ** 0.5
-            visible_width_pct = (max_x + 1 - min_x) / width * 100
-            visible_height_pct = (max_y + 1 - min_y) / height * 100
+            center_offset_magnitude = (center_offset_x ** 2 + center_offset_y ** 2) ** 0.5
+            visible_width_pct = visible_width_px / width * 100
+            visible_height_pct = visible_height_px / height * 100
+            bounds_area_pct = visible_width_px * visible_height_px / (width * height) * 100
         else:
             bounds = None
-            center_offset_x = center_offset_y = center_deviation = None
-            visible_width_pct = visible_height_pct = 0.0
+            visible_width_px = visible_height_px = 0
+            center_x = center_y = center_offset_x = center_offset_y = center_offset_magnitude = None
+            visible_width_pct = visible_height_pct = bounds_area_pct = 0.0
 
         alpha_diagnostics = {
             "threshold": 96,
             "alphaBoundsPx": bounds,
+            "visibleWidthPx": visible_width_px,
+            "visibleHeightPx": visible_height_px,
+            "visibleCenterPx": [center_x, center_y] if center_x is not None else None,
+            "centerOffsetPx": [center_offset_x, center_offset_y] if center_offset_x is not None else None,
             "visiblePixelCount": visible_pixels,
-            "visibleCoveragePct": visible_pixels / (width * height) * 100,
+            "visiblePixelCoveragePct": visible_pixels / (width * height) * 100,
+            "alphaBoundsAreaPct": bounds_area_pct,
             "visibleWidthPct": visible_width_pct,
             "visibleHeightPct": visible_height_pct,
-            "centerOffsetXpx": center_offset_x,
-            "centerOffsetYpx": center_offset_y,
-            "centerDeviationPx": center_deviation,
+            "centerOffsetMagnitudePx": center_offset_magnitude,
         }
 
     return {"width": width, "height": height, "hasAlpha": has_alpha, "alphaDiagnostics": alpha_diagnostics}
@@ -570,6 +576,8 @@ def build_manifest_and_files(zip_path: Path) -> tuple[dict[str, Any], dict[str, 
         normalizations: list[dict[str, str]] = []
         visual_review_candidates: list[dict[str, Any]] = []
         png_visual_analysed = 0
+        source_qa_compared_count = 0
+        source_qa_mismatch_count = 0
         seen_versions: set[tuple[str, str]] = set()
         for source in source_assets:
             if not isinstance(source, dict):
@@ -619,11 +627,40 @@ def build_manifest_and_files(zip_path: Path) -> tuple[dict[str, Any], dict[str, 
             if alpha_diagnostics is not None:
                 png_visual_analysed += 1
                 review_reasons = []
-                center_deviation = alpha_diagnostics.get("centerDeviationPx")
-                if center_deviation is not None and center_deviation > 32:
+                center_offset_magnitude = alpha_diagnostics.get("centerOffsetMagnitudePx")
+                if center_offset_magnitude is not None and center_offset_magnitude > 32:
                     review_reasons.append("alpha-center-offset-over-32px")
-                if alpha_diagnostics.get("visibleCoveragePct", 0) < 5:
-                    review_reasons.append("visible-alpha-under-5-percent")
+                if alpha_diagnostics.get("visiblePixelCoveragePct", 0) < 5:
+                    review_reasons.append("visible-alpha-pixels-under-5-percent")
+
+                source_qa = source.get("qaMetrics")
+                qa_mismatch_fields: list[str] = []
+                if isinstance(source_qa, dict) and source_qa.get("alphaBoundsPx") is not None:
+                    source_qa_compared_count += 1
+                    if source_qa.get("alphaThreshold", 96) == alpha_diagnostics["threshold"]:
+                        if source_qa.get("alphaBoundsPx") != alpha_diagnostics.get("alphaBoundsPx"):
+                            qa_mismatch_fields.append("alphaBoundsPx")
+                        for field in ("visibleWidthPx", "visibleHeightPx"):
+                            if field in source_qa and abs(float(source_qa[field]) - float(alpha_diagnostics[field])) > 0.51:
+                                qa_mismatch_fields.append(field)
+                        for field in ("visibleCenterPx", "centerDeviationPx"):
+                            current_pair = (
+                                alpha_diagnostics.get("visibleCenterPx") if field == "visibleCenterPx"
+                                else alpha_diagnostics.get("centerOffsetPx")
+                            )
+                            source_pair = source_qa.get(field)
+                            if (
+                                current_pair is not None and isinstance(source_pair, list) and len(source_pair) == 2
+                                and any(abs(float(source_pair[i]) - float(current_pair[i])) > 0.51 for i in range(2))
+                            ):
+                                qa_mismatch_fields.append(field)
+                        if "visibleCoveragePct" in source_qa and abs(
+                            float(source_qa["visibleCoveragePct"]) - float(alpha_diagnostics["alphaBoundsAreaPct"])
+                        ) > 0.05:
+                            qa_mismatch_fields.append("visibleCoveragePct")
+                    if qa_mismatch_fields:
+                        source_qa_mismatch_count += 1
+                        review_reasons.append("source-qa-metrics-stale")
                 if review_reasons:
                     review_placement, _ = normalize_legacy_placement(asset_id, source)
                     visual_review_candidates.append({
@@ -631,10 +668,11 @@ def build_manifest_and_files(zip_path: Path) -> tuple[dict[str, Any], dict[str, 
                         "name": str(source.get("name") or asset_id),
                         "placementType": review_placement,
                         "alphaBoundsPx": alpha_diagnostics.get("alphaBoundsPx"),
-                        "visibleCoveragePct": alpha_diagnostics.get("visibleCoveragePct"),
-                        "centerDeviationPx": center_deviation,
-                        "centerOffsetXpx": alpha_diagnostics.get("centerOffsetXpx"),
-                        "centerOffsetYpx": alpha_diagnostics.get("centerOffsetYpx"),
+                        "visiblePixelCoveragePct": alpha_diagnostics.get("visiblePixelCoveragePct"),
+                        "alphaBoundsAreaPct": alpha_diagnostics.get("alphaBoundsAreaPct"),
+                        "centerOffsetMagnitudePx": center_offset_magnitude,
+                        "centerOffsetPx": alpha_diagnostics.get("centerOffsetPx"),
+                        "qaMismatchFields": qa_mismatch_fields,
                         "reasons": review_reasons,
                     })
             expected_png = source_hash(source, "png")
@@ -845,9 +883,11 @@ def build_manifest_and_files(zip_path: Path) -> tuple[dict[str, Any], dict[str, 
                 "centerOffsetReviewCount": sum(
                     "alpha-center-offset-over-32px" in item["reasons"] for item in visual_review_candidates
                 ),
-                "lowCoverageReviewCount": sum(
-                    "visible-alpha-under-5-percent" in item["reasons"] for item in visual_review_candidates
+                "lowPixelCoverageReviewCount": sum(
+                    "visible-alpha-pixels-under-5-percent" in item["reasons"] for item in visual_review_candidates
                 ),
+                "sourceQaComparedCount": source_qa_compared_count,
+                "sourceQaMismatchCount": source_qa_mismatch_count,
                 "candidates": visual_review_candidates,
             },
             "packages": package_reports,
