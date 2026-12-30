@@ -1,0 +1,28 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/",
+      "destination": "/s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=600"
+        }
+      ]
+    }
+  ]
+}
