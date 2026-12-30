@@ -387,10 +387,12 @@ T('29. On iki mekânda 1200 seed boyunca dekor, yol, kabin ve yapı çakışmas�
  return checked+' bağımsız sahnede fiziksel yerleşim/çakışma denetimi geçti';
 });
 T('30. Gemi arma çizgileri kabin ve ambar alanlarından kırpılıyor',()=>{
+ const samples=(path,step=.12)=>{const out=[];for(let j=1;j<path.length;j++){const a=path[j-1],b=path[j],n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/step));for(let k=0;k<=n;k++){const t=k/n;out.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});}}return out;};
+ const inside=(b,p,pad=.04)=>p.x>=b.x-pad&&p.x<=b.x+b.w+pad&&p.y>=b.y-pad&&p.y<=b.y+b.h+pad;
  for(let i=0;i<60;i++){
   const s=G('gemi','RIGGING-CLEAR-'+i),g=s.geometry,obstacles=[...g.rooms,...g.hatches];
-  for(const path of g.rigging)for(const p of E.pathSamples(path,.12))for(const b of obstacles)
-   A.ok(!E.rectContainsPoint(b,p,.04),'Gemi arma halatı oda/ambar alanına giriyor: seed '+i);
+  for(const path of g.rigging)for(const p of samples(path))for(const b of obstacles)
+   A.ok(!inside(b,p),'Gemi arma halatı oda/ambar alanına giriyor: seed '+i);
  }
  return'60 seed boyunca arma çizgileri kabin ve ambar bölgelerine girmedi';
 });
