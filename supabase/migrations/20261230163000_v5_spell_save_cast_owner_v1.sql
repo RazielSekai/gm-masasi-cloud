@@ -906,6 +906,10 @@ BEGIN
     request_digest=p_request_digest,applied_at=clock_timestamp()
    WHERE receipt_id=v_damage_child.receipt_id
      AND operation_id IS NULL AND request_digest IS NULL AND applied_at IS NULL;
+  UPDATE gm_s02.spell_roll_receipts SET operation_id=p_operation_id,
+    request_digest=p_request_digest,applied_at=clock_timestamp()
+   WHERE receipt_id=v_damage_child.receipt_id
+     AND operation_id IS NULL AND request_digest IS NULL AND applied_at IS NULL;
   RETURN v_result||jsonb_build_object('save_receipt_id',v_child.receipt_id,
     'damage_receipt_id',v_damage_child.receipt_id,
     'save_success',v_child.success,'save_damage_outcome',v_outcome);
