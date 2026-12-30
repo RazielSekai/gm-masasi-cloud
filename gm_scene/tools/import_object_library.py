@@ -579,11 +579,24 @@ def build_manifest_and_files(zip_path: Path) -> tuple[dict[str, Any], dict[str, 
             layer_source = source.get("renderLayer", "object")
             if layer_source not in LAYER_MAP:
                 fail(f"Tanınmayan renderLayer: {asset_id}/{layer_source}")
-            placement = source.get("placementType", "floor")
+            placement_value = source.get("placementType")
+            placement = placement_value or "floor"
             if placement == "ground":
                 placement = "floor"
             if placement not in PLACEMENT_TYPES:
                 fail(f"Tanınmayan placementType: {asset_id}/{placement}")
+            if placement_value is None:
+                warnings.append({
+                    "assetId": asset_id,
+                    "code": "legacy-placement-defaulted-floor",
+                    "message": "Kaynakta placementType yok; geriye uyumluluk için floor varsayıldı. Duvar/tavan/güverte kullanımını gerekiyorsa içe aktarma sonrası gözden geçirin.",
+                })
+            if source.get("visualFootprintW") is None or source.get("visualFootprintH") is None:
+                warnings.append({
+                    "assetId": asset_id,
+                    "code": "visual-footprint-fallback",
+                    "message": "Açık visualFootprintW/H tanımlı değil; Harita Motoru görsel çakışma denetiminde footprintW/H değerlerine geri dönecek. Büyük/taşan çizimler için görsel footprint QA gereklidir.",
+                })
             allowed = source.get("allowedRotations")
             if allowed is not None:
                 if (
