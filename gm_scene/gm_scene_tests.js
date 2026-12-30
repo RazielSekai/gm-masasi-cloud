@@ -523,6 +523,17 @@ T('39. Son ikilide kritik yüzeyler dekoratif katmanların altında doğru sıra
  return'Zindan lahit detayları ve Tarikat Mabedi sunak/ritüel katman sırası doğrulandı';
 });
 
+T('40. Zorlu arazi kareleri haritada görünür ve sahne JSON turunda korunur',()=>{
+ const scene=G('han','MOVEMENT-TERRAIN-OVERLAY');
+ scene.geometry.movementTerrain={difficultCells:[{x:2,y:3},{x:3,y:3}]};
+ const copy=E.deserializeScene(E.serializeScene(scene));
+ const svg=E.renderToString(copy);
+ A.ok(svg.includes('id="movement-terrain-difficult"'));
+ A.ok(svg.includes('x="2" y="3"')&&svg.includes('x="3" y="3"'));
+ A.strictEqual(J(copy.geometry.movementTerrain),J(scene.geometry.movementTerrain));
+ A.strictEqual(J(copy.geometry),J(scene.geometry));
+ return 'iki zorlu kare render edildi; serialize/deserialize ve geometri kayıpsız';
+});
 for(const r of R)console.log(r[0].padEnd(6),r[1],r[2]?'→ '+r[2]:'');console.log('\nSonuç:',R.filter(r=>r[0]==='GEÇTİ').length+'/'+R.length,'geçti');process.exit(R.some(r=>r[0]==='KALDI')?1:0);
 
 // Batch 02 görsel katmanı kapsamı: Çöl, Tundra, Harabe, Gemi ve Malikâne; 150 seed denetimi test 35–36.
