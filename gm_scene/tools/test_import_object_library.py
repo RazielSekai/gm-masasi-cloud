@@ -171,8 +171,8 @@ class ImportObjectLibraryTests(unittest.TestCase):
 
 
     def test_webp_requires_real_image_chunk_and_checks_dimensions(self):
-        payload = b"\\x2f\\x00\\x00\\x00\\x00"
-        chunk = b"VP8L" + struct.pack("<I", len(payload)) + payload + b"\\x00"
+        payload = b"\x2f\x00\x00\x00\x00"
+        chunk = b"VP8L" + struct.pack("<I", len(payload)) + payload + b"\x00"
         body = b"WEBP" + chunk
         webp = b"RIFF" + struct.pack("<I", len(body)) + body
         info = inspect_webp(webp, 1, 1, "webp.asset")
@@ -194,11 +194,18 @@ class ImportObjectLibraryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "olay işleyicisi"):
             inspect_svg(svg, "svg.event-handler")
 
-    def test_png_pixel_budget_rejects_extreme_image_dimensions(self):
+def test_png_pixel_budget_rejects_extreme_image_dimensions(self):
         with tempfile.TemporaryDirectory() as tmp:
             archive = self.make_archive(Path(tmp))
             with zipfile.ZipFile(archive, "r") as src:
                 entries = {name: src.read(name) for name in src.namelist()}
+
+            def chunk(kind: bytes, payload: bytes) -> bytes:
+                crc = zlib.crc32(kind + payload) & 0xFFFFFFFF
+                return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", crc)
+
+            ihdr = struct.pack(">IIBBBBB", 8192, 8192, 8, 6, 0, 0, 0)
+            huge_header_png = b"\\x89PNG\\r\\n\\x1a\\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(b"")) + chunk(b"IEND", b"")
             for name in list(entries):
                 if name.endswith(".json"):
                     doc = json.loads(entries[name])
@@ -206,6 +213,8 @@ class ImportObjectLibraryTests(unittest.TestCase):
                         doc["assets"][0]["widthPx"] = 8192
                         doc["assets"][0]["heightPx"] = 8192
                     entries[name] = json.dumps(doc, ensure_ascii=False).encode()
+                elif name.endswith(".png"):
+                    entries[name] = huge_header_png
             with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as dst:
                 for name, data in entries.items():
                     dst.writestr(name, data)
