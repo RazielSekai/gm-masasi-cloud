@@ -779,7 +779,7 @@ test('saving throw auto-failure overrides a total that would otherwise meet the 
     save_dc: 12,
     roll_receipts: [damage, save],
   }));
-  assert.equal(result.status, 'resolved');
+  assert.equal(result.status, 'resolved', JSON.stringify({ code: result.code, message: result.message, required_inputs: result.required_inputs }));
   assert.equal(result.mechanical_result.targets[0].outcome, 'failure');
   assert.equal(result.event_drafts[0].payload.amount, 5);
 });
