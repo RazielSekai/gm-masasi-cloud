@@ -276,6 +276,36 @@ test('Yoğun objeli han yerleşimi çoklu seed altında çakışmasız ve determ
  }
 });
 
+test('Gemi, malikâne ve kale üreticilerinin gerçek duvar çizgileri doğrulanıyor',()=>{
+ for(const type of ['gemi','malikane','kale']){
+  for(const placementType of ['wall','wall_mount']){
+   const s=E.generateScene({type,seed:'REAL-WALL-'+type+'-'+placementType});
+   const segment=(s.geometry.walls||[]).find(line=>Array.isArray(line)&&line.length===4&&line.every(Number.isFinite));
+   assert.ok(segment,type+' üreticisi duvar segmenti vermeli');
+   const asset={...ASSETS.assets[5],assetId:'real.'+type+'.'+placementType,placementType};
+   const manifest={manifestVersion:1,assets:[asset]};
+   const x=(segment[0]+segment[2])/2,y=(segment[1]+segment[3])/2;
+   E.addEntity(s,{kind:'object',id:'e-real-wall',assetId:asset.assetId,assetVersion:asset.version,x,y},manifest);
+   assert.equal(E.auditScenePlacements(s,manifest).issues.length,0,type+'/'+placementType+' duvar segmenti kabul edilmeli');
+  }
+ }
+});
+
+test('Gemi üreticisinin gerçek deck alanı güverte nesneleri için kullanılıyor',()=>{
+ const s=E.generateScene({type:'gemi',seed:'REAL-DECK-SURFACE'});
+ const deck=s.geometry.deck;
+ assert.ok(deck&&Number.isFinite(deck.x)&&Number.isFinite(deck.y)&&Number.isFinite(deck.w)&&Number.isFinite(deck.h));
+ const asset={...ASSETS.assets[0],assetId:'real.ship.deck-crate',placementType:'deck'};
+ const manifest={manifestVersion:1,assets:[asset]};
+ const request={kind:'object',assetId:asset.assetId,assetVersion:asset.version,x:deck.x+deck.w/2,y:deck.y+deck.h/2};
+ E.addEntity(s,{...request,id:'e-real-deck'},manifest);
+ assert.equal(E.auditScenePlacements(s,manifest).issues.length,0);
+ const outside=E.generateScene({type:'gemi',seed:'REAL-DECK-OUTSIDE'});
+ const outsideDeck=outside.geometry.deck;
+ E.addEntity(outside,{...request,id:'e-real-deck-out',x:outsideDeck.x-1.5,y:outsideDeck.y+outsideDeck.h/2},manifest);
+ assert.ok(E.auditScenePlacements(outside,manifest).issues.some(issue=>issue.code==='deck-surface-mismatch'));
+});
+
 test('Su, çatı ve tavan objeleri için yüzey kuralı yoksa güvenli hata veriliyor',()=>{
  for(const placementType of ['water','roof','ceiling']){
   const asset={...ASSETS.assets[5],assetId:'profile.'+placementType,placementType};
@@ -288,4 +318,4 @@ test('Su, çatı ve tavan objeleri için yüzey kuralı yoksa güvenli hata veri
   assert.ok(E.auditScenePlacements(r,manifest).issues.some(issue=>issue.code==='unsupported-placement-type'));
  }
 });
-process.stdout.write('\n'+passed+'/21 asset yerleşim kabul testi başarılı.\n');
+process.stdout.write('\n'+passed+'/23 asset yerleşim kabul testi başarılı.\n');
