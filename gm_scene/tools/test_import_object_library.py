@@ -11,7 +11,7 @@ import zlib
 from pathlib import Path
 
 from import_object_library import (
-    build_manifest_and_files, safe_relative_path, inspect_svg, inspect_webp,
+    build_manifest_and_files, safe_relative_path, inspect_svg, inspect_webp, inspect_png,
     normalize_legacy_placement, normalize_visual_footprint,
 )
 
@@ -25,6 +25,21 @@ class ImportObjectLibraryTests(unittest.TestCase):
         ihdr = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
         raw = b"".join(b"\x00" + (pixel * width) for _ in range(height))
         return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
+
+    @staticmethod
+    def png_rgba_region(width: int, height: int, bounds: tuple[int, int, int, int]) -> bytes:
+        def chunk(kind: bytes, payload: bytes) -> bytes:
+            crc = zlib.crc32(kind + payload) & 0xFFFFFFFF
+            return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", crc)
+        left, top, right, bottom = bounds
+        rows = []
+        for y in range(height):
+            row = bytearray()
+            for x in range(width):
+                row.extend(b"\xff\xff\xff\xff" if left <= x < right and top <= y < bottom else b"\x00\x00\x00\x00")
+            rows.append(b"\x00" + bytes(row))
+        ihdr = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+        return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(b"".join(rows))) + chunk(b"IEND", b"")
     def make_archive(self, root: Path, *, bad_hash: bool = False) -> Path:
         archive_path = root / "library.zip"
         image = self.png_rgba(1, 1)
@@ -304,7 +319,23 @@ class ImportObjectLibraryTests(unittest.TestCase):
             n["code"] == "visual-footprint-normalized"
             for n in report["normalizations"]
         ))
+        self.assertEqual(report["visualDiagnostics"]["analysedPngCount"], 1)
+        self.assertEqual(report["visualDiagnostics"]["reviewCandidateCount"], 1)
+        self.assertIn(
+            "visible-alpha-under-5-percent",
+            report["visualDiagnostics"]["candidates"][0]["reasons"],
+        )
         self.assertTrue(any(path.endswith(".png") for path in files))
+
+    def test_png_alpha_geometry_diagnostics_measure_bounds_and_center_offset(self):
+        image = self.png_rgba_region(128, 128, (80, 10, 120, 40))
+        info = inspect_png(image, 128, 128, "prop.offset-test")
+        diagnostics = info["alphaDiagnostics"]
+        self.assertEqual(diagnostics["alphaBoundsPx"], [80, 10, 120, 40])
+        self.assertAlmostEqual(diagnostics["centerOffsetXpx"], 36.0)
+        self.assertAlmostEqual(diagnostics["centerOffsetYpx"], -39.0)
+        self.assertAlmostEqual(diagnostics["centerDeviationPx"], 53.08, places=2)
+        self.assertAlmostEqual(diagnostics["visibleCoveragePct"], 7.324, places=3)
 
     def test_svg_scripts_and_external_references_are_rejected(self):
         for svg in (
