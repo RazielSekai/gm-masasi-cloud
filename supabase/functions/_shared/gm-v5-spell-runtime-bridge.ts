@@ -850,7 +850,8 @@ export async function preflightSpellAreaSaveCast(
 
   const saveDc=Number(context.save_dc);
   const saveAbility=canonicalSavingAbility(save.ability);
-  if(!saveAbility || !Number.isSafeInteger(saveDc) || saveDc<1 || saveDc>40) {
+  if(!saveAbility || canonicalSavingAbility(context.save_ability)!==saveAbility ||
+     !Number.isSafeInteger(saveDc) || saveDc<1 || saveDc>40) {
     return fail("SPELL_ENGINE_AREA_SAVE_DC_INVALID","Büyünün kurtulma yeteneği veya DC değeri geçersiz.",409);
   }
   const targetSnapshots:AnyRecord={};
@@ -867,7 +868,7 @@ export async function preflightSpellAreaSaveCast(
     if(row.kind!=="saving_throw" || row.scope!=="target" || row.effect_id!==effectId ||
        row.spell_id!==payload.spell_id || row.target_id!==targetId ||
        row.target_state_revision!==state.state_revision ||
-       row.ability!==saveAbility || row.dc!==saveDc ||
+       canonicalSavingAbility(row.ability)!==saveAbility || row.dc!==saveDc ||
        !sameNumber(row.total,result.total) || row.success!==result.success ||
        row.receipt_id!==result.receipt_id || row.auto_failure!==result.auto_failure ||
        !Number.isSafeInteger(row.natural) || row.natural<1 || row.natural>20 ||
