@@ -9,7 +9,7 @@ import struct
 import zlib
 from pathlib import Path
 
-from import_object_library import build_manifest_and_files, safe_relative_path, inspect_svg
+from import_object_library import build_manifest_and_files, safe_relative_path, inspect_svg, inspect_webp
 
 
 class ImportObjectLibraryTests(unittest.TestCase):
@@ -167,6 +167,49 @@ class ImportObjectLibraryTests(unittest.TestCase):
                 for name, data in entries.items():
                     dst.writestr(name, data)
             with self.assertRaisesRegex(ValueError, "PNG imzası"):
+                build_manifest_and_files(archive)
+
+
+    def test_webp_requires_real_image_chunk_and_checks_dimensions(self):
+        payload = b"\\x2f\\x00\\x00\\x00\\x00"
+        chunk = b"VP8L" + struct.pack("<I", len(payload)) + payload + b"\\x00"
+        body = b"WEBP" + chunk
+        webp = b"RIFF" + struct.pack("<I", len(body)) + body
+        info = inspect_webp(webp, 1, 1, "webp.asset")
+        self.assertEqual((info["width"], info["height"]), (1, 1))
+        self.assertFalse(info["hasAlpha"])
+
+        vp8x = bytes([0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+        header_only_chunk = b"VP8X" + struct.pack("<I", len(vp8x)) + vp8x
+        header_only_body = b"WEBP" + header_only_chunk
+        header_only = b"RIFF" + struct.pack("<I", len(header_only_body)) + header_only_body
+        with self.assertRaisesRegex(ValueError, "görüntü chunk"):
+            inspect_webp(header_only, 1, 1, "webp.header-only")
+
+        with self.assertRaisesRegex(ValueError, "metadata ile uyuşmuyor"):
+            inspect_webp(webp, 2, 1, "webp.bad-size")
+
+    def test_svg_event_handler_attributes_are_rejected(self):
+        svg = b'<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>'
+        with self.assertRaisesRegex(ValueError, "olay işleyicisi"):
+            inspect_svg(svg, "svg.event-handler")
+
+    def test_png_pixel_budget_rejects_extreme_image_dimensions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = self.make_archive(Path(tmp))
+            with zipfile.ZipFile(archive, "r") as src:
+                entries = {name: src.read(name) for name in src.namelist()}
+            for name in list(entries):
+                if name.endswith(".json"):
+                    doc = json.loads(entries[name])
+                    if "assets" in doc:
+                        doc["assets"][0]["widthPx"] = 8192
+                        doc["assets"][0]["heightPx"] = 8192
+                    entries[name] = json.dumps(doc, ensure_ascii=False).encode()
+            with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as dst:
+                for name, data in entries.items():
+                    dst.writestr(name, data)
+            with self.assertRaisesRegex(ValueError, "piksel bütçesi"):
                 build_manifest_and_files(archive)
 
     def test_duplicate_zip_members_are_rejected(self):
