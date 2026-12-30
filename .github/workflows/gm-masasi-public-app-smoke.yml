@@ -46,7 +46,9 @@ jobs:
           headers="$(mktemp)"
           trap 'rm -f "$body" "$headers"' EXIT
           curl --location --fail --silent --show-error --connect-timeout 15 --max-time 60 --retry 3 --retry-all-errors --retry-delay 3 \
-            --dump-header "$headers" --output "$body" "${APP_URL}?smoke=${GITHUB_SHA}"
+            --header "Accept: text/html" --dump-header "$headers" --output "$body" "${APP_URL}?smoke=${GITHUB_SHA}"
+          echo "HTTP response headers:"
+          grep -iE '^(HTTP/|content-type:|content-length:|location:|content-disposition:|x-gm-masasi-)' "$headers" || true
           python - "$headers" "$body" <<'PY'
           from pathlib import Path
           import sys
