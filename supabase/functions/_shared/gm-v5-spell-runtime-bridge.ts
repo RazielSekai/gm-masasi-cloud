@@ -516,6 +516,14 @@ export async function preflightSpellSaveCast(
     return fail("SPELL_ENGINE_SAVE_CONTEXT_INVALID", "S-02 makbuzu ile yetkili büyücü/karşılaşma bağlamı eşleşmiyor.", 409);
   }
   const saveContext = contextValue.save_context;
+  const damageContext = contextValue.damage_context;
+  if (!isRecord(damageContext) || damageContext.kind !== "damage" ||
+      damageContext.scope !== "target" || damageContext.target_id !== targetId ||
+      damageContext.effect_id !== payload.save_effect_id || damageContext.critical !== false ||
+      typeof damageContext.dice_expression !== "string" ||
+      !Number.isSafeInteger(damageContext.total) || !Array.isArray(damageContext.dice)) {
+    return fail("SPELL_ENGINE_DAMAGE_RECEIPT_INVALID", "S-02 hasar makbuzu bulunamadı veya hedefle eşleşmiyor.", 409);
+  }
   const globals = globalThis as unknown as RuntimeGlobals;
   const engine = globals.GMSpellEngineV1;
   const resolver = globals.GMSpellResolverV1;
@@ -546,8 +554,8 @@ export async function preflightSpellSaveCast(
       roll.target_id !== targetId || roll.ability !== save.ability ||
       !Number.isSafeInteger(roll.total) || !Number.isSafeInteger(saveContext.save_dc) ||
       !sameNumber(roll.dc, saveContext.save_dc) || typeof roll.total !== "number" ||
-      typeof saveContext.save_dc !== "number" ||
-      typeof roll.success !== "boolean" || roll.success !== (roll.total >= saveContext.save_dc)) {
+      typeof saveContext.save_dc !== "number" || typeof roll.success !== "boolean" ||
+      typeof roll.auto_failure !== "boolean") {
     return fail("SPELL_ENGINE_SAVE_RECEIPT_INVALID", "S-02 kurtulma makbuzu yetenek, hedef veya DC ile uyuşmuyor.");
   }
   const casterLevel = Number(contextValue.approved_sheet.level);
@@ -591,16 +599,34 @@ export async function preflightSpellSaveCast(
       [targetId]: { actorId: targetId, armorClass: Number(contextValue.target_state.armor_class),
         stateRevision: Number(saveContext.target_state_revision) },
     },
-    roll_receipts: [{
-      ...binding,
-      receipt_id: roll.receipt_id, effect_id: roll.effect_id, kind: "saving_throw",
-      scope: "target", target_id: roll.target_id, ability: roll.ability,
-      total: roll.total, success: roll.success, natural: roll.natural,
-    }],
-    verifyReceipt: (candidate: AnyRecord) => candidate.receipt_id === roll.receipt_id &&
-      candidate.kind === "saving_throw" && candidate.effect_id === effect.effect_id &&
-      candidate.target_id === targetId && candidate.ability === save.ability &&
-      sameNumber(candidate.total, roll.total),
+    roll_receipts: [
+      {
+        ...binding,
+        receipt_id: damageContext.receipt_id, effect_id: damageContext.effect_id, kind: "damage",
+        scope: "target", target_id: damageContext.target_id,
+        dice_expression: damageContext.dice_expression, critical: false,
+        total: damageContext.total,
+      },
+      {
+        ...binding,
+        receipt_id: roll.receipt_id, effect_id: roll.effect_id, kind: "saving_throw",
+        scope: "target", target_id: roll.target_id, ability: roll.ability,
+        total: roll.total, success: roll.success, natural: roll.natural,
+        auto_failure: roll.auto_failure,
+      },
+    ],
+    verifyReceipt: (candidate: AnyRecord) => {
+      if (candidate.kind === "damage") {
+        return candidate.receipt_id === damageContext.receipt_id &&
+          candidate.effect_id === effect.effect_id && candidate.target_id === targetId &&
+          candidate.dice_expression === damageContext.dice_expression &&
+          candidate.critical === false && sameNumber(candidate.total, damageContext.total);
+      }
+      return candidate.receipt_id === roll.receipt_id &&
+        candidate.kind === "saving_throw" && candidate.effect_id === effect.effect_id &&
+        candidate.target_id === targetId && candidate.ability === save.ability &&
+        sameNumber(candidate.total, roll.total);
+    },
   });
   if (!isRecord(resolverResult) || resolverResult.status !== "resolved" ||
       !Array.isArray(resolverResult.event_drafts)) {
