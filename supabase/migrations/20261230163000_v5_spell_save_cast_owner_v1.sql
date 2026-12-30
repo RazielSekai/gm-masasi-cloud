@@ -192,7 +192,7 @@ BEGIN
      OR v_damage.encounter_id IS DISTINCT FROM p_encounter_id
      OR v_damage.encounter_revision IS DISTINCT FROM p_expected_revision
      OR v_damage.sheet_revision IS DISTINCT FROM v_target_binding.revision
-     OR v_damage.turn_no IS DISTINCT FROM v_save->'roll_receipt'->>'turn_no'
+     OR v_damage.turn_no IS DISTINCT FROM v_parent.turn_no
      OR v_damage.caster_member_id IS DISTINCT FROM p_caster_member_id
      OR v_damage.caster_sheet_revision IS DISTINCT FROM v_binding.revision
      OR v_damage.caster_state_revision IS DISTINCT FROM v_caster.state_revision
