@@ -16,6 +16,19 @@ type RuntimeGlobals = {
   GMSpellCatalogAdapterV1?: CatalogApi;
 };
 
+
+function canonicalSavingAbility(value: unknown): string | null {
+  const aliases: Record<string, string> = {
+    str: "strength", strength: "strength",
+    dex: "dexterity", dexterity: "dexterity",
+    con: "constitution", constitution: "constitution",
+    int: "intelligence", intelligence: "intelligence",
+    wis: "wisdom", wisdom: "wisdom",
+    cha: "charisma", charisma: "charisma",
+  };
+  return typeof value === "string" ? aliases[value.trim().toLowerCase()] ?? null : null;
+}
+
 function asRecordArray(value: unknown): AnyRecord[] {
   return Array.isArray(value) ? value.filter(isRecord) : [];
 }
@@ -550,8 +563,10 @@ export async function preflightSpellSaveCast(
   }
 
   const roll = saveContext.roll_receipt as AnyRecord;
+  const resolverSaveAbility = canonicalSavingAbility(save.ability);
+  const receiptSaveAbility = canonicalSavingAbility(roll.ability);
   if (roll.kind !== "saving_throw" || roll.scope !== "target" || roll.effect_id !== effect.effect_id ||
-      roll.target_id !== targetId || roll.ability !== save.ability ||
+      roll.target_id !== targetId || !resolverSaveAbility || receiptSaveAbility !== resolverSaveAbility ||
       !Number.isSafeInteger(roll.total) || !Number.isSafeInteger(saveContext.save_dc) ||
       !sameNumber(roll.dc, saveContext.save_dc) || typeof roll.total !== "number" ||
       typeof saveContext.save_dc !== "number" || typeof roll.success !== "boolean" ||
@@ -610,7 +625,7 @@ export async function preflightSpellSaveCast(
       {
         ...binding,
         receipt_id: roll.receipt_id, effect_id: roll.effect_id, kind: "saving_throw",
-        scope: "target", target_id: roll.target_id, ability: roll.ability,
+        scope: "target", target_id: roll.target_id, ability: resolverSaveAbility,
         total: roll.total, success: roll.success, natural: roll.natural,
         auto_failure: roll.auto_failure,
       },
@@ -624,7 +639,7 @@ export async function preflightSpellSaveCast(
       }
       return candidate.receipt_id === roll.receipt_id &&
         candidate.kind === "saving_throw" && candidate.effect_id === effect.effect_id &&
-        candidate.target_id === targetId && candidate.ability === save.ability &&
+        candidate.target_id === targetId && candidate.ability === resolverSaveAbility &&
         sameNumber(candidate.total, roll.total);
     },
   });
