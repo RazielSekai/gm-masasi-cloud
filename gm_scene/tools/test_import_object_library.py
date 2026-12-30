@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import tempfile
@@ -14,12 +15,12 @@ from import_object_library import build_manifest_and_files, safe_relative_path, 
 
 class ImportObjectLibraryTests(unittest.TestCase):
     @staticmethod
-    def png_rgba(width: int = 1, height: int = 1) -> bytes:
+    def png_rgba(width: int = 1, height: int = 1, pixel: bytes = b"\x00\x00\x00\x00") -> bytes:
         def chunk(kind: bytes, payload: bytes) -> bytes:
             crc = zlib.crc32(kind + payload) & 0xFFFFFFFF
             return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", crc)
         ihdr = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
-        raw = b"".join(b"\x00" + (b"\x00\x00\x00\x00" * width) for _ in range(height))
+        raw = b"".join(b"\x00" + (pixel * width) for _ in range(height))
         return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
     def make_archive(self, root: Path, *, bad_hash: bool = False) -> Path:
         archive_path = root / "library.zip"
@@ -110,6 +111,90 @@ class ImportObjectLibraryTests(unittest.TestCase):
         self.assertEqual(asset["sourceMetadata"]["sourceAsset"]["gameplayProperties"]["doorState"], "closed")
         self.assertIn("assets/prop_door_01/1.2.0.png", files)
         self.assertIn("source/prop_door_01/1.2.0.svg", files)
+
+
+    def test_legacy_png_svg_manifest_aliases_are_normalized(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = self.make_archive(Path(tmp))
+            with zipfile.ZipFile(archive, "r") as source:
+                entries = {name: source.read(name) for name in source.namelist()}
+            for name in list(entries):
+                if name.endswith(".json"):
+                    doc = json.loads(entries[name])
+                    if "assets" in doc:
+                        for asset in doc["assets"]:
+                            asset["format"] = "png+svg"
+                            asset["source"] = asset.pop("sourceFile")
+                            asset.pop("sourceFormat", None)
+                            asset["sha256"] = {
+                                "png": asset.pop("sha256Png"),
+                                "svg": asset.pop("sha256Svg"),
+                            }
+                            asset["renderLayer"] = "environment"
+                            asset["placementType"] = "ground"
+                    entries[name] = json.dumps(doc, ensure_ascii=False).encode()
+            with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as target:
+                for name, data in entries.items():
+                    target.writestr(name, data)
+            manifest, files, report = build_manifest_and_files(archive)
+        asset = manifest["assets"][0]
+        self.assertEqual(report["assetCount"], 1)
+        self.assertEqual(asset["format"], "png")
+        self.assertEqual(asset["renderLayer"], "fiziksel-nesne")
+        self.assertEqual(asset["placementType"], "floor")
+        self.assertIn("source/prop_door_01/1.2.0.svg", files)
+        self.assertEqual(asset["sourceMetadata"]["sourceAsset"]["format"], "png+svg")
+
+    def test_embedded_png_svg_is_allowed_only_when_it_matches_primary_png(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = self.make_archive(Path(tmp))
+            image = self.png_rgba()
+            svg = (
+                b'<svg xmlns="http://www.w3.org/2000/svg"><image width="1" height="1" '
+                b'href="data:image/png;base64,' + base64.b64encode(image) + b'"/></svg>'
+            )
+            with zipfile.ZipFile(archive, "r") as source:
+                entries = {name: source.read(name) for name in source.namelist()}
+            svg_path = next(name for name in entries if name.endswith("prop_door_01.svg"))
+            entries[svg_path] = svg
+            svg_hash = hashlib.sha256(svg).hexdigest()
+            for name in list(entries):
+                if name.endswith(".json"):
+                    doc = json.loads(entries[name])
+                    if "assets" in doc:
+                        doc["assets"][0]["sha256Svg"] = svg_hash
+                    entries[name] = json.dumps(doc, ensure_ascii=False).encode()
+            with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as target:
+                for name, data in entries.items():
+                    target.writestr(name, data)
+            manifest, files, report = build_manifest_and_files(archive)
+        self.assertIn("source/prop_door_01/1.2.0.svg", files)
+        self.assertTrue(any(w["code"] == "embedded-raster-svg" for w in report["warnings"]))
+
+    def test_embedded_png_svg_mismatch_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = self.make_archive(Path(tmp))
+            embedded = self.png_rgba(1, 1, b"\xff\x00\x00\xff")
+            svg = (
+                b'<svg xmlns="http://www.w3.org/2000/svg"><image width="1" height="1" '
+                b'href="data:image/png;base64,' + base64.b64encode(embedded) + b'"/></svg>'
+            )
+            with zipfile.ZipFile(archive, "r") as source:
+                entries = {name: source.read(name) for name in source.namelist()}
+            svg_path = next(name for name in entries if name.endswith("prop_door_01.svg"))
+            entries[svg_path] = svg
+            svg_hash = hashlib.sha256(svg).hexdigest()
+            for name in list(entries):
+                if name.endswith(".json"):
+                    doc = json.loads(entries[name])
+                    if "assets" in doc:
+                        doc["assets"][0]["sha256Svg"] = svg_hash
+                    entries[name] = json.dumps(doc, ensure_ascii=False).encode()
+            with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as target:
+                for name, data in entries.items():
+                    target.writestr(name, data)
+            with self.assertRaisesRegex(ValueError, "ana görselle uyuşmuyor"):
+                build_manifest_and_files(archive)
 
     def test_stateful_object_variants_remain_state_options(self):
         with tempfile.TemporaryDirectory() as tmp:
