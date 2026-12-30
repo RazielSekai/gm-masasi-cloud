@@ -1219,6 +1219,102 @@ BEGIN
      RAISE EXCEPTION 'V5_ROGUE_SNEAK_ATTACK_NOT_RESET_ON_TURN_ADVANCE';
    END IF;
 
+   -- Natural 1 and natural 20 are guaranteed boundaries, not probabilistic coverage.
+   -- Search deterministic PostgreSQL seeds against the real authenticated attack RPC:
+   -- no assumptions are made about helper/trigger calls consuming random values.
+   SELECT * INTO v_encounter
+     FROM gm_combat.encounters
+    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+   SELECT * INTO v_room_row FROM public.dnd_rooms WHERE id=v_room;
+   PERFORM set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000002',true);
+   UPDATE gm_combat.turn_economy
+      SET actor_id=v_pc_two::text,action_used=false,bonus_action_used=false,
+          sneak_attack_used=false,two_weapon_attack_eligible=false,
+          attack_action_weapon_instance_id=NULL,revision=revision+1,
+          updated_at=clock_timestamp()
+    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+   UPDATE gm_combat.combatant_states
+      SET armor_class=40,hit_points=100,maximum_hit_points=100,
+          state_revision=state_revision+1,updated_at=clock_timestamp()
+    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_goblin;
+
+   -- Natural 1 must miss even when its numeric total meets the target AC.
+   UPDATE gm_combat.combatant_states
+      SET armor_class=1,state_revision=state_revision+1,updated_at=clock_timestamp()
+    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_goblin;
+   v_expected_natural:=0;
+   FOR v_attempt IN 1..400 LOOP
+     BEGIN
+       PERFORM setseed((v_attempt::double precision-200.5)/200.5);
+       v_marker:=format('[[SALDIRI_ISTEGI:%s:%s:%s:normal]]',
+         v_pc_two::text,v_goblin,'weapon-short-sword-pc2');
+       INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+       VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Doğal 1 sınır testi. '||v_marker,'party')
+       RETURNING id INTO v_gm_message_id;
+       v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
+       v_expected_natural:=(v_result->'result'->>'natural')::integer;
+       -- Roll receipts are deliberately rolled back after inspecting the real
+       -- RPC result, so the next independent trial has no pending prior receipt.
+       RAISE EXCEPTION USING ERRCODE='PZ001',MESSAGE='rollback natural-1 trial';
+     EXCEPTION WHEN SQLSTATE 'PZ001' THEN
+       NULL;
+     END;
+     EXIT WHEN v_expected_natural=1;
+   END LOOP;
+   IF v_expected_natural<>1
+      OR v_result->'result'->>'natural_1'<>'true'
+      OR v_result->'result'->>'natural_20'<>'false'
+      OR v_result->'result'->>'critical'<>'false'
+      OR v_result->'result'->>'hit'<>'false'
+      OR (v_result->'result'->>'target_ac')::integer<>1
+      OR (v_result->'result'->>'total')::integer<(v_result->'result'->>'target_ac')::integer
+      OR jsonb_array_length(v_result->'result'->'damage_dice')<>0
+      OR (v_result->'result'->>'damage_total')::integer<>0 THEN
+     RAISE EXCEPTION 'S02_NATURAL_1_MUST_MISS_WITHOUT_DAMAGE: %',v_result;
+   END IF;
+
+   -- Natural 20 must hit below AC threshold and double the weapon damage dice.
+   UPDATE gm_combat.combatant_states
+      SET armor_class=40,state_revision=state_revision+1,updated_at=clock_timestamp()
+    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_goblin;
+   v_expected_natural:=0;
+   FOR v_attempt IN 1..400 LOOP
+     BEGIN
+       PERFORM setseed((v_attempt::double precision-200.5)/200.5);
+       v_marker:=format('[[SALDIRI_ISTEGI:%s:%s:%s:normal]]',
+         v_pc_two::text,v_goblin,'weapon-short-sword-pc2');
+       INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+       VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Doğal 20 kritik sınır testi. '||v_marker,'party')
+       RETURNING id INTO v_gm_message_id;
+       v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
+       v_expected_natural:=(v_result->'result'->>'natural')::integer;
+       RAISE EXCEPTION USING ERRCODE='PZ001',MESSAGE='rollback natural-20 trial';
+     EXCEPTION WHEN SQLSTATE 'PZ001' THEN
+       NULL;
+     END;
+     EXIT WHEN v_expected_natural=20;
+   END LOOP;
+   IF v_expected_natural<>20
+      OR v_result->'result'->>'natural_20'<>'true'
+      OR v_result->'result'->>'natural_1'<>'false'
+      OR v_result->'result'->>'critical'<>'true'
+      OR v_result->'result'->>'hit'<>'true'
+      OR (v_result->'result'->>'target_ac')::integer<>40
+      OR (v_result->'result'->>'total')::integer>=(v_result->'result'->>'target_ac')::integer
+      OR v_result->'result'->>'damage_dice_formula'<>'1d6'
+      OR jsonb_array_length(v_result->'result'->'damage_dice')<>2
+      OR (v_result->'result'->>'damage_dice_total')::integer NOT BETWEEN 2 AND 12
+      OR v_result->'result'->>'sneak_attack_applied'<>'true'
+      OR (v_result->'result'->>'sneak_attack_dice_count')::integer<>2
+      OR jsonb_array_length(v_result->'result'->'sneak_attack_dice')<>2
+      OR (v_result->'result'->>'sneak_attack_dice_total')::integer NOT BETWEEN 2 AND 12
+      OR (v_result->'result'->>'damage_total')::integer <>
+         greatest(0,(v_result->'result'->>'damage_dice_total')::integer+
+                    (v_result->'result'->>'damage_flat_bonus')::integer)
+           +(v_result->'result'->>'sneak_attack_dice_total')::integer THEN
+     RAISE EXCEPTION 'S02_NATURAL_20_MUST_CRIT_AND_DOUBLE_DAMAGE_DICE: %',v_result;
+   END IF;
+
    -- Do not leak the temporary map fixture into the following scene-binding acceptance.
    DELETE FROM gm_scene.room_scenes WHERE room_id=v_room;
 
