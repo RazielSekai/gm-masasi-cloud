@@ -152,6 +152,19 @@ BEGIN
       'error_code','S02_SPELL_ATTACK_OPERATION_DIGEST_MISMATCH');
   END IF;
 
+  -- A same-operation retry is resolved by the original Owner's idempotent branch.
+  -- The live encounter/target revisions may have advanced because the first cast
+  -- already committed; do not compare those new revisions to the original roll.
+  IF v_parent.spell_cast_applied_at IS NOT NULL THEN
+    RETURN public.gm_v5_cast_spell_owner_v2(
+      p_room_id,p_world_id,p_campaign_id,p_encounter_id,p_expected_revision,
+      p_expected_character_revision,p_expected_turn_revision,p_gm_user_id,
+      p_caster_member_id,p_command_id,p_operation_id,p_request_id,p_idempotency_key,
+      p_request_digest,p_spell_id,p_slot_level,p_components_validated,p_attack_results,
+      p_effects,p_s02_receipt_id
+    );
+  END IF;
+
   v_expected:=CASE WHEN coalesce((v_roll->>'hit')::boolean,false) THEN 2 ELSE 1 END;
   SELECT count(*) INTO v_count FROM gm_s02.spell_roll_receipts
    WHERE parent_receipt_id=p_s02_receipt_id;
