@@ -626,7 +626,8 @@ export async function preflightSpellSaveCast(
       status: "resolved", operation_id: request.operation_id, request_digest: request.request_digest,
       spell_id: spell.id, target_id: targetId, save_effect_id: effect.effect_id,
       save_receipt_id: roll.receipt_id, save_dc: saveDc, save_total: roll.total,
-      damage: drafts[0].payload.amount, commit_authority: "gm_v5_cast_spell_save_owner_v1",
+      save_success: roll.success, damage: drafts[0].payload.amount,
+      commit_authority: "gm_v5_cast_spell_save_owner_v1",
     },
   };
 }
