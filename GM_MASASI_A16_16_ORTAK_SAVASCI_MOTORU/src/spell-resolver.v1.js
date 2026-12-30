@@ -55,10 +55,16 @@
   }
 
   function sourceVerified(spell) {
-    return Array.isArray(spell.sources) && spell.sources.some(function (source) {
+    var attestation = spell && spell.catalog_attestation;
+    var fromPrivateCatalog = obj(attestation) &&
+      attestation.authority === 'gm_combat.spell_catalog_v1' &&
+      attestation.status === 'verified' && attestation.ruleset === 'dnd5e-2014' &&
+      attestation.spell_id === spell.id && attestation.adapter_version === '1.0.0';
+    var fromCanonicalSources = Array.isArray(spell.sources) && spell.sources.some(function (source) {
       return obj(source) && source.role === 'primary_rule' && source.verified === true &&
         /2014/.test(String(source.book || '') + ' ' + String(source.source_version || ''));
     });
+    return fromPrivateCatalog || fromCanonicalSources;
   }
 
   function diceTerms(expression) {
@@ -99,10 +105,11 @@
 
   function damageExpression(effect, spell, slotLevel, casterLevel) {
     var damage = effect && effect.damage;
-    if (!obj(damage) || typeof damage.dice !== 'string') return null;
-    var base = diceTerms(damage.dice);
-    if (!base) return null;
-    if (Array.isArray(damage.per_character_level)) {
+    if (!obj(damage)) return null;
+    var base = typeof damage.dice === 'string' ? diceTerms(damage.dice) : [];
+    if (typeof damage.dice === 'string' && !base) return null;
+    if (Array.isArray(damage.per_character_level) && damage.per_character_level.length) {
+      if (!integer(casterLevel, 1, 20)) return null;
       var selected = damage.per_character_level.filter(function (scale) {
         return obj(scale) && integer(scale.at_level, 1, 20) && scale.at_level <= casterLevel;
       }).sort(function (a, b) { return b.at_level - a.at_level; })[0];
@@ -115,7 +122,7 @@
         base = base.concat(extra.map(function (term) { return Object.assign({}, term); }));
       }
     }
-    return renderDice(base);
+    return base.length ? renderDice(base) : null;
   }
 
   function validOperation(operation, spell, plan) {
@@ -206,12 +213,16 @@
     if (hasSave && (!integer(input.save_dc, 1, 40) || receipt.spell_save_dc !== input.save_dc)) return false;
     if (!hasSave && receipt.spell_save_dc !== undefined && receipt.spell_save_dc !== null &&
         !integer(receipt.spell_save_dc, 1, 40)) return false;
-    var hasCharacterLevelAttackScaling = input.spell.effects.some(function (effect) {
-      return effect.kind === 'attack' && isSpellCastEffect(effect) && Array.isArray(effect.scaling) &&
+    var hasCharacterLevelScaling = input.spell.effects.some(function (effect) {
+      if (!isSpellCastEffect(effect)) return false;
+      var attackScaling = effect.kind === 'attack' && Array.isArray(effect.scaling) &&
         effect.scaling.some(function (scale) { return obj(scale) && scale.by === 'character_level' &&
           ['beam_count', 'ray_count', 'attack_count'].indexOf(scale.property) >= 0; });
+      var damageScaling = obj(effect.damage) && Array.isArray(effect.damage.per_character_level) &&
+        effect.damage.per_character_level.length > 0;
+      return attackScaling || damageScaling;
     });
-    if (hasCharacterLevelAttackScaling &&
+    if (hasCharacterLevelScaling &&
         (!integer(receipt.total_character_level, 1, 20) || receipt.total_character_level !== input.total_character_level)) return false;
     return true;
   }
@@ -602,10 +613,13 @@
         var save = effect.save;
         var saveOutcome = null;
         if (obj(save)) {
-          if (ABILITIES.indexOf(save.ability) < 0 || ['half', 'none'].indexOf(save.success) < 0 ||
-              save.failure !== 'full') {
+          var successDamage = save.damage_on_success || save.success;
+          var failureDamage = save.damage_on_failure || save.failure;
+          var validDamageOutcome = function (value) { return ['none', 'half', 'full'].indexOf(value) >= 0; };
+          if (ABILITIES.indexOf(save.ability) < 0 ||
+              !validDamageOutcome(successDamage) || !validDamageOutcome(failureDamage)) {
             return out('unsupported', 'SAVE_OUTCOME_UNSUPPORTED',
-              'Hasar büyüsünün kurtulma yeteneği veya başarılı kurtulma sonucu desteklenmiyor.');
+              'Hasar büyüsünün kurtulma yeteneği ve başarı/başarısızlık hasar sonucu typed none/half/full olmalı.');
           }
           if (!integer(x.save_dc, 1, 40)) return out('needs_input', 'SAVE_DC_REQUIRED',
             'Güncel ve yetkili büyü kurtarma DC’si gerekli.', { required_inputs: [{ kind: 'spell_save_dc' }] });
@@ -615,8 +629,9 @@
           usedReceiptIds.add(savingThrow.value.receipt_id);
           var success = savingThrow.value.total >= x.save_dc;
           saveOutcome = success ? 'success' : 'failure';
-          if (amount !== null && success && save.success === 'half') amount = Math.floor(amount / 2);
-          else if (amount !== null && success && save.success === 'none') amount = 0;
+          var damageOutcome = success ? successDamage : failureDamage;
+          if (amount !== null && damageOutcome === 'half') amount = Math.floor(amount / 2);
+          else if (amount !== null && damageOutcome === 'none') amount = 0;
         }
 
         // The save results can be collected while the one shared area-damage receipt is still missing.
