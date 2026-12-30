@@ -11,7 +11,7 @@ import zlib
 from pathlib import Path
 
 from import_object_library import (
-    build_manifest_and_files, safe_relative_path, inspect_svg, inspect_webp,
+    build_manifest_and_files, safe_relative_path, inspect_svg, inspect_webp, inspect_png,
     normalize_legacy_placement, normalize_visual_footprint,
 )
 
@@ -25,7 +25,22 @@ class ImportObjectLibraryTests(unittest.TestCase):
         ihdr = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
         raw = b"".join(b"\x00" + (pixel * width) for _ in range(height))
         return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
-    def make_archive(self, root: Path, *, bad_hash: bool = False) -> Path:
+
+    @staticmethod
+    def png_rgba_region(width: int, height: int, bounds: tuple[int, int, int, int]) -> bytes:
+        def chunk(kind: bytes, payload: bytes) -> bytes:
+            crc = zlib.crc32(kind + payload) & 0xFFFFFFFF
+            return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", crc)
+        left, top, right, bottom = bounds
+        rows = []
+        for y in range(height):
+            row = bytearray()
+            for x in range(width):
+                row.extend(b"\xff\xff\xff\xff" if left <= x < right and top <= y < bottom else b"\x00\x00\x00\x00")
+            rows.append(b"\x00" + bytes(row))
+        ihdr = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+        return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(b"".join(rows))) + chunk(b"IEND", b"")
+    def make_archive(self, root: Path, *, bad_hash: bool = False, stale_qa: bool = False) -> Path:
         archive_path = root / "library.zip"
         image = self.png_rgba(1, 1)
         svg = b"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'/>"
@@ -60,7 +75,18 @@ class ImportObjectLibraryTests(unittest.TestCase):
             },
             "sha256Png": "0" * 64 if bad_hash else png_hash,
             "sha256Svg": svg_hash,
-            "qaMetrics": {"visibleCoveragePct": 42.5},
+            "qaMetrics": (
+                {
+                    "alphaBoundsPx": [0, 0, 1, 1],
+                    "visibleWidthPx": 1,
+                    "visibleHeightPx": 1,
+                    "visibleCoveragePct": 100.0,
+                    "visibleCenterPx": [0.5, 0.5],
+                    "centerDeviationPx": [0.0, 0.0],
+                    "alphaThreshold": 96,
+                }
+                if stale_qa else {"visibleCoveragePct": 42.5}
+            ),
         }
         package_manifest = {
             "schemaVersion": "1.2.0",
@@ -304,7 +330,83 @@ class ImportObjectLibraryTests(unittest.TestCase):
             n["code"] == "visual-footprint-normalized"
             for n in report["normalizations"]
         ))
+        self.assertEqual(report["visualDiagnostics"]["analysedPngCount"], 1)
+        self.assertEqual(report["visualDiagnostics"]["reviewCandidateCount"], 1)
+        self.assertIn(
+            "visible-alpha-pixels-under-5-percent",
+            report["visualDiagnostics"]["candidates"][0]["reasons"],
+        )
         self.assertTrue(any(path.endswith(".png") for path in files))
+
+    def test_stale_source_qa_metrics_are_reported_without_rewriting_metadata(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = self.make_archive(Path(tmp), stale_qa=True)
+            manifest, _, report = build_manifest_and_files(archive)
+        diagnostics = report["visualDiagnostics"]
+        self.assertEqual(diagnostics["sourceQaComparedCount"], 1)
+        self.assertEqual(diagnostics["sourceQaMismatchCount"], 1)
+        candidate = diagnostics["candidates"][0]
+        self.assertIn("source-qa-metrics-stale", candidate["reasons"])
+        self.assertIn("alphaBoundsPx", candidate["qaMismatchFields"])
+        self.assertEqual(manifest["assets"][0]["sourceMetadata"]["sourceAsset"]["qaMetrics"]["alphaBoundsPx"], [0, 0, 1, 1])
+
+    def test_png_alpha_geometry_decodes_all_five_scanline_filters(self):
+        def chunk(kind: bytes, payload: bytes) -> bytes:
+            crc = zlib.crc32(kind + payload) & 0xFFFFFFFF
+            return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", crc)
+
+        width, height, bpp = 2, 5, 4
+        previous = bytes(width * bpp)
+        scanlines = []
+        for y, filter_type in enumerate((0, 1, 2, 3, 4)):
+            raw = bytearray()
+            raw.extend(bytes((20 + y, 100, 200, 255)))
+            raw.extend(bytes((40 + y, 110, 210, 0)))
+            filtered = bytearray()
+            for i, value in enumerate(raw):
+                left = raw[i - bpp] if i >= bpp else 0
+                up = previous[i]
+                upper_left = previous[i - bpp] if i >= bpp else 0
+                if filter_type == 0:
+                    predictor = 0
+                elif filter_type == 1:
+                    predictor = left
+                elif filter_type == 2:
+                    predictor = up
+                elif filter_type == 3:
+                    predictor = (left + up) // 2
+                else:
+                    base = left + up - upper_left
+                    distances = (abs(base - left), abs(base - up), abs(base - upper_left))
+                    predictor = left if distances[0] <= distances[1] and distances[0] <= distances[2] else (
+                        up if distances[1] <= distances[2] else upper_left
+                    )
+                filtered.append((value - predictor) & 0xFF)
+            scanlines.append(bytes((filter_type,)) + bytes(filtered))
+            previous = bytes(raw)
+
+        ihdr = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+        png = (
+            b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", ihdr)
+            + chunk(b"IDAT", zlib.compress(b"".join(scanlines)))
+            + chunk(b"IEND", b"")
+        )
+        diagnostics = inspect_png(png, width, height, "prop.filter-test")["alphaDiagnostics"]
+        self.assertEqual(diagnostics["alphaBoundsPx"], [0, 0, 1, 5])
+        self.assertEqual(diagnostics["visiblePixelCount"], 5)
+        self.assertAlmostEqual(diagnostics["visiblePixelCoveragePct"], 50.0)
+
+    def test_png_alpha_geometry_diagnostics_measure_bounds_and_center_offset(self):
+        image = self.png_rgba_region(128, 128, (80, 10, 120, 40))
+        info = inspect_png(image, 128, 128, "prop.offset-test")
+        diagnostics = info["alphaDiagnostics"]
+        self.assertEqual(diagnostics["alphaBoundsPx"], [80, 10, 120, 40])
+        self.assertAlmostEqual(diagnostics["centerOffsetPx"][0], 36.0)
+        self.assertAlmostEqual(diagnostics["centerOffsetPx"][1], -39.0)
+        self.assertAlmostEqual(diagnostics["centerOffsetMagnitudePx"], 53.08, places=2)
+        self.assertAlmostEqual(diagnostics["visiblePixelCoveragePct"], 7.324, places=3)
+        self.assertAlmostEqual(diagnostics["alphaBoundsAreaPct"], 7.324, places=3)
 
     def test_svg_scripts_and_external_references_are_rejected(self):
         for svg in (

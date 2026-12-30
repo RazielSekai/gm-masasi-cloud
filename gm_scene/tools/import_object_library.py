@@ -293,7 +293,82 @@ def inspect_png(data: bytes, expected_width: int, expected_height: int, asset_id
             fail(f"PNG satır verisi gerçek boyutlarla uyuşmuyor: {asset_id}")
     except zlib.error as exc:
         fail(f"PNG piksel verisi çözülemiyor: {asset_id}: {exc}")
-    return {"width": width, "height": height, "hasAlpha": has_alpha}
+
+    # Review-only visible-alpha geometry. The source library uses RGBA8 PNGs;
+    # unsupported PNG encodings still pass the existing structural checks.
+    alpha_diagnostics = None
+    if color_type == 6 and depth == 8 and interlace == 0:
+        bytes_per_pixel = 4
+        previous = bytearray(row_bytes)
+        min_x, min_y, max_x, max_y = width, height, -1, -1
+        visible_pixels = 0
+
+        def paeth_predictor(left: int, up: int, upper_left: int) -> int:
+            base = left + up - upper_left
+            distances = (abs(base - left), abs(base - up), abs(base - upper_left))
+            return left if distances[0] <= distances[1] and distances[0] <= distances[2] else (
+                up if distances[1] <= distances[2] else upper_left
+            )
+
+        for y in range(height):
+            row_start = y * (row_bytes + 1)
+            filter_type = decoded[row_start]
+            row = bytearray(decoded[row_start + 1:row_start + 1 + row_bytes])
+            if filter_type not in (0, 1, 2, 3, 4):
+                fail(f"PNG satır filtresi geçersiz: {asset_id}")
+            for i in range(row_bytes):
+                left = row[i - bytes_per_pixel] if i >= bytes_per_pixel else 0
+                up = previous[i]
+                upper_left = previous[i - bytes_per_pixel] if i >= bytes_per_pixel else 0
+                if filter_type == 0:
+                    predictor = 0
+                elif filter_type == 1:
+                    predictor = left
+                elif filter_type == 2:
+                    predictor = up
+                elif filter_type == 3:
+                    predictor = (left + up) // 2
+                else:
+                    predictor = paeth_predictor(left, up, upper_left)
+                row[i] = (row[i] + predictor) & 0xFF
+            for x in range(width):
+                if row[x * bytes_per_pixel + 3] >= 96:
+                    visible_pixels += 1
+                    min_x, min_y = min(min_x, x), min(min_y, y)
+                    max_x, max_y = max(max_x, x), max(max_y, y)
+            previous = row
+
+        if visible_pixels:
+            bounds = [min_x, min_y, max_x + 1, max_y + 1]
+            visible_width_px, visible_height_px = max_x + 1 - min_x, max_y + 1 - min_y
+            center_x, center_y = (min_x + max_x + 1) / 2, (min_y + max_y + 1) / 2
+            center_offset_x, center_offset_y = center_x - width / 2, center_y - height / 2
+            center_offset_magnitude = (center_offset_x ** 2 + center_offset_y ** 2) ** 0.5
+            visible_width_pct = visible_width_px / width * 100
+            visible_height_pct = visible_height_px / height * 100
+            bounds_area_pct = visible_width_px * visible_height_px / (width * height) * 100
+        else:
+            bounds = None
+            visible_width_px = visible_height_px = 0
+            center_x = center_y = center_offset_x = center_offset_y = center_offset_magnitude = None
+            visible_width_pct = visible_height_pct = bounds_area_pct = 0.0
+
+        alpha_diagnostics = {
+            "threshold": 96,
+            "alphaBoundsPx": bounds,
+            "visibleWidthPx": visible_width_px,
+            "visibleHeightPx": visible_height_px,
+            "visibleCenterPx": [center_x, center_y] if center_x is not None else None,
+            "centerOffsetPx": [center_offset_x, center_offset_y] if center_offset_x is not None else None,
+            "visiblePixelCount": visible_pixels,
+            "visiblePixelCoveragePct": visible_pixels / (width * height) * 100,
+            "alphaBoundsAreaPct": bounds_area_pct,
+            "visibleWidthPct": visible_width_pct,
+            "visibleHeightPct": visible_height_pct,
+            "centerOffsetMagnitudePx": center_offset_magnitude,
+        }
+
+    return {"width": width, "height": height, "hasAlpha": has_alpha, "alphaDiagnostics": alpha_diagnostics}
 
 
 def inspect_webp(data: bytes, expected_width: int, expected_height: int, asset_id: str) -> dict[str, Any]:
@@ -499,6 +574,10 @@ def build_manifest_and_files(zip_path: Path) -> tuple[dict[str, Any], dict[str, 
         staged_files: dict[str, bytes] = {}
         warnings: list[dict[str, str]] = []
         normalizations: list[dict[str, str]] = []
+        visual_review_candidates: list[dict[str, Any]] = []
+        png_visual_analysed = 0
+        source_qa_compared_count = 0
+        source_qa_mismatch_count = 0
         seen_versions: set[tuple[str, str]] = set()
         for source in source_assets:
             if not isinstance(source, dict):
@@ -544,6 +623,58 @@ def build_manifest_and_files(zip_path: Path) -> tuple[dict[str, Any], dict[str, 
             if not isinstance(width, int) or not isinstance(height, int) or not 1 <= width <= 8192 or not 1 <= height <= 8192:
                 fail(f"Asset piksel ölçüleri geçersiz: {asset_id}")
             image_info = inspect_asset_bytes(image_bytes, fmt, width, height, asset_id)
+            alpha_diagnostics = image_info.get("alphaDiagnostics") if fmt == "png" else None
+            if alpha_diagnostics is not None:
+                png_visual_analysed += 1
+                review_reasons = []
+                center_offset_magnitude = alpha_diagnostics.get("centerOffsetMagnitudePx")
+                if center_offset_magnitude is not None and center_offset_magnitude > 32:
+                    review_reasons.append("alpha-center-offset-over-32px")
+                if alpha_diagnostics.get("visiblePixelCoveragePct", 0) < 5:
+                    review_reasons.append("visible-alpha-pixels-under-5-percent")
+
+                source_qa = source.get("qaMetrics")
+                qa_mismatch_fields: list[str] = []
+                if isinstance(source_qa, dict) and source_qa.get("alphaBoundsPx") is not None:
+                    source_qa_compared_count += 1
+                    if source_qa.get("alphaThreshold", 96) == alpha_diagnostics["threshold"]:
+                        if source_qa.get("alphaBoundsPx") != alpha_diagnostics.get("alphaBoundsPx"):
+                            qa_mismatch_fields.append("alphaBoundsPx")
+                        for field in ("visibleWidthPx", "visibleHeightPx"):
+                            if field in source_qa and abs(float(source_qa[field]) - float(alpha_diagnostics[field])) > 0.51:
+                                qa_mismatch_fields.append(field)
+                        for field in ("visibleCenterPx", "centerDeviationPx"):
+                            current_pair = (
+                                alpha_diagnostics.get("visibleCenterPx") if field == "visibleCenterPx"
+                                else alpha_diagnostics.get("centerOffsetPx")
+                            )
+                            source_pair = source_qa.get(field)
+                            if (
+                                current_pair is not None and isinstance(source_pair, list) and len(source_pair) == 2
+                                and any(abs(float(source_pair[i]) - float(current_pair[i])) > 0.51 for i in range(2))
+                            ):
+                                qa_mismatch_fields.append(field)
+                        if "visibleCoveragePct" in source_qa and abs(
+                            float(source_qa["visibleCoveragePct"]) - float(alpha_diagnostics["alphaBoundsAreaPct"])
+                        ) > 0.05:
+                            qa_mismatch_fields.append("visibleCoveragePct")
+                    if qa_mismatch_fields:
+                        source_qa_mismatch_count += 1
+                        review_reasons.append("source-qa-metrics-stale")
+                if review_reasons:
+                    review_placement, _ = normalize_legacy_placement(asset_id, source)
+                    visual_review_candidates.append({
+                        "assetId": asset_id,
+                        "name": str(source.get("name") or asset_id),
+                        "placementType": review_placement,
+                        "alphaBoundsPx": alpha_diagnostics.get("alphaBoundsPx"),
+                        "visiblePixelCoveragePct": alpha_diagnostics.get("visiblePixelCoveragePct"),
+                        "alphaBoundsAreaPct": alpha_diagnostics.get("alphaBoundsAreaPct"),
+                        "centerOffsetMagnitudePx": center_offset_magnitude,
+                        "centerOffsetPx": alpha_diagnostics.get("centerOffsetPx"),
+                        "qaMismatchFields": qa_mismatch_fields,
+                        "reasons": review_reasons,
+                    })
             expected_png = source_hash(source, "png")
             if expected_png is not None:
                 if not isinstance(expected_png, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", expected_png):
@@ -744,6 +875,21 @@ def build_manifest_and_files(zip_path: Path) -> tuple[dict[str, Any], dict[str, 
             "expandedArchiveBytes": expanded_bytes,
             "warnings": warnings,
             "normalizations": normalizations,
+            "visualDiagnostics": {
+                "policy": "Review-only PNG alpha geometry; no anchor or footprint values are changed.",
+                "alphaThreshold": 96,
+                "analysedPngCount": png_visual_analysed,
+                "reviewCandidateCount": len(visual_review_candidates),
+                "centerOffsetReviewCount": sum(
+                    "alpha-center-offset-over-32px" in item["reasons"] for item in visual_review_candidates
+                ),
+                "lowPixelCoverageReviewCount": sum(
+                    "visible-alpha-pixels-under-5-percent" in item["reasons"] for item in visual_review_candidates
+                ),
+                "sourceQaComparedCount": source_qa_compared_count,
+                "sourceQaMismatchCount": source_qa_mismatch_count,
+                "candidates": visual_review_candidates,
+            },
             "packages": package_reports,
         }
         return manifest, staged_files, report
