@@ -829,6 +829,10 @@
             ?"Fırsat saldırısı kararı bekleniyor; hareket güvenli karede durduruldu."
             :"Bu oda için kayıtlı aktif karşılaşma bulundu.","success");
         } else if (body.status === "not_found" || owner.status === "not_found") {
+          currentEncounterId=null;
+          latestOpportunityState=null;
+          opportunityPanel.hidden=true;
+          opportunityList.replaceChildren();
           renderEncounter(null);
           showStatus(panel,"Bu odada aktif karşılaşma yok. Yeni bir karşılaşma başlatabilirsin.","info");
         } else {
