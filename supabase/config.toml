@@ -28,3 +28,6 @@ enable_anonymous_sign_ins = true
 public = true
 file_size_limit = "6MiB"
 allowed_mime_types = ["image/png", "image/webp", "image/svg+xml"]
+
+[functions.gm-masasi-app]
+verify_jwt = false
