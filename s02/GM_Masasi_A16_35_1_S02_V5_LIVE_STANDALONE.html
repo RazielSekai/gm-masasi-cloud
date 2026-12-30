@@ -8299,6 +8299,66 @@ ${stateControlFor(entity)}`:''}
     }
   }
 
+  const dodgeActionUsedTurns=new Set();
+  let dodgeActionRequestInFlight=false;
+  function dodgeActionStorageKey(){
+    return 'gm_s02_dodge_action_2014:'+String(session?.code||'').toUpperCase()+':'+String(session?.memberId||'');
+  }
+  async function useDodgeAction(button){
+    if(dodgeActionRequestInFlight)return;
+    dodgeActionRequestInFlight=true;
+    const buttons=[...app.querySelectorAll('[data-dodge-action]')];
+    buttons.forEach(item=>item.disabled=true);
+    let usedKey='';
+    try{
+      const state=await s02Call('s02_get_player_turn_state_v1',{
+        p_code:session.code,p_invite:session.inviteKey
+      });
+      if(state?.status!=='ok')throw new Error('Siper Al yalnızca etkin savaşta kullanılabilir.');
+      if(String(state.member_id||'')!==String(session.memberId||''))throw new Error('Oyuncu kimliği sunucu tur bilgisiyle eşleşmiyor.');
+      if(state.is_current_turn!==true)throw new Error('Siper Al yalnızca kendi savaş turunda kullanılabilir.');
+      usedKey=[session.code,session.memberId,state.round,state.turn_index].join(':');
+      if(dodgeActionUsedTurns.has(usedKey))throw new Error('Bu tur Siper Al eylemini zaten kullandın.');
+
+      const storeKey=dodgeActionStorageKey();
+      const requests=readJson(storeKey,{});
+      const requestKey=[state.encounter_id,state.turn_id||state.round,state.turn_index,'dodge'].join(':');
+      let saved=requests[requestKey];
+      if(state.action_used===true&&(!saved||!saved.request_id))
+        throw new Error('Bu tur ana eylemini zaten kullandın.');
+      if(!saved||!saved.request_id){
+        saved={request_id:makeProtocolUuid(),created_at:new Date().toISOString(),status:'pending'};
+        requests[requestKey]=saved;
+        const keys=Object.keys(requests);
+        if(keys.length>12)for(const key of keys.slice(0,keys.length-12))delete requests[key];
+        saveJson(storeKey,requests);
+      }
+      const result=await s02Call('s02_dodge_action_v1',{
+        p_code:session.code,p_invite:session.inviteKey,
+        p_request_id:saved.request_id,
+        p_expected_encounter_revision:Number(state.encounter_revision),
+        p_expected_turn_revision:Number(state.turn_revision)
+      });
+      if(!['committed','duplicate'].includes(String(result?.status||''))){
+        const codes={
+          S02_DODGE_ACTION_ALREADY_SPENT:'Bu tur ana eylemini zaten kullandın.',
+          S02_DODGE_NOT_CURRENT_TURN:'Siper Al yalnızca kendi savaş turunda kullanılabilir.',
+          S02_DODGE_INCAPACITATED_OR_SPEED_ZERO:'Etkisiz veya hareket hızı 0 olan karakter Siper Al kullanamaz.'
+        };
+        throw new Error(codes[result?.error_code]||String(result?.error_code||'Siper Al sunucuda uygulanamadı.'));
+      }
+      saved.status=result.status;requests[requestKey]=saved;saveJson(storeKey,requests);
+      dodgeActionUsedTurns.add(usedKey);
+      app.querySelectorAll('[data-base-action][data-turn-resource="action"]').forEach(item=>{item.disabled=true;});
+      toast('Siper Al sunucuda etkinleştirildi. Etki bir sonraki sıranın başladığında sona erecek.');
+    }catch(error){
+      toast(error?.message||'Siper Al kullanılamadı.');
+      buttons.forEach(item=>{item.disabled=false;});
+    }finally{
+      dodgeActionRequestInFlight=false;
+    }
+  }
+
   function queueTurnComposerUse(button,promptOverride=''){
     const form=app.querySelector('#actionForm');const box=form?.querySelector('textarea[name="action"]');if(!form||!box){toast('Hamle alanı bulunamadı.');return;}
     const prompt=String(promptOverride||button.dataset.quickAction||button.dataset.turnQueue||'').trim();if(!prompt)return;
@@ -8427,7 +8487,7 @@ ${stateControlFor(entity)}`:''}
         if(melee)choices.push(`<button type="button" class="tool-chip weapon-mode-choice ${state.weaponMode==='melee'?'active':''}" data-weapon-mode-attack="melee" data-turn-resource="action" data-turn-label="Yakın dövüş saldırısı" ${disabled?'disabled':''}><strong>Yakın dövüş</strong><small>${esc(state.items.filter(x=>['mainHand','offHand'].includes(x.equippedSlot)).map(x=>x.name).join(' + '))}</small><span class="turn-action-badges">${turnCostBadgeHtml('action','Saldırı eylemi')}</span></button>`);
         if(ranged)choices.push(`<button type="button" class="tool-chip weapon-mode-choice ${state.weaponMode==='ranged'?'active':''}" data-weapon-mode-attack="ranged" data-turn-resource="action" data-turn-label="Menzilli saldırı" ${disabled?'disabled':''}><strong>Menzilli</strong><small>${esc(state.items.find(x=>x.equippedSlot==='rangedWeapon')?.name||'Menzilli silah')}</small><span class="turn-action-badges">${turnCostBadgeHtml('action','Saldırı eylemi')}</span></button>`);
         main=choices.length?`<div class="combat-weapon-mode-choices">${choices.join('')}</div>`:`<div class="turn-action-turn-note">Saldırmak için ana ele veya menzilli yuvaya bir silah kuşan.</div>`;
-      }else main=`<button type="button" class="tool-chip" data-quick-action="${esc(prompt)}" data-turn-resource="action" data-turn-label="${esc(label)}" data-base-action="${id}" ${disabled?'disabled':''}><strong>${esc(label)}</strong><small>${esc(detail)}</small><span class="turn-action-badges">${turnCostBadgeHtml('action','Ana eylem')}</span></button>`;
+      }else if(id==='dodge')main=`<button type="button" class="tool-chip" data-dodge-action data-turn-resource="action" data-turn-label="Siper Al" data-base-action="dodge" ${disabled?'disabled':''}><strong>Siper Al</strong><small>Bir sonraki sıranın başlangıcına kadar savunmaya odaklan</small><span class="turn-action-badges">${turnCostBadgeHtml('action','Ana eylem')}</span></button>`;else main=`<button type="button" class="tool-chip" data-quick-action="${esc(prompt)}" data-turn-resource="action" data-turn-label="${esc(label)}" data-base-action="${id}" ${disabled?'disabled':''}><strong>${esc(label)}</strong><small>${esc(detail)}</small><span class="turn-action-badges">${turnCostBadgeHtml('action','Ana eylem')}</span></button>`;
       const bonus=variants.filter(v=>!v.id.startsWith('cunning_')).map(v=>{const bonusDisabled=!economy.activeTurn||!economy.bonusActionAvailable;return `<button type="button" class="turn-action-variant" data-quick-action="${esc(v.prompt)}" data-turn-resource="bonus" data-turn-label="${esc(v.label)}" data-turn-option-id="${esc(v.id)}" data-base-action="${id}" ${bonusDisabled?'disabled':''}>${esc(v.label)}<small>${esc(v.source)} · Bonus eylem</small></button>`;}).join('');
       const offhandBonus=id==='attack'&&state.weaponMode==='melee'&&inventoryTwoWeaponEligible(c,state)?`<button type="button" class="turn-action-variant" data-offhand-attack data-turn-resource="bonus" data-turn-label="İkinci el saldırısı" ${!economy.activeTurn||!economy.bonusActionAvailable?'disabled':''}>İkinci el saldırısı<small>${esc(state.items.find(x=>x.equippedSlot==='offHand')?.name||'İkinci el silahı')} · Bonus eylem</small></button>`:'';
       return `<div class="turn-action-choice">${main}${bonus}${offhandBonus}</div>`;
@@ -8451,7 +8511,7 @@ ${stateControlFor(entity)}`:''}
     const classActions=activeClassActions(c).map(a=>{
       if(['patient_defense','step_wind','flurry','sneak_attack'].includes(a.id))return '';
 
-      const resource=classActionTurnResource(a.id);const battle=currentRoomCombatState(room);const economy=turnEconomyForPlayer(c,battle,playerId,room?.turn_no);const disabled=(resource==='action'&&!economy.actionAvailable)||(resource==='bonus'&&!economy.bonusActionAvailable)||((resource==='action'||resource==='bonus')&&!economy.activeTurn);
+      const resource=classActionTurnResource(a.id);const battle=currentRoomCombatState(room);const economy=turnEconomyForPlayer(c,battle,playerId,room?.turn_no);const dodgeTurnKey=[session?.code,session?.memberId,battle.round,battle.turnIndex].join(':');const dodgeUsedInTurn=dodgeActionUsedTurns.has(dodgeTurnKey);const disabled=(resource==='action'&&!economy.actionAvailable)||(resource==='bonus'&&!economy.bonusActionAvailable)||((resource==='action'||resource==='bonus')&&!economy.activeTurn)||(resource==='action'&&dodgeUsedInTurn);
       if(a.id==='cunning_action'){
         const options=[
           {id:'cunning_dash',action:'dash',label:'Atıl',detail:'Hareket hızın kadar ek hareket kazan'},
@@ -11635,6 +11695,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     app.querySelector('[data-undo-action]')?.addEventListener('click',undoActionDraft);
     app.querySelectorAll('[data-quick-action],[data-turn-queue]').forEach(btn=>btn.addEventListener('click',()=>queueTurnComposerUse(btn)));
     app.querySelectorAll('[data-cunning-action]').forEach(btn=>btn.addEventListener('click',()=>useCunningAction(btn)));
+    app.querySelectorAll('[data-dodge-action]').forEach(btn=>btn.addEventListener('click',()=>useDodgeAction(btn)));
     app.querySelectorAll('[data-class-feature="second_wind"]').forEach(btn=>btn.addEventListener('click',()=>rollSecondWindRequest()));
     app.querySelectorAll('[data-class-feature="barbarian_rage"]').forEach(btn=>btn.addEventListener('click',()=>rollBarbarianRageRequest(btn)));
     app.querySelectorAll('[data-class-feature="lay_on_hands"]').forEach(btn=>btn.addEventListener('click',()=>rollLayOnHandsRequest(btn)));
