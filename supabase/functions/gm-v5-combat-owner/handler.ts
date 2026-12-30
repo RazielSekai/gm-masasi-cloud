@@ -12,7 +12,7 @@ import {
 } from "../_shared/gm-v5-attestation.ts";
 import { buildNpcInitiativeSubject, createApprovedNpcCombatProfile } from "../_shared/gm-v5-npc-initiative.ts";
 import { resolveVerifiedInitiative } from "../_shared/gm-v5-initiative-resolver.ts";
-import { preflightSpellCast } from "../_shared/gm-v5-spell-runtime-bridge.ts";
+import { preflightSpellCast, preflightSpellSaveCast } from "../_shared/gm-v5-spell-runtime-bridge.ts";
 
 type AnyRecord = Record<string, unknown>;
 type Fetcher = typeof fetch;
@@ -258,7 +258,7 @@ function validateOwnerRequest(value: unknown, action: OwnerEnvelope["action"]): 
            typeof value.payload.save_effect_id !== "string" || !/^[a-z0-9_]{1,120}$/.test(value.payload.save_effect_id) ||
            typeof value.payload.expected_target_state_revision !== "number" || !Number.isSafeInteger(value.payload.expected_target_state_revision) ||
            typeof value.payload.s02_receipt_id !== "string" || !UUID_RE.test(value.payload.s02_receipt_id) ||
-           value.payload.attack_results.length !== 0 || value.payload.effects.length !== 0)) ||
+           Array.isArray(value.payload.attack_results) && value.payload.attack_results.length !== 0 || Array.isArray(value.payload.effects) && value.payload.effects.length !== 0)) ||
         ((value.payload.save_target_member_id === undefined) &&
           (value.payload.save_effect_id !== undefined || value.payload.expected_target_state_revision !== undefined)) ||
         typeof value.payload.caster_member_id !== "string" || !UUID_RE.test(value.payload.caster_member_id) ||
@@ -272,7 +272,7 @@ function validateOwnerRequest(value: unknown, action: OwnerEnvelope["action"]): 
         !Array.isArray(value.payload.effects) || value.payload.effects.length>8 ||
         (value.payload.s02_receipt_id !== undefined && value.payload.s02_receipt_id !== null &&
           (typeof value.payload.s02_receipt_id !== "string" || !UUID_RE.test(value.payload.s02_receipt_id) ||
-            value.payload.attack_results.length !== 0 || value.payload.effects.length !== 0))) {
+            Array.isArray(value.payload.attack_results) && value.payload.attack_results.length !== 0 || Array.isArray(value.payload.effects) && value.payload.effects.length !== 0))) {
       throw new Error("OWNER_SPELL_CAST_PAYLOAD_INVALID");
     }
     for (const raw of value.payload.attack_results) {
