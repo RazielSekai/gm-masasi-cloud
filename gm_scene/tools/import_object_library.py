@@ -15,6 +15,9 @@ import os
 import posixpath
 import re
 import sys
+import struct
+import zlib
+import xml.etree.ElementTree as ET
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -39,6 +42,9 @@ LAYER_MAP = {
     "ust-katman": "ust-katman",
 }
 MAX_ARCHIVE_BYTES = 128 * 1024 * 1024
+MAX_ARCHIVE_UNCOMPRESSED_BYTES = 512 * 1024 * 1024
+MAX_ARCHIVE_MEMBERS = 50000
+MAX_COMPRESSION_RATIO = 200
 MAX_FILE_BYTES = 6 * 1024 * 1024
 MAX_METADATA_BYTES = 32 * 1024
 
@@ -125,11 +131,177 @@ def normalize_gameplay_properties(source: Any) -> dict[str, Any]:
     return result
 
 
+
+def inspect_png(data: bytes, expected_width: int, expected_height: int, asset_id: str) -> dict[str, Any]:
+    signature = b"\x89PNG\r\n\x1a\n"
+    if not data.startswith(signature) or len(data) < 45:
+        fail(f"Geçerli PNG imzası/başlığı yok: {asset_id}")
+    offset, width, height = 8, None, None
+    saw_ihdr = saw_idat = saw_iend = has_alpha = False
+    idat_parts: list[bytes] = []
+    while offset + 12 <= len(data):
+        length = struct.unpack(">I", data[offset:offset + 4])[0]
+        kind = data[offset + 4:offset + 8]
+        end = offset + 12 + length
+        if end > len(data):
+            fail(f"PNG chunk sınırı bozuk: {asset_id}")
+        payload = data[offset + 8:offset + 8 + length]
+        expected_crc = struct.unpack(">I", data[offset + 8 + length:end])[0]
+        if (zlib.crc32(kind + payload) & 0xFFFFFFFF) != expected_crc:
+            fail(f"PNG CRC doğrulaması başarısız: {asset_id}")
+        if not saw_ihdr:
+            if kind != b"IHDR" or length != 13:
+                fail(f"PNG ilk chunk IHDR değil: {asset_id}")
+            width, height, depth, color_type, compression, filtering, interlace = struct.unpack(">IIBBBBB", payload)
+            if width < 1 or height < 1 or depth not in (1, 2, 4, 8, 16) or color_type not in (0, 2, 3, 4, 6):
+                fail(f"PNG IHDR alanları geçersiz: {asset_id}")
+            if compression != 0 or filtering != 0 or interlace not in (0, 1):
+                fail(f"PNG kodlama yöntemi desteklenmiyor: {asset_id}")
+            has_alpha = color_type in (4, 6)
+            saw_ihdr = True
+        elif kind == b"tRNS":
+            has_alpha = True
+        elif kind == b"IDAT":
+            saw_idat = True
+            idat_parts.append(payload)
+        elif kind == b"IEND":
+            if length != 0:
+                fail(f"PNG IEND chunk geçersiz: {asset_id}")
+            saw_iend = True
+            offset = end
+            break
+        offset = end
+    if not (saw_ihdr and saw_idat and saw_iend) or offset != len(data):
+        fail(f"PNG chunk akışı tamamlanmamış veya sonunda fazla veri var: {asset_id}")
+    if (width, height) != (expected_width, expected_height):
+        fail(f"PNG gerçek boyutu metadata ile uyuşmuyor: {asset_id} ({width}x{height} != {expected_width}x{expected_height})")
+    try:
+        decoder = zlib.decompressobj()
+        decoded = decoder.decompress(b"".join(idat_parts)) + decoder.flush()
+        if not decoder.eof:
+            fail(f"PNG IDAT akışı tamamlanmamış: {asset_id}")
+    except zlib.error as exc:
+        fail(f"PNG piksel verisi çözülemiyor: {asset_id}: {exc}")
+    return {"width": width, "height": height, "hasAlpha": has_alpha}
+
+
+def inspect_webp(data: bytes, expected_width: int, expected_height: int, asset_id: str) -> dict[str, Any]:
+    if len(data) < 30 or data[:4] != b"RIFF" or data[8:12] != b"WEBP":
+        fail(f"Geçerli WebP RIFF imzası yok: {asset_id}")
+    declared = struct.unpack("<I", data[4:8])[0]
+    if declared != len(data) - 8:
+        fail(f"WebP RIFF uzunluğu uyuşmuyor: {asset_id}")
+    offset, width, height, alpha, image_chunk = 12, None, None, False, False
+    while offset + 8 <= len(data):
+        kind = data[offset:offset + 4]
+        length = struct.unpack("<I", data[offset + 4:offset + 8])[0]
+        start, end = offset + 8, offset + 8 + length
+        if end > len(data):
+            fail(f"WebP chunk sınırı bozuk: {asset_id}")
+        payload = data[start:end]
+        if kind == b"VP8X":
+            if length < 10:
+                fail(f"WebP VP8X chunk kısa: {asset_id}")
+            alpha = bool(payload[0] & 0x10)
+            width = 1 + int.from_bytes(payload[4:7], "little")
+            height = 1 + int.from_bytes(payload[7:10], "little")
+            image_chunk = True
+        elif kind == b"VP8L":
+            if length < 5 or payload[0] != 0x2F:
+                fail(f"WebP VP8L başlığı geçersiz: {asset_id}")
+            b1, b2, b3, b4 = payload[1:5]
+            width = 1 + b1 + ((b2 & 0x3F) << 8)
+            height = 1 + (b2 >> 6) + (b3 << 2) + ((b4 & 0x0F) << 10)
+            alpha = alpha or bool((b4 >> 4) & 1)
+            image_chunk = True
+        elif kind == b"VP8 ":
+            if length < 10 or payload[3:6] != b"\x9d\x01\x2a":
+                fail(f"WebP VP8 başlığı geçersiz: {asset_id}")
+            width = struct.unpack("<H", payload[6:8])[0] & 0x3FFF
+            height = struct.unpack("<H", payload[8:10])[0] & 0x3FFF
+            image_chunk = True
+        offset = end + (length & 1)
+    if offset != len(data) or not image_chunk or width is None or height is None:
+        fail(f"WebP görüntü chunk'ı eksik veya akış bozuk: {asset_id}")
+    if (width, height) != (expected_width, expected_height):
+        fail(f"WebP gerçek boyutu metadata ile uyuşmuyor: {asset_id} ({width}x{height} != {expected_width}x{expected_height})")
+    return {"width": width, "height": height, "hasAlpha": alpha}
+
+
+def inspect_svg(data: bytes, asset_id: str) -> dict[str, Any]:
+    if not data or b"<!DOCTYPE" in data.upper() or b"<!ENTITY" in data.upper():
+        fail(f"SVG boş veya DTD/entity içeriyor: {asset_id}")
+    try:
+        root = ET.fromstring(data)
+    except ET.ParseError as exc:
+        fail(f"SVG XML olarak okunamıyor: {asset_id}: {exc}")
+    local = root.tag.rsplit("}", 1)[-1].lower()
+    if local != "svg":
+        fail(f"SVG kök elemanı svg değil: {asset_id}")
+    blocked = {"script", "foreignobject", "iframe", "object", "embed"}
+    for node in root.iter():
+        tag = node.tag.rsplit("}", 1)[-1].lower() if isinstance(node.tag, str) else ""
+        if tag in blocked:
+            fail(f"Güvensiz SVG öğesi ({tag}): {asset_id}")
+        for key, value in node.attrib.items():
+            attr = key.rsplit("}", 1)[-1].lower()
+            raw = str(value).strip()
+            if attr == "href" and raw and not raw.startswith("#"):
+                fail(f"SVG dış kaynak bağlantısı yasak: {asset_id}")
+            lowered = raw.lower().replace(" ", "")
+            if "javascript:" in lowered or "@import" in lowered:
+                fail(f"SVG içinde çalıştırılabilir/dış CSS yasak: {asset_id}")
+            if "url(" in lowered:
+                for target in re.findall(r"url\((.*?)\)", lowered):
+                    if not target.strip("'\"").startswith("#"):
+                        fail(f"SVG dış paint/resource bağlantısı yasak: {asset_id}")
+        if tag == "style" and node.text:
+            css = node.text.lower().replace(" ", "")
+            if "@import" in css or "javascript:" in css:
+                fail(f"SVG style içinde dış/çalıştırılabilir CSS yasak: {asset_id}")
+            for target in re.findall(r"url\((.*?)\)", css):
+                if not target.strip("'\"").startswith("#"):
+                    fail(f"SVG style içinde dış kaynak yasak: {asset_id}")
+    return {"isSvg": True, "hasAlpha": True}
+
+
+def inspect_asset_bytes(data: bytes, fmt: str, width: int, height: int, asset_id: str) -> dict[str, Any]:
+    if not data or len(data) > MAX_FILE_BYTES:
+        fail(f"Asset dosya boyutu 1..6 MiB aralığında olmalı: {asset_id}")
+    if fmt == "png":
+        return inspect_png(data, width, height, asset_id)
+    if fmt == "webp":
+        return inspect_webp(data, width, height, asset_id)
+    if fmt == "svg":
+        return inspect_svg(data, asset_id)
+    fail(f"Desteklenmeyen görsel biçimi: {asset_id}.{fmt}")
+
+
 def build_manifest_and_files(zip_path: Path) -> tuple[dict[str, Any], dict[str, bytes], dict[str, Any]]:
     if zip_path.stat().st_size > MAX_ARCHIVE_BYTES:
         fail(f"Kaynak ZIP çok büyük: {zip_path.stat().st_size} bayt")
     with zipfile.ZipFile(zip_path) as archive:
-        names = set(archive.namelist())
+        infos = archive.infolist()
+        if len(infos) > MAX_ARCHIVE_MEMBERS:
+            fail(f"ZIP dosya girdisi sınırını aşıyor: {len(infos)}")
+        member_names = [info.filename for info in infos]
+        if len(member_names) != len(set(member_names)):
+            fail("ZIP içinde yinelenen dosya yolu var")
+        expanded_bytes = sum(info.file_size for info in infos if not info.is_dir())
+        if expanded_bytes > MAX_ARCHIVE_UNCOMPRESSED_BYTES:
+            fail(f"ZIP açılmış toplam veri sınırını aşıyor: {expanded_bytes} bayt")
+        for info in infos:
+            if info.is_dir():
+                continue
+            mode = (info.external_attr >> 16) & 0o170000
+            if mode == 0o120000:
+                fail(f"ZIP sembolik bağlantı içeremez: {info.filename}")
+            if info.file_size > 0 and info.compress_size == 0:
+                fail(f"ZIP sıkıştırma bilgisi geçersiz: {info.filename}")
+            if info.compress_size > 0 and info.file_size / info.compress_size > MAX_COMPRESSION_RATIO:
+                fail(f"ZIP sıkıştırma oranı güvenlik sınırını aşıyor: {info.filename}")
+            safe_relative_path(info.filename)
+        names = set(member_names)
         masters = [n for n in names if PurePosixPath(n).name == "MASTER_MANIFEST.json"]
         if len(masters) != 1:
             fail(f"ZIP içinde tek bir MASTER_MANIFEST.json bekleniyor; bulunan: {len(masters)}")
@@ -188,6 +360,7 @@ def build_manifest_and_files(zip_path: Path) -> tuple[dict[str, Any], dict[str, 
 
         normalized: list[dict[str, Any]] = []
         staged_files: dict[str, bytes] = {}
+        warnings: list[dict[str, str]] = []
         seen_versions: set[tuple[str, str]] = set()
         for source in source_assets:
             if not isinstance(source, dict):
@@ -223,11 +396,18 @@ def build_manifest_and_files(zip_path: Path) -> tuple[dict[str, Any], dict[str, 
                 image_bytes = archive.read(archive_png_path)
             except KeyError:
                 fail(f"Asset görsel dosyası ZIP içinde yok: {archive_png_path}")
-            if not image_bytes or len(image_bytes) > MAX_FILE_BYTES:
-                fail(f"Asset görsel boyutu 1..6 MiB aralığında olmalı: {asset_id}")
-            expected_png = source.get("sha256Png")
-            if expected_png and sha256(image_bytes) != expected_png:
-                fail(f"PNG SHA-256 uyuşmazlığı: {asset_id}")
+            width, height = source.get("widthPx"), source.get("heightPx")
+            if not isinstance(width, int) or not isinstance(height, int) or not 1 <= width <= 8192 or not 1 <= height <= 8192:
+                fail(f"Asset piksel ölçüleri geçersiz: {asset_id}")
+            image_info = inspect_asset_bytes(image_bytes, fmt, width, height, asset_id)
+            expected_png = source.get("sha256") or source.get("sha256Png")
+            if expected_png is not None:
+                if not isinstance(expected_png, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", expected_png):
+                    fail(f"Asset SHA-256 biçimi geçersiz: {asset_id}")
+                if sha256(image_bytes).lower() != expected_png.lower():
+                    fail(f"Asset SHA-256 uyuşmazlığı: {asset_id}")
+            if fmt in {"png", "webp"} and not image_info.get("hasAlpha"):
+                warnings.append({"assetId": asset_id, "code": "opaque-raster", "message": "Raster görselde alfa kanalı görünmüyor."})
 
             storage_file = f"assets/{asset_id}/{version}.{fmt}"
             if storage_file in staged_files:
@@ -235,6 +415,8 @@ def build_manifest_and_files(zip_path: Path) -> tuple[dict[str, Any], dict[str, 
             staged_files[storage_file] = image_bytes
 
             storage_source = None
+            if source_file is None:
+                fail(f"Her obje için özgün SVG sourceFile zorunlu: {asset_id}")
             if source_file is not None:
                 source_rel = safe_relative_path(source_file, suffix=".svg")
                 archive_svg_path = archive_member(package_root, source_rel)
@@ -244,9 +426,13 @@ def build_manifest_and_files(zip_path: Path) -> tuple[dict[str, Any], dict[str, 
                     fail(f"Kaynak SVG ZIP içinde yok: {archive_svg_path}")
                 if not svg_bytes or len(svg_bytes) > MAX_FILE_BYTES:
                     fail(f"Kaynak SVG boyutu 1..6 MiB aralığında olmalı: {asset_id}")
+                inspect_svg(svg_bytes, asset_id)
                 expected_svg = source.get("sha256Svg")
-                if expected_svg and sha256(svg_bytes) != expected_svg:
-                    fail(f"SVG SHA-256 uyuşmazlığı: {asset_id}")
+                if expected_svg is not None:
+                    if not isinstance(expected_svg, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", expected_svg):
+                        fail(f"Kaynak SVG SHA-256 biçimi geçersiz: {asset_id}")
+                    if sha256(svg_bytes).lower() != expected_svg.lower():
+                        fail(f"SVG SHA-256 uyuşmazlığı: {asset_id}")
                 storage_source = f"source/{asset_id}/{version}.svg"
                 if storage_source in staged_files:
                     fail(f"Storage yolu çakışması: {storage_source}")
@@ -276,8 +462,15 @@ def build_manifest_and_files(zip_path: Path) -> tuple[dict[str, Any], dict[str, 
                         variant_bytes = archive.read(member)
                     except KeyError:
                         fail(f"Varyant dosyası ZIP içinde yok: {member}")
-                    if not variant_bytes or len(variant_bytes) > MAX_FILE_BYTES:
-                        fail(f"Varyant dosya boyutu geçersiz: {member}")
+                    variant_info = inspect_asset_bytes(variant_bytes, variant_fmt, width, height, asset_id + "/" + variant_id)
+                    variant_hash = variant.get("sha256")
+                    if variant_hash is not None:
+                        if not isinstance(variant_hash, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", variant_hash):
+                            fail(f"Varyant SHA-256 biçimi geçersiz: {asset_id}/{variant_id}")
+                        if sha256(variant_bytes).lower() != variant_hash.lower():
+                            fail(f"Varyant SHA-256 uyuşmazlığı: {asset_id}/{variant_id}")
+                    if variant_fmt in {"png", "webp"} and not variant_info.get("hasAlpha"):
+                        warnings.append({"assetId": asset_id, "code": "opaque-variant", "message": f"{variant_id} varyantında alfa kanalı görünmüyor."})
                     variant_file = f"variants/{asset_id}/{version}/{variant_id}.{variant_fmt}"
                     staged_files[variant_file] = variant_bytes
                     image_variants.append({"id": variant_id, "file": variant_file, "format": variant_fmt})
@@ -377,6 +570,8 @@ def build_manifest_and_files(zip_path: Path) -> tuple[dict[str, Any], dict[str, 
             "assetCount": len(normalized),
             "fileCount": len(staged_files),
             "totalFileBytes": sum(len(value) for value in staged_files.values()),
+            "expandedArchiveBytes": expanded_bytes,
+            "warnings": warnings,
             "packages": package_reports,
         }
         return manifest, staged_files, report
