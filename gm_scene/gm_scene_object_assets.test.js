@@ -130,4 +130,41 @@ test('Özgün kaynak metadata kayıpsız korunuyor ve 32 KiB sınırı uygulanı
  assert.throws(()=>E.validateAssetManifest({manifestVersion:1,assets:[{...ASSETS.assets[0],sourceMetadata:{raw:'x'.repeat(32769)}}]}),/32 KiB/);
 });
 
-process.stdout.write('\n'+passed+'/11 asset yerleşim kabul testi başarılı.\n');
+
+test('Görsel footprint fiziksel footprintten bağımsız denetleniyor ve zemin katmanı serbestçe katmanlanıyor',()=>{
+ const wide={assetId:'decor.wide-prop',version:'1.0.0',name:'Geniş Dekor',category:'dekor',file:'assets/decor/wide.png',format:'png',widthPx:512,heightPx:512,footprintW:1,footprintH:1,visualFootprintW:2.5,visualFootprintH:2.5,anchor:{x:.5,y:.5},defaultRotation:0,renderLayer:'fiziksel-nesne',variants:[],tags:['dekor'],gameplayProperties:{blocksMovement:false}};
+ const manifest={manifestVersion:1,assets:[...ASSETS.assets,wide]};
+ const s=scene();
+ E.addEntity(s,{kind:'object',assetId:wide.assetId,assetVersion:wide.version,x:10,y:10},manifest);
+ E.addEntity(s,{kind:'object',assetId:wide.assetId,assetVersion:wide.version,x:11.5,y:10},manifest);
+ const audit=E.auditScenePlacements(s,manifest);
+ assert.equal(audit.checkedEntityCount,2);
+ assert.equal(audit.issues.length,1);
+ assert.equal(audit.issues[0].code,'visual-overlap');
+ const rug=E.addEntity(s,{kind:'object',assetId:'decor.rug',assetVersion:'1.0.0',x:10,y:10},manifest);
+ assert.ok(rug);
+ assert.equal(E.auditScenePlacements(s,manifest).issues.length,1);
+});
+
+test('Deterministik boş konum araması görsel çakışmadan kaçıyor',()=>{
+ const wide={assetId:'decor.wide-prop',version:'1.0.0',name:'Geniş Dekor',category:'dekor',file:'assets/decor/wide.png',format:'png',widthPx:512,heightPx:512,footprintW:1,footprintH:1,visualFootprintW:2.5,visualFootprintH:2.5,anchor:{x:.5,y:.5},defaultRotation:0,renderLayer:'fiziksel-nesne',variants:[],tags:['dekor'],gameplayProperties:{blocksMovement:false}};
+ const manifest={manifestVersion:1,assets:[...ASSETS.assets,wide]};
+ const s=scene();
+ E.addEntity(s,{kind:'object',assetId:wide.assetId,assetVersion:wide.version,x:10,y:10},manifest);
+ const request={kind:'object',assetId:wide.assetId,assetVersion:wide.version,x:10,y:10};
+ const a=E.findFreePlacement(s,request,manifest,{step:.5,maxRadius:5});
+ const b=E.findFreePlacement(s,request,manifest,{step:.5,maxRadius:5});
+ assert.deepEqual(a,b);
+ assert.ok(a);
+ const copy=JSON.parse(JSON.stringify(s));
+ E.addEntity(copy,{...request,id:'e-placement-probe',...a},manifest);
+ assert.equal(E.auditScenePlacements(copy,manifest).issues.length,0);
+});
+
+test('Görsel footprint harita sınırının dışına taşamaz',()=>{
+ const wide={assetId:'decor.wide-edge',version:'1.0.0',name:'Geniş Kenar Dekoru',category:'dekor',file:'assets/decor/edge.png',format:'png',widthPx:512,heightPx:512,footprintW:1,footprintH:1,visualFootprintW:2.5,visualFootprintH:2.5,anchor:{x:.5,y:.5},defaultRotation:0,renderLayer:'fiziksel-nesne',variants:[],tags:['dekor'],gameplayProperties:{blocksMovement:false}};
+ const manifest={manifestVersion:1,assets:[...ASSETS.assets,wide]};
+ assert.throws(()=>E.addEntity(scene(),{kind:'object',assetId:wide.assetId,assetVersion:wide.version,x:.5,y:.5},manifest),/görsel footprint alanı/);
+});
+
+process.stdout.write('\n'+passed+'/14 asset yerleşim kabul testi başarılı.\n');
