@@ -288,4 +288,4 @@ test('Su, çatı ve tavan objeleri için yüzey kuralı yoksa güvenli hata veri
   assert.ok(E.auditScenePlacements(r,manifest).issues.some(issue=>issue.code==='unsupported-placement-type'));
  }
 });
-process.stdout.write('\n'+passed+'/19 asset yerleşim kabul testi başarılı.\n');
+process.stdout.write('\n'+passed+'/21 asset yerleşim kabul testi başarılı.\n');
