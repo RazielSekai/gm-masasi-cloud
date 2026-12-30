@@ -4169,12 +4169,70 @@ function visualFootprintPolygon(asset,x,y,rotation){
  const visual={...asset,footprintW:asset.visualFootprintW||asset.footprintW,footprintH:asset.visualFootprintH||asset.footprintH};
  return footprintPolygon(visual,x,y,rotation);
 }
+
+const ROUTE_KEYS=['path','road','trail','streets','tunnels','tracks','channels','walkways','boardwalks','corridors','passages','serviceCorridors','escapeTunnels','escapeRoutes','waterChannels','carriageDrive','crevasses'];
+const AREA_KEYS=['walkways','bridges','reserved'];
+function collectPlacementPaths(value,out){
+ if(!value)return;
+ if(Array.isArray(value)){
+  if(value.length>=2&&value.every(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y))){out.push(value);return;}
+  value.forEach(v=>collectPlacementPaths(v,out));return;
+ }
+ if(typeof value==='object'){
+  if(Array.isArray(value.points))collectPlacementPaths(value.points,out);
+  else if(Array.isArray(value.path))collectPlacementPaths(value.path,out);
+ }
+}
+function polygonIntersectsRect(poly,rect){
+ const q=[{x:rect.x,y:rect.y},{x:rect.x+rect.w,y:rect.y},{x:rect.x+rect.w,y:rect.y+rect.h},{x:rect.x,y:rect.y+rect.h}];
+ return polygonsOverlap(poly,q);
+}
+function placementRouteConflict(scene,asset,pose,visualPolygon){
+ if(asset.placementType!=='floor')return{code:'unsupported-placement-type',message:'Otomatik yerleşim şimdilik yalnızca zemin objelerinde destekleniyor.'};
+ const g=scene.geometry||{},radius=Math.hypot(asset.visualFootprintW||asset.footprintW,asset.visualFootprintH||asset.footprintH)*.5;
+ if(Array.isArray(g.grid)){
+  const xs=visualPolygon.map(p=>p.x),ys=visualPolygon.map(p=>p.y);
+  const x0=Math.max(0,Math.floor(Math.min(...xs))),x1=Math.min(scene.width-1,Math.floor(Math.max(...xs)-1e-8));
+  const y0=Math.max(0,Math.floor(Math.min(...ys))),y1=Math.min(scene.height-1,Math.floor(Math.max(...ys)-1e-8));
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+   const cell=String(g.grid[y]||'')[x];
+   if((cell==='#'||cell===',')&&polygonIntersectsRect(visualPolygon,{x,y,w:1,h:1}))
+    return{code:cell===','?'protected-corridor':'blocked-grid-cell',message:cell===','?'Nesne korunan koridorun üzerine yerleşemez.':'Nesne duvar/kapalı hücre üzerine yerleşemez.'};
+  }
+ }
+ const paths=[];
+ for(const key of ROUTE_KEYS)collectPlacementPaths(g[key],paths);
+ for(const path of paths){
+  const pad=path.length>2?0.85:0.65;
+  if(scenePathDistance(path,pose.x,pose.y)<radius+pad)
+   return{code:'protected-route',message:'Nesne korunan geçit, yol veya su hattına fazla yakın.'};
+ }
+ for(const key of AREA_KEYS){
+  const values=Array.isArray(g[key])?g[key]:[];
+  for(const area of values){
+   if(area&&Number.isFinite(area.x)&&Number.isFinite(area.y)&&Number.isFinite(area.w)&&Number.isFinite(area.h)&&polygonIntersectsRect(visualPolygon,{x:area.x,y:area.y,w:area.w,h:area.h}))
+    return{code:'protected-area',message:'Nesne korunan yürüyüş/bağlantı alanının üzerine yerleşemez.'};
+  }
+ }
+ for(const entrance of (Array.isArray(g.entrances)?g.entrances:[])){
+  if(entrance&&Number.isFinite(entrance.x)&&Number.isFinite(entrance.y)&&Math.hypot(entrance.x-pose.x,entrance.y-pose.y)<radius+1.05)
+   return{code:'protected-entrance',message:'Nesne kapı veya giriş açıklığını kapatamaz.'};
+ }
+ for(const door of [...(Array.isArray(g.doors)?g.doors:[]),...(Array.isArray(g.gates)?g.gates:[])]){
+  if(door&&Number.isFinite(door.x)&&Number.isFinite(door.y)&&Math.hypot(door.x-pose.x,door.y-pose.y)<radius+.9)
+   return{code:'protected-door',message:'Nesne kapı/geçit açıklığını kapatamaz.'};
+ }
+ return null;
+}
+
 function auditScenePlacements(s,manifest){
  const issues=[],entries=[];
  for(const e of s.entities){
   if(!e.assetId)continue;
-  const a=entityAsset(e,manifest),p=entityWorldPose(s,e);
-  entries.push({entity:e,asset:a,pose:p,polygon:visualFootprintPolygon(a,p.x,p.y,p.rotation)});
+  const a=entityAsset(e,manifest),p=entityWorldPose(s,e),polygon=visualFootprintPolygon(a,p.x,p.y,p.rotation);
+  entries.push({entity:e,asset:a,pose:p,polygon});
+  const protectedConflict=placementRouteConflict(s,a,p,polygon);
+  if(protectedConflict)issues.push({code:protectedConflict.code,severity:'warning',entityIds:[e.id],assetIds:[a.assetId],message:protectedConflict.message});
  }
  for(let i=0;i<entries.length;i++)for(let j=i+1;j<entries.length;j++){
   const a=entries[i],b=entries[j];
@@ -4192,7 +4250,7 @@ function findFreePlacement(s,entity,manifest,options){
  const maxRadius=Number.isFinite(opts.maxRadius)&&opts.maxRadius>=0?Math.min(30,opts.maxRadius):8;
  const maxCandidates=Number.isInteger(opts.maxCandidates)&&opts.maxCandidates>0?Math.min(5000,opts.maxCandidates):512;
  const asset=resolveAsset(manifest,entity.assetId,entity.assetVersion),rotation=normalizeRotation(entity.rotation==null?asset.defaultRotation:entity.rotation);
- if(entity.parentId||entity.surfaceId)return null;
+ if(entity.parentId||entity.surfaceId||asset.placementType!=='floor')return null;
  const origin={x:Number(entity.x),y:Number(entity.y)};
  if(!Number.isFinite(origin.x)||!Number.isFinite(origin.y))throw new Error('Yerleşim başlangıç noktası geçersiz.');
  const candidates=[{x:origin.x,y:origin.y}];
@@ -4211,6 +4269,8 @@ function findFreePlacement(s,entity,manifest,options){
   const probeScene=JSON.parse(JSON.stringify(s));
   const probe=Object.assign({},entity,{id,x:candidate.x,y:candidate.y,rotation});
   try{
+   const protectedConflict=placementRouteConflict(probeScene,asset,{x:candidate.x,y:candidate.y,rotation},visualFootprintPolygon(asset,candidate.x,candidate.y,rotation));
+   if(protectedConflict)continue;
    addEntity(probeScene,probe,manifest);
    const audit=auditScenePlacements(probeScene,manifest);
    if(audit.issues.some(issue=>issue.entityIds.includes(id)))continue;
