@@ -482,6 +482,8 @@ jobs:
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/combatant-reaction-state-2014.sql
       - name: Apply D&D 5e 2014 pending movement and opportunity attack owner
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261230110000_s02_opportunity_attacks_2014.sql
+      - name: Apply D&D 5e 2014 difficult-terrain and prone-crawling movement costs
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261230183000_s02_movement_cost_rules_2014.sql
       - name: Apply D&D 5e 2014 Dodge action owner and combatant duration
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261230160000_s02_dodge_action_2014.sql
       - name: Apply 2014 Death Saves state to mixed V5 and S-02 fixture
@@ -504,6 +506,8 @@ jobs:
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-rogue-cunning-action-movement-2014.sql
       - name: Prove D&D 5e 2014 opportunity attacks, Disengage and Dodge action lifecycle
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/opportunity-attacks-2014.sql
+      - name: Prove D&D 5e 2014 difficult-terrain and prone-crawling movement costs
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-movement-cost-rules-2014.sql
       - name: Prove 2014 Cure Wounds, Healing Word, slot economy and Death Saves recovery
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/healing-spell-core-acceptance.sql
 

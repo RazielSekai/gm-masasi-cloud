@@ -2496,6 +2496,10 @@ function renderToString(s,opt){opt=Object.assign({},s.settings,opt);const W=s.wi
  let o=`<svg xmlns="http://www.w3.org/2000/svg" class="${opt.zoom?"zoom":""}" viewBox="0 0 ${W*C} ${H*C}" width="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(TYPES[s.type])} haritası"><g transform="scale(${C})"><g pointer-events="none">${bg.v}`;
  if(opt.grid){let d='';for(let i=1;i<W;i++)d+=`M${i} 0V${H}`;for(let j=1;j<H;j++)d+=`M0 ${j}H${W}`;o+=`<path d="${d}" stroke="#fff" stroke-opacity=".07" stroke-width=".03" fill="none"/>`}
  if(opt.vignette)o+=`<rect width="${W}" height="${H}" fill="url(#vig)"/>`;
+ const difficultCells=Array.isArray(s.geometry?.movementTerrain?.difficultCells)?s.geometry.movementTerrain.difficultCells:[];
+ const difficultMarks=difficultCells.filter(cell=>Number.isInteger(cell?.x)&&Number.isInteger(cell?.y)&&cell.x>=0&&cell.x<W&&cell.y>=0&&cell.y<H)
+   .map(cell=>`<rect x="${cell.x}" y="${cell.y}" width="1" height="1" fill="#c18b42" fill-opacity=".25" stroke="#f0c77e" stroke-opacity=".95" stroke-width=".045" stroke-dasharray=".12 .08"/>`).join('');
+ if(difficultMarks)o+=`<g id="movement-terrain-difficult" pointer-events="none">${difficultMarks}</g>`;
  o+=`<g transform="translate(${W-1.6} 1.6)" opacity=".8"><circle r=".7" fill="#000" opacity=".4"/><path d="M0-.55L.18 0L0 .55L-.18 0Z" fill="#e8d9a8"/><text y="-.75" text-anchor="middle" font-size=".4" fill="#e8d9a8" font-family="serif">K</text></g>`;
  const rendered=s.entities.slice().sort((a,b)=>entityLayer(a,opt.assets)-entityLayer(b,opt.assets)||entityWorldPose(s,a).y-entityWorldPose(s,b).y||a.id.localeCompare(b.id)).map(e=>renderEntitySvg(s,e,opt.labels,opt.assets,opt.assetBaseUrl)).join('');o+='</g><g id="entities">'+rendered+'</g></g></svg>';return o}
 function renderScene(t,s,opt){const h=renderToString(s,opt);if(t&&'innerHTML'in t)t.innerHTML=h;return h}
