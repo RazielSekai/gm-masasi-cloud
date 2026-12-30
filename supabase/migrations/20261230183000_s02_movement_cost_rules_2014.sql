@@ -50,8 +50,11 @@ BEGIN
     IF jsonb_typeof(v_cell) IS DISTINCT FROM 'object' THEN
       RAISE EXCEPTION 'S02_MOVEMENT_TERRAIN_CELL_INVALID';
     END IF;
-    IF jsonb_object_length(v_cell)<>2
-       OR NOT (v_cell ?& ARRAY['x','y'])
+    IF NOT (v_cell ?& ARRAY['x','y'])
+       OR EXISTS (
+         SELECT 1 FROM jsonb_object_keys(v_cell) AS field(key)
+          WHERE field.key NOT IN ('x','y')
+       )
        OR jsonb_typeof(v_cell->'x') IS DISTINCT FROM 'number'
        OR jsonb_typeof(v_cell->'y') IS DISTINCT FROM 'number'
        OR (v_cell->>'x')::numeric<>trunc((v_cell->>'x')::numeric)
