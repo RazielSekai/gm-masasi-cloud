@@ -954,9 +954,29 @@ BEGIN
       v_inventory:=coalesce(v_attacker.sheet_snapshot #> '{inventoryState,items}','[]'::jsonb);
       SELECT value INTO v_item FROM jsonb_array_elements(
         CASE WHEN jsonb_typeof(v_inventory)='array' THEN v_inventory ELSE '[]'::jsonb END
-      ) WHERE value->>'equippedSlot'='mainHand'
-          AND coalesce(value->>'quantity','1') ~ '^[0-9]+
-          v_ability:=CASE
+      ) AS inventory_item(value)
+       WHERE value->>'equippedSlot'='mainHand'
+         AND coalesce(value->>'quantity','1') ~ '^[0-9]+$'
+         AND coalesce((value->>'quantity')::integer,0)>0
+       LIMIT 1;
+
+      IF v_item IS NOT NULL THEN
+        v_snapshot:=v_item->'snapshot';
+        IF jsonb_typeof(v_snapshot) IS DISTINCT FROM 'object'
+           OR v_snapshot->>'category' IS DISTINCT FROM 'weapon' THEN
+          RAISE EXCEPTION 'V5_OA_WEAPON_SNAPSHOT_INVALID';
+        END IF;
+        IF v_snapshot IS NOT NULL THEN
+          v_weapon_name:=left(coalesce(v_snapshot->>'name',v_item->>'name','Silah'),100);
+          v_weapon_category:=lower(coalesce(v_snapshot->>'weaponCategory',''));
+          v_properties:=coalesce(v_snapshot->'properties','[]'::jsonb);
+          IF jsonb_typeof(v_properties) IS DISTINCT FROM 'array' THEN
+            RAISE EXCEPTION 'V5_OA_WEAPON_PROPERTIES_INVALID';
+          END IF;
+          v_class:=lower(coalesce(v_attacker.sheet_snapshot->>'class',''));
+          IF coalesce(v_properties ? 'F',false)
+             OR coalesce(v_properties ? 'finesse',false) THEN
+        v_ability:=CASE
             WHEN coalesce((v_attacker.ability_scores->>'dex')::integer,10)
                > coalesce((v_attacker.ability_scores->>'str')::integer,10) THEN 'dex'
             ELSE 'str' END;
