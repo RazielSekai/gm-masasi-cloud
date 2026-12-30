@@ -167,4 +167,43 @@ test('Görsel footprint harita sınırının dışına taşamaz',()=>{
  assert.throws(()=>E.addEntity(scene(),{kind:'object',assetId:wide.assetId,assetVersion:wide.version,x:.5,y:.5},manifest),/görsel footprint alanı/);
 });
 
-process.stdout.write('\n'+passed+'/14 asset yerleşim kabul testi başarılı.\n');
+
+test('Otomatik yerleşim yol, koridor ve giriş açıklıklarını koruyor',()=>{
+ const r=scene('PROTECTED-ROUTES');
+ r.geometry.road=[{x:3,y:8},{x:34,y:8}];
+ r.geometry.entrances=[{x:3,y:8}];
+ const request={kind:'object',assetId:'furniture.wood-table',assetVersion:'1.0.0',x:18,y:8};
+ const blocked=E.auditScenePlacements({...r,entities:[{id:'e-route',kind:'object',assetId:request.assetId,assetVersion:request.assetVersion,x:18,y:8,rotation:0}]},ASSETS);
+ assert.ok(blocked.issues.some(issue=>issue.code==='protected-route'));
+ const candidate=E.findFreePlacement(r,request,ASSETS,{step:.5,maxRadius:5});
+ assert.ok(candidate);
+ assert.ok(Math.abs(candidate.y-8)>1.9||candidate.x<1.5||candidate.x>38.5);
+ const copy=JSON.parse(JSON.stringify(r));
+ E.addEntity(copy,{...request,id:'e-placement-probe',...candidate},ASSETS);
+ assert.equal(E.auditScenePlacements(copy,ASSETS).issues.length,0);
+});
+
+test('Grid tabanlı zindanlarda duvar ve koridor hücreleri otomatik yerleşime kapalı',()=>{
+ const r=scene('GRID-PROTECTED');
+ r.geometry.grid=Array.from({length:r.height},()=>'.'.repeat(r.width));
+ const row=r.geometry.grid[9].split();row[10]=',';r.geometry.grid[9]=row.join('');
+ const request={kind:'object',assetId:'furniture.wood-table',assetVersion:'1.0.0',x:10.5,y:9.5};
+ const blocked=E.auditScenePlacements({...r,entities:[{id:'e-grid',kind:'object',assetId:request.assetId,assetVersion:request.assetVersion,x:10.5,y:9.5,rotation:0}]},ASSETS);
+ assert.ok(blocked.issues.some(issue=>issue.code==='protected-corridor'));
+ const candidate=E.findFreePlacement(r,request,ASSETS,{step:.5,maxRadius:4});
+ assert.ok(candidate);
+ const copy=JSON.parse(JSON.stringify(r));
+ E.addEntity(copy,{...request,id:'e-placement-probe',...candidate},ASSETS);
+ assert.equal(E.auditScenePlacements(copy,ASSETS).issues.length,0);
+});
+
+test('Duvar veya su gibi henüz özel yerleşim kuralı olmayan objeler rastgele zemine konmuyor',()=>{
+ const door={...ASSETS.assets[5]};
+ const manifest={manifestVersion:1,assets:[door]};
+ const r=scene('NO-RANDOM-WALL');
+ assert.equal(E.findFreePlacement(r,{kind:'object',assetId:door.assetId,assetVersion:door.version,x:10,y:10},manifest),null);
+ const entity=E.addEntity(r,{kind:'object',assetId:door.assetId,assetVersion:door.version,x:10,y:10},manifest);
+ assert.ok(E.auditScenePlacements(r,manifest).issues.some(issue=>issue.code==='unsupported-placement-type'));
+});
+
+process.stdout.write('\n'+passed+'/17 asset yerleşim kabul testi başarılı.\n');
