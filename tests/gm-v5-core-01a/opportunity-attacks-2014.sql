@@ -94,6 +94,20 @@ BEGIN
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
      AND actor_id IN ('npc:goblin-scout','npc:bandit');
 
+  -- The fixture's approved NPC records omit size by default; bind the canonical
+  -- 2014 creature sizes before testing reach exits (Goblin Small, Bandit Medium).
+  UPDATE gm_combat.combatant_states
+     SET sheet_snapshot=jsonb_set(
+           jsonb_set(coalesce(sheet_snapshot,'{}'::jsonb),'{statBlock}',
+             coalesce(sheet_snapshot->'statBlock','{}'::jsonb),true),
+           '{statBlock,size}',
+           to_jsonb(CASE actor_id WHEN 'npc:goblin-scout' THEN 'Small' ELSE 'Medium' END),
+           true
+         ),
+         state_revision=state_revision+1
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+     AND actor_id IN ('npc:goblin-scout','npc:bandit');
+
   INSERT INTO gm_combat.combatant_reaction_states(
     room_id,encounter_id,actor_id,actor_type,reaction_available,
     last_spent_at,last_refreshed_round,last_refreshed_turn_index
