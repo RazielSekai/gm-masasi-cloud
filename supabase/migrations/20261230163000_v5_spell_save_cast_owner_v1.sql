@@ -28,9 +28,8 @@ DECLARE
   v_spell gm_combat.spell_catalog_v1%ROWTYPE;
   v_effect jsonb;
   v_expected_formula text;
-  v_formula_match text[];
   v_formula_scale jsonb;
-  v_formula_sides integer;
+  v_formula_match text[];
   v_spellcasting jsonb;
   v_created_slots jsonb;
   v_used_slots jsonb;
@@ -53,14 +52,16 @@ BEGIN
     RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_CONTEXT_INPUT_INVALID');
   END IF;
 
-  SELECT * INTO v_encounter FROM gm_combat.encounters
+  SELECT * INTO v_encounter
+    FROM gm_combat.encounters
    WHERE room_id=p_room_id AND world_id=p_world_id AND campaign_id=p_campaign_id
      AND encounter_id=p_encounter_id AND status='active';
   IF NOT FOUND OR v_encounter.revision IS DISTINCT FROM p_expected_revision THEN
     RETURN jsonb_build_object('status','conflict','error_code','SPELL_SAVE_ENCOUNTER_REVISION_CHANGED');
   END IF;
 
-  SELECT * INTO v_turn FROM gm_combat.turn_economy
+  SELECT * INTO v_turn
+    FROM gm_combat.turn_economy
    WHERE room_id=p_room_id AND encounter_id=p_encounter_id;
   IF NOT FOUND OR v_turn.revision IS DISTINCT FROM p_expected_turn_revision
      OR v_turn.actor_id IS DISTINCT FROM p_caster_member_id::text
@@ -68,9 +69,11 @@ BEGIN
     RETURN jsonb_build_object('status','conflict','error_code','SPELL_SAVE_TURN_REVISION_CHANGED');
   END IF;
 
-  SELECT * INTO v_binding FROM gm_s02.bindings
+  SELECT * INTO v_binding
+    FROM gm_s02.bindings
    WHERE room_id=p_room_id AND member_id=p_caster_member_id;
-  SELECT * INTO v_player FROM public.dnd_players
+  SELECT * INTO v_player
+    FROM public.dnd_players
    WHERE id=p_caster_member_id AND room_id=p_room_id AND role='player';
   IF NOT FOUND OR v_binding.member_id IS NULL OR v_binding.approved_sheet IS NULL
      OR v_binding.approved_revision IS DISTINCT FROM v_binding.revision
@@ -78,12 +81,20 @@ BEGIN
      OR v_player.character->'abilityScores' IS DISTINCT FROM v_binding.approved_sheet->'abilityScores' THEN
     RETURN jsonb_build_object('status','conflict','error_code','SPELL_SAVE_CASTER_APPROVAL_CHANGED');
   END IF;
+  IF coalesce(v_binding.approved_sheet->>'level','') !~ '^[1-9][0-9]?$' THEN
+    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_CASTER_LEVEL_INVALID');
+  END IF;
+  v_level:=(v_binding.approved_sheet->>'level')::integer;
+  IF v_level NOT BETWEEN 1 AND 20 THEN
+    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_CASTER_LEVEL_INVALID');
+  END IF;
 
-  IF coalesce(v_binding.approved_sheet->>'level','') !~ '^[1-9][0-9]?
-  SELECT * INTO v_caster FROM gm_combat.combatant_states
+  SELECT * INTO v_caster
+    FROM gm_combat.combatant_states
    WHERE room_id=p_room_id AND encounter_id=p_encounter_id
      AND actor_id=p_caster_member_id::text;
-  SELECT * INTO v_target FROM gm_combat.combatant_states
+  SELECT * INTO v_target
+    FROM gm_combat.combatant_states
    WHERE room_id=p_room_id AND encounter_id=p_encounter_id
      AND actor_id=p_target_member_id::text;
   IF v_caster.actor_id IS NULL OR v_caster.actor_type<>'player'
@@ -93,15 +104,19 @@ BEGIN
     RETURN jsonb_build_object('status','conflict','error_code','SPELL_SAVE_CASTER_OR_TARGET_SNAPSHOT_CHANGED');
   END IF;
 
-  SELECT * INTO v_spell FROM gm_combat.spell_catalog_v1
+  SELECT * INTO v_spell
+    FROM gm_combat.spell_catalog_v1
    WHERE spell_id=p_spell_id AND status='verified' AND ruleset='dnd5e-2014';
   IF NOT FOUND OR p_slot_level IS DISTINCT FROM v_spell.spell_level THEN
     RETURN jsonb_build_object('status','unsupported','error_code','SPELL_SAVE_BASE_SLOT_ONLY');
   END IF;
 
-  SELECT value INTO v_effect FROM jsonb_array_elements(v_spell.effect_recipes) AS item(value)
-   WHERE value->>'kind'='damage' AND value->'save' IS NOT NULL
-     AND value->'save'<>'null'::jsonb AND value->'target'->>'role'='selected_target';
+  SELECT item.value INTO v_effect
+    FROM jsonb_array_elements(v_spell.effect_recipes) AS item(value)
+   WHERE item.value->>'kind'='damage'
+     AND item.value->'save' IS NOT NULL AND item.value->'save'<>'null'::jsonb
+     AND item.value->'target'->>'role'='selected_target'
+   LIMIT 1;
   IF v_effect IS NULL OR jsonb_array_length(v_spell.effect_recipes)<>1
      OR v_effect->'target'->>'entity_type'<>'creature'
      OR coalesce(v_effect->'target'->'count'->>'minimum','')<>'1'
@@ -112,12 +127,25 @@ BEGIN
          AND v_effect->'damage'->'per_slot_level'<>'null'::jsonb) THEN
     RETURN jsonb_build_object('status','unsupported','error_code','SPELL_SAVE_RECIPE_OUTSIDE_FIRST_SLICE');
   END IF;
+
   v_expected_formula:=v_effect->'damage'->>'dice';
   IF jsonb_typeof(v_effect->'damage'->'per_character_level')='array'
      AND jsonb_array_length(v_effect->'damage'->'per_character_level')>0 THEN
     SELECT scale.value INTO v_formula_scale
       FROM jsonb_array_elements(v_effect->'damage'->'per_character_level') AS scale(value)
-     WHERE coalesce(scale.value->>'at_level','') ~ '^[0-9]+
+     WHERE coalesce(scale.value->>'at_level','') ~ '^[0-9]+$'
+       AND (scale.value->>'at_level')::integer<=v_level
+     ORDER BY (scale.value->>'at_level')::integer DESC
+     LIMIT 1;
+    IF v_formula_scale IS NOT NULL THEN
+      v_expected_formula:=v_formula_scale->>'dice';
+    END IF;
+  END IF;
+  v_formula_match:=regexp_match(v_expected_formula,'^([1-9][0-9]?)d(4|6|8|10|12|20)$');
+  IF v_formula_match IS NULL THEN
+    RETURN jsonb_build_object('status','unsupported','error_code','SPELL_SAVE_DAMAGE_FORMULA_UNSUPPORTED');
+  END IF;
+
   v_save:=public.gm_v5_get_spell_save_receipt_context_v1(
     p_room_id,p_encounter_id,p_target_member_id,p_s02_receipt_id,
     p_expected_revision,v_target.state_revision
@@ -129,7 +157,8 @@ BEGIN
     RETURN coalesce(v_save,jsonb_build_object('status','rejected','error_code','SPELL_SAVE_CONTEXT_INVALID'));
   END IF;
 
-  SELECT * INTO v_parent FROM gm_s02.receipts
+  SELECT * INTO v_parent
+    FROM gm_s02.receipts
    WHERE id=p_s02_receipt_id AND room_id=p_room_id AND member_id=p_target_member_id;
   IF NOT FOUND OR coalesce(v_parent.result->>'auto_failure','') NOT IN ('true','false')
      OR ((v_parent.result->>'auto_failure')::boolean AND
@@ -145,7 +174,8 @@ BEGIN
     RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_EFFECT_RECIPE_INVALID');
   END IF;
 
-  SELECT * INTO v_damage FROM gm_s02.spell_roll_receipts
+  SELECT * INTO v_damage
+    FROM gm_s02.spell_roll_receipts
    WHERE parent_receipt_id=p_s02_receipt_id AND room_id=p_room_id
      AND member_id=p_target_member_id AND kind='damage' AND scope='target'
      AND effect_id=v_save->>'effect_id' AND target_actor_id=p_target_member_id::text
@@ -154,7 +184,6 @@ BEGIN
   IF NOT FOUND OR v_damage.spell_id IS DISTINCT FROM p_spell_id
      OR v_damage.critical IS DISTINCT FROM false
      OR v_damage.dice_expression IS DISTINCT FROM v_expected_formula
-     OR v_damage.dice_expression !~ '^([1-9][0-9]?)d(4|6|8|10|12|20)$'
      OR jsonb_typeof(v_damage.dice) IS DISTINCT FROM 'array'
      OR v_damage.total IS NULL THEN
     RETURN jsonb_build_object('status','conflict','error_code','SPELL_SAVE_DAMAGE_RECEIPT_REQUIRED');
@@ -177,688 +206,6 @@ BEGIN
   v_used_slots:=coalesce(v_spellcasting->'usedSlots','{}'::jsonb);
   v_class:=coalesce(v_binding.approved_sheet->>'class','');
   v_subclass:=lower(coalesce(v_binding.approved_sheet->>'subclass',''));
-  IF p_slot_level>0 THEN
-    IF jsonb_typeof(v_created_slots)<>'object' OR jsonb_typeof(v_used_slots)<>'object'
-       OR coalesce(v_used_slots->>p_slot_level::text,'0') !~ '^[0-9]{1,3}$' THEN
-      RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_SLOT_COUNTERS_INVALID');
-    END IF;
-    v_slot_used:=coalesce((v_used_slots->>p_slot_level::text)::integer,0);
-    v_slot_total:=gm_combat.spell_slot_total_v1(v_class,v_subclass,v_level,p_slot_level,v_created_slots);
-    IF v_slot_total<1 OR v_slot_used>=v_slot_total THEN
-      RETURN jsonb_build_object('status','conflict','error_code','SPELL_ENGINE_NO_SLOT_AVAILABLE');
-    END IF;
-  END IF;
-  v_resource_kind:=CASE WHEN v_class='Warlock' THEN 'pact_magic' ELSE 'spell_slot' END;
-
-  RETURN jsonb_build_object(
-    'status','ready',
-    'catalog_row',to_jsonb(v_spell),
-    'approved_sheet',v_binding.approved_sheet,
-    'encounter',jsonb_build_object('encounter_id',v_encounter.encounter_id,
-      'revision',v_encounter.revision,'initiative_state',v_encounter.initiative_state),
-    'turn',jsonb_build_object('turn_id',v_turn.turn_id,'revision',v_turn.revision,
-      'action_used',v_turn.action_used,'bonus_action_used',v_turn.bonus_action_used,
-      'reaction_used',v_turn.reaction_used),
-    'caster_state',jsonb_build_object('actor_id',v_caster.actor_id,'actor_type',v_caster.actor_type,
-      'armor_class',v_caster.armor_class,'source_revision',v_caster.source_revision,
-      'state_revision',v_caster.state_revision),
-    'target_state',jsonb_build_object('actor_id',v_target.actor_id,'actor_type',v_target.actor_type,
-      'armor_class',v_target.armor_class,'state_revision',v_target.state_revision),
-    'resources',jsonb_build_object('kind',v_resource_kind,'slot_level',p_slot_level,
-      'slot_total',v_slot_total,'slot_used',v_slot_used,'slot_available',greatest(0,v_slot_total-v_slot_used)),
-    'save_context',v_save,
-    'damage_context',jsonb_build_object(
-      'receipt_id',v_damage.receipt_id,'effect_id',v_damage.effect_id,'spell_id',v_damage.spell_id,
-      'kind',v_damage.kind,'scope',v_damage.scope,'target_id',v_damage.target_actor_id,
-      'target_state_revision',v_damage.target_state_revision,'dice_expression',v_damage.dice_expression,
-      'critical',v_damage.critical,'total',v_damage.total,'dice',v_damage.dice,
-      'operation_id',v_damage.operation_id,'request_digest',v_damage.request_digest,'applied_at',v_damage.applied_at
-    )
-  );
-END;
-$fn$;
-
- THEN
-    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_CASTER_LEVEL_INVALID');
-  END IF;
-  v_level:=(v_binding.approved_sheet->>'level')::integer;
-  IF v_level NOT BETWEEN 1 AND 20 THEN
-    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_CASTER_LEVEL_INVALID');
-  END IF;
-
-  SELECT * INTO v_caster FROM gm_combat.combatant_states
-   WHERE room_id=p_room_id AND encounter_id=p_encounter_id
-     AND actor_id=p_caster_member_id::text;
-  SELECT * INTO v_target FROM gm_combat.combatant_states
-   WHERE room_id=p_room_id AND encounter_id=p_encounter_id
-     AND actor_id=p_target_member_id::text;
-  IF v_caster.actor_id IS NULL OR v_caster.actor_type<>'player'
-     OR v_caster.source_revision IS DISTINCT FROM v_binding.revision
-     OR v_target.actor_id IS NULL OR v_target.actor_type<>'player'
-     OR v_target.hit_points<=0 THEN
-    RETURN jsonb_build_object('status','conflict','error_code','SPELL_SAVE_CASTER_OR_TARGET_SNAPSHOT_CHANGED');
-  END IF;
-
-  SELECT * INTO v_spell FROM gm_combat.spell_catalog_v1
-   WHERE spell_id=p_spell_id AND status='verified' AND ruleset='dnd5e-2014';
-  IF NOT FOUND OR p_slot_level IS DISTINCT FROM v_spell.spell_level THEN
-    RETURN jsonb_build_object('status','unsupported','error_code','SPELL_SAVE_BASE_SLOT_ONLY');
-  END IF;
-
-  SELECT value INTO v_effect FROM jsonb_array_elements(v_spell.effect_recipes) AS item(value)
-   WHERE value->>'kind'='damage' AND value->'save' IS NOT NULL
-     AND value->'save'<>'null'::jsonb AND value->'target'->>'role'='selected_target'
-   LIMIT 2;
-  IF v_effect IS NULL OR jsonb_array_length(v_spell.effect_recipes)<>1
-     OR v_effect->'target'->>'entity_type'<>'creature'
-     OR coalesce(v_effect->'target'->'count'->>'minimum','')<>'1'
-     OR coalesce(v_effect->'target'->'count'->>'maximum','')<>'1'
-     OR (v_effect->'target'->'area' IS NOT NULL AND v_effect->'target'->'area'<>'null'::jsonb)
-     OR v_effect->'trigger'->>'event_type'<>'spell_cast'
-     OR jsonb_typeof(v_effect->'damage'->'per_character_level')='array'
-        AND jsonb_array_length(v_effect->'damage'->'per_character_level')>0
-     OR v_effect->'damage'->'per_slot_level' IS NOT NULL
-        AND v_effect->'damage'->'per_slot_level'<>'null'::jsonb THEN
-    RETURN jsonb_build_object('status','unsupported','error_code','SPELL_SAVE_RECIPE_OUTSIDE_FIRST_SLICE');
-  END IF;
-
-  v_save:=public.gm_v5_get_spell_save_receipt_context_v1(
-    p_room_id,p_encounter_id,p_target_member_id,p_s02_receipt_id,
-    p_expected_revision,v_target.state_revision
-  );
-  IF v_save->>'status'<>'ready'
-     OR v_save->>'spell_id' IS DISTINCT FROM p_spell_id
-     OR v_save->>'caster_member_id' IS DISTINCT FROM p_caster_member_id::text
-     OR v_save->>'target_id' IS DISTINCT FROM p_target_member_id::text THEN
-    RETURN coalesce(v_save,jsonb_build_object('status','rejected','error_code','SPELL_SAVE_CONTEXT_INVALID'));
-  END IF;
-
-  SELECT * INTO v_parent FROM gm_s02.receipts
-   WHERE id=p_s02_receipt_id AND room_id=p_room_id AND member_id=p_target_member_id;
-  IF NOT FOUND OR coalesce(v_parent.result->>'auto_failure','') NOT IN ('true','false')
-     OR ((v_parent.result->>'auto_failure')::boolean AND
-         coalesce(v_parent.result->>'success','true')<>'false') THEN
-    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_AUTO_FAILURE_RECEIPT_INVALID');
-  END IF;
-  v_save:=jsonb_set(v_save,'{roll_receipt,auto_failure}',v_parent.result->'auto_failure',true);
-
-  IF gm_combat.normalize_ability_2014(v_effect->'save'->>'ability')
-       IS DISTINCT FROM v_save->'roll_receipt'->>'ability'
-     OR coalesce(v_effect->'save'->>'damage_on_success','') NOT IN ('none','half','full')
-     OR coalesce(v_effect->'save'->>'damage_on_failure','') NOT IN ('none','half','full') THEN
-    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_EFFECT_RECIPE_INVALID');
-  END IF;
-
-  SELECT * INTO v_damage FROM gm_s02.spell_roll_receipts
-   WHERE parent_receipt_id=p_s02_receipt_id AND room_id=p_room_id
-     AND member_id=p_target_member_id AND kind='damage' AND scope='target'
-     AND effect_id=v_save->>'effect_id' AND target_actor_id=p_target_member_id::text
-     AND target_state_revision=v_target.state_revision
-   FOR SHARE;
-  IF NOT FOUND OR v_damage.spell_id IS DISTINCT FROM p_spell_id
-     OR v_damage.critical IS DISTINCT FROM false
-     OR v_damage.dice_expression IS DISTINCT FROM v_effect->'damage'->>'dice'
-     OR v_damage.dice_expression !~ '^([1-9][0-9]?)d(4|6|8|10|12|20)$'
-     OR jsonb_typeof(v_damage.dice) IS DISTINCT FROM 'array'
-     OR v_damage.total IS NULL THEN
-    RETURN jsonb_build_object('status','conflict','error_code','SPELL_SAVE_DAMAGE_RECEIPT_REQUIRED');
-  END IF;
-  v_damage_sides:=substring(v_damage.dice_expression from 'd([0-9]+)$')::integer;
-  SELECT count(*),
-         coalesce(sum(CASE WHEN d.value ~ '^[0-9]+$' THEN d.value::integer ELSE 0 END),0),
-         coalesce(bool_and(CASE WHEN d.value ~ '^[0-9]+$'
-           THEN d.value::integer BETWEEN 1 AND v_damage_sides ELSE false END),false)
-    INTO v_damage_count,v_damage_total,v_damage_valid
-    FROM jsonb_array_elements_text(v_damage.dice) AS d(value);
-  IF NOT v_damage_valid
-     OR v_damage_count<>substring(v_damage.dice_expression from '^([0-9]+)')::integer
-     OR v_damage_total IS DISTINCT FROM v_damage.total THEN
-    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_DAMAGE_RECEIPT_INVALID');
-  END IF;
-
-  v_spellcasting:=coalesce(v_binding.approved_sheet->'spellcasting','{}'::jsonb);
-  v_created_slots:=coalesce(v_spellcasting->'createdSlots','{}'::jsonb);
-  v_used_slots:=coalesce(v_spellcasting->'usedSlots','{}'::jsonb);
-  v_class:=coalesce(v_binding.approved_sheet->>'class','');
-  v_subclass:=lower(coalesce(v_binding.approved_sheet->>'subclass',''));
-  IF coalesce(v_binding.approved_sheet->>'level','') !~ '^[1-9][0-9]?$' THEN
-    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_CASTER_LEVEL_INVALID');
-  END IF;
-  v_level:=(v_binding.approved_sheet->>'level')::integer;
-  IF v_level NOT BETWEEN 1 AND 20 THEN
-    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_CASTER_LEVEL_INVALID');
-  END IF;
-  IF p_slot_level>0 THEN
-    IF jsonb_typeof(v_created_slots)<>'object' OR jsonb_typeof(v_used_slots)<>'object'
-       OR coalesce(v_used_slots->>p_slot_level::text,'0') !~ '^[0-9]{1,3}$' THEN
-      RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_SLOT_COUNTERS_INVALID');
-    END IF;
-    v_slot_used:=coalesce((v_used_slots->>p_slot_level::text)::integer,0);
-    v_slot_total:=gm_combat.spell_slot_total_v1(v_class,v_subclass,v_level,p_slot_level,v_created_slots);
-    IF v_slot_total<1 OR v_slot_used>=v_slot_total THEN
-      RETURN jsonb_build_object('status','conflict','error_code','SPELL_ENGINE_NO_SLOT_AVAILABLE');
-    END IF;
-  END IF;
-  v_resource_kind:=CASE WHEN v_class='Warlock' THEN 'pact_magic' ELSE 'spell_slot' END;
-
-  RETURN jsonb_build_object(
-    'status','ready',
-    'catalog_row',to_jsonb(v_spell),
-    'approved_sheet',v_binding.approved_sheet,
-    'encounter',jsonb_build_object('encounter_id',v_encounter.encounter_id,
-      'revision',v_encounter.revision,'initiative_state',v_encounter.initiative_state),
-    'turn',jsonb_build_object('turn_id',v_turn.turn_id,'revision',v_turn.revision,
-      'action_used',v_turn.action_used,'bonus_action_used',v_turn.bonus_action_used,
-      'reaction_used',v_turn.reaction_used),
-    'caster_state',jsonb_build_object('actor_id',v_caster.actor_id,'actor_type',v_caster.actor_type,
-      'armor_class',v_caster.armor_class,'source_revision',v_caster.source_revision,
-      'state_revision',v_caster.state_revision),
-    'target_state',jsonb_build_object('actor_id',v_target.actor_id,'actor_type',v_target.actor_type,
-      'armor_class',v_target.armor_class,'state_revision',v_target.state_revision),
-    'resources',jsonb_build_object('kind',v_resource_kind,'slot_level',p_slot_level,
-      'slot_total',v_slot_total,'slot_used',v_slot_used,'slot_available',greatest(0,v_slot_total-v_slot_used)),
-    'save_context',v_save,
-    'damage_context',jsonb_build_object(
-      'receipt_id',v_damage.receipt_id,'effect_id',v_damage.effect_id,'spell_id',v_damage.spell_id,
-      'kind',v_damage.kind,'scope',v_damage.scope,'target_id',v_damage.target_actor_id,
-      'target_state_revision',v_damage.target_state_revision,'dice_expression',v_damage.dice_expression,
-      'critical',v_damage.critical,'total',v_damage.total,'dice',v_damage.dice,
-      'operation_id',v_damage.operation_id,'request_digest',v_damage.request_digest,'applied_at',v_damage.applied_at
-    )
-  );
-END;
-$fn$;
-
-
-       AND (scale.value->>'at_level')::integer<=v_level
-     ORDER BY (scale.value->>'at_level')::integer DESC LIMIT 1;
-    IF v_formula_scale IS NULL THEN
-      RETURN jsonb_build_object('status','unsupported','error_code','SPELL_SAVE_CHARACTER_DAMAGE_TIER_MISSING');
-    END IF;
-    v_expected_formula:=v_formula_scale->>'dice';
-  END IF;
-  v_formula_match:=regexp_match(v_expected_formula,'^([1-9][0-9]?)d(4|6|8|10|12|20)
-  v_save:=public.gm_v5_get_spell_save_receipt_context_v1(
-    p_room_id,p_encounter_id,p_target_member_id,p_s02_receipt_id,
-    p_expected_revision,v_target.state_revision
-  );
-  IF v_save->>'status'<>'ready'
-     OR v_save->>'spell_id' IS DISTINCT FROM p_spell_id
-     OR v_save->>'caster_member_id' IS DISTINCT FROM p_caster_member_id::text
-     OR v_save->>'target_id' IS DISTINCT FROM p_target_member_id::text THEN
-    RETURN coalesce(v_save,jsonb_build_object('status','rejected','error_code','SPELL_SAVE_CONTEXT_INVALID'));
-  END IF;
-
-  SELECT * INTO v_parent FROM gm_s02.receipts
-   WHERE id=p_s02_receipt_id AND room_id=p_room_id AND member_id=p_target_member_id;
-  IF NOT FOUND OR coalesce(v_parent.result->>'auto_failure','') NOT IN ('true','false')
-     OR ((v_parent.result->>'auto_failure')::boolean AND
-         coalesce(v_parent.result->>'success','true')<>'false') THEN
-    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_AUTO_FAILURE_RECEIPT_INVALID');
-  END IF;
-  v_save:=jsonb_set(v_save,'{roll_receipt,auto_failure}',v_parent.result->'auto_failure',true);
-
-  IF gm_combat.normalize_ability_2014(v_effect->'save'->>'ability')
-       IS DISTINCT FROM v_save->'roll_receipt'->>'ability'
-     OR coalesce(v_effect->'save'->>'damage_on_success','') NOT IN ('none','half','full')
-     OR coalesce(v_effect->'save'->>'damage_on_failure','') NOT IN ('none','half','full') THEN
-    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_EFFECT_RECIPE_INVALID');
-  END IF;
-
-  SELECT * INTO v_damage FROM gm_s02.spell_roll_receipts
-   WHERE parent_receipt_id=p_s02_receipt_id AND room_id=p_room_id
-     AND member_id=p_target_member_id AND kind='damage' AND scope='target'
-     AND effect_id=v_save->>'effect_id' AND target_actor_id=p_target_member_id::text
-     AND target_state_revision=v_target.state_revision
-   FOR SHARE;
-  IF NOT FOUND OR v_damage.spell_id IS DISTINCT FROM p_spell_id
-     OR v_damage.critical IS DISTINCT FROM false
-     OR v_damage.dice_expression IS DISTINCT FROM v_effect->'damage'->>'dice'
-     OR v_damage.dice_expression !~ '^([1-9][0-9]?)d(4|6|8|10|12|20)$'
-     OR jsonb_typeof(v_damage.dice) IS DISTINCT FROM 'array'
-     OR v_damage.total IS NULL THEN
-    RETURN jsonb_build_object('status','conflict','error_code','SPELL_SAVE_DAMAGE_RECEIPT_REQUIRED');
-  END IF;
-  v_damage_sides:=substring(v_damage.dice_expression from 'd([0-9]+)$')::integer;
-  SELECT count(*),
-         coalesce(sum(CASE WHEN d.value ~ '^[0-9]+$' THEN d.value::integer ELSE 0 END),0),
-         coalesce(bool_and(CASE WHEN d.value ~ '^[0-9]+$'
-           THEN d.value::integer BETWEEN 1 AND v_damage_sides ELSE false END),false)
-    INTO v_damage_count,v_damage_total,v_damage_valid
-    FROM jsonb_array_elements_text(v_damage.dice) AS d(value);
-  IF NOT v_damage_valid
-     OR v_damage_count<>substring(v_damage.dice_expression from '^([0-9]+)')::integer
-     OR v_damage_total IS DISTINCT FROM v_damage.total THEN
-    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_DAMAGE_RECEIPT_INVALID');
-  END IF;
-
-  v_spellcasting:=coalesce(v_binding.approved_sheet->'spellcasting','{}'::jsonb);
-  v_created_slots:=coalesce(v_spellcasting->'createdSlots','{}'::jsonb);
-  v_used_slots:=coalesce(v_spellcasting->'usedSlots','{}'::jsonb);
-  v_class:=coalesce(v_binding.approved_sheet->>'class','');
-  v_subclass:=lower(coalesce(v_binding.approved_sheet->>'subclass',''));
-  IF coalesce(v_binding.approved_sheet->>'level','') !~ '^[1-9][0-9]?$' THEN
-    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_CASTER_LEVEL_INVALID');
-  END IF;
-  v_level:=(v_binding.approved_sheet->>'level')::integer;
-  IF v_level NOT BETWEEN 1 AND 20 THEN
-    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_CASTER_LEVEL_INVALID');
-  END IF;
-  IF p_slot_level>0 THEN
-    IF jsonb_typeof(v_created_slots)<>'object' OR jsonb_typeof(v_used_slots)<>'object'
-       OR coalesce(v_used_slots->>p_slot_level::text,'0') !~ '^[0-9]{1,3}$' THEN
-      RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_SLOT_COUNTERS_INVALID');
-    END IF;
-    v_slot_used:=coalesce((v_used_slots->>p_slot_level::text)::integer,0);
-    v_slot_total:=gm_combat.spell_slot_total_v1(v_class,v_subclass,v_level,p_slot_level,v_created_slots);
-    IF v_slot_total<1 OR v_slot_used>=v_slot_total THEN
-      RETURN jsonb_build_object('status','conflict','error_code','SPELL_ENGINE_NO_SLOT_AVAILABLE');
-    END IF;
-  END IF;
-  v_resource_kind:=CASE WHEN v_class='Warlock' THEN 'pact_magic' ELSE 'spell_slot' END;
-
-  RETURN jsonb_build_object(
-    'status','ready',
-    'catalog_row',to_jsonb(v_spell),
-    'approved_sheet',v_binding.approved_sheet,
-    'encounter',jsonb_build_object('encounter_id',v_encounter.encounter_id,
-      'revision',v_encounter.revision,'initiative_state',v_encounter.initiative_state),
-    'turn',jsonb_build_object('turn_id',v_turn.turn_id,'revision',v_turn.revision,
-      'action_used',v_turn.action_used,'bonus_action_used',v_turn.bonus_action_used,
-      'reaction_used',v_turn.reaction_used),
-    'caster_state',jsonb_build_object('actor_id',v_caster.actor_id,'actor_type',v_caster.actor_type,
-      'armor_class',v_caster.armor_class,'source_revision',v_caster.source_revision,
-      'state_revision',v_caster.state_revision),
-    'target_state',jsonb_build_object('actor_id',v_target.actor_id,'actor_type',v_target.actor_type,
-      'armor_class',v_target.armor_class,'state_revision',v_target.state_revision),
-    'resources',jsonb_build_object('kind',v_resource_kind,'slot_level',p_slot_level,
-      'slot_total',v_slot_total,'slot_used',v_slot_used,'slot_available',greatest(0,v_slot_total-v_slot_used)),
-    'save_context',v_save,
-    'damage_context',jsonb_build_object(
-      'receipt_id',v_damage.receipt_id,'effect_id',v_damage.effect_id,'spell_id',v_damage.spell_id,
-      'kind',v_damage.kind,'scope',v_damage.scope,'target_id',v_damage.target_actor_id,
-      'target_state_revision',v_damage.target_state_revision,'dice_expression',v_damage.dice_expression,
-      'critical',v_damage.critical,'total',v_damage.total,'dice',v_damage.dice,
-      'operation_id',v_damage.operation_id,'request_digest',v_damage.request_digest,'applied_at',v_damage.applied_at
-    )
-  );
-END;
-$fn$;
-
- THEN
-    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_CASTER_LEVEL_INVALID');
-  END IF;
-  v_level:=(v_binding.approved_sheet->>'level')::integer;
-  IF v_level NOT BETWEEN 1 AND 20 THEN
-    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_CASTER_LEVEL_INVALID');
-  END IF;
-
-  SELECT * INTO v_caster FROM gm_combat.combatant_states
-   WHERE room_id=p_room_id AND encounter_id=p_encounter_id
-     AND actor_id=p_caster_member_id::text;
-  SELECT * INTO v_target FROM gm_combat.combatant_states
-   WHERE room_id=p_room_id AND encounter_id=p_encounter_id
-     AND actor_id=p_target_member_id::text;
-  IF v_caster.actor_id IS NULL OR v_caster.actor_type<>'player'
-     OR v_caster.source_revision IS DISTINCT FROM v_binding.revision
-     OR v_target.actor_id IS NULL OR v_target.actor_type<>'player'
-     OR v_target.hit_points<=0 THEN
-    RETURN jsonb_build_object('status','conflict','error_code','SPELL_SAVE_CASTER_OR_TARGET_SNAPSHOT_CHANGED');
-  END IF;
-
-  SELECT * INTO v_spell FROM gm_combat.spell_catalog_v1
-   WHERE spell_id=p_spell_id AND status='verified' AND ruleset='dnd5e-2014';
-  IF NOT FOUND OR p_slot_level IS DISTINCT FROM v_spell.spell_level THEN
-    RETURN jsonb_build_object('status','unsupported','error_code','SPELL_SAVE_BASE_SLOT_ONLY');
-  END IF;
-
-  SELECT value INTO v_effect FROM jsonb_array_elements(v_spell.effect_recipes) AS item(value)
-   WHERE value->>'kind'='damage' AND value->'save' IS NOT NULL
-     AND value->'save'<>'null'::jsonb AND value->'target'->>'role'='selected_target'
-   LIMIT 2;
-  IF v_effect IS NULL OR jsonb_array_length(v_spell.effect_recipes)<>1
-     OR v_effect->'target'->>'entity_type'<>'creature'
-     OR coalesce(v_effect->'target'->'count'->>'minimum','')<>'1'
-     OR coalesce(v_effect->'target'->'count'->>'maximum','')<>'1'
-     OR (v_effect->'target'->'area' IS NOT NULL AND v_effect->'target'->'area'<>'null'::jsonb)
-     OR v_effect->'trigger'->>'event_type'<>'spell_cast'
-     OR jsonb_typeof(v_effect->'damage'->'per_character_level')='array'
-        AND jsonb_array_length(v_effect->'damage'->'per_character_level')>0
-     OR v_effect->'damage'->'per_slot_level' IS NOT NULL
-        AND v_effect->'damage'->'per_slot_level'<>'null'::jsonb THEN
-    RETURN jsonb_build_object('status','unsupported','error_code','SPELL_SAVE_RECIPE_OUTSIDE_FIRST_SLICE');
-  END IF;
-
-  v_save:=public.gm_v5_get_spell_save_receipt_context_v1(
-    p_room_id,p_encounter_id,p_target_member_id,p_s02_receipt_id,
-    p_expected_revision,v_target.state_revision
-  );
-  IF v_save->>'status'<>'ready'
-     OR v_save->>'spell_id' IS DISTINCT FROM p_spell_id
-     OR v_save->>'caster_member_id' IS DISTINCT FROM p_caster_member_id::text
-     OR v_save->>'target_id' IS DISTINCT FROM p_target_member_id::text THEN
-    RETURN coalesce(v_save,jsonb_build_object('status','rejected','error_code','SPELL_SAVE_CONTEXT_INVALID'));
-  END IF;
-
-  SELECT * INTO v_parent FROM gm_s02.receipts
-   WHERE id=p_s02_receipt_id AND room_id=p_room_id AND member_id=p_target_member_id;
-  IF NOT FOUND OR coalesce(v_parent.result->>'auto_failure','') NOT IN ('true','false')
-     OR ((v_parent.result->>'auto_failure')::boolean AND
-         coalesce(v_parent.result->>'success','true')<>'false') THEN
-    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_AUTO_FAILURE_RECEIPT_INVALID');
-  END IF;
-  v_save:=jsonb_set(v_save,'{roll_receipt,auto_failure}',v_parent.result->'auto_failure',true);
-
-  IF gm_combat.normalize_ability_2014(v_effect->'save'->>'ability')
-       IS DISTINCT FROM v_save->'roll_receipt'->>'ability'
-     OR coalesce(v_effect->'save'->>'damage_on_success','') NOT IN ('none','half','full')
-     OR coalesce(v_effect->'save'->>'damage_on_failure','') NOT IN ('none','half','full') THEN
-    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_EFFECT_RECIPE_INVALID');
-  END IF;
-
-  SELECT * INTO v_damage FROM gm_s02.spell_roll_receipts
-   WHERE parent_receipt_id=p_s02_receipt_id AND room_id=p_room_id
-     AND member_id=p_target_member_id AND kind='damage' AND scope='target'
-     AND effect_id=v_save->>'effect_id' AND target_actor_id=p_target_member_id::text
-     AND target_state_revision=v_target.state_revision
-   FOR SHARE;
-  IF NOT FOUND OR v_damage.spell_id IS DISTINCT FROM p_spell_id
-     OR v_damage.critical IS DISTINCT FROM false
-     OR v_damage.dice_expression IS DISTINCT FROM v_effect->'damage'->>'dice'
-     OR v_damage.dice_expression !~ '^([1-9][0-9]?)d(4|6|8|10|12|20)$'
-     OR jsonb_typeof(v_damage.dice) IS DISTINCT FROM 'array'
-     OR v_damage.total IS NULL THEN
-    RETURN jsonb_build_object('status','conflict','error_code','SPELL_SAVE_DAMAGE_RECEIPT_REQUIRED');
-  END IF;
-  v_damage_sides:=substring(v_damage.dice_expression from 'd([0-9]+)$')::integer;
-  SELECT count(*),
-         coalesce(sum(CASE WHEN d.value ~ '^[0-9]+$' THEN d.value::integer ELSE 0 END),0),
-         coalesce(bool_and(CASE WHEN d.value ~ '^[0-9]+$'
-           THEN d.value::integer BETWEEN 1 AND v_damage_sides ELSE false END),false)
-    INTO v_damage_count,v_damage_total,v_damage_valid
-    FROM jsonb_array_elements_text(v_damage.dice) AS d(value);
-  IF NOT v_damage_valid
-     OR v_damage_count<>substring(v_damage.dice_expression from '^([0-9]+)')::integer
-     OR v_damage_total IS DISTINCT FROM v_damage.total THEN
-    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_DAMAGE_RECEIPT_INVALID');
-  END IF;
-
-  v_spellcasting:=coalesce(v_binding.approved_sheet->'spellcasting','{}'::jsonb);
-  v_created_slots:=coalesce(v_spellcasting->'createdSlots','{}'::jsonb);
-  v_used_slots:=coalesce(v_spellcasting->'usedSlots','{}'::jsonb);
-  v_class:=coalesce(v_binding.approved_sheet->>'class','');
-  v_subclass:=lower(coalesce(v_binding.approved_sheet->>'subclass',''));
-  IF coalesce(v_binding.approved_sheet->>'level','') !~ '^[1-9][0-9]?$' THEN
-    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_CASTER_LEVEL_INVALID');
-  END IF;
-  v_level:=(v_binding.approved_sheet->>'level')::integer;
-  IF v_level NOT BETWEEN 1 AND 20 THEN
-    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_CASTER_LEVEL_INVALID');
-  END IF;
-  IF p_slot_level>0 THEN
-    IF jsonb_typeof(v_created_slots)<>'object' OR jsonb_typeof(v_used_slots)<>'object'
-       OR coalesce(v_used_slots->>p_slot_level::text,'0') !~ '^[0-9]{1,3}$' THEN
-      RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_SLOT_COUNTERS_INVALID');
-    END IF;
-    v_slot_used:=coalesce((v_used_slots->>p_slot_level::text)::integer,0);
-    v_slot_total:=gm_combat.spell_slot_total_v1(v_class,v_subclass,v_level,p_slot_level,v_created_slots);
-    IF v_slot_total<1 OR v_slot_used>=v_slot_total THEN
-      RETURN jsonb_build_object('status','conflict','error_code','SPELL_ENGINE_NO_SLOT_AVAILABLE');
-    END IF;
-  END IF;
-  v_resource_kind:=CASE WHEN v_class='Warlock' THEN 'pact_magic' ELSE 'spell_slot' END;
-
-  RETURN jsonb_build_object(
-    'status','ready',
-    'catalog_row',to_jsonb(v_spell),
-    'approved_sheet',v_binding.approved_sheet,
-    'encounter',jsonb_build_object('encounter_id',v_encounter.encounter_id,
-      'revision',v_encounter.revision,'initiative_state',v_encounter.initiative_state),
-    'turn',jsonb_build_object('turn_id',v_turn.turn_id,'revision',v_turn.revision,
-      'action_used',v_turn.action_used,'bonus_action_used',v_turn.bonus_action_used,
-      'reaction_used',v_turn.reaction_used),
-    'caster_state',jsonb_build_object('actor_id',v_caster.actor_id,'actor_type',v_caster.actor_type,
-      'armor_class',v_caster.armor_class,'source_revision',v_caster.source_revision,
-      'state_revision',v_caster.state_revision),
-    'target_state',jsonb_build_object('actor_id',v_target.actor_id,'actor_type',v_target.actor_type,
-      'armor_class',v_target.armor_class,'state_revision',v_target.state_revision),
-    'resources',jsonb_build_object('kind',v_resource_kind,'slot_level',p_slot_level,
-      'slot_total',v_slot_total,'slot_used',v_slot_used,'slot_available',greatest(0,v_slot_total-v_slot_used)),
-    'save_context',v_save,
-    'damage_context',jsonb_build_object(
-      'receipt_id',v_damage.receipt_id,'effect_id',v_damage.effect_id,'spell_id',v_damage.spell_id,
-      'kind',v_damage.kind,'scope',v_damage.scope,'target_id',v_damage.target_actor_id,
-      'target_state_revision',v_damage.target_state_revision,'dice_expression',v_damage.dice_expression,
-      'critical',v_damage.critical,'total',v_damage.total,'dice',v_damage.dice,
-      'operation_id',v_damage.operation_id,'request_digest',v_damage.request_digest,'applied_at',v_damage.applied_at
-    )
-  );
-END;
-$fn$;
-
-);
-  IF v_formula_match IS NULL THEN
-    RETURN jsonb_build_object('status','unsupported','error_code','SPELL_SAVE_DAMAGE_FORMULA_UNSUPPORTED');
-  END IF;
-  v_formula_sides:=v_formula_match[2]::integer;
-
-  v_save:=public.gm_v5_get_spell_save_receipt_context_v1(
-    p_room_id,p_encounter_id,p_target_member_id,p_s02_receipt_id,
-    p_expected_revision,v_target.state_revision
-  );
-  IF v_save->>'status'<>'ready'
-     OR v_save->>'spell_id' IS DISTINCT FROM p_spell_id
-     OR v_save->>'caster_member_id' IS DISTINCT FROM p_caster_member_id::text
-     OR v_save->>'target_id' IS DISTINCT FROM p_target_member_id::text THEN
-    RETURN coalesce(v_save,jsonb_build_object('status','rejected','error_code','SPELL_SAVE_CONTEXT_INVALID'));
-  END IF;
-
-  SELECT * INTO v_parent FROM gm_s02.receipts
-   WHERE id=p_s02_receipt_id AND room_id=p_room_id AND member_id=p_target_member_id;
-  IF NOT FOUND OR coalesce(v_parent.result->>'auto_failure','') NOT IN ('true','false')
-     OR ((v_parent.result->>'auto_failure')::boolean AND
-         coalesce(v_parent.result->>'success','true')<>'false') THEN
-    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_AUTO_FAILURE_RECEIPT_INVALID');
-  END IF;
-  v_save:=jsonb_set(v_save,'{roll_receipt,auto_failure}',v_parent.result->'auto_failure',true);
-
-  IF gm_combat.normalize_ability_2014(v_effect->'save'->>'ability')
-       IS DISTINCT FROM v_save->'roll_receipt'->>'ability'
-     OR coalesce(v_effect->'save'->>'damage_on_success','') NOT IN ('none','half','full')
-     OR coalesce(v_effect->'save'->>'damage_on_failure','') NOT IN ('none','half','full') THEN
-    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_EFFECT_RECIPE_INVALID');
-  END IF;
-
-  SELECT * INTO v_damage FROM gm_s02.spell_roll_receipts
-   WHERE parent_receipt_id=p_s02_receipt_id AND room_id=p_room_id
-     AND member_id=p_target_member_id AND kind='damage' AND scope='target'
-     AND effect_id=v_save->>'effect_id' AND target_actor_id=p_target_member_id::text
-     AND target_state_revision=v_target.state_revision
-   FOR SHARE;
-  IF NOT FOUND OR v_damage.spell_id IS DISTINCT FROM p_spell_id
-     OR v_damage.critical IS DISTINCT FROM false
-     OR v_damage.dice_expression IS DISTINCT FROM v_effect->'damage'->>'dice'
-     OR v_damage.dice_expression !~ '^([1-9][0-9]?)d(4|6|8|10|12|20)$'
-     OR jsonb_typeof(v_damage.dice) IS DISTINCT FROM 'array'
-     OR v_damage.total IS NULL THEN
-    RETURN jsonb_build_object('status','conflict','error_code','SPELL_SAVE_DAMAGE_RECEIPT_REQUIRED');
-  END IF;
-  v_damage_sides:=substring(v_damage.dice_expression from 'd([0-9]+)$')::integer;
-  SELECT count(*),
-         coalesce(sum(CASE WHEN d.value ~ '^[0-9]+$' THEN d.value::integer ELSE 0 END),0),
-         coalesce(bool_and(CASE WHEN d.value ~ '^[0-9]+$'
-           THEN d.value::integer BETWEEN 1 AND v_damage_sides ELSE false END),false)
-    INTO v_damage_count,v_damage_total,v_damage_valid
-    FROM jsonb_array_elements_text(v_damage.dice) AS d(value);
-  IF NOT v_damage_valid
-     OR v_damage_count<>substring(v_damage.dice_expression from '^([0-9]+)')::integer
-     OR v_damage_total IS DISTINCT FROM v_damage.total THEN
-    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_DAMAGE_RECEIPT_INVALID');
-  END IF;
-
-  v_spellcasting:=coalesce(v_binding.approved_sheet->'spellcasting','{}'::jsonb);
-  v_created_slots:=coalesce(v_spellcasting->'createdSlots','{}'::jsonb);
-  v_used_slots:=coalesce(v_spellcasting->'usedSlots','{}'::jsonb);
-  v_class:=coalesce(v_binding.approved_sheet->>'class','');
-  v_subclass:=lower(coalesce(v_binding.approved_sheet->>'subclass',''));
-  IF coalesce(v_binding.approved_sheet->>'level','') !~ '^[1-9][0-9]?$' THEN
-    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_CASTER_LEVEL_INVALID');
-  END IF;
-  v_level:=(v_binding.approved_sheet->>'level')::integer;
-  IF v_level NOT BETWEEN 1 AND 20 THEN
-    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_CASTER_LEVEL_INVALID');
-  END IF;
-  IF p_slot_level>0 THEN
-    IF jsonb_typeof(v_created_slots)<>'object' OR jsonb_typeof(v_used_slots)<>'object'
-       OR coalesce(v_used_slots->>p_slot_level::text,'0') !~ '^[0-9]{1,3}$' THEN
-      RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_SLOT_COUNTERS_INVALID');
-    END IF;
-    v_slot_used:=coalesce((v_used_slots->>p_slot_level::text)::integer,0);
-    v_slot_total:=gm_combat.spell_slot_total_v1(v_class,v_subclass,v_level,p_slot_level,v_created_slots);
-    IF v_slot_total<1 OR v_slot_used>=v_slot_total THEN
-      RETURN jsonb_build_object('status','conflict','error_code','SPELL_ENGINE_NO_SLOT_AVAILABLE');
-    END IF;
-  END IF;
-  v_resource_kind:=CASE WHEN v_class='Warlock' THEN 'pact_magic' ELSE 'spell_slot' END;
-
-  RETURN jsonb_build_object(
-    'status','ready',
-    'catalog_row',to_jsonb(v_spell),
-    'approved_sheet',v_binding.approved_sheet,
-    'encounter',jsonb_build_object('encounter_id',v_encounter.encounter_id,
-      'revision',v_encounter.revision,'initiative_state',v_encounter.initiative_state),
-    'turn',jsonb_build_object('turn_id',v_turn.turn_id,'revision',v_turn.revision,
-      'action_used',v_turn.action_used,'bonus_action_used',v_turn.bonus_action_used,
-      'reaction_used',v_turn.reaction_used),
-    'caster_state',jsonb_build_object('actor_id',v_caster.actor_id,'actor_type',v_caster.actor_type,
-      'armor_class',v_caster.armor_class,'source_revision',v_caster.source_revision,
-      'state_revision',v_caster.state_revision),
-    'target_state',jsonb_build_object('actor_id',v_target.actor_id,'actor_type',v_target.actor_type,
-      'armor_class',v_target.armor_class,'state_revision',v_target.state_revision),
-    'resources',jsonb_build_object('kind',v_resource_kind,'slot_level',p_slot_level,
-      'slot_total',v_slot_total,'slot_used',v_slot_used,'slot_available',greatest(0,v_slot_total-v_slot_used)),
-    'save_context',v_save,
-    'damage_context',jsonb_build_object(
-      'receipt_id',v_damage.receipt_id,'effect_id',v_damage.effect_id,'spell_id',v_damage.spell_id,
-      'kind',v_damage.kind,'scope',v_damage.scope,'target_id',v_damage.target_actor_id,
-      'target_state_revision',v_damage.target_state_revision,'dice_expression',v_damage.dice_expression,
-      'critical',v_damage.critical,'total',v_damage.total,'dice',v_damage.dice,
-      'operation_id',v_damage.operation_id,'request_digest',v_damage.request_digest,'applied_at',v_damage.applied_at
-    )
-  );
-END;
-$fn$;
-
- THEN
-    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_CASTER_LEVEL_INVALID');
-  END IF;
-  v_level:=(v_binding.approved_sheet->>'level')::integer;
-  IF v_level NOT BETWEEN 1 AND 20 THEN
-    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_CASTER_LEVEL_INVALID');
-  END IF;
-
-  SELECT * INTO v_caster FROM gm_combat.combatant_states
-   WHERE room_id=p_room_id AND encounter_id=p_encounter_id
-     AND actor_id=p_caster_member_id::text;
-  SELECT * INTO v_target FROM gm_combat.combatant_states
-   WHERE room_id=p_room_id AND encounter_id=p_encounter_id
-     AND actor_id=p_target_member_id::text;
-  IF v_caster.actor_id IS NULL OR v_caster.actor_type<>'player'
-     OR v_caster.source_revision IS DISTINCT FROM v_binding.revision
-     OR v_target.actor_id IS NULL OR v_target.actor_type<>'player'
-     OR v_target.hit_points<=0 THEN
-    RETURN jsonb_build_object('status','conflict','error_code','SPELL_SAVE_CASTER_OR_TARGET_SNAPSHOT_CHANGED');
-  END IF;
-
-  SELECT * INTO v_spell FROM gm_combat.spell_catalog_v1
-   WHERE spell_id=p_spell_id AND status='verified' AND ruleset='dnd5e-2014';
-  IF NOT FOUND OR p_slot_level IS DISTINCT FROM v_spell.spell_level THEN
-    RETURN jsonb_build_object('status','unsupported','error_code','SPELL_SAVE_BASE_SLOT_ONLY');
-  END IF;
-
-  SELECT value INTO v_effect FROM jsonb_array_elements(v_spell.effect_recipes) AS item(value)
-   WHERE value->>'kind'='damage' AND value->'save' IS NOT NULL
-     AND value->'save'<>'null'::jsonb AND value->'target'->>'role'='selected_target'
-   LIMIT 2;
-  IF v_effect IS NULL OR jsonb_array_length(v_spell.effect_recipes)<>1
-     OR v_effect->'target'->>'entity_type'<>'creature'
-     OR coalesce(v_effect->'target'->'count'->>'minimum','')<>'1'
-     OR coalesce(v_effect->'target'->'count'->>'maximum','')<>'1'
-     OR (v_effect->'target'->'area' IS NOT NULL AND v_effect->'target'->'area'<>'null'::jsonb)
-     OR v_effect->'trigger'->>'event_type'<>'spell_cast'
-     OR jsonb_typeof(v_effect->'damage'->'per_character_level')='array'
-        AND jsonb_array_length(v_effect->'damage'->'per_character_level')>0
-     OR v_effect->'damage'->'per_slot_level' IS NOT NULL
-        AND v_effect->'damage'->'per_slot_level'<>'null'::jsonb THEN
-    RETURN jsonb_build_object('status','unsupported','error_code','SPELL_SAVE_RECIPE_OUTSIDE_FIRST_SLICE');
-  END IF;
-
-  v_save:=public.gm_v5_get_spell_save_receipt_context_v1(
-    p_room_id,p_encounter_id,p_target_member_id,p_s02_receipt_id,
-    p_expected_revision,v_target.state_revision
-  );
-  IF v_save->>'status'<>'ready'
-     OR v_save->>'spell_id' IS DISTINCT FROM p_spell_id
-     OR v_save->>'caster_member_id' IS DISTINCT FROM p_caster_member_id::text
-     OR v_save->>'target_id' IS DISTINCT FROM p_target_member_id::text THEN
-    RETURN coalesce(v_save,jsonb_build_object('status','rejected','error_code','SPELL_SAVE_CONTEXT_INVALID'));
-  END IF;
-
-  SELECT * INTO v_parent FROM gm_s02.receipts
-   WHERE id=p_s02_receipt_id AND room_id=p_room_id AND member_id=p_target_member_id;
-  IF NOT FOUND OR coalesce(v_parent.result->>'auto_failure','') NOT IN ('true','false')
-     OR ((v_parent.result->>'auto_failure')::boolean AND
-         coalesce(v_parent.result->>'success','true')<>'false') THEN
-    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_AUTO_FAILURE_RECEIPT_INVALID');
-  END IF;
-  v_save:=jsonb_set(v_save,'{roll_receipt,auto_failure}',v_parent.result->'auto_failure',true);
-
-  IF gm_combat.normalize_ability_2014(v_effect->'save'->>'ability')
-       IS DISTINCT FROM v_save->'roll_receipt'->>'ability'
-     OR coalesce(v_effect->'save'->>'damage_on_success','') NOT IN ('none','half','full')
-     OR coalesce(v_effect->'save'->>'damage_on_failure','') NOT IN ('none','half','full') THEN
-    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_EFFECT_RECIPE_INVALID');
-  END IF;
-
-  SELECT * INTO v_damage FROM gm_s02.spell_roll_receipts
-   WHERE parent_receipt_id=p_s02_receipt_id AND room_id=p_room_id
-     AND member_id=p_target_member_id AND kind='damage' AND scope='target'
-     AND effect_id=v_save->>'effect_id' AND target_actor_id=p_target_member_id::text
-     AND target_state_revision=v_target.state_revision
-   FOR SHARE;
-  IF NOT FOUND OR v_damage.spell_id IS DISTINCT FROM p_spell_id
-     OR v_damage.critical IS DISTINCT FROM false
-     OR v_damage.dice_expression IS DISTINCT FROM v_effect->'damage'->>'dice'
-     OR v_damage.dice_expression !~ '^([1-9][0-9]?)d(4|6|8|10|12|20)$'
-     OR jsonb_typeof(v_damage.dice) IS DISTINCT FROM 'array'
-     OR v_damage.total IS NULL THEN
-    RETURN jsonb_build_object('status','conflict','error_code','SPELL_SAVE_DAMAGE_RECEIPT_REQUIRED');
-  END IF;
-  v_damage_sides:=substring(v_damage.dice_expression from 'd([0-9]+)$')::integer;
-  SELECT count(*),
-         coalesce(sum(CASE WHEN d.value ~ '^[0-9]+$' THEN d.value::integer ELSE 0 END),0),
-         coalesce(bool_and(CASE WHEN d.value ~ '^[0-9]+$'
-           THEN d.value::integer BETWEEN 1 AND v_damage_sides ELSE false END),false)
-    INTO v_damage_count,v_damage_total,v_damage_valid
-    FROM jsonb_array_elements_text(v_damage.dice) AS d(value);
-  IF NOT v_damage_valid
-     OR v_damage_count<>substring(v_damage.dice_expression from '^([0-9]+)')::integer
-     OR v_damage_total IS DISTINCT FROM v_damage.total THEN
-    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_DAMAGE_RECEIPT_INVALID');
-  END IF;
-
-  v_spellcasting:=coalesce(v_binding.approved_sheet->'spellcasting','{}'::jsonb);
-  v_created_slots:=coalesce(v_spellcasting->'createdSlots','{}'::jsonb);
-  v_used_slots:=coalesce(v_spellcasting->'usedSlots','{}'::jsonb);
-  v_class:=coalesce(v_binding.approved_sheet->>'class','');
-  v_subclass:=lower(coalesce(v_binding.approved_sheet->>'subclass',''));
-  IF coalesce(v_binding.approved_sheet->>'level','') !~ '^[1-9][0-9]?$' THEN
-    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_CASTER_LEVEL_INVALID');
-  END IF;
-  v_level:=(v_binding.approved_sheet->>'level')::integer;
-  IF v_level NOT BETWEEN 1 AND 20 THEN
-    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_CASTER_LEVEL_INVALID');
-  END IF;
   IF p_slot_level>0 THEN
     IF jsonb_typeof(v_created_slots)<>'object' OR jsonb_typeof(v_used_slots)<>'object'
        OR coalesce(v_used_slots->>p_slot_level::text,'0') !~ '^[0-9]{1,3}$' THEN
