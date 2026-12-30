@@ -303,8 +303,8 @@ class BuilderTests(unittest.TestCase):
     def test_placeholder_detection(self):
         self.assertEqual(len(list(builder.walk_strings({"x":"TODO: verify"}))),1)
 
-if __name__=="__main__": unittest.main(verbosity=2)
-
     def test_typed_save_outcome_overlay_matches_all_canonical_damage_save_effects(self):
         args=type("Args",(),{})()
         self.assertEqual(builder.audit_save_outcomes(args),0)
+
+if __name__=="__main__": unittest.main(verbosity=2)
