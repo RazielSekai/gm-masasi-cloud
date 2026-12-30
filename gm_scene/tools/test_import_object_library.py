@@ -10,7 +10,10 @@ import struct
 import zlib
 from pathlib import Path
 
-from import_object_library import build_manifest_and_files, safe_relative_path, inspect_svg, inspect_webp
+from import_object_library import (
+    build_manifest_and_files, safe_relative_path, inspect_svg, inspect_webp,
+    normalize_legacy_placement, normalize_visual_footprint,
+)
 
 
 class ImportObjectLibraryTests(unittest.TestCase):
@@ -106,6 +109,7 @@ class ImportObjectLibraryTests(unittest.TestCase):
         self.assertEqual(asset["placementType"], "wall")
         self.assertEqual(asset["allowedRotations"], [0, 90, 180, 270])
         self.assertEqual(asset["stateOptions"], [])
+        self.assertEqual((asset["visualFootprintW"], asset["visualFootprintH"]), (1.0, 1.0))
         self.assertEqual(asset["gameplayProperties"]["providesCover"], True)
         self.assertEqual(asset["gameplayProperties"]["coverLevel"], "half")
         self.assertEqual(asset["sourceMetadata"]["sourceAsset"]["gameplayProperties"]["doorState"], "closed")
@@ -197,30 +201,65 @@ class ImportObjectLibraryTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "ana görselle uyuşmuyor"):
                 build_manifest_and_files(archive)
 
-    def test_missing_legacy_placement_is_reported_as_floor_assumption(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            archive = self.make_archive(Path(tmp))
-            with zipfile.ZipFile(archive, "r") as source:
-                entries = {name: source.read(name) for name in source.namelist()}
-            for name in list(entries):
-                if name.endswith(".json"):
-                    doc = json.loads(entries[name])
-                    if "assets" in doc:
-                        doc["assets"][0].pop("placementType", None)
-                    entries[name] = json.dumps(doc, ensure_ascii=False).encode()
-            with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as target:
-                for name, data in entries.items():
-                    target.writestr(name, data)
-            manifest, _, report = build_manifest_and_files(archive)
-        self.assertEqual(manifest["assets"][0]["placementType"], "floor")
-        self.assertIn(
-            "legacy-placement-defaulted-floor",
-            [w["code"] for w in report["warnings"]],
+    def test_unprofiled_legacy_placement_still_warns_instead_of_guessing(self):
+        placement, provenance = normalize_legacy_placement(
+            "legacy.unknown.asset", {"assetId": "legacy.unknown.asset"}
         )
-        self.assertIn(
-            "visual-footprint-fallback",
-            [w["code"] for w in report["warnings"]],
+        self.assertEqual(placement, "floor")
+        self.assertEqual(provenance, "unprofiled-legacy-floor-fallback")
+
+    def test_v3_1_placement_profile_maps_families_and_semantic_exceptions(self):
+        cases = {
+            "gm.ship.ship_anchor": "deck",
+            "gm.ship.porthole_frame": "wall",
+            "gm.ship.hanging_lantern_bracket": "wall_mount",
+            "gm.manor.royal_throne": "floor",
+            "gm.manor.tapestry_panel": "wall",
+            "gm.manor.chandelier_floor_unit": "ceiling",
+            "gm.tundra.snow_fir_tree": "floor",
+            "gm.tundra.hanging_ice_pillar": "ceiling",
+            "gm.ruins.rubble_heap": "floor",
+            "gm.ruins.relief_slab": "wall",
+            "gm.undercroft.barred_iron_cell_gate": "wall",
+            "gm.undercroft.wall_torch_bracket": "wall_mount",
+            "gm.cult_sanctum.votive_niche_lantern": "wall_mount",
+            "gm.desert.desert_barrel_cactus": "floor",
+        }
+        for asset_id, expected in cases.items():
+            with self.subTest(asset_id=asset_id):
+                self.assertEqual(
+                    normalize_legacy_placement(asset_id, {"assetId": asset_id})[0],
+                    expected,
+                )
+        self.assertEqual(
+            normalize_legacy_placement(
+                "legacy.explicit.roof", {"placementType": "roof"}
+            )[0],
+            "roof",
         )
+        self.assertEqual(
+            normalize_legacy_placement(
+                "legacy.ground.alias", {"placementType": "ground"}
+            )[0],
+            "floor",
+        )
+
+    def test_visual_footprint_fallback_is_exactly_renderer_legacy_geometry(self):
+        visual_w, visual_h, provenance = normalize_visual_footprint(
+            {"assetId": "legacy.prop"}, 2.0, 1.5
+        )
+        self.assertEqual((visual_w, visual_h), (2.0, 1.5))
+        self.assertEqual(provenance, "visual-footprint-equals-physical-footprint")
+        visual_w, visual_h, provenance = normalize_visual_footprint(
+            {"visualFootprintW": 2.5}, 2.0, 1.5
+        )
+        self.assertEqual((visual_w, visual_h), (2.5, 1.5))
+        self.assertEqual(provenance, "visual-footprint-equals-physical-footprint")
+        visual_w, visual_h, provenance = normalize_visual_footprint(
+            {"visualFootprintW": 2.5, "visualFootprintH": 1.75}, 2.0, 1.5
+        )
+        self.assertEqual((visual_w, visual_h), (2.5, 1.75))
+        self.assertIsNone(provenance)
 
     def test_named_anchors_map_to_explicit_pivot_coordinates(self):
         from import_object_library import anchor_xy
@@ -260,10 +299,11 @@ class ImportObjectLibraryTests(unittest.TestCase):
             archive = self.make_archive(Path(tmp))
             manifest, files, report = build_manifest_and_files(archive)
         self.assertEqual(report["assetCount"], 1)
-        self.assertEqual(
-            [w["code"] for w in report["warnings"]],
-            ["visual-footprint-fallback"],
-        )
+        self.assertEqual(report["warnings"], [])
+        self.assertTrue(any(
+            n["code"] == "visual-footprint-normalized"
+            for n in report["normalizations"]
+        ))
         self.assertTrue(any(path.endswith(".png") for path in files))
 
     def test_svg_scripts_and_external_references_are_rejected(self):
