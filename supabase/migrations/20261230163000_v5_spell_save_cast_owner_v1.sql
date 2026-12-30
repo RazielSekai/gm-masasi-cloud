@@ -14,7 +14,9 @@ AS $fn$
 DECLARE
   v_base jsonb;
   v_save jsonb;
+  v_damage gm_s02.spell_roll_receipts%ROWTYPE;
   v_target gm_combat.combatant_states%ROWTYPE;
+  v_damage_total integer;
 BEGIN
   v_base:=public.gm_v5_get_spell_engine_context_v1(
     p_room_id,p_world_id,p_campaign_id,p_encounter_id,p_expected_revision,
@@ -35,10 +37,42 @@ BEGIN
   IF v_target.actor_type<>'player' THEN
     RETURN jsonb_build_object('status','unsupported','error_code','SPELL_SAVE_PLAYER_TARGET_ONLY');
   END IF;
+  SELECT * INTO v_damage FROM gm_s02.spell_roll_receipts
+   WHERE parent_receipt_id=p_s02_receipt_id AND room_id=p_room_id
+     AND member_id=p_target_member_id AND kind='damage' AND scope='target'
+     AND effect_id=v_save->>'effect_id' AND target_actor_id=p_target_member_id::text
+     AND target_state_revision=v_target.state_revision
+   FOR SHARE;
+  IF NOT FOUND OR v_damage.spell_id IS DISTINCT FROM p_spell_id
+     OR v_damage.critical IS DISTINCT FROM false
+     OR v_damage.dice_expression IS NULL OR v_damage.dice_expression !~ '^[1-9][0-9]?d(4|6|8|10|12|20)
+END;
+$fn$;
+
+
+
+
+     OR v_damage.total IS NULL OR jsonb_typeof(v_damage.dice) IS DISTINCT FROM 'array' THEN
+    RETURN jsonb_build_object('status','conflict','error_code','SPELL_SAVE_DAMAGE_RECEIPT_REQUIRED');
+  END IF;
+  SELECT coalesce(sum(value::integer),0) INTO v_damage_total
+    FROM jsonb_array_elements_text(v_damage.dice) AS die(value);
+  IF v_damage_total IS DISTINCT FROM v_damage.total
+     OR jsonb_array_length(v_damage.dice)<>substring(v_damage.dice_expression from '^([0-9]+)')::integer THEN
+    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_DAMAGE_RECEIPT_INVALID');
+  END IF;
   RETURN v_base||jsonb_build_object(
     'target_state',jsonb_build_object('actor_id',v_target.actor_id,'actor_type',v_target.actor_type,
       'armor_class',v_target.armor_class,'state_revision',v_target.state_revision),
-    'save_context',v_save
+    'save_context',v_save,
+    'damage_context',jsonb_build_object(
+      'receipt_id',v_damage.receipt_id,'effect_id',v_damage.effect_id,'spell_id',v_damage.spell_id,
+      'kind',v_damage.kind,'scope',v_damage.scope,'target_id',v_damage.target_actor_id,
+      'target_state_revision',v_damage.target_state_revision,
+      'dice_expression',v_damage.dice_expression,'critical',v_damage.critical,
+      'total',v_damage.total,'dice',v_damage.dice,'operation_id',v_damage.operation_id,
+      'request_digest',v_damage.request_digest,'applied_at',v_damage.applied_at
+    )
   );
 END;
 $fn$;
@@ -726,6 +760,7 @@ AS $fn$
 DECLARE
   v_parent gm_s02.receipts%ROWTYPE;
   v_child gm_s02.spell_roll_receipts%ROWTYPE;
+  v_damage_child gm_s02.spell_roll_receipts%ROWTYPE;
   v_target gm_combat.combatant_states%ROWTYPE;
   v_caster gm_combat.combatant_states%ROWTYPE;
   v_effect jsonb;
@@ -779,6 +814,117 @@ BEGIN
         OR v_child.request_digest IS DISTINCT FROM p_request_digest OR v_child.applied_at IS NULL)) THEN
     RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','conflict',
       'error_code','S02_SPELL_SAVE_TYPED_RECEIPT_INVALID');
+  END IF;
+
+  SELECT * INTO v_damage_child FROM gm_s02.spell_roll_receipts
+   WHERE parent_receipt_id=p_s02_save_receipt_id AND room_id=p_room_id
+     AND member_id=p_target_member_id AND kind='damage' AND scope='target'
+     AND effect_id=v_child.effect_id AND target_actor_id=p_target_member_id::text
+   FOR UPDATE;
+  IF NOT FOUND OR v_damage_child.spell_id IS DISTINCT FROM p_spell_id
+     OR v_damage_child.target_state_revision IS DISTINCT FROM v_child.target_state_revision
+     OR v_damage_child.dice_expression IS NULL
+     OR v_damage_child.dice_expression !~ '^[1-9][0-9]?d(4|6|8|10|12|20)
+  SELECT * INTO v_caster FROM gm_combat.combatant_states
+   WHERE room_id=p_room_id AND encounter_id=p_encounter_id
+     AND actor_id=p_caster_member_id::text FOR UPDATE;
+  IF v_target.actor_id IS NULL OR v_target.actor_type<>'player'
+     OR v_caster.actor_id IS NULL OR v_caster.actor_type<>'player'
+     OR v_target.state_revision IS DISTINCT FROM v_child.target_state_revision
+     OR v_caster.state_revision IS DISTINCT FROM v_child.caster_state_revision THEN
+    RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','conflict',
+      'error_code','S02_SPELL_SAVE_TARGET_OR_CASTER_SNAPSHOT_CHANGED');
+  END IF;
+
+  SELECT value INTO v_effect FROM gm_combat.spell_catalog_v1 c,
+    LATERAL jsonb_array_elements(c.effect_recipes) e(value)
+   WHERE c.spell_id=p_spell_id AND c.status='verified' AND c.ruleset='dnd5e-2014'
+     AND value->>'effect_id'=v_child.effect_id AND value->>'kind'='damage'
+     AND value->'save' IS NOT NULL AND value->'save'<>'null'::jsonb;
+  IF v_effect IS NULL
+     OR v_effect->'save'->>'ability' IS DISTINCT FROM v_child.ability
+     OR v_effect->'trigger'->>'event_type'<>'spell_cast'
+     OR v_effect->'target'->>'role'<>'selected_target'
+     OR coalesce(v_effect->'target'->'count'->>'minimum','')<>'1'
+     OR coalesce(v_effect->'target'->'count'->>'maximum','')<>'1'
+     OR (v_effect->'target'->'area' IS NOT NULL AND v_effect->'target'->'area'<>'null'::jsonb) THEN
+    RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','rejected',
+      'error_code','SPELL_SAVE_CATALOG_EFFECT_MISMATCH');
+  END IF;
+
+  v_outcome:=CASE WHEN v_child.success
+    THEN v_effect->'save'->>'damage_on_success'
+    ELSE v_effect->'save'->>'damage_on_failure' END;
+  IF coalesce(v_effect->'save'->>'damage_on_success','') NOT IN ('none','half','full')
+     OR coalesce(v_effect->'save'->>'damage_on_failure','') NOT IN ('none','half','full')
+     OR coalesce(v_effect->'damage'->>'type','') NOT IN (
+       'acid','bludgeoning','cold','fire','force','lightning','necrotic',
+       'piercing','poison','psychic','radiant','slashing','thunder') THEN
+    RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','unsupported',
+      'error_code','SPELL_SAVE_TYPED_OUTCOME_REQUIRED');
+  END IF;
+
+  IF v_damage_child.effect_id IS DISTINCT FROM v_child.effect_id
+     OR v_damage_child.scope<>'target' OR v_damage_child.target_actor_id<>p_target_member_id::text
+     OR v_damage_child.total IS NULL THEN
+    RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','rejected',
+      'error_code','SPELL_SAVE_DAMAGE_EFFECT_BINDING_INVALID');
+  END IF;
+  v_amount:=CASE WHEN coalesce(p_effects->0->>'amount','') ~ '^[0-9]{1,5}$'
+    THEN (p_effects->0->>'amount')::integer ELSE -1 END;
+  IF p_effects->0->>'effect_id' IS DISTINCT FROM v_child.effect_id
+     OR p_effects->0->>'target_actor_id' IS DISTINCT FROM p_target_member_id::text
+     OR p_effects->0->>'damage_type' IS DISTINCT FROM v_effect->'damage'->>'type'
+     OR v_amount<0 OR v_amount>99999
+     OR (v_outcome='none' AND v_amount<>0)
+     OR (v_outcome='full' AND v_amount=0 AND
+         coalesce(v_effect->'damage'->>'dice','') !~ '(^|[^0-9])0d') THEN
+    RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','rejected',
+      'error_code','SPELL_SAVE_RESOLVER_EFFECT_MISMATCH');
+  END IF;
+
+  PERFORM set_config('gm_combat.save_receipt_validated','on',true);
+  v_result:=public.gm_v5_cast_spell_v1(
+    p_room_id,p_world_id,p_campaign_id,p_encounter_id,p_expected_revision,
+    p_expected_character_revision,p_expected_turn_revision,p_gm_user_id,
+    p_caster_member_id,p_command_id,p_operation_id,p_request_id,p_idempotency_key,
+    p_request_digest,p_spell_id,p_slot_level,p_components_validated,'[]'::jsonb,p_effects
+  );
+  IF v_result->>'status' NOT IN ('committed','duplicate') THEN RETURN v_result; END IF;
+
+  UPDATE gm_s02.spell_roll_receipts SET operation_id=p_operation_id,
+    request_digest=p_request_digest,applied_at=clock_timestamp()
+   WHERE receipt_id=v_child.receipt_id
+     AND operation_id IS NULL AND request_digest IS NULL AND applied_at IS NULL;
+  UPDATE gm_s02.spell_roll_receipts SET operation_id=p_operation_id,
+    request_digest=p_request_digest,applied_at=clock_timestamp()
+   WHERE receipt_id=v_damage_child.receipt_id
+     AND operation_id IS NULL AND request_digest IS NULL AND applied_at IS NULL;
+  RETURN v_result||jsonb_build_object('save_receipt_id',v_child.receipt_id,
+    'damage_receipt_id',v_damage_child.receipt_id,
+    'save_success',v_child.success,'save_damage_outcome',v_outcome);
+END;
+$fn$;
+
+
+
+
+     OR v_damage_child.critical IS DISTINCT FROM false
+     OR v_damage_child.total IS NULL OR jsonb_typeof(v_damage_child.dice) IS DISTINCT FROM 'array'
+     OR (v_damage_child.operation_id IS NULL AND
+       (v_damage_child.request_digest IS NOT NULL OR v_damage_child.applied_at IS NOT NULL))
+     OR (v_damage_child.operation_id IS NOT NULL AND
+       (v_damage_child.operation_id IS DISTINCT FROM p_operation_id
+        OR v_damage_child.request_digest IS DISTINCT FROM p_request_digest OR v_damage_child.applied_at IS NULL)) THEN
+    RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','conflict',
+      'error_code','S02_SPELL_SAVE_DAMAGE_TYPED_RECEIPT_INVALID');
+  END IF;
+  IF (SELECT coalesce(sum(value::integer),0) FROM jsonb_array_elements_text(v_damage_child.dice) die(value))
+       IS DISTINCT FROM v_damage_child.total
+     OR jsonb_array_length(v_damage_child.dice)<>
+       substring(v_damage_child.dice_expression from '^([0-9]+)')::integer THEN
+    RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','rejected',
+      'error_code','S02_SPELL_SAVE_DAMAGE_DICE_INVALID');
   END IF;
 
   SELECT * INTO v_target FROM gm_combat.combatant_states
