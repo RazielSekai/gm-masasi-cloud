@@ -362,13 +362,22 @@ BEGIN
    INSERT INTO gm_s02.spell_roll_receipts(
      parent_receipt_id,room_id,member_id,encounter_id,encounter_revision,
      sheet_revision,turn_no,spell_id,effect_id,kind,scope,target_actor_id,
-     target_state_revision,ability,save_dc,natural_roll,total,dice,success
+     target_state_revision,ability,save_dc,natural_roll,total,dice,success,
+
+     caster_member_id,caster_sheet_revision,caster_state_revision
    ) VALUES (
      v_spell_receipt_id,v_room,v_pc,v_encounter.encounter_id,v_encounter.revision,
      v_binding.revision,(SELECT turn_no FROM public.dnd_rooms WHERE id=v_room),
      'inflict_wounds','save_receipt_contract_test','saving_throw','target',
-     'npc:bandit',v_state.state_revision,'dex',12,14,15,'[14]'::jsonb,true
-   );
+     'npc:bandit',v_state.state_revision,'dex',12,14,15,'[14]'::jsonb,true,
+
+     v_pc,v_binding.revision,
+
+     (SELECT state_revision FROM gm_combat.combatant_states
+
+       WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc::text)
+
+     );
    IF NOT EXISTS (
      SELECT 1 FROM gm_s02.spell_roll_receipts
       WHERE parent_receipt_id=v_spell_receipt_id
