@@ -447,6 +447,8 @@ jobs:
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229104915_s02_direct_healing_spell_receipts_2014.sql
       - name: Prove player-bound movement, diagonal costs, map collision and Rogue Cunning Action Dash
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-rogue-cunning-action-movement-2014.sql
+      - name: Prove D&D 5e 2014 opportunity attack movement pauses, reactions, Disengage and resume
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/opportunity-attacks-2014.sql
       - name: Prove 2014 Cure Wounds, Healing Word, slot economy and Death Saves recovery
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/healing-spell-core-acceptance.sql
 
