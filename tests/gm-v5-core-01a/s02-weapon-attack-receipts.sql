@@ -1304,9 +1304,14 @@ BEGIN
       OR v_result->'result'->>'damage_dice_formula'<>'1d6'
       OR jsonb_array_length(v_result->'result'->'damage_dice')<>2
       OR (v_result->'result'->>'damage_dice_total')::integer NOT BETWEEN 2 AND 12
+      OR v_result->'result'->>'sneak_attack_applied'<>'true'
+      OR (v_result->'result'->>'sneak_attack_dice_count')::integer<>2
+      OR jsonb_array_length(v_result->'result'->'sneak_attack_dice')<>2
+      OR (v_result->'result'->>'sneak_attack_dice_total')::integer NOT BETWEEN 2 AND 12
       OR (v_result->'result'->>'damage_total')::integer <>
          greatest(0,(v_result->'result'->>'damage_dice_total')::integer+
-                    (v_result->'result'->>'damage_flat_bonus')::integer) THEN
+                    (v_result->'result'->>'damage_flat_bonus')::integer)
+           +(v_result->'result'->>'sneak_attack_dice_total')::integer THEN
      RAISE EXCEPTION 'S02_NATURAL_20_MUST_CRIT_AND_DOUBLE_DAMAGE_DICE: %',v_result;
    END IF;
 
