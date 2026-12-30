@@ -1,14 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "rewrites": [
-    {
-      "source": "/",
-      "destination": "/s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html"
-    }
-  ],
+  "buildCommand": "bash scripts/build-vercel-static.sh",
+  "outputDirectory": "vercel-public",
   "headers": [
     {
-      "source": "/s02/GM_Masasi_A16_35_1_S02_V5_LIVE_STANDALONE.html",
+      "source": "/(.*)",
       "headers": [
         {
           "key": "X-Content-Type-Options",
