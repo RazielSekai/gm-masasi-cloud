@@ -529,7 +529,7 @@ function validateCommand(value: unknown): RuntimeCommand {
       value.command_type === "combat.attack.receipt.apply" || value.command_type === "combat.turn.advance" ||
       value.command_type === "combat.opportunity_attacks.query" || value.command_type === "combat.opportunity_attack.resolve" ||
       value.command_type === "narrative.turn" || value.command_type === "narrative.gm_turn"
-      ? { command_type: value.command_type as "encounter.create" | "combat.effect.apply" | "combat.attack.receipt.apply" | "combat.turn.advance" | "narrative.turn" | "narrative.gm_turn" } : {}),
+      ? { command_type: value.command_type as "encounter.create" | "combat.effect.apply" | "combat.attack.receipt.apply" | "combat.turn.advance" | "combat.opportunity_attacks.query" | "combat.opportunity_attack.resolve" | "narrative.turn" | "narrative.gm_turn" } : {}),
     ...(isRecord(value.expected_revisions) ? { expected_revisions: value.expected_revisions as { combat: number | null } } : {}),
     ...(isRecord(value.payload) ? { payload: value.payload as RuntimeCommand["payload"] } : {}),
     room_auth: {
