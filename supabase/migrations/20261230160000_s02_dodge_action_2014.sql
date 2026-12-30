@@ -476,12 +476,13 @@ BEGIN
     v_definition:=replace(v_definition,v_old,v_new);
   END IF;
 
-  v_old:=E'    ''armor_rule_disadvantage'',v_armor_rule_disadvantage';
-  v_new:=v_old||chr(10)||E'    ''dodge_dex_advantage'',v_dodge_dex_advantage';
   IF v_has_rage THEN
-    v_new:=v_new||',';
+    v_old:=E'    ''armor_rule_disadvantage'',v_armor_rule_disadvantage,';
+    v_new:=v_old||chr(10)||E'    ''dodge_dex_advantage'',v_dodge_dex_advantage,';
   ELSE
-    v_new:=v_new||','||chr(10)||E'    ''roll_mode'',v_roll_mode';
+    v_old:=E'    ''armor_rule_disadvantage'',v_armor_rule_disadvantage';
+    v_new:=v_old||','||chr(10)||E'    ''dodge_dex_advantage'',v_dodge_dex_advantage,';
+    v_new:=v_new||chr(10)||E'    ''roll_mode'',v_roll_mode';
   END IF;
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_DODGE_GENERAL_SAVE_RESULT_ANCHOR_MISSING';
