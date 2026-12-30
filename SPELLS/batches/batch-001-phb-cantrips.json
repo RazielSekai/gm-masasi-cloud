@@ -225,7 +225,9 @@
             "ability": "dexterity",
             "success": "Hasar yok.",
             "failure": "1d6 asit hasarı (karakter seviyesine göre yükselir).",
-            "special_text": "İki hedef seçilecekse birbirlerine en fazla 5 fit uzakta olmalı; her hedef görülmelidir."
+            "special_text": "İki hedef seçilecekse birbirlerine en fazla 5 fit uzakta olmalı; her hedef görülmelidir.",
+            "damage_on_success": "none",
+            "damage_on_failure": "full"
           },
           "choices": [],
           "constraints": [
