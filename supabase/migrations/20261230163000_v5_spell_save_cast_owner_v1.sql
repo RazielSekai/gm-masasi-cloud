@@ -746,7 +746,6 @@ BEGIN
 END;
 $fn$;
 
-
 CREATE OR REPLACE FUNCTION public.gm_v5_cast_spell_save_owner_v1(
   p_room_id uuid,p_world_id uuid,p_campaign_id uuid,p_encounter_id uuid,
   p_expected_revision bigint,p_expected_character_revision bigint,p_expected_turn_revision bigint,
