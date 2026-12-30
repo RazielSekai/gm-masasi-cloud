@@ -182,6 +182,19 @@
         encounter_id: operation.encounter_id,
         expected_revision: operation.expected_revision,
       };
+    } else if (action === "query_opportunity_attacks") {
+      body.command_type = "combat.opportunity_attacks.query";
+      body.payload = { encounter_id: operation.encounter_id };
+    } else if (action === "resolve_opportunity_attack") {
+      body.idempotency_key = operation.idempotency_key;
+      body.command_type = "combat.opportunity_attack.resolve";
+      body.expected_revisions = { combat: operation.expected_revision };
+      body.payload = {
+        encounter_id: operation.encounter_id,
+        expected_revision: operation.expected_revision,
+        window_id: operation.window_id,
+        decision: operation.decision,
+      };
     }
 
     const response = await fetch(context.config.url.replace(/\/+$/, "") + "/functions/v1/gm-v5-runtime", {
@@ -216,6 +229,11 @@
         <strong data-v5-encounter-title></strong>
         <p data-v5-encounter-roster style="margin:5px 0 0"></p>
         <p data-v5-initiative style="margin:8px 0 0;white-space:pre-line"></p>
+        <div data-v5-opportunity-attacks hidden style="margin-top:12px;border-top:1px solid #8a5d37;padding-top:10px">
+          <strong>Bekleyen Fırsat Saldırıları</strong>
+          <p data-v5-opportunity-summary style="font-size:12px;margin:5px 0 8px"></p>
+          <div data-v5-opportunity-list style="display:grid;gap:8px"></div>
+        </div>
         <button type="button" class="btn btn-gold" data-v5-advance-turn hidden style="margin-top:10px">
           Sıradaki Tura Geç
         </button>
@@ -321,6 +339,13 @@
     const npcEditor = panel.querySelector("[data-v5-npc-editor]");
     const resolveInitiativeButton = panel.querySelector("[data-v5-resolve-initiative]");
     const advanceTurnButton = panel.querySelector("[data-v5-advance-turn]");
+    const opportunityPanel = panel.querySelector("[data-v5-opportunity-attacks]");
+    const opportunitySummary = panel.querySelector("[data-v5-opportunity-summary]");
+    const opportunityList = panel.querySelector("[data-v5-opportunity-list]");
+    let latestOpportunityState = null;
+    let currentEncounterId = null;
+    let opportunityRefreshInFlight = false;
+    let opportunityDecisionInFlight = false;
     let hasActiveEncounter = false;
     const readPending = (roomCode) => readJson(pendingKey(roomCode), null);
     const writePending = (roomCode, value) => localStorage.setItem(pendingKey(roomCode), JSON.stringify(value));
@@ -354,6 +379,9 @@
         combatTools.hidden = true;
         advanceTurnButton.hidden = true;
         advanceTurnButton.disabled = true;
+        opportunityPanel.hidden = true;
+        opportunityList.replaceChildren();
+        latestOpportunityState = null;
         createButton.disabled = false;
         encounterInitiative.textContent = "";
         return;
@@ -673,6 +701,111 @@
     };
     advanceTurnButton.addEventListener("click",submitAdvanceTurn);
 
+    const renderOpportunityAttacks = (state) => {
+      latestOpportunityState = state && typeof state === "object" ? state : null;
+      const windows = Array.isArray(state?.windows) ? state.windows : [];
+      if (state?.status !== "pending" || windows.length === 0) {
+        opportunityPanel.hidden = true;
+        opportunityList.replaceChildren();
+        return;
+      }
+      opportunityPanel.hidden = false;
+      opportunitySummary.textContent = "Hareket, güvenli karede bekliyor. Her tepki sırayla çözülmeden karakter ilerlemeyecek.";
+      opportunityList.replaceChildren();
+      for (const windowState of windows) {
+        const card = document.createElement("div");
+        card.style.cssText = "border:1px solid #735238;border-radius:7px;padding:8px;background:rgba(35,24,18,.55)";
+        const attacker = String(windowState.attacker_actor_id || "Bilinmeyen düşman");
+        const mover = String(windowState.mover_actor_id || state?.movement?.mover_actor_id || "Oyuncu");
+        const reach = Number(windowState.reach_ft || 5);
+        const heading = document.createElement("strong");
+        heading.textContent = attacker + " → " + mover;
+        const detail = document.createElement("p");
+        detail.style.cssText = "font-size:12px;margin:4px 0 8px";
+        detail.textContent = "Erişim: " + reach + " ft · Hareket fırsat saldırısı penceresinde durduruldu.";
+        const actions = document.createElement("div");
+        actions.style.cssText = "display:flex;gap:8px;flex-wrap:wrap";
+        const makeButton = (label, decision, klass) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = klass;
+          button.textContent = label;
+          button.addEventListener("click",() => resolveOpportunityAttack(windowState,decision,button,actions));
+          return button;
+        };
+        actions.append(
+          makeButton("Saldır","attack","btn btn-gold"),
+          makeButton("Pas Geç","pass","btn btn-ghost"),
+        );
+        card.append(heading,detail,actions);
+        opportunityList.append(card);
+      }
+    };
+
+    const refreshOpportunityAttacks = async (activeContext,encounterId) => {
+      currentEncounterId=encounterId || null;
+      if (!encounterId) {
+        renderOpportunityAttacks(null);
+        return;
+      }
+      if(opportunityRefreshInFlight) return latestOpportunityState;
+      opportunityRefreshInFlight=true;
+      try {
+        const queryOperation={operation_id:crypto.randomUUID(),request_id:crypto.randomUUID(),encounter_id:encounterId};
+        const response=await callRuntime(activeContext,queryOperation,"query_opportunity_attacks");
+        const state=response.pending_opportunity_attacks || response.owner_result || {};
+        if (response.status==="failure" || response.status==="rejected") {
+          throw new Error(describeResult(response).text);
+        }
+        renderOpportunityAttacks(state);
+        return state;
+      } finally {
+        opportunityRefreshInFlight=false;
+      }
+    };
+
+    const resolveOpportunityAttack = async (windowState,decision,button,actions) => {
+      if (!latestOpportunityState || !windowState?.window_id) return;
+      const activeContext=getContext();
+      if (!activeContext || activeContext.roomCode!==panel.dataset.roomCode) {
+        showStatus(panel,"Etkin GM oda oturumu bulunamadı.","warning");
+        return;
+      }
+      if(opportunityDecisionInFlight) return;
+      opportunityDecisionInFlight=true;
+      for (const control of actions.querySelectorAll("button")) control.disabled=true;
+      try {
+        const encounterId=String(latestOpportunityState.encounter_id || "");
+        const expectedRevision=Number(latestOpportunityState.encounter_revision);
+        if (!UUID.test(encounterId) || !Number.isSafeInteger(expectedRevision) || expectedRevision<1) {
+          throw new Error("Fırsat saldırısı için güncel karşılaşma revizyonu bulunamadı.");
+        }
+        const operation=newOperation(activeContext.roomCode);
+        operation.idempotency_key="opportunity-attack:"+String(windowState.window_id)+":"+operation.operation_id;
+        operation.encounter_id=encounterId;
+        operation.expected_revision=expectedRevision;
+        operation.window_id=String(windowState.window_id);
+        operation.decision=decision;
+        showStatus(panel,decision==="attack"?"GM kararı gönderiliyor; saldırı zarı ve hasar sunucuda çözülecek…":"GM pas kararı gönderiliyor; hareket devam edecek…");
+        const response=await callRuntime(activeContext,operation,"resolve_opportunity_attack");
+        const outcome=describeResult(response);
+        if (response.status==="reaction_pending" || response.status==="committed" ||
+            response.status==="duplicate" || response.status==="skipped") {
+          showStatus(panel,decision==="attack"?"Fırsat saldırısı çözüldü; bekleyen diğer tepkiler kontrol ediliyor.":"Tepki pas geçildi; hareket devam ettiriliyor.", "success");
+          opportunityDecisionInFlight=false;
+          await refreshActive();
+        } else {
+          showStatus(panel,outcome.text,outcome.kind);
+          opportunityDecisionInFlight=false;
+          await refreshActive();
+        }
+      } catch(error) {
+        showStatus(panel,String(error?.message || error),"error");
+        for (const control of actions.querySelectorAll("button")) control.disabled=false;
+        opportunityDecisionInFlight=false;
+      }
+    };
+
     const refreshActive = async () => {
       refreshButtonElement.disabled = true;
       try {
@@ -688,10 +821,18 @@
         const body = await callRuntime(activeContext,queryOperation,"query_active_encounter");
         const owner = body.owner_result || {};
         if (body.status === "found" || owner.status === "found") {
-          renderEncounter(body.encounter || owner.encounter,null,owner.initiative_status,owner.combat_state);
+          const activeEncounter=body.encounter || owner.encounter;
+          renderEncounter(activeEncounter,null,owner.initiative_status,owner.combat_state);
           clearPending(activeContext.roomCode);
-          showStatus(panel,"Bu oda için kayıtlı aktif karşılaşma bulundu.","success");
+          await refreshOpportunityAttacks(activeContext,String(activeEncounter?.encounter_id || ""));
+          showStatus(panel,latestOpportunityState?.status==="pending"
+            ?"Fırsat saldırısı kararı bekleniyor; hareket güvenli karede durduruldu."
+            :"Bu oda için kayıtlı aktif karşılaşma bulundu.","success");
         } else if (body.status === "not_found" || owner.status === "not_found") {
+          currentEncounterId=null;
+          latestOpportunityState=null;
+          opportunityPanel.hidden=true;
+          opportunityList.replaceChildren();
           renderEncounter(null);
           showStatus(panel,"Bu odada aktif karşılaşma yok. Yeni bir karşılaşma başlatabilirsin.","info");
         } else {
@@ -829,6 +970,15 @@
     createButton.addEventListener("click", submit);
     resolveInitiativeButton.addEventListener("click",submitNpcInitiative);
     refreshButtonElement.addEventListener("click",refreshActive);
+    if(panel.dataset.opportunityAttackPolling!=="true"){
+      panel.dataset.opportunityAttackPolling="true";
+      window.setInterval(()=>{
+        if(!currentEncounterId||opportunityDecisionInFlight)return;
+        const activeContext=getContext();
+        if(!activeContext||activeContext.roomCode!==panel.dataset.roomCode)return;
+        void refreshOpportunityAttacks(activeContext,currentEncounterId).catch(()=>{});
+      },2500);
+    }
     refreshButton();
     if (readPending(context.roomCode)) {
       showStatus(panel, "Önceki karşılaşma işlemi terminal sonuca ulaşmamış. Aynı işlem kimliğiyle güvenli kontrol yapılabilir.", "pending");

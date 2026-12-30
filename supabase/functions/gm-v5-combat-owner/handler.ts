@@ -29,6 +29,8 @@ const ATTACK_RECEIPT_CAPABILITIES = ["combat.attack.receipt.apply"];
 const CLASS_FEATURE_RECEIPT_CAPABILITIES = ["combat.class_feature.receipt.apply"];
 const SPELL_RECEIPT_CAPABILITIES = ["combat.spell.receipt.apply"];
 const TURN_ADVANCE_CAPABILITIES = ["combat.encounter.query", "combat.turn.advance"];
+const OPPORTUNITY_ATTACK_QUERY_CAPABILITIES = ["combat.encounter.query", "combat.opportunity_attacks.query"];
+const OPPORTUNITY_ATTACK_RESOLVE_CAPABILITIES = ["combat.encounter.query", "combat.opportunity_attack.resolve"];
 const SPELL_CAST_CAPABILITIES = ["combat.encounter.query", "combat.spell.cast"];
 
 type OwnerRequest = OwnerDigestInput & {
@@ -37,7 +39,7 @@ type OwnerRequest = OwnerDigestInput & {
 };
 
 type OwnerEnvelope = {
-  action: "execute" | "query_result" | "query_encounter" | "resolve_initiative" | "apply_effects" | "cast_spell" | "apply_attack_receipt" | "apply_class_feature_receipt" | "apply_spell_receipt" | "advance_turn";
+  action: "execute" | "query_result" | "query_encounter" | "resolve_initiative" | "apply_effects" | "cast_spell" | "apply_attack_receipt" | "apply_class_feature_receipt" | "apply_spell_receipt" | "advance_turn" | "query_opportunity_attacks" | "resolve_opportunity_attack";
   request: OwnerRequest;
   attestation: RuntimeAttestation;
 };
@@ -137,6 +139,10 @@ function validateOwnerRequest(value: unknown, action: OwnerEnvelope["action"]): 
     ? "combat.spell.receipt.apply"
     : action === "advance_turn"
     ? "combat.turn.advance"
+    : action === "query_opportunity_attacks"
+    ? "combat.opportunity_attacks.query"
+    : action === "resolve_opportunity_attack"
+    ? "combat.opportunity_attack.resolve"
     : "combat.create_encounter";
   if (value.contract_version !== "GM_OWNER_API_V1" ||
       value.source_engine !== "runtime" ||
@@ -170,6 +176,21 @@ function validateOwnerRequest(value: unknown, action: OwnerEnvelope["action"]): 
   if (action === "query_encounter") {
     if (!isRecord(value.payload) || Object.keys(value.payload).length !== 0) {
       throw new Error("OWNER_ACTIVE_ENCOUNTER_QUERY_PAYLOAD_INVALID");
+    }
+  } else if (action === "query_opportunity_attacks") {
+    if (!isRecord(value.payload) ||
+        !onlyKeys(value.payload, ["encounter_id"]) ||
+        typeof value.payload.encounter_id !== "string" || !UUID_RE.test(value.payload.encounter_id)) {
+      throw new Error("OWNER_OPPORTUNITY_ATTACK_QUERY_PAYLOAD_INVALID");
+    }
+  } else if (action === "resolve_opportunity_attack") {
+    if (!isRecord(value.payload) ||
+        !onlyKeys(value.payload, ["encounter_id", "expected_revision", "window_id", "decision"]) ||
+        typeof value.payload.encounter_id !== "string" || !UUID_RE.test(value.payload.encounter_id) ||
+        typeof value.payload.window_id !== "string" || !UUID_RE.test(value.payload.window_id) ||
+        !Number.isSafeInteger(value.payload.expected_revision) || Number(value.payload.expected_revision)<1 ||
+        (value.payload.decision !== "attack" && value.payload.decision !== "pass")) {
+      throw new Error("OWNER_OPPORTUNITY_ATTACK_RESOLVE_PAYLOAD_INVALID");
     }
   } else if (action === "resolve_initiative") {
     if (!isRecord(value.payload) || !onlyKeys(value.payload, ["npc_profiles"]) ||
@@ -336,7 +357,9 @@ function validateOwnerRequest(value: unknown, action: OwnerEnvelope["action"]): 
           action === "apply_attack_receipt" ? ATTACK_RECEIPT_CAPABILITIES :
           action === "apply_class_feature_receipt" ? CLASS_FEATURE_RECEIPT_CAPABILITIES :
           action === "apply_spell_receipt" ? SPELL_RECEIPT_CAPABILITIES :
-          action === "advance_turn" ? TURN_ADVANCE_CAPABILITIES : CAPABILITIES
+          action === "advance_turn" ? TURN_ADVANCE_CAPABILITIES :
+          action === "query_opportunity_attacks" ? OPPORTUNITY_ATTACK_QUERY_CAPABILITIES :
+          action === "resolve_opportunity_attack" ? OPPORTUNITY_ATTACK_RESOLVE_CAPABILITIES : CAPABILITIES
       )) {
     throw new Error("OWNER_AUTH_CONTEXT_INVALID");
   }
@@ -351,7 +374,9 @@ function validateEnvelope(value: unknown): OwnerEnvelope {
   if (value.action !== "execute" && value.action !== "query_result" &&
       value.action !== "query_encounter" && value.action !== "resolve_initiative" &&
       value.action !== "apply_effects" && value.action !== "cast_spell" &&
-      value.action !== "apply_attack_receipt" && value.action !== "apply_class_feature_receipt" && value.action !== "apply_spell_receipt" && value.action !== "advance_turn") {
+      value.action !== "apply_attack_receipt" && value.action !== "apply_class_feature_receipt" && value.action !== "apply_spell_receipt" &&
+      value.action !== "advance_turn" && value.action !== "query_opportunity_attacks" &&
+      value.action !== "resolve_opportunity_attack") {
     throw new Error("OWNER_ACTION_INVALID");
   }
   const ownerRequest = validateOwnerRequest(value.request, value.action);
@@ -990,6 +1015,35 @@ async function resolveInitiativeOperation(
           });
         if(!isRecord(turnResult))return errorResponse(502,"COMBAT_TURN_ADVANCE_RESULT_INVALID");
         return jsonResponse(200,{contract_version:"GM_OWNER_RESULT_V1",...turnResult});
+      }
+
+      if (envelope.action === "query_opportunity_attacks") {
+        const payload=request.payload as AnyRecord;
+        const pending=await rpc(fetchImpl,supabaseUrl,serviceKey,
+          "gm_v5_get_pending_opportunity_attacks_v1",{
+            p_room_id:request.room_id,
+            p_encounter_id:payload.encounter_id,
+            p_gm_user_id:auth.subject.slice(5),
+          });
+        if(!isRecord(pending))return errorResponse(502,"COMBAT_OPPORTUNITY_ATTACK_QUERY_RESULT_INVALID");
+        return jsonResponse(200,{contract_version:"GM_OWNER_RESULT_V1",...pending});
+      }
+
+      if (envelope.action === "resolve_opportunity_attack") {
+        const payload=request.payload as AnyRecord;
+        const resolved=await rpc(fetchImpl,supabaseUrl,serviceKey,
+          "gm_v5_resolve_opportunity_attack_v1",{
+            p_room_id:request.room_id,
+            p_world_id:request.world_id,
+            p_campaign_id:request.campaign_id,
+            p_encounter_id:payload.encounter_id,
+            p_expected_revision:payload.expected_revision,
+            p_gm_user_id:auth.subject.slice(5),
+            p_window_id:payload.window_id,
+            p_decision:payload.decision,
+          });
+        if(!isRecord(resolved))return errorResponse(502,"COMBAT_OPPORTUNITY_ATTACK_RESOLVE_RESULT_INVALID");
+        return jsonResponse(200,{contract_version:"GM_OWNER_RESULT_V1",...resolved});
       }
 
       if (envelope.action === "apply_attack_receipt") {

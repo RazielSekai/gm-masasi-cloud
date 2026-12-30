@@ -91,7 +91,7 @@ test("UI sends server-derived GM encounter command and never calls V4 write RPC"
 test("Active encounter refresh uses a separate signed read command", () => {
   assert.match(overlay, /callRuntime\(activeContext,queryOperation,"query_active_encounter"\)/);
   assert.match(overlay, /if \(action === "execute"\)/);
-  assert.match(overlay, /renderEncounter\(body\.encounter \|\| owner\.encounter,null,owner\.initiative_status,owner\.combat_state\)/);
+  assert.match(overlay, /renderEncounter\(activeEncounter,null,owner\.initiative_status,owner\.combat_state\)/);
   assert.match(overlay, /hasActiveEncounter/);
 });
 
@@ -445,4 +445,21 @@ test("Rest commit errors propagate and retries reuse the same server rest reques
   assert.match(rest, /p_request_id:requestId/);
   assert.doesNotMatch(rest, /priorRest/);
   assert.doesNotMatch(rest, /lastLongRestAt/);
+});
+
+
+test("GM UI exposes server-owned opportunity attack decisions while movement is paused", () => {
+  assert.match(overlay, /data-v5-opportunity-attacks/);
+  assert.match(overlay, /data-v5-opportunity-list/);
+  assert.match(overlay, /Bekleyen Fırsat Saldırıları/);
+  assert.match(overlay, /Saldır/);
+  assert.match(overlay, /Pas Geç/);
+  assert.match(overlay, /query_opportunity_attacks/);
+  assert.match(overlay, /resolve_opportunity_attack/);
+  assert.match(overlay, /combat\.opportunity_attacks\.query/);
+  assert.match(overlay, /combat\.opportunity_attack\.resolve/);
+  assert.match(overlay, /expected_revisions = \{ combat: operation\.expected_revision \}/);
+  assert.match(overlay, /opportunity-attack:/);
+  assert.match(overlay, /Fırsat saldırısı kararı bekleniyor/);
+  assert.match(overlay, /Hareket, güvenli karede bekliyor/);
 });

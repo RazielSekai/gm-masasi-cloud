@@ -1,0 +1,362 @@
+-- D&D 5e 2014 Opportunity Attacks: server-owned movement pause, GM choice,
+-- reaction spending, movement continuation, Disengage suppression and turn guard.
+BEGIN;
+
+DO $opportunity_attack_2014$
+DECLARE
+  v_room uuid := '16000000-0000-4000-8000-000000000001';
+  v_pc_one uuid := '16400000-0000-4000-8000-000000000001';
+  v_pc_two uuid := '16400000-0000-4000-8000-000000000002';
+  v_gm uuid := '70000000-0000-4000-8000-000000000001';
+  v_gm_user uuid := '71000000-0000-4000-8000-000000000001';
+  v_player_one uuid := '71000000-0000-4000-8000-000000000001';
+  v_player_two uuid := '71000000-0000-4000-8000-000000000003';
+  v_encounter gm_combat.encounters%ROWTYPE;
+  v_scene jsonb;
+  v_saved jsonb;
+  v_move jsonb;
+  v_pending jsonb;
+  v_resolve_one jsonb;
+  v_resolve_two jsonb;
+  v_duplicate jsonb;
+  v_advance jsonb;
+  v_disengage jsonb;
+  v_turn jsonb;
+  v_movement_id uuid;
+  v_attack_window_id uuid;
+  v_pass_window_id uuid;
+  v_attack_actor text;
+  v_pass_actor text;
+  v_attack_result jsonb;
+  v_hp_before integer;
+  v_hp_after integer;
+  v_reaction_available boolean;
+  v_scene_revision bigint;
+  v_encounter_revision bigint;
+  v_turn_revision bigint;
+  v_receipt_result jsonb;
+  v_window_count integer;
+BEGIN
+  IF to_regclass('gm_combat.pending_movements_2014') IS NULL
+     OR to_regclass('gm_combat.opportunity_attack_windows_2014') IS NULL
+     OR to_regprocedure('public.gm_v5_get_pending_opportunity_attacks_v1(uuid,uuid,uuid)') IS NULL
+     OR to_regprocedure('public.gm_v5_resolve_opportunity_attack_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,text)') IS NULL THEN
+    RAISE EXCEPTION 'S02_OA_2014_SCHEMA_OR_RPC_MISSING';
+  END IF;
+  IF NOT has_function_privilege('service_role',
+       'public.gm_v5_resolve_opportunity_attack_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,text)','EXECUTE')
+     OR has_function_privilege('authenticated',
+       'public.gm_v5_resolve_opportunity_attack_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,text)','EXECUTE')
+     OR has_function_privilege('anon',
+       'public.gm_v5_resolve_opportunity_attack_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,text)','EXECUTE')
+     OR has_table_privilege('authenticated','gm_combat.pending_movements_2014','SELECT')
+     OR has_table_privilege('authenticated','gm_combat.opportunity_attack_windows_2014','SELECT') THEN
+    RAISE EXCEPTION 'S02_OA_2014_PRIVILEGE_BOUNDARY_INVALID';
+  END IF;
+
+  INSERT INTO auth.users(id) VALUES(v_gm_user),(v_player_one),(v_player_two)
+  ON CONFLICT(id) DO NOTHING;
+  INSERT INTO gm_s02.bindings(room_id,member_id,user_id)
+  VALUES(v_room,v_pc_one,v_player_one),(v_room,v_pc_two,v_player_two)
+  ON CONFLICT(member_id) DO UPDATE SET room_id=EXCLUDED.room_id,user_id=EXCLUDED.user_id;
+
+  SELECT * INTO v_encounter FROM gm_combat.encounters
+   WHERE room_id=v_room AND status='active';
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_OA_2014_ACTIVE_ENCOUNTER_MISSING'; END IF;
+
+  IF (SELECT count(*) FROM gm_combat.combatant_states
+       WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id) < 4 THEN
+    RAISE EXCEPTION 'S02_OA_2014_PC_NPC_ROSTER_MISSING';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM gm_combat.combatant_states
+       WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+         AND actor_id='npc:goblin-scout')
+     OR NOT EXISTS (SELECT 1 FROM gm_combat.combatant_states
+       WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+         AND actor_id='npc:bandit') THEN
+    RAISE EXCEPTION 'S02_OA_2014_NPC_TEST_ROSTER_MISSING';
+  END IF;
+
+  UPDATE gm_combat.combatant_states
+     SET sheet_snapshot=coalesce(sheet_snapshot,'{}'::jsonb)
+       ||jsonb_build_object('class','Rogue','level',2,'speed',30,'size','Medium'),
+         movement_speed_ft=30,state_revision=state_revision+1
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+     AND actor_id=v_pc_one::text;
+  UPDATE gm_s02.bindings
+     SET approved_sheet=coalesce(approved_sheet,'{}'::jsonb)
+       ||jsonb_build_object('class','Rogue','level',2,'speed',30,'size','Medium'),
+         revision=revision+1,approved_revision=revision+1
+   WHERE room_id=v_room AND member_id=v_pc_one;
+
+  UPDATE gm_combat.combatant_states
+     SET conditions='[]'::jsonb,state_revision=state_revision+1
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+     AND actor_id IN ('npc:goblin-scout','npc:bandit');
+
+  -- The fixture's approved NPC records omit size by default; bind the canonical
+  -- 2014 creature sizes before testing reach exits (Goblin Small, Bandit Medium).
+  UPDATE gm_combat.combatant_states
+     SET sheet_snapshot=jsonb_set(
+           jsonb_set(coalesce(sheet_snapshot,'{}'::jsonb),'{statBlock}',
+             coalesce(sheet_snapshot->'statBlock','{}'::jsonb),true),
+           '{statBlock,size}',
+           to_jsonb(CASE actor_id WHEN 'npc:goblin-scout' THEN 'Small' ELSE 'Medium' END),
+           true
+         ),
+         state_revision=state_revision+1
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+     AND actor_id IN ('npc:goblin-scout','npc:bandit');
+
+  INSERT INTO gm_combat.combatant_reaction_states(
+    room_id,encounter_id,actor_id,actor_type,reaction_available,
+    last_spent_at,last_refreshed_round,last_refreshed_turn_index
+  )
+  SELECT c.room_id,c.encounter_id,c.actor_id,c.actor_type,true,NULL,1,0
+    FROM gm_combat.combatant_states c
+   WHERE c.room_id=v_room AND c.encounter_id=v_encounter.encounter_id
+     AND c.actor_id IN ('npc:goblin-scout','npc:bandit')
+  ON CONFLICT(encounter_id,actor_id) DO UPDATE
+     SET reaction_available=true,last_spent_at=NULL,
+         revision=gm_combat.combatant_reaction_states.revision+1,updated_at=clock_timestamp();
+
+  UPDATE gm_combat.encounters
+     SET initiative_state=jsonb_set(coalesce(initiative_state,'{}'::jsonb),
+           '{current_actor_id}',to_jsonb(v_pc_one::text),true),
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  UPDATE gm_combat.turn_economy
+     SET actor_id=v_pc_one::text,movement_remaining_ft=30,
+         action_used=false,bonus_action_used=false,reaction_used=false,
+         cunning_action_used=false,dash_movement_ft=0,diagonal_steps_used=0,
+         disengage_active=false,revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+   RETURNING revision INTO v_turn_revision;
+  SELECT * INTO v_encounter FROM gm_combat.encounters
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  v_encounter_revision:=v_encounter.revision;
+
+  -- Clear map geometry and place two hostile creatures one square away from the mover.
+  v_scene:=jsonb_build_object(
+    'schemaVersion',1,'generatorVersion','1.0.0','type','han',
+    'seed','OA-2014-ACCEPTANCE','width',40,'height',28,
+    'settings',jsonb_build_object('grid',true,'labels',true,'vignette',true),
+    'geometry',jsonb_build_object(
+      'building',jsonb_build_object(),'hall',jsonb_build_object(),'kitchen',jsonb_build_object(),
+      'store',jsonb_build_object(),'walls','[]'::jsonb,'doors','[]'::jsonb,'windows','[]'::jsonb,
+      'bar',jsonb_build_object(),'stools','[]'::jsonb,'fireplace',jsonb_build_object(),
+      'oven',jsonb_build_object(),'tables','[]'::jsonb,'rugs','[]'::jsonb,
+      'stairs','[]'::jsonb,'barrels','[]'::jsonb
+    ),
+    'entities',jsonb_build_array(
+      jsonb_build_object('id','oa-mover','kind','pc','name','Rogue','x',5,'y',5,'actorId',v_pc_one::text),
+      jsonb_build_object('id','oa-other-pc','kind','pc','name','Other Player','x',14,'y',12,'actorId',v_pc_two::text),
+      jsonb_build_object('id','oa-goblin','kind','enemy','name','Goblin Scout','x',6,'y',5,'actorId','npc:goblin-scout'),
+      jsonb_build_object('id','oa-bandit','kind','enemy','name','Bandit','x',5,'y',6,'actorId','npc:bandit')
+    ),
+    'meta',jsonb_build_object('nextId',5,'combatEncounterId',v_encounter.encounter_id::text)
+  );
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claim.sub',v_gm_user::text,true);
+  v_saved:=public.s02_scene_save_v1(
+    'GME2E16','fixture-invite-16','fixture-gm-16',
+    '75300000-0000-4000-8000-000000000001',
+    coalesce((SELECT revision FROM gm_scene.room_scenes WHERE room_id=v_room),0),
+    v_scene
+  );
+  IF v_saved->>'status'<>'saved' THEN RAISE EXCEPTION 'S02_OA_2014_SCENE_SETUP_FAILED: %',v_saved; END IF;
+  v_scene_revision:=(v_saved->>'revision')::bigint;
+
+  -- A voluntary one-square diagonal exit leaves both hostile creatures' 5 ft reach.
+  PERFORM set_config('request.jwt.claim.sub',v_player_one::text,true);
+  v_move:=public.s02_move_combatant_v1(
+    'GME2E16','fixture-invite-16','75300000-0000-4000-8000-000000000002',
+    v_encounter_revision,v_scene_revision,v_turn_revision,
+    jsonb_build_array(jsonb_build_object('x',4,'y',4))
+  );
+  IF v_move->>'status'<>'reaction_pending'
+     OR jsonb_array_length(v_move->'pending_windows')<>2
+     OR v_move->'position'->>'x'<>'5' OR v_move->'position'->>'y'<>'5'
+     OR v_move->>'movement_spent_ft'<>'0' THEN
+    RAISE EXCEPTION 'S02_OA_2014_MOVE_DID_NOT_PAUSE_AT_REACH_EXIT: %',v_move;
+  END IF;
+  v_movement_id:=(v_move->>'movement_id')::uuid;
+  v_encounter_revision:=(v_move->>'encounter_revision')::bigint;
+
+  PERFORM set_config('request.jwt.claim.role','service_role',true);
+  v_pending:=public.gm_v5_get_pending_opportunity_attacks_v1(
+    v_room,v_encounter.encounter_id,v_gm
+  );
+  IF v_pending->>'status'<>'pending'
+     OR jsonb_array_length(v_pending->'windows')<>2
+     OR v_pending->'movement'->>'movement_id'<>v_movement_id::text THEN
+    RAISE EXCEPTION 'S02_OA_2014_GM_PENDING_WINDOW_READ_INVALID: %',v_pending;
+  END IF;
+
+  -- The turn owner cannot skip a still-pending opportunity decision.
+  v_advance:=public.gm_v5_advance_turn_v1(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter_revision,v_gm,gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),
+    'oa-pending-turn-advance:'||v_encounter.encounter_id::text,
+    'sha256:'||repeat('d',64)
+  );
+  IF v_advance->>'status'<>'conflict'
+     OR v_advance->>'error_code'<>'V5_TURN_ADVANCE_OPPORTUNITY_WINDOW_PENDING' THEN
+    RAISE EXCEPTION 'S02_OA_2014_TURN_ADVANCED_DURING_PENDING_REACTION: %',v_advance;
+  END IF;
+
+  v_attack_window_id:=(v_pending->'windows'->0->>'window_id')::uuid;
+  v_pass_window_id:=(v_pending->'windows'->1->>'window_id')::uuid;
+  v_attack_actor:=v_pending->'windows'->0->>'attacker_actor_id';
+  v_pass_actor:=v_pending->'windows'->1->>'attacker_actor_id';
+  SELECT hit_points INTO v_hp_before FROM gm_combat.combatant_states
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_one::text;
+
+  -- The GM selects attack; the server rolls the NPC attack and atomically spends its reaction.
+  v_resolve_one:=public.gm_v5_resolve_opportunity_attack_v1(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter_revision,v_gm,v_attack_window_id,'attack'
+  );
+  IF v_resolve_one->>'status'<>'reaction_pending'
+     OR v_resolve_one->'attack_result'->>'attack_type'<>'opportunity_attack'
+     OR (v_resolve_one->'attack_result'->>'natural')::integer NOT BETWEEN 1 AND 20 THEN
+    RAISE EXCEPTION 'S02_OA_2014_ATTACK_DECISION_INVALID: %',v_resolve_one;
+  END IF;
+  IF (SELECT reaction_available FROM gm_combat.combatant_reaction_states
+       WHERE encounter_id=v_encounter.encounter_id AND actor_id=v_attack_actor) IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'S02_OA_2014_ATTACK_DID_NOT_SPEND_REACTION';
+  END IF;
+  IF (SELECT reaction_available FROM gm_combat.combatant_reaction_states
+       WHERE encounter_id=v_encounter.encounter_id AND actor_id=v_pass_actor) IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'S02_OA_2014_ONE_ATTACK_SPENT_ANOTHER_CREATURE_REACTION';
+  END IF;
+  IF (SELECT scene_json #>> '{entities,0,x}' FROM gm_scene.room_scenes WHERE room_id=v_room)<>'5'
+     OR (SELECT scene_json #>> '{entities,0,y}' FROM gm_scene.room_scenes WHERE room_id=v_room)<>'5' THEN
+    RAISE EXCEPTION 'S02_OA_2014_MOVER_ADVANCED_BEFORE_ALL_REACTIONS';
+  END IF;
+
+  -- The second creature passes. Pass does not spend its reaction; movement now resumes.
+  SELECT revision INTO v_encounter_revision FROM gm_combat.encounters
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  v_resolve_two:=public.gm_v5_resolve_opportunity_attack_v1(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter_revision,v_gm,v_pass_window_id,'pass'
+  );
+  IF v_resolve_two->>'status'<>'committed'
+     OR v_resolve_two->'continuation'->>'status'<>'committed' THEN
+    RAISE EXCEPTION 'S02_OA_2014_PASS_DID_NOT_RESUME_MOVEMENT: %',v_resolve_two;
+  END IF;
+  IF (SELECT reaction_available FROM gm_combat.combatant_reaction_states
+       WHERE encounter_id=v_encounter.encounter_id AND actor_id=v_pass_actor) IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'S02_OA_2014_PASS_CONSUMED_REACTION';
+  END IF;
+  IF (SELECT scene_json #>> '{entities,0,x}' FROM gm_scene.room_scenes WHERE room_id=v_room)<>'4'
+     OR (SELECT scene_json #>> '{entities,0,y}' FROM gm_scene.room_scenes WHERE room_id=v_room)<>'4' THEN
+    RAISE EXCEPTION 'S02_OA_2014_MOVEMENT_DID_NOT_RESUME_TO_DESTINATION';
+  END IF;
+  SELECT hit_points INTO v_hp_after FROM gm_combat.combatant_states
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_one::text;
+  IF v_hp_after>v_hp_before THEN RAISE EXCEPTION 'S02_OA_2014_ATTACK_INCREASED_TARGET_HP'; END IF;
+
+  -- Same window/request is idempotent: a retry cannot roll or damage a second time.
+  SELECT revision INTO v_encounter_revision FROM gm_combat.encounters
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  v_duplicate:=public.gm_v5_resolve_opportunity_attack_v1(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter_revision,v_gm,v_attack_window_id,'attack'
+  );
+  SELECT hit_points INTO v_hp_before FROM gm_combat.combatant_states
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_one::text;
+  IF v_duplicate->>'status'<>'duplicate' OR v_hp_before<>v_hp_after THEN
+    RAISE EXCEPTION 'S02_OA_2014_RETRY_APPLIED_ATTACK_TWICE: %',v_duplicate;
+  END IF;
+
+  -- Reposition via GM scene write and prove Disengage suppresses all triggers for the turn.
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  SELECT scene_json,revision INTO v_scene,v_scene_revision
+    FROM gm_scene.room_scenes WHERE room_id=v_room;
+  v_scene:=jsonb_set(
+    jsonb_set(v_scene,'{entities,0,x}','5'::jsonb,true),
+    '{entities,0,y}','5'::jsonb,true
+  );
+  v_saved:=public.s02_scene_save_v1(
+    'GME2E16','fixture-invite-16','fixture-gm-16',
+    '75300000-0000-4000-8000-000000000003',v_scene_revision,v_scene
+  );
+  IF v_saved->>'status'<>'saved' THEN RAISE EXCEPTION 'S02_OA_2014_REPOSITION_FAILED: %',v_saved; END IF;
+  v_scene_revision:=(v_saved->>'revision')::bigint;
+  UPDATE gm_combat.turn_economy
+     SET movement_remaining_ft=30,diagonal_steps_used=0,
+         bonus_action_used=false,cunning_action_used=false,disengage_active=false,
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+   RETURNING revision INTO v_turn_revision;
+  SELECT revision INTO v_encounter_revision FROM gm_combat.encounters
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+
+  PERFORM set_config('request.jwt.claim.sub',v_player_one::text,true);
+  IF gm_s02.member(v_room) IS DISTINCT FROM v_pc_one THEN
+    RAISE EXCEPTION 'S02_OA_2014_ROGUE_MEMBER_BINDING_MISMATCH: %',gm_s02.member(v_room);
+  END IF;
+  -- The Cunning Action owner intentionally reads the authoritative combatant snapshot.
+  UPDATE gm_combat.combatant_states
+     SET sheet_snapshot=coalesce(sheet_snapshot,'{}'::jsonb)
+           ||jsonb_build_object('class','Rogue','level',2,'speed',30,'size','Medium'),
+         state_revision=state_revision+1
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+     AND actor_id=gm_s02.member(v_room)::text;
+  IF NOT EXISTS (
+    SELECT 1 FROM gm_combat.combatant_states
+     WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+       AND actor_id=gm_s02.member(v_room)::text
+       AND lower(coalesce(sheet_snapshot->>'class',''))='rogue'
+       AND sheet_snapshot->>'level'='2'
+  ) THEN
+    RAISE EXCEPTION 'S02_OA_2014_ROGUE_COMBATANT_SNAPSHOT_INVALID';
+  END IF;
+  v_disengage:=public.s02_rogue_cunning_action_v1(
+    'GME2E16','fixture-invite-16','75300000-0000-4000-8000-000000000004',
+    v_encounter_revision,v_turn_revision,'disengage'
+  );
+  IF v_disengage->>'status'<>'committed'
+     OR v_disengage->>'disengage_active'<>'true'
+     OR v_disengage->>'bonus_action_used'<>'true' THEN
+    RAISE EXCEPTION 'S02_OA_2014_CUNNING_DISENGAGE_NOT_COMMITTED: %',v_disengage;
+  END IF;
+  v_encounter_revision:=(v_disengage->>'encounter_revision')::bigint;
+  v_turn_revision:=(v_disengage->>'turn_revision')::bigint;
+
+  v_move:=public.s02_move_combatant_v1(
+    'GME2E16','fixture-invite-16','75300000-0000-4000-8000-000000000005',
+    v_encounter_revision,v_scene_revision,v_turn_revision,
+    jsonb_build_array(jsonb_build_object('x',4,'y',4))
+  );
+  IF v_move->>'status'<>'committed' THEN
+    RAISE EXCEPTION 'S02_OA_2014_DISENGAGE_DID_NOT_SUPPRESS_TRIGGERS: %',v_move;
+  END IF;
+  v_movement_id:=(v_move->>'movement_id')::uuid;
+  SELECT count(*) INTO v_window_count FROM gm_combat.opportunity_attack_windows_2014
+   WHERE movement_id=v_movement_id;
+  IF v_window_count<>0 THEN RAISE EXCEPTION 'S02_OA_2014_DISENGAGE_CREATED_OPPORTUNITY_WINDOWS'; END IF;
+
+  -- Beginning the next turn clears Disengage. No reaction window may be bypassed.
+  PERFORM set_config('request.jwt.claim.role','service_role',true);
+  SELECT * INTO v_encounter FROM gm_combat.encounters
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  v_advance:=public.gm_v5_advance_turn_v1(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter.revision,v_gm,gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),
+    'oa-disengage-reset:'||v_encounter.encounter_id::text,
+    'sha256:'||repeat('e',64)
+  );
+  IF v_advance->>'status'<>'committed'
+     OR (SELECT disengage_active FROM gm_combat.turn_economy
+          WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id) IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'S02_OA_2014_DISENGAGE_DID_NOT_RESET_ON_NEXT_TURN: %',v_advance;
+  END IF;
+
+  RAISE NOTICE 'PASS: D&D 5e 2014 opportunity attacks pause voluntary movement at reach exits, resolve PC/NPC reactions one by one, use server attack/damage, preserve pass reaction, resume movement, block turn advance, and honor Cunning Action Disengage.';
+END;
+$opportunity_attack_2014$;
+
+ROLLBACK;

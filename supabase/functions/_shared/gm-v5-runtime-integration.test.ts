@@ -97,7 +97,8 @@ function ownerEnv() {
 
 async function makeOwnerEnvelope(
   pair: { privateJwk: JsonWebKey; publicJwk: JsonWebKey },
-  action: "execute" | "query_result" | "query_encounter" | "resolve_initiative",
+  action: "execute" | "query_result" | "query_encounter" | "resolve_initiative" |
+    "query_opportunity_attacks" | "resolve_opportunity_attack",
   payload?: Record<string, unknown>,
 ): Promise<Request> {
   const scope = {
@@ -113,6 +114,10 @@ async function makeOwnerEnvelope(
     ? "combat.encounter.query"
     : action === "resolve_initiative"
     ? "combat.initiative.resolve"
+    : action === "query_opportunity_attacks"
+    ? "combat.opportunity_attacks.query"
+    : action === "resolve_opportunity_attack"
+    ? "combat.opportunity_attack.resolve"
     : "combat.create_encounter";
   const digestInput: OwnerDigestInput = {
     contract_version: "GM_OWNER_API_V1",
@@ -130,13 +135,24 @@ async function makeOwnerEnvelope(
     consumer_id: null,
     idempotency_key: action === "query_encounter"
       ? "combat-query:" + ROOM_ID + ":" + OPERATION_ID
+      : action === "query_opportunity_attacks"
+      ? "oa-query:" + ROOM_ID + ":" + OPERATION_ID
+      : action === "resolve_opportunity_attack"
+      ? "opportunity-attack:" + OPERATION_ID
       : action === "resolve_initiative"
       ? "initiative:" + ROOM_ID + ":" + OPERATION_ID
       : OWNER_IDEM,
     expected_revision: null,
     correlation_id: OPERATION_ID,
     causation_id: null,
-    payload: action === "query_encounter" ? {} : action === "resolve_initiative"
+    payload: action === "query_encounter" ? {} :
+      action === "query_opportunity_attacks" ? { encounter_id: payload?.encounter_id ?? ENCOUNTER_ID } :
+      action === "resolve_opportunity_attack" ? {
+        encounter_id: payload?.encounter_id ?? ENCOUNTER_ID,
+        expected_revision: payload?.expected_revision ?? 8,
+        window_id: payload?.window_id ?? "a8000000-0000-4000-8000-000000000001",
+        decision: payload?.decision ?? "attack",
+      } : action === "resolve_initiative"
       ? { npc_profiles: payload?.npc_profiles ?? [] }
       : { npc_ids: [] },
     authorization_context: {
@@ -144,6 +160,10 @@ async function makeOwnerEnvelope(
       subject: "user:" + USER_ID,
       capabilities: action === "resolve_initiative"
         ? ["combat.encounter.create", "combat.encounter.query", "combat.initiative.resolve"]
+        : action === "query_opportunity_attacks"
+        ? ["combat.encounter.query", "combat.opportunity_attacks.query"]
+        : action === "resolve_opportunity_attack"
+        ? ["combat.encounter.query", "combat.opportunity_attack.resolve"]
         : ["combat.encounter.create", "combat.encounter.query"],
       policy_version: "core-01a-v1",
       scope_digest: scopeDigest,
@@ -239,6 +259,8 @@ async function makeOwnerHandler(
     classFeatureReceipt?: (args: Record<string, unknown>) => unknown;
     barbarianRageReceipt?: (args: Record<string, unknown>) => unknown;
     turnAdvance?: (args: Record<string, unknown>) => unknown;
+    opportunityAttackQuery?: (args: Record<string, unknown>) => unknown;
+    opportunityAttackResolve?: (args: Record<string, unknown>) => unknown;
     spellCast?: (args: Record<string, unknown>) => unknown;
     spellContext?: (args: Record<string, unknown>) => unknown;
   } = {},
@@ -451,6 +473,25 @@ async function makeOwnerHandler(
             turn_id:"aa000000-0000-4000-8000-000000000001",
             resulting_revision:9,status:"committed",
           },
+        });
+      }
+      if (url.includes("/rest/v1/rpc/gm_v5_get_pending_opportunity_attacks_v1")) {
+        const args=JSON.parse(String(init?.body||"{}"));
+        calls.push({name:"opportunity_attack_query",args});
+        return json(handlers.opportunityAttackQuery ? handlers.opportunityAttackQuery(args) : {
+          contract_version:"GM_OWNER_RESULT_V1",status:"pending",encounter_id:args.p_encounter_id,
+          encounter_revision:8,movement:{movement_id:"a7000000-0000-4000-8000-000000000001"},
+          windows:[{window_id:"a8000000-0000-4000-8000-000000000001",attacker_actor_id:"npc:goblin-scout",mover_actor_id:"a2000000-0000-4000-8000-000000000002",reach_ft:5,status:"pending"}],
+        });
+      }
+      if (url.includes("/rest/v1/rpc/gm_v5_resolve_opportunity_attack_v1")) {
+        const args=JSON.parse(String(init?.body||"{}"));
+        calls.push({name:"opportunity_attack_resolve",args});
+        return json(handlers.opportunityAttackResolve ? handlers.opportunityAttackResolve(args) : {
+          contract_version:"GM_OWNER_RESULT_V1",status:"committed",
+          encounter_revision:9,window_resolved:args.p_window_id,decision:args.p_decision,
+          attack_result:{attack_type:"opportunity_attack",natural:12,hit:true,damage_total:4},
+          continuation:{status:"committed",movement_spent_ft:5},
         });
       }
       throw new Error("Unexpected Combat Owner dependency request: " + url);
@@ -3307,5 +3348,246 @@ Deno.test("Player healing spell receipt rejects client-supplied healing totals b
   const body=await response.json();
   if(response.status!==400||body.error_code!=="COMBAT_SPELL_RECEIPT_COMMAND_INVALID"||dependencyCalls!==0){
     throw new Error("Runtime accepted a client-supplied healing total: "+JSON.stringify(body));
+  }
+});
+
+
+
+Deno.test("Combat Owner enforces signed GM opportunity attack read and atomic resolve capabilities", async () => {
+  const pair=await makeSigningPair();
+  const owner=await makeOwnerHandler(pair.publicJwk);
+
+  const queryRequest=await makeOwnerEnvelope(pair,"query_opportunity_attacks",{
+    encounter_id:ENCOUNTER_ID,
+  });
+  const queryResponse=await owner.handler(queryRequest);
+  const queryBody=await queryResponse.json();
+  if(queryResponse.status!==200||queryBody.status!=="pending"||
+     queryBody.encounter_id!==ENCOUNTER_ID||
+     !Array.isArray(queryBody.windows)||queryBody.windows.length!==1){
+    throw new Error("Combat Owner failed to expose the signed GM opportunity attack window: "+JSON.stringify(queryBody));
+  }
+  const queryCalls=owner.calls.filter(call=>call.name==="opportunity_attack_query");
+  if(queryCalls.length!==1||
+     queryCalls[0].args.p_room_id!==ROOM_ID||
+     queryCalls[0].args.p_encounter_id!==ENCOUNTER_ID||
+     queryCalls[0].args.p_gm_user_id!==USER_ID){
+    throw new Error("Combat Owner opportunity query was not bound to the authenticated GM and room.");
+  }
+
+  const windowId="a8000000-0000-4000-8000-000000000001";
+  const resolveRequest=await makeOwnerEnvelope(pair,"resolve_opportunity_attack",{
+    encounter_id:ENCOUNTER_ID,expected_revision:8,window_id:windowId,decision:"attack",
+  });
+  const resolveSigned=(await resolveRequest.clone().json()) as Record<string,unknown>;
+  const resolveResponse=await owner.handler(resolveRequest);
+  const resolveBody=await resolveResponse.json();
+  if(resolveResponse.status!==200||resolveBody.status!=="committed"||
+     resolveBody.window_resolved!==windowId||
+     resolveBody.attack_result?.attack_type!=="opportunity_attack"||
+     resolveBody.continuation?.status!=="committed"){
+    throw new Error("Combat Owner failed to resolve a signed GM opportunity attack: "+JSON.stringify(resolveBody));
+  }
+  const resolveCalls=owner.calls.filter(call=>call.name==="opportunity_attack_resolve");
+  if(resolveCalls.length!==1||
+     resolveCalls[0].args.p_room_id!==ROOM_ID||
+     resolveCalls[0].args.p_world_id!==WORLD_ID||
+     resolveCalls[0].args.p_campaign_id!==CAMPAIGN_ID||
+     resolveCalls[0].args.p_encounter_id!==ENCOUNTER_ID||
+     resolveCalls[0].args.p_expected_revision!==8||
+     resolveCalls[0].args.p_gm_user_id!==USER_ID||
+     resolveCalls[0].args.p_window_id!==windowId||
+     resolveCalls[0].args.p_decision!=="attack"){
+    throw new Error("Combat Owner forwarded an unbound opportunity attack decision.");
+  }
+  const querySigned=(await (await makeOwnerEnvelope(pair,"query_opportunity_attacks",{
+    encounter_id:ENCOUNTER_ID,
+  })).json() as Record<string,unknown>);
+  const signedRequest=(resolveSigned.request||{}) as Record<string,unknown>;
+  const auth=(signedRequest.authorization_context||{}) as Record<string,unknown>;
+  const signedPayload=(signedRequest.payload||{}) as Record<string,unknown>;
+  if(querySigned.action!=="query_opportunity_attacks"||
+     signedRequest.actor_id!=="gm:"+USER_ID||
+     signedRequest.command_type!=="combat.opportunity_attack.resolve"||
+     JSON.stringify(auth.capabilities)!==JSON.stringify(["combat.encounter.query","combat.opportunity_attack.resolve"])||
+     JSON.stringify(Object.keys(signedPayload).sort())!==
+       JSON.stringify(["decision","encounter_id","expected_revision","window_id"])){
+    throw new Error("Combat Owner opportunity attack request was not signed with the narrow GM capability.");
+  }
+});
+
+Deno.test("Runtime signs the GM opportunity window query and returns pending movement state", async () => {
+  const pair=await makeSigningPair();
+  const owner=await makeOwnerHandler(pair.publicJwk);
+  const requestId="a1000000-0000-4000-8000-000000000031";
+  const operationId="a2000000-0000-4000-8000-000000000031";
+  const signedEnvelopeCapture:{value:Record<string,unknown>|null}={value:null};
+  const runtime=createRuntimeHandler({
+    env:runtimeEnv(pair.privateJwk),
+    now:()=>NOW,
+    randomUUID:()=>"a3000000-0000-4000-8000-000000000031",
+    fetch:async(input,init)=>{
+      const url=String(input);
+      if(url.endsWith("/auth/v1/user"))return json({id:USER_ID,is_anonymous:false});
+      if(url.endsWith("/rest/v1/rpc/dnd_get_gm_player_roster_v1")){
+        const args=JSON.parse(String(init?.body||"{}"));
+        if(args.p_room_code!=="ROOM01"||args.p_gm_key!=="g".repeat(32))
+          throw new Error("OA query did not authenticate the GM room.");
+        return json({room_id:ROOM_ID,players:[{id:"a1000000-0000-4000-8000-000000000001",display_name:"Raziel"}]});
+      }
+      if(url.endsWith("/rest/v1/rpc/gm_v5_get_room_scope_v1"))
+        return json({status:"found",room_id:ROOM_ID,world_id:WORLD_ID,campaign_id:CAMPAIGN_ID});
+      if(url.endsWith("/rest/v1/rpc/gm_v5_get_runtime_verification_key_v1"))
+        return json({status:"active",key_id:"runtime-key-01",algorithm:"ES256",
+          public_jwk:pair.publicJwk,not_before_ms:NOW-60_000,not_after_ms:null});
+      if(url.endsWith("/functions/v1/gm-v5-combat-owner")){
+        signedEnvelopeCapture.value=JSON.parse(String(init?.body||"{}"));
+        return await owner.handler(new Request(url,{method:init?.method,headers:init?.headers,body:init?.body}));
+      }
+      throw new Error("Unexpected OA query Runtime dependency: "+url);
+    },
+  });
+  const command={
+    protocol:"GM_GAME_COMMAND_V1",action:"query_opportunity_attacks",
+    request_id:requestId,operation_id:operationId,
+    command_type:"combat.opportunity_attacks.query",
+    room_auth:{room_code:"ROOM01",gm_key:"g".repeat(32)},
+    payload:{encounter_id:ENCOUNTER_ID},
+  };
+  const response=await runtime(new Request("https://edge.example/functions/v1/gm-v5-runtime",{
+    method:"POST",
+    headers:{Origin:"https://game.example",Authorization:"Bearer permanent-gm-token","Content-Type":"application/json"},
+    body:JSON.stringify(command),
+  }));
+  const body=await response.json();
+  if(response.status!==200||body.protocol!=="GM_GAME_RESULT_V1"||
+     body.status!=="pending"||
+     body.pending_opportunity_attacks?.windows?.length!==1){
+    throw new Error("Runtime failed to return pending opportunity attack windows to the GM: "+JSON.stringify(body));
+  }
+  const calls=owner.calls.filter(call=>call.name==="opportunity_attack_query");
+  if(calls.length!==1||calls[0].args.p_room_id!==ROOM_ID||
+     calls[0].args.p_encounter_id!==ENCOUNTER_ID||calls[0].args.p_gm_user_id!==USER_ID){
+    throw new Error("Runtime query did not reach the room-bound Combat Owner query.");
+  }
+  const envelope=signedEnvelopeCapture.value||{};
+  const signedRequest=(envelope.request||{}) as Record<string,unknown>;
+  const payload=(signedRequest.payload||{}) as Record<string,unknown>;
+  const auth=(signedRequest.authorization_context||{}) as Record<string,unknown>;
+  if(envelope.action!=="query_opportunity_attacks"||
+     signedRequest.actor_id!=="gm:"+USER_ID||
+     signedRequest.command_type!=="combat.opportunity_attacks.query"||
+     JSON.stringify(Object.keys(payload).sort())!==JSON.stringify(["encounter_id"])||
+     JSON.stringify(auth.capabilities)!==JSON.stringify(["combat.encounter.query","combat.opportunity_attacks.query"])){
+    throw new Error("Runtime signed an invalid OA query Owner request: "+JSON.stringify(envelope));
+  }
+});
+
+Deno.test("Runtime signs GM attack/pass decision and forwards only window identity and choice", async () => {
+  const pair=await makeSigningPair();
+  const owner=await makeOwnerHandler(pair.publicJwk);
+  const requestId="a1000000-0000-4000-8000-000000000041";
+  const operationId="a2000000-0000-4000-8000-000000000041";
+  const expectedRevision=8;
+  const windowId="a8000000-0000-4000-8000-000000000041";
+  const signedEnvelopeCapture:{value:Record<string,unknown>|null}={value:null};
+  const runtime=createRuntimeHandler({
+    env:runtimeEnv(pair.privateJwk),
+    now:()=>NOW,
+    randomUUID:()=>"a3000000-0000-4000-8000-000000000041",
+    fetch:async(input,init)=>{
+      const url=String(input);
+      if(url.endsWith("/auth/v1/user"))return json({id:USER_ID,is_anonymous:false});
+      if(url.endsWith("/rest/v1/rpc/dnd_get_gm_player_roster_v1")){
+        const args=JSON.parse(String(init?.body||"{}"));
+        if(args.p_room_code!=="ROOM01"||args.p_gm_key!=="g".repeat(32))
+          throw new Error("OA resolution did not authenticate the GM room.");
+        return json({room_id:ROOM_ID,players:[{id:"a1000000-0000-4000-8000-000000000001",display_name:"Raziel"}]});
+      }
+      if(url.endsWith("/rest/v1/rpc/gm_v5_get_room_scope_v1"))
+        return json({status:"found",room_id:ROOM_ID,world_id:WORLD_ID,campaign_id:CAMPAIGN_ID});
+      if(url.endsWith("/rest/v1/rpc/gm_v5_get_active_encounter_v1"))
+        return json({status:"found",encounter:{encounter_id:ENCOUNTER_ID,status:"active",revision:expectedRevision}});
+      if(url.endsWith("/rest/v1/rpc/gm_v5_get_runtime_verification_key_v1"))
+        return json({status:"active",key_id:"runtime-key-01",algorithm:"ES256",
+          public_jwk:pair.publicJwk,not_before_ms:NOW-60_000,not_after_ms:null});
+      if(url.endsWith("/functions/v1/gm-v5-combat-owner")){
+        signedEnvelopeCapture.value=JSON.parse(String(init?.body||"{}"));
+        return await owner.handler(new Request(url,{method:init?.method,headers:init?.headers,body:init?.body}));
+      }
+      throw new Error("Unexpected OA resolve Runtime dependency: "+url);
+    },
+  });
+  const decision="pass";
+  const command={
+    protocol:"GM_GAME_COMMAND_V1",action:"resolve_opportunity_attack",
+    request_id:requestId,operation_id:operationId,
+    idempotency_key:"opportunity-attack:"+windowId+":"+operationId,
+    command_type:"combat.opportunity_attack.resolve",
+    expected_revisions:{combat:expectedRevision},
+    room_auth:{room_code:"ROOM01",gm_key:"g".repeat(32)},
+    payload:{encounter_id:ENCOUNTER_ID,expected_revision:expectedRevision,window_id:windowId,decision},
+  };
+  const response=await runtime(new Request("https://edge.example/functions/v1/gm-v5-runtime",{
+    method:"POST",
+    headers:{Origin:"https://game.example",Authorization:"Bearer permanent-gm-token","Content-Type":"application/json"},
+    body:JSON.stringify(command),
+  }));
+  const body=await response.json();
+  if(response.status!==200||body.protocol!=="GM_GAME_RESULT_V1"||
+     body.status!=="committed"||body.continuation?.status!=="committed"){
+    throw new Error("Runtime did not resolve the GM opportunity attack choice: "+JSON.stringify(body));
+  }
+  const calls=owner.calls.filter(call=>call.name==="opportunity_attack_resolve");
+  if(calls.length!==1||
+     calls[0].args.p_room_id!==ROOM_ID||calls[0].args.p_world_id!==WORLD_ID||
+     calls[0].args.p_campaign_id!==CAMPAIGN_ID||calls[0].args.p_encounter_id!==ENCOUNTER_ID||
+     calls[0].args.p_expected_revision!==expectedRevision||calls[0].args.p_gm_user_id!==USER_ID||
+     calls[0].args.p_window_id!==windowId||calls[0].args.p_decision!==decision){
+    throw new Error("Runtime forwarded an unbound opportunity attack decision.");
+  }
+  const envelope=signedEnvelopeCapture.value||{};
+  const signedRequest=(envelope.request||{}) as Record<string,unknown>;
+  const payload=(signedRequest.payload||{}) as Record<string,unknown>;
+  const auth=(signedRequest.authorization_context||{}) as Record<string,unknown>;
+  if(envelope.action!=="resolve_opportunity_attack"||
+     signedRequest.actor_id!=="gm:"+USER_ID||
+     signedRequest.command_type!=="combat.opportunity_attack.resolve"||
+     JSON.stringify(Object.keys(payload).sort())!==
+       JSON.stringify(["decision","encounter_id","expected_revision","window_id"])||
+     JSON.stringify(auth.capabilities)!==JSON.stringify(["combat.encounter.query","combat.opportunity_attack.resolve"])||
+     payload.decision!=="pass"||payload.window_id!==windowId){
+    throw new Error("Runtime signed arbitrary attack data or omitted its scoped OA capability: "+JSON.stringify(envelope));
+  }
+});
+
+Deno.test("Runtime rejects client-provided opportunity attack damage before Auth or signing", async () => {
+  let calls=0;
+  const runtime=createRuntimeHandler({
+    env:runtimeEnv({} as JsonWebKey),
+    fetch:async()=>{calls++;throw new Error("Tampered OA data must be rejected before dependencies.");},
+  });
+  const response=await runtime(new Request("https://edge.example/functions/v1/gm-v5-runtime",{
+    method:"POST",
+    headers:{Origin:"https://game.example",Authorization:"Bearer permanent-gm-token","Content-Type":"application/json"},
+    body:JSON.stringify({
+      protocol:"GM_GAME_COMMAND_V1",action:"resolve_opportunity_attack",
+      request_id:"a1000000-0000-4000-8000-000000000051",
+      operation_id:"a2000000-0000-4000-8000-000000000051",
+      idempotency_key:"opportunity-attack:tamper",
+      command_type:"combat.opportunity_attack.resolve",
+      expected_revisions:{combat:8},
+      room_auth:{room_code:"ROOM01",gm_key:"g".repeat(32)},
+      payload:{
+        encounter_id:ENCOUNTER_ID,expected_revision:8,
+        window_id:"a8000000-0000-4000-8000-000000000051",
+        decision:"attack",damage_total:9999,
+      },
+    }),
+  }));
+  const body=await response.json();
+  if(response.status!==400||
+     body.error_code!=="COMBAT_OPPORTUNITY_ATTACK_RESOLVE_COMMAND_INVALID"||calls!==0){
+    throw new Error("Runtime accepted client-provided OA damage: "+JSON.stringify(body));
   }
 });
