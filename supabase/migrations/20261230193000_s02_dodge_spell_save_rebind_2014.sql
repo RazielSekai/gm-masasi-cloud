@@ -37,9 +37,9 @@ BEGIN
 
   EXECUTE replace(v_definition,v_old,v_new);
 
-  v_definition:=replace(pg_get_functiondef(
+  v_definition:=pg_get_functiondef(
     'public.s02_roll_gm_spell_save_v1(text,text,integer)'::regprocedure
-  ),E'\\r','');
+  );
   IF position('v_target.dodge_active' IN v_definition)=0
      OR position('v_save_ability=''dex''' IN v_definition)=0
      OR position('v_advantage:=true' IN replace(v_definition,' ',''))=0 THEN
