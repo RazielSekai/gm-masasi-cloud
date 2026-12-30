@@ -7,6 +7,7 @@
   var VERSION = '1.0.0';
   var AUTHORITY = 'gm_combat.spell_catalog_v1';
   var RULESET = 'dnd5e-2014';
+  var OVERLAY_RULESET = 'D&D 5e 2014';
 
   function obj(value) { return value !== null && typeof value === 'object' && !Array.isArray(value); }
   function token(value, max) {
@@ -34,7 +35,7 @@
     if (outcomeOverlay !== undefined && outcomeOverlay !== null &&
         (!obj(outcomeOverlay) ||
          outcomeOverlay.schema_version !== 'spell-save-damage-outcomes.v1' ||
-         outcomeOverlay.ruleset !== RULESET || !Array.isArray(outcomeOverlay.entries))) {
+         outcomeOverlay.ruleset !== OVERLAY_RULESET || !Array.isArray(outcomeOverlay.entries))) {
       return fail('SAVE_OUTCOME_OVERLAY_INVALID', 'Büyü kurtarma sonucu uzantısının sürümü veya kural kümesi geçersiz.');
     }
     var overlayEntries = obj(outcomeOverlay) && Array.isArray(outcomeOverlay.entries) ?
