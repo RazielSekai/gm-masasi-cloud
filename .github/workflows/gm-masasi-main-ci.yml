@@ -154,6 +154,7 @@ jobs:
 
       - name: Validate canonical spell batches, research gates and inventory parity
         run: |
+          python SPELLS/tools/spell_batch_builder.py audit-save-outcomes
           python SPELLS/tests/validate_spell_batches_schema.py
           python SPELLS/tests/validate_canonical_backlog_status.py
           python SPELLS/tests/validate_spell_batch_001_semantics.py

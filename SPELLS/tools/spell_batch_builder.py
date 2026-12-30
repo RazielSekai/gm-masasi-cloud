@@ -792,6 +792,67 @@ def finalize(a):
     return 0
 
 
+
+def audit_save_outcomes(a):
+    """Verify the versioned mechanical outcome overlay against canonical spell batches."""
+    overlay = read(Path("SPELLS/extensions/spell-save-damage-outcomes.v1.json"))
+    if overlay.get("schema_version") != "spell-save-damage-outcomes.v1" or overlay.get("ruleset") != "D&D 5e 2014":
+        raise BuildError("Save outcome overlay yalnız D&D 5e 2014 / spell-save-damage-outcomes.v1 olabilir.")
+    entries = overlay.get("entries")
+    if not isinstance(entries, list) or not entries:
+        raise BuildError("Save outcome overlay entries dizisi boş veya geçersiz.")
+
+    canonical = {}
+    for batch_path in sorted((ROOT / BATCHES).glob("batch-*.json")):
+        batch = read(batch_path)
+        if batch.get("ruleset") not in ("D&D 5e 2014", "D&D 5e (2014)"):
+            raise BuildError(f"{batch_path.name}: 2014 dışı batch overlay denetimine giremez.")
+        for spell in batch.get("spells", []):
+            for effect in spell.get("effects", []):
+                if effect.get("kind") == "damage" and isinstance(effect.get("save"), dict):
+                    key = (spell.get("id"), effect.get("effect_id"))
+                    if not all(key) or key in canonical:
+                        raise BuildError(f"Kanonik damage/save effect kimliği boş veya yinelenmiş: {key}")
+                    canonical[key] = (spell, effect)
+
+    overlay_map = {}
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise BuildError("Save outcome overlay entry nesne olmalı.")
+        key = (entry.get("spell_id"), entry.get("effect_id"))
+        if not all(key) or key in overlay_map:
+            raise BuildError(f"Overlay büyü/effect kimliği boş veya yinelenmiş: {key}")
+        if entry.get("status") not in ("verified", "needs_review"):
+            raise BuildError(f"{key}: status verified veya needs_review olmalı.")
+        if entry.get("damage_on_success") not in ("none", "half", "full") or entry.get("damage_on_failure") not in ("none", "half", "full"):
+            raise BuildError(f"{key}: damage outcome none/half/full olmalı.")
+        source = canonical.get(key)
+        if source is None:
+            raise BuildError(f"Overlay, kanonik katalogda bulunmayan etkiye işaret ediyor: {key}")
+        spell, effect = source
+        save = effect["save"]
+        if entry.get("status") != spell.get("status"):
+            raise BuildError(f"{key}: overlay status kanonik büyü status değerinden farklı.")
+        if entry.get("ability") != save.get("ability"):
+            raise BuildError(f"{key}: overlay kurtarma yeteneği kanonik kayıttan farklı.")
+        if entry.get("success_text") != save.get("success") or entry.get("failure_text") != save.get("failure"):
+            raise BuildError(f"{key}: overlay görünen metni 5eTürkçe kanonik metinle birebir eşleşmiyor.")
+        overlay_map[key] = entry
+
+    if set(overlay_map) != set(canonical):
+        missing = set(canonical) - set(overlay_map)
+        extra = set(overlay_map) - set(canonical)
+        raise BuildError(f"Save outcome overlay kapsamı kanonik damage/save etkileriyle eşleşmiyor. Eksik={sorted(missing)}, fazla={sorted(extra)}")
+
+    verified = sum(1 for entry in entries if entry["status"] == "verified")
+    review = sum(1 for entry in entries if entry["status"] == "needs_review")
+    if len(entries) != 22 or verified != 19 or review != 3:
+        raise BuildError(f"Beklenen 22 kayıt / 19 verified / 3 needs_review; gelen {len(entries)}/{verified}/{review}")
+    print(f"Typed save-damage overlay: {len(entries)}/{len(canonical)} canonical effect PASS | {verified} verified | {review} needs_review")
+    print("5eTürkçe başarı/başarısızlık metni birebir parite: PASS; mevcut batch ve schema 1.2.0 dosyaları değişmeden kalır.")
+    return 0
+
+
 def research_dispatch(a):
     try:
         from spell_research_engine import add_research_commands, run as run_research
@@ -810,6 +871,7 @@ def main():
     q=sub.add_parser("fetch-kanguen"); q.add_argument("--output-dir",default="SPELLS/workpacks/cache/kanguen"); q.add_argument("--force",action="store_true"); q.set_defaults(fn=fetch_kanguen)
     q=sub.add_parser("audit-kanguen"); q.add_argument("--source-dir",default="SPELLS/workpacks/cache/kanguen"); q.set_defaults(fn=audit_kanguen)
     q=sub.add_parser("audit-hydration"); q.add_argument("--source-dir",default="SPELLS/workpacks/cache/kanguen"); q.set_defaults(fn=audit_hydration)
+    q=sub.add_parser("audit-save-outcomes"); q.set_defaults(fn=audit_save_outcomes)
     q=sub.add_parser("hydrate"); q.add_argument("--input",required=True); q.add_argument("--source-dir",default="SPELLS/workpacks/cache/kanguen"); q.add_argument("--output",required=True); q.add_argument("--force",action="store_true"); q.set_defaults(fn=hydrate_batch)
     q=sub.add_parser("scaffold-automation"); q.add_argument("--input",required=True); q.add_argument("--output",required=True); q.add_argument("--force",action="store_true"); q.set_defaults(fn=scaffold_automation)
     q=sub.add_parser("research", help="Official source evidence, private primary-PDF indexing and typed-effect recipes")
