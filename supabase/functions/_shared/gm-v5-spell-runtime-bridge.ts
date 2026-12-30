@@ -16,6 +16,35 @@ type RuntimeGlobals = {
   GMSpellCatalogAdapterV1?: CatalogApi;
 };
 
+
+function canonicalSavingAbility(value: unknown): string | null {
+  const aliases: Record<string, string> = {
+    str: "strength", strength: "strength",
+    dex: "dexterity", dexterity: "dexterity",
+    con: "constitution", constitution: "constitution",
+    int: "intelligence", intelligence: "intelligence",
+    wis: "wisdom", wisdom: "wisdom",
+    cha: "charisma", charisma: "charisma",
+  };
+  return typeof value === "string" ? aliases[value.trim().toLowerCase()] ?? null : null;
+}
+
+function asRecordArray(value: unknown): AnyRecord[] {
+  return Array.isArray(value) ? value.filter(isRecord) : [];
+}
+function bindingForSave(request: SpellPreflightRequest, payload: AnyRecord, revisions: AnyRecord): AnyRecord {
+  return {
+    operation_id: request.operation_id,
+    request_digest: request.request_digest,
+    room_code: request.room_id,
+    member_id: String(payload.caster_member_id),
+    caster_id: String(payload.caster_member_id),
+    spell_id: String(payload.spell_id),
+    snapshot_revisions: revisions,
+  };
+}
+
+
 function isRecord(value: unknown): value is AnyRecord {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
@@ -456,6 +485,190 @@ export async function preflightSpellCast(
       outcome: result.hit === true ? "hit" : "miss",
       damage_events: resolverResult.event_drafts.length,
       commit_authority: "gm_v5_cast_spell_owner_v3",
+    },
+  };
+}
+
+
+export async function preflightSpellSaveCast(
+  fetchImpl: typeof fetch,
+  supabaseUrl: string,
+  serviceKey: string,
+  request: SpellPreflightRequest,
+): Promise<AnyRecord> {
+  const payload = request.payload;
+  const receiptId = payload.s02_receipt_id;
+  const targetId = payload.save_target_member_id;
+  if (typeof receiptId !== "string" || typeof targetId !== "string") {
+    return fail("SPELL_ENGINE_SAVE_RECEIPT_REQUIRED", "Kurtulma büyüsü için S-02 kurtulma makbuzu ve oyuncu hedefi gerekli.");
+  }
+  const contextResponse = await fetchImpl(
+    supabaseUrl.replace(/\/+$/, "") + "/rest/v1/rpc/gm_v5_get_spell_save_cast_context_v2",
+    {
+      method: "POST",
+      headers: { apikey: serviceKey, "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        p_room_id: request.room_id,p_world_id: request.world_id,p_campaign_id: request.campaign_id,
+        p_encounter_id: payload.encounter_id,p_expected_revision: payload.expected_revision,
+        p_expected_character_revision: payload.expected_character_revision,
+        p_expected_turn_revision: payload.expected_turn_revision,p_caster_member_id: payload.caster_member_id,
+        p_spell_id: payload.spell_id,p_slot_level: payload.slot_level,p_target_member_id: targetId,
+        p_s02_receipt_id: receiptId,p_operation_id: request.operation_id,p_request_digest: request.request_digest,
+      }),
+      cache: "no-store",
+    },
+  ).catch(() => null);
+  if (!contextResponse?.ok) return fail("SPELL_ENGINE_SAVE_CONTEXT_REJECTED", "S-02 kurtulma makbuzu veya büyücü bağlamı doğrulanamadı.", 409);
+  const contextValue = await contextResponse.json().catch(() => null);
+  if (!isRecord(contextValue) || contextValue.status !== "ready" ||
+      !isRecord(contextValue.save_context) || contextValue.save_context.status !== "ready" ||
+      !isRecord(contextValue.save_context.roll_receipt) ||
+      !isRecord(contextValue.catalog_row) || !isRecord(contextValue.approved_sheet) ||
+      !isRecord(contextValue.approved_sheet.spellcasting) || !isRecord(contextValue.turn) ||
+      !isRecord(contextValue.resources) || !isRecord(contextValue.target_state)) {
+    return fail("SPELL_ENGINE_SAVE_CONTEXT_INVALID", "S-02 makbuzu ile yetkili büyücü/karşılaşma bağlamı eşleşmiyor.", 409);
+  }
+  const saveContext = contextValue.save_context;
+  const damageContext = contextValue.damage_context;
+  if (!isRecord(damageContext) || damageContext.kind !== "damage" ||
+      damageContext.scope !== "target" || damageContext.target_id !== targetId ||
+      damageContext.effect_id !== payload.save_effect_id || damageContext.critical !== false ||
+      typeof damageContext.dice_expression !== "string" ||
+      !Number.isSafeInteger(damageContext.total) || !Array.isArray(damageContext.dice)) {
+    return fail("SPELL_ENGINE_DAMAGE_RECEIPT_INVALID", "S-02 hasar makbuzu bulunamadı veya hedefle eşleşmiyor.", 409);
+  }
+  const globals = globalThis as unknown as RuntimeGlobals;
+  const engine = globals.GMSpellEngineV1;
+  const resolver = globals.GMSpellResolverV1;
+  const catalog = globals.GMSpellCatalogAdapterV1;
+  if (!engine || !resolver || !catalog) return fail("SPELL_ENGINE_BUNDLE_MISSING", "Spell Engine/Resolver paketi bulunamadı.", 500);
+  const adapted = catalog.adaptCatalogRow(contextValue.catalog_row, null);
+  if (!isRecord(adapted) || adapted.ok !== true || !isRecord(adapted.spell)) {
+    return fail("SPELL_ENGINE_CATALOG_ADAPTER_REJECTED", "Kanonik 2014 büyü tarifi doğrulanamadı.");
+  }
+  const spell = adapted.spell;
+  const effects = asRecordArray(spell.effects);
+  const effect = effects.find((item) => item.effect_id === payload.save_effect_id);
+  const save = effect && isRecord(effect.save) ? effect.save : null;
+  const damage = effect && isRecord(effect.damage) ? effect.damage : null;
+  if (!effect || effect.kind !== "damage" || !save || !damage ||
+      !isRecord(effect.target) || effect.target.entity_type !== "creature" ||
+      effect.target.role !== "selected_target" ||
+      !isRecord(effect.target.count) || effect.target.count.minimum !== 1 ||
+      effect.target.count.maximum !== 1 || effect.target.area !== null ||
+      !isRecord(effect.trigger) || effect.trigger.event_type !== "spell_cast" ||
+      !["none","half","full"].includes(String(save.damage_on_success)) ||
+      !["none","half","full"].includes(String(save.damage_on_failure))) {
+    return fail("SPELL_ENGINE_SAVE_RECIPE_UNSUPPORTED", "Yalnız tek oyuncu hedefli, typed none/half/full hasarlı kurtulma büyüsü desteklenir.");
+  }
+
+  const roll = saveContext.roll_receipt as AnyRecord;
+  const resolverSaveAbility = canonicalSavingAbility(save.ability);
+  const receiptSaveAbility = canonicalSavingAbility(roll.ability);
+  if (roll.kind !== "saving_throw" || roll.scope !== "target" || roll.effect_id !== effect.effect_id ||
+      roll.target_id !== targetId || !resolverSaveAbility || receiptSaveAbility !== resolverSaveAbility ||
+      !Number.isSafeInteger(roll.total) || !Number.isSafeInteger(saveContext.save_dc) ||
+      !sameNumber(roll.dc, saveContext.save_dc) || typeof roll.total !== "number" ||
+      typeof saveContext.save_dc !== "number" || typeof roll.success !== "boolean" ||
+      typeof roll.auto_failure !== "boolean") {
+    return fail("SPELL_ENGINE_SAVE_RECEIPT_INVALID", "S-02 kurtulma makbuzu yetenek, hedef veya DC ile uyuşmuyor.");
+  }
+  const casterLevel = Number(contextValue.approved_sheet.level);
+  const slotLevel = Number(payload.slot_level);
+  const revisions = { character: Number(payload.expected_character_revision), combat: Number(payload.expected_revision) };
+  const binding = bindingForSave(request, payload, revisions);
+  const operation = { state: "resolving", ...binding };
+  const prepared = engine.prepareCast({
+    operation, action_run_id: request.operation_id, spell, slot_level: slotLevel,
+    caster: { total_character_level: casterLevel, spellcasting: contextValue.approved_sheet.spellcasting },
+    action_economy: {
+      action: contextValue.turn.action_used !== true,
+      bonus: contextValue.turn.bonus_action_used !== true,
+      reaction: contextValue.turn.reaction_used !== true,
+    },
+    target_ids: [targetId], target_validation: "valid",
+    component_check: payload.components_validated === true ? "valid" : undefined,
+    resources: slotLevel > 0 ? { pools: [{
+      pool_id: "server:" + String(contextValue.resources.kind) + ":" + String(slotLevel),
+      kind: contextValue.resources.kind, slot_level: slotLevel,
+      available: Math.max(0, Number(contextValue.resources.slot_total)-Number(contextValue.resources.slot_used)),
+    }] } : null,
+  });
+  if (!isRecord(prepared) || !isRecord(prepared.mechanical_plan)) return fail("SPELL_ENGINE_PLAN_REJECTED", "Büyü planı hazırlanamadı.");
+  const plan = prepared.mechanical_plan;
+  const saveDc = Number(saveContext.save_dc);
+  const resolverResult = resolver.resolve({
+    operation, spell, plan,
+    operation_context_receipt: {
+      ...binding, current_snapshot_revisions: revisions, caster_level: casterLevel,
+      total_character_level: casterLevel, spell_save_dc: saveDc,
+    },
+    verifyOperationContext: (candidate: AnyRecord) =>
+      candidate.operation_id === request.operation_id && candidate.request_digest === request.request_digest,
+    target_validation_receipt: { ...binding, target_ids: [targetId], attack_instances: [] },
+    verifyTargetValidation: (candidate: AnyRecord) =>
+      candidate.operation_id === request.operation_id && candidate.request_digest === request.request_digest &&
+      Array.isArray(candidate.target_ids) && candidate.target_ids.length === 1 && candidate.target_ids[0] === targetId,
+    caster_level: casterLevel, total_character_level: casterLevel, save_dc: saveDc,
+    target_snapshots: {
+      [targetId]: { actorId: targetId, armorClass: Number(contextValue.target_state.armor_class),
+        stateRevision: Number(saveContext.target_state_revision) },
+    },
+    roll_receipts: [
+      {
+        ...binding,
+        receipt_id: damageContext.receipt_id, effect_id: damageContext.effect_id, kind: "damage",
+        scope: "target", target_id: damageContext.target_id,
+        dice_expression: damageContext.dice_expression, critical: false,
+        total: damageContext.total,
+      },
+      {
+        ...binding,
+        receipt_id: roll.receipt_id, effect_id: roll.effect_id, kind: "saving_throw",
+        scope: "target", target_id: roll.target_id, ability: resolverSaveAbility,
+        total: roll.total, success: roll.success, natural: roll.natural,
+        auto_failure: roll.auto_failure,
+      },
+    ],
+    verifyReceipt: (candidate: AnyRecord) => {
+      if (candidate.kind === "damage") {
+        return candidate.receipt_id === damageContext.receipt_id &&
+          candidate.effect_id === effect.effect_id && candidate.target_id === targetId &&
+          candidate.dice_expression === damageContext.dice_expression &&
+          candidate.critical === false && sameNumber(candidate.total, damageContext.total);
+      }
+      return candidate.receipt_id === roll.receipt_id &&
+        candidate.kind === "saving_throw" && candidate.effect_id === effect.effect_id &&
+        candidate.target_id === targetId && candidate.ability === resolverSaveAbility &&
+        sameNumber(candidate.total, roll.total);
+    },
+  });
+  if (!isRecord(resolverResult) || resolverResult.status !== "resolved" ||
+      !Array.isArray(resolverResult.event_drafts)) {
+    return fail(String(resolverResult?.code ?? "SPELL_RESOLVER_REJECTED"),
+      String(resolverResult?.message ?? "Kurtulma makbuzu Resolver tarafından reddedildi."));
+  }
+  const drafts = resolverResult.event_drafts;
+  if (drafts.length !== 1 || drafts[0].targetActorId !== targetId ||
+      drafts[0].eventType !== "damage" || !isRecord(drafts[0].payload) ||
+      !Number.isSafeInteger(drafts[0].payload.amount) ||
+      drafts[0].payload.damageType !== damage.type) {
+    return fail("SPELL_RESOLVER_SAVE_EFFECT_INVALID", "Resolver kurtulma sonucundan tek bir doğrulanmış hasar olayı üretmedi.");
+  }
+  return {
+    ok: true,
+    owner_effects: [{
+      effect_id: effect.effect_id,
+      target_actor_id: targetId,
+      amount: drafts[0].payload.amount,
+      damage_type: drafts[0].payload.damageType,
+    }],
+    summary: {
+      status: "resolved", operation_id: request.operation_id, request_digest: request.request_digest,
+      spell_id: spell.id, target_id: targetId, save_effect_id: effect.effect_id,
+      save_receipt_id: roll.receipt_id, save_dc: saveDc, save_total: roll.total,
+      save_success: roll.success, damage: drafts[0].payload.amount,
+      commit_authority: "gm_v5_cast_spell_save_owner_v1",
     },
   };
 }

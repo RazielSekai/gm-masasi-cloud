@@ -12,7 +12,7 @@ import {
 } from "../_shared/gm-v5-attestation.ts";
 import { buildNpcInitiativeSubject, createApprovedNpcCombatProfile } from "../_shared/gm-v5-npc-initiative.ts";
 import { resolveVerifiedInitiative } from "../_shared/gm-v5-initiative-resolver.ts";
-import { preflightSpellCast } from "../_shared/gm-v5-spell-runtime-bridge.ts";
+import { preflightSpellCast, preflightSpellSaveCast } from "../_shared/gm-v5-spell-runtime-bridge.ts";
 
 type AnyRecord = Record<string, unknown>;
 type Fetcher = typeof fetch;
@@ -250,8 +250,17 @@ function validateOwnerRequest(value: unknown, action: OwnerEnvelope["action"]): 
     if (!isRecord(value.payload) ||
         !onlyKeys(value.payload, ["encounter_id", "expected_revision", "caster_member_id",
           "expected_character_revision", "expected_turn_revision", "spell_id", "slot_level",
-          "components_validated", "attack_results", "effects", "s02_receipt_id"]) ||
+          "components_validated", "attack_results", "effects", "s02_receipt_id",
+          "save_target_member_id", "save_effect_id", "expected_target_state_revision"]) ||
         typeof value.payload.encounter_id !== "string" || !UUID_RE.test(value.payload.encounter_id) ||
+        ((value.payload.save_target_member_id !== undefined) &&
+          (typeof value.payload.save_target_member_id !== "string" || !UUID_RE.test(value.payload.save_target_member_id) ||
+           typeof value.payload.save_effect_id !== "string" || !/^[a-z0-9_]{1,120}$/.test(value.payload.save_effect_id) ||
+           typeof value.payload.expected_target_state_revision !== "number" || !Number.isSafeInteger(value.payload.expected_target_state_revision) ||
+           typeof value.payload.s02_receipt_id !== "string" || !UUID_RE.test(value.payload.s02_receipt_id) ||
+           (!Array.isArray(value.payload.attack_results) || value.payload.attack_results.length !== 0) || (!Array.isArray(value.payload.effects) || value.payload.effects.length !== 0))) ||
+        ((value.payload.save_target_member_id === undefined) &&
+          (value.payload.save_effect_id !== undefined || value.payload.expected_target_state_revision !== undefined)) ||
         typeof value.payload.caster_member_id !== "string" || !UUID_RE.test(value.payload.caster_member_id) ||
         !Number.isSafeInteger(value.payload.expected_revision) || Number(value.payload.expected_revision)<1 ||
         !Number.isSafeInteger(value.payload.expected_character_revision) || Number(value.payload.expected_character_revision)<1 ||
@@ -263,7 +272,7 @@ function validateOwnerRequest(value: unknown, action: OwnerEnvelope["action"]): 
         !Array.isArray(value.payload.effects) || value.payload.effects.length>8 ||
         (value.payload.s02_receipt_id !== undefined && value.payload.s02_receipt_id !== null &&
           (typeof value.payload.s02_receipt_id !== "string" || !UUID_RE.test(value.payload.s02_receipt_id) ||
-            value.payload.attack_results.length !== 0 || value.payload.effects.length !== 0))) {
+            (!Array.isArray(value.payload.attack_results) || value.payload.attack_results.length !== 0) || (!Array.isArray(value.payload.effects) || value.payload.effects.length !== 0)))) {
       throw new Error("OWNER_SPELL_CAST_PAYLOAD_INVALID");
     }
     for (const raw of value.payload.attack_results) {
@@ -1128,24 +1137,27 @@ async function resolveInitiativeOperation(
       if (envelope.action === "cast_spell") {
         const payload=request.payload as AnyRecord;
         let spellEnginePreflight: AnyRecord | null = null;
-        if (payload.s02_receipt_id !== undefined && payload.s02_receipt_id !== null) {
+        let ownerEffects = payload.effects;
+        const hasSaveReceipt = typeof payload.save_target_member_id === "string";
+        const hasAttackReceipt = payload.s02_receipt_id !== undefined && payload.s02_receipt_id !== null && !hasSaveReceipt;
+        if (hasAttackReceipt || hasSaveReceipt) {
           if (typeof request.room_id !== "string" || typeof request.campaign_id !== "string") {
             return errorResponse(400,"SPELL_ENGINE_ROOM_OR_CAMPAIGN_REQUIRED");
           }
-          const preflight = await preflightSpellCast(fetchImpl,supabaseUrl,serviceKey,{
-            room_id:request.room_id,
-            world_id:request.world_id,
-            campaign_id:request.campaign_id,
-            operation_id:request.operation_id,
-            request_digest:request.request_digest,
-            payload,
-          });
+          const preflight = hasSaveReceipt
+            ? await preflightSpellSaveCast(fetchImpl,supabaseUrl,serviceKey,{
+                room_id:request.room_id,world_id:request.world_id,campaign_id:request.campaign_id,
+                operation_id:request.operation_id,request_digest:request.request_digest,payload,
+              })
+            : await preflightSpellCast(fetchImpl,supabaseUrl,serviceKey,{
+                room_id:request.room_id,world_id:request.world_id,campaign_id:request.campaign_id,
+                operation_id:request.operation_id,request_digest:request.request_digest,payload,
+              });
           if (!isRecord(preflight) || preflight.ok !== true) {
             return jsonResponse(
               isRecord(preflight) && typeof preflight.status === "number" ? preflight.status : 409,
               {
-                contract_version:"GM_OWNER_RESULT_V1",
-                status:"rejected",
+                contract_version:"GM_OWNER_RESULT_V1",status:"rejected",
                 error_code:isRecord(preflight) && typeof preflight.code === "string"
                   ? preflight.code : "SPELL_ENGINE_PREFLIGHT_REJECTED",
                 message:isRecord(preflight) && typeof preflight.message === "string"
@@ -1153,39 +1165,49 @@ async function resolveInitiativeOperation(
               },
             );
           }
+          if (hasSaveReceipt) {
+            if (!Array.isArray(preflight.owner_effects) || preflight.owner_effects.length !== 1) {
+              return errorResponse(409,"SPELL_ENGINE_SAVE_EFFECT_SET_INVALID");
+            }
+            ownerEffects = preflight.owner_effects.map((effect: AnyRecord) => ({
+              effect_id:effect.effect_id,target_actor_id:effect.target_actor_id,
+              amount:effect.amount,damage_type:effect.damage_type,
+            }));
+          }
           if (isRecord(preflight.summary)) spellEnginePreflight=preflight.summary;
         }
         const spellResult=await rpc(fetchImpl,supabaseUrl,serviceKey,
-          "gm_v5_cast_spell_owner_v3",{
-            p_room_id:request.room_id,
-            p_world_id:request.world_id,
-            p_campaign_id:request.campaign_id,
-            p_encounter_id:payload.encounter_id,
-            p_expected_revision:payload.expected_revision,
+          hasSaveReceipt ? "gm_v5_cast_spell_save_owner_v1" : "gm_v5_cast_spell_owner_v3",
+          hasSaveReceipt ? {
+            p_room_id:request.room_id,p_world_id:request.world_id,p_campaign_id:request.campaign_id,
+            p_encounter_id:payload.encounter_id,p_expected_revision:payload.expected_revision,
             p_expected_character_revision:payload.expected_character_revision,
-            p_expected_turn_revision:payload.expected_turn_revision,
-            p_gm_user_id:auth.subject.slice(5),
-            p_caster_member_id:payload.caster_member_id,
-            p_command_id:request.command_id,
-            p_operation_id:request.operation_id,
-            p_request_id:request.request_id,
-            p_idempotency_key:request.idempotency_key,
-            p_request_digest:request.request_digest,
-            p_spell_id:payload.spell_id,
-            p_slot_level:payload.slot_level,
+            p_expected_turn_revision:payload.expected_turn_revision,p_gm_user_id:auth.subject.slice(5),
+            p_caster_member_id:payload.caster_member_id,p_command_id:request.command_id,
+            p_operation_id:request.operation_id,p_request_id:request.request_id,
+            p_idempotency_key:request.idempotency_key,p_request_digest:request.request_digest,
+            p_spell_id:payload.spell_id,p_slot_level:payload.slot_level,
             p_components_validated:payload.components_validated,
-            p_attack_results:payload.attack_results,
-            p_effects:payload.effects,
-            p_s02_receipt_id:payload.s02_receipt_id ?? null,
+            p_target_member_id:payload.save_target_member_id,p_s02_save_receipt_id:payload.s02_receipt_id,
+            p_effects:ownerEffects,
+          } : {
+            p_room_id:request.room_id,p_world_id:request.world_id,p_campaign_id:request.campaign_id,
+            p_encounter_id:payload.encounter_id,p_expected_revision:payload.expected_revision,
+            p_expected_character_revision:payload.expected_character_revision,
+            p_expected_turn_revision:payload.expected_turn_revision,p_gm_user_id:auth.subject.slice(5),
+            p_caster_member_id:payload.caster_member_id,p_command_id:request.command_id,
+            p_operation_id:request.operation_id,p_request_id:request.request_id,
+            p_idempotency_key:request.idempotency_key,p_request_digest:request.request_digest,
+            p_spell_id:payload.spell_id,p_slot_level:payload.slot_level,
+            p_components_validated:payload.components_validated,p_attack_results:payload.attack_results,
+            p_effects:ownerEffects,p_s02_receipt_id:hasAttackReceipt ? payload.s02_receipt_id : null,
           });
         if (!isRecord(spellResult)) return errorResponse(502,"COMBAT_SPELL_CAST_RESULT_INVALID");
         return jsonResponse(200,{
-          contract_version:"GM_OWNER_RESULT_V1",
-          ...spellResult,
+          contract_version:"GM_OWNER_RESULT_V1",...spellResult,
           ...(spellEnginePreflight ? {spell_engine_preflight:spellEnginePreflight} : {}),
         });
       }
-
       if (envelope.action === "apply_effects") {
         const payload=request.payload as AnyRecord;
         const effectResult=await rpc(fetchImpl,supabaseUrl,serviceKey,
