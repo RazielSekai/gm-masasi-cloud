@@ -31,8 +31,14 @@
       return fail('CATALOG_ROW_SHAPE_INVALID', 'Katalog satırının büyü kimliği, seviye, zaman, bileşen veya effect_recipes alanı geçersiz.');
     }
 
-    var overlayEntries = Array.isArray(outcomeOverlay) ? outcomeOverlay :
-      (obj(outcomeOverlay) && Array.isArray(outcomeOverlay.entries) ? outcomeOverlay.entries : []);
+    if (outcomeOverlay !== undefined && outcomeOverlay !== null &&
+        (!obj(outcomeOverlay) ||
+         outcomeOverlay.schema_version !== 'spell-save-damage-outcomes.v1' ||
+         outcomeOverlay.ruleset !== RULESET || !Array.isArray(outcomeOverlay.entries))) {
+      return fail('SAVE_OUTCOME_OVERLAY_INVALID', 'Büyü kurtarma sonucu uzantısının sürümü veya kural kümesi geçersiz.');
+    }
+    var overlayEntries = obj(outcomeOverlay) && Array.isArray(outcomeOverlay.entries) ?
+      outcomeOverlay.entries : [];
     var overlayByEffect = new Map();
     for (var overlayIndex = 0; overlayIndex < overlayEntries.length; overlayIndex++) {
       var overlay = overlayEntries[overlayIndex];
@@ -61,7 +67,8 @@
       if (obj(effect.save) && effect.kind === 'damage') {
         var overlayEntry = overlayByEffect.get(effect.effect_id);
         if (overlayEntry) {
-          if (effect.save.success !== overlayEntry.success_text ||
+          if (effect.save.ability !== overlayEntry.ability ||
+              effect.save.success !== overlayEntry.success_text ||
               effect.save.failure !== overlayEntry.failure_text) {
             return fail('SAVE_OUTCOME_TEXT_MISMATCH', 'Mekanik sonuç uzantısının görünen başarı/başarısızlık metni katalogla eşleşmiyor.');
           }
