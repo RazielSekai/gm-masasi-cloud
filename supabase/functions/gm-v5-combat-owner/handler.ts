@@ -12,7 +12,7 @@ import {
 } from "../_shared/gm-v5-attestation.ts";
 import { buildNpcInitiativeSubject, createApprovedNpcCombatProfile } from "../_shared/gm-v5-npc-initiative.ts";
 import { resolveVerifiedInitiative } from "../_shared/gm-v5-initiative-resolver.ts";
-import { preflightSpellCast, preflightSpellSaveCast } from "../_shared/gm-v5-spell-runtime-bridge.ts";
+import { preflightSpellCast, preflightSpellSaveCast, preflightSpellAreaSaveCast } from "../_shared/gm-v5-spell-runtime-bridge.ts";
 
 type AnyRecord = Record<string, unknown>;
 type Fetcher = typeof fetch;
@@ -1138,21 +1138,32 @@ async function resolveInitiativeOperation(
         const payload=request.payload as AnyRecord;
         let spellEnginePreflight: AnyRecord | null = null;
         let ownerEffects = payload.effects;
+        let areaSaveReceiptId: string | null = null;
+        const hasAreaSaveReceipt = Array.isArray(payload.save_target_actor_ids);
         const hasSaveReceipt = typeof payload.save_target_member_id === "string";
-        const hasAttackReceipt = payload.s02_receipt_id !== undefined && payload.s02_receipt_id !== null && !hasSaveReceipt;
-        if (hasAttackReceipt || hasSaveReceipt) {
+        const hasAttackReceipt = payload.s02_receipt_id !== undefined && payload.s02_receipt_id !== null &&
+          !hasSaveReceipt && !hasAreaSaveReceipt;
+        if (hasAreaSaveReceipt && (hasSaveReceipt || payload.expected_target_state_revision !== undefined)) {
+          return errorResponse(400,"SPELL_CAST_AREA_SAVE_FIELDS_CONFLICT");
+        }
+        if (hasAttackReceipt || hasSaveReceipt || hasAreaSaveReceipt) {
           if (typeof request.room_id !== "string" || typeof request.campaign_id !== "string") {
             return errorResponse(400,"SPELL_ENGINE_ROOM_OR_CAMPAIGN_REQUIRED");
           }
-          const preflight = hasSaveReceipt
-            ? await preflightSpellSaveCast(fetchImpl,supabaseUrl,serviceKey,{
+          const preflight = hasAreaSaveReceipt
+            ? await preflightSpellAreaSaveCast(fetchImpl,supabaseUrl,serviceKey,{
                 room_id:request.room_id,world_id:request.world_id,campaign_id:request.campaign_id,
                 operation_id:request.operation_id,request_digest:request.request_digest,payload,
               })
-            : await preflightSpellCast(fetchImpl,supabaseUrl,serviceKey,{
-                room_id:request.room_id,world_id:request.world_id,campaign_id:request.campaign_id,
-                operation_id:request.operation_id,request_digest:request.request_digest,payload,
-              });
+            : hasSaveReceipt
+              ? await preflightSpellSaveCast(fetchImpl,supabaseUrl,serviceKey,{
+                  room_id:request.room_id,world_id:request.world_id,campaign_id:request.campaign_id,
+                  operation_id:request.operation_id,request_digest:request.request_digest,payload,
+                })
+              : await preflightSpellCast(fetchImpl,supabaseUrl,serviceKey,{
+                  room_id:request.room_id,world_id:request.world_id,campaign_id:request.campaign_id,
+                  operation_id:request.operation_id,request_digest:request.request_digest,payload,
+                });
           if (!isRecord(preflight) || preflight.ok !== true) {
             return jsonResponse(
               isRecord(preflight) && typeof preflight.status === "number" ? preflight.status : 409,
@@ -1165,9 +1176,18 @@ async function resolveInitiativeOperation(
               },
             );
           }
-          if (hasSaveReceipt) {
-            if (!Array.isArray(preflight.owner_effects) || preflight.owner_effects.length !== 1) {
-              return errorResponse(409,"SPELL_ENGINE_SAVE_EFFECT_SET_INVALID");
+          if (hasAreaSaveReceipt) {
+            if (typeof preflight.s02_area_receipt_id !== "string") {
+              return errorResponse(409,"SPELL_ENGINE_AREA_SAVE_RECEIPT_ID_INVALID");
+            }
+            areaSaveReceiptId = preflight.s02_area_receipt_id;
+          }
+          if (hasAreaSaveReceipt || hasSaveReceipt) {
+            const expectedLength = hasAreaSaveReceipt
+              ? (payload.save_target_actor_ids as unknown[]).length : 1;
+            if (!Array.isArray(preflight.owner_effects) || preflight.owner_effects.length !== expectedLength) {
+              return errorResponse(409,hasAreaSaveReceipt
+                ? "SPELL_ENGINE_AREA_SAVE_EFFECT_SET_INVALID" : "SPELL_ENGINE_SAVE_EFFECT_SET_INVALID");
             }
             ownerEffects = preflight.owner_effects.map((effect: AnyRecord) => ({
               effect_id:effect.effect_id,target_actor_id:effect.target_actor_id,
@@ -1177,8 +1197,22 @@ async function resolveInitiativeOperation(
           if (isRecord(preflight.summary)) spellEnginePreflight=preflight.summary;
         }
         const spellResult=await rpc(fetchImpl,supabaseUrl,serviceKey,
-          hasSaveReceipt ? "gm_v5_cast_spell_save_owner_v1" : "gm_v5_cast_spell_owner_v3",
-          hasSaveReceipt ? {
+          hasAreaSaveReceipt ? "gm_v5_cast_spell_area_save_owner_v1"
+            : hasSaveReceipt ? "gm_v5_cast_spell_save_owner_v1" : "gm_v5_cast_spell_owner_v3",
+          hasAreaSaveReceipt ? {
+            p_room_id:request.room_id,p_world_id:request.world_id,p_campaign_id:request.campaign_id,
+            p_encounter_id:payload.encounter_id,p_expected_revision:payload.expected_revision,
+            p_expected_character_revision:payload.expected_character_revision,
+            p_expected_turn_revision:payload.expected_turn_revision,p_gm_user_id:auth.subject.slice(5),
+            p_caster_member_id:payload.caster_member_id,p_command_id:request.command_id,
+            p_operation_id:request.operation_id,p_request_id:request.request_id,
+            p_idempotency_key:request.idempotency_key,p_request_digest:request.request_digest,
+            p_spell_id:payload.spell_id,p_slot_level:payload.slot_level,
+            p_components_validated:payload.components_validated,
+            p_target_actor_ids:payload.save_target_actor_ids,
+            p_s02_area_receipt_id:areaSaveReceiptId,
+            p_effects:ownerEffects,
+          } : hasSaveReceipt ? {
             p_room_id:request.room_id,p_world_id:request.world_id,p_campaign_id:request.campaign_id,
             p_encounter_id:payload.encounter_id,p_expected_revision:payload.expected_revision,
             p_expected_character_revision:payload.expected_character_revision,
