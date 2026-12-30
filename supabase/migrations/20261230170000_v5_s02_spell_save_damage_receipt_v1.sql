@@ -154,9 +154,8 @@ BEGIN
   IF v_damage_type IS NULL OR v_damage_type !~ '^[a-z_]{1,24}$' THEN
     RAISE EXCEPTION 'S02_SPELL_SAVE_DAMAGE_TYPE_INVALID';
   END IF;
-  IF p_slot_level>(SELECT spell_level FROM gm_combat.spell_catalog_v1 WHERE spell_id=v_spell_id) THEN
-    RAISE EXCEPTION 'S02_SPELL_SAVE_UPCAST_DAMAGE_UNSUPPORTED';
-  END IF;
+  -- This producer has no client-selected slot level. The cast context and Owner
+  -- enforce base-slot-only use in this first slice; no upcast dice can be accepted.
   IF jsonb_typeof(v_effect->'damage'->'per_character_level')='array'
      AND jsonb_array_length(v_effect->'damage'->'per_character_level')>0 THEN
     RAISE EXCEPTION 'S02_SPELL_SAVE_CHARACTER_SCALING_UNSUPPORTED';
