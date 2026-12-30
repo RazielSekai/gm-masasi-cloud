@@ -44,11 +44,11 @@ DECLARE
 BEGIN
   IF to_regclass('gm_combat.spell_catalog_v1') IS NULL
      OR to_regprocedure('public.gm_v5_cast_spell_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,jsonb,jsonb)') IS NULL
-     OR to_regprocedure('public.gm_v5_cast_spell_owner_v2(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,jsonb,jsonb,uuid)') IS NULL
-     OR to_regprocedure('public.gm_v5_cast_spell_owner_v2(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,jsonb,jsonb,uuid)') IS NULL
+     OR to_regprocedure('public.gm_v5_cast_spell_owner_v3(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,jsonb,jsonb,uuid)') IS NULL
+     OR to_regprocedure('public.gm_v5_cast_spell_owner_v3(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,jsonb,jsonb,uuid)') IS NULL
      OR to_regprocedure('public.s02_roll_gm_spell_attack_v1(text,text,integer)') IS NULL
      OR to_regprocedure('public.gm_v5_get_spell_engine_context_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,text,integer,uuid,uuid,text)') IS NULL
-     OR to_regprocedure('public.gm_v5_get_spell_engine_context_v2(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,text,integer,uuid,uuid,text)') IS NULL
+     OR to_regprocedure('public.gm_v5_get_spell_engine_context_v3(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,text,integer,uuid,uuid,text)') IS NULL
      OR to_regprocedure('public.s02_roll_gm_spell_save_v1(text,text,integer)') IS NULL
      OR to_regprocedure('public.gm_v5_get_spell_save_receipt_context_v1(uuid,uuid,uuid,uuid,bigint,bigint)') IS NULL
      OR to_regprocedure('gm_combat.has_saving_throw_proficiency_2014(jsonb,text)') IS NULL
@@ -206,7 +206,7 @@ BEGIN
 
   -- The real S-02 receipt, approved character sheet, live turn, and target
   -- snapshots must be readable by the Spell Engine without mutating combat.
-  v_engine_context:=public.gm_v5_get_spell_engine_context_v2(
+  v_engine_context:=public.gm_v5_get_spell_engine_context_v3(
     v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
     v_encounter.revision,v_binding.revision,v_turn.revision,
     v_pc,'inflict_wounds',1,v_spell_receipt_id,
@@ -230,6 +230,40 @@ BEGIN
     RAISE EXCEPTION 'V5_SPELL_ENGINE_CONTEXT_READ_FAILED: %',v_engine_context;
   END IF;
 
+  UPDATE gm_s02.spell_roll_receipts SET turn_no=turn_no+1
+   WHERE parent_receipt_id=v_spell_receipt_id AND kind='attack';
+  v_engine_context:=public.gm_v5_get_spell_engine_context_v3(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter.revision,v_binding.revision,v_turn.revision,
+    v_pc,'inflict_wounds',1,v_spell_receipt_id,
+    '67000000-0000-4000-8000-000000000001','sha256:'||repeat('c',64)
+  );
+  IF v_engine_context->>'status'<>'conflict'
+     OR v_engine_context->>'error_code'<>'SPELL_ROLL_RECEIPT_PROVENANCE_MISMATCH' THEN
+    RAISE EXCEPTION 'V5_SPELL_CONTEXT_TURN_BINDING_NOT_ENFORCED: %',v_engine_context;
+  END IF;
+  UPDATE gm_s02.spell_roll_receipts
+     SET turn_no=(SELECT turn_no FROM gm_s02.receipts WHERE id=v_spell_receipt_id)
+   WHERE parent_receipt_id=v_spell_receipt_id AND kind='attack';
+
+  UPDATE gm_s02.spell_roll_receipts SET dice='[20]'::jsonb
+   WHERE parent_receipt_id=v_spell_receipt_id AND kind='damage';
+  v_engine_context:=public.gm_v5_get_spell_engine_context_v3(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter.revision,v_binding.revision,v_turn.revision,
+    v_pc,'inflict_wounds',1,v_spell_receipt_id,
+    '67000000-0000-4000-8000-000000000001','sha256:'||repeat('c',64)
+  );
+  IF v_engine_context->>'status'<>'conflict'
+     OR v_engine_context->>'error_code'<>'SPELL_ROLL_DAMAGE_SNAPSHOT_MISMATCH' THEN
+    RAISE EXCEPTION 'V5_SPELL_CONTEXT_DAMAGE_DICE_BINDING_NOT_ENFORCED: %',v_engine_context;
+  END IF;
+  UPDATE gm_s02.spell_roll_receipts r
+     SET dice=coalesce(parent.result->'damage_dice','[]'::jsonb)
+    FROM gm_s02.receipts parent
+   WHERE r.parent_receipt_id=v_spell_receipt_id
+     AND parent.id=r.parent_receipt_id AND r.kind='damage';
+
   -- An active Rage blocks the complete spell owner route, including spells
   -- carrying a valid S-02 attack receipt. Rejection must spend no slot/action,
   -- consume no receipt and emit no domain event.
@@ -244,7 +278,7 @@ BEGIN
    WHERE id=v_pc AND room_id=v_room;
   SELECT count(*) INTO v_before_event_count
     FROM gm_combat.domain_events WHERE room_id=v_room;
-  v_result:=public.gm_v5_cast_spell_owner_v2(
+  v_result:=public.gm_v5_cast_spell_owner_v3(
     v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
     v_encounter.revision,v_binding.revision,v_turn.revision,
     v_gm,v_pc,
@@ -276,7 +310,7 @@ BEGIN
      AND actor_id=v_pc::text;
 
   -- The old GM-attested route must not bypass S-02 for an immediate spell attack.
-  v_result:=public.gm_v5_cast_spell_owner_v2(
+  v_result:=public.gm_v5_cast_spell_owner_v3(
     v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
     v_encounter.revision,v_binding.revision,v_turn.revision,
     v_gm,v_pc,
@@ -311,7 +345,7 @@ BEGIN
   -- The owner receives only the receipt ID. Client/GM totals are empty.
   v_attacks:='[]'::jsonb;
   v_effects:='[]'::jsonb;
-  v_result:=public.gm_v5_cast_spell_owner_v2(
+  v_result:=public.gm_v5_cast_spell_owner_v3(
     v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
     v_encounter.revision,v_binding.revision,v_turn.revision,
     v_gm,v_pc,
@@ -402,6 +436,59 @@ BEGIN
     RAISE EXCEPTION 'V5_SPELL_CAST_EVENT_OR_OUTBOX_MISSING';
   END IF;
 
+  -- Typed child replay must reject a changed turn binding.
+  UPDATE gm_s02.spell_roll_receipts SET turn_no=turn_no+1
+   WHERE parent_receipt_id=v_spell_receipt_id AND kind='attack';
+  v_duplicate:=public.gm_v5_cast_spell_owner_v3(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter.revision,v_binding.revision,v_turn.revision,v_gm,v_pc,
+    '62000000-0000-4000-8000-000000000101','63000000-0000-4000-8000-000000000101',
+    '65000000-0000-4000-8000-000000000101','spell-cast:inflict-wounds:acceptance-01',
+    'sha256:'||repeat('a',64),'inflict_wounds',1,true,'[]'::jsonb,'[]'::jsonb,v_spell_receipt_id
+  );
+  IF v_duplicate->>'status'<>'conflict'
+     OR v_duplicate->>'error_code'<>'S02_SPELL_ATTACK_TYPED_PROVENANCE_INVALID' THEN
+    RAISE EXCEPTION 'V5_TYPED_SPELL_ATTACK_TURN_BINDING_NOT_ENFORCED: %',v_duplicate;
+  END IF;
+  UPDATE gm_s02.spell_roll_receipts SET turn_no=(SELECT turn_no FROM gm_s02.receipts WHERE id=v_spell_receipt_id)
+   WHERE parent_receipt_id=v_spell_receipt_id AND kind='attack';
+
+  UPDATE gm_s02.spell_roll_receipts SET room_id=gen_random_uuid()
+   WHERE parent_receipt_id=v_spell_receipt_id AND kind='attack';
+  v_duplicate:=public.gm_v5_cast_spell_owner_v3(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter.revision,v_binding.revision,v_turn.revision,v_gm,v_pc,
+    '62000000-0000-4000-8000-000000000101','63000000-0000-4000-8000-000000000101',
+    '65000000-0000-4000-8000-000000000101','spell-cast:inflict-wounds:acceptance-01',
+    'sha256:'||repeat('a',64),'inflict_wounds',1,true,'[]'::jsonb,'[]'::jsonb,v_spell_receipt_id
+  );
+  IF v_duplicate->>'status'<>'conflict'
+     OR v_duplicate->>'error_code'<>'S02_SPELL_ATTACK_TYPED_PROVENANCE_INVALID' THEN
+    RAISE EXCEPTION 'V5_TYPED_SPELL_ATTACK_ROOM_BINDING_NOT_ENFORCED: %',v_duplicate;
+  END IF;
+  UPDATE gm_s02.spell_roll_receipts
+     SET room_id=(SELECT room_id FROM gm_s02.receipts WHERE id=v_spell_receipt_id)
+   WHERE parent_receipt_id=v_spell_receipt_id AND kind='attack';
+
+  UPDATE gm_s02.spell_roll_receipts SET dice='[20]'::jsonb
+   WHERE parent_receipt_id=v_spell_receipt_id AND kind='damage';
+  v_duplicate:=public.gm_v5_cast_spell_owner_v3(
+    v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
+    v_encounter.revision,v_binding.revision,v_turn.revision,v_gm,v_pc,
+    '62000000-0000-4000-8000-000000000101','63000000-0000-4000-8000-000000000101',
+    '65000000-0000-4000-8000-000000000101','spell-cast:inflict-wounds:acceptance-01',
+    'sha256:'||repeat('a',64),'inflict_wounds',1,true,'[]'::jsonb,'[]'::jsonb,v_spell_receipt_id
+  );
+  IF v_duplicate->>'status'<>'conflict'
+     OR v_duplicate->>'error_code'<>'S02_SPELL_DAMAGE_TYPED_PROVENANCE_INVALID' THEN
+    RAISE EXCEPTION 'V5_TYPED_SPELL_DAMAGE_DICE_BINDING_NOT_ENFORCED: %',v_duplicate;
+  END IF;
+  UPDATE gm_s02.spell_roll_receipts r
+     SET dice=coalesce(parent.result->'damage_dice','[]'::jsonb)
+    FROM gm_s02.receipts parent
+   WHERE r.parent_receipt_id=v_spell_receipt_id
+     AND parent.id=r.parent_receipt_id AND r.kind='damage';
+
   -- Idempotent replay returns the exact result and never consumes another slot,
   -- action or hit point.
   SELECT * INTO v_encounter FROM gm_combat.encounters
@@ -409,7 +496,7 @@ BEGIN
   SELECT * INTO v_binding FROM gm_s02.bindings WHERE room_id=v_room AND member_id=v_pc;
   SELECT * INTO v_turn FROM gm_combat.turn_economy
    WHERE encounter_id=v_encounter.encounter_id AND room_id=v_room;
-  v_duplicate:=public.gm_v5_cast_spell_owner_v2(
+  v_duplicate:=public.gm_v5_cast_spell_owner_v3(
     v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
     v_encounter.revision,v_binding.revision,v_turn.revision,
     v_gm,v_pc,
@@ -424,7 +511,7 @@ BEGIN
      OR v_duplicate->>'result_id' IS DISTINCT FROM v_result->>'result_id' THEN
     RAISE EXCEPTION 'V5_SPELL_CAST_IDEMPOTENT_REPLAY_INVALID: %',v_duplicate;
   END IF;
-  v_duplicate:=public.gm_v5_cast_spell_owner_v2(
+  v_duplicate:=public.gm_v5_cast_spell_owner_v3(
     v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
     v_encounter.revision,v_binding.revision,v_turn.revision,
     v_gm,v_pc,
@@ -472,7 +559,7 @@ BEGIN
     RAISE EXCEPTION 'S02_SECOND_SLOT_SPELL_RECEIPT_INVALID: %',v_s02_result;
   END IF;
   v_spell_receipt_id:=(v_s02_result->>'receipt_id')::uuid;
-  v_result:=public.gm_v5_cast_spell_owner_v2(
+  v_result:=public.gm_v5_cast_spell_owner_v3(
     v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
     v_encounter.revision,v_binding.revision,v_turn.revision,
     v_gm,v_pc,

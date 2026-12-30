@@ -23,6 +23,16 @@ function sameNumber(a: unknown, b: unknown): boolean {
   return typeof a === "number" && Number.isSafeInteger(a) &&
     typeof b === "number" && Number.isSafeInteger(b) && a === b;
 }
+function sameDice(left: unknown, right: unknown): boolean {
+  return Array.isArray(left) && Array.isArray(right) &&
+    JSON.stringify(left) === JSON.stringify(right) &&
+    left.every((die) => typeof die === "number" && Number.isInteger(die) && die >= 1 && die <= 1000);
+}
+function validReceiptOperationBinding(row: AnyRecord, operationId: string, requestDigest: string): boolean {
+  if (row.operation_id === null && row.request_digest === null && row.applied_at === null) return true;
+  return row.operation_id === operationId && row.request_digest === requestDigest &&
+    typeof row.applied_at === "string" && row.applied_at.length > 0;
+}
 function fail(code: string, message: string, status = 400): AnyRecord {
   return { ok: false, status, code, message };
 }
@@ -70,7 +80,7 @@ export async function preflightSpellCast(
   let contextResponse: Response;
   try {
     contextResponse = await fetchImpl(
-      supabaseUrl.replace(/\/+$/, "") + "/rest/v1/rpc/gm_v5_get_spell_engine_context_v2",
+      supabaseUrl.replace(/\/+$/, "") + "/rest/v1/rpc/gm_v5_get_spell_engine_context_v3",
       {
         method: "POST",
         headers: {
@@ -257,6 +267,9 @@ export async function preflightSpellCast(
   const expectedAttackId = attackRow.receipt_id;
   if (typeof expectedAttackId !== "string" ||
       attackRow.parent_receipt_id !== receipt.id ||
+      attackRow.room_id !== request.room_id ||
+      attackRow.member_id !== payload.caster_member_id ||
+      !sameNumber(attackRow.turn_no, result.turn_no) ||
       attackRow.spell_id !== spell.id ||
       attackRow.effect_id !== result.effect_id ||
       attackRow.scope !== "attack_instance" ||
@@ -268,8 +281,8 @@ export async function preflightSpellCast(
       attackRow.encounter_id !== payload.encounter_id ||
       !sameNumber(attackRow.natural, result.natural) ||
       !sameNumber(attackRow.total, result.total) ||
-      (attackRow.operation_id !== null && attackRow.operation_id !== request.operation_id) ||
-      (attackRow.request_digest !== null && attackRow.request_digest !== request.request_digest)) {
+      !sameDice(attackRow.dice, result.dice) ||
+      !validReceiptOperationBinding(attackRow, request.operation_id, request.request_digest)) {
     return fail("SPELL_ENGINE_ATTACK_RECEIPT_BINDING_INVALID", "Saldırı alt makbuzu hedef, büyü, işlem veya snapshot revizyonuyla eşleşmiyor.");
   }
 
@@ -293,6 +306,9 @@ export async function preflightSpellCast(
     if (typeof damageEffectId !== "string" ||
         typeof damageRow.receipt_id !== "string" ||
         damageRow.parent_receipt_id !== receipt.id ||
+        damageRow.room_id !== request.room_id ||
+        damageRow.member_id !== payload.caster_member_id ||
+        !sameNumber(damageRow.turn_no, result.turn_no) ||
         damageRow.spell_id !== spell.id ||
         damageRow.effect_id !== damageEffectId ||
         damageRow.scope !== "attack_instance" ||
@@ -305,8 +321,8 @@ export async function preflightSpellCast(
         !sameNumber(damageRow.total, result.damage_total) ||
         damageRow.dice_expression !== result.damage_dice_formula ||
         damageRow.critical !== (result.critical === true) ||
-        (damageRow.operation_id !== null && damageRow.operation_id !== request.operation_id) ||
-        (damageRow.request_digest !== null && damageRow.request_digest !== request.request_digest) ||
+        !sameDice(damageRow.dice, result.damage_dice) ||
+        !validReceiptOperationBinding(damageRow, request.operation_id, request.request_digest) ||
         !sameNumber(result.damage_total, result.damage_dice_total) ||
         typeof result.damage_dice_formula !== "string" || typeof result.damage_type !== "string") {
       return fail("SPELL_ENGINE_DAMAGE_RECEIPT_BINDING_INVALID", "Hasar alt makbuzu hedef, büyü, işlem veya zar formülüyle eşleşmiyor.");
@@ -439,7 +455,7 @@ export async function preflightSpellCast(
       target_id: targetId,
       outcome: result.hit === true ? "hit" : "miss",
       damage_events: resolverResult.event_drafts.length,
-      commit_authority: "gm_v5_cast_spell_owner_v1",
+      commit_authority: "gm_v5_cast_spell_owner_v3",
     },
   };
 }
