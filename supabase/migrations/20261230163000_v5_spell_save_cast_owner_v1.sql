@@ -4,11 +4,12 @@
 BEGIN;
 
 CREATE OR REPLACE FUNCTION public.gm_v5_get_spell_save_cast_context_v2(
-  p_room_id uuid,p_encounter_id uuid,p_target_member_id uuid,p_s02_receipt_id uuid,
-  p_expected_encounter_revision bigint,p_expected_target_state_revision bigint
+  p_room_id uuid,p_world_id uuid,p_campaign_id uuid,p_encounter_id uuid,
+  p_expected_revision bigint,p_expected_character_revision bigint,p_expected_turn_revision bigint,
+  p_caster_member_id uuid,p_spell_id text,p_slot_level integer,p_target_member_id uuid,
+  p_s02_receipt_id uuid,p_operation_id uuid,p_request_digest text
 ) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,gm_combat,gm_s02
-AS $fn$
 DECLARE
   v_parent gm_s02.receipts%ROWTYPE;
   v_child gm_s02.spell_roll_receipts%ROWTYPE;
@@ -16,59 +17,84 @@ DECLARE
   v_target gm_combat.combatant_states%ROWTYPE;
   v_caster gm_combat.combatant_states%ROWTYPE;
   v_caster_binding gm_s02.bindings%ROWTYPE;
+  v_target_binding gm_s02.bindings%ROWTYPE;
+  v_player public.dnd_players%ROWTYPE;
+  v_turn gm_combat.turn_economy%ROWTYPE;
   v_spell gm_combat.spell_catalog_v1%ROWTYPE;
   v_effect jsonb;
+  v_base jsonb;
   v_catalog_save_ability text;
+  v_spellcasting jsonb;
+  v_class text;
+  v_subclass text;
+  v_character_level integer;
+  v_slot_total integer;
+  v_slot_used integer;
 BEGIN
-  SELECT * INTO v_parent FROM gm_s02.receipts
-   WHERE id=p_s02_receipt_id AND room_id=p_room_id AND member_id=p_target_member_id;
-  IF NOT FOUND OR v_parent.consumed_at IS NULL OR v_parent.expires_at<=clock_timestamp()
-     OR v_parent.result->>'roll_kind'<>'spell_saving_throw' THEN
-    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_RECEIPT_NOT_FOUND');
+  v_base:=public.gm_v5_get_spell_engine_context_v1(
+    p_room_id,p_world_id,p_campaign_id,p_encounter_id,p_expected_revision,
+    p_expected_character_revision,p_expected_turn_revision,p_caster_member_id,
+    p_spell_id,p_slot_level,NULL,p_operation_id,p_request_digest
+  );
+  IF v_base->>'status'<>'ready' THEN RETURN v_base; END IF;
+  IF p_target_member_id IS NULL OR p_s02_receipt_id IS NULL THEN
+    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_CONTEXT_INPUT_INVALID');
   END IF;
+
+  SELECT * INTO v_parent FROM gm_s02.receipts
+   WHERE id=p_s02_receipt_id AND room_id=p_room_id AND member_id=p_target_member_id
+   FOR SHARE;
+  IF NOT FOUND OR v_parent.consumed_at IS NULL OR v_parent.expires_at<=clock_timestamp()
+     OR v_parent.result->>'roll_kind'<>'spell_saving_throw'
+     OR v_parent.result->>'spell_id' IS DISTINCT FROM p_spell_id
+     OR v_parent.result->>'encounter_id' IS DISTINCT FROM p_encounter_id::text
+     OR (v_parent.result->>'encounter_revision')::bigint IS DISTINCT FROM p_expected_revision
+     OR (v_parent.result->>'caster_member_id')::uuid IS DISTINCT FROM p_caster_member_id THEN
+    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_PARENT_INVALID');
+  END IF;
+
   SELECT * INTO v_encounter FROM gm_combat.encounters
    WHERE room_id=p_room_id AND encounter_id=p_encounter_id AND status='active';
-  IF NOT FOUND OR v_encounter.revision IS DISTINCT FROM p_expected_encounter_revision
-     OR v_parent.result->>'encounter_id' IS DISTINCT FROM p_encounter_id::text
-     OR (v_parent.result->>'encounter_revision')::bigint IS DISTINCT FROM p_expected_encounter_revision THEN
-    RETURN jsonb_build_object('status','conflict','error_code','SPELL_SAVE_ENCOUNTER_REVISION_CHANGED');
-  END IF;
+  SELECT * INTO v_turn FROM gm_combat.turn_economy
+   WHERE room_id=p_room_id AND encounter_id=p_encounter_id;
+  SELECT * INTO v_caster FROM gm_combat.combatant_states
+   WHERE room_id=p_room_id AND encounter_id=p_encounter_id AND actor_id=p_caster_member_id::text;
   SELECT * INTO v_target FROM gm_combat.combatant_states
    WHERE room_id=p_room_id AND encounter_id=p_encounter_id AND actor_id=p_target_member_id::text;
-  SELECT * INTO v_caster FROM gm_combat.combatant_states
-   WHERE room_id=p_room_id AND encounter_id=p_encounter_id
-     AND actor_id=v_parent.result->>'caster_member_id';
-  IF v_target.actor_id IS NULL OR v_caster.actor_id IS NULL
-     OR v_target.state_revision IS DISTINCT FROM p_expected_target_state_revision
+  IF v_encounter.revision IS DISTINCT FROM p_expected_revision
+     OR v_turn.revision IS DISTINCT FROM p_expected_turn_revision
+     OR v_turn.actor_id IS DISTINCT FROM p_caster_member_id::text
+     OR v_caster.actor_type<>'player' OR v_target.actor_type<>'player'
      OR v_target.state_revision IS DISTINCT FROM (v_parent.result->>'target_state_revision')::bigint
      OR v_caster.state_revision IS DISTINCT FROM (v_parent.result->>'caster_state_revision')::bigint THEN
-    RETURN jsonb_build_object('status','conflict','error_code','SPELL_SAVE_TARGET_OR_CASTER_SNAPSHOT_CHANGED');
+    RETURN jsonb_build_object('status','conflict','error_code','SPELL_SAVE_CAST_SNAPSHOT_CHANGED');
   END IF;
-  SELECT * INTO v_spell FROM gm_combat.spell_catalog_v1
-   WHERE spell_id=v_parent.result->>'spell_id' AND status='verified' AND ruleset='dnd5e-2014';
-  IF NOT FOUND THEN RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_CATALOG_NOT_VERIFIED'); END IF;
-  SELECT value INTO v_effect FROM jsonb_array_elements(v_spell.effect_recipes) AS recipe(value)
-   WHERE value->>'effect_id'=v_parent.result->>'effect_id'
-     AND value->'save' IS NOT NULL AND value->'save'<>'null' LIMIT 1;
-  v_catalog_save_ability:=gm_combat.normalize_ability_2014(v_effect->'save'->>'ability');
-  IF v_effect IS NULL OR v_catalog_save_ability IS DISTINCT FROM v_parent.result->>'ability' THEN
-    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_EFFECT_BINDING_INVALID');
+  IF v_parent.result->>'ability' IS DISTINCT FROM
+     (SELECT value->'save'->>'ability' FROM gm_combat.spell_catalog_v1 c,
+       LATERAL jsonb_array_elements(c.effect_recipes) e(value)
+      WHERE c.spell_id=p_spell_id AND value->>'effect_id'=v_parent.result->>'effect_id') THEN
+    RETURN jsonb_build_object('status','conflict','error_code','SPELL_SAVE_CATALOG_BINDING_CHANGED');
   END IF;
+
   SELECT * INTO v_caster_binding FROM gm_s02.bindings
-   WHERE room_id=p_room_id AND member_id=(v_parent.result->>'caster_member_id')::uuid;
-  IF NOT FOUND OR v_caster_binding.revision IS DISTINCT FROM v_caster_binding.approved_revision
-     OR v_caster_binding.revision IS DISTINCT FROM (v_parent.result->>'caster_sheet_revision')::bigint THEN
-    RETURN jsonb_build_object('status','conflict','error_code','SPELL_SAVE_CASTER_SHEET_CHANGED');
+   WHERE room_id=p_room_id AND member_id=p_caster_member_id;
+  SELECT * INTO v_player FROM public.dnd_players
+   WHERE room_id=p_room_id AND id=p_caster_member_id AND role='player';
+  IF v_caster_binding.revision IS DISTINCT FROM p_expected_character_revision
+     OR v_caster_binding.approved_revision IS DISTINCT FROM v_caster_binding.revision
+     OR v_player.character IS DISTINCT FROM v_caster_binding.approved_sheet THEN
+    RETURN jsonb_build_object('status','conflict','error_code','SPELL_SAVE_CASTER_APPROVAL_CHANGED');
   END IF;
+
   SELECT * INTO v_child FROM gm_s02.spell_roll_receipts
    WHERE parent_receipt_id=p_s02_receipt_id AND room_id=p_room_id
-     AND member_id=p_target_member_id AND kind='saving_throw' FOR SHARE;
+     AND member_id=p_target_member_id AND kind='saving_throw';
   IF NOT FOUND OR v_child.effect_id IS DISTINCT FROM v_parent.result->>'effect_id'
-     OR v_child.spell_id IS DISTINCT FROM v_parent.result->>'spell_id'
+     OR v_child.spell_id IS DISTINCT FROM p_spell_id
      OR v_child.target_actor_id IS DISTINCT FROM p_target_member_id::text
      OR v_child.target_state_revision IS DISTINCT FROM v_target.state_revision
-     OR v_child.caster_member_id IS DISTINCT FROM (v_parent.result->>'caster_member_id')::uuid
-     OR v_child.caster_sheet_revision IS DISTINCT FROM (v_parent.result->>'caster_sheet_revision')::bigint
+     OR v_child.caster_member_id IS DISTINCT FROM p_caster_member_id
+     OR v_child.caster_sheet_revision IS DISTINCT FROM p_expected_character_revision
      OR v_child.caster_state_revision IS DISTINCT FROM v_caster.state_revision
      OR v_child.ability IS DISTINCT FROM v_parent.result->>'ability'
      OR v_child.save_dc IS DISTINCT FROM (v_parent.result->>'save_dc')::integer
@@ -76,27 +102,38 @@ BEGIN
      OR v_child.success IS DISTINCT FROM (v_parent.result->>'success')::boolean THEN
     RETURN jsonb_build_object('status','conflict','error_code','SPELL_SAVE_TYPED_RECEIPT_MISMATCH');
   END IF;
-  RETURN jsonb_build_object(
-    'status','ready','spell_id',v_parent.result->>'spell_id',
-    'effect_id',v_parent.result->>'effect_id','caster_member_id',v_parent.result->>'caster_member_id',
-    'caster_sheet_revision',v_parent.result->>'caster_sheet_revision',
-    'target_id',v_target.actor_id,'target_state_revision',v_target.state_revision,
-    'encounter_id',v_encounter.encounter_id,'encounter_revision',v_encounter.revision,
-    'save_dc',v_child.save_dc,
-    'roll_receipt',jsonb_build_object(
-      'receipt_id',v_child.receipt_id,'parent_receipt_id',v_child.parent_receipt_id,
-      'spell_id',v_child.spell_id,'effect_id',v_child.effect_id,'kind',v_child.kind,
-      'scope',v_child.scope,'target_id',v_child.target_actor_id,
-      'target_state_revision',v_child.target_state_revision,'ability',v_child.ability,
-      'dc',v_child.save_dc,'natural',v_child.natural_roll,'total',v_child.total,
-      'dice',v_child.dice,'success',v_child.success,'operation_id',v_child.operation_id,
-      'request_digest',v_child.request_digest,'applied_at',v_child.applied_at
+
+  SELECT value INTO v_effect FROM gm_combat.spell_catalog_v1 c,
+    LATERAL jsonb_array_elements(c.effect_recipes) e(value)
+   WHERE c.spell_id=p_spell_id AND c.status='verified' AND c.ruleset='dnd5e-2014'
+     AND value->>'effect_id'=v_child.effect_id AND value->>'kind'='damage'
+     AND value->'save' IS NOT NULL AND value->'save'<>'null'::jsonb;
+  IF v_effect IS NULL OR v_effect->'save'->>'ability' IS DISTINCT FROM v_child.ability
+     OR coalesce(v_effect->'target'->'count'->>'minimum','')<>'1'
+     OR coalesce(v_effect->'target'->'count'->>'maximum','')<>'1'
+     OR (v_effect->'target'->'area' IS NOT NULL AND v_effect->'target'->'area'<>'null'::jsonb) THEN
+    RETURN jsonb_build_object('status','rejected','error_code','SPELL_SAVE_CATALOG_EFFECT_UNSUPPORTED');
+  END IF;
+
+  RETURN v_base||jsonb_build_object(
+    'target_state',jsonb_build_object('actor_id',v_target.actor_id,'actor_type',v_target.actor_type,
+      'armor_class',v_target.armor_class,'state_revision',v_target.state_revision),
+    'save_context',jsonb_build_object(
+      'status','ready','spell_id',p_spell_id,'effect_id',v_child.effect_id,'target_id',v_target.actor_id,
+      'target_state_revision',v_target.state_revision,'save_dc',v_child.save_dc,
+      'roll_receipt',jsonb_build_object(
+        'receipt_id',v_child.receipt_id,'parent_receipt_id',v_child.parent_receipt_id,
+        'spell_id',v_child.spell_id,'effect_id',v_child.effect_id,'kind',v_child.kind,
+        'scope',v_child.scope,'target_id',v_child.target_actor_id,
+        'target_state_revision',v_child.target_state_revision,'ability',v_child.ability,
+        'dc',v_child.save_dc,'natural',v_child.natural_roll,'total',v_child.total,
+        'dice',v_child.dice,'success',v_child.success,'operation_id',v_child.operation_id,
+        'request_digest',v_child.request_digest,'applied_at',v_child.applied_at
+      )
     )
   );
 END;
 $fn$;
-
-
 CREATE OR REPLACE FUNCTION public.gm_v5_cast_spell_save_owner_v1(
   p_room_id uuid,p_world_id uuid,p_campaign_id uuid,p_encounter_id uuid,
   p_expected_revision bigint,p_expected_character_revision bigint,p_expected_turn_revision bigint,
