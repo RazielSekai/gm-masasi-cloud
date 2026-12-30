@@ -593,7 +593,8 @@ export async function preflightSpellSaveCast(
     roll_receipts: [{
       ...binding,
       receipt_id: roll.receipt_id, effect_id: roll.effect_id, kind: "saving_throw",
-      scope: "target", target_id: roll.target_id, ability: roll.ability, total: roll.total,
+      scope: "target", target_id: roll.target_id, ability: roll.ability,
+      total: roll.total, success: roll.success, natural: roll.natural,
     }],
     verifyReceipt: (candidate: AnyRecord) => candidate.receipt_id === roll.receipt_id &&
       candidate.kind === "saving_throw" && candidate.effect_id === effect.effect_id &&
