@@ -240,6 +240,7 @@ async function makeOwnerHandler(
     barbarianRageReceipt?: (args: Record<string, unknown>) => unknown;
     turnAdvance?: (args: Record<string, unknown>) => unknown;
     spellCast?: (args: Record<string, unknown>) => unknown;
+    spellContext?: (args: Record<string, unknown>) => unknown;
   } = {},
 ) {
   const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
@@ -413,6 +414,11 @@ async function makeOwnerHandler(
           resulting_revision:8,
           combat_result:{status:"committed",resulting_revision:8},
         });
+      }
+      if (url.includes("/rest/v1/rpc/gm_v5_get_spell_engine_context_v1")) {
+        const args = JSON.parse(String(init?.body || "{}"));
+        calls.push({ name:"spell_engine_context",args });
+        return json(handlers.spellContext ? handlers.spellContext(args) : { status:"not_configured" });
       }
       if (url.includes("/rest/v1/rpc/gm_v5_cast_spell_owner_v1")) {
         const args = JSON.parse(String(init?.body || "{}"));
@@ -2286,6 +2292,56 @@ Deno.test("GM Runtime signs one atomic spell cast command through Combat Owner",
   const commandId = operationId;
   const ownerEnvelopeCapture: { value: Record<string, unknown> | null } = { value: null };
   const owner = await makeOwnerHandler(pair.publicJwk, {
+    spellContext: (args) => ({
+      status:"ready",
+      catalog_row:{
+        spell_id:"inflict_wounds",name_tr:"Yara Aç",spell_level:1,casting_time_kind:"action",
+        concentration:false,ritual:false,
+        components:{verbal:true,somatic:true,material:false},
+        material:{required:false,cost_gp:null,consumed:false,description_tr:null},
+        effect_recipes:[
+          {
+            effect_id:"inflict_wounds_attack",kind:"attack",
+            trigger:{event_type:"spell_cast",actor_role:"caster",activation:"automatic"},
+            target:{entity_type:"creature",role:"selected_target",
+              count:{minimum:1,maximum:1,unit:"creatures"},range:{kind:"touch"},area:null},
+            attack:{type:"melee_spell_attack",attacks_per_cast:1},
+          },
+          {
+            effect_id:"inflict_wounds_damage",kind:"damage",
+            trigger:{event_type:"attack_resolved",actor_role:"attacker",activation:"automatic",
+              conditions:{attack_outcome:"hit",saving_throw_outcome:null,movement:null,area:null,
+                resource:null,check_kind:null,use_count:null},
+              armed_by_effect_id:"inflict_wounds_attack",consume_on_trigger:true},
+            target:{entity_type:"creature",role:"original_target",count:null,range:null,area:null},
+            damage:{dice:"3d10",type:"necrotic",per_slot_level:{dice:"1d10"},per_character_level:[]},
+          },
+        ],
+        status:"verified",ruleset:"dnd5e-2014",
+      },
+      approved_sheet:{
+        class:"Cleric",level:"5",subclass:null,
+        spellcasting:{known:["inflict_wounds"],prepared:[],cantrips:[],usedSlots:{},createdSlots:{}},
+      },
+      encounter:{encounter_id:args.p_encounter_id,revision:7,
+        initiative_state:{turn_id:"turn-1",current_actor_id:"a1000000-0000-4000-8000-000000000001"}},
+      turn:{turn_id:"turn-1",revision:3,action_used:false,bonus_action_used:false,reaction_used:false},
+      caster_state:{actor_id:"a1000000-0000-4000-8000-000000000001",actor_type:"player",
+        source_revision:4,state_revision:5},
+      target_state:{actor_id:"npc:bandit",actor_type:"npc",armor_class:12,state_revision:8},
+      resources:{kind:"spell_slot",slot_level:1,slot_total:4,slot_used:0,slot_available:4},
+      receipt:{
+        id:args.p_s02_receipt_id,
+        result:{
+          roll_kind:"spell_attack",spell_id:"inflict_wounds",effect_id:"inflict_wounds_attack",
+          damage_effect_id:"inflict_wounds_damage",slot_level:1,
+          total:18,natural:14,target_actor_id:"npc:bandit",target_ac:12,hit:true,critical:false,
+          damage_dice_formula:"3d10",damage_dice:[5,6,6],damage_dice_total:17,
+          damage_type:"necrotic",damage_total:17,encounter_id:args.p_encounter_id,
+          encounter_revision:7,sheet_revision:4,turn_no:5,
+        },
+      },
+    }),
     spellCast: (args) => ({
       contract_version: "GM_OWNER_RESULT_V1",
       status: "committed",
