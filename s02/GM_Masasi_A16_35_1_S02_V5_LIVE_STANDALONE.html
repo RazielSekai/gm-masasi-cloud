@@ -4237,7 +4237,9 @@ function placementRouteConflict(scene,asset,pose,visualPolygon){
  if(placementType==='wall'||placementType==='wall_mount'){
   const segments=[];
   collectWallSegments(g.walls,segments);
-  collectWallSegments(g.wall,segments);
+  // Prefer explicit wall segments; a bounding rectangle can include gate gaps
+  // that the generator intentionally removes from its segment list.
+  if(!segments.length)collectWallSegments(g.wall,segments);
   if(!segments.length)return{code:'wall-surface-unavailable',message:'Bu mekânın geometrisinde doğrulanabilir duvar çizgisi yok.'};
   const touchesWall=segments.some(segment=>{
    const buffer=wallSegmentBufferPolygon(segment,.35);
