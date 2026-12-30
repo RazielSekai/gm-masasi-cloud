@@ -386,6 +386,19 @@ T('29. On iki mekânda 1200 seed boyunca dekor, yol, kabin ve yapı çakışmas�
  }
  return checked+' bağımsız sahnede fiziksel yerleşim/çakışma denetimi geçti';
 });
+T('31. Tarikat Mabedi ritüel çizgileri sunak yüzeyinin altında kalıyor',()=>{
+ const seeds=['GMMS-REMAINING-12-17-TARIKAT_MABEDI-01',...Array.from({length:30},(_,i)=>'RITUAL-ALTAR-LAYER-'+i)];
+ for(const seed of seeds){
+  const scene=G('tarikat_mabedi',seed),g=scene.geometry,svg=E.renderToString(scene);
+  const surface='<rect x="'+g.altar.x+'" y="'+g.altar.y+'" width="'+g.altar.w+'" height="'+g.altar.h+'" fill="#a98a76" stroke="#24151f" stroke-width=".12"/>';
+  const surfaceIndex=svg.lastIndexOf(surface);
+  const rayIndex=svg.lastIndexOf('stroke="#b78d69"');
+  const engravingIndex=svg.lastIndexOf('stroke="#e2ccb0"');
+  A.ok(rayIndex>=0&&surfaceIndex>rayIndex,seed+' sunak ritüel çizgilerinin üstünde çizilmiyor');
+  A.ok(engravingIndex>surfaceIndex,seed+' sunak işlemesi yüzeyin üstünde çizilmiyor');
+ }
+ return'31 ritüel sahnesinde ışınlar sunak yüzeyini kirletmiyor; sunak işlemesi üst katmanda';
+});
 T('30. Gemi arma çizgileri kabin ve ambar alanlarından kırpılıyor',()=>{
  const samples=(path,step=.12)=>{const out=[];for(let j=1;j<path.length;j++){const a=path[j-1],b=path[j],n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/step));for(let k=0;k<=n;k++){const t=k/n;out.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});}}return out;};
  const inside=(b,p,pad=.04)=>p.x>=b.x-pad&&p.x<=b.x+b.w+pad&&p.y>=b.y-pad&&p.y<=b.y+b.h+pad;
