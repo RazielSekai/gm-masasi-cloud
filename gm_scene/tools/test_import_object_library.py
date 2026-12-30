@@ -194,7 +194,7 @@ class ImportObjectLibraryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "olay işleyicisi"):
             inspect_svg(svg, "svg.event-handler")
 
-def test_png_pixel_budget_rejects_extreme_image_dimensions(self):
+    def test_png_pixel_budget_rejects_extreme_image_dimensions(self):
         with tempfile.TemporaryDirectory() as tmp:
             archive = self.make_archive(Path(tmp))
             with zipfile.ZipFile(archive, "r") as src:
@@ -205,7 +205,7 @@ def test_png_pixel_budget_rejects_extreme_image_dimensions(self):
                 return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", crc)
 
             ihdr = struct.pack(">IIBBBBB", 8192, 8192, 8, 6, 0, 0, 0)
-            huge_header_png = b"\\x89PNG\\r\\n\\x1a\\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(b"")) + chunk(b"IEND", b"")
+            huge_header_png = bytes((0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)) + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(b"")) + chunk(b"IEND", b"")
             for name in list(entries):
                 if name.endswith(".json"):
                     doc = json.loads(entries[name])
