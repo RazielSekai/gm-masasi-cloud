@@ -75,7 +75,6 @@ export async function preflightSpellCast(
         method: "POST",
         headers: {
           apikey: serviceKey,
-          Authorization: "Bearer " + serviceKey,
           "Content-Type": "application/json",
           Accept: "application/json",
         },

@@ -2377,6 +2377,20 @@ Deno.test("GM Runtime signs one atomic spell cast command through Combat Owner",
       body.spell_id !== "inflict_wounds" || body.resulting_revision !== 9) {
     throw new Error("Atomic spell cast did not return the committed Owner result: " + JSON.stringify(body));
   }
+  const ownerResult = body.owner_result as Record<string, unknown>;
+  const enginePreflight = ownerResult.spell_engine_preflight as Record<string, unknown>;
+  if (!enginePreflight || enginePreflight.status !== "resolved" ||
+      enginePreflight.outcome !== "hit" || enginePreflight.damage_events !== 1) {
+    throw new Error("Combat Owner skipped Spell Engine/Resolver preflight: " + JSON.stringify(ownerResult));
+  }
+  const contextCalls = owner.calls.filter(call => call.name === "spell_engine_context");
+  if (contextCalls.length !== 1 ||
+      contextCalls[0].args.p_s02_receipt_id !== "b7000000-0000-4000-8000-000000000071" ||
+      contextCalls[0].args.p_operation_id !== operationId ||
+      typeof contextCalls[0].args.p_request_digest !== "string" ||
+      !String(contextCalls[0].args.p_request_digest).startsWith("sha256:")) {
+    throw new Error("Combat Owner did not bind preflight to the S-02 receipt and signed operation.");
+  }
   const castCalls = owner.calls.filter(call => call.name === "spell_cast");
   if (castCalls.length !== 1) throw new Error("Combat Owner did not execute exactly one spell cast RPC.");
   const args = castCalls[0].args;
