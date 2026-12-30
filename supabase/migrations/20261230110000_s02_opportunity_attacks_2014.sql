@@ -225,7 +225,9 @@ BEGIN
     v_attacker_size:=gm_s02.scene_grid_footprint_cells_2014(
       v_candidate.actor_type,v_candidate.sheet_snapshot
     );
-    IF v_attacker_size IS NULL THEN CONTINUE; END IF;
+    IF v_attacker_size IS NULL THEN
+      RAISE EXCEPTION 'S02_OA_ATTACKER_SIZE_UNKNOWN actor=%',v_candidate.actor_id;
+    END IF;
     v_attacker_x:=(v_candidate.token->>'x')::integer;
     v_attacker_y:=(v_candidate.token->>'y')::integer;
     v_reach:=gm_scene.combatant_melee_reach_ft_2014(p_room_id,p_encounter_id,v_candidate.actor_id);
