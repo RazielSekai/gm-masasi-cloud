@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gm-masasi.invalid/schemas/spell-save-damage-outcomes.v1.json",
+  "title": "GM Masası Typed Spell Saving-Throw Damage Outcome Overlay V1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "ruleset",
+    "description",
+    "entries"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "spell-save-damage-outcomes.v1"
+    },
+    "ruleset": {
+      "const": "D&D 5e 2014"
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "spell_id",
+          "effect_id",
+          "status",
+          "ability",
+          "success_text",
+          "failure_text",
+          "damage_on_success",
+          "damage_on_failure"
+        ],
+        "properties": {
+          "spell_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:_[a-z0-9]+)*$"
+          },
+          "effect_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": [
+              "verified",
+              "needs_review"
+            ]
+          },
+          "ability": {
+            "enum": [
+              "strength",
+              "dexterity",
+              "constitution",
+              "intelligence",
+              "wisdom",
+              "charisma"
+            ]
+          },
+          "success_text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "failure_text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "damage_on_success": {
+            "enum": [
+              "none",
+              "half",
+              "full"
+            ]
+          },
+          "damage_on_failure": {
+            "enum": [
+              "none",
+              "half",
+              "full"
+            ]
+          }
+        }
+      }
+    }
+  }
+}
