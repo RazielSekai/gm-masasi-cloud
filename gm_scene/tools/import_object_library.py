@@ -253,7 +253,7 @@ def inspect_svg(data: bytes, asset_id: str) -> dict[str, Any]:
                 fail(f"SVG içinde çalıştırılabilir/dış CSS yasak: {asset_id}")
             if "url(" in lowered:
                 for target in re.findall(r"url\((.*?)\)", lowered):
-                    if not target.strip("'""").startswith("#"):
+                    if not target.strip("'\"").startswith("#"):
                         fail(f"SVG dış paint/resource bağlantısı yasak: {asset_id}")
         if tag == "style" and node.text:
             css = node.text.lower().replace(" ", "")
