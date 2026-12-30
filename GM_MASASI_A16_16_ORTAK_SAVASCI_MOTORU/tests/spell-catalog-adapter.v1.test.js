@@ -310,3 +310,45 @@ test('level-gated attack-cantrip damage is absent below its tier and requested w
   assert.equal(result.event_drafts.length, 0);
   assert.equal(result.mechanical_result.targets[0].damage_applied, false);
 });
+
+
+test('versioned save-outcome overlay binds typed results without mutating canonical display text', () => {
+  const row = acidSplashRow();
+  delete row.effect_recipes[0].save.damage_on_success;
+  delete row.effect_recipes[0].save.damage_on_failure;
+  const adapted = CatalogAdapter.adaptCatalogRow(row, {
+    schema_version: 'spell-save-damage-outcomes.v1',
+    ruleset: 'D&D 5e 2014',
+    entries: [{
+      spell_id: 'acid_splash',
+      effect_id: 'acid_splash_dexterity_save_damage',
+      status: 'verified',
+      ability: 'dexterity',
+      success_text: 'Hasar yok.',
+      failure_text: '1d6 asit hasarı (karakter seviyesine göre yükselir).',
+      damage_on_success: 'none',
+      damage_on_failure: 'full',
+    }],
+  });
+  assert.equal(adapted.ok, true);
+  assert.equal(adapted.spell.effects[0].save.success, 'Hasar yok.');
+  assert.equal(adapted.spell.effects[0].save.failure, '1d6 asit hasarı (karakter seviyesine göre yükselir).');
+  assert.equal(adapted.spell.effects[0].save.damage_on_success, 'none');
+  assert.equal(adapted.spell.effects[0].save.damage_on_failure, 'full');
+
+  const mismatch = CatalogAdapter.adaptCatalogRow(row, {
+    schema_version: 'spell-save-damage-outcomes.v1',
+    ruleset: 'D&D 5e 2014',
+    entries: [{
+      spell_id: 'acid_splash',
+      effect_id: 'acid_splash_dexterity_save_damage',
+      status: 'verified',
+      ability: 'dexterity',
+      success_text: 'Yanlış metin',
+      failure_text: '1d6 asit hasarı (karakter seviyesine göre yükselir).',
+      damage_on_success: 'none',
+      damage_on_failure: 'full',
+    }],
+  });
+  assert.equal(mismatch.code, 'SAVE_OUTCOME_TEXT_MISMATCH');
+});
