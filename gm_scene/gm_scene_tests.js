@@ -283,7 +283,7 @@ T('24. On iki yeni mekân ailesinde 360 seed fiziksel yerleşim ve JSON denetimi
  let audited=0;
  for(const type of types)for(let i=0;i<30;i++){
   const seed='EXTENDED-LAYOUT-'+String(i).padStart(2,'0'),scene=G(type,seed);
-  A.strictEqual(scene.generatorVersion,'1.7.0',type+' motor sürümü');
+  A.strictEqual(scene.generatorVersion,'1.8.0',type+' motor sürümü');
   A.strictEqual(scene.schemaVersion,1,type+' kayıt şeması değişmemeli');
   const errors=E.auditExtendedScene(scene);
   A.strictEqual(errors.length,0,type+' '+seed+' yerleşim çakışması: '+errors.join('; '));
@@ -318,6 +318,137 @@ T('26. On iki yeni mekân küçük/standart/büyük harita sınırlarında çak�
   A.ok(svg.length>3000,type+' '+label+' SVG çıktısı eksik');
  }
  return'12 aile × 3 ölçek = 36 harita boyutu kontrolü';
+});
+
+
+T('27. On iki mekân için malzeme, kabartma, yüzey ve ışık ayrıntısı çiziliyor',()=>{
+ const types=['kale','maden','kanalizasyon','buyucu_kulesi','bataklik','col','tundra','harabe','gemi','malikane','kale_alti_zindan','tarikat_mabedi'];
+ const signatures={
+  kale:['art-stone','art-floor','stroke="#e1d6c5"'],
+  maden:['art-stone','filter="url(#glow)"','stroke="#b9ab92"'],
+  kanalizasyon:['art-floor','art-water-light','stroke="#c2bba9"'],
+  buyucu_kulesi:['art-floor','filter="url(#glow)"','stroke="#e4c9fa"'],
+  bataklik:['art-moss','stroke="#86b3a4"','stroke="#563c27"'],
+  col:['art-sand','stroke="#f1d29c"','stroke="#9fb36b"'],
+  tundra:['art-ice','stroke="#f4ffff"','stroke="#789b9e"'],
+  harabe:['art-floor','stroke="#d5c5a4"','stroke="#82945b"'],
+  gemi:['art-wood','stroke="#d4a56b"','stroke="#d8b47b"'],
+  malikane:['art-stone','art-floor','stroke="#d7e6d6"'],
+  kale_alti_zindan:['art-floor','art-stone','stroke="#e3c58e"'],
+  tarikat_mabedi:['art-floor','stroke="#d5b88e"','fill="#ffc66f"']
+ };
+ for(const type of types){
+  const scene=G(type,'ART-PASS-18');
+  const before=JSON.stringify(scene.geometry);
+  const svg=E.renderToString(scene,{zoom:true});
+  for(const part of signatures[type])A.ok(svg.includes(part),type+' çizim ayrıntısı eksik: '+part);
+  A.ok(svg.length>22000,type+' malzeme/çizim katmanı beklenenden az');
+  A.strictEqual(JSON.stringify(scene.geometry),before,type+' çizim geometriyi değiştirmemeli');
+  A.strictEqual(E.renderToString(scene,{zoom:true}),svg,type+' çizim deterministik olmalı');
+ }
+ return'12/12 ailede zemin/duvar malzemesi, çizgi/kabartma ve yerel ışık/çevre ayrıntısı doğrulandı';
+});
+
+
+T('28. On iki mekânda işleve özgü mimari ve eşya çizimleri üretiliyor',()=>{
+ const cases=[
+  ['kale','fill="#b58a57"'],
+  ['maden','fill="#77776e"'],
+  ['kanalizasyon','stroke="#d6c5a4"'],
+  ['buyucu_kulesi','fill="#5e4a72"'],
+  ['bataklik','fill="#517d4b"'],
+  ['col','fill="#6e573d"'],
+  ['tundra','fill="#859ba4"'],
+  ['harabe','fill="#8e8b7b"'],
+  ['gemi','stroke="#d9bd83"'],
+  ['malikane','fill="#d8e9da"'],
+  ['kale_alti_zindan','fill="#69616a"'],
+  ['tarikat_mabedi','fill="#be9772"']
+ ];
+ for(const [type,signature] of cases){
+  const scene=G(type,'ILLUSTRATED-PROPS-18'),before=JSON.stringify(scene.geometry);
+  const svg=E.renderToString(scene,{zoom:true});
+  A.ok(svg.includes(signature),type+' işleve özgü eşya/mimari çizimi eksik: '+signature);
+  A.strictEqual(JSON.stringify(scene.geometry),before,type+' dekoratif çizim geometriyi değiştirmemeli');
+ }
+ return'12/12 ailede mekân işlevine uygun somut eşya/mimari grubu çiziliyor';
+});
+
+
+T('29. On iki mekânda 1200 seed boyunca tanımlı geometri ve geçit açıklıkları doğrulanıyor',()=>{
+ const types=['kale','maden','kanalizasyon','buyucu_kulesi','bataklik','col','tundra','harabe','gemi','malikane','kale_alti_zindan','tarikat_mabedi'];
+ let checked=0;
+ for(const type of types)for(let i=0;i<100;i++){
+  const scene=G(type,'NO-OVERLAP-18-'+String(i).padStart(3,'0'));
+  const errors=E.auditExtendedScene(scene);
+  A.strictEqual(errors.length,0,type+' seed '+i+' çakışma: '+errors.join('; '));
+  checked++;
+ }
+ return checked+' sahnede tanımlı ana geometri ve geçit açıklığı kuralları geçti; SVG katman testleri ayrıca çalışır';
+});
+T('33. İlk beş mekâna özgü ayrıntı katmanı geometriyi değiştirmeden çiziliyor',()=>{
+ const cases=[['kale','data-batch-art="kale"'],['maden','data-batch-art="maden"'],['kanalizasyon','data-batch-art="kanalizasyon"'],['buyucu_kulesi','data-batch-art="buyucu_kulesi"'],['bataklik','data-batch-art="bataklik"']];
+ for(const [type,signature] of cases){
+  const scene=G(type,'BATCH-01-ART-CHECK'),before=J(scene.geometry),svg=E.renderToString(scene,{zoom:true});
+  A.ok(svg.includes('data-batch-art-pass="1"')&&svg.includes(signature),type+' yeni ayrıntı katmanı yok');
+  if(type==='buyucu_kulesi')A.ok(svg.includes('b1-wizard-star-mask')&&svg.includes('mask="url(#b1-wizard-star-mask)"'),'Büyücü Kulesi portal maskelemesi eksik');
+  A.ok(svg.length>25000,type+' yeni görsel ayrıntı SVG çıktısına eklenmedi');
+  A.strictEqual(J(scene.geometry),before,type+' çizim geometriyi değiştirdi');
+  A.strictEqual(E.renderToString(scene,{zoom:true}),svg,type+' çizim deterministik değil');
+ }
+ return'Kale, Maden, Kanalizasyon, Büyücü Kulesi ve Bataklıkta 5/5 ayrıntı katmanı ve geometri değişmezliği';
+});
+T('34. İlk beş mekânın ayrıntı katmanı farklı seedlerde kararlı ve geçerli',()=>{
+ const types=['kale','maden','kanalizasyon','buyucu_kulesi','bataklik'];
+ let count=0;
+ for(const type of types)for(let i=0;i<30;i++){
+  const scene=G(type,'BATCH-01-SEED-'+String(i).padStart(2,'0'));
+  const errors=E.auditExtendedScene(scene),svg=E.renderToString(scene,{zoom:true});
+  A.strictEqual(errors.length,0,type+' seed '+i+' geometri çakışması: '+errors.join('; '));
+  A.ok(svg.includes('data-batch-art-pass="1"')&&!svg.includes('NaN')&&!svg.includes('Infinity'),type+' seed '+i+' SVG geçersiz');
+  count++;
+ }
+ return count+' render çıktısı ve geometri denetimi başarılı';
+});
+T('32. Tarikat Mabedi nöbet noktaları ve koruma taşları geçitleri açık bırakıyor',()=>{
+ const seeds=['GMMS-REMAINING-12-17-TARIKAT_MABEDI-01','GMMS-REMAINING-12-17-TARIKAT_MABEDI-02',...Array.from({length:100},(_,i)=>'CULT-PASSAGE-CLEAR-'+i)];
+ const pointSeg=(p,a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy,t=l?Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/l)):0;return Math.hypot(p.x-(a.x+t*dx),p.y-(a.y+t*dy));};
+ const near=(paths,p,pad)=>paths.some(path=>path.slice(1).some((b,i)=>pointSeg(p,path[i],b)<pad));
+ for(const seed of seeds){
+  const g=G('tarikat_mabedi',seed).geometry;
+  for(const p of g.guardPosts)A.ok(!near(g.passages,p,1.15),seed+' nöbet noktası geçidi kapatıyor');
+  for(const p of g.wardStones)A.ok(!near(g.passages,p,1.15),seed+' koruma taşı geçidi kapatıyor');
+  for(let i=0;i<g.guardPosts.length;i++)for(let j=i+1;j<g.guardPosts.length;j++)
+   A.ok(Math.hypot(g.guardPosts[i].x-g.guardPosts[j].x,g.guardPosts[i].y-g.guardPosts[j].y)>=1.2,seed+' nöbet noktaları çakışıyor');
+  for(let i=0;i<g.wardStones.length;i++)for(let j=i+1;j<g.wardStones.length;j++)
+   A.ok(Math.hypot(g.wardStones[i].x-g.wardStones[j].x,g.wardStones[i].y-g.wardStones[j].y)>=1.2,seed+' koruma taşları çakışıyor');
+  for(const p of g.guardPosts)for(const q of g.wardStones)
+   A.ok(Math.hypot(p.x-q.x,p.y-q.y)>=1.2,seed+' nöbet noktası ve koruma taşı çakışıyor');
+ }
+ return seeds.length+' tarikat sahnesinde nöbet/koruma dekoru geçitlerden ve birbirinden ayrıldı';
+});
+T('31. Tarikat Mabedi ritüel çizgileri sunak yüzeyinin altında kalıyor',()=>{
+ const seeds=['GMMS-REMAINING-12-17-TARIKAT_MABEDI-01',...Array.from({length:30},(_,i)=>'RITUAL-ALTAR-LAYER-'+i)];
+ for(const seed of seeds){
+  const scene=G('tarikat_mabedi',seed),g=scene.geometry,svg=E.renderToString(scene);
+  const surface='<rect x="'+g.altar.x+'" y="'+g.altar.y+'" width="'+g.altar.w+'" height="'+g.altar.h+'" fill="#a98a76" stroke="#24151f" stroke-width=".12"/>';
+  const surfaceIndex=svg.lastIndexOf(surface);
+  const rayIndex=svg.lastIndexOf('stroke="#b78d69"');
+  const engravingIndex=svg.lastIndexOf('stroke="#e2ccb0"');
+  A.ok(rayIndex>=0&&surfaceIndex>rayIndex,seed+' sunak ritüel çizgilerinin üstünde çizilmiyor');
+  A.ok(engravingIndex>surfaceIndex,seed+' sunak işlemesi yüzeyin üstünde çizilmiyor');
+ }
+ return'31 ritüel sahnesinde ışınlar sunak yüzeyini kirletmiyor; sunak işlemesi üst katmanda';
+});
+T('30. Gemi arma çizgileri kabin ve ambar alanlarından kırpılıyor',()=>{
+ const samples=(path,step=.12)=>{const out=[];for(let j=1;j<path.length;j++){const a=path[j-1],b=path[j],n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/step));for(let k=0;k<=n;k++){const t=k/n;out.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});}}return out;};
+ const inside=(b,p,pad=.04)=>p.x>=b.x-pad&&p.x<=b.x+b.w+pad&&p.y>=b.y-pad&&p.y<=b.y+b.h+pad;
+ for(let i=0;i<60;i++){
+  const s=G('gemi','RIGGING-CLEAR-'+i),g=s.geometry,obstacles=[...g.rooms,...g.hatches,...g.sails.map(p=>({x:p.x,y:p.y,w:p.w,h:p.h}))];
+  for(const path of g.rigging)for(const p of samples(path))for(const b of obstacles)
+   A.ok(!inside(b,p),'Gemi arma halatı oda/ambar alanına giriyor: seed '+i);
+ }
+ return'60 seed boyunca arma çizgileri kabin, ambar ve yelken yüzeylerine girmedi';
 });
 
 for(const r of R)console.log(r[0].padEnd(6),r[1],r[2]?'→ '+r[2]:'');console.log('\nSonuç:',R.filter(r=>r[0]==='GEÇTİ').length+'/'+R.length,'geçti');process.exit(R.some(r=>r[0]==='KALDI')?1:0);
