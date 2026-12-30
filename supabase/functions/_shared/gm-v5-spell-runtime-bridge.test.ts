@@ -270,7 +270,7 @@ function saveGlobals() {
   root.GMSpellCatalogAdapterV1 = { adaptCatalogRow: (row: Record<string, unknown>) => ({
     ok: true,
     spell: {
-      id: row.spell_id, name_tr: row.name_tr, level: row.spell_level,
+      id: row.spell_id, ruleset: "dnd5e-2014", name_tr: row.name_tr, level: row.spell_level,
       casting_time: { kind: row.casting_time_kind }, components: row.components,
       material: row.material, concentration: row.concentration, ritual: row.ritual,
       effects: row.effect_recipes,
