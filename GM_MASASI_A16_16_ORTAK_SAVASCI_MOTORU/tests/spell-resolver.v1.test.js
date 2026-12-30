@@ -764,10 +764,10 @@ test('saving throw auto-failure overrides a total that would otherwise meet the 
     save: { ability: 'dexterity', success: 'none', failure: 'full' },
   };
   const damage = receipt('save_auto_failure', 'npc-1', 'damage', {
-    dice_expression: '1d6', total: 5, critical: false,
+    scope: 'target', dice_expression: '1d6', total: 5, critical: false,
   });
   const save = receipt('save_auto_failure', 'npc-1', 'saving_throw', {
-    total: 18, ability: 'dexterity', success: false, auto_failure: true,
+    scope: 'target', total: 18, ability: 'dexterity', success: false, auto_failure: true,
   });
   const result = Resolver.resolve(base(effect, {
     save_dc: 12,
