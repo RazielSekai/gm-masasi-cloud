@@ -31,12 +31,16 @@ DECLARE
   v_spell_receipt_id uuid;
   v_engine_context jsonb;
   v_attempt integer;
+  v_expected_roll_count integer;
 BEGIN
   IF to_regclass('gm_combat.spell_catalog_v1') IS NULL
      OR to_regprocedure('public.gm_v5_cast_spell_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,jsonb,jsonb)') IS NULL
-     OR to_regprocedure('public.gm_v5_cast_spell_owner_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,jsonb,jsonb,uuid)') IS NULL
+     OR to_regprocedure('public.gm_v5_cast_spell_owner_v2(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,jsonb,jsonb,uuid)') IS NULL
+     OR to_regprocedure('public.gm_v5_cast_spell_owner_v2(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,jsonb,jsonb,uuid)') IS NULL
      OR to_regprocedure('public.s02_roll_gm_spell_attack_v1(text,text,integer)') IS NULL
      OR to_regprocedure('public.gm_v5_get_spell_engine_context_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,text,integer,uuid,uuid,text)') IS NULL
+     OR to_regprocedure('public.gm_v5_get_spell_engine_context_v2(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,text,integer,uuid,uuid,text)') IS NULL
+     OR to_regclass('gm_s02.spell_roll_receipts') IS NULL
      OR to_regprocedure('gm_combat.spell_slot_total_v1(text,text,integer,integer,jsonb)') IS NULL THEN
     RAISE EXCEPTION 'V5_SPELL_CAST_RPC_SURFACE_MISSING';
   END IF;
@@ -185,10 +189,11 @@ BEGIN
     RAISE EXCEPTION 'S02_SPELL_ATTACK_ROLL_RECEIPT_INVALID: %',v_s02_result;
   END IF;
   v_spell_receipt_id:=(v_s02_result->>'receipt_id')::uuid;
+  v_expected_roll_count:=CASE WHEN (v_s02_result->'result'->>'hit')::boolean THEN 2 ELSE 1 END;
 
   -- The real S-02 receipt, approved character sheet, live turn, and target
   -- snapshots must be readable by the Spell Engine without mutating combat.
-  v_engine_context:=public.gm_v5_get_spell_engine_context_v1(
+  v_engine_context:=public.gm_v5_get_spell_engine_context_v2(
     v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
     v_encounter.revision,v_binding.revision,v_turn.revision,
     v_pc,'inflict_wounds',1,v_spell_receipt_id,
@@ -198,7 +203,17 @@ BEGIN
   IF v_engine_context->>'status'<>'ready'
      OR v_engine_context->'catalog_row'->>'spell_id'<>'inflict_wounds'
      OR v_engine_context->'receipt'->>'id' IS DISTINCT FROM v_spell_receipt_id::text
-     OR v_engine_context->'target_state'->>'actor_id' IS DISTINCT FROM 'npc:bandit' THEN
+     OR v_engine_context->'target_state'->>'actor_id' IS DISTINCT FROM 'npc:bandit'
+     OR jsonb_array_length(v_engine_context->'roll_receipts') <> v_expected_roll_count
+     OR EXISTS (
+       SELECT 1 FROM jsonb_array_elements(v_engine_context->'roll_receipts') r
+        WHERE r->>'target_id'<>'npc:bandit'
+          OR (r->>'target_state_revision')::bigint <>
+             (v_engine_context->'target_state'->>'state_revision')::bigint
+          OR r->>'spell_id'<>'inflict_wounds'
+          OR (r->>'encounter_revision')::bigint<>v_encounter.revision
+          OR (r->>'sheet_revision')::bigint<>v_binding.revision
+     ) THEN
     RAISE EXCEPTION 'V5_SPELL_ENGINE_CONTEXT_READ_FAILED: %',v_engine_context;
   END IF;
 
@@ -216,7 +231,7 @@ BEGIN
    WHERE id=v_pc AND room_id=v_room;
   SELECT count(*) INTO v_before_event_count
     FROM gm_combat.domain_events WHERE room_id=v_room;
-  v_result:=public.gm_v5_cast_spell_owner_v1(
+  v_result:=public.gm_v5_cast_spell_owner_v2(
     v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
     v_encounter.revision,v_binding.revision,v_turn.revision,
     v_gm,v_pc,
@@ -248,7 +263,7 @@ BEGIN
      AND actor_id=v_pc::text;
 
   -- The old GM-attested route must not bypass S-02 for an immediate spell attack.
-  v_result:=public.gm_v5_cast_spell_owner_v1(
+  v_result:=public.gm_v5_cast_spell_owner_v2(
     v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
     v_encounter.revision,v_binding.revision,v_turn.revision,
     v_gm,v_pc,
@@ -283,7 +298,7 @@ BEGIN
   -- The owner receives only the receipt ID. Client/GM totals are empty.
   v_attacks:='[]'::jsonb;
   v_effects:='[]'::jsonb;
-  v_result:=public.gm_v5_cast_spell_owner_v1(
+  v_result:=public.gm_v5_cast_spell_owner_v2(
     v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
     v_encounter.revision,v_binding.revision,v_turn.revision,
     v_gm,v_pc,
@@ -318,6 +333,39 @@ BEGIN
   IF v_state.hit_points<>greatest(0,v_before_hp-(v_s02_result->'result'->>'damage_total')::integer) THEN
     RAISE EXCEPTION 'V5_SPELL_CAST_FOLLOWUP_DAMAGE_NOT_ATOMICALLY_APPLIED: %',row_to_json(v_state);
   END IF;
+  IF EXISTS (
+     SELECT 1 FROM gm_s02.spell_roll_receipts r
+      WHERE r.parent_receipt_id=v_spell_receipt_id
+        AND (r.operation_id IS DISTINCT FROM '63000000-0000-4000-8000-000000000101'::uuid
+          OR r.request_digest IS DISTINCT FROM 'sha256:'||repeat('a',64)
+          OR r.applied_at IS NULL)
+   ) OR (SELECT count(*) FROM gm_s02.spell_roll_receipts
+          WHERE parent_receipt_id=v_spell_receipt_id) <> v_expected_roll_count THEN
+     RAISE EXCEPTION 'V5_TYPED_SPELL_ROLLS_NOT_BOUND_TO_OPERATION';
+   END IF;
+   -- The persisted receipt shape admits target-bound typed 2014 saving throws.
+   SELECT * INTO v_state FROM gm_combat.combatant_states
+    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id='npc:bandit';
+   INSERT INTO gm_s02.spell_roll_receipts(
+     parent_receipt_id,room_id,member_id,encounter_id,encounter_revision,
+     sheet_revision,turn_no,spell_id,effect_id,kind,scope,target_actor_id,
+     target_state_revision,ability,save_dc,natural_roll,total,dice,success
+   ) VALUES (
+     v_spell_receipt_id,v_room,v_pc,v_encounter.encounter_id,v_encounter.revision,
+     v_binding.revision,(SELECT turn_no FROM public.dnd_rooms WHERE id=v_room),
+     'inflict_wounds','save_receipt_contract_test','saving_throw','target',
+     'npc:bandit',v_state.state_revision,'dex',12,14,15,'[14]'::jsonb,true
+   );
+   IF NOT EXISTS (
+     SELECT 1 FROM gm_s02.spell_roll_receipts
+      WHERE parent_receipt_id=v_spell_receipt_id
+        AND kind='saving_throw' AND effect_id='save_receipt_contract_test'
+        AND ability='dex' AND save_dc=12 AND success=true
+        AND target_actor_id='npc:bandit'
+   ) THEN RAISE EXCEPTION 'V5_TYPED_SPELL_SAVE_RECEIPT_NOT_STORED'; END IF;
+   DELETE FROM gm_s02.spell_roll_receipts
+    WHERE parent_receipt_id=v_spell_receipt_id AND effect_id='save_receipt_contract_test';
+
   IF v_result->>'roll_authority'<>'s02_server'
      OR v_result->>'s02_spell_receipt_id' IS DISTINCT FROM v_spell_receipt_id::text THEN
     RAISE EXCEPTION 'V5_SPELL_CAST_DID_NOT_BIND_S02_RECEIPT: %',v_result;
@@ -339,7 +387,7 @@ BEGIN
   SELECT * INTO v_binding FROM gm_s02.bindings WHERE room_id=v_room AND member_id=v_pc;
   SELECT * INTO v_turn FROM gm_combat.turn_economy
    WHERE encounter_id=v_encounter.encounter_id AND room_id=v_room;
-  v_duplicate:=public.gm_v5_cast_spell_owner_v1(
+  v_duplicate:=public.gm_v5_cast_spell_owner_v2(
     v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
     v_encounter.revision,v_binding.revision,v_turn.revision,
     v_gm,v_pc,
@@ -354,7 +402,7 @@ BEGIN
      OR v_duplicate->>'result_id' IS DISTINCT FROM v_result->>'result_id' THEN
     RAISE EXCEPTION 'V5_SPELL_CAST_IDEMPOTENT_REPLAY_INVALID: %',v_duplicate;
   END IF;
-  v_duplicate:=public.gm_v5_cast_spell_owner_v1(
+  v_duplicate:=public.gm_v5_cast_spell_owner_v2(
     v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
     v_encounter.revision,v_binding.revision,v_turn.revision,
     v_gm,v_pc,
@@ -402,7 +450,7 @@ BEGIN
     RAISE EXCEPTION 'S02_SECOND_SLOT_SPELL_RECEIPT_INVALID: %',v_s02_result;
   END IF;
   v_spell_receipt_id:=(v_s02_result->>'receipt_id')::uuid;
-  v_result:=public.gm_v5_cast_spell_owner_v1(
+  v_result:=public.gm_v5_cast_spell_owner_v2(
     v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
     v_encounter.revision,v_binding.revision,v_turn.revision,
     v_gm,v_pc,
