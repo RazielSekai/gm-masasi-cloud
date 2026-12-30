@@ -32,6 +32,15 @@ DECLARE
   v_engine_context jsonb;
   v_attempt integer;
   v_expected_roll_count integer;
+  v_save_result jsonb;
+  v_save_context jsonb;
+  v_save_receipt_id uuid;
+  v_save_effect_id text;
+  v_expected_save_dc integer;
+  v_expected_save_total integer;
+  v_expected_save_bonus integer;
+  v_expected_save_natural integer;
+  v_expected_save_prof integer;
 BEGIN
   IF to_regclass('gm_combat.spell_catalog_v1') IS NULL
      OR to_regprocedure('public.gm_v5_cast_spell_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,jsonb,jsonb)') IS NULL
@@ -40,6 +49,10 @@ BEGIN
      OR to_regprocedure('public.s02_roll_gm_spell_attack_v1(text,text,integer)') IS NULL
      OR to_regprocedure('public.gm_v5_get_spell_engine_context_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,text,integer,uuid,uuid,text)') IS NULL
      OR to_regprocedure('public.gm_v5_get_spell_engine_context_v2(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,text,integer,uuid,uuid,text)') IS NULL
+     OR to_regprocedure('public.s02_roll_gm_spell_save_v1(text,text,integer)') IS NULL
+     OR to_regprocedure('public.gm_v5_get_spell_save_receipt_context_v1(uuid,uuid,uuid,uuid,bigint,bigint)') IS NULL
+     OR to_regprocedure('gm_combat.has_saving_throw_proficiency_2014(jsonb,text)') IS NULL
+     OR to_regprocedure('gm_combat.saving_throw_bonus_2014(jsonb,text)') IS NULL
      OR to_regclass('gm_s02.spell_roll_receipts') IS NULL
      OR to_regprocedure('gm_combat.spell_slot_total_v1(text,text,integer,integer,jsonb)') IS NULL THEN
     RAISE EXCEPTION 'V5_SPELL_CAST_RPC_SURFACE_MISSING';
@@ -753,6 +766,84 @@ BEGIN
      OR (SELECT count(*) FROM gm_combat.domain_events
         WHERE operation_id='63000000-0000-4000-8000-000000000107')<>v_before_event_count THEN
     RAISE EXCEPTION 'V5_SPELL_CAST_ATOMIC_ROLLBACK_INCOMPLETE';
+  END IF;
+
+  -- GM marker -> approved character snapshots -> S-02 saving-throw receipt.
+  SELECT recipe.value->>'effect_id' INTO v_save_effect_id
+    FROM gm_combat.spell_catalog_v1 spell,
+         jsonb_array_elements(spell.effect_recipes) recipe(value)
+   WHERE spell.spell_id='sacred_flame' AND spell.status='verified'
+     AND spell.ruleset='dnd5e-2014' AND recipe.value->>'kind'='damage'
+     AND recipe.value->'save' IS NOT NULL
+     AND recipe.value->'trigger'->>'event_type'='spell_cast'
+     AND recipe.value->'target'->>'role'='selected_target'
+   LIMIT 1;
+  IF v_save_effect_id IS NULL THEN RAISE EXCEPTION 'S02_TEST_SAVE_SPELL_EFFECT_MISSING'; END IF;
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES(v_room,v_room_row.turn_no-1,v_gm,'gm',
+    'Kutsal Alev. [[BUYU_KURTARMA:'||v_pc::text||':'||v_pc::text||
+    ':sacred_flame:'||v_save_effect_id||']]','party');
+
+  v_save_result:=public.s02_roll_gm_spell_save_v1(v_room_code,v_room_invite,0);
+  v_save_receipt_id:=(v_save_result->>'receipt_id')::uuid;
+  IF v_save_result->>'status'<>'resolved'
+     OR v_save_result->'result'->>'roll_kind'<>'spell_saving_throw'
+     OR v_save_result->'result'->>'spell_id'<>'sacred_flame'
+     OR v_save_result->'result'->>'ability'<>'dex'
+     OR v_save_result->'result'->>'target_actor_id'<>v_pc::text
+     OR v_save_receipt_id IS NULL
+     OR jsonb_array_length(v_save_result->'result'->'dice') NOT BETWEEN 1 AND 2 THEN
+    RAISE EXCEPTION 'S02_SPELL_SAVE_RESULT_INVALID: %',v_save_result;
+  END IF;
+
+  v_expected_save_prof:=2+floor(((v_binding.approved_sheet->>'level')::integer-1)::numeric/4)::integer;
+  v_expected_save_bonus:=
+    floor(((v_binding.approved_sheet->'abilityScores'->>'dex')::integer-10)::numeric/2)::integer
+    + CASE WHEN gm_combat.has_saving_throw_proficiency_2014(v_binding.approved_sheet,'dex')
+        THEN v_expected_save_prof ELSE 0 END
+    + gm_combat.saving_throw_bonus_2014(v_binding.approved_sheet,'dex');
+  v_expected_save_dc:=
+    8 + floor(((v_binding.approved_sheet->'abilityScores'->>'int')::integer-10)::numeric/2)::integer
+      + 2 + floor(((v_binding.approved_sheet->>'level')::integer-1)::numeric/4)::integer;
+  v_expected_save_natural:=(v_save_result->'result'->>'natural')::integer;
+  v_expected_save_total:=(v_save_result->'result'->>'total')::integer;
+  IF (v_save_result->'result'->>'save_dc')::integer<>v_expected_save_dc
+     OR v_expected_save_total<>v_expected_save_natural+v_expected_save_bonus
+     OR (v_save_result->'result'->>'success')::boolean IS DISTINCT FROM
+       (NOT coalesce((v_save_result->'result'->>'auto_failure')::boolean,false)
+        AND v_expected_save_total>=v_expected_save_dc) THEN
+    RAISE EXCEPTION 'S02_SPELL_SAVE_2014_DC_OR_BONUS_INVALID: %',v_save_result;
+  END IF;
+
+  -- A repeated click returns the original result; it does not roll a second d20.
+  v_duplicate:=public.s02_roll_gm_spell_save_v1(v_room_code,v_room_invite,0);
+  IF v_duplicate->>'receipt_id' IS DISTINCT FROM v_save_receipt_id::text
+     OR v_duplicate->'result' IS DISTINCT FROM v_save_result->'result' THEN
+    RAISE EXCEPTION 'S02_SPELL_SAVE_DUPLICATE_REROLLED: %',v_duplicate;
+  END IF;
+
+  SELECT * INTO v_encounter FROM gm_combat.encounters
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  SELECT * INTO v_state FROM gm_combat.combatant_states
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc::text;
+  v_save_context:=public.gm_v5_get_spell_save_receipt_context_v1(
+    v_room,v_encounter.encounter_id,v_pc,v_save_receipt_id,
+    v_encounter.revision,v_state.state_revision
+  );
+  IF v_save_context->>'status'<>'ready'
+     OR v_save_context->>'spell_id'<>'sacred_flame'
+     OR v_save_context->'roll_receipt'->>'kind'<>'saving_throw'
+     OR v_save_context->'roll_receipt'->>'target_state_revision'<>v_state.state_revision::text
+     OR v_save_context->'roll_receipt'->>'caster_member_id'<>v_pc::text THEN
+    RAISE EXCEPTION 'S02_SPELL_SAVE_TYPED_CONTEXT_INVALID: %',v_save_context;
+  END IF;
+  v_save_context:=public.gm_v5_get_spell_save_receipt_context_v1(
+    v_room,v_encounter.encounter_id,v_pc,v_save_receipt_id,
+    v_encounter.revision,v_state.state_revision+1
+  );
+  IF v_save_context->>'status'<>'conflict'
+     OR v_save_context->>'error_code'<>'SPELL_SAVE_TARGET_OR_CASTER_SNAPSHOT_CHANGED' THEN
+    RAISE EXCEPTION 'S02_SPELL_SAVE_STALE_TARGET_REVISION_ACCEPTED: %',v_save_context;
   END IF;
 END;
 $spell_cast$;
