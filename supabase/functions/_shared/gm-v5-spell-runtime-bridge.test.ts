@@ -193,30 +193,30 @@ import { preflightSpellSaveCast } from "./gm-v5-spell-runtime-bridge.ts";
 
 function saveContext(success = false, damageOutcome = "half") {
   const damageEffect = {
-    effect_id: "acid_splash_damage",
+    effect_id: "sacred_flame_dexterity_save_radiant_damage",
     kind: "damage",
     trigger: { event_type: "spell_cast", actor_role: "caster", activation: "automatic" },
     target: {
       entity_type: "creature", role: "selected_target",
       count: { minimum: 1, maximum: 1, unit: "creatures" }, area: null,
     },
-    damage: { dice: "1d6", type: "acid" },
+    damage: { dice: "2d8", type: "radiant" },
     save: {
-      ability: "dex", damage_on_success: success ? damageOutcome : "none",
+      ability: "dexterity", damage_on_success: success ? damageOutcome : "none",
       damage_on_failure: success ? "none" : damageOutcome,
     },
   };
   return {
     status: "ready",
     catalog_row: {
-      spell_id: "acid_splash", name_tr: "Asit Sıçraması", spell_level: 0,
+      spell_id: "sacred_flame", name_tr: "Kutsal Alev", spell_level: 0,
       casting_time_kind: "action", concentration: false, ritual: false,
       components: { verbal: true, somatic: true, material: false },
       material: { required: false, cost_gp: null, consumed: false, description_tr: null },
       effect_recipes: [damageEffect], status: "verified", ruleset: "dnd5e-2014",
     },
     approved_sheet: {
-      class: "Wizard", level: "5", spellcasting: { castingAbility: "int", cantrips: ["acid_splash"] },
+      class: "Wizard", level: "5", spellcasting: { castingAbility: "int", cantrips: ["sacred_flame"] },
     },
     encounter: { revision: 8, initiative_state: { status: "active", turn_id: "turn-1", current_actor_id: "member-caster" } },
     turn: { turn_id: "turn-1", revision: 3, action_used: false, bonus_action_used: false, reaction_used: false },
@@ -224,21 +224,21 @@ function saveContext(success = false, damageOutcome = "half") {
     target_state: { actor_id: "member-target", actor_type: "player", armor_class: 13, state_revision: 9 },
     damage_context: {
       receipt_id: "45000000-0000-4000-8000-000000000001",
-      effect_id: "acid_splash_damage", spell_id: "acid_splash",
+      effect_id: "sacred_flame_dexterity_save_radiant_damage", spell_id: "sacred_flame",
       kind: "damage", scope: "target", target_id: "member-target",
-      target_state_revision: 9, dice_expression: "1d6", critical: false,
-      total: 4, dice: [4], operation_id: null, request_digest: null, applied_at: null,
+      target_state_revision: 9, dice_expression: "2d8", critical: false,
+      total: 5, dice: [2, 3], operation_id: null, request_digest: null, applied_at: null,
     },
     save_context: {
-      status: "ready", spell_id: "acid_splash", effect_id: "acid_splash_damage",
+      status: "ready", spell_id: "sacred_flame", effect_id: "sacred_flame_dexterity_save_radiant_damage",
       target_id: "member-target", target_state_revision: 9, save_dc: 14,
       roll_receipt: {
         receipt_id: "44000000-0000-4000-8000-000000000001",
         parent_receipt_id: "43000000-0000-4000-8000-000000000001",
-        spell_id: "acid_splash", effect_id: "acid_splash_damage", kind: "saving_throw",
+        spell_id: "sacred_flame", effect_id: "sacred_flame_dexterity_save_radiant_damage", kind: "saving_throw",
         scope: "target", target_id: "member-target", target_state_revision: 9,
         ability: "dex", dc: 14, natural: 7, total: success ? 16 : 11,
-        success, dice: [7], operation_id: null, request_digest: null, applied_at: null,
+        success, auto_failure: false, dice: [7], operation_id: null, request_digest: null, applied_at: null,
       },
     },
   };
@@ -247,10 +247,10 @@ const saveRequest = {
   ...request,
   payload: {
     ...request.payload,
-    spell_id: "acid_splash", slot_level: 0,
+    spell_id: "sacred_flame", slot_level: 0,
     s02_receipt_id: "43000000-0000-4000-8000-000000000001",
     save_target_member_id: "member-target",
-    save_effect_id: "acid_splash_damage",
+    save_effect_id: "sacred_flame_dexterity_save_radiant_damage",
     expected_target_state_revision: 9,
   },
 };
@@ -292,7 +292,7 @@ function saveGlobals() {
         status: "resolved",
         event_drafts: [{
           effectId: effect.effect_id, targetActorId: "member-target", eventType: "damage",
-          payload: { amount, damageType: "acid", magical: true },
+          payload: { amount, damageType: "radiant", magical: true },
         }],
       };
     },
@@ -303,7 +303,7 @@ Deno.test("save-cast preflight uses a server-owned typed save receipt and return
   const data = saveContext(false, "half");
   const result = await preflightSpellSaveCast(fetchWith(data), "https://example.supabase.co", "service-role", saveRequest);
   assertEquals(result.ok, true);
-  assertEquals((result.owner_effects as Record<string, unknown>[])[0].amount, 3);
+  assertEquals((result.owner_effects as Record<string, unknown>[])[0].amount, 2);
   assertEquals((result.summary as Record<string, unknown>).save_success, false);
 });
 Deno.test("save-cast preflight rejects cross-target save receipts", async () => {
