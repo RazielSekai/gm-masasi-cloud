@@ -2602,11 +2602,13 @@ function validateSceneObjects(s,manifest){
    const parent=map.get(parentId),pa=parent&&entityAsset(parent,manifest);
    if(!parent||parent.kind!=='object'||!pa)throw new Error('Üst nesne bulunamadı veya asset tabanlı nesne değil.');
    if(e.surfaceId&&!pa.gameplayProperties.supportsItems)throw new Error('Bu nesne destek yüzeyi olarak eşya taşıyamaz.');
-   const poly=footprintPolygon(a,e.x,e.y,e.rotation||0),px=-pa.anchor.x*pa.footprintW,py=-pa.anchor.y*pa.footprintH;
+   const poly=footprintPolygon(a,e.x,e.y,e.rotation||0),visual=visualFootprintPolygon(a,e.x,e.y,e.rotation||0),px=-pa.anchor.x*pa.footprintW,py=-pa.anchor.y*pa.footprintH;
    if(poly.some(v=>v.x<px-1e-7||v.y<py-1e-7||v.x>px+pa.footprintW+1e-7||v.y>py+pa.footprintH+1e-7))throw new Error('Üst yüzeye yerleştirilen eşya yüzey sınırlarını aşıyor.');
+   if(visual.some(v=>v.x<px-1e-7||v.y<py-1e-7||v.x>px+pa.footprintW+1e-7||v.y>py+pa.footprintH+1e-7))throw new Error('Üst yüzeye yerleştirilen eşyanın görsel footprint alanı yüzeyi aşıyor.');
   }else{
-   const poly=footprintPolygon(a,p.x,p.y,p.rotation),xs=poly.map(v=>v.x),ys=poly.map(v=>v.y);
+   const poly=footprintPolygon(a,p.x,p.y,p.rotation),visual=visualFootprintPolygon(a,p.x,p.y,p.rotation),xs=poly.map(v=>v.x),ys=poly.map(v=>v.y),vxs=visual.map(v=>v.x),vys=visual.map(v=>v.y);
    if(Math.min(...xs)<-1e-7||Math.min(...ys)<-1e-7||Math.max(...xs)>s.width+1e-7||Math.max(...ys)>s.height+1e-7)throw new Error('Nesne footprint alanı harita sınırlarını aşıyor.');
+   if(Math.min(...vxs)<-1e-7||Math.min(...vys)<-1e-7||Math.max(...vxs)>s.width+1e-7||Math.max(...vys)>s.height+1e-7)throw new Error('Nesnenin görsel footprint alanı harita sınırlarını aşıyor.');
   }
  }
  const blockers=s.entities.filter(e=>e.assetId&&!e.parentId&&!e.surfaceId&&entityAsset(e,manifest).gameplayProperties.blocksMovement);
