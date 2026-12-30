@@ -295,6 +295,25 @@ BEGIN
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
 
   PERFORM set_config('request.jwt.claim.sub',v_player_one::text,true);
+  IF gm_s02.member(v_room) IS DISTINCT FROM v_pc_one THEN
+    RAISE EXCEPTION 'S02_OA_2014_ROGUE_MEMBER_BINDING_MISMATCH: %',gm_s02.member(v_room);
+  END IF;
+  -- The Cunning Action owner intentionally reads the authoritative combatant snapshot.
+  UPDATE gm_combat.combatant_states
+     SET sheet_snapshot=coalesce(sheet_snapshot,'{}'::jsonb)
+           ||jsonb_build_object('class','Rogue','level',2,'speed',30,'size','Medium'),
+         state_revision=state_revision+1
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+     AND actor_id=gm_s02.member(v_room)::text;
+  IF NOT EXISTS (
+    SELECT 1 FROM gm_combat.combatant_states
+     WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+       AND actor_id=gm_s02.member(v_room)::text
+       AND lower(coalesce(sheet_snapshot->>'class',''))='rogue'
+       AND sheet_snapshot->>'level'='2'
+  ) THEN
+    RAISE EXCEPTION 'S02_OA_2014_ROGUE_COMBATANT_SNAPSHOT_INVALID';
+  END IF;
   v_disengage:=public.s02_rogue_cunning_action_v1(
     'GME2E16','fixture-invite-16','75300000-0000-4000-8000-000000000004',
     v_encounter_revision,v_turn_revision,'disengage'
