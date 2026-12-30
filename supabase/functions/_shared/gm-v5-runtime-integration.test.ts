@@ -2579,7 +2579,7 @@ Deno.test("GM Runtime signs save-cast target and effect revisions into the Owner
       }
       if (url.endsWith("/rest/v1/rpc/gm_v5_get_runtime_verification_key_v1")) {
         return json({
-          status: "active", key_id: "runtime-key-save-01", algorithm: "ES256",
+          status: "active", key_id: "runtime-key-01", algorithm: "ES256",
           public_jwk: pair.publicJwk, not_before_ms: NOW - 60_000, not_after_ms: null,
         });
       }
