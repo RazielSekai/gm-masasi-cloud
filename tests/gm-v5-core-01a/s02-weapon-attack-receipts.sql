@@ -1238,18 +1238,27 @@ BEGIN
           state_revision=state_revision+1,updated_at=clock_timestamp()
     WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_goblin;
 
-   -- Natural 1 must miss even against AC 1; set AC 40 here so the assertion
-   -- also proves the server reports the natural face rather than inferred total.
+   -- Natural 1 must miss even when its numeric total meets the target AC.
+   UPDATE gm_combat.combatant_states
+      SET armor_class=1,state_revision=state_revision+1,updated_at=clock_timestamp()
+    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_goblin;
    v_expected_natural:=0;
    FOR v_attempt IN 1..400 LOOP
-     PERFORM setseed((v_attempt::double precision-200.5)/200.5);
-     v_marker:=format('[[SALDIRI_ISTEGI:%s:%s:%s:normal]]',
-       v_pc_two::text,v_goblin,'weapon-short-sword-pc2');
-     INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
-     VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Doğal 1 sınır testi. '||v_marker,'party')
-     RETURNING id INTO v_gm_message_id;
-     v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
-     v_expected_natural:=(v_result->'result'->>'natural')::integer;
+     BEGIN
+       PERFORM setseed((v_attempt::double precision-200.5)/200.5);
+       v_marker:=format('[[SALDIRI_ISTEGI:%s:%s:%s:normal]]',
+         v_pc_two::text,v_goblin,'weapon-short-sword-pc2');
+       INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+       VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Doğal 1 sınır testi. '||v_marker,'party')
+       RETURNING id INTO v_gm_message_id;
+       v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
+       v_expected_natural:=(v_result->'result'->>'natural')::integer;
+       -- Roll receipts are deliberately rolled back after inspecting the real
+       -- RPC result, so the next independent trial has no pending prior receipt.
+       RAISE EXCEPTION USING ERRCODE='PZ001',MESSAGE='rollback natural-1 trial';
+     EXCEPTION WHEN SQLSTATE 'PZ001' THEN
+       NULL;
+     END;
      EXIT WHEN v_expected_natural=1;
    END LOOP;
    IF v_expected_natural<>1
@@ -1257,22 +1266,32 @@ BEGIN
       OR v_result->'result'->>'natural_20'<>'false'
       OR v_result->'result'->>'critical'<>'false'
       OR v_result->'result'->>'hit'<>'false'
+      OR (v_result->'result'->>'target_ac')::integer<>1
+      OR (v_result->'result'->>'total')::integer<(v_result->'result'->>'target_ac')::integer
       OR jsonb_array_length(v_result->'result'->'damage_dice')<>0
       OR (v_result->'result'->>'damage_total')::integer<>0 THEN
      RAISE EXCEPTION 'S02_NATURAL_1_MUST_MISS_WITHOUT_DAMAGE: %',v_result;
    END IF;
 
-   -- Natural 20 must hit regardless of AC and doubles the weapon's damage dice.
+   -- Natural 20 must hit below AC threshold and double the weapon damage dice.
+   UPDATE gm_combat.combatant_states
+      SET armor_class=40,state_revision=state_revision+1,updated_at=clock_timestamp()
+    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_goblin;
    v_expected_natural:=0;
    FOR v_attempt IN 1..400 LOOP
-     PERFORM setseed((v_attempt::double precision-200.5)/200.5);
-     v_marker:=format('[[SALDIRI_ISTEGI:%s:%s:%s:normal]]',
-       v_pc_two::text,v_goblin,'weapon-short-sword-pc2');
-     INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
-     VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Doğal 20 kritik sınır testi. '||v_marker,'party')
-     RETURNING id INTO v_gm_message_id;
-     v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
-     v_expected_natural:=(v_result->'result'->>'natural')::integer;
+     BEGIN
+       PERFORM setseed((v_attempt::double precision-200.5)/200.5);
+       v_marker:=format('[[SALDIRI_ISTEGI:%s:%s:%s:normal]]',
+         v_pc_two::text,v_goblin,'weapon-short-sword-pc2');
+       INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+       VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Doğal 20 kritik sınır testi. '||v_marker,'party')
+       RETURNING id INTO v_gm_message_id;
+       v_result:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
+       v_expected_natural:=(v_result->'result'->>'natural')::integer;
+       RAISE EXCEPTION USING ERRCODE='PZ001',MESSAGE='rollback natural-20 trial';
+     EXCEPTION WHEN SQLSTATE 'PZ001' THEN
+       NULL;
+     END;
      EXIT WHEN v_expected_natural=20;
    END LOOP;
    IF v_expected_natural<>20
@@ -1280,6 +1299,8 @@ BEGIN
       OR v_result->'result'->>'natural_1'<>'false'
       OR v_result->'result'->>'critical'<>'true'
       OR v_result->'result'->>'hit'<>'true'
+      OR (v_result->'result'->>'target_ac')::integer<>40
+      OR (v_result->'result'->>'total')::integer>=(v_result->'result'->>'target_ac')::integer
       OR v_result->'result'->>'damage_dice_formula'<>'1d6'
       OR jsonb_array_length(v_result->'result'->'damage_dice')<>2
       OR (v_result->'result'->>'damage_dice_total')::integer NOT BETWEEN 2 AND 12
