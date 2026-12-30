@@ -737,13 +737,9 @@ BEGIN
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
   v_definition:=replace(v_definition,E'''option'',''dash''',E'''option'',p_option');
-  v_definition:=replace(v_definition,E'''dash_movement_ft'',v_bonus_ft,E'''dash_movement_ft'',v_bonus_ft,'
-    ||E'''disengage_active'',p_option=''disengage''');
   v_definition:=replace(v_definition,
-    chr(39)||'rogue.cunning_action.dash'||chr(39),
-    'CASE WHEN p_option='||chr(39)||'disengage'||chr(39)||
-    ' THEN '||chr(39)||'rogue.cunning_action.disengage'||chr(39)||
-    ' ELSE '||chr(39)||'rogue.cunning_action.dash'||chr(39)||' END');
+    E'''dash_movement_ft'',v_bonus_ft,',
+    E'''dash_movement_ft'',v_bonus_ft,''disengage_active'',p_option=''disengage'',');
   EXECUTE v_definition;
 END;
 $patch_cunning_disengage$;
