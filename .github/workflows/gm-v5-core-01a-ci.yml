@@ -319,11 +319,12 @@ jobs:
             20261230120000_v5_spell_engine_context_read_v1.sql \
             20261230130000_v5_spell_roll_receipts_v2.sql \
             20261230130001_v5_s02_spell_saving_throw_receipts_v1.sql \
-            20261230150000_v5_spell_roll_receipt_binding_v3.sql
+            20261230150000_v5_spell_roll_receipt_binding_v3.sql \
             20261230163000_v5_spell_save_cast_owner_v1.sql; do
             echo "Installing $migration into mixed V4 + S-02 fixture"
             PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f "supabase/migrations/$migration"
           done
+
 
       - name: Verify V5 save spell Owner and receipt ACL migration
         run: |
@@ -349,6 +350,7 @@ jobs:
           END
           $assert$;
           SQL
+
 
 
       - name: Apply 2014 armor proficiency to S-02 weapon attack receipts
