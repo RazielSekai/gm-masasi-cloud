@@ -789,7 +789,7 @@ BEGIN
    LIMIT 1;
   IF v_save_effect_id IS NULL THEN RAISE EXCEPTION 'S02_TEST_SAVE_SPELL_EFFECT_MISSING'; END IF;
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
-  VALUES(v_room,v_room_row.turn_no-1,v_gm,'gm',
+  VALUES(v_room,v_room_row.turn_no-1,NULL,'gm',
     'Kutsal Alev. [[BUYU_KURTARMA:'||v_pc::text||':'||v_pc::text||
     ':sacred_flame:'||v_save_effect_id||']]','party');
 
