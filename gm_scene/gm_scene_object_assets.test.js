@@ -206,4 +206,42 @@ test('Duvar veya su gibi henüz özel yerleşim kuralı olmayan objeler rastgele
  assert.ok(E.auditScenePlacements(r,manifest).issues.some(issue=>issue.code==='unsupported-placement-type'));
 });
 
-process.stdout.write('\n'+passed+'/17 asset yerleşim kabul testi başarılı.\n');
+
+test('Yoğun objeli han yerleşimi çoklu seed altında çakışmasız ve deterministik kalıyor',()=>{
+ function buildDense(seed){
+  const r=scene(seed);
+  const kinds=['furniture.wooden-chair','furniture.wood-table','furniture.wardrobe'];
+  const placements=[];
+  for(let i=0;i<12;i++){
+   const assetId=kinds[i%kinds.length];
+   const request={kind:'object',assetId,assetVersion:'1.0.0',x:Math.floor(r.width/2),y:Math.floor(r.height/2)};
+   const candidate=E.findFreePlacement(r,request,ASSETS,{step:.5,maxRadius:8,maxCandidates:1800});
+   assert.ok(candidate,'Yoğun yerleşimde boş konum bulunmalı: '+seed+'/'+i);
+   const placed=E.addEntity(r,{...request,id:'e-dense-'+i,...candidate},ASSETS);
+   placements.push({assetId:placed.assetId,x:placed.x,y:placed.y,rotation:placed.rotation});
+   const audit=E.auditScenePlacements(r,ASSETS);
+   assert.equal(audit.issues.length,0,'Yerleşim denetimi temiz olmalı: '+seed+'/'+i);
+  }
+  return placements;
+ }
+ for(const seed of ['DENSE-INN-A','DENSE-INN-B']){
+  const first=buildDense(seed);
+  const second=buildDense(seed);
+  assert.deepEqual(first,second,'Aynı seed aynı yerleşimleri üretmeli: '+seed);
+  assert.equal(first.length,12);
+ }
+});
+
+test('Duvar, duvar askısı, su, güverte, çatı ve tavan objeleri zemine otomatik yönlendirilmiyor',()=>{
+ for(const placementType of ['wall','wall_mount','water','deck','roof','ceiling']){
+  const asset={...ASSETS.assets[5],assetId:'profile.'+placementType,placementType};
+  const manifest={manifestVersion:1,assets:[asset]};
+  const r=scene('NON-FLOOR-'+placementType);
+  const request={kind:'object',assetId:asset.assetId,assetVersion:asset.version,x:10,y:10};
+  assert.equal(E.findFreePlacement(r,request,manifest),null,placementType+' için otomatik zemin konumu olmamalı');
+  const manuallyPlaced=E.addEntity(r,{...request,id:'e-profile'},manifest);
+  assert.ok(manuallyPlaced);
+  assert.ok(E.auditScenePlacements(r,manifest).issues.some(issue=>issue.code==='unsupported-placement-type'));
+ }
+});
+process.stdout.write('\n'+passed+'/19 asset yerleşim kabul testi başarılı.\n');
