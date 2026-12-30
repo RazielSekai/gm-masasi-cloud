@@ -3091,7 +3091,7 @@ function refineExtendedGeometry(type,g,W,H,seed){
   const baseBlocked=(p,pad=.6)=>structureBlocked(p,pad)||streetBlocked(p,pad+.25)||fixedBlocked(p,pad);
   const columns=safeScatter(r,11,W,H,.25,p=>baseBlocked(p,.72),.62,.8).map((p,i)=>({x:p.x,y:p.y,r:.20+(i%3)*.06}));
   const debris=safeScatter(r,28,W,H,.18,p=>baseBlocked(p,.50)||columns.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<q.r+.27),.38,.65).map((p,i)=>({x:p.x,y:p.y,r:.09+(i%3)*.05}));
-  const over=safeScatter(r,13,W,H,.38,p=>baseBlocked(p,.76)||columns.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<q.r+.48)||debris.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<q.r+.48),.32,.75).map((p,i)=>({x:p.x,y:p.y,r:.26+(i%3)*.09}));
+  const over=safeScatter(r,13,W,H,.38,p=>baseBlocked(p,.76)||columns.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<q.r+.48)||debris.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<q.r+.62),.32,.75).map((p,i)=>({x:p.x,y:p.y,r:.26+(i%3)*.09}));
   g.columns=columns;g.debris=debris;g.overgrowth=over;
   const wallCandidates=safeScatter(r,8,W,H,.34,p=>{
    const line=[{x:p.x-.36,y:p.y},{x:p.x+.36,y:p.y+.12}];
