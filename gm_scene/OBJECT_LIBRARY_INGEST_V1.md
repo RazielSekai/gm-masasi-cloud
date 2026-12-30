@@ -49,8 +49,14 @@ Yayınlama önce bucket'ın varlığını, public durumunu ve dosya boyutu sın�
 - anchor: "center" → {x: 0.5, y: 0.5}.
 - object, wall ve foliage → fiziksel-nesne; light → ust-katman; floorDecor → zemin-dekoru.
 - placementType, allowedRotations, görsel footprint ve durum seçenekleri motorun desteklediği alanlara aktarılır.
+- Kaynakta placementType bulunmuyorsa geriye uyumluluk için floor varsayılır; `legacy-placement-defaulted-floor` uyarısıyla her obje ayrı raporlanır. Bu varsayım duvar/tavan/güverte gibi kullanım ihtimali olan varlıklarda katalog yayınından önce gözden geçirilmelidir.
+- visualFootprintW/H yoksa motor footprintW/H değerlerini görsel alan için de kullanır; `visual-footprint-fallback` uyarısı üretilir. Görsel taşma/çakışma güveni için bu varlıklara ayrıca footprint QA yapılmalıdır.
 - variants: ["default"] bir görsel alternatifi olmadığı için boş image-variant listesine çevrilir. Kapı/sandık gibi gerçek seçenekler stateOptions olarak saklanır.
 - Metinsel providesCover (half, full vb.) motorun boolean alanı ve coverLevel alanına çevrilir.
+- Eski paketlerdeki `format: "png+svg"` değeri PNG render formatına normalize edilir; `source` alanı SVG `sourceFile` eşdeğeri, `sha256.png/svg` alanları da güncel SHA-256 alanlarının eşdeğeri olarak okunur. Özgün alanlar sourceMetadata içinde korunur.
+- Eski `renderLayer` değerleri `environment`/`ground_object` → fiziksel nesne, `ground_detail` → zemin dekoru, `creature` → karakter tokenı olarak eşlenir. `placementType: "ground"` → `floor` olarak normalize edilir.
+- `center`, `bottom-center` ve `top-center` pivot adları sırasıyla (0.5, 0.5), (0.5, 1.0) ve (0.5, 0.0) anchor koordinatlarına çevrilir.
+- Özgün SVG içindeki yalnızca `data:image/png;base64` gömülü PNG referansları kabul edilir; veri PNG/CRC/IDAT kontrollerinden geçmeli ve her gömülü kopyanın SHA-256 değeri ana PNG ile aynı olmalıdır. Tekrar eden aynı görsel referansları kabul edilir. Dış URL, script, olay işleyicisi, DTD/entity ve dış CSS kaynakları yasaktır. Bu SVG sarmalayıcıları kayıpsız saklanır ve aktarım raporunda düzenlenebilir vektör olmadıklarına dair uyarı üretilir.
 - Kaynağın özgün asset nesnesi; QA ölçüleri, özel etkileşim alanları ve motorda henüz mekanik karşılığı olmayan diğer metadata dâhil sourceMetadata.sourceAsset altında kayıpsız tutulur. Bunlar otomatik olarak oyun kuralı çalıştırmaz.
 - Özgün SVG ayrıca sourceFile olarak saklanır; sahnede çizilen görsel PNG/WebP dosyasıdır.
 

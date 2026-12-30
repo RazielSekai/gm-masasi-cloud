@@ -9,6 +9,8 @@ publishing the manifest through the service-role-only RPC.
 from __future__ import annotations
 
 import argparse
+import base64
+import binascii
 import hashlib
 import json
 import os
@@ -33,6 +35,10 @@ LAYER_MAP = {
     "object": "fiziksel-nesne",
     "wall": "fiziksel-nesne",
     "foliage": "fiziksel-nesne",
+    "environment": "fiziksel-nesne",
+    "ground_object": "fiziksel-nesne",
+    "ground_detail": "zemin-dekoru",
+    "creature": "karakter-tokeni",
     "light": "ust-katman",
     "floorDecor": "zemin-dekoru",
     "zemin-dekoru": "zemin-dekoru",
@@ -73,6 +79,31 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def source_format(asset: dict[str, Any]) -> str:
+    """Normalize legacy package format labels without changing source metadata."""
+    value = str(asset.get("format", "")).lower()
+    return "png" if value == "png+svg" else value
+
+
+def source_svg_file(asset: dict[str, Any]) -> Any:
+    """Accept the historical 'source' field as the SVG sourceFile alias."""
+    return asset.get("sourceFile") or asset.get("source")
+
+
+def source_hash(asset: dict[str, Any], kind: str) -> Any:
+    """Read both current flat SHA fields and historical nested sha256 objects."""
+    field = "sha256Png" if kind == "png" else "sha256Svg"
+    explicit = asset.get(field)
+    if explicit is not None:
+        return explicit
+    legacy = asset.get("sha256")
+    if isinstance(legacy, dict):
+        return legacy.get(kind)
+    if kind == "png" and isinstance(legacy, str):
+        return legacy
+    return None
+
+
 def archive_json(archive: zipfile.ZipFile, member: str) -> dict[str, Any]:
     try:
         value = json.loads(archive.read(member).decode("utf-8"))
@@ -94,8 +125,14 @@ def archive_member(root: str, relative: str) -> str:
 
 
 def anchor_xy(value: Any) -> dict[str, float]:
-    if value == "center":
-        return {"x": 0.5, "y": 0.5}
+    # Canonical pivot aliases used by older hand-authored object batches.
+    named_anchors = {
+        "center": {"x": 0.5, "y": 0.5},
+        "bottom-center": {"x": 0.5, "y": 1.0},
+        "top-center": {"x": 0.5, "y": 0.0},
+    }
+    if isinstance(value, str) and value in named_anchors:
+        return dict(named_anchors[value])
     if isinstance(value, dict):
         x, y = value.get("x"), value.get("y")
         if isinstance(x, (int, float)) and isinstance(y, (int, float)) and 0 <= x <= 1 and 0 <= y <= 1:
@@ -251,6 +288,7 @@ def inspect_svg(data: bytes, asset_id: str) -> dict[str, Any]:
     if local != "svg":
         fail(f"SVG kök elemanı svg değil: {asset_id}")
     blocked = {"script", "foreignobject", "iframe", "object", "embed"}
+    embedded_png_hashes: list[str] = []
     for node in root.iter():
         tag = node.tag.rsplit("}", 1)[-1].lower() if isinstance(node.tag, str) else ""
         if tag in blocked:
@@ -261,7 +299,27 @@ def inspect_svg(data: bytes, asset_id: str) -> dict[str, Any]:
             if attr.startswith("on"):
                 fail(f"SVG olay işleyicisi özniteliği yasak: {asset_id}/{attr}")
             if attr == "href" and raw and not raw.startswith("#"):
-                fail(f"SVG dış kaynak bağlantısı yasak: {asset_id}")
+                # Some older packs preserve the original PNG inside an SVG
+                # wrapper. Permit only a bounded, valid PNG data URI; external
+                # URLs, SVG data URIs, and every other non-fragment reference
+                # remain prohibited.
+                prefix = "data:image/png;base64,"
+                if not raw.startswith(prefix):
+                    fail(f"SVG dış kaynak bağlantısı yasak: {asset_id}")
+                encoded = raw[len(prefix):]
+                if not encoded or len(encoded) > ((MAX_FILE_BYTES + 2) // 3) * 4:
+                    fail(f"SVG gömülü PNG boyutu geçersiz: {asset_id}")
+                try:
+                    embedded_png = base64.b64decode(encoded, validate=True)
+                except (binascii.Error, ValueError) as exc:
+                    fail(f"SVG gömülü PNG base64 verisi geçersiz: {asset_id}: {exc}")
+                if len(embedded_png) > MAX_FILE_BYTES or len(embedded_png) < 24:
+                    fail(f"SVG gömülü PNG boyutu sınırı aşıldı: {asset_id}")
+                if not embedded_png.startswith(b"\x89PNG\r\n\x1a\n"):
+                    fail(f"SVG gömülü veri PNG değil: {asset_id}")
+                embedded_width, embedded_height = struct.unpack(">II", embedded_png[16:24])
+                inspect_png(embedded_png, embedded_width, embedded_height, asset_id + "/embedded-png")
+                embedded_png_hashes.append(sha256(embedded_png))
             lowered = raw.lower().replace(" ", "")
             if "javascript:" in lowered or "@import" in lowered:
                 fail(f"SVG içinde çalıştırılabilir/dış CSS yasak: {asset_id}")
@@ -276,7 +334,11 @@ def inspect_svg(data: bytes, asset_id: str) -> dict[str, Any]:
             for target in re.findall(r"url\((.*?)\)", css):
                 if not target.strip("'\"").startswith("#"):
                     fail(f"SVG style içinde dış kaynak yasak: {asset_id}")
-    return {"isSvg": True, "hasAlpha": True}
+    return {
+        "isSvg": True,
+        "hasAlpha": True,
+        "embeddedPngSha256": embedded_png_hashes,
+    }
 
 
 def inspect_asset_bytes(data: bytes, fmt: str, width: int, height: int, asset_id: str) -> dict[str, Any]:
@@ -392,14 +454,20 @@ def build_manifest_and_files(zip_path: Path) -> tuple[dict[str, Any], dict[str, 
             package_entry, package_manifest, package_root = package_by_asset[asset_id]
             if str(package_entry.get("version")) != version:
                 fail(f"Master/paket asset sürümü uyuşmuyor: {asset_id}")
-            for key in ("file", "sourceFile", "sha256Png", "sha256Svg"):
-                if key in source and package_entry.get(key) != source.get(key):
-                    fail(f"Master/paket metadata uyuşmazlığı: {asset_id}.{key}")
+            if package_entry.get("file") != source.get("file"):
+                fail(f"Master/paket metadata uyuşmazlığı: {asset_id}.file")
+            if source_svg_file(package_entry) != source_svg_file(source):
+                fail(f"Master/paket metadata uyuşmazlığı: {asset_id}.sourceFile")
+            if source_format(package_entry) != source_format(source):
+                fail(f"Master/paket metadata uyuşmazlığı: {asset_id}.format")
+            for hash_kind in ("png", "svg"):
+                if source_hash(package_entry, hash_kind) != source_hash(source, hash_kind):
+                    fail(f"Master/paket metadata uyuşmazlığı: {asset_id}.sha256{hash_kind.title()}")
 
-            fmt = str(source.get("format", "")).lower()
+            fmt = source_format(source)
             if fmt not in {"png", "webp", "svg"}:
                 fail(f"Desteklenmeyen görsel formatı: {asset_id}.{fmt}")
-            source_file = source.get("sourceFile")
+            source_file = source_svg_file(source)
             source_fmt = str(source.get("sourceFormat", "svg")).lower()
             if source_file is not None and source_fmt != "svg":
                 fail(f"Kaynak SVG formatı bekleniyordu: {asset_id}")
@@ -414,7 +482,7 @@ def build_manifest_and_files(zip_path: Path) -> tuple[dict[str, Any], dict[str, 
             if not isinstance(width, int) or not isinstance(height, int) or not 1 <= width <= 8192 or not 1 <= height <= 8192:
                 fail(f"Asset piksel ölçüleri geçersiz: {asset_id}")
             image_info = inspect_asset_bytes(image_bytes, fmt, width, height, asset_id)
-            expected_png = source.get("sha256") or source.get("sha256Png")
+            expected_png = source_hash(source, "png")
             if expected_png is not None:
                 if not isinstance(expected_png, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", expected_png):
                     fail(f"Asset SHA-256 biçimi geçersiz: {asset_id}")
@@ -440,8 +508,17 @@ def build_manifest_and_files(zip_path: Path) -> tuple[dict[str, Any], dict[str, 
                     fail(f"Kaynak SVG ZIP içinde yok: {archive_svg_path}")
                 if not svg_bytes or len(svg_bytes) > MAX_FILE_BYTES:
                     fail(f"Kaynak SVG boyutu 1..6 MiB aralığında olmalı: {asset_id}")
-                inspect_svg(svg_bytes, asset_id)
-                expected_svg = source.get("sha256Svg")
+                svg_info = inspect_svg(svg_bytes, asset_id)
+                embedded_hashes = svg_info.get("embeddedPngSha256", [])
+                if embedded_hashes:
+                    if any(value != sha256(image_bytes) for value in embedded_hashes):
+                        fail(f"SVG içindeki gömülü PNG ana görselle uyuşmuyor: {asset_id}")
+                    warnings.append({
+                        "assetId": asset_id,
+                        "code": "embedded-raster-svg",
+                        "message": "SVG kaynak dosyası gömülü PNG sarmalayıcısıdır; korunur ancak düzenlenebilir vektör path'leri içermez.",
+                    })
+                expected_svg = source_hash(source, "svg")
                 if expected_svg is not None:
                     if not isinstance(expected_svg, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", expected_svg):
                         fail(f"Kaynak SVG SHA-256 biçimi geçersiz: {asset_id}")
@@ -502,9 +579,24 @@ def build_manifest_and_files(zip_path: Path) -> tuple[dict[str, Any], dict[str, 
             layer_source = source.get("renderLayer", "object")
             if layer_source not in LAYER_MAP:
                 fail(f"Tanınmayan renderLayer: {asset_id}/{layer_source}")
-            placement = source.get("placementType", "floor")
+            placement_value = source.get("placementType")
+            placement = placement_value or "floor"
+            if placement == "ground":
+                placement = "floor"
             if placement not in PLACEMENT_TYPES:
                 fail(f"Tanınmayan placementType: {asset_id}/{placement}")
+            if placement_value is None:
+                warnings.append({
+                    "assetId": asset_id,
+                    "code": "legacy-placement-defaulted-floor",
+                    "message": "Kaynakta placementType yok; geriye uyumluluk için floor varsayıldı. Duvar/tavan/güverte kullanımını gerekiyorsa içe aktarma sonrası gözden geçirin.",
+                })
+            if source.get("visualFootprintW") is None or source.get("visualFootprintH") is None:
+                warnings.append({
+                    "assetId": asset_id,
+                    "code": "visual-footprint-fallback",
+                    "message": "Açık visualFootprintW/H tanımlı değil; Harita Motoru görsel çakışma denetiminde footprintW/H değerlerine geri dönecek. Büyük/taşan çizimler için görsel footprint QA gereklidir.",
+                })
             allowed = source.get("allowedRotations")
             if allowed is not None:
                 if (
