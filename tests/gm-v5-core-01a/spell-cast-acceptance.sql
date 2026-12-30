@@ -31,6 +31,7 @@ DECLARE
   v_spell_receipt_id uuid;
   v_engine_context jsonb;
   v_attempt integer;
+  v_expected_roll_count integer;
 BEGIN
   IF to_regclass('gm_combat.spell_catalog_v1') IS NULL
      OR to_regprocedure('public.gm_v5_cast_spell_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,jsonb,jsonb)') IS NULL
@@ -187,6 +188,7 @@ BEGIN
     RAISE EXCEPTION 'S02_SPELL_ATTACK_ROLL_RECEIPT_INVALID: %',v_s02_result;
   END IF;
   v_spell_receipt_id:=(v_s02_result->>'receipt_id')::uuid;
+  v_expected_roll_count:=CASE WHEN (v_s02_result->'result'->>'hit')::boolean THEN 2 ELSE 1 END;
 
   -- The real S-02 receipt, approved character sheet, live turn, and target
   -- snapshots must be readable by the Spell Engine without mutating combat.
@@ -201,8 +203,7 @@ BEGIN
      OR v_engine_context->'catalog_row'->>'spell_id'<>'inflict_wounds'
      OR v_engine_context->'receipt'->>'id' IS DISTINCT FROM v_spell_receipt_id::text
      OR v_engine_context->'target_state'->>'actor_id' IS DISTINCT FROM 'npc:bandit'
-     OR jsonb_array_length(v_engine_context->'roll_receipts') <>
-        CASE WHEN (v_s02_result->'result'->>'hit')::boolean THEN 2 ELSE 1 END
+     OR jsonb_array_length(v_engine_context->'roll_receipts') <> v_expected_roll_count
      OR EXISTS (
        SELECT 1 FROM jsonb_array_elements(v_engine_context->'roll_receipts') r
         WHERE r->>'target_id'<>'npc:bandit'
@@ -338,8 +339,7 @@ BEGIN
           OR r.request_digest IS DISTINCT FROM 'sha256:'||repeat('a',64)
           OR r.applied_at IS NULL)
    ) OR (SELECT count(*) FROM gm_s02.spell_roll_receipts
-          WHERE parent_receipt_id=v_spell_receipt_id) <>
-          CASE WHEN (v_s02_result->'result'->>'hit')::boolean THEN 2 ELSE 1 END THEN
+          WHERE parent_receipt_id=v_spell_receipt_id) <> v_expected_roll_count THEN
      RAISE EXCEPTION 'V5_TYPED_SPELL_ROLLS_NOT_BOUND_TO_OPERATION';
    END IF;
    -- The persisted receipt shape admits target-bound typed 2014 saving throws.
