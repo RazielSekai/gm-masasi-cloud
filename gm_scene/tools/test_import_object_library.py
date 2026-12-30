@@ -350,6 +350,53 @@ class ImportObjectLibraryTests(unittest.TestCase):
         self.assertIn("alphaBoundsPx", candidate["qaMismatchFields"])
         self.assertEqual(manifest["assets"][0]["sourceMetadata"]["sourceAsset"]["qaMetrics"]["alphaBoundsPx"], [0, 0, 1, 1])
 
+    def test_png_alpha_geometry_decodes_all_five_scanline_filters(self):
+        def chunk(kind: bytes, payload: bytes) -> bytes:
+            crc = zlib.crc32(kind + payload) & 0xFFFFFFFF
+            return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", crc)
+
+        width, height, bpp = 2, 5, 4
+        previous = bytes(width * bpp)
+        scanlines = []
+        for y, filter_type in enumerate((0, 1, 2, 3, 4)):
+            raw = bytearray()
+            raw.extend(bytes((20 + y, 100, 200, 255)))
+            raw.extend(bytes((40 + y, 110, 210, 0)))
+            filtered = bytearray()
+            for i, value in enumerate(raw):
+                left = raw[i - bpp] if i >= bpp else 0
+                up = previous[i]
+                upper_left = previous[i - bpp] if i >= bpp else 0
+                if filter_type == 0:
+                    predictor = 0
+                elif filter_type == 1:
+                    predictor = left
+                elif filter_type == 2:
+                    predictor = up
+                elif filter_type == 3:
+                    predictor = (left + up) // 2
+                else:
+                    base = left + up - upper_left
+                    distances = (abs(base - left), abs(base - up), abs(base - upper_left))
+                    predictor = left if distances[0] <= distances[1] and distances[0] <= distances[2] else (
+                        up if distances[1] <= distances[2] else upper_left
+                    )
+                filtered.append((value - predictor) & 0xFF)
+            scanlines.append(bytes((filter_type,)) + bytes(filtered))
+            previous = bytes(raw)
+
+        ihdr = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+        png = (
+            b"\\x89PNG\\r\\n\\x1a\\n"
+            + chunk(b"IHDR", ihdr)
+            + chunk(b"IDAT", zlib.compress(b"".join(scanlines)))
+            + chunk(b"IEND", b"")
+        )
+        diagnostics = inspect_png(png, width, height, "prop.filter-test")["alphaDiagnostics"]
+        self.assertEqual(diagnostics["alphaBoundsPx"], [0, 0, 1, 5])
+        self.assertEqual(diagnostics["visiblePixelCount"], 5)
+        self.assertAlmostEqual(diagnostics["visiblePixelCoveragePct"], 50.0)
+
     def test_png_alpha_geometry_diagnostics_measure_bounds_and_center_offset(self):
         image = self.png_rgba_region(128, 128, (80, 10, 120, 40))
         info = inspect_png(image, 128, 128, "prop.offset-test")
