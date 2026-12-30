@@ -1482,12 +1482,24 @@ $fn$;
     request_digest=p_request_digest,applied_at=clock_timestamp()
    WHERE receipt_id=v_child.receipt_id
      AND operation_id IS NULL AND request_digest IS NULL AND applied_at IS NULL;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','conflict',
+      'error_code','S02_SAVE_RECEIPT_CONSUMPTION_RACE');
+  END IF;
+
+  UPDATE gm_s02.spell_roll_receipts SET operation_id=p_operation_id,
+    request_digest=p_request_digest,applied_at=clock_timestamp()
+   WHERE receipt_id=v_damage_child.receipt_id
+     AND operation_id IS NULL AND request_digest IS NULL AND applied_at IS NULL;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','conflict',
+      'error_code','S02_DAMAGE_RECEIPT_CONSUMPTION_RACE');
+  END IF;
   RETURN v_result||jsonb_build_object('save_receipt_id',v_child.receipt_id,
+    'damage_receipt_id',v_damage_child.receipt_id,
     'save_success',v_child.success,'save_damage_outcome',v_outcome);
 END;
 $fn$;
-
-
 
 ALTER FUNCTION public.gm_v5_get_spell_save_cast_context_v2(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,text,integer,uuid,uuid,uuid,text)
   OWNER TO postgres;
