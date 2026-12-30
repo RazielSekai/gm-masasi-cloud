@@ -1251,7 +1251,9 @@
             "ability": "strength",
             "success": "Başarılı kurtarmada hasarın yarısı alınır.",
             "failure": "Başarısız kurtarmada tam hasar alınır.",
-            "special_text": null
+            "special_text": null,
+            "damage_on_success": "half",
+            "damage_on_failure": "full"
           },
           "area": {
             "kind": "self",
@@ -2331,7 +2333,9 @@
             "ability": "dexterity",
             "success": "Başarılı kurtarmada yarım hasar alınır.",
             "failure": "Başarısız kurtarmada tam hasar alınır.",
-            "special_text": null
+            "special_text": null,
+            "damage_on_success": "half",
+            "damage_on_failure": "full"
           },
           "area": {
             "kind": "self",
@@ -2640,7 +2644,9 @@
             "ability": "dexterity",
             "success": "Yaratık başarılı kurtarmada nesneden kaçar; nesne uçuşuna devam eder.",
             "failure": "Başarısız kurtarmada nesne hedefe çarpar ve durur; nesne ile hedef 3d8 bludgeoning hasar alır.",
-            "special_text": null
+            "special_text": null,
+            "damage_on_success": "none",
+            "damage_on_failure": "full"
           },
           "details": {
             "projectile_max_flight_feet": 90,
