@@ -133,7 +133,7 @@ def normalize_gameplay_properties(source: Any) -> dict[str, Any]:
 
 
 def inspect_png(data: bytes, expected_width: int, expected_height: int, asset_id: str) -> dict[str, Any]:
-    signature = b"\\x89PNG\\r\\n\\x1a\\n"
+    signature = b"\x89PNG\r\n\x1a\n"
     if not data.startswith(signature) or len(data) < 45:
         fail(f"Geçerli PNG imzası/başlığı yok: {asset_id}")
     offset, width, height = 8, None, None
@@ -215,7 +215,7 @@ def inspect_webp(data: bytes, expected_width: int, expected_height: int, asset_i
             alpha = alpha or bool((b4 >> 4) & 1)
             image_chunk = True
         elif kind == b"VP8 ":
-            if length < 10 or payload[3:6] != b"\\x9d\\x01\\x2a":
+            if length < 10 or payload[3:6] != b"\x9d\x01\x2a":
                 fail(f"WebP VP8 başlığı geçersiz: {asset_id}")
             width = struct.unpack("<H", payload[6:8])[0] & 0x3FFF
             height = struct.unpack("<H", payload[8:10])[0] & 0x3FFF
@@ -252,14 +252,14 @@ def inspect_svg(data: bytes, asset_id: str) -> dict[str, Any]:
             if "javascript:" in lowered or "@import" in lowered:
                 fail(f"SVG içinde çalıştırılabilir/dış CSS yasak: {asset_id}")
             if "url(" in lowered:
-                for target in re.findall(r"url\\((.*?)\\)", lowered):
-                    if not target.strip("'\"") .startswith("#"):
+                for target in re.findall(r"url\((.*?)\)", lowered):
+                    if not target.strip("'""").startswith("#"):
                         fail(f"SVG dış paint/resource bağlantısı yasak: {asset_id}")
         if tag == "style" and node.text:
             css = node.text.lower().replace(" ", "")
             if "@import" in css or "javascript:" in css:
                 fail(f"SVG style içinde dış/çalıştırılabilir CSS yasak: {asset_id}")
-            for target in re.findall(r"url\\((.*?)\\)", css):
+            for target in re.findall(r"url\((.*?)\)", css):
                 if not target.strip("'\"").startswith("#"):
                     fail(f"SVG style içinde dış kaynak yasak: {asset_id}")
     return {"isSvg": True, "hasAlpha": True}
