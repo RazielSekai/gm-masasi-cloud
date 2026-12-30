@@ -27,24 +27,30 @@ BEGIN
 
   v_terrain:=p_scene #> '{geometry,movementTerrain}';
   IF v_terrain IS NULL THEN RETURN; END IF;
-  IF jsonb_typeof(v_terrain) IS DISTINCT FROM 'object'
-     OR EXISTS (
-       SELECT 1 FROM jsonb_object_keys(v_terrain) AS field(key)
-        WHERE field.key<>'difficultCells'
-     ) THEN
+  IF jsonb_typeof(v_terrain) IS DISTINCT FROM 'object' THEN
+    RAISE EXCEPTION 'S02_MOVEMENT_TERRAIN_DOCUMENT_INVALID';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM jsonb_object_keys(v_terrain) AS field(key)
+     WHERE field.key<>'difficultCells'
+  ) THEN
     RAISE EXCEPTION 'S02_MOVEMENT_TERRAIN_DOCUMENT_INVALID';
   END IF;
 
   v_cells:=v_terrain->'difficultCells';
   IF v_cells IS NULL THEN RETURN; END IF;
-  IF jsonb_typeof(v_cells) IS DISTINCT FROM 'array'
-     OR jsonb_array_length(v_cells)>v_width*v_height THEN
+  IF jsonb_typeof(v_cells) IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'S02_MOVEMENT_TERRAIN_CELLS_INVALID';
+  END IF;
+  IF jsonb_array_length(v_cells)>v_width*v_height THEN
     RAISE EXCEPTION 'S02_MOVEMENT_TERRAIN_CELLS_INVALID';
   END IF;
 
   FOR v_cell IN SELECT value FROM jsonb_array_elements(v_cells) AS cell(value) LOOP
-    IF jsonb_typeof(v_cell) IS DISTINCT FROM 'object'
-       OR jsonb_object_length(v_cell)<>2
+    IF jsonb_typeof(v_cell) IS DISTINCT FROM 'object' THEN
+      RAISE EXCEPTION 'S02_MOVEMENT_TERRAIN_CELL_INVALID';
+    END IF;
+    IF jsonb_object_length(v_cell)<>2
        OR NOT (v_cell ?& ARRAY['x','y'])
        OR jsonb_typeof(v_cell->'x') IS DISTINCT FROM 'number'
        OR jsonb_typeof(v_cell->'y') IS DISTINCT FROM 'number'
@@ -58,9 +64,9 @@ BEGIN
 
   SELECT count(*) INTO v_duplicate_count
     FROM (
-      SELECT value->>'x',value->>'y'
+      SELECT (value->>'x')::numeric,(value->>'y')::numeric
         FROM jsonb_array_elements(v_cells) AS cell(value)
-       GROUP BY value->>'x',value->>'y'
+       GROUP BY (value->>'x')::numeric,(value->>'y')::numeric
       HAVING count(*)>1
     ) duplicates;
   IF v_duplicate_count>0 THEN
@@ -103,8 +109,8 @@ DECLARE
   v_cells jsonb;
   v_difficult boolean:=false;
 BEGIN
-  IF p_x IS NULL OR p_y IS NULL OR p_size NOT BETWEEN 1 AND 4
-     OR p_base_cost NOT IN (5,10) THEN
+  IF p_x IS NULL OR p_y IS NULL OR p_size IS NULL OR p_size NOT BETWEEN 1 AND 4
+     OR p_base_cost IS NULL OR p_base_cost NOT IN (5,10) THEN
     RAISE EXCEPTION 'S02_MOVEMENT_STEP_COST_INPUT_INVALID';
   END IF;
   PERFORM gm_scene.validate_movement_terrain_2014(p_scene);
