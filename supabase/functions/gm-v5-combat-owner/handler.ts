@@ -1075,6 +1075,9 @@ async function resolveInitiativeOperation(
         const payload=request.payload as AnyRecord;
         let spellEnginePreflight: AnyRecord | null = null;
         if (payload.s02_receipt_id !== undefined && payload.s02_receipt_id !== null) {
+          if (typeof request.room_id !== "string" || typeof request.campaign_id !== "string") {
+            return errorResponse(400,"SPELL_ENGINE_ROOM_OR_CAMPAIGN_REQUIRED");
+          }
           const preflight = await preflightSpellCast(fetchImpl,supabaseUrl,serviceKey,{
             room_id:request.room_id,
             world_id:request.world_id,
