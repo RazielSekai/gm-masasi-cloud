@@ -91,7 +91,7 @@ test("UI sends server-derived GM encounter command and never calls V4 write RPC"
 test("Active encounter refresh uses a separate signed read command", () => {
   assert.match(overlay, /callRuntime\(activeContext,queryOperation,"query_active_encounter"\)/);
   assert.match(overlay, /if \(action === "execute"\)/);
-  assert.match(overlay, /renderEncounter\(body\.encounter \|\| owner\.encounter,null,owner\.initiative_status,owner\.combat_state\)/);
+  assert.match(overlay, /renderEncounter\(activeEncounter,null,owner\.initiative_status,owner\.combat_state\)/);
   assert.match(overlay, /hasActiveEncounter/);
 });
 
@@ -461,5 +461,5 @@ test("GM UI exposes server-owned opportunity attack decisions while movement is 
   assert.match(overlay, /expected_revisions = \{ combat: operation\.expected_revision \}/);
   assert.match(overlay, /opportunity-attack:/);
   assert.match(overlay, /Fırsat saldırısı kararı bekleniyor/);
-  assert.match(overlay, /movement güvenli karede bekliyor/);
+  assert.match(overlay, /Hareket, güvenli karede bekliyor/);
 });
