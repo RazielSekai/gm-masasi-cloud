@@ -251,6 +251,7 @@ BEGIN
   END IF;
 
   PERFORM set_config('gm_combat.save_receipt_validated','on',true);
+  PERFORM set_config('gm_combat.save_receipt_validated','on',true);
   v_result:=public.gm_v5_cast_spell_v1(
     p_room_id,p_world_id,p_campaign_id,p_encounter_id,p_expected_revision,
     p_expected_character_revision,p_expected_turn_revision,p_gm_user_id,
