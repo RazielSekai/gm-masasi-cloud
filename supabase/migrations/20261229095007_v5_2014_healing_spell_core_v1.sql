@@ -26,7 +26,7 @@ $guard$;
 
 ALTER TABLE gm_s02.roll_requests DROP CONSTRAINT IF EXISTS roll_requests_request_kind_check;
 ALTER TABLE gm_s02.roll_requests ADD CONSTRAINT roll_requests_request_kind_check
- CHECK(request_kind IN ('check','initiative','attack','spell_attack','spell_healing'));
+ CHECK(request_kind IN ('check','initiative','attack','spell_attack','spell_healing','spell_saving_throw'));
 
 DO $healing_patch$
 DECLARE v_def text; v_start integer; v_stop integer; v_loop text := '  FOR v_effect_input IN SELECT value FROM jsonb_array_elements(p_effects)
