@@ -3280,6 +3280,7 @@ Deno.test("Combat Owner enforces signed GM opportunity attack read and atomic re
   const resolveRequest=await makeOwnerEnvelope(pair,"resolve_opportunity_attack",{
     encounter_id:ENCOUNTER_ID,expected_revision:8,window_id:windowId,decision:"attack",
   });
+  const resolveSigned=(await resolveRequest.clone().json()) as Record<string,unknown>;
   const resolveResponse=await owner.handler(resolveRequest);
   const resolveBody=await resolveResponse.json();
   if(resolveResponse.status!==200||resolveBody.status!=="committed"||
@@ -3303,7 +3304,6 @@ Deno.test("Combat Owner enforces signed GM opportunity attack read and atomic re
   const querySigned=(await (await makeOwnerEnvelope(pair,"query_opportunity_attacks",{
     encounter_id:ENCOUNTER_ID,
   })).json() as Record<string,unknown>);
-  const resolveSigned=(await resolveRequest.clone().json()) as Record<string,unknown>;
   const signedRequest=(resolveSigned.request||{}) as Record<string,unknown>;
   const auth=(signedRequest.authorization_context||{}) as Record<string,unknown>;
   const signedPayload=(signedRequest.payload||{}) as Record<string,unknown>;
