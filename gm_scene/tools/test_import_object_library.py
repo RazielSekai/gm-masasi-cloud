@@ -13,15 +13,15 @@ from import_object_library import build_manifest_and_files, safe_relative_path, 
 
 
 class ImportObjectLibraryTests(unittest.TestCase):
-@staticmethod
-    def png_rgba(width: int = 1, height: int = 1) -> bytes:
-        def chunk(kind: bytes, payload: bytes) -> bytes:
-            crc = zlib.crc32(kind + payload) & 0xFFFFFFFF
-            return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", crc)
-        ihdr = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
-        raw = b"".join(b"\\x00" + (b"\\x00\\x00\\x00\\x00" * width) for _ in range(height))
-        return b"\\x89PNG\\r\\n\\x1a\\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
-
+    @staticmethod
+        def png_rgba(width: int = 1, height: int = 1) -> bytes:
+            def chunk(kind: bytes, payload: bytes) -> bytes:
+                crc = zlib.crc32(kind + payload) & 0xFFFFFFFF
+                return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", crc)
+            ihdr = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+            raw = b"".join(b"\x00" + (b"\x00\x00\x00\x00" * width) for _ in range(height))
+            return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
+    
     def make_archive(self, root: Path, *, bad_hash: bool = False) -> Path:
         archive_path = root / "library.zip"
         image = self.png_rgba(1, 1)
