@@ -305,13 +305,14 @@ BEGIN
   INSERT INTO gm_s02.spell_roll_receipts(
     parent_receipt_id,room_id,member_id,encounter_id,encounter_revision,
     sheet_revision,turn_no,spell_id,effect_id,kind,scope,target_actor_id,
-    target_state_revision,dice_expression,critical,total,dice
+    target_state_revision,caster_member_id,caster_sheet_revision,caster_state_revision,
+    dice_expression,critical,total,dice
   ) VALUES (
     v_receipt_id,v_room.id,v_member,v_encounter.encounter_id,v_encounter.revision,
     v_target_binding.revision,v_room.turn_no,v_spell_id,v_effect_id,'damage','target',
-    v_member::text,v_target.state_revision,v_damage_formula,false,v_damage_total,v_damage_dice
+    v_member::text,v_target.state_revision,v_caster_member_id,v_caster_binding.revision,
+    v_caster.state_revision,v_damage_formula,false,v_damage_total,v_damage_dice
   );
-
   v_message:=format('Büyü kurtulma atışı · %s · %s kurtarması · DC %s · D20 [%s] · %s%s = %s · %s',
     v_spell.name_tr,
     CASE v_save_ability WHEN 'str' THEN 'Güç' WHEN 'dex' THEN 'Çeviklik'
