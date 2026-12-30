@@ -2646,7 +2646,7 @@ Deno.test("GM Runtime signs save-cast target and effect revisions into the Owner
     throw new Error("Runtime did not forward save target/effect revision fields: " + JSON.stringify(envelope));
   }
   const { request_id: _requestId, request_digest: actualDigest, ...digestInput } = signedRequest;
-  const expectedDigest = await ownerRequestDigest(digestInput as OwnerDigestInput);
+  const expectedDigest = await ownerRequestDigest(digestInput as unknown as OwnerDigestInput);
   if (actualDigest !== expectedDigest) {
     throw new Error("Runtime owner request digest did not bind save target/effect fields.");
   }
