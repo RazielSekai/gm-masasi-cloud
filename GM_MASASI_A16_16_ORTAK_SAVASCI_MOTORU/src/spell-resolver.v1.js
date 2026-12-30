@@ -125,6 +125,18 @@
     return base.length ? renderDice(base) : null;
   }
 
+  function hasUnreachedCharacterDamageTier(effect, casterLevel) {
+    var damage = effect && effect.damage;
+    if (!obj(damage) || damage.dice !== null || !Array.isArray(damage.per_character_level) ||
+        !damage.per_character_level.length || !integer(casterLevel, 1, 20)) return false;
+    var scales = damage.per_character_level;
+    var allValid = scales.every(function (scale) {
+      return obj(scale) && integer(scale.at_level, 1, 20) && typeof scale.dice === 'string' &&
+        !!diceTerms(scale.dice);
+    });
+    return allValid && !scales.some(function (scale) { return scale.at_level <= casterLevel; });
+  }
+
   function validOperation(operation, spell, plan) {
     if (!obj(operation) || operation.state !== 'resolving') return { ok: false, code: 'OPERATION_NOT_RESOLVING',
       message: 'Yalnız resolving durumundaki Spell Operation çözümlenebilir.' };
@@ -595,6 +607,12 @@
           }
         } else {
           var dice = damageExpression(effect, spell, plan.slot_level, x.caster_level);
+          if (!dice && effect.kind === 'attack' && hasUnreachedCharacterDamageTier(effect, x.caster_level)) {
+            targetResults.push({ effect_id: effect.effect_id, target_id: targetId, attack_instance_id: attackInstanceId,
+              outcome: 'hit', damage: null, damage_type: null, saving_throw: null,
+              critical: critical, damage_applied: false, damage_roll_scope: null, damage_receipt_id: null });
+            continue;
+          }
           if (!dice) return out('unsupported', 'DAMAGE_SCALING_UNSUPPORTED',
             'Hasar tarifi güvenli zar ifadesine çözümlenemedi.');
           var expectedDamageDice = critical ? criticalDice(dice) : dice;
