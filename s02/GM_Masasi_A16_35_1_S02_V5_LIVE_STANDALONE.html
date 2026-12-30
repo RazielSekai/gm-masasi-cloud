@@ -3410,6 +3410,9 @@ function renderArtPass(s){
   const cx=g.ritualHall.x+g.ritualHall.w/2,cy=g.ritualHall.y+g.ritualHall.h/2;
   for(let r=1;r<=4;r++)o+=ellipse({x:cx,y:cy},r*.72,r*.55,'#d4a86c',.055,.5);
   for(let i=0;i<8;i++){const a=i*Math.PI/4,x=cx+Math.cos(a)*g.ritualHall.w*.27,y=cy+Math.sin(a)*g.ritualHall.h*.29;o+='<path d="M'+cx+' '+cy+'L'+x+' '+y+'" stroke="#b78d69" stroke-width=".045" opacity=".65"/><circle cx="'+x+'" cy="'+y+'" r=".1" fill="#e2bd8d"/>'; }
+  // Ritüel ışınları altar yüzeyinden geçse bile son çizim katmanı sunak taşını kapatır.
+  // Böylece altındaki geometrik desen sunağın üstüne basılmaz; sunak kendi işlemesini en son alır.
+  o+='<rect x="'+g.altar.x+'" y="'+g.altar.y+'" width="'+g.altar.w+'" height="'+g.altar.h+'" fill="#a98a76" stroke="#24151f" stroke-width=".12"/>';
   o+='<path d="M'+(g.altar.x+.12)+' '+(g.altar.y+.12)+'h'+(g.altar.w-.24)+'M'+(g.altar.x+g.altar.w*.5)+' '+(g.altar.y+.08)+'v'+(g.altar.h-.16)+'" stroke="#e2ccb0" stroke-width=".05"/>';
   g.braziers.forEach(p=>{o+='<circle cx="'+p.x+'" cy="'+p.y+'" r=".8" fill="#ff8d40" opacity=".13" filter="url(#glow)"/><path d="M'+p.x+' '+(p.y+.1)+'q-.18-.25 0-.4q.18 .15 0 .4" fill="#ffc66f"/>';});
   g.cells.forEach(b=>{for(let x=b.x+.18;x<b.x+b.w;x+=.22)o+='<path d="M'+x+' '+b.y+'v'+b.h+'" stroke="#c5b49a" stroke-width=".04"/>';});
