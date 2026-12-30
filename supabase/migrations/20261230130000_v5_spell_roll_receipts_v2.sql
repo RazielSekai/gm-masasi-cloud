@@ -164,6 +164,7 @@ DECLARE
   v_attack_child gm_s02.spell_roll_receipts%ROWTYPE;
   v_damage_child gm_s02.spell_roll_receipts%ROWTYPE;
   v_child_count integer;
+  v_expected_child_count integer;
 BEGIN
   SELECT * INTO v_spell
     FROM gm_combat.spell_catalog_v1
@@ -352,11 +353,13 @@ BEGIN
       'error_code','S02_SPELL_ATTACK_TARGET_SNAPSHOT_CHANGED');
   END IF;
 
+  v_expected_child_count := CASE
+    WHEN coalesce((v_roll->>'hit')::boolean,false) THEN 2 ELSE 1 END;
   SELECT count(*) INTO v_child_count
     FROM gm_s02.spell_roll_receipts
    WHERE parent_receipt_id=p_s02_receipt_id
      AND room_id=p_room_id AND member_id=p_caster_member_id;
-  IF v_child_count <> CASE WHEN coalesce((v_roll->>'hit')::boolean,false) THEN 2 ELSE 1 END THEN
+  IF v_child_count <> v_expected_child_count THEN
     RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','rejected',
       'error_code','S02_SPELL_ROLL_RECEIPT_SET_INVALID');
   END IF;

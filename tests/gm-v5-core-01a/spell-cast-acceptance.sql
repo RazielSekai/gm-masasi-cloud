@@ -348,7 +348,7 @@ BEGIN
    INSERT INTO gm_s02.spell_roll_receipts(
      parent_receipt_id,room_id,member_id,encounter_id,encounter_revision,
      sheet_revision,turn_no,spell_id,effect_id,kind,scope,target_actor_id,
-     target_state_revision,ability,save_dc,natural,total,dice,success
+     target_state_revision,ability,save_dc,natural_roll,total,dice,success
    ) VALUES (
      v_spell_receipt_id,v_room,v_pc,v_encounter.encounter_id,v_encounter.revision,
      v_binding.revision,(SELECT turn_no FROM public.dnd_rooms WHERE id=v_room),
