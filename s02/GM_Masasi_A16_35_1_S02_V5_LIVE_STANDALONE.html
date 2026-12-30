@@ -4256,6 +4256,14 @@ function placementRouteConflict(scene,asset,pose,visualPolygon){
    return{code:'deck-surface-mismatch',message:'Güverte objesinin görsel alanı güverte sınırları dışına taşıyor.'};
   return null;
  }
+ if(placementType==='water'){
+  const water=g.water;
+  if(!water||!['x','y','w','h'].every(k=>Number.isFinite(water[k]))||water.w<=0||water.h<=0)
+   return{code:'water-surface-unavailable',message:'Bu mekânın geometrisinde doğrulanabilir su yüzeyi yok.'};
+  if(!polygonInsideRect(visualPolygon,water))
+   return{code:'water-surface-mismatch',message:'Tekne veya yüzen nesnenin görsel alanı su yüzeyinin dışına taşıyor.'};
+  return null;
+ }
  if(placementType!=='floor')return{code:'unsupported-placement-type',message:'Bu yerleşim türü için bu mekânda henüz doğrulanabilir yüzey kuralı yok.'};
  const radius=Math.hypot(asset.visualFootprintW||asset.footprintW,asset.visualFootprintH||asset.footprintH)*.5;
  if(Array.isArray(g.grid)){
