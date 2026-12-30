@@ -861,9 +861,7 @@
             "ability": "dexterity",
             "success": "Başarılı kurtarmada hasar alınmaz.",
             "failure": "Başarısız kurtarmada ateş hasarı alınır.",
-            "special_text": null,
-            "damage_on_success": "none",
-            "damage_on_failure": "full"
+            "special_text": null
           },
           "duration": {
             "kind": "timed",
@@ -951,9 +949,7 @@
             "ability": "dexterity",
             "success": "Başarılı kurtarmada hasar alınmaz.",
             "failure": "Başarısız kurtarmada ateş hasarı alınır.",
-            "special_text": null,
-            "damage_on_success": "none",
-            "damage_on_failure": "full"
+            "special_text": null
           },
           "duration": {
             "kind": "timed",
@@ -1038,9 +1034,7 @@
             "ability": "dexterity",
             "success": "Başarılı kurtarmada hasar alınmaz.",
             "failure": "Başarısız kurtarmada ateş hasarı alınır.",
-            "special_text": null,
-            "damage_on_success": "none",
-            "damage_on_failure": "full"
+            "special_text": null
           },
           "duration": {
             "kind": "timed",
@@ -1589,9 +1583,7 @@
             "ability": "constitution",
             "success": "Başarılı kurtarmada hasar alınmaz.",
             "failure": "Başarısız kurtarmada soğuk hasarı alınır.",
-            "special_text": null,
-            "damage_on_success": "none",
-            "damage_on_failure": "full"
+            "special_text": null
           },
           "constraints": [
             "Hedef görülebilmelidir."
@@ -2567,9 +2559,7 @@
             "ability": "constitution",
             "success": "Başarılı kurtarmada hasar ve hareket uygulanmaz.",
             "failure": "Başarısız kurtarmada zehir hasarı ve uygun koşullarda hareket uygulanır.",
-            "special_text": null,
-            "damage_on_success": "none",
-            "damage_on_failure": "full"
+            "special_text": null
           },
           "constraints": [
             "Hedef görülebilmelidir."
