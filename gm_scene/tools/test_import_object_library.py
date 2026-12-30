@@ -149,10 +149,11 @@ class ImportObjectLibraryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             archive = self.make_archive(Path(tmp))
             image = self.png_rgba()
-            svg = (
-                b'<svg xmlns="http://www.w3.org/2000/svg"><image width="1" height="1" '
-                b'href="data:image/png;base64,' + base64.b64encode(image) + b'"/></svg>'
+            image_node = (
+                b'<image width="1" height="1" '
+                b'href="data:image/png;base64,' + base64.b64encode(image) + b'"/>'
             )
+            svg = b'<svg xmlns="http://www.w3.org/2000/svg">' + image_node + image_node + b'</svg>'
             with zipfile.ZipFile(archive, "r") as source:
                 entries = {name: source.read(name) for name in source.namelist()}
             svg_path = next(name for name in entries if name.endswith("prop_door_01.svg"))
