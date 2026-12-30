@@ -186,7 +186,7 @@ test('Otomatik yerleşim yol, koridor ve giriş açıklıklarını koruyor',()=>
 test('Grid tabanlı zindanlarda duvar ve koridor hücreleri otomatik yerleşime kapalı',()=>{
  const r=scene('GRID-PROTECTED');
  r.geometry.grid=Array.from({length:r.height},()=>'.'.repeat(r.width));
- const row=r.geometry.grid[9].split();row[10]=',';r.geometry.grid[9]=row.join('');
+ const row=r.geometry.grid[9].split('');row[10]=',';r.geometry.grid[9]=row.join('');
  const request={kind:'object',assetId:'furniture.wood-table',assetVersion:'1.0.0',x:10.5,y:9.5};
  const blocked=E.auditScenePlacements({...r,entities:[{id:'e-grid',kind:'object',assetId:request.assetId,assetVersion:request.assetVersion,x:10.5,y:9.5,rotation:0}]},ASSETS);
  assert.ok(blocked.issues.some(issue=>issue.code==='protected-corridor'));
