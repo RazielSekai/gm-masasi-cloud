@@ -22,6 +22,7 @@ DECLARE
   v_target gm_combat.combatant_states%ROWTYPE;
   v_caster gm_combat.combatant_states%ROWTYPE;
   v_binding gm_s02.bindings%ROWTYPE;
+  v_target_binding gm_s02.bindings%ROWTYPE;
   v_player public.dnd_players%ROWTYPE;
   v_encounter gm_combat.encounters%ROWTYPE;
   v_turn gm_combat.turn_economy%ROWTYPE;
@@ -103,6 +104,12 @@ BEGIN
      OR v_target.hit_points<=0 THEN
     RETURN jsonb_build_object('status','conflict','error_code','SPELL_SAVE_CASTER_OR_TARGET_SNAPSHOT_CHANGED');
   END IF;
+  SELECT * INTO v_target_binding FROM gm_s02.bindings
+   WHERE room_id=p_room_id AND member_id=p_target_member_id;
+  IF NOT FOUND OR v_target_binding.approved_revision IS DISTINCT FROM v_target_binding.revision
+     OR v_target_binding.revision IS NULL THEN
+    RETURN jsonb_build_object('status','conflict','error_code','SPELL_SAVE_TARGET_APPROVAL_CHANGED');
+  END IF;
 
   SELECT * INTO v_spell
     FROM gm_combat.spell_catalog_v1
@@ -182,6 +189,13 @@ BEGIN
      AND target_state_revision=v_target.state_revision
    FOR SHARE;
   IF NOT FOUND OR v_damage.spell_id IS DISTINCT FROM p_spell_id
+     OR v_damage.encounter_id IS DISTINCT FROM p_encounter_id
+     OR v_damage.encounter_revision IS DISTINCT FROM p_expected_revision
+     OR v_damage.sheet_revision IS DISTINCT FROM v_target_binding.revision
+     OR v_damage.turn_no IS DISTINCT FROM v_save->'roll_receipt'->>'turn_no'
+     OR v_damage.caster_member_id IS DISTINCT FROM p_caster_member_id
+     OR v_damage.caster_sheet_revision IS DISTINCT FROM v_binding.revision
+     OR v_damage.caster_state_revision IS DISTINCT FROM v_caster.state_revision
      OR v_damage.critical IS DISTINCT FROM false
      OR v_damage.dice_expression IS DISTINCT FROM v_expected_formula
      OR jsonb_typeof(v_damage.dice) IS DISTINCT FROM 'array'
@@ -1002,6 +1016,13 @@ BEGIN
      AND effect_id=v_save.effect_id AND target_actor_id=p_target_member_id::text
    FOR UPDATE;
   IF NOT FOUND OR v_damage.spell_id IS DISTINCT FROM p_spell_id
+     OR v_damage.encounter_id IS DISTINCT FROM p_encounter_id
+     OR v_damage.encounter_revision IS DISTINCT FROM p_expected_revision
+     OR v_damage.sheet_revision IS DISTINCT FROM v_save.sheet_revision
+     OR v_damage.turn_no IS DISTINCT FROM v_save.turn_no
+     OR v_damage.caster_member_id IS DISTINCT FROM p_caster_member_id
+     OR v_damage.caster_sheet_revision IS DISTINCT FROM v_save.caster_sheet_revision
+     OR v_damage.caster_state_revision IS DISTINCT FROM v_save.caster_state_revision
      OR v_damage.target_state_revision IS DISTINCT FROM v_save.target_state_revision
      OR v_damage.critical IS DISTINCT FROM false
      OR v_damage.dice_expression IS NULL OR v_damage.total IS NULL
