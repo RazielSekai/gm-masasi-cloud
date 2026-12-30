@@ -167,6 +167,17 @@ BEGIN
   IF v_saved->>'status'<>'saved' THEN RAISE EXCEPTION 'S02_OA_2014_SCENE_SETUP_FAILED: %',v_saved; END IF;
   v_scene_revision:=(v_saved->>'revision')::bigint;
 
+  -- PC 1 is Dodging; a visible opportunity attacker must roll with disadvantage.
+  UPDATE gm_combat.combatant_states
+     SET dodge_active=true,state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+     AND actor_id=v_pc_one::text;
+  IF gm_scene.dodge_attack_disadvantage_2014(
+       v_room,v_encounter.encounter_id,v_pc_one::text,'npc:goblin-scout'
+     ) IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'S02_OA_2014_DODGING_MOVER_CANNOT_SEE_VISIBLE_ATTACKER';
+  END IF;
+
   -- A voluntary one-square diagonal exit leaves both hostile creatures' 5 ft reach.
   PERFORM set_config('request.jwt.claim.sub',v_player_one::text,true);
   v_move:=public.s02_move_combatant_v1(
@@ -219,7 +230,12 @@ BEGIN
   );
   IF v_resolve_one->>'status'<>'reaction_pending'
      OR v_resolve_one->'attack_result'->>'attack_type'<>'opportunity_attack'
-     OR (v_resolve_one->'attack_result'->>'natural')::integer NOT BETWEEN 1 AND 20 THEN
+     OR (v_resolve_one->'attack_result'->>'natural')::integer NOT BETWEEN 1 AND 20
+     OR v_resolve_one->'attack_result'->>'roll_mode'<>'disadvantage'
+     OR jsonb_array_length(v_resolve_one->'attack_result'->'dice')<>2
+     OR (v_resolve_one->'attack_result'->>'natural')::integer <>
+        least((v_resolve_one->'attack_result'->'dice'->>0)::integer,
+              (v_resolve_one->'attack_result'->'dice'->>1)::integer) THEN
     RAISE EXCEPTION 'S02_OA_2014_ATTACK_DECISION_INVALID: %',v_resolve_one;
   END IF;
   IF (SELECT reaction_available FROM gm_combat.combatant_reaction_states
@@ -358,5 +374,374 @@ BEGIN
   RAISE NOTICE 'PASS: D&D 5e 2014 opportunity attacks pause voluntary movement at reach exits, resolve PC/NPC reactions one by one, use server attack/damage, preserve pass reaction, resume movement, block turn advance, and honor Cunning Action Disengage.';
 END;
 $opportunity_attack_2014$;
+
+
+-- D&D 5e 2014 Dodge action owner: action spend, combatant-scoped persistence,
+-- idempotent receipt, next-own-turn expiry and early cancellation.
+DO $dodge_action_2014$
+DECLARE
+  v_room uuid := '16000000-0000-4000-8000-000000000001';
+  v_pc_one uuid := '16400000-0000-4000-8000-000000000001';
+  v_pc_two uuid := '16400000-0000-4000-8000-000000000002';
+  v_player_one uuid := '71000000-0000-4000-8000-000000000001';
+  v_encounter gm_combat.encounters%ROWTYPE;
+  v_turn gm_combat.turn_economy%ROWTYPE;
+  v_result jsonb;
+  v_duplicate jsonb;
+  v_player_state jsonb;
+  v_request_id uuid:='75300000-0000-4000-8000-000000000011';
+  v_encounter_revision bigint;
+  v_turn_revision bigint;
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+     WHERE table_schema='gm_combat' AND table_name='combatant_states'
+       AND column_name='dodge_active'
+  ) OR to_regprocedure('public.s02_dodge_action_v1(text,text,uuid,bigint,bigint)') IS NULL THEN
+    RAISE EXCEPTION 'S02_DODGE_2014_SCHEMA_OR_RPC_MISSING';
+  END IF;
+  IF NOT has_function_privilege('authenticated',
+       'public.s02_dodge_action_v1(text,text,uuid,bigint,bigint)','EXECUTE')
+     OR has_function_privilege('anon',
+       'public.s02_dodge_action_v1(text,text,uuid,bigint,bigint)','EXECUTE')
+     OR has_function_privilege('service_role',
+       'public.s02_dodge_action_v1(text,text,uuid,bigint,bigint)','EXECUTE')
+     OR has_table_privilege('authenticated','gm_combat.dodge_action_receipts_2014','SELECT') THEN
+    RAISE EXCEPTION 'S02_DODGE_2014_PRIVILEGE_BOUNDARY_INVALID';
+  END IF;
+
+  SELECT * INTO v_encounter FROM gm_combat.encounters
+   WHERE room_id=v_room AND status='active';
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_DODGE_2014_ENCOUNTER_MISSING'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM gm_s02.bindings
+      WHERE room_id=v_room AND member_id=v_pc_one AND user_id=v_player_one) THEN
+    RAISE EXCEPTION 'S02_DODGE_2014_PLAYER_BINDING_MISSING';
+  END IF;
+
+  -- Give PC 1 a fresh server-owned turn; PC 2 remains an intervening turn.
+  UPDATE gm_combat.combatant_states
+     SET conditions='[]'::jsonb,hit_points=greatest(hit_points,1),
+         movement_speed_ft=30,dodge_active=false,
+         state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+     AND actor_id=v_pc_one::text;
+  UPDATE gm_combat.encounters
+     SET initiative_state=jsonb_set(coalesce(initiative_state,'{}'::jsonb),
+           '{current_actor_id}',to_jsonb(v_pc_one::text),true),
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+   RETURNING * INTO v_encounter;
+  UPDATE gm_combat.turn_economy
+     SET turn_id=gen_random_uuid(),actor_id=v_pc_one::text,
+         action_used=false,bonus_action_used=false,
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+   RETURNING * INTO v_turn;
+  v_encounter_revision:=v_encounter.revision;
+  v_turn_revision:=v_turn.revision;
+
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claim.sub',v_player_one::text,true);
+  IF gm_s02.member(v_room) IS DISTINCT FROM v_pc_one THEN
+    RAISE EXCEPTION 'S02_DODGE_2014_AUTHENTICATED_MEMBER_MISMATCH';
+  END IF;
+
+  v_result:=public.s02_dodge_action_v1(
+    'GME2E16','fixture-invite-16',v_request_id,
+    v_encounter_revision,v_turn_revision
+  );
+  IF v_result->>'status'<>'committed'
+     OR v_result->>'dodge_active'<>'true'
+     OR v_result->>'action_used'<>'true'
+     OR v_result->>'duration'<>'until_start_of_actor_next_turn' THEN
+    RAISE EXCEPTION 'S02_DODGE_2014_ACTION_NOT_COMMITTED: %',v_result;
+  END IF;
+  IF (SELECT dodge_active FROM gm_combat.combatant_states
+       WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+         AND actor_id=v_pc_one::text) IS DISTINCT FROM true
+     OR (SELECT action_used FROM gm_combat.turn_economy
+       WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id) IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'S02_DODGE_2014_STATE_OR_ACTION_COST_NOT_APPLIED';
+  END IF;
+
+  v_duplicate:=public.s02_dodge_action_v1(
+    'GME2E16','fixture-invite-16',v_request_id,
+    v_encounter_revision,v_turn_revision
+  );
+  IF v_duplicate->>'status'<>'committed'
+     OR v_duplicate->>'idempotent_replay'<>'true' THEN
+    RAISE EXCEPTION 'S02_DODGE_2014_REPLAY_NOT_IDEMPOTENT: %',v_duplicate;
+  END IF;
+
+  SELECT revision INTO v_encounter_revision FROM gm_combat.encounters
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  SELECT revision INTO v_turn_revision FROM gm_combat.turn_economy
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  v_result:=public.s02_dodge_action_v1(
+    'GME2E16','fixture-invite-16','75300000-0000-4000-8000-000000000012',
+    v_encounter_revision,v_turn_revision
+  );
+  IF v_result->>'status'<>'rejected'
+     OR v_result->>'error_code'<>'S02_DODGE_ACTION_ALREADY_SPENT' THEN
+    RAISE EXCEPTION 'S02_DODGE_2014_SECOND_ACTION_NOT_REJECTED: %',v_result;
+  END IF;
+
+  v_player_state:=public.s02_get_player_turn_state_v1('GME2E16','fixture-invite-16');
+  IF v_player_state->>'status'<>'ok'
+     OR v_player_state->>'dodge_active'<>'true' THEN
+    RAISE EXCEPTION 'S02_DODGE_2014_PLAYER_READ_MODEL_MISSING: %',v_player_state;
+  END IF;
+
+  -- An intervening combatant's turn must not clear PC 1's Dodge.
+  UPDATE gm_combat.turn_economy
+     SET turn_id=gen_random_uuid(),actor_id=v_pc_two::text,
+         action_used=false,bonus_action_used=false,
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  IF (SELECT dodge_active FROM gm_combat.combatant_states
+       WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+         AND actor_id=v_pc_one::text) IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'S02_DODGE_2014_CLEARED_ON_OTHER_ACTOR_TURN';
+  END IF;
+
+  -- It expires when PC 1's own next turn starts.
+  UPDATE gm_combat.turn_economy
+     SET turn_id=gen_random_uuid(),actor_id=v_pc_one::text,
+         action_used=false,bonus_action_used=false,
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  IF (SELECT dodge_active FROM gm_combat.combatant_states
+       WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+         AND actor_id=v_pc_one::text) IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'S02_DODGE_2014_NOT_CLEARED_ON_OWN_NEXT_TURN';
+  END IF;
+
+  -- Incapacitation or speed 0 ends an already-active Dodge immediately.
+  UPDATE gm_combat.combatant_states
+     SET dodge_active=true,state_revision=state_revision+1
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+     AND actor_id=v_pc_one::text;
+  UPDATE gm_combat.combatant_states
+     SET conditions=jsonb_build_array(jsonb_build_object('condition_id','unconscious')),
+         state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+     AND actor_id=v_pc_one::text;
+  IF (SELECT dodge_active FROM gm_combat.combatant_states
+       WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+         AND actor_id=v_pc_one::text) IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'S02_DODGE_2014_NOT_CANCELLED_ON_INCAPACITATION';
+  END IF;
+  UPDATE gm_combat.combatant_states
+     SET conditions='[]'::jsonb,dodge_active=true,
+         movement_speed_ft=30,state_revision=state_revision+1
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+     AND actor_id=v_pc_one::text;
+  UPDATE gm_combat.combatant_states
+     SET movement_speed_ft=0,state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+     AND actor_id=v_pc_one::text;
+  IF (SELECT dodge_active FROM gm_combat.combatant_states
+       WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+         AND actor_id=v_pc_one::text) IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'S02_DODGE_2014_NOT_CANCELLED_ON_ZERO_SPEED';
+  END IF;
+
+  RAISE NOTICE 'PASS: D&D 5e 2014 Dodge spends the Attack action once, persists on its combatant through intervening turns, expires at the start of its own next turn, replays idempotently, and ends on incapacitation or speed 0.';
+END;
+$dodge_action_2014$;
+
+
+-- The Dodge effects must reach the actual attack and saving-throw roll owners.
+DO $dodge_roll_effects_2014$
+DECLARE
+  v_room uuid := '16000000-0000-4000-8000-000000000001';
+  v_pc uuid := '16400000-0000-4000-8000-000000000001';
+  v_user uuid := '71000000-0000-4000-8000-000000000001';
+  v_encounter gm_combat.encounters%ROWTYPE;
+  v_roll jsonb;
+  v_definition text;
+  v_turn_no integer;
+  v_sheet jsonb;
+BEGIN
+  SELECT * INTO v_encounter FROM gm_combat.encounters
+   WHERE room_id=v_room AND status='active';
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_DODGE_ROLLS_2014_ENCOUNTER_MISSING'; END IF;
+
+  -- Verify the three distinct production attack owners are actually patched:
+  -- player weapon attack, player spell attack, and GM-resolved opportunity attack.
+  v_definition:=pg_get_functiondef('public.s02_roll_gm_weapon_attack_v1(text,text,integer)'::regprocedure);
+  IF position('dodge_attack_disadvantage_2014' IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_DODGE_WEAPON_ATTACK_OWNER_NOT_BOUND';
+  END IF;
+  v_definition:=pg_get_functiondef('public.s02_roll_gm_spell_attack_v1(text,text,integer)'::regprocedure);
+  IF position('dodge_attack_disadvantage_2014' IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_DODGE_SPELL_ATTACK_OWNER_NOT_BOUND';
+  END IF;
+  v_definition:=pg_get_functiondef(
+    'public.gm_v5_resolve_opportunity_attack_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,text)'::regprocedure
+  );
+  IF position('dodge_attack_disadvantage_2014' IN v_definition)=0
+     OR position('v_dodge_disadvantage' IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_DODGE_OPPORTUNITY_ATTACK_OWNER_NOT_BOUND';
+  END IF;
+  v_definition:=pg_get_functiondef('public.s02_roll_gm_spell_save_v1(text,text,integer)'::regprocedure);
+  IF position('v_target.dodge_active' IN v_definition)=0
+     OR position('v_advantage:=true' IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_DODGE_SPELL_SAVE_OWNER_NOT_BOUND';
+  END IF;
+  v_definition:=pg_get_functiondef('public.s02_roll_gm_request(text,text,text,text,integer)'::regprocedure);
+  IF position('v_dodge_dex_advantage' IN v_definition)=0
+     OR position('dodge_dex_advantage' IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_DODGE_GENERAL_DEX_SAVE_OWNER_NOT_BOUND';
+  END IF;
+
+  -- Prove the shared visibility predicate: visible target qualifies, an Invisible
+  -- attacker cannot be seen, and a Blinded dodger cannot see the attacker.
+  UPDATE gm_combat.combatant_states
+     SET conditions='[]'::jsonb,dodge_active=true,hit_points=greatest(hit_points,1),
+         movement_speed_ft=30,state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc::text;
+  UPDATE gm_combat.combatant_states
+     SET conditions='[]'::jsonb,state_revision=state_revision+1
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+     AND actor_id='npc:goblin-scout';
+  UPDATE gm_scene.room_scenes
+     SET scene_json=jsonb_set(coalesce(scene_json,'{}'::jsonb),'{settings,grid}','false'::jsonb,true),
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room;
+  IF gm_scene.dodge_attack_disadvantage_2014(
+       v_room,v_encounter.encounter_id,v_pc::text,'npc:goblin-scout'
+     ) IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'S02_DODGE_VISIBLE_ATTACKER_NOT_DISADVANTAGED';
+  END IF;
+  UPDATE gm_combat.combatant_states
+     SET conditions=jsonb_build_array(jsonb_build_object('condition_id','invisible')),
+         state_revision=state_revision+1
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+     AND actor_id='npc:goblin-scout';
+  IF gm_scene.dodge_attack_disadvantage_2014(
+       v_room,v_encounter.encounter_id,v_pc::text,'npc:goblin-scout'
+     ) IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'S02_DODGE_INVISIBLE_ATTACKER_WRONGLY_SEEN';
+  END IF;
+  UPDATE gm_combat.combatant_states
+     SET conditions='[]'::jsonb,state_revision=state_revision+1
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+     AND actor_id='npc:goblin-scout';
+  UPDATE gm_combat.combatant_states
+     SET conditions=jsonb_build_array(jsonb_build_object('condition_id','blinded')),
+         state_revision=state_revision+1
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc::text;
+  IF gm_scene.dodge_attack_disadvantage_2014(
+       v_room,v_encounter.encounter_id,v_pc::text,'npc:goblin-scout'
+     ) IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'S02_DODGE_BLINDED_DEFENDER_WRONGLY_SEES_ATTACKER';
+  END IF;
+
+  -- Make the approved sheet explicitly free of armor penalties so Dodge's
+  -- DEX-save advantage can be observed as two d20s.
+  SELECT character INTO v_sheet FROM public.dnd_players
+   WHERE id=v_pc AND room_id=v_room;
+  IF v_sheet IS NULL THEN RAISE EXCEPTION 'S02_DODGE_PLAYER_SHEET_MISSING'; END IF;
+  v_sheet:=coalesce(v_sheet,'{}'::jsonb)||jsonb_build_object(
+    'inventoryState',coalesce(v_sheet->'inventoryState','{}'::jsonb)
+      ||jsonb_build_object('items','[]'::jsonb)
+  );
+  UPDATE public.dnd_players SET character=v_sheet WHERE id=v_pc AND room_id=v_room;
+  UPDATE gm_s02.bindings SET approved_sheet=v_sheet,approved_revision=revision
+   WHERE room_id=v_room AND member_id=v_pc;
+  IF NOT FOUND OR gm_s02.character_armor_roll_disadvantage(v_sheet,'dex',NULL) THEN
+    RAISE EXCEPTION 'S02_DODGE_TEST_SHEET_STILL_HAS_ARMOR_DISADVANTAGE';
+  END IF;
+
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claim.sub',v_user::text,true);
+  IF gm_s02.member(v_room) IS DISTINCT FROM v_pc THEN
+    RAISE EXCEPTION 'S02_DODGE_SAVE_PLAYER_MEMBER_MISMATCH';
+  END IF;
+  SELECT turn_no INTO v_turn_no FROM public.dnd_rooms WHERE id=v_room;
+
+  -- First: Dodge alone grants advantage on a Dexterity saving throw.
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES (
+    v_room,coalesce(v_turn_no,0)-1,NULL,'gm',
+    'Siper Al test kurtarması.'||E'\n'||
+    '[[ZAR_ISTEGI:'||v_pc::text||':dex:10:kurtarma]]',
+    'party'
+  );
+  v_roll:=public.s02_roll_gm_request(
+    'GME2E16','fixture-invite-16','dex','check',0
+  );
+  IF v_roll->'result'->>'ability'<>'dex'
+     OR v_roll->'result'->>'dc'<>'10'
+     OR v_roll->'result'->>'roll_mode'<>'advantage'
+     OR v_roll->'result'->>'dodge_dex_advantage'<>'true'
+     OR v_roll->'result'->>'armor_rule_disadvantage'<>'false'
+     OR jsonb_array_length(v_roll->'result'->'dice')<>2 THEN
+    RAISE EXCEPTION 'S02_DODGE_DEX_SAVING_THROW_NO_ADVANTAGE: %',v_roll;
+  END IF;
+
+  -- Second: an untrained medium armor penalty cancels Dodge's advantage (one d20).
+  v_sheet:=v_sheet||jsonb_build_object(
+    'inventoryState',coalesce(v_sheet->'inventoryState','{}'::jsonb)
+      ||jsonb_build_object('items',jsonb_build_array(jsonb_build_object(
+        'instanceId','dodge-test-medium-armor','name','Örme Zırh','quantity',1,
+        'equippedSlot','armor','snapshot',jsonb_build_object(
+          'name','Örme Zırh','category','armor','armorType','Orta'
+        )
+      )))
+  );
+  UPDATE public.dnd_players SET character=v_sheet WHERE id=v_pc AND room_id=v_room;
+  UPDATE gm_s02.bindings SET approved_sheet=v_sheet,approved_revision=revision
+   WHERE room_id=v_room AND member_id=v_pc;
+  IF NOT FOUND OR NOT gm_s02.character_armor_roll_disadvantage(v_sheet,'dex',NULL) THEN
+    RAISE EXCEPTION 'S02_DODGE_TEST_MEDIUM_ARMOR_DISADVANTAGE_NOT_ESTABLISHED';
+  END IF;
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES (
+    v_room,coalesce(v_turn_no,0)-1,NULL,'gm',
+    'Siper Al ve zırh dezavantajı iptal testi.'||E'\n'||
+    '[[ZAR_ISTEGI:'||v_pc::text||':dex:10:kurtarma]]',
+    'party'
+  );
+  v_roll:=public.s02_roll_gm_request(
+    'GME2E16','fixture-invite-16','dex','check',0
+  );
+  IF v_roll->'result'->>'dodge_dex_advantage'<>'true'
+     OR v_roll->'result'->>'armor_rule_disadvantage'<>'true'
+     OR v_roll->'result'->>'roll_mode'<>'normal'
+     OR jsonb_array_length(v_roll->'result'->'dice')<>1 THEN
+    RAISE EXCEPTION 'S02_DODGE_ADVANTAGE_DISADVANTAGE_CANCELLATION_INVALID: %',v_roll;
+  END IF;
+
+  -- Third: restore an unarmored sheet. Dodge does not help an ordinary DEX check.
+  v_sheet:=v_sheet||jsonb_build_object(
+    'inventoryState',coalesce(v_sheet->'inventoryState','{}'::jsonb)
+      ||jsonb_build_object('items','[]'::jsonb)
+  );
+  UPDATE public.dnd_players SET character=v_sheet WHERE id=v_pc AND room_id=v_room;
+  UPDATE gm_s02.bindings SET approved_sheet=v_sheet,approved_revision=revision
+   WHERE room_id=v_room AND member_id=v_pc;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_DODGE_TEST_UNARMORED_APPROVAL_FAILED'; END IF;
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES (
+    v_room,coalesce(v_turn_no,0)-1,NULL,'gm',
+    'Siper Al test yetenek kontrolü.'||E'\n'||
+    '[[ZAR_ISTEGI:'||v_pc::text||':dex:10:kontrol:acrobatics]]',
+    'party'
+  );
+  v_roll:=public.s02_roll_gm_request(
+    'GME2E16','fixture-invite-16','dex','check',0
+  );
+  IF v_roll->'result'->>'ability'<>'dex'
+     OR coalesce(v_roll->'result'->>'skill','')<>'acrobatics'
+     OR v_roll->'result'->>'dodge_dex_advantage'<>'false'
+     OR v_roll->'result'->>'roll_mode'<>'normal'
+     OR jsonb_array_length(v_roll->'result'->'dice')<>1 THEN
+    RAISE EXCEPTION 'S02_DODGE_WRONGLY_AFFECTED_DEX_ABILITY_CHECK: %',v_roll;
+  END IF;
+
+END;
+$dodge_roll_effects_2014$;
 
 ROLLBACK;
