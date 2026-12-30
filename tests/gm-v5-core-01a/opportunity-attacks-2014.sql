@@ -651,7 +651,7 @@ BEGIN
   SELECT turn_no INTO v_turn_no FROM public.dnd_rooms WHERE id=v_room;
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   VALUES (
-    v_room,coalesce(v_turn_no,0),NULL,'gm',
+    v_room,coalesce(v_turn_no,0)-1,NULL,'gm',
     'Siper Al test kurtarması.'||E'\n'||
     '[[ZAR_ISTEGI:'||v_pc::text||':dex:10:kurtarma]]',
     'party'
@@ -669,7 +669,7 @@ BEGIN
 
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
   VALUES (
-    v_room,coalesce(v_turn_no,0),NULL,'gm',
+    v_room,coalesce(v_turn_no,0)-1,NULL,'gm',
     'Siper Al test yetenek kontrolü.'||E'\n'||
     '[[ZAR_ISTEGI:'||v_pc::text||':dex:10:kontrol:acrobatics]]',
     'party'
