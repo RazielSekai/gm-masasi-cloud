@@ -3629,7 +3629,7 @@ function renderBatchOneArtPass(s){
   o+='<g data-batch-art-pass="1" data-batch-art="kanalizasyon">';
   g.walkways.forEach((w,i)=>{o+=masonry(w,'b1-sewer-walk-'+i,.68,.38,'#ded6c4',.24);});
   // Kanal yüzeyindeki akış çizgileri ve köprü altı köpükleri, yalnızca su kanalının içinde çizilir.
-  g.channels.forEach((ch,ci)=>{const pts=pathDensify(ch.points,.48);pts.forEach((p,j)=>{if(j%3!==0)return;const q=pts[Math.min(j+1,pts.length-1)],a=Math.atan2(q.y-p.y,q.x-p.x)+Math.PI/2;for(let k=-1;k<=1;k++){const x=p.x+Math.cos(a)*k*.22,y=p.y+Math.sin(a)*k*.22;o+='<path d="M'+(x-.13)+' '+(y-.045)+'q.13-.07 .26 0" stroke="'+(ci?'#a5cfca':'#c0ded5')+'" stroke-width=".035" fill="none" opacity=".50"/>';}});});
+  g.channels.forEach((ch,ci)=>{const pts=pathDensify(ch.points,.48);pts.forEach((p,j)=>{if(j%3!==0)return;const q=pts[Math.min(j+1,pts.length-1)];if(g.bridges.some(b=>rectContainsPoint(b,p,.18)||rectContainsPoint(b,q,.18)))return;const a=Math.atan2(q.y-p.y,q.x-p.x)+Math.PI/2;for(let k=-1;k<=1;k++){const x=p.x+Math.cos(a)*k*.22,y=p.y+Math.sin(a)*k*.22;o+='<path d="M'+(x-.13)+' '+(y-.045)+'q.13-.07 .26 0" stroke="'+(ci?'#a5cfca':'#c0ded5')+'" stroke-width=".035" fill="none" opacity=".50"/>';}});});
   g.grates.forEach((r,i)=>{const y=r.y??(i%2?H*.81:H*.14),x=r.x??0,w=r.w??.78;for(let k=0;k<4;k++)o+='<path d="M'+(x+.12+k*.16)+' '+(y+.10)+'v.38" stroke="#d0c5af" stroke-width=".035" opacity=".62"/>';});
   g.pipes.forEach(p=>{for(let x=p.x+1.05;x<p.x+p.len-.2;x+=2.4)o+='<circle cx="'+x+'" cy="'+(p.y-.18)+'" r=".09" fill="#7c7567" stroke="#c5b593" stroke-width=".035"/>';});
   g.debris.forEach((p,i)=>{if(i%2===0)o+='<ellipse cx="'+p.x+'" cy="'+p.y+'" rx=".14" ry=".07" fill="#263a31" opacity=".5"/>';});
@@ -3642,8 +3642,11 @@ function renderBatchOneArtPass(s){
   g.desks.forEach((b,i)=>{const x=b.x+b.w*.72,y=b.y+b.h*.28;o+='<ellipse cx="'+x+'" cy="'+y+'" rx=".31" ry=".20" fill="#8fd5dd" opacity=".16"/><path d="M'+(x-.20)+' '+(y+.10)+'l.06-.26q.15-.16 .28 0l.06 .26Z" fill="'+(i%2?'#a985d1':'#65b8c3')+'" stroke="#292433" stroke-width=".035"/><circle cx="'+(x+.31)+'" cy="'+(y-.08)+'" r=".055" fill="#f3d48d"/> ';});
   // Portal merkezini kapatmadan, dış halkaya takımyıldız bağlantıları.
   const rr=g.runes.map(p=>({x:g.cx+Math.cos(p.a)*g.innerR*.52,y:g.cy+Math.sin(p.a)*g.innerR*.52}));
+  // Yıldız ağı yalnızca dış halkada çizilir; portalın merkez alanı maskeyle tamamen boş bırakılır.
+  o+='<defs><mask id="b1-wizard-star-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="'+W+'" height="'+H+'"><rect x="0" y="0" width="'+W+'" height="'+H+'" fill="#fff"/><circle cx="'+g.portal.x+'" cy="'+g.portal.y+'" r="'+(g.portal.r*1.9)+'" fill="#000"/></mask></defs><g mask="url(#b1-wizard-star-mask)">';
   for(let i=0;i<rr.length;i++){const a=rr[i],b=rr[(i+5)%rr.length];o+='<path d="M'+a.x+' '+a.y+'L'+b.x+' '+b.y+'" stroke="#b7a3d5" stroke-width=".028" opacity=".32"/>';}
   for(const p of rr)o+='<circle cx="'+p.x+'" cy="'+p.y+'" r=".055" fill="#e6d7fa" stroke="#796494" stroke-width=".025"/>';
+  o+='</g>';
   o+='</g>';
  }
  if(s.type==='bataklik'){
