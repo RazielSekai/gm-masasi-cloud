@@ -915,6 +915,13 @@ BEGIN
   SELECT * INTO v_attacker FROM gm_combat.combatant_states
    WHERE room_id=p_room_id AND encounter_id=p_encounter_id
      AND actor_id=v_window.attacker_actor_id FOR UPDATE;
+  IF NOT FOUND OR v_attacker.hit_points<=0 THEN
+    UPDATE gm_combat.opportunity_attack_windows_2014
+       SET status='skipped',decision=p_decision,resolved_at=clock_timestamp()
+     WHERE window_id=p_window_id;
+    v_next:=gm_scene.resume_pending_movement_2014(v_move.movement_id);
+    RETURN jsonb_build_object('status','skipped','reason','attacker_unavailable','continuation',v_next);
+  END IF;
   SELECT * INTO v_target FROM gm_combat.combatant_states
    WHERE room_id=p_room_id AND encounter_id=p_encounter_id
      AND actor_id=v_window.mover_actor_id FOR UPDATE;
