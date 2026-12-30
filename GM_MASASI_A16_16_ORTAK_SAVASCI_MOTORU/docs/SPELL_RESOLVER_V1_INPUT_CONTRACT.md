@@ -71,3 +71,17 @@ For `attack` recipes, the prepared plan contains an `attack_instances` array. Th
 The request may provide `attack_target_ids[effect_id]` to assign a target to each attack instance. When a multi-instance attack has exactly one selected target and no explicit assignment, every instance is assigned to that target. Otherwise an exact per-instance assignment is required. The unique `target_ids` remain the target snapshot set; repeated beam targets are represented by distinct attack instances, not duplicate target IDs.
 
 Resolver requires a unique attack receipt and, on hit, a separate damage receipt for every attack instance. Misses do not require damage receipts. The target-validation verifier receives and validates the exact ordered attack-instance assignment list.
+
+
+## Catalog adapter and typed save outcomes (2026-12-30)
+
+The private production row shape is adapted by `spell-catalog-adapter.v1.js`:
+- `spell_id` → `id`, `spell_level` → `level`, `casting_time_kind` → `casting_time.kind`, and `effect_recipes` → `effects`.
+- The adapter accepts only `status: verified` and `ruleset: dnd5e-2014`. It creates `catalog_attestation` for the pure Engine/Resolver modules. This attestation is valid only when minted server-side from the private catalog row; do not accept it from a client.
+- Existing source-array provenance remains supported for canonical JSON records.
+
+For damage effects with a saving throw, the authoritative mechanical outcomes are now `save.damage_on_success` and `save.damage_on_failure`, each one of `none`, `half`, or `full`. The old `save.success` and `save.failure` text stays display-only. Resolver retains compatibility with the old literal enum values `half`, `none`, and `full`, but does not parse natural-language descriptions.
+
+Spell Engine required inputs mirror Resolver receipt scopes: target-scoped damage and saving-throw receipts per target, one effect-scoped roll only for explicit shared-area damage, and attack-instance-scoped attack/damage receipts. Damage roll expressions use the same highest applicable character-level tier and slot-level additions; a missing required character level is returned as an explicit input requirement rather than silently using base dice.
+
+The production migration and PG 17 acceptance check cover the 19 verified production damage/save recipes. Three canonical `needs_review` recipes also carry typed outcomes in their work records, but remain excluded from the production catalog until their source attestations are complete.
