@@ -49,3 +49,18 @@ The first atomic cast path and signed Runtime/Combat Owner route are now impleme
 5. **Production rollout:** the migration and Edge Functions are not deployed by CI. The target Supabase project's signing-key smoke test, migration apply, Edge Function deploy and a room-scoped end-to-end smoke test remain explicit rollout steps. The V5 feature flag must remain disabled until those gates pass.
 
 The disposable PostgreSQL tests do not touch production data.
+
+
+## 2026-12-30 — canonical catalog / Engine / Resolver contract alignment
+
+The production private catalog row is not itself the canonical spell object expected by the JavaScript Engine and Resolver. The database exposes `spell_id`, `spell_level`, `casting_time_kind` and `effect_recipes`; the pure modules expect `id`, `level`, `casting_time` and `effects`, together with source provenance. `src/spell-catalog-adapter.v1.js` now performs this explicit server-side mapping and rejects non-verified or non-2014 rows, duplicate effect IDs, incomplete typed targets/triggers and untyped saving-throw damage recipes. It adds a private-catalog attestation that the Engine and Resolver recognize. The attestation is trustworthy only when created by server code after reading the private RLS-protected catalog; it must never be accepted from browser/client input.
+
+Engine roll requirements are now scoped to match Resolver receipt validation:
+- ordinary multi-target damage and every saving throw request one receipt per target;
+- an explicit simultaneous shared-area damage recipe requests one effect-scoped damage receipt;
+- attack damage requests an attack-instance-scoped receipt for each planned attack;
+- damage dice requests use the same character-level and slot-level scaling rules as Resolver, including cantrip tiers whose base `damage.dice` is null at lower levels.
+
+Canonical save records now keep the existing Turkish `success`/`failure` display strings and add `damage_on_success` / `damage_on_failure` enums (`none`, `half`, `full`). The 22 canonical damage/save recipes have typed values; the three `needs_review` spells remain non-production and are not promoted by this change. Production migration `20261230113400_spell_save_damage_outcomes_v1` adds the corresponding 19 values to the already verified live catalog and asserts the complete typed set without changing display text.
+
+**Boundary:** This slice aligns the private catalog data shape and the standalone V5 Engine → Resolver → A16.16 dry-run contract. It does not silently replace the existing SQL cast owner, does not claim that every effect kind is executable, and does not yet make the deployed Runtime call these JavaScript modules. The production `cast_spell` owner path remains its separate, narrower transaction until its command/receipt contract is deliberately migrated. The next integration slice must connect this adapter and resolver to the signed Runtime/Combat Owner route, add server-issued S-02 damage/save receipts, and retain atomic slot/action/concentration/combat commit.
