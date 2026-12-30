@@ -125,8 +125,14 @@ def archive_member(root: str, relative: str) -> str:
 
 
 def anchor_xy(value: Any) -> dict[str, float]:
-    if value == "center":
-        return {"x": 0.5, "y": 0.5}
+    # Canonical pivot aliases used by older hand-authored object batches.
+    named_anchors = {
+        "center": {"x": 0.5, "y": 0.5},
+        "bottom-center": {"x": 0.5, "y": 1.0},
+        "top-center": {"x": 0.5, "y": 0.0},
+    }
+    if isinstance(value, str) and value in named_anchors:
+        return dict(named_anchors[value])
     if isinstance(value, dict):
         x, y = value.get("x"), value.get("y")
         if isinstance(x, (int, float)) and isinstance(y, (int, float)) and 0 <= x <= 1 and 0 <= y <= 1:
