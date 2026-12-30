@@ -233,6 +233,309 @@ REVOKE ALL ON FUNCTION public.s02_dodge_action_v1(text,text,uuid,bigint,bigint)
 GRANT EXECUTE ON FUNCTION public.s02_dodge_action_v1(text,text,uuid,bigint,bigint)
   TO authenticated;
 
+-- Sight-aware Dodge defense. When no grid scene is active, ordinary visibility is
+-- presumed unless the defender is Blinded or the attacker is Invisible. In a grid
+-- scene, both bound tokens and an unobstructed 2014 line of sight are required.
+CREATE OR REPLACE FUNCTION gm_scene.combatant_can_see_actor_2014(
+  p_room_id uuid,p_encounter_id uuid,p_viewer_actor_id text,p_target_actor_id text
+) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path=pg_catalog,gm_scene,gm_combat
+AS $fn$
+DECLARE
+  v_scene gm_scene.room_scenes%ROWTYPE;
+  v_viewer gm_combat.combatant_states%ROWTYPE;
+  v_target gm_combat.combatant_states%ROWTYPE;
+  v_viewer_token jsonb;
+  v_target_token jsonb;
+BEGIN
+  IF p_room_id IS NULL OR p_encounter_id IS NULL
+     OR nullif(p_viewer_actor_id,'') IS NULL OR nullif(p_target_actor_id,'') IS NULL
+     OR p_viewer_actor_id=p_target_actor_id THEN
+    RETURN false;
+  END IF;
+  SELECT * INTO v_viewer FROM gm_combat.combatant_states
+   WHERE room_id=p_room_id AND encounter_id=p_encounter_id AND actor_id=p_viewer_actor_id;
+  SELECT * INTO v_target FROM gm_combat.combatant_states
+   WHERE room_id=p_room_id AND encounter_id=p_encounter_id AND actor_id=p_target_actor_id;
+  IF v_viewer.actor_id IS NULL OR v_target.actor_id IS NULL THEN RETURN false; END IF;
+  IF EXISTS (
+    SELECT 1 FROM jsonb_array_elements(coalesce(v_viewer.conditions,'[]'::jsonb)) c(value)
+     WHERE lower(coalesce(c.value->>'condition_id',c.value->>'conditionId',c.value #>> '{}'))='blinded'
+  ) OR EXISTS (
+    SELECT 1 FROM jsonb_array_elements(coalesce(v_target.conditions,'[]'::jsonb)) c(value)
+     WHERE lower(coalesce(c.value->>'condition_id',c.value->>'conditionId',c.value #>> '{}'))='invisible'
+  ) THEN
+    RETURN false;
+  END IF;
+
+  SELECT * INTO v_scene FROM gm_scene.room_scenes
+   WHERE room_id=p_room_id;
+  IF NOT FOUND
+     OR v_scene.scene_json #>> '{settings,grid}' IS DISTINCT FROM 'true'
+     OR v_scene.scene_json #>> '{meta,combatEncounterId}' IS DISTINCT FROM p_encounter_id::text THEN
+    RETURN true;
+  END IF;
+
+  SELECT e.value INTO v_viewer_token
+    FROM jsonb_array_elements(coalesce(v_scene.scene_json->'entities','[]'::jsonb)) e(value)
+   WHERE e.value->>'actorId'=p_viewer_actor_id;
+  SELECT e.value INTO v_target_token
+    FROM jsonb_array_elements(coalesce(v_scene.scene_json->'entities','[]'::jsonb)) e(value)
+   WHERE e.value->>'actorId'=p_target_actor_id;
+  IF v_viewer_token IS NULL OR v_target_token IS NULL
+     OR coalesce(v_viewer_token->>'x','') !~ '^[0-9]+DO $patch_player_turn_state_dodge$
+DECLARE
+  v_definition text;
+  v_old text:=E'''action_used'',v_turn.action_used,';
+  v_new text:=E'''action_used'',v_turn.action_used,\n'
+    ||E'    ''dodge_active'',coalesce(v_state.dodge_active,false),';
+BEGIN
+  v_definition:=replace(pg_get_functiondef(
+    'public.s02_get_player_turn_state_v1(text,text)'::regprocedure
+  ),E'\r','');
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_DODGE_TURN_STATE_PATCH_ANCHOR_MISSING';
+  END IF;
+  EXECUTE replace(v_definition,v_old,v_new);
+END;
+$patch_player_turn_state_dodge$;
+
+NOTIFY pgrst,'reload schema';
+COMMIT;
+
+     OR coalesce(v_viewer_token->>'y','') !~ '^[0-9]+DO $patch_player_turn_state_dodge$
+DECLARE
+  v_definition text;
+  v_old text:=E'''action_used'',v_turn.action_used,';
+  v_new text:=E'''action_used'',v_turn.action_used,\n'
+    ||E'    ''dodge_active'',coalesce(v_state.dodge_active,false),';
+BEGIN
+  v_definition:=replace(pg_get_functiondef(
+    'public.s02_get_player_turn_state_v1(text,text)'::regprocedure
+  ),E'\r','');
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_DODGE_TURN_STATE_PATCH_ANCHOR_MISSING';
+  END IF;
+  EXECUTE replace(v_definition,v_old,v_new);
+END;
+$patch_player_turn_state_dodge$;
+
+NOTIFY pgrst,'reload schema';
+COMMIT;
+
+     OR coalesce(v_target_token->>'x','') !~ '^[0-9]+DO $patch_player_turn_state_dodge$
+DECLARE
+  v_definition text;
+  v_old text:=E'''action_used'',v_turn.action_used,';
+  v_new text:=E'''action_used'',v_turn.action_used,\n'
+    ||E'    ''dodge_active'',coalesce(v_state.dodge_active,false),';
+BEGIN
+  v_definition:=replace(pg_get_functiondef(
+    'public.s02_get_player_turn_state_v1(text,text)'::regprocedure
+  ),E'\r','');
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_DODGE_TURN_STATE_PATCH_ANCHOR_MISSING';
+  END IF;
+  EXECUTE replace(v_definition,v_old,v_new);
+END;
+$patch_player_turn_state_dodge$;
+
+NOTIFY pgrst,'reload schema';
+COMMIT;
+
+     OR coalesce(v_target_token->>'y','') !~ '^[0-9]+DO $patch_player_turn_state_dodge$
+DECLARE
+  v_definition text;
+  v_old text:=E'''action_used'',v_turn.action_used,';
+  v_new text:=E'''action_used'',v_turn.action_used,\n'
+    ||E'    ''dodge_active'',coalesce(v_state.dodge_active,false),';
+BEGIN
+  v_definition:=replace(pg_get_functiondef(
+    'public.s02_get_player_turn_state_v1(text,text)'::regprocedure
+  ),E'\r','');
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_DODGE_TURN_STATE_PATCH_ANCHOR_MISSING';
+  END IF;
+  EXECUTE replace(v_definition,v_old,v_new);
+END;
+$patch_player_turn_state_dodge$;
+
+NOTIFY pgrst,'reload schema';
+COMMIT;
+ THEN
+    RETURN false;
+  END IF;
+  RETURN gm_scene.line_of_sight_clear_2014(
+    v_scene.scene_json,
+    (v_viewer_token->>'x')::integer,(v_viewer_token->>'y')::integer,
+    (v_target_token->>'x')::integer,(v_target_token->>'y')::integer
+  );
+END;
+$fn$;
+ALTER FUNCTION gm_scene.combatant_can_see_actor_2014(uuid,uuid,text,text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION gm_scene.combatant_can_see_actor_2014(uuid,uuid,text,text)
+  FROM PUBLIC,anon,authenticated,service_role;
+
+CREATE OR REPLACE FUNCTION gm_scene.dodge_attack_disadvantage_2014(
+  p_room_id uuid,p_encounter_id uuid,p_defender_actor_id text,p_attacker_actor_id text
+) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path=pg_catalog,gm_scene,gm_combat
+AS $fn$
+DECLARE
+  v_defender gm_combat.combatant_states%ROWTYPE;
+BEGIN
+  SELECT * INTO v_defender FROM gm_combat.combatant_states
+   WHERE room_id=p_room_id AND encounter_id=p_encounter_id AND actor_id=p_defender_actor_id;
+  IF NOT FOUND OR NOT v_defender.dodge_active
+     OR v_defender.hit_points<=0 OR v_defender.movement_speed_ft<=0
+     OR EXISTS (
+       SELECT 1 FROM jsonb_array_elements(coalesce(v_defender.conditions,'[]'::jsonb)) c(value)
+        WHERE lower(coalesce(c.value->>'condition_id',c.value->>'conditionId',c.value #>> '{}'))
+          IN ('incapacitated','unconscious','paralyzed','petrified','stunned')
+     ) THEN
+    RETURN false;
+  END IF;
+  RETURN gm_scene.combatant_can_see_actor_2014(
+    p_room_id,p_encounter_id,p_defender_actor_id,p_attacker_actor_id
+  );
+END;
+$fn$;
+ALTER FUNCTION gm_scene.dodge_attack_disadvantage_2014(uuid,uuid,text,text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION gm_scene.dodge_attack_disadvantage_2014(uuid,uuid,text,text)
+  FROM PUBLIC,anon,authenticated,service_role;
+
+-- S-02 weapon attacks against a dodging defender are disadvantaged only when
+-- that defender can see the attacker. Advantage/disadvantage cancellation
+-- remains centralized in the existing 2014 resolver.
+DO $patch_dodge_weapon_attack$
+DECLARE
+  v_definition text;
+  v_old text;
+  v_new text;
+BEGIN
+  v_definition:=replace(pg_get_functiondef(
+    'public.s02_roll_gm_weapon_attack_v1(text,text,integer)'::regprocedure
+  ),E'\\r','');
+  v_old:=E'    v_armor_rule_disadvantage OR v_heavy_weapon_rule_disadvantage OR v_long_range_disadvantage OR v_close_hostile_disadvantage\n';
+  v_new:=E'    v_armor_rule_disadvantage OR v_heavy_weapon_rule_disadvantage OR v_long_range_disadvantage OR v_close_hostile_disadvantage\n'
+    ||E'      OR gm_scene.dodge_attack_disadvantage_2014(v_room.id,v_encounter.encounter_id,v_target_id,v_member::text)\n';
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_DODGE_WEAPON_ATTACK_PATCH_ANCHOR_MISSING';
+  END IF;
+  EXECUTE replace(v_definition,v_old,v_new);
+END;
+$patch_dodge_weapon_attack$;
+
+-- Spell attacks use the same visible-attacker rule, including melee spell attacks.
+DO $patch_dodge_spell_attack$
+DECLARE
+  v_definition text;
+  v_old text;
+  v_new text;
+BEGIN
+  v_definition:=replace(pg_get_functiondef(
+    'public.s02_roll_gm_spell_attack_v1(text,text,integer)'::regprocedure
+  ),E'\\r','');
+  v_old:=E'    v_mode:=gm_s02.resolve_attack_roll_mode(v_mode,v_close_hostile_disadvantage);\n'
+    ||E'  END IF;\n'
+    ||E'  v_target_ac:=v_target.armor_class;\n';
+  v_new:=E'    v_mode:=gm_s02.resolve_attack_roll_mode(v_mode,v_close_hostile_disadvantage);\n'
+    ||E'  END IF;\n'
+    ||E'  v_mode:=gm_s02.resolve_attack_roll_mode(v_mode,\n'
+    ||E'    gm_scene.dodge_attack_disadvantage_2014(v_room.id,v_encounter.encounter_id,v_target_id,v_member::text));\n'
+    ||E'  v_target_ac:=v_target.armor_class;\n';
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_DODGE_SPELL_ATTACK_PATCH_ANCHOR_MISSING';
+  END IF;
+  EXECUTE replace(v_definition,v_old,v_new);
+END;
+$patch_dodge_spell_attack$;
+
+-- Dodge grants advantage on DEX saves without a sight requirement. Existing
+-- restrained disadvantage still cancels this advantage in the common resolver.
+DO $patch_dodge_spell_save$
+DECLARE
+  v_definition text;
+  v_old text;
+  v_new text;
+BEGIN
+  v_definition:=replace(pg_get_functiondef(
+    'public.s02_roll_gm_spell_save_v1(text,text,integer)'::regprocedure
+  ),E'\\r','');
+  v_old:=E'  IF v_advantage AND v_disadvantage THEN v_advantage:=false; v_disadvantage:=false; END IF;\n';
+  v_new:=E'  IF v_save_ability=''dex'' AND v_target.dodge_active\n'
+    ||E'     AND v_target.hit_points>0 AND v_target.movement_speed_ft>0\n'
+    ||E'     AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(v_target.conditions,''[]''::jsonb)) c(value)\n'
+    ||E'       WHERE lower(coalesce(c.value->>''condition_id'',c.value->>''conditionId'',c.value #>> ''{}''))\n'
+    ||E'         IN (''incapacitated'',''unconscious'',''paralyzed'',''petrified'',''stunned'')) THEN\n'
+    ||E'    v_advantage:=true;\n'
+    ||E'  END IF;\n'
+    ||v_old;
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_DODGE_SPELL_SAVE_PATCH_ANCHOR_MISSING';
+  END IF;
+  EXECUTE replace(v_definition,v_old,v_new);
+END;
+$patch_dodge_spell_save$;
+
+-- GM-requested general DEX saving throws (for example traps and hazards) also
+-- honor Dodge; ordinary Dexterity ability checks do not.
+DO $patch_dodge_general_save$
+DECLARE
+  v_definition text;
+  v_old text;
+  v_new text;
+BEGIN
+  v_definition:=replace(pg_get_functiondef(
+    'public.s02_roll_gm_request(text,text,text,text,integer)'::regprocedure
+  ),E'\\r','');
+  v_old:=E'  v_rage_strength_advantage boolean := false;\n'
+    ||E'  v_roll_mode text := ''normal'';\n';
+  v_new:=E'  v_rage_strength_advantage boolean := false;\n'
+    ||E'  v_dodge_dex_advantage boolean := false;\n'
+    ||E'  v_roll_mode text := ''normal'';\n';
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_DODGE_GENERAL_SAVE_DECLARE_ANCHOR_MISSING';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  v_old:=E'  v_roll_mode:=CASE WHEN v_rage_strength_advantage AND v_armor_rule_disadvantage THEN ''normal''\n'
+    ||E'    WHEN v_rage_strength_advantage THEN ''advantage''\n'
+    ||E'    WHEN v_armor_rule_disadvantage THEN ''disadvantage'' ELSE ''normal'' END;\n';
+  v_new:=E'  IF p_request_kind=''check'' AND v_ability=''dex''\n'
+    ||E'     AND lower(coalesce(v_kind,'''')) IN (''kurtarma'',''saving_throw'',''saving throw'') THEN\n'
+    ||E'    SELECT EXISTS (\n'
+    ||E'      SELECT 1 FROM gm_combat.combatant_states cs\n'
+    ||E'      JOIN gm_combat.encounters ce ON ce.room_id=cs.room_id AND ce.encounter_id=cs.encounter_id\n'
+    ||E'      WHERE cs.room_id=v_room.id AND cs.actor_id=v_member::text AND ce.status=''active''\n'
+    ||E'        AND cs.dodge_active AND cs.hit_points>0 AND cs.movement_speed_ft>0\n'
+    ||E'        AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(cs.conditions,''[]''::jsonb)) c(value)\n'
+    ||E'          WHERE lower(coalesce(c.value->>''condition_id'',c.value->>''conditionId'',c.value #>> ''{}''))\n'
+    ||E'            IN (''incapacitated'',''unconscious'',''paralyzed'',''petrified'',''stunned''))\n'
+    ||E'    ) INTO v_dodge_dex_advantage;\n'
+    ||E'  END IF;\n'
+    ||E'  v_roll_mode:=CASE WHEN (v_rage_strength_advantage OR v_dodge_dex_advantage) AND v_armor_rule_disadvantage THEN ''normal''\n'
+    ||E'    WHEN (v_rage_strength_advantage OR v_dodge_dex_advantage) THEN ''advantage''\n'
+    ||E'    WHEN v_armor_rule_disadvantage THEN ''disadvantage'' ELSE ''normal'' END;\n';
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_DODGE_GENERAL_SAVE_MODE_ANCHOR_MISSING';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  v_old:=E'    ''rage_strength_advantage'',v_rage_strength_advantage,\n'
+    ||E'    ''roll_mode'',v_roll_mode\n';
+  v_new:=E'    ''rage_strength_advantage'',v_rage_strength_advantage,\n'
+    ||E'    ''dodge_dex_advantage'',v_dodge_dex_advantage,\n'
+    ||E'    ''roll_mode'',v_roll_mode\n';
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_DODGE_GENERAL_SAVE_RESULT_ANCHOR_MISSING';
+  END IF;
+  EXECUTE replace(v_definition,v_old,v_new);
+END;
+$patch_dodge_general_save$;
+
 -- Read-model field: the client can display authoritative Dodge state after reconnect.
 DO $patch_player_turn_state_dodge$
 DECLARE
