@@ -540,6 +540,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229073838_v5_concentration_lifecycle_v1.sql
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261230120000_v5_spell_engine_context_read_v1.sql
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261230130000_v5_spell_roll_receipts_v2.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261230150000_v5_spell_roll_receipt_binding_v3.sql
       - name: 2014 spell access, slots, action economy, Rage lock and atomic acceptance
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/spell-cast-acceptance.sql
 

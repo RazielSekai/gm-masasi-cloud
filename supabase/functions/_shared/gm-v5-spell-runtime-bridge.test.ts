@@ -47,20 +47,23 @@ function context(hit = true) {
       {
         receipt_id: "31000000-0000-4000-8000-000000000001",
         parent_receipt_id: "30000000-0000-4000-8000-000000000001",
+        room_id: "10000000-0000-4000-8000-000000000001", member_id: "member-1", turn_no: 5,
         spell_id: "inflict_wounds", effect_id: "inflict_wounds_attack", kind: "attack",
         scope: "attack_instance", target_id: "npc:bandit", target_state_revision: 7,
         attack_instance_id: "inflict_wounds_attack:attack:1", natural: hit ? 14 : 3,
-        total: hit ? 18 : 7, encounter_id: "20000000-0000-4000-8000-000000000001",
-        encounter_revision: 8, sheet_revision: 3, operation_id: null, request_digest: null,
+        total: hit ? 18 : 7, dice: hit ? [14, 9] : [3, 8],
+        encounter_id: "20000000-0000-4000-8000-000000000001",
+        encounter_revision: 8, sheet_revision: 3, operation_id: null, request_digest: null, applied_at: null,
       },
       ...(hit ? [{
         receipt_id: "31000000-0000-4000-8000-000000000002",
         parent_receipt_id: "30000000-0000-4000-8000-000000000001",
+        room_id: "10000000-0000-4000-8000-000000000001", member_id: "member-1", turn_no: 5,
         spell_id: "inflict_wounds", effect_id: "inflict_wounds_damage", kind: "damage",
         scope: "attack_instance", target_id: "npc:bandit", target_state_revision: 7,
         attack_instance_id: "inflict_wounds_attack:attack:1", dice_expression: "3d10",
-        total: 17, critical: false, encounter_id: "20000000-0000-4000-8000-000000000001",
-        encounter_revision: 8, sheet_revision: 3, operation_id: null, request_digest: null,
+        total: 17, dice: [5, 6, 6], critical: false, encounter_id: "20000000-0000-4000-8000-000000000001",
+        encounter_revision: 8, sheet_revision: 3, operation_id: null, request_digest: null, applied_at: null,
       }] : []),
     ],
     receipt: {
@@ -68,7 +71,7 @@ function context(hit = true) {
       result: {
         roll_kind: "spell_attack", spell_id: "inflict_wounds", effect_id: "inflict_wounds_attack",
         damage_effect_id: "inflict_wounds_damage", slot_level: 1,
-        total: hit ? 18 : 7, natural: hit ? 14 : 3,
+        total: hit ? 18 : 7, natural: hit ? 14 : 3, dice: hit ? [14, 9] : [3, 8],
         target_actor_id: "npc:bandit", target_ac: 12, hit, critical: false,
         damage_dice_formula: "3d10", damage_dice_total: hit ? 17 : 0,
         damage_dice: hit ? [5, 6, 6] : [], damage_type: "necrotic",
@@ -103,7 +106,7 @@ Deno.test("Spell Engine + Resolver preflight resolves a server-owned S-02 hit wi
   const summary = result.summary as Record<string, unknown>;
   assertEquals(summary.status, "resolved");
   assertEquals(summary.damage_events, 1);
-  assertEquals(summary.commit_authority, "gm_v5_cast_spell_owner_v1");
+  assertEquals(summary.commit_authority, "gm_v5_cast_spell_owner_v3");
 });
 
 Deno.test("Spell Engine + Resolver preflight produces no damage event on an S-02 miss", async () => {
@@ -137,6 +140,24 @@ Deno.test("typed child receipts cannot be replayed under another operation diges
   const result = await preflightSpellCast(fetchWith(value), "https://example.supabase.co", "service-role", request);
   assertEquals(result.ok, false);
   assertEquals(result.code, "SPELL_ENGINE_ATTACK_RECEIPT_BINDING_INVALID");
+});
+
+Deno.test("typed child receipts bind room, member, turn and the exact die faces", async () => {
+  const cases = [
+    { mutate: (value: any) => { value.roll_receipts[0].room_id = "10000000-0000-4000-8000-000000000099"; }, code: "SPELL_ENGINE_ATTACK_RECEIPT_BINDING_INVALID" },
+    { mutate: (value: any) => { value.roll_receipts[0].member_id = "member-other"; }, code: "SPELL_ENGINE_ATTACK_RECEIPT_BINDING_INVALID" },
+    { mutate: (value: any) => { value.roll_receipts[0].turn_no = 6; }, code: "SPELL_ENGINE_ATTACK_RECEIPT_BINDING_INVALID" },
+    { mutate: (value: any) => { value.roll_receipts[0].dice = [20, 9]; }, code: "SPELL_ENGINE_ATTACK_RECEIPT_BINDING_INVALID" },
+    { mutate: (value: any) => { value.roll_receipts[1].dice = [5, 6, 7]; }, code: "SPELL_ENGINE_DAMAGE_RECEIPT_BINDING_INVALID" },
+    { mutate: (value: any) => { value.roll_receipts[1].operation_id = request.operation_id; }, code: "SPELL_ENGINE_DAMAGE_RECEIPT_BINDING_INVALID" },
+  ];
+  for (const testCase of cases) {
+    const value = context(true) as any;
+    testCase.mutate(value);
+    const result = await preflightSpellCast(fetchWith(value), "https://example.supabase.co", "service-role", request);
+    assertEquals(result.ok, false);
+    assertEquals(result.code, testCase.code);
+  }
 });
 
 Deno.test("unverified catalog rows fail closed before the owner commit", async () => {

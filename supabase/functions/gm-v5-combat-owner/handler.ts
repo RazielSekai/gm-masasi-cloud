@@ -1156,7 +1156,7 @@ async function resolveInitiativeOperation(
           if (isRecord(preflight.summary)) spellEnginePreflight=preflight.summary;
         }
         const spellResult=await rpc(fetchImpl,supabaseUrl,serviceKey,
-          "gm_v5_cast_spell_owner_v2",{
+          "gm_v5_cast_spell_owner_v3",{
             p_room_id:request.room_id,
             p_world_id:request.world_id,
             p_campaign_id:request.campaign_id,
