@@ -4,7 +4,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  var VERSION = '1.1.0';
+  var VERSION = '1.2.0';
   var STATUSES = Object.freeze(['needs_input', 'needs_target', 'needs_reaction', 'rejected', 'unsupported']);
   var MAX_TARGETS = 100;
   var ABILITIES = Object.freeze(['strength', 'dexterity', 'constitution', 'intelligence', 'wisdom', 'charisma']);
@@ -61,10 +61,16 @@
   }
 
   function spellSourceVerified(spell) {
-    return Array.isArray(spell.sources) && spell.sources.some(function (source) {
+    var attestation = spell && spell.catalog_attestation;
+    var fromPrivateCatalog = isObject(attestation) &&
+      attestation.authority === 'gm_combat.spell_catalog_v1' &&
+      attestation.status === 'verified' && attestation.ruleset === 'dnd5e-2014' &&
+      attestation.spell_id === spell.id && attestation.adapter_version === '1.0.0';
+    var fromCanonicalSources = Array.isArray(spell.sources) && spell.sources.some(function (source) {
       return isObject(source) && source.role === 'primary_rule' && source.verified === true &&
         /2014/.test(String(source.book || '') + ' ' + String(source.source_version || ''));
     });
+    return fromPrivateCatalog || fromCanonicalSources;
   }
 
   function validateDefinition(spell) {
@@ -177,31 +183,115 @@
     return { ok: true, instances: Object.freeze(instances) };
   }
 
-  function castInputRequirements(spell, attackInstances) {
+  function diceTerms(expression) {
+    var text = typeof expression === 'string' ? expression.replace(/\\s+/g, '').toLowerCase() : '';
+    if (!text) return null;
+    var matches = text.match(/(?:^|[+-])\\d+d\\d+|(?:^|[+-])\\d+/g);
+    if (!matches || matches.join('') !== text) return null;
+    var terms = [];
+    matches.forEach(function (part) {
+      var sign = part[0] === '-' ? -1 : 1;
+      var body = part[0] === '+' || part[0] === '-' ? part.slice(1) : part;
+      var die = body.match(/^(\\d+)d(\\d+)$/);
+      if (die) terms.push({ sign: sign, count: Number(die[1]), sides: Number(die[2]) });
+      else terms.push({ sign: sign, constant: Number(body) });
+    });
+    if (!terms.every(function (term) {
+      return term.constant !== undefined ? Number.isSafeInteger(term.constant) && term.constant >= 0 && term.constant <= 10000 :
+        Number.isSafeInteger(term.count) && term.count >= 1 && term.count <= 200 &&
+        Number.isSafeInteger(term.sides) && term.sides >= 2 && term.sides <= 1000;
+    })) return null;
+    return terms;
+  }
+
+  function renderDice(terms) {
+    return terms.map(function (term, index) {
+      var body = term.constant !== undefined ? String(term.constant) : String(term.count) + 'd' + String(term.sides);
+      return (index === 0 ? (term.sign < 0 ? '-' : '') : (term.sign < 0 ? '-' : '+')) + body;
+    }).join('');
+  }
+
+  function damageExpression(effect, spell, slotLevel, casterLevel) {
+    var damage = effect && effect.damage;
+    if (!isObject(damage)) return { dice: null, needs_character_level: false };
+    var base = typeof damage.dice === 'string' ? diceTerms(damage.dice) : [];
+    if (typeof damage.dice === 'string' && !base) return { invalid: true };
+    var scales = Array.isArray(damage.per_character_level) ? damage.per_character_level : [];
+    if (scales.length) {
+      if (!Number.isInteger(casterLevel) || casterLevel < 1 || casterLevel > 20) {
+        return { dice: null, needs_character_level: true };
+      }
+      var selected = scales.filter(function (scale) {
+        return isObject(scale) && Number.isInteger(scale.at_level) &&
+          scale.at_level >= 1 && scale.at_level <= 20 && scale.at_level <= casterLevel;
+      }).sort(function (a, b) { return b.at_level - a.at_level; })[0];
+      if (selected) {
+        base = diceTerms(selected.dice);
+        if (!base) return { invalid: true };
+      }
+    }
+    if (isObject(damage.per_slot_level) && slotLevel > spell.level) {
+      var extra = diceTerms(damage.per_slot_level.dice);
+      if (!extra) return { invalid: true };
+      for (var i = 0; i < slotLevel - spell.level; i++) {
+        base = base.concat(extra.map(function (term) { return Object.assign({}, term); }));
+      }
+    }
+    return { dice: base.length ? renderDice(base) : null, needs_character_level: false };
+  }
+
+  function isSharedDamageEffect(effect) {
+    if (!isObject(effect) || effect.kind !== 'damage' || !isObject(effect.target) ||
+        !isObject(effect.trigger) || effect.trigger.event_type !== 'spell_cast' ||
+        effect.target.entity_type !== 'creature') return false;
+    if (effect.target.role === 'all_eligible_creatures') return isObject(effect.target.area);
+    var count = effect.target.count;
+    return effect.target.role === 'selected_target' && isObject(count) &&
+      count.unit === 'creatures' && Number.isInteger(count.maximum) &&
+      count.maximum >= 2 && count.maximum <= MAX_TARGETS;
+  }
+
+  function castInputRequirements(spell, attackInstances, targetIds, slotLevel, caster) {
     var required = [];
+    var targets = Array.isArray(targetIds) ? targetIds : [];
+    var casterLevel = isObject(caster) ? caster.total_character_level : null;
     spell.effects.forEach(function (effect) {
       if (!isSpellCastEffect(effect)) return;
-      if (effect.kind === 'attack') {
+      var damage = damageExpression(effect, spell, slotLevel, casterLevel);
+      if (damage.needs_character_level) {
+        required.push({ kind: 'total_character_level', effect_id: effect.effect_id });
+      } else if (damage.invalid) {
+        required.push({ kind: 'unsupported_damage_recipe', effect_id: effect.effect_id });
+      } else if (damage.dice && effect.kind === 'attack') {
         (attackInstances || []).filter(function (instance) { return instance.effect_id === effect.effect_id; })
           .forEach(function (instance) {
-            required.push({ kind: 'authorized_attack_roll', effect_id: effect.effect_id,
-              attack_instance_id: instance.attack_instance_id, target_id: instance.target_id });
-            if (effect.damage && typeof effect.damage.dice === 'string') {
-              required.push({ kind: 'authorized_damage_roll', effect_id: effect.effect_id,
-                attack_instance_id: instance.attack_instance_id, target_id: instance.target_id, dice: effect.damage.dice });
-            }
+            required.push({ kind: 'authorized_damage_roll', effect_id: effect.effect_id,
+              scope: 'attack_instance', attack_instance_id: instance.attack_instance_id,
+              target_id: instance.target_id, dice: damage.dice });
           });
-      } else if (effect.damage && typeof effect.damage.dice === 'string') {
-        required.push({ kind: 'authorized_damage_roll', effect_id: effect.effect_id, dice: effect.damage.dice });
+      } else if (damage.dice && effect.kind === 'damage') {
+        if (isSharedDamageEffect(effect)) {
+          required.push({ kind: 'authorized_damage_roll', effect_id: effect.effect_id,
+            scope: 'effect', target_id: null, dice: damage.dice });
+        } else {
+          targets.forEach(function (targetId) {
+            required.push({ kind: 'authorized_damage_roll', effect_id: effect.effect_id,
+              scope: 'target', target_id: targetId, dice: damage.dice });
+          });
+        }
       }
-      if (effect.save && ABILITIES.indexOf(effect.save.ability) >= 0) required.push({ kind: 'authorized_saving_throw', effect_id: effect.effect_id, ability: effect.save.ability });
+      if (effect.save && ABILITIES.indexOf(effect.save.ability) >= 0) {
+        targets.forEach(function (targetId) {
+          required.push({ kind: 'authorized_saving_throw', effect_id: effect.effect_id,
+            scope: 'target', target_id: targetId, ability: effect.save.ability });
+        });
+      }
       if (effect.kind === 'special' || effect.kind === 'utility' || effect.kind === 'summon' || effect.kind === 'teleport') {
         required.push({ kind: 'special_handler', effect_id: effect.effect_id });
       }
     });
     return required;
   }
-
   function selectResourcePool(resources, spell, slotLevel, requestedPoolId) {
     if (!isObject(resources) || !Array.isArray(resources.pools)) return { needsInput: true };
     var eligible = resources.pools.filter(function (pool) {
@@ -299,7 +389,7 @@
     });
     if (reaction && request.reaction_window_valid !== true) return rejected('REACTION_WINDOW_INVALID', 'Tepki penceresi güncel ve karaktere ait değil.');
 
-    var requirements = castInputRequirements(spell, attackPlan.instances);
+    var requirements = castInputRequirements(spell, attackPlan.instances, targetIds, slotLevel, caster);
     var material = isObject(spell.material) && spell.material.required === true;
     if (material && request.component_check !== 'valid') requirements.push({ kind: 'component_validation', component: 'material' });
     if (spell.components && spell.components.somatic && request.component_check !== 'valid') requirements.push({ kind: 'component_validation', component: 'somatic' });
@@ -334,5 +424,5 @@
   }
 
   return Object.freeze({ VERSION: VERSION, STATUSES: STATUSES, validateDefinition: validateDefinition,
-    targetBounds: targetBounds, prepareCast: prepareCast });
+    targetBounds: targetBounds, damageExpression: damageExpression, prepareCast: prepareCast });
 });
