@@ -188,3 +188,130 @@ Deno.test("already committed receipt is passed to the SQL owner's idempotent rep
   assertEquals(summary.status, "duplicate");
   assertExists(summary.s02_receipt_id);
 });
+
+import { preflightSpellSaveCast } from "./gm-v5-spell-runtime-bridge.ts";
+
+function saveContext(success = false, damageOutcome = "half") {
+  const damageEffect = {
+    effect_id: "acid_splash_damage",
+    kind: "damage",
+    trigger: { event_type: "spell_cast", actor_role: "caster", activation: "automatic" },
+    target: {
+      entity_type: "creature", role: "selected_target",
+      count: { minimum: 1, maximum: 1, unit: "creatures" }, area: null,
+    },
+    damage: { dice: "1d6", type: "acid" },
+    save: {
+      ability: "dex", damage_on_success: success ? damageOutcome : "none",
+      damage_on_failure: success ? "none" : damageOutcome,
+    },
+  };
+  return {
+    status: "ready",
+    catalog_row: {
+      spell_id: "acid_splash", name_tr: "Asit Sıçraması", spell_level: 0,
+      casting_time_kind: "action", concentration: false, ritual: false,
+      components: { verbal: true, somatic: true, material: false },
+      material: { required: false, cost_gp: null, consumed: false, description_tr: null },
+      effect_recipes: [damageEffect], status: "verified", ruleset: "dnd5e-2014",
+    },
+    approved_sheet: {
+      class: "Wizard", level: "5", spellcasting: { castingAbility: "int", cantrips: ["acid_splash"] },
+    },
+    encounter: { revision: 8, initiative_state: { status: "active", turn_id: "turn-1", current_actor_id: "member-caster" } },
+    turn: { turn_id: "turn-1", revision: 3, action_used: false, bonus_action_used: false, reaction_used: false },
+    resources: { kind: "spell_slot", slot_level: 0, slot_total: 0, slot_used: 0 },
+    target_state: { actor_id: "member-target", actor_type: "player", armor_class: 13, state_revision: 9 },
+    save_context: {
+      status: "ready", spell_id: "acid_splash", effect_id: "acid_splash_damage",
+      target_id: "member-target", target_state_revision: 9, save_dc: 14,
+      roll_receipt: {
+        receipt_id: "44000000-0000-4000-8000-000000000001",
+        parent_receipt_id: "43000000-0000-4000-8000-000000000001",
+        spell_id: "acid_splash", effect_id: "acid_splash_damage", kind: "saving_throw",
+        scope: "target", target_id: "member-target", target_state_revision: 9,
+        ability: "dex", dc: 14, natural: 7, total: success ? 16 : 11,
+        success, dice: [7], operation_id: null, request_digest: null, applied_at: null,
+      },
+    },
+  };
+}
+const saveRequest = {
+  ...request,
+  payload: {
+    ...request.payload,
+    spell_id: "acid_splash", slot_level: 0,
+    s02_receipt_id: "43000000-0000-4000-8000-000000000001",
+    save_target_member_id: "member-target",
+    save_effect_id: "acid_splash_damage",
+    expected_target_state_revision: 9,
+  },
+};
+function saveGlobals() {
+  const root = globalThis as unknown as Record<string, unknown>;
+  root.GMSpellEngineV1 = {
+    prepareCast: (input: Record<string, unknown>) => ({
+      status: "prepared",
+      mechanical_plan: {
+        operation: input.operation,
+        slot_level: 0,
+        target_ids: ["member-target"],
+        effects: input.spell && (input.spell as Record<string, unknown>).effects,
+      },
+    }),
+  };
+  root.GMSpellCatalogAdapterV1 = { adaptCatalogRow: (row: Record<string, unknown>) => ({
+    ok: true,
+    spell: {
+      id: row.spell_id, name_tr: row.name_tr, level: row.spell_level,
+      casting_time: { kind: row.casting_time_kind }, components: row.components,
+      material: row.material, concentration: row.concentration, ritual: row.ritual,
+      effects: row.effect_recipes,
+    },
+  }) };
+  root.GMSpellResolverV1 = {
+    resolve: (input: Record<string, unknown>) => {
+      const receipt = (input.roll_receipts as Record<string, unknown>[])[0];
+      const outcome = Number(receipt.total) >= Number(input.save_dc);
+      const effect = ((input.spell as Record<string, unknown>).effects as Record<string, unknown>[])[0];
+      const save = effect.save as Record<string, unknown>;
+      const selected = outcome ? save.damage_on_success : save.damage_on_failure;
+      return {
+        status: "resolved",
+        event_drafts: selected === "none" ? [] : [{
+          effectId: effect.effect_id, targetActorId: "member-target", eventType: "damage",
+          payload: { amount: selected === "half" ? 3 : 6, damageType: "acid", magical: true },
+        }],
+      };
+    },
+  };
+}
+Deno.test("save-cast preflight uses a server-owned typed save receipt and returns resolver effects", async () => {
+  saveGlobals();
+  const data = saveContext(false, "half");
+  const result = await preflightSpellSaveCast(fetchWith(data), "https://example.supabase.co", "service-role", saveRequest);
+  assertEquals(result.ok, true);
+  assertEquals((result.owner_effects as Record<string, unknown>[])[0].amount, 3);
+  assertEquals((result.summary as Record<string, unknown>).save_success, false);
+});
+Deno.test("save-cast preflight rejects cross-target save receipts", async () => {
+  saveGlobals();
+  const data = saveContext(false, "half");
+  data.save_context.roll_receipt.target_id = "member-other";
+  const result = await preflightSpellSaveCast(fetchWith(data), "https://example.supabase.co", "service-role", saveRequest);
+  assertEquals(result.ok, false);
+  assertEquals(result.code, "SPELL_ENGINE_SAVE_RECEIPT_INVALID");
+});
+Deno.test("save-cast preflight rejects unsupported area and untyped save recipes", async () => {
+  saveGlobals();
+  const area = saveContext(false, "half");
+  (area.catalog_row.effect_recipes[0].target as Record<string, unknown>).area = { shape: "sphere" };
+  const areaResult = await preflightSpellSaveCast(fetchWith(area), "https://example.supabase.co", "service-role", saveRequest);
+  assertEquals(areaResult.ok, false);
+  assertEquals(areaResult.code, "SPELL_ENGINE_SAVE_RECIPE_UNSUPPORTED");
+  const untyped = saveContext(false, "half");
+  delete (untyped.catalog_row.effect_recipes[0].save as Record<string, unknown>).damage_on_success;
+  const untypedResult = await preflightSpellSaveCast(fetchWith(untyped), "https://example.supabase.co", "service-role", saveRequest);
+  assertEquals(untypedResult.ok, false);
+  assertEquals(untypedResult.code, "SPELL_ENGINE_SAVE_RECIPE_UNSUPPORTED");
+});
