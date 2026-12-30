@@ -206,6 +206,31 @@ jobs:
       - name: Type-check V5 Runtime, Combat Owner and NPC profile
         run: deno check supabase/functions/gm-v5-runtime/handler.ts supabase/functions/gm-v5-combat-owner/handler.ts supabase/functions/_shared/npc-combat-profile.v1.ts supabase/functions/_shared/gm-v5-spell-runtime-bridge.ts supabase/functions/_shared/gm-v5-spell-runtime-bridge.test.ts
 
+      - name: Verify V5 save spell Owner and receipt ACL migration
+        run: |
+          PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261230163000_v5_spell_save_cast_owner_v1.sql
+          PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X <<'SQL'
+          DO $assert$
+          BEGIN
+            IF to_regprocedure('public.gm_v5_get_spell_save_cast_context_v2(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,text,integer,uuid,uuid,uuid,text)') IS NULL THEN
+              RAISE EXCEPTION 'SAVE_CAST_CONTEXT_RPC_MISSING';
+            END IF;
+            IF to_regprocedure('public.gm_v5_cast_spell_save_owner_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,uuid,uuid,jsonb)') IS NULL THEN
+              RAISE EXCEPTION 'SAVE_CAST_OWNER_RPC_MISSING';
+            END IF;
+            IF has_function_privilege('anon','public.gm_v5_cast_spell_save_owner_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,uuid,uuid,jsonb)','EXECUTE') THEN
+              RAISE EXCEPTION 'ANON_SAVE_CAST_OWNER_EXECUTE_MUST_BE_REVOKED';
+            END IF;
+            IF has_function_privilege('authenticated','public.gm_v5_cast_spell_save_owner_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,uuid,uuid,jsonb)','EXECUTE') THEN
+              RAISE EXCEPTION 'AUTH_SAVE_CAST_OWNER_EXECUTE_MUST_BE_REVOKED';
+            END IF;
+            IF NOT has_function_privilege('service_role','public.gm_v5_cast_spell_save_owner_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,uuid,uuid,jsonb)','EXECUTE') THEN
+              RAISE EXCEPTION 'SERVICE_SAVE_CAST_OWNER_EXECUTE_REQUIRED';
+            END IF;
+          END
+          $assert$;
+          SQL
+
       - name: Test server-side V5 Spell Engine/Resolver preflight
         run: deno test supabase/functions/_shared/gm-v5-spell-runtime-bridge.test.ts
 
