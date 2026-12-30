@@ -146,6 +146,7 @@ DECLARE
   v_mover_token jsonb;
   v_mover_kind text;
   v_mover_size integer;
+  v_mover_token_count integer;
   v_candidate record;
   v_attacker_size integer;
   v_attacker_x integer;
@@ -172,10 +173,16 @@ BEGIN
   SELECT * INTO v_mover FROM gm_combat.combatant_states
    WHERE room_id=p_room_id AND encounter_id=p_encounter_id AND actor_id=p_mover_actor_id;
   IF NOT FOUND OR v_mover.hit_points<=0 THEN RETURN '[]'::jsonb; END IF;
-  SELECT count(*),min(e.value) INTO v_gap_x,v_mover_token
+  SELECT count(*) INTO v_mover_token_count
     FROM jsonb_array_elements(v_scene.scene_json->'entities') e(value)
    WHERE e.value->>'actorId'=p_mover_actor_id;
-  IF v_gap_x<>1 OR coalesce(v_mover_token->>'kind','') NOT IN ('pc','ally','enemy') THEN
+  IF v_mover_token_count<>1 THEN
+    RAISE EXCEPTION 'S02_OA_MOVER_TOKEN_INVALID';
+  END IF;
+  SELECT e.value INTO v_mover_token
+    FROM jsonb_array_elements(v_scene.scene_json->'entities') e(value)
+   WHERE e.value->>'actorId'=p_mover_actor_id;
+  IF coalesce(v_mover_token->>'kind','') NOT IN ('pc','ally','enemy') THEN
     RAISE EXCEPTION 'S02_OA_MOVER_TOKEN_INVALID';
   END IF;
   v_mover_kind:=v_mover_token->>'kind';
@@ -187,7 +194,7 @@ BEGIN
   END IF;
 
   FOR v_candidate IN
-    SELECT c.actor_id,c.actor_type,c.conditions,c.hit_points,
+    SELECT c.actor_id,c.actor_type,c.conditions,c.hit_points,c.sheet_snapshot,
            e.value AS token,r.reaction_available
       FROM gm_combat.combatant_states c
       JOIN gm_combat.combatant_reaction_states r
@@ -216,13 +223,7 @@ BEGIN
       CONTINUE;
     END IF;
     v_attacker_size:=gm_s02.scene_grid_footprint_cells_2014(
-      v_candidate.actor_type,
-      CASE WHEN v_candidate.actor_type='player'
-        THEN (SELECT sheet_snapshot FROM gm_combat.combatant_states
-              WHERE room_id=p_room_id AND encounter_id=p_encounter_id AND actor_id=v_candidate.actor_id)
-        ELSE (SELECT sheet_snapshot FROM gm_combat.combatant_states
-              WHERE room_id=p_room_id AND encounter_id=p_encounter_id AND actor_id=v_candidate.actor_id)
-      END
+      v_candidate.actor_type,v_candidate.sheet_snapshot
     );
     IF v_attacker_size IS NULL THEN CONTINUE; END IF;
     v_attacker_x:=(v_candidate.token->>'x')::integer;
@@ -282,6 +283,8 @@ DECLARE
   v_next_x integer;
   v_next_y integer;
   v_diagonal integer;
+  v_prior_diagonal integer;
+  v_completed_diagonal integer;
   v_step_cost integer;
   v_batch_spent integer:=0;
   v_candidates jsonb;
@@ -339,6 +342,9 @@ BEGIN
          'position',jsonb_build_object('x',current_x,'y',current_y)),
          updated_at=v_now
      WHERE movement_id=p_movement_id;
+    UPDATE gm_scene.movement_write_receipts
+       SET result=(SELECT result FROM gm_combat.pending_movements_2014 WHERE movement_id=p_movement_id)
+     WHERE room_id=v_move.room_id AND member_id=v_move.member_id AND request_id=v_move.request_id;
     RETURN (SELECT result FROM gm_combat.pending_movements_2014 WHERE movement_id=p_movement_id);
   END IF;
 
@@ -377,6 +383,7 @@ BEGIN
   v_size:=gm_s02.scene_grid_footprint_cells_2014(v_mover.actor_type,v_mover.sheet_snapshot);
   IF v_size IS NULL THEN RAISE EXCEPTION 'S02_OA_MOVER_SIZE_UNKNOWN'; END IF;
   v_diagonal:=v_move.diagonal_steps_used;
+  v_completed_diagonal:=v_move.diagonal_steps_used;
   v_index:=v_move.next_step_index;
 
   FOR v_point IN
@@ -393,6 +400,7 @@ BEGIN
     v_next_y:=(v_point->>'y')::integer;
     v_dx:=v_next_x-v_x;
     v_dy:=v_next_y-v_y;
+    v_prior_diagonal:=v_diagonal;
     IF greatest(abs(v_dx),abs(v_dy))<>1
        OR gm_scene.movement_edge_blocked_2014(v_scene.scene_json,v_x,v_y,v_next_x,v_next_y) THEN
       RAISE EXCEPTION 'S02_OA_PENDING_PATH_NO_LONGER_CONTIGUOUS';
@@ -452,17 +460,10 @@ BEGIN
           encode(sha256(convert_to(v_new_scene::text,'UTF8')),'hex'));
         UPDATE gm_combat.turn_economy
            SET movement_remaining_ft=movement_remaining_ft-v_batch_spent,
-               diagonal_steps_used=v_diagonal-v_diagonal /* placeholder overwritten below */,
+               diagonal_steps_used=v_completed_diagonal,
                revision=revision+1,updated_at=v_now
          WHERE encounter_id=v_move.encounter_id AND room_id=v_move.room_id
          RETURNING revision INTO v_turn_revision;
-        -- Store the diagonal count at the last completed square, not the pending exit square.
-        UPDATE gm_combat.turn_economy
-           SET diagonal_steps_used=v_move.diagonal_steps_used
-             + (SELECT count(*) FROM jsonb_array_elements(v_move.path) p(value)
-                 WHERE false)
-         WHERE encounter_id=v_move.encounter_id AND room_id=v_move.room_id;
-        v_move.diagonal_steps_used:=v_move.diagonal_steps_used;
       ELSE
         v_scene_revision:=v_scene.revision;
         v_turn_revision:=v_turn.revision;
@@ -473,9 +474,7 @@ BEGIN
       UPDATE gm_combat.pending_movements_2014
          SET current_x=v_x,current_y=v_y,next_step_index=v_index,
              scene_revision=v_scene_revision,active_step_index=v_index,
-             diagonal_steps_used=CASE WHEN v_batch_spent>0 THEN
-               (SELECT diagonal_steps_used FROM gm_combat.turn_economy
-                 WHERE encounter_id=v_move.encounter_id) ELSE v_move.diagonal_steps_used END,
+             diagonal_steps_used=v_completed_diagonal,
              movement_spent_ft=movement_spent_ft+v_batch_spent,
              result=jsonb_build_object('status','reaction_pending','movement_id',p_movement_id,
                'mover_actor_id',v_move.mover_actor_id,'step_index',v_index,
@@ -517,6 +516,7 @@ BEGIN
     v_batch_spent:=v_batch_spent+v_step_cost;
     v_x:=v_next_x;
     v_y:=v_next_y;
+    v_completed_diagonal:=v_diagonal;
     v_index:=v_index+1;
   END LOOP;
 
@@ -536,7 +536,7 @@ BEGIN
       encode(sha256(convert_to(v_new_scene::text,'UTF8')),'hex'));
     UPDATE gm_combat.turn_economy
        SET movement_remaining_ft=movement_remaining_ft-v_batch_spent,
-           diagonal_steps_used=v_diagonal,revision=revision+1,updated_at=v_now
+           diagonal_steps_used=v_completed_diagonal,revision=revision+1,updated_at=v_now
      WHERE encounter_id=v_move.encounter_id AND room_id=v_move.room_id
      RETURNING revision INTO v_turn_revision;
   ELSE
@@ -561,7 +561,7 @@ BEGIN
     'encounter_revision',v_encounter_revision,'idempotent_replay',false);
   UPDATE gm_combat.pending_movements_2014
      SET current_x=v_x,current_y=v_y,next_step_index=v_index,
-         diagonal_steps_used=v_diagonal,movement_spent_ft=movement_spent_ft+v_batch_spent,
+         diagonal_steps_used=v_completed_diagonal,movement_spent_ft=movement_spent_ft+v_batch_spent,
          status='completed',result=v_result,updated_at=v_now
    WHERE movement_id=p_movement_id;
   UPDATE gm_scene.movement_write_receipts SET result=v_result
@@ -606,7 +606,7 @@ DECLARE
 BEGIN
   IF EXISTS (SELECT 1 FROM gm_combat.pending_movements_2014
       WHERE room_id=p_room_id AND encounter_id=p_encounter_id AND status='pending') THEN
-    RETURN jsonb_build_object('status','reaction_pending','error_code','S02_OA_PENDING_MOVEMENT_EXISTS');
+    RETURN jsonb_build_object('status','conflict','error_code','S02_OA_PENDING_MOVEMENT_EXISTS');
   END IF;
   INSERT INTO gm_combat.pending_movements_2014(
     room_id,encounter_id,mover_actor_id,member_id,request_id,request_digest,turn_id,
@@ -871,7 +871,7 @@ BEGIN
   IF p_room_id IS NULL OR p_world_id IS NULL OR p_campaign_id IS NULL
      OR p_encounter_id IS NULL OR p_expected_revision IS NULL OR p_expected_revision<1
      OR p_gm_user_id IS NULL OR p_window_id IS NULL
-     OR p_decision NOT IN ('attack','pass') THEN
+     OR p_decision IS NULL OR p_decision NOT IN ('attack','pass') THEN
     RAISE EXCEPTION 'V5_OA_RESOLVE_INPUT_INVALID';
   END IF;
 
@@ -1056,9 +1056,6 @@ BEGIN
     v_target_ac:=v_target.armor_class;
     v_hit:=v_natural=20 OR (v_natural<>1 AND v_natural+v_attack_bonus>=v_target_ac);
     IF v_hit AND v_dice_count>0 THEN
-      FOR v_dice_i IN 1..v_dice_count*CASE WHEN v_critical THEN 2 ELSE 1 END LOOP
-        v_dice_i:=v_dice_i;
-      END LOOP;
       FOR v_dice_i IN 1..v_dice_count*CASE WHEN v_critical THEN 2 ELSE 1 END LOOP
         v_damage_dice:=v_damage_dice+(1+floor(random()*v_dice_sides)::integer);
       END LOOP;
