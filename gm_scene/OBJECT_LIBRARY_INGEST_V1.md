@@ -58,7 +58,7 @@ Yayınlama önce bucket'ın varlığını, public durumunu ve dosya boyutu sın�
 
 - Bir manifest en çok 5.000 asset, bir asset dosyası en çok 6 MiB, kaynak metadata en çok 32 KiB'dir.
 - Kaynak ZIP en çok 128 MiB sıkıştırılmış ve 512 MiB açılmış veri içerebilir; ZIP girdisi sayısı 50.000 ve tek girdinin sıkıştırma oranı 200:1 ile sınırlıdır.
-- Her obje için ana görsel ve özgün SVG kaynak dosyası zorunludur. PNG/WebP gerçek dosya başlığı ve piksel ölçüleri metadata ile eşleştirilir; PNG chunk CRC ve IDAT akışı doğrulanır. SVG XML olarak ayrıştırılır; script, foreignObject, DTD/entity ve dış kaynak referansları reddedilir.
+- Her obje için ana görsel ve özgün SVG kaynak dosyası zorunludur. PNG/WebP gerçek dosya başlığı ve piksel ölçüleri metadata ile eşleştirilir; PNG chunk CRC ve IDAT akışı doğrulanır. PNG raster açılımı en çok 16.777.216 piksel ve 128 MiB bütçeyle sınırlıdır. WebP'de gerçek VP8/VP8L görüntü chunk'ı zorunludur. SVG XML olarak ayrıştırılır; script, olay işleyicileri (`onload` vb.), foreignObject, DTD/entity ve dış kaynak referansları reddedilir.
 - Raster görsellerde alfa kanalı bulunmaması aktarımı engellemez; rapora uyarı eklenir ve yayımdan önce görsel QA gerektirir.
 - Varyant dosyaları da gerçek biçim ve ölçü kontrollerinden geçer; dosya hash'leri staging raporuna hesaplanarak yazılır. Kaynak manifestte hash verilmişse hash eşleşmesi zorunludur.
 - Dosya yollarında mutlak yol, protokol, ters eğik çizgi ve .. dizin geçişleri kabul edilmez.
