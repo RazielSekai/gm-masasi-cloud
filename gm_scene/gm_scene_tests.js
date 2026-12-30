@@ -386,6 +386,29 @@ T('29. On iki mekânda 1200 seed boyunca tanımlı geometri ve geçit açıklık
  }
  return checked+' sahnede tanımlı ana geometri ve geçit açıklığı kuralları geçti; SVG katman testleri ayrıca çalışır';
 });
+T('33. İlk beş mekâna özgü ayrıntı katmanı geometriyi değiştirmeden çiziliyor',()=>{
+ const cases=[['kale','data-batch-art="kale"'],['maden','data-batch-art="maden"'],['kanalizasyon','data-batch-art="kanalizasyon"'],['buyucu_kulesi','data-batch-art="buyucu_kulesi"'],['bataklik','data-batch-art="bataklik"']];
+ for(const [type,signature] of cases){
+  const scene=G(type,'BATCH-01-ART-CHECK'),before=J(scene.geometry),svg=E.renderToString(scene,{zoom:true});
+  A.ok(svg.includes('data-batch-art-pass="1"')&&svg.includes(signature),type+' yeni ayrıntı katmanı yok');
+  A.ok(svg.length>25000,type+' yeni görsel ayrıntı SVG çıktısına eklenmedi');
+  A.strictEqual(J(scene.geometry),before,type+' çizim geometriyi değiştirdi');
+  A.strictEqual(E.renderToString(scene,{zoom:true}),svg,type+' çizim deterministik değil');
+ }
+ return'Kale, Maden, Kanalizasyon, Büyücü Kulesi ve Bataklıkta 5/5 ayrıntı katmanı ve geometri değişmezliği';
+});
+T('34. İlk beş mekânın ayrıntı katmanı farklı seedlerde kararlı ve geçerli',()=>{
+ const types=['kale','maden','kanalizasyon','buyucu_kulesi','bataklik'];
+ let count=0;
+ for(const type of types)for(let i=0;i<30;i++){
+  const scene=G(type,'BATCH-01-SEED-'+String(i).padStart(2,'0'));
+  const errors=E.auditExtendedScene(scene),svg=E.renderToString(scene,{zoom:true});
+  A.strictEqual(errors.length,0,type+' seed '+i+' geometri çakışması: '+errors.join('; '));
+  A.ok(svg.includes('data-batch-art-pass="1"')&&!svg.includes('NaN')&&!svg.includes('Infinity'),type+' seed '+i+' SVG geçersiz');
+  count++;
+ }
+ return count+' render çıktısı ve geometri denetimi başarılı';
+});
 T('32. Tarikat Mabedi nöbet noktaları ve koruma taşları geçitleri açık bırakıyor',()=>{
  const seeds=['GMMS-REMAINING-12-17-TARIKAT_MABEDI-01','GMMS-REMAINING-12-17-TARIKAT_MABEDI-02',...Array.from({length:100},(_,i)=>'CULT-PASSAGE-CLEAR-'+i)];
  const pointSeg=(p,a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy,t=l?Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/l)):0;return Math.hypot(p.x-(a.x+t*dx),p.y-(a.y+t*dy));};
