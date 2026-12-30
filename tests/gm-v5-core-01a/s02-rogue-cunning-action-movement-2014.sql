@@ -237,10 +237,18 @@ BEGIN
     'GME2E16','fixture-invite-16','75200000-0000-4000-8000-000000000008',
     v_encounter_revision,v_turn_revision,'disengage'
   );
-  IF v_unavailable->>'status'<>'unavailable'
-     OR v_unavailable->>'error_code'<>'S02_CUNNING_ACTION_DISENGAGE_REQUIRES_OPPORTUNITY_ATTACK_OWNER' THEN
-    RAISE EXCEPTION 'S02_ROGUE_CUNNING_DISENGAGE_NOT_FAIL_CLOSED: %',v_unavailable;
+  IF v_unavailable->>'status'<>'committed'
+     OR v_unavailable->>'disengage_active'<>'true'
+     OR v_unavailable->>'bonus_action_used'<>'true' THEN
+    RAISE EXCEPTION 'S02_ROGUE_CUNNING_DISENGAGE_NOT_COMMITTED: %',v_unavailable;
   END IF;
+  v_encounter_revision:=(v_unavailable->>'encounter_revision')::bigint;
+  -- Isolate subsequent Dash/turn-economy assertions from this Disengage proof.
+  UPDATE gm_combat.turn_economy
+     SET bonus_action_used=false,cunning_action_used=false,disengage_active=false,
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+   RETURNING revision INTO v_turn_revision;
 
   -- Incapacitation prevents a bonus action; rejection must not spend the turn resource.
   UPDATE gm_combat.combatant_states
