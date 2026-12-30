@@ -293,7 +293,76 @@ def inspect_png(data: bytes, expected_width: int, expected_height: int, asset_id
             fail(f"PNG satır verisi gerçek boyutlarla uyuşmuyor: {asset_id}")
     except zlib.error as exc:
         fail(f"PNG piksel verisi çözülemiyor: {asset_id}: {exc}")
-    return {"width": width, "height": height, "hasAlpha": has_alpha}
+
+    # Review-only visible-alpha geometry. The source library uses RGBA8 PNGs;
+    # unsupported PNG encodings still pass the existing structural checks.
+    alpha_diagnostics = None
+    if color_type == 6 and depth == 8 and interlace == 0:
+        bytes_per_pixel = 4
+        previous = bytearray(row_bytes)
+        min_x, min_y, max_x, max_y = width, height, -1, -1
+        visible_pixels = 0
+
+        def paeth_predictor(left: int, up: int, upper_left: int) -> int:
+            base = left + up - upper_left
+            distances = (abs(base - left), abs(base - up), abs(base - upper_left))
+            return left if distances[0] <= distances[1] and distances[0] <= distances[2] else (
+                up if distances[1] <= distances[2] else upper_left
+            )
+
+        for y in range(height):
+            row_start = y * (row_bytes + 1)
+            filter_type = decoded[row_start]
+            row = bytearray(decoded[row_start + 1:row_start + 1 + row_bytes])
+            if filter_type not in (0, 1, 2, 3, 4):
+                fail(f"PNG satır filtresi geçersiz: {asset_id}")
+            for i in range(row_bytes):
+                left = row[i - bytes_per_pixel] if i >= bytes_per_pixel else 0
+                up = previous[i]
+                upper_left = previous[i - bytes_per_pixel] if i >= bytes_per_pixel else 0
+                if filter_type == 0:
+                    predictor = 0
+                elif filter_type == 1:
+                    predictor = left
+                elif filter_type == 2:
+                    predictor = up
+                elif filter_type == 3:
+                    predictor = (left + up) // 2
+                else:
+                    predictor = paeth_predictor(left, up, upper_left)
+                row[i] = (row[i] + predictor) & 0xFF
+            for x in range(width):
+                if row[x * bytes_per_pixel + 3] >= 96:
+                    visible_pixels += 1
+                    min_x, min_y = min(min_x, x), min(min_y, y)
+                    max_x, max_y = max(max_x, x), max(max_y, y)
+            previous = row
+
+        if visible_pixels:
+            bounds = [min_x, min_y, max_x + 1, max_y + 1]
+            center_x, center_y = (min_x + max_x + 1) / 2, (min_y + max_y + 1) / 2
+            center_offset_x, center_offset_y = center_x - width / 2, center_y - height / 2
+            center_deviation = (center_offset_x ** 2 + center_offset_y ** 2) ** 0.5
+            visible_width_pct = (max_x + 1 - min_x) / width * 100
+            visible_height_pct = (max_y + 1 - min_y) / height * 100
+        else:
+            bounds = None
+            center_offset_x = center_offset_y = center_deviation = None
+            visible_width_pct = visible_height_pct = 0.0
+
+        alpha_diagnostics = {
+            "threshold": 96,
+            "alphaBoundsPx": bounds,
+            "visiblePixelCount": visible_pixels,
+            "visibleCoveragePct": visible_pixels / (width * height) * 100,
+            "visibleWidthPct": visible_width_pct,
+            "visibleHeightPct": visible_height_pct,
+            "centerOffsetXpx": center_offset_x,
+            "centerOffsetYpx": center_offset_y,
+            "centerDeviationPx": center_deviation,
+        }
+
+    return {"width": width, "height": height, "hasAlpha": has_alpha, "alphaDiagnostics": alpha_diagnostics}
 
 
 def inspect_webp(data: bytes, expected_width: int, expected_height: int, asset_id: str) -> dict[str, Any]:
@@ -499,6 +568,8 @@ def build_manifest_and_files(zip_path: Path) -> tuple[dict[str, Any], dict[str, 
         staged_files: dict[str, bytes] = {}
         warnings: list[dict[str, str]] = []
         normalizations: list[dict[str, str]] = []
+        visual_review_candidates: list[dict[str, Any]] = []
+        png_visual_analysed = 0
         seen_versions: set[tuple[str, str]] = set()
         for source in source_assets:
             if not isinstance(source, dict):
@@ -544,6 +615,27 @@ def build_manifest_and_files(zip_path: Path) -> tuple[dict[str, Any], dict[str, 
             if not isinstance(width, int) or not isinstance(height, int) or not 1 <= width <= 8192 or not 1 <= height <= 8192:
                 fail(f"Asset piksel ölçüleri geçersiz: {asset_id}")
             image_info = inspect_asset_bytes(image_bytes, fmt, width, height, asset_id)
+            alpha_diagnostics = image_info.get("alphaDiagnostics") if fmt == "png" else None
+            if alpha_diagnostics is not None:
+                png_visual_analysed += 1
+                review_reasons = []
+                center_deviation = alpha_diagnostics.get("centerDeviationPx")
+                if center_deviation is not None and center_deviation > 32:
+                    review_reasons.append("alpha-center-offset-over-32px")
+                if alpha_diagnostics.get("visibleCoveragePct", 0) < 5:
+                    review_reasons.append("visible-alpha-under-5-percent")
+                if review_reasons:
+                    visual_review_candidates.append({
+                        "assetId": asset_id,
+                        "name": str(source.get("name") or asset_id),
+                        "placementType": placement,
+                        "alphaBoundsPx": alpha_diagnostics.get("alphaBoundsPx"),
+                        "visibleCoveragePct": alpha_diagnostics.get("visibleCoveragePct"),
+                        "centerDeviationPx": center_deviation,
+                        "centerOffsetXpx": alpha_diagnostics.get("centerOffsetXpx"),
+                        "centerOffsetYpx": alpha_diagnostics.get("centerOffsetYpx"),
+                        "reasons": review_reasons,
+                    })
             expected_png = source_hash(source, "png")
             if expected_png is not None:
                 if not isinstance(expected_png, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", expected_png):
@@ -744,6 +836,19 @@ def build_manifest_and_files(zip_path: Path) -> tuple[dict[str, Any], dict[str, 
             "expandedArchiveBytes": expanded_bytes,
             "warnings": warnings,
             "normalizations": normalizations,
+            "visualDiagnostics": {
+                "policy": "Review-only PNG alpha geometry; no anchor or footprint values are changed.",
+                "alphaThreshold": 96,
+                "analysedPngCount": png_visual_analysed,
+                "reviewCandidateCount": len(visual_review_candidates),
+                "centerOffsetReviewCount": sum(
+                    "alpha-center-offset-over-32px" in item["reasons"] for item in visual_review_candidates
+                ),
+                "lowCoverageReviewCount": sum(
+                    "visible-alpha-under-5-percent" in item["reasons"] for item in visual_review_candidates
+                ),
+                "candidates": visual_review_candidates,
+            },
             "packages": package_reports,
         }
         return manifest, staged_files, report
