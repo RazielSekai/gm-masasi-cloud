@@ -259,7 +259,8 @@ BEGIN
 
   -- Reposition via GM scene write and prove Disengage suppresses all triggers for the turn.
   PERFORM set_config('request.jwt.claim.role','authenticated',true);
-  SELECT scene_json INTO v_scene FROM gm_scene.room_scenes WHERE room_id=v_room;
+  SELECT scene_json,revision INTO v_scene,v_scene_revision
+    FROM gm_scene.room_scenes WHERE room_id=v_room;
   v_scene:=jsonb_set(
     jsonb_set(v_scene,'{entities,0,x}','5'::jsonb,true),
     '{entities,0,y}','5'::jsonb,true
