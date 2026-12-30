@@ -40,7 +40,7 @@ class ImportObjectLibraryTests(unittest.TestCase):
             rows.append(b"\x00" + bytes(row))
         ihdr = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
         return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(b"".join(rows))) + chunk(b"IEND", b"")
-    def make_archive(self, root: Path, *, bad_hash: bool = False) -> Path:
+    def make_archive(self, root: Path, *, bad_hash: bool = False, stale_qa: bool = False) -> Path:
         archive_path = root / "library.zip"
         image = self.png_rgba(1, 1)
         svg = b"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'/>"
@@ -75,7 +75,18 @@ class ImportObjectLibraryTests(unittest.TestCase):
             },
             "sha256Png": "0" * 64 if bad_hash else png_hash,
             "sha256Svg": svg_hash,
-            "qaMetrics": {"visibleCoveragePct": 42.5},
+            "qaMetrics": (
+                {
+                    "alphaBoundsPx": [0, 0, 1, 1],
+                    "visibleWidthPx": 1,
+                    "visibleHeightPx": 1,
+                    "visibleCoveragePct": 100.0,
+                    "visibleCenterPx": [0.5, 0.5],
+                    "centerDeviationPx": [0.0, 0.0],
+                    "alphaThreshold": 96,
+                }
+                if stale_qa else {"visibleCoveragePct": 42.5}
+            ),
         }
         package_manifest = {
             "schemaVersion": "1.2.0",
@@ -322,20 +333,33 @@ class ImportObjectLibraryTests(unittest.TestCase):
         self.assertEqual(report["visualDiagnostics"]["analysedPngCount"], 1)
         self.assertEqual(report["visualDiagnostics"]["reviewCandidateCount"], 1)
         self.assertIn(
-            "visible-alpha-under-5-percent",
+            "visible-alpha-pixels-under-5-percent",
             report["visualDiagnostics"]["candidates"][0]["reasons"],
         )
         self.assertTrue(any(path.endswith(".png") for path in files))
+
+    def test_stale_source_qa_metrics_are_reported_without_rewriting_metadata(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = self.make_archive(Path(tmp), stale_qa=True)
+            manifest, _, report = build_manifest_and_files(archive)
+        diagnostics = report["visualDiagnostics"]
+        self.assertEqual(diagnostics["sourceQaComparedCount"], 1)
+        self.assertEqual(diagnostics["sourceQaMismatchCount"], 1)
+        candidate = diagnostics["candidates"][0]
+        self.assertIn("source-qa-metrics-stale", candidate["reasons"])
+        self.assertIn("alphaBoundsPx", candidate["qaMismatchFields"])
+        self.assertEqual(manifest["assets"][0]["sourceMetadata"]["sourceAsset"]["qaMetrics"]["alphaBoundsPx"], [0, 0, 1, 1])
 
     def test_png_alpha_geometry_diagnostics_measure_bounds_and_center_offset(self):
         image = self.png_rgba_region(128, 128, (80, 10, 120, 40))
         info = inspect_png(image, 128, 128, "prop.offset-test")
         diagnostics = info["alphaDiagnostics"]
         self.assertEqual(diagnostics["alphaBoundsPx"], [80, 10, 120, 40])
-        self.assertAlmostEqual(diagnostics["centerOffsetXpx"], 36.0)
-        self.assertAlmostEqual(diagnostics["centerOffsetYpx"], -39.0)
-        self.assertAlmostEqual(diagnostics["centerDeviationPx"], 53.08, places=2)
-        self.assertAlmostEqual(diagnostics["visibleCoveragePct"], 7.324, places=3)
+        self.assertAlmostEqual(diagnostics["centerOffsetPx"][0], 36.0)
+        self.assertAlmostEqual(diagnostics["centerOffsetPx"][1], -39.0)
+        self.assertAlmostEqual(diagnostics["centerOffsetMagnitudePx"], 53.08, places=2)
+        self.assertAlmostEqual(diagnostics["visiblePixelCoveragePct"], 7.324, places=3)
+        self.assertAlmostEqual(diagnostics["alphaBoundsAreaPct"], 7.324, places=3)
 
     def test_svg_scripts_and_external_references_are_rejected(self):
         for svg in (
