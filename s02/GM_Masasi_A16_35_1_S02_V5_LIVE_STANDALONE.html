@@ -8349,7 +8349,7 @@ ${stateControlFor(entity)}`:''}
       }
       saved.status=result.status;requests[requestKey]=saved;saveJson(storeKey,requests);
       dodgeActionUsedTurns.add(usedKey);
-      app.querySelectorAll('[data-base-action][data-turn-resource="action"]').forEach(item=>{item.disabled=true;});
+      app.querySelectorAll('[data-turn-resource="action"]').forEach(item=>{item.disabled=true;});
       toast('Siper Al sunucuda etkinleştirildi. Etki bir sonraki sıranın başladığında sona erecek.');
     }catch(error){
       toast(error?.message||'Siper Al kullanılamadı.');
