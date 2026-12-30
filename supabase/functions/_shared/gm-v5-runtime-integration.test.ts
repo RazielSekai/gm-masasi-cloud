@@ -420,7 +420,8 @@ async function makeOwnerHandler(
         calls.push({ name:"spell_engine_context",args });
         return json(handlers.spellContext ? handlers.spellContext(args) : { status:"not_configured" });
       }
-      if (url.includes("/rest/v1/rpc/gm_v5_cast_spell_owner_v1")) {
+      if (url.includes("/rest/v1/rpc/gm_v5_cast_spell_owner_v2") ||
+          url.includes("/rest/v1/rpc/gm_v5_cast_spell_owner_v1")) {
         const args = JSON.parse(String(init?.body || "{}"));
         calls.push({ name:"spell_cast",args });
         return json(handlers.spellCast ? handlers.spellCast(args) : {

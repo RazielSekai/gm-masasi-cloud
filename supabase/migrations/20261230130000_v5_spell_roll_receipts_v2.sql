@@ -133,7 +133,7 @@ CREATE TRIGGER s02_spell_roll_receipts_project_v2
 AFTER INSERT ON gm_s02.receipts
 FOR EACH ROW EXECUTE FUNCTION gm_s02.project_spell_roll_receipts_v2();
 
-CREATE OR REPLACE FUNCTION public.gm_v5_cast_spell_owner_v1(
+CREATE OR REPLACE FUNCTION public.gm_v5_cast_spell_owner_v2(
   p_room_id uuid,p_world_id uuid,p_campaign_id uuid,p_encounter_id uuid,
   p_expected_revision bigint,p_expected_character_revision bigint,p_expected_turn_revision bigint,
   p_gm_user_id uuid,p_caster_member_id uuid,p_command_id uuid,p_operation_id uuid,p_request_id uuid,
@@ -144,69 +144,41 @@ LANGUAGE plpgsql SECURITY DEFINER
 SET search_path=pg_catalog,public,gm_combat,gm_s02
 AS $fn$
 DECLARE
-  v_spell gm_combat.spell_catalog_v1%ROWTYPE;
-  v_receipt gm_s02.receipts%ROWTYPE;
-  v_binding gm_s02.bindings%ROWTYPE;
-  v_encounter gm_combat.encounters%ROWTYPE;
-  v_turn gm_combat.turn_economy%ROWTYPE;
-  v_request jsonb;
+  v_parent gm_s02.receipts%ROWTYPE;
   v_roll jsonb;
-  v_attack_recipe jsonb;
-  v_damage_recipe jsonb;
-  v_attacks jsonb := '[]'::jsonb;
-  v_effects jsonb := '[]'::jsonb;
-  v_attack_instance text;
   v_target_id text;
-  v_damage_total integer;
-  v_damage_sum integer;
-  v_result jsonb;
-  v_target gm_combat.combatant_states%ROWTYPE;
   v_attack_child gm_s02.spell_roll_receipts%ROWTYPE;
   v_damage_child gm_s02.spell_roll_receipts%ROWTYPE;
+  v_target gm_combat.combatant_states%ROWTYPE;
   v_child_count integer;
   v_expected_child_count integer;
+  v_result jsonb;
 BEGIN
-  SELECT * INTO v_spell
-    FROM gm_combat.spell_catalog_v1
-   WHERE spell_id=p_spell_id AND status='verified' AND ruleset='dnd5e-2014'
-   FOR SHARE;
-  IF NOT FOUND THEN
-    RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','not_found',
-      'error_code','SPELL_NOT_IN_VERIFIED_CATALOGUE');
-  END IF;
-
+  -- Non-S-02 and direct healing routes retain the established owner contract.
   IF p_s02_receipt_id IS NULL THEN
-    IF EXISTS (
-      SELECT 1 FROM jsonb_array_elements(v_spell.effect_recipes) recipe(value)
-       WHERE value->>'kind'='attack' AND value->'trigger'->>'event_type'='spell_cast'
-    ) THEN
-      RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','rejected',
-        'error_code','S02_SPELL_ATTACK_RECEIPT_REQUIRED');
-    END IF;
-    RETURN public.gm_v5_cast_spell_v1(
+    RETURN public.gm_v5_cast_spell_owner_v1(
       p_room_id,p_world_id,p_campaign_id,p_encounter_id,
       p_expected_revision,p_expected_character_revision,p_expected_turn_revision,
       p_gm_user_id,p_caster_member_id,p_command_id,p_operation_id,p_request_id,
       p_idempotency_key,p_request_digest,p_spell_id,p_slot_level,
-      p_components_validated,p_attack_results,p_effects
+      p_components_validated,p_attack_results,p_effects,p_s02_receipt_id
     );
   END IF;
 
-  SELECT * INTO v_receipt
+  SELECT * INTO v_parent
     FROM gm_s02.receipts
    WHERE id=p_s02_receipt_id AND room_id=p_room_id AND member_id=p_caster_member_id
    FOR UPDATE;
-  IF NOT FOUND OR v_receipt.consumed_at IS NULL OR v_receipt.expires_at<=clock_timestamp() THEN
+  IF NOT FOUND THEN
     RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','rejected',
-      'error_code','S02_SPELL_ATTACK_RECEIPT_INVALID');
+      'error_code','S02_SPELL_ATTACK_RECEIPT_NOT_FOUND');
   END IF;
 
-  IF v_receipt.spell_cast_applied_at IS NOT NULL THEN
-    IF v_receipt.spell_cast_operation_id IS DISTINCT FROM p_operation_id THEN
-      RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','conflict',
-        'error_code','S02_SPELL_ATTACK_RECEIPT_ALREADY_CONSUMED');
-    END IF;
-    IF v_receipt.spell_cast_request_digest IS DISTINCT FROM p_request_digest THEN
+  -- Exact replay of an already committed parent delegates to the legacy owner.
+  -- The child rows, when present, must carry the very same operation and digest.
+  IF v_parent.spell_cast_applied_at IS NOT NULL THEN
+    IF v_parent.spell_cast_operation_id IS DISTINCT FROM p_operation_id
+       OR v_parent.spell_cast_request_digest IS DISTINCT FROM p_request_digest THEN
       RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','conflict',
         'error_code','S02_SPELL_ATTACK_OPERATION_DIGEST_MISMATCH');
     END IF;
@@ -220,104 +192,28 @@ BEGIN
       RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','conflict',
         'error_code','S02_SPELL_ROLL_RECEIPT_OPERATION_BINDING_MISMATCH');
     END IF;
-    RETURN jsonb_set(coalesce(v_receipt.spell_cast_apply_result,
-      jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','duplicate',
-        'receipt_id',p_s02_receipt_id)),'{status}','"duplicate"'::jsonb,true)
-      || jsonb_build_object('s02_spell_receipt_id',p_s02_receipt_id,'roll_authority','s02_server');
+    RETURN public.gm_v5_cast_spell_owner_v1(
+      p_room_id,p_world_id,p_campaign_id,p_encounter_id,
+      p_expected_revision,p_expected_character_revision,p_expected_turn_revision,
+      p_gm_user_id,p_caster_member_id,p_command_id,p_operation_id,p_request_id,
+      p_idempotency_key,p_request_digest,p_spell_id,p_slot_level,
+      p_components_validated,p_attack_results,p_effects,p_s02_receipt_id
+    );
   END IF;
 
-  SELECT * INTO v_binding
-    FROM gm_s02.bindings
-   WHERE room_id=p_room_id AND member_id=p_caster_member_id
-   FOR UPDATE;
-  IF NOT FOUND OR v_binding.approved_sheet IS NULL
-     OR v_binding.approved_revision IS DISTINCT FROM v_binding.revision
-     OR v_binding.revision IS DISTINCT FROM p_expected_character_revision THEN
-    RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','conflict',
-      'error_code','S02_SPELL_ATTACK_CHARACTER_REVISION_CHANGED');
+  IF v_parent.consumed_at IS NULL OR v_parent.expires_at<=clock_timestamp() THEN
+    RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','rejected',
+      'error_code','S02_SPELL_ATTACK_RECEIPT_INVALID');
   END IF;
-
-  SELECT * INTO v_encounter
-    FROM gm_combat.encounters
-   WHERE room_id=p_room_id AND encounter_id=p_encounter_id AND status='active'
-   FOR UPDATE;
-  IF NOT FOUND OR v_encounter.revision IS DISTINCT FROM p_expected_revision
-     OR v_encounter.encounter_id IS DISTINCT FROM (v_receipt.result->>'encounter_id')::uuid
-     OR (v_receipt.result->>'encounter_revision')::bigint IS DISTINCT FROM p_expected_revision THEN
-    RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','conflict',
-      'error_code','S02_SPELL_ATTACK_ENCOUNTER_REVISION_CHANGED');
-  END IF;
-
-  SELECT * INTO v_turn
-    FROM gm_combat.turn_economy
-   WHERE room_id=p_room_id AND encounter_id=p_encounter_id
-     AND actor_id=p_caster_member_id::text
-   FOR UPDATE;
-  IF NOT FOUND OR v_turn.revision IS DISTINCT FROM p_expected_turn_revision
-     OR v_turn.turn_id::text IS DISTINCT FROM v_encounter.initiative_state->>'turn_id'
-     OR v_encounter.initiative_state->>'current_actor_id' IS DISTINCT FROM p_caster_member_id::text THEN
-    RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','conflict',
-      'error_code','S02_SPELL_ATTACK_TURN_CHANGED');
-  END IF;
-
-  v_roll:=v_receipt.result;
+  v_roll:=v_parent.result;
   IF v_roll->>'roll_kind'<>'spell_attack'
      OR v_roll->>'spell_id' IS DISTINCT FROM p_spell_id
-     OR (v_roll->>'slot_level')::integer IS DISTINCT FROM p_slot_level
      OR v_roll->>'encounter_id' IS DISTINCT FROM p_encounter_id::text
-     OR (v_roll->>'sheet_revision')::bigint IS DISTINCT FROM v_binding.revision
-     OR (v_roll->>'turn_no')::integer IS DISTINCT FROM v_receipt.turn_no
-     OR v_receipt.turn_no IS DISTINCT FROM (SELECT turn_no FROM public.dnd_rooms WHERE id=p_room_id) THEN
+     OR (v_roll->>'encounter_revision')::bigint IS DISTINCT FROM p_expected_revision
+     OR (v_roll->>'sheet_revision')::bigint IS DISTINCT FROM p_expected_character_revision
+     OR (v_roll->>'slot_level')::integer IS DISTINCT FROM p_slot_level THEN
     RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','rejected',
-      'error_code','S02_SPELL_ATTACK_RECEIPT_BINDING_INVALID');
-  END IF;
-
-  SELECT rpc_result INTO v_request
-    FROM gm_s02.roll_requests
-   WHERE room_id=p_room_id AND member_id=p_caster_member_id
-     AND permit_id=v_receipt.permit_id AND request_kind='spell_attack'
-   FOR UPDATE;
-  IF v_request IS NULL
-     OR v_request->>'request_kind'<>'spell_attack'
-     OR (v_request->>'receipt_id')::uuid IS DISTINCT FROM p_s02_receipt_id
-     OR v_request->'result' IS DISTINCT FROM v_receipt.result THEN
-    RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','rejected',
-      'error_code','S02_SPELL_ATTACK_REQUEST_RECEIPT_MISMATCH');
-  END IF;
-  IF NOT EXISTS (
-    SELECT 1 FROM gm_s02.permits permit
-     WHERE permit.id=v_receipt.permit_id AND permit.room_id=p_room_id
-       AND permit.member_id=p_caster_member_id
-       AND permit.sheet_revision=v_binding.revision
-       AND permit.revoked_at IS NULL
-  ) THEN
-    RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','rejected',
-      'error_code','S02_SPELL_ATTACK_PERMIT_INVALID');
-  END IF;
-
-  SELECT value INTO v_attack_recipe
-    FROM jsonb_array_elements(v_spell.effect_recipes)
-   WHERE value->>'effect_id'=v_roll->>'effect_id'
-     AND value->>'kind'='attack'
-     AND value->'trigger'->>'event_type'='spell_cast'
-   LIMIT 1;
-  IF v_attack_recipe IS NULL THEN
-    RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','rejected',
-      'error_code','S02_SPELL_ATTACK_EFFECT_MISMATCH');
-  END IF;
-  SELECT value INTO v_damage_recipe
-    FROM jsonb_array_elements(v_spell.effect_recipes)
-   WHERE value->>'effect_id'=v_roll->>'damage_effect_id'
-     AND ((value->>'kind'='attack' AND value->>'effect_id'=v_roll->>'effect_id')
-       OR (value->>'kind'='damage'
-         AND value->'trigger'->>'event_type'='attack_resolved'
-         AND value->'trigger'->>'armed_by_effect_id'=v_roll->>'effect_id'
-         AND value->'target'->>'role'='original_target'))
-   LIMIT 1;
-  IF v_damage_recipe IS NULL
-     OR lower(coalesce(v_damage_recipe->'damage'->>'type',''))<>lower(coalesce(v_roll->>'damage_type','')) THEN
-    RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','rejected',
-      'error_code','S02_SPELL_ATTACK_DAMAGE_EFFECT_MISMATCH');
+      'error_code','S02_SPELL_ROLL_PARENT_BINDING_INVALID');
   END IF;
 
   v_target_id:=v_roll->>'target_actor_id';
@@ -341,6 +237,8 @@ BEGIN
       'error_code','S02_SPELL_ATTACK_TYPED_RECEIPT_INVALID');
   END IF;
 
+  -- Hold the exact target row lock across the legacy atomic cast. This prevents
+  -- a movement/status/HP change between typed-receipt validation and damage commit.
   SELECT * INTO v_target
     FROM gm_combat.combatant_states
    WHERE room_id=p_room_id AND encounter_id=p_encounter_id
@@ -353,16 +251,16 @@ BEGIN
       'error_code','S02_SPELL_ATTACK_TARGET_SNAPSHOT_CHANGED');
   END IF;
 
-  v_expected_child_count := CASE
-    WHEN coalesce((v_roll->>'hit')::boolean,false) THEN 2 ELSE 1 END;
+  v_expected_child_count:=CASE WHEN coalesce((v_roll->>'hit')::boolean,false) THEN 2 ELSE 1 END;
   SELECT count(*) INTO v_child_count
     FROM gm_s02.spell_roll_receipts
    WHERE parent_receipt_id=p_s02_receipt_id
      AND room_id=p_room_id AND member_id=p_caster_member_id;
-  IF v_child_count <> v_expected_child_count THEN
+  IF v_child_count<>v_expected_child_count THEN
     RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','rejected',
       'error_code','S02_SPELL_ROLL_RECEIPT_SET_INVALID');
   END IF;
+
   IF coalesce((v_roll->>'hit')::boolean,false) THEN
     SELECT * INTO v_damage_child
       FROM gm_s02.spell_roll_receipts
@@ -386,68 +284,19 @@ BEGIN
         'error_code','S02_SPELL_DAMAGE_TYPED_RECEIPT_INVALID');
     END IF;
   END IF;
-  IF (v_roll->>'natural')::integer NOT BETWEEN 1 AND 20
-     OR (v_roll->>'total')::integer<>(v_roll->>'natural')::integer+
-       (v_roll->>'ability_modifier')::integer+(v_roll->>'proficiency_bonus')::integer
-     OR coalesce(v_roll->>'damage_total','') !~ '^[0-9]{1,5}$'
-     OR coalesce(v_roll->>'damage_dice_total','') !~ '^[0-9]{1,5}$' THEN
-    RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','rejected',
-      'error_code','S02_SPELL_ATTACK_DICE_RESULT_INVALID');
-  END IF;
-  SELECT coalesce(sum(value::integer),0) INTO v_damage_sum
-    FROM jsonb_array_elements_text(coalesce(v_roll->'damage_dice','[]'::jsonb)) dice(value);
-  v_damage_total:=(v_roll->>'damage_total')::integer;
-  IF v_damage_sum<>(v_roll->>'damage_dice_total')::integer THEN
-    RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','rejected',
-      'error_code','S02_SPELL_ATTACK_DAMAGE_TOTAL_INVALID');
-  END IF;
-  -- Hit/miss and natural-1/20 are independently rechecked by the cast owner
-  -- against the same live AC and the approved spellcasting ability.
-  IF (v_roll->>'hit')::boolean THEN
-    IF v_damage_sum<>v_damage_total OR jsonb_array_length(v_roll->'damage_dice')=0 THEN
-      RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','rejected',
-        'error_code','S02_SPELL_ATTACK_DAMAGE_TOTAL_INVALID');
-    END IF;
-  ELSIF v_damage_total<>0 OR jsonb_array_length(v_roll->'damage_dice')<>0 THEN
-    RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','rejected',
-      'error_code','S02_SPELL_ATTACK_MISS_HAS_DAMAGE');
-  END IF;
 
-  v_attack_instance:=v_roll->>'effect_id'||':attack:1';
-  v_attacks:=jsonb_build_array(jsonb_build_object(
-    'effect_id',v_roll->>'effect_id',
-    'attack_instance_id',v_attack_instance,
-    'target_actor_id',v_target_id,
-    'natural',(v_roll->>'natural')::integer,
-    'total',(v_roll->>'total')::integer
-  ));
-  IF (v_roll->>'hit')::boolean THEN
-    v_effects:=jsonb_build_array(jsonb_build_object(
-      'effect_id',v_damage_recipe->>'effect_id',
-      'target_actor_id',v_target_id,
-      'amount',v_damage_total,
-      'damage_type',lower(v_roll->>'damage_type'),
-      'attack_instance_id',v_attack_instance
-    ));
-  END IF;
-
-  v_result:=public.gm_v5_cast_spell_v1(
+  -- The original owner still validates the full S-02 receipt, action economy,
+  -- slot availability, attack total, and commits HP/events atomically.
+  v_result:=public.gm_v5_cast_spell_owner_v1(
     p_room_id,p_world_id,p_campaign_id,p_encounter_id,
     p_expected_revision,p_expected_character_revision,p_expected_turn_revision,
     p_gm_user_id,p_caster_member_id,p_command_id,p_operation_id,p_request_id,
     p_idempotency_key,p_request_digest,p_spell_id,p_slot_level,
-    p_components_validated,v_attacks,v_effects
+    p_components_validated,p_attack_results,p_effects,p_s02_receipt_id
   );
   IF v_result->>'status' NOT IN ('committed','duplicate') THEN
     RETURN v_result;
   END IF;
-
-  UPDATE gm_s02.receipts
-     SET spell_cast_applied_at=clock_timestamp(),
-         spell_cast_operation_id=p_operation_id,
-         spell_cast_request_digest=p_request_digest,
-         spell_cast_apply_result=v_result
-   WHERE id=p_s02_receipt_id AND room_id=p_room_id AND member_id=p_caster_member_id;
 
   UPDATE gm_s02.spell_roll_receipts
      SET operation_id=p_operation_id,
@@ -457,16 +306,20 @@ BEGIN
      AND room_id=p_room_id AND member_id=p_caster_member_id
      AND operation_id IS NULL AND request_digest IS NULL AND applied_at IS NULL;
 
-  RETURN v_result||jsonb_build_object('s02_spell_receipt_id',p_s02_receipt_id,
-    'roll_authority','s02_server','spell_attack',v_roll);
+  RETURN v_result||jsonb_build_object(
+    'typed_spell_roll_receipt_ids',
+    (SELECT coalesce(jsonb_agg(receipt_id ORDER BY kind,effect_id),'[]'::jsonb)
+       FROM gm_s02.spell_roll_receipts
+      WHERE parent_receipt_id=p_s02_receipt_id AND room_id=p_room_id AND member_id=p_caster_member_id)
+  );
 END;
 $fn$;
 
-ALTER FUNCTION public.gm_v5_cast_spell_owner_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,jsonb,jsonb,uuid)
+ALTER FUNCTION public.gm_v5_cast_spell_owner_v2(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,jsonb,jsonb,uuid)
   OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.gm_v5_cast_spell_owner_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,jsonb,jsonb,uuid)
+REVOKE ALL ON FUNCTION public.gm_v5_cast_spell_owner_v2(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,jsonb,jsonb,uuid)
   FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION public.gm_v5_cast_spell_owner_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,jsonb,jsonb,uuid)
+GRANT EXECUTE ON FUNCTION public.gm_v5_cast_spell_owner_v2(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,jsonb,jsonb,uuid)
   TO service_role;
 
 CREATE OR REPLACE FUNCTION public.gm_v5_get_spell_engine_context_v2(

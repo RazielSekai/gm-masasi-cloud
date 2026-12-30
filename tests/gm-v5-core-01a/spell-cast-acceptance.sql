@@ -35,7 +35,8 @@ DECLARE
 BEGIN
   IF to_regclass('gm_combat.spell_catalog_v1') IS NULL
      OR to_regprocedure('public.gm_v5_cast_spell_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,jsonb,jsonb)') IS NULL
-     OR to_regprocedure('public.gm_v5_cast_spell_owner_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,jsonb,jsonb,uuid)') IS NULL
+     OR to_regprocedure('public.gm_v5_cast_spell_owner_v2(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,jsonb,jsonb,uuid)') IS NULL
+     OR to_regprocedure('public.gm_v5_cast_spell_owner_v2(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,jsonb,jsonb,uuid)') IS NULL
      OR to_regprocedure('public.s02_roll_gm_spell_attack_v1(text,text,integer)') IS NULL
      OR to_regprocedure('public.gm_v5_get_spell_engine_context_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,text,integer,uuid,uuid,text)') IS NULL
      OR to_regprocedure('public.gm_v5_get_spell_engine_context_v2(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,text,integer,uuid,uuid,text)') IS NULL
@@ -230,7 +231,7 @@ BEGIN
    WHERE id=v_pc AND room_id=v_room;
   SELECT count(*) INTO v_before_event_count
     FROM gm_combat.domain_events WHERE room_id=v_room;
-  v_result:=public.gm_v5_cast_spell_owner_v1(
+  v_result:=public.gm_v5_cast_spell_owner_v2(
     v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
     v_encounter.revision,v_binding.revision,v_turn.revision,
     v_gm,v_pc,
@@ -262,7 +263,7 @@ BEGIN
      AND actor_id=v_pc::text;
 
   -- The old GM-attested route must not bypass S-02 for an immediate spell attack.
-  v_result:=public.gm_v5_cast_spell_owner_v1(
+  v_result:=public.gm_v5_cast_spell_owner_v2(
     v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
     v_encounter.revision,v_binding.revision,v_turn.revision,
     v_gm,v_pc,
@@ -297,7 +298,7 @@ BEGIN
   -- The owner receives only the receipt ID. Client/GM totals are empty.
   v_attacks:='[]'::jsonb;
   v_effects:='[]'::jsonb;
-  v_result:=public.gm_v5_cast_spell_owner_v1(
+  v_result:=public.gm_v5_cast_spell_owner_v2(
     v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
     v_encounter.revision,v_binding.revision,v_turn.revision,
     v_gm,v_pc,
@@ -386,7 +387,7 @@ BEGIN
   SELECT * INTO v_binding FROM gm_s02.bindings WHERE room_id=v_room AND member_id=v_pc;
   SELECT * INTO v_turn FROM gm_combat.turn_economy
    WHERE encounter_id=v_encounter.encounter_id AND room_id=v_room;
-  v_duplicate:=public.gm_v5_cast_spell_owner_v1(
+  v_duplicate:=public.gm_v5_cast_spell_owner_v2(
     v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
     v_encounter.revision,v_binding.revision,v_turn.revision,
     v_gm,v_pc,
@@ -401,7 +402,7 @@ BEGIN
      OR v_duplicate->>'result_id' IS DISTINCT FROM v_result->>'result_id' THEN
     RAISE EXCEPTION 'V5_SPELL_CAST_IDEMPOTENT_REPLAY_INVALID: %',v_duplicate;
   END IF;
-  v_duplicate:=public.gm_v5_cast_spell_owner_v1(
+  v_duplicate:=public.gm_v5_cast_spell_owner_v2(
     v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
     v_encounter.revision,v_binding.revision,v_turn.revision,
     v_gm,v_pc,
@@ -449,7 +450,7 @@ BEGIN
     RAISE EXCEPTION 'S02_SECOND_SLOT_SPELL_RECEIPT_INVALID: %',v_s02_result;
   END IF;
   v_spell_receipt_id:=(v_s02_result->>'receipt_id')::uuid;
-  v_result:=public.gm_v5_cast_spell_owner_v1(
+  v_result:=public.gm_v5_cast_spell_owner_v2(
     v_room,v_encounter.world_id,v_encounter.campaign_id,v_encounter.encounter_id,
     v_encounter.revision,v_binding.revision,v_turn.revision,
     v_gm,v_pc,
