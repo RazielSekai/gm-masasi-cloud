@@ -1164,7 +1164,7 @@ BEGIN
       'window_resolved',p_window_id,'decision',p_decision,'attack_result',v_result,
       'pending_windows',(SELECT coalesce(jsonb_agg(jsonb_build_object(
         'window_id',w.window_id,'attacker_actor_id',w.attacker_actor_id,
-        'mover_actor_id',w.mover_actor_id),'[]'::jsonb)
+        'mover_actor_id',w.mover_actor_id)),'[]'::jsonb)
         FROM gm_combat.opportunity_attack_windows_2014 w
        WHERE w.movement_id=v_move.movement_id AND w.step_index=v_window.step_index AND w.status='pending'));
   END IF;
