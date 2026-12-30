@@ -363,7 +363,7 @@ BEGIN
       'step_index',v_move.next_step_index,'pending_windows',(
         SELECT coalesce(jsonb_agg(jsonb_build_object(
           'window_id',w.window_id,'attacker_actor_id',w.attacker_actor_id,'mover_actor_id',w.mover_actor_id,
-          'reach_ft',w.reach_ft),'{}'::jsonb),'[]'::jsonb)
+          'reach_ft',w.reach_ft)),'[]'::jsonb)
           FROM gm_combat.opportunity_attack_windows_2014 w
          WHERE w.movement_id=p_movement_id AND w.step_index=v_move.next_step_index AND w.status='pending'
       ));
@@ -486,7 +486,7 @@ BEGIN
                'encounter_revision',v_encounter_revision,
                'pending_windows',(SELECT coalesce(jsonb_agg(jsonb_build_object(
                  'window_id',w.window_id,'attacker_actor_id',w.attacker_actor_id,
-                 'reach_ft',w.reach_ft),'{}'::jsonb),'[]'::jsonb)
+                 'reach_ft',w.reach_ft)),'[]'::jsonb)
                  FROM gm_combat.opportunity_attack_windows_2014 w
                 WHERE w.movement_id=p_movement_id AND w.step_index=v_index AND w.status='pending')),
              updated_at=v_now
