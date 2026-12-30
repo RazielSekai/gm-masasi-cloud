@@ -2330,11 +2330,15 @@ Deno.test("GM Runtime signs one atomic spell cast command through Combat Owner",
       }
       if (url.endsWith("/functions/v1/gm-v5-combat-owner")) {
         ownerEnvelopeCapture.value = JSON.parse(String(init.body || "{}"));
-        return await owner.handler(new Request(url, {
+        const ownerResponse = await owner.handler(new Request(url, {
           method: init.method,
           headers: init.headers,
           body: init.body,
         }));
+        if (!ownerResponse.ok) {
+          console.error("Spell-cast Owner diagnostic", ownerResponse.status, await ownerResponse.clone().text());
+        }
+        return ownerResponse;
       }
       throw new Error("Unexpected Runtime dependency in spell-cast test: " + url);
     },
