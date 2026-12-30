@@ -233,8 +233,6 @@ BEGIN
      OR (v_resolve_one->'attack_result'->>'natural')::integer NOT BETWEEN 1 AND 20
      OR v_resolve_one->'attack_result'->>'roll_mode'<>'disadvantage'
      OR jsonb_array_length(v_resolve_one->'attack_result'->'dice')<>2
-     OR (v_resolve_one->'attack_result'->'dice'->>0)::integer <
-        (v_resolve_one->'attack_result'->'dice'->>1)::integer
      OR (v_resolve_one->'attack_result'->>'natural')::integer <>
         least((v_resolve_one->'attack_result'->'dice'->>0)::integer,
               (v_resolve_one->'attack_result'->'dice'->>1)::integer) THEN
