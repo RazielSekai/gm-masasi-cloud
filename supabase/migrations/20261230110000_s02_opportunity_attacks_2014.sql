@@ -967,70 +967,84 @@ BEGIN
            OR v_snapshot->>'category' IS DISTINCT FROM 'weapon' THEN
           RAISE EXCEPTION 'V5_OA_WEAPON_SNAPSHOT_INVALID';
         END IF;
-        IF v_snapshot IS NOT NULL THEN
-          v_weapon_name:=left(coalesce(v_snapshot->>'name',v_item->>'name','Silah'),100);
-          v_weapon_category:=lower(coalesce(v_snapshot->>'weaponCategory',''));
-          v_properties:=coalesce(v_snapshot->'properties','[]'::jsonb);
-          IF jsonb_typeof(v_properties) IS DISTINCT FROM 'array' THEN
-            RAISE EXCEPTION 'V5_OA_WEAPON_PROPERTIES_INVALID';
-          END IF;
+
+        v_weapon_name:=left(coalesce(v_snapshot->>'name',v_item->>'name','Silah'),100);
+        v_weapon_category:=lower(coalesce(v_snapshot->>'weaponCategory',''));
+        v_properties:=coalesce(v_snapshot->'properties','[]'::jsonb);
+        IF jsonb_typeof(v_properties) IS DISTINCT FROM 'array' THEN
+          RAISE EXCEPTION 'V5_OA_WEAPON_PROPERTIES_INVALID';
+        END IF;
+
+        -- Opportunity attacks are melee attacks. A ranged main-hand item is
+        -- not silently treated as a melee weapon; use the legal unarmed strike.
+        IF coalesce(v_snapshot->>'weaponKindCode','M')<>'M'
+           OR v_properties ? 'A'
+           OR v_weapon_category IN ('ranged','menzilli') THEN
+          v_item:=NULL;
+          v_snapshot:=NULL;
+          v_weapon_name:=NULL;
+          v_weapon_category:=NULL;
+          v_properties:='[]'::jsonb;
+        ELSE
           v_class:=lower(coalesce(v_attacker.sheet_snapshot->>'class',''));
-          IF coalesce(v_properties ? 'F',false)
-             OR coalesce(v_properties ? 'finesse',false) THEN
-        v_ability:=CASE
-            WHEN coalesce((v_attacker.ability_scores->>'dex')::integer,10)
-               > coalesce((v_attacker.ability_scores->>'str')::integer,10) THEN 'dex'
-            ELSE 'str' END;
-        END IF;
-        v_formula:=coalesce(v_snapshot->>'damage','');
-        v_damage_type:=lower(coalesce(v_snapshot->>'damageType','bludgeoning'));
-        v_damage_type:=CASE v_damage_type
-          WHEN 's' THEN 'slashing' WHEN 'kesici' THEN 'slashing'
-          WHEN 'p' THEN 'piercing' WHEN 'delici' THEN 'piercing'
-          WHEN 'b' THEN 'bludgeoning' WHEN 'ezici' THEN 'bludgeoning'
-          ELSE v_damage_type END;
-        v_damage_magical:=coalesce((v_snapshot->>'magical')::boolean,false);
-        IF coalesce(v_item->>'attuned','false')='true'
-           OR coalesce(v_item->>'magical','false')='true' THEN
-          v_damage_magical:=true;
-        END IF;
-        v_weapon_proficient:=EXISTS (
-          SELECT 1 FROM jsonb_array_elements_text(
-            CASE WHEN jsonb_typeof(v_attacker.sheet_snapshot->'weaponProficiencies')='array'
-              THEN v_attacker.sheet_snapshot->'weaponProficiencies' ELSE '[]'::jsonb END
-          ) p(value)
-           WHERE lower(p.value) IN ('all','tüm silahlar','tum silahlar')
-              OR lower(p.value) LIKE '%'||lower(v_weapon_name)||'%'
-              OR lower(p.value) LIKE '%'||lower(coalesce(v_snapshot->>'weaponSourceName',''))||'%'
-        ) OR EXISTS (
-          SELECT 1 FROM jsonb_array_elements_text(
-            CASE WHEN jsonb_typeof(v_attacker.sheet_snapshot->'classWeaponProficiencies')='array'
-              THEN v_attacker.sheet_snapshot->'classWeaponProficiencies' ELSE '[]'::jsonb END
-          ) p(value)
-           WHERE lower(p.value) IN ('all','tüm silahlar','tum silahlar')
-              OR lower(p.value) LIKE '%'||lower(v_weapon_name)||'%'
-              OR lower(p.value) LIKE '%'||lower(coalesce(v_snapshot->>'weaponSourceName',''))||'%'
-        );
-        IF NOT v_weapon_proficient THEN
-          v_weapon_proficient:=CASE
-            WHEN v_class IN ('fighter','savaşçı','savasci','barbarian','barbar','paladin','ranger','korucu')
-              THEN v_weapon_category IN ('basit','simple','askeri','martial')
-            WHEN v_class IN ('bard','ozan','büyücü ozan')
-              THEN v_weapon_category IN ('basit','simple')
-                OR lower(v_weapon_name) IN ('el arbaleti','hand crossbow','uzun kılıç','longsword','rapier','kısa kılıç','shortsword')
-            WHEN v_class IN ('cleric','rahip') THEN v_weapon_category IN ('basit','simple')
-            WHEN v_class='druid'
-              THEN lower(v_weapon_name) IN ('sopa','club','hançer','dagger','dart','javelin','topuz','mace','asa','quarterstaff','scimitar','sickle','sling','mızrak','spear')
-            WHEN v_class IN ('monk','keşiş','kesiş')
-              THEN (v_weapon_category IN ('basit','simple') AND coalesce(v_snapshot->>'weaponKindCode','')<>'R')
-                OR lower(v_weapon_name) IN ('kısa kılıç','shortsword')
-            WHEN v_class IN ('rogue','haydut')
-              THEN v_weapon_category IN ('basit','simple')
-                OR lower(v_weapon_name) IN ('el arbaleti','hand crossbow','uzun kılıç','longsword','rapier','kısa kılıç','shortsword')
-            WHEN v_class IN ('sorcerer','büyücü','warlock','wizard')
-              THEN lower(v_weapon_name) IN ('hançer','dagger','dart','sapan','sling','asa','quarterstaff','hafif arbalet','light crossbow')
-            ELSE false
-          END;
+          IF v_properties ? 'F' OR v_properties ? 'finesse' THEN
+            v_ability:=CASE
+              WHEN coalesce((v_attacker.ability_scores->>'dex')::integer,10)
+                 > coalesce((v_attacker.ability_scores->>'str')::integer,10) THEN 'dex'
+              ELSE 'str' END;
+          END IF;
+
+          v_formula:=coalesce(v_snapshot->>'damage','');
+          v_damage_type:=lower(coalesce(v_snapshot->>'damageType','bludgeoning'));
+          v_damage_type:=CASE v_damage_type
+            WHEN 's' THEN 'slashing' WHEN 'kesici' THEN 'slashing'
+            WHEN 'p' THEN 'piercing' WHEN 'delici' THEN 'piercing'
+            WHEN 'b' THEN 'bludgeoning' WHEN 'ezici' THEN 'bludgeoning'
+            ELSE v_damage_type END;
+          v_damage_magical:=coalesce((v_snapshot->>'magical')::boolean,false);
+          IF coalesce(v_item->>'attuned','false')='true'
+             OR coalesce(v_item->>'magical','false')='true' THEN
+            v_damage_magical:=true;
+          END IF;
+
+          v_weapon_proficient:=EXISTS (
+            SELECT 1 FROM jsonb_array_elements_text(
+              CASE WHEN jsonb_typeof(v_attacker.sheet_snapshot->'weaponProficiencies')='array'
+                THEN v_attacker.sheet_snapshot->'weaponProficiencies' ELSE '[]'::jsonb END
+            ) p(value)
+             WHERE lower(p.value) IN ('all','tüm silahlar','tum silahlar')
+                OR lower(p.value) LIKE '%'||lower(v_weapon_name)||'%'
+                OR lower(p.value) LIKE '%'||lower(coalesce(v_snapshot->>'weaponSourceName',''))||'%'
+          ) OR EXISTS (
+            SELECT 1 FROM jsonb_array_elements_text(
+              CASE WHEN jsonb_typeof(v_attacker.sheet_snapshot->'classWeaponProficiencies')='array'
+                THEN v_attacker.sheet_snapshot->'classWeaponProficiencies' ELSE '[]'::jsonb END
+            ) p(value)
+             WHERE lower(p.value) IN ('all','tüm silahlar','tum silahlar')
+                OR lower(p.value) LIKE '%'||lower(v_weapon_name)||'%'
+                OR lower(p.value) LIKE '%'||lower(coalesce(v_snapshot->>'weaponSourceName',''))||'%'
+          );
+          IF NOT v_weapon_proficient THEN
+            v_weapon_proficient:=CASE
+              WHEN v_class IN ('fighter','savaşçı','savasci','barbarian','barbar','paladin','ranger','korucu')
+                THEN v_weapon_category IN ('basit','simple','askeri','martial')
+              WHEN v_class IN ('bard','ozan','büyücü ozan')
+                THEN v_weapon_category IN ('basit','simple')
+                  OR lower(v_weapon_name) IN ('el arbaleti','hand crossbow','uzun kılıç','longsword','rapier','kısa kılıç','shortsword')
+              WHEN v_class IN ('cleric','rahip') THEN v_weapon_category IN ('basit','simple')
+              WHEN v_class='druid'
+                THEN lower(v_weapon_name) IN ('sopa','club','hançer','dagger','dart','javelin','topuz','mace','asa','quarterstaff','scimitar','sickle','sling','mızrak','spear')
+              WHEN v_class IN ('monk','keşiş','kesiş')
+                THEN (v_weapon_category IN ('basit','simple') AND coalesce(v_snapshot->>'weaponKindCode','')<>'R')
+                  OR lower(v_weapon_name) IN ('kısa kılıç','shortsword')
+              WHEN v_class IN ('rogue','haydut')
+                THEN v_weapon_category IN ('basit','simple')
+                  OR lower(v_weapon_name) IN ('el arbaleti','hand crossbow','uzun kılıç','longsword','rapier','kısa kılıç','shortsword')
+              WHEN v_class IN ('sorcerer','büyücü','warlock','wizard')
+                THEN lower(v_weapon_name) IN ('hançer','dagger','dart','sapan','sling','asa','quarterstaff','hafif arbalet','light crossbow')
+              ELSE false
+            END;
+          END IF;
         END IF;
       END IF;
     ELSE
