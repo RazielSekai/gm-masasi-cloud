@@ -477,6 +477,52 @@ T('36. İkinci beşlinin 150 seed render ve geometri denetimi',()=>{
  return count+' ikinci beşli sahnesinde render, geometri ve koordinat doğrulaması başarılı';
 });
 
+
+T('37. Son iki mekânın zindan ve ritüel mimarisi ayrı, katmanlı ve geometriyi değiştirmeden çiziliyor',()=>{
+ const scenes=[
+  ['kale_alti_zindan','data-batch-art="kale_alti_zindan"','b3-undercroft-crypt-0','b3-undercroft-cell-0'],
+  ['tarikat_mabedi','data-batch-art="tarikat_mabedi"','data-b3="ritual-pilaster"','data-b3="cult-sarcophagus-0"']
+ ];
+ for(const [type,marker,detailA,detailB] of scenes){
+  const scene=G(type,'BATCH-03-ART-CHECK'),before=J(scene.geometry),svg=E.renderToString(scene,{zoom:true});
+  A.ok(svg.includes('data-batch-art-pass="3"')&&svg.includes(marker),type+' son ikili çizim katmanı yok');
+  A.ok(svg.includes(detailA)&&svg.includes(detailB),type+' mekâna özgü mimari/oyma ayrıntısı eksik');
+  A.ok(!svg.includes('NaN')&&!svg.includes('Infinity'),type+' SVG koordinatı geçersiz');
+  A.strictEqual(J(scene.geometry),before,type+' çizim geometriyi değiştirdi');
+  A.strictEqual(E.renderToString(scene,{zoom:true}),svg,type+' çizim deterministik değil');
+  if(type==='tarikat_mabedi'){
+   const altar='<rect x="'+scene.geometry.altar.x+'" y="'+scene.geometry.altar.y+'" width="'+scene.geometry.altar.w+'" height="'+scene.geometry.altar.h+'" fill="#a98a76" stroke="#24151f" stroke-width=".12"/>';
+   A.ok(svg.lastIndexOf(altar)<svg.indexOf('data-batch-art="tarikat_mabedi"'),'Tarikat Mabedi yeni katmanı sunak yüzeyi sırasından önce başlamalı');
+  }
+ }
+ return'Kale Altı Zindanı ve Tarikat Mabedinde 2/2 ayrı mimari katman, detay işaretleri, geometri değişmezliği ve deterministik render';
+});
+T('38. Son iki mekânın 60 seed boyunca çizim ve geçit denetimi',()=>{
+ const types=['kale_alti_zindan','tarikat_mabedi'];let count=0;
+ for(const type of types)for(let i=0;i<30;i++){
+  const scene=G(type,'BATCH-03-SEED-'+String(i).padStart(2,'0'));
+  const before=J(scene.geometry),errors=E.auditExtendedScene(scene),svg=E.renderToString(scene,{zoom:true});
+  A.strictEqual(errors.length,0,type+' seed '+i+' ana geometri/geçit hatası: '+errors.join('; '));
+  A.ok(svg.includes('data-batch-art-pass="3"')&&!svg.includes('NaN')&&!svg.includes('Infinity'),type+' seed '+i+' SVG katmanı geçersiz');
+  A.strictEqual(J(scene.geometry),before,type+' seed '+i+' çizim geometriyi değiştirdi');
+  count++;
+ }
+ return count+' son ikili sahnede render, ana geometri ve geçit açıklıkları doğrulandı';
+});
+T('39. Son ikilide kritik yüzeyler dekoratif katmanların altında doğru sırada kalıyor',()=>{
+ const under=G('kale_alti_zindan','BATCH-03-LAYER-UNDER'),ug=under.geometry,usvg=E.renderToString(under);
+ for(let i=0;i<ug.crypts.length;i++){
+  const marker='data-b3="cult-sarcophagus-'+i+'"';
+  A.ok(usvg.includes('b3-undercroft-crypt-'+i),'Zindan lahit maskesi eksik: '+i);
+ }
+ const cult=G('tarikat_mabedi','BATCH-03-LAYER-CULT'),cg=cult.geometry,csvg=E.renderToString(cult);
+ const surface='<rect x="'+cg.altar.x+'" y="'+cg.altar.y+'" width="'+cg.altar.w+'" height="'+cg.altar.h+'" fill="#a98a76" stroke="#24151f" stroke-width=".12"/>';
+ const surfaceIndex=csvg.lastIndexOf(surface),batchIndex=csvg.indexOf('data-batch-art="tarikat_mabedi"');
+ A.ok(surfaceIndex>=0&&batchIndex>surfaceIndex,'Tarikat çizim katmanı sunak yüzeyinin arkasında başlamıyor');
+ A.ok(csvg.lastIndexOf('stroke="#b78d69"')<surfaceIndex,'Ritüel ışını sunak yüzeyinin üstüne taşmış');
+ return'Zindan lahit detayları ve Tarikat Mabedi sunak/ritüel katman sırası doğrulandı';
+});
+
 for(const r of R)console.log(r[0].padEnd(6),r[1],r[2]?'→ '+r[2]:'');console.log('\nSonuç:',R.filter(r=>r[0]==='GEÇTİ').length+'/'+R.length,'geçti');process.exit(R.some(r=>r[0]==='KALDI')?1:0);
 
 // Batch 02 görsel katmanı kapsamı: Çöl, Tundra, Harabe, Gemi ve Malikâne; 150 seed denetimi test 35–36.
