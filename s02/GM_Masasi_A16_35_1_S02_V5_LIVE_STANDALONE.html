@@ -5947,7 +5947,7 @@ function barbarianRageStorageKey(){return storyRollRequestStorageKey()+':barbari
       placementAudit=engine.auditScenePlacements(state.scene,manifest);
       svg=engine.renderToString(state.scene,{assets:manifest,assetBaseUrl:window.GMSceneAssetBaseUrl||''});
     }catch(error){return `<div class="panel"><p class="error">Sahne çizilemedi: ${esc(error.message||error)}</p></div>`;}
-    const visualOverlapCount=placementAudit.issues.filter(issue=>issue.code==='visual-overlap').length;
+    const placementIssueCount=placementAudit.issues.length;
     const entities=state.scene.entities.map(entity=>isGM?`<div class="v5-scene-entity-row" data-v5-scene-entity-row="${esc(entity.id)}">
       <div class="v5-scene-entity-name"><strong>${esc(entity.name||entity.id)}</strong><small>${esc(engine.KINDS[entity.kind]||entity.kind)} · ${esc(entity.assetId?entity.assetId+'@'+entity.assetVersion:(entity.type?engine.OBJECTS[entity.type]||entity.type:entity.id))}</small></div>
       <label class="v5-scene-actor-field"><span>Savaşçı</span><select data-v5-scene-actor="${esc(entity.id)}" ${entity.kind==='object'?'disabled':''}>${v5SceneActorOptions(entity.actorId||'',entity.kind,entity.id)}</select></label>
@@ -5979,7 +5979,7 @@ ${stateControlFor(entity)}`:''}
       </div>
       ${assets.length?'<p class="sheet-note">Asset manifesti: '+assets.length+' sürümlü görsel varlık. Dosyalar sahne kaydına gömülmez.</p>':'<p class="sheet-note">Harici görsel asset kataloğu henüz boş. Şimdilik yerleşik nesne çizimleri kullanılabilir; manifest yayımlandığında aynı seçici otomatik dolar.</p>'}
       <p class="sheet-note v5-scene-actor-note">${renderV5SceneActorRosterNote()}</p>
-      ${visualOverlapCount?`<p class="sheet-note" role="status">Yerleşim denetimi: ${visualOverlapCount} görsel footprint çakışması var. Yeni objeler için boş konum otomatik aranır; mevcut çakışmaları listeden gözden geçir.</p>`:''}
+      ${placementIssueCount?`<p class="sheet-note" role="status">Yerleşim denetimi: ${placementIssueCount} görsel çakışma, korunan geçit veya özel yerleşim uyarısı var. Haritadaki mevcut yerleşimleri gözden geçir.</p>`:''}
       <div class="v5-scene-entities">${entities||'<p class="muted">Haritada henüz işaretlenmiş varlık yok.</p>'}</div>
       <div class="v5-scene-save-row"><span class="v5-scene-revision">Revizyon ${state.revision}${state.dirty?' · Kaydedilmemiş değişiklik':''}</span><button type="button" class="btn btn-gold" data-v5-scene-save ${state.dirty?'':'disabled'}>Sahneyi kaydet</button></div>
     </div>`:`<div class="panel v5-scene-editor"><h3>Haritadaki varlıklar</h3><div class="v5-scene-entities">${entities||'<p class="muted">Haritada henüz işaretlenmiş varlık yok.</p>'}</div><small class="sheet-note">Harita değişiklikleri Oyun Yöneticisi tarafından yapılır.</small></div>`;
@@ -6037,8 +6037,8 @@ ${stateControlFor(entity)}`:''}
   function reportV5ScenePlacementAudit(){
     try{
       const audit=window.GMSceneEngine.auditScenePlacements(v5SceneState.scene,window.GMSceneAssetManifest);
-      const count=audit.issues.filter(issue=>issue.code==='visual-overlap').length;
-      if(count)toast(`Yerleşim uyarısı: ${count} görsel footprint çakışması bulundu.`);
+      const count=audit.issues.length;
+      if(count)toast(`Yerleşim denetimi: ${count} görsel çakışma veya korunan alan uyarısı bulundu.`);
       return audit;
     }catch(error){return{issues:[],error:String(error?.message||error)};}
   }
@@ -6077,7 +6077,8 @@ ${stateControlFor(entity)}`:''}
         if(entityInput.assetId){
           const candidate=window.GMSceneEngine.findFreePlacement(v5SceneState.scene,entityInput,manifest,{step:.5,maxRadius:8});
           if(!candidate){
-            if(selectedAsset.placementType!=='floor')throw new Error('Bu obje '+selectedAsset.placementType+' yerleşimi gerektiriyor. Özel yüzey yerleşim aracı tamamlanana kadar zemine otomatik eklenmeyecek.');
+            const assetForPlacement=window.GMSceneEngine.resolveAsset(manifest,entityInput.assetId,entityInput.assetVersion);
+            if(assetForPlacement.placementType!=='floor')throw new Error('Bu obje '+assetForPlacement.placementType+' yerleşimi gerektiriyor. Özel yüzey yerleşim aracı tamamlanana kadar zemine otomatik eklenmeyecek.');
             throw new Error('Bu objeyi yakın çevrede çakışmasız ve geçitleri kapatmayan biçimde yerleştirecek boş alan bulunamadı.');
           }
           if(candidate.x!==entityInput.x||candidate.y!==entityInput.y){
