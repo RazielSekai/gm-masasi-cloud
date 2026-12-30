@@ -2352,13 +2352,147 @@ function renderBatchTwoArtPass(s){
  return o;
 }
 
+
+// Son iki mekân için ritüel/zindan mimarisini belirginleştiren; yalnızca çizim katmanında çalışan ayrıntılar.
+function renderBatchThreeArtPass(s){
+ const g=s.geometry,W=s.width,H=s.height,D=sub(s,'batch-03-art-direction-v1');let o='';
+ const inRect=(b,p,pad=0)=>!!b&&p.x>=b.x-pad&&p.x<=b.x+b.w+pad&&p.y>=b.y-pad&&p.y<=b.y+b.h+pad;
+ const nearPaths=(paths,p,pad)=>(paths||[]).some(path=>scenePathDistance(path,p.x,p.y)<pad);
+ const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+ const box=(b,id)=>'<defs><clipPath id="'+id+'"><rect x="'+b.x+'" y="'+b.y+'" width="'+b.w+'" height="'+b.h+'"/></clipPath></defs>';
+ if(s.type==='kale_alti_zindan'){
+  o+='<g data-batch-art-pass="3" data-batch-art="kale_alti_zindan">';
+  // Oda içi taş derzleri kısa parçalardır; hücre eşyası, kuyu ağzı ve geçiş koridorlarında kesilir.
+  g.rooms.forEach((b,ri)=>{
+   const id='b3-undercroft-room-'+ri;
+   o+=box(b,id)+'<g clip-path="url(#'+id+')" fill="none">';
+   for(let y=b.y+.34;y<b.y+b.h-.12;y+=.46){
+    for(let x=b.x+.16;x<b.x+b.w-.14;x+=.62){
+     const p={x:x+.23,y};
+     if(nearPaths(g.corridors,p,.72)||g.oubliettes.some(q=>dist(q,p)<q.r+.28)||
+        g.guardPosts.some(q=>dist(q,p)<.52)||g.tortureProps.some(q=>dist(q,p)<.65))continue;
+     o+='<path d="M'+x+' '+y+'h.42" stroke="'+(ri%2?'#b5a998':'#d2c3aa')+'" stroke-width=".035" opacity=".44"/>';
+    }
+   }
+   for(let x=b.x+.40;x<b.x+b.w-.12;x+=.82)for(let y=b.y+.16;y<b.y+b.h-.10;y+=.46){
+    const p={x,y:y+.18};
+    if(nearPaths(g.corridors,p,.72)||g.oubliettes.some(q=>dist(q,p)<q.r+.28)||
+       g.guardPosts.some(q=>dist(q,p)<.52)||g.tortureProps.some(q=>dist(q,p)<.65))continue;
+    o+='<path d="M'+x+' '+y+'v.28" stroke="#77736d" stroke-width=".03" opacity=".38"/>';
+   }
+   o+='</g>';
+  });
+  // Hücre kapaklarında kilit plakası ve perçinler; bütün çizgiler hücre sınırında kırpılır.
+  g.cells.forEach((b,i)=>{
+   const id='b3-undercroft-cell-'+i;
+   o+=box(b,id)+'<g clip-path="url(#'+id+')">';
+   const cy=b.y+b.h*.50,lx=b.x+b.w-.18;
+   o+='<path d="M'+(b.x+.08)+' '+(b.y+.42)+'h'+(b.w-.16)+'" stroke="#d1c4ac" stroke-width=".055" opacity=".62"/>';
+   o+='<rect x="'+(lx-.12)+'" y="'+(cy-.24)+'" width=".22" height=".48" rx=".035" fill="#8e7b61" stroke="#29282b" stroke-width=".045"/>';
+   o+='<circle cx="'+lx+'" cy="'+cy+'" r=".075" fill="#d6ba83" stroke="#392f26" stroke-width=".035"/>';
+   o+='<circle cx="'+(b.x+.14)+'" cy="'+(b.y+.14)+'" r=".035" fill="#d6ba83"/><circle cx="'+(b.x+b.w-.14)+'" cy="'+(b.y+.14)+'" r=".035" fill="#d6ba83"/>';
+   o+='</g>';
+  });
+  // Lahit kapakları: taş çerçeve, oyma iç panel ve köşe metal başlıkları.
+  g.crypts.forEach((b,i)=>{
+   const id='b3-undercroft-crypt-'+i,x=b.x+.22,y=b.y+.18,w=b.w-.44,h=b.h-.36;
+   o+=box(b,id)+'<g clip-path="url(#'+id+')">';
+   o+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx=".10" fill="#71665e" stroke="#27252a" stroke-width=".075"/>';
+   o+='<rect x="'+(x+.12)+'" y="'+(y+.10)+'" width="'+(w-.24)+'" height="'+(h-.20)+'" rx=".07" fill="#938574" stroke="#d0bea1" stroke-width=".055"/>';
+   o+='<path d="M'+(x+.34)+' '+(y+h*.5)+'h'+(w-.68)+'M'+(x+w*.5)+' '+(y+.20)+'v'+(h-.40)+'" stroke="#574b43" stroke-width=".055" opacity=".78"/>';
+   o+='<path d="M'+(x+w*.5)+' '+(y+.22)+'l.16 .20l-.16 .20l-.16-.20Z" fill="#d7c39e" stroke="#413a35" stroke-width=".035"/>';
+   for(const [cx,cy] of [[x+.16,y+.14],[x+w-.16,y+.14],[x+.16,y+h-.14],[x+w-.16,y+h-.14]])
+    o+='<circle cx="'+cx+'" cy="'+cy+'" r=".055" fill="#cfb783" stroke="#463b31" stroke-width=".025"/>';
+   o+='</g>';
+  });
+  // Sarnıç kanalında kısa su parıltıları; yalnızca su yolunun yakınında ve merdivenlerden uzakta.
+  const cistern=g.rooms.find(b=>b.kind==='cistern');
+  (g.waterChannels||[]).forEach(path=>{
+   const pts=pathDensify(path,.55);
+   pts.forEach((p,i)=>{
+    if(i%2||!inRect(cistern,p,.12)||g.staircases.some(st=>inRect(st,p,.35)))return;
+    const q=pts[Math.min(i+1,pts.length-1)],a=Math.atan2(q.y-p.y,q.x-p.x)+Math.PI/2;
+    o+='<path d="M'+(p.x+Math.cos(a)*.12)+' '+(p.y+Math.sin(a)*.12)+'q.12-.07 .24 0" stroke="#b6d4d2" stroke-width=".045" fill="none" opacity=".68"/>';
+   });
+  });
+  // Merkez salon nöbet ateşinin etrafına, ışık alanını kapatmayan ince taş rozet.
+  const hall=g.rooms.find(b=>b.kind==='central-hall'),post=g.guardPosts.find(p=>hall&&inRect(hall,p));
+  if(hall&&post){
+   o+='<circle cx="'+post.x+'" cy="'+post.y+'" r=".58" fill="none" stroke="#c7b28e" stroke-width=".045" stroke-dasharray=".18 .10" opacity=".48"/>';
+   for(let i=0;i<8;i++){const a=i*Math.PI/4,x=post.x+Math.cos(a)*.72,y=post.y+Math.sin(a)*.72;o+='<path d="M'+(x-.08)+' '+(y-.08)+'l.16 .16m0-.16l-.16 .16" stroke="#8d8374" stroke-width=".035" opacity=".58"/>';}
+  }
+  o+='</g>';
+ }
+ if(s.type==='tarikat_mabedi'){
+  o+='<g data-batch-art-pass="3" data-batch-art="tarikat_mabedi">';
+  // Karanlık taş döşeme: geçitler, sunak, idol, mangallar ve koruma noktaları çevresinde boşluk bırakılır.
+  g.rooms.forEach((b,ri)=>{
+   const id='b3-cult-room-'+ri;
+   o+=box(b,id)+'<g clip-path="url(#'+id+')" fill="none">';
+   for(let y=b.y+.30;y<b.y+b.h-.10;y+=.48){
+    for(let x=b.x+.14;x<b.x+b.w-.12;x+=.68){
+     const p={x:x+.24,y};
+     if(nearPaths(g.passages,p,.78)||inRect(g.altar,p,.45)||dist(g.idol,p)<g.idol.r+.30||
+        g.braziers.some(q=>dist(q,p)<.58)||g.guardPosts.some(q=>dist(q,p)<.58)||
+        g.wardStones.some(q=>dist(q,p)<.58))continue;
+     o+='<path d="M'+x+' '+y+'h.46" stroke="'+(ri===2?'#c09b75':'#a68d7d')+'" stroke-width=".04" opacity=".48"/>';
+    }
+   }
+   for(let x=b.x+.38;x<b.x+b.w-.10;x+=.76)for(let y=b.y+.10;y<b.y+b.h-.10;y+=.48){
+    const p={x,y:y+.18};
+    if(nearPaths(g.passages,p,.78)||inRect(g.altar,p,.45)||dist(g.idol,p)<g.idol.r+.30||
+       g.braziers.some(q=>dist(q,p)<.58)||g.guardPosts.some(q=>dist(q,p)<.58)||
+       g.wardStones.some(q=>dist(q,p)<.58))continue;
+    o+='<path d="M'+x+' '+y+'v.28" stroke="#554b4a" stroke-width=".035" opacity=".52"/>';
+   }
+   o+='</g>';
+  });
+  // Ritüel salonunun kenar pilasterleri; merkezdeki idol, rün çemberi, sunak ve mangallara yaklaşmaz.
+  const ritual=g.ritualHall;
+  const pilasterX=[ritual.x+.34,ritual.x+ritual.w-.34];
+  pilasterX.forEach((x,i)=>{
+   o+='<path data-b3="ritual-pilaster" d="M'+x+' '+(ritual.y+.64)+'v'+(ritual.h-.86)+'" stroke="#d0b18a" stroke-width=".12" opacity=".55"/>';
+   for(let y=ritual.y+.86;y<ritual.y+ritual.h-.32;y+=.82){
+    const p={x,y};
+    if(nearPaths(g.passages,p,.55)||g.braziers.some(q=>dist(q,p)<.62)||dist(g.idol,p)<g.idol.r+.65||inRect(g.altar,p,.70))continue;
+    o+='<path d="M'+(x-.12)+' '+y+'l.12-.18l.12 .18l-.12 .18Z" fill="#d0b18a" stroke="#4d3b36" stroke-width=".035" opacity=".72"/>';
+   }
+  });
+  // Başlatılma odasında iç içe taş eşikler; hücre ve kaçış rotalarının üstüne taşmaz.
+  const init=g.initiation,ic={x:init.x+init.w*.5,y:init.y+init.h*.5};
+  o+='<ellipse cx="'+ic.x+'" cy="'+ic.y+'" rx="'+(init.w*.34)+'" ry="'+(init.h*.34)+'" fill="none" stroke="#bd9a78" stroke-width=".06" opacity=".62"/>';
+  o+='<ellipse cx="'+ic.x+'" cy="'+ic.y+'" rx="'+(init.w*.23)+'" ry="'+(init.h*.24)+'" fill="none" stroke="#74606a" stroke-width=".045" opacity=".68"/>';
+  // Alt kriptteki lahitler odanın alt yarısına alınır; geçit bağlantılarından uzak kalır.
+  const crypt=g.rooms.find(b=>b.kind==='crypt');
+  const sarcophagi=[
+   {x:crypt.x+crypt.w*.20,y:crypt.y+crypt.h*.68,w:crypt.w*.25,h:.72},
+   {x:crypt.x+crypt.w*.55,y:crypt.y+crypt.h*.68,w:crypt.w*.25,h:.72}
+  ];
+  sarcophagi.forEach((b,i)=>{
+   const p={x:b.x+b.w*.5,y:b.y+b.h*.5};
+   if(nearPaths(g.passages,p,.78))return;
+   o+='<g data-b3="cult-sarcophagus-'+i+'"><rect x="'+b.x+'" y="'+b.y+'" width="'+b.w+'" height="'+b.h+'" rx=".10" fill="#746b68" stroke="#2b2530" stroke-width=".08"/>';
+   o+='<rect x="'+(b.x+.10)+'" y="'+(b.y+.08)+'" width="'+(b.w-.20)+'" height="'+(b.h-.16)+'" rx=".07" fill="#a18c78" stroke="#d2b797" stroke-width=".05"/>';
+   o+='<path d="M'+(b.x+b.w*.5)+' '+(b.y+.18)+'l.18 .18l-.18 .18l-.18-.18Z" fill="#3d3138" stroke="#dbc19b" stroke-width=".035"/>';
+   o+='<path d="M'+(b.x+.24)+' '+(b.y+b.h*.70)+'h'+(b.w-.48)+'" stroke="#574944" stroke-width=".045"/></g>';
+  });
+  // Arşiv ve hücre kapılarında küçük bronz bağlantı başları; rafların ve geçitlerin üzerinde değil.
+  g.cells.forEach((b,i)=>{
+   o+='<g data-b3="cult-cell-lock-'+i+'"><rect x="'+(b.x+b.w-.22)+'" y="'+(b.y+b.h*.5-.13)+'" width=".16" height=".26" rx=".025" fill="#8f7658" stroke="#33272a" stroke-width=".035"/>';
+   o+='<circle cx="'+(b.x+b.w-.14)+'" cy="'+(b.y+b.h*.5)+'" r=".045" fill="#dfc18f"/></g>';
+  });
+  o+='</g>';
+ }
+ return o;
+}
+
 function generateScene(o){o=o||{};const type=o.type;if(!TYPES[type])throw new Error('Geçersiz mekân türü: '+type);const seed=String(o.seed==null?'':o.seed).trim().slice(0,64);if(!seed)throw new Error('Seed boş olamaz.');
  const W=cl(Math.round(o.width||40),24,60),Hh=cl(Math.round(o.height||28),18,44),r=RNG(type+'|'+seed);
  const geometry=GEN[type](r,W,Hh);if(['kale','maden','kanalizasyon','buyucu_kulesi','bataklik','col','tundra','harabe','gemi','malikane','kale_alti_zindan','tarikat_mabedi'].includes(type))refineExtendedGeometry(type,geometry,W,Hh,seed);
  return{schemaVersion:SV,generatorVersion:GV,type,seed,width:W,height:Hh,settings:Object.assign({grid:true,labels:true,vignette:true},o.settings),geometry:rd(geometry),entities:[],meta:{nextId:1}}}
 
 const BG=new WeakMap();
-function renderToString(s,opt){opt=Object.assign({},s.settings,opt);const W=s.width,H=s.height,k=s.type+"|"+s.seed+"|"+W+"|"+H;let bg=BG.get(s.geometry);if(!bg||bg.k!==k){bg={k,v:defs(W,H)+RD[s.type](s)+renderArtPass(s)+renderIllustratedProps(s)+renderExtendedLandmarks(s)+renderBatchOneArtPass(s)+renderBatchTwoArtPass(s)};BG.set(s.geometry,bg)}
+function renderToString(s,opt){opt=Object.assign({},s.settings,opt);const W=s.width,H=s.height,k=s.type+"|"+s.seed+"|"+W+"|"+H;let bg=BG.get(s.geometry);if(!bg||bg.k!==k){bg={k,v:defs(W,H)+RD[s.type](s)+renderArtPass(s)+renderIllustratedProps(s)+renderExtendedLandmarks(s)+renderBatchOneArtPass(s)+renderBatchTwoArtPass(s)+renderBatchThreeArtPass(s)};BG.set(s.geometry,bg)}
  let o=`<svg xmlns="http://www.w3.org/2000/svg" class="${opt.zoom?"zoom":""}" viewBox="0 0 ${W*C} ${H*C}" width="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(TYPES[s.type])} haritası"><g transform="scale(${C})"><g pointer-events="none">${bg.v}`;
  if(opt.grid){let d='';for(let i=1;i<W;i++)d+=`M${i} 0V${H}`;for(let j=1;j<H;j++)d+=`M0 ${j}H${W}`;o+=`<path d="${d}" stroke="#fff" stroke-opacity=".07" stroke-width=".03" fill="none"/>`}
  if(opt.vignette)o+=`<rect width="${W}" height="${H}" fill="url(#vig)"/>`;
