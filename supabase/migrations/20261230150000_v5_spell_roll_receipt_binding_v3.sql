@@ -152,10 +152,68 @@ BEGIN
       'error_code','S02_SPELL_ATTACK_OPERATION_DIGEST_MISMATCH');
   END IF;
 
-  -- A same-operation retry is resolved by the original Owner's idempotent branch.
-  -- The live encounter/target revisions may have advanced because the first cast
-  -- already committed; do not compare those new revisions to the original roll.
+  -- Replay validates the immutable child receipts against the original parent
+  -- receipt before returning the prior committed result. Live encounter/target
+  -- revisions may have advanced after the first cast, so use parent snapshot values.
   IF v_parent.spell_cast_applied_at IS NOT NULL THEN
+    v_expected:=CASE WHEN coalesce((v_roll->>'hit')::boolean,false) THEN 2 ELSE 1 END;
+    SELECT count(*) INTO v_count FROM gm_s02.spell_roll_receipts
+     WHERE parent_receipt_id=p_s02_receipt_id;
+    IF v_count<>v_expected THEN
+      RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','conflict',
+        'error_code','S02_SPELL_ROLL_RECEIPT_SET_INVALID');
+    END IF;
+
+    SELECT * INTO v_attack FROM gm_s02.spell_roll_receipts
+     WHERE parent_receipt_id=p_s02_receipt_id AND kind='attack' FOR UPDATE;
+    IF NOT FOUND OR v_attack.room_id IS DISTINCT FROM p_room_id
+       OR v_attack.member_id IS DISTINCT FROM p_caster_member_id
+       OR v_attack.spell_id IS DISTINCT FROM p_spell_id
+       OR v_attack.effect_id IS DISTINCT FROM v_roll->>'effect_id'
+       OR v_attack.turn_no IS DISTINCT FROM v_parent.turn_no
+       OR v_attack.encounter_id IS DISTINCT FROM (v_roll->>'encounter_id')::uuid
+       OR v_attack.encounter_revision IS DISTINCT FROM (v_roll->>'encounter_revision')::bigint
+       OR v_attack.sheet_revision IS DISTINCT FROM (v_roll->>'sheet_revision')::bigint
+       OR v_attack.target_actor_id IS DISTINCT FROM v_roll->>'target_actor_id'
+       OR v_attack.scope<>'attack_instance'
+       OR v_attack.attack_instance_id IS DISTINCT FROM v_roll->>'effect_id'||':attack:1'
+       OR v_attack.natural_roll IS DISTINCT FROM (v_roll->>'natural')::integer
+       OR v_attack.total IS DISTINCT FROM (v_roll->>'total')::integer
+       OR v_attack.dice IS DISTINCT FROM coalesce(v_roll->'dice','[]'::jsonb)
+       OR v_attack.operation_id IS DISTINCT FROM p_operation_id
+       OR v_attack.request_digest IS DISTINCT FROM p_request_digest
+       OR v_attack.applied_at IS NULL THEN
+      RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','conflict',
+        'error_code','S02_SPELL_ATTACK_TYPED_PROVENANCE_INVALID');
+    END IF;
+
+    IF v_expected=2 THEN
+      SELECT * INTO v_damage FROM gm_s02.spell_roll_receipts
+       WHERE parent_receipt_id=p_s02_receipt_id AND kind='damage' FOR UPDATE;
+      IF NOT FOUND OR v_damage.room_id IS DISTINCT FROM p_room_id
+         OR v_damage.member_id IS DISTINCT FROM p_caster_member_id
+         OR v_damage.spell_id IS DISTINCT FROM p_spell_id
+         OR v_damage.effect_id IS DISTINCT FROM v_roll->>'damage_effect_id'
+         OR v_damage.turn_no IS DISTINCT FROM v_parent.turn_no
+         OR v_damage.encounter_id IS DISTINCT FROM (v_roll->>'encounter_id')::uuid
+         OR v_damage.encounter_revision IS DISTINCT FROM (v_roll->>'encounter_revision')::bigint
+         OR v_damage.sheet_revision IS DISTINCT FROM (v_roll->>'sheet_revision')::bigint
+         OR v_damage.target_actor_id IS DISTINCT FROM v_attack.target_actor_id
+         OR v_damage.target_state_revision IS DISTINCT FROM v_attack.target_state_revision
+         OR v_damage.scope<>'attack_instance'
+         OR v_damage.attack_instance_id IS DISTINCT FROM v_attack.attack_instance_id
+         OR v_damage.total IS DISTINCT FROM (v_roll->>'damage_total')::integer
+         OR v_damage.dice_expression IS DISTINCT FROM v_roll->>'damage_dice_formula'
+         OR v_damage.dice IS DISTINCT FROM coalesce(v_roll->'damage_dice','[]'::jsonb)
+         OR v_damage.critical IS DISTINCT FROM (v_roll->>'critical')::boolean
+         OR v_damage.operation_id IS DISTINCT FROM p_operation_id
+         OR v_damage.request_digest IS DISTINCT FROM p_request_digest
+         OR v_damage.applied_at IS NULL THEN
+        RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','conflict',
+          'error_code','S02_SPELL_DAMAGE_TYPED_PROVENANCE_INVALID');
+      END IF;
+    END IF;
+
     RETURN public.gm_v5_cast_spell_owner_v2(
       p_room_id,p_world_id,p_campaign_id,p_encounter_id,p_expected_revision,
       p_expected_character_revision,p_expected_turn_revision,p_gm_user_id,
