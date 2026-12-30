@@ -375,7 +375,7 @@ T('28. On iki mekânda işleve özgü mimari ve eşya çizimleri üretiliyor',()
 });
 
 
-T('29. On iki mekânda 1200 seed boyunca dekor, yol, kabin ve yapı çakışması yok',()=>{
+T('29. On iki mekânda 1200 seed boyunca tanımlı geometri ve geçit açıklıkları doğrulanıyor',()=>{
  const types=['kale','maden','kanalizasyon','buyucu_kulesi','bataklik','col','tundra','harabe','gemi','malikane','kale_alti_zindan','tarikat_mabedi'];
  let checked=0;
  for(const type of types)for(let i=0;i<100;i++){
@@ -384,7 +384,24 @@ T('29. On iki mekânda 1200 seed boyunca dekor, yol, kabin ve yapı çakışmas�
   A.strictEqual(errors.length,0,type+' seed '+i+' çakışma: '+errors.join('; '));
   checked++;
  }
- return checked+' bağımsız sahnede fiziksel yerleşim/çakışma denetimi geçti';
+ return checked+' sahnede tanımlı ana geometri ve geçit açıklığı kuralları geçti; SVG katman testleri ayrıca çalışır';
+});
+T('32. Tarikat Mabedi nöbet noktaları ve koruma taşları geçitleri açık bırakıyor',()=>{
+ const seeds=['GMMS-REMAINING-12-17-TARIKAT_MABEDI-01','GMMS-REMAINING-12-17-TARIKAT_MABEDI-02',...Array.from({length:100},(_,i)=>'CULT-PASSAGE-CLEAR-'+i)];
+ const pointSeg=(p,a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy,t=l?Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/l)):0;return Math.hypot(p.x-(a.x+t*dx),p.y-(a.y+t*dy));};
+ const near=(paths,p,pad)=>paths.some(path=>path.slice(1).some((b,i)=>pointSeg(p,path[i],b)<pad));
+ for(const seed of seeds){
+  const g=G('tarikat_mabedi',seed).geometry;
+  for(const p of g.guardPosts)A.ok(!near(g.passages,p,1.15),seed+' nöbet noktası geçidi kapatıyor');
+  for(const p of g.wardStones)A.ok(!near(g.passages,p,1.15),seed+' koruma taşı geçidi kapatıyor');
+  for(let i=0;i<g.guardPosts.length;i++)for(let j=i+1;j<g.guardPosts.length;j++)
+   A.ok(Math.hypot(g.guardPosts[i].x-g.guardPosts[j].x,g.guardPosts[i].y-g.guardPosts[j].y)>=1.2,seed+' nöbet noktaları çakışıyor');
+  for(let i=0;i<g.wardStones.length;i++)for(let j=i+1;j<g.wardStones.length;j++)
+   A.ok(Math.hypot(g.wardStones[i].x-g.wardStones[j].x,g.wardStones[i].y-g.wardStones[j].y)>=1.2,seed+' koruma taşları çakışıyor');
+  for(const p of g.guardPosts)for(const q of g.wardStones)
+   A.ok(Math.hypot(p.x-q.x,p.y-q.y)>=1.2,seed+' nöbet noktası ve koruma taşı çakışıyor');
+ }
+ return seeds.length+' tarikat sahnesinde nöbet/koruma dekoru geçitlerden ve birbirinden ayrıldı';
 });
 T('31. Tarikat Mabedi ritüel çizgileri sunak yüzeyinin altında kalıyor',()=>{
  const seeds=['GMMS-REMAINING-12-17-TARIKAT_MABEDI-01',...Array.from({length:30},(_,i)=>'RITUAL-ALTAR-LAYER-'+i)];
