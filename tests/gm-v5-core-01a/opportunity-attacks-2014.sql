@@ -548,7 +548,7 @@ BEGIN
     RAISE EXCEPTION 'S02_DODGE_2014_NOT_CANCELLED_ON_ZERO_SPEED';
   END IF;
 
-  RAISE NOTICE 'PASS: D&D 5e 2014 Dodge spends the Attack action once, persists on its combatant through intervening turns, expires at its owner's next turn, replays idempotently, and ends on incapacitation or speed 0.';
+  RAISE NOTICE 'PASS: D&D 5e 2014 Dodge spends the Attack action once, persists on its combatant through intervening turns, expires at the start of its own next turn, replays idempotently, and ends on incapacitation or speed 0.';
 END;
 $dodge_action_2014$;
 
