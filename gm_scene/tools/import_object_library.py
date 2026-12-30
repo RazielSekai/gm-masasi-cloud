@@ -511,7 +511,7 @@ def build_manifest_and_files(zip_path: Path) -> tuple[dict[str, Any], dict[str, 
                 svg_info = inspect_svg(svg_bytes, asset_id)
                 embedded_hashes = svg_info.get("embeddedPngSha256", [])
                 if embedded_hashes:
-                    if len(embedded_hashes) != 1 or embedded_hashes[0] != sha256(image_bytes):
+                    if any(value != sha256(image_bytes) for value in embedded_hashes):
                         fail(f"SVG içindeki gömülü PNG ana görselle uyuşmuyor: {asset_id}")
                     warnings.append({
                         "assetId": asset_id,
