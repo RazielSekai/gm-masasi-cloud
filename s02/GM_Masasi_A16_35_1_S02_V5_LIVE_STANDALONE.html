@@ -3164,11 +3164,13 @@ function refineExtendedGeometry(type,g,W,H,seed){
   g.secretEntrances=[{x:W*.035,y:H*.50,hidden:true},{x:W*.965,y:H*.88,hidden:true}];
   g.altar={x:W*.475,y:H*.235,w:W*.05,h:H*.052};g.idol={x:W*.5+r.r(-.08,.08),y:H*.165,r:.48};
   g.cells=[{x:rooms[3].x+.65,y:rooms[3].y+.85,w:2.0,h:rooms[3].h-1.7},{x:rooms[3].x+3.0,y:rooms[3].y+.85,w:2.0,h:rooms[3].h-1.7}];
-  g.guardPosts=[{x:rooms[0].x+1.0,y:rooms[0].y+1.0},{x:rooms[1].x+rooms[1].w-1.0,y:rooms[1].y+1.0},{x:W*.5,y:H*.52}];
+  // Orta nöbet noktası ana geçidin merkezinden yana alınır; geçiş hattı boş kalır.
+  g.guardPosts=[{x:rooms[0].x+1.0,y:rooms[0].y+1.0},{x:rooms[1].x+rooms[1].w-1.0,y:rooms[1].y+1.0},{x:W*.42,y:H*.52}];
   g.braziers=[{x:W*.405,y:H*.22},{x:W*.595,y:H*.22},{x:W*.405,y:H*.34},{x:W*.595,y:H*.34}].map(p=>({x:p.x,y:p.y,r:.20}));
   g.runes=Array.from({length:16},(_,i)=>({x:W*.5+Math.cos(i*Math.PI/8)*W*.083,y:H*.275+Math.sin(i*Math.PI/8)*H*.09,a:i*Math.PI/8}));
   g.escapeRoutes=[[{x:W*.5,y:H*.87},{x:W*.68,y:H*.91},{x:W*.88,y:H*.91},{x:W*.965,y:H*.96}]];
-  g.wardStones=[{x:W*.32+r.r(-.08,.08),y:H*.52},{x:W*.68+r.r(-.08,.08),y:H*.52},{x:W*.5,y:H*.61+r.r(-.08,.08)}];
+  // Üçüncü koruma taşı da merkez geçide değil, açık zemine yerleştirilir.
+  g.wardStones=[{x:W*.32+r.r(-.08,.08),y:H*.52},{x:W*.68+r.r(-.08,.08),y:H*.52},{x:W*.58,y:H*.60+r.r(-.04,.04)}];
  }
  return g;
 }
@@ -3272,6 +3274,15 @@ function auditExtendedScene(s){
   add(rectContainsPoint(ritual,rectCenter(g.altar)),'tarikat sunağı ritüel salonunun dışında');
   add(!boxOverlap(g.altar,{x:g.idol.x-g.idol.r,y:g.idol.y-g.idol.r,w:g.idol.r*2,h:g.idol.r*2},.03),'tarikat sunağı putla çakışıyor');
   for(const b of g.braziers)add(!boxOverlap(g.altar,{x:b.x-.3,y:b.y-.3,w:.6,h:.6},.02),'tarikat mangalı sunakla çakışıyor');
+  // Dekoratif nöbet/koruma taşları hiçbir yürüme koridoruna yerleşemez.
+  for(const p of g.guardPosts)add(!pathNear(g.passages,p,1.15),'tarikat nöbet noktası geçidi kapatıyor');
+  for(const p of g.wardStones)add(!pathNear(g.passages,p,1.15),'tarikat koruma taşı geçidi kapatıyor');
+  for(let i=0;i<g.guardPosts.length;i++)for(let j=i+1;j<g.guardPosts.length;j++)
+   add(Math.hypot(g.guardPosts[i].x-g.guardPosts[j].x,g.guardPosts[i].y-g.guardPosts[j].y)>=1.2,'tarikat nöbet noktaları üst üste biniyor');
+  for(let i=0;i<g.wardStones.length;i++)for(let j=i+1;j<g.wardStones.length;j++)
+   add(Math.hypot(g.wardStones[i].x-g.wardStones[j].x,g.wardStones[i].y-g.wardStones[j].y)>=1.2,'tarikat koruma taşları üst üste biniyor');
+  for(const p of g.guardPosts)for(const q of g.wardStones)
+   add(Math.hypot(p.x-q.x,p.y-q.y)>=1.2,'tarikat nöbet noktası/koruma taşı çakışıyor');
  }
  return errors;
 }
