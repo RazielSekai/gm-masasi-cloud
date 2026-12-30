@@ -222,6 +222,13 @@ function saveContext(success = false, damageOutcome = "half") {
     turn: { turn_id: "turn-1", revision: 3, action_used: false, bonus_action_used: false, reaction_used: false },
     resources: { kind: "spell_slot", slot_level: 0, slot_total: 0, slot_used: 0 },
     target_state: { actor_id: "member-target", actor_type: "player", armor_class: 13, state_revision: 9 },
+    damage_context: {
+      receipt_id: "45000000-0000-4000-8000-000000000001",
+      effect_id: "acid_splash_damage", spell_id: "acid_splash",
+      kind: "damage", scope: "target", target_id: "member-target",
+      target_state_revision: 9, dice_expression: "1d6", critical: false,
+      total: 4, dice: [4], operation_id: null, request_digest: null, applied_at: null,
+    },
     save_context: {
       status: "ready", spell_id: "acid_splash", effect_id: "acid_splash_damage",
       target_id: "member-target", target_state_revision: 9, save_dc: 14,
@@ -271,16 +278,21 @@ function saveGlobals() {
   }) };
   root.GMSpellResolverV1 = {
     resolve: (input: Record<string, unknown>) => {
-      const receipt = (input.roll_receipts as Record<string, unknown>[])[0];
-      const outcome = Number(receipt.total) >= Number(input.save_dc);
+      const receipts = input.roll_receipts as Record<string, unknown>[];
+      const damageReceipt = receipts.find((item) => item.kind === "damage");
+      const savingThrow = receipts.find((item) => item.kind === "saving_throw");
+      if (!damageReceipt || !savingThrow) return { status: "needs_input", required_inputs: ["damage", "saving_throw"] };
+      const outcome = savingThrow.auto_failure === true ? false : savingThrow.success === true;
       const effect = ((input.spell as Record<string, unknown>).effects as Record<string, unknown>[])[0];
       const save = effect.save as Record<string, unknown>;
       const selected = outcome ? save.damage_on_success : save.damage_on_failure;
+      const rawDamage = Number(damageReceipt.total);
+      const amount = selected === "none" ? 0 : selected === "half" ? Math.floor(rawDamage / 2) : rawDamage;
       return {
         status: "resolved",
-        event_drafts: selected === "none" ? [] : [{
+        event_drafts: [{
           effectId: effect.effect_id, targetActorId: "member-target", eventType: "damage",
-          payload: { amount: selected === "half" ? 3 : 6, damageType: "acid", magical: true },
+          payload: { amount, damageType: "acid", magical: true },
         }],
       };
     },
@@ -316,13 +328,14 @@ Deno.test("save-cast preflight rejects unsupported area and untyped save recipes
   assertEquals(untypedResult.code, "SPELL_ENGINE_SAVE_RECIPE_UNSUPPORTED");
 });
 
-Deno.test("save-cast preflight fails closed when S-02 success flag differs from the d20 total", async () => {
+Deno.test("save-cast preflight honors S-02 auto-failure even when the total exceeds DC", async () => {
   saveGlobals();
   const data = saveContext(false, "half");
   data.save_context.save_dc = 10;
   data.save_context.roll_receipt.total = 16;
   data.save_context.roll_receipt.success = false;
+  data.save_context.roll_receipt.auto_failure = true;
   const result = await preflightSpellSaveCast(fetchWith(data), "https://example.supabase.co", "service-role", saveRequest);
-  assertEquals(result.ok, false);
-  assertEquals(result.code, "SPELL_ENGINE_SAVE_RECEIPT_INVALID");
+  assertEquals(result.ok, true);
+  assertEquals((result.owner_effects as Record<string, unknown>[])[0].amount, 2);
 });
