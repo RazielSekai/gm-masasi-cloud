@@ -1347,6 +1347,27 @@ const rectCenter=b=>({x:b.x+b.w/2,y:b.y+b.h/2});
 const pathNear=(paths,p,d)=>paths.some(path=>scenePathDistance(path,p.x,p.y)<d);
 const pathSamples=(path,step=.45)=>{const out=[];for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i],n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/step));for(let k=0;k<=n;k++){const t=k/n;out.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});}}return out;};
 const pathsNear=(a,b,d)=>pathSamples(a).some(p=>scenePathDistance(b,p.x,p.y)<d);
+
+function pathOutsideBoxes(points,boxes,pad=.12){
+ const visible=[];
+ for(let i=1;i<points.length;i++){
+  const a=points[i-1],b=points[i],dx=b.x-a.x,dy=b.y-a.y,ts=[0,1];
+  for(const box of boxes){
+   const x1=box.x-pad,x2=box.x+box.w+pad,y1=box.y-pad,y2=box.y+box.h+pad;
+   if(Math.abs(dx)>1e-9){ts.push((x1-a.x)/dx,(x2-a.x)/dx);}
+   if(Math.abs(dy)>1e-9){ts.push((y1-a.y)/dy,(y2-a.y)/dy);}
+  }
+  const cuts=[...new Set(ts.filter(t=>t>=0&&t<=1).map(t=>Math.round(t*1e8)/1e8))].sort((x,y)=>x-y);
+  for(let j=1;j<cuts.length;j++){
+   const t0=cuts[j-1],t1=cuts[j],tm=(t0+t1)/2,p={x:a.x+dx*tm,y:a.y+dy*tm};
+   if(boxes.some(box=>rectContainsPoint(box,p,pad)))continue;
+   const p0={x:a.x+dx*t0,y:a.y+dy*t0},p1={x:a.x+dx*t1,y:a.y+dy*t1};
+   if(Math.hypot(p1.x-p0.x,p1.y-p0.y)>.08)visible.push([p0,p1]);
+  }
+ }
+ return visible;
+}
+
 const ellipseOverlap=(a,b,p=0)=>Math.hypot((a.x-b.x)/(a.rx+b.rx+p),(a.y-b.y)/(a.ry+b.ry+p))<1;
 function refineExtendedGeometry(type,g,W,H,seed){
  const r=RNG(type+'|'+seed+'|layout-1.7'),cx=W/2,cy=H/2;
@@ -1499,16 +1520,19 @@ function refineExtendedGeometry(type,g,W,H,seed){
    {x:W*.55,y:H*.755,w:W*.13,h:H*.14,kind:'gate',damage:.50}
   ];
   g.streets=[[{x:.2,y:H*.52},{x:W*.24,y:H*.52},{x:W*.37,y:H*.5},{x:W*.63,y:H*.5},{x:W-.2,y:H*.52}],[{x:W*.5,y:.2},{x:W*.5,y:H*.31},{x:W*.5,y:H*.65},{x:W*.5,y:H-.2}],[{x:W*.22,y:H*.52},{x:W*.20,y:H*.68},{x:W*.15,y:H*.81}],[{x:W*.78,y:H*.52},{x:W*.80,y:H*.66},{x:W*.85,y:H*.8}]];
-  const structureBlocked=p=>g.structures.some(b=>rectContainsPoint(b,p,.6))||g.plazas.some(b=>rectContainsPoint(b,p,.35));
-  const allBlocked=p=>structureBlocked(p)||pathNear(g.streets,p,.9);
-  const columns=safeScatter(r,11,W,H,.22,allBlocked,.65,.8),debris=safeScatter(r,28,W,H,.11,p=>allBlocked(p)||pathNear(g.streets,p,.55),.28,.65),over=safeScatter(r,13,W,H,.27,p=>allBlocked(p),.55,.75);
-  g.columns=columns.map((p,i)=>({x:p.x,y:p.y,r:.20+(i%3)*.06}));
-  g.debris=debris.map((p,i)=>({x:p.x,y:p.y,r:.09+(i%3)*.05}));
-  g.overgrowth=over.map((p,i)=>({x:p.x,y:p.y,r:.26+(i%3)*.09}));
-  g.brokenWalls=safeScatter(r,8,W,H,.16,allBlocked,.5,.8).map((p,i)=>({x1:p.x,y1:p.y,x2:p.x+(i%2?1.4:-1.4),y2:p.y+(i%3?-.65:.65),gap:.34+(i%3)*.08}));
-  g.statues=[{x:W*.34,y:H*.33},{x:W*.66,y:H*.67},{x:W*.68,y:H*.17}];
+  g.statues=[{x:W*.34,y:H*.33,r:.34},{x:W*.66,y:H*.67,r:.34},{x:W*.68,y:H*.17,r:.34}];
   g.wells=[{x:W*.50,y:H*.50,r:.55},{x:W*.145,y:H*.30,r:.40}];
-  g.monuments=[{x:W*.5,y:H*.36,kind:'obelisk',h:1.5},{x:W*.85,y:H*.56,kind:'arch',h:1.25}];
+  g.monuments=[{x:W*.5,y:H*.36,kind:'obelisk',h:1.5,r:.42},{x:W*.85,y:H*.56,kind:'arch',h:1.25,r:.46}];
+  const structureBlocked=(p,pad=.6)=>g.structures.some(b=>rectContainsPoint(b,p,pad))||g.plazas.some(b=>rectContainsPoint(b,p,pad*.6));
+  const fixedBlocked=(p,pad=.5)=>g.statues.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<q.r+pad)||g.wells.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<q.r+pad)||g.monuments.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<q.r+pad);
+  const streetBlocked=(p,pad=.9)=>pathNear(g.streets,p,pad);
+  const baseBlocked=(p,pad=.6)=>structureBlocked(p,pad)||streetBlocked(p,pad+.25)||fixedBlocked(p,pad);
+  const columns=safeScatter(r,11,W,H,.25,p=>baseBlocked(p,.72),.62,.8).map((p,i)=>({x:p.x,y:p.y,r:.20+(i%3)*.06}));
+  const debris=safeScatter(r,28,W,H,.18,p=>baseBlocked(p,.50)||columns.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<q.r+.27),.38,.65).map((p,i)=>({x:p.x,y:p.y,r:.09+(i%3)*.05}));
+  const over=safeScatter(r,13,W,H,.38,p=>baseBlocked(p,.76)||columns.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<q.r+.48)||debris.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<q.r+.48),.32,.75).map((p,i)=>({x:p.x,y:p.y,r:.26+(i%3)*.09}));
+  g.columns=columns;g.debris=debris;g.overgrowth=over;
+  const wallCandidates=safeScatter(r,8,W,H,.26,p=>baseBlocked(p,.75)||columns.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<q.r+.45)||debris.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<q.r+.40)||over.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<q.r+.35),.35,.8);
+  g.brokenWalls=wallCandidates.map((p,i)=>({x1:p.x-.42,y1:p.y,x2:p.x+.42,y2:p.y+(i%2?-.22:.22),gap:.34+(i%3)*.08}));
  }
  if(type==='gemi'){
   g.hull=[{x:W*.18,y:H*.07},{x:W*.82,y:H*.07},{x:W*.91,y:H*.21},{x:W*.86,y:H*.78},{x:W*.68,y:H*.94},{x:W*.32,y:H*.94},{x:W*.14,y:H*.78},{x:W*.09,y:H*.21}];
@@ -1520,6 +1544,8 @@ function refineExtendedGeometry(type,g,W,H,seed){
   g.sails=[{x:W*.38,y:H*.42,w:W*.24,h:H*.09},{x:W*.39,y:H*.55,w:W*.22,h:H*.07}];
   g.rigging=[[{x:W*.5,y:H*.48},{x:W*.22,y:H*.16}],[{x:W*.5,y:H*.48},{x:W*.78,y:H*.16}],[{x:W*.5,y:H*.48},{x:W*.18,y:H*.82}],[{x:W*.5,y:H*.48},{x:W*.82,y:H*.82}]];
   g.hatches=[{x:W*.32,y:H*.49,w:1.3,h:1.1},{x:W*.65,y:H*.49,w:1.3,h:1.1}];
+  // Arma halatları kabinlere ve ambar kapaklarına basılmaz: görüşte kesilen parçalar ayrı çizgi parçaları olur.
+  g.rigging=g.rigging.flatMap(path=>pathOutsideBoxes(path,[...g.rooms,...g.hatches],.16));
   g.cannons=[];for(let i=0;i<3;i++){const y=H*(.39+i*.14);g.cannons.push({x:W*.225,y,a:180},{x:W*.775,y,a:0});}
   g.cargo=[{x:W*.38+r.r(-.08,.08),y:H*.83},{x:W*.49+r.r(-.08,.08),y:H*.83},{x:W*.60+r.r(-.08,.08),y:H*.83}];
   g.wheel={x:W*.5,y:H*.115,r:.43};
@@ -1622,12 +1648,24 @@ function auditExtendedScene(s){
   pair(g.structures,box,'harabe yapıları',.01);
   for(const b of g.structures)add(!g.plazas.some(p=>boxOverlap(b,p,.01)),'harabe yapısı kent meydanına taşıyor');
   for(const p of g.columns)add(!g.structures.some(b=>rectContainsPoint(b,p,.2))&&!g.plazas.some(b=>rectContainsPoint(b,p,.2)),'harabe sütunu bina/meydana taşıyor');
-  for(const p of g.debris)add(!g.structures.some(b=>rectContainsPoint(b,p,.15))&&!pathNear(g.streets,p,.5),'harabe molozu yapı/sokak üstünde');
+  for(const p of g.debris)add(!g.structures.some(b=>rectContainsPoint(b,p,p.r+.12))&&!pathNear(g.streets,p,p.r+.42),'harabe molozu yapı/sokak üstünde');
+  const clutter=[...g.columns,...g.debris,...g.overgrowth];
+  for(let i=0;i<clutter.length;i++)for(let j=i+1;j<clutter.length;j++)add(Math.hypot(clutter[i].x-clutter[j].x,clutter[i].y-clutter[j].y)>=clutter[i].r+clutter[j].r+.04,'harabe dekorları birbirine biniyor');
+  for(const p of [...g.columns,...g.debris,...g.overgrowth]){
+   add(!g.structures.some(b=>rectContainsPoint(b,p,p.r+.08)),'harabe dekoru bina tabanına taşıyor');
+   add(!g.plazas.some(b=>rectContainsPoint(b,p,p.r*.65)),'harabe dekoru meydan zeminine taşıyor');
+   add(!pathNear(g.streets,p,p.r+.38),'harabe dekoru sokak geçişini kapatıyor');
+   add(!g.statues.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<p.r+q.r+.04)&&!g.wells.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<p.r+q.r+.04)&&!g.monuments.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<p.r+q.r+.04),'harabe dekoru sabit anıt/kuyu/heykelle çakışıyor');
+  }
+  for(const p of g.brokenWalls){const line=[{x:p.x1,y:p.y1},{x:p.x2,y:p.y2}];add(!g.structures.some(b=>pathSamples(line,.12).some(q=>rectContainsPoint(b,q,.12)))&&!pathNear(g.streets,line,.65),'harabe kırık duvarı yapı/sokakla çakışıyor');}
+
  }
  if(s.type==='gemi'){
   pair(g.rooms,box,'gemi güverte bölmeleri',.01);
   for(const p of g.cargo){const b={x:p.x,y:p.y,w:.78,h:.55};add(!g.rooms.some(q=>boxOverlap(b,q,.01)),'gemi yük sandığı kabin içinde');add(!g.hatches.some(q=>boxOverlap(b,q,.01)),'gemi yük sandığı ambar kapağını kapatıyor');}
   for(const p of g.cannons)add(!g.rooms.some(q=>rectContainsPoint(q,p,.25)),'gemi topu kabin iç alanına girmiş');
+  const rigObstacles=[...g.rooms,...g.hatches];
+  for(const path of g.rigging)add(!pathSamples(path,.12).some(p=>rigObstacles.some(b=>rectContainsPoint(b,p,.04))),'gemi arma halatı kabin/ambar kapağının üzerinden geçiyor');
  }
  if(s.type==='malikane'){
   pair([g.mainHall,...g.wings],box,'malikâne ana yapı ve kanatlar',.01);
@@ -1813,7 +1851,7 @@ function renderIllustratedProps(s){
  if(s.type==='kale'){
   g.walls.forEach(w=>{
    const x1=w[0],y1=w[1],x2=w[2],y2=w[3],len=Math.hypot(x2-x1,y2-y1),n=Math.floor(len/.85);
-   for(let i=0;i<=n;i++){const t=(i+.5)/(n+1),x=x1+(x2-x1)*t,y=y1+(y2-y1)*t;o.push('<rect x="'+(x-.22)+'" y="'+(y-.40)+'" width=".44" height=".8" fill="#b0aa9e" stroke="#45444a" stroke-width=".05"/>');}
+   for(let i=0;i<=n;i++){const t=(i+.5)/(n+1),x=x1+(x2-x1)*t,y=y1+(y2-y1)*t,cr={x:x-.22,y:y-.40,w:.44,h:.8};if(g.towers.some(q=>boxOverlap(cr,pointBox(q,q.r),.08))||boxOverlap(cr,g.gatehouse,.06)||boxOverlap(cr,g.bridge,.06))continue;o.push('<rect x="'+cr.x+'" y="'+cr.y+'" width="'+cr.w+'" height="'+cr.h+'" fill="#b0aa9e" stroke="#45444a" stroke-width=".05"/>');}
   });
   [g.keep,g.barracks,g.stables,g.gatehouse].forEach((b,i)=>{
    const roofY=b.y-.16,rows=Math.max(2,Math.floor(b.w/.9));
