@@ -391,6 +391,7 @@ T('33. İlk beş mekâna özgü ayrıntı katmanı geometriyi değiştirmeden ç
  for(const [type,signature] of cases){
   const scene=G(type,'BATCH-01-ART-CHECK'),before=J(scene.geometry),svg=E.renderToString(scene,{zoom:true});
   A.ok(svg.includes('data-batch-art-pass="1"')&&svg.includes(signature),type+' yeni ayrıntı katmanı yok');
+  if(type==='buyucu_kulesi')A.ok(svg.includes('b1-wizard-star-mask')&&svg.includes('mask="url(#b1-wizard-star-mask)"'),'Büyücü Kulesi portal maskelemesi eksik');
   A.ok(svg.length>25000,type+' yeni görsel ayrıntı SVG çıktısına eklenmedi');
   A.strictEqual(J(scene.geometry),before,type+' çizim geometriyi değiştirdi');
   A.strictEqual(E.renderToString(scene,{zoom:true}),svg,type+' çizim deterministik değil');
