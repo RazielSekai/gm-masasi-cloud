@@ -56,6 +56,43 @@ MAX_METADATA_BYTES = 32 * 1024
 MAX_DECODED_PIXELS = 16_777_216
 MAX_DECODED_IMAGE_BYTES = 128 * 1024 * 1024
 
+# Explicit compatibility profile for the seven v3.1 batches whose historical
+# manifests omitted placementType. Unknown legacy IDs still fail closed to floor
+# with a report warning; only these known generator namespaces are inferred.
+LEGACY_V31_PLACEMENT_PREFIXES = {
+    "gm.ship.": "deck",
+    "gm.manor.": "floor",
+    "gm.tundra.": "floor",
+    "gm.ruins.": "floor",
+    "gm.undercroft.": "floor",
+    "gm.cult_sanctum.": "floor",
+    "gm.desert.": "floor",
+}
+LEGACY_V31_PLACEMENT_OVERRIDES = {
+    "gm.ship.hanging_lantern_bracket": "wall_mount",
+    "gm.ship.porthole_frame": "wall",
+    "gm.ship.storm_shutter_pair": "wall",
+    "gm.manor.tapestry_panel": "wall",
+    "gm.manor.chandelier_floor_unit": "ceiling",
+    "gm.undercroft.barred_iron_cell_gate": "wall",
+    "gm.undercroft.reinforced_cell_door": "wall",
+    "gm.undercroft.iron_manacles_pair": "wall_mount",
+    "gm.undercroft.wall_shackle_ring": "wall_mount",
+    "gm.undercroft.bone_rack_wall_panel": "wall",
+    "gm.undercroft.wall_torch_bracket": "wall_mount",
+    "gm.undercroft.sluice_pipe_valve": "wall_mount",
+    "gm.cult_sanctum.secret_door_gear_plate": "wall_mount",
+    "gm.cult_sanctum.concealed_wall_latch": "wall_mount",
+    "gm.cult_sanctum.false_bookcase_trigger": "wall_mount",
+    "gm.cult_sanctum.votive_niche_lantern": "wall_mount",
+    "gm.tundra.hanging_ice_pillar": "ceiling",
+    "gm.ruins.lion_mask_spout": "wall",
+    "gm.ruins.relief_slab": "wall",
+    "gm.ruins.serpent_guardian_relief": "wall",
+    "gm.ruins.stone_shield_emblem": "wall",
+    "gm.ruins.sun_god_relief_fragment": "wall",
+}
+
 
 def fail(message: str) -> None:
     raise ValueError(message)
@@ -102,6 +139,30 @@ def source_hash(asset: dict[str, Any], kind: str) -> Any:
     if kind == "png" and isinstance(legacy, str):
         return legacy
     return None
+
+
+def normalize_legacy_placement(asset_id: str, source: dict[str, Any]) -> tuple[str, str | None]:
+    """Resolve omitted placementType only for known v3.1 asset namespaces."""
+    value = source.get("placementType")
+    if value is not None:
+        return ("floor" if value == "ground" else value), ("ground-alias" if value == "ground" else None)
+    if asset_id in LEGACY_V31_PLACEMENT_OVERRIDES:
+        return LEGACY_V31_PLACEMENT_OVERRIDES[asset_id], "v3.1-explicit-asset-override"
+    for prefix, placement in LEGACY_V31_PLACEMENT_PREFIXES.items():
+        if asset_id.startswith(prefix):
+            return placement, f"v3.1-family-default:{prefix}"
+    return "floor", "unprofiled-legacy-floor-fallback"
+
+
+def normalize_visual_footprint(source: dict[str, Any], footprint_w: float, footprint_h: float) -> tuple[float, float, str | None]:
+    """Fill absent visual bounds with the exact geometry the renderer already falls back to."""
+    raw_w, raw_h = source.get("visualFootprintW"), source.get("visualFootprintH")
+    visual_w = float(footprint_w if raw_w is None else raw_w)
+    visual_h = float(footprint_h if raw_h is None else raw_h)
+    if not (0 < visual_w <= 60 and 0 < visual_h <= 44):
+        fail(f"visualFootprintW/H geçersiz: {source.get('assetId', 'unknown')}")
+    provenance = "visual-footprint-equals-physical-footprint" if raw_w is None or raw_h is None else None
+    return visual_w, visual_h, provenance
 
 
 def archive_json(archive: zipfile.ZipFile, member: str) -> dict[str, Any]:
@@ -437,6 +498,7 @@ def build_manifest_and_files(zip_path: Path) -> tuple[dict[str, Any], dict[str, 
         normalized: list[dict[str, Any]] = []
         staged_files: dict[str, bytes] = {}
         warnings: list[dict[str, str]] = []
+        normalizations: list[dict[str, str]] = []
         seen_versions: set[tuple[str, str]] = set()
         for source in source_assets:
             if not isinstance(source, dict):
@@ -579,24 +641,21 @@ def build_manifest_and_files(zip_path: Path) -> tuple[dict[str, Any], dict[str, 
             layer_source = source.get("renderLayer", "object")
             if layer_source not in LAYER_MAP:
                 fail(f"Tanınmayan renderLayer: {asset_id}/{layer_source}")
-            placement_value = source.get("placementType")
-            placement = placement_value or "floor"
-            if placement == "ground":
-                placement = "floor"
+            placement, placement_source = normalize_legacy_placement(asset_id, source)
             if placement not in PLACEMENT_TYPES:
                 fail(f"Tanınmayan placementType: {asset_id}/{placement}")
-            if placement_value is None:
-                warnings.append({
+            if placement_source is not None:
+                normalizations.append({
                     "assetId": asset_id,
-                    "code": "legacy-placement-defaulted-floor",
-                    "message": "Kaynakta placementType yok; geriye uyumluluk için floor varsayıldı. Duvar/tavan/güverte kullanımını gerekiyorsa içe aktarma sonrası gözden geçirin.",
+                    "code": "placement-type-normalized",
+                    "message": placement_source,
                 })
-            if source.get("visualFootprintW") is None or source.get("visualFootprintH") is None:
-                warnings.append({
-                    "assetId": asset_id,
-                    "code": "visual-footprint-fallback",
-                    "message": "Açık visualFootprintW/H tanımlı değil; Harita Motoru görsel çakışma denetiminde footprintW/H değerlerine geri dönecek. Büyük/taşan çizimler için görsel footprint QA gereklidir.",
-                })
+                if placement_source == "unprofiled-legacy-floor-fallback":
+                    warnings.append({
+                        "assetId": asset_id,
+                        "code": "unprofiled-legacy-placement-defaulted-floor",
+                        "message": "Bu asset v3.1 yerleşim profilinde tanımlı değil; floor varsayıldı ve manuel QA gerektiriyor.",
+                    })
             allowed = source.get("allowedRotations")
             if allowed is not None:
                 if (
@@ -616,6 +675,14 @@ def build_manifest_and_files(zip_path: Path) -> tuple[dict[str, Any], dict[str, 
                 or not isinstance(fh, (int, float)) or not 0 < fh <= 44
             ):
                 fail(f"Asset ölçüleri geçersiz: {asset_id}")
+
+            visual_w, visual_h, visual_source = normalize_visual_footprint(source, float(fw), float(fh))
+            if visual_source is not None:
+                normalizations.append({
+                    "assetId": asset_id,
+                    "code": "visual-footprint-normalized",
+                    "message": visual_source,
+                })
 
             gameplay = normalize_gameplay_properties(source.get("gameplayProperties", {}))
             metadata = {
@@ -645,6 +712,8 @@ def build_manifest_and_files(zip_path: Path) -> tuple[dict[str, Any], dict[str, 
                 "heightPx": height,
                 "footprintW": float(fw),
                 "footprintH": float(fh),
+                "visualFootprintW": visual_w,
+                "visualFootprintH": visual_h,
                 "anchor": anchor_xy(source.get("anchor")),
                 "defaultRotation": float(source.get("defaultRotation", 0)),
                 "renderLayer": LAYER_MAP[layer_source],
@@ -657,10 +726,6 @@ def build_manifest_and_files(zip_path: Path) -> tuple[dict[str, Any], dict[str, 
             }
             if storage_source:
                 asset["sourceFile"] = storage_source
-            if source.get("visualFootprintW") is not None:
-                asset["visualFootprintW"] = float(source["visualFootprintW"])
-            if source.get("visualFootprintH") is not None:
-                asset["visualFootprintH"] = float(source["visualFootprintH"])
             if allowed is not None:
                 asset["allowedRotations"] = allowed[:]
             normalized.append(asset)
@@ -678,6 +743,7 @@ def build_manifest_and_files(zip_path: Path) -> tuple[dict[str, Any], dict[str, 
             "totalFileBytes": sum(len(value) for value in staged_files.values()),
             "expandedArchiveBytes": expanded_bytes,
             "warnings": warnings,
+            "normalizations": normalizations,
             "packages": package_reports,
         }
         return manifest, staged_files, report
