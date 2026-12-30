@@ -71,6 +71,9 @@ type RuntimeCommand = {
     components_validated?: boolean;
     attack_results?: Array<Record<string, unknown>>;
     s02_receipt_id?: string | null;
+    save_target_member_id?: string;
+    save_effect_id?: string;
+    expected_target_state_revision?: number;
     receipt_id?: string;
     feature_key?: "second_wind" | "lay_on_hands" | "barbarian_rage";
     window_id?: string;
@@ -310,7 +313,8 @@ function validateCommand(value: unknown): RuntimeCommand {
         !isRecord(value.payload) ||
         !onlyKeys(value.payload, ["encounter_id", "expected_revision", "caster_member_id",
           "expected_character_revision", "expected_turn_revision", "spell_id", "slot_level",
-          "components_validated", "attack_results", "effects", "s02_receipt_id"]) ||
+          "components_validated", "attack_results", "effects", "s02_receipt_id",
+          "save_target_member_id", "save_effect_id", "expected_target_state_revision"]) ||
         typeof value.payload.encounter_id !== "string" || !UUID_RE.test(value.payload.encounter_id) ||
         typeof value.payload.caster_member_id !== "string" || !UUID_RE.test(value.payload.caster_member_id) ||
         !Number.isSafeInteger(value.payload.expected_revision) || Number(value.payload.expected_revision) < 1 ||
@@ -326,6 +330,25 @@ function validateCommand(value: unknown): RuntimeCommand {
           (typeof value.payload.s02_receipt_id !== "string" || !UUID_RE.test(value.payload.s02_receipt_id) ||
             value.payload.attack_results.length !== 0 || value.payload.effects.length !== 0))) {
       throw new Error("SPELL_CAST_COMMAND_INVALID");
+    }
+    const hasSaveTarget = value.payload.save_target_member_id !== undefined;
+    const hasSaveEffect = value.payload.save_effect_id !== undefined;
+    const hasTargetRevision = value.payload.expected_target_state_revision !== undefined;
+    if (hasSaveTarget) {
+      if (typeof value.payload.save_target_member_id !== "string" ||
+          !UUID_RE.test(value.payload.save_target_member_id) ||
+          typeof value.payload.save_effect_id !== "string" ||
+          !/^[a-z0-9_]{1,120}$/.test(value.payload.save_effect_id) ||
+          !Number.isSafeInteger(value.payload.expected_target_state_revision) ||
+          Number(value.payload.expected_target_state_revision) < 1 ||
+          typeof value.payload.s02_receipt_id !== "string" ||
+          !UUID_RE.test(value.payload.s02_receipt_id) ||
+          value.payload.attack_results.length !== 0 ||
+          value.payload.effects.length !== 0) {
+        throw new Error("SPELL_CAST_SAVE_TARGET_INVALID");
+      }
+    } else if (hasSaveEffect || hasTargetRevision) {
+      throw new Error("SPELL_CAST_SAVE_TARGET_FIELDS_ORPHANED");
     }
     for (const raw of value.payload.attack_results) {
       if (!isRecord(raw) || !onlyKeys(raw, ["effect_id", "attack_instance_id", "target_actor_id", "natural", "total"]) ||
@@ -846,6 +869,11 @@ async function buildSpellCastOwnerRequest(
       attack_results: payload.attack_results!,
       effects: payload.effects!,
       s02_receipt_id: payload.s02_receipt_id ?? null,
+      ...(payload.save_target_member_id !== undefined ? {
+        save_target_member_id: payload.save_target_member_id,
+        save_effect_id: payload.save_effect_id,
+        expected_target_state_revision: payload.expected_target_state_revision,
+      } : {}),
     },
     authorization_context: {
       issuer: ISSUER,
