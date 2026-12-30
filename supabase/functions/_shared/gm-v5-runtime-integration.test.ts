@@ -97,7 +97,8 @@ function ownerEnv() {
 
 async function makeOwnerEnvelope(
   pair: { privateJwk: JsonWebKey; publicJwk: JsonWebKey },
-  action: "execute" | "query_result" | "query_encounter" | "resolve_initiative",
+  action: "execute" | "query_result" | "query_encounter" | "resolve_initiative" |
+    "query_opportunity_attacks" | "resolve_opportunity_attack",
   payload?: Record<string, unknown>,
 ): Promise<Request> {
   const scope = {
@@ -113,6 +114,10 @@ async function makeOwnerEnvelope(
     ? "combat.encounter.query"
     : action === "resolve_initiative"
     ? "combat.initiative.resolve"
+    : action === "query_opportunity_attacks"
+    ? "combat.opportunity_attacks.query"
+    : action === "resolve_opportunity_attack"
+    ? "combat.opportunity_attack.resolve"
     : "combat.create_encounter";
   const digestInput: OwnerDigestInput = {
     contract_version: "GM_OWNER_API_V1",
@@ -130,13 +135,24 @@ async function makeOwnerEnvelope(
     consumer_id: null,
     idempotency_key: action === "query_encounter"
       ? "combat-query:" + ROOM_ID + ":" + OPERATION_ID
+      : action === "query_opportunity_attacks"
+      ? "oa-query:" + ROOM_ID + ":" + OPERATION_ID
+      : action === "resolve_opportunity_attack"
+      ? "opportunity-attack:" + OPERATION_ID
       : action === "resolve_initiative"
       ? "initiative:" + ROOM_ID + ":" + OPERATION_ID
       : OWNER_IDEM,
     expected_revision: null,
     correlation_id: OPERATION_ID,
     causation_id: null,
-    payload: action === "query_encounter" ? {} : action === "resolve_initiative"
+    payload: action === "query_encounter" ? {} :
+      action === "query_opportunity_attacks" ? { encounter_id: payload?.encounter_id ?? ENCOUNTER_ID } :
+      action === "resolve_opportunity_attack" ? {
+        encounter_id: payload?.encounter_id ?? ENCOUNTER_ID,
+        expected_revision: payload?.expected_revision ?? 8,
+        window_id: payload?.window_id ?? "a8000000-0000-4000-8000-000000000001",
+        decision: payload?.decision ?? "attack",
+      } : action === "resolve_initiative"
       ? { npc_profiles: payload?.npc_profiles ?? [] }
       : { npc_ids: [] },
     authorization_context: {
@@ -144,6 +160,10 @@ async function makeOwnerEnvelope(
       subject: "user:" + USER_ID,
       capabilities: action === "resolve_initiative"
         ? ["combat.encounter.create", "combat.encounter.query", "combat.initiative.resolve"]
+        : action === "query_opportunity_attacks"
+        ? ["combat.encounter.query", "combat.opportunity_attacks.query"]
+        : action === "resolve_opportunity_attack"
+        ? ["combat.encounter.query", "combat.opportunity_attack.resolve"]
         : ["combat.encounter.create", "combat.encounter.query"],
       policy_version: "core-01a-v1",
       scope_digest: scopeDigest,
@@ -239,6 +259,8 @@ async function makeOwnerHandler(
     classFeatureReceipt?: (args: Record<string, unknown>) => unknown;
     barbarianRageReceipt?: (args: Record<string, unknown>) => unknown;
     turnAdvance?: (args: Record<string, unknown>) => unknown;
+    opportunityAttackQuery?: (args: Record<string, unknown>) => unknown;
+    opportunityAttackResolve?: (args: Record<string, unknown>) => unknown;
     spellCast?: (args: Record<string, unknown>) => unknown;
   } = {},
 ) {
@@ -444,6 +466,25 @@ async function makeOwnerHandler(
             turn_id:"aa000000-0000-4000-8000-000000000001",
             resulting_revision:9,status:"committed",
           },
+        });
+      }
+      if (url.includes("/rest/v1/rpc/gm_v5_get_pending_opportunity_attacks_v1")) {
+        const args=JSON.parse(String(init?.body||"{}"));
+        calls.push({name:"opportunity_attack_query",args});
+        return json(handlers.opportunityAttackQuery ? handlers.opportunityAttackQuery(args) : {
+          contract_version:"GM_OWNER_RESULT_V1",status:"pending",encounter_id:args.p_encounter_id,
+          encounter_revision:8,movement:{movement_id:"a7000000-0000-4000-8000-000000000001"},
+          windows:[{window_id:"a8000000-0000-4000-8000-000000000001",attacker_actor_id:"npc:goblin-scout",mover_actor_id:"a2000000-0000-4000-8000-000000000002",reach_ft:5,status:"pending"}],
+        });
+      }
+      if (url.includes("/rest/v1/rpc/gm_v5_resolve_opportunity_attack_v1")) {
+        const args=JSON.parse(String(init?.body||"{}"));
+        calls.push({name:"opportunity_attack_resolve",args});
+        return json(handlers.opportunityAttackResolve ? handlers.opportunityAttackResolve(args) : {
+          contract_version:"GM_OWNER_RESULT_V1",status:"committed",
+          encounter_revision:9,window_resolved:args.p_window_id,decision:args.p_decision,
+          attack_result:{attack_type:"opportunity_attack",natural:12,hit:true,damage_total:4},
+          continuation:{status:"committed",movement_spent_ft:5},
         });
       }
       throw new Error("Unexpected Combat Owner dependency request: " + url);
