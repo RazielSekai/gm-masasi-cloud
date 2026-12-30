@@ -869,6 +869,7 @@ DECLARE
   v_key text;
   v_next jsonb;
   v_pending_windows jsonb;
+  v_pending_count integer;
   v_state gm_combat.combatant_reaction_states%ROWTYPE;
 BEGIN
   IF auth.role() IS DISTINCT FROM 'service_role'
