@@ -343,6 +343,9 @@
     const opportunitySummary = panel.querySelector("[data-v5-opportunity-summary]");
     const opportunityList = panel.querySelector("[data-v5-opportunity-list]");
     let latestOpportunityState = null;
+    let currentEncounterId = null;
+    let opportunityRefreshInFlight = false;
+    let opportunityDecisionInFlight = false;
     let hasActiveEncounter = false;
     const readPending = (roomCode) => readJson(pendingKey(roomCode), null);
     const writePending = (roomCode, value) => localStorage.setItem(pendingKey(roomCode), JSON.stringify(value));
@@ -740,18 +743,25 @@
     };
 
     const refreshOpportunityAttacks = async (activeContext,encounterId) => {
+      currentEncounterId=encounterId || null;
       if (!encounterId) {
         renderOpportunityAttacks(null);
         return;
       }
-      const queryOperation={operation_id:crypto.randomUUID(),request_id:crypto.randomUUID(),encounter_id:encounterId};
-      const response=await callRuntime(activeContext,queryOperation,"query_opportunity_attacks");
-      const state=response.pending_opportunity_attacks || response.owner_result || {};
-      if (response.status==="failure" || response.status==="rejected") {
-        throw new Error(describeResult(response).text);
+      if(opportunityRefreshInFlight) return latestOpportunityState;
+      opportunityRefreshInFlight=true;
+      try {
+        const queryOperation={operation_id:crypto.randomUUID(),request_id:crypto.randomUUID(),encounter_id:encounterId};
+        const response=await callRuntime(activeContext,queryOperation,"query_opportunity_attacks");
+        const state=response.pending_opportunity_attacks || response.owner_result || {};
+        if (response.status==="failure" || response.status==="rejected") {
+          throw new Error(describeResult(response).text);
+        }
+        renderOpportunityAttacks(state);
+        return state;
+      } finally {
+        opportunityRefreshInFlight=false;
       }
-      renderOpportunityAttacks(state);
-      return state;
     };
 
     const resolveOpportunityAttack = async (windowState,decision,button,actions) => {
@@ -761,6 +771,8 @@
         showStatus(panel,"Etkin GM oda oturumu bulunamadı.","warning");
         return;
       }
+      if(opportunityDecisionInFlight) return;
+      opportunityDecisionInFlight=true;
       for (const control of actions.querySelectorAll("button")) control.disabled=true;
       try {
         const encounterId=String(latestOpportunityState.encounter_id || "");
@@ -780,14 +792,17 @@
         if (response.status==="reaction_pending" || response.status==="committed" ||
             response.status==="duplicate" || response.status==="skipped") {
           showStatus(panel,decision==="attack"?"Fırsat saldırısı çözüldü; bekleyen diğer tepkiler kontrol ediliyor.":"Tepki pas geçildi; hareket devam ettiriliyor.", "success");
+          opportunityDecisionInFlight=false;
           await refreshActive();
         } else {
           showStatus(panel,outcome.text,outcome.kind);
+          opportunityDecisionInFlight=false;
           await refreshActive();
         }
       } catch(error) {
         showStatus(panel,String(error?.message || error),"error");
         for (const control of actions.querySelectorAll("button")) control.disabled=false;
+        opportunityDecisionInFlight=false;
       }
     };
 
@@ -951,6 +966,15 @@
     createButton.addEventListener("click", submit);
     resolveInitiativeButton.addEventListener("click",submitNpcInitiative);
     refreshButtonElement.addEventListener("click",refreshActive);
+    if(panel.dataset.opportunityAttackPolling!=="true"){
+      panel.dataset.opportunityAttackPolling="true";
+      window.setInterval(()=>{
+        if(!currentEncounterId||opportunityDecisionInFlight)return;
+        const activeContext=getContext();
+        if(!activeContext||activeContext.roomCode!==panel.dataset.roomCode)return;
+        void refreshOpportunityAttacks(activeContext,currentEncounterId).catch(()=>{});
+      },2500);
+    }
     refreshButton();
     if (readPending(context.roomCode)) {
       showStatus(panel, "Önceki karşılaşma işlemi terminal sonuca ulaşmamış. Aynı işlem kimliğiyle güvenli kontrol yapılabilir.", "pending");
