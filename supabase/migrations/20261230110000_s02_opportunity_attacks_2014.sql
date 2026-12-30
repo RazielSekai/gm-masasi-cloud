@@ -137,7 +137,7 @@ CREATE OR REPLACE FUNCTION gm_scene.opportunity_attack_candidates_2014(
   p_room_id uuid,p_encounter_id uuid,p_mover_actor_id text,
   p_from_x integer,p_from_y integer,p_to_x integer,p_to_y integer
 ) RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER
+LANGUAGE plpgsql SECURITY DEFINER
 SET search_path=pg_catalog,gm_scene,gm_combat,gm_s02
 AS $fn$
 DECLARE
@@ -834,6 +834,10 @@ DECLARE
   v_inventory jsonb;
   v_properties jsonb;
   v_action jsonb;
+  v_weapon_name text;
+  v_weapon_category text;
+  v_weapon_proficient boolean:=false;
+  v_class text;
   v_ability text:='str';
   v_ability_score integer;
   v_ability_mod integer;
@@ -941,6 +945,235 @@ BEGIN
       SELECT value INTO v_item FROM jsonb_array_elements(
         CASE WHEN jsonb_typeof(v_inventory)='array' THEN v_inventory ELSE '[]'::jsonb END
       ) WHERE value->>'equippedSlot'='mainHand'
+          AND coalesce(value->>'quantity','1') ~ '^[0-9]+
+          v_ability:=CASE
+            WHEN coalesce((v_attacker.ability_scores->>'dex')::integer,10)
+               > coalesce((v_attacker.ability_scores->>'str')::integer,10) THEN 'dex'
+            ELSE 'str' END;
+        END IF;
+        v_formula:=coalesce(v_snapshot->>'damage','');
+        v_damage_type:=lower(coalesce(v_snapshot->>'damageType','bludgeoning'));
+        v_damage_type:=CASE v_damage_type
+          WHEN 's' THEN 'slashing' WHEN 'kesici' THEN 'slashing'
+          WHEN 'p' THEN 'piercing' WHEN 'delici' THEN 'piercing'
+          WHEN 'b' THEN 'bludgeoning' WHEN 'ezici' THEN 'bludgeoning'
+          ELSE v_damage_type END;
+        v_damage_magical:=coalesce((v_snapshot->>'magical')::boolean,false);
+        IF coalesce(v_item->>'attuned','false')='true'
+           OR coalesce(v_item->>'magical','false')='true' THEN
+          v_damage_magical:=true;
+        END IF;
+        v_weapon_proficient:=EXISTS (
+          SELECT 1 FROM jsonb_array_elements_text(
+            CASE WHEN jsonb_typeof(v_attacker.sheet_snapshot->'weaponProficiencies')='array'
+              THEN v_attacker.sheet_snapshot->'weaponProficiencies' ELSE '[]'::jsonb END
+          ) p(value)
+           WHERE lower(p.value) IN ('all','tüm silahlar','tum silahlar')
+              OR lower(p.value) LIKE '%'||lower(v_weapon_name)||'%'
+              OR lower(p.value) LIKE '%'||lower(coalesce(v_snapshot->>'weaponSourceName',''))||'%'
+        ) OR EXISTS (
+          SELECT 1 FROM jsonb_array_elements_text(
+            CASE WHEN jsonb_typeof(v_attacker.sheet_snapshot->'classWeaponProficiencies')='array'
+              THEN v_attacker.sheet_snapshot->'classWeaponProficiencies' ELSE '[]'::jsonb END
+          ) p(value)
+           WHERE lower(p.value) IN ('all','tüm silahlar','tum silahlar')
+              OR lower(p.value) LIKE '%'||lower(v_weapon_name)||'%'
+              OR lower(p.value) LIKE '%'||lower(coalesce(v_snapshot->>'weaponSourceName',''))||'%'
+        );
+        IF NOT v_weapon_proficient THEN
+          v_weapon_proficient:=CASE
+            WHEN v_class IN ('fighter','savaşçı','savasci','barbarian','barbar','paladin','ranger','korucu')
+              THEN v_weapon_category IN ('basit','simple','askeri','martial')
+            WHEN v_class IN ('bard','ozan','büyücü ozan')
+              THEN v_weapon_category IN ('basit','simple')
+                OR lower(v_weapon_name) IN ('el arbaleti','hand crossbow','uzun kılıç','longsword','rapier','kısa kılıç','shortsword')
+            WHEN v_class IN ('cleric','rahip') THEN v_weapon_category IN ('basit','simple')
+            WHEN v_class='druid'
+              THEN lower(v_weapon_name) IN ('sopa','club','hançer','dagger','dart','javelin','topuz','mace','asa','quarterstaff','scimitar','sickle','sling','mızrak','spear')
+            WHEN v_class IN ('monk','keşiş','kesiş')
+              THEN (v_weapon_category IN ('basit','simple') AND coalesce(v_snapshot->>'weaponKindCode','')<>'R')
+                OR lower(v_weapon_name) IN ('kısa kılıç','shortsword')
+            WHEN v_class IN ('rogue','haydut')
+              THEN v_weapon_category IN ('basit','simple')
+                OR lower(v_weapon_name) IN ('el arbaleti','hand crossbow','uzun kılıç','longsword','rapier','kısa kılıç','shortsword')
+            WHEN v_class IN ('sorcerer','büyücü','warlock','wizard')
+              THEN lower(v_weapon_name) IN ('hançer','dagger','dart','sapan','sling','asa','quarterstaff','hafif arbalet','light crossbow')
+            ELSE false
+          END;
+        END IF;
+      END IF;
+    ELSE
+      SELECT profile INTO v_profile FROM gm_combat.npc_combat_profiles
+       WHERE room_id=p_room_id AND actor_id=v_attacker.actor_id
+       ORDER BY revision DESC LIMIT 1;
+      v_action:=NULL;
+      IF v_profile IS NOT NULL THEN
+        SELECT value INTO v_action FROM jsonb_array_elements(
+          CASE WHEN jsonb_typeof(v_profile #> '{statBlock,actions}')='array'
+            THEN v_profile #> '{statBlock,actions}' ELSE '[]'::jsonb END
+        ) AS a(value)
+        WHERE coalesce(value->>'attackType',value->>'attack_type',value->>'type','') ILIKE '%melee%'
+           OR coalesce(value->>'description',value->>'text','') ILIKE '%Melee Weapon Attack%'
+        LIMIT 1;
+      END IF;
+      IF v_action IS NOT NULL THEN
+        v_formula:=coalesce(v_action->>'damage',v_action->>'damageDice',v_action->>'damage_dice','');
+        v_damage_type:=lower(coalesce(v_action->>'damageType',v_action->>'damage_type','bludgeoning'));
+        v_attack_bonus:=coalesce(nullif(v_action->>'attackBonus','')::integer,
+          nullif(v_action->>'attack_bonus','')::integer,0);
+        v_damage_flat:=coalesce(nullif(v_action->>'damageBonus','')::integer,
+          nullif(v_action->>'damage_bonus','')::integer,0);
+        v_damage_magical:=coalesce((v_action->>'magical')::boolean,false);
+      END IF;
+    END IF;
+
+    v_ability_score:=coalesce((v_attacker.ability_scores->>v_ability)::integer,10);
+    v_ability_mod:=floor((v_ability_score-10)::numeric/2)::integer;
+    IF v_attacker.actor_type='player' THEN
+      v_proficiency:=coalesce(
+        nullif(v_attacker.sheet_snapshot->>'proficiencyBonus','')::integer,
+        2+floor((greatest(1,coalesce(nullif(v_attacker.sheet_snapshot->>'level','')::integer,1))-1)/4)::integer
+      );
+      v_attack_bonus:=v_ability_mod+CASE WHEN v_snapshot IS NULL OR v_weapon_proficient THEN v_proficiency ELSE 0 END;
+      IF v_formula IS NOT NULL AND v_formula<>'' THEN
+        v_match:=regexp_match(v_formula,'^([1-9][0-9]?)d([1-9][0-9]*)(?:[[:space:]]*\+[[:space:]]*([0-9]+))?$');
+        IF v_match IS NOT NULL THEN
+          v_dice_count:=v_match[1]::integer;
+          v_dice_sides:=v_match[2]::integer;
+          v_damage_flat:=v_ability_mod+coalesce(v_match[3]::integer,0);
+        ELSE
+          v_formula:='';
+        END IF;
+      END IF;
+      IF v_formula IS NULL OR v_formula='' THEN
+        -- The unarmed strike is always a legal melee attack and uses 1 + STR modifier.
+        v_ability:='str';
+        v_ability_score:=coalesce((v_attacker.ability_scores->>'str')::integer,10);
+        v_ability_mod:=floor((v_ability_score-10)::numeric/2)::integer;
+        v_attack_bonus:=v_ability_mod+v_proficiency;
+        v_damage_flat:=1+v_ability_mod;
+        v_damage_type:='bludgeoning';
+        v_dice_count:=0;
+        v_dice_sides:=0;
+      END IF;
+    ELSE
+      IF v_action IS NULL OR coalesce(v_action->>'attackBonus',v_action->>'attack_bonus','')='' THEN
+        v_proficiency:=coalesce(
+          nullif(v_profile #>> '{statBlock,proficiencyBonus}','')::integer,2
+        );
+        v_attack_bonus:=v_ability_mod+v_proficiency;
+      END IF;
+      IF coalesce(v_formula,'')<>'' THEN
+        v_match:=regexp_match(v_formula,'^([1-9][0-9]?)d([0-9]+)(?:[[:space:]]*\+[[:space:]]*([0-9]+))?$');
+        IF v_match IS NOT NULL THEN
+          v_dice_count:=v_match[1]::integer;
+          v_dice_sides:=v_match[2]::integer;
+          v_damage_flat:=coalesce(nullif(v_action->>'damageBonus','')::integer,0)
+            +coalesce(v_match[3]::integer,0);
+        ELSE
+          v_formula:='';
+        END IF;
+      END IF;
+      IF coalesce(v_formula,'')='' THEN
+        v_damage_flat:=1+v_ability_mod;
+        v_damage_type:='bludgeoning';
+        v_dice_count:=0;v_dice_sides:=0;
+      END IF;
+    END IF;
+
+    IF v_damage_type NOT IN ('acid','bludgeoning','cold','fire','force','lightning',
+      'necrotic','piercing','poison','psychic','radiant','slashing','thunder') THEN
+      RAISE EXCEPTION 'V5_OA_DAMAGE_TYPE_INVALID';
+    END IF;
+
+    v_natural:=1+floor(random()*20)::integer;
+    v_critical:=v_natural=20;
+    v_target_ac:=v_target.armor_class;
+    v_hit:=v_natural=20 OR (v_natural<>1 AND v_natural+v_attack_bonus>=v_target_ac);
+    IF v_hit AND v_dice_count>0 THEN
+      FOR v_dice_i IN 1..v_dice_count*CASE WHEN v_critical THEN 2 ELSE 1 END LOOP
+        v_damage_dice:=v_damage_dice+(1+floor(random()*v_dice_sides)::integer);
+      END LOOP;
+    END IF;
+    v_damage_total:=CASE WHEN v_hit THEN greatest(0,v_damage_dice+v_damage_flat) ELSE 0 END;
+    v_result:=jsonb_build_object(
+      'attack_type','opportunity_attack','attacker_actor_id',v_attacker.actor_id,
+      'target_actor_id',v_target.actor_id,'weapon_name',coalesce(v_snapshot->>'name','Unarmed Strike'),
+      'ability',v_ability,'natural',v_natural,'attack_bonus',v_attack_bonus,
+      'total',v_natural+v_attack_bonus,'target_ac',v_target_ac,'hit',v_hit,
+      'critical',v_critical,'damage_dice_total',v_damage_dice,
+      'damage_flat',v_damage_flat,'damage_total',v_damage_total,
+      'damage_type',v_damage_type,'magical',v_damage_magical
+    );
+
+    v_key:='opportunity-attack:'||p_window_id::text;
+    v_digest:='sha256:'||encode(sha256(convert_to(jsonb_build_object(
+      'window_id',p_window_id,'decision','attack','attacker_actor_id',v_attacker.actor_id,
+      'target_actor_id',v_target.actor_id,'attack_result',v_result
+    )::text,'UTF8')),'hex');
+    v_effect_result:=public.gm_v5_apply_combat_effects_v1(
+      p_room_id,p_world_id,p_campaign_id,p_encounter_id,v_encounter.revision,p_gm_user_id,
+      v_command_id,v_operation_id,v_request_id,v_key,v_digest,
+      jsonb_build_array(jsonb_build_object(
+        'type','damage','target_actor_id',v_target.actor_id,'source_actor_id',v_attacker.actor_id,
+        'amount',v_damage_total,'damage_type',v_damage_type,
+        'magical',v_damage_magical,'critical',v_critical AND v_hit
+      ))
+    );
+    IF v_effect_result->>'status' NOT IN ('committed','duplicate') THEN
+      RETURN v_effect_result;
+    END IF;
+    UPDATE gm_combat.combatant_reaction_states
+       SET reaction_available=false,last_spent_at=clock_timestamp(),
+           revision=revision+1,updated_at=clock_timestamp()
+     WHERE room_id=p_room_id AND encounter_id=p_encounter_id
+       AND actor_id=v_attacker.actor_id AND reaction_available;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'V5_OA_REACTION_ATOMIC_SPEND_FAILED';
+    END IF;
+    UPDATE gm_combat.opportunity_attack_windows_2014
+       SET status='resolved',decision='attack',attack_result=v_result,
+           resolution_request_id=v_request_id,resolution_digest=v_digest,
+           resolved_at=clock_timestamp()
+     WHERE window_id=p_window_id;
+  ELSE
+    v_digest:='sha256:'||encode(sha256(convert_to(jsonb_build_object(
+      'window_id',p_window_id,'decision','pass'
+    )::text,'UTF8')),'hex');
+    UPDATE gm_combat.opportunity_attack_windows_2014
+       SET status='passed',decision='pass',resolution_request_id=v_request_id,
+           resolution_digest=v_digest,resolved_at=clock_timestamp()
+     WHERE window_id=p_window_id;
+    UPDATE gm_combat.encounters SET revision=revision+1,updated_at=clock_timestamp()
+     WHERE room_id=p_room_id AND encounter_id=p_encounter_id;
+  END IF;
+
+  SELECT count(*) INTO v_pending_count FROM gm_combat.opportunity_attack_windows_2014
+   WHERE movement_id=v_move.movement_id AND step_index=v_window.step_index AND status='pending';
+  IF v_pending_count>0 THEN
+    RETURN jsonb_build_object('status','reaction_pending','movement_id',v_move.movement_id,
+      'window_resolved',p_window_id,'decision',p_decision,'attack_result',v_result,
+      'pending_windows',(SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'window_id',w.window_id,'attacker_actor_id',w.attacker_actor_id,
+        'mover_actor_id',w.mover_actor_id),'[]'::jsonb)
+        FROM gm_combat.opportunity_attack_windows_2014 w
+       WHERE w.movement_id=v_move.movement_id AND w.step_index=v_window.step_index AND w.status='pending'));
+  END IF;
+
+  v_next:=gm_scene.resume_pending_movement_2014(v_move.movement_id);
+  RETURN jsonb_build_object('status',v_next->>'status','window_resolved',p_window_id,
+    'decision',p_decision,'attack_result',v_result,'continuation',v_next);
+END;
+$fn$;
+ALTER FUNCTION public.gm_v5_resolve_opportunity_attack_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.gm_v5_resolve_opportunity_attack_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,text)
+  FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.gm_v5_resolve_opportunity_attack_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,text)
+  TO service_role;
+
+COMMIT;
+
+          AND (value->>'quantity')::integer>0
           AND value #>> '{snapshot,category}'='weapon'
           AND coalesce(value #>> '{snapshot,weaponKindCode}','M')='M'
           AND NOT (coalesce(value #> '{snapshot,properties}','[]'::jsonb) ? 'A')
@@ -948,6 +1181,9 @@ BEGIN
       IF FOUND THEN
         v_snapshot:=coalesce(v_item->'snapshot','{}'::jsonb);
         v_properties:=coalesce(v_snapshot->'properties','[]'::jsonb);
+        v_weapon_name:=coalesce(v_snapshot->>'name',v_item->>'name','');
+        v_weapon_category:=lower(coalesce(v_snapshot->>'weaponCategory',v_snapshot->>'category',''));
+        v_class:=lower(coalesce(v_attacker.sheet_snapshot->>'class',''));
         IF v_properties ? 'F' OR v_properties ? 'finesse' THEN
           v_ability:=CASE
             WHEN coalesce((v_attacker.ability_scores->>'dex')::integer,10)
