@@ -868,6 +868,7 @@ DECLARE
   v_digest text;
   v_key text;
   v_next jsonb;
+  v_pending_windows jsonb;
   v_state gm_combat.combatant_reaction_states%ROWTYPE;
 BEGIN
   IF auth.role() IS DISTINCT FROM 'service_role'
@@ -1160,18 +1161,35 @@ BEGIN
   SELECT count(*) INTO v_pending_count FROM gm_combat.opportunity_attack_windows_2014
    WHERE movement_id=v_move.movement_id AND step_index=v_window.step_index AND status='pending';
   IF v_pending_count>0 THEN
-    RETURN jsonb_build_object('status','reaction_pending','movement_id',v_move.movement_id,
-      'window_resolved',p_window_id,'decision',p_decision,'attack_result',v_result,
-      'pending_windows',(SELECT coalesce(jsonb_agg(jsonb_build_object(
-        'window_id',w.window_id,'attacker_actor_id',w.attacker_actor_id,
-        'mover_actor_id',w.mover_actor_id)),'[]'::jsonb)
-        FROM gm_combat.opportunity_attack_windows_2014 w
-       WHERE w.movement_id=v_move.movement_id AND w.step_index=v_window.step_index AND w.status='pending'));
+    SELECT coalesce(jsonb_agg(jsonb_build_object(
+      'window_id',w.window_id,
+      'attacker_actor_id',w.attacker_actor_id,
+      'mover_actor_id',w.mover_actor_id
+    ) ORDER BY w.attacker_actor_id),'[]'::jsonb)
+      INTO v_pending_windows
+      FROM gm_combat.opportunity_attack_windows_2014 w
+     WHERE w.movement_id=v_move.movement_id
+       AND w.step_index=v_window.step_index
+       AND w.status='pending';
+    v_result:=jsonb_build_object(
+      'status','reaction_pending',
+      'movement_id',v_move.movement_id,
+      'window_resolved',p_window_id,
+      'decision',p_decision,
+      'attack_result',v_result,
+      'pending_windows',v_pending_windows
+    );
+    RETURN v_result;
   END IF;
 
   v_next:=gm_scene.resume_pending_movement_2014(v_move.movement_id);
-  RETURN jsonb_build_object('status',v_next->>'status','window_resolved',p_window_id,
-    'decision',p_decision,'attack_result',v_result,'continuation',v_next);
+  RETURN jsonb_build_object(
+    'status',v_next->>'status',
+    'window_resolved',p_window_id,
+    'decision',p_decision,
+    'attack_result',v_result,
+    'continuation',v_next
+  );
 END;
 $fn$;
 ALTER FUNCTION public.gm_v5_resolve_opportunity_attack_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,text) OWNER TO postgres;
