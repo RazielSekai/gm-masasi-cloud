@@ -122,9 +122,7 @@
             "ability": "wisdom",
             "success": "Başarıda yarım hasar.",
             "failure": "Başarısızlıkta tam hasar ve kaçış.",
-            "special_text": "Sağır hedef otomatik başarılıdır.",
-            "damage_on_success": "half",
-            "damage_on_failure": "full"
+            "special_text": "Sağır hedef otomatik başarılıdır."
           },
           "details": {
             "deafened_auto_success": true
@@ -638,9 +636,7 @@
             "ability": "dexterity",
             "success": "Başarıda hasar ve düşme yok.",
             "failure": "Başarısızlıkta tam hasar ve prone.",
-            "special_text": null,
-            "damage_on_success": "none",
-            "damage_on_failure": "full"
+            "special_text": null
           },
           "details": {
             "caster_excluded": true,
@@ -4167,9 +4163,7 @@
             "ability": "dexterity",
             "success": "Başarıda yarım hasar.",
             "failure": "Başarısızlıkta tam hasar.",
-            "special_text": null,
-            "damage_on_success": "half",
-            "damage_on_failure": "full"
+            "special_text": null
           },
           "details": {
             "ranged_weapon_attack_only": true,
@@ -4619,9 +4613,7 @@
             "ability": "dexterity",
             "success": "Başarıda yarım hasar.",
             "failure": "Başarısızlıkta tam hasar.",
-            "special_text": null,
-            "damage_on_success": "half",
-            "damage_on_failure": "full"
+            "special_text": null
           }
         }
       ],
@@ -5837,9 +5829,7 @@
             "ability": "dexterity",
             "success": "Başarıda hasar yok.",
             "failure": "Başarısızlıkta tam cold hasarı.",
-            "special_text": null,
-            "damage_on_success": "none",
-            "damage_on_failure": "full"
+            "special_text": null
           },
           "details": {
             "explodes_on_hit_or_miss": true,
