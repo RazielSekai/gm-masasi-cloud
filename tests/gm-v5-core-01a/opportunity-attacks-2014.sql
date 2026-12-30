@@ -185,7 +185,7 @@ BEGIN
 
   PERFORM set_config('request.jwt.claim.role','service_role',true);
   v_pending:=public.gm_v5_get_pending_opportunity_attacks_v1(
-    v_room,v_encounter.encounter_id,v_gm_user
+    v_room,v_encounter.encounter_id,v_gm
   );
   IF v_pending->>'status'<>'pending'
      OR jsonb_array_length(v_pending->'windows')<>2
