@@ -21,6 +21,7 @@ class ImportObjectLibraryTests(unittest.TestCase):
         ihdr = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
         raw = b"".join(b"\x00" + (b"\x00\x00\x00\x00" * width) for _ in range(height))
         return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
+    def make_archive(self, root: Path, *, bad_hash: bool = False) -> Path:
         archive_path = root / "library.zip"
         image = self.png_rgba(1, 1)
         svg = b"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'/>"
