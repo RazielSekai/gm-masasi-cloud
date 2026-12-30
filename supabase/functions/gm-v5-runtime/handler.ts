@@ -44,15 +44,17 @@ const ATTACK_RECEIPT_CAPABILITIES = ["combat.attack.receipt.apply"];
 const CLASS_FEATURE_RECEIPT_CAPABILITIES = ["combat.class_feature.receipt.apply"];
 const SPELL_RECEIPT_CAPABILITIES = ["combat.spell.receipt.apply"];
 const TURN_ADVANCE_CAPABILITIES = ["combat.encounter.query", "combat.turn.advance"];
+const OPPORTUNITY_ATTACK_QUERY_CAPABILITIES = ["combat.encounter.query", "combat.opportunity_attacks.query"];
+const OPPORTUNITY_ATTACK_RESOLVE_CAPABILITIES = ["combat.encounter.query", "combat.opportunity_attack.resolve"];
 const SPELL_CAST_CAPABILITIES = ["combat.encounter.query", "combat.spell.cast"];
 
 type RuntimeCommand = {
   protocol: "GM_GAME_COMMAND_V1";
-  action: "execute" | "query_operation" | "query_active_encounter" | "resolve_initiative" | "apply_effects" | "cast_spell" | "apply_attack_receipt" | "apply_class_feature_receipt" | "apply_spell_receipt" | "advance_turn" | "narrative.turn" | "narrative.gm_turn";
+  action: "execute" | "query_operation" | "query_active_encounter" | "resolve_initiative" | "apply_effects" | "cast_spell" | "apply_attack_receipt" | "apply_class_feature_receipt" | "apply_spell_receipt" | "advance_turn" | "query_opportunity_attacks" | "resolve_opportunity_attack" | "narrative.turn" | "narrative.gm_turn";
   request_id: string;
   operation_id: string;
   idempotency_key?: string;
-  command_type?: "encounter.create" | "combat.effect.apply" | "combat.spell.cast" | "combat.attack.receipt.apply" | "combat.class_feature.receipt.apply" | "combat.spell.receipt.apply" | "combat.turn.advance" | "narrative.turn" | "narrative.gm_turn";
+  command_type?: "encounter.create" | "combat.effect.apply" | "combat.spell.cast" | "combat.attack.receipt.apply" | "combat.class_feature.receipt.apply" | "combat.spell.receipt.apply" | "combat.turn.advance" | "combat.opportunity_attacks.query" | "combat.opportunity_attack.resolve" | "narrative.turn" | "narrative.gm_turn";
   expected_revisions?: { combat: number | null };
   payload?: {
     npc_ids?: string[];
@@ -71,6 +73,8 @@ type RuntimeCommand = {
     s02_receipt_id?: string | null;
     receipt_id?: string;
     feature_key?: "second_wind" | "lay_on_hands" | "barbarian_rage";
+    window_id?: string;
+    decision?: "attack" | "pass";
   };
   room_auth: { room_code: string; gm_key?: string };
   trace_id?: string;
@@ -258,7 +262,8 @@ function validateCommand(value: unknown): RuntimeCommand {
   if (value.action !== undefined && value.action !== "execute" &&
       value.action !== "query_operation" && value.action !== "query_active_encounter" &&
       value.action !== "resolve_initiative" && value.action !== "apply_effects" &&
-      value.action !== "cast_spell" && value.action !== "apply_attack_receipt" && value.action !== "apply_class_feature_receipt" && value.action !== "apply_spell_receipt" && value.action !== "advance_turn" && value.action !== "narrative.turn" &&
+      value.action !== "cast_spell" && value.action !== "apply_attack_receipt" && value.action !== "apply_class_feature_receipt" && value.action !== "apply_spell_receipt" && value.action !== "advance_turn" &&
+      value.action !== "query_opportunity_attacks" && value.action !== "resolve_opportunity_attack" && value.action !== "narrative.turn" &&
       value.action !== "narrative.gm_turn") {
     throw new Error("COMMAND_ACTION_INVALID");
   }
@@ -426,6 +431,28 @@ function validateCommand(value: unknown): RuntimeCommand {
       throw new Error("COMBAT_TURN_ADVANCE_COMMAND_INVALID");
     }
   }
+  if (action === "query_opportunity_attacks") {
+    if (value.command_type !== "combat.opportunity_attacks.query" ||
+        !isRecord(value.payload) || !onlyKeys(value.payload, ["encounter_id"]) ||
+        typeof value.payload.encounter_id !== "string" || !UUID_RE.test(value.payload.encounter_id)) {
+      throw new Error("COMBAT_OPPORTUNITY_ATTACK_QUERY_COMMAND_INVALID");
+    }
+  }
+  if (action === "resolve_opportunity_attack") {
+    if (typeof value.idempotency_key !== "string" || !IDEM_RE.test(value.idempotency_key) ||
+        value.command_type !== "combat.opportunity_attack.resolve" ||
+        !isRecord(value.expected_revisions) || !onlyKeys(value.expected_revisions, ["combat"]) ||
+        !Number.isSafeInteger(value.expected_revisions.combat) || Number(value.expected_revisions.combat) < 1 ||
+        !isRecord(value.payload) ||
+        !onlyKeys(value.payload, ["encounter_id", "expected_revision", "window_id", "decision"]) ||
+        typeof value.payload.encounter_id !== "string" || !UUID_RE.test(value.payload.encounter_id) ||
+        typeof value.payload.window_id !== "string" || !UUID_RE.test(value.payload.window_id) ||
+        !Number.isSafeInteger(value.payload.expected_revision) ||
+        Number(value.payload.expected_revision) !== Number(value.expected_revisions.combat) ||
+        (value.payload.decision !== "attack" && value.payload.decision !== "pass")) {
+      throw new Error("COMBAT_OPPORTUNITY_ATTACK_RESOLVE_COMMAND_INVALID");
+    }
+  }
   if (action === "apply_effects") {
     if (typeof value.idempotency_key !== "string" || !IDEM_RE.test(value.idempotency_key) ||
         value.command_type !== "combat.effect.apply" ||
@@ -499,7 +526,9 @@ function validateCommand(value: unknown): RuntimeCommand {
     operation_id: value.operation_id,
     ...(typeof value.idempotency_key === "string" ? { idempotency_key: value.idempotency_key } : {}),
     ...(value.command_type === "encounter.create" || value.command_type === "combat.effect.apply" ||
-      value.command_type === "combat.attack.receipt.apply" || value.command_type === "combat.turn.advance" || value.command_type === "narrative.turn" || value.command_type === "narrative.gm_turn"
+      value.command_type === "combat.attack.receipt.apply" || value.command_type === "combat.turn.advance" ||
+      value.command_type === "combat.opportunity_attacks.query" || value.command_type === "combat.opportunity_attack.resolve" ||
+      value.command_type === "narrative.turn" || value.command_type === "narrative.gm_turn"
       ? { command_type: value.command_type as "encounter.create" | "combat.effect.apply" | "combat.attack.receipt.apply" | "combat.turn.advance" | "narrative.turn" | "narrative.gm_turn" } : {}),
     ...(isRecord(value.expected_revisions) ? { expected_revisions: value.expected_revisions as { combat: number | null } } : {}),
     ...(isRecord(value.payload) ? { payload: value.payload as RuntimeCommand["payload"] } : {}),
@@ -978,6 +1007,71 @@ async function buildSpellReceiptOwnerRequest(
   };
   const requestDigest = await ownerRequestDigest(digestInput);
   return { scopeDigest, request: { ...digestInput, request_id: command.request_id, request_digest: requestDigest } };
+}
+
+async function buildOpportunityAttackQueryOwnerRequest(
+  command: RuntimeCommand,
+  userId: string,
+  scope: { worldId: string; campaignId: string; roomId: string },
+  ownerCommandId: string,
+): Promise<{ request: OwnerDigestInput & { request_id: string; request_digest: string }; scopeDigest: string }> {
+  const scopeDigest=await digestJcs({
+    scope_type:"room",world_id:scope.worldId,campaign_id:scope.campaignId,room_id:scope.roomId,
+  });
+  const digestInput:OwnerDigestInput={
+    contract_version:"GM_OWNER_API_V1",
+    command_id:ownerCommandId,
+    operation_id:command.operation_id,
+    source_engine:"runtime",
+    target_engine:"combat",
+    command_type:"combat.opportunity_attacks.query",
+    scope_type:"room",
+    world_id:scope.worldId,
+    campaign_id:scope.campaignId,
+    room_id:scope.roomId,
+    actor_id:"gm:"+userId,
+    event_id:null,consumer_id:null,
+    idempotency_key:"oa-query:"+scope.roomId+":"+command.operation_id,
+    expected_revision:null,correlation_id:command.operation_id,causation_id:null,
+    payload:{encounter_id:command.payload!.encounter_id!},
+    authorization_context:{
+      issuer:ISSUER,subject:"user:"+userId,capabilities:OPPORTUNITY_ATTACK_QUERY_CAPABILITIES,
+      policy_version:POLICY_VERSION,scope_digest:scopeDigest,audience:AUDIENCE,
+    },
+  };
+  const requestDigest=await ownerRequestDigest(digestInput);
+  return {scopeDigest,request:{...digestInput,request_id:command.request_id,request_digest:requestDigest}};
+}
+
+async function buildOpportunityAttackResolveOwnerRequest(
+  command: RuntimeCommand,
+  userId: string,
+  scope: { worldId: string; campaignId: string; roomId: string },
+): Promise<{ request: OwnerDigestInput & { request_id: string; request_digest: string }; scopeDigest: string }> {
+  const scopeDigest=await digestJcs({
+    scope_type:"room",world_id:scope.worldId,campaign_id:scope.campaignId,room_id:scope.roomId,
+  });
+  const payload=command.payload!;
+  const digestInput:OwnerDigestInput={
+    contract_version:"GM_OWNER_API_V1",
+    command_id:command.operation_id,operation_id:command.operation_id,
+    source_engine:"runtime",target_engine:"combat",
+    command_type:"combat.opportunity_attack.resolve",scope_type:"room",
+    world_id:scope.worldId,campaign_id:scope.campaignId,room_id:scope.roomId,
+    actor_id:"gm:"+userId,event_id:null,consumer_id:null,
+    idempotency_key:command.idempotency_key!,expected_revision:null,
+    correlation_id:command.operation_id,causation_id:null,
+    payload:{
+      encounter_id:payload.encounter_id!,expected_revision:payload.expected_revision!,
+      window_id:payload.window_id!,decision:payload.decision!,
+    },
+    authorization_context:{
+      issuer:ISSUER,subject:"user:"+userId,capabilities:OPPORTUNITY_ATTACK_RESOLVE_CAPABILITIES,
+      policy_version:POLICY_VERSION,scope_digest:scopeDigest,audience:AUDIENCE,
+    },
+  };
+  const requestDigest=await ownerRequestDigest(digestInput);
+  return {scopeDigest,request:{...digestInput,request_id:command.request_id,request_digest:requestDigest}};
 }
 
 async function buildTurnAdvanceOwnerRequest(
@@ -1554,6 +1648,23 @@ export function createHandler(deps: Dependencies = {}) {
         });
       }
 
+      if (command.action === "query_opportunity_attacks") {
+        const ownerCommandId=randomUUID();
+        if(!UUID_RE.test(ownerCommandId))throw new Error("ROOT_OWNER_COMMAND_ID_INVALID");
+        const signer=await readSigningKey(fetchImpl,supabaseUrl,serviceKey,env);
+        const built=await buildOpportunityAttackQueryOwnerRequest(command,userId,scope,ownerCommandId);
+        const attestation=await signOwnerRequest(built.request,built.scopeDigest,signer,now);
+        const ownerResult=await callOwner(
+          fetchImpl,supabaseUrl,serviceKey,"query_opportunity_attacks",built.request,attestation
+        );
+        return result(String(ownerResult.status??"failure"),command.operation_id,{
+          owner_result:ownerResult,
+          pending_opportunity_attacks:ownerResult.pending_opportunity_attacks??ownerResult,
+          scope:{room_id:scope.roomId,world_id:scope.worldId,campaign_id:scope.campaignId},
+          retry:{retryable:false,same_command_only:true,action:"query_opportunity_attacks",retry_after_ms:0},
+        });
+      }
+
       if (command.action === "resolve_initiative") {
         const signer = await readSigningKey(fetchImpl, supabaseUrl, serviceKey, env);
         const built = await buildInitiativeResolveOwnerRequest(command,userId,scope);
@@ -1655,6 +1766,40 @@ export function createHandler(deps: Dependencies = {}) {
           resulting_revision:ownerResult.resulting_revision??null,
           scope:{room_id:scope.roomId,world_id:scope.worldId,campaign_id:scope.campaignId},
           retry:{retryable:false,same_command_only:true,action:"query_operation",retry_after_ms:0},
+        });
+      }
+
+      if (command.action === "resolve_opportunity_attack") {
+        const active=asRecord(await rpc(fetchImpl,supabaseUrl,serviceKey,
+          null,"gm_v5_get_active_encounter_v1",{
+            p_room_id:scope.roomId,p_world_id:scope.worldId,p_campaign_id:scope.campaignId,
+          }),"ACTIVE_ENCOUNTER_INVALID");
+        if(active.status!=="found"||!isRecord(active.encounter)){
+          return result("not_found",command.operation_id,{error_code:"ACTIVE_ENCOUNTER_NOT_FOUND"});
+        }
+        const encounter=active.encounter;
+        if(encounter.encounter_id!==command.payload?.encounter_id||
+           encounter.status!=="active"||
+           encounter.revision!==command.payload?.expected_revision){
+          return result("conflict",command.operation_id,{
+            error_code:"COMBAT_ENCOUNTER_REVISION_MISMATCH",
+            current_revision:encounter.revision??null,
+          });
+        }
+        const signer=await readSigningKey(fetchImpl,supabaseUrl,serviceKey,env);
+        const built=await buildOpportunityAttackResolveOwnerRequest(command,userId,scope);
+        const attestation=await signOwnerRequest(built.request,built.scopeDigest,signer,now);
+        const ownerResult=await callOwner(
+          fetchImpl,supabaseUrl,serviceKey,"resolve_opportunity_attack",built.request,attestation
+        );
+        return result(String(ownerResult.status??"failure"),command.operation_id,{
+          request_id:command.request_id,owner_result:ownerResult,
+          attack_result:ownerResult.attack_result??null,
+          continuation:ownerResult.continuation??null,
+          pending_windows:ownerResult.pending_windows??null,
+          resulting_revision:ownerResult.encounter_revision??ownerResult.resulting_revision??null,
+          scope:{room_id:scope.roomId,world_id:scope.worldId,campaign_id:scope.campaignId},
+          retry:{retryable:false,same_command_only:true,action:"query_opportunity_attacks",retry_after_ms:0},
         });
       }
 
