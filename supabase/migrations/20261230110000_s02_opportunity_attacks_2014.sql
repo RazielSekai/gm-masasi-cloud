@@ -481,6 +481,7 @@ BEGIN
                'position',jsonb_build_object('x',v_x,'y',v_y),
                'to',jsonb_build_object('x',v_next_x,'y',v_next_y),
                'movement_spent_ft',v_move.movement_spent_ft+v_batch_spent,
+               'movement_remaining_ft',v_turn.movement_remaining_ft-v_batch_spent,
                'scene_revision',v_scene_revision,'turn_revision',v_turn_revision,
                'encounter_revision',v_encounter_revision,
                'pending_windows',(SELECT coalesce(jsonb_agg(jsonb_build_object(
@@ -557,6 +558,7 @@ BEGIN
     'from',jsonb_build_object('x',v_move.current_x,'y',v_move.current_y),
     'to',jsonb_build_object('x',v_x,'y',v_y),
     'movement_spent_ft',v_move.movement_spent_ft+v_batch_spent,
+    'movement_remaining_ft',v_turn.movement_remaining_ft-v_batch_spent,
     'scene_revision',v_scene_revision,'turn_revision',v_turn_revision,
     'encounter_revision',v_encounter_revision,'idempotent_replay',false);
   UPDATE gm_combat.pending_movements_2014
