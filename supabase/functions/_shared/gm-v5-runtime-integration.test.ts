@@ -415,7 +415,7 @@ async function makeOwnerHandler(
           combat_result:{status:"committed",resulting_revision:8},
         });
       }
-      if (url.includes("/rest/v1/rpc/gm_v5_get_spell_engine_context_v1")) {
+      if (url.includes("/rest/v1/rpc/gm_v5_get_spell_engine_context_v2")) {
         const args = JSON.parse(String(init?.body || "{}"));
         calls.push({ name:"spell_engine_context",args });
         return json(handlers.spellContext ? handlers.spellContext(args) : { status:"not_configured" });
@@ -2329,6 +2329,27 @@ Deno.test("GM Runtime signs one atomic spell cast command through Combat Owner",
       caster_state:{actor_id:"a1000000-0000-4000-8000-000000000001",actor_type:"player",
         source_revision:4,state_revision:5},
       target_state:{actor_id:"npc:bandit",actor_type:"npc",armor_class:12,state_revision:8},
+      roll_receipts:[
+        {
+          receipt_id:"a8100000-0000-4000-8000-000000000071",
+          parent_receipt_id:args.p_s02_receipt_id,spell_id:"inflict_wounds",
+          effect_id:"inflict_wounds_attack",kind:"attack",scope:"attack_instance",
+          target_id:"npc:bandit",target_state_revision:8,
+          attack_instance_id:"inflict_wounds_attack:attack:1",natural:14,total:18,
+          encounter_id:args.p_encounter_id,encounter_revision:7,sheet_revision:4,
+          operation_id:null,request_digest:null,
+        },
+        {
+          receipt_id:"a8100000-0000-4000-8000-000000000072",
+          parent_receipt_id:args.p_s02_receipt_id,spell_id:"inflict_wounds",
+          effect_id:"inflict_wounds_damage",kind:"damage",scope:"attack_instance",
+          target_id:"npc:bandit",target_state_revision:8,
+          attack_instance_id:"inflict_wounds_attack:attack:1",
+          dice_expression:"3d10",total:17,critical:false,
+          encounter_id:args.p_encounter_id,encounter_revision:7,sheet_revision:4,
+          operation_id:null,request_digest:null,
+        },
+      ],
       resources:{kind:"spell_slot",slot_level:1,slot_total:4,slot_used:0,slot_available:4},
       receipt:{
         id:args.p_s02_receipt_id,
@@ -2440,7 +2461,10 @@ Deno.test("GM Runtime signs one atomic spell cast command through Combat Owner",
   const ownerResult = body.owner_result as Record<string, unknown>;
   const enginePreflight = ownerResult.spell_engine_preflight as Record<string, unknown>;
   if (!enginePreflight || enginePreflight.status !== "resolved" ||
-      enginePreflight.outcome !== "hit" || enginePreflight.damage_events !== 1) {
+      enginePreflight.outcome !== "hit" || enginePreflight.damage_events !== 1 ||
+      !Array.isArray(enginePreflight.spell_roll_receipt_ids) ||
+      enginePreflight.spell_roll_receipt_ids.length !== 2 ||
+      enginePreflight.target_state_revision !== 8) {
     throw new Error("Combat Owner skipped Spell Engine/Resolver preflight: " + JSON.stringify(ownerResult));
   }
   const contextCalls = owner.calls.filter(call => call.name === "spell_engine_context");

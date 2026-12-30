@@ -43,6 +43,26 @@ function context(hit = true) {
     caster_state: { actor_id: "member-1", actor_type: "player", source_revision: 3, state_revision: 4 },
     target_state: { actor_id: "npc:bandit", actor_type: "npc", armor_class: 12, state_revision: 7 },
     resources: { kind: "spell_slot", slot_level: 1, slot_total: 4, slot_used: 0, slot_available: 4 },
+    roll_receipts: [
+      {
+        receipt_id: "31000000-0000-4000-8000-000000000001",
+        parent_receipt_id: "30000000-0000-4000-8000-000000000001",
+        spell_id: "inflict_wounds", effect_id: "inflict_wounds_attack", kind: "attack",
+        scope: "attack_instance", target_id: "npc:bandit", target_state_revision: 7,
+        attack_instance_id: "inflict_wounds_attack:attack:1", natural: hit ? 14 : 3,
+        total: hit ? 18 : 7, encounter_id: "20000000-0000-4000-8000-000000000001",
+        encounter_revision: 8, sheet_revision: 3, operation_id: null, request_digest: null,
+      },
+      ...(hit ? [{
+        receipt_id: "31000000-0000-4000-8000-000000000002",
+        parent_receipt_id: "30000000-0000-4000-8000-000000000001",
+        spell_id: "inflict_wounds", effect_id: "inflict_wounds_damage", kind: "damage",
+        scope: "attack_instance", target_id: "npc:bandit", target_state_revision: 7,
+        attack_instance_id: "inflict_wounds_attack:attack:1", dice_expression: "3d10",
+        total: 17, critical: false, encounter_id: "20000000-0000-4000-8000-000000000001",
+        encounter_revision: 8, sheet_revision: 3, operation_id: null, request_digest: null,
+      }] : []),
+    ],
     receipt: {
       id: "30000000-0000-4000-8000-000000000001",
       result: {
@@ -92,6 +112,29 @@ Deno.test("Spell Engine + Resolver preflight produces no damage event on an S-02
   const summary = result.summary as Record<string, unknown>;
   assertEquals(summary.outcome, "miss");
   assertEquals(summary.damage_events, 0);
+});
+
+Deno.test("stale or cross-target typed child receipts fail closed", async () => {
+  const stale = context(true);
+  stale.roll_receipts[0].target_state_revision = 6;
+  const staleResult = await preflightSpellCast(fetchWith(stale), "https://example.supabase.co", "service-role", request);
+  assertEquals(staleResult.ok, false);
+  assertEquals(staleResult.code, "SPELL_ENGINE_ATTACK_RECEIPT_BINDING_INVALID");
+
+  const crossTarget = context(true);
+  crossTarget.roll_receipts[1].target_id = "npc:other";
+  const targetResult = await preflightSpellCast(fetchWith(crossTarget), "https://example.supabase.co", "service-role", request);
+  assertEquals(targetResult.ok, false);
+  assertEquals(targetResult.code, "SPELL_ENGINE_DAMAGE_RECEIPT_BINDING_INVALID");
+});
+
+Deno.test("typed child receipts cannot be replayed under another operation digest", async () => {
+  const value = context(true);
+  value.roll_receipts[0].operation_id = "13000000-0000-4000-8000-000000000099";
+  value.roll_receipts[0].request_digest = "sha256:" + "b".repeat(64);
+  const result = await preflightSpellCast(fetchWith(value), "https://example.supabase.co", "service-role", request);
+  assertEquals(result.ok, false);
+  assertEquals(result.code, "SPELL_ENGINE_ATTACK_RECEIPT_BINDING_INVALID");
 });
 
 Deno.test("unverified catalog rows fail closed before the owner commit", async () => {

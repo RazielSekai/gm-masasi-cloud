@@ -70,7 +70,7 @@ export async function preflightSpellCast(
   let contextResponse: Response;
   try {
     contextResponse = await fetchImpl(
-      supabaseUrl.replace(/\/+$/, "") + "/rest/v1/rpc/gm_v5_get_spell_engine_context_v1",
+      supabaseUrl.replace(/\/+$/, "") + "/rest/v1/rpc/gm_v5_get_spell_engine_context_v2",
       {
         method: "POST",
         headers: {
@@ -140,9 +140,12 @@ export async function preflightSpellCast(
   const result = receipt.result;
   const targetId = result.target_actor_id;
   const targetAc = target.armor_class;
+  const targetStateRevision = target.state_revision;
+  const typedReceipts = contextValue.roll_receipts;
   const casterLevel = Number(sheet.level);
   const slotLevel = Number(payload.slot_level);
   if (typeof targetId !== "string" || !sameNumber(targetAc, result.target_ac) ||
+      !Number.isSafeInteger(targetStateRevision) || !Array.isArray(typedReceipts) ||
       !Number.isInteger(casterLevel) || casterLevel < 1 || casterLevel > 20 ||
       !Number.isInteger(slotLevel) || slotLevel < 0 || slotLevel > 9 ||
       result.roll_kind !== "spell_attack" || result.spell_id !== spell.id ||
@@ -241,7 +244,35 @@ export async function preflightSpellCast(
     snapshot_revisions: operation.snapshot_revisions,
   };
   const attackInstanceId = String(result.effect_id) + ":attack:1";
-  const expectedAttackId = String(receipt.id) + ":attack";
+  const attackRows = typedReceipts.filter((item: unknown) =>
+    isRecord(item) && item.kind === "attack");
+  const damageRows = typedReceipts.filter((item: unknown) =>
+    isRecord(item) && item.kind === "damage");
+  const expectedChildCount = result.hit === true ? 2 : 1;
+  if (typedReceipts.length !== expectedChildCount || attackRows.length !== 1 ||
+      damageRows.length !== (result.hit === true ? 1 : 0)) {
+    return fail("SPELL_ENGINE_TYPED_RECEIPT_SET_INVALID", "S-02 saldırı/hasar alt makbuz kümesi eksik veya fazla.");
+  }
+  const attackRow = attackRows[0] as AnyRecord;
+  const expectedAttackId = attackRow.receipt_id;
+  if (typeof expectedAttackId !== "string" ||
+      attackRow.parent_receipt_id !== receipt.id ||
+      attackRow.spell_id !== spell.id ||
+      attackRow.effect_id !== result.effect_id ||
+      attackRow.scope !== "attack_instance" ||
+      attackRow.target_id !== targetId ||
+      attackRow.attack_instance_id !== attackInstanceId ||
+      !sameNumber(attackRow.target_state_revision, targetStateRevision) ||
+      !sameNumber(attackRow.encounter_revision, payload.expected_revision) ||
+      !sameNumber(attackRow.sheet_revision, payload.expected_character_revision) ||
+      attackRow.encounter_id !== payload.encounter_id ||
+      !sameNumber(attackRow.natural, result.natural) ||
+      !sameNumber(attackRow.total, result.total) ||
+      (attackRow.operation_id !== null && attackRow.operation_id !== request.operation_id) ||
+      (attackRow.request_digest !== null && attackRow.request_digest !== request.request_digest)) {
+    return fail("SPELL_ENGINE_ATTACK_RECEIPT_BINDING_INVALID", "Saldırı alt makbuzu hedef, büyü, işlem veya snapshot revizyonuyla eşleşmiyor.");
+  }
+
   const rollReceipts: AnyRecord[] = [{
     ...binding,
     receipt_id: expectedAttackId,
@@ -249,36 +280,57 @@ export async function preflightSpellCast(
     kind: "attack",
     scope: "attack_instance",
     target_id: targetId,
+    target_state_revision: targetStateRevision,
     attack_instance_id: attackInstanceId,
-    total: Number(result.total),
-    natural: Number(result.natural),
+    total: Number(attackRow.total),
+    natural: Number(attackRow.natural),
   }];
 
   const damageEffectId = result.damage_effect_id;
+  let damageRow: AnyRecord | null = null;
   if (result.hit === true) {
-    if (typeof damageEffectId !== "string" || !sameNumber(result.damage_total, result.damage_dice_total) ||
+    damageRow = damageRows[0] as AnyRecord;
+    if (typeof damageEffectId !== "string" ||
+        typeof damageRow.receipt_id !== "string" ||
+        damageRow.parent_receipt_id !== receipt.id ||
+        damageRow.spell_id !== spell.id ||
+        damageRow.effect_id !== damageEffectId ||
+        damageRow.scope !== "attack_instance" ||
+        damageRow.target_id !== targetId ||
+        damageRow.attack_instance_id !== attackInstanceId ||
+        !sameNumber(damageRow.target_state_revision, targetStateRevision) ||
+        !sameNumber(damageRow.encounter_revision, payload.expected_revision) ||
+        !sameNumber(damageRow.sheet_revision, payload.expected_character_revision) ||
+        damageRow.encounter_id !== payload.encounter_id ||
+        !sameNumber(damageRow.total, result.damage_total) ||
+        damageRow.dice_expression !== result.damage_dice_formula ||
+        damageRow.critical !== (result.critical === true) ||
+        (damageRow.operation_id !== null && damageRow.operation_id !== request.operation_id) ||
+        (damageRow.request_digest !== null && damageRow.request_digest !== request.request_digest) ||
+        !sameNumber(result.damage_total, result.damage_dice_total) ||
         typeof result.damage_dice_formula !== "string" || typeof result.damage_type !== "string") {
-      return fail("SPELL_ENGINE_DAMAGE_RECEIPT_INVALID", "İsabet makbuzu doğrulanmış hasar alanlarını taşımıyor.");
+      return fail("SPELL_ENGINE_DAMAGE_RECEIPT_BINDING_INVALID", "Hasar alt makbuzu hedef, büyü, işlem veya zar formülüyle eşleşmiyor.");
     }
     const damageEffect = effects.find((effect: AnyRecord) => effect.effect_id === damageEffectId);
     if (!isRecord(damageEffect)) return fail("SPELL_ENGINE_DAMAGE_RECIPE_MISMATCH", "S-02 hasar efekti kanonik katalogda bulunamadı.");
     const baseDice = resolver.damageExpression(damageEffect, spell, slotLevel, casterLevel);
-    if (typeof baseDice !== "string" || baseDice !== result.damage_dice_formula) {
+    if (typeof baseDice !== "string" || baseDice !== damageRow.dice_expression) {
       return fail("SPELL_ENGINE_DAMAGE_FORMULA_MISMATCH", "S-02 zar formülü kanonik Resolver formülüyle eşleşmiyor.");
     }
     const expectedDamageDice = result.critical === true ? resolver.criticalDice(baseDice) : baseDice;
     if (typeof expectedDamageDice !== "string") return fail("SPELL_ENGINE_CRITICAL_FORMULA_INVALID", "Kritik hasar zar formülü çözümlenemedi.");
     rollReceipts.push({
       ...binding,
-      receipt_id: String(receipt.id) + ":damage",
+      receipt_id: damageRow.receipt_id,
       effect_id: damageEffectId,
       kind: "damage",
       scope: "attack_instance",
       target_id: targetId,
+      target_state_revision: targetStateRevision,
       attack_instance_id: attackInstanceId,
       dice_expression: expectedDamageDice,
-      total: Number(result.damage_total),
-      critical: result.critical === true,
+      total: Number(damageRow.total),
+      critical: damageRow.critical === true,
     });
   } else if (result.hit !== false) {
     return fail("SPELL_ENGINE_ATTACK_OUTCOME_INVALID", "S-02 saldırı sonucunda açık isabet/ıskalama bilgisi yok.");
@@ -314,7 +366,11 @@ export async function preflightSpellCast(
     caster_level: casterLevel,
     total_character_level: casterLevel,
     target_snapshots: {
-      [targetId]: { actorId: targetId, armorClass: Number(targetAc) },
+      [targetId]: {
+        actorId: targetId,
+        armorClass: Number(targetAc),
+        stateRevision: Number(targetStateRevision),
+      },
     },
     roll_receipts: rollReceipts,
     verifyReceipt: (candidate: AnyRecord) => {
@@ -323,17 +379,20 @@ export async function preflightSpellCast(
         return candidate.receipt_id === expectedAttackId &&
           candidate.effect_id === result.effect_id &&
           candidate.target_id === targetId &&
+          sameNumber(candidate.target_state_revision, targetStateRevision) &&
           candidate.attack_instance_id === attackInstanceId &&
-          sameNumber(candidate.natural, result.natural) &&
-          sameNumber(candidate.total, result.total);
+          sameNumber(candidate.natural, attackRow.natural) &&
+          sameNumber(candidate.total, attackRow.total);
       }
-      return candidate.receipt_id === String(receipt.id) + ":damage" &&
+      return damageRow !== null &&
+        candidate.receipt_id === damageRow.receipt_id &&
         candidate.effect_id === damageEffectId &&
         candidate.target_id === targetId &&
+        sameNumber(candidate.target_state_revision, targetStateRevision) &&
         candidate.attack_instance_id === attackInstanceId &&
         candidate.dice_expression === (rollReceipts[1]?.dice_expression ?? null) &&
-        sameNumber(candidate.total, result.damage_total) &&
-        candidate.critical === (result.critical === true);
+        sameNumber(candidate.total, damageRow.total) &&
+        candidate.critical === (damageRow.critical === true);
     },
   });
 
@@ -372,6 +431,8 @@ export async function preflightSpellCast(
       operation_id: request.operation_id,
       request_digest: request.request_digest,
       s02_receipt_id: receipt.id,
+      spell_roll_receipt_ids: typedReceipts.map((item: AnyRecord) => item.receipt_id),
+      target_state_revision: targetStateRevision,
       spell_id: spell.id,
       engine_version: "1.2.0",
       resolver_version: "v1",
