@@ -534,4 +534,141 @@ BEGIN
 END;
 $dodge_action_2014$;
 
+
+-- The Dodge effects must reach the actual attack and saving-throw roll owners.
+DO $dodge_roll_effects_2014$
+DECLARE
+  v_room uuid := '16000000-0000-4000-8000-000000000001';
+  v_pc uuid := '16400000-0000-4000-8000-000000000001';
+  v_user uuid := '71000000-0000-4000-8000-000000000001';
+  v_encounter gm_combat.encounters%ROWTYPE;
+  v_roll jsonb;
+  v_definition text;
+  v_turn_no integer;
+BEGIN
+  SELECT * INTO v_encounter FROM gm_combat.encounters
+   WHERE room_id=v_room AND status='active';
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_DODGE_ROLLS_2014_ENCOUNTER_MISSING'; END IF;
+
+  -- Verify the three distinct production attack owners are actually patched:
+  -- player weapon attack, player spell attack, and GM-resolved opportunity attack.
+  v_definition:=pg_get_functiondef('public.s02_roll_gm_weapon_attack_v1(text,text,integer)'::regprocedure);
+  IF position('dodge_attack_disadvantage_2014' IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_DODGE_WEAPON_ATTACK_OWNER_NOT_BOUND';
+  END IF;
+  v_definition:=pg_get_functiondef('public.s02_roll_gm_spell_attack_v1(text,text,integer)'::regprocedure);
+  IF position('dodge_attack_disadvantage_2014' IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_DODGE_SPELL_ATTACK_OWNER_NOT_BOUND';
+  END IF;
+  v_definition:=pg_get_functiondef(
+    'public.gm_v5_resolve_opportunity_attack_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,text)'::regprocedure
+  );
+  IF position('dodge_attack_disadvantage_2014' IN v_definition)=0
+     OR position('v_dodge_disadvantage' IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_DODGE_OPPORTUNITY_ATTACK_OWNER_NOT_BOUND';
+  END IF;
+  v_definition:=pg_get_functiondef('public.s02_roll_gm_spell_save_v1(text,text,integer)'::regprocedure);
+  IF position('v_target.dodge_active' IN v_definition)=0
+     OR position('v_advantage:=true' IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_DODGE_SPELL_SAVE_OWNER_NOT_BOUND';
+  END IF;
+  v_definition:=pg_get_functiondef('public.s02_roll_gm_request(text,text,text,text,integer)'::regprocedure);
+  IF position('v_dodge_dex_advantage' IN v_definition)=0
+     OR position('dodge_dex_advantage' IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_DODGE_GENERAL_DEX_SAVE_OWNER_NOT_BOUND';
+  END IF;
+
+  -- Prove the shared visibility predicate: visible target qualifies, an Invisible
+  -- attacker cannot be seen, and a Blinded dodger cannot see the attacker.
+  UPDATE gm_combat.combatant_states
+     SET conditions='[]'::jsonb,dodge_active=true,hit_points=greatest(hit_points,1),
+         movement_speed_ft=30,state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc::text;
+  UPDATE gm_combat.combatant_states
+     SET conditions='[]'::jsonb,state_revision=state_revision+1
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+     AND actor_id='npc:goblin-scout';
+  UPDATE gm_scene.room_scenes
+     SET scene_json=jsonb_set(coalesce(scene_json,'{}'::jsonb),'{settings,grid}','false'::jsonb,true),
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room;
+  IF gm_scene.dodge_attack_disadvantage_2014(
+       v_room,v_encounter.encounter_id,v_pc::text,'npc:goblin-scout'
+     ) IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'S02_DODGE_VISIBLE_ATTACKER_NOT_DISADVANTAGED';
+  END IF;
+  UPDATE gm_combat.combatant_states
+     SET conditions=jsonb_build_array(jsonb_build_object('condition_id','invisible')),
+         state_revision=state_revision+1
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+     AND actor_id='npc:goblin-scout';
+  IF gm_scene.dodge_attack_disadvantage_2014(
+       v_room,v_encounter.encounter_id,v_pc::text,'npc:goblin-scout'
+     ) IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'S02_DODGE_INVISIBLE_ATTACKER_WRONGLY_SEEN';
+  END IF;
+  UPDATE gm_combat.combatant_states
+     SET conditions='[]'::jsonb,state_revision=state_revision+1
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+     AND actor_id='npc:goblin-scout';
+  UPDATE gm_combat.combatant_states
+     SET conditions=jsonb_build_array(jsonb_build_object('condition_id','blinded')),
+         state_revision=state_revision+1
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc::text;
+  IF gm_scene.dodge_attack_disadvantage_2014(
+       v_room,v_encounter.encounter_id,v_pc::text,'npc:goblin-scout'
+     ) IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'S02_DODGE_BLINDED_DEFENDER_WRONGLY_SEES_ATTACKER';
+  END IF;
+
+  -- A targeted Dexterity saving throw receives advantage while Dodge is active.
+  -- A Dexterity ability check does not receive Dodge's saving-throw benefit.
+  UPDATE gm_combat.combatant_states
+     SET conditions='[]'::jsonb,dodge_active=true,
+         state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc::text;
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claim.sub',v_user::text,true);
+  IF gm_s02.member(v_room) IS DISTINCT FROM v_pc THEN
+    RAISE EXCEPTION 'S02_DODGE_SAVE_PLAYER_MEMBER_MISMATCH';
+  END IF;
+  SELECT turn_no INTO v_turn_no FROM public.dnd_rooms WHERE id=v_room;
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES (
+    v_room,coalesce(v_turn_no,0),NULL,'gm',
+    'Siper Al test kurtarması.'||E'\n'||
+    '[[ZAR_ISTEGI:'||v_pc::text||':dex:10:kurtarma]]',
+    'party'
+  );
+  v_roll:=public.s02_roll_gm_request(
+    'GME2E16','fixture-invite-16','dex','check',0
+  );
+  IF v_roll->'result'->>'ability'<>'dex'
+     OR v_roll->'result'->>'dc'<>'10'
+     OR v_roll->'result'->>'roll_mode'<>'advantage'
+     OR v_roll->'result'->>'dodge_dex_advantage'<>'true'
+     OR jsonb_array_length(v_roll->'result'->'dice')<>2 THEN
+    RAISE EXCEPTION 'S02_DODGE_DEX_SAVING_THROW_NO_ADVANTAGE: %',v_roll;
+  END IF;
+
+  INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
+  VALUES (
+    v_room,coalesce(v_turn_no,0),NULL,'gm',
+    'Siper Al test yetenek kontrolü.'||E'\n'||
+    '[[ZAR_ISTEGI:'||v_pc::text||':dex:10:kontrol:acrobatics]]',
+    'party'
+  );
+  v_roll:=public.s02_roll_gm_request(
+    'GME2E16','fixture-invite-16','dex','check',0
+  );
+  IF v_roll->'result'->>'ability'<>'dex'
+     OR coalesce(v_roll->'result'->>'skill','')<>'acrobatics'
+     OR v_roll->'result'->>'dodge_dex_advantage'<>'false'
+     OR v_roll->'result'->>'roll_mode'<>'normal'
+     OR jsonb_array_length(v_roll->'result'->'dice')<>1 THEN
+    RAISE EXCEPTION 'S02_DODGE_WRONGLY_AFFECTED_DEX_ABILITY_CHECK: %',v_roll;
+  END IF;
+END;
+$dodge_roll_effects_2014$;
+
 ROLLBACK;
