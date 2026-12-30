@@ -309,7 +309,7 @@ def inspect_svg(data: bytes, asset_id: str) -> dict[str, Any]:
                     fail(f"SVG gömülü PNG base64 verisi geçersiz: {asset_id}: {exc}")
                 if len(embedded_png) > MAX_FILE_BYTES or len(embedded_png) < 24:
                     fail(f"SVG gömülü PNG boyutu sınırı aşıldı: {asset_id}")
-                if not embedded_png.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+                if not embedded_png.startswith(b"\x89PNG\r\n\x1a\n"):
                     fail(f"SVG gömülü veri PNG değil: {asset_id}")
                 embedded_width, embedded_height = struct.unpack(">II", embedded_png[16:24])
                 inspect_png(embedded_png, embedded_width, embedded_height, asset_id + "/embedded-png")
