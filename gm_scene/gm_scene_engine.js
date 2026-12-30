@@ -2641,9 +2641,75 @@ function polygonIntersectsRect(poly,rect){
  const q=[{x:rect.x,y:rect.y},{x:rect.x+rect.w,y:rect.y},{x:rect.x+rect.w,y:rect.y+rect.h},{x:rect.x,y:rect.y+rect.h}];
  return polygonsOverlap(poly,q);
 }
+function collectWallSegments(value,out){
+ if(!value)return;
+ if(Array.isArray(value)){
+  if(value.length===4&&value.every(Number.isFinite)){
+   out.push({a:{x:value[0],y:value[1]},b:{x:value[2],y:value[3]}});
+   return;
+  }
+  if(value.length>=2&&value.every(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y))){
+   for(let i=1;i<value.length;i++)out.push({a:value[i-1],b:value[i]});
+   return;
+  }
+  value.forEach(v=>collectWallSegments(v,out));
+  return;
+ }
+ if(typeof value!=='object')return;
+ if(['x1','y1','x2','y2'].every(k=>Number.isFinite(value[k]))){
+  out.push({a:{x:value.x1,y:value.y1},b:{x:value.x2,y:value.y2}});
+  return;
+ }
+ if(value.a&&value.b&&Number.isFinite(value.a.x)&&Number.isFinite(value.a.y)&&Number.isFinite(value.b.x)&&Number.isFinite(value.b.y)){
+  out.push({a:value.a,b:value.b});
+  return;
+ }
+ if(['x','y','w','h'].every(k=>Number.isFinite(value[k]))&&value.w>0&&value.h>0){
+  const x=value.x,y=value.y,w=value.w,h=value.h;
+  out.push(
+   {a:{x,y},b:{x:x+w,y}},
+   {a:{x:x+w,y},b:{x:x+w,y:y+h}},
+   {a:{x:x+w,y:y+h},b:{x,y:y+h}},
+   {a:{x,y:y+h},b:{x,y}}
+  );
+ }
+}
+function wallSegmentBufferPolygon(segment,halfWidth){
+ const dx=segment.b.x-segment.a.x,dy=segment.b.y-segment.a.y,length=Math.hypot(dx,dy);
+ if(length<1e-8)return null;
+ const nx=-dy/length*halfWidth,ny=dx/length*halfWidth,a=segment.a,b=segment.b;
+ return[
+  {x:a.x+nx,y:a.y+ny},{x:b.x+nx,y:b.y+ny},
+  {x:b.x-nx,y:b.y-ny},{x:a.x-nx,y:a.y-ny}
+ ];
+}
+function polygonInsideRect(poly,rect){
+ return poly.every(p=>p.x>=rect.x-1e-8&&p.x<=rect.x+rect.w+1e-8&&p.y>=rect.y-1e-8&&p.y<=rect.y+rect.h+1e-8);
+}
 function placementRouteConflict(scene,asset,pose,visualPolygon){
- if(asset.placementType!=='floor')return{code:'unsupported-placement-type',message:'Otomatik yerleşim şimdilik yalnızca zemin objelerinde destekleniyor.'};
- const g=scene.geometry||{},radius=Math.hypot(asset.visualFootprintW||asset.footprintW,asset.visualFootprintH||asset.footprintH)*.5;
+ const g=scene.geometry||{},placementType=asset.placementType;
+ if(placementType==='wall'||placementType==='wall_mount'){
+  const segments=[];
+  collectWallSegments(g.walls,segments);
+  collectWallSegments(g.wall,segments);
+  if(!segments.length)return{code:'wall-surface-unavailable',message:'Bu mekânın geometrisinde doğrulanabilir duvar çizgisi yok.'};
+  const touchesWall=segments.some(segment=>{
+   const buffer=wallSegmentBufferPolygon(segment,.35);
+   return buffer&&polygonsOverlap(visualPolygon,buffer);
+  });
+  if(!touchesWall)return{code:'wall-surface-mismatch',message:'Duvar objesi bir duvar çizgisine temas etmiyor.'};
+  return null;
+ }
+ if(placementType==='deck'){
+  const deck=g.deck;
+  if(!deck||!['x','y','w','h'].every(k=>Number.isFinite(deck[k]))||deck.w<=0||deck.h<=0)
+   return{code:'deck-surface-unavailable',message:'Bu mekânın geometrisinde doğrulanabilir güverte alanı yok.'};
+  if(!polygonInsideRect(visualPolygon,deck))
+   return{code:'deck-surface-mismatch',message:'Güverte objesinin görsel alanı güverte sınırları dışına taşıyor.'};
+  return null;
+ }
+ if(placementType!=='floor')return{code:'unsupported-placement-type',message:'Bu yerleşim türü için bu mekânda henüz doğrulanabilir yüzey kuralı yok.'};
+ const radius=Math.hypot(asset.visualFootprintW||asset.footprintW,asset.visualFootprintH||asset.footprintH)*.5;
  if(Array.isArray(g.grid)){
   const xs=visualPolygon.map(p=>p.x),ys=visualPolygon.map(p=>p.y);
   const x0=Math.max(0,Math.floor(Math.min(...xs))),x1=Math.min(scene.width-1,Math.floor(Math.max(...xs)-1e-8));
