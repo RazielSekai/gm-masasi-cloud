@@ -1677,9 +1677,7 @@
             "ability": "dexterity",
             "success": "Başarılı kurtarmada hasar alınmaz.",
             "failure": "Başarısız kurtarmada kuvvet hasarı alınır.",
-            "special_text": null,
-            "damage_on_success": "none",
-            "damage_on_failure": "full"
+            "special_text": null
           },
           "damage": {
             "dice": "1d6",
