@@ -1,0 +1,227 @@
+{
+  "schema_version": "spell-save-damage-outcomes.v1",
+  "ruleset": "D&D 5e 2014",
+  "description": "Kanonik büyü kayıtlarına dokunmadan, hasar türündeki kurtarma atışı etkilerinin makinece uygulanabilir sonucunu tanımlar. success_text/failure_text, 5eTürkçe görünen metinle birebir eşleşme için tutulur. needs_review kayıtlar üretim kataloğuna alınmaz.",
+  "entries": [
+    {
+      "spell_id": "acid_splash",
+      "effect_id": "acid_splash_dexterity_save_damage",
+      "status": "verified",
+      "ability": "dexterity",
+      "success_text": "Hasar yok.",
+      "failure_text": "1d6 asit hasarı (karakter seviyesine göre yükselir).",
+      "damage_on_success": "none",
+      "damage_on_failure": "full"
+    },
+    {
+      "spell_id": "poison_spray",
+      "effect_id": "poison_spray_constitution_save_damage",
+      "status": "verified",
+      "ability": "constitution",
+      "success_text": "Başarılı kurtarmada hasar almaz.",
+      "failure_text": "Başarısız kurtarmada seviyeye uygun zehir hasarı alır.",
+      "damage_on_success": "none",
+      "damage_on_failure": "full"
+    },
+    {
+      "spell_id": "sacred_flame",
+      "effect_id": "sacred_flame_dexterity_save_radiant_damage",
+      "status": "verified",
+      "ability": "dexterity",
+      "success_text": "Başarılı kurtarmada hasar almaz.",
+      "failure_text": "Başarısız kurtarmada seviyeye uygun radyant hasarı alır.",
+      "damage_on_success": "none",
+      "damage_on_failure": "full"
+    },
+    {
+      "spell_id": "vicious_mockery",
+      "effect_id": "vicious_mockery_wisdom_save_psychic_damage",
+      "status": "verified",
+      "ability": "wisdom",
+      "success_text": "Başarılı kurtarmada hasar ve dezavantaj uygulanmaz.",
+      "failure_text": "Başarısız kurtarmada seviyeye uygun psişik hasar alır.",
+      "damage_on_success": "none",
+      "damage_on_failure": "full"
+    },
+    {
+      "spell_id": "create_bonfire",
+      "effect_id": "create_bonfire_dexterity_save_fire_damage",
+      "status": "verified",
+      "ability": "dexterity",
+      "success_text": "Başarılı kurtarmada hasar alınmaz.",
+      "failure_text": "Başarısız kurtarmada ateş hasarı alınır.",
+      "damage_on_success": "none",
+      "damage_on_failure": "full"
+    },
+    {
+      "spell_id": "create_bonfire",
+      "effect_id": "create_bonfire_area_entered_damage",
+      "status": "verified",
+      "ability": "dexterity",
+      "success_text": "Başarılı kurtarmada hasar alınmaz.",
+      "failure_text": "Başarısız kurtarmada ateş hasarı alınır.",
+      "damage_on_success": "none",
+      "damage_on_failure": "full"
+    },
+    {
+      "spell_id": "create_bonfire",
+      "effect_id": "create_bonfire_turn_ended_in_area_damage",
+      "status": "verified",
+      "ability": "dexterity",
+      "success_text": "Başarılı kurtarmada hasar alınmaz.",
+      "failure_text": "Başarısız kurtarmada ateş hasarı alınır.",
+      "damage_on_success": "none",
+      "damage_on_failure": "full"
+    },
+    {
+      "spell_id": "frostbite",
+      "effect_id": "frostbite_constitution_save_cold_damage",
+      "status": "verified",
+      "ability": "constitution",
+      "success_text": "Başarılı kurtarmada hasar alınmaz.",
+      "failure_text": "Başarısız kurtarmada soğuk hasarı alınır.",
+      "damage_on_success": "none",
+      "damage_on_failure": "full"
+    },
+    {
+      "spell_id": "infestation",
+      "effect_id": "infestation_constitution_save_poison_damage",
+      "status": "verified",
+      "ability": "constitution",
+      "success_text": "Başarılı kurtarmada hasar ve hareket uygulanmaz.",
+      "failure_text": "Başarısız kurtarmada zehir hasarı ve uygun koşullarda hareket uygulanır.",
+      "damage_on_success": "none",
+      "damage_on_failure": "full"
+    },
+    {
+      "spell_id": "thunderclap",
+      "effect_id": "thunderclap_constitution_save_thunder_damage",
+      "status": "verified",
+      "ability": "constitution",
+      "success_text": "Başarılı kurtarmada hasar alınmaz.",
+      "failure_text": "Başarısız kurtarmada ses hasarı alınır.",
+      "damage_on_success": "none",
+      "damage_on_failure": "full"
+    },
+    {
+      "spell_id": "toll_the_dead",
+      "effect_id": "toll_the_dead_full_hp_wisdom_save_necrotic_damage",
+      "status": "verified",
+      "ability": "wisdom",
+      "success_text": "Başarılı kurtarmada hasar uygulanmaz.",
+      "failure_text": "Başarısız kurtarmada belirtilen etki uygulanır.",
+      "damage_on_success": "none",
+      "damage_on_failure": "full"
+    },
+    {
+      "spell_id": "toll_the_dead",
+      "effect_id": "toll_the_dead_missing_hp_wisdom_save_necrotic_damage",
+      "status": "verified",
+      "ability": "wisdom",
+      "success_text": "Başarılı kurtarmada hasar uygulanmaz.",
+      "failure_text": "Başarısız kurtarmada belirtilen etki uygulanır.",
+      "damage_on_success": "none",
+      "damage_on_failure": "full"
+    },
+    {
+      "spell_id": "word_of_radiance",
+      "effect_id": "word_of_radiance_selected_creatures_constitution_save_radiant_damage",
+      "status": "verified",
+      "ability": "constitution",
+      "success_text": "Başarılı kurtarmada hasar alınmaz.",
+      "failure_text": "Başarısız kurtarmada ışık hasarı alınır.",
+      "damage_on_success": "none",
+      "damage_on_failure": "full"
+    },
+    {
+      "spell_id": "sword_burst",
+      "effect_id": "sword_burst_dexterity_save_force_damage",
+      "status": "verified",
+      "ability": "dexterity",
+      "success_text": "Başarılı kurtarmada hasar alınmaz.",
+      "failure_text": "Başarısız kurtarmada kuvvet hasarı alınır.",
+      "damage_on_success": "none",
+      "damage_on_failure": "full"
+    },
+    {
+      "spell_id": "arms_of_hadar",
+      "effect_id": "arms_of_hadar_strength_save_necrotic_damage",
+      "status": "verified",
+      "ability": "strength",
+      "success_text": "Başarılı kurtarmada hasarın yarısı alınır.",
+      "failure_text": "Başarısız kurtarmada tam hasar alınır.",
+      "damage_on_success": "half",
+      "damage_on_failure": "full"
+    },
+    {
+      "spell_id": "burning_hands",
+      "effect_id": "burning_hands_cone_dexterity_save_fire_damage",
+      "status": "verified",
+      "ability": "dexterity",
+      "success_text": "Başarılı kurtarmada yarım hasar alınır.",
+      "failure_text": "Başarısız kurtarmada tam hasar alınır.",
+      "damage_on_success": "half",
+      "damage_on_failure": "full"
+    },
+    {
+      "spell_id": "catapult",
+      "effect_id": "catapult_projectile_impact_damage",
+      "status": "needs_review",
+      "ability": "dexterity",
+      "success_text": "Yaratık başarılı kurtarmada nesneden kaçar; nesne uçuşuna devam eder.",
+      "failure_text": "Başarısız kurtarmada nesne hedefe çarpar ve durur; nesne ile hedef 3d8 bludgeoning hasar alır.",
+      "damage_on_success": "none",
+      "damage_on_failure": "full"
+    },
+    {
+      "spell_id": "dissonant_whispers",
+      "effect_id": "dissonant_whispers_damage",
+      "status": "verified",
+      "ability": "wisdom",
+      "success_text": "Başarıda yarım hasar.",
+      "failure_text": "Başarısızlıkta tam hasar ve kaçış.",
+      "damage_on_success": "half",
+      "damage_on_failure": "full"
+    },
+    {
+      "spell_id": "earth_tremor",
+      "effect_id": "earth_tremor_damage_prone",
+      "status": "needs_review",
+      "ability": "dexterity",
+      "success_text": "Başarıda hasar ve düşme yok.",
+      "failure_text": "Başarısızlıkta tam hasar ve prone.",
+      "damage_on_success": "none",
+      "damage_on_failure": "full"
+    },
+    {
+      "spell_id": "hail_of_thorns",
+      "effect_id": "hail_of_thorns_splash_damage",
+      "status": "verified",
+      "ability": "dexterity",
+      "success_text": "Başarıda yarım hasar.",
+      "failure_text": "Başarısızlıkta tam hasar.",
+      "damage_on_success": "half",
+      "damage_on_failure": "full"
+    },
+    {
+      "spell_id": "hellish_rebuke",
+      "effect_id": "hellish_rebuke_fire_damage",
+      "status": "verified",
+      "ability": "dexterity",
+      "success_text": "Başarıda yarım hasar.",
+      "failure_text": "Başarısızlıkta tam hasar.",
+      "damage_on_success": "half",
+      "damage_on_failure": "full"
+    },
+    {
+      "spell_id": "ice_knife",
+      "effect_id": "ice_knife_explosion",
+      "status": "needs_review",
+      "ability": "dexterity",
+      "success_text": "Başarıda hasar yok.",
+      "failure_text": "Başarısızlıkta tam cold hasarı.",
+      "damage_on_success": "none",
+      "damage_on_failure": "full"
+    }
+  ]
+}
