@@ -197,8 +197,52 @@ test('Grid tabanlı zindanlarda duvar ve koridor hücreleri otomatik yerleşime 
  assert.equal(E.auditScenePlacements(copy,ASSETS).issues.length,0);
 });
 
-test('Duvar veya su gibi henüz özel yerleşim kuralı olmayan objeler rastgele zemine konmuyor',()=>{
- const door={...ASSETS.assets[5]};
+test('Duvar ve duvar askısı objeleri yalnızca gerçek duvar çizgisine temas ettiğinde geçerli',()=>{
+ for(const placementType of ['wall','wall_mount']){
+  const asset={...ASSETS.assets[5],assetId:'profile.'+placementType,placementType};
+  const manifest={manifestVersion:1,assets:[asset]};
+  const onWall=scene('WALL-VALID-'+placementType);
+  onWall.geometry={walls:[[3,8,37,8]]};
+  const request={kind:'object',assetId:asset.assetId,assetVersion:asset.version,x:15,y:8};
+  assert.equal(E.findFreePlacement(onWall,request,manifest),null,'Duvar objesi otomatik konumlandırılmamalı');
+  E.addEntity(onWall,{...request,id:'e-on-wall'},manifest);
+  assert.equal(E.auditScenePlacements(onWall,manifest).issues.length,0,'Duvar çizgisine temas eden obje geçerli olmalı');
+
+  const away=scene('WALL-AWAY-'+placementType);
+  away.geometry={walls:[[3,8,37,8]]};
+  E.addEntity(away,{...request,id:'e-away',y:14},manifest);
+  assert.ok(E.auditScenePlacements(away,manifest).issues.some(issue=>issue.code==='wall-surface-mismatch'));
+
+  const rectangle=scene('WALL-RECT-'+placementType);
+  rectangle.geometry={wall:{x:5,y:5,w:20,h:10}};
+  E.addEntity(rectangle,{...request,id:'e-wall-rect',x:5,y:10},manifest);
+  assert.equal(E.auditScenePlacements(rectangle,manifest).issues.length,0,'Dikdörtgen duvar sınırı da tanınmalı');
+ }
+});
+
+test('Güverte objeleri güverte alanı içinde doğrulanıyor ancak otomatik yerleştirilmiyor',()=>{
+ const deckAsset={...ASSETS.assets[0],assetId:'profile.deck-crate',placementType:'deck'};
+ const manifest={manifestVersion:1,assets:[deckAsset]};
+ const s=scene('DECK-VALID');
+ s.geometry={deck:{x:5,y:5,w:20,h:15}};
+ const request={kind:'object',assetId:deckAsset.assetId,assetVersion:deckAsset.version,x:15,y:10};
+ assert.equal(E.findFreePlacement(s,request,manifest),null,'Güverte objesi otomatik konumlandırılmamalı');
+ E.addEntity(s,{...request,id:'e-deck-in'},manifest);
+ assert.equal(E.auditScenePlacements(s,manifest).issues.length,0,'Güverte alanı içindeki obje geçerli olmalı');
+
+ const outside=scene('DECK-OUTSIDE');
+ outside.geometry={deck:{x:5,y:5,w:20,h:15}};
+ E.addEntity(outside,{...request,id:'e-deck-out',x:4},manifest);
+ assert.ok(E.auditScenePlacements(outside,manifest).issues.some(issue=>issue.code==='deck-surface-mismatch'));
+
+ const noDeck=scene('DECK-MISSING');
+ noDeck.geometry={};
+ E.addEntity(noDeck,{...request,id:'e-deck-missing'},manifest);
+ assert.ok(E.auditScenePlacements(noDeck,manifest).issues.some(issue=>issue.code==='deck-surface-unavailable'));
+});
+
+test('Su gibi henüz özel yerleşim kuralı olmayan objeler rastgele zemine konmuyor',()=>{
+ const door={...ASSETS.assets[5],assetId:'profile.water',placementType:'water'};
  const manifest={manifestVersion:1,assets:[door]};
  const r=scene('NO-RANDOM-WALL');
  assert.equal(E.findFreePlacement(r,{kind:'object',assetId:door.assetId,assetVersion:door.version,x:10,y:10},manifest),null);
@@ -232,8 +276,49 @@ test('Yoğun objeli han yerleşimi çoklu seed altında çakışmasız ve determ
  }
 });
 
-test('Duvar, duvar askısı, su, güverte, çatı ve tavan objeleri zemine otomatik yönlendirilmiyor',()=>{
- for(const placementType of ['wall','wall_mount','water','deck','roof','ceiling']){
+test('Gemi, malikâne ve kale üreticilerinin gerçek duvar çizgileri doğrulanıyor',()=>{
+ for(const type of ['gemi','malikane','kale']){
+  for(const placementType of ['wall','wall_mount']){
+   const s=E.generateScene({type,seed:'REAL-WALL-'+type+'-'+placementType});
+   const segment=(s.geometry.walls||[]).find(line=>Array.isArray(line)&&line.length===4&&line.every(Number.isFinite));
+   assert.ok(segment,type+' üreticisi duvar segmenti vermeli');
+   const asset={...ASSETS.assets[5],assetId:'real.'+type+'.'+placementType,placementType};
+   const manifest={manifestVersion:1,assets:[asset]};
+   const x=(segment[0]+segment[2])/2,y=(segment[1]+segment[3])/2;
+   E.addEntity(s,{kind:'object',id:'e-real-wall',assetId:asset.assetId,assetVersion:asset.version,x,y},manifest);
+   assert.equal(E.auditScenePlacements(s,manifest).issues.length,0,type+'/'+placementType+' duvar segmenti kabul edilmeli');
+  }
+ }
+});
+
+test('Kale kapı açıklığı, çevre duvar dikdörtgeninin yedek kenarıyla kapatılmıyor',()=>{
+ const s=E.generateScene({type:'kale',seed:'FORTRESS-GATE-GAP'});
+ const asset={...ASSETS.assets[5],assetId:'real.fortress.gate-panel',placementType:'wall'};
+ const manifest={manifestVersion:1,assets:[asset]};
+ const gate=s.geometry.gate,wall=s.geometry.wall;
+ const request={kind:'object',assetId:asset.assetId,assetVersion:asset.version,x:gate.x+gate.w/2,y:wall.y+wall.h};
+ E.addEntity(s,{...request,id:'e-gate-gap'},manifest);
+ const audit=E.auditScenePlacements(s,manifest);
+ assert.ok(audit.issues.some(issue=>issue.code==='wall-surface-mismatch'),'Kapı açıklığı duvar yüzeyi sayılmamalı');
+});
+
+test('Gemi üreticisinin gerçek deck alanı güverte nesneleri için kullanılıyor',()=>{
+ const s=E.generateScene({type:'gemi',seed:'REAL-DECK-SURFACE'});
+ const deck=s.geometry.deck;
+ assert.ok(deck&&Number.isFinite(deck.x)&&Number.isFinite(deck.y)&&Number.isFinite(deck.w)&&Number.isFinite(deck.h));
+ const asset={...ASSETS.assets[0],assetId:'real.ship.deck-crate',placementType:'deck'};
+ const manifest={manifestVersion:1,assets:[asset]};
+ const request={kind:'object',assetId:asset.assetId,assetVersion:asset.version,x:deck.x+deck.w/2,y:deck.y+deck.h/2};
+ E.addEntity(s,{...request,id:'e-real-deck'},manifest);
+ assert.equal(E.auditScenePlacements(s,manifest).issues.length,0);
+ const outside=E.generateScene({type:'gemi',seed:'REAL-DECK-OUTSIDE'});
+ const outsideDeck=outside.geometry.deck;
+ E.addEntity(outside,{...request,id:'e-real-deck-out',x:outsideDeck.x-1.5,y:outsideDeck.y+outsideDeck.h/2},manifest);
+ assert.ok(E.auditScenePlacements(outside,manifest).issues.some(issue=>issue.code==='deck-surface-mismatch'));
+});
+
+test('Su, çatı ve tavan objeleri için yüzey kuralı yoksa güvenli hata veriliyor',()=>{
+ for(const placementType of ['water','roof','ceiling']){
   const asset={...ASSETS.assets[5],assetId:'profile.'+placementType,placementType};
   const manifest={manifestVersion:1,assets:[asset]};
   const r=scene('NON-FLOOR-'+placementType);
@@ -244,4 +329,4 @@ test('Duvar, duvar askısı, su, güverte, çatı ve tavan objeleri zemine otoma
   assert.ok(E.auditScenePlacements(r,manifest).issues.some(issue=>issue.code==='unsupported-placement-type'));
  }
 });
-process.stdout.write('\n'+passed+'/19 asset yerleşim kabul testi başarılı.\n');
+process.stdout.write('\n'+passed+'/24 asset yerleşim kabul testi başarılı.\n');
