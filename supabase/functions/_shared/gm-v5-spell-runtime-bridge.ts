@@ -1,0 +1,384 @@
+import "./gm-v5-spell-engine.v1.js";
+import "./gm-v5-spell-resolver.v1.js";
+import "./gm-v5-spell-catalog-adapter.v1.js";
+
+type AnyRecord = Record<string, unknown>;
+type EngineApi = { prepareCast(input: AnyRecord): AnyRecord };
+type ResolverApi = {
+  resolve(input: AnyRecord): AnyRecord;
+  damageExpression(effect: AnyRecord, spell: AnyRecord, slotLevel: number, casterLevel: number): string | null;
+  criticalDice(expression: string): string | null;
+};
+type CatalogApi = { adaptCatalogRow(row: AnyRecord, overlay?: unknown): AnyRecord };
+type RuntimeGlobals = {
+  GMSpellEngineV1?: EngineApi;
+  GMSpellResolverV1?: ResolverApi;
+  GMSpellCatalogAdapterV1?: CatalogApi;
+};
+
+function isRecord(value: unknown): value is AnyRecord {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+function sameNumber(a: unknown, b: unknown): boolean {
+  return typeof a === "number" && Number.isSafeInteger(a) &&
+    typeof b === "number" && Number.isSafeInteger(b) && a === b;
+}
+function fail(code: string, message: string, status = 400): AnyRecord {
+  return { ok: false, status, code, message };
+}
+function jsonResponse(value: unknown, status = 200): Response {
+  return new Response(JSON.stringify(value), {
+    status,
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+  });
+}
+
+export type SpellPreflightRequest = {
+  room_id: string;
+  world_id: string;
+  campaign_id: string;
+  operation_id: string;
+  request_digest: string;
+  payload: AnyRecord;
+};
+
+export async function preflightSpellCast(
+  fetchImpl: typeof fetch,
+  supabaseUrl: string,
+  serviceKey: string,
+  request: SpellPreflightRequest,
+): Promise<AnyRecord> {
+  const payload = request.payload;
+  const receiptId = payload.s02_receipt_id;
+  if (typeof receiptId !== "string") return fail("SPELL_ENGINE_S02_RECEIPT_REQUIRED", "Spell Engine preflight yalnız S-02 makbuzlu saldırı büyülerinde çalışır.");
+  const contextArgs = {
+    p_room_id: request.room_id,
+    p_world_id: request.world_id,
+    p_campaign_id: request.campaign_id,
+    p_encounter_id: payload.encounter_id,
+    p_expected_revision: payload.expected_revision,
+    p_expected_character_revision: payload.expected_character_revision,
+    p_expected_turn_revision: payload.expected_turn_revision,
+    p_caster_member_id: payload.caster_member_id,
+    p_spell_id: payload.spell_id,
+    p_slot_level: payload.slot_level,
+    p_s02_receipt_id: receiptId,
+    p_operation_id: request.operation_id,
+    p_request_digest: request.request_digest,
+  };
+
+  let contextResponse: Response;
+  try {
+    contextResponse = await fetchImpl(
+      supabaseUrl.replace(/\/+$/, "") + "/rest/v1/rpc/gm_v5_get_spell_engine_context_v1",
+      {
+        method: "POST",
+        headers: {
+          apikey: serviceKey,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify(contextArgs),
+        cache: "no-store",
+      },
+    );
+  } catch {
+    return fail("SPELL_ENGINE_CONTEXT_UNAVAILABLE", "Büyü için yetkili savaş bağlamına ulaşılamadı.", 503);
+  }
+  if (!contextResponse.ok) {
+    const detail = await contextResponse.text().catch(() => "");
+    const safeCode = detail.match(/SPELL_ENGINE_[A-Z0-9_]+/)?.[0] ?? "SPELL_ENGINE_CONTEXT_REJECTED";
+    return fail(safeCode, "S-02 makbuzu veya canlı savaş bağlamı doğrulanamadı.");
+  }
+  const contextValue = await contextResponse.json().catch(() => null);
+  if (!isRecord(contextValue)) return fail("SPELL_ENGINE_CONTEXT_RESPONSE_INVALID", "Yetkili büyü bağlamı geçerli bir nesne değil.", 502);
+
+  if (contextValue.status === "duplicate") {
+    return {
+      ok: true,
+      summary: {
+        status: "duplicate",
+        operation_id: request.operation_id,
+        s02_receipt_id: receiptId,
+        engine_version: "1.2.0",
+        resolver_version: "v1",
+      },
+    };
+  }
+  if (contextValue.status !== "ready") return fail("SPELL_ENGINE_CONTEXT_NOT_READY", "Yetkili büyü bağlamı kullanıma hazır değil.", 409);
+
+  const globals = globalThis as unknown as RuntimeGlobals;
+  const engine = globals.GMSpellEngineV1;
+  const resolver = globals.GMSpellResolverV1;
+  const catalog = globals.GMSpellCatalogAdapterV1;
+  if (!engine || !resolver || !catalog) {
+    return fail("SPELL_ENGINE_BUNDLE_MISSING", "Spell Engine/Resolver/kanonik katalog adapter paketi yüklenemedi.", 500);
+  }
+
+  const adapted = catalog.adaptCatalogRow(contextValue.catalog_row as AnyRecord, null);
+  if (!isRecord(adapted) || adapted.ok !== true || !isRecord(adapted.spell)) {
+    return fail(
+      typeof adapted?.code === "string" ? adapted.code : "SPELL_ENGINE_CATALOG_ADAPTER_REJECTED",
+      typeof adapted?.message === "string" ? adapted.message : "Doğrulanmış 2014 büyü kaydı Engine biçimine çevrilemedi.",
+    );
+  }
+  const spell = adapted.spell as AnyRecord;
+  const effects = Array.isArray(spell.effects) ? spell.effects as AnyRecord[] : [];
+  if (spell.id !== payload.spell_id || spell.ruleset !== "dnd5e-2014" || effects.length === 0) {
+    return fail("SPELL_ENGINE_CATALOG_BINDING_MISMATCH", "Kanonik büyü kaydı komuttaki büyü kimliğiyle eşleşmiyor.");
+  }
+  const sheet = contextValue.approved_sheet;
+  const turn = contextValue.turn;
+  const target = contextValue.target_state;
+  const receipt = contextValue.receipt;
+  const resources = contextValue.resources;
+  if (!isRecord(sheet) || !isRecord(sheet.spellcasting) || !isRecord(turn) ||
+      !isRecord(target) || !isRecord(receipt) || !isRecord(receipt.result) || !isRecord(resources)) {
+    return fail("SPELL_ENGINE_CONTEXT_SHAPE_INVALID", "Karakter, sıra, hedef veya S-02 makbuz snapshot'ı eksik.", 502);
+  }
+
+  const result = receipt.result;
+  const targetId = result.target_actor_id;
+  const targetAc = target.armor_class;
+  const casterLevel = Number(sheet.level);
+  const slotLevel = Number(payload.slot_level);
+  if (typeof targetId !== "string" || !sameNumber(targetAc, result.target_ac) ||
+      !Number.isInteger(casterLevel) || casterLevel < 1 || casterLevel > 20 ||
+      !Number.isInteger(slotLevel) || slotLevel < 0 || slotLevel > 9 ||
+      result.roll_kind !== "spell_attack" || result.spell_id !== spell.id ||
+      result.encounter_id !== payload.encounter_id ||
+      !sameNumber(result.encounter_revision, payload.expected_revision) ||
+      !sameNumber(result.sheet_revision, payload.expected_character_revision) ||
+      !sameNumber(result.slot_level, slotLevel)) {
+    return fail("SPELL_ENGINE_S02_RECEIPT_CONTEXT_MISMATCH", "S-02 sonucu büyü, hedef veya snapshot revizyonlarıyla eşleşmiyor.");
+  }
+  if (effects.some((effect: AnyRecord) => isRecord(effect.save))) {
+    return fail("SPELL_ENGINE_SAVE_RECEIPT_NOT_SUPPORTED", "Bu ilk bağlantı dilimi saldırı makbuzlarını kapsıyor; kurtulma atışı gerektiren büyüler kapalı tutuldu.");
+  }
+  if (effects.some((effect: AnyRecord) =>
+      effect.kind !== "attack" && effect.kind !== "damage" &&
+      !(isRecord(effect.trigger) && effect.trigger.event_type === "attack_resolved" &&
+        effect.kind === "damage"))) {
+    return fail("SPELL_ENGINE_EFFECT_NOT_SUPPORTED", "Büyü tarifi Resolver'ın mevcut güvenli saldırı/hasar kapsamının dışında.");
+  }
+  const primaryEffect = effects.find((effect: AnyRecord) =>
+    effect.kind === "attack" && effect.effect_id === result.effect_id);
+  if (!isRecord(primaryEffect)) return fail("SPELL_ENGINE_ATTACK_RECIPE_MISMATCH", "S-02 saldırısı kanonik büyünün saldırı efektine bağlanamadı.");
+  const hasUnsupportedObjectOrSideEffect = effects.some((effect: AnyRecord) =>
+    effect.kind !== "attack" && effect.kind !== "damage");
+  if (hasUnsupportedObjectOrSideEffect) {
+    return fail("SPELL_ENGINE_EFFECT_NOT_SUPPORTED", "Büyüde saldırı/hasar dışı ek bir etki bulunduğundan güvenli preflight yapılmadı.");
+  }
+
+  const operation = {
+    state: "resolving",
+    operation_id: request.operation_id,
+    request_digest: request.request_digest,
+    room_code: request.room_id,
+    member_id: String(payload.caster_member_id),
+    caster_id: String(payload.caster_member_id),
+    spell_id: String(payload.spell_id),
+    snapshot_revisions: {
+      character: Number(payload.expected_character_revision),
+      combat: Number(payload.expected_revision),
+    },
+  };
+  const planInput: AnyRecord = {
+    operation,
+    action_run_id: request.operation_id,
+    spell,
+    slot_level: slotLevel,
+    caster: {
+      total_character_level: casterLevel,
+      spellcasting: sheet.spellcasting,
+    },
+    action_economy: {
+      action: turn.action_used !== true,
+      bonus: turn.bonus_action_used !== true,
+      reaction: turn.reaction_used !== true,
+    },
+    target_ids: [targetId],
+    target_validation: "valid",
+    attack_target_ids: { [String(result.effect_id)]: [targetId] },
+    component_check: payload.components_validated === true ? "valid" : undefined,
+  };
+  if (slotLevel > 0) {
+    const slotTotal = Number(resources.slot_total);
+    const slotUsed = Number(resources.slot_used);
+    planInput.resources = {
+      pools: [{
+        pool_id: "server:" + String(resources.kind) + ":" + String(slotLevel),
+        kind: resources.kind,
+        slot_level: slotLevel,
+        available: Math.max(0, slotTotal - slotUsed),
+      }],
+    };
+  } else {
+    planInput.resources = null;
+  }
+
+  const prepared = engine.prepareCast(planInput);
+  if (!isRecord(prepared) || !isRecord(prepared.mechanical_plan)) {
+    return fail(
+      typeof prepared?.code === "string" ? prepared.code : "SPELL_ENGINE_PLAN_REJECTED",
+      typeof prepared?.message === "string" ? prepared.message : "Spell Engine bu büyü için güvenli bir plan oluşturamadı.",
+    );
+  }
+  const plan = prepared.mechanical_plan as AnyRecord;
+  if (!Array.isArray(plan.attack_instances) || plan.attack_instances.length !== 1 ||
+      plan.attack_instances[0].effect_id !== result.effect_id ||
+      plan.attack_instances[0].target_id !== targetId) {
+    return fail("SPELL_ENGINE_ATTACK_PLAN_MISMATCH", "S-02 tek saldırı makbuzu, Engine'ın saldırı/hedef planıyla eşleşmiyor.");
+  }
+
+  const binding = {
+    operation_id: operation.operation_id,
+    request_digest: operation.request_digest,
+    room_code: operation.room_code,
+    member_id: operation.member_id,
+    caster_id: operation.caster_id,
+    spell_id: operation.spell_id,
+    snapshot_revisions: operation.snapshot_revisions,
+  };
+  const attackInstanceId = String(result.effect_id) + ":attack:1";
+  const expectedAttackId = String(receipt.id) + ":attack";
+  const rollReceipts: AnyRecord[] = [{
+    ...binding,
+    receipt_id: expectedAttackId,
+    effect_id: result.effect_id,
+    kind: "attack",
+    scope: "attack_instance",
+    target_id: targetId,
+    attack_instance_id: attackInstanceId,
+    total: Number(result.total),
+    natural: Number(result.natural),
+  }];
+
+  const damageEffectId = result.damage_effect_id;
+  if (result.hit === true) {
+    if (typeof damageEffectId !== "string" || !sameNumber(result.damage_total, result.damage_dice_total) ||
+        typeof result.damage_dice_formula !== "string" || typeof result.damage_type !== "string") {
+      return fail("SPELL_ENGINE_DAMAGE_RECEIPT_INVALID", "İsabet makbuzu doğrulanmış hasar alanlarını taşımıyor.");
+    }
+    const damageEffect = effects.find((effect: AnyRecord) => effect.effect_id === damageEffectId);
+    if (!isRecord(damageEffect)) return fail("SPELL_ENGINE_DAMAGE_RECIPE_MISMATCH", "S-02 hasar efekti kanonik katalogda bulunamadı.");
+    const baseDice = resolver.damageExpression(damageEffect, spell, slotLevel, casterLevel);
+    if (typeof baseDice !== "string" || baseDice !== result.damage_dice_formula) {
+      return fail("SPELL_ENGINE_DAMAGE_FORMULA_MISMATCH", "S-02 zar formülü kanonik Resolver formülüyle eşleşmiyor.");
+    }
+    const expectedDamageDice = result.critical === true ? resolver.criticalDice(baseDice) : baseDice;
+    if (typeof expectedDamageDice !== "string") return fail("SPELL_ENGINE_CRITICAL_FORMULA_INVALID", "Kritik hasar zar formülü çözümlenemedi.");
+    rollReceipts.push({
+      ...binding,
+      receipt_id: String(receipt.id) + ":damage",
+      effect_id: damageEffectId,
+      kind: "damage",
+      scope: "attack_instance",
+      target_id: targetId,
+      attack_instance_id: attackInstanceId,
+      dice_expression: expectedDamageDice,
+      total: Number(result.damage_total),
+      critical: result.critical === true,
+    });
+  } else if (result.hit !== false) {
+    return fail("SPELL_ENGINE_ATTACK_OUTCOME_INVALID", "S-02 saldırı sonucunda açık isabet/ıskalama bilgisi yok.");
+  }
+
+  const operationContextReceipt = {
+    ...binding,
+    current_snapshot_revisions: { ...operation.snapshot_revisions },
+    caster_level: casterLevel,
+    total_character_level: casterLevel,
+  };
+  const targetValidationReceipt = {
+    ...binding,
+    target_ids: [targetId],
+    attack_instances: plan.attack_instances,
+  };
+  const allowedReceiptIds = new Set(rollReceipts.map((item) => item.receipt_id));
+  const resolverResult = resolver.resolve({
+    operation,
+    spell,
+    plan,
+    operation_context_receipt: operationContextReceipt,
+    verifyOperationContext: (candidate: AnyRecord) =>
+      isRecord(candidate) && candidate.operation_id === operation.operation_id &&
+      candidate.request_digest === operation.request_digest &&
+      candidate.member_id === operation.member_id && candidate.spell_id === operation.spell_id,
+    target_validation_receipt: targetValidationReceipt,
+    verifyTargetValidation: (candidate: AnyRecord) =>
+      isRecord(candidate) && candidate.operation_id === operation.operation_id &&
+      candidate.request_digest === operation.request_digest &&
+      Array.isArray(candidate.target_ids) && candidate.target_ids.length === 1 &&
+      candidate.target_ids[0] === targetId,
+    caster_level: casterLevel,
+    total_character_level: casterLevel,
+    target_snapshots: {
+      [targetId]: { actorId: targetId, armorClass: Number(targetAc) },
+    },
+    roll_receipts: rollReceipts,
+    verifyReceipt: (candidate: AnyRecord) => {
+      if (!isRecord(candidate) || !allowedReceiptIds.has(String(candidate.receipt_id))) return false;
+      if (candidate.kind === "attack") {
+        return candidate.receipt_id === expectedAttackId &&
+          candidate.effect_id === result.effect_id &&
+          candidate.target_id === targetId &&
+          candidate.attack_instance_id === attackInstanceId &&
+          sameNumber(candidate.natural, result.natural) &&
+          sameNumber(candidate.total, result.total);
+      }
+      return candidate.receipt_id === String(receipt.id) + ":damage" &&
+        candidate.effect_id === damageEffectId &&
+        candidate.target_id === targetId &&
+        candidate.attack_instance_id === attackInstanceId &&
+        candidate.dice_expression === (rollReceipts[1]?.dice_expression ?? null) &&
+        sameNumber(candidate.total, result.damage_total) &&
+        candidate.critical === (result.critical === true);
+    },
+  });
+
+  if (!isRecord(resolverResult) || resolverResult.status !== "resolved" ||
+      !isRecord(resolverResult.mechanical_result) ||
+      !Array.isArray(resolverResult.event_drafts)) {
+    return fail(
+      typeof resolverResult?.code === "string" ? resolverResult.code : "SPELL_RESOLVER_REJECTED",
+      typeof resolverResult?.message === "string" ? resolverResult.message : "Spell Resolver bu S-02 makbuzunu çözümlenemedi olarak işaretledi.",
+    );
+  }
+  const mechanicalResult = resolverResult.mechanical_result as AnyRecord;
+  const attacks = mechanicalResult.attacks;
+  if (!Array.isArray(attacks) || attacks.length !== 1 ||
+      attacks[0].target_id !== targetId ||
+      attacks[0].outcome !== (result.hit === true ? "hit" : "miss") ||
+      attacks[0].critical !== (result.critical === true)) {
+    return fail("SPELL_RESOLVER_ATTACK_RESULT_MISMATCH", "Resolver'ın saldırı sonucu S-02'nin sunucu zar makbuzuyla eşleşmiyor.");
+  }
+  if (result.hit === true) {
+    const drafts = resolverResult.event_drafts;
+    if (drafts.length !== 1 || drafts[0].targetActorId !== targetId ||
+        drafts[0].eventType !== "damage" || !isRecord(drafts[0].payload) ||
+        !sameNumber(drafts[0].payload.amount, result.damage_total) ||
+        drafts[0].payload.damageType !== result.damage_type) {
+      return fail("SPELL_RESOLVER_DAMAGE_RESULT_MISMATCH", "Resolver'ın ürettiği hasar olayı S-02'nin doğrulanmış hasarıyla eşleşmiyor.");
+    }
+  } else if (resolverResult.event_drafts.length !== 0) {
+    return fail("SPELL_RESOLVER_MISS_APPLIED_DAMAGE", "Iskalamada hasar olayı üretildi; işlem güvenli biçimde durduruldu.");
+  }
+
+  return {
+    ok: true,
+    summary: {
+      status: "resolved",
+      operation_id: request.operation_id,
+      request_digest: request.request_digest,
+      s02_receipt_id: receipt.id,
+      spell_id: spell.id,
+      engine_version: "1.2.0",
+      resolver_version: "v1",
+      target_id: targetId,
+      outcome: result.hit === true ? "hit" : "miss",
+      damage_events: resolverResult.event_drafts.length,
+      commit_authority: "gm_v5_cast_spell_owner_v1",
+    },
+  };
+}

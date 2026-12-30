@@ -169,7 +169,11 @@ jobs:
         run: deno test supabase/functions/_shared/gm-v5-runtime-integration.test.ts
 
       - name: Verify Edge-bundled A16.16 combatant engine matches canonical source
-        run: cmp supabase/functions/_shared/combatant-engine.v1.js GM_MASASI_A16_16_ORTAK_SAVASCI_MOTORU/src/combatant-engine.v1.js
+        run: |
+          cmp supabase/functions/_shared/combatant-engine.v1.js GM_MASASI_A16_16_ORTAK_SAVASCI_MOTORU/src/combatant-engine.v1.js
+          cmp supabase/functions/_shared/gm-v5-spell-engine.v1.js GM_MASASI_A16_16_ORTAK_SAVASCI_MOTORU/src/spell-engine.v1.js
+          cmp supabase/functions/_shared/gm-v5-spell-resolver.v1.js GM_MASASI_A16_16_ORTAK_SAVASCI_MOTORU/src/spell-resolver.v1.js
+          cmp supabase/functions/_shared/gm-v5-spell-catalog-adapter.v1.js GM_MASASI_A16_16_ORTAK_SAVASCI_MOTORU/src/spell-catalog-adapter.v1.js
 
       - name: Standalone GM Combat Engine 0 prototype regression tests (not the V5 owner)
         run: node --test GM_MASASI_A16_16_ORTAK_SAVASCI_MOTORU/GM_SAVAS_MOTORU_0/combat.test.js
@@ -200,7 +204,10 @@ jobs:
           tests/gm-v4-orchestrator/v4-adapter.test.mjs
 
       - name: Type-check V5 Runtime, Combat Owner and NPC profile
-        run: deno check supabase/functions/gm-v5-runtime/handler.ts supabase/functions/gm-v5-combat-owner/handler.ts supabase/functions/_shared/npc-combat-profile.v1.ts
+        run: deno check supabase/functions/gm-v5-runtime/handler.ts supabase/functions/gm-v5-combat-owner/handler.ts supabase/functions/_shared/npc-combat-profile.v1.ts supabase/functions/_shared/gm-v5-spell-runtime-bridge.ts supabase/functions/_shared/gm-v5-spell-runtime-bridge.test.ts
+
+      - name: Test server-side V5 Spell Engine/Resolver preflight
+        run: deno test supabase/functions/_shared/gm-v5-spell-runtime-bridge.test.ts
 
       - name: Create isolated Supabase-compatible roles and independent acceptance databases
         run: |
@@ -307,7 +314,8 @@ jobs:
             20261229073830_v5_atomic_spell_cast_owner_v1.sql \
             20261229073835_s02_spell_attack_receipts_v1.sql \
             20261229073838_v5_concentration_lifecycle_v1.sql \
-            20261230090918_spell_save_damage_outcomes_v1.sql; do
+            20261230090918_spell_save_damage_outcomes_v1.sql \
+            20261230120000_v5_spell_engine_context_read_v1.sql; do
             echo "Installing $migration into mixed V4 + S-02 fixture"
             PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f "supabase/migrations/$migration"
           done
