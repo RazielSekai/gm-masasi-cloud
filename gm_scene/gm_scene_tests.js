@@ -374,4 +374,25 @@ T('28. On iki mekânda işleve özgü mimari ve eşya çizimleri üretiliyor',()
  return'12/12 ailede mekân işlevine uygun somut eşya/mimari grubu çiziliyor';
 });
 
+
+T('29. On iki mekânda 1200 seed boyunca dekor, yol, kabin ve yapı çakışması yok',()=>{
+ const types=['kale','maden','kanalizasyon','buyucu_kulesi','bataklik','col','tundra','harabe','gemi','malikane','kale_alti_zindan','tarikat_mabedi'];
+ let checked=0;
+ for(const type of types)for(let i=0;i<100;i++){
+  const scene=G(type,'NO-OVERLAP-18-'+String(i).padStart(3,'0'));
+  const errors=E.auditExtendedScene(scene);
+  A.strictEqual(errors.length,0,type+' seed '+i+' çakışma: '+errors.join('; '));
+  checked++;
+ }
+ return checked+' bağımsız sahnede fiziksel yerleşim/çakışma denetimi geçti';
+});
+T('30. Gemi arma çizgileri kabin ve ambar alanlarından kırpılıyor',()=>{
+ for(let i=0;i<60;i++){
+  const s=G('gemi','RIGGING-CLEAR-'+i),g=s.geometry,obstacles=[...g.rooms,...g.hatches];
+  for(const path of g.rigging)for(const p of E.pathSamples(path,.12))for(const b of obstacles)
+   A.ok(!E.rectContainsPoint(b,p,.04),'Gemi arma halatı oda/ambar alanına giriyor: seed '+i);
+ }
+ return'60 seed boyunca arma çizgileri kabin ve ambar bölgelerine girmedi';
+});
+
 for(const r of R)console.log(r[0].padEnd(6),r[1],r[2]?'→ '+r[2]:'');console.log('\nSonuç:',R.filter(r=>r[0]==='GEÇTİ').length+'/'+R.length,'geçti');process.exit(R.some(r=>r[0]==='KALDI')?1:0);
