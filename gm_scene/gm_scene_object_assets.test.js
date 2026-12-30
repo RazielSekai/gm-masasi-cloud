@@ -241,13 +241,14 @@ test('Güverte objeleri güverte alanı içinde doğrulanıyor ancak otomatik ye
  assert.ok(E.auditScenePlacements(noDeck,manifest).issues.some(issue=>issue.code==='deck-surface-unavailable'));
 });
 
-test('Su gibi henüz özel yerleşim kuralı olmayan objeler rastgele zemine konmuyor',()=>{
- const door={...ASSETS.assets[5],assetId:'profile.water',placementType:'water'};
- const manifest={manifestVersion:1,assets:[door]};
- const r=scene('NO-RANDOM-WALL');
- assert.equal(E.findFreePlacement(r,{kind:'object',assetId:door.assetId,assetVersion:door.version,x:10,y:10},manifest),null);
- const entity=E.addEntity(r,{kind:'object',assetId:door.assetId,assetVersion:door.version,x:10,y:10},manifest);
- assert.ok(E.auditScenePlacements(r,manifest).issues.some(issue=>issue.code==='unsupported-placement-type'));
+test('Su türündeki nesneler otomatik yerleştirilmez ve yüzey yoksa açıkça uyarılır',()=>{
+ const boat={...ASSETS.assets[0],assetId:'profile.water',placementType:'water'};
+ const manifest={manifestVersion:1,assets:[boat]};
+ const r=scene('NO-RANDOM-WATER');
+ const request={kind:'object',assetId:boat.assetId,assetVersion:boat.version,x:10,y:10};
+ assert.equal(E.findFreePlacement(r,request,manifest),null);
+ E.addEntity(r,{...request,id:'e-water-without-surface'},manifest);
+ assert.ok(E.auditScenePlacements(r,manifest).issues.some(issue=>issue.code==='water-surface-unavailable'));
 });
 
 
@@ -338,8 +339,8 @@ test('Tekneler yalnızca doğrulanmış liman su yüzeyinin içinde geçerli',()
  assert.ok(E.auditScenePlacements(noWater,manifest).issues.some(issue=>issue.code==='water-surface-unavailable'),'Su geometrisi olmayan mekân tekneyi geçerli saymamalı');
 });
 
-test('Su, çatı ve tavan objeleri için yüzey kuralı yoksa güvenli hata veriliyor',()=>{
- for(const placementType of ['water','roof','ceiling']){
+test('Çatı ve tavan objeleri için yüzey kuralı yoksa güvenli hata veriliyor',()=>{
+ for(const placementType of ['roof','ceiling']){
   const asset={...ASSETS.assets[5],assetId:'profile.'+placementType,placementType};
   const manifest={manifestVersion:1,assets:[asset]};
   const r=scene('NON-FLOOR-'+placementType);
