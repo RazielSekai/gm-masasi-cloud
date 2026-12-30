@@ -253,6 +253,14 @@ function validateOwnerRequest(value: unknown, action: OwnerEnvelope["action"]): 
           "components_validated", "attack_results", "effects", "s02_receipt_id",
           "save_target_member_id", "save_effect_id", "expected_target_state_revision"]) ||
         typeof value.payload.encounter_id !== "string" || !UUID_RE.test(value.payload.encounter_id) ||
+        ((value.payload.save_target_member_id !== undefined) &&
+          (typeof value.payload.save_target_member_id !== "string" || !UUID_RE.test(value.payload.save_target_member_id) ||
+           typeof value.payload.save_effect_id !== "string" || !/^[a-z0-9_]{1,120}$/.test(value.payload.save_effect_id) ||
+           typeof value.payload.expected_target_state_revision !== "number" || !Number.isSafeInteger(value.payload.expected_target_state_revision) ||
+           typeof value.payload.s02_receipt_id !== "string" || !UUID_RE.test(value.payload.s02_receipt_id) ||
+           value.payload.attack_results.length !== 0 || value.payload.effects.length !== 0)) ||
+        ((value.payload.save_target_member_id === undefined) &&
+          (value.payload.save_effect_id !== undefined || value.payload.expected_target_state_revision !== undefined)) ||
         typeof value.payload.caster_member_id !== "string" || !UUID_RE.test(value.payload.caster_member_id) ||
         !Number.isSafeInteger(value.payload.expected_revision) || Number(value.payload.expected_revision)<1 ||
         !Number.isSafeInteger(value.payload.expected_character_revision) || Number(value.payload.expected_character_revision)<1 ||
