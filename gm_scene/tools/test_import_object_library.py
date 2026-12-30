@@ -196,6 +196,12 @@ class ImportObjectLibraryTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "ana görselle uyuşmuyor"):
                 build_manifest_and_files(archive)
 
+    def test_named_anchors_map_to_explicit_pivot_coordinates(self):
+        from import_object_library import anchor_xy
+        self.assertEqual(anchor_xy("center"), {"x": 0.5, "y": 0.5})
+        self.assertEqual(anchor_xy("bottom-center"), {"x": 0.5, "y": 1.0})
+        self.assertEqual(anchor_xy("top-center"), {"x": 0.5, "y": 0.0})
+
     def test_stateful_object_variants_remain_state_options(self):
         with tempfile.TemporaryDirectory() as tmp:
             archive = self.make_archive(Path(tmp))
