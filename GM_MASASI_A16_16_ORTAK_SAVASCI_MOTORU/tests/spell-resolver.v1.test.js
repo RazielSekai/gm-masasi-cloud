@@ -760,8 +760,14 @@ test('saving throw auto-failure overrides a total that would otherwise meet the 
   const effect = {
     effect_id: 'save_auto_failure',
     kind: 'damage',
-    damage: { dice: '1d6', type: 'acid' },
-    save: { ability: 'dexterity', success: 'none', failure: 'full' },
+    trigger: { event_type: 'spell_cast', actor_role: 'caster', activation: 'automatic' },
+    target: {
+      entity_type: 'creature', role: 'selected_target',
+      count: { minimum: 1, maximum: 1, unit: 'creatures' },
+      area: null,
+    },
+    damage: { dice: '1d6', type: 'acid', per_slot_level: null, per_character_level: [] },
+    save: { ability: 'dexterity', damage_on_success: 'none', damage_on_failure: 'full' },
   };
   const damage = receipt('save_auto_failure', 'npc-1', 'damage', {
     scope: 'target', dice_expression: '1d6', total: 5, critical: false,
