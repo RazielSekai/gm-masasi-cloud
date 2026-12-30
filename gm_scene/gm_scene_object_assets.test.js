@@ -291,6 +291,17 @@ test('Gemi, malikâne ve kale üreticilerinin gerçek duvar çizgileri doğrulan
  }
 });
 
+test('Kale kapı açıklığı, çevre duvar dikdörtgeninin yedek kenarıyla kapatılmıyor',()=>{
+ const s=E.generateScene({type:'kale',seed:'FORTRESS-GATE-GAP'});
+ const asset={...ASSETS.assets[5],assetId:'real.fortress.gate-panel',placementType:'wall'};
+ const manifest={manifestVersion:1,assets:[asset]};
+ const gate=s.geometry.gate,wall=s.geometry.wall;
+ const request={kind:'object',assetId:asset.assetId,assetVersion:asset.version,x:gate.x+gate.w/2,y:wall.y+wall.h};
+ E.addEntity(s,{...request,id:'e-gate-gap'},manifest);
+ const audit=E.auditScenePlacements(s,manifest);
+ assert.ok(audit.issues.some(issue=>issue.code==='wall-surface-mismatch'),'Kapı açıklığı duvar yüzeyi sayılmamalı');
+});
+
 test('Gemi üreticisinin gerçek deck alanı güverte nesneleri için kullanılıyor',()=>{
  const s=E.generateScene({type:'gemi',seed:'REAL-DECK-SURFACE'});
  const deck=s.geometry.deck;
@@ -318,4 +329,4 @@ test('Su, çatı ve tavan objeleri için yüzey kuralı yoksa güvenli hata veri
   assert.ok(E.auditScenePlacements(r,manifest).issues.some(issue=>issue.code==='unsupported-placement-type'));
  }
 });
-process.stdout.write('\n'+passed+'/23 asset yerleşim kabul testi başarılı.\n');
+process.stdout.write('\n'+passed+'/24 asset yerleşim kabul testi başarılı.\n');
