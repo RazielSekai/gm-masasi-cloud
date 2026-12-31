@@ -38,7 +38,12 @@ BEGIN
   FOR v_index IN 1..char_length(v_profile_text) LOOP
     v_profile_char:=substr(v_profile_text,v_index,1);
     IF v_inside_string THEN
-      v_compact_length:=v_compact_length+1;
+      -- JavaScript String.length counts astral Unicode characters as two UTF-16 units.
+      IF ascii(v_profile_char)>65535 THEN
+        v_compact_length:=v_compact_length+2;
+      ELSE
+        v_compact_length:=v_compact_length+1;
+      END IF;
       IF v_escaped THEN
         v_escaped:=false;
       ELSIF v_profile_char=E'\\' THEN
