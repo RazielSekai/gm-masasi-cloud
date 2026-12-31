@@ -106,7 +106,9 @@ BEGIN
   v_result := public.s02_scene_asset_manifest_publish_v1(v_manifest);
   IF v_result->>'status'<>'published' THEN RAISE EXCEPTION 'SCENE_ASSET_LEGACY_SERVICE_ROLE_REPLAY_FAILED: %',v_result; END IF;
 
-  PERFORM set_config('request.jwt.claim.role','',true);
+  -- Restore the legacy role slot for the existing S-02 scene-read RPC,
+  -- which still checks request.jwt.claim.role directly.
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
   PERFORM set_config('request.jwt.claims','{"role":"authenticated","sub":"71000000-0000-4000-8000-000000000001"}',true);
   PERFORM set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000001',true);
   v_read := public.s02_scene_read_v1('GME2E16','fixture-invite-16');
