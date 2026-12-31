@@ -193,7 +193,7 @@ BEGIN
     END LOOP;
     v_min_x:=floor((SELECT min(x) FROM unnest(v_corner_x) AS x))::integer;
     v_max_x:=ceil((SELECT max(x) FROM unnest(v_corner_x) AS x))::integer-1;
-    v_min_y:=floor((SELECT min(x) FROM unnest(v_corner_y) AS x))::integer;
+    v_min_y:=floor((SELECT min(y) FROM unnest(v_corner_y) AS y))::integer;
     v_max_y:=ceil((SELECT max(y) FROM unnest(v_corner_y) AS y))::integer-1;
     v_in_sphere:=false;
     v_line_of_effect:=false;
