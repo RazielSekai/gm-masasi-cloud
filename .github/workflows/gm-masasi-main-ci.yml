@@ -469,6 +469,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229170000_s02_scene_fifteen_families_v1.sql
       - name: Extend server scene-save contract to twenty-three families
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229180000_s02_scene_twenty_three_families_v1.sql
+      - name: Apply modern PostgREST JWT claim compatibility to S-02 scene RPCs
+        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231095000_s02_scene_rpc_jwt_claim_compat.sql
       - name: Seed GM-approved active encounter and S-02 initiative receipts
         run: |
           psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/npc-roster.sql
