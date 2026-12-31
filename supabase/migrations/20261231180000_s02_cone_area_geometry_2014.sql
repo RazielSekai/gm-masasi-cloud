@@ -26,7 +26,8 @@ DECLARE
 BEGIN
   IF p_origin_x IS NULL OR p_origin_y IS NULL
      OR p_cell_x IS NULL OR p_cell_y IS NULL
-     OR p_length_cells IS NULL OR p_length_cells NOT BETWEEN 1 AND 12
+     OR p_length_cells IS NULL OR p_length_cells IS NULL
+     OR p_length_cells NOT BETWEEN 1 AND 12
      OR p_direction IS NULL THEN
     RAISE EXCEPTION 'S02_CONE_GEOMETRY_INPUT_INVALID' USING ERRCODE='22023';
   END IF;
