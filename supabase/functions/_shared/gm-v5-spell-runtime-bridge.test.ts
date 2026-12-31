@@ -619,6 +619,108 @@ Deno.test("Burning Hands preflight rejects malformed cone direction before calli
   assertEquals(calls,0);
 });
 
+
+function fireballAreaSaveContext() {
+  const data=burningHandsAreaSaveContext();
+  const damage=data.catalog_row.effect_recipes[0];
+  const ignition=data.catalog_row.effect_recipes[1];
+  const area={kind:"point",unit:"feet",shape:"sphere",distance:20,
+    area_size:{unit:"feet",radius:20},special_text:"Point (20-foot radius)"};
+  damage.effect_id="fireball_creature_save_damage";
+  damage.target.area=area;
+  damage.target.range={kind:"point",unit:"feet",distance:150};
+  damage.damage.dice="8d6";
+  damage.save.ability="dexterity";
+  ignition.effect_id="fireball_ignite_unattended_flammable_objects";
+  ignition.target.area=area;
+  data.spell_id="fireball";
+  data.effect_id="fireball_creature_save_damage";
+  data.area_shape="sphere";
+  data.area_origin={kind:"point",x:2,y:3,radius_cells:4};
+  delete data.area_direction;
+  delete data.area_length_cells;
+  data.catalog_row.spell_id="fireball";
+  data.catalog_row.name_tr="Alevtopu";
+  data.catalog_row.spell_level=3;
+  data.catalog_row.effect_recipes=[damage,ignition];
+  data.damage_context.effect_id="fireball_creature_save_damage";
+  data.damage_context.spell_id="fireball";
+  data.damage_context.dice_expression="9d6";
+  data.damage_context.total=31;
+  data.damage_context.dice=[1,2,3,4,5,6,4,3,3];
+  data.roll_receipts=[{
+    ...data.roll_receipts[0],effect_id:"fireball_creature_save_damage",
+    spell_id:"fireball",dice_expression:"9d6",total:31,dice:[1,2,3,4,5,6,4,3,3],
+  }];
+  data.approved_sheet.spellcasting.known=["fireball"];
+  data.turn.turn_id="turn-fireball";
+  data.resources={kind:"spell_slot",slot_level:4,slot_total:2,slot_used:0};
+  data.save_ability="dex";
+  return data;
+}
+const fireballAreaSaveRequest={
+  ...burningHandsAreaSaveRequest,
+  payload:{
+    ...burningHandsAreaSaveRequest.payload,
+    spell_id:"fireball",slot_level:4,
+    save_effect_id:"fireball_creature_save_damage",
+    save_target_actor_ids:[],expected_scene_revision:15,
+    area_origin_x:2,area_origin_y:3,
+    area_direction:undefined,
+  },
+};
+
+Deno.test("Fireball preflight uses point-sphere S-02 receipt, shared upcast damage and server-owned flammable objects",async()=>{
+  areaSaveGlobals();
+  const data=fireballAreaSaveContext();
+  const rpcArgs:Record<string,unknown>[]=[];
+  const fetcher:typeof fetch=async(input,init)=>{
+    rpcArgs.push({url:String(input),...(JSON.parse(String(init?.body??"{}")) as Record<string,unknown>)});
+    return new Response(JSON.stringify(data),{status:200,headers:{"Content-Type":"application/json"}});
+  };
+  const result=await preflightSpellAreaSaveCast(fetcher,"https://example.supabase.co","service-role",fireballAreaSaveRequest);
+  assertEquals(result.ok,true);
+  assertEquals(result.resolved_target_actor_ids,[]);
+  assertEquals(result.owner_effects,[]);
+  assertEquals(result.ignited_object_entity_ids,["flammable-firewood","flammable-rug"]);
+  assertEquals(String(rpcArgs[0]?.url).includes("/rpc/s02_roll_gm_spell_area_save_v2"),true);
+  assertEquals(rpcArgs[0]?.p_area_origin_x,2);
+  assertEquals(rpcArgs[0]?.p_area_origin_y,3);
+  assertEquals(rpcArgs[0]?.p_target_actor_ids,[]);
+  assertEquals(rpcArgs[0]?.p_area_direction,undefined);
+  const summary=result.summary as Record<string,unknown>;
+  assertEquals(summary.area_shape,"sphere");
+  assertEquals(summary.area_origin,{kind:"point",x:2,y:3});
+  assertEquals(summary.shared_damage,31);
+  assertEquals(summary.damage_events,0);
+  assertEquals(summary.ignitable_object_count,2);
+});
+
+Deno.test("Fireball preflight rejects client-forged object selection policy",async()=>{
+  areaSaveGlobals();
+  const data=fireballAreaSaveContext();
+  data.object_target_policy="client_supplied_object_list";
+  const result=await preflightSpellAreaSaveCast(fetchWith(data),"https://example.supabase.co","service-role",fireballAreaSaveRequest);
+  assertEquals(result.ok,false);
+  assertEquals(result.code,"SPELL_ENGINE_AREA_OBJECT_TARGETS_INVALID");
+});
+
+Deno.test("Fireball preflight rejects wrong effect id or missing origin before S-02",async()=>{
+  areaSaveGlobals();
+  let calls=0;
+  const bad={...fireballAreaSaveRequest,payload:{...fireballAreaSaveRequest.payload,save_effect_id:"wrong_effect"}};
+  const result=await preflightSpellAreaSaveCast(async()=>{calls++;return new Response("{}");},
+    "https://example.supabase.co","service-role",bad);
+  assertEquals(result.ok,false);
+  assertEquals(result.code,"SPELL_ENGINE_AREA_SAVE_INPUT_INVALID");
+  const missingOrigin={...fireballAreaSaveRequest,payload:{...fireballAreaSaveRequest.payload,area_origin_x:undefined}};
+  const second=await preflightSpellAreaSaveCast(async()=>{calls++;return new Response("{}");},
+    "https://example.supabase.co","service-role",missingOrigin);
+  assertEquals(second.ok,false);
+  assertEquals(second.code,"SPELL_ENGINE_AREA_ORIGIN_INVALID");
+  assertEquals(calls,0);
+});
+
 Deno.test("point-origin sphere area passes the signed origin to the v2 S-02 receipt RPC",async()=>{
   areaSaveGlobals();
   const data=areaSaveContext();
