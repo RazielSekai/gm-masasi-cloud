@@ -858,6 +858,89 @@ test('unverified spells and unsupported effect kinds continue to fail closed', (
     { roll_receipts: [invalid], verifyReceipt: () => false })).code, 'ROLL_RECEIPT_INVALID');
 });
 
+test('Burning Hands upcast damage normalizes to the same single dice pool as its S-02 receipt', () => {
+  const spell = { id: 'burning_hands', level: 1 };
+  const effect = { damage: {
+    dice: '3d6', per_slot_level: { dice: '1d6', type: 'fire' },
+    per_character_level: [], type: 'fire',
+  } };
+  assert.equal(Resolver.damageExpression(effect, spell, 1, 5), '3d6');
+  assert.equal(Resolver.damageExpression(effect, spell, 2, 5), '4d6');
+  assert.equal(Resolver.damageExpression(effect, spell, 3, 5), '5d6');
+});
+
+test('Burning Hands upcast damage normalizes to the same single dice pool as its S-02 receipt', () => {
+  const spell = { id: 'burning_hands', level: 1 };
+  const effect = { damage: {
+    dice: '3d6', per_slot_level: { dice: '1d6', type: 'fire' },
+    per_character_level: [], type: 'fire',
+  } };
+  assert.equal(Resolver.damageExpression(effect, spell, 1, 5), '3d6');
+  assert.equal(Resolver.damageExpression(effect, spell, 2, 5), '4d6');
+  assert.equal(Resolver.damageExpression(effect, spell, 3, 5), '5d6');
+});
+
+test('Burning Hands resolves an empty creature cone while preserving its signed shared damage receipt', () => {
+  const operationBH = { ...operation, spell_id: 'burning_hands' };
+  const revisionsBH = { ...revisions };
+  const damage = {
+    effect_id: 'burning_hands_cone_dexterity_save_fire_damage', kind: 'damage',
+    trigger: { event_type: 'spell_cast', actor_role: 'caster', activation: 'automatic' },
+    target: { entity_type: 'creature', role: 'all_eligible_creatures', count: null,
+      area: { kind: 'self', shape: 'cone', area_size: { length: 15, unit: 'feet' } } },
+    damage: { dice: '3d6', type: 'fire', per_slot_level: { dice: '1d6', type: 'fire' }, per_character_level: [] },
+    save: { ability: 'dexterity', damage_on_success: 'half', damage_on_failure: 'full' },
+  };
+  const ignition = {
+    effect_id: 'burning_hands_ignite_flammable_objects', kind: 'object_ignition',
+    trigger: { event_type: 'spell_cast', actor_role: 'caster', activation: 'automatic' },
+    target: { entity_type: 'object', role: 'affected_object',
+      area: { kind: 'self', shape: 'cone', area_size: { length: 15, unit: 'feet' } } },
+    details: { excludes_worn_objects: true, excludes_carried_objects: true, ignites_flammable_objects: true },
+  };
+  const spell = { id: 'burning_hands', name_tr: 'Yanan Eller', level: 1, status: 'verified',
+    concentration: false, sources: [{ role: 'primary_rule', verified: true, book: "Player's Handbook (2014)" }],
+    effects: [damage, ignition] };
+  const attackInstances = [];
+  const plan = { cast_id: operationBH.operation_id, spell_id: spell.id,
+    operation_binding: { operation_id: operationBH.operation_id, request_digest: operationBH.request_digest,
+      room_code: operationBH.room_code, member_id: operationBH.member_id, caster_id: operationBH.caster_id,
+      spell_id: spell.id, snapshot_revisions: revisionsBH },
+    slot_level: 1, concentration: false,
+    effects: spell.effects.map((effect) => ({ effect_id: effect.effect_id, kind: effect.kind })),
+    target_ids: [], attack_instances: attackInstances };
+  const damageReceipt = {
+    receipt_id: 'bh-damage-effect', operation_id: operationBH.operation_id,
+    request_digest: operationBH.request_digest, room_code: operationBH.room_code,
+    member_id: operationBH.member_id, caster_id: operationBH.caster_id, spell_id: spell.id,
+    snapshot_revisions: revisionsBH, effect_id: damage.effect_id, target_id: null,
+    kind: 'damage', scope: 'effect', dice_expression: '3d6', total: 11,
+    critical: false, dice: [3, 4, 4],
+  };
+  const result = Resolver.resolve({
+    operation: operationBH, spell, plan,
+    operation_context_receipt: { operation_id: operationBH.operation_id,
+      request_digest: operationBH.request_digest, room_code: operationBH.room_code,
+      member_id: operationBH.member_id, caster_id: operationBH.caster_id,
+      spell_id: spell.id, snapshot_revisions: revisionsBH,
+      current_snapshot_revisions: revisionsBH, caster_level: 5,
+      total_character_level: 5, spell_save_dc: 15 },
+    verifyOperationContext: () => true,
+    target_validation_receipt: { operation_id: operationBH.operation_id,
+      request_digest: operationBH.request_digest, room_code: operationBH.room_code,
+      member_id: operationBH.member_id, caster_id: operationBH.caster_id,
+      spell_id: spell.id, snapshot_revisions: revisionsBH, target_ids: [], attack_instances: [] },
+    verifyTargetValidation: () => true,
+    caster_level: 5, total_character_level: 5, save_dc: 15,
+    target_snapshots: {}, roll_receipts: [damageReceipt],
+    verifyReceipt: () => true,
+  });
+  assert.equal(result.status, 'resolved');
+  assert.deepEqual(result.event_drafts, []);
+  assert.deepEqual(result.mechanical_result.targets, []);
+  assert.deepEqual(result.mechanical_result.roll_receipt_ids, [damageReceipt.receipt_id]);
+});
+
 test('missing provenance fails closed', () => {
   const effect = { effect_id: 'cold', kind: 'damage', damage: { dice: '1d8', type: 'cold' } };
   const unproven = base(effect, { spell: { id: 'sample', status: 'verified', concentration: false, sources: [], effects: [effect] } });

@@ -73,6 +73,41 @@
     return fromPrivateCatalog || fromCanonicalSources;
   }
 
+  function isBurningHandsObjectIgnitionEffect(effect) {
+    if (!isObject(effect) || effect.effect_id !== 'burning_hands_ignite_flammable_objects' ||
+        effect.kind !== 'object_ignition' || !isObject(effect.trigger) ||
+        effect.trigger.event_type !== 'spell_cast' || effect.trigger.actor_role !== 'caster' ||
+        effect.trigger.activation !== 'automatic' || !isObject(effect.target) ||
+        effect.target.entity_type !== 'object' || effect.target.role !== 'affected_object' ||
+        !isObject(effect.target.area) || effect.target.area.kind !== 'self' ||
+        effect.target.area.shape !== 'cone' || !isObject(effect.target.area.area_size) ||
+        effect.target.area.area_size.unit !== 'feet' || effect.target.area.area_size.length !== 15 ||
+        !isObject(effect.details) || effect.details.excludes_worn_objects !== true ||
+        effect.details.excludes_carried_objects !== true || effect.details.ignites_flammable_objects !== true) return false;
+    return true;
+  }
+
+  function isBurningHandsBundle(spell) {
+    if (!isObject(spell) || spell.id !== 'burning_hands' ||
+        !Array.isArray(spell.effects) || spell.effects.length !== 2) return false;
+    var damage = spell.effects.find(function (effect) {
+      return isObject(effect) && effect.effect_id === 'burning_hands_cone_dexterity_save_fire_damage';
+    });
+    var ignition = spell.effects.find(isBurningHandsObjectIgnitionEffect);
+    return !!(damage && ignition && damage.kind === 'damage' && isObject(damage.trigger) &&
+      damage.trigger.event_type === 'spell_cast' && damage.trigger.actor_role === 'caster' &&
+      isObject(damage.target) && damage.target.entity_type === 'creature' &&
+      damage.target.role === 'all_eligible_creatures' && isObject(damage.target.area) &&
+      damage.target.area.kind === 'self' && damage.target.area.shape === 'cone' &&
+      isObject(damage.target.area.area_size) && damage.target.area.area_size.unit === 'feet' &&
+      damage.target.area.area_size.length === 15 && isObject(damage.damage) &&
+      damage.damage.type === 'fire' && damage.damage.dice === '3d6' &&
+      isObject(damage.damage.per_slot_level) && damage.damage.per_slot_level.dice === '1d6' &&
+      damage.damage.per_slot_level.type === 'fire' && isObject(damage.save) &&
+      damage.save.ability === 'dexterity' && damage.save.damage_on_success === 'half' &&
+      damage.save.damage_on_failure === 'full');
+  }
+
   function validateDefinition(spell) {
     if (!isObject(spell) || !cleanId(spell.id)) return { ok: false, code: 'SPELL_DEFINITION_INVALID', message: 'Büyü kaydı geçersiz.' };
     if (!Number.isInteger(spell.level) || spell.level < 0 || spell.level > 9) return { ok: false, code: 'SPELL_LEVEL_INVALID', message: 'Büyü seviyesi 0–9 arasında tam sayı olmalı.' };
@@ -80,6 +115,12 @@
     if (!spellSourceVerified(spell)) return { ok: false, code: 'PRIMARY_SOURCE_UNVERIFIED', message: 'Doğrulanmış 2014 birincil kaynak provenansı bulunamadı.' };
     if (!Array.isArray(spell.effects) || !spell.effects.length) return { ok: false, code: 'EFFECTS_UNSUPPORTED', message: 'Kayıtta typed effect tarifi yok.' };
     var seen = new Set();
+    var objectEffects = spell.effects.filter(function (effect) { return effect && effect.kind === 'object_ignition'; });
+    if ((spell.id === 'burning_hands' && !isBurningHandsBundle(spell)) ||
+        objectEffects.length && !isBurningHandsBundle(spell)) {
+      return { ok: false, code: 'OBJECT_IGNITION_RECIPE_UNSUPPORTED',
+        message: 'Nesne tutuşturma yalnız doğrulanmış 2014 Burning Hands tarifinde desteklenir.' };
+    }
     for (var i = 0; i < spell.effects.length; i++) {
       var effect = spell.effects[i];
       if (!isObject(effect) || !cleanId(effect.effect_id) || !cleanId(effect.kind) || !isObject(effect.trigger) || !isObject(effect.target)) {
@@ -97,6 +138,7 @@
   }
 
   function targetBounds(spell) {
+    if (isBurningHandsBundle(spell)) return { minimum: 0, maximum: MAX_TARGETS, self: true, area: true };
     var min = 0, max = 0, self = false, area = false;
     spell.effects.forEach(function (effect) {
       if (!isSpellCastEffect(effect)) return;

@@ -521,6 +521,14 @@ jobs:
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231170000_s02_point_centered_area_spheres_2014.sql
       - name: Apply server-owned D&D 5e 2014 cone grid geometry
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231180000_s02_cone_area_geometry_2014.sql
+      - name: Install disposable Harita Motoru asset catalog fixture for Burning Hands acceptance
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-burning-hands-asset-catalog-fixture.sql
+      - name: Apply server-owned flammable asset metadata and Burning Hands cone object selector
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231183000_s02_burning_hands_flammable_objects_2014.sql
+      - name: Bind Burning Hands cone saves and object targets to one signed S-02 receipt
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231184500_s02_burning_hands_cone_save_receipts_2014.sql
+      - name: Commit Burning Hands object ignition atomically with damage and resource use
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231185000_gm_v5_burning_hands_atomic_ignition_2014.sql
       - name: Apply 2014 Death Saves state to mixed V5 and S-02 fixture
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226180000_death_saves_2014.sql
       - name: Apply 2014 server-owned healing spell effects
@@ -583,3 +591,4 @@ jobs:
       - name: Prove 2014 Extra Attack progression and Loading limits through Combat Owner
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-extra-attack-loading.sql
 
+# PR-196: keep Burning Hands cone/object atomic-owner acceptance in the required CORE-01A run.

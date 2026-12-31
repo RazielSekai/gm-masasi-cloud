@@ -1,7 +1,7 @@
 DO $assert$
 DECLARE
   v_s02 regprocedure := to_regprocedure(
-    'public.s02_roll_gm_spell_area_save_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,bigint,uuid,text,integer,text,text[],uuid,text)'
+    'public.s02_roll_gm_spell_area_save_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,bigint,uuid,text,integer,text,text[],uuid,text,text,integer,integer)'
   );
   v_point_s02 regprocedure := to_regprocedure(
     'public.s02_roll_gm_spell_area_save_v2(uuid,uuid,uuid,uuid,bigint,bigint,bigint,bigint,uuid,text,integer,text,text[],uuid,text,integer,integer)'
@@ -29,6 +29,13 @@ DECLARE
   v_generic_definition text;
   v_scene_helper_definition text;
   v_cover_function regprocedure := to_regprocedure('gm_scene.cover_between_actors_2014(uuid,uuid,text,text)');
+  v_flammable_selector regprocedure := to_regprocedure(
+    'gm_s02.scene_self_cone_flammable_object_ids_2014(uuid,uuid,text,integer,text,integer,integer)'
+  );
+  v_object_footprint regprocedure := to_regprocedure(
+    'gm_s02.object_footprint_cell_intersects_2014(double precision,double precision,double precision,double precision,double precision,double precision,double precision,integer,integer)'
+  );
+  v_scene_event_constraint text;
 BEGIN
   IF v_s02 IS NULL THEN
     RAISE EXCEPTION 'AREA_SAVE_S02_RECEIPT_RPC_MISSING';
@@ -47,6 +54,17 @@ BEGIN
   END IF;
   IF v_generic IS NULL THEN
     RAISE EXCEPTION 'AREA_SAVE_GENERIC_CAST_OWNER_MISSING';
+  END IF;
+  IF v_flammable_selector IS NULL OR v_object_footprint IS NULL THEN
+    RAISE EXCEPTION 'BURNING_HANDS_OBJECT_TARGET_HELPERS_MISSING';
+  END IF;
+  IF has_function_privilege('anon',v_flammable_selector,'EXECUTE')
+     OR has_function_privilege('authenticated',v_flammable_selector,'EXECUTE')
+     OR has_function_privilege('service_role',v_flammable_selector,'EXECUTE')
+     OR has_function_privilege('anon',v_object_footprint,'EXECUTE')
+     OR has_function_privilege('authenticated',v_object_footprint,'EXECUTE')
+     OR has_function_privilege('service_role',v_object_footprint,'EXECUTE') THEN
+    RAISE EXCEPTION 'BURNING_HANDS_OBJECT_HELPER_ACL_INVALID';
   END IF;
 
   IF has_function_privilege('anon',v_s02,'EXECUTE')
@@ -92,6 +110,14 @@ BEGIN
   SELECT pg_get_functiondef(v_owner) INTO v_owner_definition;
   SELECT pg_get_functiondef(v_generic) INTO v_generic_definition;
   SELECT pg_get_functiondef(v_scene_helper) INTO v_scene_helper_definition;
+  SELECT pg_get_constraintdef(oid) INTO v_scene_event_constraint
+    FROM pg_constraint
+   WHERE conrelid='gm_scene.scene_revision_events'::regclass
+     AND conname='scene_revision_events_event_kind_check';
+  IF v_scene_event_constraint NOT ILIKE '%scene.saved%'
+     OR v_scene_event_constraint NOT ILIKE '%scene.spell_ignition%' THEN
+    RAISE EXCEPTION 'BURNING_HANDS_SCENE_EVENT_CONSTRAINT_MISSING';
+  END IF;
 
   IF v_s02_definition NOT ILIKE '%SECURITY DEFINER%'
      OR v_s02_definition NOT ILIKE '%scope%'
@@ -101,7 +127,10 @@ BEGIN
      OR v_s02_definition NOT ILIKE '%S02_SPELL_AREA_TARGET_SET_NOT_SCENE_DERIVED%'
      OR v_s02_definition NOT ILIKE '%S02_SPELL_AREA_NPC_SAVE_BONUS_REQUIRED%'
      OR v_s02_definition NOT ILIKE '%cover_between_actors_2014%'
-     OR v_s02_definition NOT ILIKE '%cover_dex_save_bonus%' THEN
+     OR v_s02_definition NOT ILIKE '%cover_dex_save_bonus%'
+     OR v_s02_definition NOT ILIKE '%p_area_direction%'
+     OR v_s02_definition NOT ILIKE '%scene_self_cone_flammable_object_ids_2014%'
+     OR v_s02_definition NOT ILIKE '%object_entity_ids%' THEN
     RAISE EXCEPTION 'AREA_SAVE_S02_TYPED_TARGET_RECEIPT_CONTRACT_MISSING';
   END IF;
   IF v_owner_definition NOT ILIKE '%SECURITY DEFINER%'
@@ -110,7 +139,10 @@ BEGIN
      OR v_owner_definition NOT ILIKE '%spell_cast_apply_result%'
      OR v_owner_definition NOT ILIKE '%SPELL_AREA_SHARED_DAMAGE_RECEIPT_INVALID%'
      OR v_owner_definition NOT ILIKE '%SPELL_AREA_TARGET_SAVE_RECEIPT_INVALID%'
-     OR v_owner_definition NOT ILIKE '%target_actor_ids%' THEN
+     OR v_owner_definition NOT ILIKE '%target_actor_ids%'
+     OR v_owner_definition NOT ILIKE '%scene_self_cone_flammable_object_ids_2014%'
+     OR v_owner_definition NOT ILIKE '%scene.spell_ignition%'
+     OR v_owner_definition NOT ILIKE '%ignitedBy%' THEN
     RAISE EXCEPTION 'AREA_SAVE_ATOMIC_OWNER_VALIDATION_MISSING';
   END IF;
   IF v_scene_helper_definition NOT ILIKE '%gm_scene.room_scenes%' OR v_scene_helper_definition NOT ILIKE '%scene_grid_distance_internal_2014%' OR v_scene_helper_definition NOT ILIKE '%movement_cell_open_2014%' OR v_scene_helper_definition NOT ILIKE '%line_of_sight_clear_2014%' OR v_scene_helper_definition NOT ILIKE '%S02_SCENE_AREA_ROSTER_NOT_EXACT%' OR v_scene_helper_definition NOT ILIKE '%S02_SCENE_AREA_LINE_OF_EFFECT_UNSUPPORTED%'
@@ -122,7 +154,9 @@ BEGIN
   END IF;
   IF v_generic_definition NOT ILIKE '%gm_combat.save_receipt_validated%'
      OR v_generic_definition NOT ILIKE '%all_eligible_creatures%'
-     OR v_generic_definition NOT ILIKE '%v_seen_effect_targets%' THEN
+     OR v_generic_definition NOT ILIKE '%v_seen_effect_targets%'
+     OR v_generic_definition NOT ILIKE '%BURNING_HANDS_EFFECT_BUNDLE_INVALID%'
+     OR v_generic_definition NOT ILIKE '%object_ignition%' THEN
     RAISE EXCEPTION 'AREA_SAVE_GENERIC_CAST_BATCH_GUARD_MISSING';
   END IF;
 END;
@@ -151,6 +185,7 @@ DECLARE
   v_trigger_error text;
   v_scene_revision bigint;
   v_cover jsonb;
+  v_object_ids text[];
 BEGIN
   SELECT encounter_id INTO v_encounter
     FROM gm_combat.encounters
@@ -313,6 +348,43 @@ BEGIN
       v_actual,v_expected,v_result;
   END IF;
 
+  -- Add authoritative scene objects for the Burning Hands cone target selector.
+  UPDATE gm_scene.room_scenes
+     SET scene_json=jsonb_set(scene_json,'{entities}',
+       scene_json->'entities'||jsonb_build_array(
+         jsonb_build_object('id','flammable-firewood','kind','object','name','Odun','x',1.5,'y',4.5,
+           'assetId','gm.tundra.firewood_stack','assetVersion','1.0.0'),
+         jsonb_build_object('id','carried-firewood','kind','object','name','Taşınan Odun','x',0.5,'y',4.5,
+           'assetId','gm.tundra.firewood_stack','assetVersion','1.0.0',
+           'state',jsonb_build_object('carried',true)),
+         jsonb_build_object('id','worn-straw','kind','object','name','Giyilen Saman','x',1.5,'y',5.5,
+           'assetId','gm.undercroft.straw_pallet_bundle','assetVersion','1.0.0',
+           'state',jsonb_build_object('worn',true)),
+         jsonb_build_object('id','flammable-outside','kind','object','name','Dışarıdaki Odun','x',6,'y',4,
+           'assetId','gm.tundra.firewood_stack','assetVersion','1.0.0'),
+         jsonb_build_object('id','nonflammable-lantern','kind','object','name','Fener','x',2.5,'y',5.5,
+           'assetId','prop_camp_lantern_01','assetVersion','1.0.0')
+       ),true),
+       revision=revision+1,scene_digest=repeat('c',64),updated_at=clock_timestamp()
+   WHERE room_id=v_room;
+
+  v_result:=gm_s02.scene_self_cone_flammable_object_ids_2014(
+    v_room,v_encounter,v_pc_caster,3,'south',2,3
+  );
+  IF v_result->>'status'<>'ready'
+     OR v_result->>'object_target_policy'<>'asset_flammable_true_unworn_uncarried_unburned'
+     OR v_result->>'area_direction'<>'south'
+     OR v_result->'area_origin' IS DISTINCT FROM '[2,3]'::jsonb THEN
+    RAISE EXCEPTION 'BURNING_HANDS_OBJECT_SELECTOR_NOT_READY: %',v_result;
+  END IF;
+  SELECT coalesce(array_agg(value ORDER BY value),ARRAY[]::text[])
+    INTO v_object_ids
+    FROM jsonb_array_elements_text(v_result->'object_entity_ids') x(value);
+  IF v_object_ids IS DISTINCT FROM ARRAY['flammable-firewood']::text[] THEN
+    RAISE EXCEPTION 'BURNING_HANDS_OBJECT_SELECTOR_INCLUDED_NON_FLAMMABLE_CARRIED_WORN_OR_OUTSIDE_OBJECT: %',v_result;
+  END IF;
+
+
   -- A blocked movement cell makes the candidate token invalid for the target set.
   UPDATE gm_scene.room_scenes
      SET scene_json=jsonb_set(scene_json,'{geometry,movementTerrain,blockedCells}',
@@ -396,6 +468,7 @@ BEGIN
     RAISE EXCEPTION 'AREA_CONE_OUTSIDE_CASTER_ORIGIN_NOT_REJECTED: %',v_result;
   END IF;
 
+  RAISE NOTICE 'PASS: Burning Hands selects only uncarried, unworn, catalog-flammable object footprints inside the authoritative 15-foot cone; non-flammable, carried, worn and outside objects are excluded.';
   RAISE NOTICE 'PASS: area targets derive from the active roster; wall, total-cover and blocked-cell tokens are excluded; half/three-quarter cover give +2/+5 Dexterity save bonuses; roster injection and unsupported scene families fail closed.';
 END;
 $area_scene_geometry$;

@@ -14,6 +14,18 @@ const scene=(seed='ASSET-V1')=>E.generateScene({type:'han',seed});
 let passed=0;
 function test(name,fn){fn();passed++;process.stdout.write('GEÇTİ '+name+'\n')}
 
+test('Yanıcılık asset manifestinde açık ve sunucu için tek anlamlı boolean olarak korunur',()=>{
+ const raw={...ASSETS.assets[0],assetId:'test.flammable.wood',gameplayProperties:{...ASSETS.assets[0].gameplayProperties,flammable:true}};
+ const manifest=E.validateAssetManifest({manifestVersion:1,assets:[raw]});
+ const asset=manifest.assets.find(item=>item.assetId==='test.flammable.wood');
+ assert.equal(asset.gameplayProperties.flammable,true);
+ const notFlammable=E.validateAssetManifest({manifestVersion:1,assets:[{...ASSETS.assets[0],assetId:'test.not-flammable',gameplayProperties:{blocksMovement:true}}]});
+ assert.equal(notFlammable.assets[0].gameplayProperties.flammable,false);
+ const explicitlyFalse=E.validateAssetManifest({manifestVersion:1,assets:[{...ASSETS.assets[0],assetId:'test.explicit-false',gameplayProperties:{flammable:false}}]});
+ assert.equal(explicitlyFalse.assets[0].gameplayProperties.flammable,false);
+ assert.throws(()=>E.validateAssetManifest({manifestVersion:1,assets:[{...raw,gameplayProperties:{...raw.gameplayProperties,flammable:'yes'}}]}));
+});
+
 test('Asset manifest alanları doğrulanıyor ve normalize ediliyor',()=>{
  const m=E.validateAssetManifest(ASSETS);assert.equal(m.assets.length,6);assert.equal(m.assets[0].gameplayProperties.supportsItems,true);
  assert.equal(E.validateAssetManifest({manifestVersion:1,assets:[{...ASSETS.assets[0],tags:['ahşap','şömine']}]}).assets[0].tags[0],'ahşap');
