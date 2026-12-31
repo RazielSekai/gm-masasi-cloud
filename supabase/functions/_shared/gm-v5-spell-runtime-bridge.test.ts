@@ -589,6 +589,7 @@ Deno.test("Burning Hands preflight supports zero creature targets and forwards t
     return new Response(JSON.stringify(data),{status:200,headers:{"Content-Type":"application/json"}});
   };
   const result=await preflightSpellAreaSaveCast(fetcher,"https://example.supabase.co","service-role",burningHandsAreaSaveRequest);
+  if(result.ok!==true) throw new Error("Burning Hands area preflight diagnostic: "+JSON.stringify(result));
   assertEquals(result.ok,true);
   assertEquals(result.resolved_target_actor_ids,[]);
   assertEquals(result.owner_effects,[]);
@@ -692,6 +693,7 @@ Deno.test("Fireball preflight uses point-sphere S-02 receipt, shared upcast dama
     return new Response(JSON.stringify(data),{status:200,headers:{"Content-Type":"application/json"}});
   };
   const result=await preflightSpellAreaSaveCast(fetcher,"https://example.supabase.co","service-role",fireballAreaSaveRequest);
+  if(result.ok!==true) throw new Error("Fireball area preflight diagnostic: "+JSON.stringify(result));
   assertEquals(result.ok,true,JSON.stringify(result));
   assertEquals(result.resolved_target_actor_ids,["npc:bandit"]);
   const ownerEffects=result.owner_effects as Record<string,unknown>[];
