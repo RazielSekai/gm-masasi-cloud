@@ -182,6 +182,51 @@
       damage.save.damage_on_failure === 'full');
   }
 
+
+  function isFireballObjectIgnitionEffect(effect) {
+    return obj(effect) && effect.effect_id === 'fireball_ignite_unattended_flammable_objects' &&
+      effect.kind === 'object_ignition' && obj(effect.trigger) &&
+      effect.trigger.event_type === 'spell_cast' && effect.trigger.actor_role === 'caster' &&
+      effect.trigger.activation === 'automatic' && obj(effect.target) &&
+      effect.target.entity_type === 'object' && effect.target.role === 'affected_object' &&
+      obj(effect.target.area) && effect.target.area.kind === 'point' &&
+      effect.target.area.shape === 'sphere' && obj(effect.target.area.area_size) &&
+      effect.target.area.area_size.unit === 'feet' && effect.target.area.area_size.radius === 20 &&
+      obj(effect.details) && effect.details.excludes_worn_objects === true &&
+      effect.details.excludes_carried_objects === true && effect.details.ignites_flammable_objects === true;
+  }
+
+  function isFireballBundle(spell) {
+    if (!obj(spell) || spell.id !== 'fireball' || spell.level !== 3 ||
+        !Array.isArray(spell.effects) || spell.effects.length !== 2) return false;
+    var damage = spell.effects.find(function (effect) {
+      return obj(effect) && effect.effect_id === 'fireball_creature_save_damage';
+    });
+    var ignition = spell.effects.find(isFireballObjectIgnitionEffect);
+    var damageArea = damage && obj(damage.target) ? damage.target.area : null;
+    var ignitionArea = ignition && obj(ignition.target) ? ignition.target.area : null;
+    var range = spell.range || {};
+    return !!(damage && ignition && damage.kind === 'damage' && obj(damage.trigger) &&
+      damage.trigger.event_type === 'spell_cast' && damage.trigger.actor_role === 'caster' &&
+      damage.trigger.activation === 'automatic' && obj(damage.target) &&
+      damage.target.entity_type === 'creature' && damage.target.role === 'all_eligible_creatures' &&
+      obj(damageArea) && damageArea.kind === 'point' && damageArea.shape === 'sphere' &&
+      obj(damageArea.area_size) && damageArea.area_size.unit === 'feet' && damageArea.area_size.radius === 20 &&
+      obj(ignitionArea) && ignitionArea.kind === damageArea.kind && ignitionArea.shape === damageArea.shape &&
+      obj(ignitionArea.area_size) && ignitionArea.area_size.unit === damageArea.area_size.unit &&
+      ignitionArea.area_size.radius === damageArea.area_size.radius &&
+      obj(damage.damage) && damage.damage.type === 'fire' && damage.damage.dice === '8d6' &&
+      obj(damage.damage.per_slot_level) && damage.damage.per_slot_level.dice === '1d6' &&
+      damage.damage.per_slot_level.type === 'fire' && obj(damage.save) &&
+      damage.save.ability === 'dexterity' && damage.save.damage_on_success === 'half' &&
+      damage.save.damage_on_failure === 'full' &&
+      range.kind === 'point' && range.distance === 150 && range.unit === 'feet');
+  }
+
+  function isSupportedAreaObjectIgnitionBundle(spell) {
+    return isBurningHandsBundle(spell) || isFireballBundle(spell);
+  }
+
   function validOperation(operation, spell, plan) {
     if (!obj(operation) || operation.state !== 'resolving') return { ok: false, code: 'OPERATION_NOT_RESOLVING',
       message: 'Yalnız resolving durumundaki Spell Operation çözümlenebilir.' };
@@ -246,7 +291,7 @@
       return { ok: false, code: 'PLAN_ATTACK_INSTANCES_MISSING',
         message: 'Saldırı efektleriyle saldırı örnekleri bire bir eşleşmeli.' };
     }
-    if (!Array.isArray(plan.target_ids) || (!plan.target_ids.length && !isBurningHandsBundle(spell)) ||
+    if (!Array.isArray(plan.target_ids) || (!plan.target_ids.length && !isSupportedAreaObjectIgnitionBundle(spell)) ||
         plan.target_ids.length > MAX_TARGETS ||
         plan.target_ids.some(function (id) { return !validToken(id, 180); }) ||
         new Set(plan.target_ids).size !== plan.target_ids.length) {
@@ -432,8 +477,8 @@
 
     var unsupportedEffects = spell.effects.filter(function (effect) {
       if (!isSpellCastEffect(effect)) return false;
-      if (effect.kind === 'object_ignition' && isBurningHandsBundle(spell) &&
-          isBurningHandsObjectIgnitionEffect(effect)) return false;
+      if (effect.kind === 'object_ignition' && isSupportedAreaObjectIgnitionBundle(spell) &&
+          (isBurningHandsObjectIgnitionEffect(effect) || isFireballObjectIgnitionEffect(effect))) return false;
       return ['attack', 'damage'].indexOf(effect.kind) < 0;
     });
     if (unsupportedEffects.length) return out('unsupported', 'EFFECT_RECIPE_UNSUPPORTED',
