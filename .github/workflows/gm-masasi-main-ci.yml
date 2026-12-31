@@ -67,6 +67,7 @@ jobs:
           supabase/functions/gm-context/handler.test.mjs
           supabase/functions/gm-narrator/handler.test.mjs
           supabase/functions/gm-orchestrator/handler.test.mjs
+          supabase/functions/gm-orchestrator/scene-tools.test.mjs
           supabase/functions/gm-orchestrator/narrative-director-v1.contract.test.mjs
           tests/gm-v4-orchestrator/v4-adapter.test.mjs
 
