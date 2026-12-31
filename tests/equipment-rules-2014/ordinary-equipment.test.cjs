@@ -105,7 +105,7 @@ test('ordinary catalogue loads even when all remote Kanguen fetches fail', () =>
   assert.match(html, /mergeOrdinaryInventoryCatalogMetadata\(existing,item\)/);
   assert.match(html, /for\(const item of INVENTORY_ORDINARY_CATALOG_SOURCE\.map\(mapOrdinaryInventoryItem\)\)/);
   assert.match(html, /counts\.ordinary=ordinary\.length/);
-  assert.match(html, /counts\.ordinary\+' gündelik eşya\/alet\/ticari mal'/);
+  assert.ok(html.includes("counts.ordinary+' gündelik eşya/alet/ticari mal"));
 });
 
 test('GM summaries, inventory snapshots and V4 item snapshots preserve catalogue metadata', () => {
@@ -124,7 +124,7 @@ test('inventory search shows group, price, weight, container capacity and source
 });
 test('source groups map to selectable inventory filter keys without losing Turkish subgroup names', () => {
   assert.match(html, /sourceSection==='Ticari Mallar'\?'trade_good'/);
-  assert.match(html, /\['Aletler','Macera Tertibatı \\+ Aletler'\]\.includes\(sourceSection\)\?'tool':'gear'/);
+  assert.ok(html.includes("['Aletler','Macera Tertibatı + Aletler'].includes(sourceSection)?'tool':'gear'"));
   assert.match(html, /const subgroup=\['Macera Tertibatı','Ticari Mallar'\]\.includes\(sourceGroup\)\?'':sourceGroup/);
   assert.match(html, /toolProficiencyType:String\(item\.toolProficiencyType\|\|''\)/);
 });
