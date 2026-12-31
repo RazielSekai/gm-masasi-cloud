@@ -65,8 +65,10 @@ BEGIN
   END IF;
   IF v_owner_definition NOT ILIKE '%SECURITY DEFINER%'
      OR v_owner_definition NOT ILIKE '%spell_cast_applied_at%'
-     OR v_owner_definition NOT ILIKE '%S02_SPELL_AREA_RECEIPT_CONSUMPTION_ATOMICITY_FAILED%'
-     OR v_owner_definition NOT ILIKE '%S02_SPELL_AREA_TARGET_SAVE_RESULT_BINDING_INVALID%'
+     OR v_owner_definition NOT ILIKE '%spell_cast_operation_id%'
+     OR v_owner_definition NOT ILIKE '%spell_cast_apply_result%'
+     OR v_owner_definition NOT ILIKE '%SPELL_AREA_SHARED_DAMAGE_RECEIPT_INVALID%'
+     OR v_owner_definition NOT ILIKE '%SPELL_AREA_TARGET_SAVE_RECEIPT_INVALID%'
      OR v_owner_definition NOT ILIKE '%target_actor_ids%' THEN
     RAISE EXCEPTION 'AREA_SAVE_ATOMIC_OWNER_VALIDATION_MISSING';
   END IF;
