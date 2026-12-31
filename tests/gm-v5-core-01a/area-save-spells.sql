@@ -827,3 +827,57 @@ BEGIN
   RAISE NOTICE 'PASS: all eight 2014 cone directions, triangular grid overlap, maximum length, fail-closed inputs and private helper ACLs.';
 END;
 $cone_area_geometry$;
+
+-- The deployed Fireball catalogue row must match the pinned Kanguen PHB 2014 record.
+DO $fireball_kanguen_catalogue_acceptance$
+DECLARE
+  v_spell gm_combat.spell_catalog_v1%ROWTYPE;
+BEGIN
+  SELECT * INTO v_spell
+    FROM gm_combat.spell_catalog_v1
+   WHERE spell_id='fireball';
+
+  IF NOT FOUND
+     OR v_spell.name_tr IS DISTINCT FROM 'Alevtopu'
+     OR v_spell.spell_level IS DISTINCT FROM 3
+     OR v_spell.casting_time_kind IS DISTINCT FROM 'action'
+     OR v_spell.status IS DISTINCT FROM 'verified'
+     OR v_spell.ruleset IS DISTINCT FROM 'dnd5e-2014'
+     OR jsonb_array_length(v_spell.effect_recipes)<>2 THEN
+    RAISE EXCEPTION 'FIREBALL_KANGUEN_CATALOGUE_ROW_INVALID';
+  END IF;
+
+  IF v_spell.effect_recipes->0->>'effect_id' IS DISTINCT FROM 'fireball_creature_save_damage'
+     OR v_spell.effect_recipes->0->'save'->>'ability' IS DISTINCT FROM 'dexterity'
+     OR v_spell.effect_recipes->0->'save'->>'damage_on_success' IS DISTINCT FROM 'half'
+     OR v_spell.effect_recipes->0->'save'->>'damage_on_failure' IS DISTINCT FROM 'full'
+     OR v_spell.effect_recipes->0->'damage'->>'dice' IS DISTINCT FROM '8d6'
+     OR v_spell.effect_recipes->0->'damage'->>'type' IS DISTINCT FROM 'fire'
+     OR v_spell.effect_recipes->0->'damage'->'per_slot_level'->>'dice' IS DISTINCT FROM '1d6'
+     OR v_spell.effect_recipes->0->'target'->'range'->>'distance' IS DISTINCT FROM '150'
+     OR v_spell.effect_recipes->0->'target'->'range'->>'unit' IS DISTINCT FROM 'feet'
+     OR v_spell.effect_recipes->0->'target'->'area'->>'kind' IS DISTINCT FROM 'point'
+     OR v_spell.effect_recipes->0->'target'->'area'->>'shape' IS DISTINCT FROM 'sphere'
+     OR v_spell.effect_recipes->0->'target'->'area'->'area_size'->>'radius' IS DISTINCT FROM '20'
+     OR v_spell.effect_recipes->0->'target'->'area'->'area_size'->>'unit' IS DISTINCT FROM 'feet'
+     OR v_spell.effect_recipes->0->'trigger'->>'event_type' IS DISTINCT FROM 'spell_cast' THEN
+    RAISE EXCEPTION 'FIREBALL_KANGUEN_CREATURE_RECIPE_INVALID';
+  END IF;
+
+  IF v_spell.effect_recipes->1->>'effect_id' IS DISTINCT FROM 'fireball_ignite_unattended_flammable_objects'
+     OR v_spell.effect_recipes->1->>'kind' IS DISTINCT FROM 'object_ignition'
+     OR v_spell.effect_recipes->1->'target'->>'entity_type' IS DISTINCT FROM 'object'
+     OR v_spell.effect_recipes->1->'target'->>'role' IS DISTINCT FROM 'affected_object'
+     OR v_spell.effect_recipes->1->'target'->'area'->>'kind' IS DISTINCT FROM 'point'
+     OR v_spell.effect_recipes->1->'target'->'area'->>'shape' IS DISTINCT FROM 'sphere'
+     OR v_spell.effect_recipes->1->'target'->'area'->'area_size'->>'radius' IS DISTINCT FROM '20'
+     OR v_spell.effect_recipes->1->'details'->>'ignites_flammable_objects' IS DISTINCT FROM 'true'
+     OR v_spell.effect_recipes->1->'details'->>'excludes_worn_objects' IS DISTINCT FROM 'true'
+     OR v_spell.effect_recipes->1->'details'->>'excludes_carried_objects' IS DISTINCT FROM 'true'
+     OR v_spell.effect_recipes->1->'trigger'->>'event_type' IS DISTINCT FROM 'spell_cast' THEN
+    RAISE EXCEPTION 'FIREBALL_KANGUEN_OBJECT_IGNITION_RECIPE_INVALID';
+  END IF;
+
+  RAISE NOTICE 'PASS: Fireball is registered as Alevtopu from the pinned Kanguen 2014 data with creature-save and object-ignition effects.';
+END
+$fireball_kanguen_catalogue_acceptance$;
