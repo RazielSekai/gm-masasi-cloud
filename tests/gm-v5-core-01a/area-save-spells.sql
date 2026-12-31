@@ -432,7 +432,7 @@ BEGIN
   END IF;
   v_fireball_area_debug:=gm_scene.fireball_area_reachable_cells_2014(v_fireball_scene_debug,2,4,4);
   IF v_fireball_area_debug->>'status'<>'ready'
-     OR v_fireball_area_debug->'cells' ? '[3,4]'::jsonb THEN
+     OR v_fireball_area_debug->'cells' @> jsonb_build_array(jsonb_build_array(3,4)) THEN
     RAISE EXCEPTION 'FIREBALL_DEBUG_SEALED_FLOODFILL_INCORRECT: %',v_fireball_area_debug;
   END IF;
   v_fireball_result:=gm_s02.scene_fireball_point_sphere_area_target_ids_2014(
