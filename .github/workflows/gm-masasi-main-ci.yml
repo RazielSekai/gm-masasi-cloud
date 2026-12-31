@@ -203,6 +203,9 @@ jobs:
           python SPELLS/tools/test_spell_research_engine.py
           python SPELLS/tools/test_compose_batch_effects.py
 
+      - name: Validate design-only access feature schema 1.1 proposal
+        run: python SPELLS/tests/validate_access_schema_1_1_proposal.py
+
       - name: Validate canonical spell batches, research gates and inventory parity
         run: |
           python SPELLS/tools/spell_batch_builder.py audit-save-outcomes
