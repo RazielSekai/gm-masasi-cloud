@@ -316,7 +316,7 @@ BEGIN
   IF v_result->>'status'<>'ready'
      OR v_result->>'area_shape'<>'cone'
      OR v_result->>'area_direction'<>'south'
-     OR v_result->>'cone_grid_policy'<>'origin_grid_intersection_positive_cell_overlap'
+     OR v_result->>'cone_grid_policy'<>'origin_grid_intersection_positive_cell_overlap_with_origin_los_and_total_cover'
      OR coalesce((v_result->>'scene_revision')::bigint,0)<1
      OR v_result->'area_origin' IS DISTINCT FROM '[2,3]'::jsonb
      OR jsonb_typeof(v_result->'target_actor_ids') IS DISTINCT FROM 'array' THEN
@@ -353,6 +353,7 @@ DECLARE
   );
   v_selector_definition text;
   v_selector_result jsonb;
+  v_scene jsonb;
   v_los regprocedure := to_regprocedure(
     'gm_scene.area_line_of_effect_from_origin_2014(jsonb,integer,integer,integer,integer)'
   );
@@ -444,6 +445,25 @@ BEGIN
   IF v_selector_result->>'status'<>'rejected'
      OR v_selector_result->>'error_code'<>'S02_SCENE_CONE_INPUT_INVALID' THEN
     RAISE EXCEPTION 'AREA_CONE_NULL_ORIGIN_ACCEPTED: %',v_selector_result;
+  END IF;
+
+  -- Total cover blocks a cone ray from the selected grid intersection; partial cover does not block line of effect.
+  v_scene:=jsonb_build_object(
+    'type','han',
+    'settings',jsonb_build_object('grid',true),
+    'geometry',jsonb_build_object(
+      'walls','[]'::jsonb,
+      'coverSegments',jsonb_build_array(
+        jsonb_build_object('x1',2,'y1',3.5,'x2',3,'y2',3.5,'level','total')
+      )
+    )
+  );
+  IF gm_scene.area_line_of_effect_from_origin_2014(v_scene,2,3,2,4) THEN
+    RAISE EXCEPTION 'AREA_CONE_TOTAL_COVER_DID_NOT_BLOCK_ORIGIN_RAY';
+  END IF;
+  v_scene:=jsonb_set(v_scene,'{geometry,coverSegments,0,level}',to_jsonb('half'::text),true);
+  IF NOT gm_scene.area_line_of_effect_from_origin_2014(v_scene,2,3,2,4) THEN
+    RAISE EXCEPTION 'AREA_CONE_PARTIAL_COVER_BLOCKED_LINE_OF_EFFECT';
   END IF;
 
   RAISE NOTICE 'PASS: all eight 2014 cone directions, triangular grid overlap, maximum length, fail-closed inputs and private helper ACLs.';
