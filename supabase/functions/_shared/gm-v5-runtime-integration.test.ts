@@ -3990,7 +3990,21 @@ Deno.test("GM Runtime rejects Fireball when a leveled spell has already been cas
         return json({ status: "not_found", error_code: "FIREBALL_REPLAY_RECEIPT_NOT_FOUND" });
       }
       if (url.endsWith("/rest/v1/rpc/gm_v5_get_fireball_cast_context_v1")) {
-        return json({ status: "ready", leveled_spell_cast: true });
+        return json({
+          status: "ready",
+          encounter_id: ENCOUNTER_ID,
+          encounter_revision: 7,
+          turn_revision: 3,
+          caster_member_id: "a1000000-0000-4000-8000-000000000092",
+          character_revision: 4,
+          caster_state_revision: 8,
+          scene_revision: 12,
+          scene_width: 30,
+          scene_height: 20,
+          action_used: false,
+          bonus_action_used: false,
+          leveled_spell_cast: true,
+        });
       }
       if (url.endsWith("/functions/v1/gm-v5-combat-owner")) ownerCalls += 1;
       throw new Error("A used spell action must stop before the Owner: " + url);
@@ -4025,7 +4039,7 @@ Deno.test("GM Runtime replays a committed Fireball receipt before checking the n
   const gmToken = "permanent-gm-access-token-for-fireball";
   const gmKey = "room-gm-key-for-fireball-acceptance";
   const requestId = "b1000000-0000-4000-8000-000000000093";
-  const operationId = "b2000000-0000-4000-8000-000000000093";
+  const operationId = requestId;
   const replayCalls: Array<Record<string, unknown>> = [];
   let contextCalls = 0;
   let ownerCalls = 0;
