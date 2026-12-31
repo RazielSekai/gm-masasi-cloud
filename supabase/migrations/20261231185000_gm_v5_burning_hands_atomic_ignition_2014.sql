@@ -257,7 +257,8 @@ BEGIN
       RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','unsupported',
         'error_code','SPELL_AREA_SAVE_BURNING_HANDS_RECIPE_INVALID');
     END IF;
-    v_base_match:=regexp_match(v_formula,'^([1-9][0-9]?)d(4|6|8|10|12|20)
+    v_base_match:=regexp_match(v_formula,'^([1-9][0-9]?)d(4|6|8|10|12|20)$');
+    v_slot_scale:=v_effect->'damage'->'per_slot_level';
     IF v_base_match IS NULL OR jsonb_typeof(v_slot_scale) IS DISTINCT FROM 'object'
        OR coalesce(v_slot_scale->>'type','')<>coalesce(v_effect->'damage'->>'type','') THEN
       RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','unsupported',
