@@ -602,9 +602,10 @@ def scaffold_automation(a):
 
 
 def list_cmd(a):
-    done=canonical_ids(); reserved=reserved_workpack_ids()
-    rows=[x for x in inventory().values() if x.get("level")==a.level and x["id"] not in done|reserved]
-    print(f"Seviye {a.level}: {len(rows)} büyü henüz kanonik değil; {sum(1 for x in inventory().values() if x.get('level')==a.level and x['id'] in reserved-done)} açık workpack içinde rezerve.")
+    done=canonical_ids(); reserved=reserved_workpack_ids(); rows_all=list(inventory().values())
+    rows=[x for x in rows_all if x.get("level")==a.level and x["id"] not in done|reserved]
+    held=sum(1 for x in rows_all if x.get("level")==a.level and x["id"] in reserved-done)
+    print(f"Seviye {a.level}: {len(rows)} büyü henüz kanonik değil; {held} açık workpack içinde rezerve.")
     for n,x in enumerate(rows,1):
         print(f"{n:>2}. {x['id']} | {x.get('name_original')} | {x.get('primary_source')} p.{x.get('primary_page')} | {', '.join(x.get('source_class_list_ids') or [])}")
     return 0
