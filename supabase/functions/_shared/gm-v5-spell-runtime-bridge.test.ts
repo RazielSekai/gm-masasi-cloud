@@ -453,8 +453,9 @@ function areaSaveGlobals() {
         const success=row.auto_failure===true?false:row.success===true;
         const outcome=success?save.damage_on_success:save.damage_on_failure;
         const amount=outcome==="none"?0:outcome==="half"?Math.floor(Number(damage.total)/2):Number(damage.total);
+        const damageDefinition=effect.damage as Record<string,unknown>;
         return {effectId:effect.effect_id,targetActorId:targetId,eventType:"damage",
-          payload:{amount,damageType:"force",magical:true}};
+          payload:{amount,damageType:damageDefinition.type,magical:true}};
       });
       return {status:"resolved",event_drafts:drafts};
     },
