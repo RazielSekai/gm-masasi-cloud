@@ -471,12 +471,16 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229180000_s02_scene_twenty_three_families_v1.sql
       - name: Apply modern PostgREST JWT claim compatibility to S-02 scene RPCs
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231095000_s02_scene_rpc_jwt_claim_compat.sql
+      - name: Apply authenticated GM scene runtime RPCs
+        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231190000_s02_scene_gm_runtime_access_v1.sql
       - name: Seed GM-approved active encounter and S-02 initiative receipts
         run: |
           psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/npc-roster.sql
           psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/npc-initiative-receipts.sql
       - name: S-02 eleven-family scene and versioned asset acceptance
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-scene-asset-manifest-v1.sql
+      - name: S-02 authenticated GM scene runtime access acceptance
+        run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-scene-gm-runtime-access-v1.sql
       - name: S-02 source-library import metadata, state options and placement acceptance
         run: psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-scene-asset-import-contract-v1.sql
       - name: S-02 twenty-three scene families persistence acceptance
