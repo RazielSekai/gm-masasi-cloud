@@ -329,7 +329,7 @@ BEGIN
   SELECT pg_get_functiondef(
     'gm_s02.scene_fireball_point_sphere_area_target_ids_2014(uuid,uuid,text,integer,integer,integer,integer,boolean)'::regprocedure
   ) INTO v_fireball_selector_definition;
-  IF v_fireball_selector_definition NOT ILIKE '%v_fireball_cells @> jsonb_build_array(jsonb_build_array(v_to_x,v_to_y))%'
+  IF v_fireball_selector_definition NOT ILIKE '%reachable_cell.value=jsonb_build_array(v_to_x,v_to_y)%'
      OR v_fireball_selector_definition ILIKE '%area_effect_path_clear_2014(v_scene.scene_json,p_origin_x,p_origin_y,v_to_x,v_to_y)%' THEN
     RAISE EXCEPTION 'FIREBALL_SELECTOR_CELL_FILTER_NOT_INSTALLED: %',v_fireball_selector_definition;
   END IF;
@@ -442,8 +442,10 @@ BEGIN
   END IF;
   v_fireball_area_debug:=gm_scene.fireball_area_reachable_cells_2014(v_fireball_scene_debug,2,4,4);
   IF v_fireball_area_debug->>'status'<>'ready'
-     OR v_fireball_area_debug->'cells' @> jsonb_build_array(jsonb_build_array(3,4))
-     OR v_fireball_area_debug->'cells' @> jsonb_build_array(jsonb_build_array(3,2)) THEN
+     OR EXISTS (SELECT 1 FROM jsonb_array_elements(v_fireball_area_debug->'cells') AS c(value)
+                 WHERE c.value=jsonb_build_array(3,4))
+     OR EXISTS (SELECT 1 FROM jsonb_array_elements(v_fireball_area_debug->'cells') AS c(value)
+                 WHERE c.value=jsonb_build_array(3,2)) THEN
     RAISE EXCEPTION 'FIREBALL_DEBUG_SEALED_FLOODFILL_INCORRECT: %',v_fireball_area_debug;
   END IF;
   v_fireball_result:=gm_s02.scene_fireball_point_sphere_area_target_ids_2014(
