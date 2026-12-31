@@ -463,6 +463,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229150000_s02_scene_asset_import_contract_v1.sql
       - name: Apply original source metadata support for scene assets
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229164000_s02_scene_asset_source_metadata_v1.sql
+      - name: Apply current and legacy service-role JWT claim compatibility for scene asset publishing
+        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231055000_s02_scene_asset_service_role_claims_compat.sql
       - name: Extend server scene-save contract to twenty-three families
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229170000_s02_scene_fifteen_families_v1.sql
       - name: Extend server scene-save contract to twenty-three families
