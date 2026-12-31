@@ -9,6 +9,12 @@ DECLARE
   v_point_scene_helper regprocedure := to_regprocedure(
     'gm_s02.scene_point_sphere_area_target_ids_2014(uuid,uuid,text,integer,integer,integer,integer,boolean)'
   );
+  v_fireball_area regprocedure := to_regprocedure(
+    'gm_scene.fireball_area_reachable_cells_2014(jsonb,integer,integer,integer)'
+  );
+  v_fireball_selector regprocedure := to_regprocedure(
+    'gm_s02.scene_fireball_point_sphere_area_target_ids_2014(uuid,uuid,text,integer,integer,integer,integer,boolean)'
+  );
   v_point_cover_helper regprocedure := to_regprocedure(
     'gm_scene.cover_from_point_2014(uuid,uuid,integer,integer,integer,text)'
   );
@@ -42,6 +48,9 @@ BEGIN
   END IF;
   IF v_point_s02 IS NULL OR v_point_scene_helper IS NULL OR v_point_cover_helper IS NULL OR v_area_path_helper IS NULL THEN
     RAISE EXCEPTION 'AREA_SAVE_POINT_ORIGIN_V2_OBJECTS_MISSING';
+  END IF;
+  IF v_fireball_area IS NULL OR v_fireball_selector IS NULL THEN
+    RAISE EXCEPTION 'FIREBALL_CORNER_SPREAD_HELPERS_MISSING';
   END IF;
   IF v_owner IS NULL THEN
     RAISE EXCEPTION 'AREA_SAVE_ATOMIC_OWNER_RPC_MISSING';
@@ -82,7 +91,9 @@ BEGIN
   END IF;
   IF has_function_privilege('anon',v_point_scene_helper,'EXECUTE') OR has_function_privilege('authenticated',v_point_scene_helper,'EXECUTE') OR has_function_privilege('service_role',v_point_scene_helper,'EXECUTE')
      OR has_function_privilege('anon',v_point_cover_helper,'EXECUTE') OR has_function_privilege('authenticated',v_point_cover_helper,'EXECUTE') OR has_function_privilege('service_role',v_point_cover_helper,'EXECUTE')
-     OR has_function_privilege('anon',v_area_path_helper,'EXECUTE') OR has_function_privilege('authenticated',v_area_path_helper,'EXECUTE') OR has_function_privilege('service_role',v_area_path_helper,'EXECUTE') THEN
+     OR has_function_privilege('anon',v_area_path_helper,'EXECUTE') OR has_function_privilege('authenticated',v_area_path_helper,'EXECUTE') OR has_function_privilege('service_role',v_area_path_helper,'EXECUTE')
+     OR has_function_privilege('anon',v_fireball_area,'EXECUTE') OR has_function_privilege('authenticated',v_fireball_area,'EXECUTE') OR has_function_privilege('service_role',v_fireball_area,'EXECUTE')
+     OR has_function_privilege('anon',v_fireball_selector,'EXECUTE') OR has_function_privilege('authenticated',v_fireball_selector,'EXECUTE') OR has_function_privilege('service_role',v_fireball_selector,'EXECUTE') THEN
     RAISE EXCEPTION 'AREA_SAVE_POINT_HELPER_ACL_INVALID';
   END IF;
   IF has_function_privilege('anon',v_point_s02,'EXECUTE')
@@ -104,7 +115,10 @@ BEGIN
      OR pg_get_functiondef(v_point_s02) NOT ILIKE '%cover_from_point_2014%'
      OR pg_get_functiondef(v_point_s02) NOT ILIKE '%area_origin%'
      OR pg_get_functiondef(v_point_scene_helper) NOT ILIKE '%S02_SCENE_POINT_AREA_ORIGIN_NOT_REACHABLE%'
-     OR pg_get_functiondef(v_point_scene_helper) NOT ILIKE '%total_cover_blocks_point_area%' THEN
+     OR pg_get_functiondef(v_point_scene_helper) NOT ILIKE '%total_cover_blocks_point_area%'
+     OR pg_get_functiondef(v_fireball_area) NOT ILIKE '%fireball_corner_spread_grid_flood_fill%'
+     OR pg_get_functiondef(v_fireball_selector) NOT ILIKE '%fireball_area_reachable_cells_2014%'
+     OR pg_get_functiondef(v_fireball_selector) NOT ILIKE '%fireball_corner_spread_grid_flood_fill%' THEN
     RAISE EXCEPTION 'AREA_SAVE_POINT_ORIGIN_V2_CONTRACT_MISSING';
   END IF;
   SELECT pg_get_functiondef(v_owner) INTO v_owner_definition;
@@ -141,6 +155,8 @@ BEGIN
      OR v_owner_definition NOT ILIKE '%SPELL_AREA_TARGET_SAVE_RECEIPT_INVALID%'
      OR v_owner_definition NOT ILIKE '%target_actor_ids%'
      OR v_owner_definition NOT ILIKE '%scene_self_cone_flammable_object_ids_2014%'
+     OR v_owner_definition NOT ILIKE '%scene_point_sphere_flammable_object_ids_2014%'
+     OR v_owner_definition NOT ILIKE '%fireball_corner_spread_grid_flood_fill%'
      OR v_owner_definition NOT ILIKE '%scene.spell_ignition%'
      OR v_owner_definition NOT ILIKE '%ignitedBy%' THEN
     RAISE EXCEPTION 'AREA_SAVE_ATOMIC_OWNER_VALIDATION_MISSING';
@@ -186,6 +202,8 @@ DECLARE
   v_scene_revision bigint;
   v_cover jsonb;
   v_object_ids text[];
+  v_fireball_result jsonb;
+  v_fireball_objects jsonb;
 BEGIN
   SELECT encounter_id INTO v_encounter
     FROM gm_combat.encounters
@@ -276,6 +294,36 @@ BEGIN
      OR v_result #>> '{area_origin,radius_cells}'<>'3' THEN
     RAISE EXCEPTION 'AREA_SAVE_POINT_SPHERE_TARGET_ORIGIN_OR_WALL_INVALID: %',v_result;
   END IF;
+
+  -- Fireball's 2014 corner-spread exception includes a creature behind a short wall
+  -- when an open route exists around its endpoint; ordinary spheres do not.
+  v_fireball_result:=gm_s02.scene_fireball_point_sphere_area_target_ids_2014(
+    v_room,v_encounter,v_pc_caster,2,4,4,30,false
+  );
+  IF v_fireball_result->>'status'<>'ready'
+     OR v_fireball_result->>'area_shape'<>'sphere'
+     OR v_fireball_result->>'area_propagation'<>'fireball_corner_spread_grid_flood_fill'
+     OR NOT (v_fireball_result->'target_actor_ids' ? v_npc_wall)
+     OR NOT (v_fireball_result->'target_actor_ids' ? v_npc_clear) THEN
+    RAISE EXCEPTION 'FIREBALL_SHORT_WALL_CORNER_SPREAD_TARGET_MISSED: %',v_fireball_result;
+  END IF;
+  UPDATE gm_scene.room_scenes
+     SET scene_json=jsonb_set(scene_json,'{geometry,walls}',
+       jsonb_build_array(jsonb_build_array(3,0,3,28)),true),
+       revision=revision+1,scene_digest=repeat('9',64)
+   WHERE room_id=v_room;
+  v_fireball_result:=gm_s02.scene_fireball_point_sphere_area_target_ids_2014(
+    v_room,v_encounter,v_pc_caster,2,4,4,30,false
+  );
+  IF v_fireball_result->>'status'<>'ready'
+     OR v_fireball_result->'target_actor_ids' ? v_npc_wall THEN
+    RAISE EXCEPTION 'FIREBALL_SEALED_WALL_DID_NOT_BLOCK_SPREAD: %',v_fireball_result;
+  END IF;
+  UPDATE gm_scene.room_scenes
+     SET scene_json=jsonb_set(scene_json,'{geometry,walls}',
+       jsonb_build_array(jsonb_build_array(3,0,3,6)),true),
+       revision=revision+1,scene_digest=repeat('a',64)
+   WHERE room_id=v_room;
   v_cover:=gm_scene.cover_from_point_2014(v_room,v_encounter,2,4,3,v_npc_clear);
   IF v_cover->>'status'<>'ok' OR (v_cover->>'ray_count')::integer<>4
      OR (v_cover->>'candidate_count')::integer<1 THEN
@@ -360,6 +408,8 @@ BEGIN
          jsonb_build_object('id','worn-straw','kind','object','name','Giyilen Saman','x',1.5,'y',5.5,
            'assetId','gm.undercroft.straw_pallet_bundle','assetVersion','1.0.0',
            'state',jsonb_build_object('worn',true)),
+         jsonb_build_object('id','corner-firewood','kind','object','name','Köşe Arkası Odun','x',3.5,'y',2.5,
+           'assetId','gm.tundra.firewood_stack','assetVersion','1.0.0'),
          jsonb_build_object('id','flammable-outside','kind','object','name','Dışarıdaki Odun','x',6,'y',4,
            'assetId','gm.tundra.firewood_stack','assetVersion','1.0.0'),
          jsonb_build_object('id','nonflammable-lantern','kind','object','name','Fener','x',2.5,'y',5.5,
@@ -383,6 +433,36 @@ BEGIN
   IF v_object_ids IS DISTINCT FROM ARRAY['flammable-firewood']::text[] THEN
     RAISE EXCEPTION 'BURNING_HANDS_OBJECT_SELECTOR_INCLUDED_NON_FLAMMABLE_CARRIED_WORN_OR_OUTSIDE_OBJECT: %',v_result;
   END IF;
+
+  v_fireball_objects:=gm_s02.scene_point_sphere_flammable_object_ids_2014(
+    v_room,v_encounter,v_pc_caster,4,30,2,4
+  );
+  IF v_fireball_objects->>'status'<>'ready'
+     OR v_fireball_objects->>'area_propagation'<>'fireball_corner_spread_grid_flood_fill'
+     OR NOT (v_fireball_objects->'target_actor_ids' ? v_npc_wall)
+     OR NOT (v_fireball_objects->'object_entity_ids' ? 'corner-firewood')
+     OR (v_fireball_objects->'object_entity_ids' ? 'carried-firewood')
+     OR (v_fireball_objects->'object_entity_ids' ? 'worn-straw')
+     OR (v_fireball_objects->'object_entity_ids' ? 'nonflammable-lantern') THEN
+    RAISE EXCEPTION 'FIREBALL_CORNER_OBJECT_SPREAD_TARGETS_INVALID: %',v_fireball_objects;
+  END IF;
+  UPDATE gm_scene.room_scenes
+     SET scene_json=jsonb_set(scene_json,'{geometry,walls}',
+       jsonb_build_array(jsonb_build_array(3,0,3,28)),true),
+       revision=revision+1,scene_digest=repeat('8',64)
+   WHERE room_id=v_room;
+  v_fireball_objects:=gm_s02.scene_point_sphere_flammable_object_ids_2014(
+    v_room,v_encounter,v_pc_caster,4,30,2,4
+  );
+  IF v_fireball_objects->>'status'<>'ready'
+     OR v_fireball_objects->'object_entity_ids' ? 'corner-firewood' THEN
+    RAISE EXCEPTION 'FIREBALL_SEALED_WALL_DID_NOT_BLOCK_OBJECT_IGNITION: %',v_fireball_objects;
+  END IF;
+  UPDATE gm_scene.room_scenes
+     SET scene_json=jsonb_set(scene_json,'{geometry,walls}',
+       jsonb_build_array(jsonb_build_array(3,0,3,6)),true),
+       revision=revision+1,scene_digest=repeat('7',64)
+   WHERE room_id=v_room;
 
 
   -- A blocked movement cell makes the candidate token invalid for the target set.
