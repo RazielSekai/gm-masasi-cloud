@@ -9,6 +9,7 @@ import {
   validateToolCall,
   searchSceneAssets,
   applySceneObjectOperations,
+  buildSceneLocationObjectOperations,
 } from "./handler.ts";
 
 const manifest = {
@@ -104,4 +105,16 @@ test("object operations use the canonical Harita Motoru placement and validation
   }]);
   assert.equal(removed.operations[0].action, "removed");
   assert.equal(removed.entity_count, 0);
+});
+
+test("automatic location set dressing uses only unique catalog floor assets", () => {
+  const operations = buildSceneLocationObjectOperations(manifest, ["ahşap sandık", "kasa", "ahşap sandık"]);
+  assert.equal(operations.length, 1);
+  assert.deepEqual(operations[0], {
+    action: "add",
+    asset_id: "fixture.wooden-crate",
+    asset_version: "1.0.0",
+    name: "Ahşap Sandık",
+  });
+  assert.deepEqual(buildSceneLocationObjectOperations(manifest, []), []);
 });
