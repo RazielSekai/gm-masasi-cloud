@@ -105,6 +105,9 @@ DECLARE
   v_result jsonb;
   v_actual text[];
   v_expected text[];
+  v_injected_rejected boolean:=false;
+  v_trigger_error text;
+  v_scene_revision bigint;
 BEGIN
   SELECT encounter_id INTO v_encounter
     FROM gm_combat.encounters
@@ -208,22 +211,34 @@ BEGIN
     RAISE EXCEPTION 'AREA_SAVE_BLOCKED_TARGET_TOKEN_NOT_REJECTED: %',v_result;
   END IF;
 
-  -- A missing/extra actor token must invalidate the whole scene roster.
+  -- The scene write trigger rejects a token not bound to the active encounter.
   UPDATE gm_scene.room_scenes
      SET scene_json=jsonb_set(scene_json,'{geometry,movementTerrain,blockedCells}','[]'::jsonb,true),
          revision=revision+1,scene_digest=repeat('c',64)
    WHERE room_id=v_room;
-  UPDATE gm_scene.room_scenes
-     SET scene_json=jsonb_set(scene_json,'{entities}',
-       (scene_json->'entities')||jsonb_build_array(
-         jsonb_build_object('id','spoof-token','kind','enemy','name','Spoof','x',15,'y',15,'actorId','npc:spoofed')
-       ),true),
-         revision=revision+1,scene_digest=repeat('d',64)
-   WHERE room_id=v_room;
-  v_result:=gm_s02.scene_self_area_target_ids_2014(v_room,v_encounter,v_pc_caster,1,true);
-  IF v_result->>'status'<>'rejected'
-     OR v_result->>'error_code'<>'S02_SCENE_AREA_ROSTER_NOT_EXACT' THEN
-    RAISE EXCEPTION 'AREA_SAVE_INJECTED_SCENE_TOKEN_NOT_REJECTED: %',v_result;
+  SELECT revision INTO v_scene_revision FROM gm_scene.room_scenes WHERE room_id=v_room;
+  BEGIN
+    UPDATE gm_scene.room_scenes
+       SET scene_json=jsonb_set(scene_json,'{entities}',
+         (scene_json->'entities')||jsonb_build_array(
+           jsonb_build_object('id','spoof-token','kind','enemy','name','Spoof','x',15,'y',15,'actorId','npc:spoofed')
+         ),true),
+           revision=revision+1,scene_digest=repeat('d',64)
+     WHERE room_id=v_room;
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_trigger_error = MESSAGE_TEXT;
+    v_injected_rejected:=v_trigger_error='S02_SCENE_ACTOR_BINDING_COMBATANT_NOT_FOUND_OR_KIND_MISMATCH';
+  END;
+  IF NOT v_injected_rejected THEN
+    RAISE EXCEPTION 'AREA_SAVE_INJECTED_SCENE_TOKEN_NOT_REJECTED_BY_WRITE_GUARD: %',v_trigger_error;
+  END IF;
+  IF (SELECT revision FROM gm_scene.room_scenes WHERE room_id=v_room) IS DISTINCT FROM v_scene_revision
+     OR EXISTS (
+       SELECT 1 FROM gm_scene.room_scenes s,
+         jsonb_array_elements(s.scene_json->'entities') e(value)
+        WHERE s.room_id=v_room AND e.value->>'actorId'='npc:spoofed'
+     ) THEN
+    RAISE EXCEPTION 'AREA_SAVE_INVALID_SCENE_TOKEN_WRITE_WAS_NOT_ROLLED_BACK';
   END IF;
 
   -- A map family without tested LOS geometry never falls back to clear sight.
