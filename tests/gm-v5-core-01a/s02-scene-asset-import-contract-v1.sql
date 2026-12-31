@@ -4,6 +4,7 @@ DECLARE
   v_manifest jsonb;
   v_bad jsonb;
   v_saved jsonb;
+  v_result jsonb;
   v_read jsonb;
   v_scene jsonb;
   v_geometry jsonb;
