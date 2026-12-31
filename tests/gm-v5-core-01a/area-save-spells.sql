@@ -306,6 +306,108 @@ BEGIN
     RAISE EXCEPTION 'AREA_SAVE_UNSUPPORTED_SCENE_DID_NOT_FAIL_CLOSED: %',v_result;
   END IF;
 
+  -- Restore a supported family and exercise the server cone selector against the live fixture tokens.
+  UPDATE gm_scene.room_scenes
+     SET scene_json=jsonb_set(scene_json,'{type}',to_jsonb('han'::text),true),
+         revision=revision+1,scene_digest=repeat('f',64)
+   WHERE room_id=v_room;
+  v_result:=gm_s02.scene_self_cone_target_ids_2014(v_room,v_encounter,v_pc_caster,2,'east');
+  IF v_result->>'status'<>'ready'
+     OR v_result->>'area_shape'<>'cone'
+     OR v_result->>'area_direction'<>'east'
+     OR v_result->>'cone_grid_policy'<>'occupied_5ft_cell_centre_inside_2014_cone'
+     OR coalesce(v_result->>'scene_revision','') !~ '^[1-9][0-9]*END;
+$area_scene_geometry$;
+ROLLBACK;
+
+-- The direction is supplied by the cast command; no token-facing fallback is permitted.
+DO $cone_area_geometry$
+DECLARE
+  v_cell regprocedure := to_regprocedure(
+    'gm_s02.cone_cell_contains_2014(double precision,double precision,integer,integer,integer,text)'
+  );
+  v_selector regprocedure := to_regprocedure(
+    'gm_s02.scene_self_cone_target_ids_2014(uuid,uuid,text,integer,text)'
+  );
+  v_selector_definition text;
+BEGIN
+  IF v_cell IS NULL OR v_selector IS NULL THEN
+    RAISE EXCEPTION 'AREA_CONE_GEOMETRY_HELPER_MISSING';
+  END IF;
+
+  IF has_function_privilege('anon',v_cell,'EXECUTE')
+     OR has_function_privilege('authenticated',v_cell,'EXECUTE')
+     OR has_function_privilege('service_role',v_cell,'EXECUTE') THEN
+    RAISE EXCEPTION 'AREA_CONE_CELL_HELPER_ACL_INVALID';
+  END IF;
+  IF has_function_privilege('anon',v_selector,'EXECUTE')
+     OR has_function_privilege('authenticated',v_selector,'EXECUTE')
+     OR has_function_privilege('service_role',v_selector,'EXECUTE') THEN
+    RAISE EXCEPTION 'AREA_CONE_TARGET_HELPER_ACL_INVALID';
+  END IF;
+
+  SELECT pg_get_functiondef(v_selector) INTO v_selector_definition;
+  IF v_selector_definition NOT ILIKE '%SECURITY DEFINER%'
+     OR v_selector_definition NOT ILIKE '%scene_self_area_target_ids_2014%'
+     OR v_selector_definition NOT ILIKE '%cone_cell_contains_2014%'
+     OR v_selector_definition NOT ILIKE '%server_scene_authoritative%' THEN
+    RAISE EXCEPTION 'AREA_CONE_TARGET_HELPER_CONTRACT_MISSING';
+  END IF;
+
+  -- 2014 cone width grows with forward distance: half-width is d/2.
+  IF NOT gm_s02.cone_cell_contains_2014(0.5,0.5,3,1,3,'east') THEN
+    RAISE EXCEPTION 'AREA_CONE_EAST_INTERIOR_CELL_MISSED';
+  END IF;
+  IF gm_s02.cone_cell_contains_2014(0.5,0.5,3,2,3,'east') THEN
+    RAISE EXCEPTION 'AREA_CONE_EAST_OUTSIDE_CELL_INCLUDED';
+  END IF;
+  IF gm_s02.cone_cell_contains_2014(0.5,0.5,4,0,3,'east') THEN
+    RAISE EXCEPTION 'AREA_CONE_MAX_LENGTH_NOT_ENFORCED';
+  END IF;
+  IF NOT gm_s02.cone_cell_contains_2014(0.5,0.5,0,-3,3,'north') THEN
+    RAISE EXCEPTION 'AREA_CONE_NORTH_INTERIOR_CELL_MISSED';
+  END IF;
+  IF NOT gm_s02.cone_cell_contains_2014(0.5,0.5,2,-2,3,'north_east') THEN
+    RAISE EXCEPTION 'AREA_CONE_DIAGONAL_INTERIOR_CELL_MISSED';
+  END IF;
+  IF NOT gm_s02.cone_cell_contains_2014(0.5,0.5,2,1,3,'south_east') THEN
+    RAISE EXCEPTION 'AREA_CONE_SOUTH_EAST_INTERIOR_CELL_MISSED';
+  END IF;
+  IF NOT gm_s02.cone_cell_contains_2014(0.5,0.5,0,3,3,'south') THEN
+    RAISE EXCEPTION 'AREA_CONE_SOUTH_INTERIOR_CELL_MISSED';
+  END IF;
+  IF NOT gm_s02.cone_cell_contains_2014(0.5,0.5,-2,1,3,'south_west') THEN
+    RAISE EXCEPTION 'AREA_CONE_SOUTH_WEST_INTERIOR_CELL_MISSED';
+  END IF;
+  IF NOT gm_s02.cone_cell_contains_2014(0.5,0.5,-3,0,3,'west') THEN
+    RAISE EXCEPTION 'AREA_CONE_WEST_INTERIOR_CELL_MISSED';
+  END IF;
+  IF NOT gm_s02.cone_cell_contains_2014(0.5,0.5,-2,-2,3,'north_west') THEN
+    RAISE EXCEPTION 'AREA_CONE_NORTH_WEST_INTERIOR_CELL_MISSED';
+  END IF;
+  IF gm_s02.cone_cell_contains_2014(0.5,0.5,1,0,3,'north_east') THEN
+    RAISE EXCEPTION 'AREA_CONE_DIAGONAL_SIDE_CELL_INCLUDED';
+  END IF;
+  IF gm_s02.cone_cell_contains_2014(0.5,0.5,0,0,3,'east') THEN
+    RAISE EXCEPTION 'AREA_CONE_ORIGIN_CELL_INCLUDED';
+  END IF;
+
+  BEGIN
+    PERFORM gm_s02.cone_cell_contains_2014(0.5,0.5,1,0,3,'up');
+    RAISE EXCEPTION 'AREA_CONE_INVALID_DIRECTION_ACCEPTED';
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    NULL;
+  END;
+
+  RAISE NOTICE 'PASS: 2014 cone direction, expanding width, maximum length, origin exclusion and private helper ACLs.';
+END;
+$cone_area_geometry$;
+
+
+     OR jsonb_typeof(v_result->'target_actor_ids') IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'AREA_CONE_SCENE_TARGET_SELECTOR_NOT_READY: %',v_result;
+  END IF;
+
   RAISE NOTICE 'PASS: area targets derive from the active roster; wall, total-cover and blocked-cell tokens are excluded; half/three-quarter cover give +2/+5 Dexterity save bonuses; roster injection and unsupported scene families fail closed.';
 END;
 $area_scene_geometry$;
