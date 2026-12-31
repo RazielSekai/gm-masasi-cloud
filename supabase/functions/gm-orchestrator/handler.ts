@@ -3701,6 +3701,7 @@ export function createHandler(deps: Dependencies) {
       const seenFunctionCallIds = new Set<string>();
       const seenModelStepKeys = new Set<string>();
       let functionCalls = 0;
+      let sceneInspected = false;
       let sceneWriteAttempted = false;
       let v4WriteAttempted = false;
       let v4SubmitRetryAttempted = false;
@@ -3728,6 +3729,7 @@ export function createHandler(deps: Dependencies) {
         // authenticated GM-turn path receives the V5 encounter-start tool.
         const narrativeTools = FUNCTION_DECLARATIONS.filter((tool) => {
           if (parsed.runtimeBridge && (tool.name === "start_v5_encounter" || tool.name === "cast_fireball" || SCENE_TOOL_NAMES.has(tool.name))) return false;
+          if (tool.name === "cast_fireball" && !sceneInspected) return false;
           if (SCENE_WRITE_TOOL_NAMES.has(tool.name) && sceneWriteAttempted) return false;
           if (tool.name === "get_adventure_evidence_context") {
             return adventureTransitionToolsEnabled && v4WriteSummary?.ok === true &&
@@ -4628,6 +4630,11 @@ export function createHandler(deps: Dependencies) {
                 args: call.arguments,
               }, parsed, authHeader, supabaseUrl, apiKey);
             }
+          }
+          if (result.name === "inspect_scene" && result.response.ok === true &&
+              isRecord(result.response.result) && result.response.result.status === "ok" &&
+              isRecord(result.response.result.scene)) {
+            sceneInspected = true;
           }
           trace.push({
             name: result.name,
