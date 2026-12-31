@@ -110,17 +110,16 @@
 
 
   function isFireballObjectIgnitionEffect(effect) {
-    if (!isObject(effect) || effect.effect_id !== 'fireball_ignite_unattended_flammable_objects' ||
-        effect.kind !== 'object_ignition' || !isObject(effect.trigger) ||
-        effect.trigger.event_type !== 'spell_cast' || effect.trigger.actor_role !== 'caster' ||
-        effect.trigger.activation !== 'automatic' || !isObject(effect.target) ||
-        effect.target.entity_type !== 'object' || effect.target.role !== 'affected_object' ||
-        !isObject(effect.target.area) || effect.target.area.kind !== 'point' ||
-        effect.target.area.shape !== 'sphere' || !isObject(effect.target.area.area_size) ||
-        effect.target.area.area_size.unit !== 'feet' || effect.target.area.area_size.radius !== 20 ||
-        !isObject(effect.details) || effect.details.excludes_worn_objects !== true ||
-        effect.details.excludes_carried_objects !== true || effect.details.ignites_flammable_objects !== true) return false;
-    return true;
+    return isObject(effect) && effect.effect_id === 'fireball_ignite_unattended_flammable_objects' &&
+      effect.kind === 'object_ignition' && isObject(effect.trigger) &&
+      effect.trigger.event_type === 'spell_cast' && effect.trigger.actor_role === 'caster' &&
+      effect.trigger.activation === 'automatic' && isObject(effect.target) &&
+      effect.target.entity_type === 'object' && effect.target.role === 'affected_object' &&
+      isObject(effect.target.area) && effect.target.area.kind === 'point' &&
+      effect.target.area.shape === 'sphere' && isObject(effect.target.area.area_size) &&
+      effect.target.area.area_size.unit === 'feet' && effect.target.area.area_size.radius === 20 &&
+      isObject(effect.details) && effect.details.excludes_worn_objects === true &&
+      effect.details.excludes_carried_objects === true && effect.details.ignites_flammable_objects === true;
   }
 
   function isFireballBundle(spell) {
