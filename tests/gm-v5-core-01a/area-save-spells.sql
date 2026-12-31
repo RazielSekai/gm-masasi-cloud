@@ -27,6 +27,9 @@ DECLARE
   v_fireball_context regprocedure := to_regprocedure(
     'public.gm_v5_get_fireball_cast_context_v1(uuid,uuid,uuid)'
   );
+  v_fireball_replay regprocedure := to_regprocedure(
+    'public.gm_v5_get_fireball_cast_replay_v1(uuid,uuid,uuid)'
+  );
   v_scene_helper regprocedure := to_regprocedure(
     'gm_s02.scene_self_area_target_ids_2014(uuid,uuid,text,integer,boolean)'
   );
@@ -38,6 +41,7 @@ DECLARE
   v_generic_definition text;
   v_scene_helper_definition text;
   v_fireball_context_definition text;
+  v_fireball_replay_definition text;
   v_cover_function regprocedure := to_regprocedure('gm_scene.cover_between_actors_2014(uuid,uuid,text,text)');
   v_flammable_selector regprocedure := to_regprocedure(
     'gm_s02.scene_self_cone_flammable_object_ids_2014(uuid,uuid,text,integer,text,integer,integer)'
@@ -62,10 +66,18 @@ BEGIN
   IF v_fireball_context IS NULL THEN
     RAISE EXCEPTION 'FIREBALL_CAST_CONTEXT_RPC_MISSING';
   END IF;
+  IF v_fireball_replay IS NULL THEN
+    RAISE EXCEPTION 'FIREBALL_CAST_REPLAY_RPC_MISSING';
+  END IF;
   IF has_function_privilege('anon',v_fireball_context,'EXECUTE')
      OR has_function_privilege('authenticated',v_fireball_context,'EXECUTE')
      OR NOT has_function_privilege('service_role',v_fireball_context,'EXECUTE') THEN
     RAISE EXCEPTION 'FIREBALL_CAST_CONTEXT_RPC_ACL_INVALID';
+  END IF;
+  IF has_function_privilege('anon',v_fireball_replay,'EXECUTE')
+     OR has_function_privilege('authenticated',v_fireball_replay,'EXECUTE')
+     OR NOT has_function_privilege('service_role',v_fireball_replay,'EXECUTE') THEN
+    RAISE EXCEPTION 'FIREBALL_CAST_REPLAY_RPC_ACL_INVALID';
   END IF;
   IF v_scene_helper IS NULL THEN
     RAISE EXCEPTION 'AREA_SAVE_SCENE_TARGET_HELPER_MISSING';
@@ -137,6 +149,7 @@ BEGIN
   SELECT pg_get_functiondef(v_generic) INTO v_generic_definition;
   SELECT pg_get_functiondef(v_scene_helper) INTO v_scene_helper_definition;
   SELECT pg_get_functiondef(v_fireball_context) INTO v_fireball_context_definition;
+  SELECT pg_get_functiondef(v_fireball_replay) INTO v_fireball_replay_definition;
   SELECT pg_get_constraintdef(oid) INTO v_scene_event_constraint
     FROM pg_constraint
    WHERE conrelid='gm_scene.scene_revision_events'::regclass
@@ -186,8 +199,16 @@ BEGIN
      OR v_fireball_context_definition NOT ILIKE '%approved_revision%'
      OR v_fireball_context_definition NOT ILIKE '%gm_scene.room_scenes%'
      OR v_fireball_context_definition NOT ILIKE '%leveled_spell_cast%'
-     OR v_fireball_context_definition NOT ILIKE '%FIREBALL_CAST_CONTEXT_CASTER_NOT_APPROVED%' THEN
+     OR v_fireball_context_definition NOT ILIKE '%FIREBALL_CAST_CONTEXT_CASTER_NOT_APPROVED%'
+     OR v_fireball_context_definition ILIKE '%FOR SHARE%' THEN
     RAISE EXCEPTION 'FIREBALL_CAST_CONTEXT_SCOPE_OR_TURN_GUARD_MISSING';
+  END IF;
+  IF v_fireball_replay_definition NOT ILIKE '%spell_cast_applied_at%'
+     OR v_fireball_replay_definition NOT ILIKE '%spell_cast_operation_id%'
+     OR v_fireball_replay_definition NOT ILIKE '%spell_cast_request_digest%'
+     OR v_fireball_replay_definition NOT ILIKE '%spell_cast_apply_result%'
+     OR v_fireball_replay_definition NOT ILIKE '%FIREBALL_REPLAY_RECEIPT_BINDING_MISMATCH%' THEN
+    RAISE EXCEPTION 'FIREBALL_CAST_REPLAY_IDEMPOTENCY_GUARD_MISSING';
   END IF;
   IF v_generic_definition NOT ILIKE '%gm_combat.save_receipt_validated%'
      OR v_generic_definition NOT ILIKE '%all_eligible_creatures%'
@@ -228,6 +249,7 @@ DECLARE
   v_fireball_result jsonb;
   v_fireball_objects jsonb;
   v_fireball_context jsonb;
+  v_fireball_replay jsonb;
   v_updated integer;
 BEGIN
   SELECT encounter_id,world_id,campaign_id
@@ -328,6 +350,16 @@ BEGIN
      OR v_fireball_context->>'scene_height'<>'28'
      OR v_fireball_context->>'leveled_spell_cast'<>'false' THEN
     RAISE EXCEPTION 'FIREBALL_CAST_CONTEXT_PLAYER_TURN_OR_SCENE_INVALID: %',v_fireball_context;
+  END IF;
+
+  -- An unseen S-02 receipt is a clean first-attempt signal; a committed one is replayed.
+  v_fireball_replay:=public.gm_v5_get_fireball_cast_replay_v1(
+    v_room,'b1000000-0000-4000-8000-000000000099'::uuid,
+    'b2000000-0000-4000-8000-000000000099'::uuid
+  );
+  IF v_fireball_replay->>'status'<>'not_found'
+     OR v_fireball_replay->>'error_code'<>'FIREBALL_REPLAY_RECEIPT_NOT_FOUND' THEN
+    RAISE EXCEPTION 'FIREBALL_FIRST_ATTEMPT_REPLAY_LOOKUP_INVALID: %',v_fireball_replay;
   END IF;
 
   -- NPC turns and mismatched world/campaign scope cannot obtain a cast context.
