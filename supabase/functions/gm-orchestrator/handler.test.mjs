@@ -654,6 +654,93 @@ test("Gemini GM starts a V5 encounter through the authenticated Runtime only aft
   assert.equal(toolPayload.result.encounter_id, encounterId);
 });
 
+test("Gemini Fireball tool sends only the selected slot and point to GM-authorized V5 Runtime", async () => {
+  const gmRequestId = "a1000000-0000-4000-8000-000000000031";
+  const gmOperationId = "a2000000-0000-4000-8000-000000000031";
+  const { handler, calls } = setup({
+    runtimeReplies: [{
+      protocol: "GM_GAME_RESULT_V1",
+      status: "committed",
+      target_actor_ids: ["npc:bandit"],
+      object_entity_ids: ["flammable-firewood"],
+      committed_event_ids: ["event-fireball-1"],
+      resulting_revision: 55,
+      owner_result: { status: "committed" },
+    }],
+    interactionsReplies: [
+      {
+        status: "requires_action",
+        steps: [{
+          type: "function_call",
+          id: "call-fireball-1",
+          name: "cast_fireball",
+          arguments: { slot_level: 4, origin_x: 12, origin_y: 7 },
+        }],
+        usage: { total_input_tokens: 100, total_output_tokens: 20, total_tokens: 120 },
+      },
+      {
+        status: "completed",
+        steps: [
+          {
+            type: "function_result",
+            call_id: "call-fireball-1",
+            name: "cast_fireball",
+            result: [{ type: "text", text: "{\"ok\":true}" }],
+          },
+          {
+            type: "model_output",
+            content: [{ type: "text", text: "Alevtopu duvarın köşesini dolaşıp haydutların ve yerdeki kuru odunun üzerine yayıldı." }],
+          },
+        ],
+        usage: { total_input_tokens: 120, total_output_tokens: 25, total_tokens: 145 },
+      },
+    ],
+  });
+  const result = await handler(req({ body: {
+    protocol: "GM_ORCHESTRATOR_V1",
+    schema_version: 1,
+    request_id: gmRequestId,
+    operation_id: gmOperationId,
+    room_code: "TESTROOM",
+    gm_key: gmKey,
+    user_message: "Raziel Alevtopu büyüsünü doğu duvarının arkasındaki haydutların bulunduğu kareye atıyor.",
+  } }));
+  const body = await result.json();
+  assert.equal(result.status, 200);
+  assert.equal(body.ok, true);
+  assert.match(body.text, /Alevtopu/);
+  assert.equal(body.function_calls, 1);
+
+  const runtimeCalls = calls.filter(call => call.url.includes("/functions/v1/gm-v5-runtime"));
+  assert.equal(runtimeCalls.length, 1);
+  const runtimeCall = JSON.parse(runtimeCalls[0].init.body);
+  assert.equal(runtimeCall.action, "cast_fireball");
+  assert.equal(runtimeCall.command_type, "combat.spell.fireball.cast");
+  assert.equal(runtimeCall.request_id, gmOperationId);
+  assert.equal(runtimeCall.operation_id, gmOperationId);
+  assert.equal(runtimeCall.idempotency_key, "gemini-fireball:TESTROOM:" + gmOperationId);
+  assert.deepEqual(runtimeCall.payload, { slot_level: 4, origin_x: 12, origin_y: 7 });
+  assert.deepEqual(Object.keys(runtimeCall.payload).sort(), ["origin_x", "origin_y", "slot_level"]);
+  assert.equal(runtimeCall.room_auth.room_code, "TESTROOM");
+  assert.equal(runtimeCall.room_auth.gm_key, gmKey);
+  assert.equal(runtimeCalls[0].init.headers.authorization, userJwt);
+
+  const interactions = calls.filter(call => call.url.includes("generativelanguage.googleapis.com/v1beta/interactions"));
+  const first = JSON.parse(interactions[0].init.body);
+  assert.ok(first.tools.some(tool => tool.name === "cast_fireball"));
+  const second = JSON.parse(interactions[1].init.body);
+  const toolResult = second.input.find(step => step.type === "function_result" && step.name === "cast_fireball");
+  assert.ok(toolResult);
+  const toolPayload = JSON.parse(toolResult.result[0].text);
+  assert.equal(toolPayload.ok, true);
+  assert.equal(toolPayload.result.status, "committed");
+  assert.deepEqual(toolPayload.result.target_actor_ids, ["npc:bandit"]);
+  assert.deepEqual(toolPayload.result.object_entity_ids, ["flammable-firewood"]);
+  assert.deepEqual(toolPayload.result.area_origin, { x: 12, y: 7 });
+  assert.equal(JSON.stringify(first).includes(gmKey), false);
+  assert.equal(JSON.stringify(body).includes(gmKey), false);
+});
+
 test("Gemini does not create a duplicate V5 encounter when Runtime reports one is already active", async () => {
   const encounterId = "a0000000-0000-4000-8000-000000000002";
   const { handler, calls } = setup({
