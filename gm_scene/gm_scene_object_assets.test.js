@@ -11,6 +11,16 @@ const ASSETS={manifestVersion:1,assets:[
  {assetId:'furniture.restricted-door',version:'1.0.0',name:'Sınırlı Dönen Kapı',category:'kapı',file:'assets/doors/door.png',format:'png',widthPx:512,heightPx:256,footprintW:1,footprintH:1,visualFootprintW:1.5,visualFootprintH:.5,anchor:{x:.5,y:.5},defaultRotation:0,allowedRotations:[0,90],placementType:'wall',renderLayer:'fiziksel-nesne',variants:[],stateOptions:['closed','open'],tags:['kapı'],gameplayProperties:{blocksMovement:true,blocksVision:true,providesCover:false,coverLevel:'none'}}
 ]};
 const scene=(seed='ASSET-V1')=>E.generateScene({type:'han',seed});
+test('Yanıcılık asset manifestinde açık ve sunucu için tek anlamlı boolean olarak korunur',()=>{
+ const raw={...ASSETS.assets[0],assetId:'test.flammable.wood',gameplayProperties:{...ASSETS.assets[0].gameplayProperties,flammable:true}};
+ const manifest=E.validateAssetManifest({manifestVersion:1,assets:[raw]});
+ const asset=manifest.assets.find(item=>item.assetId==='test.flammable.wood');
+ assert.equal(asset.gameplayProperties.flammable,true);
+ const notFlammable=E.validateAssetManifest({manifestVersion:1,assets:[{...ASSETS.assets[0],assetId:'test.not-flammable',gameplayProperties:{blocksMovement:true}}]});
+ assert.equal(notFlammable.assets[0].gameplayProperties.flammable,false);
+ assert.throws(()=>E.validateAssetManifest({manifestVersion:1,assets:[{...raw,gameplayProperties:{...raw.gameplayProperties,flammable:'yes'}}]}));
+});
+
 let passed=0;
 function test(name,fn){fn();passed++;process.stdout.write('GEÇTİ '+name+'\n')}
 
