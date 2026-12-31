@@ -312,12 +312,13 @@ BEGIN
      SET scene_json=jsonb_set(scene_json,'{type}',to_jsonb('han'::text),true),
          revision=revision+1,scene_digest=repeat('f',64)
    WHERE room_id=v_room;
-  v_result:=gm_s02.scene_self_cone_target_ids_2014(v_room,v_encounter,v_pc_caster,2,'south');
+  v_result:=gm_s02.scene_self_cone_target_ids_2014(v_room,v_encounter,v_pc_caster,2,'south',2,3);
   IF v_result->>'status'<>'ready'
      OR v_result->>'area_shape'<>'cone'
      OR v_result->>'area_direction'<>'south'
-     OR v_result->>'cone_grid_policy'<>'occupied_5ft_cell_intersects_2014_cone_template'
+     OR v_result->>'cone_grid_policy'<>'origin_grid_intersection_positive_cell_overlap'
      OR coalesce((v_result->>'scene_revision')::bigint,0)<1
+     OR v_result->'area_origin' IS DISTINCT FROM '[2,3]'::jsonb
      OR jsonb_typeof(v_result->'target_actor_ids') IS DISTINCT FROM 'array' THEN
     RAISE EXCEPTION 'AREA_CONE_SCENE_TARGET_SELECTOR_NOT_READY: %',v_result;
   END IF;
@@ -342,12 +343,20 @@ DECLARE
     'gm_s02.cone_cell_intersects_2014(double precision,double precision,integer,integer,integer,text)'
   );
   v_selector regprocedure := to_regprocedure(
-    'gm_s02.scene_self_cone_target_ids_2014(uuid,uuid,text,integer,text)'
+    'gm_s02.scene_self_cone_target_ids_2014(uuid,uuid,text,integer,text,integer,integer)'
   );
   v_selector_definition text;
+  v_los regprocedure := to_regprocedure(
+    'gm_scene.area_line_of_effect_from_origin_2014(jsonb,integer,integer,integer,integer)'
+  );
 BEGIN
-  IF v_cell IS NULL OR v_selector IS NULL THEN
+  IF v_cell IS NULL OR v_selector IS NULL OR v_los IS NULL THEN
     RAISE EXCEPTION 'AREA_CONE_GEOMETRY_HELPER_MISSING';
+  END IF;
+  IF has_function_privilege('anon',v_los,'EXECUTE')
+     OR has_function_privilege('authenticated',v_los,'EXECUTE')
+     OR has_function_privilege('service_role',v_los,'EXECUTE') THEN
+    RAISE EXCEPTION 'AREA_CONE_LOS_HELPER_ACL_INVALID';
   END IF;
 
   IF has_function_privilege('anon',v_cell,'EXECUTE')
@@ -365,63 +374,70 @@ BEGIN
   IF v_selector_definition NOT ILIKE '%SECURITY DEFINER%'
      OR v_selector_definition NOT ILIKE '%scene_self_area_target_ids_2014%'
      OR v_selector_definition NOT ILIKE '%cone_cell_intersects_2014%'
-     OR v_selector_definition NOT ILIKE '%line_of_sight_clear_2014%'
+     OR v_selector_definition NOT ILIKE '%area_line_of_effect_from_origin_2014%'
      OR v_selector_definition NOT ILIKE '%server_scene_authoritative%' THEN
     RAISE EXCEPTION 'AREA_CONE_TARGET_HELPER_CONTRACT_MISSING';
   END IF;
 
-  -- Cone width grows with forward distance; its 5-foot grid template is a triangle.
-  IF NOT gm_s02.cone_cell_intersects_2014(0.5,0.5,3,1,3,'east') THEN
+  -- Cone width grows with forward distance; origin is a grid intersection (0,0).
+  IF NOT gm_s02.cone_cell_intersects_2014(0,0,2,0,3,'east') THEN
     RAISE EXCEPTION 'AREA_CONE_EAST_INTERIOR_CELL_MISSED';
   END IF;
-  IF gm_s02.cone_cell_intersects_2014(0.5,0.5,3,2,3,'east') THEN
+  IF gm_s02.cone_cell_intersects_2014(0,0,2,2,3,'east') THEN
     RAISE EXCEPTION 'AREA_CONE_EAST_OUTSIDE_CELL_INCLUDED';
   END IF;
-  IF gm_s02.cone_cell_intersects_2014(0.5,0.5,4,0,3,'east') THEN
+  IF gm_s02.cone_cell_intersects_2014(0,0,3,0,3,'east') THEN
     RAISE EXCEPTION 'AREA_CONE_MAX_LENGTH_NOT_ENFORCED';
   END IF;
-  IF NOT gm_s02.cone_cell_intersects_2014(0.5,0.5,0,-3,3,'north') THEN
+  IF NOT gm_s02.cone_cell_intersects_2014(0,0,0,-3,3,'north') THEN
     RAISE EXCEPTION 'AREA_CONE_NORTH_INTERIOR_CELL_MISSED';
   END IF;
-  IF NOT gm_s02.cone_cell_intersects_2014(0.5,0.5,2,-2,3,'north_east') THEN
+  IF NOT gm_s02.cone_cell_intersects_2014(0,0,1,-2,3,'north_east') THEN
     RAISE EXCEPTION 'AREA_CONE_NORTH_EAST_INTERIOR_CELL_MISSED';
   END IF;
-  IF NOT gm_s02.cone_cell_intersects_2014(0.5,0.5,2,1,3,'south_east') THEN
+  IF NOT gm_s02.cone_cell_intersects_2014(0,0,1,1,3,'south_east') THEN
     RAISE EXCEPTION 'AREA_CONE_SOUTH_EAST_INTERIOR_CELL_MISSED';
   END IF;
-  IF NOT gm_s02.cone_cell_intersects_2014(0.5,0.5,0,3,3,'south') THEN
+  IF NOT gm_s02.cone_cell_intersects_2014(0,0,0,2,3,'south') THEN
     RAISE EXCEPTION 'AREA_CONE_SOUTH_INTERIOR_CELL_MISSED';
   END IF;
-  IF NOT gm_s02.cone_cell_intersects_2014(0.5,0.5,-2,1,3,'south_west') THEN
+  IF NOT gm_s02.cone_cell_intersects_2014(0,0,-2,0,3,'south_west') THEN
     RAISE EXCEPTION 'AREA_CONE_SOUTH_WEST_INTERIOR_CELL_MISSED';
   END IF;
-  IF NOT gm_s02.cone_cell_intersects_2014(0.5,0.5,-3,0,3,'west') THEN
+  IF NOT gm_s02.cone_cell_intersects_2014(0,0,-2,0,3,'west') THEN
     RAISE EXCEPTION 'AREA_CONE_WEST_INTERIOR_CELL_MISSED';
   END IF;
-  IF NOT gm_s02.cone_cell_intersects_2014(0.5,0.5,-2,-2,3,'north_west') THEN
+  IF NOT gm_s02.cone_cell_intersects_2014(0,0,-1,-2,3,'north_west') THEN
     RAISE EXCEPTION 'AREA_CONE_NORTH_WEST_INTERIOR_CELL_MISSED';
   END IF;
-
-  -- A diagonal side square that only touches the triangle boundary is outside.
-  IF gm_s02.cone_cell_intersects_2014(0.5,0.5,1,1,3,'north_east') THEN
+  IF gm_s02.cone_cell_intersects_2014(0,0,1,0,3,'north_east') THEN
     RAISE EXCEPTION 'AREA_CONE_DIAGONAL_SIDE_CELL_INCLUDED';
   END IF;
-  -- The caster's square may overlap the origin, but the scene selector excludes the caster actor.
-  IF NOT gm_s02.cone_cell_intersects_2014(0.5,0.5,0,0,3,'east') THEN
+  IF NOT gm_s02.cone_cell_intersects_2014(0,0,0,0,3,'east') THEN
     RAISE EXCEPTION 'AREA_CONE_ORIGIN_SQUARE_OVERLAP_MISSED';
   END IF;
 
   BEGIN
-    PERFORM gm_s02.cone_cell_intersects_2014(0.5,0.5,1,0,3,'up');
+    PERFORM gm_s02.cone_cell_intersects_2014(0,0,1,0,3,'up');
     RAISE EXCEPTION 'AREA_CONE_INVALID_DIRECTION_ACCEPTED';
   EXCEPTION WHEN SQLSTATE '22023' THEN
     NULL;
   END;
   BEGIN
-    PERFORM gm_s02.cone_cell_intersects_2014(0.5,0.5,1,0,NULL,'east');
+    PERFORM gm_s02.cone_cell_intersects_2014(0,0,1,0,NULL,'east');
     RAISE EXCEPTION 'AREA_CONE_NULL_LENGTH_ACCEPTED';
   EXCEPTION WHEN SQLSTATE '22023' THEN
     NULL;
+  END;
+  BEGIN
+    PERFORM gm_s02.scene_self_cone_target_ids_2014(
+      '16000000-0000-4000-8000-000000000001',
+      '16000000-0000-4000-8000-000000000001',
+      'npc:test',2,'east',NULL,3
+    );
+    RAISE EXCEPTION 'AREA_CONE_NULL_ORIGIN_ACCEPTED';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM NOT ILIKE '%S02_SCENE_CONE_INPUT_INVALID%' THEN RAISE; END IF;
   END;
 
   RAISE NOTICE 'PASS: all eight 2014 cone directions, triangular grid overlap, maximum length, fail-closed inputs and private helper ACLs.';
