@@ -877,7 +877,8 @@ export async function preflightSpellAreaSaveCast(
     isRecord(target.range) && target.range.kind==="point" && target.range.distance===150 && target.range.unit==="feet";
   if((isAreaObjectIgnition ? effects.length!==2 : effects.length!==1) || !effect ||
      effect.kind!=="damage" || !save || !damage || !target || !validCreatureTarget ||
-     (isAreaObjectIgnition ? !isPointSphere : isPointSphere!==hasAreaOriginX) ||
+     ((isFireball && !isPointSphere) || (isBurningHands && isPointSphere) ||
+       (!isAreaObjectIgnition && isPointSphere!==hasAreaOriginX)) ||
      !isRecord(effect.trigger) || effect.trigger.event_type!=="spell_cast" ||
      effect.trigger.actor_role!=="caster" ||
      !["none","half","full"].includes(String(save.damage_on_success)) ||
