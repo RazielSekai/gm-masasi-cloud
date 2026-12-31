@@ -21,6 +21,8 @@ test('Yanıcılık asset manifestinde açık ve sunucu için tek anlamlı boolea
  assert.equal(asset.gameplayProperties.flammable,true);
  const notFlammable=E.validateAssetManifest({manifestVersion:1,assets:[{...ASSETS.assets[0],assetId:'test.not-flammable',gameplayProperties:{blocksMovement:true}}]});
  assert.equal(notFlammable.assets[0].gameplayProperties.flammable,false);
+ const explicitlyFalse=E.validateAssetManifest({manifestVersion:1,assets:[{...ASSETS.assets[0],assetId:'test.explicit-false',gameplayProperties:{flammable:false}}]});
+ assert.equal(explicitlyFalse.assets[0].gameplayProperties.flammable,false);
  assert.throws(()=>E.validateAssetManifest({manifestVersion:1,assets:[{...raw,gameplayProperties:{...raw.gameplayProperties,flammable:'yes'}}]}));
 });
 
