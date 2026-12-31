@@ -297,11 +297,11 @@ BEGIN
   -- Fireball target IDs are never accepted from the caller. Use the scene-derived
   -- corner-spread set as the canonical target list for the per-target save loop.
   v_old:='IF v_derived_target_ids IS DISTINCT FROM v_target_actor_ids THEN';
-  v_new:='IF p_spell_id=''fireball'' THEN'||E'\\n'||
-         '  IF cardinality(v_target_actor_ids)<>0 THEN'||E'\\n'||
-         '    RETURN jsonb_build_object(''status'',''rejected'',''error_code'',''S02_SPELL_AREA_FIREBALL_CLIENT_TARGETS_FORBIDDEN'');'||E'\\n'||
-         '  END IF;'||E'\\n'||
-         '  v_target_actor_ids:=v_derived_target_ids;'||E'\\n'||
+  v_new:='IF p_spell_id=''fireball'' THEN'||E'\n'||
+         '  IF cardinality(v_target_actor_ids)<>0 THEN'||E'\n'||
+         '    RETURN jsonb_build_object(''status'',''rejected'',''error_code'',''S02_SPELL_AREA_FIREBALL_CLIENT_TARGETS_FORBIDDEN'');'||E'\n'||
+         '  END IF;'||E'\n'||
+         '  v_target_actor_ids:=v_derived_target_ids;'||E'\n'||
          'ELSIF v_derived_target_ids IS DISTINCT FROM v_target_actor_ids THEN';
   IF position(v_old in v_definition)=0 THEN RAISE EXCEPTION 'FIREBALL_S02_TARGETS_SERVER_DERIVE_PATCH_FAILED'; END IF;
   v_definition:=replace(v_definition,v_old,v_new);
