@@ -83,8 +83,8 @@ jobs:
           deno test supabase/functions/_shared/gm-v5-spell-runtime-bridge.test.ts
           deno test supabase/functions/_shared/gm-v5-runtime-integration.test.ts
 
-      - name: D&D 5e 2014 equipment rules tests
-        run: node --test tests/equipment-rules-2014/armor-rules.test.cjs tests/equipment-rules-2014/weapon-rules.test.cjs
+      - name: D&D 5e 2014 equipment, weapons and ordinary catalogue tests
+        run: node --test tests/equipment-rules-2014/armor-rules.test.cjs tests/equipment-rules-2014/weapon-rules.test.cjs tests/equipment-rules-2014/ordinary-equipment.test.cjs
 
       - name: Adventure transition policy fail-closed tests
         run: node --test adventure2014/tests/transition-policy.v1.test.mjs
