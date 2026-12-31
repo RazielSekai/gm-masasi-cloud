@@ -859,7 +859,7 @@ export async function preflightSpellAreaSaveCast(
      !["none","half","full"].includes(String(save.damage_on_failure)) ||
      (isBurningHands && (!validBurningHandsObjectEffect ||
        target.role!=="all_eligible_creatures" || area?.kind!=="self" || area?.shape!=="cone" ||
-       area.area_size?.length!==15 || area.area_size?.unit!=="feet" ||
+       !isRecord(area.area_size) || area.area_size.length!==15 || area.area_size.unit!=="feet" ||
        damage.type!=="fire" || damage.dice!=="3d6" ||
        !isRecord(damage.per_slot_level) || damage.per_slot_level.dice!=="1d6" ||
        damage.per_slot_level.type!=="fire" || save.ability!=="dexterity")) ||
