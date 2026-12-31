@@ -36,8 +36,7 @@ BEGIN
      AND campaign_id=p_campaign_id
      AND status='active'
    ORDER BY updated_at DESC
-   LIMIT 1
-   FOR SHARE;
+   LIMIT 1;
 
   IF NOT FOUND THEN
     RETURN jsonb_build_object('status','not_found','error_code','FIREBALL_CAST_CONTEXT_NO_ACTIVE_ENCOUNTER');
@@ -46,8 +45,7 @@ BEGIN
   SELECT * INTO v_turn
     FROM gm_combat.turn_economy
    WHERE room_id=p_room_id
-     AND encounter_id=v_encounter.encounter_id
-   FOR SHARE;
+     AND encounter_id=v_encounter.encounter_id;
 
   IF NOT FOUND OR coalesce(v_turn.actor_id,'')='' THEN
     RETURN jsonb_build_object('status','rejected','error_code','FIREBALL_CAST_CONTEXT_ACTIVE_TURN_NOT_PLAYER');
@@ -56,8 +54,7 @@ BEGIN
   SELECT * INTO v_binding
     FROM gm_s02.bindings
    WHERE room_id=p_room_id
-     AND member_id::text=v_turn.actor_id
-   FOR SHARE;
+     AND member_id::text=v_turn.actor_id;
   IF NOT FOUND THEN
     RETURN jsonb_build_object('status','rejected','error_code','FIREBALL_CAST_CONTEXT_ACTIVE_ACTOR_NOT_BOUND_PLAYER');
   END IF;
@@ -67,8 +64,7 @@ BEGIN
     FROM gm_combat.combatant_states
    WHERE room_id=p_room_id
      AND encounter_id=v_encounter.encounter_id
-     AND actor_id=v_turn.actor_id
-   FOR SHARE;
+     AND actor_id=v_turn.actor_id;
 
   IF v_binding.member_id IS NULL
      OR v_binding.approved_sheet IS NULL
@@ -85,8 +81,7 @@ BEGIN
 
   SELECT * INTO v_scene
     FROM gm_scene.room_scenes
-   WHERE room_id=p_room_id
-   FOR SHARE;
+   WHERE room_id=p_room_id;
 
   IF NOT FOUND
      OR v_scene.revision IS NULL
