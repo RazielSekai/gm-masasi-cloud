@@ -3727,7 +3727,7 @@ export function createHandler(deps: Dependencies) {
         // Player narrative bridge calls are read/narrative-only. Only the
         // authenticated GM-turn path receives the V5 encounter-start tool.
         const narrativeTools = FUNCTION_DECLARATIONS.filter((tool) => {
-          if (parsed.runtimeBridge && (tool.name === "start_v5_encounter" || SCENE_TOOL_NAMES.has(tool.name))) return false;
+          if (parsed.runtimeBridge && (tool.name === "start_v5_encounter" || tool.name === "cast_fireball" || SCENE_TOOL_NAMES.has(tool.name))) return false;
           if (SCENE_WRITE_TOOL_NAMES.has(tool.name) && sceneWriteAttempted) return false;
           if (tool.name === "get_adventure_evidence_context") {
             return adventureTransitionToolsEnabled && v4WriteSummary?.ok === true &&
