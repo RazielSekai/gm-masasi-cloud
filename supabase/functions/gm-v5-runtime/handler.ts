@@ -76,6 +76,8 @@ type RuntimeCommand = {
     expected_target_state_revision?: number;
     expected_scene_revision?: number;
     save_target_actor_ids?: string[];
+    area_origin_x?: number;
+    area_origin_y?: number;
     receipt_id?: string;
     feature_key?: "second_wind" | "lay_on_hands" | "barbarian_rage";
     window_id?: string;
@@ -316,7 +318,7 @@ function validateCommand(value: unknown): RuntimeCommand {
         !onlyKeys(value.payload, ["encounter_id", "expected_revision", "caster_member_id",
           "expected_character_revision", "expected_turn_revision", "spell_id", "slot_level",
           "components_validated", "attack_results", "effects", "s02_receipt_id",
-          "save_target_member_id", "save_effect_id", "expected_target_state_revision", "save_target_actor_ids", "expected_scene_revision"]) ||
+          "save_target_member_id", "save_effect_id", "expected_target_state_revision", "save_target_actor_ids", "expected_scene_revision", "area_origin_x", "area_origin_y"]) ||
         typeof value.payload.encounter_id !== "string" || !UUID_RE.test(value.payload.encounter_id) ||
         typeof value.payload.caster_member_id !== "string" || !UUID_RE.test(value.payload.caster_member_id) ||
         !Number.isSafeInteger(value.payload.expected_revision) || Number(value.payload.expected_revision) < 1 ||
@@ -338,6 +340,13 @@ function validateCommand(value: unknown): RuntimeCommand {
     const hasTargetRevision = value.payload.expected_target_state_revision !== undefined;
     const hasAreaSaveTargets = value.payload.save_target_actor_ids !== undefined;
     if (hasAreaSaveTargets) {
+      const hasAreaOriginX=value.payload.area_origin_x!==undefined;
+      const hasAreaOriginY=value.payload.area_origin_y!==undefined;
+      if (hasAreaOriginX!==hasAreaOriginY ||
+          hasAreaOriginX && (!Number.isSafeInteger(value.payload.area_origin_x) || Number(value.payload.area_origin_x)<0 || Number(value.payload.area_origin_x)>59 ||
+            !Number.isSafeInteger(value.payload.area_origin_y) || Number(value.payload.area_origin_y)<0 || Number(value.payload.area_origin_y)>43)) {
+        throw new Error("SPELL_CAST_AREA_ORIGIN_INVALID");
+      }
       const ids=value.payload.save_target_actor_ids;
       const validActorId=(id: unknown)=>typeof id==="string" && id.length>=1 && id.length<=100 &&
         (UUID_RE.test(id) || /^npc:[a-z0-9][a-z0-9_-]{1,78}$/.test(id));
@@ -362,6 +371,8 @@ function validateCommand(value: unknown): RuntimeCommand {
       if (value.payload.attack_results.length!==0 || value.payload.effects.length!==0) {
         throw new Error("SPELL_CAST_AREA_LEGACY_EFFECTS_CONFLICT");
       }
+    } else if (value.payload.area_origin_x!==undefined || value.payload.area_origin_y!==undefined) {
+      throw new Error("SPELL_CAST_AREA_ORIGIN_ORPHANED");
     } else if (hasSaveTarget) {
       if (typeof value.payload.save_target_member_id !== "string" ||
           !UUID_RE.test(value.payload.save_target_member_id) ||
@@ -906,6 +917,9 @@ async function buildSpellCastOwnerRequest(
         save_target_actor_ids: payload.save_target_actor_ids,
         save_effect_id: payload.save_effect_id,
         expected_scene_revision: payload.expected_scene_revision,
+        ...(payload.area_origin_x !== undefined && payload.area_origin_y !== undefined ? {
+          area_origin_x: payload.area_origin_x, area_origin_y: payload.area_origin_y,
+        } : {}),
       } : {}),
     },
     authorization_context: {
