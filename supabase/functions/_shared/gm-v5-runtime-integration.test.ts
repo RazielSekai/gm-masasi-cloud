@@ -3726,3 +3726,94 @@ Deno.test("Runtime rejects client-provided opportunity attack damage before Auth
     throw new Error("Runtime accepted client-provided OA damage: "+JSON.stringify(body));
   }
 });
+
+Deno.test("GM Runtime signs the ordered area-save target list into the Owner digest", async () => {
+  const pair = await makeSigningPair();
+  const casterMemberId = "a1000000-0000-4000-8000-000000000091";
+  const requestId = "b1000000-0000-4000-8000-000000000091";
+  const operationId = "b2000000-0000-4000-8000-000000000091";
+  const encounterId = "b3000000-0000-4000-8000-000000000091";
+  const targetIds = ["npc:bandit-1","npc:guard-2"];
+  const ownerEnvelopeCapture: { value: Record<string, unknown> | null } = { value: null };
+  const gmToken = "permanent-gm-access-token-for-area-save";
+  const gmKey = "room-gm-key-for-area-save-acceptance";
+  const runtime = createRuntimeHandler({
+    env: runtimeEnv(pair.privateJwk),
+    now: () => NOW,
+    randomUUID: () => "b4000000-0000-4000-8000-000000000091",
+    fetch: async (input, init = {}) => {
+      const url = String(input);
+      const headers = new Headers(init.headers);
+      if (url.endsWith("/auth/v1/user")) return json({ id: USER_ID, is_anonymous: false });
+      if (url.endsWith("/rest/v1/rpc/dnd_get_gm_player_roster_v1")) {
+        const args = JSON.parse(String(init.body || "{}")) as Record<string, unknown>;
+        if (headers.get("authorization") !== "Bearer " + gmToken ||
+            args.p_room_code !== "ROOM01" || args.p_gm_key !== gmKey) {
+          throw new Error("Runtime did not validate GM room authority for area save cast.");
+        }
+        return json({ room_id: ROOM_ID, players: [{ id: casterMemberId, display_name: "Raziel" }] });
+      }
+      if (url.endsWith("/rest/v1/rpc/gm_v5_get_room_scope_v1")) {
+        return json({ status: "found", room_id: ROOM_ID, world_id: WORLD_ID, campaign_id: CAMPAIGN_ID });
+      }
+      if (url.endsWith("/rest/v1/rpc/gm_v5_get_runtime_verification_key_v1")) {
+        return json({
+          status: "active", key_id: "runtime-key-01", algorithm: "ES256",
+          public_jwk: pair.publicJwk, not_before_ms: NOW - 60_000, not_after_ms: null,
+        });
+      }
+      if (url.endsWith("/functions/v1/gm-v5-combat-owner")) {
+        ownerEnvelopeCapture.value = JSON.parse(String(init.body || "{}"));
+        return json({
+          protocol: "GM_OWNER_RESULT_V1",status: "committed",operation_id: operationId,
+          resulting_revision: 8,committed_event_ids: ["c9000000-0000-4000-8000-000000000091"],
+          receipt: { status: "committed",spell_id: "sword_burst",slot_level: 0 },
+        });
+      }
+      throw new Error("Unexpected Runtime dependency in area-save test: " + url);
+    },
+  });
+  const command = {
+    protocol: "GM_GAME_COMMAND_V1",action: "cast_spell",
+    request_id: requestId,operation_id: operationId,
+    idempotency_key: "spell-area-save-cast:" + operationId,
+    command_type: "combat.spell.cast",
+    expected_revisions: { combat: 7 },
+    room_auth: { room_code: "ROOM01",gm_key: gmKey },
+    payload: {
+      encounter_id: encounterId,expected_revision: 7,caster_member_id: casterMemberId,
+      expected_character_revision: 4,expected_turn_revision: 3,expected_scene_revision: 12,
+      spell_id: "sword_burst",slot_level: 0,components_validated: true,
+      attack_results: [],effects: [],
+      s02_receipt_id: "b7000000-0000-4000-8000-000000000091",
+      save_effect_id: "sword_burst_dexterity_save_force_damage",
+      save_target_actor_ids: targetIds,
+    },
+  };
+  const response = await runtime(new Request("https://edge.example/functions/v1/gm-v5-runtime", {
+    method: "POST",
+    headers: {
+      Origin: "https://game.example",Authorization: "Bearer " + gmToken,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(command),
+  }));
+  const body = await response.json();
+  if (response.status !== 200 || body.status !== "committed" || body.operation_id !== operationId) {
+    throw new Error("Runtime did not pass a valid area save cast through Owner: " + JSON.stringify(body));
+  }
+  const envelope=ownerEnvelopeCapture.value || {};
+  const signedRequest=(envelope.request || {}) as Record<string,unknown>;
+  const signedPayload=(signedRequest.payload || {}) as Record<string,unknown>;
+  if(envelope.action!=="cast_spell" ||
+     JSON.stringify(signedPayload.save_target_actor_ids)!==JSON.stringify(targetIds) ||
+     signedPayload.save_effect_id!=="sword_burst_dexterity_save_force_damage" ||
+     signedPayload.expected_scene_revision!==12) {
+    throw new Error("Runtime did not forward the ordered GM target list and save effect: "+JSON.stringify(envelope));
+  }
+  const {request_id:_requestId,request_digest:actualDigest,...digestInput}=signedRequest;
+  const expectedDigest=await ownerRequestDigest(digestInput as unknown as OwnerDigestInput);
+  if(actualDigest!==expectedDigest) {
+    throw new Error("Runtime owner digest did not bind the area save target list.");
+  }
+});
