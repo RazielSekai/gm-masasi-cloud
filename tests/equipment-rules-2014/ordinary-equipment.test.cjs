@@ -113,7 +113,7 @@ test('GM summaries, inventory snapshots and V4 item snapshots preserve catalogue
   assert.match(html, /container_capacity_description:String\(inventoryDefinition\(x\)\.containerCapacityDescription\|\|''\)/);
   assert.match(html, /tool_proficiency_type:String\(inventoryDefinition\(x\)\.toolProficiencyType\|\|''\)/);
   assert.match(html, /containerCapacityDescription:String\(item\.containerCapacityDescription\|\|''\)/);
-  assert.match(html, /weightKnown,item/);
+  assert.match(html, /weight:weightKnown\?Math\.max\(0,Number\(item\.weight\)\|\|0\):0,weightKnown/);
   assert.match(html, /ÇANTADAKİ EŞYA KURALI/);
 });
 
