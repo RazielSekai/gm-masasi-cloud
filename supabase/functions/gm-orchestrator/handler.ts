@@ -2944,18 +2944,12 @@ export function createHandler(deps: Dependencies) {
       request, expectedRoomId, authHeader, supabaseUrl, apiKey, serviceRoleKey,
     );
     const locationKey = String(transition.location_key);
-    if (context.status === "ok" && context.active_location?.location_key === locationKey) {
-      return {
-        status: "already_active", location_key: locationKey,
-        location_name: context.active_location.location_name,
-        revision: context.revision, location_action: "unchanged", object_count: 0,
-      };
-    }
-
+    const isSameActiveLocation = context.status === "ok" &&
+      context.active_location?.location_key === locationKey;
     const isSavedLocation = context.saved_locations.some((item: AnyRecord) => item.location_key === locationKey);
     let scene: AnyRecord | null = null;
     let objectCount = 0;
-    if (!isSavedLocation) {
+    if (!isSavedLocation && !isSameActiveLocation) {
       const manifest = await sceneLocationRpc(
         "s02_scene_gm_manifest_read_v1",
         { p_code: request.room_code, p_gm_key: request.gm_key },
