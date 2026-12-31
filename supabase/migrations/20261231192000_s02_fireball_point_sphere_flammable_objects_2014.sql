@@ -241,3 +241,5 @@ ALTER FUNCTION gm_s02.scene_point_sphere_flammable_object_ids_2014(uuid,uuid,tex
   OWNER TO postgres;
 REVOKE ALL ON FUNCTION gm_s02.scene_point_sphere_flammable_object_ids_2014(uuid,uuid,text,integer,integer,integer,integer)
   FROM PUBLIC,anon,authenticated,service_role;
+
+COMMIT;
