@@ -298,4 +298,140 @@ GRANT EXECUTE ON FUNCTION public.s02_scene_gm_location_context_read_v1(text,text
 GRANT EXECUTE ON FUNCTION public.s02_scene_gm_transition_v1(text,text,uuid,bigint,text,text,jsonb)
   TO authenticated;
 
+
+-- Attested player-runtime path. The Orchestrator has already verified the signed
+-- runtime attestation; this helper additionally binds the service-role call to
+-- the exact room/member/user tuple before projecting that identity into the
+-- existing authenticated GM scene RPC contract.
+CREATE OR REPLACE FUNCTION gm_s02.scene_runtime_room_v1(
+  p_room_id uuid, p_member_id uuid, p_user_id uuid, p_gm_key text
+) RETURNS public.dnd_rooms
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog, public, gm_s02
+AS $function$
+DECLARE v_room public.dnd_rooms;
+BEGIN
+  IF auth.role() IS DISTINCT FROM 'service_role' THEN
+    RAISE EXCEPTION 'S02_SCENE_RUNTIME_SERVICE_ROLE_REQUIRED';
+  END IF;
+  IF p_room_id IS NULL OR p_member_id IS NULL OR p_user_id IS NULL
+     OR nullif(btrim(coalesce(p_gm_key,'')),'') IS NULL THEN
+    RAISE EXCEPTION 'S02_SCENE_RUNTIME_IDENTITY_REQUIRED';
+  END IF;
+  SELECT * INTO v_room FROM public.dnd_rooms
+   WHERE id=p_room_id AND gm_key=btrim(p_gm_key);
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_SCENE_GM_PERMISSION_REQUIRED'; END IF;
+  PERFORM 1
+    FROM gm_s02.bindings AS binding
+    JOIN public.dnd_players AS player
+      ON player.id=binding.member_id AND player.room_id=binding.room_id
+   WHERE binding.room_id=p_room_id AND binding.member_id=p_member_id
+     AND binding.user_id=p_user_id AND player.role='player';
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_SCENE_RUNTIME_MEMBER_BINDING_REJECTED'; END IF;
+  RETURN v_room;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.s02_scene_runtime_location_context_read_v1(
+  p_room_id uuid, p_member_id uuid, p_user_id uuid, p_gm_key text
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog, public, gm_s02
+AS $function$
+DECLARE
+  v_room public.dnd_rooms;
+  v_old_role text; v_old_sub text; v_old_claims text;
+  v_result jsonb;
+BEGIN
+  v_room := gm_s02.scene_runtime_room_v1(p_room_id,p_member_id,p_user_id,p_gm_key);
+  v_old_role := current_setting('request.jwt.claim.role',true);
+  v_old_sub := current_setting('request.jwt.claim.sub',true);
+  v_old_claims := current_setting('request.jwt.claims',true);
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claim.sub',p_user_id::text,true);
+  PERFORM set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',p_user_id)::text,true);
+  v_result := public.s02_scene_gm_location_context_read_v1(v_room.room_code,p_gm_key);
+  PERFORM set_config('request.jwt.claim.role',coalesce(v_old_role,''),true);
+  PERFORM set_config('request.jwt.claim.sub',coalesce(v_old_sub,''),true);
+  PERFORM set_config('request.jwt.claims',coalesce(v_old_claims,''),true);
+  RETURN v_result;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.s02_scene_runtime_manifest_read_v1(
+  p_room_id uuid, p_member_id uuid, p_user_id uuid, p_gm_key text
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog, public, gm_s02
+AS $function$
+DECLARE
+  v_room public.dnd_rooms;
+  v_old_role text; v_old_sub text; v_old_claims text;
+  v_result jsonb;
+BEGIN
+  v_room := gm_s02.scene_runtime_room_v1(p_room_id,p_member_id,p_user_id,p_gm_key);
+  v_old_role := current_setting('request.jwt.claim.role',true);
+  v_old_sub := current_setting('request.jwt.claim.sub',true);
+  v_old_claims := current_setting('request.jwt.claims',true);
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claim.sub',p_user_id::text,true);
+  PERFORM set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',p_user_id)::text,true);
+  v_result := public.s02_scene_gm_manifest_read_v1(v_room.room_code,p_gm_key);
+  PERFORM set_config('request.jwt.claim.role',coalesce(v_old_role,''),true);
+  PERFORM set_config('request.jwt.claim.sub',coalesce(v_old_sub,''),true);
+  PERFORM set_config('request.jwt.claims',coalesce(v_old_claims,''),true);
+  RETURN v_result;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.s02_scene_runtime_transition_v1(
+  p_room_id uuid, p_member_id uuid, p_user_id uuid, p_gm_key text,
+  p_request_id uuid, p_expected_revision bigint, p_location_key text,
+  p_location_name text, p_scene jsonb
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog, public, gm_s02
+AS $function$
+DECLARE
+  v_room public.dnd_rooms;
+  v_old_role text; v_old_sub text; v_old_claims text;
+  v_result jsonb;
+BEGIN
+  v_room := gm_s02.scene_runtime_room_v1(p_room_id,p_member_id,p_user_id,p_gm_key);
+  v_old_role := current_setting('request.jwt.claim.role',true);
+  v_old_sub := current_setting('request.jwt.claim.sub',true);
+  v_old_claims := current_setting('request.jwt.claims',true);
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claim.sub',p_user_id::text,true);
+  PERFORM set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',p_user_id)::text,true);
+  v_result := public.s02_scene_gm_transition_v1(
+    v_room.room_code,p_gm_key,p_request_id,p_expected_revision,
+    p_location_key,p_location_name,p_scene
+  );
+  PERFORM set_config('request.jwt.claim.role',coalesce(v_old_role,''),true);
+  PERFORM set_config('request.jwt.claim.sub',coalesce(v_old_sub,''),true);
+  PERFORM set_config('request.jwt.claims',coalesce(v_old_claims,''),true);
+  RETURN v_result;
+END;
+$function$;
+
+ALTER FUNCTION gm_s02.scene_runtime_room_v1(uuid,uuid,uuid,text) OWNER TO postgres;
+ALTER FUNCTION public.s02_scene_runtime_location_context_read_v1(uuid,uuid,uuid,text) OWNER TO postgres;
+ALTER FUNCTION public.s02_scene_runtime_manifest_read_v1(uuid,uuid,uuid,text) OWNER TO postgres;
+ALTER FUNCTION public.s02_scene_runtime_transition_v1(uuid,uuid,uuid,text,uuid,bigint,text,text,jsonb) OWNER TO postgres;
+
+REVOKE ALL ON FUNCTION gm_s02.scene_runtime_room_v1(uuid,uuid,uuid,text)
+  FROM PUBLIC,anon,authenticated,service_role;
+REVOKE ALL ON FUNCTION public.s02_scene_runtime_location_context_read_v1(uuid,uuid,uuid,text)
+  FROM PUBLIC,anon,authenticated,service_role;
+REVOKE ALL ON FUNCTION public.s02_scene_runtime_manifest_read_v1(uuid,uuid,uuid,text)
+  FROM PUBLIC,anon,authenticated,service_role;
+REVOKE ALL ON FUNCTION public.s02_scene_runtime_transition_v1(uuid,uuid,uuid,text,uuid,bigint,text,text,jsonb)
+  FROM PUBLIC,anon,authenticated,service_role;
+
+GRANT EXECUTE ON FUNCTION gm_s02.scene_runtime_room_v1(uuid,uuid,uuid,text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.s02_scene_runtime_location_context_read_v1(uuid,uuid,uuid,text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.s02_scene_runtime_manifest_read_v1(uuid,uuid,uuid,text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.s02_scene_runtime_transition_v1(uuid,uuid,uuid,text,uuid,bigint,text,text,jsonb) TO service_role;
+
 COMMIT;
