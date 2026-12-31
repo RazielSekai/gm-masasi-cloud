@@ -131,7 +131,7 @@
     var ignition = spell.effects.find(isFireballObjectIgnitionEffect);
     var damageArea = damage && isObject(damage.target) ? damage.target.area : null;
     var ignitionArea = ignition && isObject(ignition.target) ? ignition.target.area : null;
-    var range = spell.range || {};
+    var range = isObject(damage && damage.target) ? (damage.target.range || {}) : {};
     return !!(damage && ignition && damage.kind === 'damage' && isObject(damage.trigger) &&
       damage.trigger.event_type === 'spell_cast' && damage.trigger.actor_role === 'caster' &&
       damage.trigger.activation === 'automatic' && isObject(damage.target) &&
