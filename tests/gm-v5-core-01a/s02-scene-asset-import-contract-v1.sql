@@ -35,7 +35,9 @@ BEGIN
     ))
   );
 
-  PERFORM set_config('request.jwt.claim.role','service_role',true);
+  -- Current PostgREST 17.x contract: the complete verified JWT claims are exposed as JSON.
+  PERFORM set_config('request.jwt.claim.role','',true);
+  PERFORM set_config('request.jwt.claims','{"role":"service_role"}',true);
   v_saved := public.s02_scene_asset_manifest_publish_v1(v_manifest);
   IF v_saved->>'status'<>'published' OR (v_saved->>'submitted_count')::integer<>1 THEN
     RAISE EXCEPTION 'SCENE_ASSET_IMPORT_MANIFEST_PUBLISH_FAILED: %',v_saved;
@@ -85,7 +87,26 @@ BEGIN
 
   -- The room seeded by the base S-02 scene acceptance is reused for a server-side
   -- check of per-asset rotation and named state restrictions.
-  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  -- A current-format authenticated JWT must not publish manifests.
+  PERFORM set_config('request.jwt.claim.role','',true);
+  PERFORM set_config('request.jwt.claims','{"role":"authenticated"}',true);
+  v_caught := false;
+  BEGIN
+    PERFORM public.s02_scene_asset_manifest_publish_v1(v_manifest);
+  EXCEPTION WHEN OTHERS THEN
+    v_caught := SQLERRM='S02_SCENE_ASSET_SERVICE_REQUIRED';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught THEN RAISE EXCEPTION 'SCENE_ASSET_AUTHENTICATED_MANIFEST_PUBLISH_ACCEPTED'; END IF;
+
+  -- Legacy JWT claim settings remain accepted for backwards compatibility.
+  PERFORM set_config('request.jwt.claims','',true);
+  PERFORM set_config('request.jwt.claim.role','service_role',true);
+  v_result := public.s02_scene_asset_manifest_publish_v1(v_manifest);
+  IF v_result->>'status'<>'published' THEN RAISE EXCEPTION 'SCENE_ASSET_LEGACY_SERVICE_ROLE_REPLAY_FAILED: %',v_result; END IF;
+
+  PERFORM set_config('request.jwt.claim.role','',true);
+  PERFORM set_config('request.jwt.claims','{"role":"authenticated","sub":"71000000-0000-4000-8000-000000000001"}',true);
   PERFORM set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000001',true);
   v_read := public.s02_scene_read_v1('GME2E16','fixture-invite-16');
   v_revision := (v_read->>'revision')::bigint;
