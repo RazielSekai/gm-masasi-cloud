@@ -301,7 +301,8 @@ function validateOwnerRequest(value: unknown, action: OwnerEnvelope["action"]): 
       } else if (value.payload.area_direction!==undefined || value.payload.area_origin_x!==undefined || value.payload.area_origin_y!==undefined) {
         throw new Error("OWNER_SPELL_CAST_AREA_CONE_FIELDS_ORPHANED");
       }
-    } else if (value.payload.expected_scene_revision!==undefined) {
+    } else if (value.payload.expected_scene_revision!==undefined || value.payload.area_direction!==undefined ||
+      value.payload.area_origin_x!==undefined || value.payload.area_origin_y!==undefined) {
       throw new Error("OWNER_SPELL_CAST_SCENE_REVISION_ORPHANED");
     }
     for (const raw of value.payload.attack_results) {
