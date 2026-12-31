@@ -303,11 +303,20 @@ BEGIN
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
   v_old:=E'      ''target_actor_id'',v_target_id,''target_ac'',v_target_ac,''hit'',v_hit,''critical'',v_critical,\n';
-  v_new:=E'      ''target_actor_id'',v_target_id,''target_ac'',v_target_ac,''base_target_ac'',v_target.armor_class,\n'
-    ||E'      ''cover_level'',v_cover->>''cover_level'',''cover_ac_bonus'',coalesce((v_cover->>''ac_bonus'')::integer,0),\n'
-    ||E'      ''hit'',v_hit,''critical'',v_critical,\n';
+  v_new:=v_old;
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_COVER_WEAPON_RECEIPT_ANCHOR_MISSING';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+  -- Keep the base attack receipt below PostgreSQL's jsonb_build_object
+  -- 100-argument limit; cover fields live in the existing compact extension.
+  v_old:=E'      ''weapon_loading'',CASE WHEN v_bonus_action_attack THEN false ELSE v_weapon_loading END\n    ),true);\n';
+  v_new:=E'      ''weapon_loading'',CASE WHEN v_bonus_action_attack THEN false ELSE v_weapon_loading END,\n'
+    ||E'      ''base_target_ac'',v_target.armor_class,\n'
+    ||E'      ''cover_level'',v_cover->>''cover_level'',''cover_ac_bonus'',coalesce((v_cover->>''ac_bonus'')::integer,0)\n'
+    ||E'    ),true);\n';
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_COVER_WEAPON_EXTENSION_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
   EXECUTE v_definition;
@@ -343,13 +352,18 @@ BEGIN
     IF position(v_old IN v_definition)=0 THEN
       RAISE EXCEPTION 'S02_COVER_SPELL_RECEIPT_ANCHOR_MISSING';
     END IF;
-    v_new:=E'       ''target_actor_id'',v_target_id,''target_ac'',v_target_ac,''base_target_ac'',v_target.armor_class,\n'
-      ||E'       ''cover_level'',v_cover->>''cover_level'',''cover_ac_bonus'',coalesce((v_cover->>''ac_bonus'')::integer,0),\n'
-      ||E'       ''hit'',v_hit,\n';
+    v_new:=v_old;
   ELSE
-    v_new:=E'       ''target_actor_id'',v_target_id,''target_ac'',v_target_ac,''base_target_ac'',v_target.armor_class,\n'
-      ||E'       ''cover_level'',v_cover->>''cover_level'',''cover_ac_bonus'',coalesce((v_cover->>''ac_bonus'')::integer,0),\n'
-      ||E'       ''hit'',v_hit,''critical'',v_critical,\n';
+    v_new:=v_old;
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+  v_old:=E'      ''close_hostile_actor_ids'',v_close_hostile_actor_ids\n    ),true);\n';
+  v_new:=E'      ''close_hostile_actor_ids'',v_close_hostile_actor_ids,\n'
+    ||E'      ''base_target_ac'',v_target.armor_class,\n'
+    ||E'      ''cover_level'',v_cover->>''cover_level'',''cover_ac_bonus'',coalesce((v_cover->>''ac_bonus'')::integer,0)\n'
+    ||E'    ),true);\n';
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_COVER_SPELL_EXTENSION_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
   EXECUTE v_definition;
@@ -454,6 +468,8 @@ BEGIN
      OR position('S02_ATTACK_TARGET_TOTAL_COVER' IN v_weapon)=0
      OR position('cover_between_actors_2014' IN v_spell)=0
      OR position('S02_SPELL_ATTACK_TARGET_TOTAL_COVER' IN v_spell)=0
+     OR position('cover_ac_bonus' IN v_weapon)=0
+     OR position('cover_ac_bonus' IN v_spell)=0
      OR position('cover_between_actors_2014' IN v_save)=0
      OR position('cover_dex_save_bonus' IN v_save)=0
      OR position('siperden yarar sağlayamaz' IN lower(v_save))=0
