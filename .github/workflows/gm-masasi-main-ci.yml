@@ -261,6 +261,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/A16_inventory_v3.sql
           psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/gm_update_v4_core.sql
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261224011000_npc_personality_write_guard_v1.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231111000_npc_personality_jsonb_size_parity_v1.sql
           psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/A16_32_narrative_wrapper.sql
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261222200000_gm_context_readonly_v1.sql
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261224010000_npc_personality_context_v1.sql
@@ -338,6 +339,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/A16_inventory_v3.sql
           psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/gm_update_v4_core.sql
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261224011000_npc_personality_write_guard_v1.sql
+          psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231111000_npc_personality_jsonb_size_parity_v1.sql
           psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/source/A16_32_narrative_wrapper.sql
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261222200000_gm_context_readonly_v1.sql
           psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261224010000_npc_personality_context_v1.sql

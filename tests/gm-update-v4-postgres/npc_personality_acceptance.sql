@@ -31,6 +31,8 @@ DECLARE
   v_revision text;
   v_character jsonb;
   v_personality_profile jsonb;
+  v_personality_boundary_profile jsonb;
+  v_personality_emoji_profile jsonb;
   v_personality_attempt jsonb;
   v_memory_attempt jsonb;
   v_personality_read jsonb;
@@ -101,6 +103,37 @@ BEGIN
     ),
     'revision',1
   );
+  -- Exactly 1,400 compact JSON characters. jsonb::text includes token spacing,
+  -- so the DB guard must measure compact JSON without deleting spaces inside strings.
+  v_personality_boundary_profile:=v_personality_profile || jsonb_build_object(
+    'npc_id','npc:serialization-boundary',
+    'primary_drive',repeat('a',120),
+    'secondary_drive',repeat('b',120),
+    'fears',jsonb_build_array(repeat('a',90),repeat('b',90),repeat('c',90)),
+    'vulnerabilities',jsonb_build_array(repeat('d',90)),
+    'boundaries',jsonb_build_array(repeat('g',100),repeat('h',48))
+  );
+  IF char_length(v_personality_boundary_profile::text)<=1400 THEN
+    RAISE EXCEPTION 'NPC_PERSONALITY_JSONB_BOUNDARY_FIXTURE_NOT_OVERSIZED';
+  END IF;
+  IF NOT public.dnd_npc_personality_profile_valid_v1(
+    v_personality_boundary_profile,'npc:serialization-boundary'
+  ) THEN
+    RAISE EXCEPTION 'NPC_PERSONALITY_VALID_COMPACT_PROFILE_REJECTED_BY_DATABASE_GUARD';
+  END IF;
+  -- One astral character occupies one PostgreSQL character but two JS UTF-16 units.
+  -- Keep the Unicode code-point count at 1,400 while making JSON.stringify length 1,401.
+  v_personality_emoji_profile:=jsonb_set(
+    v_personality_boundary_profile,
+    '{primary_drive}',
+    to_jsonb('😀'||repeat('a',119)),
+    false
+  );
+  IF public.dnd_npc_personality_profile_valid_v1(
+    v_personality_emoji_profile,'npc:serialization-boundary'
+  ) THEN
+    RAISE EXCEPTION 'NPC_PERSONALITY_UTF16_SIZE_LIMIT_NOT_ENFORCED';
+  END IF;
   v_memory_after := v_memory_before || jsonb_build_object(
     'revision',1,
     'campaign','Synthetic campaign summary updated by V4 acceptance.',
