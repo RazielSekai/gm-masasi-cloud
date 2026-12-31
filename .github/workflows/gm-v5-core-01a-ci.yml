@@ -591,3 +591,4 @@ jobs:
       - name: Prove 2014 Extra Attack progression and Loading limits through Combat Owner
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-extra-attack-loading.sql
 
+# PR-196: keep Burning Hands cone/object atomic-owner acceptance in the required CORE-01A run.
