@@ -10,6 +10,8 @@ AS $fn$
 DECLARE
   v_scene gm_scene.room_scenes%ROWTYPE;
   v_point_check jsonb;
+  v_fireball_area jsonb;
+  v_fireball_cells jsonb;
   v_entity record;
   v_cell_x integer;
   v_cell_y integer;
@@ -43,7 +45,7 @@ BEGIN
     RETURN jsonb_build_object('status','rejected','error_code','S02_SCENE_SPHERE_OBJECT_INPUT_INVALID');
   END IF;
 
-  v_point_check:=gm_s02.scene_point_sphere_area_target_ids_2014(
+  v_point_check:=gm_s02.scene_fireball_point_sphere_area_target_ids_2014(
     p_room_id,p_encounter_id,p_caster_actor_id,p_origin_x,p_origin_y,
     p_radius_cells,p_range_cells,false
   );
@@ -54,6 +56,16 @@ BEGIN
   IF NOT FOUND OR v_scene.revision IS DISTINCT FROM (v_point_check->>'scene_revision')::bigint THEN
     RETURN jsonb_build_object('status','conflict','error_code','S02_SCENE_SPHERE_OBJECT_SCENE_REVISION_CHANGED');
   END IF;
+  v_fireball_area:=gm_scene.fireball_area_reachable_cells_2014(
+    v_scene.scene_json,p_origin_x,p_origin_y,p_radius_cells
+  );
+  IF v_fireball_area->>'status' IS DISTINCT FROM 'ready'
+     OR jsonb_typeof(v_fireball_area->'cells') IS DISTINCT FROM 'array' THEN
+    RETURN jsonb_build_object('status','rejected',
+      'error_code',coalesce(v_fireball_area->>'error_code','S02_FIREBALL_OBJECT_SPREAD_UNAVAILABLE'),
+      'scene_revision',v_scene.revision);
+  END IF;
+  v_fireball_cells:=v_fireball_area->'cells';
   IF jsonb_typeof(v_scene.scene_json->'entities') IS DISTINCT FROM 'array' THEN
     RETURN jsonb_build_object('status','rejected','error_code','S02_SCENE_SPHERE_OBJECT_ENTITY_LIST_INVALID');
   END IF;
@@ -166,8 +178,10 @@ BEGIN
               +power((v_cell_y+0.5)-(p_origin_y+0.5),2)<=power(p_radius_cells,2) THEN
           v_in_sphere:=true;
           BEGIN
-            v_line_of_effect:=gm_scene.area_effect_path_clear_2014(
-              v_scene.scene_json,p_origin_x,p_origin_y,v_cell_x,v_cell_y
+            v_line_of_effect:=EXISTS (
+              SELECT 1
+                FROM jsonb_array_elements(v_fireball_cells) AS reachable_cell(value)
+               WHERE reachable_cell.value=jsonb_build_array(v_cell_x,v_cell_y)
             );
           EXCEPTION WHEN OTHERS THEN
             RETURN jsonb_build_object('status','rejected','error_code','S02_SCENE_SPHERE_OBJECT_SIGHT_DATA_INVALID',
@@ -185,12 +199,17 @@ BEGIN
 
   RETURN jsonb_build_object('status','ready','scene_revision',v_scene.revision,
     'object_entity_ids',to_jsonb(v_object_ids),'target_selection','server_scene_authoritative',
+    'target_actor_ids',v_point_check->'target_actor_ids',
     'area_shape','sphere','area_origin',jsonb_build_object('kind','point','x',p_origin_x,'y',p_origin_y,'radius_cells',p_radius_cells),
+    'area_propagation','fireball_corner_spread_grid_flood_fill',
     'object_target_policy','asset_flammable_true_unworn_uncarried_unburned');
 END;
 $fn$;
 
-ALTER FUNCTION gm_s02.scene_point_sphere_flammable_object_ids_2014(uuid,uuid,text,integer,integer,integer,integer) OWNER TO postgres;
+ALTER FUNCTION gm_s02.scene_point_sphere_flammable_object_ids_2014(uuid,uuid,text,integer,integer,integer,integer)
+  OWNER TO postgres;
+ALTER FUNCTION gm_s02.scene_point_sphere_flammable_object_ids_2014(uuid,uuid,text,integer,integer,integer,integer)
+  VOLATILE;
 REVOKE ALL ON FUNCTION gm_s02.scene_point_sphere_flammable_object_ids_2014(uuid,uuid,text,integer,integer,integer,integer)
   FROM PUBLIC,anon,authenticated,service_role;
 
