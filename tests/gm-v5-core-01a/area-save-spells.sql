@@ -3,6 +3,18 @@ DECLARE
   v_s02 regprocedure := to_regprocedure(
     'public.s02_roll_gm_spell_area_save_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,bigint,uuid,text,integer,text,text[],uuid,text)'
   );
+  v_point_s02 regprocedure := to_regprocedure(
+    'public.s02_roll_gm_spell_area_save_v2(uuid,uuid,uuid,uuid,bigint,bigint,bigint,bigint,uuid,text,integer,text,text[],uuid,text,integer,integer)'
+  );
+  v_point_scene_helper regprocedure := to_regprocedure(
+    'gm_s02.scene_point_sphere_area_target_ids_2014(uuid,uuid,text,integer,integer,integer,integer,boolean)'
+  );
+  v_point_cover_helper regprocedure := to_regprocedure(
+    'gm_scene.cover_from_point_2014(uuid,uuid,integer,integer,integer,text)'
+  );
+  v_area_path_helper regprocedure := to_regprocedure(
+    'gm_scene.area_effect_path_clear_2014(jsonb,integer,integer,integer,integer)'
+  );
   v_owner regprocedure := to_regprocedure(
     'public.gm_v5_cast_spell_area_save_owner_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,text[],uuid,jsonb)'
   );
@@ -20,6 +32,9 @@ DECLARE
 BEGIN
   IF v_s02 IS NULL THEN
     RAISE EXCEPTION 'AREA_SAVE_S02_RECEIPT_RPC_MISSING';
+  END IF;
+  IF v_point_s02 IS NULL OR v_point_scene_helper IS NULL OR v_point_cover_helper IS NULL OR v_area_path_helper IS NULL THEN
+    RAISE EXCEPTION 'AREA_SAVE_POINT_ORIGIN_V2_OBJECTS_MISSING';
   END IF;
   IF v_owner IS NULL THEN
     RAISE EXCEPTION 'AREA_SAVE_ATOMIC_OWNER_RPC_MISSING';
@@ -47,6 +62,16 @@ BEGIN
   IF has_function_privilege('anon',v_scene_helper,'EXECUTE') OR has_function_privilege('authenticated',v_scene_helper,'EXECUTE') OR has_function_privilege('service_role',v_scene_helper,'EXECUTE') THEN
     RAISE EXCEPTION 'AREA_SAVE_SCENE_HELPER_ACL_INVALID';
   END IF;
+  IF has_function_privilege('anon',v_point_scene_helper,'EXECUTE') OR has_function_privilege('authenticated',v_point_scene_helper,'EXECUTE') OR has_function_privilege('service_role',v_point_scene_helper,'EXECUTE')
+     OR has_function_privilege('anon',v_point_cover_helper,'EXECUTE') OR has_function_privilege('authenticated',v_point_cover_helper,'EXECUTE') OR has_function_privilege('service_role',v_point_cover_helper,'EXECUTE')
+     OR has_function_privilege('anon',v_area_path_helper,'EXECUTE') OR has_function_privilege('authenticated',v_area_path_helper,'EXECUTE') OR has_function_privilege('service_role',v_area_path_helper,'EXECUTE') THEN
+    RAISE EXCEPTION 'AREA_SAVE_POINT_HELPER_ACL_INVALID';
+  END IF;
+  IF has_function_privilege('anon',v_point_s02,'EXECUTE')
+     OR has_function_privilege('authenticated',v_point_s02,'EXECUTE')
+     OR NOT has_function_privilege('service_role',v_point_s02,'EXECUTE') THEN
+    RAISE EXCEPTION 'AREA_SAVE_POINT_RPC_ACL_INVALID';
+  END IF;
   IF has_function_privilege('anon',v_cover_function,'EXECUTE') OR has_function_privilege('authenticated',v_cover_function,'EXECUTE') OR has_function_privilege('service_role',v_cover_function,'EXECUTE') THEN
     RAISE EXCEPTION 'AREA_SAVE_COVER_HELPER_ACL_INVALID';
   END IF;
@@ -57,6 +82,13 @@ BEGIN
   END IF;
 
   SELECT pg_get_functiondef(v_s02) INTO v_s02_definition;
+  IF pg_get_functiondef(v_point_s02) NOT ILIKE '%scene_point_sphere_area_target_ids_2014%'
+     OR pg_get_functiondef(v_point_s02) NOT ILIKE '%cover_from_point_2014%'
+     OR pg_get_functiondef(v_point_s02) NOT ILIKE '%area_origin%'
+     OR pg_get_functiondef(v_point_scene_helper) NOT ILIKE '%S02_SCENE_POINT_AREA_ORIGIN_NOT_REACHABLE%'
+     OR pg_get_functiondef(v_point_scene_helper) NOT ILIKE '%total_cover_blocks_point_area%' THEN
+    RAISE EXCEPTION 'AREA_SAVE_POINT_ORIGIN_V2_CONTRACT_MISSING';
+  END IF;
   SELECT pg_get_functiondef(v_owner) INTO v_owner_definition;
   SELECT pg_get_functiondef(v_generic) INTO v_generic_definition;
   SELECT pg_get_functiondef(v_scene_helper) INTO v_scene_helper_definition;
@@ -192,6 +224,34 @@ BEGIN
   END IF;
   IF NOT gm_scene.line_of_sight_clear_2014(v_scene,2,2,2,3) THEN
     RAISE EXCEPTION 'AREA_SAVE_CLEAR_LINE_OF_EFFECT_WAS_BLOCKED';
+  END IF;
+
+  -- Point-centred 15-foot sphere: the near PC and visible NPC are in the area;
+  -- the NPC beyond the opaque wall is not. The caster is included by recipe choice.
+  v_result:=gm_s02.scene_point_sphere_area_target_ids_2014(
+    v_room,v_encounter,v_pc_caster,2,4,3,5,false
+  );
+  IF v_result->>'status'<>'ready'
+     OR NOT EXISTS (SELECT 1 FROM jsonb_array_elements_text(v_result->'target_actor_ids') x(value) WHERE value=v_pc_caster)
+     OR NOT EXISTS (SELECT 1 FROM jsonb_array_elements_text(v_result->'target_actor_ids') x(value) WHERE value=v_pc_near)
+     OR NOT EXISTS (SELECT 1 FROM jsonb_array_elements_text(v_result->'target_actor_ids') x(value) WHERE value=v_npc_clear)
+     OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(v_result->'target_actor_ids') x(value) WHERE value=v_npc_wall)
+     OR v_result #>> '{area_origin,x}'<>'2'
+     OR v_result #>> '{area_origin,y}'<>'4'
+     OR v_result #>> '{area_origin,radius_cells}'<>'3' THEN
+    RAISE EXCEPTION 'AREA_SAVE_POINT_SPHERE_TARGET_ORIGIN_OR_WALL_INVALID: %',v_result;
+  END IF;
+  v_cover:=gm_scene.cover_from_point_2014(v_room,v_encounter,2,4,3,v_npc_clear);
+  IF v_cover->>'status'<>'ok' OR (v_cover->>'ray_count')::integer<>4
+     OR (v_cover->>'candidate_count')::integer<1 THEN
+    RAISE EXCEPTION 'AREA_SAVE_POINT_COVER_RAYS_INVALID: %',v_cover;
+  END IF;
+  v_result:=gm_s02.scene_point_sphere_area_target_ids_2014(
+    v_room,v_encounter,v_pc_caster,4,2,2,5,false
+  );
+  IF v_result->>'status'<>'rejected'
+     OR v_result->>'error_code'<>'S02_SCENE_POINT_AREA_ORIGIN_NOT_REACHABLE' THEN
+    RAISE EXCEPTION 'AREA_SAVE_POINT_ORIGIN_BEHIND_WALL_NOT_REJECTED: %',v_result;
   END IF;
   v_cover:=gm_scene.cover_between_actors_2014(v_room,v_encounter,v_pc_caster,v_npc_clear);
   IF v_cover->>'status'<>'ok' OR v_cover->>'cover_level'<>'half'
