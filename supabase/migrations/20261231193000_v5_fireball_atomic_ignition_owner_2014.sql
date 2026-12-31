@@ -120,6 +120,17 @@ BEGIN
   v_old := $old$  v_match:=regexp_match(v_formula,'^([1-9][0-9]?)d(4|6|8|10|12|20)$');$old$;
   v_new := $new$  IF p_spell_id='fireball' AND (
        v_effect->'damage'->>'type'<>'fire'
+       OR v_effect->'save'->>'ability'<>'dexterity'
+       OR v_effect->'save'->>'damage_on_success'<>'half'
+       OR v_effect->'save'->>'damage_on_failure'<>'full'
+       OR v_effect->'target'->>'role'<>'all_eligible_creatures'
+       OR v_effect->'target'->'area'->>'kind'<>'point'
+       OR v_effect->'target'->'area'->>'shape'<>'sphere'
+       OR v_effect->'target'->'area'->'area_size'->>'radius'<>'20'
+       OR v_effect->'target'->'area'->'area_size'->>'unit'<>'feet'
+       OR v_effect->'target'->'range'->>'kind'<>'point'
+       OR v_effect->'target'->'range'->>'distance'<>'150'
+       OR v_effect->'target'->'range'->>'unit'<>'feet'
        OR v_base_match IS NULL OR v_base_match[1]<>'8' OR v_base_match[2]<>'6'
        OR v_slot_scale->>'dice'<>'1d6' OR v_slot_scale->>'type'<>'fire'
        OR p_slot_level<v_spell.spell_level
