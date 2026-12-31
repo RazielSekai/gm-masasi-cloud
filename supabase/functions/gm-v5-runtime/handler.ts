@@ -316,7 +316,7 @@ function validateCommand(value: unknown): RuntimeCommand {
         !onlyKeys(value.payload, ["encounter_id", "expected_revision", "caster_member_id",
           "expected_character_revision", "expected_turn_revision", "spell_id", "slot_level",
           "components_validated", "attack_results", "effects", "s02_receipt_id",
-          "save_target_member_id", "save_effect_id", "expected_target_state_revision", "save_target_actor_ids", "expected_scene_revision"]) ||
+          "save_target_member_id", "save_effect_id", "expected_target_state_revision", "save_target_actor_ids", "expected_scene_revision", "area_direction", "area_origin_x", "area_origin_y"]) ||
         typeof value.payload.encounter_id !== "string" || !UUID_RE.test(value.payload.encounter_id) ||
         typeof value.payload.caster_member_id !== "string" || !UUID_RE.test(value.payload.caster_member_id) ||
         !Number.isSafeInteger(value.payload.expected_revision) || Number(value.payload.expected_revision) < 1 ||
@@ -341,9 +341,20 @@ function validateCommand(value: unknown): RuntimeCommand {
       const ids=value.payload.save_target_actor_ids;
       const validActorId=(id: unknown)=>typeof id==="string" && id.length>=1 && id.length<=100 &&
         (UUID_RE.test(id) || /^npc:[a-z0-9][a-z0-9_-]{1,78}$/.test(id));
-      if (!Array.isArray(ids) || ids.length<1 || ids.length>100 ||
+      const burningHands=value.payload.spell_id==="burning_hands";
+      if (!Array.isArray(ids) || ids.length>100 || (!burningHands && ids.length<1) ||
           ids.some((id: unknown)=>!validActorId(id)) || new Set(ids).size!==ids.length) {
         throw new Error("SPELL_CAST_AREA_SAVE_TARGET_IDS_INVALID");
+      }
+      if (burningHands) {
+        if (!["north","north_east","east","south_east","south","south_west","west","north_west"].includes(String(value.payload.area_direction)) ||
+            !Number.isSafeInteger(value.payload.area_origin_x) || Number(value.payload.area_origin_x)<0 || Number(value.payload.area_origin_x)>999 ||
+            !Number.isSafeInteger(value.payload.area_origin_y) || Number(value.payload.area_origin_y)<0 || Number(value.payload.area_origin_y)>999 ||
+            value.payload.save_effect_id!=="burning_hands_cone_dexterity_save_fire_damage") {
+          throw new Error("SPELL_CAST_BURNING_HANDS_CONE_INPUT_INVALID");
+        }
+      } else if (value.payload.area_direction!==undefined || value.payload.area_origin_x!==undefined || value.payload.area_origin_y!==undefined) {
+        throw new Error("SPELL_CAST_AREA_CONE_FIELDS_ORPHANED");
       }
       if (typeof value.payload.save_effect_id!=="string" ||
           !/^[a-z0-9_]{1,120}$/.test(value.payload.save_effect_id)) {
