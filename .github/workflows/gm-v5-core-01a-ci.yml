@@ -38,9 +38,9 @@ on:
       - 'supabase/migrations/20261228160000_s02_scene_actor_binding_read_privacy_v1.sql'
       - 'tests/gm-v5-core-01a/s02-scene-combatant-bindings.sql'
       - 'supabase/migrations/20261228170000_s02_scene_grid_distance_2014_v1.sql'
-      - 'supabase/migrations/20261228170100_s02_scene_grid_distance_internal_2014.sql'
+      - 'supabase/migrations/20261231055200_s02_scene_grid_distance_internal_2014.sql'
       - 'supabase/migrations/20261231045000_s02_movement_collision_cells_2014.sql'
-      - 'supabase/migrations/20261231050000_v5_area_and_multitarget_save_spells_v1.sql'
+      - 'supabase/migrations/20261231055300_v5_area_and_multitarget_save_spells_v1.sql'
       - 'tests/gm-v5-core-01a/s02-scene-grid-distance-internal-2014.sql'
       - 'tests/gm-v5-core-01a/s02-movement-collision-23-families-2014.sql'
       - 'tests/gm-v5-core-01a/area-save-spells.sql'
@@ -94,9 +94,9 @@ on:
       - 'supabase/migrations/20261228160000_s02_scene_actor_binding_read_privacy_v1.sql'
       - 'tests/gm-v5-core-01a/s02-scene-combatant-bindings.sql'
       - 'supabase/migrations/20261228170000_s02_scene_grid_distance_2014_v1.sql'
-      - 'supabase/migrations/20261228170100_s02_scene_grid_distance_internal_2014.sql'
+      - 'supabase/migrations/20261231055200_s02_scene_grid_distance_internal_2014.sql'
       - 'supabase/migrations/20261231045000_s02_movement_collision_cells_2014.sql'
-      - 'supabase/migrations/20261231050000_v5_area_and_multitarget_save_spells_v1.sql'
+      - 'supabase/migrations/20261231055300_v5_area_and_multitarget_save_spells_v1.sql'
       - 'tests/gm-v5-core-01a/s02-scene-grid-distance-internal-2014.sql'
       - 'tests/gm-v5-core-01a/s02-movement-collision-23-families-2014.sql'
       - 'tests/gm-v5-core-01a/area-save-spells.sql'
@@ -464,7 +464,7 @@ jobs:
           PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228150000_s02_scene_combatant_token_bindings_v1.sql
           PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228160000_s02_scene_actor_binding_read_privacy_v1.sql
           PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228170000_s02_scene_grid_distance_2014_v1.sql
-          PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228170100_s02_scene_grid_distance_internal_2014.sql
+          PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231055200_s02_scene_grid_distance_internal_2014.sql
 
       - name: Prove player-bound S-02 narrative bridge and idempotent chat writes
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-runtime-narrative-bridge.sql
@@ -508,7 +508,7 @@ jobs:
       - name: Apply D&D 5e 2014 server-owned cover geometry and roll modifiers
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231120000_s02_cover_rules_2014.sql
       - name: Apply V5 2014 area saving-throw spells after scene geometry
-        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231050000_v5_area_and_multitarget_save_spells_v1.sql
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231055300_v5_area_and_multitarget_save_spells_v1.sql
       - name: Apply 2014 Death Saves state to mixed V5 and S-02 fixture
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226180000_death_saves_2014.sql
       - name: Apply 2014 server-owned healing spell effects
