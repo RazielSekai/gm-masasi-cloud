@@ -25,6 +25,7 @@ import {
   projectNpcPersonalityForPlanner,
   shouldCreateNpcPersonalityProfile,
 } from "../_shared/npc-personality.ts";
+import "../_shared/gm-scene-engine.v1.js";
 
 type AnyRecord = Record<string, any>;
 
@@ -192,7 +193,17 @@ Her submit_gm_update_v4 çağrısında scene_bridge nesnesi gönder. Bu, sahneni
 - active_hook: aynı köprünün sonraki tur için kısa, süreklilik taşıyan özeti. Sunucu bunu otomatik olarak NE V2 active_hooks içine kaydeder.
 - pending_markers: action_resolution içindeki boş olmayan tüm zar/saldırı/inisiyatif işaretlerini aynen ve eksiksiz listele. Zar beklenmiyorsa boş dizi.
 - resolved_hooks: gerçekten çözülen önceki active_hooks metinleri; hâlâ açık olan kancaları çözülmüş diye işaretleme.
-GEÇİŞ KURALI: await_roll iken next_step zar sonucunun ardından gelecek aşamayı tarif eder ama anlatı karakterleri oraya taşımaz. await_player iken oyuncuya mevcut sahnede somut bir karar/eylem sun. advance yalnızca önceki aşama kanıtla tamamlandıysa ve yeni aşamanın ilk somut unsuru sahnede görünüyorsa kullan. Oyuncu kararını, zar sonucunu veya yolculuğu onların yerine tamamlama. player_hook metni anlatıda yoksa sunucu yazımı reddeder; bu yüzden cümleyi anlatının sonuna aynen yerleştir.`;
+GEÇİŞ KURALI: await_roll iken next_step zar sonucunun ardından gelecek aşamayı tarif eder ama anlatı karakterleri oraya taşımaz. await_player iken oyuncuya mevcut sahnede somut bir karar/eylem sun. advance yalnızca önceki aşama kanıtla tamamlandıysa ve yeni aşamanın ilk somut unsuru sahnede görünüyorsa kullan. Oyuncu kararını, zar sonucunu veya yolculuğu onların yerine tamamlama. player_hook metni anlatıda yoksa sunucu yazımı reddeder; bu yüzden cümleyi anlatının sonuna aynen yerleştir.
+
+HARİTA MOTORU VE SAHNE NESNELERİ:
+- Yalnızca bu normal, oturum açmış GM akışında sahne araçlarını kullan. Oyuncu anlatı köprüsünde sahne yazma/okuma araçları yoktur.
+- Mevcut sahnede bir nesnenin varlığını, yerini veya durumunu değiştirmek gerekiyorsa önce search_scene_assets ile katalogdaki gerçek assetId ve sürümü ara; gerekiyorsa inspect_scene ile mevcut sahneyi oku.
+- Fiziksel yerleşimi apply_scene_objects aracıyla yap. Aracın döndürdüğü ok:true ve status:"saved" olmadan nesnenin sahneye yerleştiğini, taşındığını veya kaldırıldığını söyleme.
+- Yeni odada henüz sahne yoksa apply_scene_objects çağrısında scene_type belirt; yalnızca bir defa Harita Motoru'nun generateScene işleviyle temel haritayı oluşturup nesneleri aynı atomik kayıt içinde yerleştir.
+- Zemin nesnelerinde x/y verilmezse Harita Motoru geçerli ve çakışmasız konum arar. Duvar, duvar askısı, su, güverte, çatı ve tavan gibi yüzey nesnelerinde konum açıkça belirtilmelidir.
+- Yalnızca object türündeki asset tabanlı nesneleri değiştir. Oyuncu/NPC tokenlarını bu araçlarla taşıma veya silme; savaş ve hareket motorlarının yetkisini kullan.
+- apply_scene_objects bir turda tek kez ve en çok 12 işlemle çağrılır. Sahne değişikliği ile submit_gm_update_v4 aynı araç çağrısı grubunda gönderilirse sahne işlemi önce yürütülür; V4 kaydını sonraki araç turunda tek başına tamamla. Önce sahne aracının sonucunu gör, sonra anlatı kaydını yap.
+- Kullanıcının açık isteği veya sahnenin oynanış için zorunlu ihtiyacı yoksa sırf dekor olsun diye kendiliğinden nesne ekleme.` ;
 
 const PLAYER_NARRATOR_SYSTEM_INSTRUCTION = `${SYSTEM_INSTRUCTION}
 
@@ -406,6 +417,63 @@ const FUNCTION_DECLARATIONS = [
   },
   {
     type: "function",
+    name: "search_scene_assets",
+    description: "Harita Motoru'nun yayımlanmış obje kataloğunda gerçek assetId/sürüm arar. Yalnızca katalog metadata'sını döndürür; sahneyi değiştirmez.",
+    parameters: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "Nesnenin adı veya türü; ör. meşe masa, meşale, taş sütun.", minLength: 2, maxLength: 120 },
+        category: { type: "string", description: "İsteğe bağlı katalog kategorisi.", maxLength: 64 },
+        limit: { type: "integer", minimum: 1, maximum: 12 },
+      },
+      required: ["query"],
+      additionalProperties: false,
+    },
+  },
+  {
+    type: "function",
+    name: "inspect_scene",
+    description: "Odanın mevcut Harita Motoru sahnesini ve asset tabanlı nesnelerini salt-okunur biçimde inceler.",
+    parameters: { type: "object", properties: {}, additionalProperties: false },
+  },
+  {
+    type: "function",
+    name: "apply_scene_objects",
+    description: "GM yetkisiyle Harita Motoru sahnesine 1-12 nesne işlemi uygular. Mevcut sahneyi revizyon kontrolüyle kaydeder. Yeni sahne yoksa scene_type gerekir. Asset kimliği/sürümü katalogdan alınmalıdır.",
+    parameters: {
+      type: "object",
+      properties: {
+        scene_type: { type: "string", enum: ["orman","magara","han","zindan","koy","mahalle","pazar","tapinak","demirci","mezarlik","liman","kale","maden","kanalizasyon","buyucu_kulesi","bataklik","col","tundra","harabe","gemi","malikane","kale_alti_zindan","tarikat_mabedi"] },
+        seed: { type: "string", maxLength: 64 },
+        operations: {
+          type: "array",
+          minItems: 1,
+          maxItems: 12,
+          items: {
+            type: "object",
+            properties: {
+              action: { type: "string", enum: ["add","move","remove","set_state","rename"] },
+              asset_id: { type: "string", maxLength: 96 },
+              asset_version: { type: "string", maxLength: 32 },
+              entity_id: { type: "string", maxLength: 64 },
+              name: { type: "string", maxLength: 60 },
+              x: { type: "number", minimum: 0, maximum: 60 },
+              y: { type: "number", minimum: 0, maximum: 44 },
+              rotation: { type: "integer", minimum: 0, maximum: 359 },
+              variant: { type: "string", maxLength: 96 },
+              state: { type: "object", maxProperties: 32, additionalProperties: { type: ["string","number","boolean"] } },
+            },
+            required: ["action"],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ["operations"],
+      additionalProperties: false,
+    },
+  },
+  {
+    type: "function",
     name: "get_adventure_evidence_context",
     description: "Başarılı GM_UPDATE_V4 yazımından sonra yalnızca aynı oda ve tur için sunucunun doğruladığı kanıt kimliklerini verir. Ham oyuncu metni veya kanonik özel hafıza döndürmez. Macera ilerlemesi için bu aracı bir kez çağır.",
     parameters: { type: "object", properties: {}, additionalProperties: false },
@@ -610,6 +678,143 @@ function isExactServiceRoleApiKey(suppliedApiKey: string, serviceRoleKey: string
   return difference === 0;
 }
 
+const SCENE_READ_TOOL_NAMES = new Set(["search_scene_assets", "inspect_scene"]);
+const SCENE_WRITE_TOOL_NAMES = new Set(["apply_scene_objects"]);
+const SCENE_TOOL_NAMES = new Set([...SCENE_READ_TOOL_NAMES, ...SCENE_WRITE_TOOL_NAMES]);
+
+function sceneEngineApi(): AnyRecord {
+  const engine = (globalThis as unknown as Record<string, unknown>).GMSceneEngine;
+  if (!isRecord(engine)) throw new Error("scene_engine_unavailable");
+  return engine;
+}
+
+function normalizeSceneSearchText(value: unknown): string {
+  return String(value ?? "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
+    .toLocaleLowerCase("tr-TR").replace(/ı/g, "i").replace(/[^\\p{L}\\p{N}]+/gu, " ").trim();
+}
+
+export function searchSceneAssets(manifest: unknown, query: string, category?: string, limit = 8): AnyRecord {
+  const engine = sceneEngineApi();
+  const normalized = engine.validateAssetManifest(manifest) as AnyRecord;
+  const needle = normalizeSceneSearchText(query);
+  const categoryNeedle = category ? normalizeSceneSearchText(category) : "";
+  if (needle.length < 2) throw new Error("scene_asset_query_invalid");
+  const matches = (normalized.assets as AnyRecord[]).map((asset) => {
+    const name = normalizeSceneSearchText(asset.name);
+    const id = normalizeSceneSearchText(asset.assetId);
+    const cat = normalizeSceneSearchText(asset.category);
+    const tags = Array.isArray(asset.tags) ? asset.tags.map(normalizeSceneSearchText) : [];
+    const searchable = [name, id, cat, ...tags].join(" ");
+    if (categoryNeedle && !cat.includes(categoryNeedle)) return null;
+    let score = 0;
+    if (name === needle) score = 120;
+    else if (name.startsWith(needle)) score = 100;
+    else if (name.includes(needle)) score = 85;
+    else if (id.includes(needle)) score = 75;
+    else if (tags.some((tag: string) => tag === needle || tag.includes(needle))) score = 65;
+    else if (searchable.includes(needle)) score = 40;
+    if (!score) {
+      const terms = needle.split(" ").filter(Boolean);
+      const hits = terms.filter((term) => searchable.includes(term)).length;
+      if (hits) score = 15 + hits;
+    }
+    return score ? { score, asset } : null;
+  }).filter((entry): entry is { score: number; asset: AnyRecord } => entry !== null)
+    .sort((a, b) => b.score - a.score || String(a.asset.name).localeCompare(String(b.asset.name), "tr"));
+  const assets = matches.slice(0, Math.max(1, Math.min(12, limit))).map(({ asset }) => ({
+    assetId: asset.assetId,
+    version: asset.version,
+    name: asset.name,
+    category: asset.category,
+    tags: asset.tags ?? [],
+    placementType: asset.placementType,
+    footprintW: asset.footprintW,
+    footprintH: asset.footprintH,
+    defaultRotation: asset.defaultRotation,
+    allowedRotations: asset.allowedRotations ?? null,
+    variants: (asset.variants ?? []).map((variant: AnyRecord) => ({ id: variant.id })),
+    stateOptions: asset.stateOptions ?? [],
+    gameplayProperties: asset.gameplayProperties ?? {},
+  }));
+  return { total_matches: matches.length, returned: assets.length, assets };
+}
+
+function isSceneObjectEntity(entity: unknown): entity is AnyRecord {
+  return isRecord(entity) && entity.kind === "object" &&
+    typeof entity.assetId === "string" && typeof entity.assetVersion === "string";
+}
+
+export function applySceneObjectOperations(sceneInput: unknown, manifest: unknown, operations: AnyRecord[]): AnyRecord {
+  const engine = sceneEngineApi();
+  const assets = engine.validateAssetManifest(manifest);
+  const scene = engine.deserializeScene(JSON.stringify(sceneInput), { assets });
+  const applied: AnyRecord[] = [];
+  for (const operation of operations) {
+    if (operation.action === "add") {
+      const asset = engine.resolveAsset(assets, operation.asset_id, operation.asset_version);
+      const x = operation.x ?? scene.width / 2;
+      const y = operation.y ?? scene.height / 2;
+      const entityInput: AnyRecord = {
+        kind: "object",
+        name: operation.name ?? asset.name,
+        x,
+        y,
+        assetId: asset.assetId,
+        assetVersion: asset.version,
+        rotation: operation.rotation ?? asset.defaultRotation,
+        ...(operation.variant ? { variant: operation.variant } : {}),
+        ...(operation.state ? { state: operation.state } : {}),
+      };
+      if (asset.placementType === "floor") {
+        const placement = engine.findFreePlacement(scene, entityInput, assets, {
+          step: 0.5, maxRadius: 8, maxCandidates: 512,
+        });
+        if (!placement) throw new Error("scene_asset_no_valid_placement:" + asset.assetId);
+        entityInput.x = placement.x;
+        entityInput.y = placement.y;
+        entityInput.rotation = placement.rotation;
+      } else if (operation.x === undefined || operation.y === undefined) {
+        throw new Error("scene_surface_asset_position_required:" + asset.assetId);
+      }
+      const entity = engine.addEntity(scene, entityInput, assets);
+      applied.push({
+        action: "added", entity_id: entity.id, asset_id: entity.assetId,
+        asset_version: entity.assetVersion, name: entity.name, x: entity.x, y: entity.y,
+        rotation: entity.rotation,
+      });
+      continue;
+    }
+    const entity = scene.entities.find((candidate: AnyRecord) => candidate.id === operation.entity_id);
+    if (!isSceneObjectEntity(entity)) throw new Error("scene_asset_entity_not_found:" + operation.entity_id);
+    if (operation.action === "move") {
+      const moved = engine.moveEntity(scene, entity.id, {
+        x: operation.x, y: operation.y,
+        ...(operation.rotation === undefined ? {} : { rotation: operation.rotation }),
+      }, assets);
+      applied.push({ action: "moved", entity_id: moved.id, x: moved.x, y: moved.y, rotation: moved.rotation });
+    } else if (operation.action === "remove") {
+      engine.removeEntity(scene, entity.id);
+      applied.push({ action: "removed", entity_id: entity.id, name: entity.name });
+    } else if (operation.action === "set_state") {
+      const updated = engine.setEntityState(scene, entity.id, operation.state, assets);
+      applied.push({ action: "state_set", entity_id: updated.id, state: updated.state ?? {} });
+    } else if (operation.action === "rename") {
+      const renamed = engine.renameEntity(scene, entity.id, operation.name);
+      applied.push({ action: "renamed", entity_id: renamed.id, name: renamed.name });
+    } else {
+      throw new Error("scene_operation_not_supported");
+    }
+  }
+  engine.validateSceneObjects(scene, assets);
+  return {
+    scene,
+    operations: applied,
+    scene_type: scene.type,
+    entity_count: scene.entities.length,
+    placement_audit: engine.auditScenePlacements(scene, assets),
+  };
+}
+
 function validateToolCall(name: unknown, args: unknown): AnyRecord {
   if (typeof name !== "string" || !isRecord(args)) throw new Error("invalid_function_call");
   if (name === "refresh_game_context") {
@@ -632,6 +837,82 @@ function validateToolCall(name: unknown, args: unknown): AnyRecord {
       throw new Error("invalid_search_arguments");
     }
     return { query, limit };
+  }
+  if (name === "search_scene_assets") {
+    if (Object.keys(args).some((key) => !["query", "category", "limit"].includes(key))) throw new Error("unsupported_tool_argument");
+    const query = typeof args.query === "string" ? args.query.trim() : "";
+    const category = args.category === undefined ? undefined : args.category;
+    const limit = args.limit === undefined ? 8 : args.limit;
+    if (query.length < 2 || query.length > 120 ||
+        (category !== undefined && (typeof category !== "string" || category.trim().length < 1 || category.length > 64)) ||
+        !Number.isInteger(limit) || limit < 1 || limit > 12) {
+      throw new Error("invalid_scene_asset_search_arguments");
+    }
+    return { query, ...(category ? { category: category.trim() } : {}), limit };
+  }
+  if (name === "inspect_scene") {
+    if (Object.keys(args).length) throw new Error("arguments_not_allowed");
+    return {};
+  }
+  if (name === "apply_scene_objects") {
+    if (Object.keys(args).some((key) => !["scene_type", "seed", "operations"].includes(key)) ||
+        !Array.isArray(args.operations) || args.operations.length < 1 || args.operations.length > 12) {
+      throw new Error("invalid_scene_operations");
+    }
+    const sceneTypes = Object.keys(sceneEngineApi().TYPES as AnyRecord);
+    if (args.scene_type !== undefined && (typeof args.scene_type !== "string" || !sceneTypes.includes(args.scene_type))) {
+      throw new Error("invalid_scene_type");
+    }
+    if (args.seed !== undefined && (typeof args.seed !== "string" || !args.seed.trim() || args.seed.length > 64)) {
+      throw new Error("invalid_scene_seed");
+    }
+    const allowed = {
+      add: ["action", "asset_id", "asset_version", "name", "x", "y", "rotation", "variant", "state"],
+      move: ["action", "entity_id", "x", "y", "rotation"],
+      remove: ["action", "entity_id"],
+      set_state: ["action", "entity_id", "state"],
+      rename: ["action", "entity_id", "name"],
+    } as Record<string, string[]>;
+    const operations = args.operations.map((raw: unknown) => {
+      if (!isRecord(raw) || typeof raw.action !== "string" || !Object.hasOwn(allowed, raw.action) ||
+          Object.keys(raw).some((key) => !allowed[raw.action].includes(key))) throw new Error("invalid_scene_operation");
+      const op = raw as AnyRecord;
+      const finite = (v: unknown) => typeof v === "number" && Number.isFinite(v);
+      const validId = (v: unknown) => typeof v === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(v);
+      if (op.action === "add") {
+        if (typeof op.asset_id !== "string" || !/^[A-Za-z0-9._-]{1,96}$/.test(op.asset_id) ||
+            typeof op.asset_version !== "string" || !/^[A-Za-z0-9._-]{1,32}$/.test(op.asset_version) ||
+            (op.name !== undefined && (typeof op.name !== "string" || !op.name.trim() || op.name.length > 60)) ||
+            ((op.x === undefined) !== (op.y === undefined)) ||
+            (op.x !== undefined && (!finite(op.x) || op.x < 0 || op.x > 60 || !finite(op.y) || op.y < 0 || op.y > 44)) ||
+            (op.rotation !== undefined && (!Number.isInteger(op.rotation) || op.rotation < 0 || op.rotation > 359)) ||
+            (op.variant !== undefined && (typeof op.variant !== "string" || op.variant.length > 96)) ||
+            (op.state !== undefined && (!isRecord(op.state) || Object.keys(op.state).length > 32))) {
+          throw new Error("invalid_scene_add_operation");
+        }
+      } else if (op.action === "move") {
+        if (!validId(op.entity_id) || !finite(op.x) || !finite(op.y) || op.x < 0 || op.x > 60 || op.y < 0 || op.y > 44 ||
+            (op.rotation !== undefined && (!Number.isInteger(op.rotation) || op.rotation < 0 || op.rotation > 359))) {
+          throw new Error("invalid_scene_move_operation");
+        }
+      } else if (op.action === "remove") {
+        if (!validId(op.entity_id)) throw new Error("invalid_scene_remove_operation");
+      } else if (op.action === "set_state") {
+        if (!validId(op.entity_id) || !isRecord(op.state) || Object.keys(op.state).length > 32) {
+          throw new Error("invalid_scene_state_operation");
+        }
+      } else if (op.action === "rename") {
+        if (!validId(op.entity_id) || typeof op.name !== "string" || !op.name.trim() || op.name.length > 60) {
+          throw new Error("invalid_scene_rename_operation");
+        }
+      }
+      return op;
+    });
+    return {
+      ...(args.scene_type ? { scene_type: args.scene_type } : {}),
+      ...(args.seed ? { seed: args.seed.trim() } : {}),
+      operations,
+    };
   }
   if (name === "get_adventure_evidence_context") {
     if (Object.keys(args).length) throw new Error("arguments_not_allowed");
@@ -2531,6 +2812,127 @@ export function createHandler(deps: Dependencies) {
     const name = call?.name;
     try {
       const args = validateToolCall(name, call?.args ?? {});
+      if (SCENE_TOOL_NAMES.has(String(name))) {
+        if (request.runtimeBridge) throw new Error("scene_tools_not_available_to_player_bridge");
+        const rpc = async (rpcName: string, rpcArgs: AnyRecord, maxBytes = MAX_RESPONSE_BYTES) => {
+          const response = await fetchJson(
+            deps.fetch,
+            supabaseUrl.replace(/\\/$/, "") + "/rest/v1/rpc/" + rpcName,
+            {
+              method: "POST",
+              headers: {
+                authorization: authHeader,
+                apikey: apiKey,
+                "content-type": "application/json",
+                accept: "application/json",
+              },
+              body: JSON.stringify(rpcArgs),
+            },
+            timeoutMs,
+            maxBytes,
+          );
+          if (response.status !== 200 || !isRecord(response.data)) {
+            throw new Error(response.status === 401 || response.status === 403
+              ? "scene_authorization_failed"
+              : "scene_rpc_" + rpcName + "_failed");
+          }
+          return response.data;
+        };
+        if (name === "search_scene_assets") {
+          const manifest = await rpc("s02_scene_gm_manifest_read_v1", {
+            p_code: request.room_code, p_gm_key: request.gm_key,
+          }, 6 * 1024 * 1024);
+          if (manifest.status !== "ok" || manifest.manifestVersion !== 1) throw new Error("scene_asset_manifest_unavailable");
+          const result = searchSceneAssets(manifest, String(args.query), args.category as string | undefined, Number(args.limit));
+          return {
+            name: String(name), ...(typeof call.id === "string" ? { id: call.id } : {}),
+            response: { ok: true, result }, elapsed_ms: now() - started,
+          };
+        }
+        if (name === "inspect_scene") {
+          const read = await rpc("s02_scene_gm_read_v1", {
+            p_code: request.room_code, p_gm_key: request.gm_key,
+          });
+          if (read.status === "no_scene") {
+            return {
+              name: String(name), ...(typeof call.id === "string" ? { id: call.id } : {}),
+              response: { ok: true, result: { status: "no_scene", revision: 0, scene: null, objects: [] } },
+              elapsed_ms: now() - started,
+            };
+          }
+          if (read.status !== "ok" || !isRecord(read.scene) || !Array.isArray(read.scene.entities)) {
+            throw new Error("scene_read_failed");
+          }
+          const objects = read.scene.entities.filter(isSceneObjectEntity).map((entity: AnyRecord) => ({
+            entity_id: entity.id, asset_id: entity.assetId, asset_version: entity.assetVersion,
+            name: entity.name, x: entity.x, y: entity.y, rotation: entity.rotation ?? 0,
+            variant: entity.variant ?? null, state: entity.state ?? {},
+            parent_id: entity.parentId ?? null, surface_id: entity.surfaceId ?? null,
+          }));
+          return {
+            name: String(name), ...(typeof call.id === "string" ? { id: call.id } : {}),
+            response: {
+              ok: true,
+              result: {
+                status: "ok", revision: read.revision,
+                scene: { type: read.scene.type, seed: read.scene.seed, width: read.scene.width, height: read.scene.height },
+                objects,
+                total_objects: objects.length,
+              },
+            },
+            elapsed_ms: now() - started,
+          };
+        }
+        if (name === "apply_scene_objects") {
+          const manifest = await rpc("s02_scene_gm_manifest_read_v1", {
+            p_code: request.room_code, p_gm_key: request.gm_key,
+          }, 6 * 1024 * 1024);
+          if (manifest.status !== "ok" || manifest.manifestVersion !== 1) throw new Error("scene_asset_manifest_unavailable");
+          const read = await rpc("s02_scene_gm_read_v1", {
+            p_code: request.room_code, p_gm_key: request.gm_key,
+          });
+          let scene: AnyRecord;
+          if (read.status === "no_scene") {
+            if (!args.scene_type) throw new Error("scene_missing_scene_type_required");
+            const engine = sceneEngineApi();
+            scene = engine.generateScene({
+              type: args.scene_type,
+              seed: args.seed ?? ("GM-" + request.request_id).slice(0, 64),
+            });
+          } else {
+            if (read.status !== "ok" || !isRecord(read.scene)) throw new Error("scene_read_failed");
+            if (args.scene_type) throw new Error("scene_already_exists_type_change_not_allowed");
+            scene = read.scene;
+          }
+          const applied = applySceneObjectOperations(scene, manifest, args.operations as AnyRecord[]);
+          const saved = await rpc("s02_scene_gm_save_v1", {
+            p_code: request.room_code,
+            p_gm_key: request.gm_key,
+            p_request_id: request.request_id,
+            p_expected_revision: Number(read.revision) || 0,
+            p_scene: applied.scene,
+          }, 6 * 1024 * 1024);
+          if (saved.status !== "saved") {
+            if (saved.status === "conflict") throw new Error("scene_revision_conflict");
+            throw new Error("scene_save_rejected");
+          }
+          return {
+            name: String(name), ...(typeof call.id === "string" ? { id: call.id } : {}),
+            response: {
+              ok: true,
+              result: {
+                status: "saved",
+                revision: saved.revision,
+                scene_type: applied.scene_type,
+                entity_count: applied.entity_count,
+                operations: applied.operations,
+                placement_audit: applied.placement_audit,
+              },
+            },
+            elapsed_ms: now() - started,
+          };
+        }
+      }
       if (name === "start_v5_encounter") {
         const encounter = await startV5Encounter(request, authHeader, supabaseUrl, apiKey, String(args.reason));
         return {
@@ -2985,6 +3387,7 @@ export function createHandler(deps: Dependencies) {
       const seenFunctionCallIds = new Set<string>();
       const seenModelStepKeys = new Set<string>();
       let functionCalls = 0;
+      let sceneWriteAttempted = false;
       let v4WriteAttempted = false;
       let v4SubmitRetryAttempted = false;
       let v4SubmitRetryPending = false;
@@ -3009,7 +3412,8 @@ export function createHandler(deps: Dependencies) {
         // Player narrative bridge calls are read/narrative-only. Only the
         // authenticated GM-turn path receives the V5 encounter-start tool.
         const narrativeTools = FUNCTION_DECLARATIONS.filter((tool) => {
-          if (parsed.runtimeBridge && tool.name === "start_v5_encounter") return false;
+          if (parsed.runtimeBridge && (tool.name === "start_v5_encounter" || SCENE_TOOL_NAMES.has(tool.name))) return false;
+          if (SCENE_WRITE_TOOL_NAMES.has(tool.name) && sceneWriteAttempted) return false;
           if (tool.name === "get_adventure_evidence_context") {
             return adventureTransitionToolsEnabled && v4WriteSummary?.ok === true &&
               !adventureEvidenceContextReady;
@@ -3148,7 +3552,13 @@ export function createHandler(deps: Dependencies) {
 
         if (functionCalls + calls.length > MAX_TOOL_CALLS) throw new Error("tool_call_limit");
         functionCalls += calls.length;
-        for (const call of calls) {
+        // Apply scene mutations before the narrative commit if Gemini emits both in one
+        // provider step. V4 remains single-call/once-per-turn and is retried alone.
+        const orderedCalls = [
+          ...calls.filter((call) => call.name !== "submit_gm_update_v4"),
+          ...calls.filter((call) => call.name === "submit_gm_update_v4"),
+        ];
+        for (const call of orderedCalls) {
           if (typeof call.id !== "string" || !call.id) throw new Error("function_call_id_missing");
           let result: { name: string; id?: string; response: AnyRecord; elapsed_ms: number };
           if (call.name === "submit_gm_update_v4") {
@@ -3838,7 +4248,14 @@ export function createHandler(deps: Dependencies) {
                 // Only the persisted server roster or a newly accepted, explicitly in-scene
                 // NPC upsert may change activeSceneNpcIds.
               }
+            } else if (call.name === "apply_scene_objects" && sceneWriteAttempted) {
+              result = {
+                name: "apply_scene_objects", id: call.id,
+                response: { ok: false, error: { code: "scene_write_already_attempted" } },
+                elapsed_ms: 0,
+              };
             } else {
+              if (call.name === "apply_scene_objects") sceneWriteAttempted = true;
               result = await executeTool({
                 id: call.id,
                 name: call.name,
