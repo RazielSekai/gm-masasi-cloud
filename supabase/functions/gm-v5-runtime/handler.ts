@@ -1920,7 +1920,7 @@ export function createHandler(deps: Dependencies = {}) {
           spell_id:"fireball",
           slot_level:Number(command.payload?.slot_level),
           area_origin:{x:Number(command.payload?.origin_x),y:Number(command.payload?.origin_y)},
-          target_actor_ids:ownerResult.target_actor_ids??ownerResult.receipt?.target_actor_ids??[],
+          target_actor_ids:ownerResult.target_actor_ids??(isRecord(ownerResult.receipt)?ownerResult.receipt.target_actor_ids:[])??[],
           object_entity_ids:ownerResult.object_entity_ids??ownerResult.ignited_object_entity_ids??[],
           resulting_revision:ownerResult.resulting_revision??null,
           committed_event_ids:ownerResult.committed_event_ids??[],
