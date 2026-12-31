@@ -24,6 +24,9 @@ DECLARE
   v_owner regprocedure := to_regprocedure(
     'public.gm_v5_cast_spell_area_save_owner_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,text[],uuid,jsonb)'
   );
+  v_fireball_context regprocedure := to_regprocedure(
+    'public.gm_v5_get_fireball_cast_context_v1(uuid,uuid,uuid)'
+  );
   v_scene_helper regprocedure := to_regprocedure(
     'gm_s02.scene_self_area_target_ids_2014(uuid,uuid,text,integer,boolean)'
   );
@@ -34,6 +37,7 @@ DECLARE
   v_owner_definition text;
   v_generic_definition text;
   v_scene_helper_definition text;
+  v_fireball_context_definition text;
   v_cover_function regprocedure := to_regprocedure('gm_scene.cover_between_actors_2014(uuid,uuid,text,text)');
   v_flammable_selector regprocedure := to_regprocedure(
     'gm_s02.scene_self_cone_flammable_object_ids_2014(uuid,uuid,text,integer,text,integer,integer)'
@@ -54,6 +58,14 @@ BEGIN
   END IF;
   IF v_owner IS NULL THEN
     RAISE EXCEPTION 'AREA_SAVE_ATOMIC_OWNER_RPC_MISSING';
+  END IF;
+  IF v_fireball_context IS NULL THEN
+    RAISE EXCEPTION 'FIREBALL_CAST_CONTEXT_RPC_MISSING';
+  END IF;
+  IF has_function_privilege('anon',v_fireball_context,'EXECUTE')
+     OR has_function_privilege('authenticated',v_fireball_context,'EXECUTE')
+     OR NOT has_function_privilege('service_role',v_fireball_context,'EXECUTE') THEN
+    RAISE EXCEPTION 'FIREBALL_CAST_CONTEXT_RPC_ACL_INVALID';
   END IF;
   IF v_scene_helper IS NULL THEN
     RAISE EXCEPTION 'AREA_SAVE_SCENE_TARGET_HELPER_MISSING';
@@ -124,6 +136,7 @@ BEGIN
   SELECT pg_get_functiondef(v_owner) INTO v_owner_definition;
   SELECT pg_get_functiondef(v_generic) INTO v_generic_definition;
   SELECT pg_get_functiondef(v_scene_helper) INTO v_scene_helper_definition;
+  SELECT pg_get_functiondef(v_fireball_context) INTO v_fireball_context_definition;
   SELECT pg_get_constraintdef(oid) INTO v_scene_event_constraint
     FROM pg_constraint
    WHERE conrelid='gm_scene.scene_revision_events'::regclass
@@ -168,6 +181,14 @@ BEGIN
   IF v_owner_definition NOT ILIKE '%gm_scene.room_scenes%' OR v_owner_definition NOT ILIKE '%SPELL_AREA_SAVE_SCENE_REVISION_CHANGED%' THEN
     RAISE EXCEPTION 'AREA_SAVE_OWNER_SCENE_REVISION_GUARD_MISSING';
   END IF;
+  IF v_fireball_context_definition NOT ILIKE '%gm_combat.turn_economy%'
+     OR v_fireball_context_definition NOT ILIKE '%gm_s02.bindings%'
+     OR v_fireball_context_definition NOT ILIKE '%approved_revision%'
+     OR v_fireball_context_definition NOT ILIKE '%gm_scene.room_scenes%'
+     OR v_fireball_context_definition NOT ILIKE '%leveled_spell_cast%'
+     OR v_fireball_context_definition NOT ILIKE '%FIREBALL_CAST_CONTEXT_CASTER_NOT_APPROVED%' THEN
+    RAISE EXCEPTION 'FIREBALL_CAST_CONTEXT_SCOPE_OR_TURN_GUARD_MISSING';
+  END IF;
   IF v_generic_definition NOT ILIKE '%gm_combat.save_receipt_validated%'
      OR v_generic_definition NOT ILIKE '%all_eligible_creatures%'
      OR v_generic_definition NOT ILIKE '%v_seen_effect_targets%'
@@ -189,6 +210,8 @@ DECLARE
   v_room uuid:='16000000-0000-4000-8000-000000000001';
   v_gm_user uuid:='71000000-0000-4000-8000-000000000001';
   v_encounter uuid;
+  v_world_id uuid;
+  v_campaign_id uuid;
   v_pc_caster text;
   v_pc_near text;
   v_npc_wall text;
@@ -204,8 +227,11 @@ DECLARE
   v_object_ids text[];
   v_fireball_result jsonb;
   v_fireball_objects jsonb;
+  v_fireball_context jsonb;
+  v_updated integer;
 BEGIN
-  SELECT encounter_id INTO v_encounter
+  SELECT encounter_id,world_id,campaign_id
+    INTO v_encounter,v_world_id,v_campaign_id
     FROM gm_combat.encounters
    WHERE room_id=v_room AND status='active'
    ORDER BY created_at DESC LIMIT 1;
@@ -271,6 +297,57 @@ BEGIN
   ON CONFLICT(room_id) DO UPDATE
     SET revision=EXCLUDED.revision,scene_json=EXCLUDED.scene_json,
         scene_digest=EXCLUDED.scene_digest,updated_by=EXCLUDED.updated_by,updated_at=clock_timestamp();
+
+  -- Simulate the active player turn, not an NPC turn, while keeping the approved
+  -- character binding and all server-side revisions intact.
+  UPDATE gm_combat.turn_economy
+     SET actor_id=v_pc_caster,
+         action_used=false,
+         bonus_action_used=false,
+         action_spell_cast=false,
+         leveled_spell_cast=false,
+         revision=revision+1,
+         updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter;
+  GET DIAGNOSTICS v_updated=ROW_COUNT;
+  IF v_updated<>1 THEN
+    RAISE EXCEPTION 'FIREBALL_CAST_CONTEXT_TURN_FIXTURE_MISSING: %',v_updated;
+  END IF;
+
+  v_fireball_context:=public.gm_v5_get_fireball_cast_context_v1(v_room,v_world_id,v_campaign_id);
+  IF v_fireball_context->>'status'<>'ready'
+     OR v_fireball_context->>'encounter_id'<>v_encounter::text
+     OR v_fireball_context->>'active_actor_id'<>v_pc_caster
+     OR v_fireball_context->>'caster_member_id'<>v_pc_caster
+     OR coalesce((v_fireball_context->>'character_revision')::bigint,0)<1
+     OR coalesce((v_fireball_context->>'turn_revision')::bigint,0)<1
+     OR coalesce((v_fireball_context->>'scene_revision')::bigint,0)<>(
+       SELECT revision FROM gm_scene.room_scenes WHERE room_id=v_room
+     )
+     OR v_fireball_context->>'scene_width'<>'40'
+     OR v_fireball_context->>'scene_height'<>'28'
+     OR v_fireball_context->>'leveled_spell_cast'<>'false' THEN
+    RAISE EXCEPTION 'FIREBALL_CAST_CONTEXT_PLAYER_TURN_OR_SCENE_INVALID: %',v_fireball_context;
+  END IF;
+
+  -- NPC turns and mismatched world/campaign scope cannot obtain a cast context.
+  UPDATE gm_combat.turn_economy
+     SET actor_id=v_npc_wall,revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter;
+  v_fireball_context:=public.gm_v5_get_fireball_cast_context_v1(v_room,v_world_id,v_campaign_id);
+  IF v_fireball_context->>'status'<>'rejected'
+     OR v_fireball_context->>'error_code'<>'FIREBALL_CAST_CONTEXT_ACTIVE_ACTOR_NOT_BOUND_PLAYER' THEN
+    RAISE EXCEPTION 'FIREBALL_NPC_ACTIVE_TURN_WAS_ACCEPTED: %',v_fireball_context;
+  END IF;
+
+  UPDATE gm_combat.turn_economy
+     SET actor_id=v_pc_caster,revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter;
+  v_fireball_context:=public.gm_v5_get_fireball_cast_context_v1(v_room,gen_random_uuid(),v_campaign_id);
+  IF v_fireball_context->>'status'<>'not_found'
+     OR v_fireball_context->>'error_code'<>'FIREBALL_CAST_CONTEXT_NO_ACTIVE_ENCOUNTER' THEN
+    RAISE EXCEPTION 'FIREBALL_CONTEXT_WRONG_WORLD_SCOPE_WAS_ACCEPTED: %',v_fireball_context;
+  END IF;
 
   IF gm_scene.line_of_sight_clear_2014(v_scene,2,2,3,2) THEN
     RAISE EXCEPTION 'AREA_SAVE_WALL_DID_NOT_BLOCK_LINE_OF_EFFECT';
