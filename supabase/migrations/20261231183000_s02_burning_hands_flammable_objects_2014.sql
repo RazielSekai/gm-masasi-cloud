@@ -82,7 +82,7 @@ BEGIN
     RAISE EXCEPTION 'S02_OBJECT_FOOTPRINT_GEOMETRY_INPUT_INVALID' USING ERRCODE='22023';
   END IF;
 
-  v_angle:=radians(mod(mod(p_rotation_degrees,360)+360,360));
+  v_angle:=radians(mod(mod(p_rotation_degrees::numeric,360)+360,360)::double precision);
   v_cos:=cos(v_angle);
   v_sin:=sin(v_angle);
   v_corner_local_x:=ARRAY[
@@ -226,7 +226,7 @@ BEGIN
   ),
   world_poses AS (
     SELECT entity,id,parent_id,local_x AS world_x,local_y AS world_y,
-           mod(mod(local_rotation,360)+360,360) AS world_rotation,
+           mod(mod(local_rotation::numeric,360)+360,360)::double precision AS world_rotation,
            ARRAY[id]::text[] AS path
       FROM entity_rows
      WHERE parent_id IS NULL
@@ -236,7 +236,7 @@ BEGIN
                          -child.local_y*sin(radians(parent.world_rotation)),
            parent.world_y+child.local_x*sin(radians(parent.world_rotation))
                          +child.local_y*cos(radians(parent.world_rotation)),
-           mod(mod(parent.world_rotation+child.local_rotation,360)+360,360),
+           mod(mod((parent.world_rotation+child.local_rotation)::numeric,360)+360,360)::double precision,
            parent.path||child.id
       FROM world_poses parent
       JOIN entity_rows child ON child.parent_id=parent.id
