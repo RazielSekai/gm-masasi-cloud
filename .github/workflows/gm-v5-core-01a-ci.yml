@@ -484,6 +484,8 @@ jobs:
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261230110000_s02_opportunity_attacks_2014.sql
       - name: Apply D&D 5e 2014 difficult-terrain and prone-crawling movement costs
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261230183000_s02_movement_cost_rules_2014.sql
+      - name: Apply D&D 5e 2014 shared collision cells for all 23 scene families
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231045000_s02_movement_collision_cells_2014.sql
       - name: Apply D&D 5e 2014 Dodge action owner and combatant duration
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261230160000_s02_dodge_action_2014.sql
       - name: Rebind Dodge advantage after the final S-02 spell-save receipt owner
@@ -510,6 +512,8 @@ jobs:
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/opportunity-attacks-2014.sql
       - name: Prove D&D 5e 2014 difficult-terrain and prone-crawling movement costs
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-movement-cost-rules-2014.sql
+      - name: Prove shared movement collision cells across all 23 scene families
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-movement-collision-23-families-2014.sql
       - name: Prove 2014 Cure Wounds, Healing Word, slot economy and Death Saves recovery
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/healing-spell-core-acceptance.sql
 
