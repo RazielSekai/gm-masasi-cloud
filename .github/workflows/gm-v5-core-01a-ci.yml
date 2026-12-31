@@ -38,6 +38,7 @@ on:
       - 'supabase/migrations/20261228160000_s02_scene_actor_binding_read_privacy_v1.sql'
       - 'tests/gm-v5-core-01a/s02-scene-combatant-bindings.sql'
       - 'supabase/migrations/20261228170000_s02_scene_grid_distance_2014_v1.sql'
+      - 'supabase/migrations/20261228170100_s02_scene_grid_distance_internal_2014.sql'
       - 'tests/gm-v5-core-01a/s02-scene-grid-distance-2014.sql'
       - 'supabase/migrations/20261229165114_s02_weapon_range_rules_2014.sql'
       - 'tests/gm-v5-core-01a/s02-weapon-range-2014.sql'
@@ -88,6 +89,7 @@ on:
       - 'supabase/migrations/20261228160000_s02_scene_actor_binding_read_privacy_v1.sql'
       - 'tests/gm-v5-core-01a/s02-scene-combatant-bindings.sql'
       - 'supabase/migrations/20261228170000_s02_scene_grid_distance_2014_v1.sql'
+      - 'supabase/migrations/20261228170100_s02_scene_grid_distance_internal_2014.sql'
       - 'tests/gm-v5-core-01a/s02-scene-grid-distance-2014.sql'
       - 'supabase/migrations/20261229165114_s02_weapon_range_rules_2014.sql'
       - 'tests/gm-v5-core-01a/s02-weapon-range-2014.sql'
@@ -452,6 +454,7 @@ jobs:
           PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228150000_s02_scene_combatant_token_bindings_v1.sql
           PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228160000_s02_scene_actor_binding_read_privacy_v1.sql
           PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228170000_s02_scene_grid_distance_2014_v1.sql
+          PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228170100_s02_scene_grid_distance_internal_2014.sql
 
       - name: Prove player-bound S-02 narrative bridge and idempotent chat writes
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-runtime-narrative-bridge.sql
@@ -462,6 +465,8 @@ jobs:
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-scene-combatant-bindings.sql
       - name: Prove D&D 5e 2014 scene grid distance and creature footprints
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-scene-grid-distance-2014.sql
+      - name: Prove private S-02 scene grid-distance helper contract
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-scene-grid-distance-internal-2014.sql
       - name: Apply 2014 ranged and thrown weapon normal/long range rules to S-02
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229165114_s02_weapon_range_rules_2014.sql
       - name: Apply D&D 5e 2014 thrown weapon, reach and close-hostile ranged attack rules
