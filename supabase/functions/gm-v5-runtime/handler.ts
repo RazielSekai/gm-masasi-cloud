@@ -1827,6 +1827,37 @@ export function createHandler(deps: Dependencies = {}) {
       }
 
       if (command.action === "cast_fireball") {
+        // A timed-out retry must replay the committed S-02 receipt before
+        // consulting the now-advanced turn or scene revisions.
+        const replay=asRecord(await rpc(fetchImpl,supabaseUrl,serviceKey,
+          null,"gm_v5_get_fireball_cast_replay_v1",{
+            p_room_id:scope.roomId,
+            p_s02_receipt_id:command.request_id,
+            p_operation_id:command.operation_id,
+          }),"FIREBALL_CAST_REPLAY_INVALID");
+        if(replay.status==="duplicate") {
+          const saved=asRecord(replay.result,"FIREBALL_CAST_REPLAY_RESULT_INVALID");
+          return result("duplicate",command.operation_id,{
+            request_id:command.request_id,
+            spell_id:"fireball",
+            slot_level:Number(replay.slot_level??command.payload?.slot_level??3),
+            owner_result:saved,
+            encounter_id:saved.encounter_id??null,
+            resulting_revision:saved.resulting_revision??null,
+            target_actor_ids:saved.target_actor_ids??[],
+            object_entity_ids:saved.ignited_object_entity_ids??saved.object_entity_ids??[],
+            committed_event_ids:saved.committed_event_ids??[],
+            scope:{room_id:scope.roomId,world_id:scope.worldId,campaign_id:scope.campaignId},
+            retry:{retryable:false,same_command_only:true,action:"query_operation",retry_after_ms:0},
+          });
+        }
+        if(replay.status!=="not_found") {
+          return result(String(replay.status??"failure"),command.operation_id,{
+            request_id:command.request_id,
+            error_code:String(replay.error_code??"FIREBALL_CAST_REPLAY_LOOKUP_FAILED"),
+            retry:{retryable:false,same_command_only:true,action:"query_operation",retry_after_ms:0},
+          });
+        }
         const context=asRecord(await rpc(fetchImpl,supabaseUrl,serviceKey,
           null,"gm_v5_get_fireball_cast_context_v1",{
             p_room_id:scope.roomId,p_world_id:scope.worldId,p_campaign_id:scope.campaignId,
