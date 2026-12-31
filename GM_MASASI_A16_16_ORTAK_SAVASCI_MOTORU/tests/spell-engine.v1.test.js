@@ -319,7 +319,8 @@ test('Fireball supports only its verified 20-foot point sphere with empty or mul
   const damage = {
     effect_id: 'fireball_creature_save_damage', kind: 'damage',
     trigger: { event_type: 'spell_cast', actor_role: 'caster', activation: 'automatic' },
-    target: { entity_type: 'creature', role: 'all_eligible_creatures', count: null, area },
+    target: { entity_type: 'creature', role: 'all_eligible_creatures', count: null,
+      range: { kind: 'point', distance: 150, unit: 'feet' }, area },
     damage: { dice: '8d6', type: 'fire', per_slot_level: { dice: '1d6', type: 'fire' }, per_character_level: [] },
     save: { ability: 'dexterity', damage_on_success: 'half', damage_on_failure: 'full' },
   };
@@ -329,7 +330,7 @@ test('Fireball supports only its verified 20-foot point sphere with empty or mul
     target: { entity_type: 'object', role: 'affected_object', area },
     details: { excludes_worn_objects: true, excludes_carried_objects: true, ignites_flammable_objects: true },
   };
-  const spell = record({ id: 'fireball', level: 3, range: { kind: 'point', distance: 150, unit: 'feet' }, effects: [damage, ignition] });
+  const spell = record({ id: 'fireball', level: 3, effects: [damage, ignition] });
   assert.equal(SpellEngine.validateDefinition(spell).ok, true);
   assert.deepEqual(SpellEngine.targetBounds(spell), { minimum: 0, maximum: 100, self: true, area: true });
   const prepared = SpellEngine.prepareCast(input(spell, { slot_level: 3, target_ids: [], target_validation: 'valid' }));
