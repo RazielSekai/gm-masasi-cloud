@@ -153,6 +153,7 @@ DECLARE
   v_cell_x integer;
   v_cell_y integer;
   v_in_cone boolean;
+  v_line_of_effect boolean;
   v_target_ids text[]:=ARRAY[]::text[];
 BEGIN
   IF p_room_id IS NULL OR p_encounter_id IS NULL
@@ -212,10 +213,11 @@ BEGIN
     RETURN jsonb_build_object('status','rejected','error_code','S02_SCENE_CONE_CASTER_SIZE_INVALID');
   END IF;
 
-  -- Deterministic origin policy for this first grid slice: caster-footprint centre.
+  -- The cast originates at the centre of the caster's top-left occupied 5-foot cell.
+  -- This is a point in the caster's space and maps to the existing integer-cell LOS ray API.
   -- The cast direction is explicit; no inferred token-facing value is used.
-  v_origin_x:=v_caster_x+v_caster_size/2.0;
-  v_origin_y:=v_caster_y+v_caster_size/2.0;
+  v_origin_x:=v_caster_x+0.5;
+  v_origin_y:=v_caster_y+0.5;
 
   FOR v_actor_id IN
     SELECT candidate.value
@@ -251,19 +253,29 @@ BEGIN
     END IF;
 
     v_in_cone:=false;
+    v_line_of_effect:=false;
     FOR v_cell_x IN v_target_x..v_target_x+v_target_size-1 LOOP
       FOR v_cell_y IN v_target_y..v_target_y+v_target_size-1 LOOP
         IF gm_s02.cone_cell_intersects_2014(
           v_origin_x,v_origin_y,v_cell_x,v_cell_y,p_length_cells,p_direction
         ) THEN
           v_in_cone:=true;
-          EXIT;
+          BEGIN
+            v_line_of_effect:=gm_scene.line_of_sight_clear_2014(
+              v_scene.scene_json,v_caster_x,v_caster_y,v_cell_x,v_cell_y
+            );
+          EXCEPTION WHEN OTHERS THEN
+            RETURN jsonb_build_object('status','rejected',
+              'error_code','S02_SCENE_CONE_SIGHT_DATA_INVALID','actor_id',v_actor_id,
+              'scene_revision',v_scene.revision);
+          END;
+          EXIT WHEN coalesce(v_line_of_effect,false);
         END IF;
       END LOOP;
-      EXIT WHEN v_in_cone;
+      EXIT WHEN v_line_of_effect;
     END LOOP;
 
-    IF v_in_cone THEN
+    IF v_in_cone AND v_line_of_effect THEN
       v_target_ids:=array_append(v_target_ids,v_actor_id);
     END IF;
   END LOOP;
