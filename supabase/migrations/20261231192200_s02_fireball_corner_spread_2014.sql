@@ -321,6 +321,12 @@ BEGIN
   v_definition:=replace(v_definition,v_old,v_new);
 
   EXECUTE v_definition;
+  -- The point-sphere source is called after scene writes in the same transaction.
+  -- Force a fresh per-call snapshot so the Fireball flood-fill never reuses a prior
+  -- wall layout when a GM updates the scene and resolves the spell immediately.
+  ALTER FUNCTION gm_s02.scene_fireball_point_sphere_area_target_ids_2014(
+    uuid,uuid,text,integer,integer,integer,integer,boolean
+  ) VOLATILE;
 END;
 $fireball_target_selector$;
 
