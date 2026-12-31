@@ -76,6 +76,9 @@ type RuntimeCommand = {
     expected_target_state_revision?: number;
     expected_scene_revision?: number;
     save_target_actor_ids?: string[];
+    area_direction?: string;
+    area_origin_x?: number;
+    area_origin_y?: number;
     receipt_id?: string;
     feature_key?: "second_wind" | "lay_on_hands" | "barbarian_rage";
     window_id?: string;
@@ -383,10 +386,12 @@ function validateCommand(value: unknown): RuntimeCommand {
           typeof value.payload.s02_receipt_id !== "string" ||
           !UUID_RE.test(value.payload.s02_receipt_id) ||
           value.payload.attack_results.length !== 0 ||
-          value.payload.effects.length !== 0) {
+          value.payload.effects.length !== 0 ||
+          value.payload.area_direction!==undefined || value.payload.area_origin_x!==undefined || value.payload.area_origin_y!==undefined) {
         throw new Error("SPELL_CAST_SAVE_TARGET_INVALID");
       }
-    } else if (hasSaveEffect || hasTargetRevision || value.payload.expected_scene_revision !== undefined) {
+    } else if (hasSaveEffect || hasTargetRevision || value.payload.expected_scene_revision !== undefined ||
+      value.payload.area_direction!==undefined || value.payload.area_origin_x!==undefined || value.payload.area_origin_y!==undefined) {
       throw new Error("SPELL_CAST_SAVE_TARGET_FIELDS_ORPHANED");
     }
     for (const raw of value.payload.attack_results) {
