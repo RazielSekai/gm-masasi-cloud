@@ -3782,7 +3782,7 @@ Deno.test("GM Runtime signs the ordered area-save target list into the Owner dig
     room_auth: { room_code: "ROOM01",gm_key: gmKey },
     payload: {
       encounter_id: encounterId,expected_revision: 7,caster_member_id: casterMemberId,
-      expected_character_revision: 4,expected_turn_revision: 3,
+      expected_character_revision: 4,expected_turn_revision: 3,expected_scene_revision: 12,
       spell_id: "sword_burst",slot_level: 0,components_validated: true,
       attack_results: [],effects: [],
       s02_receipt_id: "b7000000-0000-4000-8000-000000000091",
@@ -3807,7 +3807,8 @@ Deno.test("GM Runtime signs the ordered area-save target list into the Owner dig
   const signedPayload=(signedRequest.payload || {}) as Record<string,unknown>;
   if(envelope.action!=="cast_spell" ||
      JSON.stringify(signedPayload.save_target_actor_ids)!==JSON.stringify(targetIds) ||
-     signedPayload.save_effect_id!=="sword_burst_dexterity_save_force_damage") {
+     signedPayload.save_effect_id!=="sword_burst_dexterity_save_force_damage" ||
+     signedPayload.expected_scene_revision!==12) {
     throw new Error("Runtime did not forward the ordered GM target list and save effect: "+JSON.stringify(envelope));
   }
   const {request_id:_requestId,request_digest:actualDigest,...digestInput}=signedRequest;
