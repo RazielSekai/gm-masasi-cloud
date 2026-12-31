@@ -196,14 +196,17 @@ Her submit_gm_update_v4 çağrısında scene_bridge nesnesi gönder. Bu, sahneni
 GEÇİŞ KURALI: await_roll iken next_step zar sonucunun ardından gelecek aşamayı tarif eder ama anlatı karakterleri oraya taşımaz. await_player iken oyuncuya mevcut sahnede somut bir karar/eylem sun. advance yalnızca önceki aşama kanıtla tamamlandıysa ve yeni aşamanın ilk somut unsuru sahnede görünüyorsa kullan. Oyuncu kararını, zar sonucunu veya yolculuğu onların yerine tamamlama. player_hook metni anlatıda yoksa sunucu yazımı reddeder; bu yüzden cümleyi anlatının sonuna aynen yerleştir.
 
 HARİTA MOTORU VE SAHNE NESNELERİ:
-- Yalnızca bu normal, oturum açmış GM akışında sahne araçlarını kullan. Oyuncu anlatı köprüsünde sahne yazma/okuma araçları yoktur.
-- Mevcut sahnede bir nesnenin varlığını, yerini veya durumunu değiştirmek gerekiyorsa önce search_scene_assets ile katalogdaki gerçek assetId ve sürümü ara; gerekiyorsa inspect_scene ile mevcut sahneyi oku.
-- Fiziksel yerleşimi apply_scene_objects aracıyla yap. Aracın döndürdüğü ok:true ve status:"saved" olmadan nesnenin sahneye yerleştiğini, taşındığını veya kaldırıldığını söyleme.
-- Yeni odada henüz sahne yoksa apply_scene_objects çağrısında scene_type belirt; yalnızca bir defa Harita Motoru'nun generateScene işleviyle temel haritayı oluşturup nesneleri aynı atomik kayıt içinde yerleştir.
+- Yalnızca araç listende bulunan Harita Motoru araçlarını kullan. Oyuncudan harita/obje komutu isteme; oyuncunun doğal anlatımından fiziksel mekânı ve türünü sen belirle.
+- Yeni bir fiziksel mekâna girildiğinde veya ilk kez mevcut mekânde oynanmaya başlandığında bunu submit_gm_update_v4 içindeki scene_bridge.location_transition alanıyla bildir.
+- Aynı odada hareket etmek, bakış yönünü değiştirmek, sahne aşamasını ilerletmek veya NPC ile konuşmak yeni mekân değildir; location_transition üretme.
+- DOĞRULANMIŞ HARİTA KONUM DURUMU içindeki kayıtlı mekânlardan birine dönülüyorsa aynı location_key değerini aynen kullan; sunucu o mekânın kaydedilmiş haritasını geri yükler. Yeni bir mekân için küçük harfli, ASCII tireli kararlı bir location_key, açık location_name ve Harita Motoru scene_type seç.
+- Yeni mekânın doğal yerleşimi için yalnızca sahnenin bağlamında anlamlı ve katalogda aranabilir 0-8 object_queries ver. Gereksiz dekor üretme; sunucu geçerli katalog öğelerini seçip Harita Motoru'nun çakışmasız yerleşim algoritmasını kullanır.
+- Bekleyen zar/saldırı/inisiyatif sonucu varken fiziksel mekân geçişini kaydetme; önce makbuzu çöz.
+- Yeni mekânın haritasını apply_scene_objects ile oluşturma. Harita Motoru haritayı ve isteğe bağlı başlangıç nesnelerini V4 anlatı kaydı öncesinde tek idempotent sunucu işlemiyle üretir/geri yükler.
+- Mevcut sahnede bir nesneyi değiştirmek gerekiyorsa araç listende varsa önce search_scene_assets ile gerçek assetId/sürüm ara, gerekiyorsa inspect_scene yap ve apply_scene_objects ile değiştir. Araç listende yoksa nesne değişikliği yaptığını iddia etme.
 - Zemin nesnelerinde x/y verilmezse Harita Motoru geçerli ve çakışmasız konum arar. Duvar, duvar askısı, su, güverte, çatı ve tavan gibi yüzey nesnelerinde konum açıkça belirtilmelidir.
 - Yalnızca object türündeki asset tabanlı nesneleri değiştir. Oyuncu/NPC tokenlarını bu araçlarla taşıma veya silme; savaş ve hareket motorlarının yetkisini kullan.
-- apply_scene_objects bir turda tek kez ve en çok 12 işlemle çağrılır. Sahne değişikliği ile submit_gm_update_v4 aynı araç çağrısı grubunda gönderilirse sahne işlemi önce yürütülür; V4 kaydını sonraki araç turunda tek başına tamamla. Önce sahne aracının sonucunu gör, sonra anlatı kaydını yap.
-- Kullanıcının açık isteği veya sahnenin oynanış için zorunlu ihtiyacı yoksa sırf dekor olsun diye kendiliğinden nesne ekleme.` ;
+- apply_scene_objects bir turda tek kez ve en çok 12 işlemle çağrılır. Kullanıcının açık isteği veya sahnenin oynanış için zorunlu ihtiyacı yoksa sırf dekor olsun diye kendiliğinden nesne ekleme.` ;
 
 const PLAYER_NARRATOR_SYSTEM_INSTRUCTION = `${SYSTEM_INSTRUCTION}
 
@@ -690,6 +693,26 @@ function sceneEngineApi(): AnyRecord {
 function normalizeSceneSearchText(value: unknown): string {
   return String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .toLocaleLowerCase("tr-TR").replace(/ı/g, "i").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
+export function buildSceneLocationObjectOperations(manifest: unknown, queries: unknown): AnyRecord[] {
+  if (!Array.isArray(queries)) return [];
+  const operations: AnyRecord[] = [];
+  const seen = new Set<string>();
+  for (const query of queries.slice(0, 8)) {
+    if (typeof query !== "string" || query.trim().length < 2) continue;
+    const result = searchSceneAssets(manifest, query.trim(), undefined, 8);
+    const asset = result.assets.find((candidate: AnyRecord) =>
+      candidate.placementType === "floor" &&
+      typeof candidate.assetId === "string" &&
+      typeof candidate.version === "string" &&
+      !seen.has(candidate.assetId)
+    );
+    if (!asset) continue;
+    seen.add(asset.assetId);
+    operations.push({ action: "add", asset_id: asset.assetId, asset_version: asset.version, name: asset.name });
+  }
+  return operations;
 }
 
 export function searchSceneAssets(manifest: unknown, query: string, category?: string, limit = 8): AnyRecord {
@@ -2808,6 +2831,184 @@ export function createHandler(deps: Dependencies) {
       operation_id: operationId,
     };
   }
+  async function sceneLocationRpc(
+    rpcName: string,
+    rpcArgs: AnyRecord,
+    request: OrchestratorRequest,
+    expectedRoomId: string,
+    authHeader: string,
+    supabaseUrl: string,
+    apiKey: string,
+    serviceRoleKey: string,
+    maxBytes = 128 * 1024,
+  ): Promise<AnyRecord> {
+    const runtimeBridge = request.runtimeBridge;
+    let endpoint = rpcName;
+    let body = rpcArgs;
+    let headers: Record<string, string>;
+    if (runtimeBridge) {
+      const runtimeNames: Record<string, string> = {
+        s02_scene_gm_location_context_read_v1: "s02_scene_runtime_location_context_read_v1",
+        s02_scene_gm_manifest_read_v1: "s02_scene_runtime_manifest_read_v1",
+        s02_scene_gm_transition_v1: "s02_scene_runtime_transition_v1",
+      };
+      endpoint = runtimeNames[rpcName] ?? "";
+      if (!endpoint || !serviceRoleKey || !UUID_RE.test(expectedRoomId)) {
+        throw new Error("scene_runtime_transition_not_authorized");
+      }
+      const { p_code: _ignoredCode, p_gm_key: _ignoredKey, ...operationArgs } = rpcArgs;
+      body = {
+        p_room_id: expectedRoomId,
+        p_member_id: runtimeBridge.memberId,
+        p_user_id: runtimeBridge.userId,
+        p_gm_key: request.gm_key,
+        ...operationArgs,
+      };
+      headers = { apikey: serviceRoleKey, "content-type": "application/json", accept: "application/json" };
+    } else {
+      headers = {
+        authorization: authHeader,
+        apikey: apiKey,
+        "content-type": "application/json",
+        accept: "application/json",
+      };
+    }
+    const response = await fetchJson(
+      deps.fetch,
+      supabaseUrl.replace(/\/+$/, "") + "/rest/v1/rpc/" + endpoint,
+      { method: "POST", headers, body: JSON.stringify(body) },
+      timeoutMs,
+      maxBytes,
+    );
+    if (response.status !== 200 || !isRecord(response.data)) {
+      throw new Error(response.status === 401 || response.status === 403
+        ? "scene_authorization_failed"
+        : "scene_rpc_" + endpoint + "_failed");
+    }
+    return response.data;
+  }
+
+  async function fetchSceneLocationContext(
+    request: OrchestratorRequest,
+    expectedRoomId: string,
+    authHeader: string,
+    supabaseUrl: string,
+    apiKey: string,
+    serviceRoleKey: string,
+  ): Promise<AnyRecord> {
+    const result = await sceneLocationRpc(
+      "s02_scene_gm_location_context_read_v1",
+      { p_code: request.room_code, p_gm_key: request.gm_key },
+      request, expectedRoomId, authHeader, supabaseUrl, apiKey, serviceRoleKey,
+    );
+    if (!isRecord(result) || !["ok", "no_scene"].includes(String(result.status)) ||
+        !Number.isSafeInteger(result.revision) || result.revision < 0 ||
+        (result.active_location !== null && result.active_location !== undefined &&
+          (!isRecord(result.active_location) ||
+           typeof result.active_location.location_key !== "string" ||
+           typeof result.active_location.location_name !== "string")) ||
+        !Array.isArray(result.saved_locations) || result.saved_locations.length > 500) {
+      throw new Error("scene_location_context_invalid");
+    }
+    const savedLocations = result.saved_locations.map((item: unknown) => {
+      if (!isRecord(item) || typeof item.location_key !== "string" || typeof item.location_name !== "string") {
+        throw new Error("scene_location_snapshot_context_invalid");
+      }
+      return {
+        location_key: item.location_key,
+        location_name: item.location_name,
+        updated_at: typeof item.updated_at === "string" ? item.updated_at : null,
+      };
+    });
+    return {
+      status: result.status,
+      revision: result.revision,
+      active_location: result.active_location ?? null,
+      saved_locations: savedLocations,
+    };
+  }
+
+  async function applyAutomaticSceneLocationTransition(
+    transition: AnyRecord,
+    request: OrchestratorRequest,
+    expectedRoomId: string,
+    authHeader: string,
+    supabaseUrl: string,
+    apiKey: string,
+    serviceRoleKey: string,
+  ): Promise<AnyRecord> {
+    if (request.runtimeBridge && (!UUID_RE.test(request.runtimeBridge.memberId) || !UUID_RE.test(request.runtimeBridge.userId))) {
+      throw new Error("scene_runtime_member_binding_invalid");
+    }
+    const context = await fetchSceneLocationContext(
+      request, expectedRoomId, authHeader, supabaseUrl, apiKey, serviceRoleKey,
+    );
+    const locationKey = String(transition.location_key);
+    const isSameActiveLocation = context.status === "ok" &&
+      context.active_location?.location_key === locationKey;
+    const isSavedLocation = context.saved_locations.some((item: AnyRecord) => item.location_key === locationKey);
+    let scene: AnyRecord | null = null;
+    let objectCount = 0;
+    if (!isSavedLocation && !isSameActiveLocation) {
+      const manifest = await sceneLocationRpc(
+        "s02_scene_gm_manifest_read_v1",
+        { p_code: request.room_code, p_gm_key: request.gm_key },
+        request, expectedRoomId, authHeader, supabaseUrl, apiKey, serviceRoleKey, 6 * 1024 * 1024,
+      );
+      if (manifest.status !== "ok" || manifest.manifestVersion !== 1) throw new Error("scene_asset_manifest_unavailable");
+      const engine = sceneEngineApi();
+      scene = engine.generateScene({
+        type: transition.scene_type,
+        seed: ("GM-L-" + locationKey).slice(0, 64),
+      });
+      const operations = buildSceneLocationObjectOperations(manifest, transition.object_queries);
+      if (operations.length) {
+        const applied = applySceneObjectOperations(scene, manifest, operations);
+        scene = applied.scene;
+        objectCount = applied.entity_count;
+      }
+    }
+
+    const requestId = request.runtimeBridge?.operationId ?? request.operation_id ?? request.request_id;
+    const saved = await sceneLocationRpc(
+      "s02_scene_gm_transition_v1",
+      {
+        p_code: request.room_code,
+        p_gm_key: request.gm_key,
+        p_request_id: requestId,
+        p_expected_revision: context.revision,
+        p_location_key: locationKey,
+        p_location_name: String(transition.location_name),
+        p_scene: scene,
+      },
+      request, expectedRoomId, authHeader, supabaseUrl, apiKey, serviceRoleKey, 6 * 1024 * 1024,
+    );
+    if (saved.status === "conflict") {
+      const latest = await fetchSceneLocationContext(
+        request, expectedRoomId, authHeader, supabaseUrl, apiKey, serviceRoleKey,
+      );
+      if (latest.status === "ok" && latest.active_location?.location_key === locationKey) {
+        return {
+          status: "already_active", location_key: locationKey,
+          location_name: latest.active_location.location_name,
+          revision: latest.revision, location_action: "unchanged", object_count: 0,
+        };
+      }
+      throw new Error("scene_location_revision_conflict");
+    }
+    if (!["saved", "already_active"].includes(String(saved.status))) {
+      throw new Error("scene_location_transition_rejected");
+    }
+    return {
+      status: saved.status,
+      location_key: locationKey,
+      location_name: String(saved.location_name ?? transition.location_name),
+      location_action: saved.location_action ?? (isSavedLocation ? "restored" : "created"),
+      revision: Number(saved.revision) || context.revision,
+      object_count: objectCount,
+    };
+  }
+
   async function executeTool(
     call: AnyRecord,
     request: OrchestratorRequest,
@@ -2900,12 +3101,7 @@ export function createHandler(deps: Dependencies) {
           }, 6 * 1024 * 1024);
           let scene: AnyRecord;
           if (read.status === "no_scene") {
-            if (!args.scene_type) throw new Error("scene_missing_scene_type_required");
-            const engine = sceneEngineApi();
-            scene = engine.generateScene({
-              type: args.scene_type,
-              seed: args.seed ?? ("GM-" + request.request_id).slice(0, 64),
-            });
+            throw new Error("scene_location_transition_required");
           } else {
             if (read.status !== "ok" || !isRecord(read.scene)) throw new Error("scene_read_failed");
             if (args.scene_type) throw new Error("scene_already_exists_type_change_not_allowed");
@@ -3206,6 +3402,19 @@ export function createHandler(deps: Dependencies) {
       });
       executionStage = "verified_player_roster";
       const playerRoster = await fetchVerifiedPlayerRoster(parsed, authHeader, supabaseUrl, apiKey);
+      let sceneLocationContext: AnyRecord = {
+        status: "unavailable", revision: 0, active_location: null, saved_locations: [],
+      };
+      try {
+        sceneLocationContext = await fetchSceneLocationContext(
+          parsed, playerRoster.room_id, authHeader, supabaseUrl, apiKey, serviceRoleKey,
+        );
+      } catch (error) {
+        console.warn("[gm-orchestrator] scene location context unavailable", {
+          request_id: parsed.request_id,
+          code: error instanceof Error ? error.message : "scene_location_context_unavailable",
+        });
+      }
       let adventureContext: AnyRecord | null = null;
       if (deps.env("GM_ADVENTURE_CONTEXT_ENABLED") === "true") {
         executionStage = "adventure_context";
@@ -3328,6 +3537,10 @@ export function createHandler(deps: Dependencies) {
         "",
         "DOĞRULANMIŞ GM BAĞLAMI (JSON):",
         JSON.stringify(initial.bundle),
+        "",
+        "DOĞRULANMIŞ HARİTA KONUM DURUMU (sunucudan okunmuştur; GM-özel):",
+        JSON.stringify(sceneLocationContext),
+        "OTOMATİK MEKÂN YAŞAM DÖNGÜSÜ: Bu alan yalnızca gerçek fiziksel mekân değişimlerini yönetir. Oyuncu doğal dilde 'hana giriyorum', 'zindanın alt katına iniyorum' veya benzeri bir hareket yaptığında, anlatıda gerçekten gerçekleşiyorsa scene_bridge.location_transition üret. İlk gerçek oyun sahnesinde status=no_scene ise mevcut fiziksel mekânı bir kez oluştur. Aktif location_key aynıysa yeni harita üretme. saved_locations listesinde aynı mekân varsa o kaydın location_key değerini aynen kullan; sunucu haritayı geri yükler. Yeni mekânın adı, sahne türü ve gerekiyorsa 0-8 aranabilir obje sorgusu ver. Oda içi hareket, diyalog, atmosfer veya yalnızca anlatı aşaması değişikliği için geçiş üretme. Meta/kurallar sorularında ve bekleyen zar sonucu varken geçiş üretme. Oyuncudan teknik harita/obje komutu veya harita tercihi isteme. status=unavailable ise location_transition üretme.",
         ...(adventureContext ? [
           "",
           "AKTİF KAMPANYA / MACERA MOTORU BAĞLAMI (sunucunun özel paketlerinden ve doğrulanmış oda imlecinden üretildi; yalnızca GM içindir):",
@@ -3408,6 +3621,7 @@ export function createHandler(deps: Dependencies) {
       let narrativeRepairAttempted = false;
       let committedNarrative: string | null = null;
       let v4WriteSummary: AnyRecord | null = null;
+      let sceneLocationTransitionSummary: AnyRecord | null = null;
       let adventureEvidenceContextReady = false;
       let adventureTransitionSummary: AnyRecord | null = null;
       let inputTokens = privateNpcPlan.usage.input;
@@ -3552,6 +3766,7 @@ export function createHandler(deps: Dependencies) {
             },
             function_calls: functionCalls,
             ...(v4WriteSummary ? { write_result: v4WriteSummary } : {}),
+            ...(sceneLocationTransitionSummary ? { scene_location_transition: sceneLocationTransitionSummary } : {}),
             ...(adventureTransitionSummary ? { adventure_transition: adventureTransitionSummary } : {}),
             provider_state: "stateless",
           });
@@ -3770,6 +3985,25 @@ export function createHandler(deps: Dependencies) {
                 },
                 elapsed_ms: now() - started,
               };
+            } else if (call.arguments?.scene_bridge?.location_transition &&
+                (isMetaClarificationQuestion(parsed.user_message) || sceneLocationContext.status === "unavailable")) {
+              result = {
+                name: "submit_gm_update_v4",
+                id: call.id,
+                response: {
+                  ok: false,
+                  error: {
+                    code: isMetaClarificationQuestion(parsed.user_message)
+                      ? "scene_location_transition_on_meta_turn"
+                      : "scene_location_context_unavailable",
+                    retry: true,
+                    guidance: isMetaClarificationQuestion(parsed.user_message)
+                      ? "Bu bir meta/kurallar sorusu; location_transition alanını kaldır. Oyuncu karakteri fiziksel olarak başka bir yere gitmedi."
+                      : "Harita konum servisi şu anda doğrulanamadı. location_transition alanını kaldır; fiziksel geçişi gerçekleşmiş veya haritası kaydedilmiş gibi sunma.",
+                  },
+                },
+                elapsed_ms: now() - started,
+              };
             } else if (validateSceneBridgeContract(call.arguments?.scene_bridge, call.arguments?.narrative, call.arguments?.action_resolution)) {
               const bridgeIssue = validateSceneBridgeContract(call.arguments?.scene_bridge, call.arguments?.narrative, call.arguments?.action_resolution)!;
               if (sceneBridgeRetryCount >= 2) {
@@ -3983,9 +4217,23 @@ export function createHandler(deps: Dependencies) {
               // in_scene is explicit and the full NPC name appears in the current scene beat.
               // Merely reading an NPC or receiving a client-requested ID never changes membership.
               reconcileActiveSceneNpcIdSet(activeSceneNpcIds, call.arguments);
-              v4WriteAttempted = true;
-              executionStage = "v4_persistence";
+              executionStage = "scene_location_transition";
               try {
+                const locationTransition = call.arguments?.scene_bridge?.location_transition;
+                if (isRecord(locationTransition)) {
+                  sceneLocationTransitionSummary = await applyAutomaticSceneLocationTransition(
+                    locationTransition, parsed, playerRoster.room_id, authHeader,
+                    supabaseUrl, apiKey, serviceRoleKey,
+                  );
+                  sceneWriteAttempted = true;
+                  trace.push({
+                    name: "apply_automatic_scene_location_transition",
+                    ok: true,
+                    elapsed_ms: 0,
+                  });
+                }
+                executionStage = "v4_persistence";
+                v4WriteAttempted = true;
                 const applied = await applyGmUpdateV4(call.arguments, {
                   fetcher: deps.fetch,
                   supabaseUrl,

@@ -761,11 +761,44 @@ function validateActionResolution(value) {
   });
 }
 
+const SCENE_LOCATION_TYPES = new Set([
+  "orman", "magara", "han", "zindan", "koy", "mahalle", "pazar", "tapinak",
+  "demirci", "mezarlik", "liman", "kale", "maden", "kanalizasyon", "buyucu_kulesi",
+  "bataklik", "col", "tundra", "harabe", "gemi", "malikane", "kale_alti_zindan", "tarikat_mabedi",
+]);
+
+function validateSceneLocationTransition(value) {
+  if (value === undefined || value === null) return null;
+  if (!isObject(value)) fail("v4_scene_location_transition_invalid");
+  const allowed = new Set(["location_key", "location_name", "scene_type", "object_queries"]);
+  for (const key of Object.keys(value)) if (!allowed.has(key)) fail("v4_scene_location_transition_unknown_field_" + key);
+  const locationKey = typeof value.location_key === "string" ? value.location_key.trim() : "";
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(locationKey) || locationKey.length > 96) {
+    fail("v4_scene_location_transition_key_invalid");
+  }
+  const locationName = safeText(value.location_name, 160, "v4_scene_location_transition_name_invalid");
+  if (locationName.length < 2) fail("v4_scene_location_transition_name_invalid");
+  if (typeof value.scene_type !== "string" || !SCENE_LOCATION_TYPES.has(value.scene_type)) {
+    fail("v4_scene_location_transition_type_invalid");
+  }
+  const objectQueries = value.object_queries ?? [];
+  if (!Array.isArray(objectQueries) || objectQueries.length > 8 ||
+      objectQueries.some((query) => typeof query !== "string" || query.trim().length < 2 || query.length > 100)) {
+    fail("v4_scene_location_transition_object_queries_invalid");
+  }
+  return {
+    location_key: locationKey,
+    location_name: locationName,
+    scene_type: value.scene_type,
+    object_queries: [...new Set(objectQueries.map((query) => query.trim()))],
+  };
+}
+
 function validateSceneBridge(value, narrative, actionResolution) {
   if (!isObject(value)) fail("v4_scene_bridge_required");
   const allowed = new Set([
     "current_stage", "resolved_beat", "transition", "next_step",
-    "player_hook", "active_hook", "pending_markers", "resolved_hooks",
+    "player_hook", "active_hook", "pending_markers", "resolved_hooks", "location_transition",
   ]);
   for (const key of Object.keys(value)) if (!allowed.has(key)) fail("v4_scene_bridge_unknown_field_" + key);
   const currentStage = safeText(value.current_stage, 120, "v4_scene_bridge_current_stage_invalid");
@@ -810,6 +843,10 @@ function validateSceneBridge(value, narrative, actionResolution) {
       resolvedHooks.some((hook) => typeof hook !== "string" || !hook.trim() || Array.from(hook).length > 200)) {
     fail("v4_scene_bridge_resolved_hooks_invalid");
   }
+  const locationTransition = validateSceneLocationTransition(value.location_transition);
+  if (locationTransition && pendingMarkers.length > 0) {
+    fail("v4_scene_location_transition_while_roll_pending");
+  }
   return {
     current_stage: currentStage,
     resolved_beat: resolvedBeat,
@@ -819,6 +856,7 @@ function validateSceneBridge(value, narrative, actionResolution) {
     active_hook: activeHook,
     pending_markers: pendingMarkers,
     resolved_hooks: [...new Set(resolvedHooks.map((hook) => hook.trim()))],
+    ...(locationTransition ? { location_transition: locationTransition } : {}),
   };
 }
 
@@ -1784,6 +1822,17 @@ export const V4_SUBMIT_TOOL = {
           active_hook: { type: "string", minLength: 12, maxLength: 200 },
           pending_markers: { type: "array", maxItems: 6, items: { type: "string", maxLength: 240 } },
           resolved_hooks: { type: "array", maxItems: 2, items: { type: "string", maxLength: 200 } },
+          location_transition: {
+            type: "object",
+            properties: {
+              location_key: { type: "string", minLength: 1, maxLength: 96, pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+              location_name: { type: "string", minLength: 2, maxLength: 160 },
+              scene_type: { type: "string", enum: ["orman","magara","han","zindan","koy","mahalle","pazar","tapinak","demirci","mezarlik","liman","kale","maden","kanalizasyon","buyucu_kulesi","bataklik","col","tundra","harabe","gemi","malikane","kale_alti_zindan","tarikat_mabedi"] },
+              object_queries: { type: "array", maxItems: 8, items: { type: "string", minLength: 2, maxLength: 100 } },
+            },
+            required: ["location_key", "location_name", "scene_type"],
+            additionalProperties: false,
+          },
         },
         required: ["current_stage", "resolved_beat", "transition", "next_step", "player_hook", "active_hook", "pending_markers", "resolved_hooks"],
         additionalProperties: false,
