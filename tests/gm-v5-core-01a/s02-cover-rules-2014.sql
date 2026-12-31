@@ -38,7 +38,8 @@ BEGIN
   v_save_def:=pg_get_functiondef('public.s02_roll_gm_spell_save_v1(text,text,integer)'::regprocedure);
   IF position('cover_between_actors_2014' IN v_weapon_def)=0
      OR position('cover_between_actors_2014' IN v_spell_def)=0
-     OR position('cover_between_actors_2014' IN v_save_def)=0 THEN
+     OR position('cover_between_actors_2014' IN v_save_def)=0
+     OR position('siperden yarar sağlayamaz' IN lower(v_save_def))=0 THEN
     RAISE EXCEPTION 'S02_COVER_ROLL_OWNERS_NOT_BOUND';
   END IF;
 
@@ -166,6 +167,19 @@ BEGIN
      OR (v_cover->>'ac_bonus')::integer<>0
      OR (v_cover->>'dex_save_bonus')::integer<>0 THEN
     RAISE EXCEPTION 'S02_COVER_TOTAL_NOT_RESOLVED: %',v_cover;
+  END IF;
+
+  -- Canonical D&D 5e 2014 Sacred Flame explicitly bypasses cover on its DEX save.
+  IF NOT EXISTS (
+    SELECT 1
+      FROM gm_combat.spell_catalog_v1 spell,
+           jsonb_array_elements(spell.effect_recipes) recipe(value)
+     WHERE spell.spell_id='sacred_flame'
+       AND recipe.value->>'effect_id'='sacred_flame_dexterity_save_radiant_damage'
+       AND lower(coalesce(recipe.value #>> '{save,special_text}',''))
+           LIKE '%siperden yarar sağlayamaz%'
+  ) THEN
+    RAISE EXCEPTION 'S02_COVER_SACRED_FLAME_EXCEPTION_MISSING_FROM_CATALOG';
   END IF;
 
   -- Legacy scenes with no cover metadata must preserve the prior combat path,
