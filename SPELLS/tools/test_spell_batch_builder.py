@@ -42,6 +42,60 @@ class BuilderTests(unittest.TestCase):
                 self.assertEqual(len(batch["spells"]),1)
                 self.assertEqual(set(batch["spells"][0]),set(builder.FIELDS))
             finally: builder.ROOT=old
+    def test_prepare_skips_spells_reserved_by_open_authoring_workpacks(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            (root/"SPELLS/inventory").mkdir(parents=True)
+            (root/"SPELLS/batches").mkdir(parents=True)
+            drafts=root/"SPELLS/workpacks/drafts"; drafts.mkdir(parents=True)
+            inventory={"spells":[
+                {"id":"spell_reserved","name_original":"Reserved Spell","name_tr":"Rezerve","level":2,"school":"abjuration","primary_source":"PHB","primary_page":210,"source_class_list_ids":["Wizard"]},
+                {"id":"spell_available_1","name_original":"Available One","name_tr":"Bir","level":2,"school":"abjuration","primary_source":"PHB","primary_page":211,"source_class_list_ids":["Wizard"]},
+                {"id":"spell_available_2","name_original":"Available Two","name_tr":"İki","level":2,"school":"abjuration","primary_source":"PHB","primary_page":212,"source_class_list_ids":["Wizard"]}
+            ]}
+            (root/builder.INV).write_text(json.dumps(inventory),encoding="utf-8")
+            (drafts/"batch-099-level-2.authoring.json").write_text(json.dumps({
+                "format":"gm_masasi_spell_authoring_workpack_v1",
+                "draft_only":True,
+                "batch":{"batch_id":"batch-099-level-2"},
+                "spells":[{"id":"spell_reserved"}]
+            }),encoding="utf-8")
+            old=builder.ROOT; builder.ROOT=root
+            try:
+                out=root/"SPELLS/workpacks/drafts/batch-013-level-2.authoring.json"
+                args=type("Args",(),{"level":2,"ids":None,"size":2,"batch_id":"batch-013-level-2","output":str(out),"draft_batch_output":None,"no_draft_batch":False,"force":False})()
+                self.assertEqual(builder.prepare(args),0)
+                pack=json.loads(out.read_text(encoding="utf-8"))
+                selected={x["id"] for x in pack["spells"]}
+                self.assertEqual(selected,{"spell_available_1","spell_available_2"})
+                self.assertNotIn("spell_reserved",selected)
+            finally:
+                builder.ROOT=old
+
+    def test_prepare_rejects_explicit_ids_reserved_by_open_workpack(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            (root/"SPELLS/inventory").mkdir(parents=True)
+            (root/"SPELLS/batches").mkdir(parents=True)
+            drafts=root/"SPELLS/workpacks/drafts"; drafts.mkdir(parents=True)
+            inventory={"spells":[
+                {"id":"spell_reserved","name_original":"Reserved Spell","name_tr":"Rezerve","level":2,"school":"abjuration","primary_source":"PHB","primary_page":210,"source_class_list_ids":["Wizard"]}
+            ]}
+            (root/builder.INV).write_text(json.dumps(inventory),encoding="utf-8")
+            (drafts/"batch-099-level-2.authoring.json").write_text(json.dumps({
+                "format":"gm_masasi_spell_authoring_workpack_v1",
+                "draft_only":True,
+                "batch":{"batch_id":"batch-099-level-2"},
+                "spells":[{"id":"spell_reserved"}]
+            }),encoding="utf-8")
+            old=builder.ROOT; builder.ROOT=root
+            try:
+                args=type("Args",(),{"level":2,"ids":["spell_reserved"],"size":1,"batch_id":"batch-013-level-2","output":str(root/"output.json"),"draft_batch_output":None,"no_draft_batch":False,"force":False})()
+                with self.assertRaisesRegex(builder.BuildError,"açık_workpack_rezervasyonu"):
+                    builder.prepare(args)
+            finally:
+                builder.ROOT=old
+
     def test_record_draft_has_exact_20_fields_and_unknown_evidence_map(self):
         item={"id":"spell_draft","name_original":"Draft Spell","name_tr":"Taslak Büyü","level":2,
               "school":"abjuration","primary_source":"PHB","source_class_list_ids":["Wizard"],
