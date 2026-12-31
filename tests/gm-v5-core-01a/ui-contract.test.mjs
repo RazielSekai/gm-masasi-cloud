@@ -347,6 +347,15 @@ test("D&D 5e 2014 cover is GM-authored, visible on the standalone map and server
   assert.match(sceneEngine, /three_quarters/);
 });
 
+test("D&D 5e 2014 cover editor validates GM-entered map segments before save", () => {
+  assert.match(html, /v5SceneCoverX1/);
+  assert.match(html, /v5SceneCoverY1/);
+  assert.match(html, /v5SceneCoverX2/);
+  assert.match(html, /v5SceneCoverY2/);
+  assert.match(html, /Bir sahnede en fazla 200 siper çizgisi/);
+  assert.match(html, /Siper çizgisi harita sınırlarında/);
+});
+
 test("V5 Sahne persistence uses S-02 membership, GM key and optimistic revisions", () => {
   assert.match(html, /s02_scene_read_v1/);
   assert.match(html, /s02_scene_read_gm_v1/);
