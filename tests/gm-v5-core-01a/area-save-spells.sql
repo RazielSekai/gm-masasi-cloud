@@ -329,6 +329,12 @@ BEGIN
      OR (v_result->'target_actor_ids') ? v_pc_near THEN
     RAISE EXCEPTION 'AREA_CONE_SCENE_TARGETS_DID_NOT_RESPECT_DIRECTION_OR_WALL: %',v_result;
   END IF;
+  -- The GM-selected origin must be a grid intersection inside the caster footprint.
+  v_result:=gm_s02.scene_self_cone_target_ids_2014(v_room,v_encounter,v_pc_caster,2,'south',99,3);
+  IF v_result->>'status'<>'rejected'
+     OR v_result->>'error_code'<>'S02_SCENE_CONE_ORIGIN_OUTSIDE_CASTER_SPACE' THEN
+    RAISE EXCEPTION 'AREA_CONE_OUTSIDE_CASTER_ORIGIN_NOT_REJECTED: %',v_result;
+  END IF;
 
   RAISE NOTICE 'PASS: area targets derive from the active roster; wall, total-cover and blocked-cell tokens are excluded; half/three-quarter cover give +2/+5 Dexterity save bonuses; roster injection and unsupported scene families fail closed.';
 END;
@@ -378,15 +384,6 @@ BEGIN
      OR v_selector_definition NOT ILIKE '%area_line_of_effect_from_origin_2014%'
      OR v_selector_definition NOT ILIKE '%server_scene_authoritative%' THEN
     RAISE EXCEPTION 'AREA_CONE_TARGET_HELPER_CONTRACT_MISSING';
-  END IF;
-
-  -- The GM-selected origin must be a grid intersection inside the caster footprint.
-  v_selector_result:=gm_s02.scene_self_cone_target_ids_2014(
-    v_room,v_encounter,v_pc_caster,2,'south',99,3
-  );
-  IF v_selector_result->>'status'<>'rejected'
-     OR v_selector_result->>'error_code'<>'S02_SCENE_CONE_ORIGIN_OUTSIDE_CASTER_SPACE' THEN
-    RAISE EXCEPTION 'AREA_CONE_OUTSIDE_CASTER_ORIGIN_NOT_REJECTED: %',v_selector_result;
   END IF;
 
   -- Cone width grows with forward distance; origin is a grid intersection (0,0).
