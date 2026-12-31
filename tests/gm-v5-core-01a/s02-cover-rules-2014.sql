@@ -38,12 +38,17 @@ BEGIN
   v_save_def:=pg_get_functiondef('public.s02_roll_gm_spell_save_v1(text,text,integer)'::regprocedure);
   IF position('cover_between_actors_2014' IN v_weapon_def)=0
      OR position('cover_between_actors_2014' IN v_spell_def)=0
+     OR position('cover_ac_bonus' IN v_weapon_def)=0
+     OR position('cover_ac_bonus' IN v_spell_def)=0
      OR position('cover_between_actors_2014' IN v_save_def)=0
      OR position('siperden yarar sağlayamaz' IN lower(v_save_def))=0
      OR position('cover_between_actors_2014' IN pg_get_functiondef(
        'public.gm_v5_resolve_opportunity_attack_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,text)'::regprocedure
      ))=0
      OR position('total_cover' IN pg_get_functiondef(
+       'public.gm_v5_resolve_opportunity_attack_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,text)'::regprocedure
+     ))=0
+     OR position('cover_ac_bonus' IN pg_get_functiondef(
        'public.gm_v5_resolve_opportunity_attack_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,text)'::regprocedure
      ))=0 THEN
     RAISE EXCEPTION 'S02_COVER_ROLL_OWNERS_NOT_BOUND';
