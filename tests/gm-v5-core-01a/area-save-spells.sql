@@ -162,7 +162,7 @@ BEGIN
     'settings',jsonb_build_object('grid',true,'labels',true,'vignette',true),
     'geometry',jsonb_build_object(
       'walls',jsonb_build_array(jsonb_build_array(3,0,3,6)),
-      'coverSegments',jsonb_build_array(jsonb_build_object('x1',2.5,'y1',1,'x2',3.5,'y2',2.5,'level','half')),
+      'coverSegments',jsonb_build_array(jsonb_build_object('x1',2,'y1',3.5,'x2',3,'y2',3.5,'level','half')),
       'movementTerrain',jsonb_build_object('blockedCells','[]'::jsonb,'difficultCells','[]'::jsonb),
       'bar',jsonb_build_object(),
       'fireplace',jsonb_build_object(),
@@ -174,9 +174,9 @@ BEGIN
     ),
     'entities',jsonb_build_array(
       jsonb_build_object('id','area-caster','kind','pc','name','Area Caster','x',2,'y',2,'actorId',v_pc_caster),
-      jsonb_build_object('id','near-player','kind','pc','name','Near Player','x',2,'y',3,'actorId',v_pc_near),
+      jsonb_build_object('id','near-player','kind','pc','name','Near Player','x',1,'y',2,'actorId',v_pc_near),
       jsonb_build_object('id','wall-hidden-npc','kind','enemy','name','Wall Hidden','x',3,'y',2,'actorId',v_npc_wall),
-      jsonb_build_object('id','visible-npc','kind','enemy','name','Visible NPC','x',3,'y',1,'actorId',v_npc_clear)
+      jsonb_build_object('id','visible-npc','kind','enemy','name','Visible NPC','x',2,'y',4,'actorId',v_npc_clear)
     ),
     'meta',jsonb_build_object('combatEncounterId',v_encounter::text,'nextId',5)
   );
@@ -222,7 +222,7 @@ BEGIN
   IF v_cover->>'status'<>'ok' OR v_cover->>'cover_level'<>'total' THEN
     RAISE EXCEPTION 'AREA_SAVE_TOTAL_COVER_PROJECTION_INVALID: %',v_cover;
   END IF;
-  v_result:=gm_s02.scene_self_area_target_ids_2014(v_room,v_encounter,v_pc_caster,1,true);
+  v_result:=gm_s02.scene_self_area_target_ids_2014(v_room,v_encounter,v_pc_caster,2,true);
   IF v_result->>'status'<>'ready'
      OR EXISTS (
        SELECT 1 FROM jsonb_array_elements_text(v_result->'target_actor_ids') x(value)
@@ -237,7 +237,7 @@ BEGIN
    WHERE room_id=v_room;
 
   v_result:=gm_s02.scene_self_area_target_ids_2014(
-    v_room,v_encounter,v_pc_caster,1,true
+    v_room,v_encounter,v_pc_caster,2,true
   );
   IF v_result->>'status'<>'ready' THEN
     RAISE EXCEPTION 'AREA_SAVE_SCENE_TARGET_PROJECTION_FAILED: %',v_result;
@@ -256,10 +256,10 @@ BEGIN
   -- A blocked movement cell makes the candidate token invalid for the target set.
   UPDATE gm_scene.room_scenes
      SET scene_json=jsonb_set(scene_json,'{geometry,movementTerrain,blockedCells}',
-       jsonb_build_array(jsonb_build_object('x',2,'y',3)),true),
+       jsonb_build_array(jsonb_build_object('x',1,'y',2)),true),
          revision=revision+1,scene_digest=repeat('b',64)
    WHERE room_id=v_room;
-  v_result:=gm_s02.scene_self_area_target_ids_2014(v_room,v_encounter,v_pc_caster,1,true);
+  v_result:=gm_s02.scene_self_area_target_ids_2014(v_room,v_encounter,v_pc_caster,2,true);
   IF v_result->>'status'<>'rejected'
      OR v_result->>'error_code'<>'S02_SCENE_AREA_TARGET_TOKEN_BLOCKED' THEN
     RAISE EXCEPTION 'AREA_SAVE_BLOCKED_TARGET_TOKEN_NOT_REJECTED: %',v_result;
@@ -300,7 +300,7 @@ BEGIN
      SET scene_json=jsonb_set(scene_json,'{type}',to_jsonb('kale'::text),true),
          revision=revision+1,scene_digest=repeat('e',64)
    WHERE room_id=v_room;
-  v_result:=gm_s02.scene_self_area_target_ids_2014(v_room,v_encounter,v_pc_caster,1,true);
+  v_result:=gm_s02.scene_self_area_target_ids_2014(v_room,v_encounter,v_pc_caster,2,true);
   IF v_result->>'status'<>'unsupported'
      OR v_result->>'error_code'<>'S02_SCENE_AREA_LINE_OF_EFFECT_UNSUPPORTED' THEN
     RAISE EXCEPTION 'AREA_SAVE_UNSUPPORTED_SCENE_DID_NOT_FAIL_CLOSED: %',v_result;
