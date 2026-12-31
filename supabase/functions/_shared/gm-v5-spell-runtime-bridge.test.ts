@@ -621,7 +621,9 @@ Deno.test("Burning Hands preflight rejects malformed cone direction before calli
 
 
 function fireballAreaSaveContext() {
-  const data=burningHandsAreaSaveContext();
+  // This fixture intentionally mutates a Burning Hands-shaped context into a
+  // Fireball point-sphere context; keep the test-only mutable payload flexible.
+  const data=burningHandsAreaSaveContext() as unknown as Record<string, any>;
   const damage=data.catalog_row.effect_recipes[0];
   const ignition=data.catalog_row.effect_recipes[1];
   const area={kind:"point",unit:"feet",shape:"sphere",distance:20,
@@ -690,8 +692,9 @@ Deno.test("Fireball preflight uses point-sphere S-02 receipt, shared upcast dama
   const result=await preflightSpellAreaSaveCast(fetcher,"https://example.supabase.co","service-role",fireballAreaSaveRequest);
   assertEquals(result.ok,true);
   assertEquals(result.resolved_target_actor_ids,["npc:bandit"]);
-  assertEquals(result.owner_effects.length,1);
-  assertEquals((result.owner_effects[0] as Record<string,unknown>).amount,31);
+  const ownerEffects=result.owner_effects as Record<string,unknown>[];
+  assertEquals(ownerEffects.length,1);
+  assertEquals(ownerEffects[0].amount,31);
   assertEquals(result.ignited_object_entity_ids,["flammable-firewood","flammable-rug"]);
   assertEquals(String(rpcArgs[0]?.url).includes("/rpc/s02_roll_gm_spell_area_save_v2"),true);
   assertEquals(rpcArgs[0]?.p_area_origin_x,2);
