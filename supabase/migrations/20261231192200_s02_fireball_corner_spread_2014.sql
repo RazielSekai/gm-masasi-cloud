@@ -285,7 +285,7 @@ BEGIN
   v_definition:=replace(v_definition,v_old,v_new);
 
   v_old:='       AND gm_scene.area_effect_path_clear_2014(v_scene.scene_json,p_origin_x,p_origin_y,v_to_x,v_to_y) THEN';
-  v_new:='       AND v_fireball_cells @> jsonb_build_array(jsonb_build_array(v_to_x,v_to_y)) THEN';
+  v_new:='       AND EXISTS (SELECT 1 FROM jsonb_array_elements(v_fireball_cells) AS reachable_cell(value) WHERE reachable_cell.value=jsonb_build_array(v_to_x,v_to_y)) THEN';
   IF position(v_old in v_definition)=0 THEN RAISE EXCEPTION 'FIREBALL_TARGET_SELECTOR_CELL_PATCH_FAILED'; END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
@@ -424,7 +424,10 @@ BEGIN
   v_old:=$old$            v_line_of_effect:=gm_scene.area_effect_path_clear_2014(
               v_scene.scene_json,p_origin_x,p_origin_y,v_cell_x,v_cell_y
             );$old$;
-  v_new:=$new$            v_line_of_effect:=v_fireball_cells @> jsonb_build_array(jsonb_build_array(v_cell_x,v_cell_y));$new$;
+  v_new:=$new$            v_line_of_effect:=EXISTS (
+              SELECT 1 FROM jsonb_array_elements(v_fireball_cells) AS reachable_cell(value)
+              WHERE reachable_cell.value=jsonb_build_array(v_cell_x,v_cell_y)
+            );$new$;
   IF position(v_old in v_definition)=0 THEN RAISE EXCEPTION 'FIREBALL_OBJECT_SELECTOR_CELL_PATCH_FAILED'; END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
