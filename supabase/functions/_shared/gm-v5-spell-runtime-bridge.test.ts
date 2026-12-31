@@ -655,7 +655,16 @@ function fireballAreaSaveContext() {
   data.approved_sheet.spellcasting.known=["fireball"];
   data.turn.turn_id="turn-fireball";
   data.resources={kind:"spell_slot",slot_level:4,slot_total:2,slot_used:0};
-  data.save_ability="dex";
+  data.save_ability="dex";data.save_dc=15;
+  const saveReceiptId="53000000-0000-4000-8000-000000000002";
+  data.target_actor_ids=["npc:bandit"];
+  data.target_states=[{actor_id:"npc:bandit",actor_type:"npc",armor_class:12,state_revision:7,source_revision:9}];
+  data.target_results=[{target_id:"npc:bandit",total:10,save_dc:15,success:false,auto_failure:false,receipt_id:saveReceiptId}];
+  data.roll_receipts.push({
+    receipt_id:saveReceiptId,effect_id:"fireball_creature_save_damage",spell_id:"fireball",
+    kind:"saving_throw",scope:"target",target_id:"npc:bandit",target_state_revision:7,
+    ability:"dex",dc:15,natural:8,total:10,success:false,auto_failure:false,dice:[8],
+  });
   return data;
 }
 const fireballAreaSaveRequest={
@@ -680,8 +689,9 @@ Deno.test("Fireball preflight uses point-sphere S-02 receipt, shared upcast dama
   };
   const result=await preflightSpellAreaSaveCast(fetcher,"https://example.supabase.co","service-role",fireballAreaSaveRequest);
   assertEquals(result.ok,true);
-  assertEquals(result.resolved_target_actor_ids,[]);
-  assertEquals(result.owner_effects,[]);
+  assertEquals(result.resolved_target_actor_ids,["npc:bandit"]);
+  assertEquals(result.owner_effects.length,1);
+  assertEquals((result.owner_effects[0] as Record<string,unknown>).amount,31);
   assertEquals(result.ignited_object_entity_ids,["flammable-firewood","flammable-rug"]);
   assertEquals(String(rpcArgs[0]?.url).includes("/rpc/s02_roll_gm_spell_area_save_v2"),true);
   assertEquals(rpcArgs[0]?.p_area_origin_x,2);
@@ -692,7 +702,7 @@ Deno.test("Fireball preflight uses point-sphere S-02 receipt, shared upcast dama
   assertEquals(summary.area_shape,"sphere");
   assertEquals(summary.area_origin,{kind:"point",x:2,y:3});
   assertEquals(summary.shared_damage,31);
-  assertEquals(summary.damage_events,0);
+  assertEquals(summary.damage_events,1);
   assertEquals(summary.ignitable_object_count,2);
 });
 
