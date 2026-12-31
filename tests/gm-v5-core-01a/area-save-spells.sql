@@ -119,6 +119,7 @@ DECLARE
   v_trigger_error text;
   v_scene_revision bigint;
   v_cover jsonb;
+  v_object_ids text[];
 BEGIN
   SELECT encounter_id INTO v_encounter
     FROM gm_combat.encounters
@@ -252,6 +253,43 @@ BEGIN
     RAISE EXCEPTION 'AREA_SAVE_TARGET_SET_DID_NOT_RESPECT_WALL_OR_CASTER_EXCLUSION: actual=% expected=% result=%',
       v_actual,v_expected,v_result;
   END IF;
+
+  -- Add authoritative scene objects for the Burning Hands cone target selector.
+  UPDATE gm_scene.room_scenes
+     SET scene_json=jsonb_set(scene_json,'{entities}',
+       scene_json->'entities'||jsonb_build_array(
+         jsonb_build_object('id','flammable-firewood','kind','object','name','Odun','x',2,'y',4,
+           'assetId','gm.tundra.firewood_stack','assetVersion','1.0.0'),
+         jsonb_build_object('id','carried-firewood','kind','object','name','Taşınan Odun','x',2,'y',5,
+           'assetId','gm.tundra.firewood_stack','assetVersion','1.0.0',
+           'state',jsonb_build_object('carried',true)),
+         jsonb_build_object('id','worn-straw','kind','object','name','Giyilen Saman','x',2,'y',5,
+           'assetId','gm.undercroft.straw_pallet_bundle','assetVersion','1.0.0',
+           'state',jsonb_build_object('worn',true)),
+         jsonb_build_object('id','flammable-outside','kind','object','name','Dışarıdaki Odun','x',6,'y',4,
+           'assetId','gm.tundra.firewood_stack','assetVersion','1.0.0'),
+         jsonb_build_object('id','nonflammable-lantern','kind','object','name','Fener','x',2,'y',5,
+           'assetId','prop_camp_lantern_01','assetVersion','1.0.0')
+       ),true),
+       revision=revision+1,scene_digest=repeat('c',64),updated_at=clock_timestamp()
+   WHERE room_id=v_room;
+
+  v_result:=gm_s02.scene_self_cone_flammable_object_ids_2014(
+    v_room,v_encounter,v_pc_caster,3,'south',2,3
+  );
+  IF v_result->>'status'<>'ready'
+     OR v_result->>'object_target_policy'<>'asset_flammable_true_unworn_uncarried_unburned'
+     OR v_result->>'area_direction'<>'south'
+     OR v_result->'area_origin' IS DISTINCT FROM '[2,3]'::jsonb THEN
+    RAISE EXCEPTION 'BURNING_HANDS_OBJECT_SELECTOR_NOT_READY: %',v_result;
+  END IF;
+  SELECT coalesce(array_agg(value ORDER BY value),ARRAY[]::text[])
+    INTO v_object_ids
+    FROM jsonb_array_elements_text(v_result->'object_entity_ids') x(value);
+  IF v_object_ids IS DISTINCT FROM ARRAY['flammable-firewood']::text[] THEN
+    RAISE EXCEPTION 'BURNING_HANDS_OBJECT_SELECTOR_INCLUDED_NON_FLAMMABLE_CARRIED_WORN_OR_OUTSIDE_OBJECT: %',v_result;
+  END IF;
+
 
   -- A blocked movement cell makes the candidate token invalid for the target set.
   UPDATE gm_scene.room_scenes
