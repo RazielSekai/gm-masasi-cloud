@@ -685,13 +685,22 @@ export async function preflightSpellAreaSaveCast(
   const targetIds=payload.save_target_actor_ids;
   const effectId=payload.save_effect_id;
   const expectedSceneRevision=payload.expected_scene_revision;
+  const isBurningHands=payload.spell_id==="burning_hands";
+  const areaDirection=payload.area_direction;
+  const areaOriginX=payload.area_origin_x;
+  const areaOriginY=payload.area_origin_y;
+  const validDirection=["north","north_east","east","south_east","south","south_west","west","north_west"].includes(String(areaDirection));
   if(typeof receiptId!=="string" || typeof effectId!=="string" ||
      !Number.isSafeInteger(expectedSceneRevision) || Number(expectedSceneRevision)<1 ||
      !/^[a-z0-9_]{1,120}$/.test(effectId) ||
-     !Array.isArray(targetIds) || targetIds.length<1 || targetIds.length>100 ||
+     !Array.isArray(targetIds) || targetIds.length>100 || (!isBurningHands && targetIds.length<1) ||
      targetIds.some((id)=>typeof id!=="string" || id.length<1 || id.length>100 || id.trim()!==id) ||
-     new Set(targetIds).size!==targetIds.length) {
-    return fail("SPELL_ENGINE_AREA_SAVE_INPUT_INVALID","Alan büyüsü için makbuz, efekt kimliği ve tekrarsız hedef listesi gerekli.");
+     new Set(targetIds).size!==targetIds.length ||
+     (isBurningHands && (effectId!=="burning_hands_cone_dexterity_save_fire_damage" ||
+       !validDirection || !Number.isSafeInteger(areaOriginX) || !Number.isSafeInteger(areaOriginY) ||
+       Number(areaOriginX)<0 || Number(areaOriginX)>999 || Number(areaOriginY)<0 || Number(areaOriginY)>999)) ||
+     (!isBurningHands && (areaDirection!==undefined || areaOriginX!==undefined || areaOriginY!==undefined))) {
+    return fail("SPELL_ENGINE_AREA_SAVE_INPUT_INVALID","Alan büyüsü için geçerli makbuz, hedef listesi ve varsa koni yönü/orijini gerekli.");
   }
 
   let response: Response;
@@ -710,6 +719,9 @@ export async function preflightSpellAreaSaveCast(
           p_caster_member_id:payload.caster_member_id,p_spell_id:payload.spell_id,
           p_slot_level:payload.slot_level,p_effect_id:effectId,p_target_actor_ids:targetIds,
           p_operation_id:request.operation_id,p_request_digest:request.request_digest,
+          p_area_direction:isBurningHands?areaDirection:null,
+          p_area_origin_x:isBurningHands?areaOriginX:null,
+          p_area_origin_y:isBurningHands?areaOriginY:null,
         }),
         cache:"no-store",
       },
@@ -734,11 +746,24 @@ export async function preflightSpellAreaSaveCast(
      !isRecord(context.resources) || !isRecord(context.caster_state) ||
      !Array.isArray(context.target_states) || !Array.isArray(context.target_results) ||
      !Array.isArray(context.roll_receipts) || !isRecord(context.damage_context) ||
-     !isRecord(context.engine_context)) {
+     !isRecord(context.engine_context) || !Array.isArray(context.object_entity_ids)) {
     return fail("SPELL_ENGINE_AREA_SAVE_CONTEXT_INVALID","S-02 batch makbuzunun savaş, hedef veya büyü bağlamı eksik.",409);
   }
 
   const resolvedTargetIds=(context.target_actor_ids as string[]).slice();
+  const objectEntityIds=(context.object_entity_ids as string[]).slice();
+  if(objectEntityIds.some((id)=>typeof id!=="string" || id.length<1 || id.length>128 || id.trim()!==id) ||
+     new Set(objectEntityIds).size!==objectEntityIds.length ||
+     (isBurningHands && (
+       context.area_shape!=="cone" || context.area_direction!==areaDirection ||
+       !Array.isArray(context.area_origin) ||
+       JSON.stringify(context.area_origin)!==JSON.stringify([areaOriginX,areaOriginY]) ||
+       context.area_length_cells!==3 ||
+       context.object_target_policy!=="asset_flammable_true_unworn_uncarried_unburned"
+     )) ||
+     (!isBurningHands && objectEntityIds.length!==0)) {
+    return fail("SPELL_ENGINE_AREA_OBJECT_TARGETS_INVALID","Sunucu koni/yanıcı nesne hedef makbuzu geçersiz.",409);
+  }
   const targetStateById=new Map<string,AnyRecord>();
   for(const row of context.target_states as unknown[]) {
     if(!isRecord(row) || typeof row.actor_id!=="string" ||
@@ -789,18 +814,32 @@ export async function preflightSpellAreaSaveCast(
   const save=effect && isRecord(effect.save)?effect.save:null;
   const damage=effect && isRecord(effect.damage)?effect.damage:null;
   const target=effect && isRecord(effect.target)?effect.target:null;
-  if(effects.length!==1 || !effect || effect.kind!=="damage" || !save || !damage || !target ||
-     target.entity_type!=="creature" ||
-     !(target.role==="all_eligible_creatures" && isRecord(target.area) ||
-       target.role==="selected_target" && isRecord(target.count) &&
-       target.count.unit==="creatures" && Number.isSafeInteger(target.count.maximum) &&
-       Number(target.count.maximum)>=2 && Number(target.count.maximum)<=100) ||
+  const objectEffect=effects.find((item)=>item.effect_id==="burning_hands_ignite_flammable_objects");
+  const hasValidBurningHandsObjectEffect=isBurningHands && effects.length===2 && !!objectEffect &&
+    objectEffect.kind==="object_ignition" && isRecord(objectEffect.trigger) &&
+    objectEffect.trigger.event_type==="spell_cast" && objectEffect.trigger.actor_role==="caster" &&
+    objectEffect.trigger.activation==="automatic" && isRecord(objectEffect.target) &&
+    objectEffect.target.entity_type==="object" && objectEffect.target.role==="affected_object" &&
+    isRecord(objectEffect.target.area) && objectEffect.target.area.kind==="self" &&
+    objectEffect.target.area.shape==="cone" && isRecord(objectEffect.target.area.area_size) &&
+    objectEffect.target.area.area_size.unit==="feet" && objectEffect.target.area.area_size.length===15 &&
+    isRecord(objectEffect.details) && objectEffect.details.excludes_worn_objects===true &&
+    objectEffect.details.excludes_carried_objects===true && objectEffect.details.ignites_flammable_objects===true;
+  if((isBurningHands ? effects.length!==2 : effects.length!==1) ||
+     !effect || effect.kind!=="damage" || !save || !damage || !target ||
+     target.entity_type!=="creature" || target.role!=="all_eligible_creatures" ||
+     !isRecord(target.area) || target.area.kind!=="self" || target.area.shape!==(isBurningHands?"cone":"sphere") ||
      !isRecord(effect.trigger) || effect.trigger.event_type!=="spell_cast" ||
      effect.trigger.actor_role!=="caster" ||
      !["none","half","full"].includes(String(save.damage_on_success)) ||
      !["none","half","full"].includes(String(save.damage_on_failure)) ||
-     damage.per_slot_level!==undefined && damage.per_slot_level!==null) {
-    return fail("SPELL_ENGINE_AREA_SAVE_RECIPE_UNSUPPORTED","Yalnız tek efektli, ortak hasarlı, typed kurtulma alan tarifleri destekleniyor.");
+     (isBurningHands && (!hasValidBurningHandsObjectEffect ||
+       target.area.area_size?.length!==15 || target.area.area_size?.unit!=="feet" ||
+       damage.type!=="fire" || damage.dice!=="3d6" ||
+       !isRecord(damage.per_slot_level) || damage.per_slot_level.dice!=="1d6" ||
+       damage.per_slot_level.type!=="fire" || save.ability!=="dexterity")) ||
+     (!isBurningHands && damage.per_slot_level!==undefined && damage.per_slot_level!==null)) {
+    return fail("SPELL_ENGINE_AREA_SAVE_RECIPE_UNSUPPORTED","Alan büyüsü için creature ve yanıcı nesne tarifleri 2014 katalog kaydıyla eşleşmiyor.");
   }
 
   const casterLevel=Number(context.engine_context.caster_level);
@@ -961,6 +1000,7 @@ export async function preflightSpellAreaSaveCast(
     s02_area_receipt_id:context.receipt_id,
     resolved_target_actor_ids:resolvedTargetIds,
     owner_effects:ownerEffects,
+    ignited_object_entity_ids:objectEntityIds,
     summary:{
       status:"resolved",operation_id:request.operation_id,request_digest:request.request_digest,
       spell_id:spell.id,effect_id:effectId,target_actor_ids:[...resolvedTargetIds],
@@ -969,6 +1009,11 @@ export async function preflightSpellAreaSaveCast(
       commit_authority:"gm_v5_cast_spell_area_save_owner_v1",
       target_selection:"server_scene_authoritative",
       scene_revision:Number(context.scene_revision),
+      area_shape:context.area_shape??null,
+      area_direction:context.area_direction??null,
+      area_origin:context.area_origin??null,
+      ignited_object_entity_ids:objectEntityIds,
+      ignitable_object_count:objectEntityIds.length,
     },
   };
 }
