@@ -68,6 +68,9 @@ test('tools and trade goods remain distinct ordinary inventory records', () => {
   assert.equal(tools.length, 35);
   assert.equal(trade.length, 13);
   assert.equal(itemNamed('Zar seti').catalogGroup, 'Oyun Setleri');
+  assert.equal(itemNamed('Zar seti').sourceSection, 'Aletler');
+  assert.equal(itemNamed('Hırsızlık aletleri').sourceSection, 'Aletler');
+  assert.equal(itemNamed('1 lb. altın').sourceSection, 'Ticari Mallar');
   assert.equal(itemNamed('Gayda').catalogGroup, 'Müzik Enstrümanı');
   assert.match(itemNamed('Kristal').rulesSummary, /büyü yapma odağı olarak kullanabilir/);
   assert.match(itemNamed('Ökseotu filizi').rulesSummary, /druid/i);
@@ -99,15 +102,18 @@ test('the standalone production HTML embeds the complete JSON catalogue exactly 
 
 test('ordinary catalogue loads even when all remote Kanguen fetches fail', () => {
   assert.match(html, /const ordinary=INVENTORY_ORDINARY_CATALOG_SOURCE\.map\(mapOrdinaryInventoryItem\)/);
-  assert.match(html, /INVENTORY_CATALOG=\[\.\.\.INVENTORY_ORDINARY_CATALOG_SOURCE\.map\(mapOrdinaryInventoryItem\),\.\.\.INVENTORY_FALLBACK\]/);
-  assert.match(html, /Katalog hazır: \$\{counts\.ordinary\} gündelik eşya\/alet\/ticari mal/);
+  assert.match(html, /mergeOrdinaryInventoryCatalogMetadata\(existing,item\)/);
+  assert.match(html, /for\(const item of INVENTORY_ORDINARY_CATALOG_SOURCE\.map\(mapOrdinaryInventoryItem\)\)/);
+  assert.match(html, /counts\.ordinary=ordinary\.length/);
+  assert.match(html, /counts\.ordinary\+' gündelik eşya\/alet\/ticari mal'/);
 });
 
 test('GM summaries, inventory snapshots and V4 item snapshots preserve catalogue metadata', () => {
   assert.match(html, /catalog_group:String\(inventoryDefinition\(x\)\.catalogGroup\|\|''\)/);
   assert.match(html, /container_capacity_description:String\(inventoryDefinition\(x\)\.containerCapacityDescription\|\|''\)/);
   assert.match(html, /tool_proficiency_type:String\(inventoryDefinition\(x\)\.toolProficiencyType\|\|''\)/);
-  assert.match(html, /containerCapacityDescription:def\.containerCapacityDescription\|\|''/);
+  assert.match(html, /containerCapacityDescription:String\(item\.containerCapacityDescription\|\|''\)/);
+  assert.match(html, /weightKnown,item/);
   assert.match(html, /ÇANTADAKİ EŞYA KURALI/);
 });
 
@@ -115,4 +121,10 @@ test('inventory search shows group, price, weight, container capacity and source
   assert.match(html, /x\.catalogGroup/);
   assert.match(html, /x\.containerCapacityDescription/);
   assert.match(html, /compactText\(x\.rulesSummary,190\)/);
+});
+test('source groups map to selectable inventory filter keys without losing Turkish subgroup names', () => {
+  assert.match(html, /sourceSection==='Ticari Mallar'\?'trade_good'/);
+  assert.match(html, /\['Aletler','Macera Tertibatı \\+ Aletler'\]\.includes\(sourceSection\)\?'tool':'gear'/);
+  assert.match(html, /const subgroup=\['Macera Tertibatı','Ticari Mallar'\]\.includes\(sourceGroup\)\?'':sourceGroup/);
+  assert.match(html, /toolProficiencyType:String\(item\.toolProficiencyType\|\|''\)/);
 });
