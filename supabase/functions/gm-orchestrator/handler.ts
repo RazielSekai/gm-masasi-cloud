@@ -2398,7 +2398,7 @@ export function createHandler(deps: Dependencies) {
     const bridge = validateNarrativeBridgeInput(input);
     const rpc = async (name: string, args: AnyRecord) => {
       const response = await fetchJson(deps.fetch,
-        supabaseUrl.replace(/\/$/, "") + "/rest/v1/rpc/" + name,
+        supabaseUrl.replace(/\/+$/, "") + "/rest/v1/rpc/" + rpcName,
         {
           method: "POST",
           headers: {
