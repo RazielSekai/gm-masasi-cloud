@@ -504,7 +504,7 @@ test("Interactions API function-call round trip returns real-shaped archive resu
   assert.match(first.system_instruction, /SONUÇTAN SONRA SAHNE KÖPRÜSÜ/);
   assert.match(first.system_instruction, /memory_patch\.upsert\.quests/);
   assert.match(first.system_instruction, /journal_updates/);
-  assert.equal(first.tools.length, 5);
+  assert.equal(first.tools.length, 8);
   assert.ok(first.tools.every(item => item.type === "function" && item.parameters && item.parametersJsonSchema === undefined));
   assert.equal(first.tools.find(item => item.name === "search_story_archive").parameters.additionalProperties, false);
   const encounterTool = first.tools.find(item => item.name === "start_v5_encounter");
@@ -812,7 +812,7 @@ test("GM-private NPC knowledge reaches internal roleplay calls but never player-
   const playerFirst = JSON.parse(interactions[1].init.body);
   const playerFirstInput = JSON.stringify(playerFirst.input);
   assert.equal(playerFirst.response_format, undefined);
-  assert.equal(playerFirst.tools.length, 5);
+  assert.equal(playerFirst.tools.length, 8);
   assert.equal(playerFirstInput.includes(privateMarker), true, "the internal narrator needs NPC motivations to roleplay coherently");
   assert.equal(playerFirstInput.includes("GM_PRIVATE_KNOWN_FACT"), true, "NPC-owned knowledge is available for simulation");
   assert.equal(playerFirstInput.includes("GM_PRIVATE_UNAWARE_FACT"), true, "the narrator is explicitly told what the NPC does not know");
