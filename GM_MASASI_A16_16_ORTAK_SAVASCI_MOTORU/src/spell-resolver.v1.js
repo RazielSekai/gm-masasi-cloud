@@ -128,6 +128,12 @@
         base.every(function (term) { return term.constant === undefined && term.sign === 1 && term.sides === 6; })) {
       return String(base.reduce(function (count, term) { return count + term.count; }, 0)) + 'd6';
     }
+    // Burning Hands upcast damage is one 2014 dice pool: 3d6 plus 1d6 per slot above 1st.
+    // Normalize the additive recipe to the canonical expression used by the signed S-02 receipt.
+    if (spell && spell.id === 'burning_hands' && base.length &&
+        base.every(function (term) { return term.constant === undefined && term.sign === 1 && term.sides === 6; })) {
+      return String(base.reduce(function (count, term) { return count + term.count; }, 0)) + 'd6';
+    }
     return base.length ? renderDice(base) : null;
   }
 

@@ -533,7 +533,7 @@ function burningHandsAreaSaveContext() {
   const damageReceiptId="53000000-0000-4000-8000-000000000001";
   return {
     status:"ready",scene_revision:15,receipt_id:"52000000-0000-4000-8000-000000000001",
-    request_digest:"sha256:"+"b".repeat(64),roll_kind:"spell_area_saving_throw",
+    request_digest:"sha256:"+"a".repeat(64),roll_kind:"spell_area_saving_throw",
     spell_id:spellId,effect_id:effectId,caster_member_id:"member-1",
     caster_sheet_revision:3,caster_state_revision:4,
     encounter_id:"20000000-0000-4000-8000-000000000001",encounter_revision:8,

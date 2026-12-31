@@ -294,7 +294,7 @@ BEGIN
         ON a.asset_id=p.entity->>'assetId'
        AND a.asset_version=p.entity->>'assetVersion'
      WHERE p.entity->>'kind'='object'
-       AND a.asset_json->'gameplayProperties'->>'flammable'='true'
+       AND a.asset_json->'gameplayProperties'->'flammable'='true'::jsonb
        AND coalesce(p.entity->'state'->>'carried','false')<>'true'
        AND coalesce(p.entity->'state'->>'worn','false')<>'true'
        AND coalesce(p.entity->'state'->>'burning','false')<>'true'

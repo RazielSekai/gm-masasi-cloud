@@ -869,6 +869,17 @@ test('Burning Hands upcast damage normalizes to the same single dice pool as its
   assert.equal(Resolver.damageExpression(effect, spell, 3, 5), '5d6');
 });
 
+test('Burning Hands upcast damage normalizes to the same single dice pool as its S-02 receipt', () => {
+  const spell = { id: 'burning_hands', level: 1 };
+  const effect = { damage: {
+    dice: '3d6', per_slot_level: { dice: '1d6', type: 'fire' },
+    per_character_level: [], type: 'fire',
+  } };
+  assert.equal(Resolver.damageExpression(effect, spell, 1, 5), '3d6');
+  assert.equal(Resolver.damageExpression(effect, spell, 2, 5), '4d6');
+  assert.equal(Resolver.damageExpression(effect, spell, 3, 5), '5d6');
+});
+
 test('Burning Hands resolves an empty creature cone while preserving its signed shared damage receipt', () => {
   const operationBH = { ...operation, spell_id: 'burning_hands' };
   const revisionsBH = { ...revisions };

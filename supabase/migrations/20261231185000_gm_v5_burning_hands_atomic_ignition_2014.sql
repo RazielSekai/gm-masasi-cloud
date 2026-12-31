@@ -161,12 +161,14 @@ BEGIN
       AND recipe.value->'target'->>'role'='affected_object'
       AND recipe.value->'target'->'area'->>'kind'='self'
       AND recipe.value->'target'->'area'->>'shape'='cone'
+      AND recipe.value->'target'->'area'->'area_size'->>'unit'='feet'
       AND recipe.value->'target'->'area'->'area_size'->>'length'='15'
       AND recipe.value->'details'->>'excludes_worn_objects'='true'
       AND recipe.value->'details'->>'excludes_carried_objects'='true'
       AND recipe.value->'details'->>'ignites_flammable_objects'='true'
       AND recipe.value->'trigger'->>'event_type'='spell_cast'
       AND recipe.value->'trigger'->>'actor_role'='caster'
+      AND recipe.value->'trigger'->>'activation'='automatic'
   ) THEN
     RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','unsupported',
       'error_code','SPELL_AREA_SAVE_OBJECT_RECIPE_INVALID');
@@ -827,12 +829,14 @@ BEGIN
          OR v_recipe->'target'->>'role'<>'affected_object'
          OR v_recipe->'target'->'area'->>'kind'<>'self'
          OR v_recipe->'target'->'area'->>'shape'<>'cone'
+         OR v_recipe->'target'->'area'->'area_size'->>'unit'<>'feet'
          OR v_recipe->'target'->'area'->'area_size'->>'length'<>'15'
          OR v_recipe->'details'->>'excludes_worn_objects'<>'true'
          OR v_recipe->'details'->>'excludes_carried_objects'<>'true'
          OR v_recipe->'details'->>'ignites_flammable_objects'<>'true'
          OR v_recipe->'trigger'->>'event_type'<>'spell_cast'
-         OR v_recipe->'trigger'->>'actor_role'<>'caster' THEN
+         OR v_recipe->'trigger'->>'actor_role'<>'caster'
+         OR v_recipe->'trigger'->>'activation'<>'automatic' THEN
         RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','unsupported',
           'error_code','SPELL_OBJECT_IGNITION_RECIPE_INVALID');
       END IF;

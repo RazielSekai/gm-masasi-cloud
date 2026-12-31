@@ -220,12 +220,14 @@ BEGIN
       AND recipe.value->'target'->>'role'='affected_object'
       AND recipe.value->'target'->'area'->>'kind'='self'
       AND recipe.value->'target'->'area'->>'shape'='cone'
+      AND recipe.value->'target'->'area'->'area_size'->>'unit'='feet'
       AND recipe.value->'target'->'area'->'area_size'->>'length'='15'
       AND recipe.value->'details'->>'excludes_worn_objects'='true'
       AND recipe.value->'details'->>'excludes_carried_objects'='true'
       AND recipe.value->'details'->>'ignites_flammable_objects'='true'
       AND recipe.value->'trigger'->>'event_type'='spell_cast'
       AND recipe.value->'trigger'->>'actor_role'='caster'
+      AND recipe.value->'trigger'->>'activation'='automatic'
   ) THEN
     RETURN jsonb_build_object('status','unsupported','error_code','S02_BURNING_HANDS_OBJECT_RECIPE_INVALID');
   END IF;
@@ -254,7 +256,8 @@ BEGIN
          OR v_effect->'target'->'area'->>'kind'<>'self'
          OR v_effect->'target'->'area'->'area_size'->>'unit'<>'feet'
          OR v_effect->'target'->'area'->'area_size'->>'length'<>'15'
-         OR coalesce(v_effect->'damage'->>'type','')<>'fire' THEN
+         OR coalesce(v_effect->'damage'->>'type','')<>'fire'
+         OR v_effect->'trigger'->>'activation'<>'automatic' THEN
         RETURN jsonb_build_object('status','unsupported','error_code','S02_BURNING_HANDS_CREATURE_RECIPE_INVALID');
       END IF;
       v_area_length_cells:=3;
