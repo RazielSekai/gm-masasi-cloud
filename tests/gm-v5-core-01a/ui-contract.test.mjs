@@ -484,3 +484,14 @@ test("GM UI exposes server-owned opportunity attack decisions while movement is 
   assert.match(overlay, /Fırsat saldırısı kararı bekleniyor/);
   assert.match(overlay, /Hareket, güvenli karede bekliyor/);
 });
+
+test("Kanguen Alevtopu remains in the local offline catalogue with 2014 spell access", () => {
+  assert.match(html, /id:'fireball',name:'Alevtopu',level:3/);
+  assert.match(html, /classes:\['Sorcerer','Wizard'\]/);
+  assert.match(html, /className:'Cleric',id:'light'/);
+  assert.match(html, /className:'Warlock',id:'fiend'/);
+  assert.match(html, /range:'150 fit'/);
+  assert.match(html, /20 fitlik yarıçaptaki tüm varlıklar Çeviklik kurtulma zarı atar/);
+  assert.match(html, /damage:'8d6 ateş'/);
+  assert.match(html, /Bu büyüyü 4\. seviye ve üzeri bir büyü yuvası harcayarak kullandığında/);
+});
