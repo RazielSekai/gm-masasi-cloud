@@ -1,7 +1,7 @@
 DO $assert$
 DECLARE
   v_s02 regprocedure := to_regprocedure(
-    'public.s02_roll_gm_spell_area_save_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,bigint,uuid,text,integer,text,text[],uuid,text)'
+    'public.s02_roll_gm_spell_area_save_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,bigint,uuid,text,integer,text,text[],uuid,text,text,integer,integer)'
   );
   v_owner regprocedure := to_regprocedure(
     'public.gm_v5_cast_spell_area_save_owner_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,text[],uuid,jsonb)'
@@ -17,6 +17,13 @@ DECLARE
   v_generic_definition text;
   v_scene_helper_definition text;
   v_cover_function regprocedure := to_regprocedure('gm_scene.cover_between_actors_2014(uuid,uuid,text,text)');
+  v_flammable_selector regprocedure := to_regprocedure(
+    'gm_s02.scene_self_cone_flammable_object_ids_2014(uuid,uuid,text,integer,text,integer,integer)'
+  );
+  v_object_footprint regprocedure := to_regprocedure(
+    'gm_s02.object_footprint_cell_intersects_2014(double precision,double precision,double precision,double precision,double precision,double precision,double precision,integer,integer)'
+  );
+  v_scene_event_constraint text;
 BEGIN
   IF v_s02 IS NULL THEN
     RAISE EXCEPTION 'AREA_SAVE_S02_RECEIPT_RPC_MISSING';
@@ -32,6 +39,17 @@ BEGIN
   END IF;
   IF v_generic IS NULL THEN
     RAISE EXCEPTION 'AREA_SAVE_GENERIC_CAST_OWNER_MISSING';
+  END IF;
+  IF v_flammable_selector IS NULL OR v_object_footprint IS NULL THEN
+    RAISE EXCEPTION 'BURNING_HANDS_OBJECT_TARGET_HELPERS_MISSING';
+  END IF;
+  IF has_function_privilege('anon',v_flammable_selector,'EXECUTE')
+     OR has_function_privilege('authenticated',v_flammable_selector,'EXECUTE')
+     OR has_function_privilege('service_role',v_flammable_selector,'EXECUTE')
+     OR has_function_privilege('anon',v_object_footprint,'EXECUTE')
+     OR has_function_privilege('authenticated',v_object_footprint,'EXECUTE')
+     OR has_function_privilege('service_role',v_object_footprint,'EXECUTE') THEN
+    RAISE EXCEPTION 'BURNING_HANDS_OBJECT_HELPER_ACL_INVALID';
   END IF;
 
   IF has_function_privilege('anon',v_s02,'EXECUTE')
@@ -60,6 +78,14 @@ BEGIN
   SELECT pg_get_functiondef(v_owner) INTO v_owner_definition;
   SELECT pg_get_functiondef(v_generic) INTO v_generic_definition;
   SELECT pg_get_functiondef(v_scene_helper) INTO v_scene_helper_definition;
+  SELECT pg_get_constraintdef(oid) INTO v_scene_event_constraint
+    FROM pg_constraint
+   WHERE conrelid='gm_scene.scene_revision_events'::regclass
+     AND conname='scene_revision_events_event_kind_check';
+  IF v_scene_event_constraint NOT ILIKE '%scene.saved%'
+     OR v_scene_event_constraint NOT ILIKE '%scene.spell_ignition%' THEN
+    RAISE EXCEPTION 'BURNING_HANDS_SCENE_EVENT_CONSTRAINT_MISSING';
+  END IF;
 
   IF v_s02_definition NOT ILIKE '%SECURITY DEFINER%'
      OR v_s02_definition NOT ILIKE '%scope%'
@@ -69,7 +95,10 @@ BEGIN
      OR v_s02_definition NOT ILIKE '%S02_SPELL_AREA_TARGET_SET_NOT_SCENE_DERIVED%'
      OR v_s02_definition NOT ILIKE '%S02_SPELL_AREA_NPC_SAVE_BONUS_REQUIRED%'
      OR v_s02_definition NOT ILIKE '%cover_between_actors_2014%'
-     OR v_s02_definition NOT ILIKE '%cover_dex_save_bonus%' THEN
+     OR v_s02_definition NOT ILIKE '%cover_dex_save_bonus%'
+     OR v_s02_definition NOT ILIKE '%p_area_direction%'
+     OR v_s02_definition NOT ILIKE '%scene_self_cone_flammable_object_ids_2014%'
+     OR v_s02_definition NOT ILIKE '%object_entity_ids%' THEN
     RAISE EXCEPTION 'AREA_SAVE_S02_TYPED_TARGET_RECEIPT_CONTRACT_MISSING';
   END IF;
   IF v_owner_definition NOT ILIKE '%SECURITY DEFINER%'
@@ -78,7 +107,10 @@ BEGIN
      OR v_owner_definition NOT ILIKE '%spell_cast_apply_result%'
      OR v_owner_definition NOT ILIKE '%SPELL_AREA_SHARED_DAMAGE_RECEIPT_INVALID%'
      OR v_owner_definition NOT ILIKE '%SPELL_AREA_TARGET_SAVE_RECEIPT_INVALID%'
-     OR v_owner_definition NOT ILIKE '%target_actor_ids%' THEN
+     OR v_owner_definition NOT ILIKE '%target_actor_ids%'
+     OR v_owner_definition NOT ILIKE '%scene_self_cone_flammable_object_ids_2014%'
+     OR v_owner_definition NOT ILIKE '%scene.spell_ignition%'
+     OR v_owner_definition NOT ILIKE '%ignitedBy%' THEN
     RAISE EXCEPTION 'AREA_SAVE_ATOMIC_OWNER_VALIDATION_MISSING';
   END IF;
   IF v_scene_helper_definition NOT ILIKE '%gm_scene.room_scenes%' OR v_scene_helper_definition NOT ILIKE '%scene_grid_distance_internal_2014%' OR v_scene_helper_definition NOT ILIKE '%movement_cell_open_2014%' OR v_scene_helper_definition NOT ILIKE '%line_of_sight_clear_2014%' OR v_scene_helper_definition NOT ILIKE '%S02_SCENE_AREA_ROSTER_NOT_EXACT%' OR v_scene_helper_definition NOT ILIKE '%S02_SCENE_AREA_LINE_OF_EFFECT_UNSUPPORTED%'
@@ -90,7 +122,9 @@ BEGIN
   END IF;
   IF v_generic_definition NOT ILIKE '%gm_combat.save_receipt_validated%'
      OR v_generic_definition NOT ILIKE '%all_eligible_creatures%'
-     OR v_generic_definition NOT ILIKE '%v_seen_effect_targets%' THEN
+     OR v_generic_definition NOT ILIKE '%v_seen_effect_targets%'
+     OR v_generic_definition NOT ILIKE '%BURNING_HANDS_EFFECT_BUNDLE_INVALID%'
+     OR v_generic_definition NOT ILIKE '%object_ignition%' THEN
     RAISE EXCEPTION 'AREA_SAVE_GENERIC_CAST_BATCH_GUARD_MISSING';
   END IF;
 END;
