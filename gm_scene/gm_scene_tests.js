@@ -534,6 +534,20 @@ T('40. Zorlu arazi kareleri haritada görünür ve sahne JSON turunda korunur',(
  A.strictEqual(J(copy.geometry),J(scene.geometry));
  return 'iki zorlu kare render edildi; serialize/deserialize ve geometri kayıpsız';
 });
+T('41. Ortak hareket engeli katmanı 23 mekân ailesinde görünür ve kayıpsız',()=>{
+ for(const type of TY){
+  const scene=G(type,'MOVEMENT-COLLISION-23');
+  scene.geometry.movementTerrain={difficultCells:[{x:4,y:3}],blockedCells:[{x:2,y:3},{x:3,y:3}]};
+  const copy=E.deserializeScene(E.serializeScene(scene));
+  const svg=E.renderToString(copy);
+  A.ok(svg.includes('id="movement-terrain-difficult"'),type+' zorlu arazi katmanı eksik');
+  A.ok(svg.includes('id="movement-terrain-blocked"'),type+' engel katmanı eksik');
+  A.ok(svg.includes('x="2" y="3"')&&svg.includes('x="3" y="3"'),type+' engel kareleri çizilmedi');
+  A.strictEqual(J(copy.geometry.movementTerrain),J(scene.geometry.movementTerrain),type+' hareket alanı JSON turunda değişti');
+  A.strictEqual(E.renderToString(scene),svg,type+' round-trip SVG farklılaştı');
+ }
+ return TY.length+' mekân ailesinde zorlu arazi + engelli kareler ortak sözleşmeyle render/round-trip edildi';
+});
 for(const r of R)console.log(r[0].padEnd(6),r[1],r[2]?'→ '+r[2]:'');console.log('\nSonuç:',R.filter(r=>r[0]==='GEÇTİ').length+'/'+R.length,'geçti');process.exit(R.some(r=>r[0]==='KALDI')?1:0);
 
 // Batch 02 görsel katmanı kapsamı: Çöl, Tundra, Harabe, Gemi ve Malikâne; 150 seed denetimi test 35–36.

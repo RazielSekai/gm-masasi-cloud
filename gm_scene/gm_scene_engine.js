@@ -2500,6 +2500,10 @@ function renderToString(s,opt){opt=Object.assign({},s.settings,opt);const W=s.wi
  const difficultMarks=difficultCells.filter(cell=>Number.isInteger(cell?.x)&&Number.isInteger(cell?.y)&&cell.x>=0&&cell.x<W&&cell.y>=0&&cell.y<H)
    .map(cell=>`<rect x="${cell.x}" y="${cell.y}" width="1" height="1" fill="#c18b42" fill-opacity=".25" stroke="#f0c77e" stroke-opacity=".95" stroke-width=".045" stroke-dasharray=".12 .08"/>`).join('');
  if(difficultMarks)o+=`<g id="movement-terrain-difficult" pointer-events="none">${difficultMarks}</g>`;
+ const blockedCells=Array.isArray(s.geometry?.movementTerrain?.blockedCells)?s.geometry.movementTerrain.blockedCells:[];
+ const blockedMarks=blockedCells.filter(cell=>Number.isInteger(cell?.x)&&Number.isInteger(cell?.y)&&cell.x>=0&&cell.x<W&&cell.y>=0&&cell.y<H)
+   .map(cell=>`<rect x="${cell.x}" y="${cell.y}" width="1" height="1" fill="#8b2435" fill-opacity=".62" stroke="#e17d88" stroke-opacity=".98" stroke-width=".055"/>`).join('');
+ if(blockedMarks)o+=`<g id="movement-terrain-blocked" pointer-events="none">${blockedMarks}</g>`;
  o+=`<g transform="translate(${W-1.6} 1.6)" opacity=".8"><circle r=".7" fill="#000" opacity=".4"/><path d="M0-.55L.18 0L0 .55L-.18 0Z" fill="#e8d9a8"/><text y="-.75" text-anchor="middle" font-size=".4" fill="#e8d9a8" font-family="serif">K</text></g>`;
  const rendered=s.entities.slice().sort((a,b)=>entityLayer(a,opt.assets)-entityLayer(b,opt.assets)||entityWorldPose(s,a).y-entityWorldPose(s,b).y||a.id.localeCompare(b.id)).map(e=>renderEntitySvg(s,e,opt.labels,opt.assets,opt.assetBaseUrl)).join('');o+='</g><g id="entities">'+rendered+'</g></g></svg>';return o}
 function renderScene(t,s,opt){const h=renderToString(s,opt);if(t&&'innerHTML'in t)t.innerHTML=h;return h}

@@ -25,7 +25,9 @@ Her tür kendi deterministik geometri üreticisine ve SVG çizicisine sahiptir. 
 
 - Üreticiler seed tabanlıdır; Math.random kullanılmaz.
 - Geometri, SVG çiziminden bağımsız saklanır ve JSON olarak serileştirilebilir.
-- SVG görsel sunum katmanıdır. Duvar ve dekorasyon geometrileri kendi başına D&D 5e 2014 hareket, görüş hattı, siper veya engel kararları üretmez.
+- SVG görsel sunum katmanıdır; dekoratif geometri tek başına mekanik engel sayılmaz. Hareketin ortak, sunucu otoriteli hücre sözleşmesi `geometry.movementTerrain` altında saklanır: `blockedCells` geçişi kapatır, `difficultCells` hareket maliyetini artırır.
+- İki hücre listesi de 5 fitlik kare koordinatlarıdır (`{x,y}`), sahne kaydında sınır/tekrar/şema denetiminden geçer ve 23 mekân ailesinin tamamında aynı şekilde uygulanır.
+- Üreticinin görsel olarak çizdiği duvar, masa, kaya, sütun, su veya dekorun otomatik fiziksel çarpışma alanı olduğu varsayılmaz. GM, geçilemeyen kareleri ortak engel katmanında işaretler; böylece eski ve yeni sahneler aynı sunucu sözleşmesini kullanır.
 - Oyuncu/NPC tokenları ve actorId karşılaşma bağlantısı mevcut şema ve sunucu yetki sözleşmesini korur.
 - Yeni türler eski yedi türün geometri üreticilerine dokunmaz; eski dört türün v1.0.0 geometrisi için regresyon testi korunur.
 - Town Forge ayrıntılı sahne üreticisi değildir; üst ölçekli yerleşim krokisi sağlayıcısı olarak kalır.
