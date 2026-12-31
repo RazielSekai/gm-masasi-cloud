@@ -525,10 +525,7 @@ test("Interactions API function-call round trip returns real-shaped archive resu
   assert.ok(encounterTool);
   assert.deepEqual(encounterTool.parameters.required, ["reason"]);
   assert.equal(encounterTool.parameters.additionalProperties, false);
-  const fireballTool = first.tools.find(item => item.name === "cast_fireball");
-  assert.ok(fireballTool);
-  assert.deepEqual(fireballTool.parameters.required, ["slot_level", "origin_x", "origin_y"]);
-  assert.equal(fireballTool.parameters.additionalProperties, false);
+  assert.equal(first.tools.some(item => item.name === "cast_fireball"), false);
   assert.equal(JSON.stringify(first).includes(gmKey), false);
 
   const second = JSON.parse(interactionCalls[1].init.body);
