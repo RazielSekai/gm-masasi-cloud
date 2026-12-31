@@ -306,7 +306,168 @@ BEGIN
     RAISE EXCEPTION 'AREA_SAVE_UNSUPPORTED_SCENE_DID_NOT_FAIL_CLOSED: %',v_result;
   END IF;
 
+
+  -- Reuse the exact active encounter fixture to prove direction, origin LOS and token exclusion.
+  UPDATE gm_scene.room_scenes
+     SET scene_json=jsonb_set(scene_json,'{type}',to_jsonb('han'::text),true),
+         revision=revision+1,scene_digest=repeat('f',64)
+   WHERE room_id=v_room;
+  v_result:=gm_s02.scene_self_cone_target_ids_2014(v_room,v_encounter,v_pc_caster,2,'south',2,3);
+  IF v_result->>'status'<>'ready'
+     OR v_result->>'area_shape'<>'cone'
+     OR v_result->>'area_direction'<>'south'
+     OR v_result->>'cone_grid_policy'<>'origin_grid_intersection_positive_cell_overlap_with_origin_los_and_total_cover'
+     OR coalesce((v_result->>'scene_revision')::bigint,0)<1
+     OR v_result->'area_origin' IS DISTINCT FROM '[2,3]'::jsonb
+     OR jsonb_typeof(v_result->'target_actor_ids') IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'AREA_CONE_SCENE_TARGET_SELECTOR_NOT_READY: %',v_result;
+  END IF;
+  IF jsonb_array_length(v_result->'target_actor_ids')<>1
+     OR NOT ((v_result->'target_actor_ids') ? v_npc_clear)
+     OR (v_result->'target_actor_ids') ? v_pc_caster
+     OR (v_result->'target_actor_ids') ? v_npc_wall
+     OR (v_result->'target_actor_ids') ? v_pc_near THEN
+    RAISE EXCEPTION 'AREA_CONE_SCENE_TARGETS_DID_NOT_RESPECT_DIRECTION_OR_WALL: %',v_result;
+  END IF;
+  -- The GM-selected origin must be a grid intersection inside the caster footprint.
+  v_result:=gm_s02.scene_self_cone_target_ids_2014(v_room,v_encounter,v_pc_caster,2,'south',99,3);
+  IF v_result->>'status'<>'rejected'
+     OR v_result->>'error_code'<>'S02_SCENE_CONE_ORIGIN_OUTSIDE_CASTER_SPACE' THEN
+    RAISE EXCEPTION 'AREA_CONE_OUTSIDE_CASTER_ORIGIN_NOT_REJECTED: %',v_result;
+  END IF;
+
   RAISE NOTICE 'PASS: area targets derive from the active roster; wall, total-cover and blocked-cell tokens are excluded; half/three-quarter cover give +2/+5 Dexterity save bonuses; roster injection and unsupported scene families fail closed.';
 END;
 $area_scene_geometry$;
 ROLLBACK;
+
+
+-- The direction is supplied by the cast command; no token-facing fallback is permitted.
+DO $cone_area_geometry$
+DECLARE
+  v_cell regprocedure := to_regprocedure(
+    'gm_s02.cone_cell_intersects_2014(double precision,double precision,integer,integer,integer,text)'
+  );
+  v_selector regprocedure := to_regprocedure(
+    'gm_s02.scene_self_cone_target_ids_2014(uuid,uuid,text,integer,text,integer,integer)'
+  );
+  v_selector_definition text;
+  v_selector_result jsonb;
+  v_scene jsonb;
+  v_los regprocedure := to_regprocedure(
+    'gm_scene.area_line_of_effect_from_origin_2014(jsonb,integer,integer,integer,integer)'
+  );
+BEGIN
+  IF v_cell IS NULL OR v_selector IS NULL OR v_los IS NULL THEN
+    RAISE EXCEPTION 'AREA_CONE_GEOMETRY_HELPER_MISSING';
+  END IF;
+  IF has_function_privilege('anon',v_los,'EXECUTE')
+     OR has_function_privilege('authenticated',v_los,'EXECUTE')
+     OR has_function_privilege('service_role',v_los,'EXECUTE') THEN
+    RAISE EXCEPTION 'AREA_CONE_LOS_HELPER_ACL_INVALID';
+  END IF;
+
+  IF has_function_privilege('anon',v_cell,'EXECUTE')
+     OR has_function_privilege('authenticated',v_cell,'EXECUTE')
+     OR has_function_privilege('service_role',v_cell,'EXECUTE') THEN
+    RAISE EXCEPTION 'AREA_CONE_CELL_HELPER_ACL_INVALID';
+  END IF;
+  IF has_function_privilege('anon',v_selector,'EXECUTE')
+     OR has_function_privilege('authenticated',v_selector,'EXECUTE')
+     OR has_function_privilege('service_role',v_selector,'EXECUTE') THEN
+    RAISE EXCEPTION 'AREA_CONE_TARGET_HELPER_ACL_INVALID';
+  END IF;
+
+  SELECT pg_get_functiondef(v_selector) INTO v_selector_definition;
+  IF v_selector_definition NOT ILIKE '%SECURITY DEFINER%'
+     OR v_selector_definition NOT ILIKE '%scene_self_area_target_ids_2014%'
+     OR v_selector_definition NOT ILIKE '%cone_cell_intersects_2014%'
+     OR v_selector_definition NOT ILIKE '%area_line_of_effect_from_origin_2014%'
+     OR v_selector_definition NOT ILIKE '%server_scene_authoritative%' THEN
+    RAISE EXCEPTION 'AREA_CONE_TARGET_HELPER_CONTRACT_MISSING';
+  END IF;
+
+  -- Cone width grows with forward distance; origin is a grid intersection (0,0).
+  IF NOT gm_s02.cone_cell_intersects_2014(0,0,2,0,3,'east') THEN
+    RAISE EXCEPTION 'AREA_CONE_EAST_INTERIOR_CELL_MISSED';
+  END IF;
+  IF gm_s02.cone_cell_intersects_2014(0,0,2,2,3,'east') THEN
+    RAISE EXCEPTION 'AREA_CONE_EAST_OUTSIDE_CELL_INCLUDED';
+  END IF;
+  IF gm_s02.cone_cell_intersects_2014(0,0,3,0,3,'east') THEN
+    RAISE EXCEPTION 'AREA_CONE_MAX_LENGTH_NOT_ENFORCED';
+  END IF;
+  IF NOT gm_s02.cone_cell_intersects_2014(0,0,0,-3,3,'north') THEN
+    RAISE EXCEPTION 'AREA_CONE_NORTH_INTERIOR_CELL_MISSED';
+  END IF;
+  IF NOT gm_s02.cone_cell_intersects_2014(0,0,1,-2,3,'north_east') THEN
+    RAISE EXCEPTION 'AREA_CONE_NORTH_EAST_INTERIOR_CELL_MISSED';
+  END IF;
+  IF NOT gm_s02.cone_cell_intersects_2014(0,0,1,1,3,'south_east') THEN
+    RAISE EXCEPTION 'AREA_CONE_SOUTH_EAST_INTERIOR_CELL_MISSED';
+  END IF;
+  IF NOT gm_s02.cone_cell_intersects_2014(0,0,0,2,3,'south') THEN
+    RAISE EXCEPTION 'AREA_CONE_SOUTH_INTERIOR_CELL_MISSED';
+  END IF;
+  IF NOT gm_s02.cone_cell_intersects_2014(0,0,-2,0,3,'south_west') THEN
+    RAISE EXCEPTION 'AREA_CONE_SOUTH_WEST_INTERIOR_CELL_MISSED';
+  END IF;
+  IF NOT gm_s02.cone_cell_intersects_2014(0,0,-2,0,3,'west') THEN
+    RAISE EXCEPTION 'AREA_CONE_WEST_INTERIOR_CELL_MISSED';
+  END IF;
+  IF NOT gm_s02.cone_cell_intersects_2014(0,0,-1,-2,3,'north_west') THEN
+    RAISE EXCEPTION 'AREA_CONE_NORTH_WEST_INTERIOR_CELL_MISSED';
+  END IF;
+  IF gm_s02.cone_cell_intersects_2014(0,0,1,0,3,'north_east') THEN
+    RAISE EXCEPTION 'AREA_CONE_DIAGONAL_SIDE_CELL_INCLUDED';
+  END IF;
+  IF NOT gm_s02.cone_cell_intersects_2014(0,0,0,0,3,'east') THEN
+    RAISE EXCEPTION 'AREA_CONE_ORIGIN_SQUARE_OVERLAP_MISSED';
+  END IF;
+
+  BEGIN
+    PERFORM gm_s02.cone_cell_intersects_2014(0,0,1,0,3,'up');
+    RAISE EXCEPTION 'AREA_CONE_INVALID_DIRECTION_ACCEPTED';
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    NULL;
+  END;
+  BEGIN
+    PERFORM gm_s02.cone_cell_intersects_2014(0,0,1,0,NULL,'east');
+    RAISE EXCEPTION 'AREA_CONE_NULL_LENGTH_ACCEPTED';
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    NULL;
+  END;
+  v_selector_result:=gm_s02.scene_self_cone_target_ids_2014(
+    '16000000-0000-4000-8000-000000000001',
+    '16000000-0000-4000-8000-000000000001',
+    'npc:test',2,'east',NULL,3
+  );
+  IF v_selector_result->>'status'<>'rejected'
+     OR v_selector_result->>'error_code'<>'S02_SCENE_CONE_INPUT_INVALID' THEN
+    RAISE EXCEPTION 'AREA_CONE_NULL_ORIGIN_ACCEPTED: %',v_selector_result;
+  END IF;
+
+  -- Total cover blocks a cone ray from the selected grid intersection; partial cover does not block line of effect.
+  v_scene:=jsonb_build_object(
+    'type','han',
+    'width',24,
+    'height',18,
+    'settings',jsonb_build_object('grid',true),
+    'geometry',jsonb_build_object(
+      'walls','[]'::jsonb,
+      'coverSegments',jsonb_build_array(
+        jsonb_build_object('x1',2,'y1',3.5,'x2',3,'y2',3.5,'level','total')
+      )
+    )
+  );
+  IF gm_scene.area_line_of_effect_from_origin_2014(v_scene,2,3,2,4) THEN
+    RAISE EXCEPTION 'AREA_CONE_TOTAL_COVER_DID_NOT_BLOCK_ORIGIN_RAY';
+  END IF;
+  v_scene:=jsonb_set(v_scene,'{geometry,coverSegments,0,level}',to_jsonb('half'::text),true);
+  IF NOT gm_scene.area_line_of_effect_from_origin_2014(v_scene,2,3,2,4) THEN
+    RAISE EXCEPTION 'AREA_CONE_PARTIAL_COVER_BLOCKED_LINE_OF_EFFECT';
+  END IF;
+
+  RAISE NOTICE 'PASS: all eight 2014 cone directions, triangular grid overlap, maximum length, fail-closed inputs and private helper ACLs.';
+END;
+$cone_area_geometry$;
