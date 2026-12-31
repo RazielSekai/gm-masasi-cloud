@@ -310,3 +310,72 @@ BEGIN
 END;
 $area_scene_geometry$;
 ROLLBACK;
+
+-- The direction is supplied by the cast command; no token-facing fallback is permitted.
+DO $cone_area_geometry$
+DECLARE
+  v_cell regprocedure := to_regprocedure(
+    'gm_s02.cone_cell_contains_2014(double precision,double precision,integer,integer,integer,text)'
+  );
+  v_selector regprocedure := to_regprocedure(
+    'gm_s02.scene_self_cone_target_ids_2014(uuid,uuid,text,integer,text)'
+  );
+  v_selector_definition text;
+BEGIN
+  IF v_cell IS NULL OR v_selector IS NULL THEN
+    RAISE EXCEPTION 'AREA_CONE_GEOMETRY_HELPER_MISSING';
+  END IF;
+
+  IF has_function_privilege('anon',v_cell,'EXECUTE')
+     OR has_function_privilege('authenticated',v_cell,'EXECUTE')
+     OR has_function_privilege('service_role',v_cell,'EXECUTE') THEN
+    RAISE EXCEPTION 'AREA_CONE_CELL_HELPER_ACL_INVALID';
+  END IF;
+  IF has_function_privilege('anon',v_selector,'EXECUTE')
+     OR has_function_privilege('authenticated',v_selector,'EXECUTE')
+     OR has_function_privilege('service_role',v_selector,'EXECUTE') THEN
+    RAISE EXCEPTION 'AREA_CONE_TARGET_HELPER_ACL_INVALID';
+  END IF;
+
+  SELECT pg_get_functiondef(v_selector) INTO v_selector_definition;
+  IF v_selector_definition NOT ILIKE '%SECURITY DEFINER%'
+     OR v_selector_definition NOT ILIKE '%scene_self_area_target_ids_2014%'
+     OR v_selector_definition NOT ILIKE '%cone_cell_contains_2014%'
+     OR v_selector_definition NOT ILIKE '%server_scene_authoritative%' THEN
+    RAISE EXCEPTION 'AREA_CONE_TARGET_HELPER_CONTRACT_MISSING';
+  END IF;
+
+  -- 2014 cone width grows with forward distance: half-width is d/2.
+  IF NOT gm_s02.cone_cell_contains_2014(0.5,0.5,3,1,3,'east') THEN
+    RAISE EXCEPTION 'AREA_CONE_EAST_INTERIOR_CELL_MISSED';
+  END IF;
+  IF gm_s02.cone_cell_contains_2014(0.5,0.5,3,2,3,'east') THEN
+    RAISE EXCEPTION 'AREA_CONE_EAST_OUTSIDE_CELL_INCLUDED';
+  END IF;
+  IF gm_s02.cone_cell_contains_2014(0.5,0.5,4,0,3,'east') THEN
+    RAISE EXCEPTION 'AREA_CONE_MAX_LENGTH_NOT_ENFORCED';
+  END IF;
+  IF NOT gm_s02.cone_cell_contains_2014(0.5,0.5,0,-3,3,'north') THEN
+    RAISE EXCEPTION 'AREA_CONE_NORTH_INTERIOR_CELL_MISSED';
+  END IF;
+  IF NOT gm_s02.cone_cell_contains_2014(0.5,0.5,2,-2,3,'north_east') THEN
+    RAISE EXCEPTION 'AREA_CONE_DIAGONAL_INTERIOR_CELL_MISSED';
+  END IF;
+  IF gm_s02.cone_cell_contains_2014(0.5,0.5,1,0,3,'north_east') THEN
+    RAISE EXCEPTION 'AREA_CONE_DIAGONAL_SIDE_CELL_INCLUDED';
+  END IF;
+  IF gm_s02.cone_cell_contains_2014(0.5,0.5,0,0,3,'east') THEN
+    RAISE EXCEPTION 'AREA_CONE_ORIGIN_CELL_INCLUDED';
+  END IF;
+
+  BEGIN
+    PERFORM gm_s02.cone_cell_contains_2014(0.5,0.5,1,0,3,'up');
+    RAISE EXCEPTION 'AREA_CONE_INVALID_DIRECTION_ACCEPTED';
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    NULL;
+  END;
+
+  RAISE NOTICE 'PASS: 2014 cone direction, expanding width, maximum length, origin exclusion and private helper ACLs.';
+END;
+$cone_area_geometry$;
+
