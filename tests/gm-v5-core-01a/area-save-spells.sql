@@ -570,6 +570,13 @@ BEGIN
     RAISE EXCEPTION 'BURNING_HANDS_OBJECT_SELECTOR_INCLUDED_NON_FLAMMABLE_CARRIED_WORN_OR_OUTSIDE_OBJECT: %',v_result;
   END IF;
 
+  SELECT scene_json INTO v_fireball_scene_debug FROM gm_scene.room_scenes WHERE room_id=v_room;
+  v_fireball_area_debug:=gm_scene.fireball_area_reachable_cells_2014(v_fireball_scene_debug,2,4,4);
+  IF v_fireball_area_debug->>'status'<>'ready'
+     OR NOT EXISTS (SELECT 1 FROM jsonb_array_elements(v_fireball_area_debug->'cells') AS c(value)
+                     WHERE c.value=jsonb_build_array(3,2)) THEN
+    RAISE EXCEPTION 'FIREBALL_SHORT_WALL_CELL_NOT_REACHABLE: %',v_fireball_area_debug;
+  END IF;
   v_fireball_objects:=gm_s02.scene_point_sphere_flammable_object_ids_2014(
     v_room,v_encounter,v_pc_caster,4,30,2,4
   );
