@@ -214,6 +214,9 @@ BEGIN
      OR v_generic_definition NOT ILIKE '%all_eligible_creatures%'
      OR v_generic_definition NOT ILIKE '%v_seen_effect_targets%'
      OR v_generic_definition NOT ILIKE '%BURNING_HANDS_EFFECT_BUNDLE_INVALID%'
+     OR v_generic_definition NOT ILIKE '%FIREBALL_EFFECT_BUNDLE_INVALID%'
+     OR v_generic_definition NOT ILIKE '%fireball_ignite_unattended_flammable_objects%'
+     OR v_generic_definition NOT ILIKE '%FIREBALL_GENERIC_ZERO_CREATURE_DAMAGE_PATCH_FAILED%'
      OR v_generic_definition NOT ILIKE '%object_ignition%' THEN
     RAISE EXCEPTION 'AREA_SAVE_GENERIC_CAST_BATCH_GUARD_MISSING';
   END IF;
