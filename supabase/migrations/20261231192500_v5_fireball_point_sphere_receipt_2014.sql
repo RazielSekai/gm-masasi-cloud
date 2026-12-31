@@ -282,6 +282,11 @@ BEGIN
   IF position(v_old in v_definition)=0 THEN RAISE EXCEPTION 'FIREBALL_S02_FORMULA_SCALE_PATCH_FAILED'; END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
+  v_old:='  SELECT array_agg(value ORDER BY value) INTO v_target_actor_ids FROM unnest(p_target_actor_ids) x(value);';
+  v_new:='  SELECT coalesce(array_agg(value ORDER BY value),ARRAY[]::text[]) INTO v_target_actor_ids FROM unnest(p_target_actor_ids) x(value);';
+  IF position(v_old in v_definition)=0 THEN RAISE EXCEPTION 'FIREBALL_S02_EMPTY_TARGET_ARRAY_PATCH_FAILED'; END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
   v_old:='  v_response:=jsonb_build_object(';
   v_new:='  IF p_spell_id=''fireball'' THEN'||E'\n'||
          '    v_object_selection:=gm_s02.scene_point_sphere_flammable_object_ids_2014('||E'\n'||
