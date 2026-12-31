@@ -306,6 +306,8 @@ BEGIN
 
   v_old:='    ''target_selection'',''server_scene_authoritative'','||E'\n';
   v_new:=v_old||
+         '    ''area_shape'',CASE WHEN p_spell_id=''fireball'' THEN v_scene_targets->>''area_shape'' ELSE NULL END,'||E'\n'||
+         '    ''area_propagation'',CASE WHEN p_spell_id=''fireball'' THEN v_scene_targets->>''area_propagation'' ELSE NULL END,'||E'\n'||
          '    ''object_entity_ids'',CASE WHEN p_spell_id=''fireball'' THEN to_jsonb(v_object_ids) ELSE NULL END,'||E'\n'||
          '    ''object_target_policy'',CASE WHEN p_spell_id=''fireball'' THEN ''asset_flammable_true_unworn_uncarried_unburned'' ELSE NULL END,'||E'\n';
   IF position(v_old in v_definition)=0 THEN RAISE EXCEPTION 'FIREBALL_S02_OBJECT_RECEIPT_PATCH_FAILED'; END IF;
