@@ -841,6 +841,64 @@ test('target authority verifier receives the exact snapshots used by the resolve
   assert.equal(verifiedSnapshots, snapshots);
 });
 
+
+test('Fireball accepts a verified point-sphere damage plus unattended-object ignition bundle with zero targets', () => {
+  const operationFB = { ...operation, spell_id: 'fireball' };
+  const revisionsFB = { ...revisions };
+  const area = { kind: 'point', shape: 'sphere', area_size: { radius: 20, unit: 'feet' } };
+  const damage = {
+    effect_id: 'fireball_creature_save_damage', kind: 'damage',
+    trigger: { event_type: 'spell_cast', actor_role: 'caster', activation: 'automatic' },
+    target: { entity_type: 'creature', role: 'all_eligible_creatures', count: null, area },
+    damage: { dice: '8d6', type: 'fire', per_slot_level: { dice: '1d6', type: 'fire' }, per_character_level: [] },
+    save: { ability: 'dexterity', damage_on_success: 'half', damage_on_failure: 'full' },
+  };
+  const ignition = {
+    effect_id: 'fireball_ignite_unattended_flammable_objects', kind: 'object_ignition',
+    trigger: { event_type: 'spell_cast', actor_role: 'caster', activation: 'automatic' },
+    target: { entity_type: 'object', role: 'affected_object', area },
+    details: { excludes_worn_objects: true, excludes_carried_objects: true, ignites_flammable_objects: true },
+  };
+  const spell = { id: 'fireball', name_tr: 'Alevtopu', level: 3, status: 'verified',
+    concentration: false, range: { kind: 'point', distance: 150, unit: 'feet' },
+    sources: [{ role: 'primary_rule', verified: true, book: "Player's Handbook (2014)" }],
+    effects: [damage, ignition] };
+  const plan = { cast_id: operationFB.operation_id, spell_id: spell.id,
+    operation_binding: { operation_id: operationFB.operation_id, request_digest: operationFB.request_digest,
+      room_code: operationFB.room_code, member_id: operationFB.member_id, caster_id: operationFB.caster_id,
+      spell_id: spell.id, snapshot_revisions: revisionsFB },
+    slot_level: 3, concentration: false,
+    effects: spell.effects.map((effect) => ({ effect_id: effect.effect_id, kind: effect.kind })),
+    target_ids: [], attack_instances: [] };
+  const damageReceipt = {
+    receipt_id: 'fireball-damage-effect', operation_id: operationFB.operation_id,
+    request_digest: operationFB.request_digest, room_code: operationFB.room_code,
+    member_id: operationFB.member_id, caster_id: operationFB.caster_id, spell_id: spell.id,
+    snapshot_revisions: revisionsFB, effect_id: damage.effect_id, target_id: null,
+    kind: 'damage', scope: 'effect', dice_expression: '8d6', total: 28,
+    critical: false, dice: [4, 3, 5, 2, 6, 1, 3, 4],
+  };
+  const result = Resolver.resolve({
+    operation: operationFB, spell, plan,
+    operation_context_receipt: { operation_id: operationFB.operation_id,
+      request_digest: operationFB.request_digest, room_code: operationFB.room_code,
+      member_id: operationFB.member_id, caster_id: operationFB.caster_id,
+      spell_id: spell.id, snapshot_revisions: revisionsFB,
+      current_snapshot_revisions: revisionsFB, caster_level: 5, total_character_level: 5, spell_save_dc: 15 },
+    verifyOperationContext: () => true,
+    target_validation_receipt: { operation_id: operationFB.operation_id,
+      request_digest: operationFB.request_digest, room_code: operationFB.room_code,
+      member_id: operationFB.member_id, caster_id: operationFB.caster_id,
+      spell_id: spell.id, snapshot_revisions: revisionsFB, target_ids: [], attack_instances: [] },
+    verifyTargetValidation: () => true,
+    caster_level: 5, total_character_level: 5, save_dc: 15,
+    target_snapshots: {}, roll_receipts: [damageReceipt], verifyReceipt: () => true,
+  });
+  assert.equal(result.status, 'resolved');
+  assert.deepEqual(result.event_drafts, []);
+  assert.deepEqual(result.mechanical_result.targets, []);
+});
+
 test('missing or invalid authority verifiers fail closed', () => {
   const effect = { effect_id: 'cold', kind: 'damage', damage: { dice: '1d8', type: 'cold' } };
   assert.equal(Resolver.resolve(base(effect, { verifyOperationContext: undefined })).code, 'OPERATION_CONTEXT_VERIFIER_REQUIRED');
