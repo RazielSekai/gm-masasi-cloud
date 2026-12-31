@@ -9743,7 +9743,7 @@ ${stateControlFor(entity)}`:''}
     return {...existing,catalogGroup:ordinary.catalogGroup,subgroup:ordinary.subgroup,sourceSection:ordinary.sourceSection,
       toolProficiencyType:ordinary.toolProficiencyType,weight:ordinary.weight,weightKnown:ordinary.weightKnown,
       weightDescription:ordinary.weightDescription,value:ordinary.value,
-      containerCapacityDescription:ordinary.containerCapacityDescription,
+      containerCapacityDescription:ordinary.containerCapacityDescription,rarity:ordinary.rarity||existing.rarity||'Sıradan',
       rulesSummary:ordinary.rulesSummary||existing.rulesSummary||'',source:ordinary.source||existing.source,
       automationLevel:'gm',automationReason:ordinary.automationReason};
   }
@@ -15772,7 +15772,7 @@ DİĞER: spell_ops ve engine_events.combat/map boş; zarları tekrarlama. Her ya
     const items=state.items.map(x=>({
       instance_id:String(x.instanceId||''),item_id:String(x.catalogId||''),name:String(x.name||''),quantity:Number(x.quantity)||1,
       equipped_slot:String(x.equippedSlot||''),catalog_group:String(inventoryDefinition(x).catalogGroup||''),subgroup:String(inventoryDefinition(x).subgroup||''),source_section:String(inventoryDefinition(x).sourceSection||''),tool_proficiency_type:String(inventoryDefinition(x).toolProficiencyType||''),
-      weight:Number(inventoryDefinition(x).weight)||0,weight_known:inventoryDefinition(x).weightKnown!==false,weight_description:String(inventoryDefinition(x).weightDescription||''),value:String(inventoryDefinition(x).value||''),container_capacity_description:String(inventoryDefinition(x).containerCapacityDescription||''),rules_summary:String(inventoryDefinition(x).rulesSummary||''),
+      weight:Number(inventoryDefinition(x).weight)||0,weight_known:inventoryDefinition(x).weightKnown===true,weight_description:String(inventoryDefinition(x).weightDescription||''),value:String(inventoryDefinition(x).value||''),container_capacity_description:String(inventoryDefinition(x).containerCapacityDescription||''),rules_summary:String(inventoryDefinition(x).rulesSummary||''),
       attuned:!!x.attuned,activated:!!x.activated,two_handed:!!x.twoHanded,
       charges:x.charges??null,uses:x.uses&&typeof x.uses==='object'?x.uses:{},resources:x.resources&&typeof x.resources==='object'?x.resources:{},
       applied_variants:Array.isArray(x.appliedVariants)?x.appliedVariants:[],applied_effects:x.appliedEffects&&typeof x.appliedEffects==='object'?x.appliedEffects:{}
