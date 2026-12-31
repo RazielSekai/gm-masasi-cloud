@@ -470,10 +470,10 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229170000_s02_scene_fifteen_families_v1.sql
       - name: Extend server scene-save contract to twenty-three families
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261229180000_s02_scene_twenty_three_families_v1.sql
-      - name: Apply modern PostgREST JWT claim compatibility to S-02 scene RPCs
-        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231095000_s02_scene_rpc_jwt_claim_compat.sql
       - name: Install GM-private scene read projection RPC
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261228160000_s02_scene_actor_binding_read_privacy_v1.sql
+      - name: Apply modern PostgREST JWT claim compatibility to S-02 scene RPCs
+        run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231095000_s02_scene_rpc_jwt_claim_compat.sql
       - name: Apply authenticated GM scene runtime RPCs
         run: psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231190000_s02_scene_gm_runtime_access_v1.sql
       - name: Seed GM-approved active encounter and S-02 initiative receipts
