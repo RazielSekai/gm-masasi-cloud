@@ -41,6 +41,7 @@ on:
       - 'supabase/migrations/20261231055200_s02_scene_grid_distance_internal_2014.sql'
       - 'supabase/migrations/20261231045000_s02_movement_collision_cells_2014.sql'
       - 'supabase/migrations/20261231055300_v5_area_and_multitarget_save_spells_v1.sql'
+      - 'supabase/migrations/20261231130000_v5_area_save_cover_integration_2014.sql'
       - 'tests/gm-v5-core-01a/s02-scene-grid-distance-internal-2014.sql'
       - 'tests/gm-v5-core-01a/s02-movement-collision-23-families-2014.sql'
       - 'tests/gm-v5-core-01a/area-save-spells.sql'
@@ -509,6 +510,8 @@ jobs:
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231120000_s02_cover_rules_2014.sql
       - name: Apply V5 2014 area saving-throw spells after scene geometry
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231055300_v5_area_and_multitarget_save_spells_v1.sql
+      - name: Rebind V5 area spell targets and Dexterity saves to authoritative cover
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231130000_v5_area_save_cover_integration_2014.sql
       - name: Apply 2014 Death Saves state to mixed V5 and S-02 fixture
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226180000_death_saves_2014.sql
       - name: Apply 2014 server-owned healing spell effects
@@ -535,7 +538,7 @@ jobs:
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-movement-collision-23-families-2014.sql
       - name: Prove D&D 5e 2014 half, three-quarters and total cover roll modifiers
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-cover-rules-2014.sql
-      - name: Prove area saving-throw spells, scene geometry, LOS, ACL and receipt batches
+      - name: Prove area target selection, cover-aware Dexterity saves, scene geometry, LOS and receipt ACLs
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/area-save-spells.sql
       - name: Prove 2014 Cure Wounds, Healing Word, slot economy and Death Saves recovery
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/healing-spell-core-acceptance.sql
