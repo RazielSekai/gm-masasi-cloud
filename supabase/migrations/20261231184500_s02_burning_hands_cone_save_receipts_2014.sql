@@ -1,8 +1,6 @@
--- Extend the signed area-saving-throw receipt to explicit cone geometry and Burning Hands' object effect.
+-- Extend cover-aware S-02 2014 area saving throws to Burning Hands cone/object ignition.
 BEGIN;
-
 DROP FUNCTION public.s02_roll_gm_spell_area_save_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,bigint,uuid,text,integer,text,text[],uuid,text);
-
 CREATE FUNCTION public.s02_roll_gm_spell_area_save_v1(
   p_room_id uuid,p_world_id uuid,p_campaign_id uuid,p_encounter_id uuid,
   p_expected_revision bigint,p_expected_character_revision bigint,p_expected_turn_revision bigint,
@@ -17,21 +15,19 @@ DECLARE
   v_room public.dnd_rooms%ROWTYPE;
   v_scene gm_scene.room_scenes%ROWTYPE;
   v_scene_targets jsonb;
-  v_object_targets jsonb;
   v_derived_target_ids text[];
-  v_derived_object_ids text[]:=ARRAY[]::text[];
-  v_area_direction text;
-  v_area_shape text;
-  v_area_origin_x integer;
-  v_area_origin_y integer;
-  v_area_length_cells integer;
-  v_slot_scale jsonb;
-  v_base_match text[];
-  v_slot_match text[];
   v_target_actor_ids text[];
   v_area_radius_feet integer;
   v_area_radius_cells integer;
   v_area_exclude_caster boolean;
+  v_area_shape text;
+  v_area_length_cells integer;
+  v_object_targets jsonb;
+  v_derived_object_ids text[]:=ARRAY[]::text[];
+  v_object_policy text;
+  v_slot_scale jsonb;
+  v_base_match text[];
+  v_slot_match text[];
   v_encounter gm_combat.encounters%ROWTYPE;
   v_turn gm_combat.turn_economy%ROWTYPE;
   v_spell gm_combat.spell_catalog_v1%ROWTYPE;
@@ -82,6 +78,9 @@ DECLARE
   v_target_proficient boolean;
   v_target_save_bonus integer;
   v_target_save_bonus_text text;
+  v_cover jsonb;
+  v_cover_level text;
+  v_cover_dex_bonus integer:=0;
   v_target_natural_a integer;
   v_target_natural_b integer;
   v_target_natural integer;
@@ -120,7 +119,7 @@ BEGIN
      OR p_expected_turn_revision IS NULL OR p_expected_turn_revision<1
      OR p_expected_scene_revision IS NULL OR p_expected_scene_revision<1
      OR (coalesce(cardinality(p_target_actor_ids),0)<1 AND p_spell_id<>'burning_hands')
-     OR coalesce(cardinality(p_target_actor_ids),0)>100
+     OR cardinality(p_target_actor_ids)>100
      OR (p_spell_id='burning_hands' AND (
           p_area_direction IS NULL OR p_area_direction NOT IN
             ('north','north_east','east','south_east','south','south_west','west','north_west')
@@ -135,11 +134,8 @@ BEGIN
     RETURN jsonb_build_object('status','rejected','error_code','S02_SPELL_AREA_SAVE_INPUT_INVALID');
   END IF;
 
-  SELECT coalesce(array_agg(value ORDER BY value),ARRAY[]::text[])
-    INTO v_target_actor_ids FROM unnest(p_target_actor_ids) x(value);
-  v_area_direction:=p_area_direction;
-  v_area_origin_x:=p_area_origin_x;
-  v_area_origin_y:=p_area_origin_y;
+  SELECT coalesce(array_agg(value ORDER BY value),ARRAY[]::text[]) INTO v_target_actor_ids
+    FROM unnest(p_target_actor_ids) x(value);
   PERFORM pg_advisory_xact_lock(hashtextextended('gm_s02:spell-area-save:'||p_operation_id::text,0));
   SELECT * INTO v_room FROM public.dnd_rooms WHERE id=p_room_id;
   IF NOT FOUND THEN
@@ -205,11 +201,17 @@ BEGIN
 
   SELECT * INTO v_spell FROM gm_combat.spell_catalog_v1
    WHERE spell_id=p_spell_id AND status='verified' AND ruleset='dnd5e-2014' FOR SHARE;
-  IF NOT FOUND OR v_spell.spell_level>p_slot_level
-     OR p_slot_level>9
-     OR jsonb_typeof(v_spell.effect_recipes) IS DISTINCT FROM 'array'
-     OR (p_spell_id='burning_hands' AND jsonb_array_length(v_spell.effect_recipes)<>2)
-     OR (p_spell_id<>'burning_hands' AND jsonb_array_length(v_spell.effect_recipes)<>1) THEN
+  IF NOT FOUND OR
+     (p_spell_id='burning_hands' AND (
+       v_spell.spell_level<>1 OR p_slot_level<v_spell.spell_level OR
+       jsonb_typeof(v_spell.effect_recipes) IS DISTINCT FROM 'array' OR
+       jsonb_array_length(v_spell.effect_recipes)<>2
+     )) OR
+     (p_spell_id<>'burning_hands' AND (
+       v_spell.spell_level IS DISTINCT FROM p_slot_level OR
+       jsonb_typeof(v_spell.effect_recipes) IS DISTINCT FROM 'array' OR
+       jsonb_array_length(v_spell.effect_recipes)<>1
+     )) THEN
     RETURN jsonb_build_object('status','unsupported','error_code','S02_SPELL_AREA_SAVE_BASE_RECIPE_REQUIRED');
   END IF;
   IF p_spell_id='burning_hands' AND NOT EXISTS (
@@ -235,6 +237,13 @@ BEGIN
    WHERE value->>'effect_id'=p_effect_id AND value->>'kind'='damage'
      AND value->'save' IS NOT NULL AND value->'save'<>'null'::jsonb;
   IF v_effect IS NULL OR v_effect->'trigger'->>'event_type'<>'spell_cast'
+     OR (p_spell_id='burning_hands' AND (
+          v_effect->'trigger'->>'activation'<>'automatic'
+          OR v_effect->'target'->'area'->>'shape'<>'cone'
+          OR v_effect->'target'->'area'->'area_size'->>'unit'<>'feet'
+          OR v_effect->'target'->'area'->'area_size'->>'length'<>'15'
+          OR v_effect->'damage'->>'type'<>'fire'
+        ))
      OR coalesce(v_effect->'target'->>'entity_type','')<>'creature'
      OR coalesce(v_effect->'save'->>'damage_on_success','') NOT IN ('none','half','full')
      OR coalesce(v_effect->'save'->>'damage_on_failure','') NOT IN ('none','half','full')
@@ -255,9 +264,7 @@ BEGIN
       IF v_area_shape<>'cone'
          OR v_effect->'target'->'area'->>'kind'<>'self'
          OR v_effect->'target'->'area'->'area_size'->>'unit'<>'feet'
-         OR v_effect->'target'->'area'->'area_size'->>'length'<>'15'
-         OR coalesce(v_effect->'damage'->>'type','')<>'fire'
-         OR v_effect->'trigger'->>'activation'<>'automatic' THEN
+         OR v_effect->'target'->'area'->'area_size'->>'length'<>'15' THEN
         RETURN jsonb_build_object('status','unsupported','error_code','S02_BURNING_HANDS_CREATURE_RECIPE_INVALID');
       END IF;
       v_area_length_cells:=3;
@@ -287,6 +294,7 @@ BEGIN
         SELECT value FROM jsonb_array_elements_text(v_object_targets->'object_entity_ids') x(value)
         ORDER BY value
       );
+      v_object_policy:='asset_flammable_true_unworn_uncarried_unburned';
     ELSE
       IF p_area_direction IS NOT NULL OR p_area_origin_x IS NOT NULL OR p_area_origin_y IS NOT NULL THEN
         RETURN jsonb_build_object('status','rejected','error_code','S02_SPELL_AREA_CONE_FIELDS_ORPHANED');
@@ -296,8 +304,7 @@ BEGIN
          AND v_effect->'target'->'area'->'area_size'->>'unit'='feet'
          AND coalesce(v_effect->'target'->'area'->'area_size'->>'radius','') ~ '^[1-9][0-9]?$' THEN
         v_area_radius_feet:=(v_effect->'target'->'area'->'area_size'->>'radius')::integer;
-      ELSIF v_area_shape='sphere'
-         AND v_effect->'target'->'area'->>'kind'='special'
+      ELSIF v_effect->'target'->'area'->>'kind'='special'
          AND coalesce(v_effect->'details'->>'range_is_5_feet_not_a_5_foot_radius_area','false')='true'
          AND v_effect->'target'->'range'->>'unit'='feet'
          AND v_effect->'target'->'range'->>'distance'='5' THEN
@@ -331,7 +338,6 @@ BEGIN
     RETURN jsonb_build_object('status','unsupported',
       'error_code','S02_SPELL_MULTITARGET_LINE_OF_EFFECT_UNSUPPORTED','scene_revision',v_scene.revision);
   END IF;
-
   v_caster_sheet:=v_binding.approved_sheet;
   IF coalesce(v_caster_sheet->>'level','') !~ '^[1-9][0-9]?$'
      OR jsonb_typeof(v_caster_sheet->'abilityScores') IS DISTINCT FROM 'object' THEN
@@ -554,6 +560,34 @@ BEGIN
       END IF;
     END IF;
 
+    v_cover_level:='none';
+    v_cover_dex_bonus:=0;
+    IF v_target_id<>p_caster_member_id::text THEN
+      BEGIN
+        v_cover:=gm_scene.cover_between_actors_2014(
+          p_room_id,p_encounter_id,p_caster_member_id::text,v_target_id
+        );
+      EXCEPTION WHEN OTHERS THEN
+        RAISE EXCEPTION 'S02_SPELL_AREA_COVER_DATA_INVALID:%',v_target_id;
+      END;
+      IF v_cover->>'status' IS DISTINCT FROM 'ok'
+         OR coalesce(v_cover->>'cover_level','') NOT IN ('none','half','three_quarters','total') THEN
+        RAISE EXCEPTION 'S02_SPELL_AREA_COVER_DATA_INVALID:%',v_target_id;
+      END IF;
+      v_cover_level:=v_cover->>'cover_level';
+      IF v_cover_level='total' THEN
+        RAISE EXCEPTION 'S02_SPELL_AREA_TOTAL_COVER_TARGET_INCLUDED:%',v_target_id;
+      END IF;
+      -- Under the 2014 rules cover modifies Dexterity saving throws only.
+      IF v_save_ability='dex' THEN
+        v_cover_dex_bonus:=coalesce((v_cover->>'dex_save_bonus')::integer,0);
+        IF v_cover_dex_bonus NOT IN (0,2,5) THEN
+          RAISE EXCEPTION 'S02_SPELL_AREA_COVER_BONUS_INVALID:%',v_target_id;
+        END IF;
+        v_target_save_bonus:=v_target_save_bonus+v_cover_dex_bonus;
+      END IF;
+    END IF;
+
     v_advantage:=v_save_ability IN ('str','dex') AND EXISTS (
       SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(v_target.conditions)='array' THEN v_target.conditions ELSE '[]'::jsonb END) c(value)
        WHERE lower(coalesce(c.value->>'condition_id',c.value->>'conditionId',c.value #>> '{}'))='petrified');
@@ -601,7 +635,9 @@ BEGIN
       'target_state_revision',v_target.state_revision,'sheet_revision',v_target_sheet_revision,
       'ability',v_save_ability,'save_dc',v_save_dc,'natural',v_target_natural,
       'total',v_target_total,'success',v_target_success,'auto_failure',v_target_auto_failure,
-      'proficient',v_target_proficient,'save_bonus',v_target_save_bonus,'dice',v_target_dice,'mode',v_roll_mode
+      'proficient',v_target_proficient,'save_bonus',v_target_save_bonus,
+      'cover_level',v_cover_level,'cover_dex_save_bonus',v_cover_dex_bonus,
+      'dice',v_target_dice,'mode',v_roll_mode
     ));
     v_target_states:=v_target_states||jsonb_build_array(jsonb_build_object(
       'actor_id',v_target_id,'actor_type',v_target.actor_type,
@@ -614,6 +650,7 @@ BEGIN
       'target_state_revision',v_target.state_revision,'sheet_revision',v_target_sheet_revision,
       'ability',v_save_ability,'dc',v_save_dc,'natural',v_target_natural,
       'total',v_target_total,'success',v_target_success,'auto_failure',v_target_auto_failure,
+      'cover_level',v_cover_level,'cover_dex_save_bonus',v_cover_dex_bonus,
       'dice',v_target_dice,'mode',v_roll_mode
     ));
   END LOOP;
@@ -632,7 +669,7 @@ BEGIN
     'area_origin',CASE WHEN p_area_direction IS NULL THEN NULL ELSE jsonb_build_array(p_area_origin_x,p_area_origin_y) END,
     'area_length_cells',v_area_length_cells,
     'object_entity_ids',to_jsonb(v_derived_object_ids),
-    'object_target_policy',CASE WHEN p_spell_id='burning_hands' THEN 'asset_flammable_true_unworn_uncarried_unburned' ELSE NULL END,
+    'object_target_policy',v_object_policy,
     'catalog_row',to_jsonb(v_spell),'approved_sheet',v_binding.approved_sheet,
     'encounter',jsonb_build_object('encounter_id',v_encounter.encounter_id,
       'revision',v_encounter.revision,'initiative_state',v_encounter.initiative_state),
@@ -666,5 +703,4 @@ ALTER FUNCTION public.s02_roll_gm_spell_area_save_v1(uuid,uuid,uuid,uuid,bigint,
 REVOKE ALL ON FUNCTION public.s02_roll_gm_spell_area_save_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,bigint,uuid,text,integer,text,text[],uuid,text,text,integer,integer) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.s02_roll_gm_spell_area_save_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,bigint,uuid,text,integer,text,text[],uuid,text,text,integer,integer) TO service_role;
 NOTIFY pgrst,'reload schema';
-
 COMMIT;
