@@ -129,6 +129,103 @@ BEGIN
   END;
   IF NOT v_caught THEN RAISE EXCEPTION 'S02_SCENE_ASSET_MANIFEST_WRONG_GM_KEY_ACCEPTED'; END IF;
 
+  -- Current PostgREST stores JWT claims in request.jwt.claims JSON.
+  -- Clear legacy scalar settings so this acceptance proves the modern path.
+  PERFORM set_config('request.jwt.claim.role','',true);
+  PERFORM set_config('request.jwt.claim.sub','',true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    jsonb_build_object(
+      'role','authenticated',
+      'sub','71000000-0000-4000-8000-000000000001'
+    )::text,
+    true
+  );
+
+  v_manifest_read := public.s02_scene_asset_manifest_read_v1(
+    'GME2E16','fixture-invite-16',NULL
+  );
+  IF v_manifest_read->>'status'<>'ok'
+     OR jsonb_array_length(v_manifest_read->'assets')<>2 THEN
+    RAISE EXCEPTION 'S02_SCENE_ASSET_MANIFEST_MODERN_JWT_READ_FAILED: %',v_manifest_read;
+  END IF;
+
+  -- The other installed scene RPCs must pass the role gate under JSON-only
+  -- claims and then fail at their next expected validation/room check.
+  v_caught := false;
+  BEGIN
+    PERFORM public.s02_scene_read_v1('NO-SUCH-ROOM','');
+  EXCEPTION WHEN OTHERS THEN
+    v_caught := SQLERRM='Oda doğrulanamadı';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught THEN RAISE EXCEPTION 'S02_SCENE_READ_MODERN_JWT_NOT_ACCEPTED'; END IF;
+
+  IF to_regprocedure('public.s02_scene_read_gm_v1(text,text,text)') IS NOT NULL THEN
+    v_caught := false;
+    BEGIN
+      PERFORM public.s02_scene_read_gm_v1('NO-SUCH-ROOM','','');
+    EXCEPTION WHEN OTHERS THEN
+      v_caught := SQLERRM='Oda doğrulanamadı';
+      IF NOT v_caught THEN RAISE; END IF;
+    END;
+    IF NOT v_caught THEN RAISE EXCEPTION 'S02_SCENE_READ_GM_MODERN_JWT_NOT_ACCEPTED'; END IF;
+  END IF;
+
+  IF to_regprocedure('public.s02_scene_actor_roster_v1(text,text,text)') IS NOT NULL THEN
+    v_caught := false;
+    BEGIN
+      PERFORM public.s02_scene_actor_roster_v1('NO-SUCH-ROOM','','');
+    EXCEPTION WHEN OTHERS THEN
+      v_caught := SQLERRM='Oda doğrulanamadı';
+      IF NOT v_caught THEN RAISE; END IF;
+    END;
+    IF NOT v_caught THEN RAISE EXCEPTION 'S02_SCENE_ACTOR_ROSTER_MODERN_JWT_NOT_ACCEPTED'; END IF;
+  END IF;
+
+  IF to_regprocedure('public.s02_scene_grid_distance_v1(text,text,text,text,text)') IS NOT NULL THEN
+    v_caught := false;
+    BEGIN
+      PERFORM public.s02_scene_grid_distance_v1('','', '', '', '');
+    EXCEPTION WHEN OTHERS THEN
+      v_caught := SQLERRM='S02_SCENE_GRID_DISTANCE_ACTOR_PAIR_INVALID';
+      IF NOT v_caught THEN RAISE; END IF;
+    END;
+    IF NOT v_caught THEN RAISE EXCEPTION 'S02_SCENE_GRID_DISTANCE_MODERN_JWT_NOT_ACCEPTED'; END IF;
+  END IF;
+
+  v_caught := false;
+  BEGIN
+    PERFORM public.s02_scene_save_v1(
+      'NO-SUCH-ROOM','','',gen_random_uuid(),0,'{}'::jsonb
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_caught := SQLERRM='S02_SCENE_DOCUMENT_SCHEMA_INVALID';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught THEN RAISE EXCEPTION 'S02_SCENE_SAVE_MODERN_JWT_NOT_ACCEPTED'; END IF;
+
+  -- A non-authenticated JSON role remains rejected at the function boundary.
+  PERFORM set_config('request.jwt.claims','{"role":"anon"}',true);
+  v_caught := false;
+  BEGIN
+    PERFORM public.s02_scene_asset_manifest_read_v1('NO-SUCH-ROOM','','');
+  EXCEPTION WHEN OTHERS THEN
+    v_caught := SQLERRM='S02_SCENE_AUTHENTICATED_USER_REQUIRED';
+    IF NOT v_caught THEN RAISE; END IF;
+  END;
+  IF NOT v_caught THEN RAISE EXCEPTION 'S02_SCENE_ASSET_MANIFEST_ANON_JSON_ROLE_ACCEPTED'; END IF;
+
+  -- Restore authenticated JSON-only claims for the scene save/round-trip tests.
+  PERFORM set_config(
+    'request.jwt.claims',
+    jsonb_build_object(
+      'role','authenticated',
+      'sub','71000000-0000-4000-8000-000000000001'
+    )::text,
+    true
+  );
+
   FOREACH v_type IN ARRAY v_types LOOP
     v_keys := CASE v_type
       WHEN 'orman' THEN ARRAY['clearings','path','trees','bushes','rocks','stumps','flowers']
