@@ -815,7 +815,7 @@ export function applySceneObjectOperations(sceneInput: unknown, manifest: unknow
   };
 }
 
-function validateToolCall(name: unknown, args: unknown): AnyRecord {
+export function validateToolCall(name: unknown, args: unknown): AnyRecord {
   if (typeof name !== "string" || !isRecord(args)) throw new Error("invalid_function_call");
   if (name === "refresh_game_context") {
     if (Object.keys(args).length) throw new Error("arguments_not_allowed");
