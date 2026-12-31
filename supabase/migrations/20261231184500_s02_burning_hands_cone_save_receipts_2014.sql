@@ -308,14 +308,17 @@ BEGIN
           RETURN jsonb_build_object('status','unsupported','error_code','S02_SPELL_AREA_SHAPE_OR_VISIBILITY_UNSUPPORTED');
         END IF;
       ELSIF v_effect->'target'->'area'->>'kind'='special' THEN
-        IF coalesce((v_effect->'details'->>'range_is_5_feet_not_a_5_foot_radius_area')::boolean,false)
-           AND v_effect->'target'->'range'->>'unit'='feet'
-           AND v_effect->'target'->'range'->>'distance'='5' THEN
-          v_area_radius_feet:=5;
-          v_area_exclude_caster:=coalesce((v_effect->'details'->>'caster_excluded')::boolean,false);
-        ELSE
+        IF coalesce((v_effect->'details'->>'range_is_5_feet_not_a_5_foot_radius_area')::boolean,false) IS DISTINCT FROM true THEN
           RETURN jsonb_build_object('status','unsupported','error_code','S02_SPELL_AREA_SHAPE_OR_VISIBILITY_UNSUPPORTED');
         END IF;
+        IF (v_effect->'target'->'range'->>'unit') IS DISTINCT FROM 'feet' THEN
+          RETURN jsonb_build_object('status','unsupported','error_code','S02_SPELL_AREA_SHAPE_OR_VISIBILITY_UNSUPPORTED');
+        END IF;
+        IF (v_effect->'target'->'range'->>'distance') IS DISTINCT FROM '5' THEN
+          RETURN jsonb_build_object('status','unsupported','error_code','S02_SPELL_AREA_SHAPE_OR_VISIBILITY_UNSUPPORTED');
+        END IF;
+        v_area_radius_feet:=5;
+        v_area_exclude_caster:=coalesce((v_effect->'details'->>'caster_excluded')::boolean,false);
       ELSE
         RETURN jsonb_build_object('status','unsupported','error_code','S02_SPELL_AREA_SHAPE_OR_VISIBILITY_UNSUPPORTED');
       END IF;
