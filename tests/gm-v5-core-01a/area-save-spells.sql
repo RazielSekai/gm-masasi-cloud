@@ -252,6 +252,7 @@ DECLARE
   v_fireball_result jsonb;
   v_fireball_area_debug jsonb;
   v_fireball_scene_debug jsonb;
+  v_fireball_selector_definition text;
   v_fireball_objects jsonb;
   v_fireball_context jsonb;
   v_fireball_replay jsonb;
@@ -324,6 +325,14 @@ BEGIN
   ON CONFLICT(room_id) DO UPDATE
     SET revision=EXCLUDED.revision,scene_json=EXCLUDED.scene_json,
         scene_digest=EXCLUDED.scene_digest,updated_by=EXCLUDED.updated_by,updated_at=clock_timestamp();
+
+  SELECT pg_get_functiondef(
+    'gm_s02.scene_fireball_point_sphere_area_target_ids_2014(uuid,uuid,text,integer,integer,integer,integer,boolean)'::regprocedure
+  ) INTO v_fireball_selector_definition;
+  IF v_fireball_selector_definition NOT ILIKE '%v_fireball_cells @> jsonb_build_array(jsonb_build_array(v_to_x,v_to_y))%'
+     OR v_fireball_selector_definition ILIKE '%area_effect_path_clear_2014(v_scene.scene_json,p_origin_x,p_origin_y,v_to_x,v_to_y)%' THEN
+    RAISE EXCEPTION 'FIREBALL_SELECTOR_CELL_FILTER_NOT_INSTALLED: %',v_fireball_selector_definition;
+  END IF;
 
   -- Simulate the active player turn, not an NPC turn, while keeping the approved
   -- character binding and all server-side revisions intact.
