@@ -168,6 +168,21 @@ BEGIN
     RAISE EXCEPTION 'S02_COVER_TOTAL_NOT_RESOLVED: %',v_cover;
   END IF;
 
+  -- Legacy scenes with no cover metadata must preserve the prior combat path,
+  -- even if their older scene payload has no cover-specific map dimensions.
+  PERFORM gm_scene.validate_cover_segments_2014('{"geometry":{}}'::jsonb);
+  UPDATE gm_scene.room_scenes
+     SET scene_json=scene_json #- '{geometry,coverSegments}'
+   WHERE room_id=v_room;
+  v_cover:=gm_scene.cover_between_actors_2014(
+    v_room,v_encounter.encounter_id,v_pc_one::text,v_pc_two::text
+  );
+  IF v_cover->>'cover_level'<>'none'
+     OR coalesce((v_cover->>'ac_bonus')::integer,-1)<>0
+     OR coalesce((v_cover->>'dex_save_bonus')::integer,-1)<>0 THEN
+    RAISE EXCEPTION 'S02_COVER_LEGACY_SCENE_COMPATIBILITY_FAILED: %',v_cover;
+  END IF;
+
   RAISE NOTICE 'PASS: GM scene save, bounds/level validation, 1/2 and 3/4 AC/Dex modifiers, total cover, server-only helpers and weapon/spell/save owner bindings.';
 END;
 $cover_contract$;
