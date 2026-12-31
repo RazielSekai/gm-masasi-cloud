@@ -313,6 +313,41 @@ test('Burning Hands supports a server-authoritative cone with zero or more creat
     'OBJECT_IGNITION_RECIPE_UNSUPPORTED');
 });
 
+
+test('Fireball supports only its verified 20-foot point sphere with empty or multi-creature target sets', () => {
+  const area = { kind: 'point', shape: 'sphere', area_size: { radius: 20, unit: 'feet' } };
+  const damage = {
+    effect_id: 'fireball_creature_save_damage', kind: 'damage',
+    trigger: { event_type: 'spell_cast', actor_role: 'caster', activation: 'automatic' },
+    target: { entity_type: 'creature', role: 'all_eligible_creatures', count: null,
+      range: { kind: 'point', distance: 150, unit: 'feet' }, area },
+    damage: { dice: '8d6', type: 'fire', per_slot_level: { dice: '1d6', type: 'fire' }, per_character_level: [] },
+    save: { ability: 'dexterity', damage_on_success: 'half', damage_on_failure: 'full' },
+  };
+  const ignition = {
+    effect_id: 'fireball_ignite_unattended_flammable_objects', kind: 'object_ignition',
+    trigger: { event_type: 'spell_cast', actor_role: 'caster', activation: 'automatic' },
+    target: { entity_type: 'object', role: 'affected_object', area },
+    details: { excludes_worn_objects: true, excludes_carried_objects: true, ignites_flammable_objects: true },
+  };
+  const spell = record({ id: 'fireball', level: 3, effects: [damage, ignition] });
+  assert.equal(SpellEngine.validateDefinition(spell).ok, true);
+  assert.deepEqual(SpellEngine.targetBounds(spell), { minimum: 0, maximum: 100, self: true, area: true });
+  const prepared = SpellEngine.prepareCast(input(spell, {
+    slot_level: 3, target_ids: [], target_validation: 'valid',
+    resources: { pools: [{ pool_id: 'fireball-slot-3', kind: 'spell_slot', slot_level: 3, available: 1 }] },
+  }));
+  assert.deepEqual(prepared.mechanical_plan.target_ids, []);
+  const invalidArea = { ...ignition, target: { ...ignition.target, area: { ...area, area_size: { radius: 15, unit: 'feet' } } } };
+  assert.equal(SpellEngine.validateDefinition(record({ id: 'fireball', level: 3, range: { kind: 'point', distance: 150, unit: 'feet' }, effects: [damage, invalidArea] })).code,
+    'OBJECT_IGNITION_RECIPE_UNSUPPORTED');
+  const carriedAllowed = { ...ignition, details: { ...ignition.details, excludes_carried_objects: false } };
+  assert.equal(SpellEngine.validateDefinition(record({ id: 'fireball', level: 3, range: { kind: 'point', distance: 150, unit: 'feet' }, effects: [damage, carriedAllowed] })).code,
+    'OBJECT_IGNITION_RECIPE_UNSUPPORTED');
+  assert.equal(SpellEngine.validateDefinition(record({ id: 'other_spell', level: 3, effects: [damage, ignition] })).code,
+    'OBJECT_IGNITION_RECIPE_UNSUPPORTED');
+});
+
 test('source provenance is mandatory for automation', () => {
   const spell = record({ sources: [{ source_id: 'translation', role: 'translation_reference', book: 'Kanguen 2014', verified: true }] });
   const result = SpellEngine.prepareCast(input(spell));

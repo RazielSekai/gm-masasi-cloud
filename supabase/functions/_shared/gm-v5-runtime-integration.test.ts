@@ -3817,3 +3817,304 @@ Deno.test("GM Runtime signs the ordered area-save target list into the Owner dig
     throw new Error("Runtime owner digest did not bind the area save target list.");
   }
 });
+
+
+Deno.test("GM Runtime accepts Fireball only through the GM-authorized, scene-bound atomic spell owner", async () => {
+  const pair = await makeSigningPair();
+  const casterMemberId = "a1000000-0000-4000-8000-000000000091";
+  const requestId = "b1000000-0000-4000-8000-000000000091";
+  const operationId = requestId;
+  const gmToken = "permanent-gm-access-token-for-fireball";
+  const gmKey = "room-gm-key-for-fireball-acceptance";
+  const ownerEnvelopeCapture: { value: Record<string, unknown> | null } = { value: null };
+  const rpcCalls: Array<{ name: string; args: Record<string, unknown> }> = [];
+  let ownerCalls = 0;
+  const runtime = createRuntimeHandler({
+    env: runtimeEnv(pair.privateJwk),
+    now: () => NOW,
+    fetch: async (input, init = {}) => {
+      const url = String(input);
+      const headers = new Headers(init.headers);
+      const args = typeof init.body === "string" ? JSON.parse(init.body) as Record<string, unknown> : {};
+      if (url.endsWith("/auth/v1/user")) {
+        if (headers.get("authorization") !== "Bearer " + gmToken) {
+          throw new Error("Fireball Runtime did not authenticate the GM session.");
+        }
+        return json({ id: USER_ID, is_anonymous: false });
+      }
+      if (url.endsWith("/rest/v1/rpc/dnd_get_gm_player_roster_v1")) {
+        if (args.p_room_code !== "ROOM01" || args.p_gm_key !== gmKey) {
+          throw new Error("Fireball Runtime did not bind the GM room key to the roster.");
+        }
+        rpcCalls.push({ name: "gm_roster", args });
+        return json({ room_id: ROOM_ID, players: [{ id: casterMemberId, display_name: "Raziel" }] });
+      }
+      if (url.endsWith("/rest/v1/rpc/gm_v5_get_room_scope_v1")) {
+        rpcCalls.push({ name: "room_scope", args });
+        return json({ status: "found", room_id: ROOM_ID, world_id: WORLD_ID, campaign_id: CAMPAIGN_ID });
+      }
+      if (url.endsWith("/rest/v1/rpc/gm_v5_get_fireball_cast_replay_v1")) {
+        return json({ status: "not_found", error_code: "FIREBALL_REPLAY_RECEIPT_NOT_FOUND" });
+      }
+      if (url.endsWith("/rest/v1/rpc/gm_v5_get_fireball_cast_context_v1")) {
+        rpcCalls.push({ name: "fireball_cast_context", args });
+        return json({
+          status: "ready",
+          encounter_id: ENCOUNTER_ID,
+          encounter_revision: 7,
+          turn_revision: 3,
+          caster_member_id: casterMemberId,
+          character_revision: 4,
+          caster_state_revision: 8,
+          scene_revision: 12,
+          scene_width: 30,
+          scene_height: 20,
+          action_used: false,
+          bonus_action_used: false,
+          leveled_spell_cast: false,
+        });
+      }
+      if (url.endsWith("/rest/v1/rpc/gm_v5_get_runtime_verification_key_v1")) {
+        rpcCalls.push({ name: "runtime_verification_key", args });
+        return json({
+          status: "active",
+          key_id: "runtime-key-01",
+          algorithm: "ES256",
+          public_jwk: pair.publicJwk,
+          not_before_ms: NOW - 60_000,
+          not_after_ms: null,
+        });
+      }
+      if (url.endsWith("/functions/v1/gm-v5-combat-owner")) {
+        ownerCalls += 1;
+        ownerEnvelopeCapture.value = args;
+        return json({
+          protocol: "GM_OWNER_RESULT_V1",
+          status: "committed",
+          operation_id: operationId,
+          request_digest: (args.request as Record<string, unknown>).request_digest,
+          spell_id: "fireball",
+          slot_level: 3,
+          resulting_revision: 8,
+          target_actor_ids: ["npc:guard", "npc:bandit"],
+          object_entity_ids: ["corner-firewood"],
+          committed_event_ids: ["c9000000-0000-4000-8000-000000000091"],
+          owner_result: { status: "committed" },
+        });
+      }
+      throw new Error("Unexpected Fireball Runtime dependency: " + url);
+    },
+  });
+
+  const command = {
+    protocol: "GM_GAME_COMMAND_V1",
+    action: "cast_fireball",
+    request_id: requestId,
+    operation_id: operationId,
+    idempotency_key: "gemini-fireball:ROOM01:" + operationId,
+    command_type: "combat.spell.fireball.cast",
+    room_auth: { room_code: "ROOM01", gm_key: gmKey },
+    payload: { slot_level: 3, origin_x: 5, origin_y: 6 },
+  };
+  const response = await runtime(new Request("https://edge.example/functions/v1/gm-v5-runtime", {
+    method: "POST",
+    headers: {
+      Origin: "https://game.example",
+      Authorization: "Bearer " + gmToken,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(command),
+  }));
+  const body = await response.json();
+  if (response.status !== 200 || body.protocol !== "GM_GAME_RESULT_V1" ||
+      body.status !== "committed" || body.operation_id !== operationId ||
+      body.spell_id !== "fireball" || body.slot_level !== 3 ||
+      body.resulting_revision !== 8 ||
+      JSON.stringify(body.target_actor_ids) !== JSON.stringify(["npc:guard", "npc:bandit"]) ||
+      JSON.stringify(body.object_entity_ids) !== JSON.stringify(["corner-firewood"]) ||
+      ownerCalls !== 1) {
+    throw new Error("GM Runtime did not complete the Fireball owner route: " + JSON.stringify(body));
+  }
+
+  const contextCalls = rpcCalls.filter((x) => x.name === "fireball_cast_context");
+  if (contextCalls.length !== 1 ||
+      contextCalls[0].args.p_room_id !== ROOM_ID ||
+      contextCalls[0].args.p_world_id !== WORLD_ID ||
+      contextCalls[0].args.p_campaign_id !== CAMPAIGN_ID) {
+    throw new Error("Fireball did not bind its active player/turn/scene context to the room scope.");
+  }
+  const envelope = ownerEnvelopeCapture.value ?? {};
+  const signedRequest = (envelope.request ?? {}) as Record<string, unknown>;
+  const signedPayload = (signedRequest.payload ?? {}) as Record<string, unknown>;
+  const auth = (signedRequest.authorization_context ?? {}) as Record<string, unknown>;
+  if (envelope.action !== "cast_spell" ||
+      signedRequest.actor_id !== "gm:" + USER_ID ||
+      signedRequest.command_type !== "combat.spell.cast" ||
+      signedPayload.caster_member_id !== casterMemberId ||
+      signedPayload.expected_revision !== 7 ||
+      signedPayload.expected_character_revision !== 4 ||
+      signedPayload.expected_turn_revision !== 3 ||
+      signedPayload.spell_id !== "fireball" ||
+      signedPayload.slot_level !== 3 ||
+      signedPayload.s02_receipt_id !== requestId ||
+      signedPayload.save_effect_id !== "fireball_creature_save_damage" ||
+      signedPayload.expected_scene_revision !== 12 ||
+      signedPayload.area_origin_x !== 5 || signedPayload.area_origin_y !== 6 ||
+      JSON.stringify(signedPayload.save_target_actor_ids) !== "[]" ||
+      JSON.stringify(auth.capabilities) !== JSON.stringify(["combat.encounter.query", "combat.spell.cast"])) {
+    throw new Error("Fireball Owner request is not bound to the verified active-turn context: " + JSON.stringify(envelope));
+  }
+  const { request_id: _requestId, request_digest: actualDigest, ...digestInput } = signedRequest;
+  const expectedDigest = await ownerRequestDigest(digestInput as unknown as OwnerDigestInput);
+  if (actualDigest !== expectedDigest) {
+    throw new Error("Fireball Owner request digest does not bind its scene origin and S-02 receipt.");
+  }
+});
+
+Deno.test("GM Runtime rejects Fireball when a leveled spell has already been cast this turn", async () => {
+  const gmToken = "permanent-gm-access-token-for-fireball";
+  const gmKey = "room-gm-key-for-fireball-acceptance";
+  let ownerCalls = 0;
+  const runtime = createRuntimeHandler({
+    env: runtimeEnv({} as JsonWebKey),
+    fetch: async (input, init = {}) => {
+      const url = String(input);
+      if (url.endsWith("/auth/v1/user")) return json({ id: USER_ID, is_anonymous: false });
+      if (url.endsWith("/rest/v1/rpc/dnd_get_gm_player_roster_v1")) {
+        return json({ room_id: ROOM_ID, players: [{ id: "a1000000-0000-4000-8000-000000000092", display_name: "Raziel" }] });
+      }
+      if (url.endsWith("/rest/v1/rpc/gm_v5_get_room_scope_v1")) {
+        return json({ status: "found", room_id: ROOM_ID, world_id: WORLD_ID, campaign_id: CAMPAIGN_ID });
+      }
+      if (url.endsWith("/rest/v1/rpc/gm_v5_get_fireball_cast_replay_v1")) {
+        return json({ status: "not_found", error_code: "FIREBALL_REPLAY_RECEIPT_NOT_FOUND" });
+      }
+      if (url.endsWith("/rest/v1/rpc/gm_v5_get_fireball_cast_context_v1")) {
+        return json({
+          status: "ready",
+          encounter_id: ENCOUNTER_ID,
+          encounter_revision: 7,
+          turn_revision: 3,
+          caster_member_id: "a1000000-0000-4000-8000-000000000092",
+          character_revision: 4,
+          caster_state_revision: 8,
+          scene_revision: 12,
+          scene_width: 30,
+          scene_height: 20,
+          action_used: false,
+          bonus_action_used: false,
+          leveled_spell_cast: true,
+        });
+      }
+      if (url.endsWith("/functions/v1/gm-v5-combat-owner")) ownerCalls += 1;
+      throw new Error("A used spell action must stop before the Owner: " + url);
+    },
+  });
+  const response = await runtime(new Request("https://edge.example/functions/v1/gm-v5-runtime", {
+    method: "POST",
+    headers: {
+      Origin: "https://game.example",
+      Authorization: "Bearer " + gmToken,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      protocol: "GM_GAME_COMMAND_V1",
+      action: "cast_fireball",
+      request_id: "b1000000-0000-4000-8000-000000000092",
+      operation_id: "b1000000-0000-4000-8000-000000000092",
+      idempotency_key: "gemini-fireball:ROOM01:b1000000-0000-4000-8000-000000000092",
+      command_type: "combat.spell.fireball.cast",
+      room_auth: { room_code: "ROOM01", gm_key: gmKey },
+      payload: { slot_level: 3, origin_x: 5, origin_y: 6 },
+    }),
+  }));
+  const body = await response.json();
+  if (response.status !== 400 || body.error_code !== "SPELL_SLOT_LEVELLED_CAST_ALREADY_USED" || ownerCalls !== 0) {
+    throw new Error("Fireball ignored the once-per-turn leveled spell restriction: " + JSON.stringify(body));
+  }
+});
+
+
+Deno.test("GM Runtime replays a committed Fireball receipt before checking the now-used turn", async () => {
+  const gmToken = "permanent-gm-access-token-for-fireball";
+  const gmKey = "room-gm-key-for-fireball-acceptance";
+  const requestId = "b1000000-0000-4000-8000-000000000093";
+  const operationId = requestId;
+  const replayCalls: Array<Record<string, unknown>> = [];
+  let contextCalls = 0;
+  let ownerCalls = 0;
+  const runtime = createRuntimeHandler({
+    env: runtimeEnv({} as JsonWebKey),
+    fetch: async (input, init = {}) => {
+      const url = String(input);
+      const args = typeof init.body === "string" ? JSON.parse(init.body) as Record<string, unknown> : {};
+      if (url.endsWith("/auth/v1/user")) return json({ id: USER_ID, is_anonymous: false });
+      if (url.endsWith("/rest/v1/rpc/dnd_get_gm_player_roster_v1")) {
+        if (args.p_room_code !== "ROOM01" || args.p_gm_key !== gmKey) {
+          throw new Error("Fireball replay did not authenticate the GM room.");
+        }
+        return json({ room_id: ROOM_ID, players: [{ id: "a1000000-0000-4000-8000-000000000093", display_name: "Raziel" }] });
+      }
+      if (url.endsWith("/rest/v1/rpc/gm_v5_get_room_scope_v1")) {
+        return json({ status: "found", room_id: ROOM_ID, world_id: WORLD_ID, campaign_id: CAMPAIGN_ID });
+      }
+      if (url.endsWith("/rest/v1/rpc/gm_v5_get_fireball_cast_replay_v1")) {
+        replayCalls.push(args);
+        return json({
+          status: "duplicate",
+          operation_id: operationId,
+          spell_id: "fireball",
+          slot_level: 4,
+          result: {
+            spell_id: "fireball",
+            slot_level: 4,
+            replayed: true,
+            resulting_revision: 12,
+            target_actor_ids: ["npc:guard"],
+            ignited_object_entity_ids: ["corner-firewood"],
+            ignited_object_count: 1,
+            committed_event_ids: ["c9000000-0000-4000-8000-000000000093"],
+          },
+        });
+      }
+      if (url.endsWith("/rest/v1/rpc/gm_v5_get_fireball_cast_context_v1")) {
+        contextCalls += 1;
+        throw new Error("A committed replay must not read the advanced turn context.");
+      }
+      if (url.endsWith("/functions/v1/gm-v5-combat-owner")) {
+        ownerCalls += 1;
+        throw new Error("A committed replay must not dispatch another Combat Owner cast.");
+      }
+      throw new Error("Unexpected Fireball replay dependency: " + url);
+    },
+  });
+  const response = await runtime(new Request("https://edge.example/functions/v1/gm-v5-runtime", {
+    method: "POST",
+    headers: {
+      Origin: "https://game.example",
+      Authorization: "Bearer " + gmToken,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      protocol: "GM_GAME_COMMAND_V1",
+      action: "cast_fireball",
+      request_id: requestId,
+      operation_id: operationId,
+      idempotency_key: "gemini-fireball:ROOM01:" + operationId,
+      command_type: "combat.spell.fireball.cast",
+      room_auth: { room_code: "ROOM01", gm_key: gmKey },
+      payload: { slot_level: 4, origin_x: 5, origin_y: 6 },
+    }),
+  }));
+  const body = await response.json();
+  if (response.status !== 200 || body.status !== "duplicate" ||
+      body.operation_id !== operationId || body.spell_id !== "fireball" ||
+      body.slot_level !== 4 || body.resulting_revision !== 12 ||
+      JSON.stringify(body.object_entity_ids) !== JSON.stringify(["corner-firewood"]) ||
+      replayCalls.length !== 1 || replayCalls[0].p_room_id !== ROOM_ID ||
+      replayCalls[0].p_s02_receipt_id !== requestId ||
+      replayCalls[0].p_operation_id !== operationId ||
+      contextCalls !== 0 || ownerCalls !== 0) {
+    throw new Error("Committed Fireball retry was not replayed without a second cast: " + JSON.stringify(body));
+  }
+});

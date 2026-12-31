@@ -132,7 +132,7 @@ DECLARE v_def text; v_start integer; v_stop integer; v_loop text := '  FOR v_eff
 ';
 BEGIN
  v_def:=pg_get_functiondef('public.gm_v5_cast_spell_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,jsonb,jsonb)'::regprocedure);
- v_def:=pg_temp.gm_v5_healing_replace_expected(v_def,$old$IF coalesce(v_recipe->>'kind','') NOT IN ('attack','damage')$old$,$new$IF coalesce(v_recipe->>'kind','') NOT IN ('attack','damage','healing')$new$,2);
+ v_def:=pg_temp.gm_v5_healing_replace_expected(v_def,$old$IF coalesce(v_recipe->>'kind','') NOT IN ('attack','damage','object_ignition')$old$,$new$IF coalesce(v_recipe->>'kind','') NOT IN ('attack','damage','object_ignition','healing')$new$,2);
  v_def:=pg_temp.gm_v5_healing_replace_expected(v_def,$old$OR (v_recipe->'details' IS NOT NULL AND v_recipe->'details'<>'null'::jsonb
           AND v_recipe->'details'<>'{}'::jsonb)$old$,
   $new$OR (v_recipe->>'kind'<>'healing' AND v_recipe->'details' IS NOT NULL
@@ -166,9 +166,11 @@ BEGIN
  v_def:=substring(v_def from 1 for v_start-1)||v_loop||substring(v_def from v_stop);
  v_def:=pg_temp.gm_v5_healing_replace_expected(v_def,
   $old$    IF v_recipe->>'kind'='damage' AND v_recipe->'trigger'->>'event_type'='spell_cast'
+       AND NOT (p_spell_id='fireball' AND jsonb_array_length(p_effects)=0)
        AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements(v_effect_results) x(value)
          WHERE x.value->>'effect_id'=v_recipe->>'effect_id') THEN$old$,
   $new$    IF v_recipe->>'kind' IN ('damage','healing') AND v_recipe->'trigger'->>'event_type'='spell_cast'
+       AND NOT (p_spell_id='fireball' AND v_recipe->>'kind'='damage' AND jsonb_array_length(p_effects)=0)
        AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements(v_effect_results) x(value)
          WHERE x.value->>'effect_id'=v_recipe->>'effect_id') THEN$new$);
  IF position('SPELL_HEALING_RECIPE_UNSUPPORTED' in v_def)=0 OR position('''healing''' in v_def)=0 THEN

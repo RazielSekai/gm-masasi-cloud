@@ -690,6 +690,8 @@ export async function preflightSpellAreaSaveCast(
   const hasAreaOriginX=areaOriginX!==undefined;
   const hasAreaOriginY=areaOriginY!==undefined;
   const isBurningHands=payload.spell_id==="burning_hands";
+  const isFireball=payload.spell_id==="fireball";
+  const isAreaObjectIgnition=isBurningHands||isFireball;
   const areaDirection=payload.area_direction;
   const validConeDirection=["north","north_east","east","south_east","south","south_west","west","north_west"].includes(String(areaDirection));
   if(hasAreaOriginX!==hasAreaOriginY ||
@@ -700,14 +702,15 @@ export async function preflightSpellAreaSaveCast(
   if(typeof receiptId!=="string" || typeof effectId!=="string" ||
      !Number.isSafeInteger(expectedSceneRevision) || Number(expectedSceneRevision)<1 ||
      !/^[a-z0-9_]{1,120}$/.test(effectId) ||
-     !Array.isArray(targetIds) || targetIds.length>100 || (!isBurningHands && targetIds.length<1) ||
+     !Array.isArray(targetIds) || targetIds.length>100 || (!isAreaObjectIgnition && targetIds.length<1) ||
      targetIds.some((id)=>typeof id!=="string" || id.length<1 || id.length>100 || id.trim()!==id) ||
      new Set(targetIds).size!==targetIds.length ||
      (isBurningHands && (effectId!=="burning_hands_cone_dexterity_save_fire_damage" ||
        !validConeDirection || !hasAreaOriginX || !Number.isSafeInteger(areaOriginX) ||
        !Number.isSafeInteger(areaOriginY) || Number(areaOriginX)<0 || Number(areaOriginX)>59 ||
        Number(areaOriginY)<0 || Number(areaOriginY)>43)) ||
-     (!isBurningHands && areaDirection!==undefined)) {
+     (isFireball && (effectId!=="fireball_creature_save_damage" || !hasAreaOriginX || areaDirection!==undefined || targetIds.length!==0)) ||
+     (!isAreaObjectIgnition && areaDirection!==undefined)) {
     return fail("SPELL_ENGINE_AREA_SAVE_INPUT_INVALID","Alan büyüsü için makbuz, efekt kimliği ve tekrarsız hedef listesi gerekli.");
   }
 
@@ -759,10 +762,17 @@ export async function preflightSpellAreaSaveCast(
           JSON.stringify(context.area_origin)!==JSON.stringify([areaOriginX,areaOriginY]) ||
           context.area_length_cells!==3)
        : (hasAreaOriginX ? (!isRecord(context.area_origin) || context.area_origin.kind!=="point" ||
-          context.area_origin.x!==areaOriginX || context.area_origin.y!==areaOriginY) : context.area_origin!==null)) ||
-     (isBurningHands && !Array.isArray(context.object_entity_ids)) ||
+          context.area_origin.x!==areaOriginX || context.area_origin.y!==areaOriginY ||
+          (isFireball && context.area_origin.radius_cells!==4)) : context.area_origin!==null)) ||
+     (isFireball && (context.area_shape!=="sphere" ||
+       context.area_propagation!=="fireball_corner_spread_grid_flood_fill")) ||
+     (isAreaObjectIgnition && !Array.isArray(context.object_entity_ids)) ||
      !Array.isArray(context.target_actor_ids) ||
-     JSON.stringify((context.target_actor_ids as string[]).slice().sort())!==JSON.stringify((targetIds as string[]).slice().sort()) ||
+     (context.target_actor_ids as unknown[]).length>100 ||
+     (context.target_actor_ids as unknown[]).some((id)=>typeof id!=="string" || id.length<1 || id.length>100 || id.trim()!==id) ||
+     new Set(context.target_actor_ids as string[]).size!==(context.target_actor_ids as string[]).length ||
+     (!(isFireball && targetIds.length===0) &&
+       JSON.stringify((context.target_actor_ids as string[]).slice().sort())!==JSON.stringify((targetIds as string[]).slice().sort())) ||
      !isRecord(context.catalog_row) || !isRecord(context.approved_sheet) ||
      !isRecord(context.approved_sheet.spellcasting) ||
      !isRecord(context.encounter) || !isRecord(context.turn) ||
@@ -777,8 +787,8 @@ export async function preflightSpellAreaSaveCast(
   const objectEntityIds=Array.isArray(context.object_entity_ids)?(context.object_entity_ids as string[]).slice():[];
   if(objectEntityIds.some((id)=>typeof id!=="string" || id.length<1 || id.length>128 || id.trim()!==id) ||
      new Set(objectEntityIds).size!==objectEntityIds.length ||
-     (isBurningHands && context.object_target_policy!=="asset_flammable_true_unworn_uncarried_unburned") ||
-     (!isBurningHands && objectEntityIds.length!==0)) {
+     (isAreaObjectIgnition && context.object_target_policy!=="asset_flammable_true_unworn_uncarried_unburned") ||
+     (!isAreaObjectIgnition && objectEntityIds.length!==0)) {
     return fail("SPELL_ENGINE_AREA_OBJECT_TARGETS_INVALID","Sunucu yanıcı nesne listesi geçersiz.",409);
   }
   const targetStateById=new Map<string,AnyRecord>();
@@ -832,38 +842,50 @@ export async function preflightSpellAreaSaveCast(
   const damage=effect && isRecord(effect.damage)?effect.damage:null;
   const target=effect && isRecord(effect.target)?effect.target:null;
   const area=target && isRecord(target.area)?target.area:null;
+  const areaSize=area && isRecord(area.area_size)?area.area_size:null;
   const isPointSphere=area?.kind==="point" && area?.shape==="sphere";
-  const objectEffect=effects.find((item)=>item.effect_id==="burning_hands_ignite_flammable_objects");
-  const validBurningHandsObjectEffect=isBurningHands && effects.length===2 && !!objectEffect &&
-    objectEffect.kind==="object_ignition" && isRecord(objectEffect.trigger) &&
-    objectEffect.trigger.event_type==="spell_cast" && objectEffect.trigger.actor_role==="caster" &&
-    objectEffect.trigger.activation==="automatic" && isRecord(objectEffect.target) &&
-    objectEffect.target.entity_type==="object" && objectEffect.target.role==="affected_object" &&
-    isRecord(objectEffect.target.area) && objectEffect.target.area.kind==="self" &&
-    objectEffect.target.area.shape==="cone" && isRecord(objectEffect.target.area.area_size) &&
-    objectEffect.target.area.area_size.unit==="feet" && objectEffect.target.area.area_size.length===15 &&
+  const objectEffect=effects.find((item)=>item.effect_id===(isBurningHands
+    ? "burning_hands_ignite_flammable_objects" : "fireball_ignite_unattended_flammable_objects"));
+  const validObjectIgnitionEffect=!!objectEffect && objectEffect.kind==="object_ignition" &&
+    isRecord(objectEffect.trigger) && objectEffect.trigger.event_type==="spell_cast" &&
+    objectEffect.trigger.actor_role==="caster" && objectEffect.trigger.activation==="automatic" &&
+    isRecord(objectEffect.target) && objectEffect.target.entity_type==="object" &&
+    objectEffect.target.role==="affected_object" && isRecord(objectEffect.target.area) &&
+    isRecord(objectEffect.target.area.area_size) && objectEffect.target.area.area_size.unit==="feet" &&
     isRecord(objectEffect.details) && objectEffect.details.excludes_worn_objects===true &&
-    objectEffect.details.excludes_carried_objects===true && objectEffect.details.ignites_flammable_objects===true;
+    objectEffect.details.excludes_carried_objects===true && objectEffect.details.ignites_flammable_objects===true &&
+    (isBurningHands
+      ? (objectEffect.target.area.kind==="self" && objectEffect.target.area.shape==="cone" &&
+         objectEffect.target.area.area_size.length===15)
+      : (objectEffect.target.area.kind==="point" && objectEffect.target.area.shape==="sphere" &&
+         objectEffect.target.area.area_size.radius===20));
   const validCreatureTarget=target && target.entity_type==="creature" && (
     target.role==="all_eligible_creatures" && isRecord(target.area) ||
-    (!isBurningHands && target.role==="selected_target" && isRecord(target.count) &&
+    (!isAreaObjectIgnition && target.role==="selected_target" && isRecord(target.count) &&
       target.count.unit==="creatures" && Number.isSafeInteger(target.count.maximum) &&
       Number(target.count.maximum)>=2 && Number(target.count.maximum)<=100)
   );
-  if((isBurningHands ? effects.length!==2 : effects.length!==1) || !effect ||
+  const areaRadiusFeet=isRecord(area?.area_size)?(isBurningHands?area.area_size.length:area.area_size.radius):null;
+  const validBurningHandsDamage=isBurningHands && !!target && target.role==="all_eligible_creatures" &&
+    area?.kind==="self" && area?.shape==="cone" && areaRadiusFeet===15 && areaSize?.unit==="feet" &&
+    !!damage && !!save && damage.type==="fire" && damage.dice==="3d6" && isRecord(damage.per_slot_level) &&
+    damage.per_slot_level.dice==="1d6" && damage.per_slot_level.type==="fire" && save.ability==="dexterity";
+  const validFireballDamage=isFireball && !!target && target.role==="all_eligible_creatures" &&
+    area?.kind==="point" && area?.shape==="sphere" && areaRadiusFeet===20 && areaSize?.unit==="feet" &&
+    !!damage && !!save && damage.type==="fire" && damage.dice==="8d6" && isRecord(damage.per_slot_level) &&
+    damage.per_slot_level.dice==="1d6" && damage.per_slot_level.type==="fire" && save.ability==="dexterity" &&
+    isRecord(target.range) && target.range.kind==="point" && target.range.distance===150 && target.range.unit==="feet";
+  if((isAreaObjectIgnition ? effects.length!==2 : effects.length!==1) || !effect ||
      effect.kind!=="damage" || !save || !damage || !target || !validCreatureTarget ||
-     (isBurningHands ? isPointSphere : isPointSphere!==hasAreaOriginX) ||
+     ((isFireball && !isPointSphere) || (isBurningHands && isPointSphere) ||
+       (!isAreaObjectIgnition && isPointSphere!==hasAreaOriginX)) ||
      !isRecord(effect.trigger) || effect.trigger.event_type!=="spell_cast" ||
      effect.trigger.actor_role!=="caster" ||
      !["none","half","full"].includes(String(save.damage_on_success)) ||
      !["none","half","full"].includes(String(save.damage_on_failure)) ||
-     (isBurningHands && (!validBurningHandsObjectEffect ||
-       target.role!=="all_eligible_creatures" || area?.kind!=="self" || area?.shape!=="cone" ||
-       !isRecord(area.area_size) || area.area_size.length!==15 || area.area_size.unit!=="feet" ||
-       damage.type!=="fire" || damage.dice!=="3d6" ||
-       !isRecord(damage.per_slot_level) || damage.per_slot_level.dice!=="1d6" ||
-       damage.per_slot_level.type!=="fire" || save.ability!=="dexterity")) ||
-     (!isBurningHands && damage.per_slot_level!==undefined && damage.per_slot_level!==null)) {
+     (isBurningHands && (!validObjectIgnitionEffect || !validBurningHandsDamage)) ||
+     (isFireball && (!validObjectIgnitionEffect || !validFireballDamage)) ||
+     (!isAreaObjectIgnition && damage.per_slot_level!==undefined && damage.per_slot_level!==null)) {
     return fail("SPELL_ENGINE_AREA_SAVE_RECIPE_UNSUPPORTED","Alan büyüsü için creature ve yanıcı nesne tarifleri 2014 katalog kaydıyla eşleşmiyor.");
   }
 

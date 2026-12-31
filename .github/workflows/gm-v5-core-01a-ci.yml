@@ -47,6 +47,14 @@ on:
       - 'tests/gm-v5-core-01a/s02-scene-grid-distance-internal-2014.sql'
       - 'tests/gm-v5-core-01a/s02-movement-collision-23-families-2014.sql'
       - 'tests/gm-v5-core-01a/area-save-spells.sql'
+      - 'supabase/migrations/20261231192000_s02_fireball_point_sphere_flammable_objects_2014.sql'
+      - 'supabase/migrations/20261231192200_s02_fireball_corner_spread_2014.sql'
+      - 'supabase/migrations/20261231192500_v5_fireball_point_sphere_receipt_2014.sql'
+      - 'supabase/migrations/20261231193000_v5_fireball_atomic_ignition_owner_2014.sql'
+      - 'supabase/migrations/20261231193500_gm_v5_fireball_cast_context_v1.sql'
+      - 'supabase/migrations/20261231194000_gm_v5_fireball_cast_replay_query_v1.sql'
+      - 'supabase/functions/gm-v5-runtime/handler.ts'
+      - 'supabase/functions/_shared/gm-v5-runtime-integration.test.ts'
       - 'tests/gm-v5-core-01a/s02-scene-grid-distance-2014.sql'
       - 'supabase/migrations/20261229165114_s02_weapon_range_rules_2014.sql'
       - 'tests/gm-v5-core-01a/s02-weapon-range-2014.sql'
@@ -104,6 +112,14 @@ on:
       - 'tests/gm-v5-core-01a/s02-scene-grid-distance-internal-2014.sql'
       - 'tests/gm-v5-core-01a/s02-movement-collision-23-families-2014.sql'
       - 'tests/gm-v5-core-01a/area-save-spells.sql'
+      - 'supabase/migrations/20261231192000_s02_fireball_point_sphere_flammable_objects_2014.sql'
+      - 'supabase/migrations/20261231192200_s02_fireball_corner_spread_2014.sql'
+      - 'supabase/migrations/20261231192500_v5_fireball_point_sphere_receipt_2014.sql'
+      - 'supabase/migrations/20261231193000_v5_fireball_atomic_ignition_owner_2014.sql'
+      - 'supabase/migrations/20261231193500_gm_v5_fireball_cast_context_v1.sql'
+      - 'supabase/migrations/20261231194000_gm_v5_fireball_cast_replay_query_v1.sql'
+      - 'supabase/functions/gm-v5-runtime/handler.ts'
+      - 'supabase/functions/_shared/gm-v5-runtime-integration.test.ts'
       - 'tests/gm-v5-core-01a/s02-scene-grid-distance-2014.sql'
       - 'supabase/migrations/20261229165114_s02_weapon_range_rules_2014.sql'
       - 'tests/gm-v5-core-01a/s02-weapon-range-2014.sql'
@@ -532,6 +548,24 @@ jobs:
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231184500_s02_burning_hands_cone_save_receipts_2014.sql
       - name: Commit Burning Hands object ignition atomically with damage and resource use
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231185000_gm_v5_burning_hands_atomic_ignition_2014.sql
+
+      - name: Apply Fireball point-sphere targets and flammable object selector
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231192000_s02_fireball_point_sphere_flammable_objects_2014.sql
+
+      - name: Apply Fireball corner-spread geometry to creature and object targets
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231192200_s02_fireball_corner_spread_2014.sql
+
+      - name: Bind Fireball creature saves and object selection to one signed S-02 receipt
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231192500_v5_fireball_point_sphere_receipt_2014.sql
+
+      - name: Commit Fireball damage, upcast and object ignition atomically
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231193000_v5_fireball_atomic_ignition_owner_2014.sql
+
+      - name: Install service-only Fireball active-turn and scene context
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231193500_gm_v5_fireball_cast_context_v1.sql
+
+      - name: Install service-only idempotent Fireball replay receipt lookup
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231194000_gm_v5_fireball_cast_replay_query_v1.sql
       - name: Apply 2014 Death Saves state to mixed V5 and S-02 fixture
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226180000_death_saves_2014.sql
       - name: Apply 2014 server-owned healing spell effects

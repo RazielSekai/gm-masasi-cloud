@@ -108,6 +108,51 @@
       damage.save.damage_on_failure === 'full');
   }
 
+
+  function isFireballObjectIgnitionEffect(effect) {
+    return isObject(effect) && effect.effect_id === 'fireball_ignite_unattended_flammable_objects' &&
+      effect.kind === 'object_ignition' && isObject(effect.trigger) &&
+      effect.trigger.event_type === 'spell_cast' && effect.trigger.actor_role === 'caster' &&
+      effect.trigger.activation === 'automatic' && isObject(effect.target) &&
+      effect.target.entity_type === 'object' && effect.target.role === 'affected_object' &&
+      isObject(effect.target.area) && effect.target.area.kind === 'point' &&
+      effect.target.area.shape === 'sphere' && isObject(effect.target.area.area_size) &&
+      effect.target.area.area_size.unit === 'feet' && effect.target.area.area_size.radius === 20 &&
+      isObject(effect.details) && effect.details.excludes_worn_objects === true &&
+      effect.details.excludes_carried_objects === true && effect.details.ignites_flammable_objects === true;
+  }
+
+  function isFireballBundle(spell) {
+    if (!isObject(spell) || spell.id !== 'fireball' || spell.level !== 3 ||
+        !Array.isArray(spell.effects) || spell.effects.length !== 2) return false;
+    var damage = spell.effects.find(function (effect) {
+      return isObject(effect) && effect.effect_id === 'fireball_creature_save_damage';
+    });
+    var ignition = spell.effects.find(isFireballObjectIgnitionEffect);
+    var damageArea = damage && isObject(damage.target) ? damage.target.area : null;
+    var ignitionArea = ignition && isObject(ignition.target) ? ignition.target.area : null;
+    var range = isObject(damage && damage.target) ? (damage.target.range || {}) : {};
+    return !!(damage && ignition && damage.kind === 'damage' && isObject(damage.trigger) &&
+      damage.trigger.event_type === 'spell_cast' && damage.trigger.actor_role === 'caster' &&
+      damage.trigger.activation === 'automatic' && isObject(damage.target) &&
+      damage.target.entity_type === 'creature' && damage.target.role === 'all_eligible_creatures' &&
+      isObject(damageArea) && damageArea.kind === 'point' && damageArea.shape === 'sphere' &&
+      isObject(damageArea.area_size) && damageArea.area_size.unit === 'feet' && damageArea.area_size.radius === 20 &&
+      isObject(ignitionArea) && ignitionArea.kind === damageArea.kind && ignitionArea.shape === damageArea.shape &&
+      isObject(ignitionArea.area_size) && ignitionArea.area_size.unit === damageArea.area_size.unit &&
+      ignitionArea.area_size.radius === damageArea.area_size.radius &&
+      isObject(damage.damage) && damage.damage.type === 'fire' && damage.damage.dice === '8d6' &&
+      isObject(damage.damage.per_slot_level) && damage.damage.per_slot_level.dice === '1d6' &&
+      damage.damage.per_slot_level.type === 'fire' && isObject(damage.save) &&
+      damage.save.ability === 'dexterity' && damage.save.damage_on_success === 'half' &&
+      damage.save.damage_on_failure === 'full' &&
+      range.kind === 'point' && range.distance === 150 && range.unit === 'feet');
+  }
+
+  function isSupportedAreaObjectIgnitionBundle(spell) {
+    return isBurningHandsBundle(spell) || isFireballBundle(spell);
+  }
+
   function validateDefinition(spell) {
     if (!isObject(spell) || !cleanId(spell.id)) return { ok: false, code: 'SPELL_DEFINITION_INVALID', message: 'Büyü kaydı geçersiz.' };
     if (!Number.isInteger(spell.level) || spell.level < 0 || spell.level > 9) return { ok: false, code: 'SPELL_LEVEL_INVALID', message: 'Büyü seviyesi 0–9 arasında tam sayı olmalı.' };
@@ -117,9 +162,10 @@
     var seen = new Set();
     var objectEffects = spell.effects.filter(function (effect) { return effect && effect.kind === 'object_ignition'; });
     if ((spell.id === 'burning_hands' && !isBurningHandsBundle(spell)) ||
-        objectEffects.length && !isBurningHandsBundle(spell)) {
+        (spell.id === 'fireball' && !isFireballBundle(spell)) ||
+        (objectEffects.length && !isSupportedAreaObjectIgnitionBundle(spell))) {
       return { ok: false, code: 'OBJECT_IGNITION_RECIPE_UNSUPPORTED',
-        message: 'Nesne tutuşturma yalnız doğrulanmış 2014 Burning Hands tarifinde desteklenir.' };
+        message: 'Nesne tutuşturma yalnız doğrulanmış 2014 Burning Hands koni veya Fireball küre tarifinde desteklenir.' };
     }
     for (var i = 0; i < spell.effects.length; i++) {
       var effect = spell.effects[i];
@@ -138,7 +184,7 @@
   }
 
   function targetBounds(spell) {
-    if (isBurningHandsBundle(spell)) return { minimum: 0, maximum: MAX_TARGETS, self: true, area: true };
+    if (isSupportedAreaObjectIgnitionBundle(spell)) return { minimum: 0, maximum: MAX_TARGETS, self: true, area: true };
     var min = 0, max = 0, self = false, area = false;
     spell.effects.forEach(function (effect) {
       if (!isSpellCastEffect(effect)) return;

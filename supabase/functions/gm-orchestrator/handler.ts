@@ -130,6 +130,8 @@ const DND_5E_ROLL_REQUEST_INSTRUCTION = `D&D 5E 2014 — OYUNCUYA ÖZEL ZAR İST
 - Bu işaret S-02'ye saldırı d20'sini, isabet kontrolünü ve isabet varsa silah hasar zarını attırır. Saldırı bonusu, yeterlilik, hedef AC, d20 sonucu veya hasar toplamını sen hesaplama/uydurma. Gerçek S-02 makbuzu ve Combat Owner'ın HP uygulaması doğrulanmadan isabeti, hasarı veya HP değişikliğini olmuş gibi anlatma.
 - Yalnızca GM otomatik turunda 'start_v5_encounter' aracı sunuluyorsa ve sahnede gerçek, başlamış bir çatışma varsa bu aracı bir kez çağır. Salt tehdit, tartışma, gerilim veya olası çatışma yeterli değildir; düşmanca eylem/kaçınılmaz çatışma başlamış olmalıdır.
 - 'start_v5_encounter' sonucu 'created' veya 'already_active' değilse savaş başlamış gibi anlatma ve inisiyatif işaretleri üretme. Araç mevcut karşılaşmayı bulursa ikinci bir karşılaşma oluşturma.
+- 'cast_fireball' aracını yalnızca oyuncu gerçekten Alevtopu attığını açıkça seçtiğinde ve etkin karşılaşmada ilgili oyuncunun sırası geldiğinde çağır. Önce 'inspect_scene' ile sahneyi oku; merkez karesini 0 tabanlı ızgara koordinatı olarak, 150 fit menzil içinde seç. Üçüncü veya daha yüksek büyü yuvası seviyesini kullan; oyuncunun/karakterin erişimi veya aktif turu doğrulanmıyorsa aracı çağırma. Araç yalnızca committed/duplicate dönerse büyü çözülmüş sayılır. Hedef listesini, kurtulma zarlarını, hasarı veya tutuşan nesneleri kendin belirleme; Runtime/S-02 makbuzunu esas al. Sonuç rejected/conflict/unsupported ise büyü harcanmış veya hasar uygulanmış gibi anlatma.
+
 - Yeni karşılaşma başarıyla oluşturulduktan sonra yalnızca doğrulanmış oyuncu UUID'leri için ayrı inisiyatif istekleri üret. NPC inisiyatifi ve birleşik sıra Combat Owner/S-02 tarafından doğrulanmadan savaş sırasını veya tur sahibini uydurma.`;
 
 const DND_PLAY_LOOP_INSTRUCTION = `D&D 5E 2014 — EYLEM ÇÖZÜMLEME VE SAHNE KÖPRÜSÜ
@@ -512,6 +514,21 @@ const FUNCTION_DECLARATIONS = [
       additionalProperties: false,
     },
   },
+  {
+    type: "function",
+    name: "cast_fireball",
+    description: "Oyuncu açıkça Alevtopu attığında ve etkin karşılaşmada sırası olduğunda kullan. Önce inspect_scene ile sahneyi incele; büyünün merkez karesini ve kullanılacak yuva seviyesini seç. Yalnızca yuva seviyesi ve merkez koordinatını gönder. Hedefleri, kurtulma zarlarını, hasarı ve nesne tutuşmasını sunucu sahneden hesaplar. Araç committed/duplicate dönmeden büyünün atıldığını veya hasarın uygulandığını anlatma.",
+    parameters: {
+      type: "object",
+      properties: {
+        slot_level: { type: "integer", minimum: 3, maximum: 9 },
+        origin_x: { type: "integer", minimum: 0, maximum: 59 },
+        origin_y: { type: "integer", minimum: 0, maximum: 43 },
+      },
+      required: ["slot_level", "origin_x", "origin_y"],
+      additionalProperties: false,
+    },
+  },
 ];
 
 function isRecord(value: unknown): value is AnyRecord {
@@ -858,6 +875,15 @@ export function validateToolCall(name: unknown, args: unknown): AnyRecord {
     const reason = typeof args.reason === "string" ? args.reason.trim() : "";
     if (reason.length < 8 || reason.length > 400) throw new Error("invalid_encounter_start_reason");
     return { reason };
+  }
+  if (name === "cast_fireball") {
+    if (Object.keys(args).some((key) => !["slot_level", "origin_x", "origin_y"].includes(key)) ||
+        !Number.isSafeInteger(args.slot_level) || args.slot_level < 3 || args.slot_level > 9 ||
+        !Number.isSafeInteger(args.origin_x) || args.origin_x < 0 || args.origin_x > 59 ||
+        !Number.isSafeInteger(args.origin_y) || args.origin_y < 0 || args.origin_y > 43) {
+      throw new Error("invalid_fireball_cast_arguments");
+    }
+    return { slot_level: args.slot_level, origin_x: args.origin_x, origin_y: args.origin_y };
   }
   if (name === "search_story_archive" || name === "search_memory_archive") {
     if (Object.keys(args).some((key) => !["query", "limit"].includes(key))) throw new Error("unsupported_tool_argument");
@@ -2833,6 +2859,60 @@ export function createHandler(deps: Dependencies) {
       operation_id: operationId,
     };
   }
+  async function castFireball(
+    request: OrchestratorRequest,
+    authHeader: string,
+    supabaseUrl: string,
+    apiKey: string,
+    slotLevel: number,
+    originX: number,
+    originY: number,
+  ): Promise<AnyRecord> {
+    if (request.runtimeBridge || !request.gm_key) throw new Error("fireball_cast_requires_gm_turn");
+    const operationId = request.operation_id ?? request.request_id;
+    if (!UUID_RE.test(operationId)) throw new Error("fireball_cast_operation_id_invalid");
+    const runtimeUrl = supabaseUrl.replace(/\/+$/, "") + "/functions/v1/gm-v5-runtime";
+    const response = await fetchJson(deps.fetch, runtimeUrl, {
+      method: "POST",
+      headers: {
+        ...(authHeader ? { authorization: authHeader } : {}),
+        apikey: apiKey,
+        "content-type": "application/json",
+        accept: "application/json",
+      },
+      body: JSON.stringify({
+        protocol: "GM_GAME_COMMAND_V1",
+        action: "cast_fireball",
+        request_id: operationId,
+        operation_id: operationId,
+        idempotency_key: "gemini-fireball:" + request.room_code + ":" + operationId,
+        command_type: "combat.spell.fireball.cast",
+        payload: { slot_level: slotLevel, origin_x: originX, origin_y: originY },
+        room_auth: { room_code: request.room_code, gm_key: request.gm_key },
+      }),
+    }, timeoutMs, 96 * 1024);
+    if (response.status !== 200 || !isRecord(response.data) || response.data.protocol !== "GM_GAME_RESULT_V1") {
+      throw new Error("fireball_cast_runtime_http_" + response.status);
+    }
+    const status = String(response.data.status ?? "");
+    if (status !== "committed" && status !== "duplicate") {
+      throw new Error("fireball_cast_" + String(response.data.error_code ?? status ?? "rejected"));
+    }
+    const owner = isRecord(response.data.owner_result) ? response.data.owner_result : {};
+    return {
+      status,
+      spell_id: "fireball",
+      slot_level: slotLevel,
+      area_origin: { x: originX, y: originY },
+      target_actor_ids: Array.isArray(response.data.target_actor_ids) ? response.data.target_actor_ids : [],
+      object_entity_ids: Array.isArray(response.data.object_entity_ids) ? response.data.object_entity_ids : [],
+      committed_event_ids: Array.isArray(response.data.committed_event_ids) ? response.data.committed_event_ids : [],
+      resulting_revision: Number.isSafeInteger(response.data.resulting_revision) ? response.data.resulting_revision : null,
+      owner_status: typeof owner.status === "string" ? owner.status : status,
+      operation_id: operationId,
+    };
+  }
+
   async function sceneLocationRpc(
     rpcName: string,
     rpcArgs: AnyRecord,
@@ -3144,6 +3224,18 @@ export function createHandler(deps: Dependencies) {
           name: String(name),
           ...(typeof call.id === "string" && call.id ? { id: call.id } : {}),
           response: { ok: true, result: encounter },
+          elapsed_ms: now() - started,
+        };
+      }
+      if (name === "cast_fireball") {
+        const cast = await castFireball(
+          request, authHeader, supabaseUrl, apiKey,
+          Number(args.slot_level), Number(args.origin_x), Number(args.origin_y),
+        );
+        return {
+          name: String(name),
+          ...(typeof call.id === "string" && call.id ? { id: call.id } : {}),
+          response: { ok: true, result: cast },
           elapsed_ms: now() - started,
         };
       }
@@ -3609,6 +3701,7 @@ export function createHandler(deps: Dependencies) {
       const seenFunctionCallIds = new Set<string>();
       const seenModelStepKeys = new Set<string>();
       let functionCalls = 0;
+      let sceneInspected = false;
       let sceneWriteAttempted = false;
       let v4WriteAttempted = false;
       let v4SubmitRetryAttempted = false;
@@ -3635,7 +3728,8 @@ export function createHandler(deps: Dependencies) {
         // Player narrative bridge calls are read/narrative-only. Only the
         // authenticated GM-turn path receives the V5 encounter-start tool.
         const narrativeTools = FUNCTION_DECLARATIONS.filter((tool) => {
-          if (parsed.runtimeBridge && (tool.name === "start_v5_encounter" || SCENE_TOOL_NAMES.has(tool.name))) return false;
+          if (parsed.runtimeBridge && (tool.name === "start_v5_encounter" || tool.name === "cast_fireball" || SCENE_TOOL_NAMES.has(tool.name))) return false;
+          if (tool.name === "cast_fireball" && !sceneInspected) return false;
           if (SCENE_WRITE_TOOL_NAMES.has(tool.name) && sceneWriteAttempted) return false;
           if (tool.name === "get_adventure_evidence_context") {
             return adventureTransitionToolsEnabled && v4WriteSummary?.ok === true &&
@@ -4536,6 +4630,11 @@ export function createHandler(deps: Dependencies) {
                 args: call.arguments,
               }, parsed, authHeader, supabaseUrl, apiKey);
             }
+          }
+          if (result.name === "inspect_scene" && result.response.ok === true &&
+              isRecord(result.response.result) && result.response.result.status === "ok" &&
+              isRecord(result.response.result.scene)) {
+            sceneInspected = true;
           }
           trace.push({
             name: result.name,

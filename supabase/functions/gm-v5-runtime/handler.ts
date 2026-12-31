@@ -50,11 +50,11 @@ const SPELL_CAST_CAPABILITIES = ["combat.encounter.query", "combat.spell.cast"];
 
 type RuntimeCommand = {
   protocol: "GM_GAME_COMMAND_V1";
-  action: "execute" | "query_operation" | "query_active_encounter" | "resolve_initiative" | "apply_effects" | "cast_spell" | "apply_attack_receipt" | "apply_class_feature_receipt" | "apply_spell_receipt" | "advance_turn" | "query_opportunity_attacks" | "resolve_opportunity_attack" | "narrative.turn" | "narrative.gm_turn";
+  action: "execute" | "query_operation" | "query_active_encounter" | "resolve_initiative" | "apply_effects" | "cast_spell" | "cast_fireball" | "apply_attack_receipt" | "apply_class_feature_receipt" | "apply_spell_receipt" | "advance_turn" | "query_opportunity_attacks" | "resolve_opportunity_attack" | "narrative.turn" | "narrative.gm_turn";
   request_id: string;
   operation_id: string;
   idempotency_key?: string;
-  command_type?: "encounter.create" | "combat.effect.apply" | "combat.spell.cast" | "combat.attack.receipt.apply" | "combat.class_feature.receipt.apply" | "combat.spell.receipt.apply" | "combat.turn.advance" | "combat.opportunity_attacks.query" | "combat.opportunity_attack.resolve" | "narrative.turn" | "narrative.gm_turn";
+  command_type?: "encounter.create" | "combat.effect.apply" | "combat.spell.cast" | "combat.spell.fireball.cast" | "combat.attack.receipt.apply" | "combat.class_feature.receipt.apply" | "combat.spell.receipt.apply" | "combat.turn.advance" | "combat.opportunity_attacks.query" | "combat.opportunity_attack.resolve" | "narrative.turn" | "narrative.gm_turn";
   expected_revisions?: { combat: number | null };
   payload?: {
     npc_ids?: string[];
@@ -79,6 +79,8 @@ type RuntimeCommand = {
     area_origin_x?: number;
     area_origin_y?: number;
     area_direction?: string;
+    origin_x?: number;
+    origin_y?: number;
     receipt_id?: string;
     feature_key?: "second_wind" | "lay_on_hands" | "barbarian_rage";
     window_id?: string;
@@ -270,7 +272,7 @@ function validateCommand(value: unknown): RuntimeCommand {
   if (value.action !== undefined && value.action !== "execute" &&
       value.action !== "query_operation" && value.action !== "query_active_encounter" &&
       value.action !== "resolve_initiative" && value.action !== "apply_effects" &&
-      value.action !== "cast_spell" && value.action !== "apply_attack_receipt" && value.action !== "apply_class_feature_receipt" && value.action !== "apply_spell_receipt" && value.action !== "advance_turn" &&
+      value.action !== "cast_spell" && value.action !== "cast_fireball" && value.action !== "apply_attack_receipt" && value.action !== "apply_class_feature_receipt" && value.action !== "apply_spell_receipt" && value.action !== "advance_turn" &&
       value.action !== "query_opportunity_attacks" && value.action !== "resolve_opportunity_attack" && value.action !== "narrative.turn" &&
       value.action !== "narrative.gm_turn") {
     throw new Error("COMMAND_ACTION_INVALID");
@@ -306,6 +308,21 @@ function validateCommand(value: unknown): RuntimeCommand {
         npcIds.some((id) => typeof id !== "string" || !/^npc:[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) ||
         new Set(npcIds).size !== npcIds.length) {
       throw new Error("NARRATIVE_TURN_NPC_IDS_INVALID");
+    }
+  } else if (action === "cast_fireball") {
+    if (!onlyKeys(value.room_auth, ["room_code", "gm_key"]) ||
+        typeof value.room_auth.gm_key !== "string" ||
+        value.room_auth.gm_key.length < 16 || value.room_auth.gm_key.length > 256 ||
+        typeof value.idempotency_key !== "string" || !IDEM_RE.test(value.idempotency_key) ||
+        value.command_type !== "combat.spell.fireball.cast" ||
+        !isRecord(value.payload) || !onlyKeys(value.payload, ["slot_level","origin_x","origin_y"]) ||
+        !Number.isInteger(value.payload.slot_level) || Number(value.payload.slot_level)<3 || Number(value.payload.slot_level)>9 ||
+        !Number.isSafeInteger(value.payload.origin_x) || Number(value.payload.origin_x)<0 || Number(value.payload.origin_x)>59 ||
+        !Number.isSafeInteger(value.payload.origin_y) || Number(value.payload.origin_y)<0 || Number(value.payload.origin_y)>43) {
+      throw new Error("FIREBALL_CAST_COMMAND_INVALID");
+    }
+    if (value.request_id !== value.operation_id) {
+      throw new Error("FIREBALL_CAST_OPERATION_ID_MISMATCH");
     }
   } else if (action === "cast_spell") {
     if (!onlyKeys(value.room_auth, ["room_code", "gm_key"]) ||
@@ -350,9 +367,11 @@ function validateCommand(value: unknown): RuntimeCommand {
       }
       const ids=value.payload.save_target_actor_ids;
       const burningHands=value.payload.spell_id==="burning_hands";
+      const fireball=value.payload.spell_id==="fireball";
+      const areaObjectIgnition=burningHands||fireball;
       const validActorId=(id: unknown)=>typeof id==="string" && id.length>=1 && id.length<=100 &&
         (UUID_RE.test(id) || /^npc:[a-z0-9][a-z0-9_-]{1,78}$/.test(id));
-      if (!Array.isArray(ids) || ids.length>100 || (!burningHands && ids.length<1) ||
+      if (!Array.isArray(ids) || ids.length>100 || (!areaObjectIgnition && ids.length<1) ||
           ids.some((id: unknown)=>!validActorId(id)) || new Set(ids).size!==ids.length) {
         throw new Error("SPELL_CAST_AREA_SAVE_TARGET_IDS_INVALID");
       }
@@ -361,7 +380,12 @@ function validateCommand(value: unknown): RuntimeCommand {
           value.payload.save_effect_id!=="burning_hands_cone_dexterity_save_fire_damage")) {
         throw new Error("SPELL_CAST_BURNING_HANDS_CONE_INPUT_INVALID");
       }
-      if (!burningHands && value.payload.area_direction!==undefined) {
+      if (fireball && (!hasAreaOriginX || !hasAreaOriginY || ids.length!==0 ||
+          value.payload.save_effect_id!=="fireball_creature_save_damage" ||
+          value.payload.area_direction!==undefined)) {
+        throw new Error("SPELL_CAST_FIREBALL_SPHERE_INPUT_INVALID");
+      }
+      if (!areaObjectIgnition && value.payload.area_direction!==undefined) {
         throw new Error("SPELL_CAST_AREA_CONE_DIRECTION_ORPHANED");
       }
       if (typeof value.payload.save_effect_id!=="string" ||
@@ -1292,7 +1316,7 @@ async function callOwner(
   fetchImpl: Fetcher,
   supabaseUrl: string,
   serviceKey: string,
-  action: "execute" | "query_result" | "query_encounter" | "resolve_initiative" | "apply_effects" | "cast_spell" | "apply_attack_receipt" | "apply_class_feature_receipt" | "apply_spell_receipt" | "advance_turn" | "query_opportunity_attacks" | "resolve_opportunity_attack",
+  action: "execute" | "query_result" | "query_encounter" | "resolve_initiative" | "apply_effects" | "cast_spell" | "cast_fireball" | "apply_attack_receipt" | "apply_class_feature_receipt" | "apply_spell_receipt" | "advance_turn" | "query_opportunity_attacks" | "resolve_opportunity_attack",
   request: OwnerDigestInput & { request_id: string; request_digest: string },
   attestation: RuntimeAttestation,
 ): Promise<AnyRecord> {
@@ -1797,6 +1821,109 @@ export function createHandler(deps: Dependencies = {}) {
           resulting_revision:ownerResult.resulting_revision??null,
           effects:ownerResult.receipt && isRecord(ownerResult.receipt)
             ? ownerResult.receipt.effects ?? null : null,
+          scope:{room_id:scope.roomId,world_id:scope.worldId,campaign_id:scope.campaignId},
+          retry:{retryable:false,same_command_only:true,action:"query_operation",retry_after_ms:0},
+        });
+      }
+
+      if (command.action === "cast_fireball") {
+        // A timed-out retry must replay the committed S-02 receipt before
+        // consulting the now-advanced turn or scene revisions.
+        const replay=asRecord(await rpc(fetchImpl,supabaseUrl,serviceKey,
+          null,"gm_v5_get_fireball_cast_replay_v1",{
+            p_room_id:scope.roomId,
+            p_s02_receipt_id:command.request_id,
+            p_operation_id:command.operation_id,
+          }),"FIREBALL_CAST_REPLAY_INVALID");
+        if(replay.status==="duplicate") {
+          const saved=asRecord(replay.result,"FIREBALL_CAST_REPLAY_RESULT_INVALID");
+          return result("duplicate",command.operation_id,{
+            request_id:command.request_id,
+            spell_id:"fireball",
+            slot_level:Number(replay.slot_level??command.payload?.slot_level??3),
+            owner_result:saved,
+            encounter_id:saved.encounter_id??null,
+            resulting_revision:saved.resulting_revision??null,
+            target_actor_ids:saved.target_actor_ids??[],
+            object_entity_ids:saved.ignited_object_entity_ids??saved.object_entity_ids??[],
+            committed_event_ids:saved.committed_event_ids??[],
+            scope:{room_id:scope.roomId,world_id:scope.worldId,campaign_id:scope.campaignId},
+            retry:{retryable:false,same_command_only:true,action:"query_operation",retry_after_ms:0},
+          });
+        }
+        if(replay.status!=="not_found") {
+          return result(String(replay.status??"failure"),command.operation_id,{
+            request_id:command.request_id,
+            error_code:String(replay.error_code??"FIREBALL_CAST_REPLAY_LOOKUP_FAILED"),
+            retry:{retryable:false,same_command_only:true,action:"query_operation",retry_after_ms:0},
+          });
+        }
+        const context=asRecord(await rpc(fetchImpl,supabaseUrl,serviceKey,
+          null,"gm_v5_get_fireball_cast_context_v1",{
+            p_room_id:scope.roomId,p_world_id:scope.worldId,p_campaign_id:scope.campaignId,
+          }),"FIREBALL_CAST_CONTEXT_INVALID");
+        if(context.status!=="ready" ||
+           typeof context.encounter_id!=="string" || !UUID_RE.test(context.encounter_id) ||
+           !Number.isSafeInteger(context.encounter_revision) || Number(context.encounter_revision)<1 ||
+           typeof context.caster_member_id!=="string" || !UUID_RE.test(context.caster_member_id) ||
+           !Number.isSafeInteger(context.character_revision) || Number(context.character_revision)<1 ||
+           !Number.isSafeInteger(context.turn_revision) || Number(context.turn_revision)<1 ||
+           !Number.isSafeInteger(context.scene_revision) || Number(context.scene_revision)<1) {
+          return result(String(context.status??"rejected"),command.operation_id,{
+            request_id:command.request_id,
+            error_code:String(context.error_code??"FIREBALL_CAST_CONTEXT_NOT_READY"),
+            context_status:context.status??null,
+            retry:{retryable:false,same_command_only:true,action:"query_operation",retry_after_ms:0},
+          });
+        }
+        if(context.leveled_spell_cast===true) {
+          return result("rejected",command.operation_id,{
+            request_id:command.request_id,error_code:"SPELL_SLOT_LEVELLED_CAST_ALREADY_USED",
+            retry:{retryable:false,same_command_only:true,action:"query_operation",retry_after_ms:0},
+          });
+        }
+        const castCommand:RuntimeCommand={
+          protocol:"GM_GAME_COMMAND_V1",
+          action:"cast_spell",
+          request_id:command.request_id,
+          operation_id:command.operation_id,
+          idempotency_key:command.idempotency_key!,
+          command_type:"combat.spell.cast",
+          expected_revisions:{combat:Number(context.encounter_revision)},
+          room_auth:command.room_auth,
+          payload:{
+            encounter_id:String(context.encounter_id),
+            expected_revision:Number(context.encounter_revision),
+            caster_member_id:String(context.caster_member_id),
+            expected_character_revision:Number(context.character_revision),
+            expected_turn_revision:Number(context.turn_revision),
+            spell_id:"fireball",
+            slot_level:Number(command.payload?.slot_level),
+            components_validated:true,
+            attack_results:[],
+            effects:[],
+            s02_receipt_id:command.request_id,
+            save_target_actor_ids:[],
+            save_effect_id:"fireball_creature_save_damage",
+            expected_scene_revision:Number(context.scene_revision),
+            area_origin_x:Number(command.payload?.origin_x),
+            area_origin_y:Number(command.payload?.origin_y),
+          },
+        };
+        const signer=await readSigningKey(fetchImpl,supabaseUrl,serviceKey,env);
+        const built=await buildSpellCastOwnerRequest(castCommand,userId,scope);
+        const attestation=await signOwnerRequest(built.request,built.scopeDigest,signer,now);
+        const ownerResult=await callOwner(fetchImpl,supabaseUrl,serviceKey,"cast_spell",built.request,attestation);
+        return result(String(ownerResult.status??"failure"),command.operation_id,{
+          request_id:command.request_id,
+          owner_result:ownerResult,
+          spell_id:"fireball",
+          slot_level:Number(command.payload?.slot_level),
+          area_origin:{x:Number(command.payload?.origin_x),y:Number(command.payload?.origin_y)},
+          target_actor_ids:ownerResult.target_actor_ids??(isRecord(ownerResult.receipt)?ownerResult.receipt.target_actor_ids:[])??[],
+          object_entity_ids:ownerResult.object_entity_ids??ownerResult.ignited_object_entity_ids??[],
+          resulting_revision:ownerResult.resulting_revision??null,
+          committed_event_ids:ownerResult.committed_event_ids??[],
           scope:{room_id:scope.roomId,world_id:scope.worldId,campaign_id:scope.campaignId},
           retry:{retryable:false,same_command_only:true,action:"query_operation",retry_after_ms:0},
         });
