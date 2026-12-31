@@ -450,6 +450,8 @@ BEGIN
   -- Total cover blocks a cone ray from the selected grid intersection; partial cover does not block line of effect.
   v_scene:=jsonb_build_object(
     'type','han',
+    'width',24,
+    'height',18,
     'settings',jsonb_build_object('grid',true),
     'geometry',jsonb_build_object(
       'walls','[]'::jsonb,
