@@ -363,7 +363,7 @@ function validateCommand(value: unknown): RuntimeCommand {
           value.payload.save_effect_id!=="burning_hands_cone_dexterity_save_fire_damage")) {
         throw new Error("SPELL_CAST_BURNING_HANDS_CONE_INPUT_INVALID");
       }
-      if (fireball && (!hasAreaOriginX || !hasAreaOriginY ||
+      if (fireball && (!hasAreaOriginX || !hasAreaOriginY || ids.length!==0 ||
           value.payload.save_effect_id!=="fireball_creature_save_damage" ||
           value.payload.area_direction!==undefined)) {
         throw new Error("SPELL_CAST_FIREBALL_SPHERE_INPUT_INVALID");
