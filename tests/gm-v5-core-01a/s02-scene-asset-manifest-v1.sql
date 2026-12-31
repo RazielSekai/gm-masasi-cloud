@@ -132,7 +132,9 @@ BEGIN
   -- Current PostgREST stores JWT claims in request.jwt.claims JSON.
   -- Clear legacy scalar settings so this acceptance proves the modern path.
   PERFORM set_config('request.jwt.claim.role','',true);
-  PERFORM set_config('request.jwt.claim.sub','',true);
+  -- The isolated PostgreSQL CI fixture's auth.uid() shim reads the scalar sub
+  -- claim; keep it set while role resolution is deliberately JSON-only.
+  PERFORM set_config('request.jwt.claim.sub','71000000-0000-4000-8000-000000000001',true);
   PERFORM set_config(
     'request.jwt.claims',
     jsonb_build_object(
