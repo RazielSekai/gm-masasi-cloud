@@ -250,6 +250,8 @@ DECLARE
   v_cover jsonb;
   v_object_ids text[];
   v_fireball_result jsonb;
+  v_fireball_area_debug jsonb;
+  v_fireball_scene_debug jsonb;
   v_fireball_objects jsonb;
   v_fireball_context jsonb;
   v_fireball_replay jsonb;
@@ -424,6 +426,15 @@ BEGIN
        jsonb_build_array(jsonb_build_array(3,0,3,28)),true),
        revision=revision+1,scene_digest=repeat('9',64)
    WHERE room_id=v_room;
+  SELECT scene_json INTO v_fireball_scene_debug FROM gm_scene.room_scenes WHERE room_id=v_room;
+  IF gm_scene.fireball_cell_edge_clear_2014(v_fireball_scene_debug,2,4,3,4) THEN
+    RAISE EXCEPTION 'FIREBALL_DEBUG_SEALED_EDGE_WAS_CLEAR: walls=%',v_fireball_scene_debug #> '{geometry,walls}';
+  END IF;
+  v_fireball_area_debug:=gm_scene.fireball_area_reachable_cells_2014(v_fireball_scene_debug,2,4,4);
+  IF v_fireball_area_debug->>'status'<>'ready'
+     OR v_fireball_area_debug->'cells' ? '[3,4]'::jsonb THEN
+    RAISE EXCEPTION 'FIREBALL_DEBUG_SEALED_FLOODFILL_INCORRECT: %',v_fireball_area_debug;
+  END IF;
   v_fireball_result:=gm_s02.scene_fireball_point_sphere_area_target_ids_2014(
     v_room,v_encounter,v_pc_caster,2,4,4,30,false
   );
