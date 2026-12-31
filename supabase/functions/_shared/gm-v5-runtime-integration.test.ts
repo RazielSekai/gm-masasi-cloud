@@ -3853,6 +3853,9 @@ Deno.test("GM Runtime accepts Fireball only through the GM-authorized, scene-bou
         rpcCalls.push({ name: "room_scope", args });
         return json({ status: "found", room_id: ROOM_ID, world_id: WORLD_ID, campaign_id: CAMPAIGN_ID });
       }
+      if (url.endsWith("/rest/v1/rpc/gm_v5_get_fireball_cast_replay_v1")) {
+        return json({ status: "not_found", error_code: "FIREBALL_REPLAY_RECEIPT_NOT_FOUND" });
+      }
       if (url.endsWith("/rest/v1/rpc/gm_v5_get_fireball_cast_context_v1")) {
         rpcCalls.push({ name: "fireball_cast_context", args });
         return json({
@@ -3983,6 +3986,9 @@ Deno.test("GM Runtime rejects Fireball when a leveled spell has already been cas
       if (url.endsWith("/rest/v1/rpc/gm_v5_get_room_scope_v1")) {
         return json({ status: "found", room_id: ROOM_ID, world_id: WORLD_ID, campaign_id: CAMPAIGN_ID });
       }
+      if (url.endsWith("/rest/v1/rpc/gm_v5_get_fireball_cast_replay_v1")) {
+        return json({ status: "not_found", error_code: "FIREBALL_REPLAY_RECEIPT_NOT_FOUND" });
+      }
       if (url.endsWith("/rest/v1/rpc/gm_v5_get_fireball_cast_context_v1")) {
         return json({ status: "ready", leveled_spell_cast: true });
       }
@@ -4011,5 +4017,90 @@ Deno.test("GM Runtime rejects Fireball when a leveled spell has already been cas
   const body = await response.json();
   if (response.status !== 400 || body.error_code !== "SPELL_SLOT_LEVELLED_CAST_ALREADY_USED" || ownerCalls !== 0) {
     throw new Error("Fireball ignored the once-per-turn leveled spell restriction: " + JSON.stringify(body));
+  }
+});
+
+
+Deno.test("GM Runtime replays a committed Fireball receipt before checking the now-used turn", async () => {
+  const gmToken = "permanent-gm-access-token-for-fireball";
+  const gmKey = "room-gm-key-for-fireball-acceptance";
+  const requestId = "b1000000-0000-4000-8000-000000000093";
+  const operationId = "b2000000-0000-4000-8000-000000000093";
+  const replayCalls: Array<Record<string, unknown>> = [];
+  let contextCalls = 0;
+  let ownerCalls = 0;
+  const runtime = createRuntimeHandler({
+    env: runtimeEnv({} as JsonWebKey),
+    fetch: async (input, init = {}) => {
+      const url = String(input);
+      const args = typeof init.body === "string" ? JSON.parse(init.body) as Record<string, unknown> : {};
+      if (url.endsWith("/auth/v1/user")) return json({ id: USER_ID, is_anonymous: false });
+      if (url.endsWith("/rest/v1/rpc/dnd_get_gm_player_roster_v1")) {
+        if (args.p_room_code !== "ROOM01" || args.p_gm_key !== gmKey) {
+          throw new Error("Fireball replay did not authenticate the GM room.");
+        }
+        return json({ room_id: ROOM_ID, players: [{ id: "a1000000-0000-4000-8000-000000000093", display_name: "Raziel" }] });
+      }
+      if (url.endsWith("/rest/v1/rpc/gm_v5_get_room_scope_v1")) {
+        return json({ status: "found", room_id: ROOM_ID, world_id: WORLD_ID, campaign_id: CAMPAIGN_ID });
+      }
+      if (url.endsWith("/rest/v1/rpc/gm_v5_get_fireball_cast_replay_v1")) {
+        replayCalls.push(args);
+        return json({
+          status: "duplicate",
+          operation_id: operationId,
+          spell_id: "fireball",
+          slot_level: 4,
+          result: {
+            spell_id: "fireball",
+            slot_level: 4,
+            replayed: true,
+            resulting_revision: 12,
+            target_actor_ids: ["npc:guard"],
+            ignited_object_entity_ids: ["corner-firewood"],
+            ignited_object_count: 1,
+            committed_event_ids: ["c9000000-0000-4000-8000-000000000093"],
+          },
+        });
+      }
+      if (url.endsWith("/rest/v1/rpc/gm_v5_get_fireball_cast_context_v1")) {
+        contextCalls += 1;
+        throw new Error("A committed replay must not read the advanced turn context.");
+      }
+      if (url.endsWith("/functions/v1/gm-v5-combat-owner")) {
+        ownerCalls += 1;
+        throw new Error("A committed replay must not dispatch another Combat Owner cast.");
+      }
+      throw new Error("Unexpected Fireball replay dependency: " + url);
+    },
+  });
+  const response = await runtime(new Request("https://edge.example/functions/v1/gm-v5-runtime", {
+    method: "POST",
+    headers: {
+      Origin: "https://game.example",
+      Authorization: "Bearer " + gmToken,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      protocol: "GM_GAME_COMMAND_V1",
+      action: "cast_fireball",
+      request_id: requestId,
+      operation_id: operationId,
+      idempotency_key: "gemini-fireball:ROOM01:" + operationId,
+      command_type: "combat.spell.fireball.cast",
+      room_auth: { room_code: "ROOM01", gm_key: gmKey },
+      payload: { slot_level: 4, origin_x: 5, origin_y: 6 },
+    }),
+  }));
+  const body = await response.json();
+  if (response.status !== 200 || body.status !== "duplicate" ||
+      body.operation_id !== operationId || body.spell_id !== "fireball" ||
+      body.slot_level !== 4 || body.resulting_revision !== 12 ||
+      JSON.stringify(body.object_entity_ids) !== JSON.stringify(["corner-firewood"]) ||
+      replayCalls.length !== 1 || replayCalls[0].p_room_id !== ROOM_ID ||
+      replayCalls[0].p_s02_receipt_id !== requestId ||
+      replayCalls[0].p_operation_id !== operationId ||
+      contextCalls !== 0 || ownerCalls !== 0) {
+    throw new Error("Committed Fireball retry was not replayed without a second cast: " + JSON.stringify(body));
   }
 });
