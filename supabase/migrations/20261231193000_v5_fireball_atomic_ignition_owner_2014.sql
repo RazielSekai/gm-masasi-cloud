@@ -167,7 +167,7 @@ BEGIN
   v_old := $old$  IF p_spell_id='burning_hands' THEN
     v_message:=v_message||' · Tutuşan nesne: '||cardinality(v_object_ids)||'.';$old$;
   v_new := $new$  IF p_spell_id IN ('burning_hands','fireball') THEN
-    v_message:=v_message||' · Tutuşan nesne: '||cardinality(v_object_ids)||'.'$new$;
+    v_message:=v_message||' · Tutuşan nesne: '||cardinality(v_object_ids)||'.';$new$;
   IF position(v_old in v_definition)=0 THEN RAISE EXCEPTION 'FIREBALL_OWNER_MESSAGE_PATCH_FAILED'; END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
