@@ -70,7 +70,7 @@ BEGIN
      OR v_owner_definition NOT ILIKE '%target_actor_ids%' THEN
     RAISE EXCEPTION 'AREA_SAVE_ATOMIC_OWNER_VALIDATION_MISSING';
   END IF;
-  IF v_scene_helper_definition NOT ILIKE '%gm_scene.room_scenes%' OR v_scene_helper_definition NOT ILIKE '%scene_grid_distance_internal_2014%' OR v_scene_helper_definition NOT ILIKE '%S02_SCENE_AREA_ROSTER_NOT_EXACT%' THEN
+  IF v_scene_helper_definition NOT ILIKE '%gm_scene.room_scenes%' OR v_scene_helper_definition NOT ILIKE '%scene_grid_distance_internal_2014%' OR v_scene_helper_definition NOT ILIKE '%movement_cell_open_2014%' OR v_scene_helper_definition NOT ILIKE '%line_of_sight_clear_2014%' OR v_scene_helper_definition NOT ILIKE '%S02_SCENE_AREA_ROSTER_NOT_EXACT%' OR v_scene_helper_definition NOT ILIKE '%S02_SCENE_AREA_LINE_OF_EFFECT_UNSUPPORTED%' THEN
     RAISE EXCEPTION 'AREA_SAVE_SCENE_TARGET_DERIVATION_MISSING';
   END IF;
   IF v_owner_definition NOT ILIKE '%gm_scene.room_scenes%' OR v_owner_definition NOT ILIKE '%SPELL_AREA_SAVE_SCENE_REVISION_CHANGED%' THEN

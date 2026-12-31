@@ -15,6 +15,22 @@ DECLARE
  v_actor_id text;
  v_distance jsonb;
  v_target_ids text[]:=ARRAY[]::text[];
+ v_caster_state gm_combat.combatant_states%ROWTYPE;
+ v_target_state gm_combat.combatant_states%ROWTYPE;
+ v_caster_token jsonb;
+ v_target_token jsonb;
+ v_caster_size integer;
+ v_target_size integer;
+ v_caster_x integer;
+ v_caster_y integer;
+ v_target_x integer;
+ v_target_y integer;
+ v_from_x integer;
+ v_from_y integer;
+ v_to_x integer;
+ v_to_y integer;
+ v_has_line_of_effect boolean;
+ v_open boolean;
 BEGIN
  IF p_room_id IS NULL OR p_encounter_id IS NULL OR coalesce(btrim(p_caster_actor_id),'')=''
     OR p_radius_cells NOT BETWEEN 1 AND 12 OR p_exclude_caster IS NULL THEN
@@ -28,6 +44,10 @@ BEGIN
  IF v_scene.scene_json #>> '{settings,grid}' IS DISTINCT FROM 'true'
     OR jsonb_typeof(v_scene.scene_json->'entities') IS DISTINCT FROM 'array' THEN
   RETURN jsonb_build_object('status','rejected','error_code','S02_SCENE_AREA_GRID_REQUIRED','scene_revision',v_scene.revision);
+ END IF;
+ IF coalesce(v_scene.scene_json->>'type','') NOT IN ('orman','magara','han','zindan') THEN
+  RETURN jsonb_build_object('status','unsupported','error_code','S02_SCENE_AREA_LINE_OF_EFFECT_UNSUPPORTED',
+    'scene_type',v_scene.scene_json->>'type','scene_revision',v_scene.revision);
  END IF;
  SELECT count(*) INTO v_combatant_count FROM gm_combat.combatant_states
   WHERE room_id=p_room_id AND encounter_id=p_encounter_id AND actor_type IN ('player','npc');
@@ -52,35 +72,99 @@ BEGIN
     ) THEN
   RETURN jsonb_build_object('status','rejected','error_code','S02_SCENE_AREA_ROSTER_NOT_EXACT','scene_revision',v_scene.revision);
  END IF;
- FOR v_actor_id IN
-  SELECT actor_id FROM gm_combat.combatant_states
-   WHERE room_id=p_room_id AND encounter_id=p_encounter_id AND actor_type IN ('player','npc')
-   ORDER BY actor_id
+
+ SELECT * INTO v_caster_state FROM gm_combat.combatant_states
+  WHERE room_id=p_room_id AND encounter_id=p_encounter_id AND actor_id=p_caster_actor_id;
+ IF NOT FOUND THEN RETURN jsonb_build_object('status','rejected','error_code','S02_SCENE_AREA_CASTER_NOT_IN_ROSTER','scene_revision',v_scene.revision); END IF;
+ SELECT e.value INTO v_caster_token FROM jsonb_array_elements(v_scene.scene_json->'entities') e(value)
+  WHERE e.value->>'actorId'=p_caster_actor_id;
+ IF coalesce(v_caster_token->>'x','') !~ '^[0-9]{1,3}$'
+    OR coalesce(v_caster_token->>'y','') !~ '^[0-9]{1,3}$'
+    OR (v_caster_state.actor_type='player' AND v_caster_token->>'kind'<>'pc')
+    OR (v_caster_state.actor_type='npc' AND v_caster_token->>'kind'='pc') THEN
+  RETURN jsonb_build_object('status','rejected','error_code','S02_SCENE_AREA_CASTER_TOKEN_INVALID','scene_revision',v_scene.revision);
+ END IF;
+ v_caster_x:=(v_caster_token->>'x')::integer;
+ v_caster_y:=(v_caster_token->>'y')::integer;
+ v_caster_size:=gm_s02.scene_grid_footprint_cells_2014(v_caster_state.actor_type,v_caster_state.sheet_snapshot);
+ IF v_caster_size IS NULL OR v_caster_size NOT BETWEEN 1 AND 4 THEN
+  RETURN jsonb_build_object('status','rejected','error_code','S02_SCENE_AREA_CASTER_SIZE_INVALID','scene_revision',v_scene.revision);
+ END IF;
+ BEGIN
+  v_open:=gm_scene.movement_cell_open_2014(p_room_id,p_encounter_id,v_scene.scene_json,
+    v_caster_x,v_caster_y,v_caster_size,p_caster_actor_id);
+ EXCEPTION WHEN OTHERS THEN
+  RETURN jsonb_build_object('status','rejected','error_code','S02_SCENE_AREA_MOVEMENT_GEOMETRY_INVALID','scene_revision',v_scene.revision);
+ END;
+ IF NOT coalesce(v_open,false) THEN
+  RETURN jsonb_build_object('status','rejected','error_code','S02_SCENE_AREA_CASTER_TOKEN_BLOCKED','scene_revision',v_scene.revision);
+ END IF;
+
+ FOR v_actor_id IN SELECT actor_id FROM gm_combat.combatant_states
+  WHERE room_id=p_room_id AND encounter_id=p_encounter_id AND actor_type IN ('player','npc') ORDER BY actor_id
  LOOP
   IF p_exclude_caster AND v_actor_id=p_caster_actor_id THEN CONTINUE; END IF;
-  IF v_actor_id=p_caster_actor_id THEN
-   v_target_ids:=array_append(v_target_ids,v_actor_id);
-   CONTINUE;
-  END IF;
+  IF v_actor_id=p_caster_actor_id THEN v_target_ids:=array_append(v_target_ids,v_actor_id); CONTINUE; END IF;
   v_distance:=gm_s02.scene_grid_distance_internal_2014(p_room_id,p_encounter_id,p_caster_actor_id,v_actor_id);
   IF v_distance->>'status' IS DISTINCT FROM 'ok'
      OR coalesce(v_distance->>'scene_revision','') !~ '^[1-9][0-9]*$'
      OR (v_distance->>'scene_revision')::bigint IS DISTINCT FROM v_scene.revision
      OR coalesce(v_distance->>'distance_cells','') !~ '^[0-9]+$' THEN
-   RETURN jsonb_build_object('status','rejected','error_code','S02_SCENE_AREA_TOKEN_INVALID',
-     'actor_id',v_actor_id,'scene_revision',v_scene.revision);
+   RETURN jsonb_build_object('status','rejected','error_code','S02_SCENE_AREA_TOKEN_INVALID','actor_id',v_actor_id,'scene_revision',v_scene.revision);
   END IF;
   IF (v_distance->>'distance_cells')::integer<=p_radius_cells THEN
-   v_target_ids:=array_append(v_target_ids,v_actor_id);
+   SELECT * INTO v_target_state FROM gm_combat.combatant_states
+    WHERE room_id=p_room_id AND encounter_id=p_encounter_id AND actor_id=v_actor_id;
+   SELECT e.value INTO v_target_token FROM jsonb_array_elements(v_scene.scene_json->'entities') e(value)
+    WHERE e.value->>'actorId'=v_actor_id;
+   IF coalesce(v_target_token->>'x','') !~ '^[0-9]{1,3}$'
+      OR coalesce(v_target_token->>'y','') !~ '^[0-9]{1,3}$'
+      OR (v_target_state.actor_type='player' AND v_target_token->>'kind'<>'pc')
+      OR (v_target_state.actor_type='npc' AND v_target_token->>'kind'='pc') THEN
+    RETURN jsonb_build_object('status','rejected','error_code','S02_SCENE_AREA_TARGET_TOKEN_INVALID','actor_id',v_actor_id,'scene_revision',v_scene.revision);
+   END IF;
+   v_target_x:=(v_target_token->>'x')::integer;
+   v_target_y:=(v_target_token->>'y')::integer;
+   v_target_size:=gm_s02.scene_grid_footprint_cells_2014(v_target_state.actor_type,v_target_state.sheet_snapshot);
+   IF v_target_size IS NULL OR v_target_size NOT BETWEEN 1 AND 4 THEN
+    RETURN jsonb_build_object('status','rejected','error_code','S02_SCENE_AREA_TARGET_SIZE_INVALID','actor_id',v_actor_id,'scene_revision',v_scene.revision);
+   END IF;
+   BEGIN
+    v_open:=gm_scene.movement_cell_open_2014(p_room_id,p_encounter_id,v_scene.scene_json,
+      v_target_x,v_target_y,v_target_size,v_actor_id);
+   EXCEPTION WHEN OTHERS THEN
+    RETURN jsonb_build_object('status','rejected','error_code','S02_SCENE_AREA_MOVEMENT_GEOMETRY_INVALID','actor_id',v_actor_id,'scene_revision',v_scene.revision);
+   END;
+   IF NOT coalesce(v_open,false) THEN
+    RETURN jsonb_build_object('status','rejected','error_code','S02_SCENE_AREA_TARGET_TOKEN_BLOCKED','actor_id',v_actor_id,'scene_revision',v_scene.revision);
+   END IF;
+   v_has_line_of_effect:=false;
+   FOR v_from_x IN v_caster_x..v_caster_x+v_caster_size-1 LOOP
+    FOR v_from_y IN v_caster_y..v_caster_y+v_caster_size-1 LOOP
+     FOR v_to_x IN v_target_x..v_target_x+v_target_size-1 LOOP
+      FOR v_to_y IN v_target_y..v_target_y+v_target_size-1 LOOP
+       BEGIN
+        v_has_line_of_effect:=gm_scene.line_of_sight_clear_2014(v_scene.scene_json,v_from_x,v_from_y,v_to_x,v_to_y);
+       EXCEPTION WHEN OTHERS THEN
+        RETURN jsonb_build_object('status','rejected','error_code','S02_SCENE_AREA_SIGHT_DATA_INVALID','actor_id',v_actor_id,'scene_revision',v_scene.revision);
+       END;
+       EXIT WHEN coalesce(v_has_line_of_effect,false);
+      END LOOP; EXIT WHEN coalesce(v_has_line_of_effect,false);
+     END LOOP; EXIT WHEN coalesce(v_has_line_of_effect,false);
+    END LOOP; EXIT WHEN coalesce(v_has_line_of_effect,false);
+   END LOOP;
+   IF coalesce(v_has_line_of_effect,false) THEN v_target_ids:=array_append(v_target_ids,v_actor_id); END IF;
   END IF;
  END LOOP;
- RETURN jsonb_build_object('status','ready','scene_revision',v_scene.revision,'target_actor_ids',to_jsonb(v_target_ids),
-  'target_selection','server_scene_authoritative','distance_rule','2014_grid_nearest_occupied_square');
+ RETURN jsonb_build_object('status','ready','scene_revision',v_scene.revision,
+  'target_actor_ids',to_jsonb(v_target_ids),'target_selection','server_scene_authoritative',
+  'distance_rule','2014_grid_nearest_occupied_square','line_of_effect','line_of_sight_clear_2014');
 END;
 $function$;
 ALTER FUNCTION gm_s02.scene_self_area_target_ids_2014(uuid,uuid,text,integer,boolean) OWNER TO postgres;
 REVOKE ALL ON FUNCTION gm_s02.scene_self_area_target_ids_2014(uuid,uuid,text,integer,boolean)
  FROM PUBLIC,anon,authenticated,service_role;
+
 
 CREATE OR REPLACE FUNCTION public.s02_roll_gm_spell_area_save_v1(
   p_room_id uuid,p_world_id uuid,p_campaign_id uuid,p_encounter_id uuid,

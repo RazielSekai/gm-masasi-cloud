@@ -869,13 +869,14 @@ export async function preflightSpellAreaSaveCast(
     const state=targetStateById.get(targetId)!;
     const result=resultsById.get(targetId)!;
     const row=saveByTarget.get(targetId)!;
+    const natural=row.natural;
     if(row.kind!=="saving_throw" || row.scope!=="target" || row.effect_id!==effectId ||
        row.spell_id!==payload.spell_id || row.target_id!==targetId ||
        row.target_state_revision!==state.state_revision ||
        canonicalSavingAbility(row.ability)!==saveAbility || row.dc!==saveDc ||
        !sameNumber(row.total,result.total) || row.success!==result.success ||
        row.receipt_id!==result.receipt_id || row.auto_failure!==result.auto_failure ||
-       !Number.isSafeInteger(row.natural) || row.natural<1 || row.natural>20 ||
+       typeof natural!=="number" || !Number.isSafeInteger(natural) || natural<1 || natural>20 ||
        !Array.isArray(row.dice)) {
       return fail("SPELL_ENGINE_AREA_TARGET_SAVE_RECEIPT_INVALID","Hedef kurtulma makbuzu kendi snapshot'ı veya sonucu ile eşleşmiyor.",409);
     }
@@ -937,15 +938,18 @@ export async function preflightSpellAreaSaveCast(
   for(const draft of drafts) {
     if(!isRecord(draft) || typeof draft.targetActorId!=="string" ||
        !resolvedTargetIds.includes(draft.targetActorId) || seenTargets.has(draft.targetActorId) ||
-       draft.effectId!==effectId || draft.eventType!=="damage" || !isRecord(draft.payload) ||
-       !Number.isSafeInteger(draft.payload.amount) || draft.payload.amount<0 ||
-       draft.payload.damageType!==damage.type) {
+       draft.effectId!==effectId || draft.eventType!=="damage" || !isRecord(draft.payload)) {
+      return fail("SPELL_RESOLVER_AREA_EFFECT_INVALID","Resolver hedef başına bir adet doğrulanmış hasar olayı üretmedi.");
+    }
+    const amount=draft.payload.amount;
+    const damageType=draft.payload.damageType;
+    if(typeof amount!=="number" || !Number.isSafeInteger(amount) || amount<0 || damageType!==damage.type) {
       return fail("SPELL_RESOLVER_AREA_EFFECT_INVALID","Resolver hedef başına bir adet doğrulanmış hasar olayı üretmedi.");
     }
     seenTargets.add(draft.targetActorId);
     ownerEffects.push({
       effect_id:effectId,target_actor_id:draft.targetActorId,
-      amount:draft.payload.amount,damage_type:draft.payload.damageType,
+      amount,damage_type:damageType,
     });
   }
   if(seenTargets.size!==resolvedTargetIds.length || ownerEffects.length!==resolvedTargetIds.length) {
