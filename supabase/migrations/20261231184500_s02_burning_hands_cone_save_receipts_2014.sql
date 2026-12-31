@@ -161,7 +161,7 @@ BEGIN
        OR v_parent.result->'target_actor_ids' IS DISTINCT FROM to_jsonb(v_target_actor_ids)
        OR v_parent.result->>'area_direction' IS DISTINCT FROM p_area_direction
        OR v_parent.result->'area_origin' IS DISTINCT FROM
-          CASE WHEN p_area_origin_x IS NULL THEN NULL ELSE jsonb_build_array(p_area_origin_x,p_area_origin_y) END THEN
+          (CASE WHEN p_area_origin_x IS NULL THEN NULL ELSE jsonb_build_array(p_area_origin_x,p_area_origin_y) END) THEN
       RETURN jsonb_build_object('status','conflict','error_code','S02_SPELL_AREA_SAVE_OPERATION_REUSE');
     END IF;
     RETURN v_parent.result;
