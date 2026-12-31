@@ -1,7 +1,7 @@
 -- D&D 5e 2014 cone geometry over the shared 5-foot scene grid.
 -- The cone uses a GM-selected cast direction; no persistent token-facing guess is made.
--- A grid cell is included when its centre lies inside the 2014 cone triangle:
--- width at forward distance d is d (half-width d/2).
+-- A 5-foot grid cell is included when its square has positive-area overlap
+-- with the exact 2014 cone triangle; width at forward distance d equals d.
 BEGIN;
 
 CREATE OR REPLACE FUNCTION gm_s02.cone_cell_intersects_2014(
@@ -85,8 +85,8 @@ BEGIN
       WHEN 1 THEN v_axis_x:=1; v_axis_y:=0;
       WHEN 2 THEN v_axis_x:=0; v_axis_y:=1;
       WHEN 3 THEN
-        v_edge_x:=v_tip_x-p_origin_x;
-        v_edge_y:=v_tip_y-p_origin_y;
+        v_edge_x:=v_left_x-p_origin_x;
+        v_edge_y:=v_left_y-p_origin_y;
         v_axis_x:=-v_edge_y; v_axis_y:=v_edge_x;
       WHEN 4 THEN
         v_edge_x:=v_right_x-v_left_x;
@@ -212,7 +212,8 @@ BEGIN
     RETURN jsonb_build_object('status','rejected','error_code','S02_SCENE_CONE_CASTER_SIZE_INVALID');
   END IF;
 
-  -- The spell's point of origin is the centre of the caster's occupied grid footprint.
+  -- Deterministic origin policy for this first grid slice: caster-footprint centre.
+  -- The cast direction is explicit; no inferred token-facing value is used.
   v_origin_x:=v_caster_x+v_caster_size/2.0;
   v_origin_y:=v_caster_y+v_caster_size/2.0;
 
