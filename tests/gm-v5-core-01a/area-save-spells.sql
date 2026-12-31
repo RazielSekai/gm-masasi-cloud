@@ -316,7 +316,23 @@ BEGIN
      OR v_result->>'area_shape'<>'cone'
      OR v_result->>'area_direction'<>'south'
      OR v_result->>'cone_grid_policy'<>'occupied_5ft_cell_intersects_2014_cone_template'
-     OR coalesce(v_result->>'scene_revision','') !~ '^[1-9][0-9]*
+     OR coalesce(v_result->>'scene_revision','') !~ '^[1-9][0-9]*$'
+     OR jsonb_typeof(v_result->'target_actor_ids') IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'AREA_CONE_SCENE_TARGET_SELECTOR_NOT_READY: %',v_result;
+  END IF;
+  IF (v_result->'target_actor_ids') ? v_pc_caster THEN
+    RAISE EXCEPTION 'AREA_CONE_CASTER_ORIGIN_SHOULD_BE_EXCLUDED';
+  END IF;
+  IF NOT ((v_result->'target_actor_ids') ? v_npc_clear)
+     OR (v_result->'target_actor_ids') ? v_npc_wall
+     OR (v_result->'target_actor_ids') ? v_pc_near THEN
+    RAISE EXCEPTION 'AREA_CONE_SCENE_TARGETS_DID_NOT_RESPECT_DIRECTION_OR_WALL: %',v_result;
+  END IF;
+
+  RAISE NOTICE 'PASS: cone selector includes the unobstructed creature in its direction and excludes the caster, off-axis creature and wall-hidden creature.';
+END;
+$area_scene_geometry$;
+ROLLBACK;
 
 -- The direction is supplied by the cast command; no token-facing fallback is permitted.
 DO $cone_area_geometry$
