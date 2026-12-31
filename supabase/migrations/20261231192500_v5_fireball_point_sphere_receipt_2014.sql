@@ -287,6 +287,24 @@ BEGIN
   IF position(v_old in v_definition)=0 THEN RAISE EXCEPTION 'FIREBALL_S02_EMPTY_TARGET_ARRAY_PATCH_FAILED'; END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
+  -- Fireball target IDs are never accepted from the caller. Use the scene-derived
+  -- corner-spread set as the canonical target list for the per-target save loop.
+  v_old:=$old$    IF v_derived_target_ids IS DISTINCT FROM v_target_actor_ids THEN
+      RETURN jsonb_build_object('status','rejected','error_code','S02_SPELL_AREA_TARGET_SET_NOT_SCENE_DERIVED',
+        'scene_revision',v_scene.revision,'expected_target_actor_ids',to_jsonb(v_derived_target_ids));
+    END IF;$old$;
+  v_new:=$new$    IF p_spell_id='fireball' THEN
+      IF cardinality(v_target_actor_ids)<>0 THEN
+        RETURN jsonb_build_object('status','rejected','error_code','S02_SPELL_AREA_FIREBALL_CLIENT_TARGETS_FORBIDDEN');
+      END IF;
+      v_target_actor_ids:=v_derived_target_ids;
+    ELSIF v_derived_target_ids IS DISTINCT FROM v_target_actor_ids THEN
+      RETURN jsonb_build_object('status','rejected','error_code','S02_SPELL_AREA_TARGET_SET_NOT_SCENE_DERIVED',
+        'scene_revision',v_scene.revision,'expected_target_actor_ids',to_jsonb(v_derived_target_ids));
+    END IF;$new$;
+  IF position(v_old in v_definition)=0 THEN RAISE EXCEPTION 'FIREBALL_S02_TARGETS_SERVER_DERIVE_PATCH_FAILED'; END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
   v_old:='  v_response:=jsonb_build_object(';
   v_new:='  IF p_spell_id=''fireball'' THEN'||E'\n'||
          '    v_object_selection:=gm_s02.scene_point_sphere_flammable_object_ids_2014('||E'\n'||
