@@ -2965,7 +2965,7 @@ test("Gemini narrative-only completion gets one forced V4 submit retry before th
 });
 
 
-test("missing Gemini narrative is recovered from the same verified turn before V4 persistence", async () => {
+test("natural-language location entry automatically prepares the map before V4 persistence", async () => {
   const memory = {
     version: 1, revision: 3, last_checkpoint_turn: 0, last_checkpoint_revision: 0,
     checkpoint: null, campaign: "Razielin İntikamı", scene: "Külkapanı Hanı",
