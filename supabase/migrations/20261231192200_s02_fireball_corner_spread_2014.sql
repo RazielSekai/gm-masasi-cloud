@@ -334,6 +334,99 @@ BEGIN
 END;
 $fireball_target_selector$;
 
+-- Fireball's unattended-flammable-object selector must consume the very same
+-- corner-spread cell set as its creature selector. A direct origin-to-object
+-- line would incorrectly miss unattended tinder around a short wall.
+DO $fireball_object_selector$
+DECLARE
+  v_definition text;
+  v_old text;
+  v_new text;
+BEGIN
+  v_definition:=pg_get_functiondef(
+    'gm_s02.scene_point_sphere_flammable_object_ids_2014(uuid,uuid,text,integer,integer,integer,integer)'::regprocedure
+  );
+
+  v_old:='  v_line_of_effect boolean;';
+  v_new:=v_old||E'\n  v_fireball_area jsonb;\n  v_fireball_cells jsonb;';
+  IF position(v_old in v_definition)=0 THEN
+    RAISE EXCEPTION 'FIREBALL_OBJECT_SELECTOR_DECLARATION_PATCH_FAILED';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  v_old:=$old$  IF NOT FOUND OR v_scene.revision IS DISTINCT FROM (v_point_check->>'scene_revision')::bigint THEN
+    RETURN jsonb_build_object('status','conflict','error_code','S02_SCENE_SPHERE_OBJECT_SCENE_REVISION_CHANGED');
+  END IF;$old$;
+  v_new:=$new$  IF NOT FOUND OR v_scene.revision IS DISTINCT FROM (v_point_check->>'scene_revision')::bigint THEN
+    RETURN jsonb_build_object('status','conflict','error_code','S02_SCENE_SPHERE_OBJECT_SCENE_REVISION_CHANGED');
+  END IF;
+
+  v_fireball_area:=gm_scene.fireball_area_reachable_cells_2014(
+    v_scene.scene_json,p_origin_x,p_origin_y,p_radius_cells
+  );
+  IF v_fireball_area->>'status' IS DISTINCT FROM 'ready'
+     OR jsonb_typeof(v_fireball_area->'cells') IS DISTINCT FROM 'array' THEN
+    RETURN jsonb_build_object('status','rejected',
+      'error_code',coalesce(v_fireball_area->>'error_code','S02_FIREBALL_OBJECT_SPREAD_UNAVAILABLE'),
+      'scene_revision',v_scene.revision);
+  END IF;
+  v_fireball_cells:=v_fireball_area->'cells';$new$;
+  IF position(v_old in v_definition)=0 THEN
+    RAISE EXCEPTION 'FIREBALL_OBJECT_SELECTOR_FLOODFILL_BINDING_PATCH_FAILED';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  v_old:=$old$        ) AND power((v_cell_x+0.5)-(p_origin_x+0.5),2)
+              +power((v_cell_y+0.5)-(p_origin_y+0.5),2)<=power(p_radius_cells,2) THEN
+          v_in_sphere:=true;
+          BEGIN
+            v_line_of_effect:=gm_scene.area_effect_path_clear_2014(
+              v_scene.scene_json,p_origin_x,p_origin_y,v_cell_x,v_cell_y
+            );
+          EXCEPTION WHEN OTHERS THEN
+            RETURN jsonb_build_object('status','rejected',
+              'error_code','S02_SCENE_SPHERE_OBJECT_SIGHT_DATA_INVALID',
+              'entity_id',v_entity.entity->>'id','scene_revision',v_scene.revision);
+          END;
+          EXIT WHEN coalesce(v_line_of_effect,false);
+        END IF;$old$;
+  v_new:=$new$        ) THEN
+          v_line_of_effect:=EXISTS (
+            SELECT 1
+              FROM jsonb_array_elements(v_fireball_cells) AS reachable_cell(value)
+             WHERE reachable_cell.value=jsonb_build_array(v_cell_x,v_cell_y)
+          );
+          IF v_line_of_effect THEN
+            v_in_sphere:=true;
+            EXIT;
+          END IF;
+        END IF;$new$;
+  IF position(v_old in v_definition)=0 THEN
+    RAISE EXCEPTION 'FIREBALL_OBJECT_SELECTOR_CELL_PATCH_FAILED';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  v_old:=$old$    'area_shape','sphere',
+    'area_origin',jsonb_build_object('kind','point','x',p_origin_x,'y',p_origin_y,'radius_cells',p_radius_cells),$old$;
+  v_new:=$new$    'area_shape','sphere',
+    'area_propagation','fireball_corner_spread_grid_flood_fill',
+    'area_origin',jsonb_build_object('kind','point','x',p_origin_x,'y',p_origin_y,'radius_cells',p_radius_cells),$new$;
+  IF position(v_old in v_definition)=0 THEN
+    RAISE EXCEPTION 'FIREBALL_OBJECT_SELECTOR_POLICY_PATCH_FAILED';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  EXECUTE v_definition;
+END;
+$fireball_object_selector$;
+
+ALTER FUNCTION gm_s02.scene_point_sphere_flammable_object_ids_2014(
+  uuid,uuid,text,integer,integer,integer,integer
+) OWNER TO postgres;
+REVOKE ALL ON FUNCTION gm_s02.scene_point_sphere_flammable_object_ids_2014(
+  uuid,uuid,text,integer,integer,integer,integer
+) FROM PUBLIC,anon,authenticated,service_role;
+
 ALTER FUNCTION gm_s02.scene_fireball_point_sphere_area_target_ids_2014(
   uuid,uuid,text,integer,integer,integer,integer,boolean
 ) OWNER TO postgres;
