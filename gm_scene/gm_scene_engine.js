@@ -2557,6 +2557,7 @@ function validateAssetManifest(manifest){
    allowedRotations=raw.allowedRotations.slice();
   }
   const gp=raw.gameplayProperties&&typeof raw.gameplayProperties==='object'?raw.gameplayProperties:{},gameplayProperties={};
+  if(gp.flammable!=null&&typeof gp.flammable!=='boolean')assetError('flammable true/false olmalı: '+key);
   ASSET_FLAGS.forEach(k=>gameplayProperties[k]=gp[k]===true);
   if(gp.coverLevel!=null){if(!['none','half','three-quarters','full'].includes(gp.coverLevel))assetError('coverLevel geçersiz: '+key);gameplayProperties.coverLevel=gp.coverLevel}
   if(gp.collisionFootprint!=null){const f=gp.collisionFootprint;if(!f||!['x','y','w','h'].every(k=>Number.isFinite(f[k]))||f.w<=0||f.h<=0||Math.abs(f.x)>60||Math.abs(f.y)>44||f.w>60||f.h>44)assetError('collisionFootprint geçersiz: '+key);gameplayProperties.collisionFootprint={x:f.x,y:f.y,w:f.w,h:f.h}}
