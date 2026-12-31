@@ -427,12 +427,14 @@ BEGIN
        revision=revision+1,scene_digest=repeat('9',64)
    WHERE room_id=v_room;
   SELECT scene_json INTO v_fireball_scene_debug FROM gm_scene.room_scenes WHERE room_id=v_room;
-  IF gm_scene.fireball_cell_edge_clear_2014(v_fireball_scene_debug,2,4,3,4) THEN
+  IF gm_scene.fireball_cell_edge_clear_2014(v_fireball_scene_debug,2,4,3,4)
+     OR gm_scene.fireball_cell_edge_clear_2014(v_fireball_scene_debug,2,2,3,2) THEN
     RAISE EXCEPTION 'FIREBALL_DEBUG_SEALED_EDGE_WAS_CLEAR: walls=%',v_fireball_scene_debug #> '{geometry,walls}';
   END IF;
   v_fireball_area_debug:=gm_scene.fireball_area_reachable_cells_2014(v_fireball_scene_debug,2,4,4);
   IF v_fireball_area_debug->>'status'<>'ready'
-     OR v_fireball_area_debug->'cells' @> jsonb_build_array(jsonb_build_array(3,4)) THEN
+     OR v_fireball_area_debug->'cells' @> jsonb_build_array(jsonb_build_array(3,4))
+     OR v_fireball_area_debug->'cells' @> jsonb_build_array(jsonb_build_array(3,2)) THEN
     RAISE EXCEPTION 'FIREBALL_DEBUG_SEALED_FLOODFILL_INCORRECT: %',v_fireball_area_debug;
   END IF;
   v_fireball_result:=gm_s02.scene_fireball_point_sphere_area_target_ids_2014(
