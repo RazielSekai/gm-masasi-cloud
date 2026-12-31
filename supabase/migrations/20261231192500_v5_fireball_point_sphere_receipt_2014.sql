@@ -204,6 +204,29 @@ BEGIN
     'public.s02_roll_gm_spell_area_save_v2(uuid,uuid,uuid,uuid,bigint,bigint,bigint,bigint,uuid,text,integer,text,text[],uuid,text,integer,integer)'::regprocedure
   );
 
+  -- Idempotent Fireball retries bind to the signed request digest and origin;
+  -- actor IDs are derived by the server after the scene selector runs.
+  v_old:=$old$       OR v_parent.result->'target_actor_ids' IS DISTINCT FROM to_jsonb(v_target_actor_ids) THEN$old$;
+  v_new:=$new$       OR (p_spell_id<>'fireball' AND v_parent.result->'target_actor_ids' IS DISTINCT FROM to_jsonb(v_target_actor_ids)) THEN$new$;
+  IF position(v_old in v_definition)=0 THEN RAISE EXCEPTION 'FIREBALL_S02_IDEMPOTENT_TARGET_BINDING_PATCH_FAILED'; END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  v_old:=$old$    IF v_derived_target_ids IS DISTINCT FROM v_target_actor_ids THEN
+      RETURN jsonb_build_object('status','rejected','error_code','S02_SPELL_AREA_TARGET_SET_NOT_SCENE_DERIVED',
+        'scene_revision',v_scene.revision,'expected_target_actor_ids',to_jsonb(v_derived_target_ids));
+    END IF;$old$;
+  v_new:=$new$    IF p_spell_id='fireball' THEN
+      IF cardinality(v_target_actor_ids)<>0 THEN
+        RETURN jsonb_build_object('status','rejected','error_code','S02_SPELL_AREA_FIREBALL_CLIENT_TARGETS_FORBIDDEN');
+      END IF;
+      v_target_actor_ids:=v_derived_target_ids;
+    ELSIF v_derived_target_ids IS DISTINCT FROM v_target_actor_ids THEN
+      RETURN jsonb_build_object('status','rejected','error_code','S02_SPELL_AREA_TARGET_SET_NOT_SCENE_DERIVED',
+        'scene_revision',v_scene.revision,'expected_target_actor_ids',to_jsonb(v_derived_target_ids));
+    END IF;$new$;
+  IF position(v_old in v_definition)=0 THEN RAISE EXCEPTION 'FIREBALL_S02_TARGETS_SERVER_DERIVE_PATCH_FAILED'; END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
   v_old:='  v_scene_targets jsonb;';
   v_new:=v_old||E'\n  v_object_selection jsonb;\n  v_object_ids text[]:=ARRAY[]::text[];';
   IF position(v_old in v_definition)=0 THEN RAISE EXCEPTION 'FIREBALL_S02_VARIABLE_PATCH_FAILED'; END IF;
