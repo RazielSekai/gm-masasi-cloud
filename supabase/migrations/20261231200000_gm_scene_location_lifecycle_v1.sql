@@ -123,6 +123,7 @@ DECLARE
   v_existing_result jsonb;
   v_saved jsonb;
   v_result jsonb;
+  v_scene_request_id uuid;
   v_action text;
   v_previous_key text;
   v_previous_name text;
@@ -245,8 +246,13 @@ BEGIN
     END IF;
   END IF;
 
+  -- Keep the underlying scene-write receipt namespace separate from the logical
+  -- location-transition receipt. A scene object write may already use p_request_id
+  -- in this same turn; the deterministic derived id prevents cross-operation replay
+  -- digest collisions while preserving idempotency for this location transition.
+  v_scene_request_id := md5(p_request_id::text||':scene-location:'||p_location_key)::uuid;
   v_saved := public.s02_scene_save_v1(
-    p_code,v_room.invite_key,p_gm_key,p_request_id,p_expected_revision,v_target_scene
+    p_code,v_room.invite_key,p_gm_key,v_scene_request_id,p_expected_revision,v_target_scene
   );
   IF coalesce(v_saved->>'status','') <> 'saved' THEN
     RAISE EXCEPTION 'S02_SCENE_LOCATION_SAVE_FAILED:%',coalesce(v_saved->>'status','unknown');
