@@ -3048,6 +3048,11 @@ test("missing Gemini narrative is recovered from the same verified turn before V
   assert.equal(body.ok, true);
   const interactions = calls.filter(call => call.url.includes("/v1beta/interactions"));
   assert.equal(interactions.length, 3);
+  const initialRequest = JSON.parse(interactions[0].init.body);
+  assert.match(initialRequest.system_instruction, /Oyuncudan harita\/obje komutu isteme/);
+  assert.match(initialRequest.system_instruction, /scene_bridge\.location_transition/);
+  assert.match(initialRequest.input[0].content[0].text, /DOĞRULANMIŞ HARİTA KONUM DURUMU/);
+  assert.match(initialRequest.input[0].content[0].text, /"status":"no_scene"/);
   const recoveryRequest = JSON.parse(interactions[1].init.body);
   assert.equal(recoveryRequest.tools, undefined);
   assert.match(recoveryRequest.system_instruction, /EKSİK ANLATI ALANINI ÜRET/);
