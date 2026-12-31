@@ -162,7 +162,7 @@ BEGIN
     'settings',jsonb_build_object('grid',true,'labels',true,'vignette',true),
     'geometry',jsonb_build_object(
       'walls',jsonb_build_array(jsonb_build_array(3,0,3,6)),
-      'coverSegments',jsonb_build_array(jsonb_build_object('x1',2,'y1',2,'x2',3,'y2',2,'level','half')),
+      'coverSegments',jsonb_build_array(jsonb_build_object('x1',2.5,'y1',1,'x2',3.5,'y2',2.5,'level','half')),
       'movementTerrain',jsonb_build_object('blockedCells','[]'::jsonb,'difficultCells','[]'::jsonb),
       'bar',jsonb_build_object(),
       'fireplace',jsonb_build_object(),
@@ -176,7 +176,7 @@ BEGIN
       jsonb_build_object('id','area-caster','kind','pc','name','Area Caster','x',2,'y',2,'actorId',v_pc_caster),
       jsonb_build_object('id','near-player','kind','pc','name','Near Player','x',2,'y',3,'actorId',v_pc_near),
       jsonb_build_object('id','wall-hidden-npc','kind','enemy','name','Wall Hidden','x',3,'y',2,'actorId',v_npc_wall),
-      jsonb_build_object('id','visible-npc','kind','enemy','name','Visible NPC','x',2,'y',1,'actorId',v_npc_clear)
+      jsonb_build_object('id','visible-npc','kind','enemy','name','Visible NPC','x',3,'y',1,'actorId',v_npc_clear)
     ),
     'meta',jsonb_build_object('combatEncounterId',v_encounter::text,'nextId',5)
   );
