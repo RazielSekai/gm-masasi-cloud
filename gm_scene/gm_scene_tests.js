@@ -534,6 +534,33 @@ T('40. Zorlu arazi kareleri haritada görünür ve sahne JSON turunda korunur',(
  A.strictEqual(J(copy.geometry),J(scene.geometry));
  return 'iki zorlu kare render edildi; serialize/deserialize ve geometri kayıpsız';
 });
+T('41. GM siper çizgileri sahne JSON turunda doğrulanır ve haritada görünür',()=>{
+ const scene=G('han','COVER-SEGMENTS-2014');
+ scene.geometry.coverSegments=[
+  {x1:8,y1:3,x2:8,y2:7,level:'half'},
+  {x1:12.25,y1:4,x2:16.5,y2:4,level:'three_quarters'},
+  {x1:20,y1:2,x2:20,y2:8,level:'total'}
+ ];
+ const before=J(scene.geometry.coverSegments);
+ const copy=E.deserializeScene(E.serializeScene(scene));
+ const svg=E.renderToString(copy);
+ A.strictEqual(J(copy.geometry.coverSegments),before);
+ A.ok(svg.includes('id="combat-cover-segments"'));
+ A.ok(svg.includes('data-cover-level="half"'));
+ A.ok(svg.includes('data-cover-level="three_quarters"'));
+ A.ok(svg.includes('data-cover-level="total"'));
+ A.strictEqual(E.renderToString(copy),svg);
+ return'3 siper seviyesi serialize/deserialize sonrasında çizildi ve deterministik kaldı';
+});
+T('42. Hatalı siper çizgisi sahne yüklemesinde reddedilir',()=>{
+ const scene=G('han','COVER-INVALID-2014');
+ scene.geometry.coverSegments=[{x1:8,y1:3,x2:8,y2:3,level:'half'}];
+ A.throws(()=>E.deserializeScene(E.serializeScene(scene)),/siper çizgisi koordinatı veya seviyesi geçersiz/);
+ scene.geometry.coverSegments=[{x1:8,y1:3,x2:8,y2:9,level:'unknown'}];
+ A.throws(()=>E.deserializeScene(E.serializeScene(scene)),/siper çizgisi koordinatı veya seviyesi geçersiz/);
+ return'aynı noktalı çizgi, harita dışı koordinat ve bilinmeyen seviye reddedildi';
+});
+
 for(const r of R)console.log(r[0].padEnd(6),r[1],r[2]?'→ '+r[2]:'');console.log('\nSonuç:',R.filter(r=>r[0]==='GEÇTİ').length+'/'+R.length,'geçti');process.exit(R.some(r=>r[0]==='KALDI')?1:0);
 
 // Batch 02 görsel katmanı kapsamı: Çöl, Tundra, Harabe, Gemi ve Malikâne; 150 seed denetimi test 35–36.
