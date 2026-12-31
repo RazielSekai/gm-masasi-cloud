@@ -11,6 +11,7 @@ DECLARE
   v_scene jsonb;
   v_result jsonb;
   v_revision bigint;
+  v_restore_expected_revision bigint;
   v_inn_request uuid := gen_random_uuid();
   v_market_request uuid := gen_random_uuid();
   v_restore_request uuid := gen_random_uuid();
@@ -86,7 +87,7 @@ BEGIN
 
   v_context := public.s02_scene_gm_location_context_read_v1('GME2E16','fixture-gm-16');
   IF v_context->>'status'<>'ok'
-     OR v_context->'active_location' IS NOT NULL
+     OR jsonb_typeof(v_context->'active_location') IS DISTINCT FROM 'null'
      OR jsonb_array_length(v_context->'saved_locations')<>0 THEN
     RAISE EXCEPTION 'S02_SCENE_LOCATION_INITIAL_CONTEXT_INVALID: %',v_context;
   END IF;
@@ -167,7 +168,7 @@ BEGIN
   v_result := public.s02_scene_runtime_transition_v1(
     v_room_id,v_member_id,v_user_id,'fixture-gm-16',
     v_restore_request,
-    (v_context->>'revision')::bigint,
+    v_restore_expected_revision,
     'inn-main-hall','Yalnız Kurt Hanı — Ana Salon',NULL
   );
   IF v_result->>'idempotent_replay'<>'true' THEN
