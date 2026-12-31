@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import mapEngine from "../_shared/gm-scene-engine.v1.js";
+globalThis.GMSceneEngine = mapEngine;
 import { createHandler, validateDndActionResolutionContract, canonicalizeActionResolutionMarkers, normalizeNullableNoRollFields, buildSceneFailureProgressionDirective, isMetaClarificationQuestion, validateSuccessfulDiscoveryOutcome, buildQuestionLoopDirective, validateNarrativeQuestionLoop, validateNarrativePlayerFacingContract, narrativeMaxOutputCharacters, narrativeNeedsCompaction, resolveDirectAddressedSceneNpcCandidates, buildActiveSceneNpcIds, isNpcConfirmedInScene, mergeCurrentTurnNpcSceneUpserts, reconcileActiveSceneNpcIdSet, buildNarrativeContinuityContext } from "./handler.ts";
 import { normalizePendingRollSubmission, normalizeJournalUpdates, normalizeMemoryPatch, V4_SUBMIT_TOOL } from "./v4-adapter.mjs";
 import { signRuntimeAttestation } from "../_shared/gm-v5-attestation.ts";
@@ -1936,6 +1938,14 @@ test("uncertain search attempts cannot be persisted until a verified player's In
       room_id: roomId, players: [{ id: userId, display_name: "Test Player" }],
     },
     dnd_get_narrative_context_read_v1: { session: { active_hooks: [] } },
+    s02_scene_gm_location_context_read_v1: {
+      status: "no_scene", revision: 0, active_location: null, saved_locations: [],
+    },
+    s02_scene_gm_manifest_read_v1: { status: "ok", manifestVersion: 1, assets: [] },
+    s02_scene_gm_transition_v1: {
+      status: "saved", location_name: "Külkapanı Hanı",
+      location_action: "created", revision: 1,
+    },
     dnd_record_memory_shadow_v1: {
       saved: true, run_id: "40000000-0000-4000-8000-000000000001", status: "previewed",
     },
@@ -2913,7 +2923,7 @@ test("Gemini narrative-only completion gets one forced V4 submit retry before th
 
   const response = await handler(req({ body: {
     protocol: "GM_ORCHESTRATOR_V1", schema_version: 1,
-    room_code: "TESTROOM", gm_key: gmKey, user_message: "Nero handa sessizce oturur.",
+    room_code: "TESTROOM", gm_key: gmKey, user_message: "Nero Külkapanı Hanı'nın kapısından içeri girer.",
   } }));
   const body = await response.json();
 
@@ -2973,12 +2983,18 @@ test("missing Gemini narrative is recovered from the same verified turn before V
   };
   const hook = "Hancı tezgâhın ardında seni bekler; ona yaklaşarak konuşmayı sürdürebilirsin.";
   const submission = withSceneBridge({
-    action_resolution: noRollResolution("Nero handa sessizce oturur ve çevreyi gözlemler."),
+    action_resolution: noRollResolution("Nero Külkapanı Hanı'nın kapısından içeri girer."),
     memory_patch: { set: {}, upsert: {}, remove: {} },
     journal_updates: [],
     inventory_ops: [],
     currency_ops: [],
   }, hook);
+  submission.scene_bridge.location_transition = {
+    location_key: "kulkapan-hani",
+    location_name: "Külkapanı Hanı",
+    scene_type: "han",
+    object_queries: [],
+  };
   const recoveredNarrative = "Külkapanı Hanı'nın salonunda ateş ağır ağır çıtırdar. Masalardan yükselen konuşmalar ve bardak sesleri ahşap kirişlerin altında birbirine karışır. Nero sessizce otururken hanın günlük telaşı sürer; tezgâhın arkasındaki hancı işine devam eder. Ortamda olağan dışı bir hareket ya da yeni bir olay yaşanmaz.";
   const { handler, calls } = setup({
     env: { GM_V4_WRITE_ENABLED: "true", SUPABASE_SERVICE_ROLE_KEY: "TEST_SERVICE_ROLE" },
@@ -3020,6 +3036,24 @@ test("missing Gemini narrative is recovered from the same verified turn before V
   assert.equal(recoveryRequest.tools, undefined);
   assert.match(recoveryRequest.system_instruction, /EKSİK ANLATI ALANINI ÜRET/);
   assert.equal(recoveryRequest.input[0].content[0].text.includes(hook), true);
+  const sceneTransitionCall = calls.find(call => call.url.endsWith("/rpc/s02_scene_gm_transition_v1"));
+  const v4WriteCall = calls.find(call => call.url.includes("/rpc/dnd_apply_gm_update_v4"));
+  assert.ok(sceneTransitionCall, "natural entry into a new location must prepare the map without a technical player command");
+  assert.ok(v4WriteCall);
+  assert.ok(calls.indexOf(sceneTransitionCall) < calls.indexOf(v4WriteCall), "the Harita Motoru map must be persisted before the V4 narrative receipt");
+  const sceneTransitionPayload = JSON.parse(sceneTransitionCall.init.body);
+  assert.equal(sceneTransitionPayload.p_location_key, "kulkapan-hani");
+  assert.equal(sceneTransitionPayload.p_location_name, "Külkapanı Hanı");
+  assert.equal(sceneTransitionPayload.p_scene.type, "han");
+  assert.deepEqual(body.scene_location_transition, {
+    status: "saved",
+    location_key: "kulkapan-hani",
+    location_name: "Külkapanı Hanı",
+    location_action: "created",
+    revision: 1,
+    object_count: 0,
+  });
+
   const writes = calls.filter(call => call.url.includes("/rpc/dnd_apply_gm_update_v4"));
   assert.equal(writes.length, 1, "the recovered narrative must pass the normal single-write path");
   const persistedNarrative = JSON.parse(writes[0].init.body).p_update.narrative;
