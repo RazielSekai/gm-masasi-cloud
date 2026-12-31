@@ -74,6 +74,8 @@ type RuntimeCommand = {
     save_target_member_id?: string;
     save_effect_id?: string;
     expected_target_state_revision?: number;
+    expected_scene_revision?: number;
+    save_target_actor_ids?: string[];
     receipt_id?: string;
     feature_key?: "second_wind" | "lay_on_hands" | "barbarian_rage";
     window_id?: string;
@@ -314,7 +316,7 @@ function validateCommand(value: unknown): RuntimeCommand {
         !onlyKeys(value.payload, ["encounter_id", "expected_revision", "caster_member_id",
           "expected_character_revision", "expected_turn_revision", "spell_id", "slot_level",
           "components_validated", "attack_results", "effects", "s02_receipt_id",
-          "save_target_member_id", "save_effect_id", "expected_target_state_revision"]) ||
+          "save_target_member_id", "save_effect_id", "expected_target_state_revision", "save_target_actor_ids", "expected_scene_revision"]) ||
         typeof value.payload.encounter_id !== "string" || !UUID_RE.test(value.payload.encounter_id) ||
         typeof value.payload.caster_member_id !== "string" || !UUID_RE.test(value.payload.caster_member_id) ||
         !Number.isSafeInteger(value.payload.expected_revision) || Number(value.payload.expected_revision) < 1 ||
@@ -334,7 +336,22 @@ function validateCommand(value: unknown): RuntimeCommand {
     const hasSaveTarget = value.payload.save_target_member_id !== undefined;
     const hasSaveEffect = value.payload.save_effect_id !== undefined;
     const hasTargetRevision = value.payload.expected_target_state_revision !== undefined;
-    if (hasSaveTarget) {
+    const hasAreaSaveTargets = value.payload.save_target_actor_ids !== undefined;
+    if (hasAreaSaveTargets) {
+      const ids = value.payload.save_target_actor_ids;
+      const validActorId = (id: unknown) => typeof id === "string" && id.length >= 1 && id.length <= 100 &&
+        (UUID_RE.test(id) || /^npc:[a-z0-9][a-z0-9_-]{1,78}$/.test(id));
+      if (!Array.isArray(ids) || ids.length < 1 || ids.length > 100 ||
+          ids.some((id: unknown) => !validActorId(id)) || new Set(ids).size !== ids.length ||
+          typeof value.payload.save_effect_id !== "string" ||
+          !/^[a-z0-9_]{1,120}$/.test(value.payload.save_effect_id) ||
+          typeof value.payload.s02_receipt_id !== "string" || !UUID_RE.test(value.payload.s02_receipt_id) ||
+          !Number.isSafeInteger(value.payload.expected_scene_revision) || Number(value.payload.expected_scene_revision)<1 ||
+          hasSaveTarget || hasTargetRevision || value.payload.attack_results.length !== 0 ||
+          value.payload.effects.length !== 0) {
+        throw new Error("SPELL_CAST_AREA_SAVE_TARGETS_INVALID");
+      }
+    } else if (hasSaveTarget) {
       if (typeof value.payload.save_target_member_id !== "string" ||
           !UUID_RE.test(value.payload.save_target_member_id) ||
           typeof value.payload.save_effect_id !== "string" ||
@@ -347,7 +364,7 @@ function validateCommand(value: unknown): RuntimeCommand {
           value.payload.effects.length !== 0) {
         throw new Error("SPELL_CAST_SAVE_TARGET_INVALID");
       }
-    } else if (hasSaveEffect || hasTargetRevision) {
+    } else if (hasSaveEffect || hasTargetRevision || value.payload.expected_scene_revision !== undefined) {
       throw new Error("SPELL_CAST_SAVE_TARGET_FIELDS_ORPHANED");
     }
     for (const raw of value.payload.attack_results) {
@@ -873,6 +890,11 @@ async function buildSpellCastOwnerRequest(
         save_target_member_id: payload.save_target_member_id,
         save_effect_id: payload.save_effect_id,
         expected_target_state_revision: payload.expected_target_state_revision,
+      } : {}),
+      ...(payload.save_target_actor_ids !== undefined ? {
+        save_target_actor_ids: payload.save_target_actor_ids,
+        save_effect_id: payload.save_effect_id,
+        expected_scene_revision: payload.expected_scene_revision,
       } : {}),
     },
     authorization_context: {

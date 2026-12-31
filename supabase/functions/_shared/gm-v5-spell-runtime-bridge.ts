@@ -672,3 +672,299 @@ export async function preflightSpellSaveCast(
     },
   };
 }
+
+
+export async function preflightSpellAreaSaveCast(
+  fetchImpl: typeof fetch,
+  supabaseUrl: string,
+  serviceKey: string,
+  request: SpellPreflightRequest,
+): Promise<AnyRecord> {
+  const payload=request.payload;
+  const receiptId=payload.s02_receipt_id;
+  const targetIds=payload.save_target_actor_ids;
+  const effectId=payload.save_effect_id;
+  const expectedSceneRevision=payload.expected_scene_revision;
+  if(typeof receiptId!=="string" || typeof effectId!=="string" ||
+     !Number.isSafeInteger(expectedSceneRevision) || Number(expectedSceneRevision)<1 ||
+     !/^[a-z0-9_]{1,120}$/.test(effectId) ||
+     !Array.isArray(targetIds) || targetIds.length<1 || targetIds.length>100 ||
+     targetIds.some((id)=>typeof id!=="string" || id.length<1 || id.length>100 || id.trim()!==id) ||
+     new Set(targetIds).size!==targetIds.length) {
+    return fail("SPELL_ENGINE_AREA_SAVE_INPUT_INVALID","Alan büyüsü için makbuz, efekt kimliği ve tekrarsız hedef listesi gerekli.");
+  }
+
+  let response: Response;
+  try {
+    response=await fetchImpl(
+      supabaseUrl.replace(/\/+$/,"")+"/rest/v1/rpc/s02_roll_gm_spell_area_save_v1",
+      {
+        method:"POST",
+        headers:{apikey:serviceKey,"Content-Type":"application/json",Accept:"application/json"},
+        body:JSON.stringify({
+          p_room_id:request.room_id,p_world_id:request.world_id,p_campaign_id:request.campaign_id,
+          p_encounter_id:payload.encounter_id,p_expected_revision:payload.expected_revision,
+          p_expected_character_revision:payload.expected_character_revision,
+          p_expected_turn_revision:payload.expected_turn_revision,
+          p_expected_scene_revision:expectedSceneRevision,
+          p_caster_member_id:payload.caster_member_id,p_spell_id:payload.spell_id,
+          p_slot_level:payload.slot_level,p_effect_id:effectId,p_target_actor_ids:targetIds,
+          p_operation_id:request.operation_id,p_request_digest:request.request_digest,
+        }),
+        cache:"no-store",
+      },
+    );
+  } catch {
+    return fail("SPELL_ENGINE_AREA_SAVE_UNAVAILABLE","Alan büyüsü için S-02 sunucu zarına ulaşılamadı.",503);
+  }
+  if(!response.ok) {
+    const detail=await response.text().catch(()=>"");
+    const code=detail.match(/S02_SPELL_AREA_[A-Z0-9_]+/)?.[0]??"S02_SPELL_AREA_SAVE_REJECTED";
+    return fail(code,"S-02 alan kurtulma makbuzu üretilemedi.");
+  }
+  const context=await response.json().catch(()=>null);
+  if(!isRecord(context) || context.status!=="ready" ||
+     context.spell_id!==payload.spell_id || context.effect_id!==effectId ||
+     context.request_digest!==request.request_digest || context.scene_revision!==expectedSceneRevision ||
+     !Array.isArray(context.target_actor_ids) ||
+     JSON.stringify((context.target_actor_ids as string[]).slice().sort())!==JSON.stringify((targetIds as string[]).slice().sort()) ||
+     !isRecord(context.catalog_row) || !isRecord(context.approved_sheet) ||
+     !isRecord(context.approved_sheet.spellcasting) ||
+     !isRecord(context.encounter) || !isRecord(context.turn) ||
+     !isRecord(context.resources) || !isRecord(context.caster_state) ||
+     !Array.isArray(context.target_states) || !Array.isArray(context.target_results) ||
+     !Array.isArray(context.roll_receipts) || !isRecord(context.damage_context) ||
+     !isRecord(context.engine_context)) {
+    return fail("SPELL_ENGINE_AREA_SAVE_CONTEXT_INVALID","S-02 batch makbuzunun savaş, hedef veya büyü bağlamı eksik.",409);
+  }
+
+  const resolvedTargetIds=(context.target_actor_ids as string[]).slice();
+  const targetStateById=new Map<string,AnyRecord>();
+  for(const row of context.target_states as unknown[]) {
+    if(!isRecord(row) || typeof row.actor_id!=="string" ||
+       !Number.isSafeInteger(row.state_revision) || !Number.isSafeInteger(row.source_revision) ||
+       !["player","npc"].includes(String(row.actor_type)) || targetStateById.has(row.actor_id)) {
+      return fail("SPELL_ENGINE_AREA_TARGET_SNAPSHOT_INVALID","Hedeflerden birinin güncel savaşçı snapshot'ı geçersiz.",409);
+    }
+    targetStateById.set(row.actor_id,row);
+  }
+  if(targetStateById.size!==resolvedTargetIds.length || resolvedTargetIds.some((id)=>!targetStateById.has(id))) {
+    return fail("SPELL_ENGINE_AREA_TARGET_SET_MISMATCH","S-02 hedef snapshot listesi istenen hedeflerle bire bir eşleşmiyor.",409);
+  }
+
+  const resultsById=new Map<string,AnyRecord>();
+  for(const row of context.target_results as unknown[]) {
+    if(!isRecord(row) || typeof row.target_id!=="string" ||
+       !Number.isSafeInteger(row.total) || !Number.isSafeInteger(row.save_dc) ||
+       typeof row.success!=="boolean" || resultsById.has(row.target_id)) {
+      return fail("SPELL_ENGINE_AREA_SAVE_RESULTS_INVALID","Hedef kurtulma sonuçlarından biri geçersiz veya yinelenmiş.",409);
+    }
+    resultsById.set(row.target_id,row);
+  }
+  if(resultsById.size!==resolvedTargetIds.length || resolvedTargetIds.some((id)=>!resultsById.has(id))) {
+    return fail("SPELL_ENGINE_AREA_SAVE_RESULT_SET_MISMATCH","Her hedef için ayrı kurtulma sonucu bulunmalı.",409);
+  }
+
+  const damageContext=context.damage_context;
+  if(damageContext.kind!=="damage" || damageContext.scope!=="effect" ||
+     damageContext.target_id!==null || damageContext.effect_id!==effectId ||
+     damageContext.spell_id!==payload.spell_id || damageContext.critical!==false ||
+     typeof damageContext.dice_expression!=="string" ||
+     !Number.isSafeInteger(damageContext.total) || !Array.isArray(damageContext.dice)) {
+    return fail("SPELL_ENGINE_AREA_DAMAGE_RECEIPT_INVALID","Alan büyüsünün ortak hasar makbuzu geçersiz.",409);
+  }
+
+  const globals=globalThis as unknown as RuntimeGlobals;
+  const engine=globals.GMSpellEngineV1;
+  const resolver=globals.GMSpellResolverV1;
+  const catalog=globals.GMSpellCatalogAdapterV1;
+  if(!engine || !resolver || !catalog) return fail("SPELL_ENGINE_BUNDLE_MISSING","Spell Engine/Resolver paketi bulunamadı.",500);
+  const adapted=catalog.adaptCatalogRow(context.catalog_row,null);
+  if(!isRecord(adapted) || adapted.ok!==true || !isRecord(adapted.spell)) {
+    return fail("SPELL_ENGINE_CATALOG_ADAPTER_REJECTED","Kanonik 2014 büyü tarifi doğrulanamadı.");
+  }
+  const spell=adapted.spell;
+  const effects=asRecordArray(spell.effects);
+  const effect=effects.find((item)=>item.effect_id===effectId);
+  const save=effect && isRecord(effect.save)?effect.save:null;
+  const damage=effect && isRecord(effect.damage)?effect.damage:null;
+  const target=effect && isRecord(effect.target)?effect.target:null;
+  if(effects.length!==1 || !effect || effect.kind!=="damage" || !save || !damage || !target ||
+     target.entity_type!=="creature" ||
+     !(target.role==="all_eligible_creatures" && isRecord(target.area) ||
+       target.role==="selected_target" && isRecord(target.count) &&
+       target.count.unit==="creatures" && Number.isSafeInteger(target.count.maximum) &&
+       Number(target.count.maximum)>=2 && Number(target.count.maximum)<=100) ||
+     !isRecord(effect.trigger) || effect.trigger.event_type!=="spell_cast" ||
+     effect.trigger.actor_role!=="caster" ||
+     !["none","half","full"].includes(String(save.damage_on_success)) ||
+     !["none","half","full"].includes(String(save.damage_on_failure)) ||
+     damage.per_slot_level!==undefined && damage.per_slot_level!==null) {
+    return fail("SPELL_ENGINE_AREA_SAVE_RECIPE_UNSUPPORTED","Yalnız tek efektli, ortak hasarlı, typed kurtulma alan tarifleri destekleniyor.");
+  }
+
+  const casterLevel=Number(context.engine_context.caster_level);
+  const slotLevel=Number(payload.slot_level);
+  const revisions={character:Number(payload.expected_character_revision),combat:Number(payload.expected_revision)};
+  const binding=bindingForSave(request,payload,revisions);
+  const operation={state:"resolving",...binding};
+  const prepared=engine.prepareCast({
+    operation,action_run_id:request.operation_id,spell,slot_level:slotLevel,
+    caster:{total_character_level:casterLevel,spellcasting:context.approved_sheet.spellcasting},
+    action_economy:{
+      action:context.turn.action_used!==true,
+      bonus:context.turn.bonus_action_used!==true,
+      reaction:context.turn.reaction_used!==true,
+    },
+    target_ids:[...resolvedTargetIds],target_validation:"valid",
+    component_check:payload.components_validated===true?"valid":undefined,
+    resources:slotLevel>0?{pools:[{
+      pool_id:"server:"+String(context.resources.kind)+":"+String(slotLevel),
+      kind:context.resources.kind,slot_level:slotLevel,
+      available:Math.max(0,Number(context.resources.slot_total)-Number(context.resources.slot_used)),
+    }]}:null,
+  });
+  if(!isRecord(prepared) || !isRecord(prepared.mechanical_plan)) {
+    return fail("SPELL_ENGINE_PLAN_REJECTED","Alan büyüsü için Spell Engine planı hazırlanamadı.");
+  }
+  const plan=prepared.mechanical_plan;
+  if(!Array.isArray(plan.target_ids) || JSON.stringify(plan.target_ids)!==JSON.stringify(resolvedTargetIds)) {
+    return fail("SPELL_ENGINE_AREA_PLAN_TARGET_MISMATCH","Spell Engine hedef planı imzalı hedef listesiyle uyuşmuyor.");
+  }
+
+  const receiptRows=asRecordArray(context.roll_receipts);
+  if(receiptRows.length!==resolvedTargetIds.length+1) {
+    return fail("SPELL_ENGINE_AREA_RECEIPT_SET_INVALID","Ortak hasar ve her hedefin kurtulma makbuzu eksiksiz değil.",409);
+  }
+  const damageReceipt=receiptRows.find((row)=>row.kind==="damage");
+  const saveByTarget=new Map<string,AnyRecord>();
+  for(const row of receiptRows.filter((candidate)=>candidate.kind==="saving_throw")) {
+    if(typeof row.target_id!=="string" || saveByTarget.has(row.target_id)) {
+      return fail("SPELL_ENGINE_AREA_SAVE_RECEIPT_DUPLICATE","Bir hedefe birden fazla kurtulma makbuzu bağlandı.",409);
+    }
+    saveByTarget.set(row.target_id,row);
+  }
+  if(!isRecord(damageReceipt) || damageReceipt.receipt_id!==damageContext.receipt_id ||
+     damageReceipt.scope!=="effect" || damageReceipt.target_id!==null ||
+     damageReceipt.effect_id!==effectId || !sameNumber(damageReceipt.total,damageContext.total) ||
+     damageReceipt.dice_expression!==damageContext.dice_expression ||
+     saveByTarget.size!==resolvedTargetIds.length || resolvedTargetIds.some((id)=>!saveByTarget.has(id))) {
+    return fail("SPELL_ENGINE_AREA_RECEIPT_BINDING_INVALID","Ortak hasar veya hedef kurtulma makbuzları tarif/hedef listesiyle eşleşmiyor.",409);
+  }
+
+  const saveDc=Number(context.save_dc);
+  const saveAbility=canonicalSavingAbility(save.ability);
+  if(!saveAbility || canonicalSavingAbility(context.save_ability)!==saveAbility ||
+     !Number.isSafeInteger(saveDc) || saveDc<1 || saveDc>40) {
+    return fail("SPELL_ENGINE_AREA_SAVE_DC_INVALID","Büyünün kurtulma yeteneği veya DC değeri geçersiz.",409);
+  }
+  const targetSnapshots:AnyRecord={};
+  const typedReceipts:AnyRecord[]=[{
+    ...binding,
+    receipt_id:damageReceipt.receipt_id,effect_id:effectId,kind:"damage",
+    scope:"effect",target_id:null,dice_expression:damageContext.dice_expression,
+    critical:false,total:damageContext.total,dice:damageContext.dice,
+  }];
+  for(const targetId of resolvedTargetIds) {
+    const state=targetStateById.get(targetId)!;
+    const result=resultsById.get(targetId)!;
+    const row=saveByTarget.get(targetId)!;
+    if(row.kind!=="saving_throw" || row.scope!=="target" || row.effect_id!==effectId ||
+       row.spell_id!==payload.spell_id || row.target_id!==targetId ||
+       row.target_state_revision!==state.state_revision ||
+       canonicalSavingAbility(row.ability)!==saveAbility || row.dc!==saveDc ||
+       !sameNumber(row.total,result.total) || row.success!==result.success ||
+       row.receipt_id!==result.receipt_id || row.auto_failure!==result.auto_failure ||
+       !Number.isSafeInteger(row.natural) || row.natural<1 || row.natural>20 ||
+       !Array.isArray(row.dice)) {
+      return fail("SPELL_ENGINE_AREA_TARGET_SAVE_RECEIPT_INVALID","Hedef kurtulma makbuzu kendi snapshot'ı veya sonucu ile eşleşmiyor.",409);
+    }
+    targetSnapshots[targetId]={
+      actorId:targetId,
+      armorClass:Number(state.armor_class),
+      stateRevision:Number(state.state_revision),
+    };
+    typedReceipts.push({
+      ...binding,
+      receipt_id:row.receipt_id,effect_id:effectId,kind:"saving_throw",
+      scope:"target",target_id:targetId,target_state_revision:row.target_state_revision,
+      ability:saveAbility,total:row.total,success:row.success,natural:row.natural,
+      auto_failure:row.auto_failure,dice:row.dice,
+    });
+  }
+
+  const resolverResult=resolver.resolve({
+    operation,spell,plan,
+    operation_context_receipt:{
+      ...binding,current_snapshot_revisions:revisions,
+      caster_level:casterLevel,total_character_level:casterLevel,spell_save_dc:saveDc,
+    },
+    verifyOperationContext:(candidate:AnyRecord)=>
+      candidate.operation_id===request.operation_id &&
+      candidate.request_digest===request.request_digest,
+    target_validation_receipt:{...binding,target_ids:[...resolvedTargetIds],attack_instances:[]},
+    verifyTargetValidation:(candidate:AnyRecord)=>
+      candidate.operation_id===request.operation_id &&
+      candidate.request_digest===request.request_digest &&
+      Array.isArray(candidate.target_ids) &&
+      JSON.stringify(candidate.target_ids)===JSON.stringify(resolvedTargetIds),
+    caster_level:casterLevel,total_character_level:casterLevel,save_dc:saveDc,
+    target_snapshots:targetSnapshots,
+    roll_receipts:typedReceipts,
+    verifyReceipt:(candidate:AnyRecord)=>{
+      if(candidate.kind==="damage") {
+        return candidate.receipt_id===damageReceipt.receipt_id &&
+          candidate.effect_id===effectId && candidate.scope==="effect" &&
+          candidate.target_id===null && candidate.dice_expression===damageContext.dice_expression &&
+          candidate.critical===false && sameNumber(candidate.total,damageContext.total);
+      }
+      const expected=saveByTarget.get(String(candidate.target_id));
+      return !!expected && candidate.receipt_id===expected.receipt_id &&
+        candidate.effect_id===effectId && candidate.scope==="target" &&
+        candidate.target_id===expected.target_id && candidate.ability===saveAbility &&
+        sameNumber(candidate.total,expected.total) && candidate.success===expected.success &&
+        candidate.auto_failure===expected.auto_failure;
+    },
+  });
+  if(!isRecord(resolverResult) || resolverResult.status!=="resolved" ||
+     !Array.isArray(resolverResult.event_drafts)) {
+    return fail(String(resolverResult?.code??"SPELL_RESOLVER_REJECTED"),
+      String(resolverResult?.message??"Alan kurtulma sonuçları Resolver tarafından reddedildi."));
+  }
+  const drafts=resolverResult.event_drafts;
+  const ownerEffects:AnyRecord[]=[];
+  const seenTargets=new Set<string>();
+  for(const draft of drafts) {
+    if(!isRecord(draft) || typeof draft.targetActorId!=="string" ||
+       !resolvedTargetIds.includes(draft.targetActorId) || seenTargets.has(draft.targetActorId) ||
+       draft.effectId!==effectId || draft.eventType!=="damage" || !isRecord(draft.payload) ||
+       !Number.isSafeInteger(draft.payload.amount) || draft.payload.amount<0 ||
+       draft.payload.damageType!==damage.type) {
+      return fail("SPELL_RESOLVER_AREA_EFFECT_INVALID","Resolver hedef başına bir adet doğrulanmış hasar olayı üretmedi.");
+    }
+    seenTargets.add(draft.targetActorId);
+    ownerEffects.push({
+      effect_id:effectId,target_actor_id:draft.targetActorId,
+      amount:draft.payload.amount,damage_type:draft.payload.damageType,
+    });
+  }
+  if(seenTargets.size!==resolvedTargetIds.length || ownerEffects.length!==resolvedTargetIds.length) {
+    return fail("SPELL_RESOLVER_AREA_EFFECT_SET_INCOMPLETE","Her hedef için ayrı hasar sonucu eksik.");
+  }
+
+  return {
+    ok:true,
+    s02_area_receipt_id:context.receipt_id,
+    resolved_target_actor_ids:resolvedTargetIds,
+    owner_effects:ownerEffects,
+    summary:{
+      status:"resolved",operation_id:request.operation_id,request_digest:request.request_digest,
+      spell_id:spell.id,effect_id:effectId,target_actor_ids:[...resolvedTargetIds],
+      save_dc:saveDc,target_save_results:context.target_results,
+      shared_damage:damageContext.total,damage_events:ownerEffects.length,
+      commit_authority:"gm_v5_cast_spell_area_save_owner_v1",
+      target_selection:"server_scene_authoritative",
+      scene_revision:Number(context.scene_revision),
+    },
+  };
+}
