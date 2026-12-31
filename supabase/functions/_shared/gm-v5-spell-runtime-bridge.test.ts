@@ -546,3 +546,39 @@ Deno.test("point-origin area input rejects half-specified coordinates before S-0
   assertEquals(result.code,"SPELL_ENGINE_AREA_ORIGIN_INVALID");
   assertEquals(calls,0);
 });
+
+Deno.test("point-origin sphere area sends the signed origin to the v2 S-02 RPC",async()=>{
+  areaSaveGlobals();
+  const data=areaSaveContext();
+  const effect=data.catalog_row.effect_recipes[0];
+  effect.target.area={kind:"point",unit:"feet",shape:"sphere",distance:null,
+    area_size:{unit:"feet",radius:5},special_text:null};
+  effect.target.range={kind:"point",unit:"feet",distance:30};
+  data.area_origin={kind:"point",x:8,y:7,radius_cells:1};
+  const pointRequest={...areaSaveRequest,payload:{
+    ...areaSaveRequest.payload,area_origin_x:8,area_origin_y:7,
+  }};
+  let calledUrl="";
+  let calledBody:Record<string,unknown>={};
+  const result=await preflightSpellAreaSaveCast(async(input,init)=>{
+    calledUrl=String(input);
+    calledBody=JSON.parse(String(init?.body??"{}"));
+    return new Response(JSON.stringify(data),{status:200,headers:{"Content-Type":"application/json"}});
+  },"https://example.supabase.co","service-role",pointRequest);
+  assertEquals(result.ok,true);
+  assertEquals(calledUrl.includes("/rpc/s02_roll_gm_spell_area_save_v2"),true);
+  assertEquals(calledBody.p_area_origin_x,8);
+  assertEquals(calledBody.p_area_origin_y,7);
+  assertEquals((result.summary as Record<string,unknown>).area_origin,{kind:"point",x:8,y:7});
+});
+
+Deno.test("area save rejects an incomplete origin coordinate pair before S-02",async()=>{
+  areaSaveGlobals();
+  let calls=0;
+  const invalid={...areaSaveRequest,payload:{...areaSaveRequest.payload,area_origin_x:8}};
+  const result=await preflightSpellAreaSaveCast(async()=>{calls++;return new Response("{}");},
+    "https://example.supabase.co","service-role",invalid);
+  assertEquals(result.ok,false);
+  assertEquals(result.code,"SPELL_ENGINE_AREA_ORIGIN_INVALID");
+  assertEquals(calls,0);
+});
