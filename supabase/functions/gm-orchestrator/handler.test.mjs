@@ -654,10 +654,17 @@ test("Gemini GM starts a V5 encounter through the authenticated Runtime only aft
   assert.equal(toolPayload.result.encounter_id, encounterId);
 });
 
-test("Gemini Fireball tool sends only the selected slot and point to GM-authorized V5 Runtime", async () => {
+test("Gemini inspects the scene before revealing Fireball cast tool and sends only slot and point", async () => {
   const gmRequestId = "a1000000-0000-4000-8000-000000000031";
   const gmOperationId = "a2000000-0000-4000-8000-000000000031";
   const { handler, calls } = setup({
+    rpcReplies: {
+      s02_scene_gm_read_v1: {
+        status: "ok",
+        revision: 54,
+        scene: { type: "orman", seed: "fireball-scene", width: 40, height: 28, entities: [] },
+      },
+    },
     runtimeReplies: [{
       protocol: "GM_GAME_RESULT_V1",
       status: "committed",
@@ -668,6 +675,16 @@ test("Gemini Fireball tool sends only the selected slot and point to GM-authoriz
       owner_result: { status: "committed" },
     }],
     interactionsReplies: [
+      {
+        status: "requires_action",
+        steps: [{
+          type: "function_call",
+          id: "call-inspect-before-fireball",
+          name: "inspect_scene",
+          arguments: {},
+        }],
+        usage: { total_input_tokens: 80, total_output_tokens: 12, total_tokens: 92 },
+      },
       {
         status: "requires_action",
         steps: [{
@@ -709,7 +726,7 @@ test("Gemini Fireball tool sends only the selected slot and point to GM-authoriz
   assert.equal(result.status, 200);
   assert.equal(body.ok, true);
   assert.match(body.text, /Alevtopu/);
-  assert.equal(body.function_calls, 1);
+  assert.equal(body.function_calls, 2);
 
   const runtimeCalls = calls.filter(call => call.url.includes("/functions/v1/gm-v5-runtime"));
   assert.equal(runtimeCalls.length, 1);
@@ -725,11 +742,17 @@ test("Gemini Fireball tool sends only the selected slot and point to GM-authoriz
   assert.equal(runtimeCall.room_auth.gm_key, gmKey);
   assert.equal(runtimeCalls[0].init.headers.authorization, userJwt);
 
-  const interactions = calls.filter(call => call.url.includes("generativelanguage.googleapis.com/v1beta/interactions"));
+  const interactions = calls.filter(call => call.url.includes("/v1beta/interactions"));
+  assert.equal(interactions.length, 3);
   const first = JSON.parse(interactions[0].init.body);
-  assert.ok(first.tools.some(tool => tool.name === "cast_fireball"));
+  assert.ok(first.tools.some(tool => tool.name === "inspect_scene"));
+  assert.equal(first.tools.some(tool => tool.name === "cast_fireball"), false);
   const second = JSON.parse(interactions[1].init.body);
-  const toolResult = second.input.find(step => step.type === "function_result" && step.name === "cast_fireball");
+  const sceneResult = second.input.find(step => step.type === "function_result" && step.name === "inspect_scene");
+  assert.ok(sceneResult);
+  assert.equal(second.tools.some(tool => tool.name === "cast_fireball"), true);
+  const third = JSON.parse(interactions[2].init.body);
+  const toolResult = third.input.find(step => step.type === "function_result" && step.name === "cast_fireball");
   assert.ok(toolResult);
   const toolPayload = JSON.parse(toolResult.result[0].text);
   assert.equal(toolPayload.ok, true);
@@ -917,7 +940,7 @@ test("GM-private NPC knowledge reaches internal roleplay calls but never player-
   const playerFirst = JSON.parse(interactions[1].init.body);
   const playerFirstInput = JSON.stringify(playerFirst.input);
   assert.equal(playerFirst.response_format, undefined);
-  assert.equal(playerFirst.tools.length, 9);
+  assert.equal(playerFirst.tools.length, 8);
   assert.equal(playerFirst.tools.some(tool => tool.name === "cast_fireball"), false);
   assert.equal(playerFirstInput.includes(privateMarker), true, "the internal narrator needs NPC motivations to roleplay coherently");
   assert.equal(playerFirstInput.includes("GM_PRIVATE_KNOWN_FACT"), true, "NPC-owned knowledge is available for simulation");
