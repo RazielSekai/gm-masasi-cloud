@@ -849,7 +849,8 @@ test('Fireball accepts a verified point-sphere damage plus unattended-object ign
   const damage = {
     effect_id: 'fireball_creature_save_damage', kind: 'damage',
     trigger: { event_type: 'spell_cast', actor_role: 'caster', activation: 'automatic' },
-    target: { entity_type: 'creature', role: 'all_eligible_creatures', count: null, area },
+    target: { entity_type: 'creature', role: 'all_eligible_creatures', count: null,
+      range: { kind: 'point', distance: 150, unit: 'feet' }, area },
     damage: { dice: '8d6', type: 'fire', per_slot_level: { dice: '1d6', type: 'fire' }, per_character_level: [] },
     save: { ability: 'dexterity', damage_on_success: 'half', damage_on_failure: 'full' },
   };
