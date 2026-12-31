@@ -16,6 +16,7 @@ DECLARE
   v_owner_definition text;
   v_generic_definition text;
   v_scene_helper_definition text;
+  v_cover_function regprocedure := to_regprocedure('gm_scene.cover_between_actors_2014(uuid,uuid,text,text)');
 BEGIN
   IF v_s02 IS NULL THEN
     RAISE EXCEPTION 'AREA_SAVE_S02_RECEIPT_RPC_MISSING';
@@ -25,6 +26,9 @@ BEGIN
   END IF;
   IF v_scene_helper IS NULL THEN
     RAISE EXCEPTION 'AREA_SAVE_SCENE_TARGET_HELPER_MISSING';
+  END IF;
+  IF v_cover_function IS NULL THEN
+    RAISE EXCEPTION 'AREA_SAVE_COVER_HELPER_MISSING';
   END IF;
   IF v_generic IS NULL THEN
     RAISE EXCEPTION 'AREA_SAVE_GENERIC_CAST_OWNER_MISSING';
@@ -43,6 +47,9 @@ BEGIN
   IF has_function_privilege('anon',v_scene_helper,'EXECUTE') OR has_function_privilege('authenticated',v_scene_helper,'EXECUTE') OR has_function_privilege('service_role',v_scene_helper,'EXECUTE') THEN
     RAISE EXCEPTION 'AREA_SAVE_SCENE_HELPER_ACL_INVALID';
   END IF;
+  IF has_function_privilege('anon',v_cover_function,'EXECUTE') OR has_function_privilege('authenticated',v_cover_function,'EXECUTE') OR has_function_privilege('service_role',v_cover_function,'EXECUTE') THEN
+    RAISE EXCEPTION 'AREA_SAVE_COVER_HELPER_ACL_INVALID';
+  END IF;
   IF has_function_privilege('anon',v_generic,'EXECUTE')
      OR has_function_privilege('authenticated',v_generic,'EXECUTE')
      OR NOT has_function_privilege('service_role',v_generic,'EXECUTE') THEN
@@ -60,7 +67,9 @@ BEGIN
      OR v_s02_definition NOT ILIKE '%target_actor_ids%'
      OR v_s02_definition NOT ILIKE '%scene_revision%'
      OR v_s02_definition NOT ILIKE '%S02_SPELL_AREA_TARGET_SET_NOT_SCENE_DERIVED%'
-     OR v_s02_definition NOT ILIKE '%S02_SPELL_AREA_NPC_SAVE_BONUS_REQUIRED%' THEN
+     OR v_s02_definition NOT ILIKE '%S02_SPELL_AREA_NPC_SAVE_BONUS_REQUIRED%'
+     OR v_s02_definition NOT ILIKE '%cover_between_actors_2014%'
+     OR v_s02_definition NOT ILIKE '%cover_dex_save_bonus%' THEN
     RAISE EXCEPTION 'AREA_SAVE_S02_TYPED_TARGET_RECEIPT_CONTRACT_MISSING';
   END IF;
   IF v_owner_definition NOT ILIKE '%SECURITY DEFINER%'
@@ -72,7 +81,8 @@ BEGIN
      OR v_owner_definition NOT ILIKE '%target_actor_ids%' THEN
     RAISE EXCEPTION 'AREA_SAVE_ATOMIC_OWNER_VALIDATION_MISSING';
   END IF;
-  IF v_scene_helper_definition NOT ILIKE '%gm_scene.room_scenes%' OR v_scene_helper_definition NOT ILIKE '%scene_grid_distance_internal_2014%' OR v_scene_helper_definition NOT ILIKE '%movement_cell_open_2014%' OR v_scene_helper_definition NOT ILIKE '%line_of_sight_clear_2014%' OR v_scene_helper_definition NOT ILIKE '%S02_SCENE_AREA_ROSTER_NOT_EXACT%' OR v_scene_helper_definition NOT ILIKE '%S02_SCENE_AREA_LINE_OF_EFFECT_UNSUPPORTED%' THEN
+  IF v_scene_helper_definition NOT ILIKE '%gm_scene.room_scenes%' OR v_scene_helper_definition NOT ILIKE '%scene_grid_distance_internal_2014%' OR v_scene_helper_definition NOT ILIKE '%movement_cell_open_2014%' OR v_scene_helper_definition NOT ILIKE '%line_of_sight_clear_2014%' OR v_scene_helper_definition NOT ILIKE '%S02_SCENE_AREA_ROSTER_NOT_EXACT%' OR v_scene_helper_definition NOT ILIKE '%S02_SCENE_AREA_LINE_OF_EFFECT_UNSUPPORTED%'
+     OR v_scene_helper_definition NOT ILIKE '%cover_between_actors_2014%' THEN
     RAISE EXCEPTION 'AREA_SAVE_SCENE_TARGET_DERIVATION_MISSING';
   END IF;
   IF v_owner_definition NOT ILIKE '%gm_scene.room_scenes%' OR v_owner_definition NOT ILIKE '%SPELL_AREA_SAVE_SCENE_REVISION_CHANGED%' THEN
@@ -108,6 +118,7 @@ DECLARE
   v_injected_rejected boolean:=false;
   v_trigger_error text;
   v_scene_revision bigint;
+  v_cover jsonb;
 BEGIN
   SELECT encounter_id INTO v_encounter
     FROM gm_combat.encounters
@@ -151,6 +162,7 @@ BEGIN
     'settings',jsonb_build_object('grid',true,'labels',true,'vignette',true),
     'geometry',jsonb_build_object(
       'walls',jsonb_build_array(jsonb_build_array(3,0,3,6)),
+      'coverSegments',jsonb_build_array(jsonb_build_object('x1',2,'y1',2,'x2',3,'y2',2,'level','half')),
       'movementTerrain',jsonb_build_object('blockedCells','[]'::jsonb,'difficultCells','[]'::jsonb),
       'bar',jsonb_build_object(),
       'fireplace',jsonb_build_object(),
@@ -181,6 +193,48 @@ BEGIN
   IF NOT gm_scene.line_of_sight_clear_2014(v_scene,2,2,2,3) THEN
     RAISE EXCEPTION 'AREA_SAVE_CLEAR_LINE_OF_EFFECT_WAS_BLOCKED';
   END IF;
+  v_cover:=gm_scene.cover_between_actors_2014(v_room,v_encounter,v_pc_caster,v_npc_clear);
+  IF v_cover->>'status'<>'ok' OR v_cover->>'cover_level'<>'half'
+     OR (v_cover->>'dex_save_bonus')::integer<>2 THEN
+    RAISE EXCEPTION 'AREA_SAVE_HALF_COVER_DEX_BONUS_INVALID: %',v_cover;
+  END IF;
+  v_cover:=gm_scene.cover_between_actors_2014(v_room,v_encounter,v_pc_caster,v_pc_near);
+  IF v_cover->>'status'<>'ok' OR v_cover->>'cover_level'<>'none'
+     OR (v_cover->>'dex_save_bonus')::integer<>0 THEN
+    RAISE EXCEPTION 'AREA_SAVE_COVER_UNRELATED_RAY_INVALID: %',v_cover;
+  END IF;
+
+  UPDATE gm_scene.room_scenes
+     SET scene_json=jsonb_set(scene_json,'{geometry,coverSegments,0,level}',to_jsonb('three_quarters'::text),true),
+         revision=revision+1,scene_digest=repeat('f',64)
+   WHERE room_id=v_room;
+  v_cover:=gm_scene.cover_between_actors_2014(v_room,v_encounter,v_pc_caster,v_npc_clear);
+  IF v_cover->>'status'<>'ok' OR v_cover->>'cover_level'<>'three_quarters'
+     OR (v_cover->>'dex_save_bonus')::integer<>5 THEN
+    RAISE EXCEPTION 'AREA_SAVE_THREE_QUARTERS_COVER_DEX_BONUS_INVALID: %',v_cover;
+  END IF;
+
+  UPDATE gm_scene.room_scenes
+     SET scene_json=jsonb_set(scene_json,'{geometry,coverSegments,0,level}',to_jsonb('total'::text),true),
+         revision=revision+1,scene_digest=repeat('f',64)
+   WHERE room_id=v_room;
+  v_cover:=gm_scene.cover_between_actors_2014(v_room,v_encounter,v_pc_caster,v_npc_clear);
+  IF v_cover->>'status'<>'ok' OR v_cover->>'cover_level'<>'total' THEN
+    RAISE EXCEPTION 'AREA_SAVE_TOTAL_COVER_PROJECTION_INVALID: %',v_cover;
+  END IF;
+  v_result:=gm_s02.scene_self_area_target_ids_2014(v_room,v_encounter,v_pc_caster,1,true);
+  IF v_result->>'status'<>'ready'
+     OR EXISTS (
+       SELECT 1 FROM jsonb_array_elements_text(v_result->'target_actor_ids') x(value)
+        WHERE value=v_npc_clear
+     ) THEN
+    RAISE EXCEPTION 'AREA_SAVE_TOTAL_COVER_TARGET_NOT_EXCLUDED: %',v_result;
+  END IF;
+
+  UPDATE gm_scene.room_scenes
+     SET scene_json=jsonb_set(scene_json,'{geometry,coverSegments,0,level}',to_jsonb('half'::text),true),
+         revision=revision+1,scene_digest=repeat('f',64)
+   WHERE room_id=v_room;
 
   v_result:=gm_s02.scene_self_area_target_ids_2014(
     v_room,v_encounter,v_pc_caster,1,true
@@ -252,7 +306,7 @@ BEGIN
     RAISE EXCEPTION 'AREA_SAVE_UNSUPPORTED_SCENE_DID_NOT_FAIL_CLOSED: %',v_result;
   END IF;
 
-  RAISE NOTICE 'PASS: area target set derives from the active roster, excludes wall-blocked and blocked-cell tokens, rejects roster injection, and fails closed for unsupported scene families.';
+  RAISE NOTICE 'PASS: area targets derive from the active roster; wall, total-cover and blocked-cell tokens are excluded; half/three-quarter cover give +2/+5 Dexterity save bonuses; roster injection and unsupported scene families fail closed.';
 END;
 $area_scene_geometry$;
 ROLLBACK;
