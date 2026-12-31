@@ -184,5 +184,179 @@ REVOKE ALL ON FUNCTION public.gm_v5_cast_spell_area_save_owner_v1(
 GRANT EXECUTE ON FUNCTION public.gm_v5_cast_spell_area_save_owner_v1(
  uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,text[],uuid,jsonb
 ) TO service_role;
+
+
+-- The area-save owner delegates the resource/action/effect commit to the generic
+-- spell owner. Permit Fireball's exact two-recipe bundle there as well; keep all
+-- other object_ignition recipes unsupported.
+DO $fireball_generic_spell_owner_v1$
+DECLARE
+  v_definition text;
+  v_old text;
+  v_new text;
+BEGIN
+  v_definition:=pg_get_functiondef(
+    'public.gm_v5_cast_spell_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,jsonb,jsonb)'::regprocedure
+  );
+
+  v_old:=$old$
+  IF p_spell_id='burning_hands' THEN
+    IF jsonb_array_length(v_spell.effect_recipes)<>2
+       OR (SELECT count(*) FROM jsonb_array_elements(v_spell.effect_recipes) recipe(value)
+            WHERE recipe.value->>'kind'='damage'
+              AND recipe.value->>'effect_id'='burning_hands_cone_dexterity_save_fire_damage')<>1
+       OR (SELECT count(*) FROM jsonb_array_elements(v_spell.effect_recipes) recipe(value)
+            WHERE recipe.value->>'kind'='object_ignition'
+              AND recipe.value->>'effect_id'='burning_hands_ignite_flammable_objects')<>1 THEN
+      RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','unsupported',
+        'error_code','BURNING_HANDS_EFFECT_BUNDLE_INVALID');
+    END IF;
+  ELSIF EXISTS (
+    SELECT 1 FROM jsonb_array_elements(v_spell.effect_recipes) recipe(value)
+     WHERE recipe.value->>'kind'='object_ignition'
+  ) THEN
+    RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','unsupported',
+      'error_code','SPELL_OBJECT_IGNITION_UNSUPPORTED');
+  END IF;
+$old$;
+  v_new:=$new$
+  IF p_spell_id='burning_hands' THEN
+    IF jsonb_array_length(v_spell.effect_recipes)<>2
+       OR (SELECT count(*) FROM jsonb_array_elements(v_spell.effect_recipes) recipe(value)
+            WHERE recipe.value->>'kind'='damage'
+              AND recipe.value->>'effect_id'='burning_hands_cone_dexterity_save_fire_damage')<>1
+       OR (SELECT count(*) FROM jsonb_array_elements(v_spell.effect_recipes) recipe(value)
+            WHERE recipe.value->>'kind'='object_ignition'
+              AND recipe.value->>'effect_id'='burning_hands_ignite_flammable_objects')<>1 THEN
+      RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','unsupported',
+        'error_code','BURNING_HANDS_EFFECT_BUNDLE_INVALID');
+    END IF;
+  ELSIF p_spell_id='fireball' THEN
+    IF jsonb_array_length(v_spell.effect_recipes)<>2
+       OR (SELECT count(*) FROM jsonb_array_elements(v_spell.effect_recipes) recipe(value)
+            WHERE recipe.value->>'kind'='damage'
+              AND recipe.value->>'effect_id'='fireball_creature_save_damage'
+              AND recipe.value->'target'->>'entity_type'='creature'
+              AND recipe.value->'target'->>'role'='all_eligible_creatures'
+              AND recipe.value->'target'->'area'->>'kind'='point'
+              AND recipe.value->'target'->'area'->>'shape'='sphere'
+              AND recipe.value->'target'->'area'->'area_size'->>'radius'='20'
+              AND recipe.value->'target'->'range'->>'distance'='150'
+              AND recipe.value->'save'->>'ability'='dexterity'
+              AND recipe.value->'damage'->>'dice'='8d6'
+              AND recipe.value->'damage'->>'type'='fire'
+              AND recipe.value->'damage'->'per_slot_level'->>'dice'='1d6')<>1
+       OR (SELECT count(*) FROM jsonb_array_elements(v_spell.effect_recipes) recipe(value)
+            WHERE recipe.value->>'kind'='object_ignition'
+              AND recipe.value->>'effect_id'='fireball_ignite_unattended_flammable_objects'
+              AND recipe.value->'target'->>'entity_type'='object'
+              AND recipe.value->'target'->>'role'='affected_object'
+              AND recipe.value->'target'->'area'->>'kind'='point'
+              AND recipe.value->'target'->'area'->>'shape'='sphere'
+              AND recipe.value->'target'->'area'->'area_size'->>'radius'='20'
+              AND recipe.value->'trigger'->>'event_type'='spell_cast'
+              AND recipe.value->'trigger'->>'actor_role'='caster'
+              AND recipe.value->'details'->>'excludes_worn_objects'='true'
+              AND recipe.value->'details'->>'excludes_carried_objects'='true'
+              AND recipe.value->'details'->>'ignites_flammable_objects'='true')<>1 THEN
+      RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','unsupported',
+        'error_code','FIREBALL_EFFECT_BUNDLE_INVALID');
+    END IF;
+  ELSIF EXISTS (
+    SELECT 1 FROM jsonb_array_elements(v_spell.effect_recipes) recipe(value)
+     WHERE recipe.value->>'kind'='object_ignition'
+  ) THEN
+    RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','unsupported',
+      'error_code','SPELL_OBJECT_IGNITION_UNSUPPORTED');
+  END IF;
+$new$;
+  IF position(v_old in v_definition)=0 THEN
+    RAISE EXCEPTION 'FIREBALL_GENERIC_BUNDLE_PATCH_FAILED';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  v_old:=$old$    IF v_recipe->>'kind'='object_ignition' THEN
+      IF p_spell_id<>'burning_hands'
+         OR v_recipe->>'effect_id'<>'burning_hands_ignite_flammable_objects'
+         OR v_recipe->'target'->>'entity_type'<>'object'
+         OR v_recipe->'target'->>'role'<>'affected_object'
+         OR v_recipe->'target'->'area'->>'kind'<>'self'
+         OR v_recipe->'target'->'area'->>'shape'<>'cone'
+         OR v_recipe->'target'->'area'->'area_size'->>'unit'<>'feet'
+         OR v_recipe->'target'->'area'->'area_size'->>'length'<>'15'
+         OR v_recipe->'details'->>'excludes_worn_objects'<>'true'
+         OR v_recipe->'details'->>'excludes_carried_objects'<>'true'
+         OR v_recipe->'details'->>'ignites_flammable_objects'<>'true'
+         OR v_recipe->'trigger'->>'event_type'<>'spell_cast'
+         OR v_recipe->'trigger'->>'actor_role'<>'caster'
+         OR v_recipe->'trigger'->>'activation'<>'automatic' THEN
+        RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','unsupported',
+          'error_code','SPELL_OBJECT_IGNITION_RECIPE_INVALID');
+      END IF;
+      CONTINUE;
+    END IF;$old$;
+  v_new:=$new$    IF v_recipe->>'kind'='object_ignition' THEN
+      IF (p_spell_id='burning_hands' AND (
+           v_recipe->>'effect_id'<>'burning_hands_ignite_flammable_objects'
+           OR v_recipe->'target'->>'entity_type'<>'object'
+           OR v_recipe->'target'->>'role'<>'affected_object'
+           OR v_recipe->'target'->'area'->>'kind'<>'self'
+           OR v_recipe->'target'->'area'->>'shape'<>'cone'
+           OR v_recipe->'target'->'area'->'area_size'->>'unit'<>'feet'
+           OR v_recipe->'target'->'area'->'area_size'->>'length'<>'15'
+         ))
+         OR (p_spell_id='fireball' AND (
+           v_recipe->>'effect_id'<>'fireball_ignite_unattended_flammable_objects'
+           OR v_recipe->'target'->>'entity_type'<>'object'
+           OR v_recipe->'target'->>'role'<>'affected_object'
+           OR v_recipe->'target'->'area'->>'kind'<>'point'
+           OR v_recipe->'target'->'area'->>'shape'<>'sphere'
+           OR v_recipe->'target'->'area'->'area_size'->>'unit'<>'feet'
+           OR v_recipe->'target'->'area'->'area_size'->>'radius'<>'20'
+         ))
+         OR p_spell_id NOT IN ('burning_hands','fireball')
+         OR v_recipe->'details'->>'excludes_worn_objects'<>'true'
+         OR v_recipe->'details'->>'excludes_carried_objects'<>'true'
+         OR v_recipe->'details'->>'ignites_flammable_objects'<>'true'
+         OR v_recipe->'trigger'->>'event_type'<>'spell_cast'
+         OR v_recipe->'trigger'->>'actor_role'<>'caster'
+         OR v_recipe->'trigger'->>'activation'<>'automatic' THEN
+        RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','unsupported',
+          'error_code','SPELL_OBJECT_IGNITION_RECIPE_INVALID');
+      END IF;
+      CONTINUE;
+    END IF;$new$;
+  IF position(v_old in v_definition)=0 THEN
+    RAISE EXCEPTION 'FIREBALL_GENERIC_OBJECT_RECIPE_PATCH_FAILED';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  v_old:=$old$    IF coalesce(v_recipe->>'kind','') NOT IN ('attack','damage')
+       OR coalesce(v_recipe->'target'->>'entity_type','')<>'creature'$old$;
+  v_new:=$new$    IF coalesce(v_recipe->>'kind','') NOT IN ('attack','damage','object_ignition')
+       OR (v_recipe->>'kind'<>'object_ignition' AND coalesce(v_recipe->'target'->>'entity_type','')<>'creature')
+$new$;
+  IF position(v_old in v_definition)=0 THEN
+    RAISE EXCEPTION 'FIREBALL_GENERIC_EFFECT_KIND_PATCH_FAILED';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  v_old:=$old$    IF v_recipe->>'kind'='damage' AND v_recipe->'trigger'->>'event_type'='spell_cast'
+       AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements(v_effect_results) x(value)
+         WHERE x.value->>'effect_id'=v_recipe->>'effect_id') THEN$old$;
+  v_new:=$new$    IF v_recipe->>'kind'='damage' AND v_recipe->'trigger'->>'event_type'='spell_cast'
+       AND NOT (p_spell_id='fireball' AND jsonb_array_length(p_effects)=0)
+       AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements(v_effect_results) x(value)
+         WHERE x.value->>'effect_id'=v_recipe->>'effect_id') THEN$new$;
+  IF position(v_old in v_definition)=0 THEN
+    RAISE EXCEPTION 'FIREBALL_GENERIC_ZERO_CREATURE_DAMAGE_PATCH_FAILED';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  EXECUTE v_definition;
+END;
+$fireball_generic_spell_owner_v1$;
+
+
 NOTIFY pgrst,'reload schema';
 COMMIT;
