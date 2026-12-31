@@ -917,7 +917,7 @@ test("GM-private NPC knowledge reaches internal roleplay calls but never player-
   const playerFirst = JSON.parse(interactions[1].init.body);
   const playerFirstInput = JSON.stringify(playerFirst.input);
   assert.equal(playerFirst.response_format, undefined);
-  assert.equal(playerFirst.tools.length, 8);
+  assert.equal(playerFirst.tools.length, 9);
   assert.equal(playerFirst.tools.some(tool => tool.name === "cast_fireball"), false);
   assert.equal(playerFirstInput.includes(privateMarker), true, "the internal narrator needs NPC motivations to roleplay coherently");
   assert.equal(playerFirstInput.includes("GM_PRIVATE_KNOWN_FACT"), true, "NPC-owned knowledge is available for simulation");
