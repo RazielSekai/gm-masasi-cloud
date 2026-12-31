@@ -386,12 +386,14 @@ BEGIN
   END IF;
   v_definition:=replace(v_definition,v_decl,v_decl_new);
   v_old:=E'  -- Restrained DEX saves have disadvantage; petrified STR/DEX saves have advantage.\n';
-  v_new:=E'  -- Sacred Flame and other canonical save recipes may explicitly bypass cover.\n'
+  v_new:=E'  -- Directly targeted single-target spells cannot reach total cover.\n'
+    ||E'  -- Sacred Flame bypasses the AC/DEX benefit of lesser cover, not targetability.\n'
+    ||E'  v_cover:=gm_scene.cover_between_actors_2014(v_room.id,v_encounter.encounter_id,v_caster_member_id::text,v_member::text);\n'
+    ||E'  IF v_cover->>''cover_level''=''total'' THEN RAISE EXCEPTION ''S02_SPELL_SAVE_TARGET_TOTAL_COVER''; END IF;\n'
     ||E'  IF v_save_ability=''dex''\n'
     ||E'     AND lower(coalesce(v_effect->''save''->>''special_text'','''')) NOT LIKE ''%siperden yarar sağlayamaz%''\n'
     ||E'     AND lower(coalesce(v_effect->''save''->>''special_text'','''')) NOT LIKE ''%cannot benefit from cover%''\n'
     ||E'     AND lower(coalesce(v_effect->''save''->>''special_text'','''')) NOT LIKE ''%does not benefit from cover%'' THEN\n'
-    ||E'    v_cover:=gm_scene.cover_between_actors_2014(v_room.id,v_encounter.encounter_id,v_caster_member_id::text,v_member::text);\n'
     ||E'    v_save_bonus:=v_save_bonus+coalesce((v_cover->>''dex_save_bonus'')::integer,0);\n'
     ||E'  END IF;\n'
     ||v_old;
@@ -473,6 +475,7 @@ BEGIN
      OR position('cover_between_actors_2014' IN v_save)=0
      OR position('cover_dex_save_bonus' IN v_save)=0
      OR position('siperden yarar sağlayamaz' IN lower(v_save))=0
+     OR position('S02_SPELL_SAVE_TARGET_TOTAL_COVER' IN v_save)=0
      OR position('cover_between_actors_2014' IN pg_get_functiondef(
        'public.gm_v5_resolve_opportunity_attack_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,text)'::regprocedure
      ))=0
