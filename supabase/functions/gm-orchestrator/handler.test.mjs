@@ -2980,6 +2980,14 @@ test("missing Gemini narrative is recovered from the same verified turn before V
       room_id: roomId, players: [{ id: userId, display_name: "Test Player" }],
     },
     dnd_get_narrative_context_read_v1: { session: { active_hooks: [] } },
+    s02_scene_gm_location_context_read_v1: {
+      status: "no_scene", revision: 0, active_location: null, saved_locations: [],
+    },
+    s02_scene_gm_manifest_read_v1: { status: "ok", manifestVersion: 1, assets: [] },
+    s02_scene_gm_transition_v1: {
+      status: "saved", location_name: "Külkapanı Hanı",
+      location_action: "created", revision: 1,
+    },
     dnd_record_memory_shadow_v1: {
       saved: true, run_id: "40000000-0000-4000-8000-000000000001", status: "previewed",
     },
