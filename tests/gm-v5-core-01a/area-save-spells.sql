@@ -85,3 +85,159 @@ END;
 $assert$;
 
 SELECT 'AREA_SAVE_RPC_ACL_AND_BATCH_CONTRACT_OK' AS result;
+
+
+-- Behavioural acceptance against the active encounter and authoritative scene tokens.
+-- This runs after npc-roster, NPC initiative, combat-state and scene geometry migrations.
+BEGIN;
+DO $area_scene_geometry$
+DECLARE
+  v_room uuid:='16000000-0000-4000-8000-000000000001';
+  v_gm_user uuid:='71000000-0000-4000-8000-000000000001';
+  v_encounter uuid;
+  v_pc_caster text;
+  v_pc_near text;
+  v_npc_wall text;
+  v_npc_clear text;
+  v_scene jsonb;
+  v_result jsonb;
+  v_actual text[];
+  v_expected text[];
+BEGIN
+  SELECT encounter_id INTO v_encounter
+    FROM gm_combat.encounters
+   WHERE room_id=v_room AND status='active'
+   ORDER BY created_at DESC LIMIT 1;
+  IF v_encounter IS NULL THEN
+    RAISE EXCEPTION 'AREA_SAVE_SCENE_ACTIVE_ENCOUNTER_MISSING';
+  END IF;
+
+  SELECT min(actor_id) FILTER (WHERE actor_type='player'),
+         max(actor_id) FILTER (WHERE actor_type='player'),
+         min(actor_id) FILTER (WHERE actor_type='npc'),
+         max(actor_id) FILTER (WHERE actor_type='npc')
+    INTO v_pc_caster,v_pc_near,v_npc_wall,v_npc_clear
+    FROM gm_combat.combatant_states
+   WHERE room_id=v_room AND encounter_id=v_encounter;
+  IF v_pc_caster IS NULL OR v_pc_near IS NULL OR v_npc_wall IS NULL OR v_npc_clear IS NULL
+     OR v_pc_caster=v_pc_near OR v_npc_wall=v_npc_clear
+     OR (SELECT count(*) FROM gm_combat.combatant_states
+          WHERE room_id=v_room AND encounter_id=v_encounter
+            AND actor_type IN ('player','npc'))<>4 THEN
+    RAISE EXCEPTION 'AREA_SAVE_SCENE_FIXTURE_ROSTER_INVALID';
+  END IF;
+
+  UPDATE gm_combat.combatant_states
+     SET sheet_snapshot=coalesce(sheet_snapshot,'{}'::jsonb)||jsonb_build_object('size','Medium')
+   WHERE room_id=v_room AND encounter_id=v_encounter AND actor_type='player';
+  UPDATE gm_combat.combatant_states
+     SET sheet_snapshot=coalesce(sheet_snapshot,'{}'::jsonb)
+       ||jsonb_build_object('statBlock',
+          coalesce(sheet_snapshot->'statBlock','{}'::jsonb)||jsonb_build_object('size','Medium'))
+   WHERE room_id=v_room AND encounter_id=v_encounter AND actor_type='npc';
+
+  v_scene:=jsonb_build_object(
+    'schemaVersion',1,
+    'generatorVersion','1.5.0',
+    'type','han',
+    'seed','AREA-SAVE-LOS-ACCEPTANCE',
+    'width',40,
+    'height',28,
+    'settings',jsonb_build_object('grid',true,'labels',true,'vignette',true),
+    'geometry',jsonb_build_object(
+      'walls',jsonb_build_array(jsonb_build_array(3,0,3,6)),
+      'movementTerrain',jsonb_build_object('blockedCells','[]'::jsonb,'difficultCells','[]'::jsonb),
+      'bar',jsonb_build_object(),
+      'fireplace',jsonb_build_object(),
+      'oven',jsonb_build_object(),
+      'stairs',jsonb_build_object(),
+      'stools','[]'::jsonb,
+      'barrels','[]'::jsonb,
+      'tables','[]'::jsonb
+    ),
+    'entities',jsonb_build_array(
+      jsonb_build_object('id','area-caster','kind','pc','name','Area Caster','x',2,'y',2,'actorId',v_pc_caster),
+      jsonb_build_object('id','near-player','kind','pc','name','Near Player','x',2,'y',3,'actorId',v_pc_near),
+      jsonb_build_object('id','wall-hidden-npc','kind','enemy','name','Wall Hidden','x',3,'y',2,'actorId',v_npc_wall),
+      jsonb_build_object('id','visible-npc','kind','enemy','name','Visible NPC','x',2,'y',1,'actorId',v_npc_clear)
+    ),
+    'meta',jsonb_build_object('combatEncounterId',v_encounter::text,'nextId',5)
+  );
+
+  INSERT INTO gm_scene.room_scenes(room_id,revision,scene_json,scene_digest,updated_by)
+  VALUES(v_room,9,v_scene,repeat('a',64),v_gm_user)
+  ON CONFLICT(room_id) DO UPDATE
+    SET revision=EXCLUDED.revision,scene_json=EXCLUDED.scene_json,
+        scene_digest=EXCLUDED.scene_digest,updated_by=EXCLUDED.updated_by,updated_at=clock_timestamp();
+
+  IF gm_scene.line_of_sight_clear_2014(v_scene,2,2,3,2) THEN
+    RAISE EXCEPTION 'AREA_SAVE_WALL_DID_NOT_BLOCK_LINE_OF_EFFECT';
+  END IF;
+  IF NOT gm_scene.line_of_sight_clear_2014(v_scene,2,2,2,3) THEN
+    RAISE EXCEPTION 'AREA_SAVE_CLEAR_LINE_OF_EFFECT_WAS_BLOCKED';
+  END IF;
+
+  v_result:=gm_s02.scene_self_area_target_ids_2014(
+    v_room,v_encounter,v_pc_caster,1,true
+  );
+  IF v_result->>'status'<>'ready' THEN
+    RAISE EXCEPTION 'AREA_SAVE_SCENE_TARGET_PROJECTION_FAILED: %',v_result;
+  END IF;
+  SELECT coalesce(array_agg(value ORDER BY value),ARRAY[]::text[])
+    INTO v_actual FROM jsonb_array_elements_text(v_result->'target_actor_ids') x(value);
+  SELECT ARRAY(SELECT value FROM unnest(ARRAY[v_pc_near,v_npc_clear]::text[]) x(value) ORDER BY value)
+    INTO v_expected;
+  IF v_actual IS DISTINCT FROM v_expected
+     OR v_actual @> ARRAY[v_npc_wall]::text[]
+     OR v_actual @> ARRAY[v_pc_caster]::text[] THEN
+    RAISE EXCEPTION 'AREA_SAVE_TARGET_SET_DID_NOT_RESPECT_WALL_OR_CASTER_EXCLUSION: actual=% expected=% result=%',
+      v_actual,v_expected,v_result;
+  END IF;
+
+  -- A blocked movement cell makes the candidate token invalid for the target set.
+  UPDATE gm_scene.room_scenes
+     SET scene_json=jsonb_set(scene_json,'{geometry,movementTerrain,blockedCells}',
+       jsonb_build_array(jsonb_build_object('x',2,'y',3)),true),
+         revision=revision+1,scene_digest=repeat('b',64)
+   WHERE room_id=v_room;
+  v_result:=gm_s02.scene_self_area_target_ids_2014(v_room,v_encounter,v_pc_caster,1,true);
+  IF v_result->>'status'<>'rejected'
+     OR v_result->>'error_code'<>'S02_SCENE_AREA_TARGET_TOKEN_BLOCKED' THEN
+    RAISE EXCEPTION 'AREA_SAVE_BLOCKED_TARGET_TOKEN_NOT_REJECTED: %',v_result;
+  END IF;
+
+  -- A missing/extra actor token must invalidate the whole scene roster.
+  UPDATE gm_scene.room_scenes
+     SET scene_json=jsonb_set(scene_json,'{geometry,movementTerrain,blockedCells}','[]'::jsonb,true),
+         revision=revision+1,scene_digest=repeat('c',64)
+   WHERE room_id=v_room;
+  UPDATE gm_scene.room_scenes
+     SET scene_json=jsonb_set(scene_json,'{entities}',
+       (scene_json->'entities')||jsonb_build_array(
+         jsonb_build_object('id','spoof-token','kind','enemy','name','Spoof','x',15,'y',15,'actorId','npc:spoofed')
+       ),true),
+         revision=revision+1,scene_digest=repeat('d',64)
+   WHERE room_id=v_room;
+  v_result:=gm_s02.scene_self_area_target_ids_2014(v_room,v_encounter,v_pc_caster,1,true);
+  IF v_result->>'status'<>'rejected'
+     OR v_result->>'error_code'<>'S02_SCENE_AREA_ROSTER_NOT_EXACT' THEN
+    RAISE EXCEPTION 'AREA_SAVE_INJECTED_SCENE_TOKEN_NOT_REJECTED: %',v_result;
+  END IF;
+
+  -- A map family without tested LOS geometry never falls back to clear sight.
+  UPDATE gm_scene.room_scenes
+     SET scene_json=jsonb_set(
+       jsonb_set(scene_json,'{type}',to_jsonb('kale'::text),true),
+       '{entities}',(scene_json->'entities')-'4',true),
+         revision=revision+1,scene_digest=repeat('e',64)
+   WHERE room_id=v_room;
+  v_result:=gm_s02.scene_self_area_target_ids_2014(v_room,v_encounter,v_pc_caster,1,true);
+  IF v_result->>'status'<>'unsupported'
+     OR v_result->>'error_code'<>'S02_SCENE_AREA_LINE_OF_EFFECT_UNSUPPORTED' THEN
+    RAISE EXCEPTION 'AREA_SAVE_UNSUPPORTED_SCENE_DID_NOT_FAIL_CLOSED: %',v_result;
+  END IF;
+
+  RAISE NOTICE 'PASS: area target set derives from the active roster, excludes wall-blocked and blocked-cell tokens, rejects roster injection, and fails closed for unsupported scene families.';
+END;
+$area_scene_geometry$;
+ROLLBACK;
