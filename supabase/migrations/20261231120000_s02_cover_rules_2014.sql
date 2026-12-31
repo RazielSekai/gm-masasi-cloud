@@ -396,6 +396,53 @@ BEGIN
 END;
 $patch_spell_save_cover$;
 
+DO $patch_opportunity_attack_cover$
+DECLARE
+  v_definition text;
+  v_old text;
+  v_new text;
+  v_decl text:=E'  v_target_ac integer;\n';
+  v_decl_new text:=v_decl||E'  v_cover jsonb;\n';
+BEGIN
+  v_definition:=replace(pg_get_functiondef(
+    'public.gm_v5_resolve_opportunity_attack_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,text)'::regprocedure
+  ),E'\r','');
+  IF position(v_decl IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_COVER_OA_DECL_ANCHOR_MISSING';
+  END IF;
+  v_definition:=replace(v_definition,v_decl,v_decl_new);
+
+  v_old:=E'    v_target_ac:=v_target.armor_class;\n';
+  v_new:=E'    v_cover:=gm_scene.cover_between_actors_2014(p_room_id,p_encounter_id,v_attacker.actor_id,v_target.actor_id);\n'
+    ||E'    IF v_cover->>''cover_level''=''total'' THEN\n'
+    ||E'      UPDATE gm_combat.opportunity_attack_windows_2014\n'
+    ||E'         SET status=''skipped'',decision=''attack'',\n'
+    ||E'             attack_result=jsonb_build_object(''status'',''skipped'',''reason'',''total_cover''),\n'
+    ||E'             resolved_at=clock_timestamp()\n'
+    ||E'       WHERE window_id=p_window_id;\n'
+    ||E'      v_next:=gm_scene.resume_pending_movement_2014(v_move.movement_id);\n'
+    ||E'      RETURN jsonb_build_object(''status'',''skipped'',''reason'',''total_cover'',\n'
+    ||E'        ''continuation'',v_next);\n'
+    ||E'    END IF;\n'
+    ||E'    v_target_ac:=v_target.armor_class+coalesce((v_cover->>''ac_bonus'')::integer,0);\n';
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_COVER_OA_AC_ANCHOR_MISSING';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  v_old:=E'      ''attack_bonus'',v_attack_bonus,      ''total'',v_natural+v_attack_bonus,''target_ac'',v_target_ac,''hit'',v_hit,\n';
+  v_new:=E'      ''attack_bonus'',v_attack_bonus,''total'',v_natural+v_attack_bonus,\n'
+    ||E'      ''base_target_ac'',v_target.armor_class,''target_ac'',v_target_ac,\n'
+    ||E'      ''cover_level'',v_cover->>''cover_level'',''cover_ac_bonus'',coalesce((v_cover->>''ac_bonus'')::integer,0),\n'
+    ||E'      ''hit'',v_hit,\n';
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_COVER_OA_RECEIPT_ANCHOR_MISSING';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+  EXECUTE v_definition;
+END;
+$patch_opportunity_attack_cover$;
+
 -- Verify final owner bindings, not merely helper existence.
 DO $verify_cover_owners$
 DECLARE
@@ -409,7 +456,13 @@ BEGIN
      OR position('S02_SPELL_ATTACK_TARGET_TOTAL_COVER' IN v_spell)=0
      OR position('cover_between_actors_2014' IN v_save)=0
      OR position('cover_dex_save_bonus' IN v_save)=0
-     OR position('siperden yarar sağlayamaz' IN lower(v_save))=0 THEN
+     OR position('siperden yarar sağlayamaz' IN lower(v_save))=0
+     OR position('cover_between_actors_2014' IN pg_get_functiondef(
+       'public.gm_v5_resolve_opportunity_attack_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,text)'::regprocedure
+     ))=0
+     OR position('total_cover' IN pg_get_functiondef(
+       'public.gm_v5_resolve_opportunity_attack_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,text)'::regprocedure
+     ))=0 THEN
     RAISE EXCEPTION 'S02_COVER_OWNER_REBIND_VERIFICATION_FAILED';
   END IF;
 END;
