@@ -757,8 +757,7 @@ export async function preflightSpellAreaSaveCast(
        ? (context.area_shape!=="cone" || context.area_direction!==areaDirection ||
           !Array.isArray(context.area_origin) ||
           JSON.stringify(context.area_origin)!==JSON.stringify([areaOriginX,areaOriginY]) ||
-          context.area_length_cells!==3 ||
-          context.object_target_policy!=="asset_flammable_true_unworn_uncarried_unburned")
+          context.area_length_cells!==3)
        : (hasAreaOriginX ? (!isRecord(context.area_origin) || context.area_origin.kind!=="point" ||
           context.area_origin.x!==areaOriginX || context.area_origin.y!==areaOriginY) : context.area_origin!==null)) ||
      (isBurningHands && !Array.isArray(context.object_entity_ids)) ||
@@ -778,6 +777,7 @@ export async function preflightSpellAreaSaveCast(
   const objectEntityIds=Array.isArray(context.object_entity_ids)?(context.object_entity_ids as string[]).slice():[];
   if(objectEntityIds.some((id)=>typeof id!=="string" || id.length<1 || id.length>128 || id.trim()!==id) ||
      new Set(objectEntityIds).size!==objectEntityIds.length ||
+     (isBurningHands && context.object_target_policy!=="asset_flammable_true_unworn_uncarried_unburned") ||
      (!isBurningHands && objectEntityIds.length!==0)) {
     return fail("SPELL_ENGINE_AREA_OBJECT_TARGETS_INVALID","Sunucu yanıcı nesne listesi geçersiz.",409);
   }
