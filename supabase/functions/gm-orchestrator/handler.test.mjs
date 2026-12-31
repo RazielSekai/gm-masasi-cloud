@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import mapEngine from "../_shared/gm-scene-engine.v1.js";
 globalThis.GMSceneEngine = mapEngine;
-import { createHandler, validateDndActionResolutionContract, canonicalizeActionResolutionMarkers, normalizeNullableNoRollFields, buildSceneFailureProgressionDirective, isMetaClarificationQuestion, validateSuccessfulDiscoveryOutcome, buildQuestionLoopDirective, validateNarrativeQuestionLoop, validateNarrativePlayerFacingContract, narrativeMaxOutputCharacters, narrativeNeedsCompaction, resolveDirectAddressedSceneNpcCandidates, buildActiveSceneNpcIds, isNpcConfirmedInScene, mergeCurrentTurnNpcSceneUpserts, reconcileActiveSceneNpcIdSet, buildNarrativeContinuityContext } from "./handler.ts";
+import { createHandler, validateDndActionResolutionContract, canonicalizeActionResolutionMarkers, normalizeNullableNoRollFields, buildSceneFailureProgressionDirective, isMetaClarificationQuestion, validateSuccessfulDiscoveryOutcome, buildQuestionLoopDirective, validateNarrativeQuestionLoop, validateNarrativePlayerFacingContract, narrativeMaxOutputCharacters, narrativeNeedsCompaction, resolveDirectAddressedSceneNpcCandidates, buildActiveSceneNpcIds, isNpcConfirmedInScene, mergeCurrentTurnNpcSceneUpserts, reconcileActiveSceneNpcIdSet, validateToolCall, buildNarrativeContinuityContext } from "./handler.ts";
 import { normalizePendingRollSubmission, normalizeJournalUpdates, normalizeMemoryPatch, V4_SUBMIT_TOOL } from "./v4-adapter.mjs";
 import { signRuntimeAttestation } from "../_shared/gm-v5-attestation.ts";
 import {
@@ -13,6 +13,18 @@ import {
   narrativeBridgeRequestDigest,
   narrativeBridgeScopeDigest,
 } from "../_shared/gm-v5-narrative-bridge.ts";
+
+test("cast_fireball tool accepts only a slot level and bounded center cell", () => {
+  assert.deepEqual(validateToolCall("cast_fireball", { slot_level: 3, origin_x: 12, origin_y: 7 }), {
+    slot_level: 3, origin_x: 12, origin_y: 7,
+  });
+  assert.throws(() => validateToolCall("cast_fireball", { slot_level: 2, origin_x: 12, origin_y: 7 }), /invalid_fireball_cast_arguments/);
+  assert.throws(() => validateToolCall("cast_fireball", { slot_level: 10, origin_x: 12, origin_y: 7 }), /invalid_fireball_cast_arguments/);
+  assert.throws(() => validateToolCall("cast_fireball", { slot_level: 3, origin_x: 60, origin_y: 7 }), /invalid_fireball_cast_arguments/);
+  assert.throws(() => validateToolCall("cast_fireball", { slot_level: 3, origin_x: 12, origin_y: 44 }), /invalid_fireball_cast_arguments/);
+  assert.throws(() => validateToolCall("cast_fireball", { slot_level: 3, origin_x: 12, origin_y: 7, target_actor_ids: ["npc:enemy"] }), /invalid_fireball_cast_arguments/);
+  assert.throws(() => validateToolCall("cast_fireball", { slot_level: 3, origin_x: 12, origin_y: 7, damage: "8d6" }), /invalid_fireball_cast_arguments/);
+});
 
 test("only the server session roster establishes active scene membership", () => {
   const ids = buildActiveSceneNpcIds(["npc:already-active", "npc:already-active", "not-an-npc-id"]);
@@ -506,13 +518,17 @@ test("Interactions API function-call round trip returns real-shaped archive resu
   assert.match(first.system_instruction, /SONUÇTAN SONRA SAHNE KÖPRÜSÜ/);
   assert.match(first.system_instruction, /memory_patch\.upsert\.quests/);
   assert.match(first.system_instruction, /journal_updates/);
-  assert.equal(first.tools.length, 8);
+  assert.equal(first.tools.length, 9);
   assert.ok(first.tools.every(item => item.type === "function" && item.parameters && item.parametersJsonSchema === undefined));
   assert.equal(first.tools.find(item => item.name === "search_story_archive").parameters.additionalProperties, false);
   const encounterTool = first.tools.find(item => item.name === "start_v5_encounter");
   assert.ok(encounterTool);
   assert.deepEqual(encounterTool.parameters.required, ["reason"]);
   assert.equal(encounterTool.parameters.additionalProperties, false);
+  const fireballTool = first.tools.find(item => item.name === "cast_fireball");
+  assert.ok(fireballTool);
+  assert.deepEqual(fireballTool.parameters.required, ["slot_level", "origin_x", "origin_y"]);
+  assert.equal(fireballTool.parameters.additionalProperties, false);
   assert.equal(JSON.stringify(first).includes(gmKey), false);
 
   const second = JSON.parse(interactionCalls[1].init.body);
@@ -815,6 +831,7 @@ test("GM-private NPC knowledge reaches internal roleplay calls but never player-
   const playerFirstInput = JSON.stringify(playerFirst.input);
   assert.equal(playerFirst.response_format, undefined);
   assert.equal(playerFirst.tools.length, 8);
+  assert.equal(playerFirst.tools.some(tool => tool.name === "cast_fireball"), false);
   assert.equal(playerFirstInput.includes(privateMarker), true, "the internal narrator needs NPC motivations to roleplay coherently");
   assert.equal(playerFirstInput.includes("GM_PRIVATE_KNOWN_FACT"), true, "NPC-owned knowledge is available for simulation");
   assert.equal(playerFirstInput.includes("GM_PRIVATE_UNAWARE_FACT"), true, "the narrator is explicitly told what the NPC does not know");
