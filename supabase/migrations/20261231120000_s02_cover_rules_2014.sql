@@ -50,6 +50,7 @@ BEGIN
        OR jsonb_typeof(v_segment->'y1') IS DISTINCT FROM 'number'
        OR jsonb_typeof(v_segment->'x2') IS DISTINCT FROM 'number'
        OR jsonb_typeof(v_segment->'y2') IS DISTINCT FROM 'number'
+       OR jsonb_typeof(v_segment->'level') IS DISTINCT FROM 'string'
        OR v_segment->>'level' NOT IN ('half','three_quarters','total') THEN
       RAISE EXCEPTION 'S02_COVER_SEGMENT_INVALID';
     END IF;
@@ -246,8 +247,8 @@ REVOKE ALL ON FUNCTION gm_scene.cover_between_actors_2014(uuid,uuid,text,text)
 DO $patch_scene_cover_validator$
 DECLARE
   v_definition text;
-  v_old text:=E'  PERFORM gm_scene.validate_movement_terrain_2014(p_scene);\\n';
-  v_new text:=v_old||E'  PERFORM gm_scene.validate_cover_segments_2014(p_scene);\\n';
+  v_old text:=E'  PERFORM gm_scene.validate_movement_terrain_2014(p_scene);\n';
+  v_new text:=v_old||E'  PERFORM gm_scene.validate_cover_segments_2014(p_scene);\n';
 BEGIN
   v_definition:=replace(pg_get_functiondef(
     'public.s02_scene_save_v1(text,text,text,uuid,bigint,jsonb)'::regprocedure
@@ -264,8 +265,8 @@ DECLARE
   v_definition text;
   v_old text;
   v_new text;
-  v_decl text:=E'  v_target_ac integer;\\n';
-  v_decl_new text:=v_decl||E'  v_cover jsonb;\\n';
+  v_decl text:=E'  v_target_ac integer;\n';
+  v_decl_new text:=v_decl||E'  v_cover jsonb;\n';
 BEGIN
   v_definition:=replace(pg_get_functiondef(
     'public.s02_roll_gm_weapon_attack_v1(text,text,integer)'::regprocedure
@@ -274,18 +275,18 @@ BEGIN
     RAISE EXCEPTION 'S02_COVER_WEAPON_DECL_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_decl,v_decl_new);
-  v_old:=E'  v_target_ac:=v_target.armor_class;\\n';
-  v_new:=E'  v_cover:=gm_scene.cover_between_actors_2014(v_room.id,v_encounter.encounter_id,v_member::text,v_target_id);\\n'
-    ||E'  IF v_cover->>''cover_level''=''total'' THEN RAISE EXCEPTION ''S02_ATTACK_TARGET_TOTAL_COVER''; END IF;\\n'
-    ||E'  v_target_ac:=v_target.armor_class+coalesce((v_cover->>''ac_bonus'')::integer,0);\\n';
+  v_old:=E'  v_target_ac:=v_target.armor_class;\n';
+  v_new:=E'  v_cover:=gm_scene.cover_between_actors_2014(v_room.id,v_encounter.encounter_id,v_member::text,v_target_id);\n'
+    ||E'  IF v_cover->>''cover_level''=''total'' THEN RAISE EXCEPTION ''S02_ATTACK_TARGET_TOTAL_COVER''; END IF;\n'
+    ||E'  v_target_ac:=v_target.armor_class+coalesce((v_cover->>''ac_bonus'')::integer,0);\n';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_COVER_WEAPON_AC_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
-  v_old:=E'      ''target_actor_id'',v_target_id,''target_ac'',v_target_ac,''hit'',v_hit,''critical'',v_critical,\\n';
-  v_new:=E'      ''target_actor_id'',v_target_id,''target_ac'',v_target_ac,''base_target_ac'',v_target.armor_class,\\n'
-    ||E'      ''cover_level'',v_cover->>''cover_level'',''cover_ac_bonus'',coalesce((v_cover->>''ac_bonus'')::integer,0),\\n'
-    ||E'      ''hit'',v_hit,''critical'',v_critical,\\n';
+  v_old:=E'      ''target_actor_id'',v_target_id,''target_ac'',v_target_ac,''hit'',v_hit,''critical'',v_critical,\n';
+  v_new:=E'      ''target_actor_id'',v_target_id,''target_ac'',v_target_ac,''base_target_ac'',v_target.armor_class,\n'
+    ||E'      ''cover_level'',v_cover->>''cover_level'',''cover_ac_bonus'',coalesce((v_cover->>''ac_bonus'')::integer,0),\n'
+    ||E'      ''hit'',v_hit,''critical'',v_critical,\n';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_COVER_WEAPON_RECEIPT_ANCHOR_MISSING';
   END IF;
@@ -299,8 +300,8 @@ DECLARE
   v_definition text;
   v_old text;
   v_new text;
-  v_decl text:=E'  v_target_ac integer;\\n';
-  v_decl_new text:=v_decl||E'  v_cover jsonb;\\n';
+  v_decl text:=E'  v_target_ac integer;\n';
+  v_decl_new text:=v_decl||E'  v_cover jsonb;\n';
 BEGIN
   v_definition:=replace(pg_get_functiondef(
     'public.s02_roll_gm_spell_attack_v1(text,text,integer)'::regprocedure
@@ -309,27 +310,27 @@ BEGIN
     RAISE EXCEPTION 'S02_COVER_SPELL_DECL_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_decl,v_decl_new);
-  v_old:=E'  v_target_ac:=v_target.armor_class;\\n';
-  v_new:=E'  v_cover:=gm_scene.cover_between_actors_2014(v_room.id,v_encounter.encounter_id,v_member::text,v_target_id);\\n'
-    ||E'  IF v_cover->>''cover_level''=''total'' THEN RAISE EXCEPTION ''S02_SPELL_ATTACK_TARGET_TOTAL_COVER''; END IF;\\n'
-    ||E'  v_target_ac:=v_target.armor_class+coalesce((v_cover->>''ac_bonus'')::integer,0);\\n';
+  v_old:=E'  v_target_ac:=v_target.armor_class;\n';
+  v_new:=E'  v_cover:=gm_scene.cover_between_actors_2014(v_room.id,v_encounter.encounter_id,v_member::text,v_target_id);\n'
+    ||E'  IF v_cover->>''cover_level''=''total'' THEN RAISE EXCEPTION ''S02_SPELL_ATTACK_TARGET_TOTAL_COVER''; END IF;\n'
+    ||E'  v_target_ac:=v_target.armor_class+coalesce((v_cover->>''ac_bonus'')::integer,0);\n';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_COVER_SPELL_AC_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
-  v_old:=E'       ''target_actor_id'',v_target_id,''target_ac'',v_target_ac,''hit'',v_hit,''critical'',v_critical,\\n';
+  v_old:=E'       ''target_actor_id'',v_target_id,''target_ac'',v_target_ac,''hit'',v_hit,''critical'',v_critical,\n';
   IF position(v_old IN v_definition)=0 THEN
-    v_old:=E'       ''target_actor_id'',v_target_id,''target_ac'',v_target_ac,''hit'',v_hit,\\n';
+    v_old:=E'       ''target_actor_id'',v_target_id,''target_ac'',v_target_ac,''hit'',v_hit,\n';
     IF position(v_old IN v_definition)=0 THEN
       RAISE EXCEPTION 'S02_COVER_SPELL_RECEIPT_ANCHOR_MISSING';
     END IF;
-    v_new:=E'       ''target_actor_id'',v_target_id,''target_ac'',v_target_ac,''base_target_ac'',v_target.armor_class,\\n'
-      ||E'       ''cover_level'',v_cover->>''cover_level'',''cover_ac_bonus'',coalesce((v_cover->>''ac_bonus'')::integer,0),\\n'
-      ||E'       ''hit'',v_hit,\\n';
+    v_new:=E'       ''target_actor_id'',v_target_id,''target_ac'',v_target_ac,''base_target_ac'',v_target.armor_class,\n'
+      ||E'       ''cover_level'',v_cover->>''cover_level'',''cover_ac_bonus'',coalesce((v_cover->>''ac_bonus'')::integer,0),\n'
+      ||E'       ''hit'',v_hit,\n';
   ELSE
-    v_new:=E'       ''target_actor_id'',v_target_id,''target_ac'',v_target_ac,''base_target_ac'',v_target.armor_class,\\n'
-      ||E'       ''cover_level'',v_cover->>''cover_level'',''cover_ac_bonus'',coalesce((v_cover->>''ac_bonus'')::integer,0),\\n'
-      ||E'       ''hit'',v_hit,''critical'',v_critical,\\n';
+    v_new:=E'       ''target_actor_id'',v_target_id,''target_ac'',v_target_ac,''base_target_ac'',v_target.armor_class,\n'
+      ||E'       ''cover_level'',v_cover->>''cover_level'',''cover_ac_bonus'',coalesce((v_cover->>''ac_bonus'')::integer,0),\n'
+      ||E'       ''hit'',v_hit,''critical'',v_critical,\n';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
   EXECUTE v_definition;
@@ -341,8 +342,8 @@ DECLARE
   v_definition text;
   v_old text;
   v_new text;
-  v_decl text:=E'  v_save_bonus integer;\\n';
-  v_decl_new text:=v_decl||E'  v_cover jsonb;\\n';
+  v_decl text:=E'  v_save_bonus integer;\n';
+  v_decl_new text:=v_decl||E'  v_cover jsonb;\n';
 BEGIN
   v_definition:=replace(pg_get_functiondef(
     'public.s02_roll_gm_spell_save_v1(text,text,integer)'::regprocedure
@@ -351,19 +352,19 @@ BEGIN
     RAISE EXCEPTION 'S02_COVER_SAVE_DECL_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_decl,v_decl_new);
-  v_old:=E'  -- Restrained DEX saves have disadvantage; petrified STR/DEX saves have advantage.\\n';
-  v_new:=E'  v_cover:=gm_scene.cover_between_actors_2014(v_room.id,v_encounter.encounter_id,v_caster_member_id::text,v_member::text);\\n'
-    ||E'  IF v_save_ability=''dex'' THEN\\n'
-    ||E'    v_save_bonus:=v_save_bonus+coalesce((v_cover->>''dex_save_bonus'')::integer,0);\\n'
-    ||E'  END IF;\\n'
+  v_old:=E'  -- Restrained DEX saves have disadvantage; petrified STR/DEX saves have advantage.\n';
+  v_new:=E'  v_cover:=gm_scene.cover_between_actors_2014(v_room.id,v_encounter.encounter_id,v_caster_member_id::text,v_member::text);\n'
+    ||E'  IF v_save_ability=''dex'' THEN\n'
+    ||E'    v_save_bonus:=v_save_bonus+coalesce((v_cover->>''dex_save_bonus'')::integer,0);\n'
+    ||E'  END IF;\n'
     ||v_old;
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_COVER_SAVE_RULE_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
-  v_old:=E'     ''saving_throw_bonus'',v_save_bonus,''total'',v_total,''success'',v_success,\\n';
-  v_new:=E'     ''saving_throw_bonus'',v_save_bonus,''total'',v_total,''success'',v_success,\\n'
-    ||E'     ''cover_level'',v_cover->>''cover_level'',''cover_dex_save_bonus'',coalesce((v_cover->>''dex_save_bonus'')::integer,0),\\n';
+  v_old:=E'     ''saving_throw_bonus'',v_save_bonus,''total'',v_total,''success'',v_success,\n';
+  v_new:=E'     ''saving_throw_bonus'',v_save_bonus,''total'',v_total,''success'',v_success,\n'
+    ||E'     ''cover_level'',v_cover->>''cover_level'',''cover_dex_save_bonus'',coalesce((v_cover->>''dex_save_bonus'')::integer,0),\n';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_COVER_SAVE_RECEIPT_ANCHOR_MISSING';
   END IF;
