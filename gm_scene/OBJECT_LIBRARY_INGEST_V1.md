@@ -6,7 +6,7 @@ Bu paket, obje/görsel üretiminden bağımsızdır. Kaynak kütüphane hazır o
 
 - Python 3.10+ (yalnızca standart kütüphane kullanılır).
 - Supabase projesinde gm-scene-assets public bucket'ı ve s02_scene_asset_manifest_publish_v1 RPC'si bulunmalıdır.
-- Yayınlama için yalnızca yayınlayan kişinin makinesinde tanımlı SUPABASE_URL ve SUPABASE_SERVICE_ROLE_KEY ortam değişkenleri gerekir. Anahtar dosyaya, manifest'e veya komut satırı argümanına yazılmaz.
+- Yayınlama için yalnızca yayınlayan kişinin makinesinde tanımlı SUPABASE_URL ve SUPABASE_SERVICE_ROLE_KEY ortam değişkenleri gerekir. Bu değişken hem yeni opaque `sb_secret_...` sunucu anahtarını hem de eski JWT tabanlı `service_role` anahtarını kabul eder. Yeni `sb_secret` anahtarı yalnızca `apikey` başlığında gönderilir; JWT olmadığı için `Authorization: Bearer` başlığına konmaz. Eski `service_role` JWT'si ise `apikey` ve `Authorization: Bearer` başlıklarında birlikte gönderilir. `sb_publishable` hiçbir zaman yayınlama için kabul edilmez. Anahtar dosyaya, manifest'e veya komut satırı argümanına yazılmaz.
 
 ## Kuru doğrulama
 

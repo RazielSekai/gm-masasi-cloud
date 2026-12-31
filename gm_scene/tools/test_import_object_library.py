@@ -12,7 +12,7 @@ from pathlib import Path
 
 from import_object_library import (
     build_manifest_and_files, safe_relative_path, inspect_svg, inspect_webp, inspect_png,
-    normalize_legacy_placement, normalize_visual_footprint,
+    normalize_legacy_placement, normalize_visual_footprint, build_supabase_request_headers,
 )
 
 
@@ -496,6 +496,25 @@ class ImportObjectLibraryTests(unittest.TestCase):
         for value in ("../outside.png", "assets/../outside.png", "assets//file.png", "/root/file.png"):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 safe_relative_path(value)
+
+
+    def test_opaque_secret_key_uses_apikey_without_bearer_header(self):
+        key = "sb_secret_example_random_value_checksum"
+        headers = build_supabase_request_headers(key, "application/octet-stream")
+        self.assertEqual(headers["apikey"], key)
+        self.assertNotIn("Authorization", headers)
+        self.assertEqual(headers["Content-Type"], "application/octet-stream")
+        self.assertEqual(headers["Accept"], "application/json")
+
+    def test_legacy_service_role_jwt_uses_apikey_and_bearer_headers(self):
+        key = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.signature"
+        headers = build_supabase_request_headers(key)
+        self.assertEqual(headers["apikey"], key)
+        self.assertEqual(headers["Authorization"], f"Bearer {key}")
+
+    def test_publishable_key_is_rejected_for_library_publish(self):
+        with self.assertRaisesRegex(ValueError, "sb_publishable"):
+            build_supabase_request_headers("sb_publishable_example_key")
 
 
 if __name__ == "__main__":
