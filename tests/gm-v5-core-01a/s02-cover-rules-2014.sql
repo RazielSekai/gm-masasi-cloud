@@ -151,7 +151,9 @@ BEGIN
   IF v_cover->>'cover_level'<>'three_quarters'
      OR (v_cover->>'ac_bonus')::integer<>5
      OR (v_cover->>'dex_save_bonus')::integer<>5
-     OR (v_cover->>'three_quarters_samples')::integer<>9 THEN
+     OR (v_cover->>'ray_count')::integer<>4
+     OR (v_cover->>'blocked_lines')::integer<>4
+     OR v_cover->>'cover_segment_level'<>'three_quarters' THEN
     RAISE EXCEPTION 'S02_COVER_THREE_QUARTERS_NOT_RESOLVED: %',v_cover;
   END IF;
 
@@ -167,6 +169,39 @@ BEGIN
      OR (v_cover->>'dex_save_bonus')::integer<>2 THEN
     RAISE EXCEPTION 'S02_COVER_HALF_NOT_RESOLVED: %',v_cover;
   END IF;
+
+  -- DMG corner rays: a line that blocks only one or two of the four target corners
+  -- grants half cover even when its configured maximum is total cover.
+  UPDATE gm_scene.room_scenes
+     SET scene_json=jsonb_set(scene_json,'{geometry,coverSegments}',
+       '[{"x1":7,"y1":4,"x2":7,"y2":5.75,"level":"total"}]'::jsonb,true)
+   WHERE room_id=v_room;
+  v_cover:=gm_scene.cover_between_actors_2014(
+    v_room,v_encounter.encounter_id,v_pc_one::text,v_pc_two::text
+  );
+  IF v_cover->>'cover_level'<>'half'
+     OR (v_cover->>'blocked_lines')::integer NOT IN (1,2)
+     OR (v_cover->>'ray_count')::integer<>4
+     OR v_cover->>'cover_segment_level'<>'total' THEN
+    RAISE EXCEPTION 'S02_COVER_ONE_OR_TWO_CORNER_LINES_NOT_HALF: %',v_cover;
+  END IF;
+
+  -- The resolver checks every occupied target square; a Large target yields 4 x 4 candidate pairs.
+  UPDATE gm_combat.combatant_states
+     SET sheet_snapshot=jsonb_set(coalesce(sheet_snapshot,'{}'::jsonb),'{size}',to_jsonb('Large'::text),true),
+         state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_two::text;
+  v_cover:=gm_scene.cover_between_actors_2014(
+    v_room,v_encounter.encounter_id,v_pc_one::text,v_pc_two::text
+  );
+  IF (v_cover->>'candidate_count')::integer<>16
+     OR v_cover->>'target_square' IS NULL THEN
+    RAISE EXCEPTION 'S02_COVER_LARGE_TARGET_SQUARE_SELECTION_FAILED: %',v_cover;
+  END IF;
+  UPDATE gm_combat.combatant_states
+     SET sheet_snapshot=jsonb_set(coalesce(sheet_snapshot,'{}'::jsonb),'{size}',to_jsonb('Medium'::text),true),
+         state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_two::text;
 
   UPDATE gm_scene.room_scenes
      SET scene_json=jsonb_set(scene_json,'{geometry,coverSegments}',
