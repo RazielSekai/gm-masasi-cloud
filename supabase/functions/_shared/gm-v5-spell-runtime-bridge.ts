@@ -866,7 +866,7 @@ export async function preflightSpellAreaSaveCast(
     area?.kind==="point" && area?.shape==="sphere" && areaRadiusFeet===20 && area?.area_size?.unit==="feet" &&
     damage.type==="fire" && damage.dice==="8d6" && isRecord(damage.per_slot_level) &&
     damage.per_slot_level.dice==="1d6" && damage.per_slot_level.type==="fire" && save.ability==="dexterity" &&
-    isRecord(spell.range) && spell.range.kind==="point" && spell.range.distance===150 && spell.range.unit==="feet";
+    isRecord(target.range) && target.range.kind==="point" && target.range.distance===150 && target.range.unit==="feet";
   if((isAreaObjectIgnition ? effects.length!==2 : effects.length!==1) || !effect ||
      effect.kind!=="damage" || !save || !damage || !target || !validCreatureTarget ||
      (isAreaObjectIgnition ? !isPointSphere : isPointSphere!==hasAreaOriginX) ||
