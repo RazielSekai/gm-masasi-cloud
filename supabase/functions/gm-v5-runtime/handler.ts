@@ -338,18 +338,29 @@ function validateCommand(value: unknown): RuntimeCommand {
     const hasTargetRevision = value.payload.expected_target_state_revision !== undefined;
     const hasAreaSaveTargets = value.payload.save_target_actor_ids !== undefined;
     if (hasAreaSaveTargets) {
-      const ids = value.payload.save_target_actor_ids;
-      const validActorId = (id: unknown) => typeof id === "string" && id.length >= 1 && id.length <= 100 &&
+      const ids=value.payload.save_target_actor_ids;
+      const validActorId=(id: unknown)=>typeof id==="string" && id.length>=1 && id.length<=100 &&
         (UUID_RE.test(id) || /^npc:[a-z0-9][a-z0-9_-]{1,78}$/.test(id));
-      if (!Array.isArray(ids) || ids.length < 1 || ids.length > 100 ||
-          ids.some((id: unknown) => !validActorId(id)) || new Set(ids).size !== ids.length ||
-          typeof value.payload.save_effect_id !== "string" ||
-          !/^[a-z0-9_]{1,120}$/.test(value.payload.save_effect_id) ||
-          typeof value.payload.s02_receipt_id !== "string" || !UUID_RE.test(value.payload.s02_receipt_id) ||
-          !Number.isSafeInteger(value.payload.expected_scene_revision) || Number(value.payload.expected_scene_revision)<1 ||
-          hasSaveTarget || hasTargetRevision || value.payload.attack_results.length !== 0 ||
-          value.payload.effects.length !== 0) {
-        throw new Error("SPELL_CAST_AREA_SAVE_TARGETS_INVALID");
+      if (!Array.isArray(ids) || ids.length<1 || ids.length>100 ||
+          ids.some((id: unknown)=>!validActorId(id)) || new Set(ids).size!==ids.length) {
+        throw new Error("SPELL_CAST_AREA_SAVE_TARGET_IDS_INVALID");
+      }
+      if (typeof value.payload.save_effect_id!=="string" ||
+          !/^[a-z0-9_]{1,120}$/.test(value.payload.save_effect_id)) {
+        throw new Error("SPELL_CAST_AREA_SAVE_EFFECT_ID_INVALID");
+      }
+      if (typeof value.payload.s02_receipt_id!=="string" || !UUID_RE.test(value.payload.s02_receipt_id)) {
+        throw new Error("SPELL_CAST_AREA_RECEIPT_ID_INVALID");
+      }
+      if (!Number.isSafeInteger(value.payload.expected_scene_revision) ||
+          Number(value.payload.expected_scene_revision)<1) {
+        throw new Error("SPELL_CAST_AREA_SCENE_REVISION_INVALID");
+      }
+      if (hasSaveTarget || hasTargetRevision) {
+        throw new Error("SPELL_CAST_AREA_TARGET_MODES_CONFLICT");
+      }
+      if (value.payload.attack_results.length!==0 || value.payload.effects.length!==0) {
+        throw new Error("SPELL_CAST_AREA_LEGACY_EFFECTS_CONFLICT");
       }
     } else if (hasSaveTarget) {
       if (typeof value.payload.save_target_member_id !== "string" ||
