@@ -216,7 +216,7 @@ BEGIN
      OR v_generic_definition NOT ILIKE '%BURNING_HANDS_EFFECT_BUNDLE_INVALID%'
      OR v_generic_definition NOT ILIKE '%FIREBALL_EFFECT_BUNDLE_INVALID%'
      OR v_generic_definition NOT ILIKE '%fireball_ignite_unattended_flammable_objects%'
-     OR v_generic_definition NOT ILIKE '%p_spell_id=''fireball'' AND jsonb_array_length(p_effects)=0%'
+     OR v_generic_definition NOT ILIKE '%p_spell_id=''fireball'' AND v_recipe->>''kind''=''damage'' AND jsonb_array_length(p_effects)=0%'
      OR v_generic_definition NOT ILIKE '%object_ignition%' THEN
     RAISE EXCEPTION 'AREA_SAVE_GENERIC_CAST_BATCH_GUARD_MISSING';
   END IF;
