@@ -22,7 +22,8 @@ BEGIN
 
   -- Parent receipt target IDs are compared as arrays, with an explicit empty array.
   v_old := $old$     OR v_parent.result->>'target_actor_ids' IS DISTINCT FROM to_jsonb(p_target_actor_ids)::text$old$;
-  v_new := $new$     OR coalesce(v_parent.result->'target_actor_ids','[]'::jsonb) IS DISTINCT FROM to_jsonb(coalesce(p_target_actor_ids,ARRAY[]::text[]))$new$;
+  v_new := $new$     OR (p_spell_id<>'fireball' AND coalesce(v_parent.result->'target_actor_ids','[]'::jsonb) IS DISTINCT FROM to_jsonb(coalesce(p_target_actor_ids,ARRAY[]::text[])))
+     OR (p_spell_id='fireball' AND jsonb_typeof(v_parent.result->'target_actor_ids') IS DISTINCT FROM 'array')$new$;
   IF position(v_old in v_definition)=0 THEN RAISE EXCEPTION 'FIREBALL_OWNER_PARENT_TARGET_PATCH_FAILED'; END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
