@@ -762,10 +762,17 @@ export async function preflightSpellAreaSaveCast(
           JSON.stringify(context.area_origin)!==JSON.stringify([areaOriginX,areaOriginY]) ||
           context.area_length_cells!==3)
        : (hasAreaOriginX ? (!isRecord(context.area_origin) || context.area_origin.kind!=="point" ||
-          context.area_origin.x!==areaOriginX || context.area_origin.y!==areaOriginY) : context.area_origin!==null)) ||
+          context.area_origin.x!==areaOriginX || context.area_origin.y!==areaOriginY ||
+          (isFireball && context.area_origin.radius_cells!==4)) : context.area_origin!==null)) ||
+     (isFireball && (context.area_shape!=="sphere" ||
+       context.area_propagation!=="fireball_corner_spread_grid_flood_fill")) ||
      (isAreaObjectIgnition && !Array.isArray(context.object_entity_ids)) ||
      !Array.isArray(context.target_actor_ids) ||
-     JSON.stringify((context.target_actor_ids as string[]).slice().sort())!==JSON.stringify((targetIds as string[]).slice().sort()) ||
+     (context.target_actor_ids as unknown[]).length>100 ||
+     (context.target_actor_ids as unknown[]).some((id)=>typeof id!=="string" || id.length<1 || id.length>100 || id.trim()!==id) ||
+     new Set(context.target_actor_ids as string[]).size!==(context.target_actor_ids as string[]).length ||
+     (!(isFireball && targetIds.length===0) &&
+       JSON.stringify((context.target_actor_ids as string[]).slice().sort())!==JSON.stringify((targetIds as string[]).slice().sort())) ||
      !isRecord(context.catalog_row) || !isRecord(context.approved_sheet) ||
      !isRecord(context.approved_sheet.spellcasting) ||
      !isRecord(context.encounter) || !isRecord(context.turn) ||
