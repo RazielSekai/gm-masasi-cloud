@@ -13,6 +13,7 @@ DECLARE
   v_revision bigint;
   v_restore_expected_revision bigint;
   v_inn_request uuid := gen_random_uuid();
+  v_same_request uuid := gen_random_uuid();
   v_market_request uuid := gen_random_uuid();
   v_restore_request uuid := gen_random_uuid();
   v_smith_request uuid := gen_random_uuid();
@@ -56,7 +57,8 @@ BEGIN
      OR NOT has_function_privilege('service_role','public.s02_scene_runtime_location_context_read_v1(uuid,uuid,uuid,text)','EXECUTE')
      OR NOT has_function_privilege('service_role','public.s02_scene_runtime_manifest_read_v1(uuid,uuid,uuid,text)','EXECUTE')
      OR NOT has_function_privilege('service_role','public.s02_scene_runtime_transition_v1(uuid,uuid,uuid,text,uuid,bigint,text,text,jsonb)','EXECUTE')
-     OR has_function_privilege('anon','public.s02_scene_runtime_transition_v1(uuid,uuid,uuid,text,uuid,bigint,text,text,jsonb)','EXECUTE') THEN
+     OR has_function_privilege('anon','public.s02_scene_runtime_transition_v1(uuid,uuid,uuid,text,uuid,bigint,text,text,jsonb)','EXECUTE')
+     OR has_function_privilege('service_role','gm_s02.scene_runtime_room_v1(uuid,uuid,uuid,text)','EXECUTE') THEN
     RAISE EXCEPTION 'S02_SCENE_LOCATION_RPC_PRIVILEGE_BOUNDARY_INVALID';
   END IF;
 
@@ -124,6 +126,16 @@ BEGIN
   END IF;
 
   v_revision := (v_result->>'revision')::bigint;
+  v_result := public.s02_scene_runtime_transition_v1(
+    v_room_id,v_member_id,v_user_id,'fixture-gm-16',
+    v_same_request,v_revision,'inn-main-hall','Yalnız Kurt Hanı — Ana Salon',NULL
+  );
+  IF v_result->>'status'<>'already_active'
+     OR v_result->>'location_action'<>'unchanged'
+     OR (v_result->>'revision')::bigint<>v_revision THEN
+    RAISE EXCEPTION 'S02_SCENE_LOCATION_SAME_ROOM_NOT_IDEMPOTENT: %',v_result;
+  END IF;
+
   v_result := public.s02_scene_runtime_transition_v1(
     v_room_id,v_member_id,v_user_id,'fixture-gm-16',
     v_market_request,v_revision,'town-market','Kasaba Pazarı',v_scene
