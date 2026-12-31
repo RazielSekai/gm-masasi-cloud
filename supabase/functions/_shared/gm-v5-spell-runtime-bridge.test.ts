@@ -373,7 +373,7 @@ function areaSaveContext() {
       proficient:true,save_bonus:2,dice:[17],mode:"normal"},
   ];
   return {
-    status:"ready",scene_revision:12,receipt_id:"50000000-0000-4000-8000-000000000001",
+    status:"ready",scene_revision:12,area_origin:null,receipt_id:"50000000-0000-4000-8000-000000000001",
     request_digest:"sha256:"+"a".repeat(64),roll_kind:"spell_area_saving_throw",
     spell_id:spellId,effect_id:effectId,caster_member_id:"member-1",
     caster_sheet_revision:3,caster_state_revision:4,
@@ -508,3 +508,42 @@ Deno.test("area save preflight rejects missing target save receipts and target s
   assertEquals(staleResult.ok,false);
   assertEquals(staleResult.code,"SPELL_ENGINE_AREA_TARGET_SAVE_RECEIPT_INVALID");
 });
+
+Deno.test("point-origin sphere area passes the signed origin to the v2 S-02 receipt RPC",async()=>{
+  areaSaveGlobals();
+  const data=areaSaveContext();
+  const effect=data.catalog_row.effect_recipes[0] as any;
+  effect.target.area={kind:"point",unit:"feet",shape:"sphere",distance:5,
+    area_size:{unit:"feet",radius:5},special_text:"Point (5-foot radius)"};
+  effect.target.range={kind:"point",unit:"feet",distance:30};
+  (data as any).area_origin={kind:"point",x:8,y:7,radius_cells:1};
+  const pointRequest={...areaSaveRequest,payload:{
+    ...areaSaveRequest.payload,area_origin_x:8,area_origin_y:7,
+  }};
+  let calledUrl="";
+  let calledBody:Record<string,unknown>={};
+  const result=await preflightSpellAreaSaveCast(async(input,init)=>{
+    calledUrl=String(input);
+    calledBody=JSON.parse(String(init?.body??"{}"));
+    return new Response(JSON.stringify(data),{status:200,headers:{"Content-Type":"application/json"}});
+  },"https://example.supabase.co","service-role",pointRequest);
+  assertEquals(result.ok,true);
+  assertEquals(calledUrl.includes("/rpc/s02_roll_gm_spell_area_save_v2"),true);
+  assertEquals(calledBody.p_area_origin_x,8);
+  assertEquals(calledBody.p_area_origin_y,7);
+  assertEquals((result.summary as Record<string,unknown>).area_origin,{kind:"point",x:8,y:7});
+});
+
+Deno.test("point-origin area input rejects half-specified coordinates before S-02",async()=>{
+  areaSaveGlobals();
+  let calls=0;
+  const invalid={...areaSaveRequest,payload:{
+    ...areaSaveRequest.payload,area_origin_x:8,
+  }};
+  const result=await preflightSpellAreaSaveCast(async()=>{calls++;return new Response("{}");},
+    "https://example.supabase.co","service-role",invalid);
+  assertEquals(result.ok,false);
+  assertEquals(result.code,"SPELL_ENGINE_AREA_ORIGIN_INVALID");
+  assertEquals(calls,0);
+});
+

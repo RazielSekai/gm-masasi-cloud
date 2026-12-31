@@ -252,7 +252,7 @@ function validateOwnerRequest(value: unknown, action: OwnerEnvelope["action"]): 
           "expected_character_revision", "expected_turn_revision", "spell_id", "slot_level",
           "components_validated", "attack_results", "effects", "s02_receipt_id",
           "save_target_member_id", "save_effect_id", "expected_target_state_revision",
-          "save_target_actor_ids", "expected_scene_revision"]) ||
+          "save_target_actor_ids", "expected_scene_revision", "area_origin_x", "area_origin_y"]) ||
         typeof value.payload.encounter_id !== "string" || !UUID_RE.test(value.payload.encounter_id) ||
         ((value.payload.save_target_member_id !== undefined) &&
           (typeof value.payload.save_target_member_id !== "string" || !UUID_RE.test(value.payload.save_target_member_id) ||
@@ -277,6 +277,13 @@ function validateOwnerRequest(value: unknown, action: OwnerEnvelope["action"]): 
       throw new Error("OWNER_SPELL_CAST_PAYLOAD_INVALID");
     }
     const hasAreaSaveTargets=value.payload.save_target_actor_ids!==undefined;
+    const hasAreaOriginX=value.payload.area_origin_x!==undefined;
+    const hasAreaOriginY=value.payload.area_origin_y!==undefined;
+    if (hasAreaOriginX!==hasAreaOriginY ||
+        hasAreaOriginX && (!Number.isSafeInteger(value.payload.area_origin_x) || Number(value.payload.area_origin_x)<0 || Number(value.payload.area_origin_x)>59 ||
+          !Number.isSafeInteger(value.payload.area_origin_y) || Number(value.payload.area_origin_y)<0 || Number(value.payload.area_origin_y)>43)) {
+      throw new Error("OWNER_SPELL_CAST_AREA_ORIGIN_INVALID");
+    }
     if (hasAreaSaveTargets) {
       const ids=value.payload.save_target_actor_ids;
       const validActorId=(id: unknown)=>typeof id==="string" && id.length>=1 && id.length<=100 &&
@@ -290,6 +297,8 @@ function validateOwnerRequest(value: unknown, action: OwnerEnvelope["action"]): 
           value.payload.attack_results.length!==0 || value.payload.effects.length!==0) {
         throw new Error("OWNER_SPELL_CAST_AREA_SAVE_PAYLOAD_INVALID");
       }
+    } else if (value.payload.area_origin_x!==undefined || value.payload.area_origin_y!==undefined) {
+      throw new Error("OWNER_SPELL_CAST_AREA_ORIGIN_ORPHANED");
     } else if (value.payload.expected_scene_revision!==undefined) {
       throw new Error("OWNER_SPELL_CAST_SCENE_REVISION_ORPHANED");
     }

@@ -685,6 +685,15 @@ export async function preflightSpellAreaSaveCast(
   const targetIds=payload.save_target_actor_ids;
   const effectId=payload.save_effect_id;
   const expectedSceneRevision=payload.expected_scene_revision;
+  const areaOriginX=payload.area_origin_x;
+  const areaOriginY=payload.area_origin_y;
+  const hasAreaOriginX=areaOriginX!==undefined;
+  const hasAreaOriginY=areaOriginY!==undefined;
+  if(hasAreaOriginX!==hasAreaOriginY ||
+     hasAreaOriginX && (!Number.isSafeInteger(areaOriginX) || Number(areaOriginX)<0 || Number(areaOriginX)>59 ||
+       !Number.isSafeInteger(areaOriginY) || Number(areaOriginY)<0 || Number(areaOriginY)>43)) {
+    return fail("SPELL_ENGINE_AREA_ORIGIN_INVALID","Alan büyüsünün başlangıç noktası geçersiz.");
+  }
   if(typeof receiptId!=="string" || typeof effectId!=="string" ||
      !Number.isSafeInteger(expectedSceneRevision) || Number(expectedSceneRevision)<1 ||
      !/^[a-z0-9_]{1,120}$/.test(effectId) ||
@@ -697,7 +706,7 @@ export async function preflightSpellAreaSaveCast(
   let response: Response;
   try {
     response=await fetchImpl(
-      supabaseUrl.replace(/\/+$/,"")+"/rest/v1/rpc/s02_roll_gm_spell_area_save_v1",
+      supabaseUrl.replace(/\/+$/,"")+"/rest/v1/rpc/s02_roll_gm_spell_area_save_v2",
       {
         method:"POST",
         headers:{apikey:serviceKey,"Content-Type":"application/json",Accept:"application/json"},
@@ -710,6 +719,7 @@ export async function preflightSpellAreaSaveCast(
           p_caster_member_id:payload.caster_member_id,p_spell_id:payload.spell_id,
           p_slot_level:payload.slot_level,p_effect_id:effectId,p_target_actor_ids:targetIds,
           p_operation_id:request.operation_id,p_request_digest:request.request_digest,
+          p_area_origin_x:areaOriginX??null,p_area_origin_y:areaOriginY??null,
         }),
         cache:"no-store",
       },
@@ -726,6 +736,8 @@ export async function preflightSpellAreaSaveCast(
   if(!isRecord(context) || context.status!=="ready" ||
      context.spell_id!==payload.spell_id || context.effect_id!==effectId ||
      context.request_digest!==request.request_digest || context.scene_revision!==expectedSceneRevision ||
+     (hasAreaOriginX ? (!isRecord(context.area_origin) || context.area_origin.kind!=="point" ||
+       context.area_origin.x!==areaOriginX || context.area_origin.y!==areaOriginY) : context.area_origin!==null) ||
      !Array.isArray(context.target_actor_ids) ||
      JSON.stringify((context.target_actor_ids as string[]).slice().sort())!==JSON.stringify((targetIds as string[]).slice().sort()) ||
      !isRecord(context.catalog_row) || !isRecord(context.approved_sheet) ||
@@ -789,8 +801,10 @@ export async function preflightSpellAreaSaveCast(
   const save=effect && isRecord(effect.save)?effect.save:null;
   const damage=effect && isRecord(effect.damage)?effect.damage:null;
   const target=effect && isRecord(effect.target)?effect.target:null;
+  const area=target && isRecord(target.area)?target.area:null;
+  const isPointSphere=area?.kind==="point" && area?.shape==="sphere";
   if(effects.length!==1 || !effect || effect.kind!=="damage" || !save || !damage || !target ||
-     target.entity_type!=="creature" ||
+     isPointSphere!==hasAreaOriginX || target.entity_type!=="creature" ||
      !(target.role==="all_eligible_creatures" && isRecord(target.area) ||
        target.role==="selected_target" && isRecord(target.count) &&
        target.count.unit==="creatures" && Number.isSafeInteger(target.count.maximum) &&
@@ -969,6 +983,7 @@ export async function preflightSpellAreaSaveCast(
       commit_authority:"gm_v5_cast_spell_area_save_owner_v1",
       target_selection:"server_scene_authoritative",
       scene_revision:Number(context.scene_revision),
+      area_origin:hasAreaOriginX?{kind:"point",x:areaOriginX,y:areaOriginY}:null,
     },
   };
 }
