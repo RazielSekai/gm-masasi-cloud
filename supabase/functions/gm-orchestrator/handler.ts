@@ -2824,7 +2824,7 @@ export function createHandler(deps: Dependencies) {
         const rpc = async (rpcName: string, rpcArgs: AnyRecord, maxBytes = MAX_RESPONSE_BYTES) => {
           const response = await fetchJson(
             deps.fetch,
-            supabaseUrl.replace(/\\/$/, "") + "/rest/v1/rpc/" + rpcName,
+            supabaseUrl.replace(/\/+$/, "") + "/rest/v1/rpc/" + rpcName,
             {
               method: "POST",
               headers: {
