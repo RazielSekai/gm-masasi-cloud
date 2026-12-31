@@ -825,15 +825,21 @@ export async function preflightSpellAreaSaveCast(
     objectEffect.target.area.area_size.unit==="feet" && objectEffect.target.area.area_size.length===15 &&
     isRecord(objectEffect.details) && objectEffect.details.excludes_worn_objects===true &&
     objectEffect.details.excludes_carried_objects===true && objectEffect.details.ignites_flammable_objects===true;
+  const validCreatureTarget=target && target.entity_type==="creature" && (
+    target.role==="all_eligible_creatures" && isRecord(target.area) ||
+    (!isBurningHands && target.role==="selected_target" && isRecord(target.count) &&
+      target.count.unit==="creatures" && Number.isSafeInteger(target.count.maximum) &&
+      Number(target.count.maximum)>=2 && Number(target.count.maximum)<=100)
+  );
   if((isBurningHands ? effects.length!==2 : effects.length!==1) ||
-     !effect || effect.kind!=="damage" || !save || !damage || !target ||
-     target.entity_type!=="creature" || target.role!=="all_eligible_creatures" ||
-     !isRecord(target.area) || target.area.kind!=="self" || target.area.shape!==(isBurningHands?"cone":"sphere") ||
+     !effect || effect.kind!=="damage" || !save || !damage || !validCreatureTarget ||
      !isRecord(effect.trigger) || effect.trigger.event_type!=="spell_cast" ||
      effect.trigger.actor_role!=="caster" ||
      !["none","half","full"].includes(String(save.damage_on_success)) ||
      !["none","half","full"].includes(String(save.damage_on_failure)) ||
      (isBurningHands && (!hasValidBurningHandsObjectEffect ||
+       target.role!=="all_eligible_creatures" || !isRecord(target.area) ||
+       target.area.kind!=="self" || target.area.shape!=="cone" ||
        target.area.area_size?.length!==15 || target.area.area_size?.unit!=="feet" ||
        damage.type!=="fire" || damage.dice!=="3d6" ||
        !isRecord(damage.per_slot_level) || damage.per_slot_level.dice!=="1d6" ||
