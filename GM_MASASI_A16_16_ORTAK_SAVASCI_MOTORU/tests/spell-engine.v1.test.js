@@ -286,6 +286,33 @@ test('action economy is checked from supplied combat context and never decrement
   assert.equal(unavailable.code, 'ACTION_UNAVAILABLE');
   assert.deepEqual(actionEconomy, { action: true, bonus: true, reaction: true });
 });
+test('Burning Hands supports a server-authoritative cone with zero or more creature targets', () => {
+  const damage = {
+    effect_id: 'burning_hands_cone_dexterity_save_fire_damage', kind: 'damage',
+    trigger: { event_type: 'spell_cast', actor_role: 'caster', activation: 'automatic' },
+    target: { entity_type: 'creature', role: 'all_eligible_creatures', count: null,
+      area: { kind: 'self', shape: 'cone', area_size: { length: 15, unit: 'feet' } } },
+    damage: { dice: '3d6', type: 'fire', per_slot_level: { dice: '1d6', type: 'fire' }, per_character_level: [] },
+    save: { ability: 'dexterity', damage_on_success: 'half', damage_on_failure: 'full' },
+  };
+  const ignition = {
+    effect_id: 'burning_hands_ignite_flammable_objects', kind: 'object_ignition',
+    trigger: { event_type: 'spell_cast', actor_role: 'caster', activation: 'automatic' },
+    target: { entity_type: 'object', role: 'affected_object',
+      area: { kind: 'self', shape: 'cone', area_size: { length: 15, unit: 'feet' } } },
+    details: { excludes_worn_objects: true, excludes_carried_objects: true, ignites_flammable_objects: true },
+  };
+  const spell = record({ id: 'burning_hands', effects: [damage, ignition] });
+  assert.deepEqual(SpellEngine.targetBounds(spell), { minimum: 0, maximum: 100, self: true, area: true });
+  const prepared = SpellEngine.prepareCast(input(spell, { target_ids: [], target_validation: 'valid' }));
+  assert.equal(prepared.status, 'needs_input');
+  assert.deepEqual(prepared.mechanical_plan.target_ids, []);
+  const invalid = record({ id: 'burning_hands', effects: [damage, { ...ignition,
+    details: { ...ignition.details, excludes_carried_objects: false } }] });
+  assert.equal(SpellEngine.prepareCast(input(invalid, { target_ids: [], target_validation: 'valid' })).code,
+    'OBJECT_IGNITION_RECIPE_UNSUPPORTED');
+});
+
 test('source provenance is mandatory for automation', () => {
   const spell = record({ sources: [{ source_id: 'translation', role: 'translation_reference', book: 'Kanguen 2014', verified: true }] });
   const result = SpellEngine.prepareCast(input(spell));
