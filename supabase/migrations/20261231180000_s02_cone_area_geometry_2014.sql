@@ -142,6 +142,8 @@ DECLARE
   v_dy double precision;
   v_len2 double precision;
   v_wall jsonb;
+  v_cover_segment jsonb;
+  v_cover_segments jsonb;
   v_x1 double precision;
   v_y1 double precision;
   v_x2 double precision;
@@ -181,6 +183,38 @@ BEGIN
   v_dx:=v_target_x-p_origin_x;
   v_dy:=v_target_y-p_origin_y;
   v_len2:=v_dx*v_dx+v_dy*v_dy;
+
+  v_cover_segments:=p_scene #> '{geometry,coverSegments}';
+  IF v_cover_segments IS NULL THEN
+    v_cover_segments:='[]'::jsonb;
+  ELSIF jsonb_typeof(v_cover_segments) IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'S02_AREA_CONE_COVER_DATA_UNAVAILABLE';
+  END IF;
+  IF jsonb_array_length(v_cover_segments)>0 THEN
+    PERFORM gm_scene.validate_cover_segments_2014(p_scene);
+    FOR v_cover_segment IN
+      SELECT value FROM jsonb_array_elements(v_cover_segments) AS segment(value)
+    LOOP
+      IF v_cover_segment->>'level'='total' THEN
+        v_x1:=(v_cover_segment->>'x1')::double precision;
+        v_y1:=(v_cover_segment->>'y1')::double precision;
+        v_x2:=(v_cover_segment->>'x2')::double precision;
+        v_y2:=(v_cover_segment->>'y2')::double precision;
+        v_o1:=v_dx*(v_y1-p_origin_y)-v_dy*(v_x1-p_origin_x);
+        v_o2:=v_dx*(v_y2-p_origin_y)-v_dy*(v_x2-p_origin_x);
+        v_o3:=(v_x2-v_x1)*(p_origin_y-v_y1)-(v_y2-v_y1)*(p_origin_x-v_x1);
+        v_o4:=(v_x2-v_x1)*(v_target_y-v_y1)-(v_y2-v_y1)*(v_target_x-v_x1);
+        IF ((v_o1>0 AND v_o2<0) OR (v_o1<0 AND v_o2>0) OR v_o1=0 OR v_o2=0)
+           AND ((v_o3>0 AND v_o4<0) OR (v_o3<0 AND v_o4>0) OR v_o3=0 OR v_o4=0)
+           AND greatest(least(p_origin_x,v_target_x),least(v_x1,v_x2))
+                 <= least(greatest(p_origin_x,v_target_x),greatest(v_x1,v_x2))
+           AND greatest(least(p_origin_y,v_target_y),least(v_y1,v_y2))
+                 <= least(greatest(p_origin_y,v_target_y),greatest(v_y1,v_y2)) THEN
+          RETURN false;
+        END IF;
+      END IF;
+    END LOOP;
+  END IF;
 
   IF v_type='han' THEN
     IF jsonb_typeof(p_scene #> '{geometry,walls}') IS DISTINCT FROM 'array' THEN
@@ -327,6 +361,7 @@ DECLARE
   v_cell_y integer;
   v_in_cone boolean;
   v_line_of_effect boolean;
+  v_open boolean;
   v_target_ids text[]:=ARRAY[]::text[];
 BEGIN
   IF p_room_id IS NULL OR p_encounter_id IS NULL
@@ -339,10 +374,10 @@ BEGIN
     RETURN jsonb_build_object('status','rejected','error_code','S02_SCENE_CONE_INPUT_INVALID');
   END IF;
 
-  -- Reuse the already-tested active-roster, token, blocked-cell, LOS and cover guards.
-  -- The circular candidate set is a safe outer bound for the cone.
+  -- Reuse the existing exact-roster and scene-contract validator, but do not reuse its
+  -- token-centre LOS candidate set: the GM-selected cone origin may differ from token centre.
   v_candidates:=gm_s02.scene_self_area_target_ids_2014(
-    p_room_id,p_encounter_id,p_caster_actor_id,p_length_cells,true
+    p_room_id,p_encounter_id,p_caster_actor_id,12,true
   );
   IF v_candidates->>'status' IS DISTINCT FROM 'ready' THEN
     RETURN v_candidates;
@@ -398,9 +433,13 @@ BEGIN
   v_origin_y:=p_origin_y::double precision;
 
   FOR v_actor_id IN
-    SELECT candidate.value
-      FROM jsonb_array_elements_text(v_candidates->'target_actor_ids') candidate(value)
-     ORDER BY candidate.value
+    SELECT combatant.actor_id
+      FROM gm_combat.combatant_states combatant
+     WHERE combatant.room_id=p_room_id
+       AND combatant.encounter_id=p_encounter_id
+       AND combatant.actor_type IN ('player','npc')
+       AND combatant.actor_id<>p_caster_actor_id
+     ORDER BY combatant.actor_id
   LOOP
     SELECT * INTO v_target
       FROM gm_combat.combatant_states
@@ -428,6 +467,21 @@ BEGIN
     IF v_target_size IS NULL OR v_target_size NOT BETWEEN 1 AND 4 THEN
       RETURN jsonb_build_object('status','rejected','error_code','S02_SCENE_CONE_TARGET_SIZE_INVALID',
         'actor_id',v_actor_id);
+    END IF;
+
+    BEGIN
+      v_open:=gm_scene.movement_cell_open_2014(
+        p_room_id,p_encounter_id,v_scene.scene_json,v_target_x,v_target_y,v_target_size,v_actor_id
+      );
+    EXCEPTION WHEN OTHERS THEN
+      RETURN jsonb_build_object('status','rejected',
+        'error_code','S02_SCENE_CONE_MOVEMENT_GEOMETRY_INVALID','actor_id',v_actor_id,
+        'scene_revision',v_scene.revision);
+    END;
+    IF NOT coalesce(v_open,false) THEN
+      RETURN jsonb_build_object('status','rejected',
+        'error_code','S02_SCENE_CONE_TARGET_TOKEN_BLOCKED','actor_id',v_actor_id,
+        'scene_revision',v_scene.revision);
     END IF;
 
     v_in_cone:=false;
@@ -467,7 +521,7 @@ BEGIN
     'area_direction',p_direction,
     'area_origin',jsonb_build_array(p_origin_x,p_origin_y),
     'area_length_cells',p_length_cells,
-    'cone_grid_policy','origin_grid_intersection_positive_cell_overlap'
+    'cone_grid_policy','origin_grid_intersection_positive_cell_overlap_with_origin_los_and_total_cover'
   );
 END;
 $fn$;
