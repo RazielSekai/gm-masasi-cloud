@@ -48,6 +48,32 @@ def canonical_ids():
             if sid: ids.add(sid)
     return ids
 
+def reserved_workpack_ids():
+    """Return spell IDs held by open authoring workpacks.
+
+    The canonical builder writes workpacks as *.authoring.json under drafts/.
+    Completed packs are moved to workpacks/completed/ and no longer reserve IDs.
+    A malformed active workpack fails closed rather than allowing duplicate assignment.
+    """
+    directory=ROOT/"SPELLS/workpacks/drafts"
+    reserved=set()
+    if not directory.exists():
+        return reserved
+    for path in sorted(directory.glob("*.authoring.json")):
+        pack=read(path)
+        if pack.get("format")!="gm_masasi_spell_authoring_workpack_v1" or pack.get("draft_only") is not True:
+            continue
+        if pack.get("status") in {"completed","cancelled"}:
+            continue
+        spells=pack.get("spells",[])
+        if not isinstance(spells,list):
+            raise BuildError(f"Workpack spells alanı dizi değil: {path}")
+        for item in spells:
+            if not isinstance(item,dict) or not isinstance(item.get("id"),str):
+                raise BuildError(f"Workpack içinde geçersiz spell ID: {path}")
+            reserved.add(item["id"])
+    return reserved
+
 def direct_access(item):
     classes=item.get("source_class_list_ids") or []
     allowed={"Barbarian","Bard","Cleric","Druid","Fighter","Monk","Paladin","Ranger","Rogue","Sorcerer","Warlock","Wizard"}
@@ -576,21 +602,23 @@ def scaffold_automation(a):
 
 
 def list_cmd(a):
-    rows=[x for x in inventory().values() if x.get("level")==a.level and x["id"] not in canonical_ids()]
-    print(f"Seviye {a.level}: {len(rows)} büyü henüz kanonik değil.")
+    done=canonical_ids(); reserved=reserved_workpack_ids()
+    rows=[x for x in inventory().values() if x.get("level")==a.level and x["id"] not in done|reserved]
+    print(f"Seviye {a.level}: {len(rows)} büyü henüz kanonik değil; {sum(1 for x in inventory().values() if x.get('level')==a.level and x['id'] in reserved-done)} açık workpack içinde rezerve.")
     for n,x in enumerate(rows,1):
         print(f"{n:>2}. {x['id']} | {x.get('name_original')} | {x.get('primary_source')} p.{x.get('primary_page')} | {', '.join(x.get('source_class_list_ids') or [])}")
     return 0
 
 def prepare(a):
-    inv=inventory(); done=canonical_ids()
-    remaining=[x for x in inv.values() if x.get("level")==a.level and x["id"] not in done]
+    inv=inventory(); done=canonical_ids(); reserved=reserved_workpack_ids()
+    remaining=[x for x in inv.values() if x.get("level")==a.level and x["id"] not in done|reserved]
     if a.ids:
         if len(a.ids)!=len(set(a.ids)): raise BuildError("--ids içinde tekrar var.")
         missing=[s for s in a.ids if s not in inv]
         wrong=[s for s in a.ids if s in inv and inv[s].get("level")!=a.level]
         used=[s for s in a.ids if s in done]
-        if missing or wrong or used: raise BuildError(f"ID kontrolü: bulunmayan={missing}, yanlış_seviye={wrong}, zaten_kanonik={used}")
+        held=[s for s in a.ids if s in reserved]
+        if missing or wrong or used or held: raise BuildError(f"ID kontrolü: bulunmayan={missing}, yanlış_seviye={wrong}, zaten_kanonik={used}, açık_workpack_rezervasyonu={held}")
         chosen=[inv[s] for s in a.ids]
     else: chosen=remaining[:a.size]
     if not chosen: raise BuildError("Hazırlanacak büyü bulunamadı.")
