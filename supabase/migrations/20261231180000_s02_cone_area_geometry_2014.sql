@@ -4,7 +4,7 @@
 -- width at forward distance d is d (half-width d/2).
 BEGIN;
 
-CREATE OR REPLACE FUNCTION gm_s02.cone_cell_contains_2014(
+CREATE OR REPLACE FUNCTION gm_s02.cone_cell_intersects_2014(
   p_origin_x double precision,
   p_origin_y double precision,
   p_cell_x integer,
@@ -19,15 +19,30 @@ AS $fn$
 DECLARE
   v_direction_x double precision;
   v_direction_y double precision;
-  v_delta_x double precision;
-  v_delta_y double precision;
-  v_forward double precision;
-  v_lateral double precision;
+  v_perpendicular_x double precision;
+  v_perpendicular_y double precision;
+  v_tip_x double precision;
+  v_tip_y double precision;
+  v_left_x double precision;
+  v_left_y double precision;
+  v_right_x double precision;
+  v_right_y double precision;
+  v_axis_x double precision;
+  v_axis_y double precision;
+  v_edge_x double precision;
+  v_edge_y double precision;
+  v_triangle_min double precision;
+  v_triangle_max double precision;
+  v_square_min double precision;
+  v_square_max double precision;
+  v_projection_a double precision;
+  v_projection_b double precision;
+  v_projection_c double precision;
+  v_axis_index integer;
 BEGIN
   IF p_origin_x IS NULL OR p_origin_y IS NULL
      OR p_cell_x IS NULL OR p_cell_y IS NULL
-     OR p_length_cells IS NULL OR p_length_cells IS NULL
-     OR p_length_cells NOT BETWEEN 1 AND 12
+     OR p_length_cells IS NULL OR p_length_cells NOT BETWEEN 1 AND 12
      OR p_direction IS NULL THEN
     RAISE EXCEPTION 'S02_CONE_GEOMETRY_INPUT_INVALID' USING ERRCODE='22023';
   END IF;
@@ -53,21 +68,58 @@ BEGIN
       RAISE EXCEPTION 'S02_CONE_DIRECTION_INVALID' USING ERRCODE='22023';
   END CASE;
 
-  -- Evaluate the centre of the 5-foot cell against the cone's triangular boundary.
-  v_delta_x:=(p_cell_x::double precision+0.5)-p_origin_x;
-  v_delta_y:=(p_cell_y::double precision+0.5)-p_origin_y;
-  v_forward:=v_delta_x*v_direction_x+v_delta_y*v_direction_y;
-  v_lateral:=abs(v_delta_x*v_direction_y-v_delta_y*v_direction_x);
+  -- Exact triangular cone template: the end width equals its forward length.
+  v_perpendicular_x:=-v_direction_y;
+  v_perpendicular_y:=v_direction_x;
+  v_tip_x:=p_origin_x+p_length_cells*v_direction_x;
+  v_tip_y:=p_origin_y+p_length_cells*v_direction_y;
+  v_left_x:=v_tip_x+(p_length_cells/2.0)*v_perpendicular_x;
+  v_left_y:=v_tip_y+(p_length_cells/2.0)*v_perpendicular_y;
+  v_right_x:=v_tip_x-(p_length_cells/2.0)*v_perpendicular_x;
+  v_right_y:=v_tip_y-(p_length_cells/2.0)*v_perpendicular_y;
 
-  RETURN v_forward>0
-     AND v_forward<=p_length_cells::double precision+0.000001
-     AND v_lateral<=v_forward/2.0+0.000001;
+  -- Separating Axis Theorem for a triangle and an axis-aligned 5-foot square.
+  -- Positive overlap is required; a boundary-only touch does not select a cell.
+  FOR v_axis_index IN 1..5 LOOP
+    CASE v_axis_index
+      WHEN 1 THEN v_axis_x:=1; v_axis_y:=0;
+      WHEN 2 THEN v_axis_x:=0; v_axis_y:=1;
+      WHEN 3 THEN
+        v_edge_x:=v_tip_x-p_origin_x;
+        v_edge_y:=v_tip_y-p_origin_y;
+        v_axis_x:=-v_edge_y; v_axis_y:=v_edge_x;
+      WHEN 4 THEN
+        v_edge_x:=v_right_x-v_left_x;
+        v_edge_y:=v_right_y-v_left_y;
+        v_axis_x:=-v_edge_y; v_axis_y:=v_edge_x;
+      ELSE
+        v_edge_x:=p_origin_x-v_right_x;
+        v_edge_y:=p_origin_y-v_right_y;
+        v_axis_x:=-v_edge_y; v_axis_y:=v_edge_x;
+    END CASE;
+
+    v_projection_a:=p_origin_x*v_axis_x+p_origin_y*v_axis_y;
+    v_projection_b:=v_left_x*v_axis_x+v_left_y*v_axis_y;
+    v_projection_c:=v_right_x*v_axis_x+v_right_y*v_axis_y;
+    v_triangle_min:=least(v_projection_a,v_projection_b,v_projection_c);
+    v_triangle_max:=greatest(v_projection_a,v_projection_b,v_projection_c);
+
+    v_square_min:=(CASE WHEN v_axis_x>=0 THEN p_cell_x ELSE p_cell_x+1 END)*v_axis_x
+                 +(CASE WHEN v_axis_y>=0 THEN p_cell_y ELSE p_cell_y+1 END)*v_axis_y;
+    v_square_max:=(CASE WHEN v_axis_x>=0 THEN p_cell_x+1 ELSE p_cell_x END)*v_axis_x
+                 +(CASE WHEN v_axis_y>=0 THEN p_cell_y+1 ELSE p_cell_y END)*v_axis_y;
+
+    IF least(v_triangle_max,v_square_max)-greatest(v_triangle_min,v_square_min)<=0.0000001 THEN
+      RETURN false;
+    END IF;
+  END LOOP;
+  RETURN true;
 END;
 $fn$;
 
-ALTER FUNCTION gm_s02.cone_cell_contains_2014(double precision,double precision,integer,integer,integer,text)
+ALTER FUNCTION gm_s02.cone_cell_intersects_2014(double precision,double precision,integer,integer,integer,text)
   OWNER TO postgres;
-REVOKE ALL ON FUNCTION gm_s02.cone_cell_contains_2014(double precision,double precision,integer,integer,integer,text)
+REVOKE ALL ON FUNCTION gm_s02.cone_cell_intersects_2014(double precision,double precision,integer,integer,integer,text)
   FROM PUBLIC,anon,authenticated,service_role;
 
 
@@ -200,7 +252,7 @@ BEGIN
     v_in_cone:=false;
     FOR v_cell_x IN v_target_x..v_target_x+v_target_size-1 LOOP
       FOR v_cell_y IN v_target_y..v_target_y+v_target_size-1 LOOP
-        IF gm_s02.cone_cell_contains_2014(
+        IF gm_s02.cone_cell_intersects_2014(
           v_origin_x,v_origin_y,v_cell_x,v_cell_y,p_length_cells,p_direction
         ) THEN
           v_in_cone:=true;
@@ -223,7 +275,7 @@ BEGIN
     'area_shape','cone',
     'area_direction',p_direction,
     'area_length_cells',p_length_cells,
-    'cone_grid_policy','occupied_5ft_cell_centre_inside_2014_cone'
+    'cone_grid_policy','occupied_5ft_cell_intersects_2014_cone_template'
   );
 END;
 $fn$;
