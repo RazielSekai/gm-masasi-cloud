@@ -318,7 +318,7 @@ BEGIN
     RAISE EXCEPTION 'S02_COVER_SPELL_AC_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
-  v_old:=E'       ''target_actor_id'',v_target_id,''target_ac'',v_target_ac,''hit'',v_hit,''critical'',v_critical,\n';
+  v_old:=E'      ''target_actor_id'',v_target_id,''target_ac'',v_target_ac,''hit'',v_hit,''critical'',v_critical,\n';
   IF position(v_old IN v_definition)=0 THEN
     v_old:=E'       ''target_actor_id'',v_target_id,''target_ac'',v_target_ac,''hit'',v_hit,\n';
     IF position(v_old IN v_definition)=0 THEN
@@ -362,9 +362,9 @@ BEGIN
     RAISE EXCEPTION 'S02_COVER_SAVE_RULE_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
-  v_old:=E'     ''saving_throw_bonus'',v_save_bonus,''total'',v_total,''success'',v_success,\n';
-  v_new:=E'     ''saving_throw_bonus'',v_save_bonus,''total'',v_total,''success'',v_success,\n'
-    ||E'     ''cover_level'',v_cover->>''cover_level'',''cover_dex_save_bonus'',coalesce((v_cover->>''dex_save_bonus'')::integer,0),\n';
+  v_old:=E'    ''saving_throw_bonus'',v_save_bonus,''total'',v_total,''success'',v_success,\n';
+  v_new:=E'    ''saving_throw_bonus'',v_save_bonus,''total'',v_total,''success'',v_success,\n'
+    ||E'    ''cover_level'',v_cover->>''cover_level'',''cover_dex_save_bonus'',coalesce((v_cover->>''dex_save_bonus'')::integer,0),\n';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_COVER_SAVE_RECEIPT_ANCHOR_MISSING';
   END IF;
