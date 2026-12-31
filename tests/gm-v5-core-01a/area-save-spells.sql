@@ -346,6 +346,7 @@ DECLARE
     'gm_s02.scene_self_cone_target_ids_2014(uuid,uuid,text,integer,text,integer,integer)'
   );
   v_selector_definition text;
+  v_selector_result jsonb;
   v_los regprocedure := to_regprocedure(
     'gm_scene.area_line_of_effect_from_origin_2014(jsonb,integer,integer,integer,integer)'
   );
@@ -377,6 +378,15 @@ BEGIN
      OR v_selector_definition NOT ILIKE '%area_line_of_effect_from_origin_2014%'
      OR v_selector_definition NOT ILIKE '%server_scene_authoritative%' THEN
     RAISE EXCEPTION 'AREA_CONE_TARGET_HELPER_CONTRACT_MISSING';
+  END IF;
+
+  -- The GM-selected origin must be a grid intersection inside the caster footprint.
+  v_selector_result:=gm_s02.scene_self_cone_target_ids_2014(
+    v_room,v_encounter,v_pc_caster,2,'south',99,3
+  );
+  IF v_selector_result->>'status'<>'rejected'
+     OR v_selector_result->>'error_code'<>'S02_SCENE_CONE_ORIGIN_OUTSIDE_CASTER_SPACE' THEN
+    RAISE EXCEPTION 'AREA_CONE_OUTSIDE_CASTER_ORIGIN_NOT_REJECTED: %',v_selector_result;
   END IF;
 
   -- Cone width grows with forward distance; origin is a grid intersection (0,0).
@@ -429,16 +439,15 @@ BEGIN
   EXCEPTION WHEN SQLSTATE '22023' THEN
     NULL;
   END;
-  BEGIN
-    PERFORM gm_s02.scene_self_cone_target_ids_2014(
-      '16000000-0000-4000-8000-000000000001',
-      '16000000-0000-4000-8000-000000000001',
-      'npc:test',2,'east',NULL,3
-    );
-    RAISE EXCEPTION 'AREA_CONE_NULL_ORIGIN_ACCEPTED';
-  EXCEPTION WHEN OTHERS THEN
-    IF SQLERRM NOT ILIKE '%S02_SCENE_CONE_INPUT_INVALID%' THEN RAISE; END IF;
-  END;
+  v_selector_result:=gm_s02.scene_self_cone_target_ids_2014(
+    '16000000-0000-4000-8000-000000000001',
+    '16000000-0000-4000-8000-000000000001',
+    'npc:test',2,'east',NULL,3
+  );
+  IF v_selector_result->>'status'<>'rejected'
+     OR v_selector_result->>'error_code'<>'S02_SCENE_CONE_INPUT_INVALID' THEN
+    RAISE EXCEPTION 'AREA_CONE_NULL_ORIGIN_ACCEPTED: %',v_selector_result;
+  END IF;
 
   RAISE NOTICE 'PASS: all eight 2014 cone directions, triangular grid overlap, maximum length, fail-closed inputs and private helper ACLs.';
 END;
