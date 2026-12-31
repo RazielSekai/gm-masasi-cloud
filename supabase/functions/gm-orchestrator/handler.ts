@@ -805,12 +805,20 @@ export function applySceneObjectOperations(sceneInput: unknown, manifest: unknow
     }
   }
   engine.validateSceneObjects(scene, assets);
+  const audit = engine.auditScenePlacements(scene, assets);
+  const auditIssues = Array.isArray(audit?.issues) ? audit.issues : [];
   return {
     scene,
     operations: applied,
     scene_type: scene.type,
     entity_count: scene.entities.length,
-    placement_audit: engine.auditScenePlacements(scene, assets),
+    placement_audit: {
+      issue_count: auditIssues.length,
+      issues: auditIssues.slice(0, 8).map((issue: AnyRecord) => ({
+        code: issue.code ?? "placement_warning",
+        entity_ids: Array.isArray(issue.entityIds) ? issue.entityIds.slice(0, 4) : [],
+      })),
+    },
   };
 }
 
@@ -4247,14 +4255,31 @@ export function createHandler(deps: Dependencies) {
                 // Only the persisted server roster or a newly accepted, explicitly in-scene
                 // NPC upsert may change activeSceneNpcIds.
               }
-            } else if (call.name === "apply_scene_objects" && sceneWriteAttempted) {
-              result = {
-                name: "apply_scene_objects", id: call.id,
-                response: { ok: false, error: { code: "scene_write_already_attempted" } },
-                elapsed_ms: 0,
-              };
+            } else if (call.name === "apply_scene_objects") {
+              if (sceneWriteAttempted) {
+                result = {
+                  name: "apply_scene_objects", id: call.id,
+                  response: { ok: false, error: { code: "scene_write_already_attempted" } },
+                  elapsed_ms: 0,
+                };
+              } else {
+                try {
+                  validateToolCall(call.name, call.arguments);
+                  sceneWriteAttempted = true;
+                  result = await executeTool({
+                    id: call.id,
+                    name: call.name,
+                    args: call.arguments,
+                  }, parsed, authHeader, supabaseUrl, apiKey);
+                } catch (error) {
+                  result = {
+                    name: "apply_scene_objects", id: call.id,
+                    response: { ok: false, error: { code: error instanceof Error ? error.message : "invalid_scene_operations" } },
+                    elapsed_ms: 0,
+                  };
+                }
+              }
             } else {
-              if (call.name === "apply_scene_objects") sceneWriteAttempted = true;
               result = await executeTool({
                 id: call.id,
                 name: call.name,
