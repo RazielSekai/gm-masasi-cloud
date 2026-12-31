@@ -4073,7 +4073,7 @@ const NEED={orman:['clearings','path','trees','bushes','rocks','stumps','flowers
 // Asset Manifest V1 is separate from the scene document. Scene instances store references only.
 const ASSET_ID=/^[a-z0-9][a-z0-9._-]{0,95}$/i,ASSET_VERSION=/^[a-z0-9][a-z0-9._-]{0,31}$/i;
 const ASSET_LAYERS={'zemin-dekoru':10,'fiziksel-nesne':20,'yuzey-esyasi':30,'karakter-tokeni':40,'ust-katman':50};
-const ASSET_FLAGS=['blocksMovement','blocksVision','providesCover','interactable','walkable','supportsItems'];
+const ASSET_FLAGS=['blocksMovement','blocksVision','providesCover','interactable','walkable','supportsItems','flammable'];
 function assetError(m){throw new Error('Geçersiz asset manifesti: '+m)}
 function safeAssetFile(file,format){
  if(typeof file!=='string'||file.length<1||file.length>240||/^(?:[a-z]+:|\/|\\)/i.test(file)||file.includes('\\')||!/^[-A-Za-z0-9._/]+$/.test(file))return false;
