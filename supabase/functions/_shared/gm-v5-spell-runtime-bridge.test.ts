@@ -549,9 +549,9 @@ const burningHandsAreaSaveRequest={
 Deno.test("Burning Hands preflight supports zero creature targets and forwards the server-bound cone origin",async()=>{
   areaSaveGlobals();
   const data=burningHandsAreaSaveContext();
-  let rpcArgs:Record<string,unknown>|null=null;
+  const rpcArgs:Record<string,unknown>[]=[];
   const fetcher:typeof fetch=async(_input,init)=>{
-    rpcArgs=JSON.parse(String(init?.body??"{}")) as Record<string,unknown>;
+    rpcArgs.push(JSON.parse(String(init?.body??"{}")) as Record<string,unknown>);
     return new Response(JSON.stringify(data),{status:200,headers:{"Content-Type":"application/json"}});
   };
   const result=await preflightSpellAreaSaveCast(fetcher,"https://example.supabase.co","service-role",burningHandsAreaSaveRequest);
@@ -559,10 +559,10 @@ Deno.test("Burning Hands preflight supports zero creature targets and forwards t
   assertEquals(result.resolved_target_actor_ids,[]);
   assertEquals(result.owner_effects,[]);
   assertEquals(result.ignited_object_entity_ids,["flammable-firewood","flammable-rug"]);
-  assertEquals(rpcArgs?.p_area_direction,"south");
-  assertEquals(rpcArgs?.p_area_origin_x,2);
-  assertEquals(rpcArgs?.p_area_origin_y,3);
-  assertEquals(rpcArgs?.p_target_actor_ids,[]);
+  assertEquals(rpcArgs[0]?.p_area_direction,"south");
+  assertEquals(rpcArgs[0]?.p_area_origin_x,2);
+  assertEquals(rpcArgs[0]?.p_area_origin_y,3);
+  assertEquals(rpcArgs[0]?.p_target_actor_ids,[]);
   const summary=result.summary as Record<string,unknown>;
   assertEquals(summary.damage_events,0);
   assertEquals(summary.ignitable_object_count,2);
