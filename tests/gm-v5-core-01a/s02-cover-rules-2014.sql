@@ -42,6 +42,7 @@ BEGIN
      OR position('cover_ac_bonus' IN v_spell_def)=0
      OR position('cover_between_actors_2014' IN v_save_def)=0
      OR position('siperden yarar sağlayamaz' IN lower(v_save_def))=0
+     OR position('S02_SPELL_SAVE_TARGET_TOTAL_COVER' IN v_save_def)=0
      OR position('cover_between_actors_2014' IN pg_get_functiondef(
        'public.gm_v5_resolve_opportunity_attack_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,text)'::regprocedure
      ))=0
