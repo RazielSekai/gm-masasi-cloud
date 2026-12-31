@@ -226,9 +226,7 @@ BEGIN
 
   -- A map family without tested LOS geometry never falls back to clear sight.
   UPDATE gm_scene.room_scenes
-     SET scene_json=jsonb_set(
-       jsonb_set(scene_json,'{type}',to_jsonb('kale'::text),true),
-       '{entities}',(scene_json->'entities')-'4',true),
+     SET scene_json=jsonb_set(scene_json,'{type}',to_jsonb('kale'::text),true),
          revision=revision+1,scene_digest=repeat('e',64)
    WHERE room_id=v_room;
   v_result:=gm_s02.scene_self_area_target_ids_2014(v_room,v_encounter,v_pc_caster,1,true);
