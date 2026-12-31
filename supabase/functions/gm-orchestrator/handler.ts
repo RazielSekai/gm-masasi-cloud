@@ -4217,7 +4217,6 @@ export function createHandler(deps: Dependencies) {
               // in_scene is explicit and the full NPC name appears in the current scene beat.
               // Merely reading an NPC or receiving a client-requested ID never changes membership.
               reconcileActiveSceneNpcIdSet(activeSceneNpcIds, call.arguments);
-              v4WriteAttempted = true;
               executionStage = "scene_location_transition";
               try {
                 const locationTransition = call.arguments?.scene_bridge?.location_transition;
@@ -4234,6 +4233,7 @@ export function createHandler(deps: Dependencies) {
                   });
                 }
                 executionStage = "v4_persistence";
+                v4WriteAttempted = true;
                 const applied = await applyGmUpdateV4(call.arguments, {
                   fetcher: deps.fetch,
                   supabaseUrl,
