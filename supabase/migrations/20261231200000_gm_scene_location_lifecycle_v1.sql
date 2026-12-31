@@ -176,7 +176,7 @@ BEGIN
    WHERE room_id=v_room.id
    FOR UPDATE;
 
-  IF v_active.room_id IS NOT NULL AND v_active.location_key=p_location_key THEN
+  IF v_has_current AND v_active.room_id IS NOT NULL AND v_active.location_key=p_location_key THEN
     v_result := jsonb_build_object(
       'status','already_active',
       'room_id',v_room.id,
@@ -429,7 +429,6 @@ REVOKE ALL ON FUNCTION public.s02_scene_runtime_manifest_read_v1(uuid,uuid,uuid,
 REVOKE ALL ON FUNCTION public.s02_scene_runtime_transition_v1(uuid,uuid,uuid,text,uuid,bigint,text,text,jsonb)
   FROM PUBLIC,anon,authenticated,service_role;
 
-GRANT EXECUTE ON FUNCTION gm_s02.scene_runtime_room_v1(uuid,uuid,uuid,text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.s02_scene_runtime_location_context_read_v1(uuid,uuid,uuid,text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.s02_scene_runtime_manifest_read_v1(uuid,uuid,uuid,text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.s02_scene_runtime_transition_v1(uuid,uuid,uuid,text,uuid,bigint,text,text,jsonb) TO service_role;
