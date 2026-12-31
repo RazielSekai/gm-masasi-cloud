@@ -217,6 +217,7 @@ jobs:
           python SPELLS/tests/validate_spell_inventory_audit_2026_12_22.py
           python SPELLS/tests/validate_spell_batch_001_level01_access_preflight.py
           python SPELLS/tests/validate_srd51_crosswalk.py
+          python SPELLS/tests/validate_level01_access_audit.py
 
   postgres-v4-acceptance:
     runs-on: ubuntu-latest
