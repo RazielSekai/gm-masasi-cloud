@@ -2497,6 +2497,22 @@ function renderToString(s,opt){opt=Object.assign({},s.settings,opt);const W=s.wi
  if(opt.grid){let d='';for(let i=1;i<W;i++)d+=`M${i} 0V${H}`;for(let j=1;j<H;j++)d+=`M0 ${j}H${W}`;o+=`<path d="${d}" stroke="#fff" stroke-opacity=".07" stroke-width=".03" fill="none"/>`}
  if(opt.vignette)o+=`<rect width="${W}" height="${H}" fill="url(#vig)"/>`;
  const difficultCells=Array.isArray(s.geometry?.movementTerrain?.difficultCells)?s.geometry.movementTerrain.difficultCells:[];
+ const coverSegments=Array.isArray(s.geometry?.coverSegments)?s.geometry.coverSegments:[];
+ const coverMarks=coverSegments.filter(segment=>
+   segment&&Number.isFinite(segment.x1)&&Number.isFinite(segment.y1)&&Number.isFinite(segment.x2)&&Number.isFinite(segment.y2)&&
+   segment.x1>=0&&segment.x1<=W&&segment.x2>=0&&segment.x2<=W&&
+   segment.y1>=0&&segment.y1<=H&&segment.y2>=0&&segment.y2<=H&&
+   (segment.level==='half'||segment.level==='three_quarters'||segment.level==='total')&&
+   (segment.x1!==segment.x2||segment.y1!==segment.y2)
+ ).map(segment=>{
+   const color=segment.level==='half'?'#e4b45f':segment.level==='three_quarters'?'#e98b69':'#e5eaf2';
+   const width=segment.level==='half'?'.12':segment.level==='three_quarters'?'.16':'.2';
+   const dash=segment.level==='half'?'.22 .12':segment.level==='three_quarters'?'.18 .08':'';
+   const label=segment.level==='half'?'YARIM':segment.level==='three_quarters'?'3/4':'TAM';
+   const mx=(segment.x1+segment.x2)/2,my=(segment.y1+segment.y2)/2;
+   return '<g data-cover-level="'+segment.level+'" pointer-events="none"><line x1="'+segment.x1+'" y1="'+segment.y1+'" x2="'+segment.x2+'" y2="'+segment.y2+'" stroke="'+color+'" stroke-width="'+width+'" stroke-linecap="round" '+(dash?'stroke-dasharray="'+dash+'"':'')+'/><text x="'+mx+'" y="'+(my-.18)+'" text-anchor="middle" font-size=".28" font-family="system-ui,sans-serif" font-weight="700" fill="'+color+'" stroke="#17131a" stroke-width=".035" paint-order="stroke">'+label+'</text></g>';
+ }).join('');
+ if(coverMarks)o+='<g id="combat-cover-segments">'+coverMarks+'</g>';
  const difficultMarks=difficultCells.filter(cell=>Number.isInteger(cell?.x)&&Number.isInteger(cell?.y)&&cell.x>=0&&cell.x<W&&cell.y>=0&&cell.y<H)
    .map(cell=>`<rect x="${cell.x}" y="${cell.y}" width="1" height="1" fill="#c18b42" fill-opacity=".25" stroke="#f0c77e" stroke-opacity=".95" stroke-width=".045" stroke-dasharray=".12 .08"/>`).join('');
  if(difficultMarks)o+=`<g id="movement-terrain-difficult" pointer-events="none">${difficultMarks}</g>`;
@@ -2848,10 +2864,24 @@ function normEnt(e,W,H,manifest){
  if(e.avatar){if(!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]{1,200000}$/.test(e.avatar))bad('avatar biçimi geçersiz');o.avatar=e.avatar}
  return o;
 }
+function validateCoverSegments2014(geometry,width,height){
+ const segments=geometry?.coverSegments;
+ if(segments==null)return;
+ if(!Array.isArray(segments)||segments.length>200)bad('siper çizgileri geçersiz');
+ for(const segment of segments){
+  if(!segment||typeof segment!=='object'||Array.isArray(segment)||
+     Object.keys(segment).some(key=>!['x1','y1','x2','y2','level'].includes(key))||
+     !['x1','y1','x2','y2'].every(key=>typeof segment[key]==='number'&&Number.isFinite(segment[key]))||
+     !['half','three_quarters','total'].includes(segment.level)||
+     segment.x1<0||segment.x1>width||segment.x2<0||segment.x2>width||
+     segment.y1<0||segment.y1>height||segment.y2<0||segment.y2>height||
+     (segment.x1===segment.x2&&segment.y1===segment.y2))bad('siper çizgisi koordinatı veya seviyesi geçersiz');
+ }
+}
 function deserializeScene(j,opt){if(typeof j!=='string'||j.length>4e6)bad('metin değil ya da çok büyük');let s;try{s=JSON.parse(j)}catch(e){bad('JSON okunamadı')}
  if(!s||typeof s!=='object')bad('kök nesne bekleniyor');if(s.schemaVersion!==SV)bad('desteklenmeyen şema sürümü: '+s.schemaVersion);if(!TYPES[s.type])bad('mekân türü bilinmiyor');
  if(typeof s.seed!=='string'||!s.seed||s.seed.length>64)bad('seed geçersiz');if(!Number.isInteger(s.width)||s.width<24||s.width>60||!Number.isInteger(s.height)||s.height<18||s.height>44)bad('harita boyutu geçersiz');
- const gm=s.geometry;if(!gm||typeof gm!=='object')bad('geometri yok');NEED[s.type].forEach(k=>{if(gm[k]==null)bad('geometri alanı eksik: '+k)});chk(gm,0);
+ const gm=s.geometry;if(!gm||typeof gm!=='object')bad('geometri yok');NEED[s.type].forEach(k=>{if(gm[k]==null)bad('geometri alanı eksik: '+k)});chk(gm,0);validateCoverSegments2014(gm,s.width,s.height);
  if(gm.grid&&(!Array.isArray(gm.grid)||gm.grid.length!==s.height||gm.grid.some(r=>typeof r!=='string'||r.length!==s.width||/[^#.,]/.test(r))))bad('ızgara boyutu haritayla uyuşmuyor');
  if(!Array.isArray(s.entities)||s.entities.length>500)bad('varlık listesi geçersiz');const manifest=opt&&opt.assets,seen=new Set(),actorSeen=new Set(),ents=s.entities.map(e=>{const n=normEnt(e,s.width,s.height,manifest);if(seen.has(n.id))bad('yinelenen kimlik: '+n.id);seen.add(n.id);if(n.actorId){if(actorSeen.has(n.actorId))bad('savaşçı birden fazla harita varlığına bağlanmış');actorSeen.add(n.actorId)}return n});
  const mx=ents.reduce((a,e)=>{const m=/^e-(\d+)$/.exec(e.id);return m?Math.max(a,+m[1]):a},0);
