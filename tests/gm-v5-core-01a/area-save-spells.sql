@@ -352,17 +352,17 @@ BEGIN
   UPDATE gm_scene.room_scenes
      SET scene_json=jsonb_set(scene_json,'{entities}',
        scene_json->'entities'||jsonb_build_array(
-         jsonb_build_object('id','flammable-firewood','kind','object','name','Odun','x',2,'y',4,
+         jsonb_build_object('id','flammable-firewood','kind','object','name','Odun','x',1.5,'y',4.5,
            'assetId','gm.tundra.firewood_stack','assetVersion','1.0.0'),
-         jsonb_build_object('id','carried-firewood','kind','object','name','Taşınan Odun','x',2,'y',5,
+         jsonb_build_object('id','carried-firewood','kind','object','name','Taşınan Odun','x',0.5,'y',4.5,
            'assetId','gm.tundra.firewood_stack','assetVersion','1.0.0',
            'state',jsonb_build_object('carried',true)),
-         jsonb_build_object('id','worn-straw','kind','object','name','Giyilen Saman','x',2,'y',5,
+         jsonb_build_object('id','worn-straw','kind','object','name','Giyilen Saman','x',1.5,'y',5.5,
            'assetId','gm.undercroft.straw_pallet_bundle','assetVersion','1.0.0',
            'state',jsonb_build_object('worn',true)),
          jsonb_build_object('id','flammable-outside','kind','object','name','Dışarıdaki Odun','x',6,'y',4,
            'assetId','gm.tundra.firewood_stack','assetVersion','1.0.0'),
-         jsonb_build_object('id','nonflammable-lantern','kind','object','name','Fener','x',2,'y',5,
+         jsonb_build_object('id','nonflammable-lantern','kind','object','name','Fener','x',2.5,'y',5.5,
            'assetId','prop_camp_lantern_01','assetVersion','1.0.0')
        ),true),
        revision=revision+1,scene_digest=repeat('c',64),updated_at=clock_timestamp()
