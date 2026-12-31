@@ -341,6 +341,8 @@ test("D&D 5e 2014 cover is GM-authored, visible on the standalone map and server
   assert.match(html, /data-v5-scene-cover-add/);
   assert.match(html, /data-v5-scene-cover-remove/);
   assert.match(html, /Siper çizgilerini yalnızca Oyun Yöneticisi ekler/);
+  assert.match(html, /saldırganın olası köşelerinden ve hedefin kapladığı karelerden dört köşe ışınlarını denetler/);
+  assert.match(html, /farklı siper engelleri üst üste eklenmez/);
   assert.match(html, /combat-cover-segments/);
   assert.match(sceneEngine, /validateCoverSegments2014/);
   assert.match(sceneEngine, /data-cover-level/);
