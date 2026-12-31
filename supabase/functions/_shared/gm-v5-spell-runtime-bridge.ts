@@ -842,6 +842,7 @@ export async function preflightSpellAreaSaveCast(
   const damage=effect && isRecord(effect.damage)?effect.damage:null;
   const target=effect && isRecord(effect.target)?effect.target:null;
   const area=target && isRecord(target.area)?target.area:null;
+  const areaSize=area && isRecord(area.area_size)?area.area_size:null;
   const isPointSphere=area?.kind==="point" && area?.shape==="sphere";
   const objectEffect=effects.find((item)=>item.effect_id===(isBurningHands
     ? "burning_hands_ignite_flammable_objects" : "fireball_ignite_unattended_flammable_objects"));
@@ -865,13 +866,13 @@ export async function preflightSpellAreaSaveCast(
       Number(target.count.maximum)>=2 && Number(target.count.maximum)<=100)
   );
   const areaRadiusFeet=isRecord(area?.area_size)?(isBurningHands?area.area_size.length:area.area_size.radius):null;
-  const validBurningHandsDamage=isBurningHands && target?.role==="all_eligible_creatures" &&
-    area?.kind==="self" && area?.shape==="cone" && areaRadiusFeet===15 && area?.area_size?.unit==="feet" &&
-    damage.type==="fire" && damage.dice==="3d6" && isRecord(damage.per_slot_level) &&
+  const validBurningHandsDamage=isBurningHands && !!target && target.role==="all_eligible_creatures" &&
+    area?.kind==="self" && area?.shape==="cone" && areaRadiusFeet===15 && areaSize?.unit==="feet" &&
+    !!damage && !!save && damage.type==="fire" && damage.dice==="3d6" && isRecord(damage.per_slot_level) &&
     damage.per_slot_level.dice==="1d6" && damage.per_slot_level.type==="fire" && save.ability==="dexterity";
-  const validFireballDamage=isFireball && target?.role==="all_eligible_creatures" &&
-    area?.kind==="point" && area?.shape==="sphere" && areaRadiusFeet===20 && area?.area_size?.unit==="feet" &&
-    damage.type==="fire" && damage.dice==="8d6" && isRecord(damage.per_slot_level) &&
+  const validFireballDamage=isFireball && !!target && target.role==="all_eligible_creatures" &&
+    area?.kind==="point" && area?.shape==="sphere" && areaRadiusFeet===20 && areaSize?.unit==="feet" &&
+    !!damage && !!save && damage.type==="fire" && damage.dice==="8d6" && isRecord(damage.per_slot_level) &&
     damage.per_slot_level.dice==="1d6" && damage.per_slot_level.type==="fire" && save.ability==="dexterity" &&
     isRecord(target.range) && target.range.kind==="point" && target.range.distance===150 && target.range.unit==="feet";
   if((isAreaObjectIgnition ? effects.length!==2 : effects.length!==1) || !effect ||
