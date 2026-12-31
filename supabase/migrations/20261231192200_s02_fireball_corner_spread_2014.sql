@@ -226,7 +226,11 @@ BEGIN
   END;
 
   IF jsonb_typeof(v_cells) IS DISTINCT FROM 'array'
-     OR NOT (v_cells @> jsonb_build_array(jsonb_build_array(p_origin_x,p_origin_y))) THEN
+     OR NOT EXISTS (
+       SELECT 1
+         FROM jsonb_array_elements(v_cells) AS cell(value)
+        WHERE cell.value=jsonb_build_array(p_origin_x,p_origin_y)
+     ) THEN
     RETURN jsonb_build_object('status','rejected','error_code','S02_FIREBALL_SPREAD_ORIGIN_NOT_REACHABLE');
   END IF;
 
