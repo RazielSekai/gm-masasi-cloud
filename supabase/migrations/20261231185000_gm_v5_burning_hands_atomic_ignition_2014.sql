@@ -421,9 +421,9 @@ BEGIN
     END IF;
 
     v_name:=coalesce(v_target.display_name,v_target_id);
-    v_names:=array_append(v_names,format('%s: %s (%s; DC %s)',
-      v_name,CASE WHEN v_save.success THEN 'başarılı' ELSE 'başarısız' END,
-      v_save.total,v_save.save_dc));
+    v_names:=array_append(v_names,
+      v_name||': '||(CASE WHEN v_save.success THEN 'başarılı' ELSE 'başarısız' END)||
+      ' ('||v_save.total::text||', DC '||v_save.save_dc::text||')');
   END LOOP;
 
   PERFORM set_config('gm_combat.save_receipt_validated','batch',true);
@@ -1429,9 +1429,9 @@ COMMIT;
     END IF;
 
     v_name:=coalesce(v_target.display_name,v_target_id);
-    v_names:=array_append(v_names,format('%s: %s (%s; DC %s)',
-      v_name,CASE WHEN v_save.success THEN 'başarılı' ELSE 'başarısız' END,
-      v_save.total,v_save.save_dc));
+    v_names:=array_append(v_names,
+      v_name||': '||(CASE WHEN v_save.success THEN 'başarılı' ELSE 'başarısız' END)||
+      ' ('||v_save.total::text||', DC '||v_save.save_dc::text||')');
   END LOOP;
 
   PERFORM set_config('gm_combat.save_receipt_validated','batch',true);
