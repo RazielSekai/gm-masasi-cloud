@@ -153,7 +153,7 @@ BEGIN
   v_new:=$new$   -- A reachable cell behind a corner is still in Fireball's area.
    -- It has no direct cover ray to measure, so do not let the ordinary point
    -- selector's total-cover projection erase this Fireball-only target.
-   IF v_cover->>'status'='total_cover' THEN
+   IF v_cover->>'status'='total_cover' OR v_cover->>'cover_level'='total' THEN
     v_cover:=jsonb_build_object('status','ok','cover_level','none','ac_bonus',0,'dex_save_bonus',0);
    END IF;
    IF v_cover->>'status' IS DISTINCT FROM 'ok'
