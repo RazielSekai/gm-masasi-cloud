@@ -5,6 +5,7 @@ import {
   buildMemoryShadow,
   applyGmUpdateV4,
   V4_SUBMIT_TOOL,
+  validateSceneBridgeContract,
 } from "../../supabase/functions/gm-orchestrator/v4-adapter.mjs";
 
 const ROOM_ID = "10000000-0000-4000-8000-000000000001";
@@ -803,4 +804,45 @@ test("V4 write allows a distinct skill approach after a recent same-scene check"
   } finally {
     memory.decisions = previousDecisions;
   }
+});
+
+test("scene bridge optionally validates a natural-language physical location transition", () => {
+  const valid = {
+    ...baseArgs.scene_bridge,
+    location_transition: {
+      location_key: "yalniz-kurt-hani-ana-salon",
+      location_name: "Yalnız Kurt Hanı — Ana Salon",
+      scene_type: "han",
+      object_queries: ["ahşap masa", "şömine"],
+    },
+  };
+  assert.equal(validateSceneBridgeContract(valid, baseArgs.narrative, []), null);
+  assert.equal(
+    validateSceneBridgeContract({
+      ...baseArgs.scene_bridge,
+      location_transition: { ...valid.location_transition, location_key: "Yalnız Kurt Hanı" },
+    }, baseArgs.narrative, [] )?.code,
+    "v4_scene_location_transition_key_invalid",
+  );
+  assert.equal(
+    validateSceneBridgeContract({
+      ...baseArgs.scene_bridge,
+      location_transition: { ...valid.location_transition, scene_type: "2024-dungeon" },
+    }, baseArgs.narrative, [] )?.code,
+    "v4_scene_location_transition_type_invalid",
+  );
+  assert.equal(
+    validateSceneBridgeContract({
+      ...baseArgs.scene_bridge,
+      location_transition: { ...valid.location_transition, object_queries: Array(9).fill("ahşap masa") },
+    }, baseArgs.narrative, [] )?.code,
+    "v4_scene_location_transition_object_queries_invalid",
+  );
+  assert.equal(
+    validateSceneBridgeContract({
+      ...baseArgs.scene_bridge,
+      location_transition: { ...valid.location_transition, untrusted_sql: "drop table" },
+    }, baseArgs.narrative, [] )?.code,
+    "v4_scene_location_transition_unknown_field_untrusted_sql",
+  );
 });
