@@ -126,16 +126,16 @@ BEGIN
   v_definition:=replace(v_definition,v_old,v_new);
 
   v_old:=' FOR v_actor_id IN SELECT actor_id FROM gm_combat.combatant_states';
-  v_new:=' v_fireball_area:=gm_scene.fireball_area_reachable_cells_2014(\n'
-      ||'   v_scene.scene_json,p_origin_x,p_origin_y,p_radius_cells\n'
-      ||' );\n'
-      ||' IF v_fireball_area->>''status'' IS DISTINCT FROM ''ready''\n'
-      ||'    OR jsonb_typeof(v_fireball_area->''cells'') IS DISTINCT FROM ''array'' THEN\n'
-      ||'   RETURN jsonb_build_object(''status'',''rejected'',\n'
-      ||'     ''error_code'',coalesce(v_fireball_area->>''error_code'',''S02_FIREBALL_SPREAD_SELECTION_UNAVAILABLE''),\n'
-      ||'     ''scene_revision'',v_scene.revision);\n'
-      ||' END IF;\n'
-      ||' v_fireball_cells:=v_fireball_area->''cells'';\n'
+  v_new:=E' v_fireball_area:=gm_scene.fireball_area_reachable_cells_2014(\n'
+      ||E'   v_scene.scene_json,p_origin_x,p_origin_y,p_radius_cells\n'
+      ||E' );\n'
+      ||E' IF v_fireball_area->>''status'' IS DISTINCT FROM ''ready''\n'
+      ||E'    OR jsonb_typeof(v_fireball_area->''cells'') IS DISTINCT FROM ''array'' THEN\n'
+      ||E'   RETURN jsonb_build_object(''status'',''rejected'',\n'
+      ||E'     ''error_code'',coalesce(v_fireball_area->>''error_code'',''S02_FIREBALL_SPREAD_SELECTION_UNAVAILABLE''),\n'
+      ||E'     ''scene_revision'',v_scene.revision);\n'
+      ||E' END IF;\n'
+      ||E' v_fireball_cells:=v_fireball_area->''cells'';\n'
       ||v_old;
   IF position(v_old in v_definition)=0 THEN RAISE EXCEPTION 'FIREBALL_TARGET_SELECTOR_REACHABILITY_INSERT_FAILED'; END IF;
   v_definition:=replace(v_definition,v_old,v_new);
@@ -164,9 +164,16 @@ BEGIN
   IF position(v_old in v_definition)=0 THEN RAISE EXCEPTION 'FIREBALL_TARGET_SELECTOR_TOTAL_COVER_PATCH_FAILED'; END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
+  v_old:='''target_selection'',''server_scene_authoritative'','||E'\n';
+  v_new:=v_old
+      ||'''area_shape'',''sphere'','||E'\n'
+      ||'''area_propagation'',''fireball_corner_spread_grid_flood_fill'','||E'\n';
+  IF position(v_old in v_definition)=0 THEN RAISE EXCEPTION 'FIREBALL_TARGET_SELECTOR_POLICY_PATCH_FAILED'; END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
   v_old:='''line_of_effect'',''total_cover_blocks_point_area''';
   v_new:='''line_of_effect'',''fireball_corner_spread_grid_flood_fill''';
-  IF position(v_old in v_definition)=0 THEN RAISE EXCEPTION 'FIREBALL_TARGET_SELECTOR_POLICY_PATCH_FAILED'; END IF;
+  IF position(v_old in v_definition)=0 THEN RAISE EXCEPTION 'FIREBALL_TARGET_SELECTOR_LINE_POLICY_PATCH_FAILED'; END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
   EXECUTE v_definition;
