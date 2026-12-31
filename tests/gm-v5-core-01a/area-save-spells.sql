@@ -577,12 +577,20 @@ BEGIN
                      WHERE c.value=jsonb_build_array(3,2)) THEN
     RAISE EXCEPTION 'FIREBALL_SHORT_WALL_CELL_NOT_REACHABLE: %',v_fireball_area_debug;
   END IF;
+  v_fireball_result:=gm_s02.scene_fireball_point_sphere_area_target_ids_2014(
+    v_room,v_encounter,v_pc_caster,2,4,4,30,false
+  );
+  IF v_fireball_result->>'status'<>'ready'
+     OR v_fireball_result->>'area_propagation'<>'fireball_corner_spread_grid_flood_fill'
+     OR NOT (v_fireball_result->'target_actor_ids' ? v_npc_wall)
+     OR NOT (v_fireball_result->'target_actor_ids' ? v_npc_clear) THEN
+    RAISE EXCEPTION 'FIREBALL_CORNER_CREATURE_SPREAD_TARGETS_INVALID: %',v_fireball_result;
+  END IF;
   v_fireball_objects:=gm_s02.scene_point_sphere_flammable_object_ids_2014(
     v_room,v_encounter,v_pc_caster,4,30,2,4
   );
   IF v_fireball_objects->>'status'<>'ready'
      OR v_fireball_objects->>'area_propagation'<>'fireball_corner_spread_grid_flood_fill'
-     OR NOT (v_fireball_objects->'target_actor_ids' ? v_npc_wall)
      OR NOT (v_fireball_objects->'object_entity_ids' ? 'corner-firewood')
      OR (v_fireball_objects->'object_entity_ids' ? 'carried-firewood')
      OR (v_fireball_objects->'object_entity_ids' ? 'worn-straw')
@@ -594,12 +602,18 @@ BEGIN
        jsonb_build_array(jsonb_build_array(3,0,3,28)),true),
        revision=revision+1,scene_digest=repeat('8',64)
    WHERE room_id=v_room;
+  v_fireball_result:=gm_s02.scene_fireball_point_sphere_area_target_ids_2014(
+    v_room,v_encounter,v_pc_caster,2,4,4,30,false
+  );
   v_fireball_objects:=gm_s02.scene_point_sphere_flammable_object_ids_2014(
     v_room,v_encounter,v_pc_caster,4,30,2,4
   );
-  IF v_fireball_objects->>'status'<>'ready'
+  IF v_fireball_result->>'status'<>'ready'
+     OR v_fireball_result->'target_actor_ids' ? v_npc_wall
+     OR v_fireball_objects->>'status'<>'ready'
      OR v_fireball_objects->'object_entity_ids' ? 'corner-firewood' THEN
-    RAISE EXCEPTION 'FIREBALL_SEALED_WALL_DID_NOT_BLOCK_OBJECT_IGNITION: %',v_fireball_objects;
+    RAISE EXCEPTION 'FIREBALL_SEALED_WALL_DID_NOT_BLOCK_CREATURE_OR_OBJECT: creatures=% objects=%',
+      v_fireball_result,v_fireball_objects;
   END IF;
   UPDATE gm_scene.room_scenes
      SET scene_json=jsonb_set(scene_json,'{geometry,walls}',
