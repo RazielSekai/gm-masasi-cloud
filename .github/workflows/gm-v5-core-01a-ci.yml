@@ -245,6 +245,9 @@ jobs:
             echo "Installing isolated fixture in $db"
             PGDATABASE="$db" bash tests/gm-v5-core-01a/install-v4-fixture.sh
           done
+          # Keep the NPC-only pristine V4 database aligned with the production
+          # compact-JSON/JSONB serialization parity guard before its boundary tests.
+          PGDATABASE=gm_v4_npc_acceptance psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231111000_npc_personality_jsonb_size_parity_v1.sql
 
       - name: Prove the V4 core baseline before V5 in its own disposable database
         run: PGDATABASE=gm_v5_core_01a psql -v ON_ERROR_STOP=1 -X -f tests/gm-update-v4-postgres/acceptance.sql
