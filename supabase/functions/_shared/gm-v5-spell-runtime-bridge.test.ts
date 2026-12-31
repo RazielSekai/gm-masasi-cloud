@@ -638,6 +638,7 @@ function fireballAreaSaveContext() {
   data.spell_id="fireball";
   data.effect_id="fireball_creature_save_damage";
   data.area_shape="sphere";
+  data.area_propagation="fireball_corner_spread_grid_flood_fill";
   data.area_origin={kind:"point",x:2,y:3,radius_cells:4};
   delete data.area_direction;
   delete data.area_length_cells;
@@ -690,7 +691,7 @@ Deno.test("Fireball preflight uses point-sphere S-02 receipt, shared upcast dama
     return new Response(JSON.stringify(data),{status:200,headers:{"Content-Type":"application/json"}});
   };
   const result=await preflightSpellAreaSaveCast(fetcher,"https://example.supabase.co","service-role",fireballAreaSaveRequest);
-  assertEquals(result.ok,true);
+  assertEquals(result.ok,true,JSON.stringify(result));
   assertEquals(result.resolved_target_actor_ids,["npc:bandit"]);
   const ownerEffects=result.owner_effects as Record<string,unknown>[];
   assertEquals(ownerEffects.length,1);
