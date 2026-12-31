@@ -566,6 +566,8 @@ jobs:
 
       - name: Install service-only idempotent Fireball replay receipt lookup
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231194000_gm_v5_fireball_cast_replay_query_v1.sql
+      - name: Register Kanguen 1.44.0 Fireball catalogue entry and verify source-backed recipes
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231200000_v5_spell_catalog_fireball_kanguen_2014.sql
       - name: Apply 2014 Death Saves state to mixed V5 and S-02 fixture
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226180000_death_saves_2014.sql
       - name: Apply 2014 server-owned healing spell effects
