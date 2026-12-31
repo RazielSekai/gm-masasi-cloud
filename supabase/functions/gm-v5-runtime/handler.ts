@@ -350,9 +350,11 @@ function validateCommand(value: unknown): RuntimeCommand {
       }
       const ids=value.payload.save_target_actor_ids;
       const burningHands=value.payload.spell_id==="burning_hands";
+      const fireball=value.payload.spell_id==="fireball";
+      const areaObjectIgnition=burningHands||fireball;
       const validActorId=(id: unknown)=>typeof id==="string" && id.length>=1 && id.length<=100 &&
         (UUID_RE.test(id) || /^npc:[a-z0-9][a-z0-9_-]{1,78}$/.test(id));
-      if (!Array.isArray(ids) || ids.length>100 || (!burningHands && ids.length<1) ||
+      if (!Array.isArray(ids) || ids.length>100 || (!areaObjectIgnition && ids.length<1) ||
           ids.some((id: unknown)=>!validActorId(id)) || new Set(ids).size!==ids.length) {
         throw new Error("SPELL_CAST_AREA_SAVE_TARGET_IDS_INVALID");
       }
@@ -361,7 +363,12 @@ function validateCommand(value: unknown): RuntimeCommand {
           value.payload.save_effect_id!=="burning_hands_cone_dexterity_save_fire_damage")) {
         throw new Error("SPELL_CAST_BURNING_HANDS_CONE_INPUT_INVALID");
       }
-      if (!burningHands && value.payload.area_direction!==undefined) {
+      if (fireball && (!hasAreaOriginX || !hasAreaOriginY ||
+          value.payload.save_effect_id!=="fireball_creature_save_damage" ||
+          value.payload.area_direction!==undefined)) {
+        throw new Error("SPELL_CAST_FIREBALL_SPHERE_INPUT_INVALID");
+      }
+      if (!areaObjectIgnition && value.payload.area_direction!==undefined) {
         throw new Error("SPELL_CAST_AREA_CONE_DIRECTION_ORPHANED");
       }
       if (typeof value.payload.save_effect_id!=="string" ||
