@@ -709,7 +709,7 @@ export async function preflightSpellAreaSaveCast(
        !validConeDirection || !hasAreaOriginX || !Number.isSafeInteger(areaOriginX) ||
        !Number.isSafeInteger(areaOriginY) || Number(areaOriginX)<0 || Number(areaOriginX)>59 ||
        Number(areaOriginY)<0 || Number(areaOriginY)>43)) ||
-     (isFireball && (effectId!=="fireball_creature_save_damage" || !hasAreaOriginX || areaDirection!==undefined)) ||
+     (isFireball && (effectId!=="fireball_creature_save_damage" || !hasAreaOriginX || areaDirection!==undefined || targetIds.length!==0)) ||
      (!isAreaObjectIgnition && areaDirection!==undefined)) {
     return fail("SPELL_ENGINE_AREA_SAVE_INPUT_INVALID","Alan büyüsü için makbuz, efekt kimliği ve tekrarsız hedef listesi gerekli.");
   }
