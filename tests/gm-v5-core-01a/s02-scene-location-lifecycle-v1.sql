@@ -144,9 +144,10 @@ BEGIN
   END IF;
 
   -- Returning to a saved location restores the exact prior scene snapshot.
+  v_restore_expected_revision := v_revision;
   v_result := public.s02_scene_runtime_transition_v1(
     v_room_id,v_member_id,v_user_id,'fixture-gm-16',
-    v_restore_request,v_revision,'inn-main-hall','Yalnız Kurt Hanı — Ana Salon',NULL
+    v_restore_request,v_restore_expected_revision,'inn-main-hall','Yalnız Kurt Hanı — Ana Salon',NULL
   );
   IF v_result->>'status'<>'saved' OR v_result->>'location_action'<>'restored' THEN
     RAISE EXCEPTION 'S02_SCENE_LOCATION_RESTORE_FAILED: %',v_result;
