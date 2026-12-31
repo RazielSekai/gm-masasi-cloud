@@ -272,7 +272,7 @@ function validateCommand(value: unknown): RuntimeCommand {
   if (value.action !== undefined && value.action !== "execute" &&
       value.action !== "query_operation" && value.action !== "query_active_encounter" &&
       value.action !== "resolve_initiative" && value.action !== "apply_effects" &&
-      value.action !== "cast_spell" && value.action !== "apply_attack_receipt" && value.action !== "apply_class_feature_receipt" && value.action !== "apply_spell_receipt" && value.action !== "advance_turn" &&
+      value.action !== "cast_spell" && value.action !== "cast_fireball" && value.action !== "apply_attack_receipt" && value.action !== "apply_class_feature_receipt" && value.action !== "apply_spell_receipt" && value.action !== "advance_turn" &&
       value.action !== "query_opportunity_attacks" && value.action !== "resolve_opportunity_attack" && value.action !== "narrative.turn" &&
       value.action !== "narrative.gm_turn") {
     throw new Error("COMMAND_ACTION_INVALID");
