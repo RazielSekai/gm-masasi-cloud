@@ -94,6 +94,18 @@ BEGIN
     RAISE EXCEPTION 'S02_SCENE_LOCATION_INITIAL_CONTEXT_INVALID: %',v_context;
   END IF;
 
+  -- The normal authenticated GM path can create the first named location.
+  v_revision := (v_context->>'revision')::bigint;
+  v_result := public.s02_scene_gm_transition_v1(
+    'GME2E16','fixture-gm-16',v_inn_request,v_revision,
+    'inn-main-hall','Yalnız Kurt Hanı — Ana Salon',v_scene
+  );
+  IF v_result->>'status'<>'saved'
+     OR v_result->>'location_action'<>'created'
+     OR v_result->>'location_key'<>'inn-main-hall' THEN
+    RAISE EXCEPTION 'S02_SCENE_GM_LOCATION_CREATE_FAILED: %',v_result;
+  END IF;
+
   -- Switch to the signed runtime role. The wrappers must re-check the exact
   -- signed user/member/room binding before projecting authenticated identity.
   PERFORM set_config('request.jwt.claim.role','service_role',true);
@@ -114,18 +126,13 @@ BEGIN
     RAISE EXCEPTION 'S02_SCENE_RUNTIME_LOCATION_MANIFEST_FAILED: %',v_manifest;
   END IF;
 
-  v_revision := (v_context->>'revision')::bigint;
-  v_result := public.s02_scene_runtime_transition_v1(
-    v_room_id,v_member_id,v_user_id,'fixture-gm-16',
-    v_inn_request,v_revision,'inn-main-hall','Yalnız Kurt Hanı — Ana Salon',v_scene
+  v_context := public.s02_scene_runtime_location_context_read_v1(
+    v_room_id,v_member_id,v_user_id,'fixture-gm-16'
   );
-  IF v_result->>'status'<>'saved'
-     OR v_result->>'location_action'<>'created'
-     OR v_result->>'location_key'<>'inn-main-hall' THEN
-    RAISE EXCEPTION 'S02_SCENE_LOCATION_CREATE_FAILED: %',v_result;
+  IF v_context->'active_location'->>'location_key'<>'inn-main-hall' THEN
+    RAISE EXCEPTION 'S02_SCENE_RUNTIME_ACTIVE_LOCATION_READ_FAILED: %',v_context;
   END IF;
-
-  v_revision := (v_result->>'revision')::bigint;
+  v_revision := (v_context->>'revision')::bigint;
   v_result := public.s02_scene_runtime_transition_v1(
     v_room_id,v_member_id,v_user_id,'fixture-gm-16',
     v_same_request,v_revision,'inn-main-hall','Yalnız Kurt Hanı — Ana Salon',NULL
