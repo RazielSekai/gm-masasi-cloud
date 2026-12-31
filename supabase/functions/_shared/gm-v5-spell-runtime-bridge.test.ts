@@ -509,6 +509,116 @@ Deno.test("area save preflight rejects missing target save receipts and target s
   assertEquals(staleResult.code,"SPELL_ENGINE_AREA_TARGET_SAVE_RECEIPT_INVALID");
 });
 
+function burningHandsAreaSaveContext() {
+  const spellId="burning_hands";
+  const effectId="burning_hands_cone_dexterity_save_fire_damage";
+  const objectEffectId="burning_hands_ignite_flammable_objects";
+  const damageEffect={
+    effect_id:effectId,kind:"damage",
+    trigger:{event_type:"spell_cast",actor_role:"caster",activation:"automatic"},
+    target:{entity_type:"creature",role:"all_eligible_creatures",count:null,range:null,
+      area:{kind:"self",unit:"feet",shape:"cone",distance:15,
+        area_size:{unit:"feet",length:15},special_text:"Self (15-foot cone)"}},
+    damage:{dice:"3d6",type:"fire",per_slot_level:{dice:"1d6",type:"fire"},per_character_level:[]},
+    save:{ability:"dexterity",damage_on_success:"half",damage_on_failure:"full"},
+  };
+  const objectEffect={
+    effect_id:objectEffectId,kind:"object_ignition",
+    trigger:{event_type:"spell_cast",actor_role:"caster",activation:"automatic"},
+    target:{entity_type:"object",role:"affected_object",count:null,range:null,
+      area:{kind:"self",unit:"feet",shape:"cone",distance:15,
+        area_size:{unit:"feet",length:15},special_text:"Self (15-foot cone)"}},
+    details:{excludes_worn_objects:true,excludes_carried_objects:true,ignites_flammable_objects:true},
+  };
+  const damageReceiptId="53000000-0000-4000-8000-000000000001";
+  return {
+    status:"ready",scene_revision:15,receipt_id:"52000000-0000-4000-8000-000000000001",
+    request_digest:"sha256:"+"b".repeat(64),roll_kind:"spell_area_saving_throw",
+    spell_id:spellId,effect_id:effectId,caster_member_id:"member-1",
+    caster_sheet_revision:3,caster_state_revision:4,
+    encounter_id:"20000000-0000-4000-8000-000000000001",encounter_revision:8,
+    target_actor_ids:[],target_states:[],target_results:[],
+    area_shape:"cone",area_direction:"south",area_origin:[2,3],area_length_cells:3,
+    object_target_policy:"asset_flammable_true_unworn_uncarried_unburned",
+    object_entity_ids:["flammable-firewood","flammable-rug"],
+    catalog_row:{
+      spell_id:spellId,name_tr:"Yanan Eller",spell_level:1,
+      casting_time_kind:"action",concentration:false,ritual:false,
+      components:{verbal:true,somatic:true,material:false},
+      material:{required:false,cost_gp:null,consumed:false,description_tr:null},
+      effect_recipes:[damageEffect,objectEffect],status:"verified",ruleset:"dnd5e-2014",
+    },
+    approved_sheet:{class:"Wizard",level:"5",spellcasting:{
+      castingAbility:"int",cantrips:[],known:[spellId],prepared:[],usedSlots:{"2":0},createdSlots:{"2":2},
+    }},
+    encounter:{revision:8,initiative_state:{status:"active",current_actor_id:"member-1"}},
+    turn:{turn_id:"turn-burning-hands",revision:3,action_used:false,bonus_action_used:false,reaction_used:false},
+    caster_state:{actor_id:"member-1",actor_type:"player",armor_class:12,source_revision:3,state_revision:4},
+    resources:{kind:"spell_slot",slot_level:2,slot_total:2,slot_used:0},
+    save_ability:"dex",save_dc:14,
+    damage_context:{
+      receipt_id:damageReceiptId,effect_id:effectId,spell_id:spellId,
+      kind:"damage",scope:"effect",target_id:null,target_state_revision:4,
+      dice_expression:"4d6",critical:false,total:14,dice:[2,3,4,5],
+    },
+    roll_receipts:[{
+      receipt_id:damageReceiptId,effect_id:effectId,spell_id:spellId,kind:"damage",
+      scope:"effect",target_id:null,target_state_revision:4,dice_expression:"4d6",
+      critical:false,total:14,dice:[2,3,4,5],
+    }],
+    engine_context:{caster_level:5,character_revision:3,turn_revision:3},
+  };
+}
+const burningHandsAreaSaveRequest={
+  ...request,
+  payload:{
+    ...request.payload,spell_id:"burning_hands",slot_level:2,
+    s02_receipt_id:"52000000-0000-4000-8000-000000000001",
+    save_effect_id:"burning_hands_cone_dexterity_save_fire_damage",
+    save_target_actor_ids:[],expected_scene_revision:15,
+    area_direction:"south",area_origin_x:2,area_origin_y:3,
+  },
+};
+Deno.test("Burning Hands preflight supports zero creature targets and forwards the server-bound cone origin",async()=>{
+  areaSaveGlobals();
+  const data=burningHandsAreaSaveContext();
+  const rpcArgs:Record<string,unknown>[]=[];
+  const fetcher:typeof fetch=async(_input,init)=>{
+    rpcArgs.push(JSON.parse(String(init?.body??"{}")) as Record<string,unknown>);
+    return new Response(JSON.stringify(data),{status:200,headers:{"Content-Type":"application/json"}});
+  };
+  const result=await preflightSpellAreaSaveCast(fetcher,"https://example.supabase.co","service-role",burningHandsAreaSaveRequest);
+  assertEquals(result.ok,true);
+  assertEquals(result.resolved_target_actor_ids,[]);
+  assertEquals(result.owner_effects,[]);
+  assertEquals(result.ignited_object_entity_ids,["flammable-firewood","flammable-rug"]);
+  assertEquals(rpcArgs[0]?.p_area_direction,"south");
+  assertEquals(rpcArgs[0]?.p_area_origin_x,2);
+  assertEquals(rpcArgs[0]?.p_area_origin_y,3);
+  assertEquals(rpcArgs[0]?.p_target_actor_ids,[]);
+  const summary=result.summary as Record<string,unknown>;
+  assertEquals(summary.damage_events,0);
+  assertEquals(summary.ignitable_object_count,2);
+});
+Deno.test("Burning Hands preflight rejects a missing or forged object-target policy",async()=>{
+  areaSaveGlobals();
+  const data=burningHandsAreaSaveContext();
+  data.object_target_policy="client_supplied_object_list";
+  const result=await preflightSpellAreaSaveCast(fetchWith(data),"https://example.supabase.co","service-role",burningHandsAreaSaveRequest);
+  assertEquals(result.ok,false);
+  assertEquals(result.code,"SPELL_ENGINE_AREA_OBJECT_TARGETS_INVALID");
+});
+Deno.test("Burning Hands preflight rejects malformed cone direction before calling S-02",async()=>{
+  areaSaveGlobals();
+  let calls=0;
+  const badRequest={...burningHandsAreaSaveRequest,payload:{...burningHandsAreaSaveRequest.payload,area_direction:"up"}};
+  const result=await preflightSpellAreaSaveCast(async()=>{calls++;return new Response("{}");},
+    "https://example.supabase.co","service-role",badRequest);
+  assertEquals(result.ok,false);
+  assertEquals(result.code,"SPELL_ENGINE_AREA_SAVE_INPUT_INVALID");
+  assertEquals(calls,0);
+});
+
 Deno.test("point-origin sphere area passes the signed origin to the v2 S-02 receipt RPC",async()=>{
   areaSaveGlobals();
   const data=areaSaveContext();
