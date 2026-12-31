@@ -102,13 +102,108 @@ BEGIN
   v_definition:=replace(v_definition,v_old,v_new);
 
   -- Apply slot scaling only for the exact Fireball and Burning Hands formulas.
-  v_old:="  IF p_spell_id='burning_hands' THEN";
-  v_new:="  IF p_spell_id IN ('burning_hands','fireball') THEN";
-  -- This exact occurrence after the per-character scaling block is the slot scaling branch.
+  v_old:="  IF p_spell_id='burning_hands' THEN"||E'\\n'||
+         "    v_base_match:=regexp_match(v_formula,'^([1-9][0-9]?)d(4|6|8|10|12|20)
+
+  -- Validate Fireball's exact typed damage profile before generic dice handling.
+  v_old:="  v_match:=regexp_match(v_formula,'^([1-9][0-9]?)d(4|6|8|10|12|20)$');";
+  v_new:="  IF p_spell_id='fireball' AND (v_effect->'damage'->>'type'<>'fire'"||E'\n'||
+         "      OR v_base_match IS NULL OR v_base_match[1]<>'8' OR v_base_match[2]<>'6'"||E'\n'||
+         "      OR v_slot_scale->>'dice'<>'1d6' OR v_slot_scale->>'type'<>'fire'"||E'\n'||
+         "      OR p_slot_level<v_spell.spell_level) THEN"||E'\n'||
+         "    RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','unsupported',"||E'\n'||
+         "      'error_code','SPELL_AREA_SAVE_FIREBALL_DAMAGE_SCALING_INVALID');"||E'\n'||
+         "  END IF;"||E'\n'||
+         "  v_match:=regexp_match(v_formula,'^([1-9][0-9]?)d(4|6|8|10|12|20)$');";
+  IF position(v_old in v_definition)=0 THEN RAISE EXCEPTION 'FIREBALL_OWNER_DAMAGE_ASSERT_PATCH_FAILED'; END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  -- The atomic scene write supports both object-ignition spell ids. Keep the
+  -- ignition source id explicit so the resulting scene state is auditable.
+  v_old:="  IF p_spell_id='burning_hands' AND cardinality(v_object_ids)>0 THEN";
+  v_new:="  IF p_spell_id IN ('burning_hands','fireball') AND cardinality(v_object_ids)>0 THEN";
+  IF position(v_old in v_definition)=0 THEN RAISE EXCEPTION 'FIREBALL_OWNER_ATOMIC_SCENE_WRITE_PATCH_FAILED'; END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  v_old:="              '{ignitedBy}',to_jsonb('burning_hands'::text),true";
+  v_new:="              '{ignitedBy}',to_jsonb(p_spell_id),true";
+  IF position(v_old in v_definition)=0 THEN RAISE EXCEPTION 'FIREBALL_OWNER_IGNITION_SOURCE_PATCH_FAILED'; END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  v_old:="       AND entity.value->'state'->>'ignitedBy'='burning_hands';";
+  v_new:="       AND entity.value->'state'->>'ignitedBy'=p_spell_id;";
+  IF position(v_old in v_definition)=0 THEN RAISE EXCEPTION 'FIREBALL_OWNER_IGNITION_CHECK_PATCH_FAILED'; END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  v_old:="  IF p_spell_id='burning_hands' THEN"||E'\n'||
+         "    v_message:=v_message||' · Tutuşan nesne: '||cardinality(v_object_ids)||'.';";
+  v_new:="  IF p_spell_id IN ('burning_hands','fireball') THEN"||E'\n'||
+         "    v_message:=v_message||' · Tutuşan nesne: '||cardinality(v_object_ids)||'.';";
+  IF position(v_old in v_definition)=0 THEN RAISE EXCEPTION 'FIREBALL_OWNER_MESSAGE_PATCH_FAILED'; END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  EXECUTE v_definition;
+END;
+$fireball_owner_v1$;
+
+ALTER FUNCTION public.gm_v5_cast_spell_area_save_owner_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,text[],uuid,jsonb) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.gm_v5_cast_spell_area_save_owner_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,text[],uuid,jsonb) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.gm_v5_cast_spell_area_save_owner_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,text[],uuid,jsonb) TO service_role;
+NOTIFY pgrst,'reload schema';
+COMMIT;
+);";
+  v_new:="  IF p_spell_id IN ('burning_hands','fireball') THEN"||E'\\n'||
+         "    v_base_match:=regexp_match(v_formula,'^([1-9][0-9]?)d(4|6|8|10|12|20)
+
+  -- Validate Fireball's exact typed damage profile before generic dice handling.
+  v_old:="  v_match:=regexp_match(v_formula,'^([1-9][0-9]?)d(4|6|8|10|12|20)$');";
+  v_new:="  IF p_spell_id='fireball' AND (v_effect->'damage'->>'type'<>'fire'"||E'\n'||
+         "      OR v_base_match IS NULL OR v_base_match[1]<>'8' OR v_base_match[2]<>'6'"||E'\n'||
+         "      OR v_slot_scale->>'dice'<>'1d6' OR v_slot_scale->>'type'<>'fire'"||E'\n'||
+         "      OR p_slot_level<v_spell.spell_level) THEN"||E'\n'||
+         "    RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','unsupported',"||E'\n'||
+         "      'error_code','SPELL_AREA_SAVE_FIREBALL_DAMAGE_SCALING_INVALID');"||E'\n'||
+         "  END IF;"||E'\n'||
+         "  v_match:=regexp_match(v_formula,'^([1-9][0-9]?)d(4|6|8|10|12|20)$');";
+  IF position(v_old in v_definition)=0 THEN RAISE EXCEPTION 'FIREBALL_OWNER_DAMAGE_ASSERT_PATCH_FAILED'; END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  -- The atomic scene write supports both object-ignition spell ids. Keep the
+  -- ignition source id explicit so the resulting scene state is auditable.
+  v_old:="  IF p_spell_id='burning_hands' AND cardinality(v_object_ids)>0 THEN";
+  v_new:="  IF p_spell_id IN ('burning_hands','fireball') AND cardinality(v_object_ids)>0 THEN";
+  IF position(v_old in v_definition)=0 THEN RAISE EXCEPTION 'FIREBALL_OWNER_ATOMIC_SCENE_WRITE_PATCH_FAILED'; END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  v_old:="              '{ignitedBy}',to_jsonb('burning_hands'::text),true";
+  v_new:="              '{ignitedBy}',to_jsonb(p_spell_id),true";
+  IF position(v_old in v_definition)=0 THEN RAISE EXCEPTION 'FIREBALL_OWNER_IGNITION_SOURCE_PATCH_FAILED'; END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  v_old:="       AND entity.value->'state'->>'ignitedBy'='burning_hands';";
+  v_new:="       AND entity.value->'state'->>'ignitedBy'=p_spell_id;";
+  IF position(v_old in v_definition)=0 THEN RAISE EXCEPTION 'FIREBALL_OWNER_IGNITION_CHECK_PATCH_FAILED'; END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  v_old:="  IF p_spell_id='burning_hands' THEN"||E'\n'||
+         "    v_message:=v_message||' · Tutuşan nesne: '||cardinality(v_object_ids)||'.';";
+  v_new:="  IF p_spell_id IN ('burning_hands','fireball') THEN"||E'\n'||
+         "    v_message:=v_message||' · Tutuşan nesne: '||cardinality(v_object_ids)||'.';";
+  IF position(v_old in v_definition)=0 THEN RAISE EXCEPTION 'FIREBALL_OWNER_MESSAGE_PATCH_FAILED'; END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  EXECUTE v_definition;
+END;
+$fireball_owner_v1$;
+
+ALTER FUNCTION public.gm_v5_cast_spell_area_save_owner_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,text[],uuid,jsonb) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.gm_v5_cast_spell_area_save_owner_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,text[],uuid,jsonb) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.gm_v5_cast_spell_area_save_owner_v1(uuid,uuid,uuid,uuid,bigint,bigint,bigint,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,text[],uuid,jsonb) TO service_role;
+NOTIFY pgrst,'reload schema';
+COMMIT;
+);";
   IF position(v_old in v_definition)=0 THEN RAISE EXCEPTION 'FIREBALL_OWNER_SLOT_SCALE_BRANCH_NOT_FOUND'; END IF;
-  -- Replace the second occurrence, leaving the earlier geometry branch unchanged.
-  v_definition:=replace(v_definition,v_old,v_new); -- first occurrence is the object branch guard; this guard is refined below
-  IF position(v_new in v_definition)=0 THEN RAISE EXCEPTION 'FIREBALL_OWNER_SLOT_SCALE_BRANCH_PATCH_FAILED'; END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
 
   -- Validate Fireball's exact typed damage profile before generic dice handling.
   v_old:="  v_match:=regexp_match(v_formula,'^([1-9][0-9]?)d(4|6|8|10|12|20)$');";
