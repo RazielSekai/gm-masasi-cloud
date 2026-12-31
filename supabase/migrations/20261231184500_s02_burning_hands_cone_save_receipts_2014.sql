@@ -243,6 +243,10 @@ BEGIN
           OR v_effect->'target'->'area'->'area_size'->>'unit'<>'feet'
           OR v_effect->'target'->'area'->'area_size'->>'length'<>'15'
           OR v_effect->'damage'->>'type'<>'fire'
+          OR v_effect->'damage'->>'dice'<>'3d6'
+          OR v_effect->'damage'->'per_slot_level'->>'type'<>'fire'
+          OR v_effect->'damage'->'per_slot_level'->>'dice'<>'1d6'
+          OR v_effect->'save'->>'ability'<>'dexterity'
         ))
      OR coalesce(v_effect->'target'->>'entity_type','')<>'creature'
      OR coalesce(v_effect->'save'->>'damage_on_success','') NOT IN ('none','half','full')
