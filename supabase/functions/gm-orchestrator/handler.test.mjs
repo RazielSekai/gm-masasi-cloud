@@ -967,6 +967,11 @@ test("GM narrator receives private NPC personality, agenda, and knowledge bounda
   assert.ok(narratorInput.includes("Hesabı peşin istedi."));
   assert.match(narratorInput, /Kuzey kervanlarının eski güzergâhını biliyor/);
   assert.ok(narratorRequest.system_instruction.includes("NPC oyuncuların yaptığı ama görmediği/duymadığı"), "knowledge limits are part of the trusted narrator system instruction");
+  assert.match(narratorRequest.system_instruction, /NPC BİLGİSİNİ SESSİZ UYGULA/);
+  assert.match(narratorRequest.system_instruction, /DOĞAL NPC DİYALOĞU/);
+  assert.match(narratorRequest.system_instruction, /teknik nedenini açıklamak zorunda değildir/);
+  assert.match(narratorRequest.system_instruction, /terapist diline dönüştürme/);
+  assert.doesNotMatch(body.text, /known_fact_refs|unaware_fact_refs|private_agenda|NPC bilgi sınırı|sahne bağlamında bunu bilemem/i);
   assert.equal(narratorInput.includes(privateMarker), false, "private evidence notes stay server-side");
   assert.match(narratorInput, /Diyaloglarında resmî ve küçümseyici bir üslup; kısa ve öz, ölçülü bir konuşma ritmi kullan/);
   assert.equal(narratorInput.includes("VOICE_INJECTION_CANARY"), false, "untrusted voice text is reduced to a safe style cue");
