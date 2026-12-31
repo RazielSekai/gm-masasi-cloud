@@ -41,8 +41,10 @@ on:
       - 'supabase/migrations/20261231055200_s02_scene_grid_distance_internal_2014.sql'
       - 'supabase/migrations/20261231045000_s02_movement_collision_cells_2014.sql'
       - 'supabase/migrations/20261231055300_v5_area_and_multitarget_save_spells_v1.sql'
+      - 'supabase/migrations/20261231170000_s02_point_centered_area_spheres_2014.sql'
       - 'supabase/migrations/20261231130000_v5_area_save_cover_integration_2014.sql'
       - 'supabase/migrations/20261231140000_s02_cover_corner_rays_2014.sql'
+      - 'supabase/migrations/20261231170000_s02_point_centered_area_spheres_2014.sql'
       - 'tests/gm-v5-core-01a/s02-scene-grid-distance-internal-2014.sql'
       - 'tests/gm-v5-core-01a/s02-movement-collision-23-families-2014.sql'
       - 'tests/gm-v5-core-01a/area-save-spells.sql'
@@ -515,6 +517,8 @@ jobs:
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231055300_v5_area_and_multitarget_save_spells_v1.sql
       - name: Rebind V5 area spell targets and Dexterity saves to authoritative cover
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231130000_v5_area_save_cover_integration_2014.sql
+      - name: Apply selectable 2014 point-origin sphere area spells
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231170000_s02_point_centered_area_spheres_2014.sql
       - name: Apply server-owned D&D 5e 2014 cone grid geometry
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261231180000_s02_cone_area_geometry_2014.sql
       - name: Apply 2014 Death Saves state to mixed V5 and S-02 fixture
