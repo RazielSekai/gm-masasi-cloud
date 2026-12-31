@@ -143,6 +143,14 @@ BEGIN
     RAISE EXCEPTION 'S02_SCENE_LOCATION_SAME_ROOM_NOT_IDEMPOTENT: %',v_result;
   END IF;
 
+  -- Simulate an object mutation that already used this turn's operation id.
+  -- The internal scene save must use its derived receipt identity.
+  INSERT INTO gm_scene.scene_write_receipts(
+    room_id,member_id,request_id,request_digest,result
+  ) VALUES(
+    v_room_id,v_member_id,v_market_request,repeat('b',64),
+    jsonb_build_object('status','existing_object_write')
+  );
   v_result := public.s02_scene_runtime_transition_v1(
     v_room_id,v_member_id,v_user_id,'fixture-gm-16',
     v_market_request,v_revision,'town-market','Kasaba Pazarı',v_scene
