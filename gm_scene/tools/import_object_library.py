@@ -914,18 +914,43 @@ def write_bundle(out_dir: Path, manifest: dict[str, Any], files: dict[str, bytes
     )
 
 
+def build_supabase_request_headers(key: str, content_type: str = "application/json") -> dict[str, str]:
+    """Build authentication headers for legacy JWT and current opaque Supabase API keys.
+
+    Legacy service_role keys are HS256 JWTs and must be sent as both apikey and
+    Authorization: Bearer. Current sb_secret keys are opaque API keys, not JWTs;
+    they must be sent on apikey only so the hosted gateway can resolve them to
+    the service_role Postgres role. A publishable key is never valid for publish.
+    """
+    if not isinstance(key, str) or not key or key != key.strip():
+        fail("Supabase sunucu anahtarı boş olamaz veya başında/sonunda boşluk içeremez")
+    if key.startswith("sb_publishable_"):
+        fail("Yayımlama için sb_publishable anahtarı kullanılamaz; sb_secret veya eski service_role JWT anahtarı gerekli")
+    if key.startswith("sb_secret_"):
+        headers = {
+            "apikey": key,
+            "Content-Type": content_type,
+            "Accept": "application/json",
+        }
+    elif key.startswith("sb_"):
+        fail("Tanınmayan Supabase API anahtarı türü; sb_secret veya eski service_role JWT anahtarı gerekli")
+    else:
+        headers = {
+            "apikey": key,
+            "Authorization": f"Bearer {key}",
+            "Content-Type": content_type,
+            "Accept": "application/json",
+        }
+    return headers
+
+
 def http_request(url: str, method: str, key: str, body: bytes | None = None,
                  content_type: str = "application/json") -> bytes:
     request = urllib.request.Request(
         url,
         data=body,
         method=method,
-        headers={
-            "apikey": key,
-            "Authorization": f"Bearer {key}",
-            "Content-Type": content_type,
-            "Accept": "application/json",
-        },
+        headers=build_supabase_request_headers(key, content_type),
     )
     try:
         with urllib.request.urlopen(request, timeout=90) as response:
