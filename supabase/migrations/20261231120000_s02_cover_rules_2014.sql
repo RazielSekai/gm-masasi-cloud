@@ -14,29 +14,46 @@ DECLARE
   v_height integer;
   v_segments jsonb;
   v_segment jsonb;
-  v_seen integer:=0;
   v_x1 numeric;
   v_y1 numeric;
   v_x2 numeric;
   v_y2 numeric;
 BEGIN
-  -- Legacy scenes have no cover metadata. Preserve their prior attack/save
-  -- behavior and require map dimensions only when GM-authored cover exists.
-  v_segments:=p_scene #> '{geometry,coverSegments}';
-  IF v_segments IS NULL THEN RETURN; END IF;
+  -- Preserve the old combat path for legacy scenes that never declared cover.
+  IF p_scene IS NULL OR jsonb_typeof(p_scene) IS DISTINCT FROM 'object' THEN
+    RAISE EXCEPTION 'S02_COVER_SCENE_INVALID';
+  END IF;
 
-  IF jsonb_typeof(p_scene) IS DISTINCT FROM 'object'
-     OR coalesce(p_scene->>'width','') !~ '^[0-9]{1,3}  IF jsonb_typeof(v_segments) IS DISTINCT FROM 'array'
-     OR jsonb_array_length(v_segments)>200 THEN
+  v_segments:=p_scene #> '{geometry,coverSegments}';
+  IF v_segments IS NULL THEN
+    RETURN;
+  END IF;
+
+  IF coalesce(p_scene->>'width','') !~ '^[0-9]{1,3}$'
+     OR coalesce(p_scene->>'height','') !~ '^[0-9]{1,3}$' THEN
+    RAISE EXCEPTION 'S02_COVER_SCENE_INVALID';
+  END IF;
+  v_width:=(p_scene->>'width')::integer;
+  v_height:=(p_scene->>'height')::integer;
+  IF v_width NOT BETWEEN 24 AND 60 OR v_height NOT BETWEEN 18 AND 44 THEN
+    RAISE EXCEPTION 'S02_COVER_SCENE_INVALID';
+  END IF;
+
+  IF jsonb_typeof(v_segments) IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'S02_COVER_SEGMENTS_INVALID';
+  END IF;
+  IF jsonb_array_length(v_segments)>200 THEN
     RAISE EXCEPTION 'S02_COVER_SEGMENTS_INVALID';
   END IF;
 
-  FOR v_segment IN SELECT value FROM jsonb_array_elements(v_segments) AS segment(value) LOOP
-    v_seen:=v_seen+1;
+  FOR v_segment IN
+    SELECT value FROM jsonb_array_elements(v_segments) AS segment(value)
+  LOOP
     IF jsonb_typeof(v_segment) IS DISTINCT FROM 'object'
        OR NOT (v_segment ?& ARRAY['x1','y1','x2','y2','level'])
        OR EXISTS (
-         SELECT 1 FROM jsonb_object_keys(v_segment) AS field(key)
+         SELECT 1
+           FROM jsonb_object_keys(v_segment) AS field(key)
           WHERE field.key NOT IN ('x1','y1','x2','y2','level')
        )
        OR jsonb_typeof(v_segment->'x1') IS DISTINCT FROM 'number'
@@ -47,6 +64,7 @@ BEGIN
        OR v_segment->>'level' NOT IN ('half','three_quarters','total') THEN
       RAISE EXCEPTION 'S02_COVER_SEGMENT_INVALID';
     END IF;
+
     v_x1:=(v_segment->>'x1')::numeric;
     v_y1:=(v_segment->>'y1')::numeric;
     v_x2:=(v_segment->>'x2')::numeric;
