@@ -333,7 +333,10 @@ test('Fireball supports only its verified 20-foot point sphere with empty or mul
   const spell = record({ id: 'fireball', level: 3, effects: [damage, ignition] });
   assert.equal(SpellEngine.validateDefinition(spell).ok, true);
   assert.deepEqual(SpellEngine.targetBounds(spell), { minimum: 0, maximum: 100, self: true, area: true });
-  const prepared = SpellEngine.prepareCast(input(spell, { slot_level: 3, target_ids: [], target_validation: 'valid' }));
+  const prepared = SpellEngine.prepareCast(input(spell, {
+    slot_level: 3, target_ids: [], target_validation: 'valid',
+    resources: { pools: [{ pool_id: 'fireball-slot-3', kind: 'spell_slot', slot_level: 3, available: 1 }] },
+  }));
   assert.deepEqual(prepared.mechanical_plan.target_ids, []);
   const invalidArea = { ...ignition, target: { ...ignition.target, area: { ...area, area_size: { radius: 15, unit: 'feet' } } } };
   assert.equal(SpellEngine.validateDefinition(record({ id: 'fireball', level: 3, range: { kind: 'point', distance: 150, unit: 'feet' }, effects: [damage, invalidArea] })).code,
