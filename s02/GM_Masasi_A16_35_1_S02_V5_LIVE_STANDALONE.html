@@ -4046,6 +4046,10 @@ function renderToString(s,opt){opt=Object.assign({},s.settings,opt);const W=s.wi
  const difficultMarks=difficultCells.filter(cell=>Number.isInteger(cell?.x)&&Number.isInteger(cell?.y)&&cell.x>=0&&cell.x<W&&cell.y>=0&&cell.y<H)
    .map(cell=>`<rect x="${cell.x}" y="${cell.y}" width="1" height="1" fill="#c18b42" fill-opacity=".25" stroke="#f0c77e" stroke-opacity=".95" stroke-width=".045" stroke-dasharray=".12 .08"/>`).join('');
  if(difficultMarks)o+=`<g id="movement-terrain-difficult" pointer-events="none">${difficultMarks}</g>`;
+ const blockedCells=Array.isArray(s.geometry?.movementTerrain?.blockedCells)?s.geometry.movementTerrain.blockedCells:[];
+ const blockedMarks=blockedCells.filter(cell=>Number.isInteger(cell?.x)&&Number.isInteger(cell?.y)&&cell.x>=0&&cell.x<W&&cell.y>=0&&cell.y<H)
+   .map(cell=>`<rect x="${cell.x}" y="${cell.y}" width="1" height="1" fill="#8b2435" fill-opacity=".62" stroke="#e17d88" stroke-opacity=".98" stroke-width=".055"/>`).join('');
+ if(blockedMarks)o+=`<g id="movement-terrain-blocked" pointer-events="none">${blockedMarks}</g>`;
  o+=`<g transform="translate(${W-1.6} 1.6)" opacity=".8"><circle r=".7" fill="#000" opacity=".4"/><path d="M0-.55L.18 0L0 .55L-.18 0Z" fill="#e8d9a8"/><text y="-.75" text-anchor="middle" font-size=".4" fill="#e8d9a8" font-family="serif">K</text></g>`;
  const rendered=s.entities.slice().sort((a,b)=>entityLayer(a,opt.assets)-entityLayer(b,opt.assets)||entityWorldPose(s,a).y-entityWorldPose(s,b).y||a.id.localeCompare(b.id)).map(e=>renderEntitySvg(s,e,opt.labels,opt.assets,opt.assetBaseUrl)).join('');o+='</g><g id="entities">'+rendered+'</g></g></svg>';return o}
 function renderScene(t,s,opt){const h=renderToString(s,opt);if(t&&'innerHTML'in t)t.innerHTML=h;return h}
@@ -6006,6 +6010,8 @@ function barbarianRageStorageKey(){return storyRollRequestStorageKey()+':barbari
     const placementOptions=placements.map(v=>`<option value="${esc(v)}">${esc(({floor:'Zemin',wall:'Duvar',wall_mount:'Duvara montaj',water:'Su',deck:'Güverte',roof:'Çatı',ceiling:'Tavan'})[v]||v)}</option>`).join('');
     const difficultTerrainCells=Array.isArray(state.scene?.geometry?.movementTerrain?.difficultCells)?state.scene.geometry.movementTerrain.difficultCells:[];
     const difficultTerrainText=difficultTerrainCells.map(cell=>`${cell.x},${cell.y}`).join('; ');
+    const blockedMovementCells=Array.isArray(state.scene?.geometry?.movementTerrain?.blockedCells)?state.scene.geometry.movementTerrain.blockedCells:[];
+    const blockedMovementCellsText=blockedMovementCells.map(cell=>`${cell.x},${cell.y}`).join('; ');
     const assetOptions=Object.entries(engine.OBJECTS).map(([key,label])=>`<option value="builtin:${esc(key)}" data-category="yerlesik" data-placement="floor" data-search="${esc((label+' '+key).toLocaleLowerCase('tr-TR'))}">${esc(label)} · Yerleşik</option>`).join('')+
       assets.map(a=>`<option value="asset:${esc(a.assetId)}@${esc(a.version)}" data-category="${esc(a.category||'diger')}" data-placement="${esc(a.placementType||'floor')}" data-search="${esc((a.name+' '+a.assetId+' '+(a.tags||[]).join(' ')).toLocaleLowerCase('tr-TR'))}">${esc(a.name||a.assetId)} · ${esc(a.category||'Diğer')} · v${esc(a.version)}</option>`).join('');
     const stateControlFor=entity=>{
@@ -6045,10 +6051,13 @@ ${stateControlFor(entity)}`:''}
       <h3>Harita varlıkları</h3>
       <div class="panel" style="margin:8px 0;padding:10px">
         <label class="field" style="display:block"><span>Zorlu arazi kareleri (X,Y)</span>
-          <textarea id="v5SceneDifficultTerrainCells" rows="3" maxlength="16000" style="width:100%;margin-top:6px">${esc(difficultTerrainText)}</textarea>
+          <textarea id="v5SceneDifficultTerrainCells" rows="2" maxlength="16000" style="width:100%;margin-top:6px">${esc(difficultTerrainText)}</textarea>
         </label>
-        <button type="button" class="btn btn-ghost" data-v5-scene-terrain-apply style="margin-top:8px">Zorlu araziyi uygula</button>
-        <p class="sheet-note" style="margin-top:6px">Her X,Y çifti 5 fitlik bir kareyi işaretler. İşaretli kareler haritada görünür; üzerinden geçiş sunucuda iki kat hareket harcar. Zorlu arazi kaynakları üst üste binse de maliyet bir kez artar.</p>
+        <label class="field" style="display:block;margin-top:8px"><span>Hareket engeli kareleri (X,Y)</span>
+          <textarea id="v5SceneBlockedMovementCells" rows="2" maxlength="16000" style="width:100%;margin-top:6px">${esc(blockedMovementCellsText)}</textarea>
+        </label>
+        <button type="button" class="btn btn-ghost" data-v5-scene-terrain-apply style="margin-top:8px">Hareket alanlarını uygula</button>
+        <p class="sheet-note" style="margin-top:6px">Her X,Y çifti 5 fitlik bir kareyi işaretler. Zorlu arazi maliyeti artırır; engelli kareler yaratık ayak izinin tamamı için geçişi kapatır. Aynı ortak sözleşme 23 mekân türünün tamamında çalışır.</p>
       </div>
       <div class="v5-scene-create-row">
         <label class="field"><span>Varlık adı</span><input id="v5SceneEntityName" maxlength="60" value="Yeni nesne"></label>
@@ -6143,24 +6152,31 @@ ${stateControlFor(entity)}`:''}
     });
     workspace.querySelector('[data-v5-scene-terrain-apply]')?.addEventListener('click',()=>{
       try{
-        const raw=String(workspace.querySelector('#v5SceneDifficultTerrainCells')?.value||'');
-        const entries=raw.split(/[;\n]+/).map(value=>value.trim()).filter(Boolean);
-        if(entries.length>v5SceneState.scene.width*v5SceneState.scene.height)throw new Error('Zorlu arazi kare sayısı harita boyutunu aşamaz.');
-        const seen=new Set();
-        const cells=entries.map(entry=>{
-          const match=/^(\d+)\s*,\s*(\d+)$/.exec(entry);
-          if(!match)throw new Error('Her kare X,Y biçiminde yazılmalı. Örnek: 6,5; 7,5');
-          const x=Number(match[1]),y=Number(match[2]),key=x+','+y;
-          if(x<0||y<0||x>=v5SceneState.scene.width||y>=v5SceneState.scene.height)
-            throw new Error('Zorlu arazi karesi harita sınırlarının dışında: '+entry);
-          if(seen.has(key))throw new Error('Aynı zorlu arazi karesi iki kez yazılmış: '+entry);
-          seen.add(key);return{x,y};
-        });
-        if(cells.length)v5SceneState.scene.geometry.movementTerrain={difficultCells:cells};
+        const parseCells=(selector,label)=>{
+          const raw=String(workspace.querySelector(selector)?.value||'');
+          const entries=raw.split(/[;\n]+/).map(value=>value.trim()).filter(Boolean);
+          if(entries.length>v5SceneState.scene.width*v5SceneState.scene.height)throw new Error(label+' kare sayısı harita boyutunu aşamaz.');
+          const seen=new Set();
+          return entries.map(entry=>{
+            const match=/^(\d+)\s*,\s*(\d+)$/.exec(entry);
+            if(!match)throw new Error(label+' için her kare X,Y biçiminde yazılmalı. Örnek: 6,5; 7,5');
+            const x=Number(match[1]),y=Number(match[2]),key=x+','+y;
+            if(x<0||y<0||x>=v5SceneState.scene.width||y>=v5SceneState.scene.height)
+              throw new Error(label+' karesi harita sınırlarının dışında: '+entry);
+            if(seen.has(key))throw new Error(label+' içinde aynı kare iki kez yazılmış: '+entry);
+            seen.add(key);return{x,y};
+          });
+        };
+        const difficultCells=parseCells('#v5SceneDifficultTerrainCells','Zorlu arazi');
+        const blockedCells=parseCells('#v5SceneBlockedMovementCells','Hareket engeli');
+        const movementTerrain={};
+        if(difficultCells.length)movementTerrain.difficultCells=difficultCells;
+        if(blockedCells.length)movementTerrain.blockedCells=blockedCells;
+        if(Object.keys(movementTerrain).length)v5SceneState.scene.geometry.movementTerrain=movementTerrain;
         else delete v5SceneState.scene.geometry.movementTerrain;
         markV5SceneDirty();
-        toast('Zorlu arazi kareleri güncellendi. Kalıcı olması için sahneyi kaydet.');
-      }catch(error){toast(error?.message||'Zorlu arazi güncellenemedi.');}
+        toast('Zorlu arazi ve hareket engeli kareleri güncellendi. Kalıcı olması için sahneyi kaydet.');
+      }catch(error){toast(error?.message||'Hareket alanları güncellenemedi.');}
     });
     workspace.querySelector('[data-v5-scene-add]')?.addEventListener('click',()=>{
       try{
