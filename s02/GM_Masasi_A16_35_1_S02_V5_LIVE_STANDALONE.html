@@ -4043,13 +4043,25 @@ function renderToString(s,opt){opt=Object.assign({},s.settings,opt);const W=s.wi
  if(opt.grid){let d='';for(let i=1;i<W;i++)d+=`M${i} 0V${H}`;for(let j=1;j<H;j++)d+=`M0 ${j}H${W}`;o+=`<path d="${d}" stroke="#fff" stroke-opacity=".07" stroke-width=".03" fill="none"/>`}
  if(opt.vignette)o+=`<rect width="${W}" height="${H}" fill="url(#vig)"/>`;
  const difficultCells=Array.isArray(s.geometry?.movementTerrain?.difficultCells)?s.geometry.movementTerrain.difficultCells:[];
+ const coverSegments=Array.isArray(s.geometry?.coverSegments)?s.geometry.coverSegments:[];
+ const coverMarks=coverSegments.filter(segment=>
+   segment&&Number.isFinite(segment.x1)&&Number.isFinite(segment.y1)&&Number.isFinite(segment.x2)&&Number.isFinite(segment.y2)&&
+   segment.x1>=0&&segment.x1<=W&&segment.x2>=0&&segment.x2<=W&&
+   segment.y1>=0&&segment.y1<=H&&segment.y2>=0&&segment.y2<=H&&
+   (segment.level==='half'||segment.level==='three_quarters'||segment.level==='total')&&
+   (segment.x1!==segment.x2||segment.y1!==segment.y2)
+ ).map(segment=>{
+   const color=segment.level==='half'?'#e4b45f':segment.level==='three_quarters'?'#e98b69':'#e5eaf2';
+   const width=segment.level==='half'?'.12':segment.level==='three_quarters'?'.16':'.2';
+   const dash=segment.level==='half'?'.22 .12':segment.level==='three_quarters'?'.18 .08':'';
+   const label=segment.level==='half'?'YARIM':segment.level==='three_quarters'?'3/4':'TAM';
+   const mx=(segment.x1+segment.x2)/2,my=(segment.y1+segment.y2)/2;
+   return '<g data-cover-level="'+segment.level+'" pointer-events="none"><line x1="'+segment.x1+'" y1="'+segment.y1+'" x2="'+segment.x2+'" y2="'+segment.y2+'" stroke="'+color+'" stroke-width="'+width+'" stroke-linecap="round" '+(dash?'stroke-dasharray="'+dash+'"':'')+'/><text x="'+mx+'" y="'+(my-.18)+'" text-anchor="middle" font-size=".28" font-family="system-ui,sans-serif" font-weight="700" fill="'+color+'" stroke="#17131a" stroke-width=".035" paint-order="stroke">'+label+'</text></g>';
+ }).join('');
+ if(coverMarks)o+='<g id="combat-cover-segments">'+coverMarks+'</g>';
  const difficultMarks=difficultCells.filter(cell=>Number.isInteger(cell?.x)&&Number.isInteger(cell?.y)&&cell.x>=0&&cell.x<W&&cell.y>=0&&cell.y<H)
    .map(cell=>`<rect x="${cell.x}" y="${cell.y}" width="1" height="1" fill="#c18b42" fill-opacity=".25" stroke="#f0c77e" stroke-opacity=".95" stroke-width=".045" stroke-dasharray=".12 .08"/>`).join('');
  if(difficultMarks)o+=`<g id="movement-terrain-difficult" pointer-events="none">${difficultMarks}</g>`;
- const blockedCells=Array.isArray(s.geometry?.movementTerrain?.blockedCells)?s.geometry.movementTerrain.blockedCells:[];
- const blockedMarks=blockedCells.filter(cell=>Number.isInteger(cell?.x)&&Number.isInteger(cell?.y)&&cell.x>=0&&cell.x<W&&cell.y>=0&&cell.y<H)
-   .map(cell=>`<rect x="${cell.x}" y="${cell.y}" width="1" height="1" fill="#8b2435" fill-opacity=".62" stroke="#e17d88" stroke-opacity=".98" stroke-width=".055"/>`).join('');
- if(blockedMarks)o+=`<g id="movement-terrain-blocked" pointer-events="none">${blockedMarks}</g>`;
  o+=`<g transform="translate(${W-1.6} 1.6)" opacity=".8"><circle r=".7" fill="#000" opacity=".4"/><path d="M0-.55L.18 0L0 .55L-.18 0Z" fill="#e8d9a8"/><text y="-.75" text-anchor="middle" font-size=".4" fill="#e8d9a8" font-family="serif">K</text></g>`;
  const rendered=s.entities.slice().sort((a,b)=>entityLayer(a,opt.assets)-entityLayer(b,opt.assets)||entityWorldPose(s,a).y-entityWorldPose(s,b).y||a.id.localeCompare(b.id)).map(e=>renderEntitySvg(s,e,opt.labels,opt.assets,opt.assetBaseUrl)).join('');o+='</g><g id="entities">'+rendered+'</g></g></svg>';return o}
 function renderScene(t,s,opt){const h=renderToString(s,opt);if(t&&'innerHTML'in t)t.innerHTML=h;return h}
@@ -4398,10 +4410,24 @@ function normEnt(e,W,H,manifest){
  if(e.avatar){if(!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]{1,200000}$/.test(e.avatar))bad('avatar biçimi geçersiz');o.avatar=e.avatar}
  return o;
 }
+function validateCoverSegments2014(geometry,width,height){
+ const segments=geometry?.coverSegments;
+ if(segments==null)return;
+ if(!Array.isArray(segments)||segments.length>200)bad('siper çizgileri geçersiz');
+ for(const segment of segments){
+  if(!segment||typeof segment!=='object'||Array.isArray(segment)||
+     Object.keys(segment).some(key=>!['x1','y1','x2','y2','level'].includes(key))||
+     !['x1','y1','x2','y2'].every(key=>typeof segment[key]==='number'&&Number.isFinite(segment[key]))||
+     !['half','three_quarters','total'].includes(segment.level)||
+     segment.x1<0||segment.x1>width||segment.x2<0||segment.x2>width||
+     segment.y1<0||segment.y1>height||segment.y2<0||segment.y2>height||
+     (segment.x1===segment.x2&&segment.y1===segment.y2))bad('siper çizgisi koordinatı veya seviyesi geçersiz');
+ }
+}
 function deserializeScene(j,opt){if(typeof j!=='string'||j.length>4e6)bad('metin değil ya da çok büyük');let s;try{s=JSON.parse(j)}catch(e){bad('JSON okunamadı')}
  if(!s||typeof s!=='object')bad('kök nesne bekleniyor');if(s.schemaVersion!==SV)bad('desteklenmeyen şema sürümü: '+s.schemaVersion);if(!TYPES[s.type])bad('mekân türü bilinmiyor');
  if(typeof s.seed!=='string'||!s.seed||s.seed.length>64)bad('seed geçersiz');if(!Number.isInteger(s.width)||s.width<24||s.width>60||!Number.isInteger(s.height)||s.height<18||s.height>44)bad('harita boyutu geçersiz');
- const gm=s.geometry;if(!gm||typeof gm!=='object')bad('geometri yok');NEED[s.type].forEach(k=>{if(gm[k]==null)bad('geometri alanı eksik: '+k)});chk(gm,0);
+ const gm=s.geometry;if(!gm||typeof gm!=='object')bad('geometri yok');NEED[s.type].forEach(k=>{if(gm[k]==null)bad('geometri alanı eksik: '+k)});chk(gm,0);validateCoverSegments2014(gm,s.width,s.height);
  if(gm.grid&&(!Array.isArray(gm.grid)||gm.grid.length!==s.height||gm.grid.some(r=>typeof r!=='string'||r.length!==s.width||/[^#.,]/.test(r))))bad('ızgara boyutu haritayla uyuşmuyor');
  if(!Array.isArray(s.entities)||s.entities.length>500)bad('varlık listesi geçersiz');const manifest=opt&&opt.assets,seen=new Set(),actorSeen=new Set(),ents=s.entities.map(e=>{const n=normEnt(e,s.width,s.height,manifest);if(seen.has(n.id))bad('yinelenen kimlik: '+n.id);seen.add(n.id);if(n.actorId){if(actorSeen.has(n.actorId))bad('savaşçı birden fazla harita varlığına bağlanmış');actorSeen.add(n.actorId)}return n});
  const mx=ents.reduce((a,e)=>{const m=/^e-(\d+)$/.exec(e.id);return m?Math.max(a,+m[1]):a},0);
@@ -6009,9 +6035,9 @@ function barbarianRageStorageKey(){return storyRollRequestStorageKey()+':barbari
     const placements=[...new Set(assets.map(a=>String(a.placementType||'floor')))].sort();
     const placementOptions=placements.map(v=>`<option value="${esc(v)}">${esc(({floor:'Zemin',wall:'Duvar',wall_mount:'Duvara montaj',water:'Su',deck:'Güverte',roof:'Çatı',ceiling:'Tavan'})[v]||v)}</option>`).join('');
     const difficultTerrainCells=Array.isArray(state.scene?.geometry?.movementTerrain?.difficultCells)?state.scene.geometry.movementTerrain.difficultCells:[];
-    const difficultTerrainText=difficultTerrainCells.map(cell=>`${cell.x},${cell.y}`).join('; ');
-    const blockedMovementCells=Array.isArray(state.scene?.geometry?.movementTerrain?.blockedCells)?state.scene.geometry.movementTerrain.blockedCells:[];
-    const blockedMovementCellsText=blockedMovementCells.map(cell=>`${cell.x},${cell.y}`).join('; ');
+    const difficultTerrainText=difficultTerrainCells.map(cell=>`${cell.x},${cell.y}`).join('; ');    const coverSegments=Array.isArray(state.scene?.geometry?.coverSegments)?state.scene.geometry.coverSegments:[];
+    const coverLabels={half:'Yarım Siper',three_quarters:'Dörtte Üç Siper',total:'Tam Siper'};
+    const coverSegmentRows=coverSegments.map((segment,index)=>'<div class="v5-scene-cover-row"><span>'+esc(coverLabels[segment.level]||segment.level)+' · ('+segment.x1+', '+segment.y1+') → ('+segment.x2+', '+segment.y2+')</span><button type="button" class="btn btn-ghost v5-scene-danger" data-v5-scene-cover-remove="'+index+'">Çizgiyi kaldır</button></div>').join('')||'<p class="sheet-note">Henüz siper çizgisi yok.</p>';
     const assetOptions=Object.entries(engine.OBJECTS).map(([key,label])=>`<option value="builtin:${esc(key)}" data-category="yerlesik" data-placement="floor" data-search="${esc((label+' '+key).toLocaleLowerCase('tr-TR'))}">${esc(label)} · Yerleşik</option>`).join('')+
       assets.map(a=>`<option value="asset:${esc(a.assetId)}@${esc(a.version)}" data-category="${esc(a.category||'diger')}" data-placement="${esc(a.placementType||'floor')}" data-search="${esc((a.name+' '+a.assetId+' '+(a.tags||[]).join(' ')).toLocaleLowerCase('tr-TR'))}">${esc(a.name||a.assetId)} · ${esc(a.category||'Diğer')} · v${esc(a.version)}</option>`).join('');
     const stateControlFor=entity=>{
@@ -6051,13 +6077,23 @@ ${stateControlFor(entity)}`:''}
       <h3>Harita varlıkları</h3>
       <div class="panel" style="margin:8px 0;padding:10px">
         <label class="field" style="display:block"><span>Zorlu arazi kareleri (X,Y)</span>
-          <textarea id="v5SceneDifficultTerrainCells" rows="2" maxlength="16000" style="width:100%;margin-top:6px">${esc(difficultTerrainText)}</textarea>
+          <textarea id="v5SceneDifficultTerrainCells" rows="3" maxlength="16000" style="width:100%;margin-top:6px">${esc(difficultTerrainText)}</textarea>
         </label>
-        <label class="field" style="display:block;margin-top:8px"><span>Hareket engeli kareleri (X,Y)</span>
-          <textarea id="v5SceneBlockedMovementCells" rows="2" maxlength="16000" style="width:100%;margin-top:6px">${esc(blockedMovementCellsText)}</textarea>
-        </label>
-        <button type="button" class="btn btn-ghost" data-v5-scene-terrain-apply style="margin-top:8px">Hareket alanlarını uygula</button>
-        <p class="sheet-note" style="margin-top:6px">Her X,Y çifti 5 fitlik bir kareyi işaretler. Zorlu arazi maliyeti artırır; engelli kareler yaratık ayak izinin tamamı için geçişi kapatır. Aynı ortak sözleşme 23 mekân türünün tamamında çalışır.</p>
+        <button type="button" class="btn btn-ghost" data-v5-scene-terrain-apply style="margin-top:8px">Zorlu araziyi uygula</button>
+        <p class="sheet-note" style="margin-top:6px">Her X,Y çifti 5 fitlik bir kareyi işaretler. İşaretli kareler haritada görünür; üzerinden geçiş sunucuda iki kat hareket harcar. Zorlu arazi kaynakları üst üste binse de maliyet bir kez artar.</p>
+      </div>
+      <div class="panel" style="margin:8px 0;padding:10px">
+        <h3>Siper çizgileri</h3>
+        <div class="v5-scene-create-row">
+          <label class="field"><span>Başlangıç X</span><input id="v5SceneCoverX1" type="number" min="0" max="${state.scene.width}" step="0.25" value="8"></label>
+          <label class="field"><span>Başlangıç Y</span><input id="v5SceneCoverY1" type="number" min="0" max="${state.scene.height}" step="0.25" value="4"></label>
+          <label class="field"><span>Bitiş X</span><input id="v5SceneCoverX2" type="number" min="0" max="${state.scene.width}" step="0.25" value="8"></label>
+          <label class="field"><span>Bitiş Y</span><input id="v5SceneCoverY2" type="number" min="0" max="${state.scene.height}" step="0.25" value="8"></label>
+          <label class="field"><span>Siper seviyesi</span><select id="v5SceneCoverLevel"><option value="half">Yarım siper (+2 AC / Çeviklik)</option><option value="three_quarters">Dörtte üç siper (+5 AC / Çeviklik)</option><option value="total">Tam siper (doğrudan hedeflenemez)</option></select></label>
+          <button type="button" class="btn btn-ghost" data-v5-scene-cover-add>Haritaya siper çizgisi ekle</button>
+        </div>
+        <p class="sheet-note">Siper çizgilerini yalnızca Oyun Yöneticisi ekler. Saldırı ve Çeviklik kurtarması bonusunu oyuncu seçmez; sunucu, iki savaşçının haritadaki konumu ile siper çizgilerini karşılaştırarak hesaplar.</p>
+        <div class="v5-scene-cover-list">${coverSegmentRows}</div>
       </div>
       <div class="v5-scene-create-row">
         <label class="field"><span>Varlık adı</span><input id="v5SceneEntityName" maxlength="60" value="Yeni nesne"></label>
@@ -6152,32 +6188,49 @@ ${stateControlFor(entity)}`:''}
     });
     workspace.querySelector('[data-v5-scene-terrain-apply]')?.addEventListener('click',()=>{
       try{
-        const parseCells=(selector,label)=>{
-          const raw=String(workspace.querySelector(selector)?.value||'');
-          const entries=raw.split(/[;\n]+/).map(value=>value.trim()).filter(Boolean);
-          if(entries.length>v5SceneState.scene.width*v5SceneState.scene.height)throw new Error(label+' kare sayısı harita boyutunu aşamaz.');
-          const seen=new Set();
-          return entries.map(entry=>{
-            const match=/^(\d+)\s*,\s*(\d+)$/.exec(entry);
-            if(!match)throw new Error(label+' için her kare X,Y biçiminde yazılmalı. Örnek: 6,5; 7,5');
-            const x=Number(match[1]),y=Number(match[2]),key=x+','+y;
-            if(x<0||y<0||x>=v5SceneState.scene.width||y>=v5SceneState.scene.height)
-              throw new Error(label+' karesi harita sınırlarının dışında: '+entry);
-            if(seen.has(key))throw new Error(label+' içinde aynı kare iki kez yazılmış: '+entry);
-            seen.add(key);return{x,y};
-          });
-        };
-        const difficultCells=parseCells('#v5SceneDifficultTerrainCells','Zorlu arazi');
-        const blockedCells=parseCells('#v5SceneBlockedMovementCells','Hareket engeli');
-        const movementTerrain={};
-        if(difficultCells.length)movementTerrain.difficultCells=difficultCells;
-        if(blockedCells.length)movementTerrain.blockedCells=blockedCells;
-        if(Object.keys(movementTerrain).length)v5SceneState.scene.geometry.movementTerrain=movementTerrain;
+        const raw=String(workspace.querySelector('#v5SceneDifficultTerrainCells')?.value||'');
+        const entries=raw.split(/[;\n]+/).map(value=>value.trim()).filter(Boolean);
+        if(entries.length>v5SceneState.scene.width*v5SceneState.scene.height)throw new Error('Zorlu arazi kare sayısı harita boyutunu aşamaz.');
+        const seen=new Set();
+        const cells=entries.map(entry=>{
+          const match=/^(\d+)\s*,\s*(\d+)$/.exec(entry);
+          if(!match)throw new Error('Her kare X,Y biçiminde yazılmalı. Örnek: 6,5; 7,5');
+          const x=Number(match[1]),y=Number(match[2]),key=x+','+y;
+          if(x<0||y<0||x>=v5SceneState.scene.width||y>=v5SceneState.scene.height)
+            throw new Error('Zorlu arazi karesi harita sınırlarının dışında: '+entry);
+          if(seen.has(key))throw new Error('Aynı zorlu arazi karesi iki kez yazılmış: '+entry);
+          seen.add(key);return{x,y};
+        });
+        if(cells.length)v5SceneState.scene.geometry.movementTerrain={difficultCells:cells};
         else delete v5SceneState.scene.geometry.movementTerrain;
         markV5SceneDirty();
-        toast('Zorlu arazi ve hareket engeli kareleri güncellendi. Kalıcı olması için sahneyi kaydet.');
-      }catch(error){toast(error?.message||'Hareket alanları güncellenemedi.');}
+        toast('Zorlu arazi kareleri güncellendi. Kalıcı olması için sahneyi kaydet.');
+      }catch(error){toast(error?.message||'Zorlu arazi güncellenemedi.');}
     });
+    workspace.querySelector('[data-v5-scene-cover-add]')?.addEventListener('click',()=>{
+      try{
+        const read=id=>Number(workspace.querySelector('#'+id)?.value);
+        const segment={x1:read('v5SceneCoverX1'),y1:read('v5SceneCoverY1'),x2:read('v5SceneCoverX2'),y2:read('v5SceneCoverY2'),level:String(workspace.querySelector('#v5SceneCoverLevel')?.value||'half')};
+        const values=[segment.x1,segment.y1,segment.x2,segment.y2];
+        if(!values.every(Number.isFinite)||segment.x1<0||segment.x1>v5SceneState.scene.width||segment.x2<0||segment.x2>v5SceneState.scene.width||segment.y1<0||segment.y1>v5SceneState.scene.height||segment.y2<0||segment.y2>v5SceneState.scene.height||(segment.x1===segment.x2&&segment.y1===segment.y2))
+          throw new Error('Siper çizgisi harita sınırlarında, sıfırdan uzun olmalı.');
+        if(!['half','three_quarters','total'].includes(segment.level))throw new Error('Siper seviyesi geçersiz.');
+        const current=Array.isArray(v5SceneState.scene.geometry.coverSegments)?v5SceneState.scene.geometry.coverSegments:[];
+        if(current.length>=200)throw new Error('Bir sahnede en fazla 200 siper çizgisi tanımlanabilir.');
+        v5SceneState.scene.geometry.coverSegments=[...current,segment];
+        markV5SceneDirty();toast('Siper çizgisi eklendi. Kalıcı olması için sahneyi kaydet.');
+      }catch(error){toast(error?.message||'Siper çizgisi eklenemedi.');}
+    });
+    workspace.querySelectorAll('[data-v5-scene-cover-remove]').forEach(button=>button.addEventListener('click',()=>{
+      try{
+        const index=Number(button.dataset.v5SceneCoverRemove);
+        const current=Array.isArray(v5SceneState.scene.geometry.coverSegments)?v5SceneState.scene.geometry.coverSegments:[];
+        if(!Number.isInteger(index)||index<0||index>=current.length)throw new Error('Siper çizgisi bulunamadı.');
+        const next=current.filter((_,i)=>i!==index);
+        if(next.length)v5SceneState.scene.geometry.coverSegments=next;else delete v5SceneState.scene.geometry.coverSegments;
+        markV5SceneDirty();
+      }catch(error){toast(error?.message||'Siper çizgisi kaldırılamadı.');}
+    }));
     workspace.querySelector('[data-v5-scene-add]')?.addEventListener('click',()=>{
       try{
         const name=String(workspace.querySelector('#v5SceneEntityName')?.value||'').trim()||'Yeni varlık';
