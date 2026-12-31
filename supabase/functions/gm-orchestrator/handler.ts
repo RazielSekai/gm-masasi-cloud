@@ -678,9 +678,8 @@ function isExactServiceRoleApiKey(suppliedApiKey: string, serviceRoleKey: string
   return difference === 0;
 }
 
-const SCENE_READ_TOOL_NAMES = new Set(["search_scene_assets", "inspect_scene"]);
 const SCENE_WRITE_TOOL_NAMES = new Set(["apply_scene_objects"]);
-const SCENE_TOOL_NAMES = new Set([...SCENE_READ_TOOL_NAMES, ...SCENE_WRITE_TOOL_NAMES]);
+const SCENE_TOOL_NAMES = new Set(["search_scene_assets", "inspect_scene", ...SCENE_WRITE_TOOL_NAMES]);
 
 function sceneEngineApi(): AnyRecord {
   const engine = (globalThis as unknown as Record<string, unknown>).GMSceneEngine;
@@ -689,8 +688,8 @@ function sceneEngineApi(): AnyRecord {
 }
 
 function normalizeSceneSearchText(value: unknown): string {
-  return String(value ?? "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
-    .toLocaleLowerCase("tr-TR").replace(/ı/g, "i").replace(/[^\\p{L}\\p{N}]+/gu, " ").trim();
+  return String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("tr-TR").replace(/ı/g, "i").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }
 
 export function searchSceneAssets(manifest: unknown, query: string, category?: string, limit = 8): AnyRecord {
@@ -2852,7 +2851,7 @@ export function createHandler(deps: Dependencies) {
         if (name === "inspect_scene") {
           const read = await rpc("s02_scene_gm_read_v1", {
             p_code: request.room_code, p_gm_key: request.gm_key,
-          });
+          }, 6 * 1024 * 1024);
           if (read.status === "no_scene") {
             return {
               name: String(name), ...(typeof call.id === "string" ? { id: call.id } : {}),
@@ -2890,7 +2889,7 @@ export function createHandler(deps: Dependencies) {
           if (manifest.status !== "ok" || manifest.manifestVersion !== 1) throw new Error("scene_asset_manifest_unavailable");
           const read = await rpc("s02_scene_gm_read_v1", {
             p_code: request.room_code, p_gm_key: request.gm_key,
-          });
+          }, 6 * 1024 * 1024);
           let scene: AnyRecord;
           if (read.status === "no_scene") {
             if (!args.scene_type) throw new Error("scene_missing_scene_type_required");
