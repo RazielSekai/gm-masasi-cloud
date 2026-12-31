@@ -331,10 +331,11 @@ DECLARE
 BEGIN
   IF p_room_id IS NULL OR p_encounter_id IS NULL
      OR coalesce(btrim(p_caster_actor_id),'')=''
-     OR p_length_cells NOT BETWEEN 1 AND 12
+     OR p_length_cells IS NULL OR p_length_cells NOT BETWEEN 1 AND 12
      OR p_direction IS NULL
      OR p_direction NOT IN ('north','north_east','east','south_east',
-                             'south','south_west','west','north_west') THEN
+                             'south','south_west','west','north_west')
+     OR p_origin_x IS NULL OR p_origin_y IS NULL THEN
     RETURN jsonb_build_object('status','rejected','error_code','S02_SCENE_CONE_INPUT_INVALID');
   END IF;
 
