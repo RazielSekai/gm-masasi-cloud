@@ -353,6 +353,25 @@ $new$;
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
+  v_old:=$old$  FOR v_recipe IN SELECT value FROM jsonb_array_elements(v_spell.effect_recipes)
+  LOOP
+    IF coalesce(v_recipe->>'kind','') NOT IN ('attack','damage') THEN
+      RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','unsupported',
+        'error_code','SPELL_EFFECT_HANDLER_UNSUPPORTED','effect_id',v_recipe->>'effect_id',
+        'effect_kind',v_recipe->>'kind');
+    END IF;$old$;
+  v_new:=$new$  FOR v_recipe IN SELECT value FROM jsonb_array_elements(v_spell.effect_recipes)
+  LOOP
+    IF coalesce(v_recipe->>'kind','') NOT IN ('attack','damage','object_ignition') THEN
+      RETURN jsonb_build_object('contract_version','GM_OWNER_RESULT_V1','status','unsupported',
+        'error_code','SPELL_EFFECT_HANDLER_UNSUPPORTED','effect_id',v_recipe->>'effect_id',
+        'effect_kind',v_recipe->>'kind');
+    END IF;$new$;
+  IF position(v_old in v_definition)=0 THEN
+    RAISE EXCEPTION 'FIREBALL_GENERIC_FINAL_EFFECT_KIND_PATCH_FAILED';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
   EXECUTE v_definition;
 END;
 $fireball_generic_spell_owner_v1$;
