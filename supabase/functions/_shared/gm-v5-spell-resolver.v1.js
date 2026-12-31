@@ -137,6 +137,39 @@
     return allValid && !scales.some(function (scale) { return scale.at_level <= casterLevel; });
   }
 
+  function isBurningHandsObjectIgnitionEffect(effect) {
+    return obj(effect) && effect.effect_id === 'burning_hands_ignite_flammable_objects' &&
+      effect.kind === 'object_ignition' && obj(effect.trigger) &&
+      effect.trigger.event_type === 'spell_cast' && effect.trigger.actor_role === 'caster' &&
+      effect.trigger.activation === 'automatic' && obj(effect.target) &&
+      effect.target.entity_type === 'object' && effect.target.role === 'affected_object' &&
+      obj(effect.target.area) && effect.target.area.kind === 'self' && effect.target.area.shape === 'cone' &&
+      obj(effect.target.area.area_size) && effect.target.area.area_size.unit === 'feet' &&
+      effect.target.area.area_size.length === 15 && obj(effect.details) &&
+      effect.details.excludes_worn_objects === true && effect.details.excludes_carried_objects === true &&
+      effect.details.ignites_flammable_objects === true;
+  }
+
+  function isBurningHandsBundle(spell) {
+    if (!obj(spell) || spell.id !== 'burning_hands' || !Array.isArray(spell.effects) || spell.effects.length !== 2) return false;
+    var damage = spell.effects.find(function (effect) {
+      return obj(effect) && effect.effect_id === 'burning_hands_cone_dexterity_save_fire_damage';
+    });
+    var ignition = spell.effects.find(isBurningHandsObjectIgnitionEffect);
+    return !!(damage && ignition && damage.kind === 'damage' && obj(damage.trigger) &&
+      damage.trigger.event_type === 'spell_cast' && damage.trigger.actor_role === 'caster' &&
+      obj(damage.target) && damage.target.entity_type === 'creature' &&
+      damage.target.role === 'all_eligible_creatures' && obj(damage.target.area) &&
+      damage.target.area.kind === 'self' && damage.target.area.shape === 'cone' &&
+      obj(damage.target.area.area_size) && damage.target.area.area_size.unit === 'feet' &&
+      damage.target.area.area_size.length === 15 && obj(damage.damage) &&
+      damage.damage.type === 'fire' && damage.damage.dice === '3d6' &&
+      obj(damage.damage.per_slot_level) && damage.damage.per_slot_level.dice === '1d6' &&
+      damage.damage.per_slot_level.type === 'fire' && obj(damage.save) &&
+      damage.save.ability === 'dexterity' && damage.save.damage_on_success === 'half' &&
+      damage.save.damage_on_failure === 'full');
+  }
+
   function validOperation(operation, spell, plan) {
     if (!obj(operation) || operation.state !== 'resolving') return { ok: false, code: 'OPERATION_NOT_RESOLVING',
       message: 'Yalnız resolving durumundaki Spell Operation çözümlenebilir.' };
@@ -201,7 +234,8 @@
       return { ok: false, code: 'PLAN_ATTACK_INSTANCES_MISSING',
         message: 'Saldırı efektleriyle saldırı örnekleri bire bir eşleşmeli.' };
     }
-    if (!Array.isArray(plan.target_ids) || !plan.target_ids.length || plan.target_ids.length > MAX_TARGETS ||
+    if (!Array.isArray(plan.target_ids) || (!plan.target_ids.length && !isBurningHandsBundle(spell)) ||
+        plan.target_ids.length > MAX_TARGETS ||
         plan.target_ids.some(function (id) { return !validToken(id, 180); }) ||
         new Set(plan.target_ids).size !== plan.target_ids.length) {
       return { ok: false, code: 'PLAN_TARGET_SET_INVALID',
@@ -385,7 +419,10 @@
       'Zar makbuzlarını doğrulayan yetkili adapter gerekli.');
 
     var unsupportedEffects = spell.effects.filter(function (effect) {
-      return isSpellCastEffect(effect) && ['attack', 'damage'].indexOf(effect.kind) < 0;
+      if (!isSpellCastEffect(effect)) return false;
+      if (effect.kind === 'object_ignition' && isBurningHandsBundle(spell) &&
+          isBurningHandsObjectIgnitionEffect(effect)) return false;
+      return ['attack', 'damage'].indexOf(effect.kind) < 0;
     });
     if (unsupportedEffects.length) return out('unsupported', 'EFFECT_RECIPE_UNSUPPORTED',
       'Büyü atımında hemen çözümlenmesi gereken efekt türü bu resolver sürümünde desteklenmiyor.', {
@@ -523,7 +560,7 @@
     var usedReceiptIds = new Set();
     for (var eIndex = 0; eIndex < spell.effects.length; eIndex++) {
       var effect = spell.effects[eIndex];
-      if (!isSpellCastEffect(effect)) continue;
+      if (!isSpellCastEffect(effect) || effect.kind === 'object_ignition') continue;
       var sharedAreaDamage = isSharedDamageEffect(effect);
       var sharedDamageReceipt = null;
       var sharedDamageMissing = false;
