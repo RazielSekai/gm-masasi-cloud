@@ -311,10 +311,10 @@ BEGIN
      SET scene_json=jsonb_set(scene_json,'{type}',to_jsonb('han'::text),true),
          revision=revision+1,scene_digest=repeat('f',64)
    WHERE room_id=v_room;
-  v_result:=gm_s02.scene_self_cone_target_ids_2014(v_room,v_encounter,v_pc_caster,2,'east');
+  v_result:=gm_s02.scene_self_cone_target_ids_2014(v_room,v_encounter,v_pc_caster,2,'south');
   IF v_result->>'status'<>'ready'
      OR v_result->>'area_shape'<>'cone'
-     OR v_result->>'area_direction'<>'east'
+     OR v_result->>'area_direction'<>'south'
      OR v_result->>'cone_grid_policy'<>'occupied_5ft_cell_intersects_2014_cone_template'
      OR coalesce(v_result->>'scene_revision','') !~ '^[1-9][0-9]*END;
 $area_scene_geometry$;
@@ -409,6 +409,11 @@ $cone_area_geometry$;
   END IF;
   IF (v_result->'target_actor_ids') ? v_pc_caster THEN
     RAISE EXCEPTION 'AREA_CONE_CASTER_ORIGIN_SHOULD_BE_EXCLUDED';
+  END IF;
+  IF NOT ((v_result->'target_actor_ids') ? v_npc_clear)
+     OR (v_result->'target_actor_ids') ? v_npc_wall
+     OR (v_result->'target_actor_ids') ? v_pc_near THEN
+    RAISE EXCEPTION 'AREA_CONE_SCENE_TARGETS_DID_NOT_RESPECT_DIRECTION_OR_WALL: %',v_result;
   END IF;
 
   RAISE NOTICE 'PASS: area targets derive from the active roster; wall, total-cover and blocked-cell tokens are excluded; half/three-quarter cover give +2/+5 Dexterity save bonuses; roster injection and unsupported scene families fail closed.';
