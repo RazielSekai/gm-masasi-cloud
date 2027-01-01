@@ -11,6 +11,12 @@ DECLARE
   v_goblin text:='npc:goblin-scout';
   v_bandit text:='npc:bandit';
   v_encounter gm_combat.encounters%ROWTYPE;
+  v_encounter_id uuid;
+  v_world uuid;
+  v_campaign uuid;
+  v_gm uuid:='70000000-0000-4000-8000-000000000001';
+  v_display_monk text;
+  v_display_target text;
   v_turn gm_combat.turn_economy%ROWTYPE;
   v_character jsonb;
   v_target_character jsonb;
@@ -56,11 +62,13 @@ BEGIN
     RAISE EXCEPTION 'S02_MONK_STUNNING_STRIKE_ACL_OR_RLS_INVALID';
   END IF;
 
-  SELECT * INTO v_encounter FROM gm_combat.encounters
-   WHERE room_id=v_room AND status='active'
-   ORDER BY updated_at DESC,created_at DESC,encounter_id LIMIT 1;
-  IF NOT FOUND THEN RAISE EXCEPTION 'S02_MONK_STUNNING_STRIKE_ACTIVE_FIXTURE_MISSING'; END IF;
-  INSERT INTO auth.users(id) VALUES(v_user_one),(v_user_two) ON CONFLICT(id) DO NOTHING;
+  SELECT world_id,campaign_id INTO v_world,v_campaign
+    FROM gm_runtime.room_scopes WHERE room_id=v_room;
+  IF v_world IS NULL OR v_campaign IS NULL THEN
+    RAISE EXCEPTION 'S02_MONK_STUNNING_STRIKE_FIXTURE_SCOPE_MISSING';
+  END IF;
+  INSERT INTO auth.users(id) VALUES(v_user_one),(v_user_two),(v_gm)
+    ON CONFLICT(id) DO NOTHING;
 
   -- Approved Monk (level 5, WIS 16 => DC 14) with a five-point Ki pool.
   UPDATE public.dnd_players
@@ -100,52 +108,87 @@ BEGIN
    RETURNING revision INTO v_target_sheet_revision;
   IF v_target_sheet_revision IS NULL THEN RAISE EXCEPTION 'S02_MONK_STUNNING_STRIKE_PC_TARGET_BINDING_MISSING'; END IF;
 
-  UPDATE gm_combat.combatant_states
-     SET hit_points=20,maximum_hit_points=20,temporary_hit_points=0,armor_class=14,
-         ability_scores=v_character->'abilityScores',conditions='[]'::jsonb,dodge_active=false,
-         source_revision=v_sheet_revision,sheet_snapshot=v_character,
-         resource_snapshot=coalesce(resource_snapshot,'{}'::jsonb)
-           ||jsonb_build_object('monk_ki',jsonb_build_object('current',5,'maximum',5,
-             'recharge','short_or_long_rest')),
-         state_revision=state_revision+1
-   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_two::text;
-  IF NOT FOUND THEN RAISE EXCEPTION 'S02_MONK_STUNNING_STRIKE_MONK_STATE_MISSING'; END IF;
+  SELECT display_name INTO v_display_monk FROM public.dnd_players
+   WHERE id=v_pc_two AND room_id=v_room AND role='player';
+  SELECT display_name INTO v_display_target FROM public.dnd_players
+   WHERE id=v_pc_one AND room_id=v_room AND role='player';
 
-  UPDATE gm_combat.combatant_states
-     SET hit_points=20,maximum_hit_points=20,temporary_hit_points=0,armor_class=14,
-         ability_scores=v_target_character->'abilityScores',conditions='[]'::jsonb,dodge_active=false,
-         source_revision=v_target_sheet_revision,sheet_snapshot=v_target_character,
-         state_revision=state_revision+1
-   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_one::text;
-  IF NOT FOUND THEN RAISE EXCEPTION 'S02_MONK_STUNNING_STRIKE_PC_TARGET_STATE_MISSING'; END IF;
+  -- Other CORE-01A slices close their synthetic combat when complete.
+  -- Start an isolated active encounter for this acceptance test.
+  UPDATE gm_combat.encounters
+     SET status='ended',updated_at=clock_timestamp()
+   WHERE room_id=v_room AND status IN ('collecting_initiative','active','paused');
 
-  UPDATE gm_combat.combatant_states
-     SET hit_points=20,maximum_hit_points=20,temporary_hit_points=0,armor_class=10,
-         ability_scores=jsonb_build_object('str',10,'dex',10,'con',10,'int',10,'wis',10,'cha',10),
-         conditions='[]'::jsonb,dodge_active=false,
-         sheet_snapshot=jsonb_build_object(
-           'statBlock',jsonb_build_object(
-             'abilityScores',jsonb_build_object('str',10,'dex',10,'con',10,'int',10,'wis',10,'cha',10),
-             'savingThrowBonuses',jsonb_build_object('con',-50)
-           )
-         ),
-         state_revision=state_revision+1
-   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_goblin;
-  IF NOT FOUND THEN RAISE EXCEPTION 'S02_MONK_STUNNING_STRIKE_GOBLIN_STATE_MISSING'; END IF;
+  v_encounter_id:=gen_random_uuid();
+  INSERT INTO gm_combat.encounters(
+    encounter_id,room_id,world_id,campaign_id,status,revision,
+    roster_snapshot,created_by,initiative_state
+  ) VALUES (
+    v_encounter_id,v_room,v_world,v_campaign,'active',1,
+    jsonb_build_object(
+      'players',jsonb_build_array(
+        jsonb_build_object('actor_id',v_pc_two::text),
+        jsonb_build_object('actor_id',v_pc_one::text)
+      ),
+      'npcs',jsonb_build_array(
+        jsonb_build_object('actor_id',v_goblin),
+        jsonb_build_object('actor_id',v_bandit)
+      )
+    ),
+    v_gm,
+    jsonb_build_object(
+      'status','active','round',1,'turn_index',0,
+      'current_actor_id',v_pc_two::text,
+      'order',jsonb_build_array(
+        jsonb_build_object('actor_id',v_pc_two::text,'actor_type','player',
+          'display_name',coalesce(v_display_monk,'Monk Test Player'),
+          'initiative_roll',18,'initiative_modifier',0,'initiative_total',18),
+        jsonb_build_object('actor_id',v_pc_one::text,'actor_type','player',
+          'display_name',coalesce(v_display_target,'Wizard Test Player'),
+          'initiative_roll',15,'initiative_modifier',0,'initiative_total',15),
+        jsonb_build_object('actor_id',v_goblin,'actor_type','npc',
+          'display_name','Goblin Scout','initiative_roll',12,'initiative_modifier',0,'initiative_total',12),
+        jsonb_build_object('actor_id',v_bandit,'actor_type','npc',
+          'display_name','Bandit','initiative_roll',10,'initiative_modifier',0,'initiative_total',10)
+      )
+    )
+  ) RETURNING * INTO v_encounter;
 
-  UPDATE gm_combat.combatant_states
-     SET hit_points=20,maximum_hit_points=20,temporary_hit_points=0,armor_class=10,
-         ability_scores=jsonb_build_object('str',10,'dex',10,'con',10,'int',10,'wis',10,'cha',10),
-         conditions='[]'::jsonb,dodge_active=false,
-         sheet_snapshot=jsonb_build_object(
-           'statBlock',jsonb_build_object(
-             'abilityScores',jsonb_build_object('str',10,'dex',10,'con',10,'int',10,'wis',10,'cha',10),
-             'savingThrowBonuses',jsonb_build_object('con',50)
-           )
-         ),
-         state_revision=state_revision+1
-   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_bandit;
-  IF NOT FOUND THEN RAISE EXCEPTION 'S02_MONK_STUNNING_STRIKE_BANDIT_STATE_MISSING'; END IF;
+  INSERT INTO gm_combat.combatant_states(
+    room_id,encounter_id,actor_id,actor_type,display_name,
+    hit_points,maximum_hit_points,temporary_hit_points,armor_class,
+    ability_scores,conditions,source_revision,state_revision,
+    sheet_snapshot,resource_snapshot,movement_speed_ft
+  ) VALUES
+    (v_room,v_encounter.encounter_id,v_pc_two::text,'player',
+      coalesce(v_display_monk,'Monk Test Player'),20,20,0,14,
+      v_character->'abilityScores','[]'::jsonb,v_sheet_revision,1,v_character,
+      jsonb_build_object('monk_ki',jsonb_build_object('current',5,'maximum',5,
+        'recharge','short_or_long_rest')),40),
+    (v_room,v_encounter.encounter_id,v_pc_one::text,'player',
+      coalesce(v_display_target,'Wizard Test Player'),20,20,0,14,
+      v_target_character->'abilityScores','[]'::jsonb,v_target_sheet_revision,1,v_target_character,
+      '{}'::jsonb,30),
+    (v_room,v_encounter.encounter_id,v_goblin,'npc','Goblin Scout',20,20,0,10,
+      jsonb_build_object('str',10,'dex',10,'con',10,'int',10,'wis',10,'cha',10),
+      '[]'::jsonb,1,1,
+      jsonb_build_object('statBlock',jsonb_build_object(
+        'abilityScores',jsonb_build_object('str',10,'dex',10,'con',10,'int',10,'wis',10,'cha',10),
+        'savingThrowBonuses',jsonb_build_object('con',-50)
+      )), '{}'::jsonb,30),
+    (v_room,v_encounter.encounter_id,v_bandit,'npc','Bandit',20,20,0,10,
+      jsonb_build_object('str',10,'dex',10,'con',10,'int',10,'wis',10,'cha',10),
+      '[]'::jsonb,1,1,
+      jsonb_build_object('statBlock',jsonb_build_object(
+        'abilityScores',jsonb_build_object('str',10,'dex',10,'con',10,'int',10,'wis',10,'cha',10),
+        'savingThrowBonuses',jsonb_build_object('con',50)
+      )), '{}'::jsonb,30);
+
+  IF (SELECT count(*) FROM gm_combat.combatant_states
+       WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+         AND actor_id IN (v_pc_two::text,v_pc_one::text,v_goblin,v_bandit))<>4 THEN
+    RAISE EXCEPTION 'S02_MONK_STUNNING_STRIKE_COMBATANT_FIXTURE_MISSING';
+  END IF;
 
   INSERT INTO gm_s02.class_feature_resources(
     room_id,member_id,feature_key,maximum_uses,uses_remaining,reset_kind,source_revision
@@ -179,7 +222,17 @@ BEGIN
          revision=revision+1,updated_at=clock_timestamp()
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
    RETURNING * INTO v_turn;
-  IF NOT FOUND THEN RAISE EXCEPTION 'S02_MONK_STUNNING_STRIKE_TURN_ECONOMY_MISSING'; END IF;
+  IF NOT FOUND THEN
+    INSERT INTO gm_combat.turn_economy(
+      room_id,encounter_id,turn_id,round_no,turn_index,actor_id,
+      action_used,bonus_action_used,reaction_used,movement_remaining_ft,
+      revision,attack_action_attacks_total,attack_action_attacks_remaining,
+      attack_action_weapon_instance_ids
+    ) VALUES(
+      v_room,v_encounter.encounter_id,v_turn_id,1,v_order_index,v_pc_two::text,
+      true,false,false,40,1,1,0,ARRAY['monk-normal-attack']::text[]
+    ) RETURNING * INTO v_turn;
+  END IF;
 
   -- Test receipts are bound to real room/member/permit IDs and represent
   -- already-consumed, successfully-applied server attack results.
