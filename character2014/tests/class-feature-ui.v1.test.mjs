@@ -66,3 +66,40 @@ test('2014 Monk Patient Defense uses one Ki and the bonus action through the aut
   assert.ok(html.includes("patient_defense:'bonus'"));
   assert.ok(html.includes('dodgeActionUsedTurns.add(usedKey)'));
 });
+
+test('Monk combat panel shows Ki, martial-arts die and disabled planned controls', () => {
+  assert.match(html, /function renderClassCombatResourcePanel\(c\)/);
+  assert.match(html, /class-combat-resource-panel--monk/);
+  assert.match(html, /İçsel Enerji \(Ki\)/);
+  assert.match(html, /Ki kurtarma DC/);
+  assert.match(html, /Dövüş Sanatları zarı/);
+  assert.match(html, /plannedClassFeatureButton\('Darbe Yağmuru'/);
+  assert.match(html, /plannedClassFeatureButton\('Rüzgârın Adımı'/);
+  assert.match(html, /plannedClassFeatureButton\('Mermileri Saptır'/);
+  assert.match(html, /plannedClassFeatureButton\('Sersemletici Vuruş'/);
+  assert.match(html, /class-feature-placeholder/);
+  assert.match(html, /data-feature-status="planned"/);
+  assert.match(html, /<button type="button" class="tool-chip class-feature-placeholder" disabled aria-disabled="true"/);
+});
+
+test('Barbar combat panel exposes Rage counter and passive combat traits without activating unfinished Reckless Attack', () => {
+  assert.match(html, /class-combat-resource-panel--barbarian/);
+  assert.match(html, /Öfke hasar bonusu/);
+  assert.match(html, /Tehlike Sezgisi/);
+  assert.match(html, /Hızlı Hareket/);
+  assert.match(html, /if\(a\.id==='reckless_attack'\)return plannedClassFeatureButton\('Gözü Kara Saldırı'/);
+  assert.match(html, /data-class-feature="barbarian_rage"/);
+  assert.match(html, /s02_roll_gm_barbarian_rage_v1/);
+});
+
+test('Bard combat panel shows Inspiration die and uses; planned support remains disabled', () => {
+  assert.match(html, /class-combat-resource-panel--bard/);
+  assert.match(html, /Ozan Esini/);
+  assert.match(html, /Esin zarı/);
+  assert.match(html, /Kısa veya uzun dinlenmede yenilenir/);
+  assert.match(html, /plannedClassFeatureButton\('Keskin Sözler'/);
+  assert.match(html, /plannedClassFeatureButton\('Savaş Esini'/);
+  assert.match(html, /plannedClassFeatureButton\('Karşı Ezgi'/);
+  assert.match(html, /if\(a\.id==='bardic'\)/);
+  assert.match(html, /Arayüz tasarımı hazır · Sunucu mekaniği bağlanmadı/);
+});
