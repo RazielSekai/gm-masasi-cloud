@@ -5515,6 +5515,125 @@ window.GMSceneAssetManifest=window.GMSceneAssetManifest||{manifestVersion:1,asse
       // Temporary network errors never dismiss a live reaction choice.
     }finally{monkDeflectPollInFlight=false;}
   }
+  let monkSlowFallPollInFlight=false;
+  let monkSlowFallWindowId=null;
+  let monkSlowFallTerminalWindowId=null;
+  let monkSlowFallResolveInFlight=false;
+  function monkSlowFallDialogNode(){return document.getElementById('monkSlowFallDialog');}
+  function closeMonkSlowFallDialog(){
+    const dialog=monkSlowFallDialogNode();
+    if(dialog){try{if(dialog.open)dialog.close();}catch(_){}dialog.remove();}
+    monkSlowFallWindowId=null;
+    monkSlowFallTerminalWindowId=null;
+    monkSlowFallResolveInFlight=false;
+  }
+  function renderMonkSlowFallDialog(data){
+    let dialog=monkSlowFallDialogNode();
+    if(!dialog){
+      dialog=document.createElement('dialog');
+      dialog.id='monkSlowFallDialog';
+      dialog.className='metamagic-dialog gm-app-dialog monk-deflect-dialog';
+      dialog.setAttribute('aria-labelledby','monkSlowFallTitle');
+      dialog.addEventListener('cancel',event=>event.preventDefault());
+      document.body.appendChild(dialog);
+    }
+    const status=String(data.status||'pending');
+    dialog.dataset.stage=status;
+    const result=data.result||{};
+    const distance=Math.max(0,Number(data.fall_distance_ft)||0);
+    const damage=Math.max(0,Number(data.incoming_damage)||0);
+    const maximum=Math.max(0,Number(data.maximum_reduction)||0);
+    let body='';
+    if(status==='pending'){
+      body='<p class="monk-deflect-lead">Düşüş: <b>'+distance+' fit</b>.</p>'+
+        '<div class="monk-deflect-damage"><span>Bekleyen düşme hasarı</span><strong>'+damage+' bludgeoning</strong></div>'+
+        '<p class="gm-app-dialog-message">Yavaş Düşüş özelliğinle tepkini kullanıp hasarı en fazla <b>'+maximum+'</b> azaltabilirsin. Kararından önce hasar Canına uygulanmaz. Bu özellik Ki harcamaz.</p>'+
+        '<div class="monk-deflect-actions">'+
+          '<button type="button" class="btn btn-gold" data-monk-slow-fall-decision="use">Yavaş Düşüş kullan</button>'+
+          '<button type="button" class="btn btn-ghost" data-monk-slow-fall-decision="pass">Tepkimi sakla · Hasarı al</button>'+
+        '</div>';
+    }else{
+      const used=String(result.decision||status)==='use'||status==='used';
+      const reduction=Math.max(0,Number(result.damage_reduction)||0);
+      const after=Math.max(0,Number(result.damage_after_reduction)||0);
+      body='<p class="monk-deflect-lead">'+(used?'Yavaş Düşüş tepkisi kullanıldı.':'Tepkini sakladın.')+'</p>'+
+        '<div class="monk-deflect-damage"><span>Azaltılan hasar</span><strong>'+reduction+'</strong></div>'+
+        '<p class="gm-app-dialog-message">Uygulanan düşme hasarı: <b>'+after+'</b>. '+(used?'Tepkin bir sonraki turunun başlangıcına kadar harcandı.':'Tepkin kullanılmadı.')+'</p>'+
+        '<div class="monk-deflect-actions"><button type="button" class="btn btn-gold" data-monk-slow-fall-close>Tamam</button></div>';
+    }
+    dialog.innerHTML='<div class="metamagic-dialog-inner gm-app-dialog-form">'+
+      '<div class="metamagic-dialog-head"><div><span class="metamagic-dialog-kicker">KEŞİŞ · TEPKİ</span><h3 id="monkSlowFallTitle">Yavaş Düşüş</h3></div>'+
+      '<span class="monk-deflect-lock">'+(status==='pending'?'Karar bekleniyor':'Sonuç')+'</span></div>'+body+'</div>';
+    if(!dialog.open){try{dialog.showModal();}catch(_){closeMonkSlowFallDialog();return null;}}
+    dialog.querySelectorAll('[data-monk-slow-fall-decision]').forEach(button=>{
+      button.addEventListener('click',()=>resolveMonkSlowFallDecision(button.dataset.monkSlowFallDecision,dialog));
+    });
+    dialog.querySelectorAll('[data-monk-slow-fall-close]').forEach(button=>{
+      button.addEventListener('click',closeMonkSlowFallDialog);
+    });
+    return dialog;
+  }
+  async function resolveMonkSlowFallDecision(decision,dialog){
+    if(monkSlowFallResolveInFlight||!monkSlowFallWindowId)return;
+    monkSlowFallResolveInFlight=true;
+    const buttons=[...dialog.querySelectorAll('button')];
+    buttons.forEach(button=>button.disabled=true);
+    try{
+      const result=await s02Call('s02_resolve_slow_fall_2014',{
+        p_code:session.code,p_invite:session.inviteKey,
+        p_window_id:monkSlowFallWindowId,p_decision:decision
+      });
+      if(!result||!['used','passed','duplicate'].includes(String(result.status||''))){
+        throw new Error(String(result?.error_code||'Yavaş Düşüş kararı tamamlanamadı.'));
+      }
+      const terminal=result.status==='duplicate'
+        ?(result.result?.decision==='use'?'used':'passed')
+        :result.status;
+      renderMonkSlowFallDialog({
+        status:terminal,
+        result:result.result||{},
+        incoming_damage:result.result?.incoming_damage,
+        fall_distance_ft:result.result?.fall_distance_ft,
+        maximum_reduction:result.result?.maximum_reduction
+      });
+      await loadSnapshot(true);
+      monkSlowFallTerminalWindowId=monkSlowFallWindowId;
+      toast(terminal==='used'?'Yavaş Düşüş uygulandı.':'Yavaş Düşüş tepkisi kullanılmadı.');
+    }catch(error){
+      toast(error?.message||'Yavaş Düşüş kararı tamamlanamadı.');
+      buttons.forEach(button=>{button.disabled=false;});
+    }finally{
+      monkSlowFallResolveInFlight=false;
+    }
+  }
+  async function pollMonkSlowFall(){
+    if(monkSlowFallPollInFlight||monkSlowFallResolveInFlight||!session||!snapshot)return;
+    const own=(snapshot.players||[]).find(p=>String(p.id)===String(session.memberId));
+    if(!own||own.role!=='player'||String(own.character?.class||'')!=='Monk'||Number(own.character?.level||0)<4){
+      closeMonkSlowFallDialog();
+      return;
+    }
+    monkSlowFallPollInFlight=true;
+    try{
+      const pending=await s02Call('s02_get_pending_slow_fall_2014',{
+        p_code:session.code,p_invite:session.inviteKey
+      });
+      if(!pending||pending.status==='none'){
+        if(monkSlowFallTerminalWindowId===monkSlowFallWindowId&&monkSlowFallDialogNode()?.open)return;
+        closeMonkSlowFallDialog();
+        return;
+      }
+      if(monkSlowFallWindowId&&monkSlowFallWindowId!==pending.window_id)closeMonkSlowFallDialog();
+      monkSlowFallWindowId=pending.window_id;
+      const current=monkSlowFallDialogNode();
+      if(!current||!current.open||current.dataset.stage!==pending.status)renderMonkSlowFallDialog(pending);
+    }catch(_){
+      // Keep a visible reaction decision during transient network failures.
+    }finally{
+      monkSlowFallPollInFlight=false;
+    }
+  }
+
   function secondWindStorageKey(){return storyRollRequestStorageKey()+':second-wind-v1';}
   async function applySecondWindReceipt(stored){
     const feature=stored?.result;
@@ -7744,7 +7863,7 @@ ${stateControlFor(entity)}`:''}
     if(!session||!connect()){showConfig();return;}
     gmMemoryState=null;
     retainedAdventureTabCache=null;
-    try{await loadSpellCatalogue();await loadSnapshot(true);const ownPlayer=(snapshot?.players||[]).find(p=>String(p.id)===String(session.memberId)&&p.role==='player');rememberAdventureSession(session,{roomName:snapshot?.room?.room_name||snapshot?.room?.name||snapshot?.room?.title||`Macera ${session.code}`,characterName:ownPlayer?.character?.name||'',characterLevel:Number(ownPlayer?.character?.level)||0,turnNo:Number(snapshot?.room?.turn_no)||0,updateLastVisited:true});await loadCharacterLibrary();if(getPendingCharacterRebuildDraft()){activeTab='character';renderRoom();}stopPolling();void pollMonkDeflectMissiles();void pollPendingDeflectAttackReceipts();poller=setInterval(()=>{loadSnapshot(false).then(()=>{pollMonkDeflectMissiles();pollPendingDeflectAttackReceipts();}).catch(()=>{});},2000);}
+    try{await loadSpellCatalogue();await loadSnapshot(true);const ownPlayer=(snapshot?.players||[]).find(p=>String(p.id)===String(session.memberId)&&p.role==='player');rememberAdventureSession(session,{roomName:snapshot?.room?.room_name||snapshot?.room?.name||snapshot?.room?.title||`Macera ${session.code}`,characterName:ownPlayer?.character?.name||'',characterLevel:Number(ownPlayer?.character?.level)||0,turnNo:Number(snapshot?.room?.turn_no)||0,updateLastVisited:true});await loadCharacterLibrary();if(getPendingCharacterRebuildDraft()){activeTab='character';renderRoom();}stopPolling();void pollMonkDeflectMissiles();void pollMonkSlowFall();void pollPendingDeflectAttackReceipts();poller=setInterval(()=>{loadSnapshot(false).then(()=>{pollMonkDeflectMissiles();pollMonkSlowFall();pollPendingDeflectAttackReceipts();}).catch(()=>{});},2000);}
     catch(err){toast(err.message);showHome();}
   }
   function notifyNewInventoryItems(previousSnapshot,nextSnapshot){
@@ -8741,7 +8860,7 @@ ${stateControlFor(entity)}`:''}
       const features=[
         classCombatFeatureIndicatorHtml('Dövüş Sanatları '+martialDie,'Silahsız saldırılarında ve keşiş silahlarında kullandığın zar'),
         ...(lv>=3?[classCombatFeatureIndicatorHtml('Mermileri Saptır','Menzilli silah saldırısı isabetinde kendi ekranında tepki penceresi açılır.')]:[]),
-        ...(lv>=4?[classCombatFeatureIndicatorHtml('Yavaş Düşüş','Düşme hasarını tepkiyle azaltırsın')]:[])
+        ...(lv>=4?[classCombatFeatureIndicatorHtml('Yavaş Düşüş','Tepkiyle düşme hasarını 5 × Keşiş seviyene kadar azalt; Ki harcamaz.')]:[])
       ];
       return '<div class="class-combat-resource-panel class-combat-resource-panel--monk"><div class="class-combat-resource-head"><div class="class-combat-resource-title"><span class="class-combat-resource-kicker">KEŞİŞ · SAVAŞ KAYNAĞI</span><strong>İçsel Enerji (Ki)</strong><small>'+(lv>=2?'Kısa veya uzun dinlenmede tüm Ki puanları yenilenir.':'2. seviyede açılır.')+'</small></div><div class="class-combat-resource-count"><b>'+(lv>=2?current:'—')+'</b><span>/ '+(lv>=2?maximum:'—')+'</span></div></div>'+(lv>=2?classResourcePipsHtml(current,maximum):'')+'<div class="class-combat-resource-meta">'+(lv>=2?'<span>Ki kurtarma DC <b>'+saveDc+'</b></span>':'<span>Ki havuzu 2. seviyede açılır</span>')+'<span>Dövüş Sanatları zarı <b>'+martialDie+'</b></span></div><div class="class-combat-feature-indicators">'+features.join('')+'</div></div>';
     }
