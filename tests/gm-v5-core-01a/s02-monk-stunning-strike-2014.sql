@@ -363,7 +363,7 @@ BEGIN
   -- Generic GM-requested STR/DEX saves automatically fail while the PC is Stunned.
   UPDATE public.dnd_rooms SET turn_no=v_room_turn+1 WHERE id=v_room;
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
-  VALUES(v_room,v_room_turn,v_gm,'gm',
+  VALUES(v_room,v_room_turn,v_pc_two,'gm',
     '[[ZAR_ISTEGI:'||v_pc_one::text||':str:14:kurtarma]]'||
     ' [[ZAR_ISTEGI:'||v_pc_one::text||':dex:14:kurtarma]]','party');
 
