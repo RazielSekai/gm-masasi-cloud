@@ -117,15 +117,12 @@ BEGIN
     'items',jsonb_build_array(v_attacker_weapon)
   );
   v_attacker_sheet:=v_binding.approved_sheet||jsonb_build_object('inventoryState',v_attacker_inventory);
-  PERFORM set_config('gm_combat.hp_write_authorized','on',true);
-  UPDATE public.dnd_players SET character=v_attacker_sheet
-   WHERE id=v_pc_one AND room_id=v_room AND role='player';
-  PERFORM set_config('gm_combat.hp_write_authorized','off',true);
+  -- The approved S-02 sheet is the combat authority for this disposable fixture.
   UPDATE gm_s02.bindings SET approved_sheet=v_attacker_sheet
-   WHERE room_id=v_room AND member_id=v_pc_one AND revision=v_binding.revision
-     AND approved_revision=v_binding.revision;
+   WHERE room_id=v_room AND member_id=v_pc_one
+   RETURNING * INTO v_binding;
   IF NOT FOUND THEN RAISE EXCEPTION 'S02_MONK_DEFLECT_MISSILES_ATTACKER_SHEET_SYNC_FAILED'; END IF;
-  v_binding.approved_sheet:=v_attacker_sheet;
+  v_attacker_sheet:=v_binding.approved_sheet;
 
   UPDATE gm_combat.combatant_states
      SET hit_points=20,maximum_hit_points=20,temporary_hit_points=0,armor_class=14,
