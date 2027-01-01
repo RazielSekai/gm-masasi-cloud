@@ -74,7 +74,7 @@ test('Monk combat panel shows Ki, martial-arts die and disabled planned controls
   assert.match(html, /Ki kurtarma DC/);
   assert.match(html, /Dövüş Sanatları zarı/);
   assert.match(html, /if\(a\.id==='flurry'\)\{/);
-  assert.match(html, /plannedClassFeatureButton\('Rüzgârın Adımı'/);
+  assert.match(html, /if\(a\.id==='step_wind'\)\{/);
   assert.match(html, /plannedClassFeatureButton\('Mermileri Saptır'/);
   assert.match(html, /plannedClassFeatureButton\('Sersemletici Vuruş'/);
   assert.match(html, /class-feature-placeholder/);
@@ -117,4 +117,22 @@ test('2014 Monk Flurry of Blows selects two targets and uses the authoritative t
   assert.match(html, /app\.querySelectorAll\('\[data-class-feature="monk_flurry"\]'\)/);
   assert.match(html, /unavailable=!targets\.length\|\|kiCurrent<1\|\|disabled/);
   assert.match(html, /Saldırı eylemindeki bütün saldırılarını tamamladıktan sonra/);
+});
+
+test('2014 Monk Step of the Wind binds Dash, Disengage and doubled jump limits to the S-02 owner', () => {
+  assert.match(html, /data-class-feature="monk_step_wind"/);
+  assert.match(html, /data-step-wind-option="dash"/);
+  assert.match(html, /data-step-wind-option="disengage"/);
+  assert.match(html, /function useMonkStepOfTheWind\(button\)/);
+  assert.match(html, /s02_monk_step_of_the_wind_v1/);
+  assert.match(html, /jump_distance_multiplier/);
+  assert.match(html, /jump_long_running_start_ft/);
+  assert.match(html, /jump_high_running_start_ft/);
+  assert.match(html, /step_of_the_wind_used/);
+  assert.match(html, /disengage_active/);
+  assert.match(html, /movement_remaining_ft/);
+  assert.match(html, /monk-step-wind:/);
+  assert.match(html, /app\.querySelectorAll\('\[data-class-feature="monk_step_wind"\]'\)/);
+  assert.match(html, /Sıçrama: 2×/);
+  assert.match(html, /Harita motorunda engel üzerinden atlama henüz ayrı bir hareket komutu değil/);
 });
