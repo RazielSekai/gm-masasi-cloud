@@ -54,7 +54,8 @@ test('Barbarian Rage UI uses its signed class-feature receipt handler', () => {
 
 
 test('2014 Monk Patient Defense uses one Ki and the bonus action through the authoritative S-02 owner', () => {
-  assert.ok(html.includes("if(c.class==='Monk'&&lv>=2)add('patient_defense'"));
+  assert.ok(html.includes("if(c.class==='Monk'&&lv>=2){add('flurry'"));
+  assert.ok(html.includes("add('patient_defense','Savunmaya Geç'"));
   assert.ok(!html.includes("if(['patient_defense','step_wind','flurry','sneak_attack'].includes(a.id))return ''"));
   assert.ok(html.includes('data-class-feature="monk_patient_defense"'));
   assert.ok(html.includes('Sabırlı Savunma'));
