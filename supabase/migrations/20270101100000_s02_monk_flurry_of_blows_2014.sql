@@ -387,7 +387,12 @@ BEGIN
       WHEN 'disadvantage' THEN least(v_natural_a,v_natural_b) ELSE v_natural_a END;
     v_rolls:=CASE WHEN v_natural_b IS NULL THEN jsonb_build_array(v_natural_a)
       ELSE jsonb_build_array(v_natural_a,v_natural_b) END;
-    v_critical:=v_natural=20;
+    -- A melee hit against a paralyzed or unconscious creature within 5 feet is critical.
+    v_critical:=v_natural=20 OR EXISTS (
+      SELECT 1 FROM jsonb_array_elements(coalesce(v_target.conditions,'[]'::jsonb)) c(value)
+       WHERE lower(coalesce(c.value->>'condition_id',c.value->>'conditionId',c.value #>> '{}'))
+         IN ('paralyzed','unconscious')
+    );
     v_hit:=v_natural=20 OR (v_natural<>1 AND v_natural+v_ability_mod+v_prof>=v_target_ac);
     v_damage_dice:='[]'::jsonb;
     v_damage_sum:=0;
@@ -675,7 +680,7 @@ BEGIN
     ||E'     WHERE room_id=p_room_id AND encounter_id=p_encounter_id AND actor_id=p_member_id::text\n'
     ||E'     FOR UPDATE;\n'
     ||E'    IF NOT FOUND OR v_turn.actor_id<>p_member_id::text\n'
-    ||E'       OR v_turn.turn_id IS DISTINCT FROM v_attack->>''turn_id''\n'
+    ||E'       OR v_turn.turn_id::text IS DISTINCT FROM (v_attack->>''turn_id'')\n'
     ||E'       OR NOT v_turn.action_used OR v_turn.attack_action_attacks_remaining<>0\n'
     ||E'       OR v_turn.bonus_action_used THEN\n'
     ||E'      RAISE EXCEPTION ''V5_S02_MONK_FLURRY_BONUS_ACTION_OR_ATTACK_STATE_CHANGED'';\n'
