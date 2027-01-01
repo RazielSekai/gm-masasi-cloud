@@ -26,6 +26,9 @@ DECLARE
   v_ki_before integer;
   v_ki_after integer;
   v_event_count integer;
+  v_previous_encounter_id uuid;
+  v_new_encounter_id uuid:=gen_random_uuid();
+  v_initiative_state jsonb;
 BEGIN
   IF to_regprocedure('public.s02_monk_stillness_of_mind_v1(text,text,uuid,bigint,bigint,text)') IS NULL
      OR to_regclass('gm_s02.monk_stillness_of_mind_receipts_2014') IS NULL THEN
@@ -42,21 +45,37 @@ BEGIN
     RAISE EXCEPTION 'S02_MONK_STILLNESS_ACL_INVALID';
   END IF;
 
-  -- Other CORE-01A acceptance files may have ended the shared seeded encounter.
-  -- Re-activate it inside this transaction; the final ROLLBACK restores its prior state.
+  -- Clone the shared seeded encounter into a fresh ID. The source room's latest
+  -- encounter may have ended in an earlier CORE-01A test; never reactivate it.
   SELECT * INTO v_encounter FROM gm_combat.encounters
    WHERE room_id=v_room
    ORDER BY updated_at DESC,created_at DESC,encounter_id LIMIT 1
    FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'S02_MONK_STILLNESS_ENCOUNTER_FIXTURE_MISSING'; END IF;
-  UPDATE gm_combat.encounters
-     SET status='active',
-         initiative_state=jsonb_set(
-           coalesce(initiative_state,'{}'::jsonb),'{status}','"active"'::jsonb,true
-         ),
-         revision=revision+1,updated_at=clock_timestamp()
-   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
-   RETURNING * INTO v_encounter;
+  v_previous_encounter_id:=v_encounter.encounter_id;
+
+  SELECT (entry.ordinality-1)::integer INTO v_order_index
+    FROM jsonb_array_elements(v_encounter.initiative_state->'order')
+         WITH ORDINALITY entry(value,ordinality)
+   WHERE entry.value->>'actor_id'=v_pc_two::text;
+  IF v_order_index IS NULL THEN RAISE EXCEPTION 'S02_MONK_STILLNESS_ACTOR_NOT_IN_ORDER'; END IF;
+
+  v_initiative_state:=jsonb_set(
+    coalesce(v_encounter.initiative_state,'{}'::jsonb),'{status}','"active"'::jsonb,true
+  );
+  v_initiative_state:=jsonb_set(v_initiative_state,'{current_actor_id}',to_jsonb(v_pc_two::text),true);
+  v_initiative_state:=jsonb_set(v_initiative_state,'{turn_index}',to_jsonb(v_order_index),true);
+  INSERT INTO gm_combat.encounters(
+    encounter_id,room_id,world_id,campaign_id,status,revision,roster_snapshot,
+    source_scene_revision,created_by,source_memory_revision,
+    source_npc_selection_updated_at,initiative_state
+  ) VALUES (
+    v_new_encounter_id,v_room,v_encounter.world_id,v_encounter.campaign_id,
+    'active',1,v_encounter.roster_snapshot,v_encounter.source_scene_revision,
+    v_encounter.created_by,v_encounter.source_memory_revision,
+    v_encounter.source_npc_selection_updated_at,v_initiative_state
+  ) RETURNING * INTO v_encounter;
+
   INSERT INTO auth.users(id) VALUES(v_user_one),(v_user_two) ON CONFLICT(id) DO NOTHING;
 
   UPDATE public.dnd_players
@@ -81,22 +100,66 @@ BEGIN
    RETURNING revision INTO v_sheet_revision;
   IF v_sheet_revision IS NULL THEN RAISE EXCEPTION 'S02_MONK_STILLNESS_BINDING_FIXTURE_MISSING'; END IF;
 
-  SELECT (entry.ordinality-1)::integer INTO v_order_index
-    FROM jsonb_array_elements(v_encounter.initiative_state->'order')
-         WITH ORDINALITY entry(value,ordinality)
-   WHERE entry.value->>'actor_id'=v_pc_two::text;
-  IF v_order_index IS NULL THEN RAISE EXCEPTION 'S02_MONK_STILLNESS_ACTOR_NOT_IN_ORDER'; END IF;
+  -- Copy the previously seeded roster into the isolated encounter. The player
+  -- fixture is updated to the level-7 Monk snapshot and two removable conditions.
+  INSERT INTO gm_combat.combatant_states(
+    room_id,encounter_id,actor_id,actor_type,display_name,
+    hit_points,maximum_hit_points,temporary_hit_points,armor_class,
+    ability_scores,defenses,conditions,source_revision,state_revision,
+    sheet_snapshot,resource_snapshot,movement_speed_ft,dodge_active
+  )
+  SELECT old.room_id,v_encounter.encounter_id,old.actor_id,old.actor_type,old.display_name,
+    CASE WHEN old.actor_id=v_pc_two::text THEN 30 ELSE old.hit_points END,
+    CASE WHEN old.actor_id=v_pc_two::text THEN 30 ELSE old.maximum_hit_points END,
+    CASE WHEN old.actor_id=v_pc_two::text THEN 0 ELSE old.temporary_hit_points END,
+    old.armor_class,
+    CASE WHEN old.actor_id=v_pc_two::text THEN v_character->'abilityScores' ELSE old.ability_scores END,
+    old.defenses,
+    CASE WHEN old.actor_id=v_pc_two::text THEN v_character->'conditions' ELSE old.conditions END,
+    CASE WHEN old.actor_id=v_pc_two::text THEN v_sheet_revision ELSE old.source_revision END,
+    old.state_revision+1,
+    CASE WHEN old.actor_id=v_pc_two::text THEN v_character ELSE old.sheet_snapshot END,
+    CASE WHEN old.actor_id=v_pc_two::text
+      THEN coalesce(old.resource_snapshot,'{}'::jsonb)
+        ||jsonb_build_object('monk_ki',jsonb_build_object(
+          'current',v_ki_before,'maximum',7,'recharge','short_or_long_rest'))
+      ELSE old.resource_snapshot END,
+    CASE WHEN old.actor_id=v_pc_two::text
+      THEN greatest(coalesce((v_character->>'speed')::integer,old.movement_speed_ft),0)
+      ELSE old.movement_speed_ft END,
+    CASE WHEN old.actor_id=v_pc_two::text THEN false ELSE old.dodge_active END
+  FROM gm_combat.combatant_states old
+  WHERE old.room_id=v_room AND old.encounter_id=v_previous_encounter_id;
 
-  UPDATE gm_combat.combatant_states
-     SET hit_points=30,maximum_hit_points=30,temporary_hit_points=0,
-         ability_scores=v_character->'abilityScores',conditions=v_character->'conditions',
-         source_revision=v_sheet_revision,sheet_snapshot=v_character,
-         resource_snapshot=coalesce(resource_snapshot,'{}'::jsonb)
-           ||jsonb_build_object('monk_ki',jsonb_build_object(
-             'current',v_ki_before,'maximum',7,'recharge','short_or_long_rest')),
-         state_revision=state_revision+1
-   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_two::text;
-  IF NOT FOUND THEN RAISE EXCEPTION 'S02_MONK_STILLNESS_COMBATANT_FIXTURE_MISSING'; END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM gm_combat.combatant_states
+     WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+       AND actor_id=v_pc_two::text AND actor_type='player'
+  ) THEN
+    RAISE EXCEPTION 'S02_MONK_STILLNESS_COMBATANT_FIXTURE_MISSING';
+  END IF;
+
+  INSERT INTO gm_combat.combatant_reaction_states(
+    room_id,encounter_id,actor_id,actor_type,reaction_available,
+    last_spent_at,last_refreshed_round,last_refreshed_turn_index,revision
+  )
+  SELECT old.room_id,v_encounter.encounter_id,old.actor_id,old.actor_type,
+         old.reaction_available,old.last_spent_at,old.last_refreshed_round,
+         old.last_refreshed_turn_index,old.revision+1
+    FROM gm_combat.combatant_reaction_states old
+   WHERE old.room_id=v_room AND old.encounter_id=v_previous_encounter_id;
+
+  SELECT * INTO v_turn FROM gm_combat.turn_economy
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_MONK_STILLNESS_TURN_FIXTURE_MISSING'; END IF;
+  UPDATE gm_combat.turn_economy
+     SET actor_id=v_pc_two::text,turn_index=v_order_index,
+         round_no=coalesce((v_encounter.initiative_state->>'round')::integer,1),
+         action_used=false,bonus_action_used=false,movement_remaining_ft=40,
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+   RETURNING * INTO v_turn;
+
 
   UPDATE gm_combat.encounters
      SET initiative_state=jsonb_set(
