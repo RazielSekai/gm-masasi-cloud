@@ -141,15 +141,7 @@ BEGIN
     RAISE EXCEPTION 'S02_MONK_STILLNESS_COMBATANT_FIXTURE_MISSING';
   END IF;
 
-  INSERT INTO gm_combat.combatant_reaction_states(
-    room_id,encounter_id,actor_id,actor_type,reaction_available,
-    last_spent_at,last_refreshed_round,last_refreshed_turn_index,revision
-  )
-  SELECT old.room_id,v_encounter.encounter_id,old.actor_id,old.actor_type,
-         old.reaction_available,old.last_spent_at,old.last_refreshed_round,
-         old.last_refreshed_turn_index,old.revision+1
-    FROM gm_combat.combatant_reaction_states old
-   WHERE old.room_id=v_room AND old.encounter_id=v_previous_encounter_id;
+  -- Combatant insert triggers seed the isolated reaction rows automatically.
 
   UPDATE gm_combat.turn_economy
      SET actor_id=v_pc_two::text,turn_index=v_order_index,
