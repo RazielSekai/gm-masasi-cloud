@@ -33,7 +33,8 @@ BEGIN
      OR v_properties ? 'A' OR v_properties ? 'ammunition'
      OR v_properties ? 'H' OR v_properties ? 'heavy'
      OR v_properties ? '2H' OR v_properties ? 'two-handed'
-     OR v_properties ? 'two_handed' THEN
+     OR v_properties ? 'two_handed'
+     OR (jsonb_typeof(p_weapon->'twoHanded')='boolean' AND coalesce((p_weapon->>'twoHanded')::boolean,false)) THEN
     RETURN false;
   END IF;
   IF v_name IN ('shortsword','kisa kilic') THEN RETURN true; END IF;
@@ -235,7 +236,10 @@ $weapon_lookup_replacement$;
   v_definition:=replace(v_definition,v_old,v_new);
 
   v_old:=$weapon_properties_anchor$  IF jsonb_typeof(v_properties)<>'array' THEN RAISE EXCEPTION 'S02_ATTACK_WEAPON_PROPERTIES_INVALID'; END IF;$weapon_properties_anchor$;
-  v_new:=v_old||E'\n  v_martial_arts_active:=gm_s02.monk_martial_arts_eligible_2014(v_sheet);\n  v_monk_weapon:=NOT v_unarmed_strike AND gm_s02.is_2014_monk_weapon(v_weapon);\n  v_martial_arts_die_sides:=gm_s02.monk_martial_arts_die_sides_2014(v_level);\n  IF v_unarmed_strike AND v_level>=6 THEN v_damage_magical:=true; END IF;';
+  v_new:=v_old||E'\n  v_martial_arts_active:=gm_s02.monk_martial_arts_eligible_2014(v_sheet);\n  v_monk_weapon:=NOT v_unarmed_strike AND gm_s02.is_2014_monk_weapon(v_weapon);\n  v_martial_arts_die_sides:=gm_s02.monk_martial_arts_die_sides_2014(v_level);\n  IF v_unarmed_strike AND v_level>=6
+     AND translate(lower(btrim(coalesce(v_sheet->>'class',''))),'çğıöşü','cgiosu') IN ('monk','kesis') THEN
+    v_damage_magical:=true;
+  END IF;';
   IF position(v_old IN v_definition)=0 THEN RAISE EXCEPTION 'S02_MONK_MARTIAL_ARTS_PROPERTIES_ANCHOR_MISSING'; END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
