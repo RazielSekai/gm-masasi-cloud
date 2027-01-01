@@ -94,6 +94,7 @@ DECLARE
   v_damage_value integer;
   v_damage_roll integer;
   v_damage_dice jsonb;
+  v_i integer;
   v_attack jsonb;
   v_attacks jsonb:='[]'::jsonb;
   v_total_damage integer:=0;
@@ -366,7 +367,7 @@ BEGIN
     v_advantage:=EXISTS(
       SELECT 1 FROM jsonb_array_elements(coalesce(v_target.conditions,'[]'::jsonb)) c(value)
        WHERE lower(coalesce(c.value->>'condition_id',c.value->>'conditionId',c.value #>> '{}'))
-         IN ('prone','restrained','paralyzed','stunned')
+         IN ('prone','restrained','paralyzed','stunned','unconscious','blinded')
     );
     v_disadvantage:=EXISTS(
       SELECT 1 FROM jsonb_array_elements(coalesce(v_attacker.conditions,'[]'::jsonb)) c(value)
