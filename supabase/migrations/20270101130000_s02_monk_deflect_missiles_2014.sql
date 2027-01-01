@@ -35,8 +35,8 @@ CREATE TABLE gm_combat.deflect_missile_windows_2014 (
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   CONSTRAINT deflect_missile_encounter_fk
-    FOREIGN KEY (room_id,encounter_id)
-    REFERENCES gm_combat.encounters(room_id,encounter_id) ON DELETE CASCADE
+    FOREIGN KEY (encounter_id)
+    REFERENCES gm_combat.encounters(encounter_id) ON DELETE CASCADE
 );
 
 CREATE UNIQUE INDEX deflect_missile_receipt_unique_2014
