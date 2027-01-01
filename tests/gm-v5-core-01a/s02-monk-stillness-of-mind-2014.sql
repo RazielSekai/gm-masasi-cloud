@@ -154,8 +154,9 @@ BEGIN
   v_encounter_before:=v_encounter.revision;
   v_turn_before:=v_turn.revision;
 
-  PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
-  PERFORM set_config('request.jwt.claim.role','authenticated',true);
+  PERFORM set_config('request.jwt.claims',jsonb_build_object(
+    'sub',v_user_two::text,'role','authenticated'
+  )::text,true);
 
   v_result:=public.s02_monk_stillness_of_mind_v1(
     'GME2E16','fixture-invite-16',v_request_one,

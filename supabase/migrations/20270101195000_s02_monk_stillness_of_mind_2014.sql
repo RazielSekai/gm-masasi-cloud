@@ -56,8 +56,7 @@ DECLARE
   v_now timestamptz:=clock_timestamp();
   v_result jsonb;
 BEGIN
-  IF current_setting('request.jwt.claim.role',true) IS DISTINCT FROM 'authenticated'
-     OR auth.uid() IS NULL THEN
+  IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'S02_MONK_STILLNESS_AUTHENTICATED_USER_REQUIRED';
   END IF;
   IF p_request_id IS NULL
