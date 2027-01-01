@@ -2,7 +2,7 @@ name: GM Masası V5 CORE-01A CI
 
 on:
   push:
-    branches: [feature/server-authoritative-armor-class-2014-20270101, feature/core-01a, feature/v5-narrative-bridge-20261226, feature/v5-full-integration-20261226, feature/2014-extra-attack-loading, feature/scene-combatant-token-bindings, feature/2014-scene-grid-distance]
+    branches: [feature/monk-ki-patient-defense-2014-20270101, feature/server-authoritative-armor-class-2014-20270101, feature/core-01a, feature/v5-narrative-bridge-20261226, feature/v5-full-integration-20261226, feature/2014-extra-attack-loading, feature/scene-combatant-token-bindings, feature/2014-scene-grid-distance]
     paths:
       - 'supabase/functions/gm-character-save/**'
       - 'supabase/functions/_shared/character-progression/**'
@@ -421,6 +421,19 @@ jobs:
           PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20261226190000_v5_private_owner_rls_hardening.sql
           PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/private-owner-rls.sql
 
+      - name: Install existing class-feature and rest foundations in mixed fixture
+        run: |
+          for migration in \
+            20261228215113_s02_second_wind_2014.sql \
+            20261228215117_s02_paladin_lay_on_hands_2014.sql \
+            20261229020000_s02_barbarian_rage_2014.sql \
+            20261229130000_s02_hit_dice_rest_commit_v1.sql; do
+            PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f "supabase/migrations/$migration"
+          done
+
+      - name: Apply server-authoritative D&D 5e 2014 Monk Ki and Patient Defense
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270101060000_s02_monk_ki_patient_defense_2014.sql
+
       - name: Apply server-authoritative D&D 5e 2014 armor and shield AC
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270101090000_s02_combatant_armor_class_2014.sql
 
@@ -432,6 +445,9 @@ jobs:
 
       - name: Prove authoritative PC/NPC state seeding and atomic combat effect commits
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/combat-state-acceptance.sql
+
+      - name: Prove 2014 Monk Ki, Patient Defense, idempotency and short-rest recovery
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-monk-patient-defense-2014.sql
 
       - name: Prove atomic 2014 spell casting, slot/action/concentration state and rollback
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/spell-cast-acceptance.sql
