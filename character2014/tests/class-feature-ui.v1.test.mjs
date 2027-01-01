@@ -127,7 +127,7 @@ test('2014 Monk Flurry of Blows selects two targets and uses the authoritative t
 });
 
 test('Stunned STR/DEX saves display an automatic failure without a d20 result', () => {
-  assert.match(html, /result\\?\\.auto_fail===true/);
+  assert.match(html, /result\?\.auto_fail===true/);
   assert.match(html, /OTOMATİK BAŞARISIZ/);
   assert.match(html, /zar atılmadan başarısız olur/);
 });
