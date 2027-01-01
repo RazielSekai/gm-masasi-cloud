@@ -681,3 +681,7 @@ jobs:
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270101160000_s02_monk_martial_arts_2014.sql
       - name: Prove 2014 Monk Martial Arts, unarmed reach, Extra Attack and free bonus strike through Combat Owner
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-monk-martial-arts-2014.sql
+      - name: Apply server-authoritative D&D 5e 2014 Monk Stillness of Mind
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270101195000_s02_monk_stillness_of_mind_2014.sql
+      - name: Prove Monk Stillness of Mind removes one selected condition with an action and no Ki
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-monk-stillness-of-mind-2014.sql

@@ -67,6 +67,20 @@ test('2014 Monk Patient Defense uses one Ki and the bonus action through the aut
   assert.ok(html.includes('dodgeActionUsedTurns.add(usedKey)'));
 });
 
+test('2014 Monk Stillness of Mind removes one selected condition using an action and no Ki', () => {
+  assert.match(html, /if\(c\.class==='Monk'&&lv>=7\)add\('stillness_of_mind'/);
+  assert.match(html, /if\(a\.id==='stillness_of_mind'\)/);
+  assert.match(html, /data-class-feature="monk_stillness_of_mind"/);
+  assert.match(html, /data-stillness-condition="\$\{condition\}"/);
+  assert.match(html, /data-turn-resource="action"/);
+  assert.match(html, /Eylem · 7\. seviye Keşiş · Ki harcanmaz/);
+  assert.match(html, /function useMonkStillnessOfMind\(button\)/);
+  assert.match(html, /s02_monk_stillness_of_mind_v1/);
+  assert.match(html, /state\.action_used===true/);
+  assert.match(html, /app\.querySelectorAll\('\[data-class-feature="monk_stillness_of_mind"\]'\)/);
+  assert.match(html, /app\.querySelectorAll\('\[data-turn-resource="action"\]'\)/);
+});
+
 test('Monk combat panel shows Ki, martial-arts die and disabled planned controls', () => {
   assert.match(html, /function renderClassCombatResourcePanel\(c\)/);
   assert.match(html, /class-combat-resource-panel--monk/);
