@@ -190,9 +190,11 @@ BEGIN
     'status',v_window.status,'window_id',v_window.window_id,
     'encounter_id',v_window.encounter_id,'expected_revision',v_window.expected_revision,
     'attacker_actor_id',v_window.attacker_actor_id,
-    'attacker_name',(SELECT display_name FROM gm_combat.combatant_states
+    'attacker_name',coalesce((SELECT display_name FROM gm_combat.combatant_states
       WHERE room_id=v_room.id AND encounter_id=v_window.encounter_id
         AND actor_id=v_window.attacker_actor_id),
+      CASE WHEN v_window.attacker_actor_id LIKE 'gm:%' THEN 'Oyun Yöneticisi'
+           ELSE 'Saldıran yaratık' END),
     'incoming_damage',v_window.incoming_damage,'damage_type',v_window.damage_type,
     'weapon_name',v_window.weapon_name,'missile_name',v_window.missile_name,
     'catchable',v_window.catchable AND v_window.free_hand_available,
