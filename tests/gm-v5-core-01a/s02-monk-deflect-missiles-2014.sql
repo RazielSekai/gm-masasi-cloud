@@ -83,8 +83,13 @@ BEGIN
    RETURNING revision INTO v_sheet_revision;
   IF v_sheet_revision IS NULL THEN RAISE EXCEPTION 'S02_MONK_DEFLECT_MISSILES_BINDING_MISSING'; END IF;
 
+  SELECT * INTO v_binding FROM gm_s02.bindings
+   WHERE room_id=v_room AND member_id=v_pc_one AND approved_sheet IS NOT NULL
+     AND approved_revision=revision FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_MONK_DEFLECT_MISSILES_ATTACKER_BINDING_MISSING'; END IF;
   UPDATE gm_combat.combatant_states
-     SET hit_points=20,maximum_hit_points=20,temporary_hit_points=0,armor_class=14,
+     SET source_revision=v_binding.revision,sheet_snapshot=v_binding.approved_sheet,
+         hit_points=20,maximum_hit_points=20,temporary_hit_points=0,armor_class=14,
          ability_scores=v_character->'abilityScores',conditions='[]'::jsonb,dodge_active=false,
          source_revision=v_sheet_revision,sheet_snapshot=v_character,
          resource_snapshot=coalesce(resource_snapshot,'{}'::jsonb)
@@ -240,7 +245,7 @@ BEGIN
   END IF;
 
   v_apply:=public.s02_resolve_deflect_missiles_2014(
-    'GME2E16','fixture-invite-16',v_result->>'window_id'::uuid,'deflect',NULL
+    'GME2E16','fixture-invite-16',(v_result->>'window_id')::uuid,'deflect',NULL
   );
   IF v_apply->>'status'<>'deflected'
      OR (v_apply->'result'->>'damage_after_reduction')::integer<>0
@@ -255,14 +260,14 @@ BEGIN
   END IF;
 
   v_duplicate:=public.s02_resolve_deflect_missiles_2014(
-    'GME2E16','fixture-invite-16',v_result->>'window_id'::uuid,'deflect',NULL
+    'GME2E16','fixture-invite-16',(v_result->>'window_id')::uuid,'deflect',NULL
   );
   IF v_duplicate->>'status'<>'duplicate' THEN
     RAISE EXCEPTION 'S02_MONK_DEFLECT_MISSILES_REDUCTION_REPLAY_INVALID: %',v_duplicate;
   END IF;
 
   v_result:=public.s02_resolve_deflect_missiles_2014(
-    'GME2E16','fixture-invite-16',v_result->>'window_id'::uuid,'catch',NULL
+    'GME2E16','fixture-invite-16',(v_result->>'window_id')::uuid,'catch',NULL
   );
   IF v_result->>'status'<>'caught'
      OR (SELECT caught FROM gm_combat.deflect_missile_windows_2014 WHERE window_id=(v_result->>'window_id')::uuid) IS DISTINCT FROM true THEN
@@ -270,7 +275,7 @@ BEGIN
   END IF;
 
   v_result:=public.s02_resolve_deflect_missiles_2014(
-    'GME2E16','fixture-invite-16',v_result->>'window_id'::uuid,'throw',v_goblin
+    'GME2E16','fixture-invite-16',(v_result->>'window_id')::uuid,'throw',v_goblin
   );
   IF v_result->>'status'<>'thrown'
      OR v_result->'result'->>'normal_range_ft'<>'20'
@@ -291,7 +296,7 @@ BEGIN
     RAISE EXCEPTION 'S02_MONK_DEFLECT_MISSILES_KI_SYNC_INVALID';
   END IF;
   v_duplicate:=public.s02_resolve_deflect_missiles_2014(
-    'GME2E16','fixture-invite-16',v_result->>'window_id'::uuid,'throw',v_goblin
+    'GME2E16','fixture-invite-16',(v_result->>'window_id')::uuid,'throw',v_goblin
   );
   IF v_duplicate->>'status'<>'duplicate'
      OR (SELECT uses_remaining FROM gm_s02.class_feature_resources
@@ -351,7 +356,7 @@ BEGIN
   v_target_hp:=(SELECT hit_points FROM gm_combat.combatant_states
     WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_two::text);
   v_apply:=public.s02_resolve_deflect_missiles_2014(
-    'GME2E16','fixture-invite-16',v_result->>'window_id'::uuid,'pass',NULL
+    'GME2E16','fixture-invite-16',(v_result->>'window_id')::uuid,'pass',NULL
   );
   IF v_apply->>'status'<>'passed'
      OR (v_apply->'result'->>'damage_after_reduction')::integer<>2
