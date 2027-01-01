@@ -9062,6 +9062,84 @@ ${stateControlFor(entity)}`:''}
   function monkFlurryStorageKey(){
     return 'gm_s02_monk_flurry_of_blows_2014:'+String(session?.code||'').toUpperCase()+':'+String(session?.memberId||'');
   }
+  let monkStunningStrikeRequestInFlight=false;
+  async function useMonkStunningStrike(button){
+    if(monkStunningStrikeRequestInFlight||!button||button.disabled)return;
+    const receiptKey=String(button.dataset.monkStunningStrike||'');
+    const strikeIndex=Number(button.dataset.stunStrikeIndex);
+    if(!receiptKey||!Number.isInteger(strikeIndex)||strikeIndex<0||strikeIndex>2){
+      toast('Sersemletici Vuruş saldırı seçimi geçersiz.');return;
+    }
+    monkStunningStrikeRequestInFlight=true;
+    const buttons=[...app.querySelectorAll('[data-monk-stunning-strike]')];
+    buttons.forEach(item=>item.disabled=true);
+    try{
+      const receipts=readJson(weaponAttackStorageKey(),{});
+      const stored=receipts[receiptKey];
+      const attack=stored?.result;
+      if(!stored?.receipt_id||attack?.roll_kind!=='weapon_attack')
+        throw new Error('Sersemletici Vuruş için geçerli saldırı makbuzu bulunamadı.');
+      if(!['committed','duplicate'].includes(String(stored?.combatApplyResult?.status||'')))
+        throw new Error('Önce saldırı makbuzunu V5 Savaş Motoruna uygula.');
+      const prior=stored.stunningStrikeResults?.[String(strikeIndex)];
+      if(prior){
+        toast('Bu isabet için Sersemletici Vuruş zaten kullanılmış.');
+        return;
+      }
+      const state=await s02Call('s02_get_player_turn_state_v1',{
+        p_code:session.code,p_invite:session.inviteKey
+      });
+      if(state?.status!=='ok'||state.is_current_turn!==true||
+         String(state.member_id||'')!==String(session.memberId||''))
+        throw new Error('Sersemletici Vuruş yalnızca kendi etkin savaş turunda kullanılabilir.');
+      if(String(state.turn_id||'')!==String(attack.turn_id||''))
+        throw new Error('Bu saldırı başka bir tura ait; eski makbuz kullanılamaz.');
+      stored.stunningStrikeCommands=stored.stunningStrikeCommands||{};
+      const commandKey=String(strikeIndex);
+      stored.stunningStrikeCommands[commandKey]=stored.stunningStrikeCommands[commandKey]||{
+        request_id:makeProtocolUuid()
+      };
+      receipts[receiptKey]=stored;saveJson(weaponAttackStorageKey(),receipts);
+      const result=await s02Call('s02_monk_stunning_strike_v1',{
+        p_code:session.code,p_invite:session.inviteKey,
+        p_request_id:stored.stunningStrikeCommands[commandKey].request_id,
+        p_expected_encounter_revision:Number(state.encounter_revision),
+        p_expected_turn_revision:Number(state.turn_revision),
+        p_attack_receipt_id:stored.receipt_id,
+        p_strike_index:strikeIndex
+      });
+      if(!['committed','duplicate'].includes(String(result?.status||''))){
+        const codes={
+          S02_MONK_STUNNING_NO_KI_REMAINING:'Ki puanın kalmadı.',
+          S02_MONK_STUNNING_NOT_CURRENT_TURN:'Sersemletici Vuruş yalnızca kendi turunda kullanılabilir.',
+          S02_MONK_STUNNING_MELEE_HIT_REQUIRED:'Bu özellik yalnızca yakın dövüş silah isabetinde kullanılabilir.',
+          S02_MONK_STUNNING_HIT_REQUIRED:'Seçilen Flurry darbesi isabet etmedi.',
+          S02_MONK_STUNNING_TARGET_ALREADY_STUNNED:'Hedef zaten Sersemlemiş.',
+          S02_MONK_STUNNING_LEVEL_TOO_LOW:'Sersemletici Vuruş 5. seviyede açılır.'
+        };
+        throw new Error(codes[result?.error_code]||String(result?.error_code||'Sersemletici Vuruş uygulanamadı.'));
+      }
+      stored.stunningStrikeResults=stored.stunningStrikeResults||{};
+      stored.stunningStrikeResults[commandKey]=result;
+      receipts[receiptKey]=stored;saveJson(weaponAttackStorageKey(),receipts);
+      const outcome=result.feature_outcome==='stunned'
+        ?'Hedef Sersemledi'
+        :result.feature_outcome==='immune'
+          ?'Hedef Sersemletilmiş koşuluna bağışık'
+          :'Hedef Dayanıklılık kurtarışını başardı';
+      const saveText=result.feature_outcome==='immune'
+        ?'Kurtarış gerekmedi.'
+        :'Dayanıklılık '+Number(result.save_total)+' / DC '+Number(result.save_dc)+'.';
+      toast('Sersemletici Vuruş: '+outcome+'. '+saveText+' 1 Ki harcandı; kalan Ki: '+Number(result.ki_remaining)+'.');
+      await loadSnapshot(true);
+    }catch(error){
+      toast(error?.message||'Sersemletici Vuruş tamamlanamadı.');
+      try{await loadSnapshot(true);}catch(_){}
+    }finally{
+      monkStunningStrikeRequestInFlight=false;
+    }
+  }
+
   async function useMonkFlurry(button){
     if(monkFlurryRequestInFlight||!button||button.disabled)return;
     const panel=button.closest('.monk-flurry-card');
@@ -9357,7 +9435,48 @@ ${stateControlFor(entity)}`:''}
         </section>`;
       }
       if(a.id==='deflect_missiles')return '<div class="class-feature-combat-note"><strong>Mermileri Saptır</strong><small>Menzilli silah saldırısına isabet edildiğinde tepki penceresi otomatik açılır. Hasar azaltma ve füze yakalama işlemini bu pencereden yönetirsin.</small></div>';
-      if(a.id==='stunning_strike')return plannedClassFeatureButton('Sersemletici Vuruş','Yakın dövüş silah isabetinden sonra 1 Ki harca; hedef Dayanıklılık kurtarışı yapar.','İsabet sonrası · 1 Ki');
+      if(a.id==='stunning_strike'){
+        const kiState=c.classResources?.['monk.ki']||{};
+        const kiMax=Math.max(0,Math.floor(Number(kiState.max)||Number(c.level||1)));
+        const kiCurrent=Number.isInteger(Number(kiState.current))
+          ?Math.max(0,Math.min(kiMax,Number(kiState.current))):kiMax;
+        const turnId=String(economy.turnId||battle.turnId||'');
+        const receipts=readJson(weaponAttackStorageKey(),{});
+        const choices=[];
+        for(const [receiptKey,stored] of Object.entries(receipts).slice(-60)){
+          const attack=stored?.result;
+          if(attack?.roll_kind!=='weapon_attack'||!turnId||String(attack.turn_id||'')!==turnId||
+             !['committed','duplicate'].includes(String(stored?.combatApplyResult?.status||'')))continue;
+          const strikes=attack.monk_flurry===true
+            ?(Array.isArray(attack.monk_flurry_attacks)?attack.monk_flurry_attacks:[]).map((item,index)=>({
+              index:index+1,targetId:String(item?.target_actor_id||''),hit:item?.hit===true
+            }))
+            :[{index:0,targetId:String(attack.target_actor_id||''),hit:attack.hit===true&&attack.melee_weapon_attack===true}];
+          for(const strike of strikes){
+            if(!strike.hit||!strike.targetId)continue;
+            const previous=stored?.stunningStrikeResults?.[String(strike.index)]||null;
+            const target=(battle.order||[]).find(actor=>String(actor.actorId||'')===strike.targetId);
+            const targetName=String(target?.actorName||'Hedef');
+            const label=attack.monk_flurry===true
+              ?(strike.index+'. Darbe · '+targetName)
+              :(String(attack.weapon_name||'Silah')+' · '+targetName);
+            if(previous){
+              const outcome=previous.feature_outcome==='stunned'?'Sersemledi'
+                :previous.feature_outcome==='immune'?'Sersemletmeye bağışık':'Kurtarış başarılı';
+              choices.push('<span class="tag">'+esc(label)+' · '+outcome+'</span>');
+            }else{
+              choices.push('<button type="button" class="tool-chip monk-stunning-strike-use" data-monk-stunning-strike="'+esc(receiptKey)+'" data-stun-strike-index="'+strike.index+'" '+(kiCurrent<1||!economy.activeTurn||disabled?'disabled':'')+'><strong>'+esc(label)+'</strong><small>1 Ki · Dayanıklılık kurtarışı · DC '+(8+Math.floor((Number(c.level||1)-1)/4)+2+abilityMod(Number(c.abilityScores?.wis??c.abilityScores?.wisdom??10)))+'</small></button>');
+            }
+          }
+        }
+        const availability=kiCurrent>0?'Saldırı makbuzlarında bu tur gerçekleşen yakın dövüş isabetlerini seç.':'Ki puanın kalmadı.';
+        return '<section class="level-choice-card class-feature-action-card monk-stunning-strike-card">'+
+          '<div class="level-choice-head"><strong>Sersemletici Vuruş</strong><span class="tag">Keşiş · 5. seviye</span></div>'+
+          '<p class="sheet-note">Yakın dövüş silah saldırısıyla isabet ettiğinde 1 Ki harcayarak hedefi sersemletmeyi dene. Dayanıklılık kurtarışı başarısızsa hedef, senin sonraki turunun sonuna kadar Sersemlemiş olur. Bu özellik eylem veya bonus eylem harcamaz.</p>'+
+          '<div class="turn-action-variants monk-stunning-strike-choices">'+(choices.join('')||'<small class="sheet-note">Bu tur Sersemletici Vuruş kullanabileceğin onaylı bir isabet makbuzu yok.</small>')+'</div>'+
+          '<span class="turn-action-badges"><span class="tag">Ki: '+kiCurrent+'/'+kiMax+'</span><span class="tag">Kurtarış DC: '+(8+Math.floor((Number(c.level||1)-1)/4)+2+abilityMod(Number(c.abilityScores?.wis??c.abilityScores?.wisdom??10)))+'</span></span>'+
+          '<small class="sheet-note">'+availability+'</small></section>';
+      }
       if(a.id==='reckless_attack'){
         const recklessTurnId=String(economy.turnId||battle.turnId||'');
         const recklessStore=readJson(barbarianRecklessAttackStorageKey(),{});
@@ -12608,6 +12727,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     app.querySelectorAll('[data-class-feature="monk_patient_defense"]').forEach(btn=>btn.addEventListener('click',()=>useMonkPatientDefense(btn)));
     app.querySelectorAll('[data-class-feature="monk_step_wind"]').forEach(btn=>btn.addEventListener('click',()=>useMonkStepOfTheWind(btn)));
     app.querySelectorAll('[data-class-feature="monk_flurry"]').forEach(btn=>btn.addEventListener('click',()=>useMonkFlurry(btn)));
+    app.querySelectorAll('[data-monk-stunning-strike]').forEach(btn=>btn.addEventListener('click',()=>useMonkStunningStrike(btn)));
     app.querySelectorAll('[data-class-feature="second_wind"]').forEach(btn=>btn.addEventListener('click',()=>rollSecondWindRequest()));
     app.querySelectorAll('[data-class-feature="barbarian_rage"]').forEach(btn=>btn.addEventListener('click',()=>rollBarbarianRageRequest(btn)));
     app.querySelectorAll('[data-class-feature="barbarian_reckless_attack"]').forEach(btn=>btn.addEventListener('click',()=>useBarbarianRecklessAttack(btn)));
