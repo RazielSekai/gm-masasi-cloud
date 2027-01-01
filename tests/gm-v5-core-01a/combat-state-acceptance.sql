@@ -58,9 +58,77 @@ BEGIN
   SELECT * INTO v_state FROM gm_combat.combatant_states
    WHERE encounter_id=v_encounter.encounter_id AND actor_id=v_pc_one::text;
   IF v_state.hit_points<>10 OR v_state.maximum_hit_points<>10
-     OR v_state.actor_type<>'player' OR v_state.armor_class<>10 THEN
+     OR v_state.actor_type<>'player' OR v_state.armor_class<>14 THEN
     RAISE EXCEPTION 'V5_PC_COMBAT_STATE_SNAPSHOT_INVALID: %',row_to_json(v_state);
   END IF;
+
+  SELECT * INTO v_state FROM gm_combat.combatant_states
+   WHERE encounter_id=v_encounter.encounter_id AND actor_id=v_pc_two::text;
+  IF v_state.hit_points<>10 OR v_state.maximum_hit_points<>10
+     OR v_state.actor_type<>'player' OR v_state.armor_class<>16 THEN
+    RAISE EXCEPTION 'V5_PC_SHIELD_COMBAT_STATE_SNAPSHOT_INVALID: %',row_to_json(v_state);
+  END IF;
+  
+  -- Formula parity: medium/heavy armor, class/natural armor, and magic AC effects.
+  IF gm_s02.character_armor_class_2014(jsonb_build_object(
+      'class','Fighter','abilityScores',jsonb_build_object('dex',18),
+      'inventoryState',jsonb_build_object('items',jsonb_build_array(
+        jsonb_build_object('quantity',1,'equippedSlot','armor','snapshot',
+          jsonb_build_object('category','armor','armorType','Orta','ac',14,'effects','{}'::jsonb))
+      ))
+    ))<>16 THEN RAISE EXCEPTION '2014_MEDIUM_ARMOR_DEX_CAP_INVALID'; END IF;
+
+  IF gm_s02.character_armor_class_2014(jsonb_build_object(
+      'class','Fighter','abilityScores',jsonb_build_object('dex',8),
+      'inventoryState',jsonb_build_object('items',jsonb_build_array(
+        jsonb_build_object('quantity',1,'equippedSlot','armor','snapshot',
+          jsonb_build_object('category','armor','armorType','Ağır','ac',18,'effects','{}'::jsonb))
+      ))
+    ))<>18 THEN RAISE EXCEPTION '2014_HEAVY_ARMOR_AC_INVALID'; END IF;
+
+  IF gm_s02.character_armor_class_2014(jsonb_build_object(
+      'class','Barbarian','abilityScores',jsonb_build_object('dex',14,'con',16),
+      'inventoryState',jsonb_build_object('items','[]'::jsonb)
+    ))<>15 THEN RAISE EXCEPTION '2014_BARBARIAN_UNARMORED_DEFENSE_INVALID'; END IF;
+
+  IF gm_s02.character_armor_class_2014(jsonb_build_object(
+      'class','Monk','abilityScores',jsonb_build_object('dex',16,'wis',18),
+      'inventoryState',jsonb_build_object('items',jsonb_build_array(
+        jsonb_build_object('quantity',1,'equippedSlot','shield','snapshot',
+          jsonb_build_object('category','shield','ac',2,'effects','{}'::jsonb))
+      ))
+    ))<>15 THEN RAISE EXCEPTION '2014_MONK_SHIELD_INTERACTION_INVALID'; END IF;
+
+  IF gm_s02.character_armor_class_2014(jsonb_build_object(
+      'class','Sorcerer','subclass','draconic','abilityScores',jsonb_build_object('dex',16),
+      'inventoryState',jsonb_build_object('items','[]'::jsonb)
+    ))<>16 THEN RAISE EXCEPTION '2014_DRACONIC_RESILIENCE_AC_INVALID'; END IF;
+
+  IF gm_s02.character_armor_class_2014(jsonb_build_object(
+      'race','Lizardfolk','abilityScores',jsonb_build_object('dex',16),
+      'inventoryState',jsonb_build_object('items','[]'::jsonb)
+    ))<>16 THEN RAISE EXCEPTION '2014_LIZARDFOLK_NATURAL_ARMOR_INVALID'; END IF;
+
+  IF gm_s02.character_armor_class_2014(jsonb_build_object(
+      'race','Tortle','abilityScores',jsonb_build_object('dex',8),
+      'inventoryState',jsonb_build_object('items','[]'::jsonb)
+    ))<>17 THEN RAISE EXCEPTION '2014_TORTLE_NATURAL_ARMOR_INVALID'; END IF;
+
+  IF gm_s02.character_armor_class_2014(jsonb_build_object(
+      'class','Fighter','fightingStyle','Defense','abilityScores',jsonb_build_object('dex',14),
+      'inventoryState',jsonb_build_object('items',jsonb_build_array(
+        jsonb_build_object('quantity',1,'equippedSlot','armor','snapshot',
+          jsonb_build_object('category','armor','armorType','Hafif','ac',11,'effects','{}'::jsonb)),
+        jsonb_build_object('quantity',1,'equippedSlot','neck','snapshot',
+          jsonb_build_object('category','wondrous','effects',jsonb_build_object('acBonus',1,'statSet',jsonb_build_object('dex',18))))
+      ))
+    ))<>17 THEN RAISE EXCEPTION '2014_DEFENSE_STYLE_OR_MAGIC_AC_INVALID'; END IF;
+
+  IF gm_s02.character_armor_class_2014(jsonb_build_object(
+      'class','Wizard','abilityScores',jsonb_build_object('dex',10),
+      'inventoryState',jsonb_build_object('items','[]'::jsonb,
+        'activeEffects',jsonb_build_array(jsonb_build_object('effects',jsonb_build_object('acBonus',2))))
+    ))<>12 THEN RAISE EXCEPTION '2014_ACTIVE_EFFECT_AC_INVALID'; END IF;
 
   SELECT * INTO v_state FROM gm_combat.combatant_states
    WHERE encounter_id=v_encounter.encounter_id AND actor_id='npc:goblin-scout';
