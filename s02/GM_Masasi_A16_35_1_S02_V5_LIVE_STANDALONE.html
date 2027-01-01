@@ -621,6 +621,12 @@
     .class-feature-placeholder .class-feature-planned-badge{flex:0 0 auto;border:1px solid #a9824d66;border-radius:99px;padding:2px 6px;color:#d6b87d;font-size:8px;letter-spacing:.06em;text-transform:uppercase}
     .class-feature-placeholder .class-feature-planned-note{display:block;margin-top:5px;color:#8491a1;font-size:8px}
     .class-feature-placeholder .turn-action-badges{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:6px}
+    .monk-flurry-card{display:grid;gap:8px}
+    .monk-flurry-targets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+    .monk-flurry-targets label{display:grid;gap:4px;color:#b9c4d2;font-size:9px}
+    .monk-flurry-targets select{min-width:0;width:100%;background:#101722;border:1px solid #49566a;border-radius:8px;color:#e8edf5;padding:8px;font-size:11px}
+    .monk-flurry-action{border-color:#a9824d!important;background:linear-gradient(140deg,#3a2b1d,#1c2430)!important}
+    @media(max-width:430px){.monk-flurry-targets{grid-template-columns:1fr}}
     /* BG3-esintili savaş kaynakları: D&D 5e 2014 kuralları korunur. */
     .turn-economy-panel{position:sticky;top:0;z-index:8;border:1px solid #8e7047;border-radius:15px;background:linear-gradient(145deg,rgba(37,30,23,.98),rgba(15,22,31,.98));padding:12px;margin:0 0 12px;box-shadow:0 9px 24px #0006,inset 0 1px #ffffff12;backdrop-filter:blur(12px)}
     .turn-economy-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
@@ -8685,6 +8691,95 @@ ${stateControlFor(entity)}`:''}
     }
   }
 
+  let monkFlurryRequestInFlight=false;
+  function monkFlurryStorageKey(){
+    return 'gm_s02_monk_flurry_of_blows_2014:'+String(session?.code||'').toUpperCase()+':'+String(session?.memberId||'');
+  }
+  async function useMonkFlurry(button){
+    if(monkFlurryRequestInFlight||!button||button.disabled)return;
+    const panel=button.closest('.monk-flurry-card');
+    const targetOne=String(panel?.querySelector('[data-flurry-target-one]')?.value||'').trim();
+    const targetTwo=String(panel?.querySelector('[data-flurry-target-two]')?.value||'').trim();
+    if(!targetOne||!targetTwo){toast('Darbe Yağmuru için iki saldırı hedefini de seçmelisin.');return;}
+    monkFlurryRequestInFlight=true;
+    const buttons=[...app.querySelectorAll('[data-class-feature="monk_flurry"]')];
+    buttons.forEach(item=>item.disabled=true);
+    try{
+      const state=await s02Call('s02_get_player_turn_state_v1',{
+        p_code:session.code,p_invite:session.inviteKey
+      });
+      if(state?.status!=='ok')throw new Error('Darbe Yağmuru yalnızca etkin savaşta kullanılabilir.');
+      if(String(state.member_id||'')!==String(session.memberId||''))throw new Error('Oyuncu kimliği sunucu tur bilgisiyle eşleşmiyor.');
+      if(state.is_current_turn!==true)throw new Error('Darbe Yağmuru yalnızca kendi savaş turunda kullanılabilir.');
+      if(state.bonus_action_used===true)throw new Error('Bu tur bonus eylemini zaten kullandın.');
+      if(state.action_used!==true||Number(state.attack_action_attacks_total||0)<1||
+         Number(state.attack_action_attacks_remaining||0)!==0){
+        throw new Error('Önce Saldırı eylemini ve Ekstra Saldırı dâhil tüm saldırılarını tamamlamalısın.');
+      }
+      const kiState=snapshot?.players?.find(p=>String(p.id)===String(session.memberId))?.character?.classResources?.['monk.ki'];
+      if(Number.isInteger(Number(kiState?.current))&&Number(kiState.current)<1)throw new Error('Ki puanın kalmadı.');
+      const storeKey=monkFlurryStorageKey();
+      const requests=readJson(storeKey,{});
+      const requestKey=[state.encounter_id,state.turn_id,'flurry',targetOne,targetTwo].join(':');
+      let saved=requests[requestKey];
+      if(!saved||!saved.request_id||['committed','duplicate','conflict','rejected'].includes(String(saved.combatApplyResult?.status||''))){
+        saved={request_id:makeProtocolUuid(),created_at:new Date().toISOString(),status:'pending',
+          target_one:targetOne,target_two:targetTwo};
+        requests[requestKey]=saved;
+        const keys=Object.keys(requests);
+        if(keys.length>12)for(const key of keys.slice(0,keys.length-12))delete requests[key];
+        saveJson(storeKey,requests);
+      }
+      let stored=saved.receipt||null;
+      if(!stored){
+        const result=await s02Call('s02_monk_flurry_v1',{
+          p_code:session.code,p_invite:session.inviteKey,
+          p_request_id:saved.request_id,
+          p_expected_encounter_revision:Number(state.encounter_revision),
+          p_expected_turn_revision:Number(state.turn_revision),
+          p_target_one:targetOne,p_target_two:targetTwo
+        });
+        if(!['committed','duplicate'].includes(String(result?.status||'') )||
+           !result?.receipt_id||result?.result?.roll_kind!=='weapon_attack'||
+           result?.result?.monk_flurry!==true){
+          const codes={
+            S02_MONK_FLURRY_ATTACK_ACTION_NOT_COMPLETE:'Önce Saldırı eylemindeki bütün saldırılarını bitirmelisin.',
+            S02_MONK_FLURRY_TARGET_OUT_OF_REACH:'Seçtiğin hedeflerden biri 5 fit menzilinde değil.',
+            S02_MONK_FLURRY_NO_KI_REMAINING:'Ki puanın kalmadı.',
+            S02_MONK_FLURRY_BONUS_ACTION_ALREADY_SPENT:'Bu tur bonus eylemini zaten kullandın.',
+            S02_MONK_FLURRY_NOT_CURRENT_TURN:'Darbe Yağmuru yalnızca kendi turunda kullanılabilir.'
+          };
+          throw new Error(codes[result?.error_code]||String(result?.error_code||'Darbe Yağmuru makbuzu oluşturulamadı.'));
+        }
+        stored=result;
+        saved.receipt=stored;saved.status=result.status;
+        requests[requestKey]=saved;saveJson(storeKey,requests);
+        s02Show(result.result);
+      }
+      const attackKey='monk-flurry:'+requestKey;
+      const weaponReceipts=readJson(weaponAttackStorageKey(),{});
+      let weaponStored=weaponReceipts[attackKey]||stored;
+      if(!weaponReceipts[attackKey]){
+        weaponReceipts[attackKey]=weaponStored;
+        saveJson(weaponAttackStorageKey(),weaponReceipts);
+      }
+      const applied=await applyWeaponAttackReceipt({key:attackKey},weaponStored);
+      saved.combatApplyResult=applied;
+      saved.status=applied.status;
+      requests[requestKey]=saved;saveJson(storeKey,requests);
+      const resultAttacks=Array.isArray(stored.result?.monk_flurry_attacks)?stored.result.monk_flurry_attacks:[];
+      const hitCount=resultAttacks.filter(x=>x?.hit===true).length;
+      toast('Darbe Yağmuru tamamlandı: '+hitCount+'/2 isabet · 1 Ki harcandı · Kalan Ki: '+Number(applied.combat_result?.monk_flurry?.ki_remaining??applied.combat_result?.ki_remaining??stored.result?.ki_remaining_before-1)+' · Bonus eylem tüketildi.');
+      await loadSnapshot(true);
+    }catch(error){
+      toast(error?.message||'Darbe Yağmuru kullanılamadı.');
+      try{await loadSnapshot(true);}catch(_){}
+      buttons.forEach(item=>{item.disabled=false;});
+    }finally{
+      monkFlurryRequestInFlight=false;
+    }
+  }
+
   function queueTurnComposerUse(button,promptOverride=''){
     const form=app.querySelector('#actionForm');const box=form?.querySelector('textarea[name="action"]');if(!form||!box){toast('Hamle alanı bulunamadı.');return;}
     const prompt=String(promptOverride||button.dataset.quickAction||button.dataset.turnQueue||'').trim();if(!prompt)return;
@@ -8838,7 +8933,30 @@ ${stateControlFor(entity)}`:''}
       if(a.id==='sneak_attack')return '';
 
       const resource=classActionTurnResource(a.id);const battle=currentRoomCombatState(room);const economy=turnEconomyForPlayer(c,battle,playerId,room?.turn_no);const dodgeTurnKey=[session?.code,session?.memberId,battle.round,battle.turnIndex].join(':');const dodgeUsedInTurn=dodgeActionUsedTurns.has(dodgeTurnKey);const disabled=(resource==='action'&&!economy.actionAvailable)||(resource==='bonus'&&!economy.bonusActionAvailable)||((resource==='action'||resource==='bonus')&&!economy.activeTurn)||(resource==='action'&&dodgeUsedInTurn);
-      if(a.id==='flurry')return plannedClassFeatureButton('Darbe Yağmuru','Saldırı eyleminden sonra bonus eylemle iki silahsız saldırı yap. Her kullanımda 1 Ki harca.','Bonus eylem · 1 Ki');
+      if(a.id==='flurry'){
+        const kiState=c.classResources?.['monk.ki'];
+        const kiMax=Math.max(0,Math.floor(Number(kiState?.max)||Number(c.level||1)));
+        const kiCurrent=Number.isInteger(Number(kiState?.current))
+          ?Math.max(0,Math.min(kiMax,Number(kiState.current))):kiMax;
+        const targets=(battle.order||[]).filter(actor=>String(actor.actorId||'')!==String(playerId||''));
+        const targetOptions=targets.map(actor=>`<option value="${esc(actor.actorId)}">${esc(actor.actorName)} · ${actor.actorType==='npc'?'Yaratık':'Oyuncu'}</option>`).join('');
+        const unavailable=!targets.length||kiCurrent<1||disabled;
+        const turnTargetOptions=targetOptions||'<option value="">Sahnede başka savaşçı yok</option>';
+        return `<section class="level-choice-card class-feature-action-card monk-flurry-card">
+          <div class="level-choice-head"><strong>Darbe Yağmuru</strong><span class="tag">Keşiş · 2. seviye</span></div>
+          <p class="sheet-note">Saldırı eylemindeki bütün saldırılarını tamamladıktan sonra bonus eylemle iki silahsız saldırı yap. Her iki saldırı da 5 fit menzil, isabet, zırh ve kurtarma kurallarıyla sunucuda hesaplanır. 1 Ki harcar.</p>
+          <div class="monk-flurry-targets">
+            <label>İlk saldırı hedefi<select data-flurry-target-one ${targets.length?'':'disabled'}><option value="">Hedef seç</option>${turnTargetOptions}</select></label>
+            <label>İkinci saldırı hedefi<select data-flurry-target-two ${targets.length?'':'disabled'}><option value="">Hedef seç</option>${turnTargetOptions}</select></label>
+          </div>
+          <button type="button" class="tool-chip monk-flurry-action" data-class-feature="monk_flurry" data-turn-resource="bonus" data-turn-label="Darbe Yağmuru" ${unavailable?'disabled':''}>
+            <strong>Darbe Yağmurunu Kullan</strong>
+            <small>2 silahsız saldırı · Bonus eylem · 1 Ki</small>
+            <span class="turn-action-badges">${turnCostBadgeHtml('bonus','Bonus eylem')}<span class="tag">Ki: ${kiCurrent}/${kiMax}</span></span>
+          </button>
+          <small class="sheet-note">İki hedef aynı yaratık olabilir. Hedeflerin 5 fit içinde ve sahne haritasında bulunması gerekir. Sunucu, Saldırı eyleminin tamamlandığını ayrıca doğrular.</small>
+        </section>`;
+      }
       if(a.id==='step_wind')return plannedClassFeatureButton('Rüzgârın Adımı','1 Ki harcayarak bonus eylemle Atıl veya Çekil yap; tur sonuna kadar sıçrama mesafeni ikiye katla.','Bonus eylem · 1 Ki');
       if(a.id==='deflect_missiles')return plannedClassFeatureButton('Mermileri Saptır','Menzilli silah saldırısının hasarını tepkiyle azalt; mermiyi geri fırlatırken 1 Ki harca.','Tepki · Koşullu 1 Ki');
       if(a.id==='stunning_strike')return plannedClassFeatureButton('Sersemletici Vuruş','Yakın dövüş silah isabetinden sonra 1 Ki harca; hedef Dayanıklılık kurtarışı yapar.','İsabet sonrası · 1 Ki');
@@ -12083,6 +12201,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     app.querySelectorAll('[data-cunning-action]').forEach(btn=>btn.addEventListener('click',()=>useCunningAction(btn)));
     app.querySelectorAll('[data-dodge-action]').forEach(btn=>btn.addEventListener('click',()=>useDodgeAction(btn)));
     app.querySelectorAll('[data-class-feature="monk_patient_defense"]').forEach(btn=>btn.addEventListener('click',()=>useMonkPatientDefense(btn)));
+    app.querySelectorAll('[data-class-feature="monk_flurry"]').forEach(btn=>btn.addEventListener('click',()=>useMonkFlurry(btn)));
     app.querySelectorAll('[data-class-feature="second_wind"]').forEach(btn=>btn.addEventListener('click',()=>rollSecondWindRequest()));
     app.querySelectorAll('[data-class-feature="barbarian_rage"]').forEach(btn=>btn.addEventListener('click',()=>rollBarbarianRageRequest(btn)));
     app.querySelectorAll('[data-class-feature="lay_on_hands"]').forEach(btn=>btn.addEventListener('click',()=>rollLayOnHandsRequest(btn)));
