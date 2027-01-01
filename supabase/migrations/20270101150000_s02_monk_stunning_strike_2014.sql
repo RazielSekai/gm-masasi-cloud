@@ -174,10 +174,12 @@ BEGIN
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
-  v_old:=E'  IF v_reckless_attack_outgoing OR v_reckless_attack_incoming THEN\n'
+  v_old:='  v_natural_a:=1+floor(random()*20)::integer;';
+  v_new:=E'  IF EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(v_target.conditions,''[]''::jsonb)) condition(value)\n'
+    ||E'      WHERE lower(coalesce(condition.value->>''condition_id'',condition.value->>''conditionId'',condition.value #>> ''{}''))=''stunned'') THEN\n'
     ||E'    v_mode:=gm_s02.reckless_attack_roll_mode_2014(v_mode,true);\n'
     ||E'  END IF;\n'
-    ||E'  v_natural_a:=1+floor(random()*20)::integer;';
+    ||v_old;';
   v_new:=E'  IF v_reckless_attack_outgoing OR v_reckless_attack_incoming THEN\n'
     ||E'    v_mode:=gm_s02.reckless_attack_roll_mode_2014(v_mode,true);\n'
     ||E'  END IF;\n'
@@ -229,10 +231,12 @@ BEGIN
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
-  v_old:=E'  IF v_reckless_attack_incoming THEN\n'
+  v_old:='  v_natural_a:=1+floor(random()*20)::integer;';
+  v_new:=E'  IF EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(v_target.conditions,''[]''::jsonb)) condition(value)\n'
+    ||E'      WHERE lower(coalesce(condition.value->>''condition_id'',condition.value->>''conditionId'',condition.value #>> ''{}''))=''stunned'') THEN\n'
     ||E'    v_mode:=gm_s02.reckless_attack_roll_mode_2014(v_mode,true);\n'
     ||E'  END IF;\n'
-    ||E'  v_natural_a:=1+floor(random()*20)::integer;';
+    ||v_old;';
   v_new:=E'  IF v_reckless_attack_incoming THEN\n'
     ||E'    v_mode:=gm_s02.reckless_attack_roll_mode_2014(v_mode,true);\n'
     ||E'  END IF;\n'
