@@ -101,6 +101,30 @@ BEGIN
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
      AND actor_id IN ('npc:goblin-scout','npc:bandit');
 
+  UPDATE gm_combat.combatant_states
+     SET sheet_snapshot=jsonb_set(
+           jsonb_set(coalesce(sheet_snapshot,'{}'::jsonb),'{statBlock}',
+             coalesce(sheet_snapshot->'statBlock','{}'::jsonb),true),
+           '{statBlock,size}',
+           to_jsonb(CASE actor_id WHEN 'npc:goblin-scout' THEN 'Small' ELSE 'Medium' END),
+           true
+         ),
+         state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+     AND actor_id IN ('npc:goblin-scout','npc:bandit');
+
+  INSERT INTO gm_combat.combatant_reaction_states(
+    room_id,encounter_id,actor_id,actor_type,reaction_available,
+    last_spent_at,last_refreshed_round,last_refreshed_turn_index
+  )
+  SELECT c.room_id,c.encounter_id,c.actor_id,c.actor_type,true,NULL,1,0
+    FROM gm_combat.combatant_states c
+   WHERE c.room_id=v_room AND c.encounter_id=v_encounter.encounter_id
+     AND c.actor_id IN ('npc:goblin-scout','npc:bandit')
+  ON CONFLICT(encounter_id,actor_id) DO UPDATE
+     SET reaction_available=true,last_spent_at=NULL,
+         revision=gm_combat.combatant_reaction_states.revision+1,updated_at=clock_timestamp();
+
   INSERT INTO gm_combat.combatant_reaction_states(
     room_id,encounter_id,actor_id,actor_type,reaction_available,
     last_spent_at,last_refreshed_round,last_refreshed_turn_index
