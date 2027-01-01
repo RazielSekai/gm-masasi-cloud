@@ -81,6 +81,15 @@ test('2014 Monk Stillness of Mind removes one selected condition using an action
   assert.match(html, /app\.querySelectorAll\('\[data-turn-resource="action"\]'\)/);
 });
 
+test('2014 Monk progression labels match the canonical 5eTürkçe terms for Evasion and Stillness', () => {
+  assert.ok(html.includes('"7":["Sıyrılma","Zihnin Durgunluğu"]'));
+  assert.ok(html.includes('"2":["Ki","Zırhsız Hareket (+10 ft)"]'));
+  assert.ok(html.includes('"5":["Ekstra Saldırı","Sersemleten Darbe"]'));
+  assert.ok(html.includes('"20":["Kusursuz Ruh"]'));
+  assert.ok(html.includes("add('stunning_strike','Sersemleten Darbe'"));
+  assert.ok(html.includes("add('deflect_missiles','Misilleri Saptır'"));
+});
+
 test('Monk combat panel shows Ki, martial-arts die and disabled planned controls', () => {
   assert.match(html, /function renderClassCombatResourcePanel\(c\)/);
   assert.match(html, /class-combat-resource-panel--monk/);
