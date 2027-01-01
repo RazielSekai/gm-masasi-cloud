@@ -30,23 +30,23 @@ BEGIN
   v_definition:=pg_get_functiondef(
     'public.gm_v5_apply_combat_effects_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,uuid,uuid,text,text,jsonb)'::regprocedure
   );
-  v_old:=E'          v_conditions:=v_conditions||jsonb_build_array(jsonb_build_object(\\n'
-    ||E'            ''id'',p_operation_id::text||'':''||(v_seq+1)::text,\\n'
-    ||E'            ''condition_id'',v_condition,''applied_by'',''gm-v5-combat-owner'',\\n'
-    ||E'            ''applied_at_round'',coalesce((v_encounter.initiative_state->>''round'')::integer,1)\\n'
+  v_old:=E'          v_conditions:=v_conditions||jsonb_build_array(jsonb_build_object(\n'
+    ||E'            ''id'',p_operation_id::text||'':''||(v_seq+1)::text,\n'
+    ||E'            ''condition_id'',v_condition,''applied_by'',''gm-v5-combat-owner'',\n'
+    ||E'            ''applied_at_round'',coalesce((v_encounter.initiative_state->>''round'')::integer,1)\n'
     ||E'          ));';
-  v_new:=E'          v_conditions:=v_conditions||jsonb_build_array(\\n'
-    ||E'            jsonb_build_object(\\n'
-    ||E'              ''id'',p_operation_id::text||'':''||(v_seq+1)::text,\\n'
-    ||E'              ''condition_id'',v_condition,''applied_by'',''gm-v5-combat-owner'',\\n'
-    ||E'              ''applied_at_round'',coalesce((v_encounter.initiative_state->>''round'')::integer,1)\\n'
-    ||E'            )||jsonb_strip_nulls(jsonb_build_object(\\n'
-    ||E'              ''source_actor_id'',nullif(v_effect->>''source_actor_id'',''''),\\n'
-    ||E'              ''source_turn_id'',nullif(v_effect->>''source_turn_id'',''''),\\n'
-    ||E'              ''expires_at_source_turn_end'',CASE\\n'
-    ||E'                WHEN coalesce((v_effect->>''expires_at_source_turn_end'')::boolean,false) THEN true\\n'
-    ||E'                ELSE NULL END\\n'
-    ||E'            ))\\n'
+  v_new:=E'          v_conditions:=v_conditions||jsonb_build_array(\n'
+    ||E'            jsonb_build_object(\n'
+    ||E'              ''id'',p_operation_id::text||'':''||(v_seq+1)::text,\n'
+    ||E'              ''condition_id'',v_condition,''applied_by'',''gm-v5-combat-owner'',\n'
+    ||E'              ''applied_at_round'',coalesce((v_encounter.initiative_state->>''round'')::integer,1)\n'
+    ||E'            )||jsonb_strip_nulls(jsonb_build_object(\n'
+    ||E'              ''source_actor_id'',nullif(v_effect->>''source_actor_id'',''''),\n'
+    ||E'              ''source_turn_id'',nullif(v_effect->>''source_turn_id'',''''),\n'
+    ||E'              ''expires_at_source_turn_end'',CASE\n'
+    ||E'                WHEN coalesce((v_effect->>''expires_at_source_turn_end'')::boolean,false) THEN true\n'
+    ||E'                ELSE NULL END\n'
+    ||E'            ))\n'
     ||E'          ));';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_MONK_STUNNING_COMBAT_CONDITION_METADATA_ANCHOR_MISSING';
@@ -157,43 +157,43 @@ BEGIN
   v_definition:=pg_get_functiondef(
     'public.s02_roll_gm_weapon_attack_v1(text,text,integer)'::regprocedure
   );
-  v_old:=E'  IF NOT FOUND OR v_attacker.actor_type<>''player'' THEN\\n'
-    ||E'    RAISE EXCEPTION ''S02_ATTACK_ACTOR_NOT_IN_ENCOUNTER'';\\n'
+  v_old:=E'  IF NOT FOUND OR v_attacker.actor_type<>''player'' THEN\n'
+    ||E'    RAISE EXCEPTION ''S02_ATTACK_ACTOR_NOT_IN_ENCOUNTER'';\n'
     ||E'  END IF;';
-  v_new:=v_old||E'\\n  IF EXISTS (\\n'
-    ||E'    SELECT 1 FROM jsonb_array_elements(coalesce(v_attacker.conditions,''[]''::jsonb)) condition(value)\\n'
-    ||E'     WHERE lower(coalesce(condition.value->>''condition_id'',condition.value->>''conditionId'',condition.value #>> ''{}''))\\n'
-    ||E'       IN (''incapacitated'',''unconscious'',''paralyzed'',''petrified'',''stunned'')\\n'
+  v_new:=v_old||E'\n  IF EXISTS (\n'
+    ||E'    SELECT 1 FROM jsonb_array_elements(coalesce(v_attacker.conditions,''[]''::jsonb)) condition(value)\n'
+    ||E'     WHERE lower(coalesce(condition.value->>''condition_id'',condition.value->>''conditionId'',condition.value #>> ''{}''))\n'
+    ||E'       IN (''incapacitated'',''unconscious'',''paralyzed'',''petrified'',''stunned'')\n'
     ||E'  ) THEN RAISE EXCEPTION ''S02_ATTACK_ACTOR_CANNOT_ACT''; END IF;';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_MONK_STUNNING_WEAPON_ACTOR_GUARD_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
-  v_old:=E'  IF v_reckless_attack_outgoing OR v_reckless_attack_incoming THEN\\n'
-    ||E'    v_mode:=gm_s02.reckless_attack_roll_mode_2014(v_mode,true);\\n'
-    ||E'  END IF;\\n'
+  v_old:=E'  IF v_reckless_attack_outgoing OR v_reckless_attack_incoming THEN\n'
+    ||E'    v_mode:=gm_s02.reckless_attack_roll_mode_2014(v_mode,true);\n'
+    ||E'  END IF;\n'
     ||E'  v_natural_a:=1+floor(random()*20)::integer;';
-  v_new:=E'  IF v_reckless_attack_outgoing OR v_reckless_attack_incoming THEN\\n'
-    ||E'    v_mode:=gm_s02.reckless_attack_roll_mode_2014(v_mode,true);\\n'
-    ||E'  END IF;\\n'
-    ||E'  IF EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(v_target.conditions,''[]''::jsonb)) condition(value)\\n'
-    ||E'      WHERE lower(coalesce(condition.value->>''condition_id'',condition.value->>''conditionId'',condition.value #>> ''{}''))=''stunned'') THEN\\n'
-    ||E'    v_mode:=gm_s02.reckless_attack_roll_mode_2014(v_mode,true);\\n'
-    ||E'  END IF;\\n'
+  v_new:=E'  IF v_reckless_attack_outgoing OR v_reckless_attack_incoming THEN\n'
+    ||E'    v_mode:=gm_s02.reckless_attack_roll_mode_2014(v_mode,true);\n'
+    ||E'  END IF;\n'
+    ||E'  IF EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(v_target.conditions,''[]''::jsonb)) condition(value)\n'
+    ||E'      WHERE lower(coalesce(condition.value->>''condition_id'',condition.value->>''conditionId'',condition.value #>> ''{}''))=''stunned'') THEN\n'
+    ||E'    v_mode:=gm_s02.reckless_attack_roll_mode_2014(v_mode,true);\n'
+    ||E'  END IF;\n'
     ||E'  v_natural_a:=1+floor(random()*20)::integer;';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_MONK_STUNNING_WEAPON_ADVANTAGE_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
-  v_old:=E'  INSERT INTO gm_s02.receipts(id,permit_id,room_id,member_id,action_id,turn_no,result,expires_at)\\n';
-  v_new:=E'  v_request_result:=jsonb_set(v_request_result,''{result}'',\\n'
-    ||E'    (v_request_result->''result'')||jsonb_build_object(\\n'
-    ||E'      ''melee_weapon_attack'',(NOT v_ranged AND NOT v_thrown_attack),\\n'
-    ||E'      ''turn_id'',(SELECT turn_id FROM gm_combat.turn_economy\\n'
-    ||E'        WHERE room_id=v_room.id AND encounter_id=v_encounter.encounter_id AND actor_id=v_member::text)\\n'
-    ||E'    ),true);\\n'
+  v_old:=E'  INSERT INTO gm_s02.receipts(id,permit_id,room_id,member_id,action_id,turn_no,result,expires_at)\n';
+  v_new:=E'  v_request_result:=jsonb_set(v_request_result,''{result}'',\n'
+    ||E'    (v_request_result->''result'')||jsonb_build_object(\n'
+    ||E'      ''melee_weapon_attack'',(NOT v_ranged AND NOT v_thrown_attack),\n'
+    ||E'      ''turn_id'',(SELECT turn_id FROM gm_combat.turn_economy\n'
+    ||E'        WHERE room_id=v_room.id AND encounter_id=v_encounter.encounter_id AND actor_id=v_member::text)\n'
+    ||E'    ),true);\n'
     ||v_old;
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_MONK_STUNNING_WEAPON_RECEIPT_ANCHOR_MISSING';
@@ -212,30 +212,30 @@ BEGIN
   v_definition:=pg_get_functiondef(
     'public.s02_roll_gm_spell_attack_v1(text,text,integer)'::regprocedure
   );
-  v_old:=E'  IF NOT FOUND OR v_attacker.actor_type<>''player'' THEN\\n'
-    ||E'    RAISE EXCEPTION ''S02_SPELL_ATTACK_ACTOR_NOT_IN_ENCOUNTER'';\\n'
+  v_old:=E'  IF NOT FOUND OR v_attacker.actor_type<>''player'' THEN\n'
+    ||E'    RAISE EXCEPTION ''S02_SPELL_ATTACK_ACTOR_NOT_IN_ENCOUNTER'';\n'
     ||E'  END IF;';
-  v_new:=v_old||E'\\n  IF EXISTS (\\n'
-    ||E'    SELECT 1 FROM jsonb_array_elements(coalesce(v_attacker.conditions,''[]''::jsonb)) condition(value)\\n'
-    ||E'     WHERE lower(coalesce(condition.value->>''condition_id'',condition.value->>''conditionId'',condition.value #>> ''{}''))\\n'
-    ||E'       IN (''incapacitated'',''unconscious'',''paralyzed'',''petrified'',''stunned'')\\n'
+  v_new:=v_old||E'\n  IF EXISTS (\n'
+    ||E'    SELECT 1 FROM jsonb_array_elements(coalesce(v_attacker.conditions,''[]''::jsonb)) condition(value)\n'
+    ||E'     WHERE lower(coalesce(condition.value->>''condition_id'',condition.value->>''conditionId'',condition.value #>> ''{}''))\n'
+    ||E'       IN (''incapacitated'',''unconscious'',''paralyzed'',''petrified'',''stunned'')\n'
     ||E'  ) THEN RAISE EXCEPTION ''S02_SPELL_ATTACK_ACTOR_CANNOT_ACT''; END IF;';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_MONK_STUNNING_SPELL_ACTOR_GUARD_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
-  v_old:=E'  IF v_reckless_attack_incoming THEN\\n'
-    ||E'    v_mode:=gm_s02.reckless_attack_roll_mode_2014(v_mode,true);\\n'
-    ||E'  END IF;\\n'
+  v_old:=E'  IF v_reckless_attack_incoming THEN\n'
+    ||E'    v_mode:=gm_s02.reckless_attack_roll_mode_2014(v_mode,true);\n'
+    ||E'  END IF;\n'
     ||E'  v_natural_a:=1+floor(random()*20)::integer;';
-  v_new:=E'  IF v_reckless_attack_incoming THEN\\n'
-    ||E'    v_mode:=gm_s02.reckless_attack_roll_mode_2014(v_mode,true);\\n'
-    ||E'  END IF;\\n'
-    ||E'  IF EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(v_target.conditions,''[]''::jsonb)) condition(value)\\n'
-    ||E'      WHERE lower(coalesce(condition.value->>''condition_id'',condition.value->>''conditionId'',condition.value #>> ''{}''))=''stunned'') THEN\\n'
-    ||E'    v_mode:=gm_s02.reckless_attack_roll_mode_2014(v_mode,true);\\n'
-    ||E'  END IF;\\n'
+  v_new:=E'  IF v_reckless_attack_incoming THEN\n'
+    ||E'    v_mode:=gm_s02.reckless_attack_roll_mode_2014(v_mode,true);\n'
+    ||E'  END IF;\n'
+    ||E'  IF EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(v_target.conditions,''[]''::jsonb)) condition(value)\n'
+    ||E'      WHERE lower(coalesce(condition.value->>''condition_id'',condition.value->>''conditionId'',condition.value #>> ''{}''))=''stunned'') THEN\n'
+    ||E'    v_mode:=gm_s02.reckless_attack_roll_mode_2014(v_mode,true);\n'
+    ||E'  END IF;\n'
     ||E'  v_natural_a:=1+floor(random()*20)::integer;';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_MONK_STUNNING_SPELL_ADVANTAGE_ANCHOR_MISSING';
