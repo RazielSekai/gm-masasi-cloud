@@ -5163,7 +5163,7 @@ window.GMSceneAssetManifest=window.GMSceneAssetManifest||{manifestVersion:1,asse
     if(!request?.key||!stored?.receipt_id||attack?.roll_kind!=='weapon_attack')
       throw new Error('Uygulanacak geçerli S-02 saldırı makbuzu bulunamadı.');
     const previous=stored.combatApplyResult;
-    if(previous?.status==='committed'||previous?.status==='duplicate'||previous?.status==='pending_reaction')return previous;
+    if(previous?.status==='committed'||previous?.status==='duplicate')return previous;
     if(previous?.status==='conflict'||previous?.status==='rejected')
       throw new Error('Bu saldırı makbuzu uygulanmadı: '+String(previous.error_code||previous.status));
     await s02Ready();
