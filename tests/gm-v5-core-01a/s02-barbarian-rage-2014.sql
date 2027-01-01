@@ -689,16 +689,28 @@ BEGIN
          updated_at=clock_timestamp()
    WHERE room_id=v_room AND encounter_id=v_encounter;
   UPDATE public.dnd_players
-     SET character=jsonb_set(coalesce(character,'{}'::jsonb),'{inventoryState}',
-       jsonb_build_object('items',jsonb_build_array(jsonb_build_object(
+     SET character=jsonb_set(
+       jsonb_set(
+         jsonb_set(coalesce(character,'{}'::jsonb),'{armorProficiencies}',
+           jsonb_build_array('light','medium'),true),
+         '{classArmorProficiencies}',jsonb_build_array('light','medium'),true
+       ),
+       '{inventoryState}',jsonb_build_object('items',jsonb_build_array(jsonb_build_object(
          'equippedSlot','armor','snapshot',jsonb_build_object('armorType','heavy')
-       ))),true)
+       ))),true
+     )
    WHERE id=v_player_two AND room_id=v_room AND role='player';
   UPDATE gm_s02.bindings
-     SET approved_sheet=jsonb_set(coalesce(approved_sheet,'{}'::jsonb),'{inventoryState}',
-       jsonb_build_object('items',jsonb_build_array(jsonb_build_object(
+     SET approved_sheet=jsonb_set(
+       jsonb_set(
+         jsonb_set(coalesce(approved_sheet,'{}'::jsonb),'{armorProficiencies}',
+           jsonb_build_array('light','medium'),true),
+         '{classArmorProficiencies}',jsonb_build_array('light','medium'),true
+       ),
+       '{inventoryState}',jsonb_build_object('items',jsonb_build_array(jsonb_build_object(
          'equippedSlot','armor','snapshot',jsonb_build_object('armorType','heavy')
-       ))),true)
+       ))),true
+     )
    WHERE room_id=v_room AND member_id=v_player_two;
   SELECT revision INTO v_sheet_revision FROM gm_s02.bindings
    WHERE room_id=v_room AND member_id=v_player_two;
