@@ -10,6 +10,7 @@ import {
   DEFAULT_GEMINI_TIMEOUT_MS,
 } from "../gm-orchestrator/handler.ts";
 
+import { isValidDeflectMissileEffect } from "./gm-deflect-missiles-contract.ts";
 import { digestJcs, ownerRequestDigest, type OwnerDigestInput } from "./gm-v5-canonical.ts";
 import { signRuntimeAttestation, verifyRuntimeAttestation } from "./gm-v5-attestation.ts";
 import {
