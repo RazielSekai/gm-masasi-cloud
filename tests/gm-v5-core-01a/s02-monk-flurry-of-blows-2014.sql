@@ -31,6 +31,7 @@ DECLARE
   v_hp_bandit integer;
   v_expected_goblin integer;
   v_expected_bandit integer;
+  v_expected_outcome text;
   v_caught boolean;
   v_apply_request_id uuid:='ea200000-0000-4000-8000-000000000001';
   v_apply_command_id uuid:='ea300000-0000-4000-8000-000000000001';
@@ -242,8 +243,9 @@ BEGIN
     v_apply_request_id,'monk-flurry-apply-2014-001',
     'sha256:'||repeat('a',64),(v_result->>'receipt_id')::uuid
   );
+  v_expected_outcome:=CASE WHEN v_expected_goblin+v_expected_bandit>0 THEN 'hit' ELSE 'miss' END;
   IF v_apply->>'status'<>'committed'
-     OR v_apply->>'attack_outcome'<>CASE WHEN v_expected_goblin+v_expected_bandit>0 THEN 'hit' ELSE 'miss' END
+     OR v_apply->>'attack_outcome' IS DISTINCT FROM v_expected_outcome
      OR v_apply->'attack_result'->>'monk_flurry'<>'true'
      OR v_apply->'combat_result'->>'status'<>'committed' THEN
     RAISE EXCEPTION 'V5_MONK_FLURRY_OWNER_APPLY_INVALID: %',v_apply;
