@@ -12,6 +12,7 @@ import {
   signRuntimeAttestation,
   type RuntimeAttestation,
 } from "../_shared/gm-v5-attestation.ts";
+import { isValidDeflectMissileEffect } from "../_shared/gm-deflect-missiles-contract.ts";
 import {
   NARRATIVE_BRIDGE_AUDIENCE,
   NARRATIVE_BRIDGE_CAPABILITIES,
@@ -566,7 +567,7 @@ function validateCommand(value: unknown): RuntimeCommand {
     }
     const allowedEffectKeys = [
       "type", "target_actor_id", "source_actor_id", "amount", "damage_type",
-      "magical", "nonmagical_weapon", "condition_id",
+      "magical", "nonmagical_weapon", "condition_id", "missile_context",
     ];
     const damageTypes = new Set([
       "acid", "bludgeoning", "cold", "fire", "force", "lightning",
@@ -590,6 +591,9 @@ function validateCommand(value: unknown): RuntimeCommand {
            (raw.magical !== undefined && typeof raw.magical !== "boolean") ||
            (raw.nonmagical_weapon !== undefined && typeof raw.nonmagical_weapon !== "boolean"))) {
         throw new Error("COMBAT_DAMAGE_EFFECT_INVALID");
+      }
+      if (raw.missile_context !== undefined && !isValidDeflectMissileEffect(raw)) {
+        throw new Error("COMBAT_DEFLECT_MISSILES_ATTACK_CONTEXT_INVALID");
       }
       if ((raw.type === "condition_add" || raw.type === "condition_remove") &&
           (typeof raw.condition_id !== "string" || !/^[a-z0-9_ -]{1,60}$/i.test(raw.condition_id))) {

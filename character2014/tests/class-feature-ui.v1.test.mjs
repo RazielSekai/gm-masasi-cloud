@@ -75,7 +75,9 @@ test('Monk combat panel shows Ki, martial-arts die and disabled planned controls
   assert.match(html, /Dövüş Sanatları zarı/);
   assert.match(html, /if\(a\.id==='flurry'\)\{/);
   assert.match(html, /if\(a\.id==='step_wind'\)\{/);
-  assert.match(html, /plannedClassFeatureButton\('Mermileri Saptır'/);
+  assert.match(html, /class-feature-combat-note/);
+  assert.match(html, /Menzilli silah saldırısına isabet edildiğinde tepki penceresi otomatik açılır/);
+  assert.doesNotMatch(html, /plannedClassFeatureButton\('Mermileri Saptır'/);
   assert.match(html, /plannedClassFeatureButton\('Sersemletici Vuruş'/);
   assert.match(html, /class-feature-placeholder/);
   assert.match(html, /data-feature-status="planned"/);
@@ -137,4 +139,52 @@ test('2014 Monk Step of the Wind binds Dash, Disengage and doubled jump limits t
   assert.match(html, /Harita motorunda engel üzerinden atlama henüz ayrı bir hareket komutu değil/);
   assert.match(html, /const longRunning=strength\*2,longStanding=strength;/);
   assert.match(html, /const highBase=Math\.max\(0,3\+strengthMod\),highRunning=highBase\*2,highStanding=highBase;/);
+});
+  
+test('game interactions use GM Masası in-app dialogs instead of browser-native prompts', () => {
+  assert.match(html, /function gmAppDialog\(/);
+  assert.match(html, /dialog\.showModal\(\)/);
+  assert.match(html, /function gmConfirm\(/);
+  assert.match(html, /function gmPrompt\(/);
+  assert.match(html, /function gmAlert\(/);
+  assert.doesNotMatch(html, /window\.(?:alert|confirm|prompt)\s*\(/);
+});
+
+test('2014 Monk Deflect Missiles opens a GM Masası reaction modal on the defender screen', () => {
+  assert.match(html, /function pollMonkDeflectMissiles\(/);
+  assert.match(html, /function renderMonkDeflectDialog\(/);
+  assert.match(html, /s02_get_pending_deflect_missiles_2014/);
+  assert.match(html, /s02_resolve_deflect_missiles_2014/);
+  assert.match(html, /data-monk-deflect-decision="deflect"/);
+  assert.match(html, /data-monk-deflect-decision="catch"/);
+  assert.match(html, /data-monk-deflect-decision="throw"/);
+  assert.match(html, /1d10 \+ Çeviklik değiştiricin \+ Keşiş seviyen/);
+  assert.match(html, /class-feature-combat-note/);
+  assert.doesNotMatch(html, /plannedClassFeatureButton\('Mermileri Saptır'/);
+  assert.doesNotMatch(html, /window\.(?:alert|confirm|prompt)\s*\(/);
+});
+
+test('weapon receipt apply keeps ranged hits pending until the target Monk resolves the reaction', () => {
+  assert.match(html, /pendingReaction=body\?\.status==='pending_reaction'/);
+  assert.match(html, /status:'pending_reaction'/);
+  assert.match(html, /Hedef Keşiş reaksiyonunu seçiyor; hasar beklemede/);
+});
+
+  
+test('GM V5 effect panel can tag an explicit NPC ranged-weapon hit for Deflect Missiles', () => {
+  assert.match(html, /data-v5-effect-source/);
+  assert.match(html, /data-v5-effect-ranged/);
+  assert.match(html, /data-v5-effect-missile-name/);
+  assert.match(html, /data-v5-effect-missile-catchable/);
+  assert.ok(html.includes('effect.missile_context={'));
+  assert.ok(html.includes('effect.source_actor_id=sourceActorId'));
+  assert.ok(html.includes('magical:effectMagical.checked===true'));
+  assert.ok(html.includes("Mermileri Saptır penceresi için saldıran NPC/savaşçıyı seçmelisin."));
+});
+
+test('GM Deflect Missiles return-throw UI requires the caught missile damage die', () => {
+  assert.match(html, /data-v5-effect-missile-damage-formula/);
+  assert.match(html, /missileDamageFormula=String\(effectMissileDamageFormula\.value/);
+  assert.match(html, /Yakalanabilir mermi için hasar zarını girmelisin/);
+  assert.match(html, /damage_dice_formula:missileDamageFormula/);
 });
