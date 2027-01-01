@@ -368,7 +368,13 @@ BEGIN
      OR position('stunned' IN pg_get_functiondef(
        'public.s02_roll_gm_spell_attack_v1(text,text,integer)'::regprocedure))=0
      OR position('stunned' IN pg_get_functiondef(
-       'public.s02_roll_gm_weapon_attack_v1(text,text,integer)'::regprocedure))=0 THEN
+       'public.s02_roll_gm_weapon_attack_v1(text,text,integer)'::regprocedure))=0
+     OR position('v_stunned_auto_fail' IN pg_get_functiondef(
+       'public.s02_roll_gm_request(text,text,text,text,integer)'::regprocedure))=0
+     OR position('v_auto_fail' IN pg_get_functiondef(
+       'public.s02_roll_gm_spell_save_v1(text,text,integer)'::regprocedure))=0
+     OR position('v_target_auto_failure' IN pg_get_functiondef(
+       'public.s02_roll_gm_spell_area_save_v2(uuid,uuid,uuid,uuid,bigint,bigint,bigint,bigint,uuid,text,integer,text,text[],uuid,text,integer,integer)'::regprocedure))=0 THEN
     RAISE EXCEPTION 'S02_MONK_STUNNING_ATTACK_RULE_INTEGRATION_MISSING';
   END IF;
 END;
