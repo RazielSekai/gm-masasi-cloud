@@ -38,6 +38,16 @@ BEGIN
     RAISE EXCEPTION 'MONK_EVASION_FAILURE_DAMAGE_INVALID: %',v_result;
   END IF;
 
+  -- Restraint does not disable Evasion; the level gate includes the full 7-20 range.
+  v_result:=gm_combat.monk_evasion_damage_2014(
+    jsonb_set(v_sheet,'{level}','20'::jsonb),'["restrained"]'::jsonb,
+    'dexterity','half','full',false,19,30
+  );
+  IF v_result->>'applied'<>'true' OR v_result->>'outcome'<>'half'
+     OR (v_result->>'amount')::integer<>9 THEN
+    RAISE EXCEPTION 'MONK_EVASION_RESTRAINED_OR_LEVEL_20_INVALID: %',v_result;
+  END IF;
+
   -- Level 6 and non-Monk characters retain the catalogue outcome.
   v_result:=gm_combat.monk_evasion_damage_2014(
     jsonb_set(v_sheet,'{level}','6'::jsonb),v_conditions,'dex','half','full',true,18,30
