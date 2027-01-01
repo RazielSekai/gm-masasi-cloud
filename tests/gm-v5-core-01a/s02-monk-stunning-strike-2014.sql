@@ -33,6 +33,7 @@ DECLARE
   v_stun_count integer;
   v_ki integer;
   v_room_turn integer;
+  v_now timestamptz:=clock_timestamp();
   v_normal_receipt uuid:='ea520000-0000-4000-8000-000000000001';
   v_pc_receipt uuid:='ea520000-0000-4000-8000-000000000002';
   v_flurry_receipt uuid:='ea520000-0000-4000-8000-000000000003';
