@@ -78,7 +78,9 @@ test('Monk combat panel shows Ki, martial-arts die and disabled planned controls
   assert.match(html, /class-feature-combat-note/);
   assert.match(html, /Menzilli silah saldırısına isabet edildiğinde tepki penceresi otomatik açılır/);
   assert.doesNotMatch(html, /plannedClassFeatureButton\('Mermileri Saptır'/);
-  assert.match(html, /plannedClassFeatureButton\('Sersemletici Vuruş'/);
+  assert.match(html, /if\(a\.id==='stunning_strike'\)\{/);
+  assert.match(html, /data-monk-stunning-strike/);
+  assert.match(html, /s02_monk_stunning_strike_v1/);
   assert.match(html, /class-feature-placeholder/);
   assert.match(html, /data-feature-status="planned"/);
   assert.match(html, /<button type="button" class="tool-chip class-feature-placeholder" disabled aria-disabled="true"/);
