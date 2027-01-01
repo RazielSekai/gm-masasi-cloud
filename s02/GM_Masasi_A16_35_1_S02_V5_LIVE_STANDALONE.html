@@ -20711,7 +20711,9 @@ GÖRSEL YÖNERGE
         const outcome=describeResult(body);
         showStatus(panel,body.status==="committed"||body.status==="duplicate"
           ? "Etki tek bir V5 Owner işlemiyle kaydedildi; savaş durumu yenileniyor."
-          : outcome.text,outcome.kind);
+          : body.status==="pending_reaction"
+          ? "Menzilli silah saldırısı hedef Keşişe ulaştı. Hasar, hedefin kendi Mermileri Saptır penceresindeki kararı bekliyor."
+          : outcome.text,body.status==="pending_reaction"?"success":outcome.kind);
         if(body.status==="committed"||body.status==="duplicate"){
           localStorage.removeItem(npcInitiativePendingKey(activeContext.roomCode)+"::combat-effect");
           await refreshActive();
