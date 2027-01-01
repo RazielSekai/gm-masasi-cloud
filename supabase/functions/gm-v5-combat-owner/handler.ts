@@ -348,7 +348,7 @@ function validateOwnerRequest(value: unknown, action: OwnerEnvelope["action"]): 
     }
     const allowedEffectKeys = [
       "type", "target_actor_id", "source_actor_id", "amount", "damage_type",
-      "magical", "nonmagical_weapon", "condition_id",
+      "magical", "nonmagical_weapon", "condition_id", "fall_context",
     ];
     const damageTypes = new Set([
       "acid", "bludgeoning", "cold", "fire", "force", "lightning",
@@ -372,6 +372,16 @@ function validateOwnerRequest(value: unknown, action: OwnerEnvelope["action"]): 
            (raw.magical !== undefined && typeof raw.magical !== "boolean") ||
            (raw.nonmagical_weapon !== undefined && typeof raw.nonmagical_weapon !== "boolean"))) {
         throw new Error("OWNER_COMBAT_DAMAGE_EFFECT_INVALID");
+      }
+      const fallContext = raw.fall_context;
+      if (fallContext !== undefined &&
+          (raw.type !== "damage" || raw.damage_type !== "bludgeoning" ||
+           !isRecord(fallContext) || !onlyKeys(fallContext, ["kind", "fall_distance_ft"]) ||
+           fallContext.kind !== "fall_damage" ||
+           typeof fallContext.fall_distance_ft !== "number" ||
+           !Number.isSafeInteger(fallContext.fall_distance_ft) ||
+           fallContext.fall_distance_ft < 10 || fallContext.fall_distance_ft > 10000)) {
+        throw new Error("OWNER_FALL_DAMAGE_CONTEXT_INVALID");
       }
       if ((raw.type === "condition_add" || raw.type === "condition_remove") &&
           (typeof raw.condition_id !== "string" || !/^[a-z0-9_ -]{1,60}$/i.test(raw.condition_id))) {
