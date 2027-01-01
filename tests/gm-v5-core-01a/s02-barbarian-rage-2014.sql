@@ -289,7 +289,7 @@ BEGIN
   -- The drawback survives intervening combatants and ends only when this
   -- Barbarian's own next turn begins.
   UPDATE gm_combat.turn_economy
-     SET actor_id=v_goblin,turn_id='b1000000-0000-4000-8000-000000000002',
+     SET actor_id=v_goblin,turn_id='c1000000-0000-4000-8000-000000000002',
          round_no=2,turn_index=1,revision=revision+1,updated_at=clock_timestamp()
    WHERE room_id=v_room AND encounter_id=v_encounter;
   IF NOT EXISTS (
@@ -300,10 +300,10 @@ BEGIN
     RAISE EXCEPTION 'S02_BARBARIAN_RECKLESS_ATTACK_CLEARED_DURING_INTERVENING_TURN';
   END IF;
   UPDATE gm_combat.turn_economy
-     SET actor_id=v_player_two::text,turn_id='b1000000-0000-4000-8000-000000000003',
+     SET actor_id=v_player_two::text,turn_id='c1000000-0000-4000-8000-000000000003',
          round_no=3,turn_index=0,revision=revision+1,updated_at=clock_timestamp()
    WHERE room_id=v_room AND encounter_id=v_encounter;
-  v_turn_id:='b1000000-0000-4000-8000-000000000003';
+  v_turn_id:='c1000000-0000-4000-8000-000000000003';
   IF EXISTS (
     SELECT 1 FROM gm_combat.combatant_states
      WHERE room_id=v_room AND encounter_id=v_encounter AND actor_id=v_player_two::text
@@ -553,27 +553,34 @@ BEGIN
     RAISE EXCEPTION 'V5_BARBARIAN_RAGE_ATTACK_SAFE_SEED_NOT_FOUND';
   END IF;
   PERFORM setseed((v_seed::double precision-50.0)/50.0);
-  -- Drive one real weapon receipt through the outgoing Reckless advantage path.
-  UPDATE gm_combat.combatant_states
-     SET resource_snapshot=jsonb_set(
-       coalesce(resource_snapshot,'{}'::jsonb),
-       '{barbarian_reckless_attack}',
-       jsonb_build_object(
-         'active',true,
-         'turn_id',(SELECT turn_id::text FROM gm_combat.turn_economy
-           WHERE room_id=v_room AND encounter_id=v_encounter AND actor_id=v_player_two::text)
-       ),true
-     ),
-     state_revision=state_revision+1,updated_at=clock_timestamp()
-   WHERE room_id=v_room AND encounter_id=v_encounter AND actor_id=v_player_two::text;
+  -- Drive one real weapon receipt through the outgoing Reckless advantage path
+  -- only in the CORE-01A fixture where its migration is installed.
+  IF to_regprocedure('public.s02_barbarian_reckless_attack_v1(text,text,uuid,bigint,bigint)') IS NOT NULL THEN
+    -- Drive one real weapon receipt through the outgoing Reckless advantage path.
+    UPDATE gm_combat.combatant_states
+       SET resource_snapshot=jsonb_set(
+         coalesce(resource_snapshot,'{}'::jsonb),
+         '{barbarian_reckless_attack}',
+         jsonb_build_object(
+           'active',true,
+           'turn_id',(SELECT turn_id::text FROM gm_combat.turn_economy
+             WHERE room_id=v_room AND encounter_id=v_encounter AND actor_id=v_player_two::text)
+         ),true
+       ),
+       state_revision=state_revision+1,updated_at=clock_timestamp()
+     WHERE room_id=v_room AND encounter_id=v_encounter AND actor_id=v_player_two::text;
+  
+    END IF;
 
   PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
   PERFORM set_config('request.jwt.claim.role','authenticated',true);
   v_attack:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
   IF v_attack->'result'->>'roll_kind'<>'weapon_attack'
      OR v_attack->'result'->>'hit'<>'true'
-     OR v_attack->'result'->>'reckless_attack_advantage'<>'true'
-     OR v_attack->'result'->>'mode'<>'advantage'
+     OR (to_regprocedure('public.s02_barbarian_reckless_attack_v1(text,text,uuid,bigint,bigint)') IS NOT NULL
+       AND v_attack->'result'->>'reckless_attack_advantage'<>'true')
+     OR (to_regprocedure('public.s02_barbarian_reckless_attack_v1(text,text,uuid,bigint,bigint)') IS NOT NULL
+       AND v_attack->'result'->>'mode'<>'advantage')
      OR v_attack->'result'->>'rage_applied'<>'true'
      OR (v_attack->'result'->>'rage_damage_bonus')::integer<>2
      OR (v_attack->'result'->>'damage_flat_bonus')::integer<2
@@ -616,7 +623,7 @@ BEGIN
      revision=revision+1,updated_at=clock_timestamp()
    WHERE room_id=v_room AND encounter_id=v_encounter;
   UPDATE gm_combat.turn_economy
-     SET turn_id='b1000000-0000-4000-8000-000000000002',
+     SET turn_id='c1000000-0000-4000-8000-000000000002',
          round_no=round_no+1,
          bonus_action_used=false,
          actor_id=v_player_two::text,
@@ -657,7 +664,7 @@ BEGIN
      revision=revision+1,updated_at=clock_timestamp()
    WHERE room_id=v_room AND encounter_id=v_encounter;
   UPDATE gm_combat.turn_economy
-     SET turn_id='b1000000-0000-4000-8000-000000000003',
+     SET turn_id='c1000000-0000-4000-8000-000000000003',
          round_no=round_no+1,bonus_action_used=false,actor_id=v_player_two::text,
          updated_at=clock_timestamp()
    WHERE room_id=v_room AND encounter_id=v_encounter;
