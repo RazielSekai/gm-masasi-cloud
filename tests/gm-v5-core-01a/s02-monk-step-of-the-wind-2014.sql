@@ -67,8 +67,8 @@ BEGIN
 
   UPDATE public.dnd_players
      SET character=coalesce(character,'{}'::jsonb)||jsonb_build_object(
-       'class','Monk','level',5,'race','Halfling','hitDie',8,'hp',20,'maxHp',20,'tempHp',0,'speed',30,
-       'abilityScores',jsonb_build_object('str',16,'dex',16,'con',14,'int',10,'wis',16,'cha',10),
+       'class','Monk','level',5,'race','Halfling','size','Small','hitDie',8,'speed',30,
+       'abilityScores',jsonb_build_object('str',15,'dex',16,'con',14,'int',10,'wis',16,'cha',10),
        'inventoryState',jsonb_build_object('items','[]'::jsonb),
        'classResources',jsonb_build_object('monk.ki',
          jsonb_build_object('max',5,'current',5,'recharge','short_or_long_rest')),
@@ -179,10 +179,10 @@ BEGIN
      OR v_result->>'dash_movement_ft'<>'30'
      OR v_result->>'movement_remaining_ft'<>'60'
      OR v_result->>'jump_distance_multiplier'<>'2'
-     OR v_result->>'jump_long_running_start_ft'<>'32'
-     OR v_result->>'jump_long_standing_ft'<>'16'
-     OR v_result->>'jump_high_running_start_ft'<>'6'
-     OR v_result->>'jump_high_standing_ft'<>'3' THEN
+     OR v_result->>'jump_long_running_start_ft'<>'30'
+     OR v_result->>'jump_long_standing_ft'<>'15'
+     OR v_result->>'jump_high_running_start_ft'<>'10'
+     OR v_result->>'jump_high_standing_ft'<>'5' THEN
     RAISE EXCEPTION 'S02_MONK_STEP_WIND_DASH_RESULT_INVALID: %',v_result;
   END IF;
 
@@ -201,8 +201,10 @@ BEGIN
   IF v_state->>'status'<>'ok'
      OR v_state->>'step_of_the_wind_used'<>'true'
      OR v_state->>'jump_distance_multiplier'<>'2'
-     OR v_state->>'jump_long_running_start_ft'<>'32'
-     OR v_state->>'jump_high_running_start_ft'<>'6' THEN
+     OR v_state->>'jump_long_running_start_ft'<>'30'
+     OR v_state->>'jump_long_standing_ft'<>'15'
+     OR v_state->>'jump_high_running_start_ft'<>'10'
+     OR v_state->>'jump_high_standing_ft'<>'5' THEN
     RAISE EXCEPTION 'S02_MONK_STEP_WIND_TURN_PROJECTION_INVALID: %',v_state;
   END IF;
 
