@@ -8769,7 +8769,7 @@ ${stateControlFor(entity)}`:''}
       requests[requestKey]=saved;saveJson(storeKey,requests);
       const resultAttacks=Array.isArray(stored.result?.monk_flurry_attacks)?stored.result.monk_flurry_attacks:[];
       const hitCount=resultAttacks.filter(x=>x?.hit===true).length;
-      toast('Darbe Yağmuru tamamlandı: '+hitCount+'/2 isabet · 1 Ki harcandı · Kalan Ki: '+Number(applied.combat_result?.monk_flurry?.ki_remaining??applied.combat_result?.ki_remaining??stored.result?.ki_remaining_before-1)+' · Bonus eylem tüketildi.');
+      toast('Darbe Yağmuru tamamlandı: '+hitCount+'/2 isabet · 1 Ki harcandı · Kalan Ki: '+Math.max(0,Number(stored.result?.ki_remaining_before??1)-1)+' · Bonus eylem tüketildi.');
       await loadSnapshot(true);
     }catch(error){
       toast(error?.message||'Darbe Yağmuru kullanılamadı.');
