@@ -8541,6 +8541,66 @@ ${stateControlFor(entity)}`:''}
     }
   }
 
+  let monkPatientDefenseRequestInFlight=false;
+  function monkPatientDefenseStorageKey(){
+    return 'gm_s02_monk_patient_defense_2014:'+String(session?.code||'').toUpperCase()+':'+String(session?.memberId||'');
+  }
+  async function useMonkPatientDefense(button){
+    if(monkPatientDefenseRequestInFlight)return;
+    monkPatientDefenseRequestInFlight=true;
+    const buttons=[...app.querySelectorAll('[data-class-feature="monk_patient_defense"]')];
+    buttons.forEach(item=>item.disabled=true);
+    let usedKey='';
+    try{
+      const state=await s02Call('s02_get_player_turn_state_v1',{
+        p_code:session.code,p_invite:session.inviteKey
+      });
+      if(state?.status!=='ok')throw new Error('Sabırlı Savunma yalnızca etkin savaşta kullanılabilir.');
+      if(String(state.member_id||'')!==String(session.memberId||''))throw new Error('Oyuncu kimliği sunucu tur bilgisiyle eşleşmiyor.');
+      if(state.is_current_turn!==true)throw new Error('Sabırlı Savunma yalnızca kendi savaş turunda kullanılabilir.');
+      if(state.bonus_action_used===true)throw new Error('Bu tur bonus eylemini zaten kullandın.');
+      usedKey=[session.code,session.memberId,state.round,state.turn_index].join(':');
+      if(dodgeActionUsedTurns.has(usedKey))throw new Error('Bu tur Siper Al / Sabırlı Savunma etkisini zaten kullandın.');
+
+      const storeKey=monkPatientDefenseStorageKey();
+      const requests=readJson(storeKey,{});
+      const requestKey=[state.encounter_id,state.turn_id,'patient_defense'].join(':');
+      let saved=requests[requestKey];
+      if(!saved||!saved.request_id){
+        saved={request_id:makeProtocolUuid(),created_at:new Date().toISOString(),status:'pending'};
+        requests[requestKey]=saved;
+        const keys=Object.keys(requests);
+        if(keys.length>12)for(const key of keys.slice(0,keys.length-12))delete requests[key];
+        saveJson(storeKey,requests);
+      }
+      const result=await s02Call('s02_monk_patient_defense_v1',{
+        p_code:session.code,p_invite:session.inviteKey,
+        p_request_id:saved.request_id,
+        p_expected_encounter_revision:Number(state.encounter_revision),
+        p_expected_turn_revision:Number(state.turn_revision)
+      });
+      if(!['committed','duplicate'].includes(String(result?.status||''))){
+        const codes={
+          S02_MONK_PATIENT_DEFENSE_BONUS_ACTION_ALREADY_SPENT:'Bu tur bonus eylemini zaten kullandın.',
+          S02_MONK_PATIENT_DEFENSE_NO_KI_REMAINING:'Ki puanın kalmadı.',
+          S02_MONK_PATIENT_DEFENSE_DODGE_ALREADY_ACTIVE:'Siper Al / Sabırlı Savunma etkisi zaten etkin.',
+          S02_MONK_PATIENT_DEFENSE_NOT_CURRENT_TURN:'Sabırlı Savunma yalnızca kendi turunda kullanılabilir.',
+          S02_MONK_PATIENT_DEFENSE_ACTOR_CANNOT_ACT:'Etkisiz veya hareket edemeyen karakter Sabırlı Savunma kullanamaz.'
+        };
+        throw new Error(codes[result?.error_code]||String(result?.error_code||'Sabırlı Savunma sunucuda uygulanamadı.'));
+      }
+      saved.status=result.status;requests[requestKey]=saved;saveJson(storeKey,requests);
+      dodgeActionUsedTurns.add(usedKey);
+      toast(`Sabırlı Savunma etkin. 1 Ki harcandı; kalan Ki: ${Number(result.ki_remaining)||0}/${Number(result.ki_maximum)||0}. Bonus eylem sunucuda tüketildi.`);
+      await loadSnapshot(true);
+    }catch(error){
+      toast(error?.message||'Sabırlı Savunma kullanılamadı.');
+      buttons.forEach(item=>{item.disabled=false;});
+    }finally{
+      monkPatientDefenseRequestInFlight=false;
+    }
+  }
+
   function queueTurnComposerUse(button,promptOverride=''){
     const form=app.querySelector('#actionForm');const box=form?.querySelector('textarea[name="action"]');if(!form||!box){toast('Hamle alanı bulunamadı.');return;}
     const prompt=String(promptOverride||button.dataset.quickAction||button.dataset.turnQueue||'').trim();if(!prompt)return;
@@ -8691,9 +8751,17 @@ ${stateControlFor(entity)}`:''}
     const unpreparedGroups=Array.from({length:9},(_,i)=>i+1).map(level=>({level,ids:bookUnprepared.filter(id=>SPELL_BY_ID[id]?.level===level)})).filter(group=>group.ids.length);
     const unprepared=unpreparedGroups.map(group=>`<section class="spell-level-section"><div class="spell-level-heading"><h5>${group.level}. seviye · Hazırlanmamış</h5><span class="spell-count">${group.ids.length} büyü</span></div><div class="spellbook-list spellbook-scroll-panel spell-level-scroll" data-scroll-key="unprepared-level-${group.level}">${group.ids.map(id=>{const spell=SPELL_BY_ID[id];return spell?`<article class="spellbook-item"><div class="spellbook-item-main">${spellSchoolVisual(spell)}<div><strong>${esc(spell.name)}</strong><div class="turn-action-badges">${spellTurnCostBadge(spell)}</div><small>Büyü kitabında · Hazırlanmadı${spell.ritual?' · Ritüel olarak yapılabilir':''}</small>${spellDetailsHtml(spell)}</div></div>${c.class==='Wizard'&&spell.ritual?`<button type="button" class="btn btn-ghost" data-cast-ritual="${esc(spell.id)}">Ritüel yap</button>`:'<span class="tag">Hazır değil</span>'}</article>`:''}).join('')}</div></section>`).join('');
     const classActions=activeClassActions(c).map(a=>{
-      if(['patient_defense','step_wind','flurry','sneak_attack'].includes(a.id))return '';
+      if(['step_wind','flurry','sneak_attack'].includes(a.id))return '';
 
       const resource=classActionTurnResource(a.id);const battle=currentRoomCombatState(room);const economy=turnEconomyForPlayer(c,battle,playerId,room?.turn_no);const dodgeTurnKey=[session?.code,session?.memberId,battle.round,battle.turnIndex].join(':');const dodgeUsedInTurn=dodgeActionUsedTurns.has(dodgeTurnKey);const disabled=(resource==='action'&&!economy.actionAvailable)||(resource==='bonus'&&!economy.bonusActionAvailable)||((resource==='action'||resource==='bonus')&&!economy.activeTurn)||(resource==='action'&&dodgeUsedInTurn);
+      if(a.id==='patient_defense'){
+        const kiState=c.classResources?.['monk.ki'];
+        const kiMax=Math.max(0,Math.floor(Number(kiState?.max)||Number(c.level||1)));
+        const kiCurrent=Number.isInteger(Number(kiState?.current))
+          ?Math.max(0,Math.min(kiMax,Number(kiState.current))):kiMax;
+        const kiSpent=kiCurrent<1;
+        return `<button type="button" class="tool-chip monk-patient-defense-action" data-class-feature="monk_patient_defense" data-turn-resource="bonus" data-turn-label="Sabırlı Savunma" ${disabled||kiSpent||dodgeUsedInTurn?'disabled':''}><strong>Sabırlı Savunma</strong><small>1 Ki · Bonus eylem · Siper Al: bir sonraki sıranın başlangıcına kadar</small><span class="turn-action-badges">${turnCostBadgeHtml('bonus','Bonus eylem')}<span class="tag">Ki: ${kiCurrent}/${kiMax}</span></span></button>`;
+      }
       if(a.id==='cunning_action'){
         const options=[
           {id:'cunning_dash',action:'dash',label:'Atıl',detail:'Hareket hızın kadar ek hareket kazan'},
@@ -11914,6 +11982,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     app.querySelectorAll('[data-quick-action],[data-turn-queue]').forEach(btn=>btn.addEventListener('click',()=>queueTurnComposerUse(btn)));
     app.querySelectorAll('[data-cunning-action]').forEach(btn=>btn.addEventListener('click',()=>useCunningAction(btn)));
     app.querySelectorAll('[data-dodge-action]').forEach(btn=>btn.addEventListener('click',()=>useDodgeAction(btn)));
+    app.querySelectorAll('[data-class-feature="monk_patient_defense"]').forEach(btn=>btn.addEventListener('click',()=>useMonkPatientDefense(btn)));
     app.querySelectorAll('[data-class-feature="second_wind"]').forEach(btn=>btn.addEventListener('click',()=>rollSecondWindRequest()));
     app.querySelectorAll('[data-class-feature="barbarian_rage"]').forEach(btn=>btn.addEventListener('click',()=>rollBarbarianRageRequest(btn)));
     app.querySelectorAll('[data-class-feature="lay_on_hands"]').forEach(btn=>btn.addEventListener('click',()=>rollLayOnHandsRequest(btn)));
