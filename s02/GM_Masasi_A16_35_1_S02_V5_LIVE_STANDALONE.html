@@ -8215,7 +8215,7 @@ ${stateControlFor(entity)}`:''}
     if(c.class==='Druid'&&c.subclass==='land'&&lv>=2)add('natural_recovery','Doğal Yenilenme','Kısa dinlenme · Uzun dinlenme başına 1 kez','DOĞAL YENİLENME kullanıyorum. Doğa Bilgesi seviyemin yarısına kadar toplam seviyeli büyü yuvasını geri kazanmak istiyorum; 6. seviye veya üzeri yuva seçemem.');
     if(c.class==='Fighter'&&lv>=1)add('second_wind','İkinci Rüzgâr','Bonus eylem · Kısa/uzun dinlenme','İKİNCİ RÜZGÂR kullanıyorum. 1d10 + savaşçı seviyem kadar can yenile.');
     if(c.class==='Fighter'&&lv>=2)add('action_surge','Eylem Patlaması','Turunda ek eylem · Kısa/uzun dinlenme','EYLEM PATLAMASI kullanıyorum. Bu tur bir ek eylem kazanıyorum.');
-    if(c.class==='Monk'&&lv>=2){add('flurry','Darbe Yağmuru','Saldırı eyleminden sonra · Bonus eylem · 1 Ki','Darbe Yağmuru: saldırı eyleminden sonra bonus eylemle iki silahsız saldırı yap; 1 Ki harca.');add('patient_defense','Sabırlı Savunma','Bonus eylem · 1 Ki','Sabırlı Savunma: 1 Ki harcayarak bonus eylemle Siper Al.');add('step_wind','Rüzgârın Adımı','Bonus eylem · 1 Ki','Rüzgârın Adımı: 1 Ki harcayarak Atıl veya Çekil; tur sonuna kadar sıçrama mesafeni ikiye katla.');}
+    if(c.class==='Monk'&&lv>=2){add('flurry','Darbe Yağmuru','Saldırı eyleminden sonra · Bonus eylem · 1 Ki','Darbe Yağmuru: saldırı eyleminden sonra bonus eylemle iki silahsız saldırı yap; 1 Ki harca.');add('patient_defense','Savunmaya Geç','Bonus eylem · 1 Ki','Sabırlı Savunma: 1 Ki harcayarak bonus eylemle Siper Al.');add('step_wind','Rüzgârın Adımı','Bonus eylem · 1 Ki','Rüzgârın Adımı: 1 Ki harcayarak Atıl veya Çekil; tur sonuna kadar sıçrama mesafeni ikiye katla.');}
     if(c.class==='Monk'&&lv>=3)add('deflect_missiles','Mermileri Saptır','Tepki · Menzilli silah saldırısı hasarını azalt','Mermileri Saptır: menzilli silah saldırısı hasarını tepkiyle azalt; yeterli azaltımda mermiyi yakalayıp 1 Ki harcayarak geri fırlat.');
     if(c.class==='Monk'&&lv>=5)add('stunning_strike','Sersemletici Vuruş','Yakın dövüş silah isabeti · 1 Ki · Dayanıklılık kurtarışı','Sersemletici Vuruş: yakın dövüş silah saldırısıyla isabetten sonra 1 Ki harca; hedef Dayanıklılık kurtarışı yapar.');
     if(c.class==='Paladin'&&lv>=1){add('lay_hands','Kutsal Dokunuş','Eylem · Şifa havuzu','ELLERİN ÜZERİNE KOYMA kullanıyorum. Harcayacağım şifa puanını belirteceğim.');add('divine_sense','İlahi Sezgi','Eylem · 1 + Karizma değiştiricisi / uzun dinlenme','İLAHİ SEZGİ kullanıyorum. Yakındaki olağandışı varlıkları ve kutsanmış/kirletilmiş alanları sez.');}
@@ -8336,15 +8336,13 @@ ${stateControlFor(entity)}`:''}
       const state=c.classResources?.['bard.bardic_inspiration']||c.classResources?.bardic_inspiration||c.classProgressionV1?.resources?.bardic_inspiration||{};
       const charisma=Number(c.abilityScores?.cha??c.abilityScores?.charisma??10);
       const maximum=Math.max(1,Number.isInteger(Number(state.max))?Number(state.max):abilityMod(charisma));
-      const currentRaw=Number(state.current);
-      const current=Math.max(0,Math.min(maximum,Number.isInteger(currentRaw)?currentRaw:maximum));
       const die=state.die|| (lv>=15?'d12':lv>=10?'d10':lv>=5?'d8':'d6');
       const reset=lv>=5?'Kısa veya uzun dinlenmede yenilenir':'Uzun dinlenmede yenilenir';
       const features=[];
       if(lv>=2)features.push(classCombatFeatureIndicatorHtml('Her Şeyin Ustası','Yeterlilik bonusu eklenmeyen yetenek kontrollerine bonusunun yarısını eklersin.'));
       if(lv>=2)features.push(classCombatFeatureIndicatorHtml('Dinlenme Şarkısı','Kısa dinlenmede iyileşen müttefiklere ek iyileştirme sağlar.'));
       if(lv>=5)features.push(classCombatFeatureIndicatorHtml('Esin Kaynağı','Ozan Esini kullanımların kısa dinlenmede yenilenir.'));
-      return '<div class="class-combat-resource-panel class-combat-resource-panel--bard"><div class="class-combat-resource-head"><div class="class-combat-resource-title"><span class="class-combat-resource-kicker">OZAN · SAVAŞ KAYNAĞI</span><strong>Ozan Esini</strong><small>'+die+' · Bonus eylem · 60 fit · '+reset+'</small></div><div class="class-combat-resource-count"><b>'+current+'</b><span>/ '+maximum+'</span></div></div>'+classResourcePipsHtml(current,maximum)+'<div class="class-combat-resource-meta"><span>Esin zarı <b>'+die+'</b></span><span>Yenilenme <b>'+(lv>=5?'Kısa/uzun':'Uzun')+'</b></span></div><div class="class-combat-feature-indicators">'+features.join('')+'</div></div>';
+      return '<div class="class-combat-resource-panel class-combat-resource-panel--bard"><div class="class-combat-resource-head"><div class="class-combat-resource-title"><span class="class-combat-resource-kicker">OZAN · SAVAŞ KAYNAĞI</span><strong>Ozan Esini</strong><small>'+die+' · Bonus eylem · 60 fit · '+reset+' · sayaç entegrasyonu bekliyor</small></div><div class="class-combat-resource-count"><b>—</b><span>/ '+maximum+'</span></div></div>'+classResourcePipsHtml(0,maximum)+'<div class="class-combat-resource-meta"><span>Esin zarı <b>'+die+'</b></span><span>Azami kullanım <b>'+maximum+'</b></span><span>Takip <b>Taslak</b></span></div><div class="class-combat-feature-indicators">'+features.join('')+'</div></div>';
     }
     return '';
   }
@@ -8851,7 +8849,7 @@ ${stateControlFor(entity)}`:''}
         const bardMax=Math.max(1,Number.isInteger(Number(bardState.max))?Number(bardState.max):abilityMod(charisma));
         const bardCurrent=Math.max(0,Math.min(bardMax,Number.isInteger(Number(bardState.current))?Number(bardState.current):bardMax));
         const die=bardState.die||(Number(c.level||1)>=15?'d12':Number(c.level||1)>=10?'d10':Number(c.level||1)>=5?'d8':'d6');
-        return plannedClassFeatureButton('Ozan Esini','60 fit içindeki bir müttefik bonus eylemle '+die+' esin zarı kazanır. Mevcut kullanım: '+bardCurrent+'/'+bardMax+'.','Bonus eylem · '+die);
+        return plannedClassFeatureButton('Ozan Esini','60 fit içindeki bir müttefik bonus eylemle '+die+' esin zarı kazanır. Kullanım üst sınırı: '+bardMax+'; harcanan kullanım henüz sunucuda takip edilmiyor.','Bonus eylem · '+die);
       }
       if(a.id==='cutting_words')return plannedClassFeatureButton('Keskin Sözler','Tepkiyle Ozan Esini zarını harcayarak görüş alanındaki bir yaratığın saldırı, yetenek kontrolü veya hasar zarını azalt.','Tepki · Esin zarı');
       if(a.id==='combat_inspiration')return plannedClassFeatureButton('Savaş Esini','Ozan Esini alan müttefik, zarı hasara veya saldırıya karşı AC değerine ekleyebilir.','Alt sınıf özelliği');
