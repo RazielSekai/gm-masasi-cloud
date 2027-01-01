@@ -78,6 +78,7 @@ BEGIN
 
   INSERT INTO auth.users(id) VALUES(v_user_one),(v_user_two) ON CONFLICT(id) DO NOTHING;
 
+  PERFORM set_config('gm_combat.hp_write_authorized','on',true);
   UPDATE public.dnd_players
      SET character=coalesce(character,'{}'::jsonb)||jsonb_build_object(
        'class','Monk','level',7,'hitDie',8,'hp',30,'maxHp',30,'tempHp',0,'speed',40,
@@ -91,6 +92,7 @@ BEGIN
      )
    WHERE id=v_pc_two AND room_id=v_room AND role='player'
    RETURNING character INTO v_character;
+  PERFORM set_config('gm_combat.hp_write_authorized','off',true);
   IF v_character IS NULL THEN RAISE EXCEPTION 'S02_MONK_STILLNESS_PLAYER_FIXTURE_MISSING'; END IF;
   v_ki_before:=(v_character #>> '{classResources,monk.ki,current}')::integer;
 
@@ -149,33 +151,14 @@ BEGIN
     FROM gm_combat.combatant_reaction_states old
    WHERE old.room_id=v_room AND old.encounter_id=v_previous_encounter_id;
 
-  SELECT * INTO v_turn FROM gm_combat.turn_economy
-   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id;
-  IF NOT FOUND THEN RAISE EXCEPTION 'S02_MONK_STILLNESS_TURN_FIXTURE_MISSING'; END IF;
-  UPDATE gm_combat.turn_economy
-     SET actor_id=v_pc_two::text,turn_index=v_order_index,
-         round_no=coalesce((v_encounter.initiative_state->>'round')::integer,1),
-         action_used=false,bonus_action_used=false,movement_remaining_ft=40,
-         revision=revision+1,updated_at=clock_timestamp()
-   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
-   RETURNING * INTO v_turn;
-
-
-  UPDATE gm_combat.encounters
-     SET initiative_state=jsonb_set(
-           jsonb_set(coalesce(initiative_state,'{}'::jsonb),'{current_actor_id}',to_jsonb(v_pc_two::text),true),
-           '{turn_index}',to_jsonb(v_order_index),true
-         ),revision=revision+1,updated_at=clock_timestamp()
-   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
-   RETURNING * INTO v_encounter;
-
   UPDATE gm_combat.turn_economy
      SET actor_id=v_pc_two::text,turn_index=v_order_index,
          round_no=coalesce((v_encounter.initiative_state->>'round')::integer,1),
          turn_id=gen_random_uuid(),action_used=false,bonus_action_used=false,
-         revision=revision+1,updated_at=clock_timestamp()
+         movement_remaining_ft=40,revision=revision+1,updated_at=clock_timestamp()
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
    RETURNING * INTO v_turn;
+  IF v_turn.turn_id IS NULL THEN RAISE EXCEPTION 'S02_MONK_STILLNESS_TURN_FIXTURE_MISSING'; END IF;
   v_encounter_before:=v_encounter.revision;
   v_turn_before:=v_turn.revision;
 
