@@ -318,7 +318,7 @@ BEGIN
   IF v_result->>'status'<>'committed'
      OR v_result->>'feature_outcome'<>'disengage'
      OR v_result->>'disengage_active'<>'true'
-     OR v_result->>'ki_remaining'<>'3'
+     OR v_result->>'ki_remaining'<>'2'
      OR v_result->>'bonus_action_used'<>'true'
      OR v_result->>'dash_movement_ft'<>'0'
      OR v_result->>'movement_remaining_ft'<>'30'
