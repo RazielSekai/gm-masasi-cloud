@@ -11,6 +11,14 @@ DECLARE
   v_user_two uuid:='71000000-0000-4000-8000-000000000002';
   v_goblin text:='npc:goblin-scout';
   v_encounter gm_combat.encounters%ROWTYPE;
+  v_encounter_id uuid;
+  v_world uuid;
+  v_campaign uuid;
+  v_gm uuid:='70000000-0000-4000-8000-000000000001';
+  v_display_monk text;
+  v_display_target text;
+  v_target_character jsonb;
+  v_target_sheet_revision bigint;
   v_turn gm_combat.turn_economy%ROWTYPE;
   v_character jsonb;
   v_dagger jsonb;
@@ -125,11 +133,15 @@ BEGIN
     RAISE EXCEPTION 'S02_MONK_MARTIAL_ARTS_EQUIPMENT_GATES_INVALID';
   END IF;
 
-  SELECT * INTO v_encounter FROM gm_combat.encounters
-   WHERE room_id=v_room AND status='active'
-   ORDER BY updated_at DESC,created_at DESC,encounter_id LIMIT 1;
-  IF NOT FOUND THEN RAISE EXCEPTION 'S02_MONK_MARTIAL_ARTS_ACTIVE_FIXTURE_MISSING'; END IF;
-  INSERT INTO auth.users(id) VALUES(v_user_one),(v_user_two) ON CONFLICT(id) DO NOTHING;
+  -- Build an isolated encounter inside this rollback-only transaction.
+  -- Previous CORE-01A feature tests intentionally roll back their synthetic combat.
+  SELECT world_id,campaign_id INTO v_world,v_campaign
+    FROM gm_runtime.room_scopes WHERE room_id=v_room;
+  IF v_world IS NULL OR v_campaign IS NULL THEN
+    RAISE EXCEPTION 'S02_MONK_MARTIAL_ARTS_FIXTURE_SCOPE_MISSING';
+  END IF;
+  INSERT INTO auth.users(id) VALUES(v_user_one),(v_user_two),(v_gm)
+    ON CONFLICT(id) DO NOTHING;
 
   UPDATE public.dnd_players
      SET character=coalesce(character,'{}'::jsonb)||jsonb_build_object(
@@ -149,6 +161,84 @@ BEGIN
    WHERE room_id=v_room AND member_id=v_pc_two AND user_id=v_user_two
    RETURNING revision INTO v_sheet_revision;
   IF v_sheet_revision IS NULL THEN RAISE EXCEPTION 'S02_MONK_MARTIAL_ARTS_BINDING_FIXTURE_MISSING'; END IF;
+
+  UPDATE public.dnd_players
+     SET character=coalesce(character,'{}'::jsonb)||jsonb_build_object(
+       'class','Wizard','level',5,'race','Human','size','Medium','hitDie',6,'speed',30,
+       'abilityScores',jsonb_build_object('str',10,'dex',10,'con',10,'int',16,'wis',12,'cha',10),
+       'inventoryState',jsonb_build_object('items','[]'::jsonb),
+       'conditions','[]'::jsonb
+     )
+   WHERE id=v_pc_one AND room_id=v_room AND role='player'
+   RETURNING character INTO v_target_character;
+  IF v_target_character IS NULL THEN RAISE EXCEPTION 'S02_MONK_MARTIAL_ARTS_TARGET_PLAYER_MISSING'; END IF;
+
+  UPDATE gm_s02.bindings
+     SET revision=revision+1,approved_revision=revision+1,approved_sheet=v_target_character
+   WHERE room_id=v_room AND member_id=v_pc_one AND user_id=v_user_one
+   RETURNING revision INTO v_target_sheet_revision;
+  IF v_target_sheet_revision IS NULL THEN RAISE EXCEPTION 'S02_MONK_MARTIAL_ARTS_TARGET_BINDING_MISSING'; END IF;
+
+  SELECT display_name INTO v_display_monk FROM public.dnd_players
+   WHERE id=v_pc_two AND room_id=v_room AND role='player';
+  SELECT display_name INTO v_display_target FROM public.dnd_players
+   WHERE id=v_pc_one AND room_id=v_room AND role='player';
+
+  UPDATE gm_combat.encounters
+     SET status='ended',updated_at=clock_timestamp()
+   WHERE room_id=v_room AND status IN ('collecting_initiative','active','paused');
+
+  v_encounter_id:=gen_random_uuid();
+  INSERT INTO gm_combat.encounters(
+    encounter_id,room_id,world_id,campaign_id,status,revision,
+    roster_snapshot,created_by,initiative_state
+  ) VALUES (
+    v_encounter_id,v_room,v_world,v_campaign,'active',1,
+    jsonb_build_object(
+      'players',jsonb_build_array(
+        jsonb_build_object('actor_id',v_pc_two::text),
+        jsonb_build_object('actor_id',v_pc_one::text)
+      ),
+      'npcs',jsonb_build_array(jsonb_build_object('actor_id',v_goblin))
+    ),
+    v_gm,
+    jsonb_build_object(
+      'status','active','round',1,'turn_index',0,
+      'current_actor_id',v_pc_two::text,
+      'order',jsonb_build_array(
+        jsonb_build_object('actor_id',v_pc_two::text,'actor_type','player',
+          'display_name',coalesce(v_display_monk,'Monk Test Player'),
+          'initiative_roll',18,'initiative_modifier',0,'initiative_total',18),
+        jsonb_build_object('actor_id',v_pc_one::text,'actor_type','player',
+          'display_name',coalesce(v_display_target,'Wizard Test Player'),
+          'initiative_roll',15,'initiative_modifier',0,'initiative_total',15),
+        jsonb_build_object('actor_id',v_goblin,'actor_type','npc',
+          'display_name','Goblin Scout','initiative_roll',12,'initiative_modifier',0,'initiative_total',12)
+      )
+    )
+  ) RETURNING * INTO v_encounter;
+
+  INSERT INTO gm_combat.combatant_states(
+    room_id,encounter_id,actor_id,actor_type,display_name,
+    hit_points,maximum_hit_points,temporary_hit_points,armor_class,
+    ability_scores,conditions,source_revision,state_revision,
+    sheet_snapshot,resource_snapshot,movement_speed_ft
+  ) VALUES
+    (v_room,v_encounter.encounter_id,v_pc_two::text,'player',
+      coalesce(v_display_monk,'Monk Test Player'),20,20,0,14,
+      v_character->'abilityScores','[]'::jsonb,v_sheet_revision,1,v_character,
+      jsonb_build_object('spellcasting',coalesce(v_character->'spellcasting','{}'::jsonb),
+        'monk_ki',jsonb_build_object('current',6,'maximum',6,'recharge','short_or_long_rest')),40),
+    (v_room,v_encounter.encounter_id,v_pc_one::text,'player',
+      coalesce(v_display_target,'Wizard Test Player'),20,20,0,14,
+      v_target_character->'abilityScores','[]'::jsonb,v_target_sheet_revision,1,v_target_character,
+      '{}'::jsonb,30),
+    (v_room,v_encounter.encounter_id,v_goblin,'npc','Goblin Scout',30,30,0,1,
+      jsonb_build_object('str',10,'dex',10,'con',10,'int',10,'wis',10,'cha',10),
+      '[]'::jsonb,1,1,
+      jsonb_build_object('statBlock',jsonb_build_object(
+        'size','Small','abilityScores',jsonb_build_object('str',10,'dex',10,'con',10,'int',10,'wis',10,'cha',10))),
+      '{}'::jsonb,30);
 
   SELECT (entry.ordinality-1)::integer INTO v_order_index
     FROM jsonb_array_elements(v_encounter.initiative_state->'order')
