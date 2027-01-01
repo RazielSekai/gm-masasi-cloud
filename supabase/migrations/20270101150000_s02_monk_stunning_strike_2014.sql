@@ -447,9 +447,13 @@ BEGIN
       RETURN jsonb_build_object('status','rejected','error_code','S02_MONK_STUNNING_STRIKE_REQUIRES_HIT');
     END IF;
   ELSE
-    IF p_strike_index<>-1
-       OR coalesce(v_attack->>'hit','')<>'true'
-       OR coalesce(v_attack->>'melee_weapon_attack','')<>'true' THEN
+    IF p_strike_index<>-1 THEN
+      RETURN jsonb_build_object('status','rejected','error_code','S02_MONK_STUNNING_STRIKE_STRIKE_INDEX_INVALID');
+    END IF;
+    IF coalesce(v_attack->>'hit','')<>'true' THEN
+      RETURN jsonb_build_object('status','rejected','error_code','S02_MONK_STUNNING_STRIKE_REQUIRES_HIT');
+    END IF;
+    IF coalesce(v_attack->>'melee_weapon_attack','')<>'true' THEN
       RETURN jsonb_build_object('status','rejected','error_code','S02_MONK_STUNNING_STRIKE_REQUIRES_MELEE_HIT');
     END IF;
     v_strike:=v_attack;
