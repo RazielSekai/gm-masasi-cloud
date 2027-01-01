@@ -73,7 +73,7 @@ test('Monk combat panel shows Ki, martial-arts die and disabled planned controls
   assert.match(html, /İçsel Enerji \(Ki\)/);
   assert.match(html, /Ki kurtarma DC/);
   assert.match(html, /Dövüş Sanatları zarı/);
-  assert.match(html, /plannedClassFeatureButton\('Darbe Yağmuru'/);
+  assert.match(html, /if\(a\.id==='flurry'\)\{/);
   assert.match(html, /plannedClassFeatureButton\('Rüzgârın Adımı'/);
   assert.match(html, /plannedClassFeatureButton\('Mermileri Saptır'/);
   assert.match(html, /plannedClassFeatureButton\('Sersemletici Vuruş'/);
@@ -102,4 +102,19 @@ test('Bard combat panel shows Inspiration die and uses; planned support remains 
   assert.match(html, /plannedClassFeatureButton\('Karşı Ezgi'/);
   assert.match(html, /if\(a\.id==='bardic'\)/);
   assert.match(html, /Arayüz tasarımı hazır · Sunucu mekaniği bağlanmadı/);
+});
+
+test('2014 Monk Flurry of Blows selects two targets and uses the authoritative two-strike receipt', () => {
+  assert.match(html, /data-class-feature="monk_flurry"/);
+  assert.match(html, /data-flurry-target-one/);
+  assert.match(html, /data-flurry-target-two/);
+  assert.match(html, /function useMonkFlurry\(button\)/);
+  assert.match(html, /s02_monk_flurry_v1/);
+  assert.match(html, /attack_action_attacks_remaining/);
+  assert.match(html, /applyWeaponAttackReceipt\(\{key:attackKey\},weaponStored\)/);
+  assert.match(html, /monk-flurry:/);
+  assert.match(html, /İki hedef aynı yaratık olabilir/);
+  assert.match(html, /app\.querySelectorAll\('\[data-class-feature="monk_flurry"\]'\)/);
+  assert.match(html, /disabled\|\|kiCurrent<1/);
+  assert.match(html, /Saldırı eylemindeki bütün saldırılarını tamamladıktan sonra/);
 });
