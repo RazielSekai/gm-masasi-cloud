@@ -251,7 +251,7 @@ BEGIN
      OR v_result->>'dash_movement_ft'<>'0'
      OR v_result->>'movement_remaining_ft'<>'30'
      OR v_result->>'jump_distance_multiplier'<>'2'
-     OR v_result->>'ki_remaining'<>'3'
+     OR v_result->>'ki_remaining'<>'2'
      OR v_result->>'bonus_action_used'<>'true' THEN
     RAISE EXCEPTION 'S02_MONK_STEP_WIND_RESTRAINED_DASH_MOVEMENT_INVALID: %',v_result;
   END IF;
