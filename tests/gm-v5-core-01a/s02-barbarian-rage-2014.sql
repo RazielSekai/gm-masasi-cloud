@@ -553,11 +553,27 @@ BEGIN
     RAISE EXCEPTION 'V5_BARBARIAN_RAGE_ATTACK_SAFE_SEED_NOT_FOUND';
   END IF;
   PERFORM setseed((v_seed::double precision-50.0)/50.0);
+  -- Drive one real weapon receipt through the outgoing Reckless advantage path.
+  UPDATE gm_combat.combatant_states
+     SET resource_snapshot=jsonb_set(
+       coalesce(resource_snapshot,'{}'::jsonb),
+       '{barbarian_reckless_attack}',
+       jsonb_build_object(
+         'active',true,
+         'turn_id',(SELECT turn_id::text FROM gm_combat.turn_economy
+           WHERE room_id=v_room AND encounter_id=v_encounter AND actor_id=v_player_two::text)
+       ),true
+     ),
+     state_revision=state_revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter AND actor_id=v_player_two::text;
+
   PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
   PERFORM set_config('request.jwt.claim.role','authenticated',true);
   v_attack:=public.s02_roll_gm_weapon_attack_v1('GME2E16','fixture-invite-16',0);
   IF v_attack->'result'->>'roll_kind'<>'weapon_attack'
      OR v_attack->'result'->>'hit'<>'true'
+     OR v_attack->'result'->>'reckless_attack_advantage'<>'true'
+     OR v_attack->'result'->>'mode'<>'advantage'
      OR v_attack->'result'->>'rage_applied'<>'true'
      OR (v_attack->'result'->>'rage_damage_bonus')::integer<>2
      OR (v_attack->'result'->>'damage_flat_bonus')::integer<2

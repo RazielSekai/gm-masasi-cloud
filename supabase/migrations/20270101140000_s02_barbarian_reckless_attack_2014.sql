@@ -353,11 +353,19 @@ BEGIN
   v_definition:=replace(v_definition,v_old,v_new);
 
   v_old:=E'      ''mode'',v_mode,''armor_rule_disadvantage'',v_armor_rule_disadvantage,';
-  v_new:=E'      ''reckless_attack_advantage'',v_reckless_attack_outgoing,\n'
-    ||E'      ''target_reckless_attack_advantage'',v_reckless_attack_incoming,\n'
-    ||v_old;
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_RECKLESS_ATTACK_WEAPON_RESULT_ANCHOR_MISSING';
+  END IF;
+
+  v_old:=E'  -- DND2014_RANGE_RESULT_V1: add compact range evidence after the base result is built.';
+  v_new:=E'  v_request_result:=jsonb_set(v_request_result,''{result}'',\n'
+    ||E'    (v_request_result->''result'')||jsonb_build_object(\n'
+    ||E'      ''reckless_attack_advantage'',v_reckless_attack_outgoing,\n'
+    ||E'      ''target_reckless_attack_advantage'',v_reckless_attack_incoming\n'
+    ||E'    ),true);\n'
+    ||v_old;
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_RECKLESS_ATTACK_WEAPON_EXTENDED_RESULT_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
@@ -395,10 +403,18 @@ BEGIN
   v_definition:=replace(v_definition,v_old,v_new);
 
   v_old:=E'      ''mode'',v_mode,''encounter_id'',v_encounter.encounter_id,';
-  v_new:=E'      ''target_reckless_attack_advantage'',v_reckless_attack_incoming,\n'
-    ||v_old;
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'S02_RECKLESS_ATTACK_SPELL_RESULT_ANCHOR_MISSING';
+  END IF;
+
+  v_old:=E'  -- DND2014_RANGED_SPELL_THREAT_RESULT_V1: retain visible hostile evidence on the signed receipt.';
+  v_new:=E'  v_request_result:=jsonb_set(v_request_result,''{result}'',\n'
+    ||E'    (v_request_result->''result'')||jsonb_build_object(\n'
+    ||E'      ''target_reckless_attack_advantage'',v_reckless_attack_incoming\n'
+    ||E'    ),true);\n'
+    ||v_old;
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_RECKLESS_ATTACK_SPELL_EXTENDED_RESULT_ANCHOR_MISSING';
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
