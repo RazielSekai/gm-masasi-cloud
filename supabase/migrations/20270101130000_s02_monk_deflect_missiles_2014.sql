@@ -76,7 +76,7 @@ BEGIN
   END IF;
   v_definition:=replace(v_definition,v_old,v_new);
 
-  v_old:='     OR (SELECT count(*) FROM jsonb_object_keys(v_effect)) NOT BETWEEN 3 AND 7 THEN';
+  v_old:='     OR (SELECT count(*) FROM jsonb_object_keys(v_effect)) NOT BETWEEN 3 AND 6 THEN';
   v_new:='     OR (SELECT count(*) FROM jsonb_object_keys(v_effect)) NOT BETWEEN 3 AND 10 THEN';
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'DEFLECT_MISSILES_COMBAT_EFFECT_FIELD_COUNT_ANCHOR_MISSING';
