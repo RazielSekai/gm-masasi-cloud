@@ -70,6 +70,7 @@ DECLARE
   v_character jsonb;
   v_approved_sheet jsonb;
   v_skill_ranks jsonb;
+  v_old_hp_write_authorized text;
 BEGIN
   IF NEW.turn_id IS NOT DISTINCT FROM OLD.turn_id OR OLD.actor_id IS NULL THEN
     RETURN NEW;
@@ -109,6 +110,7 @@ BEGIN
        AND actor_id=v_target.actor_id;
 
     IF v_target.actor_type='player' THEN
+      v_old_hp_write_authorized:=current_setting('gm_combat.hp_write_authorized',true);
       PERFORM set_config('gm_combat.hp_write_authorized','on',true);
       UPDATE public.dnd_players
          SET character=jsonb_set(coalesce(character,'{}'::jsonb),'{conditions}',v_conditions,true)
@@ -131,6 +133,8 @@ BEGIN
              sheet_snapshot=v_approved_sheet
        WHERE room_id=OLD.room_id AND encounter_id=OLD.encounter_id
          AND actor_id=v_target.actor_id;
+      PERFORM set_config('gm_combat.hp_write_authorized',
+        coalesce(nullif(v_old_hp_write_authorized,''),'off'),true);
     END IF;
   END LOOP;
 

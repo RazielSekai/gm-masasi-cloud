@@ -193,3 +193,16 @@ test('GM Deflect Missiles return-throw UI requires the caught missile damage die
   assert.match(html, /Yakalanabilir mermi için hasar zarını girmelisin/);
   assert.match(html, /damage_dice_formula:missileDamageFormula/);
 });
+
+test('2014 Monk Stunning Strike uses only applied melee hits and gives Flurry strikes separate Ki attempts', () => {
+  assert.match(html, /if\(a\.id==='stunning_strike'\)\{/);
+  assert.match(html, /data-monk-stunning-strike/);
+  assert.match(html, /data-stun-strike-index/);
+  assert.match(html, /function useMonkStunningStrike\(button\)/);
+  assert.match(html, /s02_monk_stunning_strike_v1/);
+  assert.match(html, /String\(state\.turn_id\|\|''\)!==String\(attack\.turn_id\|\|''\)/);
+  assert.match(html, /monk_flurry_attacks/);
+  assert.match(html, /melee_weapon_attack/);
+  assert.match(html, /Dayanıklılık kurtarışı/);
+  assert.doesNotMatch(html, /plannedClassFeatureButton\('Sersemletici Vuruş'/);
+});
