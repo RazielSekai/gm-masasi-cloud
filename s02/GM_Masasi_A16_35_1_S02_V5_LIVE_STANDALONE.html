@@ -20688,11 +20688,15 @@ GÖRSEL YÖNERGE
             const sourceActorId=String(effectSource.value||"").trim();
             if(!sourceActorId)throw new Error("Mermileri Saptır penceresi için saldıran NPC/savaşçıyı seçmelisin.");
             if(!missileName)throw new Error("Menzilli silah saldırısında mermi/füze adını girmelisin.");
-            effect.attack_kind="ranged_weapon";
+            delete effect.magical;
             effect.source_actor_id=sourceActorId;
-            effect.missile_name=missileName;
-            effect.missile_catchable=effectMissileCatchable.checked===true;
-            effect.weapon_name=weaponName;
+            effect.missile_context={
+              attack_kind:"ranged_weapon",
+              missile_name:missileName,
+              missile_catchable:effectMissileCatchable.checked===true,
+              weapon_name:weaponName,
+              magical:effectMagical.checked===true
+            };
           }
         }
         if(type==="condition_add"||type==="condition_remove") effect.condition_id=effectCondition.value;
