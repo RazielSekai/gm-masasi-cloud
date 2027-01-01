@@ -305,6 +305,17 @@ BEGIN
          revision=revision+1,updated_at=clock_timestamp()
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
    RETURNING * INTO v_turn;
+  IF v_turn.turn_id IS NULL THEN
+    INSERT INTO gm_combat.turn_economy(
+      room_id,encounter_id,turn_id,round_no,turn_index,actor_id,
+      action_used,bonus_action_used,reaction_used,movement_remaining_ft,
+      revision,attack_action_attacks_total,attack_action_attacks_remaining,
+      attack_action_weapon_instance_ids,attack_action_loading_weapon_ids
+    ) VALUES(
+      v_room,v_encounter.encounter_id,gen_random_uuid(),1,v_order_index,v_pc_two::text,
+      false,false,false,40,1,2,2,ARRAY[]::text[],ARRAY[]::text[]
+    ) RETURNING * INTO v_turn;
+  END IF;
   IF v_turn.turn_id IS NULL THEN RAISE EXCEPTION 'S02_MONK_MARTIAL_ARTS_TURN_FIXTURE_MISSING'; END IF;
 
   SELECT turn_no INTO v_room_turn FROM public.dnd_rooms WHERE id=v_room;
