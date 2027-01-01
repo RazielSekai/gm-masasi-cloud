@@ -622,6 +622,13 @@
     .class-feature-placeholder .class-feature-planned-note{display:block;margin-top:5px;color:#8491a1;font-size:8px}
     .class-feature-placeholder .turn-action-badges{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:6px}
     .monk-flurry-card{display:grid;gap:8px}
+    .monk-step-wind-card{display:grid;gap:8px}
+    .monk-step-wind-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    .monk-step-wind-options .turn-action-variant{min-width:0}
+    .monk-step-wind-jump{display:grid;gap:3px;padding:9px 10px;border:1px solid rgba(169,130,77,.35);border-radius:9px;background:rgba(37,31,24,.32);font-size:10px;color:#c9d2dd}
+    .monk-step-wind-jump strong{color:#ead8b6;font-size:11px}
+    .monk-step-wind-card .turn-action-badges{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}
+    @media(max-width:430px){.monk-step-wind-options{grid-template-columns:1fr}}
     .monk-flurry-targets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
     .monk-flurry-targets label{display:grid;gap:4px;color:#b9c4d2;font-size:9px}
     .monk-flurry-targets select{min-width:0;width:100%;background:#101722;border:1px solid #49566a;border-radius:8px;color:#e8edf5;padding:8px;font-size:11px}
@@ -8691,6 +8698,72 @@ ${stateControlFor(entity)}`:''}
     }
   }
 
+  let monkStepWindRequestInFlight=false;
+  function monkStepWindStorageKey(){
+    return 'gm_s02_monk_step_of_the_wind_2014:'+String(session?.code||'').toUpperCase()+':'+String(session?.memberId||'');
+  }
+  async function useMonkStepOfTheWind(button){
+    if(monkStepWindRequestInFlight||!button||button.disabled)return;
+    const option=String(button.dataset.stepWindOption||'');
+    if(!['dash','disengage'].includes(option)){toast('Rüzgârın Adımı seçimi geçersiz.');return;}
+    monkStepWindRequestInFlight=true;
+    const buttons=[...app.querySelectorAll('[data-class-feature="monk_step_wind"]')];
+    buttons.forEach(item=>item.disabled=true);
+    try{
+      const state=await s02Call('s02_get_player_turn_state_v1',{
+        p_code:session.code,p_invite:session.inviteKey
+      });
+      if(state?.status!=='ok')throw new Error('Rüzgârın Adımı yalnızca etkin savaşta kullanılabilir.');
+      if(String(state.member_id||'')!==String(session.memberId||''))throw new Error('Oyuncu kimliği sunucu tur bilgisiyle eşleşmiyor.');
+      if(state.is_current_turn!==true)throw new Error('Rüzgârın Adımı yalnızca kendi savaş turunda kullanılabilir.');
+      if(state.bonus_action_used===true||state.step_of_the_wind_used===true)throw new Error('Bu tur bonus eylemini zaten kullandın.');
+      const storeKey=monkStepWindStorageKey();
+      const requests=readJson(storeKey,{});
+      const requestKey=[state.encounter_id,state.turn_id,option].join(':');
+      let saved=requests[requestKey];
+      if(!saved||!saved.request_id){
+        saved={request_id:makeProtocolUuid(),created_at:new Date().toISOString(),status:'pending',option};
+        requests[requestKey]=saved;
+        const keys=Object.keys(requests);
+        if(keys.length>12)for(const key of keys.slice(0,keys.length-12))delete requests[key];
+        saveJson(storeKey,requests);
+      }
+      const result=await s02Call('s02_monk_step_of_the_wind_v1',{
+        p_code:session.code,p_invite:session.inviteKey,
+        p_request_id:saved.request_id,
+        p_expected_encounter_revision:Number(state.encounter_revision),
+        p_expected_turn_revision:Number(state.turn_revision),
+        p_option:option
+      });
+      if(!['committed','duplicate'].includes(String(result?.status||''))){
+        const codes={
+          S02_MONK_STEP_WIND_BONUS_ACTION_ALREADY_SPENT:'Bu tur bonus eylemini zaten kullandın.',
+          S02_MONK_STEP_WIND_NO_KI_REMAINING:'Ki puanın kalmadı.',
+          S02_MONK_STEP_WIND_NOT_CURRENT_TURN:'Rüzgârın Adımı yalnızca kendi turunda kullanılabilir.',
+          S02_MONK_STEP_WIND_ACTOR_CANNOT_ACT:'Etkisiz karakter Rüzgârın Adımı kullanamaz.'
+        };
+        throw new Error(codes[result?.error_code]||String(result?.error_code||'Rüzgârın Adımı sunucuda uygulanamadı.'));
+      }
+      saved.status=result.status;saved.result=result;requests[requestKey]=saved;saveJson(storeKey,requests);
+      if(result.step_of_the_wind_used!==true||Number(result.jump_distance_multiplier)!==2)
+        throw new Error('Sunucu Rüzgârın Adımı sıçrama mesafesini iki katına çıkarmadı.');
+      if(option==='disengage'&&result.disengage_active!==true)
+        throw new Error('Sunucu Çekil fırsat saldırısı korumasını etkinleştirmedi.');
+      const actionName=option==='dash'?'Atıl':'Çekil';
+      const movementText=option==='dash'
+        ?'Ek hareket: '+Number(result.dash_movement_ft||0)+' fit · Kalan hareket: '+Number(result.movement_remaining_ft||0)+' fit.'
+        :'Fırsat saldırısı koruması tur boyunca etkin.';
+      toast('Rüzgârın Adımı · '+actionName+' tamamlandı. 1 Ki harcandı; kalan Ki: '+Number(result.ki_remaining||0)+'/'+Number(result.ki_maximum||0)+'. '+movementText+
+        ' Uzun sıçrama: '+Number(result.jump_long_running_start_ft||0)+' fit koşulu / '+Number(result.jump_long_standing_ft||0)+' fit ayakta; yüksek sıçrama: '+Number(result.jump_high_running_start_ft||0)+' / '+Number(result.jump_high_standing_ft||0)+' fit.');
+      await loadSnapshot(true);
+    }catch(error){
+      toast(error?.message||'Rüzgârın Adımı kullanılamadı.');
+      buttons.forEach(item=>{item.disabled=false;});
+    }finally{
+      monkStepWindRequestInFlight=false;
+    }
+  }
+
   let monkFlurryRequestInFlight=false;
   function monkFlurryStorageKey(){
     return 'gm_s02_monk_flurry_of_blows_2014:'+String(session?.code||'').toUpperCase()+':'+String(session?.memberId||'');
@@ -8957,7 +9030,38 @@ ${stateControlFor(entity)}`:''}
           <small class="sheet-note">İki hedef aynı yaratık olabilir. Hedeflerin 5 fit içinde ve sahne haritasında bulunması gerekir. Sunucu, Saldırı eyleminin tamamlandığını ayrıca doğrular.</small>
         </section>`;
       }
-      if(a.id==='step_wind')return plannedClassFeatureButton('Rüzgârın Adımı','1 Ki harcayarak bonus eylemle Atıl veya Çekil yap; tur sonuna kadar sıçrama mesafeni ikiye katla.','Bonus eylem · 1 Ki');
+      if(a.id==='step_wind'){
+        const kiState=c.classResources?.['monk.ki'];
+        const kiMax=Math.max(0,Math.floor(Number(kiState?.max)||Number(c.level||1)));
+        const kiCurrent=Number.isInteger(Number(kiState?.current))
+          ?Math.max(0,Math.min(kiMax,Number(kiState.current))):kiMax;
+        const strength=Math.max(1,Math.min(30,Number(c.abilityScores?.str??c.abilityScores?.strength??10)||10));
+        const strengthMod=Math.floor((strength-10)/2);
+        const longRunning=strength*2,longStanding=Math.floor(strength/2)*2;
+        const highRunning=Math.max(0,3+strengthMod)*2,highStanding=Math.floor(Math.max(0,3+strengthMod)/2)*2;
+        const unavailable=kiCurrent<1||disabled;
+        return `<section class="level-choice-card class-feature-action-card monk-step-wind-card">
+          <div class="level-choice-head"><strong>Rüzgârın Adımı</strong><span class="tag">Keşiş · 2. seviye</span></div>
+          <p class="sheet-note">Bonus eylemle 1 Ki harca ve bu tur Atıl veya Çekil yap. Her iki seçim de sıçrama mesafeni tur sonuna kadar iki katına çıkar.</p>
+          <div class="turn-action-variants monk-step-wind-options">
+            <button type="button" class="turn-action-variant" data-class-feature="monk_step_wind" data-step-wind-option="dash" data-turn-resource="bonus" data-turn-label="Rüzgârın Adımı · Atıl" ${unavailable?'disabled':''}>
+              <strong>Atıl</strong><small>Hareket hızın kadar ek hareket kazanırsın.</small>
+              <span class="turn-action-badges">${turnCostBadgeHtml('bonus','Bonus eylem')}<span class="tag">1 Ki</span></span>
+            </button>
+            <button type="button" class="turn-action-variant" data-class-feature="monk_step_wind" data-step-wind-option="disengage" data-turn-resource="bonus" data-turn-label="Rüzgârın Adımı · Çekil" ${unavailable?'disabled':''}>
+              <strong>Çekil</strong><small>Bu tur hareketin fırsat saldırısı tetiklemez.</small>
+              <span class="turn-action-badges">${turnCostBadgeHtml('bonus','Bonus eylem')}<span class="tag">1 Ki</span></span>
+            </button>
+          </div>
+          <div class="monk-step-wind-jump">
+            <strong>Bu kullanımda sıçrama sınırın</strong>
+            <span>Uzun: ${longRunning} fit (10 fit koşu) · ${longStanding} fit (ayakta)</span>
+            <span>Yüksek: ${highRunning} fit (10 fit koşu) · ${highStanding} fit (ayakta)</span>
+          </div>
+          <small class="sheet-note">Sıçrama mesafesi Güç puanına göre hesaplanır; sıçradığın her fit normal hareket bütçenden düşer. Harita motorunda engel üzerinden atlama henüz ayrı bir hareket komutu değil; iniş hücresini GM ile doğrula.</small>
+          <span class="turn-action-badges"><span class="tag">Ki: ${kiCurrent}/${kiMax}</span><span class="tag">Sıçrama: 2×</span></span>
+        </section>`;
+      }
       if(a.id==='deflect_missiles')return plannedClassFeatureButton('Mermileri Saptır','Menzilli silah saldırısının hasarını tepkiyle azalt; mermiyi geri fırlatırken 1 Ki harca.','Tepki · Koşullu 1 Ki');
       if(a.id==='stunning_strike')return plannedClassFeatureButton('Sersemletici Vuruş','Yakın dövüş silah isabetinden sonra 1 Ki harca; hedef Dayanıklılık kurtarışı yapar.','İsabet sonrası · 1 Ki');
       if(a.id==='reckless_attack')return plannedClassFeatureButton('Gözü Kara Saldırı','Güç tabanlı yakın dövüş saldırılarına avantaj kazan; sonraki turun başlayana kadar sana yapılan saldırılar da avantaj kazanır.','Saldırı özelliği');
@@ -12201,6 +12305,7 @@ GM notu: Saldırı ve hasar zarları uygulamada atıldı; tekrar zar atma. Hedef
     app.querySelectorAll('[data-cunning-action]').forEach(btn=>btn.addEventListener('click',()=>useCunningAction(btn)));
     app.querySelectorAll('[data-dodge-action]').forEach(btn=>btn.addEventListener('click',()=>useDodgeAction(btn)));
     app.querySelectorAll('[data-class-feature="monk_patient_defense"]').forEach(btn=>btn.addEventListener('click',()=>useMonkPatientDefense(btn)));
+    app.querySelectorAll('[data-class-feature="monk_step_wind"]').forEach(btn=>btn.addEventListener('click',()=>useMonkStepOfTheWind(btn)));
     app.querySelectorAll('[data-class-feature="monk_flurry"]').forEach(btn=>btn.addEventListener('click',()=>useMonkFlurry(btn)));
     app.querySelectorAll('[data-class-feature="second_wind"]').forEach(btn=>btn.addEventListener('click',()=>rollSecondWindRequest()));
     app.querySelectorAll('[data-class-feature="barbarian_rage"]').forEach(btn=>btn.addEventListener('click',()=>rollBarbarianRageRequest(btn)));
