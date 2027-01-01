@@ -258,13 +258,13 @@ BEGIN
     'slow-fall-no-reaction-source-003','sha256:'||repeat('c',64),
     jsonb_build_array(jsonb_build_object(
       'type','damage','target_actor_id',v_pc_two::text,'source_actor_id',v_goblin,
-      'amount',7,'damage_type','bludgeoning',
+      'amount',3,'damage_type','bludgeoning',
       'fall_context',jsonb_build_object('kind','fall_damage','fall_distance_ft',20)
     ))
   );
   v_hp_after:=(SELECT hit_points FROM gm_combat.combatant_states
     WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_two::text);
-  IF v_apply->>'status'<>'committed' OR v_hp_after<>v_hp_before-7
+  IF v_apply->>'status'<>'committed' OR v_hp_after<>v_hp_before-3
      OR (SELECT count(*) FROM gm_combat.slow_fall_windows_2014
           WHERE room_id=v_room AND source_idempotency_key='slow-fall-no-reaction-source-003')<>0 THEN
     RAISE EXCEPTION 'S02_MONK_SLOW_FALL_NO_REACTION_DID_NOT_APPLY_NORMALLY: %',v_apply;
