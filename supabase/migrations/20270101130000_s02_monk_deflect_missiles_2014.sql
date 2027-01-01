@@ -711,8 +711,7 @@ BEGIN
   v_effects:=jsonb_build_array(jsonb_build_object(
     'type','damage','target_actor_id',p_throw_target_actor_id,
     'source_actor_id',v_member::text,'amount',v_damage,
-    'damage_type',v_window.damage_type,'magical',v_window.magical,
-    'critical',v_critical
+    'damage_type',v_window.damage_type,'magical',v_window.magical
   ));
   v_command_id:=gen_random_uuid();v_operation_id:=gen_random_uuid();v_request_id:=gen_random_uuid();
   v_key:='deflect-missiles:'||p_window_id::text||':throw';
