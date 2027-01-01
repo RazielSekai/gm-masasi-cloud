@@ -15,6 +15,9 @@ DECLARE
   v_binding gm_s02.bindings%ROWTYPE;
   v_turn gm_combat.turn_economy%ROWTYPE;
   v_character jsonb;
+  v_attacker_sheet jsonb;
+  v_attacker_weapon jsonb;
+  v_attacker_inventory jsonb;
   v_sheet_revision bigint;
   v_order_index integer;
   v_attack jsonb;
@@ -90,6 +93,40 @@ BEGIN
    WHERE room_id=v_room AND member_id=v_pc_one AND approved_sheet IS NOT NULL
      AND approved_revision=revision FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'S02_MONK_DEFLECT_MISSILES_ATTACKER_BINDING_MISSING'; END IF;
+
+  -- Give the attacking PC1 a real approved, equipped ranged/thrown weapon instance.
+  v_attacker_weapon:=jsonb_build_object(
+    'instanceId','weapon-deflect-dagger-pc1',
+    'catalogId','phb:dagger',
+    'name','Hançer',
+    'quantity',1,
+    'equippedSlot','mainHand',
+    'twoHanded',false,
+    'attuned',false,
+    'snapshot',jsonb_build_object(
+      'id','phb:dagger','name','Hançer','category','weapon',
+      'weaponCategory','Simple','weaponKindCode','M',
+      'damage','1d4','damageType','piercing',
+      'properties',jsonb_build_array('F','L','T'),
+      'range','20/60','effects',jsonb_build_object()
+    )
+  );
+  v_attacker_inventory:=jsonb_build_object(
+    'version',1,'weaponMode','ranged',
+    'currency',jsonb_build_object('cp',0,'sp',0,'ep',0,'gp',0,'pp',0),
+    'items',jsonb_build_array(v_attacker_weapon)
+  );
+  v_attacker_sheet:=v_binding.approved_sheet||jsonb_build_object('inventoryState',v_attacker_inventory);
+  PERFORM set_config('gm_combat.hp_write_authorized','on',true);
+  UPDATE public.dnd_players SET character=v_attacker_sheet
+   WHERE id=v_pc_one AND room_id=v_room AND role='player';
+  PERFORM set_config('gm_combat.hp_write_authorized','off',true);
+  UPDATE gm_s02.bindings SET approved_sheet=v_attacker_sheet
+   WHERE room_id=v_room AND member_id=v_pc_one AND revision=v_binding.revision
+     AND approved_revision=v_binding.revision;
+  IF NOT FOUND THEN RAISE EXCEPTION 'S02_MONK_DEFLECT_MISSILES_ATTACKER_SHEET_SYNC_FAILED'; END IF;
+  v_binding.approved_sheet:=v_attacker_sheet;
+
   UPDATE gm_combat.combatant_states
      SET hit_points=20,maximum_hit_points=20,temporary_hit_points=0,armor_class=14,
          ability_scores=v_character->'abilityScores',conditions='[]'::jsonb,dodge_active=false,
@@ -101,6 +138,8 @@ BEGIN
   IF NOT FOUND THEN RAISE EXCEPTION 'S02_MONK_DEFLECT_MISSILES_COMBATANT_MISSING'; END IF;
   UPDATE gm_combat.combatant_states
      SET source_revision=v_binding.revision,sheet_snapshot=v_binding.approved_sheet,
+         resource_snapshot=coalesce(resource_snapshot,'{}'::jsonb)
+           ||jsonb_build_object('inventoryState',v_attacker_inventory),
          state_revision=state_revision+1,updated_at=clock_timestamp()
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id AND actor_id=v_pc_one::text;
   IF NOT FOUND THEN RAISE EXCEPTION 'S02_MONK_DEFLECT_MISSILES_ATTACKER_COMBATANT_MISSING'; END IF;
@@ -175,8 +214,11 @@ BEGIN
     'sheet_revision',(SELECT revision FROM gm_s02.bindings WHERE room_id=v_room AND member_id=v_pc_one),
     'target_actor_id',v_pc_two::text,'hit',true,'critical',false,
     'damage_total',5,'damage_type','piercing','damage_magical',false,
+    'weapon_instance_id','weapon-deflect-dagger-pc1',
     'weapon_name','Dagger','range_normal_ft',20,'range_long_ft',60,
     'range_band','normal','thrown_attack',true,'ammunition_required',false,
+    'bonus_action_attack',false,'two_weapon_attack_eligible',false,
+    'weapon_loading',false,'attack_action_attacks_total',1,
     'sneak_attack_applied',false
   );
   INSERT INTO gm_s02.permits(
@@ -331,8 +373,11 @@ BEGIN
     'sheet_revision',(SELECT revision FROM gm_s02.bindings WHERE room_id=v_room AND member_id=v_pc_one),
     'target_actor_id',v_pc_two::text,'hit',true,'critical',false,
     'damage_total',2,'damage_type','piercing','damage_magical',false,
-    'weapon_name','Shortbow','range_normal_ft',80,'range_long_ft',320,
-    'range_band','normal','thrown_attack',false,'ammunition_required',false,
+    'weapon_instance_id','weapon-deflect-dagger-pc1',
+    'weapon_name','Dagger','range_normal_ft',20,'range_long_ft',60,
+    'range_band','normal','thrown_attack',true,'ammunition_required',false,
+    'bonus_action_attack',false,'two_weapon_attack_eligible',false,
+    'weapon_loading',false,'attack_action_attacks_total',1,
     'sneak_attack_applied',false
   );
   INSERT INTO gm_s02.permits(
