@@ -184,7 +184,7 @@ BEGIN
   -- A non-attack Action may be used before the first attack; Reckless is
   -- still available as long as no weapon attack has been made this turn.
   UPDATE gm_combat.turn_economy
-     SET action_used=true,attack_action_attacks_total=0,
+     SET action_used=true,attack_action_attacks_total=1,
          attack_action_attacks_remaining=0,
          attack_action_weapon_instance_ids=ARRAY[]::text[]
    WHERE room_id=v_room AND encounter_id=v_encounter AND actor_id=v_player_two::text;
@@ -264,7 +264,9 @@ BEGIN
      OR gm_s02.reckless_attack_roll_mode_2014('disadvantage',false)<>'disadvantage' THEN
     RAISE EXCEPTION 'S02_BARBARIAN_RECKLESS_ATTACK_ADVANTAGE_CANCELLATION_INVALID';
   END IF;
-  IF position('reckless_attack_roll_mode_2014' IN pg_get_functiondef(
+  IF position('attack_action_made' IN pg_get_functiondef(
+       'public.s02_get_player_turn_state_v1(text,text)'::regprocedure))=0
+     OR position('reckless_attack_roll_mode_2014' IN pg_get_functiondef(
        'public.s02_roll_gm_weapon_attack_v1(text,text,integer)'::regprocedure))=0
      OR position('reckless_attack_roll_mode_2014' IN pg_get_functiondef(
        'public.s02_roll_gm_spell_attack_v1(text,text,integer)'::regprocedure))=0

@@ -90,8 +90,8 @@ test('2014 Barbarian Reckless Attack is a free, once-per-turn server-authoritati
   assert.match(html, /function useBarbarianRecklessAttack\(button\)/);
   assert.match(html, /s02_barbarian_reckless_attack_v1/);
   assert.match(html, /s02_get_player_turn_state_v1/);
-  assert.match(html, /attack_action_attacks_total/);
-  assert.match(html, /attack_action_attacks_remaining/);
+  assert.match(html, /state\.attack_action_made===true/);
+  assert.match(html, /state\.attack_action_attacks_remaining/);
   assert.match(html, /Eylem harcamaz/);
   assert.match(html, /sonraki turun başlayana kadar sana karşı yapılan saldırılar da avantaj kazanır/);
   assert.match(html, /app\.querySelectorAll\('\[data-class-feature="barbarian_reckless_attack"\]'\)/);

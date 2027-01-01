@@ -188,8 +188,7 @@ BEGIN
 
   -- The choice must be made before the first attack of the turn. It is free:
   -- do not spend the Action, Bonus Action, Reaction, or any class resource.
-  IF coalesce(v_turn.attack_action_attacks_total,0)>0
-     OR coalesce(cardinality(v_turn.attack_action_weapon_instance_ids),0)>0
+  IF coalesce(cardinality(v_turn.attack_action_weapon_instance_ids),0)>0
      OR coalesce(v_turn.attack_action_attacks_remaining,0)>0 THEN
     RETURN jsonb_build_object('status','rejected',
       'error_code','S02_BARBARIAN_RECKLESS_ATTACK_FIRST_ATTACK_ALREADY_MADE');
@@ -466,6 +465,28 @@ BEGIN
   EXECUTE v_definition;
 END;
 $patch_reckless_opportunity_attack_2014$;
+
+DO $patch_reckless_attack_player_turn_state_2014$
+DECLARE
+  v_definition text;
+  v_old text;
+  v_new text;
+BEGIN
+  v_definition:=pg_get_functiondef(
+    'public.s02_get_player_turn_state_v1(text,text)'::regprocedure
+  );
+  v_old:=E'    ''attack_action_attacks_total'',v_turn.attack_action_attacks_total,\n'
+    ||E'    ''attack_action_attacks_remaining'',v_turn.attack_action_attacks_remaining,';
+  v_new:=E'    ''attack_action_attacks_total'',v_turn.attack_action_attacks_total,\n'
+    ||E'    ''attack_action_made'',(coalesce(cardinality(v_turn.attack_action_weapon_instance_ids),0)>0 OR coalesce(v_turn.attack_action_attacks_remaining,0)>0),\n'
+    ||E'    ''attack_action_attacks_remaining'',v_turn.attack_action_attacks_remaining,';
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_RECKLESS_ATTACK_TURN_STATE_RESULT_ANCHOR_MISSING';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+  EXECUTE v_definition;
+END;
+$patch_reckless_attack_player_turn_state_2014$;
 
 NOTIFY pgrst,'reload schema';
 COMMIT;
