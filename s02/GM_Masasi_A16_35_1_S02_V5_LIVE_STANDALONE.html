@@ -20279,7 +20279,7 @@ GÖRSEL YÖNERGE
             <label style="font-size:12px">Hedef
               <select data-v5-effect-target style="display:block;width:100%;margin-top:4px"></select>
             </label>
-            <label style="font-size:12px">Kaynak savaşçı (isteğe bağlı)
+            <label style="font-size:12px">Saldıran savaşçı (menzilli isabette zorunlu)
               <select data-v5-effect-source style="display:block;width:100%;margin-top:4px">
                 <option value="">Oyun Yöneticisi / belirtilmedi</option>
               </select>
@@ -20685,12 +20685,14 @@ GÖRSEL YÖNERGE
           if(effectRangedToggle.checked===true){
             const missileName=String(effectMissileName.value||"").trim();
             const weaponName=String(effectWeaponName.value||"").trim()||missileName;
+            const sourceActorId=String(effectSource.value||"").trim();
+            if(!sourceActorId)throw new Error("Mermileri Saptır penceresi için saldıran NPC/savaşçıyı seçmelisin.");
             if(!missileName)throw new Error("Menzilli silah saldırısında mermi/füze adını girmelisin.");
             effect.attack_kind="ranged_weapon";
+            effect.source_actor_id=sourceActorId;
             effect.missile_name=missileName;
             effect.missile_catchable=effectMissileCatchable.checked===true;
             effect.weapon_name=weaponName;
-            if(effectSource.value)effect.source_actor_id=effectSource.value;
           }
         }
         if(type==="condition_add"||type==="condition_remove") effect.condition_id=effectCondition.value;

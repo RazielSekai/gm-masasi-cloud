@@ -167,3 +167,14 @@ test('weapon receipt apply keeps ranged hits pending until the target Monk resol
   assert.match(html, /status:'pending_reaction'/);
   assert.match(html, /Hedef Keşiş reaksiyonunu seçiyor; hasar beklemede/);
 });
+
+  
+test('GM V5 effect panel can tag an explicit NPC ranged-weapon hit for Deflect Missiles', () => {
+  assert.match(html, /data-v5-effect-source/);
+  assert.match(html, /data-v5-effect-ranged/);
+  assert.match(html, /data-v5-effect-missile-name/);
+  assert.match(html, /data-v5-effect-missile-catchable/);
+  assert.match(html, /effect\\.attack_kind="ranged_weapon"/);
+  assert.match(html, /effect\\.source_actor_id=sourceActorId/);
+  assert.match(html, /Mermileri Saptır penceresi için saldıran NPC\\/savaşçıyı seçmelisin/);
+});
