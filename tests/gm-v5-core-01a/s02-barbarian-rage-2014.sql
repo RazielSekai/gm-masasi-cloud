@@ -265,7 +265,7 @@ BEGIN
     RAISE EXCEPTION 'S02_BARBARIAN_RECKLESS_ATTACK_AFTER_ATTACK_ACCEPTED: %',v_reckless_reuse;
   END IF;
   UPDATE gm_combat.turn_economy
-     SET action_used=false,attack_action_attacks_total=0,
+     SET action_used=false,attack_action_attacks_total=1,
          attack_action_attacks_remaining=0,attack_action_weapon_instance_ids=ARRAY[]::text[],
          revision=revision+1,updated_at=clock_timestamp()
    WHERE room_id=v_room AND encounter_id=v_encounter AND actor_id=v_player_two::text;
