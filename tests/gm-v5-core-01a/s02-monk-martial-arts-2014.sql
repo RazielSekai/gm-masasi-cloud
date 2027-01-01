@@ -116,7 +116,7 @@ BEGIN
         '{inventoryState,items}',jsonb_build_array(v_dagger,v_shield),true))
      OR gm_s02.monk_martial_arts_eligible_2014(jsonb_set(v_character,
         '{inventoryState,items}',jsonb_build_array(v_armor),true))
-     OR gm_s02.monk_martial_arts_eligible_2014(jsonb_set(v_character,'{class}','Fighter',true)) THEN
+     OR gm_s02.monk_martial_arts_eligible_2014(jsonb_set(v_character,'{class}',to_jsonb('Fighter'::text),true)) THEN
     RAISE EXCEPTION 'S02_MONK_MARTIAL_ARTS_EQUIPMENT_GATES_INVALID';
   END IF;
 
