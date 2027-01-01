@@ -452,9 +452,11 @@ BEGIN
     'deflect-gm-effect-unique-001','sha256:'||repeat('e',64),
     jsonb_build_array(jsonb_build_object(
       'type','damage','target_actor_id',v_pc_two::text,'source_actor_id',v_goblin,
-      'amount',4,'damage_type','bludgeoning','magical',false,
-      'attack_kind','ranged_weapon','missile_name','Taş','missile_catchable',true,
-      'weapon_name','Sapan'
+      'amount',4,'damage_type','bludgeoning',
+      'missile_context',jsonb_build_object(
+        'attack_kind','ranged_weapon','missile_name','Taş',
+        'missile_catchable',true,'weapon_name','Sapan','magical',false
+      )
     ))
   );
   IF v_apply->>'status'<>'pending_reaction'
@@ -476,9 +478,11 @@ BEGIN
     'deflect-gm-effect-unique-001','sha256:'||repeat('e',64),
     jsonb_build_array(jsonb_build_object(
       'type','damage','target_actor_id',v_pc_two::text,'source_actor_id',v_goblin,
-      'amount',4,'damage_type','bludgeoning','magical',false,
-      'attack_kind','ranged_weapon','missile_name','Taş','missile_catchable',true,
-      'weapon_name','Sapan'
+      'amount',4,'damage_type','bludgeoning',
+      'missile_context',jsonb_build_object(
+        'attack_kind','ranged_weapon','missile_name','Taş',
+        'missile_catchable',true,'weapon_name','Sapan','magical',false
+      )
     ))
   );
   IF v_duplicate->>'status'<>'pending_reaction'
@@ -511,9 +515,11 @@ BEGIN
     'deflect-gm-effect-unique-001','sha256:'||repeat('e',64),
     jsonb_build_array(jsonb_build_object(
       'type','damage','target_actor_id',v_pc_two::text,'source_actor_id',v_goblin,
-      'amount',4,'damage_type','bludgeoning','magical',false,
-      'attack_kind','ranged_weapon','missile_name','Taş','missile_catchable',true,
-      'weapon_name','Sapan'
+      'amount',4,'damage_type','bludgeoning',
+      'missile_context',jsonb_build_object(
+        'attack_kind','ranged_weapon','missile_name','Taş',
+        'missile_catchable',true,'weapon_name','Sapan','magical',false
+      )
     ))
   );
   IF v_duplicate->>'status'<>'duplicate'

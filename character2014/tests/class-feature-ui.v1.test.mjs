@@ -174,7 +174,8 @@ test('GM V5 effect panel can tag an explicit NPC ranged-weapon hit for Deflect M
   assert.match(html, /data-v5-effect-ranged/);
   assert.match(html, /data-v5-effect-missile-name/);
   assert.match(html, /data-v5-effect-missile-catchable/);
-  assert.ok(html.includes('effect.attack_kind="ranged_weapon"'));
+  assert.ok(html.includes('effect.missile_context={'));
   assert.ok(html.includes('effect.source_actor_id=sourceActorId'));
+  assert.ok(html.includes('magical:effectMagical.checked===true'));
   assert.ok(html.includes("Mermileri Saptır penceresi için saldıran NPC/savaşçıyı seçmelisin."));
 });
