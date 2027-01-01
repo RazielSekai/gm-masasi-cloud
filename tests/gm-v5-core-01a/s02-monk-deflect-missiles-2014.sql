@@ -121,11 +121,12 @@ BEGIN
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
    RETURNING * INTO v_encounter;
   UPDATE gm_combat.turn_economy
-     SET actor_id=v_pc_one::text,turn_index=v_order_index,
+     SET turn_index=v_order_index,
          round_no=coalesce((v_encounter.initiative_state->>'round')::integer,1),
          turn_id=gen_random_uuid(),action_used=false,bonus_action_used=false,
          revision=revision+1,updated_at=clock_timestamp()
    WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
+     AND actor_id=v_pc_one::text
    RETURNING * INTO v_turn;
   IF v_turn.actor_id IS DISTINCT FROM v_pc_one::text THEN
     RAISE EXCEPTION 'S02_MONK_DEFLECT_MISSILES_ATTACK_TURN_FIXTURE_INVALID';
