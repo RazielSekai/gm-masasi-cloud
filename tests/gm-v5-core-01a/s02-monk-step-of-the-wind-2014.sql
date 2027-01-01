@@ -363,10 +363,10 @@ BEGIN
     FROM gm_combat.domain_events
    WHERE room_id=v_room AND aggregate_id=v_encounter.encounter_id
      AND event_type='combat.class_feature.monk_step_of_the_wind.applied';
-  IF v_event_count<>2 OR
+  IF v_event_count<>3 OR
      (SELECT count(*) FROM gm_combat.transactional_outbox
        WHERE room_id=v_room AND aggregate_id=v_encounter.encounter_id
-         AND topic='combat.class_feature.monk_step_of_the_wind.applied')<>2 THEN
+         AND topic='combat.class_feature.monk_step_of_the_wind.applied')<>3 THEN
     RAISE EXCEPTION 'S02_MONK_STEP_WIND_EVENT_OUTBOX_INVALID';
   END IF;
 
