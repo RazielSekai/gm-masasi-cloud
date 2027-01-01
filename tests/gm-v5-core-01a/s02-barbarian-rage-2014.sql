@@ -317,6 +317,17 @@ BEGIN
      SET approved_sheet=jsonb_set(coalesce(approved_sheet,'{}'::jsonb),'{level}','1'::jsonb,true)
    WHERE room_id=v_room AND member_id=v_player_two;
 
+  -- Restore the original synthetic Rage test turn after the independent
+  -- Reckless Attack turn-lifecycle assertions.
+  UPDATE gm_combat.turn_economy
+     SET actor_id=v_player_two::text,turn_id='b1000000-0000-4000-8000-000000000001',
+         round_no=2,turn_index=0,action_used=false,bonus_action_used=false,
+         attack_action_attacks_total=1,attack_action_attacks_remaining=0,
+         attack_action_weapon_instance_ids=ARRAY[]::text[],
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter;
+  v_turn_id:='b1000000-0000-4000-8000-000000000001';
+
   -- A spent bonus action prevents an S-02 Rage receipt.
   UPDATE gm_combat.turn_economy SET bonus_action_used=true
    WHERE room_id=v_room AND encounter_id=v_encounter AND actor_id=v_player_two::text;
