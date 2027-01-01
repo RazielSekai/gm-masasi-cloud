@@ -59,10 +59,10 @@ DECLARE
   v_strength integer;
   v_strength_mod integer;
   v_bonus_ft integer;
-  v_long_running integer;
-  v_long_standing integer;
-  v_high_running integer;
-  v_high_standing integer;
+  v_long_running numeric;
+  v_long_standing numeric;
+  v_high_running numeric;
+  v_high_standing numeric;
   v_turn_revision bigint;
   v_encounter_revision bigint;
   v_request_digest text;
@@ -77,7 +77,7 @@ BEGIN
   END IF;
   IF p_request_id IS NULL OR p_expected_encounter_revision IS NULL
      OR p_expected_encounter_revision<1 OR p_expected_turn_revision IS NULL
-     OR p_expected_turn_revision<1 OR p_option NOT IN ('dash','disengage') THEN
+     OR p_expected_turn_revision<1 OR p_option IS NULL OR p_option NOT IN ('dash','disengage') THEN
     RAISE EXCEPTION 'S02_MONK_STEP_WIND_INPUT_INVALID';
   END IF;
 
@@ -241,9 +241,9 @@ BEGIN
   -- PHB 2014 jump limits: long jump = STR score; high jump = 3 + STR modifier.
   -- A standing jump is half the running-start distance. Step of the Wind doubles each.
   v_long_running:=v_strength*2;
-  v_long_standing:=floor(v_strength/2.0)::integer*2;
+  v_long_standing:=v_strength;
   v_high_running:=greatest(0,3+v_strength_mod)*2;
-  v_high_standing:=floor(greatest(0,3+v_strength_mod)/2.0)::integer*2;
+  v_high_standing:=greatest(0,3+v_strength_mod);
 
   UPDATE gm_s02.class_feature_resources
      SET uses_remaining=v_new_uses,updated_at=v_now
