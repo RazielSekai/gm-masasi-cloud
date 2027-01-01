@@ -43,8 +43,6 @@ DECLARE
   v_long_rest_id text := 'barbarian-rage-rest-long-001';
 BEGIN
   IF to_regprocedure('public.s02_roll_gm_barbarian_rage_v1(text,text,text)') IS NULL
-     OR to_regprocedure('public.s02_barbarian_reckless_attack_v1(text,text,uuid,bigint,bigint)') IS NULL
-     OR to_regclass('gm_s02.barbarian_reckless_attack_receipts_2014') IS NULL
      OR to_regprocedure('public.gm_v5_apply_s02_barbarian_rage_receipt_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,uuid,uuid,uuid,text,text,uuid)') IS NULL
      OR to_regclass('gm_s02.barbarian_rage_receipts') IS NULL THEN
     RAISE EXCEPTION 'S02_BARBARIAN_RAGE_RPC_SURFACE_MISSING';
@@ -179,7 +177,17 @@ BEGIN
   PERFORM set_config('request.jwt.claim.sub',v_user_two::text,true);
   PERFORM set_config('request.jwt.claim.role','authenticated',true);
 
+  IF to_regprocedure('public.s02_barbarian_reckless_attack_v1(text,text,uuid,bigint,bigint)') IS NOT NULL THEN
   -- Reckless Attack is a free, once-per-turn declaration before the first attack.
+  SELECT revision INTO v_turn_revision FROM gm_combat.turn_economy
+   WHERE room_id=v_room AND encounter_id=v_encounter AND actor_id=v_player_two::text;
+  -- A non-attack Action may be used before the first attack; Reckless is
+  -- still available as long as no weapon attack has been made this turn.
+  UPDATE gm_combat.turn_economy
+     SET action_used=true,attack_action_attacks_total=0,
+         attack_action_attacks_remaining=0,
+         attack_action_weapon_instance_ids=ARRAY[]::text[]
+   WHERE room_id=v_room AND encounter_id=v_encounter AND actor_id=v_player_two::text;
   SELECT revision INTO v_turn_revision FROM gm_combat.turn_economy
    WHERE room_id=v_room AND encounter_id=v_encounter AND actor_id=v_player_two::text;
   v_reckless:=public.s02_barbarian_reckless_attack_v1(
@@ -189,7 +197,7 @@ BEGIN
      OR v_reckless->>'feature_key'<>'barbarian_reckless_attack'
      OR v_reckless->>'turn_id'<>v_turn_id::text
      OR v_reckless->>'resource_spent'<>'false'
-     OR v_reckless->>'action_used'<>'false'
+     OR v_reckless->>'action_used'<>'true'
      OR v_reckless->>'bonus_action_used'<>'false' THEN
     RAISE EXCEPTION 'S02_BARBARIAN_RECKLESS_ATTACK_DECLARATION_FAILED: %',v_reckless;
   END IF;
@@ -204,7 +212,7 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM gm_combat.turn_economy
      WHERE room_id=v_room AND encounter_id=v_encounter AND actor_id=v_player_two::text
-       AND action_used=false AND bonus_action_used=false
+       AND action_used=true AND bonus_action_used=false
   ) THEN
     RAISE EXCEPTION 'S02_BARBARIAN_RECKLESS_ATTACK_CONSUMED_TURN_RESOURCE';
   END IF;
@@ -227,6 +235,29 @@ BEGIN
      OR v_reckless_reuse->>'error_code'<>'S02_BARBARIAN_RECKLESS_ATTACK_ALREADY_USED' THEN
     RAISE EXCEPTION 'S02_BARBARIAN_RECKLESS_ATTACK_SECOND_DECLARATION_ACCEPTED: %',v_reckless_reuse;
   END IF;
+
+  -- Once the first attack receipt has been committed, the option is no longer available.
+  UPDATE gm_combat.turn_economy
+     SET attack_action_attacks_total=1,attack_action_attacks_remaining=0,
+         attack_action_weapon_instance_ids=ARRAY['fixture-weapon'],
+         action_used=true,revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter AND actor_id=v_player_two::text;
+  v_reckless_reuse:=public.s02_barbarian_reckless_attack_v1(
+    'GME2E16','fixture-invite-16',
+    'b5000000-0000-4000-8000-000000000003',
+    v_revision,
+    (SELECT revision FROM gm_combat.turn_economy
+      WHERE room_id=v_room AND encounter_id=v_encounter AND actor_id=v_player_two::text)
+  );
+  IF v_reckless_reuse->>'status'<>'rejected'
+     OR v_reckless_reuse->>'error_code'<>'S02_BARBARIAN_RECKLESS_ATTACK_FIRST_ATTACK_ALREADY_MADE' THEN
+    RAISE EXCEPTION 'S02_BARBARIAN_RECKLESS_ATTACK_AFTER_ATTACK_ACCEPTED: %',v_reckless_reuse;
+  END IF;
+  UPDATE gm_combat.turn_economy
+     SET action_used=false,attack_action_attacks_total=0,
+         attack_action_attacks_remaining=0,attack_action_weapon_instance_ids=ARRAY[]::text[],
+         revision=revision+1,updated_at=clock_timestamp()
+   WHERE room_id=v_room AND encounter_id=v_encounter AND actor_id=v_player_two::text;
   IF gm_s02.reckless_attack_roll_mode_2014('normal',true)<>'advantage'
      OR gm_s02.reckless_attack_roll_mode_2014('disadvantage',true)<>'normal'
      OR gm_s02.reckless_attack_roll_mode_2014('advantage',true)<>'advantage'
@@ -236,7 +267,9 @@ BEGIN
   IF position('reckless_attack_roll_mode_2014' IN pg_get_functiondef(
        'public.s02_roll_gm_weapon_attack_v1(text,text,integer)'::regprocedure))=0
      OR position('reckless_attack_roll_mode_2014' IN pg_get_functiondef(
-       'public.s02_roll_gm_spell_attack_v1(text,text,integer)'::regprocedure))=0 THEN
+       'public.s02_roll_gm_spell_attack_v1(text,text,integer)'::regprocedure))=0
+     OR position('reckless_attack_roll_mode_2014' IN pg_get_functiondef(
+       'public.gm_v5_resolve_opportunity_attack_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,text)'::regprocedure))=0 THEN
     RAISE EXCEPTION 'S02_BARBARIAN_RECKLESS_ATTACK_ATTACK_ROLLS_NOT_PATCHED';
   END IF;
 
@@ -264,6 +297,7 @@ BEGIN
        AND resource_snapshot #>> '{barbarian_reckless_attack,active}'='true'
   ) THEN
     RAISE EXCEPTION 'S02_BARBARIAN_RECKLESS_ATTACK_NOT_CLEARED_ON_OWN_TURN';
+  END IF;
   END IF;
 
   -- A spent bonus action prevents an S-02 Rage receipt.

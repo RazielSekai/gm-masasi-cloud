@@ -5529,7 +5529,7 @@ function barbarianRecklessAttackStorageKey(){return storyRollRequestStorageKey()
       if(state?.status!=='ok')throw new Error('Gözü Kara Saldırı yalnızca etkin savaşta kullanılabilir.');
       if(String(state.member_id||'')!==String(session.memberId||''))throw new Error('Oyuncu kimliği sunucu tur bilgisiyle eşleşmiyor.');
       if(state.is_current_turn!==true)throw new Error('Gözü Kara Saldırı yalnızca kendi savaş turunda kullanılabilir.');
-      if(state.action_used===true||Number(state.attack_action_attacks_remaining)>0)
+      if(Number(state.attack_action_attacks_total)>0||Number(state.attack_action_attacks_remaining)>0)
         throw new Error('Gözü Kara Saldırı ilk saldırını yapmadan önce seçilmelidir.');
       if(!state.encounter_id||!state.turn_id||!Number.isInteger(Number(state.encounter_revision))||!Number.isInteger(Number(state.turn_revision)))
         throw new Error('Sunucu savaş turu bilgisi eksik; özellik güvenle etkinleştirilemedi.');
@@ -9363,7 +9363,7 @@ ${stateControlFor(entity)}`:''}
         const recklessStore=readJson(barbarianRecklessAttackStorageKey(),{});
         const recklessKey=recklessTurnId;
         const recklessActive=!!recklessTurnId&&recklessStore[recklessKey]?.active===true;
-        const unavailable=!economy.activeTurn||!economy.actionAvailable||recklessActive;
+        const unavailable=!economy.activeTurn||recklessActive;
         return '<button type="button" class="tool-chip class-feature-action-card" data-class-feature="barbarian_reckless_attack" '+(unavailable?'disabled aria-disabled="true"':'')+'><strong>Gözü Kara Saldırı'+(recklessActive?'<span class="class-feature-planned-badge">Etkin</span>':'')+'</strong><small>İlk saldırından önce seç. Bu tur Güç tabanlı yakın dövüş silah saldırıların avantajlı olur; sonraki turun başlayana kadar sana karşı yapılan saldırılar da avantaj kazanır.</small><span class="turn-action-badges"><span class="tag">Tur başına bir kez</span><span class="tag">Eylem harcamaz</span></span></button>';
       }
       if(a.id==='bardic'){

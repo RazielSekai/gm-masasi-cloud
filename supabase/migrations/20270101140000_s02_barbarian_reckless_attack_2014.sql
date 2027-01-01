@@ -188,7 +188,9 @@ BEGIN
 
   -- The choice must be made before the first attack of the turn. It is free:
   -- do not spend the Action, Bonus Action, Reaction, or any class resource.
-  IF v_turn.action_used OR v_turn.attack_action_attacks_remaining>0 THEN
+  IF coalesce(v_turn.attack_action_attacks_total,0)>0
+     OR coalesce(cardinality(v_turn.attack_action_weapon_instance_ids),0)>0
+     OR coalesce(v_turn.attack_action_attacks_remaining,0)>0 THEN
     RETURN jsonb_build_object('status','rejected',
       'error_code','S02_BARBARIAN_RECKLESS_ATTACK_FIRST_ATTACK_ALREADY_MADE');
   END IF;
@@ -258,8 +260,8 @@ BEGIN
     'turn_id',v_turn.turn_id,
     'result',v_result,
     'resulting_turn_revision',v_new_turn_revision,
-    'action_used',false,
-    'bonus_action_used',false,
+    'action_used',v_turn.action_used,
+    'bonus_action_used',v_turn.bonus_action_used,
     'resource_spent',false
   );
 END;
@@ -404,6 +406,66 @@ BEGIN
   EXECUTE v_definition;
 END;
 $patch_reckless_spell_attack_2014$;
+
+DO $patch_reckless_opportunity_attack_2014$
+DECLARE
+  v_definition text;
+  v_old text;
+  v_new text;
+BEGIN
+  v_definition:=pg_get_functiondef(
+    'public.gm_v5_resolve_opportunity_attack_v1(uuid,uuid,uuid,uuid,bigint,uuid,uuid,text)'::regprocedure
+  );
+
+  v_old:=E'  v_dodge_disadvantage boolean:=false;';
+  v_new:=v_old||E'\n  v_reckless_attack_incoming boolean:=false;\n  v_roll_mode text:=''normal'';';
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_RECKLESS_ATTACK_OPPORTUNITY_DECLARATION_ANCHOR_MISSING';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  v_old:=E'    v_dodge_disadvantage:=gm_scene.dodge_attack_disadvantage_2014(\n'
+    ||E'      p_room_id,p_encounter_id,v_target.actor_id,v_attacker.actor_id);\n'
+    ||E'    v_natural_a:=1+floor(random()*20)::integer;\n'
+    ||E'    IF v_dodge_disadvantage THEN\n'
+    ||E'      v_natural_b:=1+floor(random()*20)::integer;\n'
+    ||E'      v_natural:=least(v_natural_a,v_natural_b);\n'
+    ||E'    ELSE\n'
+    ||E'      v_natural:=v_natural_a;\n'
+    ||E'    END IF;';
+  v_new:=E'    v_dodge_disadvantage:=gm_scene.dodge_attack_disadvantage_2014(\n'
+    ||E'      p_room_id,p_encounter_id,v_target.actor_id,v_attacker.actor_id);\n'
+    ||E'    v_reckless_attack_incoming:=\n'
+    ||E'      coalesce((v_target.resource_snapshot #>> ''{barbarian_reckless_attack,active}'')::boolean,false);\n'
+    ||E'    v_roll_mode:=gm_s02.reckless_attack_roll_mode_2014(\n'
+    ||E'      CASE WHEN v_dodge_disadvantage THEN ''disadvantage'' ELSE ''normal'' END,\n'
+    ||E'      v_reckless_attack_incoming);\n'
+    ||E'    v_natural_a:=1+floor(random()*20)::integer;\n'
+    ||E'    v_natural_b:=CASE WHEN v_roll_mode=''normal'' THEN NULL\n'
+    ||E'      ELSE 1+floor(random()*20)::integer END;\n'
+    ||E'    v_natural:=CASE v_roll_mode\n'
+    ||E'      WHEN ''advantage'' THEN greatest(v_natural_a,v_natural_b)\n'
+    ||E'      WHEN ''disadvantage'' THEN least(v_natural_a,v_natural_b)\n'
+    ||E'      ELSE v_natural_a END;';
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_RECKLESS_ATTACK_OPPORTUNITY_ROLL_ANCHOR_MISSING';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  v_old:=E'      ''roll_mode'',CASE WHEN v_dodge_disadvantage THEN ''disadvantage'' ELSE ''normal'' END,\n'
+    ||E'      ''dice'',CASE WHEN v_dodge_disadvantage THEN jsonb_build_array(v_natural_a,v_natural_b) ELSE jsonb_build_array(v_natural_a) END,';
+  v_new:=E'      ''roll_mode'',v_roll_mode,\n'
+    ||E'      ''dice'',CASE WHEN v_roll_mode=''normal'' THEN jsonb_build_array(v_natural_a)\n'
+    ||E'        ELSE jsonb_build_array(v_natural_a,v_natural_b) END,\n'
+    ||E'      ''target_reckless_attack_advantage'',v_reckless_attack_incoming,';
+  IF position(v_old IN v_definition)=0 THEN
+    RAISE EXCEPTION 'S02_RECKLESS_ATTACK_OPPORTUNITY_RESULT_ANCHOR_MISSING';
+  END IF;
+  v_definition:=replace(v_definition,v_old,v_new);
+
+  EXECUTE v_definition;
+END;
+$patch_reckless_opportunity_attack_2014$;
 
 NOTIFY pgrst,'reload schema';
 COMMIT;
