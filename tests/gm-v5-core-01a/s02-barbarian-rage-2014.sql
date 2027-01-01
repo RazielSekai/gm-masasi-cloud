@@ -623,7 +623,7 @@ BEGIN
      revision=revision+1,updated_at=clock_timestamp()
    WHERE room_id=v_room AND encounter_id=v_encounter;
   UPDATE gm_combat.turn_economy
-     SET turn_id='c1000000-0000-4000-8000-000000000002',
+     SET turn_id='b1000000-0000-4000-8000-000000000002',
          round_no=round_no+1,
          bonus_action_used=false,
          actor_id=v_player_two::text,
@@ -664,7 +664,7 @@ BEGIN
      revision=revision+1,updated_at=clock_timestamp()
    WHERE room_id=v_room AND encounter_id=v_encounter;
   UPDATE gm_combat.turn_economy
-     SET turn_id='c1000000-0000-4000-8000-000000000003',
+     SET turn_id='b1000000-0000-4000-8000-000000000003',
          round_no=round_no+1,bonus_action_used=false,actor_id=v_player_two::text,
          updated_at=clock_timestamp()
    WHERE room_id=v_room AND encounter_id=v_encounter;
