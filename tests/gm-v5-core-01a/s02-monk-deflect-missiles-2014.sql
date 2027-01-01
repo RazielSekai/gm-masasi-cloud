@@ -203,14 +203,14 @@ BEGIN
 
   -- Create a server-owned S-02 ranged weapon receipt. No client-provided damage is trusted.
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
-  VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Test: Dagger ile menzilli saldırı.','party')
+  VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Test: El Baltası ile menzilli saldırı.','party')
   RETURNING id INTO v_message_id;
   v_attack:=jsonb_build_object(
     'roll_kind','weapon_attack','request_kind','attack',
     'encounter_id',v_encounter.encounter_id,'encounter_revision',v_encounter.revision,
     'sheet_revision',(SELECT revision FROM gm_s02.bindings WHERE room_id=v_room AND member_id=v_pc_one),
     'target_actor_id',v_pc_two::text,'hit',true,'critical',false,
-    'damage_total',5,'damage_type','piercing','damage_magical',false,
+    'damage_total',5,'damage_type','slashing','damage_magical',false,'damage_dice_formula','1d6',
     'weapon_instance_id','weapon-deflect-handaxe-pc1',
     'weapon_name','Handaxe','range_normal_ft',20,'range_long_ft',60,
     'range_band','normal','thrown_attack',true,'ammunition_required',false,
@@ -381,14 +381,14 @@ BEGIN
   IF NOT FOUND THEN RAISE EXCEPTION 'S02_MONK_DEFLECT_MISSILES_PASS_TURN_RESET_FAILED'; END IF;
 
   INSERT INTO public.dnd_messages(room_id,turn_no,player_id,kind,content,visibility)
-  VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Test: Bow ile menzilli saldırı.','party')
+  VALUES(v_room,v_room_row.turn_no-1,NULL,'gm','Test: El Baltası ile menzilli saldırı.','party')
   RETURNING id INTO v_pass_message;
   v_attack:=jsonb_build_object(
     'roll_kind','weapon_attack','request_kind','attack',
     'encounter_id',v_encounter.encounter_id,'encounter_revision',v_encounter.revision,
     'sheet_revision',(SELECT revision FROM gm_s02.bindings WHERE room_id=v_room AND member_id=v_pc_one),
     'target_actor_id',v_pc_two::text,'hit',true,'critical',false,
-    'damage_total',2,'damage_type','piercing','damage_magical',false,
+    'damage_total',2,'damage_type','slashing','damage_magical',false,'damage_dice_formula','1d6',
     'weapon_instance_id','weapon-deflect-handaxe-pc1',
     'weapon_name','Handaxe','range_normal_ft',20,'range_long_ft',60,
     'range_band','normal','thrown_attack',true,'ammunition_required',false,
