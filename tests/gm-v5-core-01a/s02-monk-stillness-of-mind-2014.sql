@@ -102,8 +102,8 @@ BEGIN
    RETURNING revision INTO v_sheet_revision;
   IF v_sheet_revision IS NULL THEN RAISE EXCEPTION 'S02_MONK_STILLNESS_BINDING_FIXTURE_MISSING'; END IF;
 
-  -- Copy the previously seeded roster into the isolated encounter. The player
-  -- fixture is updated to the level-7 Monk snapshot and two removable conditions.
+  -- Seed the new encounter with INSERT-only rows. This bypasses the
+  -- reactivation trigger that rejected UPDATE-based fixture reuse.
   INSERT INTO gm_combat.combatant_states(
     room_id,encounter_id,actor_id,actor_type,display_name,
     hit_points,maximum_hit_points,temporary_hit_points,armor_class,
@@ -132,25 +132,20 @@ BEGIN
     CASE WHEN old.actor_id=v_pc_two::text THEN false ELSE old.dodge_active END
   FROM gm_combat.combatant_states old
   WHERE old.room_id=v_room AND old.encounter_id=v_previous_encounter_id;
-
   IF NOT EXISTS (
     SELECT 1 FROM gm_combat.combatant_states
      WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
        AND actor_id=v_pc_two::text AND actor_type='player'
   ) THEN
-    RAISE EXCEPTION 'S02_MONK_STILLNESS_COMBATANT_FIXTURE_MISSING';
-  END IF;
+    RAISE EXCEPTION 'S02_MONK_STILLNESS_COMBATANT_FIXTURE_MISSING'; END IF;
 
-  -- Combatant insert triggers seed the isolated reaction rows automatically.
-
-  UPDATE gm_combat.turn_economy
-     SET actor_id=v_pc_two::text,turn_index=v_order_index,
-         round_no=coalesce((v_encounter.initiative_state->>'round')::integer,1),
-         turn_id=gen_random_uuid(),action_used=false,bonus_action_used=false,
-         movement_remaining_ft=40,revision=revision+1,updated_at=clock_timestamp()
-   WHERE room_id=v_room AND encounter_id=v_encounter.encounter_id
-   RETURNING * INTO v_turn;
-  IF v_turn.turn_id IS NULL THEN RAISE EXCEPTION 'S02_MONK_STILLNESS_TURN_FIXTURE_MISSING'; END IF;
+  INSERT INTO gm_combat.turn_economy(
+    room_id,encounter_id,turn_id,round_no,turn_index,actor_id,
+    action_used,bonus_action_used,reaction_used,movement_remaining_ft,revision
+  ) VALUES (
+    v_room,v_encounter.encounter_id,gen_random_uuid(),1,v_order_index,v_pc_two::text,
+    false,false,false,40,1
+  ) RETURNING * INTO v_turn;
   v_encounter_before:=v_encounter.revision;
   v_turn_before:=v_turn.revision;
 
@@ -160,7 +155,10 @@ BEGIN
   PERFORM set_config('request.jwt.claims',jsonb_build_object(
     'sub',v_user_two::text,'role','authenticated'
   )::text,true);
+  PERFORM set_config('request.jwt.claim.role','authenticated',true);
 
+  v_encounter_before:=v_encounter.revision;
+  v_turn_before:=v_turn.revision;
   v_result:=public.s02_monk_stillness_of_mind_v1(
     'GME2E16','fixture-invite-16',v_request_one,
     v_encounter_before,v_turn_before,'charmed'
