@@ -68,14 +68,17 @@ BEGIN
   END IF;
 
   -- Incapacitated and its 2014 sources disable Evasion.
-  FOREACH v_conditions SLICE 0 IN ARRAY ARRAY[
-    '["incapacitated"]'::jsonb,
-    '["stunned"]'::jsonb,
-    '[{"condition_id":"paralyzed"}]'::jsonb,
-    '[{"conditionId":"unconscious"}]'::jsonb,
-    '["petrified"]'::jsonb,
-    '["aciz"]'::jsonb
-  ]
+  FOR v_conditions IN
+    SELECT value FROM jsonb_array_elements(
+      '[
+        ["incapacitated"],
+        ["stunned"],
+        [{"condition_id":"paralyzed"}],
+        [{"conditionId":"unconscious"}],
+        ["petrified"],
+        ["aciz"]
+      ]'::jsonb
+    )
   LOOP
     v_result:=gm_combat.monk_evasion_damage_2014(
       v_sheet,v_conditions,'dex','half','full',true,18,30

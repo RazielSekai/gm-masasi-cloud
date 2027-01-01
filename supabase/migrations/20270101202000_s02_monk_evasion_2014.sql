@@ -54,7 +54,7 @@ BEGIN
   IF v_level_text ~ '^[0-9]{1,2}$' THEN v_level:=v_level_text::integer; END IF;
 
   IF v_class NOT IN ('monk','kesis','kesish')
-     OR v_level NOT BETWEEN 7 AND 20
+     OR v_level IS NULL OR v_level NOT BETWEEN 7 AND 20
      OR gm_combat.normalize_ability_2014(p_save_ability) IS DISTINCT FROM 'dex'
      OR p_damage_on_success IS DISTINCT FROM 'half'
      OR p_hit_points IS NULL OR p_hit_points<=0
