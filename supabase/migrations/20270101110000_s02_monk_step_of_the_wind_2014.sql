@@ -233,7 +233,7 @@ BEGIN
   IF EXISTS (
     SELECT 1 FROM jsonb_array_elements(coalesce(v_state.conditions,'[]'::jsonb)) c(value)
      WHERE lower(coalesce(c.value->>'condition_id',c.value->>'conditionId',c.value #>> '{}'))
-       IN ('grappled','restrained')
+       IN ('grappled')
   ) THEN
     v_bonus_ft:=0;
   END IF;
@@ -396,10 +396,10 @@ DECLARE
     ||E'    ''disengage_active'',v_turn.disengage_active,\n'
     ||E'    ''step_of_the_wind_used'',v_turn.step_of_the_wind_used,\n'
     ||E'    ''jump_distance_multiplier'',v_turn.jump_distance_multiplier,\n'
-    ||E'    ''jump_long_running_start_ft'',coalesce(nullif(v_state.ability_scores->>''str'','''')::integer,10)*v_turn.jump_distance_multiplier,\n'
-    ||E'    ''jump_long_standing_ft'',floor(coalesce(nullif(v_state.ability_scores->>''str'','''')::integer,10)/2.0)::integer*v_turn.jump_distance_multiplier,\n'
+    ||E'    ''jump_long_running_start_ft'',coalesce(nullif(v_state.ability_scores->>''str'','''')::numeric,10)*v_turn.jump_distance_multiplier,\n'
+    ||E'    ''jump_long_standing_ft'',coalesce(nullif(v_state.ability_scores->>''str'','''')::numeric,10)*v_turn.jump_distance_multiplier/2.0,\n'
     ||E'    ''jump_high_running_start_ft'',greatest(0,3+floor((coalesce(nullif(v_state.ability_scores->>''str'','''')::integer,10)-10)/2.0)::integer)*v_turn.jump_distance_multiplier,\n'
-    ||E'    ''jump_high_standing_ft'',floor(greatest(0,3+floor((coalesce(nullif(v_state.ability_scores->>''str'','''')::integer,10)-10)/2.0)::integer)/2.0)::integer*v_turn.jump_distance_multiplier,\n';
+    ||E'    ''jump_high_standing_ft'',greatest(0,3+floor((coalesce(nullif(v_state.ability_scores->>''str'','''')::integer,10)-10)/2.0)::integer)*v_turn.jump_distance_multiplier/2.0,\n';
 BEGIN
   SELECT pg_get_functiondef(
     'public.s02_get_player_turn_state_v1(text,text)'::regprocedure
