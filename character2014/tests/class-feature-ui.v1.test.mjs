@@ -81,6 +81,16 @@ test('2014 Monk Stillness of Mind removes one selected condition using an action
   assert.match(html, /app\.querySelectorAll\('\[data-turn-resource="action"\]'\)/);
 });
 
+
+test('2014 Monk Evasion is a passive level-7 feature with no action or Ki cost', () => {
+  assert.match(html, /if\(c\.class==='Monk'&&lv>=7\)add\('evasion'/);
+  assert.match(html, /if\(a\.id==='evasion'\)/);
+  assert.match(html, /Sıyrılma/);
+  assert.match(html, /Çeviklik kurtarışında/);
+  assert.match(html, /Aciz durumundayken çalışmaz/);
+  assert.match(html, /evasion:'none'/);
+});
+
 test('Monk combat panel shows Ki, martial-arts die and disabled planned controls', () => {
   assert.match(html, /function renderClassCombatResourcePanel\(c\)/);
   assert.match(html, /class-combat-resource-panel--monk/);
