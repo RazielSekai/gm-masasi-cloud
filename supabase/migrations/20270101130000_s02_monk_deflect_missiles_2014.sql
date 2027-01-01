@@ -84,7 +84,7 @@ BEGIN
   v_definition:=replace(v_definition,v_old,v_new);
 
   v_old:=E'  IF NOT EXISTS (SELECT 1 FROM gm_combat.combatant_states WHERE encounter_id=p_encounter_id) THEN\n    RAISE EXCEPTION ''V5_COMBATANT_STATE_NOT_SEEDED'';\n  END IF;';
-  v_new:=E'  SELECT * INTO v_deflect_window FROM gm_combat.deflect_missile_windows_2014\n   WHERE room_id=p_room_id AND encounter_id=p_encounter_id\n     AND status IN (''pending'',''deflected'',''caught'') FOR UPDATE;\n  IF FOUND AND current_setting(''gm_combat.deflect_window_id'',true) IS DISTINCT FROM v_deflect_window.window_id::text THEN\n    RETURN jsonb_build_object(''contract_version'',''GM_OWNER_RESULT_V1'',''status'',''conflict'',\n      ''error_code'',''DEFLECT_MISSILES_REACTION_PENDING'',''window_id'',v_deflect_window.window_id);\n  END IF;\n\n'||v_old;
+  v_new:=E'  SELECT * INTO v_deflect_window FROM gm_combat.deflect_missile_windows_2014\n   WHERE room_id=p_room_id AND encounter_id=p_encounter_id\n     AND status IN (''pending'',''deflected'',''caught'') FOR UPDATE;\n  IF FOUND AND current_setting(''gm_combat.deflect_window_id'',true) IS DISTINCT FROM v_deflect_window.window_id::text\n     AND v_deflect_window.source_idempotency_key IS DISTINCT FROM p_idempotency_key THEN\n    RETURN jsonb_build_object(''contract_version'',''GM_OWNER_RESULT_V1'',''status'',''conflict'',\n      ''error_code'',''DEFLECT_MISSILES_REACTION_PENDING'',''window_id'',v_deflect_window.window_id);\n  END IF;\n\n'||v_old;
   IF position(v_old IN v_definition)=0 THEN
     RAISE EXCEPTION 'DEFLECT_MISSILES_COMBAT_EFFECT_PENDING_GUARD_ANCHOR_MISSING';
   END IF;
