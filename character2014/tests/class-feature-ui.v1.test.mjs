@@ -137,6 +137,8 @@ test('2014 Monk Step of the Wind binds Dash, Disengage and doubled jump limits t
   assert.match(html, /app\.querySelectorAll\('\[data-class-feature="monk_step_wind"\]'\)/);
   assert.match(html, /Sıçrama: 2×/);
   assert.match(html, /Harita motorunda engel üzerinden atlama henüz ayrı bir hareket komutu değil/);
+  assert.match(html, /const longRunning=strength\*2,longStanding=strength;/);
+  assert.match(html, /const highBase=Math\.max\(0,3\+strengthMod\),highRunning=highBase\*2,highStanding=highBase;/);
 });
   
 test('game interactions use GM Masası in-app dialogs instead of browser-native prompts', () => {

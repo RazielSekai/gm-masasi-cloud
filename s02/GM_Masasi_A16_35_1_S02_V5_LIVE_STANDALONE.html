@@ -9272,8 +9272,8 @@ ${stateControlFor(entity)}`:''}
           ?Math.max(0,Math.min(kiMax,Number(kiState.current))):kiMax;
         const strength=Math.max(1,Math.min(30,Number(c.abilityScores?.str??c.abilityScores?.strength??10)||10));
         const strengthMod=Math.floor((strength-10)/2);
-        const longRunning=strength*2,longStanding=Math.floor(strength/2)*2;
-        const highRunning=Math.max(0,3+strengthMod)*2,highStanding=Math.floor(Math.max(0,3+strengthMod)/2)*2;
+        const longRunning=strength*2,longStanding=strength;
+        const highBase=Math.max(0,3+strengthMod),highRunning=highBase*2,highStanding=highBase;
         const unavailable=kiCurrent<1||disabled;
         return `<section class="level-choice-card class-feature-action-card monk-step-wind-card">
           <div class="level-choice-head"><strong>Rüzgârın Adımı</strong><span class="tag">Keşiş · 2. seviye</span></div>

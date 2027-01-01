@@ -233,7 +233,7 @@ BEGIN
   IF EXISTS (
     SELECT 1 FROM jsonb_array_elements(coalesce(v_state.conditions,'[]'::jsonb)) c(value)
      WHERE lower(coalesce(c.value->>'condition_id',c.value->>'conditionId',c.value #>> '{}'))
-       IN ('grappled')
+       IN ('grappled','restrained')
   ) THEN
     v_bonus_ft:=0;
   END IF;
