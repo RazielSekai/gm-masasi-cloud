@@ -84,12 +84,17 @@ test('Monk combat panel shows Ki, martial-arts die and disabled planned controls
   assert.match(html, /<button type="button" class="tool-chip class-feature-placeholder" disabled aria-disabled="true"/);
 });
 
-test('Barbar combat panel exposes Rage counter and passive combat traits without activating unfinished Reckless Attack', () => {
-  assert.match(html, /class-combat-resource-panel--barbarian/);
-  assert.match(html, /Öfke hasar bonusu/);
-  assert.match(html, /Tehlike Sezgisi/);
-  assert.match(html, /Hızlı Hareket/);
-  assert.match(html, /if\(a\.id==='reckless_attack'\)return plannedClassFeatureButton\('Gözü Kara Saldırı'/);
+test('2014 Barbarian Reckless Attack is a free, once-per-turn server-authoritative declaration', () => {
+  assert.match(html, /if\(c\.class==='Barbarian'&&lv>=2\)add\('reckless_attack'/);
+  assert.match(html, /data-class-feature="barbarian_reckless_attack"/);
+  assert.match(html, /function useBarbarianRecklessAttack\(button\)/);
+  assert.match(html, /s02_barbarian_reckless_attack_v1/);
+  assert.match(html, /s02_get_player_turn_state_v1/);
+  assert.match(html, /action_used===true\|\|Number\(state\.attack_action_attacks_remaining\)>0/);
+  assert.match(html, /Eylem harcamaz/);
+  assert.match(html, /sonraki turun başlayana kadar sana karşı yapılan saldırılar da avantaj kazanır/);
+  assert.match(html, /reckless_attack_roll_mode_2014/);
+  assert.match(html, /app\.querySelectorAll\('\[data-class-feature="barbarian_reckless_attack"\]'\)/);
   assert.match(html, /data-class-feature="barbarian_rage"/);
   assert.match(html, /s02_roll_gm_barbarian_rage_v1/);
 });

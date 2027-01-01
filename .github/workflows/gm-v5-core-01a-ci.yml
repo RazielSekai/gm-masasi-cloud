@@ -664,3 +664,8 @@ jobs:
         run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-extra-attack-loading.sql
 
 # PR-196: keep Burning Hands cone/object atomic-owner acceptance in the required CORE-01A run.
+
+      - name: Apply server-authoritative D&D 5e 2014 Barbarian Reckless Attack
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f supabase/migrations/20270101140000_s02_barbarian_reckless_attack_2014.sql
+      - name: Prove Barbarian Reckless Attack timing, free cost, once-per-turn, advantage cancellation and expiry
+        run: PGDATABASE=gm_v5_s02_initiative psql -v ON_ERROR_STOP=1 -X -f tests/gm-v5-core-01a/s02-barbarian-rage-2014.sql
